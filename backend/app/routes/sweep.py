@@ -42,6 +42,7 @@ class SummaryReq(BaseModel):
     cells: Optional[List[Dict[str, Any]]] = None        # S2: values fixed by hand
     rowFilter: Optional[str] = None                     # S2: only the runs where it holds
     derived: Optional[List[Dict[str, Any]]] = None      # the new columns the filter may use
+    need: Optional[List[str]] = None                    # SF-1: the outputs the goal and the limits read - a run without one gave no result
 
 
 class QuestionReq(BaseModel):
@@ -159,7 +160,7 @@ def sweep_summary(req: SummaryReq):
         keep = hold_mask(df, holds)
         if keep is not None:
             df = df[keep]
-    return {**sweep.summary(df, req.roles), "rowsAll": total}
+    return {**sweep.summary(df, req.roles, req.need), "rowsAll": total}
 
 
 @router.get("/api/sweep/folder-kind")
@@ -245,7 +246,30 @@ def sweep_evaluate(req: QuestionReq):
         cols.append({"name": "#holds", **sweep.encode(np.asarray(holds)[p.set_id[idx]])})
         out["runs"] = {"columns": cols, "sampled": r["sampled"], "total": r["total"], "n": int(len(idx)), "cap": cap,
                        **({"kept": int(keep.sum())} if keep is not None else {}), **({"density": dens} if dens else {})}
+    out.update(coverage(req.id, req.question))
     out["seconds"] = round(time.perf_counter() - t0, 3)
+    return out
+
+
+def coverage(tid: str, q: Dict[str, Any]) -> Dict[str, Any]:
+    """SF-1 (C4): what the answer does not cover, for the page and the report - `missed` (some sets did not run in every
+    scenario: svcore/sweep/missed.py) and `leftOut` (inputs that vary and are not used, and where the best was)."""
+    from svcore.sweep.missed import missed
+    from svcore.sweep.shape import left_out
+    p, a = _answer(tid, q)
+    t = _get(tid)
+    df, roles = t["df"], q.get("roles") or {}
+    out: Dict[str, Any] = {}
+    m = missed(p, q, df.attrs.get("source") or sweep.SOURCE)
+    if m:
+        out["missed"] = m
+    if any(r == "ignore" for r in roles.values()):
+        kept = t.get("guess")
+        if not kept or kept[0] is not df:                  # the columns' own guess: which of the ignored are inputs
+            kept = t["guess"] = (df, {c["name"]: c["role"] for c in sweep.describe(df)})
+        left = left_out(df, roles, kept[1], p, a["data"])
+        if left:
+            out["leftOut"] = left
     return out
 
 

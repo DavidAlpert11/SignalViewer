@@ -48,6 +48,30 @@ W: Dict[str, Dict[str, Any]] = {
         "no_dir": "No result's direction is known from its name (an error, a time, an energy - smaller is better): set a goal in Sweeps to rank the sets.",
         "none": "*The table has no parameter column and no result column to read.*",
         "answer": "the best set by its worst case: {set} ({worst})",
+        # SF-1: with no scenario there is no worst case over anything
+        "answer_flat": "the best set: {set} ({worst})", "h_sets_flat": "The best sets", "sets_intro_flat": "The sets ranked by {c}{f}:",
+        "never_flat": "{k} of the {n} sets never failed.",
+        "is_v": "{c} {v}",
+        # SF-1: what could not be judged, and what to do about it - never "all is well"
+        "cannot_params": "**Nothing here was judged: no column was recognised as a parameter** (a value someone chooses). So this report does not say which "
+                         "set is best, or whether the ranges tried are enough. What to do: in Sweeps ▸ Columns and goal, mark each column that is chosen as a "
+                         "parameter and make the report again; on the command line, `signalviewer-cli sweep TABLE --role COLUMN=param --goal COLUMN` ranks the sets.",
+        "cannot_params_hl": "nothing was judged: no column of the table was recognised as a parameter",
+        "cannot_outputs": "**Nothing here was judged: no column of numbers was recognised as a result.** What to do: in Sweeps ▸ Columns and goal, mark what "
+                          "was measured as an output and make the report again; on the command line, `--role COLUMN=output`.",
+        "cannot_outputs_hl": "nothing was judged: no column of the table was recognised as a result",
+        "cannot_dir": "**The sets were not ranked:** no result's name says whether smaller or larger is better. What to do: choose what to optimise in "
+                      "Sweeps ▸ Columns and goal and make the report again; on the command line, `--goal COLUMN:min` (or `:max`).",
+        "cannot_dir_hl": "the sets were not ranked: no result's name says whether smaller or larger is better",
+        "sampled": "The inputs were sampled over their ranges, not run as a grid of values.",
+        "next_none_s": "Nothing stands out: the best set is inside the ranges tried.",
+        "next_ask": "First say what the columns are (above): what to try next follows from it.",
+        "part_none": "None of the {n} sets ({p}) ran at every value of {h}, so there is no one best set over all of them. The best at each, by {c}:",
+        "part_some": "{k} of the {n} sets ({p}) did not run at every value of {h}: they are not ranked here.",
+        "part_hl": "no one best set: none of the {n} sets ({p}) ran at every value of {h}; the best at each is listed",
+        "part_runs": "Runs", "part_ge": "none finished",
+        "part_lead": "**{rows} runs: {sets} at {scen}, not every set at each.**",
+        "part_next": "The best at each value of {h} were not all run at the others: run them there, and one best set can be named.",
     },
     "he": {
         "src": "*מתוך {src}.*", "lead": "**{rows} ריצות: {sets} × {scen}.**", "lead_flat": "**{rows} ריצות, {sets}.**",
@@ -87,6 +111,28 @@ W: Dict[str, Dict[str, Any]] = {
         "no_dir": "לאף תוצאה אין כיוון שידוע מהשם שלה (שגיאה, זמן, אנרגיה - קטן יותר עדיף): הגדירו מטרה ב-Sweeps כדי לדרג את הסטים.",
         "none": "*בטבלה אין עמודת פרמטר ואין עמודת תוצאה לקרוא.*",
         "answer": "הסט הטוב ביותר לפי המקרה הגרוע שלו: {set} ({worst})",
+        "answer_flat": "הצירוף הטוב ביותר: {set} ({worst})", "h_sets_flat": "הצירופים הטובים ביותר", "sets_intro_flat": "הצירופים מדורגים לפי {c}{f}:",
+        "never_flat": "{k} מתוך {n} הצירופים לא נכשלו אף פעם.",
+        "is_v": "{c} {v}",
+        "cannot_params": "**שום דבר כאן לא נשפט: אף עמודה לא זוהתה כפרמטר** (ערך שבוחרים). לכן הדוח לא אומר איזה צירוף הכי טוב, ולא אם הטווחים שנוסו "
+                         "מספיקים. מה עושים: במעטפות ריצה ▸ עמודות ומטרה מסמנים כל עמודה שבוחרים כפרמטר ומפיקים את הדוח מחדש; "
+                         "בשורת הפקודה, `signalviewer-cli sweep TABLE --role COLUMN=param --goal COLUMN` מדרג את הצירופים.",
+        "cannot_params_hl": "שום דבר לא נשפט: אף עמודה בטבלה לא זוהתה כפרמטר",
+        "cannot_outputs": "**שום דבר כאן לא נשפט: אף עמודת מספרים לא זוהתה כתוצאה.** מה עושים: במעטפות ריצה ▸ עמודות ומטרה מסמנים את מה שנמדד "
+                          "כפלט ומפיקים את הדוח מחדש; בשורת הפקודה, `--role COLUMN=output`.",
+        "cannot_outputs_hl": "שום דבר לא נשפט: אף עמודה בטבלה לא זוהתה כתוצאה",
+        "cannot_dir": "**הצירופים לא דורגו:** השם של אף תוצאה לא אומר אם קטן או גדול עדיף. מה עושים: בוחרים מה לשפר במעטפות ריצה ▸ עמודות ומטרה "
+                      "ומפיקים את הדוח מחדש; בשורת הפקודה, `--goal COLUMN:min` (או `:max`).",
+        "cannot_dir_hl": "הצירופים לא דורגו: השם של אף תוצאה לא אומר אם קטן או גדול עדיף",
+        "sampled": "הקלטים נדגמו על פני הטווחים שלהם, ולא הורצו כרשת של ערכים.",
+        "next_none_s": "שום דבר לא בולט: הצירוף הטוב ביותר בתוך הטווחים שנוסו.",
+        "next_ask": "קודם אומרים מה העמודות (למעלה): מה לנסות עכשיו נגזר מזה.",
+        "part_none": "אף אחד מ-{n} הצירופים של {p} לא נבדק בכל הערכים של {h}, ולכן אין צירוף אחד שהוא הטוב ביותר בכולם. הטוב ביותר בכל ערך, לפי {c}:",
+        "part_some": "{k} מתוך {n} הצירופים של {p} לא נבדקו בכל הערכים של {h}, ולכן אינם מדורגים כאן.",
+        "part_hl": "אין צירוף אחד שהוא הטוב ביותר: אף אחד מ-{n} הצירופים של {p} לא נבדק בכל הערכים של {h}; הטוב ביותר בכל ערך מופיע ברשימה",
+        "part_runs": "ריצות", "part_ge": "אף ריצה לא הסתיימה",
+        "part_lead": "**{rows} ריצות: {sets} ב-{scen}, לא כל צירוף בכולם.**",
+        "part_next": "הטובים ביותר בכל ערך של {h} לא נבדקו כולם בערכים האחרים: אחרי שיורצו גם שם, אפשר יהיה לומר איזה צירוף אחד הוא הטוב ביותר.",
     },
 }
 
@@ -120,11 +166,35 @@ def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = 
         p.say(w["src"].format(src=src))
     if sets:
         scen = sets["scenarios"]
-        p.say((w["lead"] if scen else w["lead_flat"]).format(rows=a["rows"], sets=_n(w, "n_sets", sets["count"]), scen=_n(w, "n_scen", scen)))
+        p.say((w["part_lead"] if sets["whole"] < sets["count"] else w["lead"] if scen else w["lead_flat"]).format(rows=a["rows"], sets=_n(w, "n_sets", sets["count"]), scen=_n(w, "n_scen", scen)))
+    # SF-1: a table whose parameters (or results) were not found was reported as "nothing out of the ordinary"
+    first_cannot = next((c for c in ("params", "outputs", "direction") if c in a["cannot"]), "")
+    if first_cannot:
+        key = {"params": "cannot_params", "outputs": "cannot_outputs", "direction": "cannot_dir"}[first_cannot]
+        p.say(w[key])
+        p.hl("warn", 20.0, w[key + "_hl"], key="sweep:cannot")
+    names_p = " + ".join(d["name"] for d in a["params"])
+    names_h = " + ".join(d["name"] for d in a["holds"])
+    flat = not (sets and sets["scenarios"])
+    if sets and sets["whole"] < sets["count"]:          # C4: not every set ran in every scenario
+        if sets["whole"]:
+            p.say(w["part_some"].format(k=sets["count"] - sets["whole"], n=sets["count"], p=names_p, h=names_h))
+        elif sets["each"]:
+            p.say(w["part_none"].format(n=sets["count"], p=names_p, h=names_h, c=sets["primary"]))
+            ps = [d["name"] for d in a["params"]]
+            hs = [d["name"] for d in a["holds"]]
+            star = ("★ " if len(sets["each"]) > 1 else "")
+            p.say(table(hs + [w["part_runs"]] + ps + [sets["primary"]],
+                        [[_v(x["at"][k]) for k in hs] + [str(x["runs"])] + ([_v(x["values"][k]) for k in ps] + [star + fmt(x["best"])] if x["values"]
+                                                                            else [""] * len(ps) + [w["part_ge"]]) for x in sets["each"]]))
+            p.hl("info", 0.6, w["part_hl"].format(n=sets["count"], p=names_p, h=names_h), key="sweep:best")
+            p.highlights[-1]["lead"] = True
     if sets and sets["best"]:
         b = sets["best"][0]
         dirs = {d["name"]: d.get("direction") for d in a["outputs"]}
-        worst = ", ".join(w["at_most" if dirs.get(c) == "min" else "at_least"].format(c=c, v=fmt(v)) for c, v in b["worst"].items())
+        one_run = flat and b["runs"] == 1               # one run: its values, not a bound over several
+        bound = lambda c: w["is_v" if one_run else "at_most" if dirs.get(c) == "min" else "at_least"]      # noqa: E731
+        worst = ", ".join(bound(c).format(c=c, v=fmt(v)) for c, v in b["worst"].items())
         fail = ""
         if fails:
             f0 = fails[0]["name"]
@@ -132,7 +202,7 @@ def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = 
         name = " · ".join("%s %s" % (k, _v(v)) for k, v in b["values"].items())
         p.say(w["best" if sets["scenarios"] else "best_flat"].format(set=name, worst=worst or "—", fail=fail))
         first = next(iter(b["worst"].items()), None)
-        p.hl("info", 0.6, w["answer"].format(set=name, worst=w["at_most" if first and dirs.get(first[0]) == "min" else "at_least"].format(
+        p.hl("info", 0.6, w["answer_flat" if flat else "answer"].format(set=name, worst=bound(first[0]).format(
             c=first[0], v=fmt(first[1])) if first else "—"), key="sweep:best")
         p.highlights[-1]["lead"] = True
         p.fact("best", name, 70)
@@ -169,6 +239,8 @@ def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = 
     if g:
         times = w["times1"] if g["repeats"] < 1.05 else w["timesN"].format(n=fmt(g["repeats"]))
         p.say(w["grid_full" if g["combos"] >= g["full"] else "grid_part"].format(c=g["combos"], f=g["full"], times=times))
+    elif a["params"] and a["sampled"]:
+        p.say(w["sampled"])
     if a["missing"]:
         p.say(w["missing"].format(n=a["missing"]))
         p.hl("warn", 1.5, w["missing"].format(n=a["missing"]).rstrip("."))
@@ -213,13 +285,13 @@ def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = 
                 p.say("*%s*" % w["fig_fail"].format(c=f["name"], i=top["input"]))
     # ---- the sets that hold up
     if sets and sets["best"]:
-        p.say(h + w["h_sets"])
+        p.say(h + w["h_sets_flat" if flat else "h_sets"])
         dirs = {d["name"]: d.get("direction") for d in a["outputs"]}
         lo = [c for c in sets["directed"] if dirs.get(c) == "min"]
         hi = [c for c in sets["directed"] if dirs.get(c) == "max"]
         if sets["directed"]:
             p.say(w["dir_note"].format(lo=", ".join(lo) or "—", hi=w["dir_hi"].format(list=", ".join(hi)) if hi else ""))
-            p.say(w["sets_intro"].format(c=sets["primary"], f=w["rank_fail"] if fails else ""))
+            p.say(w["sets_intro_flat" if flat else "sets_intro"].format(c=sets["primary"], f=w["rank_fail"] if fails else ""))
         else:
             p.say(w["no_dir"])
         names = list(sets["best"][0]["values"])
@@ -230,7 +302,7 @@ def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = 
         if sets["pareto"]:
             p.say(w["pareto"].format(p=sets["pareto"], n=sets["count"]))
         if sets["neverFail"] is not None:
-            p.say(w["never_n"].format(k=sets["neverFail"], n=sets["count"]))
+            p.say(w["never_flat" if flat else "never_n"].format(k=sets["neverFail"], n=sets["count"]))
     # ---- what to try next
     p.say(h + w["h_next"])
     tips: List[str] = []
@@ -242,7 +314,11 @@ def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = 
     for c, d in drv.items():
         if d["together"] >= 0.25:
             tips.append(w["inter"].format(c=c, p=_pct(d["together"])))
-    p.say("\n".join("- " + t for t in tips) if tips else w["next_none"])
+    if first_cannot:                                     # nothing was judged: nothing "stands out" or not
+        tips = [w["next_ask"]]
+    elif sets and not sets["whole"]:
+        tips.insert(0, w["part_next"].format(h=names_h))
+    p.say("\n".join("- " + t for t in tips) if tips else w["next_none_s" if a["sampled"] else "next_none"])
 
 
 def _style_axes(ax) -> None:

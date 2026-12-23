@@ -1,0 +1,101 @@
+"""C4: a ready table where a set of parameters did not run in every scenario (each Kp + Ki measured at one wind). "Holds in
+every scenario" has no answer there - 0 of 720 is not a finding - so the answer is what was measured: how many sets meet
+every limit in the scenarios they ran, and the best of each scenario. Never "worst case", never one best over all."""
+from typing import Any, Dict, List, Optional
+
+import numpy as np
+import pandas as pd
+
+from svcore.sweep.derived import hold_mask
+from svcore.sweep.evaluate import _OPS, Prepared, _condition_in
+
+MOST = 50                                    # scenarios listed (the count is whole)
+
+
+def _py(v: Any) -> Any:
+    v = v.item() if hasattr(v, "item") else v
+    return None if isinstance(v, float) and v != v else v
+
+
+def _rows_ok(p: Prepared, q: Dict) -> Optional[np.ndarray]:
+    """Per run: does it meet every limit it is asked for (a run with no value does not); None for a question this cannot
+    say (a limit on something that is neither a column of the runs nor of the sets)."""
+    ok = np.ones(len(p.df), bool)
+    for c in q.get("conditions") or []:
+        col, op = c.get("column"), c.get("op")
+        if c.get("in") is not None:
+            ok &= np.asarray(_condition_in(p, col, c["in"])["ok"], bool)[p.set_id]
+            continue
+        if op not in _OPS or not isinstance(c.get("value"), (int, float)):
+            return None
+        if col in p.set_cols:
+            v = np.asarray(p.set_cols[col], float)[p.set_id]
+        elif col in p.df.columns:
+            v = pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float)
+        else:
+            return None
+        with np.errstate(invalid="ignore"):
+            good = _OPS[op](v, float(c["value"])) & np.isfinite(v)
+        if c.get("mode") == "only":          # asked only of some scenarios: a run elsewhere is not judged by it
+            scope = hold_mask(p.df, c.get("where"))
+            if scope is not None:
+                good = good | ~np.asarray(scope, bool)
+        ok &= good
+    return ok
+
+
+def missed(p: Prepared, q: Dict, source: str = "") -> Optional[Dict[str, Any]]:
+    """None when every set ran in every scenario (then the ordinary answer is the answer). Else {sets, missed, whole,
+    holding, holds, each: [{at, runs, sets, holding, best}], goal, by_table?}: `holding` counts the sets that meet every
+    limit in each scenario they ran. `source`: the column that says which table a run came from."""
+    if not p.holds or not p.n_sets or bool((p.covered == p.n_combos).all()) or "mc_seed" in (q.get("roles") or {}).values():
+        return None
+    ok = _rows_ok(p, q)
+    if ok is None:
+        return None
+    n_miss = int((p.covered < p.n_combos).sum())
+    set_ok = np.ones(p.n_sets, bool)
+    np.logical_and.at(set_ok, p.set_id, ok)
+    goal = q.get("goal") or {}
+    col = goal.get("column")
+    y = pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float) if col in p.df.columns else None
+    key = None if y is None else np.where(ok & np.isfinite(y), y if goal.get("direction") != "max" else -y, np.inf)
+    # one run stands for its set only where the set has one run in the scenario; several: the worse one, as everywhere
+    each: List[Dict[str, Any]] = []
+    order = pd.DataFrame({"k": p.combo_id, "s": p.set_id})
+    groups = list(order.groupby("k", sort=False).indices.items())
+    if all(p.df[h].notna().all() for h in p.holds):          # in the order of their values
+        groups.sort(key=lambda g: tuple(v if isinstance(v, (int, float)) else str(v) for v in (_py(p.df[h].iloc[int(g[1][0])]) for h in p.holds)))
+    for _k, idx in groups[:MOST]:
+        idx = np.asarray(idx)
+        sets, inv = np.unique(p.set_id[idx], return_inverse=True)
+        good = np.ones(len(sets), bool)
+        np.logical_and.at(good, inv, ok[idx])
+        row: Dict[str, Any] = {"at": {h: _py(p.df[h].iloc[int(idx[0])]) for h in p.holds}, "runs": int(len(idx)),
+                               "sets": int(len(sets)), "holding": int(good.sum()), "best": None}
+        if key is not None and y is not None:
+            worst = np.full(len(sets), -np.inf)
+            np.maximum.at(worst, inv, key[idx])
+            if np.isfinite(worst).any():
+                j = int(np.argmin(worst))
+                r = int(idx[np.flatnonzero((inv == j) & (key[idx] == worst[j]))[0]])
+                row["best"] = {"params": {c: _py(p.df[c].iloc[r]) for c in p.params}, "goal": _py(y[r]), "set": int(sets[j])}
+        each.append(row)
+    out: Dict[str, Any] = {"sets": int(p.n_sets), "missed": n_miss, "whole": int(p.n_sets) - n_miss, "holding": int(set_ok.sum()),
+                           "holds": list(p.holds), "params": [c for c in p.params if c != source], "scenarios": int(p.n_combos),
+                           "goal": col if y is not None else None, "each": each}
+    if source and source in p.params:
+        of = p.df[source].astype(str).to_numpy()[p.first_row]
+        run_of = of[p.set_id]
+        out["by_table"] = []
+        for n in dict.fromkeys(of):
+            t: Dict[str, Any] = {"table": n, "sets": int((of == n).sum()), "holding": int(set_ok[of == n].sum()), "best": None}
+            if key is not None and y is not None:          # the table's best run, and where it was measured
+                k = np.where(run_of == n, key, np.inf)
+                r = int(np.argmin(k))
+                if np.isfinite(k[r]):
+                    t["best"] = {"params": {c: _py(p.df[c].iloc[r]) for c in p.params if c != source}, "goal": _py(y[r]),
+                                 "at": {h: _py(p.df[h].iloc[r]) for h in p.holds}}
+            out["by_table"].append(t)
+    return out
+

@@ -1,7 +1,8 @@
 /* What the plot and the table show for a study: the columns of the current mode, their names on
    screen, their scales, and which axes can be added. Pure functions of the study. */
+import { judgeText, noScenario, oneRun } from "./coverage";
 import type { TFn, TKey } from "../i18n";
-import type { Col, DeskPane, MapSpec, PlotStyle, Role, Scale, View } from "./model";
+import type { Col, DeskPane, Judge, MapSpec, PlotStyle, Role, Scale, View } from "./model";
 import { useSweeps, wireQuestion, type Study, type StudyColumn } from "./state";
 import { setKeep } from "./tabs";
 import { FLAG_COLS } from "./colors";
@@ -76,19 +77,23 @@ export function nextMapPair(s: Study): MapSpec | null {
 export const setColumns = (s: Study) => new Map((s.answer?.sets ?? []).map((c) => [c.name, c]));
 
 /** SX5: the goal's label says how each set is judged ("energy_wh · mean over scenarios (minimize)") */
-const JUDGE_IN = { worst: "swJudgeIn_worst", mean: "swJudgeIn_mean", median: "swJudgeIn_median", p90: "swJudgeIn_p90", best: "swJudgeIn_best" } as const;
+/** "fuel · worst case (minimize)" - with no scenario and one run a set, "fuel (minimize)": nothing was judged */
+const goalLabel = (t: TFn, s: Study, column: string, max: boolean, judge: Judge | undefined): string => {
+  const j = judgeText(t, s, judge);
+  return j ? t(max ? "swGoalLabelMax" : "swGoalLabelMin", { c: column, j }) : t(max ? "swGoalPlainMax" : "swGoalPlainMin", { c: column });
+};
 
 export function colLabel(t: TFn, s: Study, name: string): string {
   const c = s.answer?.sets.find((x) => x.name === name);
   if (name === "#goal") {
     const g = s.question.goal;
-    return g ? t(g.direction === "max" ? "swGoalLabelMax" : "swGoalLabelMin", { c: g.column, j: t(JUDGE_IN[g.judge ?? "worst"]) }) : t("swGoal");
+    return g ? goalLabel(t, s, g.column, g.direction === "max", g.judge) : t("swGoal");
   }
   const obj = /^#obj(\d+)$/.exec(name);
   if (obj) {                                     // a further objective's worst case (S19)
     const o = s.question.goals[s.question.active]?.optimize[Number(obj[1])];
     const j = s.question.goals[s.question.active]?.judge ?? "worst";
-    return o ? t(o.direction === "max" ? "swGoalLabelMax" : "swGoalLabelMin", { c: o.column, j: t(JUDGE_IN[j]) }) : name;
+    return o ? goalLabel(t, s, o.column, o.direction === "max", j) : name;
   }
   if (name === "#holds") return t("swHoldsCol");
   if (name === "#rank") return t("swRankCol");
@@ -109,7 +114,7 @@ export function colLabel(t: TFn, s: Study, name: string): string {
     const g = s.question.goal;
     return g ? t("swRobustGoalCol", { c: g.column }) : t("swRobustGoalCol", { c: "" });
   }
-  if (c?.group === "condition" && c.label) return `${c.label} · ${t(c.part === "worst" ? "swWorst" : c.part === "margin" ? "swMargin" : "swPassed")}`;
+  if (c?.group === "condition" && c.label) return `${c.label} · ${t(c.part === "worst" ? (noScenario(s) || oneRun(s) ? "swValueWord" : "swWorst") : c.part === "margin" ? "swMargin" : "swPassed")}`;
   const shown = (s.question.labels?.[name] || name) + (s.question.units?.[name] ? ` [${s.question.units[name]}]` : "");
   if (c?.group === "output" && c.agg && s.view.mode === "sets") return `${shown} · ${c.agg}`;
   return shown;

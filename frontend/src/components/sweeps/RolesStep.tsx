@@ -7,7 +7,7 @@
    now, then folding parts - each condition's values, the new columns, the goal's rarer options. */
 import { useEffect, useMemo, useState } from "react";
 import { pickPath } from "../../store";
-import { useT, type TFn } from "../../i18n";
+import { useT, type TFn, type TKey } from "../../i18n";
 import { Icon } from "../../icons";
 import { sweepApi, type Role } from "../../sweeps/api";
 import { assumptionsOf, useSweeps, type Study, type StudyColumn } from "../../sweeps/state";
@@ -280,6 +280,7 @@ export function RolesCenter({ study }: { study: Study }) {
         <Stat label={t("swMissing")} value={sm.missing} warn={sm.missing > 0} />
         <Stat label={t("swFailed")} value={sm.failedRuns} warn={sm.failedRuns > 0} />
       </div>
+      {(sm.onlyIn ?? []).length > 0 && <p className="hint sw-only-in">{sm.onlyIn!.map((x) => t("swOnlyInTables", { c: x.column, list: x.tables.join(", ") })).join(" · ")}</p>}
       {check.size > 0 && <p className="hint sw-check-note">{t("swToCheck", { n: check.size })}</p>}
       {goal.bulk}
       <div className="sw-table-wrap">
@@ -291,7 +292,7 @@ export function RolesCenter({ study }: { study: Study }) {
               <tr key={c.name} data-col={c.name} data-role={ch} aria-selected={goal.chosen(c.name)}
                 className={`${role === "ignore" ? "sw-unused" : ""}${check.has(c.name) ? " sw-to-check" : ""}${goal.mark(c.name)}`}>
                 {goal.name(c.name, c.role !== c.guessRole && <span className="sw-changed"> · {t("swYourChoice")}</span>)}
-                <td className="sw-role-cell"><RoleSelect name={c.name} value={ch} where="table" onChange={(r) => choose(c, r)} />
+                <td className="sw-role-cell" title={c.role === c.guessRole && c.why ? t("swWhyRole", { why: t(`swWhy_${c.why.code}` as TKey, c.why.args) }) : undefined}><RoleSelect name={c.name} value={ch} where="table" onChange={(r) => choose(c, r)} />
                   {ch === "ident" && (
                     <select className="sw-ident-kind" value={role} aria-label={t("swIdentKind")} onChange={(e) => st.setRole(c.name, e.target.value as Role)}>
                       <option value="id">{t("swRoleId")}</option><option value="recording">{t("swRoleRecording")}</option>

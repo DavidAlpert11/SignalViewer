@@ -336,9 +336,10 @@ def fig_map(m: Dict, color: str = "share", labels: Optional[Dict[str, str]] = No
         cb.set_label(_bidi(L.get("#mapShareKey", "share that holds")), fontsize=8, color=INK2)
     cb.ax.tick_params(labelsize=7.5, colors=INK2)
     cb.outline.set_visible(False)
+    fits = len(m["xs"]) <= 16 and len(m["ys"]) <= 24
     for j, r in enumerate(m["best"]):
         for i, b in enumerate(r):
-            if b is not None and (st or {}).get("numbers", True):
+            if b is not None and (st or {}).get("numbers", True) and fits:      # a number wider than its cell covers its neighbours
                 rgba = im.cmap(im.norm(best[j, i] if by_goal else share[j, i]))      # dark on a light cell
                 lum = 0.2126 * rgba[0] + 0.7152 * rgba[1] + 0.0722 * rgba[2]
                 ax.text(i, j, _fmt(b), ha="center", va="center", fontsize=8, fontweight="bold",
@@ -346,8 +347,12 @@ def fig_map(m: Dict, color: str = "share", labels: Optional[Dict[str, str]] = No
     if m.get("bestAt"):
         bi, bj = m["bestAt"]
         ax.text(bi + 0.42, bj + 0.38, "★", ha="right", va="top", fontsize=9, color="#ffb000")
-    ax.set_xticks(range(len(m["xs"]))); ax.set_xticklabels([_fmt(x) for x in m["xs"]], fontsize=8)
-    ax.set_yticks(range(len(m["ys"]))); ax.set_yticklabels([_fmt(y) for y in m["ys"]], fontsize=8)
+    # SF-1: 224 values of Kp under one axis were a black smear - as many names as there is room for, the first and evenly on
+    wide, tall = fig.get_size_inches()
+    for vals, put, room in ((m["xs"], ax.set_xticks, wide * 0.8 * 72 / 34), (m["ys"], ax.set_yticks, tall * 0.75 * 72 / 14)):
+        step = max(1, int(np.ceil(len(vals) / max(room, 1))))
+        at = list(range(0, len(vals), step))
+        put(at, [_fmt(vals[i]) for i in at], fontsize=8)
     ax.set_xlabel(_bidi(m["x"]), fontsize=9, color=INK2); ax.set_ylabel(_bidi(m["y"]), fontsize=9, color=INK2)
     for k in ax.spines.values():                     # R48-C3: no heavy frame - the Across charts' look
         k.set_visible(False)

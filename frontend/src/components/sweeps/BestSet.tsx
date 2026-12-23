@@ -10,6 +10,8 @@ import { colLabel, setColumns } from "../../sweeps/view";
 import { blockers } from "../../sweeps/limits";
 import { notify, notifyError } from "../../sweeps/notify";
 import { putInReport } from "../../sweeps/reportPart";
+import { heldOf, leftOutText, noScenario, partOf } from "../../sweeps/coverage";
+import MissedCard from "./MissedCard";
 import { bestIndex, runNear } from "../../sweeps/best";
 import { fmtValue } from "../../sweeps/scales";
 import { moreSamples, runsFromApp } from "../../sweeps/missing";
@@ -62,6 +64,7 @@ export default function BestSet({ study }: { study: Study }) {
   const st = useSweeps.getState();
   const cols = setColumns(study);
   const a = study.answer;
+  if (a && partOf(study)) return <MissedCard study={study} />;
   if (!a || !cols.get("#rank") || !study.question.goal) return null;
   const q = study.question;
   const holdsLine = q.conditions.length
@@ -104,8 +107,9 @@ export default function BestSet({ study }: { study: Study }) {
       <div className="sw-best-goal"><span>{colLabel(t, study, "#goal")}</span><b>{show("#goal")}</b></div>
       {extra.map((n) => <div key={n} className="sw-best-goal"><span>{colLabel(t, study, n)}</span><b>{show(n)}</b></div>)}
       <div className="sw-best-params">{params.map((p) => <span key={p}>{p} = <b>{show(p)}</b></span>)}</div>
+      {leftOutText(t, study).map((x) => <p key={x} className="hint sw-left-out">{x}</p>)}
       {margins.length > 0 && (
-        <div className="sw-best-margins" title={t("swBestMarginsHint")}>
+        <div className="sw-best-margins" title={t(noScenario(study) ? "swBestMarginsHintFlat" : "swBestMarginsHint")}>
           <span className="hint">{t("swBestMargins")}</span>
           {margins.map((c) => {
             const v = c.values[best];
@@ -134,7 +138,7 @@ export function GoalLine({ study }: { study: Study }) {
   return (
     <div className="sw-answer sw-goal-count sw-best-line" aria-live="polite" data-testid="sw-best-line">
       {q.conditions.length
-        ? <span className="sw-answer-n">{a.counts.holding.toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}</span></span>
+        ? <span className="sw-answer-n">{heldOf(study).toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}</span></span>
         : <span className="sw-no-goal hint" data-testid="sw-no-goal" data-n={a.counts.sets}>{t("swNoGoalYet", { n: a.counts.sets.toLocaleString() })}</span>}
       {best >= 0 && g && q.goal && <span className="sw-best-val"> · {t("swBestIs", { c: q.goal.column })} <b>{labelOf(g, g.values[best])}</b></span>}
       {" "}<button className="linklike" data-go="results" onClick={() => useSweeps.getState().setView({ step: "results" })}>{t("swToResults")}</button>

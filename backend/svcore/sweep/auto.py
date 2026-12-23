@@ -119,7 +119,7 @@ def analyse(df: pd.DataFrame, roles: Dict[str, str], top_sets: int = 5) -> Dict[
     outputs = [c for c in df.columns if roles.get(c) == "output"]
     rows = int(len(df))
     out: Dict[str, Any] = {"rows": rows, "params": [], "holds": [], "outputs": [], "drivers": {}, "failures": [], "sets": None,
-                           "next": [], "grid": None, "missing": 0, "constant": []}
+                           "next": [], "grid": None, "missing": 0, "constant": [], "cannot": []}
 
     def describe(c: str) -> Dict[str, Any]:
         s = df[c]
@@ -136,7 +136,13 @@ def analyse(df: pd.DataFrame, roles: Dict[str, str], top_sets: int = 5) -> Dict[
     out["params"] = [describe(c) for c in params]
     out["holds"] = [describe(c) for c in holds]
     inputs = params + holds
-    if inputs and rows:
+    # SF-1: what cannot be judged is said - a table with no parameter was reported as "all is well"
+    if not params:
+        out["cannot"].append("params")
+    # inputs sampled over their ranges (hundreds of values, not a few that repeat) are no grid: nothing is "never run"
+    sampled = any(d["distinct"] > max(12, min(200, rows // 20)) for d in out["params"])
+    out["sampled"] = sampled
+    if inputs and rows and not sampled:
         combos = int(df[inputs].drop_duplicates().shape[0])
         full = int(np.prod([max(1, df[c].nunique(dropna=True)) for c in inputs], dtype=np.float64))
         out["grid"] = {"combos": combos, "full": full, "repeats": rows / combos if combos else 0.0}
@@ -161,6 +167,8 @@ def analyse(df: pd.DataFrame, roles: Dict[str, str], top_sets: int = 5) -> Dict[
             d["mean"] = float(np.nanmean(y)) if fin.any() else None
         out["outputs"].append(d)
         nums[c] = y
+    if not nums:
+        out["cannot"].append("outputs")
     if nums:
         no_result = ~np.any(np.column_stack([np.isfinite(y) for y in nums.values()]), axis=1)
         out["missing"] = int(no_result.sum())
@@ -190,6 +198,8 @@ def analyse(df: pd.DataFrame, roles: Dict[str, str], top_sets: int = 5) -> Dict[
         out["failures"].append({"name": c, "rate": rate, "count": int(f.sum()), "where": where[:3]})
     # the sets that hold up: each parameter set's worst case over the scenarios
     directed = [c for c in nums if c not in fails and direction(c)]
+    if nums and not directed and not fails:
+        out["cannot"].append("direction")
     if params and (directed or fails):
         keys = df[params].astype(object).where(df[params].notna(), None)
         set_id = pd.factorize(pd.MultiIndex.from_frame(keys.astype(str)))[0]
@@ -209,6 +219,10 @@ def analyse(df: pd.DataFrame, roles: Dict[str, str], top_sets: int = 5) -> Dict[
         primary = directed[0] if directed else None
         key = np.zeros(n_sets) if primary is None else (cols[primary] if direction(primary) == "min" else -cols[primary])
         order = np.lexsort((np.nan_to_num(key, nan=np.inf), fail_rate))
+        # C4: a worst case is told only of the sets that ran every scenario; none did: the best of each scenario instead
+        n_scen = int(df[holds].drop_duplicates().shape[0]) if holds else 0
+        whole = scen_per >= n_scen if holds else np.ones(n_sets, bool)
+        order = order[whole[order]]
         first_row = pd.Series(np.arange(rows)).groupby(set_id).first().to_numpy()
         best: List[Dict[str, Any]] = []
         for s in order[:top_sets]:
@@ -221,7 +235,8 @@ def analyse(df: pd.DataFrame, roles: Dict[str, str], top_sets: int = 5) -> Dict[
             pareto = _pareto(m)
         never = int(np.sum(fail_rate == 0)) if fails else None
         out["sets"] = {"count": n_sets, "primary": primary, "directed": directed, "best": best, "pareto": pareto, "neverFail": never,
-                       "scenarios": int(df[holds].drop_duplicates().shape[0]) if holds else 0}
+                       "scenarios": n_scen, "whole": int(whole.sum()),
+                       "each": _each(df, params, holds, primary, nums, fails) if not whole.all() else []}
         # what to try next: the best set's value at the edge of a numeric parameter's range
         if best:
             for p in params:
@@ -235,6 +250,30 @@ def analyse(df: pd.DataFrame, roles: Dict[str, str], top_sets: int = 5) -> Dict[
     g = out["grid"]
     if g and g["combos"] < g["full"]:
         out["next"].append({"kind": "gaps", "missing": g["full"] - g["combos"], "full": g["full"]})
+    return out
+
+
+def _each(df: pd.DataFrame, params: List[str], holds: List[str], primary: Optional[str], nums: Dict[str, np.ndarray],
+          fails: Dict[str, np.ndarray]) -> List[Dict[str, Any]]:
+    """The best run of each scenario (at most 12): its parameters and the result it is ranked by - for a table where the
+    sets were not each run in every scenario. A run that failed is not the best of anything."""
+    if primary is None:
+        return []
+    y = nums[primary] * (1.0 if direction(primary) == "min" else -1.0)
+    ok = np.isfinite(y)
+    for f in fails.values():
+        ok &= ~f
+    out = []
+    for values, idx in df.groupby(holds, sort=True, dropna=False, observed=True).indices.items():
+        idx = np.asarray(idx)
+        good = idx[ok[idx]]
+        r = int(good[np.argmin(y[good])]) if len(good) else None
+        vs = values if isinstance(values, tuple) else (values,)
+        out.append({"at": {h: _plain(v) for h, v in zip(holds, vs)}, "runs": int(len(idx)),
+                    "values": {p: _plain(df[p].iloc[r]) for p in params} if r is not None else None,
+                    "best": float(nums[primary][r]) if r is not None else None})
+        if len(out) == 12:
+            break
     return out
 
 

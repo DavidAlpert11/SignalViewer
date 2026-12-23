@@ -36,7 +36,7 @@ Guess: the outputs are the trailing block - from the first column that looks lik
 scenario / case / seed... makes an input a `hold`. A constant column is `ignore` wherever it is.
 The user corrects the guess once; the study keeps it.
 """
-from svcore.sweep.columns import ROLES, SCALES, describe, describe_column, guess_roles, guess_scale  # noqa: F401
+from svcore.sweep.columns import ROLES, SCALES, SOURCE, describe, describe_column, guess_roles, guess_scale  # noqa: F401
 from svcore.sweep.io import SweepError, read_table  # noqa: F401
 from svcore.sweep.shape import head, summary  # noqa: F401
 from svcore.sweep.derived import SET_OPS, DerivedError  # noqa: F401,E402
