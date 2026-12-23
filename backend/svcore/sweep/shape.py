@@ -1,17 +1,22 @@
 """The shape of a study for a set of roles: sets, combinations, what is missing."""
-from typing import Dict, List
+from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 import pandas as pd
 
 
-def summary(df: pd.DataFrame, roles: Dict[str, str]) -> Dict:
-    """How many parameter sets, how many combinations of the hold-across columns, and which sets
-    miss a combination or have a run that gave no outputs."""
+def summary(df: pd.DataFrame, roles: Dict[str, str], need: Optional[Sequence[str]] = None) -> Dict:
+    """How many parameter sets, how many combinations of the hold-across columns, which sets miss a combination, and
+    how many runs gave no result. SF-1: a run has no result when an output the goal or a limit reads (`need`) is empty;
+    with none asked for yet, when every output is. A column that only one of the merged tables has is not a failure of
+    the others' runs: it is said as such (`onlyIn`)."""
     params = [c for c in df.columns if roles.get(c) == "param"]
     holds = [c for c in df.columns if roles.get(c) == "hold"]
     outs = [c for c in df.columns if roles.get(c) == "output"]
     out: Dict = {"rows": int(len(df)), "params": params, "holds": holds, "outputs": outs}
+    only = only_in(df, roles)
+    if only:
+        out["onlyIn"] = only
     # group numbers, not joined strings: a million rows in well under a second
     def ids(cols):
         return df.groupby(cols, sort=False, dropna=False, observed=True).ngroup().to_numpy()
@@ -41,8 +46,30 @@ def summary(df: pd.DataFrame, roles: Dict[str, str]) -> Dict:
     if seeds:       # MC: a set's samples differ by their seed - only the same seed twice is a run done twice
         dup = df.duplicated(subset=params + holds + seeds).to_numpy()
         duplicates = int(len(np.unique(set_id[dup])))
-    failed = int(df[outs].isna().any(axis=1).sum()) if outs else 0     # a run with an output missing did not finish
+    asked = [c for c in dict.fromkeys(need or []) if c in df.columns and roles.get(c) == "output"]
+    failed = int(df[asked].isna().any(axis=1).sum()) if asked else int(df[outs].isna().all(axis=1).sum()) if outs else 0
     out.update(sets=n_sets, complete=complete, missing=n_sets - complete, duplicates=duplicates, failedRuns=failed)
+    return out
+
+
+def only_in(df: pd.DataFrame, roles: Dict[str, str], source: str = "") -> List[Dict]:
+    """The columns that not every merged table has: [{column, tables: [those that have it]}] - none without a column
+    that says which table each row came from."""
+    from svcore.sweep.columns import SOURCE
+    src = source or df.attrs.get("source") or SOURCE
+    if src not in df.columns:
+        return []
+    of = df[src].astype(str)
+    names = list(of.unique())
+    if not 2 <= len(names) <= 50:
+        return []
+    out = []
+    for c in df.columns:
+        if c == src or not df[c].isna().any() or roles.get(c) in ("ignore", "id", "recording"):
+            continue
+        has = set(of[df[c].notna()].unique())
+        if has and len(has) < len(names):
+            out.append({"column": str(c), "tables": [n for n in names if n in has]})
     return out
 
 

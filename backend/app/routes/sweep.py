@@ -42,6 +42,7 @@ class SummaryReq(BaseModel):
     cells: Optional[List[Dict[str, Any]]] = None        # S2: values fixed by hand
     rowFilter: Optional[str] = None                     # S2: only the runs where it holds
     derived: Optional[List[Dict[str, Any]]] = None      # the new columns the filter may use
+    need: Optional[List[str]] = None                    # SF-1: the outputs the goal and the limits read - a run without one gave no result
 
 
 class QuestionReq(BaseModel):
@@ -159,7 +160,7 @@ def sweep_summary(req: SummaryReq):
         keep = hold_mask(df, holds)
         if keep is not None:
             df = df[keep]
-    return {**sweep.summary(df, req.roles), "rowsAll": total}
+    return {**sweep.summary(df, req.roles, req.need), "rowsAll": total}
 
 
 @router.get("/api/sweep/folder-kind")

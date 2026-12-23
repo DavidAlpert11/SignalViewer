@@ -1,7 +1,7 @@
 """Describing the columns and guessing their roles and scales (see svcore/sweep/__init__.py)."""
 import os
 import re
-from typing import Dict, List
+from typing import Any, Callable, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
@@ -80,55 +80,166 @@ def guess_scale(c: Dict) -> str:
     return "linear"
 
 
-def guess_roles(cols: List[Dict], rows: int, seeds: bool = True) -> List[str]:
-    """See the module docstring: outputs are the trailing block from the first measurement-like column. seeds=False:
-    the guess before Monte Carlo (a seed column is a scenario) - a study saved before it keeps its ranking."""
-    seed = seed_column([c["name"] for c in cols], lambda n: not any(c["constant"] or c["empty"] for c in cols if c["name"] == n)) \
-        if seeds else None
-    first_out = len(cols)
-    for i, c in enumerate(cols):
-        if c["constant"] or c["empty"] or c.get("paths") or (seeds and _SEED_NAME.match(c["name"])):
-            continue
-        # a measurement: many distinct numbers - or, in a small table, fractional values that never repeat
-        unique_frac = not c.get("integer", True) and c["distinct"] >= rows - c["missing"] and rows >= 4
-        if c["kind"] == "number" and (not _grid_like(c, rows) or unique_frac) and not _ID_NAME.search(c["name"]):
-            first_out = i
-            break
-    roles = []
-    for i, c in enumerate(cols):
-        if c["constant"] or c["empty"]:
-            roles.append("ignore")
-        elif seeds and _SEED_NAME.match(c["name"]):
-            roles.append("mc_seed" if c["name"] == seed else "ignore")     # a second seed-like column: the sample's number
-        elif c["name"] == "round" and c["kind"] == "number":     # EV0f: the launcher's round - never a parameter or output
-            roles.append("id")
-        elif c.get("paths") and (c["distinct"] > rows // 2 or _PATH_NAME.search(c["name"])):
-            roles.append("recording")
-        elif c["distinct"] == rows and rows > 50 and (_ID_NAME.search(c["name"]) or c.get("integer") or c["kind"] == "text"):
-            roles.append("id")
-        elif i >= first_out and c["kind"] != "text":          # text (labels, notes) cannot be limited or optimized: a scenario
-            roles.append("output")
-        elif _HOLD_NAME.search(c["name"]) or i >= first_out:
-            roles.append("hold")
-        else:
-            roles.append("param")
-    return roles
-
-
 # a name that reads as a result of a run (SX: the student's review - "k,c,overshoot,settling_time,run_id")
 _OUT_NAME = re.compile(r"(overshoot|settl|rise|error|err_|rmse|mse|cost|energy|margin|peak|loss|score|fuel|power|"
                        r"temp|sat|time_to|duration|max_|min_|mean_|_max|_min|_mean|_rms|result|output|out_)", re.I)
+# SF-1: names that say so by themselves (no one sweeps an overshoot), and names that say so only beside the data -
+# a time, a temperature or a power may as well be an input
+_OUT_SURE = re.compile(r"overshoot|settl|rise_?time|err(or)?(_|$)|error|rms|mse(_|$)|cost|energy|margin|score|fuel|"
+                       r"miss(?!ion|ile|ing)|crash|fail|result|output|(^|_)loss", re.I)
+_OUT_MAYBE = re.compile(_OUT_NAME.pattern + r"|time|drag|abort|noise|delay|latency|consum|violat|deviat|drift|vibr|jerk|collision|"
+                        r"diverg|unstable|residual|std|success|accura|efficien|endurance|reward|yield|throughput|(^|_)range|lift|"
+                        r"quality|(^|_)ok($|_)|pass", re.I)
+# a name that is an input whatever its values are: a controller's gains
+_IN_NAME = re.compile(r"(^|_)(k[pidcfs]|kff|gains?)(_|\d|$)|(^|_)[pid]_?gain|(^|_)(cutoff|setpoint)(_|$)", re.I)
+_SERIES_NAME = re.compile(r"^(time|t|timestamp|time_?u?m?s)\b", re.I)
+SOURCE = "_source"            # the column a merge adds: which table each row came from
+
+
+def _sure_result(c: Dict) -> bool:
+    return bool(_OUT_SURE.search(c["name"]))
+
+
+def _counting(c: Dict, rows: int) -> bool:
+    """1, 2, 3 ... one per row: a run's number."""
+    return bool(c.get("integer")) and c["distinct"] == rows - c["missing"] and rows >= 3 and c.get("max", 0) - c.get("min", 0) == c["distinct"] - 1
+
+
+def _launched(names: set) -> bool:
+    """A table the app collected from its runs (svcore/launcher.py): it has the app's own columns."""
+    return "run_id" in names and bool(names & {"round", "state", "matched"})
+
+
+def guess(cols: List[Dict], rows: int, seeds: bool = True, source: str = SOURCE,
+          moves_with: Optional[Callable[[str, str], float]] = None) -> List[Dict]:
+    """SF-1: the ONE guess of the columns' roles - the page, the command line and a study made from a table - from the
+    names and the data together, each with its reason: {role, why: {code, args}} (the page says it by the code).
+
+    The data first: inputs sit on a few values that repeat, and the outputs begin at the first measurement-like column.
+    The names where the data cannot tell - sampled (random) inputs are as many-valued as results, and in a small table
+    results repeat too: the outputs begin at the first name that reads as a result, with inputs before it. A name alone
+    never makes a column a parameter against its data: `moves_with` (the rank correlation of two columns) finds a
+    many-valued column that follows a parameter - a result with an unknown name.
+    seeds=False: the guess before Monte Carlo (a seed column is a scenario) - a study saved before it keeps its ranking."""
+    names = {c["name"] for c in cols}
+    app = _launched(names)
+    seed = seed_column([c["name"] for c in cols], lambda n: not any(c["constant"] or c["empty"] for c in cols if c["name"] == n)) \
+        if seeds else None
+    out: List[Dict] = [{} for _ in cols]
+
+    def put(i: int, role: str, code: str, **args: Any) -> None:
+        out[i] = {"role": role, "why": {"code": code, "args": args}}
+
+    # ---- what a column is whatever stands beside it
+    plain: List[int] = []                      # the rest: an input or a result
+    for i, c in enumerate(cols):
+        n = c["name"]
+        if c["constant"] or c["empty"]:
+            put(i, "ignore", "empty" if c["empty"] else "constant")
+        elif n == source or (n == "_file" and rows > 50 * c["distinct"]):   # (a folder of whole tables; a file per run: a recording's name)
+            # which file each row came from: tables to compare, never a scenario -
+            put(i, "param", "source")          # no set runs in every file, and none would hold
+        elif seeds and _SEED_NAME.match(n):
+            put(i, "mc_seed" if n == seed else "ignore", "seed" if n == seed else "seed2")   # a second seed-like column: the sample's number
+        elif n == "round" and c["kind"] == "number":     # EV0f: the launcher's round - never a parameter or output
+            put(i, "id", "round")
+        elif app and (n in ("state", "matched") or (n.endswith("_returned") and n[:-len("_returned")] in names)):
+            put(i, "ignore", "app")
+        elif c.get("paths") and (c["distinct"] > rows // 2 or _PATH_NAME.search(n)):
+            put(i, "recording", "paths")
+        elif c["distinct"] == rows and rows > 50 and (_ID_NAME.search(n) or c.get("integer") or c["kind"] == "text"):
+            put(i, "id", "id")
+        elif c["distinct"] == rows and rows >= 3 and (_ID_NAME.search(n) or n.lower() == "per"):
+            put(i, "id", "id")
+        else:
+            plain.append(i)
+    grid = {i: _grid_like(cols[i], rows) for i in plain}
+    number = {i: cols[i]["kind"] == "number" for i in plain}
+
+    def measured(i: int) -> bool:
+        """many distinct numbers - or, in a small table, fractional values that never repeat"""
+        c = cols[i]
+        unique_frac = not c.get("integer", True) and c["distinct"] >= rows - c["missing"] and rows >= 4
+        return number[i] and (not grid[i] or unique_frac) and not _ID_NAME.search(c["name"])
+
+    # ---- by the data: the outputs are the block from the first measurement-like column
+    by_data = next((i for i in plain if measured(i)), len(cols))
+    # ---- by the names: ... from the first name that reads as a result, when inputs come before it
+    by_name = len(cols)
+    series = bool(plain) and plain[0] == by_data and bool(_SERIES_NAME.match(cols[plain[0]]["name"]))   # a recording, not a table of runs
+    if not series:
+        for k, i in enumerate(plain):
+            c, later = cols[i], [cols[j] for j in plain[k + 1:]]
+            if not k or not number[i]:
+                continue
+            if _sure_result(c):
+                hit = not any(not _sure_result(x) and (_IN_NAME.search(x["name"]) or (_HOLD_NAME.search(x["name"]) and _grid_like(x, rows))) for x in later)
+            elif _OUT_MAYBE.search(c["name"]):
+                hit = measured(i) or all(_sure_result(x) or _OUT_MAYBE.search(x["name"]) or _counting(x, rows) for x in later)
+            else:
+                hit = False
+            if hit:
+                by_name = i
+                break
+    first_name = cols[by_name]["name"] if by_name < len(cols) else ""
+    known = any(i < min(by_data, by_name) and not _HOLD_NAME.search(cols[i]["name"]) for i in plain)     # the data found parameters
+    results = False                            # a result was met: what follows is one, unless its name says an input
+    chosen: List[str] = []
+    for i in plain:
+        c = cols[i]
+        n = c["name"]
+        hold = bool(_HOLD_NAME.search(n))
+        # a scenario still ahead, before the results: what stands before it is an input
+        ahead = any(i < j < by_name and grid[j] and _HOLD_NAME.search(cols[j]["name"]) and not _OUT_MAYBE.search(cols[j]["name"]) for j in plain)
+        if not number[i]:                      # text (labels, notes) cannot be limited or optimized: a scenario
+            if hold or i >= min(by_data, by_name):
+                put(i, "hold", "nameHold" if hold else "text")
+            else:
+                put(i, "param", "repeats", n=c["distinct"])
+        elif i >= by_name:
+            if _counting(c, rows) and not _sure_result(c) and i > by_name:
+                put(i, "id", "counts")
+            else:
+                put(i, "output", *(("nameOut",) if _sure_result(c) or _OUT_MAYBE.search(n) else ("after",)), **({} if _sure_result(c) or _OUT_MAYBE.search(n) else {"name": first_name}))
+            results = True
+        elif i < by_data:
+            put(i, "hold" if hold else "param", *(("nameHold",) if hold else ("repeats",)), **({} if hold else {"n": c["distinct"]}))
+        elif series:
+            put(i, "output", "measured", n=c["distinct"])
+        elif hold and grid[i] and (by_name < len(cols) or not known) and not _OUT_MAYBE.search(n):
+            put(i, "hold", "nameHold")
+        elif _IN_NAME.search(n):
+            put(i, "param", "nameIn")
+        elif not results and not _OUT_MAYBE.search(n) and (ahead or (not known and by_name < len(cols))) and not (
+                moves_with is not None and measured(i) and any(moves_with(x, n) > FOLLOWS for x in chosen)):
+            put(i, "param", "before", name=first_name or next(cols[j]["name"] for j in plain if j > i and _HOLD_NAME.search(cols[j]["name"])))
+        else:
+            put(i, "output", "measured" if measured(i) else "after", **({"n": c["distinct"]} if measured(i) else {"name": cols[by_data]["name"]}))
+            results = True
+        if out[i]["role"] == "param" and number[i]:
+            chosen.append(n)
+    return out
+
+
+FOLLOWS = 0.6           # a rank correlation above this with a parameter: the column follows it (sampled inputs do not)
+
+
+def guess_roles(cols: List[Dict], rows: int, seeds: bool = True) -> List[str]:
+    """The roles alone (see `guess`)."""
+    return [g["role"] for g in guess(cols, rows, seeds)]
 
 
 def guess_from_names(names: List[str]) -> Dict[str, str]:
     """EV0c: the roles of a table that does not exist yet, from its header line alone (*Paste a header line*): an id
     or a file -> ignore; a scenario-like name (wind, seed, case ...) -> hold; the inputs come first, so the columns
-    up to the last scenario-like name are parameters and the ones after it outputs. With no scenario-like name
+    up to the last scenario-like name are parameters and the ones after it outputs - and a name that is surely a result
+    (an overshoot, a miss) is an output wherever it stands. With no scenario-like name
     the columns before the first result-like name (overshoot, settling_time, energy, ...) are the inputs; with neither,
-    nothing tells inputs from outputs: all are outputs, and the user marks the parameters."""
+    nothing tells inputs from outputs: all are outputs, and the user marks the parameters. A table that exists is
+    guessed with its data (`guess`)."""
     last_in = max((i for i, n in enumerate(names) if _HOLD_NAME.search(n) or _SEED_NAME.match(n)), default=-1)   # a seed is an input
     if last_in < 0:          # no scenario: the columns before the first result-like name are the inputs (the review's
-        last_in = next((i for i, n in enumerate(names) if _OUT_NAME.search(n)), -1)   # k,c,overshoot,... - k, c in)
+        last_in = next((i for i, n in enumerate(names) if _OUT_NAME.search(n) or _OUT_SURE.search(n)), -1)   # k,c,overshoot,... - k, c in)
     out: Dict[str, str] = {}
     seed = seed_column(names)
     for i, n in enumerate(names):
@@ -139,11 +250,29 @@ def guess_from_names(names: List[str]) -> Dict[str, str]:
         elif _HOLD_NAME.search(n):
             out[n] = "hold"
         else:
-            out[n] = "param" if i < last_in else "output"
+            out[n] = "param" if i < last_in and not _OUT_SURE.search(n) else "output"
     return out
 
 
-def describe(df: pd.DataFrame, seeds: bool = True) -> List[Dict]:
+def _rank_corr(df: pd.DataFrame) -> Callable[[str, str], float]:
+    """|the rank correlation| of two columns, on at most 5,000 rows spread over the table (a guess, not a number shown)."""
+    d = df.iloc[:: max(1, len(df) // 5000)]
+    ranks: Dict[str, pd.Series] = {}
+
+    def rank(n: str) -> pd.Series:
+        if n not in ranks:
+            ranks[n] = d[n].rank()
+        return ranks[n]
+
+    def f(a: str, b: str) -> float:
+        r = rank(a).corr(rank(b)) if len(d) >= 12 else 0.0       # too few rows: chance alone gives as much
+        return abs(float(r)) if r == r else 0.0
+    return f
+
+
+def describe(df: pd.DataFrame, seeds: bool = True, source: str = "") -> List[Dict]:
+    """Every column described, with its guessed role, the reason (`why`) and scale. `source`: the name a merge gave its
+    column of tables, when it is not `_source`."""
     rows = len(df)
     if rows * df.shape[1] >= PARALLEL_CELLS and (os.cpu_count() or 1) > 1:
         # a big table (owner, 2026-12-06: an 800 MB file took long): the columns' hash passes on several cores -
@@ -153,8 +282,8 @@ def describe(df: pd.DataFrame, seeds: bool = True) -> List[Dict]:
             cols = list(ex.map(lambda c: describe_column(df[c], rows), df.columns))
     else:
         cols = [describe_column(df[c], rows) for c in df.columns]
-    for c, role in zip(cols, guess_roles(cols, rows, seeds)):
-        c["role"] = role
+    for c, g in zip(cols, guess(cols, rows, seeds, source or df.attrs.get("source") or SOURCE, _rank_corr(df))):
+        c["role"], c["why"] = g["role"], g["why"]
         c["scale"] = guess_scale(c)
     return cols
 
