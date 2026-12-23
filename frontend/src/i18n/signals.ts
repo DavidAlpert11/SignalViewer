@@ -126,7 +126,6 @@ export const en = {
   pairBy: "Pair by", pairByNames: "names (x with x)", pairByOrder: "order (1st with 1st)",
   pairsFound: "{n} pairs - one group, one Undo", pairsLeft: "Without a partner: {list}",
   pairsHint: "Each A with its B: the same name, else the same last part (IMU.x with IMU2.x), else one difference for all (vx with vx1, vy with vy1); or by the order chosen. The new signals are one group named by the two sides.",
-  palSelOps: "The {n} selected signals",
   selectGroup: "Select these {n}",
   unselectGroup: "Unselect these {n}",
   collapseAll: "Collapse all",

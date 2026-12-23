@@ -28,7 +28,7 @@ export const he: typeof en = {
   capTabAbilities: "מה אפשר לעשות", capTabHow: "איך עושים…?", capTabNew: "מה חדש",
   howSearch: "חיפוש משימות - הסרת גרף, A − B, איחוד…", howIntro: "תשובות קצרות. *לעשות את זה* מוביל ישר לשם; צעד שצריך משהו קודם אומר מה.",
   howDoIt: "לעשות את זה", howNone: "אין משימה מתאימה. Ctrl+K מוצא כל פקודה לפי המילים שלה.",
-  newIntro: "מה כל גרסה הביאה. בשורה שיש בה *לנסות* - הוא פותח את מה שהיא מתארת.", newTryIt: "לנסות", newVersion: "גרסה {v}", newNone: "אין פירוט לגרסה הזו.",
+  newIntro: "מה כל גרסה הביאה. בשורה שיש בה *לנסות* - הוא פותח את מה שהיא מתארת.", newTryIt: "לנסות", newVersion: "גרסה {v}",
   guideSearch: "חיפוש במדריך", guideNone: "אין במדריך התאמה.", keysFilter: "סינון קיצורי המקשים", upgMsgWhatsNew: "מה חדש",
   // DS2: the menus' groups and rows
   mnThisLine: "הקו הזה",

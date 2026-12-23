@@ -127,7 +127,6 @@ export const he: typeof en = {
   pairBy: "זיווג לפי", pairByNames: "שמות (x עם x)", pairByOrder: "סדר (ראשון עם ראשון)",
   pairsFound: "{n} זוגות - קבוצה אחת, ביטול אחד", pairsLeft: "בלי בן זוג: {list}",
   pairsHint: "כל A עם ה-B שלו: אותו שם, אחרת אותו חלק אחרון (IMU.x עם IMU2.x), אחרת הבדל אחד לכולם (vx עם vx1, vy עם vy1); או לפי הסדר שנבחר. הסיגנלים החדשים הם קבוצה אחת בשם שני הצדדים.",
-  palSelOps: "{n} הסיגנלים הנבחרים",
   selectGroup: "בחירת {n} אלה",
   unselectGroup: "ביטול הבחירה של {n} אלה",
   collapseAll: "כיווץ הכול",

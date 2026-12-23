@@ -10,9 +10,7 @@ export const en = {
   // one export button
   rdSaveAs: "Save as…",
   rdSaveAsHint: "The report as a file: an HTML page (every plot live, opens anywhere), PDF, Word, a presentation, Markdown; or sent to a Confluence page",
-  rdSaveHtmlPage: "HTML page",
   rdSaveMd: "Markdown (.md, the plots as pictures beside it)",
-  rdSaveMore: "More",
   rdReportLangHint: "The language the report is written in (its parts, headings and numbers) - not the app's",
   rdSource: "Source",
   rdOptionsCog: "The report's options: Markdown or LaTeX source, its theme, my templates; empty it or start again",
