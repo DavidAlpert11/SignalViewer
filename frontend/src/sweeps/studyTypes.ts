@@ -319,6 +319,9 @@ export interface DemoProgress extends LoopProgress {
 export interface RunFolders {
   round: number; saved: boolean; study_dir: string; program_dir: string; start: string; results_dir: string; results_arg: string; pattern: string; error: string;
   clean: { files: number; allowed: boolean; reason: string } | null;
+  /** rule R: `results_dir` is where the results are really read; added: the command's word that adds to {{results_dir}};
+   *  run_folder: the folder of each run inside it (`run_{{run_index}}`) */
+  added?: string; run_folder?: string;
   /** E1: a folder that is another study's (by: its name) or holds files nobody marked - this study takes `to` instead */
   moved?: { code: "folder_taken"; what: "rounds" | "results"; path: string; by: string; to: string }[];
 }
