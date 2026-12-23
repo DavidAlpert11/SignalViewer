@@ -4,6 +4,7 @@
 import { asOption } from "./columnRoles";
 import { removeOption } from "./options";
 import type { Group } from "./groups";
+import type { KeptStudy } from "./keptStudies";
 import { getPrefValue, setPref } from "../prefs";
 import { OUTPUT_AGGS } from "./model";
 import type { MergeSpec, Role, Scale, SweepColumn, SweepOpened, SweepSummary, SweepTemplate, TableRecipe, WireQuestion } from "./api";
@@ -38,6 +39,8 @@ export interface StudyPanelState {
   seenAt?: number | null;
   /** EV7: started from this study template (its path) and not saved yet - its files go beside the study on Save */
   fromTemplate?: string;
+  /** opened as an example (the rounds it had): put aside only when it was changed */
+  example?: { rounds: number };
 }
 export const emptyCommon = (): StudyPanelState => ({ open: false, demo: false, path: "", study: null, saved: "", past: [], future: [], result: null,
   next: null, submit: null, status: null, demoProgress: null, loopProgress: null, pinned: null, busy: false, error: "", guess: null, seenAt: null });
@@ -204,12 +207,16 @@ export interface SavedStudy {
   use?: number;
   /** SF-1: the study's own name (the file it was saved as); older files have none */
   name?: string;
+  /** which table of the open study file it is (C11) - in the autosave and in a study put aside only (savedHere) */
+  studyTable?: string;
 }
 
 export interface SweepsState {
   studies: Study[];
   /** the study file's part (Set up, Together, the loop) - C4 */
   common: StudyPanelState;
+  /** SF-1b: the studies that wait, put aside when another was opened - the newest first (keptStudies.ts) */
+  kept: KeptStudy[];
   /** what the middle shows (C6) */
   part: Part;
   /** the one Undo's order of steps, and Redo's (see SETUP_KEY) */
@@ -480,6 +487,9 @@ export function savedOf(s: Study): SavedStudy {
     question: s.question, view, merged: s.merged, log: s.log, iterations: s.iterations,
     tables: kept.map((x) => ({ name: x.name, recipe: x.recipe as TableRecipe })), use, ...(s.savedAs ? { name: s.savedAs } : {}) };
 }
+/** A table as the area itself keeps it (the autosave, a study put aside): also which table of the study it is - a file
+ *  the user saves is opened on its own, so it never says that. */
+export const savedHere = (s: Study): SavedStudy => ({ ...savedOf(s), ...(s.studyTable ? { studyTable: s.studyTable } : {}) });
 
 /** The column of tables a merge adds is a design choice (compared value by value), never a scenario: into the Design
  *  choices with the merged table, out of them with a table that has no such column. A tree of the user's own stays. */

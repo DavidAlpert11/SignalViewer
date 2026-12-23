@@ -193,11 +193,9 @@ def test_each_choice_says_what_it_does_and_opens_its_example(pg):
         pg.wait_for_selector(f".lp-choice[data-strategy={by}] .sw-try[data-try={case}]")
     assert pg.locator(".su-parallel button[data-par=one]").get_attribute("title")
     pg.locator(".lp-choice .sw-try[data-try=next_optimizer]").click()
-    dlg = pg.locator(".dialog").last                                         # the study was changed: asked first
-    dlg.wait_for()
-    dlg.locator(".btn.primary").click()
     pg.wait_for_selector(".sw-case[data-case=next_optimizer]")
     pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'external'")
+    assert pg.locator(".sw-back-to", has_text="one_at_a_time").count() == 1   # SF-1b: the changed one waits, no question
 
 
 def test_an_open_study_is_offered_again_after_a_reload(pg):
