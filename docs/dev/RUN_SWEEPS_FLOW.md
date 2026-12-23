@@ -215,3 +215,10 @@ Built with step 3 (help) - point 3 first, right after SF-1, because work is lost
 
 **J. Pace (owner, 2026-12-23: "only the minimum of checks that is needed, and a thorough one at the end").** While building: the new test of the rule and the one or two files right beside the change; no e2e, no repeated runs, type checks once at the end. After a merge: build, type checks and the
 merged areas' backend tests, once. The agents' opinions: at the design (done) and once on the finished app, by their acceptance checks - not after each fix. The end: whole backend, Vitest, whole e2e, the people test, the AI path. Work that shares no file runs at the same time.
+
+**K. The final table follows the columns (owner, 2026-12-23: "the app writes the input too, so every change of the columns changes the final table").** One table of all rounds (`next/collected_<table>.csv`, its exports, Data, the report), whatever changed on the way:
+1. Its columns are the columns of **now**, in the user's order: `round`, the run's number, `state`, the inputs, the outputs, then the inputs no longer varied, then what else the program wrote. The same after every round, so a script or an Excel sheet that reads it finds them by name and in place.
+2. **Added** input: earlier rounds have the value the user gave (empty until he answers, and said). **Removed**: the column stays with what was run; later rounds have the value the program reported, else empty. **Renamed**: one column, the new name, every round. **Role, limits, values changed**: the table does not change. An output defined later: earlier rounds have it if their files do.
+3. Inputs are the values the app **sent**; the program's own differ -> `<name>_returned` (B4).
+4. Before the round, one line says what the change does to the table: "The table gets a column gain; rounds 1-2 have 0.8". Each round's own files stay as they were written, never rewritten.
+5. Checks: add, remove, rename, reorder between rounds 1 to 4 -> one row per run, no column twice, no name of before, the best found in every round.

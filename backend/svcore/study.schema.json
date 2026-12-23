@@ -544,6 +544,10 @@
   "launcher": {
    "type": "object",
    "properties": {
+    "template_auto": {
+     "type": "boolean",
+     "description": "The parameters' template is generated and follows the columns; false: the user wrote it"
+    },
     "params_template": {
      "type": "string"
     },
@@ -1100,6 +1104,13 @@
     "minimum": 1
    },
    "description": "The rounds with failed or missing runs the user went on without: the best is marked again. Optional."
+  },
+  "unanswered": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "description": "D5: inputs whose kind (chosen, or must hold in all its values) was not answered yet; kept as a parameter, and no round is sent, until it is"
   },
   "column_order": {
    "type": "array",
