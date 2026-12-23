@@ -28,7 +28,7 @@ grid.
 - **The sentence** is computed from the numbers, e.g. *"Found the full-grid optimum within 0.5 % after 1 728
   runs – the full grid needs 9 261 × 12 = 111 132 runs (≈ 64× fewer)."*
 
-*Next round* runs one round; *Run until converged* stops when the best has not changed for two rounds, when
+*Run round N* runs one round; *Run until converged* stops when the best has not changed for two rounds, when
 nothing is left to propose, or at the round limit; *Reset* starts again. It runs in `~/.signalviewer/
 smart_sweep_demo`, never in the installed examples.
 
@@ -42,8 +42,8 @@ prints one line per round (runs, best, gap to the full-grid optimum) and the sam
 
 ## The loop – the same for your own program
 
-The demo is one case of **the loop**, which any study in Sweeps can run (the **Run** column on its right:
-*Next round*, *Run until converged*, *Stop*):
+The demo is one case of **the loop**, which any study in Sweeps can run (in *Next runs*:
+*Run round N*, *Run until a stop condition*, *Stop*):
 
 1. Signal Viewer proposes the next runs (the gains to try, each with its reason);
 2. it writes one parameters file per run and starts **the command** of the study – your program on this PC
@@ -59,7 +59,7 @@ opens as that table.
 ## Make it yours
 
 In the demo, *About this study* (in the Data step) → *Copy the demo to a folder…* copies the study and `sim.py`
-into a new folder and opens it as a study, nothing run yet. There, in **Data** → *Send runs* → *How to run*:
+into a new folder and opens it as a study, nothing run yet. There, in *Next runs* → *Run settings*:
 
 - **The command for one run** – one argument per line, run without a shell, e.g.
   `python` · `{{study_dir}}/my_sim.py` · `{{params_file}}` (`{{study_dir}}` is the study's folder; the command runs in
@@ -69,7 +69,7 @@ into a new folder and opens it as a study, nothing run yet. There, in **Data** �
 - **Results** – where a run's result file appears;
 - each table's **parameters file** – a template with `{{column}}` placeholders.
 
-Then *Next round* or *Run until converged* beside it. If no run of a round gives a result, the loop stops and shows the end of the command's output.
+Then *Run round 1* or *Run until a stop condition* beside it. If no run of a round gives a result, the loop stops and shows the end of the command's output.
 
 ## Your own program
 

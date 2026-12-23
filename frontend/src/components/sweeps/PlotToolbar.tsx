@@ -6,7 +6,7 @@ import { useT } from "../../i18n";
 import { FAILS, FLAG_COLS, HOLDS, rampCss } from "../../sweeps/colors";
 import { hasFilter } from "../../sweeps/filters";
 import { fmtValue, makeScale } from "../../sweeps/scales";
-import { useCanRedo, useCanUndo, useSweeps, type Study } from "../../sweeps/state";
+import { useSweeps, type Study } from "../../sweeps/state";
 import { axisChoices, axisOptions, colLabel, modeColumns, presetChoices, scaleOf, scopeKey, showKeyOf, shownAxes, type ColumnPreset } from "../../sweeps/view";
 import ColumnPicker from "./ColumnPicker";
 import type { TKey } from "../../i18n";
@@ -15,9 +15,13 @@ export const PRESET_KEY: Record<ColumnPreset, TKey> = { all: "swShowAll", "param
   params: "swShowParams", scenarios: "swShowScenarios", outputs: "swShowOutputs" };
 import { openMenu } from "../Overlays";
 
-export default function PlotToolbar({ study, shown, total, onKeep, onExclude, onExport, onExportPlot }:
-  { study: Study; shown: number | null; total: number; onKeep: () => void; onExclude: () => void; onExport: () => void; onExportPlot: () => void }) {
-  const canUndo = useCanUndo(), canRedo = useCanRedo();
+export default function PlotToolbar({ study, shown, total, what, tools, onKeep, onExclude, onExport, onExportPlot }:
+  { study: Study; shown: number | null; total: number;
+    /** what a line of the plot is - a "?" with the sentence on hover (it was a line of its own above the plot) */
+    what: string;
+    /** the plot's own tools at the row's end (its zoom) */
+    tools?: React.ReactNode;
+    onKeep: () => void; onExclude: () => void; onExport: () => void; onExportPlot: () => void }) {
   const t = useT();
   const { setView } = useSweeps.getState();
   const v = study.view;
@@ -54,11 +58,16 @@ export default function PlotToolbar({ study, shown, total, onKeep, onExclude, on
         <button className="btn outline" onClick={() => useSweeps.getState().restore(false)} title={t("swStepBackHint")}>{t("swStepBack")}</button>
         <button className="btn outline" onClick={() => useSweeps.getState().restore(true)}>{t("swRestore", { n: scoped })}</button>
       </>}
-      {/* undo / redo beside them (also Ctrl+Z / Ctrl+Y and the bar above) */}
-      <button className="iconbtn sw-undo" aria-label={t("undo")} title={t("undo")} disabled={!canUndo} onClick={() => useSweeps.getState().undo()}>↶</button>
-      <button className="iconbtn sw-redo" aria-label={t("redo")} title={t("redo")} disabled={!canRedo} onClick={() => useSweeps.getState().redo()}>↷</button>
-      <button className="btn outline" disabled={shown === 0} onClick={onExport} title={t("swExportShownHint")}>{t("swExportShown")}</button>
-      <button className="btn outline" onClick={onExportPlot} title={t("swExportPlotHint")}>{t("swExportPlot")}</button>
+      {/* SM-E20: one Export ▾ for the view (Undo / Redo are the top row's, Ctrl+Z / Ctrl+Y) */}
+      <button className="btn outline sw-export-menu" title={`${t("swExportShownHint")}\n${t("swExportPlotHint")}`} onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        openMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault() {}, stopPropagation() {} } as React.MouseEvent, [
+          { label: t("swExportShown"), disabled: shown === 0, run: onExport },
+          { label: t("swExportPlot"), run: onExportPlot },
+        ]);
+      }}>{t("swExportTable")} ▾</button>
+      <span className="hint sw-what-line" data-mode={v.mode} title={what} aria-label={what} tabIndex={0}>?</span>
+      {tools}
       {/* S15: the axes taken off lately, one click each to bring back */}
       {off.length > 0 && (
         <div className="sw-axes-off" role="group" aria-label={t("swAxesOff")}>

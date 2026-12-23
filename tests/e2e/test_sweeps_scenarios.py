@@ -57,7 +57,7 @@ def test_the_scenarios_choice_and_its_cost(pg):
     pg.locator(".sw-step-btn[data-flow=results]").click()
     pg.keyboard.press("Control+k")
     pg.fill(".palette-input", "every scenario")
-    pg.locator(".pal-label", has_text="Scenarios for each proposed point").first.click()
+    pg.locator(".pal-label", has_text="Scenarios for each proposed set").first.click()
     pg.locator(".sc-choice").wait_for()
 
 
@@ -95,7 +95,7 @@ def test_a_set_missing_scenarios_is_flagged_and_completed(pg):
     # Next runs: every scenario, 6 per point; the budget of 48 runs said as points
     _flow(pg, "next")
     _per(pg, "6")
-    assert "48 runs = about 8 points" in pg.locator(".sc-budget").inner_text()
+    assert "48 runs = about 8 sets" in pg.locator(".sc-budget").inner_text()
     pg.locator(".sw-step-btn[data-flow=results]").click()
     inc = pg.locator(".sw-incomplete")
     inc.wait_for()

@@ -114,7 +114,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     with open(os.path.join(stale, "statistics_99.csv"), "w") as f:
         f.write(HEADER + "\n9,9,9,0,0,0,0,0,0,old\n")
     pg.locator(".su-send-btn").click()
-    dlg = pg.locator(".dialog.small", has_text="Empty the results folder?")
+    dlg = pg.locator(".dialog.small", has_text="Empty before round 1?")
     dlg.wait_for()
     assert "holds 1 file" in dlg.inner_text()
     dlg.locator(".prompt-choice").select_option("empty")

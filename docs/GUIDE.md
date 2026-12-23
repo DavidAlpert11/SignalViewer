@@ -915,7 +915,7 @@ begin:
 
 - **I have results** – load a table of runs; the roles are guessed from its columns and fill the study's
   set-up (parameters and their ranges, scenarios, outputs), and the answer shows at once.
-- **Start from nothing** – *Send runs*: only what varies (values or ranges, steps, how many values in the
+- **Start from nothing** – the study's set-up: only what varies (values or ranges, steps, how many values in the
   first round), the scenarios and how to run (the command for one run on this PC, a wrapper, or your farm's
   launcher). No outputs and no goal: **Run round 1** runs that grid, and its results – even one row – open
   as a regular table in Data; Columns and goal (already filled: what varies, the scenarios, every other
@@ -923,7 +923,7 @@ begin:
 
 Every study goes through the same four steps: **1 Data · 2 Columns and goal · 3 Results · 4 Next runs**
 (a table of recordings has three: Data · Measures and limits · Results).
-**Data** holds the runs: on the left *Send runs* (what varies, the scenarios, how to run; how many of the
+**Data** holds the runs: on the left *Set-up* (*Columns and goal*: what varies, the scenarios, how to run; how many of the
 three are filled) and the study's tables – the layers of runs: each table, the tables merged into it and
 each round the loop has run (new ones marked); a click shows its data. *About this study*
 explains a demo. When the study has two systems (tables) or more, **Results** has a tab *All systems

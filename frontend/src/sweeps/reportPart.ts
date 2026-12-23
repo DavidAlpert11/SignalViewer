@@ -6,7 +6,7 @@
    sentences, the columns' names, the table as on screen, the figures on screen; the server makes the numbers and the
    figures from the table's answer (backend/app/reportparts_sweep.py, with app/sweep_report.py) or from the study file
    (svcore/sweeps_common.py). With a study file open, the part is the study's; else the active table's. */
-import { appendToDoc, docBody, docText, matchSweepName, metaOf, registerSweepSource } from "../reportDoc";
+import { appendToDoc, defaultDocText, docBody, docText, matchSweepName, metaOf, placePiece, registerSweepSource } from "../reportDoc";
 import { translate, type TFn } from "../i18n";
 import { actions, pickPath, useApp } from "../store";
 import { sweepApi } from "./api";
@@ -249,8 +249,15 @@ export async function putInReport(): Promise<void> {
     && openNames().names.filter((n) => matchSweepName([n], name) === 0).length === 1;
   const ref = pinned ? `[[sweep ${name}]]` : "[[sweep]]";
   const has = pinned ? new RegExp(`\\[\\[\\s*sweep\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*(\\||\\]\\])`, "i").test(text) : false;
-  if (!has && !/\[\[\s*sweep\s*(\||\]\])/i.test(text))
-    app.commit((ws) => appendToDoc(ws, app.lang, `${name ? `## ${name}\n\n` : ""}${ref}`));
+  if (!has && !/\[\[\s*sweep\s*(\||\]\])/i.test(text)) {
+    // SM-E20: a report nobody wrote yet (no text, no title) is the study's report - titled by its name, not "Report"
+    const fresh = !!name && !app.ws.report?.doc?.text && !metaOf(app.ws, app.lang).title.trim();
+    app.commit((ws) => {
+      if (!fresh) return appendToDoc(ws, app.lang, `${name ? `## ${name}\n\n` : ""}${ref}`);
+      ws.report = { ...metaOf(ws, app.lang), doc: { v: 1, text: placePiece(defaultDocText(ws, app.lang).replace(/^# .*$/m, () => `# ${name}`), ref) } };
+      return ws;
+    });
+  }
   actions.openReport();
 }
 

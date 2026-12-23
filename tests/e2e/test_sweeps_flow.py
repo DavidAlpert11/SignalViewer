@@ -267,7 +267,8 @@ def test_results_filter_keep_exclude_export_and_why(pg):
     pg.locator(".sw-plotbar .btn", has_text="Keep").click()
     pg.wait_for_selector(".sw-plotbar .btn:has-text('Restore all (1)')")
     assert rows() == kept
-    pg.locator(".sw-plotbar .btn", has_text="Export shown").click()
+    pg.locator(".sw-plotbar .sw-export-menu").click()
+    pg.locator(".menu.ctx button", has_text="Export shown").click()
     save_as(pg, "shown.csv")
     pg.wait_for_selector(".toast:has-text('runs written')")
     assert len(open(os.path.join(pg.env["out"], "shown.csv")).read().splitlines()) - 1 == kept * 18
@@ -280,7 +281,8 @@ def test_results_filter_keep_exclude_export_and_why(pg):
     assert "roll_error_deg" in pg.locator(".sw-why").inner_text() or "overshoot_pct" in pg.locator(".sw-why").inner_text()
     pg.locator(".sw-detail [aria-label='Close']").click()
     # the plot alone, from the results
-    pg.locator(".sw-plotbar .btn", has_text="Export the plot").click()
+    pg.locator(".sw-plotbar .sw-export-menu").click()
+    pg.locator(".menu.ctx button", has_text="Export the plot").click()
     save_as(pg, "sets_plot.html")
     pg.wait_for_selector(".toast:has-text('sets_plot.html')")
 
@@ -879,7 +881,7 @@ def test_the_next_runs_map_fills_its_place(pg):
       font: parseFloat(getComputedStyle(s.querySelector('text.sw-ax')).fontSize) })""")
     assert abs(r["w"] - r["vb"]) < 2, r                              # not scaled down
     assert r["w"] >= 0.6 * r["main"], r                              # 5 x 3 cells: most of the width
-    assert r["font"] >= 12, r
+    assert r["font"] >= 11.99, r                     # 12 px as the type scale writes it (0.923rem of 13)
 
 
 def test_nothing_holds_leads_somewhere(pg):
@@ -1150,13 +1152,13 @@ def test_four_steps_five_tabs_and_the_goal_as_one_table(pg):
     tabs = pg.locator(".sw-center-tabs button").all_inner_texts()
     # the two kinds of lines say how many they draw (owner, 2026-11-03: the tabs looked the same)
     assert tabs == ["Parameter sets · 45", "All runs · 810", "Charts", "Decide"]   # TR1: + Across a column; TR7: no Report (the top row's)
-    assert pg.locator(".sw-plotbar .sw-undo").is_enabled()
-    pg.locator(".sw-plotbar .sw-undo").click()                   # the last change undone (the optimize choice with it)
+    assert pg.locator(".sw-plotbar .sw-undo").count() == 0       # SM-E20: one Undo for the area - the top row's
+    pg.locator(".topbar button[aria-label='Undo']").click()                   # the last change undone (the optimize choice with it)
     pg.wait_for_function("!document.querySelector('.sw-best')")
-    pg.locator(".sw-plotbar .sw-redo").click()
+    pg.locator(".topbar button[aria-label='Redo']").click()
     pg.wait_for_selector(".sw-best:has-text('kp_roll = ')")
     _tab(pg, "runs")
-    pg.wait_for_selector(".sw-what-line:has-text('A line per run')")
+    pg.wait_for_selector(".sw-what-line[data-mode=runs][title^='A line per run']")
 
 
 def test_all_runs_shows_the_scenarios(pg):

@@ -870,7 +870,8 @@ def run_until(s: studies.Study, max_rounds: Optional[int] = None, on_round=None,
             if L.per_round(s) and clean is None and (pv := clean_preview(s))["files"]:
                 raise L.LauncherError(f"Round {pv['round']} was not started: its results folder "
                                       f"{next(d['path'] for d in pv['dirs'] if d['files'])} holds {pv['files']} files from "
-                                      "before. Press Next round to say whether to empty it, or empty it always (Run settings).")
+                                      f"before. Press Run round {pv['round']} to say whether to empty it, or empty it always "
+                                      "(Run settings > Folders > Empty before a round).")
         out = run_round(s, measure_fn=measure_fn, clean=clean, strategy=strategy, manual=manual)
         s = studies.load(s.path)
         if on_round:

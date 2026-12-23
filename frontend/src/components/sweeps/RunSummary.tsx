@@ -19,14 +19,20 @@ export function RunSummary({ k }: { k: number }) {
   const start = path ? run?.cwd ?? f?.start ?? "" : "";
   const out = path ? f?.results_dir ?? run?.results_dir ?? "" : resultsRead(study).replace(/[\\/][^\\/]*$/, "");
   const pattern = study.launcher?.results?.dir ? study.launcher.results.pattern || "*.csv" : "";
+  // SM-E20: a folder under the study's own is shown from the study's folder on ("…/my_study/stat/round_1") - the whole
+  // path in its tooltip; a temp or deep path filled six broken lines here. The command stays whole: it is what runs.
+  const short = (x: string): string => {
+    const nx = x.replace(/\\/g, "/"), up = (f?.study_dir ?? "").replace(/\\/g, "/").replace(/\/+$/, "").replace(/\/[^/]*$/, "");
+    return up && nx.startsWith(`${up}/`) ? `…/${nx.slice(up.length + 1)}` : x;
+  };
   return (
     <dl className="lp-what rs-sum">
       <dt>{t("rsRuns")}</dt>
       <dd>{hasCmd ? <><code dir="ltr"><bdi>{run?.command_text ?? joinCommand(study.launcher?.submit ?? [])}</bdi></code>
         <span className="hint">{where === "pc" ? t("lpLocal", { n: study.launcher?.local_workers || defaultWorkers(workers) }) : where === "wrapper" ? t("lpWrapper") : t("lpFarm")}</span></>
         : <span className="rs-none">{t("rsNoCommand")}</span>}</dd>
-      {!!start && <><dt>{t("suCmdStart")}</dt><dd><code dir="ltr"><bdi>{start}</bdi></code></dd></>}
-      {!!out && <><dt>{t("rsWrites", { k: f?.round ?? k })}</dt><dd><code dir="ltr"><bdi>{inFolder(out, pattern)}</bdi></code>
+      {!!start && <><dt>{t("suCmdStart")}</dt><dd><code dir="ltr" title={start}><bdi>{short(start)}</bdi></code></dd></>}
+      {!!out && <><dt>{t("rsWrites", { k: f?.round ?? k })}</dt><dd><code dir="ltr" title={inFolder(out, pattern)}><bdi>{short(inFolder(out, pattern))}</bdi></code>
         {hasCmd && !resultsTold(study) && <span className="rs-warn">{t("rsNotTold")}</span>}</dd></>}
     </dl>
   );

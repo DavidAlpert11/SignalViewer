@@ -253,8 +253,7 @@ export function RolesCenter({ study }: { study: Study }) {
   return (
     <>
       <div className="sw-toolrow" role="toolbar" aria-label={t("swStepColumns")}>
-        <button className="btn outline" disabled={!study.history.past.length} onClick={st.undo} title={`${t("undo")} (Ctrl+Z)`}><Icon.Undo width={14} height={14} /> {t("undo")}</button>
-        <button className="btn outline" disabled={!study.history.future.length} onClick={st.redo} title={`${t("redo")} (Ctrl+Y)`}><Icon.Redo width={14} height={14} /> {t("redo")}</button>
+        {/* SM-E20: Undo / Redo are the top row's (Ctrl+Z / Ctrl+Y) - one pair for the area */}
         <span className="spacer" />
         <button className="btn outline" disabled={!changed} onClick={st.resetRoles}>{t("swResetGuessed")}</button>
         <span className="sw-menu-wrap">

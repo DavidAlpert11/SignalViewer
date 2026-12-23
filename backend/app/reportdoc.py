@@ -446,7 +446,7 @@ details.sec>summary:hover h2{text-decoration:underline;text-underline-offset:3px
 .doc a{color:#2f6fd0;text-underline-offset:2px}[data-theme=dark] .doc a{color:#7fb0ff}
 .doc details.more{margin:-.2em 0 1em}.doc details.more>summary{cursor:pointer;font-style:italic;color:var(--muted);max-width:75ch}
 .doc details.more[open]>summary{margin-bottom:.4em}
-.doc .md-wrap{max-width:100%;overflow-x:auto}@media print{.doc .md-wrap{overflow:visible}}.doc table.md{width:auto;min-width:40%;margin:4px 0 14px}.doc table.md td,.doc table.md th{white-space:normal;text-align:start;direction:inherit;overflow-wrap:anywhere}
+.doc .md-wrap{max-width:100%;overflow-x:auto}@media print{.doc .md-wrap{overflow:visible}}.doc table.md{width:auto;min-width:40%;margin:4px 0 14px}.doc table.md td,.doc table.md th{white-space:normal;text-align:start;direction:inherit;overflow-wrap:anywhere}.doc table.md th{overflow-wrap:break-word}
 .doc table.md td:not(:first-child){direction:inherit;text-align:start}
 .doc table.md td.num{direction:ltr;unicode-bidi:isolate}[dir=rtl] .doc table.md td.num{text-align:right}
 .doc hr{border:0;border-top:1px solid var(--line);margin:22px 0}

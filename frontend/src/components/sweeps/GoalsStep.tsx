@@ -3,7 +3,7 @@
    counts - cells of the column's own row (`useGoalCells`, shown by RolesStep). Beside the table: the goals (Goal 1, 2...
    to try what happens when a limit moves), how a set is judged, and under "More options" the rest (conditions in some
    scenarios, expressions, robustness). Under it: what blocks, what ranks, the goals side by side. */
-import { deskOf } from "./Desk";
+import { showPareto } from "../../sweeps/showPareto";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useT, type TFn } from "../../i18n";
 import { sweepApi, type VariantResult } from "../../sweeps/api";
@@ -285,13 +285,4 @@ function GoalsCompare({ study }: { study: Study }) {
       </div>
     </div>
   );
-}
-
-/** The Results' charts with a Pareto chart (added when there is none): the objectives' trade-off. */
-function showPareto(study: Study) {
-  const st = useSweeps.getState();
-  const desk = deskOf(study);
-  const has = desk.panes.findIndex((p) => p.kind === "pareto");
-  const panes = has >= 0 ? desk.panes : [{ kind: "pareto" as const }, ...desk.panes];
-  st.setView({ step: "results", center: "charts", desk: { ...desk, panes } });
 }
