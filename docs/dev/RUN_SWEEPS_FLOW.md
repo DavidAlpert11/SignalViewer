@@ -207,7 +207,7 @@ The people test gets these six as questions: found in at most two looks, by all 
 
 **I. Help where one types; an example never takes the place of my work (owner, 2026-12-23).** Seen: with an unsaved study of one column, the Run screen has six *Try it* links; each opens an example *instead of* the study. It asks first, but says
 "your study stays as last saved" also when it was never saved - then nothing stays.
-1. Every field has its help in place: a grey example in the empty field, and a "?" that opens beside it, without leaving the screen: what goes here in one sentence, one example **made of my own columns and program**, the common mistake, *Put it in* (one Undo).
+1. Every field has its help in place: its example (rule S: never inside the field), and a "?" that opens beside it, without leaving the screen: what goes here in one sentence, one example **made of my own columns and program**, the common mistake, *Put it in* (one Undo).
 2. The *Try it* links leave the Columns and Run screens. Examples are on the start screen and in Help only.
 3. Opening an example, another study or a new one never loses the one in hand: it is kept as it is, unsaved edits included and also with no file yet, and one line stays in sight: *Back to my study*. No question is needed then.
 4. Checks: half-built study without a file -> open an example, run it, *Back to my study*: every column, value and command is there, and after closing the app too. The people test: stopped at a field, the person finds what to write without leaving the screen.
@@ -286,3 +286,12 @@ Signed by Yael, tables, truth and the architect, with their texts.
 1. The app reads the results from the folder the command really names: `{{results_dir}}` and what follows it, `/` or `\\` (`{{results_dir}}\round{{round}}`, `{{results_dir}}/run_{{run_index}}`). When the folder has no round of its own and the command adds one, that is the round's folder; when both have it, it works as written, and one quiet line offers *Take the second round out*.
 2. It is said where one meets it: beside `{{results_dir}}` in the `{{` list, in its "?" and in the pasted line's table: "the results folder of this round, the round is in it already: stat/round_1, then stat/round_2".
 3. The Results line always shows the folder that will really be read.
+
+**S. The example does not disappear (owner, trying it, 2026-12-23: "the moment one starts to type even something small it all disappears ... and it cannot be copied"; with the texts of Dana, Yael and exe).** This was the manager's mistake in rule I1 (a grey example *in* the empty field).
+1. No example inside a field. It stands under the field that has the cursor, small, with its pattern in words: "from : step : to, for example `20:20:100`", and stays while typing, until the cursor leaves. The start screen's pasted line, the one field there, has it always. Elsewhere the "?" holds it.
+2. Its text can be selected. One button at a time: *Put it in* while the field is empty, *Copy* once something is typed. Pressing it does not take the cursor away.
+3. In a table it floats under the cell: no row moves, no next cell is covered while one types down a column with Enter. What was understood stands beside it, not instead of it.
+4. The example is made of my own columns and program where possible (field_help).
+5. Limits (at least / at most, the target) get no example: a suggested number looks like a recommendation. They show the column's range, "1.9 to 26", when it is known.
+6. Inside a field stay only words of what goes there when it has no label ("a new column's name", "search").
+7. Every field of Sweeps (36 places) now; the other 93 of the app after it, by the same component.
