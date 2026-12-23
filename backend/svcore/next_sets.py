@@ -485,7 +485,7 @@ def suggest(p: Prepared, holds: np.ndarray, goal: Optional[np.ndarray], maximize
     if study is not None and p.params and all(g.numeric):
         names = [(rename or {}).get(c, c) for c in p.params]
         pts = g.values.to_numpy(dtype=float)
-        space = Space(study, names, pts, refine=True)
+        space = Space(study, names, pts)                 # (SR9: on the values typed - only a round near the best goes between)
         skip = ~space.inside(pts)
     only = None if focus is None else {p.params.index(c) for c in focus if c in p.params}
     order: List[int] = []

@@ -280,7 +280,7 @@ class Rows:
     def repeated(self, judged: Sequence[str]) -> Tuple[int, List[Dict[str, Any]]]:
         """The sets run again with a different result in a column of `judged` (what the goal and the limits read): how
         many, and the first of them {values, rounds}."""
-        return (0, []) if self.superseded is None else _differently(*self.superseded, judged)
+        return (0, []) if self.superseded is None else _differently(self.superseded, judged)
 
 
 def counted_rows(df: pd.DataFrame, sets: Sequence[str], scenarios: Sequence[str], seed: Optional[str], c: Counting) -> Rows:
@@ -320,8 +320,8 @@ def counted_rows(df: pd.DataFrame, sets: Sequence[str], scenarios: Sequence[str]
     return out
 
 
-def _differently(df: pd.DataFrame, key: np.ndarray, rounds: np.ndarray, newest: np.ndarray, res: np.ndarray, old: np.ndarray,
-                 names: List[str], judged: Sequence[str]) -> Tuple[int, List[Dict[str, Any]]]:
+def _differently(superseded: Tuple[Any, ...], judged: Sequence[str]) -> Tuple[int, List[Dict[str, Any]]]:
+    df, key, rounds, newest, res, old, names = superseded
     cols = [x for x in dict.fromkeys(judged) if x in df.columns and pd.api.types.is_numeric_dtype(df[x])]
     if not cols:
         return 0, []
@@ -437,9 +437,9 @@ def computed_on(tables: Sequence[Tuple[pd.DataFrame, Rows, Counting, Sequence[st
     lost = [k for k, n in open_.items() if n["unmatched"] and not n["back"]]
     warn += [{"code": "round_not_matched", "round": k, "sent": open_[k]["sent"]} for k in lost]
     for x in again:                    # a run whose set has an earlier result is not one the best waits for
-        n = open_.get(x["round"])
-        if n is not None and x["used"] is not None:
-            open_[x["round"]] = {**n, x["state"]: max(0, n[x["state"]] - x["runs"]), "sent": n["sent"] - x["runs"]}
+        had = open_.get(x["round"])
+        if had is not None and x["used"] is not None:
+            open_[x["round"]] = {**had, x["state"]: max(0, had[x["state"]] - x["runs"]), "sent": had["sent"] - x["runs"]}
     short = {k: n for k, n in open_.items() if k not in lost and n["failed"] + n["not_run"] + n["unmatched"]}
     if short:
         warn.append({"code": "runs_missing", "rounds": list(short), "sent": total("sent", short), "back": total("back", short),

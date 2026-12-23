@@ -807,8 +807,9 @@ def answer(p: Prepared, q: Dict) -> Dict:
         out["monteCarlo"] = mc_answer(p, rank, goal, score is not None and len(objs) >= 2)
     if p.counting is not None and p.rows is not None and p.raw is not None:
         judged_cols = [str(c) for c in _judged_columns(q)]
-        out.update(counted.computed_on([(p.raw, p.rows, p.counting, judged_cols)], _goal_said(q), [c["label"] for c in conds]))
-        out["warnings"] += _uncounted_better(p, q, out)
+        said = counted.computed_on([(p.raw, p.rows, p.counting, judged_cols)], _goal_said(q), [c["label"] for c in conds])
+        out = {**out, **said}
+        out["warnings"] = said["warnings"] + _uncounted_better(p, q, out)
     return out
 
 
