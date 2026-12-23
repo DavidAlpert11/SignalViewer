@@ -282,3 +282,16 @@ def test_stop_and_go_on_later_writes_the_rounds_end(tmp_path):
     assert not pr["running"] and pr["interrupted"]["why"] == "stopped" and pr["interrupted"]["left"] == 4
     from app.routes import system
     system.WINDOW_STATE["close_ok"] = False
+
+
+def test_study_show_says_that_a_round_was_cut_off(tmp_path, monkeypatch):
+    """An agent asks `study-show` first: "1 round(s) done" over a round that was cut off sent it on to conclude."""
+    from signalviewer import study_agents
+    from svcore import loop
+    asked = []
+    monkeypatch.setattr(loop, "settle", lambda path: asked.append(path))
+    monkeypatch.setattr(loop, "interrupted", lambda s: {"round": 1, "sent": 12, "back": 8, "failed": 0, "left": 4, "why": "closed", "at": 1.0})
+    path = tmp_path / "a.svstudy.json"
+    path.write_text(json.dumps({"version": 1, "name": "a", "tables": [{"id": "T1", "paths": []}], "shared": [{"name": "az"}],
+                                "search": {"params": {"az": {"text": "1, 2"}}}}), encoding="utf-8")
+    assert study_agents.show(str(path))["interrupted"]["left"] == 4 and asked == [str(path)]
