@@ -41,6 +41,7 @@ from app.routes import (
     render,
     session,
     sweep,
+    sweep_conclusion,
     sweep_strip,
     sweep_tables,
     sweeps_common,
@@ -182,6 +183,7 @@ async def _write_error(request: Request, exc: OSError):
 
 app.include_router(files.router)
 app.include_router(sweep.router)
+app.include_router(sweep_conclusion.router)   # rules T - T3: the conclusion, what if, the decision
 app.include_router(sweep_strip.router)     # rule L: the strip on top, what is only looked at, the best to take elsewhere (H6)
 app.include_router(sweep_tables.router)    # UX5.5: the open tables' other endpoints
 app.include_router(sweeps_common.router)    # W14 / W15

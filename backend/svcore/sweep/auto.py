@@ -10,7 +10,7 @@ table read with no question asked - what Sweeps can say before the user sets a g
   and where most
 * the sets that hold up: per parameter set its worst case over the scenarios (the largest error, the longest time...;
   directions guessed from the names, and said so), failures first; how many sets no other beats on every result
-* what to try next: a best value at the edge of the range tried; combinations never run
+* what the table says (`said`: svcore/sweep/conclude.py), and what to try next: combinations never run
 
 Every number is computed on all the rows. Pure: no drawing, no app (app/reportparts_sweep_auto.py writes it).
 """
@@ -19,6 +19,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
+
+from svcore.sweep.conclude import MOST_SETS, read
+from svcore.sweep.evaluate import source_of
 
 # a result whose smaller value is better / larger is better, by its name (a guess - the report says it is one)
 _HIGHER = re.compile(r"margin|score|success|accura|efficien|endurance|reward|yield|throughput|(^|_)range|lift|quality|(^|_)ok($|_)|pass", re.I)
@@ -119,7 +122,7 @@ def analyse(df: pd.DataFrame, roles: Dict[str, str], top_sets: int = 5) -> Dict[
     outputs = [c for c in df.columns if roles.get(c) == "output"]
     rows = int(len(df))
     out: Dict[str, Any] = {"rows": rows, "params": [], "holds": [], "outputs": [], "drivers": {}, "failures": [], "sets": None,
-                           "next": [], "grid": None, "missing": 0, "constant": [], "cannot": []}
+                           "next": [], "grid": None, "missing": 0, "constant": [], "cannot": [], "said": [], "at_end": []}
 
     def describe(c: str) -> Dict[str, Any]:
         s = df[c]
@@ -237,16 +240,14 @@ def analyse(df: pd.DataFrame, roles: Dict[str, str], top_sets: int = 5) -> Dict[
         out["sets"] = {"count": n_sets, "primary": primary, "directed": directed, "best": best, "pareto": pareto, "neverFail": never,
                        "scenarios": n_scen, "whole": int(whole.sum()),
                        "each": _each(df, params, holds, primary, nums, fails) if not whole.all() else []}
-        # what to try next: the best set's value at the edge of a numeric parameter's range
-        if best:
-            for p in params:
-                d = next(x for x in out["params"] if x["name"] == p)
-                v = best[0]["values"][p]
-                if isinstance(v, (int, float)) and d["distinct"] >= 3 and "lo" in d:
-                    if v == d["hi"]:
-                        out["next"].append({"kind": "edge", "param": p, "side": "hi", "value": v})
-                    elif v == d["lo"]:
-                        out["next"].append({"kind": "edge", "param": p, "side": "lo", "value": v})
+        # what the table says, by the one set of rules (svcore/sweep/conclude.py): a best at the end of the range by chance,
+        # or noise "explained by no input alone", is not a finding
+        if best and primary is not None and whole.all() and n_sets <= MOST_SETS and not df[params].isna().any(axis=None):
+            fine = np.asarray(fail_rate == fail_rate.min())
+            src = source_of(df)
+            out["said"] = read(df[params].iloc[first_row], key, fine, primary, unnamed=[src] if src else [])
+        ends = {d["name"]: (d["lo"], d["hi"]) for d in out["params"] if "lo" in d and d["distinct"] >= 3}
+        out["at_end"] = [p for p in params if best and p in ends and best[0]["values"][p] in ends[p]]
     g = out["grid"]
     if g and g["combos"] < g["full"]:
         out["next"].append({"kind": "gaps", "missing": g["full"] - g["combos"], "full": g["full"]})
