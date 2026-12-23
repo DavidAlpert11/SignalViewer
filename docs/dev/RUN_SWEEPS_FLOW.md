@@ -287,8 +287,8 @@ Signed by Yael, tables, truth and the architect, with their texts.
 2. It is said where one meets it: beside `{{results_dir}}` in the `{{` list, in its "?" and in the pasted line's table: "the results folder of this round, the round is in it already: stat/round_1, then stat/round_2".
 3. The Results line always shows the folder that will really be read.
 
-**S. The example does not disappear (owner, trying it, 2026-12-23: "the moment one starts to type even something small it all disappears ... and it cannot be copied"; with the texts of Dana, Yael and exe).** This was the manager's mistake in rule I1 (a grey example *in* the empty field).
-1. No example inside a field. It stands under the field that has the cursor, small, with its pattern in words: "from : step : to, for example `20:20:100`", and stays while typing, until the cursor leaves. The start screen's pasted line, the one field there, has it always. Elsewhere the "?" holds it.
+**S. The example does not disappear (owner, trying it, 2026-12-23: "the moment one starts to type even something small it all disappears ... and it cannot be copied"; with the texts of Dana, Noam, Yael and exe).** This was the manager's mistake in rule I1 (a grey example *in* the empty field).
+1. No example inside a field. It stands under the field that has the cursor, small, in words a person says, since the field reads them: "for example: 20 to 100 step 20, or 20, 40, 60" (he: "למשל: 20 עד 100 בקפיצות של 20, או 20, 40, 60"; Noam: `20:20:100` told me nothing; the short form is in the "?"), and stays while typing, until the cursor leaves. The start screen's pasted line, the one field there, has it always. Elsewhere the "?" holds it.
 2. Its text can be selected. One button at a time: *Put it in* while the field is empty, *Copy* once something is typed. Pressing it does not take the cursor away.
 3. In a table it floats under the cell: no row moves, no next cell is covered while one types down a column with Enter. What was understood stands beside it, not instead of it.
 4. The example is made of my own columns and program where possible (field_help).
