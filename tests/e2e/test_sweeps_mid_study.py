@@ -95,6 +95,9 @@ def test_the_goal_changed_between_rounds_is_said(pg):
     assert "min energy" in text
     assert pg.locator(".rc-next .lp-best").count() == 0 and pg.locator(".rc-next .lp-answer").count() == 0     # not the old goal's best
     _run_round(pg, 3)
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)  # every round ends in Results: back to the rounds
+    _flow(pg, "next")
+    pg.wait_for_selector(".ms-notes .ms-goal")
     assert pg.locator(".ms-notes .ms-goal").count() == 1               # still said: rounds 1-2 were another goal's
     assert pg.locator(".rc-next .lp-best").count() == 1
     # Rounds: "another goal" on round 3, and the chart's line is round 3 alone
