@@ -6,15 +6,17 @@ import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { canTick, changeTable, count, countThese, isLast, type Asked } from "../../sweeps/strip";
 import { askDoubles, compared, keepDoubles, setCompared, togetherOf } from "../../sweeps/readyTables";
-import type { Study } from "../../sweeps/state";
-import { chooseUnmatched, editStudy, followWholeTables, refreshLoop, useStudyPanel } from "../../sweeps/studyStore";
+import { useSweeps, type Study } from "../../sweeps/state";
+import { goFlow } from "../../sweeps/goFlow";
+import { chooseUnmatched, editStudy, followWholeTables, isUnsaved, refreshLoop, rerunRound, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { lookAt } from "../../sweeps/looking";
 import { notify, notifyError } from "../../sweeps/notify";
 import { noStar } from "../../sweeps/coverage";
 import { bestNumber, chipKey, chipName, chipState, howText, iso, matchText, stem } from "../../sweeps/stripText";
-import { stripApi, type Chip, type Doubles, type StripAnswer } from "../../sweeps/stripApi";
+import { stripApi, type Chip, type Doubles, type Show, type StripAnswer } from "../../sweeps/stripApi";
 import ConvergenceChart from "./ConvergenceChart";
+import { saveStudyDialog } from "./StudyPanel";
 import MergeBox from "./MergeBox";
 import TableParts from "./TableParts";
 
@@ -40,8 +42,10 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
   const box = (c: Chip) => (!all.length || (all.length < 2 && !s.chips.length) ? null : c.can_count && can
     ? <input type="checkbox" checked={c.counted} aria-label={`${t("tpDtCount")}: ${chipName(t, c)}`} title={t("tpDtRange")} onChange={() => {}} onClick={(e) => tick(c, e.shiftKey)} /> : <span className="hint">{chipState(t, c)}</span>);
   const act = (f: () => Promise<unknown>) => () => { void f().catch(notifyError); };
+  // looking is Data's: a line per run there (what is not counted is no combination of the answer)
+  const look = (show: Show) => { lookAt(study.tableId, show); useSweeps.getState().setView({ mode: "runs" }); if (place === "results") goFlow("data"); };
   const merge = (k: number) => act(async () => { const r = await studyApi.merge(path, k); await studyApi.status(path, true, k); await followWholeTables(); await refreshLoop(); notify(t("tpDtMerged", { k, back: r.back, sent: r.sent })); });
-  const again = (k: number) => act(async () => { const r = await studyApi.rerunFailed(path, k); notify(t("tpDtRerunSent", { k, n: r.again })); await refreshLoop(); });
+  const again = (k: number) => act(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; notify(t("tpDtRerunSent", { k, n: await rerunRound(k) })); });
   const readLog = (k: number) => act(async () => {
     const st = await studyApi.status(path, false, k), bad = st.runs.find((x) => x.state === "failed" || x.state === "missing") ?? st.runs[0];
     if (bad) setLog({ k, text: `${bad.run_id}\n${(await studyApi.runLog(path, bad.run_id, k)).text}` });
@@ -59,7 +63,7 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
           <tr key={k} data-round={k} className={c.counted ? "" : "tp-dim"}>
             <td>{box(c)}</td><td className="num">{k}{c.star && !noStar(study) && " ★"}</td><td><bdi dir="ltr">{(c.when ?? "").replace("T", " ").slice(0, 16)}</bdi></td><td>{howText(t, c.how)}</td>
             <td className="num">{n(c.runs)}</td><td className="num">{n(c.back)}</td><td className={`num${bad ? " sw-error" : ""}`}>{n(bad)}</td><td className="num">{bestNumber(c.best)}</td><td>{changed(c)}</td>
-            <td className="tp-acts"><button className="linklike" onClick={() => { lookAt(study.tableId, { round: k }); }}>{t("tpDtShow")}</button>
+            <td className="tp-acts"><button className="linklike" onClick={() => look({ round: k })}>{t("tpDtShow")}</button>
               {can && <><button className="linklike" title={t("tpDtMergeTip")} onClick={merge(k)}>{t("tpDtMerge")}</button>
                 {bad > 0 && <><button className="linklike" onClick={again(k)}>{t("tpDtRerun")}</button><button className="linklike" onClick={readLog(k)}>{t("tpDtLog")}</button></>}
                 {c.why === "left_out" && <button className="linklike" onClick={act(() => chooseUnmatched(k, null))}>{t("tpDtUndoLeft")}</button>}</>}</td>
@@ -71,7 +75,7 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
           <tr key={c.table} data-table={c.table} className={c.counted || c.as === "compare" ? "" : "tp-dim"}>
             <td>{box(c)}</td><td><bdi>{chipName(t, c)}</bdi>{c.star && " ★"} {c.as === "join" && <span className="hint">{t("tpJoined")}</span>}</td><td className="num">{n(c.runs)}</td><td className="num">{c.part ? "–" : n(c.holding)}</td>
             <td className="num">{c.part ? "–" : bestNumber(c.best)}</td><td><bdi>{(c.only ?? []).join(", ")}</bdi></td>
-            <td className="tp-acts">{c.why !== "compare" && <button className="linklike" onClick={() => lookAt(study.tableId, { table: c.table! })}>{t("tpDtShow")}</button>}
+            <td className="tp-acts">{c.why !== "compare" && <button className="linklike" onClick={() => look({ table: c.table! })}>{t("tpDtShow")}</button>}
               {s.kind === "study" && can && <button className="linklike" onClick={act(() => changeTable(c, { remove: true }, onAsk))}>{t("tpTakeOut")}</button>}</td>
           </tr>))}</tbody></table></div>}
       {s.kind === "study" && can && all.some((c) => c.as === "join") && <StudyDoubles s={s} study={study} />}

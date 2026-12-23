@@ -725,10 +725,26 @@ export const tablesPending = (s = get()): boolean => !!s.path && !s.demo && !!s.
 /** B7: *Count by number* / *Leave out* for a round whose rows did not match (null: neither) - written by the server into the
  *  study's file (the round's table is made again with it), then read. The study must be saved. */
 export async function chooseUnmatched(round: number, choice: "by_number" | "left_out" | null): Promise<void> {
-  await studyApi.unmatched(get().path, round, choice);
-  await lookAtFile();
+  const my = doc, path = get().path;
+  await studyApi.unmatched(path, round, choice);
+  const { study, stamp } = await studyApi.open(path);          // written for the user: no "another program changed it"
+  if (!isDoc(my)) return;
+  takeFile(study, stamp);
   await followWholeTables();
   await refreshLoop();
+}
+
+/** A round's failed runs sent again, followed to their end here: then the study's table is made again with what came. */
+export async function rerunRound(round: number): Promise<number> {
+  const my = doc, { again } = await studyApi.rerunFailed(get().path, round);
+  void (async () => {
+    do { await new Promise((r) => window.setTimeout(r, 600)); if (!isDoc(my)) return; await refreshLoop(); } while (isDoc(my) && get().loopProgress?.running);
+    if (!isDoc(my)) return;
+    await lookAtFile();
+    await followWholeTables();
+    await refreshLoop();
+  })().catch(notifyError);
+  return again;
 }
 
 /** A round's files opened: what they hold is seen - only rounds written later stay *new*. */

@@ -415,6 +415,7 @@ export const swEn = {
   swOptionsRemove: "Not an option",
   swOptionsTree: "Design choices - the best of each",
   swOptionsTreeLead: "Each branch at its own best set (every scenario still has to hold); each level picks its best child. The price is against the best sibling.",
+  swOptionsTreeLeadFlat: "Each branch at its own best set; each level picks its best child. The price is against the best sibling.",
   swOptionsNoGoal: "Choose what to optimize in Columns and goal: each choice is compared by its best set.",
   swOptionsBest: "best",
   swOptionsPrice: "+{p} against {v}",

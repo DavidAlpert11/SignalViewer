@@ -217,6 +217,8 @@ export const he: typeof en = {
   tpSure: "כמה זה בטוח",
   tpSureSteps: "במרחק צעד אחד: {hold} מתוך {n} עומדים גם הם, {goal} בין {lo} ל-{hi} (כאן {best}).",
   tpSureClosest: "{n} הקרובים ביותר: {hold} עומדים גם הם, {goal} בין {lo} ל-{hi} (כאן {best}).",
+  tpSureStepsGoal: "במרחק צעד אחד: {goal} בין {lo} ל-{hi} (כאן {best}).",
+  tpSureClosestGoal: "{n} הקרובים ביותר: {goal} בין {lo} ל-{hi} (כאן {best}).",
   tpSureOne: "במרחק צעד אחד: {goal} {lo} (כאן {best}).",
   tpSureNone: "לא הורץ שום דבר לידו, ולכן אי אפשר לדעת כמה מהר זה משתנה.",
   tpSureThin: "הדרישה הקרובה ביותר: {label}, נשאר {margin} ({pct} %).",

@@ -101,7 +101,8 @@ function tableMenu(e: React.MouseEvent, t: ReturnType<typeof useT>, s: StripAnsw
   menuAt(e, [
     { label: t("tpJoin"), checked: c.as === "join", run: run(() => changeTable(c, { as_: "join" }, onAsk)) },
     { label: t("tpCompare"), checked: c.as === "compare", run: run(() => changeTable(c, { as_: "compare" }, onAsk)) },
-    { label: t("tpTakeOut"), sep: true, run: run(() => changeTable(c, { remove: true }, onAsk)) },
+    { label: "", sep: true, run: () => {} },
+    { label: t("tpTakeOut"), run: run(() => changeTable(c, { remove: true }, onAsk)) },
   ]);
 }
 

@@ -6,8 +6,7 @@ import { useState } from "react";
 import { fmtInt, fmtNum, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
-import { useStudyPanel, editStudy, isUnsaved, lookAtFile, refreshLoop, roundChoice, saveStudyAs } from "../../sweeps/studyStore";
-import { studyApi } from "../../sweeps/studyApi";
+import { useStudyPanel, chooseUnmatched, editStudy, isUnsaved, roundChoice, saveStudyAs } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
 import { termsOf } from "../../sweeps/objective";
 import { goFlow } from "../../sweeps/goFlow";
@@ -98,9 +97,7 @@ function Unmatched({ r, onLeft }: { r: RoundReport; onLeft: () => void }) {
         return x;
       });
       if (!(await saveStudyAs(path))) return;
-      await studyApi.unmatched(path, r.round, c);
-      await lookAtFile();
-      await refreshLoop();
+      await chooseUnmatched(r.round, c);
       if (c === "left_out") onLeft();
     } catch (x) { notifyError(x); } finally { setBusy(false); }
   };
