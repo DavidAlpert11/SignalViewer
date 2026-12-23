@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { api, type RunInfo, type SignalInfo } from "./api";
 
 /**
  * T22: small pictures of signals for the file list. Only rows on screen ask, in one batched
@@ -26,6 +26,33 @@ function flush() {
     }
   }).catch(() => { for (const b of batch) waiting.delete(b.key); });
   if (queue.length) timer = window.setTimeout(flush, 30);
+}
+
+/** A signal's version for its picture: its sample count, its data's version (its own, a made signal; else its file's)
+ *  and the change made on it - what the file list and the plots' right-axis offer both ask with. */
+export function sparkVersion(s: SignalInfo, runs: RunInfo[]): string {
+  return `${s.n ?? s.samples ?? 0}:${s.version ?? runs.find((r) => s.id.startsWith(`${r.id}/`))?.version ?? ""}:${s.transform ? JSON.stringify(s.transform) : ""}`;
+}
+
+/** PF-1: the pictures of these signals, from the ones already here (the file list's) - only the others are asked,
+ *  in one request, and kept. A signal that is no longer open: null. */
+export async function sparksOf(ids: string[], runs: RunInfo[]): Promise<Record<string, Spark>> {
+  const out: Record<string, Spark> = {};
+  const ask: { id: string; key: string }[] = [];
+  for (const id of ids) {
+    const info = runs.flatMap((r) => r.signals).find((x) => x.id === id);
+    const key = info ? `${id}@${sparkVersion(info, runs)}` : "";
+    if (key && cache.has(key)) out[id] = cache.get(key) ?? null;
+    else ask.push({ id, key });
+  }
+  if (ask.length) {
+    const r = await api.sparks(ask.map((a) => a.id));
+    for (const a of ask) {
+      out[a.id] = r.sparks[a.id] ?? null;
+      if (a.key) cache.set(a.key, out[a.id]);
+    }
+  }
+  return out;
 }
 
 /** The picture of signal `id` at `version` (undefined while it is on its way). */

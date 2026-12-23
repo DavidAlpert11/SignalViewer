@@ -19,7 +19,7 @@ import { sendReportToConfluence } from "../clip";
 import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docText, isLatexDoc, metaOf, plotRef, reportSaver, sweepForReport, tabRef } from "../reportDoc";
 import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
-import { exportLibrary, fileBase, importLibrary, mapProfile, readyInsert, readyReports, saveMineAsk } from "../reportReady";
+import { exportLibrary, fileBase, importLibrary, mapProfile, readyInsert, readyReports, reportScan, saveMineAsk } from "../reportReady";
 import { mapKinds } from "../mapProfile";
 import DemoGuide from "./DemoGuide";
 
@@ -235,7 +235,7 @@ export default function ReportScreen() {
   const untouchedNow = !latex && (!ws.report?.doc || !text.trim() || text.trim() === defaultDocText({ ...ws, report: { ...meta, doc: undefined } }, lang).trim());
   const offerSweeps = !startGone && sweepNames.length > 0 && untouchedNow;
   const startSweeps = async () => {
-    const scan = await api.reportParts(undefined, ws.messageStreams);
+    const scan = await reportScan();
     const list = await readyReports(scan, meta.lang, { sweeps: sweepNames }, (ws.notes ?? []).length > 0);
     const r = list.find((x) => x.id === "sweeps");
     if (r) ready(r.text);
@@ -249,7 +249,7 @@ export default function ReportScreen() {
   const startAuto = async () => {
     const st = useApp.getState();
     try {
-      const scan = await api.reportParts(undefined, ws.messageStreams);
+      const scan = await reportScan();
       const list = await readyReports(scan, meta.lang, { sweeps: sweepForReport()?.names() ?? [], top: st.diffTop, small: st.diffSmall,
         profile: mapProfile(mapKinds(ws.tabs)) }, (ws.notes ?? []).length > 0);
       const r = list.find((x) => x.id === "auto") ?? list[0];
