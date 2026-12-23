@@ -148,7 +148,13 @@ def test_a_failed_round_can_be_changed_and_takes_its_own_place(tmp_path):
     good = list(s.launcher.submit)
     s = _edit(s, lambda d: d["launcher"]["submit"].__setitem__(1, "nothere.py"))
     assert any("nothere.py" in p for p in loop.command_preview(s)["problems"])
-    with pytest.raises(L.LauncherError):
+    with pytest.raises(loop.NotReady):               # a program that is not there: nothing is sent, no round is made
+        loop.run_round(s)
+    assert not S.load(s.path).history
+    with open(os.path.join(s.folder, "bin", "fails.py"), "w", encoding="utf-8") as f:
+        f.write("raise SystemExit('no licence')\n")
+    s = _edit(s, lambda d: d["launcher"]["submit"].__setitem__(1, "fails.py"))
+    with pytest.raises(L.LauncherError, match="No run of round 1"):
         loop.run_round(s)
     s = _edit(s, lambda d: d["launcher"].update(submit=good))
     sent = loop.round_table(s, "sent")
@@ -180,8 +186,8 @@ def test_monte_carlo_seeds_are_a_column_and_stay_whole(tmp_path):
     t = loop.round_table(s)
     seed = next(c["name"] for c in t["columns"] if c["seed"])
     s = _with(s, t, set={"1": {seed: 900}})
-    with pytest.raises(L.LauncherError):             # (this case's program is not where _case says: only what was sent)
-        loop.run_round(s)
+    loop.write_next(s)                               # what is sent, without running it
+    s = S.load(s.path)
     assert _sent(s, 1)[0][seed] == 900 and isinstance(_sent(s, 1)[0][seed], int)
     s2 = _case(tmp_path / "b", "own_format")
     s2 = _with(s2, loop.round_table(s2), set={"1": {seed: 1.5}})

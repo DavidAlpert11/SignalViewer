@@ -19,14 +19,23 @@ def _edit(s, change):
     return S.load(s.path)
 
 
+def _failing(s) -> str:
+    """a program that is there and ends with an error: a round whose program is missing is not sent at all (rule K)"""
+    with open(os.path.join(s.folder, "bin", "fails.py"), "w", encoding="utf-8") as f:
+        f.write("raise SystemExit('no licence')\n")
+    return "fails.py"
+
+
 def _failed_round_of_other_columns(tmp_path):
     s = _case(tmp_path, "bin_xml")
     right = {k: json.loads(open(s.path, encoding="utf-8").read())[k] for k in ("shared", "search")}
 
+    bad = _failing(s)
+
     def old(d):
         d["shared"] = [{"name": "Kp"}]
         d["search"] = {"params": {"Kp": {"text": "1, 2, 3"}}, "constraints": []}
-        d["launcher"]["submit"][1] = "nothere.py"
+        d["launcher"]["submit"][1] = bad
     s = _edit(s, old)
     with pytest.raises(L.LauncherError, match="No run of round 1 gave a result"):
         loop.run_round(s)
@@ -64,7 +73,8 @@ def test_the_apps_button_makes_it_again_too(tmp_path):
 def test_a_failed_round_of_the_same_columns_is_sent_again_as_it_was(tmp_path):
     s = _case(tmp_path, "bin_xml")
     good = list(s.launcher.submit)
-    s = _edit(s, lambda d: d["launcher"]["submit"].__setitem__(1, "nothere.py"))
+    bad = _failing(s)
+    s = _edit(s, lambda d: d["launcher"]["submit"].__setitem__(1, bad))
     with pytest.raises(L.LauncherError):
         loop.run_round(s)
     s = _edit(s, lambda d: d["launcher"].update(submit=good))
@@ -82,7 +92,7 @@ def test_a_round_with_results_is_never_made_again(tmp_path):
     assert not loop.outdated(s)
 
 
-@pytest.mark.parametrize("p, said", [({}, "has no values to run yet"), ({"text": "low, high"}, "not numbers")])
+@pytest.mark.parametrize("p, said", [({}, "has no values to run yet"), ({"text": "low, high"}, "not (a )?number")])
 def test_a_parameter_without_numbers_is_never_sent_as_0(tmp_path, p, said):
     def change(d):
         d["start"].pop("pick")
