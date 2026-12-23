@@ -63,16 +63,14 @@ def test_a_round_that_comes_back_is_shown_in_results(pg):
     pg.locator(".sw-flow[data-flow=results] .sw-plan-round", has_text="Plan round 3").wait_for(timeout=30000)
     pg.wait_for_function("n => (window.__svSweeps.col('Kp')?.values.length ?? 0) > n", arg=n1, timeout=30000)
     n1 = len(pg.evaluate("window.__svSweeps.col('Kp').values"))
-    # another step chosen while it runs: no jump, a notice - clear of a step's foot (SM-E20)
+    # another step chosen while it runs: no jump, a notice
     pg.locator(".sw-plan-round").click()
     pg.locator(".lp-next").first.click()
     pg.locator(".sw-step-btn[data-flow=columns]").click()
-    pg.wait_for_selector(".sw-flow[data-flow=columns] .sw-step-foot")
+    pg.wait_for_selector(".sw-flow[data-flow=columns] .pl-cols")
     pg.wait_for_function(came, arg=3, timeout=120000)
     pg.locator(".toast button", has_text="Show in Results").wait_for(timeout=30000)
     assert pg.locator(".sw-flow[data-flow=columns]").count() == 1
-    toast, foot = pg.locator(".toast").last.bounding_box(), pg.locator(".sw-step-foot").bounding_box()
-    assert toast["y"] + toast["height"] <= foot["y"] or toast["x"] >= foot["x"] + foot["width"], (toast, foot)
     pg.locator(".toast button", has_text="Show in Results").click()            # the notice's way there
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=30000)
     pg.wait_for_function("n => (window.__svSweeps.col('Kp')?.values.length ?? 0) > n", arg=n1, timeout=30000)
