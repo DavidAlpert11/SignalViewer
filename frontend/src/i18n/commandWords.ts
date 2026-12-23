@@ -11,6 +11,8 @@ export const en = {
   "cmd_plots-clear": "Clear the signals of the selected plots",
   "kw_goto-time": "go to time jump seek cursor at t seconds clock goto",
   "hp_goto-time": "Type a time (12.5, 1:02.5, 10:42:07) - the cursor goes there; a time typed straight in Ctrl+K works too.",
+  "kw_auto-report": "automatic report ready report everything found verdict generate write",
+  "hp_auto-report": "The automatic report of the open files, in the Report screen.",
   "kw_link-tabs": "link time every tab all tabs sync same time cursors",
   "hp_link-tabs": "Every tab opens on the same time and cursors.",
   "cmd_sw-scenarios": "Scenarios for each proposed point (Sweeps)",

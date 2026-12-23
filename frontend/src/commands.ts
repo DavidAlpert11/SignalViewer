@@ -216,6 +216,8 @@ export const COMMANDS: Command[] = [
   { id: "compare", labelKey: "compare", group: "compare", icon: "Compare", run: set({ panel: "compare" }) },
   { id: "messages", labelKey: "msgPanel", group: "msgPanel", icon: "Messages", run: set({ panel: "messages" }) },
   { id: "report", labelKey: "report", group: "report", icon: "Report", everywhere: true, run: () => actions.openReport() },
+  // KB-1 item 7: the empty plot's *Automatic report* chip by its name in Ctrl+K (it answered "No commands match")
+  { id: "auto-report", labelKey: "chipAutoReport", group: "report", icon: "Report", needs: "file", run: () => { void import("./reportReady").then((m) => m.openAutoReport("auto")); } },
   // FD-1: the areas of the top row, by their names - from any area (Report above is the third)
   { id: "area-recordings", labelKey: "areaRecordings", group: "workAreas", everywhere: true, run: set({ area: "recordings" }) },
   { id: "area-sweeps", labelKey: "areaSweeps", group: "workAreas", everywhere: true, run: set({ area: "sweeps", startOpen: false }) },
