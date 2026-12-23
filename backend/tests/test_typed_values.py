@@ -1,8 +1,10 @@
 """D1 (the agreed rules): values changed since the last round are what the next one runs, and it says so; the usual way is
 one choice away. And what the Run screen shows of a round: its new values, the runs of each set, its commands in the CSV."""
 import csv
+import glob
 import io
 import json
+import os
 
 import pytest
 
@@ -99,10 +101,17 @@ def test_the_csv_holds_the_whole_command_and_is_read_back(tmp_path):
     json.dumps(changed)
 
 
-def test_missing_runs_are_said_with_the_progress(tmp_path):
-    """C1: the progress carries what the best was computed on."""
+@pytest.mark.parametrize("goal", [True, False])
+def test_missing_runs_are_said_with_the_progress(tmp_path, goal):
+    """C1: the progress carries what the best was computed on - before there is a goal too."""
     s = _case(tmp_path, "bin_xml")
+    if not goal:
+        s = _edit(s, lambda d: d["tables"][0].update(objective={"expr": "", "sense": "min"}, constraints=[]))
     loop.run_round(s)
     s = S.load(s.path)
     p = loop.progress(s)
     assert p["computed_on"]["back"] == p["computed_on"]["sent"] == 8 and not p["warnings"]
+    os.remove(sorted(glob.glob(os.path.join(s.folder, "stat", "round_1", "stat_*.csv")))[0])
+    L.merge(s, 1)
+    p = loop.progress(S.load(s.path))
+    assert [(w["code"], w["back"], w["sent"]) for w in p["warnings"]] == [("runs_missing", 7, 8)]

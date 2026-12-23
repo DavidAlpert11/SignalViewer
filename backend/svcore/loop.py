@@ -1681,7 +1681,11 @@ def tried(s: studies.Study, ranked: Optional[Dict[str, Any]] = None) -> List[Dic
         for row in rk["rows"]:
             feas[tuple(sorted(row["values"].items()))] = row["feasible"]
     except sweeps_common.StudyError:
-        pass
+        if ranked is not None:                       # no goal yet: nothing to rank, and runs that did not come back all the same
+            try:
+                ranked.update(sweeps_common.computed_on(sweeps_common.load_tables(s)))
+            except (sweeps_common.StudyError, OSError, ValueError):
+                pass
     names = [p.name for p in s.shared]
     out, seen = [], set()
     for r in s.history:

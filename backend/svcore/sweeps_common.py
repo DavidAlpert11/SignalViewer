@@ -822,11 +822,11 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
         "incomplete": sum(1 for r in rows if r["incomplete"]), "scenarioMode": scenarios.settings(s).mode,
         "seconds": round(time.perf_counter() - t0, 4),
         **({"monteCarlo": mc_out} if mc_out is not None else {}),
-        **_computed_on(tds),
+        **computed_on(tds),
     }
 
 
-def _computed_on(tds: List[TableData]) -> Dict[str, Any]:
+def computed_on(tds: List[TableData]) -> Dict[str, Any]:
     kept = [(td.raw, td.rows, td.counting, judged_columns(td.spec, td.raw)) for td in tds if td.rows is not None and td.counting is not None]
     if not kept:
         return {}
