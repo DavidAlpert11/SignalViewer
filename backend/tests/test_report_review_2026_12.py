@@ -127,7 +127,7 @@ def test_two_runs_with_nothing_declared_have_no_heading_over_nothing(pair):
     assert "**בין הקבצים:** 8 מתוך 9 סיגנלים שונים מאוד" in he.split("\n## ")[0]
     assert en.index("## Differences between the files") < en.index("## The scenario") < en.index("## Appendix") < en.index("## How it was checked")
     assert "Fewer than two map objects" not in en and "## Navigation" not in en          # A1: one GPS per file is nothing to compare
-    assert he.count("אין קריטריונים מוצהרים") == 1 and "## תוצאות" not in he and "## כיסוי" not in he and "**פסקים.**" not in he
+    assert he.count("אין קריטריונים מוצהרים") == 1 and "## תוצאות" not in he and "## כיסוי" not in he and "**הכרעות.**" not in he
     # 8: each window names its file
     assert "uav_flight.csv: judged while airborne 29.6 – 575.3 s · uav_flight_windy.csv: judged while airborne 41.6 – 581.3 s" in en
     assert "uav_flight.csv: נשפט בזמן באוויר 29.6 – 575.3 ש' · uav_flight_windy.csv: נשפט בזמן באוויר 41.6 – 581.3 ש'" in he

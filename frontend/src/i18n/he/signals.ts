@@ -19,7 +19,7 @@ export const he: typeof en = {
   quickGroups: "סינון מהיר",
   quickGroupHint: "רק {g}… (לחיצה נוספת – הכול)",
   pinSearch: "הצמדת החיפוש",
-  pinSearchHint: "הצמדת החיפוש כשבב מתחת לתיבת החיפוש (נשמר במושב ובתבנית)",
+  pinSearchHint: "הצמדת החיפוש כשבב מתחת לתיבת החיפוש (נשמר בסשן ובתבנית)",
   pinnedSearchHint: "חיפוש “{q}” (לחיצה נוספת – הכול)",
   unpinSearch: "ביטול ההצמדה של “{q}”",
   noMatches: "אין סיגנלים שמתאימים ל-“{q}”",

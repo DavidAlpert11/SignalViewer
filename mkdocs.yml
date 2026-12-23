@@ -68,7 +68,7 @@ nav:
           - "A flight log, start to finish": examples/ardupilot.md
           - "לוג טיסה, מההתחלה ועד הסוף": examples/ardupilot.he.md
           - "A pump on a test bench": examples/bench.md
-          - "משאבה על ספסל ניסוי": examples/bench.he.md
+          - "משאבה על עמדת ניסוי": examples/bench.he.md
       - A model against its requirements and reality:
           - "A simulation against its requirements": examples/servo-step.md
           - "סימולציה מול הדרישות שלה": examples/servo-step.he.md
@@ -108,7 +108,7 @@ nav:
           - "דוח והתבנית שלו": examples/report.he.md
       - Many runs (Sweeps):
           - "Many runs: the Sweeps examples": examples/sweeps.md
-          - "הרבה ריצות: דוגמאות Sweeps": examples/sweeps.he.md
+          - "הרבה ריצות: דוגמאות מעטפות ריצה": examples/sweeps.he.md
           - The smart-sweep demo: smart-sweep-demo.md
           - "הדגמת מעטפת הריצה החכמה": smart-sweep-demo.he.md
           - One parameter set for many systems: common-gains.md
