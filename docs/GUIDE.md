@@ -950,9 +950,11 @@ each round the loop has run (new ones marked); a click shows its data. *About th
 explains a demo. When the study has two systems (tables) or more, **Results** has a tab *All systems
 together* – the values that hold for all of them. **Next runs** is the one place for the next parameter
 sets: the sets proposed from the results so far (export them to run outside the app) and *Run from the
-app* – what the next round will run or what is still missing, **The goal of the loop** (the loop ranks the
+app* – three cards (the program, the command, the results), the round's bar, and a table of the runs about to be sent,
+which you can change by hand, with the real command of the selected run under it
+([how](launcher.md#the-runs-about-to-be-sent)). It says what is still missing, **The goal of the loop** (the loop ranks the
 sets, so it needs a goal: a limit or what to optimise in *Columns and goal*; several outputs with weights are one
-score the next rounds go by - [Run from the app](launcher.md#several-outputs-with-weights)), **Run round N**, *Only
+score the next rounds go by - [Run from the app](launcher.md#several-outputs-with-weights)), **Run N runs**, *Try one run*, *Only
 write the files* (for a launcher of your own), *Run until a stop condition* and *Stop*, its
 progress and how it converges. *File ▾ → Clear ▸ → Everything* closes the tables and the study file (the notice's Undo
 opens them again).

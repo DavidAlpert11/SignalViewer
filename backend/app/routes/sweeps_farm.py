@@ -44,6 +44,8 @@ def launcher_submit(req: SubmitReq):
 
 class CommandsReq(StudyReq):
     round: Optional[int] = None            # the round whose folders are answered (default: the last round, or round 1)
+    view: Optional[str] = None             # RN-2: one run of the table - "next" (the round about to be sent) | "sent" (the last)
+    run: Optional[int] = None              # ... by its number (default: the first)
 
 
 @router.post("/api/sweeps/launcher/commands")
@@ -55,13 +57,15 @@ def launcher_commands(req: CommandsReq):
     if req.study is not None and not req.study_path:
         s.path = ""                        # not saved: its folder is not known (study_of gives it a place to count from)
     try:
-        return loop.command_preview(s, req.round)
-    except (launcher.LauncherError, ValueError) as e:
+        return loop.command_preview(s, req.round, req.view, req.run)
+    except (launcher.LauncherError, sweeps_common.StudyError, ValueError) as e:
         fail(409, str(e))
 
 
 class TryReq(StudyReq):
     run_id: str = ""                       # which of the shown runs (default: the first)
+    view: Optional[str] = None             # RN-2: the table's run, as /commands
+    run: Optional[int] = None
 
 
 @router.post("/api/sweeps/launcher/try")
@@ -71,8 +75,63 @@ def launcher_try(req: TryReq):
         fail(400, "The launcher runs only a saved study: save it, then send study_path.")
     s = study_of(req)
     try:
-        return loop.try_run(s, req.run_id)
-    except (launcher.LauncherError, ValueError) as e:
+        return loop.try_run(s, req.run_id, req.view, req.run)
+    except (launcher.LauncherError, sweeps_common.StudyError, ValueError) as e:
+        fail(409, str(e))
+
+
+class RoundTableReq(StudyReq):
+    view: str = "next"                     # "next": the round about to be sent, with the user's changes | "sent": the last one
+    offset: int = 0
+    limit: int = 100
+    only: str = ""                         # sent: "failed" - the runs that failed or gave no result
+    ask: bool = False                      # my optimizer run now for the round (its answer is kept, and sent)
+
+
+@router.post("/api/sweeps/round")
+def round_table(req: RoundTableReq):
+    """RN-2: a page of the round's runs, before it is sent and after. Nothing is written, saved or started - but `ask`,
+    which runs the user's optimizer in the round's folder."""
+    s = study_of(req)
+    if req.ask and not req.study_path:
+        fail(400, "Save the study first: your optimizer runs in the round's folder, beside it.")
+    if req.study is not None and not req.study_path:
+        s.path = ""
+    try:
+        return loop.round_table(s, req.view, req.offset, req.limit, req.only, req.ask)
+    except (launcher.LauncherError, sweeps_common.StudyError, ValueError) as e:
+        fail(409, str(e))
+
+
+class RoundFileReq(StudyReq):
+    path: str                              # the CSV to write / read
+
+
+@router.post("/api/sweeps/round/export")
+def round_export(req: RoundFileReq):
+    """The runs that would be sent, as a CSV (their numbers and inputs)."""
+    from svcore.atomic import atomic_write
+    try:
+        text = loop.round_file(study_of(req))
+        atomic_write(req.path, text)
+    except (launcher.LauncherError, sweeps_common.StudyError, ValueError) as e:
+        fail(409, str(e))
+    except OSError as e:
+        fail(400, f"The runs could not be written to {req.path}: {e.strerror or e}.")
+    return {"path": req.path, "rows": text.count("\n") - 1}
+
+
+@router.post("/api/sweeps/round/import")
+def round_import(req: RoundFileReq):
+    """A CSV of runs read as changes to the round about to be sent (`next.edited_runs`); nothing is written."""
+    try:
+        with open(req.path, encoding="utf-8-sig") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        fail(400, f"The file {req.path} could not be read: {e}")
+    try:
+        return {"edits": loop.round_file(study_of(req), text)}
+    except (launcher.LauncherError, sweeps_common.StudyError, ValueError) as e:
         fail(409, str(e))
 
 
@@ -205,6 +264,7 @@ class LoopReq(StudyReq):
     clean: Optional[bool] = None           # EV3: empty the results folder before each round (None: as the study says)
     strategy: Optional[str] = None         # EV5: how the next round is chosen, this time only (None: the study's next.strategy)
     manual: Optional[dict] = None          # EV5: a new envelope by hand for the next round {envelope: {param: text}, pick}
+    shown: Optional[str] = None            # RN-2: the proposal the table showed (another one now is not sent in its place)
 
 
 @router.post("/api/sweeps/loop")
@@ -217,7 +277,8 @@ def loop_step(req: LoopReq):
     try:
         if req.action in ("next", "run"):
             loop.start_background(s, req.action, req.max_rounds, clean=req.clean, strategy=req.strategy,
-                                  manual=req.manual if req.action == "next" else None)
+                                  manual=req.manual if req.action == "next" else None,
+                                  shown=req.shown if req.action == "next" else None)
         elif req.action == "stop":
             loop.stop(s)
         elif req.action == "stop_now":                 # EV2: the running processes ended, the rest never started

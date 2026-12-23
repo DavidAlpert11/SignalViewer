@@ -367,7 +367,7 @@ export const isUnsaved = (s = get()) => !!s.study && JSON.stringify(s.study) !==
 
 /** W15: the next runs (written into the round's folder and the study's history - the study must be saved). */
 export async function suggestNext(): Promise<NextRunsResult> {
-  const r = await studyApi.nextRuns({ ...reqOf(), write: true });
+  const r = await studyApi.nextRuns({ ...reqOf(), write: true, as_shown: true });
   // the history the backend wrote is the study now (opened again, so a later Save keeps it)
   const { study } = await studyApi.open(get().path);
   set({ next: r, study, saved: JSON.stringify(study), past: [], future: [] });

@@ -1,17 +1,19 @@
-/* EV0c (owner, 2026-12-12: "the goal is not chosen yet - why send a round from Columns?"): how a run is started is
-   Next runs' (step 5, after Columns and Goal) - this PC / a wrapper / a farm, the command, the workers. It was part 3
-   of *Send runs* (SetupView, gone: parts 1-2 are the Columns grid, Send round 1 the Next round card's button). Each
-   field is the study file's own launcher block, edited through editStudy - one Undo with the tables. */
+/* RN-2 (the owner, 2026-12-23: "it was hard to find, in all the clutter of Run settings, where each thing goes"): how a
+   run is started, as three cards in a row - 1 The program, 2 The command, 3 The results (Folders.tsx) - and everything
+   else in one fold, Advanced options, whose closed line says what differs from the usual. Each field is the study file's
+   own launcher block, edited through editStudy - one Undo with the tables. */
 import { TryIt } from "./CaseChecklist";
 import { Field } from "./Field";
-import { CommandPreview } from "./CommandPreview";
-import { Folders } from "./Folders";
+import { ResultsCard, StudyPlace } from "./Folders";
 import { CommandTools, ReadyCommands } from "./CommandTools";
 import { CommandField } from "./CommandField";
 import { useRef } from "react";
 import { useT } from "../../i18n";
+import { pickPath } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
+import { useCommands } from "../../sweeps/commands";
+import { programFolder, programText, restText, setProgram, setRest } from "../../sweeps/program";
 import { notify, notifyError } from "../../sweeps/notify";
 import { BY_NUMBER, commandText, defaultWorkers, farmKeys, joinCommand, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 
@@ -53,6 +55,9 @@ function RunOptions() {
           onClick={() => editStudy((x) => setRunOptions(x, { then: th }))}>{t(th === "stop" ? "suThenStop" : "suThenGoOn")}</button>)}
       </div>
       <TryIt id="failing" />
+      <label className="su-row" title={t("suProgramFolderTip")}>{t("rnStartsIn")}
+        <Field num value={programFolder({ launcher: l } as Parameters<typeof programFolder>[0])} label={t("rnStartsIn")} className="su-program-folder" ph={t("rnStartsInPh")}
+          onDone={(v) => editStudy((x) => setRunOptions(x, { folder: v }))} /></label>
       {/* the program folder does the same: shown only where a study already says it */}
       {wd.in_program && !wd.per_run && !wd.folder && <label className="su-check" title={t("suInProgramTip")}><input type="checkbox" className="su-in-program" checked
         onChange={() => editStudy((x) => setRunOptions(x, { inProgram: false }))} /> {t("suInProgram")}</label>}
@@ -62,7 +67,6 @@ function RunOptions() {
         {[true, false].map((k) => <button key={String(k)} data-keep={k ? "keep" : "delete"} className={(wd.keep !== false) === k ? "on" : ""}
           aria-pressed={(wd.keep !== false) === k} onClick={() => editStudy((x) => setRunOptions(x, { keep: k }))}>{t(k ? "suKeep" : "suDelete")}</button>)}
       </div>}
-      <ByNumber />
     </div>
   );
 }
@@ -92,18 +96,59 @@ function ByNumber() {
   );
 }
 
-/** What of *More options* is set, in a few words: said on its closed title. */
-function MoreOptions() {
+/** What of Advanced options is not as usual, in a few words: said on its closed title. */
+function useSaid(): string[] {
   const t = useT();
-  const l = useStudyPanel((x) => x.study?.launcher) ?? {};
+  const study = useStudyPanel((x) => x.study);
   const def = defaultWorkers(useStudyPanel((x) => x.loopProgress?.launcher?.default_workers));
-  const w = l.local_workers ?? def;
-  const said = [w > 1 ? t("suMoreParallel", { n: String(w) }) : t("suOneAtATime"), l.status?.run_timeout_s ? `${t("suTimeLimit")}: ${l.status.run_timeout_s}` : "",
-    l.on_fail ? `${t("suOnFail")}: ${l.on_fail.retries ?? 0}` : "", l.workdir?.per_run ? t("suWorkdir") : "", l.by_number ? t("suNum") : ""].filter(Boolean);
+  if (!study) return [];
+  const l = study.launcher ?? {}, where = runWhere(study), pc = where === "pc", w = l.local_workers ?? def;
+  return [where === "wrapper" ? t("suWrapper") : where === "farm" ? t("suFarm") : "",
+    pc && l.local_workers ? (w > 1 ? t("suMoreParallel", { n: String(w) }) : t("suOneAtATime")) : "",
+    pc && l.status?.run_timeout_s ? `${t("suTimeLimit")}: ${l.status.run_timeout_s}` : "",
+    pc && l.on_fail?.retries ? `${t("suOnFail")}: ${l.on_fail.retries}` : "", pc && l.on_fail?.then === "stop" ? t("rnSaidStop") : "",
+    pc && l.workdir?.per_run ? t("suWorkdir") : "", pc && l.by_number ? t("suNum") : "", pc && l.results?.relative ? t("rnSaidRelative") : "",
+    (l.merge?.by ?? "app") !== "app" ? `${t("suMerge")}: ${t(`suMerge_${l.merge!.by!}`)}` : "", !pc && l.status?.timeout_s ? `${t("suRoundLimit")}: ${l.status.timeout_s}` : ""].filter(Boolean);
+}
+
+/** Everything of how a run is started that a first run does not need, in one fold. */
+function Advanced() {
+  const t = useT();
+  const study = useStudyPanel((x) => x.study);
+  const path = useStudyPanel((x) => x.path);
+  const def = defaultWorkers(useStudyPanel((x) => x.loopProgress?.launcher?.default_workers));
+  const said = useSaid();
+  if (!study) return null;
+  const where = runWhere(study);
+  const copyWrapper = async () => {
+    if (!path) { notify(t("suWrapperSaveFirst"), "error"); return; }
+    try { notify(t((await studyApi.copyWrapper(path)).existed ? "suWrapperThere" : "suWrapperCopied")); } catch (e) { notifyError(e); }
+  };
   return (
-    <details className="su-more">
-      <summary>{t("suMore")} <span className="card-meta">{said.join(" · ")}</span></summary>
-      <RunOptions />
+    <details className="su-more rn-adv">
+      <summary>{t("rnAdvanced")} <span className="card-meta su-more-said">{said.length ? said.join(" · ") : t("rnAdvUsual", { n: def })}</span></summary>
+      <div className="rn-adv-body">
+        <section aria-label={t("lpWhere")}>
+          <h4>{t("lpWhere")}</h4>
+          <div className="seg su-where">{(["pc", "wrapper", "farm"] as const).map((w) => <button key={w} data-where={w} className={where === w ? "on" : ""} aria-pressed={where === w}
+            onClick={() => {
+              // D4: this PC takes the farm's keys away (else the server reads the study as a farm's) - said, and undoable
+              const gone = w === "pc" ? farmKeys(study).filter((k) => k !== "submit_returns" || study.launcher?.submit_returns !== "done") : [];
+              editStudy((x) => setRun(x, { where: w }));
+              if (gone.length) notify(t("suFarmKeysOff", { keys: gone.join(", ") }), "info", 9000);
+            }}>{t(w === "pc" ? "suThisPc" : w === "wrapper" ? "suWrapper" : "suFarm")}</button>)}</div>
+          {where !== "farm" && <TryIt id={where === "wrapper" ? "wrapper" : (study.launcher?.local_workers ?? def) > 1 ? "parallel" : "one_at_a_time"} />}
+          {where !== "pc" && <p className="card-meta">{t(where === "wrapper" ? "suWrapperHint" : "suFarmHint")}</p>}
+          {where === "wrapper" && <button className="btn outline sm su-wrapper-copy" onClick={() => { void copyWrapper(); }}>{t("suWrapperCopy")}</button>}
+          {where !== "pc" && <RoundEnds farm={where === "farm"} />}
+        </section>
+        {where === "pc" && <section aria-label={t("rnEachRun")}><h4>{t("rnEachRun")}</h4><RunOptions /></section>}
+        <section aria-label={t("rnReading")}><h4>{t("rnReading")}</h4><ResultsMore /></section>
+        <section aria-label={t("foStudy")}>
+          {where === "pc" && <><h4>{t("suNum")}</h4><ByNumber /></>}
+          <h4>{t("foStudy")}</h4><StudyPlace />
+        </section>
+      </div>
     </details>
   );
 }
@@ -147,27 +192,24 @@ function RoundEnds({ farm }: { farm: boolean }) {
   );
 }
 
-/** EV3 / SM-E19: the rest of *where the runs write*, folded under the Folders block - how the command gets the folder
- *  (full or relative), who makes the round's table, and how rows are matched to runs. */
+/** EV3 / SM-E19: how the command gets the results folder (full or relative), who makes the round's table, and how rows are
+ *  matched to runs. */
 function ResultsMore() {
   const t = useT();
   const study = useStudyPanel((x) => x.study);
-  const L = study?.launcher;
-  const r = L?.results ?? {};
-  const by = L?.merge?.by ?? "app";
-  const said = [r.relative ? `${t("suSendPath")}: ${t("suSendRelative")}` : "", by !== "app" ? `${t("suMerge")}: ${t(`suMerge_${by}`)}` : ""].filter(Boolean);
+  const r = study?.launcher?.results ?? {};
   return (
-    <details className="su-results-more"><summary>{t("suResultsMore")} <span className="card-meta">{said.join(" · ")}</span></summary>
+    <div className="su-results-more">
       {study && runWhere(study) === "pc" && <div className="su-row" title={t("suSendPathTip")}>{t("suSendPath")}
         <div className="seg su-send-path" role="group" aria-label={t("suSendPath")}>
           {([false, true] as const).map((v) => <button key={String(v)} data-path={v ? "relative" : "full"} className={!!r.relative === v ? "on" : ""} aria-pressed={!!r.relative === v}
             onClick={() => editStudy((x) => setResults(x, { relative: v }))}>{t(v ? "suSendRelative" : "suSendFull")}</button>)}
         </div></div>}
       <MergeHow />
-      <p className="card-meta"><b>{t("suResultsHow")}</b></p>
-      <p className="card-meta">{t("suResultsHint")}</p>
-      {!!study && resultsTold(study) && <p className="card-meta su-results-tell" data-told="1">{t("suResultsTold")}</p>}
-    </details>
+      <details><summary className="card-meta">{t("suResultsHow")}</summary>
+        <p className="card-meta">{t("suResultsHint")}</p>
+        {!!study && resultsTold(study) && <p className="card-meta su-results-tell" data-told="1">{t("suResultsTold")}</p>}</details>
+    </div>
   );
 }
 
@@ -193,49 +235,62 @@ function MergeHow() {
   );
 }
 
-/** How to run (the study's launcher), in three blocks (SM-E19): where it runs, the command, the folders. */
-export function RunHow({ k }: { k: number }) {
+/** Card 1: the program - one field; its folder is where each run starts. The server says whether it is there. */
+function ProgramCard({ k }: { k: number }) {
   const t = useT();
-  const study = useStudyPanel((x) => x.study);
-  const caret = useRef<[number, number] | null>(null);
-  if (!study) return null;
-  const where = runWhere(study);
-  const path = useStudyPanel.getState().path;
-  const edit = (f: Parameters<typeof editStudy>[0]) => editStudy(f);
-  const copyWrapper = async () => {
-    if (!path) { notify(t("suWrapperSaveFirst"), "error"); return; }
-    try { notify(t((await studyApi.copyWrapper(path)).existed ? "suWrapperThere" : "suWrapperCopied")); } catch (e) { notifyError(e); }
+  const study = useStudyPanel((x) => x.study)!;
+  const path = useStudyPanel((x) => x.path);
+  const { p } = useCommands(true, k);
+  const pc = runWhere(study) === "pc", home = path ? p?.folders?.study_dir ?? "" : "";
+  const text = programText(study), found = p?.program?.found;
+  const browse = async () => {
+    const file = await pickPath({ mode: "open", title: t("rnProgramPick"), exts: [""] });      // any file: a program has any ending, or none
+    if (file) editStudy((x) => setProgram(x, /\s/.test(file) ? `"${file}"` : file, home));
   };
+  const cwd = p?.runs[0]?.cwd ?? "";
   return (
-    <div className="su-body su-how">
-      <section className="su-block" aria-label={t("lpWhere")}>
-        <h4>{t("lpWhere")}</h4>
-        <div className="seg su-where">{(["pc", "wrapper", "farm"] as const).map((w) => <button key={w} data-where={w} className={where === w ? "on" : ""} aria-pressed={where === w}
-          onClick={() => {
-            // D4: this PC takes the farm's keys away (else the server reads the study as a farm's) - said, and undoable
-            const gone = w === "pc" ? farmKeys(study).filter((k) => k !== "submit_returns" || study.launcher?.submit_returns !== "done") : [];
-            edit((x) => setRun(x, { where: w }));
-            if (gone.length) notify(t("suFarmKeysOff", { keys: gone.join(", ") }), "info", 9000);
-          }}>{t(w === "pc" ? "suThisPc" : w === "wrapper" ? "suWrapper" : "suFarm")}</button>)}</div>
-        {where === "wrapper" && <div className="card-next"><button className="btn outline sm su-wrapper-copy" onClick={() => { void copyWrapper(); }}>{t("suWrapperCopy")}</button></div>}
-      </section>
-      <section className="su-block" aria-label={t("suBlockCommand")}>
-        <h4>{t(where === "pc" ? "suCommand" : where === "wrapper" ? "suCommandWrapper" : "suCommandFarm")}</h4>
-        <CommandTools caret={() => caret.current} onCaret={(at) => { caret.current = at; }} />
-        <ReadyCommands />
-        <CommandField onCaret={(at) => { caret.current = at; }} value={joinCommand(study.launcher?.submit ?? [])} label={t("suCommand")}
-          ph={where === "pc" ? "python sim.py {{params_file}}" : "python sweep_wrapper.py --list {{params_files}}"}
-          onDone={(v) => edit((x) => setRun(x, { command: v }))} />
-        <CommandPreview k={k} />
-        <p className="card-meta">{where === "pc" && study.launcher?.submit?.length && !study.launcher.submit.some((a) => a.includes("{{params_file")) ? "" : t(where === "pc" ? "suRunHint" : where === "wrapper" ? "suWrapperHint" : "suFarmHint")}
-          {where !== "farm" && <> <TryIt id={where === "wrapper" ? "wrapper" : (study.launcher?.local_workers ?? defaultWorkers()) > 1 ? "parallel" : "one_at_a_time"} /></>}</p>
-        {where !== "pc" && <RoundEnds farm={where === "farm"} />}
-      </section>
-      <section className="su-block" aria-label={t("suBlockFolders")}>
-        <h4>{t("suBlockFolders")}</h4>
-        <Folders k={k} more={<ResultsMore />} />
-      </section>
-      {where === "pc" && <MoreOptions />}
+    <section className="card rn-card rn-program" data-found={found === true ? "1" : found === false ? "0" : ""} aria-label={t("rnProgram")}>
+      <h4 className="card-title">{t("rnProgram")}</h4>
+      <div className="rn-field">
+        <Field num value={text} label={t("rnProgram")} className="su-program" ph={pc ? "C:/Tools/bin/Program.exe" : "sbatch"} onDone={(v) => editStudy((x) => setProgram(x, v))} />
+        <button className="btn outline sm fo-browse" onClick={() => { void browse(); }}>{t("foBrowse")}</button>
+      </div>
+      {!text ? <p className="card-meta">{t("rnProgramHint")}</p>
+        : !pc ? <p className="card-meta">{t(runWhere(study) === "wrapper" ? "lpWrapper" : "lpFarm")}</p>
+          : found === false ? <p className="card-meta sw-error rn-found" role="note">✗ {t("rnNotFound", { p: `\u2068${p?.program?.path ?? ""}\u2069` })}</p>
+            : found ? <p className="card-meta rn-found ok">✓ {t("rnFound")}{" "}<code dir="ltr" title={cwd}><bdi>{cwd}</bdi></code></p>
+              : <p className="card-meta">{t("rnProgramHint")}</p>}
+    </section>
+  );
+}
+
+/** Card 2: the command - what follows the program, with its helpers. */
+function CommandCard() {
+  const t = useT();
+  const study = useStudyPanel((x) => x.study)!;
+  const caret = useRef<[number, number] | null>(null);
+  const where = runWhere(study);
+  return (
+    <section className="card rn-card rn-command" aria-label={t("rnCommand")}>
+      <div className="rn-card-head"><h4 className="card-title">{t(where === "pc" ? "rnCommand" : where === "wrapper" ? "rnCommandWrapper" : "rnCommandFarm")}</h4>
+        <CommandTools caret={() => caret.current} onCaret={(at) => { caret.current = at; }} /></div>
+      <CommandField onCaret={(at) => { caret.current = at; }} value={restText(study)} label={t("rnCommand")}
+        ph={where === "pc" ? "-o {{results_dir}} {{param_pairs}}" : "--list {{params_files}}"}
+        onDone={(v) => editStudy((x) => setRest(x, v))} />
+      {where === "pc" && study.launcher?.submit?.some((a) => a.includes("{{params_file")) && <p className="card-meta">{t("suRunHint")}</p>}
+    </section>
+  );
+}
+
+/** How to run (the study's launcher): the three cards, and the rest folded. */
+export function RunHow({ k }: { k: number }) {
+  const study = useStudyPanel((x) => x.study);
+  if (!study) return null;
+  return (
+    <div className="rc-how">
+      <div className="rn-cards"><ProgramCard k={k} /><CommandCard /><ResultsCard k={k} /></div>
+      <ReadyCommands />
+      <Advanced />
     </div>
   );
 }

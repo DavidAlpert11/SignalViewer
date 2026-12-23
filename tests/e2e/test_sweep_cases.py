@@ -90,6 +90,7 @@ def test_a_case_runs_to_its_end_with_its_defaults(pg, case, runs, workers):
     if case == "one_at_a_time":                                              # SR10: the best set that holds, in one place
         pg.locator(".sw-step-btn[data-flow=next]").click()
         card = pg.locator("[data-testid=sw-best-run]")
+        pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()              # RN-2: the best run so far is with the rounds
         card.wait_for(timeout=30000)
         assert int(card.get_attribute("data-holds")) > 0 and "holds every condition" in card.inner_text()
         card.locator(".sw-best-run-show").click()
@@ -188,7 +189,7 @@ def test_each_choice_says_what_it_does_and_opens_its_example(pg):
     """SX9: a hint and *Try it* beside each way of choosing the next round and each run setting."""
     _open_case(pg, "one_at_a_time")
     for by, case in (("genetic", "next_genetic"), ("external", "next_optimizer")):
-        pg.locator(f".lp-strategy button[data-strategy={by}]").click()
+        pg.locator(".lp-strategy").select_option(by)
         pg.wait_for_selector(f".lp-choice[data-strategy={by}] .sw-try[data-try={case}]")
     assert pg.locator(".su-parallel button[data-par=one]").get_attribute("title")
     pg.locator(".lp-choice .sw-try[data-try=next_optimizer]").click()
@@ -216,5 +217,5 @@ def test_an_open_study_is_offered_again_after_a_reload(pg):
     pg.wait_for_selector(".app")
     if not pg.locator(".sw-study-wrap").count():
         pg.locator(".areas .area-btn", has_text="Sweeps").click()
-    pg.wait_for_function("(window.__svStudy.state().path || '').endsWith('one_at_a_time.svstudy.json')", timeout=30000)
+    pg.wait_for_function("(window.__svStudy.state().path || '').endsWith('one_at_a_time.svstudy.json') && !!window.__svStudy.state().study", timeout=30000)
     assert "one run at a time" in pg.locator("footer.status").last.inner_text().lower()

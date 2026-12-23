@@ -1350,4 +1350,5 @@ select:disabled { opacity: .55; cursor: default; }
    the links inside a mid-study note (MS-1) */
 .rd-saveas > .btn:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
 .rd-saveas > .btn:last-child { border-start-start-radius: 0; border-end-start-radius: 0; margin-inline-start: -1px; }
-.rc-goal .linklike, .rc-missing .linklike { font-size: inherit; }
+.rc-goal .linklike, .rc-missing .linklike, .rt-problems .linklike { font-size: inherit; }
+.rt-problems .linklike { color: inherit; }

@@ -1,76 +1,64 @@
 /* SM-E3 (owner, 2026-12-22: "not only the command with the brackets - the full command of one run, to understand what is
-   sent and to debug" ... "it is not clear what the brackets say ... or even try a single run"): under Run settings'
-   command, the command of a real run as it would be started, what each {{...}} became in it, and *Try this one run* -
-   started apart from every round (launcher.commands_of / try_run). */
-import { useState } from "react";
+   sent and to debug" ... "it is not clear what the brackets say ... or even try a single run") / RN-2 (2026-12-23: "after
+   I typed the run command I did not see how it would look"): under the table of the round's runs, always - the command
+   of the row selected as it is started (launcher.commands_of), what each {{...}} became in it, and what a run tried
+   apart from every round did. Something missing or wrong: said here, in words. */
 import { useT, type TKey } from "../../i18n";
 import { copyText } from "../../errorReport";
-import { notify, notifyError } from "../../sweeps/notify";
-import { studyApi } from "../../sweeps/studyApi";
-import { editStudy, isUnsaved, useStudyPanel } from "../../sweeps/studyStore";
+import { notify } from "../../sweeps/notify";
+import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { useCommands } from "../../sweeps/commands";
+import { toRunField } from "../../sweeps/folds";
 import { setSource, setSources } from "../../sweeps/setup";
+import type { View } from "../../sweeps/roundTable";
 import { goFlow } from "../../sweeps/goFlow";
 import { Field } from "./Field";
-import { saveStudyDialog } from "./StudyPanel";
 import type { CommandPreview as Preview, TryRun } from "../../sweeps/studyTypes";
 
 type Part = Preview["runs"][number]["parts"][number];
 /** the built-in placeholders with words of their own (suPart_<name>) */
 const WORDS = new Set(["param_pairs", "param_count", "results_dir", "results_file", "run_index", "run_id", "seed", "mc_index", "mc_count", "round", "table", "round_dir", "study_dir", "study_cli", "params_file", "params_files", "envelope", "sim_exe"]);
 
-export function CommandPreview({ k }: { k?: number }) {
+/** n: the run's number (undefined: the round's first); off: it is unticked; tag: what the runs were made of (asked again
+ *  when it changes); say: why there is no run to show. */
+export function CommandPreview({ k, view, n, off, tag, say, tried }: { k: number; view: View; n?: number; off?: boolean; tag: string; say?: string; tried: TryRun | null }) {
   const t = useT();
-  const path = useStudyPanel((x) => x.path);
-  const [at, setAt] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [tried, setTried] = useState<{ key: string; r: TryRun } | null>(null);
-  const { key, p, error, hasCmd } = useCommands(true, k);
-  if (!hasCmd) return null;
-  const run = p?.runs[Math.min(at, p.runs.length - 1)];
+  const { p, error, hasCmd } = useCommands(!say, k, { view, run: n, tag });
+  const run = p?.runs[0];
   const copy = async (text: string) => { if (await copyText(text)) notify(t("suCmdCopied")); };
-  const tryIt = async () => {
-    if (!run) return;
-    if (!path || isUnsaved()) { if (!(await saveStudyDialog(t))) return; }
-    const saved = useStudyPanel.getState().path;
-    if (!saved) return;
-    setBusy(true); setTried(null);
-    try { setTried({ key, r: await studyApi.tryRun(saved, run.run_id) }); } catch (e) { notifyError(e); } finally { setBusy(false); }
-  };
   const word = (x: Part) => (x.column && x.name !== "seed" ? t("suPart_column", { n: x.name }) : WORDS.has(x.name) ? t(`suPart_${x.name}` as TKey) : "");
   const table = (list: Part[]) => (
     <table className="su-parts"><tbody>{list.map((x) => (
       <tr key={x.name} data-part={x.name}><th scope="row"><code dir="ltr">{`{{${x.name}}}`}</code></th>
         <td><code dir="ltr">{x.value}</code><span className="hint">{word(x)}</span></td></tr>))}</tbody></table>);
   const rest = run?.parts.filter((x) => !x.used) ?? [];
+  const title = !hasCmd || !run ? t("rnCmdTitle") : p && !p.per_run ? t("suCmdTitleRound")
+    : t(view === "sent" ? "rnCmdSent" : off ? "rnCmdOff" : "rnCmdRun", { n: String(run.run_index ?? n ?? 1) });
   return (
-    <div className="su-cmds" data-runs={p?.runs.length ?? 0}>
-      <span className="card-meta">{t(p && !p.per_run ? "suCmdTitleRound" : "suCmdTitle")}</span>
-      {error && <p className="card-meta sw-error su-cmd-error" role="note"><bdi>{error}</bdi></p>}
-      {run && p && <>
-        {p.runs.length > 1 && <div className="seg su-cmd-runs" role="group" aria-label={t("suCmdTitle")}>
-          {p.runs.map((r, i) => <button key={r.run_id} className={r === run ? "on" : ""} aria-pressed={r === run} onClick={() => { setAt(i); setTried(null); }}>{t("suCmdRun", { n: String(r.run_index ?? i + 1) })}</button>)}
-        </div>}
-        <code className="su-cmd" dir="ltr">{run.command_text}</code>
+    <section className="su-cmds" data-runs={p?.runs.length ?? 0} data-run={run?.run_index ?? ""} aria-label={t("rnCmdTitle")}>
+      <div className="su-cmds-head"><b>{title}</b>
+        {run && <button className="btn outline sm su-cmd-copy" onClick={() => { void copy(run.command_text); }}>{t("suCmdCopy")}</button>}</div>
+      {!hasCmd ? <p className="card-meta su-cmd-none">{t("rnCmdNone")} <button className="linklike" onClick={() => toRunField(".su-program")}>{t("rnCmdNoneGo")}</button></p>
+        : say ? <p className="card-meta su-cmd-none">{say}</p>
+          : error ? <p className="card-meta su-cmd-error" role="note"><bdi>{error}</bdi></p>
+            : !run && <p className="card-meta su-cmd-none">{t("swReading")}</p>}
+      {hasCmd && !say && !error && run && p && <>
+        <code className={`su-cmd${off ? " off" : ""}`} dir="ltr">{run.command_text}</code>
         {run.numbers && <div className="su-cmd-number"><span className="card-meta">{t("suNumIn", { k: run.numbers.key, f: `\u2068${run.numbers.file.startsWith(run.cwd) ? run.numbers.file.slice(run.cwd.length).replace(/^[\\/]/, "") : run.numbers.file}\u2069` })}</span>
           <code className="su-cmd" dir="ltr">{run.numbers.value}</code></div>}
-        <div className="su-cmd-acts">
-          <button className="btn outline sm su-try" disabled={busy} title={t("suTryTip")} onClick={() => { void tryIt(); }}>{t(busy ? "suTryBusy" : "suTry")}</button>
-          <button className="btn outline sm su-cmd-copy" onClick={() => { void copy(run.command_text); }}>{t("suCmdCopy")}</button>
-        </div>
-        {tried?.key === key && <TryAnswer r={tried.r} />}
         {!!p.unsent.length && <p className="card-meta sw-error su-cmd-unsent" role="note">{t("suCmdUnsent", { list: p.unsent.join(", ") })}</p>}
         {[...p.problems, ...p.warnings].map((x) => <p key={x} className="card-meta sw-error su-cmd-problem" role="note"><bdi>{x}</bdi></p>)}
+        {p.per_run && !!p.sources.length && !run.parts.some((x) => x.name === "param_pairs" && x.used)
+          && <p className="card-meta sw-error su-sources-nopairs" role="note">{t("suSourcesNoPairs")}</p>}
+        {p.sources.filter(badSource).map((f) => <p key={f.name} className="su-source-bad" role="note"><bdi>{f.name}</bdi>: <SourceSay f={f} /> <button className="linklike" onClick={() => goFlow("columns")}>{t("swStepColumns")} →</button></p>)}
         <details className="su-parts-box"><summary>{t("suPartsTitle")}</summary>
           <p className="card-meta">{t("suCmdStart")}: <code dir="ltr">{run.cwd}</code></p>
           {table(run.parts.filter((x) => x.used))}
           {!!rest.length && <details className="su-parts-more"><summary>{t("suPartsMore")}</summary>{table(rest)}</details>}
         </details>
-        {p.per_run && !!p.sources.length && !run.parts.some((x) => x.name === "param_pairs" && x.used)
-          && <p className="card-meta sw-error su-sources-nopairs" role="note">{t("suSourcesNoPairs")}</p>}
-        {p.sources.filter(badSource).map((f) => <p key={f.name} className="su-source-bad" role="note"><bdi>{f.name}</bdi>: <SourceSay f={f} /> <button className="linklike" onClick={() => goFlow("columns")}>{t("swStepColumns")} →</button></p>)}
       </>}
-    </div>
+      {tried && <TryAnswer r={tried} />}
+    </section>
   );
 }
 

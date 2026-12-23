@@ -45,7 +45,7 @@ Both must be simple; the second is how the area began and must not become worse.
    *Next* skips it), 3 Runs (look: ONE parallel plot, a line per set / per run, filters, groups, export; asked: is the
    name "Runs" right, or "Data"?), 4 Results (decide: the best set, the ranking, why the others fail, Pareto, Decide, the
    report). A set clicked in Results is shown in Runs. After a round the app opens Results.
-3. **Run screen** (RN-2, being built, see below): 1 program, 2 command, 3 results; the round's bar with one primary
+3. **Run screen** (RN-2, built, on main): 1 program, 2 command, 3 results; the round's bar with one primary
    button; the table of the runs about to be sent, editable for this round only (the envelope does not change, the next
    rounds learn from it); under it the real command of the chosen row; the rest under *Advanced*.
 4. **One saved set-up** (columns + goal + run in one file; on loading one ticks what to take) in place of three menus
@@ -88,8 +88,9 @@ Both must be simple; the second is how the area began and must not become worse.
   commands, *Take how another study runs*) and CO-1 (`column_order`, the table as a spreadsheet, paste, moving rows).
   **The cause of "list index out of range"** he met: values typed as a list (`10, 20, 40`) gave 1.62.0 no set to run
   (verified on the tag); fixed by CO-1 in `next_sets.Space`, and the preview says why when there is no run (SC-1).
-- RN-2 (the Run screen, item 3) is being built by an agent of the earlier session, which merges it to main when it is
-  back: see the Log of `TASKS.md`. Do not start on `RunPanel`, `RunSettings`, `Folders`, `RoundsView`, `NextRunsView` before it is in.
+- RN-2 (the Run screen, item 3) is on main too: three cards, *Advanced options*, the round's bar, the editable table of the
+  runs, the real command of the row. The owner has not seen it in the app yet - ask him first. Open in it: where the
+  suggested sets belong for someone with ready results (now a tab), and item 10 (matching a returned row by its number).
 - Steps: `frontend/src/sweeps/flow.ts`, `FlowNav.tsx`; saved `view.step` / `view.center` of old files must still open.
   The parallel plot is drawn in three places: `RawStep.tsx` (Data), `SweepsArea.tsx` (sets / runs in Results), `Desk.tsx` (a chart).
   Rounds: `RoundFilter.tsx`, `rounds.ts`; matching: `launcher.match_rows`, `_by_index_column`; joining: `launcher.whole_table`.

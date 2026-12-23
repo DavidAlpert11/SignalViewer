@@ -31,7 +31,10 @@ class TemplateError(ValueError):
 
 
 def _strip(d: Dict[str, Any]) -> Dict[str, Any]:
-    return {k: v for k, v in d.items() if k not in DROP}
+    d = {k: v for k, v in d.items() if k not in DROP}
+    if isinstance(d.get("next"), dict) and "edited_runs" in d["next"]:           # RN-2: one round's changes by hand
+        d["next"] = {k: v for k, v in d["next"].items() if k != "edited_runs"}
+    return d
 
 
 def companions(d: Dict[str, Any], folder: str) -> Dict[str, str]:
