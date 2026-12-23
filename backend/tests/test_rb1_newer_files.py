@@ -55,3 +55,12 @@ def test_a_template_of_a_newer_version_is_read_as_far_as_known(tmp_path, monkeyp
 def test_the_ping_tells_the_server_s_start():
     a, b = client.post("/api/ping").json(), client.post("/api/ping").json()
     assert a["ok"] and a["start"] and a["start"] == b["start"]      # RB-1: a page that outlived a restart sees another
+
+
+def test_a_damaged_study_file_says_the_file_and_where(tmp_path):
+    import pytest
+    from svcore import study as S
+    p = tmp_path / "half.svstudy.json"
+    p.write_text('{\n "version": 1,\n "name": "x",\n "tables": [')
+    with pytest.raises(ValueError, match=r"half\.svstudy\.json is not a valid study: .* line 4"):
+        S.load(str(p))
