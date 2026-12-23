@@ -217,5 +217,5 @@ def test_an_open_study_is_offered_again_after_a_reload(pg):
     pg.wait_for_selector(".app")
     if not pg.locator(".sw-study-wrap").count():
         pg.locator(".areas .area-btn", has_text="Sweeps").click()
-    pg.wait_for_function("(window.__svStudy.state().path || '').endsWith('one_at_a_time.svstudy.json')", timeout=30000)
+    pg.wait_for_function("(window.__svStudy.state().path || '').endsWith('one_at_a_time.svstudy.json') && !!window.__svStudy.state().study", timeout=30000)
     assert "one run at a time" in pg.locator("footer.status").last.inner_text().lower()
