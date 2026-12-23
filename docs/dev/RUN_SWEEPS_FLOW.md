@@ -350,3 +350,12 @@ Nothing is asked that was not declared: no assumption or hesitation marked -> no
 12. The ways that must stay: Results' *More*: Compare (goals, split by, design choices), Charts, Decide, Together, the journal. Columns' *More*: Table tools, New columns, Monte Carlo, linked, conditions, From a template; a row's menu: file, move, remove, scenario values that count. Data's *More*: groups, Keep / Exclude, colour, columns, *+ Table*. **Nothing moves out of sight before its new way works.**
 13. Order: the conclusion (server, CLI) · Results' head and list · picture, assumption and preference lines · *More* · Columns · Run · Data · the page for the boss · recordings · the budget test.
 Signed by all eight with these texts (2026-12-23).
+
+**U. A night's campaign (the night operator's review, `reviews/sf/night.md`: an interrupted night could not be continued; everybody before had tested with runs of 0.03 s).**
+1. A round whose runner is gone (killed, power cut, disk full) is *stopped*, not running, the moment the study is opened or asked about, page and CLI: "The app was closed in round 2: 212 of 600 came back. Go on with the missing 388?" One press runs exactly those. Never a star "every combination was run" over runs that never ran; a round skipped is never silent.
+2. Closing the app while a round runs asks: *Keep running* (the window may close, the round goes on and ends properly) / *Stop, go on later* / *Cancel*. A running round keeps the app's process alive in browser mode too.
+3. While a round runs the PC does not go to sleep (Windows, macOS, Linux where possible; the screen may); a sleep that came anyway is survived and said.
+4. Time: before pressing, from the test run or earlier rounds: "600 runs, 7 at a time: about 57 hours"; while it runs one line: "212 of 600 done, 7 running, about 31 h left (Sunday 14:00)". Waiting is not running. No estimate without a basis.
+5. The best so far while it runs, on Run and Results, said as such ("212 of 600 so far"), with no green star.
+6. A bad start does not waste the night: the first 5 failures with the same reason in a row, and nothing good yet -> the round pauses, says it, *Go on anyway* / *Stop*; left alone, it stays paused and says so in the morning. A run over 5 times the median is marked (a time limit is offered), not killed.
+7. Logs of a run are kept to their first and last part (2 MB); disk full is said in words.
