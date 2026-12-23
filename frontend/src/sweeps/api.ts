@@ -78,6 +78,8 @@ export interface SweepOpened {
   recipe?: TableRecipe;
   /** B4: empty lines / rows of empty cells skipped while reading (absent: none) */
   skipped?: { rows: number; where: { file: string; lines: number[] }[] };
+  /** RB-1: cells that are not numbers in a column of numbers, read as empty (absent: none) */
+  notNumbers?: { column: string; n: number; first: string; row: number }[];
 }
 
 import type { WireCol } from "./decode";
@@ -219,6 +221,12 @@ export const sweepApi = {
       // (MS-1: an Excel or Parquet file has no line numbers - the file alone)
       const where = r.skipped.where.map((w) => translate(lang, w.lines.length ? "swRowsSkippedAt" : "swRowsSkippedIn", { file: w.file.split(/[\\/]/).pop() ?? w.file, lines: w.lines.join(", ") })).join("; ");
       useApp.getState().toast({ kind: "info", text: translate(lang, "swRowsSkipped", { name: label, n: r.skipped.rows, where }), ms: 9000 });
+    }
+    if (r.notNumbers?.length) {      // RB-1: one "ERR" in an output used to make the column a text Scenario, silently
+      const lang = useApp.getState().lang;
+      const text = r.notNumbers.slice(0, 4).map((c) => translate(lang, "swNotNumbers", { n: c.n, column: c.column, first: c.first, row: c.row })).join(" ")
+        + (r.notNumbers.length > 4 ? " " + translate(lang, "swNotNumbersMore", { n: r.notNumbers.length - 4 }) : "");
+      useApp.getState().toast({ kind: "info", key: `sw-notnum:${r.path}`, text: `${label}: ${text}`, ms: 12000 });
     }
     // MS-1: the columns with no value in any run - said once, with one click to hide them in Data (shown again there)
     const empty = emptyColumns(r.columns);

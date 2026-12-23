@@ -111,7 +111,10 @@ def open_table(path: str, progress=None) -> Dict:
     if progress:
         progress(0.6, "columns")
     skipped = df.attrs.get("skipped") or {}
+    not_numbers = df.attrs.get("not_numbers") or []
     out = _register(df, path, os.path.basename(path.rstrip("/\\")), t0)
+    if not_numbers:
+        out["notNumbers"] = not_numbers  # RB-1: text cells in a column of numbers, read as empty - the page says which
     if skipped.get("rows"):
         out["skipped"] = skipped        # B4: empty lines / rows of empty cells skipped - the page says how many, where
     return out
