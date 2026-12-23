@@ -2,16 +2,16 @@
    opens Results - what holds, the set ranked first, its goal, each limit's margin, and what to do with it (open it,
    run near it, export its runs); the Goal step keeps one live line (GoalLine) that leads here. Shown once in full. */
 import { useT } from "../../i18n";
-import { pickPath } from "../../store";
-import { sweepApi } from "../../sweeps/api";
 import { labelOf } from "../../sweeps/scales";
-import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
+import { useSweeps, type Study } from "../../sweeps/state";
 import { colLabel, setColumns } from "../../sweeps/view";
 import { blockers } from "../../sweeps/limits";
-import { notify, notifyError } from "../../sweeps/notify";
 import { putInReport } from "../../sweeps/reportPart";
-import { heldOf, leftOutText, noScenario, partOf } from "../../sweeps/coverage";
+import { heldOf, leftOutText, noScenario, noStar, partOf } from "../../sweeps/coverage";
 import MissedCard from "./MissedCard";
+import HowSure from "./HowSure";
+import ExportBest from "./ExportBest";
+import BossPage from "./BossPage";
 import { bestIndex, runNear } from "../../sweeps/best";
 import { fmtValue } from "../../sweeps/scales";
 import { moreSamples, runsFromApp } from "../../sweeps/missing";
@@ -64,7 +64,7 @@ export default function BestSet({ study }: { study: Study }) {
   const st = useSweeps.getState();
   const cols = setColumns(study);
   const a = study.answer;
-  if (a && partOf(study)) return <MissedCard study={study} />;
+  if (a && partOf(study)) return <><MissedCard study={study} /><div className="sw-best-acts"><BossPage study={study} /></div></>;
   if (!a || !cols.get("#rank") || !study.question.goal) return null;
   const q = study.question;
   const holdsLine = q.conditions.length
@@ -92,18 +92,9 @@ export default function BestSet({ study }: { study: Study }) {
   const params = a.sets.filter((c) => c.group === "param").map((c) => c.name);
   const extra = ["#robustGoal", "#score"].filter((n) => cols.has(n));
   const margins = a.sets.filter((c) => c.part === "margin");
-  const exportRuns = async () => {
-    const p = await pickPath({ mode: "save", title: t("swExportSetRuns"), exts: [".csv"], defaultName: `${study.name.replace(/\.[^.]+$/, "")}_best_runs.csv` });
-    if (!p) return;
-    try {
-      const r = await sweepApi.exportRows(study.tableId, wireQuestion(study), { sets: [best] }, p);
-      notify(t("swExported", { n: r.rows, path: r.path }));
-      st.journal("export", { path: r.path, n: r.rows });
-    } catch (e) { notifyError(e); }
-  };
   return (
     <section className="sw-best-card sw-best" data-testid="sw-best">
-      <div className="sw-best-head"><b>★ {t("swBestSetTitle")}</b>{holdsLine}</div>
+      <div className="sw-best-head"><b>{!noStar(study) && "★ "}{t("swBestSetTitle")}</b>{holdsLine}</div>
       <div className="sw-best-goal"><span>{colLabel(t, study, "#goal")}</span><b>{show("#goal")}</b></div>
       {extra.map((n) => <div key={n} className="sw-best-goal"><span>{colLabel(t, study, n)}</span><b>{show(n)}</b></div>)}
       <div className="sw-best-params">{params.map((p) => <span key={p}>{p} = <b>{show(p)}</b></span>)}</div>
@@ -117,11 +108,13 @@ export default function BestSet({ study }: { study: Study }) {
           })}
         </div>
       )}
+      <HowSure study={study} />
       {a.monteCarlo && <McVerdict study={study} />}
       <div className="sw-best-acts">
         <button className="btn outline" onClick={() => st.setView({ pinned: best, step: "results" })}>{t("swOpenBestSet")}</button>
         <button className="btn outline" data-act="near" title={t("swRunNearHint")} onClick={() => runNear(study)}>{t("swRunNear")}</button>
-        <button className="btn outline" data-act="export" title={t("swExportSetRuns")} onClick={() => void exportRuns()}>{t("swExportTable")}</button>
+        <ExportBest study={study} />
+        <BossPage study={study} />
         <button className="btn outline" data-act="report" title={t("swReportHint")} onClick={() => { void putInReport(); }}>{t("swReportBtn")}</button>
       </div>
     </section>

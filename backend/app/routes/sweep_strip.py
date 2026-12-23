@@ -100,6 +100,14 @@ def sweep_shown(req: ShownReq):
     return {"runs": drawn_runs(p2, holds, req, names, on), "show": req.show, "rows": int(len(p2.df)), "counted": int(on.sum())}
 
 
+@router.post("/api/sweep/sure")
+def sweep_sure(req: StripReq):
+    """C2: the sets beside the best with what they give, and its margin to each limit."""
+    from svcore.sweep.sure import sure
+    p, a = _answer(req.id, req.question)
+    return _jsonable(sure(p, a, req.question))
+
+
 class BestReq(BaseModel):
     id: str
     question: Dict[str, Any]

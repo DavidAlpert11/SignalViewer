@@ -11,7 +11,6 @@ import { goalName, goalSummary } from "./GoalsStep";
 import GroupsPanel from "./GroupsPanel";
 import JournalFold from "./JournalFold";
 import OptionsTree from "./OptionsTree";
-import RoundFilter from "./RoundFilter";
 
 export default function ResultsSide({ study }: { study: Study }) {
   const t = useT();
@@ -28,7 +27,6 @@ export default function ResultsSide({ study }: { study: Study }) {
         </select>
       </label>
       <p className="hint">{goalSummary(t, q.goals[q.active])} <button className="linklike" onClick={() => st.setView({ step: "roles" })}>{t("swEditGoal")}</button></p>
-      <RoundFilter study={study} />
       <div className="sw-answer" aria-live="polite">
         {study.evalError ? <p className="sw-error">{study.evalError}</p> : a ? (
           <>

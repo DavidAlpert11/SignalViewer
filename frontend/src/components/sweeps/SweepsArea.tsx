@@ -55,6 +55,10 @@ import { NO_ZOOM } from "../../sweeps/zoom";
 import { RolesCenter, RolesSide } from "./RolesStep";
 import { templateSummary } from "../../sweeps/templates";
 import BestSet from "./BestSet";
+import Strip from "./Strip";
+import PlotShow from "./PlotShow";
+import { useShown } from "../../sweeps/looking";
+import { keptMask } from "../../sweeps/filters";
 import { maskOfKey, setIds } from "../../sweeps/groups";
 import ResultsSide from "./ResultsSide";
 import { StepFoot } from "./StepNav";
@@ -356,6 +360,7 @@ function StudyView({ study }: { study: Study }) {
           )}
           {step === "raw" && <RawCenter study={study} />}
           {step === "roles" && <RolesCenter study={study} />}
+          {step === "results" && <Strip study={study} place="results" />}
           {step === "results" && <BestSet study={study} />}
           {step === "results" && <ResultsCenter study={study} />}
         </main>
@@ -372,7 +377,9 @@ function ResultsCenter({ study }: { study: Study }) {
   const st = useSweeps.getState();
   const [menu, setMenu] = useState<{ name: string; at: DOMRect } | null>(null);
   const v = study.view;
-  const { cols, n, index } = useMemo(() => scopedColumns(study), [study]);
+  // L4: the plot may look at what is not counted too (every run of it, a line each) - the numbers stay the answer's
+  const look = useShown(study), looked = v.mode === "runs" ? look.drawn : null;
+  const { cols, n, index } = useMemo(() => (looked ? { cols: looked.cols, n: looked.n, index: null } : scopedColumns(study)), [study, looked]);
   const axes = shownAxes(study);
   const scale = useMemo(() => (name: string) => scaleOf(study, name, cols.get(name)), [study, cols]);
   // the open set drawn thick: its line, or every run of it
@@ -384,6 +391,7 @@ function ResultsCenter({ study }: { study: Study }) {
   const tabAsk = runsTabAsk(study)?.key ?? "";
   useEffect(() => { if (tabAsk) st.refreshRunsTab(); }, [tabAsk]);   // eslint-disable-line react-hooks/exhaustive-deps
   const keep = useMemo(() => {
+    if (looked) return keptMask(cols, Object.fromEntries(Object.entries(v.filters).filter(([c]) => cols.has(c))), n);
     const m = modeKeep(study, cols, n, index);
     if (showM) for (let i = 0; i < n; i++) if (m[i] && !showM[setOfRow(i)]) m[i] = 0;
     return m;
@@ -396,7 +404,7 @@ function ResultsCenter({ study }: { study: Study }) {
   const cap = useApp((s) => s.sweepLines);
   const over = useApp((s) => s.sweepOver);
   const runs = v.mode === "runs" ? study.answer?.runs : undefined;
-  const partial = !!(runs?.sampled || runs?.density);               // not every run is a line on the page
+  const partial = !looked && !!(runs?.sampled || runs?.density);               // not every run is a line on the page
   const wantKey = runs ? drawOf(study).key : "";
   useEffect(() => {
     if (!runs || runs.selKey === wantKey || (!partial && runs.cap === cap)) return;
@@ -460,7 +468,7 @@ function ResultsCenter({ study }: { study: Study }) {
         <>
           <PlotToolbar study={study} shown={exact ? shown : null} total={total}
             what={v.mode === "sets" ? t(study.answer && noScenario(study) ? "swPerSetHintFlat" : "swPerSetHint") : t("swPerRunHint")}
-            tools={<ZoomButtons zoom={zoom} onZoom={(z) => useSweeps.getState().setZoom(zoomKey, z)} />}
+            tools={<><ZoomButtons zoom={zoom} onZoom={(z) => useSweeps.getState().setZoom(zoomKey, z)} /><PlotShow study={study} drawn={look.drawn} /></>}
             onKeep={() => void narrow("keep")}
             onExclude={() => void narrow("exclude")}
             onExport={exportShown}
@@ -472,7 +480,7 @@ function ResultsCenter({ study }: { study: Study }) {
           {axes.length ? (
             <ParallelPlot sliderLabel={(a, b, n) => t("swAxesOnScreen", { a, b, n })} cols={cols} n={n} axes={axes} scaleOf={scale} reversed={v.reversed} colorBy={v.colorBy && cols.has(v.colorBy) ? v.colorBy : null}
               filters={ownFilters(study)} keep={keep} highlight={highlight} labelOf={(a) => colLabel(t, study, a)} fit={!!v.fitAxes}
-              density={runs?.density ?? null} keptTotal={partial && exact ? shown : undefined}
+              density={looked ? looked.density : runs?.density ?? null} keptTotal={partial && exact ? shown : undefined}
               zoom={zoom} onZoom={(z) => useSweeps.getState().setZoom(zoomKey, z)}
               onPick={(r) => st.setView({ pinned: setOfRow(r) })}
               onFilter={(name, f) => st.setFilter(name, f)} onAxisMenu={(name, at) => setMenu({ name, at })}

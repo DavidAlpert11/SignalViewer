@@ -269,3 +269,18 @@ def test_a_row_per_run_of_the_best(tmp_path):
 
 def test_half_written_choices_are_read_safely():
     assert ready_tables.off({"tables_not_counted": ["a", 3, None, ""]}) == {"a"} and ready_tables.off({"tables_not_counted": "a"}) == set()
+
+
+def test_how_sure_the_best_is(tmp_path):
+    """C2: the sets one step from the best and its margin to each limit; a table that is no grid: the closest sets."""
+    g = [(x, y) for x in (1, 2, 3) for y in (1, 2, 3)]
+    (tmp_path / "g.csv").write_text("a,b,miss\n" + "".join(f"{x},{y},{(x - 2) ** 2 + (y - 2) ** 2 + 1}\n" for x, y in g))
+    q = {"roles": {"a": "param", "b": "param", "miss": "output"}, "goal": {"column": "miss", "direction": "min"},
+         "conditions": [{"column": "miss", "op": "<", "value": 2, "mode": "all"}]}
+    r = post("/api/sweep/sure", id=opened(tmp_path / "g.csv"), question=q)
+    assert r["best"]["values"] == {"a": 2, "b": 2} and r["how"] == "steps" and r["direction"] == "min"
+    assert [(x["column"], x["goal"], x["holds"]) for x in r["beside"]] == [("a", 2, False), ("a", 2, False), ("b", 2, False), ("b", 2, False)] and r["hold"] == 0
+    assert r["limits"] == [{"label": "miss < 2", "column": "miss", "margin": 1, "pct": 50}]
+    (tmp_path / "f.csv").write_text("a,b,miss\n" + "".join(f"{x},{x * 1.7 % 3},{x}\n" for x in range(1, 12)))
+    r = post("/api/sweep/sure", id=opened(tmp_path / "f.csv"), question={**q, "conditions": []})
+    assert r["how"] == "closest" and len(r["beside"]) == 6 and r["limits"] == []

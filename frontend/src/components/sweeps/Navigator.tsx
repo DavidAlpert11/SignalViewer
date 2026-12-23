@@ -14,7 +14,6 @@ import { studyApi, type StudyTables } from "../../sweeps/studyApi";
 import { TABLE_EXTS } from "../../sweeps/studyFile";
 import { notifyError } from "../../sweeps/notify";
 import { confirmAsk } from "../Overlays";
-import { MergeBox } from "./RawStep";
 import { ownTable } from "../../sweeps/tableRoles";
 import { exportTable } from "../../sweeps/tableExport";
 
@@ -74,9 +73,9 @@ export default function Navigator() {
             <TabItem key={s.tableId} s={s} i={i} on={tableOn && i === active} fileTable={byTab.get(i)} />
           ))}
           {alone.map((ft) => <FileTableItem key={ft.id} ft={ft} />)}
-          <AddTable first={!study} />
+          {/* with a table open, another one is added on the strip (+ Table) */}
+          {!study && <AddTable />}
         </section>
-        {study && study.tables.length > 1 && <MergeBox study={study} />}
       </div>
     </aside>
   );
@@ -129,11 +128,8 @@ function PartItem({ s, j }: { s: Study; j: number }) {
   const t = useT();
   const st = useSweeps.getState();
   const tb = s.tables[j];
-  const picked = s.picked.includes(tb.id);
   return (
     <li className={`sw-table-item${j === s.use ? " used on" : ""}`}>
-      <input type="checkbox" checked={picked} aria-label={t("swTickToMerge", { n: tb.name })} title={t("swTickToMerge", { n: tb.name })}
-        onChange={() => st.setPicked(picked ? s.picked.filter((x) => x !== tb.id) : [...s.picked, tb.id])} />
       <button className="sw-table-name" title={tb.name} aria-current={j === s.use ? "true" : undefined}
         onClick={() => { st.useTable(j); st.setShown(j); useSweeps.setState({ part: "table" }); st.setView({ step: "raw" }); }}>
         {tb.merged && <Icon.Merge width={13} height={13} />}<span className="sw-ellipsis">{tb.name}</span>
@@ -195,14 +191,13 @@ async function removePart(j: number, t: ReturnType<typeof useT>) {
     action: !tb.merged && files.length === 1 ? { label: t("undo"), run: () => { void useSweeps.getState().addTable(files[0]).catch(notifyError); } } : undefined });
 }
 
-/** Another table of runs into the open one (a layer); with none open yet, the study's first table. */
-function AddTable({ first }: { first: boolean }) {
+/** The study's first table of runs. */
+function AddTable() {
   const t = useT();
   const add = async () => {
     const p = await pickPath({ mode: "open", title: t("swAddTable"), exts: TABLE_EXTS });
     if (!p) return;
-    const st = useSweeps.getState();
-    (first ? st.open(p).then(() => showData(useSweeps.getState().active)) : st.addTable(p)).catch(notifyError);
+    useSweeps.getState().open(p).then(() => showData(useSweeps.getState().active)).catch(notifyError);
   };
   // M1: a table from the open recordings - defined in the Runs matrix (measures, parameters from the names);
   // (a folder of recordings, FL1, is File ▾ / Ctrl+K only - COH-4: one place, the area's file actions)

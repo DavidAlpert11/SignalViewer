@@ -137,3 +137,11 @@ def test_the_route(tmp_path):
     d, p = _joined_study(tmp_path)
     r = TestClient(app).post("/api/sweeps/table/doubles", json={"study": d, "study_path": p, "keep": ["A"]}).json()
     assert r["study"]["table_doubles"] == {"keep": ["A"]} and r["doubles"]["other"] == 1 and json.dumps(r)
+
+
+def test_a_repeated_key_is_said_before_joining_side_by_side():
+    from svcore.sweep.io import combine_preview
+    a, b = pd.DataFrame({"k": [1, 1, 2], "x": [1.0, 2.0, 3.0]}), pd.DataFrame({"k": [1, 2], "y": [5.0, 6.0]})
+    r = combine_preview([a, b], ["A", "B"], "join", ["k"])
+    assert r["repeated"] == [{"name": "A", "rows": 1}] and r["rows"] == 2
+    assert combine_preview([a, b], ["A", "B"])["repeated"] == []

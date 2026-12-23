@@ -13,6 +13,9 @@ export const partOf = (s: Study) => (!s.studyTable && s.answer?.missed && s.answ
 /** How many sets hold, as every screen says it: in every scenario, or - `partOf` - in those each one ran. */
 export const heldOf = (s: Study): number => partOf(s)?.holding ?? s.answer?.counts.holding ?? 0;
 
+/** C1: runs of a counted round did not come back (or none of them matched) and nobody went on without them - no star. */
+export const noStar = (s: Study): boolean => !!s.answer?.warnings?.some((w) => w.code === "runs_missing" || w.code === "round_not_matched");
+
 /** No scenario in the question (or a single one): no "in every scenario", no "worst case". */
 export const noScenario = (s: Study): boolean => (s.answer ? s.answer.counts.combos <= 1 : !s.columns.some((c) => c.role === "hold" && !s.question.removed.includes(c.name)));
 
