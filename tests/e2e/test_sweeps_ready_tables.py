@@ -1,0 +1,99 @@
+"""SF-1: ready tables whose parameter sets were each measured at one wind only - put together, the answer is what was
+measured (never "0 hold"), a best per wind; with wind left out no word of scenarios; the report and the reopened study
+name the table worked on."""
+import os
+
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
+from test_sweeps_data_columns import _add_table  # noqa: E402
+from test_sweeps_flow import _bar_menu, _close_studies, _idle, _open_table, _step, _sweep_report, _to_sweeps  # noqa: E402
+
+LIMITS = "{ conditions: [{column:'overshoot',op:'<=',value:10,mode:'all'}], goal: {column:'fuel',direction:'min'} }"
+
+
+def _write(folder):
+    """Kp is unique in each run; overshoot 5 or 15 (every third fails); fuel = 7 + the run's number / 10 + the table's."""
+    want = {}
+    for k, name in enumerate("ABC"):
+        rows, hold = [], 0
+        for i in range(30):
+            over = 15 if i % 3 == 0 else 5
+            hold += over <= 10
+            rows.append(f"{1 + i * 0.13 + k * 0.01:.2f},{(i * 7 % 30) / 30 + 0.01:.2f},{(0, 5, 10)[(i + k) % 3]},{over + i / 100:.2f},{7 + i / 10 + k / 100:.2f}")
+        (folder / f"design_{name}.csv").write_text("Kp,Ki,wind,overshoot,fuel\n" + "\n".join(rows) + "\n")
+        want[f"design_{name}.csv"] = hold
+    return want
+
+
+def _limits(pg):
+    pg.evaluate(f"window.__svSweeps.ask({LIMITS})")
+    pg.evaluate("""() => { const st = window.__svSweeps.doc(); return st.question.goals.length }""")
+    _idle(pg)
+
+
+def test_three_tables_together_then_wind_left_out(pg, tmp_path):
+    want = _write(tmp_path)
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _open_table(pg, tmp_path, "design_A.csv")
+    _step(pg, "roles")
+    for c, r in {"Kp": "param", "Ki": "param", "wind": "hold", "overshoot": "output", "fuel": "output"}.items():
+        assert pg.locator(f"select[aria-label='Role of {c}']").get_attribute("data-role") == r, c
+    _step(pg, "raw")
+    _add_table(pg, tmp_path, "design_B.csv", 2)
+    _add_table(pg, tmp_path, "design_C.csv", 3)
+    for box in pg.locator(".sw-table-item input[type=checkbox]").all():
+        box.check()
+    pg.locator(".sw-merge .btn", has_text="Create merged table").click()
+    pg.wait_for_function("document.querySelectorAll('.sw-table-item')[3]?.classList.contains('used')")
+    _idle(pg)
+    _step(pg, "roles")
+    assert pg.locator("select[aria-label='Role of _source']").get_attribute("data-role") == "option"      # compared, never a scenario
+    _limits(pg)
+    _step(pg, "results")
+    card = pg.locator("[data-testid=sw-missed]")
+    card.wait_for()
+    assert "90 of 90 Kp + Ki were not measured at every wind. 60 of 90 hold" in card.inner_text()
+    for name, n in want.items():
+        assert f"{n} of 30" in card.locator(f"tr[data-table='{name}']").inner_text()
+    assert card.locator("tr[data-at]").count() == 3 and pg.locator(".sw-answer-n").inner_text().startswith("60")
+    # the report says the same, and names no worst case and no best over all
+    html = _sweep_report(pg, "ready.html")
+    assert "were not measured at every wind" in html and "The best at each wind" in html and "worst case" not in html
+    _to_sweeps(pg)
+    # wind left out: every Kp + Ki is one run - no word of scenarios, and where the best was measured
+    _step(pg, "roles")
+    pg.locator("select[aria-label='Role of wind']").select_option("ignore")
+    _idle(pg)
+    _step(pg, "results")
+    pg.wait_for_selector("[data-testid=sw-best]")
+    text = pg.locator("[data-testid=sw-best]").inner_text() + pg.locator(".sw-side-step").first.inner_text()
+    assert "wind was left out; the best was measured at wind" in text and "60 of 90" in text.replace("\n", " ")
+    assert "worst" not in text and "combination" not in text and "scenario" not in text, text
+
+
+def test_the_table_worked_on_names_the_report_and_the_reopened_study(pg, tmp_path):
+    _write(tmp_path)
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _open_table(pg, tmp_path, "design_A.csv")
+    _add_table(pg, tmp_path, "design_B.csv", 2)
+    assert "used" in pg.locator(".sw-table-item").nth(1).get_attribute("class").split()              # the one just added
+    pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('design_B.csv')")
+    _limits(pg)
+    _bar_menu(pg, "Study", "Report…")
+    pg.wait_for_function("(document.querySelector('.rd-text')?.value || '').includes('[[sweep design_B]]')", timeout=30000)
+    _to_sweeps(pg)
+    _bar_menu(pg, "Study", "Save the study")
+    save_as(pg, "three.svsweep")
+    pg.wait_for_selector(".toast:has-text('Saved')")
+    pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('three')")
+    _close_studies(pg)
+    _bar_menu(pg, "Open", "Open a saved study")
+    goto_folder(pg, pg.env["out"])
+    pg.locator(".dialog .fs-row", has_text="three.svsweep").click(); pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_selector(".sw-steps")
+    pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.replace(/\\s+/g, ' ').includes('three · design_B.csv')")
+    assert "design_B.csv" in pg.locator("footer.status").inner_text() and "design_A" not in pg.locator("footer.status").inner_text()

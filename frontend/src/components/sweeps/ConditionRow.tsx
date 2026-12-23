@@ -4,12 +4,14 @@ import { useT } from "../../i18n";
 import { OPS, condText, type Condition, type Op } from "../../sweeps/model";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { activeColumns, columnChoices } from "../../sweeps/view";
+import { noScenario } from "../../sweeps/coverage";
 import ColumnSearch from "./ColumnSearch";
 import { nodeLabels } from "../../sweeps/options";
 
 export default function ConditionRow({ study, i, c, outputs, met }: { study: Study; i: number; c: Condition; outputs: string[]; met?: number }) {
   const t = useT();
   const st = useSweeps.getState();
+  const flat = noScenario(study);
   const params = activeColumns(study, "param");
   const active = new Set(activeColumns(study, "hold"));
   const holds = study.columns.filter((x) => active.has(x.name));
@@ -43,7 +45,7 @@ export default function ConditionRow({ study, i, c, outputs, met }: { study: Stu
       </div>
       <div className="sw-cond-line">
         <select aria-label={t("swCondWhere")} value={c.mode} onChange={(e) => { const mode = e.target.value as Condition["mode"]; up(mode === "share" && c.pct == null ? { mode, pct: 90 } : { mode }); }}>
-          <option value="all">{t("swInAll")}</option>
+          <option value="all">{t(flat ? "swInAllFlat" : "swInAll")}</option>
           <option value="atLeast">{t("swAtLeast")}</option>
           <option value="share">{t("swShare")}</option>
           <option value="only">{t("swOnlyIn")}</option>

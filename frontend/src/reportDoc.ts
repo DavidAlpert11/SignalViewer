@@ -130,20 +130,36 @@ export function appendToDoc(ws: Workspace, lang: Lang, piece: string): Workspace
  *  (LaTeX: before \end{document}). */
 const CLOSING = ["summary", "conclusion", "conclusions", "summary and conclusions", "conclusions and recommendations",
   "סיכום", "מסקנות", "סיכום ומסקנות", "מסקנות והמלצות"];
+const isClosing = (title: string): boolean => {
+  const k = title.trim().toLowerCase().replace(/^[\d.)\s]+/, "").replace(/[.:]+$/, "");
+  const words = [...CLOSING, translate("en", "summary").toLowerCase(), translate("he", "summary"), "מסקנה"];
+  return words.some((w) => k === w || k.startsWith(`${w} `));
+};
+/** The headings of a document, outside its code. */
+function headings(text: string): { at: number; end: number; title: string }[] {
+  const code = codeRanges(text), out: { at: number; end: number; title: string }[] = [];
+  const re = isLatexDoc(text) ? /^[ \t]*\\(?:section|chapter)\*?\{([^}\n]*)\}/gm : /^#{1,6}[ \t]+(.+?)[ \t#]*$/gm;
+  for (let m = re.exec(text); m; m = re.exec(text)) if (!code.some(([a, b]) => m!.index >= a && m!.index < b)) out.push({ at: m.index, end: m.index + m[0].length, title: m[1] });
+  return out;
+}
+/** SF-1: the conclusion typed in the document - the first line of its own words under a Summary / Conclusion heading
+ *  ("" when there is none, or only the line that asks for one): *What was done* said "not written yet" beside it. */
+export function conclusionOf(text: string): string {
+  const hs = headings(text), hints = [translate("en", "rdSummaryHint"), translate("he", "rdSummaryHint")];
+  for (let i = hs.length - 1; i >= 0; i--) {
+    if (!isClosing(hs[i].title)) continue;
+    const line = text.slice(hs[i].end, hs[i + 1]?.at).replace(/\\end\{document\}[\s\S]*/, "").split("\n").map((x) => x.trim())
+      .find((x) => x && !hints.includes(x) && !/^(\[\[[^\]]*\]\]\s*)+$/.test(x));
+    if (line) return line.replace(/^[-*]\s+/, "").replace(/\*\*/g, "");
+  }
+  return "";
+}
 export function placePiece(doc: string, piece: string): string {
   const text = doc.replace(/\s*$/, "");
-  const code = codeRanges(text);
   const latex = isLatexDoc(text);
-  const re = latex ? /^[ \t]*\\(?:section|chapter)\*?\{([^}\n]*)\}/gm : /^#{1,6}[ \t]+(.+?)[ \t#]*$/gm;
-  let last: { at: number; title: string } | null = null;
-  for (let m = re.exec(text); m; m = re.exec(text)) if (!code.some(([a, b]) => m!.index >= a && m!.index < b)) last = { at: m.index, title: m[1] };
-  const closing = (title: string) => {
-    const k = title.trim().toLowerCase().replace(/^[\d.)\s]+/, "").replace(/[.:]+$/, "");
-    const words = [...CLOSING, translate("en", "summary").toLowerCase(), translate("he", "summary")];
-    return words.some((w) => k === w || k.startsWith(`${w} `));
-  };
+  const last = headings(text).pop() ?? null;
   const end = latex ? text.search(/^[ \t]*\\end\{document\}/m) : -1;
-  const at = last && closing(last.title) ? last.at : end >= 0 ? end : -1;
+  const at = last && isClosing(last.title) ? last.at : end >= 0 ? end : -1;
   if (at < 0) return `${text}\n\n${piece}\n`;
   return `${text.slice(0, at).replace(/\s*$/, "")}\n\n${piece}\n\n${text.slice(at)}\n`;
 }
@@ -376,7 +392,7 @@ export async function prepareDoc(ws: Workspace, text: string, lang: Lang, previe
     if (name === "notes") items[k] = { kind: "notes", notes: (ws.notes ?? []).filter((n) => !n.status).map((n) => ({ t: n.t, ...(n.t2 !== undefined ? { t2: n.t2 } : {}), text: n.text })) };
     else if (name === "findings") items[k] = { kind: "notes", notes: (ws.notes ?? []).filter((n) => n.status && n.status !== "rejected")
       .map((n) => ({ t: n.t, ...(n.t2 !== undefined ? { t2: n.t2 } : {}), text: `${n.text} (${tr(`fs_${n.status}` as TKey)})` })) };
-    else if (name === "process") items[k] = { kind: "sections", sections: [processSection(meta.lang, meta, shown, !!meta.verdict && meta.includeVerdict !== false, hasInvestigation)] };
+    else if (name === "process") items[k] = { kind: "sections", sections: [processSection(meta.lang, { ...meta, summary: conclusionOf(text) || meta.summary }, shown, !!meta.verdict && meta.includeVerdict !== false, hasInvestigation)] };
     else if (name === "investigation") items[k] = { kind: "sections", sections: await investigationSections(meta.lang) };
     else if (name === "verdict") items[k] = meta.verdict ? { kind: "sections", sections: [{ title: meta.verdict.title, items: meta.verdict.summary, table: { head: meta.verdict.head, rows: meta.verdict.rows } }] }
       : { kind: "error", error: tr("rdNoVerdict") };

@@ -1,6 +1,7 @@
 /* The status line under the Sweeps area: the table on screen, its size and the answer's count; with a study file
    open (C10), one sentence for the study and the part shown. */
 import { useT } from "../../i18n";
+import { heldOf } from "../../sweeps/coverage";
 import { useStudy, useSweeps } from "../../sweeps/state";
 import { studyFileName, useStudyPanel } from "../../sweeps/studyStore";
 
@@ -28,11 +29,11 @@ export default function SweepsStatus() {
         </>
       ) : s ? (
         <>
-          <span>{s.name}</span>
+          <span>{s.savedAs && s.savedAs !== s.name.replace(/\.[^.]+$/, "") ? `${s.savedAs} · ` : ""}{s.name}</span>
           <span>{t(s.recordings ? "swStatusRecordings" : "swStatusRows", { n: s.rows.toLocaleString() })}</span>
-          {s.recordings ? s.answer && s.question.conditions.length > 0 && <span>{t("swStatusRecHold", { n: s.answer.counts.holding.toLocaleString(), of: s.answer.counts.sets.toLocaleString() })}</span>
+          {s.recordings ? s.answer && s.question.conditions.length > 0 && <span>{t("swStatusRecHold", { n: heldOf(s).toLocaleString(), of: s.answer.counts.sets.toLocaleString() })}</span>
             : s.answer && !s.question.conditions.length ? <span>{t("swStNoGoal", { of: s.answer.counts.sets.toLocaleString() })}</span>
-            : s.answer && <span>{t("swStatusAnswer", { n: s.answer.counts.holding.toLocaleString(), of: s.answer.counts.sets.toLocaleString(), s: s.answer.seconds.toFixed(2) })}</span>}
+            : s.answer && <span>{t("swStatusAnswer", { n: heldOf(s).toLocaleString(), of: s.answer.counts.sets.toLocaleString(), s: s.answer.seconds.toFixed(2) })}</span>}
           {s.evaluating && <span>{t("swReading")}</span>}
         </>
       ) : <span>{t("swStatusNone")}</span>}

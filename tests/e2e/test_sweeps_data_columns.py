@@ -38,9 +38,9 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 3")
     # shown at once (UR11: in the Tables list - the copy beside the Table / Parallel tabs is gone)
     assert "merged (2 tables)" in pg.locator(".sw-table-item").nth(2).inner_text()
-    # the tables merged stay as they were; the next steps still work on the first
-    assert "6 runs" in pg.locator(".sw-step-btn").nth(0).inner_text()
-    pg.locator(".sw-table-item .sw-table-name").nth(2).click()                 # C7: the navigator's list (was Continue with)
+    # SF-1: the merged table is the one worked on at once, its row marked and its name on the tab (it was only shown)
+    pg.wait_for_function("document.querySelectorAll('.sw-table-item')[2].classList.contains('used')")
+    pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('merged (2 tables)')")
     pg.wait_for_function("document.querySelector('.sw-step-btn').innerText.includes('6 runs · 5 columns')")
     _step(pg, "roles")
     pg.wait_for_selector("select[aria-label='Role of roll [hw.csv]'][data-role='output']")

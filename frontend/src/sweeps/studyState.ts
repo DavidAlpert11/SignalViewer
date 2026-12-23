@@ -1,6 +1,8 @@
 /* The Sweeps area's store, its parts before the store itself (UX5.5: split out of sweeps/state.ts as they were): the
    study file's state, a study's types (columns, tables, the saved form), Undo's snapshots and the pure helpers the store
    uses. sweeps/state.ts re-exports all of it - import from there. */
+import { asOption } from "./columnRoles";
+import { removeOption } from "./options";
 import type { Group } from "./groups";
 import { getPrefValue, setPref } from "../prefs";
 import { OUTPUT_AGGS } from "./model";
@@ -97,6 +99,8 @@ export interface Study {
   /** FR5: rows handed over by the recordings side (a folder summed up, the Runs matrix): a row is a recording,
    *  not a run of a sweep - no runs to send, no next runs, "recordings" not "sets". Not saved (neither are the rows). */
   recordings?: boolean;
+  /** SF-1: the name of the file the study was saved as or opened from (without its ending); `name` is the table worked on */
+  savedAs?: string;
   /** a template whose columns this table has, offered when it opened */
   offer: string | null;
   /** the tables merged into this one, in order (their file names) */
@@ -198,6 +202,8 @@ export interface SavedStudy {
    *  steps after Data work on */
   tables?: { name: string; recipe: TableRecipe }[];
   use?: number;
+  /** SF-1: the study's own name (the file it was saved as); older files have none */
+  name?: string;
 }
 
 export interface SweepsState {
@@ -472,7 +478,20 @@ export function savedOf(s: Study): SavedStudy {
   const use = Math.max(0, kept.indexOf(s.tables[s.use]));
   return { kind: "signalviewer-sweep", version: 1, path: s.path, columns: s.columns.map((c) => ({ name: c.name, role: c.role, scale: c.scale })),
     question: s.question, view, merged: s.merged, log: s.log, iterations: s.iterations,
-    tables: kept.map((x) => ({ name: x.name, recipe: x.recipe as TableRecipe })), use };
+    tables: kept.map((x) => ({ name: x.name, recipe: x.recipe as TableRecipe })), use, ...(s.savedAs ? { name: s.savedAs } : {}) };
+}
+
+/** The column of tables a merge adds is a design choice (compared value by value), never a scenario: into the Design
+ *  choices with the merged table, out of them with a table that has no such column. A tree of the user's own stays. */
+function comparedBySource(s: Study, columns: StudyColumn[]): Question {
+  let tree = s.question.options;
+  const was = s.columns.find((c) => c.why?.code === "source"), now = columns.find((c) => c.why?.code === "source");
+  if (was && was.name !== now?.name && tree) tree = removeOption(tree, was.name);
+  if (now && now.role === "param" && !tree && (now.values?.length ?? 0) > 1) tree = asOption(tree, now.name, now.values ?? []);
+  if (tree === s.question.options) return s.question;
+  const q = { ...s.question };
+  if (tree) q.options = tree; else delete q.options;
+  return q;
 }
 
 /** A study working on another of its tables: the same question; the roles of columns it had kept
@@ -484,7 +503,8 @@ export function onTable(s: Study, i: number, from?: Record<string, { role: Role;
   const columns: StudyColumn[] = r.columns.map((c) => ({ ...c, guessRole: c.role, guessScale: c.scale,
     role: by[c.name]?.role ?? mem[c.name]?.role ?? c.role, scale: by[c.name]?.scale ?? mem[c.name]?.scale ?? c.scale }));
   const files = recipeFiles(tb.recipe).map(baseName);
-  return { ...s, tableId: tb.id, use: i, rows: r.rows, head: r.head, summary: r.summary, seconds: r.seconds, columns,
+  // SF-1: a study's name on screen, in the report and in a file is the table worked on (it stayed the first one's)
+  return { ...s, question: from ? s.question : comparedBySource(s, columns), name: tb.name, tableId: tb.id, use: i, rows: r.rows, head: r.head, summary: r.summary, seconds: r.seconds, columns,
     sources: files.length ? files : [tb.name], answer: null, changed: false,
     view: { ...s.view, scope: { key: "", steps: [] }, pinned: null }, history: emptyHistory() };
 }

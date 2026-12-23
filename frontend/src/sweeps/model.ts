@@ -401,6 +401,18 @@ export interface Answer {
   newHolds?: Record<string, (string | number)[]>;
   /** MC (C7): a table with a Monte Carlo seed column - svcore/sweep/evaluate.py mc_answer */
   monteCarlo?: McAnswer;
+  /** SF-1 (C4): some sets did not run in every scenario - what was measured (svcore/sweep/missed.py) */
+  missed?: Missed;
+  /** SF-1 (C4): inputs that vary and are not used, and their values in the best set's runs */
+  leftOut?: LeftOut[];
+}
+export interface LeftOut { column: string; values: number; at: (string | number)[] }
+interface MissedBest { params: Record<string, string | number | null>; goal: number | null; at?: Record<string, string | number | null> }
+export interface Missed {
+  sets: number; missed: number; whole: number; holding: number; scenarios: number;
+  holds: string[]; params: string[]; goal: string | null;
+  each: { at: Record<string, string | number | null>; runs: number; sets: number; holding: number; best: MissedBest | null }[];
+  by_table?: { table: string; sets: number; holding: number; best: MissedBest | null }[];
 }
 
 /** MC: how a set's samples in one scenario are judged (svcore/montecarlo.py STATISTICS). */

@@ -71,9 +71,11 @@ export function changes(a: Study, b: Study): LogEntry[] {
 /** The iterations with the latest answer in: each table merged in starts one (1: the first table). */
 export function withIteration(its: Iteration[], s: Study, holding: number, sets: number, best: number | null): Iteration[] {
   const n = Math.max(1, s.sources.length);
-  const label = s.sources[n - 1] ?? s.sources[s.sources.length - 1] ?? String(n);
+  // SF-1: the answer is of all of them together - named by the last one alone it credited that table with another's best
+  const label = s.sources.length ? s.sources.join(" + ") : String(n);
   const cur: Iteration = { n, label, at: new Date().toISOString(), sets, holding, best };
-  const kept = its.filter((x) => x.n < n);
+  // an earlier step of these tables; another table worked on before is no step of this one
+  const kept = its.filter((x) => x.n < n && x.label.split(" + ").every((l) => s.sources.includes(l)));
   return [...kept, cur];
 }
 
