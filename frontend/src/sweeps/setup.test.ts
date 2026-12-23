@@ -4,7 +4,7 @@ import SCHEMA from "../../../docs/dev/study.schema.json";
 import { mcQuestion, mcSamples, mcWarnings, mcWriteBack, round1Parts } from "./setup";
 import { defaultWorkers, farmKeys, mcOf, readSeeds, seedsText, setFarmOptions, setMonteCarlo, planColumns, setPlanRole, setEnvelope } from "./setup";
 import { perRound, atEdge, setByNumber, numberColumns, setSource, setSources, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
-  dropColumn, renameColumn, setPlanTerm, hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
+  dropColumn, goalUnder, hasRuns, renameColumn, renameWords, retarget, setFill, setOnly, setPlanTerm, hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
 import type { Study } from "./studyTypes";
 
 /** SF1: Send runs - two parameters, one scenario column, the command (no output, no goal). */
@@ -610,6 +610,43 @@ describe("a column and its goal are one row (SM-E17)", () => {
     expect(s.launcher).toMatchObject({ sources: { gain: "m.xml" }, submit: ["p.exe", "{{gain}}", "{{param_pairs}}"] });
     expect(s.search?.constraints).toEqual(["gain + 1 < 9"]);
     expect(renameColumn(s, "gain", "miss")).toBe(s);                             // a name that is taken: nothing
+  });
+  it("MS-1: in a study with rounds a rename is the study's name only - the files and the program keep theirs", () => {
+    const run: Study = { ...start(), history: [{ round: 1, date: "", folder: "", proposals: [] }] } as Study;
+    expect(hasRuns(start())).toBe(false);
+    expect(hasRuns(run)).toBe(true);
+    let s = renameColumn(structuredClone(run), "kp", "gain");
+    expect(s.tables[0].rename).toEqual({ kp: "gain" });                          // the earlier rounds' column kp is gain
+    expect(s.launcher?.submit).toEqual(["p.exe", "{{kp}}", "{{param_pairs}}"]);    // the program still gets its kp
+    expect(planColumns(s).map((c) => c.name)).toContain("gain");
+    s = renameColumn(s, "err", "miss");                                          // an output: the goal follows
+    expect(s.tables[0].rename).toEqual({ kp: "gain", err: "miss" });
+    expect(planGoal(s).terms.map((x) => x.column)).toEqual(["miss", "err2"]);
+    s = renameColumn(s, "gain", "P");                                            // again: still the files' kp
+    expect(s.tables[0].rename).toEqual({ kp: "P", err: "miss" });
+    s = renameColumn(s, "P", "kp");                                              // back to the files' own name: no entry
+    expect(s.tables[0].rename).toEqual({ err: "miss" });
+    // a study made from a table of results has runs too
+    expect(hasRuns({ ...start(), tables: [{ ...start().tables[0], paths: ["results.csv"] }] } as Study)).toBe(true);
+  });
+  it("MS-1: the goal under the table's own names and back", () => {
+    const g = { constraints: ["E < 4 and P > 1"], objective: { expr: "E + Pmax", sense: "min" as const }, drop: { W: [5] } };
+    const own = goalUnder(g, { E: "energy", P: "Kp", W: "wind" });
+    expect(own).toEqual({ constraints: ["energy < 4 and Kp > 1"], objective: { expr: "energy + Pmax", sense: "min" }, drop: { wind: [5] } });
+    expect(goalUnder(own, { energy: "E", Kp: "P", wind: "W" })).toEqual(g);
+    expect(renameWords("a + b * ab", { a: "b", b: "a" })).toBe("b + a * ab");     // all at once, whole words
+  });
+  it("MS-1: fill, only and the target's goal", () => {
+    let s = setFill(start(), "kf", 0);
+    expect(s.tables[0].fill).toEqual({ kf: 0 });
+    s = setOnly(s, "kd", 8);
+    expect(s.tables[0].only).toEqual({ kd: 8 });
+    s = setOnly(setFill(s, "kf", null), "kd", null);
+    expect("fill" in s.tables[0] || "only" in s.tables[0]).toBe(false);
+    s = { ...s, next: { ...s.next, stop: { target: 1.2, target_goal: "T1: min err | ", max_rounds: 5 } } } as Study;
+    expect(retarget(s).next?.stop).toEqual({ target: 1.2, max_rounds: 5 });
+    expect(setNext(structuredClone(s), { stop: { target: 80 } }).next?.stop).toEqual({ target: 80, max_rounds: 5 });      // typed again
+    expect(setNext(structuredClone(s), { stop: { max_rounds: 9 } }).next?.stop).toEqual({ target: 1.2, target_goal: "T1: min err | ", max_rounds: 9 });
   });
   it("takes a deleted column's limit and part of the goal with it", () => {
     expect(planGoal(dropColumn(start(), "err"))).toMatchObject({ limits: {}, terms: [{ column: "err2", direction: "max" }], expr: "err2" });

@@ -222,6 +222,9 @@ export interface SweepsState {
   /** the goal's "More options" open (for this session) */
   goalMore: boolean;
   setLeftHidden: (hidden: boolean) => void;
+  /** MS-1: a table's empty columns (no value in any run) are hidden in Data - by table id; this session only */
+  emptyHidden: Record<string, boolean>;
+  setEmptyHidden: (tableId: string, hidden: boolean) => void;
   /** a narrow window: the side panel opened over the middle (it starts folded) */
   narrowOpen: boolean;
   /** opening the studies of the last run again (autosave) */

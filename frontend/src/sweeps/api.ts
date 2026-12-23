@@ -199,6 +199,12 @@ export async function heavy<T>(what: "evaluate" | "summary" | "run-charts", body
   return r;
 }
 
+/** MS-1: the columns of a table that hold no value in any run (a header with nothing under it, a stray comma). */
+export const emptyColumns = (cols: Pick<SweepColumn, "name" | "distinct" | "missing">[]): string[] =>
+  cols.filter((c) => c.distinct === 0 && c.missing > 0).map((c) => c.name);
+/** A few names, then how many more. */
+export const namesShort = (names: string[], n = 6): string => names.slice(0, n).join(", ") + (names.length > n ? `, +${names.length - n}` : "");
+
 export const sweepApi = {
   /** a table opened as a background job (owner, 2026-12-06: a big file must not stall the app): the jobs bar with
    *  Cancel when it takes a while; cancelled - an error that says so */
@@ -210,8 +216,18 @@ export const sweepApi = {
     noteRows(r.id, r.rows);
     if (r.skipped?.rows) {           // B4: said where every message goes (the notices), with where they were
       const lang = useApp.getState().lang;
-      const where = r.skipped.where.map((w) => translate(lang, "swRowsSkippedAt", { file: w.file.split(/[\\/]/).pop() ?? w.file, lines: w.lines.join(", ") })).join("; ");
+      // (MS-1: an Excel or Parquet file has no line numbers - the file alone)
+      const where = r.skipped.where.map((w) => translate(lang, w.lines.length ? "swRowsSkippedAt" : "swRowsSkippedIn", { file: w.file.split(/[\\/]/).pop() ?? w.file, lines: w.lines.join(", ") })).join("; ");
       useApp.getState().toast({ kind: "info", text: translate(lang, "swRowsSkipped", { name: label, n: r.skipped.rows, where }), ms: 9000 });
+    }
+    // MS-1: the columns with no value in any run - said once, with one click to hide them in Data (shown again there)
+    const empty = emptyColumns(r.columns);
+    if (empty.length) {
+      const lang = useApp.getState().lang;
+      const { useSweeps } = await import("./state");
+      useApp.getState().toast({ kind: "info", key: `sw-empty:${r.path}`, ms: 12000,
+        text: translate(lang, "swEmptyCols", { name: label, n: empty.length, list: namesShort(empty) }),
+        action: { label: translate(lang, "swEmptyHide"), run: () => useSweeps.getState().setEmptyHidden(r.id, true) } });
     }
     return r;
   },

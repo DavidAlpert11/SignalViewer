@@ -8,7 +8,7 @@ import { formulaFrom } from "../../sweeps/formulaPreset";
 import { useApp } from "../../store";
 import { useT, type TFn } from "../../i18n";
 import { Icon } from "../../icons";
-import { sweepApi, type MergeSpec } from "../../sweeps/api";
+import { emptyColumns, namesShort, sweepApi, type MergeSpec } from "../../sweeps/api";
 import { decodeCol } from "../../sweeps/decode";
 import type { Col, Density, Filter } from "../../sweeps/model";
 import { keptMask } from "../../sweeps/filters";
@@ -112,6 +112,8 @@ function RawTable({ study, tb }: { study: Study; tb: StudyTable }) {
   const t = useT();
   const pickedRun = useSweeps((s) => s.rawViews[tb.id]?.picked ?? null);
   const [picked, setPicked] = useState<string[] | null>(null);          // null: every column
+  const emptyCols = useMemo(() => emptyColumns(tb.opened.columns), [tb.opened.columns]);
+  const hideEmpty = useSweeps((s) => !!s.emptyHidden[tb.id]);
   const [page, setPage] = useState(() => (pickedRun !== null ? Math.floor(pickedRun / PAGE) : 0));
   const [sort, setSort] = useState<{ c: string; desc: boolean } | null>(null);
   const [data, setData] = useState<{ total: number; columns: string[]; rows: (string | number | null)[][]; index: number[] } | null>(null);
@@ -151,7 +153,9 @@ function RawTable({ study, tb }: { study: Study; tb: StudyTable }) {
   const allOnPage = pageRows.length > 0 && pageRows.every((i) => ticked.has(data.index[i]));
   const pages = Math.max(1, Math.ceil(data.total / PAGE));
   // the columns to show: all of them (as read, the removed ones too), or those picked
-  const shownNames = picked ? picked.filter((c) => data.columns.includes(c)) : data.columns;
+  // MS-1: the empty columns (no value in any run) hidden in one click - from the notice when the table opened, or here
+  const chosen = picked ? picked.filter((c) => data.columns.includes(c)) : data.columns;
+  const shownNames = hideEmpty ? chosen.filter((c) => !emptyCols.includes(c)) : chosen;
   const show = shownNames.map((c) => data.columns.indexOf(c));
   return (
     <div className="sw-raw">
@@ -165,6 +169,9 @@ function RawTable({ study, tb }: { study: Study; tb: StudyTable }) {
           <button className="linklike" onClick={() => setPage(Math.floor(pickedRun / PAGE))}>{t("swGoToPicked")}</button>)}
         <ColumnPicker options={rawOptions(t, study, tb, data.columns)} value={shownNames} onChange={setPicked}
           presets={presetChoices(t, study, data.columns, PRESET_KEY, ["params-goal"])} />
+        {emptyCols.length > 0 && <span className="hint sw-empty-cols" data-hidden={hideEmpty ? "1" : "0"} title={emptyCols.join(", ")}>
+          {hideEmpty ? t("swEmptyHidden", { n: emptyCols.length }) : t("swEmptyN", { n: emptyCols.length, list: namesShort(emptyCols) })}{" "}
+          <button className="linklike sw-empty-toggle" onClick={() => useSweeps.getState().setEmptyHidden(tb.id, !hideEmpty)}>{t(hideEmpty ? "swEmptyShow" : "swEmptyHide")}</button></span>}
         {/* UR11: a muted line until rows are ticked (a grey button looked like one that does not work), then the button */}
         {recCol >= 0 && (ticked.size ? <>
           <button className="btn primary sm sw-open-ticked" title={t("swOpenTickedHint")}

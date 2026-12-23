@@ -11,10 +11,16 @@ const W = 420, H = 230, PAD = { l: 48, r: 16, t: 14, b: 36 };
 export default function ConvergenceChart({ p }: { p: LoopProgress & Partial<Pick<DemoProgress, "optimum" | "full_grid">> }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
-  const pts = p.points.filter((x) => x.best !== null) as { round: number; runs: number; best: number }[];
-  const lastRuns = pts.length ? pts[pts.length - 1].runs : 100;
+  // MS-1: only the goal of now is a line - a best under an earlier goal measures something else (the step line joined
+  // 1.75 of energy to 82 of phase margin). The earlier rounds stay as faint marks on the runs axis, cut by a line
+  // where the goal changed.
+  const mine = p.points.filter((x) => x.current !== false);
+  const earlier = p.points.filter((x) => x.current === false);
+  const pts = mine.filter((x) => x.best !== null) as { round: number; runs: number; best: number }[];
+  const cut = earlier.length ? earlier[earlier.length - 1].runs : null;
+  const lastRuns = pts.length ? pts[pts.length - 1].runs : earlier.length ? earlier[earlier.length - 1].runs : 100;
   const full = p.full_grid?.runs ?? null;
-  const lx0 = Math.log10(Math.max(10, Math.min(pts[0]?.runs ?? 100, full ?? lastRuns) / 2)), lx1 = Math.log10((full ?? lastRuns) * 1.4);
+  const lx0 = Math.log10(Math.max(10, Math.min(earlier[0]?.runs ?? pts[0]?.runs ?? 100, pts[0]?.runs ?? 100, full ?? lastRuns) / 2)), lx1 = Math.log10((full ?? lastRuns) * 1.4);
   const ys = [...pts.map((x) => x.best), ...(p.optimum ? [p.optimum.score] : [])];
   const y0 = Math.min(...ys), y1 = Math.max(...ys), pad = (y1 - y0) * 0.1 || Math.abs(y0) * 0.05 || 1;
   const sx = (v: number) => PAD.l + (Math.log10(Math.max(v, 1)) - lx0) / (lx1 - lx0) * (W - PAD.l - PAD.r);
@@ -24,7 +30,7 @@ export default function ConvergenceChart({ p }: { p: LoopProgress & Partial<Pick
   const path = pts.map((x, i) => (i === 0 ? `M${sx(x.runs)} ${sy(x.best)}`
     : `L${sx(x.runs)} ${sy(pts[i - 1].best)} L${sx(x.runs)} ${sy(x.best)}`)).join(" ");
   return (
-    <figure className="dm-chart" aria-label={t("dmChart")} data-points={pts.length}>
+    <figure className="dm-chart" aria-label={t("dmChart")} data-points={pts.length} data-earlier={earlier.length}>
       <figcaption>{t("dmChart")}</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} role="img">
         {decades.map((v) => <g key={v}><line className="cp-grid" x1={sx(v)} x2={sx(v)} y1={PAD.t} y2={H - PAD.b} />
@@ -35,6 +41,10 @@ export default function ConvergenceChart({ p }: { p: LoopProgress & Partial<Pick
         {full !== null && <g className="dm-full"><line x1={sx(full)} x2={sx(full)} y1={PAD.t} y2={H - PAD.b} /><title>{t("dmFullGrid", { n: fmtInt(full, lang) })}</title>
           <text className="cp-tick" x={sx(full) - 4} y={PAD.t + 10} textAnchor="end">{t("dmFullGrid", { n: fmtInt(full, lang) })}</text></g>}
         {!p.optimum && pts.length > 0 && <text className="cp-tick" x={PAD.l - 6} y={sy(pts[pts.length - 1].best) + 3} textAnchor="end">{pts[pts.length - 1].best.toFixed(3)}</text>}
+        {cut !== null && <g className="dm-goal-cut"><line className="cp-grid" strokeDasharray="3 3" x1={sx(cut)} x2={sx(cut)} y1={PAD.t} y2={H - PAD.b} />
+          <text className="cp-tick" x={sx(cut) + 4} y={PAD.t + 10}>{t("dmGoalMark")}</text><title>{t("dmGoalMark")}</title></g>}
+        {earlier.map((x) => <circle key={`e${x.round}`} className="dm-pt dm-pt-earlier" opacity={0.3} cx={sx(x.runs)} cy={H - PAD.b} r={3}>
+          <title>{t("dmRound", { k: x.round })}: {fmtInt(x.runs, lang)} · {t("dmEarlierGoal")}</title></circle>)}
         {pts.length > 0 && <path className="dm-line" d={path} />}
         {pts.map((x) => <circle key={x.round} className="dm-pt" cx={sx(x.runs)} cy={sy(x.best)} r={3.5}>
           <title>{t("dmRound", { k: x.round })}: {fmtInt(x.runs, lang)} · {x.best.toFixed(4)}</title></circle>)}

@@ -81,6 +81,8 @@ export const studyApi = {
     call<{ path: string; text: string }>(`/api/sweeps/launcher/log?study_path=${encodeURIComponent(study_path)}&run_id=${encodeURIComponent(run_id)}`),
   cleanPreview: (study_path: string, next: boolean) => call<CleanPreview>("/api/sweeps/launcher/clean-preview", { study_path, next }),
   loopProgress: (study_path: string) => call<LoopProgress>(`/api/sweeps/loop/progress?study_path=${encodeURIComponent(study_path)}`),
+  /** MS-1: the progress of the study as it is in the panel now (its unsaved edits) - what a change does to the earlier rounds */
+  loopProgressNow: (study_path: string, study: Study) => call<LoopProgress>("/api/sweeps/loop/progress", { study_path, study }),
   copyDemo: (study_path: string, folder: string) => call<{ path: string }>("/api/sweeps/demo/copy", { study_path, folder }),
   demoProgress: (study_path: string) => call<DemoProgress>(`/api/sweeps/demo/progress?study_path=${encodeURIComponent(study_path)}`),
 };

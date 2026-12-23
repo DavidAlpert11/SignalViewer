@@ -283,7 +283,8 @@ function Results() {
 function cellTitle(t: TFn, x: CommonRow["tables"][number], lang: "en" | "he"): string {
   if (x.status === "pass") return [x.local && fmtVals(x.local, lang), x.worst && t("cpWorstAt", { s: fmtVals(x.worst, lang) })].filter(Boolean).join(" · ");
   if (!x.failed) return "";
-  const why = x.failed.constraint === "not run" ? t("cpNotRun") : x.failed.by !== null ? t("cpFailedBy", { c: x.failed.constraint, by: fmtNum(x.failed.by, lang) }) : x.failed.constraint;
+  const why = x.failed.constraint === "not run" ? t("cpNotRun") : x.failed.before ? t("cpBefore", { c: x.failed.before })
+    : x.failed.no_value ? t("cpNoValue", { c: x.failed.no_value }) : x.failed.by !== null ? t("cpFailedBy", { c: x.failed.constraint, by: fmtNum(x.failed.by, lang) }) : x.failed.constraint;
   return x.failed.scenario ? `${why} ${t("cpAt", { s: fmtVals(x.failed.scenario, lang) })}` : why;
 }
 

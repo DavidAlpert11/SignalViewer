@@ -219,6 +219,13 @@ export function RolesCenter({ study }: { study: Study }) {
   const assumed = new Set(assumptionsOf(study));
   const tree = study.question.options, optCols = new Set(optionColumns(tree));
   const choose = (c: StudyColumn, r: RoleChoice) => {
+    // MS-1: an input the study varies keeps the study's role - changed only here, this table counted other sets than
+    // the study ("5 of 9 sets hold" beside "8 of 12"); What varies changes it for both, and deals with the earlier rounds
+    const mine = study.studyTable ? plan?.[studyName(c.name)] : undefined;
+    if (mine && (baseOf(mine.role as RoleChoice) === "param" || baseOf(mine.role as RoleChoice) === "hold") && baseOf(r) !== baseOf(mine.role as RoleChoice)) {
+      notify(t("msRoleStudy", { c: studyName(c.name) }), "info", 12000);
+      return;
+    }
     if (removed.has(c.name)) st.setRemoved([...removed].filter((x) => x !== c.name));
     if (r === "assume") { st.setAssume(c.name, true); return; }
     if (assumed.has(c.name)) st.setAssume(c.name, false);
@@ -294,7 +301,7 @@ export function RolesCenter({ study }: { study: Study }) {
                 <td className="hint sw-range-cell" title={c.kind === "number" ? t("swKindNumber") : t("swKindText")}>{goal.dist(c.name)}
                   <span>{c.values && c.values.length <= 6 ? c.values.join(", ")
                     : c.min !== undefined && c.max !== undefined ? `${fmtValue(c.min)} – ${fmtValue(c.max)}` : t("swDistinct", { n: c.distinct })}</span>
-                  {tellsNothing(c) ? <span className="sw-warn-txt"> · {t("swTellsNothing")}</span> : null}</td>
+                  {tellsNothing(c) ? <span className="sw-warn-txt"> · {t(c.distinct === 0 ? "swIsEmpty" : "swTellsNothing")}</span> : null}</td>
                 {plan && <td className="pl-envelope" data-col={c.name}>{envelope(c, ch)}</td>}
                 {goal.cells(c.name)}
               </tr>

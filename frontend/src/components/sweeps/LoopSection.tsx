@@ -13,6 +13,7 @@ import { hasGoal } from "../../sweeps/setup";
 import { loopAct } from "../../sweeps/loopAct";
 import { StopWhen } from "./NextChoice";
 import LoopAnswer from "./LoopAnswer";
+import MidStudyNotes from "./MidStudyNotes";
 
 /** k: the round the main button runs; first: round 1 of a study from nothing (it needs no goal); missing: what the
  *  round still lacks (said above the buttons, each with its link). */
@@ -43,6 +44,7 @@ export default function LoopSection({ k, first, missing }: { k: number; first: b
         {state && <span className={`lp-state ${state}`}>{t(`lpState_${state}` as never)}</span>}
       </div>
       {!running && !first && why && <p className="card-meta lp-why">{why}</p>}
+      {p && !running && <MidStudyNotes p={p} />}
       <StopWhen />
       {p && (p.round > 0 || running) && (
         <div className={`dm-strip${running ? " busy" : ""}`} role="status">

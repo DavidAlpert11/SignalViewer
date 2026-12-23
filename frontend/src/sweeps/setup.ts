@@ -534,9 +534,10 @@ export function setNext(s: Study, o: { strategy?: Strategy; pick?: RoundPick | n
   }
   if (o.stop) {
     const st: StopRules = { ...(n.stop ?? {}) };
-    for (const [k, v] of Object.entries(o.stop) as [keyof StopRules, number | null][]) {
+    for (const [k, v] of Object.entries(o.stop) as [Exclude<keyof StopRules, "target_goal">, number | null][]) {
       if (v === null || (k !== "target" && !(v > 0))) delete st[k]; else st[k] = v;
     }
+    if ("target" in o.stop) delete st.target_goal;      // MS-1: typed again - the next round ties it to the goal of then
     if (Object.keys(st).length) n.stop = st; else delete n.stop;
   }
   return { ...s, next: n };
@@ -914,18 +915,88 @@ export function dropScales(s: Study): Study {
   return s;
 }
 
+/** A study that has runs to keep: rounds, or a table of results it was made from (not the plan's own round files). */
+export const hasRuns = (s: Study): boolean => !!s.history?.length || s.tables.some((t) => t.paths.some((x) => !/round_/.test(x)));
+
+/** Names in an expression under other names: whole words only, all at once (a -> b, b -> a swaps). */
+export function renameWords(expr: string, names: Record<string, string>): string {
+  const keys = Object.keys(names).filter((k) => names[k] !== k);
+  if (!keys.length) return expr;
+  const alt = keys.sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  return expr.replace(new RegExp(`(?<![\\p{L}\\p{N}_])(?:${alt})(?![\\p{L}\\p{N}_])`, "gu"), (m) => names[m] ?? m);
+}
+
+/** MS-1: a study table's goal under other column names (`names`: from -> to) - the study names a column by its common
+ *  name, the opened table by its own (`rename`), and the goal goes both ways. */
+export function goalUnder<T extends Pick<StudyTable, "constraints" | "objective" | "drop">>(g: T, names: Record<string, string>): T {
+  if (!Object.keys(names).length) return g;
+  const out = { ...g };
+  if (g.constraints) out.constraints = g.constraints.map((c) => renameWords(c, names));
+  if (g.drop) out.drop = Object.fromEntries(Object.entries(g.drop).map(([k, v]) => [names[k] ?? k, v]));
+  if (g.objective) {
+    const ts = termsOf(g.objective);
+    out.objective = ts.length ? objectiveOf(ts.map((x) => ({ ...x, column: names[x.column] ?? x.column, ...(x.expr ? { expr: renameWords(x.expr, names) } : {}) })))
+      : { ...g.objective, expr: renameWords(g.objective.expr, names) };
+  }
+  return out;
+}
+
+/** MS-1 `tables[].fill`: the value an input added in the middle of a study had in the runs made before it (null: not
+ *  said - those runs' sets stay out of the best). */
+export function setFill(s: Study, column: string, value: number | string | null): Study {
+  s.tables = s.tables.map((t) => {
+    const { fill: _f, ...rest } = t;
+    const fill = { ...(t.fill ?? {}) };
+    if (value === null || value === "") delete fill[column]; else fill[column] = value;
+    return Object.keys(fill).length ? { ...rest, fill } : rest;
+  });
+  return s;
+}
+
+/** MS-1 `tables[].only`: of the earlier runs, only those made with this value of an input no longer varied count
+ *  (null: all of them - runs that differ only in it are one set). */
+export function setOnly(s: Study, column: string, value: number | string | null): Study {
+  s.tables = s.tables.map((t) => {
+    const { only: _o, ...rest } = t;
+    const only = { ...(t.only ?? {}) };
+    if (value === null || value === "") delete only[column]; else only[column] = value;
+    return Object.keys(only).length ? { ...rest, only } : rest;
+  });
+  return s;
+}
+
+/** MS-1: the stop rule's target taken over for the goal of now (`next.stop.target_goal` dropped: the next round ties
+ *  it to that goal). */
+export function retarget(s: Study): Study {
+  if (!s.next?.stop) return s;
+  const { target_goal: _g, ...stop } = s.next.stop;
+  return { ...s, next: { ...s.next, stop } };
+}
+
 /** SM-E17: a column under another name everywhere the study says it - its values, file, link, design choice, the
  *  conditions, the goal and the command's {{name}}. */
 export function renameColumn(s: Study, from: string, to: string): Study {
   const n = to.trim();
   if (!n || n === from || planRole(s, from) === null || planRole(s, n) !== null) return s;
   const key = <T>(o: Record<string, T> | undefined) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k === from ? n : k, v])) : o);
-  // a name in an expression: whole words only
+  const say = (x: string) => renameWords(x, { [from]: n });
+  // MS-1: a study that has runs (rounds, or a table of results) - the name changes in the study only. The files and
+  // the program keep theirs: each table's `rename` says which of its columns the study's name is, so the earlier
+  // rounds follow (no "P = null" sets, nothing "not run" again), and the command's {{Kp}} still reaches the program.
+  const kept = hasRuns(s);
   const esc = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const word = new RegExp(`(?<![\\p{L}\\p{N}_])${esc}(?![\\p{L}\\p{N}_])`, "gu");
-  const say = (x: string) => x.replace(word, () => n);
   const hole = new RegExp(`\\{\\{\\s*${esc}\\s*\\}\\}`, "g");
-  const tell = (x: string) => x.replace(hole, () => `{{${n}}}`);
+  const tell = (x: string) => (kept ? x : x.replace(hole, () => `{{${n}}}`));
+  const named = (map: Record<string, string> | undefined): Record<string, string> | undefined => {
+    const own = Object.keys(map ?? {}).find((k) => map![k] === from);
+    if (own === undefined && !kept) return map;
+    const out = { ...(map ?? {}) };
+    if (own === undefined) out[from] = n;                // the files' column `from` is the study's `n`
+    else if (own === n) delete out[own];                 // back to the files' own name
+    else out[own] = n;
+    return Object.keys(out).length ? out : undefined;
+  };
+  const maps = <T,>(o: Record<string, T> | undefined) => (kept && o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k === from ? n : k, v])) : o);
   const tree = (o: OptionNode): OptionNode => ({ ...o, column: o.column === from ? n : o.column,
     values: Object.fromEntries(Object.entries(o.values).map(([v, sub]) => [v, { ...sub, params: (sub.params ?? []).map((p) => (p === from ? n : p)), ...(sub.options ? { options: tree(sub.options) } : {}) }])) });
   const l = s.launcher;
@@ -939,7 +1010,10 @@ export function renameColumn(s: Study, from: string, to: string): Study {
       ...(start.ranges && typeof start.ranges === "object" ? { ranges: Object.fromEntries(Object.entries(start.ranges as Record<string, Record<string, unknown>>).map(([t, v]) => [t, key(v)!])) } : {}) } as Study["start"] : s.start,
     tables: s.tables.map((t) => {
       const ts = termsOf(t.objective);
-      return { ...t, roles: key(t.roles), drop: key(t.drop), constraints: t.constraints?.map(say), ...(t.assume ? { assume: t.assume.map((a) => (a === from ? n : a)) } : {}),
+      const rename = named(t.rename);
+      const { rename: _was, ...rest } = t;
+      return { ...rest, ...(rename ? { rename } : {}), ...(t.fill ? { fill: maps(t.fill) } : {}), ...(t.only ? { only: maps(t.only) } : {}),
+        roles: key(t.roles), drop: key(t.drop), constraints: t.constraints?.map(say), ...(t.assume ? { assume: t.assume.map((a) => (a === from ? n : a)) } : {}),
         ...(t.params_template ? { params_template: tell(t.params_template) } : {}),
         ...(t.objective ? { objective: ts.length ? objectiveOf(ts.map((x) => ({ ...x, column: x.column === from ? n : x.column, ...(x.expr ? { expr: say(x.expr) } : {}) }))) : { ...t.objective, expr: say(t.objective.expr) } } : {}) };
     }),
