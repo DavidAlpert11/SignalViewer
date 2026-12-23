@@ -326,6 +326,7 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
             if c in td.scenarios and same_value(td.df[c], v).any():
                 others = pd.unique(td.df[c][~same_value(td.df[c], v)].dropna()).tolist()
                 td.spec = replace(td.spec, drop={**td.spec.drop, c: list(dict.fromkeys([*td.spec.drop.get(c, []), *others]))})
+                td.asked = [x for x in td.asked if c not in x or same_value(pd.Series([x[c]]), v)[0]]        # (left out here: not missing)
         # MC: the study's block, else a seed column alone (a table opened with one) is judged by the default
         td.mc_st = mc if mc is not None else (montecarlo.Settings(column=td.mc[0]) if td.mc else None)
         td.mc_count = mc.count if mc is not None else None      # a table judged alone: no count known, none missing

@@ -243,7 +243,7 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
         gone = [c for c in cnt.sent if c in df.columns and c not in params and c not in holds and c != seed_col] if cnt is not None else []
         p.mc = _mc_cells(p, mcq if isinstance(mcq, dict) else {}, seed_col, gone)
     if cnt is not None and rows is not None:
-        _of_study(p, cnt, rows, q)
+        _of_study(p, cnt, rows, q, at)
         p.raw = raw
     p.asked, p.trail, p.doubles = (table, q), trail, double
     p.cut_args = {"where": {"expr": str(q.get("rowFilter") or "")},
@@ -276,11 +276,11 @@ def same_value(col: pd.Series, v: Any) -> np.ndarray:
     return same(col, v)
 
 
-def _of_study(p: Prepared, cnt: counted.Counting, rows: counted.Rows, q: Dict) -> None:
+def _of_study(p: Prepared, cnt: counted.Counting, rows: counted.Rows, q: Dict, at: Dict[str, Any]) -> None:
     """What a study's table adds to the prepared one: the runs with no result, the sets with an empty input, the
     combinations each set has a result in, several rows of one run judged by the worst of them."""
     p.counting, p.rows, p.back = cnt, rows, rows.none == ""
-    _add_asked(p, cnt, q)
+    _add_asked(p, cnt, q, at)
     if p.mc is not None and not p.mc.silent and cnt.mc_count:         # before the crashed ones go: what was asked of each set
         p.sent = _distinct_per_set(p.set_id, p.combo_id, p.n_sets, p.n_combos, (np.bincount(p.mc.cell, minlength=p.mc.n_cells) >= cnt.mc_count)[p.mc.cell])
     else:
@@ -303,13 +303,15 @@ def _of_study(p: Prepared, cnt: counted.Counting, rows: counted.Rows, q: Dict) -
     p.lacking = empty
 
 
-def _add_asked(p: Prepared, cnt: counted.Counting, q: Dict) -> None:
+def _add_asked(p: Prepared, cnt: counted.Counting, q: Dict, at: Dict[str, Any]) -> None:
     """Rule V: a scenario value the study asks for and nobody was sent yet is a combination every set misses - within what
-    the question looks at (the scenario values it keeps; not with a filter over the runs, which may leave it out itself)."""
+    the question looks at (the scenario values it keeps; not with a filter over the runs, which may leave it out itself). `at`: the assumptions judged at one
+    value - their other values were left out above, so none of them is missing."""
     from svcore import scenarios
     if not cnt.asked or cnt.partial_ok or q.get("rowFilter") or not set(cnt.asked[0]) <= set(p.holds):
         return
     kept = {c: {scenarios._key(v) for v in vs} for c, vs in (q.get("holdValues") or {}).items() if vs}
+    kept.update({c: {scenarios._key(v)} for c, v in at.items()})
     asked = [x for x in cnt.asked if all(scenarios._key(v) in kept[c] for c, v in x.items() if c in kept)]
     p.unseen = scenarios.unseen(asked, p.df)
     p.n_combos += len(p.unseen)

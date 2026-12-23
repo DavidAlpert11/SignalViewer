@@ -68,6 +68,15 @@ def test_a_scenario_value_added_and_never_sent(tmp_path):
     assert _said(_edit(s, lambda d: d["next"].update(scenarios={"mode": "chosen", "chosen": {"T1": {"wind": [0]}}})))[0] is None
 
 
+def test_an_assumptions_other_values_are_not_missing(tmp_path):
+    """T3.1 with V4: judged with wind 5; wind 0 was run and left out of the ranking - nothing was "never sent"."""
+    s = _edit(study(tmp_path, ROWS), lambda d: (d["tables"][0].update(assume=["wind"]), d.update(assumed={"wind": 5})))
+    w, best = _said(s)
+    assert w is None and best == {"az": 60}
+    w, _best = _said(_winds(s, 0, 5, 10))
+    assert w is None                                     # nor is another value of it asked before the best is one
+
+
 @pytest.mark.parametrize("miss, ahead, star", [(10.0, 0, True), (11.9, 0, True), (13.0, 1, False)])
 def test_a_star_only_when_none_that_is_short_is_better(tmp_path, miss, ahead, star):
     s = _winds(study(tmp_path, [*ROWS, (2, 60, 10, miss, "done")]), 0, 5, 10)
