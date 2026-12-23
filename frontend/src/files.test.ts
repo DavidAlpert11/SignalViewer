@@ -13,7 +13,7 @@ vi.mock("./api", async (orig) => {
     listRuns: vi.fn(async () => [restored]),
   } };
 });
-const { applyState, currentState, faultyNotes, legacyUnitNames } = await import("./files");
+const { applyState, currentState, faultyNotes, legacyUnitNames, restoreStillFits } = await import("./files");
 
 describe("legacyUnitNames (sessions of 1.20 and before)", () => {
   const runs = [{ id: "r1", format: "bin", signals: [{ name: "ATT.Yaw [deg]" }, { name: "MSG.Message" }] }];
@@ -66,6 +66,48 @@ describe("applyState", () => {
     const s = currentState();
     expect(Object.keys(s).sort()).toEqual(["derived", "journal", "runs", "transforms", "ui", "view", "ws"]);
     expect(s.runs[0]).toMatchObject({ id: "r1", path: restored.path });
+  });
+});
+
+describe("a reload's restore (PF-1): never over work done while it was on its way", () => {
+  const saved = () => {
+    const ws = initialWorkspace();
+    ws.tabs[0].plots[0].signals = [{ sig: "r1/BARO.Alt", color: "#000000", width: 1.5, scale: 1, offset: 0 }];
+    return { ws, runs: [{ id: "r1", path: "/x.bin" }] };
+  };
+  beforeEach(() => reset());
+  test("the rule: only a workspace nobody changed since the restore began", () => {
+    expect(restoreStillFits(4, 4)).toBe(true);
+    expect(restoreStillFits(4, 5)).toBe(false);
+    expect(restoreStillFits(4, 3)).toBe(false);               // an Undo is a change too
+  });
+  test("untouched: the last work is put back, with no undo step", async () => {
+    expect(await applyState(saved(), { resume: true, announce: false })).not.toBe(false);
+    expect(useApp.getState().ws.tabs[0].plots[0].signals.map((x) => x.sig)).toEqual(["r1/BARO.Alt"]);
+    expect(useApp.getState().past).toEqual([]);
+  });
+  test("changed meanwhile: the user's plots and undo steps stay, the files are listed, the answer is false", async () => {
+    const { api } = await import("./api");
+    vi.mocked(api.restore).mockImplementationOnce(async () => {
+      // the files are being opened again (seconds, with big ones) - and the user works meanwhile
+      useApp.getState().commit((w) => { w.tabs[0].plots[0].signals = [{ sig: "r1/ATT.Yaw [deg]", color: "#111111", width: 1.5, scale: 1, offset: 0 }]; return w; });
+      return { restored: [restored], missing: [] } as never;
+    });
+    expect(await applyState(saved(), { resume: true, announce: false })).toBe(false);
+    const s = useApp.getState();
+    expect(s.ws.tabs[0].plots[0].signals.map((x) => x.sig)).toEqual(["r1/ATT.Yaw [deg]"]);
+    expect(s.past.length).toBe(1);                              // Undo still takes the user's step back
+    expect(s.runs.map((r) => r.id)).toEqual(["r1"]);
+    expect(s.toasts.some((t) => /Restored/.test(t.text))).toBe(false);
+  });
+  test("a session opened by hand replaces the workspace whatever was done before (not a reload's restore)", async () => {
+    const { api } = await import("./api");
+    vi.mocked(api.restore).mockImplementationOnce(async () => {
+      useApp.getState().commit((w) => { w.tabs[0].name = "mine"; return w; });
+      return { restored: [restored], missing: [] } as never;
+    });
+    await applyState(saved(), { announce: false });
+    expect(useApp.getState().ws.tabs[0].plots[0].signals.map((x) => x.sig)).toEqual(["r1/BARO.Alt"]);
   });
 });
 

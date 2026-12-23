@@ -9,8 +9,8 @@ import { plotSignalUnit } from "../../units";
 import { newSignalLike, peersOf } from "../../peers";
 import { pairWithPlots } from "../../pairing";
 import { applyLook, type LineLook, type LineRef } from "../../styleLines";
-import { api } from "../../api";
 import { flatOnSharedAxis, rangeOf } from "../../flatLine";
+import { sparksOf } from "../../sparks";
 import { setpointPairs } from "../../desired";
 import { mapObjectsFor } from "../../mapObjects";
 import { listRecordings, recordingOf } from "../../recordings";
@@ -59,8 +59,9 @@ async function offerRightAxisByRange(plotId: string, sig: string, toRight: NonNu
   const lines = (p?: Plot | null) => (p ? p.signals.filter((s) => !s.state && s.axis !== "right") : []);
   const before = lines(findPlot(useApp.getState().ws, plotId));
   if (before.length < 2 || offeredRight.has(`${plotId}|~${sig}`)) return;
-  let sparks: Awaited<ReturnType<typeof api.sparks>>["sparks"];
-  try { sparks = (await api.sparks(before.map((s) => s.sig))).sparks; } catch { return; }
+  let sparks: Awaited<ReturnType<typeof sparksOf>>;
+  // PF-1: the file list's pictures when it has them (kept per signal and version) - not asked again per line added
+  try { sparks = await sparksOf(before.map((s) => s.sig), useApp.getState().runs); } catch { return; }
   // the plot as it is now: the line may have been removed, or moved to the right axis, meanwhile
   const st = useApp.getState();
   const plot = findPlot(st.ws, plotId);

@@ -77,6 +77,7 @@ export const he: typeof en = {
   openWithOptions: "הצגת הגדרות ייבוא לפני הפתיחה",
   timeColumn: "עמודת זמן",
   restored: "סביבת העבודה האחרונה שוחזרה",
+  restoring: "משחזר את סביבת העבודה האחרונה…",
   missingFiles: "{n} מקבצי העבודה לא נמצאו",
   missingFileOne: "קובץ אחד מקבצי העבודה לא נמצא",
   workOpened: "נפתח - הקבצים והפריסה שלו חזרו",

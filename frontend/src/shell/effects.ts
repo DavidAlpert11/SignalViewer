@@ -90,10 +90,16 @@ export function useRestoreAndAutosave(): React.MutableRefObject<boolean> {
         // every file of the last work (and remaking its messages) made the start slow. The last work is offered
         // (start page, File ▾, Ctrl+K); it is put back by itself only when the window was reloaded (its files are
         // still open in the app).
-        if (state?.ws && open.some((r) => r.format !== "derived")) await applyState(state, { resume: true });
-        else useApp.setState({ runs: open, lastWork: files.length ? { state, files } : null });
+        if (state?.ws && open.some((r) => r.format !== "derived")) {
+          // PF-1: with big files the restore ends seconds after the window can be used, and replaced what was done
+          // meanwhile (plots, undo steps): the app is veiled until the work is back; work that changed all the same
+          // (a key) is kept, and the last work stays offered (File ▾, Ctrl+K) as on a fresh start
+          useApp.setState({ restoring: true });
+          if ((await applyState(state, { resume: true })) === false) useApp.setState({ lastWork: files.length ? { state, files } : null });
+        } else useApp.setState({ runs: open, lastWork: files.length ? { state, files } : null });
       } finally {
         restored.current = true;
+        useApp.setState({ restoring: false });
       }
     })();
   }, []);

@@ -1,6 +1,7 @@
 import type { ClockInfo, CounterInfo, TimingShape } from "./msgTiming";
 import type { Structure } from "./store/model";
 import { translate } from "./i18n";
+import { batcher } from "./dataBatch";
 import type { GlanceItem, GlanceStat, MapObject, PinnedSearch } from "./store";
 
 export type StorageKind = "cache" | "uploads" | "tiles" | "memory";
@@ -520,6 +521,9 @@ export function decode<T extends Float64Array | Float32Array>(b64: string, Ctor:
 export interface PyOp { id: string; name: string; inputs: number; doc: string; params: Record<string, number | string | boolean> }
 export interface PyOpsInfo { folder: string; default: boolean; exists: boolean; ops: PyOp[]; errors: { file: string; error: string }[] }
 
+const dataTogether = batcher<Series>(async (signals, x0, x1, points, signal) =>
+  unpackSeries(await (await send("/api/data", { signals, x0, x1, points, format: "bin" }, "POST", signal)).arrayBuffer()));
+
 export const api = {
   listRuns: () => call<RunInfo[]>("/api/runs"),
   /** LY4: the recordings in this order (who is A) - their tags and colours follow it */
@@ -654,8 +658,9 @@ export const api = {
   mavlinkStatus: () => call<MavStatus>("/api/mavlink/status"),
   mavlinkPorts: () => call<{ ports: { device: string; description: string }[]; presets: string[]; folder: string }>("/api/mavlink/ports"),
   /** P3: binary (no base64), cancellable (a plot that moved on aborts its older requests) */
-  data: async (signals: string[], x0: number | null, x1: number | null, points: number, signal?: AbortSignal): Promise<Series[]> =>
-    unpackSeries(await (await send("/api/data", { signals, x0, x1, points, format: "bin" }, "POST", signal)).arrayBuffer()),
+  /** PF-1: plots that ask in the same moment for the same window share one request (dataBatch.ts) */
+  data: (signals: string[], x0: number | null, x1: number | null, points: number, signal?: AbortSignal): Promise<Series[]> =>
+    dataTogether(signals, x0, x1, points, signal),
   /** unit (M3): written after the name; "auto" follows it from the sources; "" none; left out: followed only for a
    *  name made by the server */
   createDerived: (op: string, sources: string[], params: Record<string, unknown>, name?: string, unit?: string) =>

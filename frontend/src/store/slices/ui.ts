@@ -46,6 +46,9 @@ export interface UiSlice {
   /** 1.40 (owner, 2026-11-29: "the app starts completely empty, with a way to load the last work"): the last work
    *  (the autosave) as it was when the app started - the start page, File ▾ and Ctrl+K open it (UI only) */
   lastWork: { state: unknown; files: string[] } | null;
+  /** PF-1: a reloaded window is putting its last work back (seconds, with big files): the app is veiled until it
+   *  is there, so nothing done meanwhile is replaced by it (UI only) */
+  restoring: boolean;
   picker: PickerRequest | null;
   importPaths: string[] | null;
   toasts: Toast[];
@@ -315,6 +318,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   browserOpen: false,
   startOpen: false,
   lastWork: null,
+  restoring: false,
   picker: null,
   importPaths: null,
   toasts: [],

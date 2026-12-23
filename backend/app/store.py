@@ -126,24 +126,44 @@ def _rate_of(sg, run) -> dict:
 
 def spark(t: np.ndarray, y: np.ndarray, points: int = 40) -> Optional[dict]:
     """T22: a tiny picture of a whole signal for the file list: min and max of `points` equal
-    slices (by sample), so spikes still show. None for an empty or all-NaN signal."""
-    y = np.asarray(y, dtype=np.float64)
+    slices (by sample), so spikes still show. None for an empty or all-NaN signal.
+    PF-1: the signal is read where it is - no float64 copy, no mask and no filled copies the size of it (three of
+    them per signal before: 330 times the cost of a plot's view); kept per array (`spark_of`)."""
+    y = np.asarray(y)
+    if y.dtype.kind not in "fiu":
+        y = np.asarray(y, dtype=np.float64)
     k = len(y)
     if k == 0:
         return None
     if k <= points:
-        lo = hi = y
+        lo = hi = np.asarray(y, dtype=np.float64)
     else:
         edges = np.linspace(0, k, points + 1).astype(np.int64)[:-1]
-        f = np.isfinite(y)
-        lo = np.minimum.reduceat(np.where(f, y, np.inf), edges)
-        hi = np.maximum.reduceat(np.where(f, y, -np.inf), edges)
-        lo[~np.isfinite(lo)] = np.nan
-        hi[~np.isfinite(hi)] = np.nan
+        # fmin / fmax pass a NaN by, so every finite sample counts with nothing copied
+        lo = np.fmin.reduceat(y, edges).astype(np.float64)
+        hi = np.fmax.reduceat(y, edges).astype(np.float64)
+        # a slice with an infinite value in it (or nothing finite): that slice again, its finite values only
+        ends = np.append(edges[1:], k)
+        for i in np.flatnonzero(~(np.isfinite(lo) & np.isfinite(hi))):
+            seg = np.asarray(y[edges[i]:ends[i]], dtype=np.float64)
+            seg = seg[np.isfinite(seg)]
+            lo[i], hi[i] = (seg.min(), seg.max()) if len(seg) else (np.nan, np.nan)
     if not np.isfinite(lo).any():
         return None
     r = lambda a: [None if not np.isfinite(v) else float(f"{v:.6g}") for v in a]
     return {"lo": r(lo), "hi": r(hi)}
+
+
+def spark_of(t: np.ndarray, y: np.ndarray, points: int = 40) -> Optional[dict]:
+    """PF-1: `spark`, worked out once per array (the shared memory cache, owned by the array as a plot's block
+    summaries are - svcore/decimate.py `_summary`: gone when the file is read again, closed, or the signal edited)."""
+    key = ("spark", id(y), len(y), int(points))
+    hit = MEMCACHE.get(key)
+    if hit is not None:
+        return hit[0]
+    val = spark(t, y, points)
+    MEMCACHE.put(key, (val,), "spark", nbytes=16 * int(points) + 64, owners=(y,))
+    return val
 
 
 class Store:

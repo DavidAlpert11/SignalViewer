@@ -266,10 +266,29 @@ export async function importLibrary(): Promise<void> {
   } catch (e) { say("error", String((e as Error).message)); }
 }
 
+/** PF-1: what the report's parts find in the open files - ONE question for everyone who asks at the same moment
+ *  (the automatic report, then the Report screen it opens and its library: the scan of a big file ran twice, half a
+ *  minute each), and the answer kept for a few seconds for the same files (their versions: a refresh, a file opened
+ *  or closed, other streams ask again). A failed question is not kept. */
+export const SCAN_KEEP_MS = 10_000;
+let scanHeld: { key: string; at: number; p: Promise<ReportScan> } | null = null;
+export function scanKey(runs: { id: string; version?: string; names?: unknown }[], streams: unknown): string {
+  return JSON.stringify([runs.map((r) => [r.id, r.version ?? "", r.names ?? null]), streams ?? null]);
+}
+export function reportScan(now: () => number = Date.now): Promise<ReportScan> {
+  const st = useApp.getState();
+  const key = scanKey(st.runs, st.ws.messageStreams);
+  if (scanHeld && scanHeld.key === key && (!scanHeld.at || now() - scanHeld.at < SCAN_KEEP_MS)) return scanHeld.p;
+  const held = { key, at: 0, p: api.reportParts(undefined, st.ws.messageStreams) };
+  held.p.then(() => { held.at = now(); }, () => { if (scanHeld === held) scanHeld = null; });
+  scanHeld = held;
+  return held.p;
+}
+
 /** The Report screen with the automatic report of the open files (the report demo example; a report already
  *  written is kept - the screen only opens). One Undo step. */
 export async function openAutoReport(id = "auto"): Promise<void> {
-  const scan = await api.reportParts(undefined, useApp.getState().ws.messageStreams);
+  const scan = await reportScan();
   const st0 = useApp.getState();
   const lang = st0.ws.report?.lang ?? st0.lang;
   const list = await readyReports(scan, lang, { sweeps: sweepForReport()?.names() ?? [] }, (st0.ws.notes ?? []).length > 0);

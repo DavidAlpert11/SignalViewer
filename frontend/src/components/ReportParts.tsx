@@ -2,13 +2,13 @@
    a click (or a drag) into the text where the cursor is; the reference object and the baseline file guessed and
    changeable; the user's own report templates kept and offered again. */
 import { useEffect, useState, type ReactNode } from "react";
-import { api, type ReportScan } from "../api";
+import type { ReportScan } from "../api";
 import { useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { prompt } from "./Overlays";
 import { sweepForReport } from "../reportDoc";
 import { mapKinds } from "../mapProfile";
-import { PROFILE_KINDS, deleteMyPart, mapProfile, deleteMyReport, myParts, myReports, onMyReports, saveMyPart, type MyPart, partCategories, readyReports, type Choice, type MyReport, type ReadyReport } from "../reportReady";
+import { PROFILE_KINDS, deleteMyPart, mapProfile, reportScan, deleteMyReport, myParts, myReports, onMyReports, saveMyPart, type MyPart, partCategories, readyReports, type Choice, type MyReport, type ReadyReport } from "../reportReady";
 
 export default function ReportParts({ block, ready, selected, own_ }: { block: (s: string) => void; ready: (s: string) => void;
   /** the text selected in the editor now ("" when none) - what *Save as my part* keeps */
@@ -34,7 +34,7 @@ export default function ReportParts({ block, ready, selected, own_ }: { block: (
     investigation: (s.ws.notes ?? []).some((n) => n.status) || (s.ws.conditions ?? []).length > 0 || s.journal.length > 0 }));
   useEffect(() => {
     let gone = false;
-    api.reportParts(undefined, useApp.getState().ws.messageStreams).then((r) => { if (!gone) setScan(r); }).catch(() => { if (!gone) setScan(null); });
+    reportScan().then((r) => { if (!gone) setScan(r); }).catch(() => { if (!gone) setScan(null); });
     return () => { gone = true; };
   }, [version, streamsKey]);
   // TM0: the ready reports and their texts come from the server (one builder with the command line)

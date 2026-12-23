@@ -325,12 +325,12 @@ class SparkRequest(BaseModel):
 @router.post("/api/sparks")
 def sparks(req: SparkRequest):
     """T22: small pictures of whole signals for the file list (only the rows on screen ask)."""
-    from app.store import spark
+    from app.store import spark_of
     out: dict = {}
     for sid in req.signals[:200]:
         try:
             t, y, _off = store.signal_parts(sid)        # the shape only: the time offset does not matter
-            out[sid] = spark(t, y, max(8, min(int(req.points), 120)))
+            out[sid] = spark_of(t, y, max(8, min(int(req.points), 120)))
         except (KeyError, ValueError, TypeError):     # closed, or not numeric: no picture
             out[sid] = None
     return {"sparks": out}

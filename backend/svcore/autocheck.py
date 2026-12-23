@@ -53,7 +53,12 @@ def _result(code, level, vals=None, t=None, spans=None, signals=None) -> Dict[st
 
 
 def _numeric(run) -> List[Tuple[str, np.ndarray, np.ndarray]]:
+    """The signals to judge: (name, time as shown, values AS THE FILE HAS THEM). PF-1: nothing is copied here - a
+    float64 copy of every signal and a shifted copy of the time for each, all held at once, was twice the file in
+    memory for one check (5 M rows x 20: 1.7 GB). The time is shared by the signals that share it (shifted once, or
+    not at all with no offset); a signal that is not float64 is made so one at a time, where it is judged (`_f64`)."""
     out = []
+    shifted: Dict[Tuple[int, float], np.ndarray] = {}
     for name, s in run.signals.items():
         if getattr(s, "labels", None):                         # a state with texts: not a number to judge
             continue
@@ -65,9 +70,17 @@ def _numeric(run) -> List[Tuple[str, np.ndarray, np.ndarray]]:
         y = np.asarray(s.data)
         if y.dtype.kind not in "fiu" or len(y) != len(t) or len(y) < 20:
             continue
-        out.append((name, np.asarray(t, dtype=np.float64) + float(getattr(s, "time_offset", 0.0) or 0.0)
-                    + float(getattr(run, "time_offset", 0.0) or 0.0), y.astype(np.float64)))
+        off = float(getattr(s, "time_offset", 0.0) or 0.0) + float(getattr(run, "time_offset", 0.0) or 0.0)
+        key = (id(t), off)
+        if key not in shifted:
+            tt = np.asarray(t, dtype=np.float64)
+            shifted[key] = tt + off if off else tt
+        out.append((name, shifted[key], y))
     return out
+
+
+def _f64(y: np.ndarray) -> np.ndarray:
+    return np.asarray(y, dtype=np.float64)
 
 
 def _runs(mask: np.ndarray) -> List[Tuple[int, int]]:
@@ -286,10 +299,10 @@ def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None,
     found: List[Dict[str, Any]] = []
     failed: List[Dict[str, Any]] = []
     for name, t, y in sigs:
-        r = _judge(failed, [name], nonfinite, name, t, y)
+        r = _judge(failed, [name], nonfinite, name, t, _f64(y))
         if r:
             found.append(r)
-    osc = [r for r in (_judge(failed, [n], oscillation, n, t, y, o) for n, t, y in sigs) if r]
+    osc = [r for r in (_judge(failed, [n], oscillation, n, t, _f64(y), o) for n, t, y in sigs) if r]
     osc.sort(key=lambda r: -r["vals"]["pct"])
     found += osc[:MAX_OSC]
     if len(osc) > MAX_OSC:                                  # the rest in one finding: how many, and which first
@@ -299,5 +312,6 @@ def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None,
     # REV-S3 `names`: the recording's names file (its pairs, its "not a pair")
     for p in [] if not pairs else setpoint_pairs([f"r/{n}" for n in by], {"r": names} if names else {})[:MAX_PAIRS]:
         c, m = p["setpoint"][2:], p["measured"][2:]
-        found += _judge(failed, [m, c], pair, by[c], by[m], o) or []
+        cmd, meas = ((by[k][0], by[k][1], _f64(by[k][2])) for k in (c, m))
+        found += _judge(failed, [m, c], pair, cmd, meas, o) or []
     return found + failed

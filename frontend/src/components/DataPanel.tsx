@@ -7,7 +7,7 @@ import { laneMenuForSignal } from "../lanes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GROUP_MIN, HEURISTIC_SEPS, LOG_FORMATS, groupByPrefix, groupDerived, memberLabel, nameTree, subGroups, type TreeEntry } from "../signalGroups";
 import { unitOf, withoutUnit } from "../units";
-import { sparkPath, useSpark } from "../sparks";
+import { sparkPath, sparkVersion, useSpark } from "../sparks";
 import type { RunInfo, SignalInfo, SignalQuality } from "../api";
 import { fileMark, showFileTags, actions, activeTab, fileLabel, isHiddenRec, useApp } from "../store";
 import { fmtInt, fmtNum, useT } from "../i18n";
@@ -799,7 +799,7 @@ export default function DataPanel() {
         {/* T22: the unit stays visible however long the name; the rate and a small picture of the signal */}
         {(s.transform?.unit || unitOf(s.name) || s.unit) && <span className="sig-unit">{s.transform?.unit || unitOf(s.name) || s.unit}</span>}
         {s.rate !== undefined && <span className="sig-rate">{fmtRate(s.rate, lang)}</span>}
-        {!s.labels && <SigSpark id={s.id} version={`${s.n ?? s.samples ?? 0}:${s.version ?? runs.find((r) => s.id.startsWith(`${r.id}/`))?.version ?? ""}:${s.transform ? JSON.stringify(s.transform) : ""}`} />}
+        {!s.labels && <SigSpark id={s.id} version={sparkVersion(s, runs)} />}
         {s.transform && <span className="tf-badge" title={`${t("tfChanged")}: ${describeTransform(s.transform)}`}>ƒ</span>}
         {(() => { const dq = sigQuality.get(s.id); if (!dq) return null;
           // US-1: the mark goes to the place (zoom and cursor there; the signal joins the active plot when not shown)

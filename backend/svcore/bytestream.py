@@ -29,6 +29,8 @@ from collections import Counter, OrderedDict
 from functools import reduce
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from svcore.memcache import CACHE as MEMCACHE
+
 import numpy as np
 
 from svcore.offload import offloaded
@@ -88,14 +90,36 @@ def join_stream(signals: Sequence[Tuple[np.ndarray, np.ndarray]]) -> Tuple[np.nd
     return t, np.round(y).astype(np.uint8)
 
 
-def is_byte_like(y: np.ndarray) -> bool:
-    """A quick look before trying (the report's scan): whole numbers 0..255 with at least 8 different values."""
+def _byte_like(y: np.ndarray) -> bool:
+    y = np.asarray(y)
+    if y.dtype.kind in "fiu" and len(y) >= 32:
+        # PF-1: most signals are not bytes - said from their two ends with nothing copied (fmin / fmax pass a NaN
+        # by). An infinite end says nothing about the finite values: the full look below.
+        lo, hi = float(np.fmin.reduce(y)), float(np.fmax.reduce(y))
+        if np.isfinite(lo) and np.isfinite(hi) and (lo < 0 or hi > 255):
+            return False
     y = np.asarray(y, dtype=np.float64)
-    y = y[np.isfinite(y)]
+    ok = np.isfinite(y)
+    if not ok.all():
+        y = y[ok]
     if len(y) < 32 or y.min() < 0 or y.max() > 255:
         return False
     s = y[:: max(1, len(y) // 20000)]
     return bool(np.all(np.abs(s - np.round(s)) < 1e-6) and len(np.unique(s)) >= 8)
+
+
+def is_byte_like(y: np.ndarray) -> bool:
+    """A quick look before trying (the report's scan): whole numbers 0..255 with at least 8 different values.
+    PF-1: asked once per array - the answer is kept with it (the shared memory cache, owned by the array as a plot's
+    block summaries are: gone when the file is read again or closed), so the report's scan of a big file is its
+    names and a few statistics, not a pass over every signal each time it is asked."""
+    if not isinstance(y, np.ndarray) or len(y) < 4096:
+        return _byte_like(y)
+    key = ("bytelike", id(y), len(y))
+    hit = MEMCACHE.get(key)
+    if hit is None:
+        hit = MEMCACHE.put(key, (_byte_like(y),), "bytelike", nbytes=64, owners=(y,))
+    return bool(hit[0])
 
 
 def is_measurement(y: np.ndarray) -> bool:

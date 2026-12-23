@@ -39,8 +39,8 @@ import {
 } from "./shell/effects";
 // FINB: Ctrl+K (its registry, menus and words) is not needed for the first paint - loaded on idle after the start
 const CommandPalette = lazyPreload(async () => { await loadWords(); return import("./components/CommandPalette"); });
-const SweepsScreen = lazyPreload(() => import("./components/sweeps/SweepsArea"));
-const SweepsStatus = lazyPreload(() => import("./components/sweeps/SweepsStatus"));
+const SweepsScreen = lazyPreload(() => import("./components/sweeps/SweepsArea"), true);
+const SweepsStatus = lazyPreload(() => import("./components/sweeps/SweepsStatus"), true);
 
 /* resizable side panels: components/PanelResizer.tsx */
 const MIN_STAGE = 380;
@@ -66,6 +66,7 @@ export default function App() {
   const area = useApp((s) => s.area);
   const paletteOpen = useApp((s) => s.paletteOpen);
   const runs = useApp((s) => s.runs);
+  const restoring = useApp((s) => s.restoring);
   const startOpen = useApp((s) => s.startOpen);
   // UX5.1: the Inspector is the plots' properties - not beside a page that is in their place
   const inspectorOpen = useApp((s) => s.inspectorOpen && !pageOnScreen(s));
@@ -112,6 +113,7 @@ export default function App() {
 
   return (
     <div className="app">
+      {restoring && <div className="restore-veil" role="status" data-testid="restore-veil"><span>{t("restoring")}</span></div>}
       <SkipLink />
       <TopBar />
       {/* the area on screen: its bar, then its body (areas.ts). A Record over AreaId, so a new area
