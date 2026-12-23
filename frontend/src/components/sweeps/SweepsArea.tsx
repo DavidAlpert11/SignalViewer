@@ -64,7 +64,7 @@ import PlanColumns from "./PlanColumns";
 import { ownTable } from "../../sweeps/tableRoles";
 import { readiness } from "../../sweeps/setup";
 import BestRun from "./BestRun";
-import { chooseNewStudy, closeStudy, openStudyFile, redoStudy, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
+import { chooseNewStudy, closeStudy, openStudyFile, redoStudy, noRunsYet, showReadyTable, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { onPlaceRequest, onStudyRequest, placeAsked, takePlace, takeStudy } from "../../sweeps/studyOpen";
 import { onAreaExample, takeAreaExample } from "../../areaExample";
 import { fromFolder } from "../../folderSummary";
@@ -224,17 +224,21 @@ function NoRuns({ step }: { step: "data" | "results" }) {
   const cs = useStudyPanel((s) => s.study);
   const rounds = cs?.history?.length ?? 0;
   const ready = cs ? readiness(cs).missing.length === 0 : false;
+  // a study made of tables that are there (the three drones): their runs, each table to open
+  const there = cs && !rounds && !noRunsYet(cs) ? cs.tables : [];
   const hasRuns = useApp((s) => s.runs.length > 0);
   return (
     <div className="empty-state sw-no-runs" data-empty={step}>
       {step === "results" && rounds > 0 && <BestRun />}
-      <h2>{t(rounds ? "flNoneOpen" : "flNoRuns")}</h2>
-      <p className="hint">{t(rounds ? "flNoneOpenHint" : ready ? "flNoRunsReady" : "flNoRunsHint")}</p>
+      <h2>{t(rounds || there.length ? "flNoneOpen" : "flNoRuns")}</h2>
+      <p className="hint">{t(there.length ? "flReadyHint" : rounds ? "flNoneOpenHint" : ready ? "flNoRunsReady" : "flNoRunsHint")}</p>
       <div className="card-next">
         {rounds > 0 && cs?.tables[0] && <button className="btn primary sw-open-whole" onClick={() => {
           void showStudyTable(cs.tables[0].id).then(() => goFlow(step)).catch(notifyError); }}>{t("brOpenAll")}</button>}
-        {!rounds && !ready && <button className="btn primary sw-to-columns" onClick={() => goFlow("columns")}>{t("swStepColumns")}</button>}
-        <button className={`btn ${!rounds && ready ? "primary" : "outline"} sw-to-next`} onClick={() => goFlow("next")}>{t("swCenterNext")}</button>
+        {there.map((x, i) => <button key={x.id} className={`btn ${i ? "outline" : "primary"} sw-open-ready`} data-table={x.id} onClick={() => {
+          void showReadyTable(x.id).then(() => goFlow(step)).catch(notifyError); }}>{x.name || x.id}</button>)}
+        {!rounds && !ready && !there.length && <button className="btn primary sw-to-columns" onClick={() => goFlow("columns")}>{t("swStepColumns")}</button>}
+        <button className={`btn ${!rounds && ready && !there.length ? "primary" : "outline"} sw-to-next`} onClick={() => goFlow("next")}>{t("swCenterNext")}</button>
         {step === "data" && !rounds && <button className="btn ghost sw-nav-add" onClick={() => openTable(t("swAddTable"))}>{t("swAddTable")}</button>}
         {step === "data" && !rounds && hasRuns && <button className="btn ghost sw-nav-recordings" onClick={fromRecordings} title={t("swFromRecordingsHint")}>{t("swFromRecordings")}</button>}
       </div>

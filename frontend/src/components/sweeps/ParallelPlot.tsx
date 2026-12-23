@@ -8,7 +8,7 @@
    buttons of the page around it (`zoom`, `onZoom`); dragging the empty plot pans while zoomed.
    Everything the plot keeps or shows comes in as props - the store owns it (sweeps/state.ts). */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { category, FAILS, FLAG_COLS, HOLDS, ramp } from "../../sweeps/colors";
+import { category, FAILS, FLAG_COLS, HOLDS, PLAIN, ramp } from "../../sweeps/colors";
 import { hasFilter, keptMask } from "../../sweeps/filters";
 import type { Col, Density, Filter, Scale } from "../../sweeps/model";
 import { fmtValue, labelOf, makeScale, type AxisScale } from "../../sweeps/scales";
@@ -146,7 +146,7 @@ export default function ParallelPlot(p: ParallelPlotProps) {
     const put = (key: string, r: number) => { let g = groups.get(key); if (!g) groups.set(key, (g = [])); g.push(r); };
     const c = p.colorBy ? p.cols.get(p.colorBy) : undefined;
     let colour: (r: number) => string;
-    if (!c) colour = () => HOLDS;
+    if (!c) colour = () => PLAIN;
     else if (FLAG_COLS.has(p.colorBy!)) colour = (r) => (c.values[r] === 1 ? HOLDS : FAILS);
     else if (c.kind === "cat") colour = (r) => category(c.values[r]);
     else {
@@ -257,7 +257,7 @@ export default function ParallelPlot(p: ParallelPlotProps) {
   // a density series' colour, as the lines of that series are coloured
   const seriesColour = (sr: number): string => {
     const c = p.colorBy ? p.cols.get(p.colorBy) : undefined;
-    if (!c || !p.density || p.density.series < 2) return HOLDS;
+    if (!c || !p.density || p.density.series < 2) return PLAIN;
     if (FLAG_COLS.has(p.colorBy!)) return sr === 1 ? HOLDS : FAILS;
     return sr < (c.labels?.length ?? 0) ? category(sr) : FAILS;
   };

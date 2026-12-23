@@ -7,7 +7,7 @@ import { FAILS, FLAG_COLS, HOLDS, rampCss } from "../../sweeps/colors";
 import { hasFilter } from "../../sweeps/filters";
 import { fmtValue, makeScale } from "../../sweeps/scales";
 import { useSweeps, type Study } from "../../sweeps/state";
-import { axisChoices, axisOptions, colLabel, modeColumns, presetChoices, scaleOf, scopeKey, showKeyOf, shownAxes, type ColumnPreset } from "../../sweeps/view";
+import { axisChoices, axisOptions, colLabel, colourOf, modeColumns, presetChoices, scaleOf, scopeKey, showKeyOf, shownAxes, type ColumnPreset } from "../../sweeps/view";
 import ColumnPicker from "./ColumnPicker";
 import { LinePer, ShowSets } from "./DataParts";
 import { openUnder } from "./exportMenus";
@@ -108,7 +108,7 @@ export function ColourKey({ study }: { study: Study }) {
   const t = useT();
   const v = study.view;
   const { cols } = modeColumns(study);
-  const name = v.colorBy && cols.has(v.colorBy) ? v.colorBy : null;
+  const by = colourOf(study), name = by && cols.has(by) ? by : null;
   const c = name ? cols.get(name)! : null;
   const flag = !!name && FLAG_COLS.has(name);
   const menu = (e: React.MouseEvent) => {

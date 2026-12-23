@@ -3,7 +3,7 @@ export const en = {
   // Data's first line and the main buttons
   sfReadAs: "I read: {p}, {h}, {o}.",
   sfReadIn1: "1 column that you choose", sfReadIn: "{n} columns that you choose",
-  sfReadScen1: "1 condition", sfReadScen: "{n} conditions",
+  sfReadScen1: "1 that must hold in all its values", sfReadScen: "{n} that must hold in all their values",
   sfReadOut1: "1 result", sfReadOut: "{n} results",
   sfReadFix: "Not right? Fix it",
   sfSetGoal: "Set the goal", sfToResults: "To the results", sfStarTip: "The best so far. Click: why, and how sure, in Results",

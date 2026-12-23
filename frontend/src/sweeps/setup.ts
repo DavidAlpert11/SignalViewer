@@ -669,7 +669,9 @@ export function readiness(s: Study, guess?: Pick<FromTable, "scenarios"> | null)
   const bare = ps.filter((p) => (p.scale !== "values" ? p.min === null || p.max === null || !(p.max > p.min) : !p.values.length && !words.has(p.name))).map((p) => p.name);
   if (bare.length) missing.push("range");
   if (!s.launcher?.submit?.length) missing.push("command");
-  return { counts, sets, combos, runs: sets * combos, full, fullRuns: full ? full.reduce((a, b) => a * b, 1) * combos : null, missing,
+  // a table that is there keeps its scenarios' values in its file, not in the study: only the server can count its runs
+  const unread = s.tables.some((t) => t.paths.some((p) => !/round_/.test(p)) && Object.entries(t.roles ?? {}).some(([c, r]) => (r === "scenario" || r === "local") && !s.start?.scenarios?.[t.id]?.[c]?.length));
+  return { counts, sets, combos, runs: sets * combos, full, fullRuns: full && !unread ? full.reduce((a, b) => a * b, 1) * combos : null, missing,
     noValues: { params: bare, scenarios: emptyScenarios(s, guess) } };
 }
 
@@ -683,6 +685,8 @@ export function setPick(s: Study, pick: RoundPick | null): Study {
 }
 
 /** The loop (rounds aimed by the results, until converged) ranks the sets: it needs a goal - asked for in Next runs. */
+/** A limit on anything, in any table: without one nothing "holds" and nothing fails. */
+export const hasLimits = (s: Study): boolean => s.tables.some((t) => !!t.constraints?.length);
 /** A goal to aim the loop by: something to minimise / maximise, or (the owner, 2026-12-14) only limits - the sets that
  *  hold are what is looked for. */
 export const hasGoal = (s: Study): boolean => s.tables.some((t) => !!t.objective?.expr || !!t.constraints?.length);

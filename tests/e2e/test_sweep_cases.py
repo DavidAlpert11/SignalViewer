@@ -97,7 +97,7 @@ def test_a_case_runs_to_its_end_with_its_defaults(pg, case, runs, workers):
         card = pg.locator("[data-testid=sw-best-run]")
         pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()              # RN-2: the best run so far is with the rounds
         card.wait_for(timeout=30000)
-        assert int(card.get_attribute("data-holds")) > 0 and "holds every condition" in card.inner_text()
+        assert int(card.get_attribute("data-holds")) > 0 and "within every limit" in card.inner_text()
         card.locator(".sw-best-run-show").click()
         pg.wait_for_selector(".sw-flow[data-flow=results] .sw-sets-table tbody tr.pinned", timeout=60000)
     # 4: where the user's own program goes - the program itself, to read

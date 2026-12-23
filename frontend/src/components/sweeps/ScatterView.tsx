@@ -6,11 +6,11 @@ import { useRunCharts } from "../../sweeps/runCharts";
 import { useApp } from "../../store";
 import type { Col, Filter } from "../../sweeps/model";
 import { useT } from "../../i18n";
-import { category, FAILS, FLAG_COLS, HOLDS, rampOf } from "../../sweeps/colors";
+import { category, FAILS, FLAG_COLS, HOLDS, PLAIN, rampOf } from "../../sweeps/colors";
 import { modeKeep } from "../../sweeps/tabs";
 import { makeScale } from "../../sweeps/scales";
 import { useSweeps, type Study } from "../../sweeps/state";
-import { axisChoices, colLabel, groupRows, scaleOf, scopedColumns, styleOf } from "../../sweeps/view";
+import { axisChoices, colLabel, colourOf, groupRows, scaleOf, scopedColumns, styleOf } from "../../sweeps/view";
 import { limitsOn } from "../../sweeps/limits";
 
 // room for the ticks and the axes' titles (S11)
@@ -45,7 +45,7 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
   }, []);
   const { cols, n, index } = useMemo(() => scopedColumns(study), [study]);
   const choices = axisChoices(study).filter((c) => !objectivesOnly || c === "#goal" || /^#obj\d+$/.test(c));
-  const v = study.view;
+  const v = study.view, by = colourOf(study);
   const xName = pair.x, yName = pair.y;          // checked by scatterList
   const inGroup = useMemo(() => groupRows(study, group, cols, n, index), [cols, n, study, group, index]);
   const kept = useMemo(() => {
@@ -57,7 +57,7 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
   // cells' runs as points (FT6; CLAUDE.md: no point left out of a picture)
   const srv = useRunCharts(study, group, { scatter: { x: xName, y: yName, xScale: scaleOf(study, xName, cols.get(xName)),
     yScale: scaleOf(study, yName, cols.get(yName)), size: pair.size || undefined,
-    colourValue: v.colorBy && cols.get(v.colorBy)?.kind === "num" && !FLAG_COLS.has(v.colorBy) ? v.colorBy : undefined } });
+    colourValue: by && cols.get(by)?.kind === "num" && !FLAG_COLS.has(by) ? by : undefined } });
   const many = srv.data?.scatter;
   // an axis spans the pane's own sets (its group), not every set: a set the pane does not draw (one that fails, in a
   // pane of those that hold) no longer stretches it. Every point drawn is a point of the group, so none is left out.
@@ -148,9 +148,9 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
     ctx.font = "12px 'IBM Plex Sans', sans-serif"; ctx.textAlign = "center";
     ctx.fillText(colLabel(t, study, xc.name), (L + W - R) / 2, H - 8);
     ctx.save(); ctx.translate(14, (T + H - B) / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(colLabel(t, study, yc.name), 0, 0); ctx.restore();
-    const cc = v.colorBy ? cols.get(v.colorBy) : undefined;
+    const cc = by ? cols.get(by) : undefined;
     const cs = cc && cc.kind === "num" ? makeScale(cc, "linear") : null;
-    const colour = (r: number) => !cc ? HOLDS : FLAG_COLS.has(v.colorBy ?? "") ? (cc.values[r] === 1 ? HOLDS : FAILS)
+    const colour = (r: number) => !cc ? PLAIN : FLAG_COLS.has(by ?? "") ? (cc.values[r] === 1 ? HOLDS : FAILS)
       : cc.kind === "cat" ? category(cc.values[r]) : ramp(cs!.norm(cc.values[r]));
     const sz = style.size;
     // bubble (MF02): the size column, its range to 1..4 x the point size (by area)
@@ -162,7 +162,7 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
       // every run: each cell a square, darker the more runs; the runs of the sparse cells as points
       const cw = (W - L - R) / Math.max(1, many.cells[0] - 1), chh = (H - B - T) / Math.max(1, many.cells[1] - 1);
       const lm = Math.log1p(Math.max(1, ...many.n));
-      const serColour = (s: number) => (!cc || cc.kind === "num" ? HOLDS : FLAG_COLS.has(v.colorBy ?? "") ? (s === 1 ? HOLDS : FAILS)
+      const serColour = (s: number) => (!cc || cc.kind === "num" ? PLAIN : FLAG_COLS.has(by ?? "") ? (s === 1 ? HOLDS : FAILS)
         : s < (cc.labels?.length ?? 0) ? category(s) : FAILS);
       many.n.forEach((k, q) => {
         const cxv = many.cx[many.x[q]], cyv = many.cy[many.y[q]];
@@ -250,7 +250,7 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
         ctx.fillText(t("swKnee"), X + 12, Y - 8);
       }
     }
-  }, [cols, n, kept, xName, yName, pair.size, v.colorBy, study, t, many, W, H]);
+  }, [cols, n, kept, xName, yName, pair.size, by, study, t, many, W, H]);
   const sel = (key: "x" | "y" | "size", val: string | undefined) => (
     <select value={val ?? ""} onChange={(e) => onChange({ [key]: e.target.value })}>
       {choices.map((c) => <option key={c} value={c}>{colLabel(t, study, c)}</option>)}

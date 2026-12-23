@@ -3,6 +3,7 @@
    answer's count is Results'. */
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
+import { hasLimits } from "../../sweeps/setup";
 import { useStudy, useSweeps } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
 
@@ -13,6 +14,8 @@ export default function SweepsStatus() {
   const part = useSweeps((x) => x.part);
   const st = useStudyPanel((x) => (x.open ? x.study : null)), res = useStudyPanel((x) => x.result);
   const rounds = useStudyPanel((x) => (x.open ? x.loopProgress?.round || x.demoProgress?.round || x.study?.history?.length || 0 : 0));
+  // a study made of tables that are there has their runs, and no round of its own
+  const there = res && !rounds ? res.tables.reduce((a, x) => a + x.rows, 0) : 0;
   const table = s && part !== "together" ? s : null;
   if (!st && !s) return <footer className="status" role="status"><span>{t("swStatusNone")}</span></footer>;
   return (
@@ -20,9 +23,9 @@ export default function SweepsStatus() {
       {table && <span>{table.savedAs && table.savedAs !== table.name.replace(/\.[^.]+$/, "") ? `${table.savedAs} · ` : ""}<bdi dir="ltr">{table.name}</bdi></span>}
       {table && <span>{t(table.recordings ? "swStRawRec" : "swStRaw", { rows: fmtInt(table.rows, lang), cols: fmtInt(table.columns.length, lang) })}</span>}
       {rounds > 0 && <span>{t(rounds === 1 ? "flRounds" : "frRounds", { k: fmtInt(rounds, lang) })}</span>}
-      {st && !table && !rounds && <span>{t("flNoRunsShort")}</span>}
+      {st && !table && !rounds && <span>{there ? t("flRunsReady", { n: fmtInt(there, lang), t: res!.tables.length }) : t("flNoRunsShort")}</span>}
       {(st?.tables.length ?? 0) > 1 && <span>{t("swStatusTables", { n: st!.tables.length })}</span>}
-      {(st?.tables.length ?? 0) > 1 && res && <span>{t("swStatusStudyHold", { n: fmtInt(res.counts.feasible, lang), of: fmtInt(res.counts.values, lang) })}</span>}
+      {(st?.tables.length ?? 0) > 1 && res && <span>{hasLimits(st!) ? t("swStatusStudyHold", { n: fmtInt(res.counts.feasible, lang), of: fmtInt(res.counts.values, lang) }) : t("swStNoGoal", { of: fmtInt(res.counts.values, lang) })}</span>}
       {s?.evaluating && <span>{t("swReading")}</span>}
     </footer>
   );

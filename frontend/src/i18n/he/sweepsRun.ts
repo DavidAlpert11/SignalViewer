@@ -20,6 +20,7 @@ export const he: typeof en = {
   rxAfterTitle: "הסבבים שאחרי זה",
   rxSets: "{sets} צירופים",
   rxOneSet: "צירוף אחד",
+  rxTimesTables: "{n} מצבים ב-{t} טבלאות",
   rxTimesCol: "{n} ערכי {col}",
   rxTimesMany: "{n} מצבים ({cols})",
   rxTimesSeeds: "{n} זרעים",

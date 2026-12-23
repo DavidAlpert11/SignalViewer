@@ -25,7 +25,7 @@ import { exportRuns, exportSetTable } from "../../sweeps/setsExport";
 import { useSweeps, wireQuestion, type Study, type StudyTable } from "../../sweeps/state";
 import { resZoom } from "../../sweeps/tableExport";
 import { acrossFilters, filterParts, modeKeep, ownFilters, runsTabAsk, setFilterColumns, setKeep } from "../../sweeps/tabs";
-import { colLabel, shortLabel, reorderedAxes, scaleOf, scopedColumns, scopeKey, scopeMask, showKeyOf, showMask, shownAxes, tableRows } from "../../sweeps/view";
+import { colLabel, colourOf, shortLabel, reorderedAxes, scaleOf, scopedColumns, scopeKey, scopeMask, showKeyOf, showMask, shownAxes, tableRows } from "../../sweeps/view";
 import { NO_ZOOM } from "../../sweeps/zoom";
 import AnswerFrame, { type MoreGroup } from "./AnswerFrame";
 import AxisMenu from "./AxisMenu";
@@ -218,14 +218,14 @@ function Lines({ study, tb }: { study: Study; tb: StudyTable | undefined }) {
       <AcrossChip study={study} shown={exact ? shown : null} />
       <section className="fr-card sw-plotcard">
       <PickBar study={study} shown={exact ? shown : null} total={total} looking={!!look.show} onKeep={() => void narrow("keep")} onExclude={() => void narrow("exclude")}
-        end={v.colorBy && v.colorBy !== "#holds" && !tools ? <ColourKey study={study} /> : undefined} />
+        end={!!colourOf(study) && colourOf(study) !== "#holds" && !tools ? <ColourKey study={study} /> : undefined} />
       {loading ? <p className="empty-note sw-runs-loading">{look.error || study.evalError || t("swRunsLoading")}</p> : (
         <>
           {v.mode === "runs" && !looked && !study.recordings && study.answer!.counts.rows === study.answer!.counts.sets && <p className="hint">{t("sfRunsSameAsSets")}</p>}
           {runs?.sampled && exact && (runs.kept === undefined || runs.kept > drawnKept) && <p className="hint sw-sampled">{t("swSampled", { n: runs.n.toLocaleString(), of: runs.total.toLocaleString() })}</p>}
           {runs?.density && <p className="hint sw-density">{t("swDensityHint", { of: runs.total.toLocaleString(), n: runs.density.sparse.toLocaleString() })}</p>}
           {axes.length ? (
-            <ParallelPlot sliderLabel={(a, b, k) => t("swAxesOnScreen", { a, b, n: k })} cols={cols} n={n} axes={axes} scaleOf={scale} reversed={v.reversed} colorBy={v.colorBy && cols.has(v.colorBy) ? v.colorBy : null}
+            <ParallelPlot sliderLabel={(a, b, k) => t("swAxesOnScreen", { a, b, n: k })} cols={cols} n={n} axes={axes} scaleOf={scale} reversed={v.reversed} colorBy={cols.has(colourOf(study) ?? "") ? colourOf(study) : null}
               limits={limits} limitLabel={t("rvLimitLine")} filters={ownFilters(study)} keep={keep} highlight={highlight} star={star} labelOf={(a) => shortLabel(t, study, a)} fit={!!v.fitAxes}
               density={runs?.density ?? null} keptTotal={partial && exact ? shown : undefined}
               zoom={zoom} onZoom={(z) => useSweeps.getState().setZoom(zoomKey, z)}

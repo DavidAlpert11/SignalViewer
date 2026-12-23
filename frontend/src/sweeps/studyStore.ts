@@ -53,6 +53,8 @@ registerCounts((t) => {
 const countsKey = (s: Study | null): string => JSON.stringify([s?.not_counted, s?.left_out, s?.gone_on_without, s?.tables_not_counted]);
 
 let seq = 0;
+/** the table shown when a study was opened - shown again when it turns out to be the study's own (adoptTables) */
+let shownBefore = "";
 /** A5: which study is open, counted: an answer that comes back for one closed or replaced since is dropped (a new study
  *  showed the progress, the tables and the counts of the one before). */
 let doc = 0;
@@ -174,7 +176,7 @@ function begin(p: Partial<StudyPanelState>, { keep = "", aside = true, close = t
   const was = get(), again = !!p.path && p.path === was.path;
   if (aside && (!again || isUnsaved(was))) keepInHand(keep);
   fileStamp = "";
-  doc++; seq++; progressAsk++;
+  doc++; seq++; progressAsk++; landed = -1;
   for (const x of [loopPoll, polling, demoPoll, watching]) window.clearTimeout(x);
   watching = 0;
   if (!again && close) for (;;) {
@@ -184,6 +186,8 @@ function begin(p: Partial<StudyPanelState>, { keep = "", aside = true, close = t
   }
   const at = keep ? useSweeps.getState().studies.findIndex((t) => t.tableId === keep) : -1;
   if (at >= 0) useSweeps.setState({ active: at });
+  // A5: a table opened alone stays open and is not this study's: none is shown until the study has one
+  else if (close && !again) { shownBefore = useSweeps.getState().studies[useSweeps.getState().active]?.tableId ?? shownBefore; useSweeps.setState({ active: -1 }); }
   useApp.getState().toasts.filter((x) => x.key === "sw-has-rounds" || x.key === "sv-round-in").forEach((x) => useApp.getState().dismiss(x.id));
   useSweeps.setState((st) => ({ common: { ...EMPTY, open: true, ...p }, undoOrder: st.undoOrder.filter((k) => k !== SETUP_KEY), redoOrder: st.redoOrder.filter((k) => k !== SETUP_KEY) }));
   return doc;
@@ -227,8 +231,25 @@ export async function openStudyFile(path: string, demo = false, example = false)
     await adoptTables();
     await evaluate(); await refreshLoop();
     if (!isDoc(my)) return;
+    await showItsRuns(my);
+    if (!isDoc(my)) return;
     if (get().loopProgress?.running) pollLoop(); else sayRounds(study);
   } catch (e) { if (isDoc(my)) set({ busy: false, error: (e as Error).message }); }
+}
+
+/** A study with finished rounds opens with its table (it said "no table open" until a button was pressed): the step the
+ *  user is on stays. Several systems have their own view together. */
+async function showItsRuns(my: number): Promise<void> {
+  const s = get(), st = useSweeps.getState();
+  if (!s.study || s.study.tables.length !== 1 || !s.loopProgress?.points.length || st.studies.some((t) => t.studyTable)) return;
+  const was = flowAsked().n;
+  const { path } = await studyApi.wholeTable(s.path, s.study.tables[0].id);
+  if (!isDoc(my)) return;
+  const at = stepNow();
+  await showStudyFile(path, s.study.tables[0].id);
+  const now = flowAsked();
+  // Run and Columns are the study's with a table or without; a step clicked meanwhile wins
+  if (isDoc(my)) goFlow(now.n !== was && now.to ? now.to : at);
 }
 
 /** Tables open since the last start that are this study's own (its rounds' files, its one table) are its again: which
@@ -244,6 +265,8 @@ async function adoptTables(): Promise<void> {
       const of = !t.studyTable && t.path ? tables.find((x) => [x.whole ?? "", ...x.rounds.flatMap((r) => r.files.map((f) => f.path))].some((f) => f && norm(f) === norm(t.path))) : undefined;
       if (of) applyStudyTable(i, of.id);
     });
+    const st = useSweeps.getState(), own = st.studies.map((t, i) => ({ t, i })).filter((x) => x.t.studyTable);
+    if (st.active < 0 && own.length) { useSweeps.setState({ active: (own.find((x) => x.t.tableId === shownBefore) ?? own[0]).i }); useSweeps.getState().evaluate(); }
   } catch { /* its tables cannot be listed: they stay tables opened alone */ }
 }
 
@@ -405,6 +428,12 @@ export async function showStudyTable(table: string, round?: number): Promise<voi
   now.setView({ mode: "runs" });
 }
 
+/** A table of the study that was there before any round, shown as it is on the disk (several files of it: as one). */
+export async function showReadyTable(table: string): Promise<void> {
+  const files = (await studyApi.tables(get().path)).tables.find((x) => x.id === table)?.rounds.flatMap((r) => r.files.filter((f) => f.rows)) ?? [];
+  if (files.length === 1) await showStudyFile(files[0].path, table); else await showStudyTable(table);
+}
+
 /** EV8: a round came back - a system's one table open in the area follows it (written again from its files, the
  *  shown one read again; one open in another tab says it changed - its banner's Refresh reads it). */
 export async function followWholeTables(): Promise<void> {
@@ -443,24 +472,26 @@ async function laterResultsIn(running: boolean, asked: number): Promise<void> {
 
 /** SF1: round 1 sent from Run - when it finishes with no table open, its table opens, in Results. */
 async function firstResultsIn(): Promise<void> {
-  if (useSweeps.getState().studies.length || get().loopProgress?.points.length !== 1) return;
+  if (useSweeps.getState().studies.length || !get().loopProgress?.points.length) return;
   const r = await studyApi.tables(get().path);
   for (const ft of r.tables) for (const rd of ft.rounds) {
     const f = rd.files.find((x) => x.rows);
     if (!f) continue;
     const part = useSweeps.getState().part;
     const first = useSweeps.getState().studies.length === 0;          // a study's first results: shown at once
-    const was = flowAsked().n;
+    const was = flowAsked().n, typed = typing();
     markSeen(rd.files.map((x) => x.mtime));                          // shown: not "new" in the navigator
     await showStudyTable(ft.id);                                     // EV0f: the system's one table, with `round`
     const now = flowAsked();
     // a step clicked while it was read: where that click went stays (not put back to where the round started)
     const back = now.n !== was ? now.part ?? part : part;
     // on Run, or a step with nothing in it yet (EV0b), the round's table is shown; elsewhere the user stays where they are
-    if ((back === "setup" || !PLAN_PARTS.includes(back)) && !(first && back === "run")) useSweeps.setState({ part: back });
+    if ((back === "setup" || !PLAN_PARTS.includes(back)) && !(first && back === "run" && !typed)) useSweeps.setState({ part: back });
     const onResults = useSweeps.getState().part === "table";
     if (onResults) useSweeps.getState().setView({ step: "results" });
-    notify(translate(useApp.getState().lang, onResults ? "suResultsInShown" : "suResultsIn", { n: ft.name || ft.id }));
+    const lang = useApp.getState().lang, text = translate(lang, onResults ? "suResultsInShown" : "suResultsIn", { n: ft.name || ft.id });
+    if (onResults) notify(text);
+    else useApp.getState().toast({ kind: "info", text, key: "sv-round-in", ms: ROUND_IN_MS, action: { label: translate(lang, "lpShowResults"), run: () => goFlow("results") } });
     return;
   }
 }
@@ -814,11 +845,16 @@ function pollDemo(): void {
 /** The loop (any study with a launcher command): Next round / Run until converged / Stop / Reset, polled while
  *  it runs; the answer and the study (its history) follow each finished round. */
 let loopPoll = 0;
+/** The rounds with results that are on the screen already, while a run is followed (-1: none is). Counted from before the
+ *  round was sent: the file's own watch or an edit asks for the progress too, and a quick round is over by the first
+ *  answer - compared with the progress last seen, its results were never brought in. */
+let landed = -1;
 export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | "reset", clean?: boolean, more?: LoopMore): Promise<void> {
   set({ error: "" });
   const my = doc;
   try {
     if ((action === "next" || action === "run") && (isUnsaved() || !get().path)) throw new Error("save");
+    if (landed < 0 && (action === "next" || action === "run")) landed = get().loopProgress?.points.length ?? 0;
     const p = await studyApi.loop(get().path, action, clean, more);
     if (!isDoc(my)) return;
     set({ loopProgress: p });
@@ -826,6 +862,7 @@ export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | 
   } catch (e) {
     if ((e as Error).message === "save") throw e;
     if (!isDoc(my)) return;
+    landed = -1;
     // E2: refused because another program runs it - who and which round, and its rounds followed here
     await refreshLoop();
     const by = get().loopProgress?.runner;
@@ -870,14 +907,18 @@ async function progressOfEdit(): Promise<void> {
     if (mine === progressAsk && !get().loopProgress?.running && get().path === s.path) set({ loopProgress: p });
   } catch { /* the study cannot be read as it is: Together says why */ }
 }
+let missed = 0, missedSaid = "";
+const MISSES_SAID = 3;
 function pollLoop(): void {
   window.clearTimeout(loopPoll);
+  if (landed < 0) landed = get().loopProgress?.points.length ?? 0;
   const my = doc;
   loopPoll = window.setTimeout(async () => {
     try {
-      const before = get().loopProgress?.points.length ?? 0;
       const p = await studyApi.loopProgress(get().path);
       if (!isDoc(my)) return;
+      const before = landed;
+      landed = p.running ? p.points.length : -1;
       set({ loopProgress: p });
       if (p.points.length !== before || !p.running) {
         // a round finished: its results are in the ranking now. What was typed while it ran stays (takeFile); a round
@@ -897,14 +938,22 @@ function pollLoop(): void {
       }
       if (p.running) pollLoop();
       else if (p.error) set({ error: p.error });
-    } catch (e) { if (isDoc(my)) set({ error: (e as Error).message }); }
-  }, 600);
+      if (missed >= MISSES_SAID && get().error === missedSaid) set({ error: "" });
+      missed = 0;
+    } catch (e) {
+      // one answer missed is not the end of the round: asked again, and said only when it goes on
+      if (!isDoc(my)) return;
+      if (++missed >= MISSES_SAID) set({ error: (missedSaid = (e as Error).message) });
+      if (get().loopProgress?.running !== false) pollLoop();
+    }
+  }, missed ? Math.min(600 * 2 ** missed, 10000) : 600);
 }
 
 export function closePanel(): void {
-  doc++; seq++;
+  doc++; seq++; landed = -1;
   for (const x of [loopPoll, polling, demoPoll, watching]) window.clearTimeout(x);
   watching = 0;
+  if (useSweeps.getState().active < 0) useSweeps.setState({ active: 0 });
   set({ ...EMPTY });
 }
 
