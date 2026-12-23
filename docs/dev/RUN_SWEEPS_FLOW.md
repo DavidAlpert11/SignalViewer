@@ -103,3 +103,27 @@ Both must be simple; the second is how the area began and must not become worse.
 3. **Build** in small merged steps, each green; agents in worktrees, no two on the same files.
 4. **Walk his path** end to end in the app, with an exe-like program in a `bin` folder with an XML, and the ready-table path;
    then the guides (en + he), the guided cases, the whole suites, and only then a release if he asks.
+
+## The plan (2026-12-23, after four fresh agents) - WAITING FOR THE OWNER'S YES, no code before it
+Sketches, the changes to the proposals and the seven questions as he sees them: `docs/dev/sketches/sweeps_4_plan.html`.
+The agents' reports: `docs/dev/reviews/sf/` (exe, tables, architect, architect_controls = every control -> its new place,
+the saved files, merges with their files and tests; truth = the calculation's defects).
+
+**Steps.** A program: 1 Columns and goal, 2 Run, 3 Data, 4 Results. A ready table: the same without Run (*Run more from the
+app...* adds it), opens on Data. Steps are places, not a wizard; every round ends in Results, whose button is *Plan round N*.
+One columns editor in every round. One parallel plot, in Data (*line per set / run*), with groups, filters, rounds, export.
+Results decides: best, ranking, why others fail, Pareto, Decide, report.
+
+**Against the proposals above.** 1: a strip of tables with *All together* (the merge), no drawer. 2: "Data", not "Runs". 3: edit sets,
+no import now. 4: the study template is the one set-up, no new format. 5: known command shapes only, confirmed by the user;
+the test run offers the outputs it wrote. 6: show and count, no remove. 7: first of all. 8: a mark only, no switch; a limit on an input
+also filters the next runs. 9: the kept file plus `counted`, `state`, and *Open its folder*. 10: the number decides, no question
+(0.1 % would ask about his own 90 -> 90.3); most rows far off -> count none and say so.
+
+**Order.** (1) The calculation, outside RN-2's files: Undo keeps rounds; one `counted_rows` for the loop, Results and the report (newest
+counted round per set, scenario, seed; rows of no run never counted); failed / missing runs are fails; rows by number; `fill`; roles from one
+definition; show is not count; a folder per study; `_source` as Option; roles guessed by names; the right table's name.
+(2) RN-2 in main. (3) Steps' order + one columns editor + one plot (large, risky; no release inside it). (4) One set-up, fill from a command, outputs from
+the test run. (5) Rounds table, *Computed on*, tables strip, export. (6) Walk both paths, guides en + he, cases, whole suites.
+The architect advised NOT to merge the two columns screens now; the exe engineer hit a dead end there in round 3. The plan
+takes the engineer's side for a study that runs (its own editor in every round); a ready table keeps its screen's code, same words.
