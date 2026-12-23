@@ -75,13 +75,13 @@ def start_sets(s: studies.Study) -> Any:
         except run_pool.PoolError as e:
             raise L.LauncherError(str(e)) from None
         grid = took["sets"][names].to_numpy()
-        if not len(grid):
-            raise L.LauncherError("The envelope gives no set to run: every set was run already, or the conditions on the "
-                                  "inputs (or the 'where') leave none - widen the envelope or change the condition.")
     else:
         space = next_sets.Space(s, names, np.zeros((0, len(names))))
         grid = space.grid([plan.count(n) for n in names])
         grid = grid[space.allowed(grid)]
+    if not len(grid):
+        raise L.LauncherError("The envelope gives no set to run: every set was run already, or the conditions on the "
+                              "inputs (or the 'where') leave none - widen the envelope or change the condition.")
     return names, grid, ({"strategy": "pool", "pick": dict(pick)} if pick else {})
 
 
@@ -165,6 +165,10 @@ def _some_runs(s: studies.Study) -> Any:
         round_from_sets(s, 1, names, rows, "start", extra, save=False)
     r = s.history[-1]
     ps = r.proposals
+    if not ps:                                       # nothing to show or try: say why (an empty list crashed the preview)
+        raise L.LauncherError("There is no run to show yet: " + (
+            "the study has no table - add one (its outputs) in Columns and goal." if not s.tables else
+            "the scenarios chosen leave none - tick at least one value of each scenario in Columns and goal."))
     pick = ps if len(ps) <= PREVIEW_RUNS else [ps[0], ps[1], ps[-1]]
     return s, r, pick
 

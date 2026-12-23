@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+### Fixed
+
+- **Sweeps, *Run settings*: "Unexpected error: list index out of range" under the command** (new in 1.62.0). With a program folder set, a study that gives no run yet - no table, or a condition on the inputs that leaves no set - now says why there is no run to show; a command that comes out empty is said too.
+
 ## 1.62.0 – 2026-12-23
 
 **Highlights:** Sweeps in **four steps** - the goal is set where the columns are, with **weights** that drive the next runs; *Next runs* opens on **Run settings** with a *Folders* block, ready commands and one main button; **changing the goal or the columns in the middle of a study** is supported and said. **The keyboard**: Space fits the view (as in MATLAB's SDI), the cursor is C, and every shortcut works on a Hebrew layout. **Reports** open with the findings, and the ready reports are four. A first file reads plainly - what the app notices is *findings*, one count, one click to the place. **Large files** take about their own size in memory. A calmer look, messages in one place, and the app says what happened and what to do when a file, a run or a save goes wrong.

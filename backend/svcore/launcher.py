@@ -406,6 +406,8 @@ def run_command(s: studies.Study, vals: Dict[str, Any], lists: Dict[str, List[st
     `results.relative` the results folder goes to the program relative to that folder (`-o stat/round_1`): the same
     place, so the results are read as always."""
     args = ph.render_args(s.launcher.submit, vals, lists)
+    if not args:
+        raise LauncherError("The command is empty: start it with your program, e.g. Program.exe -o {{results_dir}}.")
     cfg = run_settings(s)
     start = rdir
     if cfg["folder"]:
@@ -1040,6 +1042,8 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
         else:
             args = ph.render_args(L.submit, {**_base_values(s, rdir, r.round, t.id), "sim_exe": _sim_exe(s, t), "params_files": lf},
                                   {"study_cli": study_cli()})
+        if not args:                                     # e.g. {{param_pairs}} alone, and no input is sent in it
+            problems.append("The command is empty: start it with your program, e.g. Program.exe -o {{results_dir}}.")
         if not problems and os.path.isabs(args[0]) and not os.path.isfile(args[0]):
             problems.append(f"There is no program {args[0]}: check the path in the command.")
         elif not problems and nw and run_settings(s)["folder"] and not os.path.isabs(args[0]) and not shutil.which(args[0]):
@@ -1072,7 +1076,7 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
                     "values": dict(p.values), "cwd": start, "results_dir": results_dir(s, p.table, r.round), "parts": parts,
                     "numbers": numbers})
     return {"round": r.round, "per_run": per_run, "runs": out, "problems": list(dict.fromkeys(problems)), "unsent": unsent,
-            "sources": source_checks(s, out[0]["cwd"]) if nw and placed else [],
+            "sources": source_checks(s, out[0]["cwd"]) if nw and placed and out else [],
             "warnings": placeholder_clashes(s, list(runs))}
 
 
