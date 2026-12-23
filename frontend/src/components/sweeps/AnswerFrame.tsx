@@ -3,23 +3,12 @@
    Layout only: each step fills it. `children` are what lies under it (a grid of cards: .fr-card, .fr-side). */
 import type { ReactNode } from "react";
 import { useT } from "../../i18n";
-import type { MenuItem } from "../../store";
+import { moreItems, type MoreGroup } from "../../sweeps/more";
 import { openUnder } from "./exportMenus";
 import "./frame.css";
 
 /** wait: its place is kept, so that nothing moves when it comes; ok: it holds, a green star; luck: may be chance, a grey one; open: nothing to star yet (none holds, runs missing); circle: the best so far, not proven */
 export type Mark = "ok" | "luck" | "open" | "circle" | "wait" | null;
-
-export interface MoreGroup { title?: string; items: (MenuItem | false | null | undefined)[] }
-/** The most lines *More* may have: what does not fit has no place here (T2.11). */
-export const MORE_LINES = 12;
-/** The groups as one menu; an empty group has no title. */
-export function moreItems(groups: MoreGroup[]): MenuItem[] {
-  return groups.flatMap((g) => {
-    const items = g.items.filter((x): x is MenuItem => !!x);
-    return items.length ? [...(g.title ? [{ label: g.title, heading: true, run: () => {} }] : []), ...items] : [];
-  });
-}
 
 export function MoreButton({ groups, label, className = "" }: { groups: () => MoreGroup[]; label?: string; className?: string }) {
   const t = useT();

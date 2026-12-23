@@ -117,9 +117,6 @@
  "src/components/sweeps/GoalsStep.tsx": {
   "react(only-export-components)": 2
  },
- "src/components/sweeps/Navigator.tsx": {
-  "react(set-state-in-effect)": 1
- },
  "src/components/sweeps/ParallelPlot.tsx": {
   "react-hooks(exhaustive-deps)": 2
  },

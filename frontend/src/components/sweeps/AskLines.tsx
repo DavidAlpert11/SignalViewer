@@ -4,22 +4,12 @@ import { useState } from "react";
 import { useT, type TFn } from "../../i18n";
 import { said, val, whatIf, type Conclusion, type WhatIf } from "../../sweeps/conclusion";
 import type { ConclusionAssumption, ConclusionPreferred } from "../../sweeps/model";
-import type { View } from "../../sweeps/pictureOf";
 import { notifyError } from "../../sweeps/notify";
 import { recordingsOf } from "../../sweeps/record";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import type { Study } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { activeColumns, setColumns } from "../../sweeps/view";
-
-/** What the open line makes the picture show. */
-export function viewOf(c: Conclusion | null, line: string, asked: WhatIf | null): View {
-  const of = (x: WhatIf): View => (x.kind === "assumption" ? { k: "assume", a: x } : { k: "prefer", p: x });
-  if (line === "asked" && asked) return of(asked);
-  const [k, col] = [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1)];
-  const a = k === "assume" ? c?.assumptions.find((x) => x.column === col) : undefined, p = k === "prefer" ? c?.preferred.find((x) => x.column === col) : undefined;
-  return a ? { k: "assume", a } : p ? { k: "prefer", p } : { k: "main" };
-}
 
 /** "★ gives 33.6, over the limit. 2 gives 14.3, but nothing beside it holds." (T3.6: never an arrow to a place that stands alone) */
 function assumeText(t: TFn, c: Conclusion, a: ConclusionAssumption): string {

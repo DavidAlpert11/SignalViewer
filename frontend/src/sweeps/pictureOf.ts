@@ -2,7 +2,7 @@
    otherwise, a value preferred for other reasons, or, when each combination ran in one scenario only, the runs by scenario
    (T3.8). It puts the server's conclusion and the answer's columns in their places; nothing is worked out. */
 import type { TFn } from "../i18n";
-import { judgeSaid, said, val, type Conclusion } from "./conclusion";
+import { judgeSaid, said, val, type Conclusion, type WhatIf } from "./conclusion";
 import type { Col, ConclusionAssumption, ConclusionPreferred, LinePoint } from "./model";
 import { xTicks, type Dots, type Limit, type Line, type Mark, type Picture, type PictureXY } from "./picture";
 import { unproven } from "./coverage";
@@ -11,6 +11,15 @@ import type { Study } from "./state";
 import { setColumns } from "./view";
 
 export type View = { k: "main" } | { k: "assume"; a: ConclusionAssumption } | { k: "prefer"; p: ConclusionPreferred };
+/** What the open line makes the picture show. */
+export function viewOf(c: Conclusion | null, line: string, asked: WhatIf | null): View {
+  const of = (x: WhatIf): View => (x.kind === "assumption" ? { k: "assume", a: x } : { k: "prefer", p: x });
+  if (line === "asked" && asked) return of(asked);
+  const [k, col] = [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1)];
+  const a = k === "assume" ? c?.assumptions.find((x) => x.column === col) : undefined, p = k === "prefer" ? c?.preferred.find((x) => x.column === col) : undefined;
+  return a ? { k: "assume", a } : p ? { k: "prefer", p } : { k: "main" };
+}
+
 export interface Shown { picture: Picture; title: string; note: string; /** the input its lines move along */ input?: string }
 
 const limitsOf = (s: Study, column: string): Limit[] => s.question.conditions.filter((c) => c.column === column && !c.in && [">=", "<=", ">", "<"].includes(c.op)).map((c) => ({ op: c.op, value: c.value }));

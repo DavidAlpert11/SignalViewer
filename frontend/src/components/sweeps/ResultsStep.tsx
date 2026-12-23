@@ -1,7 +1,7 @@
 /* Results (rules T - T3): the answer in the order one concludes - what was checked, the best and what it was judged on, solid
    or not, the one picture with the lines that switch it, the choice and its reason. Everything else is one press away: all the
    combinations under the picture's place, the rest in *More*. The conclusion is the server's (sweeps/conclusion.ts). */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { bestIndex, runNear, showInData } from "../../sweeps/best";
@@ -11,7 +11,8 @@ import { goFlow, runMore } from "../../sweeps/goFlow";
 import { askClean } from "../../sweeps/askClean";
 import { normCenter } from "../../sweeps/model";
 import { notify, notifyError } from "../../sweeps/notify";
-import { pictureOf } from "../../sweeps/pictureOf";
+import type { MoreGroup } from "../../sweeps/more";
+import { pictureOf, viewOf } from "../../sweeps/pictureOf";
 import { recordRuns } from "../../sweeps/record";
 import { useRunsOnScreen } from "../../sweeps/runsOnScreen";
 import { labelOf } from "../../sweeps/scales";
@@ -23,8 +24,8 @@ import { canTick, goOnWithout, useStrip } from "../../sweeps/strip";
 import type { NeverSent } from "../../sweeps/studyTypes";
 import { isUnsaved, loopAction, rerunRound, useStudyPanel } from "../../sweeps/studyStore";
 import AcrossView from "./AcrossView";
-import AnswerFrame, { type Mark, type MoreGroup } from "./AnswerFrame";
-import AskLines, { viewOf } from "./AskLines";
+import AnswerFrame, { type Mark } from "./AnswerFrame";
+import AskLines from "./AskLines";
 import BossPage from "./BossPage";
 import Checked from "./Checked";
 import ChooseOne from "./ChooseOne";
@@ -48,9 +49,10 @@ export default function ResultsCenter({ study }: { study: Study }) {
   useRunsOnScreen(study);                    // the charts of a line per run
   const strip = useStrip(study), { c, busy, error } = useConclusion(study);
   const { panel, line } = useScreen(study.tableId);
-  const [asked, setAsked] = useState<WhatIf | null>(null);
+  // *What if…?*: of this answer only - its combinations are numbers of one answer
+  const [what, setWhat] = useState<{ at: unknown; w: WhatIf } | null>(null);
+  const asked = what && what.at === a?.sets ? what.w : null, setAsked = (w: WhatIf | null) => setWhat(w && { at: a?.sets, w });
   const [boss, setBoss] = useState(false), [whyOpen, setWhy] = useState(false);
-  useEffect(() => { setAsked(null); }, [a?.sets]);           // (its combinations are numbers of one answer)
   const center = normCenter(study.view.center), whole = center === "charts" || center === "across";
   const view = viewOf(c, line, asked);
   const shown = useMemo(() => (a && c ? pictureOf(t, study, c, view) : null), [t, study, a, c, line, asked]);   // eslint-disable-line react-hooks/exhaustive-deps
