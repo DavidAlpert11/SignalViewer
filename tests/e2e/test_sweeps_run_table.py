@@ -115,7 +115,7 @@ def test_the_owners_path_from_an_exe_to_a_round_changed_by_hand(pg):
         pg.locator(".dialog.small .btn.primary").click()
     pg.wait_for_selector(".rt[data-view=sent] .nr-runs[data-live='1'] tr[data-live=running]", timeout=60000)
     pg.wait_for_function("window.__svStudy.state().loopProgress?.points.length === 1 && !window.__svStudy.state().loopProgress.running", timeout=90000)
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw", timeout=60000)         # the first results shown at once: back to the runs
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)         # every round ends in Results: back to the runs
     _flow(pg, "next")
     _next_round(pg, "sent")
     pg.wait_for_selector(".nr-runs[data-live='0'] tr[data-n='9'][data-live=failed]")

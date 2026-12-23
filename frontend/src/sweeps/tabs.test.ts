@@ -44,6 +44,15 @@ const keepOf = (s: Study) => {
 beforeEach(() => useSweeps.setState({ studies: [study()], active: 0, undoOrder: [], redoOrder: [] }));
 
 describe("a filter remembers the tab it was made in (FT9)", () => {
+  it("a range dragged in Data stays when the lines switch, and never changes the ranking (SF)", () => {
+    useSweeps.getState().setFilter("err", { kind: "ranges", ranges: [[2.5, 5.5]] });
+    useSweeps.getState().setView({ mode: "runs" });
+    useSweeps.getState().setView({ mode: "sets" });
+    expect(ownFilters(now())).toEqual({ err: { kind: "ranges", ranges: [[2.5, 5.5]] } });
+    expect(tableRows(now()).sort()).toEqual([0, 1]);
+    expect(tableRows(now(), true).sort()).toEqual([0, 1, 2]);
+  });
+
   it("a filter on an output's mean made in Parameter sets keeps every run of those sets in All runs", () => {
     useSweeps.getState().setFilter("err", { kind: "ranges", ranges: [[2.5, 5.5]] });      // means 5 and 3: sets 0 and 1
     expect(now().view.filterTab).toEqual({ err: "sets" });

@@ -133,7 +133,7 @@ def test_results_first_opens_the_results_and_fills_set_up(pg):
     pg.wait_for_selector(".sw-flow[data-flow=columns] .sw-roles")
     _flow(pg, "data")
     pg.locator(".sw-nav [data-nav=table]", has_text="drone_tuning.csv").click()
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw")                     # its data
+    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-plotbar")                 # its data
 
 
 def test_start_from_nothing_types_the_set_up(pg):
@@ -191,7 +191,7 @@ def test_navigator_lists_the_tables_and_opens_one(pg):
     pg.wait_for_function("document.querySelectorAll('.sw-nav [data-nav=file-table] .sw-nav-rounds[data-rounds=\"1\"]').length >= 2", timeout=30000)
     assert pg.locator(".sw-nav [data-nav=round]").count() == 0
     pg.locator(".sw-nav [data-nav=file-table]").first.click()
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw")
+    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-plotbar")
     _idle(pg)
     pg.wait_for_selector(".sw-nav [data-nav=table].on")
     assert pg.evaluate("window.__svSweeps.doc().path").replace("\\", "/").endswith("next/collected_A.csv")
@@ -310,7 +310,7 @@ def test_a_study_round_reads_as_its_table_and_its_goal_undoes(pg):
     _flow(pg, "data")
     pg.wait_for_function("document.querySelectorAll('.sw-nav [data-nav=file-table]').length === 3", timeout=30000)
     pg.locator(".sw-nav [data-nav=file-table]").nth(1).click()                   # A, B, C: Drone B
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw")
+    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-plotbar")
     pg.wait_for_function("window.__svSweeps.doc() && window.__svSweeps.doc().columns.some((c) => c.name === 'Kp' && c.role === 'param')")
     _idle(pg)
     roles = {c["name"]: c["role"] for c in pg.evaluate("window.__svSweeps.doc().columns")}
@@ -379,7 +379,6 @@ def test_results_first_next_runs_saved_and_reopened(pg):
     pg.wait_for_selector(".toast:has-text('near_best.csv')")
     rows = open(os.path.join(pg.env["out"], "near_best.csv"), encoding="utf-8").read().strip().splitlines()
     assert len(rows) > n and {"kp_roll", "ki_roll", "filter_hz"} <= set(rows[0].split(","))
-    step = pg.locator(".sw-step-btn.on .sw-step-n").inner_text()
     _bar_menu(pg, "Study", "Save the study")
     save_as(pg, "walkthrough.svsweep")                                           # one table, a guessed Set up: its own file
     pg.wait_for_selector(".toast:has-text('Saved')")
@@ -393,7 +392,6 @@ def test_results_first_next_runs_saved_and_reopened(pg):
     pg.wait_for_selector(".sw-study-wrap .sw-steps")
     _idle(pg)
     pg.wait_for_selector(".sw-flow[data-flow=next]")                             # the same place: Next runs
-    assert pg.locator(".sw-step-btn.on .sw-step-n").inner_text() == step
     _step(pg, "results")
     assert _holding(pg) == 12
 
@@ -412,7 +410,7 @@ with open(p["out"], "w", newline="") as f:
 
 def test_runs_first_round_one_then_round_two(pg):
     """5 / SF1 (walkthrough 4-5): Start from nothing with a test program -> Send round 1 saves the study (.svstudy.json)
-    and runs it -> its results come in as a table in Data, the roles from Send runs (what varies = param, the scenario
+    and runs it -> its table opens, in Results, the roles from Send runs (what varies = param, the scenario
     = hold, the rest = output); the goal said in its Goal step reaches the study; Next round in Next runs -> Round 2
     listed, marked new. Clear ▾ > Everything then closes the study too, and its Undo opens it again."""
     import sys
@@ -433,13 +431,14 @@ def test_runs_first_round_one_then_round_two(pg):
     pg.wait_for_function("document.querySelector('.sw-run .rc-next').dataset.missing === ''")
     pg.locator(".sw-run .su-send-btn").click()                                           # unsaved: Save as first
     save_as(pg, "runs_first.svstudy.json", work)
-    # the first results: a regular table in Data, shown at once (the user was on Send runs)
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw", timeout=120000)
+    # every round ends in Results by itself; with no goal yet, that is its main button
+    pg.wait_for_selector(".sw-flow[data-flow=results] .sw-main-act:has-text('Set the goal')", timeout=120000)
     pg.wait_for_function("window.__svSweeps.doc() && window.__svSweeps.doc().columns.some((c) => c.name === 'a' && c.role === 'param')")
     _idle(pg)
     roles = {c["name"]: c["role"] for c in pg.evaluate("window.__svSweeps.doc().columns")}
     assert roles["b"] == "param" and roles["wind"] == "hold" and roles["err"] == "output" and roles["run_id"] == "id"
     pg.wait_for_function("document.querySelector('.sw-step-btn[data-flow=columns]').innerText.includes('2 parameters')")   # its counts follow
+    _flow(pg, "data")
     pg.wait_for_selector(".sw-nav [data-nav=table].on .sw-nav-rounds[data-rounds='1']")   # EV0f: the table shown, its round counted
     assert _study(pg, "s.tables[0].objective.expr") == ""
     _flow(pg, "next")
@@ -451,14 +450,14 @@ def test_runs_first_round_one_then_round_two(pg):
     pg.wait_for_function("window.__svStudy.state().study.tables[0].objective.expr === 'err'")
     _flow(pg, "next")
     pg.locator(".sw-run .lp-next").click()
-    pg.wait_for_selector(".sw-run .lp[data-round='2']:not([data-state=running]) .lp-next:enabled", timeout=120000)
+    pg.wait_for_selector(".sw-flow[data-flow=results] .sw-plan-round:has-text('Plan round 3')", timeout=120000)      # in Results by itself
     _flow(pg, "data")
     pg.wait_for_selector(".sw-nav [data-nav=table] .sw-nav-rounds[data-rounds='2']", timeout=120000)   # one table, two rounds
     # EV0f: the Rounds tab opens a round's runs - the one table, filtered by Round
     _flow(pg, "next")
     pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
     pg.locator(".nr-tabs .lp-rounds tr[data-round='1'] .nr-open").click()
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-raw .sw-round-filter select[data-round='1']", timeout=30000)
+    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-strip .sw-round-filter select[data-round='1']", timeout=30000)
     pg.locator(".sw-round-filter select").first.select_option("")              # Round: All
     pg.wait_for_function("!window.__svSweeps.doc().question.rowFilter")
     # SF1: Clear ▾ > Everything closes the study as well (asked first); the notice's Undo opens it all again

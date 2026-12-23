@@ -1,12 +1,28 @@
 /* The flow's steps (flow.ts) acted on: where the area stands now, and a click on a step - apart from flow.ts so
    that stays pure (its unit test needs no store). */
-import { flowGo, type FlowAt, type FlowStep } from "./flow";
-import { useSweeps, type Part } from "./state";
+import { flowGo, flowStep, flowSteps, hasRun, type FlowAt, type FlowStep } from "./flow";
+import { isRecordings, useSweeps, type Part, type SweepsState } from "./state";
+import { runsHere } from "./tableRoles";
 
 /** Where the area stands now (the store read once - for clicks, not for rendering). */
 function flowAt(): FlowAt {
   const st = useSweeps.getState(), s = st.studies[st.active];
   return { part: st.part, table: s ? { step: s.view.step, center: s.view.center } : null, common: st.common.open, systems: st.common.study?.tables.length ?? 0 };
+}
+
+/** Whether the study in hand has a Run step (flow.ts hasRun), from the store. */
+export function runStepOf(st: Pick<SweepsState, "studies" | "active" | "common" | "part">): boolean {
+  const c = st.common, s = st.studies[st.active];
+  return hasRun({ recordings: isRecordings(st), study: c.open, ready: !!c.guess && !!c.study && !runsHere(c.study), part: st.part, view: s?.view ?? null });
+}
+/** The steps there are now, in order, and the one shown - for clicks and keys. */
+export const stepsNow = (): FlowStep[] => flowSteps(runStepOf(useSweeps.getState()));
+export const stepNow = (): FlowStep => flowStep(flowAt());
+
+/** *Run more from the app...*: a ready table gets its Run step, and opens on it. */
+export function runMore(): void {
+  if (useSweeps.getState().studies.length) useSweeps.getState().setView({ runStep: true });
+  goFlow("next");
 }
 
 /** The steps the user asked for, counted: work that opens a table in the background (a round's first results) and

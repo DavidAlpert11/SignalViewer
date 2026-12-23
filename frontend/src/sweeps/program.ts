@@ -97,3 +97,14 @@ export function wholeCommand(s: Study, text: string): Study {
   const x = setRun(s, { command: joinCommand([...program, ...rest]) });
   return absolute(program[fileAt(program)]) ? setProgram(x, joinCommand(program)) : x;
 }
+
+/** Where a study of this program is first saved: the folder that holds the program's folder (project/ for project/bin) and
+ *  the program's name. Nothing where the program has no folder of its own (a name on the PATH, the examples' runner). */
+export function studyPlace(s: Study): { folder?: string; name?: string } {
+  const words = splitProgram(s.launcher?.submit ?? []).program, w = words[fileAt(words)] ?? "";
+  const name = /\{\{/.test(w) ? undefined : base(w).replace(/\.[A-Za-z]{1,4}$/, "") || undefined;
+  const dir = programFolder(s).replace(/[\\/]+$/, "");
+  if (!absolute(dir) || dir.includes("{{")) return { name };
+  const up = dir.replace(/[\\/][^\\/]*$/, "");
+  return { name, folder: /[\\/]./.test(up) ? up : dir };         // (never the disk's root)
+}

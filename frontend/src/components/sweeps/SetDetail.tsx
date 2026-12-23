@@ -3,7 +3,8 @@
 import { runMissing } from "../../sweeps/missing";
 import { saveStudyDialog } from "./StudyPanel";
 import { useEffect, useState } from "react";
-import { addedToNext } from "../../sweeps/notify";
+import { showInData } from "../../sweeps/best";
+import { normStep } from "../../sweeps/model";
 import { inRerun as inRerunNow } from "../../sweeps/split";
 import { useT } from "../../i18n";
 import { sweepApi, type SetDetail as Detail } from "../../sweeps/api";
@@ -101,7 +102,8 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
           {rec && d.notFound && d.notFound.length > 0 && <p className="sw-warn">{t("swRecNotFound", { folder: `\u2066${rec.folder}\u2069`, names: `\u2066${d.notFound.join(", ")}\u2069` })}</p>}
           {recErr && <p className="sw-error">{recErr}</p>}
           {(rec || d.recordings.length === 0) && <RecordingsFinder place={rec} />}
-          <button className={`btn ${inRerun ? "outline" : "primary"}`} onClick={() => { useSweeps.getState().toggleRerun(set); if (!inRerun) addedToNext(t); }}>
+          {normStep(study.view.step) === "results" && <button className="btn outline sw-show-in-data" onClick={() => showInData(study, set)}>{t("sfShowInData")}</button>}
+          <button className={"btn outline"} onClick={() => useSweeps.getState().toggleRerun(set)}>
             {inRerun ? t("swRemoveFromRerun") : t("swAddToRerun")}
           </button>
         </div>

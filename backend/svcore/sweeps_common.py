@@ -282,9 +282,9 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         roles = {**guessed_roles(df, seeds=mc is not None or seed is not None),
                  **{c: "ignore" for c in ("run_id", "round") if c in df.columns},   # the loop's own id, EV0f's round
                  **({c: "ignore" for c in _unsaid(s, df, cnt, t)} if cnt is not None else {}),
-                 # what the goal or a limit reads and no run was sent is a result, whatever its values look like (few of
-                 # them: guessed a scenario, no set was whole, none held, and *near the best* had nothing to go on from)
-                 **({c: "output" for c in judged_columns(t, df) if c not in cnt.sent} if cnt is not None and cnt.sent else {}),
+                 # what the goal and the limits read and no run was sent is a result, whatever the guess: a goal set after
+                 # round 1 on a column nobody had named (`err`, guessed a scenario) left every set "not run"
+                 **({c: "output" for c in judged_columns(t, df) if c not in {*cnt.sent, *said_inputs(s, t)}} if cnt is not None and cnt.sent else {}),
                  # SM-E12: the run's number the program writes back (`-per` -> a column `per`): as a scenario no set had
                  # all its runs, and *near the best* had nothing to propose
                  **{c: "ignore" for c in df.columns if str(c).strip().lower() in numbers},

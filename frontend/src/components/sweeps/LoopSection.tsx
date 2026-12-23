@@ -35,10 +35,10 @@ export function RunUntil({ stopped }: { stopped: string }) {
 /** k: the round the main button runs; first: round 1 of a study from nothing (it needs no goal); stopped: why it cannot
  *  be sent now, in one line ("": it can); missing: what it still lacks is said above already; runs: how many runs the
  *  table holds (null: not known yet); shown: the proposal the table shows; takes: what the round takes, tryOne: *Try one run*;
- *  tryFirst: that is the main thing now (D6);
+ *  quietRun: something else is the next thing to do (D6: to try one run, to add what it wrote, to say what is best);
  *  unmatched: the last round does not match its runs - its own card says it, not the error. */
-export default function LoopSection({ k, first, stopped, missing, runs, shown, takes, tryOne, tryFirst, unmatched }: { k: number; first: boolean; stopped: string; missing: boolean; runs: number | null;
-  shown?: string; takes: React.ReactNode; tryOne: React.ReactNode; tryFirst: boolean; unmatched: boolean }) {
+export default function LoopSection({ k, first, stopped, missing, runs, shown, takes, tryOne, quietRun, unmatched }: { k: number; first: boolean; stopped: string; missing: boolean; runs: number | null;
+  shown?: string; takes: React.ReactNode; tryOne: React.ReactNode; quietRun: boolean; unmatched: boolean }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const p = useStudyPanel((s) => s.loopProgress);
@@ -61,7 +61,7 @@ export default function LoopSection({ k, first, stopped, missing, runs, shown, t
           </> : <>
             {tryOne}
             {/* the classes of the two buttons this one was (Send round 1, Next round): the tests and the guide's links know them */}
-            <button className={`btn ${p?.converged || tryFirst ? "outline" : "primary"} rc-run lp-next${first ? " su-send-btn" : ""}`} disabled={!!stopped || (!first && noLoop)}
+            <button className={`btn ${p?.converged || quietRun ? "outline" : "primary"} rc-run lp-next${first ? " su-send-btn" : ""}`} disabled={!!stopped || (!first && noLoop)}
               data-runs={runs ?? ""} title={why || undefined} onClick={() => { void loopAct(t, "next", shown); }}>
               {runs ? (runs === 1 ? t("rnRunOne") : t("rnRunN", { n: fmtInt(runs, lang) })) : t("rcRun", { k })}</button>
           </>}

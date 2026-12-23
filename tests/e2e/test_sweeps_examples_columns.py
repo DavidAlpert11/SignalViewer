@@ -18,11 +18,11 @@ def _to_sweeps(pg):
     pg.wait_for_selector(".sw-welcome, .sw-study-wrap")
 
 
-def _a_sweep(pg):
-    """The four steps, the second *Columns and goal*, the last *Next runs*."""
-    pg.wait_for_function("document.querySelectorAll('.sw-steps .sw-step-btn').length === 4", timeout=90000)
-    assert pg.locator(".sw-step-btn[data-flow='columns'] b").inner_text() == "Columns and goal"
-    assert pg.locator(".sw-step-btn[data-flow='next'] b").inner_text() == "Next runs"
+def _a_sweep(pg, study=False):
+    """*Columns and goal*, *Data*, *Results*; a study has *Run* after the first."""
+    names = ["Columns and goal", *(["Run"] if study else []), "Data", "Results"]
+    pg.wait_for_function(f"document.querySelectorAll('.sw-steps .sw-step-btn').length === {len(names)}", timeout=90000)
+    assert pg.locator(".sw-step-btn b").all_inner_texts() == names
     assert "Measures" not in pg.locator(".sw-steps").inner_text()
 
 
@@ -37,7 +37,7 @@ def _welcome_example(pg, column, label):
 def test_the_have_results_examples_are_sweeps(pg, label):
     """Sweeps' welcome ▸ I have results ▸ Examples ▾: the tuning table, the two sweeps merged, the three drones' study."""
     _welcome_example(pg, "have", label)
-    _a_sweep(pg)
+    _a_sweep(pg, study=label == "three drones")
 
 
 @pytest.mark.parametrize("label", ["Watch it converge", "An envelope run round after round"])
@@ -47,7 +47,7 @@ def test_the_run_from_the_app_examples_are_sweeps(pg, label):
     pg.wait_for_selector(".sw-welcome")
     pg.locator(".sw-cases-open").click()
     pg.locator(".sw-cases .sw-case-more", has_text=label).click()
-    _a_sweep(pg)
+    _a_sweep(pg, study=True)
 
 
 @pytest.mark.parametrize("example", ["sweepTable", "sweepAssumptions"])

@@ -215,7 +215,7 @@ export const en = {
   hFitValues: "Fit the values axis only (the time window stays)", hFitTime: "Fit the time axis only (the values axis stays)",
   hZoomTime: "Zoom the time axis in / out - around the cursor, or the middle", hPanTime: "Move the time window earlier / later",
   hNextPlot: "Next / previous plot", hDataPanel: "Show / hide the Data panel", hInspectorKey: "Show / hide the Inspector",
-  hSwSteps: "Sweeps: go to step 1-4 (Data, Columns and goal, Results, Next runs)", hSwTabs: "Sweeps: next / previous view of the step",
+  hSwSteps: "Sweeps: go to step 1-4 (Columns and goal, Run, Data, Results)", hSwTabs: "Sweeps: next / previous view of the step",
   hSwMain: "Sweeps: the step's main button (Run round, Suggest …)", hSwFit: "Sweeps: the chart's zoom back to everything",
   spaceNowFits: "Space now fits the view, as in MATLAB's Simulation Data Inspector. The cursor is C.",
   plotKeysDesc: "Plot {n} of {of}. Keys: Space fits the view, C the cursor, + and - zoom the time axis, Ctrl+arrows move it, Page Up / Page Down the next plot.",

@@ -183,7 +183,8 @@ def test_the_results_folder_emptied_when_asked(pg):
     # its files moved away: the folder is this study's from round 1 on
     os.remove(os.path.join(place, "theirs.csv"))
     pg.locator(".su-send-btn").click()
-    done = "document.querySelector('.lp')?.dataset.points === '%s' && document.querySelector('.lp').dataset.state !== 'running'"
+    # (by the loop itself: a round that came back is shown in Results, the Run screen is left)
+    done = "(() => { const p = window.__svStudy.state().loopProgress; return p && !p.running && p.points.length === %s })()"
     pg.wait_for_function(done % 1, timeout=180000)
     for n, text in (("stale_1.csv", "x\n1\n"), ("notes.txt", "kept")):
         with open(os.path.join(place, n), "w") as f:
@@ -286,8 +287,9 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     pg.evaluate("p => window.__svRequestStudy(p)", path)
     _flow(pg, "next")
     pg.locator(".su-send-btn").click()
-    pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
-                         timeout=120000)
+    # (by the loop itself: a round that came back is shown in Results, the Run screen is left)
+    came = "k => { const p = window.__svStudy.state().loopProgress; return p && !p.running && p.points.length === k }"
+    pg.wait_for_function(came, arg=1, timeout=120000)
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)   # SR11: shown in Results (the study has a goal)
     _flow(pg, "next")
     pg.locator(".lp-strategy").select_option("manual")
@@ -303,8 +305,9 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     pg.locator(".lp-next").click()
     if pg.locator(".dialog.small", has_text="Save").count():                     # the edit first saved, as Send does
         pg.locator(".dialog.small .btn.primary").click()
-    pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '2' && document.querySelector('.lp').dataset.state !== 'running'",
-                         timeout=120000)
+    pg.wait_for_function(came, arg=2, timeout=120000)
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)
+    _flow(pg, "next")
     with open(path, encoding="utf-8") as f:
         rnd = json.load(f)["history"][1]
     assert rnd["strategy"] == "manual" and rnd["envelope"] == {"a": "5, 6"} and sorted(p["values"]["a"] for p in rnd["proposals"]) == [5, 6]
@@ -325,7 +328,9 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     pg.locator(".lp-run").click()
     if pg.locator(".dialog.small", has_text="Save").count():
         pg.locator(".dialog.small .btn.primary").click()
-    pg.wait_for_function("document.querySelector('.lp')?.dataset.state === 'max_rounds'", timeout=120000)
+    pg.wait_for_function(came, arg=3, timeout=120000)
+    _flow(pg, "next")
+    pg.wait_for_function("document.querySelector('.lp')?.dataset.state === 'max_rounds'", timeout=30000)
     assert pg.locator(".lp").get_attribute("data-points") == "3"
     assert "its rounds are done" in pg.locator(".lp-state").inner_text()
     # EV6: a round bred by the genetic algorithm, its settings in the study's own `next.genetic`
@@ -336,8 +341,7 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     pg.locator(".lp-next").click()
     if pg.locator(".dialog.small", has_text="Save").count():
         pg.locator(".dialog.small .btn.primary").click()
-    pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '4' && document.querySelector('.lp').dataset.state !== 'running'",
-                         timeout=120000)
+    pg.wait_for_function(came, arg=4, timeout=120000)
     with open(path, encoding="utf-8") as f:
         rnd = json.load(f)["history"][3]
     assert rnd["strategy"] == "genetic" and rnd["genetic"]["seed"] == 7

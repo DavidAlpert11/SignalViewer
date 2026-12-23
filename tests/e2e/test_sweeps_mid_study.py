@@ -133,7 +133,7 @@ def test_one_editor_after_the_rounds_with_the_table_open(pg):
     in its row -, an input out, all in the one definition; no second way to it in Data."""
     _two_rounds(pg, "ms_role")
     pg.locator("button", has_text="Open every round's runs").click()
-    pg.wait_for_selector(".sw-raw .sw-table tbody tr")                 # the study's table, open in Data
+    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-plotbar")         # the study's table, open in Data
     _flow(pg, "columns")
     pg.wait_for_selector("[data-part=setup] .pl-cols tr[data-col='Kd'][data-role=param]")
     for sel in (".pl-add", ".pl-new", ".sw-table-tools .ec-results-only", ".sw-blockers, .sw-optimize-now"):
@@ -183,6 +183,7 @@ def test_empty_columns_are_said_and_hidden_in_one_click(pg):
     toast.wait_for()
     toast.locator("button", has_text="Hide them").click()
     _flow(pg, "data")
+    pg.locator(".sw-line-per [data-tab=runs]").click()                 # every run, every column of the table
     box = pg.locator(".sw-empty-cols")
     box.wait_for()
     assert box.get_attribute("data-hidden") == "1" and "3 empty columns are hidden" in box.inner_text()

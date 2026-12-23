@@ -233,8 +233,9 @@ def img_25_sweeps_data(b, app):
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 3")
     for box in pg.locator(".sw-table-item input[type=checkbox]").all()[:2]:
         box.check()
-    pg.locator(".sw-center-tabs button", has_text="Parallel plot").click()
+    pg.locator(".sw-line-per [data-tab=runs]").click()
     pg.wait_for_selector(".pp canvas"); pg.locator(".pp-axis-name", has_text="_source").first.click()
+    pg.locator(".sw-axis-menu button", has_text="Colour the lines by this").click(); pg.keyboard.press("Escape")
     pg.wait_for_selector(".sw-merge-preview"); pg.wait_for_timeout(600)
     shot(pg, "25_sweeps_data"); ctx.close()
 
@@ -256,7 +257,7 @@ def img_26_sweeps_split(b, app):
     pg.locator(".sw-step-btn[data-step='results']").click()
     bar = pg.locator(".sw-split-bar"); bar.wait_for()
     bar.locator(".sw-pill").nth(2).click()
-    bar.locator(".linklike", has_text="Best set per value").click()
+    bar.locator(".linklike", has_text="Best combination per value").click()
     pg.wait_for_selector(".sw-split-table tbody tr"); pg.wait_for_timeout(800)
     shot(pg, "26_sweeps_split"); ctx.close()
 
@@ -1016,9 +1017,9 @@ def _ex_ready(pg, ex):
             pg.wait_for_timeout(1500)
             pg.wait_for_function("window.__sv.state().busy === 0 && !document.querySelector('.job')", timeout=120000)
             # its result a study's chart (the smart sweep), or its table of runs - then the table's parallel plot
-            pg.wait_for_function("document.querySelector(\"[data-shot='study'][data-settled='1']\") || document.querySelector('.sw-raw tbody tr')", timeout=180000)
+            pg.wait_for_function("document.querySelector(\"[data-shot='study'][data-settled='1']\") || document.querySelector('.sw-raw tbody tr, .sw-sets-table tbody tr')", timeout=180000)
             if not pg.locator("[data-shot='study']").count():
-                pg.locator(".sw-center-tabs [role=tab]").nth(1).click()
+                pg.locator(".sw-step-btn[data-flow=data]").click()
                 pg.wait_for_selector(".pp canvas", timeout=60000); pg.wait_for_function("window.__svSweeps.idle()", timeout=60000)
         else:
             pg.wait_for_selector("[data-shot][data-settled='1']", timeout=120000)
@@ -1029,7 +1030,7 @@ def _ex_ready(pg, ex):
             pg.wait_for_function("document.querySelector('iframe.sw-decision')?.contentDocument?.querySelector('#props .prop')", timeout=120000)
     elif ex.get("open") == "summary":                  # FL1: the folder summed up, a row per recording in Sweeps
         pg.wait_for_selector(".sw-raw tbody tr:nth-child(10)", timeout=120000)
-        pg.locator(".sw-center-tabs [role=tab]").nth(1).click()                     # its parallel plot: a line per recording
+        # its parallel plot is over the table: a line per recording
         pg.wait_for_selector(".pp canvas", timeout=60000); pg.wait_for_function("window.__svSweeps.idle()", timeout=60000)
     else:
         pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length || (p.objects || []).length))", timeout=60000)

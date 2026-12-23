@@ -11,7 +11,8 @@ import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { useSweeps } from "../../sweeps/state";
 import { useCommands } from "../../sweeps/commands";
 import { restText, setRest, wholeCommand } from "../../sweeps/program";
-import { numberColumns, planColumns, runWhere, setSource, setSources } from "../../sweeps/setup";
+import { runWhere, setSource, setSources } from "../../sweeps/setup";
+import { newOutputs } from "../../sweeps/tried";
 import { editBy, useCheck } from "../../sweeps/useHelp";
 import { fixCheck } from "../../sweeps/fixCheck";
 import type { View } from "../../sweeps/roundTable";
@@ -20,7 +21,7 @@ import { Field } from "./Field";
 import { FieldHelp, ReadLine } from "./FieldHelp";
 import { CommandField } from "./CommandField";
 import { CommandTools } from "./CommandTools";
-import type { CommandPreview as Preview, Study, TryRun } from "../../sweeps/studyTypes";
+import type { CommandPreview as Preview, TryRun } from "../../sweeps/studyTypes";
 
 type Part = Preview["runs"][number]["parts"][number];
 /** the built-in placeholders with words of their own (suPart_<name>) */
@@ -134,12 +135,6 @@ export function SourceCell({ name, all, found }: { name: string; all: string[]; 
   );
 }
 
-/** D6: the columns a tried run wrote that the study does not know: numbers, not the run's own number. */
-function newOutputs(r: TryRun, study: Study): { name: string; value: string }[] {
-  const known = new Set([...planColumns(study).map((c) => c.name.toLowerCase()), ...numberColumns(study), "run", "run_id"]);
-  return r.columns.map((name, i) => ({ name, value: r.sample[0]?.[i] ?? "" })).filter((c) => !known.has(c.name.toLowerCase()) && c.value.trim() !== "" && Number.isFinite(Number(c.value)));
-}
-
 /** SM-E4: what the tried run did - how it ended, the outputs it wrote that the study does not have yet (*Add them*), and,
  *  folded, what it printed and the rows the app read. */
 export function TryAnswer({ r, onClose }: { r: TryRun; onClose: () => void }) {
@@ -155,9 +150,8 @@ export function TryAnswer({ r, onClose }: { r: TryRun; onClose: () => void }) {
       <div className="su-tried-head"><p className={ok ? "su-tried-ok" : "sw-error"}><b>{ok ? t("suTryOk", { s }) : r.timed_out ? t("suTryTime", { l: String(r.limit_s) }) : r.exit_code === 127 ? t("suTryStart") : t("suTryFail", { c: String(r.exit_code), s })}</b></p>
         <button className="iconbtn sm su-tried-close" title={t("rxClose")} aria-label={t("rxClose")} onClick={onClose}><Icon.X width={12} height={12} /></button></div>
       {!!wrote.length && <p className="su-tried-new" data-n={wrote.length}>{t("rxWrote", { list: wrote.map((c) => `\u2068${c.name} ${c.value}\u2069`).join(", ") })}{" "}
-        <button className="btn outline sm su-tried-add" title={t("rxAddThemTip")} onClick={() => { void add(); }}>{t("rxAddThem")}</button></p>}
-      {!wrote.length && added && <p className="su-tried-added">{t("rxAdded", { list: `\u2068${added}\u2069` })}{" "}
-        <button className="btn outline sm su-tried-goal" onClick={() => goFlow("columns")}>{t("rxSetGoal")}</button></p>}
+        <button className="btn primary sm su-tried-add" title={t("rxAddThemTip")} onClick={() => { void add(); }}>{t("rxAddThem")}</button></p>}
+      {!wrote.length && added && <p className="su-tried-added">{t("rxAdded", { list: `\u2068${added}\u2069` })}</p>}
       {!r.matched && <p className="sw-error su-tried-none">{t("suTryNone", { p: `\u2068${r.pattern}\u2069`, d: `\u2068${r.results_dir}\u2069` })}</p>}
       {!!r.missing_outputs.length && <p className="sw-error su-tried-noout">{t("suTryNoOut", { list: r.missing_outputs.join(", "), cols: r.columns.join(", ") })}</p>}
       <details open={!ok || !r.matched}><summary className="card-meta">{r.matched ? t("suTryRead", { f: String(r.matched), r: String(r.rows) }) : t("suTryOut")}</summary>
