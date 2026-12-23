@@ -8,7 +8,7 @@ import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { copyText } from "../../errorReport";
 import { notify } from "../../sweeps/notify";
-import { inFolder, useCommands } from "../../sweeps/commands";
+import { useCommands } from "../../sweeps/commands";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { inProgram, perRound, programSub, resultsChoice, resultsRead, resultsTold, setResults, setResultsChoice, type ResultsChoice } from "../../sweeps/setup";
 import { programFolder } from "../../sweeps/program";
@@ -16,6 +16,11 @@ import { Field } from "./Field";
 import { FieldHelp } from "./FieldHelp";
 
 const iso = (s: string): string => `\u2068${s}\u2069`;      // a path inside a sentence: it must not flip the sentence
+
+const norm = (p: string): string => p.replace(/\\/g, "/").replace(/\/+$/, "");
+const under = (p: string, dir: string): boolean => !!dir && norm(p).startsWith(`${norm(dir)}/`);
+/** A folder by the last name of the one it is in: `bin/stat/round_1` (the whole path is under the pointer). */
+const shortFolder = (p: string, dir: string): string | null => (under(p, dir) ? p.slice(norm(dir).lastIndexOf("/") + 1) : null);
 
 /** Where the results go. */
 export function ResultsRow({ k }: { k: number }) {
@@ -38,7 +43,9 @@ export function ResultsRow({ k }: { k: number }) {
     setTyped(c === "other");
     if (c !== "other") editStudy((x) => setResultsChoice(x, c, sub.sub));
   };
-  const where = f?.saved && f.results_dir ? f.results_dir : "";
+  // not saved yet: the study's own folder is not known, the program's is
+  const where = f?.results_dir && (f.saved || under(f.results_dir, f.program_dir)) ? f.results_dir : "";
+  const short = !f || !where ? "" : shortFolder(where, f.program_dir) ?? shortFolder(where, f.study_dir) ?? where;
   // what emptying deletes: always under the pointer; a line of its own when there is something to delete, or it may not be
   const say = clean === "never" ? t("suCleanTip_never") : f?.saved && f.clean ? (f.clean.allowed ? t("foCleanSay", { p: iso(r.pattern || "*.csv"), n: fmtInt(f.clean.files, lang) }) : f.clean.reason)
     : t("foCleanStatic", { p: iso(r.pattern || "*.csv") });
@@ -48,8 +55,8 @@ export function ResultsRow({ k }: { k: number }) {
       <div className="rn-value">
         {/* the folder as the server resolves it for the round the button runs - said before anything runs */}
         {where ? <p className="card-meta fo-resolved" data-round={f?.round}><code dir="ltr"
-          title={f && f.results_arg !== where ? `${where}\n${t("foArg")} ${f.results_arg}` : where}><bdi>{where}</bdi></code> <span dir="ltr">{r.pattern ?? "*.csv"}</span></p>
-          : !f?.error && <p className="card-meta fo-resolved" data-round={k}>{t("foResolvedUnsaved", { k, p: iso(inFolder(r.dir ?? resultsRead(study), "")) })}</p>}
+          title={f && f.results_arg !== where ? `${where}\n${t("foArg")} ${f.results_arg}` : where}><bdi>{short}</bdi></code> <span dir="ltr">{r.pattern ?? "*.csv"}</span></p>
+          : !f?.error && <p className="card-meta fo-resolved" data-round={k}>{f?.results_dir && t("rxBeside", { p: iso(under(f.results_dir, f.study_dir) ? f.results_dir.slice(norm(f.study_dir).length + 1) : f.results_dir) })}</p>}
         {/* E1: the folder is another study's, or holds files nobody marked: left as it is, and said */}
         {f?.moved?.map((m) => <p key={m.what} className="card-meta fo-moved" role="note" data-what={m.what}>
           {t(m.by ? "foTakenBy" : "foTakenFiles", { p: iso(m.path), by: iso(m.by), to: iso(m.to) })}</p>)}

@@ -186,6 +186,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
     },
     templatesOpen: false,
     pasteOpen: false,
+    tryAsked: false,
     exportOpen: false,
     leftHidden: getPrefValue<boolean>("sv3.swLeftHidden") === true,
     goalMore: false,

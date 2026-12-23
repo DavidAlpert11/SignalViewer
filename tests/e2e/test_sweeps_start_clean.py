@@ -22,11 +22,12 @@ def test_a_brace_offers_what_can_be_put_in_and_ready_commands_are_in_sight(pg):
     _flow(pg, "next")
     assert "Program.exe -o {{results_dir}}" in pg.locator(".su-ready-cmd[data-preset=pairs]").inner_text()   # nothing to remember
     pg.locator(".su-ready-cmd[data-preset=pairs]").click()
-    pg.wait_for_function(f"{CMD}.startsWith('-o {{{{results_dir}}}} -per')")
     pg.wait_for_selector(".su-ready", state="detached")
     # the program's own field is selected: typing replaces it
     pg.wait_for_function("(() => { const e = document.querySelector('.sw-run .su-program'); return document.activeElement === e && e.value === 'Program.exe' && e.selectionEnd === 11 })()")
     _field(pg, ".sw-run .su-program", "My.exe")
+    pg.locator(".rn-edit").click()                                           # given: one line, until it is edited
+    pg.wait_for_function(f"{CMD}.startsWith('-o {{{{results_dir}}}} -per')")
     box = pg.locator(".sw-run .su-command")
     box.fill("")
     box.press_sequentially("-o {")

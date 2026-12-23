@@ -337,7 +337,10 @@ def taken_sets(s: studies.Study, names: Sequence[str]) -> Set[Tuple]:
     # value of an input no longer varied (`only`) is not a set of the study
     fill = {t.id: table_fill(t) for t in s.tables}
     only = {t.id: table_only(t) for t in s.tables}
+    out_of = studies.round_choice(s, "left_out")            # B7: a round left out gave nothing - its sets can be run
     for r in s.history:
+        if r.round in out_of:
+            continue
         for p in r.proposals:
             m = own.get(p.table, {})
             if any(p.values.get(m.get(c, c)) is not None and _k(p.values[m.get(c, c)]) != _k(v) for c, v in only.get(p.table, {}).items()):

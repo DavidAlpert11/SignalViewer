@@ -44,7 +44,7 @@ export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: Vie
   const { p, error, hasCmd } = useCommands(!say, k, { view, run: n, tag });
   const caret = useRef<[number, number] | null>(null);
   const typed = restText(study), where = runWhere(study);
-  const [wanted, setWanted] = useState(!typed);
+  const [wanted, setWanted] = useState(false);
   const editing = wanted || !typed;                    // nothing after the program yet: the field is what is needed
   const run = p?.runs[0];
   const copy = async (text: string) => { if (await copyText(text)) notify(t("suCmdCopied")); };
@@ -140,15 +140,16 @@ export function TryAnswer({ r, onClose }: { r: TryRun; onClose: () => void }) {
   const ok = r.exit_code === 0;
   const s = String(r.seconds);
   const wrote = study && r.rows ? newOutputs(r, study) : [];
-  const add = async () => {
-    if (await editBy(wrote.map((c) => ({ do: "add", name: c.name, role: "output" })))) notify(t("rxAdded", { list: wrote.map((c) => c.name).join(", ") }), "info", 8000);
-  };
+  const [added, setAdded] = useState("");
+  const add = async () => { if (await editBy(wrote.map((c) => ({ do: "add", name: c.name, role: "output" })))) setAdded(wrote.map((c) => c.name).join(", ")); };
   return (
     <div className="su-tried" data-exit={r.exit_code} data-rows={r.rows} role="status">
       <div className="su-tried-head"><p className={ok ? "su-tried-ok" : "sw-error"}><b>{ok ? t("suTryOk", { s }) : r.timed_out ? t("suTryTime", { l: String(r.limit_s) }) : r.exit_code === 127 ? t("suTryStart") : t("suTryFail", { c: String(r.exit_code), s })}</b></p>
         <button className="iconbtn sm su-tried-close" title={t("rxClose")} aria-label={t("rxClose")} onClick={onClose}><Icon.X width={12} height={12} /></button></div>
       {!!wrote.length && <p className="su-tried-new" data-n={wrote.length}>{t("rxWrote", { list: wrote.map((c) => `\u2068${c.name} ${c.value}\u2069`).join(", ") })}{" "}
         <button className="btn outline sm su-tried-add" title={t("rxAddThemTip")} onClick={() => { void add(); }}>{t("rxAddThem")}</button></p>}
+      {!wrote.length && added && <p className="su-tried-added">{t("rxAdded", { list: `\u2068${added}\u2069` })}{" "}
+        <button className="btn outline sm su-tried-goal" onClick={() => goFlow("columns")}>{t("rxSetGoal")}</button></p>}
       {!r.matched && <p className="sw-error su-tried-none">{t("suTryNone", { p: `\u2068${r.pattern}\u2069`, d: `\u2068${r.results_dir}\u2069` })}</p>}
       {!!r.missing_outputs.length && <p className="sw-error su-tried-noout">{t("suTryNoOut", { list: r.missing_outputs.join(", "), cols: r.columns.join(", ") })}</p>}
       <details open={!ok || !r.matched}><summary className="card-meta">{r.matched ? t("suTryRead", { f: String(r.matched), r: String(r.rows) }) : t("suTryOut")}</summary>

@@ -93,6 +93,8 @@ def _command(pg, whole):
         _field(pg, ".sw-run .su-program", "")
         pg.wait_for_function("document.querySelector('.sw-run .su-program').value === ''")
     _field(pg, ".sw-run .su-command", whole)
+    pg.wait_for_function("(window.__svStudy.state().study.launcher?.submit ?? []).length > 0")
+    _folds(pg)                                                               # once given, it closes to the real line
 
 
 def _next_round(pg, view="next"):
