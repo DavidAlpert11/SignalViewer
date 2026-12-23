@@ -1,15 +1,14 @@
-/* C7: the study's navigator (plan §4.3 / §4.6 A, mock-up sweeps.html) - the Data step's left column (PLAN 2026-11-16
-   §7a: only there - the problem and its layers of runs): *Send runs* (SF1: what varies, the
-   scenarios, how to run - ✓ each); Tables - every table open in the area (a click shows its data), a table's merged parts,
+/* C7: the study's navigator (plan §4.3 / §4.6 A, mock-up sweeps.html) - the Data step's left column: Tables - every table open in the area (a click shows its data), a table's merged parts,
    and the study file's tables (from /api/sweeps/study/tables, polled with the loop: EV0f - one table per system, its
-   rounds in a `round` column, *new* marked); Add table, Merge, and *Remove from the study* (with Undo). */
+   rounds in a `round` column, *new* marked); Add table, Merge, and *Remove from the study* (with Undo); under them what
+   Data gives it (`children`: the groups, what is shown now). */
 import { useEffect, useState } from "react";
 import { pickPath, useApp } from "../../store";
 import { useT } from "../../i18n";
 import { Icon } from "../../icons";
 import { recipeFiles, savedOf, useSweeps, type Study } from "../../sweeps/state";
 import { setupDone } from "../../sweeps/setup";
-import { markSeen, setupFromOpenTable, showStudyTable } from "../../sweeps/studyStore";
+import { markSeen, showStudyTable } from "../../sweeps/studyStore";
 import { studyApi, type StudyTables } from "../../sweeps/studyApi";
 import { TABLE_EXTS } from "../../sweeps/studyFile";
 import { notifyError } from "../../sweeps/notify";
@@ -36,10 +35,6 @@ export default function Navigator({ children }: { children?: React.ReactNode }) 
   const done = common.open && common.study ? setupDone(common.study, !!common.guess) : null;
   const tableOn = part !== "setup" && part !== "about";
   const show = (p: "setup" | "about") => useSweeps.setState({ part: p });
-  const openSetup = async () => {
-    if (common.open) { show("setup"); return; }
-    try { if (await setupFromOpenTable()) show("setup"); } catch (e) { notifyError(e); }
-  };
   // the study file's tables: each matched to the open table read from one of its files (its rounds shown under
   // it), the others listed on their own
   const byTab = new Map<number, FileTable>();
@@ -52,13 +47,12 @@ export default function Navigator({ children }: { children?: React.ReactNode }) 
   return (
     <aside className="side sw-nav" aria-label={t("nvTitle")}>
       <div className="sw-nav-tree">
-        {/* FR5: recordings are not sent anywhere - a table of them has no Send runs */}
-        {/* a study's own editor is the Columns step, before any round and after it: no second way to it here */}
-        {study && !study.recordings && (common.demo || !ownTable(common.study, study)) && <>
+        {/* the study's definition while a table that is not its own is open (the Columns step is then that table's) */}
+        {study && common.open && (common.demo || !ownTable(common.study, study)) && <>
           <div className="sw-nav-sec"><span className="eyebrow">{t("suTitle")}</span>
             {done && <span className={`sw-nav-done${done.every(Boolean) ? " ok" : ""}`}>✓ {done.filter(Boolean).length}/3</span>}</div>
           <button className={`sw-nav-item${part === "setup" ? " on" : ""}`} data-nav="setup" aria-current={part === "setup" ? "true" : undefined}
-            onClick={() => { void openSetup(); }}>
+            onClick={() => show("setup")}>
             <Icon.Settings width={14} height={14} /><span className="sw-ellipsis">{t("nvSetupItem")}</span>
           </button>
         </>}
