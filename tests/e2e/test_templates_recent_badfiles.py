@@ -35,7 +35,7 @@ def test_top_bar_templates_menu(pg):
     # RW-1.2: no Templates ▾ in the top bar (it only saved; a user looked there to open) - a new collection is the
     # library's New ▾, saving a tab its right-click, and Ctrl+K has both
     assert pg.locator(".area-tools [aria-label='Templates']").count() == 0
-    pg.locator(".tpl-lib .btn.primary", has_text="New").click()
+    pg.locator(".tpl-lib .tpl-side-top .btn", has_text="New").click()
     menu_item(pg, "A collection of templates")
     pg.wait_for_selector(".tpl-editor select[aria-label='Include a template']")
 

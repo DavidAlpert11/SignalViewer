@@ -801,6 +801,8 @@ table.preview th.time { color: var(--amber); }
 .notices-in { position: absolute; inset-inline-end: var(--sp-4); bottom: var(--sp-2); width: min(380px, calc(100% - 2 * var(--sp-4)));
   max-height: min(60vh, 520px); display: flex; flex-direction: column; justify-content: flex-end; gap: var(--sp-2); pointer-events: none; }
 .notices-in > * { pointer-events: auto; }
+/* over the plots the dock stands clear of the bottom plot's time axis (UR8: a message covered its numbers) */
+.stage:has(> .grid) .notices-in { bottom: calc(var(--sp-2) + 36px); }
 /* Q123: when the file on the row was saved; amber (a button) when a newer version is on the disk */
 .run-ftime { flex: none; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--faint); padding: 0 2px; }
 button.run-ftime.newer { font: inherit; font-size: var(--fs-xs); color: var(--amber); background: var(--amber-soft); border: 1px solid var(--amber);
