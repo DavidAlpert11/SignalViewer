@@ -197,7 +197,6 @@ export const en = {
   "how_sweep-best_s": "Sweeps ▸ Results: its first line, with all its values. Results opens by itself when a round ends. No star? Set a goal in Columns and goal (Optimize), or look at Why? - runs that did not come back.",
   "how_sweep-next-runs": "Export the runs about to be sent, or change them in Excel",
   "how_sweep-next-runs_s": "Sweeps ▸ Run ▸ Export the runs: a CSV with each run's number, values and whole command. Change it in Excel, then Import….",
-  // check: strip
   "how_sweep-table": "Add a table of older results to a study",
   "how_sweep-table_s": "Sweeps ▸ Data ▸ + Table. Join: counted with your rounds. Only compare: stands apart. The study stays open and the file does not change.",
   "how_sweep-failed": "Some runs did not come back: what now?",

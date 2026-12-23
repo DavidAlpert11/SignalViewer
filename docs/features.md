@@ -826,7 +826,7 @@ How to use it: the [user guide](GUIDE.md#13-sweeps-many-runs-and-which-combinati
 
 - **Columns and goal · Run · Data · Results.** A table opened alone has no *Run* until *Run more from the app…*, and opens on its data. A table of recordings: *Data · Measures and limits · Results*. The step bar says where the study stands.
 - **Columns and goal**: a row per column, the same screen in every round - its role (*Parameter*, *Option (compare)*, *Output*, *Scenario*, *Working assumption*, *Monte Carlo seed*, *Identifier*, *Not used*), the values to run, *At least* / *At most*, *Optimize*, *Weight*, *File*. Typed as in a spreadsheet or pasted from Excel; values as `20 to 80 step 5`, `1:1:15, 18` or a list, with what was understood shown while you type; *Alt+↑* / *Alt+↓* move a row. Linked parameters, conditions on the inputs, design choices, Monte Carlo. The screen counts the runs the values make.
-- **A "?" beside the main fields**: what to write, an example made of your own columns and program, the common mistake, *Put it in*.
+- **A "?" beside the main fields**: what to write, the common mistake, *Put it in*. The example of a field stands beside it while you type, made of your own columns and program, to put in or copy.
 - **The goal**: limits on results, one or more to optimize, *Judge each combination by* the worst case (default), the mean, the median, 90 % of the scenarios or the best case; conditions in some scenarios only, an expression, *Robust to* a parameter; several goals side by side in a table.
 - **Weights**: several results to optimize become one score, scaled once so the rounds stay comparable; it ranks and leads the next rounds, and the Pareto front is a view ([how](launcher.md#several-outputs-with-weights)).
 - **New columns and corrections** (a table): a formula per run (`range_m / payload_kg`, `if(wind > 8, "high", "low")`, `bins`, `rank`, `wrap180` …), a value per combination, unit transforms, keep runs where a condition holds, one cell corrected. The file never changes.
@@ -843,13 +843,14 @@ How to use it: the [user guide](GUIDE.md#13-sweeps-many-runs-and-which-combinati
 - **Where it runs**: this PC (one at a time or in parallel, a time limit, retries, a work folder per run), a wrapper that gets the whole round, or a farm's launcher with a queue check and a cancel command. A round always ends, and says why.
 - **Runs that did not come back** are said with their number, values and reason; there is no best until all came back or *Go on without them*. A round whose rows do not match its runs is not counted, with an example, *Count by number* and *Leave out*. A crash never replaces a result.
 - **Monte Carlo**: the same seeds for every set, one run per seed or drawn by your program, judged by the mean, the median, p90 or the worst sample; Results says whether the best is better than the runner-up with 95 % confidence, and *More samples for the leaders* runs only what can still decide it ([more](common-gains.md#monte-carlo)).
+- **A chosen few again with a recording** along the simulation (`study-record`): apart from the rounds, with whether the result came out as before and where each recording is ([how](launcher.md#run-the-interesting-ones-again-with-a-recording)).
 - **One table of all rounds** (`next/collected_<table>.csv`), its columns those of now; made by the app, your wrapper or your merge program; *Merge now* takes what has come back while a round still runs.
 
 ### Looking and deciding
 
 - **Data**: one parallel plot, a line per combination or per run, the best thick with a star, and the table of the same lines under it. Drag on an axis to filter, *Keep*, *Exclude*, groups that follow new results, colours by round, group or value, zoom, *Fit to width*. Filtering here does not change the ranking.
 
-<!-- check: strip -->
+<!-- layout -->
 
 - **What is computed**: a strip over Data and Results with a tick per round or table, *Only this*, *Count all*; from 7 rounds one field (`1-5, 9, 10`, `not 3`); a sentence says it in words. *Details*: a row per round, and how several tables go together. *Show* in the plot looks at a round without changing a number.
 - **A table from outside** in the middle of a study: *Join* (counted as older than round 1) or *Only compare*; its columns, units and the runs both have are checked first, and double rows are said.

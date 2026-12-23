@@ -820,11 +820,14 @@ number). Results opens when the round ends, and its button, *Plan round 2*, goes
 
 **Columns, typed as in a spreadsheet.** The table ends with an empty row: a name, Enter, its values, Enter, the next name.
 Lines copied from Excel can be pasted there, all at once. *Alt+↑* / *Alt+↓* move a row; the program gets the inputs in this
-order. A "?" beside a heading says what goes there, with an example made of your own columns, and the common mistake.
+order. While the cursor is in a field its example stands beside it, made of your own numbers, to put in or to copy; the "?" says
+what goes there and the common mistake.
 Columns can be added, renamed, removed or changed in any round ([what happens to the earlier
 rounds](launcher.md#changing-the-goal-or-the-columns-in-the-middle-of-a-study)).
 
 ### Where is the best?
+
+<!-- layout -->
 
 The first line of **Results**: the star, the chosen values, the goal and how far it is from each limit. *Show in Data*
 brings its line forward in the plot. The same star is on *Run* and on *Data*; a click on it leads to Results.
@@ -836,12 +839,14 @@ brings its line forward in the plot. The same star is on *Run* and on *Data*; a 
   trade-off is in *Charts*.
 - **No star?** There is no goal yet, nothing holds, or some runs did not come back (below).
 
-<!-- check: strip -->
+<!-- layout -->
 
 *How sure* opens beside the best: how many of its neighbours hold too, and how much is left to the closest limit. **Page for the boss** is
 one page to print or save: the question, the answer, how sure it is, the first ten and your conclusion.
 
 ### Where is the parallel plot?
+
+<!-- layout -->
 
 In **Data**, nowhere else: *One line per combination* or *One line per run*; the best is the thick line with the star. The
 table under it holds the same lines.
@@ -870,7 +875,7 @@ a columns file or a saved command - and says first what goes, comes and changes.
 
 Each step exports what is in front of you:
 
-<!-- check: strip -->
+<!-- layout -->
 
 - **The next runs:** *Run ▸ Export the runs* - a CSV with each run's number, values and whole command. Change it in Excel and
   *Import…* it back.
@@ -880,11 +885,11 @@ Each step exports what is in front of you:
 
 ### What is computed: rounds and tables
 
-<!-- check: strip -->
+<!-- layout -->
 
 With two rounds or more (or two tables) a strip stands on top of Data and Results, a chip for each: `Round 2 · 22 runs · best 10.7`.
 The tick on a chip says whether it is **counted**. The plot, the numbers and the star follow, and the sentence under it says it in
-words: "Computed on rounds 2 and 3. 44 of 44 runs came back." *Only this* (in the chip's menu) leaves one; *Count all* takes all back.
+words: "Computed on rounds 2 and 3. 44 of 44 runs came back." *Only this* on a chip leaves one; *Count all* takes all back.
 
 - **Many rounds** (7 or more): one field instead of chips, already filled: `1-5, 9, 10`. Type what you want counted; `1:2:9`, `all`,
   `not 3` and `1-9 not 3` work too. *Last* and *Last 5* choose for you.
@@ -894,9 +899,9 @@ words: "Computed on rounds 2 and 3. 44 of 44 runs came back." *Only this* (in th
 
 ### How do I add a table?
 
-<!-- check: strip -->
+<!-- layout -->
 
-*+ Table* on the strip, from a file or from recordings. The study stays open and the file is never changed. In a study with rounds
+*+ Table* on the strip, and choose the file. The study stays open and the file is never changed. In a study with rounds
 a card asks one thing:
 
 - **Join** - more results of the same program and version. Counted with the rounds, as older than round 1.
@@ -916,6 +921,8 @@ compared with each other, as one table, or side by side on key columns.
 number, values and reason. Fix the program and run them again, or press **Go on without them**: the star returns and the count stays
 beside it. When the rows that came back do not match the runs that were sent, none is counted and an example is shown; you choose *Count
 by number* or *Leave out*. A failed run never replaces a result of an earlier round.
+
+When the program itself changed between two rounds the app says so and offers not to count the earlier ones.
 
 ### Opening something else does not lose your study
 

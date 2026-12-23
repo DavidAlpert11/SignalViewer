@@ -564,6 +564,7 @@ signalviewer-cli study-rounds tune.svstudy.json --count 1-5,9 --out all.csv    #
 signalviewer-cli study-rounds tune.svstudy.json --go-on-without 2              # go on without round 2's runs that did not come back
 signalviewer-cli study-add-table tune.svstudy.json old.csv --as join --dry-run # a table from outside: what would join, nothing changed
 signalviewer-cli study-add-table tune.svstudy.json old.csv --as compare        # beside the rounds, never in the best
+signalviewer-cli study-record tune.svstudy.json --top 2 --record-value "../model/config.xml:record=1" --yes  # the best 2 again, with a recording
 signalviewer-cli study-setup save tune.svstudy.json tuning        # its columns, goal and run; study-new other.svstudy.json --setup tuning
 signalviewer-cli study-report tune.svstudy.json --out report.html
 signalviewer-cli study-stop tune.svstudy.json --now               # a loop of the app or of another terminal
@@ -581,6 +582,11 @@ table) has the page's `computed_on` and `warnings`.
 (`--match miss_m=miss`, `--unit miss=same`), an input the file lacks (`--value distance=1500`, or `?`) - is listed with the flags that answer it,
 nothing is changed, exit 2. `--double-rows both|new|old` says what to do with a combination another joined table has with other results. A
 round whose rows did not match its runs: `study-rounds --by-number K` or `--leave-out K`.
+
+`study-record` runs a chosen few combinations again with a recording along the simulation: `--top N`, `--sets A=1,B=2`, `--runs NUMBER`; `--scenarios worst|all|A=1;A=2`.
+It is no round and enters no table. What makes the program record is said once and kept in the study (`--record-value [FILE:]NAME=VALUE` or `--record-words=-record`), and
+`--written-to FOLDER/NAME` when it is not written in the run's own folder. With nothing chosen it lists the recordings there are. More than 20 runs need `--many`
+([more](launcher.md#run-the-interesting-ones-again-with-a-recording)).
 
  `study-next` proposes the round as the study says (its strategy).
 

@@ -159,8 +159,6 @@ columns of now, in your order, so a script finds them by name after any round. E
 
 ## Many rounds, and tables from outside
 
-<!-- check: strip -->
-
 Which rounds are counted is chosen on the strip over Data and Results ([the guide](GUIDE.md#what-is-computed-rounds-and-tables)). A round that ended is counted by itself. *Details ▾* there has
 each round's *Merge now*, *Re-run failed* and log. A table of older results joins with *+ Table* ([how](GUIDE.md#how-do-i-add-a-table)). On the command line: `study-rounds --count 1-5,9` and `study-add-table`.
 
@@ -266,10 +264,22 @@ The results are merged once, when the round has ended. With no time limit and no
 **HPC Pack** (not verified): `tools/hpc/run_one.ps1` is one task of a parametric sweep, `tools/hpc/submit_round.ps1` submits a round of them.
 **Without a farm:** `tools/launcher_mock.py` plays one; `--fail-rate 0.1` fails some runs on purpose.
 
+<!-- layout: the button comes with the leaner Results (T1) -->
+
 ## Run the interesting ones again, with a recording
 
-Most runs write one row. To look inside a few: let your program write its time series when asked, for example `"record": "{{round_dir}}/record/{{run_id}}.csv"` in the parameters file, and its path into the row it writes. Tick those runs in *Results* and
-run them again; then tick their rows in the table under the plot in *Data* and *Open n in Recordings*.
+Most runs write one row. To see what happens inside a few of them, run those again with a recording along the simulation. It is not a round and enters no table:
+
+```bash
+signalviewer-cli study-record tune.svstudy.json --top 2 --record-value "../model/config.xml:record=1" --yes
+signalviewer-cli study-record tune.svstudy.json --sets azimuth=60,distance=2000 --scenarios all --yes
+signalviewer-cli study-record tune.svstudy.json                    # the recordings there are, and their files
+```
+
+Say once what makes your program record: a value it reads (`--record-value`, sent beside the inputs) or words added to the command (`--record-words=-record`). It is kept in the study. Each run gets a folder of its own (`stat/<study>/recorded_1/run_1`) and runs in its
+worst scenario unless you say otherwise. When the program writes the recording elsewhere, say where: `--written-to "../logs/flight_{{run_index}}.bin"`.
+
+The answer says for each one whether the result came out as before - when not, the program does not repeat itself, or it changed - and where its files are. Open them in *Recordings*.
 
 ## Try it with an example
 
