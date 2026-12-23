@@ -55,13 +55,13 @@ where to run next and finds the full grid's optimum with about 64 times fewer ru
 **an envelope run round after round** - the guide has two steps (*Run round 1*, *Run until a stop condition*). Your
 program is played by `examples/run_envelope/pid_run.py`: it reads one run's JSON and writes `statistics_<n>.csv`
 (`Kp,Ki,Kd,wind,overshoot,settling_time,motor_sat,energy,phase_margin,run_id` - any file name; each row finds its run by
-`run_id`). *Columns and goal* holds the envelope as typed (`Kd: 1:1:15, 18`, `Kp: 1, 2`, `Ki: 1:0.01:5`, three winds: 12,832 sets,
-38,496 runs) and what is asked of the outputs: `overshoot < 5`, `phase_margin > 45` and the least `energy`. Round 1 takes 20 sets spread over the
-envelope (60 runs, three at a time), merged and checked (*Next runs ▸ This round's runs*); the next five are bred by the
+`run_id`). *Columns and goal* holds the values as typed (`Kd: 1:1:15, 18`, `Kp: 1, 2`, `Ki: 1:0.01:5`, three winds: 12,832 sets,
+38,496 runs) and what is asked of the outputs: `overshoot < 5`, `phase_margin > 45` and the least `energy`. Round 1 takes 20 sets spread over
+them (60 runs, three at a time), read and checked (*Run ▸ This round*); the next five are made by the
 genetic algorithm. It opens from a copy of its own (`~/.signalviewer/examples_work/run_envelope`), where its rounds are
 written. Beside it: `pid_wrapper.svstudy.json` (the wrapper gets the whole round - `sweep_wrapper.py --envelope` - and
 your optimizer chooses the next: `my_optimizer.py`, or `optuna_optimizer.py` with Optuna installed), `merge_example.py`
-(a merge program of your own). *Run from the app ▸ From a template ▾* starts a new study from either.
+(a merge program of your own). *From a template ▾* on Sweeps' start screen starts a new study from either.
 
 ## Try it on your own data
 

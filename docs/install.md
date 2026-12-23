@@ -284,7 +284,7 @@ them, without importing anything on each account.
     ```
     lab/
       templates/        the lab's templates (.json, as Templates ▸ Export… writes them)
-      study_templates/  the lab's Sweeps studies (.svstudy.json, as File ▾ ▸ Save the study as a template writes them)
+      study_templates/  the lab's Sweeps studies (.svstudy.json, as Save ▾ ▸ A template writes them)
       structures/       message structures (.svmsg.json) and decoding templates (.svdecode.json)
       examples/         the lab's own data files - the course's examples, homework files
       updates/          the release's files for new versions (offered as the updates folder, see Updates)
@@ -305,7 +305,7 @@ What the students see:
 - The lab's templates are in the template library with the built-in ones, read-only: a student opens them and can
   make a copy of their own, but cannot change or delete the lab's (the app never writes into the lab folder). A
   student's own template of the same name (file) is used instead of the lab's.
-- The lab's study templates are in Sweeps ▸ *From a template ▾*, marked *(lab)*; the lab's structures and decoding
+- The lab's study templates are in Sweeps ▸ *From a template…*, under *The lab's*; the lab's structures and decoding
   templates are in the Messages panel's library, marked *lab* (a decoding template is offered for every file that has
   its signals); the lab's `examples/` folder is **Lab files** in the Open dialog's places. All read-only.
 - The lab's settings are the defaults: whatever a student changes is theirs and wins. Settings ▸ *Lab folder* (at

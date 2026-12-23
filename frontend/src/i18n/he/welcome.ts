@@ -30,7 +30,7 @@ export const he: typeof en = {
   exampleFolderOfFlights: "תיקיית הקלטות, שורה לכל אחת",
   exampleFolderOfFlightsDesc: "עשר טיסות של שני רחפנים כטבלה - מגמת רעידות אחת בולטת; ואז תיקיית מונטה-קרלו באותה דרך",
   exampleSmartSweepDemo: "מעטפת ריצה חכמה על המחשב שלכם",
-  exampleRunEnvelope: "מעטפת שרצה סבב אחרי סבב",
+  exampleRunEnvelope: "תוכנית שרצה סבב אחרי סבב",
   exampleRunEnvelopeDesc: "חוג PID ברוח בתפקיד התוכנית שלכם: המעטפת מוקלדת, exe לכל ריצה שכותב קובצי סטטיסטיקה, מאוחדים ונבדקים, והסבב הבא נוצר באלגוריתם גנטי",
   exampleSmartSweepDemoDesc: "הריצות הבאות מתכנסות להגברים הטובים בהרבה פחות ריצות מהרשת המלאה; ואחר כך אותם הגברים לשלושה רחפנים",
   exTaskFirst: "מבט ראשון",
