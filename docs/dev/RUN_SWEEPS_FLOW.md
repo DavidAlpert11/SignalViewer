@@ -204,3 +204,11 @@ They win over anything above that says otherwise. Acceptance checks: `docs/dev/r
 5. *Can I export the next runs?* On Run, beside the table: *Export the runs* (CSV: run number, values, the full command), edit it in Excel, *Import*.
 6. *Can I export the best?* On Results, beside the star: *Export ▾* - the best set, the best N (10), all that hold; CSV or Excel; each with its inputs, results, rounds, how many scenarios, and the command that runs it; *Copy the command of the best*. This changes "the only Export is in Data": Data exports what the plot shows, Results the best, Run the next runs - each exports what is in front of you.
 The people test gets these six as questions: found in at most two looks, by all three.
+
+**I. Help where one types; an example never takes the place of my work (owner, 2026-12-23).** Seen: with an unsaved study of one column, the Run screen has six *Try it* links; each opens an example *instead of* the study. It asks first, but says
+"your study stays as last saved" also when it was never saved - then nothing stays.
+1. Every field has its help in place: a grey example in the empty field, and a "?" that opens beside it, without leaving the screen: what goes here in one sentence, one example **made of my own columns and program**, the common mistake, *Put it in* (one Undo).
+2. The *Try it* links leave the Columns and Run screens. Examples are on the start screen and in Help only.
+3. Opening an example, another study or a new one never loses the one in hand: it is kept as it is, unsaved edits included and also with no file yet, and one line stays in sight: *Back to my study*. No question is needed then.
+4. Checks: half-built study without a file -> open an example, run it, *Back to my study*: every column, value and command is there, and after closing the app too. The people test: stopped at a field, the person finds what to write without leaving the screen.
+Built with step 3 (help) - point 3 first, right after SF-1, because work is lost today.
