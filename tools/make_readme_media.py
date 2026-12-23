@@ -248,7 +248,7 @@ def img_26_sweeps_split(b, app):
     pg.locator(".sw-step-btn[data-step='roles']").click()
     card = pg.locator(".sw-cond-card", has_text="scenario_payload_kg")
     card.locator("summary").click(); card.locator(".sw-split-toggle input").check()
-    pg.locator(".sw-step-btn[data-step='goals']").click()
+    pg.locator(".sw-step-btn[data-step='roles']").click()
     for col, v in (("roll_error_deg", 5), ("overshoot_pct", 15)):
         box = pg.locator(f"input[aria-label='{col} at most']"); box.fill(str(v)); box.press("Enter")
         pg.locator(f".sw-goal-table tr[data-col='{col}'] .sw-limit-met").first.wait_for()
@@ -380,7 +380,7 @@ def img_14_smart_start(b, app):
 def img_15_segment_compare(b, app):
     ctx, pg = page(b, app); open_api(pg, app, "run_012.csv", "run_013.csv", "run_014.csv")
     pg.click("[aria-label='Compare runs']")
-    pg.locator(".cmp-panel .seg.wide button", has_text="A segment").click()
+    pg.locator(".cmp-panel .seg.wide button", has_text="Segment").click()
     pg.locator(".seg-pick label:has-text('State signal') select").select_option("Gear")
     pg.wait_for_timeout(500)
     vals = pg.locator(".seg-pick label:has-text('Value') select option").all_inner_texts()
@@ -460,7 +460,7 @@ def img_23_sweeps_goal(b, app):
     pg.locator(".areas .area-btn", has_text="Sweeps").click()
     pg.locator(".sw-way[data-start=have] .sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
     pg.wait_for_selector(".sw-steps")
-    pg.locator(".sw-step-btn[data-step='goals']").click()
+    pg.locator(".sw-step-btn[data-step='roles']").click()
     for col, v in (("roll_error_deg", 5), ("overshoot_pct", 15), ("kp_roll", 0.25)):
         box = pg.locator(f"input[aria-label='{col} at most']"); box.fill(str(v)); box.press("Enter")
         pg.locator(f".sw-goal-table tr[data-col='{col}'] .sw-limit-met").first.wait_for()
@@ -791,7 +791,7 @@ def _pareto(pg):
     pg.locator(".areas .area-btn", has_text="Sweeps").click()
     pg.locator(".sw-way[data-start=have] .sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
     pg.wait_for_selector(".sw-steps")
-    pg.locator(".sw-step-btn[data-step='goals']").click(); pg.wait_for_timeout(500)
+    pg.locator(".sw-step-btn[data-step='roles']").click(); pg.wait_for_timeout(500)
     pg.locator("select[aria-label='Optimize energy_wh']").select_option("min"); pg.wait_for_timeout(700)
     pg.locator("select[aria-label='Optimize roll_error_deg']").select_option("min"); pg.wait_for_timeout(700)
     pg.locator(".sw-rankby select").select_option("pareto"); pg.wait_for_timeout(900)
