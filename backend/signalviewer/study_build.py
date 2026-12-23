@@ -1,0 +1,614 @@
+"""SF-3: what a person does in Sweeps beside running rounds, as commands (docs/dev/reviews/sf/ai.md, the parity table) -
+a study made from a command line that works, a program, a table or a set-up; its columns and goal; what is about to run;
+one run tried; which rounds count; the report; a stop asked of another program; the help beside a field.
+
+    study new     STUDY --from-command "Program.exe -o stat/round_1 -per 7 azimuth 40" [--in FOLDER] [--input wind=hold:0,5]
+    study set     STUDY --column miss=output --goal miss:min --condition "time <= 25"
+    study preview STUDY            study try STUDY --yes [--take-outputs miss,time]
+    study rounds  STUDY [--not-counted 1] [--out all.csv]        study stop STUDY [--now]
+    study setup   list | show NAME | save STUDY NAME | use STUDY NAME [--parts columns,goal,run]
+    study report  STUDY --out F.html                              study help FIELD [--study STUDY] [--column C]
+
+Nothing is decided here: each command calls the function the page's route calls (svcore/command_reader, study_edit,
+setup_file, study_advice, field_help, loop) and prints its answer.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+EXIT_OK, EXIT_ERROR = 0, 1
+CHOICES = {"not_counted": ("not_counted", True), "count": ("not_counted", False), "go_on_without": ("gone_on_without", True)}
+_LIMIT = re.compile(r"\s*([^\W\d]\w*)\s*(>=|<=)\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*")
+REPORT_WORDS = {
+    "title": "Study", "setup": "Set-up", "param": "Input", "step": "step", "constraints": "Conditions on the inputs", "tables": "Tables and goals", "table": "Table",
+    "goal": "Goal", "limits": "Limits", "over": "Judged by", "answer": "The answer", "noAnswer": "No results yet.", "holds": "{n} of {of} sets hold.", "notRun": "not run",
+    "fails": "fails", "more": "{n} more sets are not listed.", "rounds": "Rounds", "noRounds": "No rounds yet.", "round": "Round", "date": "Date", "runs": "Runs", "done": "Back"}
+
+
+class Refused(ValueError):
+    """What cannot be done, in words - with a code for a script."""
+
+    def __init__(self, text: str, code: str = ""):
+        super().__init__(text)
+        self.code = code
+
+
+def _out(a: argparse.Namespace, answer: Dict[str, Any], lines: List[str]) -> None:
+    print(json.dumps(answer, ensure_ascii=False, default=_plain) if a.json else "\n".join(lines))
+
+
+def _plain(v: Any) -> Any:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return str(v)
+
+
+def _guard(f: Callable[[argparse.Namespace], int]) -> Callable[[argparse.Namespace], int]:
+    """An error is said in one line on stderr, exit 1 - nothing on stdout, so --json stays JSON."""
+    def run(a: argparse.Namespace) -> int:
+        from svcore.launcher import LauncherError
+        from svcore.sweeps_common import StudyError
+        from .study_agents import _err
+        try:
+            return f(a)
+        except (ValueError, OSError, KeyError, LauncherError, StudyError) as e:
+            return _err(str(e.args[0]) if isinstance(e, KeyError) and e.args else str(e))
+    return run
+
+
+# ------------------------------------------------------------------ the columns and the goal (study-set, study-new)
+
+def _role_values(text: str) -> Tuple[Optional[str], Optional[str]]:
+    """`hold:0,5,10` | `output` | `20:5:80` (values alone) -> (role, values)."""
+    from svcore import study_edit as se
+    word, sep, rest = text.partition(":")
+    try:
+        return se.role_of(word), rest if sep else None
+    except se.EditError:
+        if re.search(r"\d", text):
+            return None, text
+        raise
+
+
+def edits_of(a: argparse.Namespace, d: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """study-set's column and goal flags as study_edit's edits, and each in words."""
+    from svcore import study_edit as se
+    from .study_agents import _pair
+    out: List[Dict[str, Any]] = []
+    said: List[str] = []
+    names = {c["name"] for c in se.columns(d)}
+
+    def add(text: str, **e: Any) -> None:
+        out.append(e)
+        said.append(text)
+    for item in a.rename or []:
+        old, new = _pair(item, "--rename")
+        add(f"{old} is now called {new}", do="rename", name=old, to=new)
+        names = names - {old} | {new}
+    for n in a.remove or []:
+        add(f"{n} removed", do="remove", name=n)
+        names.discard(n)
+    for item in a.column or []:
+        n, v = _pair(item, "--column")
+        role, values = _role_values(v)
+        if n not in names:
+            add(f"{n} added" + (f" ({role})" if role else ""), do="add", name=n, role=role, values=values or "")
+            names.add(n)
+            continue
+        if role:
+            add(f"{n}: {role}", do="role", name=n, role=role)
+        if values is not None:
+            add(f"{n}: values {values or 'none'}", do="values", name=n, values=values)
+    for item in a.file or []:
+        n, v = _pair(item, "--file")
+        add(f"{n}: a field of {v}" if v else f"{n}: of no file", do="file", name=n, file=v)
+    for item in a.link or []:
+        ns = [x.strip() for x in item.split(",") if x.strip()]
+        add(f"{', '.join(ns)} move together", do="link", names=ns)
+    if a.goal:
+        if [g.strip().lower() for g in a.goal] == ["none"]:
+            add("no goal", do="goal", terms=[])
+        else:
+            terms = [_term(g) for g in a.goal]
+            formula = [t for t in terms if "expr" in t]
+            if formula and len(terms) > 1:
+                raise Refused("--goal: a formula is a goal by itself; for several outputs give each as COLUMN:min[:WEIGHT].")
+            add("goal: " + ", ".join(a.goal), do="goal", terms=formula[0] if formula else terms)
+    limits, others = se.limits_of(d)
+    if a.no_condition:
+        for n in limits:
+            out.append({"do": "limits", "name": n, "at_least": None, "at_most": None})
+        others = []
+        add("no limits", do="conditions", lines=[], on="results")
+    lines = list(others)
+    for c in a.condition or []:
+        m = _LIMIT.fullmatch(c)
+        if m:
+            add(f"limit: {c.strip()}", do="limits", name=m[1], **{"at_least" if m[2] == ">=" else "at_most": float(m[3])})
+        else:
+            lines.append(c)
+            said.append(f"limit: {c.strip()}")
+    if len(lines) != len(others):
+        out.append({"do": "conditions", "lines": lines, "on": "results"})
+    if a.only_where:
+        had = list((d.get("search") or {}).get("constraints") or []) if all(x.strip() for x in a.only_where) else []
+        new = [x for x in a.only_where if x.strip()]
+        add("only sets where: " + ("; ".join(had + new) or "(no condition)"), do="conditions", lines=had + new, on="inputs")
+    return out, said
+
+
+def _term(text: str) -> Dict[str, Any]:
+    m = re.fullmatch(r"(.+?):(min|max)(?::(.+))?", text.strip())
+    if not m:
+        raise Refused(f"--goal {text}: write COLUMN:min or COLUMN:max, with a weight for several (miss:min:3).")
+    if not re.fullmatch(r"[^\W\d]\w*", m[1]):
+        return {"expr": m[1], "sense": m[2]}
+    try:
+        return {"column": m[1], "direction": m[2], **({"weight": float(m[3])} if m[3] else {})}
+    except ValueError:
+        raise Refused(f"--goal {text}: the weight is a number (miss:min:3).") from None
+
+
+def add_column_flags(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--column", action="append", metavar="NAME=ROLE[:VALUES]", help="add a column, or change what it is: param (chosen), hold (a scenario: "
+                   "must hold in all its values), output, assume, option, mc_seed, ignore - and its values to run (azimuth=param:20:5:80, wind=hold:0,5,10, "
+                   "miss=output, azimuth=\"20 to 80 step 5\")")
+    p.add_argument("--remove", action="append", metavar="NAME", help="take a column out, with its limits and its part of the goal")
+    p.add_argument("--rename", action="append", metavar="OLD=NEW", help="another name for a column, everywhere (rounds already run keep their results)")
+    p.add_argument("--file", action="append", metavar="NAME=FILE", help="the file a column's value is a field of: sent as FILE:NAME VALUE; empty: of none")
+    p.add_argument("--link", action="append", metavar="A,B", help="inputs that move together (value k of each)")
+    p.add_argument("--goal", action="append", metavar="COLUMN:min[:WEIGHT]", help="what to optimise (again: several, weighted); none: nothing")
+    p.add_argument("--condition", action="append", metavar="\"COL <= N\"", help="a limit on a result (\"time <= 25\"), or any condition over the columns")
+    p.add_argument("--no-condition", action="store_true", help="take all the limits away (before --condition adds)")
+    p.add_argument("--only-where", action="append", metavar="EXPR", help="run only the sets where this holds over the inputs (\"distance > azimuth * 10\"); empty: all")
+
+
+# ------------------------------------------------------------------ what every answer says of a study
+
+def state_of(d: Dict[str, Any], path: str) -> Dict[str, Any]:
+    from svcore import study_advice
+    checks = study_advice.check(d, path)
+    return {"checks": checks, "ready": study_advice.ready(checks), "counts": study_advice.counts(d, path)}
+
+
+def _check_lines(st: Dict[str, Any]) -> List[str]:
+    c = st["counts"]
+    out = [f"{c['sets']:,} sets = {c['runs']:,} runs in all the values" if c.get("sets") is not None and c.get("runs") is not None else ""]
+    out += [f"  {x['level']}: {x['text']}" for x in st["checks"]]
+    return [x for x in [*out, "Ready to run." if st["ready"] else "Not ready: the errors above first."] if x]
+
+
+def _read(path: str) -> Dict[str, Any]:
+    from svcore import study as studies
+    with open(path, encoding="utf-8") as f:
+        return studies.parse(f.read(), path)
+
+
+def _col_lines(d: Dict[str, Any]) -> List[str]:
+    from svcore import study_edit as se
+    return [f"  {c['name']}: {'chosen, or must hold in all its values? (say it: --column ' + c['name'] + '=param or =hold)' if c['asked'] else c['role']}"
+            + (f", {c['text']}" if c.get("text") else "") + (f" ({c['count']} values)" if (c.get("count") or 0) > 1 else "")
+            + (f", a field of {c['file']}" if c.get("file") else "") for c in se.columns(d)]
+
+
+# ------------------------------------------------------------------ new
+
+def cmd_new(a: argparse.Namespace) -> int:
+    from svcore import command_reader
+    from svcore import study as studies
+    from svcore import study_edit as se
+    from svcore.atomic import atomic_write
+    path = os.path.abspath(a.study if a.study.endswith(studies.STUDY_SUFFIX) else a.study + studies.STUDY_SUFFIX)
+    if os.path.exists(path):
+        raise Refused(f"{path} is there already: give another name, or change it with study-set.")
+    ways = [w for w in ("from_command", "program", "from_table", "setup") if getattr(a, w)]
+    if len(ways) > 1:
+        raise Refused("Give one of --from-command, --program, --from-table, --setup.")
+    name = a.name or os.path.basename(path)[: -len(studies.STUDY_SUFFIX)]
+    here = os.path.dirname(path)
+    folder = os.path.abspath(a.folder) if a.folder else ""
+    answers = {}
+    for item in a.input or []:
+        n, sep, v = item.partition("=")
+        if not sep:
+            raise Refused(f"--input {item}: write NAME=ROLE[:VALUES], e.g. wind=hold:0,5,10.")
+        role, values = _role_values(v)
+        answers[n.strip()] = {**({"role": role} if role else {}), **({"values": values} if values else {})}
+    more: Dict[str, Any] = {}
+    lines: List[str] = []
+    files: List[str] = []
+    home = ""
+    if a.from_command:
+        r = command_reader.read(a.from_command, folder or here, _corrections(a.correct or []))
+        if r["error"]:
+            raise Refused(r["error"]["text"], r["error"].get("code", ""))
+        unknown = [n for n in answers if n not in {c["name"] for c in r["columns"]}]
+        if unknown:
+            raise Refused(f"The line has no input {', '.join(unknown)} (it has: {', '.join(c['name'] for c in r['columns']) or 'none'}). "
+                          "Say what a word is with --correct, or add the column with study-set --column.")
+        d = command_reader.to_study(r, answers, name)
+        more = {k: r[k] for k in ("command", "program", "results", "understood", "unsure")}
+        lines = ["What was understood:"] + [f"  {u['i']}. {u['typed']}: {u['text']}" for u in r["understood"]]
+        lines += [f"  not sure: {u['text'] if isinstance(u, dict) else u}" for u in r["unsure"]]
+    elif a.program:
+        names = [{"name": n.strip(), **answers.pop(n.strip(), {})} for n in (a.names or "").split(",") if n.strip()]
+        names += [{"name": n, **v} for n, v in answers.items()]
+        if not names:
+            raise Refused("--program needs the inputs: --names azimuth,distance (and --input NAME=ROLE:VALUES for each).")
+        b = command_reader.build(a.program, names, folder, a.style, name=name)
+        d, more = b["study"], {k: b[k] for k in ("command", "command_text", "program", "results")}
+        lines = ["The command: " + b["command_text"]]
+    elif a.from_table:
+        from svcore import sweep
+        table = os.path.abspath(a.from_table)
+        said = {}
+        for item in a.role or []:
+            n, sep, v = item.partition("=")
+            if not sep:
+                raise Refused(f"--role {item}: write COLUMN=ROLE.")
+            said[n.strip()] = se.role_of(v)
+        df = sweep.read_any(table)
+        gone = [n for n in said if n not in df.columns]
+        if gone:
+            raise Refused(f"The table has no column {', '.join(gone)} (it has: {', '.join(map(str, df.columns))}).")
+        d, why = se.from_table(df, table.replace("\\", "/"), name, said)
+        more = {"guessed": why}
+    elif a.setup:
+        from svcore import setup_file
+        s = _setup(a.setup)
+        got = setup_file.take(se.new_study(name), s["study"], s["has"], s["home"])
+        d, more, home = got["study"], {"taken": got["taken"], "not_taken": got["not_taken"]}, s["path"]
+        lines = [f"Taken from {s['name']}: {', '.join(got['taken'])}." + (f" Not taken: {', '.join(map(str, got['not_taken']))}." if got["not_taken"] else "")]
+    else:
+        d = se.new_study(name)
+    d = {**d, "name": d.get("name") or name}
+    text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
+    studies.loads(text, path)
+    os.makedirs(here, exist_ok=True)
+    if home and home.endswith(studies.STUDY_SUFFIX):
+        from svcore import study_templates
+        files = study_templates.write_companions(home, here)
+    atomic_write(path, text)
+    st = state_of(d, path)
+    _out(a, {"study": path, **more, "columns": se.columns(d), "ask": se.unanswered(d), **({"files": files} if files else {}), **st},
+         [f"The study: {path}", *lines, "Its columns:", *_col_lines(d), *_check_lines(st)])
+    return EXIT_OK
+
+
+def _corrections(items: List[str]) -> List[Dict[str, Any]]:
+    """`3=input:gain` | `5=fixed` -> the reader's corrections: the row's number, what it is, an input's name."""
+    from svcore.command_reader import MEANINGS
+    out = []
+    for item in items:
+        i, _, v = item.partition("=")
+        what, _, name = v.partition(":")
+        if not i.strip().isdigit() or what not in MEANINGS:
+            raise Refused(f"--correct {item}: write ROW=MEANING[:NAME], a row's number of what was understood and one of: {', '.join(MEANINGS)}.")
+        out.append({"i": int(i), "meaning": what, **({"name": name} if name else {})})
+    return out
+
+
+# ------------------------------------------------------------------ set-ups
+
+def _setups() -> List[Dict[str, Any]]:
+    from app import prefs
+    from app.routes.sweeps_common import _example_studies
+    from svcore import setup_file
+    return setup_file.listing(prefs.APP_DIR, _example_studies(), prefs.lab_sub("study_templates") or "")
+
+
+def _setup(name: str) -> Dict[str, Any]:
+    """A set-up by its file, or by its name in the list (the user's own first): setup_file.load, with its path."""
+    from svcore import setup_file
+    path = name if os.path.isfile(name) else next((x["path"] for x in _setups() if x["name"].lower() == name.lower()), "")
+    if not path:
+        raise Refused(f"There is no set-up '{name}' and no such file. The set-ups: {', '.join(x['name'] for x in _setups()) or 'none yet'}.")
+    return {**setup_file.load(path), "path": os.path.abspath(path)}
+
+
+def _parts(a: argparse.Namespace, has: List[str]) -> List[str]:
+    from svcore import setup_file
+    want = [x.strip() for x in a.parts.split(",") if x.strip()] if a.parts else list(has)
+    bad = [x for x in want if x not in setup_file.PARTS]
+    if bad:
+        raise Refused(f"--parts {a.parts}: {bad[0]} is not one of {', '.join(setup_file.PARTS)}.")
+    missing = [x for x in want if x not in has]
+    if missing:
+        raise Refused(f"It has no {', '.join(missing)} (it has: {', '.join(has) or 'nothing'}).")
+    return want
+
+
+def cmd_setup(a: argparse.Namespace) -> int:
+    from svcore import setup_file
+    from .study_agents import change_file
+    need = {"list": 0, "show": 1, "save": 2, "use": 2}[a.action]
+    if len(a.names) != need:
+        raise Refused({"list": "study-setup list", "show": "study-setup show NAME", "save": "study-setup save STUDY NAME [--parts columns,goal,run]",
+                       "use": "study-setup use STUDY NAME [--parts columns,goal,run]"}[a.action] + " - write it so.")
+    if a.action == "list":
+        got = _setups()
+        _out(a, {"setups": got}, [f"  {x['name']} ({', '.join(x['has'])}; {x['whose']}): {x['path']}" for x in got] or ["No set-ups yet: study-setup save STUDY NAME."])
+    elif a.action == "show":
+        s = _setup(a.names[0])
+        p = setup_file.parts(s["study"], None, s["has"])
+        _out(a, {"name": s["name"], "path": s["path"], "kind": s["kind"], **p}, [f"{s['name']}: {', '.join(p['has'])}", *_col_lines(s["study"]),
+                                                                                f"  the command: {' '.join(p['run'].get('command') or []) or '(none)'}"])
+    elif a.action == "save":
+        from app import prefs
+        d = _read(a.names[0])
+        which = _parts(a, setup_file.has(d))
+        path = setup_file.save(os.path.join(prefs.APP_DIR, "study_templates"), a.names[1], d, which, os.path.dirname(os.path.abspath(a.names[0])))
+        _out(a, {"path": path, "name": a.names[1], "has": which}, [f"Saved: {a.names[1]} ({', '.join(which)}), {path}"])
+    else:
+        s = _setup(a.names[1])
+        which = _parts(a, s["has"])
+        did: Dict[str, Any] = {}
+
+        def take(d: Dict[str, Any]) -> Dict[str, Any]:
+            p = setup_file.parts(s["study"], d, s["has"])
+            got = setup_file.take(d, s["study"], which, s["home"])
+            did.update(taken=got["taken"], not_taken=got["not_taken"], **({"go": p["go"], "come": p["come"]} if "columns" in which else {}))
+            return got["study"]
+        d = change_file(a.names[0], take)
+        st = state_of(d, os.path.abspath(a.names[0]))
+        _out(a, {"study": os.path.abspath(a.names[0]), **did, **st}, [f"Taken: {', '.join(did['taken'])}." + (f" Not taken: {', '.join(map(str, did['not_taken']))}." if did["not_taken"] else ""),
+             *([f"Columns that went: {', '.join(map(str, did['go']))}."] if did.get("go") else []), *_check_lines(st)])
+    return EXIT_OK
+
+
+# ------------------------------------------------------------------ what is about to run, and one run of it
+
+def cmd_preview(a: argparse.Namespace) -> int:
+    from svcore import loop
+    from svcore import study as studies
+    from svcore.atomic import atomic_write
+    from svcore.launcher import LauncherError
+    from svcore.sweeps_common import StudyError
+    path = os.path.abspath(a.study)
+    st = state_of(_read(path), path)
+    s = studies.load(path)
+    t = loop.round_table(s, "next", 0, max(1, a.limit))
+    out: Dict[str, Any] = {"study": path, **st, "round": t["round"], "kind": t["kind"], "round_counts": t["counts"], "runs": t["rows"], "total": t["total"]}
+    problems = [t["error"]] if t["error"] else []
+    try:
+        cmd = loop.command_preview(s, view="next" if t["rows"] else None, n=a.run)
+        out.update({k: cmd[k] for k in ("folders", "warnings", "unsent") if k in cmd}, commands=[{k: r.get(k) for k in ("run_id", "command_text", "cwd")} for r in cmd["runs"]])
+        problems += [str(x) for x in cmd["problems"]]
+    except (LauncherError, StudyError, ValueError) as e:
+        problems.append(str(e))
+    out["problems"] = problems = list(dict.fromkeys(problems))
+    out["ready"] = ok = st["ready"] and not problems and t["kind"] not in ("exhausted", "running")
+    if a.out:
+        atomic_write(a.out, loop.round_file(s))
+        out["out"] = os.path.abspath(a.out)
+    c = t["counts"]
+    lines = [f"Round {t['round']}: " + {"exhausted": "nothing left to propose in the values typed: type finer values (study-set --column).", "running": "is running now.",
+                                        "ask": "chosen by your optimizer, which study-loop asks."}.get(t["kind"], f"{c['sets']} sets, {c['runs']} runs.")]
+    lines += ["  " + ", ".join(f"{k}={v}" for k, v in r["values"].items()) for r in t["rows"][:10]] + ([f"  ... {t['total'] - 10} more"] if t["total"] > 10 else [])
+    lines += [f"  runs: {r['command_text']}\n    in {r['cwd']}" for r in out.get("commands", [])]
+    lines += [f"  error: {x}" for x in problems] + _check_lines({**st, "ready": ok})
+    _out(a, out, lines)
+    return EXIT_OK if ok else EXIT_ERROR
+
+
+def cmd_try(a: argparse.Namespace) -> int:
+    from svcore import loop
+    from svcore import study as studies
+    from svcore import study_edit as se
+    from .study import _agreed
+    from .study_agents import change_file
+    s = studies.load(a.study)
+    if not a.yes:
+        first = (loop.command_preview(s, view="next", n=a.run).get("runs") or [{}])[0]
+        import sys
+        print(f"study try runs one run, apart from every round:\n  {first.get('command_text', '')}\n  in {first.get('cwd', '')}", file=sys.stderr if a.json else sys.stdout)
+        if not _agreed(a):
+            return EXIT_ERROR
+    r = loop.try_run(s, view="next", n=a.run)
+    want = [x.strip() for x in (a.take_outputs or "").split(",") if x.strip()]
+    if want == ["all"]:
+        want = r["outputs_found"]
+    missing = [x for x in want if x not in r["columns"]]
+    if missing:
+        raise Refused(f"The run wrote no column {', '.join(missing)} (it wrote: {', '.join(r['columns']) or 'no results'}).")
+    if want:
+        def take(d: Dict[str, Any]) -> Dict[str, Any]:
+            have = {c["name"] for c in se.columns(d)}
+            return se.apply(d, [{"do": "role", "name": x, "role": "output"} if x in have else {"do": "add", "name": x, "role": "output"} for x in want])
+        change_file(a.study, take)
+    ok = r["exit_code"] == 0 and r["rows"] > 0
+    _out(a, {"study": os.path.abspath(a.study), "ok": ok, **r, "taken": want},
+         [f"  {r['command_text']}", f"exit code {r['exit_code']}, {r['seconds']:g} s" + (", over its time limit" if r["timed_out"] else "") + f"; wrote {', '.join(r['files']) or 'no file'}",
+          *([f"{r['rows']} row(s): {', '.join(r['columns'])}"] if r["rows"] else [f"No results were read (looked for {r['pattern']} in {r['results_dir']})."]),
+          *([f"Results the study does not have yet: {', '.join(r['outputs_found'])} (take them: --take-outputs {','.join(r['outputs_found'])})"] if r["outputs_found"] and not want else []),
+          *([f"Taken as results: {', '.join(want)}"] if want else []), *(["What it printed:", r["output"]] if r["output"] and not ok else [])])
+    return EXIT_OK if ok else EXIT_ERROR
+
+
+# ------------------------------------------------------------------ rounds
+
+def answer_of(s: Any) -> Dict[str, Any]:
+    """The star as the page has it: {best, held, of, computed_on, warnings}; the best is None when nothing holds."""
+    from svcore.sweeps_common import StudyError, rank
+    try:
+        r = rank(s)
+    except (StudyError, OSError, ValueError) as e:
+        return {"best": None, "why": str(e), "computed_on": None, "warnings": []}
+    b = next((x for x in r["rows"] if x["feasible"]), None)
+    return {"best": b and {"values": b["values"], "score": b["score"]}, "held": r["counts"]["feasible"], "of": r["counts"]["values"],
+            "computed_on": r.get("computed_on"), "warnings": r.get("warnings") or []}
+
+
+def answer_lines(ans: Dict[str, Any]) -> List[str]:
+    from svcore import counted
+    b = ans["best"]
+    return [*(["  " + x for x in counted.said(ans)]),
+            f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {ans['held']} of {ans['of']} hold)" if b else
+            f"  no best: {ans.get('why') or 'no set holds'}"]
+
+
+def cmd_rounds(a: argparse.Namespace) -> int:
+    from svcore import launcher, loop
+    from svcore import study as studies
+    s = studies.load(a.study)
+    have = [r.round for r in s.history]
+    asked = [k for f in ("not_counted", "count", "count_only", "by_number", "leave_out", "go_on_without") for k in getattr(a, f) or []]
+    unknown = [k for k in asked if k not in have]
+    if unknown:
+        raise Refused(f"There is no round {unknown[0]} (the rounds: {', '.join(map(str, have)) or 'none yet'}).")
+    before = answer_of(s) if asked else None
+    if asked:
+        with loop.runner(s):                                  # not while a round of it runs: its numbers move
+            s = studies.load(a.study)
+            for f, (key, on) in CHOICES.items():
+                for k in getattr(a, f) or []:
+                    studies.set_round_choice(s, key, k, on)
+            if a.count_only:
+                for k in have:
+                    studies.set_round_choice(s, "not_counted", k, k not in a.count_only)
+            studies.save(s)
+            for k, how in [(k, "by_number") for k in a.by_number or []] + [(k, "left_out") for k in a.leave_out or []]:
+                launcher.choose_unmatched(s, k, how)
+                s = studies.load(a.study)
+    pts = {p["round"]: p for p in loop.points(s)}
+    rows = []
+    for r in s.history:
+        states = [p.state for p in r.proposals]
+        rows.append({"round": r.round, "date": r.date, "runs": len(states), "back": states.count("done"), "failed": states.count("failed"),
+                     "waiting": states.count("pending") + states.count("submitted"),
+                     "strategy": r.extra.get("strategy"), "counted": r.round not in studies.round_choice(s, "not_counted"),
+                     **{k: True for k in ("by_number", "left_out", "gone_on_without") if r.round in studies.round_choice(s, k)},
+                     "best_after": (pts.get(r.round) or {}).get("best"), "folder": launcher.round_dir(s, r)})
+    ans = answer_of(s)
+    out: Dict[str, Any] = {"study": os.path.abspath(a.study), "rounds": rows, **ans}
+    if before is not None:
+        out["best_changed"], out["best_before"] = before["best"] != ans["best"], before["best"]
+    if a.out:
+        out["out"] = _whole(s, a.out)
+    _out(a, out, [*[f"round {x['round']}: {x['back']} of {x['runs']} back" + (f", {x['failed']} failed" if x["failed"] else "") + ("" if x["counted"] else " - not counted")
+                    + "".join(f" - {w}" for k, w in (("by_number", "taken by number"), ("left_out", "left out"), ("gone_on_without", "gone on without the failed")) if x.get(k)) for x in rows],
+                  *([] if rows else ["No rounds yet."]), *(answer_lines(ans) if rows else []),
+                  *(["  the best set changed"] if out.get("best_changed") else []), *[f"All rounds: {f}" for f in out.get("out", [])]])
+    return EXIT_OK
+
+
+def _whole(s: Any, to: str) -> List[str]:
+    """The study's one table of every round (launcher.whole_table: a `round` column), written to a file of the user's."""
+    from svcore import launcher
+    made = []
+    base, ext = os.path.splitext(to)
+    for t in s.tables:
+        f = to if len(s.tables) == 1 else f"{base}_{t.id}{ext or '.csv'}"
+        shutil.copyfile(launcher.whole_table(s, t.id), f)
+        made.append(os.path.abspath(f))
+    return made
+
+
+# ------------------------------------------------------------------ report, stop, help
+
+def cmd_report(a: argparse.Namespace) -> int:
+    from svcore import study as studies
+    from svcore import sweeps_common
+    from svcore.atomic import atomic_write
+    s = studies.load(a.study)
+    try:
+        r: Optional[Dict[str, Any]] = sweeps_common.rank(s)
+    except sweeps_common.StudyError:
+        r = None
+    out = a.out if a.out.lower().endswith((".html", ".htm")) else a.out + ".html"
+    atomic_write(out, sweeps_common.report_html(s, r, REPORT_WORDS))
+    ans = answer_of(s)
+    _out(a, {"out": os.path.abspath(out), "study": os.path.abspath(a.study), **ans}, [f"The report: {os.path.abspath(out)}", *answer_lines(ans)])
+    return EXIT_OK
+
+
+def cmd_stop(a: argparse.Namespace) -> int:
+    from svcore import launcher, loop
+    from svcore import study as studies
+    s = studies.load(a.study)
+    who = loop.stop_elsewhere(s, a.now)
+    out: Dict[str, Any] = {"study": s.path, "asked": who is not None, "runner": who, "now": bool(a.now)}
+    if who:
+        lines = [f"Asked {'the app' if who['by'] == 'app' else 'the command line'} (process {who['pid']} on {who['host']}) to stop "
+                 + ("now: its runs are ended, what did not run is sent first next time." if a.now else "after this round.")]
+    elif a.now and s.history and s.launcher.extra.get("cancel"):
+        out.update(launcher.stop_now(s))                   # a farm's runs wait with no program of ours
+        lines = [f"No program runs it here; the farm's cancel command was run ({out['cancelled']})."]
+    else:
+        lines = ["Nothing runs this study now."]
+    _out(a, out, lines)
+    return EXIT_OK
+
+
+def cmd_help(a: argparse.Namespace) -> int:
+    from svcore import field_help
+    from svcore import study_edit as se
+    if not a.field:
+        _out(a, {"fields": list(field_help.FIELDS)}, ["The fields: " + ", ".join(field_help.FIELDS)])
+        return EXIT_OK
+    h = field_help.help_for(_read(a.study) if a.study else se.new_study(), a.field, a.column or "")
+    _out(a, h, [h["what"], f"For example: {h['example']}", f"A common mistake: {h['mistake']}"])
+    return EXIT_OK
+
+
+# ------------------------------------------------------------------ the parser
+
+def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.Namespace], int]]) -> None:
+    def add(name: str, f: Callable[[argparse.Namespace], int], text: str) -> argparse.ArgumentParser:
+        commands[name] = _guard(f)
+        p = sub.add_parser(prefix + name, help=text, description=text)
+        p.set_defaults(fn=commands[name])
+        p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
+        return p
+    p = add("new", cmd_new, "make a study: from a command line that works, a program and its inputs, a table of results, a set-up, or empty - "
+            "it answers what was understood, what to ask the user, and what is missing before a round")
+    p.add_argument("study", help="the study file to write (.svstudy.json; never over one that is there)")
+    p.add_argument("--from-command", metavar="LINE", help="a whole command line that works, as typed in a terminal")
+    p.add_argument("--in", dest="folder", metavar="FOLDER", help="the folder the program is run from (default: the study's)")
+    p.add_argument("--input", action="append", metavar="NAME=ROLE[:VALUES]", help="an input of the line: param (chosen) or hold (must hold in all its values), "
+                   "and its values to run (azimuth=param:20:10:80, wind=hold:0,5,10); ask the user which it is")
+    p.add_argument("--correct", action="append", metavar="ROW=MEANING[:NAME]", help="a row of what was understood that is something else (3=input:gain, 5=fixed)")
+    p.add_argument("--program", help="no line at hand: the program (the command is written from --names)")
+    p.add_argument("--names", metavar="A,B", help="with --program: the inputs it takes")
+    p.add_argument("--style", choices=("pairs", "flags"), default="pairs", help="with --program: how it takes them - pairs (-perdata 2 A 1 B 2) or flags (--A 1 --B 2)")
+    p.add_argument("--from-table", metavar="TABLE", help="a table of results that is there (its columns' roles guessed, with why)")
+    p.add_argument("--role", action="append", metavar="COLUMN=ROLE", help="with --from-table: what a column is, when the guess is wrong")
+    p.add_argument("--setup", metavar="NAME", help="a saved set-up, by its name or file (study-setup list)")
+    p.add_argument("--name", help="the study's name (default: the file's)")
+    p = add("setup", cmd_setup, "saved set-ups (a study's columns, goal and run, without its rounds): list, show NAME, save STUDY NAME, use STUDY NAME")
+    p.add_argument("action", choices=("list", "show", "save", "use"), help="what to do")
+    p.add_argument("names", nargs="*", help="show: NAME; save, use: STUDY NAME (a name of the list, or a file)")
+    p.add_argument("--parts", metavar="columns,goal,run", help="save, use: only these parts (default: all it has)")
+    p = add("preview", cmd_preview, "what the next round would run, nothing started: its sets, the exact commands and folders, what is missing (exit 1: not ready)")
+    p.add_argument("study", help="the .svstudy.json file")
+    p.add_argument("--run", type=int, help="the run whose command is shown, by its number (default: the first)")
+    p.add_argument("--limit", type=int, default=20, help="how many of its runs to list")
+    p.add_argument("--out", help="write all its runs to this CSV")
+    p = add("try", cmd_try, "run ONE run of the next round now, apart from every round, and say what it wrote (it runs the user's program: --yes to run without asking)")
+    p.add_argument("study", help="the .svstudy.json file")
+    p.add_argument("--yes", action="store_true", help="run the study's command without asking (it runs the user's programs)")
+    p.add_argument("--run", type=int, help="which run, by its number in study-preview (default: the first)")
+    p.add_argument("--take-outputs", metavar="A,B", help="add these columns it wrote as the study's results (all: every new one)")
+    p = add("rounds", cmd_rounds, "a study's rounds: what came back, which count, the best; change which count; all of them in one CSV")
+    p.add_argument("study", help="the .svstudy.json file")
+    for flag, text in (("--not-counted", "take this round out of the calculation (its results stay)"), ("--count", "count it again"),
+                       ("--count-only", "count only this round (again: these)"), ("--by-number", "a round whose rows did not match: take them by the runs' numbers"),
+                       ("--leave-out", "a round whose rows did not match: leave it out"), ("--go-on-without", "go on without this round's failed or missing runs")):
+        p.add_argument(flag, action="append", type=int, metavar="ROUND", help=text)
+    p.add_argument("--out", help="write every round's runs to this CSV (a `round` column; several tables: a file each)")
+    p = add("report", cmd_report, "a study's report as one HTML page: its set-up, goal, the answer and what it was computed on, the rounds")
+    p.add_argument("study", help="the .svstudy.json file")
+    p.add_argument("--out", required=True, help="the .html file to write")
+    p = add("stop", cmd_stop, "ask whoever runs this study (the app, or study-loop in another terminal) to stop after its round, or now")
+    p.add_argument("study", help="the .svstudy.json file")
+    p.add_argument("--now", action="store_true", help="end the runs that are going; what did not run is sent first next time")
+    p = add("help", cmd_help, "what goes in a field of a study, with an example made of its own columns and program, and the common mistake (no field: the list)")
+    p.add_argument("field", nargs="?", help="the field (values, scenario_values, role, command...)")
+    p.add_argument("--study", help="the .svstudy.json file the example is made from")
+    p.add_argument("--column", help="the column it is about")

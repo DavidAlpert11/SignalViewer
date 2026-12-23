@@ -57,16 +57,49 @@ class Busy(L.LauncherError):
 
 @contextmanager
 def runner(s: studies.Study) -> Iterator[None]:
-    """This program runs the study (E2); refused while another one does."""
+    """This program runs the study (E2); refused while another one does. While it does, a stop asked by another
+    program (study_lock.ask_stop) is heard as this one's own Stop / Stop now."""
+    first = bool(s.path) and not study_lock.held(s.path)
     try:
         lock = study_lock.running(s.path)
         lock.__enter__()
     except study_lock.StudyBusy as e:
         raise Busy(e) from None
+    ended = threading.Event()
+    if first:
+        _STOP.pop(_key(s), None)
+        threading.Thread(target=_hear_stop, args=(s, ended), daemon=True, name="sweep-stop").start()
     try:
         yield
     finally:
+        ended.set()
         lock.__exit__(None, None, None)
+
+
+STOP_POLL_S = 0.5
+
+
+def _hear_stop(s: studies.Study, ended: threading.Event) -> None:
+    asked_now: set = set()
+    while not ended.wait(STOP_POLL_S):
+        how = study_lock.stop_asked(s.path)
+        if how is None:
+            continue
+        _STOP[_key(s)] = True
+        if how == "now":
+            try:
+                st = studies.load(s.path)
+                k = st.history[-1].round if st.history else 0
+                if L.running(st) and k not in asked_now:         # a round that was just being sent too, once its runs are going
+                    asked_now.add(k)
+                    L.stop_now(st)
+            except (OSError, ValueError, L.LauncherError):
+                continue
+
+
+def stop_elsewhere(s: studies.Study, now: bool = False) -> Optional[Dict[str, Any]]:
+    """Stop the loop of another program (the command line's from another, or the app's): who was asked, or None."""
+    return study_lock.ask_stop(s.path, now) if s.path else None
 
 
 def refuse_other(s: studies.Study) -> None:
@@ -502,7 +535,26 @@ def command_preview(s: studies.Study, k: Optional[int] = None, view: Optional[st
 def try_run(s: studies.Study, run_id: str = "", view: Optional[str] = None, n: Optional[int] = None) -> Dict[str, Any]:
     """SM-E4: one of the preview's runs started now, apart from every round (launcher.try_run)."""
     s, r, runs = _one_run(s, view, n) if view else _some_runs(s)
-    return L.try_run(s, r, next((p for p in runs if p.run_id == run_id), runs[0]))
+    out = L.try_run(s, r, next((p for p in runs if p.run_id == run_id), runs[0]))
+    return {**out, "outputs_found": _offered(s, out)}
+
+
+def _offered(s: studies.Study, tried: Dict[str, Any]) -> List[str]:
+    """D6: the columns a test run wrote that the study does not have yet - its outputs, to be taken: numbers, and no
+    input, run number or id among them."""
+    known = {c.lower() for t in s.tables for c in [*t.roles, *t.rename]} | {n.lower() for n in start_names(s)} | set(L.index_columns(s)) \
+        | {c.lower() for t in s.tables for c in [*((s.start.scenarios if s.start else {}).get(t.id) or {}),
+                                                 *(((s.start.extra.get("ranges") or {}) if s.start else {}).get(t.id) or {})]} \
+        | {"run_id", "run_index", "round", "table", "matched", "state"}
+
+    def number(v: Any) -> bool:
+        try:
+            float(v)
+        except (TypeError, ValueError):
+            return False
+        return True
+    return [c for i, c in enumerate(tried["columns"]) if c.lower() not in known and not c.lower().endswith("_returned")
+            and any(number(r[i]) for r in tried["sample"])]
 
 
 def _one_run(s: studies.Study, view: str, n: Optional[int]) -> Any:
