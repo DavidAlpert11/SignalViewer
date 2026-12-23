@@ -8,7 +8,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.common import atomic_path, atomic_write, fail
-from app.routes.sweep import _TABLES, _answer, _drawn, _get, _recipe
+from app.routes.sweep import _TABLES, _answer, _drawn, _get, _recipe, counting_of
 from svcore import sweep
 
 router = APIRouter()
@@ -124,7 +124,7 @@ def across_answer(tid: str, q: Dict[str, Any], spec: Dict[str, Any]) -> Dict[str
     from svcore.sweep.transfer import transfer_spec
     t = _get(tid)
     try:
-        return transfer_spec(t["df"], q, spec)
+        return transfer_spec(t["df"], counting_of(t, q), spec)
     except (sweep.QuestionError, sweep.DerivedError, ValueError) as e:
         fail(400, str(e))
 

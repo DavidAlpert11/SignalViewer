@@ -102,8 +102,10 @@ export async function openStudyPath(p: string): Promise<void> {
   const doc = await readSaved(p);
   if (doc.kind !== "signalviewer-sweep") throw new Error("not a study");
   const r = resolveIn(doc, p.replace(/[\\/][^\\/]*$/, ""));
-  await useSweeps.getState().open(r.path, r);
+  await useSweeps.getState().open(r.path, { ...r, name: studyName(p) });
 }
+/** A study's own name: its file's, without the ending. */
+const studyName = (p: string) => p.split(/[\\/]/).pop()!.replace(/\.svsweep$/i, "");
 
 export async function saveStudy(t: TFn) {
   const st = useSweeps.getState(), cp = useStudyPanel.getState();
@@ -114,8 +116,13 @@ export async function saveStudy(t: TFn) {
   const study = st.studies[st.active], doc = st.saved();
   if (!study || !doc) return;
   if (!doc.path && !doc.tables?.length) { notify(t("swCannotSaveRows"), "error"); return; }
-  const p = await pickPath({ mode: "save", title: t("swSaveStudy"), exts: [STUDY_EXT], defaultName: study.name.replace(/\.[^.]+$/, "") + STUDY_EXT });
-  if (p) say(sweepApi.saveText(p, JSON.stringify(doc, null, 1)).then((r) => t("swSaved", { path: r.path })));
+  const p = await pickPath({ mode: "save", title: t("swSaveStudy"), exts: [STUDY_EXT], defaultName: (study.savedAs ?? study.name.replace(/\.[^.]+$/, "")) + STUDY_EXT });
+  if (!p) return;
+  const name = studyName(p);
+  say(sweepApi.saveText(p, JSON.stringify({ ...doc, name }, null, 1)).then((r) => {
+    useSweeps.setState((x) => ({ studies: x.studies.map((s) => (s.tableId === study.tableId ? { ...s, savedAs: name } : s)) }));
+    return t("swSaved", { path: r.path });
+  }));
 }
 
 /** CC1 / CC2 (owner, 2026-11-26: one way through Sweeps): the area's file actions are the top row's File ▾ - a new

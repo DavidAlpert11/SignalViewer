@@ -4,8 +4,11 @@
 import { useEffect, useRef } from "react";
 import { useT } from "../../i18n";
 import { Icon } from "../../icons";
-import { useSweeps } from "../../sweeps/state";
+import { useSweeps, type Study } from "../../sweeps/state";
 import "./sweeps.css";
+
+/** The study's own name when it was saved under one, and the table worked on. */
+const topName = (s: Study) => (s.savedAs && s.savedAs !== s.name.replace(/\.[^.]+$/, "") ? `${s.savedAs} · ${s.name}` : s.name);
 
 export default function SweepsTables() {
   const t = useT();
@@ -20,8 +23,8 @@ export default function SweepsTables() {
     <div className="sw-pills" ref={strip} role="tablist" aria-label={t("swTablesOpen")}>
       {studies.map((s, i) => (
         <div key={s.tableId} role="tab" tabIndex={0} aria-selected={i === active} className={`pill sw-tbl-pill${i === active ? " on" : ""}`}
-          title={s.path || s.name} onClick={() => show(i)} onKeyDown={(e) => { if (e.key === "Enter") show(i); }}>
-          <bdi className="sw-ellipsis">{s.name}</bdi>
+          title={s.savedAs ? `${topName(s)}\n${s.path || s.name}` : s.path || s.name} onClick={() => show(i)} onKeyDown={(e) => { if (e.key === "Enter") show(i); }}>
+          <bdi className="sw-ellipsis">{topName(s)}</bdi>
           <span className="x" role="button" aria-label={t("swCloseStudy")} title={t("swCloseStudy")}
             onClick={(e) => { e.stopPropagation(); useSweeps.getState().close(i); }}><Icon.X width={11} height={11} /></span>
         </div>

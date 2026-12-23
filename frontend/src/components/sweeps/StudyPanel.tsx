@@ -8,10 +8,12 @@ import { useEffect, useMemo, useState } from "react";
 import { fmtNum, useT, type TFn } from "../../i18n";
 import { pickPath, useApp } from "../../store";
 import { Icon } from "../../icons";
+import { choose } from "../Overlays";
 import { studyApi } from "../../sweeps/studyApi";
 import { defaultWorkers, resultsRead, runWhere, setRun, type RunWhere } from "../../sweeps/setup";
 import {
   editStudy, isUnsaved, reqOf, saveStudyAs, useStudyPanel, noRunsYet } from "../../sweeps/studyStore";
+import { conflictWords } from "../../sweeps/studyMerge";
 import type { CommonRow, Role, Study, StudyTable } from "../../sweeps/studyTypes";
 import SpaceView, { type SpacePoint } from "./SpaceView";
 import DemoView from "./DemoView";
@@ -32,7 +34,9 @@ export async function saveStudyDialog(t: TFn, as = false): Promise<boolean> {
     if (!p) return false;
     path = p;
   }
-  try { await saveStudyAs(path); say(t("savedTo" as never, { path })); return true; }
+  const ask = async (keys: string[]) => (await choose(t("smgTitle"), t("smgText", { what: conflictWords(t as never, useStudyPanel.getState().study!, keys).join(", ") }),
+    [{ value: "mine", label: t("smgMine") }, { value: "theirs", label: t("smgTheirs") }], "mine")) as "mine" | "theirs" | null;
+  try { if (!(await saveStudyAs(path, ask))) return false; say(t("savedTo" as never, { path })); return true; }
   catch (e) { say((e as Error).message, "error"); return false; }
 }
 

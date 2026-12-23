@@ -191,7 +191,7 @@ def test_an_old_study_gets_the_same_indices_every_time(tmp_path):
     assert sorted(ia) == sorted(set(ia)) and ia[3] == 3 and ia[5] != 3
     # submit numbers them and saves them, the same numbers
     s = studies.load(str(old))
-    s.launcher.submit = [sys.executable, "-c", "pass"]
+    s.launcher.submit = [sys.executable, "-c", "pass", "{{run_index}}"]
     L.submit(s, wait=True)
     assert [studies.run_index(p) for p in studies.load(str(old)).history[0].proposals] == ia
 
@@ -224,7 +224,7 @@ def test_the_default_number_of_workers(tmp_path, monkeypatch):
 
 
 def test_a_farm_per_run_command_runs_one_after_another_as_before(tmp_path):
-    s = _study(tmp_path, [sys.executable, "-c", "pass"], submit_returns="done", local_workers=None)
+    s = _study(tmp_path, [sys.executable, "-c", "pass", "{{run_index}}"], submit_returns="done", local_workers=None)
     out = L.submit(s)                                            # no pool: the commands ran before submit returned
     assert out["workers"] is None and out["exit_code"] == 0
 

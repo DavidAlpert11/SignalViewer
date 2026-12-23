@@ -21,7 +21,8 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    ops: max, min, mean, rms, std, range, first, final, at (with `"t"`), argmax, argmin, overshoot, settle. The
    pattern reads the parameters from the file names. A recording with a checks file adds its verdict columns.
 2. **Read the table with no question asked:** `signalviewer-cli report --auto --sweep table.csv --out round.html` - the
-   best set by its worst case, what moves each result, failures, what to try next.
+   best set by its worst case, what moves each result, failures, what to try next. When it says *Nothing here was judged*
+   (no column was recognised as a parameter), name the columns in step 3 - it is not an "all is well".
 3. **Which sets hold:** write the question and ask:
 
    ```json
@@ -37,7 +38,15 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      say which one you used). `--condition "COL OP VALUE @ 80%"`: held in at least 80 % of the combinations.
    - `--derive NAME=FORMULA` - a new column per run (`roll_rad=deg2rad(roll_deg)`, `mean(a, b)`, `hypot(x, y)`,
      `wrap180(yaw)`); the raw column is never changed. `--where FORMULA` keeps only the runs where it holds.
-   - `--role COL=param|hold|output|ignore` when a column was guessed wrong (`hold` = a scenario: every value must hold).
+   - `--role COL=param|hold|output|ignore` when a column was guessed wrong (`hold` = a scenario: every value must hold);
+     the roles used are in `roles` (and `roles_from`: the study that keeps the table, when there is one). A name the
+     table does not have is an error (exit 2).
+   - Several tables: `signalviewer-cli sweep A.csv B.csv C.csv ...` - compared; `by_table` has each one's sets, how many
+     hold and its best (a column `_source` says the table; it is never a scenario).
+   - `not_every_scenario` in the answer: no set (or not every set) ran in every scenario, so `counts.holding` is not
+     the finding. Say `holding` of it (sets that hold where they were measured) and the best at each scenario (`each`);
+     do not name one best over all, nor a "worst case". `left_out`: inputs that vary and are not used, and where the
+     best was measured - say it with the best.
    - Monte Carlo: a column named `seed`, `mc`, `mc_index` or `iteration` is the seed (role `mc_seed`, not a
      scenario): a set's samples in one scenario are judged together first - `--mc-statistic mean|median|p90|worst`
      (default mean; a condition must hold in that share of the samples: worst all, p90 90 %, mean / median half),
@@ -55,7 +64,10 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    --question study.svsweep --column payload_kg --out across.html` - the set chosen for each value tried at the
    others, and a robust choice. `--json` for the numbers.
 7. **Run the runs, round after round** (a study file, `.svstudy.json`). It runs programs: ask the user before
-   `study-loop` / `study-submit` on their own study; the built-in examples run the bundled model only.
+   `study-loop` / `study-submit` on their own study (`--yes` is their yes, not yours; without it nothing runs); the
+   built-in examples run the bundled model only. A study runs in one program at a time: refused with "Not started: ... is
+   running round 5", tell the user and wait (`study-status`) - do not delete the lock file. The user may have the study
+   open in the app: it shows what you change by itself, and both sides' changes are kept.
    - Start from an example: `signalviewer-cli study-example` lists them; `signalviewer-cli study-example NAME
      --out DIR --json` writes one fresh (its study path in `path`).
    - Read it: `signalviewer-cli study-show STUDY --json` - the space, round 1, the next round's engine, the run, the
@@ -83,7 +95,8 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      done); without a farm key a command per run would run as a pool on this PC.
    - The stop: `--stop-rounds N`, `--stop-converge N [--stop-converge-pct P]`, `--stop-target X`, `--stop-runs N`,
      `--stop-hours H`, or `--no-stop`. The judge: `--judge mean`. Design choices: `--options auto|tree.json|none`,
-     `--drop-branch "controller=LQR"`, `--branch-rule 20,3`. Any other field: `--set next.genetic.population=40`.
+     `--drop-branch "controller=LQR"`, `--branch-rule 20,3`. Any other field: `--set next.genetic.population=40` - a field no study has, a wrong kind
+     of value or a path into a list is refused (exit 1, the file unchanged) with the flag to use.
    - Scenarios for each proposed point (every engine): `--scenarios all` (the default: each point in every
      scenario), `--scenarios sample` (one per point, taken in turn - cheaper, each set judged on what it ran),
      `--scenario-values wind=5,10` (only those; implies `chosen`), `--draws 6` (common draws of a continuous
@@ -98,7 +111,7 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      (`study-show`) x the samples. `study-rank STUDY` says each leader's 95 % interval and whether the best is
      better than the runner-up with 95 % confidence (paired on the same seeds) or cannot be told apart yet;
      `study-next STUDY --samples` makes a round of more samples for the leaders only.
-   - Run until done: `signalviewer-cli study-loop STUDY --local --timeout 600` - round after round to the study's
+   - Run until done: `signalviewer-cli study-loop STUDY --yes --local --timeout 600` - round after round to the study's
      stop (exit 3: nothing left to propose, 4: some runs failed). Then `study-show STUDY --json` for the best.
    - The goal or the columns changed between rounds: the next round still runs. `study-show STUDY --json` says what
      it does to the earlier rounds in `mid_study` (absent: nothing changed) - `goal_changed_after_round` / `goal_was`
@@ -121,7 +134,7 @@ signalviewer-cli sweep examples/sweeps/drone_tuning.csv --goal energy_wh:min --j
 signalviewer-cli why examples/sweeps/drone_tuning.csv --result overshoot_pct --top 3
 signalviewer-cli study-example one_at_a_time --out try_study
 signalviewer-cli study-set try_study/one_at_a_time.svstudy.json --strategy genetic --stop-rounds 2 --workers 4
-signalviewer-cli study-loop try_study/one_at_a_time.svstudy.json --local --timeout 120
+signalviewer-cli study-loop try_study/one_at_a_time.svstudy.json --yes --local --timeout 120
 signalviewer-cli study-show try_study/one_at_a_time.svstudy.json
 ```
 

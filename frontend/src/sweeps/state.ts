@@ -5,6 +5,7 @@
    (must hold across, goal, conditions, new columns), how it is shown (the view) and the answer.
    Every change to the roles or the question asks the server again (debounced); a change to the
    view only redraws. */
+import { heldOf } from "./coverage";
 import { PLAN_PARTS } from "./flow";
 import { freeColor, freeze, fromBrush, groupMask, setIds, upgradeGroups, type Group } from "./groups";
 import { create } from "zustand";
@@ -102,7 +103,9 @@ export const useSweeps = create<SweepsState>((set, get) => {
     const s = get().studies[get().active];
     if (!s) return;
     const w = wireQuestion(s);
-    sweepApi.summary(s.tableId, w.roles, s.question.holdValues, w.cells || w.rowFilter ? { cells: w.cells, rowFilter: w.rowFilter, derived: w.derived } : undefined)
+    // SF-1: a run has no result when an output the goal or a limit reads is empty - not any column of the table
+    const need = [...new Set([...s.question.conditions.map((c) => c.column), ...s.question.goals.flatMap((g) => g.optimize.map((o) => o.column))])];
+    sweepApi.summary(s.tableId, w.roles, s.question.holdValues, { need, ...(w.cells || w.rowFilter ? { cells: w.cells, rowFilter: w.rowFilter, derived: w.derived } : {}) })
       .then((summary) => patch((x) => (x.tableId === s.tableId ? { ...x, summary } : x), false))
       .catch((e) => set({ error: (e as Error).message }));
   };
@@ -122,6 +125,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       // a saved study goes on with its journal; a table opened now starts an empty one (opening it
       // is not a step of the analysis: Where it comes from names the tables)
       log: saved?.log ?? [], iterations: saved?.iterations ?? [],
+      ...(saved?.name ? { savedAs: saved.name } : {}),
       tables: [{ id: r.id, name: r.name, recipe: r.recipe ?? (r.path ? { path: r.path } : {}), opened: r, merged: !!r.recipe && "merge" in r.recipe }],
       use: 0, shown: 0, picked: [], ...extra };
     // the table always opens; with no parameter column yet, the columns come first - say which they are
@@ -129,6 +133,13 @@ export const useSweeps = create<SweepsState>((set, get) => {
     if (!saved) study.offer = get().templates.find((t) => fits(t, columns))?.name ?? null;
     set((st) => ({ studies: [...st.studies, study], active: st.studies.length, busy: false }));
     if (Object.keys(from).length) refreshSummary();
+    get().evaluate();
+  };
+  /** SF-1: a table that joins the study (added, or made of others) is the one worked on - it was only shown, and the
+   *  steps after it went on answering for the first table */
+  const workOn = (tb: Study["tables"][number], also: (s: Study) => Study = (s) => s) => {
+    patch((s) => { const tables = [...s.tables, tb], i = tables.length - 1; return onTable(also({ ...s, tables, shown: i }), i); }, false);
+    refreshSummary();
     get().evaluate();
   };
   /** open a table as a new study (and merge what a saved study merged); throws what went wrong */
@@ -247,18 +258,16 @@ export const useSweeps = create<SweepsState>((set, get) => {
     },
     addTable: async (path) => {
       const r = await sweepApi.open(path);
-      patch((s) => ({ ...s, shown: s.tables.length,
-        tables: [...s.tables, { id: r.id, name: r.name, recipe: r.recipe ?? { path: r.path }, opened: r, merged: false }],
-      }), false);
+      workOn({ id: r.id, name: r.name, recipe: r.recipe ?? { path: r.path }, opened: r, merged: false });
     },
     mergeTables: async (ids, spec) => {
       const s = get().studies[get().active];
       const n = s.tables.filter((x) => x.merged).length;
       const name = `merged (${ids.length} tables)${n ? ` ${n + 1}` : ""}`;
       const r = await sweepApi.combine(ids, spec, name);
-      patch((x) => (x.tableId !== s.tableId ? x : { ...x, shown: x.tables.length, picked: [],
-        tables: [...x.tables, { id: r.id, name: r.name, recipe: r.recipe ?? {}, opened: r, merged: true }],
-        log: withEntry(x.log, entry("merge", { name: spec.names.join(" + "), added: r.rows, replaced: 0 })) }), false);
+      if (get().studies[get().active]?.tableId !== s.tableId) return;
+      workOn({ id: r.id, name: r.name, recipe: r.recipe ?? {}, opened: r, merged: true },
+        (x) => ({ ...x, picked: [], log: withEntry(x.log, entry("merge", { name: spec.names.join(" + "), added: r.rows, replaced: 0 })) }));
     },
     closeTable: (i) => {
       const s = get().studies[get().active];
@@ -655,7 +664,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       const draw = s.view.mode === "runs" ? drawOf(s) : undefined;
       sweepApi.evaluate(s.tableId, wireQuestion(s), s.view.mode === "runs", draw, "answer").then((w) => {
         if (evalSeq.get(s.tableId) !== my) return;
-        const answer: Answer = { counts: w.counts, conditions: w.conditions, seconds: w.seconds, newHolds: w.newHolds, dist: w.dist, monteCarlo: w.monteCarlo,
+        const answer: Answer = { counts: w.counts, conditions: w.conditions, seconds: w.seconds, newHolds: w.newHolds, dist: w.dist, monteCarlo: w.monteCarlo, missed: w.missed, leftOut: w.leftOut,
           sets: w.sets.map((c) => decodeCol(c)),
           runs: w.runs && { ...w.runs, columns: w.runs.columns.map((c) => decodeCol(c, "run")), selKey: draw?.key } };
         // the iteration (the tables merged so far) with this answer: how many hold, the best goal
@@ -664,7 +673,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
         if (rank && goalCol) { let r0 = Infinity; for (let i = 0; i < rank.length; i++) if (rank[i] < r0) { r0 = rank[i]; best = goalCol[i]; } }
         onItsTable((x) => ({ ...x, answer, evaluating: false, evalError: "",
           // one value of a split condition is not an iteration of the study
-          iterations: x.view.splitValue !== undefined && x.view.splitValue !== null ? x.iterations : withIteration(x.iterations, x, answer.counts.holding, answer.counts.sets, best),
+          iterations: x.view.splitValue !== undefined && x.view.splitValue !== null ? x.iterations : withIteration(x.iterations, x, heldOf({ ...x, answer }), answer.counts.sets, best),
           view: x.view.axes.length ? { ...x.view, axes: withNewOptAxes(x.view.axes, x.answer, answer) } : { ...x.view, axes: defaultAxes(answer) } }));
       }).catch((e) => {
         if (evalSeq.get(s.tableId) !== my) return;

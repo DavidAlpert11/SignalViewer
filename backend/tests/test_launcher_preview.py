@@ -136,6 +136,7 @@ def test_the_folders_of_a_round_are_resolved_before_anything_runs(tmp_path):
     assert f["results_dir"] == os.path.join(b, "stat", "round_3") and f["results_arg"] == os.path.join("stat", "round_3")
     assert f["pattern"] == "stat_*.csv" and f["error"] == "" and f["clean"] == {"files": 0, "allowed": True, "reason": ""}
     assert not os.path.exists(os.path.join(b, "stat"))                    # nothing was made
+    L.mark_folders(studies.load(path))                                    # E1: this study's folder (else its files are left to their owner)
     os.makedirs(f["results_dir"])
     for n in ("stat_1.csv", "stat_2.csv", "other.txt"):
         open(os.path.join(f["results_dir"], n), "w").close()

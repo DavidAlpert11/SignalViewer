@@ -63,7 +63,10 @@ def test_bad_result_files_fail_their_runs_and_the_good_ones_are_collected(tmp_pa
     assert by_a[4] in empty and "no output value" in empty
     assert st["counts"]["done"] == 2 and st["counts"]["failed"] == 3
     got = pd.read_csv(tmp_path / "next" / "round_1" / "collected_T1.csv")
-    assert sorted(got["a"]) == [1, 5] and sorted(got["y"]) == [2, 10]
+    assert sorted(got["a"]) == [1, 2, 3, 4, 5]        # the kept table: every run sent, the bad ones with no outputs
+    good = got[got["state"] == "done"]
+    assert sorted(good["a"]) == [1, 5] and sorted(good["y"]) == [2, 10]
+    assert set(got["state"][got["y"].isna()]) == {"failed"}
     again = L.status(S.load(s.path))                 # asked again (the page polls): the same answer, no error
     assert again["counts"] == st["counts"]
 

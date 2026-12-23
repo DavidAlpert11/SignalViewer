@@ -58,12 +58,16 @@ export interface SweepColumn {
   values?: (number | string)[]; role: Role; scale: Scale;
   /** a text column whose values are file names or paths (a recording) */
   paths?: boolean;
+  /** SF-1: why the role was guessed, as a code the page words (swWhy_*) */
+  why?: { code: string; args: Record<string, string | number> };
 }
 export interface SweepSummary {
   rows: number; params: string[]; holds: string[]; outputs: string[];
   combos: number; sets: number; complete: number; missing: number; duplicates: number; failedRuns: number;
   /** every run of the table, when the conditions' values keep only some (`rows` is then those) */
   rowsAll?: number;
+  /** SF-1: the columns only some of the tables put together have */
+  onlyIn?: { column: string; tables: string[] }[];
 }
 /** How a table was made, to make it again (a saved study): a file (with what was merged into it in
  *  place, before 2026-11-02), or tables merged into a new one. */
@@ -84,7 +88,7 @@ export interface SweepOpened {
 
 import type { WireCol } from "./decode";
 import type { RunSelection, WireFilter } from "./selection";
-import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance } from "./model";
+import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, LeftOut, Missed } from "./model";
 import type { OptionNode, OptionTreeAnswer } from "./options";
 
 /** What the server is asked: the roles of the columns and the question. */
@@ -120,6 +124,7 @@ interface WireAnswer {
   seconds: number;
   newHolds?: Record<string, (string | number)[]>;
   monteCarlo?: McAnswer;
+  missed?: Missed; leftOut?: LeftOut[];
 }
 export interface SetDetail {
   params: Record<string, string | number | null>;
@@ -240,7 +245,7 @@ export const sweepApi = {
     return r;
   },
   summary: (id: string, roles: Record<string, Role>, holdValues?: Record<string, (string | number)[]>,
-    edits?: { cells?: CellFix[]; rowFilter?: string; derived?: Derived[] }) =>
+    edits?: { cells?: CellFix[]; rowFilter?: string; derived?: Derived[]; need?: string[] }) =>
     heavy<SweepSummary>("summary", { id, roles, ...(holdValues ? { holdValues } : {}), ...(edits ?? {}) })
       .then((r) => { noteRows(id, r.rowsAll ?? r.rows); return r; }),
   combine: (ids: string[], spec: MergeSpec, name: string) => call<SweepOpened>("/api/sweep/combine", { ids, ...spec, name }).then(opened),

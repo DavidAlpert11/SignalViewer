@@ -42,6 +42,7 @@ class SummaryReq(BaseModel):
     cells: Optional[List[Dict[str, Any]]] = None        # S2: values fixed by hand
     rowFilter: Optional[str] = None                     # S2: only the runs where it holds
     derived: Optional[List[Dict[str, Any]]] = None      # the new columns the filter may use
+    need: Optional[List[str]] = None                    # SF-1: the outputs the goal and the limits read - a run without one gave no result
 
 
 class QuestionReq(BaseModel):
@@ -159,7 +160,7 @@ def sweep_summary(req: SummaryReq):
         keep = hold_mask(df, holds)
         if keep is not None:
             df = df[keep]
-    return {**sweep.summary(df, req.roles), "rowsAll": total}
+    return {**sweep.summary(df, req.roles, req.need), "rowsAll": total}
 
 
 @router.get("/api/sweep/folder-kind")
@@ -187,8 +188,9 @@ def _prepared(tid: str, q: Dict):
     """The prepared table for a question; kept while roles, kept values and new columns stay the
     same (a new goal or condition does not read the table again)."""
     t = _get(tid)
-    key = json.dumps([q.get("roles"), q.get("holdValues"), q.get("derived"), q.get("exclude"), q.get("cells"), q.get("rowFilter")],
-                     sort_keys=True, default=str)
+    q = counting_of(t, q)
+    key = json.dumps([q.get("roles"), q.get("holdValues"), q.get("derived"), q.get("exclude"), q.get("cells"), q.get("rowFilter"),
+                      q.get("counting"), q.get("options"), q.get("monteCarlo")], sort_keys=True, default=str)
     if t.get("prepKey") != key:
         try:
             t["prep"] = sweep.prepare(t["df"], q)
@@ -196,6 +198,14 @@ def _prepared(tid: str, q: Dict):
             fail(400, str(e))
         t["prepKey"] = key
     return t["prep"]
+
+
+def counting_of(t: Dict, q: Dict) -> Dict:
+    """SF-1: the question with how its table's rows count (svcore/counted.py), when the table is a study's - the study
+    file is looked at again each time: a round may have ended or been taken out since."""
+    from svcore import counted
+    c = counted.of_table(t.get("path") or "", q.get("study"))
+    return q if c is None else {**q, "counting": c}
 
 
 def _enc(meta, data):
@@ -210,6 +220,7 @@ def sweep_evaluate(req: QuestionReq):
            "dist": _dists(p)}
     if p.new_holds:                     # new columns used as scenarios: their values, for the kept-values pickers
         out["newHolds"] = p.new_holds
+    out.update({k: _jsonable(a[k]) for k in ("computed_on", "warnings") if k in a})      # SF-1: what the answer stands on
     if "monteCarlo" in a:               # MC: the samples found, the leading sets' intervals, the paired verdict
         out["monteCarlo"] = a["monteCarlo"]
     if req.runs:
@@ -245,7 +256,30 @@ def sweep_evaluate(req: QuestionReq):
         cols.append({"name": "#holds", **sweep.encode(np.asarray(holds)[p.set_id[idx]])})
         out["runs"] = {"columns": cols, "sampled": r["sampled"], "total": r["total"], "n": int(len(idx)), "cap": cap,
                        **({"kept": int(keep.sum())} if keep is not None else {}), **({"density": dens} if dens else {})}
+    out.update(coverage(req.id, req.question))
     out["seconds"] = round(time.perf_counter() - t0, 3)
+    return out
+
+
+def coverage(tid: str, q: Dict[str, Any]) -> Dict[str, Any]:
+    """SF-1 (C4): what the answer does not cover, for the page and the report - `missed` (some sets did not run in every
+    scenario: svcore/sweep/missed.py) and `leftOut` (inputs that vary and are not used, and where the best was)."""
+    from svcore.sweep.missed import missed
+    from svcore.sweep.shape import left_out
+    p, a = _answer(tid, q)
+    t = _get(tid)
+    df, roles = t["df"], q.get("roles") or {}
+    out: Dict[str, Any] = {}
+    m = missed(p, q, df.attrs.get("source") or sweep.SOURCE)
+    if m:
+        out["missed"] = m
+    if any(r == "ignore" for r in roles.values()):
+        kept = t.get("guess")
+        if not kept or kept[0] is not df:                  # the columns' own guess: which of the ignored are inputs
+            kept = t["guess"] = (df, {c["name"]: c["role"] for c in sweep.describe(df)})
+        left = left_out(df, roles, kept[1], p, a["data"])
+        if left:
+            out["leftOut"] = left
     return out
 
 
@@ -620,6 +654,7 @@ _ANSWERS_LOCK = threading.Lock()
 def _answer(req_id: str, q: Dict):
     p = _prepared(req_id, q)
     t = _get(req_id)
+    q = counting_of(t, q)
     key = json.dumps(q, sort_keys=True, default=str)
     with _ANSWERS_LOCK:
         kept = t.get("answers")
@@ -812,7 +847,8 @@ def sweep_options(req: OptionsReq):
     """SX3: the question answered within each branch of the design choices, each level's best child."""
     from svcore.sweep.options import answer_tree
     try:
-        return answer_tree(_get(req.id)["df"], req.question, req.tree, req.top)
+        t = _get(req.id)
+        return answer_tree(t["df"], counting_of(t, req.question), req.tree, req.top)
     except (sweep.QuestionError, sweep.DerivedError, ValueError) as e:
         fail(400, str(e))
 

@@ -5,7 +5,7 @@
 
 /** mc_seed (MC): the Monte Carlo seed column (svcore/montecarlo.py) */
 export type Role = "shared" | "scenario" | "local" | "output" | "ignore" | "mc_seed";
-export type Reason = "refine" | "boundary" | "gap" | "start" | "pool" | "manual" | "external" | "genetic" | "missing";
+export type Reason = "refine" | "boundary" | "gap" | "start" | "pool" | "manual" | "external" | "genetic" | "missing" | "samples";
 export type RunState = "pending" | "submitted" | "done" | "failed" | "partly done";
 import type { OptionNode } from "./options";
 import type { StudyObjective } from "./objective";
@@ -53,7 +53,7 @@ export interface LauncherBlock extends Extra {
   /** the command each way to run had last (this PC, the wrapper, a farm): switching back restores it */
   commands?: Partial<Record<"pc" | "wrapper" | "farm", string[]>>;
   /** "wrapper": the round's command is a sweep wrapper run on this PC in the background (sweep_wrapper.py) */
-  run_as?: "wrapper";
+  run_as?: "" | "program" | "wrapper";
   /** C2: "queued" - the farm's submit only queues the runs (its return ends none); absent: "done" */
   submit_returns?: "done" | "queued";
   /** C4: the queue check (squeue / job view) - a run whose match text (default {{run_id}}) has left its output, with no
@@ -99,6 +99,9 @@ export interface Study extends Extra {
   workspace?: WorkspaceBlock | null;
   /** MC: Monte Carlo - each set judged over random samples (svcore/montecarlo.py; absent: off) */
   monte_carlo?: MonteCarloBlock | null;
+  /** the user's choices about rounds (their numbers), beside `history`, which only the engine writes: out of the
+   *  calculation, taken by their run numbers, returned rows left out, gone on without the failed runs */
+  not_counted?: number[]; by_number?: number[]; left_out?: number[]; gone_on_without?: number[];
 }
 /** MC: the study's `monte_carlo` block as the file holds it (every key optional; svcore/montecarlo.from_block reads it) */
 export interface MonteCarloBlock extends Extra {
@@ -253,6 +256,8 @@ export interface LauncherStatusResult {
 export interface LoopProgress {
   study: string; round: number; running: boolean; converged: boolean; exhausted: boolean;
   state: "" | "running" | "converged" | "exhausted" | "stopped" | "error" | "target" | "max_rounds" | "max_runs" | "time"; error: string;
+  /** E2: another program that runs the study now (null: none) */
+  runner?: { by: "app" | "cli"; pid: number; host: string; since: string; round: number | null; file: string } | null;
   /** the last round brought nothing back: the next press sends it again (optional: older servers) */
   again?: boolean;
   strategy?: Strategy;
@@ -298,8 +303,14 @@ export interface DemoProgress extends LoopProgress {
 export interface RunFolders {
   round: number; saved: boolean; study_dir: string; program_dir: string; start: string; results_dir: string; results_arg: string; pattern: string; error: string;
   clean: { files: number; allowed: boolean; reason: string } | null;
+  /** E1: a folder that is another study's (by: its name) or holds files nobody marked - this study takes `to` instead */
+  moved?: { code: "folder_taken"; what: "rounds" | "results"; path: string; by: string; to: string }[];
 }
+/** D4: every run (or every round) would write to one place - the round is refused; fixes: what to write where */
+export interface OnePlace { code: "one_file" | "fixed_folder" | "same_command"; words: string; put: string; message: string;
+  fixes: { code: OnePlace["code"]; at: number; arg: string; words: string; put: string }[] }
 export interface CommandPreview {
+  one_place?: OnePlace | null;
   folders?: RunFolders;
   round: number; per_run: boolean; problems: string[]; unsent: string[]; warnings: string[];
   /** SM-E8: each file of launcher.sources as the program finds it; count: how many such fields an XML has (null: not looked) */

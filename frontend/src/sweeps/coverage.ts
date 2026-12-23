@@ -1,0 +1,43 @@
+/* SF-1 (C4): what an answer may say when it does not cover everything - a ready table whose parameter sets did not each
+   run in every scenario (nothing "holds in every scenario" there, and nothing failed), a question with no scenario
+   (no "worst case"), and an input that was left out. One place: the counts and the words on every screen come from here. */
+import type { TFn, TKey } from "../i18n";
+import type { Judge } from "./model";
+import { fmtValue } from "./scales";
+import type { Study } from "./studyState";
+
+/** What was measured, when no set ran in every scenario - for a ready table; a study run from the app is judged
+ *  strictly (its missing runs are still to come). */
+export const partOf = (s: Study) => (!s.studyTable && s.answer?.missed && s.answer.missed.whole === 0 ? s.answer.missed : null);
+
+/** How many sets hold, as every screen says it: in every scenario, or - `partOf` - in those each one ran. */
+export const heldOf = (s: Study): number => partOf(s)?.holding ?? s.answer?.counts.holding ?? 0;
+
+/** No scenario in the question (or a single one): no "in every scenario", no "worst case". */
+export const noScenario = (s: Study): boolean => (s.answer ? s.answer.counts.combos <= 1 : !s.columns.some((c) => c.role === "hold" && !s.question.removed.includes(c.name)));
+
+/** Each set is one run: its value is its value, not judged over anything. */
+export const oneRun = (s: Study): boolean => !!s.answer && s.answer.counts.rows <= s.answer.counts.sets;
+
+/** By what the goal judges a set, in words - "" when there is nothing to judge over. */
+export function judgeText(t: TFn, s: Study, j: Judge | undefined): string {
+  if (oneRun(s)) return "";
+  return t(`${noScenario(s) ? "swJudgeRuns" : "swJudgeIn"}_${j ?? "worst"}` as TKey);
+}
+
+const value = (v: unknown): string => (typeof v === "number" ? fmtValue(v) : String(v ?? "–"));
+
+/** "720 of 720 Kp + Ki were not measured at every wind…" - "" when every set ran everywhere. */
+export function missedText(t: TFn, s: Study): string {
+  const m = partOf(s);
+  if (!m) return "";
+  return t(s.question.conditions.length ? "swMissedHold" : "swMissedRan",
+    { m: m.missed.toLocaleString(), n: m.sets.toLocaleString(), k: m.holding.toLocaleString(), p: m.params.join(" + "), h: m.holds.join(" + ") });
+}
+
+/** The inputs left out, and where the best was measured: "wind was left out; the best was measured at wind 0". */
+export const leftOutText = (t: TFn, s: Study): string[] => (s.answer?.leftOut ?? []).map((x) =>
+  (x.at.length ? t("swLeftOutAt", { c: x.column, v: x.at.map(value).join(", ") }) : t("swLeftOut", { c: x.column })));
+
+export const scenarioText = (at: Record<string, unknown>): string => Object.entries(at).map(([k, v]) => `${k} ${value(v)}`).join(", ");
+export const setText = (p: Record<string, unknown>): string => Object.entries(p).map(([k, v]) => `${k} = ${value(v)}`).join(", ");

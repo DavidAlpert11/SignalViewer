@@ -17,8 +17,11 @@ interface ScenarioRow { name: string; values: (number | string)[] }
 
 const DEFAULT_COUNT = 4;
 const RESULTS = "results/{{table}}/{{run_id}}.csv";
+/** Next to the study, in a folder of the study's own (E1: two studies of one place never share it; {{study}} is the study's
+ *  name, filled in by the server when round 1 is sent - launcher.DEFAULT_RESULTS). */
+export const RESULTS_IN_STUDY = "{{study_dir}}/stat/{{study}}/round_{{round}}";
 /** EV3: a new study's runs write into a folder of the round's own, any file names; it is emptied only when asked. */
-const NEW_RESULTS = { dir: "{{round_dir}}/results", pattern: "*.csv", clean: "ask" as const, format: "csv_row" as const };
+const NEW_RESULTS = { dir: RESULTS_IN_STUDY, pattern: "*.csv", clean: "ask" as const, format: "csv_row" as const };
 const PARAMS_NAME = "params/{{table}}/{{run_id}}.json";
 
 /** A new study of one system, nothing run yet (*Start from nothing*). */
@@ -425,11 +428,11 @@ export const perRound = (dir: string): string => {
  *  folder, or a folder typed. Read from `results.dir` as it is (nothing is rewritten when a study opens): an older
  *  study's glob, a plain or a full path are "other". */
 export type ResultsChoice = "study" | "program" | "other";
-export const RESULTS_IN_STUDY = "{{round_dir}}/results";
 const IN_PROGRAM = "{{program_dir}}/", PER_ROUND = "/round_{{round}}";
 export const resultsChoice = (dir: string | undefined): ResultsChoice => {
   const d = (dir ?? "").trim().replace(/\\/g, "/");
-  return d === RESULTS_IN_STUDY ? "study" : d.startsWith(IN_PROGRAM) ? "program" : "other";
+  // {{round_dir}}/results: the studies made before E1; stat/<name>: the name as the server filled it in
+  return d === "{{round_dir}}/results" || /^\{\{study_dir\}\}\/stat\/[^/]+\/round_\{\{round\}\}$/.test(d) ? "study" : d.startsWith(IN_PROGRAM) ? "program" : "other";
 };
 /** The sub-folder of the program folder the results go to (`stat` of {{program_dir}}/stat/round_{{round}}); round:
  *  each round gets a folder of its own under it. */
@@ -446,7 +449,14 @@ export const inProgram = (sub: string, round = true): string => {
 /** The results folder set by one of the two ready choices: in the program folder the command gets it relative (the
  *  program starts there: `-o stat/round_1`), next to the study as a full path. */
 export function setResultsChoice(s: Study, to: "study" | "program", sub = "stat"): Study {
-  return setResults(s, { dir: to === "study" ? RESULTS_IN_STUDY : inProgram(sub || "stat"), relative: to === "program" });
+  const now = s.launcher?.results?.dir;              // already next to the study: its folder is not changed
+  return setResults(s, { dir: to === "program" ? inProgram(sub || "stat") : resultsChoice(now) === "study" ? now : RESULTS_IN_STUDY, relative: to === "program" });
+}
+/** D4: the command with each place every run would share put right (the server's one_place.fixes); past its end: added. */
+export function fixOnePlace(s: Study, fixes: { at: number; arg: string }[]): Study {
+  const submit = [...(s.launcher?.submit ?? [])];
+  for (const f of fixes) submit[Math.min(f.at, submit.length)] = f.arg;
+  return { ...s, launcher: { ...(s.launcher ?? {}), submit } };
 }
 /** A folder chosen with Browse as the study keeps it: under the study's folder it is written from {{study_dir}} (the
  *  study can move with it), else as the full path. */

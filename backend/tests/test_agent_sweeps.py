@@ -41,7 +41,7 @@ def test_every_engine_runs_until_done(tmp_path, capsys, engine):
     extra = ["--hand", "Kd=5:1:9", "--hand-pick", "spread", "--n", "4"] if engine == "manual" else []
     r = _json(capsys, ["study-set", path, "--strategy", engine, "--stop-rounds", "2", "--workers", "4", "--json", *extra])
     assert r["show"]["next"]["strategy"] == engine and r["show"]["stop"] == {"max_rounds": 2}
-    assert main(["study-loop", path, "--local", "--timeout", "120"]) == 0
+    assert main(["study-loop", path, "--yes", "--local", "--timeout", "120"]) == 0
     out = capsys.readouterr().out
     assert "Stopped: the rounds the study allows were run." in out
     d = _json(capsys, ["study-show", path, "--json"])

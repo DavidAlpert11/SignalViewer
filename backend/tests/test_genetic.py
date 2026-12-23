@@ -138,7 +138,7 @@ def test_the_command_line_loop_follows_the_studys_choice(tmp_path):
     from signalviewer import study as cli
     path = _study(tmp_path)
     loop.run_round(S.load(path))
-    assert cli.main(["loop", path, "--max-rounds", "2", "--local"]) == 0
+    assert cli.main(["loop", path, "--yes", "--max-rounds", "2", "--local"]) == 0
     assert [r.extra.get("strategy") for r in S.load(path).history] == ["pool", "genetic", "genetic"]
-    assert cli.main(["loop", path, "--max-rounds", "1", "--local", "--strategy", "pool"]) == 0
+    assert cli.main(["loop", path, "--yes", "--max-rounds", "1", "--local", "--strategy", "pool"]) == 0
     assert S.load(path).history[-1].extra.get("strategy") == "pool"

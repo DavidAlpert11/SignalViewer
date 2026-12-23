@@ -509,6 +509,8 @@ def combine(parts, names, how: str = "concat", keys=None, source: str = "", dedu
         out = out.drop_duplicates(ignore_index=True)
     if out.empty:
         raise SweepError("The merged table is empty.")
+    if source and how != "join":
+        out.attrs["source"] = source          # SF-1: which column says the table - whatever its name (describe, only_in)
     return out
 
 

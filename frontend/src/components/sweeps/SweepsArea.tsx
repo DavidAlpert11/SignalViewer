@@ -77,6 +77,7 @@ import { onAreaExample, takeAreaExample } from "../../areaExample";
 import { fromFolder } from "../../folderSummary";
 import { api } from "../../api";
 import { STUDY_EXT, openFolder, openResults, openStudy, openStudyPath, openTable, saveStudy } from "../../sweeps/fileMenu";
+import { noScenario } from "../../sweeps/coverage";
 import "./sweeps.css";
 
 /** the middle (plot, tables) never narrower than this when a panel is dragged wider */
@@ -312,7 +313,6 @@ function SweepsWelcome() {
     await st.addTable(refine);
     const s = useSweeps.getState().studies[useSweeps.getState().active];
     await st.mergeTables(s.tables.map((x) => x.id), { names: s.tables.map((x) => x.name), how: "concat", keys: [], source: "_source", dedupe: false });
-    st.useTable(useSweeps.getState().studies[useSweeps.getState().active].tables.length - 1);
     notify(t("swMergedNew", { n: 2 }));
   };
   // one Examples ▾ per column: the app's menu
@@ -565,7 +565,7 @@ function ResultsCenter({ study }: { study: Study }) {
       {v.center === "lines" && !(v.mode === "runs" && study.answer && !study.answer.runs) && (study.answer ? (
         <>
           <PlotToolbar study={study} shown={exact ? shown : null} total={total}
-            what={v.mode === "sets" ? t("swPerSetHint") : t("swPerRunHint")}
+            what={v.mode === "sets" ? t(study.answer && noScenario(study) ? "swPerSetHintFlat" : "swPerSetHint") : t("swPerRunHint")}
             tools={<ZoomButtons zoom={zoom} onZoom={(z) => useSweeps.getState().setZoom(zoomKey, z)} />}
             onKeep={() => void narrow("keep")}
             onExclude={() => void narrow("exclude")}

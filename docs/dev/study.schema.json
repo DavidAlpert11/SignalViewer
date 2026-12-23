@@ -563,6 +563,14 @@
     "sources": {"type": "object", "additionalProperties": {"type": "string"}, "description": "SM-E8: column -> the file its value is a field of; {{param_pairs}} sends <file>:<column>. Relative: from the folder the program starts in"},
     "by_number": {"type": "object", "description": "SM-E11: each run on this PC is started as `<program> <flag> <run number>`; the rest of its command is written, before the round starts, in one JSON file the program reads. Not with workdir.per_run", "properties": {"flag": {"type": "string", "description": "default -sweep"}, "file": {"type": "string", "description": "Relative: from the folder the program starts in; {{round}} and {{study_dir}} allowed. Default permutations/permutations.json"}, "format": {"enum": ["map", "rows"], "description": "map (default): {\"1\": \"-o ...\"}; rows: [[\"1\", \"-o ...\"]]"}}},
     "pairs_exclude": {"type": "array", "items": {"type": "string"}, "description": "A3: columns left out of {{param_pairs}} and {{param_count}}; with a monte_carlo block its seed column is left out without being named here"},
+    "run_as": {
+     "enum": [
+      "",
+      "program",
+      "wrapper"
+     ],
+     "description": "wrapper: submit (round mode) is a sweep wrapper run on this PC, in the background; program (or missing): the command runs one run, or is a farm's launcher"
+    },
     "submit_mode": {
      "enum": [
       "round",
@@ -993,7 +1001,9 @@
           "pool",
           "manual",
           "external",
-          "genetic"
+          "genetic",
+          "missing",
+          "samples"
          ]
         },
         "state": {
@@ -1058,6 +1068,38 @@
     "required": [],
     "additionalProperties": true
    }
+  },
+  "not_counted": {
+   "type": "array",
+   "items": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "description": "The rounds the user took out of the calculation (the ranking, the next runs, the report); their runs may be sent again. The four choices about rounds are kept here, never in `history` (which only the engine writes): Start over clears them, a round sent anew under the same number loses its own (svcore/study.py round_choice). Optional; missing: every finished round counts."
+  },
+  "by_number": {
+   "type": "array",
+   "items": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "description": "The rounds whose returned rows are taken by their run number although most of their inputs are far from the values sent (*Count by number*). Optional."
+  },
+  "left_out": {
+   "type": "array",
+   "items": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "description": "The rounds whose returned rows did not match the runs and that the user left out (*Leave out*). Optional."
+  },
+  "gone_on_without": {
+   "type": "array",
+   "items": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "description": "The rounds with failed or missing runs the user went on without: the best is marked again. Optional."
   },
   "column_order": {
    "type": "array",

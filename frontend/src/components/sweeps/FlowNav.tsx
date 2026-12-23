@@ -8,6 +8,7 @@ import { flowGo, flowStep, flowSteps, type FlowAt, type FlowStep } from "../../s
 import { goFlow } from "../../sweeps/goFlow";
 import { isRecordings, useSweeps, type Study } from "../../sweeps/state";
 import { hasGoal, params, readiness, setupDone } from "../../sweeps/setup";
+import { heldOf } from "../../sweeps/coverage";
 import { rerunCount } from "../../sweeps/split";
 import { useLeftHidden, useNarrow } from "../../sweeps/narrow";
 import type { StudyPanelState } from "../../sweeps/studyStore";
@@ -56,8 +57,8 @@ function status(t: TFn, lang: "en" | "he", s: Study | undefined, c: StudyPanelSt
       return `${space} · ${t(hasGoal(cs) ? "flGoalSet" : "flNoGoalYet")}`;
     }
     case "results":
-      if (s && rec) return t(s.question.conditions.length && s.answer ? "rcStResults" : "swStRecordings", { n: s.answer?.counts.holding ?? 0, of: s.answer?.counts.sets ?? s.rows });
-      if (s) return !s.answer ? (s.evalError ? t("swStNeedParam") : "…") : s.question.conditions.length ? t("swStResults", { n: s.answer.counts.holding, of: s.answer.counts.sets })
+      if (s && rec) return t(s.question.conditions.length && s.answer ? "rcStResults" : "swStRecordings", { n: heldOf(s), of: s.answer?.counts.sets ?? s.rows });
+      if (s) return !s.answer ? (s.evalError ? t("swStNeedParam") : "…") : s.question.conditions.length ? t("swStResults", { n: heldOf(s), of: s.answer.counts.sets })
         : t("swStNoGoal", { of: s.answer.counts.sets });
       return cs && cs.tables.length > 1 ? t("flSystems", { n: cs.tables.length }) : cs ? (rounds ? t("flAfterRound", { k: fmtInt(rounds, lang) }) : t("flNoRunsShort")) : t("flNeedsTable");
     case "next": {

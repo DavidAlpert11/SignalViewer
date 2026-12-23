@@ -25,11 +25,12 @@ import difflib
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
 
+from svcore import counted
 from svcore import objective as goals
 from svcore import study as studies
 from svcore.sweep.columns import describe
@@ -120,13 +121,21 @@ class TableData:
     mc_st: Optional[Any] = None                          # MC: how the samples are judged (montecarlo.Settings); None: off
     mc_count: Optional[int] = None                       # MC: the samples each set x scenario must have (the block's count)
     late: List[str] = field(default_factory=list)        # MS-1: inputs added after rounds were run (late_inputs)
+    # SF-1 (svcore/counted.py): `df` holds the rows that count and have a result; beside it, what the study sent
+    none: pd.DataFrame = field(default_factory=pd.DataFrame)     # the counted runs with no result, `__state` why
+    at: Optional[np.ndarray] = None                      # each row of df in the files read one after another
+    gone: List[str] = field(default_factory=list)        # inputs the runs were given and the study no longer names
+    raw: pd.DataFrame = field(default_factory=pd.DataFrame)      # every row read, whatever it is
+    rows: Optional[counted.Rows] = None
+    counting: Optional[counted.Counting] = None          # None: a table that is not a study's rounds
 
 
-def read_table_files(files: Sequence[str]) -> pd.DataFrame:
+def read_table_files(files: Sequence[str], each: Optional[Callable[[pd.DataFrame, str], pd.DataFrame]] = None) -> pd.DataFrame:
     parts = []
     for f in files:
         try:
-            parts.append(read_any(f))
+            d = read_any(f)
+            parts.append(each(d, f) if each is not None else d)
         except Exception as e:     # noqa: BLE001 - any reader error names the file
             raise StudyError(f"{f}: could not be read ({e}). Check the file, or take it out of the table's paths.") from None
     if not parts:
@@ -186,7 +195,7 @@ def mid_study(df: pd.DataFrame, t: studies.TableSpec, s: studies.Study) -> pd.Da
         df = pd.DataFrame(cols)
     for c, v in table_only(t).items():
         if c in df.columns:
-            df = df.loc[df[c].isna().to_numpy() | same_value(df[c], v)].reset_index(drop=True)
+            df = df.loc[df[c].isna().to_numpy() | same_value(df[c], v)]
     fill = table_fill(t)
     for c, v in fill.items():
         df[c] = df[c].where(df[c].notna(), v) if c in df.columns else v
@@ -207,8 +216,17 @@ def guessed_roles(df: pd.DataFrame, seeds: bool = True) -> Dict[str, str]:
     return out
 
 
-def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None) -> List[TableData]:
-    """Each table of the study, read (or taken from `frames`, by table id), renamed and with its roles resolved."""
+def _with_round(df: pd.DataFrame, path: str) -> pd.DataFrame:
+    """A round's file of before the `round` column: the round its folder says (as launcher.whole_table does)."""
+    from svcore.launcher import round_of_path
+    k = round_of_path(path) if "round" not in df.columns else None
+    return df if k is None else df.assign(round=k)
+
+
+def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None, also: Sequence[int] = ()) -> List[TableData]:
+    """Each table of the study, read (or taken from `frames`, by table id), renamed, its roles resolved, and only the
+    rows that count (svcore/counted.py). also: rounds the user took out of the calculation, taken in all the same (is
+    one of them better?)."""
     if not s.tables:
         raise StudyError("A study needs at least one table (one per system). Add a table.")
     out: List[TableData] = []
@@ -218,7 +236,7 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
     numbers = set(index_columns(s)) - set(s.search.params)
     for t in s.tables:
         files = s.table_files(t) if frames is None or t.id not in frames else []
-        df = frames[t.id] if frames is not None and t.id in frames else read_table_files(files)
+        df = frames[t.id] if frames is not None and t.id in frames else read_table_files(files, _with_round)
         if df.empty:
             raise StudyError(f"Table '{t.name or t.id}' has no rows (paths: {', '.join(t.paths) or 'none'}).")
         df = mid_study(df.rename(columns=t.rename), t, s)
@@ -230,10 +248,21 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
                     v = df[col]
                     txt = v.map(lambda x: str(int(x)) if isinstance(x, float) and x.is_integer() else str(x))
                     keep &= (txt == str(val)).to_numpy()
-            df = df.loc[keep].reset_index(drop=True)
+            df = df.loc[keep]
             if df.empty:
                 raise StudyError(f"Table '{t.name or t.id}' has no runs of the branch "
                                  + " / ".join(f"{c}={v}" for c, v in branch) + " yet.")
+        # SF-1: a study's rounds - only the rows of its runs, in the rounds that count
+        cnt: Optional[counted.Counting] = None
+        raw = df
+        if s.history or counted.is_kept(df):
+            cnt = counted.of_study(s, t)
+            cnt.not_counted -= set(also)
+            df = counted.of_runs(df, cnt)
+            if df.empty:
+                raise StudyError(f"Table '{t.name or t.id}' has no run to count: " + (
+                    f"every round with runs is out of the calculation ({', '.join(map(str, sorted(cnt.skipped)))}) - "
+                    "count one of them." if cnt.skipped else "none of its rows belongs to a run of the study."))
         # MC: a study with no Monte Carlo block and no column it calls the seed is judged as before Monte Carlo - its
         # seed column a scenario (a study saved before it keeps its ranking); the new guess is for a table opened alone
         said = {c: r for c, r in t.roles.items() if c in df.columns}
@@ -241,6 +270,7 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
             next((c for c, r in said.items() if r == "mc_seed"), None)
         roles = {**guessed_roles(df, seeds=mc is not None or seed is not None),
                  **{c: "ignore" for c in ("run_id", "round") if c in df.columns},   # the loop's own id, EV0f's round
+                 **({c: "ignore" for c in _unsaid(s, df, cnt, t)} if cnt is not None else {}),
                  # SM-E12: the run's number the program writes back (`-per` -> a column `per`): as a scenario no set had
                  # all its runs, and *near the best* had nothing to propose
                  **{c: "ignore" for c in df.columns if str(c).strip().lower() in numbers},
@@ -248,7 +278,7 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         if seed is not None:                    # ONE seed: the study's own; another guessed one is the sample's number
             roles = {c: ("ignore" if r == "mc_seed" and c not in said else r) for c, r in roles.items()}
             roles[seed] = "mc_seed"
-        out.append(TableData(t, files, df, roles))
+        out.append(TableData(t, files, df, roles, raw=raw, counting=cnt))
     shared = [p.name for p in s.shared] or (list(s.search.params) if len(out) == 1 else [])
     if not shared and len(out) == 1:       # one system (C1): what varies must be said - its scenarios are inputs too
         raise StudyError("Say which columns are the parameters (Set up - What varies): with one table every input "
@@ -268,13 +298,71 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
             td.roles[c] = "shared"
         td.shared = shared
         td.late = [c for c in late_inputs(s, td.spec, shared) if c in td.df.columns]
+        if td.counting is not None:            # a set with an empty input is no set, however it came to be empty
+            td.late += [c for c in shared if c not in td.late and c not in _branch_columns(s) and td.df[c].isna().any()]
         td.scenarios = [c for c in td.df.columns if td.roles.get(c) == "scenario"]
         td.local = [c for c in td.df.columns if td.roles.get(c) == "local"]
         td.mc = [c for c in td.df.columns if td.roles.get(c) == "mc_seed" and c not in shared]
         # MC: the study's block, else a seed column alone (a table opened with one) is judged by the default
         td.mc_st = mc if mc is not None else (montecarlo.Settings(column=td.mc[0]) if td.mc else None)
         td.mc_count = mc.count if mc is not None else None      # a table judged alone: no count known, none missing
+        _count(td)
     return out
+
+
+def said_inputs(s: studies.Study, t: studies.TableSpec) -> set:
+    """The table's inputs as the study names them (never the guess - a column taken out is guessed a scenario or an output)."""
+    from svcore import montecarlo
+    mc = montecarlo.settings(s)
+    return set([p.name for p in s.shared] or s.search.params) \
+        | {c for c, r in t.roles.items() if r in ("shared", "scenario", "local", "mc_seed")} \
+        | set((s.start.scenarios if s.start else {}).get(t.id, {})) | set((s.demo.scenarios if s.demo else {}).get(t.id, {})) \
+        | set(((s.start.extra.get("ranges") or {}) if s.start else {}).get(t.id, {})) \
+        | ({mc.column} if mc is not None else set())
+
+
+def _unsaid(s: studies.Study, df: pd.DataFrame, c: counted.Counting, t: studies.TableSpec) -> List[str]:
+    """The columns of a study's rounds that no guess may make a scenario (rule A1, truth 8): the app's own, and - once
+    runs were sent - what the program wrote by itself (`status` = ok / warn, guessed a scenario, left no set whole) and an
+    input taken out since (A2: its runs are judged together by the worst). With no start declared, what was sent and
+    not named came from the table the study began from: its guess stays."""
+    own = counted.own_columns(list(df.columns))
+    if not c.sent:
+        return own
+    sent = set(c.sent) & said_inputs(s, t) if s.start_plan() is not None else set(c.sent)
+    known = {*sent, *t.roles, *judged_columns(t, df)}
+    gone = [x for x in c.sent if x not in known]
+    guess = guessed_roles(df)
+    return own + [str(x) for x in df.columns if x not in known and (x in gone or guess.get(str(x)) != "output")]
+
+
+def _branch_columns(s: studies.Study) -> set:
+    """SX3: the parameters only some design choices have - empty off their branch by design."""
+    from svcore import branches
+    from svcore.sweep.options import tree_columns
+    tree = branches.tree(s)
+    return set().union(*tree_columns(tree)) if tree is not None else set()
+
+
+def judged_columns(t: studies.TableSpec, df: pd.DataFrame) -> List[str]:
+    """The columns the goal and the limits of a table read."""
+    return list(dict.fromkeys(c for e in [t.objective.expr, *t.constraints] if e for c in columns_in(e, df)))
+
+
+def _count(td: TableData) -> None:
+    """The rows that count (svcore/counted.py): `df` those with a result, `none` the runs without one, each row's place
+    in the files kept in `at`."""
+    c = td.counting
+    if c is not None:
+        seed = td.mc[0] if td.mc else None
+        sets = [*td.shared, *td.local]
+        td.rows = counted.counted_rows(td.df, sets, td.scenarios, seed, c)
+        lost = td.rows.none != ""
+        td.gone = [x for x in c.sent if x in td.df.columns and x not in sets and x not in td.scenarios and x not in td.mc]
+        td.none = td.rows.df.loc[lost].assign(__state=td.rows.none[lost]).reset_index(drop=True)
+        td.df = td.rows.df.loc[~lost]
+    td.at = td.df.index.to_numpy()
+    td.df = td.df.reset_index(drop=True)
 
 
 # ------------------------------------------------------------------ expressions: pass masks and margins
@@ -331,6 +419,7 @@ def check(df: pd.DataFrame, constraints: Sequence[str]) -> _Checked:
 
 NO_GOAL = -2                  # _Checked.first of a run that meets the limits and has no value for the goal
 NO_INPUT = -3                 # ... of a run that has no value for an input of the study (made before it was added)
+NO_RESULT = -4                # ... of a run that gave no result (failed, or never ran)
 
 
 def columns_in(expr: str, df: pd.DataFrame) -> List[str]:
@@ -340,6 +429,23 @@ def columns_in(expr: str, df: pd.DataFrame) -> List[str]:
     except FormulaError:
         return []
     return [c for c in dict.fromkeys(names) if c in df.columns]
+
+
+def input_limits(s: studies.Study, names: Optional[Sequence[str]] = None) -> List[str]:
+    """The limits that read the shared inputs alone (`azimuth >= 80`): a set that breaks one cannot hold whatever its run
+    gives, so no engine sends it - with the study's own conditions on the inputs (`search.constraints`)."""
+    have = set(names if names is not None else [p.name for p in s.shared] or list(s.search.params))
+    out: Dict[str, None] = {}
+    for t in s.tables:
+        for c in t.constraints:
+            for part in _parts(c):
+                try:
+                    used = set(formula.row_names(part))
+                except FormulaError:
+                    continue
+                if used and used <= have:
+                    out[part] = None
+    return [x for x in out if x not in s.search.constraints]
 
 
 def no_value(expr: str, df: pd.DataFrame, row: Any) -> str:
@@ -373,7 +479,8 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     scenario is judged over the ones it ran (said: covered of combos, the missing listed); otherwise it cannot hold
     ("not run"), as always."""
     spec = td.spec
-    df = td.df
+    # the runs with no result after the others: their set does not hold
+    df = pd.concat([td.df, td.none], ignore_index=True, sort=False) if len(td.none) else td.df
     # the active rows: dropped scenario values left out
     active = np.ones(len(df), bool)
     for col, vals in spec.drop.items():
@@ -382,6 +489,7 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     sub = df.loc[active]
     if sub.empty:
         raise StudyError(f"Table '{spec.name or spec.id}': every scenario value is left out.")
+    none = sub["__state"].notna().to_numpy() if "__state" in sub.columns else np.zeros(len(sub), bool)
     chk = check(sub, spec.constraints)
     objective = goals.filled(spec.objective, sub, chk.ok, lambda d, e: _eval(d, e, "Objective"))    # SM-E17: the weights' scales
     obj = objective.expr.strip()
@@ -402,6 +510,8 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     early = sub[td.late].isna().any(axis=1).to_numpy() if td.late else np.zeros(len(sub), bool)
     if early.any():
         chk = _Checked(chk.ok & ~early, np.where(early, NO_INPUT, chk.first), chk.by, chk.parts, chk.empty | early)
+    if none.any():
+        chk = _Checked(chk.ok & ~none, np.where(none, NO_RESULT, chk.first), np.where(none, np.nan, chk.by), chk.parts, chk.empty & ~none)
     keys = _key(sub, S, tol)
     scen = sub[E] if E else pd.DataFrame(index=sub.index)
     # every active scenario combination of the table
@@ -420,7 +530,9 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     frame["__cid"] = cid
     frame["__ok"] = chk.ok
     frame["__j"] = np.where(chk.ok, j, np.nan)
-    frame["__row"] = np.flatnonzero(active)
+    place = np.flatnonzero(active)
+    frame["__row"] = np.concatenate([td.at, np.full(len(td.none), -1)])[place] if td.at is not None else place
+    frame["__none"] = none
     frame["__first"] = chk.first
     frame["__by"] = chk.by
     frame["__empty"] = chk.empty
@@ -437,11 +549,16 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
         frame["__seed"] = sub[seed].to_numpy() if seed else \
             frame.groupby(gcols + ["__cid"], sort=False, dropna=False).cumcount().to_numpy() + 1   # inside: the rows' order
         from svcore import montecarlo
-        frame, full = montecarlo.frame_samples(frame, gcols, "__seed", mc.statistic, mc.chance)
-        full["__s"] = full.groupby(list(S), sort=False, dropna=False).ngroup()
+        frame["__gone"] = sub.groupby(td.gone, sort=False, dropna=False).ngroup().to_numpy() if td.gone else 0
+        frame, full = montecarlo.frame_samples(frame, gcols + ["__gone"], "__seed", mc.statistic, mc.chance, td.counting is not None)
+        every = full
+        if td.gone:
+            frame = _worst_of(frame, gcols + ["__cid"])
     else:
-        # one run per (S, L, scenario): duplicates (the same run twice) count once - the first
-        frame = frame.drop_duplicates(subset=gcols + ["__cid"], keep="first").reset_index(drop=True)
+        # A2: several rows of one run, or runs that differ only in an input removed since: judged by the worst of them
+        every = frame
+        frame = _worst_of(frame, gcols + ["__cid"])
+    every["__s"] = every.groupby(list(S), sort=False, dropna=False).ngroup()       # (both in the same order: the first rows')
     frame["__s"] = frame.groupby(list(S), sort=False, dropna=False).ngroup()
     frame["__g"] = frame.groupby(gcols, sort=False, dropna=False).ngroup()
     if full is not None:                        # MC: each sample's group, as the reduced frame numbers them
@@ -453,6 +570,7 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     # MC: a scenario with fewer samples back than the study's count is not run whole - missing, as a scenario not run
     # (its statistic over the samples there is still worked out and said)
     whole = (frame["__n"].to_numpy() >= td.mc_count) if full is not None and td.mc_count else np.ones(len(frame), bool)
+    whole = whole & ~frame["__none"].to_numpy(dtype=bool)
     n_full = np.bincount(frame["__g"], weights=whole.astype(float), minlength=n_g).astype(int)
     feasible = ((n_ok == n) & (n > 0)) if partial_ok else ((n_full == n_combo) & (n_ok == n_combo))
     if spec.aggregate == "mean":
@@ -480,7 +598,7 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     first_bad = frame[~frame["__ok"]].sort_values(["__g", "__cid"], kind="stable").drop_duplicates("__g").set_index("__g")
     present = np.zeros((n_g, n_combo), bool)
     present[frame["__g"].to_numpy()[whole], frame["__cid"].to_numpy()[whole]] = True
-    runs_of = (full if full is not None else frame).groupby("__s")["__row"].agg(lambda x: sorted(int(v) for v in x))
+    runs_of = every[~every["__none"].to_numpy(dtype=bool)].groupby("__s")["__row"].agg(lambda x: sorted(int(v) for v in x))
     firsts = frame.drop_duplicates("__s").set_index("__s")
     gfirst = frame.drop_duplicates("__g").set_index("__g")
     if full is not None:                        # MC: each group's samples, found once (not per set)
@@ -495,7 +613,7 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
         f0 = firsts.loc[sid]
         skey = tuple(f0[c] for c in S)
         bg = int(bg)
-        runs = runs_of.loc[sid]
+        runs = runs_of.loc[sid] if sid in runs_of.index else []
         cover = {"covered": int(n_full[bg]), "combos": int(n_combo),
                  "missing": [combo_rows[i] for i in np.flatnonzero(~present[bg])[:MISSING_LISTED]] if E and n_full[bg] < n_combo else []}
         if full is not None:                    # MC: the fewest samples in a scenario of it, and its samples kept
@@ -516,19 +634,35 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
                 k = int(r["__first"])
                 failed = {"scenario": combo_rows[int(r["__cid"])], "constraint": chk.parts[k] if 0 <= k < len(chk.parts) else "",
                           "by": None if not np.isfinite(r["__by"]) else round(float(r["__by"]), 6)}
-                if k == NO_INPUT:                           # MS-1: the reason in words, and what is empty for the page
+                if k == NO_RESULT:                          # A1: no result in any round that counts
+                    why = str(sub.at[r["__label"], "__state"])
+                    failed = {**failed, "constraint": "failed" if why == "failed" else "not run", "by": None, "code": why}
+                elif k == NO_INPUT:                           # MS-1: the reason in words, and what is empty for the page
                     what = ", ".join(c for c in td.late if pd.isna(sub.at[r["__label"], c]))
-                    failed = {**failed, "constraint": f"made before {what} existed", "by": None, "before": what}
+                    failed = {**failed, "constraint": f"made before {what} existed", "by": None, "before": what, "code": "no_input"}
                 elif bool(r.get("__empty", False)):
                     what = no_value(obj if k == NO_GOAL else str(failed["constraint"]), sub, r["__label"])
                     failed = {**failed, "constraint": f"no value for {what}", "by": None, "no_value": what,
-                              "goal": k == NO_GOAL}
+                              "goal": k == NO_GOAL, "code": "no_value"}
             else:
                 miss = int(np.flatnonzero(~present[bg])[0])
-                failed = {"scenario": combo_rows[miss], "constraint": "not run", "by": None}
+                failed = {"scenario": combo_rows[miss], "constraint": "not run", "by": None, "code": "not_run"}
             by_s[skey] = {"status": "fail", "score": None, "local": None, "worst": None, "failed": failed, "runs": runs, "_rank": np.inf,
                           **cover}
     return TableAnswer(by_s)
+
+
+def _worst_of(frame: pd.DataFrame, cols: List[str]) -> pd.DataFrame:
+    """One row per group of `cols`: one with no result first, then one that fails, then the largest J (minimised); the
+    first of equals. The groups in the order they first appear."""
+    if not frame.duplicated(subset=cols).any():
+        return frame.reset_index(drop=True)
+    g = frame.groupby(cols, sort=False, dropna=False).ngroup().to_numpy()
+    bad = np.where(frame["__none"].to_numpy(dtype=bool), 2, np.where(frame["__ok"].to_numpy(dtype=bool), 0, 1))
+    j = np.nan_to_num(frame["__j"].to_numpy(dtype=float), nan=-np.inf)
+    order = np.lexsort((-j, -bad, g))                 # (stable: the first of equals)
+    first = order[np.concatenate([[True], np.diff(g[order]) != 0])]
+    return frame.iloc[first].reset_index(drop=True)
 
 
 MISSING_LISTED = 50               # the missing scenario combinations listed per set (the count is always whole)
@@ -591,9 +725,37 @@ def pareto_mask(scores: np.ndarray) -> np.ndarray:
 
 
 def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None) -> Dict[str, Any]:
-    """The ranked table (the /api/sweeps/common shape, tests/fixtures/sweeps/common.json)."""
+    """The ranked table (the /api/sweeps/common shape, tests/fixtures/sweeps/common.json). With a study's rounds also
+    `computed_on` and `warnings` (svcore/counted.computed_on; `uncounted_better` {round, values, score, best}: a round the
+    user took out would give a better set)."""
+    out = _rank(s, frames)
+    if "warnings" in out:
+        out["warnings"] += _uncounted_better(s, frames, out)
+    return out
+
+
+def _uncounted_better(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], now: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """A4: each round out of the calculation that would bring a better best, were it counted too."""
+    out: List[Dict[str, Any]] = []
+    # scores that move with the runs counted (weights not measured yet, a Pareto front's) cannot be compared
+    if now["mode"] != "minworst" or any(not all(goals.scale_of(x) for x in goals.terms(t.objective)) for t in s.tables):
+        return out
+    sign = 1.0 if s.tables[0].objective.sense == "min" else -1.0
+    best = next((r for r in now["rows"] if r["feasible"]), None)
+    for k in sorted(counted.round_choice(s, "not_counted") & {r.round for r in s.history}):
+        try:
+            top = next((r for r in _rank(s, frames, also=[k])["rows"] if r["feasible"]), None)
+        except StudyError:
+            continue
+        if top is not None and (best is None or sign * top["score"] < sign * best["score"] - 1e-12 * abs(best["score"])):
+            out.append({"code": "uncounted_better", "round": k, "values": top["values"], "score": top["score"],
+                        "best": best["score"] if best is not None else None})
+    return out
+
+
+def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Sequence[int] = ()) -> Dict[str, Any]:
     t0 = time.perf_counter()
-    tds = load_tables(s, frames)
+    tds = load_tables(s, frames, also)
     S = tds[0].shared
     tol = {p.name: float(p.tolerance or 0) for p in s.shared}
     from svcore import scenarios
@@ -647,7 +809,7 @@ def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None) -> 
             p.pop("_rank", None)
     order = sorted(range(len(rows)), key=lambda i: (rows[i]["rank"] is None, rows[i]["rank"] or 0))
     rows = [rows[i] for i in order]
-    mc_out = _monte_carlo(s, tds, rows, [samples[i] for i in order], mode)
+    mc_out = _monte_carlo(s, tds, rows, [samples[i] for i in order], mode) if not also else None
     mapping = [{"table": t.id, "column": c, "name": n, "score": 1.0, "confirmed": True} for t in s.tables for c, n in t.rename.items()]
     return {
         "study": s.name, "mode": mode, "shared": S,
@@ -660,7 +822,17 @@ def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None) -> 
         "incomplete": sum(1 for r in rows if r["incomplete"]), "scenarioMode": scenarios.settings(s).mode,
         "seconds": round(time.perf_counter() - t0, 4),
         **({"monteCarlo": mc_out} if mc_out is not None else {}),
+        **_computed_on(tds),
     }
+
+
+def _computed_on(tds: List[TableData]) -> Dict[str, Any]:
+    kept = [(td.raw, td.rows, td.counting, judged_columns(td.spec, td.raw)) for td in tds if td.rows is not None and td.counting is not None]
+    if not kept:
+        return {}
+    name = [("" if len(tds) == 1 else f"{td.spec.name or td.spec.id}: ") for td in tds]
+    said = [n + goals.label(td.spec.objective) for n, td in zip(name, tds) if goals.label(td.spec.objective)]
+    return counted.computed_on(kept, "; ".join(said), [n + c for n, td in zip(name, tds) for c in td.spec.constraints])
 
 
 def _monte_carlo(s: studies.Study, tds: List[TableData], rows: List[Dict[str, Any]], samples: List[Dict[str, Any]],
@@ -839,6 +1011,8 @@ def report_html(s: studies.Study, result: Optional[Dict[str, Any]], labels: Dict
     else:
         c = result["counts"]
         out.append(f"<p>{L('holds', n=c['feasible'], of=c['values'])}</p>")
+        for line in counted.said(result):              # E4: what it was computed on, and what to know of it
+            out.append(f"<p class='muted'>{_h.escape(line)}</p>")
         mc = result.get("monteCarlo") or {}
         if mc.get("compare"):          # MC: the page's words (mcBetter / mcCannotTell / mcTooFew), else in English
             from svcore.montecarlo import verdict_text

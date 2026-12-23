@@ -92,6 +92,9 @@ function useStudyFileTables(path: string, round: number, runs: number, since?: n
   return r;
 }
 
+/** A study of several tables is headed by its own name - else by its first table's: the one worked on is marked below it. */
+const headName = (s: Study) => (s.tables.length > 1 ? s.savedAs ?? s.tables[0].name : s.name);
+
 /** An open table: a click shows it in the four steps; with merged parts, they are listed under it. */
 function TabItem({ s, i, on, fileTable }: { s: Study; i: number; on: boolean; fileTable?: FileTable }) {
   const t = useT();
@@ -101,9 +104,9 @@ function TabItem({ s, i, on, fileTable }: { s: Study; i: number; on: boolean; fi
   return (
     <>
       <div className="sw-nav-row">
-        <button className={`sw-nav-item sw-nav-table${on ? " on" : ""}`} data-nav="table" aria-current={on ? "true" : undefined} title={s.name}
+        <button className={`sw-nav-item sw-nav-table${on ? " on" : ""}`} data-nav="table" aria-current={on ? "true" : undefined} title={headName(s)}
           onClick={() => showData(i)}>
-          <span className="sw-nav-dot" aria-hidden="true" /><span className="sw-ellipsis">{s.name}</span>
+          <span className="sw-nav-dot" aria-hidden="true" /><span className="sw-ellipsis">{headName(s)}</span>
           {nRounds > 0 && <span className="hint sw-nav-rounds" data-rounds={nRounds}>{t("nvRounds", { n: nRounds })}</span>}
           <span className="sw-nav-n">{s.rows.toLocaleString()}</span>
         </button>

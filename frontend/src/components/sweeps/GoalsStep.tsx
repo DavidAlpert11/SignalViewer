@@ -9,6 +9,7 @@ import { useT, type TFn } from "../../i18n";
 import { sweepApi, type VariantResult } from "../../sweeps/api";
 import { JUDGES, MC_STATISTICS, condText, type GoalVariant, type Judge, type McStatistic } from "../../sweeps/model";
 import { fmtValue, roundOutward } from "../../sweeps/scales";
+import { heldOf, judgeText, missedText, noScenario, partOf } from "../../sweeps/coverage";
 import { blockers, simpleLimit } from "../../sweeps/limits";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import ConditionRow from "./ConditionRow";
@@ -27,21 +28,26 @@ export const goalSummary = (t: TFn, g: GoalVariant): ReactNode => {
 };
 
 /** What the optimization does now, in a sentence: by what the sets that hold are ranked. */
-function optimizeNow(t: TFn, g: GoalVariant, a: Study["answer"]): string {
+function optimizeNow(t: TFn, g: GoalVariant, s: Study): string {
+  const a = s.answer;
+  // C4: no set ran in every scenario - none is ranked over all, and Results has the best of each scenario
+  if (partOf(s) && g.optimize.length) return missedText(t, s);
   const n = (a?.counts.holding ?? 0).toLocaleString();
   // robust to some parameters: only the sets that hold robustly are ranked
   const rh = a?.sets.find((c) => c.name === "#robustHolds")?.values;
   let r = 0;
   if (rh) for (let i = 0; i < rh.length; i++) r += rh[i] === 1 ? 1 : 0;
   const robust = rh ? ` ${t("swOptimizeRobust", { n: r.toLocaleString() })}` : "";
-  return optimizeLine(t, g, a, n) + (g.optimize.length ? robust : "");
+  return optimizeLine(t, g, s, n) + (g.optimize.length ? robust : "");
 }
 
-function optimizeLine(t: TFn, g: GoalVariant, a: Study["answer"], n: string): string {
+function optimizeLine(t: TFn, g: GoalVariant, s: Study, n: string): string {
+  const a = s.answer;
   if (!g.optimize.length) return t("swOptimizeNone");
   if (g.optimize.length === 1) {
     const o = g.optimize[0];
-    return t("swOptimizeNow1", { n, c: o.column, j: t(`swJudgeIn_${g.judge ?? "worst"}` as const), dir: t(o.direction === "max" ? "swLargest" : "swSmallest") });
+    const j = judgeText(t, s, g.judge);
+    return t(j ? "swOptimizeNow1" : "swOptimizeNowFlat", { n, c: o.column, j, dir: t(o.direction === "max" ? "swLargest" : "swSmallest") });
   }
   const pareto = a?.sets.find((c) => c.name === "#pareto")?.values;
   let p = 0;
@@ -57,13 +63,16 @@ function JudgeSelect({ study, mc }: { study: Study; mc: boolean }) {
   const t = useT();
   const g = study.question.goals[study.question.active];
   const cur: Judge = g?.judge ?? "worst";
+  // C4: no scenario - the runs of a set are its repeats; with one run each there is nothing to judge over
+  const flat = noScenario(study);
+  if (flat && !judgeText(t, study, cur)) return null;
   return (
     <label className="sw-field sw-judge" title={t("swJudgeHint")}>{t(mc ? "mcAcross" : "swJudgeBy")}
       <select value={cur} data-testid="sw-judge" onChange={(e) => {
         const j = e.target.value as Judge;
         useSweeps.getState().updateGoal(j === "worst" ? { judge: undefined } : { judge: j });
       }}>
-        {JUDGES.map((j) => <option key={j} value={j}>{t(JUDGE_WORDS[j])}</option>)}
+        {JUDGES.map((j) => <option key={j} value={j}>{flat ? judgeText(t, study, j) : t(JUDGE_WORDS[j])}</option>)}
       </select>
     </label>
   );
@@ -154,9 +163,11 @@ export function GoalMore({ study }: { study: Study }) {
 /** The goal's column headers - the same in the definition before any run. */
 export function GoalHead({ weights }: { weights: boolean }) {
   const t = useT();
+  const study = useSweeps((s) => s.studies[s.active]);
+  const hint = t(study && noScenario(study) ? "swGoalTableHintFlat" : "swGoalTableHint");
   return (
     <>
-      <th className="sw-th-goal" title={t("swGoalTableHint")}>{t("swLimitMin")}</th><th className="sw-th-goal" title={t("swGoalTableHint")}>{t("swLimitMax")}</th>
+      <th className="sw-th-goal" title={hint}>{t("swLimitMin")}</th><th className="sw-th-goal" title={hint}>{t("swLimitMax")}</th>
       <th className="sw-th-goal" title={t("swOptimizeMoreHint")}>{t("swGoalOptimize")}</th>
       {weights && <th className="sw-th-goal" title={t("swWeightHint")}>{t("swWeight")}</th>}
     </>
@@ -177,7 +188,7 @@ export function GoalUnder({ study }: { study: Study }) {
       ))}
       {others > 0 && <p className="hint">{t("swGoalOthers", { n: others })}</p>}
       <Blockers study={study} />
-      <p className="hint sw-optimize-now" aria-live="polite">{optimizeNow(t, g, study.answer)}
+      <p className="hint sw-optimize-now" aria-live="polite">{optimizeNow(t, g, study)}
         {/* what the next runs are proposed by: this goal, the score with these weights (svcore/objective.py) */}
         {study.studyTable && g.optimize.length > 0 && <> {t(g.optimize.length > 1 ? "swDrivesNextScore" : "swDrivesNext")}</>}
         {study.studyTable && frozen && <> <button className="linklike sw-rescale" title={t("swRescaleHint")}
@@ -205,7 +216,7 @@ const BLOCKERS_SHOWN = 3;
 function Blockers({ study }: { study: Study }) {
   const t = useT();
   const a = study.answer, g = study.question.goals[study.question.active];
-  if (!a || !g.conditions.length || a.counts.holding > 0 || g.combine === "or") return null;
+  if (!a || !g.conditions.length || heldOf(study) > 0 || g.combine === "or") return null;
   const list = blockers(g, a);
   if (!list.length) return <p className="sw-blockers" role="status" data-testid="sw-blockers">{t("swBlockNone")}</p>;
   const shown = list.slice(0, BLOCKERS_SHOWN), more = list.slice(BLOCKERS_SHOWN);

@@ -24,7 +24,7 @@ interface Blocker { i: number; label: string; op?: string; drop: number; at: num
  *  hold were it the only one dropped and the value at which the first of them holds (the server's, on every set),
  *  the most freeing first. Empty while a set holds, with no limit, or with "any one of" the limits. */
 export function blockers(g: GoalVariant, a: Answer | null | undefined): Blocker[] {
-  if (!a || !g.conditions.length || a.counts.holding > 0 || g.combine === "or") return [];
+  if (!a || !g.conditions.length || a.counts.holding > 0 || a.missed?.whole === 0 || g.combine === "or") return [];
   return a.conditions.map((c, i) => ({ i, label: c.label, op: g.conditions[i]?.op, drop: c.dropHolds ?? 0, at: c.firstAt ?? null }))
     .filter((b) => b.drop > 0).sort((x, y) => y.drop - x.drop);
 }

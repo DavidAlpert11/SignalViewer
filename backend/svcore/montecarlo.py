@@ -401,26 +401,34 @@ def with_seeds(st: Settings, seeds: List[int]) -> Settings:
     return replace(st, seeds=list(seeds))
 
 
-def frame_samples(frame: pd.DataFrame, keys: List[str], seed_col: str, statistic: str, chance: float) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def frame_samples(frame: pd.DataFrame, keys: List[str], seed_col: str, statistic: str, chance: float,
+                  every_row: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """sweeps_common.answer_table's inner step: the per-sample frame (keys + "__cid", "__ok", "__jraw", seed_col,
     "__row", "__first", "__by") reduced to one row per keys + scenario: "__j" the statistic (NaN when the chance
-    constraint fails), "__ok" the chance constraint, "__n" the samples, the first failing sample's reason. Returns
+    constraint fails), "__ok" the chance constraint, "__n" the samples with a result, the first failing sample's reason.
+    A sample whose run gave no result ("__none") fails its scenario whatever the chance. every_row (a study's rounds: a
+    run repeated in a later round is out already): each row is a sample, a seed written twice too. Returns
     (reduced, the samples kept for the intervals)."""
     gk = keys + ["__cid"]
-    f = frame.drop_duplicates(subset=gk + [seed_col], keep="first").reset_index(drop=True)   # a sample run twice: once
+    f = (frame if every_row else frame.drop_duplicates(subset=gk + [seed_col], keep="first")).reset_index(drop=True)   # a sample run twice: once
+    none = f["__none"].to_numpy(dtype=bool) if "__none" in f.columns else np.zeros(len(f), bool)
     gid = f.groupby(gk, sort=False, dropna=False).ngroup().to_numpy()
-    red = reduce_groups(gid, f["__jraw"].to_numpy(dtype=float), f["__ok"].to_numpy(dtype=bool), statistic, chance)
-    # one row per cell: the first sample's keys; a failing cell reports its first failing sample
+    n_g = int(gid.max()) + 1 if len(gid) else 0
+    red = reduce_groups(gid, f["__jraw"].to_numpy(dtype=float), f["__ok"].to_numpy(dtype=bool), statistic, chance, n_g)
+    lost = np.bincount(gid, weights=none.astype(float), minlength=n_g)
+    # one row per cell: the first sample's keys; a failing cell reports its first failing sample (one with no result first)
     first = pd.Series(np.arange(len(f))).groupby(gid).first().to_numpy()
-    bad = ~f["__ok"].to_numpy(dtype=bool)
-    bad_idx = pd.Series(np.flatnonzero(bad)).groupby(gid[bad]).first()
     out = f.iloc[first].reset_index(drop=True).copy()
-    ok = red["ok"]
+    ok = red["ok"] & (lost == 0)
     out["__ok"] = ok
     out["__j"] = np.where(ok, red["value"], np.nan)
-    out["__n"] = red["n"].astype(int)
+    out["__n"] = (red["n"] - lost).astype(int)
+    if "__none" in f.columns:
+        out["__none"] = lost > 0
     first_bad = np.full(len(out), -1)
-    first_bad[bad_idx.index.to_numpy(dtype=int)] = bad_idx.to_numpy(dtype=int)
+    for bad in (~f["__ok"].to_numpy(dtype=bool), none):
+        idx = pd.Series(np.flatnonzero(bad)).groupby(gid[bad]).first()
+        first_bad[idx.index.to_numpy(dtype=int)] = idx.to_numpy(dtype=int)
     has_bad = (~ok) & (first_bad >= 0)
     for c in [c for c in ("__first", "__by", "__empty", "__label") if c in out.columns]:
         v = out[c].to_numpy(copy=True)

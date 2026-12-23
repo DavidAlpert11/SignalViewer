@@ -27,9 +27,15 @@ export const studyApi = {
   tables: (study_path: string, since?: number | null) =>
     call<StudyTables>(`/api/sweeps/study/tables?study_path=${encodeURIComponent(study_path)}${since ? `&since=${since}` : ""}`),
   wholeTable: (study_path: string, table: string) => call<{ path: string }>("/api/sweeps/whole-table", { study_path, table }),
-  open: (study_path: string) => call<{ path: string; study: Study }>("/api/sweeps/study/open", { study_path }),
-  save: (path: string, study: Study, template?: string) =>
-    call<{ path: string; written: string[] }>("/api/sweeps/study/save", { path, study, ...(template ? { template } : {}) }),
+  open: (study_path: string) => call<{ path: string; study: Study; stamp?: string }>("/api/sweeps/study/open", { study_path }),
+  /** E2: `base` - the study as this page read it: what another program wrote since is kept. A setting changed on both
+   *  sides: nothing is written and `conflicts` names it, until `prefer` says whose */
+  save: (path: string, study: Study, more: { template?: string; base?: Study; prefer?: "mine" | "theirs" } = {}) =>
+    call<{ path: string; saved?: boolean; conflicts?: string[]; study?: Study; written: string[]; stamp?: string }>("/api/sweeps/study/save", { path, study,
+      ...(more.template ? { template: more.template } : {}), ...(more.base ? { base: more.base } : {}), ...(more.prefer ? { prefer: more.prefer } : {}) }),
+  /** E2: was the file written since `stamp` (of open / save) */
+  changed: (study_path: string, stamp: string) =>
+    call<{ stamp: string; changed: boolean; missing: boolean }>(`/api/sweeps/study/changed?study_path=${encodeURIComponent(study_path)}&stamp=${encodeURIComponent(stamp)}`),
   /** EV7: study templates - the examples' studies that run from the app, then the user's (~/.signalviewer/study_templates) */
   templates: () => call<{ templates: StudyTemplate[]; folder: string }>("/api/sweeps/study/templates"),
   saveTemplate: (name: string, study: Study, study_path?: string) =>
@@ -57,7 +63,7 @@ export const studyApi = {
   /** C10: one report of the study (HTML) - its words sent in the user's language */
   report: (req: StudyReq, path: string, labels: Record<string, string>, lang: string) =>
     call<{ path: string; values: number }>("/api/sweeps/study/report", { ...req, path, labels, lang }),
-  nextRuns: (req: StudyReq & { as_shown?: boolean }) => call<NextRunsResult>("/api/sweeps/next-runs", req),
+  nextRuns: (req: StudyReq & { as_shown?: boolean; shown?: string }) => call<NextRunsResult>("/api/sweeps/next-runs", req),
   /** RN-2: a page of the round about to be sent (the study as it is now, with the user's changes); ask: my optimizer is
    *  run for it - else nothing is written or started */
   round: (req: StudyReq, page: { offset: number; limit: number }, ask = false) => call<RoundTable>("/api/sweeps/round", { ...req, ...page, ...(ask ? { ask } : {}) }),

@@ -160,14 +160,14 @@ def test_study_loop_keeps_the_scales(tmp_path):
     from svcore import objective as goals
     e = goals.expression(terms)
     edit(path, lambda d: d["tables"][0].__setitem__("objective", {"expr": e, "sense": "min", "terms": terms, "made": e}))
-    assert cli.main(["loop", path, "--max-rounds", "2"]) in (0, 4)
+    assert cli.main(["loop", path, "--yes", "--max-rounds", "2"]) in (0, 4)
     s = S.load(path)
     kept = goals.terms(s.tables[0].objective)
     assert all(goals.scale_of(t) for t in kept)                     # measured once, kept in the file - as the app
     pts = loop.points(s)
     assert len(pts) == 2 and loop.goal_same(pts[0]["goal"], pts[1]["goal"])
     first = [goals.scale_of(t) for t in kept]
-    cli.main(["loop", path, "--max-rounds", "1"])
+    cli.main(["loop", path, "--yes", "--max-rounds", "1"])
     assert [goals.scale_of(t) for t in goals.terms(S.load(path).tables[0].objective)] == first
 
 
@@ -390,7 +390,7 @@ def test_an_input_removed_in_the_middle(tmp_path):
     eight = whole[whole["Kd"] == 8]
     rk = SC.rank(s)
     assert rk["counts"]["values"] == len(eight[["Kp", "Ki"]].drop_duplicates())
-    assert sorted(i for r in rk["rows"] for i in r["tables"][0]["runs"]) == list(range(len(eight)))
+    assert sorted(i for r in rk["rows"] for i in r["tables"][0]["runs"]) == list(eight.index)      # the rows of the files, as /api/sweeps/common/runs reads them
     assert run_pool.summary(s)["remaining"] == 9 - rk["counts"]["values"]
     s = rounds(path, 1)                                              # the command still names {{Kd}}: it gets 8
     params = [json.load(open(os.path.join(L.round_dir(s, s.history[-1]), "T1", p.run_id + ".json"))) for p in s.history[-1].proposals]

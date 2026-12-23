@@ -461,7 +461,7 @@ pid_run.py`, הקובץ של העוטף כטבלה של הסבב) עם האופ�
 ובחירות תכן (עץ PID / LQR עם מסנן תחת PID, מורץ מהאפליקציה; אותו דבר כטבלה גמורה עם תאים ריקים, שמזוהה ב*עמודות ומטרה*
 בעצמו). ליד כל בחירה ב*הריצות הבאות*, **נסו ▸** פותח את המקרה שלה. משורת הפקודה:
 `signalviewer-cli study-example` מונה אותם, `study-example <case> --out <folder>` כותב אחד, `study loop <its study>
---local` מריץ אותו עד העצירה שלו.
+--yes --local` מריץ אותו עד העצירה שלו.
 
 *קובץ ▾ ▸ שמירת המחקר כתבנית…* שומר מחקר שרץ מהאפליקציה - העמודות, המטרה (כולל המשקלים), איך מריצים ואיך נבחר הסבב הבא, בלי
 הסבבים - ב-`~/.signalviewer/study_templates`, עם הסקריפטים שהוא מריץ מהתיקייה שלו (`{{study_dir}}/…`). *מעטפות ריצה ▸
@@ -520,7 +520,7 @@ python -m signalviewer.study pool   drones.svstudy.json --pick first --n 20   # 
 python -m signalviewer.study submit drones.svstudy.json [--yes] [--clean]   # shows the command; asks unless --yes
 python -m signalviewer.study merge  drones.svstudy.json [--round K]          # the round's results merged now; its check
 python -m signalviewer.study wait   drones.svstudy.json             # 0 all done, 4 some failed, 5 timed out
-python -m signalviewer.study loop   drones.svstudy.json --max-rounds 5 [--local] [--strategy genetic]   # as next.strategy
+python -m signalviewer.study loop   drones.svstudy.json --yes --max-rounds 5 [--local] [--strategy genetic]   # as next.strategy
 python -m signalviewer.study wrap   pid_run.py params.json            # any Python script with the app's own Python
 ```
 

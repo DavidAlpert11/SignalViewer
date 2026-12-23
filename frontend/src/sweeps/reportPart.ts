@@ -15,6 +15,7 @@ import { hasFilter } from "./filters";
 import { filterParts, setKeep } from "./tabs";
 import { filterText, fmtValue } from "./scales";
 import { acrossOf, sweepsIdle, useSweeps, wireQuestion, type Study } from "./state";
+import { heldOf, judgeText, noScenario } from "./coverage";
 import { reopenLastStudies } from "./reopen";
 import { activeColumns, activeParams, colLabel, showKeyOf, mapAxes, mapList, mapSpec, scopeKey, scopeMask, setColumns, shownAxes, tableColumns, tableRows } from "./view";
 import { KINDS } from "./next";
@@ -36,12 +37,12 @@ function questionLines(t: TFn, s: Study): string[] {
     out.push(`${t("swRoleHold")} - ${h.name}: ${(q.holdValues[h.name]?.length ? q.holdValues[h.name] : h.values ?? []).join(", ")}`);
   if (q.removed.length) out.push(t("swRepRemoved", { list: q.removed.join(", ") }));
   q.goals.forEach((g, i) => {
-    const where = (c: (typeof g.conditions)[number]) => (c.mode === "all" ? t("swInAll") : c.mode === "atLeast" ? `${t("swAtLeast")} ${c.k}`
+    const where = (c: (typeof g.conditions)[number]) => (c.mode === "all" ? (noScenario(s) ? "" : t("swInAll")) : c.mode === "atLeast" ? `${t("swAtLeast")} ${c.k}`
       : c.mode === "share" ? `${t("swShare").replace("…", String(c.pct ?? 100))}`
       : `${t("swOnlyIn")} ${Object.entries(c.where ?? {}).map(([k, v]) => `${k} ${v.join(", ")}`).join("; ")}`);
-    const conds = g.conditions.map((c) => `${c.column} ${c.op} ${c.value} (${where(c)})`).join(g.combine === "or" ? ` ${t("swOr")} ` : ` ${t("swAnd")} `);
+    const conds = g.conditions.map((c) => `${c.column} ${c.op} ${c.value}${where(c) ? ` (${where(c)})` : ""}`).join(g.combine === "or" ? ` ${t("swOr")} ` : ` ${t("swAnd")} `);
     const opt = g.optimize.map((o) => `${o.direction === "max" ? t("swMaximize") : t("swMinimize")} ${o.column}`).join(", ")
-      + (g.optimize.length && g.judge && g.judge !== "worst" ? ` · ${t("swJudgeBy")}: ${t(`swJudgeIn_${g.judge}` as const)}` : "");
+      + (g.optimize.length && g.judge && g.judge !== "worst" && judgeText(t, s, g.judge) ? ` · ${t("swJudgeBy")}: ${judgeText(t, s, g.judge)}` : "");
     out.push(`${goalName(t, g, i)}${i === q.active ? ` (${t("swRepShownGoal")})` : ""}: ${[conds, opt].filter(Boolean).join(" - ") || t("swGoalEmpty")}`);
   });
   const robust = Object.entries(q.robust ?? {});
@@ -150,8 +151,9 @@ function tablePart(study: Study, lang: Lang): Record<string, unknown> | null {
   const rows = tableRows(study);         // what the table shows: also after "show only the sets that hold"
   return {
     id: study.tableId, question: wireQuestion(study), title: study.name, subtitle: study.sources.join(" + "), sections, labels: reportLabels(t, study),
-    summary: [[t("swRuns"), a.counts.rows], [t("swSets"), a.counts.sets], [t("swCombos"), a.counts.combos],
-      [t("swRepHolding"), `${a.counts.holding} / ${a.counts.sets}`], [t("swMissing"), a.counts.sets - a.counts.complete], [t("swRepShownNow"), rows.length]],
+    ready: !study.studyTable,
+    summary: [[t("swRuns"), a.counts.rows], [t("swSets"), a.counts.sets], ...(noScenario(study) ? [] : [[t("swCombos"), a.counts.combos]]),
+      [t("swRepHolding"), `${heldOf(study)} / ${a.counts.sets}`], ...(noScenario(study) ? [] : [[t("swMissing"), a.counts.sets - a.counts.complete]]), [t("swRepShownNow"), rows.length]],
     // the table as on screen (S04): its columns, its sets in its order (only those that hold, sorted)
     columns: ["#rank", ...tableColumns(study), "#holds"], rows, axes: shownAxes(study), shown: shown.length < n ? shown : null, top: 25,
     include: { plot: true, map: figs.maps.length > 0, points: figs.scatters.length > 0, contour: figs.contours.length > 0, table: true, provenance: true, iterations: true },
@@ -188,16 +190,41 @@ function partName(): string {
   return s?.answer ? s.name.replace(/\.[^.]+$/, "") : "";
 }
 
-/** TR8: the study file's name, then every open table's - what [[sweep NAME]] is matched against. */
-function openNames(): { names: string[]; study: boolean } {
-  const st = useSweeps.getState(), study = studyOpen();
-  return { names: [...(study ? [st.common.study?.name || st.common.path.split(/[\\/]/).pop() || ""] : []), ...st.studies.map((s) => s.name)], study };
+/** SF-1: a table's part as it was when it was put in a report - a study that works on another of its tables since then
+ *  still has it, so `[[sweep design_B]]` stays design_B's answer. */
+const kept = new Map<string, Partial<Record<Lang, Record<string, unknown>>>>();
+function keep(s: Study, lang: Lang): Record<string, unknown> | null {
+  const part = tablePart(s, lang);
+  if (part) kept.set(s.tableId, { ...kept.get(s.tableId), [lang]: part });
+  return part;
 }
-/** TR8: the open table or study file of this name: -1 the study file, else the table's index; null when none. */
-function byName(name: string): number | null {
-  const { names, study } = openNames();
-  const i = matchSweepName(names, name, useSweeps.getState().active + (study ? 1 : 0));
-  return i < 0 ? null : study ? i - 1 : i;
+
+/** What a name stands for: the study file (`i` -1), an open study's table worked on, or (`table`) another of its tables. */
+interface Named { name: string; i: number; table?: string }
+/** TR8: the study file's name, then every open table's - what [[sweep NAME]] is matched against; then (SF-1) a study's
+ *  own name and its tables put in a report before, where no table worked on has that name. */
+function openNames(): Named[] {
+  const st = useSweeps.getState();
+  const out: Named[] = [...(studyOpen() ? [{ name: st.common.study?.name || st.common.path.split(/[\\/]/).pop() || "", i: -1 }] : []),
+    ...st.studies.map((s, i) => ({ name: s.name, i }))];
+  const add = (x: Named) => { if (matchSweepName(out.map((n) => n.name), x.name) < 0 && !out.some((n) => matchSweepName([n.name], x.name) === 0)) out.push(x); };
+  st.studies.forEach((s, i) => {
+    if (s.savedAs) add({ name: s.savedAs, i });
+    for (const tb of s.tables) if (tb.id !== s.tableId && kept.has(tb.id)) add({ name: tb.name, i, table: tb.id });
+  });
+  return out;
+}
+/** TR8: what is open under this name, or null. */
+function byName(name: string): Named | null {
+  const names = openNames(), active = useSweeps.getState().active;
+  const k = matchSweepName(names.map((n) => n.name), name, names.findIndex((n) => n.i === active && !n.table));
+  return k < 0 ? null : names[k];
+}
+/** The part of what a name stands for. */
+function partOfName(x: Named, lang: Lang): Record<string, unknown> | null {
+  if (x.i < 0) return studyPart(lang);
+  if (x.table) { const k = kept.get(x.table); return k?.[lang] ?? k?.en ?? k?.he ?? null; }
+  return keep(useSweeps.getState().studies[x.i], lang);
 }
 
 /** SM-E18: a study file with its table open - the table's own part too (its verdict, margins, figures and journal),
@@ -212,17 +239,17 @@ registerSweepSource({
   name: partName,
   data: (lang, name) => {
     if (name) {
-      const i = byName(name);
-      if (i === null) return null;
-      const part = i < 0 ? studyPart(lang) : tablePart(useSweeps.getState().studies[i], lang);
-      return part ? (i < 0 ? { study: part, ...ofStudy(lang) } : { table: part }) : null;
+      const x = byName(name);
+      if (x === null) return null;
+      const part = partOfName(x, lang);
+      return part ? (x.i < 0 ? { study: part, ...ofStudy(lang) } : { table: part }) : null;
     }
     const s = active();
-    const part = studyOpen() ? studyPart(lang) : s ? tablePart(s, lang) : null;
+    const part = studyOpen() ? studyPart(lang) : s ? keep(s, lang) : null;
     return part ? (studyOpen() ? { study: part, ...ofStudy(lang) } : { table: part }) : null;
   },
   has: (name) => byName(name) !== null,
-  names: () => openNames().names.map((n) => n.replace(/\.[^.\s]{1,8}$/, "")),
+  names: () => openNames().map((n) => n.name.replace(/\.[^.\s]{1,8}$/, "")),
   // nothing open (a reload, a session opened before the area was visited): the last studies, then their answers
   ready: async () => {
     const st = useSweeps.getState();
@@ -246,7 +273,8 @@ export async function putInReport(): Promise<void> {
   // [[sweep]] - is only shown
   const text = docText(app.ws, app.lang), name = partName();
   const pinned = !!name && !/[[\]|\n]/.test(name) && !/^across\b/i.test(name)
-    && openNames().names.filter((n) => matchSweepName([n], name) === 0).length === 1;
+    && openNames().filter((n) => matchSweepName([n.name], name) === 0).length === 1;
+  if (s?.answer) { keep(s, "en"); keep(s, "he"); }          // SF-1: this table's, whatever is worked on when the report is read
   const ref = pinned ? `[[sweep ${name}]]` : "[[sweep]]";
   const has = pinned ? new RegExp(`\\[\\[\\s*sweep\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*(\\||\\]\\])`, "i").test(text) : false;
   if (!has && !/\[\[\s*sweep\s*(\||\]\])/i.test(text)) {

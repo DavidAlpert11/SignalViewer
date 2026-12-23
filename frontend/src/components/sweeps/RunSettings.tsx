@@ -15,7 +15,7 @@ import { studyApi } from "../../sweeps/studyApi";
 import { useCommands } from "../../sweeps/commands";
 import { programFolder, programText, restText, setProgram, setRest } from "../../sweeps/program";
 import { notify, notifyError } from "../../sweeps/notify";
-import { BY_NUMBER, commandText, defaultWorkers, farmKeys, joinCommand, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
+import { BY_NUMBER, commandText, defaultWorkers, farmKeys, fixOnePlace, joinCommand, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 
 const n = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
 
@@ -265,9 +265,10 @@ function ProgramCard({ k }: { k: number }) {
 }
 
 /** Card 2: the command - what follows the program, with its helpers. */
-function CommandCard() {
+function CommandCard({ k }: { k: number }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study)!;
+  const place = useCommands(true, k).p?.one_place;
   const caret = useRef<[number, number] | null>(null);
   const where = runWhere(study);
   return (
@@ -277,6 +278,11 @@ function CommandCard() {
       <CommandField onCaret={(at) => { caret.current = at; }} value={restText(study)} label={t("rnCommand")}
         ph={where === "pc" ? "-o {{results_dir}} {{param_pairs}}" : "--list {{params_files}}"}
         onDone={(v) => editStudy((x) => setRest(x, v))} />
+      {/* D4: every run would write to one place: said here with what to write instead; the run button is grey meanwhile */}
+      {place && <p className="card-meta sw-error rn-one-place" role="alert" data-code={place.code}>
+        {t(`opWhy_${place.code}`, { w: `\u2068${place.words}\u2069` })}{" "}
+        <button className="btn outline sm rn-one-place-fix" onClick={() => editStudy((x) => fixOnePlace(x, place.fixes))}>
+          {t("opFix", { p: `\u2068${place.fixes.map((f) => f.put).join(" ")}\u2069` })}</button></p>}
       {where === "pc" && study.launcher?.submit?.some((a) => a.includes("{{params_file")) && <p className="card-meta">{t("suRunHint")}</p>}
     </section>
   );
@@ -288,7 +294,7 @@ export function RunHow({ k }: { k: number }) {
   if (!study) return null;
   return (
     <div className="rc-how">
-      <div className="rn-cards"><ProgramCard k={k} /><CommandCard /><ResultsCard k={k} /></div>
+      <div className="rn-cards"><ProgramCard k={k} /><CommandCard k={k} /><ResultsCard k={k} /></div>
       <ReadyCommands />
       <Advanced />
     </div>

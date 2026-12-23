@@ -64,6 +64,9 @@ export function ResultsCard({ k }: { k: number }) {
       {where ? <p className="card-meta fo-resolved" data-round={f?.round}>{t("rsWrites", { k: f?.round ?? k })} <code dir="ltr"
         title={f && f.results_arg !== where ? `${where}\n${t("foArg")} ${f.results_arg}` : where}><bdi>{where}</bdi></code></p>
         : !f?.error && <p className="card-meta fo-resolved" data-round={k}>{t("foResolvedUnsaved", { k, p: iso(inFolder(r.dir ?? resultsRead(study), "")) })}</p>}
+      {/* E1: the folder is another study's, or holds files nobody marked: left as it is, and said */}
+      {f?.moved?.map((m) => <p key={m.what} className="card-meta fo-moved" role="note" data-what={m.what}>
+        {t(m.by ? "foTakenBy" : "foTakenFiles", { p: iso(m.path), by: iso(m.by), to: iso(m.to) })}</p>)}
       {!!f?.error && <p className="card-meta sw-error fo-error" role="note"><bdi>{f.error}</bdi></p>}
       {/* the owner (2026-12-14): "how does the exe know it must write there?" - the app tells it only through these
           placeholders (its command line or its parameters file); nothing names the folder: said, before round 1 */}

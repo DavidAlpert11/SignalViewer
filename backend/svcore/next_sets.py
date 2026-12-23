@@ -29,12 +29,13 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 import numpy as np
 import pandas as pd
 
+from svcore import counted
 from svcore import study as studies
 from svcore.sweep.derived import DerivedError, row_formula
 from svcore.sweep.analysis import best_set
 from svcore.sweep.evaluate import Prepared
 from svcore.sweep.grid import Grid
-from svcore.sweeps_common import StudyError, TableData, load_tables, rank
+from svcore.sweeps_common import StudyError, TableData, input_limits, load_tables, rank
 
 Point = Tuple[float, ...]
 KINDS = ("edge", "best", "disagree", "gaps", "missing", "robust")
@@ -63,15 +64,43 @@ def _typed(name: str, p: studies.SearchParam) -> studies.SearchParam:
     return studies.SearchParam(min=min(vals), max=max(vals), values=vals, extra=p.extra) if vals else p
 
 
-class Space:
-    """The allowed values per shared parameter: bounds, the smallest step (or a list), integer, log scale."""
+REFINE = 8          # near the best goes down to this part of a typed range's step
 
-    def __init__(self, s: studies.Study, names: Sequence[str], tried: np.ndarray):
+
+def _refined(p: studies.SearchParam) -> studies.SearchParam:
+    """D2: a typed RANGE with a step (`10:20:90`) as near the best walks it - between its values too, from its first to
+    its last. Whole numbers stay whole, unless the user allows fractions (`fractions` on the parameter). A typed list
+    (`10, 20, 40`), a linked parameter and values the study file lists are taken as they are: never refined."""
+    text = str(p.extra.get("text") or "").strip()
+    if p.values is None or p.extra.get("link") or "," in text or ";" in text or text.count(":") != 2 or len(p.values) < 2:
+        return p
+    v = np.sort(np.asarray(p.values, float))
+    step = float(np.min(np.diff(v)))
+    whole = bool((v == np.round(v)).all()) and not p.extra.get("fractions")
+    fine = max(1.0, float(np.floor(step / REFINE))) if whole else step / REFINE
+    return studies.SearchParam(min=float(v[0]), max=float(v[-1]), step=fine, integer=whole, extra=p.extra)
+
+
+class Space:
+    """The allowed values per shared parameter: bounds, the smallest step (or a list), integer, log scale. refine: near
+    the best's (between the values of a typed range, D2); else what was typed (round 1's grid)."""
+
+    def __init__(self, s: studies.Study, names: Sequence[str], tried: np.ndarray, refine: bool = False):
         self.names = list(names)
         self.params: List[Dict[str, Any]] = []
-        self.constraints = list(s.search.constraints)
+        self.constraints = [*s.search.constraints, *input_limits(s, self.names)]
+        self.links: List[List[int]] = []        # refine: the parameters that move together, value k of each
+        if refine:
+            group: Dict[str, List[int]] = {}
+            for k, n in enumerate(self.names):
+                link = str((s.search.params.get(n) or studies.SearchParam()).extra.get("link") or "")
+                if link:
+                    group.setdefault(link, []).append(k)
+            self.links = [g for g in group.values() if len(g) > 1]
         for k, n in enumerate(self.names):
             p = _typed(n, s.search.params.get(n) or studies.SearchParam())
+            if refine:
+                p = _refined(p)
             col = tried[:, k] if len(tried) else np.array([])
             vals = np.array(sorted(set(p.values)), float) if p.values else None
             # a list of values with no bounds is its own range: at 0..1 round 1 of "10, 20" had no set to run (CO-1)
@@ -137,6 +166,10 @@ class Space:
         ok = np.ones(len(pts), bool)
         for k, p in enumerate(self.params):
             ok &= (pts[:, k] >= p["lo"] - 1e-9) & (pts[:, k] <= p["hi"] + 1e-9)
+        for g in self.links:
+            at = [np.abs(pts[:, [k]] - v).argmin(axis=1) for k in g if (v := self.params[k]["values"]) is not None]
+            for a in at[1:]:
+                ok &= a == at[0]
         if self.constraints and len(pts):
             df = pd.DataFrame(pts, columns=self.names)
             for c in self.constraints:
@@ -144,6 +177,18 @@ class Space:
                     ok &= row_formula(df, c) != 0
                 except DerivedError as e:
                     raise StudyError(f"Search constraint '{c}': {e}") from None
+        return ok
+
+    def inside(self, pts: np.ndarray) -> np.ndarray:
+        """D1: the sets that are in the space as they were run - in every range, on every list. One outside says nothing
+        of its edge: it is not moved there with its score."""
+        ok = np.ones(len(pts), bool)
+        for k, p in enumerate(self.params):
+            v = pts[:, k]
+            with np.errstate(invalid="ignore"):
+                ok &= (v >= p["lo"] - 1e-9) & (v <= p["hi"] + 1e-9)
+            if p["values"] is not None and len(p["values"]):
+                ok &= np.abs(np.nan_to_num(v, nan=np.inf)[:, None] - p["values"]).min(axis=1) <= 1e-9 * max(1.0, float(np.abs(p["values"]).max()))
         return ok
 
     def grid(self, per_axis: Union[int, Sequence[int]]) -> np.ndarray:
@@ -197,14 +242,15 @@ def propose(g: Grid, holds: np.ndarray, kinds: Sequence[str], budget: int, *, or
             missing: Optional[List[Dict[str, Any]]] = None, focus: Optional[set] = None, rank: Optional[np.ndarray] = None,
             robust: Optional[Dict[str, Dict]] = None, seed: int = 0, split: str = "equal",
             shares: Optional[Dict[str, int]] = None, space: Optional[Space] = None, taken: Sequence[Tuple] = (),
-            top: int = 5, anchor: Optional[int] = None) -> Dict:
+            top: int = 5, anchor: Optional[int] = None, skip: Optional[np.ndarray] = None) -> Dict:
     """The sets of each kind asked for, shared out by `allocate`. g: the sets run so far (one row of parameter
     values each); holds: 0/1 per set; order: the holding sets best first (the goal, the score or the ranking);
     value: per set, smaller is better (the parabola, with a space); partial: 1 where a set holds in some
     combinations only; missing: [{set, tables?}] to run again; focus: the parameter indices that may move;
     space: a study's search space (snapping, bounds, steps past the last value tried); taken: sets already
     proposed (pending) - never again; top: how many of the best sets `best` works around; anchor: the set
-    whose values the parameters out of `focus` keep in `gaps` (None: a set at random)."""
+    whose values the parameters out of `focus` keep in `gaps` (None: a set at random). skip: the sets nothing is
+    proposed around (a study's, outside the range typed now) - run all the same, so never proposed again."""
     params = g.params
     n_sets = len(g.values)
     tried = {tuple(g.values.iloc[s].tolist()) for s in range(n_sets)} | {tuple(t) for t in taken}
@@ -220,8 +266,9 @@ def propose(g: Grid, holds: np.ndarray, kinds: Sequence[str], budget: int, *, or
         own.add(key)
         return True
     pools: Dict[str, List[Dict]] = {k: [] for k in kinds}
-    order = list(order or [])
-    holding = order + [s for s in range(n_sets) if holds[s] and s not in set(order)]
+    out_of = skip if skip is not None else np.zeros(n_sets, bool)
+    order = [s for s in order or [] if not out_of[s]]
+    holding = order + [s for s in range(n_sets) if holds[s] and not out_of[s] and s not in set(order)]
 
     def add(kind: str, base: int, j: int, v, why: Dict) -> None:
         ps = g.params_of(base)
@@ -256,7 +303,7 @@ def propose(g: Grid, holds: np.ndarray, kinds: Sequence[str], budget: int, *, or
         if space is not None:
             # a study's sets are scattered after a few rounds, not a grid: the midpoints to the nearest sets
             # that fail, in any direction (the three nearest of each holding set, the best first)
-            bad = np.flatnonzero(np.asarray(holds) == 0)
+            bad = np.flatnonzero((np.asarray(holds) == 0) & ~out_of)
             if not len(bad):
                 return
             pts = g.values.to_numpy(dtype=float)
@@ -315,7 +362,7 @@ def propose(g: Grid, holds: np.ndarray, kinds: Sequence[str], budget: int, *, or
     def _disagree() -> None:
         if partial is None:
             return
-        for s in np.where(partial == 1)[0]:
+        for s in np.flatnonzero((np.asarray(partial) == 1) & ~out_of):
             for t, j, _ in g.line_neighbours(int(s), focus):
                 m = mid(j, at(int(s), j), at(t, j))
                 if m is not None:
@@ -360,7 +407,7 @@ def propose(g: Grid, holds: np.ndarray, kinds: Sequence[str], budget: int, *, or
             return
         from svcore.sweep.grid import tolerance_band
         ranked = [int(s) for s in np.argsort(rank) if np.isfinite(rank[s])] if rank is not None else []
-        for s in (ranked or [int(s) for s in np.where(holds == 1)[0]])[:5]:
+        for s in [s for s in ranked or [int(s) for s in np.where(holds == 1)[0]] if not out_of[s]][:5]:
             for name, tol in robust.items():
                 if name not in params:
                     continue
@@ -434,10 +481,12 @@ def suggest(p: Prepared, holds: np.ndarray, goal: Optional[np.ndarray], maximize
     column -> the study's name) keeps every suggestion on the allowed values, and a table of sets spread over the
     envelope (no two on one line) still gets the edge and near the best: without it every kind found 0 there."""
     g = Grid(p)
-    space = None
+    space, skip = None, None
     if study is not None and p.params and all(g.numeric):
         names = [(rename or {}).get(c, c) for c in p.params]
-        space = Space(study, names, g.values.to_numpy(dtype=float))
+        pts = g.values.to_numpy(dtype=float)
+        space = Space(study, names, pts)                 # (SR9: on the values typed - only a round near the best goes between)
+        skip = ~space.inside(pts)
     only = None if focus is None else {p.params.index(c) for c in focus if c in p.params}
     order: List[int] = []
     if score is not None:                                   # several objectives: the weighted score
@@ -453,12 +502,13 @@ def suggest(p: Prepared, holds: np.ndarray, goal: Optional[np.ndarray], maximize
         if p.outputs:
             bad = p.df[p.outputs].isna().any(axis=1).to_numpy()
             failed[np.unique(p.set_id[bad])] = True
-        missing = [{"set": int(s)} for s in sorted(set(incomplete.tolist()) | set(np.where(failed)[0].tolist()))]
+        missing = [{"set": int(s)} for s in sorted(set(incomplete.tolist()) | set(np.where(failed)[0].tolist()))
+                   if skip is None or not skip[s]]
     value = None
     if space is not None and score is None and goal is not None:            # smaller is better, for the parabola
         value = np.where(np.isfinite(goal), -goal if maximize else goal, np.inf)
     return propose(g, holds, kinds, budget, order=order, value=value, partial=partial, missing=missing, focus=only,
-                   rank=rank, robust=robust, seed=seed, split=split, shares=shares, anchor=anchor, space=space)
+                   rank=rank, robust=robust, seed=seed, split=split, shares=shares, anchor=anchor, space=space, skip=skip)
 
 
 # ------------------------------------------------------------------ a study's next round
@@ -472,9 +522,13 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
     ranking = rank(s, frames)
     k = round_no if round_no is not None else (max((r.round for r in s.history), default=0) + 1)
     rows = ranking["rows"]
-    pts = np.array([[float(r["values"][c]) for c in S] for r in rows], float) if rows else np.zeros((0, len(S)))
-    space = Space(s, S, pts)
-    pts = space.snap(pts) if len(pts) else pts
+    pts = np.array([[np.nan if r["values"][c] is None else float(r["values"][c]) for c in S] for r in rows], float) \
+        if rows else np.zeros((0, len(S)))
+    # D1: a set outside the range typed now (or off the list) stays where it was run, and out of this: moved to the edge
+    # with its score, the round went around a value nobody measured
+    ins = Space(s, S, pts, refine=True).inside(pts)
+    rows, pts = [r for r, x in zip(rows, ins) if x], np.round(pts[ins], 12)
+    space = Space(s, S, pts, refine=True)
     pend = s.pending()
     pend_pts = {tuple(round(float(p.values.get(_own_name(td, c), p.values.get(c, np.nan))), 12) for c in S)
                 for p in pend for td in tds if td.spec.id == p.table}
@@ -668,7 +722,7 @@ def mark_done(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
             td = tds.get(p.table)
             if td is None:
                 continue
-            df = td.df
+            df = td.raw.loc[counted.states(td.raw) == "done"]          # a round not counted ran all the same
             if "run_id" in df.columns and (df["run_id"].astype(str) == p.run_id).any():
                 p.state = "done"
                 continue
