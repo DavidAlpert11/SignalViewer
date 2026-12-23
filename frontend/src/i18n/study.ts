@@ -351,7 +351,7 @@ export const en = {
   suTimeLimit: "Time limit per run (s)", suTimeLimitTip: "A watchdog of the app, not a parameter of your program: a run still going after this long is stopped by Signal Viewer (its process ended) and counted as failed; the log says so, and On failure decides whether it is tried again. Your program is not told this time.", suNone: "none",
   suOnFail: "If a run fails: try again", suRetries: "Tries again", suRetriesThen: "times, then",
   suThenGoOn: "go on", suThenStop: "stop the round",
-  suPartsTitle: "What each {{...}} in the command becomes, in this run:", suPartsMore: "More you can put in the command",
+ suPartsMore: "More you can put in the command",
   suPart_column: "this run's value of the input {n}", 
   suTryBusy: "Running…", suTryTip: "Starts only this run, now, and shows what happened. It goes to a folder of its own (next/try_run): no round and no result changes.",
   suTryOk: "The run ended well ({s} s).", suTryFail: "The run failed: exit code {c} ({s} s).", suTryTime: "The run was stopped after {l} s.",
@@ -389,9 +389,9 @@ export const en = {
   suNumIn: "The program reads its command from entry {k} of {f}:",
   suMoreParallel: "{n} in parallel",
   suInProgram: "Start in the program's own folder", suInProgramTip: "Each run starts in the folder the program is in (e.g. its bin folder) - for programs that read files beside themselves. The command must give the program's full path. Off: each run starts in the round's folder.",
-  suCmdTitleRound: "What is really sent - the round's one command:",
+
   suCmdCopy: "Copy", suCmdCopied: "The command was copied.", suCmdStart: "Starts in",
-  suCmdUnsent: "Inputs the command does not send: {list}. Add {{param_pairs}} (all of them, name and value) or each by its name, e.g. {{azimuth}}.",
+
   suWorkdir: "A work folder per run", suWorkdirTip: "Each run starts in its own folder (round_k/work/<run_id>) - for programs that write files beside themselves.",
   suKeep: "keep it", suDelete: "delete it after",
   suResultsTold: "Your program learns this folder from the run: {{results_dir}} (or the exact file, {{results_file}}) in its command line or in its parameters file - the example writes \"out_dir\": \"{{results_dir}}\" into each run's JSON. The app reads the folder; it does not move files there.",
@@ -613,12 +613,12 @@ export const en = {
   rcRun: "Run round {k}",
   rcMissingList: "Missing:",
   rcWhich: "Which scenarios each set runs in",
-  rcAfter: "The rounds after it:",
+
   rcOther: "Other ways to run",
   lpStartOverBtn: "Start over…",
   glNeedFirst: "Round 1 can run without a goal; ranking the next rounds needs one.",
   rsNoCommand: "No command yet",
-  rsWrites: "Round {k} writes to",
+
   lpSaidRounds: "after {n} rounds",
   lpSaidRuns: "after {n} runs",
   lpSaidPct: "better by less than {p} % in {n} rounds",
@@ -641,10 +641,7 @@ export const en = {
   foResultsTip_study: "A folder of this study's own beside the study file, one inside it for each round (stat/<study name>/round_1 …).",
   foTakenBy: "{p} belongs to another study ({by}), so it is left as it is. This study writes to {to}.",
   foTakenFiles: "{p} already holds files this study did not write, so it is left as it is. This study writes to {to}.",
-  opWhy_one_file: "Every run would write the same file: {w} is typed as it is.",
-  opWhy_fixed_folder: "Every round would write to the same folder: {w} is typed as it is.",
-  opWhy_same_command: "Every run would get the same command: nothing in it changes from run to run.",
-  opFix: "Write {p}",
+
   foResultsTip_program: "A sub-folder of the program folder, one per round (stat/round_1 …): for a program that writes relative to where it starts.",
   foResultsTip_other: "A folder you type: a name (counted from the study file) or a full path.",
   foNeedsProgram: "Give the program folder first.",
@@ -706,16 +703,12 @@ export const en = {
   cpNoValue: "no value for {c}", cpBefore: "made before {c} existed",
   dmGoalMark: "the goal changed here", dmEarlierGoal: "an earlier goal",
   // RN-2: Next runs over the whole width - the three cards, the round's bar, the table of its runs
-  rnProgram: "1 The program",
+
   rnProgramPick: "Choose your program (an exe, a script)",
   rnProgramHint: "Your exe or script. Each run starts in the folder it is in.",
   rnFound: "Found. Each run starts in",
   rnNotFound: "Not found: {p}",
-  rnCommand: "2 The command",
-  rnCommandWrapper: "2 The wrapper's command for a round",
-  rnCommandFarm: "2 Your launcher's command for a round",
-  rnResults: "3 The results",
-  rnAdvanced: "Advanced options:",
+
   rnAdvUsual: "the usual - on this PC, {n} runs at a time, no time limit",
   rnSaidStop: "a failed run stops the round",
   rnSaidRelative: "a relative results path",
@@ -723,21 +716,17 @@ export const en = {
   rnReading: "Reading the results",
   rnStartsIn: "Starts in",
   rnStartsInPh: "the round's own folder",
-  rnTakes: "Round {k} takes",
-  rnChosenBy: "Round {k}, chosen by",
+
   rnSets: "sets",
-  rnMath: "{sets} sets, {runs} runs",
-  rnOf: "of {n} in the envelope",
+
   rnTry: "Try one run",
   rnRunN: "Run {n} runs",
   rnRunOne: "Run 1 run",
   rnBlocked: "A run in the table cannot be sent as it is - its row says why.",
   rnCmdTitle: "The command",
-  rnCmdRun: "Run {n} is sent like this:",
-  rnCmdSent: "Run {n} was sent like this:",
-  rnCmdOff: "Run {n} is unticked and will not run. It would be sent like this:",
+
   rnCmdNone: "No command yet: give the program, then what follows it - each run's command is shown here.",
-  rnCmdNoneGo: "To the program",
+
   rnCmdNoRun: "The command is shown here once there is a run in the table.",
   rnCmdBadRow: "Correct run {n} in the table to see its command.",
   rtTitle: "The runs about to be sent",
