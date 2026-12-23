@@ -567,6 +567,12 @@ def cmd_view(a) -> int:
         for p in t["plots"]:
             shown = f"  shown {p['shown'][0]:g}..{p['shown'][1]:g} s" if p.get("shown") else ""
             print(f"      {p['title'] or p['mode']}: {', '.join(s['signal'] for s in p['signals'])}{shown}")
+    sw = d.get("sweeps")
+    if sw and (sw["study"] or sw["name"] or sw["tables"]):
+        print(f"Sweeps: {sw['study'] or sw['name'] or 'tables'}" + (f", {sw['rounds']} rounds" if sw["study"] or sw["name"] else "")
+              + (", unsaved changes" if sw["unsaved"] else "") + (f"; tables: {', '.join(str(x) for x in sw['tables'])}" if sw["tables"] else ""))
+        if sw["study"]:
+            nxt.append(f'signalviewer-cli study-show "{sw["study"]}" --json')
     if d["cursor"]:
         print("cursor: " + ", ".join(f"{k} = {v:g} s" for k, v in d["cursor"].items()))
     for n in d["notes"]:
@@ -1454,6 +1460,7 @@ def cmd_sweep(a) -> int:
                "goal": goal and {"column": goal.get("column"), "direction": goal.get("direction"),
                                  "judge": goal.get("judge") or "worst"},
                "derived": [x["name"] for x in q.get("derived") or []], "roles": dict(q["roles"])}
+        out.update({k: ans[k] for k in ("computed_on", "warnings") if k in ans})        # E4: as the page says it
         if a.roles_study:
             out["roles_from"] = a.roles_study
         if by_table:

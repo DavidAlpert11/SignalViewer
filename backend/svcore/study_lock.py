@@ -207,6 +207,10 @@ def acquire(study_path: str, round_: Optional[int] = None) -> str:
 
 def release(file: str) -> None:
     token = _HELD.pop(file, None)
+    try:
+        os.unlink(file[: -len(".running")] + ".stop")        # asked of this run: it has ended
+    except OSError:
+        pass
     if token and (_read(file) or {}).get("token") == token:
         for _ in range(5):
             try:
@@ -242,6 +246,31 @@ def say_round(study_path: str, k: int) -> None:
             atomic_write(file, json.dumps({**info, "round": k}))
         except OSError:
             pass
+
+
+def _stop_file(study_path: str) -> str:
+    d, name = os.path.split(os.path.abspath(study_path))
+    return os.path.join(d, f".{name}.stop")
+
+
+def ask_stop(study_path: str, now: bool = False) -> Optional[Dict[str, Any]]:
+    """Ask the program that runs this study to stop - after the round, or `now`; it looks for the request itself
+    (loop.runner). Who was asked; None: no other program runs it. The request names the run it is for, so one that came
+    too late never stops the next."""
+    info = runner(study_path)
+    if info is None:
+        return None
+    token = (_read(lock_file(study_path)) or {}).get("token")
+    atomic_write(_stop_file(study_path), json.dumps({"token": token, "now": now}))
+    return info
+
+
+def stop_asked(study_path: str) -> Optional[str]:
+    """In the program that runs the study: was it asked to stop? "after" (this round) | "now" | None."""
+    d = _read(_stop_file(study_path))
+    if not d or d.get("token") != _HELD.get(lock_file(study_path)):
+        return None
+    return "now" if d.get("now") else "after"
 
 
 @contextmanager
@@ -293,4 +322,4 @@ def writing(study_path: str) -> Iterator[None]:
 
 def leftovers(folder: str) -> List[str]:
     """The lock files in a folder (for tests and for a copy of a study)."""
-    return sorted(f for f in os.listdir(folder) if f.startswith(".") and f.endswith((".running", ".saving")))
+    return sorted(f for f in os.listdir(folder) if f.startswith(".") and f.endswith((".running", ".saving", ".stop")))

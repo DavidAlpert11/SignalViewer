@@ -232,7 +232,9 @@ def test_near_refines_a_range_in_whole_numbers_inside_it(tmp_path):
     assert got and all(v == round(v) and 40 <= v <= 100 for v in got) and any(v % 20 for v in got)
     assert next_sets.Space(s, ["az"], np.zeros((0, 1)), refine=True).min_step(0) == 2
     s.search.params["az"].extra["fractions"] = True              # the user allows them
-    assert next_sets.Space(s, ["az"], np.zeros((0, 1)), refine=True).min_step(0) == 2.5
+    assert next_sets.Space(s, ["az"], np.zeros((0, 1)), refine=True).min_step(0) == 2
+    typed = {"text": "0:5:20", "fractions": True}
+    assert next_sets._refined(S.SearchParam(values=[0, 5, 10, 15, 20], extra=typed)).step == 0.5
     assert loop.start_sets(study(tmp_path, ONE, text="40:20:100", winds=False))[1].ravel().tolist() == [40, 80, 100]     # round 1: what was typed
 
 
@@ -256,3 +258,11 @@ def test_a_limit_on_an_input_filters_the_next_runs(tmp_path, how):
 
 def test_the_rounds_choices_read_whatever_was_written():
     assert counted.as_rounds(["1", 2, None, "x"]) == {1, 2} and counted.as_rounds("12") == set()
+
+
+def test_near_the_best_goes_down_by_steps_a_person_would_write():
+    """D2: 1500:500:2000 is refined by 50 (1750, 1850 ...), never by 62 (1996, 1748); the typed values stay on the grid."""
+    for (lo, hi, step), want in (((1500, 2000, 500), 50), ((20, 100, 20), 2), ((0, 10, 5), 1), ((0, 16, 16), 2), ((0, 7, 7), 1), ((0, 1, 0.5), 0.05)):
+        got = next_sets._refined(S.SearchParam(values=list(np.arange(lo, hi + step / 2, step)), extra={"text": f"{lo}:{step}:{hi}"}))
+        assert got.step == pytest.approx(want)
+        assert (step / got.step) == pytest.approx(round(step / got.step))
