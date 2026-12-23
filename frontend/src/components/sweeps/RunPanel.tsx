@@ -188,7 +188,7 @@ function OtherWays({ table }: { table: TableState }) {
     if (!path || isUnsaved()) { if (!(await saveStudyDialog(t))) { notify(t("cpSaveFirst"), "error"); return; } }
     setBusy(true);
     try {
-      const n = await suggestNext();
+      const n = await suggestNext(table.next.busy ? undefined : table.next.t?.proposal);          // the round the table shows, or nothing
       notify(n.exhausted ? t("cpExhausted") : t("cpNextDone", { k: n.round, c: n.counts.candidates, r: n.counts.runs, f: n.files.join(", ") }), n.exhausted ? "error" : "info");
     } catch (e) { notifyError(e); } finally { setBusy(false); }
   };
