@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from typing import Any, Dict, List, Optional
 
 from svcore import launcher, montecarlo, run_pool, values_reader
@@ -153,12 +154,13 @@ def _command(s: studies.Study, study: Dict[str, Any], names: Any, path: str, say
     where = launcher.program_dir(s)
     if "{{program_dir}}" in launcher.results_settings(s)["dir"].replace(" ", "") and not where:
         say("no_program_folder", "error", {"field": "program_folder"}, {"code": "choose_folder", "args": {}})
-    elif path and where:
+    elif path and launcher.workers(s):                       # run on this PC: is the program there?
         prog = submit[launcher._program_words(submit) - 1]
-        there = [prog, prog + ".exe"]
-        if (os.sep in prog or "/" in prog or prog.lower().endswith((".exe", ".py", ".bat", ".cmd", ".sh"))) and "{{" not in prog \
-                and not any(os.path.isfile(os.path.join(where, x)) for x in there):
-            say("program_not_found", "error", {"field": "program_folder"}, {"code": "choose_folder", "args": {}}, program=os.path.join(where, prog))
+        is_file = os.sep in prog or "/" in prog or prog.lower().endswith((".exe", ".py", ".bat", ".cmd", ".sh"))
+        full = os.path.join(where, prog)                       # (a full path stays itself)
+        found = any(os.path.isfile(full + x) for x in ("", ".exe")) if where or os.path.isabs(prog) else shutil.which(prog)
+        if is_file and "{{" not in prog and not found:
+            say("program_not_found", "error", {"field": "program_folder"}, {"code": "choose_folder", "args": {}}, program=os.path.normpath(full))
 
 
 def _goal(study: Dict[str, Any], cols: List[Dict[str, Any]], say: Any) -> None:

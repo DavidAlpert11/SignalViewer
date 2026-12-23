@@ -60,6 +60,14 @@ def test_a_fixed_number_or_folder_stops_the_round():
     assert ("fixed_folder", "command") in _codes(d, "error")
 
 
+def test_a_program_that_is_not_there_is_asked_for(tmp_path):
+    d, p = cr.to_study(cr.read(LINE)), str(tmp_path / "mine.svstudy.json")
+    assert [(x["code"], x["fix"]["code"]) for x in check(d, p) if x["level"] == "error"] == [("program_not_found", "choose_folder")]
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "Program.exe").write_text("x")
+    assert ready(check(cr.to_study(cr.read(LINE, folder=str(tmp_path))), p))
+
+
 def test_values_names_links_and_conditions():
     d = _study()
     d["search"]["params"]["azimuth"] = {"text": "50:70"}
