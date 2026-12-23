@@ -102,6 +102,13 @@ def table(p: Prepared, a: Dict, q: Dict, which: str = "best", n: int = 10, per_r
             at.append(r)
     out: Dict[str, Any] = {"columns": [{"name": c, "group": g} for c, g in head], "rows": lines, "sets": len(sets), "runs": len(at),
                            "commands": "none", "problem": ""}
+    if study is not None and at:
+        from svcore import recorded
+        got = recorded.per_row(*study, p.df.iloc[at]) if recorded.kept(study[0]) else []
+        if any(got):
+            out["columns"].append({"name": "recording", "group": "result"})
+            for v, f in zip(lines, got):
+                v.append(f)
     if study is not None and study[0].launcher.submit and at:
         text, out["problem"] = commands(study[0], study[1], p.df.iloc[at[:COMMANDS]])
         if any(text):

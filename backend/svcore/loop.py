@@ -476,6 +476,9 @@ class NotReady(L.LauncherError):
 def before_round(s: studies.Study, sets_given: bool = False, runs: bool = True) -> studies.Study:
     """The one gate of every round, the page's and study-loop's: refused while the study has an error, and only then its
     folders are taken and marked (D4 / E1: each run its own place, the study its own folders)."""
+    from svcore import recorded
+    if recorded.running(s):
+        raise recorded.RecordError("recording")
     L.refuse_one_place(s)
     refuse_errors(s, sets_given, runs)
     return L.ready_to_send(s)

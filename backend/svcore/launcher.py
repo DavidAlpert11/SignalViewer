@@ -191,7 +191,8 @@ def param_pairs(s: studies.Study, p: studies.Proposal) -> List[str]:
         f = src.get(own) or src.get(common)
         f = ph.render(f, {"study_dir": s.folder}, "raw", "launcher.sources") + ":" if f else ""
         out += [f + own, ph.arg_text(p.values[own])]
-    return out
+    rec = s.launcher.extra.get("_recording")         # rule T1: a run with a recording (svcore/recorded.py: a copy's, never saved)
+    return out + ([ph.render(str(rec[0]), {"study_dir": s.folder}, "raw", "launcher.record"), ph.arg_text(rec[1])] if rec else [])
 
 
 def pair_columns(s: studies.Study, p: studies.Proposal) -> List[Tuple[str, str]]:

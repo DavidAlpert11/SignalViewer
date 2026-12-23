@@ -614,6 +614,14 @@ def sweep_set(req: SetReq):
         out = sweep.set_rows(p, req.question, req.set)
     except (sweep.QuestionError, ValueError) as e:
         fail(400, str(e))
+    if not out["recordings"]:                        # T1: the runs of the study that were run again with a recording
+        from svcore import counted, recorded
+        t = _get(req.id)
+        found = counted.study_and_table(t.get("path") or "", req.question.get("study"))
+        if found:
+            per = recorded.per_row(*found, p.df[p.set_id == req.set], full=True)
+            if any(per):
+                out.update(recordingPerRun=per, recordings=list(dict.fromkeys(x for x in per if x)))
     folder = (req.recordings or {}).get("folder", "").strip()
     if folder and not out["recordings"]:
         # no recording column: found from the run's row in the folder, only now (nothing read ahead)
