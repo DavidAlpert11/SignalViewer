@@ -35,7 +35,8 @@ function BossDialog({ study, onClose }: { study: Study; onClose: () => void }) {
   useEscape(close);
   // read once: the page is of the answer that was on screen when it was asked for
   useEffect(() => { bossFacts(study).then(setFacts).catch((e) => { notifyError(e); onClose(); }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  const text = facts ? bossText(t, study, facts, mine) : "";
+  // (a name held in its own order is for a Hebrew line; an English page has no need of the marks)
+  const made = facts ? bossText(t, study, facts, mine) : "", text = lang === "en" ? made.replace(/[\u2066-\u2069]/g, "") : made;
   useEffect(() => {
     if (!text) return;
     const my = ++seq.current;

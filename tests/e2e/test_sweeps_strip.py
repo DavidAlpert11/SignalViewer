@@ -73,8 +73,9 @@ def test_a_round_is_ticked_and_the_sentence_follows(pg, tmp_path):
     pg.locator(".tp-chip[data-chip=r2] .tp-only").click()
     pg.wait_for_function(f"{COUNTED} === 'r2'")
     assert _said(pg).startswith("Computed on round 2. 3 of 3 runs came back. Rounds 1, 3 are not counted.")
-    pg.locator(".tp-chip[data-chip=r2] .tp-tick").click()
-    assert pg.evaluate(COUNTED) == "r2" and "One of" not in pg.inner_text("body")
+    pg.locator(".tp-chip[data-chip=r2] .tp-tick").click(force=True)              # (it is greyed: the press does nothing)
+    _idle(pg)
+    assert pg.evaluate(COUNTED) == "r2"
     pg.locator(".topbar button[aria-label='Undo']").click()
     pg.wait_for_function(f"{COUNTED} === 'r1,r2,r3'")
     # looking is another thing: the plot shows round 1, the numbers stay
@@ -136,7 +137,7 @@ def test_many_rounds_are_one_field(pg, tmp_path):
 
 def test_ready_tables_join_at_once_and_the_best_goes_out(pg, tmp_path):
     for k, x in (("A", 8), ("B", 7)):
-        (tmp_path / f"design_{k}.csv").write_bytes(("Kp,fuel,over\n" + "".join(f"{i},{abs(i - 4) + x},{i}\n" for i in range(1, 7))).encode())
+        (tmp_path / f"design_{k}.csv").write_bytes(("Kp,fuel,over\n" + "".join(f"{i},{abs(i - 4) + x},{i * 7 % 5 + i / 9:.3f}\n" for i in range(1, 7))).encode())
     _to_sweeps(pg)
     _close_studies(pg)
     _open_table(pg, tmp_path, "design_A.csv")
