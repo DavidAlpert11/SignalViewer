@@ -54,6 +54,7 @@ export const en = {
   hx_check_fixed_folder: "Every round would write to the same folder: {words} is typed as it is.",
   hx_check_same_command: "Every run would get the same command: nothing in it differs between them.",
   hx_check_no_program_folder: "The results go into the program's folder, and it is not known which: say where the program is run from.",
+  hx_check_program_folder_gone: "There is no folder {folder} on this PC: say in which folder the program is.",
   hx_check_program_not_found: "There is no {program}: say which folder it is run from.",
   hx_check_condition: "The condition '{expr}' cannot be read: {why}",
   hx_check_condition_names: "The condition '{expr}' uses {names}, which is no input of the study.",
