@@ -64,7 +64,7 @@ export const he: typeof en = {
   tpUndoCut: "לספור אותן שוב",
   tpUndoFixed: "לחזור לערכים שבקובץ",
   tpWhyBtn: "למה?",
-  tpGoOn: "להמשיך בלעדיהן",
+  tpGoOn: "להמשיך: הטוב מבין אלה שחזרו",
   tpMissing: "{n} מתוך {sent} ריצות לא חזרו.",
   tpMissing1: "ריצה אחת מתוך {sent} לא חזרה.",
   tpMissingBest: "הטוב מבין אלה שחזרו: {best}.",

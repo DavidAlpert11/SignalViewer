@@ -9,7 +9,7 @@ import { besideRun, canRun, choose, chosenApart, judgeSaid, said, setSaid, useCo
 import { heldOf, leftOutText, missedText, partOf } from "../../sweeps/coverage";
 import { goFlow } from "../../sweeps/goFlow";
 import { askClean } from "../../sweeps/askClean";
-import { normCenter } from "../../sweeps/model";
+import { normCenter, type LookCloser } from "../../sweeps/model";
 import { notify, notifyError } from "../../sweeps/notify";
 import type { MoreGroup } from "../../sweeps/more";
 import { pictureOf, viewOf } from "../../sweeps/pictureOf";
@@ -94,9 +94,10 @@ export default function ResultsCenter({ study }: { study: Study }) {
     if (!useStudyPanel.getState().error) goFlow("next");
   });
   const pick = (primary: boolean) => <ChooseOne study={study} c={c} primary={primary && black} line={view.k === "prefer" ? view.p.values as SetValues | null : null} />;
-  // W4: around the one the headline is about; nothing would be sent - no button
-  const apart = chosenApart(c), near = apart ? chosen?.next : c?.next;
-  const closer = runs && near && !near.error && near.runs > 0 && <button className="btn outline" data-act="closer" title={t("rvCloserTip")} onClick={() => runNear(study, apart ? apart.values as SetValues : "best")}>{t("rvCloserN", { n: fmtInt(near.runs, lang), mark: apart ? "✓" : "★" })}</button>;
+  // W4: around the one the headline is about; nothing would be sent - no button. ★'s own is in ★'s line when they differ
+  const apart = chosenApart(c), closerOf = (near: LookCloser | null | undefined, mark: "★" | "✓", cls: string) => (runs && near && !near.error && near.runs > 0
+    ? <button className={cls} data-act={mark === "★" && apart ? "closer-best" : "closer"} title={t("rvCloserTip")} onClick={() => runNear(study, mark === "✓" ? apart!.values as SetValues : "best")}>{t("rvCloserN", { n: fmtInt(near.runs, lang), mark })}</button> : null);
+  const closer = apart ? closerOf(chosen?.next, "✓", "btn outline") : closerOf(c?.next, "★", "btn outline");
   const limit = (on: boolean) => <button className={cls(on)} data-act="limit" onClick={() => goFlow("columns")}>{t("rvChangeLimit")}</button>;
   const state = head.state;
   const acts = <>
@@ -138,7 +139,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const why = state === "missing" && lost && (whyOpen ? <WhyRuns rounds={lost.rounds ?? []} onClose={() => setWhy(false)} /> : <button className="linklike tp-why" onClick={() => setWhy(true)}>{t("tpWhyBtn")}</button>);
   return (
     <AnswerFrame step="results" testId={state === "none_holds" ? "sw-best-none" : c?.best && state !== "missing" ? "sw-best" : undefined} above={checked} mark={head.mark} tone={head.tone} title={head.title} lead={head.lead} acts={acts} more={more}
-      notes={[why, ...head.notes, state !== "missing" && state !== "unproven" && <Lacking key="lack" study={study} />, ...leftOut.map((x) => <span key={x} className="sw-left-out">{x}</span>),
+      notes={[why, ...head.notes, apart && <span key="best" data-testid="sw-best-is"><span className="fr-star ok">★</span>{t("rvBestIs", { set: setSaid(best!.values), v: val(best!.goal) })} {closerOf(c?.next, "★", "linklike")}</span>, state !== "missing" && state !== "unproven" && <Lacking key="lack" study={study} />, ...leftOut.map((x) => <span key={x} className="sw-left-out">{x}</span>),
         split && study.view.splitValue !== null && study.view.splitValue !== undefined && <span key="split" role="status">{t("rvSplitNow", { c: q.split!, v: val(study.view.splitValue) })} <button className="linklike" onClick={() => st.setView({ splitValue: null })}>{t("rvSplitAll")}</button></span>,
         chosen && <Decision key="chosen" t={t} study={study} c={c!} />]}>
       <div className="rv-body" data-state={state} data-panel={whole ? center : panel} data-busy={busy || study.evaluating ? 1 : 0}>
@@ -208,7 +209,7 @@ function headOf(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip
     // W1 - 2: the headline is the chosen one's with its own facts; the star has a line of its own under it
     const breaks = d.changes?.state === "breaks" ? d.changes.said.map((x) => said(t, x)) : [];
     return { state: c.state, mark: "check", title: set(d.set, d.now.set), lead: d.now.judged ? said(t, d.now.judged) : undefined,
-      notes: [[said(t, d.now.said), ...breaks].filter(Boolean).join(" "), <span key="best" data-testid="sw-best-is"><span className="fr-star ok">★</span>{t("rvBestIs", { set: setSaid(c.best.values), v: val(c.best.goal) })}</span>] };
+      notes: [[said(t, d.now.said), ...breaks].filter(Boolean).join(" ")] };
   }
   return { state: c.state, mark: "ok", title: set(c.best.values, c.best.set), lead: judged,
     notes: [[said(t, place.said), over ? t("rvOver", { c: over.column, v: val(over.hurts) }) : ""].filter(Boolean).join(" "), ...notes] };

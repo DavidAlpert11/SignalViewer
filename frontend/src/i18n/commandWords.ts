@@ -200,7 +200,7 @@ export const en = {
   "how_sweep-table": "Add a table of older results to a study",
   "how_sweep-table_s": "Sweeps ▸ Data ▸ + Table. Join: counted with your rounds. Only compare: stands apart. The study stays open and the file does not change.",
   "how_sweep-failed": "Some runs did not come back: what now?",
-  "how_sweep-failed_s": "Sweeps ▸ Run says how many and Why? shows each with its values and reason. Fix the program and run them again, or press Go on without them. Until then there is no star.",
+  "how_sweep-failed_s": "Sweeps ▸ Run says how many and Why? shows each with its values and reason. Fix the program and run them again, or press Continue: the best of those that came back. Until then there is no star.",
   wn_158_1: "Find anything by what you want to do: Ctrl+K understands English and Hebrew words (\"delete plot\", \"מחק גרף\"), Help ▸ What can it do? · How do I…? · What's new (its How do I…? tab) answers common tasks, and a greyed item says what it needs.",
   wn_158_2: "Two lines selected (Ctrl+click their chips): the stage bar shows them with A − B and Operations ▾ - the same as their right-click.",
   wn_158_3: "Remove this plot in a plot's ⋯ menu: the other plots keep their places, and Undo brings it back.",

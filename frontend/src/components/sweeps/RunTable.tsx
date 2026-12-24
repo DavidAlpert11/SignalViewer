@@ -16,6 +16,7 @@ import { addRun, cellValue, removeRun, setCell, tick, writeEdits } from "../../s
 import { PAGE, useSentRound, type NextTable, type View } from "../../sweeps/roundTable";
 import type { RoundRow, RoundTable, RowProblem, SentTable } from "../../sweeps/studyTypes";
 import { goFlow } from "../../sweeps/goFlow";
+import { aroundSaid } from "../../sweeps/around";
 import { mergeRound } from "../../sweeps/mergeRound";
 import { useRunWhy } from "../../sweeps/runWhy";
 import { howLong } from "../../sweeps/roundNow";
@@ -142,8 +143,8 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
       <button className="btn outline sm rt-ask-go" disabled={asking} onClick={() => { void askNow(); }}>{t(asking ? "rtAsking" : "rtAskGo")}</button></div></>);
   if (tb.kind === "running") return <>{bar}<p className="empty-note rt-none">{t("rtRunning")}</p></>;
   if (tb.kind === "exhausted") return (
-    <>{bar}{completing}<div className="rt-none rt-ask rt-exhausted"><p className="card-meta">{t("rtExhausted")}</p>
-      <button className="btn outline sm" onClick={() => goFlow("columns")}>{t("rxFiner")}</button></div></>);
+    <>{bar}{completing}<div className="rt-none rt-ask rt-exhausted"><p className="card-meta">{aroundSaid(t, tb.around) || t("rtExhausted")}</p>
+      {!aroundSaid(t, tb.around) && <button className="btn outline sm" onClick={() => goFlow("columns")}>{t("rxFiner")}</button>}</div></>);
   if (tb.kind === "none") return <>{bar}<p className="empty-note rt-none"><bdi>{tb.code === "none_counted" ? t("rvNoneCounted") : tb.error}</bdi></p></>;
   const edit = (f: (x: Parameters<typeof setCell>[0]) => Parameters<typeof setCell>[0]) => editStudy(f);
   const ed = tb.editable, c = tb.counts;
@@ -332,13 +333,15 @@ function Sent({ s, which, onLimit }: { s: TableState; which: React.ReactNode; on
             {cols.map((x) => <th key={x.name} className={x.numeric ? "num" : ""}><bdi dir="ltr">{x.name}</bdi></th>)}
             <th>{t("nrState")}</th><th className="num">{t("nrTime")}</th><th className="rt-state">{t("rtLogResult")}</th></tr></thead>
           <tbody>{tb.rows.map((r) => {
-            const run = r.run!, st = run.live ?? run.state, bad = st === "failed" || st === "timed_out" || st === "missing";
+            const run = r.run!, now = run.live ?? run.state;
+            // its program ended, and while the round runs its file is still awaited
+            const st = live && now === "missing" ? "file" : now, bad = st === "failed" || st === "timed_out" || st === "missing";
             return (
               <Fragment key={run.run_id}>
                 <tr data-n={r.n} data-run={run.run_id} data-state={run.state} data-live={st} aria-selected={s.sel === r.n} className={s.sel === r.n ? "sel" : ""} onClick={() => s.setSel(r.n)}>
                   <td className="num">{r.n}</td>{tb.tables.length > 0 && <td>{r.table}</td>}
                   {cols.map((x) => <td key={x.name} className={x.numeric ? "num" : ""}><bdi dir="ltr">{cellText(r.values[x.name]) || "–"}</bdi></td>)}
-                  <td className={bad ? "sw-error" : st === "done" ? "rt-done" : ""}>{t(`nrState_${st}` as TKey)}{slow.has(run.run_id) && <> <span className="sw-warn-txt rt-slow">{t("rvSlow", { t: howLong(t, slow.get(run.run_id)!.seconds), m: howLong(t, slow.get(run.run_id)!.median_s) })}</span> <button className="linklike rt-limit" onClick={onLimit}>{t("rvLimit")}</button></>}{run.code ? ` (${run.code})` : ""}{run.reason || run.why ? <span className="nr-reason" dir="auto">: {why(run)}</span> : null}</td>
+                  <td className={bad ? "sw-error" : st === "done" ? "rt-done" : st === "file" ? "card-meta" : ""}>{t(st === "file" ? "rvWaitsFile" : `nrState_${st}` as TKey)}{slow.has(run.run_id) && <> <span className="sw-warn-txt rt-slow">{t("rvSlow", { t: howLong(t, slow.get(run.run_id)!.seconds), m: howLong(t, slow.get(run.run_id)!.median_s) })}</span> <button className="linklike rt-limit" onClick={onLimit}>{t("rvLimit")}</button></>}{run.code ? ` (${run.code})` : ""}{run.reason || run.why ? <span className="nr-reason" dir="auto">: {why(run)}</span> : null}</td>
                   <td className="num">{run.seconds != null ? <bdi dir="ltr">{fmtNum(run.seconds, lang, 3)} s</bdi> : ""}</td>
                   <td className="rt-state">{run.log && <button className="linklike nr-log" aria-expanded={log?.run === run.run_id} onClick={() => { void showLog(run.run_id); }}>{t("nrShowLog")}</button>}{" "}
                     {run.result && <bdi dir="ltr" className="hint mono rt-result" title={run.result}>{run.result.split("/").pop()}</bdi>}</td>
