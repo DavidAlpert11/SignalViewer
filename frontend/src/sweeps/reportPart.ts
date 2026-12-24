@@ -128,7 +128,7 @@ async function refreshSplit(s: Study, lang: Lang): Promise<void> {
     const rows = await splitRows(s);
     split = { key: splitKey(s), lang, section: { title: t("swRepSplit", { c: col }), items: rows.map((r) => t("swRepSplitLine", {
       v: r.value === null ? t("swAllTogether") : `${col} = ${r.value}`, h: r.holding, n: r.sets,
-      b: r.best === null || !Number.isFinite(r.best) ? "–" : fmtValue(r.best), s: r.set || "–" })) } };
+      b: r.best, s: r.none ? t("rvNoOneBest") : r.set || "–" })) } };
   } catch { split = null; /* the part without it */ }
 }
 

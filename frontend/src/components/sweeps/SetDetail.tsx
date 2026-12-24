@@ -5,7 +5,7 @@ import { saveStudyDialog } from "./StudyPanel";
 import { useEffect, useState } from "react";
 import { showInData } from "../../sweeps/best";
 import { normStep } from "../../sweeps/model";
-import { inRerun as inRerunNow } from "../../sweeps/split";
+import { inRerun as inRerunNow, rerunCount } from "../../sweeps/split";
 import { useT } from "../../i18n";
 import { sweepApi, type SetDetail as Detail } from "../../sweeps/api";
 import type { Condition, RecordingsPlace } from "../../sweeps/model";
@@ -17,6 +17,7 @@ import { openRecordings } from "../../folderSummary";
 import { nameOf } from "../../sweeps/record";
 import { said } from "../../sweeps/conclusion";
 import { rowTable } from "../../sweeps/smallTable";
+import { useEscape } from "../Overlays";
 import SmallTable from "./SmallTable";
 import { goFlow } from "../../sweeps/goFlow";
 import { setScreen } from "../../sweeps/screen";
@@ -31,6 +32,7 @@ const breaks = (c: Condition, v: unknown) => {
 export default function SetDetail({ study, set }: { study: Study; set: number }) {
   const t = useT();
   const { setView } = useSweeps.getState();
+  useEscape(() => setView({ pinned: null }));
   const [d, setD] = useState<Detail | null>(null);
   const [err, setErr] = useState("");
   const [recErr, setRecErr] = useState("");
@@ -120,11 +122,13 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
             : !rec && !ready && <p className="hint">{t("swNoRecordings")}</p>}
           {rec && d.notFound && d.notFound.length > 0 && <p className="sw-warn">{t("swRecNotFound", { folder: `\u2066${rec.folder}\u2069`, names: `\u2066${d.notFound.join(", ")}\u2069` })}</p>}
           {recErr && <p className="sw-error">{recErr}</p>}
-          {(rec || (d.recordings.length === 0 && (!ready || study.columns.some((x) => ["id", "recording"].includes(x.role))))) && <RecordingsFinder place={rec} closed={ready} />}
+          {(rec || (d.recordings.length === 0 && (!ready || study.columns.some((x) => ["id", "recording"].includes(x.role))))) && <RecordingsFinder place={rec} closed={ready} column={study.columns.find((x) => x.role === "id")?.name ?? Object.keys(d.params)[0] ?? "run_id"} />}
           {normStep(study.view.step) === "results" && <button className="btn outline sw-show-in-data" onClick={() => showInData(study, set)}>{t("sfShowInData")}</button>}
           <button className={"btn outline"} onClick={() => useSweeps.getState().toggleRerun(set)}>
-            {ready ? t(inRerun ? "rvUntickIt" : "rvTickIt") : inRerun ? t("swRemoveFromRerun") : t("swAddToRerun")}
+            {t(inRerun ? "rvUntickIt" : "rvTickIt")}
           </button>
+          {inRerun && <p className="hint sw-ticked-where">{t("rvTickedWhere", { n: rerunCount(study) })}{" "}
+            <button className="linklike" data-act="ticked-list" onClick={() => { goFlow("results"); setView({ pinned: null, center: "lines" }); setScreen(study.tableId, { panel: "list" }); }}>{t("rvTickedShow")}</button></p>}
         </div>
       )}
     </aside>
@@ -133,7 +137,7 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
 
 /** M3: where the runs' recordings are when the table has no recording column - a folder and a file name made from
  *  the row, saved in the study (one Undo); each run's file is looked for only when a set is shown. */
-function RecordingsFinder({ place, closed }: { place?: RecordingsPlace; /** tables somebody else ran: only when asked for */ closed?: boolean }) {
+function RecordingsFinder({ place, closed, column }: { place?: RecordingsPlace; /** a column there is, for the example */ column: string; /** tables somebody else ran: only when asked for */ closed?: boolean }) {
   const t = useT();
   const [pattern, setPattern] = useState(place?.pattern ?? "");
   useEffect(() => setPattern(place?.pattern ?? ""), [place?.pattern]);
@@ -156,9 +160,9 @@ function RecordingsFinder({ place, closed }: { place?: RecordingsPlace; /** tabl
           onChange={(e) => setPattern(e.target.value)}
           onBlur={() => { if (place && pattern !== place.pattern) save({ ...place, pattern }); }}
           onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
-        <Example say="recording" text="flight_{run_id}.bin" />
+        <Example say="recording" text={`flight_{${column}}.bin`} />
       </label>
-      <p className="hint">{t("swRecPatternHint")}</p>
+      <p className="hint">{t("swRecPatternHint", { c: `{${column}}` })}</p>
       {place && <button className="btn sm outline" onClick={() => save(undefined)}>{t("swRecForget")}</button>}
     </details>
   );

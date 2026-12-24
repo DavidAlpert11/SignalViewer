@@ -749,7 +749,7 @@ def _table(r: _Read, shown: List[Dict[str, Any]], a: Dict[str, Any]) -> Dict[str
 def _by_table(r: _Read) -> Optional[Dict[str, Any]]:
     """Ready tables: each one x each scenario - how many were measured there, how many of them hold, the best that does. One
     table: only when no one set ran in every scenario (then this is the answer). None: a study's rounds, one scenario, too many."""
-    from svcore.sweep.missed import rows_ok
+    from svcore.sweep.missed import best_alone, rows_ok, several_goals
     p = r.p
     src = source_of(p.asked[0] if p.asked else p.df)
     if not is_ready(p) or not p.holds or not 1 < p.n_combos <= COLUMNS or (src is None and bool((p.covered == p.n_combos).all())):
@@ -763,13 +763,17 @@ def _by_table(r: _Read) -> Optional[Dict[str, Any]]:
     order = sorted(first.index, key=lambda k: tuple((isinstance(v, str), v) for v in (_py(df[h].iloc[int(first[k])]) for h in p.holds)))
     names = df[src].astype(str).to_numpy() if src else np.full(len(df), "")
 
-    def cell(rows: np.ndarray) -> Dict[str, Any]:
+    def cell(rows: np.ndarray, name: str) -> Dict[str, Any]:
         t = pd.DataFrame({"s": p.set_id[rows], "ok": True if ok is None else ok[rows], "y": y[rows]})
         g = t.groupby("s")
         good, worst = g["ok"].all(), g["y"].max()
         n, hold = int(len(good)), int(good.sum())
         fit = worst[good & np.isfinite(worst)]
         best = int(fit.idxmin()) if len(fit) else None
+        if best is not None and several_goals(r.q):          # (the best of all the goals there, as when it is asked alone)
+            own = best_alone(p, r.q, {h: _py(df[h].iloc[int(rows[0])]) for h in p.holds}, src or "", name)
+            return {"n": n, "holding": None if ok is None else hold, "pct": None if ok is None or not n else 100.0 * hold / n,
+                    "best": own and {"set": own["set"], "values": r.set(own["set"]), "goal": own["goal"]}}
         return {"n": n, "holding": None if ok is None else hold, "pct": None if ok is None or not n else 100.0 * hold / n,
                 "best": None if best is None else {"set": best, "values": r.set(best), "goal": float(fit.min() * r.sign)}}
     rows = []
@@ -778,7 +782,7 @@ def _by_table(r: _Read) -> Optional[Dict[str, Any]]:
         here = np.unique(p.set_id[mine])
         n, hold = len(here), int(r.holds[here].sum()) if r.limits else None        # (the answer's own count)
         rows.append({"table": str(name) if src else None, "n": n, "holding": hold, "pct": None if hold is None else 100.0 * hold / n,
-                     "cells": [cell(np.flatnonzero(mine & (p.combo_id == k))) for k in order]})
+                     "cells": [cell(np.flatnonzero(mine & (p.combo_id == k)), str(name) if src else "") for k in order]})
     return {"kind": "tables", "columns": list(p.holds), "values": [{h: _py(df[h].iloc[int(first[k])]) for h in p.holds} for k in order], "goal": r.goal or None, "rows": rows}
 
 

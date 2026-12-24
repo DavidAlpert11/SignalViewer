@@ -91,7 +91,7 @@ export interface SweepOpened {
 import type { WireCol } from "./decode";
 import type { Doubles, Show, StripWarning } from "./stripApi";
 import type { RunSelection, WireFilter } from "./selection";
-import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, Chosen, Conclusion, ConclusionAssumption, ConclusionPreferred, Concluded, Beside, Stands, LeftOut, Missed } from "./model";
+import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, Chosen, Conclusion, ConclusionAssumption, ConclusionPreferred, Concluded, Beside, Stands, LeftOut, Missed, MissedBest } from "./model";
 import type { OptionNode, OptionTreeAnswer } from "./options";
 
 /** The study a table belongs to and its choices of what is counted (backend svcore/counted.of_table). */
@@ -177,7 +177,7 @@ export interface SweepTemplate {
   view: unknown;
 }
 export interface VariantResult { holding?: number; sets?: number; error?: string; stands_said?: Concluded | null;
-  best?: { value: number; params: Record<string, string | number | null>; score?: number | null } | null; conditions?: { label: string; met: number }[] }
+  best?: { value: number; params: Record<string, string | number | null>; score?: number | null } | null; /** no one best for all: the best of each scenario */ each?: { at: Record<string, string | number | null>; best: MissedBest | null }[]; conditions?: { label: string; met: number }[] }
 export interface PairMap { x: string; y: string; xs: (number | string)[]; ys: (number | string)[]; share: (number | null)[][]; best: (number | null)[][]; count: number[][] }
 export type SuggestKind = "edge" | "best" | "disagree" | "gaps" | "missing" | "robust";
 interface Suggestion { params: Record<string, number | string | null>; kind: SuggestKind; from: number; param?: string; distance?: number; set?: number }

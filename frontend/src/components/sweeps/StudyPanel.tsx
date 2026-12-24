@@ -13,6 +13,7 @@ import { studyApi } from "../../sweeps/studyApi";
 import { defaultWorkers, resultsRead, runWhere, setRun, type RunWhere } from "../../sweeps/setup";
 import {
   editStudy, isUnsaved, reqOf, saveStudyAs, useStudyPanel, noRunsYet } from "../../sweeps/studyStore";
+import { unproven } from "../../sweeps/coverage";
 import { conflictWords } from "../../sweeps/studyMerge";
 import type { CommonRow, Role, Study, StudyTable } from "../../sweeps/studyTypes";
 import SpaceView, { type SpacePoint } from "./SpaceView";
@@ -190,7 +191,7 @@ function StudyEditor({ study }: { study: Study }) {
             <label>{t("cpTolerance")} <input type="number" min={0} step="any" value={p.tolerance ?? 0}
               onChange={(e) => editStudy((s) => { const x = s.shared!.find((y) => y.name === p.name)!; x.tolerance = Math.max(0, Number(e.target.value) || 0); return s; })} /></label>
             <span className="cp-search" title={t("cpSearch")}>
-              {(["min", "max", "step"] as const).map((k) => <label key={k}>{k} <input type="number" step="any" value={sp[k] ?? ""} onChange={(e) => setSp(k, e.target.value)} /></label>)}
+              {([["min", "cpFrom"], ["max", "cpTo"], ["step", "cpStep"]] as const).map(([k, word]) => <label key={k}>{t(word)} <input type="number" step="any" value={sp[k] ?? ""} onChange={(e) => setSp(k, e.target.value)} /></label>)}
             </span>
           </div>
         );
@@ -245,6 +246,8 @@ function Results() {
   ], [r, next, tried]);
   if (!r) return <p className="empty-note">{busy ? t("swReading") : ""}</p>;
   const best = r.rows.find((x) => x.feasible) ?? null;
+  // W1: ★ is one, the best - and none while its runs, or a scenario it needs, are missing
+  const star = best && !best.incomplete && !unproven(r.warnings) ? best : null;
   const exportCsv = async () => {
     const p = await pickPath({ mode: "save", title: t("cpExport"), exts: [".csv"], defaultName: (study?.name || "ranking") + ".csv" });
     if (!p) return;
@@ -271,7 +274,7 @@ function Results() {
               {r.rows.map((row, i) => (
                 <tr key={i} className={`${row.feasible ? "cp-ok" : "cp-no"}${row.pareto ? " cp-pareto" : ""}${pinned === i ? " on" : ""}`}
                   onClick={() => useStudyPanel.setState({ pinned: pinned === i ? null : i })} data-rank={row.rank ?? ""}>
-                  <td>{row.rank ?? ""}{row.pareto && r.mode === "pareto" ? "★" : ""}</td>
+                  <td>{row.rank ?? ""}{row === star ? "★" : row.pareto && r.mode === "pareto" && row.rank !== 1 ? <span className="hint"> ≈</span> : ""}</td>
                   {r.shared.map((k) => <td key={k}>{fmtNum(Number(row.values[k]), lang)}</td>)}
                   {row.tables.map((x) => <td key={x.table} className={`cp-cell ${x.status}`} title={cellTitle(t, x, lang)}>
                     {x.status === "pass" ? fmtNum(x.score, lang, 4) : x.status === "not_run" ? t("cpNotRun") : t("cpFails")}</td>)}

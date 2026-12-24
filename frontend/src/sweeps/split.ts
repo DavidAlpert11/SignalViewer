@@ -2,12 +2,14 @@
    each value's answer in short - how many sets hold, the best value and set, and which sets hold
    (their ids, for a group of each value). Shared by the results' bar, the groups and the report. */
 import { sweepApi } from "./api";
+import { goalsText, withTable } from "./coverage";
 import { decodeCol } from "./decode";
 import { setIds } from "./groups";
 import type { Answer } from "./model";
+import { labelOf } from "./scales";
 import { wireQuestion, type Study } from "./state";
 
-export interface SplitRow { value: string | number | null; holding: number; sets: number; best: number | null; set: string; holds: string[] }
+export interface SplitRow { value: string | number | null; holding: number; sets: number; /** its value (of several goals, each by its name), and the combination; "": no one best for all */ best: string; set: string; holds: string[]; /** some hold, but each was measured at some of the values only: no one best for all */ none: boolean }
 
 /** the values the split shows: those kept in its condition */
 export function splitValues(s: Study): (string | number)[] {
@@ -30,9 +32,14 @@ export async function splitRows(s: Study): Promise<SplitRow[]> {
     const hold = a.sets.find((c) => c.name === "#holds")?.values;
     const ids = setIds(a);
     let at = -1, r0 = Infinity;
-    if (rank) for (let i = 0; i < rank.length; i++) if (rank[i] < r0) { r0 = rank[i]; at = i; }
-    return { value: v, holding: w.counts.holding, sets: w.counts.sets, best: at >= 0 && goal ? goal[at] : null,
-      set: at >= 0 ? ids[at].replace(/\|/g, ", ") : "", holds: hold ? ids.filter((_, i) => hold[i] === 1) : [] };
+    // (measured in some scenarios only: the best there is is the server's star, or none - as the headline says)
+    if (a.counts.where) at = a.counts.star ?? -1;
+    else if (rank) for (let i = 0; i < rank.length; i++) if (rank[i] < r0) { r0 = rank[i]; at = i; }
+    const params = at < 0 ? {} : Object.fromEntries(a.sets.filter((c) => c.group === "param").map((c) => [c.name, labelOf(c, c.values[at])]));
+    const goals = s.question.objectives.flatMap((o, k) => { const c = a.sets.find((x) => x.name === (k ? `#obj${k}` : "#goal")); return c && at >= 0 ? [{ column: o.column, value: c.values[at] }] : []; });
+    return { value: v, holding: w.counts.holding, sets: w.counts.sets, none: !!a.counts.where && at < 0 && w.counts.holding > 0,
+      best: at >= 0 && goal ? goalsText({ params: {}, goal: Number.isFinite(goal[at]) ? goal[at] : null, goals }) : "–",
+      set: at >= 0 ? withTable(params, s) : "", holds: hold ? ids.filter((_, i) => hold[i] === 1) : [] };
   }));
 }
 

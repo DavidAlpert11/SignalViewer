@@ -234,23 +234,36 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
       }
       for (const [X, Y] of pts) { ctx.beginPath(); ctx.arc(X, Y, sz / 2 + 3, 0, Math.PI * 2); ctx.stroke(); }
       ctx.lineWidth = 1;
-      // the balanced choice: the front's set closest to the ideal (best on every objective)
-      const knee = cols.get("#knee");
+      // the balanced choice (closest to the ideal, no goal favoured) is a diamond with its word: ★ is always and only the best (W1),
+      // by the goals' weights, the server's own
+      const knee = cols.get("#knee"), paper = css.getPropertyValue("--panel").trim() || "#fff", ink = css.getPropertyValue("--ink").trim() || "#222";
+      const said = (text: string, x: number, y: number) => {          // a name over the points, read on any of them
+        ctx.font = "600 12px 'IBM Plex Sans', sans-serif"; ctx.textAlign = "left"; ctx.lineWidth = 4; ctx.strokeStyle = paper; ctx.lineJoin = "round";
+        ctx.strokeText(text, x, y); ctx.fillStyle = ink; ctx.fillText(text, x, y);
+      };
       for (let r = 0; knee && r < n; r++) {
         if (knee.values[r] !== 1) continue;
         const X = px(xc.values[r]), Y = py(yc.values[r]);
         if (!Number.isFinite(X) || !Number.isFinite(Y)) continue;
         ctx.fillStyle = sel; ctx.beginPath();
+        ctx.moveTo(X, Y - 8); ctx.lineTo(X + 8, Y); ctx.lineTo(X, Y + 8); ctx.lineTo(X - 8, Y); ctx.closePath(); ctx.fill();
+        said(t("swKnee"), X + 12, Y - 8);
+      }
+      const best = study.view.mode === "sets" ? study.answer?.counts.star ?? -1 : -1;
+      for (let r = 0; best >= 0 && r < n; r++) {
+        if ((index ? index[r] : r) !== best) continue;
+        const X = px(xc.values[r]), Y = py(yc.values[r]);
+        if (!Number.isFinite(X) || !Number.isFinite(Y)) continue;
+        ctx.fillStyle = HOLDS; ctx.beginPath();
         for (let k = 0; k < 10; k++) {
           const a = -Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? 4 : 10;
           (k ? ctx.lineTo : ctx.moveTo).call(ctx, X + rr * Math.cos(a), Y + rr * Math.sin(a));
         }
-        ctx.closePath(); ctx.fill();
-        ctx.font = "12px 'IBM Plex Sans', sans-serif"; ctx.textAlign = "left"; ctx.fillStyle = sel;
-        ctx.fillText(t("swKnee"), X + 12, Y - 8);
+        ctx.closePath(); ctx.lineWidth = 3; ctx.strokeStyle = paper; ctx.stroke(); ctx.fill();
+        said(t("swParetoBest"), X + 12, Y + 16);
       }
     }
-  }, [cols, n, kept, xName, yName, pair.size, by, study, t, many, W, H]);
+  }, [cols, n, kept, xName, yName, pair.size, by, study, t, many, W, H, index]);
   const sel = (key: "x" | "y" | "size", val: string | undefined) => (
     <select value={val ?? ""} onChange={(e) => onChange({ [key]: e.target.value })}>
       {choices.map((c) => <option key={c} value={c}>{colLabel(t, study, c)}</option>)}

@@ -89,10 +89,15 @@ const KEY: Record<LogKind, TKey> = {
 };
 const two = (n: number) => String(n).padStart(2, "0");
 
+/** A time as the journal writes it: local. */
+export function whenText(at: string): string {
+  const d = new Date(at);
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
 /** A journal line as read: its local time and what was done. */
 export function journalLine(t: TFn, e: LogEntry): string {
-  const d = new Date(e.at);
-  const when = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+  const when = whenText(e.at);
   const args = { ...e.args };
   if (args.goal !== undefined) {                               // as the goals' tabs name it (goalName)
     const n = String(args.name ?? "");

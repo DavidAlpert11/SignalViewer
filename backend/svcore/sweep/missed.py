@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from svcore.sweep.derived import hold_mask
-from svcore.sweep.evaluate import _OPS, Prepared, _condition_in, _goal_blank, is_ready
+from svcore.sweep.evaluate import _OPS, Prepared, QuestionError, _condition_in, _goal_blank, answer, is_ready, prepare
 
 MOST = 50                                    # scenarios listed (the count is whole)
 
@@ -49,6 +49,40 @@ def rows_ok(p: Prepared, q: Dict) -> Optional[np.ndarray]:
     return ok & ~_goal_blank(p, q)
 
 
+def several_goals(q: Dict) -> bool:
+    return len(q.get("objectives") or []) >= 2
+
+
+def best_alone(p: Prepared, q: Dict, at: Optional[Dict[str, Any]] = None, source: str = "", table: str = "") -> Optional[Dict[str, Any]]:
+    """Several goals: the best of one scenario (`at`), or of one table, is the best the page shows when it is asked of that part
+    alone - the same answer, the same score (each goal between its best and its worst THERE), never the first goal's best.
+    {params, goal, goals: [{column, value}], at, set (its number in p)}; None: nothing holds there."""
+    df, was = p.asked if p.asked is not None else (p.df, {})
+    if table:
+        df = df[df[source].astype(str) == table]
+    ask = {**was, **{k: v for k, v in q.items() if k not in ("counting", "study", "sources_not_counted")}, "_also": True}
+    ask["holdValues"] = {**(ask.get("holdValues") or {}), **{h: [v] for h, v in (at or {}).items() if v is not None}}
+    try:
+        p2 = prepare(df, ask)
+        d = answer(p2, ask)["data"]
+    except QuestionError:
+        return None
+    if not np.isfinite(d["#rank"]).any():
+        return None
+    i = int(np.nanargmin(d["#rank"]))
+    params = {c: _py(p2.df[c].iloc[p2.first_row[i]]) for c in p2.params}
+    same = np.ones(p.n_sets, bool)
+    for c in p.params:
+        same &= (p.df[c].iloc[p.first_row] == params.get(c)).to_numpy()
+    if not same.any():
+        return None
+    goals = [{"column": o["column"], "value": _py(np.asarray(d["#goal" if k == 0 else f"#obj{k}"], float)[i])}
+             for k, o in enumerate(ask["objectives"]) if k == 0 or f"#obj{k}" in d]
+    rows = p2.df[p2.set_id == i]
+    return {"params": params, "goal": goals[0]["value"], "goals": goals, "set": int(np.flatnonzero(same)[0]),
+            "at": {h: _py(rows[h].iloc[0]) for h in p2.holds}}
+
+
 def missed(p: Prepared, q: Dict, holds: np.ndarray, source: str = "", always: bool = False) -> Optional[Dict[str, Any]]:
     """None when every set ran in every scenario (then the ordinary answer is the answer). Else {sets, missed, whole,
     holding, holds, each: [{at, runs, sets, holding, best}], goal, by_table?}. holds: the answer's `#holds` - how many hold is
@@ -80,7 +114,9 @@ def missed(p: Prepared, q: Dict, holds: np.ndarray, source: str = "", always: bo
         np.logical_and.at(good, inv, ok[idx])
         row: Dict[str, Any] = {"at": {h: _py(p.df[h].iloc[int(idx[0])]) for h in p.holds}, "runs": int(len(idx)),
                                "sets": int(len(sets)), "holding": int(good.sum()), "best": None}
-        if key is not None and y is not None:
+        if key is not None and several_goals(q):
+            row["best"] = best_alone(p, q, row["at"])
+        elif key is not None and y is not None:
             worst = np.full(len(sets), -np.inf)
             np.maximum.at(worst, inv, key[idx])
             if np.isfinite(worst).any():
@@ -97,7 +133,10 @@ def missed(p: Prepared, q: Dict, holds: np.ndarray, source: str = "", always: bo
         out["by_table"] = []
         for n in dict.fromkeys(of):
             t: Dict[str, Any] = {"table": n, "sets": int((of == n).sum()), "holding": int(set_ok[of == n].sum()), "best": None}
-            if key is not None and y is not None:          # the table's best run, and where it was measured
+            if key is not None and several_goals(q):
+                own = best_alone(p, q, source=source, table=n)
+                t["best"] = own and {**own, "params": {c: v for c, v in own["params"].items() if c != source}}
+            elif key is not None and y is not None:          # the table's best run, and where it was measured
                 k = np.where((run_of == n) & set_ok[p.set_id], key, np.inf)
                 r = int(np.argmin(k))
                 if np.isfinite(k[r]):

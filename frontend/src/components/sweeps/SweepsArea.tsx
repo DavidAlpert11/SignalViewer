@@ -23,7 +23,7 @@ import CaseChecklist from "./CaseChecklist";
 import StartScreen from "./StartScreen";
 import PasteCommand from "./PasteCommand";
 import SetupDialog from "./SetupDialog";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import PanelResizer from "../PanelResizer";
 import { usePanelWidth } from "../panelWidth";
 import { useApp } from "../../store";
@@ -199,7 +199,10 @@ function StudyFlow() {
   } else if (step === "next") body = <NextStep />;
   else if (step === "columns" && common && (part === "setup" || !study || ownTable(cs, study))) body = <PlanColumns />;
   else if (step === "results" && (part === "together" || part === "results" || !study)) {
-    body = common && (part === "together" || (useStudyPanel.getState().study?.tables.length ?? 0) > 1) ? <div className="sw-together"><TogetherTabs /><StudyPanel /></div>
+    // one table has nothing beside it: its own Results
+    const systems = useStudyPanel.getState().study?.tables.length ?? 0;
+    body = common && study && part === "together" && systems === 1 && !demo ? <StudyView study={study} />
+      : common && (part === "together" || systems > 1) ? <div className="sw-together"><TogetherTabs /><StudyPanel /></div>
       : common ? <NoRuns step="results" /> : empty;
   } else body = study ? <StudyView study={study} /> : empty;
   return (
@@ -321,7 +324,19 @@ function StudyView({ study }: { study: Study }) {
   const [detailW, setDetailW] = usePanelWidth("swDetail", 380);
   const detail = step !== "roles" && study.view.pinned !== null && !!study.answer;
   const box = useRef<HTMLDivElement>(null);
-  const cols = "minmax(0, 1fr)", over = { "--sw-detail-w": `${detailW}px` } as React.CSSProperties;      // (the open combination lies over the side: nothing moves)
+  // (the open combination lies over the side: nothing moves) - below Results' buttons, never on them
+  const [top, setTop] = useState(0);
+  useLayoutEffect(() => {
+    if (!detail) return;
+    const place = () => {
+      const own = box.current?.getBoundingClientRect(), acts = box.current?.querySelector(".fr-acts")?.getBoundingClientRect();
+      setTop(own && acts ? Math.max(0, Math.min(own.height / 3, acts.bottom - own.top + 8)) : 0);
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [detail, step, study.view.pinned, study.answer]);
+  const cols = "minmax(0, 1fr)", over = { "--sw-detail-w": `${detailW}px`, "--sw-detail-top": `${top}px` } as React.CSSProperties;
   return (
       <div className="sw-study" ref={box} style={{ gridTemplateColumns: cols, ...over }}>
         {detail && <PanelResizer label={t("resizePanel")} style={{ insetInlineEnd: detailW - 3 }} width={detailW} setWidth={setDetailW}
