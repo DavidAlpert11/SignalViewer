@@ -287,13 +287,21 @@ def put_my_places(req: PlacesBody):
 
 @router.post("/api/places/import")
 async def import_places(req: PlacesFile):
-    """Places from a .kml / .kmz / .geojson / .csv file (svcore/places.py)."""
+    """Places from a .kml / .kmz / .geojson / .csv file (svcore/places.py), or a site file's bodies, points to inspect and
+    3D models (svcore/site.py - what *End to end* puts on the map from the one beside a recording; `site`: its own ids)."""
     import os
 
     from svcore.places import read_places
     path = os.path.expanduser(req.path or "")
     if not os.path.isfile(path):
         fail(404, f"File not found: {req.path}")
+    if path.lower().endswith(".json"):
+        from svcore import site as st_
+        if await asyncio.to_thread(st_.is_site_file, path):
+            try:
+                return {"places": st_.file_places(await asyncio.to_thread(st_.load, path), path), "skipped": 0, "site": True}
+            except (OSError, st_.SiteError) as e:
+                fail(400, f"{os.path.basename(path)}: {e}")
     try:
         places, skipped = await asyncio.to_thread(read_places, path)
     except ValueError as e:

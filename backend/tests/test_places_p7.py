@@ -125,6 +125,19 @@ def test_my_places_kept_by_the_app(appdir):
     assert got["places"][0]["icon"] == "home" and got["path"].endswith("places.json")
 
 
+def test_a_site_file_is_imported_as_the_app_puts_it_on_the_map(tmp_path):
+    """What *End to end* adds from the site file beside a recording, a person can add from any site file of his own."""
+    site = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "bridge_inspection", "site.json")
+    r = client.post("/api/places/import", json={"path": site}).json()
+    assert r["site"] is True and len(r["places"]) == 38 and len({p["id"] for p in r["places"]}) == 38
+    assert [p["name"] for p in r["places"] if p.get("model")] == ["Bridge (model)"]
+    assert r == client.post("/api/places/import", json={"path": site}).json()   # the same ids: twice adds nothing
+    bad = tmp_path / "site.json"
+    bad.write_text('{"name": "x", "structures": [{"name": "Deck", "points": [[1, 2]], "top": 3}]}')
+    e = client.post("/api/places/import", json={"path": str(bad)})
+    assert e.status_code == 400 and "site.json: " in e.json()["detail"], e.text
+
+
 def test_import_export_and_parse_endpoints(tmp_path):
     r = client.post("/api/places/import", json={"path": os.path.join(DATA, "places.geojson")}).json()
     assert len(r["places"]) == 3 and r["skipped"] == 1

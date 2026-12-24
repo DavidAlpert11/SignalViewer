@@ -671,14 +671,9 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
             row["text"] += " - " + ("record: " if lang == "en" else "להקליט: ") + record_words(row["record"], lang)
     site_out = None
     if sf or site:
-        key = "site-" + re.sub(r"[^a-z0-9]+", "-", os.path.basename(os.path.dirname(sf or "")).lower())[:20]
         placed = site["models"][len(site["models"]) - site.get("placed", 0):] if site else []     # on the map already
         own = {**site, "models": site["models"][:len(site["models"]) - len(placed)]} if site else None
-        pl = st_.places(own, key) if own else []
-        if site and any(m.get("look") for m in (own or {}).get("models") or []):
-            # IN9: a model that only shows the structure stands inside the bodies the checks use - in the app the bodies
-            # are then there but not drawn (their eye in the Places panel), so the model is what is seen
-            pl = [{**q, "hidden": True} if q["kind"] == "area" else q for q in pl]
+        pl = st_.file_places(own, sf or "") if own else []
         site_out = {"placed": placed, "file": sf, "error": site_err, "name": site["name"] if site else "", "places": pl,
                     "sensor": site["sensor"] if site else None, "limits": site["limits"] if site else None}
     extra = {"_mission": r.get("missionSeries") or {}, "_navSeries": r.get("navSeries") or {}, "_plan": p, "_read": read} if series else {}

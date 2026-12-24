@@ -57,7 +57,7 @@ export default function PlacesPanel({ plotId }: { plotId: string }) {
     if (!path) return;
     try {
       const r = await api.importPlaces(path);
-      actions.addPlaces(r.places, "session");
+      actions.addPlaces(r.places, "session", !!r.site);      // (a site file's places have ids of their own: twice adds nothing)
       const parts = [translate(lang, "plImported", { n: r.places.length })];
       if (r.skipped) parts.push(translate(lang, "plSkipped", { n: r.skipped }));
       useApp.getState().toast({ kind: "info", text: parts.join(" · ") });
