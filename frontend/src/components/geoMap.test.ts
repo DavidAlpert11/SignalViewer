@@ -1,8 +1,10 @@
-// FI 5b: the country borders' one stroke for the flat map and the globe's tiles - clipped to the picture, the
+// FI 5b: the country borders' stroke in the globe's tiles - clipped to the picture, the
 // dashes going on across a tile's edge - and the one rule for which names show at which zoom
 import { describe, expect, test } from "vitest";
 import type { Country } from "../worldCountries";
-import { BORDER_DASH, borderRings, borderRuns, borderWidth, countryShown, lonOf, latOf, placeShown, strokeBorders, type BorderRing } from "./geoMap";
+import { BORDER_DASH, borderRings, borderRuns, borderWidth, countryShown, placeShown, strokeBorders, type BorderRing } from "./geoMap";
+
+const lonOf = (x: number) => x * 360 - 180, latOf = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
 
 /** A ring given in world units (0..1), as borderRings makes them. */
 const ring = (...xy: number[]): BorderRing => {

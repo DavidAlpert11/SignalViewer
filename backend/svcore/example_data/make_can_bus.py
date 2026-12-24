@@ -329,7 +329,7 @@ def template(lang: str) -> dict:
     wheels = [_sig(f"WheelSpeeds.{w}", C[w]) for w in ("fl", "fr", "rl", "rr")]
     tabs = [
         {"name": W["tabs"][0], "rows": 2, "cols": 2, "linkX": True, "colSizes": [1.5, 1], "rowSizes": [1.4, 1], "lanes": drive_lanes, "plots": [
-            {"title": W["map"], "mode": "geo", "signals": [], "objects": [car]},
+            {"title": W["map"], "mode": "3d", "signals": [], "objects": [car]},
             _plot(W["torque"], [_sig("Motor.torque_cmd", C["cmd"]), _sig("Motor.torque", C["torque"])]),
             _plot(W["wheels"], wheels),
             _plot(W["battery"], [_sig("Battery.voltage", C["volt"]), _sig("Battery.current", C["cur"], axis="right")])]},

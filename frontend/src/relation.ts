@@ -387,7 +387,7 @@ export function statsCsv(rows: CmpStat[]): string {
 /** P9: the error between two tracks of one vehicle (truth and a navigation solution): at each of the first's
  *  samples (at most `max`), the second's position at that time and the distance (local metres - the two
  *  are metres apart). null when they do not overlap in time. `same`: the median under 20 m - one vehicle,
- *  not two. The 3D view draws a surface between them coloured by d / p95; the flat drawing colours the
+ *  not two. The 3D view draws a surface between them coloured by d / p95; without a graphics card it colours the
  *  second track. */
 interface ErrorAlong { rows: { i: number; lat: number; lon: number; h: number; d: number }[]; median: number; p95: number; same: boolean }
 type Tr = { t: ArrayLike<number>; lat: ArrayLike<number>; lon: ArrayLike<number> };

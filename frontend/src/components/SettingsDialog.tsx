@@ -93,7 +93,6 @@ function MapSection({ seg }: { seg: <V extends string | number>(value: V, opts: 
       {row("setMapCamera", seg(m.camera, [["free", t("g3CamFree")], ["centre", t("g3CamObject")]], (v) => setMapPref("camera", v), t("setMapCamera")))}
       {/* RV11 (review B9): how the camera follows an object - beside the camera of a new Map (it was under Time) */}
       {row("setSmoothFollow", seg(smoothFollow ? "on" : "off", [["on", t("setSmoothFollowOn")], ["off", t("setSmoothFollowOff")]], (v) => useApp.setState({ smoothFollow: v === "on" }), t("setSmoothFollow")), "setSmoothFollowHint")}
-      {row("setMapDrawing", seg(m.drawing, [["auto", t("setMapDrawAuto")], ["flat", t("setMapDrawFlat")]], (v) => setMapPref("drawing", v), t("setMapDrawing")), "setMapDrawingHint")}
       {row("setMapRelation", seg(m.relation, [["shown", t("setShown")], ["hidden", t("setHidden")]], (v) => setMapPref("relation", v), t("setMapRelation")))}
       {row("setMapNames", seg(m.names, [["shown", t("setShown")], ["hidden", t("setHidden")]], (v) => setMapPref("names", v), t("setMapNames")))}
       {row("setMapTrack", seg(m.trackWidth, MAP_CHOICES.trackWidth.map((w) => [w, `\u2066${w} px\u2069`] as [number, string]), (v) => setMapPref("trackWidth", v), t("setMapTrack")))}

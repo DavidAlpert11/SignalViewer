@@ -1449,7 +1449,7 @@
     "plots": [
      {
       "title": "Map",
-      "mode": "geo",
+      "mode": "3d",
       "signals": [],
       "objects": [
        {
@@ -1965,7 +1965,7 @@
     "plots": [
      {
       "title": "Map",
-      "mode": "geo",
+      "mode": "3d",
       "signals": [],
       "objects": [
        {
@@ -2126,7 +2126,7 @@
     "plots": [
      {
       "title": "Map",
-      "mode": "geo",
+      "mode": "3d",
       "signals": [],
       "objects": [
        {

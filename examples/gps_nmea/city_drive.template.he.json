@@ -38,7 +38,7 @@
    "plots": [
     {
      "title": "המסלול, צבוע לפי HDOP",
-     "mode": "geo",
+     "mode": "3d",
      "signals": [],
      "objects": [
       {

@@ -61,8 +61,7 @@ export interface Plot {
    *  as before), "chase" (behind and above it, along its heading) or "lookat" (from it towards the
    *  first related object) */
   camera?: "chase" | "lookat" | "top" | "free" | "cockpit";   // P4: "top" = From above, "free" = General (absent on a 2D-era map: "top"); P9: "cockpit"
-  /** N6: the 2D map's "up" - north (absent) or the heading of the followed object (else the primary, else
-   *  the first): "track" */
+  /** N6: the flat map's "up" (until 1.62), "track": kept as saved, no longer read - the map is 3D and is turned by hand */
   mapUp?: "track";
   /** MT1 (owner, 2026-12-08): the objects' trail on this map / 3D view, always ending where each object is at the
    *  time - absent: as the timeline's Playback (as before); 0: the whole way up to the time; N > 0: the last N s */

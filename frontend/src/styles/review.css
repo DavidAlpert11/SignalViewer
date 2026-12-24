@@ -63,7 +63,7 @@
 /* Review R3: no overlaps on the map - the "reduced quality" badge at the very bottom, the hints wrap inside the
    plot (they ran across it and over the badge), the data box below the bar while the full bar shows */
 .globe3d-light { bottom: 6px; }
-.g3-cam-hint, .geo-hint { max-width: calc(100% - 24px); white-space: normal; text-align: center; }
+.g3-cam-hint { max-width: calc(100% - 24px); white-space: normal; text-align: center; }
 .plot.active .globe3d-readout, .plot:hover .globe3d-readout, .plot:focus-within .globe3d-readout { top: calc(var(--mapbar-bottom, 76px) + 8px); }
 /* D12: Settings - each group an eyebrow over its rows, the rows divided by hairlines */
 .set-group-title { margin: var(--sp-5) 0 var(--sp-1); padding-bottom: var(--sp-1); font: var(--eyebrow); letter-spacing: var(--eyebrow-spacing); text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }

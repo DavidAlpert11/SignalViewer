@@ -1,5 +1,5 @@
-/* FI 5b: what the 3D map draws over the offline map and the satellite photos, as the flat map does - country
-   borders (in the map's tiles, by the flat map's own stroke, geoMap.strokeBorders: they lie on the terrain by
+/* FI 5b: what the 3D map draws over the offline map and the satellite photos - country
+   borders (in the map's tiles, geoMap.strokeBorders: they lie on the terrain by
    themselves) and the names of countries and places (labels, by the camera's distance, in the UI's language; the
    few on screen are made, the rest do not exist).
    Two ways for the borders. Over the offline map they are drawn INTO its tiles (mapWithBorders): one layer as
@@ -14,7 +14,7 @@ import type { C } from "./globe3dParts";
 type Widget = import("cesium").CesiumWidget;
 
 /** The border tiles as a Cesium imagery provider (nothing is fetched: each tile is drawn when asked for).
- *  `thin`: the line's width against the flat map's (geoMap.borderTile). */
+ *  `thin`: the line's width against a full one (geoMap.borderTile). */
 export function borderProvider(cz: C, countries: Country[], ink: MapInk, thin = 1): import("cesium").ImageryProvider {
   const tilingScheme = new cz.WebMercatorTilingScheme();
   const provider = {

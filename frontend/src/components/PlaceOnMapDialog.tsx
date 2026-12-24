@@ -13,7 +13,7 @@ import SignalField from "./SignalField";
    map object on them. The origin is the first valid sample of a lat / lon / alt (usually the
    vehicle's GPS, guessed from the track's file) or numbers typed in. */
 
-type Target = "new-geo" | "new-3d" | string;
+type Target = "new-3d" | string;
 
 export default function PlaceOnMapDialog() {
   const t = useT();
@@ -43,7 +43,7 @@ export default function PlaceOnMapDialog() {
   const [origin, setOrigin] = useState<"signals" | "manual">(g.lat && g.lon && g.alt ? "signals" : "manual");
   const [ref, setRef] = useState<string[]>([g.lat ?? "", g.lon ?? "", g.alt ?? ""]);
   const [manual, setManual] = useState<string[]>(["", "", ""]);
-  const [target, setTarget] = useState<Target>(maps[0]?.p.id ?? "new-geo");
+  const [target, setTarget] = useState<Target>(maps[0]?.p.id ?? "new-3d");
   const [kind, setKind] = useState<ObjectKind>("uav");
   const [busy, setBusy] = useState(false);
   if (!plotId || !plot) return null;
@@ -67,8 +67,8 @@ export default function PlaceOnMapDialog() {
         objs.push({ id: uid("o"), name: tr.name, kind, color: tr.color, lat: ids[0], lon: ids[1], alt: ids[2],
           altRef: "msl", angleUnit: "auto", trail: true });
       }
-      if (target === "new-geo" || target === "new-3d") {
-        if (!actions.addObjectsToNewPlot(target === "new-geo" ? "geo" : "3d", objs)) return;
+      if (target === "new-3d") {
+        if (!actions.addObjectsToNewPlot(objs)) return;
       } else {
         for (const o of objs) actions.addObject(target, o);
       }
@@ -111,9 +111,8 @@ export default function PlaceOnMapDialog() {
           <div className="obj-row">
             <label><span>{t("placeTarget")}</span>
               <select value={target} onChange={(e) => setTarget(e.target.value)}>
-                {maps.map(({ p, i }) => <option key={p.id} value={p.id}>{p.title || t("plotTitle", { n: i + 1 })} ({t(p.mode === "3d" ? "mode3d" : "modeGeo")})</option>)}
-                <option value="new-geo">{t("placeNewMap")}</option>
-                <option value="new-3d">{t("placeNew3d")}</option>
+                {maps.map(({ p, i }) => <option key={p.id} value={p.id}>{p.title || t("plotTitle", { n: i + 1 })}</option>)}
+                <option value="new-3d">{t("placeNewMap")}</option>
               </select></label>
             <label><span>{t("objKind")}</span>
               <select value={kind} onChange={(e) => setKind(e.target.value as ObjectKind)}>

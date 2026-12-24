@@ -273,7 +273,7 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
   const chosen = pi === null ? pagePlots(tab).filter((x) => x.include && !x.p.excludeFromReport) : [{ p: tab.plots[pi], pi, ...pagePlot(tab.plots[pi]) }];
   if (pi !== null && !chosen[0].include) return { kind: "error", error: `${chosen[0].p.title || plotLabel.replace("{n}", String(pi + 1))}: ${t(chosen[0].why!)}`, src: raw };
   if (!chosen.length) return { kind: "error", error: t("rdEmptyTab", { name }), src: raw };
-  const plots = chosen.map(({ p, pi: i }) => ({ ...plotSpec(tab!, p, i, plotLabel, false, lang), ...(range !== undefined ? { range } : {}) }));
+  const plots = chosen.map(({ p, pi: i }) => ({ ...plotSpec(tab!, p, i, plotLabel, lang), ...(range !== undefined ? { range } : {}) }));
   // RP5 (owner, 2026-12-10: "the plots as in the tab itself, 2 by 2 or 2 by 3"): a whole tab keeps its grid
   // LY4: a plot that spans cells takes them on the page too (its row, column and spans, per cell)
   const gc = gridCells(tab).cells;

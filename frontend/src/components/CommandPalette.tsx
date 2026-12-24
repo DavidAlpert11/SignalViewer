@@ -6,6 +6,7 @@ import { clockText, isClock, parseTimeFor } from "../shownStats";
 import { pairOf } from "../relation";
 import { FIND_LABEL, findIn, onSomeMap, runFind } from "../found";
 import { isMapPlot } from "../mapObjects";
+import { mapAbove } from "../globeBridge";
 import { fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { openPaths, recentToOpen, refreshRecent } from "../files";
@@ -102,6 +103,7 @@ export default function CommandPalette() {
         const pl = isMap(act) ? act : tab?.plots.find(isMap);
         if (!pl) return [];
         return [
+          ...(mapAbove.has(pl.id) ? [row("camabove", t("cmdCamAbove"), t("objects"), () => mapAbove.get(pl.id)?.(), { icon: <Icon.Globe />, keys: "T" })] : []),
           ...(pl.followObject ? [row("camfree", t("cmdCamFree"), t("objects"), () => actions.setMapCamera(pl.id, null), { icon: <Icon.Globe />, keys: "F" })] : []),
           ...pl.objects!.filter((o) => !o.hidden && o.id !== pl.followObject).map((o) => row(`camon-${o.id}`, t("cmdCamOn", { name: o.name }), t("objects"),
             () => actions.setMapCamera(pl.id, o.id), { icon: <Icon.Globe /> })),

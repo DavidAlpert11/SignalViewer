@@ -18,20 +18,8 @@
 .obj-chip.secondary { outline: 2px dashed var(--select); outline-offset: -1px; }
 .obj-dialog { width: min(640px, 94vw); }
 .obj-dialog .dialog-body, .obj-found .dialog-body { padding: var(--sp-2) var(--sp-4); }
-/* N6: the map's controls and its one-line hint; the 3D camera's hint */
+/* N6: the camera's hint */
 .g3-cam-hint { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); padding: 1px var(--sp-1_5); border-radius: var(--r-m); background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-size: var(--fs-xs); white-space: nowrap; pointer-events: none; opacity: .9; z-index: 2; }
-.plot-canvas.geo:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.geo-ctrl { position: absolute; top: var(--sp-2); inset-inline-start: var(--sp-2); display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-0_5); z-index: 2; }
-.geo-ctrl > button, .geo-ctrl > select { min-width: var(--ctl-h); height: var(--ctl-h); border: 1px solid var(--line-strong); border-radius: var(--r-s); background: var(--panel); color: var(--ink); font: inherit; font-size: var(--fs-m); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
-.geo-ctrl > select { font-size: var(--fs-xs); max-width: 9em; padding: 0 var(--sp-1); }
-.geo-ctrl > .geo-back { font-size: var(--fs-xs); padding: 0 var(--sp-1); }
-.geo-ctrl > .geo-up.on { border-color: var(--focus); }
-.geo-north { display: inline-block; font-weight: 700; font-size: var(--fs-s); line-height: 1; transition: none; }
-.geo-north::before { content: "▲"; display: block; font-size: var(--fs-glyph); line-height: 1; color: var(--danger); }
-.geo-top { position: absolute; left: 0; top: 0; pointer-events: none; }
-.plot-canvas.geo { overflow: hidden; }
-.geo-ctrl > button:hover { background: var(--panel-2); }
-.geo-hint { position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--sp-1); padding: 2px var(--sp-1_5); border-radius: var(--r-m); background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-size: var(--fs-xs); white-space: nowrap; z-index: 2; }
 /* N3: the Inspector's line styles may wrap */
 /* N2: moving plots */
 .plot-grip { cursor: grab; color: var(--muted); padding: 0 2px; user-select: none; font-size: var(--fs-s); line-height: 1; }
@@ -47,10 +35,6 @@
 .rel-pick select { max-width: 9em; font-size: var(--fs-xs); }
 .ring-icon { flex: none; }
 .obj-chip .ring-icon { margin-inline-end: 2px; }
-.ring-tip { position: absolute; z-index: 5; max-width: 260px; pointer-events: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
-  background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-m); padding: var(--sp-1) var(--sp-1_5);
-  font-size: var(--fs-xs); color: var(--ink); box-shadow: var(--shadow); }
-.ring-tip span { flex-basis: 100%; color: var(--muted); }
 .rel-body { display: grid; grid-template-columns: auto auto; gap: 0 var(--sp-2); margin-top: var(--sp-0_5); }
 .rel-row { display: contents; }
 .rel-row > span { color: var(--muted); }
