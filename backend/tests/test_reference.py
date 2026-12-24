@@ -157,7 +157,9 @@ def test_the_solution_that_drifts_is_named(tmp_path, names, ref):
     assert got["together"]["odd"] == b
     q = said(s, rid)
     assert q["leads"] and q["head"].startswith(b + " "), q
-    els = {e["element"]: e for e in run_chain(s, rid)["stages"]["navigation"]["elements"]}
+    r = run_chain(s, rid)["stages"]
+    assert "guidance" not in r and "control" not in r                                    # (`ekf[0].alt` was taken for a guidance signal)
+    els = {e["element"]: e for e in r["navigation"]["elements"]}
     assert els[b]["status"] in ("doubt", "error") and all(els[x]["status"] in ("ok", "none") for x in (a, c)), {k: (v["status"], v["text"]) for k, v in els.items()}
     assert f"{b} is the one that left" in els["solutions"]["text"] and "flown on" not in els["solutions"]["text"]     # nobody published which
 

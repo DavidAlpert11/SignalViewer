@@ -43,7 +43,7 @@ def test_one_table_file():
 @pytest.mark.parametrize("word", objects.CLASS_WORDS["truth"])
 def test_every_truth_word_names_the_truth_of_a_recording(tmp_path, word, sep):
     """a CSV with <word>.lat / lon / alt beside a navigation solution: the word's object is the truth, in every place that asks"""
-    from app.reportparts import detect_objects, guess_reference
+    from app.reportparts import detect_objects, flown_object
     from app.store import Store
     p = tmp_path / "a.csv"
     cols = [f"{g}{sep}{k}" for g in ("nav", word) for k in ("lat", "lon", "alt")]
@@ -51,10 +51,14 @@ def test_every_truth_word_names_the_truth_of_a_recording(tmp_path, word, sep):
     s = Store()
     objs = detect_objects(s, [s.open_file(str(p)).id])
     assert {o["name"]: o["cls"] for o in objs} == {"nav": "navigation", word: "truth"}
-    assert guess_reference(objs)["name"] == word
+    assert flown_object(objs)["name"] == word
 
 
 def test_an_rtk_receiver_is_a_receiver_and_the_reference_when_there_is_no_truth():
-    from app.reportparts import guess_reference
+    from app.reportparts import flown_object
+    from svcore.reference import choose
+    t = np.arange(0, 60, 0.5)
     d = objects.detect([(f"r/{g}.{k}", f"{g}.{k}") for g in ("nav", "rtk") for k in ("lat", "lon", "alt")])["candidates"]
-    assert {c["name"]: c["cls"] for c in d} == {"nav": "navigation", "rtk": "receiver"} and guess_reference(d)["name"] == "rtk"
+    assert {c["name"]: c["cls"] for c in d} == {"nav": "navigation", "rtk": "receiver"}
+    assert choose(d, lambda i: (t, 32 + t * 1e-5))["obj"]["name"] == "rtk"             # compared with it ...
+    assert flown_object(d)["name"] == "nav"                                            # ... and the way flown is the navigation's

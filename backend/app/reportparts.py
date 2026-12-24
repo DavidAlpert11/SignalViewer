@@ -153,7 +153,7 @@ def reference_among(store, rid: str, objs: Sequence[dict], read=None) -> Dict[st
     return choose(objs, read or (lambda sid: _sig(store, sid)), [f"{rid}/{n}" for n in store.get(rid).run.signals], reference_of(store, rid))
 
 
-def guess_reference(objs: Sequence[dict]) -> Optional[dict]:
+def flown_object(objs: Sequence[dict]) -> Optional[dict]:
     """The object a report is drawn about where only one is asked - its way, its speed: the truth (simulation / model), else
     the navigation (a receiver's noise made a 25 m/s aircraft fly at 98), else a receiver. What a navigation is COMPARED with is `reference_among`'s."""
     return min(objs, key=lambda c: FLOWN.get(c.get("cls", "other"), 3)) if objs else None
@@ -179,7 +179,7 @@ def navigation(p: Part, rids: List[str], arg: str, o: Dict):
             why = S_["nav_chosen"]
         else:
             got: Dict[str, Any] = reference_among(st, g[0], objs) if len(g) == 1 else {"obj": None, "kind": "none"}
-            ref = got["obj"] or guess_reference(objs)
+            ref = got["obj"] or flown_object(objs)
             assert ref is not None                       # two objects or more
             if not got["obj"] and ref["cls"] == "navigation":     # solutions of one vehicle: their differences, nobody's error
                 why = S_["nav_alone"] + p.hint("ref")
@@ -371,7 +371,7 @@ def _state_means(p: Part, rid: str, sid: str, name: str, tl: List[Dict], tot: Di
 def _track_of(store, rid: str) -> Optional[dict]:
     """the recording's own way over the Earth - one in local metres placed as the map places it (INS-L3)"""
     from svcore.objects import as_lla
-    c = guess_reference(detect_objects(store, [rid]))
+    c = flown_object(detect_objects(store, [rid]))
     got = as_lla(c, lambda sid: _sig(store, sid)) if c else None
     if c is None or got is None:
         return None
@@ -401,7 +401,7 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
             objs = [c for c in objs if arg.strip().lower() in c["name"].lower()]
         if not objs:
             continue
-        c = (guess_reference(objs) if not arg.strip() else None) or objs[0]
+        c = (flown_object(objs) if not arg.strip() else None) or objs[0]
         tr = _track_of_obj(_Series(p), c)
         f = rp.path_facts(tr["t"], tr["lat"], tr["lon"], tr["alt"]) if tr else {}
         if not f:
@@ -1827,7 +1827,7 @@ def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Di
     ids = [f"{rid}/{n}" for rid in rids for n in store.get(rid).run.signals]
     pairs = rp.setpoint_pairs(ids)
     objs = detect_objects(store, rids) if rids else []
-    ref = (reference_among(store, rids[0], objs)["obj"] if len(rids) == 1 else None) or guess_reference(objs)
+    ref = (reference_among(store, rids[0], objs)["obj"] if len(rids) == 1 else None) or flown_object(objs)
     return {"files": [_file_facts(store, r) for r in rids],
             "pairs": [{"setpoint": q["setpoint"].split("/", 1)[1], "measured": q["measured"].split("/", 1)[1],
                        "file": store.get(q["measured"].split("/")[0]).name} for q in pairs],

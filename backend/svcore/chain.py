@@ -1770,7 +1770,7 @@ def units_across(p: Dict, read: Reader, ids: Sequence[str], o: Dict) -> Dict[str
     had pairs and no mismatch."""
     from svcore import chain_units as cu
     truth = (p.get("truth") or {}).get("prefix", "").lower()
-    navs = {(n.get("prefix") or "").lower() for n in p.get("navigation") or [] if n.get("prefix")}
+    under = tuple(n["prefix"].lower() + "." for n in p.get("navigation") or [] if n.get("prefix"))
     sens = {x.get("id") for x in p.get("sensors") or []} | {v for x in p.get("sensors") or [] for v in (x.get("ids") or {}).values()
                                                             if isinstance(x.get("ids"), dict)}
     by_q: Dict[str, List[Tuple[int, str, str]]] = {}
@@ -1783,8 +1783,8 @@ def units_across(p: Dict, read: Reader, ids: Sequence[str], o: Dict) -> Dict[str
         if not q:
             continue
         grp = [re.sub(r"\[\d+\]$", "", x.lower()) for x in parts[:-1]]     # GPS[0] is a GPS
-        top = grp[0]
-        stage = "sixdof" if truth and top == truth else "navigation" if top in navs else "sensors" if i in sens or sensor_of(grp) else layer_of(grp, kind_of(parts[-1]))
+        own = ".".join(parts[:-1]).lower() + "."               # ekf[0]. / uav.ekf_1. / nav.att. : under its own object
+        stage = "sixdof" if truth and own.startswith(truth + ".") else "navigation" if own.startswith(under) else "sensors" if i in sens or sensor_of(grp) else layer_of(grp, kind_of(parts[-1]))
         if stage not in STAGE_ORDER:
             continue
         by_q.setdefault(q, []).append((STAGE_ORDER.index(stage), i, stage))
