@@ -258,8 +258,8 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
       // L5: the found origin, else a suggestion - the same file's position in lat / lon / alt (a receiver
       // first: its first fix is the closest thing to an origin), else typed in by hand
       const v = VEC_ROLES.map((r) => preset.picks[r]?.id ?? "");
-      const refSigs = preset.origin?.ids ?? suggestedOrigin(preset)?.ids;
-      return { frame: preset.pos, vec: v, refMode: refSigs ? "signals" : "manual", refSigs: refSigs ? [...refSigs] : ["", "", ""], refLla: ["", "", ""], lat: "", lon: "", alt: null, smooth: 0 };
+      const refSigs = preset.origin ? preset.origin.ids : suggestedOrigin(preset)?.ids;
+      return { frame: preset.pos, vec: v, refMode: refSigs ? "signals" : "manual", refSigs: refSigs ? [...refSigs] : ["", "", ""], refLla: (preset.origin?.at?.map(String) ?? ["", "", ""]) as [string, string, string], lat: "", lon: "", alt: null, smooth: 0 };
     }
     const g = data[0] && !preset ? guessRoles(data[0]) : {};
     return { frame: "lla", vec: ["", "", ""], refMode: g.lat && g.lon && g.alt ? "signals" : "manual",

@@ -41,6 +41,9 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
     }
     const w = a.waypoint;
     if (w) lead.unshift(w.believed !== null ? t("raWpBelieved", { k: w.k, d: metres(w.d, lang), b: metres(w.believed, lang) }) : t("raWpMissed", { k: w.k, d: metres(w.d, lang), t: fmtNum(Math.round(w.t), lang, 6) }));
+    // INS-L: judged against the site beside the recording - what it came too near to, what it missed, before the rest
+    const site = (ch.stages.mission?.elements ?? []).filter((e) => e.status === "error" || e.status === "limit").sort((x, y) => Number(y.status === "error") - Number(x.status === "error"));
+    if (site.length) { head.unshift(`${site[0].text.split("; ")[0]}.`); if (site[1]) lead.unshift(`${site[1].text.split("; ")[0]}.`); }
     if (!head.length && lead.length) head.push(lead.shift()!);
     if (!head.length) return null;
     const next = navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");

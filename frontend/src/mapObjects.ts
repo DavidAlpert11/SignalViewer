@@ -314,3 +314,10 @@ export function suggestVectors(run: RunInfo): { n: string; e: string; kind: "win
   }
   return null;
 }
+
+/** INS-L: the recording a signal is of - one the app made (a position turned into latitude / longitude) is its first source's. */
+export function recordingOf(sig: string | null | undefined, runs: { id: string; signals: { id: string; sources?: string[] }[] }[]): string | null {
+  let id = sig ?? "";
+  for (let k = 0; k < 8 && id.startsWith("derived/"); k++) id = runs.find((r) => r.id === "derived")?.signals.find((s) => s.id === id)?.sources?.[0] ?? "";
+  return id.includes("/") ? id.slice(0, id.indexOf("/")) : null;
+}

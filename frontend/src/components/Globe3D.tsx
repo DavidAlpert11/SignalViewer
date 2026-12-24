@@ -24,7 +24,7 @@ import { keyOf, registerFit } from "../keys";
 import { pairOf, relation, type At } from "../relation";
 import RelationPanel from "./RelationPanel";
 import MapBar from "./MapBar";
-import { altAt, angleUnitOf, bearing, colorRuns, derivedAttitude, fmtDistance, objectAt, trackColors, trackKey, trackRequest, trackTime, visualOrder, type TrackColors, shownObjects, mapCamera, positionOpen } from "../mapObjects";
+import { altAt, angleUnitOf, bearing, colorRuns, derivedAttitude, fmtDistance, objectAt, trackColors, trackKey, trackRequest, trackTime, visualOrder, type TrackColors, shownObjects, mapCamera, positionOpen, recordingOf } from "../mapObjects";
 import { labelsOf, stateColor } from "../values";
 import TrackKeys from "./TrackKeys";
 import { DockCard } from "./MapDock";
@@ -383,7 +383,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       // WA-14: the recording's own surfaces, rotors and wheels; none found - the model stands as it is
       const parts = new Map<string, MovingParts>(), asked = new Map<string, Promise<MovingParts | null>>();
       for (const o of shownObjects(plot)) {
-        const run = out[o.id] ? movingRun(o, plot.objects ?? []) : null, kind = shownKind(o, open), key = `${run}|${kind}`;
+        const run = out[o.id] ? movingRun(o, plot.objects ?? [], open) : null, kind = shownKind(o, open), key = `${run}|${kind}`;
         if (!run) continue;
         if (!asked.has(key)) asked.set(key, api.moving(run, kind).catch(() => null));
         const got = await asked.get(key)!;
@@ -643,7 +643,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, tracks, objKey, objLook, plot.relief, refId]);
   // WA-7: a recording that is no flight log has its modes from the run's check (chain_answer.py `modes`)
-  const refRun = objects.find((x) => x.id === refId)?.lat.split("/")[0] ?? "";
+  const refRun = recordingOf(objects.find((x) => x.id === refId)?.lat, useApp.getState().runs) ?? "";
   const checkModes = useApp((s) => (plot.relief ? s.chainOf[refRun]?.res.answer?.modes : undefined));
 
   /* the log's events on the tracks: a mark where the object was at each event (errors red, warnings

@@ -109,7 +109,8 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
 
 def detect_objects(store, rids: Sequence[str]) -> List[dict]:
     """The addable map objects of these files, best first ("file:name" where two files share a name)."""
-    from svcore.objects import addable, apply_names, detect, held_point, resolve_frames
+    from svcore.objects import addable, apply_names, detect, held_point, resolve_frames, with_site
+    from svcore.site import origin_beside
     cands = []
     read = lambda sid: _sig(store, sid)                                    # noqa: E731
     for rid in rids:
@@ -117,12 +118,29 @@ def detect_objects(store, rids: Sequence[str]) -> List[dict]:
         d = detect([(f"{rid}/{n}", n) for n in lr.run.signals], rid, lr.name)
         d = apply_names(d, rp.NAMES_OF(rid) if rp.NAMES_OF else None, rid, list(lr.run.signals))   # REV-S3
         # N1: the frame by the values; N10: a waypoint / target that holds its position is not a track
-        cands += [dict(c) for c in resolve_frames(d["candidates"], read) if addable(c) and not held_point(c, read)]
+        beside = lr.run.beside or lr.run.file_path
+        o = origin_beside(beside) if beside and not beside.startswith("python:") else None
+        cands += [dict(c) for c in with_site(resolve_frames(d["candidates"], read), o[0] if o else None, o[1] if o else "") if addable(c) and not held_point(c, read)]
     names = [c["name"] for c in cands]
     for c in cands:
         if len(rids) > 1 and names.count(c["name"]) > 1:
             c["name"] = "%s:%s" % (store.get(c["runId"]).name, c["name"])
     return cands
+
+
+def placed(p: Part, objs: Sequence[dict]) -> List[dict]:
+    """INS-L3: the objects with a latitude / longitude - one in local metres made into one, its place as series of the report."""
+    from svcore.objects import as_lla
+    out = []
+    for c in objs:
+        got = as_lla(c, lambda sid: _sig(p.store, sid))
+        if not got:
+            continue
+        q, read = got
+        if q.get("local"):
+            q = {**q, "picks": {**q["picks"], **{r: {"id": p.series("%s %s" % (c["name"], r), *read(q["picks"][r]["id"]))} for r in ("lat", "lon", "alt")}}}
+        out.append(q)
+    return out
 
 
 GUESS = {"truth": 0, "receiver": 1, "navigation": 2, "other": 3}
@@ -368,7 +386,7 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
     st, S_ = p.store, p.S
     tracks: List[dict] = []
     for rid in rids:
-        objs = [c for c in detect_objects(st, [rid]) if c.get("pos") == "lla"]
+        objs = placed(p, detect_objects(st, [rid]))
         if arg.strip():
             objs = [c for c in objs if arg.strip().lower() in c["name"].lower()]
         if not objs:

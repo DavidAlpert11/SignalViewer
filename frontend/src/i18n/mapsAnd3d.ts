@@ -206,6 +206,7 @@ export const en = {
   objWhyOriginOrgn: "Origin: {via} ({fields}), the EKF origin; heights are above sea level, like POS.",
   objWhyOrigin_own: "Origin: its own {fields} ({via}).",
   objWhyOrigin_known: "Origin: {via} ({fields}), the log's origin for this group.",
+  objWhyOrigin_site: "Origin: {at}, from {via} beside the recording.",
   objWhyOrigin_sibling: "Origin: {via} ({fields}), the origin group beside it.",
   objWhyOriginMoves: "The recording may move this origin as it runs - its first value is used.",
   objWhyBadUnit: "The position is in {unit} - convert it to metres first (ƒ), then add it in Advanced….",

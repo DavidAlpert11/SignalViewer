@@ -2259,31 +2259,45 @@ def mission_from(sig: Dict[str, Series], site: Dict) -> Dict:
 def check_mission(p: Dict, read: Reader, site: Dict, ids: Sequence[str]) -> Tuple[List[Dict], Dict[str, Any]]:
     """The mission's elements - coverage, clearance, belief - and the series a report draws (coverage and clearance
     over time). Judged on the truth when the recording has one; else on the navigation (said so)."""
-    lla = [o for o in ([p.get("truth")] + list(p["navigation"]) + list(p["receivers"])) if o and o.get("pos") == "lla"]
-    if not lla:
-        return [{"element": "coverage", "kind": "coverage", "status": "none", "why": [("noTrack", {})], "ids": []}], {}
-    ref = lla[0]
+    # INS-L2: a track in local metres is put on the Earth by its own origin, else by the site's - one conversion, the app's
+    from svcore.objects import as_lla
+    truth = p.get("truth")
+    all_ = [o for o in [truth] + list(p["navigation"]) + list(p["receivers"]) if o]
+    found = [(o, got) for o, got in ((o, as_lla(o, read, site.get("origin"))) for o in all_) if got]
+    if not found:
+        local = next((o for o in all_ if o.get("pos") in ("ned", "enu")), None)
+        return [{"element": "coverage", "kind": "coverage", "status": "none", "why": [("noOrigin", {"track": local["name"]}) if local else ("noTrack", {})], "ids": []}], {}
+    of = {id(o): got for o, got in found}
+    ref0 = found[0][0]
+    ref, read_ref = of[id(ref0)]
     cam = camera_signals(ids)
     L = {k: (int(v) if float(v).is_integer() else v) for k, v in site["limits"].items()}     # 90, not 90.0, in the words
-    r = mission_of(ref, read, site, cam)
-    by_truth = bool(p.get("truth")) and ref is p.get("truth")
-    nav = next((o for o in p["navigation"] if o.get("pos") == "lla" and o is not ref), None)
-    b = mission_of(nav, read, site, cam) if nav is not None else None
+    r = mission_of(ref, read_ref, site, cam)
+    by_truth = bool(truth) and ref0 is truth
+    nav0 = next((o for o in p["navigation"] if id(o) in of and o is not ref0), None)
+    nav, read_nav = of[id(nav0)] if nav0 is not None else (None, read)
+    b = mission_of(nav, read_nav, site, cam) if nav is not None else None
+    real_ids = lambda o: list(o.get("local") or [o["picks"][k]["id"] for k in ("lat", "lon", "alt") if o["picks"].get(k)])   # noqa: E731 - signals of the recording
     els: List[Dict] = []
-    track_ids = [ref["picks"][k]["id"] for k in ("lat", "lon", "alt") if ref["picks"].get(k)]
+    track_ids = real_ids(ref)
     if r["of"]:
         missed = [q["name"] for q in r["points"] if not q["seen"]]
         ok = r["coverage"] >= L["coverage"]
         why: List[Tuple[str, Dict]] = [("covOk" if ok else "covLow", {"n": r["seen"], "of": r["of"], "pct": r["coverage"], "lim": L["coverage"]})]
         if missed:
             why.append(("covMissed", {"names": missed[:8], "more": max(0, len(missed) - 8)}))
-        if r["omni"]:
+        # INS-L: with no heading, where the camera looked is not known. Taken to look at each point in turn, it is the MOST
+        # it can have seen: a point missed even so was missed, "enough" is not proved
+        assumed = bool(r["omni"]) and site["sensor"]["fov"] < 360
+        if assumed:
+            why = [("covAssumed" if ok else "covAssumedLow", {"n": r["seen"], "of": r["of"], "pct": r["coverage"], "lim": L["coverage"]})] + why[1:]
+        elif r["omni"]:
             why.append(("covOmni", {}))
         if not by_truth:
             why.append(("byNav", {"track": ref["name"]}))
         believed = {q["name"]: q["seen"] for q in b["points"]} if b else {}
-        els.append({"element": "coverage", "kind": "coverage", "status": "ok" if ok else "error", "why": why, "ids": track_ids,
-                    "numbers": {"seen": r["seen"], "of": r["of"], "coverage": r["coverage"], "limit": L["coverage"], "photos": r["photos"],
+        els.append({"element": "coverage", "kind": "coverage", "status": ("doubt" if assumed else "ok") if ok else "error", "why": why, "ids": track_ids,
+                    "numbers": {"assumed": assumed, "seen": r["seen"], "of": r["of"], "coverage": r["coverage"], "limit": L["coverage"], "photos": r["photos"],
                                 "track": ref["name"], "byTruth": by_truth,
                                 "points": [{**q, "believed": believed.get(q["name"])} for q in r["points"]]}})
     if r["clearance"]:
@@ -2298,7 +2312,8 @@ def check_mission(p: Dict, read: Reader, site: Dict, ids: Sequence[str]) -> Tupl
         els.append({"element": "clearance", "kind": "clearance", "status": st, "why": why, "ids": track_ids,
                     "numbers": {"d": c["d"], "t": c["t"], "body": c["body"], "limit": L["clearance"], "collision": L["collision"],
                                 "near": near, "bodies": r["bodies"], "believed": b["clearance"]["d"] if b and b["clearance"] else None}})
-    if b and by_truth and r["of"]:
+    # (with the camera only assumed there is nothing seen to compare what it believes with)
+    if b and by_truth and r["of"] and not (r["omni"] and site["sensor"]["fov"] < 360):
         real = {q["name"]: q["seen"] for q in r["points"]}
         wrong = [q["name"] for q in b["points"] if q["seen"] and not real.get(q["name"])]
         extra = [q["name"] for q in r["points"] if q["seen"] and not believed.get(q["name"])]
@@ -2307,16 +2322,19 @@ def check_mission(p: Dict, read: Reader, site: Dict, ids: Sequence[str]) -> Tupl
         if extra:
             why.append(("belExtra", {"n": len(extra)}))
         els.append({"element": nav["name"] if nav else "navigation", "kind": "belief", "status": "error" if wrong else "ok", "why": why,
-                    "ids": [nav["picks"][k]["id"] for k in ("lat", "lon", "alt") if nav and nav["picks"].get(k)],
+                    "ids": real_ids(nav) if nav else [],
                     "numbers": {"believed": b["coverage"], "real": r["coverage"], "wrong": wrong, "extra": extra}})
     # IN6: what the mission's signals are made from (op "mission": coverage and clearance over time in the app)
     src = mission_sources(ref, cam)
     for e in els:
-        if e["kind"] in ("coverage", "clearance"):
+        if e["kind"] in ("coverage", "clearance") and not ref.get("local"):
             e["sources"] = {"ids": [i for _, i in src], "roles": [r for r, _ in src]}
     series = {k: r[k] for k in ("tCoverage", "yCoverage", "tClear", "yClear") if k in r}
     if b:
         series.update({k + "Nav": b[k] for k in ("tCoverage", "yCoverage", "tClear", "yClear") if k in b})
+    for o, rd, key in ((ref, read_ref, "track"), (nav, read_nav, "trackNav")):      # a local track's place, for the report's map
+        if o and o.get("local"):
+            series[key] = [rd(o["picks"][k]["id"]) for k in ("lat", "lon", "alt")]
     return els, series
 
 

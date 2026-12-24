@@ -208,6 +208,7 @@ export const he: typeof en = {
   objWhyOriginOrgn: "נקודת ראשית: {via} ({fields}), הראשית של ה-EKF; הגבהים מעל פני הים, כמו ב-POS.",
   objWhyOrigin_own: "נקודת ראשית: ה-{fields} שלו עצמו ({via}).",
   objWhyOrigin_known: "נקודת ראשית: {via} ({fields}), הראשית שהלוג רושם לקבוצה הזו.",
+  objWhyOrigin_site: "נקודת ראשית: {at}, מתוך {via} שליד ההקלטה.",
   objWhyOrigin_sibling: "נקודת ראשית: {via} ({fields}), קבוצת הראשית שלידו.",
   objWhyOriginMoves: "ההקלטה עשויה להזיז את הראשית הזו תוך כדי - נלקח הערך הראשון שלה.",
   objWhyBadUnit: "המיקום ב-{unit} - המירו אותו קודם למטרים (ƒ), ואז הוסיפו במתקדם….",

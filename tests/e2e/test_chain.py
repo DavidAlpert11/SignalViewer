@@ -44,7 +44,7 @@ def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     toast.locator("button", has_text="The report with the final table").click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[chain table]]')", timeout=20000)
     text = S(pg, "s.ws.report.doc.text")
-    assert text.index("[[chain sixdof]]") < text.index("[[chain mixer]]") < text.index("[[chain table]]")
+    assert text.index("[[chain navigation]]") < text.index("[[chain mixer]]") < text.index("[[chain sixdof]]") < text.index("[[chain table]]")      # WA-13: the 6-DOF last
     preview_has(pg, "Which part is off or limited - observations", "Observed: 7 off", "Cnβ &gt; 0", "bias 8.00",
                 "waypoint 3 passed 150 m away", "a V-tail mixer", "moves at most 30.0/s", "2 different command chains")
 

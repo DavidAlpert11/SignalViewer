@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type RunLine } from "../api";
 import { chainOpts } from "../autoSettings";
 import { useT, type TKey } from "../i18n";
+import { recordingOf } from "../mapObjects";
 import { goToFinding } from "../quality";
 import { answerOf } from "../runAnswer";
 import { actions, activeTab, useApp, type Tab } from "../store";
@@ -9,8 +10,9 @@ import type { CheckStep } from "../store/model";
 
 /** the recording a tab of the check is about: its first line's, or its first object's */
 const runOf = (tab: Tab): string | null => {
-  const id = tab.plots.flatMap((p) => [...(p.objects ?? []).map((o) => o.lat), ...p.signals.map((s) => s.sig)]).find((x): x is string => !!x && !x.startsWith("derived/"));
-  return id ? id.slice(0, id.indexOf("/")) : null;
+  const ids = tab.plots.flatMap((p) => [...(p.objects ?? []).map((o) => o.lat), ...p.signals.map((s) => s.sig)]).filter((x): x is string => !!x);
+  const own = ids.find((x) => !x.startsWith("derived/"));
+  return recordingOf(own ?? ids[0], useApp.getState().runs);
 };
 
 /** WA-6: the bottom line of the run over the tab of its check, and the next step. Nothing on any other tab. */

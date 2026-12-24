@@ -163,16 +163,27 @@ def during(g: np.ndarray, ch: List[Dict[str, Any]], c: Dict[str, Any], ep: Dict[
 
 def _navigation(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
     from app.reportparts import _track_of_obj, detect_objects, guess_reference
-    objs = [c for c in detect_objects(store, [rid]) if c.get("pos") == "lla"]
+    from svcore.objects import as_lla
+    made: Dict[str, Any] = {}
+    objs = []
+    for c in detect_objects(store, [rid]):
+        got = as_lla(c, store.signal)
+        if got:
+            objs.append(got[0])
+            if got[0].get("local"):
+                made.update({got[0]["picks"][k]["id"]: got[1] for k in ("lat", "lon", "alt")})
+
+    class Placed:                                        # the recording, and the places made from local metres (INS-L3)
+        signal = staticmethod(lambda sid: made[sid](sid) if sid in made else store.signal(sid))
     ref = guess_reference(objs) if len(objs) >= 2 else None
     if ref is None:
         return []
-    a = _track_of_obj(store, ref)
+    a = _track_of_obj(Placed, ref)
     out = []
     for c in objs:
         if c is ref or c.get("cls") not in ("navigation", "receiver"):
             continue
-        b = _track_of_obj(store, c)
+        b = _track_of_obj(Placed, c)
         if a is None or b is None or len(a["t"]) < 20 or len(b["t"]) < 20:
             continue
         north = (b["lat"] - np.interp(b["t"], a["t"], a["lat"])) * 111320.0
@@ -180,7 +191,7 @@ def _navigation(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
         e = gaps.on_clock(g, b["t"], np.hypot(north, east))
         level, eps = gaps.episodes(g, e, floor=1.0)
         out.append({"id": "nav:" + c["name"], "kind": "nav", "words": {"o": _iso(c["name"]), "r": _iso(ref["name"])}, "e": e, "level": level, "episodes": eps,
-                    "order": 0 if c.get("cls") == "receiver" else 1, "signals": [b[k].split("/", 1)[1] for k in ("latId", "lonId")],
+                    "order": 0 if c.get("cls") == "receiver" else 1, "signals": [i.split("/", 1)[1] for i in (c.get("local") or [b["latId"], b["lonId"]])],
                     "north": _hold(g, b["t"], north), "east": _hold(g, b["t"], east)})
     return out
 

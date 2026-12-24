@@ -370,7 +370,8 @@ export function findIn(run: RunInfo, runs: RunInfo[], onMap: (c: Candidate) => b
   const layers = gncLayers(run);
   // a truth and its navigation alone are *Truth vs navigation*; the chain needs a loop, a sensor or a mixer besides -
   // and (FI 6) the evidence of a chain, never two generic loops
-  if (layers.length >= 2 && layers.some((l) => !["sixdof", "navigation"].includes(l)) && isChain(run, layers)) out.push({ id: "gnc", n: layers.length, why: layers });
+  // INS-L: with a site beside it to be judged against, a truth and a navigation are checked as a run too - the map first
+  if ((layers.length >= 2 && layers.some((l) => !["sixdof", "navigation"].includes(l)) || !!run.siteOrigin) && isChain(run, layers)) out.push({ id: "gnc", n: layers.length, why: layers });
   if (pairs.length) out.push({ id: "pairs", n: pairs.length, why: cut(pairs.map((p) => `${leaf(p.setpoint)} → ${leaf(p.measured)}`)) });
   const cands = detectObjects(run).candidates.filter(addable);
   const fresh = cands.filter((c) => !onMap(c));

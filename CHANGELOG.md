@@ -6,6 +6,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Added
 
+- **An inspection in local metres:** a recording whose position is east / north / up (or north / east / down) in metres is placed by the `"origin"` of the site file beside it and judged like one in latitude / longitude - the path, the distance from each body, the points. A simulator's `location_error_*.csv` is known by its whole header; a bare x / y / z elsewhere is still never guessed. Without a recorded attitude the coverage is said as an upper bound, never as measured. A small synthetic example: `examples/inspection_local`.
 - **The vehicle moves as it did:** new models of the aircraft, UAV, multirotor, missile and car, whose ailerons, elevator, rudder, rotors, propeller, steering and wheels are turned by the recording's own signals, found by their names - on the 3D map and in the report. A wheel that locks is seen to stop. A car or a multirotor is drawn as one without being told. Angles are drawn as recorded (positive: the trailing edge down); rotors turn slower than they really do.
 - **Report: Debrief** - a ready report of its own (and a section of the automatic one, `[[gaps]]`): every command left behind and every navigation gap on one clock, how far off, what came and went with each, and the largest drawn. *Flight end to end* now follows the order of the work: the trajectory, the navigation and its sensors, guidance, control, and the 6-DOF model last.
 - **A gap that happened once:** the line over a recording and the report's first page say what came and went with it - "nav left the truth 5.2 s after gps lost its samples and closed 7.6 s after they returned". Both ends must match, and nothing is said when a gap put anywhere else in the recording would find a match as easily. When the rest of the recording shows how two signals move together, it says how much of the gap that foretells.
@@ -87,6 +88,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Fixed
 
+- The mission over several recordings said "A collision in 0 of 24 recordings" when none of them could be checked. Only recordings whose distance was measured are counted, those that were not are said with the reason, and no share is written when there is none.
 - **A report stays about the recordings it was written about.** Opening more files no longer changes what it says; the screen names the other open recordings and takes them in at a press.
 - **Compare, *Align*:** plots that already drew the two runs lined up (*Where they parted*) are no longer shifted a second time; one Undo takes back both.
 - **Automatic check:** two signals paired by their names that have nothing in common are asked about ("an open loop, or not a pair?") instead of being called a loop with an error; a command nobody gives in a mode (MANUAL) is no longer reported as lost samples.

@@ -152,6 +152,8 @@ export interface RunInfo {
   markHand?: ("tag" | "color")[];        // FX: which of the two the user chose (kept when the recordings are renumbered)
   /** Only for files that carry a flight log's parameters / events (ArduPilot .bin). */
   log?: { params: number; events: number; errors: number; warnings: number };
+  /** INS-L3: where local metres start, from the site file beside the recording ([lat, lon, alt], the file's name) */
+  siteOrigin?: { at: [number, number, number]; via: string };
   /** WA-14: the kind of vehicle its names suggest - only how the map draws it, never a declared profile */
   vehicle?: string;
   samples: number;

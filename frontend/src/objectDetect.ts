@@ -54,7 +54,8 @@ export interface Candidate {
   /** L3: where a NED / ENU position is placed on Earth - three lat / lon / alt signal ids. own: reference
    *  fields of its own prefix (PX4 ref_lat...); known: the flight-log group's origin (XKF1 -> ORGN[0]);
    *  sibling: an origin / ref / home / datum group beside or above it. moves: the log may reset it. */
-  origin?: { ids: [string, string, string]; via: string; rule: "own" | "known" | "sibling"; moves?: boolean };
+  /** `ids`: its signals; or (INS-L3) `at`: [lat, lon, alt] - the site file beside the recording says where its metres start */
+  origin?: { ids?: [string, string, string]; at?: [number, number, number]; via: string; rule: "own" | "known" | "sibling" | "site"; moves?: boolean };
   /** L1: a position in metres written in another unit (cm, mm, km, ft): not added without a conversion */
   badUnit?: string;
   /** N10: its name says it is a point aimed at (target, impact, waypoint, command) - drawn as points when its values
@@ -331,10 +332,16 @@ const RANK: Record<ObjClass, number> = { truth: 0, navigation: 1, receiver: 2, o
 const cache = new WeakMap<RunInfo["signals"], Detection>();
 
 /** The candidates of one file, worked out once per signal list (a 5000-signal file in a few ms). */
-export function detectObjects(run: Pick<RunInfo, "id" | "name" | "signals"> & { names?: RunInfo["names"] }): Detection {
+export function detectObjects(run: Pick<RunInfo, "id" | "name" | "signals"> & { names?: RunInfo["names"]; siteOrigin?: RunInfo["siteOrigin"] }): Detection {
   let d = cache.get(run.signals);
   if (!d) { d = detectNow(run); cache.set(run.signals, d); }
-  return applyNames(d, run);
+  return withSite(applyNames(d, run), run.siteOrigin);
+}
+
+/** INS-L3: a position in local metres with no origin of its own starts where the site file says (svcore/objects.with_site) */
+function withSite(d: Detection, o: RunInfo["siteOrigin"]): Detection {
+  if (!o || !d.candidates.some((c) => (c.pos === "ned" || c.pos === "enu") && !c.origin)) return d;
+  return { ...d, candidates: d.candidates.map((c) => ((c.pos === "ned" || c.pos === "enu") && !c.origin ? { ...c, origin: { at: o.at, via: o.via, rule: "site" as const } } : c)) };
 }
 
 /** REV-S3: the recording's names file over what the names told (as svcore/objects.apply_names): `roles` sets a found
@@ -388,6 +395,15 @@ function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
     if (hit.axis && !hit.frame) { if (better(g.loose[hit.axis], pick)) g.loose[hit.axis] = pick; continue; }
     const into = hit.guess ? (g.guess ??= {}) : hit.frame ? (g.frames[hit.frame] ??= {}) : g.picks;
     if (better(into[hit.role], pick)) into[hit.role] = pick;
+  }
+  // INS-L3: a file known by its whole header - only then is a plain x / y / z a position, in the frame written there
+  const byName = new Map(run.signals.map((s) => [s.name, s.id]));
+  for (const lay of NAMES.layouts as { name: string; columns: string[]; groups: Record<string, string> }[]) {
+    if (!lay.columns.every((c) => byName.has(c))) continue;
+    for (const [prefix, frame] of Object.entries(lay.groups)) VEC_ROLES.forEach((role, k) => {
+      const name = `${prefix}_${"xyz"[k]}`;
+      (get(prefix).frames[frame as PosKind] ??= {})[role] = { role, id: byName.get(name)!, name, rule: "known", via: lay.name, word: "xyz"[k], exact: true };
+    });
   }
   // L1: north / east with down is NED, with up ENU - decided once per group (pos.north / east / up is ENU)
   for (const g of groups.values()) {

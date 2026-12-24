@@ -111,7 +111,8 @@ export async function candidateObject(c: Candidate, color: string, name = c.name
     if (c.pos !== "ecef" && !c.origin) throw new Error(translate(useApp.getState().lang, "objNeedsOriginErr", { name }));
     const vec = VEC_ROLES.map((r) => id(r)!);
     const f = c.pos === "ecef" ? await createFrameGroup(vec, { qty: "position", src: "ecef", dst: "lla" }, frameGroupName("ecef", "lla", "position"))
-      : await createFrameGroup([...vec, ...c.origin!.ids], { qty: "position", src: c.pos, dst: "lla", ref: "signals" }, frameGroupName(c.pos, "lla", "position"));
+      : c.origin!.at ? await createFrameGroup(vec, { qty: "position", src: c.pos, dst: "lla", ref: "manual", ref_lat: c.origin!.at[0], ref_lon: c.origin!.at[1], ref_alt: c.origin!.at[2] }, frameGroupName(c.pos, "lla", "position"))
+      : await createFrameGroup([...vec, ...c.origin!.ids!], { qty: "position", src: c.pos, dst: "lla", ref: "signals" }, frameGroupName(c.pos, "lla", "position"));
     [lat, lon, alt] = [f[0], f[1], f[2] ?? null];
   }
   return {
@@ -204,10 +205,10 @@ export function whyLines(c: Candidate, lang: Lang, borrowedFrom?: string): strin
   // L3: where a local position is placed on Earth
   if (c.pos === "ned" || c.pos === "enu") {
     const o = c.origin;
-    const fields = o ? o.ids.map(bare).map((n) => n.slice(n.lastIndexOf(".") + 1)).join(" / ") : "";
+    const fields = o?.ids ? o.ids.map(bare).map((n) => n.slice(n.lastIndexOf(".") + 1)).join(" / ") : "";
     out.push(!o ? tr("objWhyOriginNone")
       : o.via.replace(/\[\d+\]$/, "") === "ORGN" ? tr("objWhyOriginOrgn", { via: o.via, fields })
-      : tr(`objWhyOrigin_${o.rule}`, { via: o.via, fields }) + (o.moves ? " " + tr("objWhyOriginMoves") : ""));
+      : tr(`objWhyOrigin_${o.rule}`, { via: o.via, fields, at: (o.at ?? []).join(", ") }) + (o.moves ? " " + tr("objWhyOriginMoves") : ""));
   }
   if (c.badUnit) out.push(tr("objWhyBadUnit", { unit: c.badUnit }));
   const att = c.attitude === "quaternion" ? QUAT : ATT_ROLES;

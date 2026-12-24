@@ -75,7 +75,9 @@ runs for Sweeps.
 - The **limits**: the distance to keep from every body, the vehicle's own size (nearer than that is a collision),
   the share of the points required.
 - A simulation in local metres: `"origin": [lat, lon, alt]`, a footprint as `"xy": [[east, north], ...]`, a point as
-  `"east"`, `"north"`, `"up"`, heights above the origin.
+  `"east"`, `"north"`, `"up"`, heights above the origin. The same origin places a recording whose own position is in
+  metres (`truth.enu.x / y / z`, `nav.ned.x / y / z`) and has no origin signals. An inspection simulator's
+  `location_error_*.csv` is known by its whole header; try `examples/inspection_local` (synthetic).
 
 The same file is a map layer: **End to end** adds its bodies and points to every map of the session, and
 *Places → Import…* reads it as it reads KML or GeoJSON. A place of kind *area* with a **top height** is drawn as a
@@ -87,7 +89,8 @@ body on the 3D map (a building, a deck); Places lets you draw one by hand.
 
 - **coverage** - how many of the points were inspected, against the share required, and for every point not seen the
   reason: never inside the range (and how near it came), never inside the field of view, seen only from the side of
-  its surface, a body in between, in view with no photograph taken then;
+  its surface, a body in between, in view with no photograph taken then. **With no recorded attitude** where the camera
+  looked is not known: it is assumed to look at each point, so the number is an upper bound (≤) and is said as one;
 - **clearance** - the nearest to each body, when, the time spent inside the distance to keep; nearer than the
   vehicle's own size is a collision;
 - **what the vehicle believes** (a recording with the truth and a navigation solution) - the same coverage computed

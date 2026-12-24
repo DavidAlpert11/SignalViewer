@@ -334,6 +334,9 @@
   "ATTITUDE_QUATERNION",
   "vehicle_attitude"
  ],
+ "_layouts_about": "INS-L3: files known by their WHOLE header - every column of `columns` must be there. Only then are the plain x / y / z of `groups` a position, in the frame written here; anywhere else a bare x / y / z is never guessed.",
+ "layouts": [{"name": "inspection simulator", "columns": ["gnss_available", "true_x", "true_y", "true_z", "nav_x", "nav_y", "nav_z", "target_x", "target_y", "target_z", "err_x", "err_y", "err_z", "location_error_m", "ekf_sigma_x"],
+              "groups": {"true": "enu", "nav": "enu", "target": "enu"}}],
  "origin_words": [
   "origin",
   "ref",

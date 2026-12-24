@@ -355,6 +355,14 @@ def detect(signals: Sequence[Tuple[str, str]], run_id: str = "", run_name: str =
         into = g.setdefault("guess", {}) if hit.get("guess") else g["frames"].setdefault(hit["frame"], {}) if hit.get("frame") else g["picks"]
         if better(into.get(hit["role"]), pick):
             into[hit["role"]] = pick
+    have = {name: sid for sid, name in signals}
+    for lay in NAMES.get("layouts") or []:                 # INS-L3: a file known by its whole header
+        if not all(c in have for c in lay["columns"]):
+            continue
+        for prefix, frame in lay["groups"].items():
+            for role, axis in zip(VEC_ROLES, "xyz"):
+                n = f"{prefix}_{axis}"
+                get(prefix)["frames"].setdefault(frame, {})[role] = {"role": role, "id": have[n], "name": n, "rule": "known", "via": lay["name"], "word": axis, "exact": True}
     for g in groups.values():
         lo = g["loose"]
         if not (lo.get("n") and lo.get("e") and (lo.get("d") or lo.get("u"))):
@@ -542,6 +550,43 @@ def resolve_frames(candidates: List[Dict], sig) -> List[Dict]:
                 c = {**c, "frameBy": "values"}
         out.append(c)
     return out
+
+
+def with_site(cands: List[Dict], origin: Optional[Sequence[float]], via: str = "site.json") -> List[Dict]:
+    """INS-L3: a position in local metres with no origin of its own starts where the site file beside the recording says."""
+    if not origin:
+        return cands
+    return [{**c, "origin": {"at": [float(v) for v in origin], "via": via, "rule": "site"}} if c.get("pos") in ("ned", "enu") and not c.get("origin") else c for c in cands]
+
+
+def as_lla(c: Dict, sig, origin: Optional[Sequence[float]] = None):
+    """INS-L2: a position in local metres on the Earth - (the candidate with a latitude / longitude / altitude, a reader that
+    knows them), by the app's own frame conversion (svcore/analysis.py "frame"). Its origin: its own signals', else
+    `origin` ([lat, lon, alt] - a site file's); none: None. One already in latitude / longitude comes back as it is.
+    `local`: the ids of the signals it was made from."""
+    from svcore.analysis import OpError, _frame_position
+    if c.get("pos") == "lla":
+        return c, sig
+    own = (c.get("origin") or {}).get("ids") if c.get("pos") != "ecef" else None
+    origin = (c.get("origin") or {}).get("at") or origin
+    if c.get("badUnit") or c.get("pos") not in ("ned", "enu", "ecef") or (c["pos"] != "ecef" and not own and not origin):
+        return None
+    ids = [c["picks"][r]["id"] for r in VEC_ROLES]
+    params = {"qty": "position", "src": c["pos"], "dst": "lla"}
+    try:
+        rows = [sig(i) for i in ids]
+        if own:
+            rows += [sig(i) for i in own]
+            params["ref"] = "signals"
+        elif c["pos"] != "ecef" and origin:
+            params.update({"ref": "manual", "ref_lat": float(origin[0]), "ref_lon": float(origin[1]), "ref_alt": float(origin[2]) if len(origin) > 2 else 0.0})
+        t = np.asarray(rows[0][0], dtype=np.float64)
+        v = _frame_position(rows, params, t, "linear")
+    except (KeyError, ValueError, OpError):
+        return None
+    made = {f"{ids[0]}|{role}": (t, v[k]) for k, role in enumerate(("lat", "lon", "alt"))}
+    picks = {**{k: p for k, p in c["picks"].items() if k not in VEC_ROLES}, **{role: {"id": f"{ids[0]}|{role}"} for role in ("lat", "lon", "alt")}}
+    return {**c, "pos": "lla", "picks": picks, "local": ids}, lambda i: made[i] if i in made else sig(i)
 
 
 def held_point(c: Dict, sig) -> bool:

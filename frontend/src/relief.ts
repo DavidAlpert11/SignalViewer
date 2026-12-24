@@ -91,5 +91,5 @@ export function depthOf(tr: Pick<Track3, "lat" | "lon">, look: number): number {
 export function sideRange(radius: number, w: number, h: number, depth = 0): number {
   const whole = fitRange(radius, w, h);
   if (!(w > 1.4 * h)) return whole;
-  return Math.min(whole, Math.max((1.3 * radius) / Math.tan(Math.PI / 6), 1.2 * depth * radius * (0.91 + (0.41 * w) / (h * Math.tan(Math.PI / 6))), 300));
+  return Math.min(whole, Math.max((1.3 * radius) / Math.tan(Math.PI / 6), 1.2 * depth * radius * (0.91 + (0.41 * w) / (h * Math.tan(Math.PI / 6))), 45));
 }

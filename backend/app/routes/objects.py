@@ -38,11 +38,14 @@ def _read(sid):
 
 def _detect(rid: str) -> Dict:
     from app.names import names_of
-    from svcore.objects import apply_names, detect, resolve_frames
+    from svcore.objects import apply_names, detect, resolve_frames, with_site
+    from svcore.site import origin_beside
     lr = store.get(rid)
     d = detect([(f"{rid}/{n}", n) for n in lr.run.signals], rid, lr.name)
     d = apply_names(d, names_of(store, rid), rid, list(lr.run.signals))   # REV-S3: the names file's roles and objects
-    d["candidates"] = resolve_frames(d["candidates"], _read)        # N1: posx / posy / posz - the frame by the values
+    beside = lr.run.beside or lr.run.file_path
+    o = origin_beside(beside) if beside and not beside.startswith("python:") else None        # INS-L3
+    d["candidates"] = with_site(resolve_frames(d["candidates"], _read), o[0] if o else None, o[1] if o else "")        # N1: posx / posy / posz - the frame by the values
     return d
 
 

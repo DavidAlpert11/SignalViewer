@@ -83,6 +83,27 @@ def is_site(doc: Any) -> bool:
                                       or (isinstance(doc.get("points"), list) and "sensor" in doc))
 
 
+_ORIGINS: Dict[Tuple[str, float], Optional[Tuple[List[float], str]]] = {}
+
+
+def origin_beside(recording: Optional[str]) -> Optional[Tuple[List[float], str]]:
+    """INS-L3: ([lat, lon, alt], the file's name) of the site file beside a recording - where its local metres start; None:
+    no file, no origin, or a file that cannot be read (the mission stage says what is wrong with it)."""
+    path = find_site_file(recording) if recording else None
+    if not path:
+        return None
+    try:
+        key = (path, os.path.getmtime(path))
+        if key not in _ORIGINS:
+            if len(_ORIGINS) > 200:
+                _ORIGINS.clear()
+            o = load(path).get("origin")
+            _ORIGINS[key] = (o, os.path.basename(path)) if o else None
+        return _ORIGINS[key]
+    except (OSError, ValueError, SiteError):
+        return None
+
+
 def clean(doc: Any) -> Dict[str, Any]:
     """A site as the checks use it (positions in latitude / longitude, heights above sea level, every number a number),
     or SiteError saying what is wrong and where."""
@@ -192,7 +213,7 @@ def clean(doc: Any) -> Dict[str, Any]:
     sensor, limits = numbers("sensor", SENSOR), numbers("limits", LIMITS)
     if sensor["range"] <= 0 or not 0 < sensor["fov"] <= 360:
         raise SiteError("\"sensor\": \"range\" must be above 0 m and \"fov\" between 0 and 360 degrees")
-    return {"name": str(doc.get("name") or "")[:120], "structures": bodies, "models": models, "points": points, "sensor": sensor, "limits": limits}
+    return {"name": str(doc.get("name") or "")[:120], "origin": origin, "structures": bodies, "models": models, "points": points, "sensor": sensor, "limits": limits}
 
 
 def load(path: str) -> Dict[str, Any]:

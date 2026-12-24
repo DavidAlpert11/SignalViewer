@@ -199,9 +199,12 @@ WHY: Dict[str, Dict[str, str]] = {
         "copy": "identical to its command - the same channel recorded twice; not judged",
         "notRecorded": "not in the recording",
         "noTrack": "no position (latitude / longitude) in the recording - the mission cannot be judged",
+        "noOrigin": "the position of {track} is in local metres and nothing says where they start - add \"origin\": [lat, lon, alt] to the site file",
         "covOk": "{n} of {of} points inspected ({pct} %; required {lim} %)",
         "covLow": "only {n} of {of} points inspected ({pct} %; required {lim} %)",
         "covMissed": "not seen: {names}",
+        "covAssumed": "at most {n} of {of} points inspected ({pct} %): no attitude was recorded, so the camera was assumed to look at each point - an upper bound, not a measurement; {lim} % is not proved",
+        "covAssumedLow": "at most {n} of {of} points inspected ({pct} %, {lim} % required): even with the camera assumed to look at each point (no attitude was recorded)",
         "covOmni": "no heading recorded - the sensor is taken to see all around",
         "byNav": "judged on {track}, the vehicle's own position - no truth in the recording",
         "clrOk": "nearest {d} m from {body} at {t} s (to keep: {lim} m)",
@@ -347,9 +350,12 @@ WHY: Dict[str, Dict[str, str]] = {
         "copy": "זהה לפקודה שלו - אותו ערוץ הוקלט פעמיים; לא נשפט",
         "notRecorded": "לא בהקלטה",
         "noTrack": "אין מיקום (קו רוחב / אורך) בהקלטה - אי אפשר לשפוט את המשימה",
+        "noOrigin": "המיקום של {track} הוא במטרים מקומיים ואין מה שאומר איפה הם מתחילים - להוסיף לקובץ האתר \"origin\": [lat, lon, alt]",
         "covOk": "{n} מתוך {of} נקודות נבדקו ({pct} %; נדרש {lim} %)",
         "covLow": "רק {n} מתוך {of} נקודות נבדקו ({pct} %; נדרש {lim} %)",
         "covMissed": "לא נראו: {names}",
+        "covAssumed": "לכל היותר {n} מתוך {of} נקודות נבדקו ({pct} %): לא הוקלט כיוון, ולכן הונח שהמצלמה מביטה בכל נקודה - זה חסם עליון ולא מדידה; {lim} % לא הוכחו",
+        "covAssumedLow": "לכל היותר {n} מתוך {of} נקודות נבדקו ({pct} %, נדרשים {lim} %): גם בהנחה שהמצלמה מביטה בכל נקודה (לא הוקלט כיוון)",
         "covOmni": "לא הוקלט כיוון - החיישן נחשב כרואה לכל הכיוונים",
         "byNav": "נשפט לפי {track}, המיקום של הכלי עצמו - אין אמת בהקלטה",
         "clrOk": "הקרוב ביותר {d} מ' מ-{body} ב-{t} ש' (לשמור: {lim} מ')",
@@ -605,7 +611,19 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     r = ch.check(p, read, store.is_state, modes, lim["values"], model, ids, site, (w["t0"], w["t1"]) if w else None)
     r["window"] = w
     try:                                                 # WA-6: what the run came to, over the map
-        r["answer"] = chain_answer.answer(p, read, ids, r["stages"], float(lim["values"].get("wpRadius") or 50.0), modes)
+        q_, read_ = p, read
+        if site and site.get("origin"):                  # INS-L: tracks in local metres, placed where the site says
+            from svcore.objects import as_lla
+            made: Dict[str, Any] = {}
+
+            def put(o):
+                got = as_lla(o, read, site["origin"]) if o else None
+                if got and got[0].get("local"):
+                    made.update({got[0]["picks"][k]["id"]: got[1] for k in ("lat", "lon", "alt")})
+                return got[0] if got else o
+            q_ = {**p, "truth": put(p.get("truth")), "navigation": [put(o) for o in p["navigation"]], "receivers": [put(o) for o in p["receivers"]]}
+            read_ = lambda i: made[i](i) if i in made else read(i)      # noqa: E731
+        r["answer"] = chain_answer.answer(q_, read_, ids, r["stages"], float(lim["values"].get("wpRadius") or 50.0), modes)
         if r["answer"] and r["answer"].get("nav"):       # WA-12: what came and went with the navigation's gap
             from app.run_gaps import reason
             r["answer"]["why"] = (reason(store, rid, lang, "nav") or {}).get("said")
@@ -1093,6 +1111,9 @@ M: Dict[str, Dict[str, Any]] = {
            "runs_head": ["Recording", "Inspected", "Believed", "Nearest (m)", "Body", "Status"],
            "runs_cov": "**The coverage required ({lim} %) was reached in {k} of {n} recordings** - {p} %, 95 % interval {lo}–{hi} %.",
            "runs_hit": "**A collision in {k} of {n} recordings** - {p} %, 95 % interval {lo}–{hi} %; nearer than the distance to keep in {m}.",
+           "runs_assumed": "The coverage of {k} of {n} recordings is an upper bound (≤): no attitude was recorded and the camera was assumed to look at each point. No share is given of it.",
+           "runs_hit_none": "**The distance from the structures was not checked in any of the {n} recordings** ({why}) - nothing is known here about collisions.",
+           "runs_hit_some": "{k} of {n} recordings were not checked for the distance from the structures and are not counted ({why}).", "runs_noclr": "no structure with a body in the site file",
            "runs_note": "The interval is Wilson's, for a share seen in few runs: with {n} recordings the probability is known no better than that. To narrow it, run more.",
            "runs_points": "Points most often missed: {list}.", "times": "{name} ({k}×)"},
     "he": {"site": "נשפט מול `{file}`: {b} גופים, {n} נקודות לבדיקה; החיישן רואה {range} מ' בתוך {fov}°{inc}; לשמור {clr} מ' מכל גוף; נדרשים {cov} % מהנקודות.",
@@ -1109,6 +1130,9 @@ M: Dict[str, Dict[str, Any]] = {
            "runs_head": ["הקלטה", "נבדקו", "לפי אמונת הכלי", "הקרוב ביותר (מ')", "גוף", "מצב"],
            "runs_cov": "**הכיסוי הנדרש ({lim} %) הושג ב-{k} מתוך {n} הקלטות** - {p} %, רווח סמך 95 %: {lo}–{hi} %.",
            "runs_hit": "**התנגשות ב-{k} מתוך {n} הקלטות** - {p} %, רווח סמך 95 %: {lo}–{hi} %; קרוב מהמרחק שיש לשמור ב-{m}.",
+           "runs_assumed": "הכיסוי של {k} מתוך {n} הקלטות הוא חסם עליון (≤): לא הוקלט כיוון, והונח שהמצלמה מביטה בכל נקודה. לא ניתן לו שיעור.",
+           "runs_hit_none": "**המרחק מהמבנים לא נבדק באף אחת מ-{n} ההקלטות** ({why}) - לא ידוע כאן דבר על התנגשויות.",
+           "runs_hit_some": "ב-{k} מתוך {n} הקלטות המרחק מהמבנים לא נבדק, והן לא נספרות ({why}).", "runs_noclr": "אין בקובץ האתר מבנה עם גוף",
            "runs_note": "הרווח הוא של וילסון, לשיעור שנצפה במעט ריצות: עם {n} הקלטות ההסתברות אינה ידועה טוב מזה. כדי לצמצם אותו - להריץ עוד.",
            "runs_points": "הנקודות שהוחמצו הכי הרבה: {list}.", "times": "{name} ({k} פעמים)"}}
 
@@ -1179,6 +1203,9 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
         p.plot(W["clr_plot"], lines, caption=clr["text"] if clr else "")
     # the path on a map with the bodies and the points (the points not seen in red)
     ids = (cov or clr or {}).get("ids") or []
+    place = lambda key, name: [p.series("%s %s" % (name, k), *v) for k, v in zip(("lat", "lon", "alt"), series[key])]      # noqa: E731 - INS-L2: a local track's
+    if "track" in series:
+        ids = place("track", str(track or "track"))
     if len(ids) >= 2:
         seen = {q["name"]: q["seen"] for q in pts}
         # the points not seen in red with their names; the seen ones unnamed (32 names on one bridge hide it)
@@ -1188,7 +1215,7 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
         objs = [{"name": track or "track", "color": "#0072b2", "kind": kind, "lat": ids[0], "lon": ids[1], "alt": ids[2] if len(ids) > 2 else None, "track": None}]
         bel = next((e for e in els if e.get("kind") == "belief"), None)
         if bel and len(bel.get("ids") or []) >= 2:
-            b = bel["ids"]
+            b = place("trackNav", str(bel["label"])) if "trackNav" in series else bel["ids"]
             objs.append({"name": bel["label"], "color": "#e69f00", "kind": kind, "lat": b[0], "lon": b[1], "alt": b[2] if len(b) > 2 else None, "track": None})
         bodies = [q for q in places if q["kind"] == "area"]
         # IN9: in 3D (a picture in a PDF; in the page a scene to turn, with a time slider) - the structure as its 3D model
@@ -1204,7 +1231,8 @@ def _mission_runs(p: Part, results: List[Dict], L: str):
     rows: List[List[str]] = []
     covs: List[bool] = []
     missed: Dict[str, int] = {}
-    hits, nears, lim = 0, 0, None
+    hits, nears, checked, assumed, lim = 0, 0, 0, 0, None
+    unchecked: Dict[str, int] = {}
     for r in results:
         els = (r["stages"].get("mission") or {}).get("elements") or []
         cov = next((e for e in els if e.get("kind") == "coverage"), None)
@@ -1213,16 +1241,25 @@ def _mission_runs(p: Part, results: List[Dict], L: str):
         if not (cov or clr):
             continue
         cn, kn = (cov or {}).get("numbers") or {}, (clr or {}).get("numbers") or {}
-        if cov and cov["status"] != "none":
+        if cov and cn.get("assumed"):                     # an upper bound: no share is made of it
+            assumed += 1
+        elif cov and cov["status"] != "none":
             covs.append(cov["status"] == "ok")
+        if cov and cov["status"] != "none":
             lim = cn.get("limit")
             for q in cn.get("points") or []:
                 if not q["seen"]:
                     missed[q["name"]] = missed.get(q["name"], 0) + 1
+        # INS-L1: a recording counts only when its distance was measured - "0 of 24" of what nobody checked is a false calm
+        if clr and clr["status"] != "none" and kn.get("d") is not None:
+            checked += 1
+        else:
+            said = next((e.get("text") for e in (clr, cov) if e and e["status"] == "none" and e.get("text")), None) or W["runs_noclr"]
+            unchecked[str(said)] = unchecked.get(str(said), 0) + 1
         hits += 1 if clr and clr["status"] == "error" else 0
         nears += 1 if clr and clr["status"] == "limit" else 0
         st = ch.worst([e["status"] for e in els])
-        rows.append([r["file"], "%d / %d (%.0f %%)" % (cn["seen"], cn["of"], cn["coverage"]) if cn else "—",
+        rows.append([r["file"], ("≤ " if cn.get("assumed") else "") + "%d / %d (%.0f %%)" % (cn["seen"], cn["of"], cn["coverage"]) if cn else "—",
                      "%.0f %%" % bel["numbers"]["believed"] if bel else "—", _v(kn.get("d")), kn.get("body") or "—", r["statusWords"][st]])
     if len(rows) < 2:
         return
@@ -1236,13 +1273,21 @@ def _mission_runs(p: Part, results: List[Dict], L: str):
         p.say(W["runs_cov"].format(lim="%g" % (lim or 0), **share(sum(covs), len(covs))))
         if sum(covs) < len(covs):
             p.hl("warn", 8, W["runs_cov"].format(lim="%g" % (lim or 0), **share(sum(covs), len(covs))).replace("**", ""))
-    p.say(W["runs_hit"].format(m=nears, **share(hits, len(rows))))
-    if hits:
-        p.hl("fail", 25, W["runs_hit"].format(m=nears, **share(hits, len(rows))).replace("**", ""))
+    if assumed:
+        p.say(W["runs_assumed"].format(k=assumed, n=len(rows)))
+    why = "; ".join(sorted(unchecked, key=lambda k: -unchecked[k])[:3])
+    if checked:
+        p.say(W["runs_hit"].format(m=nears, **share(hits, checked)) + (" " + W["runs_hit_some"].format(k=len(rows) - checked, n=len(rows), why=why) if unchecked else ""))
+        if hits:
+            p.hl("fail", 25, W["runs_hit"].format(m=nears, **share(hits, checked)).replace("**", ""))
+    else:
+        p.say(W["runs_hit_none"].format(n=len(rows), why=why))
+        p.hl("warn", 12, W["runs_hit_none"].format(n=len(rows), why=why).replace("**", ""))
     if missed:
         top = sorted(missed.items(), key=lambda kv: (-kv[1], kv[0]))[:8]
         p.say(W["runs_points"].format(list=", ".join(W["times"].format(name=k, k=v) for k, v in top)))
-    p.say("*%s*" % W["runs_note"].format(n=len(rows)))
+    if covs or checked:                                  # the note is of an interval: none was written when nothing was judged
+        p.say("*%s*" % W["runs_note"].format(n=max(len(covs), checked)))
 
 
 # ------------------------------------------------------------------------------------------------ the model against reality (IN4)

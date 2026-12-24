@@ -65,6 +65,14 @@ def line(store, rid: str, lang: str = "en") -> Dict[str, Any]:
         t0 = h["t"] if h.get("t") is not None else spans[0][0] if spans else None
         size = SOFT[h["code"]] if h["code"] in SOFT else FOUND[h["level"]]
         items.append((size, 0.0, {"found": h, "t0": spans[0][0] if spans else t0, "t1": spans[0][1] if spans else t0, "signal": (h.get("signals") or [None])[0], "t": t0}))
+    from svcore.site import find_site_file
+    path = lr.run.beside or lr.run.file_path
+    if path and not path.startswith("python:") and find_site_file(path):        # INS-L: judged against the site beside it
+        from app.reportparts_chain import run_chain
+        for e in (run_chain(store, rid, None, lang)["stages"].get("mission") or {}).get("elements") or []:
+            if e["status"] in ("error", "limit"):
+                at = (e.get("numbers") or {}).get("t")
+                items.append((95.0 if e["status"] == "error" else 70.0, 0.0, {"said": e["text"], "t0": at, "t1": at, "signal": None, "t": at}))
     items.sort(key=lambda x: (-x[0], -x[1]))
     kept: List[Dict[str, Any]] = []
     for _w, _s, it in items:                              # a signal's findings at one moment are one finding
@@ -95,7 +103,9 @@ def line(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     top = kept[0]
     at = top.get("t") if top.get("t") is not None else top["t0"]
     phase: Optional[str] = next((p.get("label") or p.get("name") for p in ov["phases"] if at is not None and p["a"] <= at < p["b"]), None)
-    if "flag" in top:
+    if "said" in top:
+        head = top["said"]
+    elif "flag" in top:
         f = top["flag"]
         sg = lr.run.signals.get(f["signal"])
         unit = " %s" % sg.unit if sg is not None and sg.unit else ""

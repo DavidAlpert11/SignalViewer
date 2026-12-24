@@ -1,23 +1,25 @@
 /* WA-14: the parts of a vehicle that move on the map - which objects have them, and how far each part is turned at a time.
    The angles are the server's (backend/svcore/moving.py), the same ones the report's scene turns by. */
+import { recordingOf } from "./mapObjects";
 import type { MovingParts } from "./api";
 import type { MapObject, ObjectKind } from "./store/model";
 
-const runOf = (o: MapObject) => (o.lat ?? "").split("/")[0];
+
+type Runs = Parameters<typeof recordingOf>[1];
 
 /** The recording's own vehicle: an object with an attitude, or the only one of its recording (a car's GPS); else null. */
-export function movingRun(o: MapObject, all: MapObject[]): string | null {
-  const run = runOf(o);
+export function movingRun(o: MapObject, all: MapObject[], runs: Runs = []): string | null {
+  const run = recordingOf(o.lat, runs);
   if (!run || o.aim) return null;
-  const alone = all.filter((x) => !x.aim && runOf(x) === run).length === 1;
+  const alone = all.filter((x) => !x.aim && recordingOf(x.lat, runs) === run).length === 1;
   return o.roll || o.pitch || o.yaw || o.qw || alone ? run : null;
 }
 
 /** The model an object is drawn with: the kind it was set to - and while it is the default "aircraft" (nobody's choice), what
  *  its recording's names suggest. Not written into the object: a kind there declares the platform its checks judge by. */
-export function shownKind(o: Pick<MapObject, "kind" | "lat">, runs: { id: string; vehicle?: string }[]): ObjectKind {
+export function shownKind(o: Pick<MapObject, "kind" | "lat">, runs: { id: string; vehicle?: string; signals?: { id: string; sources?: string[] }[] }[]): ObjectKind {
   if (o.kind !== "aircraft") return o.kind;
-  return (runs.find((r) => r.id === (o.lat ?? "").split("/")[0])?.vehicle as ObjectKind | undefined) ?? "aircraft";
+  return (runs.find((r) => r.id === recordingOf(o.lat, runs.map((x) => ({ id: x.id, signals: x.signals ?? [] }))))?.vehicle as ObjectKind | undefined) ?? "aircraft";
 }
 
 /** Each part's angle at `t`, between the samples; held at the ends. */
