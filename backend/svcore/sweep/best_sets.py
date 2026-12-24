@@ -3,13 +3,14 @@ outputs as they are judged, the rounds it ran in, how many of the scenarios, and
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
 
-from svcore import counted
+from svcore import counted, ready_tables
 from svcore import study as studies
+from svcore.sweep.conclude import exact, said
 from svcore.sweep.evaluate import Prepared, _py
 
 WHICH = ("best", "top", "holding")
@@ -60,6 +61,19 @@ def _deciding(p: Prepared, q: Dict, rows: np.ndarray) -> int:
     return int(rows[0])
 
 
+def _one_scenario(p: Prepared, sets: List[int]) -> Optional[Dict[str, Any]]:
+    """The scenarios these sets share while others were measured elsewhere: the best ten are often all of the easiest wind."""
+    if len(sets) < 2:
+        return None
+    here = np.isin(p.set_id, sets) & (p.back if p.back is not None else True)
+    out = {}
+    for h in p.holds:
+        v = pd.unique(p.df[h][here].dropna())
+        if len(v) == 1 and p.df[h].nunique() > 1:
+            out[h] = _py(v[0])
+    return out or None
+
+
 def table(p: Prepared, a: Dict, q: Dict, which: str = "best", n: int = 10, per_run: bool = False,
           study: Optional[Tuple[studies.Study, studies.TableSpec]] = None, each: bool = False, one: Optional[int] = None) -> Dict[str, Any]:
     """{columns: [{name, group}], rows, sets, runs, commands: written | none | capped, problem}. A set is one row, its
@@ -108,7 +122,9 @@ def table(p: Prepared, a: Dict, q: Dict, which: str = "best", n: int = 10, per_r
                 v.append(f"{int(p.covered[s])} of {scen}")
             lines.append(v)
             at.append(r)
+    alone = _one_scenario(p, sets) if which == "top" and one is None else None
     out: Dict[str, Any] = {"columns": [{"name": c, "group": g} for c, g in head], "rows": lines, "sets": len(sets), "runs": len(at),
+                           "one_scenario": alone, "one_said": said("top_one", k=len(sets), at=", ".join(f"{h} = {exact(v)}" for h, v in alone.items())) if alone else None,
                            "commands": "none", "problem": ""}
     if study is not None and at:
         from svcore import recorded
@@ -135,12 +151,18 @@ def about(a: Dict, q: Dict, name: str = "", table_name: str = "") -> List[Tuple[
     goals = [g for g in (q.get("objectives") or [q.get("goal") or {}]) if g.get("column")]
     ways = {"min": "smallest is best", "max": "largest is best"}
     lims = [" ".join(str(c.get(k)) for k in ("column", "op", "value") if c.get(k) is not None) for c in q.get("conditions") or [] if c.get("column")]
-    said = counted.said(a)
-    return [("Study", name or "-"), *([("Table", table_name)] if table_name else []),
+    lines = [x for x in counted.said(a) if x and x != "-"]
+    rows = [("Study", name or "-"), *([("Table", table_name)] if table_name else []),
             ("Goal", on.get("goal") or ", ".join(str(g["column"]) for g in goals) or "none"),
             ("Direction", "; ".join(f"{g['column']}: {ways.get(str(g.get('direction') or 'max'), '')}" for g in goals) or "-"),
             ("Limits", "; ".join(on.get("limits") or lims) or "none"),
-            ("Computed on", said[0] if said else "-"), *[("Note", x) for x in said[1:]], ("Written", time.strftime("%Y-%m-%d %H:%M"))]
+            *[("Note" if i else "Computed on", x) for i, x in enumerate(lines)], ("Written", time.strftime("%Y-%m-%d %H:%M"))]
+    return [x for x in rows if x[1] and x[1] != "-"]          # (a line with nothing to say is left out)
+
+
+def file_columns(names: Sequence[str]) -> List[str]:
+    """A file's headings: the table each row came from is `table`, not the app's own `_source`."""
+    return ["table" if c == ready_tables.SOURCE and "table" not in names else c for c in names]
 
 
 def commands(s: studies.Study, t: studies.TableSpec, rows: pd.DataFrame) -> Tuple[List[str], str]:

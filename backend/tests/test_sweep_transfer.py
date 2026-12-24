@@ -94,7 +94,7 @@ def test_the_parallel_plot_runs_and_its_colour(r):
 def test_the_words_are_the_study_s_own(r):
     opts = {"texts": {"he": {"summary": "תמצית", "holding": ""}, "en": {"summary": "In short"}}, "colour": "#rank"}
     he = sweep_transfer.markdown(r, "he", figures=False, opts=opts)
-    assert "## תמצית" in he and "עומדים בכל התנאים" in he               # an empty word keeps the default
+    assert "## תמצית" in he and "בתוך כל הגבולות" in he               # an empty word keeps the default
     assert "## In short" in sweep_transfer.markdown(r, "en", figures=False, opts=opts)
     assert "## Summary" in sweep_transfer.markdown(r, "en", figures=False)
 
@@ -167,7 +167,7 @@ def test_the_api_answers_and_saves():
 
 def test_the_api_gives_the_words():
     he = client.get("/api/sweep/across/texts", params={"lang": "he"}).json()
-    assert he["holding"] == "עומדים בכל התנאים" and "{c}" in he["title"]
+    assert he["holding"] == "בתוך כל הגבולות" and "{c}" in he["title"]
 
 
 def test_the_api_writes_the_report(tmp_path):
@@ -447,7 +447,7 @@ def test_an_option_where_nothing_holds_names_the_closest_set():
     o = next(o for o in r["options"] if o["value"] == 20)
     assert o["top"] == [] and o["closest"]["params"] == {"kp": 1.2, "kd": 0.15} and not o["closest"]["holds"]
     md = sweep_transfer.markdown(r, "en", figures=False)
-    assert "✗ none holds" in md and "closest: kp = 1.2, kd = 0.15 - overshoot_pct <= 12 (-6.8 %)" in md
+    assert "✗ none meets the limits" in md and "closest: kp = 1.2, kd = 0.15 - overshoot_pct <= 12 (-6.8 %)" in md
 
 
 def test_the_across_report_reads_plainly(r):

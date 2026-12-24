@@ -54,7 +54,7 @@ class DecisionError(ValueError):
 
 
 REFUSE = {
-    "combine": "The conditions are combined with \"or\": the decision page needs every condition to hold (and). "
+    "combine": "The conditions are combined with \"or\": the decision page needs every condition to be met (and). "
                "Save the Across report instead, or combine the conditions with \"and\".",
     "objectives": "The study ranks by several objectives (a Pareto front or a weighted score): the decision page ranks "
                   "by one goal. Save the Across report instead, or keep one goal.",

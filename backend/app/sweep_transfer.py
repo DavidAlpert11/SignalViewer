@@ -60,19 +60,19 @@ S: Dict[str, Dict[str, str]] = {
     "en": {
         "title": "Which setting to choose when {c} is not known for sure",
         "intro": "Each value of **{c}** was studied on its own runs ({vals}). For each value the best parameter set that "
-                 "holds was chosen by its goal (**{dir} {goal}**, worst case over the scenarios); then that set was looked "
-                 "up in every other value's answer. *Robust* is the set that holds in every value with the best worst case.",
+                 "meets the limits was chosen by its goal (**{dir} {goal}**, worst case over the scenarios); then that set was looked "
+                 "up in every other value's answer. *Robust* is the set that meets the limits in every value with the best worst case.",
         "conds": "Conditions: {c}.",
         "runsHere": "{n} runs here",
         "order": "From the most likely to the least: {c} - the values in that order, the most likely combination first.",
-        "noConds": "No conditions: every set that ran every scenario holds.",
+        "noConds": "No conditions: every set that ran every scenario meets the limits.",
         "summary": "Summary",
         "level": "{goal} at every value",
-        "levelNote": "What {goal} gets at each value of {c}: the grey band - from the worst to the best set that holds "
+        "levelNote": "What {goal} gets at each value of {c}: the grey band - from the worst to the best set that meets the limits "
                      "there, the dashed line - that value's best; each chosen set's own {goal} on it (✗: it breaks a "
                      "condition there).",
         "levelAxis": "{goal}",
-        "levelBand": "the sets that hold",
+        "levelBand": "the sets that meet the limits",
         "levelSame": "{name} (+{n} with the same set)",
         "goalFig": "The goal across the values",
         "goalNote": "How much worse each chosen set's {goal} is than the best set of each value (0: it is the best there; "
@@ -97,17 +97,17 @@ S: Dict[str, Dict[str, str]] = {
         "sensAlone": "{c} alone wrong", "sensFails": "✗ {n}/{m}", "sensNone": "–",
         "chosenFor": "Chosen for",
         "robust": "Robust (every value)", "robustShort": "robust",
-        "sameAs": "the set chosen for {c} = {v} - it is also the best choice that holds in every value.",
-        "noRobust": "No set holds in every value of {c}: no single choice fits them all.",
-        "holdsIn": "holds in {h} of {n} values",
+        "sameAs": "the set chosen for {c} = {v} - it is also the best choice that meets the limits in every value.",
+        "noRobust": "No set meets the limits in every value of {c}: no single choice fits them all.",
+        "holdsIn": "meets the limits in {h} of {n} values",
         "failsAt": "fails at {c} = {v} (limited by {cond})",
         "notRun": "not run at {c} = {v}",
         "lossLine": "the largest loss of {goal}: {loss} ({pct})",
-        "noLoss": "the best at every value it holds in",
+        "noLoss": "the best at every value it meets the limits in",
         "limits": "closest to its limit: {list}",
-        "noneHold": "{c} = {v}: no set holds - nothing to choose for this value.",
-        "value": "Value", "sets_": "Sets", "holding": "Hold every condition", "best": "Best {goal}", "bestSet": "The best set",
-        "anchor": "Chosen for", "place": "#", "holdsInH": "Holds in", "worst": "Worst {goal}", "maxLoss": "Largest loss",
+        "noneHold": "{c} = {v}: no set meets the limits - nothing to choose for this value.",
+        "value": "Value", "sets_": "Sets", "holding": "Meet every condition", "best": "Best {goal}", "bestSet": "The best set",
+        "anchor": "Chosen for", "place": "#", "holdsInH": "Meets the limits in", "worst": "Worst {goal}", "maxLoss": "Largest loss",
         "at": "at {c} = {v}", "bestEach": "best of each value", "fails": "fails", "notRunS": "not run",
         "margin": "margin (% of the limit)", "lossPct": "loss %",
         "violins": "The goal at each value, scenario by scenario",
@@ -139,31 +139,31 @@ S: Dict[str, Dict[str, str]] = {
                     "scenarios). An option's price is how much worse its best is than the best option's.",
         "options": "The options side by side",
         "optionsNote": "Each option of {c} (across): its best set's {goal} in each scenario - a violin, every run a dot, "
-                       "the dash its worst case - and above it the price against the best option. ✗: no set holds with "
+                       "the dash its worst case - and above it the price against the best option. ✗: no set meets the limits with "
                        "this option; the table names the closest one and what it breaks.",
         "optBestIs": "The best option: **{c} = {v}** ({goal} {g}).",
-        "optNoBest": "No option has a set that holds every condition.",
+        "optNoBest": "No option has a set that meets every condition.",
         "optChanges": "What else changes with the option: {list}.",
         "optSame": "The other parameters' best values are the same for every option - only {c} itself changes.",
         "optOption": "Option", "optPrice": "Price", "optBestCell": "the best", "optBestSet": "Its best set",
-        "optLimiting": "Limiting (margin)", "optHolding": "Sets that hold",
-        "optNone": "none holds", "optClosest": "closest: {p} - {x}", "optAxis": "{goal} (each option's best set)",
+        "optLimiting": "Limiting (margin)", "optHolding": "Sets that meet the limits",
+        "optNone": "none meets the limits", "optClosest": "closest: {p} - {x}", "optAxis": "{goal} (each option's best set)",
     },
     "he": {
         "title": "איזה כיוונון לבחור כש-{c} לא ידוע בוודאות",
-        "intro": "כל ערך של **{c}** נבחן על הריצות שלו ({vals}). לכל ערך נבחר סט הפרמטרים הטוב ביותר שעומד בתנאים, לפי "
+        "intro": "כל ערך של **{c}** נבחן על הריצות שלו ({vals}). לכל ערך נבחר סט הפרמטרים הטוב ביותר שבתוך הגבולות, לפי "
                  "המטרה (**{dir} {goal}**, המקרה הגרוע על פני התרחישים); ואז אותו סט נבדק בתשובה של כל ערך אחר. "
-                 "*רובסטי* הוא הסט שעומד בכל הערכים עם המקרה הגרוע הטוב ביותר.",
+                 "*רובסטי* הוא הסט שבתוך הגבולות בכל הערכים עם המקרה הגרוע הטוב ביותר.",
         "conds": "תנאים: {c}.",
         "runsHere": "{n} ריצות כאן",
         "order": "מהסביר ביותר לפחות סביר: {c} - הערכים בסדר הזה, הצירוף הסביר ביותר ראשון.",
-        "noConds": "אין תנאים: כל סט שרץ בכל התרחישים עומד.",
+        "noConds": "אין תנאים: כל סט שרץ בכל התרחישים בתוך הגבולות.",
         "summary": "סיכום",
         "level": "{goal} בכל ערך",
-        "levelNote": "מה {goal} מקבל בכל ערך של {c}: הפס האפור - מהסט הגרוע ועד הטוב ביותר שעומדים שם, הקו המקווקו - "
+        "levelNote": "מה {goal} מקבל בכל ערך של {c}: הפס האפור - מהסט הגרוע ועד הטוב ביותר שבתוך הגבולות שם, הקו המקווקו - "
                      "הטוב ביותר של אותו ערך; ועליו {goal} של כל סט שנבחר (✗: הוא שובר שם תנאי).",
         "levelAxis": "{goal}",
-        "levelBand": "הסטים שעומדים",
+        "levelBand": "הסטים שבתוך הגבולות",
         "levelSame": "{name} (+{n} עם אותו סט)",
         "goalFig": "המטרה לאורך הערכים",
         "goalNote": "בכמה {goal} של כל סט שנבחר גרוע מהסט הטוב ביותר של כל ערך (0: הוא הטוב ביותר שם; מתחת ל-0 רק "
@@ -185,17 +185,17 @@ S: Dict[str, Dict[str, str]] = {
         "sensAlone": "{c} שגוי לבד", "sensFails": "✗ {n}/{m}", "sensNone": "–",
         "chosenFor": "נבחר עבור",
         "robust": "רובסטי (כל הערכים)", "robustShort": "רובסטי",
-        "sameAs": "הסט שנבחר ל-{c} = {v} - הוא גם הבחירה הטובה ביותר שעומדת בכל הערכים.",
-        "noRobust": "אין סט שעומד בכל הערכים של {c}: אין בחירה אחת שמתאימה לכולם.",
-        "holdsIn": "עומד ב-{h} מתוך {n} ערכים",
+        "sameAs": "הסט שנבחר ל-{c} = {v} - הוא גם הבחירה הטובה ביותר שבתוך הגבולות בכל הערכים.",
+        "noRobust": "אין סט שבתוך הגבולות בכל הערכים של {c}: אין בחירה אחת שמתאימה לכולם.",
+        "holdsIn": "בתוך הגבולות ב-{h} מתוך {n} ערכים",
         "failsAt": "נכשל ב-{c} = {v} (מוגבל על ידי {cond})",
         "notRun": "לא רץ ב-{c} = {v}",
         "lossLine": "ההפסד הגדול ביותר ב-{goal}: {loss} ({pct})",
-        "noLoss": "הטוב ביותר בכל ערך שהוא עומד בו",
+        "noLoss": "הטוב ביותר בכל ערך שהוא בתוך הגבולות בו",
         "limits": "הכי קרוב לגבול: {list}",
-        "noneHold": "{c} = {v}: אף סט לא עומד - אין מה לבחור לערך הזה.",
-        "value": "ערך", "sets_": "סטים", "holding": "עומדים בכל התנאים", "best": "{goal} הטוב ביותר", "bestSet": "הסט הטוב ביותר",
-        "anchor": "נבחר עבור", "place": "#", "holdsInH": "עומד ב-", "worst": "{goal} הגרוע", "maxLoss": "ההפסד הגדול",
+        "noneHold": "{c} = {v}: אף סט לא בתוך הגבולות - אין מה לבחור לערך הזה.",
+        "value": "ערך", "sets_": "סטים", "holding": "בתוך כל הגבולות", "best": "{goal} הטוב ביותר", "bestSet": "הסט הטוב ביותר",
+        "anchor": "נבחר עבור", "place": "#", "holdsInH": "בתוך הגבולות ב-", "worst": "{goal} הגרוע", "maxLoss": "ההפסד הגדול",
         "at": "ב-{c} = {v}", "bestEach": "הטוב ביותר של כל ערך", "fails": "נכשל", "notRunS": "לא רץ",
         "margin": "מרווח (% מהגבול)", "lossPct": "הפסד %",
         "violins": "המטרה בכל ערך, תרחיש אחר תרחיש",
@@ -225,15 +225,15 @@ S: Dict[str, Dict[str, str]] = {
                     "הוא בכמה הטוב ביותר שלה גרוע מזה של האפשרות הטובה ביותר.",
         "options": "האפשרויות זו לצד זו",
         "optionsNote": "כל אפשרות של {c} (לרוחב): {goal} של הסט הטוב ביותר שלה בכל תרחיש - כינור, כל ריצה נקודה, הקו "
-                       "הקצר הוא המקרה הגרוע - ומעליו המחיר מול האפשרות הטובה ביותר. ✗: אין סט שעומד עם האפשרות הזו; "
+                       "הקצר הוא המקרה הגרוע - ומעליו המחיר מול האפשרות הטובה ביותר. ✗: אין סט שבתוך הגבולות עם האפשרות הזו; "
                        "בטבלה - הקרוב ביותר ומה הוא שובר.",
         "optBestIs": "האפשרות הטובה ביותר: **{c} = {v}** ({goal} {g}).",
-        "optNoBest": "לאף אפשרות אין סט שעומד בכל התנאים.",
+        "optNoBest": "לאף אפשרות אין סט שבתוך כל הגבולות.",
         "optChanges": "מה עוד משתנה עם האפשרות: {list}.",
         "optSame": "הערכים הטובים ביותר של שאר הפרמטרים זהים בכל האפשרויות - רק {c} עצמו משתנה.",
         "optOption": "אפשרות", "optPrice": "מחיר", "optBestCell": "הטובה ביותר", "optBestSet": "הסט הטוב ביותר שלה",
-        "optLimiting": "מגביל (מרווח)", "optHolding": "סטים שעומדים",
-        "optNone": "אף סט לא עומד", "optClosest": "הקרוב ביותר: {p} - {x}", "optAxis": "{goal} (הסט הטוב ביותר של כל אפשרות)",
+        "optLimiting": "מגביל (מרווח)", "optHolding": "סטים שבתוך הגבולות",
+        "optNone": "אף סט לא בתוך הגבולות", "optClosest": "הקרוב ביותר: {p} - {x}", "optAxis": "{goal} (הסט הטוב ביותר של כל אפשרות)",
     },
 }
 

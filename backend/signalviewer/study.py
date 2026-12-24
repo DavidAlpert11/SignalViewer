@@ -87,7 +87,7 @@ def cmd_rank(a: argparse.Namespace) -> int:
     from svcore import counted
     for line in counted.said(r):
         print(line)
-    print(f"{s.name or a.study}: {r['counts']['feasible']} of {r['counts']['values']} values hold in every table "
+    print(f"{s.name or a.study}: {r['counts']['feasible']} of {r['counts']['values']} values meet the limits in every table "
           f"({'the worst table minimised' if r['mode'] == 'minworst' else 'Pareto front over the tables'}), {r['seconds']:.2f} s")
     for row in r["rows"][:10]:
         if not row["feasible"]:
@@ -159,7 +159,7 @@ def _next(a: argparse.Namespace) -> int:
         if a.json:
             print(json.dumps(m, ensure_ascii=False, default=float))
         elif m["exhausted"]:
-            print("No set that holds can get more samples (none holds yet, or each has as many as adaptive.up_to).")
+            print("No set that meets the limits can get more samples (none does yet, or each has as many as adaptive.up_to).")
         else:
             print(f"Round {m['round']}: more samples for the best {m['candidates']} sets -> {m['runs']} runs "
                   "(pending; study submit runs them).")
@@ -291,7 +291,7 @@ def cmd_status(a: argparse.Namespace) -> int:
     pend = counts.get("pending", 0) + counts.get("submitted", 0)
     print(f"{s.name or a.study}: {last} round(s); proposals " + (", ".join(f"{k} {v}" for k, v in counts.items()) or "none")
           + (f" - {pend} runs still to come from round {last}" if pend else ""))
-    print(f"  {r['counts']['feasible']} of {r['counts']['values']} values hold in every table"
+    print(f"  {r['counts']['feasible']} of {r['counts']['values']} values meet the limits in every table"
           + (f"; best: {_fmt_values(best['values'])} (score {best['score']:.4g})" if best else ""))
     return EXIT_OK
 

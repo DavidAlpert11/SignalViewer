@@ -179,6 +179,18 @@ def _needs(s: studies.Study, t: studies.TableSpec) -> Dict[str, Dict[str, Any]]:
     return out
 
 
+def reservations(s: studies.Study, t: studies.TableSpec, entry: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """What stays to be known of a joined table for as long as it is in the study: the values assumed for the inputs it lacks,
+    and how far its runs are from the rounds' where both ran."""
+    from svcore.sweep.conclude import said
+    out = [said("res_assumed", column=c, value=v) for c, v in (entry.get("values") or {}).items() if v is not None]
+    needs, ran = _needs(s, t), _ran(s, t)
+    if not ran.empty:
+        got = _both(s, rows(entry, s.folder), ran, [c for c, n in needs.items() if n["kind"] != "output"], [c for c, n in needs.items() if n["kind"] == "output"])
+        out += [said("res_differs", **{k: x[k] for k in ("column", "pct", "count", "of")}) for x in got["results"] if x["count"]]
+    return out
+
+
 def _table(s: studies.Study, tid: str) -> studies.TableSpec:
     if not s.tables:
         raise MatchError("no_rounds")

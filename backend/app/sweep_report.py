@@ -299,9 +299,9 @@ def fig_iterations(its: List[Dict], labels: Dict[str, str]):
     plt = _pyplot()
     x = list(range(1, len(its) + 1))
     fig, ax = plt.subplots(figsize=(7, 3.2), dpi=150)
-    ax.plot(x, [i.get("holding") or 0 for i in its], marker="o", color=HOLDS, label=_bidi(labels.get("#itHolding", "sets that hold")))
+    ax.plot(x, [i.get("holding") or 0 for i in its], marker="o", color=HOLDS, label=_bidi(labels.get("#itHolding", "sets that meet the limits")))
     ax.set_xticks(x, [_bidi(str(i.get("label") or n)) for n, i in zip(x, its)], fontsize=8)
-    ax.set_ylabel(_bidi(labels.get("#itHolding", "sets that hold")))
+    ax.set_ylabel(_bidi(labels.get("#itHolding", "sets that meet the limits")))
     best = [i.get("best") for i in its]
     if any(b is not None for b in best):
         ax2 = ax.twinx()
@@ -333,7 +333,7 @@ def fig_map(m: Dict, color: str = "share", labels: Optional[Dict[str, str]] = No
     else:
         im = ax.imshow(share, origin="lower", cmap=base, vmin=0, vmax=1, aspect="auto")
         cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02)
-        cb.set_label(_bidi(L.get("#mapShareKey", "share that holds")), fontsize=8, color=INK2)
+        cb.set_label(_bidi(L.get("#mapShareKey", "share that meets the limits")), fontsize=8, color=INK2)
     cb.ax.tick_params(labelsize=7.5, colors=INK2)
     cb.outline.set_visible(False)
     fits = len(m["xs"]) <= 16 and len(m["ys"]) <= 24
