@@ -64,7 +64,7 @@ export default function PlaceDialog() {
     setTyped(next);
     if (!origin) return;
     if (k === 2) setAlt(Number.isFinite(h) ? cm(origin.at[2] + h) : "");
-    else if (Number.isFinite(e) && Number.isFinite(n)) { const q = atMetres(origin.at, e, n); setPos(`${fmt(q.lat)}, ${fmt(q.lon)}`); }
+    else if (Number.isFinite(e) && Number.isFinite(n)) { const q = atMetres(origin.at, e, n); setAt(q); setPos(`${fmt(q.lat)}, ${fmt(q.lon)}`); }
   };
   const chooseFile = async () => {
     const path = await pickPath({ mode: "open", title: t("plModelPick"), exts: MODEL_EXTS });
@@ -140,7 +140,7 @@ export default function PlaceDialog() {
           </>}
           {point && <label><span>{t(hasModel ? "plModelOrigin" : "plPosition")}</span>
             <input className="place-pos" dir="ltr" value={pos} placeholder="32.687, 35.39" title={t("plPositionHint")} aria-invalid={!!pos && !at}
-              onChange={(e) => { setPos(e.target.value); setTyped(null); }} /></label>}
+              onChange={(e) => { setPos(e.target.value); setAt(null); setTyped(null); }} /></label>}
           {origin && <div className="place-metres" title={t("plMetresHint", { via: origin.via })}>
             <span>{t("plMetres")}</span>
             {(["plEast", "plNorth", "plUpM"] as const).map((k, i) => (

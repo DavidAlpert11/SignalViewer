@@ -513,16 +513,17 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     S.labels = w.scene.primitives.add(new cz.LabelCollection());
     // W9: the log's event labels yield where they would overlap - an object's name first, then a mode, then the
     // events (declutter.ts), checked a few times a second after a frame, not every frame
-    let lastDeclutter = 0;
+    let lastDeclutter = 0, again = 0;
     const offDeclutter = w.scene.postRender.addEventListener(() => {     // removed with the models (one per view)
       const now = performance.now();
       const G = scene3.current;
-      if (now - lastDeclutter < 150) return;
+      // (the view is drawn on request: a frame too soon asks for one more, or the names would stay as they were)
+      if (now - lastDeclutter < 150) { if (!again) again = window.setTimeout(() => { again = 0; if (!w.isDestroyed()) w.scene.requestRender(); }, 160); return; }
       lastDeclutter = now;
       // R48-E2: two objects at one point (a comparison's two flights at take-off) print their names over each other:
       // a name that would touch an earlier one moves down a line (screen space, so it follows the camera)
       let moved = false;
-      const placed: { x: number; y: number; w: number; h: number }[] = [];
+      const placed: { x: number; y: number; w: number; h: number }[] = [], points: { x: number; y: number }[] = [];
       for (const d of G.drawn.values()) {
         const l = d.label;
         if (!l?.show) continue;
@@ -533,14 +534,16 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         const rect = () => ({ x: p.x + 22, y: p.y + dy - hpx / 2, w: wpx, h: hpx });
         let r = rect();
         for (let k = 0; k < 8 && placed.some((b) => r.x < b.x + b.w && b.x < r.x + r.w && r.y < b.y + b.h && b.y < r.y + r.h); k++) { dy += hpx; r = rect(); }
-        placed.push(r);
+        placed.push(r); points.push(p);
         if (l.pixelOffset.y !== dy) { l.pixelOffset = new cz.Cartesian2(22, dy); moved = true; }
       }
       // a distance on a line gives way to the names (two objects at one point: the relation box says it)
       for (let k = 0; G.linkLabels && k < G.linkLabels.length; k++) {
-        const l = G.linkLabels.get(k), p = l.id === "distance" ? cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position) : undefined;
+        const l = G.linkLabels.get(k), p = String(l.id ?? "").startsWith("distance ") ? cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position) : undefined;
         if (!p) continue;
-        const wpx = l.text.length * 6.4, free = !placed.some((b) => p.x < b.x + b.w && b.x < p.x + wpx && p.y - 12 < b.y + b.h && b.y < p.y + 4);
+        const wpx = l.text.length * 6.4, free = !points.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 20)
+          && !placed.some((b) => p.x < b.x + b.w && b.x < p.x + wpx && p.y - 12 < b.y + b.h && b.y < p.y + 4);
+        if (free) crowded.current.delete(String(l.id)); else crowded.current.add(String(l.id));
         if (l.show !== free) { l.show = free; moved = true; }
       }
       if (moved) w.scene.requestRender();
@@ -1285,7 +1288,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     }
     const link = (a: ObjState, b: ObjState, color: string, text: string) => {
       S.links?.add({ positions: [a.pos, b.pos], width: 2, material: linkMat(cz.Color.fromCssColorString(color)) });
-      S.linkLabels?.add({ id: "distance", position: cz.Cartesian3.midpoint(a.pos, b.pos, new cz.Cartesian3()), text,
+      S.linkLabels?.add({ id: `distance ${a.id} ${b.id}`, show: !crowded.current.has(`distance ${a.id} ${b.id}`), position: cz.Cartesian3.midpoint(a.pos, b.pos, new cz.Cartesian3()), text,
         font: `600 12px ${getComputedStyle(document.body).fontFamily}`, fillColor: cz.Color.WHITE, outlineColor: cz.Color.fromCssColorString("#0b1118"),
         outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE, disableDepthTestDistance: Number.POSITIVE_INFINITY });
     };
@@ -1329,6 +1332,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   // behind the object); dragged off the object while on it - the camera keeps that far from it until *Back to following*
   const trackUp = plot.mapUp === "track";
   const upFresh = useRef(false);
+  const crowded = useRef(new Set<string>());             // the distances that would lie on a name (hidden from the start of the next draw)
   const offBy = useRef<{ e: number; n: number } | null>(null);
   const [dragged, setDragged] = useState(false);
   const aimPoint = (q: ObjState) => (offBy.current

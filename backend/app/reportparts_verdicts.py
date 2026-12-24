@@ -505,7 +505,7 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         c = s["counts"]
         seen["req"] = {**seen["req"], "value": w["gl_met"].format(p=c[vd.PASS], n=s["total"] - c[vd.WAIVED]) +
                        (w["gl_inc"].format(n=c[vd.INCONCLUSIVE]) if c[vd.INCONCLUSIVE] else "")}
-    if "dur" in seen and len(rids) == 1:                 # the line over it says how long the recording is
+    if "dur" in seen and len(seen) > 1 and len(rids) == 1:                 # the line over it says how long the recording is
         del seen["dur"]
         most = GLANCE - 1
     else:
