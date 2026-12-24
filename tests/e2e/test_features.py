@@ -336,7 +336,7 @@ EXAMPLE_MENU = {"servoStep": "a simulation against its requirements", "gncEndToE
                 "bridgeInspection": "a bridge inspection - simulation and field test",
                 "ballistics": "exterior ballistics - a model against a firing", "engineMap": "an engine on a dyno",
                 "serialLink": "a serial link, from bytes to signals", "gpsNmea": "a GPS receiver under a bridge",
-                "canBus": "a CAN bus with its DBC", "sweepTable": "the settings that hold in every scenario",
+                "canBus": "a CAN bus with its DBC", "sweepTable": "the settings that meet the limits in every scenario",
                 "folderOfFlights": "a folder of recordings, a row each", "smartSweepDemo": "a smart sweep on your PC",
                 "runEnvelope": "an envelope run round after round",
                 "homework": "homework - a second-order step, simulated and measured",

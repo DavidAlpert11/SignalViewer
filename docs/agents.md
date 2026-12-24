@@ -48,7 +48,7 @@ In Claude Code the repository is also a plugin marketplace - the skills install 
 | `signalviewer-compare` | whether two runs agree, where two runs parted and in what order, what changed first before a moment, a model against a test, two navigation solutions |
 | `signalviewer-map` | a map of the tracks and places - an offline HTML page, a picture, 3D, KML |
 | `signalviewer-report` | a report or slides for people |
-| `signalviewer-sweeps` | many runs: which settings hold in every scenario, why some runs differ |
+| `signalviewer-sweeps` | many runs: which settings meet the limits in every scenario, why some runs differ |
 | `signalviewer-messages` | bytes, packets, a serial link, CAN, a format of your own |
 | `signalviewer-show` | to see it in the app |
 
@@ -139,8 +139,11 @@ From Python the same: `rec.info()`, `rec.stats()`, `rec.when()`, `rec.overview()
 
 ## Many runs: the whole Sweeps loop
 
-Everything the Sweeps panel does is a command, so a tool: the agent can open a built-in example, change how its next
-round is chosen, run it round after round and read the best set - and the same on the user's own study.
+Everything the Sweeps panel does is a command, so a tool. Ask in your own words: *"Run this line with azimuth 20 to 140 step 20 and
+tell me the best, whether it is solid, and what happens if the payload is 120."* The agent reads the line back to you, asks which inputs you choose
+and which must hold in every value, says how many runs that is, and asks before it runs them.
+
+To see it work on a built-in example:
 
 ```bash
 signalviewer-cli study-example one_at_a_time --out try --json           # a guided example, fresh (its study in "path")
@@ -152,13 +155,15 @@ signalviewer-cli sweep results.csv --goal err:min --judge mean --options auto --
 
 The agent can also start from the user's own command line: `study-new --from-command` reads it and says what to ask,
 `study-set --column / --goal / --condition` fills the study, `study-preview` shows what would run, `study-try` runs one, and
-`study-rounds`, `study-setup` and `study-report` do what the screens do (the skill has the whole path). `study-loop`, `study-submit`
+`study-rounds`, `study-choose`, `study-record`, `study-add-table`, `study-setup` and `study-report` do what the screens do (the skill has the whole path).
+The answers have a `conclusion`: the same sentences the page shows - what the best was judged on, whether it is solid, what an assumption does to it. The
+decision is yours: the agent writes it down with your reason (`study-choose`). `study-loop`, `study-submit`
 and `study-try` run the user's programs and need `yes`: the user's, not the agent's. A loop started as a tool holds the MCP server until
 it ends; ask for `max_rounds` 1 at a time, or stop it with `study-stop` from a terminal. `open` takes a study (`.svstudy.json`) or a
 saved sweep to the Sweeps area, and `view` says which study is open there, its step, its rounds and whether it has changes not saved.
 
-`study-set` covers the space and round 1, every next-round engine (the envelope's next part, near the best, genetic,
-my optimizer, a new envelope by hand), how the runs start (one at a time, in parallel, a wrapper for the round), the
+`study-set` covers the space and round 1, every way of choosing the next round (all that are left, the next of the values typed, near or around the best, genetic,
+my optimizer, values typed for one round), how the runs start (one at a time, in parallel, a wrapper for the round), the
 merge, the stop conditions, how a set is judged and the design choices (stop a branch by hand or by a rule). `sweep`
 takes new columns from formulas (`--derive`), the judge, conditions held in a share of the scenarios, groups and an
 export. The skill `signalviewer-sweeps` has the steps; [Command line](command-line.md) every flag.
