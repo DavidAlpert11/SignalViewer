@@ -526,6 +526,8 @@ export function setNext(s: Study, o: { strategy?: Strategy; pick?: RoundPick | n
     if (o.hand.pick !== undefined) { if (o.hand.pick && o.hand.pick.how !== "all") m.pick = o.hand.pick; else delete m.pick; }
     if (Object.keys(m).length) n.manual = m; else delete n.manual;
   }
+  // T3: *all that are left* remembers the way before it - the study goes back to it once they were sent (svcore/typed_left.py)
+  if (o.strategy === "left") { if (n.strategy && n.strategy !== "left") n.strategy_before = n.strategy; } else if (o.strategy) delete n.strategy_before;
   if (o.strategy) { if (o.strategy === "near") delete n.strategy; else n.strategy = o.strategy; }
   if (o.pick !== undefined) { if (o.pick) n.pick = o.pick; else delete n.pick; }
   if (o.command !== undefined || o.snap !== undefined) {

@@ -87,7 +87,7 @@ export interface Study extends Extra {
   options?: OptionNode;
   next?: { batch?: number; mix?: { refine: number; boundary: number; gap: number }; folder?: string; columns?: string[] | null; format?: "csv" | "xlsx";
     /** EV5: how the next round is chosen, what a pool round takes, my optimizer, when the loop stops */
-    strategy?: Strategy; pick?: RoundPick | null; external?: { command?: string[]; snap?: boolean }; stop?: StopRules | null;
+    strategy?: Strategy; strategy_before?: Strategy; pick?: RoundPick | null; external?: { command?: string[]; snap?: boolean }; stop?: StopRules | null;
     /** EV6: the genetic algorithm (absent: population = batch, mutation 0.3, elite 2, seed 0) */
     genetic?: GeneticSettings;
     /** SX3: the branches of the design choices stopped (by hand, or by the rule - `why`), by label */
