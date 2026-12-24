@@ -17,7 +17,7 @@ from svcore import sweep
 from svcore.sweep import headline as heads
 from svcore.sweep.conclude import worded
 from svcore.sweep.evaluate import answer, prepare
-from svcore.sweep.conclusion import conclusion, decide, lines_of
+from svcore.sweep.conclusion import conclusion, decide, lines_of, what_if
 from svcore.sweep.from_study import conclusion_of_study
 
 LIMIT = [{"column": "miss", "op": "<=", "value": 30}]
@@ -791,6 +791,18 @@ def unused(g):
     return df, q
 
 
+def keys_of(q):
+    return [c for c, r in q["roles"].items() if r == "param"]
+
+
+def winds_n(df, s, q):
+    """How many runs this combination has, within the limits or not."""
+    m = np.ones(len(df), bool)
+    for c in keys_of(q):
+        m &= (df[c] == s[c].iloc[0]).to_numpy()
+    return int(m.sum())
+
+
 def winds_of(df, values):
     m = np.ones(len(df), bool)
     for c, v in values.items():
@@ -832,6 +844,21 @@ def test_no_screen_speaks_of_a_scenario_that_is_not_used():
             at = s["leftAt"]
             each = [winds_of(df, dict(zip(p.params, x))) for x in r["grid"]["sets"]]
             assert at is None and len({tuple(x) for x in each}) == 1 or at["columns"] == ["wind"] and [x[0] for x in at["of"]] == [", ".join(map(str, x)) for x in each], n
+        if best:                                              # What if: a price between two winds is no price, and a table is asked as an input is
+            x = df.iloc[g.randrange(len(df))]
+            for col in [c for c in ("Kp", "_source") if c in df]:
+                w = what_if(p, answer(p, q), q, col, x[col])
+                of = df[(df[col] == x[col]) & ((df.over <= q["conditions"][0]["value"]) if q["conditions"] else True)]
+                ok = [s for _, s in of.groupby([k for k in keys_of(q)]) if len(s) == winds_n(df, s, q)]
+                assert (w["goal"] is None) == (not ok), (n, col, w["said"])
+                if w["goal"] is None:
+                    continue
+                worst = [s.miss.max() if q["goal"]["direction"] == "min" else s.miss.min() for s in ok]
+                assert w["goal"] == pytest.approx(min(worst) if q["goal"]["direction"] == "min" else max(worst)) or w["stands"] == "solid", (n, col)
+                mine_, best_ = (winds_of(df, {k: data[k][i] for k in p.params}) for i in (w["set"], best["set"]))
+                assert (w["apart"] is not None) == (mine_ != best_) and "_source" not in w["said"]["text"], (n, w)
+                assert not w["apart"] or "costs" not in w["cost_said"]["text"] and f"measured at wind {', '.join(map(str, mine_))}, the best at wind {', '.join(map(str, best_))}" in w["cost_said"]["text"]
+                seen.add("apart" if w["apart"] else "alike")
         if "options" in q:
             t = answer_tree(df, q)
             for x in t["children"]:
@@ -840,7 +867,7 @@ def test_no_screen_speaks_of_a_scenario_that_is_not_used():
                     assert [(y["column"], y["at"]) for y in b["left"]] == [("wind", winds_of(df, {"_source": x["value"], **b["params"]}))], n
             seen.add("options")
         seen |= {"one" if one else "many", "mine" if mine else "star" if best else "none"}
-    assert seen == {"options", "one", "many", "mine", "star", "none"}, seen
+    assert seen == {"apart", "alike", "options", "one", "many", "mine", "star", "none"}, seen
 
 
 def test_no_offer_over_cases_a_combination_was_not_run_in():

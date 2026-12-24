@@ -465,6 +465,7 @@ interface Measured { n: number; holding: number | null; pct: number | null; best
 /** ready tables: each one x each scenario, counted where it was measured */
 export interface ByTable { kind: "tables"; columns: string[]; values: Record<string, string | number>[]; goal: string | null; rows: { table: string | null; n: number; holding: number | null; pct: number | null; cells: Measured[] }[] }
 export interface ConclusionPreferred { column: string; value: string | number; values: Values | null; set?: number; goal: number | null; holds: boolean | null; stands: Stands | null; beside?: Beside;
+  /** measured at something else than the best, by what is not taken into account */ apart?: { at: string; best: string } | null;
   stands_said?: Concluded | null; price: number | null; pct: number | null; line: LinePoint[] | null; said: Concluded; cost_said: Concluded | null; /** the whole of it, as a place */ place?: ConclusionPlace | null }
 /** The decision as it is kept: the study file's `chosen`, a table's own `question.chosen`. */
 export interface Chosen { set: Values; /** of several ready tables: which one it is from */ table?: string | null; why: string; when: string; goal: number | null; best: { set: Values; goal: number | null } | null }

@@ -109,10 +109,10 @@ def unused_of(table: pd.DataFrame, q: Dict, counting: Any = None) -> List[str]:
 
 def unused_in(p) -> List[str]:
     """... of a prepared question."""
-    return [] if p.asked is None else unused_of(*p.asked, p.counting)
+    return [] if p.asked is None else unused_of(p.asked[0], p.asked[1], p.counting)
 
 
-def at_of(df: pd.DataFrame, names: Sequence[str], rows: Sequence[Any]) -> List[Dict]:
+def at_of(df: pd.DataFrame, names: Sequence[str], rows: np.ndarray) -> List[Dict]:
     """[{column, values, at}]: what each of these columns was in these rows (by their labels)."""
     out = []
     for c in names:

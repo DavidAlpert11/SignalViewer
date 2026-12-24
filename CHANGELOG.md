@@ -35,6 +35,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **With *Only this* on a table, the picture draws only its rows,** as the headline counts.
 - **Your own conclusion heads the page for the boss and the report** also when no combination was chosen: nothing beside it says that there is none. The limits are always on the page, and which rounds or tables are not counted.
 - **The decision across a column says *not known* where combinations were not run in every case,** and offers no compromise over what nobody measured. A number (2, 3) is the same combination as in Results, values have the same digits, and *Compromise* is one choice on the whole page.
+- ***What if…?* tells no price between two winds** when wind is not used: it says where each was measured. A table can be asked as an input is: the best of that one.
 
 **Sweeps: tables, rounds and tomorrow**
 

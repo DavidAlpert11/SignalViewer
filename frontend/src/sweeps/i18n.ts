@@ -600,7 +600,7 @@ export const swEn = {
   swHideNothing: "Hide what tells nothing",
   swHolds: "meets the limits",
   swHoldsCol: "in limit",
-  swInAll: "in every combination",
+  swInAll: "in every combination", swInMeasured: "where it was measured", swJudgedCol: "has a result",
   swIncomplete: "{n} combinations did not run in every scenario: they are not judged.", swIncompleteOne: "1 combination did not run in every scenario: it is not judged.",
   swFailedSets: "{n} combinations have a run that failed: they cannot meet the limits.", swRunAgain: "Run them again", swFailedCombos: "Failed in {n} scenarios: {list}",
   swRunAgainHint: "Sends only the runs that gave no result, as the next round.", swRunAgainSent: "The failed runs of {n} combinations were started as the next round.",

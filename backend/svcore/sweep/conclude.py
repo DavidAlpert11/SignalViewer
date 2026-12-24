@@ -78,6 +78,7 @@ TEXTS = {
     "prefer_thin": "With {column} = {value} no solid one was found. The best that meets {lim} is {set}: {goal} is {then}.",
     "prefer_best": "With {column} = {value} the best is {set}: {goal} is {then}.",
     "prefer_cost": "It costs {price} of {goal}.",
+    "prefer_apart": "It was measured at {at}, the best at {was}: no price can be told between them.",
     "prefer_free": "It costs nothing in {goal}.",
     "prefer_none": "None of the {n} combinations with {column} = {value} meets {lim}.",
     "prefer_unrun": "No combination with {column} = {value} was run.",

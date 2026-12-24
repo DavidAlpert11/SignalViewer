@@ -90,10 +90,10 @@ def lead(p: Part, c: Dict[str, Any], picture: Any = None, short: bool = False, m
         p.say("![%s](%s)" % (str(picture.get("caption") or "").replace("[", "(").replace("]", ")"), picture["png"]))
 
 
-def _head(p: Part, c: Dict[str, Any], short: bool, own: bool = False) -> bool:
+def _head(p: Part, c: Dict[str, Any], short: bool, mine: bool = False) -> bool:
     """The head of the conclusion (svcore/sweep/headline.py), whatever its state - the one verdict of the part: the decision and
     its reason, or that nothing was chosen and the best so far, or why there is no best yet. Then what it stands on. short: the
-    head alone. own: the person's own conclusion stands above (never beside it that there is none). Whether there is one the picture is of."""
+    head alone. mine: the person's own conclusion stands above (never beside it that there is none). Whether there is one the picture is of."""
     from app.report_words import WORDS
     from svcore.sweep.conclude import exact, show, worded
     W = WORDS.get(p.lang) or WORDS["en"]
@@ -111,9 +111,9 @@ def _head(p: Part, c: Dict[str, Any], short: bool, own: bool = False) -> bool:
     if d:
         p.say("**%s**%s" % (W["bpChose"].format(set=sets(d["set"])), " - " + d["why"] if d["why"] else ""))
     elif best and h["mark"] in ("star", "luck"):
-        if not own:
+        if not mine:
             p.say("**%s**" % W["bpNotYet"])
-        p.say(W["bpMineBest" if own else "bpNotYetWhy"].format(set=sets(best["values"])))
+        p.say(W["bpMineBest" if mine else "bpNotYetWhy"].format(set=sets(best["values"])))
         if h["title"]["code"] != "h_set":                 # (the lowest is not solid: both, with their numbers)
             p.say(" ".join([worded(h["title"]["code"], h["title"]["args"], W, "cc_") + ".", *(_line(x, W) for x in h["lines"])]))
     else:

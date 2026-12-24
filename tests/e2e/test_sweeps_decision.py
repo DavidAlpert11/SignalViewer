@@ -89,7 +89,7 @@ def test_tune_for_apply_and_present(browser):
     assert page.locator("#mViolin circle.dot").count() == 3 * 18                      # every run of the set a dot
     # Apply the loosened limits: one setting for 2 and 3
     page.locator("#trade button[data-act=apply]").click()
-    page.wait_for_function("document.querySelector('#mVerdict .big').textContent.startsWith('Use the setting')")
+    page.wait_for_function("document.querySelector('#mVerdict .big').textContent.startsWith('Use the combination')")
     assert "kp = 1.4, kd = 0.12, filter_hz = 20" in rec.locator(".big").inner_text()
     assert page.evaluate("window.__svDecision.state().limits") == [4.21, 12.2, 85]
     assert "what-if" in page.locator("#check").text_content()
@@ -111,7 +111,7 @@ def test_tune_for_apply_and_present(browser):
         page.keyboard.press("ArrowRight")
     assert page.locator("#pNum").inner_text() == "8 / 9"
     body = page.locator("#pBody").inner_text()
-    assert "Use the setting that works" in body and "decision needed" in body.lower()
+    assert "Use the combination that works" in body and "decision needed" in body.lower()
     page.keyboard.press("PageDown")
     assert page.locator("#pNum").inner_text() == "9 / 9" and '"kp": 1.4' in page.locator("#pBody").inner_text()
     page.keyboard.press("Escape")
@@ -153,7 +153,7 @@ def test_the_trade_off_chooses_between_the_best(browser):
     shows that setting in Tune for…; in the Hebrew page the block grows to the left of its column."""
     page = _page(browser, os.path.join(ROOT, "examples", "sweeps", "payload_transfer_report.html"))
     say = page.locator("#tradeSay").inner_text()
-    assert "The #4 setting for payload_kg = 1 (kp 1.2 · kd 0.15 · filter_hz 40) gives up 3.3%" in say and "loses at most 1.5%" in say
+    assert "The #4 combination for payload_kg = 1 (kp 1.2 · kd 0.15 · filter_hz 40) gives up 3.3%" in say and "loses at most 1.5%" in say
     assert "breaks a limit in 2 other case(s)" in say
     chart = page.locator("#tradeChart svg.trade")
     assert chart.locator("g.tpt").count() == 9 and chart.locator("g.tpt.front").count() == 1 and chart.locator("text.star").count() == 1
@@ -180,7 +180,7 @@ def test_undo_and_redo_on_the_page(browser):
     assert undo.is_disabled() and redo.is_disabled() and undo.get_attribute("aria-label") == "Undo"
     before = page.locator("#mVerdict .big").inner_text()
     page.locator("#trade button[data-act=apply]").click()                       # the loosened limits
-    page.wait_for_function("document.querySelector('#mVerdict .big').textContent.startsWith('Use the setting')")
+    page.wait_for_function("document.querySelector('#mVerdict .big').textContent.startsWith('Use the combination')")
     assert page.evaluate("window.__svDecision.state().limits") == [4.21, 12.2, 85] and not undo.is_disabled()
     undo.click()
     page.wait_for_function("JSON.stringify(window.__svDecision.state().limits) === '[4,12,85]'")

@@ -106,6 +106,7 @@ export function colLabel(t: TFn, s: Study, name: string): string {
   if (name === "#rank") return t("swRankCol");
   if (name === "#covered") return t("swCoveredCol");
   if (name === "#complete") return t("swCompleteCol");
+  if (name === "#judged") return t("swJudgedCol");
   if (name === "#set") return t("swSetCol");
   if (name === "#pareto") return t("swParetoCol");
   if (name === "#front") return t("swFrontCol");
