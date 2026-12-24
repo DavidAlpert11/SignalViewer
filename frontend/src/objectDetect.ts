@@ -258,10 +258,12 @@ function barePosition(toks: string[], parents: string[], join: (ps: string[], ex
   let ps = parents, sub: string | undefined;
   const pre = toks.slice(0, -1);
   if (!pre.length && POS_SUB.has(ps[ps.length - 1]?.toLowerCase() ?? "")) { sub = ps[ps.length - 1]; ps = ps.slice(0, -1); }
-  const words = [...ps, ...pre].join("_").toLowerCase().replaceAll("six_dof", "sixdof").split("_").map((w) => w.replace(/\[[^\]]*\]$/, ""));
+  // the word right before the axis first: most names end here
+  const near = (pre[pre.length - 1] ?? ps[ps.length - 1] ?? "").toLowerCase().replace(/\[[^\]]*\]$/, ""), end = near.slice(near.lastIndexOf("_") + 1), last = end.replace(/\d+$/, "");
+  if (!sub && !CLASS_OF.has(last) && !CLASS_OF.has(end) && !near.endsWith("six_dof") && !(end === "dof" && pre[pre.length - 2]?.toLowerCase() === "six")
+    && (AIM_OF.get(last) ?? "command") === "command") return undefined;
+  const words = [...ps, ...pre].join("_").toLowerCase().split("_").map((w) => w.replace(/\[[^\]]*\]$/, ""));
   if (words.some((w) => NOT_POSITION.has(w))) return undefined;
-  const end = words[words.length - 1] ?? "", last = end.replace(/\d+$/, "");
-  if (!sub && !CLASS_OF.has(last) && !CLASS_OF.has(end) && (AIM_OF.get(last) ?? "command") === "command") return undefined;
   const word = toks[toks.length - 1];
   return { role: XYZ[word.toLowerCase()], word, prefix: join(ps, pre), sub, unit };
 }

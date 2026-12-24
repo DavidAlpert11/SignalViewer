@@ -139,8 +139,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
   sceneRef.current = scene;
   const ownReach = useRef(new WeakMap<object, number>());   // a model's half size as its file has it
   const reaches = useRef(new Map<string, number>());        // each object's half size as drawn (m)
-  /** the camera sits on an object from here: 15 m, nearer for a small one - it is to be looked at from close by */
-  const sitAt = (id: string) => Math.max(1.5, Math.min(SIT_M, 2 * (reaches.current.get(id) ?? SIT_M)));
+  /** the camera sits on an object from here: 15 m, down to 4 for a small one - it is to be looked at from close by */
+  const sitAt = (id: string) => Math.max(4, Math.min(SIT_M, 4 * (reaches.current.get(id) ?? SIT_M)));
   /* per object, built once (when the objects or their data change) and only moved as time passes:
      rebuilding lines, colours (materials) and labels every frame held playback below 1 fps */
   interface Drawn { idx: number[]; pos: import("cesium").Cartesian3[]; full: import("cesium").Polyline | null; part: import("cesium").Polyline | null;

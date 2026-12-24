@@ -431,7 +431,7 @@ if (!webgl()) {
     errMesh.renderOrder = 3; scene.add(errMesh);
   }
   if (follows()) sph.r = 1500;
-  const sitAt = (ob) => Math.max(1.5, Math.min(15, 2 * ob.reach));     // INS-L: nearer for a small vehicle (as Globe3D.tsx)
+  const sitAt = (ob) => Math.max(4, Math.min(15, 4 * ob.reach));     // INS-L: nearer for a small vehicle (as Globe3D.tsx)
   const sitting = () => (follows() && sph.r < sitAt(objs[cam.st.obj] || objs[0]) && followOff.lengthSq() < 1 ? objs[cam.st.obj] || null : null);
   const place = () => {
     glideStep();
