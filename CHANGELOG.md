@@ -37,6 +37,7 @@
 
 ### Fixed
 
+- **Sweeps: a column keeps its file, values and limits when what it is changes.** Changing an input from *must hold in all* to an assumption dropped the file its value is written in, and the command sent the bare name.
 - A Python script run by the app keeps the reason given to `sys.exit("…")`, and `sys.exit()` counts as success.
 - **Sweeps:** a round cut off before its first run started goes on; it is no longer passed over. A study made from a saved set-up finds its program wherever the new study is saved.
 - **Sweeps: a scenario value added after some rounds is said.** The star stayed on the scenarios that had run, with no word; now the next rounds complete the best combinations first, and no best is named while another may still be better. A failed run is no longer called a missing scenario; failed runs are told by their reason, also when all of them are at one value, and a loop left alone tries them once more.
