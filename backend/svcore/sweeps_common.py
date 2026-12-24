@@ -173,7 +173,10 @@ def table_only(t: studies.TableSpec) -> Dict[str, Any]:
 
 
 def same_value(col: pd.Series, v: Any) -> np.ndarray:
-    """Rows of a column equal to a value as the study file says it (a number against numbers, else as text)."""
+    """Rows of a column equal to a value as the study file says it (a number against numbers, else as text). Nothing (null: an input
+    another design choice has) is the empty cells: a value of a combination like any other."""
+    if v is None or isinstance(v, float) and v != v:
+        return col.isna().to_numpy()
     if pd.api.types.is_numeric_dtype(col) and not isinstance(v, bool):
         try:
             return np.isclose(col.to_numpy(dtype=float), float(v), rtol=1e-9, atol=1e-12)
