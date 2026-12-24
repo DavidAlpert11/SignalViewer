@@ -611,7 +611,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     from app.validity import active_window
     w = active_window(store, rid)
     r = ch.check(p, read, store.is_state, modes, lim["values"], model, ids, site, (w["t0"], w["t1"]) if w else None)
-    r["window"], r["run"] = w, rid
+    r["window"] = w
     try:                                                 # WA-6: what the run came to, over the map
         q_, read_ = p, read
         if site and site.get("origin"):                  # INS-L: tracks in local metres, placed where the site says
@@ -1215,7 +1215,7 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
         places = [({**q, "color": "#d55e00"} if seen.get(q["name"]) is False else {**q, "name": " "}) if q["kind"] == "point" and not q.get("model") else q
                   for q in ({**x, "hidden": False} for x in site.get("places") or [])]
         from app.reportparts import vehicle_drawn
-        drawn = vehicle_drawn(p.store, r["run"])                                    # the 3D scene's model
+        drawn = vehicle_drawn(p.store, r["runId"])                                  # the 3D scene's model
         if drawn["kind"] == "aircraft" and (r["plan"].get("mixer") or {}).get("inputs", {}).get("thrust"):
             drawn["kind"] = "drone"
         objs = [{"name": track or "track", "color": "#0072b2", **drawn, "lat": ids[0], "lon": ids[1], "alt": ids[2] if len(ids) > 2 else None, "track": None}]

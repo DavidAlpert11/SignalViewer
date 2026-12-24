@@ -133,6 +133,13 @@ def vehicle_beside(recording: Optional[str]) -> Dict[str, Any]:
     return v
 
 
+def solids_beside(recording: Optional[str]) -> List[Dict[str, Any]]:
+    """What stands at the site beside a recording, as places to draw: its 3D models, else its bodies."""
+    s = _beside(recording)[1]
+    out = places(s) if s else []
+    return [q for q in out if q.get("model")] or [q for q in out if q["kind"] == "area"]
+
+
 def clean(doc: Any) -> Dict[str, Any]:
     """A site as the checks use it (positions in latitude / longitude, heights above sea level, every number a number),
     or SiteError saying what is wrong and where."""

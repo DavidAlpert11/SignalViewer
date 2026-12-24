@@ -200,5 +200,10 @@ def test_the_automatic_report_opens_with_the_scene_of_a_run_in_metres():
     items = [{"kind": "part", "part": "trajectory", "arg": "", "opts": ["map"], "runs": rids}]
     expand_all(s, "⟦0⟧", items, "en")
     assert not [i for i in items if i["kind"] == "error"]
-    objs = next(p for i in items for p in i.get("plots", []) if p.get("mode") == "3d")["geo"]["objects"]
+    geo = next(p for i in items for p in i.get("plots", []) if p.get("mode") == "3d")["geo"]
+    objs = geo["objects"]
+    mission = [{"kind": "part", "part": "chain", "arg": "mission", "opts": [], "runs": rids}]
+    expand_all(s, "⟦0⟧", mission, "en")
+    assert next(p for i in mission for p in i.get("plots", []) if p.get("mode") == "3d")["geo"]["objects"][0]["reach"] == 0.3
+    assert [q["name"] for q in geo["places"]] == ["Bridge"]
     assert [o["name"] for o in objs] == ["true", "nav", "target"] and all((o["kind"], o["reach"]) == ("drone", 0.3) for o in objs)

@@ -257,7 +257,7 @@ def test_the_bridge_example_model_stays_inside_the_prisms():
     e0, n0 = site.to_local(lat0, lon0, o)
     a = np.asarray(v)
     d = np.min([site.body_distance(b, a[:, 0] + e0, a[:, 1] + n0, a[:, 2] + mb.GROUND) for b in bodies], axis=0)
-    assert d.max() < 0.02
+    assert d.max() < 0.1                                  # (the example's corners are written on a sphere: 0.2 % of 44 m)
 
 
 # ---------------------------------------------------------------------------------------------- glTF (IN6)

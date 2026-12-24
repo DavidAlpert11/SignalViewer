@@ -492,7 +492,11 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
     names = [x["name"] for x in scene]
     who = ", ".join(names[:4]) + ((" " + S_["tr_3d_more"].format(n=len(names) - 4)) if len(names) > 4 else "")
     cap = S_["tr_3d_cap"].format(o=ref["name"], s=sname, n=len(states)) if states else S_["tr_3d_cap0"]
-    p.map(S_["tr_3d"].format(objs=who), scene, caption=cap, scene={"relief": True, **({"primary": first, "secondary": nav} if first and nav else {})})
+    from svcore.site import solids_beside
+    run = st.get(rid).run
+    solids = solids_beside(run.beside or run.file_path)      # INS-L: flown at a site - the structure is in the scene
+    p.map(S_["tr_3d"].format(objs=who), scene, caption=cap, scene={"relief": True, **({"primary": first, "secondary": nav} if first and nav else {})},
+          places=solids, min_span=40.0 if solids else 200.0)
 
 
 class _Series:
