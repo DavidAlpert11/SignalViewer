@@ -8,10 +8,12 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from svcore import gaps, reportparts as rp
+from svcore.objects import classify
 
 # where a signal stands in the chain (its first word): what comes later is never asked to lead what comes before
-_ORDER = [(0, r"gps|gnss|imu|gyro|acc(el)?|baro|mag|airspeed|sensor|ubx|gga|rmc"), (1, r"ins|ekf|nav|xkf\d?|ahrs|est"), (2, r"gdn|guid|guidance|tecs|wp|l1|path"),
-          (3, r"ctrl|ctl|control|att|rate|pid\w*|psc\w?"), (4, r"act|servo|mot(or)?|rcou|esc|mix|surf|valve"), (5, r"6dof|six_?dof|sim|truth|true")]
+_ORDER = [(0, r"gps|gnss|imu|gyro|acc(el)?|baro|mag|airspeed|sensor|ubx|gga|rmc"), (1, r"xkf\d?"), (2, r"gdn|guid|guidance|tecs|wp|l1|path"),
+          (3, r"ctrl|ctl|control|att|rate|pid\w*|psc\w?"), (4, r"act|servo|mot(or)?|rcou|esc|mix|surf|valve")]
+_CLASS = {"receiver": 0, "navigation": 1, "truth": 5}     # the words of svcore/object_names.json: one list for every truth, solution, receiver
 MOST = 60                   # channels asked
 
 W: Dict[str, Dict[str, str]] = {
@@ -37,7 +39,8 @@ W: Dict[str, Dict[str, str]] = {
 
 def order_of(name: str) -> Optional[int]:
     first = re.split(r"[./\[]", name.lower())[0]
-    return next((k for k, rx in _ORDER if re.fullmatch(rx, first)), None)
+    cls = _CLASS.get(classify(first)["cls"])
+    return cls if cls is not None else next((k for k, rx in _ORDER if re.fullmatch(rx, first)), None)
 
 
 def _iso(s: str) -> str:
@@ -162,7 +165,7 @@ def during(g: np.ndarray, ch: List[Dict[str, Any]], c: Dict[str, Any], ep: Dict[
 
 
 def _navigation(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
-    from app.reportparts import _track_of_obj, detect_objects, guess_reference
+    from app.reportparts import _track_of_obj, detect_objects, reference_among
     from svcore.objects import as_lla
     made: Dict[str, Any] = {}
     objs = []
@@ -175,7 +178,7 @@ def _navigation(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
 
     class Placed:                                        # the recording, and the places made from local metres (INS-L3)
         signal = staticmethod(lambda sid: made[sid](sid) if sid in made else store.signal(sid))
-    ref = guess_reference(objs) if len(objs) >= 2 else None
+    ref = reference_among(store, rid, objs, Placed.signal)["obj"] if len(objs) >= 2 else None
     if ref is None:
         return []
     a = _track_of_obj(Placed, ref)

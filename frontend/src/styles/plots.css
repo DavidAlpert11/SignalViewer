@@ -96,3 +96,4 @@
 .ra-head { margin: 0; font-size: var(--fs-readout); line-height: 1.25; font-weight: 600; color: var(--ink-strong); text-wrap: balance; }
 .ra-lead { margin: var(--sp-1) 0 0; font-size: var(--fs-xl); line-height: 1.4; color: var(--ink); }
 .ra-next { flex: none; }
+.ra-against { margin-inline-start: var(--sp-2); font-size: var(--fs-m); vertical-align: middle; max-width: 16em; }

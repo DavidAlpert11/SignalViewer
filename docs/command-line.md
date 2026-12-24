@@ -180,7 +180,8 @@ Checks ▸ *Keep my Settings with this recording*):
 `<name>.names.json` beside it, else `names.json` in its folder, is read (what *Checks ▸ What the names told* writes).
 Its `"units"` (`{"MotorSpeed": "rpm"}`) gives a signal's unit when its name has none (or a wrong one), `"roles"`
 (`{"SIM": "truth"}`) a found object's class (truth, navigation, receiver, other), `"objects"` (`[{"name": "Truck", "lat":
-"gps_lat", "lon": "gps_lon", "alt": "gps_alt"}]`) an object the names do not tell, and `"setAside"` the findings that
+"gps_lat", "lon": "gps_lon", "alt": "gps_alt"}]`) an object the names do not tell, `"reference"` (`"gps"`) what the
+navigation is compared with instead of the usual choice, and `"setAside"` the findings that
 are not a problem (*Not a problem here* / *Never for this signal*).
 
 `--thresholds FILE` names one file for every recording of the call - the way to get the same verdict on a build
