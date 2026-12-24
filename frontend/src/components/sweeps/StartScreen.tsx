@@ -2,7 +2,7 @@
    where it is asked for; the answer takes the whole card), *I have results* (one or several files in one dialog), *Go on /
    from a template* - and one quiet line of examples. SweepsArea.tsx's welcome holds it. */
 import { useEffect, useRef, useState } from "react";
-import { api } from "../../api";
+import { api, type RecentItem } from "../../api";
 import { useApp, type MenuItem } from "../../store";
 import { useT } from "../../i18n";
 import { Icon } from "../../icons";
@@ -11,7 +11,7 @@ import { sweepApi } from "../../sweeps/api";
 import { helpApi } from "../../sweeps/helpApi";
 import { lastStudies, useSweeps } from "../../sweeps/state";
 import { notify, notifyError } from "../../sweeps/notify";
-import { openResults, openStudy } from "../../sweeps/fileMenu";
+import { openResults, openStudy, openStudyPath, STUDY_EXT } from "../../sweeps/fileMenu";
 import { reopenLastStudies } from "../../sweeps/reopen";
 import { startFromSetup } from "../../sweeps/setups";
 import { startFromNothing } from "../../sweeps/studyStore";
@@ -32,8 +32,10 @@ export default function StartScreen({ leave, fromMenu }: { leave: () => void; fr
   const [folderEx, setFolderEx] = useState<Parameters<typeof openExample>[0] | null>(null);
   const [cases, setCases] = useState(false);          // SX8: the guided examples' panel under the three ways
   const [last, setLast] = useState<string[]>([]);
+  const [recent, setRecent] = useState<RecentItem[]>([]);     // V9: the studies opened or saved lately
   const busy = useSweeps((s) => s.busy), restoring = useSweeps((s) => s.restoring);
   useEffect(() => { void lastStudies().then(setLast); }, []);
+  useEffect(() => { api.recent().then((r) => setRecent(r.items.filter((x) => x.kind === "study" && x.exists).slice(0, 5))).catch(() => {}); }, []);
   useEffect(() => {
     api.examples().then((xs) => {
       setFolderEx(xs.find((e) => e.id === "folderOfFlights") ?? null);
@@ -89,6 +91,7 @@ export default function StartScreen({ leave, fromMenu }: { leave: () => void; fr
     }).catch(notifyError);
   };
   const saved = () => { leave(); void openStudy(t("swOpenStudy")).then((m) => m && notify(m, "error")); };
+  const openRecent = (p: string) => { leave(); if (p.toLowerCase().endsWith(STUDY_EXT)) void openStudyPath(p).catch(notifyError); else requestStudy(p); };
   const hasLast = last.length > 0 && !restoring, reading = !!text.trim();
   // (the study made is shown by its own part: the welcome is left by it)
   if (build) return <StartBuild onDone={() => {}} onBack={() => setBuild(false)} />;
@@ -128,7 +131,9 @@ export default function StartScreen({ leave, fromMenu }: { leave: () => void; fr
               <button className="btn primary sw-start last-work-open" disabled={busy} title={last.join("\n")}
                 onClick={() => { setLast([]); leave(); void reopenLastStudies(); }}><Icon.Open /> {t("swLastOpen")}</button>
             ) : <button className="btn primary sw-start sw-open-saved" disabled={busy} onClick={saved}><Icon.Open /> {t("swOpenStudy")}…</button>}
-            <p className="hint sw-last-names">{hasLast ? `${last.slice(0, 3).join(", ")}${last.length > 3 ? ", …" : ""}` : t("wlNoLast")}</p>
+            {(hasLast || !recent.length) && <p className="hint sw-last-names">{hasLast ? `${last.slice(0, 3).join(", ")}${last.length > 3 ? ", …" : ""}` : t("wlNoLast")}</p>}
+            {recent.length > 0 && <ul className="ss-recent" aria-label={t("ssRecent")}>{recent.map((x) => <li key={x.path}>
+              <button className="linklike" disabled={busy} title={x.path} onClick={() => openRecent(x.path)}><bdi>{x.name.replace(/\.(svstudy\.json|svsweep)$/i, "")}</bdi></button> <span className="hint" dir="ltr">{x.folder.split(/[\\/]/).pop()}</span></li>)}</ul>}
             <div className="ss-links">
               <button className="linklike sw-from-template" disabled={busy} aria-haspopup="menu" onClick={templates}>{t("ssFromTemplate")} ▾</button>
               {hasLast && <button className="linklike sw-open-saved" disabled={busy} onClick={saved}>{t("swOpenStudy")}…</button>}

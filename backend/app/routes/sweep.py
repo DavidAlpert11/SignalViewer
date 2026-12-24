@@ -15,6 +15,7 @@ import pandas as pd
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from app import prefs
 from app.common import atomic_write, b64, fail
 from app.filecheck import SUPPORTED_EXTS
 from app.routes.fs import EXAMPLES
@@ -843,6 +844,8 @@ def sweep_save_text(req: TextReq):
         atomic_write(path, req.text or "")        # O3: a study saved again is replaced whole or not at all
     except OSError as e:
         fail(400, f"Could not write {path}: {e}")
+    if path.lower().endswith(".svsweep"):
+        prefs.add_recent_study(path)
     return {"path": path}
 
 
@@ -851,7 +854,10 @@ def sweep_load_text(req: TextReq):
     path = os.path.abspath(os.path.expanduser(req.path))
     try:
         with open(path, encoding="utf-8") as f:
-            return {"path": path, "text": f.read()}
+            text = f.read()
+        if path.lower().endswith(".svsweep"):
+            prefs.add_recent_study(path)
+        return {"path": path, "text": text}
     except OSError as e:
         fail(400, f"Could not read {path}: {e}")
 

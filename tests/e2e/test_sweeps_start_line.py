@@ -317,3 +317,14 @@ def test_an_assumption_on_the_first_screen_and_where_one_was_after_a_reload(pg):
     page.locator(".sw-go-on", has_text="Go on with").click()
     page.wait_for_selector(".sw-flow[data-flow=next]", timeout=20000)
     page.context.close()
+
+
+def test_a_study_saved_before_is_on_the_first_screen(pg, tmp_path):
+    """V9: the start page listed nothing though a study had been saved."""
+    f = tmp_path / "wing.svstudy.json"
+    f.write_text(json.dumps({"version": 1, "name": "wing", "shared": [{"name": "Kp"}], "search": {"params": {"Kp": {"values": [1, 2]}}},
+                             "tables": [{"id": "T1", "paths": ["a.csv"], "constraints": [], "objective": {"expr": "miss", "sense": "min"}}]}))
+    pg.request.post(pg.env["url"] + "/api/sweeps/study/open", data={"study_path": str(f)})
+    _to_sweeps(pg)
+    pg.locator(".ss-recent button", has_text="wing").first.click()
+    pg.wait_for_function(f"{STUDY}.path.endsWith('wing.svstudy.json')")

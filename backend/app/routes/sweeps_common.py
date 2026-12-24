@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from app import prefs
 from app.common import fail
 from svcore import study as studies
 from svcore import launcher, loop, next_sets, ready_tables, run_pool, study_templates, sweeps_common
@@ -131,6 +132,8 @@ def save_study(req: SaveReq):
             fail(400, "prefer: mine or theirs.")
         out = studies.save_edits(path, req.study, req.base, req.prefer)
         written = study_templates.write_companions(req.template, os.path.dirname(out["path"])) if req.template and out["saved"] else []
+        if out["saved"]:
+            prefs.add_recent_study(out["path"])
         return {**out, "written": written, "stamp": studies.stamp(out["path"])}
     except study_templates.TemplateError as e:
         fail(400, str(e))
@@ -141,7 +144,6 @@ def save_study(req: SaveReq):
 # ------------------------------------------------------------------ EV7: study templates
 
 def _study_templates_dir() -> str:
-    from app import prefs
     return os.path.join(prefs.APP_DIR, "study_templates")
 
 
@@ -153,7 +155,6 @@ def _example_studies() -> List[str]:
 @router.get("/api/sweeps/study/templates")
 def study_template_list():
     """The study templates: the examples' studies that run from the app, the lab's (RC2), then the user's own."""
-    from app import prefs
     return {"templates": study_templates.listing(_study_templates_dir(), _example_studies(), prefs.lab_sub("study_templates")),
             "folder": _study_templates_dir()}
 
@@ -210,7 +211,6 @@ COLUMNS_MAX = 2_000_000
 
 def _user_dir(kind: str) -> str:
     """The folder of the user's own templates of one kind, in the app's folder (~/.signalviewer/<kind>)."""
-    from app import prefs
     return os.path.join(prefs.APP_DIR, kind)
 
 
@@ -401,6 +401,8 @@ def open_study(req: StudyReq):
         loop.settle(req.study_path)            # (writes the study: before its stamp is taken)
     stamp = studies.stamp(req.study_path) if req.study_path else ""       # before it is read: a write in between is seen
     s = study_of(req)
+    if req.study_path and s.path:
+        prefs.add_recent_study(s.path)
     return {"path": s.path, "study": studies.to_dict(s), "stamp": stamp}
 
 

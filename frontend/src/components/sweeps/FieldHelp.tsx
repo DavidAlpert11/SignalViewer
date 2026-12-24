@@ -1,15 +1,15 @@
 /* I1 (owner, 2026-12-23: "maybe there should be places of help that say what to write?"): the help beside a field, without
    leaving the screen - what goes here in one sentence, an example made of the study's own columns and program, the common
    mistake, *Put it in* (one Undo: the caller's edit). And ReadLine: what was understood, asked or wrong, with its fix. */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../i18n";
 import { helpApi, type Check, type FieldHelpAnswer, type ReadValues, type Said } from "../../sweeps/helpApi";
 import { fixButtons, helpText, readText, saidText, stepLabel, type Area } from "../../sweeps/helpText";
 import { useStudyPanel } from "../../sweeps/studyStore";
 
-/** The "?" of a field. field: one of svcore/field_help.py WORDS; column: whose field it is; onPut: writes the example. */
-export function FieldHelp({ field, column, onPut }: { field: string; column?: string; onPut?: (put: string) => void }) {
+/** The "?" of a field. field: one of svcore/field_help.py WORDS; column: whose field it is; onPut: writes the example; more: what else is said there. */
+export function FieldHelp({ field, column, more, onPut }: { field: string; column?: string; more?: ReactNode; onPut?: (put: string) => void }) {
   const t = useT();
   const [at, setAt] = useState<DOMRect | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -18,12 +18,12 @@ export function FieldHelp({ field, column, onPut }: { field: string; column?: st
       <button ref={btn} type="button" className={`fh-open${at ? " on" : ""}`} data-help={field} aria-label={`${t("hxOpen")} ${column ?? ""}`.trim()} title={t("hxOpen")} aria-expanded={!!at}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); setAt(at ? null : e.currentTarget.getBoundingClientRect()); }}>?</button>
-      {at && <HelpBox field={field} column={column ?? ""} at={at} of={btn} onPut={onPut} onClose={() => setAt(null)} />}
+      {at && <HelpBox field={field} column={column ?? ""} more={more} at={at} of={btn} onPut={onPut} onClose={() => setAt(null)} />}
     </>
   );
 }
 
-function HelpBox({ field, column, at, of, onPut, onClose }: { field: string; column: string; at: DOMRect; of: React.RefObject<HTMLButtonElement | null>; onPut?: (put: string) => void; onClose: () => void }) {
+function HelpBox({ field, column, more, at, of, onPut, onClose }: { field: string; column: string; more?: ReactNode; at: DOMRect; of: React.RefObject<HTMLButtonElement | null>; onPut?: (put: string) => void; onClose: () => void }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
   const [a, setA] = useState<FieldHelpAnswer | null>(null);
@@ -53,6 +53,7 @@ function HelpBox({ field, column, at, of, onPut, onClose }: { field: string; col
         <p className="fh-example"><span className="hint">{t("hxExample")}</span> <code dir="auto">{said.example}</code>
           {onPut && a.put !== null && <button type="button" className="btn outline sm fh-put" onClick={() => { onPut(String(a.put)); onClose(); }}>{t("hxPut")}</button>}</p>
         <p className="hint fh-mistake">{t("hxMistake")}: {said.mistake}</p>
+        {more}
       </>}
     </div>, document.body);
 }

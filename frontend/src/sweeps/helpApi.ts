@@ -41,6 +41,8 @@ export const helpApi = {
   readValues: (text: string, words = false) => call<ReadValues>("/api/sweeps/read-values", { text, words }),
   readCommand: (r: { text: string; folder?: string; corrections?: Correction[]; answers?: Record<string, { role?: string; values?: string; assumed?: string }>; study?: Study; name?: string }) =>
     call<ReadCommand>("/api/sweeps/read-command", r),
+  /** `../model/config.xml:record 1` pasted into a name's field, read by the same reader; null: a plain name */
+  readOneValue: (text: string) => call<{ one: { name: string; file: string; value: string | null } | null }>("/api/sweeps/read-one-value", { text }),
   buildCommand: (r: { program: string; names: { name: string; role?: string; values?: string; assumed?: string }[]; folder?: string; style?: "pairs" | "flags" }) =>
     call<{ study: Study; command: string[]; command_text: string; refused?: Said }>("/api/sweeps/read-command", r),
   check: (study: Study, study_path?: string) => call<Checked>("/api/sweeps/check", { study, study_path }),

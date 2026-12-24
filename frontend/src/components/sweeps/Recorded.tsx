@@ -4,8 +4,9 @@ import { useState } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { pickPath, useApp } from "../../store";
 import { setSaid, val, type SetValues } from "../../sweeps/conclusion";
+import { helpApi } from "../../sweeps/helpApi";
 import { notify, notifyError } from "../../sweeps/notify";
-import { fileOf, openRecorded, recordApi, recordHow, recordRuns, recordingsOf, setRecordHow, sizeText, useRecordings, whyText, type RecordHow, type Recorded } from "../../sweeps/record";
+import { fileOf, isRecording, listed, openRecorded, recordApi, recordHow, recordRuns, setRecordHow, sizeText, triedOf, useRecordings, whyText, type RecordHow, type Recorded } from "../../sweeps/record";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import type { Study } from "../../sweeps/state";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
@@ -31,15 +32,25 @@ export function RecordSetup({ study }: { study: Study }) {
   const [busy, setBusy] = useState(false);
   const combos = study.answer?.counts.combos ?? 1, n = waiting ? waiting.sets.length * (waiting.many === "all" ? combos : 1) : 0;
   const ready = by === "name" ? !!name.trim() : !!words.trim();
+  /** V2: `../model/config.xml:record 1` in the name's field, as the program's line has it: split into the three fields. */
+  const readName = async () => {
+    const is = { name: name.trim(), value: value.trim(), file: file.trim() };
+    const one = /[:=\s]/.test(is.name) ? (await helpApi.readOneValue(is.name)).one : null;
+    if (!one) return is;
+    const got = { name: one.name, value: one.value ?? is.value, file: one.file || is.file };
+    setName(got.name); setValue(got.value); setFile(got.file);
+    return got;
+  };
   const save = async () => {
-    const v = value.trim(), how: RecordHow = { ...(by === "name" ? { name: name.trim(), value: v !== "" && Number.isFinite(Number(v)) ? Number(v) : v, ...(file.trim() ? { file: file.trim() } : {}) } : { words: splitCommand(words) }),
+    const said = by === "name" ? await readName() : null, v = said?.value ?? "";
+    const how: RecordHow = { ...(said ? { name: said.name, value: v !== "" && Number.isFinite(Number(v)) ? Number(v) : v, ...(said.file ? { file: said.file } : {}) } : { words: splitCommand(words) }),
       ...(other && folder.trim() ? { folder: folder.trim() } : {}), ...(other && pattern.trim() ? { pattern: pattern.trim() } : {}) };
     setRecordHow(how);
-    if (!waiting) { setScreen(study.tableId, { panel: recordingsOf(useStudyPanel.getState().study).length ? "recordings" : "picture" }); return; }
+    if (!waiting) { setScreen(study.tableId, { panel: triedOf(useStudyPanel.getState().study).length ? "recordings" : "picture" }); return; }
     setBusy(true);
     try { await recordRuns(t, study, waiting.sets, waiting.many, () => saveStudyDialog(t)); } catch (e) { notifyError(e); } finally { setBusy(false); }
   };
-  const field = (label: string, v: string, set: (x: string) => void, cls: string, say?: ExampleProps["say"], text?: string, title?: string) => <label className="rd-field" title={title}><span>{label}</span><input className={`input mono ${cls}`} dir="ltr" value={v} aria-label={label} onChange={(e) => set(e.target.value)} />{say && <Example say={say} text={text} />}</label>;
+  const field = (label: string, v: string, set: (x: string) => void, cls: string, say?: ExampleProps["say"], text?: string, title?: string) => <label className="rd-field" title={title}><span>{label}</span><input className={`input mono ${cls}`} dir="ltr" value={v} aria-label={label} onChange={(e) => set(e.target.value)} onBlur={cls === "rd-name" ? () => { void readName().catch(notifyError); } : undefined} />{say && <Example say={say} text={text} />}</label>;
   return (
     <section className="fr-card rd-setup" data-testid="sw-record-setup">
       <div className="fr-bar"><h2>{t("rdHowTitle")}</h2><span className="fr-gap" /><BackToPicture study={study} /></div>
@@ -52,7 +63,7 @@ export function RecordSetup({ study }: { study: Study }) {
       <label className="rd-way"><input type="radio" name="rd-where" checked={!other} onChange={() => setOther(false)} /> {t("rdOwn")}</label>
       <label className="rd-way"><input type="radio" name="rd-where" checked={other} onChange={() => setOther(true)} /> {t("rdElse")}</label>
       {other && <div className="rd-fields">{field(t("rdFolder"), folder, setFolder, "rd-folder", "folder", "../logs")}{field(t("rdPattern"), pattern, setPattern, "rd-pattern", "recording", "flight_{{run_index}}.bin")}</div>}
-      <div className="fr-bar"><button className="btn primary rd-ok" disabled={!ready || busy} onClick={() => { void save(); }}>{waiting ? t("rdRunNow", { n: fmtInt(n, lang) }) : t("rdSave")}</button>
+      <div className="fr-bar"><button className="btn primary rd-ok" disabled={!ready || busy} onClick={() => { void save().catch(notifyError); }}>{waiting ? t("rdRunNow", { n: fmtInt(n, lang) }) : t("rdSave")}</button>
         <button className="btn outline" onClick={() => setScreen(study.tableId, { panel: "picture", record: null })}>{t("rdCancel")}</button></div>
     </section>
   );
@@ -61,9 +72,9 @@ export function RecordSetup({ study }: { study: Study }) {
 export function RecordingsList({ study }: { study: Study }) {
   const t = useT(), lang = useApp((s) => s.lang);
   const [again, setAgain] = useState(0), [off, setOff] = useState<Record<string, boolean>>({});
-  const kept = useStudyPanel((s) => recordingsOf(s.study)), got = useRecordings(true, again);
+  const kept = useStudyPanel((s) => triedOf(s.study)), got = useRecordings(true, again);
   const now = got?.now?.running ? got.now : null;
-  const list = [...(got?.recordings ?? kept), ...(now?.runs ?? []).filter((r) => r.state === "waiting" || r.state === "running")];
+  const list = listed([...(got?.recordings ?? kept), ...(now?.runs ?? []).filter((r) => r.state === "waiting" || r.state === "running")]), made = list.filter(isRecording).length;
   const can = list.filter((r) => fileOf(r)), ticked = can.filter((r) => !off[r.id]);
   const holds = [...new Set(list.flatMap((r) => Object.keys(r.scenario ?? {})))], goal = study.question.goal?.column ?? "";
   const pick = async (r: Recorded) => {
@@ -89,7 +100,7 @@ export function RecordingsList({ study }: { study: Study }) {
   };
   return (
     <section className="fr-card fr-list rd-list" data-testid="sw-recordings" data-running={now ? 1 : 0}>
-      <div className="fr-bar"><h2>{list.length === 1 ? t("rdOne") : list.length ? t("rdMany", { n: fmtInt(list.length, lang) }) : t("rdNone")}</h2>
+      <div className="fr-bar"><h2>{made === 1 ? t("rdOne") : made ? t("rdMany", { n: fmtInt(made, lang) }) : t("rdNone")}</h2>
         {now && <><span role="status">{t("rdRunning", { done: now.done + now.failed, count: now.count })}</span><button className="btn outline sm" onClick={() => { void recordApi.stop().catch(notifyError); }}>{t("rdStop")}</button></>}
         {!now && got?.now?.error && <span className="sw-error">{got.now.error}</span>}
         {ticked.length > 1 && <button className="btn primary sw-main-act rd-together" onClick={() => openRecorded(ticked)}>{t("rdOpenN", { n: fmtInt(ticked.length, lang) })}</button>}

@@ -796,7 +796,7 @@ input's values as you say them (`20 to 100 step 20`, `1500, 2000`) and say what 
 - **Stays 40** - the same in every run.
 
 If the program is not found, *Choose the folder…* is there: the folder you type the line in. No line at hand? *Build it
-with me*: the program, then a name on each line, and the command is written as you fill it. *Continue to the columns*
+with me*: the program, then a name on each line, and the command is written as you fill it. *Continue: Columns and goal*
 goes on.
 
 ### The steps

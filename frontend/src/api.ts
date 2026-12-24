@@ -323,7 +323,7 @@ export interface FsPlaces {
   drives: string[];
 }
 
-export interface RecentItem { path: string; kind: "file" | "session"; time: number; name: string; folder: string; exists: boolean }
+export interface RecentItem { path: string; kind: "file" | "session" | "study"; time: number; name: string; folder: string; exists: boolean }
 export interface FsEntry { name: string; path: string; dir: boolean; size?: number | null; mtime?: number }
 
 /* Templates (version 2): a set of tabs whose signals are stored by NAME, each from a file SLOT;

@@ -50,6 +50,8 @@
 - **Sweeps, Results:** when the lowest is sensitive and another place is solid, both are told, with what the solid one costs. The page for the boss shows every limit with the chosen one's value and why ★ was not taken.
 - **Sweeps, ready tables where each combination was measured at one condition:** "holds" is the same on every screen, in every file, in the report and on the command line. Any combination can be chosen, the best ten (or ten of each scenario) exported as CSV or Excel, and the list kept to one scenario.
 
+- **Sweeps:** the first screen lists the studies you opened or saved lately. A recording's setting can be pasted as your program's line has it (`../model/config.xml:record 1`); the recordings list follows new runs by itself, a failed run is not counted as a recording, and an opened flight's name says its scenario. The "?" at *Results* on the Run screen says what `next`, `stat` and `loop_progress.json` are.
+
 ### Fixed
 
 - **Sweeps: a sentence under ★ could be about another combination** ("over the limit if payload is 120" when ★ holds there). What is said of a combination is its own, by the server.
