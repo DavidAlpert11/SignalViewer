@@ -127,6 +127,17 @@ describe("the Goal step writes the study (C3)", () => {
   });
 });
 
+describe("a second goal taken back (U3)", () => {
+  it("the study's one goal is the table's one goal - a second is kept only where the study has no words for it", () => {
+    const two = upgradeQuestion({ ...emptyQuestion(), goals: [{ name: "1", combine: "and", conditions: [], optimize: [{ column: "energy", direction: "min", weight: 1 }, { column: "settling", direction: "min", weight: 1 }] }] });
+    const one = { objective: { expr: "energy", sense: "min" as const }, constraints: [], aggregate: "worst" as const, drop: {} };
+    expect(studyToGoal(one, two).question.objectives).toEqual([]);
+    expect(studyToGoal(one, two).question.goal).toEqual({ column: "energy", direction: "min" });
+    const own = upgradeQuestion({ ...emptyQuestion(), goals: [{ name: "1", combine: "and", conditions: [], optimize: [{ column: "energy", direction: "min", weight: 1 }, { column: "settling time", direction: "min", weight: 1 }] }] });
+    expect(studyToGoal(one, own).question.objectives.map((o) => o.column)).toEqual(["energy", "settling time"]);
+  });
+});
+
 describe("MC (C6): the Monte Carlo seed both ways", () => {
   it("stays the seed - an \"ignore\" would keep only the first of each set's samples", () => {
     const area: Record<string, AreaRole> = { Kp: "param", wind: "hold", seed: "mc_seed", y: "output", run: "id" };
