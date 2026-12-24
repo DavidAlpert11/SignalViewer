@@ -415,7 +415,7 @@ def test_new_column_in_the_cleaning_step(pg):
     _fresh(pg)
     _step(pg, "roles")
     part(pg, "new").locator(".btn", has_text="Add").click()                        # the form opens only on + Add
-    pg.locator(".sw-seg button", has_text="per parameter set").click()
+    pg.locator(".sw-seg button", has_text="per combination").click()
     pg.locator(".sw-derived-editor input").first.fill("energy_strong_max")
     pg.select_option(".sw-derived-editor select[aria-label='Operation']", "max")
     pg.select_option(".sw-derived-editor select[aria-label='Of the column']", "energy_wh")
@@ -594,8 +594,10 @@ def test_take_out_a_merged_table_delete_a_goal_and_column_groups(pg):
     pg.locator(".tp-details-btn").click()                                        # each table by itself: the strip's Details
     pg.locator(".sw-table-item").nth(2).locator("button[aria-label^='Remove']").click()   # the merged table out again
     pg.locator(".dialog .btn.primary").click()                                   # it cannot be read again: asked first
-    pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 2")
     pg.wait_for_function("document.querySelector('footer.status').innerText.includes('810 runs')")   # back on the first table
+    if pg.locator(".tp-details").count() == 0:
+        pg.locator(".tp-details-btn").click()
+    pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 2")
     pg.locator(".sw-table-item .sw-table-name").first.click()
     # the runs' table: only the outputs
     _tab(pg, "runs")
@@ -1085,14 +1087,14 @@ def test_next_runs_numbers_add_up(pg):
     _tab(pg, "next")
     side = pg.locator(".sw-next-side")
     side.locator("input[type='number']").fill("80")
-    assert "up to 80 sets × 18 combinations each = up to 1,440 runs" in side.inner_text()
+    assert "up to 80 combinations × 18 scenarios each = up to 1,440 runs" in side.inner_text()
     side.locator(".btn", has_text="Suggest").click()
     pg.wait_for_selector(".sw-next .sw-table tbody tr")
     taken = sum(int(n) for n in re.findall(r"taken (\d+)", side.inner_text()))
     n = pg.locator(".sw-next .sw-table tbody tr").count()
     assert taken == n
     main = pg.locator(".sw-next-main").inner_text()
-    assert f"{n} sets × 18 combinations = {n * 18:,} runs" in main
+    assert f"{n} combinations × 18 scenarios = {n * 18:,} runs" in main
     if n < 80:
         assert f"the kinds ticked found only {n}" in main
     side.locator("input[type='number']").fill("2")
@@ -1131,7 +1133,7 @@ def test_next_runs_compact_and_formats(pg):
     n = pg.locator(".sw-next .sw-table tbody tr").count()
     # the sets alone, as JSON
     pg.locator(".sw-next-main .btn", has_text="Export the next runs").click()
-    pg.locator(".menu.ctx button", has_text="sets alone").hover()
+    pg.locator(".menu.ctx button", has_text="combinations alone").hover()
     pg.locator(".menu.ctx button", has_text="JSON").click()
     save_as(pg, "next_sets.json")
     pg.wait_for_selector(".toast:has-text('next_sets.json')")
@@ -1229,7 +1231,7 @@ def test_four_steps_five_tabs_and_the_goal_as_one_table(pg):
     _step(pg, "goals")
     # review C1: no limit yet - not "45 of 45 hold" but every set shown, none judged
     pg.wait_for_selector(".sw-goal-count .sw-no-goal")
-    assert "none judged" in pg.locator(".sw-goal-count").inner_text() and _holding(pg) == 45
+    assert "No limit is set" in pg.locator(".sw-goal-count").inner_text() and _holding(pg) == 45
     _condition(pg, "kp_roll", "<=", 0.2)                          # a parameter: 3 of its 5 values
     pg.wait_for_function("document.querySelector('.sw-answer-n').innerText.startsWith('27 ')")
     _condition(pg, "roll_error_deg", "<=", 4)

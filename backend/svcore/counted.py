@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import glob
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
@@ -41,6 +41,22 @@ MANY = 6                                                # M1: more rounds than t
 def is_kept(df: pd.DataFrame) -> bool:
     """The columns the app keeps a study's runs with. A user's own `round` column alone says nothing."""
     return "run_id" in df.columns and "round" in df.columns
+
+
+def has_rounds(df: pd.DataFrame, roles: Dict[str, str]) -> bool:
+    """A table alone whose `round` is whole numbers, several rows each, and nothing the question asks about: its rounds can be
+    ticked. What a round is there is the user's - three repeats, maybe - so none of them replaces another."""
+    if "round" not in df.columns or roles.get("round") in ("param", "hold", "output", "option", "mc_seed"):
+        return False
+    v = pd.to_numeric(df["round"], errors="coerce").to_numpy(dtype=float)
+    return bool(len(v)) and bool(np.isfinite(v).all()) and bool((v >= 0).all() and (v == np.floor(v)).all()) and len(np.unique(v)) < len(v)
+
+
+def _run_ids(raw: pd.DataFrame, c: "Counting") -> Optional[pd.Series]:
+    """Each row's run; a table alone that does not name them: a row is a run."""
+    if "run_id" in raw.columns:
+        return raw["run_id"]
+    return pd.Series(raw.index.astype(str), index=raw.index) if c.runs is None else None
 
 
 def own_columns(columns: Sequence[Any]) -> List[str]:
@@ -115,6 +131,8 @@ class Counting:
     doubles: Dict[str, Any] = field(default_factory=dict)             # ... and what to do with one that is in two of them
     programs: Dict[int, Dict[str, Any]] = field(default_factory=dict)      # which program each round ran (launcher.program_identity)
     asked: List[Dict[str, Any]] = field(default_factory=list)              # rule V: the scenario combinations asked of every set now
+    found: bool = False                                 # W10: read from a study's own file; else the table's columns are all there is
+    newest: bool = True                                 # a set run again counts by its newest round (a table alone with no run_id: every row does)
     version: str = ""                                   # what this was read from (an answer's key)
 
     @property
@@ -122,7 +140,7 @@ class Counting:
         return self.not_counted | self.left_out
 
     def __str__(self) -> str:                           # how a question that carries it is told from another
-        return f"{self.version}|{sorted(self.not_counted)}|{sorted(self.left_out)}|{sorted(self.gone_on_without)}|{self.fill}|{self.only}|{self.assumed}" \
+        return f"{self.version}|{self.found}|{self.newest}|{sorted(self.not_counted)}|{sorted(self.left_out)}|{sorted(self.gone_on_without)}|{self.fill}|{self.only}|{self.assumed}" \
                f"|{sorted(self.tables_not_counted)}|{[(r.id, r.entry, r.rows, r.missing, r.changed) for r in self.ready]}|{self.doubles}"
 
 
@@ -150,7 +168,7 @@ def of_study(s: studies.Study, t: studies.TableSpec, own_names: bool = False) ->
     start = s.start_plan()
     declared = [c for v in (start.scenarios if start else {}).values() for c in v]
     return Counting(
-        sent=list(sent), per_run=mc.per_run if mc is not None else None, not_counted=round_choice(s, "not_counted"),
+        found=True, sent=list(sent), per_run=mc.per_run if mc is not None else None, not_counted=round_choice(s, "not_counted"),
         left_out=round_choice(s, "left_out"), gone_on_without=round_choice(s, "gone_on_without"),
         runs=runs if s.history else None, fill={name(c): v for c, v in table_fill(t).items()},
         only={name(c): v for c, v in table_only(t).items()}, twins=dict(t.rename) if own_names else {},
@@ -258,7 +276,7 @@ def of_table(path: str, study: Any = None) -> Optional[Counting]:
                 c = of_study(s, t, own_names=True)
                 c.version = f"{spath}|{t.id}|{stamp}|{_ended(s, s.history[-1])}"
             elif t is not None and plans_runs(s):        # its runs are made outside the app: one that lacks a scenario is missing
-                c = Counting(version=f"{spath}|{t.id}|{stamp}")
+                c = Counting(found=True, version=f"{spath}|{t.id}|{stamp}")
         except Exception:           # noqa: BLE001 - a study that no longer opens: the table's own columns say what they can
             c = None
     if not said:
@@ -269,7 +287,6 @@ def of_table(path: str, study: Any = None) -> Optional[Counting]:
 def as_named(c: Counting, columns: Sequence[Any]) -> Counting:
     """The counting by the names this table has: the final table names a renamed column as the study does (rule K), a
     round's own file - and a final table of before - as the program does."""
-    from dataclasses import replace
     have = set(map(str, columns))
     to = {own: common for own, common in c.twins.items() if common in have and own not in have}
     if not to:
@@ -279,7 +296,6 @@ def as_named(c: Counting, columns: Sequence[Any]) -> Counting:
 
 
 def with_choices(c: Counting, said: Dict[str, Any]) -> Counting:
-    from dataclasses import replace
     back = {common: own for own, common in c.twins.items()}
     new: Dict[str, Any] = {k: as_rounds(said[k]) for k in ("not_counted", "left_out", "gone_on_without") if k in said}
     if isinstance(said.get("assumed"), dict):
@@ -296,12 +312,17 @@ def with_choices(c: Counting, said: Dict[str, Any]) -> Counting:
 
 def of_question(table: pd.DataFrame, q: Dict[str, Any]) -> Optional[Counting]:
     """How a question's table counts: as the route found it (`counting`, of_table), else by its kept columns alone with
-    what the question says of its rounds (`study`); None: a plain table, left as it is."""
+    what the question says of its rounds (`study`) - its rounds can be ticked, and it is judged as a ready table (W10); None:
+    a plain table, left as it is."""
     c = q.get("counting")
-    if isinstance(c, Counting):
+    if isinstance(c, Counting) and c.found:
         return as_named(c, table.columns)
+    kept = is_kept(table)
+    if not kept and not has_rounds(table, q.get("roles") or {}):
+        return None
     said = q.get("study")
-    return with_choices(Counting(), said if isinstance(said, dict) else {}) if is_kept(table) else None
+    c = c if isinstance(c, Counting) else with_choices(Counting(), said if isinstance(said, dict) else {})
+    return as_named(replace(c, newest=kept), table.columns)
 
 
 def as_meant_now(df: pd.DataFrame, c: Counting) -> pd.DataFrame:
@@ -403,7 +424,7 @@ def counted_rows(df: pd.DataFrame, sets: Sequence[str], scenarios: Sequence[str]
     (of_runs). sets / scenarios: the columns that name a set and what it must hold across."""
     st = states(df)
     none = np.where(np.isin(st.astype(str), NO_RESULT), st, "")
-    if not len(df):
+    if not len(df) or not c.newest:
         return Rows(df, none)
     rounds = round_numbers(df)
     cols = [x for x in dict.fromkeys([*c.sent, *sets, *scenarios]) if x in df.columns and x != seed]
@@ -503,8 +524,9 @@ def run_counts(raw: pd.DataFrame, c: Counting) -> Dict[int, Dict[str, int]]:
     table (a run whose rows are far or unmatched is not back); with no study, the table's rows by their run."""
     st, rn = states(raw), round_numbers(raw)
     seen: Dict[Tuple[int, str], str] = {}
-    if "run_id" in raw.columns:
-        rid = raw["run_id"].astype(object).where(raw["run_id"].notna(), "").astype(str).to_numpy()
+    ids = _run_ids(raw, c)
+    if ids is not None:
+        rid = ids.astype(object).where(ids.notna(), "").astype(str).to_numpy()
         order = {"done": 0, "failed": 1, "not_run": 2}
         for s, r, i in pd.DataFrame({"s": st, "r": rn, "i": rid}).drop_duplicates().itertuples(index=False, name=None):
             if not i or r < 0:
@@ -553,8 +575,9 @@ def _cuts(parts: Sequence[Part], back: int) -> Tuple[int, List[Dict[str, Any]]]:
             else:
                 inside += int(k)
         ours = done & (rn >= 0) & ~np.isin(rn, sorted(c.skipped))
-        if "run_id" in raw.columns:
-            d = pd.DataFrame({"r": rn[ours], "i": raw["run_id"].astype(str).to_numpy()[ours], "w": why[ours].astype(str)})
+        ids = _run_ids(raw, c)
+        if ids is not None:
+            d = pd.DataFrame({"r": rn[ours], "i": ids.astype(str).to_numpy()[ours], "w": why[ours].astype(str)})
             if c.runs is not None:
                 d = d.merge(pd.DataFrame({"r": [x.round for x in c.runs], "i": [str(x.run_id) for x in c.runs]}).drop_duplicates(), on=["r", "i"])
             d["k"] = d["w"].map({"": -1, **{x: j for j, x in enumerate(CUTS)}}).fillna(len(CUTS) - 1)      # a run is in while a row of it is
@@ -749,7 +772,7 @@ def _said_warnings(answer: Dict[str, Any], at: Any, rounds: Any) -> List[str]:
         if c in ("file_changed", "file_gone", "file"):
             out.append(w["text"] + " It is not counted.")
         elif c == "runs_missing":
-            out.append(f"{w['sent'] - w['back']} of the {w['sent']} runs of {rounds(w['rounds'])} are missing: the best is not final.")
+            out.append(f"{w['sent'] - w['back']} of the {w['sent']} runs of {rounds(w['rounds'])} did not come back: the best is not final.")
         elif c == "so_far":
             out.append(f"So far: {w['back']} of {w['sent']} runs came back, {w['waiting']} are still to come.")
         elif c == "round_not_matched":

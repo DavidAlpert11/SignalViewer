@@ -42,7 +42,6 @@ def _open(pg, folder):
     pg.locator(".dialog .fs-row", has_text="strip.svstudy.json").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function("(p) => window.__svStudy.state().study && window.__svStudy.state().path.includes(p)", arg=folder.name)
     pg.locator(".sw-step-btn[data-flow=results]").click()
-    pg.locator(".sw-open-whole").click()
     _checked(pg)                                                                 # T2.7: a closed line while all is counted and back
     pg.wait_for_selector(".tp-strip[data-kind=study]")
     _said(pg)
@@ -209,6 +208,41 @@ def test_ready_tables_join_at_once_and_the_best_goes_out(pg, tmp_path):
     assert "Computed on design_A and design_B." in "".join(c for c in page.locator("body").inner_text() if c not in "\u2066\u2067\u2068\u2069")
 
 
+def test_the_program_changed_is_said_whole_and_details_are_over_the_page(pg, tmp_path):
+    """G15, G14: with three rounds the words and the button of *The program changed* are whole at 1440 in both languages; Details
+    move nothing under them, and a press beside them or Escape closes them."""
+    folder = tmp_path / "programs"; folder.mkdir()
+    _study(folder, 3)
+    d = json.loads((folder / "strip.svstudy.json").read_text())
+    for r in d["history"]:
+        r["program"] = {"name": "sim.py", "size": 10, "sha256": ("a" if r["round"] < 3 else "b") * 64}
+    (folder / "strip.svstudy.json").write_text(json.dumps(d))
+    pg.set_viewport_size({"width": 1440, "height": 900})
+    _open(pg, folder)
+    whole = "() => { const w = document.querySelector('.tp-chips .tp-warn'), x = w.querySelector('.tp-warn-text'), b = w.querySelector('.tp-program-out').getBoundingClientRect(), f = document.querySelector('.fr-head').getBoundingClientRect(); return x.scrollWidth <= x.clientWidth + 1 && b.left >= f.left && b.right <= f.right + 1; }"
+    for lang in ("he", "en"):
+        pg.evaluate("(lang) => window.__sv.setState({ lang })", lang)
+        pg.wait_for_function("(d) => document.documentElement.dir === d", arg="rtl" if lang == "he" else "ltr")
+        pg.wait_for_selector(".tp-chips .tp-program-out")
+        assert pg.evaluate(whole), lang
+    top = "() => document.querySelector('.fr-answer').getBoundingClientRect().top"
+    was = pg.evaluate(top)
+    pg.locator(".tp-details-btn").click()
+    pg.wait_for_selector(".tp-details")
+    assert pg.evaluate(top) == was
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector(".tp-details", state="detached")
+    pg.locator(".tp-details-btn").click()
+    pg.locator(".ck-line").click()
+    pg.wait_for_selector(".tp-details", state="detached")
+    # G4: the page for the boss says it too
+    pg.locator("[data-act=export]").click()
+    pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
+    pg.wait_for_selector(".tp-boss-page[data-busy='0']")
+    assert "The program changed between round 2 and round 3" in "".join(c for c in pg.locator(".tp-boss-frame").get_attribute("srcdoc") if c not in "\u2066\u2067\u2068\u2069")
+    pg.keyboard.press("Escape")
+
+
 def test_a_table_alone_with_rounds_and_a_filter_on_them(pg, tmp_path):
     """G7: no study is open, its rounds are ticked all the same. G6: `round == 3` - only 3 is ticked, a tick changes the condition."""
     (tmp_path / "with_rounds.csv").write_text("round,run_id,Kp,miss\n" + "".join(f"{k},r{k}{i},{i * 10 + k},{abs(i * 10 + k - 23) + k}\n" for k in (1, 2, 3) for i in range(1, 5)))
@@ -247,3 +281,42 @@ def test_a_filter_on_the_rounds_of_the_study_in_hand(pg, tmp_path):
     pg.wait_for_function(f"{COUNTED} === 'r2,r3'")
     assert pg.evaluate("window.__svSweeps.doc().question.rowFilter") == "round in (2, 3)"
     assert not pg.evaluate("window.__svStudy.state().study.not_counted")          # one thing says it, not two
+
+
+def test_a_reason_stands_only_beside_the_one_it_was_given_for(pg, tmp_path):
+    """J13: a combination of round 2 is chosen with a reason, then round 2 is unticked - the reason, *Edit* and *Undo the choice* are
+    never under another one's headline; ticked again it is all back."""
+    folder = tmp_path / "chosen"; folder.mkdir()
+    _study(folder, 3)
+    _open(pg, folder)
+    if pg.locator(".tp-go-on").count():                                          # (a run of round 3 failed)
+        pg.locator(".tp-go-on").click()
+    pg.wait_for_selector(".rv-body[data-busy='0']:not([data-state=missing])")
+    pg.locator("[data-act=all]").first.click()
+    pg.locator(".sw-sets-table tbody tr", has_text="52").first.locator("input").check()
+    pg.locator("[data-act=choose-ticked]").click()
+    pg.fill(".cho-why input", "the quiet one")
+    pg.locator(".cho-ok").click()
+    pg.wait_for_selector("[data-testid=sw-chosen]:has-text('the quiet one')")
+    top = lambda: "".join(c for c in pg.locator(".fr-say").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    assert "✓" in top() and "azimuth 52" in top()
+    pg.locator(".tp-chip[data-chip=r2] .tp-tick").click()
+    pg.wait_for_selector(".tp-chip[data-chip=r2][data-counted='0']")
+    _idle(pg)
+    pg.wait_for_selector(".rv-body[data-busy='0']")
+    if pg.locator(".fr-answer").get_attribute("data-mark") == "check":           # the headline is still the chosen one's: its reason, and the way back
+        assert "azimuth 52" in pg.locator(".fr-answer").inner_text() and "the quiet one" in top()
+        pg.locator("[data-act=edit]").click()
+        assert "is not counted" in pg.locator(".cho-way").first.inner_text() and pg.locator(".cho-ok").is_disabled()
+        pg.locator("[data-act=count-it]").wait_for()
+        pg.keyboard.press("Escape")
+        assert pg.locator(".fr .btn.primary").get_attribute("data-act") == "tick"      # ... and it is the first button
+        pg.locator("[data-act=edit]").click()
+        pg.locator("[data-act=count-it]").click()
+    else:
+        assert pg.locator("[data-testid=sw-chosen]").count() == 0 and "the quiet one" not in top() and pg.locator("[data-act=edit], [data-act=unchoose]").count() == 0
+        assert "chosen one is not among" in pg.locator(".tp-warn[data-warn=note]").inner_text()
+        pg.locator(".tp-chip[data-chip=r2] .tp-tick").click()
+    pg.wait_for_selector(".tp-chip[data-chip=r2][data-counted='1']")
+    pg.wait_for_selector("[data-testid=sw-chosen]:has-text('the quiet one')")
+    assert "azimuth 52" in pg.locator(".fr-answer").inner_text()

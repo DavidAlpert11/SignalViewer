@@ -8,6 +8,7 @@ import { goFlow } from "../../sweeps/goFlow";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../store";
 import { useT, type TFn } from "../../i18n";
+import ColourRamp from "../ColourRamp";
 import { rampCssOf, rampOf, type Cmap } from "../../sweeps/colors";
 import StyleMenu from "./StyleMenu";
 import { sweepApi, type PairMap } from "../../sweeps/api";
@@ -150,9 +151,9 @@ function MapKey({ t, m, color, goal, cmap }: { t: TFn; m: MapAnswer; color: MapC
   const byGoal = color === "goal" && r;
   return (
     <p className="hint sw-map-key">
-      <span className="sw-legend-ramp" style={{ background: rampCssOf(cmap) }} />{" "}
-      {byGoal ? t("swMapKeyGoal", { c: goal ?? "", worse: fmtValue(m.direction === "min" ? r![1] : r![0]), better: fmtValue(m.direction === "min" ? r![0] : r![1]) })
-        : t("swMapKeyShare")}
+      <ColourRamp background={rampCssOf(cmap)} lo={byGoal ? t("swMapWorse", { v: fmtValue(m.direction === "min" ? r![1] : r![0]) }) : t("swMapNone")}
+        hi={byGoal ? t("swMapBetter", { v: fmtValue(m.direction === "min" ? r![0] : r![1]) }) : t("swMapAll")} />{" "}
+      {byGoal ? t("swMapKeyGoal", { c: goal ?? "" }) : t("swMapKeyShare")}
       {m.goal ? ` · ${t("swMapKeyNumber", { c: goal ?? "" })}` : ""}
     </p>
   );

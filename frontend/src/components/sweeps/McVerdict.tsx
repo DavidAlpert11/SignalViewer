@@ -1,11 +1,11 @@
 /* Monte Carlo, beside the good places: is the best really better than the next one? */
+import { onStudy } from "../../sweeps/keptStudies";
 import { useT } from "../../i18n";
 import { fmtValue, labelOf } from "../../sweeps/scales";
-import type { Study } from "../../sweeps/state";
+import { useSweeps, type Study } from "../../sweeps/state";
 import { setColumns } from "../../sweeps/view";
 import { moreSamples, runsFromApp } from "../../sweeps/missing";
 import { mcOf } from "../../sweeps/setup";
-import { useStudyPanel } from "../../sweeps/studyStore";
 import { saveStudyDialog } from "./StudyPanel";
 
 /** MC (C7): is the best really better? The paired verdict against the runner-up in one sentence, *More samples for the
@@ -15,7 +15,7 @@ import { saveStudyDialog } from "./StudyPanel";
 export default function McVerdict({ study }: { study: Study }) {
   const t = useT();
   const mc = study.answer!.monteCarlo!;
-  const cs = useStudyPanel((x) => (x.open && !x.demo ? x.study : null));
+  const cs = useSweeps((x) => (onStudy(x) && !x.common.demo ? x.common.study : null));
   const cols = setColumns(study);
   const params = study.answer!.sets.filter((c) => c.group === "param").map((c) => c.name);
   const label = (i: number) => params.map((p) => { const c = cols.get(p); return `${p} = ${c ? labelOf(c, c.values[i]) : "–"}`; }).join(", ");

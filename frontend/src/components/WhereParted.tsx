@@ -720,14 +720,14 @@ function Heat({ t, lang, res, rows, onRow, onEvent, cols, sel, hot, setHot }: { 
               onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)} />) : null))}
         </div>
         <div />
-        <div className="pv-axis num"><span>{fmtSec(t0, lang, 5)}</span><span>{fmtSec(mid, lang, 5)}</span><span>{fmtSec(t1, lang, 5)} s</span></div>
+        <div className="pv-axis num" dir="ltr"><span>{fmtSec(t0, lang, 5)}</span><span>{fmtSec(mid, lang, 5)}</span><span>{fmtSec(t1, lang, 5)} s</span></div>
       </div>
-      <div className="pv-legend">
-        <span className="pv-lbar" style={{ background: legend }}><i className="pv-lone" style={{ insetInlineStart: `${one}%` }} /></span>
+      <div className="pv-legend" dir="ltr">
+        <span className="pv-lbar" style={{ background: legend }}><i className="pv-lone" style={{ left: `${one}%` }} /></span>
         <span className="pv-ltext hint">
-          <span>{t("pvLegendLo", { lo: fmtNum(res.heatScale.lo, lang, 3) })}</span>
-          <span>{t("pvLegendOne")}</span>
-          <span>{t("pvLegendHi", { hi: fmtNum(res.heatScale.hi, lang, 3) })}</span>
+          <span dir="auto">{t("pvLegendLo", { lo: fmtNum(res.heatScale.lo, lang, 3) })}</span>
+          <span dir="auto">{t("pvLegendOne")}</span>
+          <span dir="auto">{t("pvLegendHi", { hi: fmtNum(res.heatScale.hi, lang, 3) })}</span>
         </span>
       </div>
       <p className="hint">{t("pvHeatHint")}</p>

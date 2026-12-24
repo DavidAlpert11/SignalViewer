@@ -578,7 +578,7 @@ if (!webgl()) {
     if (errMesh) errMesh.visible = errOn && !!showRel;
     $("errs").hidden = !errInfo; $("errs").setAttribute("aria-pressed", String(errOn));
     $("errscale").hidden = !(errInfo && errOn && showRel);
-    if (errInfo) $("errscale").innerHTML = `${S.errs} 0<i></i>${svDist(errInfo.p95, S.units)} (p95)`;
+    if (errInfo) $("errscale").innerHTML = `${S.errs} <span dir="ltr">0<i></i>${svDist(errInfo.p95, S.units)}</span> (p95)`;
     renderer.render(scene, camera);
     if (!dispSet) { dispOn = !!sitOn; showDisplay(); }      // by default shown while sitting on the object
     if (dispOn) adi(objs[cam.st.obj]);

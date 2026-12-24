@@ -562,6 +562,10 @@ def save_edits(path: str, mine: Dict[str, Any], base: Optional[Dict[str, Any]], 
             s = loads(json.dumps(merged), target)
             s.base = now
         kept = _keep_old(target, s) if base is None else None
+        if kept:                                             # the folders are the old one's: the new one has its own from now
+            from svcore import launcher
+            s.path = target
+            s = launcher.claimed(s)[0]
         save(s)
         return {"path": target, "saved": True, "conflicts": [], "study": to_dict(s), **({"kept": kept} if kept else {})}
 
@@ -582,6 +586,13 @@ def _keep_old(target: str, new: Study) -> Optional[str]:
     while os.path.exists(to := f"{stem} (before{'' if n == 1 else f' {n}'}){STUDY_SUFFIX}"):
         n += 1
     atomic_write(to, text, newline="\n")
+    try:                                                     # its results stay its own: the new study takes other folders
+        from svcore import launcher, loop
+        old = load(to)
+        launcher.folders_follow(old, target)
+        loop.progress_follows(old, target)
+    except Exception:                                        # noqa: BLE001 - a study too old or damaged to read: its file is kept all the same
+        pass
     return to
 
 

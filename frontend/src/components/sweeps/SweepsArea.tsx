@@ -60,9 +60,10 @@ import StudyPanel from "./StudyPanel";
 import { HowItWorks } from "./DemoView";
 import PlanColumns from "./PlanColumns";
 import { ownTable } from "../../sweeps/tableRoles";
+import { onStudy } from "../../sweeps/keptStudies";
 import { readiness } from "../../sweeps/setup";
 import BestRun from "./BestRun";
-import { chooseNewStudy, closeStudy, openStudyFile, redoStudy, noRunsYet, showReadyTable, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
+import { chooseNewStudy, closeStudy, openStudyFile, redoStudy, noRunsYet, showReadyTable, showStudyTab, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { onPlaceRequest, onStudyRequest, placeAsked, takePlace, takeStudy } from "../../sweeps/studyOpen";
 import { onAreaExample, takeAreaExample } from "../../areaExample";
 import { fromFolder } from "../../folderSummary";
@@ -91,7 +92,7 @@ registerArea("sweeps", {
   },
   commands: () => {
     const t = tNow, st = useSweeps.getState(), study = st.studies[st.active], g = t("areaSweeps");
-    const common = useStudyPanel.getState().open;
+    const common = useStudyPanel.getState().open, on = onStudy(st);
     // C10: each command once - New study, the three ways to open (a saved study of either kind is one)
     const open = [
       { id: "sw-new-study", label: t("nsTitle"), group: g, icon: "open" as const, run: chooseNewStudy },
@@ -106,16 +107,16 @@ registerArea("sweeps", {
       { id: "sw-redo", label: t("redo"), group: g, icon: "redo" as const, keys: "Ctrl+Y", run: redoStudy },
       ...open,
       { id: "sw-save-study", label: t("swSaveStudy"), group: g, icon: "save" as const, run: () => { void saveStudy(t); } },
-      { id: "sw-save-template", label: t(common ? "stplSave" : "swSaveTemplate"), group: g, icon: "save" as const, run: () => { void saveTemplate(t); } },
-      { id: "sw-templates", label: t(common ? "ssSetupTitle" : "swTemplates"), group: g, run: () => useSweeps.setState({ templatesOpen: true }) },
-      ...(common && !useStudyPanel.getState().demo ? [{ id: "sw-paste-line", label: `${t("ssRunPaste")}…`, group: g, run: () => useSweeps.setState({ pasteOpen: true }) }] : []),
-      ...(common ? [{ id: "sw-close-study", label: t("cpClose"), group: g, run: closeStudy },
-        { id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } }] : []),
+      { id: "sw-save-template", label: t(on ? "stplSave" : "swSaveTemplate"), group: g, icon: "save" as const, run: () => { void saveTemplate(t); } },
+      { id: "sw-templates", label: t(on ? "ssSetupTitle" : "swTemplates"), group: g, run: () => useSweeps.setState({ templatesOpen: true }) },
+      ...(on && !useStudyPanel.getState().demo ? [{ id: "sw-paste-line", label: `${t("ssRunPaste")}…`, group: g, run: () => useSweeps.setState({ pasteOpen: true }) }] : []),
+      ...(common ? [{ id: "sw-close-study", label: t("cpClose"), group: g, run: closeStudy }] : []),
+      ...(on ? [{ id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } }] : []),
     ];
     if (!study) return both;
     return [
       ...both,
-      ...(common ? [] : [{ id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } },
+      ...(on ? [] : [{ id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } },
         { id: "sw-export-answer", label: t("swExportAnswer"), group: g, run: () => { void exportAnswer(); } }]),
       { id: "sw-export", label: t("swExportMenu"), group: g, run: () => useSweeps.setState({ exportOpen: true }) },
       { id: "sw-start-over", label: t("swStartOver"), group: g, run: st.resetStudy },
@@ -146,7 +147,7 @@ export default function SweepsScreen() {
   useEffect(() => {
     const go = () => {
       if (placeAsked() !== "scenarios") return;
-      if (useStudyPanel.getState().open) goFlow("next");
+      if (useStudyPanel.getState().open) { if (!onStudy(useSweeps.getState())) showStudyTab(); goFlow("next"); }
       else { takePlace("scenarios"); notify(tNow("scNeedStudy")); }
     };
     go();
@@ -171,6 +172,7 @@ function StudyFlow() {
   const step = useFlowStep();
   const part = useSweeps((s) => s.part);
   const common = useStudyPanel((s) => s.open);
+  const on = useSweeps(onStudy);
   const demo = useStudyPanel((s) => s.demo);
   const cs = useStudyPanel((s) => (s.demo ? null : s.study));
   const [navW, setNavW] = usePanelWidth("swNav", 260);
@@ -201,7 +203,7 @@ function StudyFlow() {
       : common ? <NoRuns step="results" /> : empty;
   } else body = study ? <StudyView study={study} /> : empty;
   return (
-    <Words.Provider value={study?.recordings && !common ? RECORDING_WORDS : null}>
+    <Words.Provider value={study?.recordings && !on ? RECORDING_WORDS : null}>
     <div className="sw-study-wrap sw-flow" data-flow={step}>
       <div className="notices sw-notices"><Toasts /></div>
       <FlowNav />
@@ -264,7 +266,7 @@ function SweepsDialogs() {
   const templatesOpen = useSweeps((s) => s.templatesOpen);
   const exportOpen = useSweeps((s) => s.exportOpen);
   const pasteOpen = useSweeps((s) => s.pasteOpen);
-  const whole = useStudyPanel((s) => s.open && !!s.study && !s.demo);
+  const whole = useSweeps((s) => onStudy(s) && !!s.common.study && !s.common.demo);
   return <>
     {/* a study run from the app takes a set-up by its parts; a table opened alone, its own kind of templates */}
     {templatesOpen && whole && <SetupDialog onClose={() => useSweeps.setState({ templatesOpen: false })} />}

@@ -177,3 +177,39 @@ def test_another_study_saved_over_one_with_rounds_keeps_the_old_beside_it(tmp_pa
     S.save_edits(p, old, None)
     assert "kept" not in S.save_edits(p, {**old, "name": "renamed"}, None)       # the same rounds: the same study
     assert S.save_edits(p, new, None)["kept"].endswith("wing (before 2).svstudy.json")
+
+
+def test_the_replaced_studys_results_stay_its_own(tmp_path):
+    """Noam: Replace, then Run: result_1 .. 4 of the replaced study were written over, and its runs were shown as the new one's."""
+    import json as _json
+    import sys as _sys
+    from svcore import launcher, loop
+    from svcore import study as S
+    from svcore import sweeps_common
+    (tmp_path / "prog.py").write_text("import csv, os, sys\no, n, az = sys.argv[1], sys.argv[2], float(sys.argv[3])\nos.makedirs(o, exist_ok=True)\n"
+                                      "w = csv.writer(open(os.path.join(o, 'result_%s.csv' % n), 'w', newline='')); w.writerow(['az', 'miss']); w.writerow([az, abs(az - 60)])\n")
+    p = str(tmp_path / "wing.svstudy.json")
+    d = {"version": 1, "name": "wing", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "roles": {"miss": "output"},
+                                                   "objective": {"expr": "miss", "sense": "min"}}],
+         "shared": [{"name": "az"}], "search": {"params": {"az": {"text": "20, 40, 80", "values": [20, 40, 80]}}}, "start": {"grid": 3},
+         "launcher": {"submit": [_sys.executable, str(tmp_path / "prog.py"), "{{results_dir}}", "{{run_index}}", "{{az}}"], "local_workers": 2,
+                      "results": {"dir": "{{study_dir}}/stat/round_{{round}}", "pattern": "result_*.csv"}}}
+    with open(p, "w") as f:
+        _json.dump(d, f)
+    loop.run_round(S.load(p))
+    old = S.load(p)
+    where = launcher.read_dir(old, old.tables[0].id, 1)
+    before = {f: open(os.path.join(where, f)).read() for f in os.listdir(where) if f.endswith(".csv")}
+    assert len(before) == 3
+    new = _json.loads(open(p).read())
+    new["history"] = []
+    new["name"] = "again"
+    r = S.save_edits(p, new, None)
+    kept, now = S.load(r["kept"]), S.load(p)
+    assert launcher.read_dir(kept, kept.tables[0].id, 1) == where
+    assert not loop.points(now) and [x["round"] for x in loop.points(kept)] == [1]
+    loop.run_round(S.load(p))
+    now = S.load(p)
+    assert launcher.read_dir(now, now.tables[0].id, 1) != where and len(now.history) == 1
+    assert {f: open(os.path.join(where, f)).read() for f in before} == before
+    assert len(sweeps_common.rank(S.load(r["kept"]))["rows"]) == 3

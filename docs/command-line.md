@@ -492,7 +492,7 @@ goal. The answer is the app's: how many parameter sets meet every condition in e
 combination, and the best of them. On the bundled example (`examples/sweeps/drone_tuning.csv`):
 
 ```
-12 of 45 parameter sets meet the limits in all 18 combinations (0 miss a combination)
+12 of 45 combinations meet the limits in all 18 scenarios (0 miss a scenario)
   roll_error_deg <= 5: met by 27
   overshoot_pct <= 15: met by 28
   1. kp_roll=0.2, ki_roll=0.02, filter_hz=10, goal=47.86
@@ -549,6 +549,7 @@ signalviewer-cli study-merge drones.svstudy.json [--round K]             # Merge
 signalviewer-cli study-set   drones.svstudy.json --mc 20 --mc-statistic p90 --mc-adaptive 5,100   # Monte Carlo: 20 seeds per set
 signalviewer-cli study-next  drones.svstudy.json --samples              # a round of more samples for the leading sets
 signalviewer-cli study-next  drones.svstudy.json --left                 # every typed combination no round was sent for yet
+signalviewer-cli study-next  drones.svstudy.json --again                # also the runs a round that is not counted has already (default: said, not sent; study-loop too)
 signalviewer-cli study-next  drones.svstudy.json --around best --not gain --dry-run   # closer around the best only: what it would run
 signalviewer-cli study-wrap  pid_run.py params.json                      # any Python script with the app's own Python
 ```
@@ -569,7 +570,8 @@ signalviewer-cli study-add-table tune.svstudy.json old.csv --as compare        #
 signalviewer-cli study-record tune.svstudy.json --top 2 --record-value "../model/config.xml:record=1" --yes  # the best 2 again, with a recording
 signalviewer-cli study-setup save tune.svstudy.json tuning        # its columns, goal and run; study-new other.svstudy.json --setup tuning
 signalviewer-cli study-choose tune.svstudy.json azimuth=60,distance=1750 --why "solid at every wind"   # the decision and its reason
-signalviewer-cli study-report tune.svstudy.json --out report.html
+signalviewer-cli study-report tune.svstudy.json --out page.pdf --name "..."   # the page for the boss, as the app shows it (.html, .pdf, .docx; --full: the whole report)
+signalviewer-cli sweep results.csv --role Kp=param --goal fuel:min --page page.html   # the same page, of a ready table
 signalviewer-cli study-stop tune.svstudy.json --now               # a loop of the app or of another terminal
 signalviewer-cli study-help values --study tune.svstudy.json --column azimuth
 ```
@@ -597,6 +599,8 @@ It is no round and enters no table. What makes the program record is said once a
 ([more](launcher.md#run-the-interesting-ones-again-with-a-recording)).
 
 `study-next` proposes the round as the study says (its strategy).
+`study-set --goal` and `--condition` can name a result that came back with a round: it becomes a column. `study-try` after the
+rounds, with nothing new to run or no goal yet, runs one of the runs already sent again.
 
 `study-set` changes the study as the app does, keeping every other field: the space (`--space "Kd=1:1:15, 18"`,
 `--space wind=0,5,10`), round 1 (`--start-pick all|first|spread|where --start-n N`), the next round's engine

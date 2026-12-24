@@ -8,7 +8,7 @@ import { api, type ReportScan } from "./api";
 import { actions, pickPath, useApp } from "./store";
 import { getPrefValue, setPref } from "./prefs";
 import { translate, type TKey } from "./i18n";
-import { reportRuns, sweepForReport, writtenDoc } from "./reportDoc";
+import { reportRuns, sweepForReport, docOf } from "./reportDoc";
 import { looksLikeRuns } from "./recGroups";
 
 type Lang = "en" | "he";
@@ -298,7 +298,7 @@ export async function openAutoReport(id = "auto"): Promise<void> {
   const st = useApp.getState();
   if (!st.ws.report?.doc) {
     const text = (list.find((r) => r.id === id) ?? list[0]).text;
-    st.commit((w) => { w.report = { title: "", intro: "", summary: "", lang, theme: "light", scope: "tab", ...(w.report ?? {}), doc: writtenDoc(w, text) }; return w; });
+    st.commit((w) => { w.report = { title: "", intro: "", summary: "", lang, theme: "light", scope: "tab", ...(w.report ?? {}), doc: docOf(w, text) }; return w; });
   }
   actions.openReport();
 }

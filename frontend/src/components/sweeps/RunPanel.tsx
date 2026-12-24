@@ -4,6 +4,7 @@
    selected and the results' folder (RunSettings, CommandPreview, Folders), open until a round came back well and when
    something in them is wrong; the runs about to be sent, with how they are chosen above them (RunTable). The demo's
    controls are here too, and a table opened alone gets its study file here, with *Run from the app*. */
+import { onStudy } from "../../sweeps/keptStudies";
 import LoopAnswer from "./LoopAnswer";
 import { useEffect, useState } from "react";
 import { fmtInt, useT } from "../../i18n";
@@ -69,11 +70,11 @@ export default function RunPanel() {
   const t = useT();
   const common = useSweeps((s) => s.common);
   const table = useSweeps((s) => s.studies[s.active]);
-  const own = common.open && !!common.study && !common.demo;
+  const on = useSweeps(onStudy), own = on && !!common.study && !common.demo;
   return (
     <section className="sw-run" aria-label={t("rcTitle")}>
       {!own && <h3 className="sw-run-title">{t("rcTitle")}</h3>}
-      {common.open && common.study ? (common.demo ? <DemoControls /> : <OwnRounds />) : table ? <RunOffer /> : null}
+      {on && common.study ? (common.demo ? <DemoControls /> : <OwnRounds />) : table ? <RunOffer /> : null}
     </section>
   );
 }
@@ -173,7 +174,7 @@ function useStopped(k: number, table: TableState): Stop {
   const none = nx?.kind === "none" && !table.next.busy ? (nx.code === "none_counted" ? t("rvNoneCounted") : nx.error) : "";         // the server cannot make the round: it says why
   const used = nx?.kind === "exhausted" && !table.next.busy;                   // said in the table, with what to do
   const stopped = miss.length ? t("rcMissingTitle", { k }) : first ? saidText(t, "check", first)
-    : known && (nx.problem_count > 0 || !nx.counts.runs) ? t(nx.problem_count > 0 ? "rnBlocked" : "rtNoneTicked") : used ? aroundSaid(t, nx.around) || t("rtExhausted") : none;
+    : known && (nx.problem_count > 0 || !nx.counts.runs) ? (nx.problem_count > 0 ? t("rnBlocked") : nx.held && nx.held.runs === nx.total ? t("rvAllHeld", { k: nx.held.rounds.join(", ") }) : t("rtNoneTicked")) : used ? aroundSaid(t, nx.around) || t("rtExhausted") : none;
   return { miss, stopped, quiet: miss.length > 0 || elsewhere.length > 0 || ((used || !!none) && table.view === "next"), elsewhere };
 }
 
@@ -381,7 +382,7 @@ function RoundMath({ nx, all }: { nx: NextTable; all: "start" | "left" | null })
   const { pool } = usePool(study, path, pickOf(study));
   // the runs that complete earlier combinations have a line of their own, above the table
   const extra = nx.complete?.ticked && !nx.counts.off && !nx.counts.added && nx.counts.sets > nx.complete.n ? nx.complete : null;
-  const c = { ...nx.counts, sets: nx.counts.sets - (extra?.n ?? 0) }, per = c.sets ? (nx.total - (extra?.runs ?? 0)) / c.sets : 0, seeds = mcSamples(study, pool?.scenarios), times = per / Math.max(1, seeds);
+  const c = { ...nx.counts, sets: nx.counts.sets - (extra?.n ?? 0) }, per = c.sets ? (nx.total - (extra?.runs ?? 0) - (nx.held?.runs ?? 0)) / c.sets : 0, seeds = mcSamples(study, pool?.scenarios), times = per / Math.max(1, seeds);
   const held = planColumns(study).filter((x) => (x.role === "hold" || x.role === "assume") && nx.columns.some((y) => y.name === x.name)).map((x) => x.name);
   const whole = Number.isInteger(times) && !c.added && !c.off;                 // runs unticked or added: the button's number says it
   const n = fmtInt(c.sets, lang), way = nx.kind === "new" && c.sets > 1 ? nx.way : "", a = nx.kind === "new" ? nx.around : null;
@@ -401,6 +402,7 @@ function RoundMath({ nx, all }: { nx: NextTable; all: "start" | "left" | null })
     ...(whole && seeds > 1 ? [t("rxTimesSeeds", { n: fmtInt(seeds, lang) })] : [])];
   const time = before(t, nx.estimate);
   return <p className="rn-why rc-math" title={a?.mode === "several" && a.of.length ? t("rvAroundFewTip", { n: a.of.length + a.more, list: a.of.map((x) => setWords(x.values)).join(" · ") }) : undefined} data-runs={c.runs} data-sets={c.sets}>{said.join(" × ")}{time && <> · <span className="rn-time">{time}</span></>}
+    {nx.held && <> · <span className="rn-held" data-n={nx.held.runs}>{t(nx.held.runs === 1 ? "rvHeldOne" : "rvHeld", { n: fmtInt(nx.held.runs, lang), k: nx.held.rounds.join(", ") })}</span></>}
     {rest && rest.runs > c.runs && <>{" · "}<button className="linklike rn-run-all" data-runs={rest.runs} onClick={() => {
       editStudy((x) => { const y = writeEdits(x, null); return all === "start" ? setPick(y, { how: "all" }) : chooseWay(y, "left", !!nx.typed); });
       void loopAct(t, "next");

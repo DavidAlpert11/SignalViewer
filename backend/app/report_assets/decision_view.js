@@ -37,6 +37,8 @@
   const caseName = w => (WHOLE ? t("allRuns") : AS.length === 1 ? iso(caseRaw(w)) : caseShort(w));    // several: the question names the columns
   const caseLabel = w => (AS.length === 1 ? caseName(w) : caseShort(w));     // under a chart: short when several
   const fmtV = v => (typeof v === "number" ? String(+v) : String(v));
+  // ★ is what is recommended while nobody chose; once somebody did, ✓ marks the chosen one and nothing else is called the one to take
+  const CH = SPEC.chosen, mark = i => (CH == null ? "★" : i === CH ? "✓" : ""), badge = i => { const w = CH == null ? t("recommended") : t("chosenOne"); return mark(i) && w ? `<span class="recb">${mark(i)} ${esc(w)}</span>` : ""; };
   const setName = i => iso(P.map((p, j) => `${p} = ${fmtV(G.sets[i][j])}`).join(", "));
   // R48-B6: a set always with its parameters' names, compact ("kp 1.4 · kd 0.12 · filter_hz 60") - never bare values
   const setShort = i => iso(P.map((p, j) => `${p} ${fmtV(G.sets[i][j])}`).join(" · "));
@@ -194,12 +196,14 @@
   }
 
   // ---------- words about a cell
+  /** What it breaks for sure: with a result missing, only what a value that did come breaks. */
+  const surely = (A, i, w) => { const x = A.cell(i, w), b = A.broken(i, w); return !x || x.complete ? b : b.filter(z => z.past != null); };
   function status(A, i, w) {
     const x = A.cell(i, w);
     if (A.best[w] < 0) return { cls: "bad", t: t("noSettingHere") };
     if (!x) return { cls: "bad", t: t("notRun") };
-    if (!x.complete) return { cls: "bad", t: t("notEveryScenario") };
-    const b = A.broken(i, w);
+    const b = surely(A, i, w);
+    if (!x.complete && !b.length) return { cls: "mut", t: t("notEveryScenario") };
     if (b.length) return { cls: "bad", t: b.map(z => brokenText(z)).join(", ") };
     const l = A.rel(i, w);
     return { cls: "ok", t: l <= 1e-12 ? t("metBest") : t("metLoss", { p: pct(l) }) };
@@ -344,7 +348,7 @@
         return `<li>${esc(t("ifCase", { c: caseName(w) }))}${esc(tag)}: <b>${fmt(x && x.g)}</b> ${esc(S.goal.column)}, <span class="${st.cls}">${esc(st.t)}</span>.</li>`;
       }).join("");
       const head = recO.kind === "safe" ? t("recSafe", { every: t(A.solv.length < A.W.length && S.scope === "solvable" ? "everySolvable" : "everyCase") }) : optLabel(A, recO);
-      h = `<div class="rec ${fw.length ? "warn" : "ok"}"><div class="kicker">${esc(t("recommendation"))} ★</div><div class="big">${esc(head)}: ${esc(setName(ri))}</div><details class="cases"><summary>${esc(t("caseByCase"))}</summary><ul>${lines}</ul></details></div>`;
+      h = `<div class="rec ${fw.length ? "warn" : "ok"}"><div class="kicker">${esc(t("recommendation"))} ${mark(ri)}</div><div class="big">${esc(head)}: ${esc(setName(ri))}</div><details class="cases"><summary>${esc(t("caseByCase"))}</summary><ul>${lines}</ul></details></div>`;
     }
     if (WHOLE) { $("props").innerHTML = wholeHTML(A); $("mVerdict").innerHTML = ""; $("mDecide").innerHTML = ""; return; }
     $("props").innerHTML = propsHTML(A);
@@ -368,14 +372,14 @@
       const rec = A.rec && A.rec.set === p.set, c = plan == null ? null : A.cell(p.set, plan);
       const inPlan = c && c.ok ? `<b>${fmt(c.g)}</b> ${esc(S.goal.column)} ${esc(t("propIfPlan", { c: cn }))} · ${esc(p.x != null && p.x <= 1e-12 ? t("propBest") : t("propGivesUp", { p: pa(p.x) }))}`
         : `<span class="bad">${esc(t("propBreaksPlan", { c: cn }))}</span>`;
-      const fails = p.fails - (c && c.ok ? 0 : 1);
-      const rest = fails > 0 ? `<span class="bad">${esc(t("tradeGreedyBreaks", { n: fails }))}</span>`
+      const open = p.open - (c && c.complete ? 0 : 1), fails = p.fails - (c && c.ok ? 0 : 1) - open;
+      const rest = fails > 0 || open > 0 ? [fails > 0 ? `<span class="bad">${esc(t("tradeGreedyBreaks", { n: fails }))}</span>` : "", open > 0 ? `<span class="mut">${esc(t("openIn", { n: open }))}</span>` : ""].filter(Boolean).join(" · ")
         : p.y == null ? esc(t("propHoldsAll")) : `${esc(t("propHoldsAll"))} · ${esc(t("propLosesUpTo", { p: pa(p.y) }))}`;
       // R48-B3: one colour meaning - green holds every limit in scope, red breaks one, amber the recommended one that
       // breaks one (its risk taken knowingly); the recommendation is marked by the accent badge, not by a colour
       const tone = !p.fails ? "t-ok" : rec ? "t-warn" : "t-bad";
       return `<div class="prop ${tone}${rec ? " rec" : ""}${p.fails ? " risk" : ""}" data-kind="${p.kind}" data-set="${p.set}">`
-        + (rec ? `<span class="recb">★ ${esc(t("recommended"))}</span>` : "") + `<div class="kicker">${title}</div><div class="mut sm">${esc(t("prop_" + kinds[kinds.length - 1] + "Sub", { c: cn }))}</div>`
+        + (rec || p.set === CH ? badge(p.set) : "") + `<div class="kicker">${title}</div><div class="mut sm">${esc(t("prop_" + kinds[kinds.length - 1] + "Sub", { c: cn }))}</div>`
         + `<div class="pset">${esc(setShort(p.set))}</div>`
         + `<div class="sm">${inPlan}</div><div class="sm">${rest}</div>`
         + `<button class="sm" data-act="pick" data-i="${p.set}" data-tune="${esc(keyOf(p.set))}">${esc(t("showIt"))}</button></div>`;
@@ -399,7 +403,7 @@
     const runners = L.length > 1 ? `<table class="runners"><tr><th class="l">#</th><th class="l">${esc(t("set"))}</th><th>${esc(S.goal.column)}</th><th>${esc(t("givesUp"))}</th><th class="l">${esc(t("tightestCol"))}</th></tr>`
       + L.slice(1, N + 1).map((i, r) => `<tr class="clk ${top === i ? "pick" : ""}" data-act="pick" data-i="${i}"><td class="l">${r + 2}</td><td class="l">${esc(setNamed(i))}</td><td>${fmt(A.cell(i, w).g)}</td><td class="warn">${esc(pa(A.rel(i, w)))}</td><td class="l mut">${esc(tight(i))}</td></tr>`).join("") + `</table>`
       : `<p class="mut sm">${esc(t("wholeNoRunners"))}</p>`;
-    return `<div class="prop rec t-ok" data-kind="whole" data-set="${b}">${t("recommended") ? `<span class="recb">★ ${esc(t("recommended"))}</span>` : ""}<div class="kicker">${esc(t("wholeBest"))}</div><div class="mut sm">${esc(t("wholeBestSub", { g: S.goal.column }))}</div>`
+    return `<div class="prop rec t-ok" data-kind="whole" data-set="${b}">${badge(b)}<div class="kicker">${esc(t("wholeBest"))}</div><div class="mut sm">${esc(t("wholeBestSub", { g: S.goal.column }))}</div>`
       + `<div class="pset">${esc(setNamed(b))}</div><div><b>${fmt(x.g)}</b> ${esc(S.goal.column)} <span class="mut sm">(${esc(t("stat_" + (S.goal.stat || "worst")))})</span></div>`
       + `<div class="sm mut">${esc(t("wholeMargins"))}</div><ul class="marg">${marg}</ul>`
       + (top !== b ? `<button class="sm" data-act="pick" data-i="${b}">${esc(t("showIt"))}</button>` : "") + `</div>`
@@ -416,6 +420,7 @@
   }
 
   function decisionHTML(A) {
+    if (CH != null) return `<div class="decide made"><div class="kicker">${esc(t("decisionMade"))}</div><b>✓ ${esc(setShort(CH))}</b></div>`;
     const items = A.decision.map(d => {
       if (d.kind === "use") return `<li>${t("dUse", { s: `<b>${esc(setShort(d.set))}</b>`, p: esc(d.cost == null ? "–" : pct(d.cost)), c: esc(caseName(A.plan)) })}</li>`;
       if (d.kind === "accept") {
@@ -453,7 +458,7 @@
     if (!tr.front.length) say = esc(t("tradeNoFront"));
     else if (k && k.set === tr.greedy) say = t("tradeIsBest", { c: cn });
     else {
-      const gw = g && g.fails ? t("tradeGreedyBreaks", { n: g.fails }) : t("tradeGreedyLoses", { y: esc(pa(g ? g.y : null)) });
+      const gw = g && g.fails > g.open ? t("tradeGreedyBreaks", { n: g.fails - g.open }) : g && g.open ? t("openIn", { n: g.open }) : t("tradeGreedyLoses", { y: esc(pa(g ? g.y : null)) });
       say = t("tradeKnee", { n: tr.kneeRank, c: cn, x: `<b>${esc(pa(k.x))}</b>`, y: `<b>${esc(pa(k.y))}</b>`, g: gw, s: `<b>${esc(setShort(k.set))}</b>` });
     }
     $("tradeSay").innerHTML = say;
@@ -517,7 +522,7 @@
   }
 
   function renderTune(A, top, selKey) {
-    $("tuneBtns").innerHTML = WHOLE ? "" : A.options.map(o => `<button class="tb ${o.key === selKey ? "pri" : ""}" data-act="pick" data-i="${o.set}" data-tune="${esc(o.key)}">${esc(optLabel(A, o))}${A.rec && o.key === A.rec.key ? " ★" : ""}<small>${esc([optSub(A, o), setShort(o.set)].filter(Boolean).join(" · "))}</small></button>`).join("")
+    $("tuneBtns").innerHTML = WHOLE ? "" : A.options.map(o => `<button class="tb ${o.key === selKey ? "pri" : ""}" data-act="pick" data-i="${o.set}" data-tune="${esc(o.key)}">${esc(optLabel(A, o))}${A.rec && o.key === A.rec.key || o.set === CH ? " " + mark(o.set) : ""}<small>${esc([optSub(A, o), setShort(o.set)].filter(Boolean).join(" · "))}</small></button>`).join("")
       + A.W.filter(w => A.best[w] < 0).map(w => `<button class="tb" disabled>${esc(t("tuneFor", { c: caseName(w) }))}<small>${esc(t("noSettingHere"))}</small></button>`).join("");
     if (top == null) { $("mTitle").textContent = ""; $("mViolin").innerHTML = ""; $("mCrit").innerHTML = ""; $("mConds").innerHTML = ""; return; }
     const so = A.options.find(o => o.key === selKey);
@@ -541,12 +546,12 @@
     let h = `<tr><th class="l">${esc(t("option"))}</th>${A.W.map((w, k) => `<th class="l">${esc(t("ifCase", { c: caseShort(w) }))}<br><span class="mut sm">${esc(likely(k, A.W.length))}</span></th>`).join("")}<th class="l">${esc(t("worksIn"))}</th></tr>`;
     for (const o of A.options) {
       const n = A.W.filter(w => A.ok(o.set, w)).length;
-      h += `<tr class="clk ${o.key === selKey ? "pick" : ""}" data-act="pick" data-i="${o.set}" data-tune="${esc(o.key)}"><td class="l"><b>${esc(optLabel(A, o))}</b>${A.rec && o.key === A.rec.key ? ` <span class="recb">★ ${esc(t("recommended"))}</span>` : ""}<br><span class="mut sm">${esc(setShort(o.set))}</span></td>`
+      h += `<tr class="clk ${o.key === selKey ? "pick" : ""}" data-act="pick" data-i="${o.set}" data-tune="${esc(o.key)}"><td class="l"><b>${esc(optLabel(A, o))}</b>${A.rec && o.key === A.rec.key || o.set === CH ? " " + badge(o.set) : ""}<br><span class="mut sm">${esc(setShort(o.set))}</span></td>`
         + A.W.map(w => {
           const x = A.cell(o.set, w);
           if (x && x.ok) { const l = A.rel(o.set, w); return `<td class="l"><span class="cell ok">✓ ${fmt(x.g)}</span> <span class="sm ${l <= T() ? "ok" : "warn"}">${esc(l <= 1e-12 ? t("best") : pct(l))}</span></td>`; }
-          const b = A.broken(o.set, w);
-          return `<td class="l"><span class="cell bad">✗ ${esc(!x ? t("notRun") : !x.complete ? t("notEveryScenario") : b.length ? b.map(z => z.past == null ? condLabel(z.k) : `${ops[z.k].column} ${pct(z.past)}`).join(", ") : t("fails"))}</span></td>`;
+          const b = surely(A, o.set, w), sure = x && (x.complete || b.length > 0);
+          return `<td class="l"><span class="cell ${sure ? "bad" : "mut"}">${sure ? "✗ " : ""}${esc(!x ? t("notRun") : !sure ? t("notEveryScenario") : b.length ? b.map(z => z.past == null ? condLabel(z.k) : `${ops[z.k].column} ${pct(z.past)}`).join(", ") : t("fails"))}</span></td>`;
         }).join("") + `<td class="l ${n === A.W.length ? "ok" : n ? "warn" : "bad"}">${esc(t("nOf", { n, of: A.W.length }))}</td></tr>`;
     }
     $("score").innerHTML = h;

@@ -271,11 +271,20 @@ def _monte_carlo(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
 def apply(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
     """The study (as in the file) changed as the flags say; returns what was changed, in words."""
     said: List[str] = []
+    from svcore import study as studies
     from svcore import study_edit
     from .study_build import edits_of
     edits, words = edits_of(a, d)               # the columns and the goal, by the functions the page's editor calls
     if edits:
-        new = study_edit.apply(d, edits)
+        from svcore import loop
+        path = getattr(_options, "path", "")
+        edits, made = loop.with_results(d, path, edits)      # J4: a result that came back with the rounds can be aimed at
+        said += [f"{n} added (a result of the rounds)" for n in made]
+        try:
+            new = study_edit.apply(d, edits)
+        except study_edit.EditError as e:
+            more = loop.round_results(studies.loads(json.dumps(d), path)) if e.code == "no_column" else []
+            raise ValueError(f"{e}" + (f" The rounds also brought: {', '.join(more)}." if more else "")) from None
         d.clear()
         d.update(new)
         said += words
@@ -524,6 +533,7 @@ def show(path: str) -> Dict[str, Any]:
     from svcore import study as studies
     from svcore.objective import label as goal_label
     from svcore.objective import terms as goal_terms
+    from svcore.sweep.headline import before
     from svcore.sweep.options import path_label
     loop.settle(path)                          # U1: a round whose runner is gone is stopped, the moment it is asked about
     s = studies.load(path)
@@ -537,6 +547,7 @@ def show(path: str) -> Dict[str, Any]:
     except Exception as e:                               # a space that cannot be counted: said, not a failure
         pool_counts = {"error": str(e)}
     tree = branches.tree(s)
+    best, concluded = _best(s), _concluded(s)
     out: Dict[str, Any] = {
         "study": os.path.abspath(path), "name": s.name,
         "space": {"params": space, "scenarios": plan.scenarios if plan else {}, "pool": pool_counts},
@@ -558,18 +569,17 @@ def show(path: str) -> Dict[str, Any]:
                     "states": {st: sum(1 for p in r.proposals if p.state == st) for st in {p.state for p in r.proposals}}}
                    for r in s.history],
         "points": loop.counted_points(s),
-        "best": _best(s), "conclusion": _concluded(s),
+        "best": best, "conclusion": concluded, "head": before(s) if not s.history else (concluded or {}).get("head"),
+        "computed_on": (best or {}).get("computed_on"), "warnings": (best or {}).get("warnings") or [],
         "interrupted": loop.interrupted(s),
     }
     if s.history:
         # MS-1: what changed in the middle of the rounds - the goal (since which round, what it was), a stop target
         # typed for another goal, inputs added / removed, outputs with no value in some rounds, inputs not sent
-        pts, now = out["points"], loop.goal_of(s)
-        same = [loop.goal_same(p.get("goal"), now, s) for p in pts]
-        first = next((i for i in range(len(pts)) if all(same[i:])), len(pts))
+        since, goal_was = loop.goal_since(s, out["points"])
         ignored = loop.target_of(s)[1]
         mid = {**{k: v for k, v in loop.changes(s).items() if v},
-               **({"goal_changed_after_round": pts[first - 1]["round"], "goal_was": loop.goal_words(pts[first - 1].get("goal"), s)} if first > 0 and pts else {}),
+               **({"goal_changed_after_round": since, "goal_was": goal_was} if since is not None else {}),
                **({"target_ignored": f"the stop target was set for: {ignored}"} if ignored else {})}
         if mid:
             out["mid_study"] = mid
@@ -595,7 +605,7 @@ def cmd_show(a: argparse.Namespace) -> int:
           + "".join(f"; {c} {v}" for t in d["space"]["scenarios"].values() for c, v in t.items()))
     pc = d["space"]["pool"]
     if pc.get("sets") is not None:
-        print(f"  {pc['sets']:,} sets x {pc['combos']} scenario combinations = {pc['runs']:,} runs; {pc['remaining']:,} not proposed yet")
+        print(f"  {pc['sets']:,} combinations x {pc['combos']} scenarios = {pc['runs']:,} runs; {pc['remaining']:,} not proposed yet")
     print(f"  round 1: {d['round1']['pick'] or {'grid': d['round1']['grid']}}; next: {d['next']['strategy']}"
           + (f" {d['next']['pick']}" if d['next']['pick'] else "") + f"; stop: {d['stop']}")
     sc = d["next"]["scenarios"]
@@ -611,7 +621,7 @@ def cmd_show(a: argparse.Namespace) -> int:
               f"study-loop --yes goes on with the missing {cut['left']}")
     m = d.get("monte_carlo")
     if m:
-        print(f"  Monte Carlo: {m['count']} samples per set ({m['mode']}), judged by the {m['statistic']} of a set's samples "
+        print(f"  Monte Carlo: {m['count']} samples per combination ({m['mode']}), judged by the {m['statistic']} of its samples "
               f"in each scenario" + (f"; more samples for the best {m['adaptive']['top']} up to {m['adaptive']['up_to']}"
                                      if m.get("adaptive") else ""))
         for w in m.get("warnings") or []:
@@ -623,7 +633,7 @@ def cmd_show(a: argparse.Namespace) -> int:
     for line in counted.said(b or {}):
         print("  " + line)
     if b and b["values"]:
-        print(f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {b['held']} of {b['of']} hold)")
+        print(f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {b['held']} of {b['of']} meet the limits)")
         iv = b.get("interval")
         if iv and iv.get("ci_low") is not None:
             print(f"    95 % interval {iv['ci_low']:.4g} .. {iv['ci_high']:.4g} ({iv['n']} samples)")
@@ -631,12 +641,12 @@ def cmd_show(a: argparse.Namespace) -> int:
             from svcore.montecarlo import verdict_text
             print(f"    {verdict_text(b['compare'], m['statistic'])}")
     from svcore.sweep.conclusion import lines_of
-    for line in lines_of(d["conclusion"]) if d["conclusion"] else []:
+    for line in lines_of(d["conclusion"]) if d["conclusion"] else [d["head"]["title"]["text"]] if d["head"] else []:
         print("  " + line)
     for x in (d.get("options") or {}).get("branches", []):
         bb = x["best"] or {}
         print(f"  branch {x['branch']}{' (stopped)' if x['stopped'] else ''}: "
-              + (f"best {bb['values']} score {bb['score']:.4g}" if bb.get("values") else "no set meets the limits yet"))
+              + (f"best {bb['values']} score {bb['score']:.4g}" if bb.get("values") else "none meets the limits yet"))
     return EXIT_OK
 
 

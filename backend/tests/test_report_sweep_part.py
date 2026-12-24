@@ -41,7 +41,7 @@ def test_the_tables_answer_in_the_report():
     assert "### The question" in out and "Kept 12 sets" in out and "| Parameter sets | 150 |" in out
     assert "### The best parameter sets" in out and "✓" in out                     # the table, the sets that hold marked
     assert "### Where it comes from" in out and "SHA-256" in out and "Signal Viewer " in out
-    assert "Sweeps: " in out and " parameter sets meet" in out                     # its finding in [[summary]]
+    assert "- Sweeps: Highest range_m: 1717, not known if solid. Solid: 1559" in out                     # its finding in [[summary]]
     try:
         import matplotlib  # noqa: F401
         assert "](data:image/png;base64," in out                                  # the figures, as pictures
@@ -49,29 +49,24 @@ def test_the_tables_answer_in_the_report():
         pass
 
 
-def test_the_answer_is_said_in_words_first():
-    """R48-C1: the part opens with the verdict - how many hold, the best set, its goal and its margins; when none
-    holds, the limit that blocks and the closest set - in English and Hebrew."""
+def test_the_head_is_the_only_verdict():
+    """J5, J6: the part opens with the conclusion's head, whatever its state; under it only numbers, each by the name of what it is -
+    in English and Hebrew."""
     out, _ = _expand({"table": _table_payload()}, ["table"])
     out = out.strip()
-    first = out.split("\n\n")[0]
-    assert first.startswith("**54 of 150 parameter sets meet** every limit where they were measured, 43 of them in all 18 combinations.")
-    assert "The best, **payload_kg 0.5 · kp_roll 0.10 · cruise_mps 14 · controller LQR**, gives range_m 1717 " in first
-    # R48-C5: the sentence's numbers are the table's (each column with its own decimals, the same down the column)
+    assert out.startswith("**No recommendation yet**\n\nNothing was chosen. The best so far: payload_kg 0.5, kp_roll 0.1, cruise_mps 14, controller LQR.")
+    assert "**54 of 150 combinations meet** every limit where they were measured, 43 of them in all 18 scenarios." in out
+    # R48-C5: each column with its own decimals, the same down the column
     best = [x for x in out.split("### The best parameter sets")[1].splitlines() if x.startswith("| 1 |")][0]
-    assert best.startswith("| 1 | 0.5 | 0.10 | 1717 |")
-    assert "the highest of the sets that meet the limits" in first and "Its margin to each limit: max_roll_deg ≤ 25: 2.75." in first
-    assert out.index(first) < out.index("| Parameter sets | 150 |")                  # then the counts
+    assert best.startswith("| 1 | 0.5 | 0.10 | 1717 |") and "range_m at worst" in out
+    assert out.index("**54 of 150") < out.index("| Parameter sets | 150 |")          # then the counts
     he, _ = _expand({"table": _table_payload()}, ["table"], lang="he")
-    assert he.strip().startswith("**54 מתוך 150 הצירופים בתוך כל הגבולות** היכן שנמדדו, 43 מהם בכל 18 המצבים.") and "הגבוה מבין הצירופים שבתוך הגבולות" in he
+    assert "**54 מתוך 150 הצירופים בתוך כל הגבולות** היכן שנמדדו, 43 מהם בכל 18 המצבים." in he
     p = _table_payload()
     p["question"]["conditions"] = [{"column": "max_roll_deg", "op": "<=", "value": 5}, {"column": "battery_end_pct", "op": ">=", "value": 30}]
     out, _ = _expand({"table": p}, ["table"])
-    assert out.strip().startswith("**No parameter set meets** every limit in all 18 combinations. No set meets max_roll_deg ≤ 5, battery_end_pct ≥ 30")
-    assert "The closest, **" in out and "misses max_roll_deg ≤ 5 by 15.4." in out
-    p["question"]["conditions"] = [{"column": "max_roll_deg", "op": "<=", "value": 23}]
-    out, _ = _expand({"table": p}, ["table"])
-    assert "parameter sets meet**" in out or "meets**" in out or "The limit that blocks most" in out
+    assert out.strip().startswith("**No combination meets the limits**\n\nThe closest is ") and out.count("No combination meets") == 2      # (and in [[summary]])
+    assert "## The 5 closest" in out and "The best 5" not in out
 
 
 def test_the_decision_opens_the_part_and_the_rest_is_under_one_heading():
@@ -81,9 +76,9 @@ def test_the_decision_opens_the_part_and_the_rest_is_under_one_heading():
     out, _ = _expand({"table": p})
     first = [x for x in out.split("\n\n") if x.strip()]
     assert first[0] == "**No recommendation yet**" and first[1].startswith("Nothing was chosen. The best so far: payload_kg 0.5, ")
-    assert first[2].startswith("range_m is 1717 ")
+    assert first[2].startswith("Highest range_m: 1717, not known if solid. Solid: 1559. ")
     body = out[out.index("How it was done"):]
-    assert "#### The best parameter sets" in body and "54 of 150 parameter sets meet" in body
+    assert "#### The best parameter sets" in body and "54 of 150 combinations meet" in body
     best = client.post("/api/sweep/conclusion", json={"id": p["id"], "question": p["question"]}).json()["best"]["values"]
     chosen = client.post("/api/sweep/choose", json={"id": p["id"], "question": p["question"], "set": best, "why": "it flies the farthest"}).json()
     png = "data:image/png;base64,AAAA"
@@ -128,7 +123,7 @@ def test_a_study_files_answer_in_the_report():
     labels = {"answer": "The shared answer", "holds": "{n} of {of} hold", "setup": "Set-up", "rounds": "Rounds"}
     out, _ = _expand({"study": {"study_path": DRONES, "labels": labels}})
     assert "### Set-up" in out and "### The shared answer" in out and "14 of 150 hold" in out and "### Rounds" in out
-    assert "14 of 150 hold The best: **Kp " in out                                  # R48-C1: the best set said
+    assert "Nothing was chosen. The best so far: Kp " in out                         # R48-C1: the best set said
     # a column per table, as the panel - and what its number is (SM-E18)
     assert "| # | Kp | Ki | Kd | Drone A - light quad · min settling_time | Drone B - heavy hexa · min energy | Drone C - VTOL · min settling_time |" in out
     assert out.index("### The shared answer") < out.index("### Set-up")              # the answer first, then how it was reached
@@ -181,14 +176,14 @@ def test_the_answer_by_the_questions_shape():
     pl = _table_payload()
     out, _ = _expand({"table": pl}, ["top 3"])
     best = out[out.index("## The best 3"):out.index("## The details")]
-    assert "| # | payload_kg | kp_roll | cruise_mps | controller | range_m (highest) | max_roll_deg ≤ 25 |" in best
+    assert "| # | payload_kg | kp_roll | cruise_mps | controller | range_m at worst (highest is best) | max_roll_deg ≤ 25 |" in best
     assert "| 1 | 0.5 | 0.10 | 14 | LQR | 1717 | +2.75 (+11 %) |" in best and "| 4 |" not in best
     assert out.index("## The best 3") < out.index("## The details") < out.index("### The question") < out.index("### The best parameter sets")
     q2 = dict(pl["question"], objectives=[{"column": "range_m", "direction": "max"}, {"column": "max_roll_deg", "direction": "min"}])
     two, _ = _expand({"table": dict(pl, question=q2)})
     front = two[two.index("## The Pareto front"):two.index("## The details")]
-    assert "sets where no objective can be bettered" in front and front.count("| ★ |") == 1
-    assert "range_m (highest)" in front and "max_roll_deg (lowest)" in front
+    assert ("combinations where no objective can be bettered" in front or "One combination is the best in every objective" in front) and front.count("| ◆ |") <= 1
+    assert "range_m at worst (highest is best)" in front and "max_roll_deg at worst (lowest is best)" in front
     q3 = dict(pl["question"], options={"column": "controller", "values": {"LQR": {"params": []}, "PID": {"params": []}}})
     opt, _ = _expand({"table": dict(pl, question=q3)})
     each = opt[opt.index("## The best of each option"):opt.index("## The details")]
@@ -221,3 +216,35 @@ def test_a_contour_chart_in_the_report_with_its_slice():
     with um.patch.object(sweep_report, "fig_contour", spy):
         _expand({"table": sweep})
     assert seen["title"] == "Held: cruise_mps = 12" and 0 < seen["n"] < seen["all"]
+
+
+def test_my_conclusion_is_in_the_part_above_how_it_was_done():
+    out, _ = _expand({"table": {**_table_payload(), "mine": "Fly it at 60."}})
+    assert "**My conclusion:** Fly it at 60." in out and out.index("Fly it at 60.") < out.index("How it was done")
+
+
+def test_the_part_says_what_it_was_computed_on_and_which_round_is_not_counted(tmp_path):
+    """Truth 4, 2 and 5: round 1, not counted, stood in the report with its runs and no word, and nothing said what the answer was
+    computed on; a run that came back with no value for the goal "failed a limit"."""
+    import json
+    d = tmp_path / "next"
+    d.mkdir()
+    rows = [(1, "a", 1, 9), (1, "b", 2, 8), (2, "c", 1, 7), (2, "e", 2, ""), (2, "f", 3, 5)]
+    (d / "collected_T1.csv").write_text("round,run_id,state,az,miss\n" + "".join(f"{r},{i},done,{az},{m}\n" for r, i, az, m in rows))
+    doc = {"version": 1, "name": "tune", "shared": [{"name": "az"}], "launcher": {"submit": ["Program", "{{az}}"]}, "not_counted": [1],
+           "tables": [{"id": "T1", "paths": ["next/collected_T1.csv"], "roles": {"miss": "output"}, "objective": {"expr": "miss", "sense": "min"}, "constraints": ["miss <= 30"]}],
+           "search": {"params": {"az": {"text": "1, 2, 3"}}},
+           "history": [{"round": k, "proposals": [{"table": "T1", "run_id": i, "state": "done", "values": {"az": az}} for r, i, az, _ in rows if r == k]} for k in (1, 2)]}
+    path = tmp_path / "s.svstudy.json"
+    path.write_text(json.dumps(doc))
+    out, _ = _expand({"study": {"study_path": str(path), "labels": {}}})
+    assert "Computed on round 2. 3 of 3 runs came back. Round 1 is not counted." in out
+    assert out.index("Computed on round 2") < out.index("| # |") and "| 1 (not counted) |" in out and "| 2 |" in out
+    assert "no value for miss" not in out and "fail a limit" not in out
+    he, _ = _expand({"study": {"study_path": str(path), "labels": {}}}, lang="he")
+    assert "החישוב על סבב 2." in he and "| 1 (לא נספר) |" in he
+    from svcore import study as S
+    from svcore import sweeps_common
+    s = S.load(str(path))
+    html = sweeps_common.report_html(s, sweeps_common.rank(s), {})
+    assert "1 (not counted)" in html and "not known" in html

@@ -169,7 +169,7 @@ def test_a_round_that_is_not_whole(pg):
         good = f.read()
     at = good.index("\nimport ") + 1
     with open(prog, "w", encoding="utf-8") as f:
-        f.write(good[:at] + "import sys\nif sys.argv[sys.argv.index('azimuth') + 1] == '140':\n    sys.exit('out of range')\n" + good[at:])
+        f.write(good[:at] + "import sys\nif sys.argv[sys.argv.index('azimuth') + 1] == '140':\n    sys.exit('azimuth out of range')\n" + good[at:])
     ended = f"k => {st}.loopProgress?.points.length === k && !{st}.loopProgress.running"
 
     def back(k):
@@ -311,6 +311,41 @@ def test_run_all_is_all_the_unticked_too(pg):
         pg.locator(".dialog.small .btn.primary").click()
     pg.wait_for_function(f"{st}.loopProgress?.points.length === 1 && !{st}.loopProgress.running", timeout=90000)
     pg.wait_for_function(f"{st}.study.history?.[0]?.proposals.length === 8")
+
+
+def test_a_round_not_counted_is_not_run_again_in_silence(pg):
+    """K7: round 2 taken out of the calculation - all that are left are listed with its combinations: said, unticked, apart from
+    the number on the button; ticked, one is sent; *Count it* counts the round again."""
+    st = "window.__svStudy.state()"
+    _to_sweeps(pg)
+    pg.locator(".sw-cases-open").click()
+    pg.locator(".sw-case-pick[data-case=bin_xml]").click()
+    pg.wait_for_selector(".rc-run[data-runs='8']:enabled")
+    for k in (1, 2):
+        pg.locator(".rc-run[data-runs]:enabled").click()
+        if pg.locator(".dialog.small", has_text="Save").count():
+            pg.locator(".dialog.small .btn.primary").click()
+        pg.wait_for_function(f"k => {st}.loopProgress?.points.length === k && !{st}.loopProgress.running", arg=k, timeout=90000)
+        pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)
+        pg.locator(".sw-step-btn[data-flow=next]").click()
+    pg.evaluate("window.__svStudy.edit(s => ({ ...s, not_counted: [2] }))")
+    # all that are left: the new ones, and those of round 2 said apart from the number on the button
+    pg.locator(".lp-strategy").select_option("left")
+    pg.wait_for_selector(".rc-run[data-runs]:enabled")
+    pg.wait_for_function("+document.querySelector('.rc-run').dataset.runs > 100")
+    held = pg.locator(".rn-held")
+    held.wait_for()
+    assert int(held.get_attribute("data-n")) > 0 and "ran in round 2, not counted" in held.inner_text()
+    n, runs = int(held.get_attribute("data-n")), int(pg.locator(".rc-run").get_attribute("data-runs"))
+    row = pg.locator(".rt-table tbody tr", has=pg.locator(".rt-count-it")).first
+    row.scroll_into_view_if_needed()
+    assert not row.locator(".rt-tick input").is_checked()
+    row.locator(".rt-tick input").check()                                        # possible to run again: one tick
+    pg.wait_for_selector(f".rc-run[data-runs='{runs + 2}']")
+    assert int(held.get_attribute("data-n")) == n - 2
+    pg.locator(".rt-count-it").first.click()
+    held.wait_for(state="detached")
+    assert pg.evaluate(f"{st}.study.not_counted ?? null") is None and pg.locator(".rt-count-it").count() == 0
 
 
 def test_an_empty_study_shows_no_error_and_missing_leads_to_the_command(pg):

@@ -18,7 +18,7 @@ Study = Dict[str, Any]
 # field: (what goes here, the common mistake)
 WORDS: Dict[str, Tuple[str, str]] = {
     "values": ("The values of {column} to run: a list, or from - to with a step.", "20-80 alone does not say in which step to go."),
-    "scenario_values": ("Every value of {column} the answer must hold in; each chosen set is run in all of them.", "One value alone means the answer is known for that value only."),
+    "scenario_values": ("Every value of {column} the answer must hold in; each chosen combination is run in all of them.", "One value alone means the answer is known for that value only."),
     "name": ("The input's name, exactly as the program knows it.", "Another spelling than the program's: it would not know the value is for it."),
     "role": ("Is {column} yours to choose, or must the answer hold in all its values, or is it a result the program writes?", "A wind is seldom chosen: it is there, and the answer must hold in it."),
     "file": ("Only when {column} is a field inside a file the program reads: that file, as the program is given it.", "Left empty for an input sent by its name alone."),
@@ -26,7 +26,7 @@ WORDS: Dict[str, Tuple[str, str]] = {
     "at_most": ("The most {column} that is still good. Judges the results; it does not change what is run.", "To change what is run, change the values to run."),
     "optimize": ("What is better for {column}: smallest or largest.", "A requirement that only has to be met is a limit, not something to make smallest."),
     "weight": ("How much {column} counts beside the other results: 2 counts twice as much as 1.", "Only matters when two results or more are optimised."),
-    "judge": ("How a set is judged over {scenarios}: by the worst of them, or by their average.", "By the average, a set may fail in one of them and still win."),
+    "judge": ("How a combination is judged over {scenarios}: by the worst of them, or by their average.", "By the average, a combination may fail in one of them and still win."),
     "conditions": ("Which combinations may run at all, one condition per line, on the inputs.", "A condition on a result goes to the limits: it is not known before the run."),
     "links": ("Inputs that change together: the first value of one with the first of the other.", "They must have the same number of values."),
     "program": ("The program one run starts, with its folder.", "The line you type in the terminal goes in the command, not here."),
@@ -36,9 +36,9 @@ WORDS: Dict[str, Tuple[str, str]] = {
     "results_pattern": ("The names of the result files in that folder; * stands for any text.", "A log written there with the same ending is read as a result."),
     "workers": ("How many runs go at the same time on this PC.", "A program that writes a temporary file of a fixed name must run one at a time."),
     "time_limit": ("Seconds after which a run that has not ended is stopped and counts as failed.", "Too short, and slow but good runs are lost."),
-    "round_size": ("How many sets the next round tries; each is run in {scenarios}.", "The number of runs is larger: sets times scenarios."),
+    "round_size": ("How many combinations the next round tries; each is run in {scenarios}.", "The number of runs is larger: combinations times scenarios."),
     "stop_target": ("Stop when the best reaches this value.", "It is a value of what is optimised, not of an input."),
-    "seeds": ("How many times each set is run with other noise, or the seeds themselves.", "With one seed, a lucky run looks like a good set."),
+    "seeds": ("How many times each combination is run with other noise, or the seeds themselves.", "With one seed, a lucky run looks like a good set."),
 }
 FIELDS = tuple(WORDS)
 _FOR_COLUMN = ("values", "scenario_values", "role", "file", "at_least", "at_most", "optimize", "weight")

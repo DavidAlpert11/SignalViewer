@@ -106,7 +106,7 @@ def test_every_place_says_the_same_of_rinas_tables(rina, tmp_path, capsys):
     from app.store import Store
     md = expand_all(Store(), "⟦0⟧", [{"kind": "part", "part": "sweep", "arg": "", "opts": [], "runs": [], "sweep": {"table": {"id": tid, "question": q, "title": "t", "sections": [], "summary": [], "labels": {},
                                      "columns": ["#rank", "Kp", "#goal", "#holds"], "axes": ["Kp", "fuel"]}}}], "en")[0]
-    assert "228 of 720 meet" in md
+    assert "228 of 720 combinations meet the limit where they were measured" in md
     # the command line, as three tables and as a study made of them
     assert main(["sweep", *[os.path.join(HERE, n) for n in NAMES], "--goal", "fuel:min", "--condition", "overshoot <= 12", "--role", "wind=hold", "--export", str(tmp_path / "cli.csv"), "--json"]) == 0
     r = json.loads(capsys.readouterr().out)
@@ -166,7 +166,7 @@ def test_a_study_that_misses_runs_stays_strict_everywhere(tmp_path, capsys):
     said["decide in full"] = post("sweep/across", id=tid, question=q, across={"whole": True})["perValue"][0]["holding"]
     said["goals compared"] = post("sweep/variants", id=tid, question=q, variants=[{"goal": q["goal"], "conditions": q["conditions"]}])["variants"][0]["holding"]
     r = web.post("/api/sweep/choose", json={"id": tid, "question": q, "set": {"x": 0, "y": 0}})
-    assert r.status_code == 400 and "in every scenario it should have" in r.text
+    assert r.status_code == 400 and "It has a result in 1 of 2 scenarios" in r.text
     main(["study-rank", str(path), "--json"])
     said["study-rank"] = json.loads(capsys.readouterr().out)["counts"]["feasible"]
     main(["sweep", str(kept), "--goal", "miss:min", "--condition", "miss <= 3.6", "--json"])

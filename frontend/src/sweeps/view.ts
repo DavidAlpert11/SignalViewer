@@ -100,6 +100,7 @@ export function colLabel(t: TFn, s: Study, name: string): string {
     return o ? goalLabel(t, s, o.column, o.direction === "max", j) : name;
   }
   if (name.startsWith("#at:")) return c?.column ?? name.slice(4);
+  if (name === "#beside") return t(s.question.conditions.length === 1 ? "rhNeighbours1" : "rhNeighbours");
   if (name === "#runs") return t("rvRunsCol");
   if (name === "#holds") return t("swHoldsCol");
   if (name === "#rank") return t("swRankCol");
@@ -304,6 +305,13 @@ function defaultTableColumns(s: Study): string[] {
     ...sets.filter((c) => /^#obj\d+$/.test(c.name)).map((c) => c.name),
     ...sets.filter((c) => c.group === "condition" && c.part !== "passed").map((c) => c.name),
     ...["#robustHolds", "#robustGoal", "#robustSeen", "#score", "#pareto", "#front", ...(s.answer?.counts.where ? [] : ["#covered"])].filter((x) => have.has(x))];
+}
+
+/** The answer with the column of neighbours (G11), sorted by the share of those run that meet the limits; none was run: no value. */
+export function withBeside(s: Study, n: { hold: number[]; run: number[] } | null | undefined): Study {
+  if (!s.answer || !n || n.hold.length !== s.answer.sets[0]?.values.length) return s;
+  const col: Col = { name: "#beside", kind: "num", group: "result", values: Float32Array.from(n.hold, (h, i) => (n.run[i] ? h / n.run[i] : Number.NaN)) };
+  return { ...s, answer: { ...s.answer, sets: [...s.answer.sets, col] } };
 }
 
 /** The table's columns now: the chosen ones that this answer has, else the default. */

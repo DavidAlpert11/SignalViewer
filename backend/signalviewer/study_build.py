@@ -26,8 +26,8 @@ CHOICES = {"not_counted": ("not_counted", True), "count": ("not_counted", False)
 _LIMIT = re.compile(r"\s*([^\W\d]\w*)\s*(>=|<=)\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*")
 REPORT_WORDS = {
     "title": "Study", "setup": "Set-up", "param": "Input", "step": "step", "constraints": "Conditions on the inputs", "tables": "Tables and goals", "table": "Table",
-    "goal": "Goal", "limits": "Limits", "over": "Judged by", "answer": "The answer", "noAnswer": "No results yet.", "holds": "{n} of {of} sets meet the limits.", "notRun": "not run",
-    "fails": "fails", "more": "{n} more sets are not listed.", "rounds": "Rounds", "noRounds": "No rounds yet.", "round": "Round", "date": "Date", "runs": "Runs", "done": "Back"}
+    "goal": "Goal", "limits": "Limits", "over": "Judged by", "answer": "The answer", "noAnswer": "No results yet.", "holds": "{n} of {of} combinations meet the limits.", "notRun": "not run",
+    "fails": "fails", "more": "{n} more combinations are not listed.", "rounds": "Rounds", "noRounds": "No rounds yet.", "round": "Round", "date": "Date", "runs": "Runs", "done": "Back"}
 
 
 class Refused(ValueError):
@@ -179,7 +179,7 @@ def state_of(d: Dict[str, Any], path: str) -> Dict[str, Any]:
 
 def _check_lines(st: Dict[str, Any]) -> List[str]:
     c = st["counts"]
-    out = [f"{c['sets']:,} sets = {c['runs']:,} runs in all the values" if c.get("sets") is not None and c.get("runs") is not None else ""]
+    out = [f"{c['sets']:,} combinations = {c['runs']:,} runs in all the values" if c.get("sets") is not None and c.get("runs") is not None else ""]
     out += [f"  {x['level']}: {x['text']}" for x in st["checks"]]
     return [x for x in [*out, "Ready to run." if st["ready"] else "Not ready: the errors above first."] if x]
 
@@ -396,7 +396,7 @@ def cmd_preview(a: argparse.Namespace) -> int:
         out["out"] = os.path.abspath(a.out)
     c = t["counts"]
     lines = [f"Round {t['round']}: " + {"exhausted": "nothing left to propose in the values typed: type finer values (study-set --column).", "running": "is running now.",
-                                        "ask": "chosen by your optimizer, which study-loop asks."}.get(t["kind"], f"{c['sets']} sets, {c['runs']} runs.")]
+                                        "ask": "chosen by your optimizer, which study-loop asks."}.get(t["kind"], f"{c['sets']} combinations, {c['runs']} runs.")]
     lines += ["  " + ", ".join(f"{k}={v}" for k, v in r["values"].items()) for r in t["rows"][:10]] + ([f"  ... {t['total'] - 10} more"] if t["total"] > 10 else [])
     lines += [f"  runs: {r['command_text']}\n    in {r['cwd']}" for r in out.get("commands", [])]
     lines += [f"  error: {x}" for x in problems] + _check_lines({**st, "ready": ok})
@@ -412,7 +412,7 @@ def cmd_try(a: argparse.Namespace) -> int:
     from .study_agents import change_file
     s = _open(a.study)
     if not a.yes:
-        first = (loop.command_preview(s, view="next", n=a.run).get("runs") or [{}])[0]
+        first = loop.try_command(s, a.run)
         import sys
         print(f"study try runs one run, apart from every round:\n  {first.get('command_text', '')}\n  in {first.get('cwd', '')}", file=sys.stderr if a.json else sys.stdout)
         if not _agreed(a):
@@ -456,8 +456,8 @@ def answer_lines(ans: Dict[str, Any]) -> List[str]:
     from svcore import counted
     b = ans["best"]
     return [*(["  " + x for x in counted.said(ans)]),
-            f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {ans['held']} of {ans['of']} hold)" if b else
-            f"  no best: {ans.get('why') or 'no set meets the limits'}"]
+            f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {ans['held']} of {ans['of']} meet the limits)" if b else
+            f"  no best: {ans.get('why') or 'no combination meets the limits'}"]
 
 
 def cmd_rounds(a: argparse.Namespace) -> int:
@@ -507,7 +507,7 @@ def cmd_rounds(a: argparse.Namespace) -> int:
     _out(a, out, [*[f"round {x['round']}: {x['back']} of {x['runs']} back" + (f", {x['failed']} failed" if x["failed"] else "") + ("" if x["counted"] else " - not counted")
                     + "".join(f" - {w}" for k, w in (("by_number", "taken by number"), ("left_out", "left out"), ("gone_on_without", "gone on without the failed")) if x.get(k)) for x in rows],
                   *([] if rows else ["No rounds yet."]), *(answer_lines(ans) if rows else []),
-                  *(["  the best set changed"] if out.get("best_changed") else []), *[f"All rounds: {f}" for f in out.get("out", [])]])
+                  *(["  the best combination changed"] if out.get("best_changed") else []), *[f"All rounds: {f}" for f in out.get("out", [])]])
     return EXIT_OK
 
 
@@ -580,6 +580,14 @@ def cmd_report(a: argparse.Namespace) -> int:
     from svcore import sweeps_common
     from svcore.atomic import atomic_write
     s = _open(a.study)
+    ext = os.path.splitext(a.out)[1].lower()
+    if ext in (".pdf", ".docx") and a.full:
+        raise Refused("The whole report (--full) is written as .html.")
+    why = "" if a.full else _boss(a, s)
+    if not a.full and not why:
+        return EXIT_OK
+    if ext in (".pdf", ".docx"):
+        raise Refused(why)
     try:
         r: Optional[Dict[str, Any]] = sweeps_common.rank(s)
     except sweeps_common.StudyError:
@@ -587,8 +595,40 @@ def cmd_report(a: argparse.Namespace) -> int:
     out = a.out if a.out.lower().endswith((".html", ".htm")) else a.out + ".html"
     atomic_write(out, sweeps_common.report_html(s, r, REPORT_WORDS))
     ans = answer_of(s)
-    _out(a, {"out": os.path.abspath(out), "study": os.path.abspath(a.study), **ans}, [f"The report: {os.path.abspath(out)}", *answer_lines(ans)])
+    _out(a, {"out": os.path.abspath(out), "study": os.path.abspath(a.study), "page": "full", "why": why or None, **ans},
+         [*([why + " The whole report instead:"] if why else []), f"The report: {os.path.abspath(out)}", *answer_lines(ans)])
     return EXIT_OK
+
+
+def _boss(a: argparse.Namespace, s: Any) -> str:
+    """J16: THE page for the boss, by the maker the app has (svcore/sweep/boss_page.py), written; else why there is none."""
+    from app import boss_file
+    from svcore.sweep import boss_page
+    from svcore.sweep.conclusion import conclusion, lines_of, look_closer
+    from svcore.sweep.evaluate import answer, prepare
+    from svcore.sweep.from_study import question_of_table
+    from svcore.sweeps_common import StudyError
+    if len(s.tables) > 1:
+        return "The page for the boss is of a study of one system."
+    try:
+        table, q = question_of_table(s)
+        p = prepare(table, q)
+        if not p.n_sets:
+            return "The study has no results yet."
+        ans = answer(p, q)
+    except (StudyError, OSError, ValueError) as e:
+        return f"There is nothing to conclude yet: {e}"
+    c = conclusion(p, ans, q, s, s.tables[0])
+    look_closer(s, c)
+    out = os.path.abspath(a.out if os.path.splitext(a.out)[1].lower() in boss_file.EXTS else a.out + ".html")
+    page = boss_page.page(p, ans, q, c, boss_file.words(a.lang), a.lang, s, s.tables[0], boss_page.called(s, "", p, q), a.name or "", a.mine, a.how)
+    try:
+        made = boss_file.write(page, out)
+    except OSError as e:
+        raise Refused(f"Could not write {out}: {e.strerror or e}") from None
+    _out(a, {"out": out, "study": os.path.abspath(a.study), "page": "boss", "made": made, "title": page.name, "decided": page.decided, "conclusion": {k: c[k] for k in ("state", "head", "best", "chosen")}, **answer_of(s)},
+         [f"The page for the boss: {out}", *(["  Nothing is chosen yet, and the page says so: study-choose STUDY best --why \"...\""] if not page.decided else []), *(f"  {x}" for x in lines_of(c)[:4])])
+    return ""
 
 
 def cmd_stop(a: argparse.Namespace) -> int:
@@ -870,9 +910,14 @@ def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--written-to", metavar="FOLDER/NAME", help="where it writes the recording, with {{run_index}} in the name (default: the run's own folder)")
     p.add_argument("--many", action="store_true", help="more than 20 runs are meant")
     p.add_argument("--yes", action="store_true", help="run the study's command without asking (it runs the user's programs)")
-    p = add("report", cmd_report, "a study's report as one HTML page: its set-up, goal, the answer and what it was computed on, the rounds")
+    p = add("report", cmd_report, "the page for the boss, the same as the app's: the decision and why, the value against the limit, what would change it, the picture")
     p.add_argument("study", help="the .svstudy.json file")
-    p.add_argument("--out", required=True, help="the .html file to write")
+    p.add_argument("--out", required=True, help="the file to write: .html, .pdf (this page printed by the computer's browser; none: the report's PDF) or .docx")
+    p.add_argument("--lang", choices=["en", "he"], default="en", help="the page's language")
+    p.add_argument("--name", help="who sends it, at its head")
+    p.add_argument("--mine", metavar="TEXT", help="a conclusion of the user's own, under the decision (not given: the one written in the app's page, kept in the study)")
+    p.add_argument("--how", action="store_true", help="with how it was done: the question, what it was computed on, the first ten")
+    p.add_argument("--full", action="store_true", help="the study's whole report instead (.html): its set-up, goal, answer and rounds")
     p = add("stop", cmd_stop, "ask whoever runs this study (the app, or study-loop in another terminal) to stop after its round, or now")
     p.add_argument("study", help="the .svstudy.json file")
     p.add_argument("--go-on", action="store_true", help="instead: let a round that paused after its first failures go on anyway")

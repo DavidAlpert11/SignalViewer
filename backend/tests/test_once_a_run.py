@@ -145,7 +145,8 @@ def test_a_joined_tables_best_is_one_that_counts(tmp_path):
     st = strips.strip(df, p, a, q, strips._each(df, q, p.counting))
     chip = next(c for c in st["chips"] if c.get("table") == "old")
     assert chip["best"]["goal"] == 12 and chip["best"]["values"]["az"] == 70
-    assert chip["own_best"]["goal"] == 1 and chip["why_not"] == {"code": "run_again", "args": {"round": 2, "goal": 9.0, "own": 1.0}}
+    assert chip["own_best"]["goal"] == 1 and {k: chip["why_not"][k] for k in ("code", "args")} == {"code": "run_again", "args": {"round": 2, "goal": 9.0, "own": 1.0}}
+    assert chip["why_not"]["said"]["text"] == "Its 1 at az 80 was run again in round 2, and that result, 9, counts."
     first = next(c for c in st["chips"] if c.get("round") == 1)
     assert first["best"]["goal"] == 15 and first["own_best"]["goal"] == 2 and first["why_not"]["args"]["round"] == 2      # a round too (A3)
     assert "own_best" not in next(c for c in st["chips"] if c.get("round") == 2)

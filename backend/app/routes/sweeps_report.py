@@ -123,7 +123,11 @@ class AcrossReq(BaseModel):
 def across_answer(tid: str, q: Dict[str, Any], spec: Dict[str, Any]) -> Dict[str, Any]:
     """The study across one column's values (svcore/sweep/transfer.py) on an open table."""
     from svcore.sweep.transfer import transfer_spec
+    from svcore import counted
     t = _get(tid)
+    found = counted.study_and_table(t.get("path") or "", q.get("study"))
+    if "chosen" not in q and found is not None:           # (the decision, so that no other is called the one to take)
+        q = {**q, "chosen": found[0].extra.get("chosen")}
     try:
         return transfer_spec(t["df"], counting_of(t, q), spec)
     except (sweep.QuestionError, sweep.DerivedError, ValueError) as e:

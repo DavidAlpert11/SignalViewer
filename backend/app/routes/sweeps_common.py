@@ -52,6 +52,16 @@ def common(req: StudyReq):
         fail(400, str(e))
 
 
+@router.post("/api/sweeps/study/head")
+def study_head(req: StudyReq):
+    """W9: the head of the study's conclusion (svcore/sweep/headline.py) - what the card of the best run prints while no table is open."""
+    from svcore.sweep.from_study import conclusion_of_study
+    try:
+        return {"head": conclusion_of_study(study_of(req))["head"]}
+    except (sweeps_common.StudyError, ValueError) as e:
+        fail(400, str(e))
+
+
 class NextReq(StudyReq):
     as_shown: bool = False                 # RN-2: the round Next runs' table shows (any strategy, the user's changes in it)
     shown: Optional[str] = None            # the proposal that table showed: another one now is said, not written

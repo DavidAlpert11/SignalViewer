@@ -121,7 +121,7 @@ def test_the_route_and_the_command_line(tmp_path, capsys):
     assert bad.status_code == 400 and "how many" in bad.json()["detail"]
     assert study_cli(["pool", s.path, "--pick", "spread", "--n", "3"]) == 0
     out = capsys.readouterr().out
-    assert "32 sets x 3 scenario combinations = 96 runs" in out and "Take spread 3: 3 sets = 9 runs" in out
+    assert "32 combinations x 3 scenarios = 96 runs" in out and "Take spread 3: 3 combinations = 9 runs" in out
 
 
 def test_a_start_block_with_only_a_pick_keeps_the_demos_scenarios():

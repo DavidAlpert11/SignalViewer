@@ -26,8 +26,9 @@ export function writeEdits(s: Study, e: EditedRuns | null): Study {
     const set = Object.fromEntries(Object.entries(e.set ?? {}).filter(([, v]) => Object.keys(v).length));
     if (Object.keys(set).length) x.set = set;
     if (e.off?.length) x.off = [...new Set(e.off)].sort((a, b) => a - b);
+    if (e.on?.length) x.on = [...new Set(e.on)].sort((a, b) => a - b);
     if (e.add?.length) x.add = e.add;
-    if (x.set || x.off || x.add) next.edited_runs = x;
+    if (x.set || x.off || x.on || x.add) next.edited_runs = x;
   }
   return { ...s, next };
 }
@@ -44,10 +45,16 @@ export function setCell(s: Study, t: RoundTable, r: RoundRow, column: string, v:
   return writeEdits(s, e);
 }
 
+/** The runs of the page that will not be sent, as the study says it now. */
+export function offOf(s: Study | null | undefined, t: RoundTable): Set<number> {
+  const e = s ? of(s, t) : undefined, on = new Set(e?.on ?? []);
+  return new Set([...(e?.off ?? []), ...t.rows.filter((r) => r.ran !== undefined && !on.has(r.n)).map((r) => r.n)]);
+}
 export function tick(s: Study, t: RoundTable, n: number, on: boolean): Study {
   const e = of(s, t);
-  e.off = (e.off ?? []).filter((x) => x !== n);
-  if (!on) e.off.push(n);
+  // one a round not counted ran already is off by itself: its tick is what is kept
+  const list = t.rows.find((r) => r.n === n)?.ran !== undefined ? "on" : "off", left = (e[list] ?? []).filter((x) => x !== n);
+  e[list] = on === (list === "on") ? [...left, n] : left;
   return writeEdits(s, e);
 }
 

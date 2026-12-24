@@ -39,6 +39,7 @@ export const PARTS = ["toc", "requirements", "overview", "health", "runs", "trac
  *  editor's suggestions); `ready` opens the last studies when nothing is open and waits for their answers. */
 interface SweepSource {
   data: (lang: Lang, name?: string) => Record<string, unknown> | null; name: () => string; made: (path: string) => void;
+  /** what the heading over it says now: the tables that are counted */ title: (name?: string) => string;
   has: (name: string) => boolean; names: () => string[]; ready: () => Promise<void>;
 }
 let sweepSource: SweepSource | null = null;
@@ -118,7 +119,23 @@ export function defaultDocText(ws: Workspace, lang: Lang): string {
 }
 
 /** The text of the session's report: what the user wrote, else the default made from the old form. */
-export const docText = (ws: Workspace, lang: Lang) => ws.report?.doc?.text ?? defaultDocText(ws, lang);
+export const docText = (ws: Workspace, lang: Lang): string => {
+  const d = ws.report?.doc;
+  if (!d) return defaultDocText(ws, lang);
+  const now = d.own ? sweepTitle(d.text) : "";
+  return d.own && now && now !== d.own ? d.text.replace(headingOf(d.own), (_m, h: string) => `${h} ${now}`) : d.text;
+};
+const headingOf = (title: string) => new RegExp(`^(#{1,2}) ${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[ \\t]*$`, "m");
+/** The title of the first sweep a text shows, as its table is counted now ("": it is not open). */
+const sweepTitle = (text: string): string => { const m = /\[\[\s*sweep(?:\s+([^\]|]*?))?\s*(?:\||\]\])/i.exec(text); return m ? sweepSource?.title(m[1]?.trim() || undefined) ?? "" : ""; };
+/** The report's text as it is kept - every way that writes it comes here. The app's own heading stays the app's while nobody
+ *  typed over it; a report that begins now is about the recordings open now, one already written keeps its own (WA-4). */
+export function docOf(ws: Workspace, text: string, own = ws.report?.doc?.own): ReportDoc {
+  const mine = own && [sweepTitle(text), own].find((x) => x && headingOf(x).test(text));
+  const doc = ws.report?.doc;
+  const about = doc?.text.trim() && doc.about ? doc.about : aboutOf(useApp.getState().runs);
+  return { v: 1, text, ...(about.length && text.trim() ? { about } : {}), ...(mine ? { own: mine } : {}) };
+}
 
 /** WA-4: the recordings a report's parts read: those it was written about (by path, else by name) that are open - every
  *  open recording for a report that names none, or when none of its own is open (`missing`: those of its own not open;
@@ -134,17 +151,9 @@ export function reportRuns(ws: Workspace, all: RunInfo[]): { runs: RunInfo[]; ot
 }
 export const aboutOf = (runs: RunInfo[]) => runs.filter((r) => r.format !== "derived").map((r) => ({ path: r.path, name: r.name }));
 
-/** WA-4: the report's text written - every way that writes it comes here. A report that begins now is about the
- *  recordings open now; one already written keeps its own. */
-export function writtenDoc(ws: Workspace, text: string): ReportDoc {
-  const doc = ws.report?.doc;
-  const about = doc?.text.trim() && doc.about ? doc.about : aboutOf(useApp.getState().runs);
-  return { v: 1, text, ...(about.length && text.trim() ? { about } : {}) };
-}
-
 /** Add a piece at the end of the report (a plot's "Add to report", Compare's verdict) - inside a commit. */
 export function appendToDoc(ws: Workspace, lang: Lang, piece: string): Workspace {
-  ws.report = { ...metaOf(ws, lang), doc: writtenDoc(ws, placePiece(docText(ws, lang), piece)) };
+  ws.report = { ...metaOf(ws, lang), doc: docOf(ws, placePiece(docText(ws, lang), piece)) };
   return ws;
 }
 

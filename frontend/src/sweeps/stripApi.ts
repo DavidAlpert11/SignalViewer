@@ -16,7 +16,7 @@ export interface Chip {
   round?: number; table?: string; name?: string; as?: "join" | "compare";
   runs: number; sets: number; holding: number; best: ChipBest | null; star: boolean; counted: boolean; can_count: boolean;
   /** its best by itself, when another round's newer result of the same combination counts instead */
-  own_best?: ChipBest | null; why_not?: { code: string; args: { round: number; goal: number | null; own: number | null } } | null;
+  own_best?: ChipBest | null; why_not?: { code: string; args: { round: number; goal: number | null; own: number | null }; said?: Concluded | null } | null;
   /** why it is not counted (a table), left_out (a round), or where: *Keep runs where* leaves none of it */
   why?: "unticked" | "match_columns" | "file_changed" | "file_gone" | "file" | "compare" | "not_read" | "left_out" | "where";
   /** a joined table: how many of its rows count (the rounds ran the others again) */

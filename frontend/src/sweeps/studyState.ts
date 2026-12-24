@@ -1,6 +1,7 @@
 /* The Sweeps area's store, its parts before the store itself (UX5.5: split out of sweeps/state.ts as they were): the
    study file's state, a study's types (columns, tables, the saved form), Undo's snapshots and the pure helpers the store
    uses. sweeps/state.ts re-exports all of it - import from there. */
+import { recipeFiles } from "./recipe";
 import { asOption } from "./columnRoles";
 import { removeOption } from "./options";
 import type { Group } from "./groups";
@@ -12,6 +13,7 @@ import { axesSpec, colourSpec, runSelection, type RunSelection } from "./selecti
 import { useApp } from "../store";
 import type { AcrossSpec, Answer, Condition, Derived, Filter, GoalVariant, Iteration, LogEntry, LogKind, Question, Tolerance, View } from "./model";
 import type { CommonResult, DemoProgress, LauncherStatusResult, LauncherSubmitResult, LoopProgress, NextRunsResult, Study as StudyFile } from "./studyTypes";
+export { recipeFiles };
 
 /** The study file's part of the area (C4: one store) - Set up / Together / the loop / the demo, edited as the
  *  `.svstudy.json` it is saved to (studyStore.ts holds its actions). Its edits share the area's one Undo. */
@@ -84,9 +86,6 @@ export interface StudyTable {
   merged: boolean;
 }
 
-/** The files a table is read from (a merged table: its parts'), in order. */
-export const recipeFiles = (r: StudyTable["recipe"]): string[] =>
-  "merge" in r ? r.merge.parts.flatMap(recipeFiles) : "path" in r && r.path ? [r.path, ...(r.merged ?? []).map((m) => m.path)] : [];
 const baseName = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? p;
 
 export interface Study {
@@ -231,7 +230,7 @@ export interface SweepsState {
   active: number;
   busy: boolean;
   error: string;
-  open: (path: string, saved?: SavedStudy) => Promise<void>;
+  open: (path: string, saved?: SavedStudy, /** the table of the study in hand it is */ studyTable?: string) => Promise<void>;
   /** the templates dialog is open */
   templatesOpen: boolean;
   /** *Paste a command* over the open study (PasteCommand.tsx) */
@@ -364,10 +363,6 @@ export interface SweepsState {
 }
 
 /** A table's parallel plot in the Data step, as the user left it. */
-/** FR5: the active table is a table of recordings, and no study file is open (a study's tables are runs). */
-export const isRecordings = (s: { studies: Study[]; active: number; common: { open: boolean } }): boolean =>
-  !!s.studies[s.active]?.recordings && !s.common.open;
-
 export interface RawView {
   axes: string[]; colorBy: string | null;
   scales: Record<string, Scale>; reversed: Record<string, boolean>;

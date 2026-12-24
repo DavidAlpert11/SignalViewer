@@ -544,6 +544,24 @@ def claimed(s: studies.Study) -> Tuple[studies.Study, List[Dict[str, Any]]]:
     return s, said
 
 
+def folders_follow(s: studies.Study, was: str) -> None:
+    """The study `s` was kept under another name because a new one is written over its file `was` (studies.save_edits): its
+    folders of rounds go on being its own - their mark names it now - so the new one takes folders of its own (`claimed`)
+    and never writes over these results. A folder whose mark names a third study is left."""
+    for base in _bases(s).values():
+        mark = _read_mark(base) if base else {}
+        at = os.path.join(base, str(mark.get("study") or "")) if mark else ""
+        if not base or not os.path.isdir(base) or (mark and _fkey(at) != _fkey(was) and _fkey(str(mark.get("path") or "")) != _fkey(was)):
+            continue
+        if not mark and not _recorded(s):
+            continue
+        try:
+            atomic_write(os.path.join(base, MARK), json.dumps({**mark, "study": _from(base, s.path), "path": os.path.abspath(s.path),
+                                                               "name": s.name or os.path.basename(s.path)}, indent=1, ensure_ascii=False))
+        except OSError:
+            pass
+
+
 def mark_folders(s: studies.Study, moved: Sequence[Dict[str, Any]] = ()) -> None:
     """The study's name in its folders of rounds (E1), written when a round is sent; never over another study's.
     moved: what `claimed` changed, kept in the mark (the round's report says it)."""
@@ -2883,7 +2901,7 @@ def run_merge(s: studies.Study, k: Optional[int] = None) -> List[str]:
         code = _run_command(args, rdir, log)
         if code != 0 or not os.path.isfile(v["out"]):
             raise LauncherError(f"The merge program of round {k} " + (f"exited with {code}" if code else f"wrote no {v['out']}")
-                                + f" - its output is in {log}. Fix it, then *Merge again*.")
+                                + f" - its output is in {log}. Fix it, then *Read the results again*.")
         outs.append(v["out"])
     return outs
 

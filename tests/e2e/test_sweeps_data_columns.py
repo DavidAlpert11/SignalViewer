@@ -39,6 +39,8 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
         pg.locator(".sw-join-keys .sw-pill", has_text=key).click()
     pg.wait_for_selector(".sw-merge-preview:has-text('6 rows')")                 # an outer join: every key once
     pg.locator(".sw-merge .btn", has_text="Create merged table").click()
+    pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('merged (2 tables) 2')")   # it is on the screen, Details closed
+    pg.locator(".tp-details-btn").click()
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 4")
     # shown at once (UR11: in the Tables list - the copy beside the Table / Parallel tabs is gone)
     assert "merged (2 tables)" in pg.locator(".sw-table-item").nth(3).inner_text()
@@ -74,11 +76,14 @@ def test_source_column_and_closing_tables(pg):
     pg.locator(".sw-merge select").select_option("concat")
     pg.locator(".sw-source-name").fill("version")
     pg.locator(".sw-merge .btn", has_text="Create merged table").click()
-    pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 4")
+    pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('merged (2 tables) 2')")
     from test_sweeps_flow import _tab
     _tab(pg, "runs")
     pg.wait_for_selector(".sw-raw th:has-text('version')")
     # closing the table in use: the next steps go on with another
+    pg.locator(".tp-details-btn").click()
+    pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 4")
+    assert pg.locator(".tp-details table").count() == 1                            # the tables once (G14)
     pg.locator(".sw-table-item").nth(0).locator("button[aria-label^='Remove']").click()
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 3")
     assert pg.locator(".sw-pills .sw-tbl-pill").count() >= 1

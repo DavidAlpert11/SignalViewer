@@ -65,7 +65,6 @@
 .sw-chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 4px 0 6px; border: 1px solid var(--line-strong); border-radius: 12px; font-size: var(--fs-s); cursor: grab; background: var(--panel); }
 .sw-chip.dragging { opacity: .4; }
 .sw-chip button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 3px; }
-.sw-ramp { width: 70px; height: 8px; border-radius: 4px; }
 .sw-count { margin-inline-start: auto; white-space: nowrap; }
 .pp-scroll { flex: none; overflow-x: auto; overflow-y: hidden; direction: ltr; background: var(--plot-bg); border: 1px solid var(--line); border-radius: 8px; }
 .pp { position: relative; flex: none; overflow: hidden; }
@@ -510,14 +509,10 @@
 .pp canvas.zoomed { cursor: grab; } .pp canvas.panning { cursor: grabbing; }
 
 /* the Data step's side panel: the tables, the merge, Continue with */
-.sw-table-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-.sw-table-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 4px; padding: 3px 6px;
-  border: 1px solid transparent; border-radius: 6px; }
-.sw-table-item.on { border-color: var(--select); background: var(--select-soft); }   /* a selection (A1: amber is the cursor only) */
+.sw-table-item.on { background: var(--select-soft); }   /* a selection (A1: amber is the cursor only) */
 .sw-table-item.used .sw-table-name { font-weight: 600; }
 .sw-table-name { display: flex; align-items: center; gap: 4px; min-width: 0; border: 0; background: none; padding: 2px 0; color: var(--ink-strong); font: inherit; cursor: pointer; text-align: start; }
 .sw-table-name svg { flex: none; color: var(--muted); }
-.sw-table-rows { font-variant-numeric: tabular-nums; }
 .sw-merge .sw-row { flex-wrap: wrap; }
 .sw-source-name { width: 9em; margin-inline-start: 6px; }
 .sw-merge-preview { margin: 0; }
@@ -722,8 +717,6 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .sw-across-pline.none { stroke: var(--muted); stroke-dasharray: 4 3; opacity: 0.6; }
 .sw-across-pastband { fill: var(--danger); opacity: 0.12; }
 .sw-across-limitmark { stroke: var(--danger); stroke-width: 2.5; }
-.sw-across-ramp-wrap { gap: 4px; }
-.sw-across-ramp { display: inline-block; width: 90px; height: 8px; border-radius: 2px; }
 .sw-across-words { margin-top: 8px; }
 .sw-across-words summary { cursor: pointer; font-weight: 600; }
 .sw-across-words-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 6px 14px; margin-top: 6px; }
@@ -888,7 +881,7 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .tp-panel-head { display: flex; align-items: center; gap: 10px; }
 .tp-panel-head .iconbtn { margin-inline-start: auto; }
 .tp-scroll { max-height: 260px; overflow: auto; }
-.tp-scroll .sw-table { width: auto; }
+.tp-scroll .sw-table { width: auto; min-width: min(100%, 720px); }
 .tp-dim { color: var(--muted); }
 .tp-acts { white-space: nowrap; }
 .tp-acts .linklike { margin-inline-end: 10px; }
@@ -912,7 +905,10 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .tp-boss-page { width: min(1000px, 94vw); max-height: 92vh; height: 92vh; }
 .tp-boss-mine { display: flex; flex-direction: column; gap: 4px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
 .tp-boss-mine textarea { width: 100%; resize: vertical; }
-.tp-boss-frame { flex: 1; width: 100%; border: 0; padding: 0; min-height: 0; }
+.tp-boss-room { flex: 1; min-height: 0; overflow: auto; background: #eef1f6; position: relative; }
+.tp-boss-room iframe { display: block; width: 100%; border: 0; min-height: 100%; }
+/* the page being drawn, under the one on screen until it is whole */
+.tp-boss-room iframe.tp-boss-next { position: absolute; inset: 0 0 auto 0; opacity: 0; pointer-events: none; }
 p.tp-boss-frame { padding: 18px; }
 
 /* SF: Data - the first line (how the table was read, the best so far, the main button), the line-per switch; Results - the folds */
@@ -971,7 +967,6 @@ p.tp-boss-frame { padding: 18px; }
 .gw-cell .sw-limit-met { display: block; margin-top: var(--sp-0_5); }
 .pl-row-tools { width: 36px; }
 .ec-page .sw-table-wrap > .pl-add { display: inline-block; margin: var(--sp-2) var(--sp-3) var(--sp-3); }
-.tp-parts { max-width: 420px; }
 .ec-page .pl-envelope .rl { max-width: none; }
 .ec-page .pl-envelope .rl .btn.sm, .ec-page .sw-range-cell .rl .btn.sm { border-color: var(--line-strong); }
 .sw-center.ec-page > *, .ec-page .sw-plan-center > * { flex: none; }

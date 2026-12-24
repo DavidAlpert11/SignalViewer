@@ -22,9 +22,7 @@ export default function MidStudyNotes({ p }: { p: LoopProgress }) {
   const val = (v: number | string) => (typeof v === "number" ? fmtNum(v, "en", 6) : v);
   return (
     <div className="ms-notes" role="note" data-goal-changed={p.goal_changed ? "1" : undefined}>
-      {goal && <p className="ms-note ms-goal">{t("msGoalChanged", { n: p.goal_since! })}
-        {p.goal_was && <> <span className="hint ms-goal-was">{t("msGoalWas", { n: p.goal_since!, g: `\u2068${p.goal_was}\u2069` })}</span></>}
-        {p.goal_changed && <> <span className="hint">{t("msGoalNext")}</span></>}</p>}
+      {goal && <p className="ms-note ms-goal" title={p.goal_was ? t("msGoalWas", { n: p.goal_since!, g: `\u2068${p.goal_was}\u2069` }) : undefined}>{t("msGoalChanged")}</p>}
       {p.target_ignored && <p className="ms-note ms-target">
         {t("msTargetIgnored", { v: fmtNum(p.target_ignored.target, lang, 6), g: `\u2068${p.target_ignored.goal}\u2069` })}{" "}
         <button className="linklike ms-target-keep" onClick={() => editStudy(retarget)}>{t("msTargetKeep", { v: fmtNum(p.target_ignored.target, lang, 6) })}</button></p>}

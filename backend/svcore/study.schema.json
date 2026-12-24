@@ -474,6 +474,13 @@
        },
        "description": "run number -> {input: its value in this round}"
       },
+      "on": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "description": "numbers of runs that came back in a round not counted (off by themselves) and are to be run again"
+      },
       "off": {
        "type": "array",
        "items": {
@@ -1162,6 +1169,10 @@
    "required": ["set"],
    "additionalProperties": true,
    "description": "T: the decision (study-choose, or Choose one in Results). A table opened alone keeps its own in its .svsweep (question.chosen). Optional."
+  },
+  "my_conclusion": {
+   "type": "string",
+   "description": "K6: what the user wrote under the decision (Page for the boss > My conclusion), in their own words: on that page, in the full report and from study-report. A table opened alone keeps its own in its .svsweep (view.conclusion). Optional."
   },
   "tables_not_counted": {
    "type": "array",

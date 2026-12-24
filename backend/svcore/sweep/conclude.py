@@ -67,9 +67,9 @@ TEXTS = {
     "assume_breaks": "If {column} is {value}, {n} breaks {lim}: {goal} is {then}.",
     "assume_worse": "If {column} is {value}, {n} gives {goal} {then}, still within {lim}.",
     "assume_plain": "If {column} is {value}, {n} gives {goal} {then}.",
-    "assume_unrun_at": "{n} was not run at {column} = {value}.",
+    "assume_unrun_at": "{n} has no result at {column} = {value}.",
     "assume_fine": "No other value of {column} that was run makes any of them worse.",
-    "assume_unrun": "None of them was run at another {column}.",
+    "assume_unrun": "None of them has a result at another {column}.",
     "assume_other_solid": "{n} gives {then} there, and is solid.",
     "assume_other_single": "{n} gives {then} there, but nothing beside it meets {lim}.",
     "assume_other": "{n} gives {then} there, but is not known to be solid.",
@@ -86,9 +86,8 @@ TEXTS = {
     "chosen_stands": "Nothing found since is better than the chosen one.",
     "chosen_beaten": "{set} is better now: {goal} is {then}, the chosen one gives {now}.",
     "chosen_fails": "The chosen one does not meet {lim} now.",
-    "chosen_gone": "The chosen one is not among the combinations counted now.",
     "change_beside": "One step from ✓, at {at}, {lim} would be broken.",
-    "change_unrun_at": "✓ was not run at {at}.",
+    "change_unrun_at": "✓ has no result at {at}.",
     "change_unrun_beside": "{n} of the {all} one step away from ✓ were not run.",
     "change_no_steps": "Not known what would change the decision: nothing is one step away from ✓.",
     "change_none": "Nothing that was tried changes the decision: it meets {lim} at every other {columns}, and so do all {all} one step away.",
@@ -101,13 +100,13 @@ TEXTS = {
     "own_holds": "With {column} {among} {n} meets {lim} too: {goal} is {then} at worst.",
     "own_gives": "With {column} {among} {n} gives {goal} {then} at worst.",
     "own_breaks": "{n} breaks {lim} if {column} is {among}: {goal} is {then}.",
-    "own_unrun": "{n} was not run at another {column}.",
+    "own_unrun": "{n} has no result at another {column}.",
     "lead_min": "Lowest {goal}: {then}, {how}, at {set}. Solid: {then2}, at {set2}: {cost} more.",
     "lead_max": "Highest {goal}: {then}, {how}, at {set}. Solid: {then2}, at {set2}: {cost} less.",
     "lead_free": "The lowest or highest {goal}, {then}, is {how}, at {set}. As good and solid: {set2}.",
     "it": "it",
     "how_edge": "sensitive", "how_single": "on a single value", "how_unknown": "not known whether it is solid",
-    "why_not": "Why not ★ ({set}; {goal} {then}): {reasons}.",
+    "why_not": "Why not {n} ({set}; {goal} {then}): {reasons}.",
     "why_single": "no combination beside it meets {lim}", "why_edge": "one step in {among} breaks {lim}",
     "why_prefer": "it needs {column} {value}, not {want}", "why_breaks": "it breaks {lim} if {column} is {among}",
     "check_double0": "no double rows", "check_double": "{k} double rows", "check_empty0": "no empty cells", "check_empty": "{k} empty cells",
@@ -137,6 +136,187 @@ TEXTS = {
     "res_differs": "{column} differs by up to {pct} % in {count} of {of} shared runs.",
     "top_one": "All {k} were measured at {at} only.",
     "fail_again": "These will probably fail again the same way, unless the program or its settings change: every run at {column} {among} failed.",
+    # ---- svcore/sweep/headline.py: the headline, its lines, the picture's title
+    "h_set": "{set}",
+    "h_val": "{goal} {then}",
+    "h_over": "over {lim} if {column} is {among} ({goal} {then})",
+    "h_out": "outside {lim} if {column} is {among} ({goal} {then})",
+    "h_also": "also at {column} {among}: at worst {then}",
+    "h_gives": "at {column} {among}: at worst {then}",
+    "h_near": "{column} {then}, limit {limit}: only {left} left",
+    "h_beside": "{hold} of {run} beside it meet {lim}",
+    "h_unknown": "not known if solid: {run} of {all} beside it were run, {hold} of them meet {lim}",
+    "h_unknown0": "not known if solid: none of the {all} beside it was run",
+    "h_no_limit": "no limit is set",
+    "h_is_best": "also the best",
+    "h_no_goal": "No goal yet: there is nothing to rank the combinations by",
+    "h_set_goal": "Nothing says which of them is best: set a goal",
+    "h_meet": "{k} of {of} combinations meet {lim}",
+    "h_meet_where": "{k} of {of} combinations meet {lim} where they were measured",
+    "h_nothing": "Nothing was run yet",
+    "h_nothing_of": "No run has a value of {goal}",
+    "h_so_far": "So far {k} of {of} runs came back",
+    "h_missing": "{k} of {of} runs did not come back",
+    "h_missing1": "1 of {of} runs did not come back",
+    "h_not_back": "Not all the runs came back",
+    "h_all_at": "All {k} at {column} {among}: \"{reason}\"",
+    "h_some_at": "the {k} of round {now} at {column} {among}: \"{reason}\"",
+    "h_reason": "\"{reason}\"",
+    "h_reasons": "\"{reason}\" ({k}), and {more} more",
+    "h_again": "run again, they will probably fail the same way",
+    "h_and_unmatched": "{k} of them came back and did not match what was sent",
+    "h_best_back": "Best of those that came back: {goal} {then} at {set}",
+    "h_best_whole": "Best of the {k} with every run back: {goal} {then} at {set}",
+    "h_first_back": "First of those that came back: {set}",
+    "h_none_back": "Of the {k} with every run back, none meets {lim}",
+    "h_none_whole": "No combination has every run back",
+    "h_unmatched": "{k} of {of} runs came back and did not match what was sent",
+    "h_unmatched_how": "Their inputs differ from the ones that were sent, so they are not counted",
+    "h_unmatched_round": "The {k} runs of round {now} did not match what was sent: they are not counted",
+    "h_incomplete_at": "No combination has a result at every {col}: {at} is missing",
+    "h_incomplete": "No combination has a result at every {col}",
+    "h_most": "The most any of them has is {k} of {of}",
+    "h_never_at": "Nothing was run at {at} yet",
+    "h_without_min": "Without {at}, the lowest {goal} that meets {lim} is {then}, at {set}",
+    "h_without_max": "Without {at}, the highest {goal} that meets {lim} is {then}, at {set}",
+    "h_without_min_all": "Without {at}, the lowest {goal} is {then}, at {set}",
+    "h_without_max_all": "Without {at}, the highest {goal} is {then}, at {set}",
+    "h_without_none": "Without {at} none of the {k} meets {lim} either",
+    "h_never_some": "{k} of {of} combinations were also run at {at}",
+    "h_ahead": "{k} of the others may still be better",
+    "h_not_yet": "{k} more were not run at {at} yet",
+    "h_only_one": "Each combination was measured at one {col} only: no one best for all",
+    "h_not_all": "No combination was measured at every {col}: no one best for all",
+    "h_whole_none": "Of the {k} measured at every {col}, none meets {lim}: no one best for all",
+    "h_none_at": "at {k} of {of} values of {col} none meets {lim}",
+    "h_each_min": "Lowest {goal} that meets {lim}: {items}",
+    "h_each_max": "Highest {goal} that meets {lim}: {items}",
+    "h_each_min_all": "Lowest {goal}: {items}",
+    "h_each_max_all": "Highest {goal}: {items}",
+    "h_at_first": "{then} at {col} {at}",
+    "h_at": "{then} at {at}",
+    "h_range_min": "Lowest {goal} that meets {lim}: {low} to {high}, by {col}",
+    "h_range_max": "Highest {goal} that meets {lim}: {low} to {high}, by {col}",
+    "h_range_min_all": "Lowest {goal}: {low} to {high}, by {col}",
+    "h_range_max_all": "Highest {goal}: {low} to {high}, by {col}",
+    "h_none": "No combination meets {lim}",
+    "h_none_of": "Of the {k} combinations with every run back, none meets {lim}",
+    "h_not_known": "{k} more lack a result, so it is not known whether they meet {lim}",
+    "h_lead_min_edge": "Lowest {goal}: {then}, but sensitive. Solid: {then2}",
+    "h_lead_min_single": "Lowest {goal}: {then}, but on a single value. Solid: {then2}",
+    "h_lead_min_unknown": "Lowest {goal}: {then}, not known if solid. Solid: {then2}",
+    "h_lead_max_edge": "Highest {goal}: {then}, but sensitive. Solid: {then2}",
+    "h_lead_max_single": "Highest {goal}: {then}, but on a single value. Solid: {then2}",
+    "h_lead_max_unknown": "Highest {goal}: {then}, not known if solid. Solid: {then2}",
+    "h_lead_free_edge": "Two give {goal} {then}: the first is sensitive, the second solid",
+    "h_lead_free_single": "Two give {goal} {then}: the first is on a single value, the second solid",
+    "h_lead_free_unknown": "Two give {goal} {then}: the second is solid, the first not known",
+    "h_star_lower": "★ is lower: {then}, at {set}",
+    "h_star_higher": "★ is higher: {then}, at {set}",
+    "h_star_same": "★ gives the same, at {set}",
+    "h_star_first": "★ is first in the ranking: {set}",
+    "h_how_edge": "sensitive",
+    "h_how_single": "on a single value",
+    "h_how_unknown": "not known if solid",
+    "h_other_open": "Another is first so far: {set}",
+    "h_best_there": "The best at {at}",
+    "h_there": "At {at} the best gives {then}: {set}",
+    "h_there_lower": "At {at} another is lower: {then}, at {set}",
+    "h_there_higher": "At {at} another is higher: {then}, at {set}",
+    "h_program": "The program changed between round {was} and round {now}: the results are of two programs",
+    "h_program_in": "The program changed inside round {now}: its results are of two programs",
+    "h_no_result": "{k} of {of} rows have no result",
+    "h_part": "{k} of {of} combinations were not measured at every {col}: they are not compared with the best",
+    "h_pic": "{goal} by {input}",
+    "h_pic_scenario": "{goal} by {input}, a colour for each {col}",
+    "h_pic_two": "{a} against {b}",
+    "h_pic_many": "A line per goal; left is better",
+    "h_pic_luck": "{input} shows no clear effect on {goal}",
+    "h_pic_none_under": "None gets under the limit",
+    "h_pic_none_over": "None gets over the limit",
+    "h_pic_lost": "Nothing is known at {column} {among}",
+    "the_best": "the best one",
+    "h_near_goal": "only {left} left to the limit, {limit}",
+    "h_on": "{column} is exactly at its limit, {limit}",
+    "h_unknown_yes": "not known if solid: 1 of {all} beside it was run, and it meets {lim}",
+    "h_unknown_no": "not known if solid: 1 of {all} beside it was run, and it does not meet {lim}",
+    "h_unknown0_1": "not known if solid: the one beside it was not run",
+    "h_beside_yes": "the one beside it meets {lim}",
+    "h_beside_no": "the one beside it does not meet {lim}",
+    "unknown_yes": "Not known whether it is solid: 1 of the {all} one step away was run, and it meets {lim}.",
+    "unknown_no": "Not known whether it is solid: 1 of the {all} one step away was run, and it does not meet {lim}.",
+    "solid_1": "Solid: the only one a step away meets {lim}, and gives {worst}.",
+    "single_1": "On a single value: the only one a step away does not meet {lim}.",
+    "beside_worst_1": "1 of the {all} one step away was run, and gives {worst}.",
+    "beside_none_1": "The only one a step away was not run.",
+    "change_unrun_beside_1": "1 of the {all} one step away from ✓ was not run.",
+    "prefer_none_1": "The only combination with {column} = {value} does not meet {lim}.",
+    "combinations_1": "1 combination was tried.",
+    "h_none_of_1": "The only combination with every run back does not meet {lim}",
+    "h_not_known_1": "1 more lacks a result, so it is not known whether it meets {lim}",
+    "h_best_whole_1": "The only one with every run back: {goal} {then} at {set}",
+    "h_none_back_1": "The only one with every run back does not meet {lim}",
+    "h_whole_none_1": "The only one measured at every {col} does not meet {lim}: no one best for all",
+    "h_not_yet_1": "1 more was not run at {at} yet",
+    "h_never_some_1": "1 of {of} combinations was also run at {at}",
+    "h_without_none_1": "Without {at} it does not meet {lim} either",
+    "h_part_1": "1 of {of} combinations was not measured at every {col}: it is not compared with the best",
+    "h_unmatched_round_1": "The run of round {now} did not match what was sent: it is not counted",
+    "h_all_at_1": "The one at {column} {among}: \"{reason}\"",
+    "h_no_result_1": "1 of {of} rows has no result",
+    "h_meet_1": "1 of {of} combinations meets {lim}",
+    "h_meet_where_1": "1 of {of} combinations meets {lim} where it was measured",
+    "h_beside_1": "1 of {run} beside it meets {lim}",
+    "edge_of_area_1": "Sensitive: 1 of the {run} beside it meets {lim}.",
+    "h_only_at": "only {at}",
+    "h_only_k": "only {k} of {of} scenarios",
+    "h_only_none": "no result",
+    "few_1": "Only {n} tried: the best of these, not yet the optimum.",
+    "nearest_yes": "The only other one meets {lim}.",
+    "nearest_no": "The only other one does not meet {lim}.",
+    "change_none_1": "Nothing that was tried changes the decision: it meets {lim} at every other {columns}, and so does the only one a step away.",
+    "change_none_many_1": "Nothing that was tried changes the decision: it meets {lim} at every other value of {columns}, each alone, and so does the only one a step away.",
+    "change_none_beside_1": "Nothing that was tried changes the decision: the only one a step away meets {lim}.",
+    "check_double_1": "1 double row",
+    "check_empty_1": "1 empty cell",
+    "tried_1": "1 of {of} combinations tried.",
+    "beside_worst_only": "The only one a step away gives {worst}.",
+    "unknown_blank": "Not known whether it is solid: {k} of the {all} one step away lack a result.",
+    "beside_blank": "{k} of the {all} one step away lack a result.",
+    "change_blank_beside": "{k} of the {all} one step away from ✓ lack a result: not known.",
+    "unknown_blank_1": "Not known whether it is solid: one of the {all} one step away lacks a result.",
+    "beside_blank_1": "One of the {all} one step away lacks a result.",
+    "change_blank_beside_1": "One of the {all} one step away from ✓ lacks a result: not known.",
+    "h_unknown_blank": "not known if solid: {k} of {all} beside it lack a result",
+    "h_unknown_blank_1": "not known if solid: one of {all} beside it lacks a result",
+    "h_same": "{set} gives the same",
+    "h_same_k": "{k} others give the same",
+    "h_was": "{goal} was {then} when it was chosen",
+    "gone_round": "Its round, {among}, is not counted.",
+    "gone_rounds": "Its rounds, {among}, are not counted.",
+    "gone_table": "Its table, {list}, is not counted.",
+    "gone_left": "Its runs are left out of the calculation.",
+    "gone_result": "Its runs gave no result.",
+    "gone_part": "It has a result in {k} of {of} scenarios.",
+    "gone_table_any": "It is not in the table any more.",
+    "gone_never": "It was not run.",
+    "gone_inputs": "It was chosen before these inputs were there: {columns}.",
+    "chip_again": "Its {then} at {set} was run again in round {round}, and that result, {now}, counts.",
+    "chip_out": "Its {then} at {set} is not in the calculation.",
+    "judged_some_1": "{goal} is {then} in the only one of {n} scenarios it ran.",
+    "change_unrun_only": "The only one a step away from ✓ was not run.",
+    "h_missing_in": "{k} of {of} runs did not come back, all of round {now}",
+    "h_missing1_in": "1 of {of} runs did not come back, of round {now}",
+    "h_all_at_2": "Both at {column} {among}: \"{reason}\"",
+    "tried_all": "All {of} combinations typed were tried.",
+    "tried_all_more": "All {of} combinations typed were tried, and {more} at other values.",
+    "the_first": "the first so far",
+    "unknown_blank_only": "Not known whether it is solid: the only one a step away lacks a result.",
+    "beside_blank_only": "The only one a step away lacks a result.",
+    "change_blank_beside_only": "The only one a step away from ✓ lacks a result: not known.",
+    "h_unknown_blank_only": "not known if solid: the only one beside it lacks a result",
+    "h_lim_most": "{column} {then} of at most {limit}",
+    "h_lim_least": "{column} {then} of at least {limit}",
 }
 
 
@@ -148,11 +328,26 @@ class Space:
     values: Dict[str, List[float]]
 
 
+# the count that has words of its own when it is one: <code>_1
+ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside solid single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "change_unrun_beside prefer_none combinations tried"),
+                            ("k", "judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
+                                  "h_all_at h_no_result h_meet h_meet_where")) for c in codes.split()}
+ALONE = ("unknown_blank_1", "beside_blank_1", "change_blank_beside_1", "h_unknown_blank_1")          # ... of one there is: "the only one", not "one of the 1"
 INPUT = ("value", "want", "limit", "lo", "hi", "a1", "b1", "a2", "b2")             # arguments that are an input's value: shown whole
 
 
-def show(v: Any) -> str:
-    return f"{v:.4g}" if isinstance(v, (float, np.floating)) else str(v)
+def show(v: Any, digits: int = 4) -> str:
+    return f"{v:.{digits}g}" if isinstance(v, (float, np.floating)) else str(v)
+
+
+GOALS = ("then", "then2", "now", "worst", "limit", "low", "high")
+
+
+def enough(values: Sequence[Any]) -> int:
+    """The digits that tell these values apart: 20.00005 and 20.0001 are not both "20"."""
+    v = sorted(float(x) for x in values if isinstance(x, (int, float, np.number)) and not isinstance(x, bool) and np.isfinite(x))
+    v = [x for i, x in enumerate(v) if not i or x - v[i - 1] > 1e-9 * max(abs(x), abs(v[i - 1]))]
+    return next((d for d in range(4, 10) if len({f"{x:.{d}g}" for x in v}) == len(v)), 10)
 
 
 def exact(v: Any) -> str:
@@ -161,8 +356,15 @@ def exact(v: Any) -> str:
 
 def said(code: str, **args: Any) -> Dict[str, Any]:
     a = {k: _py(v) for k, v in args.items()}
+    if code in ONE and a.get(ONE[code]) == 1:             # "all 1 of them" is said by nobody: words of its own for one
+        code += "_1"
+    if code in ALONE and a.get("all") == 1:
+        code = code.removesuffix("_1") + "_only"
     if "{lim}" in TEXTS[code]:
         a.setdefault("lim", "many")
+    d = enough([a.get(k) for k in GOALS])
+    if d > 4:
+        a["digits"] = d
     if "ends" in a:
         a["at"] = ", ".join(f"{e['input']} = {exact(e['value'])}" for e in a["ends"])
     return {"code": code, "args": a, "text": worded(code, a, TEXTS)}
@@ -177,8 +379,8 @@ def _among(v: Sequence[Any], both: str) -> str:
 def worded(code: str, args: Dict[str, Any], texts: Dict[str, str], key: str = "") -> str:
     """The sentence in a language's words (`key`: what their names begin with)."""
     words = {k: texts[key + "score"] if k == "goal" and v == "#score" else texts[key + "judge_" + v] if k == "judge" else texts[key + "how_" + v] if k == "how" else texts[key + "lim_" + v] if k == "lim" else
-             {"*": "★", "chosen": "✓", "it": texts[key + "it"]}[v] if k == "n" and v in ("*", "chosen", "it") else _among(v, texts[key + "and"]) if k == "among" else "; ".join(worded(x["code"], x["args"], texts, key) for x in v) if k == "reasons" else ", ".join(map(str, v)) if isinstance(v, list) else exact(v) if k in INPUT else show(v)
-             for k, v in args.items() if k not in ("counts",)}
+             {"*": "★", "open": "○", "chosen": "✓", "it": texts[key + "it"]}[v] if k == "n" and v in ("*", "open", "chosen", "it") else _among(v, texts[key + "and"]) if k == "among" else "; ".join(worded(x["code"], x["args"], texts, key) for x in v) if k == "reasons" else ", ".join(worded(x["code"], x["args"], texts, key) for x in v) if k == "items" else ", ".join(map(str, v)) if isinstance(v, list) else exact(v) if k in INPUT else show(v, args.get("digits", 4) if k in GOALS else 4)
+             for k, v in args.items() if k not in ("counts", "digits")}
     text = texts[key + code].format(**words)
     return text[:1].upper() + text[1:] if args.get("goal") == "#score" or args.get("n") == "it" else text
 
@@ -471,8 +673,9 @@ def facts(tried: np.ndarray, holds: np.ndarray, limits: bool, space: Optional[Sp
     n = int(tried.sum())
     out: List[Dict[str, Any]] = []
     if space is not None and space.sets and space.inside:
-        out.append(said("tried", n=space.inside, of=space.sets) if space.inside >= n else
-                   said("tried_more", n=space.inside, of=space.sets, more=n - space.inside))
+        whole = "tried_all" if space.inside == space.sets > 1 else "tried"
+        out.append(said(whole, n=space.inside, of=space.sets) if space.inside >= n else
+                   said("tried_all_more" if whole == "tried_all" else "tried_more", n=space.inside, of=space.sets, more=n - space.inside))
     elif n:
         out.append(said("combinations", n=n))
     if limits and n >= SPLIT_EACH and holds[tried].all():

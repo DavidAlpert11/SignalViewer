@@ -1387,11 +1387,11 @@ def _sweep_count(n: dict, scenarios: bool, limits: bool) -> str:
     """The count, in words the answer supports: "in all N combinations" only where there are scenarios."""
     miss = n["sets"] - n["complete"]
     if not scenarios:
-        return f"{n['holding']} of {n['sets']} parameter sets " + ("meet every limit" if limits else "ran (no limit is set)")
+        return f"{n['holding']} of {n['sets']} combinations " + ("meet every limit" if limits else "ran (no limit is set)")
     if n.get("where"):
-        return f"{n['holding']} of {n['sets']} parameter sets meet the limits where they were measured ({miss} were not measured in all {n['combos']} combinations)"
-    return (f"{n['holding']} of {n['sets']} parameter sets meet the limits in all {n['combos']} combinations "
-            f"({miss} miss a combination)")
+        return f"{n['holding']} of {n['sets']} combinations meet the limits where they were measured ({miss} were not measured in all {n['combos']} scenarios)"
+    return (f"{n['holding']} of {n['sets']} combinations meet the limits in all {n['combos']} scenarios "
+            f"({miss} miss a scenario)")
 
 
 def _sweep_part(m: dict) -> str:
@@ -1441,7 +1441,13 @@ def cmd_sweep(a) -> int:
             for t, m in zip(by_table, part["by_table"]):
                 t["holding_where_run"] = m["holding"]
         from svcore.sweep.conclusion import conclusion, lines_of
-        told = conclusion(p, ans, q, *((counted.study_and_table(own) if own else None) or (None, None)))
+        whose = (counted.study_and_table(own) if own else None) or (None, None)
+        told = conclusion(p, ans, q, *whose)
+        if a.page:                                  # J16: the page for the boss, by the app's own maker
+            from app import boss_file
+            from svcore.sweep import boss_page
+            file = boss_page.stem(os.path.basename(paths[0])) if len(paths) == 1 else " + ".join(boss_page.stem(os.path.basename(x)) for x in paths)
+            boss_file.write(boss_page.page(p, ans, q, told, boss_file.words(a.lang), a.lang, whose[0], whose[1], title=boss_page.called(whose[0], file, p, q)), os.path.abspath(a.page))
         left = left_out(df, q["roles"], {c["name"]: c["role"] for c in sweep.describe(df)}, p, d)
         groups = _sweep_groups(a, d, list(p.params), list(p.outputs)) if a.group else None
     except Exception as e:
@@ -1482,6 +1488,8 @@ def cmd_sweep(a) -> int:
             out["groups"] = groups
         if a.export:
             out["export"] = os.path.abspath(a.export)
+        if a.page:
+            out["page"] = os.path.abspath(a.page)
         print(_json.dumps(out, indent=2, default=str))
     else:
         if a.roles_study:
@@ -1491,7 +1499,7 @@ def cmd_sweep(a) -> int:
         if part and part["whole"]:
             print("  " + _sweep_part(part))
         for x in left:
-            print(f"  {x['column']} was left out" + (f"; the best was measured at {x['column']} {', '.join(map(str, x['at']))}" if x["at"] else ""))
+            print(f"  {x['column']} was not taken into account" + (f"; the best was measured at {x['column']} {', '.join(map(str, x['at']))}" if x["at"] else ""))
         for c in [] if part and not part["whole"] else ans["conditions"]:        # "met by 0" of what no set could meet
             print(f"  {c['label']}: met by {c['met']}")
         for i, b in enumerate(best, 1):
@@ -1499,12 +1507,12 @@ def cmd_sweep(a) -> int:
         for line in lines_of(told):
             print("  " + line)
         for t in by_table:
-            print(f"  {t['table']}: {t['sets']} sets, {t.get('holding_where_run', t['holding'])} meet the limits" + ("; best " + ", ".join(f"{k}={v}" for k, v in t["best"].items()) if t["best"] else ""))
+            print(f"  {t['table']}: {t['sets']} combinations, {t.get('holding_where_run', t['holding'])} meet the limits" + ("; best " + ", ".join(f"{k}={v}" for k, v in t["best"].items()) if t["best"] else ""))
         if tree_ans is not None:
             _print_tree(tree_ans["children"], 1)
             print(f"  best branch: {tree_ans['bestLeaf'] or 'none meets the limits'}")
         for g in groups or []:
-            print(f"  group {g['name']}: {g['sets']} sets, {g['holding']} meet the limits" + (f"; best {g['best']}" if g["best"] else ""))
+            print(f"  group {g['name']}: {g['sets']} combinations, {g['holding']} meet the limits" + (f"; best {g['best']}" if g["best"] else ""))
     held = part["holding"] if part and not part["whole"] else n["holding"]
     return 0 if held >= a.min_holding else 1
 
@@ -1513,8 +1521,8 @@ def _print_tree(nodes: list, depth: int) -> None:
     for x in nodes:
         b = x.get("best") or {}
         price = x.get("price")
-        print("  " * depth + f"- {x['label']}: {x.get('holding', 0)} of {x.get('sets', 0)} sets meet the limits"
-              + (f", best goal {b['goal']:.4g}" if b.get("goal") is not None else ", no set meets the limits")
+        print("  " * depth + f"- {x['label']}: {x.get('holding', 0)} of {x.get('sets', 0)} combinations meet the limits"
+              + (f", best goal {b['goal']:.4g}" if b.get("goal") is not None else ", none meets the limits")
               + (f" (+{price:.3g} vs the best sibling)" if isinstance(price, (int, float)) and price else ""))
         if x.get("children"):
             _print_tree(x["children"], depth + 1)
@@ -2135,12 +2143,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", help="the answer as .md, .html, .pdf or .docx (default: Markdown on the screen)")
     p.add_argument("--title", help="the report's title"); p.add_argument("--lang", default="en", choices=("en", "he"))
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_why)
-    p = sub.add_parser("sweep", help="a run envelope's results table: which parameter sets meet the limits in every scenario (exit code for CI)")
+    p = sub.add_parser("sweep", help="a run envelope's results table: which combinations meet the limits in every scenario (exit code for CI)")
     p.add_argument("table", nargs="+", help="the results table (CSV, Parquet, Excel) or a folder of them; several: compared, "
                    "the answer of each (by_table) and of all together")
     p.add_argument("--question", help="a JSON question, or a study saved by the app (.svsweep)")
     p.add_argument("--top", type=int, default=5, help="how many of the best sets to list")
-    p.add_argument("--min-holding", type=int, default=1, help="exit 1 when fewer sets meet the limits")
+    p.add_argument("--min-holding", type=int, default=1, help="exit 1 when fewer combinations meet the limits")
     p.add_argument("--role", action="append", metavar="COLUMN=ROLE", help="a column's role: param, hold (a scenario), "
                    "output, id, ignore, option (a design choice; with --options), mc_seed (the Monte Carlo seed - guessed "
                    "for a column named seed, mc, mc_index or iteration)")
@@ -2159,6 +2167,8 @@ def build_parser() -> argparse.ArgumentParser:
                    "and each option's best child (auto: recognised in the table - columns empty where another has certain values)")
     p.add_argument("--group", action="append", metavar="NAME=FORMULA", help="a group of sets (a formula over the "
                    "parameters and outputs): its count, how many meet the limits, its best, its outputs beside All's")
+    p.add_argument("--page", metavar="FILE", help="also write the page for the boss, the same as the app's (.html, .pdf or .docx)")
+    p.add_argument("--lang", choices=["en", "he"], default="en", help="that page's language")
     p.add_argument("--export", metavar="FILE.csv", help="every set as a table: parameters, outputs, holds, goal, "
                    "rank, a column per group")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout")

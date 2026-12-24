@@ -54,22 +54,25 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 **Sweeps: read the answer and decide**
 
-- **Results opens with the answer:** the best combination ★, what it was judged on, whether it is solid or stands on one value, and what breaks it; under it one picture and one list. When the lowest is sensitive and another is solid, both are told.
+- **Results opens with the answer:** the best combination ★, what it was judged on, whether it is solid or stands on one value, and what breaks it; under it one picture and one list. When the lowest is sensitive and another is solid, both are told. Each output with a limit stands beside the goal. A combination whose run crashed is "not known", never "fails".
 - **A card for each question:** what if an assumption turns out otherwise, what does a value you prefer cost, *What if…?* for any other column.
 - **Look closer around ★** plans a small round half way to what was run beside it.
-- **Choose one…** keeps your decision and its reason with the study, and says when a later round beats it.
-- **Page for the boss:** what you chose and why, what would change it, one picture; HTML, PDF or Word. The study's part of the Report opens the same way.
+- **Choose one…** keeps your decision and its reason with the study, and says when a later round beats it, or when its round is not counted.
+- **Page for the boss:** what you chose and why, what would change it, one picture; HTML, PDF or Word. The study's part of the Report opens the same way. It is the same page on the screen, in every file and from the command line (`study-report`, `sweep --page`). *My conclusion* is kept with the study. The report says which rounds and tables it was computed on.
 - **Run it again with a recording,** one combination or several. Say once what makes your program record, pasted as in your line; the recording opens under the combination's name, with *Back to the study*.
 - **Export the best,** the best 10 or all that meet the limits, as CSV or Excel, each with its command and what it was computed on.
 - **Data says what separates the combinations that meet the limits**, with one plot and its table. Looking there does not change the answer.
+- **One headline says what state the answer is in,** the same on the page, its picture, the page for the boss, the report and the command line: runs missing, a wind nobody has yet, one wind each, may be luck, chosen. No ★ until the best is final.
+- **Neighbours within the limit** is a column of the ranking, to sort by (*Every column*). It replaces *neighbours hold (%)* and *tolerance (steps)*, which could disagree.
 
 **Sweeps: tables, rounds and tomorrow**
 
 - **+ Table adds older results in the middle of a study:** joined to your rounds or only compared. Columns, units and the runs both have are checked first.
 - **Several tables or a folder of them open together,** each with its own best; a combination measured at one condition only is judged there.
-- **Each round and table has a tick** that says whether it counts; from seven rounds one field (`1-5, 9`). *Details* names everything left out.
+- **Each round and table has a tick** that says whether it counts; from seven rounds one field (`1-5, 9`). *Details* names everything left out. Runs of a round that is not counted are not offered as new: they are listed unticked, with *Count it* beside them (`study-next` / `study-loop`: `--again` sends them).
 - **Save ▾** has the study, a template, and files for others. *From a template…* takes the columns, the goal or how it runs, and says first what changes. Columns and goal can go to Excel and back.
 - **The first screen lists the studies opened lately.** Opening an example or another study puts yours aside whole: *Back to my study*, also after the app was closed.
+- **A study with rounds opens with its table,** also after a restart. Tables opened beside it have a tab of their own, with nothing of the study in it.
 
 **Sweeps: from the command line and by an AI agent**
 
@@ -78,8 +81,9 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 **Elsewhere**
 
-- **Saving asks before it replaces a file** (sessions, reports, exports, studies): *Replace*, or type another name. A new study is offered a name no file there has, and a study with rounds that is replaced all the same is kept beside it as `name (before)`.
+- **Saving asks before it replaces a file** (sessions, reports, exports, studies): *Replace*, or type another name. A new study is offered a name no file there has, and a study with rounds that is replaced all the same is kept beside it as `name (before)`, with its results.
 - **The file dialog has a tick box for each file** where several can be opened together.
+- **In Hebrew, the numbers of a colour scale stand beside the right colours** (Sweeps, the tracks' key, the 3D error scale, heat maps in reports).
 
 ### Fixed
 
@@ -101,6 +105,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - A round in which every run fails no longer breaks the study, and new columns are sent after it. A round is not sent while the study has an error.
 - *Start over* keeps what was typed since the last save.
 - With a program folder set, "Unexpected error: list index out of range" under the command (new in 1.62.0) is gone.
+- The Sweeps report gives one verdict, the same as Results. *The best N* said "mean" over the worst case; its columns say what they hold ("miss at worst").
 - A Python script run by the app keeps the reason given to `sys.exit("…")`, and `sys.exit()` counts as success.
 
 **Sweeps: the answer**

@@ -17,7 +17,7 @@ import { refFor, wordAt } from "../formulaRefs";
 import { fuzzySort } from "../fuzzy";
 import { duplicateLines, indentLines, moveLines, newHistory, pastedFromPowerPoint, record, redo, toggleComment, undo, type History, type Snap } from "../editText";
 import { sendReportToConfluence } from "../clip";
-import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docText, isLatexDoc, metaOf, plotRef, aboutOf, reportRuns, reportSaver, sweepForReport, tabRef, writtenDoc } from "../reportDoc";
+import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docOf, docText, isLatexDoc, metaOf, plotRef, aboutOf, reportRuns, reportSaver, sweepForReport, tabRef } from "../reportDoc";
 import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
 import { exportLibrary, fileBase, importLibrary, mapProfile, readyInsert, readyReports, reportScan, saveMineAsk } from "../reportReady";
@@ -47,7 +47,7 @@ const FUNCS = [...DOC_STATS, "at", "stretches", "holds"];
 function commitText(text: string) {
   const st = useApp.getState();
   if (docText(st.ws, st.lang) === text && st.ws.report?.doc) return;
-  st.commit((w) => { w.report = { ...metaOf(w, st.lang), doc: writtenDoc(w, text) }; return w; });
+  st.commit((w) => { w.report = { ...metaOf(w, st.lang), doc: docOf(w, text) }; return w; });
 }
 
 /** Put text at the editor's caret (the library, the value form, a toolbar button) - or at the end. */

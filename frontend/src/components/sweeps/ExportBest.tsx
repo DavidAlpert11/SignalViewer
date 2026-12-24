@@ -5,23 +5,24 @@ import { useT, type TFn } from "../../i18n";
 import { pickPath, useApp, type MenuItem } from "../../store";
 import { bestIndex } from "../../sweeps/best";
 import { heldOf, partOf } from "../../sweeps/coverage";
-import { setSaid, type Conclusion } from "../../sweeps/conclusion";
+import { fileOf, setSaid, type Conclusion } from "../../sweeps/conclusion";
 import { labelOf } from "../../sweeps/scales";
 import { notify, notifyError } from "../../sweeps/notify";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { stripApi, type Which } from "../../sweeps/stripApi";
 import { iso, stem } from "../../sweeps/stripText";
+import { namedOf } from "../../sweeps/readyTables";
 import { atColumn, tableRows } from "../../sweeps/view";
 import { openUnder, rankingItems } from "./exportMenus";
 
 const TOP = 10, KINDS = [".csv", ".xlsx"] as const;
 const askOf = (study: Study, which: Which, per_run = false, each = false) => {
   const c = useStudyPanel.getState();
-  return { id: study.tableId, question: wireQuestion(study), which, n: TOP, ...(per_run ? { per_run } : {}), ...(each ? { each } : {}), ...(c.open && !c.demo && study.studyTable && c.study ? { study: c.study, study_path: c.path } : {}) };
+  return { id: study.tableId, question: wireQuestion(study), which, n: TOP, ...(per_run ? { per_run } : {}), ...(each ? { each } : {}), ...(fileOf(study) && c.study ? { study: c.study, study_path: c.path } : {}) };
 };
 async function save(t: TFn, study: Study, which: Which, ext: ".csv" | ".xlsx", per_run = false, each = false): Promise<void> {
-  const p = await pickPath({ mode: "save", title: t("tpExport"), exts: [ext, ...KINDS.filter((x) => x !== ext)], defaultName: `${stem(study.name)}_${per_run ? "best_runs" : each ? `best_${TOP}_each` : which === "top" ? `best_${TOP}` : which}${ext}` });
+  const p = await pickPath({ mode: "save", title: t("tpExport"), exts: [ext, ...KINDS.filter((x) => x !== ext)], defaultName: `${stem(study.savedAs || namedOf(study))}_${per_run ? "best_runs" : each ? `best_${TOP}_each` : which === "top" ? `best_${TOP}` : which}${ext}` });
   if (!p) return;
   const r = await stripApi.bestExport(askOf(study, which, per_run, each), p);
   notify(t("tpExDone", { n: r.rows, path: r.path }) + (r.problem ? ` ${r.problem}` : ""));

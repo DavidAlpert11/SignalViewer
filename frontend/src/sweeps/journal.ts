@@ -72,10 +72,12 @@ export function changes(a: Study, b: Study): LogEntry[] {
 export function withIteration(its: Iteration[], s: Study, holding: number, sets: number, best: number | null): Iteration[] {
   const n = Math.max(1, s.sources.length);
   // SF-1: the answer is of all of them together - named by the last one alone it credited that table with another's best
-  const label = s.sources.length ? s.sources.join(" + ") : String(n);
-  const cur: Iteration = { n, label, at: new Date().toISOString(), sets, holding, best };
-  // an earlier step of these tables; another table worked on before is no step of this one
-  const kept = its.filter((x) => x.n < n && x.label.split(" + ").every((l) => s.sources.includes(l)));
+  const off = new Set(s.question.sourcesNotCounted ?? []), names = s.sources.filter((x) => !off.has(x));
+  const label = names.length ? names.join(" + ") : String(n);
+  const q = s.question, asked = JSON.stringify([q.goal, q.objectives, q.conditions, q.combine, q.holdValues, q.assumed ?? null, [...off]]);
+  const cur: Iteration = { n, label, at: new Date().toISOString(), sets, holding, best, asked };
+  // an earlier step of these tables; another table worked on before is no step of this one, nor is an answer to what was asked before
+  const kept = its.filter((x) => x.n < n && (x.asked === undefined || x.asked === asked) && x.label.split(" + ").every((l) => s.sources.includes(l)));
   return [...kept, cur];
 }
 

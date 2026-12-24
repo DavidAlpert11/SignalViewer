@@ -83,7 +83,9 @@ def question_of_table(s: Any, tid: str = "") -> Tuple[pd.DataFrame, Dict[str, An
     from svcore import montecarlo
     from svcore import objective as goals
     from svcore.formula import split_and
+    from svcore.counted import Counting
     from svcore.sweeps_common import load_tables
+    from svcore.whole import plans_runs
     spec = s.table(tid) if tid else s.tables[0]
     td = load_tables(replace(s, tables=[spec]))[0]
     table = td.raw if td.raw is not None else td.df
@@ -99,7 +101,8 @@ def question_of_table(s: Any, tid: str = "") -> Tuple[pd.DataFrame, Dict[str, An
         else:                                    # met (1) or not (0), run by run
             derived.append({"name": part, "kind": "row", "expr": part})
             conditions.append({"column": part, "op": ">=", "value": 1.0})
-    q: Dict[str, Any] = {"roles": roles, "conditions": conditions, "derived": derived, "counting": td.counting,
+    cnt = td.counting if td.counting is not None or not plans_runs(s) else Counting(found=True)      # (its runs are made outside the app)
+    q: Dict[str, Any] = {"roles": roles, "conditions": conditions, "derived": derived, "counting": cnt,
                          "holdValues": {c: [v for v in pd.unique(table[c].dropna()).tolist() if v not in out] for c, out in spec.drop.items() if c in table.columns}}
     ts = goals.terms(spec.objective)
     for x in ts:
@@ -129,14 +132,16 @@ def conclusion_of_study(s: Any, ranking: Optional[Dict[str, Any]] = None) -> Dic
     from svcore.sweep.conclude import of_rank, with_limits
     from svcore.sweep.conclusion import conclusion
     from svcore.sweep.evaluate import answer, prepare
+    from svcore.sweep.headline import of_ranking
     if len(s.tables) > 1:
         from svcore.sweeps_common import rank
         r = ranking if ranking is not None else rank(s)
         c = with_limits(of_rank(s, r), sum(len(t.constraints) for t in s.tables))
         b = next((x for x in r["rows"] if x["rank"] == 1), None)
-        return {**c, "state": "missing" if c["silent"] == "runs_missing" else "none_holds" if b is None else "luck" if any(x["code"] == "chance" for x in c["said"]) else "ok",
+        c = {**c, "state": "missing" if c["silent"] == "runs_missing" else "none_holds" if b is None else "luck" if any(x["code"] == "chance" for x in c["said"]) else "ok",
                 "best": b and {"values": b["values"], "goal": b["score"], "judged": None}, "places": [], "assumptions": [], "preferred": [], "picture": None,
                 "judged_on": None, "tried": {"n": len(r["rows"]), "of": None}, "chosen": None, "closest": None}
+        return {**c, "head": of_ranking(s, c, sum(len(t.constraints) for t in s.tables))}
     table, q = question_of_table(s)
     p = prepare(table, q)
     return conclusion(p, answer(p, q), q, s, s.tables[0])

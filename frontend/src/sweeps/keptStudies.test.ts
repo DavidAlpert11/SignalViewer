@@ -10,6 +10,7 @@ vi.mock("../api", async (real) => ({ ...(await real<object>()), call: async (url
   if (at === "/api/sweeps/common") return { rows: [], counts: { values: 0, feasible: 0 } };
   if (at === "/api/sweeps/study/tables") return { tables: [], history: [] };
   if (at === "/api/sweep/autosave") return { state: null };
+  if (at === "/api/sweeps/whole-table") throw new Error("no rounds on the disk");
   return new Promise(() => { /* not what is tested */ });
 } }));
 

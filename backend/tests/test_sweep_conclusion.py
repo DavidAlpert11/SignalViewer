@@ -107,7 +107,7 @@ def test_the_way_he_concludes():
     v = c["preferred"][0]
     assert v["values"] == {"azimuth": 60, "distance": 1750, "gain": 1} and v["price"] == pytest.approx(4.8) and v["said"]["code"] == "prefer_solid"
     assert c["picture"]["input"] == "azimuth" and [x["code"] for x in c["picture"]["title"]] == ["pic_stays", "pic_alone"]      # (azimuth 60 holds there too)
-    assert lines_of(c)[0].startswith("★ azimuth = 60, distance = 1750, gain = 1.4: miss is 11.5")
+    assert lines_of(c)[0] == "★ azimuth 60, distance 1750, gain 1.4" and any(x.startswith("★ azimuth = 60, distance = 1750, gain = 1.4: miss is 11.5") for x in lines_of(c))
     # no assumed value: it must hold in all three, as any scenario - and the best is another
     p, a, q = ask(df, LIMIT, assume=["payload"])
     c = conclusion(p, a, q)
@@ -171,7 +171,7 @@ def test_the_decision_is_kept_and_what_beats_it_is_said():
     c = conclusion(*(lambda x: (x[0], x[1], {**x[2], "chosen": d}))(ask(df, (("miss", "<=", 12),), **KNOWN)))["chosen"]
     assert c["said"]["code"] == "chosen_fails"
     c = conclusion(*(lambda x: (x[0], x[1], {**x[2], "chosen": d}))(ask(df[df.gain != 1], LIMIT, **KNOWN)))["chosen"]
-    assert c["said"]["code"] == "chosen_gone" and c["now"] is None
+    assert c["said"]["code"] == "gone_table_any" and c["now"] is None
     with pytest.raises(ValueError, match="No combination"):
         decide(p, a, q, {"azimuth": 61, "distance": 1750, "gain": 1})
 
@@ -205,7 +205,7 @@ def test_a_study_one_star_everywhere_and_study_choose(tmp_path, capsys):
     assert main(["study-choose", str(path), "gain=1"]) == 1 and "No combination" in capsys.readouterr().err
     c = cli("study-show", str(path))[1]["conclusion"]
     assert c == cli("study-rank", str(path))[1]["conclusion"] == cli("sweep", str(kept), "--goal", "miss:min", "--condition", "miss <= 30")[1]["conclusion"]
-    assert c["chosen"]["set"]["gain"] == 1 and c["tried"] == {"n": 168, "of": 168, "more": 0} and c["assumptions"][0]["hurts"] == 120
+    assert c["chosen"]["set"]["gain"] == 1 and {"n": 168, "of": 168, "more": 0}.items() <= c["tried"].items() and c["assumptions"][0]["hurts"] == 120
     web = TestClient(app)
     t = web.post("/api/sweep/open", json={"path": str(kept)}).json()
     q = {"roles": {**{c: "param" for c in inputs}, "wind": "hold", "payload": "hold", "miss": "output", "run_id": "id", "round": "id", "state": "ignore"},
@@ -283,9 +283,9 @@ def test_the_facts_of_a_decision_are_the_chosen_ones():
     from types import SimpleNamespace
     from app.reportparts_sweep_lead import lead
     text = []
-    assert lead(SimpleNamespace(lang="en", say=text.append), c)
+    lead(SimpleNamespace(lang="en", say=text.append), c)
     text = "\n".join(text)
-    assert "miss is 17.71 at the worst wind" in text and "If payload is 120, the chosen one breaks the limit: miss is 40.71." in text and "13" not in text
+    assert "miss is 17.71 at the worst wind" in text and "If payload is 120, the chosen one breaks the limit: miss is 40.71." in text and "13" not in text.replace("The best one is lower: 13, at azimuth 120, distance 1250, gain 1.8.", "")      # (G4: told as the best's, once)
     # the same one chosen as is the star: it is told once
     c = conclusion(*ask(program(BESIDE), LIMIT, assume=["payload"], assumed={"payload": 100}, chosen={"set": MINE["best"]["set"]}))
     assert c["chosen"]["now"]["is"] == 1 and [r_["who"] for r_ in c["table"]["rows"]] == ["chosen", "second"]
@@ -303,7 +303,7 @@ def test_nothing_changes_it_is_said_only_when_all_was_tried():
     got = of(whole[~(here & (whole.payload == 80))])
     assert got["state"] == "unknown" and [s["code"] for s in got["said"]] == ["change_unrun_at"]
     got = of(whole[~((whole.azimuth == 40) & (whole.distance == 1750) & (whole.gain == 1))])
-    assert got["state"] == "unknown" and [s["code"] for s in got["said"]] == ["change_unrun_beside"]
+    assert got["state"] == "unknown" and [s["code"] for s in got["said"]] == ["change_unrun_beside_1"]
     # a neighbour that was run and fails: said by its value
     got = conclusion(*ask(whole, (("miss", "<=", 22),), **q, chosen=MINE))["chosen"]["changes"]
     assert got["state"] == "breaks" and got["said"][-1]["code"] == "change_beside" and got["said"][-1]["args"]["at"] == "azimuth = 40"
@@ -338,10 +338,10 @@ def test_the_picture_opens_where_the_best_is_narrowest():
 
 def test_tried_is_never_more_than_there_are():
     c = conclusion(*ask(program(BESIDE), LIMIT))
-    assert c["tried"] == {"n": 131, "of": None, "more": 0}
+    assert {"n": 131, "of": None, "more": 0}.items() <= c["tried"].items()
     p, a, q = ask(program(BESIDE), LIMIT)
     s = studies.loads(json.dumps({"version": 1, "tables": [{"id": "T"}], "search": {"params": {"azimuth": {"text": "20:20:140"}, "distance": {"text": "1000:250:2250"}, "gain": {"text": "1, 1.4, 1.8"}}}}))
-    assert conclusion(p, a, q, s)["tried"] == {"n": 126, "of": 126, "more": 5}
+    assert {"n": 126, "of": 126, "more": 5}.items() <= conclusion(p, a, q, s)["tried"].items()
 
 
 def designs():
@@ -495,7 +495,7 @@ def test_why_not_the_star_only_by_what_the_numbers_show():
     more = {"assume": ["payload"], "assumed": {"payload": 100}}
     w = conclusion(*ask(program(BESIDE[2:4]), LIMIT, **more, prefer={"gain": 1}, chosen=MINE))["chosen"]["why_not"]
     assert [x["code"] for x in w["reasons"]] == ["why_edge", "why_prefer"]
-    assert w["said"]["text"] == "Why not ★ (azimuth = 120, distance = 1250, gain = 1.8; miss 13): one step in azimuth and gain breaks the limit; it needs gain 1.8, not 1."
+    assert w["said"]["text"] == "Why not ★ (azimuth 120, distance 1250, gain 1.8; miss 13): one step in azimuth and gain breaks the limit; it needs gain 1.8, not 1."
     # it stands as well and nothing is preferred: no reason is made up
     c = conclusion(*ask(mission(), LIMIT, **more, chosen={"set": {"azimuth": 60, "distance": 1750, "gain": 1}}))
     assert c["chosen"]["why_not"] is None

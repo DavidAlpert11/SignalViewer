@@ -762,7 +762,7 @@ export function columnNames(s: Study): string[] {
 }
 
 /** Some output of the program is known by its name (D6: else one run is tried to see them). */
-export const knowsOutputs = (s: Study): boolean => planColumns(s).some((c) => c.role === "output");
+export const knowsOutputs = (s: Study): boolean => planColumns(s).some((c) => c.role === "output") || !!s.history?.some((r) => r.proposals.some((p) => p.state === "done"));      // (a run that came back showed them)
 
 /** CO-1: a column one place up (-1) or down (1). */
 export function moveColumn(s: Study, name: string, by: -1 | 1): Study {

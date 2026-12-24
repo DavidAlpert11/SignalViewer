@@ -208,8 +208,8 @@ export const en = {
   tourDone: "Done",
   // COH-5: the report's [[sweep]] part - the Sweeps area's answer in the one report
   rpCatSweep: "Sweeps", rpFoundSweep: "{name} open in Sweeps", rpNoSweep: "Nothing open in Sweeps - open a table of runs (or a study) there.",
-  rpSweepAll: "The answer of Sweeps", rpSweepHint: "The question, how the answer was reached, the journal, the figures, the best parameter sets and where it comes from - or, with a study file open, the study's set-up, shared answer and rounds",
-  rpSweepTable: "The best parameter sets only",
+  rpSweepAll: "The answer of Sweeps", rpSweepHint: "The question, how the answer was reached, the journal, the figures, the best combinations and where it comes from - or, with a study file open, the study's set-up, shared answer and rounds",
+  rpSweepTable: "The best combinations only",
   setGrpAuto: "Events found by themselves",
   setAuto_trkFrac: "A response not following its command: off by more than",
   setAuto_trkFracHint: "Of the command's range (its 1st to 99th percentile)",

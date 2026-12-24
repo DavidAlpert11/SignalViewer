@@ -3,6 +3,7 @@ ones; solid or standing on one value; an assumption that turns out otherwise; a 
 decision with its why; a run with a recording. And every combination is a point of the one picture, a lone one too."""
 import json
 import os
+import subprocess
 import sys
 
 import pytest
@@ -74,7 +75,6 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".dialog .fs-row", has_text="wing.svstudy.json").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function("window.__svStudy.state().study?.name === 'wing'")
     pg.locator(".sw-step-btn[data-flow=results]").click()
-    pg.locator(".sw-open-whole").click()
     _settled(pg)
     # 1. what did I check, and look for? one closed line; opened: the values, the assumption, the rounds
     assert "Smallest miss in the worst wind, with payload 100, at most 25" in "".join(c for c in pg.locator(".ck-line").inner_text() if c not in "\u2066\u2067\u2068\u2069")
@@ -124,7 +124,19 @@ def test_his_seven_questions(pg, tmp_path):
     page = pg.frame_locator("iframe.tp-boss-frame")
     page.locator("h1:has-text('azimuth 60, gain 2')").wait_for()
     assert "If payload is 120, ✓ breaks the limit: miss is 34" in "".join(c for c in page.locator(".warn").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    # J16: one maker - the page in the dialog is the file the command line writes
+    pg.wait_for_selector(".tp-boss-page[data-busy='0']")
+    shown = pg.locator(".tp-boss-frame").get_attribute("srcdoc").split("<script>")[0] + "</body></html>"
+    (folder / "as_it_is.svstudy.json").write_text(json.dumps(pg.evaluate("window.__svStudy.state().study")))
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    subprocess.run([sys.executable, "-m", "signalviewer.cli", "study-report", str(folder / "as_it_is.svstudy.json"), "--out", str(tmp_path / "cli.html")], check=True, cwd=os.path.join(root, "backend"))
+    assert (tmp_path / "cli.html").read_text(encoding="utf-8") == shown
+    assert pg.locator(".tp-boss-frame").bounding_box()["height"] >= pg.frame_locator(".tp-boss-frame").locator("main").bounding_box()["height"] - 1
+    # K6: my conclusion is one text of the study: in its file, so in the full report and on the command line's page too
+    pg.locator(".tp-boss-mine textarea").fill("Fly it at 60.")
+    pg.frame_locator(".tp-boss-frame").locator(".mine:has-text('Fly it at 60.')").wait_for()
     pg.locator(".tp-boss-page button[aria-label=Close]").click()
+    assert pg.evaluate("window.__svStudy.state().study.my_conclusion") == "Fly it at 60."
     # 7. show what happens in it: what makes the program record is asked once, then the run is in the list
     pg.locator("[data-act=record]").click()
     pg.fill(".rd-name", "record maybe")                                          # V3: it fails, and is no recording
@@ -206,7 +218,7 @@ def test_the_chosen_one_is_never_the_star(pg, tmp_path):
     pg.locator(".cho-ok").click()
     pg.wait_for_selector("[data-testid=sw-chosen]:has-text('it is what we have')")
     assert pg.locator(".fr-answer").get_attribute("data-mark") == "check"
-    assert "azimuth 60, gain 2" in pg.locator("[data-testid=sw-best-is]").get_attribute("title")
+    assert "azimuth 60, gain 2" in pg.locator("[data-testid=sw-best-is]").inner_text()
     marks = pg.locator(".sw-sets-table tbody tr[data-chosen], .sw-sets-table tbody tr[data-best]")
     assert marks.count() == 2 and pg.locator(".sw-sets-table tr[data-best][data-chosen]").count() == 0
     pg.locator(".fr-back").first.click()

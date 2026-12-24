@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { starUnder, type Conclusion } from "./conclusion";
+import { markOf, placeOf, standsSaid, starUnder, type Conclusion } from "./conclusion";
 import { translate, type TFn } from "../i18n";
 
 const t: TFn = (k, v) => translate("en", k, v);
@@ -17,5 +17,21 @@ describe("what is said under the star (W7)", () => {
   });
   it("the star's own break is said, also at a value that hurts others less", () => {
     expect(starUnder(t, of([at(80, false, true), at(120, true, false)], [worse, breaks2])).replace(/[\u2066-\u2069]/g, "")).toBe("Over the limit if payload is 80.");
+  });
+});
+
+describe("a best that is not final (the server's `n`: \"open\")", () => {
+  const c = { ...of([], []), head: { state: "missing" } } as unknown as Conclusion;
+  it("its sentence finds its place, whose mark is an empty circle - never the raw name", () => {
+    const x = { code: "assume_breaks", args: { n: "open", then: 37.85 }, text: "" };
+    const p = placeOf(c, x)!;
+    expect(p.n).toBe(1);
+    expect(markOf(c, p.set, p.n)).toBe("○");
+    expect(markOf({ ...c, head: { state: "ok" } } as Conclusion, p.set, p.n)).toBe("★");
+  });
+  it("a neighbour that came back without a result was run: the list says it as the headline does", () => {
+    const short = { code: "h_unknown_blank_only", args: { all: 1 }, text: "" };
+    const text = standsSaid(t, { stands: "unknown", beside: { run: 0, hold: 0, all: 1, blank: 1 }, short } as never);
+    expect(text).toBe("Not known if solid: the only one beside it lacks a result");
   });
 });

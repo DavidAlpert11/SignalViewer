@@ -221,7 +221,7 @@ open(p["out"], "w").write("a,y,run_id\n%s,%s,%s\n" % (p["a"], (p["a"] - 2) ** 2,
 
 def test_the_rounds_runs_live_and_re_run_failed(pg):
     """EV4: *This round's runs* - each run's state, its time and its own log; the round's check; *Re-run failed*
-    sends only the failed run again; *Merge again* reads the results again."""
+    sends only the failed run again; *Read the results again*."""
     import json
     import sys
     folder = os.path.join(pg.env["out"], "ev4_live")
@@ -259,7 +259,7 @@ def test_the_rounds_runs_live_and_re_run_failed(pg):
     pg.wait_for_function("document.querySelectorAll('.nr-runs tr[data-live=done]').length === 4", timeout=60000)
     pg.wait_for_function("document.querySelector('.nr-runs .nr-report')?.innerText.includes('back 4')", timeout=30000)
     runs.locator(".nr-merge").click()
-    pg.wait_for_function("document.body.innerText.includes('Merged again: 4 of 4 runs have results.')")
+    pg.wait_for_function("document.body.innerText.includes('Read again: 4 of 4 runs have results.')")
     rep = json.load(open(os.path.join(folder, "next", "round_1", "round_report.json")))
     assert rep["back"] == 4 and rep["failed"] == []
 

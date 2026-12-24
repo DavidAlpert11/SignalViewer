@@ -23,12 +23,12 @@ export default function BackToStudy() {
   };
   const menu = (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    useApp.setState({ menu: { x: r.left, y: r.bottom + 2, items: more.map((x) => ({ label: `${t("kpBack")} ${name(x)}`, run: () => back(x) })) } });
+    useApp.setState({ menu: { x: r.left, y: r.bottom + 2, items: more.map((x) => ({ label: `${t(x.example ? "kpBackExample" : "kpBack")} ${name(x)}`, run: () => back(x) })) } });
   };
   return (
     <div className="sw-back" role="status">
-      <button className="linklike sw-back-to" title={t("kpBackTip")} onClick={() => back(k)}>{he ? "▸" : "◂"} {t("kpBack")} <bdi>{name(k)}</bdi></button>
-      {more.length > 0 && <button className="linklike sw-back-more" onClick={menu}>{t("kpMore", { n: more.length })} ▾</button>}
+      <button className="linklike sw-back-to" title={t("kpBackTip")} onClick={() => back(k)}>{he ? "▸" : "◂"} {t(k.example ? "kpBackExample" : "kpBack")} <bdi>{name(k)}</bdi></button>
+      {more.length > 0 && <button className="linklike sw-back-more" onClick={menu}>{t(more.length === 1 ? "kpMore1" : "kpMore", { n: more.length })} ▾</button>}
       <button className="iconbtn sm" onClick={() => { void forget(); }} title={t("kpForget")} aria-label={t("kpForget")}><Icon.X width={12} height={12} /></button>
     </div>
   );
