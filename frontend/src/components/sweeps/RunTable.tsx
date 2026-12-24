@@ -145,8 +145,8 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
       <button className="btn outline sm rt-ask-go" disabled={asking} onClick={() => { void askNow(); }}>{t(asking ? "rtAsking" : "rtAskGo")}</button></div></>);
   if (tb.kind === "running") return <>{bar}<p className="empty-note rt-none">{t("rtRunning")}</p></>;
   if (tb.kind === "exhausted") return (
-    <>{bar}{completing}<div className="rt-none rt-ask rt-exhausted"><p className="card-meta">{aroundSaid(t, tb.around) || t("rtExhausted")}</p>
-      {!aroundSaid(t, tb.around) && <button className="btn outline sm" onClick={() => goFlow("columns")}>{t("rxFiner")}</button>}</div></>);
+    <>{bar}{completing}<div className="rt-none rt-ask rt-exhausted"><p className="card-meta">{tb.unsent ? t("rtUnsent", { k: tb.unsent.round, n: tb.unsent.runs }) : aroundSaid(t, tb.around) || t("rtExhausted")}</p>
+      {!tb.unsent && !aroundSaid(t, tb.around) && <button className="btn outline sm" onClick={() => goFlow("columns")}>{t("rxFiner")}</button>}</div></>);
   if (tb.kind === "none") return <>{bar}<p className="empty-note rt-none"><bdi>{tb.code === "none_counted" ? t("rvNoneCounted") : tb.error}</bdi></p></>;
   const edit = (f: (x: Parameters<typeof setCell>[0]) => Parameters<typeof setCell>[0]) => editStudy(f);
   const ed = tb.editable, c = tb.counts;
