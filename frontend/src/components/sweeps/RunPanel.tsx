@@ -35,7 +35,8 @@ import { aroundSaid, setWords } from "../../sweeps/around";
 import { useNextTable, useSentRound, useSentTable, type View } from "../../sweeps/roundTable";
 import { studyApi } from "../../sweeps/studyApi";
 import type { TryRun } from "../../sweeps/studyTypes";
-import { atTime, before } from "../../sweeps/roundNow";
+import { chooseWay } from "../../sweeps/nextWay";
+import { atTime, before, timeOf } from "../../sweeps/roundNow";
 import { loopAct } from "../../sweeps/loopAct";
 import { onPlaceRequest, placeAsked } from "../../sweeps/studyOpen";
 import type { TableState } from "./RunTable";
@@ -91,7 +92,7 @@ function useTable(k: { running: boolean; again: boolean; outdated: boolean }): T
   const setView = (v: View | null) => { setPicked(v); setSel(null); setPage(0); setOnly(""); };
   const [was, setWas] = useState(k.running);
   if (was !== k.running) { setWas(k.running); setView(k.running ? "sent" : null); }        // a round starts: its runs, live; it ended: the next one
-  const next = useNextTable(view === "next" ? page : 0);
+  const next = useNextTable(view === "next" ? page : 0, n);
   const sent = useSentTable(view === "sent", view === "sent" ? page : 0, only, n);
   return { view, setView, sel, setSel, page, setPage, next, sent, only, setOnly, again: () => setN(n + 1), each, setEach, adds, askAdd: () => setAdds(adds + 1) };
 }
@@ -139,7 +140,7 @@ function HowChosen({ table }: { table: TableState }) {
   if (first || nx?.start) return <><TakeFromEnvelope /><TakeNotes /></>;
   if (again && !outdated) return null;
   const typed = nx?.typed;
-  return <><StrategySelect typed={typed} around={nx?.around !== undefined} onMany={() => setMany(true)} />{many && !typed?.on && <PoolTake />}{!typed?.on && <NextChoice />}{nx?.around?.mode === "one" && !typed?.on && <AroundInputs a={nx.around} />}</>;
+  return <><StrategySelect typed={typed} left={nx?.left} around={nx?.around !== undefined} onMany={() => setMany(true)} />{many && !typed?.on && <PoolTake />}{!typed?.on && <NextChoice />}{nx?.around?.mode === "one" && !typed?.on && <AroundInputs a={nx.around} />}</>;
 }
 
 /** The command of the row selected in the table (the first one when none is). */
@@ -185,7 +186,8 @@ function TryOne({ table, missing, main, onTried }: { table: TableState; missing:
     const path = useSweeps.getState().common.path;
     if (!path) return;
     setBusy(true); onTried("running");
-    try { onTried(await studyApi.tryRun(path, table.view, table.sel ?? undefined)); } catch (e) { onTried(null); notifyError(e); } finally { setBusy(false); }
+    // (the round is asked again: how long it takes is known now)
+    try { onTried(await studyApi.tryRun(path, table.view, table.sel ?? undefined)); table.again(); } catch (e) { onTried(null); notifyError(e); } finally { setBusy(false); }
   };
   // asked for from Columns (*Try one run* where there is no goal yet): done here, once
   const asked = useSweeps((s) => s.tryAsked);
@@ -343,7 +345,7 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
           <h1 className="rn-answer">{title}</h1>
           {running ? now && <NowLine now={now} />
             : left ? back && <p className="rn-why rn-came-back">{t("rvBack", { n: fmtInt(back.n, lang), of: fmtInt(back.of, lang) })}{cut?.why === "disk_full" ? `. ${t("rvMakeRoom")}` : time && ` · ${time}`}</p>
-              : !setup.length && !!c?.runs && <RoundMath nx={nx!} />}
+              : !setup.length && !!c?.runs && <RoundMath nx={nx!} all={!stopped && (first || goal) && !tryFirst ? first || !!nx!.start ? "start" : "left" : null} />}
         </div>
         <RunButtons k={k} first={first} stopped={stopped} runs={runs} left={left} shown={known ? nx.proposal : undefined} quiet={tryFirst || goalFirst || toAdd}
           tryOne={<TryOne table={table} missing={miss.length > 0} main={tryFirst} onTried={onTried} />}
@@ -370,7 +372,7 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
 }
 
 /** "6 new combinations near the best × 2 values of wind · 7 at a time: about 57 hours" - as the table holds it: what is sent. */
-function RoundMath({ nx }: { nx: NextTable }) {
+function RoundMath({ nx, all }: { nx: NextTable; all: "start" | "left" | null }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const study = useSweeps((s) => s.common.study)!;
@@ -382,12 +384,24 @@ function RoundMath({ nx }: { nx: NextTable }) {
   const held = planColumns(study).filter((x) => (x.role === "hold" || x.role === "assume") && nx.columns.some((y) => y.name === x.name)).map((x) => x.name);
   const whole = Number.isInteger(times) && !c.added && !c.off;                 // runs unticked or added: the button's number says it
   const n = fmtInt(c.sets, lang), way = nx.kind === "new" && c.sets > 1 ? nx.way : "", a = nx.kind === "new" ? nx.around : null;
-  const said = [a?.mode === "one" && a.values ? (!a.best ? t("rvAroundThis", { n, set: `\u2066${setWords(a.values)}\u2069` }) : c.sets === 1 ? t("rvAroundOne") : t("rvAround", { n }))
+  // how much of everything typed it is, and all of it in one press beside it
+  const of = pool && !pool.estimated ? pool.sets : null, sized = nx.kind === "new" && of !== null && !c.added && !c.off ? { n, of: fmtInt(of, lang) } : null;
+  const pick = pickOf(study)?.how ?? "grid";
+  const part = !sized ? "" : nx.way === "start" ? (c.sets >= of! ? t("rvAllOf", { n }) : t(pick === "spread" ? "rvSpreadOf" : pick === "first" ? "rvFirstOf" : pick === "where" ? "rvWhereOf" : "rvGridOf", sized))
+    : "";
+  const l = nx.left, mine = nx.way === "left";
+  const rest = !all || nx.kind !== "new" || mine ? null : all === "start" ? (pool && !pool.estimated && pool.runs !== null && pool.runs <= MANY_RUNS ? { runs: pool.runs, all: true, of: 0, sets: 0 } : null) : l?.sets ? { runs: l.runs, all: l.all, of: l.rest.sets, sets: l.sets } : null;
+  const leftSaid = mine && l ? (l.all ? t("rvLeftOf", { n }) : t("rvLeftSome", { n, of: fmtInt(l.rest.sets, lang) })) : "";
+  const said = [part || leftSaid ? part || leftSaid : a?.mode === "one" && a.values ? (!a.best ? t("rvAroundThis", { n, set: `\u2066${setWords(a.values)}\u2069` }) : c.sets === 1 ? t("rvAroundOne") : t("rvAround", { n }))
     : a?.mode === "several" && way === "near" && a.of.length + a.more > 1 ? t("rvAroundFew", { n, m: a.of.length + a.more }) : way === "near" ? t("rvNear", { n }) : way === "pool" ? t("rvPool", { n }) : way === "typed" ? t("rvTyped", { n }) : c.sets === 1 ? t("rxOneSet") : t("rxSets", { sets: n }),
     ...(whole && times > 1 && nx.tables.length > 1 ? [t("rxTimesTables", { n: fmtInt(times, lang), t: nx.tables.length })] : whole && times > 1 && held.length ? [held.length === 1 ? t("rxTimesCol", { n: fmtInt(times, lang), col: `\u2068${held[0]}\u2069` }) : t("rxTimesMany", { n: fmtInt(times, lang), cols: `\u2068${held.join(", ")}\u2069` })] : []),
     ...(whole && seeds > 1 ? [t("rxTimesSeeds", { n: fmtInt(seeds, lang) })] : [])];
   const time = before(t, nx.estimate);
-  return <p className="rn-why rc-math" title={a?.mode === "several" && a.of.length ? t("rvAroundFewTip", { n: a.of.length + a.more, list: a.of.map((x) => setWords(x.values)).join(" · ") }) : undefined} data-runs={c.runs} data-sets={c.sets}>{said.join(" × ")}{time && <> · <span className="rn-time">{time}</span></>}</p>;
+  return <p className="rn-why rc-math" title={a?.mode === "several" && a.of.length ? t("rvAroundFewTip", { n: a.of.length + a.more, list: a.of.map((x) => setWords(x.values)).join(" · ") }) : undefined} data-runs={c.runs} data-sets={c.sets}>{said.join(" × ")}{time && <> · <span className="rn-time">{time}</span></>}
+    {rest && rest.runs > c.runs && <>{" · "}<button className="linklike rn-run-all" data-runs={rest.runs} onClick={() => {
+      editStudy((x) => (all === "start" ? setPick(x, { how: "all" }) : chooseWay(x, "left", !!nx.typed)));
+      void loopAct(t, "next");
+    }}>{[rest.all ? t(all === "start" ? "rvRunAll" : "rvRunLeft", { runs: fmtInt(rest.runs, lang) }) : t("rvRunMore", { n: fmtInt(rest.sets, lang), of: fmtInt(rest.of, lang), runs: fmtInt(rest.runs, lang) }), timeOf(t, nx.estimate, rest.runs)].filter(Boolean).join(", ")}</button></>}</p>;
 }
 
 /** D1: what was typed since the last round, and whether this round runs it. */
@@ -417,9 +431,7 @@ const HOWS: { how: RoundPick["how"] | "grid"; key: "tkGrid" | "tkFirst" | "tkSpr
   { how: "grid", key: "tkGrid", tip: "tkGridTip" }, { how: "first", key: "tkFirst", tip: "tkFirstTip" }, { how: "spread", key: "tkSpread", tip: "tkSpreadTip" },
   { how: "where", key: "tkWhere", tip: "tkWhereTip" }, { how: "all", key: "tkAll", tip: "tkAllTip" },
 ];
-const SMALL_ENVELOPE = 200;          // runs: a small envelope is usually meant to be run whole
 const setTake = (p: RoundPick | null) => editStudy((x) => setPick(x, p));
-const takeAll = () => setTake({ how: "all" });
 
 /** EV1: what round 1 takes from the envelope - the start grid (as before), or the first n / a spread n / where a
  *  condition holds / all of it; the count of what that is comes from the server (the envelope is never listed here). */
@@ -443,8 +455,7 @@ function TakeFromEnvelope() {
   );
 }
 
-/** What is worth saying about round 1's choice: too many runs, a condition that matches few, a range with no step, a small
- *  envelope not taken whole. */
+/** What is worth saying about round 1's choice: too many runs, a condition that matches few, a range with no step. */
 function TakeNotes() {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -459,9 +470,6 @@ function TakeNotes() {
       {pick && took?.capped && <p className="hint tk-capped">{t("tkCapped", { n: fmtInt(took.checked, lang) })}</p>}
       {!!pool?.continuous.length && pick?.how !== "spread" && <p className="hint tk-cont">{t("tkContinuous", { names: pool.continuous.join(", ") })}</p>}
       {pick && error && <p className="sw-warn tk-error" role="alert">{error}</p>}
-      {/* the student's review: the start grid skipped values of a small envelope typed in full - say it, offer all */}
-      {!pick && pool?.runs != null && pool.runs <= SMALL_ENVELOPE && <p className="hint tk-small">{t("tkSmall", { total: fmtInt(pool.runs, lang) })}{" "}
-        <button className="linklike tk-take-all" onClick={takeAll}>{t("tkTakeAll")}</button></p>}
     </>
   );
 }

@@ -108,8 +108,8 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
 
 
 def test_the_run_screen_is_lean_and_the_rest_is_two_presses_away(pg):
-    """T2: after a good round - the answer on top, one black button, at most 10 controls of its own and 70 words (the steps' row
-    and the status line are the page's); each control that left the page is in sight after two presses."""
+    """T2: after a good round - the answer on top, one black button, at most 11 controls of its own and 70 words (with the steps' row
+    of 5: the page's 16); each control that left the page is in sight after two presses."""
     _to_sweeps(pg)
     pg.locator(".sw-cases-open").click()
     pg.locator(".sw-case-pick[data-case=bin_xml]").click()
@@ -132,7 +132,7 @@ def test_the_run_screen_is_lean_and_the_rest_is_two_presses_away(pg):
         while (walk.nextNode()) { const e = walk.currentNode.parentElement, x = walk.currentNode.textContent.trim(); if (!x || !seen(e)) continue;
           words += x.split(/\\s+/).length; const s = parseFloat(getComputedStyle(e).fontSize); if (s > big[1]) big = [e.className, s]; }
         return [all.map((e) => e.className || e.ariaLabel || e.tagName), words, big[0]]; }""")
-    assert len(n) <= 10 and words <= 70 and "rn-answer" in biggest, (n, words, biggest)
+    assert len(n) <= 11 and words <= 70 and "rn-answer" in biggest, (n, words, biggest)
     assert pg.locator(".sw-run .btn.primary").count() == 1
     pg.locator(".rm-more").click()
     assert 5 <= pg.locator(".menu.ctx button").count() <= 12
@@ -227,6 +227,14 @@ def test_look_closer_around_the_best(pg):
     for k in range(rows.count()):                                                # one input moved, the other as in ★
         got = [float(rows.nth(k).locator(f"td[data-col={c}] input").input_value()) for c in ("azimuth", "distance")]
         assert sum(a == best[c] for a, c in zip(got, ("azimuth", "distance"))) == 1, (got, best)
+    # all that are left: a line of its own in the list, and one press beside the answer
+    left = pg.locator(".rn-run-all").get_attribute("data-runs")
+    assert int(left) == 418 - 8
+    pg.locator(".lp-strategy").select_option("left")
+    pg.wait_for_selector(f".rc-run[data-runs='{left}']")
+    assert "combinations that are left" in pg.locator(".rn-why").inner_text() and pg.locator(".rn-run-all").count() == 0
+    pg.locator(".lp-strategy").select_option("around")
+    pg.wait_for_selector(f".rc-run[data-runs='{n}']")
     pg.locator(".rn-around [data-col=azimuth] input").uncheck()
     pg.wait_for_function("n => +document.querySelector('.rc-run').dataset.runs < n", arg=int(n))
     pg.locator(".rn-around [data-col=distance] input").uncheck()

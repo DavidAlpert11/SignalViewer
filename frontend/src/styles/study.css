@@ -484,6 +484,10 @@
 .rt-table .rt-runs { text-align: start; width: 1%; }
 .rt-table .rt-runs.in-set { padding-inline-start: var(--sp-5); color: var(--muted); }
 .rt-head > p, .rt-head > .lp-choice, .rt-head > .rn-around { flex-basis: 100%; order: 1; }
+.rn-run-all { font-size: var(--fs-base); }
+.pl-prefer { margin-inline-start: var(--sp-2); font-size: var(--fs-s); }
+.pl-prefer[data-on="0"] { visibility: hidden; }
+.pl-envelope:focus-within .pl-prefer { visibility: visible; }
 .rt-table .fresh, .rt-table .fresh input { font-weight: 600; color: var(--ink-strong); }
 
 /* T2: the answer on top, its buttons at the end; the program's line; what *More* opened */

@@ -45,7 +45,7 @@
 
 - **The file dialog has a tick box for each file** where several can be opened together. In Sweeps, *Change* on an added table's questions keeps the answers already given, and an input that is not known is said as the reason the table can only be compared.
 
-- **Sweeps: all the typed combinations that are left** can be run in one press, offered in Results before looking closer around the best, and a way of the next round (`study-next --left`). In *Look closer*, an input typed as a list keeps to its values unless you tick it.
+- **Sweeps: all the typed combinations that are left** can be run in one press (*Run* says how much of everything typed a round is, and *Run all* with the runs and the time stands beside it), offered in Results before looking closer around the best, and a way of the next round (`study-next --left`). In *Look closer*, an input typed as a list keeps to its values unless you tick it.
 
 ### Fixed
 
