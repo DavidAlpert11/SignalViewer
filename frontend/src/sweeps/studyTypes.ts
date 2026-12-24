@@ -67,6 +67,7 @@ export interface StudyProposal extends Extra { run_id: string; table: string; va
 /** EV1: what a round takes from the envelope (svcore/run_pool.py) */
 export interface RoundPick { how: "all" | "first" | "spread" | "where"; n?: number | null; where?: string }
 export interface StudyRound extends Extra { round: number; date: string; folder: string; proposals: StudyProposal[]; strategy?: string; typed?: Record<string, string>; pick?: RoundPick }
+export interface SetAside { values?: string; file?: string; param?: SearchParam; tolerance?: number; grid?: number; assumed?: number | string; prefer?: number | string; options?: OptionNode }
 export interface Study extends Extra {
   version: 1; name?: string;
   tables: StudyTable[];
@@ -75,6 +76,8 @@ export interface Study extends Extra {
   column_order?: string[];
   /** D5: inputs whose kind (chosen, or must hold in all its values) was not said yet */
   unanswered?: string[];
+  /** W5: what a column carries that its kind of now has no place for (setup.ts setPlanRole) - back with the kind that has */
+  set_aside?: Record<string, SetAside>;
   /** T3: a working assumption -> the value everything is judged at; an input -> its value preferred for other reasons */
   assumed?: Record<string, number | string>;
   prefer?: Record<string, number | string>;

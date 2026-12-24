@@ -6,10 +6,10 @@
    next runs) reads exactly what is shown. Pure functions on a Study: Vitest checks them. */
 import { perPointLocal } from "./scenarioChoice";
 import { asOption, baseOf, type RoleChoice } from "./columnRoles";
-import { optionColumns, prune, removeOption, type OptionNode } from "./options";
+import { optionColumns, ownedColumns, prune, removeOption, type OptionNode } from "./options";
 import { MC_STATISTICS, type Judge, type McStatistic } from "./model";
 import { objectiveOf, termsOf, type Term } from "./objective";
-import type { CleanWhen, GeneticSettings, MergeBy, RoundPick, StopRules, Strategy, SearchParam, StartBlock, Study, StudyTable } from "./studyTypes";
+import type { CleanWhen, GeneticSettings, MergeBy, RoundPick, StopRules, Strategy, SearchParam, SetAside, StartBlock, Study, StudyTable } from "./studyTypes";
 
 type Scale = "linear" | "log" | "values";
 interface ParamRow { name: string; min: number | null; max: number | null; step: number | null; scale: Scale; values: number[]; count: number }
@@ -833,21 +833,76 @@ export function setPlanRole(s: Study, name: string, role: PlanRole): Study {
   // MC: the seed column is the app's (the seeds are Monte Carlo's, at the side): this column becomes it
   if (role === "mc_seed") return setMonteCarlo(s, { on: true, column: name });
   if (mcOf(s)?.column === name) s = setMonteCarlo(s, { on: false });     // the seed column made something else: Monte Carlo off
-  const text = planColumns(s).find((c) => c.name === name)?.text ?? "";
+  const own = carried(s, name), base = baseOf(role);
   s = removeColumn(s, name);
-  const base = baseOf(role);
   if (base === "param") {
     s = setParam(s, "", { name, min: null, max: null, step: null, scale: "linear", values: [], count: DEFAULT_COUNT });
-    if (role === "option") s.options = asOption(s.options, name, parseValues(text));
-    return text ? setEnvelope(s, name, text) : s;
+    const text = (own.values ?? "").replace(/^range\s+/i, "");
+    // its place among the design choices, when they are still as it left them
+    const back = own.options && optionColumns(own.options).includes(name) === (role === "option") && JSON.stringify(without(own.options, name)) === JSON.stringify(s.options);
+    if (back) { s.options = own.options; delete own.options; }
+    else if (role === "option") s.options = asOption(s.options, name, parseValues(text));
+    return giveBack(text ? setEnvelope(s, name, text) : s, name, role, own);
   }
   if (base === "hold") {
-    s = rangeOf(text) ? setRange(s, name, rangeOf(text)!) : setScenario(s, "", { name, values: parseValues(text) });
-    return role === "assume" ? setAssumed(s, name, true) : s;
+    const text = (own.values ?? "").replace(/^log\s+/i, "range "), r = rangeOf(text);
+    s = r ? setRange(s, name, r) : setScenario(s, "", { name, values: parseValues(text) });
+    return giveBack(role === "assume" ? setAssumed(s, name, true) : s, name, role, own);
   }
   const t = firstTable(s);
   if (t) s.tables = [{ ...t, roles: { ...(t.roles ?? {}), [name]: role as "output" | "ignore" } }, ...s.tables.slice(1)];
-  return withTemplate(s);
+  return giveBack(withTemplate(s), name, role, own);
+}
+
+/** W5: what a column carries besides its kind - its values as typed, the file it is a field of, its link and tolerance,
+ *  the value assumed or preferred, its place among the design choices. A kind that has no place for one of them keeps it in
+ *  the study's `set_aside`, so any change of kind and back leaves the column as it was. (Its limits and its part of the
+ *  goal are never touched by a kind; svcore/study_edit.py does the same.) */
+const EXTENT = ["min", "max", "step", "values", "text", "log"];
+const without = (tree: OptionNode, name: string): OptionNode | undefined => prune(removeOption(tree, name), (c) => c !== name);
+/** the same values, however written ("0:5" and "0, 1, 2, 3, 4, 5") */
+const sameValues = (a: string | undefined, b: string): boolean => {
+  const v = (x: string) => JSON.stringify(parseValues(x.replace(/^(?:log|range)\s+/i, "")));
+  return a !== undefined && v(a) === v(b);
+};
+function carried(s: Study, name: string): SetAside {
+  const c = planColumns(s).find((x) => x.name === name), own: SetAside = { ...(s.set_aside?.[name] ?? {}) };
+  if (!c || (baseOf(c.role) !== "param" && baseOf(c.role) !== "hold")) return own;
+  const put = <K extends keyof SetAside>(k: K, v: SetAside[K] | undefined) => { if (v === undefined || v === "") delete own[k]; else own[k] = v; };
+  if (!sameValues(own.values, c.text)) put("values", c.text);              // what was typed, not the list made of it
+  put("file", s.launcher?.sources?.[name]);
+  if (c.role === "assume") put("assumed", s.assumed?.[name]);
+  if (baseOf(c.role) !== "param") return own;
+  put("prefer", s.prefer?.[name]);
+  const more = Object.fromEntries(Object.entries(s.search?.params?.[name] ?? {}).filter(([k]) => !EXTENT.includes(k)));
+  put("param", Object.keys(more).length ? more : undefined);
+  put("tolerance", s.shared?.find((p) => p.name === name)?.tolerance);
+  const n = s.start?.grid;
+  put("grid", typeof n === "object" && n[name] !== DEFAULT_COUNT ? n[name] : undefined);
+  const named = [...optionColumns(s.options), ...ownedColumns(s.options)];           // alone in the tree: its values make it again
+  put("options", s.options && named.includes(name) && named.length > 1 ? structuredClone(s.options) : undefined);
+  return own;
+}
+function giveBack(s: Study, name: string, role: PlanRole, own: SetAside): Study {
+  const base = baseOf(role), left = { ...own };
+  if (base === "param" || base === "hold") {
+    if (left.file) { s = setSource(s, name, left.file); delete left.file; }
+    if (planColumns(s).find((c) => c.name === name)?.text === left.values) delete left.values;
+  }
+  if (role === "assume" && left.assumed !== undefined) { s = setAssumedValue(s, name, left.assumed); delete left.assumed; }
+  if (base === "param") {
+    if (left.prefer !== undefined) { s = setPrefer(s, name, left.prefer); delete left.prefer; }
+    if (left.param) { s.search = { ...s.search!, params: { ...s.search!.params, [name]: { ...left.param, ...s.search!.params[name] } } }; delete left.param; }
+    if (left.tolerance !== undefined) { s.shared = s.shared?.map((p) => (p.name === name ? { ...p, tolerance: left.tolerance } : p)); delete left.tolerance; }
+    if (left.grid !== undefined) { setGrid(s, name, left.grid); delete left.grid; }
+  }
+  return setAside(s, name, left);
+}
+function setAside(s: Study, name: string, own: SetAside | null): Study {
+  const all = { ...(s.set_aside ?? {}) };
+  if (own && Object.keys(own).length) all[name] = own; else delete all[name];
+  if (Object.keys(all).length) s.set_aside = all; else delete s.set_aside;
+  return s;
 }
 
 export function removeColumn(s: Study, name: string): Study {
@@ -1103,6 +1158,7 @@ export function renameColumn(s: Study, from: string, to: string): Study {
   return {
     ...s,
     ...(s.prefer ? { prefer: key(s.prefer) } : {}), ...(s.assumed ? { assumed: key(s.assumed) } : {}),
+    ...(s.set_aside ? { set_aside: Object.fromEntries(Object.entries(s.set_aside).map(([k, v]) => [k === from ? n : k, v.options ? { ...v, options: tree(v.options) } : v])) } : {}),
     ...(s.unanswered ? { unanswered: s.unanswered.map((c) => (c === from ? n : c)) } : {}),
     ...(s.column_order ? { column_order: s.column_order.map((c) => (c === from ? n : c)) } : {}),
     shared: s.shared?.map((p) => (p.name === from ? { ...p, name: n } : p)),
@@ -1129,7 +1185,7 @@ export function dropColumn(s: Study, name: string): Study {
   s = setPlanLimit(setPlanLimit(s, name, ">=", null), name, "<=", null);
   if (planGoal(s).terms.some((t) => t.column === name)) s = setPlanTerm(s, name, { direction: "" });
   if (s.column_order) s.column_order = s.column_order.filter((c) => c !== name);
-  return removeColumn(s, name);
+  return setAside(removeColumn(s, name), name, null);
 }
 
 /** The parameters whose best value sits on the edge of the space (its first or last value): the answer may lie
@@ -1273,7 +1329,8 @@ export function setMonteCarlo(s: Study, o: { on?: boolean; count?: number | null
   // a column of the definition with the seed column's name is the seed column now (not a parameter or a scenario too)
   const text = planColumns(s).find((c) => c.name === col)?.text;
   if (text !== undefined) {
-    s = removeColumn(s, col);
+    const own = carried(s, col);
+    s = setAside(removeColumn(s, col), col, own);             // (back to an input: as it was)
     if (b.seeds === undefined && readSeeds(text)?.length) s.monte_carlo = { ...s.monte_carlo, seeds: text };
   }
   return s;
