@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { bestIndex, runNear, showInData } from "../../sweeps/best";
-import { besideRun, canRun, choose, chosenApart, judgeSaid, said, setSaid, useConclusion, val, type Conclusion, type SetValues, type WhatIf } from "../../sweeps/conclusion";
+import { besideRun, canRun, choose, chosenApart, judgeSaid, said, setSaid, starUnder, useConclusion, val, type Conclusion, type SetValues, type WhatIf } from "../../sweeps/conclusion";
 import { heldOf, leftOutText, missedText, partOf } from "../../sweeps/coverage";
 import { goFlow } from "../../sweeps/goFlow";
 import { askClean } from "../../sweeps/askClean";
@@ -201,7 +201,7 @@ function headOf(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip
   }
   if (c.state === "none_holds") return { state: "none_holds", mark: null, title: t(q.conditions.length === 1 ? "rvNone1" : "rvNone"), lead: c.closest ? said(t, c.closest.said) : undefined, notes };
   if (!c.best || !place) return { state: c.state, mark: null, title: t("rvMissingAny"), notes };
-  const over = c.assumptions.find((x) => x.damage[0] > 0 && x.hurts !== null), judged = said(t, c.best.judged);
+  const judged = said(t, c.best.judged);
   if (c.state === "luck") return { state: "luck", mark: "luck", title: set(c.best.values, c.best.set), lead: judged, notes };
   // T3.11: the heading is the chosen one, once it is
   const d = c.chosen;
@@ -212,7 +212,7 @@ function headOf(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip
       notes: [[said(t, d.now.said), ...breaks].filter(Boolean).join(" ")] };
   }
   return { state: c.state, mark: "ok", title: set(c.best.values, c.best.set), lead: judged,
-    notes: [[said(t, place.said), over ? t("rvOver", { c: over.column, v: val(over.hurts) }) : ""].filter(Boolean).join(" "), ...notes] };
+    notes: [[said(t, place.said), starUnder(t, c)].filter(Boolean).join(" "), ...notes] };
 }
 
 /** The decision under the answer, and what it is worth now. */

@@ -105,6 +105,17 @@ export function triedSaid(t: TFn, c: Conclusion, n: (v: number) => string): stri
   const { n: k, of, more = 0 } = c.tried;
   return (of === k ? t("rvAllTried", { n: n(k) }) : of ? t("rvTried", { n: n(k), of: n(of) }) : t("rvTriedN", { n: n(k) })) + (more > 0 ? t("rvTriedMore", { n: n(more) }) : "");
 }
+/** W7: what ★ itself does when an assumption turns out otherwise, by its own numbers - over a limit first, else the server's
+ *  sentence that it still holds; "" when nothing is known. Never by what another place does there. */
+export function starUnder(t: TFn, c: Conclusion): string {
+  const own = c.places.findIndex((p) => p.n === 1);
+  if (own < 0) return "";
+  for (const a of c.assumptions) {
+    const at = a.values.filter((v) => v.places[own]?.run && v.places[own].holds === false), v = at.find((x) => x.value === a.hurts) ?? at[0];
+    if (v) return t("rvOver", { c: a.column, v: val(v.value) });
+  }
+  return c.assumptions.map((a) => a.each?.find((x) => x.args.n === "*" && x.code === "assume_worse")).filter((x) => !!x).map((x) => said(t, x)).join(" ");
+}
 /** The chosen one when it is not the star (W1: each has its own mark, line and row). */
 export const chosenApart = (c: Conclusion | null) => (c?.chosen?.now && c.best && c.chosen.now.set !== c.best.set ? c.chosen.now : null);
 /** What to call a combination: ★ the best (✓ too, once it is chosen), ✓ the chosen one, else its number. */
