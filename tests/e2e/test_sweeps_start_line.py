@@ -415,3 +415,17 @@ def test_a_tables_tab_beside_a_study_has_nothing_of_the_study(pg, tmp_path):
     pg.locator(".sw-study-pill", has_text="strip").click()
     pg.locator(".sw-step-btn[data-flow=next]").click()
     pg.wait_for_selector(".rn:has-text('Round 3')")
+
+
+def test_the_folder_window_names_the_program_without_its_dot(pg, tmp_path):
+    """J27: `./Program` beside a Hebrew sentence read as "Program/."."""
+    (tmp_path / "Program").write_text("x")
+    _to_sweeps(pg)
+    set_language(pg, "he")
+    pg.locator(".ss-line").fill("./Program -o stat/round_1 -per 7 -perdata 1 azimuth 40")
+    pg.locator(".ss-folder").click()
+    goto_folder(pg, str(tmp_path))
+    pg.wait_for_selector(".fs-here.yes")
+    assert pg.locator(".fs-here").inner_text() == "\u2713 \u2066Program\u2069 כאן"
+    pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_selector(".ss-where[data-found='1']")

@@ -169,7 +169,11 @@ export async function bringBack(k: KeptStudy, reopening = false): Promise<void> 
   if (!reopening || k.unsaved) useSweeps.setState({ part: k.part === "new" ? "" : k.part });
   answerStale();
   void evaluate();
-  void refreshLoop().then(() => { if (isDoc(my) && get().loopProgress?.running) pollLoop(); });
+  void refreshLoop().then(async () => {
+    if (!isDoc(my)) return;
+    if (onStudy(useSweeps.getState())) await showItsRuns(my);
+    if (isDoc(my) && get().loopProgress?.running) pollLoop();
+  });
 }
 
 /** Another study takes the place of the open one, which is put aside whole: nothing of it stays here - its timers, its
@@ -233,17 +237,20 @@ export async function openStudyFile(path: string, demo = false, example = false)
     await adoptTables();
     await evaluate(); await refreshLoop();
     if (!isDoc(my)) return;
-    await showItsRuns(my);
-    if (!isDoc(my)) return;
     if (get().loopProgress?.running) pollLoop();
+    await showItsRuns(my);
   } catch (e) { if (isDoc(my)) set({ busy: false, error: (e as Error).message }); }
 }
 
 /** A study with finished rounds opens with its table (it said "no table open" until a button was pressed): the step the
  *  user is on stays. Several systems have their own view together. */
 async function showItsRuns(my: number): Promise<void> {
+  try { await itsRuns(my); } catch { /* its table cannot be made (a round's files are gone): Data and Results say so, with the button */ }
+}
+async function itsRuns(my: number): Promise<void> {
   const s = get(), st = useSweeps.getState();
-  if (!s.study || s.study.tables.length !== 1 || !s.loopProgress?.points.length || st.studies.some((t) => t.studyTable)) return;
+  // (told by the rounds themselves: the file of their progress may be missing - J25)
+  if (!s.study || !s.path || s.study.tables.length !== 1 || !(s.loopProgress?.points.length || s.study.history?.some((r) => r.proposals.some((x) => x.state === "done"))) || st.studies.some((t) => t.studyTable)) return;
   const was = flowAsked().n;
   const { path } = await studyApi.wholeTable(s.path, s.study.tables[0].id);
   if (!isDoc(my)) return;
@@ -277,6 +284,7 @@ export function showStudyTab(): void {
   const st = useSweeps.getState(), s = get().study;
   const at = st.studies.findIndex((_, i) => onStudy({ ...st, active: i }));
   useSweeps.setState({ active: at, part: at >= 0 ? "table" : s?.history?.length ? "data" : "setup" });
+  if (at < 0) void showItsRuns(doc);
 }
 
 /** *New study* (C6): the choice between *I have results* and *Start from nothing*. */
@@ -414,7 +422,7 @@ async function showStudyFile(file: string, table?: string): Promise<void> {
   const st = useSweeps.getState();
   const i = st.studies.findIndex((s) => s.path === file || s.tables.some((tb) => recipeFiles(tb.recipe).includes(file)));
   if (i < 0) {
-    await st.open(file);
+    await st.open(file, undefined, table);
     if (table) applyStudyTable(useSweeps.getState().active, table);
   }
   useSweeps.setState({ active: i < 0 ? useSweeps.getState().active : i, part: "table" });

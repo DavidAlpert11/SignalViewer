@@ -230,7 +230,7 @@ export interface SweepsState {
   active: number;
   busy: boolean;
   error: string;
-  open: (path: string, saved?: SavedStudy) => Promise<void>;
+  open: (path: string, saved?: SavedStudy, /** the table of the study in hand it is */ studyTable?: string) => Promise<void>;
   /** the templates dialog is open */
   templatesOpen: boolean;
   /** *Paste a command* over the open study (PasteCommand.tsx) */

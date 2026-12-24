@@ -14,7 +14,7 @@ import { notify, notifyError } from "../../sweeps/notify";
 import { openResults, openStudy, openStudyPath, STUDY_EXT } from "../../sweeps/fileMenu";
 import { reopenLastStudies } from "../../sweeps/reopen";
 import { startFromSetup } from "../../sweeps/setups";
-import { startFromNothing } from "../../sweeps/studyStore";
+import { openStudyFile, startFromNothing } from "../../sweeps/studyStore";
 import { requestStudy } from "../../sweeps/studyOpen";
 import { CasePanel } from "./CaseChecklist";
 import { EMPTY_LINE, type LineState } from "../../sweeps/startLine";
@@ -91,7 +91,7 @@ export default function StartScreen({ leave, fromMenu }: { leave: () => void; fr
     }).catch(notifyError);
   };
   const saved = () => { leave(); void openStudy(t("swOpenStudy")).then((m) => m && notify(m, "error")); };
-  const openRecent = (p: string) => { leave(); if (p.toLowerCase().endsWith(STUDY_EXT)) void openStudyPath(p).catch(notifyError); else requestStudy(p); };
+  const openRecent = (p: string) => { leave(); if (p.toLowerCase().endsWith(STUDY_EXT)) void openStudyPath(p).catch(notifyError); else void openStudyFile(p); };
   const hasLast = last.length > 0 && !restoring, reading = !!text.trim();
   // (the study made is shown by its own part: the welcome is left by it)
   if (build) return <StartBuild onDone={() => {}} onBack={() => setBuild(false)} />;
