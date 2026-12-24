@@ -18,3 +18,9 @@
 | J13 | exe | gain 0.8 chosen with a reason, then its round unticked: the head is ★ gain 1 and the user's reason stands under it; the chosen one is named nowhere; *Edit > This is the one*: "No combination was run" | the head stays ✓ "azimuth 60, distance 1800, gain 0.8: its round is not counted", the reason on that line, ★ on its own; *Edit*: "its round is not counted", with the tick | server head, page |
 | J14 | exe | 20.00005 and 20.0001: "Lowest miss: 20 ... Solid: 20"; "breaks miss <= 30 (30)" | digits enough to tell the two apart | server |
 | J15 | exe | "4 of 10 runs did not come back" beside "16 of 20 runs came back" | the study's count, or "in round 3" | server |
+**ai** (4 of 5; did the whole task by the skill alone, same numbers as the page):
+| J16 | ai | `study-choose` then `study-report T --out page.html` ("for their boss" in the skill): an old table with 120/1250/1.8 first; no choice, reason, solid, payload 120 | THE page for the boss, one maker on the server for the page, its PDF / Word, the CLI and MCP | server + page |
+| J17 | ai | after a round without outputs `study-try --take-outputs miss` refuses ("no goal yet"), `--goal` too; only `--column miss=output` works | each works | CLI |
+| J18 | ai | `-o stat/run1` explained as "stat/round_1"; the files go to stat/run1/round_1 | the real folder | reader |
+| J19 | ai | `study-show --json`: `head` null once there are results (it is in `conclusion.head`); `computed_on` and `warnings`, promised in the skill, are missing | there, as the skill says | CLI |
+| J20 | ai | the first goal after round 1: "The goal changed... chosen by: min" | nothing changed: "goal set" | server |
