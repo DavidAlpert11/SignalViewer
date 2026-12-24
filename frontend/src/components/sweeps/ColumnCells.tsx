@@ -120,7 +120,11 @@ export function GoodCell({ col, ask, input, weights, met, onLimit, onDirection, 
       {n && open && <span className="hint sw-limit-held" aria-hidden="true">{"\u00a0"}</span>}
       {/* (preventDefault: the same Enter would press the button the focus goes back to, and open it again) */}
       {open && <div className="gw-box" ref={box} tabIndex={-1} role="group" aria-label={t("ecGoodOf", { c: col })}
-        onKeyDown={(e) => { if (e.key === "Escape" || (e.key === "Enter" && e.target instanceof HTMLInputElement)) { e.preventDefault(); e.stopPropagation(); shut(true); } }}>
+        onKeyDown={(e) => {
+          // a number typed while no field has the cursor is not lost: the key goes on into At most (over what it held)
+          if (e.target === box.current && /^[\d.-]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) box.current.querySelector<HTMLInputElement>("input[data-op='<=']")?.select();
+          if (e.key === "Escape" || (e.key === "Enter" && e.target instanceof HTMLInputElement)) { e.preventDefault(); e.stopPropagation(); shut(true); }
+        }}>
         {([">=", "<="] as const).map((op) => <label key={op}>{t(op === ">=" ? "swLimitMin" : "swLimitMax")} <LimitBox col={col} op={op} value={ask.limits[op] ?? null} met={met(op)} className="pg-limit" onSet={(v) => onLimit(op, v)} /></label>)}
         {!input && <label>{t("ecGoodBetter")} <OptimizeSelect col={col} value={ask.direction ?? ""} onChange={onDirection} /></label>}
         {!input && many && <label>{t("swWeight")} <WeightBox col={col} weight={ask.weight!} share={ask.share ?? 0} onSet={onWeight} /></label>}
