@@ -357,3 +357,10 @@ def test_a_table_alone_with_rounds_is_ticked_by_the_question(tmp_path):
     assert [(c["round"], c["counted"], c["can_count"], "how" in c) for c in r["chips"]] == [(1, True, True, False), (2, True, True, False)]
     r = post("/api/sweep/strip", id=tid, question={**Q, "study": {"not_counted": [1]}})
     assert [c["counted"] for c in r["chips"]] == [False, True] and r["chips"][1]["star"] and r["chips"][1]["best"]["goal"] == 7
+
+
+@pytest.mark.parametrize("az,ran", [([40, 60], True), ([40, 95], False)])
+def test_a_joined_table_with_no_new_row_says_whether_the_rounds_ran_them_all(tmp_path, az, ran):
+    s = made(tmp_path, **ready(tmp_path, {"az": az, "miss": [9.0, 1.0]}))
+    c = next(c for c in post("/api/sweep/strip", id=table_of(s), question={**Q, "rowFilter": "az < 90"})["chips"] if c.get("table"))
+    assert c["new"] == 0 and c["all_ran"] is ran, c

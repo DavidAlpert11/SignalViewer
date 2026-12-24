@@ -13,7 +13,7 @@ import { studyApi } from "../../sweeps/studyApi";
 import { lookAt } from "../../sweeps/looking";
 import { notify, notifyError } from "../../sweeps/notify";
 import { noStar, partOf, scenarioText } from "../../sweeps/coverage";
-import { bestNumber, bestOfNew, chipKey, chipName, chipState, howText, iso, matchText, stem, valueText } from "../../sweeps/stripText";
+import { bestNumber, bestOfNew, noneNew, chipKey, chipName, chipState, howText, iso, matchText, stem, valueText } from "../../sweeps/stripText";
 import { stripApi, type Chip, type Doubles, type Show, type StripAnswer } from "../../sweeps/stripApi";
 import { said } from "../../sweeps/conclusion";
 import ConvergenceChart from "./ConvergenceChart";
@@ -45,6 +45,7 @@ export default function StripDetails({ s, study, place, onAsk, top }: { s: Strip
   // C4: no set ran in every scenario - the counts and the best are the answer's own, where each was measured (as the chips)
   const limits = study.question.conditions.length > 0, part = (c: Chip) => partOf(study)?.by_table?.find((x) => x.table === c.table);
   const bestText = (c: Chip) => {
+    if (noneNew(t, c)) return <span className="hint">{noneNew(t, c)}</span>;
     const b = part(c)?.best;
     if (b && b.goal !== null) return <>{bestNumber({ values: {}, goal: b.goal })} <span className="hint">{b.at ? iso(scenarioText(b.at)) : ""}</span></>;
     return <>{c.part ? "–" : bestNumber(c.best)}{bestOfNew(t, c) && <span className="hint"> {bestOfNew(t, c)}</span>}</>;

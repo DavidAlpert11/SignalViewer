@@ -17,7 +17,7 @@ hide:
 
 **From one run to a whole sweep, in one place, offline:** **1. a run** - open it, look, find what went wrong;
 **2. runs** - a folder of recordings or simulations becomes one table, a row each, a click back to the recording;
-**3. a sweep** - which parameters hold in every scenario, and what to run next.
+**3. a sweep** - which combination is best, whether it is solid, and what to run next.
 
 <div class="sv-row" markdown>
 <div class="sv-row__text" markdown>
@@ -73,10 +73,10 @@ in CI, with JUnit XML.
 <div class="sv-row" markdown>
 <div class="sv-row__text" markdown>
 
-### Parameters that hold everywhere
+### The best combination, and why
 
 **Sweeps** runs your program from the command line that already works, round after round until the best stops
-changing, or reads a table of results or a folder of recordings. It finds the combinations that hold in every scenario;
+changing, or reads a table of results or a folder of recordings. It finds the combinations that meet the limits in every scenario;
 filter on any axis and the count and the table follow.
 
 [:octicons-arrow-right-24: The smart-sweep demo](smart-sweep-demo.md)

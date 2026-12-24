@@ -32,7 +32,7 @@ MENU = [("First look", ["a flight log, start to finish", "a pump on a test bench
                                   "two runs, one went wrong - the account of how they parted"]),
         ("Bytes, messages and buses", ["a serial link, from bytes to signals", "a GPS receiver under a bridge", "a CAN bus with its DBC"]),
         ("Reports", ["a report and its template"]),
-        ("Many runs (Sweeps)", ["the settings that hold in every scenario", "a tuning and its working assumptions",
+        ("Many runs (Sweeps)", ["the settings that meet the limits in every scenario", "a tuning and its working assumptions",
                                 "a folder of recordings, a row each", "a smart sweep on your PC", "an envelope run round after round"])]
 
 

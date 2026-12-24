@@ -21,26 +21,33 @@ const STUDY_FILE_EXT = ".svstudy.json";
 export async function openTable(title: string) {
   await openTables(await pickPaths({ mode: "open", title, exts: TABLE_EXTS }));
 }
+/** A table (or a folder read as one) opened; false: it was not, and why was said. Told by the table that is new, never by how
+ *  many there are: a study put aside takes its own tables with it. */
+async function openedOne(path: string, study: boolean): Promise<boolean> {
+  if (study) return haveResults(path);
+  const were = new Set(useSweeps.getState().studies.map((s) => s.tableId));
+  await useSweeps.getState().open(path);
+  return useSweeps.getState().studies.some((s) => !were.has(s.tableId));
+}
 /** Several tables picked at once are one study's: the first opens, the rest join it on the strip.
  *  `study`: the first also fills a study's definition. One that cannot be read is said; the others stay. */
-export async function openTables(paths: string[], study = false, quiet = false): Promise<void> {
+export async function openTables(paths: string[], study = false, quiet = false): Promise<boolean> {
   const [first, ...rest] = paths;
-  if (!first) return;
-  const before = useSweeps.getState().studies.length;
-  await (study ? haveResults(first) : useSweeps.getState().open(first));
-  if (!rest.length || useSweeps.getState().studies.length === before) return;           // the first was not opened: said already
+  if (!first || !(await openedOne(first, study))) return false;                          // the first was not opened: said already
+  if (!rest.length) return true;
   const t: TFn = (k, v) => translate(useApp.getState().lang, k, v);
   for (const p of rest) {
     try { await useSweeps.getState().addTable(p); }
     catch (e) { notify(t("ssTableFailed", { name: `\u2068${p.split(/[\\/]/).pop()}\u2069`, why: (e as Error).message }), "error", 12000); }
   }
   const st = useSweeps.getState(), s = st.studies[st.active];
-  if (!s || s.tables.length < 2) return;
+  if (!s || s.tables.length < 2) return true;
   // put together at once, a chip each on the strip (L); tables of other things (no column in common) stay apart
   if (!(await joinAll().catch(() => false))) st.setPicked(s.tables.map((x) => x.id));
   st.setView({ step: "raw" });
   useSweeps.setState({ part: st.common.open ? "table" : "" });
   if (!quiet) notify(t("ssTablesIn", { n: s.tables.filter((x) => !x.merged).length }));
+  return true;
 }
 export async function openFolder(title: string) {
   const p = await pickPath({ mode: "folder", title });
@@ -52,9 +59,9 @@ export async function openFolder(title: string) {
 /** A folder of tables is its tables, a chip each, as when they are picked together; a file per run is one table. What it was
  *  taken as is said, with the other way beside it. */
 export async function openFolderAs(folder: string, as: "table" | "run", files: string[], study = false): Promise<void> {
-  const t: TFn = (k, v) => translate(useApp.getState().lang, k, v), before = useSweeps.getState().studies.length;
-  if (as === "table") await openTables(files, study, true); else await (study ? haveResults(folder) : useSweeps.getState().open(folder));
-  if (files.length < 2 || useSweeps.getState().studies.length === before) return;
+  const t: TFn = (k, v) => translate(useApp.getState().lang, k, v);
+  const opened = as === "table" ? await openTables(files, study, true) : await openedOne(folder, study);
+  if (files.length < 2 || !opened) return;
   const id = useSweeps.getState().studies[useSweeps.getState().active]?.tableId, name = `\u2068${folder.split(/[\\/]/).filter(Boolean).pop() ?? folder}\u2069`;
   useApp.getState().toast({ kind: "info", key: "sw-folder-as", ms: 20000, text: t(as === "table" ? "ssFolderTables" : "ssFolderRuns", { name, n: files.length }),
     action: { label: t(as === "table" ? "ssFolderAsOne" : "ssFolderAsTables"), run: () => {
