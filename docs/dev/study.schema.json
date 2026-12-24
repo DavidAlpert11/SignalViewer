@@ -1243,6 +1243,13 @@
    },
    "description": "T1: combinations run again with a recording (svcore/recorded.py) - no rounds, in no table. Optional."
   },
+  "set_aside": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object"
+   },
+   "description": "W5: what a column carries that its kind of now has no place for (its values as typed, its file, link, tolerance, the value assumed or preferred, its place among the design choices): it comes back with a kind that has one. The engine never reads it. Optional."
+  },
   "unanswered": {
    "type": "array",
    "items": {
