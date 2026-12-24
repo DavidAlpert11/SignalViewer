@@ -424,7 +424,7 @@
 .lp-stop-when > summary { font-weight: 600; color: var(--ink-strong); }
 .rn-adv .su-row { font-size: var(--fs-s); }
 /* what the rounds so far say, and the checks whose field is in Columns */
-.rx-star { margin: 0; color: var(--ink); }
+.rx-star, .rx-now { margin: 0; color: var(--ink); }
 .rx-star-mark { color: var(--ok); }
 .rx-back { margin-inline: var(--sp-1); }
 .rx-missing, .rx-unmatched { padding: var(--sp-1_5) var(--sp-2); border: 1px solid var(--line); border-inline-start: 3px solid var(--warn); border-radius: var(--r-xs); background: var(--warn-soft); color: var(--ink); }
@@ -499,6 +499,8 @@
 .rn-program > p { margin: var(--sp-1) 0; }
 /* found: its help comes with the pointer or the keyboard */
 .rn-program[data-found="1"]:not(:hover):not(:focus-within) .fh-open { visibility: hidden; }
+.rx-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); vertical-align: middle; }
+.rt-complete { align-self: flex-start; }
 .rm-panel { padding: var(--sp-3) var(--sp-4); gap: var(--sp-2); }
 .rm-head { display: flex; align-items: center; gap: var(--sp-2); }
 .lp-paused p { margin: var(--sp-1) 0 0; }

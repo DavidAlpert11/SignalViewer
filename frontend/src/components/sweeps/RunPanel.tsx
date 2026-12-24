@@ -348,7 +348,7 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
       <RoundNotices table={table} report={report} unmatched={unmatched} />
       {!!p?.slept && <p className="card-meta rc-slept" role="note">{t("rvSlept", { a: atTime(p.slept.from, lang), b: atTime(p.slept.to, lang) })}</p>}
       {now?.paused && <Paused now={now} onGoOn={() => { void loopAct(t, "go_on"); }} onStop={() => { void loopAct(t, "stop_now"); }} />}
-      {again && !left && !miss.length && !unmatched && <p className="card-meta rc-again" data-outdated={outdated ? "1" : "0"}>{t(outdated ? "rcOutdated" : "rcAgain", { k })}</p>}
+      {again && !left && !miss.length && !unmatched && (outdated || !p?.failed_round) && <p className="card-meta rc-again" data-outdated={outdated ? "1" : "0"}>{t(outdated ? "rcOutdated" : "rcAgain", { k })}</p>}
       {miss.length > 0 && <p className="card-meta rc-missing">{t("rcMissingList")}{" "}
         {setup.length > 0 && <button className="linklike rc-setup" onClick={() => goFlow("columns")}>{setup.map((m) => (m === "params" ? t("rcMissParams") : t("rcMissRange", { list: r.noValues.params.join(", ") }))).join(", ")}</button>}
         {setup.length > 0 && miss.includes("command") && ", "}
@@ -372,7 +372,9 @@ function RoundMath({ nx }: { nx: NextTable }) {
   const study = useSweeps((s) => s.common.study)!;
   const path = useSweeps((s) => s.common.path);
   const { pool } = usePool(study, path, pickOf(study));
-  const c = nx.counts, per = c.sets ? nx.total / c.sets : 0, seeds = mcSamples(study, pool?.scenarios), times = per / Math.max(1, seeds);
+  // the runs that complete earlier combinations have a line of their own, above the table
+  const extra = nx.complete?.ticked && !nx.counts.off && !nx.counts.added && nx.counts.sets > nx.complete.n ? nx.complete : null;
+  const c = { ...nx.counts, sets: nx.counts.sets - (extra?.n ?? 0) }, per = c.sets ? (nx.total - (extra?.runs ?? 0)) / c.sets : 0, seeds = mcSamples(study, pool?.scenarios), times = per / Math.max(1, seeds);
   const held = planColumns(study).filter((x) => (x.role === "hold" || x.role === "assume") && nx.columns.some((y) => y.name === x.name)).map((x) => x.name);
   const whole = Number.isInteger(times) && !c.added && !c.off;                 // runs unticked or added: the button's number says it
   const n = fmtInt(c.sets, lang), way = nx.kind === "new" && c.sets > 1 ? nx.way : "";

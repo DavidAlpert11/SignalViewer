@@ -33,6 +33,7 @@ import dataclasses
 import glob
 import json
 import os
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Set, Type, TypeVar
 
@@ -273,6 +274,15 @@ def set_round_choice(s: Study, key: str, k: int, on: bool) -> None:
         s.extra.pop(key, None)
 
 
+# U1: a round proposed to be run at once is written with the mark `sent`: one that was cut off before its first run started (the
+# disk full, the power gone) is known from one that *Only write the files* left for the user, and is not passed over
+TO_SEND: "ContextVar[bool]" = ContextVar("to_send", default=False)
+
+
+def sent_mark() -> Dict[str, Any]:
+    return {"sent": True} if TO_SEND.get() else {}
+
+
 def forget_choices(s: Study, k: Optional[int] = None) -> None:
     """The choices about round k (it is sent anew under the same number), or about every round (Start over)."""
     if k is None:
@@ -316,8 +326,9 @@ def once(r: Round) -> int:
 
 def add_round(s: Study, r: Round) -> int:
     """The one way a round comes into the history, whoever chose its runs: one combination, scenario and seed is in it once,
-    and every run has its number. Returns how many were there twice."""
+    and every run has its number; one that is run at once is marked `sent`. Returns how many were there twice."""
     n = once(r)
+    r.extra.update(sent_mark())
     s.history.append(r)
     assign_run_indices(s)
     return n

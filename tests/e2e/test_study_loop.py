@@ -329,6 +329,7 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     if pg.locator(".dialog.small", has_text="Save").count():
         pg.locator(".dialog.small .btn.primary").click()
     pg.wait_for_function(came, arg=3, timeout=120000)
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)            # every round ends in Results
     _flow(pg, "next")
     pg.wait_for_function("document.querySelector('.lp')?.dataset.state === 'max_rounds'", timeout=30000)
     assert pg.locator(".lp").get_attribute("data-points") == "3"

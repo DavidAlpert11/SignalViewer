@@ -137,7 +137,10 @@ def settle(s: Any, r: Any, rdir: str, rec: Dict[str, Any]) -> Dict[str, Any]:
             L._write_record(rdir, rec)
     except OSError:
         pass
-    L._note(rdir, f"round {r.round}: the program that ran it is gone; " + ("every run had ended" if whole else "what has no result is not run"))
+    try:
+        L._note(rdir, f"round {r.round}: the program that ran it is gone; " + ("every run had ended" if whole else "what has no result is not run"))
+    except OSError:                                                      # the disk is full still
+        pass
     return rec
 
 

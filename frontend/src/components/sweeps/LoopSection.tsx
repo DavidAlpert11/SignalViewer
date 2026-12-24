@@ -9,6 +9,7 @@ import { Icon } from "../../icons";
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { hasGoal } from "../../sweeps/setup";
 import { loopAct } from "../../sweeps/loopAct";
+import { unproven } from "../../sweeps/coverage";
 import { nowLine } from "../../sweeps/roundNow";
 import { iso } from "../../sweeps/runWhy";
 import type { RoundNow } from "../../sweeps/studyTypes";
@@ -84,16 +85,17 @@ export default function LoopSection({ k, stopped, missing, unmatched }: { k: num
   const t = useT();
   const p = useStudyPanel((s) => s.loopProgress);
   const running = !!p?.running, state = p?.state ?? "";
+  const failedSaid = !!p?.again && !!p.failed_round;                    // nothing came back: the failed runs' own line says why
   // waiting for the next press says nothing the button does not
-  const said = !!state && state !== "stopped" && state !== "running" && !unmatched;
+  const said = !!state && state !== "stopped" && state !== "running" && !unmatched && !failedSaid;
   return (
     <section className="lp" aria-label={t("rcRoundN", { k })} data-state={state} data-round={p?.round ?? 0} data-points={p?.points.length ?? 0}>
       {p && !running && <MidStudyNotes p={p} />}
       {said && <span className={`lp-state ${state}`}>{t(`lpState_${state}` as never)}</span>}
       {!running && !missing && stopped && <p className="rl lp-why" data-stopped="1">{t("rxFixFirst", { why: stopped })}</p>}
-      {p?.converged && !p.warnings?.some((w) => w.code === "runs_missing") && <LoopAnswer p={p} />}
+      {p?.converged && !unproven(p.warnings) && <LoopAnswer p={p} edge />}
       {/* SX8: why the loop stopped by an error, said where its buttons are (round 1 included) */}
-      {p?.error && !running && !unmatched && <p className="sw-error lp-error" role="alert">{p.error}</p>}
+      {p?.error && !running && !unmatched && !failedSaid && <p className="sw-error lp-error" role="alert">{p.error}</p>}
     </section>
   );
 }

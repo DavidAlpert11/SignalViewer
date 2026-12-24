@@ -108,7 +108,7 @@ def test_a_round_that_failed_whole_is_known_to_the_page(pg):
     pg.locator(".sw-run .rc-run").click()
     pg.locator(".lp-go-anyway").click(timeout=60000)                          # U6: the first five failed the same way: it waits for an answer
     pg.wait_for_function("window.__svStudy.state().loopProgress?.error && !window.__svStudy.state().loopProgress.running", timeout=60000)
-    pg.wait_for_selector(".rc-sofar[data-rounds='1']")
+    pg.wait_for_selector(".rx-failed[data-round='1']")
     pg.wait_for_selector(".rt[data-view=sent] tr[data-live=failed]")          # RN-2: its runs, each with why it failed
     pg.locator(".nr-log").first.click()
     pg.locator(".nr-log-text", has_text="nothere.py").wait_for()

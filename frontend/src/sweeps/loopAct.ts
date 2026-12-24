@@ -6,13 +6,13 @@ import { saveStudyDialog } from "../components/sweeps/StudyPanel";
 import { askClean } from "./askClean";
 import { notify, notifyError } from "./notify";
 import { isUnsaved, loopAction, startOver, useStudyPanel } from "./studyStore";
-import type { StopRules } from "./studyTypes";
+import type { LoopMore, StopRules } from "./studyTypes";
 
 type Act = "next" | "run" | "stop" | "stop_now" | "go_on" | "reset";
 
 /** One of the loop's actions, with what it asks first: a place for the study, what Reset means, emptying the folder.
- *  shown (RN-2): the proposal the table shows - what is sent is that one, or nothing. */
-export async function loopAct(t: TFn, a: Act, shown?: string): Promise<void> {
+ *  shown (RN-2): the proposal the table shows - what is sent is that one, or nothing. manual: another round than the next (*Run the 4 again*). */
+export async function loopAct(t: TFn, a: Act, shown?: string, manual?: LoopMore["manual"]): Promise<void> {
   const { study, path } = useStudyPanel.getState();
   if ((a === "next" || a === "run") && (isUnsaved() || !path)) { if (!(await saveStudyDialog(t, "run"))) return; }
   // the owner (2026-12-14): "to run anew I had to delete the whole folder" - Reset asks: round 1 again (the rounds'
@@ -36,7 +36,7 @@ export async function loopAct(t: TFn, a: Act, shown?: string): Promise<void> {
     try { clean = await askClean(t, true); } catch (e) { notifyError(e); return; }
     if (clean === null) return;
   }
-  try { await loopAction(a, clean ?? undefined, a === "next" && shown ? { shown } : undefined); } catch { /* saved first above */ }
+  try { await loopAction(a, clean ?? undefined, a === "next" && (shown || manual) ? { ...(shown ? { shown } : {}), ...(manual ? { manual } : {}) } : undefined); } catch { /* saved first above */ }
 }
 
 /** What the stop rules say, in a few words (the closed line of *Stop when*). */

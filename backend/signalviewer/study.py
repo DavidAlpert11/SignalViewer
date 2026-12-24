@@ -369,9 +369,10 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
             if prop is not None:
                 say(f"Round {prop['round']} was stopped: its {prop['runs']} runs that did not run are sent again.")
             else:
-                prop = loop.propose(s, manual={"complete": True}) if a.complete and not rounds else None
-                if prop is None or prop["exhausted"]:
-                    prop = loop.propose_next(s, a.strategy)
+                with loop.to_send():
+                    prop = loop.propose(s, manual={"complete": True}) if a.complete and not rounds else None
+                    if prop is None or prop["exhausted"]:
+                        prop = loop.propose_next(s, a.strategy)
             if prop["exhausted"] or not prop["runs"]:
                 say("Nothing left to propose at the smallest step: type finer or wider values (study-set --column NAME=param:START:STEP:END), "
                     "or choose another way (study-set --strategy).")

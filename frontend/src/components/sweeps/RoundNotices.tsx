@@ -1,6 +1,7 @@
-/* What the rounds so far say, above the round's bar - one line each: the best so far with its star (C1: runs that did not come back - amber, no star, until *Go on without them* is pressed once for the round); a
-   round whose rows came back with other inputs than were sent (B7: one example, *Count by number* / *Leave out*); values
-   that came back a little different (B4). The numbers are the server's (loop.progress, launcher.status). */
+/* What the rounds so far say, under the answer - one line each: the best so far, with its star when it is proven; the failed
+   runs of the last round with what can be done (rule V); a round whose rows came back with other inputs than were sent (B7:
+   one example, *Count by number* / *Leave out*); values that came back a little different (B4). The numbers are the server's
+   (loop.progress, launcher.status). */
 import { useState } from "react";
 import { fmtInt, fmtNum, useT } from "../../i18n";
 import { useApp } from "../../store";
@@ -8,7 +9,10 @@ import { useStudyPanel, chooseUnmatched, editStudy, isUnsaved, roundChoice, save
 import { notifyError } from "../../sweeps/notify";
 import { termsOf } from "../../sweeps/objective";
 import { iso } from "../../sweeps/runWhy";
-import type { LoopProgress, RoundReport } from "../../sweeps/studyTypes";
+import { unproven } from "../../sweeps/coverage";
+import { loopAct } from "../../sweeps/loopAct";
+import { editBy } from "../../sweeps/useHelp";
+import type { FailedRound, LoopProgress, NeverSent, RoundReport, Study } from "../../sweeps/studyTypes";
 import { saveStudyDialog } from "./StudyPanel";
 import type { TableState } from "./RunTable";
 
@@ -22,11 +26,15 @@ export default function RoundNotices({ table, report, unmatched }: { table: Tabl
   if (!n && !p?.points.length && !p?.error) return null;
   const miss = p?.running ? undefined : p?.warnings?.find((w) => w.code === "runs_missing");
   const m = p?.running ? undefined : report?.match;
+  const f = p?.running || unmatched ? null : p?.failed_round;
+  const failed = f && !roundChoice(study, "gone_on_without").includes(f.round) && !roundChoice(study, "left_out").includes(f.round) ? f : null;
   return (
     <>
       <div className="rc-sofar" data-rounds={n}>
-        {miss ? <MissingRuns w={miss} p={p!} table={table} /> : p && <StarLine p={p} rounds={n} />}
+        {p && <StarLine p={p} rounds={n} />}
       </div>
+      {failed && <FailedRuns f={failed} table={table} all={!!p?.again} />}
+      {miss && !(failed && miss.rounds?.every((k) => k === failed.round)) && <MissingRuns w={miss} p={p!} table={table} />}
       {unmatched && report && <Unmatched r={report} onLeft={() => table.setView("next")} />}
       {m && m.state !== "unmatched" && m.returned && <p className="rl warning rx-returned" role="note" data-n={m.returned.rows}>
         {t("rxReturned", { n: fmtInt(m.returned.rows, lang), run: m.returned.run, col: iso(m.returned.column), sent: iso(m.returned.sent), back: iso(m.returned.back) })}</p>}
@@ -37,42 +45,77 @@ export default function RoundNotices({ table, report, unmatched }: { table: Tabl
   );
 }
 
-/** The best's value by its name, as Results says it (a weighted goal: the score, 1 = best), and its set. */
+/** The best's own results, worded as a person would ("miss_m 7.55, flight_s 6"), and its combination; a goal of several
+ *  results whose own values are not known: the score, 1 = best. */
 function useBest(b: LoopProgress["best"]): { value: string; set: string } {
   const t = useT();
   const o = useStudyPanel((s) => s.study?.tables[0]?.objective);
   if (!b) return { value: "", set: "" };
-  const weighted = termsOf(o).length > 0;
-  return { value: `${weighted ? t("swScoreOne") : o?.expr ?? ""} ${fmtNum(weighted ? 1 - b.score : b.score, "en", 5)}`.trim(),
+  const say = (n: string, v: number) => `${n} ${fmtNum(v, "en", 4)}`.trim();
+  const own = Object.entries(b.results ?? {});
+  return { value: own.length ? own.map(([n, v]) => say(n, v)).join(", ") : termsOf(o).length ? say(t("swScoreOne"), 1 - b.score) : say(o?.expr ?? "", b.score),
     set: Object.entries(b.values).map(([k, v]) => `${k} ${typeof v === "number" ? Number(v.toPrecision(6)) : v}`).join(", ") };
 }
 
-/** While a round runs - and while runs it did not run are left - the best is only the best so far, and said as such: no star (U5). */
+const list = (vs: Record<string, (number | string)[]>): string => Object.entries(vs).map(([c, v]) => `${c} ${v.join(", ")}`).join("; ");
+
+/** The best so far. No star while it is not proven the best (coverage.unproven): a round runs, runs did not come back, or a
+ *  scenario value was not sent to every combination that may be better - then an open circle, and what it was checked on. */
 function StarLine({ p, rounds }: { p: LoopProgress; rounds: number }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
-  const so = p.so_far, part = p.running || !!so || !!p.warnings?.some((w) => w.code === "so_far");
+  const gone = useStudyPanel((s) => !!s.study?.gone_on_without?.length);
+  const so = p.so_far, never = p.warnings?.find((w) => w.code === "never_sent") as NeverSent | undefined;
+  const part = p.running || !!so || unproven(p.warnings) || !!p.warnings?.some((w) => w.code === "so_far");
   const b = so ? so.best : p.best, best = useBest(b), on = p.computed_on;
-  const said = <><bdi>{best.value}</bdi> · <bdi dir="ltr">{best.set}</bdi></>;
-  if (part) return !b ? null : <p className="rx-star lp-best rx-now">{so ? t("rvBestSoFar", { n: fmtInt(so.back, lang), of: fmtInt(so.sent, lang), best: "" }) : `${t("rxStar")}: `}{said}</p>;
-  // all of them came back: nothing to say about it
-  const back = on && on.back !== on.sent && <span className="card-meta rx-back">{t("rxStarBack", { back: fmtInt(on.back, lang), sent: fmtInt(on.sent, lang) })}</span>;
+  const said = <><bdi dir="ltr">{best.value}</bdi> · <bdi dir="ltr">{best.set}</bdi></>;
+  if (part) return !b ? null : <p className="lp-best rx-now">{so ? t("rvBestSoFar", { n: fmtInt(so.back, lang), of: fmtInt(so.sent, lang), best: "" })
+    : never && !never.star && never.completed ? <><span aria-hidden="true">○</span> {t("rvBestOf", { n: fmtInt(never.completed, lang), of: fmtInt(never.of, lang), what: `\u2066${list(never.values)}\u2069` })}: </> : `${t("rxStar")}: `}{said}</p>;
+  // gone on without some of them: said; all came back (some in a later round): nothing to say
+  const back = on && on.back !== on.sent && gone && <span className="card-meta rx-back">{t("rxStarBack", { back: fmtInt(on.back, lang), sent: fmtInt(on.sent, lang) })}</span>;
   if (!b) return back || <span className="card-meta">{t("rcSoFar", { n: Math.max(rounds, p.points.length), back: p.runs.done })}</span>;
   return <p className="rx-star lp-best"><span className="rx-star-mark" aria-hidden="true">★</span> {t("rxStar")}: {said} {back}</p>;
 }
 
+const without = (s: Study, rounds: number[]): Study => ({ ...s, gone_on_without: [...new Set([...roundChoice(s, "gone_on_without"), ...rounds])].sort((a, b) => a - b) });
+const toFailed = (table: TableState) => () => { table.setView("sent"); table.setOnly("failed"); };
+
+/** V2, V5: the round's failed runs in one line - how many, the program's own reason, and what can be done. all: nothing of the
+ *  round came back (the main button runs it again, and there is nothing to go on without). */
+function FailedRuns({ f, table, all }: { f: FailedRound; table: TableState; all: boolean }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const said = (x: string) => iso(x.replace(/[.\s]+$/, ""));
+  const at = f.at, twice = f.twice, fix = at?.fix, dot = (x: string) => `${x}. `;
+  const again = f.offer > 0 && !all && (
+    <button className="btn outline sm rx-again" onClick={() => { void loopAct(t, "next", undefined, { failed: true }); }}>{f.offer === 1 ? t("rvAgainOne") : t("rvAgain", { n: fmtInt(f.offer, lang) })}</button>);
+  return (
+    <p className="rl warning rx-missing rx-failed" role="status" data-n={f.n} data-round={f.round}>
+      {twice && twice.n === f.n ? dot(t("rvTwice", { reason: said(twice.reason) }))
+        : <>{dot(at ? t(at.n === 2 ? "rvFailedBoth" : "rvFailedAt", { n: fmtInt(at.n, lang), column: iso(at.column), value: iso(at.value), reason: said(at.reason) })
+          : t("rvFailedOf", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang), reason: said(f.reason) }))}
+          {twice && dot(t("rvTwice", { reason: said(twice.reason) }))}</>}
+      {f.outside && `${t("rvOutside")} `}
+      <span className="rx-acts">
+        {fix && <button className="btn outline sm rx-leave-value" onClick={() => { void editBy(fix.edits, (s) => without(s, [fix.gone_on_without])); }}>{t("rvLeaveOut", { column: iso(at!.column), value: iso(at!.value) })}</button>}
+        {again}
+        {!fix && !all && <button className="btn outline sm rx-go-on" onClick={() => editStudy((s) => without(s, [f.round]))}>{t("rxGoOn")}</button>}
+        <button className="linklike rx-why" onClick={toFailed(table)}>{t("rxWhy")}</button></span></p>);
+}
+
+/** C1: runs of earlier rounds with no result, or of this one for another reason than a failure. */
 function MissingRuns({ w, p, table }: { w: NonNullable<LoopProgress["warnings"]>[number]; p: LoopProgress; table: TableState }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
-  const best = useBest(p.best);
   const sent = w.sent ?? 0;
-  const goOn = () => editStudy((s) => ({ ...s, gone_on_without: [...new Set([...roundChoice(s, "gone_on_without"), ...(w.rounds ?? [])])].sort((a, b) => a - b) }));
+  const goOn = () => editStudy((s) => without(s, w.rounds ?? []));
+  // a round that was stopped: the answer says how many came back, and the main button goes on with the rest - or this
+  if (p.interrupted) return <p className="card-meta rx-missing" data-n={sent - (w.back ?? 0)}><button className="linklike rx-go-on" onClick={goOn}>{t("rxGoOn")}</button></p>;
   return (
     <p className="rl warning rx-missing" role="status" data-n={sent - (w.back ?? 0)}>
-      {!p.interrupted && <b>{t("rxMissing", { n: fmtInt(sent - (w.back ?? 0), lang), sent: fmtInt(sent, lang) })}</b>}{" "}
-      {p.best && t("rxMissingBest", { best: `\u2068${best.value} (${best.set})\u2069` })}{" "}
-      <button className="btn outline sm rx-why" onClick={() => { table.setView("sent"); table.setOnly("failed"); }}>{t("rxWhy")}</button>{" "}
-      <button className="btn outline sm rx-go-on" onClick={goOn}>{t("rxGoOn")}</button></p>);
+      {t("rxMissing", { n: fmtInt(sent - (w.back ?? 0), lang), sent: fmtInt(sent, lang) })}{" "}
+      <span className="rx-acts"><button className="btn outline sm rx-go-on" onClick={goOn}>{t("rxGoOn")}</button>
+        <button className="linklike rx-why" onClick={toFailed(table)}>{t("rxWhy")}</button></span></p>);
 }
 
 /** B7: what to do with a round whose rows have other inputs than were sent. */

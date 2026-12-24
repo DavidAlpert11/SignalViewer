@@ -58,15 +58,15 @@ export async function takeFix(c: Check, choice?: string): Promise<boolean> {
   await editBy(edits);
   return true;
 }
-/** Edits of the server's own (columns, goal) on the open study, as one Undo; dropped when the study changed meanwhile. */
-export async function editBy(edits: Record<string, unknown>[]): Promise<boolean> {
+/** Edits of the server's own (columns, goal) on the open study, as one Undo; dropped when the study changed meanwhile. also: with them, one more. */
+export async function editBy(edits: Record<string, unknown>[], also?: (s: Study) => Study): Promise<boolean> {
   const { study, path } = useStudyPanel.getState();
   if (!study) return false;
   try {
     const got = await helpApi.edit({ study, study_path: path || undefined, edits });
     if (got.refused) throw new Error(got.refused.text ?? got.refused.code);
     if (useStudyPanel.getState().study !== study) return false;
-    editStudy(() => got.study);
+    editStudy(() => (also ? also(got.study) : got.study));
     return true;
   } catch (e) { notifyError(e); return false; }
 }

@@ -6,6 +6,7 @@ import io
 import json
 import os
 
+import pandas as pd
 import pytest
 
 from svcore import launcher as L
@@ -140,3 +141,18 @@ def test_a_round_sent_again_counts_its_combinations_not_its_runs(tmp_path):
     S.save(s, s.path)
     t = loop.round_table(S.load(s.path))
     assert t["kind"] == "again" and t["counts"]["sets"] == first["sets"] < t["counts"]["runs"]
+
+
+def test_the_best_is_said_by_its_own_results(tmp_path):
+    """A goal of several results with weights: what each is for the best combination, its worst over the scenarios."""
+    s = _case(tmp_path, "bin_xml")
+    loop.run_round(s)
+    p = loop.progress(S.load(s.path))
+    from svcore import sweeps_common
+    s = S.load(s.path)
+    td, terms = sweeps_common.load_tables(s)[0], s.tables[0].objective.extra["terms"]
+    best = p["best"]
+    of = td.df[(td.df[list(best["values"])] == pd.Series(best["values"])).all(axis=1)]
+    assert set(best["results"]) == {t["column"] for t in terms} and len(of) == 2
+    for t in terms:
+        assert best["results"][t["column"]] == pytest.approx(of[t["column"]].min() if t.get("direction") == "max" else of[t["column"]].max())

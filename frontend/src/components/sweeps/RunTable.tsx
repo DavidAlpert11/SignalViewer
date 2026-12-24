@@ -16,6 +16,7 @@ import { addRun, cellValue, removeRun, setCell, tick, writeEdits } from "../../s
 import { PAGE, useSentRound, type NextTable, type View } from "../../sweeps/roundTable";
 import type { RoundRow, RoundTable, RowProblem, SentTable } from "../../sweeps/studyTypes";
 import { goFlow } from "../../sweeps/goFlow";
+import { mergeRound } from "../../sweeps/mergeRound";
 import { useRunWhy } from "../../sweeps/runWhy";
 import { howLong } from "../../sweeps/roundNow";
 import { saveStudyDialog } from "./StudyPanel";
@@ -117,6 +118,15 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the request is taken once
   }, [s.adds]);
   const bar = <div className="rt-head">{which}</div>;
+  // V3: the runs that complete combinations a scenario value added since was not sent to - ticked, and unticked for this round
+  const more = tb?.complete;
+  const chosen = useStudyPanel((x) => x.study?.next?.complete), lastRound = useStudyPanel((x) => x.study?.history?.at(-1)?.round ?? 0);
+  const ticked = !(chosen && !chosen.on && chosen.round === lastRound);
+  const completing = more && (
+    <label className="su-check rt-complete" data-n={more.runs}><input type="checkbox" checked={ticked} onChange={(e) => {
+      const on = e.target.checked;
+      editStudy((x) => { const next = { ...x.next }; if (on) delete next.complete; else next.complete = { round: x.history?.at(-1)?.round ?? 0, on: false }; return { ...x, next }; });
+    }} /> {more.runs === 1 ? t("rvCompleteOne", { k: more.round }) : t("rvComplete", { n: fmtInt(more.runs, lang), k: more.round })}</label>);
   const why = (p: RowProblem) => t(`rtBad_${p.code}` as TKey, { c: `\u2068${p.column ?? ""}\u2069`, v: `\u2068${p.value ?? ""}\u2069`, n: p.other ?? 0 });
   const mine = useStudyPanel((x) => x.study?.next?.edited_runs);
   if (!tb) return <>{bar}<p className="empty-note rt-none">{error || t("swReading")}</p></>;
@@ -132,7 +142,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
       <button className="btn outline sm rt-ask-go" disabled={asking} onClick={() => { void askNow(); }}>{t(asking ? "rtAsking" : "rtAskGo")}</button></div></>);
   if (tb.kind === "running") return <>{bar}<p className="empty-note rt-none">{t("rtRunning")}</p></>;
   if (tb.kind === "exhausted") return (
-    <>{bar}<div className="rt-none rt-ask rt-exhausted"><p className="card-meta">{t("rtExhausted")}</p>
+    <>{bar}{completing}<div className="rt-none rt-ask rt-exhausted"><p className="card-meta">{t("rtExhausted")}</p>
       <button className="btn outline sm" onClick={() => goFlow("columns")}>{t("rxFiner")}</button></div></>);
   if (tb.kind === "none") return <>{bar}<p className="empty-note rt-none"><bdi>{tb.code === "none_counted" ? t("rvNoneCounted") : tb.error}</bdi></p></>;
   const edit = (f: (x: Parameters<typeof setCell>[0]) => Parameters<typeof setCell>[0]) => editStudy(f);
@@ -177,6 +187,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
   const whatIsNew = (rows: RoundRow[]) => {
     const by = new Map<string, string[]>();
     for (const [c, k] of new Map(rows.flatMap((r) => Object.entries(r.fresh ?? {})))) by.set(k, [...(by.get(k) ?? []), c]);
+    if (more?.numbers.includes(rows[0].n)) return t("rvCompletes", { k: more.round });
     if (!by.size) return rows[0].fresh ? t("rvNew_together") : "";
     return [...by].map(([k, cs]) => t(`rvNew_${k}` as TKey, { list: `\u2066${cs.join(", ")}\u2069` })).join("; ");
   };
@@ -239,6 +250,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
         {tb.kind !== "resend" && <button className="btn ghost rt-export" title={t("rxExportTip")} onClick={() => { void exportCsv(); }}>{t("rxExport")}</button>}
         {ed && <button className="btn ghost rt-import" title={t("rtImportTip")} onClick={() => { void importCsv(); }}>{t("rxImport")}…</button>}
       </div>
+      {completing}
       {tb.stale > 0 && <p className="card-meta sw-warn-txt rt-stale" role="note">{t("rtStale", { n: tb.stale })}</p>}
       {!ed && tb.kind !== "resend" && <p className="card-meta rt-big">{t("rtBig", { n: fmtInt(tb.cap, lang) })}</p>}
       {tb.problem_count > 0 && <p className="card-meta sw-error rt-problems" role="alert" data-n={tb.problem_count}>{tb.problems.slice(0, 3).map((p) => (
@@ -279,12 +291,14 @@ function Sent({ s, which, onLimit }: { s: TableState; which: React.ReactNode; on
   const cols = useOrder(tb?.columns ?? []);
   if (!tb) return <>{which}<p className="empty-note rt-none nr-none">{error || t("swReading")}</p></>;
   const rep = tb.status.report, live = tb.live;
+  // while it runs the line on top says how it goes: this one only when something is wrong
+  const trouble = !!rep && (rep.failed.length > 0 || rep.timed_out > 0 || rep.missing > 0 || !!rep.unmatched || !!rep.duplicates || !!rep.merge_error);
   const act = async (what: "rerun" | "merge") => {
     if (what === "rerun" && isUnsaved() && !(await saveStudyDialog(t))) return;     // the server sends the saved command: the one on screen
     setBusy(true);
     try {
       if (what === "rerun") notify(t("nrRerunSent", { n: (await studyApi.rerunFailed(path)).again }));
-      else { const r = await studyApi.merge(path); notify(t(r.partial ? "nrMergedNow" : "nrMerged", { back: r.back, sent: r.sent })); await studyApi.status(path, true); }
+      else await mergeRound(t);
       s.again();
     } catch (e) { notifyError(e); } finally { setBusy(false); }
   };
@@ -297,7 +311,7 @@ function Sent({ s, which, onLimit }: { s: TableState; which: React.ReactNode; on
     <div className="nr-runs" data-round={tb.round} data-live={live ? "1" : "0"}>
       <div className="rt-head">
         {which}
-        {rep ? <p className="card-meta nr-report" role="status">{t("nrReport", { k: rep.round, sent: rep.sent, back: rep.back, failed: rep.failed.length, timed: rep.timed_out, missing: rep.missing, running: rep.running - (rep.running ? waiting : 0) })}
+        {live && !trouble ? null : rep ? <p className="card-meta nr-report" role="status">{t("nrReport", { k: rep.round, sent: rep.sent, back: rep.back, failed: rep.failed.length, timed: rep.timed_out, missing: rep.missing, running: rep.running - (rep.running ? waiting : 0) })}
           {!!rep.unmatched && <> · {t("nrUnmatched", { n: rep.unmatched })}</>}
           {!!rep.duplicates && <> · {t("nrDuplicates", { n: rep.duplicates })}</>}
           {!live && rep.outputs_missing.length > 0 && <> · <span className="sw-error">{t("nrOutputsMissing", { list: rep.outputs_missing.join(", ") })}</span></>}
@@ -309,8 +323,8 @@ function Sent({ s, which, onLimit }: { s: TableState; which: React.ReactNode; on
         {(tb.again > 0 && tb.all > PAGE || s.only === "failed") && <button className={`btn outline sm rt-only${s.only ? " on" : ""}`} aria-pressed={!!s.only}
           onClick={() => { s.setOnly(s.only ? "" : "failed"); s.setPage(0); }}>{t("rtOnlyFailed", { n: tb.again })}</button>}
         {tb.again > 0 && <button className="btn outline sm nr-rerun" disabled={busy || live} onClick={() => { void act("rerun"); }}>{t("nrRerun", { n: tb.again })}</button>}
-        {/* B2: one button - Merge now while the round runs (a snapshot), Merge again once it has ended */}
-        <button className="btn outline sm nr-merge" data-now={live ? "1" : "0"} disabled={busy} title={t(live ? "nrMergeNowTip" : "nrMergeTip")} onClick={() => { void act("merge"); }}>{t(live ? "nrMergeNow" : "nrMergeAgain")}</button>
+        {/* B2: while the round runs it is *More ▸ Merge now* */}
+        {!live && <button className="btn outline sm nr-merge" disabled={busy} title={t("nrMergeTip")} onClick={() => { void act("merge"); }}>{t("nrMergeAgain")}</button>}
       </div>
       <div className="sw-table-wrap rt-wrap">
         <table className="sw-table rt-table">

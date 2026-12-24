@@ -155,6 +155,56 @@ def test_the_run_screen_is_lean_and_the_rest_is_two_presses_away(pg):
     _run_tab(pg, "runs")
 
 
+def test_a_round_that_is_not_whole(pg):
+    """Rule V: the failed runs in one line - every one at one value: leave it out (one Undo), or run them again - and no star
+    before they are back; a scenario value added later is completed in the next round, by a ticked line of its own."""
+    import os
+    st = "window.__svStudy.state()"
+    _to_sweeps(pg)
+    pg.locator(".sw-cases-open").click()
+    pg.locator(".sw-case-pick[data-case=bin_xml]").click()
+    pg.wait_for_selector(".rc-run[data-runs='8']:enabled")
+    prog = os.path.join(os.path.dirname(pg.evaluate(f"{st}.path")), "bin", "program.py")
+    with open(prog, encoding="utf-8") as f:
+        good = f.read()
+    at = good.index("\nimport ") + 1
+    with open(prog, "w", encoding="utf-8") as f:
+        f.write(good[:at] + "import sys\nif sys.argv[sys.argv.index('azimuth') + 1] == '140':\n    sys.exit('out of range')\n" + good[at:])
+    ended = f"k => {st}.loopProgress?.points.length === k && !{st}.loopProgress.running"
+
+    def back(k):
+        pg.wait_for_function(ended, arg=k, timeout=90000)
+        pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)
+        pg.locator(".sw-step-btn[data-flow=next]").click()
+    pg.locator(".rc-run").click()
+    back(1)
+    line = pg.locator(".rx-failed[data-n='2']")
+    line.wait_for()
+    assert "azimuth" in line.inner_text() and "140" in line.inner_text() and "out of range" in line.inner_text()
+    assert pg.locator(".rx-star").count() == 0 and "miss_m" in pg.locator(".lp-best").inner_text()        # its own results, not a score
+    assert pg.locator(".su-program").input_value() == "bin/program.py"
+    pg.locator(".rx-leave-value").click()
+    line.wait_for(state="detached")
+    assert "140" not in pg.evaluate(f"{st}.study.search.params.azimuth.text").split(", ")
+    pg.evaluate("document.activeElement?.blur()")
+    pg.keyboard.press("Control+z")                                               # the value and the choice: one Undo
+    line.wait_for()
+    assert pg.evaluate(f"[{st}.study.search.params.azimuth.text, {st}.study.gone_on_without ?? null]") == ["0:10:180", None]
+    with open(prog, "w", encoding="utf-8") as f:
+        f.write(good)
+    pg.locator(".rx-again").click()
+    back(2)
+    pg.wait_for_selector(".rx-star")                                             # they came back: nothing is missing
+    assert pg.locator(".rx-missing").count() == 0
+    pg.evaluate("window.__svStudy.edit(s => ({ ...s, start: { ...s.start, scenarios: { T1: { wind: [0, 5, 10] } } } }))")
+    pg.wait_for_selector(".rt-complete[data-n='3'] input:checked")
+    pg.wait_for_selector(".rc-run[data-runs='15']")
+    pg.locator(".rt-complete input").uncheck()
+    pg.wait_for_selector(".rc-run[data-runs='12']")
+    pg.locator(".rt-complete input").check()
+    pg.wait_for_selector(".rc-run[data-runs='15']:enabled")
+
+
 def test_an_empty_study_shows_no_error_and_missing_leads_to_the_command(pg):
     _new_study(pg)
     pg.locator(".sw-start-nothing").click()

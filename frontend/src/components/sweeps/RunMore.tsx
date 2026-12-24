@@ -4,6 +4,7 @@
 import { useT } from "../../i18n";
 import type { MenuItem } from "../../store/types";
 import { useAdvancedSaid } from "../../sweeps/advancedSaid";
+import { mergeRound } from "../../sweeps/mergeRound";
 import { loopAct } from "../../sweeps/loopAct";
 import { openMenu } from "../Overlays";
 import type { TableState } from "./RunTable";
@@ -18,7 +19,8 @@ export function MoreMenu({ s, table, running, sent, any }: { s: MoreState; table
   const runs = (f: () => void) => () => { s.setTab("runs"); f(); };
   const editable = !!table.next.t?.editable && table.view === "next" && !running;
   const items: MenuItem[] = [
-    ...(running ? [{ label: t("lpStopAfter"), title: t("lpStopAfterHint"), run: () => { void loopAct(t, "stop"); } }] : []),
+    ...(running ? [{ label: t("lpStopAfter"), title: t("lpStopAfterHint"), run: () => { void loopAct(t, "stop"); } },
+      { label: t("nrMergeNow"), title: t("nrMergeNowTip"), run: () => { void mergeRound(t).then(table.again); } }] : []),
     { label: t("rvUntil"), disabled: running, run: () => s.show("until", true) },
     { label: t("rvRounds"), checked: s.tab === "rounds" || undefined, run: () => s.setTab("rounds") },
     { label: t("nrTabMap"), checked: s.tab === "map" || undefined, run: () => s.setTab("map") },

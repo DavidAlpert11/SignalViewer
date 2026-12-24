@@ -143,6 +143,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     assert "sent 60 · back 60" in pg.locator(".nr-runs .nr-report").inner_text()
 
     # round 2 by the genetic algorithm, and a stop after 3 rounds in all
+    _next_round(pg, "next")
     pg.locator(".lp-strategy").select_option("genetic")
     pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'genetic'")
     pg.locator(".lp-stop-when").evaluate("d => { d.open = true }")
@@ -151,7 +152,10 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     pg.locator(".lp-run").click()
     if pg.locator(".dialog.small", has_text="Save").count():
         pg.locator(".dialog.small .btn.primary").click()
-    pg.wait_for_function("document.querySelector('.lp')?.dataset.state === 'max_rounds'", timeout=300000)
+    pg.wait_for_function("window.__svStudy.state().loopProgress?.state === 'max_rounds'", timeout=300000)
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)            # every round ends in Results
+    _flow(pg, "next")
+    pg.wait_for_selector(".lp[data-state=max_rounds]")
     assert pg.locator(".lp").get_attribute("data-points") == "3"
     with open(path, encoding="utf-8") as f:
         hist = json.load(f)["history"]
@@ -164,6 +168,8 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     _bar_menu(pg, "Clear", "Close the study")
     pg.evaluate("p => window.__svRequestStudy(p)", path)
     pg.wait_for_function(f"window.__svStudy.state().path === {json.dumps(path)}")
+    pg.wait_for_selector(".sw-pills .sw-tbl-pill", timeout=60000)                # it opens with its table: then to Run
+    _idle(pg)
     _flow(pg, "next")
     _run_tab(pg, "rounds")
     pg.wait_for_function("document.querySelectorAll('.nr-tabs .lp-rounds tr[data-round]').length === 3")

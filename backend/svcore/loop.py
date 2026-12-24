@@ -208,7 +208,7 @@ def interrupted(s: studies.Study) -> Optional[Dict[str, Any]]:
     rec = L._read_record(L.round_dir(s, r))
     states = [q.state for q in r.proposals]
     return {"round": r.round, "sent": len(states), "back": states.count("done"), "failed": sum(q.state == "failed" and q.run_id not in left for q in r.proposals),
-            "left": len(left), "why": (rec.get("interrupted") or {}).get("why") or rec.get("halted") or "stopped",
+            "left": len(left), "why": (rec.get("interrupted") or {}).get("why") or rec.get("halted") or ("stopped" if rec else "closed"),
             "at": (rec.get("interrupted") or {}).get("at") or rec.get("stopped_at")}
 
 
@@ -1435,8 +1435,18 @@ def measure(s: studies.Study) -> Dict[str, Any]:
 
 def run_round(s: studies.Study, on_poll=None, measure_fn: Optional[Measure] = None, clean: Optional[bool] = None,
               strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None, shown: Optional[str] = None) -> Dict[str, Any]:
-    with runner(s):
+    with runner(s), to_send():
         return _run_round(s, on_poll, measure_fn, clean, strategy, manual, shown)
+
+
+@contextmanager
+def to_send() -> Iterator[None]:
+    """What is proposed inside is run at once."""
+    token = studies.TO_SEND.set(True)
+    try:
+        yield
+    finally:
+        studies.TO_SEND.reset(token)
 
 
 def _run_round(s: studies.Study, on_poll: Any, measure_fn: Optional[Measure], clean: Optional[bool],
@@ -1471,7 +1481,7 @@ def _run_round(s: studies.Study, on_poll: Any, measure_fn: Optional[Measure], cl
         p = propose_next(s, strategy)
     else:
         p = propose(s, strategy, manual)
-    return _send(s, p, on_poll, measure_fn, clean, rerun=resend is not None)     # a resend keeps the round's results (never emptied)
+    return _send(s, p, on_poll, measure_fn, clean, rerun=resend is not None and resend["again"])     # a resend keeps the round's results (never emptied)
 
 
 def _edited_round(s: studies.Study, shown: Optional[str]) -> Tuple[studies.Study, Optional[Dict[str, Any]]]:
@@ -1608,7 +1618,13 @@ def resend_stopped(s: studies.Study) -> Optional[Dict[str, Any]]:
     last = s.history[-1]
     return {"round": last.round, "candidates": len({tuple(sorted(q.values.items(), key=str)) for q in last.proposals
                                                     if q.run_id in left}),
-            "runs": len(left), "exhausted": False, "again": True, "resent": sorted(left)}
+            "runs": len(left), "exhausted": False, "resent": sorted(left),
+            "again": bool(L._read_record(L.round_dir(s, last)))}         # False: none of it ever ran - sent as a new round is
+
+
+def busy_elsewhere(s: studies.Study) -> bool:
+    """Another program runs the study: its round may have no record yet."""
+    return bool(s.path) and study_lock.runner(s.path) is not None
 
 
 def _left_of_stopped(s: studies.Study) -> Optional[set]:
@@ -1620,7 +1636,10 @@ def _left_of_stopped(s: studies.Study) -> Optional[set]:
         rdir = L.round_dir(s, last)
         if L.running(s, last.round):
             return None
-        ended = (L._read_record(rdir).get("ended") or {}).get("reason")
+        rec = L._read_record(rdir)
+        if not rec and last.extra.get("sent") and not busy_elsewhere(s) and all(q.state in ("pending", "submitted") for q in last.proposals):
+            return {q.run_id for q in last.proposals} or None        # cut off before its first run started
+        ended = (rec.get("ended") or {}).get("reason")
         if ended != "stopped":
             return None
         st = L.status(s, last.round, collect=False, save=False)
@@ -2053,7 +2072,7 @@ def so_far(s: studies.Study, now: Dict[str, Any], ranked: Dict[str, Any]) -> Opt
         at = os.path.getmtime(os.path.join(L.round_dir(s, s.history[-1]), f"collected_{s.tables[0].id}.csv"))
     except OSError:
         return None
-    return {"round": now["round"], "back": now["done"], "sent": now["sent"], "best": top and {"values": top["values"], "score": top["score"]},
+    return {"round": now["round"], "back": now["done"], "sent": now["sent"], "best": top and {"values": top["values"], "score": top["score"], "results": ranked.get("best_results")},
             "held": ranked["counts"]["feasible"], "of": ranked["counts"]["values"], "at": at}
 
 
@@ -2320,7 +2339,8 @@ def progress(s: studies.Study) -> Dict[str, Any]:
                         "current": current[i], "new_goal": i > 0 and not goal_same(pts[i - 1].get("goal"), p.get("goal"), s),
                         **({k: p[k] for k in ("samples", "mc_open", "mc_verdict", "counted") if k in p})} for i, p in enumerate(pts)],   # MC: said per round
             # (SX3: the best has no value of another branch's parameters)
-            "best": None if best is None or last is None else {"values": {k: v for k, v in best.items() if v is not None}, "score": score},
+            "best": None if best is None or last is None else {"values": {k: v for k, v in best.items() if v is not None}, "score": score,
+                                                                "results": ranked.get("best_results") if top is not None else None},
             "goal_changed": changed, "goal_since": since,
             "goal_was": goal_words(pts[first - 1].get("goal"), s) if since is not None else None,
             # the stop rule's target typed for another goal: not applied until it is typed again (or taken over)

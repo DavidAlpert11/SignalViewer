@@ -8,7 +8,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg  # noqa: E402,F401
 from test_sweep_cases import _open_case  # noqa: E402
-from test_sweeps_workspace import _flow, _to_sweeps  # noqa: E402
+from test_sweeps_workspace import _flow, _run_tab, _to_sweeps  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 STUDY = "window.__svStudy.state()"
@@ -48,7 +48,7 @@ def test_an_example_over_a_table_is_itself_and_opens_with_its_rounds(pg, tmp_pat
     pg.wait_for_selector(".sw-flow[data-flow=results] .sw-best-line1.no-star", timeout=90000)
     assert "★" not in pg.locator("[data-testid=sw-best]").inner_text()
     _flow(pg, "next")
-    pg.locator(".nr-tabs [data-tab=rounds]").click()
+    _run_tab(pg, "rounds")
     pg.wait_for_selector("[data-testid=sw-best-run].short")
     assert "★" not in pg.locator("[data-testid=sw-best-run]").inner_text()
     # opened again, its table is there at once

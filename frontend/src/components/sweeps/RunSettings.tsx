@@ -16,7 +16,7 @@ import { pickPath } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { useCommands } from "../../sweeps/commands";
-import { programFolder, programText, restText, setProgram } from "../../sweeps/program";
+import { programFolder, programShort, programText, restText, setProgram } from "../../sweeps/program";
 import { notify, notifyError } from "../../sweeps/notify";
 import { BY_NUMBER, commandText, defaultWorkers, farmKeys, joinCommand, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 import { Example } from "./Example";
@@ -241,7 +241,7 @@ function ProgramRow({ k, fold }: { k: number; fold: React.ReactNode }) {
     <div className="rn-program" data-found={found === true ? "1" : found === false ? "0" : ""} role="group" aria-label={t("rxProgram")}>
       <div className="rn-field">
         <span className="rn-label">{t("rxProgram")}</span>
-        <Field num value={text} label={t("rxProgram")} className="su-program" onDone={(v) => editStudy((x) => setProgram(x, v))} />
+        <Field num value={text} shown={programShort(text)} label={t("rxProgram")} className="su-program" onDone={(v) => editStudy((x) => setProgram(x, v))} />
           {pc ? <Example say="program" text="C:/Tools/bin/Program.exe" /> : <Example say="launcher" text="sbatch" />}
         {pc && found && <span className="rn-found ok" title={`${t("rnFound")} ${cwd}`}>✓ {t("rxFound")}</span>}
         <FieldHelp field="program" />
@@ -274,7 +274,7 @@ const IN_FOLD = new Set(["command", "results_folder", "results_pattern"]);
 export function RunHow({ k, children }: { k: number; children: React.ReactNode }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study);
-  const well = useStudyPanel((x) => !!x.loopProgress?.points.length && !x.loopProgress.error && !x.loopProgress.again && !x.loopProgress.warnings?.some((w) => w.code === "runs_missing"));
+  const well = useStudyPanel((x) => !!x.loopProgress?.points.length && !x.loopProgress.error && !x.loopProgress.again);
   const running = useStudyPanel((x) => !!x.loopProgress?.running);
   const wrong = useWrong(k) && !running, usual = wrong || (!well && !running);
   const [mine, setMine] = useState<{ on: boolean; usual: boolean } | null>(null);       // opened or closed by hand - until what is usual changes

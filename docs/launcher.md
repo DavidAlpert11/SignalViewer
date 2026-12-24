@@ -136,8 +136,11 @@ the study file, so rounds can be compared; *Measure the scales again* does it on
 
 ## Some runs failed, or came back different
 
-- **Runs that did not come back:** *Run* says how many, with the best of those that did and no star. *Why?* shows each with its number, values and reason. Run them again, or *Go on
-  without them*. *Run until a stop condition* does not wait for this.
+- **Runs that failed:** *Run* says it in one line - how many and the program's own reason - and the best has no star yet. *Run the 4 again* sends only them; *Go on without them* takes
+  the round as it is; *Why?* shows each with its number, values and reason. When every run at one value failed and no other did, *Leave azimuth 180 out from now on* takes that value out
+  of the columns. *Run until a stop condition* tries them once more by itself and does not wait.
+- **A scenario value added later:** the combinations that ran without it are completed in the next round, the best so far first. The line above the table, *+ 4 runs that complete round 2*, is
+  ticked; untick it to leave them for later. Until then the best is marked ○ with how many were checked.
 - **A little different** (90 came back as 90.3): counted under its number, and the table keeps the value that was sent (the other is in `azimuth_returned`).
 - **Most rows do not match:** none of the round is counted, with an example. *Count by number* when the numbers are right and only the inputs are written otherwise; *Leave out* when
   not.
