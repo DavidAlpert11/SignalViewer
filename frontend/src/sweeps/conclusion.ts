@@ -73,11 +73,12 @@ export function said(t: TFn, c: Concluded | null | undefined): string {
   const word = (k: string, v: Concluded["args"][string]): string => {
     if (k === "goal" && v === "#score") return t("cc_score");
     if (k === "judge") return t(`cc_judge_${v}` as TKey);
-    if (k === "n" && (v === "*" || v === "chosen")) return v === "*" ? "★" : "✓";
+    if (k === "n" && (v === "*" || v === "chosen" || v === "open")) return v === "*" ? "★" : v === "open" ? "○" : "✓";
     if (k === "n" && v === "it") return t("cc_it");
     if (k === "lim") return t(`cc_lim_${v}` as TKey);
     if (k === "how" && `cc_how_${v}` in dictionaries.en) return t(`cc_how_${v}` as TKey);
     if (k === "reasons" && Array.isArray(v)) return (v as Concluded[]).map((x) => said(t, x)).join("; ");
+    if (k === "items" && Array.isArray(v)) return (v as Concluded[]).map((x) => said(t, x)).join(", ");
     if (k === "among" && Array.isArray(v)) return amongSaid(t, v as (string | number)[]);
     if (Array.isArray(v)) return iso(v.map((x) => (typeof x === "string" ? x : "code" in x ? said(t, x) : "input" in x ? `${x.input} = ${val(x.value)}` : `${stemOf(x.table)} ${x.n}`)).join(", "));
     if (k === "set" && typeof v === "string") return `\u2066${v}\u2069`;
@@ -99,6 +100,14 @@ export function judgedOn(t: TFn, c: Conclusion, goal: string): string {
   const how = one ? t("bpWorstOf", { col: iso(one.column), among: amongSaid(t, one.values!) }) : many.length ? `${judgeSaid(t, c)} ${t("bpOver", { list: iso(many.map((x) => `${x.column} (${x.n})`).join(", ")) })}` : "";
   return [iso(goal), how, fixed ? t("bpWith", { list: iso(fixed) }) : ""].filter(Boolean).join(", ") + ".";
 }
+
+/** The parts of one line of the head: joined, with no full stops; `upper`: it begins the line. */
+export function partsSaid(t: TFn, parts: Concluded[], upper = false): string {
+  const text = parts.map((x) => said(t, x).replace(/[.\s]+$/, "")).filter(Boolean).join(" · ");
+  return upper && parts.length && !["h_set", "h_val"].includes(parts[0].code) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+}
+/** The picture's title of the input it goes along (W9). */
+export const pictureSaid = (t: TFn, parts: Concluded[]): string => { const x = parts.map((p) => said(t, p).replace(/[.\s]+$/, "")).join("; "); return x.charAt(0).toUpperCase() + x.slice(1); };
 
 /** A limit in words: "at most 30", "overshoot at least 2"; `own`: the column is already named. */
 export function limitSaid(t: TFn, d: Condition | undefined, label: string, own: boolean): string {

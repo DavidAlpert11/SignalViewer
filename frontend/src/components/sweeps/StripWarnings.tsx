@@ -25,7 +25,7 @@ function inLine(p: ReactElement<{ children?: ReactNode }>): ReactElement {
 
 const AGAIN = 2;                      // runs that failed again, told one by one
 
-export default function StripWarnings({ s, study, onWhy, cuts, lacking, first }: { s: StripAnswer; study: Study; onWhy: (rounds: number[]) => void;
+export default function StripWarnings({ s, study, onWhy, cuts, lacking, first, notes = [] }: { notes?: string[]; s: StripAnswer; study: Study; onWhy: (rounds: number[]) => void;
   /** what was left out by hand (the one line's; Details has the sentence) */ cuts?: ReactNode; /** combinations that miss a scenario */ lacking?: ReactNode;
   /** in the one line: only the worst, and this for how many more there are */ first?: (more: number) => ReactNode }) {
   const t = useT();
@@ -74,7 +74,7 @@ export default function StripWarnings({ s, study, onWhy, cuts, lacking, first }:
     }).filter((x) => x !== null);
   const miss = study.answer && !partOf(study) && lackingOf(study.answer.counts) > 0 ? <p key="lacking" className="tp-warn" data-warn="lacking" role="status">{lacking}</p> : null;
   const by = cuts && (cutsOf(s, study).length || s.computed_on.fixed) ? <p key="cut" className="tp-warn" data-warn="cut" role="status">{cuts}</p> : null;
-  const all = [...told, ...(miss ? [miss] : []), ...(by ? [by] : [])];
+  const all = [...notes.map((x) => <p key={x} className="tp-warn" data-warn="note" role="status">{x}</p>), ...told, ...(miss ? [miss] : []), ...(by ? [by] : [])];
   if (first) return all.length ? <>{inLine(all[0])}{all.length > 1 && first(all.length - 1)}</> : null;
   return <>
     {all}

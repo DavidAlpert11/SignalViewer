@@ -31,7 +31,7 @@ const menuAt = (e: React.MouseEvent, items: Parameters<typeof openMenu>[1]) => {
   openMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault() {}, stopPropagation() {} } as React.MouseEvent, items);
 };
 
-export default function Strip({ study, place, got, lacking }: { study: Study; place: "data" | "results"; got: ReturnType<typeof useStrip>; /** combinations that did not run in every scenario, with the way to complete them */ lacking?: ReactNode }) {
+export default function Strip({ study, place, got, lacking, notes = [] }: { /** what the head says may not be missed */ notes?: string[]; study: Study; place: "data" | "results"; got: ReturnType<typeof useStrip>; /** combinations that did not run in every scenario, with the way to complete them */ lacking?: ReactNode }) {
   const t = useT();
   const { s, busy, error } = got;
   const open = useStripDetails((x) => x.open), setOpen = (v: boolean) => useStripDetails.setState({ open: v });
@@ -55,7 +55,7 @@ export default function Strip({ study, place, got, lacking }: { study: Study; pl
   const manyTables = s.many && !field;
   const chips = field ? s.chips.filter((c) => c.table !== undefined) : manyTables ? [] : s.chips;
   const inPlace = place === "results" ? { ...s, warnings: s.warnings.filter((w) => w.code !== "runs_missing") } : s;
-  const amber = inPlace.warnings.length > 0 || cutsOf(s, study).length > 0;       // (there is more to say in the line: how many runs is in the tip)
+  const amber = notes.length > 0 || inPlace.warnings.length > 0 || cutsOf(s, study).length > 0;       // (there is more to say in the line: how many runs is in the tip)
   const cuts = <Cuts s={s} study={study} />, more = (n: number) => <button className="linklike tp-more" onClick={() => setOpen(true)}>{t("rhMoreIn", { n })} ▾</button>;
   return (
     <section className="tp-strip" ref={box} data-place={place} data-busy={busy ? "1" : "0"} data-kind={s.kind} aria-label={t("tpLabel")}>
@@ -69,13 +69,13 @@ export default function Strip({ study, place, got, lacking }: { study: Study; pl
         {s.kind === "tables" && !togetherOf(study) && study.tables.filter((x) => !x.merged).length > 1 && <button className="btn outline sm tp-all" onClick={() => { void joinAll().catch(notifyError); }}>{t("tpAll")}</button>}
         <AddTable study={study} rounds={s.kind === "study"} onAsk={setAsked} />
         <button className="btn outline sm tp-details-btn" aria-expanded={open} onClick={() => setOpen(!open)}>{t("tpDetails")} {open ? "▴" : "▾"}</button>
-        {!open && <StripWarnings s={inPlace} study={study} onWhy={setWhy} cuts={cuts} lacking={lacking} first={more} />}
+        {!open && <StripWarnings s={inPlace} study={study} onWhy={setWhy} cuts={cuts} notes={notes} lacking={lacking} first={more} />}
       </div>
       {why && <WhyRuns rounds={why} onClose={() => setWhy(null)} />}
       {asked.length > 0 && <StripTable key={asked[0].file + (asked[0].id ?? "")} asked={asked[0]} more={asked.length - 1} study={study} onDone={() => setAsked(asked.slice(1))} />}
       {open && <StripDetails s={s} study={study} place={place} onAsk={(a) => setAsked([a])} top={<>
         <Sentence s={s} study={study} many={field || s.many} onWhy={setWhy} />
-        <StripWarnings s={inPlace} study={study} onWhy={setWhy} lacking={lacking} />
+        <StripWarnings s={inPlace} study={study} onWhy={setWhy} notes={notes} lacking={lacking} />
         {s.chips.concat(s.one ?? []).filter((c) => c.as === "compare" && c.why === "compare").map((c) => <Beside key={chipKey(c)} c={c} />)}
         {s.chips.filter((c) => c.reservations?.length).map((c) => <p key={chipKey(c)} className="tp-reserved"><b><bdi>{chipName(t, c)}</bdi></b>: {c.reservations!.map((x) => saidBy(t, x)).join(" ")}</p>)}</>} />}
     </section>

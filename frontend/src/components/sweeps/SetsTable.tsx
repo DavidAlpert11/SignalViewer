@@ -10,7 +10,7 @@ import { useT } from "../../i18n";
 import { OUTPUT_AGGS, type SetOp } from "../../sweeps/model";
 import { labelOf } from "../../sweeps/scales";
 import { useSweeps, type Study } from "../../sweeps/state";
-import { atColumn, colLabel, shortLabel, leanTableColumns, noGoal, setColumns, showKeyOf, tableColumns, tableOptions, tableRows } from "../../sweeps/view";
+import { atColumn, colLabel, withBeside, shortLabel, leanTableColumns, noGoal, setColumns, showKeyOf, tableColumns, tableOptions, tableRows } from "../../sweeps/view";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import ColumnPicker from "./ColumnPicker";
 import { ShowSets } from "./DataParts";
@@ -25,9 +25,11 @@ import { failedConditions, groupMask, maskOfKey, setIds, statuses } from "../../
 
 const PAGE = 100;
 
-export default function SetsTable({ study, c, ranking = false, title, end }: { study: Study; /** whose ★ and ✓ are marked */ c?: Conclusion | null; ranking?: boolean;
+export default function SetsTable({ study: of, c, ranking = false, title, end }: { study: Study; /** whose ★ and ✓ are marked */ c?: Conclusion | null; ranking?: boolean;
   /** at the start of its line while nothing is ticked, and at its end */ title?: React.ReactNode; end?: React.ReactNode }) {
-  const t = useT();
+  const t = useT(), beside = c?.beside_column;
+  // T3.2: how many one step away meet the limits - the conclusion's own count, a column of this table when it is asked for
+  const study = useMemo(() => withBeside(of, beside), [of, beside]);
   const { setView } = useSweeps.getState();
   const cols = useMemo(() => setColumns(study), [study]);
   const a = study.answer!;
@@ -119,7 +121,7 @@ export default function SetsTable({ study, c, ranking = false, title, end }: { s
                   const col = cols.get(c)!, val = col.values[i];
                   // the condition this set fails: its cells marked (worst, margin, passed)
                   const neg = (col.part === "margin" && val < 0) || (col.condition != null && status[i] === "fails" && failing(i).has(col.condition));
-                  const text = c === "#covered" ? `\u2066${val} / ${a.counts.combos}\u2069` : c === "#pareto" ? (val === 1 ? (cols.get("#knee")?.values[i] === 1 ? "◆ ★" : "◆") : "") : c === src ? tableOf(study, i) : labelOf(col, val);
+                  const text = c === "#covered" ? `\u2066${val} / ${a.counts.combos}\u2069` : c === "#beside" ? (Number.isFinite(val) ? t("rhOf", { n: beside!.hold[i], of: beside!.run[i] }) : "–") : c === "#pareto" ? (val === 1 ? (cols.get("#knee")?.values[i] === 1 ? "◆ ★" : "◆") : "") : c === src ? tableOf(study, i) : labelOf(col, val);
                   // SC: a set that missed scenarios - its goal is over the ones it ran, said ("3 of 6 scenarios")
                   const part = !apart && col.group === "goal" && cov && cov.values[i] < a.counts.combos && Number.isFinite(val)
                     ? t("scOfCombos", { k: cov.values[i], n: a.counts.combos }) : "";

@@ -91,7 +91,7 @@ def test_solid_sensitive_chosen_and_none(wide, tmp_path):
     limit(pg, "miss", "<=", 26)
     _results(pg)
     lead = _see(pg, "ok")
-    assert "Lowest miss: 9, but sensitive. Solid: " in lead and "beside it meet the limit" in lead and "if payload is 120: " in lead, lead
+    assert "Lowest miss: 9, but sensitive. Solid: " in lead and "beside it meet the limit" in lead and "if payload is 120" in lead, lead
     circled = pg.locator(".rv-both .fr-num").inner_text()
     assert pg.locator(".op text", has_text=circled).count() >= 1                 # the second row's number is a mark in the picture
     pg.locator("[data-act=choose]").click()
@@ -101,9 +101,24 @@ def test_solid_sensitive_chosen_and_none(wide, tmp_path):
     pg.wait_for_selector("[data-testid=sw-chosen]")
     chosen = _see(pg)
     assert 'Why: "it stays good"' in chosen and "★ is lower: 9" in chosen and "if payload is 120" in chosen, chosen
-    # a row ticked moves nothing above it (V5)
+    # the page for the boss says it too (G4)
+    pg.locator("[data-act=boss]").click()
+    pg.wait_for_selector(".tp-boss-page[data-busy='0']")
+    assert "★ is lower: 9" in "".join(c for c in pg.locator(".tp-boss-frame").get_attribute("srcdoc") if c not in "\u2066\u2067\u2068\u2069")
+    pg.keyboard.press("Escape")
+    # a row ticked moves nothing above it (V5); the neighbours are a column when asked for, sorted by their share (G11)
     pg.locator("[data-act=all]").first.click()
-    top = "() => [...document.querySelectorAll('.fr-list .sw-every, .fr-list thead, .fr-list tbody tr')].slice(0, 5).map((e) => Math.round(e.getBoundingClientRect().top))"
+    assert "eighbours" not in pg.locator(".sw-sets-table thead").inner_text()
+    pg.locator(".sw-every").click()
+    pg.locator(".sw-colpick-btn").click()
+    pg.locator(".sw-colpick-pop label", has_text="Neighbours within the limit").locator("input").click()
+    pg.keyboard.press("Escape")
+    near = pg.locator(".sw-sets-table th", has_text="Neighbours within the limit")
+    near.click()
+    near.click()
+    pg.wait_for_function("/^(\\d+) of \\1$/.test([...document.querySelectorAll('.sw-sets-table tbody tr')][0].lastElementChild.innerText)")
+    near.click()
+    top = "() => [...document.querySelectorAll('.fr-list .sw-colpick-btn, .fr-list thead, .fr-list tbody tr')].slice(0, 5).map((e) => Math.round(e.getBoundingClientRect().top))"
     was = pg.evaluate(top)
     pg.locator(".sw-sets-table tbody input").nth(1).check()
     pg.wait_for_selector(".sw-ticked-foot")
@@ -163,9 +178,35 @@ def test_runs_that_did_not_come_back(wide, tmp_path):
     pg.wait_for_selector(".sw-steps")
     _results(pg)
     said = _see(pg, "missing")
-    assert "24 of 96 runs did not come back" in said and "○Best of those that came back: miss 10 at azimuth 60, gain 2" in said and "★" not in said, said
-    assert "All 24 at azimuth 140, 160: " in said and "they will probably fail the same way" in said, said
+    assert "24 of 96 runs did not come back" in said and "○Best of the" in said and "miss 10 at azimuth 60, gain 2" in said and "★" not in said, said
+    assert "All 24 at azimuth 140 and 160: " in said and "they will probably fail the same way" in said, said
     assert pg.locator(".op [data-mark=star]").count() == 0
+
+
+def test_no_combination_has_every_scenario(wide, tmp_path):
+    """G2: every run at wind 5 crashed - nothing can be judged, and that is what is said: not "none meets the limit", no best, no star."""
+    from test_sweeps_results import _study
+    pg, folder = wide, tmp_path / "wing"
+    _study(folder)
+    table, file = folder / "next" / "round_1" / "collected_T1.csv", folder / "wing.svstudy.json"
+    head, *rows = table.read_text().splitlines()
+    table.write_text("\n".join([head] + [r if r.split(",")[3] == "0" else ",".join([*r.split(",")[:4], "", *r.split(",")[5:7], "failed"]) for r in rows]) + "\n")
+    d = json.loads(file.read_text())
+    for run in d["history"][0]["proposals"]:
+        run["state"] = "failed" if run["values"]["wind"] else "done"
+    file.write_text(json.dumps(d))
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _bar_menu(pg, "Open", "Open a saved study")
+    goto_folder(pg, str(folder))
+    pg.locator(".dialog .fs-row", has_text="wing.svstudy.json").click()
+    pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_selector(".sw-steps")
+    _results(pg)
+    said = _see(pg, "incomplete")
+    assert "No combination has a result at every wind: wind 5 is missing" in said and "Without wind 5, the lowest miss" in said, said
+    assert "★" not in said and "none meets" not in said and pg.locator(".op [data-mark=star]").count() == 0
+    assert "★" not in pg.locator(".fr-figbar h2").inner_text() and pg.locator(".fr .btn.primary").count() == 1
 
 
 def test_tables_of_one_scenario_each(wide, tmp_path):

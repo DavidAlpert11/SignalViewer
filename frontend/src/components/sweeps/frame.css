@@ -226,3 +226,4 @@
 /* what is wrong, in the one line: its words give way before its button does */
 .tp-chips .tp-warn > .tp-warn-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tp-chips { min-height: 32px; }
+.rv-chosen .rv-why { display: inline-block; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useT } from "../../i18n";
 import { category } from "../../sweeps/colors";
 import { decodeCol } from "../../sweeps/decode";
-import type { Col } from "../../sweeps/model";
+import type { Col, Concluded } from "../../sweeps/model";
 import { runsPicture } from "../../sweeps/pictureOf";
 import { wireQuestion, type Study } from "../../sweeps/state";
 import { stripApi } from "../../sweeps/stripApi";
@@ -16,7 +16,7 @@ import type { Small } from "../../sweeps/smallTable";
 
 const EVERY = 1_000_000;                     // no sample: every run is in the picture
 
-export function ScenarioPicture({ study, onPick, table, chosen = -1 }: { /** the chosen one's number: ✓ in the picture */ chosen?: number; study: Study; onPick: (i: number) => void; /** each table at each scenario, under it */ table?: Small | null }) {
+export function ScenarioPicture({ study, onPick, table, chosen = -1, title }: { /** the picture's title, and by its input what it goes along (W9) */ title?: Concluded[]; /** the chosen one's number: ✓ in the picture */ chosen?: number; study: Study; onPick: (i: number) => void; /** each table at each scenario, under it */ table?: Small | null }) {
   const t = useT();
   const [runs, setRuns] = useState<Map<string, Col> | null>(null), [err, setErr] = useState("");
   const sets = study.answer?.sets, { at = null } = useScreen(study.tableId);
@@ -27,7 +27,7 @@ export function ScenarioPicture({ study, onPick, table, chosen = -1 }: { /** the
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per answer
   }, [sets]);
-  const p = useMemo(() => (runs ? runsPicture(t, study, runs, at, chosen) : null), [t, study, runs, at, chosen]);
+  const p = useMemo(() => (runs ? runsPicture(t, study, runs, at, chosen, title) : null), [t, study, runs, at, chosen, title]);
   return (
     <section className="fr-card fr-fig" data-testid="sw-picture">
       {table && <SmallTable table={table} onPick={onPick} />}
