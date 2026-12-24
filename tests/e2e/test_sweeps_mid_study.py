@@ -137,7 +137,8 @@ def test_one_editor_after_the_rounds_with_the_table_open(pg):
     screen, with no + Column, no File and another order): what the program wrote, an input added - its value then asked
     in its row -, an input out, all in the one definition; no second way to it in Data."""
     _two_rounds(pg, "ms_role")
-    pg.locator("button", has_text="Open every round's runs").click()
+    pg.wait_for_function("window.__svSweeps.idle() && !!window.__svSweeps.doc()")          # it opens by itself (J25)
+    _flow(pg, "data")
     pg.wait_for_selector(".sw-flow[data-flow=data] .sw-pickbar")         # the study's table, open in Data
     _flow(pg, "columns")
     pg.wait_for_selector("[data-part=setup] .pl-cols tr[data-col='Kd'][data-role=param]")
