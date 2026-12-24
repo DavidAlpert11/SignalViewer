@@ -1875,6 +1875,24 @@ def progress_path(s: studies.Study) -> str:
     return first if not pts or {p.get("round") for p in pts} <= {r.round for r in s.history} else own
 
 
+def progress_follows(s: studies.Study, was: str) -> None:
+    """A study kept under another name (launcher.folders_follow) takes its points along: a file of its own name, and none of
+    them left under the name the new study has."""
+    names = [os.path.basename(p)[:-len(studies.STUDY_SUFFIX)] for p in (was, s.path)]
+    own, first = (os.path.join(s.folder, f"loop_progress_{names[0]}.json"), os.path.join(s.folder, PROGRESS))
+    at = own if os.path.isfile(own) else first
+    pts = _read_points(at)
+    mine = [p for p in pts if p.get("study") in (None, os.path.basename(was))]
+    if not mine:
+        return
+    atomic_write(os.path.join(s.folder, f"loop_progress_{names[1]}.json"), json.dumps([{**p, "study": os.path.basename(s.path)} for p in mine], indent=1))
+    rest = [p for p in pts if p not in mine]
+    if rest:
+        atomic_write(at, json.dumps(rest, indent=1))
+    else:
+        os.unlink(at)
+
+
 def _read_points(path: str) -> List[Dict[str, Any]]:
     try:
         d = json.loads(read_text(path))

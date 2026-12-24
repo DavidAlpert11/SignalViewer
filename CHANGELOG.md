@@ -47,7 +47,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 **Elsewhere**
 
-- **Saving asks before it replaces a file** (sessions, reports, exports, studies): *Replace*, or type another name. A new study is offered a name no file there has, and a study with rounds that is replaced all the same is kept beside it as `name (before)`.
+- **Saving asks before it replaces a file** (sessions, reports, exports, studies): *Replace*, or type another name. A new study is offered a name no file there has, and a study with rounds that is replaced all the same is kept beside it as `name (before)`, with its results.
 - **The file dialog has a tick box for each file** where several can be opened together.
 - **In Hebrew, the numbers of a colour scale stand beside the right colours** (Sweeps, the tracks' key, the 3D error scale, heat maps in reports).
 
