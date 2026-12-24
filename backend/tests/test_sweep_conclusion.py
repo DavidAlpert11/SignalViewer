@@ -138,7 +138,7 @@ def test_what_is_not_known_is_not_said():
     x = conclusion(p, a, q)["places"][0]
     assert x["stands"] == "unknown" and x["unrun"] == [{"azimuth": 40, "distance": 1750, "gain": 1.4}] and x["unrun_runs"] == 2
     # the best was never run at the other payload
-    c = conclusion(*ask(df[~((df.payload != 100) & (df.azimuth == 60))], LIMIT, **KNOWN))
+    c = conclusion(*ask(df[~((df.payload != 100) & df.azimuth.isin((60, 120)))], LIMIT, **KNOWN))
     assert c["assumptions"][0]["said"]["code"] == "assume_unrun" and c["assumptions"][0]["hurts"] is None
     # none holds: the closest, and by which limit
     c = conclusion(*ask(df, (("miss", "<=", 11),), **KNOWN))
@@ -204,7 +204,7 @@ def test_a_study_one_star_everywhere_and_study_choose(tmp_path, capsys):
     assert main(["study-choose", str(path), "gain=1"]) == 1 and "No combination" in capsys.readouterr().err
     c = cli("study-show", str(path))[1]["conclusion"]
     assert c == cli("study-rank", str(path))[1]["conclusion"] == cli("sweep", str(kept), "--goal", "miss:min", "--condition", "miss <= 30")[1]["conclusion"]
-    assert c["chosen"]["set"]["gain"] == 1 and c["tried"] == {"n": 168, "of": 168} and c["assumptions"][0]["hurts"] == 120
+    assert c["chosen"]["set"]["gain"] == 1 and c["tried"] == {"n": 168, "of": 168, "more": 0} and c["assumptions"][0]["hurts"] == 120
     web = TestClient(app)
     t = web.post("/api/sweep/open", json={"path": str(kept)}).json()
     q = {"roles": {**{c: "param" for c in inputs}, "wind": "hold", "payload": "hold", "miss": "output", "run_id": "id", "round": "id", "state": "ignore"},
@@ -238,3 +238,161 @@ def test_a_goal_of_two_and_a_formula_are_the_studys_own(tmp_path):
         c = conclusion_of_study(s)
         assert c["best"]["values"] == top["values"] and c["state"] == "ok"
     assert os.path.exists(tmp_path / "t.csv")
+
+
+# ------------------------------------------------------------------ people test, round 2 (rule W; their program: docs/dev/reviews/sf/people_test/round2)
+
+def program(extra=()):
+    """What Tal ran: every typed value, and the steps beside the best that rounds near it added."""
+    typed = list(itertools.product(range(20, 141, 20), range(1000, 2251, 250), (1., 1.4, 1.8)))
+    rows = []
+    for (az, di, ga), wind, load in itertools.product([*typed, *extra], (0, 5), (80, 100, 120)):
+        wide = 8 + abs(az - 65) * .28 + abs(di - 1800) / 70 + 9 * abs(ga - 1.4) + (1.15 * (load - 100) if load > 100 else 0)
+        lone = 9 + 1.6 * abs(az - 120) + abs(di - 1250) / 12 + 45 * abs(ga - 1.8) + .1 * abs(load - 100)
+        rows.append(dict(azimuth=az, distance=di, gain=ga, wind=wind, payload=load, miss=round(min(wide, lone) + .8 * wind, 3)))
+    return pd.DataFrame(rows)
+
+
+BESIDE = [(110, 1250, 1.8), (130, 1250, 1.8), (120, 1125, 1.8), (120, 1375, 1.8), (120, 1250, 1.6)]
+MINE = {"set": {"azimuth": 60, "distance": 1750, "gain": 1}, "why": "gain 1", "when": "", "goal": 17.714, "best": {"set": {"azimuth": 120, "distance": 1250, "gain": 1.8}, "goal": 13}}
+
+
+def test_the_facts_of_a_decision_are_the_chosen_ones():
+    c = conclusion(*ask(program(BESIDE), LIMIT, assume=["payload"], assumed={"payload": 100}, chosen=MINE))
+    x = c["chosen"]
+    assert c["places"][0]["goal"] == 13 and x["now"]["is"] is None                          # the star is the best, never the chosen
+    assert x["now"]["goal"] == 17.714 and x["now"]["judged"]["text"].startswith("miss is 17.71 at the worst wind") and x["now"]["stands"] == "solid"
+    assert [(v["value"], v["holds"]) for v in x["assumptions"][0]["values"]] == [(80, True), (120, False)]
+    assert x["changes"]["state"] == "breaks" and x["changes"]["said"][0]["text"] == "If payload is 120, ✓ breaks the limits: miss is 40.71."
+    # the value on the card is the one that breaks a shown place (80 was harmless), and each is told by its own number
+    a = c["assumptions"][0]
+    assert a["hurts"] == 120 and a["said"]["args"]["n"] == "chosen" and {s["args"]["n"]: s["code"] for s in a["each"]} == {"*": "assume_worse", 2: "assume_breaks", "chosen": "assume_breaks"}
+    at = next(v for v in a["values"] if v["value"] == 120)
+    assert at["chosen"]["goal"] == 40.714 and not at["chosen"]["holds"] and [p["holds"] for p in at["places"]] == [True, False]
+    # its own line and point in the picture
+    j = c["picture"]["input"]
+    own = c["picture"]["chosen"][j]
+    assert next(p for p in own if p["x"] == MINE["set"][j])["goal"] == 17.714 and next(p for p in a["chosen_line"] if p["x"] == MINE["set"][j])["goal"] == 40.714
+    # one small table: who x payload
+    t = c["table"]
+    assert (t["kind"], t["column"], t["assumed"], t["values"]) == ("assumption", "payload", 100, [80, 100, 120])
+    assert [(r_["who"], [y["goal"] for y in r_["cells"]], [y["holds"] for y in r_["cells"]]) for r_ in t["rows"]] == [
+        ("chosen", [17.714, 17.714, 40.714], [True, True, False]), ("best", [15, 13, 15], [True] * 3), ("second", [14.114, 14.114, 37.114], [True, True, False])]
+    # the report opens with the chosen one's own facts too
+    from types import SimpleNamespace
+    from app.reportparts_sweep_lead import lead
+    text = []
+    assert lead(SimpleNamespace(lang="en", say=text.append), c)
+    text = "\n".join(text)
+    assert "miss is 17.71 at the worst wind" in text and "If payload is 120, the chosen one breaks the limits: miss is 40.71." in text and "13" not in text
+    # the same one chosen as is the star: it is told once
+    c = conclusion(*ask(program(BESIDE), LIMIT, assume=["payload"], assumed={"payload": 100}, chosen={"set": MINE["best"]["set"]}))
+    assert c["chosen"]["now"]["is"] == 1 and [r_["who"] for r_ in c["table"]["rows"]] == ["chosen", "second"]
+
+
+def test_nothing_changes_it_is_said_only_when_all_was_tried():
+    q = {"assume": ["payload"], "assumed": {"payload": 100}}
+
+    def of(df, **more):
+        return conclusion(*ask(df, (("miss", "<=", 60),), **{**q, "chosen": MINE, **more}))["chosen"]["changes"]
+    whole = program()
+    got = of(whole)
+    assert got["state"] == "none" and got["said"][0]["text"] == "Nothing that was tried changes the decision: it holds at every other payload, and in all 5 one step away."
+    here = (whole.azimuth == 60) & (whole.distance == 1750) & (whole.gain == 1)
+    got = of(whole[~(here & (whole.payload == 80))])
+    assert got["state"] == "unknown" and [s["code"] for s in got["said"]] == ["change_unrun_at"]
+    got = of(whole[~((whole.azimuth == 40) & (whole.distance == 1750) & (whole.gain == 1))])
+    assert got["state"] == "unknown" and [s["code"] for s in got["said"]] == ["change_unrun_beside"]
+    # a neighbour that was run and fails: said by its value
+    got = conclusion(*ask(whole, (("miss", "<=", 22),), **q, chosen=MINE))["chosen"]["changes"]
+    assert got["state"] == "breaks" and got["said"][-1]["code"] == "change_beside" and got["said"][-1]["args"]["at"] == "azimuth = 40"
+    # no limit, or no step and no assumption: nothing is known to say
+    assert conclusion(*ask(whole, (), **q, chosen=MINE))["chosen"]["changes"]["state"] is None
+    r = np.random.default_rng(1)
+    s = pd.DataFrame({"x": r.random(40), "y": r.random(40)}).assign(miss=lambda d: d.x + d.y)
+    one = {"x": s.x[0], "y": s.y[0]}
+    assert conclusion(*ask(s, (("miss", "<=", 9),), chosen={"set": one}))["chosen"]["changes"]["state"] == "unknown"
+
+
+def test_the_picture_opens_where_the_best_is_narrowest():
+    # azimuth 110 and 130 hold, 100 and 140 do not; both next gains hold easily
+    d = pd.DataFrame(list(itertools.product((100, 110, 120, 130, 140), (1.2, 1.4, 1.6, 1.8, 2.0))), columns=["azimuth", "gain"])
+    d["miss"] = 10 + (d.azimuth - 120).abs() * .9 + (d.gain - 1.6).abs() * 20
+    c = conclusion(*ask(d, (("miss", "<=", 19.5),)))
+    assert c["best"]["values"] == {"azimuth": 120, "gain": 1.6} and c["picture"]["input"] == "azimuth"
+    # Omer's: along azimuth the next step still holds and takes nearly all the room (29 of 30), along gain a little of it
+    beside = [(az, 1250, 1.8) for az in (100, 110, 130)] + [(120, 1250, g) for g in (1.7, 1.9)] + [(120, di, 1.8) for di in (1200, 1300)]
+    c = conclusion(*ask(program(beside)[lambda x: ~((x.azimuth == 100) & (x.distance == 1250))], LIMIT, assumed={"payload": 100}, assume=["payload"]))
+    assert c["best"]["values"]["azimuth"] == 120 and c["picture"]["input"] == "azimuth"
+    # both break at the next step: the steeper; nothing fails: the steepest
+    d["miss"] = 10 + (d.azimuth - 120).abs() * .9 + (d.gain - 1.6).abs() * 60
+    assert conclusion(*ask(d, (("miss", "<=", 15),)))["picture"]["input"] == "gain"
+    # not run is not narrow: the next azimuths were never tried
+    e = d[~d.azimuth.isin((110, 130)) & ~((d.azimuth != 120) & (d.gain != 1.6))].assign(miss=lambda x: 10 + (x.gain - 1.6).abs() * 20 + (x.azimuth - 120).abs() / 10)
+    p, a, q = ask(e, (("miss", "<=", 15),))
+    got = _Read(p, a, q, Space(None, 0, {"azimuth": [100., 110, 120, 130, 140], "gain": [1.2, 1.4, 1.6, 1.8, 2.0]}))
+    from svcore.sweep.conclusion import _picture
+    assert _picture(got, _places(got, int(np.nanargmin(got.rank))))["input"] == "gain"
+
+
+def test_tried_is_never_more_than_there_are():
+    c = conclusion(*ask(program(BESIDE), LIMIT))
+    assert c["tried"] == {"n": 131, "of": None, "more": 0}
+    p, a, q = ask(program(BESIDE), LIMIT)
+    s = studies.loads(json.dumps({"version": 1, "tables": [{"id": "T"}], "search": {"params": {"azimuth": {"text": "20:20:140"}, "distance": {"text": "1000:250:2250"}, "gain": {"text": "1, 1.4, 1.8"}}}}))
+    assert conclusion(p, a, q, s)["tried"] == {"n": 126, "of": 126, "more": 5}
+
+
+def designs():
+    """Rina's: each combination measured at one wind; design_C was sent 40 of them, the others 100."""
+    r = np.random.default_rng(3)
+    out = []
+    for name, n, bias in (("design_A", 100, 0), ("design_B", 100, 2), ("design_C", 40, 6)):
+        out.append(pd.DataFrame({"Kp": np.arange(n) / 10 + bias / 100, "Ki": r.random(n).round(3), "wind": np.arange(n) % 2 * 5, "miss": (10 + bias + 4 * r.normal(size=n)).round(3), "_source": name}))
+    return pd.concat(out, ignore_index=True)
+
+
+def test_ready_tables_measured_at_one_wind_each():
+    df = designs()
+    q = {"roles": {"Kp": "param", "Ki": "param", "_source": "param", "wind": "hold", "miss": "output"}, "goal": {"column": "miss", "direction": "min"},
+         "conditions": [{"column": "miss", "op": "<=", "value": 12}]}
+    p = sweep.prepare(df, q)
+    a = sweep.answer(p, q)
+    ok = df.miss <= 12
+    # holds = where it was measured: the count under the limit, on top and per set are one number
+    assert a["conditions"][0]["met"] == a["counts"]["held"] == int(ok.sum()) == int((a["data"]["#held"] == 1).sum()) and a["counts"]["holding"] == 0
+    c = conclusion(p, a, q)
+    t = c["by_table"]
+    assert t["columns"] == ["wind"] and t["values"] == [{"wind": 0}, {"wind": 5}] and [x["table"] for x in t["rows"]] == ["design_A", "design_B", "design_C"]
+    for x in t["rows"]:
+        mine = df[df._source == x["table"]]
+        assert (x["n"], x["holding"]) == (len(mine), int((mine.miss <= 12).sum()))
+        for cell, w in zip(x["cells"], (0, 5)):
+            at = mine[mine.wind == w]
+            assert (cell["n"], cell["holding"], cell["best"]["goal"]) == (len(at), int((at.miss <= 12).sum()), at[at.miss <= 12].miss.min())
+            assert cell["pct"] == pytest.approx(100 * (at.miss <= 12).mean()) and cell["best"]["values"]["Kp"] == at.loc[at.miss.idxmin()].Kp
+    assert next(x for x in c["facts"] if x["code"] == "unequal")["text"] == "design_C has 40 combinations, the others 100."
+    # every set in every wind: the same count as ever, and no fact where the tables are alike
+    both = pd.concat([df[df._source != "design_C"].assign(wind=w) for w in (0, 5)], ignore_index=True)
+    p = sweep.prepare(both, q)
+    a = sweep.answer(p, q)
+    assert a["conditions"][0]["met"] == a["counts"]["holding"] == a["counts"]["held"] and not [x for x in conclusion(p, a, q)["facts"] if x["code"] == "unequal"]
+    assert conclusion(*ask(program(), LIMIT))["by_table"] is None
+
+
+def test_one_count_of_neighbours(tmp_path):
+    """The open combination says what the place says; the ranking's own two counts are gone."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    df = program()[lambda d: d.payload == 100].drop(columns="payload")
+    df.to_csv(tmp_path / "t.csv", index=False)
+    web = TestClient(app)
+    t = web.post("/api/sweep/open", json={"path": str(tmp_path / "t.csv")}).json()
+    q = {"roles": {**{c: "param" for c in ("azimuth", "distance", "gain")}, "wind": "hold", "miss": "output"}, "goal": {"column": "miss", "direction": "min"},
+         "conditions": [{"column": "miss", "op": "<=", "value": 30}]}
+    c = web.post("/api/sweep/conclusion", json={"id": t["id"], "question": q}).json()
+    for x in c["places"]:
+        d = web.post("/api/sweep/set", json={"id": t["id"], "question": q, "set": x["set"]}).json()
+        assert (d["stands"], d["beside"], d["stands_said"]) == (x["stands"], x["beside"], x["said"])
+    names = [s["name"] for s in web.post("/api/sweep/evaluate", json={"id": t["id"], "question": q}).json()["sets"]]
+    assert "#neighbours" not in names and "#tolerance" not in names

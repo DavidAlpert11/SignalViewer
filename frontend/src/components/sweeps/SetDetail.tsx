@@ -11,6 +11,7 @@ import { sweepApi, type SetDetail as Detail } from "../../sweeps/api";
 import type { Condition, RecordingsPlace } from "../../sweeps/model";
 import { fmtValue, labelOf } from "../../sweeps/scales";
 import { noScenario } from "../../sweeps/coverage";
+import { said } from "../../sweeps/conclusion";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { pickPath } from "../../store";
 import { openRecordings } from "../../folderSummary";
@@ -47,7 +48,6 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
   const holds = col("#holds") === 1;
   // how far it is from each limit
   const margins = (study.answer?.sets ?? []).filter((c) => c.part === "margin");
-  const share = col("#neighbours"), tol = col("#tolerance");
   const inRerun = inRerunNow(study, set);
   const conds = study.question.conditions;
   // a run's recording is named by its combination and its scenario
@@ -75,10 +75,7 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
             {runsFromApp() && <button className="btn outline sm sw-run-again-one" title={t("swRunAgainHint")}
               onClick={() => { void runMissing(study, t, () => saveStudyDialog(t), { index: set, params: d.params }, true); }}>{t("swRunAgain")}</button>}
           </div>}
-          <div className="sw-row hint">
-            {share !== undefined && Number.isFinite(share) && <span title={t("swNeighboursHint")}>{t("swNeighboursHold", { p: Math.round(share * 100) })}</span>}
-            {holds && tol !== undefined && Number.isFinite(tol) && <span title={t("swToleranceHint")}>· {t("swToleranceSteps", { n: tol })}</span>}
-          </div>
+          {d.stands_said && <p className="hint sw-stands">{said(t, d.stands_said)}</p>}
           {margins.length > 0 && (
             <div className="sw-best-margins" title={t(noScenario(study) ? "swBestMarginsHintFlat" : "swBestMarginsHint")}><span className="hint">{t("swBestMargins")}</span>
               {margins.map((c) => <span key={c.name} className={c.values[set] < 0 ? "bad" : ""}><bdi dir="ltr">{c.label}</bdi>: <b>{labelOf(c, c.values[set])}</b></span>)}</div>)}

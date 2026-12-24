@@ -84,13 +84,11 @@ def test_an_answer_with_its_limits_and_what_was_missed():
     p, a, q = ask(df, ["gain", "delay"], [{**lim, "value": 80}])
     c = conclusion.conclusion(p, a, q)
     assert [x["code"] for x in c["facts"]] == ["combinations", "all_hold"] and c["places"][0]["beside"]["run"] == 4
-    assert c["split"] is None and np.isnan(a["data"]["#tolerance"]).all() and np.isnan(a["data"]["#neighbours"]).all()
+    assert c["split"] is None
     p, a, q = ask(df, ["gain", "delay"], [{**lim, "value": 43}])
-    assert conclusion.conclusion(p, a, q)["split"]["args"]["value"] == 60 and np.isfinite(a["data"]["#tolerance"]).any()
+    assert conclusion.conclusion(p, a, q)["split"]["args"]["value"] == 60
     p, a, q = ask(df, ["gain", "delay"], [{**lim, "value": 1}])
     assert conclusion.conclusion(p, a, q)["silent"] == "none_hold"
-    p, a, q = ask(df, ["gain", "delay"])                      # no limit: the corner looked the safest
-    assert np.isnan(a["data"]["#tolerance"]).all()
     # a set that missed a scenario: nothing is said
     d, g = check.edge()
     two = pd.concat([d.assign(miss=g, wind=w) for w in (0, 5)], ignore_index=True)

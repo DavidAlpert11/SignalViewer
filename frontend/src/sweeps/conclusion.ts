@@ -70,9 +70,9 @@ export function said(t: TFn, c: Concluded | null | undefined): string {
   const word = (k: string, v: Concluded["args"][string]): string => {
     if (k === "goal" && v === "#score") return t("cc_score");
     if (k === "judge") return t(`cc_judge_${v}` as TKey);
-    if (k === "n" && v === "*") return "★";
+    if (k === "n" && (v === "*" || v === "chosen")) return v === "*" ? "★" : "✓";
     if (k === "among" && Array.isArray(v)) return amongSaid(t, v as (string | number)[]);
-    if (Array.isArray(v)) return iso(v.map((x) => (typeof x === "string" ? x : `${x.input} = ${val(x.value)}`)).join(", "));
+    if (Array.isArray(v)) return iso(v.map((x) => (typeof x === "string" ? x : "input" in x ? `${x.input} = ${val(x.value)}` : `${x.table} ${x.n}`)).join(", "));
     return typeof v === "number" ? val(v) : iso(String(v));
   };
   return t(key as TKey, Object.fromEntries(Object.entries(c.args).map(([k, v]) => [k, word(k, v)])));
