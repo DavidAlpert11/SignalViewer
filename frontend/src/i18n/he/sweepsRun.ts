@@ -178,4 +178,6 @@ export const he: typeof en = {
   rvByLeft: "כל מה שנשאר ({sets} צירופים, {runs} ריצות)",
   rvLeftSome: "עוד {n} צירופים, מפוזרים על פני {of} שנשארו",
   rvRunMore: "להריץ עוד {n}, מפוזרים על פני {of} שנשארו: {runs} ריצות",
+  rvUntickedToo: "גם מה שלא מסומן",
+  rvNoChanges: "בלי השינויים שלכם ברשימה",
 };

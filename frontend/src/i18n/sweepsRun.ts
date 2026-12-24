@@ -176,4 +176,6 @@ export const en = {
   rvByLeft: "all that are left ({sets} combinations, {runs} runs)",
   rvLeftSome: "{n} more combinations, spread over the {of} that are left",
   rvRunMore: "Run {n} more, spread over the {of} left: {runs} runs",
+  rvUntickedToo: "the unticked too",
+  rvNoChanges: "without your changes to the list",
 };
