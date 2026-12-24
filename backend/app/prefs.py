@@ -133,7 +133,7 @@ RECENT_MAX = 12
 
 
 def add_recent(path: str, kind: str) -> None:
-    """kind: 'file' or 'session'. Uploaded temp copies are not remembered."""
+    """kind: 'file', 'session' or 'study' (a study of Sweeps, of either kind). Uploaded temp copies are not remembered."""
     if os.environ.get("SV_RENDER_JOB"):        # AG10: a private server (signalviewer-cli render) remembers nothing
         return
     path = os.path.abspath(path)
@@ -142,7 +142,7 @@ def add_recent(path: str, kind: str) -> None:
     with _lock:
         items = [x for x in _read("recent.json", []) if x.get("path") != path]
         items.insert(0, {"path": path, "kind": kind, "time": time.time()})
-        _write("recent.json", items[:RECENT_MAX * 2])
+        _write("recent.json", items[:RECENT_MAX * 3])
 
 
 def list_recent() -> List[Dict[str, Any]]:
@@ -152,7 +152,19 @@ def list_recent() -> List[Dict[str, Any]]:
         out.append({**x, "name": os.path.basename(p), "folder": os.path.dirname(p), "exists": os.path.isfile(p)})
     files = [x for x in out if x["kind"] == "file"][:RECENT_MAX]
     sessions = [x for x in out if x["kind"] == "session"][:RECENT_MAX]
-    return files + sessions
+    studies = [x for x in out if x["kind"] == "study"][:RECENT_MAX]
+    return files + sessions + studies
+
+
+def add_recent_study(path: str) -> None:
+    """V9: a study opened or saved. The shipped examples are not the user's; the one already first is not written again
+    (the page reads its study's file after every round)."""
+    from app.routes.fs import EXAMPLES
+    path = os.path.abspath(path)
+    if os.path.normcase(path).startswith(os.path.normcase(os.path.abspath(EXAMPLES)) + os.sep):
+        return
+    if (_read("recent.json", []) or [{}])[0].get("path") != path:
+        add_recent(path, "study")
 
 
 def recent_folders(limit: int = 8) -> List[Dict[str, Any]]:

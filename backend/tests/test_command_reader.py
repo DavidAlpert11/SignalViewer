@@ -126,3 +126,16 @@ def test_build_it_with_me():
     assert [(c["name"], c["role"], c["text"]) for c in se.columns(b["study"])] == [("azimuth", "param", ""), ("wind", "hold", "0, 5")]
     assert se.unanswered(b["study"]) == ["azimuth"]
     assert "--azimuth {{azimuth}} --wind {{wind}}" in cr.build("p.exe", ["azimuth", "wind"], style="flags")["command_text"]
+
+
+@pytest.mark.parametrize("text,one", [
+    ("../model/config.xml:record 1", ("record", "../model/config.xml", "1")),
+    ("..\\model\\config.xml:record 1", ("record", "..\\model\\config.xml", "1")),
+    ('"C:/my model/c.xml:record" on', ("record", "C:/my model/c.xml", "on")),
+    ("../model/config.xml:record", ("record", "../model/config.xml", None)),
+    ("config.xml:record=1", ("record", "config.xml", "1")), ("record 1", ("record", "", "1")), ("record=1", ("record", "", "1")),
+    ("record", None), ("", None), ("-record", None), ("a b c", None), ("C:\\bin\\sim.exe", None)])
+def test_one_value_pasted_into_a_names_field(text, one):
+    """V2: a person pastes what the program's line has into *Name*."""
+    got = cr.one_value(text)
+    assert (got and (got["name"], got["file"], got["value"])) == one

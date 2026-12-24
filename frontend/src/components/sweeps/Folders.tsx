@@ -52,7 +52,7 @@ export function ResultsRow({ k }: { k: number }) {
     : t("foCleanStatic", { p: iso(r.pattern || "*.csv") });
   return (
     <div className="rn-row rn-results fo" role="group" aria-label={t("rxResults")}>
-      <span className="rn-label">{t("rxResults")} <FieldHelp field="results_folder" onPut={(v) => { setTyped(false); editStudy((x) => setResults(x, { dir: v })); }} /></span>
+      <span className="rn-label">{t("rxResults")} <FieldHelp field="results_folder" more={<WhatIsWhere />} onPut={(v) => { setTyped(false); editStudy((x) => setResults(x, { dir: v })); }} /></span>
       <div className="rn-value">
         {/* the folder as the server resolves it for the round the button runs - said before anything runs */}
         {where ? <p className="card-meta fo-resolved" data-round={f?.round}><code dir="ltr"
@@ -96,6 +96,12 @@ export function ResultsRow({ k }: { k: number }) {
       <span className="rn-act"><button className="btn outline sm rn-results-edit" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? "rxEditDone" : "rxChange")}</button></span>
     </div>
   );
+}
+
+/** V8: the three things that appear in the user's project once a round ran, by their names there. */
+function WhatIsWhere() {
+  const t = useT();
+  return <dl className="fo-what"><dt dir="ltr">next</dt><dd>{t("foWhatNext")}</dd><dt dir="ltr">stat</dt><dd>{t("foWhatStat")}</dd><dt dir="ltr">loop_progress.json</dt><dd>{t("foWhatProgress")}</dd></dl>;
 }
 
 /** Where the study file is (File ▸ Save the study moves it) - its rounds are beside it. */
