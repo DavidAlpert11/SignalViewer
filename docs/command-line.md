@@ -492,7 +492,7 @@ goal. The answer is the app's: how many parameter sets meet every condition in e
 combination, and the best of them. On the bundled example (`examples/sweeps/drone_tuning.csv`):
 
 ```
-12 of 45 parameter sets meet the limits in all 18 combinations (0 miss a combination)
+12 of 45 combinations meet the limits in all 18 scenarios (0 miss a scenario)
   roll_error_deg <= 5: met by 27
   overshoot_pct <= 15: met by 28
   1. kp_roll=0.2, ki_roll=0.02, filter_hz=10, goal=47.86

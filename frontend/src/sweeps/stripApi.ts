@@ -21,6 +21,8 @@ export interface Chip {
   why?: "unticked" | "match_columns" | "file_changed" | "file_gone" | "file" | "compare" | "not_read" | "left_out" | "where";
   /** a joined table: how many of its rows count (the rounds ran the others again) */
   new?: number;
+  /** ... none of them: whether the rounds ran them all (else a filter or a double took some out) */
+  all_ran?: boolean;
   missing?: string[]; only?: string[]; part?: boolean; no_result?: number;
   back?: number; failed?: number; not_run?: number; unmatched?: number; waiting?: number;
   when?: string; how?: string; changed?: { added?: string[]; removed?: string[]; goal?: { was: string; now: string } } | null;

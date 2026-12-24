@@ -18,7 +18,7 @@ import math
 import os
 from typing import Any, Dict, List, Optional
 
-from svcore.sweep.decision import Decision, DecisionError, check, decide
+from svcore.sweep.decision import Decision, DecisionError, check, decide, key
 from svcore.sweep.transfer import GRID_CELLS, _levels
 
 HERE = os.path.join(os.path.dirname(__file__), "report_assets")
@@ -141,7 +141,7 @@ WORDS: Dict[str, Dict[str, str]] = {
                       "scenario); the black line is the worst case. Goal chart: the green dashes are the best any "
                       "setting can do in that case. Limit charts: the dashed red line is the limit, the shaded side is "
                       "past it; red means the limit is broken there.",
-        "option": "option", "worksIn": "works in", "recommended": "recommended", "best": "best", "fails": "fails",
+        "option": "option", "worksIn": "works in", "recommended": "recommended", "chosenOne": "chosen", "best": "best", "fails": "fails",
         "nOf": "{n} of {of}", "allNote": "Click a row to see it in the charts above.",
         "engTitle": "For engineers: how this was worked out",
         "limitsYours": "Your limits", "on": "on", "condition": "condition", "asSent": "as sent",
@@ -305,7 +305,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "violinNote": "כל כינור: הערכים על פני התרחישים של המקרה - כל ריצה היא נקודה (ריחוף מציג את התרחיש שלה); "
                       "הקו השחור הוא המקרה הגרוע. בגרף המטרה: המקפים הירוקים הם הטוב ביותר שכוונון כלשהו משיג במקרה. "
                       "בגרפי המגבלות: הקו האדום המקווקו הוא המגבלה, הצד המוצלל הוא מעבר לה; אדום פירושו חריגה.",
-        "option": "אפשרות", "worksIn": "עובד ב", "recommended": "מומלץ", "best": "הטוב ביותר", "fails": "נכשל",
+        "option": "אפשרות", "worksIn": "עובד ב", "recommended": "מומלץ", "chosenOne": "נבחר", "best": "הטוב ביותר", "fails": "נכשל",
         "nOf": "{n} מתוך {of}", "allNote": "לחיצה על שורה מציגה אותה בגרפים למעלה.",
         "engTitle": "למהנדסים: איך זה חושב",
         "limitsYours": "המגבלות שלך", "on": "פעיל", "condition": "תנאי", "asSent": "כפי שנשלח",
@@ -443,7 +443,16 @@ def spec(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "",
         "check": [{"holding": pv["holding"], "best": pv["best"]} for pv in r["perValue"]],
         "levels": levels or None,
         "recommended": d.rec["key"] if d.rec else None,
+        "chosen": chosen_in(r),
     }
+
+
+def chosen_in(r: Dict[str, Any]) -> Optional[int]:
+    """The place of the study's decision among the sets here; None: nothing was chosen, or it is none of them."""
+    own, g = r.get("decided"), r["grid"]
+    if not own or not any(p in own for p in g["params"]):
+        return None
+    return next((i for i, s in enumerate(g["sets"]) if all(p not in own or key(v) == key(own[p]) for p, v in zip(g["params"], s))), None)
 
 
 def page(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "", opts: Optional[Dict] = None,
@@ -674,7 +683,7 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
         return W["metBest"] if rel is not None and rel <= 1e-12 else W["metLoss"].format(p=_pct(rel))
 
     out: List[str] = []
-    rec = d.rec
+    rec, mine = d.rec, chosen_in(r)
     try:                                         # TR16: the picture (PDF, Word) whose live twin is the decision block
         from app import live_figure
         from app.report import ReportNeedsExtra
@@ -694,7 +703,7 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
             if p_.get("same"):
                 continue
             kinds = [p_["kind"], *[q["kind"] for q in d.proposals if q.get("same") == p_["kind"]]]
-            name = " = ".join(W["prop_" + k] for k in kinds) + (" ★" if rec is not None and p_["set"] == rec["set"] else "")
+            name = " = ".join(W["prop_" + k] for k in kinds) + (" ✓" if mine is not None and p_["set"] == mine else " ★" if mine is None and rec is not None and p_["set"] == rec["set"] else "")
             if p_["set"] is None:
                 rows_.append([name, "–", "–", W["propNoSafe"]])
                 continue

@@ -266,7 +266,7 @@ def test_the_best_of_another_table_is_a_place_already_shown(tmp_path, as_):
         return c["other_tables"][0], c["places"]
     x, places = ask({"az": [80, 40], "miss": [8.5, 16.0]})
     assert places[0]["values"] == {"az": 80} and x["best"]["goal"] == 8.5 and x["same_as"] == "*"
-    assert x["said"]["text"] == "The best of mine is the same combination as ★."
+    assert x["said"]["text"] == "The best of mine is the same combination as ○."      # (a run did not come back: no star yet)
     x, _ = ask({"az": [40, 100], "miss": [16.0, 39.0]})
     assert x["best"]["values"] == {"az": 40} and x["same_as"] is None and x["said"] is None
 
@@ -357,3 +357,10 @@ def test_a_table_alone_with_rounds_is_ticked_by_the_question(tmp_path):
     assert [(c["round"], c["counted"], c["can_count"], "how" in c) for c in r["chips"]] == [(1, True, True, False), (2, True, True, False)]
     r = post("/api/sweep/strip", id=tid, question={**Q, "study": {"not_counted": [1]}})
     assert [c["counted"] for c in r["chips"]] == [False, True] and r["chips"][1]["star"] and r["chips"][1]["best"]["goal"] == 7
+
+
+@pytest.mark.parametrize("az,ran", [([40, 60], True), ([40, 95], False)])
+def test_a_joined_table_with_no_new_row_says_whether_the_rounds_ran_them_all(tmp_path, az, ran):
+    s = made(tmp_path, **ready(tmp_path, {"az": az, "miss": [9.0, 1.0]}))
+    c = next(c for c in post("/api/sweep/strip", id=table_of(s), question={**Q, "rowFilter": "az < 90"})["chips"] if c.get("table"))
+    assert c["new"] == 0 and c["all_ran"] is ran, c

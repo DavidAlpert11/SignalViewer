@@ -410,7 +410,7 @@ def _across(p: Part, req: Dict[str, Any]) -> None:
     from svcore.sweep.transfer import transfer_spec
     spec = req["across"]
     try:
-        r = transfer_spec(_table_df(str(req.get("id") or "")), req.get("question") or {}, spec)
+        r = transfer_spec(_table_df(str(req.get("id") or "")), {**(req.get("question") or {}), **(req.get("decision") or {})}, spec)
     except Exception as e:                               # a question it cannot answer: said in place
         p.say("*%s*" % p.S["sweep_gone"].format(e=e))
         return
@@ -437,7 +437,7 @@ def _across_part(p: Part, req: Dict[str, Any], key: str) -> None:
         _across(p, req)
         return
     try:
-        r = transfer_spec(_table_df(str(req.get("id") or "")), req.get("question") or {}, spec)
+        r = transfer_spec(_table_df(str(req.get("id") or "")), {**(req.get("question") or {}), **(req.get("decision") or {})}, spec)
     except Exception as e:
         p.say("*%s*" % p.S["sweep_gone"].format(e=getattr(e, "detail", None) or e))
         return

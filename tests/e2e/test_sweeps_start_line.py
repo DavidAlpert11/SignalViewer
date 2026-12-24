@@ -328,3 +328,46 @@ def test_a_study_saved_before_is_on_the_first_screen(pg, tmp_path):
     _to_sweeps(pg)
     pg.locator(".ss-recent button", has_text="wing").first.click()
     pg.wait_for_function(f"{STUDY}.path.endsWith('wing.svstudy.json')")
+
+
+def _in_study(pg, tmp_path):
+    """A study with a round and its table open, and the first screen over it (File, New study)."""
+    tables = tmp_path / "tables"
+    tables.mkdir()
+    for k in "AB":
+        (tables / f"design_{k}.csv").write_text("Kp,wind,fuel\n" + "".join(f"{i},0,{abs(i - 4) + ord(k)}\n" for i in range(8)))
+    (tables / "notes.csv").write_bytes(b"")
+    from test_sweeps_strip import _open, _study
+    _study(tmp_path, 2)
+    _open(pg, tmp_path)
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="New study").click()
+    pg.wait_for_selector(".sw-welcome[data-part=new]")
+    pg.locator(".sw-open-any").click()
+    return tables
+
+
+@pytest.mark.parametrize("folder", [False, True])
+def test_several_tables_over_an_open_study(pg, tmp_path, folder):
+    """The guide's writer: with a study open only the first of them opened, and nothing was said."""
+    tables = _in_study(pg, tmp_path)
+    (tables / "notes.csv").unlink()
+    goto_folder(pg, str(tables))
+    if not folder:
+        for k in "AB":
+            pg.locator(".dialog .fs-item", has_text=f"design_{k}.csv").locator(".fs-tick").check()
+    pg.locator(".dialog-foot .fs-this-folder" if folder else ".dialog-foot .btn.primary").click()
+    pg.wait_for_function("document.querySelectorAll('.tp-chip[data-chip*=design_]').length === 2", timeout=15000)
+    if folder:
+        pg.wait_for_selector(".toast:has-text('2')")                              # what the folder was taken as, with the other way
+    pg.locator(".sw-back-to").click()
+    pg.wait_for_function(f"{STUDY}.path.endsWith('strip.svstudy.json') && {STUDY}.study?.history?.length === 2")
+
+
+def test_a_file_that_does_not_open_leaves_the_open_study(pg, tmp_path):
+    tables = _in_study(pg, tmp_path)
+    goto_folder(pg, str(tables))
+    pg.locator(".dialog .fs-row", has_text="notes.csv").click(); pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_selector(".toast")
+    pg.wait_for_timeout(1000)
+    assert pg.evaluate(f"{STUDY}.path").endswith("strip.svstudy.json")

@@ -198,15 +198,17 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None) -> Optional[
     again = [x for x in bad if (was := of[x["run_id"]].extra.get("failed_before")) and was.get("why") == _alike(x)
              and was.get("program") == stamp["program"] and was.get("command") == stamp["command"]]
     lost = [of[x["run_id"]] for x in bad]
-    good = [p for p in r.proposals if p.run_id not in {x["run_id"] for x in bad}]
-    at = _at_one_value(s, r, lost, good)
+    # what ran well: of this round, and of those before it - a round at one azimuth alone says nothing of the others by itself
+    good = [p for p in r.proposals if p.run_id not in {x["run_id"] for x in bad}] + [p for k in s.history[:-1] for p in k.proposals if p.state == "done"]
+    reason = _reason(groups[0][0])
+    at = _at_one_value(s, r, lost, good, reason)
     if at is not None:
-        at["reason"] = _reason(groups[0][0])
-    tied = {"column": at["column"], "values": [at["value"]], "n": at["n"]} if at is not None else _at_values(s, lost, good)
+        at["reason"] = reason
+    tied = {"column": at["column"], "values": [at["value"]], "n": at["n"]} if at is not None else _at_values(s, lost, good, reason)
     vary = {c for p in lost for c, v in p.values.items() if not _same(v, lost[0].values.get(c))}
-    out: Dict[str, Any] = {"round": r.round, "n": len(bad), "sent": len(r.proposals), "reason": _reason(groups[0][0]),
+    out: Dict[str, Any] = {"round": r.round, "n": len(bad), "sent": len(r.proposals), "reason": reason,
                            "reasons": [{"reason": _reason(g[0]), "n": len(g)} for g in groups[:5]], "at": at, "at_values": tied, "again": None,
-                           "outside": tied is None and len(groups) == 1 and len(bad) > 1 and bool(vary), "twice": None, "offer": len(bad) - len(again)}
+                           "outside": tied is None and len(groups) == 1 and len(bad) > 1 and bool(vary) and not _their_own(s, lost, good, reason), "twice": None, "offer": len(bad) - len(again)}
     if tied is not None:                                      # (nothing in them is left to chance: said before they are offered again)
         from svcore.sweep.conclude import said as sentence
         out["again"] = sentence("fail_again", column=tied["column"], among=tied["values"])
@@ -220,34 +222,64 @@ def _common(s: studies.Study, p: studies.Proposal) -> Dict[str, Any]:
     return {(t.rename.get(c, c) if t else c): v for c, v in p.values.items()}
 
 
-def _at_one_value(s: studies.Study, r: studies.Round, lost: List[studies.Proposal], good: List[studies.Proposal]) -> Optional[Dict[str, Any]]:
+def _varied(s: studies.Study, bad: List[Dict[str, Any]]) -> List[str]:
+    """What the runs differ in: the inputs, then the scenarios (a wind whose table is missing fails every run at it)."""
     from svcore.loop import start_names
+    return list(dict.fromkeys([*start_names(s), *(c for x in bad for c in x)]))
+
+
+def _names(reason: str, column: str) -> bool:
+    return re.search(rf"(?<![A-Za-z0-9]){re.escape(column)}(?![A-Za-z0-9])", reason, re.I) is not None
+
+
+def _the_one(found: List[Dict[str, Any]], reason: str) -> Optional[Dict[str, Any]]:
+    """Of the columns that could explain the failures: the one the program itself names, else the one with the fewest values.
+    Two that do it as well - two new values at once -: nobody knows which."""
+    found = [x for x in found if _names(reason, x["column"])] or found
+    few = min((len(x["values"]) for x in found), default=0)
+    best = [x for x in found if len(x["values"]) == few]
+    return best[0] if len(best) == 1 else None
+
+
+def _their_own(s: studies.Study, lost: List[studies.Proposal], good: List[studies.Proposal], reason: str) -> bool:
+    """The reason may be in the runs themselves - then nobody is sent to look for a licence or a full disk: the program names one
+    of their inputs, or they all share a value that never ran well."""
+    bad, ok = [_common(s, p) for p in lost], [_common(s, p) for p in good]
+    for c in _varied(s, bad):
+        v = bad[0].get(c)
+        if _names(reason, c) or v is not None and all(_same(x.get(c), v) for x in bad) and not any(_same(x.get(c), v) for x in ok):
+            return True
+    return False
+
+
+def _at_one_value(s: studies.Study, r: studies.Round, lost: List[studies.Proposal], good: List[studies.Proposal], reason: str = "") -> Optional[Dict[str, Any]]:
     if len(lost) < 2 or not good:
         return None
     bad, ok = [_common(s, p) for p in lost], [_common(s, p) for p in good]
-    for c in start_names(s):
+    found: List[Dict[str, Any]] = []
+    for c in _varied(s, bad):
         v = bad[0].get(c)
         if v is not None and all(_same(x.get(c), v) for x in bad) and not any(_same(x.get(c), v) for x in ok):
             text = without(s, c, v)
             fix = {"code": "leave_out", "args": {"column": c, "value": v}, "edits": [{"do": "values", "name": c, "values": text}],
                    "gone_on_without": r.round} if text is not None else None
-            return {"column": c, "value": v, "n": len(bad), "fix": fix}
-    return None
+            found.append({"column": c, "value": v, "n": len(bad), "fix": fix, "values": [v]})
+    one = _the_one(found, reason)
+    return None if one is None else {k: x for k, x in one.items() if k != "values"}
 
 
-def _at_values(s: studies.Study, lost: List[studies.Proposal], good: List[studies.Proposal]) -> Optional[Dict[str, Any]]:
-    """The input at some of whose values every run failed (two at least of each), while none failed at its others: the one with
-    the fewest such values. None: no input explains the failures."""
-    from svcore.loop import start_names
+def _at_values(s: studies.Study, lost: List[studies.Proposal], good: List[studies.Proposal], reason: str = "") -> Optional[Dict[str, Any]]:
+    """The input or scenario at some of whose values every run failed (two at least of each), while none failed at its others: the one with
+    the fewest such values. None: nothing of the runs explains the failures."""
     bad, ok = [_common(s, p) for p in lost], [_common(s, p) for p in good]
     found: List[Dict[str, Any]] = []
-    for c in start_names(s) if good else []:
+    for c in _varied(s, bad) if good else []:
         v = [x.get(c) for x in bad]
         each = [y for k, y in enumerate(v) if not any(_same(y, z) for z in v[:k])]
         if any(y is None or sum(_same(y, z) for z in v) < 2 or any(_same(y, x.get(c)) for x in ok) for y in each):
             continue
         found.append({"column": c, "values": sorted(each, key=lambda y: (isinstance(y, str), y)), "n": len(bad)})
-    return min(found, key=lambda x: len(x["values"]), default=None)
+    return _the_one(found, reason)
 
 
 def without(s: studies.Study, column: str, value: Any) -> Optional[str]:

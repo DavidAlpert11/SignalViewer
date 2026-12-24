@@ -1,5 +1,6 @@
 """Rule V: a round that is not whole - a scenario value nobody was sent is said, completed the best first and no star stands on
 less than was asked; failed runs are told by their reason, offered, and in a loop nobody watches tried once more."""
+import itertools
 import json
 
 import pandas as pd
@@ -167,7 +168,22 @@ def test_a_failure_everywhere_is_not_put_on_a_value(tmp_path):
     with pytest.raises(L.LauncherError):
         loop.run_round(s)
     f = whole.failures(_again(s))
-    assert f["at_values"] is None and f["again"] is None and f["outside"] and "outside them" in whole.failed_said(f)[0]
+    assert f["at_values"] is None and f["again"] is None and not f["outside"]          # (the program says it: azimuth out of range)
+
+
+def test_nobody_is_sent_outside_for_what_is_in_the_runs(tmp_path):
+    """72 of 72 failed in a round at azimuth 160 alone: compared with the rounds before it, and with the program's own words."""
+    s = _windy(tmp_path, fails=[40.0, 60.0, 90.0])
+
+    def runs(**v):
+        return [S.Proposal(table=s.tables[0].id, values={"distance": 1800, **{k: x for k, x in zip(v, y)}}) for y in itertools.product(*v.values())]
+    lost, before = runs(azimuth=[160], wind=[0, 5]), runs(azimuth=[60, 90], wind=[0, 5])
+    r = S.Round(round=2)
+    assert whole._at_one_value(s, r, lost, before, "exit 3")["value"] == 160 and whole._their_own(s, lost, [], "exit 3")
+    new = [S.Proposal(table=p.table, values={**p.values, "distance": 900}) for p in lost]          # two new values at once
+    assert whole._at_one_value(s, r, new, before, "exit 3") is None and whole._at_values(s, new, before, "exit 3") is None and whole._their_own(s, new, before, "exit 3")
+    assert whole._at_one_value(s, r, new, before, "Azimuth out of range")["column"] == "azimuth"
+    assert not whole._their_own(s, runs(azimuth=[60, 90], wind=[0, 5]), before, "no licence")
 
 
 def test_failed_twice_alike_is_not_offered_until_the_command_changes(tmp_path):
