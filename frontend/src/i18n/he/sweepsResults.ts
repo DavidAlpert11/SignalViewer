@@ -72,6 +72,7 @@ export const he: typeof en = {
   rvRunLeft: "להריץ את {n} שנשארו ({cost})", rvRunLeftSome: "להריץ עוד {n}, פרוסים על פני {rest} שנשארו ({cost})", rvLeftRuns: "{n} ריצות",
   rvNotTaken: "לא נבחר: {list}.",
   rvItsBest: "הטוב ביותר שלה ב-{set}.",
+  rvPartWhere: "{n} צירופים לא רצו בכל המצבים: הם נשפטים במקום שבו נמדדו.", rvPartWhere1: "צירוף אחד לא רץ בכל המצבים: הוא נשפט במקום שבו נמדד.",
   rvTickIt: "לסמן", rvUntickIt: "להסיר את הסימון", rvExportThem: "לייצא אותם…", rvTicked1: "אחד מסומן", rvTriedMore: ", ועוד {n} לידם", rvChosenMark: "נבחר", rvBestIs: "הטוב ביותר הוא {set}: {v}.", rvChooseIt: "לבחור בזה", rvChooseTicked: "מסומן", rvAlongWhich: "לאורך", rvAlongTip: "הקלט שלאורכו התמונה",
   rvWho_chosen: "נבחר", rvWho_best: "הטוב ביותר", rvWho_solid: "היציב", rvWho_third: "השלישי", rvWho_second: "השני", rvAssumedAt: "ההנחה", rvByTable: "כל טבלה בכל {h}", rvByTableBest: "הטוב ביותר {v}", rvByTableOf: "{k} מתוך {n} ({p}%)", rvByTableAll: "{n} צירופים",
   bpMind: "כדאי לדעת", bpHowAsk: "עם איך זה נעשה", bpNoChange: "שום דבר שנוסה לא משנה את ההחלטה.",

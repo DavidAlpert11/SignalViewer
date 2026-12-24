@@ -100,6 +100,6 @@ function Values({ study, c }: { study: Study; c: Conclusion | null }) {
 export function Lacking({ study }: { study: Study }) {
   const t = useT(), n = study.answer ? lacking(study.answer.counts) : 0;
   if (!n || partOf(study)) return null;
-  return <span className="hint sw-incomplete">{t(n === 1 ? "swIncompleteOne" : "swIncomplete", { n: n.toLocaleString() })}{" "}
+  return <span className="hint sw-incomplete">{t(study.answer!.counts.where ? (n === 1 ? "rvPartWhere1" : "rvPartWhere") : n === 1 ? "swIncompleteOne" : "swIncomplete", { n: n.toLocaleString() })}{" "}
     <button className="linklike sw-run-missing" title={t("scRunMissingHint")} onClick={() => { void runMissing(study, t, () => saveStudyDialog(t)); }}>{t("scRunMissing")}</button></span>;
 }
