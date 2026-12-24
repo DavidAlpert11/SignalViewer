@@ -130,7 +130,7 @@ export type WhatIf = ({ kind: "assumption" } & ConclusionAssumption) | ({ kind: 
 interface Dist { lo: number; hi: number; counts: number[]; of: "runs" | "sets"; n: number }
 interface WireAnswer {
   /** of the sets not complete: missing - a scenario was never sent; failed - all were, and a run gave no result */
-  counts: { sets: number; holding: number; held?: number; complete: number; combos: number; rows: number; missing?: number; failed?: number };
+  counts: { sets: number; holding: number; held?: number; complete: number; combos: number; rows: number; missing?: number; failed?: number; star?: number | null; where?: boolean };
   conditions: { label: string; column: string; met: number; dropHolds?: number; firstAt?: number | null }[];
   sets: WireCol[];
   dist?: Record<string, Dist>;
@@ -151,6 +151,9 @@ export interface SetDetail {
   why: { condition: number; column: string; broken: number; of: number; worst: number | null; noResult?: boolean;
     where: Record<string, string | number | null> | null }[];
   missingCombos: number;
+  measured?: import("./model").MeasuredAt | null; limits?: import("./model").LimitLeft[];
+  /** what it gives at each value of each working assumption (T7) */
+  assumptions?: { column: string; assumed: string | number | null; values: (string | number)[]; cells: { run: boolean; goal: number | null; holds: boolean | null }[]; said: Concluded | null }[];
   /** SC: the combinations it did not run (the first 50) */
   missingList?: Record<string, string | number | null>[];
   /** ... and those it was sent in with no result */

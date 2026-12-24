@@ -47,8 +47,12 @@
 
 - **Sweeps: all the typed combinations that are left** can be run in one press (*Run* says how much of everything typed a round is, and *Run all* with the runs and the time stands beside it), offered in Results before looking closer around the best, and a way of the next round (`study-next --left`). In *Look closer*, an input typed as a list keeps to its values unless you tick it.
 
+- **Sweeps, Results:** when the lowest is sensitive and another place is solid, both are told, with what the solid one costs. The page for the boss shows every limit with the chosen one's value and why ★ was not taken.
+- **Sweeps, ready tables where each combination was measured at one condition:** "holds" is the same on every screen, in every file, in the report and on the command line. Any combination can be chosen, the best ten (or ten of each scenario) exported as CSV or Excel, and the list kept to one scenario.
+
 ### Fixed
 
+- **Sweeps: a sentence under ★ could be about another combination** ("over the limit if payload is 120" when ★ holds there). What is said of a combination is its own, by the server.
 - **Sweeps: a recording and a round asked at the same moment** no longer say that another program runs the study, and the study stays held until the last of them has ended.
 - **Sweeps: a column keeps its file, values and limits when what it is changes.** Changing an input from *must hold in all* to an assumption dropped the file its value is written in, and the command sent the bare name.
 - **Sweeps: after choosing, Results speak of the chosen combination by its own numbers**, what would change the decision included; "holds" means the same on every screen: where it was measured. One small table shows who holds at which value of an assumption, or how each ready table does at each scenario; tables with different numbers of combinations are said. ★ is always the best and ✓ the chosen one, on every screen and on the page for the boss, which prints as one page. `study-loop` says why a round was refused before it began (it crashed).

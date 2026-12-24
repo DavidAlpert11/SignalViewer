@@ -8,6 +8,9 @@ import { aroundBest } from "./around";
 
 /** the set ranked first (-1: none is ranked - none holds, or no goal) */
 export function bestIndex(study: Study): number {
+  // ★ is the server's; the first of the ranking is not it when nothing ran in every scenario
+  const star = study.answer?.counts.star;
+  if (star !== undefined) return star ?? -1;
   const rank = setColumns(study).get("#rank")?.values;
   let best = -1;
   if (rank) for (let i = 0; i < rank.length; i++) if (Number.isFinite(rank[i]) && (best < 0 || rank[i] < rank[best])) best = i;
@@ -20,6 +23,12 @@ export function showInData(study: Study, set: number): void {
   if (scope && !scope[set]) st.restore(true);                       // an Exclude (or a Keep) of before took it off
   st.setView({ mode: "sets", pinned: set, ...(show && !show[set] ? { show: "all" } : {}) });
   goFlow("data");
+}
+
+/** *Run the 184 left* (T2): the typed combinations no round was sent for, as the next round; Run opens. */
+export function runLeft(): void {
+  editStudy((s) => setNext(aroundBest(s, false), { strategy: "left" }));
+  goFlow("next");
 }
 
 /** Run near it: a study run from the app - its next round chosen near the best; a table alone - Next runs' *Near the

@@ -25,7 +25,7 @@ REPORT = ("rpTitleAuto", "rpTitleRuns", "rpIntro", "rdSummaryHint", "rpHReq", "r
           "rpFlightOne", "rpFlightJoined", "rpFlightSpan", "rpFlightSecs", "rpFlightMins", "rpHTrajectory", "rpTitleFlights", "rpHScenarios", "rpHTracksTogether", "rpHSignalsDiffer", "rpHTrack", "rpHStates", "rpChainChecked",
           "rpChainMethod", "rpChainFidelity", "rpChainIdentify", "rpHMarked", "rpMarkedHint", "rpIntroSweeps",
           "rpIntroCombined", "rpHSweeps")
-CONCLUDE = re.compile(r'\b(cc_[a-z_]+):\s*"((?:[^"\\]|\\.)*)"')       # what a Sweeps table says (svcore/sweep/conclude.py)
+CONCLUDE = re.compile(r'\b(cc_[a-z0-9_]+):\s*"((?:[^"\\]|\\.)*)"')       # what a Sweeps table says (svcore/sweep/conclude.py)
 # ... and how the page for the boss opens, the report's [[sweep]] the same (sweepsResults.ts)
 RESULT = ("bpChose", "bpNotYet", "bpNotYetWhy", "bpNotYetNone", "bpIf", "bpThen", "bpHow", "rvNothingBeside", "bpCaption", "bpCaptionPlain")
 STAGE = re.compile(r'\b(gncStage_[a-z0-9]+):\s*"((?:[^"\\]|\\.)*)"')

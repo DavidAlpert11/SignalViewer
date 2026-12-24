@@ -15,6 +15,7 @@ import { notify, notifyError } from "../../sweeps/notify";
 import { noStar, partOf, scenarioText } from "../../sweeps/coverage";
 import { bestNumber, bestOfNew, chipKey, chipName, chipState, howText, iso, matchText, stem, valueText } from "../../sweeps/stripText";
 import { stripApi, type Chip, type Doubles, type Show, type StripAnswer } from "../../sweeps/stripApi";
+import { said } from "../../sweeps/conclusion";
 import ConvergenceChart from "./ConvergenceChart";
 import { saveStudyDialog } from "./StudyPanel";
 import MergeBox from "./MergeBox";
@@ -61,6 +62,7 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
     c.changed?.goal && t("tpDtGoal", { was: iso(c.changed.goal.was), now: iso(c.changed.goal.now) })].filter(Boolean).join("; ");
   return (
     <div className="tp-panel tp-details" data-place={place}>
+      {!!s.checked?.said.length && <p className="hint tp-checked">{t("rvCheckedRows", { list: s.checked.said.map((x) => said(t, x)).join(", ") })}</p>}
       {all.length > 6 && s.kind === "tables" && <input className="tp-search" type="search" value={find} placeholder={t("tpSearch")} aria-label={t("tpSearch")} onChange={(e) => setFind(e.target.value)} />}
       {all.length > 0 && !rows.length && <span className="hint">{t("tpNoSuch")}</span>}
       {rounds.length > 0 && <div className="tp-scroll"><table className="sw-table tp-rounds">

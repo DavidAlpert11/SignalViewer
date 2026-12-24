@@ -504,10 +504,12 @@ class TableAnswer:
     by_s: Dict[tuple, Dict[str, Any]]
 
 
-def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False) -> TableAnswer:
+def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False, alone: bool = True) -> TableAnswer:
     """partial_ok (SC: the study chose or sampled its scenarios - `next.scenarios`): a set that did not run every
     scenario is judged over the ones it ran (said: covered of combos, the missing listed); otherwise it cannot hold
-    ("not run"), as always."""
+    ("not run"), as always.
+    alone: one ready table is judged where each set was measured, as Results judges it (whole.judged_on); of several systems
+    each must have run a set in all its scenarios - one that did not is not run there."""
     spec = td.spec
     # the runs with no result after the others: their set does not hold
     df = pd.concat([td.df, td.none], ignore_index=True, sort=False) if len(td.none) else td.df
@@ -607,7 +609,8 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False)
     whole = (frame["__n"].to_numpy() >= td.mc_count) if full is not None and td.mc_count else np.ones(len(frame), bool)
     whole = whole & ~frame["__none"].to_numpy(dtype=bool)
     n_full = np.bincount(frame["__g"], weights=whole.astype(float), minlength=n_g).astype(int)
-    feasible = ((n_ok == n) & (n > 0)) if partial_ok else ((n_full == n_combo) & (n_ok == n_combo))
+    from svcore import whole as rule
+    feasible = (n_ok == n) & np.asarray(rule.judged_on(n if partial_ok else n_full, n_combo, alone and td.counting is None and mc is None, partial_ok))
     if spec.aggregate == "mean":
         score = np.bincount(frame["__g"], weights=np.nan_to_num(frame["__j"].to_numpy()), minlength=n_g) / np.maximum(n, 1)
     elif spec.aggregate in ("median", "p90", "best"):                            # SX5: as Results judges the goal
@@ -841,7 +844,7 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
     tol = {p.name: float(p.tolerance or 0) for p in s.shared}
     from svcore import scenarios
     partial_ok = scenarios.settings(s).mode != "all"
-    answers = [answer_table(td, tol, partial_ok) for td in tds]
+    answers = [answer_table(td, tol, partial_ok, len(tds) == 1) for td in tds]
     values = list(dict.fromkeys(k for a in answers for k in a.by_s))
     try:
         values.sort()
@@ -880,7 +883,9 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
             key = (norm * w).sum(axis=1) / max(w.sum(), 1e-12)
             for r, k in zip(feas, key):
                 r["score"] = round(float(k), 6)
-        order = sorted(range(len(feas)), key=lambda i: (not front[i], float(key[i])))
+        # (a ready table: those measured in every scenario first - only among them is the first one the best, C4)
+        late = [not partial_ok and len(tds) == 1 and tds[0].counting is None and r["incomplete"] for r in feas]
+        order = sorted(range(len(feas)), key=lambda i: (late[i], not front[i], float(key[i])))
         for k, i in enumerate(order):
             feas[i]["rank"] = k + 1
             feas[i]["pareto"] = bool(front[i]) if mode == "pareto" else bool(front[i])

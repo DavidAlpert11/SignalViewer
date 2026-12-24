@@ -153,7 +153,7 @@ def test_ready_tables_join_at_once_and_the_best_goes_out(pg, tmp_path):
     goto_folder(pg, str(tmp_path))
     pg.locator(".dialog .fs-row", has_text="design_B.csv").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function("document.querySelectorAll('.tp-chip').length === 2", timeout=20000)
-    assert "Computed on design_A.csv" not in _said(pg) and "Computed on design_A and design_B. 12 rows read, 0 without a result." in _said(pg)
+    assert "Computed on design_A.csv" not in _said(pg) and "Computed on design_A and design_B. 12 rows read." in _said(pg)
     _step(pg, "roles")
     _optimize(pg, "fuel", "min")
     _step(pg, "results")

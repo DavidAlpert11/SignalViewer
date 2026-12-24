@@ -2,7 +2,7 @@
    The field starts empty: the app never writes the reason. Kept with the study; one Undo. */
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
-import { choose, setSaid, type Conclusion, type SetValues } from "../../sweeps/conclusion";
+import { choose, said, setSaid, standsSaid, val, type Conclusion, type ConclusionPlace, type SetValues } from "../../sweeps/conclusion";
 import { partOf } from "../../sweeps/coverage";
 import { setsExact } from "../../sweeps/exactSets";
 import { notifyError } from "../../sweeps/notify";
@@ -10,8 +10,12 @@ import { setScreen, useScreen } from "../../sweeps/screen";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { useEscape } from "../Overlays";
 
+/** The inputs, without which of several tables it is from - that is said by the table's own name. */
+const sourceOf = (s: Study): string => s.columns.find((c) => c.why?.code === "source")?.name ?? "";
+const inputsOf = (s: Study, v: SetValues): SetValues => Object.fromEntries(Object.entries(v).filter(([k]) => k !== sourceOf(s)));
+const fromOf = (s: Study, v: SetValues): string => { const x = v[sourceOf(s)]; return x === undefined ? "" : ` \u2068${String(x).replace(/\.[a-z0-9]{2,8}$/i, "")}\u2069`; };
 const TICKS = 5;                             // more ticked than this: a list to run, not a choice
-interface Way { key: string; mark: string; values: SetValues; note?: string }
+interface Way { key: string; mark: string; values: SetValues; note?: string; /** pointed at: ticked, open, asked for */ mine?: boolean }
 
 export default function ChooseOne({ study, c, line, primary, bare }: { study: Study; c: Conclusion | null; /** the one the open line shows (gain 1) */ line?: SetValues | null; primary: boolean;
   /** opened by another button (*Edit*): no button of its own */ bare?: boolean }) {
@@ -55,20 +59,24 @@ function Box({ study, c, line, close }: { study: Study; c: Conclusion | null; li
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- by their numbers in this answer
   }, [ticks, study.answer?.sets]);
-  const by = partOf(study);
+  const by = partOf(study), goal = study.question.goal?.column ?? "";
+  const placeSaid = (p: ConclusionPlace) => [p.goal !== null ? `${goal === "#score" ? t("cc_score") : goal} ${val(p.goal)}` : "", p.stands ? standsSaid(t, p) : "", said(t, p.measured?.said)].filter(Boolean).join(" · ");
   // what was asked for by its own button, ticked, open or shown by the open line comes first: it is what one looks at
   const all: Way[] = [
-    ...(want ? [{ key: "want", mark: "", values: want }] : []),
-    ...ticked.map((values, i) => ({ key: `t${i}`, mark: "", values, note: t("rvChooseTicked") })),
-    ...(row ? [{ key: "row", mark: "", values: row, note: t("rvChooseOpen") }] : []),
-    ...(line ? [{ key: "line", mark: "", values: line, note: t("rvChooseLine") }] : []),
-    ...(c?.places ?? []).map((p) => ({ key: `p${p.n}`, mark: p.n === 1 ? "★" : String(p.n), values: p.values as SetValues })),
-    ...(by ? by.each.flatMap((x, i) => (x.best ? [{ key: `s${i}`, mark: "★", values: x.best.params as SetValues, note: Object.entries(x.at).map(([k, v]) => `${k} ${v}`).join(", ") }] : [])) : []),
+    ...(want ? [{ key: "want", mark: "", values: want, mine: true }] : []),
+    ...ticked.map((values, i) => ({ key: `t${i}`, mark: "", values, note: t("rvChooseTicked"), mine: true })),
+    ...(row ? [{ key: "row", mark: "", values: row, note: t("rvChooseOpen"), mine: true }] : []),
+    ...(line ? [{ key: "line", mark: "", values: line, note: t("rvChooseLine"), mine: true }] : []),
+    ...(c?.places ?? []).map((p) => ({ key: `p${p.n}`, mark: p.n === 1 ? "★" : String(p.n), values: p.values as SetValues, note: placeSaid(p) })),
+    // (each value that is preferred for other reasons: the answer the page shows for it, by its name)
+    ...(c?.preferred ?? []).filter((p) => p.values && p.goal !== null).map((p) => ({ key: `f:${p.column}`, mark: "", values: p.values as SetValues, note: p.place ? placeSaid(p.place) : `${goal} ${val(p.goal)}` })),
+    ...(by ? by.each.flatMap((x, i) => (x.best ? [{ key: `s${i}`, mark: "★", values: x.best.params as SetValues, note: [x.best.goal !== null ? `${goal} ${val(x.best.goal)}` : "", Object.entries(x.at).map(([k, v]) => `${k} ${v}`).join(", ")].filter(Boolean).join(" · ") }] : [])) : []),
   ];
   // each once, with the mark it has among the good places
   const id = (v: SetValues) => JSON.stringify(Object.entries(v).sort()), marks = new Map((c?.places ?? []).map((p) => [id(p.values as SetValues), p.n === 1 ? "★" : String(p.n)]));
   const seen = new Set<string>(), ways = all.filter((w) => { const k = id(w.values); if (seen.has(k)) return false; seen.add(k); return true; }).map((w) => ({ ...w, mark: w.mark || marks.get(id(w.values)) || "" }));
-  const at = ways.find((w) => w.key === key) ?? ways[0];
+  // ★ alone is taken for granted only while it is solid, or nothing else is
+  const at = ways.find((w) => w.key === key) ?? (ways[0]?.mine || (c?.best && !c.lead) ? ways[0] : undefined);
   // (what was ticked or is open is on its way: Enter must not take another one meanwhile)
   const waits = (ticks.length > 0 && ticks.length <= TICKS && !ticked.length) || (pinned !== null && !row);
   const ok = async () => {
@@ -78,7 +86,7 @@ function Box({ study, c, line, close }: { study: Study; c: Conclusion | null; li
   };
   return (
     <div className="popover cho-box" role="dialog" aria-label={t("rvChoose")} ref={box}>
-      {ways.map((w) => <label key={w.key} className="cho-way"><input type="radio" name="cho" checked={at === w} onChange={() => setKey(w.key)} /> <span>{w.mark && <b className={w.mark === "★" ? "fr-star ok" : ""}>{w.mark}</b>}<bdi>{setSaid(w.values)}</bdi>{w.note && <span className="hint"> {w.note}</span>}</span></label>)}
+      {ways.map((w) => <label key={w.key} className="cho-way"><input type="radio" name="cho" checked={at === w} onChange={() => setKey(w.key)} /> <span>{w.mark && <b className={w.mark === "★" ? "fr-star ok" : ""}>{w.mark}</b>}<bdi>{setSaid(inputsOf(study, w.values))}</bdi>{fromOf(study, w.values)}{w.note && <span className="hint"> {w.note}</span>}</span></label>)}
       <label className="cho-why"><span>{t("rvChooseWhy")}</span>
         <input ref={first} className="input" value={why} onChange={(e) => setWhy(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void ok(); }} /></label>
       <button className="btn primary cho-ok" disabled={busy || waits || !at} onClick={() => { void ok(); }}>{t("rvChooseThis")}</button>

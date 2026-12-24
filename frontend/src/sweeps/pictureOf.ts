@@ -29,7 +29,6 @@ function holdsOf(s: Study, cols: Map<string, Col>): Float32Array {
   const h = cols.get("#holds")!.values;
   return s.question.conditions.length ? h : new Float32Array(h.length).fill(-1);
 }
-const name = (n: number): string => (n === 1 ? "★" : String(n));
 
 /** `alone`: only the best (the page for the boss) */
 export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = false, along = ""): Shown | null {
@@ -86,15 +85,17 @@ export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = f
     ?? s.answer!.sets.find((x) => x.group === "param")?.name;
   const x = input ? cols.get(input) : undefined;
   if (!x) return null;
-  const drawn = grey ? [] : c.picture?.lines[x.name] ?? []        /* it may be chance: no line to follow */, pts = (p: LinePoint[]) => p.map((q) => ({ x: q.x, y: q.run ? q.goal : null }));
-  const drop = mine ? new Set(c.places.filter((p) => p.n !== 1 && p.set === mine.set).map((p) => p.n)) : new Set<number>();
-  // sent, the page is about the chosen one: its line, the star a mark beside it
-  const lines: Line[] = drawn.filter((l) => !drop.has(l.n) && (alone ? l.n === 1 && !mine : view.k === "main" || l.n === 1)).map((l) => ({ star: l.n === 1, plain: open, ...(alone ? {} : { label: name(l.n) }), pts: pts(l.points) }));
-  const own = mine && !grey ? c.picture?.chosen?.[x.name] : null;
-  if (own) lines.push({ star: false, check: true, ...(alone ? {} : { label: "✓" }), pts: pts(own) });
-  const setAt = (i: number) => x.values[i];
-  const marks: Mark[] = places.filter((p) => (view.k === "main" && !alone) || p.n === 1).map((p) => (p.n === 1 ? star(setAt(p.set), y.values[p.set]) : { kind: "num", n: String(p.n), x: setAt(p.set), y: y.values[p.set], text: val(y.values[p.set]) }));
-  if (mine && Number.isFinite(y.values[mine.set])) marks.push(check(setAt(mine.set), y.values[mine.set]));
+  // title, lines and marks of this input come whole from the server: one object, so that they cannot disagree
+  const own = c.picture?.inputs?.[x.name], pts = (p: LinePoint[]) => p.map((q) => ({ x: q.x, y: q.run ? q.goal : null }));
+  const seen = (own?.lines ?? []).filter((l) => (alone ? l.chosen || l.star : view.k === "main" || l.star || l.chosen));
+  // it may be chance: no line to follow. Sent, the page is about the chosen one: its line, the star a mark beside it
+  const lines: Line[] = grey ? [] : seen.filter((l) => !alone || l.chosen || !mine).map((l) => ({ star: l.star, check: l.chosen && !l.star, plain: open && !l.chosen, ...(alone ? {} : { label: l.star ? "★" : l.chosen ? "✓" : String(l.n) }), pts: pts(l.points) }));
+  // (the chosen one that is one of the places keeps its number in the server's sentences: on the page it is ✓)
+  const mineN = own?.lines.find((l) => l.chosen)?.n;
+  const setAt = (i: number) => x.values[i], front = (l: { star: boolean; chosen: boolean }) => (l.star ? 0 : l.chosen ? 1 : 2);
+  const marks: Mark[] = own ? [...seen].sort((p, q) => front(p) - front(q)).filter((l) => l.goal !== null).map((l): Mark => (l.star ? star(l.x, l.goal!) : l.chosen ? check(l.x, l.goal!) : { kind: "num", n: String(l.n), x: l.x, y: l.goal!, text: val(l.goal!) }))
+    : [...places.filter((p) => (view.k === "main" && !alone) || p.n === 1).map((p): Mark => (p.n === 1 ? star(setAt(p.set), y.values[p.set]) : { kind: "num", n: String(p.n), x: setAt(p.set), y: y.values[p.set], text: val(y.values[p.set]) })),
+      ...(mine && Number.isFinite(y.values[mine.set]) ? [check(setAt(mine.set), y.values[mine.set])] : [])];
   if (view.k === "prefer" && view.p.set !== mine?.set && view.p.set !== undefined && view.p.goal !== null && view.p.set !== best?.set) marks.push(star(setAt(view.p.set), view.p.goal, true));
   if (none && c.closest) marks.push(star(setAt(c.closest.set), y.values[c.closest.set]));
   // a value that was asked and has no result at all: "did not come back", not a gap nobody sees
@@ -105,20 +106,23 @@ export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = f
   const title = view.k === "prefer" ? t("rvTitlePrefer", { goal: label, c: x.name })
     : c.state === "luck" ? t("rvTitleLuck", { c: x.name, goal: label }) : none && limits.length ? t(limits[0].op.startsWith("<") ? "rvTitleNone" : "rvTitleNoneOver")
     : c.state === "missing" && lost.length ? t("rvTitleLost", { c: x.name, list: lost.map((v) => labelOf(x, v)).join(", ") })
-    : mine && c.picture?.chosen_title && x.name === c.picture.chosen_input ? said(t, c.picture.chosen_title)
-    : c.picture?.title.length && x.name === c.picture.input && !mine ? c.picture.title.map((q) => said(t, q)).join("; ") : t("rvTitlePlain", { goal: label, c: x.name });
+    : own?.title.length ? (mine ? own.title.filter((q) => q.args.n === mineN).map((q) => ({ ...q, args: { ...q.args, n: "chosen" } })) : own.title.filter((q) => q.args.n === "*" || q.args.n === (c.lead?.solid.n ?? 2))).map((q) => said(t, q)).join("; ") || t("rvTitlePlain", { goal: label, c: x.name }) : t("rvTitlePlain", { goal: label, c: x.name });
   return { title, note: x.values.length > EACH_DOT ? t("rvDense") : "", picture, along: x.name, ...(lines.some((l) => l.pts.filter((q) => q.y !== null).length > 1) ? { input: x.name } : {}) };
 }
 
 /** Each combination ran in one scenario only (T3.8): the runs, a colour for each scenario. */
-export function runsPicture(t: TFn, s: Study, runs: Map<string, Col>): (Shown & { key: string[]; of: string }) | null {
+export function runsPicture(t: TFn, s: Study, runs: Map<string, Col>, kept?: string | null, chosen = -1): (Shown & { key: string[]; of: string }) | null {
   const m = s.answer?.missed, goal = m?.goal, y = goal ? runs.get(goal) : undefined, by = m?.holds.find((h) => runs.has(h)), k = by ? runs.get(by)! : undefined;
   const x = m?.params.map((p) => runs.get(p)).find((c) => c?.kind === "num" && new Set(c.values).size > 1);
   if (!y || !k || !x || !goal) return null;
+  const limits = s.question.conditions.length > 0, ok = runs.get("#holds")?.values, only = (i: number) => kept === null || kept === undefined || labelOf(k, k.values[i]) === kept;
+  const mine = chosen < 0 ? -1 : Array.from(runs.get("#set")?.values ?? []).indexOf(chosen);
   const vals = k.kind === "cat" ? (k.labels ?? []).map((_, i) => i) : [...new Set(k.values)].filter(Number.isFinite).sort((a, b) => a - b), at = new Map(vals.map((v, i) => [v, i]));
-  return { title: t("rvTitleScenario", { goal, c: x.name, h: by! }), note: "", key: vals.map((v) => labelOf(k, v)), of: by!,
-    picture: { kind: "xy", x: x.name, y: goal, ticks: xTicks(few(x.values), (v) => labelOf(x, v)), dots: { x: x.values, y: y.values, ok: new Float32Array(y.values.length).fill(-1), colour: Float32Array.from(k.values, (v) => at.get(v) ?? -1),
-      id: runs.get("#set")?.values }, lines: [], marks: [], limits: limitsOf(s, goal), lost: [] } };
+  return { title: limits ? t("rvTitlePlain", { goal, c: x.name }) : t("rvTitleScenario", { goal, c: x.name, h: by! }), note: "", key: limits ? [] : vals.map((v) => labelOf(k, v)), of: by!,
+    picture: { kind: "xy", x: x.name, y: goal, ticks: xTicks(few(x.values), (v) => labelOf(x, v)), dots: { x: x.values, y: kept ? Float32Array.from(y.values, (v, i) => (only(i) ? v : Number.NaN)) : y.values, ok: limits && ok ? ok : new Float32Array(y.values.length).fill(-1),
+      // (with a limit: green within it, grey over it, as every picture; which scenario - by the choice in its title)
+      ...(limits ? {} : { colour: Float32Array.from(k.values, (v) => at.get(v) ?? -1) }),
+      id: runs.get("#set")?.values }, lines: [], marks: mine < 0 || !only(mine) ? [] : [{ kind: "check", x: x.values[mine], y: y.values[mine], text: val(y.values[mine]) }], limits: limitsOf(s, goal), lost: [] } };
 }
 
 /** The values there are while they are few; else the ends (the ticks are then round numbers). */

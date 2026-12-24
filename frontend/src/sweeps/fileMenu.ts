@@ -153,7 +153,7 @@ export async function saveStudy(t: TFn) {
   // C10: one Save - the study file when the study needs one (C5 `fileKind`); one table with a guessed Set up
   // (*I have results*) stays the table's own .svsweep; a study opened from its file is saved there
   const asStudy = !st.studies.length || !!cp.path?.toLowerCase().endsWith(STUDY_FILE_EXT) || fileKind(cp.study, st.studies.length) === "svstudy";
-  if (cp.open && asStudy) { await saveStudyDialog(t); return; }
+  if (cp.open && asStudy) { await saveStudyDialog(t, false, true); return; }
   const study = st.studies[st.active], doc = st.saved();
   if (!study || !doc) return;
   if (!doc.path && !doc.tables?.length) { notify(t("swCannotSaveRows"), "error"); return; }

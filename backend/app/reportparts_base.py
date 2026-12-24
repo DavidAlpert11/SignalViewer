@@ -117,6 +117,7 @@ S: Dict[str, Dict[str, Any]] = {
         "sweep_across_key": "[[sweep across {k}]]: no such part - {known}.",
         "sweep_no_sets": "No parameter set to show.",
         "sv_hold": "**{h} of {n} parameter sets hold** every limit in all {c} combinations.",
+        "sv_hold_w": "**{h} of {n} parameter sets hold** every limit where they were measured, {k} of them in all {c} combinations.",
         "sv_hold1": "**1 of {n} parameter sets holds** every limit in all {c} combinations.",
         "sv_nolimits": "**{h} of {n} parameter sets** ran in all {c} combinations (no limit is set).",
         # SF-1 (C4): with no scenario there is no "in all combinations" and no worst case
@@ -582,6 +583,7 @@ S: Dict[str, Dict[str, Any]] = {
         "sweep_across_key": "[[sweep across {k}]]: אין חלק כזה - {known}.",
         "sweep_no_sets": "אין סט פרמטרים להציג.",
         "sv_hold": "**{h} מתוך {n} הצירופים עומדים** בכל הגבולות, בכל {c} המצבים.",
+        "sv_hold_w": "**{h} מתוך {n} הצירופים עומדים** בכל הגבולות היכן שנמדדו, {k} מהם בכל {c} המצבים.",
         "sv_hold1": "**צירוף אחד מתוך {n} עומד** בכל הגבולות, בכל {c} המצבים.",
         "sv_nolimits": "**{h} מתוך {n} צירופים** רצו בכל {c} המצבים (לא הוגדר גבול).",
         "sv_hold_f": "**{h} מתוך {n} הצירופים עומדים** בכל הגבולות.", "sv_hold1_f": "**צירוף אחד מתוך {n} עומד** בכל הגבולות.",

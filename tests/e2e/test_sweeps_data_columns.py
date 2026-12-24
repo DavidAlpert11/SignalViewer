@@ -261,7 +261,7 @@ def test_show_holds_and_the_ticked_ones_run_again(pg):
     pg.wait_for_function(f"document.querySelector('.sw-plotbar .sw-count').innerText !== {shown_all!r}")
     sel.select_option("holds")
     _step(pg, "results")
-    pg.locator(".sw-sets-table tbody tr").first.locator("input[aria-label='Run this combination again']").check()
+    pg.locator(".sw-sets-table tbody tr").first.locator("input[type=checkbox]").check()
     line = pg.locator(".sw-ticked")
     assert "1 ticked" in line.inner_text() and line.locator(".sw-export-ticked").count() == 1
     assert line.locator(".sw-run-ticked").count() == 0                             # T3.8: a ready table has no button that runs
@@ -303,7 +303,7 @@ def test_split_by_a_condition_and_the_best_set_per_value(pg):
     # a set chosen for this value: in the re-run list with it
     pg.locator(".fr-back").click()
     _ranking(pg)
-    pg.locator(".sw-sets-table tbody tr").first.locator("input[aria-label='Run this combination again']").check()
+    pg.locator(".sw-sets-table tbody tr").first.locator("input[type=checkbox]").check()
     pg.wait_for_selector(".sw-ticked:has-text('1 ticked')")
     _panel(pg, "scenario_payload_kg by itself")
     if not pg.locator(".sw-split-table").count():

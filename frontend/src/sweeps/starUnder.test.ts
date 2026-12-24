@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { starUnder, type Conclusion } from "./conclusion";
+import { translate, type TFn } from "../i18n";
+
+const t: TFn = (k, v) => translate("en", k, v);
+const place = (n: number) => ({ n, set: n }) as never;
+const at = (value: number, star: boolean, second: boolean) => ({ value, chosen: null, places: [{ run: true, goal: 15, holds: star }, { run: true, goal: 37, holds: second }] });
+const of = (values: unknown[], each: unknown[]) => ({ places: [place(1), place(2)], assumptions: [{ column: "payload", assumed: 100, hurts: 120, damage: [1, 20], values, each }] }) as unknown as Conclusion;
+const worse = { code: "assume_worse", args: { column: "payload", value: 120, goal: "miss", then: 15, n: "*" }, text: "" };
+const breaks2 = { code: "assume_breaks", args: { column: "payload", value: 120, goal: "miss", then: 37, n: 2 }, text: "" };
+
+describe("what is said under the star (W7)", () => {
+  it("another place that breaks there says nothing of the star", () => {
+    const text = starUnder(t, of([at(80, true, true), at(120, true, false)], [worse, breaks2]));
+    expect(text).not.toContain("Over the limit");
+    expect(text.replace(/[\u2066-\u2069]/g, "")).toBe("If payload is 120, ★ gives miss 15, still within the limits.");
+  });
+  it("the star's own break is said, also at a value that hurts others less", () => {
+    expect(starUnder(t, of([at(80, false, true), at(120, true, false)], [worse, breaks2])).replace(/[\u2066-\u2069]/g, "")).toBe("Over the limit if payload is 80.");
+  });
+});

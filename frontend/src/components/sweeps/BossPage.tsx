@@ -14,7 +14,7 @@ import { notifyError } from "../../sweeps/notify";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { putInReport } from "../../sweeps/reportPart";
 import { bossFacts, bossHtml, bossMarkdown, bossParts, pngOf, type BossFacts } from "../../sweeps/bossParts";
-import { useStudyPanel } from "../../sweeps/studyStore";
+import { studyFileName, useStudyPanel } from "../../sweeps/studyStore";
 import { openMenu, useEscape } from "../Overlays";
 
 const PRINT = "<script>window.addEventListener('message',function(e){if(e.data==='sv-print'){window.print()}})</script>";
@@ -34,7 +34,7 @@ export default function BossPage({ study, onClose }: { study: Study; onClose: ()
   // read once: the page is of the answer that was on screen when it was asked for
   useEffect(() => { bossFacts(study).then(setFacts).catch((e) => { notifyError(e); onClose(); }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const ready = !!facts && (!!c || (!busy && !!error) || !study.question.goal);
-  const parts = useMemo(() => (ready && facts ? bossParts(t, lang, study, c, facts, { name, mine, file, how }) : null), [ready, facts, t, lang, study, c, name, mine, file, how]);
+  const parts = useMemo(() => (ready && facts ? bossParts(t, lang, study, c, facts, { name, mine, file, how, path: file ? studyFileName() : undefined }) : null), [ready, facts, t, lang, study, c, name, mine, file, how]);
   const made = useMemo(() => (parts ? bossHtml(parts, lang, t("bpHow")) : ""), [parts, lang, t]);
   // the page on screen is drawn again when the typing rests, not at every key
   const [html, setHtml] = useState("");

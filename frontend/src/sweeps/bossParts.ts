@@ -29,6 +29,8 @@ interface Section { title: string; text: string[]; warn?: boolean }
 export interface BossParts {
   by: string; question: string; title: string; decided: boolean; lead: string; mine: string;
   number: { text: string; what: string; allowed: string; ok: boolean | null } | null;
+  /** every other limit with this one's own value and how far it is (R9) */
+  limits: { text: string; near: boolean }[];
   sections: Section[];
   svg: ((d: Omit<Draw, "ink" | "words">) => string) | null; caption: string;
   /** a row per scenario, where no combination ran in every one (C4) */
@@ -54,11 +56,12 @@ export function bossQuestion(t: TFn, study: Study): string {
 
 const same = (a: SetValues, b: SetValues): boolean => Object.keys(b).every((k) => a[k] === b[k]);
 
-export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion | null, f: BossFacts, o: { name: string; mine: string; file: StudyFile | null; how: boolean; when?: Date }): BossParts {
+export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion | null, f: BossFacts, o: { name: string; mine: string; file: StudyFile | null; how: boolean; /** the study file's name */ path?: string; when?: Date }): BossParts {
   const a = study.answer!, part = partOf(study), on = f.strip.computed_on, goal = study.question.goal?.column ?? "", label = goal === "#score" ? t("cc_score") : goal;
   const d = c?.chosen ?? null, best = c?.best ?? null, n = (v: number) => v.toLocaleString(lang === "he" ? "he-IL" : "en-US"), limits = a.conditions.map((x) => `\u2066${x.label}\u2069`).join(", ");
   const from = d?.now ? tableOf(study, d.now.set) : best ? tableOf(study, best.set) : "", of = (v: SetValues) => setSaid(v) + (from ? ` (\u2068${from}\u2069)` : "");
   const at = d ? d.now : null, set = (d?.set ?? best?.values ?? null) as SetValues | null, value = d ? at?.goal ?? d.goal : best?.goal ?? null, holds = d ? at?.holds ?? null : c?.places[0]?.holds ?? null;
+  const its = d ? d.now : c?.places[0] ?? null, col = study.question.goal?.column;
   const k = set && c ? c.places.findIndex((p) => same(p.values as SetValues, set)) : -1;
   // (rows read are no reason to trust anything: said of runs that were sent)
   const back = on.sent === undefined ? "" : (on.back ?? 0) === on.sent ? t("bpBack", { n: n(on.sent) }) : t("bpBackSome", { n: n(on.back ?? 0), of: n(on.sent) });
@@ -66,7 +69,7 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
   // what would change it: each assumption's values where the chosen one breaks a limit, and who holds there
   const change: string[] = [];
   // (of the chosen one the server says it whole: what breaks it, or that all beside it was run and holds)
-  if (d?.changes?.state) change.push(...d.changes.said.map((x) => said(t, x)));
+  if (d?.changes?.state) change.push(...d.changes.said.map((x) => (x.code === "change_no_steps" ? t("bpNoSteps") : said(t, x))));
   else if (c && k >= 0) for (const x of c.assumptions) for (const v of x.values) {
     const p = v.places[k];
     if (!p?.run || p.holds !== false) continue;
@@ -86,13 +89,14 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
   const values = a.sets.filter((x) => x.group === "param" && x.name !== src).map((x) => { const u = x.kind === "cat" ? x.labels ?? [] : [...new Set(cols.get(x.name)!.values)].filter(Number.isFinite).sort((q, w) => q - w).map(val); return `\u2066${x.name}: ${u.length > 8 ? `${u[0]} … ${u[u.length - 1]} (${u.length})` : u.join(", ")}\u2069`; });
   const hold = activeColumns(study, "hold");
   return {
-    by: [study.studyTable ? o.file?.name || stem(study.name) : stem(study.name), (o.when ?? new Date()).toLocaleDateString(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "long", year: "numeric" }), o.name.trim() || t("bpBy")].map((x) => `\u2068${x}\u2069`).join(" · "),
+    by: [study.studyTable ? o.file?.name || o.path || stem(study.name) : stem(study.name), (o.when ?? new Date()).toLocaleDateString(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "long", year: "numeric" }), o.name.trim() || t("bpBy")].map((x) => `\u2068${x}\u2069`).join(" · "),
     question: bossQuestion(t, study), decided: !!d, mine: o.mine.trim(),
     title: d ? t("bpChose", { set: of(d.set as SetValues) }) : t("bpNotYet"),
     lead: d ? d.why : part ? missedText(t, study) : best ? t("bpNotYetWhy", { set: of(best.values as SetValues) }) : t(a.conditions.length ? "bpNotYetNone" : "sfNoGoalYet"),
-    number: value !== null && value !== undefined && goal && !part ? { text: val(value), what: c ? judgedOn(t, c, label) : `\u2068${label}\u2069`, allowed: limits ? t("bpAllowed", { list: a.conditions.map((x, i) => limitSaid(t, study.question.conditions[i], x.label, study.question.conditions[i]?.column === goal)).join(", ") }) : "", ok: holds } : null,
+    number: value !== null && value !== undefined && goal && (d || !part) ? { text: val(value), what: its?.measured?.said ? `\u2068${label}\u2069. ${said(t, its.measured.said)}` : c ? judgedOn(t, c, label) : `\u2068${label}\u2069`, allowed: limits ? t("bpAllowed", { list: a.conditions.map((x, i) => limitSaid(t, study.question.conditions[i], x.label, study.question.conditions[i]?.column === goal)).join(", ") }) : "", ok: holds } : null,
+    limits: (its?.limits ?? []).filter((x) => x.said && (x.near || x.column !== col)).map((x) => ({ text: said(t, x.said), near: x.near })),
     sections: [
-      { title: t("bpTrust"), text: [back, tried.charAt(0).toUpperCase() + tried.slice(1), d ? said(t, at?.said) : said(t, c?.places[0]?.said), ...(d && at?.is !== 1 ? [] : c?.said ?? []).map((x) => said(t, x))].filter(Boolean) },
+      { title: t("bpTrust"), text: [back, tried.charAt(0).toUpperCase() + tried.slice(1), d ? said(t, at?.said) : said(t, c?.places[0]?.said), ...(d && at?.is !== 1 ? [] : c?.said ?? []).map((x) => said(t, x)), said(t, d?.why_not?.said)].filter(Boolean) },
       { title: t("bpMind"), text: (c?.facts ?? []).filter((x) => x.code.startsWith("unequal")).map((x) => said(t, x)) },
       { title: t("bpChange"), warn: breaks, text: change.length ? change : c?.assumptions.length ? [t("bpNothingChanges")] : [] },
       { title: t("bpNext"), text: next },
@@ -119,6 +123,7 @@ h1{font-size:24px;line-height:1.25;font-weight:600;color:#0f1822;margin:10px 0 0
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:20px}.three section{border-top:2px solid #c3ccd6;padding-top:10px}.three .warn{border-color:#855d00}.three p{margin:4px 0}
 figure{margin:22px 0 0;direction:ltr}figure svg{display:block;width:100%;height:auto}figcaption{color:#5a6979;margin-top:4px}
 details{margin-top:14px}summary{cursor:pointer;color:#0f1822}details p{margin:6px 0}
+.lim{margin:0 0 6px;padding:0;list-style:none}.lim .near{color:#855d00;font-weight:600}
 .small{margin-top:18px}.small table{width:auto;margin:4px 0 0}.small td,.small th{padding-inline-end:36px}.small tbody th{color:#0f1822;font-weight:400}.small small{color:#5a6979;margin-inline-start:6px;white-space:nowrap}.small .bad{color:#a3271f;font-weight:600}
 table{border-collapse:collapse;margin:10px 0;width:100%}th,td{text-align:start;padding:5px 10px 5px 0;border-bottom:1px solid #dde3ea}th{color:#5a6979;font-weight:500}td{font-variant-numeric:tabular-nums}
 @media(max-width:700px){main{padding:20px}.three{grid-template-columns:1fr}}@page{size:A4;margin:12mm 14mm}@media print{html{background:#fff}body{font-size:12px}main{border:0;padding:0;width:auto;min-height:0}h1{font-size:21px}.num{margin:12px 0}.num b{font-size:40px}.three{margin-top:12px;gap:20px}figure{margin-top:14px;break-inside:avoid}figure svg{max-height:80mm}.small{margin-top:12px}tr{break-inside:avoid}}`;
@@ -131,7 +136,7 @@ export function bossHtml(p: BossParts, lang: "en" | "he", how: string): string {
   return `<!doctype html><html lang="${lang}" dir="${he ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(p.title.replace(/[\u2066-\u2069]/g, ""))}</title><style>${CSS}</style></head><body><main>
 <p class="by">${esc(p.by)}</p><h1${p.decided ? "" : ' class="not"'}>${esc(p.title)}</h1>${p.lead ? `<p class="lead">${esc(p.lead)}</p>` : ""}${p.mine ? `<p class="mine">${esc(p.mine)}</p>` : ""}
 ${p.number ? `<div class="num"><b class="${p.number.ok === true ? "ok" : p.number.ok === false ? "bad" : ""}"><bdi>${esc(p.number.text)}</bdi></b><span>${esc(p.number.what)}${p.number.allowed ? `<br>${esc(p.number.allowed)}` : ""}</span></div>` : ""}
-${p.each ? grid(p.each) : ""}${p.sections.length ? `<div class="three" style="grid-template-columns:repeat(${p.sections.length},1fr)">${p.sections.map(sec).join("")}</div>` : ""}
+${p.limits.length ? `<ul class="lim">${p.limits.map((x) => `<li${x.near ? ' class="near"' : ""}>${esc(x.text)}</li>`).join("")}</ul>` : ""}${p.each ? grid(p.each) : ""}${p.sections.length ? `<div class="three" style="grid-template-columns:repeat(${p.sections.length},1fr)">${p.sections.map(sec).join("")}</div>` : ""}
 ${p.small ? smallHtml(p.small) : ""}
 ${p.svg ? `<figure>${p.svg({ w: 788, h: 300 })}<figcaption dir="${he ? "rtl" : "ltr"}">${esc(p.caption)}</figcaption></figure>` : ""}
 ${p.how ? `<details open><summary>${esc(how)}</summary><p>${esc(p.question)}</p>${p.how.text.map((x) => `<p>${esc(x)}</p>`).join("")}${p.how.first ? `<h2>${esc(p.how.first.title)}</h2>${grid(p.how.first)}` : ""}</details>` : ""}
@@ -142,7 +147,7 @@ const cell = (v: string): string => v.replace(/\|/g, "\\|").replace(/\n/g, " ");
 const mdGrid = (g: Grid): string => [g.head, g.head.map(() => "---"), ...g.rows].map((r) => `| ${r.map(cell).join(" | ")} |`).join("\n");
 /** The same as the report's text, for PDF and Word; `png`: the picture. */
 export function bossMarkdown(p: BossParts, png: string, how: string): string {
-  return [`# ${p.title}`, p.by, p.lead, p.mine, p.number ? `**${p.number.text}** ${p.number.what}${p.number.allowed ? ` ${p.number.allowed}` : ""}` : "", p.each ? mdGrid(p.each) : "",
+  return [`# ${p.title}`, p.by, p.lead, p.mine, p.number ? `**${p.number.text}** ${p.number.what}${p.number.allowed ? ` ${p.number.allowed}` : ""}` : "", p.limits.map((x) => (x.near ? `**${x.text}**` : x.text)).join(" "), p.each ? mdGrid(p.each) : "",
     // the sections side by side, as on the page: one table of one row, so that it stays one page
     p.sections.length ? mdGrid({ head: p.sections.map((s) => s.title), rows: [p.sections.map((s) => s.text.join(" "))] }) : "",
     p.small ? `**${p.small.title}**` : "", p.small ? mdGrid({ head: [p.small.corner, ...p.small.head.map((h) => [h.text, h.note && `(${h.note})`].filter(Boolean).join(" "))], rows: p.small.rows.map((r) => [[r.mark, r.name].filter(Boolean).join(" "), ...r.cells.map((q) => [q.ok === false ? `**${q.text}**` : q.text, q.note].filter(Boolean).join(" · "))]) }) : "", png ? `![${p.caption}](${png})` : "", png ? p.caption : "", ...(p.how ? [`## ${how}`, p.question, ...p.how.text, p.how.first ? `### ${p.how.first.title}` : "", p.how.first ? mdGrid(p.how.first) : ""] : [])].filter(Boolean).join("\n\n");

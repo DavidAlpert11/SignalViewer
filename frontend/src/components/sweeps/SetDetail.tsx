@@ -16,6 +16,8 @@ import { pickPath } from "../../store";
 import { openRecordings } from "../../folderSummary";
 import { nameOf } from "../../sweeps/record";
 import { said } from "../../sweeps/conclusion";
+import { rowTable } from "../../sweeps/smallTable";
+import SmallTable from "./SmallTable";
 import { goFlow } from "../../sweeps/goFlow";
 import { setScreen } from "../../sweeps/screen";
 import { Example } from "./Example";
@@ -65,19 +67,21 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
       {err && <p className="sw-error">{err}</p>}
       {d && (
         <div className="sw-detail-body">
-          <dl className="sw-params">{Object.entries(d.params).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v === null ? "–" : String(v)}</dd></div>)}</dl>
-          {d.missingCombos > 0 && <div className="sw-warn sw-set-missing" data-missing={d.missingCombos}>
+          <dl className="sw-params">{Object.entries(d.params).map(([k, v]) => { const src = study.columns.some((x) => x.name === k && x.why?.code === "source"); return <div key={k}><dt>{src ? t("tpDtTable") : k}</dt><dd>{v === null ? "–" : src ? String(v).replace(/\.[a-z0-9]{2,8}$/i, "") : String(v)}</dd></div>; })}</dl>
+          {d.missingCombos > 0 && !d.measured?.said && <div className="sw-warn sw-set-missing" data-missing={d.missingCombos}>
             <p>{t("swMissingCombos", { n: d.missingCombos })}</p>
             {!!d.missingList?.length && <p className="hint">{t("scMissingList", { list: d.missingList.map((m) => Object.entries(m).map(([k, v]) => `${k}=${v ?? "–"}`).join(", ")).join(" · ")
               + (d.missingList.length < d.missingCombos ? " …" : "") })}</p>}
-            <button className="btn outline sm sw-run-missing-one" title={t("scRunMissingHint")}
-              onClick={() => { void runMissing(study, t, () => saveStudyDialog(t), { index: set, params: d.params }); }}>{t("scRunMissing")}</button>
+            {!ready && <button className="btn outline sm sw-run-missing-one" title={t("scRunMissingHint")}
+              onClick={() => { void runMissing(study, t, () => saveStudyDialog(t), { index: set, params: d.params }); }}>{t("scRunMissing")}</button>}
           </div>}
           {!!d.failedCombos && <div className="sw-warn sw-set-failed" data-failed={d.failedCombos}>
             <p>{t("swFailedCombos", { n: d.failedCombos, list: (d.failedList ?? []).map((m) => Object.entries(m).map(([k, v]) => `${k}=${v ?? "–"}`).join(", ")).join(" · ") })}</p>
             {runsFromApp() && <button className="btn outline sm sw-run-again-one" title={t("swRunAgainHint")}
               onClick={() => { void runMissing(study, t, () => saveStudyDialog(t), { index: set, params: d.params }, true); }}>{t("swRunAgain")}</button>}
           </div>}
+          {[d.measured?.said, ...(d.limits ?? []).filter((x) => x.near).map((x) => x.said)].map((x, i) => x && <p key={i} className="hint">{said(t, x)}</p>)}
+          {(d.assumptions ?? []).map((x) => <div key={x.column} className="sw-assume" data-assume={x.column}><SmallTable title={false} table={rowTable(t, x, study.question.goal?.column ?? "")} />{x.said && <p className="hint">{said(t, x.said)}</p>}</div>)}
           {d.stands_said && <p className="hint sw-stands">{said(t, d.stands_said)}</p>}
           {margins.length > 0 && (
             <div className="sw-best-margins" title={t(noScenario(study) ? "swBestMarginsHintFlat" : "swBestMarginsHint")}><span className="hint">{t("swBestMargins")}</span>
@@ -116,10 +120,10 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
             : !rec && !ready && <p className="hint">{t("swNoRecordings")}</p>}
           {rec && d.notFound && d.notFound.length > 0 && <p className="sw-warn">{t("swRecNotFound", { folder: `\u2066${rec.folder}\u2069`, names: `\u2066${d.notFound.join(", ")}\u2069` })}</p>}
           {recErr && <p className="sw-error">{recErr}</p>}
-          {(rec || d.recordings.length === 0) && <RecordingsFinder place={rec} closed={ready} />}
+          {(rec || (d.recordings.length === 0 && (!ready || study.columns.some((x) => ["id", "recording"].includes(x.role))))) && <RecordingsFinder place={rec} closed={ready} />}
           {normStep(study.view.step) === "results" && <button className="btn outline sw-show-in-data" onClick={() => showInData(study, set)}>{t("sfShowInData")}</button>}
           <button className={"btn outline"} onClick={() => useSweeps.getState().toggleRerun(set)}>
-            {inRerun ? t("swRemoveFromRerun") : t("swAddToRerun")}
+            {ready ? t(inRerun ? "rvUntickIt" : "rvTickIt") : inRerun ? t("swRemoveFromRerun") : t("swAddToRerun")}
           </button>
         </div>
       )}

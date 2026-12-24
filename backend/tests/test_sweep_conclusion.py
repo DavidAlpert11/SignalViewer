@@ -360,7 +360,7 @@ def test_ready_tables_measured_at_one_wind_each():
     a = sweep.answer(p, q)
     ok = df.miss <= 12
     # holds = where it was measured: the count under the limit, on top and per set are one number
-    assert a["conditions"][0]["met"] == a["counts"]["held"] == int(ok.sum()) == int((a["data"]["#held"] == 1).sum()) and a["counts"]["holding"] == 0
+    assert a["conditions"][0]["met"] == a["counts"]["held"] == int(ok.sum()) == int((a["data"]["#holds"] == 1).sum()) == a["counts"]["holding"]
     c = conclusion(p, a, q)
     t = c["by_table"]
     assert t["columns"] == ["wind"] and t["values"] == [{"wind": 0}, {"wind": 5}] and [x["table"] for x in t["rows"]] == ["design_A", "design_B", "design_C"]
@@ -428,3 +428,91 @@ def test_look_closer_is_around_the_best_and_around_the_chosen(tmp_path):
     studies.save(s)
     c = web.post("/api/sweep/conclusion", json={"id": t["id"], "question": q}).json()
     assert [(x["how"], x["runs"], x["error"]) for x in c["next"]] == [("around", 0, "all_unticked")]
+
+
+# ------------------------------------------------------------------ people test, round 3
+
+def test_a_sentence_that_names_a_combination_agrees_with_its_own_row():
+    """T1: under the star stood "over the limit if payload is 120" - it was the second place's. Every sentence, everywhere."""
+    codes = set()
+    for seed in range(25):
+        r = np.random.default_rng(seed)
+        df = program() if seed == 0 else program().assign(miss=lambda d: d.miss + r.normal(0, 3, len(d)) + (d.payload == 80) * r.random() * 12)
+        pick = df.sample(1, random_state=seed).iloc[0]
+        c = conclusion(*ask(df, (("miss", "<=", 30),), assume=["payload"], assumed={"payload": 100}, prefer={"gain": 1},
+                            chosen=MINE if seed == 0 else {"set": {k: pick[k] for k in ("azimuth", "distance", "gain")}}))
+        rows = {x["n"]: dict(zip(c["table"]["values"], x["cells"])) for x in c["table"]["rows"]}
+        name = {"*": 1, **{n: n for n in rows}}
+        if c["chosen"]["now"]["is"]:
+            name["chosen"] = c["chosen"]["now"]["is"]
+        shown = [*c["places"], c["chosen"]["now"]]
+        every = [*(s for x in shown for s in x["assume"]), *c["assumptions"][0]["each"], c["assumptions"][0]["said"], *c["chosen"]["changes"]["said"]]
+        assert [len(x["assume"]) for x in shown] == [1] * len(shown)
+        for s in every:
+            a, code = s["args"], s["code"]
+            if "n" not in a or code.startswith("change"):
+                continue
+            row = rows[name[a["n"]]]
+            got = [row[v] for v in a.get("among") or [a["value"]]]
+            codes.add(code)
+            if "breaks" in code:
+                assert got and all(g["holds"] is False for g in got), (seed, s)
+            if code in ("own_holds", "assume_worse"):
+                assert all(g["holds"] for g in got), (seed, s)
+            if code == "own_holds":
+                assert a["among"] == [80, 120]
+            assert a["then"] == max(g["goal"] for g in got), (seed, s)
+    assert codes >= {"own_holds", "own_breaks", "assume_breaks", "assume_worse"}
+    c = conclusion(*ask(program(), LIMIT, assume=["payload"], assumed={"payload": 100}))
+    assert c["places"][0]["assume"][0]["text"] == "With payload 80 and 120 ★ holds too: miss is 15 at worst."
+
+
+def test_the_title_the_axis_and_the_marks_are_one_object():
+    c = conclusion(*ask(program(BESIDE), LIMIT, assume=["payload"], assumed={"payload": 100}, chosen=MINE))
+    for name, x in c["picture"]["inputs"].items():
+        assert [y["n"] for y in x["lines"]] == ["*", 2, "chosen"]
+        for y in x["lines"]:
+            assert next(p for p in y["points"] if p["x"] == y["x"])["goal"] == y["goal"]
+        for t in x["title"]:
+            assert t["args"]["input"] == name and t["args"].get("value") in (None, next(y["x"] for y in x["lines"] if y["n"] == t["args"]["n"]))
+
+
+def test_the_lowest_and_the_solid_are_told_together():
+    c = conclusion(*ask(program(BESIDE[2:4]), LIMIT, assume=["payload"], assumed={"payload": 100}))
+    x = c["lead"]
+    assert x["best"]["star"] and x["solid"]["stands"] == "solid" and x["cost"] == pytest.approx(1.114)
+    assert x["said"]["text"] == "Lowest miss: 13, sensitive, at azimuth = 120, distance = 1250, gain = 1.8. Solid: 14.11, at azimuth = 60, distance = 1750, gain = 1.4: 1.114 more."
+    assert c["places"][x["solid"]["n"] - 1]["values"] == x["solid"]["values"]
+    # the solid one is beside the star's own area, not a place by itself: it is added, and said to be of the same area
+    d = pd.DataFrame(list(itertools.product(range(9), range(5))), columns=["x", "y"]).assign(miss=lambda q: 10 + q.x + abs(q.y - 2))
+    c = conclusion(*ask(d.assign(ok=(~((d.x == 0) & (d.y == 1))).astype(int))))
+    assert c["places"][0]["stands"] == "edge" and c["lead"]["solid"]["n"] == 2 and c["places"][1]["separate"] == "no" and c["places"][1]["stands"] == "solid"
+    assert conclusion(*ask(mission(), LIMIT, **KNOWN))["lead"] is None
+
+
+def test_why_not_the_star_only_by_what_the_numbers_show():
+    more = {"assume": ["payload"], "assumed": {"payload": 100}}
+    w = conclusion(*ask(program(BESIDE[2:4]), LIMIT, **more, prefer={"gain": 1}, chosen=MINE))["chosen"]["why_not"]
+    assert [x["code"] for x in w["reasons"]] == ["why_edge", "why_prefer"]
+    assert w["said"]["text"] == "Why not ★ (azimuth = 120, distance = 1250, gain = 1.8; miss 13): one step in azimuth and gain breaks the limits; it needs gain 1.8, not 1."
+    # it stands as well and nothing is preferred: no reason is made up
+    c = conclusion(*ask(mission(), LIMIT, **more, chosen={"set": {"azimuth": 60, "distance": 1750, "gain": 1}}))
+    assert c["chosen"]["why_not"] is None
+
+
+def test_every_limit_with_what_is_left():
+    df = program()[lambda d: d.payload == 100].assign(overshoot=lambda d: 11.9 - (d.azimuth - 60).abs() / 100, margin=5.0)
+    c = conclusion(*ask(df.drop(columns="payload"), (("miss", "<=", 30), ("overshoot", "<=", 12), ("margin", ">=", 2)), roles={**{k: "param" for k in ("azimuth", "distance", "gain")}, "wind": "hold",
+                        "miss": "output", "overshoot": "output", "margin": "output"}, chosen={"set": {"azimuth": 60, "distance": 1750, "gain": 1}}))
+    x = c["chosen"]["now"]["limits"]
+    assert [(y["column"], y["value"], y["near"]) for y in x] == [("miss", 17.714, False), ("overshoot", 11.9, True), ("margin", 5, False)]
+    assert x[1]["said"]["text"] == "overshoot is 11.9 of at most 12: only 0.1 left." and x[2]["said"]["text"] == "margin is 5, at least 2."
+
+
+def test_the_open_combination_has_its_own_row():
+    from svcore.sweep.conclusion import around_set
+    p, a, q = ask(program(), LIMIT, assume=["payload"], assumed={"payload": 100})
+    d = a["data"]
+    i = next(i for i in range(p.n_sets) if (d["azimuth"][i], d["distance"][i], d["gain"][i]) == (60, 1750, 1))
+    x = around_set(p, a, q, i)["assumptions"][0]
+    assert x["values"] == [80, 100, 120] and [y["goal"] for y in x["cells"]] == [17.714, 17.714, 40.714] and x["said"]["text"] == "It breaks the limits if payload is 120: miss is 40.71."

@@ -64,6 +64,7 @@ export const en = {
   ssSaveTplTableWhat: "What each column is, the goal and the plots, with no results: for the next table like this one.",
   ssSaveExport: "Export…", ssSaveExportWhat: "Files for others: the table, the best, the charts.",
   ssSaveExportNone: "The columns and the goal, for Excel. The table, the best and the charts: once there are results.",
+  ssSavedItself: "Kept by itself in {name} at {time}",
   ssSavedAt: "Saved at {time} in {name}", ssSavedAs: "Saved in {name}", ssSavedNot: "Not saved in a file yet",
   ssSavedSince: "changed since", ssSavedKept: "Kept for the next start; no file of its own yet",
   // the one set-up, taken into the study in hand

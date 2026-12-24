@@ -74,13 +74,17 @@ export function said(t: TFn, c: Concluded | null | undefined): string {
     if (k === "goal" && v === "#score") return t("cc_score");
     if (k === "judge") return t(`cc_judge_${v}` as TKey);
     if (k === "n" && (v === "*" || v === "chosen")) return v === "*" ? "★" : "✓";
+    if (k === "n" && v === "it") return t("cc_it");
+    if (k === "how" && `cc_how_${v}` in dictionaries.en) return t(`cc_how_${v}` as TKey);
+    if (k === "reasons" && Array.isArray(v)) return (v as Concluded[]).map((x) => said(t, x)).join("; ");
     if (k === "among" && Array.isArray(v)) return amongSaid(t, v as (string | number)[]);
-    if (Array.isArray(v)) return iso(v.map((x) => (typeof x === "string" ? x : "input" in x ? `${x.input} = ${val(x.value)}` : `${stemOf(x.table)} ${x.n}`)).join(", "));
+    if (Array.isArray(v)) return iso(v.map((x) => (typeof x === "string" ? x : "code" in x ? said(t, x) : "input" in x ? `${x.input} = ${val(x.value)}` : `${stemOf(x.table)} ${x.n}`)).join(", "));
     if (k === "table") return iso(stemOf(String(v)));
     if (k === "list") return iso(String(v).replace(/\.(csv|tsv|txt|xlsx?|parquet|mat|json|h5)(?= |,|$)/gi, ""));
     return typeof v === "number" ? val(v) : iso(String(v));
   };
-  return t(key as TKey, Object.fromEntries(Object.entries(c.args).map(([k, v]) => [k, word(k, v)])));
+  const text = t(key as TKey, Object.fromEntries(Object.entries(c.args).map(([k, v]) => [k, word(k, v)])));
+  return c.args.n === "it" ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
 /** How a goal's value was judged, in a few words: "at worst" - "" where a combination is one run. */
@@ -104,6 +108,18 @@ export function limitSaid(t: TFn, d: Condition | undefined, label: string, own: 
 export function triedSaid(t: TFn, c: Conclusion, n: (v: number) => string): string {
   const { n: k, of, more = 0 } = c.tried;
   return (of === k ? t("rvAllTried", { n: n(k) }) : of ? t("rvTried", { n: n(k), of: n(of) }) : t("rvTriedN", { n: n(k) })) + (more > 0 ? t("rvTriedMore", { n: n(more) }) : "");
+}
+/** W7: what ★ itself does when an assumption turns out otherwise, by its own numbers - over a limit first, else the server's
+ *  sentence that it still holds; "" when nothing is known. Never by what another place does there. */
+export function starUnder(t: TFn, c: Conclusion): string {
+  const own = c.places.findIndex((p) => p.n === 1);
+  if (own < 0) return "";
+  if (c.places[own].assume) return c.places[own].assume!.map((x) => said(t, x)).join(" ");
+  for (const a of c.assumptions) {
+    const at = a.values.filter((v) => v.places[own]?.run && v.places[own].holds === false), v = at.find((x) => x.value === a.hurts) ?? at[0];
+    if (v) return t("rvOver", { c: a.column, v: val(v.value) });
+  }
+  return c.assumptions.map((a) => a.each?.find((x) => x.args.n === "*" && x.code === "assume_worse")).filter((x) => !!x).map((x) => said(t, x)).join(" ");
 }
 /** The chosen one when it is not the star (W1: each has its own mark, line and row). */
 export const chosenApart = (c: Conclusion | null) => (c?.chosen?.now && c.best && c.chosen.now.set !== c.best.set ? c.chosen.now : null);
@@ -129,8 +145,8 @@ export function standsSaid(t: TFn, p: ConclusionPlace): string {
 export function besideRun(c: Conclusion): SetValues[] {
   const best = c.places[0];
   if (!best || !c.picture) return [];
-  return Object.entries(c.picture.lines).flatMap(([input, lines]) => {
-    const pts = lines.find((x) => x.n === best.n)?.points.filter((x) => x.run) ?? [], i = pts.findIndex((x) => x.x === best.values[input]);
+  return Object.entries(c.picture.inputs ?? {}).flatMap(([input, { lines }]) => {
+    const pts = lines.find((x) => x.star)?.points.filter((x) => x.run) ?? [], i = pts.findIndex((x) => x.x === best.values[input]);
     return i < 0 ? [] : [pts[i - 1], pts[i + 1]].filter(Boolean).map((x) => ({ ...best.values, [input]: x.x }));
   });
 }

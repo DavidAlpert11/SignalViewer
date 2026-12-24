@@ -286,7 +286,7 @@ def coverage(tid: str, q: Dict[str, Any]) -> Dict[str, Any]:
     t = _get(tid)
     df, roles = t["df"], q.get("roles") or {}
     out: Dict[str, Any] = {}
-    m = missed(p, q, df.attrs.get("source") or sweep.SOURCE)
+    m = missed(p, q, a["data"]["#holds"] == 1, df.attrs.get("source") or sweep.SOURCE)
     if m:
         out["missed"] = m
     if any(r == "ignore" for r in roles.values()):

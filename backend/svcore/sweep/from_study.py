@@ -71,6 +71,11 @@ _LIMIT_BACK = re.compile(r"^\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*(>=|<=
 _TURN = {">=": "<=", "<=": ">=", ">": "<", "<": ">", "==": "==", "!=": "!="}
 
 
+def _number(text: str) -> float:
+    v = float(text)
+    return int(v) if v.is_integer() and abs(v) < 1e15 else v              # (30, as the page has it - never "30.0")
+
+
 def question_of_table(s: Any, tid: str = "") -> Tuple[pd.DataFrame, Dict[str, Any]]:
     """A table of a study and the question Results asks of it (frontend sweeps/studyRoles.ts studyToGoal), by the study's
     names: so the command line concludes on the same answer as the page. A limit or a goal that is a formula is a new
@@ -88,9 +93,9 @@ def question_of_table(s: Any, tid: str = "") -> Tuple[pd.DataFrame, Dict[str, An
     for part in [p for c in spec.constraints for p in split_and(c)]:
         m, back = _LIMIT.match(part), _LIMIT_BACK.match(part)
         if m and m[1] in table.columns:
-            conditions.append({"column": m[1], "op": m[2], "value": float(m[3])})
+            conditions.append({"column": m[1], "op": m[2], "value": _number(m[3])})
         elif back and back[3] in table.columns:
-            conditions.append({"column": back[3], "op": _TURN[back[2]], "value": float(back[1])})
+            conditions.append({"column": back[3], "op": _TURN[back[2]], "value": _number(back[1])})
         else:                                    # met (1) or not (0), run by run
             derived.append({"name": part, "kind": "row", "expr": part})
             conditions.append({"column": part, "op": ">=", "value": 1.0})

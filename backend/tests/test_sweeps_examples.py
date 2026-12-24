@@ -30,7 +30,7 @@ def test_which_settings_hold(capsys):
     """12 of the 45 parameter sets hold every limit in all 18 scenarios; the least energy is 47.86 Wh at kp 0.2, ki 0.02,
     filter 10 Hz; the study opens on Results with the sets that hold drawn as lines."""
     r = _sweep("drone_tuning", capsys)
-    assert r["counts"] == {"sets": 45, "holding": 12, "complete": 45, "combos": 18, "rows": 810, "failed": 0, "held": 12, "missing": 0}
+    assert {k: v for k, v in r["counts"].items() if k not in ("star", "where")} == {"sets": 45, "holding": 12, "complete": 45, "combos": 18, "rows": 810, "failed": 0, "held": 12, "missing": 0}
     best = r["best"][0]
     assert (best["kp_roll"], best["ki_roll"], best["filter_hz"]) == (0.2, 0.02, 10) and best["goal"] == pytest.approx(47.86)
     doc = json.load(open(os.path.join(EX, "sweeps", "drone_tuning.svsweep"), encoding="utf-8"))

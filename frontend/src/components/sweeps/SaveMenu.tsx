@@ -18,7 +18,7 @@ function savedLine(t: TFn, lang: string): string {
   }
   if (!c.path) return t("ssSavedNot");
   const name = `\u2068${studyFileName(c)}\u2069`;
-  const said = c.savedAt ? t("ssSavedAt", { name, time: new Date(c.savedAt).toLocaleTimeString(lang === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" }) }) : t("ssSavedAs", { name });
+  const said = c.savedAt ? t(c.savedItself ? "ssSavedItself" : "ssSavedAt", { name, time: new Date(c.savedAt).toLocaleTimeString(lang === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" }) }) : t("ssSavedAs", { name });
   return isUnsaved(c) ? `${said}, ${t("ssSavedSince")}` : said;
 }
 

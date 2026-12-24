@@ -15,7 +15,7 @@ export default function SweepsWorkName() {
   const name = studyFileName(common) || t("wsUntitled");
   const tip = `${common.path || t("wsUntitled")}${unsaved ? ` · ${t("wsUnsaved")}` : ""}\n${t("swSaveStudyHint")}`;
   return (
-    <button className={`work-name sw-work-name${unsaved ? " unsaved" : ""}`} onClick={() => { void saveStudyDialog(t); }} title={tip}
+    <button className={`work-name sw-work-name${unsaved ? " unsaved" : ""}`} onClick={() => { void saveStudyDialog(t, false, true); }} title={tip}
       aria-label={`${name}${unsaved ? `, ${t("wsUnsaved")}` : ""} - ${t("swSaveStudyHint")}`}>
       <span className="work-name-text">{name}</span>{unsaved && <span className="work-dot" aria-hidden="true">●</span>}
     </button>

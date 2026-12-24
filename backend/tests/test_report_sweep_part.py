@@ -55,7 +55,7 @@ def test_the_answer_is_said_in_words_first():
     out, _ = _expand({"table": _table_payload()}, ["table"])
     out = out.strip()
     first = out.split("\n\n")[0]
-    assert first.startswith("**43 of 150 parameter sets hold** every limit in all 18 combinations.")
+    assert first.startswith("**54 of 150 parameter sets hold** every limit where they were measured, 43 of them in all 18 combinations.")
     assert "The best, **payload_kg 0.5 · kp_roll 0.10 · cruise_mps 14 · controller LQR**, gives range_m 1717 " in first
     # R48-C5: the sentence's numbers are the table's (each column with its own decimals, the same down the column)
     best = [x for x in out.split("### The best parameter sets")[1].splitlines() if x.startswith("| 1 |")][0]
@@ -63,7 +63,7 @@ def test_the_answer_is_said_in_words_first():
     assert "the highest of the sets that hold" in first and "Its margin to each limit: max_roll_deg ≤ 25: 2.75." in first
     assert out.index(first) < out.index("| Parameter sets | 150 |")                  # then the counts
     he, _ = _expand({"table": _table_payload()}, ["table"], lang="he")
-    assert he.strip().startswith("**43 מתוך 150 הצירופים עומדים** בכל הגבולות, בכל 18 המצבים.") and "הגבוה מבין הצירופים שעומדים" in he
+    assert he.strip().startswith("**54 מתוך 150 הצירופים עומדים** בכל הגבולות היכן שנמדדו, 43 מהם בכל 18 המצבים.") and "הגבוה מבין הצירופים שעומדים" in he
     p = _table_payload()
     p["question"]["conditions"] = [{"column": "max_roll_deg", "op": "<=", "value": 5}, {"column": "battery_end_pct", "op": ">=", "value": 30}]
     out, _ = _expand({"table": p}, ["table"])
@@ -83,7 +83,7 @@ def test_the_decision_opens_the_part_and_the_rest_is_under_one_heading():
     assert first[0] == "**No recommendation yet**" and first[1].startswith("Nothing was chosen. The best so far: payload_kg 0.5, ")
     assert first[2].startswith("range_m is 1717 ")
     body = out[out.index("How it was done"):]
-    assert "#### The best parameter sets" in body and "43 of 150 parameter sets hold" in body
+    assert "#### The best parameter sets" in body and "54 of 150 parameter sets hold" in body
     best = client.post("/api/sweep/conclusion", json={"id": p["id"], "question": p["question"]}).json()["best"]["values"]
     chosen = client.post("/api/sweep/choose", json={"id": p["id"], "question": p["question"], "set": best, "why": "it flies the farthest"}).json()
     png = "data:image/png;base64,AAAA"

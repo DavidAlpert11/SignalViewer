@@ -143,12 +143,12 @@ def test_kept_values_and_new_columns():
     assert a["counts"]["holding"] == 4                      # out in a = 10p + k >= 20: p = 2, 3
 
 
-def test_a_missing_run_or_empty_output_cannot_hold():
+def test_a_missing_run_is_judged_where_it_was_measured_and_an_empty_output_cannot_hold():
     df = _grid()
     df = df.drop(index=0)                                   # set (p=1, k=0.1) misses scenario a
     df.loc[5, "risk"] = np.nan                              # and another run gave no result
     p, a = _ans(df, conditions=[{"column": "risk", "op": "<=", "value": 100}])
-    assert a["counts"]["holding"] == 4 and a["counts"]["complete"] == 5
+    assert a["counts"]["holding"] == 5 and a["counts"]["complete"] == 5       # (C4: a ready table; a study with rounds is strict)
     # SC: the set's detail says which combinations it misses; the re-run of only what is missing writes just those
     q = {"roles": ROLES, "conditions": [{"column": "risk", "op": "<=", "value": 100}]}
     s0 = int(np.where(a["data"]["#complete"] == 0)[0][0])

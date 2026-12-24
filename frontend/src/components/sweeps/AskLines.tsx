@@ -2,7 +2,7 @@
    reasons, the recordings - and *What if…?*, one column at a value asked by hand. Pressed again: back to the answer's picture. */
 import { useState } from "react";
 import { useT, type TFn } from "../../i18n";
-import { chosenApart, markOf, said, val, whatIf, type Conclusion, type WhatIf } from "../../sweeps/conclusion";
+import { chosenApart, markOf, said, setSaid, val, whatIf, type Conclusion, type WhatIf } from "../../sweeps/conclusion";
 import type { ConclusionAssumption, ConclusionPreferred } from "../../sweeps/model";
 import { notifyError } from "../../sweeps/notify";
 import { recordingsOf } from "../../sweeps/record";
@@ -14,7 +14,7 @@ import { activeColumns, setColumns } from "../../sweeps/view";
 /** "★ gives 33.6, over the limit. 2 gives 14.3, but nothing beside it holds." (T3.6: never an arrow to a place that stands alone) */
 function assumeText(t: TFn, c: Conclusion, a: ConclusionAssumption): string {
   // the server's sentence for each shown one (the chosen one first), the shared "if payload is 120" being the card's title
-  const mine = chosenApart(c), each = a.each.filter((x) => x.args.n === "chosen" || !mine || c.places.find((p) => (p.n === 1 ? "*" : p.n) === x.args.n)?.set !== mine.set);
+  const mine = a.each.some((x) => x.args.n === "chosen") ? chosenApart(c) : null, each = a.each.filter((x) => x.args.n === "chosen" || !mine || c.places.find((p) => (p.n === 1 ? "*" : p.n) === x.args.n)?.set !== mine.set);
   if (!each.length) return said(t, a.said);
   return [...each].sort((x, y) => Number(y.args.n === "chosen") - Number(x.args.n === "chosen")).map((x) => {
     const place = c.places.find((p) => (p.n === 1 ? "*" : p.n) === x.args.n), n = x.args.n === "chosen" ? "✓" : place ? markOf(c, place.set, place.n) : String(x.args.n);
@@ -34,7 +34,7 @@ function preferText(t: TFn, c: Conclusion, p: ConclusionPreferred): string {
   if (p.goal === null || !p.values) return t(p.said.code === "prefer_unrun" ? "rvKeepUnrun" : p.holds === false ? "rvKeepNone" : "rvKeepUnrun");
   const how = p.stands === "solid" ? t("rvStillSolid") : p.stands === "single" || p.stands === "edge" ? t("rvNotSolid") : "";
   const mine = chosenApart(c), was = mine && p.set === mine.set ? "✓ " : "";
-  return was + (p.said.code === "prefer_is" ? t("rvKeepIs") : t((p.price ?? 0) > 1e-12 ? "rvKeepCosts" : "rvKeepSaves", { v: val(p.goal), price: val(p.price ?? 0) }) + how) + ".";
+  return was + (p.said.code === "prefer_is" ? t("rvKeepIs") : t((p.price ?? 0) > 1e-12 ? "rvKeepCosts" : "rvKeepSaves", { v: val(p.goal), price: val(p.price ?? 0) }) + how) + "." + (p.said.code === "prefer_is" ? "" : ` ${setSaid(p.values)}`);
 }
 
 export default function AskLines({ study, c, asked, setAsked }: { study: Study; c: Conclusion | null; asked: WhatIf | null; setAsked: (w: WhatIf | null) => void }) {
@@ -65,12 +65,12 @@ function WhatIfLine({ study, c, asked, setAsked, card }: { study: Study; c: Conc
   const cols = setColumns(study);
   const valuesOf = (name: string): (string | number)[] => {
     const x = cols.get(name), a = c.judged_on.assumed.find((y) => y.column === name), s = c.judged_on.scenarios.find((y) => y.column === name);
-    if (a) return a.values.filter((v) => v !== a.value);
+    if (a) { const told = c.assumptions.find((y) => y.column === name)?.hurts; return a.values.filter((v) => v !== a.value && v !== told); }          // (that one is its card's)
     if (s) return s.values ?? [];
     if (!x) return study.columns.find((y) => y.name === name)?.values ?? [];
     const best = c.best?.values[name];
     if (x.kind === "cat") return (x.labels ?? []).filter((v) => v !== best);
-    return (c.picture?.lines[name]?.[0]?.points.map((p) => p.x) ?? [...new Set(x.values)].filter(Number.isFinite).map((v) => +v.toPrecision(7)).sort((p, q) => p - q)).filter((v) => v !== best);
+    return (c.picture?.inputs?.[name]?.lines[0]?.points.map((p) => p.x) ?? [...new Set(x.values)].filter(Number.isFinite).map((v) => +v.toPrecision(7)).sort((p, q) => p - q)).filter((v) => v !== best);
   };
   const names = [...study.answer!.sets.filter((x) => x.group === "param").map((x) => x.name), ...activeColumns(study, "hold")].filter((x) => valuesOf(x).length > 0);
   if (!names.length) return null;

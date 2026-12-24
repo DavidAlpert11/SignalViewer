@@ -57,7 +57,7 @@ TEXTS = {
     "judged_some": "{goal} is {then} {judge} over the {k} of {n} scenarios it ran.",
     "judge_worst": "at worst", "judge_mean": "on average", "judge_median": "at the median", "judge_p90": "at the 90 % mark", "judge_best": "at best",
     "solid": "Solid: all {all} one step away hold, the worst of them gives {worst}.",
-    "edge_of_area": "At the edge: {hold} of the {run} run one step away hold.",
+    "edge_of_area": "Sensitive: {hold} of the {run} beside it hold.",
     "single": "On a single value: none of the {all} one step away holds.",
     "unknown": "Not known whether it is solid: {run} of the {all} one step away were run, {hold} of them hold.",
     "nearest": "The {run} nearest: {hold} hold.",
@@ -94,13 +94,31 @@ TEXTS = {
     "change_none": "Nothing that was tried changes the decision: it holds at every other {columns}, and in all {all} one step away.",
     "change_none_many": "Nothing that was tried changes the decision: it holds at every other value of {columns}, each alone, and in all {all} one step away.",
     "change_none_beside": "Nothing that was tried changes the decision: it holds in all {all} one step away.",
+    "measured_only": "Measured at {at} only.",
+    "limit_at_most": "{column} is {then}, at most {limit}.", "limit_at_least": "{column} is {then}, at least {limit}.",
+    "limit_near_most": "{column} is {then} of at most {limit}: only {left} left.", "limit_near_least": "{column} is {then}, and must be at least {limit}: only {left} left.",
+    "limit_broken": "{column} is {then}: over the limit of {limit} by {left}.", "limit_broken_least": "{column} is {then}: under the limit of {limit} by {left}.",
+    "own_holds": "With {column} {among} {n} holds too: {goal} is {then} at worst.",
+    "own_gives": "With {column} {among} {n} gives {goal} {then} at worst.",
+    "own_breaks": "{n} breaks the limits if {column} is {among}: {goal} is {then}.",
+    "own_unrun": "{n} was not run at another {column}.",
+    "lead_min": "Lowest {goal}: {then}, {how}, at {set}. Solid: {then2}, at {set2}: {cost} more.",
+    "lead_max": "Highest {goal}: {then}, {how}, at {set}. Solid: {then2}, at {set2}: {cost} less.",
+    "lead_free": "The lowest or highest {goal}, {then}, is {how}, at {set}. As good and solid: {set2}.",
+    "it": "it",
+    "how_edge": "sensitive", "how_single": "on a single value", "how_unknown": "not known whether it is solid",
+    "why_not": "Why not ★ ({set}; {goal} {then}): {reasons}.",
+    "why_single": "no combination beside it holds", "why_edge": "one step in {among} breaks the limits",
+    "why_prefer": "it needs {column} {value}, not {want}", "why_breaks": "it breaks the limits if {column} is {among}",
+    "check_double0": "no double rows", "check_double": "{k} double rows", "check_empty0": "no empty cells", "check_empty": "{k} empty cells",
+    "check_shared0": "no combination is in two tables", "check_shared1": "1 combination is in more than one table", "check_shared": "{k} combinations are in more than one table",
     "unequal": "{table} has {k} combinations, the others {others}.",
     "unequal_list": "The tables do not have the same number of combinations: {list}.",
     "pic_stays": "{n} stays good when {input} is one step off",
     "pic_only": "{n} is good only at {input} = {value}",
     "pic_alone": "{n} is good at {input} = {value} and not one step beside it",
-    "tried": "{n} of {of} possible combinations were tried.",
-    "tried_more": "{n} of {of} possible combinations were tried, and {more} outside the values to run.",
+    "tried": "{n} of {of} combinations tried.",
+    "tried_more": "{n} of {of} combinations tried, and {more} at other values.",
     "combinations": "{n} combinations were tried.",
     "all_hold": "All {n} hold: the limits rule nothing out.",
     "split_low": "{input} separates them: up to {value}, {yes} of {of} hold; above it, {yes2} of {of2}.",
@@ -122,7 +140,7 @@ class Space:
     values: Dict[str, List[float]]
 
 
-INPUT = ("value", "lo", "hi", "a1", "b1", "a2", "b2")             # arguments that are an input's value: shown whole
+INPUT = ("value", "want", "limit", "lo", "hi", "a1", "b1", "a2", "b2")             # arguments that are an input's value: shown whole
 
 
 def show(v: Any) -> str:
@@ -148,11 +166,11 @@ def _among(v: Sequence[Any], both: str) -> str:
 
 def worded(code: str, args: Dict[str, Any], texts: Dict[str, str], key: str = "") -> str:
     """The sentence in a language's words (`key`: what their names begin with)."""
-    words = {k: texts[key + "score"] if k == "goal" and v == "#score" else texts[key + "judge_" + v] if k == "judge" else
-             {"*": "★", "chosen": "✓"}[v] if k == "n" and v in ("*", "chosen") else _among(v, texts[key + "and"]) if k == "among" else ", ".join(map(str, v)) if isinstance(v, list) else exact(v) if k in INPUT else show(v)
-             for k, v in args.items() if k != "counts"}
+    words = {k: texts[key + "score"] if k == "goal" and v == "#score" else texts[key + "judge_" + v] if k == "judge" else texts[key + "how_" + v] if k == "how" else
+             {"*": "★", "chosen": "✓", "it": texts[key + "it"]}[v] if k == "n" and v in ("*", "chosen", "it") else _among(v, texts[key + "and"]) if k == "among" else "; ".join(worded(x["code"], x["args"], texts, key) for x in v) if k == "reasons" else ", ".join(map(str, v)) if isinstance(v, list) else exact(v) if k in INPUT else show(v)
+             for k, v in args.items() if k not in ("counts",)}
     text = texts[key + code].format(**words)
-    return text[:1].upper() + text[1:] if args.get("goal") == "#score" else text
+    return text[:1].upper() + text[1:] if args.get("goal") == "#score" or args.get("n") == "it" else text
 
 
 # ------------------------------------------------------------------ the sentences
@@ -460,6 +478,13 @@ def _silent(why: str, facts_: Optional[List[Dict[str, Any]]] = None) -> Dict[str
     return {"said": [], "facts": facts_ or [], "split": None, "one_value": [], "silent": why}
 
 
+def first_whole(d: Dict[str, Any]) -> Optional[int]:
+    """The best set: the first of the ranking when it was measured in every scenario; None: there is no best over all (C4)."""
+    rank = np.asarray(d["#rank"], float)
+    i = int(np.nanargmin(rank)) if np.isfinite(rank).any() else None
+    return i if i is not None and d["#complete"][i] == 1 else None
+
+
 def conclude(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], space: Optional[Space] = None) -> Dict[str, Any]:
     """{said: at most three sentences, facts, split, silent: why nothing was looked for ("" - it was)} of an answer
     (svcore/sweep/evaluate.py), on what it counts."""
@@ -474,8 +499,7 @@ def conclude(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], space: Optional[
     src = source_of(p.asked[0] if p.asked else p.df)
     unnamed = [src] if src else []
     g = grid_of(p)
-    rank = d["#rank"]
-    best = int(np.nanargmin(rank)) if np.isfinite(rank).any() else None
+    best = first_whole(d)
     limits = bool(q.get("conditions"))
     values = pd.DataFrame({c: d[c] for c in own})
     f = facts(covered, holds, limits, space)

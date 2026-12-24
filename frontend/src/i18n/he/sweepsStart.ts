@@ -61,6 +61,7 @@ export const he: typeof en = {
   ssSaveTplTableWhat: "מה כל עמודה, המטרה והגרפים, בלי תוצאות: לטבלה הבאה שדומה לזו.",
   ssSaveExport: "ייצוא…", ssSaveExportWhat: "קבצים לאחרים: הטבלה, הטוב ביותר, הגרפים.",
   ssSaveExportNone: "העמודות והמטרה, לאקסל. הטבלה, הטוב ביותר והגרפים: אחרי שיש תוצאות.",
+  ssSavedItself: "נשמר מעצמו בקובץ {name} בשעה {time}",
   ssSavedAt: "נשמר בשעה {time} בקובץ {name}", ssSavedAs: "נשמר בקובץ {name}", ssSavedNot: "עוד לא נשמר בקובץ",
   ssSavedSince: "השתנה מאז", ssSavedKept: "נשמר להפעלה הבאה; אין לו עדיין קובץ משלו",
   ssSetup: "מתבנית…", ssSetupTip: "לקחת למחקר הזה עמודות, מטרה או איך מריצים - מתבנית, ממחקר אחר או מקובץ עמודות",

@@ -47,6 +47,11 @@ def lead(p: Part, c: Dict[str, Any], picture: Any = None) -> bool:
             said((now or {}).get("said") if d else c["places"][0]["said"]), *map(said, c["said"])]
     if d and d["said"]["code"] != "chosen_stands":
         text.append(said(d["said"]))
+    own = now if d else c["places"][0]                    # where it was measured, when not everywhere; every limit with what is left to it
+    if own:
+        text += [said(own["measured"]["said"]), *(said(x["said"]) for x in own["limits"] if x["column"] != goal or x["near"])]
+    if d and d.get("why_not"):
+        text.append(said(d["why_not"]["said"]))
     p.say(" ".join(x for x in text if x))
     change: List[str] = []
     if d and now:                                         # W2: about the chosen one, by its own runs - or it is not said

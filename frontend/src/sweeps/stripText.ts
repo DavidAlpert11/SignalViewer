@@ -65,7 +65,7 @@ export function sentenceText(t: TFn, on: ComputedOn, many: boolean): string {
   const out = [t("tpOn", { what: onWhat(t, on, many) })];
   if (on.sent !== undefined) {
     if (on.rounds.length) out.push([t("tpBack", { back: (on.back ?? 0).toLocaleString(), sent: on.sent.toLocaleString() }), ...lostText(t, on)].join(", ") + ".");
-  } else out.push(t("tpRead", { n: (on.rows ?? 0).toLocaleString(), e: (on.no_result ?? 0).toLocaleString() }));
+  } else out.push(t(on.no_result ? "tpRead" : "tpReadAll", { n: (on.rows ?? 0).toLocaleString(), e: (on.no_result ?? 0).toLocaleString() }));
   if (on.not_counted.length) out.push(t(on.not_counted.length === 1 ? "tpOut" : "tpOuts", { list: roundsIn(on.not_counted) }));
   if (on.tables_not_counted?.length) out.push(t("tpTablesOut", { list: on.tables_not_counted.map((x) => iso(stem(x.name))).join(", ") }));
   if (on.cut.length) out.push(`${t("tpInCalc", { n: on.runs.toLocaleString() })} ${on.cut.map((c) => cutText(t, c)).join("; ")}.`);

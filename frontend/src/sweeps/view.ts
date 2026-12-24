@@ -76,6 +76,9 @@ export function nextMapPair(s: Study): MapSpec | null {
 /** The sets' columns (the table, the detail). */
 export const setColumns = (s: Study) => new Map((s.answer?.sets ?? []).map((c) => [c.name, c]));
 
+/** C4: the scenario each combination was measured in, a column of the ready tables where none ran in every one. */
+export const atColumn = (s: Study) => (s.answer?.counts.where ? s.answer.sets.find((c) => c.name.startsWith("#at:")) : undefined);
+
 /** SX5: the goal's label says how each set is judged ("energy_wh · mean over scenarios (minimize)") */
 /** "fuel · worst case (minimize)" - with no scenario and one run a set, "fuel (minimize)": nothing was judged */
 const goalLabel = (t: TFn, s: Study, column: string, max: boolean, judge: Judge | undefined): string => {
@@ -84,6 +87,7 @@ const goalLabel = (t: TFn, s: Study, column: string, max: boolean, judge: Judge 
 };
 
 export function colLabel(t: TFn, s: Study, name: string): string {
+  if (s.columns.some((x) => x.name === name && x.why?.code === "source")) return t("tpDtTable");           // (of several tables: which one, not "_source")
   const c = s.answer?.sets.find((x) => x.name === name);
   if (name === "#goal") {
     const g = s.question.goal;
@@ -95,6 +99,8 @@ export function colLabel(t: TFn, s: Study, name: string): string {
     const j = s.question.goals[s.question.active]?.judge ?? "worst";
     return o ? goalLabel(t, s, o.column, o.direction === "max", j) : name;
   }
+  if (name.startsWith("#at:")) return c?.column ?? name.slice(4);
+  if (name === "#runs") return t("rvRunsCol");
   if (name === "#holds") return t("swHoldsCol");
   if (name === "#rank") return t("swRankCol");
   if (name === "#covered") return t("swCoveredCol");
@@ -114,12 +120,15 @@ export function colLabel(t: TFn, s: Study, name: string): string {
   }
   if (c?.group === "condition" && c.label) return `${c.label} · ${t(c.part === "worst" ? (noScenario(s) || oneRun(s) ? "swValueWord" : "swWorst") : c.part === "margin" ? "swMargin" : "swPassed")}`;
   const shown = (s.question.labels?.[name] || name) + (s.question.units?.[name] ? ` [${s.question.units[name]}]` : "");
-  if (c?.group === "output" && c.agg && s.view.mode === "sets") return `${shown} · ${c.agg}`;
+  if (c?.group === "output" && c.agg && s.view.mode === "sets" && !oneRun(s)) return `${shown} · ${c.agg}`;
   return shown;
 }
 
 /** ... short, where the direction is said elsewhere: "miss · worst case". */
-export const shortLabel = (t: TFn, s: Study, name: string): string => colLabel(t, s, name).replace(/ \([^()]*\)$/, "");
+export const shortLabel = (t: TFn, s: Study, name: string): string => {
+  const c = name.startsWith("#") ? s.answer?.sets.find((x) => x.name === name) : undefined, q = c?.part === "worst" ? s.question.conditions[c.condition ?? -1] : undefined;
+  return q && oneRun(s) ? q.column : colLabel(t, s, name).replace(/ \([^()]*\)$/, "");          // (one run each: the limit's column as it is)
+};
 
 export function scaleOf(s: Study, name: string, col?: Col): Scale {
   const tc = s.columns.find((c) => c.name === name);
@@ -257,7 +266,7 @@ function presetColumns(s: Study, preset: ColumnPreset, available: string[]): str
 
 /** A column's group in the column picker: its role, a new column, or part of the answer. */
 export function groupLabel(t: TFn, group: Col["group"] | Role): string {
-  return group === "param" ? t("swRoleParam") : group === "hold" ? t("swRoleHold") : group === "output" ? t("swRoleOutput")
+  return group === "param" ? t("swRoleParam") : group === "hold" || group === "scenario" ? t("swRoleHold") : group === "output" ? t("swRoleOutput")
     : group === "derived" ? t("swNewColumns") : group === "id" ? t("swRoleId") : group === "recording" ? t("swRoleRecording")
     : group === "ignore" ? t("swRoleIgnore") : group === "mc_seed" ? t("swRoleMcSeed") : t("swGroupAnswer");
 }
@@ -285,16 +294,16 @@ export function presetChoices(t: TFn, s: Study, available: string[], keys: Recor
 
 /** always in the table, kept in view when it scrolls (SetsTable draws them itself) */
 export const TABLE_FIXED = ["#rank", "#holds"];
-const NOT_IN_TABLE = new Set(["#set", "#row", "#held", ...TABLE_FIXED]);
+const NOT_IN_TABLE = new Set(["#set", "#row", "#judged", ...TABLE_FIXED]);
 /** The columns a table starts with: the parameters, the goal, each condition's worst case and
  *  margin, the scores there are, and how many combinations ran. */
 function defaultTableColumns(s: Study): string[] {
   const sets = (s.answer?.sets ?? []);
   const have = new Set(sets.map((c) => c.name));
-  return [...sets.filter((c) => c.group === "param").map((c) => c.name), ...(have.has("#goal") ? ["#goal"] : []),
+  return [...sets.filter((c) => c.group === "param" || c.group === "scenario").map((c) => c.name), ...(have.has("#goal") ? ["#goal"] : []),
     ...sets.filter((c) => /^#obj\d+$/.test(c.name)).map((c) => c.name),
     ...sets.filter((c) => c.group === "condition" && c.part !== "passed").map((c) => c.name),
-    ...["#robustHolds", "#robustGoal", "#robustSeen", "#score", "#pareto", "#front", "#covered"].filter((x) => have.has(x))];
+    ...["#robustHolds", "#robustGoal", "#robustSeen", "#score", "#pareto", "#front", ...(s.answer?.counts.where ? [] : ["#covered"])].filter((x) => have.has(x))];
 }
 
 /** The table's columns now: the chosen ones that this answer has, else the default. */
@@ -313,7 +322,7 @@ export function tableOptions(t: TFn, s: Study): { id: string; label: string; gro
 /** The columns the table has until *Every column* is pressed (T2: the inputs, what is optimized, what is limited - each once). */
 export function leanTableColumns(s: Study): string[] {
   const sets = (s.answer?.sets ?? []), judged = new Set([s.question.goal?.column, ...s.question.objectives.map((o) => o.column)]), of = s.answer?.conditions ?? [];
-  return [...sets.filter((c) => c.group === "param" || c.name === "#goal" || /^#obj[1-9]\d*$/.test(c.name)).map((c) => c.name),
+  return [...sets.filter((c) => c.group === "param" || c.group === "scenario").map((c) => c.name), ...sets.filter((c) => c.name === "#goal" || /^#obj[1-9]\d*$/.test(c.name)).map((c) => c.name),
     ...sets.filter((c) => c.part === "worst" && !judged.has(s.question.conditions[c.condition ?? -1]?.column) && of.length > 0).map((c) => c.name),
     ...sets.filter((c) => c.name === "#robustHolds" || c.name === "#score").map((c) => c.name)];
 }

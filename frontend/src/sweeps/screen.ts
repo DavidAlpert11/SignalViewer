@@ -19,6 +19,8 @@ interface Screen {
   add?: boolean;
   /** *Choose one…* is open - and the combination it was asked for (*Choose this* on it) */
   choosing: boolean; want?: Record<string, string | number> | null;
+  /** where each combination was measured in one scenario: the one the list and the picture are kept to */
+  at?: string | null;
   /** the input the picture goes along, when it is not the server's first */
   along?: string;
 }
