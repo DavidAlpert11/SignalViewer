@@ -18,7 +18,7 @@ class BossReq(ConclusionReq):
     lang: str = "en"
     title: str = ""                      # what this is called on the page (missing: the study's name, else the table's file)
     name: str = ""                       # who sends it
-    mine: str = ""                       # *my conclusion*, as it was written
+    mine: Optional[str] = None           # *my conclusion*, as it was written (missing: the study's own)
     how: bool = False                    # with *How it was done*
     when: Optional[str] = None           # the day on it (ISO); missing: today
     path: str = ""                       # /save: .html, .pdf or .docx
