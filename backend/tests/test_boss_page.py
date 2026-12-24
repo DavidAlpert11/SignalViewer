@@ -80,7 +80,7 @@ def test_the_screens_page_and_the_command_lines_are_one(made, tmp_path, capsys, 
 def test_it_is_about_the_chosen_one_and_nothing_of_the_users_runs(made):
     page = web.post("/api/sweep/boss", json=asked(made)).json()["html"]
     c = web.post("/api/sweep/conclusion", json=asked(made)).json()
-    text = re.sub("[\u2066-\u2069]", "", re.sub(r"<[^>]+>", " ", page))
+    text = re.sub("[\u2066-\u2069]", "", re.sub(r"<[^>]+>", " ", page.split("</head>")[1])).replace("\u00a0", " ")
     now, best = c["chosen"]["now"], c["best"]
     assert now["set"] != best["set"]
     b = boss_picture.number
@@ -105,7 +105,7 @@ def test_nothing_chosen_says_so(made):
     a = answer(p, qq)
     g = boss_page.page(p, a, qq, conclusion(p, a, qq, s, s.tables[0]), boss_file.words("en"), "en", s, s.tables[0], when=datetime.datetime(2026, 12, 24))
     assert not g.decided and g.title == "No recommendation yet" and "24 December 2026" in g.by and "★ " in g.lead
-    assert g.sections[-1][1].startswith("Choose one") and 'class="not"' in g.html()
+    assert g.sections[-1][1][0].startswith("Choose one") and 'class="not"' in g.html()
 
 
 def test_every_combination_is_in_the_picture():
@@ -164,3 +164,66 @@ def test_a_ready_table_from_the_command_line(tmp_path, capsys):
     page = web.post("/api/sweep/boss", json={"id": web.post("/api/sweep/open", json={"path": str(t)}).json()["id"], "title": "design",
                                              "question": {"roles": {"Kp": "param", "fuel": "output"}, "goal": {"column": "fuel", "direction": "min"}}}).json()
     assert out.read_text(encoding="utf-8") == page["html"] and "design" in page["html"]
+
+
+def test_a_card_is_short_and_why_not_the_best_is_whole(made):
+    plain = lambda x: re.sub("[\u2066-\u2069]", "", x)                                        # noqa: E731
+    page = plain(web.post("/api/sweep/boss", json={**asked(made), "lang": "he"}).json()["html"])
+    whole = plain(web.post("/api/sweep/boss", json={**asked(made), "how": True}).json()["html"])
+    for x in (page, whole):
+        cards = re.findall(r"<section[^>]*>(.*?)</section>", x)
+        assert len(cards) >= 3 and all(c.count("<p>") <= boss_page.LINES for c in cards)
+    assert "one step away" in whole[whole.index("How it was done"):]                          # the long sentence is there
+    # a name and its value never part, nor stand as "azimuth = 120"
+    why = re.search(r'<p class="why">(.*?)</p>', page)
+    assert why and "(azimuth\u00a0120, distance\u00a01250, gain\u00a01.8; miss\u00a013)" in why[1] and " = " not in why[1]
+
+
+def test_a_chosen_one_that_is_not_counted_now(made):
+    """J13: the head stays the chosen one, with the reason; that its round is not counted is said, and nothing is claimed for it."""
+    body = asked(made)
+    s = S.load(made)
+    table, q = question_of_table(s)
+    df = pd.concat([table, table.assign(round=2, run_id="b" + table["run_id"].astype(str), miss=table["miss"] + 1)], ignore_index=True)
+    from svcore.counted import Counting
+    q["counting"] = Counting(not_counted={1})
+    q["chosen"] = {"set": {**MINE, "gain": 1}, "why": "ours", "goal": 17.6}
+    keep = ~((df["azimuth"] == 60) & (df["distance"] == 1750) & (df["gain"] == 1) & (df["round"] == 2))
+    p = prepare(df[keep], q)
+    a = answer(p, q)
+    g = boss_page.page(p, a, q, conclusion(p, a, q), boss_file.words("en"), title="t")
+    text = re.sub("[\u2066-\u2069]", "", g.html())
+    assert g.decided and g.lead == "ours" and "Its round, 1, is not counted" in text.split('class="lim"')[1][:200]
+    assert not any(t == "Why it can be trusted" for t, _, _ in g.sections) and '<b class=""><bdi>17.6' in text and "★ " in text
+    assert body["id"]
+
+
+def test_an_input_not_used_is_said_and_no_best_is_called_the_best_too_early(made):
+    """K1: wind "not used" is said, with where ✓ was measured; the truth signer's: with runs missing the mark is the head's ○."""
+    table, q = question_of_table(S.load(made))
+    q["roles"] = {**q["roles"], "wind": "ignore"}
+    q.update(chosen={"set": MINE, "why": "ours", "goal": 17.7}, assume=["payload"], assumed={"payload": 100})
+    p = prepare(table, q)
+    a = answer(p, q)
+    c = conclusion(p, a, q)
+    plain = lambda g: re.sub("[\u2066-\u2069]", "", g.markdown()).replace("\u00a0", " ")              # noqa: E731
+    text = plain(boss_page.page(p, a, q, c, boss_file.words("en"), title="t"))
+    assert "wind was not taken into account; ✓ was measured at wind " in text and "★ The best:" in text
+    c["head"]["state"] = "missing"
+    text = plain(boss_page.page(p, a, q, c, boss_file.words("en"), title="t"))
+    assert "○ The best so far:" in text and "★ The best" not in text
+    assert "wind לא נלקח בחשבון; ✓ נמדד" in plain(boss_page.page(p, a, q, c, boss_file.words("he"), "he", title="t"))
+
+
+def test_my_conclusion_is_one_text_of_the_study(made, tmp_path, capsys):
+    """K6: written once, it is on the page, on the command line's, and in the full report; empty on purpose stays empty."""
+    d = json.loads(open(made, encoding="utf-8").read())
+    d["my_conclusion"] = "Fly it at 60."
+    with open(made, "w", encoding="utf-8") as fh:
+        json.dump(d, fh)
+    body = asked(made)
+    assert "Fly it at 60." in web.post("/api/sweep/boss", json=body).json()["html"]
+    assert "Fly it at 60." not in web.post("/api/sweep/boss", json={**body, "mine": ""}).json()["html"]
+    for more in ([], ["--full"]):
+        assert main(["study-report", str(made), "--out", str(tmp_path / "x.html"), *more]) == 0
+        assert "Fly it at 60." in (tmp_path / "x.html").read_text(encoding="utf-8"), more

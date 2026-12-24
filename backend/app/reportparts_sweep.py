@@ -47,10 +47,11 @@ def sweep(p: Part, data: Optional[Dict[str, Any]], o: Dict, arg: str = "") -> No
     c: Optional[Dict[str, Any]] = None
     if tbl:
         from app.report_words import WORDS
-        from app.reportparts_sweep_lead import conclusion_of, lead
+        from app.reportparts_sweep_lead import conclusion_of, lead, own_words, picture_of
         c = conclusion_of(tbl)
         if c:
-            lead(p, c, None if o.get("table") else tbl.get("picture"), short=bool(o.get("table")))
+            lead(p, c, None if o.get("table") else tbl.get("picture") or picture_of(tbl, c, p.lang), short=bool(o.get("table")))
+            own_words(p, str(tbl.get("mine") or ""))
             if not o.get("table"):
                 p.say("%s %s" % (under, (WORDS.get(p.lang) or WORDS["en"])["bpHow"]))
                 study = under = under + "#"
@@ -508,7 +509,8 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
         if L.get("#hl"):
             p.hl("fail", 1.0, lab("noAnswer"))
     else:
-        from app.reportparts_sweep_lead import lead
+        from app.reportparts_sweep_lead import lead, own_words
+        from svcore.sweep.boss_page import my_conclusion
         from svcore.sweep.from_study import conclusion_of_study
         c = result["counts"]
         try:
@@ -517,6 +519,7 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
             top_ = None
         if top_ and not headed:                               # the same head as every screen's; under it only numbers
             lead(p, top_, None, short=True)
+            own_words(p, my_conclusion(s))
         said = "" if not c["feasible"] else S_["sv_study_holds1"].format(n=c["feasible"], of=c["values"]) if one is not None else lab("holds", n=c["feasible"], of=c["values"])
         cmp = (result.get("monteCarlo") or {}).get("compare")
         if cmp:                                               # MC: the best against the runner-up, paired on the seeds

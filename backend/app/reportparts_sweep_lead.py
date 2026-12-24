@@ -1,7 +1,7 @@
 """How the report's [[sweep]] opens (owner, 2026-12-24: the main thing first): the decision and its reason - or that nothing was
 chosen yet, and the best so far -, what it was judged on, whether it is solid, what would change it, and the one picture. The
 rest is under one heading, *How it was done*. The facts are the page's own (svcore/sweep/conclusion.py), as on the page for
-the boss (frontend/src/sweeps/bossParts.ts) and in its words (report_words.py)."""
+the boss (svcore/sweep/boss_page.py) and in its words (report_words.py)."""
 from typing import Any, Dict, List, Optional
 
 from app.reportparts_base import Part
@@ -30,6 +30,22 @@ def _in_words(text: str, W: Dict[str, str]) -> str:
     return text
 
 
+def picture_of(req: Dict[str, Any], c: Dict[str, Any], lang: str) -> Optional[Dict[str, str]]:
+    """The one picture, as on the page for the boss - drawn by the same maker: {png, caption}; None: there is none."""
+    import base64
+
+    from app import boss_file
+    from app.routes.sweep_conclusion import ConclusionReq, _of
+    from svcore.sweep import boss_page
+    try:
+        p, a, q, s, t = _of(ConclusionReq(id=str(req.get("id") or ""), question={**(req.get("question") or {}), **(req.get("decision") or {})}))
+        page = boss_page.page(p, a, q, c, boss_file.words(lang), lang, s, t)
+        svg = page.svg()
+        return {"png": "data:image/png;base64," + base64.b64encode(boss_file.raster(svg)).decode(), "caption": page.caption} if svg else None
+    except Exception:          # noqa: BLE001 - the part without it
+        return None
+
+
 def _line(x: Dict[str, Any], W: Dict[str, str]) -> str:
     """A line of the head as a sentence, its marks in words."""
     from svcore.sweep.conclude import worded
@@ -47,6 +63,13 @@ def head_line(h: Dict[str, Any], lang: str) -> str:
     W = WORDS.get(lang) or WORDS["en"]
     title = _line({"parts": [h["title"]]}, W).rstrip(".")
     return title + (": " + _line(h["lines"][0], W).rstrip(".") if h["title"]["code"] == "h_set" and h["lines"] else "")
+
+
+def own_words(p: Part, mine: str) -> None:
+    """K6: *My conclusion*, as the user wrote it beside the page for the boss - the study's one text."""
+    from app.report_words import WORDS
+    if mine.strip():
+        p.say("**%s:** %s" % ((WORDS.get(p.lang) or WORDS["en"])["tpBossMine"], mine.strip()))
 
 
 def lead(p: Part, c: Dict[str, Any], picture: Any = None, short: bool = False) -> None:

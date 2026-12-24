@@ -2,7 +2,7 @@
    otherwise, a value preferred for other reasons, or, when each combination ran in one scenario only, the runs by scenario
    (T3.8). It puts the server's conclusion and the answer's columns in their places; nothing is worked out. */
 import type { TFn } from "../i18n";
-import { judgeSaid, notFinal, pictureSaid, val, type Conclusion, type WhatIf } from "./conclusion";
+import { judgeSaid, pictureSaid, starOf, val, type Conclusion, type WhatIf } from "./conclusion";
 import type { Col, Concluded, ConclusionAssumption, ConclusionPreferred, LinePoint } from "./model";
 import { EACH_DOT, xTicks, type Dots, type Limit, type Line, type Mark, type Picture, type PictureXY } from "./picture";
 import { labelOf } from "./scales";
@@ -34,7 +34,7 @@ export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = f
   const cols = setColumns(s), y = cols.get("#goal"), goal = s.question.goal?.column ?? "";
   if (!y || !goal) return null;
   const judge = judgeSaid(t, c), label = goal === "#score" ? t("cc_score") : goal, yText = judge ? t("rvAxisJudged", { c: label, judge }) : label;
-  const ok = holdsOf(s, cols), limits = limitsOf(s, goal), best = c.places[0], grey = c.state === "luck", none = c.state === "none_holds", open = c.head ? c.head.mark === "none" || none || notFinal(c) : none;
+  const ok = holdsOf(s, cols), limits = limitsOf(s, goal), best = c.places[0], grey = c.state === "luck", none = c.state === "none_holds", open = none || starOf(c) === "○";
   // the chosen one, when it is not the star: a mark, a point and a line of its own (W1); of the places it is, it is told once
   const now = c.chosen?.now ?? null, mine = now && best && now.set !== best.set ? now : null, tick = now && !mine ? "✓ " : "";
   const places = c.places.filter((p) => p.n === 1 || p.set !== mine?.set);

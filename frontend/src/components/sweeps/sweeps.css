@@ -905,7 +905,10 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .tp-boss-page { width: min(1000px, 94vw); max-height: 92vh; height: 92vh; }
 .tp-boss-mine { display: flex; flex-direction: column; gap: 4px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
 .tp-boss-mine textarea { width: 100%; resize: vertical; }
-.tp-boss-frame { flex: 1; width: 100%; border: 0; padding: 0; min-height: 0; }
+.tp-boss-room { flex: 1; min-height: 0; overflow: auto; background: #eef1f6; position: relative; }
+.tp-boss-room iframe { display: block; width: 100%; border: 0; min-height: 100%; }
+/* the page being drawn, under the one on screen until it is whole */
+.tp-boss-room iframe.tp-boss-next { position: absolute; inset: 0 0 auto 0; opacity: 0; pointer-events: none; }
 p.tp-boss-frame { padding: 18px; }
 
 /* SF: Data - the first line (how the table was read, the best so far, the main button), the line-per switch; Results - the folds */

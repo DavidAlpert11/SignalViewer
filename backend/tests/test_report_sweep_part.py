@@ -216,3 +216,8 @@ def test_a_contour_chart_in_the_report_with_its_slice():
     with um.patch.object(sweep_report, "fig_contour", spy):
         _expand({"table": sweep})
     assert seen["title"] == "Held: cruise_mps = 12" and 0 < seen["n"] < seen["all"]
+
+
+def test_my_conclusion_is_in_the_part_above_how_it_was_done():
+    out, _ = _expand({"table": {**_table_payload(), "mine": "Fly it at 60."}})
+    assert "**My conclusion:** Fly it at 60." in out and out.index("Fly it at 60.") < out.index("How it was done")
