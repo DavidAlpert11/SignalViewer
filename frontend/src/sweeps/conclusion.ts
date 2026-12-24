@@ -75,6 +75,7 @@ export function said(t: TFn, c: Concluded | null | undefined): string {
     if (k === "judge") return t(`cc_judge_${v}` as TKey);
     if (k === "n" && (v === "*" || v === "chosen")) return v === "*" ? "★" : "✓";
     if (k === "n" && v === "it") return t("cc_it");
+    if (k === "lim") return t(`cc_lim_${v}` as TKey);
     if (k === "how" && `cc_how_${v}` in dictionaries.en) return t(`cc_how_${v}` as TKey);
     if (k === "reasons" && Array.isArray(v)) return (v as Concluded[]).map((x) => said(t, x)).join("; ");
     if (k === "among" && Array.isArray(v)) return amongSaid(t, v as (string | number)[]);
@@ -84,7 +85,7 @@ export function said(t: TFn, c: Concluded | null | undefined): string {
     if (k === "list") return iso(String(v).replace(/\.(csv|tsv|txt|xlsx?|parquet|mat|json|h5)(?= |,|$)/gi, ""));
     return typeof v === "number" ? val(v) : iso(String(v));
   };
-  const text = t(key as TKey, Object.fromEntries(Object.entries(c.args).map(([k, v]) => [k, word(k, v)])));
+  const text = t(key as TKey, Object.fromEntries(Object.entries({ lim: "many", ...c.args }).map(([k, v]) => [k, word(k, v)])));
   return c.args.n === "it" ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 

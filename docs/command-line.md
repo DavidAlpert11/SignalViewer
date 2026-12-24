@@ -475,7 +475,7 @@ decision]]` in a report document; `--only` without it leaves it out). A question
 ## A sweep's results: `sweep`
 
 ```bash
-signalviewer-cli sweep results.csv --question question.json         # how many sets hold, the best five
+signalviewer-cli sweep results.csv --question question.json         # how many sets meet the limits, the best five
 signalviewer-cli sweep results/ --question study.svsweep --top 10   # a folder of tables; a study saved by the app
 signalviewer-cli sweep results.csv --question q.json --min-holding 3 --json
 ```
@@ -492,13 +492,13 @@ goal. The answer is the app's: how many parameter sets meet every condition in e
 combination, and the best of them. On the bundled example (`examples/sweeps/drone_tuning.csv`):
 
 ```
-12 of 45 parameter sets hold in all 18 combinations (0 miss a combination)
+12 of 45 parameter sets meet the limits in all 18 combinations (0 miss a combination)
   roll_error_deg <= 5: met by 27
   overshoot_pct <= 15: met by 28
   1. kp_roll=0.2, ki_roll=0.02, filter_hz=10, goal=47.86
 ```
 
-Exit code 0 = at least `--min-holding` sets hold (default 1), 1 = fewer, 2 = the table or the
+Exit code 0 = at least `--min-holding` sets meet the limits (default 1), 1 = fewer, 2 = the table or the
 question cannot be read - so a CI job fails when a change leaves no tuning that works everywhere.
 
 **The question flag by flag** (on top of `--question` when both are given) - what the app's *Columns and goal* step sets:

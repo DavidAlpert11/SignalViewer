@@ -160,7 +160,8 @@ def remember(s: studies.Study, r: studies.Round, st: Dict[str, Any], to: Optiona
 
 def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
     """The last round's failed runs, for its one line: {round, n, sent, reason, reasons: [{reason, n}], at: {column, value, n,
-    reason, fix} - every run at one value failed and no other did -, outside: the same reason on different values (a licence, the
+    reason, fix} - every run at one value failed and no other did -, at_values: {column, values, n}: the same of several values too
+    (one: that one) -, again: the sentence that such runs would fail again, outside: the same reason on different values (a licence, the
     disk: not the values), twice: {n, reason, combinations} - failed for the same reason again -, offer: how many *Run them
     again* sends (a run that failed twice alike is not offered)}. None: none failed."""
     if not s.history:
@@ -192,10 +193,14 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None) -> Optional[
     at = _at_one_value(s, r, lost, good)
     if at is not None:
         at["reason"] = _reason(groups[0][0])
+    tied = {"column": at["column"], "values": [at["value"]], "n": at["n"]} if at is not None else _at_values(s, lost, good)
     vary = {c for p in lost for c, v in p.values.items() if not _same(v, lost[0].values.get(c))}
     out: Dict[str, Any] = {"round": r.round, "n": len(bad), "sent": len(r.proposals), "reason": _reason(groups[0][0]),
-                           "reasons": [{"reason": _reason(g[0]), "n": len(g)} for g in groups[:5]], "at": at,
-                           "outside": at is None and len(groups) == 1 and len(bad) > 1 and bool(vary), "twice": None, "offer": len(bad) - len(again)}
+                           "reasons": [{"reason": _reason(g[0]), "n": len(g)} for g in groups[:5]], "at": at, "at_values": tied, "again": None,
+                           "outside": tied is None and len(groups) == 1 and len(bad) > 1 and bool(vary), "twice": None, "offer": len(bad) - len(again)}
+    if tied is not None:                                      # (nothing in them is left to chance: said before they are offered again)
+        from svcore.sweep.conclude import said as sentence
+        out["again"] = sentence("fail_again", column=tied["column"], among=tied["values"])
     if again:
         out["twice"] = {"n": len(again), "reason": _reason(again[0]), "combinations": [_common(s, of[x["run_id"]]) for x in again[:50]]}
     return out
@@ -219,6 +224,21 @@ def _at_one_value(s: studies.Study, r: studies.Round, lost: List[studies.Proposa
                    "gone_on_without": r.round} if text is not None else None
             return {"column": c, "value": v, "n": len(bad), "fix": fix}
     return None
+
+
+def _at_values(s: studies.Study, lost: List[studies.Proposal], good: List[studies.Proposal]) -> Optional[Dict[str, Any]]:
+    """The input at some of whose values every run failed (two at least of each), while none failed at its others: the one with
+    the fewest such values. None: no input explains the failures."""
+    from svcore.loop import start_names
+    bad, ok = [_common(s, p) for p in lost], [_common(s, p) for p in good]
+    found: List[Dict[str, Any]] = []
+    for c in start_names(s) if good else []:
+        v = [x.get(c) for x in bad]
+        each = [y for k, y in enumerate(v) if not any(_same(y, z) for z in v[:k])]
+        if any(y is None or sum(_same(y, z) for z in v) < 2 or any(_same(y, x.get(c)) for x in ok) for y in each):
+            continue
+        found.append({"column": c, "values": sorted(each, key=lambda y: (isinstance(y, str), y)), "n": len(bad)})
+    return min(found, key=lambda x: len(x["values"]), default=None)
 
 
 def without(s: studies.Study, column: str, value: Any) -> Optional[str]:
@@ -282,6 +302,8 @@ def failed_said(f: Dict[str, Any]) -> List[str]:
     else:
         out.append(f"{f['n']} of {f['sent']} runs of round {f['round']} failed: {f['reason']}"
                    + (" The same on different values: look outside them (a licence, the disk, a file)." if f["outside"] else ""))
+    if f.get("again"):
+        out.append(f["again"]["text"])
     if f["twice"]:
         out.append(f"Failed twice: {f['twice']['reason']} ({f['twice']['n']} runs)")
     return out

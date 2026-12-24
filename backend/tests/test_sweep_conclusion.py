@@ -1,6 +1,7 @@
 """Rules T - T3: the whole conclusion (svcore/sweep/conclusion.py). Every claim is held against the table itself, counted
 here the slow and plain way: with runs that were not made, a study's list wider than what was run, inputs without steps,
 scenarios missing, an assumption at its value, a preferred value, a decision."""
+import re
 import itertools
 import json
 import os
@@ -126,7 +127,7 @@ def test_what_is_not_known_is_not_said():
     r = np.random.default_rng(1)
     s = pd.DataFrame({"x": r.random(80), "y": r.random(80)}).assign(miss=lambda d: d.x + d.y, ok=1)
     c = conclusion(*ask(s))
-    assert [x["stands"] for x in c["places"]] == ["nearest"] and c["places"][0]["said"]["text"] == "The 5 nearest: 5 meet the limits." and c["picture"]["input"] is None
+    assert [x["stands"] for x in c["places"]] == ["nearest"] and c["places"][0]["said"]["text"] == "The 5 nearest: 5 meet the limit." and c["picture"]["input"] is None
     # no limit: nothing holds or fails
     c = conclusion(*ask(df, (), **KNOWN))
     assert len(c["places"]) == 1 and c["places"][0]["stands"] is None and c["places"][0]["said"]["code"] == "beside_worst" and c["assumptions"][0]["said"]["code"] == "assume_plain"
@@ -263,7 +264,7 @@ def test_the_facts_of_a_decision_are_the_chosen_ones():
     assert c["places"][0]["goal"] == 13 and x["now"]["is"] is None                          # the star is the best, never the chosen
     assert x["now"]["goal"] == 17.714 and x["now"]["judged"]["text"].startswith("miss is 17.71 at the worst wind") and x["now"]["stands"] == "solid"
     assert [(v["value"], v["holds"]) for v in x["assumptions"][0]["values"]] == [(80, True), (120, False)]
-    assert x["changes"]["state"] == "breaks" and x["changes"]["said"][0]["text"] == "If payload is 120, ✓ breaks the limits: miss is 40.71."
+    assert x["changes"]["state"] == "breaks" and x["changes"]["said"][0]["text"] == "If payload is 120, ✓ breaks the limit: miss is 40.71."
     # the value on the card is the one that breaks a shown place (80 was harmless), and each is told by its own number
     a = c["assumptions"][0]
     assert a["hurts"] == 120 and a["said"]["args"]["n"] == "chosen" and {s["args"]["n"]: s["code"] for s in a["each"]} == {"*": "assume_worse", 2: "assume_breaks", "chosen": "assume_breaks"}
@@ -284,7 +285,7 @@ def test_the_facts_of_a_decision_are_the_chosen_ones():
     text = []
     assert lead(SimpleNamespace(lang="en", say=text.append), c)
     text = "\n".join(text)
-    assert "miss is 17.71 at the worst wind" in text and "If payload is 120, the chosen one breaks the limits: miss is 40.71." in text and "13" not in text
+    assert "miss is 17.71 at the worst wind" in text and "If payload is 120, the chosen one breaks the limit: miss is 40.71." in text and "13" not in text
     # the same one chosen as is the star: it is told once
     c = conclusion(*ask(program(BESIDE), LIMIT, assume=["payload"], assumed={"payload": 100}, chosen={"set": MINE["best"]["set"]}))
     assert c["chosen"]["now"]["is"] == 1 and [r_["who"] for r_ in c["table"]["rows"]] == ["chosen", "second"]
@@ -297,7 +298,7 @@ def test_nothing_changes_it_is_said_only_when_all_was_tried():
         return conclusion(*ask(df, (("miss", "<=", 60),), **{**q, "chosen": MINE, **more}))["chosen"]["changes"]
     whole = program()
     got = of(whole)
-    assert got["state"] == "none" and got["said"][0]["text"] == "Nothing that was tried changes the decision: it meets the limits at every other payload, and in all 5 one step away."
+    assert got["state"] == "none" and got["said"][0]["text"] == "Nothing that was tried changes the decision: it meets the limit at every other payload, and so do all 5 one step away."
     here = (whole.azimuth == 60) & (whole.distance == 1750) & (whole.gain == 1)
     got = of(whole[~(here & (whole.payload == 80))])
     assert got["state"] == "unknown" and [s["code"] for s in got["said"]] == ["change_unrun_at"]
@@ -464,7 +465,7 @@ def test_a_sentence_that_names_a_combination_agrees_with_its_own_row():
             assert a["then"] == max(g["goal"] for g in got), (seed, s)
     assert codes >= {"own_holds", "own_breaks", "assume_breaks", "assume_worse"}
     c = conclusion(*ask(program(), LIMIT, assume=["payload"], assumed={"payload": 100}))
-    assert c["places"][0]["assume"][0]["text"] == "With payload 80 and 120 ★ meets the limits too: miss is 15 at worst."
+    assert c["places"][0]["assume"][0]["text"] == "With payload 80 and 120 ★ meets the limit too: miss is 15 at worst."
 
 
 def test_the_title_the_axis_and_the_marks_are_one_object():
@@ -494,7 +495,7 @@ def test_why_not_the_star_only_by_what_the_numbers_show():
     more = {"assume": ["payload"], "assumed": {"payload": 100}}
     w = conclusion(*ask(program(BESIDE[2:4]), LIMIT, **more, prefer={"gain": 1}, chosen=MINE))["chosen"]["why_not"]
     assert [x["code"] for x in w["reasons"]] == ["why_edge", "why_prefer"]
-    assert w["said"]["text"] == "Why not ★ (azimuth = 120, distance = 1250, gain = 1.8; miss 13): one step in azimuth and gain breaks the limits; it needs gain 1.8, not 1."
+    assert w["said"]["text"] == "Why not ★ (azimuth = 120, distance = 1250, gain = 1.8; miss 13): one step in azimuth and gain breaks the limit; it needs gain 1.8, not 1."
     # it stands as well and nothing is preferred: no reason is made up
     c = conclusion(*ask(mission(), LIMIT, **more, chosen={"set": {"azimuth": 60, "distance": 1750, "gain": 1}}))
     assert c["chosen"]["why_not"] is None
@@ -515,4 +516,21 @@ def test_the_open_combination_has_its_own_row():
     d = a["data"]
     i = next(i for i in range(p.n_sets) if (d["azimuth"][i], d["distance"][i], d["gain"][i]) == (60, 1750, 1))
     x = around_set(p, a, q, i)["assumptions"][0]
-    assert x["values"] == [80, 100, 120] and [y["goal"] for y in x["cells"]] == [17.714, 17.714, 40.714] and x["said"]["text"] == "It breaks the limits if payload is 120: miss is 40.71."
+    assert x["values"] == [80, 100, 120] and [y["goal"] for y in x["cells"]] == [17.714, 17.714, 40.714] and x["said"]["text"] == "It breaks the limit if payload is 120: miss is 40.71."
+
+
+def test_one_limit_is_the_limit_and_several_the_limits():
+    def texts(limits):
+        out = []
+
+        def walk(x):
+            if isinstance(x, dict):
+                out.extend([x["text"]] if isinstance(x.get("text"), str) else [])
+                x = list(x.values())
+            for y in x if isinstance(x, list) else []:
+                walk(y)
+        walk(conclusion(*ask(program(BESIDE), limits, assume=["payload"], assumed={"payload": 100}, chosen=MINE)))
+        return " ".join(out)
+    one, two = texts(LIMIT), texts((*LIMIT, ("miss", ">=", -100)))
+    assert "the limit" in one and "the limits" not in one and "the limits" in two
+    assert not re.search(r"\bholds?\b", one + two)

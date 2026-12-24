@@ -162,11 +162,21 @@ def test_a_range_without_its_end():
         assert whole.without(s, "a", v) == want
 
 
+def test_a_failure_everywhere_is_not_put_on_a_value(tmp_path):
+    s = _windy(tmp_path, fails=[40.0, 60.0, 90.0])
+    with pytest.raises(L.LauncherError):
+        loop.run_round(s)
+    f = whole.failures(_again(s))
+    assert f["at_values"] is None and f["again"] is None and f["outside"] and "outside them" in whole.failed_said(f)[0]
+
+
 def test_failed_twice_alike_is_not_offered_until_the_command_changes(tmp_path):
     s = _windy(tmp_path, fails=[40.0, 90.0])
     loop.run_round(s)
     f = whole.failures(_again(s))
-    assert f["at"] is None and f["outside"] and f["twice"] is None and "outside them" in whole.failed_said(f)[0]
+    # every run at 40 and at 90 failed, none at 60: the values explain it, and it is said before they are offered again
+    assert f["at"] is None and not f["outside"] and f["twice"] is None and f["at_values"] == {"column": "azimuth", "values": [40, 90], "n": 4}
+    assert "fail again the same way" in f["again"]["text"] and "every run at azimuth 40 and 90 failed" in whole.failed_said(f)[1]
     L.rerun_failed(_again(s))
     L.wait(_again(s), timeout=30, poll=0.1)
     f = whole.failures(_again(s))

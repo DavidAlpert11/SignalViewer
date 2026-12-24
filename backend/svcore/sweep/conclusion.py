@@ -799,6 +799,7 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
     sp = x.space if x.space is not None and x.space.sets and x.space.inside else None
     out: Dict[str, Any] = {**told.conclude(p, a, q, x.space), "best": None, "places": [], "assumptions": [], "preferred": [], "picture": None, "closest": None,
                            "judged_on": _judged_on(r, x.at, x.every), "table": None, "tables": [], "by_table": _by_table(r), "lead": None,
+                           "other_tables": [],                 # (the route fills it: strip.same_place)
                            # of the values typed; `more`: those tried beside them, told apart
                            "tried": {"n": sp.inside if sp else n, "of": sp.sets if sp else None, "more": max(0, n - sp.inside) if sp else 0}}
     fair = _unequal(r)
@@ -836,7 +837,7 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
         for y in out["preferred"]:
             if y["place"]:
                 y["place"]["assume"] = [z["said"] for z in _rows_of(x, y["place"])]
-    return out
+    return told.with_limits(out, len(q.get("conditions") or []))
 
 
 def _rows_of(x: "_Asked", place: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -860,7 +861,8 @@ def around_set(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], i: int, study:
         kept = a["_asked"] = (key, _Asked(p, a, q, study, table))
     x = kept[1]
     s = _place(x.r, i, 0)
-    return {**{k: s[k] for k in ("stands", "beside", "unrun", "measured", "limits")}, "stands_said": s["said"], "assumptions": _rows_of(x, s)}
+    return told.with_limits({**{k: s[k] for k in ("stands", "beside", "unrun", "measured", "limits")}, "stands_said": s["said"], "assumptions": _rows_of(x, s)},
+                            len(q.get("conditions") or []))
 
 
 def what_if(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], column: str, value: Any, study: Any = None, table: Any = None) -> Dict[str, Any]:
@@ -869,20 +871,21 @@ def what_if(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], column: str, valu
     from svcore.sweep.evaluate import QuestionError
     x = _Asked(p, a, q, study, table)
     if x.best is None:
-        raise QuestionError("Nothing holds yet: there is no best to ask about.")
+        raise QuestionError("Nothing meets the limits yet: there is no best to ask about.")
     r = x.r
     places = _places(r, x.best)
     _, mine = _chosen(r, x.best, x.decision, places, _judged_on(r, x.at, x.every))
     shown = [*places, *([mine] if mine is not None and mine["n"] == "chosen" else [])]
     pic = _picture(r, shown)
     j = r.by.g.params.index(pic["input"]) if pic and pic["input"] and r.by is not None else None
+    n = len(q.get("conditions") or [])
     if column in r.inputs:
-        return {"kind": "preferred", **_preferred(r, x.best, column, value, j)}
+        return told.with_limits({"kind": "preferred", **_preferred(r, x.best, column, value, j)}, n)
     if column not in p.df.columns or column in p.outputs:
         raise QuestionError(f"{column} is no input of these runs.")
     if not same_value(x.every.df[column], value).any():
         raise QuestionError(f"No run has {column} = {value} (there are: {', '.join(map(show, _values(x.every, column)[:12]))}).")
-    return {"kind": "assumption", **_assumption(r, x.every, x.at, shown, column, only=value, pic=j)}
+    return told.with_limits({"kind": "assumption", **_assumption(r, x.every, x.at, shown, column, only=value, pic=j)}, n)
 
 
 def decide(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], values: Dict[str, Any], why: str = "", study: Any = None, table: Any = None) -> Dict[str, Any]:

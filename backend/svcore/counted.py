@@ -761,5 +761,5 @@ def _said_warnings(answer: Dict[str, Any], at: Any, rounds: Any) -> List[str]:
             out.append(f"The program changed between round {w['was_round']} and round {w['round']}: the results of {rounds(w['rounds'])} are another program's."
                        if w["round"] != w["was_round"] else f"The program changed inside round {w['round']}: some of its runs were sent again with another one.")
         elif c == "uncounted_better":
-            out.append(f"{'Round ' + str(w['round']) if 'round' in w else w['name']}, which is not counted, holds a better set: {at(w['values'])}.")
+            out.append(f"{'Round ' + str(w['round']) if 'round' in w else w['name']}, which is not counted, has a better set: {at(w['values'])}.")
     return out

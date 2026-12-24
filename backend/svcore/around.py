@@ -21,7 +21,7 @@ from svcore import study as studies
 
 KEY = "around"
 TEXTS = {
-    "no_best": "There is no best to look around: no combination holds yet.",
+    "no_best": "There is no best to look around: no combination meets the limits yet.",
     "bad_set": "Say each input's value once: {names}.",
     "nothing": "Nothing is left between {values} and what was run beside it.",
     "all_unticked": "Every input is unticked: tick one to look around {values}.",

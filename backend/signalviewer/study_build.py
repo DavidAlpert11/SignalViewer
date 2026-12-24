@@ -26,7 +26,7 @@ CHOICES = {"not_counted": ("not_counted", True), "count": ("not_counted", False)
 _LIMIT = re.compile(r"\s*([^\W\d]\w*)\s*(>=|<=)\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*")
 REPORT_WORDS = {
     "title": "Study", "setup": "Set-up", "param": "Input", "step": "step", "constraints": "Conditions on the inputs", "tables": "Tables and goals", "table": "Table",
-    "goal": "Goal", "limits": "Limits", "over": "Judged by", "answer": "The answer", "noAnswer": "No results yet.", "holds": "{n} of {of} sets hold.", "notRun": "not run",
+    "goal": "Goal", "limits": "Limits", "over": "Judged by", "answer": "The answer", "noAnswer": "No results yet.", "holds": "{n} of {of} sets meet the limits.", "notRun": "not run",
     "fails": "fails", "more": "{n} more sets are not listed.", "rounds": "Rounds", "noRounds": "No rounds yet.", "round": "Round", "date": "Date", "runs": "Runs", "done": "Back"}
 
 
@@ -457,7 +457,7 @@ def answer_lines(ans: Dict[str, Any]) -> List[str]:
     b = ans["best"]
     return [*(["  " + x for x in counted.said(ans)]),
             f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {ans['held']} of {ans['of']} hold)" if b else
-            f"  no best: {ans.get('why') or 'no set holds'}"]
+            f"  no best: {ans.get('why') or 'no set meets the limits'}"]
 
 
 def cmd_rounds(a: argparse.Namespace) -> int:
@@ -533,7 +533,7 @@ def cmd_choose(a: argparse.Namespace) -> int:
     if what.lower() == "best" or re.fullmatch(r"[1-3]", what):
         n = 1 if what.lower() == "best" else int(what)
         if n > len(c["places"]):
-            raise Refused(f"There is no place {n} to choose: " + (f"the conclusion has {len(c['places'])}." if c["places"] else "nothing holds, or no goal is set."))
+            raise Refused(f"There is no place {n} to choose: " + (f"the conclusion has {len(c['places'])}." if c["places"] else "nothing meets the limits, or no goal is set."))
         values = c["places"][n - 1]["values"]
     else:
         parts = [x.split("=", 1) for x in what.split(",") if x.strip()]
@@ -862,7 +862,7 @@ def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
             "--yes to run without asking); with nothing chosen: the recordings there are")
     p.add_argument("study", help="the .svstudy.json file")
     p.add_argument("--sets", action="append", metavar="A=1,B=2", help="a combination by its inputs (again: several)")
-    p.add_argument("--top", type=int, metavar="N", help="the best N that hold")
+    p.add_argument("--top", type=int, metavar="N", help="the best N that meet the limits")
     p.add_argument("--runs", action="append", type=int, metavar="NUMBER", help="a run of the rounds by its number, in its own scenario (again: several)")
     p.add_argument("--scenarios", default="worst", metavar="worst|all|A=1;A=2", help="which scenarios of each: the worst (as usual), all, or those named")
     p.add_argument("--record-value", metavar="[FILE:]NAME=VALUE", help="what makes the program record, kept in the study: a value it reads (../model/config.xml:record=1)")

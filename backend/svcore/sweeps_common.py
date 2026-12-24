@@ -527,7 +527,7 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
     obj = objective.expr.strip()
     if not obj and not spec.constraints:
         raise StudyError(f"Table '{spec.name or spec.id}' has no goal yet. In Columns and goal, choose what to minimise or "
-                         "maximise, or give a limit (at most / at least) the runs must hold.")
+                         "maximise, or give a limit (at most / at least) the runs must meet.")
     sign = 1.0 if objective.sense == "min" else -1.0
     # the owner (2026-12-14): a goal of limits only ("find the sets that hold") is a goal - every set that holds
     # scores the same; the sets that fail are ordered by how many of their runs fail, as always

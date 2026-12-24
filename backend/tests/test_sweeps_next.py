@@ -165,7 +165,7 @@ def test_rank_prints_the_best_and_writes_a_csv(tmp_path, capsys):
         shutil.copy(os.path.join(src, f), tmp_path / f)
     assert study_cli(["rank", str(tmp_path / "fixture.svstudy.json"), "--csv", str(tmp_path / "r.csv")]) == 0
     out = capsys.readouterr().out
-    assert "4 of 8 values hold in every table" in out and "Pareto" in out
+    assert "4 of 8 values meet the limits in every table" in out and "Pareto" in out
     assert len(pd.read_csv(tmp_path / "r.csv")) == 8
 
 

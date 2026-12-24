@@ -194,6 +194,31 @@ def beside(s: studies.Study, t: studies.TableSpec, r: ready_tables.Ready, p: Pre
     return out
 
 
+def same_place(ready: List[ready_tables.Ready], bests: Dict[str, Any], c: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Each table beside the study's rounds: its own best, and which shown combination of the conclusion `c` it is, if any
+    (`same_as`: "*", the place's number, "chosen"). An input it does not have is said: the same as far as is known."""
+    from svcore.sweep.conclude import said
+    from svcore.sweep.evaluate import same_value
+    shown = [("*" if x["star"] else x["n"], x["values"]) for x in c["places"]]
+    now = (c.get("chosen") or {}).get("now")
+    if now and now["is"] is None:
+        shown.append(("chosen", now["values"]))
+    out = []
+    for r in ready:
+        best = bests.get(r.id)
+        row: Dict[str, Any] = {"table": r.id, "name": r.name, "as": "compare" if r.compare else "join", "best": best, "same_as": None, "said": None}
+        out.append(row)
+        if best is None:
+            continue
+        for n, values in shown:
+            have = [k for k in values if k in best["values"]]
+            if have and all(same_value(pd.Series([values[k]]), best["values"][k])[0] for k in have):
+                lack = [k for k in values if k not in have]
+                row.update(same_as=n, said=said("same_place_known", table=r.name, n=n, columns=lack) if lack else said("same_place", table=r.name, n=n))
+                break
+    return out
+
+
 def checked(p: Prepared, q: Dict) -> Optional[Dict[str, Any]]:
     """R10, was the data looked at: rows that are there twice, empty cells in what is judged, combinations in more than one
     table - each said, none silently. None: a study's rounds (they have their own sentence)."""
@@ -220,8 +245,10 @@ def _goal_text(g: Any) -> str:
 
 
 def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Dict[str, Any]], name: str = "",
-          details: Optional[Dict[int, Dict[str, Any]]] = None, compared: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
-    """The strip's answer. p, a: the question's own answer (what is ticked); each: `_each`, which no tick changes."""
+          details: Optional[Dict[int, Dict[str, Any]]] = None, compared: Optional[Dict[str, Dict[str, Any]]] = None,
+          reserved: Optional[Dict[str, List[Dict[str, Any]]]] = None) -> Dict[str, Any]:
+    """The strip's answer. p, a: the question's own answer (what is ticked); each: `_each`, which no tick changes; reserved:
+    what stays to be known of each joined table (table_match.reservations)."""
     cnt = p.counting
     star = star_of(p, a, cnt)
     each = _counts_as(p, a, cnt, each)
@@ -238,7 +265,8 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
             off = next((x for x in on["computed_on"].get("tables_not_counted", []) if x["id"] == r.id), None)
             why = r.why or (off["why"] if off else "")
             chip(f"t:{r.id}", {"table": r.id, "name": r.name, "as": "compare" if r.compare else "join", "runs": r.rows, "counted": not why,
-                               "can_count": r.joins, **({"why": why} if why else {}), "missing": r.missing, "only": r.only})
+                               "can_count": r.joins, **({"why": why} if why else {}), "missing": r.missing, "only": r.only,
+                               "reservations": (reserved or {}).get(r.id) or []})
             if r.compare:
                 chips[-1].update((compared or {}).get(r.id) or {})
             elif not why:                     # the rounds ran some of its combinations again: its best is of the others

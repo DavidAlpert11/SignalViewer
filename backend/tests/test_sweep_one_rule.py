@@ -106,7 +106,7 @@ def test_every_place_says_the_same_of_rinas_tables(rina, tmp_path, capsys):
     from app.store import Store
     md = expand_all(Store(), "⟦0⟧", [{"kind": "part", "part": "sweep", "arg": "", "opts": [], "runs": [], "sweep": {"table": {"id": tid, "question": q, "title": "t", "sections": [], "summary": [], "labels": {},
                                      "columns": ["#rank", "Kp", "#goal", "#holds"], "axes": ["Kp", "fuel"]}}}], "en")[0]
-    assert "228 of 720 hold" in md
+    assert "228 of 720 meet" in md
     # the command line, as three tables and as a study made of them
     assert main(["sweep", *[os.path.join(HERE, n) for n in NAMES], "--goal", "fuel:min", "--condition", "overshoot <= 12", "--role", "wind=hold", "--export", str(tmp_path / "cli.csv"), "--json"]) == 0
     r = json.loads(capsys.readouterr().out)

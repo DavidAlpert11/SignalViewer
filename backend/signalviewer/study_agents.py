@@ -636,7 +636,7 @@ def cmd_show(a: argparse.Namespace) -> int:
     for x in (d.get("options") or {}).get("branches", []):
         bb = x["best"] or {}
         print(f"  branch {x['branch']}{' (stopped)' if x['stopped'] else ''}: "
-              + (f"best {bb['values']} score {bb['score']:.4g}" if bb.get("values") else "no set holds yet"))
+              + (f"best {bb['values']} score {bb['score']:.4g}" if bb.get("values") else "no set meets the limits yet"))
     return EXIT_OK
 
 
@@ -703,7 +703,7 @@ def add_agent_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--stop-runs", type=int, help="stop when this many runs are done")
     p.add_argument("--stop-converge", type=int, help="stop when the best did not improve over this many rounds")
     p.add_argument("--stop-converge-pct", type=float, help="... by more than this %% (with --stop-converge)")
-    p.add_argument("--stop-target", type=float, help="stop when the goal reaches this value with every condition held")
+    p.add_argument("--stop-target", type=float, help="stop when the goal reaches this value with every limit met")
     p.add_argument("--stop-hours", type=float, help="stop after this many hours")
     p.add_argument("--no-stop", action="store_true", help="no stop rules (the best unchanged for two rounds)")
     p.add_argument("--run-on", choices=("pc", "wrapper", "farm"), help="pc: the command per run, here (--workers at "
