@@ -30,6 +30,14 @@ model's parameters file `mission_run.model.json`): **Help → Examples → guida
 
 ![The end-to-end example: the Control tab with roll, altitude and speed against their commands, the stretches where a loop did not follow shaded, and the Events the app wrote by itself](images/61_gnc_end_to_end.png)
 
+**What the navigation is compared with**, in this order: the truth; else the more precise of the receivers - by its name (`rtk`, `ppk`, `ppp`,
+`dgps`, `novatel`, `septentrio`), by the accuracy both recorded (`hacc`, `eph`), or by a noise three times smaller; else the vehicle's own
+GNSS (`gps`, `gnss`...), which is said not to be the truth: its delay is taken out, and only a gap beyond what is usual between the two is
+said; else nothing, and the app says that the error was not checked. The line over the map and the report say which it was. Another one is
+chosen in the list beside that line, and kept in the recording's names file (`"reference": "gps"`). **Several solutions of one vehicle**
+(`ekf1` / `ekf2` / `ins`, `nav_a` / `nav_b`, `ekf[0]` / `ekf[1]`) are each compared; with no reference and three or more, the one that left
+the others is named.
+
 <!-- names-guide: written by the app (frontend/src/namingGuide.ts, SV_WRITE_NAMING=1 npx vitest run src/namingGuide.test.ts) - do not edit by hand -->
 ## How to build your log
 
@@ -178,7 +186,7 @@ The model's parameters file (the template - per radian, metres, kg, kg·m²):
 
 - **Truth / simulation**: `phys`, `physics`, `6dof`, `sixdof`, `six_dof`, `groundtruth`, `ground_truth`, `gt`, `truth`, `true`, `reference`, `sim`, `model`, `plant`, `dyn`
 - **Navigation solution**: `nav`, `navigation`, `ins`, `ekf`, `ahrs`, `est`, `kf`, `filter`, `fusion`
-- **Receiver**: `gps`, `gnss`, `rtk`, `rcv`, `rx`, `pvt`, `ublox`, `novatel`
+- **Receiver**: `gps`, `gnss`, `rtk`, `rcv`, `rx`, `pvt`, `ublox`, `novatel`, `septentrio`, `ppk`, `dgps`
 
 ### Units
 

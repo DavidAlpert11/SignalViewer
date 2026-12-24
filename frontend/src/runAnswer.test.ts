@@ -6,8 +6,9 @@ import type { CheckStep } from "./store/model";
 
 const plain = (s: string) => s.replace(/[\u2066-\u2069]/g, "");
 const el = (label: string, status: ChainElement["status"], text = ""): ChainElement => ({ element: label, label, status, text, why: [], ids: [] });
-const nav = (over: Partial<RunAnswer["nav"][number]> = {}) => ({ name: "ins", max: 25.92, t: 199.9, usual: 0.8, end: 1.4, seconds: 1.14, times: 7.36, ...over });
-const ch = (a: Partial<RunAnswer>, stages: ChainResult["stages"] = {}) => ({ stages, answer: { ref: "6dof", truth: true, end: null, nav: [], gnss: { name: "gps", m: 3.5, lag: 0.25 }, waypoint: null, ...a } }) as unknown as ChainResult;
+const nav = (over: Partial<RunAnswer["nav"][number]> = {}) => ({ name: "ins", max: 25.92, t: 199.9, usual: 0.8, end: 1.4, seconds: 1.14, times: 7.36, stands: true, ...over });
+const said = { head: "ins was off by up to 26 m, at 200 s.", lead: "The gap of ins: 1.1 s of flight, 7 × the usual error of gps.", against: "Compared with 6dof, the truth.", leads: true };
+const ch = (a: Partial<RunAnswer>, stages: ChainResult["stages"] = {}) => ({ stages, answer: { ref: "6dof", kind: "truth", choices: [], said: a.nav?.length ? said : null, end: null, nav: [], gnss: { name: "gps", m: 3.5, lag: 0.25 }, waypoint: null, ...a } }) as unknown as ChainResult;
 const HAVE: CheckStep[] = ["map", "navigation", "sensors", "guidance", "control", "sixdof"];
 const map = (c: ChainResult, have = HAVE) => { const a = answerOf(c, "map", have, "en")!; return { ...a, head: plain(a.head), lead: plain(a.lead) }; };
 
@@ -17,7 +18,7 @@ describe("WA-6: the bottom line of a run", () => {
   it("how it ended and how far the navigation went; the gap in the terms of the situation; navigation next", () => {
     const a = map(ch({ end: { d: 12, t: 240, closing: true, rate: -19 }, nav: [nav()], waypoint: { k: 3, d: 150, t: 139.9, believed: 2.5 } }));
     expect(a.head).toBe("The recording ends 12 m from the target, still closing. ins was off by up to 26 m, at 200 s.");
-    expect(a.lead).toBe("Guidance took waypoint 3 for reached (2.5 m) when it was 150 m away. The gap of ins: 1.1 s of flight, 7 × the usual error of gps.");
+    expect(a.lead).toBe("Guidance took waypoint 3 for reached (2.5 m) when it was 150 m away. The gap of ins: 1.1 s of flight, 7 × the usual error of gps. Compared with 6dof, the truth.");
     expect(a.next).toBe("navigation");
   });
   it("a navigation within its GNSS's usual error: on to guidance; no GNSS known: against what is usual in the run", () => {
@@ -27,8 +28,15 @@ describe("WA-6: the bottom line of a run", () => {
     expect(navFirst(ch({ gnss: null, nav: [nav({ times: null, max: 26, usual: 0.8 })] }))).toBe(true);
     expect(navFirst(ch({ gnss: null, nav: [nav({ times: null, max: 26, usual: 12 })] }))).toBe(false);
   });
-  it("a real flight is measured against its GNSS, and that is said to be no truth", () => {
-    expect(map(ch({ ref: "gps", truth: false, gnss: null, nav: [nav({ times: null })] })).lead).toContain("Measured against gps, which is not the truth itself.");
+  it("a real flight is compared with its GNSS: only a gap beyond what is usual between them sends to the navigation", () => {
+    const c = (stands: boolean) => ch({ ref: "gps", kind: "gnss", gnss: null, nav: [nav({ stands })] });
+    expect([map(c(true)).next, map(c(false)).next]).toEqual(["navigation", "guidance"]);
+  });
+  it("nothing to compare with: said in the largest text, also after how it ended", () => {
+    const none = { head: "Nothing to compare the navigation with: its error was not checked.", lead: "", against: "The recording has no truth and no GNSS receiver.", leads: false };
+    const a = map(ch({ ref: null, kind: "none", nav: [], said: none, end: { d: 12, t: 240, closing: true, rate: -19 } }));
+    expect(a.head).toBe("The recording ends 12 m from the target, still closing. Nothing to compare the navigation with: its error was not checked.");
+    expect([a.lead, a.next]).toEqual(["The recording has no truth and no GNSS receiver.", "guidance"]);
   });
   it("nothing known: no line; the step's tab is not there: the one after it", () => {
     expect(answerOf(ch({}), "map", HAVE, "en")).toBeNull();
@@ -42,6 +50,6 @@ describe("WA-6: the bottom line of a run", () => {
     expect(answerOf(c, "sixdof", HAVE, "en")).toEqual({ head: "Nothing is off in this step (1 check).", lead: "", next: null });
   });
   it("in Hebrew too", () => {
-    expect(plain(answerOf(ch({ nav: [nav()] }), "map", HAVE, "he")!.head)).toBe("ins סטה עד 26 מ׳, בשנייה 200.");
+    expect(plain(answerOf(ch({ end: { d: 12, t: 240, closing: true, rate: -19 } }), "map", HAVE, "he")!.head)).toBe("ההקלטה נגמרת 12 מ׳ מהמטרה, עדיין מתקרבת.");
   });
 });

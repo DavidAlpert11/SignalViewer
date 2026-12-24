@@ -142,11 +142,21 @@ def placed(p: Part, objs: Sequence[dict]) -> List[dict]:
 
 
 GUESS = {"truth": 0, "receiver": 1, "navigation": 2, "other": 3}
+FLOWN = {"truth": 0, "navigation": 1, "receiver": 2, "other": 3}
+
+
+def reference_among(store, rid: str, objs: Sequence[dict], read=None) -> Dict[str, Any]:
+    """What the navigation of one recording is compared with (svcore/reference.choose, the person's own choice first):
+    {obj: one of `objs` or None, kind}"""
+    from app.run_nav import reference_of
+    from svcore.reference import choose
+    return choose(objs, read or (lambda sid: _sig(store, sid)), [f"{rid}/{n}" for n in store.get(rid).run.signals], reference_of(store, rid))
 
 
 def guess_reference(objs: Sequence[dict]) -> Optional[dict]:
-    """The reference an engineer would take: the truth (simulation / model), else a receiver (GPS), else the first."""
-    return min(objs, key=lambda c: GUESS.get(c.get("cls", "other"), 3)) if objs else None
+    """The object a report is drawn about where only one is asked - its way, its speed: the truth (simulation / model), else
+    the navigation (a receiver's noise made a 25 m/s aircraft fly at 98), else a receiver. What a navigation is COMPARED with is `reference_among`'s."""
+    return min(objs, key=lambda c: FLOWN.get(c.get("cls", "other"), 3)) if objs else None
 
 
 def navigation(p: Part, rids: List[str], arg: str, o: Dict):
@@ -168,9 +178,13 @@ def navigation(p: Part, rids: List[str], arg: str, o: Dict):
                 raise PartError(S_["no_ref"].format(r=want, list=", ".join(c["name"] for c in objs)))
             why = S_["nav_chosen"]
         else:
-            ref = guess_reference(objs)
+            got: Dict[str, Any] = reference_among(st, g[0], objs) if len(g) == 1 else {"obj": None, "kind": "none"}
+            ref = got["obj"] or guess_reference(objs)
             assert ref is not None                       # two objects or more
-            why = S_["nav_guess"].format(cls=ref["cls"], h=p.hint("ref"))
+            if not got["obj"] and ref["cls"] == "navigation":     # solutions of one vehicle: their differences, nobody's error
+                why = S_["nav_alone"] + p.hint("ref")
+            else:
+                why = S_["nav_guess"].format(cls=S_["nav_cls"].get(got["kind"], ref["cls"]), h=p.hint("ref"))
         _navigation(p, objs, ref, why, o, st.get(g[0]).name if len(groups) > 1 else "", acc)
         refs.append(ref["name"])
         done = True
@@ -193,7 +207,7 @@ def _navigation(p: Part, objs: List[dict], ref: dict, why: str, o: Dict, file: s
     what = o.get("what") or ["position", "velocity", "attitude"]
     res = compare(lambda sid: _sig(st, sid), objs, ref["name"], None, what, "ned")
     named = (lambda n: "%s: %s" % (file, n)) if file else (lambda n: n)
-    p.say(S_["nav_intro"].format(ref=named(ref["name"]), why=why, n=len(objs) - 1))
+    p.say(S_["nav_intro_from" if ref["cls"] != "truth" else "nav_intro"].format(ref=named(ref["name"]), why=why, n=len(objs) - 1))
     for q in what:
         rows = [r for r in res["stats"] if r["qty"] == q]
         if not rows:
@@ -492,9 +506,8 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
     names = [x["name"] for x in scene]
     who = ", ".join(names[:4]) + ((" " + S_["tr_3d_more"].format(n=len(names) - 4)) if len(names) > 4 else "")
     cap = S_["tr_3d_cap"].format(o=ref["name"], s=sname, n=len(states)) if states else S_["tr_3d_cap0"]
-    from svcore.site import solids_beside
-    run = st.get(rid).run
-    solids = solids_beside(run.beside or run.file_path)      # INS-L: flown at a site - the structure is in the scene
+    from app.sites import solids_of
+    solids = solids_of(st, rid)                              # INS-L: flown at a site - the structure is in the scene
     p.map(S_["tr_3d"].format(objs=who), scene, caption=cap, scene={"relief": True, **({"primary": first, "secondary": nav} if first and nav else {})},
           places=solids, min_span=40.0 if solids else 200.0)
 
@@ -1809,11 +1822,12 @@ def _file_facts(store, rid: str) -> Dict:
 def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Dict]] = None) -> Dict:
     """What the parts would find - for the Report screen's library: the files, the pairs, the objects with the
     guessed reference, the state signals, the tracks."""
+    from app.sites import has_site
     rids = _runs(store, rids)
     ids = [f"{rid}/{n}" for rid in rids for n in store.get(rid).run.signals]
     pairs = rp.setpoint_pairs(ids)
     objs = detect_objects(store, rids) if rids else []
-    ref = guess_reference(objs)
+    ref = (reference_among(store, rids[0], objs)["obj"] if len(rids) == 1 else None) or guess_reference(objs)
     return {"files": [_file_facts(store, r) for r in rids],
             "pairs": [{"setpoint": q["setpoint"].split("/", 1)[1], "measured": q["measured"].split("/", 1)[1],
                        "file": store.get(q["measured"].split("/")[0]).name} for q in pairs],
@@ -1826,5 +1840,5 @@ def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Di
             "profile": _guess_profile(store, rids),
             "tolerances": bool(len(rids) == 2 and _tolerances_file(store, rids)),
             "chain": [store.get(r).name for r in _chain_files(store, rids)],
-            "site": any(_site_file(store.get(r).run.beside or store.get(r).run.file_path) for r in rids),
+            "site": any(has_site(store, r) for r in rids),
             "streams": [{"name": s_["name"], "file": store.get(s_["rid"]).name, "count": s_["r"]["count"]} for s_ in find_streams(store, rids, defs) if not s_.get("error")]}

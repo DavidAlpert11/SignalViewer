@@ -306,3 +306,38 @@ def test_my_own_columns_in_metres_and_my_own_model_placed_from_their_origin(pg):
     p = S(pg, "s.ws.places.find(p => p.name === 'box')")
     assert abs(p["lat"] - 32.6) < 1e-6 and abs((p["lon"] - 35.3) * 93900 - 12.5) < 0.05 and p["alt"] == 56.5
     assert p["model"]["heading"] == 90 and p["model"]["scale"] == 0.5 and p["model"]["file"].endswith("box.obj")
+
+
+def test_a_model_placed_as_a_structure_to_keep_away_from_is_judged(pg):
+    """one way to put a 3D model on the map: marked, it counts as a site file's model - the line over the recording says how
+    near it came; Undo takes the judgement back"""
+    from test_features import goto_folder
+    d = os.path.join(pg.env["data"], "tower")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "past_tower.csv"), "w") as f:                      # north at 10 m/s, 30 m high
+        f.write("time,ins.lat,ins.lon,ins.alt\n" + "".join(f"{i * 0.1:.1f},{32 + i / 111194.9:.8f},35.0,30\n" for i in range(1000)))
+    with open(os.path.join(d, "tower.obj"), "w") as f:
+        f.write("".join(f"v {x} {y} {z}\n" for x in (-5, 5) for y in (-5, 5) for z in (0, 40)) + "f 1 2 4 3\nf 5 6 8 7\nf 1 2 6 5\nf 3 4 8 7\nf 1 3 7 5\nf 2 4 8 6\n")
+    pg.evaluate("fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': 'drawn'}})})")
+    pg.wait_for_timeout(300)
+    pg.reload()
+    pg.wait_for_selector(".app")
+    pg.keyboard.press("Control+o")
+    goto_folder(pg, d)
+    pg.locator(".dialog .dialog-body .fs-row", has_text="past_tower.csv").first.dblclick()
+    line = pg.locator(".run-answer .ra-head")
+    line.filter(has_text="Nothing to compare the navigation with").wait_for(timeout=60000)
+    pid = S(pg, "s.ws.tabs.flatMap(t => t.plots).find(p => (p.objects || []).length).id")
+    file = os.path.join(d, "tower.obj")
+    pg.evaluate("""([plotId, file]) => window.__sv.setState({ placeEdit: { plotId, place: { kind: 'point', name: 'Tower', lat: 32 + 500 / 111194.9, lon: 35 + 12 / 94300, alt: 0, model: { file } } } })""", [pid, file])
+    dlg = pg.locator(".place-dialog")
+    assert not dlg.locator(".place-solid input").is_checked() and dlg.locator(".place-keep").count() == 0      # only drawn, unless it is said
+    dlg.locator(".place-solid input").check()
+    dlg.locator(".place-keep").fill("10")
+    dlg.locator(".place-save").click()
+    line.filter(has_text="from Tower").wait_for(timeout=30000)
+    assert "nearer than the 10 m to keep" in line.inner_text(), line.inner_text()
+    p = S(pg, "s.ws.places.find(p => p.name === 'Tower').model")
+    assert (p["site"], p["clearance"]) == (True, 10)
+    pg.evaluate("window.__sv.state().undo()")                    # (the focus is in the places' own search box)
+    line.filter(has_text="Nothing to compare the navigation with").wait_for(timeout=30000)

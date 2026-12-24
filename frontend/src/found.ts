@@ -193,13 +193,15 @@ async function endToEnd(run: RunInfo) {
   // reference and the first navigation solution is measured against it. Then the navigation, then the other stages
   const cands = detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c));
   const flown = cands.some((c) => c.cls === "truth" || c.cls === "navigation");
-  const objs = cands.filter((c) => !(flown && c.cls === "receiver"));
+  // ... except the receiver the navigation is compared with where there is no truth: what is said over the map is on it
+  const ref = ch?.answer?.said ? ch.answer.ref : null;
+  const objs = cands.filter((c) => !(flown && c.cls === "receiver") || c.name === ref);
   let mapTab: string | null = null;
   if (objs.length) {
     if (!isEmptyStart()) actions.addTab();
     const at = activeTab(useApp.getState().ws).id;
     const { plotId } = await addFoundObjects(objs);
-    if (plotId) { mapTab = at; actions.renameTab(at, translate(L, "modeGeo")); pairTruthNav(plotId, cands); }
+    if (plotId) { mapTab = at; actions.renameTab(at, translate(L, "modeGeo")); pairRefNav(plotId, cands, ref, ch?.answer?.nav[0]?.name); }
     useApp.getState().commit((ws) => { const tb = ws.tabs.find((x) => x.id === mapTab); if (tb) tb.check = "map";
       // WA-7: read in space, and nothing over it but the vehicle and its modes - the boxes are a press away in its bar
       for (const p of tb?.plots ?? []) if (p.id === plotId) Object.assign(p, { relief: true, relHidden: true, showReadout: false });
@@ -230,7 +232,7 @@ async function endToEnd(run: RunInfo) {
     }
   }
   // IN6: the mission's coverage and clearance as signals - last, so the maps above stay in the chain's own tabs
-  if (ch?.site?.file && ch.stages.mission) await missionSignals(run, ch.site.file, ch.stages.mission.elements);
+  if ((ch?.site?.file || ch?.site?.placed?.length) && ch.stages.mission) await missionSignals(run, ch.site, ch.stages.mission.elements);
   void import("./autoEvents").then((m) => m.autoEventsOf(run.id)).then((evs) => {
     const warn = evs.filter((e) => e.level === "warning").length;
     const now = useApp.getState();
@@ -241,13 +243,31 @@ async function endToEnd(run: RunInfo) {
   });
 }
 
-/** The map's pair: the truth the reference, its first navigation solution the compared one (nothing asked). */
-function pairTruthNav(plotId: string, cands: Candidate[]) {
-  const pair = truthNavPairs(cands)[0];
+/** The map's pair (nothing asked): what the navigation is compared with (the server's answer) the reference, the solution
+ *  that went farthest from it the compared one; without an answer the truth and its first solution. */
+function pairRefNav(plotId: string, cands: Candidate[], ref?: string | null, nav?: string) {
+  const by = (n?: string | null) => cands.find((c) => n && c.name === n);
+  const [r, v] = [by(ref), by(nav)];
+  const pair = r && v ? { truth: r, nav: v } : truthNavPairs(cands)[0];
   const plot = useApp.getState().ws.tabs.flatMap((tb) => tb.plots).find((p) => p.id === plotId);
   const idOf = (c: Candidate) => plot?.objects?.find((o) => firstSource(o, derivedSignals()) === candidateSource(c))?.id;
   const P = pair && idOf(pair.truth), S = pair && idOf(pair.nav);
   if (P && S) { actions.setObjectPair(plotId, P, S); useApp.setState({ compareOffer: null }); }
+}
+
+/** The navigation is compared with another object now (`name`; null: the usual choice): the map the run opened on shows
+ *  it - added when it is not there - and measures from it. */
+export async function showReference(runId: string, name: string | null) {
+  const st = useApp.getState();
+  const run = st.runs.find((r) => r.id === runId);
+  const plot = st.ws.tabs.filter((tb) => tb.check === "map" || tb.check === "look").flatMap((tb) => tb.plots)
+    .find((p) => (p.mode === "geo" || p.mode === "3d") && p.objects?.some((o) => o.lat.startsWith(`${runId}/`)));
+  if (!run || !plot) return;
+  const cands = detectObjects(run).candidates.filter(addable);
+  const ref = name ? cands.find((c) => c.name === name) : undefined;
+  if (ref && !isAdded(ref, plot, derivedSignals())) await addFoundObjects([ref], plot.id);
+  const nav = cands.find((c) => c.cls === "navigation" && c !== ref);
+  pairRefNav(plot.id, cands, name, nav?.name);
 }
 
 /** N9: the layers' tabs from the names alone - Guidance (its signals, its own command / response pairs), Control (each
@@ -302,7 +322,7 @@ async function navigationCheck(run: RunInfo): Promise<string[]> {
 
 /** IN6: the mission's coverage (% of the site's points seen so far) and clearance (m to the nearest body) as signals
  *  (op "mission": the numbers the check judges, over time) in a Mission tab, each with its limit from the site file. */
-async function missionSignals(run: RunInfo, site: string, els: ChainElement[]): Promise<string[]> {
+async function missionSignals(run: RunInfo, site: NonNullable<ChainResult["site"]>, els: ChainElement[]): Promise<string[]> {
   const st = useApp.getState();
   const grp = freeGroup("mission", st.runs, ["coverage", "clearance"]);
   const made: { id: string; lo: number | null; hi: number | null; title: string }[] = [];
@@ -310,7 +330,7 @@ async function missionSignals(run: RunInfo, site: string, els: ChainElement[]): 
     if ((e.kind !== "coverage" && e.kind !== "clearance") || !e.sources?.ids.length) continue;
     const out = e.kind;
     try {
-      const r = await api.createDerived("mission", e.sources.ids, { roles: e.sources.roles, site, out, group: grp }, `${grp}.${out}`);
+      const r = await api.createDerived("mission", e.sources.ids, { roles: e.sources.roles, ...(site.file ? { site: site.file } : {}), ...(site.placed?.length ? { models: site.placed } : {}), out, group: grp }, `${grp}.${out}`);
       useApp.setState({ runs: r.runs });
       const n = (e.numbers ?? {}) as { limit?: number };
       made.push({ id: r.id, lo: n.limit ?? null, hi: null, title: `${CHAIN_MARK[e.status] ?? ""} ${translate(st.lang, out === "coverage" ? "fndMissionCov" : "fndMissionClear")}`.trim() });

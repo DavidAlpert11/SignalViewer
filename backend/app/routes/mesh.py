@@ -2,9 +2,11 @@
 
 import math
 import os
+from typing import List
 
 import numpy as np
 from fastapi import APIRouter
+from pydantic import BaseModel
 
 from app.common import fail
 from svcore import mesh
@@ -43,3 +45,20 @@ def mesh_model(path: str, lat: float = 0.0, lon: float = 0.0, alt: float = 0.0, 
             "bounds": {"min": [round(float(x), 3) for x in lo], "max": [round(float(x), 3) for x in hi]},
             "footprint": [[[round(lat + n * kn, 8), round(lon + e * ke, 8)] for e, n in ring] for ring in rings],
             "base": round(alt + float(lo[2]), 3), "top": round(alt + float(hi[2]), 3)}
+
+
+class SiteModels(BaseModel):
+    models: List[dict] = []
+
+
+@router.put("/api/site/models")
+def site_models(req: SiteModels):
+    """The placed 3D models marked *A structure to keep away from*, all of them (instead of those before): every recording's
+    distance from them is judged as from a site file's model - the line over the map, the checks, the report."""
+    from app import sites
+    from app.store import store
+    from svcore.site import SiteError
+    try:
+        return {"models": sites.set_models(store, req.models)}
+    except SiteError as e:
+        fail(400, str(e))

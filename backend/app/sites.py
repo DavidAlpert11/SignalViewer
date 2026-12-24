@@ -1,0 +1,40 @@
+"""The site a recording is judged against: the site file beside it (svcore/site.py) and the 3D models a person placed on the
+map and marked *A structure to keep away from* (frontend siteModels.ts tells them) - one site, judged by one code."""
+import os
+from typing import Any, Dict, List, Optional, Tuple
+
+from svcore import site as st_
+
+
+def set_models(store, models: List[Dict[str, Any]]) -> int:
+    """The placed models that count from now on, instead of those before; SiteError says what is wrong with one."""
+    store.site_models = st_.clean({"models": models})["models"] if models else []
+    return len(store.site_models)
+
+
+def site_of(store, rid: str) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+    """(the site, its file, what is wrong with the file) - the site's `placed`: how many of its models were placed by hand."""
+    run = store.get(rid).run
+    path = st_.find_site_file(run.beside or run.file_path)
+    site, error = None, None
+    if path:
+        try:
+            site = st_.load(path)
+        except (OSError, st_.SiteError) as e:
+            error = f"{os.path.basename(path)}: {e}"
+    placed = list(getattr(store, "site_models", None) or [])
+    if placed:
+        site = st_.with_models(site, placed)
+    return site, path, error
+
+
+def has_site(store, rid: str) -> bool:
+    run = store.get(rid).run
+    return bool(getattr(store, "site_models", None)) or bool(st_.find_site_file(run.beside or run.file_path))
+
+
+def solids_of(store, rid: str) -> List[Dict[str, Any]]:
+    """What stands where a recording was made, as places to draw: the site file's structure and the placed ones."""
+    run = store.get(rid).run
+    placed = list(getattr(store, "site_models", None) or [])
+    return st_.solids_beside(run.beside or run.file_path) + (st_.places(st_.with_models(None, placed), "placed") if placed else [])

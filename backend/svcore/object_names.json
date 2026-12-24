@@ -188,9 +188,14 @@
    "rx",
    "pvt",
    "ublox",
-   "novatel"
+   "novatel",
+   "septentrio",
+   "ppk",
+   "dgps"
   ]
  },
+ "_precise_about": "A receiver whose name says it is more precise than an ordinary one: of two receivers, the one the navigation is compared with when there is no truth (svcore/reference.py).",
+ "precise_words": ["rtk", "ppk", "ppp", "dgps", "novatel", "septentrio"],
  "known_groups": {
   "POS": {
    "cls": "navigation",

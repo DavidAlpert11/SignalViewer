@@ -205,6 +205,9 @@ def plan(ids: Sequence[str], objects: Optional[Sequence[Dict]] = None, states: S
     weight = None
     sensors: List[Dict] = []
     model: List[str] = []
+    truth_ = next((o for o in objects or [] if o.get("cls") == "truth" and not o.get("aim")), None)
+    pre = (truth_ or {}).get("prefix") or ""                 # a truth called `model`: its flight, not the model's data
+    own = (pre + ".", pre + "/", pre + "_") if pre else ()
     outputs: List[str] = []
     for i in ids:
         if i in st:
@@ -213,7 +216,7 @@ def plan(ids: Sequence[str], objects: Optional[Sequence[Dict]] = None, states: S
         if leaf in WORDS["speed_weight"] or rp.bare(names[i]).lower().replace(".", "_") in WORDS["speed_weight"]:
             weight = weight or i
             continue
-        if g and g[0] in MODEL_GROUPS:
+        if g and g[0] in MODEL_GROUPS and not (own and names[i].startswith(own)):
             model.append(i)
             continue
         if g and _word_in(WORDS["layers"]["mixer"], g) and i not in in_pairs:
@@ -332,7 +335,7 @@ def found_stages(p: Dict) -> List[str]:
         "control": any(lp["layer"] == "control" for lp in p["loops"]),
         "actuators": any(lp["layer"] == "actuators" for lp in p["loops"]) or bool(p.get("outputs")),
         "mixer": p.get("mixer") is not None,
-        "mission": bool(p.get("siteFile")),
+        "mission": bool(p.get("siteFile") or p.get("site")),
     }
     return [s for s in STAGES if have[s]]
 
@@ -1461,12 +1464,14 @@ def _attitude_deg(obj: Dict, read: Reader) -> Optional[List[Series]]:
 
 def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) -> List[Dict]:
     """GN2: every navigation solution - against the truth (position: horizontal and height apart; velocity; attitude,
-    the heading wrapped: RMS, the largest, the drift), against the others, its own consistency (position, velocity,
+    the heading wrapped: RMS, the largest, the drift) - with no truth, against the receiver it is compared with
+    (p["navAnswer"]: svcore/chain_answer.navigation), or said not to be compared with anything; against the others, its own consistency (position, velocity,
     IMU, gyros), the IMU + GPS track, its resets; then the solutions together - which one the vehicle flew on and when
     it switched, their spread - and the innovations / test ratios a filter recorded (chain_names.json nav_health)."""
     from svcore import chain_nav as cn
     out: List[Dict] = []
-    truth = p.get("truth")
+    ans = p.get("navAnswer") or {}
+    truth = p.get("truth") if ans.get("kind", "truth") == "truth" else None
     imu = _imu(p)
     rcv = p["receivers"][0] if p["receivers"] else None
     tpos = _position(truth, read) if truth else None
@@ -1522,8 +1527,18 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
                     el["status"] = "error"
                     names = ("roll", "pitch", "heading")
                     el["why"].append(("navAttErr", {"v": worst_a, "lim": o["navAttErr"], "axis": names[[x["rms"] or 0.0 for x in ae].index(worst_a)]}))
-        else:
-            el["why"].append(("navNoTruth", {}))
+        against = next((r for r in ans.get("nav") or [] if r["name"] == nav["name"]), None) if tpos is None else None
+        if against:                                      # a gap from a receiver: beyond what is usual between them, or not
+            el["numbers"]["against"] = {"ref": ans["ref"], "kind": ans["kind"], **against}
+            if against["stands"]:
+                el["status"] = "doubt"
+                el["why"].append(("navFrom", {"ref": ans["ref"], "max": against["max"], "t": against["t"], "n": ans["noise"]}))
+            else:
+                el["why"].append(("navNear", {"ref": ans["ref"], "n": ans["noise"]}))
+        odd = (ans.get("together") or {}) if tpos is None and not against else {}
+        if odd.get("odd") == nav["name"]:                # nothing to compare it with but the other solutions: it left them
+            el["status"] = "doubt"
+            el["why"].append(("navLeft", {"max": odd["max"], "t": odd["t"], "r": odd["rest"]}))
         for other in p["navigation"]:
             op = positions.get(other["name"])
             if other is nav or op is None:
@@ -1575,8 +1590,14 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
                 el["numbers"]["ins"] = {"error": str(e)}
         elif not imu:
             el["why"].append(("noImu", {}))
+        if tpos is not None and el["status"] == "ok" and all(c == "noImu" for c, _v in el["why"]) and el["why"]:
+            el["why"].insert(0, ("navTruth", {"rms": el["numbers"].get("posRms"), "max": el["numbers"].get("posMax")}))
         if not el["why"]:
             el["why"].append(("nav_ok", {"rms": el["numbers"].get("posRms")}))
+        if tpos is None and not against and ans.get("ref") != nav["name"]:   # said last: what was found stands before what was not looked at
+            if el["status"] == "ok" and not any("rms" in c for c in cons):
+                el["status"] = "none"
+            el["why"].append(("navNoTruth", {}))
         out.append(el)
         # INS1: the IMU alone (no GPS) from this solution's start - how fast pure dead reckoning leaves it; an
         # observation (it always drifts: no criterion says how much is too much)
@@ -1594,11 +1615,13 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
             except Exception as ex:                    # an IMU that cannot be integrated: said, the rest goes on
                 out.append({"element": nav["name"] + " · IMU alone", "kind": "insalone", "status": "none", "ids": [],
                             "why": [("unreadable", {"e": str(ex)})], "numbers": {}})
+    from svcore.reference import published
     placed: Dict[str, Sequence[Series]] = {k: v for k, v in positions.items() if v is not None}
     if len(placed) >= 2:                                 # the solutions together: their spread, the one flown on
         sp = cn.spread(placed)
         main = p["navigation"][0]["name"]
-        act = cn.active(placed[main], {k: v for k, v in placed.items() if k != main}) if main in placed and len(placed) >= 3 else None
+        # which one it flew on is asked only of a published copy (POS) - never of one solution among several
+        act = cn.active(placed[main], {k: v for k, v in placed.items() if k != main}) if main in placed and len(placed) >= 3 and published(main) else None
         if sp is not None:
             why: List[Tuple[str, Dict]] = []
             st = "ok"
@@ -1607,6 +1630,9 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
                 why.append(("navSpread", {"n": len(sp["names"]), "max": sp["max"], "t": sp["tMax"], "rms": sp["rms"], "lim": o["navErr"]}))
             else:
                 why.append(("navSpreadOk", {"n": len(sp["names"]), "max": sp["max"]}))
+            tg = ans.get("together") or {}
+            if st == "doubt" and tg.get("odd"):
+                why.append(("navOdd", {"name": tg["odd"], "r": tg["rest"]}))
             if act is not None:
                 why.append(("navActive", {"main": main, "segs": act["segments"]}))
             out.append({"element": "solutions", "kind": "spread", "status": st, "why": why, "ids": [],
@@ -2302,15 +2328,16 @@ def check_mission(p: Dict, read: Reader, site: Dict, ids: Sequence[str]) -> Tupl
                                 "points": [{**q, "believed": believed.get(q["name"])} for q in r["points"]]}})
     if r["clearance"]:
         c = r["clearance"]
-        near = st_.below(r["tClear"], r["yClear"], L["clearance"])
-        st = "error" if c["d"] < L["collision"] else "limit" if c["d"] < L["clearance"] else "ok"
+        near = st_.below(r["tClear"], r["mClear"], 0.0)
+        keep = int(c["lim"]) if float(c["lim"]).is_integer() else c["lim"]
+        st = "error" if c["d"] < L["collision"] else "limit" if near["n"] else "ok"
         code = {"error": "clrHit", "limit": "clrNear", "ok": "clrOk"}[st]
-        why = [(code, {"d": c["d"], "t": c["t"], "body": c["body"], "lim": L["collision"] if st == "error" else L["clearance"],
+        why = [(code, {"d": c["d"], "t": c["t"], "body": c["body"], "lim": L["collision"] if st == "error" else keep,
                        "dur": near["dur"], "n": near["n"]})]
         if b and b["clearance"] and abs(b["clearance"]["d"] - c["d"]) > 0.5:
             why.append(("clrBelief", {"d": b["clearance"]["d"], "nav": nav["name"] if nav else ""}))
         els.append({"element": "clearance", "kind": "clearance", "status": st, "why": why, "ids": track_ids,
-                    "numbers": {"d": c["d"], "t": c["t"], "body": c["body"], "limit": L["clearance"], "collision": L["collision"],
+                    "numbers": {"d": c["d"], "t": c["t"], "body": c["body"], "limit": keep, "collision": L["collision"],
                                 "near": near, "bodies": r["bodies"], "believed": b["clearance"]["d"] if b and b["clearance"] else None}})
     # (with the camera only assumed there is nothing seen to compare what it believes with)
     if b and by_truth and r["of"] and not (r["omni"] and site["sensor"]["fov"] < 360):
@@ -2652,7 +2679,8 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
     nav_series: Dict[str, Dict] = {}                     # INS1: the IMU-alone drift of each solution, for the plots
 
     def put(stage: str, els: List[Dict]):
-        els = els + [e for e in stages.get(stage, {}).get("elements", []) if e.get("kind") == "end"]     # the end of the recording stays last
+        ends = [e for e in stages.get(stage, {}).get("elements", []) if e.get("kind") == "end"]          # the end of the recording stays last, once
+        els = [e for e in els if e.get("kind") != "end"] + ends
         stages[stage] = {"status": worst([e["status"] for e in els]) if els else "none", "elements": els}
     # the speed weight first: in its "speed" modes the altitude loops are not holding the height
     sw = None

@@ -498,7 +498,7 @@ def _names_answer(run_id: str) -> dict:
     own = nm.own_file(path) if path else None
     return {"file": n["file"], "error": n["error"], "note": n["note"], "pairs": [list(p) for p in n["pairs"]],
             "notPairs": [list(p) for p in n["notPairs"]], "ignore": list(n["ignore"]), "states": list(n["states"]),
-            "roles": dict(n.get("roles") or {}), "objects": list(n.get("objects") or []), "units": dict(n.get("units") or {}),
+            "roles": dict(n.get("roles") or {}), "objects": list(n.get("objects") or []), "units": dict(n.get("units") or {}), "reference": n.get("reference") or None,
             "found": found, "canKeep": bool(path),
             "own": bool(own and n["file"] and os.path.abspath(own) == os.path.abspath(n["file"])),
             "wouldWrite": n["file"] or own}
@@ -587,6 +587,31 @@ def run_names_object(run_id: str, body: NamedObject):
     target = nm.file_for(path) or nm.own_file(path)
     try:
         nm.set_object(target, body.object, body.remove)
+    except nm.NamesError as e:
+        fail(400, str(e))
+    except OSError as e:
+        fail(400, f"Cannot write {target}: {e.strerror or e} - is the folder read-only?")
+    return _names_answer(run_id)
+
+
+class ReferenceBody(BaseModel):
+    reference: Optional[str] = None               # an object's name; None: the usual choice again
+
+
+@router.post("/api/runs/{run_id}/names/reference")
+def run_names_reference(run_id: str, body: ReferenceBody):
+    """What the navigation of this recording is compared with (svcore/reference.py's choice corrected): kept in its names
+    file, so the map, the checks, the report and the command line all compare with it."""
+    from app.thresholds import recording_of
+    from svcore import names as nm
+    if run_id not in store.runs:
+        fail(404, "This file is no longer open.")
+    path = recording_of(store, run_id)
+    if not path:
+        fail(400, "This is not a recording on the disk (a derived file, a script's output, a live link) - there is no place to keep a names file beside it.")
+    target = nm.file_for(path) or nm.own_file(path)
+    try:
+        nm.set_reference(target, body.reference)
     except nm.NamesError as e:
         fail(400, str(e))
     except OSError as e:

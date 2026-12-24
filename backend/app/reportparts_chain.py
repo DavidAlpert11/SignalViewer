@@ -12,8 +12,11 @@ import numpy as np
 
 from svcore import chain as ch
 from svcore import chain_answer
+from svcore import reference
 from svcore import reportparts as rp
 from svcore import site as st_
+from app import run_nav
+from app.sites import has_site, site_of
 from app.reportparts_base import Part, PartError, _name, secs, sig_line, table
 
 log = logging.getLogger("signalviewer")
@@ -188,7 +191,12 @@ WHY: Dict[str, Dict[str, str]] = {
         "insAlone": "the IMU integrated alone (no GPS) from this solution's start is {h} m off after {ht} s and beyond {lim} m after {within} s - as an accelerometer bias of {bias} m/s² would drift (an observation: dead reckoning always drifts)",
         "insAloneFar": "more than any accelerometer's bias ({lim} m/s²): the attitude it is turned by (this solution's) or its axes are off - their units, their order or their signs",
         "insAloneHeld": "the IMU integrated alone (no GPS) stays within {lim} m of this solution for the whole {span} s ({final} m at the end; as an accelerometer bias of {bias} m/s²)",
-        "navNoTruth": "no truth to compare with",
+        "navNoTruth": "nothing to compare it with: its error was not checked",
+        "navFrom": "up to {max} m from {ref}, at {t} s - usual between them: {n} m (not the truth itself)",
+        "navTruth": "{rms} m RMS from the truth, up to {max} m",
+        "navNear": "stayed with {ref}, within what is usual between them ({n} m)",
+        "navLeft": "left the other solutions, by up to {max} m at {t} s (they stayed within {r} m of each other)",
+        "navOdd": "{name} is the one that left; the others stayed within {r} m of each other",
         "nav_ok": "{rms} m RMS from the truth; consistent with itself and its IMU",
         "navStdOver": "its own uncertainty is too small: the error is beyond 3 sigma {out}% of the time (median {ratio} sigma)",
         "navStdUnder": "its own uncertainty is much larger than its error (median {ratio} sigma) - it gives up accuracy it has",
@@ -339,7 +347,12 @@ WHY: Dict[str, Dict[str, str]] = {
         "insAlone": "ה-IMU מוכלל לבדו (בלי GPS) מנקודת ההתחלה של הפתרון הזה רחוק {h} מ' אחרי {ht} ש', ויוצא מעבר ל-{lim} מ' אחרי {within} ש' - כמו שהטיה של {bias} מ'/ש'² במד התאוצה הייתה סוחפת (תצפית: ניווט עיוור תמיד נסחף)",
         "insAloneFar": "יותר מהטיה של כל מד תאוצה ({lim} מ'/ש'²): הזווית שלפיה הוא מסובב (של הפתרון הזה) או הצירים שלו שגויים - היחידות, הסדר או הסימנים",
         "insAloneHeld": "ה-IMU מוכלל לבדו (בלי GPS) נשאר בתוך {lim} מ' מהפתרון הזה לאורך כל {span} ש' ({final} מ' בסוף; כמו הטיה של {bias} מ'/ש'² במד התאוצה)",
-        "navNoTruth": "אין אמת להשוות אליה",
+        "navNoTruth": "אין למה להשוות אותו: השגיאה שלו לא נבדקה",
+        "navFrom": "התרחק עד {max} מ' מ-{ref}, ב-{t} ש' - רגיל ביניהם: {n} מ' (לא האמת עצמה)",
+        "navTruth": "{rms} מ' RMS מהאמת, עד {max} מ'",
+        "navNear": "נשאר עם {ref}, בתוך מה שרגיל ביניהם ({n} מ')",
+        "navLeft": "התרחק משאר הפתרונות, עד {max} מ' ב-{t} ש' (הם נשארו בטווח של {r} מ' זה מזה)",
+        "navOdd": "{name} הוא זה שהתרחק; האחרים נשארו בטווח של {r} מ' זה מזה",
         "nav_ok": "{rms} מ' RMS מהאמת; עקבי עם עצמו ועם ה-IMU שלו",
         "navStdOver": "אי-הוודאות שהוא מדווח קטנה מדי: השגיאה מעבר ל-3 סיגמא {out}% מהזמן (חציון {ratio} סיגמא)",
         "navStdUnder": "אי-הוודאות שהוא מדווח גדולה בהרבה מהשגיאה (חציון {ratio} סיגמא) - הוא מוותר על דיוק שיש לו",
@@ -558,7 +571,8 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     when neither the Settings nor the file chose a kind of vehicle."""
     from app import thresholds
     from app.reportparts import state_signals
-    from svcore.objects import find_objects
+    from svcore.objects import apply_names, find_objects
+    from app.names import names_of
     lr = store.get(rid)
     ids = [f"{rid}/{n}" for n in lr.run.signals]
 
@@ -566,6 +580,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         t, y = store.signal(sid)
         return np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
     d = find_objects([(i, i.split("/", 1)[1]) for i in ids], rid, lr.name, read, lr.run.beside or lr.run.file_path)
+    d = apply_names(d, names_of(store, rid), rid, list(lr.run.signals))      # REV-S3: a class corrected, an object named
     objs = d["candidates"]
     sts = state_signals(store, [rid])
     states = list(dict.fromkeys([i for i in ids if store.labels(i)] + list(sts)))
@@ -587,15 +602,11 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         except (OSError, ValueError) as e:
             model_err = f"{os.path.basename(mf)}: {e}"
     # IN1: the site file beside the recording - the mission is judged against it, its bodies and points are places
-    sf = st_.find_site_file(lr.run.beside or lr.run.file_path)
-    site = None
-    site_err = None
-    if sf:
-        try:
-            site = st_.load(sf)
-            p["siteFile"] = sf
-        except (OSError, st_.SiteError) as e:
-            site_err = f"{os.path.basename(sf)}: {e}"
+    # and the 3D models placed on the map as structures to keep away from
+    site, sf, site_err = site_of(store, rid)
+    if sf and not site_err:
+        p["siteFile"] = sf
+    p["site"] = bool(site)
     lim = thresholds.for_run(store, rid, opts)
     pick = None
     try:
@@ -610,25 +621,31 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
                 lim["values"][k] = v
     from app.validity import active_window
     w = active_window(store, rid)
+    q_, read_ = p, read
+    if site and site.get("origin"):                      # INS-L: tracks in local metres, placed where the site says
+        from svcore.objects import as_lla
+        made: Dict[str, Any] = {}
+
+        def put(o):
+            got = as_lla(o, read, site["origin"]) if o else None
+            if got and got[0].get("local"):
+                made.update({got[0]["picks"][k]["id"]: got[1] for k in ("lat", "lon", "alt")})
+            return got[0] if got else o
+        q_ = {**p, "truth": put(p.get("truth")), "navigation": [put(o) for o in p["navigation"]], "receivers": [put(o) for o in p["receivers"]]}
+        read_ = lambda i: made[i](i) if i in made else read(i)          # noqa: E731
+    try:                                                 # what the navigation is compared with: the same for the check, the map and the report
+        q_["reference"] = reference.choose([o for o in [q_.get("truth"), *q_["receivers"], *q_["navigation"]] if o], read_, ids, run_nav.reference_of(store, rid))
+        q_["navAnswer"] = p["navAnswer"] = chain_answer.navigation(q_, read_, ids)
+    except Exception:                                    # the stages stand without it
+        log.warning("the navigation's reference could not be found", exc_info=True)
     r = ch.check(p, read, store.is_state, modes, lim["values"], model, ids, site, (w["t0"], w["t1"]) if w else None)
     r["window"] = w
     try:                                                 # WA-6: what the run came to, over the map
-        q_, read_ = p, read
-        if site and site.get("origin"):                  # INS-L: tracks in local metres, placed where the site says
-            from svcore.objects import as_lla
-            made: Dict[str, Any] = {}
-
-            def put(o):
-                got = as_lla(o, read, site["origin"]) if o else None
-                if got and got[0].get("local"):
-                    made.update({got[0]["picks"][k]["id"]: got[1] for k in ("lat", "lon", "alt")})
-                return got[0] if got else o
-            q_ = {**p, "truth": put(p.get("truth")), "navigation": [put(o) for o in p["navigation"]], "receivers": [put(o) for o in p["receivers"]]}
-            read_ = lambda i: made[i](i) if i in made else read(i)      # noqa: E731
         r["answer"] = chain_answer.answer(q_, read_, ids, r["stages"], float(lim["values"].get("wpRadius") or 50.0), modes)
         if r["answer"] and r["answer"].get("nav"):       # WA-12: what came and went with the navigation's gap
             from app.run_gaps import reason
             r["answer"]["why"] = (reason(store, rid, lang, "nav") or {}).get("said")
+        r["answer"]["said"] = run_nav.words(r["answer"], lang)
     except Exception:                                    # the stages stand without it
         log.warning("the run's answer could not be made", exc_info=True)
         r["answer"] = None
@@ -653,14 +670,16 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         if row.get("record"):
             row["text"] += " - " + ("record: " if lang == "en" else "להקליט: ") + record_words(row["record"], lang)
     site_out = None
-    if sf:
-        key = "site-" + re.sub(r"[^a-z0-9]+", "-", os.path.basename(os.path.dirname(sf)).lower())[:20]
-        pl = st_.places(site, key) if site else []
-        if site and any(m.get("look") for m in site.get("models") or []):
+    if sf or site:
+        key = "site-" + re.sub(r"[^a-z0-9]+", "-", os.path.basename(os.path.dirname(sf or "")).lower())[:20]
+        placed = site["models"][len(site["models"]) - site.get("placed", 0):] if site else []     # on the map already
+        own = {**site, "models": site["models"][:len(site["models"]) - len(placed)]} if site else None
+        pl = st_.places(own, key) if own else []
+        if site and any(m.get("look") for m in (own or {}).get("models") or []):
             # IN9: a model that only shows the structure stands inside the bodies the checks use - in the app the bodies
             # are then there but not drawn (their eye in the Places panel), so the model is what is seen
             pl = [{**q, "hidden": True} if q["kind"] == "area" else q for q in pl]
-        site_out = {"file": sf, "error": site_err, "name": site["name"] if site else "", "places": pl,
+        site_out = {"placed": placed, "file": sf, "error": site_err, "name": site["name"] if site else "", "places": pl,
                     "sensor": site["sensor"] if site else None, "limits": site["limits"] if site else None}
     extra = {"_mission": r.get("missionSeries") or {}, "_navSeries": r.get("navSeries") or {}, "_plan": p, "_read": read} if series else {}
     return {**extra, "site": site_out,
@@ -670,6 +689,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
             "plan": {"stages": p["stages"], "loops": p["loops"], "outputs": p["outputs"], "mixer": p["mixer"], "speedWeight": p["speedWeight"],
                      "sensors": [{k: v for k, v in s.items()} for s in p["sensors"]],
                      "objects": {k: [o["name"] for o in p[k]] for k in ("navigation", "receivers", "waypoints", "targets")},
+                     "reference": (p.get("navAnswer") or {}).get("ref"),
                      "truth": p["truth"]["name"] if p.get("truth") else None, "modelFile": p.get("modelFile"), "modelError": model_err},
             "profile": {"kind": pick["profile"]["kind"], "chosen": pick["chosen"]} if pick else None,
             "mode": sts[0] if sts else None, "statusWords": STATUS.get(lang, STATUS["en"]), "stageWords": STAGE.get(lang, STAGE["en"]),
@@ -785,7 +805,9 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
     want = arg.strip().lower()
     if want and want not in PART_STAGES:
         raise PartError("[[chain %s]]: no such stage - %s." % (want, ", ".join(PART_STAGES)))
-    files = chain_files(p.store, rids)
+    # a site to be judged against needs a way flown, not a chain
+    files = [r for r in rids if has_site(p.store, r)] if want == "mission" else []
+    files = files or chain_files(p.store, rids)
     if not files:
         p.say("*%s*" % W["none"])
         return
@@ -1100,7 +1122,8 @@ def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = Fal
 # ------------------------------------------------------------------------------------------------ the mission (IN1)
 
 M: Dict[str, Dict[str, Any]] = {
-    "en": {"site": "Judged against `{file}`: {b} bodies, {n} points to inspect; the sensor sees {range} m within {fov}°{inc}; to keep {clr} m from every body; {cov} % of the points required.",
+    "en": {"placed": "Judged against the 3D models placed on the map as structures to keep away from, with the distance to keep: {list}.",
+           "site": "Judged against `{file}`: {b} bodies, {n} points to inspect; the sensor sees {range} m within {fov}°{inc}; to keep {clr} m from every body; {cov} % of the points required.",
            "inc": ", a surface from at most {v}° off its front", "photos": " A point counts when a photograph was taken while it was in view (the shutter is recorded).",
            "site_err": "*The site file could not be read - {e}. The mission is not judged.*",
            "head": ["Point", "Inspected", "First at (s)", "Nearest while seen (m)", "For (s)", "The vehicle believes", "Why not"],
@@ -1119,7 +1142,8 @@ M: Dict[str, Dict[str, Any]] = {
            "runs_hit_some": "{k} of {n} recordings were not checked for the distance from the structures and are not counted ({why}).", "runs_noclr": "no structure with a body in the site file",
            "runs_note": "The interval is Wilson's, for a share seen in few runs: with {n} recordings the probability is known no better than that. To narrow it, run more.",
            "runs_points": "Points most often missed: {list}.", "times": "{name} ({k}×)"},
-    "he": {"site": "נשפט מול `{file}`: {b} גופים, {n} נקודות לבדיקה; החיישן רואה {range} מ' בתוך {fov}°{inc}; לשמור {clr} מ' מכל גוף; נדרשים {cov} % מהנקודות.",
+    "he": {"placed": "נשפט מול מודלים תלת־ממדיים שהוצבו על המפה כמבנים שצריך לשמור מהם מרחק, עם המרחק לשמור: {list}.",
+           "site": "נשפט מול `{file}`: {b} גופים, {n} נקודות לבדיקה; החיישן רואה {range} מ' בתוך {fov}°{inc}; לשמור {clr} מ' מכל גוף; נדרשים {cov} % מהנקודות.",
            "inc": ", משטח מזווית של עד {v}° מחזיתו", "photos": " נקודה נספרת כשצולמה תמונה בזמן שהייתה בשדה הראייה (הצמצם מוקלט).",
            "site_err": "*קובץ האתר לא נקרא - {e}. המשימה לא נשפטה.*",
            "head": ["נקודה", "נבדקה", "לראשונה ב- (ש')", "הקרוב ביותר בזמן שנראתה (מ')", "למשך (ש')", "הכלי מאמין", "למה לא"],
@@ -1153,12 +1177,15 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
     n_pts = sum(1 for q in site.get("places") or [] if q["kind"] == "point" and not q.get("model"))
     def g(x: Any) -> str:
         return "%g" % x if isinstance(x, (int, float)) else "—"
-    text = W["site"].format(file=os.path.basename(site.get("file") or ""), b=sum(1 for q in site.get("places") or [] if q["kind"] == "area" or q.get("model")), n=n_pts,
+    if site.get("placed"):
+        p.say(W["placed"].format(list=", ".join("%s (%s %s)" % (m["name"], g(m.get("clearance") or lim.get("clearance")), "m" if L == "en" else "מ'") for m in site["placed"])))
+    text = "" if not site.get("file") else W["site"].format(file=os.path.basename(site.get("file") or ""), b=sum(1 for q in site.get("places") or [] if q["kind"] == "area" or q.get("model")), n=n_pts,
                             range=g(S.get("range")), fov=g(S.get("fov")), clr=g(lim.get("clearance")), cov=g(lim.get("coverage")),
                             inc=W["inc"].format(v=g(S.get("incidence"))) if S.get("incidence", 90) < 90 else "")
     if cov and (cov.get("numbers") or {}).get("photos"):
         text += W["photos"]
-    p.say(text)
+    if text:
+        p.say(text)
     p.say("\n".join("- **%s** - %s: %s" % (e["label"], sw[e["status"]], e["text"]) for e in els))
     series = r.get("_mission") or {}
     pts = (cov.get("numbers") or {}).get("points") or [] if cov else []
@@ -1181,9 +1208,9 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
     if clr and len((clr.get("numbers") or {}).get("bodies") or []) > 1:
         n = clr["numbers"]
 
-        def status(d: float) -> str:
-            return sw["error" if d < n["collision"] else "limit" if d < n["limit"] else "ok"]
-        p.say(table(W["bodies"], [[b["name"], _v(b["d"]), secs(b["t"]), status(b["d"])] for b in sorted(n["bodies"], key=lambda b: b["d"])]))
+        def status(b: Dict[str, Any]) -> str:
+            return sw["error" if b["d"] < n["collision"] else "limit" if b["d"] < b.get("lim", n["limit"]) else "ok"]
+        p.say(table(W["bodies"], [[b["name"], _v(b["d"]), secs(b["t"]), status(b)] for b in sorted(n["bodies"], key=lambda b: b["d"])]))
     if o.get("table"):
         return
     by_truth = bool((cov or clr or {}).get("numbers", {}).get("byTruth", bool(r["plan"].get("truth"))))
@@ -1197,12 +1224,13 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
         p.plot(W["cov_plot"], lines, caption=cov["text"] if cov else "")
     if "tClear" in series:
         t = series["tClear"]
+        keep_ = float(((clr or {}).get("numbers") or {}).get("limit") or lim.get("clearance") or 3.0)      # the body's own distance to keep
         name = W["clr_y"] if by_truth else W["clr_track"].format(o=track)
-        near = np.minimum(series["yClear"], 5.0 * float(lim.get("clearance") or 3.0))       # far away is not the story: the plot is of the approach
+        near = np.minimum(series["yClear"], 5.0 * keep_)       # far away is not the story: the plot is of the approach
         lines = [sig_line(p.series(name, t, near), name, 0)]
         if "tClearNav" in series:
-            lines.append(sig_line(p.series(W["clr_nav"], series["tClearNav"], np.minimum(series["yClearNav"], 5.0 * float(lim.get("clearance") or 3.0))), W["clr_nav"], 1, style="dash"))
-        lines.append(sig_line(p.series(W["clr_keep"], t[[0, -1]], np.full(2, float(lim.get("clearance") or 0))), W["clr_keep"], 3, style="dot"))
+            lines.append(sig_line(p.series(W["clr_nav"], series["tClearNav"], np.minimum(series["yClearNav"], 5.0 * keep_)), W["clr_nav"], 1, style="dash"))
+        lines.append(sig_line(p.series(W["clr_keep"], t[[0, -1]], np.full(2, keep_)), W["clr_keep"], 3, style="dot"))
         p.plot(W["clr_plot"], lines, caption=clr["text"] if clr else "")
     # the path on a map with the bodies and the points (the points not seen in red)
     ids = (cov or clr or {}).get("ids") or []
@@ -1212,8 +1240,9 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
     if len(ids) >= 2:
         seen = {q["name"]: q["seen"] for q in pts}
         # the points not seen in red with their names; the seen ones unnamed (32 names on one bridge hide it)
+        all_ = (site.get("places") or []) + (st_.places(st_.with_models(None, site["placed"]), "placed") if site.get("placed") else [])
         places = [({**q, "color": "#d55e00"} if seen.get(q["name"]) is False else {**q, "name": " "}) if q["kind"] == "point" and not q.get("model") else q
-                  for q in ({**x, "hidden": False} for x in site.get("places") or [])]
+                  for q in ({**x, "hidden": False} for x in all_)]
         from app.reportparts import vehicle_drawn
         drawn = vehicle_drawn(p.store, r["runId"])                                  # the 3D scene's model
         if drawn["kind"] == "aircraft" and (r["plan"].get("mixer") or {}).get("inputs", {}).get("thrust"):
