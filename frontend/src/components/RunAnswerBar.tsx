@@ -76,7 +76,7 @@ function LookLine({ runId, version }: { runId: string; version: string }) {
     <section className="run-answer" aria-label={t("raLabel")} data-step="look">
       <div className="ra-text">
         <h2 className="ra-head">{line.head}</h2>
-        <p className="ra-lead">{line.lead}</p>
+        <p className="ra-lead" title={line.looked}>{line.brief || line.looked}</p>
       </div>
       {line.t0 !== null && <button className="btn primary ra-next" onClick={() => show(line, runId)}>{t("raShow")}</button>}
     </section>

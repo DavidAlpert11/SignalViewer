@@ -9,6 +9,7 @@ import tempfile
 import time
 from typing import Any, Dict, List, Optional
 
+import numpy as np
 from fastapi import APIRouter, File, UploadFile
 from pydantic import BaseModel
 
@@ -390,6 +391,21 @@ def run_line(run_id: str, lang: str = "en"):
         return line(store, run_id, lang)
     except KeyError:
         fail(404, "This file is no longer open.")
+
+
+@router.get("/api/runs/{run_id}/moving")
+def run_moving(run_id: str, kind: str, n: int = 3000):
+    """WA-14: the parts of a vehicle that move in this recording (surfaces, rotors, wheels), found by their names: the
+    model's node, the axis and its angle in degrees at the times `t` (not wrapped). An empty `parts`: nothing moves."""
+    from app.scene3d import moving_of
+    try:
+        run = store.get(run_id).run
+        off = float(run.time_offset or 0.0)
+        t = np.linspace(float(run.start_time) + off, float(run.end_time) + off, max(2, min(int(n), 20000)))
+        parts = moving_of(store, run_id, kind, t)
+    except KeyError:
+        fail(404, "This file is no longer open.")
+    return {"t0": float(t[0]), "t1": float(t[-1]), "parts": [{**p, "deg": np.round(p["deg"], 2).tolist()} for p in parts]}
 
 
 class ThresholdsBody(BaseModel):

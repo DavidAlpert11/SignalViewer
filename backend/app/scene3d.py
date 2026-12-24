@@ -235,6 +235,7 @@ def scene_data(store, spec: Dict) -> Dict:
         u = np.full(len(g), float(p["alt"])) if (p["kind"] == "point" and p.get("alt") is not None) else g + (0.0 if p["kind"] == "point" else 2.0)
         places.append({**p, "e": e, "n": n, "u": u, "g": g, "tris": _solid(p, e, n, g)})
     _layers(store, objs, want, sc, lat0, lon0)
+    _moving(store, objs, want)
     seen: Dict = next((o for o in objs if o["name"] == sc.get("primary")), shown[0])
     relief = _relief(seen) if sc.get("relief") else None
     base = str(geo.get("base") or "offline")
@@ -247,6 +248,29 @@ def scene_data(store, spec: Dict) -> Dict:
             "sun": scene_sun(float(cur) if cur is not None else float(min(float(o["t"][0]) for o in objs)), lat0, lon0),
             "follow": sc.get("follow"), "primary": sc.get("primary"), "secondary": sc.get("secondary"),
             "camera": sc.get("camera") if sc.get("camera") in ("free", "centre") else None}
+
+
+def moving_of(store, rid: str, kind: str, t: np.ndarray) -> List[Dict]:
+    """WA-14: the vehicle's moving parts at the times `t`, from this recording's own signals (svcore/moving.py)."""
+    from svcore import moving
+    lr = store.get(rid)
+    names = [n for n, sg in lr.run.signals.items() if not sg.labels and getattr(sg, "loaded", True)]
+    return moving.turned(names, lambda n: store.signal(f"{rid}/{n}"), kind, t, lambda n: lr.run.signals[n].unit or "")
+
+
+def _moving(store, objs: List[Dict], want: List[Dict]) -> None:
+    """The recording's own vehicle: an object with an attitude, or the only one of its recording (a car's GPS)."""
+    by_name = {str(w.get("name")): w for w in want}
+    runs = [str(w.get("lat") or "").split("/", 1)[0] for w in want if not w.get("aim")]
+    for o in objs:
+        w = by_name.get(o["name"]) or {}
+        rid = str(w.get("lat") or "").split("/", 1)[0]
+        o["moving"] = []
+        if rid and not w.get("aim") and (any(w.get(k) for k in ("roll", "pitch", "yaw", "qw")) or runs.count(rid) == 1):
+            try:
+                o["moving"] = moving_of(store, rid, o["kind"], o["t"])
+            except (KeyError, ValueError):                # the model then stands still: never the page's end
+                pass
 
 
 def _layers(store, objs: List[Dict], want: List[Dict], sc: Dict, lat0: float, lon0: float) -> None:
@@ -551,7 +575,7 @@ def _names(fig, ax, marks, ink: str, paper: str, scale: float) -> None:
 @functools.lru_cache(maxsize=None)
 def model(kind: str) -> Optional[Dict]:
     """The app's 3D model of a kind (frontend/public/models/<kind>.glb) as plain triangles: parts of
-    {p: positions, n: normals, i: indices, tint: drawn in the object's colour (a white material) or not}.
+    {node: the moving part it is of ("base": none; svcore/moving.py), at: its hinge, p: positions, n: normals, i: indices, tint: drawn in the object's colour (a white material) or not}.
     A .glb is a JSON header and one binary block - read with struct / numpy, no glTF library."""
     path = next((p for p in (os.path.join(d, f"{kind}.glb") for d in MODEL_DIRS) if os.path.exists(p)), "")
     try:
@@ -571,13 +595,14 @@ def model(kind: str) -> Optional[Dict]:
             n = a["count"] * sizes[a["type"]]
             return np.frombuffer(bin_, dtype=dt, count=n, offset=off)
         parts = []
-        for prim in j["meshes"][0]["primitives"]:
+        where = [(n, prim) for n in j["nodes"] if "mesh" in n for prim in j["meshes"][n["mesh"]]["primitives"]]
+        for node, prim in where:
             mat = j.get("materials", [{}])[prim.get("material", 0)] if j.get("materials") else {}
             col = (mat.get("pbrMetallicRoughness") or {}).get("baseColorFactor") or [1, 1, 1, 1]
             p = acc(prim["attributes"]["POSITION"])
             nn = acc(prim["attributes"]["NORMAL"]) if "NORMAL" in prim["attributes"] else None
             ii = acc(prim["indices"]) if "indices" in prim else np.arange(len(p) // 3)
-            parts.append({"p": np.round(p, 4).tolist(), "n": None if nn is None else np.round(nn, 3).tolist(),
+            parts.append({"node": node.get("name") or "", "at": node.get("translation") or [0, 0, 0], "p": np.round(p, 3).tolist(), "n": None if nn is None else np.round(nn, 2).tolist(),
                           "i": ii.astype(int).tolist(), "tint": bool(min(col[:3]) > 0.9),
                           "color": "#%02x%02x%02x" % tuple(int(255 * c) for c in col[:3])})
         return {"parts": parts}
@@ -601,6 +626,8 @@ def _layer_data(o: Dict) -> Dict:
         out["vec"] = {"e": _r(v["e"], 1), "n": _r(v["n"], 1), "u": _r(v["u"], 1), "vn": _nan_none(v["vn"], 3), "ve": _nan_none(v["ve"], 3), "max": v["max"]}
     if o.get("events"):
         out["events"] = o["events"]
+    if o.get("moving"):
+        out["moving"] = [{"node": q["node"], "axis": q["axis"], "deg": _r(q["deg"], 1 if np.ptp(q["deg"]) < 400 else 0)} for q in o["moving"]]
     return out
 
 

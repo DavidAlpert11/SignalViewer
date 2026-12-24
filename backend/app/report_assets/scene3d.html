@@ -214,10 +214,11 @@ if (!webgl()) {
       g.setAttribute("position", new T.Float32BufferAttribute(p.p, 3));
       if (p.n) g.setAttribute("normal", new T.Float32BufferAttribute(p.n, 3)); else g.computeVertexNormals();
       g.setIndex(p.i); g.computeBoundingSphere(); r0 = Math.max(r0, g.boundingSphere.radius + g.boundingSphere.center.length());
-      grp.push({ g, tint: p.tint, color: p.color });
+      grp.push({ g, tint: p.tint, color: p.color, node: p.node, at: p.at || [0, 0, 0] });
     }
     models[kind] = { parts: grp, r: r0 || 1 };
   }
+  const AXES = { x: new T.Vector3(1, 0, 0), y: new T.Vector3(0, 1, 0), z: new T.Vector3(0, 0, 1) };
   const objs = D.objects.map((o) => {
     const col = new T.Color(o.color);
     const line = lineGeo(o.t.length);
@@ -225,11 +226,16 @@ if (!webgl()) {
     const mat = o.track === "dash" ? lineMat(o.color, tw, 18, 10) : o.track === "points" ? lineMat(o.color, tw * 1.6, 4, 8) : lineMat(o.color, tw);
     mats.push(mat);
     const mesh = new T.Mesh(line, mat); mesh.frustumCulled = false; scene.add(mesh);
-    const body = new T.Group(), inner = new T.Group();
+    const body = new T.Group(), inner = new T.Group(), nodes = {};
     const m = o.aim ? null : models[o.kind];          // RP 6: a point aimed at has no model - its mark (frame)
     if (o.aim) { /* nothing: the mark is drawn over the scene */ }
     else if (m) {
-      for (const p of m.parts) inner.add(new T.Mesh(p.g, new T.MeshLambertMaterial({ color: p.tint ? col : new T.Color(p.color) })));
+      for (const p of m.parts) {                        // WA-14: a part that moves is a group at its hinge
+        const x = new T.Mesh(p.g, new T.MeshLambertMaterial({ color: p.tint ? col : new T.Color(p.color), side: T.DoubleSide }));
+        const n = p.node || "base";
+        if (!nodes[n]) { nodes[n] = new T.Group(); nodes[n].position.set(...p.at); inner.add(nodes[n]); }
+        nodes[n].add(x);
+      }
       inner.scale.setScalar(1 / m.r);
     } else {                                          // no model: a dart pointing forward
       const dart = new T.Mesh(new T.ConeGeometry(0.35, 1, 12), new T.MeshLambertMaterial({ color: col }));
@@ -254,7 +260,7 @@ if (!webgl()) {
       aimGeo = lineGeo(2); const am = lineMat(o.color, 1.6, 8, 6); mats.push(am);
       aimMesh = new T.Mesh(aimGeo, am); aimMesh.frustumCulled = false; aimMesh.renderOrder = 2; am.depthTest = false; scene.add(aimMesh);
     }
-    return { o, line, mesh, mat, body, size: o.size || 26, at: { x: 0, y: 0, z: 0, yaw: 0, g: 0 }, visible: true, dropGeo, drop, disc, recent, recentMesh, held, aimGeo, aimMesh, arrows: [] };
+    return { o, nodes, line, mesh, mat, body, size: o.size || 26, at: { x: 0, y: 0, z: 0, yaw: 0, g: 0 }, visible: true, dropGeo, drop, disc, recent, recentMesh, held, aimGeo, aimMesh, arrows: [] };
   });
   /* RP 6: a track coloured by a state (a colour per value, the app's state colours: the plots' bands agree) or by a
      value (viridis, low to high) - as the app's map draws it, with its key */
@@ -478,6 +484,12 @@ if (!webgl()) {
       ob.at = { x: L(o.e), y: L(o.u) * ex, z: -L(o.n), t: o.t[k], yaw };
       ob.body.position.set(ob.at.x, ob.at.y, ob.at.z);
       ob.body.rotation.y = -yaw * R;
+      if (o.moving) {                                  // the recording's own surfaces, rotors, wheels
+        const q = new T.Quaternion(), done = new Set();
+        for (const m of o.moving) { const n = ob.nodes[m.node]; if (!n) continue;
+          if (!done.has(m.node)) { done.add(m.node); n.quaternion.identity(); }
+          n.quaternion.multiply(q.setFromAxisAngle(AXES[m.axis], (m.deg[k] + (m.deg[k2] - m.deg[k]) * f) * R)); }
+      }
       ob.body.rotation.x = (lerpAng(o.pitch[k], o.pitch[k2], f) || 0) * R;
       ob.body.rotation.z = -(lerpAng(o.roll[k], o.roll[k2], f) || 0) * R;
       ob.visible = t >= o.t[0] - 1e-9 && t <= o.t[n - 1] + 1e-9;
@@ -542,7 +554,7 @@ if (!webgl()) {
     const scr = objs.map((ob) => toScreen(ob.at.x, ob.at.y, ob.at.z)), sitOn = sitting();
     objs.forEach((ob, i) => {
       const d = camera.position.distanceTo(ob.body.position);
-      ob.body.scale.setScalar(Math.max(0.5, ob.size * 1.1 * px * d));     // a model keeps its size on screen
+      ob.body.scale.setScalar(Math.max(0.5, ob.size * (follows() ? 3 : 1.1) * px * d));     // a model keeps its size on screen; with the camera on it, large enough to see what moves (WA-14)
       ob.disc.scale.setScalar(Math.max(0.5, ob.size * 0.6 * px * camera.position.distanceTo(ob.disc.position)));
       const mine = sitOn === ob;                                         // sitting on it: no name on yourself
       if (ob.visible && scr[i][2] < 1 && D.names !== false && !mine && d > 1) put("lab", scr[i][0], scr[i][1], ob.o.name);

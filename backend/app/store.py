@@ -16,6 +16,7 @@ from typing import Dict, Iterator, List, Optional, Set, Tuple
 
 import numpy as np
 
+from svcore.moving import vehicle_of
 from svcore import memory
 from svcore.palette import TRACE_COLORS
 from svcore.csv_loader import CSVImportSettings, load_csv
@@ -1350,6 +1351,7 @@ class Store:
             "format": "group" if g else (run_format(r) if run_format(r) in ("mat", "bin", "tlog", "ulg", "mcap", "hdf5", "parquet") else "csv"),
             **({"group": {"members": list(g["members"]), "labels": list(g["labels"])}} if g else {}),
             **({"log": self._log_summary(r)} if self._log_summary(r) else {}),
+            "vehicle": vehicle_of(list(r.signals)),               # WA-14: the model its map draws
             "samples": int(r.sample_count),
             "version": f"{r.uid}.{r.data_version}" + ("." + ".".join("%d.%d" % (self.runs[m].run.uid, self.runs[m].run.data_version) for m in g["members"] if m in self.runs) if g else ""),  # F34
             "start": float(r.start_time) + float(r.time_offset or 0),

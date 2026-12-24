@@ -1,4 +1,5 @@
 import { pandasCode } from "../pandasCode";
+import { shownKind } from "../movingParts";
 import { matlabCode } from "../matlabCode";
 import { tagStyle } from "../tagInk";
 import { copyText } from "../errorReport";
@@ -830,7 +831,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                   title={`${t(o.hidden ? "objShowOnMap" : "objHideOnMap")} · ${t("objOnlyThisHint")}`} aria-label={`${t(o.hidden ? "objShowOnMap" : "objHideOnMap")}: ${o.name}`}
                   onClick={(e) => actions.toggleObjectHidden(plot.id, o.id, e.altKey)}>{o.hidden ? "◌" : "◉"}</button>
                 <button className="obj-chip-main" onClick={() => useApp.setState({ objectDialog: { plotId: plot.id, objectId: o.id } })} title={t("objEdit")}>
-                  <img src={iconSvg(o.kind, o.color)} alt="" width={16} height={16} />{o.name}
+                  <img src={iconSvg(shownKind(o, useApp.getState().runs), o.color)} alt="" width={16} height={16} />{o.name}
                 </button>
                 {noPos.includes(o.id) && <span className="obj-no-position" title={t("objNoPositionWhy")}>{t("objNoPositionChip")}</span>}
                 <AngleGuessBadge o={o} />

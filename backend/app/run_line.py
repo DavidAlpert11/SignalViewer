@@ -82,15 +82,16 @@ def line(store, rid: str, lang: str = "en") -> Dict[str, Any]:
         src = next(c for c in tied["gaps"] if c["id"] == first["a"])
         e = next((x for x in reversed(src["episodes"]) if x["t0"] <= first["t"][0] + 1e-6), src["episodes"][0])
         more = (w["more1"] if len(kept) == 1 else w["more"].format(n=len(kept))) + " " if kept else ""
-        return {**out, "head": tied["head"], "lead": tied["lead"] + " " + more + looked, "t0": e["t0"], "t1": max(e["t1"], first["t"][0]),
+        return {**out, "head": tied["head"], "lead": tied["lead"] + " " + more + looked, "brief": tied["lead"] + (" " + more).rstrip(), "t0": e["t0"], "t1": max(e["t1"], first["t"][0]),
                 "signal": (src["signals"] or [None])[-1], "tied": True}
     from app.run_gaps import reason                      # WA-12: the largest gap, and what came and went with it
     why = reason(store, rid, lang)
+    said = ""
     if why:
-        looked = "%s: %s " % (why["text"][0].upper() + why["text"][1:], why["said"]) + looked
+        said = "%s: %s " % (why["text"][0].upper() + why["text"][1:], why["said"])
         out["why"] = why
     if not kept:
-        return {**out, "head": w["none"] + ".", "lead": looked}
+        return {**out, "head": w["none"] + ".", "lead": said + looked, "brief": said.strip()}
     top = kept[0]
     at = top.get("t") if top.get("t") is not None else top["t0"]
     phase: Optional[str] = next((p.get("label") or p.get("name") for p in ov["phases"] if at is not None and p["a"] <= at < p["b"]), None)
@@ -108,4 +109,4 @@ def line(store, rid: str, lang: str = "en") -> Dict[str, Any]:
         head += w["in"].format(p=_iso(str(phase)))
     rest = len(kept) - 1
     lead = (w["more1"] if rest == 1 else w["more"].format(n=rest)) + " " if rest else ""
-    return {**out, "head": head + ".", "lead": lead + looked, "t0": top["t0"], "t1": top["t1"], "signal": top["signal"]}
+    return {**out, "head": head + ".", "lead": lead + said + looked, "brief": (lead + said).strip(), "t0": top["t0"], "t1": top["t1"], "signal": top["signal"]}

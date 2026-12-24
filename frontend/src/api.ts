@@ -152,6 +152,8 @@ export interface RunInfo {
   markHand?: ("tag" | "color")[];        // FX: which of the two the user chose (kept when the recordings are renumbered)
   /** Only for files that carry a flight log's parameters / events (ArduPilot .bin). */
   log?: { params: number; events: number; errors: number; warnings: number };
+  /** WA-14: the kind of vehicle its names suggest - only how the map draws it, never a declared profile */
+  vehicle?: string;
   samples: number;
   start: number;
   end: number;
@@ -273,7 +275,10 @@ export interface ChainResult {
   site?: { file: string; error: string | null; name: string; places: import("./store/model").Place[] } | null;
   answer?: RunAnswer | null;
 }
-export interface RunLine { head: string; lead: string; n: number; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null }
+/** the angle of each moving part of the model, evenly from t0 to t1; several for one node are applied in this order */
+export interface MovingParts { t0: number; t1: number; parts: { node: string; axis: "x" | "y" | "z"; deg: number[]; signal: string }[] }
+/** `lead`: all of it (the report's); `brief`: without what was looked at, which `looked` says */
+export interface RunLine { head: string; lead: string; brief: string; n: number; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null }
 /** WA-6: what a run came to (backend/svcore/chain_answer.py) - numbers only, the words are runAnswer.ts's */
 export interface RunAnswer {
   ref: string | null; truth: boolean;
@@ -835,6 +840,8 @@ export const api = {
     navcheck: { name: string; check: "posvel" | "velimu" | "gyroatt"; unit?: string; spans: { t0: number; t1: number; peak: number }[] }[];
   }>("/api/events/auto", req),
   /** N16: one file's guidance-navigation-control chain, each stage checked (svcore/chain.py); opts: its bounds */
+  /** WA-14: the vehicle's moving parts in this recording (backend/svcore/moving.py) */
+  moving: (runId: string, kind: string) => call<MovingParts>(`/api/runs/${encodeURIComponent(runId)}/moving?kind=${encodeURIComponent(kind)}`),
   /** WA-8: the one line over any recording (backend/app/run_line.py) */
   runLine: (runId: string, lang: string) => call<RunLine>(`/api/runs/${encodeURIComponent(runId)}/line?lang=${lang}`),
   chain: (runId: string, lang: string, opts?: Record<string, number>, model?: string, profile?: string) =>

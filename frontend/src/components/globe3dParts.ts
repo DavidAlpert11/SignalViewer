@@ -108,3 +108,39 @@ export function fitRange(radius: number, w: number, h: number): number {
   const narrow = aspect >= 1 ? 2 * Math.atan(Math.tan(fov / 2) / aspect) : 2 * Math.atan(Math.tan(fov / 2) * aspect);
   return Math.max((1.15 * radius) / Math.sin(narrow / 2), 800);   // a still object: the ground around it in view, not the camera on it
 }
+
+/** A model's least size on the screen, times the object's size setting: over the whole track - and with the camera on it, where
+ *  its surfaces, rotors and wheels are to be seen moving. */
+export const MODEL_PX = 2.3, MODEL_PX_NEAR = 6;
+
+/** How long a line of [longitude, latitude, height] is from end to farthest, in metres. */
+export function spanOf(points: [number, number, number][]): number {
+  return Math.max(1, ...points.map((p) => Math.hypot(groundDistance(points[0][1], points[0][0], p[1], p[0]), p[2] - points[0][2])));
+}
+
+/** The object's colour on the model's white body alone: its glass, its wheels and the surfaces that move keep their own. */
+export function bodyTint(cz: C, css: string): import("cesium").CustomShader {
+  const c = cz.Color.fromCssColorString(css), lin = (v: number) => v ** 2.2;
+  return new cz.CustomShader({
+    uniforms: { u_tint: { type: cz.UniformType.VEC3, value: new cz.Cartesian3(lin(c.red), lin(c.green), lin(c.blue)) } },
+    fragmentShaderText: "void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) { if (min(material.diffuse.r, min(material.diffuse.g, material.diffuse.b)) > 0.8) material.diffuse = u_tint; }",
+  });
+}
+
+/** WA-14: turn a model's named parts about their hinges. A node keeps where it is (its first matrix) - only its turn changes. */
+const ownMatrix = new WeakMap<object, import("cesium").Matrix4>();
+export function turnParts(cz: C, model: import("cesium").Model, parts: { node: string; axis: "x" | "y" | "z"; deg: number }[]): void {
+  const axes = { x: cz.Cartesian3.UNIT_X, y: cz.Cartesian3.UNIT_Y, z: cz.Cartesian3.UNIT_Z };
+  const turn = new Map<string, import("cesium").Quaternion>();
+  for (const p of parts) {
+    const q = cz.Quaternion.fromAxisAngle(axes[p.axis], cz.Math.toRadians(p.deg % 360)), old = turn.get(p.node);
+    turn.set(p.node, old ? cz.Quaternion.multiply(old, q, new cz.Quaternion()) : q);
+  }
+  for (const [name, q] of turn) {
+    const node = model.getNode(name);
+    if (!node) continue;
+    let own = ownMatrix.get(node);
+    if (!own) { own = cz.Matrix4.clone(node.matrix); ownMatrix.set(node, own); }
+    node.matrix = cz.Matrix4.multiplyByMatrix3(own, cz.Matrix3.fromQuaternion(q), new cz.Matrix4());
+  }
+}

@@ -56,6 +56,7 @@ def test_the_line_says_what_when_and_in_which_mode_and_what_was_looked_at(tmp_pa
     assert head.startswith("p_out went from 7.") and "for 1.2 s and came back, at 70" in head and head.endswith("in STEADY."), head
     assert (a["signal"], a["n"]) == ("p_out", 1) and a["t0"] == pytest.approx(70, abs=0.05)
     assert a["lead"].startswith("Looked at 2 of 2 signals") and "Not looked for" in a["lead"]
+    assert a["brief"] == "" and a["looked"] == a["lead"]              # the screen's line: what was looked at only when nothing else is said
     assert "עבר מ" in line(s, rid, "he")["head"]
 
 

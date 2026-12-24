@@ -11,7 +11,7 @@ import { countRender } from "../perf";
 import { runsDataKey } from "../values";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css";
-import { api } from "../api";
+import { api, type MovingParts } from "../api";
 import { requestMesh, useMeshVersion } from "../placeModel";
 import { actions, activeTab, mapGhost, mapSpan, pickPath, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
 import { isPhotoBase, useMapBase, isOwnBase, tileSrc } from "../mapBase";
@@ -35,8 +35,9 @@ import { markNoPosition } from "../noPosition";
 import FlightDisplay from "./FlightDisplay";
 import MiniMap from "./MiniMap";
 import { errorAlong, errorColor } from "../relation";
+import { anglesAt, movingRun, shownKind } from "../movingParts";
 import { depthOf, reliefLines, sideOf, sideRange } from "../relief";
-import { cesiumLoaded, fitRange, FLY_MS, heightAt, loadCesium, ratesAt, reducedMotion, releaseWidget, SIT_M, softwareWebGL, TERRAIN_SIZE, TRACK_POINTS, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
+import { bodyTint, cesiumLoaded, fitRange, FLY_MS, heightAt, loadCesium, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, softwareWebGL, spanOf, TERRAIN_SIZE, turnParts, TRACK_POINTS, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
 
 /* The 3D view: the earth with the app's own terrain (bundled elevation) and map tiles (offline or
    online, as the map plot), the plot's objects as 3D models at the timeline's time - position,
@@ -128,6 +129,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
      objects array each time and made the models vanish while they loaded again */
   const objLook = objects.map((o) => [o.id, o.kind, o.color, o.name, o.size, o.trail, o.altRef, angleUnitOf(o, allObjs), o.track, derivedAttitude(o, allObjs)].join(":")).join("|");
   const [tracks, setTracks] = useState<Record<string, Track3>>({});
+  const moving = useRef<Map<string, MovingParts>>(new Map());
   /* per object, built once (when the objects or their data change) and only moved as time passes:
      rebuilding lines, colours (materials) and labels every frame held playback below 1 fps */
   interface Drawn { idx: number[]; pos: import("cesium").Cartesian3[]; full: import("cesium").Polyline | null; part: import("cesium").Polyline | null;
@@ -378,7 +380,16 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
           out[o.id] = { t: r.t, lat: r.lat, lon: r.lon, yaw: r.yaw, course: r.course, units: r.units, alt: r.alt, pitch: r.pitch, roll: r.roll, ground: r.ground, color: r.color };
         } catch { /* a signal no longer open */ }
       }
-      if (!cancelled) { setTracks(out); markNoPosition(shownObjects(plot).map((o) => o.id), empty); }
+      // WA-14: the recording's own surfaces, rotors and wheels; none found - the model stands as it is
+      const parts = new Map<string, MovingParts>(), asked = new Map<string, Promise<MovingParts | null>>();
+      for (const o of shownObjects(plot)) {
+        const run = out[o.id] ? movingRun(o, plot.objects ?? []) : null, kind = shownKind(o, open), key = `${run}|${kind}`;
+        if (!run) continue;
+        if (!asked.has(key)) asked.set(key, api.moving(run, kind).catch(() => null));
+        const got = await asked.get(key)!;
+        if (got?.parts.length) parts.set(o.id, got);
+      }
+      if (!cancelled) { moving.current = parts; setTracks(out); markNoPosition(shownObjects(plot).map((o) => o.id), empty); }
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -529,13 +540,14 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
         try {
           const m = await cz.Model.fromGltfAsync({
             id: o.id,                                       // N7: a click on it picks it (scene.pick)
-            url: `/models/${o.kind}.glb`, minimumPixelSize: Math.round((o.size ?? 26) * 1.8), maximumScale: 50000,
-            forwardAxis: cz.Axis.X, colorBlendMode: cz.ColorBlendMode.MIX, colorBlendAmount: 0.75,
+            url: `/models/${shownKind(o, useApp.getState().runs)}.glb`, minimumPixelSize: Math.round((o.size ?? 26) * MODEL_PX), maximumScale: 50000,
+            forwardAxis: cz.Axis.X,
             shadows: lightMode ? cz.ShadowMode.DISABLED : cz.ShadowMode.ENABLED,                 // P9
             // N5: an attitude not its own (from motion, borrowed) - see-through, with an outline in its colour
-            ...(derivedAttitude(o, allObjs)
-              ? { color: cz.Color.fromCssColorString(o.color).withAlpha(0.3), silhouetteColor: cz.Color.fromCssColorString(o.color), silhouetteSize: 2 }
-              : { color: cz.Color.fromCssColorString(o.color) }),
+            // (a car or a ship goes where it points: its course is its heading, nothing to doubt)
+            ...(derivedAttitude(o, allObjs) && !["vehicle", "ship"].includes(shownKind(o, useApp.getState().runs))
+              ? { color: cz.Color.fromCssColorString(o.color).withAlpha(0.5), colorBlendMode: cz.ColorBlendMode.MIX, colorBlendAmount: 0.75, silhouetteColor: cz.Color.fromCssColorString(o.color), silhouetteSize: 2 }
+              : { customShader: bodyTint(cz, o.color) }),
           });
           if (!alive || w.isDestroyed()) return;
           m.show = false;
@@ -624,7 +636,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     const col = cz.Color.fromCssColorString(o.color);
     for (const line of reliefLines(o, tr, angleUnitOf(o, allObjs)))
       lines.add({ positions: line.points.map((p) => cz.Cartesian3.fromDegrees(p[0], p[1], p[2])), width: line.kind === "craft" ? 2.5 : line.kind === "ground" ? 2 : 1,
-        material: cz.Material.fromType("Color", { color: line.kind === "craft" ? cz.Color.fromCssColorString("#0b1118") : col.withAlpha(line.kind === "ground" ? 0.55 : 0.35) }) });
+        material: cz.Material.fromType("Color", { color: line.kind === "craft" ? cz.Color.fromCssColorString("#0b1118") : col.withAlpha(line.kind === "ground" ? 0.55 : 0.35) }),
+        // the outlines are for the whole way seen at once: near one, it would hide the model itself (WA-14)
+        ...(line.kind === "craft" ? { distanceDisplayCondition: new cz.DistanceDisplayCondition(18 * spanOf(line.points), Number.MAX_VALUE) } : {}) });
     w.scene.requestRender();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, tracks, objKey, objLook, plot.relief, refId]);
@@ -1047,6 +1061,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
         // roll + = right wing down (checked numerically: tests/e2e/test_globe3d.py)
         m.modelMatrix = cz.Transforms.headingPitchRollToFixedFrame(pos, new cz.HeadingPitchRoll(hdg, pitch, roll), cz.Ellipsoid.WGS84,
           cz.Transforms.localFrameToFixedFrameGenerator("north", "west"));
+        const mv = moving.current.get(o.id);
+        m.minimumPixelSize = Math.round((o.size ?? 26) * (follow === o.id ? MODEL_PX_NEAR : MODEL_PX));
+        if (mv && m.ready) turnParts(cz, m, anglesAt(mv, tNow));
         m.show = true;
       }
       const g = tr.ground ? lerp(tr.ground[lo], tr.ground[hi]) : NaN;

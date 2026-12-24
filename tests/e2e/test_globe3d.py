@@ -703,6 +703,8 @@ def test_borders_and_names_on_the_3d_map(g3):
     box = pg.locator(".map-layers-pop .ml-borders input")
     box.wait_for()
     assert box.is_checked()
+    # (all of them in first: under load some were still being drawn when they were counted)
+    pg.wait_for_function("(() => { const g = window.__svGlobe.widget; g.scene.requestRender(); return g.scene.globe.tilesLoaded; })()", timeout=60000)
     drawn = pg.evaluate("window.__svGlobeBorders.tiles.drawn")
     box.uncheck()
     pg.wait_for_function("window.__svGlobeBorders.layer === false && window.__svGlobeBorders.names.length === 0", timeout=30000)

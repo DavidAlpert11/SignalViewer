@@ -428,15 +428,8 @@ _CLS_MORE = ("#d55e00", "#cc79a7", "#56b4e9", "#f0e442")
 
 
 def _kind_of(store, rid: str) -> str:
-    """The 3D model a recording's own signals ask for: a multirotor, a road vehicle, a ship... never an aircraft for a car."""
-    from app import scene3d
-    names = " ".join(store.get(rid).run.signals).lower()
-    prof = _guess_profile(store, [rid])
-    if prof in scene3d.KINDS and prof != "aircraft":
-        return str(prof)
-    if re.search(r"wheel_?speed|\bgear\b|steer|brake|\babs_|accel_pedal|throttle_pedal|odometer", names):
-        return "vehicle"
-    return "aircraft"
+    from svcore.moving import vehicle_of
+    return vehicle_of(list(store.get(rid).run.signals))
 
 
 def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict], prefix: bool):

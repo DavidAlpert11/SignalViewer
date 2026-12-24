@@ -82,7 +82,9 @@ CesiumJS (pinned, `frontend/package.json`) is loaded only when a plot is switche
 workers and data files are copied into the UI build under `/cesium/` (`frontend/vite.config.ts`),
 nothing comes from the internet. Terrain heights come from `/api/terrain/{z}/{x}/{y}` (the same
 bundled elevation grids as the offline map: sea at 0 m, the Jordan rift really below it). The
-object models are built by `python tools/make_models.py` into `frontend/public/models/`.
+object models are built by `python tools/make_models.py` into `frontend/public/models/`. Their moving
+parts (surfaces, rotors, wheels) are turned by the recording's own signals, found by their names
+(`backend/svcore/moving.py`): positive is the trailing edge down, a rotor turns slower than it really does.
 Graphics: with a graphics card Cesium draws at the display's frame rate; drawn in software (virtual
 machines, remote desktop) it is slow - the app then uses one sample per pixel and less terrain
 detail (about 3x faster) and shows a note.
