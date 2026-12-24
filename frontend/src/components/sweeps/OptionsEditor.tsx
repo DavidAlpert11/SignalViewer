@@ -2,7 +2,7 @@
    parameters that exist only there (pills) and a further option (a select), to any depth; what is under no value is
    shared. "Find in the table" asks the server for the tree the table holds by itself (svcore/sweep/options.py
    recognise) and shows it to accept. One editor for the question's `options` (a study file's table follows it). */
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { useT } from "../../i18n";
 import { sweepApi } from "../../sweeps/api";
 import { useSweeps, type Study } from "../../sweeps/state";
@@ -14,29 +14,52 @@ const MAX_VALUES = 12;
 
 interface TreeParam { name: string; values?: (string | number)[] }
 
+const rolesOf = (study: Study) => { const out = new Set(study.question.removed); return Object.fromEntries(study.columns.map((c) => [c.name, out.has(c.name) ? "ignore" : c.role] as const)); };
+const findIn = (tableId: string, roles: ReturnType<typeof rolesOf>) => sweepApi.recogniseOptions(tableId, roles).then((r) => r.tree);
+/** what the tree names must be parameters (an option column too: the sets differ by it) */
+function asParams(study: Study, tr: OptionNode): void {
+  const want = new Set([...optionColumns(tr), ...ownedColumns(tr)]);
+  for (const c of study.columns) if (want.has(c.name) && c.role !== "param") useSweeps.getState().setRole(c.name, "param");
+}
+
+/** the tables whose suggestion was turned down (*Find in the table* still finds it) */
+const refused = new Set<string>();
+
+/** SX8 (the spec: "recognised by itself"): a table that holds design choices nobody named - a line on the page until it is
+ *  answered, looked for again when the columns' kinds change. */
+export function OptionsFound({ study }: { study: Study }) {
+  const t = useT();
+  const [found, setFound] = useState<{ key: string; tree: OptionNode } | null>(null);
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const id = study.tableId, has = !!study.question.options, roles = JSON.stringify(rolesOf(study)), key = `${id}|${roles}`;
+  useEffect(() => {
+    if (has || refused.has(id)) return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      findIn(id, JSON.parse(roles) as ReturnType<typeof rolesOf>).then((tree) => { if (live) setFound(tree ? { key, tree } : null); }).catch(() => { /* *Find in the table* says it, when pressed */ });
+    }, 250);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [id, has, roles, key]);
+  if (has || refused.has(id) || found?.key !== key) return null;
+  return (
+    <p className="sw-opt-found" role="status">{t("ecOptFound")} <code dir="ltr">{treeText(found.tree)}</code>
+      <button className="btn outline sm" data-answer="yes" onClick={() => { asParams(study, found.tree); useSweeps.getState().setQuestion({ options: found.tree }); }}>{t("swOptionsUse")}</button>
+      <button className="btn ghost sm" data-answer="no" onClick={() => { refused.add(id); redraw(); }}>{t("swOptionsNo")}</button></p>
+  );
+}
+
 /** The table's Design choices (Columns, a table open): the question's tree, found in the table by the server. */
 export default function OptionsEditor({ study }: { study: Study }) {
   const removed = new Set(study.question.removed);
   const params = study.columns.filter((c) => c.role === "param" && !removed.has(c.name));
-  const find = () => {
-    const roles = Object.fromEntries(study.columns.map((c) => [c.name, removed.has(c.name) ? "ignore" : c.role] as const));
-    return sweepApi.recogniseOptions(study.tableId, roles).then((r) => r.tree);
-  };
-  const accept = (tr: OptionNode) => {
-    // what the tree names must be parameters (an option column too: the sets differ by it)
-    const want = new Set([...optionColumns(tr), ...ownedColumns(tr)]);
-    for (const c of study.columns) if (want.has(c.name) && c.role !== "param") useSweeps.getState().setRole(c.name, "param");
-  };
-  return <TreeEditor tree={study.question.options} params={params} find={find} onAccept={accept} auto={study.tableId}
+  return <TreeEditor tree={study.question.options} params={params} find={() => findIn(study.tableId, rolesOf(study))} onAccept={(tr) => asParams(study, tr)}
     onChange={(next) => useSweeps.getState().setQuestion({ options: next })} />;
 }
 
 /** The tree editor itself: one for a table's question and for a study file run from the app (PlanColumns). With no
  *  tree, an option column is chosen here (a parameter with 2..12 values). */
-export function TreeEditor({ tree, params, onChange, find, onAccept, auto }: { tree?: OptionNode; params: TreeParam[];
-  onChange: (next: OptionNode | undefined) => void; find?: () => Promise<OptionNode | null>; onAccept?: (tr: OptionNode) => void;
-  /** SX8 (the spec: "recognised by itself"): a table with no tree is looked at once when it opens here (its id) */
-  auto?: string }) {
+export function TreeEditor({ tree, params, onChange, find, onAccept }: { tree?: OptionNode; params: TreeParam[];
+  onChange: (next: OptionNode | undefined) => void; find?: () => Promise<OptionNode | null>; onAccept?: (tr: OptionNode) => void }) {
   const t = useT();
   const opts = new Set(optionColumns(tree)), owned = new Set(ownedColumns(tree));
   const plain = params.filter((c) => !opts.has(c.name)).map((c) => c.name);
@@ -44,13 +67,6 @@ export function TreeEditor({ tree, params, onChange, find, onAccept, auto }: { t
   const [found, setFound] = useState<OptionNode | null | undefined>(undefined);
   const set = onChange;
   const look = () => { if (find) find().then(setFound).catch(notifyError); };
-  const hasTree = !!tree;
-  useEffect(() => {
-    if (!auto || hasTree || !find) return;
-    let live = true;
-    find().then((f) => { if (live && f) setFound(f); }).catch(() => { /* Find in the table says it, when pressed */ });
-    return () => { live = false; };
-  }, [auto]);       // eslint-disable-line react-hooks/exhaustive-deps -- once per table
   const accept = (tr: OptionNode) => { onAccept?.(tr); set(tr); setFound(undefined); };
 
   const level = (node: OptionNode, path: OptionPath, depth: number, above: Set<string> = new Set()) => (
@@ -93,7 +109,7 @@ export function TreeEditor({ tree, params, onChange, find, onAccept, auto }: { t
       <summary><b>{t("swOptions")}</b> <span className="hint">{tree ? optionColumns(tree).length : ""}</span></summary>
       <p className="hint">{t("swOptionsLead")}</p>
       {found && (
-        <div className="sw-opt-found" role="status">
+        <div className="sw-opt-looked" role="status">
           <p>{t("swOptionsFound")}</p>
           <code dir="ltr">{treeText(found)}</code>
           <div className="sw-row"><button className="btn primary" onClick={() => accept(found)}>{t("swOptionsUse")}</button>

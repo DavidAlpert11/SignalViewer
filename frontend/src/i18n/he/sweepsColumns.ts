@@ -89,4 +89,5 @@ export const he: typeof en = {
   ecGoodNot: "לא {v}",
   ecGoodSome: "בחלק מהמצבים",
   ecNewRow: "+ עמודה חדשה",
+  ecOptFound: "נראה כמו בחירות תכן:",
 };

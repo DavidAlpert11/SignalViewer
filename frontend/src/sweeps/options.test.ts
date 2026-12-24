@@ -8,7 +8,7 @@ describe("SX3 option tree", () => {
   const tree = setOwned(t2, [["controller", "PID"], ["filter_type", "A"]], "fa", true);
 
   it("builds a two-level tree", () => {
-    expect(treeText(tree)).toBe("controller: PID {kp, filter_type: A {fa}, B}, LQR {q}");
+    expect(treeText(tree)).toBe("controller: PID (kp, filter_type: A (fa) / B) / LQR (q)");
     expect(optionColumns(tree)).toEqual(["controller", "filter_type"]);
     expect(ownedColumns(tree).sort()).toEqual(["fa", "kp", "q"]);
     expect(placeOf(tree, "filter_type")).toEqual([["controller", "PID"]]);
@@ -16,10 +16,10 @@ describe("SX3 option tree", () => {
   });
 
   it("takes a parameter out, an option out, and prunes missing columns", () => {
-    expect(treeText(setOwned(tree, [["controller", "PID"]], "kp", false))).toBe("controller: PID {filter_type: A {fa}, B}, LQR {q}");
-    expect(treeText(removeOption(tree, "filter_type"))).toBe("controller: PID {kp}, LQR {q}");
+    expect(treeText(setOwned(tree, [["controller", "PID"]], "kp", false))).toBe("controller: PID (filter_type: A (fa) / B) / LQR (q)");
+    expect(treeText(removeOption(tree, "filter_type"))).toBe("controller: PID (kp) / LQR (q)");
     expect(removeOption(tree, "controller")).toBeUndefined();
-    expect(treeText(prune(tree, (c) => c !== "fa"))).toBe("controller: PID {kp, filter_type: A, B}, LQR {q}");
+    expect(treeText(prune(tree, (c) => c !== "fa"))).toBe("controller: PID (kp, filter_type: A / B) / LQR (q)");
     expect(addOption(tree, "other", [1, 2])).toBe(tree);         // one root
   });
 });

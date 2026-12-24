@@ -182,7 +182,7 @@ def test_every_case_runs_to_its_end(pg, case):
 def test_design_choices_in_a_table_are_recognised(pg):
     _open_case(pg, "options_table")
     box = pg.locator(".sw-case[data-case=options_table]")
-    pg.locator(".sw-opt-found .btn.primary").click()                         # Columns: the tree found - Use it
+    pg.locator(".sw-opt-found [data-answer=yes]").click()                         # Columns: the tree found - Use it
     pg.wait_for_selector(".sw-case[data-case=options_table] li[data-step='1'].done")
     box.locator(".cs-results").click()
     pg.wait_for_selector("[data-testid=sw-options-tree]")

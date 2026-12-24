@@ -89,4 +89,5 @@ export const en = {
   ecGoodNot: "not {v}",
   ecGoodSome: "in some of the scenarios",
   ecNewRow: "+ new column",
+  ecOptFound: "Looks like design choices:",
 };
