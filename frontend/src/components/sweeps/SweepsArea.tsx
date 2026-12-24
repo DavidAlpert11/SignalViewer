@@ -49,7 +49,7 @@ import ResultsCenter from "./ResultsStep";
 import DataSide from "./DataSide";
 import { useStudySide } from "../../sweeps/studySide";
 import NextStep from "./NextStep";
-import { RolesCenter, RolesSide } from "./RolesStep";
+import { RolesCenter } from "./RolesStep";
 import { templateSummary } from "../../sweeps/templates";
 import ResultsSide from "./ResultsSide";
 import { StepFoot } from "./StepNav";
@@ -313,9 +313,8 @@ function StudyView({ study }: { study: Study }) {
     const h = window.setInterval(() => useSweeps.getState().checkChanged(), 3000);
     return () => window.clearInterval(h);
   }, [study.tableId, study.path]);
-  // the Data step's side is the navigator (StudyFlow): the tables, the groups, what is shown now
-  const side = step === "raw" ? null : step === "roles" ? <RolesSide study={study} />
-    : <ResultsSide study={study} />;
+  // Columns has none (T2: its rarer parts are under *More*); the Data step's side is the navigator (StudyFlow): the tables, the groups, what is shown now
+  const side = step === "results" ? <ResultsSide study={study} /> : null;
   const noParams = !activeParams(study).length;
   // the side panels: widths dragged (and remembered) as in Recordings, the steps' panel can be hidden
   // the steps' panel: about 220 to 320 px (owner, 2026-11-02)
@@ -336,7 +335,7 @@ function StudyView({ study }: { study: Study }) {
           grow={+1} def={280} max={() => Math.min(LEFT_MAX, room(detail ? detailW : 0)())} />}
         {detail && <PanelResizer label={t("resizePanel")} style={{ insetInlineEnd: detailW - 3 }} width={detailW} setWidth={setDetailW}
           grow={-1} def={380} max={room(leftHidden ? 0 : leftW)} />}
-        <main className="sw-center">
+        <main className={`sw-center${step === "roles" ? " ec-page" : ""}`}>
           {study.changed && (
             <div className="sw-banner" role="status">{t("swFileChanged")}
               <button className="btn primary" onClick={() => st.reload()}>{t("swRefresh")}</button>

@@ -9,6 +9,7 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import part  # noqa: E402
 from test_features import env, pg, goto_folder, set_language  # noqa: E402,F401
 from test_sweeps_workspace import _field, _flow, _run_tab  # noqa: E402
 
@@ -139,8 +140,14 @@ def test_one_editor_after_the_rounds_with_the_table_open(pg):
     pg.wait_for_selector(".sw-flow[data-flow=data] .sw-plotbar")         # the study's table, open in Data
     _flow(pg, "columns")
     pg.wait_for_selector("[data-part=setup] .pl-cols tr[data-col='Kd'][data-role=param]")
-    for sel in (".pl-add", ".pl-new", ".sw-table-tools .ec-results-only", ".sw-blockers, .sw-optimize-now"):
+    for sel in (".pl-new", ".pg-now[data-goal='1']", ".sw-best-line"):
         assert pg.locator(sel).count() >= 1, sel
+    # one truth: the study's own "overshoot < 4" in its column's cell and in the goal on top
+    pg.wait_for_function("document.querySelector('.pl-cols tr[data-col=overshoot] .gw-open')?.innerText === 'below 4'")
+    assert "below 4" in pg.locator(".pg-now").inner_text() and pg.locator(".toast", has_text="start clean").count() == 0
+    assert part(pg, "tools").locator(".ec-results-only").count() == 1                      # the next rounds cannot use it
+    part(pg, "goal").locator(".sw-optimize-now").wait_for()
+    pg.locator(".ec-part-close").click()
     _shot(pg, "en_after_rounds")
     # an input added: what it was in the rounds that ran without it, asked in its row; one Undo each
     _field(pg, ".pl-new", "Kf")

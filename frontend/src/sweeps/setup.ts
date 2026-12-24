@@ -725,6 +725,17 @@ function setAssumed(s: Study, name: string, on: boolean): Study {
   return s;
 }
 
+/** T3: the value a working assumption is judged at (`assumed`), and the value of an input rather taken for other reasons
+ *  than results (`prefer`); null: not said. */
+export const setAssumedValue = (s: Study, name: string, v: number | string | null): Study => setOfColumn(s, "assumed", name, v);
+export const setPrefer = (s: Study, name: string, v: number | string | null): Study => setOfColumn(s, "prefer", name, v);
+function setOfColumn(s: Study, key: "assumed" | "prefer", name: string, v: number | string | null): Study {
+  const all = { ...(s[key] ?? {}) };
+  if (v === null) delete all[name]; else all[name] = v;
+  if (Object.keys(all).length) s[key] = all; else delete s[key];
+  return s;
+}
+
 /** SX3: the study's design choices with `name` out of them (an option column, or a parameter under a value). */
 function dropFromTree(s: Study, name: string): Study {
   const tree = prune(removeOption(s.options, name), (c) => c !== name);
@@ -841,7 +852,7 @@ export function setPlanRole(s: Study, name: string, role: PlanRole): Study {
 
 export function removeColumn(s: Study, name: string): Study {
   const was = planRole(s, name);
-  s = setAsked(s, name, false);
+  s = setPrefer(setAssumedValue(setAsked(s, name, false), name, null), name, null);
   if (s.launcher?.sources?.[name]) s = setSource(s, name, "");
   if (was === "param" || was === "option") return removeParam(dropFromTree(s, name), name);
   if (was === "hold" || was === "assume") return removeScenario(setAssumed(s, name, false), name);
@@ -1091,6 +1102,7 @@ export function renameColumn(s: Study, from: string, to: string): Study {
   const start = s.start as (Record<string, unknown> & Study["start"]) | undefined;
   return {
     ...s,
+    ...(s.prefer ? { prefer: key(s.prefer) } : {}), ...(s.assumed ? { assumed: key(s.assumed) } : {}),
     ...(s.unanswered ? { unanswered: s.unanswered.map((c) => (c === from ? n : c)) } : {}),
     ...(s.column_order ? { column_order: s.column_order.map((c) => (c === from ? n : c)) } : {}),
     shared: s.shared?.map((p) => (p.name === from ? { ...p, name: n } : p)),

@@ -8,6 +8,7 @@ import json
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import optimize, part  # noqa: E402
 from test_features import env, pg, set_language  # noqa: E402,F401
 from test_sweeps_flow import _open_table  # noqa: E402
 from test_sweeps_workspace import _field, _flow, _folds, _idle, _to_sweeps  # noqa: E402
@@ -34,7 +35,7 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     _to_sweeps(pg)
     pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
-    pg.locator(".pl-paste").click()
+    pg.locator(".ec-more").click(); pg.locator(".menu.ctx button", has_text="Paste a header line").click()
     dlg = pg.locator(".dialog.small", has_text="header line")
     dlg.locator("input").fill("Kp,Kd,wind,err")
     dlg.locator(".btn.primary").click()
@@ -45,9 +46,9 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     assert pg.locator(".pl-cols tbody tr select.sw-role", has=pg.locator("option", has_text="Monte Carlo seed")).count() >= 1
     assert pg.locator(".pl-mc-row").count() == 0
 
+    part(pg, "mc")
     sec = pg.locator(".sw-plan .mc-section")
     assert sec.get_attribute("data-on") == "0"
-    sec.locator("summary").click()                                          # folded while off, like its neighbours
     sec.locator(".mc-on").check()
     pg.wait_for_selector(".pl-mc-row[data-col='seed'][data-role=mc_seed]")
     pg.wait_for_function(f"JSON.stringify({STUDY}.monte_carlo) === JSON.stringify({{count: 20, mode: 'per_run'}})")
@@ -74,17 +75,18 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     pg.screenshot(path="/tmp/wpf_mc_columns.png")
 
     # Undo takes the last edit back (one Undo with the study's other edits)
-    pg.locator(".pl-hint").click()                                          # out of the checkbox: the area's Ctrl+Z
+    pg.locator(".ec-answer").click()                                          # out of the checkbox: the area's Ctrl+Z
     pg.keyboard.press("Control+z")
     pg.wait_for_function(f"{STUDY}.monte_carlo.adaptive === undefined")
 
     # Goal: the statistic (over the samples), then the judge across the scenarios
     _flow(pg, "columns")
-    pg.locator(".pl-cols tr[data-col='err'] select.pg-opt").select_option("min")
+    optimize(pg, "err", "min")
+    part(pg, "goal")
     pg.locator("[data-testid=mc-statistic]").select_option("p90")
     pg.wait_for_function(f"{STUDY}.monte_carlo.statistic === 'p90'")
     assert "across the scenarios" in pg.locator(".pg-more .sw-judge").inner_text().lower()
-    _flow(pg, "columns")
+    part(pg, "mc")
     assert "p90" in pg.locator(".mc-section .mc-stat").inner_text()
 
     # off: the seed row goes, the block holds what was set (kept, off)
@@ -129,10 +131,12 @@ def test_a_table_with_a_seed_column_gives_the_interval_and_the_verdict(pg, tmp_p
     _roles(pg)
     pg.evaluate("window.__svSweeps.ask({ goal: { column: 'y', direction: 'min' } })")
     _idle(pg)
+    part(pg, "mc")
     pg.wait_for_function("document.querySelector('.mc-section .mc-found')?.dataset.max === '12'")
     assert "12 samples per set and scenario" in pg.locator(".mc-section .mc-found").inner_text()
     # Goal: the statistic beside the judge, the two levels in words
     _flow(pg, "columns")
+    part(pg, "goal")
     pg.wait_for_selector("[data-testid=mc-statistic]")
     assert "then across the scenarios" in pg.locator(".sw-judge").inner_text()
     pg.locator("[data-testid=mc-statistic]").select_option("median")
@@ -151,7 +155,6 @@ def test_a_table_with_a_seed_column_gives_the_interval_and_the_verdict(pg, tmp_p
     pg.wait_for_selector(".sw-best-mc .mc-verdict:has-text('בביטחון')")
     pg.screenshot(path="/tmp/wpf_mc_he.png")
     _flow(pg, "columns")
-    pg.locator(".mc-section").scroll_into_view_if_needed()
     pg.screenshot(path="/tmp/wpf_mc_he_columns.png")
     set_language(pg, "en")
 
@@ -187,7 +190,7 @@ def test_the_own_format_case_runs_with_monte_carlo(pg):
         assert pg.locator(".mc-more").count() == 1
     pg.screenshot(path="/tmp/wpf_mc_own_format_results.png")
     _flow(pg, "columns")
-    sec = pg.locator(".mc-section")
+    sec = part(pg, "mc").locator(".mc-section")
     assert sec.get_attribute("data-on") == "1"
     pg.wait_for_function("document.querySelector(\".sw-roles select.sw-role[data-role='mc_seed']\") !== null")
     assert "set in the goal" in sec.locator(".mc-stat").inner_text()

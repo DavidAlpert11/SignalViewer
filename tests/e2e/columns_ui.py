@@ -1,0 +1,49 @@
+"""T2: the ways of the Columns screen - *Good when* is a cell opened by a press, the rarer parts are lines of *More*, what is
+set once for a column is in its row's menu. The tests go through these, so a change of the way is a change here."""
+PARTS = {"goal": "More on the goal", "goals": "Several goals", "links": "Linked parameters", "conditions": "Conditions on the inputs",
+         "options": "Design choices", "mc": "Monte Carlo", "scenarios": "Scenario values that count", "new": "New columns",
+         "tools": "Table tools", "name": "The study's name"}
+
+
+def row_menu(pg, col, item):
+    """An item of the column's own menu."""
+    pg.locator(f".sw-goal-table tr[data-col='{col}'] .pl-row-menu").click()
+    pg.locator(".menu.ctx button", has_text=item).first.click()
+
+
+def good(pg, col):
+    """The column's *Good when* opened: its limits, its direction, its weight."""
+    row = f".sw-goal-table tr[data-col='{col}']"
+    if not pg.locator(f"{row} .gw-box").count():
+        if pg.locator(f"{row} .gw-open").count():
+            pg.locator(f"{row} .gw-open").click()
+        else:
+            row_menu(pg, col, "Limit or goal")
+        pg.wait_for_selector(f"{row} .gw-box")
+    return pg.locator(f"{row} .gw-box")
+
+
+def limit(pg, col, op, value):
+    """At least (">=") / at most ("<=") typed; "" clears it."""
+    box = good(pg, col).locator(f"input[aria-label='{col} {'at most' if op == '<=' else 'at least'}']")
+    box.fill(str(value))
+    box.press("Enter")
+
+
+def optimize(pg, col, direction):
+    good(pg, col).locator("select.pg-opt").select_option(direction)
+
+
+def weight(pg, col, value):
+    box = good(pg, col).locator("input[aria-label^='Weight of']")
+    box.fill(str(value))
+    box.press("Enter")
+
+
+def part(pg, name):
+    """A rarer part on the page (*More* ▸ its name)."""
+    if not pg.locator(f".ec-part[data-part={name}]").count():
+        pg.locator(".ec-more").click()
+        pg.locator(".menu.ctx button", has_text=PARTS[name]).first.click()
+        pg.wait_for_selector(f".ec-part[data-part={name}]")
+    return pg.locator(f".ec-part[data-part={name}]")

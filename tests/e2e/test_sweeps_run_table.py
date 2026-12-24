@@ -46,7 +46,7 @@ def test_the_owners_path_from_an_exe_to_a_round_changed_by_hand(pg):
     pg.wait_for_selector("[data-part=setup]")
     _plan_col(pg, "azimuth", "10, 20, 30, 40")
     _plan_col(pg, "wind", "0, 5", role="hold")
-    pg.locator(".pl-add").click()
+    pg.locator(".pl-new").click()
     _field(pg, ".pl-new", "miss")
     pg.locator(".pl-cols tr[data-col=miss] select[aria-label='Role of miss']").select_option("output")
     pg.wait_for_selector(".pl-cols tr[data-col=miss][data-role=output]")

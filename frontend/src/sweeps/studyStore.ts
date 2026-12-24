@@ -188,7 +188,7 @@ function begin(p: Partial<StudyPanelState>, { keep = "", aside = true, close = t
   if (at >= 0) useSweeps.setState({ active: at });
   // A5: a table opened alone stays open and is not this study's: none is shown until the study has one
   else if (close && !again) { shownBefore = useSweeps.getState().studies[useSweeps.getState().active]?.tableId ?? shownBefore; useSweeps.setState({ active: -1 }); }
-  useApp.getState().toasts.filter((x) => x.key === "sw-has-rounds" || x.key === "sv-round-in").forEach((x) => useApp.getState().dismiss(x.id));
+  useApp.getState().toasts.filter((x) => x.key === "sv-round-in").forEach((x) => useApp.getState().dismiss(x.id));
   useSweeps.setState((st) => ({ common: { ...EMPTY, open: true, ...p }, undoOrder: st.undoOrder.filter((k) => k !== SETUP_KEY), redoOrder: st.redoOrder.filter((k) => k !== SETUP_KEY) }));
   return doc;
 }
@@ -233,7 +233,7 @@ export async function openStudyFile(path: string, demo = false, example = false)
     if (!isDoc(my)) return;
     await showItsRuns(my);
     if (!isDoc(my)) return;
-    if (get().loopProgress?.running) pollLoop(); else sayRounds(study);
+    if (get().loopProgress?.running) pollLoop();
   } catch (e) { if (isDoc(my)) set({ busy: false, error: (e as Error).message }); }
 }
 
@@ -268,16 +268,6 @@ async function adoptTables(): Promise<void> {
     const st = useSweeps.getState(), own = st.studies.map((t, i) => ({ t, i })).filter((x) => x.t.studyTable);
     if (st.active < 0 && own.length) { useSweeps.setState({ active: (own.find((x) => x.t.tableId === shownBefore) ?? own[0]).i }); useSweeps.getState().evaluate(); }
   } catch { /* its tables cannot be listed: they stay tables opened alone */ }
-}
-
-/** A study opened with rounds in it says so, once, with the way to begin clean - before columns are typed over the
- *  rounds of another day (the owner, 2026-12-23: found out only when round 1 was sent again). */
-function sayRounds(study: Study): void {
-  const n = study.history?.length ?? 0;
-  if (!n) return;
-  const back = study.history!.reduce((a, r) => a + r.proposals.filter((p) => p.state === "done").length, 0);
-  useApp.getState().toast({ kind: "info", key: "sw-has-rounds", ms: 15000, text: tr("lpHasRounds", { n, back }),
-    action: { label: tr("lpStartOverBtn"), run: () => { void import("./loopAct").then((m) => m.loopAct(tr, "reset")); } } });
 }
 
 /** *New study* (C6): the choice between *I have results* and *Start from nothing*. */
@@ -321,7 +311,7 @@ export async function haveResults(path: string): Promise<void> {
 
 /** What a table of the study has from it now, by the area's tableId: its columns' roles, and the goal's words. */
 const taken = new Map<string, { roles: Record<string, string>; goal: string }>();
-const goalKey = (study: Study, spec: StudyTable): string => JSON.stringify([spec.rename, spec.constraints, spec.objective, spec.aggregate, spec.drop, spec.assume, study.options, mcQuestion(study)]);
+const goalKey = (study: Study, spec: StudyTable): string => JSON.stringify([spec.rename, spec.constraints, spec.objective, spec.aggregate, spec.drop, spec.assume, study.assumed, study.prefer, study.options, mcQuestion(study)]);
 let applying = false;                    // the study is written into its tables: that is no edit of theirs
 const stale = new Set<string>();         // tables changed by the study while another one is shown: answered when shown
 
@@ -363,6 +353,11 @@ function writeTable(index: number, tableId: string): boolean {
     // TR9: the study table's working assumptions, on the columns this table has (none named: the table keeps its own)
     const assume = spec.assume ? spec.assume.filter((c) => have.has(c)) : last ? [] : asked.assume;
     if (assume?.length) question.assume = assume; else delete question.assume;
+    // T3: the value an assumption is judged at, the value preferred - the study's as it is now, saved or not (an empty
+    // `assumed` says that none is, over what the file still has)
+    const mine = (o: Record<string, number | string> | undefined) => Object.fromEntries(Object.entries(o ?? {}).map(([c, v]) => [back[c] ?? c, v] as const).filter(([c]) => have.has(c)));
+    if (study.assumed || last) question.assumed = mine(study.assumed); else delete question.assumed;
+    if (study.prefer) question.prefer = mine(study.prefer); else delete question.prefer;
     remember(t.tableId, question, { constraints: spec.constraints, objective: spec.objective, aggregate: spec.aggregate, drop: spec.drop });
     if (JSON.stringify(question) === JSON.stringify(t.question)) question = t.question;
   }
@@ -884,7 +879,6 @@ export async function startOver(): Promise<string> {
   if (!isDoc(my)) return r.started_over?.moved_to ?? "";
   takeFile(study, stamp);
   set({ loopProgress: r, next: null, submit: null, status: null, error: "" });
-  for (const x of useApp.getState().toasts) if (x.key === "sw-has-rounds") useApp.getState().dismiss(x.id);      // it has none now
   void evaluate();
   return r.started_over?.moved_to ?? "";
 }

@@ -7,6 +7,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import good, limit, optimize, part, weight  # noqa: E402
 from test_features import env, goto_folder, menu_item, pg, save_as, open_example  # noqa: E402,F401
 
 # the steps by the names the tests use: "raw" is Data (the one parallel plot), "goals" / "clean" are parts of Columns and
@@ -120,16 +121,13 @@ def _tab(pg, name):
 
 def _more(pg):
     """The goal's More options (the full condition editor, robustness, several goals)."""
-    d = pg.locator("details.sw-more")
-    if d.count() and not d.evaluate("e => e.open"):
-        d.locator("summary").click()
+    part(pg, "goal")
 
 
 def _condition(pg, column, op, value):
     """At least / at most in the goal's table; other comparisons through More options."""
     if op in ("<=", ">="):
-        box = pg.locator(f"input[aria-label='{column} {'at most' if op == '<=' else 'at least'}']")
-        box.fill(str(value)); box.press("Enter")
+        limit(pg, column, op, value)
         # the end state: the answer has this limit (its count beside it)
         pg.locator(f".sw-goal-table tr[data-col='{column}'] .sw-limit-met").first.wait_for()
         return
@@ -144,7 +142,7 @@ def _condition(pg, column, op, value):
 
 
 def _optimize(pg, column, direction):
-    pg.locator(f"select[aria-label='Optimize {column}']").select_option(direction)
+    optimize(pg, column, direction)
 
 
 def _the_goal(pg):
@@ -274,19 +272,18 @@ def test_clean_scenarios_and_parameters(pg):
     _step(pg, "roles")
     radio = lambda col, role: pg.locator(f"select[aria-label='Role of {col}'][data-role='{role}']").count() == 1
     if not radio("sim_version", "ignore"):                              # the constant one: not used
-        pg.locator(".sw-side-step .btn", has_text="as not used").click()
+        pg.locator(".sw-hide-box .btn", has_text="as not used").click()
     pg.wait_for_function("document.querySelector(\"select[aria-label='Role of sim_version'][data-role='ignore']\") !== null")
     for c in ("scenario_wind_mps", "scenario_payload_kg", "scenario_gusts"):
         assert radio(c, "hold")
     for c in ("kp_roll", "ki_roll", "filter_hz"):
         assert radio(c, "param")
-    stat = lambda label: pg.locator(".sw-shape .sw-stat", has_text=label).first.locator(".sw-stat-value").inner_text()
-    assert stat("Combinations") == "45" and stat("Scenarios to hold in") == "18"
+    lead = "document.querySelector('.ec-lead').innerText"
+    pg.wait_for_function(f"{lead}.startsWith('45 combinations') && {lead}.includes('each in 18 scenarios')")
     pg.locator("select[aria-label='Role of ki_roll']").select_option("hold")                                                 # what if ki were a scenario
-    pg.wait_for_function("[...document.querySelectorAll('.sw-shape .sw-stat')].some(e => e.innerText.includes('Scenarios') && e.innerText.includes('54'))")
-    assert stat("Combinations") == "15"
-    pg.locator(".sw-toolrow .btn", has_text="Reset to guessed roles").click()
-    pg.wait_for_function("[...document.querySelectorAll('.sw-shape .sw-stat')].some(e => e.innerText.includes('Scenarios') && e.innerText.includes('18'))")
+    pg.wait_for_function(f"{lead}.startsWith('15 combinations') && {lead}.includes('each in 54 scenarios')")
+    pg.locator(".ec-more").click(); pg.locator(".menu.ctx button", has_text="Reset to guessed roles").click()
+    pg.wait_for_function(f"{lead}.includes('each in 18 scenarios')")
 
 
 def test_goals_compared_and_or(pg):
@@ -294,7 +291,7 @@ def test_goals_compared_and_or(pg):
     _the_goal(pg)
     first = _variant_holding(pg, 0)
     assert 5 <= first <= 20
-    pg.locator(".sw-goal-tabs .linklike", has_text="copy this goal").click()        # goal 2: a tighter roll limit
+    part(pg, "goals").locator(".sw-goal-tabs .linklike", has_text="copy this goal").click()        # goal 2: a tighter roll limit
     _condition(pg, "roll_error_deg", "<=", 4)
     _compared(pg)
     pg.wait_for_function(f"(() => {{ const c = document.querySelectorAll('.sw-variants tbody tr')[1].querySelectorAll('td')[2].innerText; return !c.includes('…') && +c.split('/')[0] < {first}; }})()")
@@ -347,7 +344,7 @@ def test_results_filter_keep_exclude_export_and_why(pg):
 def test_new_column_in_the_cleaning_step(pg):
     _fresh(pg)
     _step(pg, "roles")
-    pg.locator(".sw-fold .btn", has_text="Add").click()                            # the form opens only on + Add
+    part(pg, "new").locator(".btn", has_text="Add").click()                        # the form opens only on + Add
     pg.locator(".sw-seg button", has_text="per parameter set").click()
     pg.locator(".sw-derived-editor input").first.fill("energy_strong_max")
     pg.select_option(".sw-derived-editor select[aria-label='Operation']", "max")
@@ -364,7 +361,7 @@ def test_report_of_the_process(pg):
     _fresh(pg)
     _step(pg, "roles")
     _the_goal(pg)
-    pg.locator(".sw-goal-tabs .linklike", has_text="copy this goal").click()
+    part(pg, "goals").locator(".sw-goal-tabs .linklike", has_text="copy this goal").click()
     # the map and the point plots are those on screen (Charts' first pane: points; next runs' map)
     html = _sweep_report(pg, "process.html")
     # R48-C3: the page draws the charts live (SVG, as the Across charts); PDF and Word still carry them as pictures
@@ -399,7 +396,7 @@ def test_save_reopen_and_close(pg):
 def test_two_sweeps_merged(pg):
     _merged_example(pg)
     _step(pg, "roles")
-    pg.wait_for_function("+[...document.querySelectorAll('.sw-shape .sw-stat')].find(e => e.innerText.includes('Combinations')).querySelector('.sw-stat-value').innerText > 45")
+    pg.wait_for_function("parseInt(document.querySelector('.ec-lead').innerText) > 45")
 
 
 def test_a_table_with_no_parameter_still_opens(pg, tmp_path):
@@ -415,7 +412,7 @@ def test_a_table_with_no_parameter_still_opens(pg, tmp_path):
     pg.wait_for_selector(".sw-banner:has-text('No column is a parameter')")
     pg.locator(".sw-banner .btn", has_text="Columns").click()
     pg.locator("select[aria-label='Role of a']").select_option("param")
-    pg.wait_for_function("+[...document.querySelectorAll('.sw-shape .sw-stat')].find(e => e.innerText.includes('Combinations')).querySelector('.sw-stat-value').innerText === 4")
+    pg.wait_for_function("parseInt(document.querySelector('.ec-lead').innerText) === 4")
 
 
 def test_one_place_for_each_control(pg):
@@ -519,7 +516,7 @@ def test_follow_the_file_and_templates(pg, tmp_path):
     pg.wait_for_selector(".sw-banner:has-text('grow check')")
     pg.locator(".sw-banner .btn", has_text="Apply").click()
     _step(pg, "goals")
-    assert pg.locator("select[aria-label='Optimize out']").input_value() in ("min", "max")
+    assert good(pg, "out").locator("select[aria-label='Optimize out']").input_value() in ("min", "max")
 
 
 def test_take_out_a_merged_table_delete_a_goal_and_column_groups(pg):
@@ -540,7 +537,7 @@ def test_take_out_a_merged_table_delete_a_goal_and_column_groups(pg):
     _tab(pg, "sets")
     # a goal deleted from its tab
     _the_goal(pg)
-    pg.locator(".sw-goal-tabs .linklike", has_text="copy this goal").click()
+    part(pg, "goals").locator(".sw-goal-tabs .linklike", has_text="copy this goal").click()
     pg.wait_for_function("document.querySelectorAll('.sw-goal-tab').length === 2")
     pg.locator(".sw-goal-tab").nth(1).locator(".sw-tag-x").click()
     pg.wait_for_function("document.querySelectorAll('.sw-goal-tab').length === 1")
@@ -564,14 +561,13 @@ def test_a_goals_weight_is_its_own_and_template_saved_says_so(pg):
     _step(pg, "goals")
     _optimize(pg, "energy_wh", "min")
     _optimize(pg, "roll_error_deg", "min")
-    w = pg.locator(".sw-goal-table input[aria-label^='Weight of']").last
-    w.fill("3"); w.press("Tab")
-    pg.locator(".sw-goal-tabs .linklike", has_text="+ empty goal").click()
+    weight(pg, "energy_wh", 3)
+    part(pg, "goals").locator(".sw-goal-tabs .linklike", has_text="+ empty goal").click()
     _optimize(pg, "energy_wh", "min")
     _optimize(pg, "roll_error_deg", "min")
-    assert pg.locator(".sw-goal-table input[aria-label^='Weight of']").last.input_value() == "1"
+    assert good(pg, "energy_wh").locator("input[aria-label^='Weight of']").input_value() == "1"
     pg.locator(".sw-goal-tabs button[role='tab']").first.click()
-    assert pg.locator(".sw-goal-table input[aria-label^='Weight of']").last.input_value() == "3"
+    assert good(pg, "energy_wh").locator("input[aria-label^='Weight of']").input_value() == "3"
     _bar_menu(pg, "Study", "Save as a template")
     pg.fill(".dialog input", "weights check"); pg.keyboard.press("Enter")
     pg.wait_for_selector(".toast:has-text('Template saved: weights check')")
@@ -597,7 +593,7 @@ def test_undo_redo_and_the_studies_open_again(pg):
     pg.wait_for_function("document.querySelectorAll('.sw-goal-table tr.sw-goal-on').length === 0")
     redo.click()
     pg.wait_for_function("document.querySelectorAll('.sw-goal-table tr.sw-goal-on').length === 1")
-    pg.locator(".sw-side-step").click(position={"x": 5, "y": 5})     # out of any input
+    pg.locator(".ec-answer").click()     # out of any input
     pg.keyboard.press("Control+z")
     pg.wait_for_function("document.querySelectorAll('.sw-goal-table tr.sw-goal-on').length === 0")
     pg.keyboard.press("Control+y")
@@ -731,6 +727,7 @@ def test_optimize_says_how_it_ranks_and_weights_count(pg):
     weights decide the order (the first alone used to)."""
     _fresh(pg)
     _step(pg, "goals")
+    part(pg, "goal")
     now = pg.locator(".sw-optimize-now")
     assert "Nothing to optimize" in now.inner_text()
     _condition(pg, "roll_error_deg", "<=", 5)
@@ -747,8 +744,7 @@ def test_optimize_says_how_it_ranks_and_weights_count(pg):
         heads = pg.locator(".sw-sets-table thead th").all_inner_texts()
         cells = pg.locator(".sw-sets-table tbody tr").first.locator("td").all_inner_texts()
         return tuple(cells[heads.index(h)] for h in heads if h.strip() in ("kp_roll", "ki_roll", "filter_hz"))
-    w = lambda i, v: (pg.locator(".sw-goal-table input[aria-label^='Weight of']").nth(i).fill(v),
-                      pg.locator(".sw-goal-table input[aria-label^='Weight of']").nth(i).press("Tab"))
+    w = lambda i, v: weight(pg, ("roll_error_deg", "energy_wh")[i], v)
     _step(pg, "goals"); w(0, "10"); w(1, "0")
     by_energy = best()
     _step(pg, "goals"); w(0, "0"); w(1, "10")
@@ -890,7 +886,7 @@ def test_a_narrow_window_nothing_overlaps(pg):
     for step in ("roles", "goals", "results"):
         _step(pg, step)
         assert pg.evaluate("document.querySelector('.app').scrollWidth") <= 1024
-        boxes = [x.bounding_box() for x in pg.locator(".sw-step-foot .btn").all()]
+        boxes = [x.bounding_box() for x in pg.locator(".sw-step-foot .btn, .ec-acts .btn").all()]
         if len(boxes) < 2:
             continue                                                        # the last step: Back only
         a, b = boxes[:2]
@@ -1158,18 +1154,17 @@ def test_the_best_set_while_editing_a_goal(pg):
     _condition(pg, "roll_error_deg", "<=", 5)
     _optimize(pg, "energy_wh", "min")
     # SX6: the Goal step keeps one live line - how many hold, the best goal, the way to Results; the card is Results'
-    pg.wait_for_selector(".sw-side-step .sw-best-line:has-text('best energy_wh')")
+    pg.wait_for_selector(".ec-head .sw-best-line:has-text('best energy_wh')")
     assert "combinations hold" in pg.locator(".sw-goal-count").inner_text()
     assert pg.locator(".sw-best-card").count() == 0
     _optimize(pg, "roll_error_deg", "min")
-    w = lambda i, v: (pg.locator(".sw-goal-table input[aria-label^='Weight of']").nth(i).fill(v),
-                      pg.locator(".sw-goal-table input[aria-label^='Weight of']").nth(i).press("Tab"))
+    w = lambda i, v: weight(pg, ("roll_error_deg", "energy_wh")[i], v)
     w(0, "10"); w(1, "0")
     _idle(pg)
-    a = pg.locator(".sw-side-step .sw-best-line").inner_text()
+    a = pg.locator(".ec-head .sw-best-line").inner_text()
     w(0, "0"); w(1, "10")
-    pg.wait_for_function(f"document.querySelector('.sw-side-step .sw-best-line').innerText !== {a!r}")
-    pg.locator(".sw-best-line button[data-go=results]").click()
+    pg.wait_for_function(f"document.querySelector('.ec-head .sw-best-line').innerText !== {a!r}")
+    pg.locator(".ec-next").click()
     card = pg.locator(".sw-center .sw-best-card[data-testid=sw-best]")
     card.wait_for()
     assert "kp_roll = " in card.inner_text() and "Margins" in card.inner_text()
@@ -1209,8 +1204,7 @@ def test_four_steps_five_tabs_and_the_goal_as_one_table(pg):
     assert "combinations meet it" in row.inner_text()
     n = _holding(pg)
     assert 0 < n < 27
-    box = pg.locator("input[aria-label='kp_roll at most']")
-    box.fill(""); box.press("Enter")                              # emptied: no limit
+    limit(pg, "kp_roll", "<=", "")                              # emptied: no limit
     pg.wait_for_function(f"+document.querySelector('.sw-answer-n').innerText.split(' ')[0] > {n}")
     _optimize(pg, "energy_wh", "min")
     pg.wait_for_selector(".sw-best-line:has-text('best energy_wh')")
@@ -1251,10 +1245,11 @@ def test_sweeps_runs_tab_pareto_and_clear(pg):
     pg.locator(".sw-examples").click(); pg.locator(".menu.ctx button", has_text="Try an example").click()
     pg.wait_for_selector(".sw-steps")
     pg.locator(".sw-step-btn[data-step='roles']").click()
-    pg.locator("select[aria-label='Optimize energy_wh']").select_option("min")
+    optimize(pg, "energy_wh", "min")
+    part(pg, "goal")
     pg.wait_for_selector(".sw-optimize-now:has-text('energy_wh')")                # (CC3: the "more than one?" hint is the column's tooltip)
     assert "More than one to optimize?" in pg.locator(".sw-goal-table th[title]").last.get_attribute("title")
-    pg.locator("select[aria-label='Optimize roll_error_deg']").select_option("min")
+    optimize(pg, "roll_error_deg", "min")
     pg.locator(".sw-rankby select").select_option("pareto")
     pg.wait_for_selector(".sw-optimize-now:has-text('Pareto front of')")
     pg.locator(".sw-rankby .btn").click()
@@ -1326,7 +1321,8 @@ def test_how_each_set_is_judged_is_chosen_and_said(pg):
     _step(pg, "goals")
     _condition(pg, "roll_error_deg", "<=", 5)
     _optimize(pg, "energy_wh", "min")
-    pg.wait_for_selector(".sw-side-step .sw-best-line:has-text('best energy_wh')")
+    pg.wait_for_selector(".ec-head .sw-best-line:has-text('best energy_wh')")
+    part(pg, "goal")
     assert pg.locator("[data-testid=sw-judge]").input_value() == "worst"
     assert pg.locator(".sw-goal-part .sw-agg").count() == 0          # not in the Goal step any more
     _idle(pg)

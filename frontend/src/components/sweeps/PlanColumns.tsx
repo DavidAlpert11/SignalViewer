@@ -2,8 +2,8 @@
    write, before any table exists (or beside the table it was started from): each one's role, and for the inputs the
    envelope - the values to run as typed (MATLAB-style: `1:1:15, 18`) and their count; for the outputs (and the inputs)
    what is asked of them - at least, at most, what to optimise and its weight (SM-E17: the goal lives here, on the study
-   file's own `constraints` and `objective`); the tiles *In the envelope* and *Not run yet*; the side holds the goal's
-   rarer parts, the linked parameters and the conditions on the inputs. Every edit is the study
+   file's own `constraints` and `objective`); on top how many runs the values make; the goal's rarer parts, the linked
+   parameters and the conditions on the inputs are parts of *More* (ColumnsPage.tsx). Every edit is the study
    file's own blocks (sweeps/setup.ts) through editStudy - one Undo with the tables. Only what the runs are: how to
    run them and round 1 are Next runs' (owner, 2026-12-12).
    CO-1 (owner, 2026-12-23: "each time I pressed Enter it put the column somewhere and I had to look for it"): the rows
@@ -13,10 +13,12 @@
    SF-3 (owner, 2026-12-23): the same screen before round 1 and after any round (an input was added after round 2 and the
    screen for it was another one). With the study's own table open it also has what that table adds: the columns the
    program wrote that nobody named, its new columns, how many sets meet a limit, and what only the results use. */
-import { useLayoutEffect, useRef, useState } from "react";
-import { fmtInt, useT } from "../../i18n";
-import { useApp } from "../../store";
-import { Icon } from "../../icons";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { fmtInt, useT, type TFn } from "../../i18n";
+import { useApp, type MenuItem } from "../../store";
+import { helpApi, type Check } from "../../sweeps/helpApi";
+import { byColumn, goalSaid, goalWords } from "../../sweeps/goodWords";
+import { optionColumns } from "../../sweeps/options";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notify, notifyError } from "../../sweeps/notify";
@@ -28,24 +30,25 @@ import { useCommands } from "../../sweeps/commands";
 import { goFlow } from "../../sweeps/goFlow";
 import { usePool } from "../../sweeps/pool";
 import { addColumns, addInput, answerKind, askedKinds, badLinks, columnNames, dropColumn, dropScales, headerNames, inColumnOrder, isOwnValues, linkGroups, mcOf, moveColumn, paramNames, parseValues, planColumns, planGoal, readiness, renameColumn, seedsText, setAggregate,
-  knowsOutputs, setEnvelope, setLink, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanTerm, setSource, type PlanRole } from "../../sweeps/setup";
+  knowsOutputs, setAssumedValue, setEnvelope, setLink, setPrefer, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanTerm, setSource, type PlanRole } from "../../sweeps/setup";
 import MonteCarloSection from "./MonteCarloSection";
 import { baseOf } from "../../sweeps/columnRoles";
 import { scaled, shareOf } from "../../sweeps/objective";
 import { JUDGES, type Judge } from "../../sweeps/model";
-import { LimitBox, OptimizeSelect, ResultsOnly, RoleSelect, WeightBox } from "./ColumnCells";
-import { GoalHead, GoalMore, GoalTop, GoalUnder, McStatSelect } from "./GoalsStep";
-import { AddedAsk, KindAsk, TableChanges, ValuesCell } from "./ColumnValues";
-import { FieldHelp } from "./FieldHelp";
-import { Conditions, NewColumns } from "./RolesStep";
-import TableTools from "./TableTools";
+import { GoodCell, ResultsOnly, RoleSelect } from "./ColumnCells";
+import { PageHead, PartCard, RowMenu } from "./ColumnsPage";
+import { askValue, openPart, type PagePart } from "../../sweeps/columnsPage";
+import { GoalMore, GoalRank, GoalWarnings, McStatSelect } from "./GoalsStep";
+import { GoalLine } from "./BestSet";
+import { AddedAsk, AssumeAsk, KindAsk, TableChanges, ValuesCell } from "./ColumnValues";
+import { FieldHelp, ReadLine } from "./FieldHelp";
+import { goalsPart, tableParts } from "./columnParts";
 import { useGoalCells } from "./GoalCells";
 import { alsoWritten, ownTable } from "../../sweeps/tableRoles";
 import { simpleLimit } from "../../sweeps/limits";
 import { fmtValue } from "../../sweeps/scales";
 import type { Study as Table } from "../../sweeps/state";
 import { chooseMany, prompt } from "../Overlays";
-import { Stat } from "./Shape";
 import { Field } from "./Field";
 import { SourceCell } from "./CommandPreview";
 import { TreeEditor } from "./OptionsEditor";
@@ -64,7 +67,7 @@ function Cell({ value, onDone, onEnter, label, className }: { value: string; onD
 
 /** Where the focus goes once the table is drawn: a row's cell (`nth` control of the cell), or the empty row. */
 type Spot = "new" | { row: number; cell: number; nth?: number };
-const NAME = 0, ROLE = 1, VALUES = 2;
+const NAME = 0, ROLE = 1, VALUES = 2, TOOLS = 5;
 const CONTROLS = "input, select, textarea, button";
 
 export default function PlanColumns() {
@@ -75,7 +78,7 @@ export default function PlanColumns() {
   const path = useStudyPanel((x) => x.path);
   const table = useRef<HTMLTableElement>(null), next = useRef<Spot | null>(null);
   const [, redraw] = useState(0);
-  const [files, setFiles] = useState(false);              // the File column, for a program whose values are fields of a file
+  const [filing, setFiling] = useState<string | null>(null);            // the column whose file is being typed (its row's menu)
   // EV1: the envelope counted by the server (linked parameters, the conditions, what was proposed) - never listed here
   const { pool, error: poolError } = usePool(study, path);
   const own = useSweeps((x) => (x.common.demo ? null : ownTable(x.common.study, x.studies[x.active])));
@@ -144,22 +147,17 @@ export default function PlanColumns() {
     else notify(t("plPasted", { n: String(got.taken) }));
     go("new");
   };
-  const src = study.launcher?.sources ?? {}, withFiles = files || Object.keys(src).length > 0;
+  const src = study.launcher?.sources ?? {};
   const inputs = cols.filter((c) => isInput(c.role)).map((c) => c.name);
-  const g = planGoal(study), tableGoal = own?.question.goals[own.question.active], weights = g.terms.length > 1 || (tableGoal?.optimize.length ?? 0) > 1;
-  const width = 8 + (withFiles ? 1 : 0) + (weights ? 1 : 0);
+  const g = planGoal(study), tableGoal = own?.question.goals[own.question.active];
   const limit = (col: string, op: ">=" | "<=", text: string) => {
     const v = Number(text.replace(/,/g, ""));
     if (!text || Number.isFinite(v)) editStudy((x) => setPlanLimit(x, col, op, text ? v : null));
   };
   const sent = (study.history ?? []).reduce((a, h) => a + (h.proposals?.length ?? 0), 0) * r.combos;
   const about = (n: number) => (pool?.estimated ? t("plAbout", { n: fmtInt(n, lang) }) : fmtInt(n, lang));
-  // a parameter with no values typed yet is not "continuous" (the student's review C2): say what is missing
-  const inEnvelope = r.missing.includes("range") ? t("plNoValuesYet")
-    : pool ? (pool.runs !== null ? about(pool.runs) : t("plContinuous"))
-    : r.fullRuns !== null ? fmtInt(r.fullRuns, lang) : paramNames(study).length ? t("plContinuous") : "–";
-  const notRun = pool ? (pool.remaining_runs !== undefined && pool.runs !== null ? about(pool.remaining_runs) : "–")
-    : r.fullRuns !== null ? fmtInt(Math.max(0, r.fullRuns - sent), lang) : "–";
+  const left = pool ? (pool.remaining_runs !== undefined && pool.runs !== null ? pool.remaining_runs : null)
+    : r.fullRuns !== null ? Math.max(0, r.fullRuns - sent) : null;
   const countOf = (c: { name: string; count: number | null }) => c.count ?? pool?.params.find((x) => x.name === c.name)?.count ?? null;   // (the server answers a moment later)
   const seen = Object.fromEntries([...(guess?.params ?? []), ...(guess?.scenarios ?? [])].map((x) => [x.name, x.values]));
   /** an input with nothing to run: said in its row, and named in Next runs (readiness) */
@@ -174,23 +172,31 @@ export default function PlanColumns() {
     return i >= 0 ? own?.answer?.conditions[i]?.met : undefined;
   };
   const span = (col: string) => { const c = own?.columns.find((x) => x.name === (ownName[col] ?? col)); return c && c.min !== undefined && c.max !== undefined ? t("ecInRuns", { lo: fmtValue(c.min), hi: fmtValue(c.max) }) : ""; };
-  /** what is asked of the column: an output, or a number we choose */
-  const goalCells = (c: { name: string; role: PlanRole }) => {
-    const out = c.role === "output", lim = g.limits[c.name] ?? {}, i = g.terms.findIndex((x) => x.column === c.name);
-    if (!out && c.role !== "param") return <><td /><td /><td />{weights && <td />}</>;
-    return (
-      <>
-        {([">=", "<="] as const).map((op) => <td key={op}><LimitBox col={c.name} op={op} value={lim[op] ?? null} met={met(c.name, op)} className="pg-limit" onSet={(v) => limit(c.name, op, v)} /></td>)}
-        <td>{out && <OptimizeSelect col={c.name} value={i >= 0 ? g.terms[i].direction : ""} onChange={(d) => editStudy((x) => setPlanTerm(x, c.name, { direction: d }))} />}</td>
-        {weights && <td>{i >= 0 && <WeightBox col={c.name} weight={g.terms[i].weight} share={shareOf(g.terms.map((x) => x.weight), i)}
-          onSet={(w) => editStudy((x) => setPlanTerm(x, c.name, { weight: w }))} />}</td>}
-      </>
-    );
+  /** *Good when*: what is asked of the column - an output, or a number we choose */
+  const said = byColumn(t, g.other, names);
+  const good = (c: { name: string; role: PlanRole }) => {
+    const out = c.role === "output", i = g.terms.findIndex((x) => x.column === c.name), ws = g.terms.map((x) => x.weight);
+    if (!out && c.role !== "param") return null;
+    return <GoodCell col={c.name} input={!out} weights={ws} met={(op) => met(c.name, op)}
+      ask={{ limits: g.limits[c.name] ?? {}, also: said.also[c.name], ...(i >= 0 ? { direction: g.terms[i].direction, weight: ws[i], share: shareOf(ws, i) } : {}) }}
+      onDrop={(k) => editStudy((x) => setPlanOther(x, planGoal(x).other.filter((_, j) => j !== k)))} onLimit={(op, v) => limit(c.name, op, v)} onDirection={(d) => editStudy((x) => setPlanTerm(x, c.name, { direction: d }))}
+      onWeight={(w) => editStudy((x) => setPlanTerm(x, c.name, { weight: w }))} />;
   };
+  const assumedAt = (n: string) => study.assumed?.[n];
+  /** the kind with its value, and what the row's menu sets */
+  const kindSaid = (c: { name: string; role: PlanRole }) => (c.role === "assume" && assumedAt(c.name) !== undefined ? t("ecAssumed", { v: assumedAt(c.name)! })
+    : c.role === "param" && study.prefer?.[c.name] !== undefined ? t("ecRather", { v: study.prefer[c.name] }) : undefined);
   const varied = cols.filter((c) => isInput(c.role) && c.text), counts = varied.map(countOf);
-  // "9 azimuth × 2 wind = 18 runs": said only where the product is the whole story (no links, conditions, samples)
-  const runsOf = varied.length > 1 && pool && !pool.estimated && counts.every((n) => n !== null) && counts.reduce((a, n) => a! * n!, 1) === pool.runs
-    ? t("ecRunsOf", { parts: `\u2066${varied.map((c, i) => `${fmtInt(counts[i]!, lang)} ${c.name}`).join(" × ")}\u2069`, n: fmtInt(pool.runs, lang) }) : "";
+  // "9 azimuth × 2 wind": said only where the product is the whole story (no links, no conditions)
+  const product = counts.reduce<number>((a, n) => a * (n ?? 0), 1), times = mc && pool?.runs ? pool.runs / product : 1;
+  const why = varied.length > (mc ? 0 : 1) && pool && !pool.estimated && pool.runs !== null && Number.isInteger(times) && (times === 1 || times === mc?.count)
+    ? `\u2066${[...varied.map((c, i) => `${fmtInt(counts[i]!, lang)} ${c.name}`), ...(times > 1 ? [`${fmtInt(times, lang)} ${mc!.column}`] : [])].join(" × ")}\u2069` : "";
+  const bare = r.noValues.params.join(", "), total = pool ? pool.runs : r.fullRuns;
+  const answer = r.missing.includes("params") ? t("ecAnsNothing") : r.missing.includes("range") ? t("ecAnsNoValues") : total === null ? t("ecAnsOpen")
+    : <><span className="pl-in-envelope">{about(total)}</span> {t(total === 1 ? "ecAnsRun" : "ecAnsRuns")}</>;
+  const lead = r.missing.includes("range") && bare ? t("ecAnsType", { list: `\u2068${bare}\u2069` })
+    : !r.missing.includes("params") && total === null ? t("ecAnsOpenWhy", { list: `\u2068${varied.filter((_, i) => counts[i] === null).map((c) => c.name).join(", ")}\u2069` })
+      : <><span className="pl-runs-of">{why}</span>{left !== null && total !== null && left < total && <>{why && " · "}<span className="pl-not-run">{t("ecNotRun", { n: about(left) })}</span></>}</>;
   const unread = cols.some((c) => c.role === "param" && !isOwnValues(c.text));       // said at its field
   const first = cols.find((c) => isInput(c.role) && !c.text) ?? cols.find((c) => isInput(c.role));
   const paste = async () => {
@@ -202,32 +208,48 @@ export default function PlanColumns() {
       editStudy((x) => addColumns(x, Object.fromEntries(header.map((n) => [n, ({ param: "param", hold: "hold", output: "output", mc_seed: "mc_seed" } as Record<string, PlanRole>)[roles[n]] ?? "ignore"]))));
     } catch (e) { notifyError(e); }
   };
+  const parts: PagePart[] = [
+    { id: "goal", group: "goal", title: t("pgMore"), used: study.tables[0]?.aggregate && study.tables[0].aggregate !== "worst" ? t("ecUseJudge", { v: t(`swJudge_${study.tables[0].aggregate}`) }) : own?.question.robust && Object.keys(own.question.robust).length ? t("ecUseGoal") : "",
+      body: () => <PlanGoalPart own={own} /> },
+    ...(own ? [goalsPart(t, own)] : []),
+    ...planParts(t, study),
+    ...(own ? tableParts(t, own, true) : []),
+    { id: "name", group: "table", title: t("suName"), body: () => <NamePart /> },
+  ];
+  const seenIn = (n: string) => found.find((f) => f.name === n);
+  const menuOf = (c: { name: string; role: PlanRole; text: string }, i: number): (MenuItem | false)[] => {
+    const vals = parseValues(c.text), set = (title: string, note: string, now: number | string | undefined, f: (x: Study, v: number | string | null) => Study) => async () => {
+      const v = await askValue(title, note, t("ecNone"), vals, now);
+      if (v !== undefined) editStudy((x) => f(x, v));
+    };
+    return [
+      (c.role === "param" || c.role === "output") && { label: t("ecRowLimit"), run: () => useSweeps.setState({ goodOpen: c.name }) },
+      isInput(c.role) && { label: t("ecRowFile"), run: () => setFiling(c.name) },
+      c.role === "assume" && vals.length > 1 && { label: t("ecRowAssume"), run: () => { void set(t("ecAssumeAsk"), t("ecAssumeWhy"), assumedAt(c.name), (x, v) => setAssumedValue(x, c.name, v))(); } },
+      c.role === "param" && vals.length > 1 && { label: t("ecRowPrefer"), run: () => { void set(`${c.name}: ${t("ecRowPrefer")}`, t("ecPreferWhy"), study.prefer?.[c.name], (x, v) => setPrefer(x, c.name, v))(); } },
+      !!own && baseOf(c.role) === "hold" && { label: t("ecRowValues"), run: () => openPart("scenarios") },
+      { label: t("ecRowUp"), keys: "Alt+↑", disabled: i === 0, run: () => move({ row: i, cell: TOOLS }, -1) },
+      { label: t("ecRowDown"), keys: "Alt+↓", disabled: i === rows.length - 1, run: () => move({ row: i, cell: TOOLS }, 1) },
+      { label: t("ecRowRemove"), danger: true, run: () => editStudy((x) => dropColumn(x, c.name)) },
+    ];
+  };
   return (
-    <div className="sw-study sw-plan" data-part="setup" data-missing={r.missing.join(" ")} style={{ gridTemplateColumns: "280px minmax(0, 1fr)" }}>
-      <aside className="side sw-left" aria-label={t("swStepColumns")}><div className="sw-left-body"><PlanSide own={own} /></div></aside>
+    <div className="sw-study sw-plan ec-page" data-part="setup" data-missing={r.missing.join(" ")}>
       <main className="sw-center sw-plan-center">
-        <div className="sw-toolrow" role="toolbar" aria-label={t("swStepColumns")}>
-          <button className="btn outline pl-add" onClick={() => go("new")}><Icon.Plus width={14} height={14} /> {t("plAddColumn")}</button>
-          <button className="btn outline pl-paste" onClick={() => { void paste(); }}>{t("plPaste")}…</button>
-          {/* off by default: only for a program whose values are fields of a file; with one set it stays */}
-          {!Object.keys(src).length && <button className={`btn outline pl-files${files ? " on" : ""}`} aria-pressed={files} title={t("suSourcesTip")} onClick={() => setFiles(!files)}>{t("plFiles")}</button>}
-          <span className="spacer" />
-          <Field value={study.name ?? ""} label={t("suName")} ph={t("suName")} className="su-name pl-name" onDone={(v) => editStudy((x) => ({ ...x, name: v }))} />
-          <Example say="studyName" text={t("exStudyName")} />
-        </div>
-        <div className="sw-shape sw-shape-bar">
-          <Stat label={t("plInEnvelope")} value={<span className="pl-in-envelope">{inEnvelope}</span>} />
-          <Stat label={t("plNotRun")} value={<span className="pl-not-run">{notRun}</span>} />
-          {runsOf && <span className="hint pl-runs-of">{runsOf}</span>}
-        </div>
+        <PageHead answer={answer} lead={lead} good={<><PlanGoalLine own={own} />{own && <GoalLine study={own} />}</>} parts={parts}
+          primary={<button className="btn primary pl-to-next" onClick={() => goFlow("next")}>{t("pgToNext")} {lang === "he" ? "←" : "→"}</button>}
+          more={[{ group: "table", item: { label: `${t("plPaste")}…`, run: () => { void paste(); } } }]} />
+        {own && <GoalWarnings study={own} />}
+        <TableChanges />
+        {poolError && !unread && !bare && <PoolProblem error={poolError} />}
+        <PartCard parts={parts} />
         <div className="sw-table-wrap">
           <table ref={table} className="sw-table sw-roles sw-goal-table sw-sticky-first pl-cols" onKeyDown={onKeys}>
-            <thead><tr><th>{t("swColumn")} <FieldHelp field="name" /></th>
+            <thead><tr><th>{t("swColumn")}</th>
               <th>{t("swRole")} <FieldHelp field="role" column={first?.name} /></th>
-              <th title={t("plEnvelopeTip")}>{t("plEnvelope")} <FieldHelp field="values" column={first?.name} onPut={first && !first.text ? (v) => editStudy((x) => setEnvelope(x, first.name, v)) : undefined} />
-                <small className="ec-under">{t("ecUnderValues")}</small></th>
-              <th>{t("plCount")}</th><GoalHead weights={weights} help={cols.find((c) => c.role === "output")?.name ?? ""} />
-              {withFiles && <th title={t("suSourcesTip")}>{t("plFile")} <FieldHelp field="file" column={first?.name} /></th>}<th /></tr></thead>
+              <th>{t("plEnvelope")} <FieldHelp field="values" column={first?.name} onPut={first && !first.text ? (v) => editStudy((x) => setEnvelope(x, first.name, v)) : undefined} /></th>
+              <th className="num">{t("plCount")}</th>
+              <th>{t("ecGood")} <FieldHelp field="at_most" column={cols.find((c) => c.role === "output")?.name} /></th><th /></tr></thead>
             <tbody>
               {rows.map((c, i) => ("seeds" in c ? (
                 /* MC: the seed column is the app's - its values are Monte Carlo's seeds (at the side), never typed here */
@@ -235,34 +257,30 @@ export default function PlanColumns() {
                   <td className="sw-col-name"><span className="sw-ellipsis">{c.name}</span></td>
                   <td className="sw-role-cell"><RoleSelect name={c.name} value="mc_seed" where="plan" disabled onChange={() => {}} /></td>
                   <td className="pl-envelope hint pl-mc-seeds">{t("mcSeedRow", { seeds: "" })}<bdi dir="ltr">{seedsText(c.seeds.seeds)}</bdi></td>
-                  <td className="num pl-count">{fmtInt(c.seeds.count, lang)}</td><td /><td /><td />{weights && <td />}{withFiles && <td />}<td /></tr>
+                  <td className="num pl-count">{fmtInt(c.seeds.count, lang)}</td><td /><td /></tr>
               ) : (
-                <tr key={i} data-col={c.name} data-role={c.role} className={`${c.role === "ignore" ? "sw-unused" : ""}${g.limits[c.name] || g.terms.some((x) => x.column === c.name) ? " sw-goal-on" : ""}`}>
+                <tr key={i} data-col={c.name} data-role={c.role} className={`${c.role === "ignore" ? "sw-unused" : ""}${g.limits[c.name] || said.also[c.name] || g.terms.some((x) => x.column === c.name) ? " sw-goal-on" : ""}`}>
                   <td className="sw-col-name"><Cell value={c.name} label={t("swColumn")} onDone={(v) => rename(c.name, v)}
-                    onEnter={() => go({ row: i, cell: isInput(c.role) ? VALUES : NAME })} /></td>
-                  <td className="sw-role-cell"><RoleSelect name={c.name} value={c.role} where="plan" asked={asks(c)}
+                    onEnter={() => go({ row: i, cell: isInput(c.role) ? VALUES : NAME })} />
+                    {isInput(c.role) && (filing === c.name ? <FileSpot name={c.name} all={inputs} found={found} onLeave={() => setFiling(null)} />
+                      : src[c.name] && <button type="button" tabIndex={-1} className={`linklike pl-file${seenIn(c.name)?.exists === false || seenIn(c.name)?.count === 0 ? " sw-error" : ""}`} data-source={c.name} title={src[c.name]} onClick={() => setFiling(c.name)}>{t("ecInFile", { f: `\u2066${src[c.name].split(/[\\/]/).pop()}\u2069` })}</button>)}</td>
+                  <td className="sw-role-cell"><RoleSelect name={c.name} value={c.role} where="plan" asked={asks(c)} said={kindSaid(c)}
                     onChange={(role) => editStudy((x) => { x = answerKind(x, c.name, role); return isInput(role) ? x : setSource(x, c.name, ""); })} /></td>
                   <td className="pl-envelope">{isInput(c.role)
-                    ? <><ValuesCell name={c.name} value={c.text} words={c.role !== "param" || asked.has(c.name)} held={baseOf(c.role) === "hold"} label={t("plEnvelope")} warn={lacks(c)}
+                    ? <><ValuesCell name={c.name} value={c.text} words={c.role !== "param" || asked.has(c.name)} held={baseOf(c.role) === "hold"} label={t("plEnvelope")} none={lacks(c) ? t(baseOf(c.role) === "hold" ? "plNotSent" : "plNoValuesRun") : ""}
                         onEnter={() => go("new")} onDone={() => go({ row: i, cell: VALUES })}
                         choices={c.role === "option"} seen={seen[c.name]?.slice(0, 6).join(", ")} />
-                      {lacks(c) && <span className="sw-warn pl-no-values">{t(baseOf(c.role) === "hold" ? "plNotSent" : "plNoValuesRun")}</span>}
                       {asks(c) && <KindAsk name={c.name} />}
+                      {c.role === "assume" && (countOf(c) ?? 0) > 1 && assumedAt(c.name) === undefined && <AssumeAsk values={parseValues(c.text)} onPick={(v) => editStudy((x) => setAssumedValue(x, c.name, v))} />}
                       {c.role === "param" && g.limits[c.name] && <span className="hint pl-limit-says">{t("ecLimitOnInput", { c: `\u2068${c.name}\u2069` })}</span>}
                       {changes?.added.filter((a) => a.column === c.name).map((a) => <AddedAsk key={a.column} a={a} inFile={(src[c.name] && found.find((f) => f.name === c.name)?.value) || null} />)}</>
                     : <span className="hint">{(c.role === "output" && span(c.name)) || t(c.role === "output" ? "plWritten" : "plNotUsed")}</span>}</td>
                   <td className="num pl-count">{isInput(c.role) ? (countOf(c) === null ? (c.text ? t("plContinuous") : "–") : fmtInt(countOf(c)!, lang)) : ""}</td>
-                  {goalCells(c)}
-                  {withFiles && <td className="pl-file">{isInput(c.role) && <SourceCell key={c.name} name={c.name} all={inputs} found={found} />}</td>}
-                  <td className="pl-row-tools">
-                    {([-1, 1] as const).map((by) => { const off = by < 0 ? i === 0 : i === rows.length - 1, say = t(by < 0 ? "plMoveUp" : "plMoveDown", { n: c.name });
-                      return <button key={by} className={`iconbtn sm pl-move${by > 0 ? " down" : ""}`} aria-label={say} title={`${say} (Alt+${by < 0 ? "↑" : "↓"})`} aria-disabled={off}
-                        onClick={(e) => { const at = spotOf(e.currentTarget); if (at && !off) move(at, by); }}><Icon.Up width={14} height={14} /></button>; })}
-                    <button className="iconbtn pl-remove" aria-label={t("suRemove", { name: c.name })} title={t("suRemove", { name: c.name })}
-                      onClick={() => editStudy((x) => dropColumn(x, c.name))}>×</button></td>
+                  <td className="gw-cell">{good(c)}</td>
+                  <td className="pl-row-tools"><RowMenu name={c.name} items={menuOf(c, i)} /></td>
                 </tr>
               )))}
-              <tr key="new" className="pl-new-row"><td className="sw-col-name"><input className="su-in pl-new" aria-label={t("plNewColumn")} placeholder={t("plNewColumn")} dir="ltr"
+              <tr key="new" className="pl-new-row"><td className="sw-col-name"><input className="su-in pl-new" aria-label={t("plNewColumn")} placeholder={t("ecNewRow")} dir="ltr"
                 onPaste={onPaste} onBlur={(e) => { add(e.target.value); e.target.value = ""; }}
                 onKeyDown={(e) => {
                   const box = e.currentTarget;
@@ -273,73 +291,92 @@ export default function PlanColumns() {
                   box.value = "";
                   const s = useStudyPanel.getState().study!, row = columnNames(s).indexOf(n), role = planColumns(s).find((c) => c.name === n)?.role;
                   go({ row, cell: role && isInput(role) ? VALUES : ROLE });
-                }} /></td><td colSpan={width - 1} className="hint pl-new-hint">{t("plNewHint")}</td></tr>
-              {own && <TableRows table={own} study={study} names={alsoWritten(study, own, names)} ownName={ownName} weights={weights} files={withFiles} />}
-              {!cols.length && <tr><td colSpan={width} className="hint pl-empty">{t("plEmpty")}</td></tr>}
+                }} /></td><td colSpan={5} className="hint pl-new-hint">{t("plNewHint")}</td></tr>
+              {own && <TableRows table={own} study={study} names={alsoWritten(study, own, names)} ownName={ownName} />}
+              {!cols.length && <tr><td colSpan={6} className="hint pl-empty">{t("plEmpty")}</td></tr>}
             </tbody>
           </table>
         </div>
-        <TableChanges />
-        {poolError && !unread && <p className="sw-warn pl-pool-error" role="alert">{poolError}</p>}
-        {own ? <GoalUnder study={own} /> : <PlanGoalLine />}
-        <p className="hint pl-hint">{t("plHint")}</p>
-        <div className="card-next pl-next"><button className="btn primary pl-to-next" onClick={() => goFlow("next")}>{t("pgToNext")} {lang === "he" ? "←" : "→"}</button></div>
       </main>
     </div>
   );
 }
 
+/** The file of a column, typed under its name: it stays, with what was found in the file, until one goes on elsewhere. */
+function FileSpot({ onLeave, ...cell }: { name: string; all: string[]; found: Parameters<typeof SourceCell>[0]["found"]; onLeave: () => void }) {
+  const box = useRef<HTMLDivElement>(null), leave = useRef(onLeave);
+  useEffect(() => { leave.current = onLeave; });
+  useEffect(() => {
+    const away = (e: Event) => { if (e.target instanceof Node && e.target.isConnected && !box.current?.contains(e.target)) leave.current(); };
+    const tab = (e: KeyboardEvent) => { if (e.key === "Tab") away(e); };
+    window.addEventListener("click", away); window.addEventListener("keyup", tab);
+    return () => { window.removeEventListener("click", away); window.removeEventListener("keyup", tab); };
+  }, []);
+  return <div ref={box}><SourceCell {...cell} focus /></div>;
+}
+
 /** The rows the study's table adds: the columns its program wrote that nobody named, then the new columns. Their limits
  *  and goal are set on the table, which writes them into the study's goal (studyStore.followTableGoals). */
-function TableRows({ table, study, names, ownName, weights, files }: { table: Table; study: Study; names: string[]; ownName: Record<string, string>; weights: boolean; files: boolean }) {
+function TableRows({ table, study, names, ownName }: { table: Table; study: Study; names: string[]; ownName: Record<string, string> }) {
   const t = useT();
   const goal = useGoalCells(table);
-  const rest = <>{weights && goal.weights < 2 && <td />}{files && <td />}<td /></>;
+  const limit = (n: string, o: string) => <td className="pl-row-tools"><RowMenu name={n} items={[goal.limitable(o) && { label: t("ecRowLimit"), run: () => useSweeps.setState({ goodOpen: o }) }]} /></td>;
   const range = (n: string) => { const c = table.columns.find((x) => x.name === n); return c?.min !== undefined && c.max !== undefined ? t("ecInRuns", { lo: fmtValue(c.min), hi: fmtValue(c.max) }) : t("plWritten"); };
   return (
     <>
-      {names.length > 0 && <tr className="pl-also"><td colSpan={8 + (files ? 1 : 0) + (weights ? 1 : 0)} className="hint">{t("ecAlso")}</td></tr>}
+      {names.length > 0 && <tr className="pl-also"><td colSpan={6} className="hint">{t("ecAlso")}</td></tr>}
       {names.map((n) => { const o = ownName[n] ?? n; return (
         <tr key={`also ${n}`} data-col={n} data-role="output" data-also="1" className={goal.mark(o).trim()}>
           <td className="sw-col-name"><span className="sw-ellipsis" title={n}>{n}</span></td>
           <td className="sw-role-cell"><RoleSelect name={n} value="output" where="plan" onChange={(role) => editStudy((x) => answerKind(x, n, role as PlanRole))} /></td>
-          <td className="pl-envelope hint">{range(o)}</td><td />{goal.cells(o)}{rest}</tr>); })}
+          <td className="pl-envelope hint">{range(o)}</td><td /><td className="gw-cell">{goal.good(o)}</td>{limit(n, o)}</tr>); })}
       {table.question.derived.filter((d) => !study.tables[0].roles?.[d.name]).map((d) => (
         <tr key={`ƒ${d.name}`} data-col={d.name} data-role="derived" className={goal.mark(d.name).trim()}>
           <td className="sw-col-name"><span className="sw-ellipsis" title={d.name}>ƒ {d.name}</span></td>
-          <td className="hint">{t("swNewColumn")}{d.kind !== "row" && <> <ResultsOnly /></>}</td><td className="pl-envelope hint">{goal.dist(d.name)}</td><td />{goal.cells(d.name)}{rest}</tr>
+          <td className="hint">{t("swNewColumn")}{d.kind !== "row" && <> <ResultsOnly /></>}</td><td className="pl-envelope hint">{goal.dist(d.name)}</td><td /><td className="gw-cell">{goal.good(d.name)}</td>{limit(d.name, d.name)}</tr>
       ))}
     </>
   );
 }
 
-/** Under the table: what the goal says now, and that the next rounds go by it. */
-function PlanGoalLine() {
+/** Under the answer: what is good, in words - or that nothing says it yet. */
+function PlanGoalLine({ own }: { own: Table | null }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study)!;
   const g = planGoal(study);
-  const ws = g.terms.map((x) => x.weight);
-  const say = g.terms.length ? g.terms.map((x, i) => `${x.direction === "max" ? "↑" : "↓"} ${x.column}${ws.length > 1 ? ` ${Math.round(shareOf(ws, i) * 100)}%` : ""}`).join(" · ")
-    : g.expr ? `${g.sense === "max" ? "↑" : "↓"} ${g.expr}` : "";
+  const goal = own?.question.goals[own.question.active], also = byColumn(t, g.other, columnNames(study));
+  const say = goal ? goalSaid(t, goal) : goalWords(t, g.limits, g.terms, also.also, also.rest, g.terms.length ? "" : g.expr, g.sense);
   return (
-    <p className={`pg-now ${say ? "hint" : "sw-warn"}`} data-goal={say ? "1" : "0"} role="status">{say ? <>{t("pgDrives")} <bdi dir="ltr" className="mono">{say}</bdi>
-      {g.terms.some(scaled) && <> <button className="linklike sw-rescale" title={t("swRescaleHint")} onClick={() => editStudy(dropScales)}>{t("swRescale")}</button></>}</>
+    <p className={`pg-now ec-good${say ? "" : " sw-warn"}`} data-goal={say ? "1" : "0"} role="status">{say ? t("ecGoodSay", { g: say })
       // D6: what the program writes is not known yet, so there is nothing to choose from: one run shows it
       : !knowsOutputs(study) && study.launcher?.submit?.length ? <>{t("rxNoOutputs")} <button className="btn outline sm pg-try" onClick={() => { useSweeps.setState({ tryAsked: true }); goFlow("next"); }}>{t("rnTry")}</button></>
         : t("pgNoGoal")}</p>
   );
 }
 
+/** What the server could not count, in the page's language: its checks of the conditions and the links; else its own words. */
+function PoolProblem({ error }: { error: string }) {
+  const study = useStudyPanel((x) => x.study)!, path = useStudyPanel((x) => x.path);
+  const [list, setList] = useState<Check[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    helpApi.check(study, path).then((r) => { if (live) setList(r.checks.filter((c) => c.level === "error" && ["condition", "condition_names", "links"].includes(c.code))); }).catch(() => { if (live) setList([]); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- asked once for each error said
+  }, [error]);
+  if (!list) return null;
+  return <div className="pl-pool-error" role="alert">{list.length ? list.map((c, i) => <ReadLine key={i} check={c} />) : <p className="sw-warn">{error}</p>}</div>;
+}
+
 /** The goal's rarer parts: how a set is judged over its runs, conditions of other forms, an expression to optimise. */
-function PlanGoalSide({ own }: { own: Table | null }) {
+function PlanGoalPart({ own }: { own: Table | null }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study)!;
   const g = planGoal(study), mc = mcOf(study);
   const results = planColumns(study).filter((c) => c.role === "output").map((c) => c.name);
   const expr = g.terms.length ? "" : g.expr;              // an expression written by hand, not a column
   return (
-    <details className="sw-fold pg-more" open={g.other.length > 0 || !!expr || !!mc}>
-      <summary><b>{t("pgMore")}</b></summary>
+    <div className="pg-more">
       {/* MC: the two levels - over a set's samples, then across the scenarios */}
       {mc && <McStatSelect value={mc.statistic} onChange={(s) => editStudy((x) => setMonteCarlo(x, { statistic: s }))} />}
       <label className="sw-field sw-judge" title={t("swJudgeHint")}>{t(mc ? "mcAcross" : "swJudgeBy")}
@@ -360,14 +397,33 @@ function PlanGoalSide({ own }: { own: Table | null }) {
       {expr && <div className="seg">{(["min", "max"] as const).map((d) => <button key={d} className={g.sense === d ? "on" : ""} aria-pressed={g.sense === d}
         onClick={() => editStudy((x) => setPlanObjective(x, expr, d))}>{t(d === "min" ? "swMinimize" : "swMaximize")}</button>)}</div>}
       <p className="hint">{t("pgExprHint")}</p>
-      {own && <GoalMore study={own} own />}
-    </details>
+      {own ? <><GoalRank study={own} /><GoalMore study={own} own /></>
+        : g.terms.some(scaled) && <button className="linklike sw-rescale" title={t("swRescaleHint")} onClick={() => editStudy(dropScales)}>{t("swRescale")}</button>}
+    </div>
   );
 }
 
-/** The side: parameters that move together, the goal's rarer parts, the conditions the inputs must meet - and, with the
- *  study's table open (`own`), its goals, the scenario values that count, its new columns and the table's own tools. */
-function PlanSide({ own }: { own: Table | null }) {
+/** The parts of a study itself, about its inputs: what moves together, the conditions, the design choices, Monte Carlo. */
+function planParts(t: TFn, study: Study): PagePart[] {
+  const groups = Object.values(linkGroups(study)), conds = study.search?.constraints ?? [], mc = mcOf(study);
+  return [
+    { id: "links", group: "inputs", title: t("plLinked"), used: groups.length ? t("ecUseLinks", { v: groups.map((g) => `\u2066${g.join(" ↔ ")}\u2069`).join("; ") }) : "", body: () => <LinksPart /> },
+    { id: "conditions", group: "inputs", title: t("plConditions"), used: conds.length ? t("ecUseConditions", { v: `\u2066${conds.join("; ")}\u2069` }) : "", body: () => <InputConditions /> },
+    { id: "options", group: "inputs", title: t("swOptions"), used: study.options ? t("ecUseOptions", { v: `\u2068${optionColumns(study.options).join(", ")}\u2069` }) : "",
+      body: () => <TreeEditor tree={study.options} params={planColumns(study).filter((c) => c.role === "param" || c.role === "option").map((c) => ({ name: c.name, values: parseValues(c.text) }))}
+        onChange={(tree) => editStudy((x) => { const n = { ...x }; if (tree) n.options = tree; else delete n.options; return n; })} /> },
+    { id: "mc", group: "inputs", title: t("mcTitle"), used: mc ? t("ecUseMc", { n: mc.count }) : "", body: () => <MonteCarloSection /> },
+  ];
+}
+
+function NamePart() {
+  const t = useT();
+  const name = useStudyPanel((x) => x.study?.name ?? "");
+  return <div className="ec-name"><Field value={name} label={t("suName")} className="su-name pl-name" onDone={(v) => editStudy((x) => ({ ...x, name: v }))} /><Example say="studyName" text={t("exStudyName")} /></div>;
+}
+
+/** Parameters that move together: value k of one with value k of the others. */
+function LinksPart() {
   const t = useT();
   const study = useStudyPanel((x) => x.study)!;
   const groups = linkGroups(study), bad = new Set(badLinks(study));
@@ -380,42 +436,34 @@ function PlanSide({ own }: { own: Table | null }) {
     editStudy((x) => setLink(x, names, g));
   };
   return (
-    <div className="sw-side-step">
-      <p className="sw-step-intro">{t("plLead")}</p>
-      {own && <GoalTop study={own} own />}
-      <details className="sw-fold pl-links" open>
-        <summary><b>{t("plLinked")}</b> <span className="hint">{Object.keys(groups).length}</span></summary>
-        {Object.entries(groups).map(([g, ns]) => (
-          <div key={g} className={`pl-link${bad.has(g) ? " warn" : ""}`} data-link={g}>
-            <span>{ns.join(" ↔ ")}</span>
-            <button className="linklike" onClick={() => editStudy((x) => setLink(x, ns, null))}>{t("plUnlink")}</button>
-            {bad.has(g) && <p className="sw-warn">{t("plLinkCounts")}</p>}
-          </div>
-        ))}
-        {!Object.keys(groups).length && <p className="hint">{t("plLinkedHint")}</p>}
-        <button className="btn outline sm pl-link-add" disabled={paramNames(study).length < 2 || free.length + Object.keys(groups).length < 2}
-          onClick={() => { void link(); }}>{t("plLink")}…</button>
-      </details>
-      {/* SX3: the design choices of a study run from the app - values from each parameter's envelope as typed */}
-      <PlanGoalSide own={own} />
-      {own && <Conditions study={own} />}
-      <MonteCarloSection />
-      <TreeEditor tree={study.options} params={planColumns(study).filter((c) => c.role === "param").map((c) => ({ name: c.name, values: parseValues(c.text) }))}
-        onChange={(tree) => editStudy((x) => { const n = { ...x }; if (tree) n.options = tree; else delete n.options; return n; })} />
-      <details className="sw-fold pl-conds" open>
-        <summary><b>{t("plConditions")}</b> <span className="hint">{(study.search?.constraints ?? []).length}</span></summary>
-        <p className="hint">{t("plConditionsHint")}</p>
-        <textarea key={(study.search?.constraints ?? []).join("\n")} className="su-in pl-cond-text" dir="ltr" rows={3} spellCheck={false}
-          aria-label={t("plConditions")} defaultValue={(study.search?.constraints ?? []).join("\n")}
-          onBlur={(e) => {
-            const v = e.target.value.split(/[\n;]/).map((c) => c.trim()).filter(Boolean);
-            if (v.join("\n") !== (study.search?.constraints ?? []).join("\n"))
-              editStudy((x) => ({ ...x, search: { params: x.search?.params ?? {}, ...x.search, constraints: v } }));
-          }} />
-        <Example say="conditions" field="conditions" />
-      </details>
-      {own && <><NewColumns study={own} mark /><TableTools study={own} mark /></>}
+    <div className="pl-links">
+      {Object.entries(groups).map(([g, ns]) => (
+        <div key={g} className={`pl-link${bad.has(g) ? " warn" : ""}`} data-link={g}>
+          <span>{ns.join(" ↔ ")}</span>
+          <button className="linklike" onClick={() => editStudy((x) => setLink(x, ns, null))}>{t("plUnlink")}</button>
+          {bad.has(g) && <p className="sw-warn">{t("plLinkCounts")}</p>}
+        </div>
+      ))}
+      <p className="hint">{t("plLinkedHint")}</p>
+      <button className="btn outline sm pl-link-add" disabled={paramNames(study).length < 2 || free.length + Object.keys(groups).length < 2}
+        onClick={() => { void link(); }}>{t("plLink")}…</button>
     </div>
   );
 }
 
+/** The conditions the inputs must meet: a combination that breaks one is never run. */
+function InputConditions() {
+  const t = useT();
+  const said = useStudyPanel((x) => (x.study?.search?.constraints ?? []).join("\n"));
+  return (
+    <div className="pl-conds">
+      <p className="hint">{t("plConditionsHint")}</p>
+      <textarea key={said} className="su-in pl-cond-text" dir="ltr" rows={3} spellCheck={false} aria-label={t("plConditions")} defaultValue={said}
+        onBlur={(e) => {
+          const v = e.target.value.split(/[\n;]/).map((c) => c.trim()).filter(Boolean);
+          if (v.join("\n") !== said) editStudy((x) => ({ ...x, search: { params: x.search?.params ?? {}, ...x.search, constraints: v } }));
+        }} />
+      <Example say="conditions" field="conditions" />
+    </div>
+  );
+}

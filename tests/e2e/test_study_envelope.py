@@ -12,6 +12,7 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import limit, optimize, part  # noqa: E402
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _bar_menu  # noqa: E402
 from test_sweeps_workspace import _each_run, _command, _next_round, _field, _flow, _folds, _idle, _run_tab, _to_sweeps  # noqa: E402
@@ -65,7 +66,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     _to_sweeps(pg)
     pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
-    pg.locator(".pl-paste").click()
+    pg.locator(".ec-more").click(); pg.locator(".menu.ctx button", has_text="Paste a header line").click()
     dlg = pg.locator(".dialog.small", has_text="header line")
     dlg.locator("input").fill(HEADER)
     dlg.locator(".btn.primary").click()
@@ -80,6 +81,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
         kind = "hold" if name == "wind" else "param"
         pg.locator(f".pl-cols tr[data-col='{name}'] [data-kind={kind}]").click()
         pg.wait_for_selector(f".pl-cols tr[data-col='{name}'] [data-ask=kind]", state="detached")
+    part(pg, "links")
     pg.locator(".pl-link-add").click()
     dlg = pg.locator(".dialog.small", has_text="move together")
     for n in ("Kp", "Ki"):
@@ -90,9 +92,9 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
 
     # Goal: the two limits and the least energy
     _flow(pg, "columns")
-    _field(pg, ".pl-cols tr[data-col='overshoot'] input[aria-label='overshoot at most']", "5")
-    _field(pg, ".pl-cols tr[data-col='phase_margin'] input[aria-label='phase_margin at least']", "45")
-    pg.locator(".pl-cols tr[data-col='energy'] select.pg-opt").select_option("min")
+    limit(pg, "overshoot", "<=", 5)
+    limit(pg, "phase_margin", ">=", 45)
+    optimize(pg, "energy", "min")
     pg.wait_for_function("window.__svStudy.state().study.tables[0].objective.expr === 'energy' && "
                          "window.__svStudy.state().study.tables[0].constraints.length === 2")
 

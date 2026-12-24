@@ -2,7 +2,7 @@
    sent and to debug" ... "it is not clear what the brackets say ... or even try a single run") / R (2026-12-23: "the {{...}}
    come first and the real line last"): the real line of the run selected in the table (launcher.commands_of), in sight;
    the {{...}} it is made from only behind *Edit the command*. What a run tried apart from every round did: TryAnswer. */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT, type TKey } from "../../i18n";
 import { Icon } from "../../icons";
 import { copyText } from "../../errorReport";
@@ -121,13 +121,15 @@ function SourceSay({ f }: { f: Source }) {
 
 /** SM-E8 / E14 (owner: "a file for each variable" ... "why not in Columns, where the variable is defined"): the cell of
  *  a variable in Columns - the file it is a field of, sent as `<file>:<name>`, and what the app found there. */
-export function SourceCell({ name, all, found }: { name: string; all: string[]; found: Source[] }) {
+export function SourceCell({ name, all, found, focus }: { name: string; all: string[]; found: Source[]; focus?: boolean }) {
   const t = useT();
   const src = useStudyPanel((x) => x.study?.launcher?.sources) ?? {};
   const f = found.find((x) => x.name === name && src[name]);
   const file = src[name] ?? "";
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (focus) box.current?.querySelector("input")?.focus(); }, [focus]);
   return (
-    <div className="su-source" data-source={name}>
+    <div className="su-source" data-source={name} ref={box}>
       <Field num value={file} label={t("suSourceOf", { n: name })} className="su-source-file" onDone={(v) => editStudy((x) => setSource(x, name, v))} />
       <Example say="file" field="file" column={name} />
       {f && <SourceSay f={f} />}

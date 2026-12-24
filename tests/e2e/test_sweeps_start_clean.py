@@ -16,7 +16,7 @@ CMD = "document.querySelector('.sw-run .su-command').value"
 def test_a_brace_offers_what_can_be_put_in_and_ready_commands_are_in_sight(pg):
     _to_sweeps(pg)
     pg.locator(".sw-start-nothing").click()
-    pg.locator(".pl-add").click()
+    pg.locator(".pl-new").click()
     _field(pg, ".pl-new", "azimuth")
     pg.wait_for_selector(".pl-cols tr[data-col=azimuth]")
     _flow(pg, "next")
@@ -66,13 +66,12 @@ def _failed_round_reopened(pg):
 
 def test_a_study_with_an_old_failed_round_says_so_and_starts_over_keeping_the_columns(pg):
     path = _failed_round_reopened(pg)
-    pg.locator(".toast", has_text="has rounds from before: 1, with 0 results").wait_for()
     _flow(pg, "next")
     pg.wait_for_selector(".rc-again[data-outdated='1']")
     pg.wait_for_selector(".su-cmds .su-cmd")
     assert "Kp" not in pg.locator(".su-cmds .su-cmd").inner_text()             # the command shown is of the columns of now
     _flow(pg, "columns")
-    pg.locator(".pl-add").click()
+    pg.locator(".pl-new").click()
     _field(pg, ".pl-new", "height")                                          # typed, not saved
     pg.wait_for_selector(".pl-cols tr[data-col=height]")
     _flow(pg, "next")

@@ -275,6 +275,11 @@ def _drop_everywhere(d: Study, name: str) -> None:
     if "ranges" in st and not any(st["ranges"].values()):
         st.pop("ranges")
     (t.get("roles") or {}).pop(name, None)
+    for k in ("prefer", "assumed"):
+        if isinstance(d.get(k), dict):
+            d[k].pop(name, None)
+            if not d[k]:
+                d.pop(k)
     if t.get("assume"):
         t["assume"] = [x for x in t["assume"] if x != name]
         if not t["assume"]:

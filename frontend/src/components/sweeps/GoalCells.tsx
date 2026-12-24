@@ -6,7 +6,8 @@ import { useT } from "../../i18n";
 import { simpleLimit } from "../../sweeps/limits";
 import { shareOf } from "../../sweeps/objective";
 import { useSweeps, type Study } from "../../sweeps/state";
-import { LimitBox, OptimizeSelect, WeightBox } from "./ColumnCells";
+import { conditionsByColumn } from "../../sweeps/goodWords";
+import { GoodCell } from "./ColumnCells";
 import { BulkBar } from "./BulkBar";
 import DistSpark from "./DistSpark";
 
@@ -52,7 +53,7 @@ export function useGoalCells(study: Study) {
   };
   const met = (col: string, op: ">=" | "<=") => { const i = idx(col, op); return i >= 0 ? a?.conditions[i]?.met : undefined; };
   /** the row's marks: a limit or an objective on it, chosen */
-  const mark = (col: string) => `${idx(col, ">=") >= 0 || idx(col, "<=") >= 0 || opt(col) ? " sw-goal-on" : ""}${sel.includes(col) ? " sw-sel" : ""}`;
+  const mark = (col: string) => `${idx(col, ">=") >= 0 || idx(col, "<=") >= 0 || opt(col) || g.conditions.some((c) => c.column === col) ? " sw-goal-on" : ""}${sel.includes(col) ? " sw-sel" : ""}`;
   /** the name's cell: chosen by a click; "new" on a new column until it is used here */
   const name = (col: string, more?: ReactNode) => {
     const on = order.includes(col);
@@ -64,20 +65,16 @@ export function useGoalCells(study: Study) {
   };
   const dist = (col: string) => a?.dist?.[col] && <DistSpark dist={a.dist[col]} col={col}
     atLeast={idx(col, ">=") >= 0 ? g.conditions[idx(col, ">=")].value : null} atMost={idx(col, "<=") >= 0 ? g.conditions[idx(col, "<=")].value : null} />;
-  /** at least, at most, optimize, weight - empty for a column a goal cannot be set on (a scenario, text, an id) */
-  const cells = (col: string) => {
-    if (!order.includes(col)) return <><td /><td /><td />{g.optimize.length > 1 && <td />}</>;
-    const out = outputs.some((c) => c.name === col), o = opt(col);
-    return (
-      <>
-        {([">=", "<="] as const).map((op) => { const i = idx(col, op);
-          return <td key={op}><LimitBox col={col} op={op} value={i >= 0 ? g.conditions[i].value : null} met={met(col, op)} onSet={(text) => setLimit(col, op, text)} /></td>; })}
-        <td>{out && <OptimizeSelect col={col} value={o?.direction ?? ""} onChange={(d) => setOpt(col, d)} />}</td>
-        {g.optimize.length > 1 && <td>{out && o && <WeightBox key={`${q.active}`} col={col} weight={o.weight} share={shareOf(g.optimize.map((x) => x.weight), g.optimize.indexOf(o))}
-          onSet={(w) => st.updateGoal({ optimize: g.optimize.map((x) => (x.column === col ? { ...x, weight: w } : x)) })} />}</td>}
-      </>
-    );
+  /** *Good when* - nothing for a column a goal cannot be set on (a scenario, text, an id) */
+  const good = (col: string) => {
+    if (!order.includes(col)) return null;
+    const o = opt(col), lim = (op: ">=" | "<=") => { const i = idx(col, op); return i >= 0 ? { [op]: g.conditions[i].value } : {}; };
+    const weights = g.optimize.map((x) => x.weight), also = conditionsByColumn(t, g).also[col];
+    return <GoodCell col={col} input={!outputs.some((c) => c.name === col)} weights={weights} met={(op) => met(col, op)}
+      ask={{ limits: { ...lim(">="), ...lim("<=") }, also, ...(o ? { direction: o.direction, weight: o.weight, share: shareOf(weights, g.optimize.indexOf(o)) } : {}) }}
+      onDrop={(i) => st.removeCondition(i)} onLimit={(op, text) => setLimit(col, op, text)} onDirection={(d) => setOpt(col, d)}
+      onWeight={(w) => st.updateGoal({ optimize: g.optimize.map((x) => (x.column === col ? { ...x, weight: w } : x)) })} />;
   };
   const bulk = sel.length > 1 && <BulkBar study={study} cols={sel} outputs={outputs.map((c) => c.name)} onClear={() => setSel([])} />;
-  return { mark, name, dist, cells, bulk, weights: g.optimize.length, chosen: (col: string) => sel.includes(col) };
+  return { mark, name, dist, good, bulk, limitable: (col: string) => order.includes(col), chosen: (col: string) => sel.includes(col) };
 }
