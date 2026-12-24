@@ -1,0 +1,36 @@
+# The whole app, wow (owner, 2026-12-24)
+
+**His words (translated).** "I want it thorough and wow, also in the report itself. The wow for me is mainly focusing on the main thing and not on the trivial. If possible, run agents that simulate what a person does who tries to use the other areas of the app too. I would like a pass that makes the app wow in all the areas. Clean all the unnecessary and
+inactive things, add something that is needed. Is each area cleaned separately? Today one can work in Recordings as if apart from Sweeps; that seems fine. In short: think with vision, what is the unknown that we do not know. Run agents that examine, and decide together with me what to do."
+
+**State.** Sweeps is being finished in another session (its plan and rules: `RUN_SWEEPS_FLOW.md`; the approved look: `sketches/results/v2/`). This file is the task for the rest: **Recordings** (files, signals, plots, map and 3D, instruments, checks, compare, investigate, messages, live, log), the **Report**, and what all share (start, top bar, Settings, Help, dialogs, words, colours).
+
+## How to work
+1. **First a plan, no product code**, with fresh agents that run the app and look at pictures; then one page with sketches and all the questions to the owner at once; he approves; then building in small steps. A step a person sees or presses is shown to the agents before it is built.
+2. Not all agents at once (the usage limit is shared with the Sweeps session, and the machine has 4 cores): three or four at a time.
+3. Answer the owner in Hebrew, short and plain. Show him pictures of the app itself. Say what is a fact that was run and what is an opinion.
+4. **Do not touch** `frontend/src/sweeps`, `components/sweeps`, `backend/svcore/{loop,launcher,counted,...}` nor push product code until the Sweeps session says it is done (its last merges are close). Docs under `docs/dev/` may be pushed. `git fetch` before every push; never rewrite main; never change the version.
+
+## What was learned in Sweeps (it cost a day; start from it)
+- The screen must answer **one question**, and the answer is the biggest thing on it. In Sweeps the best was written in 12 px and a count in 24. For each screen: what is the ONE question the person has here?
+- **Count**: visible controls and words per screen (`checkVisibility()`, 1440x900). Results went from 26 controls to 12. A budget with a test keeps the load from coming back. Nothing vanishes: what leaves the page is reached in two presses; `reviews/sf/vanished.py` prints what is gone.
+- **Ask the owner how he really works, early.** One paragraph of his (rule T) was worth more than all the agents: we built "which is best?" and he asks seven questions, up to a decision. Ask him the same for Recordings: *after a flight / a run, what do you open first, what do you look for, how do you know you are done, whom do you tell?*
+- Roles that found what others missed: the editor who only removes; the operator of a long night; the colleague on another PC; the one who comes back after six weeks; the manager with 30 seconds; the expert who knows the truth of the data (the same confident star was shown on pure noise); the writer of the guide (every sentence checked on the screen). Agents who sign out of politeness are worth nothing: ask for exact replacement text.
+- An example inside a field disappears when one types (rule S; `components/sweeps/Example.tsx`; 93 fields are left in the rest of the app). `placeholder=` is for words one does not need to remember.
+- Check what exists before proposing: twice something "new" was there already, or had only lost its button.
+- Checks: minimum while building, everything at the end; a run counts only when every file has a green result (a killed test is not a passed one). Never `pkill` by name, never `npm ci` inside a linked `node_modules`.
+
+## Questions to open with (what we may not know that we do not know)
+- What does a person do in the first five minutes with **his own** file, not the example? What does he never find? Which of the panels were never opened by anyone in a test?
+- Which abilities are there twice, or serve one old request? What can go behind *More*, what can go altogether (code that nothing reaches: components, routes, strings, settings, commands)? A list with proof for each, and the owner decides on what is an ability.
+- What is missing that every person asks for in the first minute?
+- The Report: would a manager read page one and know the decision? What in it is written because it can be, not because someone asks?
+- Is it one app? The same word, the same place, the same button for the same thing in Recordings, Sweeps and Report (Sweeps' new frame: the answer in 24, its reason in 15, one black button, *More*).
+- Big files, slow PCs, two screens, a projector, Hebrew, dark; closing in the middle; a file that changed; a colleague without the map pictures.
+- What does the app claim that is not true, or not known (automatic findings, checks, "similar", "where they parted")? On noise, does it say something confident?
+
+## Each area apart?
+A first opinion to challenge: yes, Recordings, Sweeps and the Report are cleaned one after another, each a whole that works. But what they share (top bar, start screen, Settings, Help, dialogs, words, sizes and colours) is decided **once, first**, or the app becomes three apps; and the Report last, since both others feed it.
+
+## The first page to bring to the owner
+At most: five pictures (today / proposed), the one question of each main screen, the count of controls today and proposed, ten things to remove (with proof), three to add (with who needs them), three facts he does not know, and the questions only he can answer, together.

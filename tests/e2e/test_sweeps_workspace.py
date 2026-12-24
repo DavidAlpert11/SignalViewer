@@ -43,18 +43,44 @@ def _flow(pg, step):
         _folds(pg)
 
 
+def _more(pg, line):
+    """T2: a line of the Run screen's *More* pressed (its English words, or a part of them)."""
+    pg.locator(".sw-run .rm-more").click()
+    pg.locator(".menu.ctx button", has_text=line).click()
+    pg.wait_for_selector(".menu.ctx", state="detached")
+
+
+def _run_tab(pg, name):
+    """What is under the answer: the runs, the rounds so far or the map (More, and *Back to the runs*)."""
+    if pg.locator(f".nr-tabs[data-tab={name}]").count():
+        return
+    if name == "runs":
+        pg.locator(".rm-to-runs").click()
+    else:
+        _more(pg, {"rounds": "Rounds so far", "map": "Map and suggested sets"}[name])
+    pg.wait_for_selector(f".nr-tabs[data-tab={name}]")
+
+
 def _folds(pg):
-    """The Run screen with all of it open - *Edit the command*, *Change* of the results, Advanced, each run of the table by
-    itself: the tests click what these hold. A user opens them by their names."""
+    """The Run screen with all of it open - the command and the results' folder with their *Edit* and *Change*, Advanced and
+    the stop conditions of *More*: the tests click what these hold. A user opens them by their names."""
+    if pg.locator(".sw-run .rn-fold[aria-expanded=false]").count():
+        pg.locator(".sw-run .rn-fold").click()
+    if pg.locator(".sw-run .rm-more").count():                               # (the demo and a table alone have none)
+        if not pg.locator(".sw-run .rn-adv").count():
+            _more(pg, "Advanced:")
+        if not pg.locator(".sw-run .rc-until").count() and not pg.evaluate("!!window.__svStudy.state().loopProgress?.running"):
+            _more(pg, "Run until a stop condition")
     for b in (".rn-edit", ".rn-results-edit"):
         if pg.locator(f".sw-run {b}[aria-expanded=false]").count():
             pg.locator(f".sw-run {b}").click()
-    pg.evaluate("document.querySelectorAll('.sw-run details.rn-adv, .sw-run .lp-stop-when').forEach(d => { d.open = true })")
+    pg.evaluate("document.querySelectorAll('.sw-run .lp-stop-when').forEach(d => { d.open = true })")
 
 
 def _each_run(pg):
     """The table with a row per run (else a row per set, its scenarios together)."""
-    pg.locator(".rt-each input").check()
+    _more(pg, "Show each run")
+    pg.wait_for_selector(".rt-table .rt-runs")
 
 
 def _new_study(pg):
@@ -101,7 +127,9 @@ def _command(pg, whole):
 
 def _next_round(pg, view="next"):
     """RN-2: the table of This round - the round about to be sent, or the last one sent."""
-    pg.locator(".nr-tabs [role=tab][data-tab=runs]").click()
+    _run_tab(pg, "runs")
+    if view == "sent" and not pg.locator(".rt-view").count():
+        _more(pg, "The runs of round")
     if pg.locator(f".rt-view [data-view={view}]").count():
         pg.locator(f".rt-view [data-view={view}]").click()
     pg.wait_for_selector(f".rt[data-view={view}]")
@@ -168,7 +196,7 @@ def test_start_from_nothing_types_the_set_up(pg):
     _command(pg, "python sim.py {{params_file}}")                                 # how to run: Next runs' cards
     pg.wait_for_function("document.querySelector('.sw-run .rc-next').dataset.missing === ''")       # round 1 is ready
     pg.wait_for_selector(".sw-run .rc-math")
-    assert pg.locator(".sw-run .rc-math[data-sets='16'][data-runs='32']").inner_text().startswith("16 sets × 2 values")
+    assert pg.locator(".sw-run .rc-math[data-sets='16'][data-runs='32']").inner_text().startswith("16 combinations × 2 values")
     assert pg.locator(".sw-run .su-send-btn").is_enabled()
     assert _study(pg, "s.launcher.submit") == ["python", "sim.py", "{{params_file}}"]
     assert pg.locator(".lp-run").is_disabled()                                   # no goal: no loop (round 1 alone runs)
@@ -235,7 +263,7 @@ def test_one_flow_the_tables_in_data_running_in_next_runs(pg):
     assert pg.locator(".sw-nav").count() == 0
     assert pg.locator(".sw-run .rc-how .su-command").count() == 1                 # EV0c: Run settings, in Next runs
     assert pg.locator(".sw-run .rc-next .rc-goal").count() == 1                            # the loop's goal asked for here
-    pg.locator(".nr-tabs [role=tab][data-tab=map]").click()
+    _run_tab(pg, "map")
     pg.wait_for_selector(".nx-round1")
 
 
@@ -366,7 +394,7 @@ def test_results_first_next_runs_saved_and_reopened(pg):
     assert "12 of 45" in pg.locator(".sw-answer").inner_text()
     _tab(pg, "next")
     pg.wait_for_function("window.__svSweeps.doc().view.center === 'next'")       # kept with the table: it opens there again
-    pg.locator(".nr-tabs [role=tab][data-tab=map]").click()                      # RN-2: the suggested sets beside their maps
+    _run_tab(pg, "map")                      # RN-2: the suggested sets beside their maps
     side = pg.locator(".sw-next-side")
     for k in side.locator(".sw-kind").all():                                     # only Near the best
         box = k.locator("input")
@@ -459,7 +487,7 @@ def test_runs_first_round_one_then_round_two(pg):
     pg.wait_for_function("document.querySelectorAll('.tp-chip').length === 2", timeout=120000)   # one table, two rounds
     # EV0f: the Rounds tab opens a round's runs - the one table, filtered by Round
     _flow(pg, "next")
-    pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
+    _run_tab(pg, "rounds")
     pg.locator(".nr-tabs .lp-rounds tr[data-round='1'] .nr-open").click()
     pg.wait_for_selector(".sw-flow[data-flow=data] .tp-strip", timeout=30000)   # looking only: what is computed stays both rounds
     pg.wait_for_function("document.querySelectorAll('.tp-chip[data-counted=\"1\"]').length === 2", timeout=30000)

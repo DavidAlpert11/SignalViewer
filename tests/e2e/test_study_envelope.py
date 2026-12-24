@@ -15,7 +15,7 @@ pytest.importorskip("playwright.sync_api")
 from columns_ui import limit, optimize, part  # noqa: E402
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _bar_menu  # noqa: E402
-from test_sweeps_workspace import _each_run, _command, _next_round, _field, _flow, _idle, _to_sweeps  # noqa: E402
+from test_sweeps_workspace import _each_run, _command, _next_round, _field, _flow, _folds, _idle, _run_tab, _to_sweeps  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 HEADER = "Kp,Ki,Kd,wind,overshoot,settling_time,motor_sat,energy,phase_margin,run_id"
@@ -100,9 +100,9 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
 
     # Next runs: the program, 3 in parallel, the first 20 sets; saved beside the program
     _flow(pg, "next")
-    pg.locator(".su-more").evaluate("d => { d.open = true }")
+    _folds(pg)
     pg.locator(".sw-run .su-where [data-where='pc']").click()
-    pg.locator(".su-more").evaluate("d => { d.open = true }")
+    _folds(pg)
     pg.locator(".su-parallel [data-par=many]").click()
     _field(pg, ".su-workers", "3")
     _command(pg, f"{sys.executable} {{{{study_dir}}}}/my_program.py {{{{params_file}}}}")
@@ -145,6 +145,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     assert "sent 60 · back 60" in pg.locator(".nr-runs .nr-report").inner_text()
 
     # round 2 by the genetic algorithm, and a stop after 3 rounds in all
+    _next_round(pg, "next")
     pg.locator(".lp-strategy").select_option("genetic")
     pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'genetic'")
     pg.locator(".lp-stop-when").evaluate("d => { d.open = true }")
@@ -153,7 +154,10 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     pg.locator(".lp-run").click()
     if pg.locator(".dialog.small", has_text="Save").count():
         pg.locator(".dialog.small .btn.primary").click()
-    pg.wait_for_function("document.querySelector('.lp')?.dataset.state === 'max_rounds'", timeout=300000)
+    pg.wait_for_function("window.__svStudy.state().loopProgress?.state === 'max_rounds'", timeout=300000)
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)            # every round ends in Results
+    _flow(pg, "next")
+    pg.wait_for_selector(".lp[data-state=max_rounds]")
     assert pg.locator(".lp").get_attribute("data-points") == "3"
     with open(path, encoding="utf-8") as f:
         hist = json.load(f)["history"]
@@ -166,8 +170,10 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     _bar_menu(pg, "Clear", "Close the study")
     pg.evaluate("p => window.__svRequestStudy(p)", path)
     pg.wait_for_function(f"window.__svStudy.state().path === {json.dumps(path)}")
+    pg.wait_for_selector(".sw-pills .sw-tbl-pill", timeout=60000)                # it opens with its table: then to Run
+    _idle(pg)
     _flow(pg, "next")
-    pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
+    _run_tab(pg, "rounds")
     pg.wait_for_function("document.querySelectorAll('.nr-tabs .lp-rounds tr[data-round]').length === 3")
     _flow(pg, "data")
     pg.wait_for_selector(".sw-open-whole, .tp-chip", timeout=60000)

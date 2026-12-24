@@ -11,7 +11,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from columns_ui import part  # noqa: E402
 from test_features import env, pg, goto_folder, set_language  # noqa: E402,F401
-from test_sweeps_workspace import _field, _flow  # noqa: E402
+from test_sweeps_workspace import _field, _flow, _run_tab  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 for p in (os.path.join(ROOT, "backend"), os.path.join(ROOT, "backend", "tests")):
@@ -45,7 +45,7 @@ def _what_varies(pg):
 
 def _run_round(pg, k):
     _flow(pg, "next")
-    pg.locator(".lp .lp-next").click()
+    pg.locator(".lp-next").click()
     pg.wait_for_function(f"(() => {{ const p = {STUDY}.loopProgress; return p && !p.running && p.points.length === {k} }})()", timeout=90000)
     assert pg.evaluate(f"{STUDY}.loopProgress.error") == ""
 
@@ -96,10 +96,13 @@ def test_the_goal_changed_between_rounds_is_said(pg):
     assert "min energy" in text
     assert pg.locator(".rc-next .lp-best").count() == 0 and pg.locator(".rc-next .lp-answer").count() == 0     # not the old goal's best
     _run_round(pg, 3)
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)  # every round ends in Results: back to the rounds
+    _flow(pg, "next")
+    pg.wait_for_selector(".ms-notes .ms-goal")
     assert pg.locator(".ms-notes .ms-goal").count() == 1               # still said: rounds 1-2 were another goal's
     assert pg.locator(".rc-next .lp-best").count() == 1
     # Rounds: "another goal" on round 3, and the chart's line is round 3 alone
-    pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
+    _run_tab(pg, "rounds")
     pg.wait_for_selector(".lp-rounds tr[data-round='3']")
     assert "another goal" in pg.locator(".lp-rounds tr[data-round='3']").inner_text()
     chart = pg.locator(".dm-chart").first

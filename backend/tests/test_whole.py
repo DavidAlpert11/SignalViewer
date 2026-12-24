@@ -144,6 +144,17 @@ def test_all_runs_at_one_value_failed(tmp_path):
     assert d["search"]["params"]["azimuth"]["text"] == "40, 60" and f["at"]["fix"]["gone_on_without"] == 1
 
 
+def test_failed_runs_sent_again_and_back_are_missed_no_more(tmp_path):
+    """*Run the 2 again* is a round of its own: once they came back nothing is missing, and the best may have its star."""
+    s = _windy(tmp_path, fails=[90.0])
+    loop.run_round(s)
+    assert whole.no_star(loop.progress(_again(s))["warnings"])
+    _how(tmp_path)
+    loop.run_round(_again(s), manual={"failed": True})
+    p = loop.progress(_again(s))
+    assert len(_d(s)["history"]) == 2 and not [w for w in p["warnings"] if w["code"] == "runs_missing"] and not whole.no_star(p["warnings"])
+
+
 def test_a_range_without_its_end():
     s = S.Study(name="x", tables=[S.TableSpec(id="T1")], shared=[S.SharedParam(name="a")])
     for text, v, want in (("150:10:180", 180, "150:10:170"), ("150:10:180", 150, "160:10:180"), ("0:1:3", 1, "0, 2, 3"), ("0:3", 1, None), ("5", 5, None)):

@@ -96,7 +96,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
     {state === "missing" ? <>
       {lost && strip.s && canTick(study, strip.s) && <button className="btn outline tp-go-on" onClick={() => goOnWithout(lost)}>{t("tpGoOn")}</button>}
       {runs && lostN > 0 && <button className="btn outline" data-act="run-lost" onClick={runAgain}>{lostN === 1 ? t("rvRunMissing1") : t("rvRunMissing", { n: fmtInt(lostN, lang) })}</button>}</>
-      : state === "unproven" ? <>{runs && (neverSent(study)?.next ?? 0) > 0 && <button className={cls(true)} data-act="complete" onClick={complete}>{t("rvComplete", { n: fmtInt(neverSent(study)!.next, lang) })}</button>}{pick(!runs)}</>
+      : state === "unproven" ? <>{runs && (neverSent(study)?.next ?? 0) > 0 && <button className={cls(true)} data-act="complete" onClick={complete}>{t("rvCompleteN", { n: fmtInt(neverSent(study)!.next, lang) })}</button>}{pick(!runs)}</>
       : state === "no_goal" ? <button className={cls(true)} data-act="goal" onClick={() => goFlow("columns")}>{t("sfSetGoal")}</button>
       : state === "none_holds" ? <>{runs && <button className={cls(true)} data-act="between" onClick={() => runNear(study)}>{t("rvBetween")}</button>}{limit(!runs)}</>
       : chosen ? <>{runs ? <button className={cls(true)} data-act="record" onClick={record(chosen.set as SetValues)}>{t("rvRecordAgain")}</button>

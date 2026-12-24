@@ -21,7 +21,7 @@ export const ROLE_WORDS: Record<string, PlanRole> = {
   parameter: "param", param: "param", "פרמטר": "param", "בוחרים אותו": "param", "you choose it": "param",
   "option (compare)": "option", option: "option", "אפשרות (השוואה)": "option", "אפשרות": "option",
   output: "output", "פלט": "output", "תוצאה": "output", "a result": "output", result: "output",
-  scenario: "hold", "תרחיש": "hold", "חייב לעמוד בכל הערכים": "hold", "must hold in every value": "hold",
+  scenario: "hold", "תרחיש": "hold", "מצב": "hold", "חייב לעמוד בכל הערכים": "hold", "must hold in every value": "hold",
   "working assumption": "assume", assumption: "assume", "הנחת עבודה": "assume", "assumed, may turn out otherwise": "assume", "הנחה, אולי יהיה אחרת": "assume",
   "monte carlo seed": "mc_seed", seed: "mc_seed", "זרע מונטה קרלו": "mc_seed",
   "not used": "ignore", ignore: "ignore", "לא בשימוש": "ignore",

@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg, open_example  # noqa: E402,F401
 from test_sweeps_flow import _panel  # noqa: E402
-from test_sweeps_workspace import _flow, _next_round  # noqa: E402
+from test_sweeps_workspace import _flow, _folds, _next_round, _run_tab  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DEMO = os.path.join(ROOT, "examples", "smart_sweep_demo", "demo.svstudy.json")
@@ -58,7 +58,7 @@ def test_the_inputs_as_text_and_a_wrapper(pg):
     pg.wait_for_function("JSON.stringify(Object.values(window.__svStudy.state().study.start.scenarios)[0].mode) === '[\"calm\",\"gusty\"]'")
     # how to run (SF1: Send runs' part 3): a wrapper on this PC, the example copied beside the study
     _flow(pg, "next")                          # EV0c: Run settings are Next runs'
-    pg.locator(".su-more").evaluate("d => { d.open = true }")
+    _folds(pg)
     pg.locator(".sw-run .su-where [data-where='wrapper']").click()
     assert pg.locator(".su-program").input_value().endswith("sweep_wrapper.py") and "--list {{params_files}}" in pg.locator(".su-command").input_value()
     pg.locator(".su-wrapper-copy").click()
@@ -73,23 +73,23 @@ def test_a_copy_of_the_demo_runs_the_loop(pg):
     pg.locator(".cp-main", has_text="Nothing has run yet").wait_for()               # after the table is read (it raced "Reading the table...")
     _flow(pg, "next")                           # §7a: the loop is Next runs
     lp = pg.locator(".lp")
-    lp.wait_for()
+    lp.wait_for(state="attached")                                                # (nothing to say yet)
     pg.wait_for_selector(".su-cmds .su-cmd")
     assert "sweep_wrapper.py --list" in pg.locator(".su-cmds .su-cmd").first.inner_text()        # the exact command shown under the table: the wrapper
     assert os.path.isfile(os.path.join(folder, "sweep_wrapper.py")) and os.path.isfile(os.path.join(folder, "grid.txt"))
-    lp.locator(".lp-next").click()
+    pg.locator(".lp-next").click()
     pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
                          timeout=180000)
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)           # the first results shown at once: back to the rounds
     _flow(pg, "next")
-    pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
+    _run_tab(pg, "rounds")
     pg.wait_for_selector(".lp-rounds tbody tr")
     assert pg.locator(".lp-rounds tbody tr").count() == 1
     # EV0e: the round in Next runs' Rounds tab - how it was chosen; the other tabs answer too
     assert pg.locator(".nr-tabs[data-tab=rounds] .lp-rounds tr[data-round='1']").inner_text().split("\t")[1].strip() == "a few of each column's values"
-    pg.locator(".nr-tabs [role=tab][data-tab=runs]").click()
+    _run_tab(pg, "runs")
     pg.wait_for_selector(".nr-tabs[data-tab=runs] .rt")
-    pg.locator(".nr-tabs [role=tab][data-tab=rounds]").click()
+    _run_tab(pg, "rounds")
     pg.wait_for_selector(".nr-tabs[data-tab=rounds] .lp-rounds")
     pg.locator(".sw-step-btn[data-flow=results]").click()
     _panel(pg, "The systems together")
@@ -138,11 +138,11 @@ def test_how_each_run_is_started(pg):
     pg.evaluate("p => window.__svRequestStudy(p)", r["path"])
     pg.locator(".cp-main", has_text="Nothing has run yet").wait_for()
     _flow(pg, "next")
-    pg.locator(".su-more").evaluate("d => { d.open = true }")
+    _folds(pg)
     pg.locator(".sw-run .su-where [data-where='pc']").click()
     from test_sweeps_workspace import _field
     L = "window.__svStudy.state().study.launcher"
-    pg.locator(".su-more").evaluate("d => { d.open = true }")
+    _folds(pg)
     pg.locator(".su-parallel [data-par=one]").click()
     pg.wait_for_function(f"{L}.local_workers === 1")
     assert pg.locator(".su-workers").count() == 0                                  # one at a time: no count
@@ -330,6 +330,7 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     if pg.locator(".dialog.small", has_text="Save").count():
         pg.locator(".dialog.small .btn.primary").click()
     pg.wait_for_function(came, arg=3, timeout=120000)
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)            # every round ends in Results
     _flow(pg, "next")
     pg.wait_for_function("document.querySelector('.lp')?.dataset.state === 'max_rounds'", timeout=30000)
     assert pg.locator(".lp").get_attribute("data-points") == "3"

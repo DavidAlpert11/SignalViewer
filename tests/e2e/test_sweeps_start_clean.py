@@ -8,7 +8,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, pg, set_language  # noqa: E402,F401
 from test_sweep_cases import _open_case  # noqa: E402
-from test_sweeps_workspace import _command, _field, _flow, _folds, _to_sweeps  # noqa: E402
+from test_sweeps_workspace import _command, _field, _flow, _folds, _more, _to_sweeps  # noqa: E402
 
 CMD = "document.querySelector('.sw-run .su-command').value"
 
@@ -75,9 +75,7 @@ def test_a_study_with_an_old_failed_round_says_so_and_starts_over_keeping_the_co
     _field(pg, ".pl-new", "height")                                          # typed, not saved
     pg.wait_for_selector(".pl-cols tr[data-col=height]")
     _flow(pg, "next")
-    reset = pg.locator(".rc-sofar .lp-reset")
-    reset.wait_for()                                                         # in sight, in no fold
-    reset.click()
+    _more(pg, "Start over")
     pg.locator(".dialog .btn.primary").click()
     pg.wait_for_function("!window.__svStudy.state().study.history?.length")
     pg.wait_for_selector(".rc-sofar", state="detached")
@@ -107,8 +105,9 @@ def test_a_round_that_failed_whole_is_known_to_the_page(pg):
         f.write("import sys; sys.exit('nothere.py: no licence')")
     _command(pg, f"python {bad} -o {{{{results_dir}}}} {{{{param_pairs}}}}")
     pg.locator(".sw-run .rc-run").click()
+    pg.locator(".lp-go-anyway").click(timeout=60000)                          # U6: the first five failed the same way: it waits for an answer
     pg.wait_for_function("window.__svStudy.state().loopProgress?.error && !window.__svStudy.state().loopProgress.running", timeout=60000)
-    pg.wait_for_selector(".rc-sofar[data-rounds='1'] .lp-reset")
+    pg.wait_for_selector(".rx-failed[data-round='1']")
     pg.wait_for_selector(".rt[data-view=sent] tr[data-live=failed]")          # RN-2: its runs, each with why it failed
     pg.locator(".nr-log").first.click()
     pg.locator(".nr-log-text", has_text="nothere.py").wait_for()

@@ -151,6 +151,20 @@ def _listed(name: str, text: str) -> set:
     return {run_pool._k(x.item() if hasattr(x, "item") else x) for x in a.values} if a is not None and a.values is not None else set()
 
 
+def what_is_new(s: studies.Study, before: Sequence[studies.Round], rows: Sequence[Dict[str, Any]], names: Sequence[str]) -> List[Dict[str, str]]:
+    """Of each row of the round about to be sent ({name: value}): its values no round before ran, and where they lie among
+    those that did - {column: between | below | above | new}. {}: every value ran before, only not together."""
+    own = {t.id: {c: o for o, c in t.rename.items()} for t in s.tables}
+    had: Dict[str, set] = {n: {run_pool._k(p.values.get(own.get(p.table, {}).get(n, n))) for r in before for p in r.proposals} - {None} for n in names}
+    ends = {n: (min(v), max(v)) for n, vs in had.items() if (v := [x for x in vs if isinstance(x, float)])}
+
+    def lies(n: str, v: Any) -> str:
+        if not isinstance(v, float) or n not in ends:
+            return "new"
+        return "below" if v < ends[n][0] else "above" if v > ends[n][1] else "between"
+    return [{n: lies(n, k) for n in names if (k := run_pool._k(r.get(n))) is not None and k not in had[n]} for r in rows]
+
+
 def new_values(s: studies.Study, runs: Sequence[studies.Proposal], names: Sequence[str], most: int = 6) -> Dict[str, Any]:
     """Of the round about to be sent: each parameter's values that no round sent and that are not in its list as it was
     typed all along (the steps *near the best* makes, the values typed since) - {column: {values: the first ones, count}}."""
