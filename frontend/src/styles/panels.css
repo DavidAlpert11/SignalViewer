@@ -260,6 +260,7 @@ table.data.cmp2 th { overflow: hidden; text-overflow: ellipsis; }
 /* R48-C8: the Report opened from Sweeps on an empty report - the Sweeps report offered first, one row */
 .rd-start.card { flex-direction: row; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); margin: var(--sp-2) 14px 0; }
 .rd-start > span { flex: 1 1 320px; }
+.rd-about { margin: var(--sp-2) 14px 0; }
 /* RP-1: the save control - its main format and the others' menu are one control (joined, logical sides for RTL) */
 .rd-saveas { display: inline-flex; }
 .rd-lang { max-width: 110px; }

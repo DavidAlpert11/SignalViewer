@@ -3,6 +3,10 @@ import type { en } from "../report";
 
 export const he: typeof en = {
   rdStartAuto: "עדיין לא נכתב דבר. הדוח האוטומטי מסתכל על {name} וכותב מה שהוא מוצא - ההכרעה, מה בולט, ואחר כך כל חלק שיש לו מה לומר. עורכים אותו כמו כל טקסט.",
+  rdAbout: "הדוח הזה הוא על {list}.",
+  rdAboutMissing: "לא פתוח כרגע: {list}.",
+  rdAboutOther: "פתוחה גם הקלטה שאינה בדוח: {list}.", rdAboutOthers: "פתוחות עוד {n} הקלטות שאינן בדוח: {list}.",
+  rdAboutAdd: "לכלול את כל ההקלטות הפתוחות",
   rdStartAutoGo: "הפקת הדוח האוטומטי של {name}",
   rdStartAutoFiles: "{n} הקבצים הפתוחים",
   rdStartEmpty: "התחלה מדף ריק",

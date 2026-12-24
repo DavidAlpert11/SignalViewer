@@ -1,4 +1,5 @@
 import DiffChart from "./DiffChart";
+import { moveFile } from "../sync";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type CompareAllRow, type CompareRow, type ParamDiff, type TolEntry, type Tolerances } from "../api";
 import TolFields from "./TolFields";
@@ -420,13 +421,11 @@ export default function ComparePanel() {
   const moveRun = async (rid: string, shift: number) => {
     const info = runs.find((r) => r.id === rid);
     if (!info) return;
-    const before = info.timeOffset;
-    await api.patchRun(rid, { timeOffset: before + shift });
-    const bump = async () => useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
-    await bump();
+    const undo = await moveFile(rid, (info.timeOffset ?? 0) + shift);
+    if (!undo) return;
     useApp.getState().toast({
       kind: "info", text: translate(lang, "shiftedBy", { name: info.name, s: fmtNum(shift, lang, 4) }),
-      action: { label: t("undo"), run: async () => { await api.patchRun(rid, { timeOffset: before }); await bump(); if (signal) detail(signal, detailRuns); } },
+      action: { label: t("undo"), run: async () => { await undo(); if (signal) detail(signal, detailRuns); } },
     });
     if (signal) detail(signal, detailRuns);
   };

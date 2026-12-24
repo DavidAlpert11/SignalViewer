@@ -4,6 +4,10 @@
 export const en = {
   // the first-use card: an untouched document offers the automatic report itself
   rdStartAuto: "Nothing is written yet. The automatic report looks at {name} and writes what it finds - the verdict, what stands out, then each part that has something to say. You edit it like any text.",
+  rdAbout: "This report is about {list}.",
+  rdAboutMissing: "Not open now: {list}.",
+  rdAboutOther: "Also open, not in the report: {list}.", rdAboutOthers: "{n} more recordings are open, not in the report: {list}.",
+  rdAboutAdd: "Take all the open recordings in",
   rdStartAutoGo: "Make the automatic report of {name}",
   rdStartAutoFiles: "the {n} open files",
   rdStartEmpty: "Start empty",

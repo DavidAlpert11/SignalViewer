@@ -9,7 +9,8 @@
    computes every value on all the data (backend/svcore/docfields.py) and draws the page / PDF / Word
    (backend/app/reportdoc.py). What cannot be found is said in place, never left out without a word. */
 import { dropPrompts, stripMdComments } from "./editText";
-import { actions, activeTab, clone, colorLines, gridCells, DEFAULT_LINE_WIDTH, nameColour, onTimeAxis, rangeKey, shownPlot, signalName, styledSignal, useApp, type Plot, type PlotSignal, type ReportMeta, type Tab, type Workspace } from "./store";
+import type { RunInfo } from "./api";
+import { actions, activeTab, clone, colorLines, gridCells, DEFAULT_LINE_WIDTH, nameColour, onTimeAxis, rangeKey, shownPlot, signalName, styledSignal, useApp, type Plot, type PlotSignal, type ReportDoc, type ReportMeta, type Tab, type Workspace } from "./store";
 import { labelsOf } from "./values";
 import { lineLook, setpointsIn } from "./desired";
 import { translate, type TKey } from "./i18n";
@@ -119,9 +120,31 @@ export function defaultDocText(ws: Workspace, lang: Lang): string {
 /** The text of the session's report: what the user wrote, else the default made from the old form. */
 export const docText = (ws: Workspace, lang: Lang) => ws.report?.doc?.text ?? defaultDocText(ws, lang);
 
+/** WA-4: the recordings a report's parts read: those it was written about (by path, else by name) that are open - every
+ *  open recording for a report that names none, or when none of its own is open (`missing`: those of its own not open;
+ *  `others`: the open ones it is not about). */
+export function reportRuns(ws: Workspace, all: RunInfo[]): { runs: RunInfo[]; others: RunInfo[]; missing: string[] } {
+  const open = all.filter((r) => r.format !== "derived"), about = ws.report?.doc?.about;
+  if (!about?.length) return { runs: open, others: [], missing: [] };
+  const of = (a: { path: string; name: string }) => open.find((r) => r.path === a.path) ?? open.find((r) => r.name === a.name);
+  const ids = new Set(about.map((a) => of(a)?.id));
+  const runs = open.filter((r) => ids.has(r.id));
+  if (!runs.length) return { runs: open, others: [], missing: [] };
+  return { runs, others: open.filter((r) => !ids.has(r.id)), missing: about.filter((a) => !of(a)).map((a) => a.name) };
+}
+export const aboutOf = (runs: RunInfo[]) => runs.filter((r) => r.format !== "derived").map((r) => ({ path: r.path, name: r.name }));
+
+/** WA-4: the report's text written - every way that writes it comes here. A report that begins now is about the
+ *  recordings open now; one already written keeps its own. */
+export function writtenDoc(ws: Workspace, text: string): ReportDoc {
+  const doc = ws.report?.doc;
+  const about = doc?.text.trim() && doc.about ? doc.about : aboutOf(useApp.getState().runs);
+  return { v: 1, text, ...(about.length && text.trim() ? { about } : {}) };
+}
+
 /** Add a piece at the end of the report (a plot's "Add to report", Compare's verdict) - inside a commit. */
 export function appendToDoc(ws: Workspace, lang: Lang, piece: string): Workspace {
-  ws.report = { ...metaOf(ws, lang), doc: { v: 1, text: placePiece(docText(ws, lang), piece) } };
+  ws.report = { ...metaOf(ws, lang), doc: writtenDoc(ws, placePiece(docText(ws, lang), piece)) };
   return ws;
 }
 
@@ -208,7 +231,7 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
     // the options keep their case (a reference object's or a file's name)
     const raw2 = rest.join("|").split(",").map((x) => x.trim()).filter(Boolean);
     const st = useApp.getState();
-    const runs = st.runs.filter((r) => r.format !== "derived").map((r) => r.id);
+    const runs = reportRuns(ws, st.runs).runs.map((r) => r.id);
     // the map layer the app shows: a part's map is drawn on it (from the tiles kept), as a plot's map is
     return { kind: "part", part: head, arg: name.slice(head.length).trim(), opts: raw2, runs, src: raw,
       mapBase: effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced),

@@ -2,6 +2,7 @@ import { setpointPairs } from "./desired";
 import { preloadMap } from "./mapPreload";
 import { api, type RunInfo, type Template, type TplMade, type TplObject, type TplObjectRole, type TplPlot, type TplSlot, type TplTab } from "./api";
 import { findDerived } from "./peers";
+import { writtenDoc } from "./reportDoc";
 import { activeTab, colorAllocator, colorLines, coveredCells, fileLabel, fileMark, keepsColour, newPlotSignal, TRACE_COLORS, uid, useApp, type Condition, type GlanceItem, type MapObject, type MoreTabs, type ObjectKind, type Plot, type PlotSignal, type Tab } from "./store";
 import { translate } from "./i18n";
 import { detectObjects, type Candidate } from "./objectDetect";
@@ -571,7 +572,7 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
     // RE2: the template's written report - never over a report already written in this session
     const rep = withIncluded.find((x) => x.report?.text)?.report;
     if (rep && !opts.rest && !ws.report?.doc) {
-      ws.report = { title: "", intro: "", summary: "", lang: st.lang, theme: "light", scope: "tab", ...(ws.report ?? {}), doc: { v: 1, text: rep.text },
+      ws.report = { title: "", intro: "", summary: "", lang: st.lang, theme: "light", scope: "tab", ...(ws.report ?? {}), doc: writtenDoc(ws, rep.text),
         ...(rep.assets ? { assets: { ...(ws.report?.assets ?? {}), ...rep.assets } } : {}), ...(rep.brand ? { brand: rep.brand } : {}) };
     }
     // REV B1: its groups of signals on the files bound (a signal the file does not have is left out; same name: joined)

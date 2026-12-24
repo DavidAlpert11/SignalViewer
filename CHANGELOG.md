@@ -39,6 +39,8 @@
 
 ### Fixed
 
+- **A report stays about the recordings it was written about.** Opening more files no longer changes what it says; the screen names the other open recordings and takes them in at a press.
+- **Compare, *Align*:** plots that already drew the two runs lined up (*Where they parted*) are no longer shifted a second time; one Undo takes back both.
 - **Automatic check:** two signals paired by their names that have nothing in common are asked about ("an open loop, or not a pair?") instead of being called a loop with an error; a command nobody gives in a mode (MANUAL) is no longer reported as lost samples.
 - **Sweeps: a column keeps its file, values and limits when what it is changes.** Changing an input from *must hold in all* to an assumption dropped the file its value is written in, and the command sent the bare name.
 - A Python script run by the app keeps the reason given to `sys.exit("…")`, and `sys.exit()` counts as success.

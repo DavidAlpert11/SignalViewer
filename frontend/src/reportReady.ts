@@ -8,7 +8,7 @@ import { api, type ReportScan } from "./api";
 import { actions, pickPath, useApp } from "./store";
 import { getPrefValue, setPref } from "./prefs";
 import { translate, type TKey } from "./i18n";
-import { sweepForReport } from "./reportDoc";
+import { reportRuns, sweepForReport, writtenDoc } from "./reportDoc";
 import { looksLikeRuns } from "./recGroups";
 
 type Lang = "en" | "he";
@@ -277,9 +277,11 @@ export function scanKey(runs: { id: string; version?: string; names?: unknown }[
 }
 export function reportScan(now: () => number = Date.now): Promise<ReportScan> {
   const st = useApp.getState();
-  const key = scanKey(st.runs, st.ws.messageStreams);
+  // WA-4: the report's own recordings; a report not written yet: every open one
+  const { runs, others } = reportRuns(st.ws, st.runs);
+  const key = scanKey(runs, st.ws.messageStreams);
   if (scanHeld && scanHeld.key === key && (!scanHeld.at || now() - scanHeld.at < SCAN_KEEP_MS)) return scanHeld.p;
-  const held = { key, at: 0, p: api.reportParts(undefined, st.ws.messageStreams) };
+  const held = { key, at: 0, p: api.reportParts(others.length ? runs.map((r) => r.id) : undefined, st.ws.messageStreams) };
   held.p.then(() => { held.at = now(); }, () => { if (scanHeld === held) scanHeld = null; });
   scanHeld = held;
   return held.p;
@@ -295,7 +297,7 @@ export async function openAutoReport(id = "auto"): Promise<void> {
   const st = useApp.getState();
   if (!st.ws.report?.doc) {
     const text = (list.find((r) => r.id === id) ?? list[0]).text;
-    st.commit((w) => { w.report = { title: "", intro: "", summary: "", lang, theme: "light", scope: "tab", ...(w.report ?? {}), doc: { v: 1, text } }; return w; });
+    st.commit((w) => { w.report = { title: "", intro: "", summary: "", lang, theme: "light", scope: "tab", ...(w.report ?? {}), doc: writtenDoc(w, text) }; return w; });
   }
   actions.openReport();
 }

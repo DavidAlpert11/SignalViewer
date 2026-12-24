@@ -17,7 +17,7 @@ import { refFor, wordAt } from "../formulaRefs";
 import { fuzzySort } from "../fuzzy";
 import { duplicateLines, indentLines, moveLines, newHistory, pastedFromPowerPoint, record, redo, toggleComment, undo, type History, type Snap } from "../editText";
 import { sendReportToConfluence } from "../clip";
-import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docText, isLatexDoc, metaOf, plotRef, reportSaver, sweepForReport, tabRef } from "../reportDoc";
+import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docText, isLatexDoc, metaOf, plotRef, aboutOf, reportRuns, reportSaver, sweepForReport, tabRef, writtenDoc } from "../reportDoc";
 import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
 import { exportLibrary, fileBase, importLibrary, mapProfile, readyInsert, readyReports, reportScan, saveMineAsk } from "../reportReady";
@@ -47,7 +47,7 @@ const FUNCS = [...DOC_STATS, "at", "stretches", "holds"];
 function commitText(text: string) {
   const st = useApp.getState();
   if (docText(st.ws, st.lang) === text && st.ws.report?.doc) return;
-  st.commit((w) => { w.report = { ...metaOf(w, st.lang), doc: { v: 1, text } }; return w; });
+  st.commit((w) => { w.report = { ...metaOf(w, st.lang), doc: writtenDoc(w, text) }; return w; });
 }
 
 /** Put text at the editor's caret (the library, the value form, a toolbar button) - or at the end. */
@@ -246,6 +246,10 @@ export default function ReportScreen() {
   const real = runs.filter((r) => r.format !== "derived");
   const fresh = !latex && (!ws.report?.doc || text.trim() === defaultDocText({ ...ws, report: { ...meta, doc: undefined } }, lang).trim());
   const offerAuto = !startGone && !offerSweeps && fresh && real.length > 0;
+  // WA-4: the report stays about the recordings it was written about; the others open now are said, and taken in by a press
+  const mine = reportRuns(ws, runs);
+  const names = (xs: string[]) => xs.slice(0, 4).map((x) => `\u2068${x}\u2069`).join(", ") + (xs.length > 4 ? " …" : "");
+  const takeIn = () => { commitText(text); useApp.getState().commit((w) => { if (w.report?.doc) w.report.doc.about = aboutOf(useApp.getState().runs); return w; }); };
   const autoName = real.length === 1 ? real[0].name : t("rdStartAutoFiles", { n: real.length });
   const startAuto = async () => {
     const st = useApp.getState();
@@ -519,6 +523,14 @@ export default function ReportScreen() {
           <button className="btn primary rd-start-auto-go" onClick={() => { void startAuto(); }}>{t("rdStartAutoGo", { name: autoName })}</button>
           <button className="btn ghost rd-start-empty" onClick={startEmpty}>{t("rdStartEmpty")}</button>
         </div>
+      )}
+      {(mine.others.length > 0 || mine.missing.length > 0) && (
+        <p className="rd-about hint" role="status">
+          {t("rdAbout", { list: names(mine.runs.map((r) => r.name)) })}
+          {mine.missing.length > 0 && <> {t("rdAboutMissing", { list: names(mine.missing) })}</>}
+          {mine.others.length > 0 && <> {t(mine.others.length === 1 ? "rdAboutOther" : "rdAboutOthers", { n: mine.others.length, list: names(mine.others.map((r) => r.name)) })}{" "}
+            <button className="linklike rd-about-add" onClick={takeIn}>{t("rdAboutAdd")}</button></>}
+        </p>
       )}
       <div className={`rd-body rd-${view}`} ref={bodyRef} style={view === "show" ? undefined : { "--rd-cols": view === "write"
         ? `${cols.lib}px 6px minmax(0, 1fr)` : `${cols.lib}px 6px minmax(0, ${cols.ed}fr) 6px minmax(0, ${1 - cols.ed}fr)` } as CSSProperties}>

@@ -9,19 +9,54 @@ import { LOG_FORMATS } from "./values";
 
 const bump = async () => useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
 
-export async function applySyncOffset(other: string, offset: number) {
+/** WA-3: the lines that already carry this move. *Where they parted* draws two runs lined up by shifting one run's lines
+ *  in the plot (tOffset); the file then moved by the same amount (Compare's Align) would shift them twice. In each plot
+ *  where `other` stands shifted against another recording by about `by` seconds: every line that carries a shift. */
+export function linedUpAlready(tabs: Tab[], other: string, by: number): { plot: string; sig: string }[] {
+  const run = (sig: string) => sig.slice(0, sig.indexOf("/"));
+  const near = Math.max(0.02, 0.05 * Math.abs(by));
+  const out: { plot: string; sig: string }[] = [];
+  for (const p of tabs.flatMap((x) => x.plots)) {
+    const mine = p.signals.filter((s) => run(s.sig) === other), theirs = p.signals.filter((s) => run(s.sig) !== other);
+    if (!by || !mine.length || !theirs.length) continue;
+    if (!mine.some((m) => theirs.some((o) => ((m.tOffset ?? 0) || (o.tOffset ?? 0)) && Math.abs((m.tOffset ?? 0) - (o.tOffset ?? 0) - by) <= near))) continue;
+    for (const s of p.signals) if (s.tOffset) out.push({ plot: p.id, sig: s.sig });
+  }
+  return out;
+}
+
+/** A file's time offset set to `offset` - the one way a file is moved to line up (this dialog, Compare's Align): the plots
+ *  that already drew it lined up give their own shift back. Returns what undoes both; null: no such file. */
+export async function moveFile(other: string, offset: number): Promise<(() => Promise<void>) | null> {
   const st = useApp.getState();
   const info = st.runs.find((r) => r.id === other);
-  if (!info) return;
+  if (!info) return null;
   const before = info.timeOffset ?? 0;
   await api.patchRun(other, { timeOffset: offset });
+  const twice = linedUpAlready(st.ws.tabs, other, offset - before);
+  const was = new Map(st.ws.tabs.flatMap((x) => x.plots).flatMap((p) => p.signals.map((s) => [`${p.id}|${s.sig}`, s.tOffset] as const)));
+  const shifts = (back: boolean) => {
+    if (twice.length) useApp.getState().commit((w) => {
+      for (const { plot, sig } of twice) for (const p of w.tabs.flatMap((x) => x.plots)) if (p.id === plot)
+        for (const s of p.signals) if (s.sig === sig) s.tOffset = back ? was.get(`${plot}|${sig}`) : undefined;
+      return w;
+    });
+  };
+  shifts(false);
   await bump();
+  return async () => { await api.patchRun(other, { timeOffset: before }); shifts(true); await bump(); };
+}
+
+export async function applySyncOffset(other: string, offset: number) {
+  const info = useApp.getState().runs.find((r) => r.id === other);
+  const undo = info && await moveFile(other, offset);
+  if (!info || !undo) return;
   // the "same flight - align?" notice for this file is answered
   useApp.setState({ toasts: useApp.getState().toasts.filter((x) => !(x.text.includes(info.name) && x.action?.label === translate(useApp.getState().lang, "syncAlign"))) });
   const L = useApp.getState().lang;
   useApp.getState().toast({
     kind: "info", text: translate(L, "syncApplied", { name: info.name, s: offset.toFixed(3) }), ms: 12000,
-    action: { label: translate(L, "undo"), run: async () => { await api.patchRun(other, { timeOffset: before }); await bump(); } },
+    action: { label: translate(L, "undo"), run: undo },
   });
 }
 
