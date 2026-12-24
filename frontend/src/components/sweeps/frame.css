@@ -140,3 +140,6 @@
 .rd-setup h2:not(:first-child) { margin-top: 10px; }
 .fr-star.open { color: var(--ink-strong); }
 .fr-from { font-size: var(--fs-xl); font-weight: 400; color: var(--muted); margin-inline-start: 6px; }
+/* the name's place is that of its bold: the steps never shift when another is on */
+.sw-step-name { display: inline-flex; flex-direction: column; }
+.sw-step-name::after { content: attr(data-name); height: 0; visibility: hidden; font-weight: 600; overflow: hidden; }

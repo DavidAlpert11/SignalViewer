@@ -33,7 +33,7 @@ def _run_to_the_end(pg, case, runs_per_round):
         assert pg.evaluate("window.__svStudy.state().loopProgress.runs.done") == runs_per_round
     box.locator(".cs-results").click()                                       # 2: the best set in Results
     pg.wait_for_selector(".sw-flow[data-flow=results]")
-    pg.wait_for_selector(".sw-flow[data-flow=results] [data-testid=sw-best]", timeout=60000)
+    pg.wait_for_selector(".sw-flow[data-flow=results] .rv-body:not([data-state=wait])", timeout=60000)
     assert pg.locator(f".sw-case[data-case={case}] li[data-step='2'].done").count() == 1
     box.locator(".cs-until").click()                                         # 3: until the study's stop
     _answer_clean(pg, case)
@@ -57,7 +57,7 @@ def test_a_round_that_comes_back_is_shown_in_results(pg):
     pg.wait_for_function("window.__svSweeps.col('Kp') && window.__svSweeps.idle()", timeout=30000)
     n1 = len(pg.evaluate("window.__svSweeps.col('Kp').values"))
     came = "k => { const p = window.__svStudy.state().loopProgress; return p && !p.running && p.points.length === k }"
-    pg.locator(".sw-plan-round", has_text="Plan round 2").click()
+    _panel(pg, "Plan round 2")
     pg.wait_for_selector(".sw-flow[data-flow=next]")
     pg.locator(".lp-next").first.click()
     pg.wait_for_function(came, arg=2, timeout=120000)
@@ -99,7 +99,7 @@ def test_a_case_runs_to_its_end_with_its_defaults(pg, case, runs, workers):
         card.wait_for(timeout=30000)
         assert int(card.get_attribute("data-holds")) > 0 and "within every limit" in card.inner_text()
         card.locator(".sw-best-run-show").click()
-        pg.wait_for_selector(".sw-flow[data-flow=results] .sw-sets-table tbody tr.pinned", timeout=60000)
+        pg.wait_for_selector(".sw-flow[data-flow=results] .sw-detail", timeout=60000)
     # 4: where the user's own program goes - the program itself, to read
     pg.locator(f".sw-case[data-case={case}] .sw-case-src summary").click()
     assert "def simulate" in pg.locator(f".sw-case[data-case={case}] .sw-case-src pre").inner_text()
@@ -160,7 +160,7 @@ def test_every_case_runs_to_its_end(pg, case):
         assert "Your own program" in box.locator("li[data-step='4']").inner_text()
         box.locator(".sw-case-fold").click()
         box.locator(".cs-send").wait_for()
-        # the steps keep their place: the panel toggle's slot is there on the steps that have no panel
+        # the steps keep their place, whichever is on
         x = {}
         for step in ("data", "columns", "results", "next"):
             pg.locator(f".sw-step-btn[data-flow={step}]").click()
@@ -177,6 +177,7 @@ def test_every_case_runs_to_its_end(pg, case):
         pg.wait_for_selector(".sw-flow[data-flow=results] .sw-sets-table")
     if case == "options":                                                    # Results' tree: each branch's best
         pg.locator(".sw-step-btn[data-flow=results]").click()
+        _panel(pg, "The design choices, compared")
         pg.wait_for_selector("[data-testid=sw-options-tree]")
 
 
@@ -186,6 +187,8 @@ def test_design_choices_in_a_table_are_recognised(pg):
     pg.locator(".sw-opt-found .btn.primary").click()                         # Columns: the tree found - Use it
     pg.wait_for_selector(".sw-case[data-case=options_table] li[data-step='1'].done")
     box.locator(".cs-results").click()
+    pg.wait_for_selector(".sw-flow[data-flow=results]")
+    _panel(pg, "The design choices, compared")
     pg.wait_for_selector("[data-testid=sw-options-tree]")
     pg.wait_for_selector(".sw-case[data-case=options_table] li[data-step='2'].done")
 
@@ -223,4 +226,4 @@ def test_an_open_study_is_offered_again_after_a_reload(pg):
     if not pg.locator(".sw-study-wrap").count():
         pg.locator(".areas .area-btn", has_text="Sweeps").click()
     pg.wait_for_function("(window.__svStudy.state().path || '').endsWith('one_at_a_time.svstudy.json') && !!window.__svStudy.state().study", timeout=30000)
-    assert "one run at a time" in pg.locator("footer.status").last.inner_text().lower()
+    assert pg.locator(".sw-work-name").inner_text().startswith("one_at_a_time")

@@ -84,7 +84,7 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".ck-line").click()
     # 2 - 3. a few good ones, solid or on a single value - and what it was judged on
     head = pg.locator("[data-testid=sw-best]").inner_text()
-    assert "azimuth 60, gain 2" in head and "miss is 10 at worst over wind = 0, 5, with payload = 100" in "".join(c for c in head if c not in "\u2066\u2067\u2068\u2069")
+    assert "azimuth 60, gain 2" in head and "miss is 10 at the worst wind of 0 and 5, with payload 100" in "".join(c for c in head if c not in "\u2066\u2067\u2068\u2069")
     places = pg.locator("[data-testid=sw-places]")
     assert places.locator("h2").inner_text() == "1 solid place, 1 on a single value"
     assert "solid: 4 of 4 beside it hold" in places.inner_text() and "on a single value: 0 of" in places.inner_text()

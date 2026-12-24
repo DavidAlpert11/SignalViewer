@@ -10,7 +10,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from columns_ui import limit, optimize  # noqa: E402
 from test_features import env, goto_folder, pg, open_example  # noqa: E402,F401
-from test_sweeps_flow import _panel  # noqa: E402
+from test_sweeps_flow import _checked, _panel  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 EXAMPLES = os.path.join(ROOT, "examples", "sweeps")
@@ -135,7 +135,7 @@ def test_results_first_opens_the_results_and_fills_set_up(pg):
     pg.wait_for_selector(".sw-flow[data-flow=columns] .sw-roles")
     _flow(pg, "data")
     pg.locator(".sw-tbl-pill", has_text="drone_tuning.csv").click()
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-plotbar")                 # its data
+    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-pickbar")                 # its data
 
 
 def test_start_from_nothing_types_the_set_up(pg):
@@ -161,7 +161,7 @@ def test_start_from_nothing_types_the_set_up(pg):
     assert pg.locator(".pl-cols tr[data-col=a] .pl-count").inner_text() == "21"
     _plan_col(pg, "wind", "0, 5", role="hold")
     pg.wait_for_function("document.querySelector('[data-part=setup]').dataset.missing === 'command'")
-    assert pg.locator(".sw-step-btn[data-flow=columns]").inner_text().endswith("envelope 210 · no goal yet")  # EV0b: the whole envelope (21 x 5 x 2)
+    assert pg.locator(".sw-step-btn[data-flow=columns]").inner_text().split() == ["1", "Columns", "and", "goal"]      # T: a step is its number and name
     assert _study(pg, "s.start") == {"grid": {"a": 4, "b": 4}, "scenarios": {"T1": {"wind": [0, 5]}}}
     assert _study(pg, "s.tables[0].objective") == {"expr": "", "sense": "min"}
     _flow(pg, "next")
@@ -193,7 +193,7 @@ def test_navigator_lists_the_tables_and_opens_one(pg):
     pg.wait_for_function("document.querySelectorAll('.sw-nav [data-nav=file-table] .sw-nav-rounds[data-rounds=\"1\"]').length >= 2", timeout=30000)
     assert pg.locator(".sw-nav [data-nav=round]").count() == 0
     pg.locator(".sw-nav [data-nav=file-table]").first.click()
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-plotbar")
+    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-pickbar")
     _idle(pg)
     pg.wait_for_selector(".sw-nav [data-nav=table].on")
     w = pg.evaluate("document.querySelector('.sw-nav').getBoundingClientRect().width")
@@ -218,7 +218,7 @@ def test_one_flow_the_tables_in_data_running_in_next_runs(pg):
     assert pg.locator(".sw-flow[data-flow=columns] .su-command").count() == 0    # EV0c: how to run is Next runs'
     for s in ("data", "columns", "results", "next"):                     # every step open before any data
         assert pg.locator(f".sw-step-btn[data-flow={s}]").is_enabled()
-    assert pg.locator(".sw-step-btn[data-flow=data]").inner_text().endswith("no runs yet")
+    assert "no runs yet" in pg.locator("footer.status").inner_text()
     _flow(pg, "data")
     pg.wait_for_selector(".sw-flow[data-flow=data] .sw-no-runs[data-empty=data]")
     assert pg.locator(".sw-flow[data-flow=data] .sw-nav").count() == 0            # nothing to group yet: the whole width
@@ -283,7 +283,7 @@ def test_one_open_menu_and_each_command_once(pg):
     pg.wait_for_selector("[data-shot='study'][data-settled='1']", timeout=60000)
     assert pg.locator(".cp-head button").count() == 0                           # no Undo / Redo / Save / × of its own
     assert pg.locator(".topbar .area-tools [aria-label='Undo']").count() == 1
-    assert "Study: " in pg.locator("footer.status").inner_text()                 # one sentence for the study
+    assert "3 tables" in pg.locator("footer.status").inner_text()                 # the study's name is the top row's, each fact once
     pg.locator(".topbar .file-menu-btn").click()                                 # COH-5: one Report…, into the report document
     assert pg.locator(".menu button", has_text="Report…").count() == 1
     assert pg.locator(".menu button", has_text="Report of the study").count() == 0
@@ -313,7 +313,7 @@ def test_a_study_round_reads_as_its_table_and_its_goal_undoes(pg):
     _flow(pg, "data")
     pg.wait_for_function("document.querySelectorAll('.sw-nav [data-nav=file-table]').length === 3", timeout=30000)
     pg.locator(".sw-nav [data-nav=file-table]").nth(1).click()                   # A, B, C: Drone B
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-plotbar")
+    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-pickbar")
     pg.wait_for_function("window.__svSweeps.doc() && window.__svSweeps.doc().columns.some((c) => c.name === 'Kp' && c.role === 'param')")
     _idle(pg)
     roles = {c["name"]: c["role"] for c in pg.evaluate("window.__svSweeps.doc().columns")}
@@ -440,8 +440,9 @@ def test_runs_first_round_one_then_round_two(pg):
     _idle(pg)
     roles = {c["name"]: c["role"] for c in pg.evaluate("window.__svSweeps.doc().columns")}
     assert roles["b"] == "param" and roles["wind"] == "hold" and roles["err"] == "output" and roles["run_id"] == "id"
-    pg.wait_for_function("document.querySelector('.sw-step-btn[data-flow=columns]').innerText.includes('2 parameters')")   # its counts follow
+    pg.wait_for_function("document.querySelector('footer.status').innerText.includes('columns')")
     _flow(pg, "data")
+    _checked(pg)
     pg.wait_for_selector(".tp-sentence:has-text('Computed on round')")             # the table shown, its round counted
     assert _study(pg, "s.tables[0].objective.expr") == ""
     _flow(pg, "next")
@@ -546,7 +547,7 @@ def test_a_study_with_tables_does_not_need_a_table(pg):
     its tables in good grammar."""
     pg.evaluate("p => window.__svRequestStudy(p)", os.path.join(ROOT, "examples", "drones", "drones.svstudy.json"))
     pg.wait_for_selector(".sw-steps .sw-step-btn[data-flow='columns']", timeout=60000)
-    pg.wait_for_function("document.querySelector('footer.status').innerText.includes('Study:')")
+    pg.wait_for_function("document.querySelector('footer.status').innerText.includes('3 tables')")
     steps = pg.locator(".sw-steps").inner_text()
     assert "needs a table" not in steps, steps
     status = pg.locator("footer.status").inner_text()

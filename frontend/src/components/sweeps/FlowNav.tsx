@@ -32,7 +32,7 @@ export default function FlowNav() {
       {steps.map((s, i) => (
         <button key={s} data-step={s === "data" ? "raw" : s === "columns" ? "roles" : s} data-flow={s}
           className={`sw-step-btn${s === cur ? " on" : ""}`} aria-current={s === cur ? "step" : undefined} onClick={() => goFlow(s)}>
-          <span className="sw-step-n">{i + 1}</span>{flowTitle(t, s)}</button>
+          <span className="sw-step-n">{i + 1}</span><span className="sw-step-name" data-name={flowTitle(t, s)}>{flowTitle(t, s)}</span></button>
       ))}
       <SaveMenu />
     </nav>
