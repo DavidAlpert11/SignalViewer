@@ -87,6 +87,8 @@ interface NamesInput {
   max: number;
   /** what the names must not cover: the objects' own labels, the events, the user's places (screen boxes) */
   taken: () => Rect[];
+  /** the map itself is on screen: before it, no names (they stood on nothing) */
+  ready: () => boolean;
   /** for the tests: the names on screen after each pass, and what the pass cost */
   onShown?: (names: string[], zoom: number, ms: number) => void;
 }
@@ -198,6 +200,7 @@ export function globeNames(cz: C, w: Widget, inp: NamesInput): () => void {
   // when it comes to rest
   let last = 0, timer = 0, seen = new cz.Matrix4();
   const check = () => {
+    if (!inp.ready()) return;
     if (cz.Matrix4.equalsEpsilon(w.camera.viewMatrix, seen, 1e-9) && last) return;
     const now = performance.now();
     if (now - last < 200) { if (!timer) timer = window.setTimeout(() => { timer = 0; check(); }, 210 - (now - last)); return; }

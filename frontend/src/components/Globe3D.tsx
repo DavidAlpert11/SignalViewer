@@ -324,7 +324,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // M5: the sky is the plot's own background (a token); the globe under the tiles a neutral land
     const plotBg = getComputedStyle(document.documentElement).getPropertyValue("--plot-bg").trim();
     w.scene.backgroundColor = cz.Color.fromCssColorString(plotBg || (dark ? "#0b1016" : "#ffffff"));
-    w.scene.globe.baseColor = cz.Color.fromCssColorString(dark ? "#232c2b" : "#dfe4da");     // (a quiet land: what is seen until the map's own tiles come)
+    const land = getComputedStyle(document.documentElement).getPropertyValue("--map-land").trim();
+    w.scene.globe.baseColor = cz.Color.fromCssColorString(land || (dark ? "#232c2b" : "#dfe4da"));     // (what is seen until the map's own tiles come)
     const merc = new cz.WebMercatorTilingScheme();
     const off = dark ? "offline_topo_dark" : "offline_topo";
     const offCredit = "Natural Earth · Terrain Tiles (Mapzen: SRTM, GMTED2010, ETOPO1) · © OpenStreetMap contributors";
@@ -338,19 +339,36 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         maximumLevel: layerMaxZoom(online), tilingScheme: merc, ...(isMyMap(online) ? { credit: myMapAttribution(online) } : online === "land" ? { credit: t("mlLandCredit") } : {}) }));
     }
     // while the first tiles come, the globe enlarges the whole world's: one pixel of a road or a border filled the screen in
-    // orange or lilac. The map is shown once they are here (or after 20 s, whatever has come)
+    // orange or lilac. The map is shown once they are here (or when none came for 20 s; on a slow computer they come for longer - never past a minute)
     const show = () => { for (let i = 0; i < w.imageryLayers.length; i++) w.imageryLayers.get(i).alpha = 1; mapIn.current = true; w.scene.requestRender(); };
     let late = 0, off2 = () => {};
     if (!mapIn.current) {
       for (let i = 0; i < w.imageryLayers.length; i++) w.imageryLayers.get(i).alpha = 0;
       const done = () => { off2(); window.clearTimeout(late); if (!w.isDestroyed()) show(); };
-      off2 = w.scene.globe.tileLoadProgressEvent.addEventListener((left: number) => { if (left === 0 && scene3.current.fitted) done(); });
-      late = window.setTimeout(done, 20000);
+      const t0 = performance.now(), wait = () => { window.clearTimeout(late); late = window.setTimeout(done, Math.max(0, Math.min(20000, t0 + 60000 - performance.now()))); };
+      off2 = w.scene.globe.tileLoadProgressEvent.addEventListener((left: number) => { if (left === 0 && framed.current) done(); else wait(); });
+      wait();
     }
     w.scene.requestRender();
     return () => { off2(); window.clearTimeout(late); };
   }, [cz, base, theme, bordersInMap, countries, lightMode, t]);
   const mapIn = useRef(false);                          // the map's own tiles have been here once
+  const tracksRead = useRef(false), framed = useRef(false);  // the tracks were read; the camera stands where it begins (on them, or there is nothing to fit)
+  /* until then the camera saw the whole earth from far: a white pane with the names of countries on nothing. The canvas is
+     seen from the first frame that has ground in it (or after 20 s, whatever has come) */
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    const w = widgetRef.current;
+    if (!cz || !w || arrived) return;
+    const look = () => {
+      if (!framed.current) return;
+      const ray = w.camera.getPickRay(new cz.Cartesian2(w.canvas.clientWidth / 2, w.canvas.clientHeight / 2));
+      if (ray && w.scene.globe.pick(ray, w.scene)) setArrived(true);
+    };
+    const off = w.scene.postRender.addEventListener(look);
+    const late = window.setTimeout(() => setArrived(true), 20000);
+    return () => { off(); window.clearTimeout(late); };
+  }, [cz, arrived]);
 
   /* FI 5b: the names (labels) and, over a photo, the borders as a layer of their own on top of it - added and
      taken away by themselves */
@@ -377,7 +395,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       for (const c of [scene3.current.eventLabels, placeGfx.current.labels]) if (c) for (let i = 0; i < c.length; i++) add(c.get(i));
       return out;
     };
-    const stop = globeNames(cz, w, { countries, places: mapPlaces ?? [], lang, ink, family: getComputedStyle(document.body).fontFamily, max: lightMode ? 60 : 90, taken,
+    const stop = globeNames(cz, w, { countries, places: mapPlaces ?? [], lang, ink, family: getComputedStyle(document.body).fontFamily, max: lightMode ? 60 : 90, taken, ready: () => mapIn.current,
       onShown: (names, zoom, ms) => { const h = hook.__svGlobeBorders; if (h) { h.names = names; h.zoom = zoom; h.passMs = Math.max(h.passMs, ms); } } });
     w.scene.requestRender();
     return () => {
@@ -423,7 +441,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         const got = await asked.get(key)!;
         if (got?.parts.length) parts.set(o.id, got);
       }
-      if (!cancelled) { moving.current = parts; setTracks(out); markNoPosition(shownObjects(plot).map((o) => o.id), empty); }
+      if (!cancelled) { moving.current = parts; tracksRead.current = true; setTracks(out); markNoPosition(shownObjects(plot).map((o) => o.id), empty); }
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1036,7 +1054,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       const b = placesBounds(placesRef.current);
       if (b) for (const [la, lo] of [[b[0], b[1]], [b[2], b[3]], [b[0], b[3]], [b[2], b[1]]]) pts.push(cz.Cartesian3.fromDegrees(lo, la, 0));
     }
-    if (!pts.length) return;
+    if (!pts.length) { framed.current ||= tracksRead.current; return; }
     const bs = cz.BoundingSphere.fromPoints(pts);
     // the whole flight framed, from the south - FI 2: at the distance the narrower of the view's two angles needs (a
     // wide, short plot sees 33° up and down: 2.6 radii cut a drive's far end), and no farther than that - a 1.5 km
@@ -1048,7 +1066,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     w.camera.flyToBoundingSphere(bs, { duration: fitFlies.current && !reducedMotion() ? 1.2 : 0,
       offset: new cz.HeadingPitchRange(above ? 0 : side ?? 0, cz.Math.toRadians(above ? -90 : side === null ? -35 : -24),
         above || side === null ? fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight) : sideRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, depthOf(refTrack!, side))) });
-    scene3.current.fitted = true;
+    scene3.current.fitted = framed.current = true;
     fitFlies.current = true;                              // P9: every later Fit flies there
     w.scene.requestRender();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1594,7 +1612,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     <div ref={rootRef} className={`globe3d${detached ? " own-time" : ""}`} onDoubleClick={() => { const id = dblObj.current; dblObj.current = null;
         if (id && objects.some((o) => o.id === id)) actions.setMapCamera(plot.id, id); else fitFree(); }} tabIndex={-1} onKeyDown={onKey}
       onPointerDownCapture={(e) => { if (!(e.target as HTMLElement).closest("button, select, input, a")) rootRef.current?.focus({ preventScroll: true }); }}>
-      <div ref={hostRef} className="globe3d-host" />
+      <div ref={hostRef} className={`globe3d-host${arrived ? "" : " arriving"}`} />
       <div ref={creditRef} className="globe3d-credits" />
       {!cz && <div className="plot-empty">{t("globeLoading")}</div>}
       {cz && !objects.length && !places.length && <div className="plot-empty">{emptyText}</div>}
@@ -1716,7 +1734,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             ))}
           </div>
         </DockCard>)}
-        {cz && widgetRef.current && <MapScale cz={cz} widget={widgetRef.current} onAbove={setAbove} />}
+        {cz && arrived && widgetRef.current && <MapScale cz={cz} widget={widgetRef.current} onAbove={setAbove} />}
         {lightMode && <div className="globe3d-light" title={t("globeLightHint")}>{t("globeLight")}</div>}
       </div>
       <div className={`map-dock map-dock-end${small ? " small" : ""}`}>
