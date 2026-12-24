@@ -27,6 +27,8 @@ CODE = "study_busy"                       # the refusal's code (the page says it
 WRITE_WAIT_S = 5.0
 WRITE_STALE_S = 15.0                      # a save takes milliseconds: a write lock this old was left behind
 _HELD: Dict[str, str] = {}                # lock file -> token, held by this process
+_IN: Dict[str, int] = {}                  # lock file -> how many blocks of this process are inside `running`
+_TAKE = threading.Lock()                  # one thread at a time takes or lets go
 _GUARD = threading.Lock()
 _WRITE: Dict[str, Any] = {}               # study path -> this process's own lock (threads)
 _DEPTH = threading.local()
@@ -224,16 +226,25 @@ def release(file: str) -> None:
 
 @contextmanager
 def running(study_path: str, round_: Optional[int] = None) -> Iterator[None]:
-    """Hold the study while running it. Inside a block of this process that holds it already: nothing more to take."""
-    if not study_path or held(study_path):
+    """Hold the study while running it. A block of this process that holds it already (this thread's or another's: a round and
+    a recording asked at one moment) shares it; the last one out lets go."""
+    if not study_path:
         yield
         return
-    file = acquire(study_path, round_)
+    file = lock_file(study_path)
+    with _TAKE:
+        mine = file in _HELD or bool(acquire(study_path, round_))
+        if mine:
+            _IN[file] = _IN.get(file, 0) + 1
     try:
         yield
     finally:
-        if file:
-            release(file)
+        with _TAKE:
+            if mine:
+                _IN[file] -= 1
+                if not _IN[file]:
+                    del _IN[file]
+                    release(file)
 
 
 def say_round(study_path: str, k: int) -> None:

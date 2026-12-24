@@ -1,4 +1,5 @@
 """E2: one runner per study across programs (svcore/study_lock.py)."""
+import threading
 import json
 import os
 import subprocess
@@ -134,3 +135,29 @@ def test_progress_of_two_studies_in_one_folder(study, tmp_path):
     b = loop.progress_path(studies.load(two))
     assert a != b and loop.progress(studies.load(two))["points"] == []
     assert len(loop.progress(s)["points"]) == 1
+
+
+def test_two_threads_of_this_program_hold_it_together(tmp_path):
+    """A recording and a round asked at the same moment: the second is not told that another program runs the study, and the
+    study stays held until the last of them has ended."""
+    path = str(tmp_path / "a.svstudy.json")
+    for _ in range(60):
+        gate, said, first_out = threading.Barrier(2), [], threading.Event()
+
+        def go(last):
+            try:
+                gate.wait()
+                with study_lock.running(path):
+                    if last:
+                        first_out.wait(5)
+                        said.append(os.path.exists(study_lock.lock_file(path)) and study_lock.held(path))
+            except Exception as e:       # noqa: BLE001
+                said.append(e)
+            finally:
+                if not last:
+                    first_out.set()
+        ts = [threading.Thread(target=go, args=(k,)) for k in (False, True)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        assert said == [True]
+        assert not os.path.exists(study_lock.lock_file(path)) and not study_lock.held(path)

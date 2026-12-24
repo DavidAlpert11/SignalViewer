@@ -243,6 +243,7 @@ class Job:
     thread: Optional[threading.Thread] = None
     error: str = ""
     ended: bool = False
+    begun: threading.Event = field(default_factory=threading.Event)
 
 
 _JOBS: Dict[str, Job] = {}
@@ -305,6 +306,9 @@ def start(s: studies.Study, runs: List[Run], many: bool = False) -> Dict[str, An
     job = _job(s, runs, many)
     job.thread = threading.Thread(target=_go, args=(s, runs, job), daemon=True, name="sweep-record")
     job.thread.start()
+    job.begun.wait(20)                               # it holds the study, or was refused: a round asked right after hears of it
+    if job.ended and job.error and all(r["state"] == "waiting" for r in job.runs):
+        raise L.LauncherError(job.error)
     return status(s) or {}
 
 
@@ -347,6 +351,7 @@ def _go(s: studies.Study, runs: List[Run], job: Job, on_done: Optional[Callable[
     from svcore import loop
     try:
         with loop.runner(s):
+            job.begun.set()
             ended = threading.Event()
 
             def hear() -> None:                      # a stop asked by another program (study-stop), or by the loop's own button
@@ -364,6 +369,7 @@ def _go(s: studies.Study, runs: List[Run], job: Job, on_done: Optional[Callable[
     finally:
         L._STOPS.pop(job.folder, None)
         job.ended = True
+        job.begun.set()
 
 
 def _copy(s: studies.Study, how: Dict[str, Any], r: Run, k: int, folder: str) -> Tuple[studies.Study, studies.Round, studies.Proposal]:
