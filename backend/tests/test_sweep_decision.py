@@ -395,8 +395,8 @@ def test_measured_in_one_scenario_only_the_page_says_what_the_study_says():
     r = _tables()
     s = sweep_decision.spec(r, "en")
     h = s["head"]
-    assert h["star"] is None and not h["final"] and re.sub("[\u2066-\u2069]", "", h["title"]) == "Lowest fuel that meets the limit: 3 at wind 0, 6 at 5"
-    assert [(re.sub("[\u2066-\u2069]", "", x["at"]), x["goal"], x["holding"], x["sets"]) for x in h["each"]] == [("wind 0", 3.0, 3, 3), ("wind 5", 6.0, 2, 3)]
+    assert h["star"] is None and not h["final"] and re.sub("[\u2066-\u2069]", "", h["title"]).replace("\u00a0", " ") == "Lowest fuel that meets the limit: 3 at wind 0, 6 at 5"
+    assert [(re.sub("[\u2066-\u2069]", "", x["at"]).replace("\u00a0", " "), x["goal"], x["holding"], x["sets"]) for x in h["each"]] == [("wind 0", 3.0, 3, 3), ("wind 5", 6.0, 2, 3)]
     assert "(design_B)" in h["each"][0]["set"] and "_source" not in json.dumps(s["grid"]) and ".csv" not in json.dumps(h)
     for lang, no in (("en", ("ecommended", "every scenario", "worst case", "_source", ".csv")), ("he", ("מומלץ", "בכל תרחיש", "המקרה הגרוע", "סט", "_source", ".csv"))):
         text = sweep_decision.part(r, lang)
