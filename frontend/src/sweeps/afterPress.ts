@@ -6,7 +6,7 @@ let down = false;
 const waiting: (() => void)[] = [];
 const flush = (): void => { down = false; for (const f of waiting.splice(0)) f(); };
 
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("pointerdown", () => { down = true; }, true);
   window.addEventListener("click", flush, true);
   window.addEventListener("pointercancel", flush, true);
