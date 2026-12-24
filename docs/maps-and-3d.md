@@ -44,8 +44,8 @@ Cyprus) and the app uses every pack in that folder - copy a pack folder there on
 
 **Country borders.** The offline map and the satellite photos get the borders and the names of countries
 and places from the app itself (Natural Earth 1:50m, simplified to about 3 km - good for seeing which country,
-not for a border's exact line), on the flat map and on the 3D map alike: *Borders*, in the *Map* background
-picker - one switch for both, kept with a session. On the 3D map the borders lie on the ground (a layer drawn
+not for a border's exact line): *Borders*, in the *Map* background
+picker, kept with a session. The borders lie on the ground (a layer drawn
 in the app, nothing downloaded) and the names appear by the camera's distance, in the app's language, keeping
 off the objects' own names. The street maps draw their own - and when one of them does not answer and the
 offline map stands in, the borders and names come back by themselves.
@@ -54,7 +54,7 @@ offline map stands in, the borders and names come back by themselves.
 
 **My maps** (*Map* picker → *Add a map…*): a raster **MBTiles** file (read on this PC, fully offline) or a
 tile server of your own (XYZ, or TMS with its y axis flipped - for example a server on the local network).
-It is a background like any other, in 2D, 3D, exported pictures and offline map pages. The list lives in
+It is a background like any other, in the map, exported pictures and offline map pages. The list lives in
 `~/.signalviewer/mymaps.json`; *Remove from My maps* forgets one (the file or server is not touched).
 
 **Keep this area offline…** (the same picker): before going to the field, download the tiles of the area on
@@ -73,7 +73,7 @@ data is coarse (outside the detailed areas) the profile says so and how to get f
 (*Settings → Map and objects*, the folder of your elevation files) or *Keep this area offline…*.
 
 **Arrows along the path** (an object's settings): any two signals that are north and east components - a
-wind, a velocity, a force - drawn as arrows along the object's track, on the 2D map and in 3D. The file's
+wind, a velocity, a force - drawn as arrows along the object's track, on the map. The file's
 own pair is offered by itself (an ArduPilot log's estimated wind, a CSV's north / east velocity).
 
 ## 3D view
@@ -94,13 +94,12 @@ machines, remote desktop) it is slow - the app then uses one sample per pixel an
 detail (about 3x faster) and shows a note.
 
 **Outside the app** (1.26, `backend/app/scene3d.py`): the 3D view in reports, the replay page and its own
-offline HTML file (its ⋯ menu; `signalviewer-cli map --3d`, `sv.scene_html` / `sv.scene_image`). CesiumJS
+offline HTML file (its ⋯ menu; `signalviewer-cli map`, `sv.map_html` / `sv.map_image`). CesiumJS
 cannot go into one file, so the page draws the same data with three.js r159 (MIT, embedded): the offline map
 draped on the bundled terrain (97 × 97 heights over the tracks' box and a margin), each track drawn as the app draws it (a fixed
 width on screen; a navigation solution dashed, a receiver as points), the app's models with heading, pitch
-and roll, heights ×1 / ×2 / ×5. The 2D map's page and the 3D page share one toolbar and one relation box
-(`report_assets/relation.js`, `mappage.css`, the words in `mapimage.PAGE_STRINGS`): the camera *Free · On the object*
-on a chosen object (as in the app: a drag turns around it, the wheel goes towards it down to sitting on it), + / −, *Fit*, *Relation* (show / hide), light / dark; under the time slider the *Trail* slider and *Whole track*, as the app's row; an attitude indicator in 3D; the address keeps the view
+and roll, heights ×1 / ×2 / ×5. Its toolbar and relation box (`report_assets/relation.js`, `mappage.css`, the words in `mapimage.PAGE_STRINGS`): the camera *Free · On the object*
+on a chosen object (as in the app: a drag turns around it, the wheel goes towards it down to sitting on it), + / −, *Fit*, *From above* (north up; again: at an angle), *Relation* (show / hide), light / dark; under the time slider the *Trail* slider and *Whole track*, as the app's row; an attitude indicator in 3D; the address keeps the view
 (`#t=…&cam=…&obj=…`); *Closest in* moves the time (inside a report: the report's time, `replay-seek`); the box is the app's (range, horizontal, Δalt, bearing, relative bearing, closure, closest-in,
 heading Δ) with the pair's rings and a dashed line with the distance. The objects are read as the Tacview export reads them. What the app's map draws over the tracks goes too (RP 6): a track coloured by a state (a colour per value, with its key) or by a value (a colour scale, low to high); a point aimed at (target, impact, waypoint, command) with its mark, the points it held numbered and its line from the object aiming at it with the distance; the log's events on the tracks (*Events* turns them off); two signals as arrows along a track (*Arrows*); the height profile under the scene when the map showed it. The footer says what only the app shows (the video and the cockpit view). Where the browser
 has no WebGL the page shows the scene's picture (matplotlib, the same picture as in PDF / Word / PNG). The
@@ -136,56 +135,52 @@ scene when the step at its centre is over 1 km. Its ground reaches the horizon: 
 box, 129 × 129) over a far one (8 × its side, 40 to 200 km, 129 × 129, 2 m lower and not drawn inside the
 near box), fog from 0.6 × to 1.4 × the far side, a sky gradient, the sun 35° high from the north-west.
 Heights ×1 by default (honest), ×2 / ×5 / ×10; "flat here" beside the choice when the relief is under 4 %
-of the near side. The PDF / Word / PNG picture draws the far ground as far as twice the near box. The page is
+of the near side. The PDF / Word / PNG picture draws the ground round the track only, so that the track fills it whatever its size. The page is
 a flat local frame: Earth's curvature is not drawn (at 100 km it would drop the horizon by ~800 m).
 
 ## Hiding an object (P6, 1.26)
 
 One rule: a hidden object (`MapObject.hidden`) is not drawn, not part of *Fit*, and keeps its place in the
 list (greyed, struck through). `shownObjects(plot)` (`mapObjects.ts`) is what the drawing loops of
-`Globe3D.tsx` and `GeoChart.tsx` iterate (their track fetch, models, markers, labels, tracks, Fit); lookups
+`Globe3D.tsx` iterate (their track fetch, models, markers, labels, tracks, Fit); lookups
 of another object (a borrowed attitude, the pair) use the whole list. A hidden one of the pair shows
 "— hidden —" in the relation box; a camera on it goes to Free. Pictures skip it; the offline pages start
 with it hidden and their legend rows are buttons (`svLegend` in `report_assets/relation.js`; click, Alt+click
 = only this one). Exports (Tacview, CSV, KML) keep every object.
 
-## The Map is 3D (P4, 1.26)
+## Every map is 3D (P4, 1.26; the last flat ones gone, 2026-12-24)
 
-One Map, and it is the 3D view. Saved values do not change: `mode: "geo"` **with objects** is drawn by the 3D
-view (`isMapPlot`, `mapObjects.ts`); `mode: "3d"` as before; new maps are `"3d"`. **Two cameras** (owner,
-2026-11-16: "enough to mark whether the camera is free or on the object"): *Free*, or *On the object*
-(`followObject` set) - the camera stays on it, a drag turns around it, the wheel / + − go towards the object
-itself down to 1 m, sitting on it (within 15 m its own model and any within 20 m of it are hidden).
-`mapCamera` reads every older `camera` value (`"top"`, `"chase"`, `"cockpit"`, `"lookat"`) by `followObject`
-alone, so a session opens On the object when it followed one, else Free; Free writes `camera: "free"`, On the
-object clears it. From above, Around it, Behind it, Cockpit, Look at (1.26-1.27) are gone; the 2D drawing's
-track up is its **N** button (`mapUp`). with the same camera as before. A 1.25 build
-opening a session from this one draws its maps as before. `mode: "geo"` without objects - a lon / lat X-Y on
-a map - is unchanged (GeoChart).
+There is one Map, and it is the 3D view; "every 3D map can be seen from above" (the owner). Saved values do not change:
+`mode: "3d"` is a map; `mode: "geo"` is what versions until 1.62 called the flat map - it opens in 3D **seen from above**, and
+its longitude and latitude signals (`xSignal`, `signals`), where it has them, are drawn as tracks (`withLineTracks`,
+`mapDefaults.ts` - made for drawing, never written into the plot). `mapUp` (the flat map's *track up*) stays in the file and is
+not read, and the setting *Map drawing: Always flat* (`sv3.map.drawing`) of an older settings file is ignored. The app before
+this one opens a session of this one as before.
 
-**When 3D cannot draw** (`hasWebGL()` false - `webgl.ts`, no CesiumJS loaded for the check - or the context
-lost) the Map is drawn by `GeoChart` with "Shown flat – this computer cannot draw 3D" and the same bar.
-`Globe3DFallback.tsx` (tracks on bare axes) is gone. `ui.mapFlat` forces the flat drawing (P8's *Map drawing:
-Always flat*; the flat-map e2e tests use it implicitly - their browser has no WebGL).
+**The camera** is *Free*, *From above*, or *On the object* (owner, 2026-11-16: "enough to mark whether the camera is free or on
+the object"). *From above* (**T**, or Ctrl+K *Map camera: From above*) shows the whole track from straight above, north up, with
+a scale and a north arrow (`MapScale.tsx`); *Fit* then stays above, and *Free*, or turning the view, leaves it. It is where the
+camera is, not a saved choice. *On the object* (`followObject` set): the camera stays on it, a drag turns around it, the wheel /
++ − go towards the object itself down to 1 m, sitting on it (within 15 m its own model and any within 20 m of it are hidden).
+`mapCamera` reads every older `camera` value (`"top"`, `"chase"`, `"cockpit"`, `"lookat"`) by `followObject` alone; Free writes
+`camera: "free"`, On the object clears it.
 
-**Reports and pages:** a Map goes out as the 3D view on its camera (`plotSpec` → `mode: "3d"`,
-`scene.camera`: `"centre"` On the object, else `"free"`) → `scene3d.render`; the live page opens on that
-camera (`D.camera`). (`report._map_picture`'s flat picture for `"top"` is no longer asked for by the app.) The flat page (`map.html`) inside
-the 3D page's frame for a browser without WebGL is **not done** (the page shows its picture there, as before).
+A track with no altitude lies on the ground, and seen from above nothing is behind the terrain: in both cases the ground does not
+hide the tracks.
 
-| 2D feature | where it was (GeoChart.tsx) | where it is now |
-|---|---|---|
-| the mouse's position | `.geo-readout` (lat / lon) | `Globe3D.tsx` `.g3-readout`: lat / lon (decimals by the camera's height), ground height, distance / bearing from the reference (`scene.globe.pick`, one update a frame) - e2e `test_the_map_from_above_and_the_mouse_readout` |
-| north up / track up | `mapUp` | the flat drawing On the object: the **N** button turns the map with the object and back north |
-| ring tooltips | `ringTip` | the 3D rings and their hover (1.26, existing) |
-| relation lines and distance | relation layer | existing in 3D (`relLines`) - `test_globe3d` related-objects test |
-| track colouring by a value | `trackColors` | existing in 3D (`objColors`) |
-| object dialog from a click | marker click | existing in 3D (a click on a model) |
-| back to the object after a drag | `followOff` | 3D: drag while following orbits around it (no button needed) - note: not identical |
-| keyboard `+ − 0`, arrows | key handler | `+ − 0` in the bar; arrows: not in 3D yet (note) |
-| offline basemap / online imagery | `geoBase` | existing in 3D (the same *Map* background picker) |
-| hover on a track point | track hover | existing in 3D (`Readout` box) |
-| the mouse's position in the offline 3D page | - | not done (the page's hover shows track points; the ground raycast is left) |
+**When 3D cannot draw** (`hasWebGL()` false - `webgl.ts`, no CesiumJS loaded for the check - or the context lost in the light
+mode too) the plot shows the same scene as a **still picture** (`MapStill.tsx`), made by the server with the code that draws it
+for PDF and Word (`scene3d.render`): at an angle or from above, on the background chosen, at the cursor's time (drawn again when
+the time rests). One line under it says why and what to do: turn on hardware acceleration, or update the graphics driver.
+
+**Reports and pages:** a Map goes out on its camera (`plotSpec` → `mode: "3d"`, `scene.camera`: `"centre"` On the object, else
+`"free"`; `scene.above` for a map saved flat) → `scene3d.render`, and the live page opens on it. A report that names a plot
+`"geo"` (saved by an older version) is drawn as the same scene, from above.
+
+**The picture** (`scene3d.render`): each track by its look, so that none hides another - a receiver as points under the lines, a
+solution dashed over the solid line of its truth, a point aimed at as its mark with the points it held; names that stand at one
+spot are one line ("6dof · ins · ekf"), and none is drawn over another; the credits wrap on the right, the heights' scale has the
+left; a north arrow always, a scale bar from above.
 
 
 ## Places (P7, 1.26)
@@ -204,7 +199,7 @@ colleague). One panel holds them (the map plot's ⋯ menu → *Places…*); the 
   degrees-minutes-seconds in the cells work). A shape with no valid position is left out and counted.
 - **Drawing**: in 3D a point is its icon on a thin 30 m pole with its name; lines and areas are draped on the
   ground (Cesium ground primitives) - in the software-WebGL light mode, for the frame rate, plain lines 2 m
-  over the ground under each vertex. The flat drawing, both offline pages and the pictures draw the same
+  over the ground under each vertex. The offline page and the pictures draw the same
   shapes. Places take part in *Fit* only when the Map has no objects.
 - **Readout and relation**: the mouse readout adds the nearest shown place within 50 km; the relation box's
   *Compared with* list ends with the places (`Plot.relPlace`; a place is a fixed point).
@@ -223,7 +218,6 @@ the setting at once, in the app and in the pages and pictures made after.
 |---|---|
 | Icon of a new object, per class (truth / navigation / receiver / other) | aircraft · uav · drone · missile · ship · vehicle |
 | Camera of a new Map | Free · On the object (an older Behind it reads as On the object, From above as Free) |
-| Map drawing | Automatic · Always flat (light) |
 | Relation box on a new Map / Names on the Map | shown · hidden |
 | Track width | 2.5 px · 1.5 · 4 |
 | Model size of a new object | medium (26) · small (18) · large (36) |
@@ -247,8 +241,8 @@ the setting at once, in the app and in the pages and pictures made after.
 - **The error, drawn**: when the relation box's pair is one vehicle (median distance under 20 m) a
   see-through surface between the tracks, green → amber → red at the distance's 95th percentile, with its
   scale and a toggle in the relation box. The app draws it while the camera is within 3 km (from further it
-  is under a pixel); the flat drawing colours the compared track instead.
-- **Light mode** (software WebGL): sky, shadows, drop lines, the 10 s trail and the error surface are off;
+  is under a pixel).
+- **Light mode** (software WebGL): sky, shadows, drop lines, the 10 s trail and the error surface are off (the compared track is coloured by the error instead);
   the display, mini-map, cockpit and flights stay (no GPU cost).
 
 ## Story mode (P10, 1.26)
@@ -336,7 +330,7 @@ turns the whole track. See also the [limitations](limitations.md).
 
 ## The trail, several files, points aimed at and the attitude view (2026-12)
 
-- **The trail's length.** A row under the timeline, as in Tacview, for every map of the tab (2D and 3D), always there:
+- **The trail's length.** A row under the timeline, as in Tacview, for every map of the tab, always there:
   the slider from no trail (left) through the last seconds (log scale, 1 s to the recording's length) to the whole way
   from the start (right) - each track drawn only up to where its object is at the time - the exact seconds typed
   beside it, *The rest faint* behind. **Whole track** (pressed to begin with) draws all of each track, what is still

@@ -129,7 +129,7 @@ from above) and scaled into metres (1 for a file in metres, 0.001 for millimetre
   map of a recording in local metres it starts at that recording's origin, and takes metres east, north and up of it. Add as
   many models as you need, each at its own place. A model placed this way is only drawn: the mission's clearance and
   collision are judged against the site file's. It is drawn as the mesh on the 3D map and as
-  its outline seen from above on the 2D map, saved with the session and undone like any place.
+  saved with the session and undone like any place.
 - **In a site file**, beside or instead of `structures`:
 
 ```json
