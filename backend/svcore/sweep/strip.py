@@ -287,6 +287,8 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
                 chips[-1].update((compared or {}).get(r.id) or {})
             elif not why:                     # the rounds ran some of its combinations again: its best is of the others
                 chips[-1]["new"] = int((mine == f"t:{r.id}").sum())
+                if not chips[-1]["new"] and p.trail is not None:              # every one of them, or some went elsewhere
+                    chips[-1]["all_ran"] = bool((p.trail.why[(p.trail.raw[ready_tables.SOURCE].astype(str) == r.id) & (counted.round_numbers(p.trail.raw) < 0)] == "older").all())
         away, by_filter = filtered_rounds(p, q)
         for x in on["computed_on"]["per_round"]:
             k = x["round"]
