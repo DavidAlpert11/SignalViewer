@@ -558,17 +558,19 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     when neither the Settings nor the file chose a kind of vehicle."""
     from app import thresholds
     from app.reportparts import state_signals
-    from svcore.objects import detect, resolve_frames
+    from svcore.objects import find_objects
     lr = store.get(rid)
     ids = [f"{rid}/{n}" for n in lr.run.signals]
 
     def read(sid):
         t, y = store.signal(sid)
         return np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
-    objs = resolve_frames(detect([(i, i.split("/", 1)[1]) for i in ids], rid, lr.name)["candidates"], read)
+    d = find_objects([(i, i.split("/", 1)[1]) for i in ids], rid, lr.name, read, lr.run.beside or lr.run.file_path)
+    objs = d["candidates"]
     sts = state_signals(store, [rid])
     states = list(dict.fromkeys([i for i in ids if store.labels(i)] + list(sts)))
     p = ch.plan(ids, objs, states)
+    p["unplaced"] = [c["name"] for c in d["bare"]]        # INS-L3: x / y / z with nothing that says where they start
     modes = None
     if sts:
         t, y = read(sts[0])
@@ -609,7 +611,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     from app.validity import active_window
     w = active_window(store, rid)
     r = ch.check(p, read, store.is_state, modes, lim["values"], model, ids, site, (w["t0"], w["t1"]) if w else None)
-    r["window"] = w
+    r["window"], r["run"] = w, rid
     try:                                                 # WA-6: what the run came to, over the map
         q_, read_ = p, read
         if site and site.get("origin"):                  # INS-L: tracks in local metres, placed where the site says
@@ -762,12 +764,13 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
 def chain_files(store, rids: Sequence[str]) -> List[str]:
     """the open files with at least two stages of the chain and the evidence of one (ch.is_chain): the library offers
     the part, the ready report, for them"""
-    from svcore.objects import detect
+    from svcore.objects import detect, with_site
+    from svcore.site import origin_beside
     out = []
     for rid in rids:
         lr = store.get(rid)
         ids = [f"{rid}/{n}" for n in lr.run.signals]
-        objs = detect([(i, i.split("/", 1)[1]) for i in ids], rid, lr.name)["candidates"]
+        objs = with_site(detect([(i, i.split("/", 1)[1]) for i in ids], rid, lr.name), origin_beside(lr.run.beside or lr.run.file_path))["candidates"]
         p = ch.plan(ids, objs, [i for i in ids if store.labels(i)])
         n = len(p["stages"]) + (1 if "model" not in p["stages"] and ch.find_model_file(lr.run.beside or lr.run.file_path) else 0)
         if n >= 2 and ch.is_chain(p):
@@ -1211,12 +1214,15 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
         # the points not seen in red with their names; the seen ones unnamed (32 names on one bridge hide it)
         places = [({**q, "color": "#d55e00"} if seen.get(q["name"]) is False else {**q, "name": " "}) if q["kind"] == "point" and not q.get("model") else q
                   for q in ({**x, "hidden": False} for x in site.get("places") or [])]
-        kind = "drone" if (r["plan"].get("mixer") or {}).get("inputs", {}).get("thrust") else "aircraft"     # the 3D scene's model
-        objs = [{"name": track or "track", "color": "#0072b2", "kind": kind, "lat": ids[0], "lon": ids[1], "alt": ids[2] if len(ids) > 2 else None, "track": None}]
+        from app.reportparts import vehicle_drawn
+        drawn = vehicle_drawn(p.store, r["run"])                                    # the 3D scene's model
+        if drawn["kind"] == "aircraft" and (r["plan"].get("mixer") or {}).get("inputs", {}).get("thrust"):
+            drawn["kind"] = "drone"
+        objs = [{"name": track or "track", "color": "#0072b2", **drawn, "lat": ids[0], "lon": ids[1], "alt": ids[2] if len(ids) > 2 else None, "track": None}]
         bel = next((e for e in els if e.get("kind") == "belief"), None)
         if bel and len(bel.get("ids") or []) >= 2:
             b = place("trackNav", str(bel["label"])) if "trackNav" in series else bel["ids"]
-            objs.append({"name": bel["label"], "color": "#e69f00", "kind": kind, "lat": b[0], "lon": b[1], "alt": b[2] if len(b) > 2 else None, "track": None})
+            objs.append({"name": bel["label"], "color": "#e69f00", **drawn, "lat": b[0], "lon": b[1], "alt": b[2] if len(b) > 2 else None, "track": None})
         bodies = [q for q in places if q["kind"] == "area"]
         # IN9: in 3D (a picture in a PDF; in the page a scene to turn, with a time slider) - the structure as its 3D model
         # when the site has one, else as its bodies

@@ -1339,11 +1339,13 @@ class Store:
         return out
 
     @staticmethod
-    def _site_origin(r) -> dict:
-        from svcore.site import origin_beside
+    def _site_of(r) -> dict:
+        """what the site file beside a recording says of it: where its local metres start (INS-L3), the vehicle to draw"""
+        from svcore.site import origin_beside, vehicle_beside
         path = r.beside or r.file_path
-        o = origin_beside(path) if path and not path.startswith("python:") else None
-        return {"siteOrigin": {"at": o[0], "via": o[1]}} if o else {}
+        o, v = origin_beside(path), vehicle_beside(path)
+        return {**({"siteOrigin": {"at": o["at"], "via": o["via"]}} if o else {}), "vehicle": v.get("kind") or vehicle_of(list(r.signals)),
+                **({"vehicleReach": v["reach"]} if v.get("reach") else {})}
 
     def describe(self, lr: LoadedRun) -> dict:
         r = lr.run
@@ -1358,8 +1360,7 @@ class Store:
             "format": "group" if g else (run_format(r) if run_format(r) in ("mat", "bin", "tlog", "ulg", "mcap", "hdf5", "parquet") else "csv"),
             **({"group": {"members": list(g["members"]), "labels": list(g["labels"])}} if g else {}),
             **({"log": self._log_summary(r)} if self._log_summary(r) else {}),
-            **self._site_origin(r),                              # INS-L3: where its local metres start
-            "vehicle": vehicle_of(list(r.signals)),               # WA-14: the model its map draws
+            **self._site_of(r),                                  # INS-L3; WA-14: the model its map draws
             "samples": int(r.sample_count),
             "version": f"{r.uid}.{r.data_version}" + ("." + ".".join("%d.%d" % (self.runs[m].run.uid, self.runs[m].run.data_version) for m in g["members"] if m in self.runs) if g else ""),  # F34
             "start": float(r.start_time) + float(r.time_offset or 0),

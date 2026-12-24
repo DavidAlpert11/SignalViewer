@@ -149,10 +149,9 @@ class Recording:
 
     def _detect(self) -> Dict:
         from svcore import names as nm
-        from svcore.objects import apply_names, detect, resolve_frames
+        from svcore.objects import apply_names, find_objects
         run = self._store.get(self._id).run
-        d = detect([(f"{self._id}/{n}", n) for n in run.signals], self._id, self.name)
-        d["candidates"] = resolve_frames(d["candidates"], self._sig)      # N1: posx / posy / posz by their values
+        d = find_objects([(f"{self._id}/{n}", n) for n in run.signals], self._id, self.name, self._sig, run.beside or run.file_path)
         # AG8: as the app - the names file's roles and objects (beside the recording, or names_file), then add_object's
         names = nm.resolve(self.path, self.names_file)
         if names.get("error"):
@@ -390,8 +389,9 @@ def _derived_lla(rec, c) -> Tuple[str, str, str]:
     if c["pos"] != "ecef":
         if not c.get("origin"):
             raise ValueError(f"{c['name']} has no origin")
-        params["ref"] = "signals"
-        srcs = vec + list(c["origin"]["ids"])
+        from svcore.objcompare import origin_params
+        params, ids_ = origin_params(c)
+        srcs = vec + ids_
     ids = []
     for k, a in enumerate(("lat", "lon", "alt")):
         d = rec._store.add_derived("frame", srcs, {**params, "axis": k}, f"{c['name']}_lla.{a}")

@@ -554,6 +554,8 @@ export const en = {
   objWhyFrameGuess: "The names do not say the frame (posx / posy / posz): taken as NED - x north, y east, z down (metres). ENU (z up)? Choose it in Advanced….",
   objFrameAssumed: "{frame} (assumed)",
   objFrameByValues: "{frame} (by its values)",
+  objWhyFrameSiteEnu: "The names do not say the frame: taken as {via} measures - x east, y north, z up. Is z down in this recording? Write \"frame\": \"ned\" in {via}, or choose it in Advanced….",
+  objWhyFrameSiteNed: "The names do not say the frame: {via} says NED - x north, y east, z down.",
   objWhyFrameValues: "The names do not say the frame (posx / posy / posz); the values do: {frame} - about the Earth's radius from its centre is ECEF, z mostly above 0 ENU (up), else NED (down). Another? Choose it in Advanced….",
   objNeedsOriginNote: "Not added - a position in metres with nowhere to place it (no origin): {list}. Choose its origin in + Object ▸ Advanced….",
   tlTrailHint: "Trail: each map draws its objects' tracks only up to where they are at the time - the slider sets how far back. Whole track: all of it, what is still ahead too",

@@ -184,13 +184,13 @@ def test_site_model_clearance_and_hidden_point(tmp_path):
     assert s["models"][0]["file"] == str(tmp_path / "cube.obj") and s["structures"] == []
     # the vehicle hovers 5 m east of the block's east face... the block spans 0..2 m east of the origin
     e = 7.0
-    lon = LON0 + math.degrees(e / (site.R_EARTH * math.cos(math.radians(LAT0))))
+    lon = LON0 + math.degrees(e / (site._radii(LAT0)[1] * math.cos(math.radians(LAT0))))
     t = np.arange(3.0)
     r = site.inspect(s, t, [LAT0 + 2e-6] * 3, [lon] * 3, [11.0] * 3)
     assert r["clearance"]["body"] == "Block" and r["clearance"]["d"] == pytest.approx(5.0, abs=0.1)
     assert r["bodies"][0]["name"] == "Block"
     # the point stands 4.4 m north of the origin: from the south side the block hides it (the vehicle is south of the cube)
-    lat_s = LAT0 - math.degrees(3.0 / site.R_EARTH)
+    lat_s = LAT0 - math.degrees(3.0 / site._radii(LAT0)[0])
     hidden = site.inspect(s, t, [lat_s - 1e-5] * 3, [LON0 + 1e-6] * 3, [11.0] * 3)
     assert hidden["points"][0]["seen"] is False and hidden["points"][0]["why"] == "hidden"
     seen = site.inspect(s, t, [LAT0 + 8e-5] * 3, [LON0 + 1e-6] * 3, [11.0] * 3)

@@ -2265,8 +2265,8 @@ def check_mission(p: Dict, read: Reader, site: Dict, ids: Sequence[str]) -> Tupl
     all_ = [o for o in [truth] + list(p["navigation"]) + list(p["receivers"]) if o]
     found = [(o, got) for o, got in ((o, as_lla(o, read, site.get("origin"))) for o in all_) if got]
     if not found:
-        local = next((o for o in all_ if o.get("pos") in ("ned", "enu")), None)
-        return [{"element": "coverage", "kind": "coverage", "status": "none", "why": [("noOrigin", {"track": local["name"]}) if local else ("noTrack", {})], "ids": []}], {}
+        local = next((o["name"] for o in all_ if o.get("pos") in ("ned", "enu")), None) or next(iter(p.get("unplaced") or []), None)
+        return [{"element": "coverage", "kind": "coverage", "status": "none", "why": [("noOrigin", {"track": local}) if local else ("noTrack", {})], "ids": []}], {}
     of = {id(o): got for o, got in found}
     ref0 = found[0][0]
     ref, read_ref = of[id(ref0)]

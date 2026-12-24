@@ -73,14 +73,14 @@ def in_unit_of(y: np.ndarray, ref: np.ndarray, factors: Sequence[float], unit: s
 
 
 def _objects(store, rid: str):
-    from svcore.objects import detect, resolve_frames
+    from svcore.objects import find_objects
     lr = store.get(rid)
     ids = [f"{rid}/{n}" for n in lr.run.signals]
 
     def read(sid: str) -> Series:
         t, y = store.signal(sid)
         return _f(t), _f(y)
-    return read, resolve_frames(detect([(i, i.split("/", 1)[1]) for i in ids], rid, lr.name)["candidates"], read)
+    return read, find_objects([(i, i.split("/", 1)[1]) for i in ids], rid, lr.name, read, lr.run.beside or lr.run.file_path)["candidates"]
 
 
 def _unit(store, sid: str) -> str:

@@ -38,15 +38,10 @@ def _read(sid):
 
 def _detect(rid: str) -> Dict:
     from app.names import names_of
-    from svcore.objects import apply_names, detect, resolve_frames, with_site
-    from svcore.site import origin_beside
+    from svcore.objects import apply_names, find_objects
     lr = store.get(rid)
-    d = detect([(f"{rid}/{n}", n) for n in lr.run.signals], rid, lr.name)
-    d = apply_names(d, names_of(store, rid), rid, list(lr.run.signals))   # REV-S3: the names file's roles and objects
-    beside = lr.run.beside or lr.run.file_path
-    o = origin_beside(beside) if beside and not beside.startswith("python:") else None        # INS-L3
-    d["candidates"] = with_site(resolve_frames(d["candidates"], _read), o[0] if o else None, o[1] if o else "")        # N1: posx / posy / posz - the frame by the values
-    return d
+    d = find_objects([(f"{rid}/{n}", n) for n in lr.run.signals], rid, lr.name, _read, lr.run.beside or lr.run.file_path)
+    return apply_names(d, names_of(store, rid), rid, list(lr.run.signals))   # REV-S3: the names file's roles and objects
 
 
 @router.post("/api/objects/detect")
@@ -99,20 +94,29 @@ def _thin(t, y, n):
 
 class FramesRequest(BaseModel):
     objects: List[List[str]] = Field(..., description="Each: the x, y, z signal ids of a position whose names give no frame.")
+    site: Optional[List[bool]] = Field(None, description="Per object: its origin is the site file's beside its recording.")
 
 
 @router.post("/api/objects/frames")
 def objects_frames(req: FramesRequest):
     """N1: the frame of each x / y / z position by its values - ecef (about the Earth's radius from its centre),
-    enu (z mostly above 0) or ned; null when its values cannot be read."""
-    from svcore.objects import guess_frame
-    out = []
-    for xyz in req.objects:
+    enu (z mostly above 0) or ned; null when its values cannot be read. One placed by the site file beside its recording
+    (`site`): the frame that file writes, or its own (east / north / up). `by`: values or site - what said it."""
+    from svcore.objects import local_frame
+    from svcore.site import origin_beside
+    frames: List[Optional[str]] = []
+    by: List[str] = []
+    for k, xyz in enumerate(req.objects):
+        f, why = None, "values"
         try:
-            out.append(guess_frame(*(_read(s)[1] for s in xyz)) if len(xyz) == 3 else None)
+            run = store.get(xyz[0].split("/", 1)[0]).run
+            site = origin_beside(run.beside or run.file_path) if req.site and k < len(req.site) and req.site[k] else None
+            f, why = local_frame([_read(s)[1] for s in xyz], site) if len(xyz) == 3 else (None, "values")
         except Exception:
-            out.append(None)
-    return {"frames": out}
+            pass
+        frames.append(f)
+        by.append(why)
+    return {"frames": frames, "by": by}
 
 
 class HeldRequest(BaseModel):

@@ -156,6 +156,8 @@ export interface RunInfo {
   siteOrigin?: { at: [number, number, number]; via: string };
   /** WA-14: the kind of vehicle its names suggest - only how the map draws it, never a declared profile */
   vehicle?: string;
+  /** INS-L: metres from its centre to its edge, when the site file beside the recording gives the vehicle's size */
+  vehicleReach?: number;
   samples: number;
   start: number;
   end: number;
@@ -829,7 +831,7 @@ export const api = {
     call<FlightExport>("/api/export/acmi", { path, title, objects, rate, places }),
   /** P2: how many samples of each candidate are positions (before it is added) */
   /** N1: the frame of x / y / z positions whose names give none, by their values (ecef / enu / ned, null: unknown) */
-  objectFrames: (objects: string[][]) => call<{ frames: ("ecef" | "enu" | "ned" | null)[] }>("/api/objects/frames", { objects }),
+  objectFrames: (objects: string[][], site: boolean[]) => call<{ frames: ("ecef" | "enu" | "ned" | null)[]; by: ("values" | "site")[] }>("/api/objects/frames", { objects, site }),
   /** N4: where each measured value does not follow its command */
   poorTracking: (pairs: [string, string][]) => call<{ results: { setpoint: string; measured: string; threshold?: number; delay?: number | null;
     spans: { t0: number; t1: number; peak: number; tPeak: number }[]; error?: string }[] }>("/api/tracking/poor", { pairs }),
