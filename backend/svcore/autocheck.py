@@ -370,8 +370,8 @@ def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None,
         r = _judge(failed, [name], nonfinite, name, t, _f64(y))
         if not r:
             continue
-        m = by.get(answer.get(name, ""))
-        modes = _judge(failed, [name], no_command, name, t, _f64(y), (m[1], _f64(m[2])), states) if m and states else None
+        got = by.get(answer.get(name, ""))
+        modes = _judge(failed, [name], no_command, name, t, _f64(y), (got[1], _f64(got[2])), states) if got and states else None
         if modes:
             left.setdefault(tuple(modes), []).append(name)
         else:

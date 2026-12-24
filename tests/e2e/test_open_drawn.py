@@ -5,6 +5,7 @@ brings the empty plot back.
     python -m pytest tests/e2e/test_open_drawn.py -q
 """
 import os
+import re
 
 import pytest
 
@@ -39,6 +40,14 @@ def test_a_run_opens_on_the_map_and_its_stages_follow_the_check(drawn, model):
     assert {model, "ins", "ekf", "wp", "target"} <= set(objs) and "gps" not in objs, objs
     plot = S(pg, "s.ws.tabs[0].plots.find(p => p.objects?.length)")
     by = {o["id"]: o["name"] for o in plot["objects"]}
+    # WA-6: the bottom line over the map - the largest text; the black button goes on by what was found
+    pg.locator(".run-answer[data-step=map]").wait_for(timeout=30000)
+    said = re.sub("[\u2066-\u2069]", "", pg.locator(".run-answer").inner_text())
+    assert "ends 12 m from the target, still closing" in said and "ins was off by up to 26 m, at 200 s" in said, said
+    assert "took waypoint 3 for reached (2.5 m) when it was 150 m away" in said, said
+    assert pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.ra-head')).fontSize)") >= 23
+    pg.locator(".ra-next", has_text="navigation").click()
+    pg.locator(".run-answer[data-step=navigation]").wait_for()
     assert (by.get(plot.get("primaryObject")), by.get((plot.get("relatedObjects") or [None])[0])) == (model, "ins"), plot
 
 

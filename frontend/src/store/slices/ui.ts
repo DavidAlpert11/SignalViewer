@@ -88,6 +88,8 @@ export interface UiSlice {
   objSuggestHidden: string[];      // N5 / AU1: files whose *Found in this file* line was dismissed (by run id; the name is remembered in prefs)
   /** AU1: finds used ("<runId>:<find>") - their chips go for this run of the app */
   foundDone: string[];
+  /** WA-6: each checked recording's chain as the server answered it (its language, the file's version) - never saved */
+  chainOf: Record<string, { lang: string; version: string; res: import("../../api").ChainResult }>;
   /** AU4: Help -> Name your signals */
   namingOpen: boolean;
   capsOpen: boolean | string;  // What can it do? (capabilities.ts) - a string: opened searching for it (Ctrl+K)
@@ -348,6 +350,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   mapFlat: false,
   objSuggestHidden: [],
   foundDone: [],
+  chainOf: {},
   namingOpen: false,
   capsOpen: false,
   capsTab: "abilities",

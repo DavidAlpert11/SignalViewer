@@ -2,6 +2,7 @@
 the Store, its reasons in words (en / he: the app shows the server's words, so the two cannot differ), and the report's
 part `[[chain STAGE]]` (sixdof, model, sensors, navigation, guidance, control, actuators, mixer, table; none: every
 stage and the final table)."""
+import logging
 import math
 import os
 import re
@@ -10,9 +11,12 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore import chain as ch
+from svcore import chain_answer
 from svcore import reportparts as rp
 from svcore import site as st_
 from app.reportparts_base import Part, PartError, _name, secs, sig_line, table
+
+log = logging.getLogger("signalviewer")
 
 # TM (spec ★ A2): the chain's statuses are judged by the app's own bounds - observations, never ✔ / ✖ verdicts
 STATUS = {"en": {"ok": "○ sound", "limit": "◐ limitation", "doubt": "? doubtful", "error": "⚠ off", "inactive": "– not active", "none": "– not checked",
@@ -600,6 +604,11 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     w = active_window(store, rid)
     r = ch.check(p, read, store.is_state, modes, lim["values"], model, ids, site, (w["t0"], w["t1"]) if w else None)
     r["window"] = w
+    try:                                                 # WA-6: what the run came to, over the map
+        r["answer"] = chain_answer.answer(p, read, ids, r["stages"], float(lim["values"].get("wpRadius") or 50.0))
+    except Exception:                                    # the stages stand without it
+        log.warning("the run's answer could not be made", exc_info=True)
+        r["answer"] = None
     r["thresholds"] = thresholds.public(lim)
     r["thresholdsWords"] = thresholds.words(lim, lang)
     if pick:                                             # GN8b: which platform judged, and what it does not ask
@@ -634,7 +643,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     return {**extra, "site": site_out,
             "runId": rid, "file": lr.name, "stages": r["stages"], "table": r["table"], "options": r["options"],
             "thresholds": r["thresholds"], "thresholdsWords": r["thresholdsWords"],
-            "thresholdsWordsFinal": r["thresholdsWordsFinal"], "window": r["window"],
+            "thresholdsWordsFinal": r["thresholdsWordsFinal"], "window": r["window"], "answer": r["answer"],
             "plan": {"stages": p["stages"], "loops": p["loops"], "outputs": p["outputs"], "mixer": p["mixer"], "speedWeight": p["speedWeight"],
                      "sensors": [{k: v for k, v in s.items()} for s in p["sensors"]],
                      "objects": {k: [o["name"] for o in p[k]] for k in ("navigation", "receivers", "waypoints", "targets")},

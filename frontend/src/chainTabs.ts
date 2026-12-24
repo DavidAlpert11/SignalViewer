@@ -9,8 +9,13 @@ export const CHAIN_MARK: Record<string, string> = { ok: "✔", limit: "◐", dou
 const leaf = (id: string) => id.slice(id.indexOf("/") + 1).replace(/ \[[^\]]*\]$/, "");
 const last = (id: string) => leaf(id).split(".").pop()!.toLowerCase();
 
+/** WA-5 (owner, 2026-12-24: how he checks a run): the map and the navigation come first (found.ts endToEnd), then what the
+ *  sensors said, whether guidance's and control's commands were closed, and the model's own soundness last. */
+const TAB_ORDER = ["sensors", "guidance", "control", "actuators", "mixer", "sixdof"] as const;
+
 interface ChainTab {
   name: string;
+  check: (typeof TAB_ORDER)[number];
   plots: { title: string; ids: string[] }[];
   lanes?: string[];
   look?: Record<string, { lineStyle: LineStyle }>;
@@ -25,10 +30,6 @@ const SIXDOF_GROUPS: [string, RegExp][] = [
 
 const title = (e: ChainElement, kinds: Record<string, string>) =>
   `${CHAIN_MARK[e.status] ?? ""} ${e.label}${e.kind && kinds[e.kind] ? ` · ${kinds[e.kind]}` : ""}`.trim();
-
-/** WA-5 (owner, 2026-12-24: how he checks a run): the map and the navigation come first (found.ts endToEnd), then what the
- *  sensors said, whether guidance's and control's commands were closed, and the model's own soundness last. */
-const TAB_ORDER = ["sensors", "guidance", "control", "actuators", "mixer", "sixdof"] as const;
 
 /** The tabs of one file's chain, in the order a run is checked. */
 export function chainTabs(ch: ChainResult): ChainTab[] {
@@ -78,7 +79,7 @@ export function chainTabs(ch: ChainResult): ChainTab[] {
         } else if (e.kind !== "path") plots.push({ title: title(e, K), ids: e.ids });
       }
     }
-    if (plots.length) out.push({ name, plots: plots.slice(0, 12), lanes, look });
+    if (plots.length) out.push({ name, check: stage, plots: plots.slice(0, 12), lanes, look });
   }
   return out;
 }

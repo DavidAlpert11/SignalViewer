@@ -147,7 +147,10 @@ export interface Tab {
   rowSizes?: number[]; colSizes?: number[];   // relative sizes (drag the gaps between plots)
   /** review 2026-11-25: a tab with a role - "similarity": the one Compare's row clicks show their signal in (optional) */
   kind?: "similarity";
+  /** WA-6: the step of a run's check this tab shows (found.ts endToEnd): its answer stands over the plots */
+  check?: CheckStep;
 }
+export type CheckStep = "map" | "navigation" | "sensors" | "guidance" | "control" | "actuators" | "mixer" | "sixdof";
 export interface ReportMeta { title: string; intro: string; summary: string; lang: "en" | "he"; theme: "light" | "dark"; scope: "tab" | "all"; investigation?: boolean;
   /** 26.U4: Compare's verdict (made by "Report…" in Compare) and whether the report includes it (default yes) */
   verdict?: ReportVerdict; includeVerdict?: boolean;

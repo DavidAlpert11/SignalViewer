@@ -271,6 +271,15 @@ export interface ChainResult {
   mode: string | null; statusWords: Record<string, string>; stageWords: Record<string, string>; kindWords: Record<string, string>;
   /** IN1: the site file beside the recording (svcore/site.py) - its bodies and points as places of a map */
   site?: { file: string; error: string | null; name: string; places: import("./store/model").Place[] } | null;
+  answer?: RunAnswer | null;
+}
+/** WA-6: what a run came to (backend/svcore/chain_answer.py) - numbers only, the words are runAnswer.ts's */
+export interface RunAnswer {
+  ref: string | null; truth: boolean;
+  end: { d: number; t: number; closing: boolean; rate: number } | null;
+  nav: { name: string; max: number; t: number; usual: number; end: number; seconds: number | null; times: number | null }[];
+  gnss: { name: string; m: number; lag: number } | null;
+  waypoint: { k: number; d: number; t: number; believed: number | null } | null;
 }
 
 export interface ReportScan {

@@ -4,6 +4,7 @@
 
 ### Added
 
+- **The bottom line of a run, over its map:** how it ended, how far the navigation went from the trajectory and when - in metres, in seconds of flight and against the usual error of the GNSS (its delay taken out), with no fixed threshold - and a waypoint guidance took for reached while the vehicle was far from it. Every step of the check has its own line, and one button goes to the next step by what was found.
 - **A file opens drawn.** A run with its navigation and control opens on the map, on its own and whole: the model's trajectory, the navigation solutions measured against it, the waypoints and the target; then a tab for each step in the order a run is checked - navigation, sensors, guidance, control, actuators, and the model's own soundness last. A view of yours that fits comes first; any other file opens as a quick look. *Settings ▸ When a file opens ▸ Empty plot* brings the empty plot back.
 - **Files as Excel and loggers write them open:** a date and a clock in one cell in any usual order (21/12/2026 09:14:03, 12/21/2026 9:14:03 AM, 21.12.2026, 21-Dec-2026), also in live files; when nothing tells the day from the month the app reads day first and says so. A row of units under the names (rpm; bar; degC) gives the signals their units. Where the time is a clock's, the pointer, the cursors and the timeline show the time of day.
 - **`sixdof`** (also `six_dof`, `SixDOF`) is known as the 6-DOF model, as `6dof` is.

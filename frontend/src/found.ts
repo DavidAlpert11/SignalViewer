@@ -200,8 +200,10 @@ async function endToEnd(run: RunInfo) {
     const at = activeTab(useApp.getState().ws).id;
     const { plotId } = await addFoundObjects(objs);
     if (plotId) { mapTab = at; actions.renameTab(at, translate(L, "modeGeo")); pairTruthNav(plotId, cands); }
+    useApp.getState().commit((ws) => { const tb = ws.tabs.find((x) => x.id === mapTab); if (tb) tb.check = "map"; return ws; });
   }
   if (navInputs(run)) await navigationCheck(run);
+  if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res: ch! } } }));
   const tabs = ch ? chainTabs(ch) : [];
   if (tabs.length) actions.plotTabs(tabs);
   else endToEndByNames(run);
@@ -278,7 +280,7 @@ async function navigationCheck(run: RunInfo): Promise<string[]> {
     made.push({ id: r.id, check: c.check });
   }
   if (!made.length) return [];
-  actions.plotTabs([{ name: translate(st.lang, "fndNavTab"), cols: 1, plots: made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] })) }]);
+  actions.plotTabs([{ name: translate(st.lang, "fndNavTab"), check: "navigation", cols: 1, plots: made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] })) }]);
   // each residual's threshold as its limit: drawn, and its stretches among the events
   useApp.getState().commit((ws) => {
     for (const tb of ws.tabs) for (const p of tb.plots) for (const s of p.signals) {

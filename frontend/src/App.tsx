@@ -5,6 +5,7 @@ import { countRender } from "./perf";
 import { Suspense, useEffect } from "react";
 import { lazyPreload, preloadAll } from "./lazyPreload";
 import OverviewStrip from "./components/OverviewStrip";
+import RunAnswerBar from "./components/RunAnswerBar";
 import TabBand from "./components/TabBand";
 import PanelResizer from "./components/PanelResizer";
 import { usePanelWidth } from "./components/panelWidth";
@@ -146,6 +147,7 @@ export default function App() {
           {runs.length > 0 && area === "recordings" && <DemoGuide />}
           {runs.length > 0 && <OverviewStrip />}
           {runs.length > 0 && <TabBand />}
+          {runs.length > 0 && !startOpen && <RunAnswerBar />}
           {!runs.length || startOpen ? <div className="stage-body"><Welcome /></div> : (
             <PlotGrid />
           )}

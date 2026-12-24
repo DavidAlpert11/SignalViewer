@@ -20,6 +20,27 @@ Proposed order: trust (the seven fixes) - what all areas share - Recordings - Re
 4. **`sixdof` is not known as the truth** (run: `6dof`, `6DOF`, `true`, `model`, `sixdof_model` are; `sixdof`, `six_dof`, `SixDOF` are not, and the 6-DOF stage and every comparison with the truth disappear). Fix: the class words of `svcore/object_names.json`, and the places that read them; with a test, and a test that a template saved on `6dof.*` opens on `sixdof.*` (not checked yet).
 5. To check: a fault-free run (`gnc_split/nominal_*` joined by the manager's own script, blanks where the rates differ) got errors in sensors and navigation. Perhaps the joining, perhaps false alarms; open the original files together before believing either.
 
+## Building (branch `claude/wow-recordings`; to main only after "Sweeps is done")
+Owner, 2026-12-24: "yes. But check the planning again, if there is a better idea; then start to carry it out. While doing it, think with vision about the wow that could be, and what we do not know that we do not know."
+
+| Task | State |
+|---|---|
+| WA-1 dates as Excel writes them, a row of units, a clock's time shown as a clock, `sixdof` | done, tests |
+| WA-2 a pair is judged only when its signals are related; a mode without a command is no lost data | done, tests |
+| WA-3 a file is moved to line up once (one way: `sync.ts` moveFile) | done, e2e `test_align_once` |
+| WA-4 a report stays about its recordings (`doc.about`) | done, e2e `test_report_about`. Left: a plot in the report still follows the zoom of the data view |
+| WA-5 a file opens drawn; a run on the map, its stages in his order; Settings *When a file opens* | done, e2e `test_open_drawn` |
+| WA-6 the bottom line over the map and each step (`chain_answer.py`, `runAnswer.ts`) | done, tests |
+| next | the map itself (seen aslant, modes and attitude along the track, the largest gap enlarged, fewer names and boxes, no fall track); no 2D map, the report's 3D; Compare against the noise and one "who parted first"; cause and effect; the two reports |
+
+**What a second look at the plan changed** (a fresh GNC critic; every number run again by the manager):
+- His order of tabs stays. The better idea is taken into cause and effect: **the believed chain** - on one clock, where it was / where it thought it was / where it wanted to go / what it commanded / what moved; reached from any gap, not only at the end; the map stays beside it.
+- The sketches had three wrong claims. The gps "noise" was mostly a delay of 0.25 s (so 7 x, not 3 x). "The commands were closed" hid that guidance believed it was 2.5 m from waypoint 3 when it was 150 m away - the run's largest fault. "`ctrl.q` explained: only the measurement" was too strong: the vehicle did not swing; where the swing in `ctrl.q` comes from is not known.
+- **A test of a cause must first hold on a quiet stretch of the same recording**, else "not comparable" (`ctrl.q` is not the body rate `6dof.q`). Never say "caused by", "explained", or "not the cause" when only one path was tested.
+- `6dof.alpha` jumps 5 to 24 degrees for 0.6 s while nothing else moves: the truth itself can be wrong. The model's soundness is read last but must be checked, silently, first.
+**Ideas with vision, not promised:** two ghosts on the map (where it was, where guidance thought it was); the recording opens by itself when the run ends, with what changed since the last run; "what was not looked at" (signals no check reads) and "the smallest fault that would have been seen" in this very recording, by planting small faults in a copy of it.
+**Not known:** same name, other quantity (body rate or angle rate, height above the sea or the ellipsoid, a command before or after its limiter); which version and parameters really flew.
+
 ## His second answer (2026-12-24, translated) and what follows
 "1. A 3D map. In the report too, 3D and not 2D; there is no reason at all for a 2D map. Every 3D map can be seen from above. 2. A navigation gap depends on the situation, the flight's speed and so on; hard to give an ordered rule. 3. Right, a real flight has none. One compares with the GNSS, or with a more accurate GNSS module that rides as a hitchhiker on the flight. 4. When I finish I arrange a report exactly by what I said. But sometimes the debrief is meant to focus accordingly: were there faults and what caused them. So at the end of the round over all the models I focus on the gaps and try to find cause and effect, to explain unusual phenomena."
 
