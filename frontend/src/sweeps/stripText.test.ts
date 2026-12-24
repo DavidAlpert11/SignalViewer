@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { translate, type TFn } from "../i18n";
-import { onWhat, roundsText, sentenceText, stem } from "./stripText";
-import type { ComputedOn } from "./stripApi";
+import { bestOfNew, noneNew, onWhat, roundsText, sentenceText, stem } from "./stripText";
+import type { Chip, ComputedOn } from "./stripApi";
 
 const t: TFn = (k, v) => translate("en", k, v);
 const plain = (s: string) => s.replace(/[\u2066-\u2069]/g, "");
@@ -24,4 +24,14 @@ describe("the strip's sentence", () => {
       .toBe("Computed on A and B. 600 rows read.");
   });
   it("a table is called without its extension", () => expect(stem("design_A.csv")).toBe("design_A"));
+});
+
+describe("a joined table's best", () => {
+  const t: TFn = (k, v) => translate("en", k, v), chip = (p: Partial<Chip>) => ({ table: "old", runs: 4, best: { values: {}, goal: 15.4 }, ...p }) as Chip;
+  it("is of its new rows; with none, it is said why instead (it was: best of its 0 new rows)", () => {
+    expect([bestOfNew(t, chip({ new: 2 })), noneNew(t, chip({ new: 2 }))]).toEqual(["best of its 2 new rows", ""]);
+    expect([bestOfNew(t, chip({ new: 0, all_ran: true })), noneNew(t, chip({ new: 0, all_ran: true }))]).toEqual(["", "all its rows ran in the rounds too"]);
+    expect(noneNew(t, chip({ new: 0, all_ran: false }))).toBe("none of its rows is in the calculation");
+    expect(noneNew(t, chip({}))).toBe("");
+  });
 });
