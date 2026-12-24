@@ -59,7 +59,8 @@ export async function offerStart(runId: string, files = 1, auto = false, chain =
     // user's own fits it
     if (chain && !(best && r.templates.some((x) => x.id === best.id))) {
       const found = await import("./found");
-      if (found.findIn(run, useApp.getState().runs).some((f) => f.id === "gnc")) { await found.runFind("gnc", run); return; }
+      // a truth and a navigation without the rest of the chain: the same question, on the map first
+      if (found.findIn(run, useApp.getState().runs).some((f) => f.id === "gnc" || f.id === "truthnav")) { await found.runFind("gnc", run); return; }
     }
     if (best) template = { id: best.id, name: best.name, fit: fitOf.get(best.id) ?? 0 };
     // E4: an example opens ready to look at even when no view fits its data (a test bench, any custom

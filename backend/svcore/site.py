@@ -26,9 +26,11 @@ placed by that origin; `"frame": "ned"` when its x / y / z are north / east / do
 
 A 3D model is a body too - an OBJ or STL file from a CAD tool placed by an origin: `"models": [{"name": "Bridge",
 "file": "bridge.obj", "lat": .., "lon": .., "alt": .., "heading": 0, "scale": 1, "up": "z", "color": "#8b949e",
-"look": false}]` (`file` beside the site file or absolute; svcore/mesh.py says how the axes are read). It is checked
+"look": false, "clearance": 5}]` (`file` beside the site file or absolute; svcore/mesh.py says how the axes are read). It is checked
 like a structure - its nearest distance, a point hidden behind it - unless `"look": true`: then it is only drawn (use it
-when the structures already describe the same thing for the checks).
+when the structures already describe the same thing for the checks). `"clearance"` of a model or a structure is the distance
+to keep from that one, instead of the limits'. A model placed by hand on the map and marked as a structure to keep away
+from (app/sites.py) is the same dict, joined to the site by `with_models`.
 
 The same bodies and points are places on every map (`places`: svcore/places.py's dicts - an area with `alt` and
 `top` is drawn as a body). Pure numpy, no app imports."""
@@ -187,6 +189,8 @@ def clean(doc: Any) -> Dict[str, Any]:
             b["base"] = base + h0
         if isinstance(s.get("color"), str):
             b["color"] = s["color"]
+        if (_num(s.get("clearance")) or 0) > 0:
+            b["clearance"] = float(s["clearance"])
         bodies.append(b)
     points: List[Dict[str, Any]] = []
     for k, q in enumerate((doc.get("points") or [])[:MAX_POINTS]):
@@ -240,6 +244,8 @@ def clean(doc: Any) -> Dict[str, Any]:
                               "up": up_, "look": bool(m.get("look"))}
         if isinstance(m.get("color"), str):
             md["color"] = m["color"]
+        if (_num(m.get("clearance")) or 0) > 0:
+            md["clearance"] = float(m["clearance"])
         models.append(md)
     if not bodies and not points and not models:
         raise SiteError("the site file has no \"structures\", no \"models\" and no \"points\"")
@@ -277,6 +283,11 @@ def load(path: str) -> Dict[str, Any]:
     return site
 
 
+def with_models(site: Optional[Dict[str, Any]], models: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """The site with more models in it (`clean`'s own dicts: placed by hand); none: a site of these alone."""
+    return {**(site or clean({"models": [dict(m) for m in models]})), "models": [*((site or {}).get("models") or []), *models], "placed": len(models)}
+
+
 def places(site: Dict[str, Any], key: str = "site") -> List[Dict[str, Any]]:
     """The site as places of a map (svcore/places.py): each body an area with its heights, each point to inspect a
     point. The ids are the same every time, so adding a site twice adds nothing."""
@@ -290,7 +301,8 @@ def places(site: Dict[str, Any], key: str = "site") -> List[Dict[str, Any]]:
     for k, m in enumerate(site.get("models") or []):
         out.append({"id": f"{key}-m{k}"[:40], "name": m["name"], "kind": "point", "lat": m["lat"], "lon": m["lon"], "alt": m["alt"],
                     "color": m.get("color") or COLOR_BODY,
-                    "model": {"file": m["file"], "heading": m["heading"], "scale": m["scale"], "up": m["up"]}})
+                    "model": {"file": m["file"], "heading": m["heading"], "scale": m["scale"], "up": m["up"], **({} if m.get("look") else {"site": True}),
+                              **({"clearance": m["clearance"]} if m.get("clearance") else {})}})
     for k, q in enumerate(site["points"]):
         out.append({"id": f"{key}-p{k}"[:40], "name": q["name"], "kind": "point", "lat": q["lat"], "lon": q["lon"], "alt": q["alt"],
                     "icon": "camera", "color": COLOR_POINT})
@@ -365,7 +377,7 @@ def _prepare(site: Dict[str, Any]) -> Tuple[Tuple[float, float], List[Dict[str, 
             raise SiteError(f"model \"{m['name']}\": {e}") from e
         me, mn = to_local(m["lat"], m["lon"], o)
         enu = mesh.place(v, m["heading"], m["scale"], m["up"]) + np.array([float(me), float(mn), m["alt"]])
-        bodies.append({"name": m["name"], "_mesh": (enu, f)})
+        bodies.append({"name": m["name"], "_mesh": (enu, f), **({"clearance": m["clearance"]} if m.get("clearance") else {})})
     return o, bodies
 
 
@@ -394,7 +406,8 @@ def inspect(site: Dict[str, Any], t, lat, lon, alt, yaw=None, cam_yaw=None, cam_
     sensor's own; shutter: true at the samples a photograph was taken (None: the sensor sees all the time).
 
     -> {"points": [{name, seen, t, range, dur, why}], "seen", "of", "coverage" (%), "tCoverage", "yCoverage",
-        "clearance": {d, t, body} | None, "tClear", "yClear", "bodies": [{name, d, t}], "omni"}"""
+        "clearance": {d, t, body, lim} | None, "tClear", "yClear" (to the nearest body), "mClear" (what is left of the
+        distance to keep, the least of them), "bodies": [{name, d, t, lim}], "omni"}"""
     t, lat, lon, alt = (np.asarray(v, dtype=np.float64) for v in (t, lat, lon, alt))
     ok = np.isfinite(lat) & np.isfinite(lon) & np.isfinite(alt) & np.isfinite(t)
     keep = np.flatnonzero(ok)
@@ -462,17 +475,19 @@ def inspect(site: Dict[str, Any], t, lat, lon, alt, yaw=None, cam_yaw=None, cam_
     # clearance
     out["clearance"], out["bodies"] = None, []
     if bodies and len(t):
-        best = np.full(len(t), np.inf)
-        which = np.zeros(len(t), dtype=np.int64)
-        for k_, b in enumerate(bodies):
+        best, left = np.full(len(t), np.inf), np.full(len(t), np.inf)
+        for b in bodies:
             d = body_distance(b, e, n, alt)
             i = int(np.argmin(d))
-            out["bodies"].append({"name": b["name"], "d": round(float(d[i]), 2), "t": float(t[i])})
-            closer = d < best
-            best[closer], which[closer] = d[closer], k_
-        i = int(np.argmin(best))
-        out["clearance"] = {"d": round(float(best[i]), 2), "t": float(t[i]), "body": bodies[int(which[i])]["name"], "alt": float(alt[i])}
-        out["tClear"], out["yClear"] = t, best
+            lim = float(b.get("clearance", site["limits"]["clearance"]))
+            out["bodies"].append({"name": b["name"], "d": round(float(d[i]), 2), "t": float(t[i]), "lim": lim})
+            best, left = np.minimum(best, d), np.minimum(left, d - lim)
+        # the one said: a body that was touched, else the one with the least left of its distance to keep
+        near = min(out["bodies"], key=lambda q: q["d"])
+        said = near if near["d"] < site["limits"]["collision"] else min(out["bodies"], key=lambda q: q["d"] - q["lim"])
+        i = int(np.searchsorted(t, said["t"]))
+        out["clearance"] = {"d": said["d"], "t": said["t"], "body": said["name"], "lim": said["lim"], "alt": float(alt[min(i, len(alt) - 1)])}
+        out["tClear"], out["yClear"], out["mClear"] = t, best, left
     return out
 
 

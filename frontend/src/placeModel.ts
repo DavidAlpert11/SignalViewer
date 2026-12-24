@@ -1,6 +1,5 @@
 /* 3D models at a place (OBJ / STL / glTF): the model fields with their defaults, the cache of the meshes the backend
-   builds (/api/mesh) and a hook that re-renders a map when one arrives. Shared by the 3D map (draws the
-   triangles) and the 2D map (draws the footprint). Pure helpers first: they are what the tests check. */
+   builds (/api/mesh) and a hook that re-renders the map when one arrives. Pure helpers first: they are what the tests check. */
 import { useSyncExternalStore } from "react";
 import { api, type MeshData } from "./api";
 import { pickPath, useApp, type Place, type PlaceModel } from "./store";
@@ -14,7 +13,7 @@ export const MODEL_EXTS = [".obj", ".stl", ".gltf", ".glb"];
 const defaultUp = (file: string): "y" | "z" => (/\.(gltf|glb)$/i.test(file) ? "y" : "z");
 
 /** The model with every default filled in. */
-export const modelFields = (m: PlaceModel): Required<PlaceModel> => ({ file: m.file, heading: m.heading ?? 0, scale: m.scale ?? 1, up: m.up ?? defaultUp(m.file) });
+export const modelFields = (m: PlaceModel): Required<Omit<PlaceModel, "site" | "clearance">> => ({ file: m.file, heading: m.heading ?? 0, scale: m.scale ?? 1, up: m.up ?? defaultUp(m.file) });
 
 /** The file's name without its folder (either separator) - the place's default name is this without the extension. */
 export const modelFileName = (file: string): string => file.replace(/^.*[\\/]/, "");

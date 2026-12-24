@@ -78,3 +78,36 @@ def test_another_file_opens_as_a_quick_look_and_settings_bring_the_empty_plot_ba
     pg.locator(".set-open-view button", has_text="Empty plot").click()
     pg.wait_for_timeout(1200)
     assert pg.evaluate("fetch('/api/settings').then(r => r.json()).then(r => r.settings['sv3.openView'])") == "empty"
+
+
+def test_what_the_navigation_is_compared_with_is_said_and_can_be_changed(drawn):
+    """Several solutions of one vehicle and no truth: the map opens with the receiver as the reference, the one that drifts is
+    named; a press compares with another - on the map and in the recording's names file - and back."""
+    pg = drawn
+    t = np.arange(0, 200, 0.1)
+    n, e = 15 * t, 300 * np.sin(t / 40)
+    r = np.random.default_rng(5)
+    cols = {"time": t, "baro.alt": 100 + 0 * t, "ctrl.roll_cmd": np.sin(t), "ctrl.roll": np.sin(t - 0.1), "gdn.alt_cmd": 100 + 0 * t, "gdn.alt": 100 + r.normal(0, .1, t.size)}
+    for name, north, east in (("gps", n + r.normal(0, 1.5, t.size), e + r.normal(0, 1.5, t.size)), ("ekf1", n, e), ("ekf2", n + np.where(t > 90, (t - 90) * 0.4, 0), e), ("ins", n + 0.5, e)):
+        cols.update({f"{name}.lat": 32 + north / 111194.9, f"{name}.lon": 35 + east / 94300, f"{name}.alt": 100 + 0 * t})
+    path = os.path.join(pg.env["data"], "three_filters.csv")
+    names = path[:-4] + ".names.json"
+    if os.path.exists(names):
+        os.remove(names)
+    np.savetxt(path, np.column_stack(list(cols.values())), delimiter=",", header=",".join(cols), comments="", fmt="%.8f")
+    open_files(pg, "three_filters.csv", clear=False)
+    bar = pg.locator(".run-answer[data-step=map]")
+    bar.locator(".ra-head", has_text="ekf2").wait_for(timeout=60000)
+    said = re.sub("[\u2066-\u2069]", "", bar.inner_text())
+    assert "from gps" in said and "not the truth: it has an error of its own" in said and "ekf1 up to" in said, said
+    pick = bar.locator(".ra-against")
+    assert pick.input_value() == "gps" and pick.locator("option").all_inner_texts() == ["gps", "ekf1", "ekf2", "ins"]
+    pair = "(() => { const p = s.ws.tabs[0].plots.find(p => p.objects?.length), by = Object.fromEntries(p.objects.map(o => [o.id, o.name])); return [by[p.primaryObject], by[p.relatedObjects?.[0]]]; })()"
+    assert S(pg, pair) == ["gps", "ekf2"]                      # the receiver is on the map, and the gap is measured from it
+    pick.select_option("ekf1")
+    bar.locator(".ra-lead", has_text="as chosen").wait_for(timeout=30000)
+    assert os.path.exists(names) and S(pg, "s.runs.find(r => r.name === 'three_filters.csv').names.reference") == "ekf1"
+    pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); return {pair}[0] === 'ekf1'; }})()", timeout=10000)
+    bar.locator(".ra-against").select_option(label="the usual choice")
+    bar.locator(".ra-lead", has_text="error of its own").wait_for(timeout=30000)
+    assert not os.path.exists(names)

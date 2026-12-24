@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type RunLine } from "../api";
+import { api, type Compared, type RunLine } from "../api";
 import { chainOpts } from "../autoSettings";
 import { useT, type TKey } from "../i18n";
 import { recordingOf } from "../mapObjects";
@@ -48,10 +48,40 @@ export default function RunAnswerBar() {
     <section className="run-answer" aria-label={t("raLabel")} data-step={step}>
       <div className="ra-text">
         <h2 className="ra-head">{a.head}</h2>
-        {a.lead && <p className="ra-lead">{a.lead}</p>}
+        {a.lead && <p className="ra-lead">{a.lead}{step === "map" && got.res.answer && <Against runId={run.id} of={got.res.answer} />}</p>}
       </div>
       {go && <button className="btn primary ra-next" onClick={() => actions.switchTab(go.id)}>{t("raNext", { step: t(`raStep_${a.next}` as TKey) })}</button>}
     </section>
+  );
+}
+
+const fileOf = (p: string) => p.slice(Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1);
+/** What the navigation is compared with, changed here: kept in the recording's names file, so the map, the checks and the
+ *  report compare with the same. Nothing to choose from: no control (the sentence before it says what was done). */
+function Against({ runId, of }: { runId: string; of: Compared }) {
+  const t = useT();
+  const kept = useApp((s) => s.runs.find((r) => r.id === runId)?.names?.reference);
+  const [busy, setBusy] = useState(false);
+  if (!of.said || of.choices.length < 2) return null;
+  const put = async (name: string | null) => {
+    setBusy(true);
+    try {
+      const r = await api.keepReference(runId, name);
+      const runs = await api.listRuns();
+      useApp.setState((s) => { const chainOf = { ...s.chainOf }; delete chainOf[runId]; return { runs, chainOf }; });
+      useApp.getState().toast({ kind: "info", text: name ? t("raAgainstDone", { name, file: fileOf(r.file ?? r.wouldWrite ?? "") }) : t("raAgainstBack") });
+      const { showReference } = await import("../found");
+      await showReference(runId, name);
+    } catch (e) { useApp.getState().toast({ kind: "error", text: (e as Error).message }); }
+    setBusy(false);
+  };
+  return (
+    <select className="ra-against" value={of.ref ?? ""} disabled={busy} aria-label={t("raAgainst")} title={t("raAgainstTip", { file: "names.json" })}
+      onChange={(e) => void put(e.target.value === "\n" ? null : e.target.value)}>
+      {of.ref === null && <option value="" disabled>{t("raAgainstNone")}</option>}
+      {of.choices.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+      {kept && <option value={"\n"}>{t("raAgainstUsual")}</option>}
+    </select>
   );
 }
 
@@ -68,17 +98,19 @@ function LookLine({ runId, version }: { runId: string; version: string }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const [line, setLine] = useState<RunLine | null>(null);
+  const against = useApp((s) => s.runs.find((r) => r.id === runId)?.names?.reference);
+  const site = useApp((s) => s.siteModelsKey);
   useEffect(() => {
     let gone = false;
     api.runLine(runId, lang).then((l) => { if (!gone) setLine(l); }).catch(() => { if (!gone) setLine(null); });
     return () => { gone = true; };
-  }, [runId, version, lang]);
+  }, [runId, version, lang, against, site]);
   if (!line) return null;
   return (
     <section className="run-answer" aria-label={t("raLabel")} data-step="look">
       <div className="ra-text">
         <h2 className="ra-head">{line.head}</h2>
-        <p className="ra-lead" title={line.looked}>{line.brief || line.looked}</p>
+        <p className="ra-lead" title={line.looked}>{line.brief || line.looked}{line.nav && <Against runId={runId} of={line.nav} />}</p>
       </div>
       {line.t0 !== null && <button className="btn primary ra-next" onClick={() => show(line, runId)}>{t("raShow")}</button>}
     </section>

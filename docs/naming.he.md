@@ -26,6 +26,12 @@ Signal Viewer מוצא בהקלטה כמה דברים **לפי שמות הסיג
 הקלטה שנבנתה בשמות מקצה לקצה, עם כל שלבי השרשרת ותקלה שתולה בכל אחד (ולצידה קובץ הפרמטרים של המודל
 `mission_run.model.json`): **עזרה ← דוגמאות ← הנחיה, בקרה וניווט - מקצה לקצה** (`examples/gnc_end_to_end/mission_run.csv`).
 
+**למה משווים את הניווט**, לפי הסדר: האמת; אם אין - המקלט המדויק יותר, לפי השם (`rtk`, `ppk`, `ppp`, `dgps`, `novatel`, `septentrio`), לפי
+הדיוק ששניהם הקליטו (`hacc`, `eph`) או לפי רעש קטן פי שלושה; אם אין - ה־GNSS של הכלי עצמו (`gps`, `gnss`...), ונאמר שהוא לא האמת: ההשהיה
+שלו מנוכה, ונאמר רק פער שמעבר למה שרגיל בין השניים; ואם אין כלום - האפליקציה אומרת שהשגיאה לא נבדקה. השורה מעל המפה והדוח אומרים למה
+הושווה. אפשר לבחור אחר ברשימה שליד השורה, והבחירה נשמרת בקובץ השמות של ההקלטה (`"reference": "gps"`). **כמה פתרונות של כלי אחד**
+(`ekf1` / `ekf2` / `ins`, ‏`nav_a` / `nav_b`, ‏`ekf[0]` / `ekf[1]`) - כל אחד מושווה; בלי ייחוס ועם שלושה ומעלה, נאמר מי מהם התרחק מהאחרים.
+
 <!-- names-guide: written by the app (frontend/src/namingGuide.ts, SV_WRITE_NAMING=1 npx vitest run src/namingGuide.test.ts) - do not edit by hand -->
 ## איך לבנות את הלוג
 
@@ -174,7 +180,7 @@ time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,
 
 - **אמת / סימולציה**: `phys`, `physics`, `6dof`, `sixdof`, `six_dof`, `groundtruth`, `ground_truth`, `gt`, `truth`, `true`, `reference`, `sim`, `model`, `plant`, `dyn`
 - **פתרון ניווט**: `nav`, `navigation`, `ins`, `ekf`, `ahrs`, `est`, `kf`, `filter`, `fusion`
-- **מקלט**: `gps`, `gnss`, `rtk`, `rcv`, `rx`, `pvt`, `ublox`, `novatel`
+- **מקלט**: `gps`, `gnss`, `rtk`, `rcv`, `rx`, `pvt`, `ublox`, `novatel`, `septentrio`, `ppk`, `dgps`
 
 ### יחידות
 

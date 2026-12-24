@@ -1,7 +1,7 @@
 // AU1-AU3: every name rule of the *Found in this file* line, on names alone
 import { describe, expect, it } from "vitest";
 import type { RunInfo } from "./api";
-import { copySets, findIn, platformOf, quaternionGroups, truthNavPairs } from "./found";
+import { copySets, findIn, gncLayers, platformOf, quaternionGroups, truthNavPairs } from "./found";
 import { CLASS_WORDS, detectObjects } from "./objectDetect";
 import { NAMING_HEADER, namingHeader } from "./naming";
 
@@ -142,4 +142,13 @@ it("every truth word is the truth of its navigation solution, on its own platfor
     expect(truthNavPairs(detectObjects(r).candidates).map((p) => [p.truth.prefix, p.nav.prefix]), w).toEqual([[at + w, at + "nav"]]);
     expect(platformOf(at + w), w).toBe(at ? "uav1" : "");
   }
+});
+
+describe("every word of a truth (svcore/object_names.json) is one here too, as in backend/tests/test_reference.py", () => {
+  it.each(CLASS_WORDS.truth.flatMap((w) => [[w, "."], [w, "_"]]))("%s%slat: the navigation is compared with it, the 6-DOF stage is there", (w, sep) => {
+    const r = run([...["lat", "lon", "alt"].map((x) => `${w}${sep}${x}`), "ins.lat", "ins.lon", "ins.alt", "baro.alt", "ctrl.roll_cmd", "ctrl.roll"]);
+    expect(truthNavPairs(detectObjects(r).candidates).map((p) => [p.truth.name, p.nav.name])).toEqual([[w, "ins"]]);
+    expect(gncLayers(r)).toContain("sixdof");
+    expect(ids(r)).toEqual(expect.arrayContaining(["gnc", "truthnav"]));
+  });
 });

@@ -31,6 +31,10 @@ export default function PlaceDialog() {
   const [heading, setHeading] = useState(String(mf.heading));
   const [scale, setScale] = useState(String(mf.scale));
   const [up, setUp] = useState<"z" | "y">(mf.up);
+  // a structure to keep away from: judged as a site file's model. One that comes from a site file is judged by that file
+  const fromFile = !!req.id?.startsWith("site-");
+  const [solid, setSolid] = useState(!!p0.model?.site);
+  const [keep, setKeep] = useState(p0.model?.clearance ? String(p0.model.clearance) : "");
   const [note, setNote] = useState(p0.note ?? "");
   const [where, setWhere] = useState<"session" | "mine">(req.where ?? "session");
   const [at, setAt] = useState<{ lat: number; lon: number } | null>(p0.lat !== undefined && p0.lon !== undefined ? { lat: p0.lat, lon: p0.lon } : null);
@@ -82,7 +86,8 @@ export default function PlaceDialog() {
     const topH = area && top.trim() !== "" && Number.isFinite(Number(top)) ? Number(top) : undefined;    // IN2: a body
     const num = (v: string, d: number) => (v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : d);
     const sc = num(scale, 1);
-    const model = hasModel ? { file: modelFile, heading: num(heading, 0), scale: sc > 0 ? sc : 1, up } : undefined;
+    const model = hasModel ? { file: modelFile, heading: num(heading, 0), scale: sc > 0 ? sc : 1, up,
+      ...(solid ? { site: true, ...(Number(keep) > 0 ? { clearance: Number(keep) } : {}) } : {}) } : undefined;
     const body: Partial<Place> = { model,
        name: name.trim() || t("plDefaultName", { n: allPlaces().length + 1 }), lat: at.lat, lon: at.lon, alt: height, top: topH,
       ...(point ? { icon } : {}), color, note: note.trim() || undefined };
@@ -95,7 +100,7 @@ export default function PlaceDialog() {
       if (req.plotId) useApp.setState({ placesPanel: req.plotId });     // the list shows where it went
       if (req.plotId && !p0.lat) mapFly.get(req.plotId)?.({ lat: at.lat, lon: at.lon, alt: height });   // typed: go there
     }
-    if (model && req.plotId && (!editing || JSON.stringify(model) !== JSON.stringify(p0.model && modelFields(p0.model)))) {
+    if (model && req.plotId && (!editing || JSON.stringify(modelFields(model)) !== JSON.stringify(p0.model && modelFields(p0.model)))) {
       // a model is looked at where it was put (a file that cannot be read was said by the dialog and by the map)
       try { mapFly.get(req.plotId)?.({ lat: at.lat, lon: at.lon, alt: height, range: modelRange(await api.mesh(model, at.lat, at.lon, height)) }); } catch { /* said */ }
     }
@@ -146,6 +151,13 @@ export default function PlaceDialog() {
           {point && !pos.trim() && <p className="hint place-need">{t("plPositionNeed")}</p>}
           {point && <label><span>{t(hasModel ? "plModelAlt" : "plAlt")}</span>
             <input className="place-alt" dir="ltr" inputMode="decimal" value={alt} placeholder={t("plAltHint")} onChange={(e) => { setAlt(e.target.value); setTyped(null); }} /></label>}
+          {hasModel && <>
+            <label className="check place-solid" title={t(fromFile ? "plSolidFile" : "plSolidHint")}>
+              <input type="checkbox" checked={solid} disabled={fromFile} onChange={(e) => setSolid(e.target.checked)} /><span>{t("plSolid")}</span></label>
+            {solid && <label><span>{t("plKeep")}</span>
+              <input className="place-keep" dir="ltr" inputMode="decimal" value={keep} disabled={fromFile} placeholder="3" onChange={(e) => setKeep(e.target.value)} /></label>}
+            <p className="hint">{t(fromFile ? "plSolidFile" : "plSolidHint")}</p>
+          </>}
           {area && <label><span>{t("plBase")}</span>
             <input className="place-base" dir="ltr" inputMode="decimal" value={alt} placeholder={t("plBaseHint")} onChange={(e) => setAlt(e.target.value)} /></label>}
           {area && <label><span>{t("plTop")}</span>

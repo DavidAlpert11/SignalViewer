@@ -22,6 +22,7 @@ import { openExample as openExampleHook } from "./components/Welcome";   // alre
 import { useApp } from "./store";
 import { installErrorReporting } from "./errorReport";
 import { setRunNames } from "./desired";
+import { watchSiteModels } from "./siteModels";
 import { loadPrefs, setPref } from "./prefs";
 import { loadMyPlaces } from "./places";
 import { loadMapPrefs } from "./mapDefaults";
@@ -41,6 +42,7 @@ const maybeShowWhatsNew = (force = false) => import("./whatsNew").then((m) => m.
 installErrorReporting();             // T38: UI errors into the local log
 // REV-S3: the page's pair finder reads each open run's names file, as the server's does
 useApp.subscribe((st, prev) => { if (st.runs !== prev.runs) setRunNames(st.runs); });
+watchSiteModels();
 installClosePrompt();                // W10: ask before closing with unsaved work
 installNarrowFold();                 // REV-S4: a narrow window holds a side panel or the Inspector, not both
 

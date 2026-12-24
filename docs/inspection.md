@@ -127,20 +127,22 @@ from above) and scaled into metres (1 for a file in metres, 0.001 for millimetre
 - **In the app**: a map's menu ▸ *Places…* ▸ **3D model from a file… (OBJ, STL, glTF)** - choose the file, then set the
   origin, the heading, the scale and the up axis in the place's dialog. It says how large the model comes out in metres. In a
   map of a recording in local metres it starts at that recording's origin, and takes metres east, north and up of it. Add as
-  many models as you need, each at its own place. A model placed this way is only drawn: the mission's clearance and
-  collision are judged against the site file's. It is drawn as the mesh on the 3D map and as
-  saved with the session and undone like any place.
+  many models as you need, each at its own place. Tick **A structure to keep away from** (and *Keep at least*, in metres;
+  3 when left empty) and it counts exactly as a model of a site file: the nearest distance of every open recording is judged by the
+  same check, with or without a site file, over the map and in the report. Not ticked, it is only drawn. It is drawn as the mesh on the
+  map, saved with the session and undone like any place.
 - **In a site file**, beside or instead of `structures`:
 
 ```json
 "models": [
   {"name": "Bridge", "file": "bridge.obj", "lat": 32.4, "lon": 34.87, "alt": 10,
-   "heading": 0, "scale": 1, "up": "z", "look": false}
+   "heading": 0, "scale": 1, "up": "z", "look": false, "clearance": 5}
 ]
 ```
 
   `file` is relative to the site file. The mission is then judged against the mesh itself: the nearest distance is to
-  its surface, and a point to inspect is hidden when the mesh stands on the line of sight. `"look": true` only draws
+  its surface, and a point to inspect is hidden when the mesh stands on the line of sight. `"clearance"` (of a
+  model or a structure) is the distance to keep from that one, instead of the limits'. `"look": true` only draws
   the model - for when simple bodies already describe the structure for the checks (the example does this: five
   bodies for the checks, a detailed bridge for the eye; in the app the bodies are then hidden, their eye is in the
   Places panel). A model of up to 400,000 triangles is read; simplify a heavier one in the CAD tool or in MeshLab.

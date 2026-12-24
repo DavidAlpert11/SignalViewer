@@ -441,6 +441,9 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         from app.run_line import line
         for r_ in rids:
             ln = line(p.store, r_, p.lang)
+            if ln.get("nav"):                            # what the navigation came to, and against what - or that it was not checked
+                q = ln["nav"]["said"]
+                p.say(" ".join(x for x in ("%s: " % p.store.get(r_).name if len(rids) > 1 else "", "**%s**" % q["head"] if q["head"] else "", q["lead"], q["against"]) if x))
             if ln.get("why"):
                 p.say("%s**%s.** %s" % ("%s: " % p.store.get(r_).name if len(rids) > 1 else "", ln["why"]["text"][0].upper() + ln["why"]["text"][1:], ln["why"]["said"]))
             elif ln.get("tied"):                         # (the largest single finding is listed below anyway)

@@ -132,7 +132,7 @@ export interface MavStatus {
 }
 export interface RunNames { file: string; pairs: string[][]; notPairs: string[][]; ignore?: string[]; states?: string[]; error?: string;
   /** REV-S3: objects by their signals' names; a found object's class */
-  objects?: NamedObject[]; roles?: Record<string, string> }
+  objects?: NamedObject[]; roles?: Record<string, string>; reference?: string }
 /** REV-S3: GET / PUT / DELETE /api/runs/{id}/names */
 export interface NamesInfo { file: string | null; error: string | null; note: string; pairs: string[][]; notPairs: string[][]; ignore: string[]; states: string[];
   found: { setpoint: string; measured: string; by: "guess" | "names" }[]; canKeep: boolean; own: boolean; wouldWrite: string | null;
@@ -276,18 +276,22 @@ export interface ChainResult {
   plan: { stages: string[]; modelFile?: string | null; modelError?: string | null; truth: string | null };
   mode: string | null; statusWords: Record<string, string>; stageWords: Record<string, string>; kindWords: Record<string, string>;
   /** IN1: the site file beside the recording (svcore/site.py) - its bodies and points as places of a map */
-  site?: { file: string; error: string | null; name: string; places: import("./store/model").Place[] } | null;
+  site?: { file: string | null; placed?: Record<string, unknown>[]; error: string | null; name: string; places: import("./store/model").Place[] } | null;
   answer?: RunAnswer | null;
 }
 /** the angle of each moving part of the model, evenly from t0 to t1; several for one node are applied in this order */
 export interface MovingParts { t0: number; t1: number; parts: { node: string; axis: "x" | "y" | "z"; deg: number[]; signal: string }[] }
 /** `lead`: all of it (the report's); `brief`: without what was looked at, which `looked` says */
-export interface RunLine { head: string; lead: string; brief: string; n: number; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null }
-/** WA-6: what a run came to (backend/svcore/chain_answer.py) - numbers only, the words are runAnswer.ts's */
-export interface RunAnswer {
-  ref: string | null; truth: boolean;
+export interface RunLine { head: string; lead: string; brief: string; n: number; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null;
+  nav?: Compared }
+/** what the navigation is compared with (backend/svcore/reference.py): the truth, a receiver, a person's choice, nothing -
+ *  what else it could be, and the words (backend/app/run_nav.py) */
+export interface Compared { ref: string | null; kind: "truth" | "precise" | "gnss" | "chosen" | "none"; choices: { name: string; cls: string }[];
+  said: { head: string; lead: string; against: string; leads: boolean } | null }
+/** WA-6: what a run came to (backend/svcore/chain_answer.py) - the end's and the waypoint's words are runAnswer.ts's */
+export interface RunAnswer extends Compared {
   end: { d: number; t: number; closing: boolean; rate: number } | null;
-  nav: { name: string; max: number; t: number; usual: number; end: number; seconds: number | null; times: number | null }[];
+  nav: { name: string; max: number; t: number; usual: number; end: number; seconds: number | null; times: number | null; stands: boolean }[];
   gnss: { name: string; m: number; lag: number } | null;
   waypoint: { k: number; d: number; t: number; believed: number | null } | null;
   /** the mode's changes, the first where it began */
@@ -602,6 +606,8 @@ export const api = {
   /** REV-S3: an object kept in the recording's names file (or taken back) */
   keepNamedObject: (id: string, object: Partial<NamedObject> & { name: string }, remove = false) =>
     call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/object`, { object, remove }, "POST"),
+  /** what this recording's navigation is compared with - kept in its names file; null: the usual choice again */
+  keepReference: (id: string, reference: string | null) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/reference`, { reference }, "POST"),
   removeNames: (id: string) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, undefined, "DELETE"),
   runChecksFile: (id: string, lang?: string) => call<ChecksFile>(`/api/runs/${encodeURIComponent(id)}/checks-file${lang ? `?lang=${lang}` : ""}`),   // FI 13: names per language
   spectrogram: (signal: string, x0: number | null, x1: number | null, nfft: number, width: number, height: number, fmax: number | null) =>
@@ -860,6 +866,9 @@ export const api = {
   exportTacviewCsv: (folder: string, title: string, objects: object[], rate = 10) =>
     call<FlightExport & { files: string[] }>("/api/export/tacview_csv", { path: folder, title, objects, rate }),
   /** P7: My places (the app's places.json), import / export, a typed position, the ground at a point */
+  /** the placed 3D models marked as part of the site (siteModels.ts): the checks and the report judge against them */
+  siteModels: (models: { name: string; file: string; lat: number; lon: number; alt?: number; heading: number; scale: number; up: string; color?: string; clearance?: number }[]) =>
+    call<{ models: number }>("/api/site/models", { models }, "PUT"),
   myPlaces: () => call<{ places: import("./store").Place[]; path: string }>("/api/places"),
   putMyPlaces: (places: import("./store").Place[]) => call<{ places: import("./store").Place[] }>("/api/places", { places }, "PUT"),
   /** REV-S2: My conditions - a library in the app's folder, by signal name; a file to give a colleague */

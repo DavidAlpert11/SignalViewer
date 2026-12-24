@@ -208,6 +208,8 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
             obs += ["## " + W["rpHMessages"], "[[messages]]"]
         if scan.get("chain"):
             obs += ["## " + W["rpHChainTable"], W["rpChainGlance"], "[[chain table | recorded]]"]
+        elif scan.get("site"):                           # no chain, yet something to keep away from or to inspect: judged on the way flown
+            obs += ["## " + W["gncStage_mission"], "[[chain mission]]"]
         if scan["pairs"]:
             obs += ["## " + W["rpHTracking"], "[[tracking]]"]
         if two_in_one(scan) or (ref_chosen and len(scan["objects"]) >= 2):

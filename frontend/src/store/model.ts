@@ -339,7 +339,11 @@ export type PlaceIcon = "pin" | "airfield" | "target" | "antenna" | "flag" | "ho
 export const PLACE_ICONS: PlaceIcon[] = ["pin", "airfield", "target", "antenna", "flag", "home", "camera"];
 /** A 3D mesh model (OBJ / STL file on this machine) standing at a point place: the place's lat / lon / alt are the
  *  file's point (0, 0, 0). heading: degrees clockwise seen from above (0); scale: file units to metres (1); up: the file's up axis ("z"). */
-export interface PlaceModel { file: string; heading?: number; scale?: number; up?: "z" | "y" }
+export interface PlaceModel { file: string; heading?: number; scale?: number; up?: "z" | "y";
+  /** a structure to keep away from: every recording's distance from it is judged, as a site file's model (siteModels.ts) */
+  site?: boolean;
+  /** the distance to keep from it, metres (none: 3) */
+  clearance?: number }
 export interface Place {
   id: string; name: string; kind: PlaceKind;
   lat: number; lon: number;          // a point's position; a line's / area's first point; a view's camera

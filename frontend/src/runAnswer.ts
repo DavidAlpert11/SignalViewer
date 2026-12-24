@@ -14,10 +14,12 @@ const iso = (s: string) => `\u2068${s}\u2069`;
 const metres = (v: number, lang: Lang) => fmtNum(v >= 10 ? Math.round(v) : Math.round(v * 10) / 10, lang, 6);
 
 /** Is the largest navigation gap worth its own look first? Against the vehicle's own GNSS error where it is known, else
- *  against what is usual in this run - never a fixed distance (owner: "it depends on the situation, the speed"). */
+ *  against what is usual in this run - never a fixed distance (owner: "it depends on the situation, the speed").
+ *  (backend/app/run_nav.py `leads` is the same rule.) */
 export function navFirst(ch: ChainResult): boolean {
   const n = ch.answer?.nav[0];
-  if (!n) return false;
+  if (!n) return ch.answer?.said?.leads ?? false;        // several solutions and no reference: one left the others
+  if (ch.answer!.kind !== "truth") return n.stands;      // a receiver: beyond what is usual between the two
   return n.times !== null ? n.times > 1.5 : n.max > 5 * Math.max(n.usual, 0.5);
 }
 
@@ -30,14 +32,12 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
     if (!a) return null;
     const head: string[] = [], lead: string[] = [];
     if (a.end) head.push(t(a.end.closing ? "raEndClosing" : "raEndPassed", { d: metres(a.end.d, lang), t: fmtNum(Math.round(a.end.t * 10) / 10, lang, 6) }));
-    const n = a.nav[0];
-    if (n) {
-      head.push(t("raNav", { name: iso(n.name), d: metres(n.max, lang), t: fmtNum(Math.round(n.t), lang, 6) }));
-      const as = [n.seconds !== null ? t("raNavSeconds", { s: fmtNum(Math.round(n.seconds * 10) / 10, lang, 3) }) : "",
-        n.times !== null && a.gnss ? t("raNavTimes", { k: fmtNum(n.times >= 3 ? Math.round(n.times) : Math.round(n.times * 10) / 10, lang, 3), ref: iso(a.gnss.name) }) : ""].filter(Boolean);
+    // the navigation: how far, from WHAT, or that nothing was there to compare it with - the server's words (app/run_nav.py),
+    // the same the report opens with
+    if (a.said) {
+      head.push(a.said.head);
       if (a.why) lead.push(a.why);
-      if (as.length) lead.push(t("raNavIs", { name: iso(n.name), as: as.join(", ") }));
-      if (!a.truth && a.ref) lead.push(t("raRefGnss", { ref: iso(a.ref) }));
+      lead.push(...[a.said.lead, a.said.against].filter(Boolean));
     }
     const w = a.waypoint;
     if (w) lead.unshift(w.believed !== null ? t("raWpBelieved", { k: w.k, d: metres(w.d, lang), b: metres(w.believed, lang) }) : t("raWpMissed", { k: w.k, d: metres(w.d, lang), t: fmtNum(Math.round(w.t), lang, 6) }));

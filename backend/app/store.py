@@ -189,6 +189,7 @@ class Store:
         self.hand: Dict[str, Set[str]] = {}
         # LY4: the order last asked for (ws.recordingOrder) - a joined recording made after it still takes its place
         self.order_wanted: List[str] = []
+        self.site_models: List[Dict[str, Any]] = []     # the 3D models placed on the map as structures to keep away from (app/sites.py)
         self.live = LiveWatcher(self)             # live mode: what was added to the open files (A1)
         self._pending: set = set()                # P4: files of a batch being opened at once (their names)
         # 26.A5: how a numeric signal is read between its samples, by signal NAME (every file), as the
@@ -1401,6 +1402,7 @@ class Store:
                           "ignore": list(n["ignore"]), "states": list(n["states"]),
                           **({"objects": list(n["objects"])} if n.get("objects") else {}),
                           **({"roles": dict(n["roles"])} if n.get("roles") else {}),
+                          **({"reference": n["reference"]} if n.get("reference") else {}),
                           **({"error": n["error"]} if n["error"] else {})}}
 
     def describe_derived(self) -> Optional[dict]:

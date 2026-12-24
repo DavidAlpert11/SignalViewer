@@ -2,10 +2,13 @@
 checks every file gets by itself: its health findings or the automatic ones (reportparts_health.findings) and the
 recording's own flags (svcore/overview.py). Nothing here is about one scenario: the kinds, their order and their words.
 The report's opening and the screen read the same line. A finding, never a verdict; and what was looked at is said."""
+import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from svcore import reportparts as rp
+
+log = logging.getLogger(__name__)
 
 # the stronger first: what a log's own check calls an error, a level lost and regained, no samples, a frozen sensor...
 WEIGHT = {"dip": 55.0, "gap": 50.0, "stuck": 45.0, "spike": 40.0, "saturated": 25.0}
@@ -15,12 +18,12 @@ SOFT = {"noRelation": 10.0, "oscillation": 30.0, "oscillationMore": 5.0, "nonFin
 W: Dict[str, Dict[str, str]] = {
     "en": {"dip": "{sig} went from {l} to {v}{u} for {d} and came back, at {t}", "gap": "No samples for {d}, from {t}", "stuck": "{sig} held {v}{u} for {d}, from {t}",
            "spike": "{sig} jumped to {v}{u} and back, at {t}", "saturated": "{sig} stood at its limit {v}{u} for {d}, from {t}",
-           "in": ", in {p}", "none": "Nothing stands out", "more": "{n} more findings.", "more1": "One more finding.",
+           "in": ", in {p}", "none": "Nothing stands out", "else": "Nothing else stands out", "more": "{n} more findings.", "more1": "One more finding.",
            "looked": "Looked at {k} of {n} signals for gaps, spikes, short drops, frozen values, oscillation and commands not followed.",
            "not": " Not looked for: a slow drift, a wrong unit or scale.", "at": "at {t}", "s": "{t} s", "clock": "{t}", "d": "{d} s", "d1": "1 s"},
     "he": {"dip": "{sig} עבר מ־{l} ל־{v}{u} למשך {d} וחזר, ב{t}", "gap": "אין דגימות במשך {d}, מ{t}", "stuck": "{sig} נשאר על {v}{u} במשך {d}, מ{t}",
            "spike": "{sig} קפץ ל־{v}{u} וחזר, ב{t}", "saturated": "{sig} עמד בגבול שלו, {v}{u}, במשך {d}, מ{t}",
-           "in": ", בזמן {p}", "none": "שום דבר לא בולט", "more": "עוד {n} ממצאים.", "more1": "עוד ממצא אחד.",
+           "in": ", בזמן {p}", "none": "שום דבר לא בולט", "else": "שום דבר אחר לא בולט", "more": "עוד {n} ממצאים.", "more1": "עוד ממצא אחד.",
            "looked": "נבדקו {k} מתוך {n} סיגנלים: פערים, קפיצות, צניחות קצרות, ערכים קפואים, תנודה ופקודות שלא בוצעו.",
            "not": " לא נבדקו: סחיפה איטית, יחידה או קנה מידה שגויים.", "at": "ב{t}", "s": "שנייה {t}", "clock": "־{t}", "d": "{d} שניות", "d1": "שנייה אחת"}}
 CLOCK = (946684800.0, 4102444800.0)
@@ -46,6 +49,34 @@ def _iso(s: str) -> str:
 
 
 def line(store, rid: str, lang: str = "en") -> Dict[str, Any]:
+    """The line of `_found` with the navigation in it, where the recording has one: what it was compared with is always said,
+    and a gap that stands out - or nothing to compare it with, where nothing else stands out - is the first word. `nav`:
+    {ref, kind, choices, against, said} for the page's *Compared with*."""
+    from app import run_nav
+    out = _found(store, rid, lang)
+    try:
+        a = run_nav.navigation(store, rid, lang)
+    except Exception:                                    # the line stands without it
+        log.warning("the navigation of the recording could not be read", exc_info=True)
+        a = None
+    if not a:
+        return out
+    q = a["said"]
+    w = W.get(lang, W["en"])
+    out["nav"] = {k: a[k] for k in ("ref", "kind", "choices")} | {"said": q}
+    if q["head"] and (q["leads"] or not out["n"] and not out.get("tied")):
+        rest = "" if not out["n"] and not out.get("tied") else out["head"] + " "
+        more = out["lead"][:-len(out["looked"])].strip() if out["lead"].endswith(out["looked"]) else ""
+        brief = " ".join(x for x in (q["lead"], q["against"], rest.strip(), more) if x)
+        top = (a.get("nav") or [a.get("together")])[0] if a["nav"] or a.get("together") else a.get("jump")
+        at = top["t"] if top else None
+        return {**out, "head": q["head"], "brief": brief, "lead": brief + " " + (w["else"] + ". " if not rest else "") + out["looked"], "n": out["n"] + int(q["leads"]),
+                "t0": at, "t1": at, "signal": None}
+    said = " ".join(x for x in (q["head"], q["lead"], q["against"]) if x)
+    return {**out, "brief": (out["brief"] + " " + said).strip(), "lead": (out["lead"][:-len(out["looked"])] + said + " " + out["looked"]).strip()}
+
+
+def _found(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     """{head, lead, t0, t1, signal, n (all the findings), looked, signals}: head None never - "nothing stands out" is said
     with what was looked at."""
     from app.reportparts_health import findings, sentence
@@ -65,9 +96,8 @@ def line(store, rid: str, lang: str = "en") -> Dict[str, Any]:
         t0 = h["t"] if h.get("t") is not None else spans[0][0] if spans else None
         size = SOFT[h["code"]] if h["code"] in SOFT else FOUND[h["level"]]
         items.append((size, 0.0, {"found": h, "t0": spans[0][0] if spans else t0, "t1": spans[0][1] if spans else t0, "signal": (h.get("signals") or [None])[0], "t": t0}))
-    from svcore.site import find_site_file
-    path = lr.run.beside or lr.run.file_path
-    if path and not path.startswith("python:") and find_site_file(path):        # INS-L: judged against the site beside it
+    from app.sites import has_site
+    if has_site(store, rid):                             # INS-L: judged against the site beside it, or placed on the map
         from app.reportparts_chain import run_chain
         for e in (run_chain(store, rid, None, lang)["stages"].get("mission") or {}).get("elements") or []:
             if e["status"] in ("error", "limit"):

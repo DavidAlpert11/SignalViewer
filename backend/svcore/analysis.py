@@ -130,7 +130,11 @@ def _mission(signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict) -> Tupl
         raise OpError("A mission signal needs the track's latitude and longitude (and its roles) - make it again from End to end.")
     path = str(params.get("site") or "")
     try:
-        site = st_.load(path)
+        site = st_.load(path) if path else None
+        if params.get("models"):                         # placed by hand on the map (app/sites.py)
+            site = st_.with_models(site, st_.clean({"models": params["models"]})["models"])
+        if site is None:
+            raise st_.SiteError("no site file and no models")
     except (OSError, st_.SiteError) as e:
         raise OpError(f"The site file {path!r} could not be read ({e}) - is it still beside the recording?") from None
     r = chain.mission_from(dict(zip(roles, signals)), site)

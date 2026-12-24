@@ -187,7 +187,7 @@ def test_places_emits_the_model_and_clean_keeps_or_drops_it(tmp_path):
     s = _site_with_model(tmp_path, heading=30, scale=2, up="y")
     pl = site.places(s, "k")[0]
     assert pl["kind"] == "point" and pl["id"] == "k-m0" and pl["alt"] == 10.0
-    assert pl["model"] == {"file": str(tmp_path / "cube.obj"), "heading": 30.0, "scale": 2.0, "up": "y"}
+    assert pl["model"] == {"file": str(tmp_path / "cube.obj"), "heading": 30.0, "scale": 2.0, "up": "y", "site": True}     # judged by its site file
     assert places.clean(pl)["model"] == pl["model"]
     old = places.clean({"name": "x", "kind": "point", "lat": 1, "lon": 2})
     assert "model" not in old
