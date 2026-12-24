@@ -207,3 +207,43 @@ def test_ready_tables_join_at_once_and_the_best_goes_out(pg, tmp_path):
     pg.locator(".tp-boss-how input").check()
     page.locator("details p", has_text="give the smallest").first.wait_for()
     assert "Computed on design_A and design_B." in "".join(c for c in page.locator("body").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+
+
+def test_a_table_alone_with_rounds_and_a_filter_on_them(pg, tmp_path):
+    """G7: no study is open, its rounds are ticked all the same. G6: `round == 3` - only 3 is ticked, a tick changes the condition."""
+    (tmp_path / "with_rounds.csv").write_text("round,run_id,Kp,miss\n" + "".join(f"{k},r{k}{i},{i * 10 + k},{abs(i * 10 + k - 23) + k}\n" for k in (1, 2, 3) for i in range(1, 5)))
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _open_table(pg, tmp_path, "with_rounds.csv")
+    _step(pg, "roles")
+    _optimize(pg, "miss", "min")
+    _step(pg, "results")
+    pg.wait_for_function(f"{COUNTED} === 'r1,r2,r3'")
+    pg.locator(".tp-chip[data-chip=r1] .tp-tick").click()
+    pg.wait_for_function(f"{COUNTED} === 'r2,r3'")
+    pg.locator(".tp-details-btn").click()
+    row = pg.locator(".tp-rounds tr[data-round='2']").inner_text()
+    assert "near the best" not in row and "Merge" not in row, row
+    pg.locator(".topbar button[aria-label='Undo']").click()
+    pg.wait_for_function(f"{COUNTED} === 'r1,r2,r3'")
+    pg.evaluate("window.__svSweeps.ask({ rowFilter: 'round == 3' })")
+    pg.wait_for_function(f"{COUNTED} === 'r3'")
+    pg.locator(".tp-chip[data-chip=r1] .tp-tick").click()
+    pg.wait_for_function(f"{COUNTED} === 'r1,r3'")
+    q = "window.__svSweeps.doc().question.rowFilter"
+    assert pg.evaluate(q) == "round in (1, 3)"
+    pg.locator(".tp-chip[data-chip=r2] .tp-tick").click()
+    pg.wait_for_function(f"{COUNTED} === 'r1,r2,r3'")
+    assert not pg.evaluate(q)
+
+
+def test_a_filter_on_the_rounds_of_the_study_in_hand(pg, tmp_path):
+    folder = tmp_path / "filtered"; folder.mkdir()
+    _study(folder, 3)
+    _open(pg, folder)
+    pg.evaluate("window.__svSweeps.ask({ rowFilter: 'round == 3' })")
+    pg.wait_for_function(f"{COUNTED} === 'r3'")
+    pg.locator(".tp-chip[data-chip=r2] .tp-tick").click()
+    pg.wait_for_function(f"{COUNTED} === 'r2,r3'")
+    assert pg.evaluate("window.__svSweeps.doc().question.rowFilter") == "round in (2, 3)"
+    assert not pg.evaluate("window.__svStudy.state().study.not_counted")          # one thing says it, not two

@@ -83,6 +83,8 @@ export interface Question {
   cells?: CellFix[];
   /** rule L: of several ready tables put together, those not counted (by the name in the source column) */
   sourcesNotCounted?: string[];
+  /** ... and of a table with rounds of its own and no study in hand: the rounds not counted */
+  roundsNotCounted?: number[];
   /** robust to these parameters (S06, optional): the sets within each one's tolerance must hold
    *  too, and the goal is their worst case - for every goal of the study */
   robust?: Record<string, Tolerance>;

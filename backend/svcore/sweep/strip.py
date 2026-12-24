@@ -4,15 +4,16 @@ sentence (`computed_on`, svcore/counted.py). And what is only looked at (`shown`
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import numpy as np
 import pandas as pd
 
 from svcore import counted, ready_tables
 from svcore import study as studies
+from svcore.formula import row_names
 from svcore.sweep.derived import DerivedError
-from svcore.sweep.evaluate import Prepared, QuestionError, _judged_columns, _py, answer, prepare, said_of_tables, source_of
+from svcore.sweep.evaluate import Prepared, QuestionError, _judged_columns, _py, _row_filter, answer, prepare, said_of_tables, source_of
 
 CHIP = "#chip"
 SCENARIOS = 30                               # ... of a compared table told one by one
@@ -244,6 +245,20 @@ def _goal_text(g: Any) -> str:
     return g if isinstance(g, str) else "; ".join(str(x) for x in g.values()) if isinstance(g, dict) else "; ".join(map(str, g)) if isinstance(g, list) else ""
 
 
+def filtered_rounds(p: Prepared, q: Dict) -> Tuple[Set[int], bool]:
+    """G6: (the rounds none of whose results pass *Keep runs where*, whether that condition reads nothing but `round` - then
+    ticking a round is changing it)."""
+    expr = str(q.get("rowFilter") or "").strip()
+    if not expr or p.trail is None:
+        return set(), False
+    only = set(row_names(expr)) == {"round"}
+    raw = p.trail.raw
+    rn = counted.round_numbers(raw)
+    at = rn >= 0 if only else (rn >= 0) & (counted.states(raw) == "done")          # (a run with no result passes no limit on one)
+    cut = ~raw.index.isin(_row_filter(raw, expr).index) if only else (p.trail.why == "where").to_numpy()
+    return {int(k) for k in np.unique(rn[at]) if cut[at & (rn == k)].all()}, only
+
+
 def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Dict[str, Any]], name: str = "",
           details: Optional[Dict[int, Dict[str, Any]]] = None, compared: Optional[Dict[str, Dict[str, Any]]] = None,
           reserved: Optional[Dict[str, List[Dict[str, Any]]]] = None) -> Dict[str, Any]:
@@ -253,6 +268,7 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
     star = star_of(p, a, cnt)
     each = _counts_as(p, a, cnt, each)
     chips: List[Dict[str, Any]] = []
+    by_filter = False
 
     def chip(key: str, head: Dict[str, Any]) -> None:
         e = each.get(key) or {}
@@ -271,10 +287,12 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
                 chips[-1].update((compared or {}).get(r.id) or {})
             elif not why:                     # the rounds ran some of its combinations again: its best is of the others
                 chips[-1]["new"] = int((mine == f"t:{r.id}").sum())
+        away, by_filter = filtered_rounds(p, q)
         for x in on["computed_on"]["per_round"]:
             k = x["round"]
+            why = "left_out" if k in cnt.left_out else "where" if k in away and x["counted"] else ""
             chip(f"r{k}", {"round": k, "runs": x["sent"], **{w: x[w] for w in ("back", "failed", "not_run", "unmatched", "waiting")},
-                           "counted": x["counted"], "can_count": k not in cnt.left_out, **({"why": "left_out"} if k in cnt.left_out else {}),
+                           "counted": x["counted"] and not why, "can_count": not why or why == "where" and by_filter, **({"why": why} if why else {}),
                            **((details or {}).get(k) or {})})
         kind = "study"
     else:
@@ -295,7 +313,7 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
     for i, c in enumerate(chips):                          # 8 at most in sight; an unticked one and the star's always
         c["hidden"] = many > SHOW and i < many - SHOW and c["counted"] and not c["star"]
     return {"kind": kind, "chips": chips if many > 1 else [], "one": chips[0] if many == 1 else None,
-            "many": len(chips) > counted.MANY, "checked": checked(p, q), "all_counted": all(c["counted"] or not c["can_count"] for c in chips), **on, "said": counted.said(on)}
+            "many": len(chips) > counted.MANY, "checked": checked(p, q), "round_filter": by_filter, "all_counted": all(c["counted"] or not c["can_count"] for c in chips), **on, "said": counted.said(on)}
 
 
 def shown(table: pd.DataFrame, q: Dict, p: Prepared, a: Dict, show: Any) -> Tuple[Prepared, np.ndarray, np.ndarray]:

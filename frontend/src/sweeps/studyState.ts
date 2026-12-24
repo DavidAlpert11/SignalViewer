@@ -409,7 +409,7 @@ export function wireQuestion(s: Study): WireQuestion {
     ...(q.cells?.length ? { cells: q.cells } : {}), ...(q.rowFilter?.trim() ? { rowFilter: q.rowFilter.trim() } : {}),
     ...(q.objectives.length >= 2 && q.rankBy === "pareto" ? { rankBy: "pareto" as const } : {}),
     ...(q.options ? { options: q.options } : {}), ...(q.assumed ? { assumed: q.assumed } : {}),
-    ...(counts ? { study: counts } : {}), ...(q.sourcesNotCounted?.length && !counts ? { sources_not_counted: q.sourcesNotCounted } : {}),
+    ...(counts ? { study: counts } : q.roundsNotCounted?.length && !s.studyTable ? { study: { not_counted: q.roundsNotCounted } } : {}), ...(q.sourcesNotCounted?.length && !counts ? { sources_not_counted: q.sourcesNotCounted } : {}),
     ...(q.monteCarlo && Object.values(roles).includes("mc_seed") ? { monteCarlo: q.monteCarlo } : {}) };
 }
 

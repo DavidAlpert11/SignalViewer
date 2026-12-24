@@ -17,6 +17,7 @@ from __future__ import annotations
 import glob
 import os
 import re
+import shutil
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from svcore import placeholders as ph
@@ -330,10 +331,10 @@ def _find(program: Sequence[str], sources: Sequence[str], said: str, folder: str
         score = (bool(p), sum(os.path.isfile(os.path.join(base, f.replace("\\", os.sep) if os.sep == "/" else f)) for f in sources))
         if best is None or score > best[0]:
             best = (score, base, how, p)
-    if best and (best[0][0] or best[2] in ("said", "program")):
+    # a name the system finds by itself (python, matlab; G16: looked for, not taken from how it is written): nothing to ask
+    known = bool(prog) and prog == program[0] and not re.search(r"[\\/]", prog) and shutil.which(prog) is not None
+    if best and (best[0][0] or best[2] in ("said", "program") and not known):
         return {"folder": best[1], "found": best[0][0], "path": best[3], "how": best[2]}
-    # a name the system finds by itself (python, matlab): nothing to ask
-    known = bool(prog) and not re.search(r"[\\/]", prog) and not _RUNS.search(prog)
     return {"folder": "", "found": known, "path": "", "how": "path" if known else ""}
 
 

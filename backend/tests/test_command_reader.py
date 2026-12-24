@@ -139,3 +139,14 @@ def test_one_value_pasted_into_a_names_field(text, one):
     """V2: a person pastes what the program's line has into *Name*."""
     got = cr.one_value(text)
     assert (got and (got["name"], got["file"], got["value"])) == one
+
+
+@pytest.mark.parametrize("line,there,found", [
+    ("Program -o results -per 7", False, False), ("Program -o results -per 7", True, True), ("Program.exe -per 7", True, True),
+    ("python -m sim -per 7", True, True), (r"C:\work> matlab -batch 1", True, True), (r"C:\work> matlab -batch 1", False, False)])
+def test_a_program_named_alone_is_found_only_where_the_system_finds_it(monkeypatch, line, there, found):
+    """G16: a pasted `Program` that is nowhere was "runs from anywhere on this PC"."""
+    monkeypatch.setattr(cr.shutil, "which", lambda p, *a, **k: "/usr/bin/" + p if there else None)
+    r = cr.read(line)
+    assert r["program"]["found"] is found and (r["program"]["how"] == "path") is found
+    assert ("program_folder" in [a["code"] for a in r["ask"]]) is not found

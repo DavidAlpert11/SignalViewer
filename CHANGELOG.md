@@ -56,6 +56,7 @@
 
 ### Fixed
 
+- **Sweeps:** *Run all* runs the number it says. The rounds of a table opened without its study can be ticked in and out, and one left out by *Keep runs where* is not shown as ticked. A pasted program that is not on this PC is said to be missing.
 - **Sweeps: a study whose runs are made outside the app** calls a combination that lacks a scenario missing, on the page and on the command line.
 - **Sweeps: a sentence under ★ could be about another combination** ("over the limit if payload is 120" when ★ holds there). What is said of a combination is its own, by the server.
 - **Sweeps: a recording and a round asked at the same moment** no longer say that another program runs the study, and the study stays held until the last of them has ended.
