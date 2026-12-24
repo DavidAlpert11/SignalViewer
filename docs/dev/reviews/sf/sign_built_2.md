@@ -24,3 +24,11 @@
 | J18 | ai | `-o stat/run1` explained as "stat/round_1"; the files go to stat/run1/round_1 | the real folder | reader |
 | J19 | ai | `study-show --json`: `head` null once there are results (it is in `conclusion.head`); `computed_on` and `warnings`, promised in the skill, are missing | there, as the skill says | CLI |
 | J20 | ai | the first goal after round 1: "The goal changed... chosen by: min" | nothing changed: "goal set" | server |
+**h2 Noam** (4 of 5; "simple, beautiful for the pasted line, Columns and Results. I no longer trust Save"):
+| J21 | h2 | a new study from a template is offered last week's file name and writes over it, four rounds gone, no question | done by the lead: the save dialog of the whole app asks before it replaces, a new study gets a free name, one with rounds that is replaced all the same is kept beside it | done |
+| J22 | h2 | after J21's save: the plan became azimuth 59, 63 (typed 58, 61, 64), *OK* ran nothing, old results shown | with a free name all is right; check that a save over another study never mixes the two | start |
+| J23 | h2 | Data in Hebrew: the colour key's yellow is at 4.472 while yellow lines are 40 (sweeps.css:157 does not flip in RTL) | the key matches the lines in both directions | page |
+| J24 | h2 | after round 4 (6 of 6 back): headline still "2 of 4", the reason gone, black button "Run the 2 again" which will fail again | J15; a round that came back whole after it: the lost ones are of round 3 and said so; the first button is not one that will fail the same way | server |
+| J25 | h2 | the study reopened by its link: Results "no table is open", a button *Show it in Results* | opens it by itself | start |
+| J26 | h2 | "all 10 tried" beside "all 16" on Results | one count, or both named | server / page |
+| J27 | h2 | Hebrew: "עדיין לא ידוע מה התוכנית כותבת" after 8 results (remove); "הסבבים עד 1 נבחרו לפי: min. תיבת הסבב..." -> "המטרה השתנתה; הכול דורג מחדש"; "אף אחד לא נשפט" -> "לא נקבע גבול"; "עוד אין ערכים להריץ" after 50-70 -> "חסרה הקפיצה של azimuth"; "כל ה-2 ב-azimuth 180" -> "שתי הריצות"; "./Program" shown "Program/." in the folder window | those | server / page |
