@@ -78,7 +78,13 @@ def left_out(df: pd.DataFrame, roles: Dict[str, str], guess: Dict[str, str], p, 
     """C4: the inputs the question leaves out though they vary (wind set to *not used*): [{column, values, at}] - `at` is
     what each was in the best set's runs (of: in that set's), so an answer never reads as if it held whatever that column does. `p`, `data`:
     the prepared question and its answer (svcore/sweep/evaluate.py)."""
-    names = [c for c in df.columns if roles.get(c) == "ignore" and guess.get(c) in ("param", "hold")]
+    from svcore.counted import own_columns
+    app = {*own_columns(list(df.columns)), "table", "_source", "_file", df.attrs.get("source")}          # the app's own columns are nobody's inputs (`state`, with a failed run)
+    names = [c for c in df.columns if roles.get(c) == "ignore" and guess.get(c) in ("param", "hold") and c not in app]
+    sent = getattr(getattr(p, "counting", None), "sent", None)
+    if names and sent and "round" in df.columns:          # ... nor what the study's program wrote of itself (`per`, a run's number): no run was given it
+        outside = ~(pd.to_numeric(df["round"], errors="coerce") > 0)
+        names = [c for c in names if c in sent or bool(df.loc[outside, c].notna().any())]
     if not names:
         return []
     rank = np.asarray(data.get("#rank", []), dtype=float)
