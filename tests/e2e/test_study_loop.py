@@ -192,6 +192,7 @@ def test_the_results_folder_emptied_when_asked(pg):
             f.write(text)
     # (table A's file count; the question counts every table's folder)
     before = {n for n in os.listdir(place) if n.endswith(".csv")}
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)            # it goes there by itself first
     _flow(pg, "next")
     pg.locator(".rc-run:enabled").click()
     dlg = pg.locator(".dialog.small", has_text="Empty before round 2?")

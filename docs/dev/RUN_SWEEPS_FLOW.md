@@ -375,3 +375,5 @@ Signed by all eight with these texts (2026-12-23).
 4. *Around ★* means around ★. An action that cannot do what its words say, says so instead of doing something else.
 5. What a column carries (file, unit, limits, values) survives every change of its role.
 6. A page for the boss is one page.
+7. (round 3) A sentence about a combination comes from the server, about that combination. A page never builds one from a count over several.
+8. (round 3) "Holds" is decided by one function; choosing, exporting, the file, the report and the CLI ask it.
