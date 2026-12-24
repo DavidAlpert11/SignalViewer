@@ -181,3 +181,40 @@ def test_the_report_part_speaks_of_scenarios_only_where_there_are(tables, tmp_pa
     a = c.post("/api/sweep/evaluate", json={"id": r["id"], "question": q}).json()
     assert "missed" not in a and [x["column"] for x in a["leftOut"]] == ["wind"] and len(a["leftOut"][0]["at"]) == 1
     assert coverage(r["id"], q)["leftOut"] == a["leftOut"]
+
+
+def test_with_two_goals_the_best_of_a_scenario_is_the_one_shown_when_it_is_asked_alone(tables):
+    """A checker, 2026-12-24: the side card's star at wind 5 was the best of fuel alone (5.89), pressing 5 gave 8.05: one best, one function."""
+    df = sweep.combine([pd.read_csv(f) for f in tables], ["A", "B", "C"], source="_source")
+    objs = [{"column": "fuel", "direction": "min", "weight": 1}, {"column": "settle_time", "direction": "min", "weight": 1}]
+    q = {"roles": roles(df), "goal": objs[0], "objectives": objs, "conditions": [{"column": "overshoot", "op": "<=", "value": 10}]}
+    p = sweep.prepare(df, q)
+    m = missed(p, q, sweep.answer(p, q)["data"]["#holds"] == 1, "_source")
+
+    def alone(table, hold):
+        q2 = {**q, "holdValues": hold}
+        p2 = sweep.prepare(table, q2)
+        d = sweep.answer(p2, q2)["data"]
+        i = int(np.nanargmin(d["#rank"]))
+        return float(d["#goal"][i]), float(d["#obj1"][i])
+    assert len(m["each"]) == 3 and len(m["by_table"]) == 3
+    for x in m["each"]:
+        assert tuple(g["value"] for g in x["best"]["goals"]) == alone(df, {"wind": [x["at"]["wind"]]}), x
+        assert {c: p.df[c].iloc[p.first_row[x["best"]["set"]]] for c in p.params} == x["best"]["params"]
+    for t in m["by_table"]:
+        assert tuple(g["value"] for g in t["best"]["goals"]) == alone(df[df._source == t["table"]], {}), t
+    from svcore.sweep.conclusion import conclusion
+    c = conclusion(p, sweep.answer(p, q), q)
+    for r in c["by_table"]["rows"]:
+        for at, cell in zip(c["by_table"]["values"], r["cells"]):
+            assert cell["best"]["goal"] == alone(df[df._source == r["table"]], {"wind": [at["wind"]]})[0]
+
+
+def test_goals_compared_names_no_one_best_where_there_is_none(tables):
+    from app.main import app
+    web = TestClient(app)
+    t = web.post("/api/sweep/open", json={"path": tables[0]}).json()
+    df = pd.read_csv(tables[0])
+    q = {"roles": roles(df), "goal": {"column": "fuel", "direction": "min"}, "conditions": []}
+    v = web.post("/api/sweep/variants", json={"id": t["id"], "question": q, "variants": [{"goal": q["goal"], "conditions": []}]}).json()["variants"][0]
+    assert v["best"] is None and {x["at"]["wind"]: x["best"]["goal"] for x in v["each"]} == df.groupby("wind").fuel.min().to_dict()

@@ -77,6 +77,8 @@ export const he: typeof en = {
   dvMeet: "{k} מתוך {of} צירופים בתוך הגבולות", dvMeet1: "{k} מתוך {of} צירופים בתוך הגבול",
   rvTickTip: "סימון: כדי לבחור אותו, להריץ אותו שוב או לייצא אותו", rhTenAt: "{n} הטובים ביותר (כולם ב-{h} {v})", rhPageOld: "הדף שנשמר ב-{time} הוא מלפני כן: {what}. כדאי לשמור אותו שוב.", rhPageChanged: "התשובה או הבחירה השתנו מאז", rhPageRecorded: "נוספה הקלטה מאז",
   rvTickIt: "לסמן", rvUntickIt: "להסיר את הסימון", rvExportThem: "לייצא אותם…", rvTicked1: "אחד מסומן", rvTriedMore: ", ועוד {n} לידם", rvChosenMark: "נבחר", rvChooseIt: "לבחור בזה", rvChooseTicked: "מסומן", rvAlongWhich: "לאורך", rvAlongTip: "הקלט שלאורכו התמונה",
+  rvBestEachOf: "הטוב ביותר לכל {h}, {list} יחד", rvNoOneBest: "אין אחד שטוב לכולם",
+  rvTickedWhere: "מסומן ({n}): הוא מחכה ברשימת כל הצירופים, להרצה חוזרת או לייצוא.", rvTickedShow: "להציג את הרשימה",
   rvWho_chosen: "נבחר", rvWho_best: "הטוב ביותר", rvWhoSoFar: "הטוב ביותר עד כה", rvWho_solid: "היציב", rvWho_third: "השלישי", rvWho_second: "השני", rvAssumedAt: "ההנחה", rvByTable: "כל טבלה בכל {h}", rvByTableBest: "הטוב ביותר {v}", rvByTableOf: "{k} מתוך {n} ({p}%)", rvByTableAll: "{n} צירופים",
   bpMind: "כדאי לדעת", bpHowAsk: "עם איך זה נעשה", bpNoChange: "שום דבר שנוסה לא משנה את ההחלטה.",
   // a table of recordings says recordings (RECORDING_WORDS)

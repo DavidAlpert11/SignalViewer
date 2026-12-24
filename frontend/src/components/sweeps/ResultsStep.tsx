@@ -151,7 +151,8 @@ export default function ResultsCenter({ study }: { study: Study }) {
       bestRow >= 0 && { label: t("rvOpenBest", { b: star }), run: () => open(bestRow) }] },
     { title: t("rvFurther"), items: [
       fails > 0 && !partOf(study) && { label: t("rvWhyOthers", { n: fmtInt(fails, lang) }), run: to("why") },
-      q.goals.length > 1 ? { label: t("rvGoals"), run: to("goals") } : q.objectives.length > 1 && { label: t("rvTradeOff"), run: () => showPareto(study) },
+      q.goals.length > 1 && { label: t("rvGoals"), run: to("goals") },
+      q.objectives.length > 1 && { label: t("rvTradeOff"), run: () => showPareto(study) },
       split ? { label: t("rvSplit", { c: q.split! }), run: to("split") } : null,
       !!q.options && { label: t("rvChoices"), run: to("choices") },
       { label: t("rvCharts"), run: () => st.setView({ center: "charts" }) },

@@ -2,7 +2,9 @@
    one place, Report in the top row). It decides what the report's [[sweep]] tells of the process (S08 / S20). */
 import { useT } from "../../i18n";
 import { useSweeps, type Study } from "../../sweeps/state";
-import { journalLine, reportJournal } from "../../sweeps/journal";
+import { fileOf } from "../../sweeps/conclusion";
+import { useStudyPanel } from "../../sweeps/studyStore";
+import { journalLine, reportJournal, whenText } from "../../sweeps/journal";
 import { fmtValue } from "../../sweeps/scales";
 
 /** Folded under *Now shown*: the journal and the iterations, and where they go (File ▾ ▸ Report…, Ctrl+K). */
@@ -14,11 +16,26 @@ export default function JournalFold({ study, open }: { study: Study; open?: bool
       <summary>{t("swJournalFold", { n: shown.length })}</summary>
       <p className="hint">{t("swReportToDocHint")}</p>
       <Journal study={study} />
+      <Rounds study={study} />
       {study.iterations.length > 1 && <div className="sw-hide-box sw-journal sw-iterations">
         <h3>{t("swRepIterations")}</h3>
         <ul>{study.iterations.map((it) => <li key={it.n}>{t("swRepIteration", { n: it.n, label: it.label, holding: it.holding, sets: it.sets, best: it.best === null ? "–" : fmtValue(it.best) })}</li>)}</ul>
       </div>}
     </details>
+  );
+}
+
+/** What ran: the study's rounds, each with its day and its runs - a study that was run has a story also when nothing was changed by hand. */
+function Rounds({ study }: { study: Study }) {
+  const t = useT();
+  useStudyPanel((x) => x.study);
+  const rounds = fileOf(study)?.history ?? [];
+  if (!rounds.length) return null;
+  return (
+    <div className="sw-hide-box sw-journal sw-journal-rounds">
+      <h3>{t("swJournalRounds")}</h3>
+      <ul>{rounds.map((r) => <li key={r.round}>{whenText(r.date)} · {t("swJournalRound", { k: r.round, n: r.proposals.length })}</li>)}</ul>
+    </div>
   );
 }
 
