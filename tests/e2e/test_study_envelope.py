@@ -14,7 +14,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from columns_ui import limit, optimize, part  # noqa: E402
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
-from test_sweeps_flow import _bar_menu  # noqa: E402
+from test_sweeps_flow import _bar_menu, _checked, _tools  # noqa: E402
 from test_sweeps_workspace import _each_run, _command, _next_round, _field, _flow, _folds, _idle, _run_tab, _to_sweeps  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -176,11 +176,12 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     _run_tab(pg, "rounds")
     pg.wait_for_function("document.querySelectorAll('.nr-tabs .lp-rounds tr[data-round]').length === 3")
     _flow(pg, "data")
-    pg.wait_for_selector(".sw-open-whole, .tp-chip", timeout=60000)
+    pg.wait_for_selector(".sw-open-whole, .ck-line", timeout=60000)
     if pg.locator(".sw-open-whole").count():
         pg.locator(".sw-open-whole").click()
+    _checked(pg)                                                                 # the rounds: in the *Looked for* line, opened
     pg.wait_for_function("document.querySelectorAll('.tp-chip').length === 3", timeout=60000)
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-plotbar")
+    _tools(pg)                                                                   # the plot's tools: More
     _idle(pg)
     doc = pg.evaluate("window.__svSweeps.doc()")
     assert doc["path"].replace("\\", "/").endswith("next/collected_T1.csv")

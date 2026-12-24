@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { fmtInt, useT, type TFn, type TKey } from "../../i18n";
 import { useApp, type MenuItem } from "../../store";
-import { sweepApi } from "../../sweeps/api";
+import { emptyColumns, namesShort, sweepApi } from "../../sweeps/api";
 import { bestIndex } from "../../sweeps/best";
 import { said, useConclusion, val, type Conclusion } from "../../sweeps/conclusion";
 import { heldOf, missedText, noScenario, noStar, partOf } from "../../sweeps/coverage";
@@ -62,7 +62,7 @@ export default function DataCenter({ study }: { study: Study }) {
     <button className="btn outline sw-export-menu" data-act="export" title={t("sfExpHint")} onClick={(e) => openUnder(e, exportItems(t, study, tb, lang))}>{t("swExportTable")} ▾</button>
   </>;
   return (
-    <AnswerFrame step="data" above={<Checked study={study} c={c} strip={strip} place="data" />} title={head.title} lead={head.lead} notes={[!ownStudy && !study.recordings && <ReadAs key="r" study={study} />]} acts={acts} more={more}>
+    <AnswerFrame step="data" above={<Checked study={study} c={c} strip={strip} place="data" />} title={head.title} lead={head.lead} notes={[!ownStudy && !study.recordings && <ReadAs key="r" study={study} />, a && tb && study.view.mode === "sets" && <EmptyColumns key="e" tb={tb} />]} acts={acts} more={more}>
       {a ? <Lines study={study} tb={tb} /> : waits || !tb ? <p className="empty-note">{t("swReading")}</p> : (
         <>
           {study.columns.some((x) => x.role === "param" && !study.question.removed.includes(x.name)) && study.evalError && <p className="sw-error">{study.evalError}</p>}
@@ -88,6 +88,15 @@ function headOf(t: TFn, n: (v: number) => string, s: Study, c: Conclusion | null
   const up = x.code === "split_high", v = (k: string) => (typeof x.args[k] === "number" ? val(x.args[k]) : String(x.args[k])), all = x.args.yes === x.args.of;
   const words = { c: `\u2068${v("input")}\u2069`, v: v("value"), yes: v("yes"), of: v("of"), yes2: v("yes2"), of2: v("of2") };
   return { title: t(up ? (all ? "dvAbove" : "dvMostAbove") : all ? "dvBelow" : "dvMostBelow", words), lead: t(up ? "dvReasonAbove" : "dvReasonBelow", words) };
+}
+
+/** The columns with no value in any run, said until they are hidden (with a line per run the table's own row says it). */
+function EmptyColumns({ tb }: { tb: StudyTable }) {
+  const t = useT();
+  const empty = useMemo(() => emptyColumns(tb.opened.columns), [tb.opened.columns]), hidden = useSweeps((s) => !!s.emptyHidden[tb.id]);
+  if (!empty.length || hidden) return null;
+  return <span className="sw-empty-said" title={empty.join(", ")}>{t("swEmptyN", { n: empty.length, list: namesShort(empty) })}{" "}
+    <button className="linklike" onClick={() => useSweeps.getState().setEmptyHidden(tb.id, true)}>{t("swEmptyHide")}</button></span>;
 }
 
 /** How a ready table's columns were read, with the way to put it right. */
