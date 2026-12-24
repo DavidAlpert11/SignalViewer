@@ -1180,7 +1180,7 @@ def _chosen_round(s: studies.Study, strategy: Optional[str] = None, manual: Opti
     if branches.tree(s) is not None:
         return _propose_branches(s, how, manual, k, save, cap)
     if how == "near":
-        r = next_sets.next_runs(s, write=save)
+        r = next_sets.next_runs(s, write=save, held=True)
         if not save and r["runs"]:
             studies.add_round(s, studies.Round(round=k, folder=r["folder"], extra={"strategy": "near", "around": r["around"]}, proposals=[studies.Proposal(
                 run_id=x["run_id"], table=x["table"], values=x["values"], reason=x["reason"], state="pending") for x in r["runs"]]))
@@ -1225,7 +1225,7 @@ def _engine(s: studies.Study, how: str, manual: Optional[Dict[str, Any]], k: int
     names = start_names(s)
     try:
         if how == "near":
-            r = next_sets.next_runs(s, write=False, round_no=k)
+            r = next_sets.next_runs(s, write=False, round_no=k, held=True)
             seen, rows = set(), []
             for run in r.get("runs") or []:
                 row = [run["values"].get(n) for n in names]

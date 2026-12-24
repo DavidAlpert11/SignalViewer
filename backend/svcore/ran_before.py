@@ -1,6 +1,6 @@
 """K7: a run that came back in a round the user took out of the calculation (`not_counted`), chosen again for the next round. The
 engines do not see what is not counted, so they go to the same places: with long runs a night is wasted. Such a run stays
-possible - the round may have been taken out because its program was wrong - and is said and not sent: in the table of the
+possible - the round may have been taken out because its program was wrong - and is said and not sent (near the best goes on to the next places instead, next_sets.next_runs): in the table of the
 round it is unticked (`edited_runs.on`: ticked by the user), and what is sent without the table leaves it out (study-next,
 study-loop, *Run until a stop condition*), unless asked for (`again`, their --again).
 
@@ -25,6 +25,10 @@ def again(on: bool = True) -> Iterator[None]:
         yield
     finally:
         _AGAIN.reset(token)
+
+
+def again_on() -> bool:
+    return _AGAIN.get()
 
 
 def held(p: studies.Proposal) -> bool:
