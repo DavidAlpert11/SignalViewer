@@ -6,7 +6,7 @@ import re
 
 import numpy as np
 
-from app import mapimage, report
+from app import report
 
 
 def _col(a):
@@ -29,15 +29,6 @@ def test_a_time_column_shared_by_signals_is_written_once():
     assert report.shared_times(one)["xs"] == [t]                  # a signal's own level and itself share it too
 
 
-def test_a_map_tile_seen_twice_is_one_picture():
-    sea, land = "data:image/jpeg;base64,AAAA", "data:image/jpeg;base64,BBBB"
-    out = mapimage._shared_pictures({"light": {"1/0/0": sea, "1/0/1": sea, "1/1/0": land}, "dark": {"1/0/0": sea}})
-    assert out["pics"] == [sea, land]
-    assert out["tiles"] == {"light": {"1/0/0": 0, "1/0/1": 0, "1/1/0": 1}, "dark": {"1/0/0": 0}}
-
-
 def test_the_page_reads_both_kinds():
     js = open(report.os.path.join(report.ASSETS, "viewer.js"), encoding="utf-8").read()
     assert "R.xs[o.xr]" in js
-    page = open(report.os.path.join(report.ASSETS, "map.html"), encoding="utf-8").read()
-    assert re.search(r"D\.pics\[src\]", page) and 'typeof src !== "number"' in page

@@ -1,4 +1,4 @@
-/* The offline map pages (2D map and 3D view, 1.26): one toolbar, one relation box - the same in both */
+/* The offline map page (scene3d.html): its toolbar and relation box */
 :root { --bg: #ffffff; --ink: #1f2a36; --muted: #5a6979; --line: #d5dce4; --panel: #f7f9fb; --accent: #945d0b; --amber: #d9912b; --select: #1f2a36; --select-ink: #ffffff; --sky: #dfe9f3; color-scheme: light; }
 :root.dark { --bg: #151b23; --ink: #e6edf3; --muted: #8e9cad; --line: #2d3a4b; --panel: #1c2430; --accent: #f2a93b; --amber: #f2a93b; --select: #e6edf3; --select-ink: #151b23; --sky: #0e141b; color-scheme: dark; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }

@@ -1,19 +1,10 @@
 """
-L11: a map plot's objects drawn by the server - a PNG / SVG (the map's ⋯ menu, PDF / Word / PNG reports)
-and a standalone interactive HTML map (the ⋯ menu, HTML reports). Its own module (not report.py): the
-export route and the three report builders all call it, and report.py is already the plots' module.
-
-What is drawn: the offline basemap (app/basemap.py, no network) - or, when the user has an online layer
-on, that layer's tiles ALREADY in the app's tile cache (never fetched from here; a missing tile falls back to
-the offline one); each object's track in its colour; its marker and name at the cursor time (else its last
-point); a legend, a scale bar, a north arrow and the attribution line (always, for every layer used).
-
-The spec (from the UI's plotSpec): {"mode": "geo", "title", "geo": {"objects": [{"name", "color", "lat",
-"lon", "alt"?}], "base": "offline" | "osm" | ..., "cursor": t | null, "bounds": [s, w, n, e] | null}}.
+What every picture and page of a map outside the app shares (app/scene3d.py draws them, in 3D): the tiles - the offline
+basemap (app/basemap.py, no network) or, when the user has an online layer on, that layer's tiles ALREADY in the app's
+tile cache (never fetched from here; a missing tile falls back to the offline one) - with their credits, the places, the
+trail, the look set in the app, and the page's words.
 """
-import base64
 import io
-import json
 import math
 import os
 from typing import Dict, List, Optional, Tuple
@@ -82,50 +73,6 @@ def page_look(geo: Dict) -> Dict:
             "units": "imperial" if geo.get("units") == "imperial" else "metric"}
 
 
-def _model_rings(p: Dict) -> List[List[List[float]]]:
-    """[lat, lon] rings of a model place's outline, or [] (no model, or a file that is missing / broken: the plain point
-    is drawn - a report must not fail on it)"""
-    m = p.get("model")
-    if not m:
-        return []
-    try:
-        from svcore import mesh
-        v, f = mesh.load_cached(m["file"])
-        rings = mesh.footprint(mesh.place(v, m["heading"], m["scale"], m["up"]), f)
-    except (mesh.MeshError, OSError, ValueError, KeyError):
-        return []
-    kn = math.degrees(1.0 / 6371008.8)
-    ke = kn / max(math.cos(math.radians(p["lat"])), 1e-9)
-    return [[[p["lat"] + n * kn, p["lon"] + e * ke] for e, n in r] for r in rings]
-
-
-def _draw_places(ax, places: List[Dict], scale: float, ink: str, paper: str) -> None:
-    """P7: the places on a flat picture - lines / areas, and points as a marker with the name."""
-    for p in places:
-        col = p.get("color") or "#d29922"
-        if p.get("points"):
-            la = [q[0] for q in p["points"]] + ([p["points"][0][0]] if p["kind"] == "area" else [])
-            lo = [q[1] for q in p["points"]] + ([p["points"][0][1]] if p["kind"] == "area" else [])
-            X, Y = mx(np.asarray(lo)), my(np.asarray(la))
-            if p["kind"] == "area":
-                ax.fill(X, Y, color=col, alpha=0.45 if p.get("top") is not None else 0.2, zorder=1.5, lw=0)   # a body reads as solid
-            ax.plot(X, Y, color=col, lw=1.6 * scale, zorder=1.6)
-            k = len(p["points"]) // 2
-            x0, y0 = float(mx(p["points"][k][1])), float(my(p["points"][k][0]))
-        elif _model_rings(p):                      # a 3D model: its outline seen from above, as strong as a body
-            rings = _model_rings(p)
-            for r in rings:
-                X, Y = mx(np.asarray([q[1] for q in r] + [r[0][1]])), my(np.asarray([q[0] for q in r] + [r[0][0]]))
-                ax.fill(X, Y, color=col, alpha=0.45, zorder=1.5, lw=0)
-                ax.plot(X, Y, color=col, lw=1.6 * scale, zorder=1.6)
-            x0, y0 = float(mx(p["lon"])), float(my(p["lat"]))
-        else:
-            x0, y0 = float(mx(p["lon"])), float(my(p["lat"]))
-            ax.plot([x0], [y0], marker="v", ms=8 * scale, mfc=col, mec=paper, mew=1.2 * scale, zorder=4)
-        ax.annotate(p["name"], (x0, y0), xytext=(6 * scale, 6 * scale), textcoords="offset points", fontsize=7.5 * scale,
-                    color=ink, zorder=4.5, bbox=dict(boxstyle="round,pad=0.15", fc=paper, ec="none", alpha=0.7))
-
-
 def page_trail(geo: Dict) -> Dict:
     """The map's trail as the app's timeline row has it: absent = the whole track, 0 = from the start up to the time,
     seconds = the last ones, -1 = the object alone; `tailGhost` = the rest of the track faint."""
@@ -143,55 +90,6 @@ def trail_slice(t: np.ndarray, at: int, tail: Optional[float]) -> slice:
         return slice(at, at)
     k0 = 0 if tail == 0 else int(np.searchsorted(t, float(t[at]) - tail))
     return slice(min(k0, at), at + 1)
-
-
-def map_data(store, spec: Dict) -> Dict:
-    """The objects' tracks (decimated, finite points only), their markers at the cursor and the bounds."""
-    from svcore.analysis import align_to
-    geo = spec.get("geo") or {}
-    objs: List[Dict] = []
-    for o in geo.get("objects") or []:
-        tl, la = store.signal(o["lat"])
-        _, lo = store.signal(o["lon"])
-        tl = np.asarray(tl, dtype=np.float64)
-        la = np.asarray(la, dtype=np.float64)
-        lo = np.asarray(lo, dtype=np.float64)
-        n = min(len(la), len(lo), len(tl))
-        tl, la, lo = tl[:n], la[:n], lo[:n]
-        al = None
-        if o.get("alt"):
-            ta, aa = store.signal(o["alt"])
-            al = align_to(tl, np.asarray(ta, dtype=np.float64), aa, "linear")
-        ok = np.isfinite(la) & np.isfinite(lo) & (np.abs(la) <= 90) & (np.abs(lo) <= 180)
-        if not ok.any():
-            continue
-        cols = [tl[ok], la[ok], lo[ok]] + ([al[ok]] if al is not None else [])
-        d = _decimate(*cols)
-        objs.append({"name": str(o.get("name") or ""), "color": str(o.get("color") or "#3d8bfd"), "hidden": bool(o.get("hidden")),
-                     "track": o.get("track") if o.get("track") in ("dash", "points") else None,
-                     "aim": o.get("aim") if o.get("aim") in AIM_MARK else None,
-                     "t": d[0], "lat": d[1], "lon": d[2], "alt": d[3] if al is not None else None})
-    if not objs:
-        raise ValueError("The map has no object with a position to draw.")
-    shown = [o for o in objs if not o["hidden"]] or objs      # P6: Fit leaves hidden objects out
-    b = geo.get("bounds")
-    if b and len(b) == 4 and all(isinstance(v, (int, float)) for v in b):
-        s_, w_, n_, e_ = (float(v) for v in b)
-    else:
-        lat_all = np.concatenate([o["lat"] for o in shown])
-        lon_all = np.concatenate([o["lon"] for o in shown])
-        s_, n_, w_, e_ = float(lat_all.min()), float(lat_all.max()), float(lon_all.min()), float(lon_all.max())
-    cur = geo.get("cursor")
-    for o in objs:
-        k = len(o["t"]) - 1 if cur is None else int(np.clip(np.searchsorted(o["t"], float(cur)), 0, len(o["t"]) - 1))
-        o["at"] = k
-    base = str(geo.get("base") or "offline")
-    # IN1: a map of a site (a structure tens of metres across) may ask for a smaller least span than a flight's 200 m
-    span = geo.get("minSpan")
-    return {"minSpan": float(span) if isinstance(span, (int, float)) and 10 <= span <= 200 else 200.0,
-            "title": spec.get("title") or "", "objects": objs, "bounds": (s_, w_, n_, e_), "cursor": cur,
-            "base": base if base in ATTRIB or _mine(base) else "offline", "pair": {"primary": geo.get("primary"), "secondary": geo.get("secondary")},
-            "places": page_places(geo), **page_look(geo), **page_trail(geo)}
 
 
 def _mine(base: str) -> bool:
@@ -259,13 +157,6 @@ def tile_bytes(base: str, dark: bool, z: int, x: int, y: int) -> Tuple[Optional[
     return (got[0] if got else None), "offline"
 
 
-def _zoom_for(bounds, width_px: int, max_zoom: int = basemap.MAX_ZOOM) -> int:
-    s_, w_, n_, e_ = bounds
-    span = max(float(mx(e_) - mx(w_)), float(my(s_) - my(n_)), 1e-9)
-    z = int(math.floor(math.log2(width_px / (span * TILE))))
-    return max(1, min(max_zoom, z))
-
-
 def _padded(bounds, frac=0.08, min_m=200.0):
     """The bounds with a margin, and at least a few hundred metres across (a point is still a map)."""
     s_, w_, n_, e_ = bounds
@@ -289,110 +180,23 @@ def _scale_len(m: float) -> float:
     return k
 
 
-# ---- PNG / SVG ----------------------------------------------------------------------------------
-
-def render(mdata: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0, size=(9.0, 6.0)) -> bytes:
-    """The map as a PNG (or SVG): tiles, tracks, markers at the cursor, legend, scale bar, north arrow, attribution."""
-    from app.report import _pyplot
-    plt = _pyplot()
-    dark = theme == "dark"
-    ink, paper = ("#e6edf3", "#151b23") if dark else ("#1f2a36", "#ffffff")
-    dpi = int(110 * scale)
-    fig = plt.figure(figsize=size, dpi=dpi, facecolor=paper)
-    ax = fig.add_axes((0, 0, 1, 1))
-    ax.set_axis_off()
-    s_, w_, n_, e_ = _padded(mdata["bounds"], min_m=mdata.get("minSpan", 200.0))
-    x0, x1, y0, y1 = float(mx(w_)), float(mx(e_)), float(my(n_)), float(my(s_))
-    # keep the figure's aspect: widen the shorter side
-    W, H = size[0] * dpi, size[1] * dpi
-    if (x1 - x0) / (y1 - y0) < W / H:
-        c = (x0 + x1) / 2; half = (y1 - y0) * W / H / 2; x0, x1 = c - half, c + half
-    else:
-        c = (y0 + y1) / 2; half = (x1 - x0) * H / W / 2; y0, y1 = c - half, c + half
-    z = max(1, min(max_zoom(mdata["base"]),
-                   int(math.floor(math.log2(W / ((x1 - x0) * TILE))))))
-    used = set()
-    n = 2 ** z
-    for tx in range(int(math.floor(x0 * n)), int(math.floor(x1 * n)) + 1):
-        for ty in range(max(0, int(math.floor(y0 * n))), min(n - 1, int(math.floor(y1 * n))) + 1):
-            data, src = tile_bytes(mdata["base"], dark, z, tx % n, ty)
-            if not data:
-                continue
-            used.add(src)
-            ax.imshow(_image(data), extent=(tx / n, (tx + 1) / n, (ty + 1) / n, ty / n), interpolation="bilinear", zorder=0)
-    ax.set_xlim(x0, x1)
-    ax.set_ylim(y1, y0)
-    # tracks, then the markers and names at the cursor
-    for o in mdata["objects"]:
-        if o.get("hidden"):
-            continue                                   # P6: a hidden object is not drawn
-        X, Y = mx(o["lon"]), my(o["lat"])
-        if o.get("aim"):
-            # N10: a point aimed at - each position it held (faint), the one in force at the cursor marked by its kind
-            keep = np.r_[True, (np.diff(X) != 0) | (np.diff(Y) != 0)]
-            ax.plot(X[keep], Y[keep], ls="none", marker="o", ms=5 * scale, mfc="none", mec=o["color"], alpha=0.55, zorder=3, label=o["name"])
-            k = o["at"]
-            ax.plot([X[k]], [Y[k]], ls="none", marker=AIM_MARK[o["aim"]], ms=11 * scale, mfc=paper, mec=o["color"], mew=2 * scale, zorder=5)
-            if mdata.get("names", True):
-                ax.annotate(o["name"], (X[k], Y[k]), xytext=(8 * scale, 5 * scale), textcoords="offset points", fontsize=8 * scale,
-                            color=ink, zorder=6, bbox=dict(boxstyle="round,pad=0.2", fc=paper, ec="none", alpha=0.75))
-            continue
-        tw = mdata.get("trackWidth", 2.5) / 2.5          # P8: the track's width (2.5 px = as before)
-        k = o["at"]
-        tr = trail_slice(o["t"], k, mdata.get("tail"))   # the trail set in the app: only that part, the rest faint if asked
-        if mdata.get("tail") is not None and mdata.get("tailGhost"):
-            ax.plot(X, Y, color=o["color"], lw=1.2 * scale * tw, alpha=0.3, zorder=2, solid_capstyle="round")
-        ax.plot(X[tr], Y[tr], color=paper, lw=3.2 * scale * tw, alpha=0.7, zorder=2, solid_capstyle="round")
-        ax.plot(X[tr], Y[tr], color=o["color"], lw=1.8 * scale * tw, zorder=3, label=o["name"], solid_capstyle="round")
-        ax.plot([X[k]], [Y[k]], marker="o", ms=7 * scale, mfc=o["color"], mec=paper, mew=1.5 * scale, zorder=5)
-        if mdata.get("names", True):                       # P8: Names on the Map
-            ax.annotate(o["name"], (X[k], Y[k]), xytext=(7 * scale, 5 * scale), textcoords="offset points", fontsize=8 * scale,
-                        color=ink, zorder=6, bbox=dict(boxstyle="round,pad=0.2", fc=paper, ec="none", alpha=0.75))
-    _draw_places(ax, mdata.get("places") or [], scale, ink, paper)
-    ax.set_xlim(x0, x1)
-    ax.set_ylim(y1, y0)
-    leg = ax.legend(loc="upper left", fontsize=8 * scale, framealpha=0.85, facecolor=paper, edgecolor="none")
-    for txt in leg.get_texts():
-        txt.set_color(ink)
-    # scale bar (metres at the view's middle latitude), north arrow, attribution
-    lat_mid = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y0 + y1) / 2))))
-    m_per_unit = 40_075_016.686 * math.cos(math.radians(lat_mid))
-    L = _scale_len((x1 - x0) * m_per_unit / 5)
-    bx, by = x0 + (x1 - x0) * 0.04, y0 + (y1 - y0) * 0.93
-    ax.plot([bx, bx + L / m_per_unit], [by, by], color=ink, lw=2.5 * scale, zorder=7)
-    ax.text(bx, by - (y1 - y0) * 0.015, f"{L / 1000:g} km" if L >= 1000 else f"{L:g} m", color=ink, fontsize=8 * scale, zorder=7)
-    nx, ny = x0 + (x1 - x0) * 0.95, y0 + (y1 - y0) * 0.08
-    ax.annotate("N", xy=(nx, ny), xytext=(nx, ny + (y1 - y0) * 0.07), ha="center", color=ink, fontsize=10 * scale, fontweight="bold",
-                arrowprops=dict(arrowstyle="-|>", color=ink, lw=1.5 * scale), zorder=7)
-    att = " · ".join(a for a in (attribution(s) for s in sorted(used or {"offline"})) if a)
-    fig.text(0.995, 0.005, att, ha="right", va="bottom", fontsize=6 * scale, color=ink,
-             bbox=dict(boxstyle="square,pad=0.2", fc=paper, ec="none", alpha=0.75))
-    if mdata.get("title"):
-        fig.text(0.5, 0.985, mdata["title"], ha="center", va="top", fontsize=11 * scale, color=ink, fontweight="bold",
-                 bbox=dict(boxstyle="round,pad=0.3", fc=paper, ec="none", alpha=0.75))
-    buf = io.BytesIO()
-    fig.savefig(buf, format=fmt, facecolor=paper)
-    plt.close(fig)
-    return buf.getvalue()
-
-
 # ---- standalone HTML ----------------------------------------------------------------------------
 
-# The words of the offline map pages - the 2D map and the 3D view share their toolbar and relation box
-# (report_assets/relation.js, mappage.css); the relation's words are the app's (i18n/mapsAnd3d.ts rel*).
+# The words of the offline map page (report_assets/scene3d.html, relation.js, mappage.css); the relation's words are the
+# app's (i18n/mapsAnd3d.ts rel*).
 PAGE_STRINGS = {
     "en": {"camera": "Camera", "camFree": "Free", "camCentre": "On the object",
            "trail": "Trail", "trailAll": "Whole track", "trailNone": "no trail", "trailStart": "from the start",
            "trailHint": "How much of each track is drawn behind its object: left - none, right - from the start; Whole track - all of it, what is still ahead too", "tcaGo": "Go to the closest moment",
            "camFreeHint": "Move the view yourself", "camCentreHint": "The camera stays on the chosen object: drag to turn around it, the wheel nearer or further - all the way to sitting on it",
-           "object": "Object", "zin": "Zoom in", "zout": "Zoom out", "fit": "Fit all tracks", "theme": "Light / dark",
+           "object": "Object", "zin": "Zoom in", "zout": "Zoom out", "fit": "Fit all tracks", "above": "From above", "aboveHint": "The whole track from straight above, north up - again: at an angle", "theme": "Light / dark",
            "relation": "Relation", "relationHint": "Show / hide the relation box (reference and compared object)",
            "legendHint": "Click: hide / show on the map · Alt+click: only this one (again: all)",
            "ref": "Reference", "cmp": "Compared with", "swap": "Swap reference and compared", "hide": "Hide the box",
            "fold": "Fold the box", "unfold": "Unfold the box", "noTime": "— not both at this time —",
            "range": "Range", "horiz": "Horizontal", "dalt": "Δalt", "bearing": "Bearing", "relBearing": "Rel. bearing",
            "closure": "Closure", "tca": "Closest in", "hdgDiff": "Heading Δ", "time": "Time",
-           "help": "Drag: move · wheel: zoom", "help3d": "Drag: turn · right-drag or Shift: move · wheel: zoom", "ex": "Heights",
+           "help3d": "Drag: turn · right-drag or Shift: move · wheel: zoom", "ex": "Heights",
            "noGl": "This browser cannot draw 3D (WebGL is off) - the picture shows the moment the page was made.",
            "coarse": "Only coarse heights here ({grid} grid) – allow the network or add elevation files in Settings for real relief.",
            "flat": "flat here – try ×2 or ×5", "terrain": "terrain: {grid} grid",
@@ -407,20 +211,19 @@ PAGE_STRINGS = {
            # A3: the time's unit and the footer's line in the page's language
            "sec": "s", "none": "none", "gridOf": " (a {w} grid)", "light": "light", "dark": "dark",
            "kinds": {"aircraft": "aircraft", "drone": "drone", "uav": "UAV", "ship": "ship", "vehicle": "vehicle", "missile": "missile"},
-           "embedded": "Embedded: {light} light and {dark} dark map tiles, zoom levels {lz} / {dz} (budget {mb} MB); {n} tracks of at most 3000 points.",
            "embedded3d": "Embedded: three.js r159 (MIT), the ground picture ({tex}), terrain {grid} x {grid}{step}, {n} tracks of at most {pts} points, models: {kinds}."},
     "he": {"camera": "מצלמה", "camFree": "חופשית", "camCentre": "על האובייקט",
            "trail": "שובל", "trailAll": "כל המסלול", "trailNone": "בלי שובל", "trailStart": "מההתחלה",
            "trailHint": "כמה מכל מסלול מצויר מאחורי האובייקט: שמאלה - כלום, ימינה - מההתחלה; כל המסלול - כולו, גם מה שעוד לפניו", "tcaGo": "לעבור לרגע הכי קרוב",
            "camFreeHint": "להזיז את התצוגה בעצמכם", "camCentreHint": "המצלמה נשארת על האובייקט שנבחר: גרירה מסובבת סביבו, הגלגלת מקרבת ומרחיקה - עד ישיבה עליו",
-           "object": "אובייקט", "zin": "התקרבות", "zout": "התרחקות", "fit": "כל המסלולים", "theme": "בהיר / כהה",
+           "object": "אובייקט", "zin": "התקרבות", "zout": "התרחקות", "fit": "כל המסלולים", "above": "מלמעלה", "aboveHint": "כל המסלול ישר מלמעלה, הצפון למעלה - שוב: בזווית", "theme": "בהיר / כהה",
            "relation": "יחס", "relationHint": "הצגה / הסתרה של תיבת היחס (בסיס ומושווה)",
            "legendHint": "לחיצה: הסתרה / הצגה במפה · Alt+לחיצה: רק את זה (שוב: את כולם)",
            "ref": "בסיס", "cmp": "מושווה", "swap": "החלפת הבסיס והמושווה", "hide": "הסתרת התיבה",
            "fold": "קיפול התיבה", "unfold": "פתיחת התיבה", "noTime": "— לא שניהם בזמן הזה —",
            "range": "טווח", "horiz": "אופקי", "dalt": "Δגובה", "bearing": "כיוון", "relBearing": "כיוון יחסי",
            "closure": "קצב התקרבות", "tca": "הכי קרוב בעוד", "hdgDiff": "Δכיוון", "time": "זמן",
-           "help": "גרירה: הזזה · גלגלת: זום", "help3d": "גרירה: סיבוב · גרירה ימנית או Shift: הזזה · גלגלת: זום", "ex": "גבהים",
+           "help3d": "גרירה: סיבוב · גרירה ימנית או Shift: הזזה · גלגלת: זום", "ex": "גבהים",
            "noGl": "הדפדפן הזה לא יכול לצייר תלת-ממד (WebGL כבוי) - התמונה מראה את הרגע שבו הדף נוצר.",
            "coarse": "כאן יש רק גבהים גסים (רשת של {grid}) – אפשר רשת או הוסף קובצי גובה בהגדרות לתבליט אמיתי.",
            "flat": "שטוח כאן – נסה ×2 או ×5", "terrain": "קרקע: רשת של {grid}",
@@ -434,7 +237,6 @@ PAGE_STRINGS = {
            "notHere": "לא בדף הזה: הווידאו ותצוגת תא הטייס - פתחו את הסשן ב-Signal Viewer כדי לראות אותם.",
            "sec": "ש'", "none": "אין", "gridOf": " (רשת של {w})", "light": "בהירה", "dark": "כהה",
            "kinds": {"aircraft": "מטוס", "drone": "רחפן", "uav": "כטב\"ם", "ship": "ספינה", "vehicle": "רכב", "missile": "טיל"},
-           "embedded": "מוטמעים: {light} אריחי מפה בהירים ו-{dark} כהים, רמות זום {lz} / {dz} (תקציב {mb} MB); {n} מסלולים של עד 3000 נקודות.",
            "embedded3d": "מוטמעים: three.js r159 (MIT), תמונת הקרקע ({tex}), קרקע {grid} x {grid}{step}, {n} מסלולים של עד {pts} נקודות, מודלים: {kinds}."},
 }
 
@@ -445,92 +247,6 @@ def page_parts(page: str) -> str:
         with open(os.path.join(os.path.dirname(__file__), "report_assets", n), encoding="utf-8") as f:
             return f.read()
     return page.replace("/*__PAGE_CSS__*/", read("mappage.css")).replace("/*__RELATION__*/", read("relation.js"))
-
-def _tiles_for(mdata: Dict, dark: bool, budget: int) -> Tuple[Dict[str, str], List[int], set]:
-    """The tiles around the tracks' box at as many zoom levels as fit `budget` bytes (coarse first)."""
-    s_, w_, n_, e_ = _padded(mdata["bounds"], frac=0.75, min_m=mdata.get("minSpan", 200.0))        # wide: a frame wider than the tracks shows no blank edge
-    # A4: from one level coarser than the one that shows the whole box at 900 px to one finer - as before for a track
-    # of kilometres (to zoom 14, the offline data's last level; an online layer's cache to 16), and for a 200 m flight
-    # 16-18 instead of 13-14 stretched and blurred
-    base = mdata["base"]
-    fit = _zoom_for((s_, w_, n_, e_), 900, max_zoom(base))
-    z0 = max(1, fit - 1)
-    top = min(max_zoom(base), max(fit + 1, basemap.MAX_ZOOM if base in ("offline", "land") else basemap.MAX_ZOOM + 2))
-    out: Dict[str, str] = {}
-    levels: List[int] = []
-    used = set()
-    total = 0
-    each = 0.0                                              # a tile's size at the last level: a level that cannot fit
-    for z in range(z0, top + 1):                            # the budget is not drawn at all
-        n = 2 ** z
-        xs = range(int(math.floor(float(mx(w_)) * n)), int(math.floor(float(mx(e_)) * n)) + 1)
-        ys = range(max(0, int(math.floor(float(my(n_)) * n))), min(n - 1, int(math.floor(float(my(s_)) * n))) + 1)
-        if len(xs) * len(ys) > 400 or total + each * len(xs) * len(ys) > budget:
-            break
-        got = {}
-        for x in xs:
-            for y in ys:
-                data, src = tile_bytes(mdata["base"], dark, z, x % n, y)
-                if data:
-                    got[f"{z}/{x % n}/{y}"] = (data, src)
-        size = sum(len(d) * 4 // 3 for d, _ in got.values())
-        if not got or total + size > budget:
-            break
-        each = size / len(got)
-        for k, (d, src) in got.items():
-            mime = "image/png" if d[:4] == b"\x89PNG" else "image/jpeg"
-            out[k] = f"data:{mime};base64,{base64.b64encode(d).decode()}"
-            used.add(src)
-        total += size
-        levels.append(z)
-    return out, levels, used
-
-
-def _shared_pictures(tiles: Dict[str, Dict[str, str]]) -> Dict:
-    """REV B6: one picture written once - the sea or an empty field is the same tile under many keys (a lecture's map:
-    366 tiles, 87 different, 258 KB more). `tiles[theme][key]` is then an index into `pics`; map.html reads both."""
-    pics: List[str] = []
-    at: Dict[str, int] = {}
-    out: Dict[str, Dict[str, int]] = {}
-    for th, kv in tiles.items():
-        out[th] = {}
-        for k, uri in kv.items():
-            if uri not in at:
-                at[uri] = len(pics)
-                pics.append(uri)
-            out[th][k] = at[uri]
-    return {"tiles": out, "pics": pics}
-
-
-def build_html(mdata: Dict, theme: str = "light", budget: int = 15 * 1024 * 1024, lang: str = "en") -> str:
-    """A map that opens anywhere with no network: the tiles embedded (a few zoom levels, within `budget`),
-    the decimated tracks, pan / zoom, a time slider moving the markers, hover for name / time / lat / lon /
-    alt, light / dark. Says in a comment and in its footer what was embedded."""
-    light_t, light_lv, used_l = _tiles_for(mdata, False, budget // 2)
-    dark_t, dark_lv, used_d = _tiles_for(mdata, True, budget // 2)
-    objs = [{"name": o["name"], "color": o["color"], "track": o.get("track"), "hidden": bool(o.get("hidden")), "t": np.round(o["t"], 3).tolist(), "lat": np.round(o["lat"], 7).tolist(),
-             "lon": np.round(o["lon"], 7).tolist(), "alt": None if o["alt"] is None else np.round(o["alt"], 2).tolist()} for o in mdata["objects"]]
-    data = {"title": mdata["title"], "objects": objs, "bounds": list(_padded(mdata["bounds"], min_m=mdata.get("minSpan", 200.0))), "cursor": mdata["cursor"],
-            **_shared_pictures({"light": light_t, "dark": dark_t}), "levels": {"light": light_lv, "dark": dark_lv},
-            "attribution": attribution_in(" · ".join(a for a in (attribution(s) for s in sorted((used_l | used_d) or {"offline"})) if a), lang),
-            "dark": theme == "dark",
-            "pair": mdata.get("pair") or {}, "S": {**PAGE_STRINGS["he" if lang == "he" else "en"], "units": mdata.get("units", "metric")},
-            "places": mdata.get("places") or [], "names": mdata.get("names", True), "trackWidth": mdata.get("trackWidth", 2.5),
-            "tail": mdata.get("tail"), "tailGhost": bool(mdata.get("tailGhost"))}
-    note = (f"Embedded: {len(light_t)} light and {len(dark_t)} dark map tiles, zoom levels {light_lv or '-'} / {dark_lv or '-'} "
-            f"(budget {budget // (1024 * 1024)} MB); {len(objs)} tracks of at most 3000 points.")
-    shown = data["S"]["embedded"].format(light=len(light_t), dark=len(dark_t), lz=light_lv or "-", dz=dark_lv or "-",
-                                         mb=budget // (1024 * 1024), n=len(objs))
-    with open(os.path.join(os.path.dirname(__file__), "report_assets", "map.html"), encoding="utf-8") as f:
-        page = f.read()
-    page = page_parts(page)
-    return (page.replace("/*__DATA__*/null", json.dumps(data, separators=(",", ":")).replace("</", "<\\/"))
-                .replace("<!--__NOTE__-->", f"<!-- {note} -->")
-                .replace("__NOTE_TEXT__", _esc(shown))
-                .replace("__TITLE__", _esc(mdata["title"] or "Map"))
-                .replace("__LANG__", "he" if lang == "he" else "en")
-                .replace("__DIR__", "rtl" if lang == "he" else "ltr"))
-
 
 def _esc(s: str) -> str:
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")

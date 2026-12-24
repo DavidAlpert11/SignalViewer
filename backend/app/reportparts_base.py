@@ -1224,11 +1224,11 @@ class Part:
         self.md.append("\u27e6%d\u27e7" % (len(self.items) - 1))
 
     def map(self, title: str, objects: List[dict], caption: str = "", places: Optional[List[dict]] = None, min_span: float = 200.0,
-            three_d: bool = True, scene: Optional[Dict[str, Any]] = None):
+            scene: Optional[Dict[str, Any]] = None):
         """WA-9 (owner, 2026-12-24: "3D in the report too, no reason at all for a 2D map"): every map of a ready part is the
-        3D scene (app/scene3d.py) - live in the page, its picture in PDF / Word. A map of tracks (app/mapimage.py: the picture in PDF / Word, the interactive offline map in the page), on
-        the map layer the app shows (only the tiles it has kept are used; else the offline world map)."""
-        sp: Dict[str, Any] = {"title": title, "caption": caption, "mode": "3d" if three_d else "geo", "signals": [],     # 3d: app/scene3d.py
+        3D scene (app/scene3d.py) - live in the page, its picture in PDF / Word - on the map layer the app shows (only the
+        tiles it has kept are used; else the offline world map)."""
+        sp: Dict[str, Any] = {"title": title, "caption": caption, "mode": "3d", "signals": [],
               "geo": {"objects": objects, "base": self.base or "offline", "cursor": None, "places": list(places or []), "names": True, "trackWidth": 2.5,
                       "minSpan": min_span}}
         if scene:                                        # what the scene opens with: the pair compared, the relief

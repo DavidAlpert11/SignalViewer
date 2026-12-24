@@ -1,5 +1,5 @@
-"""L11: a map plot drawn by the server - PNG with the offline basemap (no network), the standalone HTML map
-(tiles embedded, no outside URL), and maps in HTML / PDF / Word reports. On the fixture ardupilot_lanes.csv."""
+"""L11: a map plot of an older version ("geo") drawn by the server - always the 3D scene: PNG with the offline basemap (no
+network), the standalone page (no outside URL), and maps in HTML / PDF / Word reports. On the fixture ardupilot_lanes.csv."""
 import io
 import os
 import sys

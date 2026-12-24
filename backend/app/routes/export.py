@@ -536,6 +536,8 @@ async def export_image_bytes(req: ImageBytes):
         data = await asyncio.to_thread(reports.build_image, store, req.plot, "png", req.theme, max(1.0, min(4.0, req.scale)))
     except KeyError:
         fail(404, "One of the plot's signals is no longer open.")
+    except ValueError as e:                              # a map whose objects have no position
+        fail(400, str(e))
     return Response(data, media_type="image/png")
 
 

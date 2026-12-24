@@ -13,7 +13,7 @@ use: the cache, a real User-Agent and no bulk downloading keep within their poli
 
 M2 - *Satellite + roads*: Esri's World Imagery with Esri's own transportation reference layer
 (roads and their names, a transparent PNG made to be drawn over that imagery) composed here into one
-tile, so the 2D map, the 3D globe, the exported picture and the offline page all show the same thing.
+tile, so the 3D map, the exported picture and the offline page all show the same thing.
 Terms: both layers are Esri ArcGIS Online basemaps - display in an application with the attribution
 shown is allowed; bulk download / offline packaging is not (Esri's terms of use), so neither may be
 "kept offline" in bulk (M3) - only what was seen stays in the cache.

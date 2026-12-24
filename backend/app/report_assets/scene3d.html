@@ -32,7 +32,7 @@
   <span class="seg" id="cam" role="radiogroup"><span id="camT"></span><button data-cam="free" role="radio"></button><button data-cam="centre" role="radio"></button></span>
   <label><span id="objT"></span><select id="obj"></select></label>
   <button id="disp" aria-pressed="false"></button><button id="errs" aria-pressed="true" hidden></button><button id="evs" aria-pressed="true" hidden></button><button id="arr" aria-pressed="true" hidden></button>
-  <button id="zin">+</button><button id="zout">−</button><button id="fit">⤢</button>
+  <button id="zin">+</button><button id="zout">−</button><button id="fit">⤢</button><button id="above" aria-pressed="false"></button>
   <button id="rel" aria-pressed="true"></button>
   <label><span id="exT"></span><select id="ex"><option value="1">×1</option><option value="2">×2</option><option value="5">×5</option><option value="10">×10</option></select></label><span id="flat" class="hint" hidden></span>
   <button id="theme">◐</button>
@@ -67,7 +67,7 @@ const legend = $("legend");
 const lg = svLegend(legend, D.objects, S, () => need());    // P6: click hides / shows, Alt+click: only this one
 $("ex").value = String(D.ex || 1);
 const idxAt = (o, t) => { let lo = 0, hi = o.t.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (o.t[m] <= t) lo = m; else hi = m - 1; } return lo; };
-// the relation box and the toolbar: the same as the 2D map's page
+// the relation box and the toolbar
 const robjs = D.objects.map((o) => ({ name: o.name, color: o.color, t: o.t, E: o.e, N: o.n, U: o.u, yaw: o.yaw }));
 let need = () => {};
 const rel = svRelation($("wrap"), robjs, S, D.pair, () => need(), (t) => svSeek(slider, t, () => draw()));
@@ -83,6 +83,7 @@ if (D.relief) { const f = document.querySelector(".svrel-fold"); if (f) f.click(
 const startMode = followIdx < 0 || D.camera === "free" ? "free" : "centre";
 const cam = svToolbar(S, D.objects, { mode: startMode, obj: followIdx >= 0 ? followIdx : rel.pair.p }, (st, user) => onCam(st, user));
 $("help").textContent = S.help3d;
+$("above").textContent = S.above; $("above").title = S.aboveHint;
 let state = () => ({ t: Number(slider.value), gl: false, objects: [] });
 window.__scene = { get t() { return Number(slider.value); }, get state() { return state(); } };   // for tests
 window.__page = { places: () => (D.places || []).map((p) => p.name), hidden: () => lg.list(), trail: () => trail.sec, cam: () => cam.st, rel: () => rel.el ? { shown: rel.shown(), pair: rel.pair, value: rel.value } : null };
@@ -92,7 +93,7 @@ let draw = () => { tval.textContent = Number(slider.value).toFixed(2) + " " + S.
 if (!webgl()) {
   // no WebGL (remote desktop, a virtual machine, a blocked driver): the picture made with the page
   const img = $("fallback"); img.src = D.fallback; img.hidden = false; $("nogl").textContent = S.noGl; $("nogl").hidden = false;
-  for (const id of ["cam", "zin", "zout", "fit", "help", "adi"]) $(id).hidden = true;
+  for (const id of ["cam", "zin", "zout", "fit", "above", "help", "adi"]) $(id).hidden = true;
   $("trail").parentElement.hidden = true;
   $("obj").parentElement.hidden = true; $("ex").parentElement.hidden = true;
 } else (function () {
@@ -383,7 +384,8 @@ if (!webgl()) {
        again when it gets one, unless the reader moved the camera meanwhile */
     const W = canvas.clientWidth, H = canvas.clientHeight, asp = W && H ? W / H : 1.6, half = Math.tan(camera.fov * Math.PI / 360);
     const ext = Math.max(s.x, s.z, s.y) / 2, r = ext / (half * Math.min(1, asp)) * 1.2;
-    if (RL) {                                            // from the track's own side: it fills the frame, its height is seen
+    if (above) glideTo({ x: c.x, y: c.y, z: c.z, r: Math.max(POLE < 30 ? 5 : 200, Math.max(s.x / asp, s.z) / 2 / half * 1.2 + s.y / 2), th: 0, ph: 0.001 }, fitted ? 1200 : 0);     // north up
+    else if (RL) {                                            // from the track's own side: it fills the frame, its height is seen
       const [se, sn] = RL.side; let wide = 0, deep = 0;
       for (const ob of objs) { const P = ob.line.attributes.position; for (let i = 0; i < P.count; i += 2) { const x = P.getX(i) - c.x, z = P.getZ(i) - c.z; wide = Math.max(wide, Math.abs(x * sn + z * se)); deep = Math.max(deep, Math.abs(x * se - z * sn)); } }
       const near = Math.max(wide / (half * asp), (s.y / 2 + deep * 0.4) / half) * 1.2 + deep * 0.9;
@@ -391,7 +393,7 @@ if (!webgl()) {
     } else glideTo({ x: c.x, y: c.y, z: c.z, r: Math.max(POLE < 30 ? 5 : 200, r), th: -0.7, ph: 0.95 }, fitted ? 1200 : 0);
     fitted = true; fitAsp = W && H ? asp : 0;
   }
-  let fitted = false, fitAsp = 0, autoFit = true;
+  let fitted = false, fitAsp = 0, autoFit = true, above = !!D.above;      // above: Fit looks straight down, until the reader turns the view
   onCam = (st, user) => {
     if (user) autoFit = false;
     followOff.set(0, 0, 0);
@@ -587,6 +589,8 @@ if (!webgl()) {
     if (dispOn) adi(objs[cam.st.obj]);
     mini();
     svHash.write(slider.value, cam.st);
+    if (!glide && sph.ph > 0.05) above = false;
+    $("above").setAttribute("aria-pressed", String(above));
   }
   /* RP 6: over the scene - the log's events on the tracks (modes, warnings, errors; the app's colours), each point
      aimed at with its mark, the points it held numbered (faint, the one in force bright) and its line from the
@@ -764,9 +768,10 @@ if (!webgl()) {
    
     layers: { coloured: objs.filter((ob) => ob.mat.uniforms.useV.value > 0).map((ob) => ob.o.name), key: $("ckey").hidden ? "" : $("ckey").textContent,
       events: nEv, arrows: objs.reduce((a, ob) => a + ob.arrows.filter((x) => x && x.mesh.visible).length, 0),
-      aims: [...labels.querySelectorAll(".aimn")].map((d) => d.textContent), profile: !profCv.hidden }, t: Number(slider.value), gl: true, trail: trail.sec, cam: cam.st.mode, camDist: sph.r, objects: objs.map((ob) => ({ name: ob.o.name, x: ob.at.x, up: ob.at.y / ex, north: -ob.at.z, t: ob.at.t })) });
+      aims: [...labels.querySelectorAll(".aimn")].map((d) => d.textContent), profile: !profCv.hidden }, t: Number(slider.value), gl: true, trail: trail.sec, cam: cam.st.mode, camDist: sph.r, camPitch: sph.ph, camTurn: sph.th, objects: objs.map((ob) => ({ name: ob.o.name, x: ob.at.x, up: ob.at.y / ex, north: -ob.at.z, t: ob.at.t })) });
   $("ex").addEventListener("change", () => { ex = Number($("ex").value) || 1; setGround(); setFar(); setTracks(); need(); });
   $("fit").onclick = () => { cam.free(); fit(); };
+  $("above").onclick = () => { above = !(above && sph.ph < 0.05 && cam.st.mode === "free"); autoFit = false; cam.free(); fit(); };
   addEventListener("resize", need);
   fit(); update();
   if (follows()) sph.r = 1500;
@@ -796,8 +801,8 @@ if (!webgl()) {
 $("theme").onclick = () => { dark = !dark; document.documentElement.classList.toggle("dark", dark); draw(); };
 slider.addEventListener("input", () => draw());
 document.documentElement.classList.toggle("dark", dark);
-// a replay page or a live report (the HTML report with one time) drives the time from outside - the same
-// message as the 2D map's page; its own time row is hidden there (one time control per page)
+// a replay page or a live report (the HTML report with one time) drives the time from outside;
+// its own time row is hidden there (one time control per page)
 addEventListener("message", (e) => {
   const m = e.data;
   if (!m || m.sv !== "replay") return;

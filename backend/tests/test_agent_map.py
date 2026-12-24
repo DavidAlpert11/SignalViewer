@@ -48,6 +48,9 @@ def test_an_object_by_its_signals_on_the_map_with_places(drive, tmp_path, capsys
     png = tmp_path / "map.png"
     assert main(["map", str(drive), "--object", "Truck=p_a,p_b", "--cursor", "30", "--out", str(png)]) == 0
     assert png.read_bytes()[:4] == b"\x89PNG"
+    assert "three.js" in page                                 # the map is the 3D scene, asked for or not
+    assert main(["map", str(drive), "--object", "Truck=p_a,p_b", "--3d", "--above", "--out", str(png)]) == 0      # an older script's flag; from above
+    assert png.read_bytes()[:4] == b"\x89PNG"
     kml = tmp_path / "map.kml"
     assert main(["map", str(drive), "--object", "Truck=p_a,p_b,height", "--out", str(kml)]) == 0
     assert "<kml" in kml.read_text(encoding="utf-8") and "Truck" in kml.read_text(encoding="utf-8")

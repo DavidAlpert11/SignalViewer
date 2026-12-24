@@ -135,28 +135,47 @@ def test_python_and_cli(tmp_path):
     assert base64.b64encode(out.read_bytes()[:4]) == base64.b64encode(b"\x89PNG")
 
 
-def test_both_pages_share_the_toolbar_and_the_relation_box(rid):
-    """1.26: the 2D map's page and the 3D view's page have the same toolbar (camera Free / Centre / Close, the
-    object, + − ⤢, Relation, theme) and the same relation box, started on the app's pair; tracks keep their look."""
-    from app import mapimage
+def test_the_page_has_the_apps_toolbar_and_relation_box(rid):
+    """1.26: the page's toolbar (camera Free / On the object, the object, + - fit, From above, Relation, theme) and the
+    relation box, started on the app's pair; tracks keep their look. English and Hebrew words."""
     sp = spec3d(rid)
     sp["geo"]["objects"][1]["track"] = "points"
     sp["scene"]["objects"][1]["track"] = "points"
     sp["geo"].update(primary="GPS[0]", secondary="POS")
     sp["scene"].update(primary="GPS[0]", secondary="POS")
-    p3 = scene3d.build_html(scene3d.scene_data(store, sp), "light", "en")
-    p2 = mapimage.build_html(mapimage.map_data(store, {**sp, "mode": "geo"}), "light", lang="he")
-    for page in (p2, p3):
-        for ident in ('id="cam"', 'data-cam="centre"', 'id="obj"', 'id="zin"', 'id="zout"', 'id="fit"', 'id="rel"', 'id="theme"'):
+    sd = scene3d.scene_data(store, sp)
+    pages = {lang: scene3d.build_html(sd, "light", lang, fallback_png=b"x") for lang in ("en", "he")}
+    for page in pages.values():
+        for ident in ('id="cam"', 'data-cam="centre"', 'id="obj"', 'id="zin"', 'id="zout"', 'id="fit"', 'id="above"', 'id="rel"', 'id="theme"'):
             assert ident in page, ident
         assert "function svRelation" in page and ".svrel" in page and "/*__" not in page
         assert page.count("data-cam=") == 2                                          # the app's two cameras
-    d3 = json.loads(re.search(r"const D = (\{.*?\});\n", p3, re.S).group(1))
-    d2 = json.loads(re.search(r"const D = (\{.*?\});\n", p2, re.S).group(1))
-    assert d3["pair"] == d2["pair"] == {"primary": "GPS[0]", "secondary": "POS"}
-    assert [o["track"] for o in d3["objects"]] == [o["track"] for o in d2["objects"]] == [None, "points"]
-    assert d2["S"]["camCentre"] == "על האובייקט" and d3["S"]["camCentre"] == "On the object"     # the app's words (g3CamObject)
+        d = json.loads(re.search(r"const D = (\{.*?\});\n", page, re.S).group(1))
+        assert d["pair"] == {"primary": "GPS[0]", "secondary": "POS"}
+        assert [o["track"] for o in d["objects"]] == [None, "points"]
+    assert '"camCentre":"On the object"' in pages["en"] and json.dumps("מלמעלה") in pages["he"]
 
+
+def test_a_map_saved_flat_by_an_older_version_is_the_scene_from_above(rid):
+    """A report / session of 1.62 names the map "geo", some with no scene of their own: the same 3D scene, opened from above;
+    a map of today opens at an angle, and either picture can be asked for."""
+    old = {**spec3d(rid), "mode": "geo"}
+    old.pop("scene")
+    assert scene3d.scene_data(store, old)["above"] is True
+    assert scene3d.scene_data(store, spec3d(rid))["above"] is False
+    out = report.plot_data(store, old, for_html=True)
+    assert out["mode"] == "3d" and out["geo_png"] and '"above":true' in out["geo_html"]
+    assert report.build_image(store, old, "png", "light")[:4] == b"\x89PNG"
+
+
+def test_the_ground_of_a_picture_follows_the_track(rid):
+    """The track fills the picture whatever its size; from above the ground is as wide as the page."""
+    sd = scene3d.scene_data(store, spec3d(rid))
+    e = np.concatenate([o["e"] for o in sd["objects"]])
+    e0, e1, n0, n1 = scene3d._frame(sd)
+    assert e0 < e.min() and e1 > e.max() and (e1 - e0) < 2 * max(np.ptp(e), 100)
+    a = scene3d._frame(sd, 1.5)
+    assert (a[1] - a[0]) / (a[3] - a[2]) == pytest.approx(1.5)
 
 def test_sun_where_it_was():
     """P9: NOAA's low-precision sun - two known values (within 0.5°) and the fixed mid-morning sun."""

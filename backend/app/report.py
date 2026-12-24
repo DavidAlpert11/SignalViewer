@@ -102,6 +102,8 @@ def y_label(signals: List[Dict]) -> str:
     return ""
 
 
+# the map is one thing, drawn in 3D (app/scene3d.py): "geo" is what plots and reports of older versions call it
+MAP_MODES = ("3d", "geo")
 # FINB: why a frequency response is missing from its plot (the app's ancFrfShort / ancFrfNoOverlap)
 FRF_WORDS = {"en": {"short": "Too few samples together for a frequency response - widen the span.",
                     "nooverlap": "The two signals do not overlap in time in this span."},
@@ -113,9 +115,7 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
     """Resolve a plot spec from the UI into display data + full-resolution statistics. `full` (CP1, the page for
     Confluence): a long line keeps every sample as its finest level (the zoom levels draw it until zoomed in)."""
     mode = spec.get("mode") or "time"
-    if mode == "geo":                                             # L11: a map's objects, drawn by app/mapimage.py
-        return _geo_data(store, spec, for_html)
-    if mode == "3d":                                              # 1.26: the map seen in 3D, drawn by app/scene3d.py
+    if mode in MAP_MODES:                                         # the map, drawn by app/scene3d.py
         return _scene_data(store, spec, for_html)
     rng = spec.get("range")
     out: dict = {"title": spec.get("title") or "", "caption": spec.get("caption") or "", "mode": mode,
@@ -238,21 +238,6 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
     return out
 
 
-def _geo_data(store, spec: Dict, for_html: bool) -> Dict:
-    """L11: a map plot in a report - the static map (PDF / Word / PNG) and, for the HTML report, the map's own
-    interactive page (offline, tiles embedded within a smaller budget than a saved map: a report has many)."""
-    from app import mapimage
-    out: dict = {"title": spec.get("title") or "", "caption": spec.get("caption") or "", "mode": "geo", "signals": []}
-    try:
-        md = mapimage.map_data(store, spec)
-    except ValueError:
-        return out                                                # nothing to draw: left out like an empty plot
-    out["geo_png"] = base64.b64encode(mapimage.render(md, "png", spec.get("theme") or "light", 1.6)).decode()
-    if for_html:
-        out["geo_html"] = mapimage.build_html(md, spec.get("theme") or "light", budget=4 * 1024 * 1024, lang=spec.get("lang") or "en")
-    return out
-
-
 def _scene_data(store, spec: Dict, for_html: bool) -> Dict:
     """1.26: a 3D view in a report - its picture (PDF / Word / PNG; also the live page's fallback without WebGL)
     and, for the HTML report, its live offline page (three.js) in a frame that follows the page's time."""
@@ -262,18 +247,11 @@ def _scene_data(store, spec: Dict, for_html: bool) -> Dict:
         sd = scene3d.scene_data(store, spec)
     except ValueError:
         return out
-    png = _map_picture(store, spec, sd, "png", spec.get("theme") or "light", 1.6)
+    png = scene3d.render(sd, "png", spec.get("theme") or "light", 1.6)
     out["geo_png"] = base64.b64encode(png).decode()
     if for_html:
         out["geo_html"] = scene3d.build_html(sd, spec.get("theme") or "light", spec.get("lang") or "en", fallback_png=png)
     return out
-
-
-def _map_picture(store, spec: Dict, sd: Optional[Dict], fmt: str, theme: str, scale: float) -> bytes:
-    """P4: the Map's static picture - the 3D scene (app/scene3d.py). (Its From above camera, drawn as the flat
-    map, is gone: the Map's camera is Free or On the object since 2026-11-16.)"""
-    from app import scene3d
-    return scene3d.render(sd if sd is not None else scene3d.scene_data(store, spec), fmt, theme, scale)
 
 
 def _step_data(store, spec: Dict, out: Dict, for_html: bool) -> Dict:
@@ -1308,11 +1286,8 @@ def figure_bytes(fig, fmt: str) -> bytes:
 
 def build_plot_html(store, spec: Dict, theme: str = "light", lang: str = "en") -> str:
     """One plot as an interactive page (zoom, the lines on and off, values under the pointer) - the
-    report's page with just this plot. L11: a map is the map's own offline page (tiles embedded, 15 MB)."""
-    if spec.get("mode") == "geo":
-        from app import mapimage
-        return mapimage.build_html(mapimage.map_data(store, spec), theme, lang=lang)
-    if spec.get("mode") == "3d":                                  # 1.26: the 3D view's live page (three.js, offline)
+    report's page with just this plot. A map is its own live 3D page."""
+    if spec.get("mode") in MAP_MODES:                             # 1.26: the map's live page (three.js, offline)
         from app import scene3d
         return scene3d.build_html(scene3d.scene_data(store, spec), theme, lang)
     return build_html(store, {"title": spec.get("title") or "", "lang": lang, "theme": theme, "notes": spec.get("notes") or [],
@@ -1322,11 +1297,9 @@ def build_plot_html(store, spec: Dict, theme: str = "light", lang: str = "en") -
 def build_image(store, spec: Dict, fmt: str, theme: str, scale: float = 1.0) -> bytes:
     """A plot as PNG or SVG; `scale` 2 (or more) gives a PNG with that many times the pixels - for a
     report or a slide (the lines drawn from more points too)."""
-    if spec.get("mode") == "geo":                                 # L11: the map, drawn by app/mapimage.py
-        from app import mapimage
-        return mapimage.render(mapimage.map_data(store, spec), fmt, theme, scale)
-    if spec.get("mode") == "3d":
-        return _map_picture(store, spec, None, fmt, theme, scale)
+    if spec.get("mode") in MAP_MODES:
+        from app import scene3d
+        return scene3d.render(scene3d.scene_data(store, spec), fmt, theme, scale)
     p = plot_data(store, spec, for_html=False, points=int(4000 * max(1.0, scale)))
     fig = render_figure(p, theme, size=(8, 6) if p.get("mode") in ("xyz", "contour") else (10, 4), dpi=int(200 * scale) if fmt == "png" else 100)
     if p["title"]:
