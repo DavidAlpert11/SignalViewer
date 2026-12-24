@@ -55,6 +55,7 @@ export const he: typeof en = {
   dvPlot: "הגרף", dvPerRun: "קו לכל ריצה", dvTools: "עמודות, צבע, זום…", dvGroups: "קבוצות…", dvTable: "+ טבלה…", dvRest: "השאר", dvKept: "נשארו {n} מתוך {of}",
   rdFromOne: "{what} - מתוך {study}", rdFromMany: "{n} הקלטות מתוך {study}", rdBackToStudy: "חזרה למחקר", rdTheStudy: "המחקר",
   dvShowAll: "להציג הכול", dvHideTools: "להסתיר את כלי הגרף", dvHideGroups: "להסתיר את הקבוצות",
+  bpLeftOutAt: "{c} לא נלקח בחשבון; ✓ נמדד ב-{c} {v}.",
   bpBy: "[השם שלך]", bpChose: "בחרנו {set}", bpNotYet: "עוד אין המלצה", bpNotYetWhy: "עוד לא נבחר צירוף. הטוב ביותר עד כה: {set}.", bpNotYetNone: "עוד אין צירוף שבתוך הגבולות.",
   bpAllowed: "מותר: {list}.", bpWorstOf: "ב-{col} הגרוע מבין {among}", bpOver: "על פני {list}", bpWith: "עם {list}", bpTrust: "למה אפשר לסמוך על זה", bpChange: "מה ישנה את ההחלטה", bpNext: "מה הלאה",
   bpBack: "כל {n} הריצות חזרו.", bpBackSome: "חזרו {n} מתוך {of} ריצות.", bpNothingChanges: "שום דבר שנוסה לא משנה אותה.", bpUntested: "אף הנחה לא נוסתה בערך אחר.", bpIf: "אם {c} יהיה {v}, {goal} יהיה {then}: מעל הגבול.", bpThen: "אז {set} בתוך הגבולות ({v})", bpName: "השם שלך",
@@ -76,7 +77,7 @@ export const he: typeof en = {
   dvMeet: "{k} מתוך {of} צירופים בתוך הגבולות", dvMeet1: "{k} מתוך {of} צירופים בתוך הגבול",
   rvTickTip: "סימון: כדי לבחור אותו, להריץ אותו שוב או לייצא אותו", rhTenAt: "{n} הטובים ביותר (כולם ב-{h} {v})", rhPageOld: "הדף שנשמר ב-{time} הוא מלפני כן: {what}. כדאי לשמור אותו שוב.", rhPageChanged: "התשובה או הבחירה השתנו מאז", rhPageRecorded: "נוספה הקלטה מאז",
   rvTickIt: "לסמן", rvUntickIt: "להסיר את הסימון", rvExportThem: "לייצא אותם…", rvTicked1: "אחד מסומן", rvTriedMore: ", ועוד {n} לידם", rvChosenMark: "נבחר", rvChooseIt: "לבחור בזה", rvChooseTicked: "מסומן", rvAlongWhich: "לאורך", rvAlongTip: "הקלט שלאורכו התמונה",
-  rvWho_chosen: "נבחר", rvWho_best: "הטוב ביותר", rvWho_solid: "היציב", rvWho_third: "השלישי", rvWho_second: "השני", rvAssumedAt: "ההנחה", rvByTable: "כל טבלה בכל {h}", rvByTableBest: "הטוב ביותר {v}", rvByTableOf: "{k} מתוך {n} ({p}%)", rvByTableAll: "{n} צירופים",
+  rvWho_chosen: "נבחר", rvWho_best: "הטוב ביותר", rvWhoSoFar: "הטוב ביותר עד כה", rvWho_solid: "היציב", rvWho_third: "השלישי", rvWho_second: "השני", rvAssumedAt: "ההנחה", rvByTable: "כל טבלה בכל {h}", rvByTableBest: "הטוב ביותר {v}", rvByTableOf: "{k} מתוך {n} ({p}%)", rvByTableAll: "{n} צירופים",
   bpMind: "כדאי לדעת", bpHowAsk: "עם איך זה נעשה", bpNoChange: "שום דבר שנוסה לא משנה את ההחלטה.",
   // a table of recordings says recordings (RECORDING_WORDS)
   rcAllIn: "{n} הקלטות",

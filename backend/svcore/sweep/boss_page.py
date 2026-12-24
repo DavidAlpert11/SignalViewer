@@ -16,10 +16,11 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from svcore.sweep.boss_picture import HE, Shown, number, picture, plain
+from svcore.sweep.boss_picture import HE, Shown, number, open_star, picture, plain
 
 W, H = 788, 300                               # the picture, in the page's px
 FIRST = 10
+LINES = 3                                     # what a card says at most; the rest is under how it was done
 MONTHS = {"en": "January February March April May June July August September October November December".split(),
           "he": "ינואר פברואר מרץ אפריל מאי יוני יולי אוגוסט ספטמבר אוקטובר נובמבר דצמבר".split()}
 _ONE = {"en": {"runs": "run", "combinations": "combination", "rows": "row"}, "he": {"ריצות": "ריצה אחת", "צירופים": "צירוף אחד", "שורות": "שורה אחת"}}
@@ -46,8 +47,8 @@ def own(v: Any) -> str:
 
 
 def set_said(v: Dict[str, Any]) -> str:
-    """azimuth 60, distance 1750"""
-    return ltr(", ".join(f"{k} {own(x)}" for k, x in v.items()))
+    """azimuth 60, distance 1750 - a name and its value never on two lines"""
+    return ltr(", ".join(f"{k}\u00a0{own(x)}" for k, x in v.items()))
 
 
 class Words:
@@ -62,6 +63,8 @@ class Words:
                     s = re.sub(r"\{%s\} ([\u05d0-\u05ea]+)" % k, lambda m: _ONE["he"].get(m[1], m[0]), s)
                 else:
                     s = re.sub(r"(\{%s\} (?:[a-z]+ )?)(runs|combinations|rows)\b" % k, lambda m: m[1] + _ONE["en"][m[2]], s)
+        if self.lang == "he":                              # a name and its value: one island, never "13 miss"
+            s = re.sub(r"\{(goal|column|input|c|col)\} \{(then|value|v|at)\}", lambda m: f"{chr(0x2067) if HE.search(str(v.get(m[1], ''))) else chr(0x2066)}{{{m[1]}}}\u00a0{{{m[2]}}}\u2069", s)
         return re.sub(r"\{(\w+)\}", lambda m: str(v[m[1]]) if m[1] in v else m[0], s)
 
     def n(self, v: int) -> str:
@@ -94,7 +97,7 @@ class Words:
             if isinstance(v, list):
                 return iso(", ".join(x if isinstance(x, str) else self.said(x) if "code" in x else f"{x['input']} = {own(x['value'])}" if "input" in x else f"{stem(x['table'])} {x['n']}" for x in v))
             if k == "set" and isinstance(v, str):
-                return ltr(v)
+                return ltr(re.sub(r" (?:= )?(?=[^\s,=]+(?:,|$))", "\u00a0", v))
             if isinstance(v, (int, float)) and not isinstance(v, bool):
                 return own(v) if k in INPUT else show(float(v), digits) if digits and k in GOALS else number(v)
             return iso(stem(v) if k == "table" else re.sub(r"\.(csv|tsv|txt|xlsx?|parquet|mat|json|h5)(?= |,|$)", "", str(v), flags=re.I) if k == "list" else v)
@@ -132,18 +135,19 @@ class Page:
     mine: str = ""
     number: Optional[Tuple[str, str, str, Optional[bool]]] = None       # the value, what it is, what is allowed, whether it holds
     limits: List[Tuple[str, bool]] = field(default_factory=list)        # (a sentence, near)
-    sections: List[Tuple[str, str, bool]] = field(default_factory=list)  # (title, text, warn)
+    why: str = ""                                                       # why not the best, a paragraph of its own
+    sections: List[Tuple[str, List[str], bool]] = field(default_factory=list)  # (title, at most LINES short lines, warn)
     each: Optional[Grid] = None
     small: Optional[Small] = None
     over: str = ""
     shown: Optional[Shown] = None
     caption: str = ""
-    how: Optional[Tuple[str, str, List[str], Optional[Grid]]] = None     # (heading, the question, sentences, the first ones)
+    how: Optional[Tuple[str, str, List[str], Optional[Grid]]] = None     # (heading, the question, sentences - what the cards left out first -, the first ones)
 
     @property
     def name(self) -> str:
         """The title as a file's name begins."""
-        return re.sub(r"[\\/:*?\"<>|]+", " ", _BIDI.sub("", self.title)).strip()
+        return re.sub(r"[\\/:*?\"<>|]+", " ", _BIDI.sub("", self.title)).replace("\u00a0", " ").strip()
 
     def svg(self) -> str:
         return self.shown.draw(W, H) if self.shown else ""
@@ -151,7 +155,7 @@ class Page:
     def html(self) -> str:
         e, d = _html.escape, "rtl" if self.lang == "he" else "ltr"
         out = [f'<!doctype html><html lang="{self.lang}" dir="{d}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
-               f"<title>{e(_BIDI.sub('', self.title))}</title><style>{CSS}</style></head><body><main>",
+               f"<title>{e(_BIDI.sub('', self.title)).replace(chr(160), ' ')}</title><style>{CSS}</style></head><body><main>",
                f'<p class="by">{e(self.by)}</p><h1{"" if self.decided else " class=" + chr(34) + "not" + chr(34)}>{e(self.title)}</h1>']
         if self.lead:
             out.append(f'<p class="lead">{"<br>".join(map(e, self.lead.splitlines()))}</p>')
@@ -162,11 +166,13 @@ class Page:
             out.append(f'<div class="num"><b class="{"ok" if ok is True else "bad" if ok is False else ""}"><bdi>{e(v)}</bdi></b><span>{e(what)}{"<br>" + e(allowed) if allowed else ""}</span></div>')
         if self.limits:
             out.append('<ul class="lim">' + "".join(f'<li{" class=" + chr(34) + "near" + chr(34) if near else ""}>{e(x)}</li>' for x, near in self.limits) + "</ul>")
+        if self.why:
+            out.append(f'<p class="why">{e(self.why)}</p>')
         if self.each:
             out.append(_grid(self.each))
         if self.sections:
             out.append(f'<div class="three" style="grid-template-columns:repeat({len(self.sections)},1fr)">'
-                       + "".join(f'<section{" class=" + chr(34) + "warn" + chr(34) if warn else ""}><h2>{e(t)}</h2><p>{e(x)}</p></section>' for t, x, warn in self.sections) + "</div>")
+                       + "".join(f'<section{" class=" + chr(34) + "warn" + chr(34) if warn else ""}><h2>{e(t)}</h2>{"".join(f"<p>{e(y)}</p>" for y in x)}</section>' for t, x, warn in self.sections) + "</div>")
         if self.small:
             s = self.small
             note = lambda x: f"<small>{e(x)}</small>" if x else ""                                       # noqa: E731
@@ -190,8 +196,8 @@ class Page:
         out = [f"# {self.title}", self.by.replace(" · ", "\u200f · \u200f") if HE.search(self.title) else self.by, self.lead.replace("\n", "\n\n"), self.mine]
         if self.number:
             out.append(" ".join(x for x in (f"**{self.number[0]}**", self.number[1], self.number[2]) if x))
-        out += [" ".join(f"**{x}**" if near else x for x, near in self.limits), md(self.each) if self.each else ""]
-        out += [f"**{t}.** {x}" for t, x, _ in self.sections]            # (a paragraph each: side by side in a table they came out tiny)
+        out += [" ".join(f"**{x}**" if near else x for x, near in self.limits), self.why, md(self.each) if self.each else ""]
+        out += [f"**{t}.** {' '.join(x)}" for t, x, _ in self.sections]            # (a paragraph each: side by side in a table they came out tiny)
         if self.small:
             s = self.small
             out += [f"**{s.title}**", md(Grid([s.corner, *(f"{x} ({y})" if y else x for x, y in s.head)],
@@ -218,7 +224,7 @@ h1{font-size:24px;line-height:1.25;font-weight:600;color:#0f1822;margin:10px 0 0
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:20px}.three section{border-top:2px solid #c3ccd6;padding-top:10px}.three .warn{border-color:#855d00}.three p{margin:4px 0}
 figure{margin:22px 0 0;direction:ltr}figure svg{display:block;width:100%;height:auto}figcaption{color:#5a6979;margin-top:4px}
 details{margin-top:14px}summary{cursor:pointer;color:#0f1822}details p{margin:6px 0}
-.lim{margin:0 0 6px;padding:0;list-style:none}.lim .near{color:#855d00;font-weight:600}
+.why{margin:0 0 6px}.lim{margin:0 0 6px;padding:0;list-style:none}.lim .near{color:#855d00;font-weight:600}
 .small{margin-top:18px}.small table{width:auto;margin:4px 0 0}.small td,.small th{padding-inline-end:36px}.small tbody th{color:#0f1822;font-weight:400}.small small{color:#5a6979;margin-inline-start:6px;white-space:nowrap}.small .bad{color:#a3271f;font-weight:600}
 table{border-collapse:collapse;margin:10px 0;width:100%}th,td{text-align:start;padding:5px 10px 5px 0;border-bottom:1px solid #dde3ea}th{color:#5a6979;font-weight:500}td{font-variant-numeric:tabular-nums}
 @media(max-width:700px){main{padding:20px}.three{grid-template-columns:1fr}}@page{size:A4;margin:12mm 14mm}@media print{html{background:#fff}body{font-size:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}main{border:0;padding:0;width:auto;min-height:0}h1{font-size:21px}.num{margin:12px 0}.num b{font-size:40px}.three{margin-top:12px;gap:20px}figure{margin-top:14px;break-inside:avoid}figure svg{max-height:80mm}.small{margin-top:12px}tr{break-inside:avoid}}"""
@@ -236,7 +242,7 @@ def _judged_on(t: Words, c: Dict[str, Any], goal: str) -> str:
     on = c.get("judged_on") or {"scenarios": [], "assumed": [], "judge": "worst"}
     many = [x for x in on["scenarios"] if x["n"] > 1]
     one = many[0] if len(many) == 1 and on["judge"] == "worst" and many[0]["values"] and many[0]["n"] <= 5 else None
-    fixed = ", ".join([*(f"{x['column']} {own(x['values'][0])}" for x in on["scenarios"] if x["n"] == 1 and x["values"]), *(f"{x['column']} {own(x['value'])}" for x in on["assumed"] if x["value"] is not None)])
+    fixed = ", ".join([*(ltr(f"{x['column']} {own(x['values'][0])}") for x in on["scenarios"] if x["n"] == 1 and x["values"]), *(ltr(f"{x['column']} {own(x['value'])}") for x in on["assumed"] if x["value"] is not None)])
     over = ", ".join(f"{x['column']} ({x['n']})" for x in many)
     how = t("bpWorstOf", col=iso(one["column"]), among=t.among(one["values"])) if one else \
         f"{_judge(t, c)} {t('bpOver', list=iso(over))}" if many else ""
@@ -255,12 +261,27 @@ def _label(c: Dict[str, Any]) -> str:
     return f"{c['column']} ∈ {{{', '.join(map(str, c['in']))}}}" if c.get("in") is not None else f"{c['column']} {c['op']} {c['value']}"
 
 
-def _tried(t: Words, c: Dict[str, Any]) -> str:
+def my_conclusion(study: Any) -> str:
+    """K6: what the user wrote under the decision: one text of the study, for the page, the report and the command line."""
+    v = (getattr(study, "extra", None) or {}).get("my_conclusion")
+    return v if isinstance(v, str) else ""
+
+
+def _stands(t: Words, x: Optional[Dict[str, Any]], c: Dict[str, Any]) -> str:
+    """How it stands in one short line: "Solid: 6 of 6 beside it meet the limit." The whole sentence is under how it was done."""
+    s = (x or {}).get("said")
+    if not s or s["code"] != "solid":
+        return t.said(s)
+    b = x["beside"] if x else {}
+    return f"{t.said(s).split(':')[0]}: {t.said({'code': 'h_beside', 'args': {'hold': b['hold'], 'run': b['run'], 'lim': s['args'].get('lim', 'many')}})}."
+
+
+def _tried(t: Words, c: Dict[str, Any], more: bool = True) -> str:
     x = c.get("tried") or {}
     if not x.get("of"):
         return ""
     text = t("rvAllTried", n=t.n(x["n"])) if x["of"] == x["n"] else t("rvTried", n=t.n(x["n"]), of=t.n(x["of"]))
-    text += t("rvTriedMore", n=t.n(x["more"])) if x.get("more") else ""
+    text += t("rvTriedMore", n=t.n(x["more"])) if x.get("more") and more else ""
     return text[:1].upper() + text[1:] + "."
 
 
@@ -294,9 +315,25 @@ def _who(t: Words, c: Dict[str, Any], goal: str) -> Optional[Small]:
     if not x:
         return None
     best, mine = (c.get("best") or {}).get("set"), ((c.get("chosen") or {}).get("now") or {}).get("set")
+    star = "○" if open_star(c) else "★"                           # (the mark of the head: what is missing may still change it)
     return Small(t("rvTitleAssume", goal=goal, c=x["column"]), x["column"], [(own(v), t("rvAssumedAt") if v == x["assumed"] else "") for v in x["values"]],
-                 [(f"{('★✓' if mine == best else '✓') if r['who'] == 'chosen' else '★' if r['star'] else r['n']} {t('rvWho_' + r['who'])}: {set_said(r['values'])}",
+                 [(f"{(star + '✓' if mine == best else '✓') if r['who'] == 'chosen' else star if r['star'] else r['n']} {t('rvWhoSoFar' if r['star'] and star == '○' and r['who'] == 'best' else 'rvWho_' + r['who'])}: {set_said(r['values'])}",
                    [(number(q["goal"]), "", q["holds"]) if q["run"] and q["goal"] is not None else ("–", "", None) for q in r["cells"]]) for r in x["rows"]])
+
+
+def _left_out(t: Words, p: Any, a: Dict[str, Any], q: Dict[str, Any], src: Optional[str], chosen: Optional[int]) -> List[str]:
+    """K1: an input that varies and is "not used": the page says it was not taken into account, and at what the one it is about
+    was measured - as Results do (coverage.ts leftOutText)."""
+    from svcore.sweep import describe
+    from svcore.sweep.shape import left_out
+    raw = p.trail.raw if p.trail is not None else p.df
+    roles = {k: v for k, v in (q.get("roles") or {}).items() if v == "ignore" and k != src and k in raw.columns}
+    if not roles:
+        return []
+    guess = {x["name"]: x["role"] for x in describe(raw[list(roles)])}
+    code = "swLeftOutAt" if chosen is None else "bpLeftOutAt"
+    return [t(code, c=iso(x["column"]), v=ltr(", ".join(own(v) for v in x["at"]))) if x["at"] else t("swLeftOut", c=iso(x["column"]))
+            for x in left_out(raw, roles, guess, p, a["data"], chosen)]
 
 
 def _tables(t: Words, c: Dict[str, Any]) -> Optional[Small]:
@@ -336,14 +373,15 @@ def computed_said(t: Words, on: Dict[str, Any], many: bool) -> str:
     return " ".join(out)
 
 
-def _how(t: Words, p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], on: Dict[str, Any], part: bool, src: Optional[str], limits: str, found: Any) -> Tuple[str, str, List[str], Optional[Grid]]:
+def _how(t: Words, p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], on: Dict[str, Any], part: bool, src: Optional[str], limits: str, found: Any,
+         rest: Sequence[str]) -> Tuple[str, str, List[str], Optional[Grid]]:
     from svcore import counted
     from svcore.sweep import best_sets
     objs, goal = q.get("objectives") or [], q.get("goal") or {}
     names = iso(" + ".join(x for x in p.params if x != src))
     ask = t("tpBossAskHold", names=names) if not goal.get("column") else t("tpBossAskBest", names=names, goal=iso(", ".join(o["column"] for o in objs))) if len(objs) > 1 else \
         t("tpBossAsk" if goal.get("direction") == "min" else "tpBossAskMax", names=names, goal=iso(goal["column"]))
-    text = [computed_said(t, on, len(on["rounds"]) + len(on["not_counted"]) > counted.MANY)]
+    text = [*([" ".join(rest)] if rest else []), computed_said(t, on, len(on["rounds"]) + len(on["not_counted"]) > counted.MANY)]
     for n in p.params:
         if n != src:
             u = [own(v) for v in sorted({x for x in np.asarray(a["data"][n], dtype=object).tolist() if x is not None and x == x}, key=lambda v: (isinstance(v, str), v))]
@@ -384,9 +422,9 @@ def called(study: Any, file: str, p: Any, q: Dict[str, Any]) -> str:
 
 
 def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words: Dict[str, str], lang: str = "en", study: Any = None, table: Any = None,
-         title: str = "", name: str = "", mine: str = "", how: bool = False, when: Optional[datetime.datetime] = None) -> Page:
+         title: str = "", name: str = "", mine: Optional[str] = None, how: bool = False, when: Optional[datetime.datetime] = None) -> Page:
     """The page of an answer (prepare + answer) and its conclusion. title: what this is called (the study's name, the table's);
-    name: who sends it; mine: *my conclusion*, as it was written; how: with how it was done."""
+    name: who sends it; mine: *my conclusion*, as it was written (None: the study's own, K6); how: with how it was done."""
     from svcore.sweep.evaluate import said_of_tables, source_of
     from svcore.sweep.missed import missed
     t = Words(words, lang)
@@ -407,14 +445,13 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     its = now if d else places[0] if places else None
     k = next((i for i, x in enumerate(places) if own_set and all(x["values"].get(n) == v for n, v in own_set.items())), -1)
     change, breaks = _change(t, c, k, label)
-    marks = {"none": "○ ", "star": "★ "}
-    heads = [(marks.get(x["mark"], "") if x["mark"] != "star" or x["parts"][0]["code"] == "h_set" else "") + (f"{x['mark']} " if isinstance(x["mark"], int) and not isinstance(x["mark"], bool) else "") + t.parts(x["parts"])
+    heads = [("○ " if x["mark"] == "none" else "★ " if x["mark"] in ("star", "luck") and x["parts"][0]["code"] == "h_set" else f"{x['mark']} " if isinstance(x["mark"], int) and not isinstance(x["mark"], bool) else "") + t.parts(x["parts"])
              for x in (head or {}).get("lines") or []]
     if d:
         lead = d.get("why") or ""
     elif head:
-        whose = head.get("title_set") is not None
-        lead = "\n".join([("" if not whose else "○ " if head["mark"] == "none" else "★ " if head["mark"] in ("star", "luck") else "") + t.parts([head["title"]]) + (of((best or {}).get("set")) if whose and best else ""), *heads])
+        mark = {"none": "○ ", "star": "★ ", "luck": "★ "}.get(str(head["mark"]), "") if head["title"]["code"] == "h_set" else ""
+        lead = "\n".join([mark + t.parts([head["title"]]) + (of((best or {}).get("set")) if head.get("title_set") is not None and best else ""), *heads])
     else:
         lead = ""
     number_ = None
@@ -422,12 +459,21 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
         what = f"{iso(label)}. {t.said(its['measured']['said'])}" if its and its["measured"]["said"] else _judged_on(t, c, label)
         number_ = (number(value), what, t("bpAllowed", list=", ".join(_limit(t, x, goal) for x in conds)) if conds else "", its["holds"] if its else None)
     lim = [(t.parts([x]), True) for x in (head or {}).get("notes") or []]
+    if d and now is None and heads:                                      # J13: it is not among those counted now - said first, with what it was
+        lim.insert(0, (heads[0], True))
     if d and len(heads) > 1:
-        lim.append((heads[1], d["said"]["code"] != "chosen_stands"))
+        lim.append((heads[1], now is not None and d["said"]["code"] != "chosen_stands"))
     lim += [(t.said(x["said"]), x["near"]) for x in (its or {}).get("limits") or [] if x["said"] and (x["near"] or x["column"] != goal)]
+    lim += [(x, True) for x in _left_out(t, p, a, q, src, now["set"] if d and now and now.get("is") != 1 else None)]
     back = "" if "sent" not in on else t("bpBack", n=t.n(on["sent"])) if on["back"] == on["sent"] else t("bpBackSome", n=t.n(on["back"]), of=t.n(on["sent"]))
     apart = bool(d) and (now or {}).get("is") != 1
-    trust = [back, _tried(t, c), t.said((its or {}).get("said")), *([] if apart else [t.said(x) for x in c.get("said") or []]), t.said(((d or {}).get("why_not") or {}).get("said"))]
+    gone = d is not None and now is None
+    trust = [] if gone else [_stands(t, its, c), back, _tried(t, c, False), *([] if apart else [t.said(x) for x in c.get("said") or []])]
+    longer = [] if gone else [x for x in (t.said((its or {}).get("said")), _tried(t, c)) if x and x not in trust]
+    why_not = (d or {}).get("why_not")
+    why = t.said({**why_not["said"], "args": {**why_not["said"]["args"], "set": ", ".join(f"{n} {own(v)}" for n, v in why_not["set"].items() if n != src)}}) if why_not else ""
+    if gone:
+        change, breaks = [], False
     nxt = [t("bpNextChoose")]
     if d:
         filmed = any(isinstance(r, dict) and r.get("state") == "done" and r.get("files") and all((r.get("values") or {}).get(n) == v for n, v in d["set"].items())
@@ -435,8 +481,10 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
         nxt = [t("bpNextRecorded")] if filmed else [t("bpNextRecord")] if study is not None and study.launcher.submit else []
     near = d.get("next") if d is not None and apart else next((x for x in c.get("next") or [] if x["how"] == "around"), None)
     if near and not near.get("error") and near["runs"]:
-        nxt.append(t("bpNextCloser", n=t.n(near["runs"]), mark="✓" if apart else "★"))
+        nxt.append(t("bpNextCloser", n=t.n(near["runs"]), mark="✓" if apart else "○" if open_star(c) else "★"))
     sections = [(t("bpTrust"), trust, False), (t("bpMind"), [t.said(x) for x in c.get("facts") or [] if x["code"].startswith("unequal")], False), (t("bpChange"), change, breaks), (t("bpNext"), nxt, False)]
+    cards = [(x, [z for z in y if z], w) for x, y, w in sections]
+    left = [*longer, *(z for _, y, _ in cards for z in y[LINES:])]
     shown = None if part else picture(a, q, c, t, _judge(t, c), label)
     caption = "" if shown is None or shown.kind != "xy" else t("bpCaption", c=shown.input) if shown.input and len(q.get("objectives") or []) < 2 else t("bpCaptionPlain" if conds else "rvEach")
     each = None
@@ -446,7 +494,7 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
                     [[", ".join(f"{n} {own(v)}" for n, v in x["at"].items()), *([f"{x['holding']} / {x['sets']}"] if conds else []),
                       *([f"★ {number(x['best']['goal'])}" if x["best"] else "–", say(x["best"]["params"]) if x["best"] else ""] if part["goal"] else [])] for x in part["each"]])
     return Page(lang, " · ".join(iso(x) for x in (title, _date(lang, when), name.strip() or t("bpBy")) if x),
-                t("bpChose", set=set_said({n: v for n, v in d["set"].items() if n != src}) + of((now or {}).get("set"))) if d else t("bpNotYet"), d is not None, lead, mine.strip(), number_, lim,
-                [(x, " ".join(z for z in y if z), w) for x, y, w in sections if any(y)], each, _tables(t, c) if part else _who(t, c, label),
+                t("bpChose", set=set_said({n: v for n, v in d["set"].items() if n != src}) + of((now or {}).get("set"))) if d else t("bpNotYet"), d is not None, lead, (my_conclusion(study) if mine is None else mine).strip(), number_, lim,
+                why, [(x, y[:LINES], w) for x, y, w in cards if y], each, _tables(t, c) if part else _who(t, c, label),
                 t("rhWordOver1" if len(conds) == 1 else "rhWordOver"), shown, caption,
-                _how(t, p, a, q, c, on, bool(part), src, limits, (study, table) if study is not None and table is not None else None) if how else None)
+                _how(t, p, a, q, c, on, bool(part), src, limits, (study, table) if study is not None and table is not None else None, left) if how else None)

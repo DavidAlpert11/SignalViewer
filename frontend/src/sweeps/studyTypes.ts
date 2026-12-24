@@ -82,6 +82,8 @@ export interface Study extends Extra {
   /** T3: a working assumption -> the value everything is judged at; an input -> its value preferred for other reasons */
   assumed?: Record<string, number | string>;
   prefer?: Record<string, number | string>;
+  /** K6: what the user wrote under the decision: the page for the boss, the report and study-report have it */
+  my_conclusion?: string;
   combine?: { mode: "auto" | "minworst" | "pareto"; weights?: Record<string, number> };
   search?: { params: Record<string, SearchParam>; constraints?: string[] };
   /** SX3: the design choices (svcore/sweep/options.py; missing: none) - every table of the study that has the columns */

@@ -1499,7 +1499,7 @@ def cmd_sweep(a) -> int:
         if part and part["whole"]:
             print("  " + _sweep_part(part))
         for x in left:
-            print(f"  {x['column']} was left out" + (f"; the best was measured at {x['column']} {', '.join(map(str, x['at']))}" if x["at"] else ""))
+            print(f"  {x['column']} was not taken into account" + (f"; the best was measured at {x['column']} {', '.join(map(str, x['at']))}" if x["at"] else ""))
         for c in [] if part and not part["whole"] else ans["conditions"]:        # "met by 0" of what no set could meet
             print(f"  {c['label']}: met by {c['met']}")
         for i, b in enumerate(best, 1):

@@ -24,6 +24,14 @@ export function conclusionQuestion(s: Study): ConclusionQuestion {
   return { ...wireQuestion(s), assume: assumptionsOf(s), prefer: (f ? f.prefer : q.prefer) ?? {}, chosen: (f ? f.chosen : q.chosen) ?? null };
 }
 
+/** *My conclusion* (K6): one text of the study - its file's, or a ready table's own - for the page for the boss and the report. */
+export const ownWords = (s: Study): string => fileOf(s)?.my_conclusion ?? s.view.conclusion ?? "";
+export function setOwnWords(s: Study, text: string): void {
+  if (text === ownWords(s)) return;
+  if (fileOf(s)) editStudy((x) => ({ ...x, my_conclusion: text }));
+  else useSweeps.getState().setView({ conclusion: text || undefined });
+}
+
 export function useConclusion(study: Study): { c: Conclusion | null; busy: boolean; error: string } {
   const file = useStudyPanel((x) => x.study) as { prefer?: unknown; chosen?: unknown } | null;
   const asked = useRef(0);
@@ -97,14 +105,6 @@ export function said(t: TFn, c: Concluded | null | undefined): string {
 /** How a goal's value was judged, in a few words: "at worst" - "" where a combination is one run. */
 export const judgeSaid = (t: TFn, c: Conclusion): string => (c.judged_on.scenarios.some((x) => x.n > 1) ? t(`cc_judge_${c.judged_on.judge}` as TKey) : "");
 
-/** ... whole, for one who was not there: "miss, at the worst wind of 0 and 5, with payload 100" (T3.1) */
-export function judgedOn(t: TFn, c: Conclusion, goal: string): string {
-  const many = c.judged_on.scenarios.filter((x) => x.n > 1), one = many.length === 1 && c.judged_on.judge === "worst" && many[0].values && many[0].n <= 5 ? many[0] : null;
-  const fixed = [...c.judged_on.scenarios.filter((x) => x.n === 1 && x.values).map((x) => `${x.column} ${val(x.values![0])}`), ...c.judged_on.assumed.filter((x) => x.value !== null).map((x) => `${x.column} ${val(x.value)}`)].join(", ");
-  const how = one ? t("bpWorstOf", { col: iso(one.column), among: amongSaid(t, one.values!) }) : many.length ? `${judgeSaid(t, c)} ${t("bpOver", { list: iso(many.map((x) => `${x.column} (${x.n})`).join(", ")) })}` : "";
-  return [iso(goal), how, fixed ? t("bpWith", { list: iso(fixed) }) : ""].filter(Boolean).join(", ") + ".";
-}
-
 /** The parts of one line of the head: joined, with no full stops; `upper`: it begins the line. */
 export function partsSaid(t: TFn, parts: Concluded[], upper = false): string {
   const text = parts.map((x) => said(t, x).replace(/[.\s]+$/, "")).filter(Boolean).join(" · ");
@@ -122,11 +122,6 @@ export function limitSaid(t: TFn, d: Condition | undefined, label: string, own: 
   return words ? (own ? words : `${iso(d!.column)} ${words}`) : `\u2066${label}\u2069`;
 }
 
-/** "all 126 combinations tried, and 20 beside them": those outside the values typed are said apart. */
-export function triedSaid(t: TFn, c: Conclusion, n: (v: number) => string): string {
-  const { n: k, of, more = 0 } = c.tried;
-  return (of === k ? t("rvAllTried", { n: n(k) }) : of ? t("rvTried", { n: n(k), of: n(of) }) : t("rvTriedN", { n: n(k) })) + (more > 0 ? t("rvTriedMore", { n: n(more) }) : "");
-}
 /** W7: what ★ itself does when an assumption turns out otherwise, by its own numbers - over a limit first, else the server's
  *  sentence that it still holds; "" when nothing is known. Never by what another place does there. */
 export function starUnder(t: TFn, c: Conclusion): string {
@@ -141,8 +136,10 @@ export function starUnder(t: TFn, c: Conclusion): string {
 }
 /** The chosen one when it is not the star (W1: each has its own mark, line and row). */
 export const chosenApart = (c: Conclusion | null) => (c?.chosen?.now && c.best && c.chosen.now.set !== c.best.set ? c.chosen.now : null);
+/** ★, or ○ while no best may be called the best yet (runs missing, a round running) - as the head's own mark. */
+export const starOf = (c: Conclusion | null): string => (c?.head && (c.head.mark === "none" || ["missing", "unmatched", "incomplete", "never_sent", "so_far"].includes(c.head.state)) ? "○" : "★");
 /** What to call a combination: ★ the best (✓ too, once it is chosen), ✓ the chosen one, else its number. */
-export const markOf = (c: Conclusion | null, set: number, n: number): string => (c?.chosen?.now?.set === set ? (n === 1 ? "★✓" : "✓") : n === 1 ? "★" : String(n));
+export const markOf = (c: Conclusion | null, set: number, n: number): string => (c?.chosen?.now?.set === set ? (n === 1 ? `${starOf(c)}✓` : "✓") : n === 1 ? starOf(c) : String(n));
 
 /** The list's title (T3.5): "1 solid place, 1 on a single value" - never "2 good places" of one that stands alone. */
 export function placesSaid(t: TFn, places: ConclusionPlace[]): string {
