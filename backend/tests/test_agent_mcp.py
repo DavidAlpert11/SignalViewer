@@ -1,4 +1,5 @@
 """AG4: the MCP server (`signalviewer-cli mcp`) - tools made from the command line's parser, answered with its JSON."""
+import pytest
 import base64
 import io
 import json
@@ -110,3 +111,13 @@ def test_guide_on_the_command_line(capsys):
     assert "Which skill next" in out and "explore" in out
     assert main(["guide", "signalviewer-sweeps", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["topic"] == "sweeps"
+
+
+def test_a_flags_own_name_is_taken():
+    """The skill teaches `--in`, `--not`; the tools name them folder, without: both work, a wrong name is still said."""
+    from signalviewer.mcp import argv_for
+    assert argv_for("study-next", {"study": "a.json", "around": "best", "not": "gain"})[1:] == ["a.json", "--around", "best", "--not", "gain", "--json"]
+    assert argv_for("study-next", {"study": "a.json", "around": "best", "without": "gain"}) == argv_for("study-next", {"study": "a.json", "around": "best", "--not": "gain"})
+    assert "--in" in argv_for("study-new", {"study": "a.json", "in": "/x"})
+    with pytest.raises(ValueError, match="has no argument nott"):
+        argv_for("study-next", {"study": "a.json", "nott": "gain"})

@@ -133,7 +133,7 @@ export const he: typeof en = {
   tpDtAdded: "נוסף {list}",
   tpDtRemoved: "ירד {list}",
   tpDtGoal: "המטרה: מ-{was} ל-{now}",
-  tpDtMerge: "למזג עכשיו",
+  tpDtMerge: "לקרוא את התוצאות עכשיו",
   tpDtMergeTip: "לקרוא שוב את קובצי התוצאות של הסבב ולבנות את הטבלה שלו מחדש",
   tpDtRerun: "להריץ שוב את הנכשלות",
   tpDtLog: "יומן",

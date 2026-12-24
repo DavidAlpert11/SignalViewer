@@ -113,10 +113,17 @@ def _runner(path: str):
     return loop.runner(_load(path))
 
 
+def _held(m: dict) -> str:
+    """K7: what was not sent, in words ("" when all was)."""
+    from svcore import ran_before
+    return f"{ran_before.text(m['held'])}: not sent again (--again sends them; study-show says which rounds are counted)." if m.get("held") else ""
+
+
 def cmd_next(a: argparse.Namespace) -> int:
+    from svcore import ran_before
     from svcore.launcher import LauncherError
     try:
-        with _runner(a.study):
+        with _runner(a.study), ran_before.again(getattr(a, "again", False)):
             return _next(a)
     except LauncherError as e:
         return _err(str(e))
@@ -135,7 +142,7 @@ def _left(a: argparse.Namespace, s: Any) -> int:
     if a.json:
         print(json.dumps({**m, "left": now}, ensure_ascii=False, default=float))
     elif none:
-        print("Every combination typed was sent already.")
+        print(_held(m) or "Every combination typed was sent already.")
     elif now is None:
         print(f"Round {m['round']}: {m['candidates']} combinations -> {m['runs']} runs (pending; study submit runs them)." if not a.dry_run else
               "No count of what is left: a range with no step, or design choices.")
@@ -230,8 +237,10 @@ def _next(a: argparse.Namespace) -> int:
     if a.json:
         print(json.dumps(r, ensure_ascii=False, default=float))
     elif r["exhausted"]:
-        print("Nothing left to propose at the smallest step of the search space.")
+        print(_held(r) or "Nothing left to propose at the smallest step of the search space.")
     else:
+        if _held(r):
+            print(_held(r))
         c = r["counts"]
         print(f"Round {r['round']}: {c['candidates']} candidate values -> {c['runs']} runs "
               f"(refine {c['refine']}, boundary {c['boundary']}, gap {c['gap']}); written: {', '.join(r['files'])}")
@@ -378,6 +387,7 @@ def _local(s, on: bool) -> None:
 
 
 def cmd_loop(a: argparse.Namespace) -> int:
+    from svcore import ran_before
     from svcore.launcher import LauncherError
     if not a.yes:                            # E3: as study submit - it runs the programs the study file names
         s = _load(a.study)
@@ -387,7 +397,7 @@ def cmd_loop(a: argparse.Namespace) -> int:
         if not _agreed(a):
             return EXIT_ERROR
     try:
-        with _runner(a.study):
+        with _runner(a.study), ran_before.again(getattr(a, "again", False)):
             why: List[str] = []
             code = _loop(a, why)
     except LauncherError as e:
@@ -429,8 +439,10 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
                     prop = loop.propose(s, manual={"complete": True}) if a.complete and not rounds else None
                     if prop is None or prop["exhausted"]:
                         prop = loop.propose_next(s, a.strategy)
+            if _held(prop):
+                say(_held(prop))
             if prop["exhausted"] or not prop["runs"]:
-                say("Nothing left to propose at the smallest step: type finer or wider values (study-set --column NAME=param:START:STEP:END), "
+                say("Nothing else is left to propose." if prop.get("held") else "Nothing left to propose at the smallest step: type finer or wider values (study-set --column NAME=param:START:STEP:END), "
                     "or choose another way (study-set --strategy).")
                 ended.append("exhausted")
                 return EXIT_EXHAUSTED
@@ -713,6 +725,9 @@ def add_commands(sub, prefix: str = "") -> None:
             p.add_argument("--dry-run", action="store_true", help="with --around or --left: only say what it would run")
             p.add_argument("--samples", action="store_true", help="instead: Monte Carlo - a round of more samples (the "
                            "next seeds) for the leading sets only, to tell the best from the runner-up")
+        if name in ("next", "loop"):
+            p.add_argument("--again", action="store_true", help="also send the runs that came back already in a round that is not counted "
+                           "(default: they are said and not sent)")
         if name in ("submit", "wait", "merge"):
             p.add_argument("--round", type=int, help="the round (default: the last)")
         if name in ("submit", "loop"):

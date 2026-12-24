@@ -2901,7 +2901,7 @@ def run_merge(s: studies.Study, k: Optional[int] = None) -> List[str]:
         code = _run_command(args, rdir, log)
         if code != 0 or not os.path.isfile(v["out"]):
             raise LauncherError(f"The merge program of round {k} " + (f"exited with {code}" if code else f"wrote no {v['out']}")
-                                + f" - its output is in {log}. Fix it, then *Merge again*.")
+                                + f" - its output is in {log}. Fix it, then *Read the results again*.")
         outs.append(v["out"])
     return outs
 

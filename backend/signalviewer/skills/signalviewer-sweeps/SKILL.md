@@ -121,6 +121,8 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      (`study-show`) x the samples. `study-rank STUDY` says each leader's 95 % interval and whether the best is
      better than the runner-up with 95 % confidence (paired on the same seeds) or cannot be told apart yet;
      `study-next STUDY --samples` makes a round of more samples for the leaders only.
+     A round taken out of the calculation (`study-rounds`): what it ran is not sent again by itself - `held` {runs, sets, rounds} in
+     the answer of `study-next`. Ask the user before `--again`: long runs would be made twice.
      After a round that was a spread: `study-next STUDY --left --dry-run` says how many typed combinations were never sent, `--left`
      sends them - before looking closer: the best may be among them.
      *Look closer around the best*: `study-next STUDY --around best --dry-run` says what it would run, input by input (values
