@@ -7,10 +7,10 @@ const put = (s: Study, around: NonNullable<Study["next"]>["around"]): Study => {
   if (around && (around.of || around.not?.length)) next.around = around; else delete next.around;
   return { ...s, next };
 };
-/** The next round goes around the best (on), or is chosen as always; the inputs unticked stay so. */
-export function aroundBest(s: Study, on: boolean): Study {
+/** The next round goes around the best (true), around one combination, or is chosen as always; the inputs unticked stay so. */
+export function aroundBest(s: Study, on: boolean | "best" | Record<string, string | number>): Study {
   const not = s.next?.around?.not;
-  return put(on ? { ...s, next: { ...s.next, strategy: "near" } } : s, { ...(on ? { of: "best" as const } : {}), ...(not?.length ? { not } : {}) });
+  return put(on ? { ...s, next: { ...s.next, strategy: "near" } } : s, { ...(on ? { of: on === true ? "best" as const : on } : {}), ...(not?.length ? { not } : {}) });
 }
 /** An input tried, or left as it is. */
 export function tickInput(s: Study, column: string, on: boolean): Study {

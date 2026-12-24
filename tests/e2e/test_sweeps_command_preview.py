@@ -42,8 +42,8 @@ def test_run_settings_show_the_full_command_of_real_runs(pg):
     _command(pg, "/no/such/bin/Program.exe -o {{results_dir}} -seed {{seed}} -az {{azimuth}} -d {{distance}}")
     pg.wait_for_selector(".rn-command .rl[data-code=unsent]")
     assert "wind" in pg.locator(".rn-command .rl[data-code=unsent]").inner_text() and pg.locator(".rc-run").is_disabled()
-    pg.wait_for_selector(".rn-program[data-found='0'] .rl[data-code=program_not_found]")
-    assert "/no/such/bin/Program.exe" in pg.locator(".rn-program .rl.error").inner_text()
+    pg.wait_for_selector(".rn-program[data-found='0'] .rl[data-code=program_folder_gone]")
+    assert "/no/such/bin" in pg.locator(".rn-program .rl.error").inner_text()
     # by its number: the short command, and what the program will read for it
     pg.locator(".su-by-number").check()
     pg.wait_for_function("window.__svStudy.state().study.launcher.by_number?.flag === '-sweep'")

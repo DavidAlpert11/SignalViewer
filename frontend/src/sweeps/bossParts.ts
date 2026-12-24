@@ -3,11 +3,12 @@
    written twice: as a page of its own (screen, print, HTML) and as the report's text (PDF, Word). */
 import type { TFn } from "../i18n";
 import { bestIndex } from "./best";
-import { judgedOn, limitSaid, said, setSaid, val, type Conclusion, type SetValues } from "./conclusion";
+import { judgedOn, limitSaid, said, setSaid, triedSaid, val, type Conclusion, type SetValues } from "./conclusion";
 import { missedText, partOf, scenarioText, withTable } from "./coverage";
 import { drawPicture, type Draw } from "./picture";
 import { pictureOf } from "./pictureOf";
 import { tableOf, togetherOf } from "./readyTables";
+import { tablesTable, whoTable, type Small } from "./smallTable";
 import { recordingsOf } from "./record";
 import { wireQuestion, type Study } from "./state";
 import { stripApi, type BestTable, type StripAnswer } from "./stripApi";
@@ -31,7 +32,10 @@ export interface BossParts {
   svg: ((d: Omit<Draw, "ink" | "words">) => string) | null; caption: string;
   /** a row per scenario, where no combination ran in every one (C4) */
   each: Grid | null;
-  how: { text: string[]; first: (Grid & { title: string }) | null };
+  /** who gives what at each value of what is assumed, or each table at each scenario (W: the table people looked for) */
+  small: Small | null;
+  /** only when it was asked for */
+  how: { text: string[]; first: (Grid & { title: string }) | null } | null;
 }
 interface Grid { head: string[]; rows: string[][] }
 
@@ -49,17 +53,20 @@ export function bossQuestion(t: TFn, study: Study): string {
 
 const same = (a: SetValues, b: SetValues): boolean => Object.keys(b).every((k) => a[k] === b[k]);
 
-export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion | null, f: BossFacts, o: { name: string; mine: string; file: StudyFile | null; when?: Date }): BossParts {
+export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion | null, f: BossFacts, o: { name: string; mine: string; file: StudyFile | null; how: boolean; when?: Date }): BossParts {
   const a = study.answer!, part = partOf(study), on = f.strip.computed_on, goal = study.question.goal?.column ?? "", label = goal === "#score" ? t("cc_score") : goal;
   const d = c?.chosen ?? null, best = c?.best ?? null, n = (v: number) => v.toLocaleString(lang === "he" ? "he-IL" : "en-US"), limits = a.conditions.map((x) => `\u2066${x.label}\u2069`).join(", ");
   const from = d?.now ? tableOf(study, d.now.set) : best ? tableOf(study, best.set) : "", of = (v: SetValues) => setSaid(v) + (from ? ` (\u2068${from}\u2069)` : "");
   const at = d ? d.now : null, set = (d?.set ?? best?.values ?? null) as SetValues | null, value = d ? at?.goal ?? d.goal : best?.goal ?? null, holds = d ? at?.holds ?? null : c?.places[0]?.holds ?? null;
   const k = set && c ? c.places.findIndex((p) => same(p.values as SetValues, set)) : -1;
-  const back = on.sent === undefined ? t("rvRead", { n: n(on.rows ?? a.counts.rows) }) + "." : (on.back ?? 0) === on.sent ? t("bpBack", { n: n(on.sent) }) : t("bpBackSome", { n: n(on.back ?? 0), of: n(on.sent) });
-  const tried = c ? (c.tried.of === c.tried.n ? t("rvAllTried", { n: n(c.tried.n) }) : c.tried.of ? t("rvTried", { n: n(c.tried.n), of: n(c.tried.of) }) : t("rvTriedN", { n: n(c.tried.n) })) + "." : "";
+  // (rows read are no reason to trust anything: said of runs that were sent)
+  const back = on.sent === undefined ? "" : (on.back ?? 0) === on.sent ? t("bpBack", { n: n(on.sent) }) : t("bpBackSome", { n: n(on.back ?? 0), of: n(on.sent) });
+  const tried = c && c.tried.of ? triedSaid(t, c, n) + "." : "";
   // what would change it: each assumption's values where the chosen one breaks a limit, and who holds there
   const change: string[] = [];
-  if (c && k >= 0) for (const x of c.assumptions) for (const v of x.values) {
+  // (of the chosen one the server says it whole: what breaks it, or that all beside it was run and holds)
+  if (d?.changes?.state) change.push(...d.changes.said.map((x) => said(t, x)));
+  else if (c && k >= 0) for (const x of c.assumptions) for (const v of x.values) {
     const p = v.places[k];
     if (!p?.run || p.holds !== false) continue;
     const other = v.places.findIndex((y, i) => i !== k && y.run && y.holds === true), op = other >= 0 ? c.places[other] : null;
@@ -68,7 +75,9 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
   if (d?.said && d.said.code !== "chosen_stands") change.unshift(said(t, d.said));
   const recorded = recordingsOf(o.file).some((r) => set && same(r.values, set) && r.files?.length);
   const next = !d ? [t("bpNextChoose")] : [recorded ? t("bpNextRecorded") : o.file?.launcher?.submit?.length ? t("bpNextRecord") : ""].filter(Boolean);
-  if (c?.next && c.next.runs > 0) next.push(t("bpNextCloser", { n: n(c.next.runs) }));
+  const near = c && d && at?.is !== 1 ? d.next : c?.next;
+  if (near && !near.error && near.runs > 0) next.push(t("bpNextCloser", { n: n(near.runs), mark: d && at?.is !== 1 ? "✓" : "★" }));
+  const breaks = d?.changes?.state ? d.changes.state !== "none" && d.changes.state !== "unknown" : change.length > 0;
   const p = c && !part ? pictureOf(t, study, c, { k: "main" }, true) : null, input = p?.input ?? "";
   const cols = setColumns(study), src = togetherOf(study)?.source;
   const own: Record<string, string> = { rank: "#", rounds: t("tpDtRound"), scenarios: t("tpBossRan"), score: t("swScoreOne"), _source: t("tpDtTable") };
@@ -82,14 +91,16 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
     lead: d ? d.why : part ? missedText(t, study) : best ? t("bpNotYetWhy", { set: of(best.values as SetValues) }) : t(a.conditions.length ? "bpNotYetNone" : "sfNoGoalYet"),
     number: value !== null && value !== undefined && goal && !part ? { text: val(value), what: c ? judgedOn(t, c, label) : `\u2068${label}\u2069`, allowed: limits ? t("bpAllowed", { list: a.conditions.map((x, i) => limitSaid(t, study.question.conditions[i], x.label, study.question.conditions[i]?.column === goal)).join(", ") }) : "", ok: holds } : null,
     sections: [
-      { title: t("bpTrust"), text: [back, tried.charAt(0).toUpperCase() + tried.slice(1), d ? said(t, at?.said) : said(t, c?.places[0]?.said), ...(c?.said ?? []).map((x) => said(t, x))].filter(Boolean) },
-      { title: t("bpChange"), warn: change.length > 0, text: change.length ? change : [t(c?.assumptions.length ? "bpNothingChanges" : "bpUntested")] },
-      { title: t("bpNext"), text: next.length ? next : [t("bpNextNone")] },
-    ],
+      { title: t("bpTrust"), text: [back, tried.charAt(0).toUpperCase() + tried.slice(1), d ? said(t, at?.said) : said(t, c?.places[0]?.said), ...(d && at?.is !== 1 ? [] : c?.said ?? []).map((x) => said(t, x))].filter(Boolean) },
+      { title: t("bpMind"), text: (c?.facts ?? []).filter((x) => x.code.startsWith("unequal")).map((x) => said(t, x)) },
+      { title: t("bpChange"), warn: breaks, text: change.length ? change : c?.assumptions.length ? [t("bpNothingChanges")] : [] },
+      { title: t("bpNext"), text: next },
+    ].filter((x) => x.text.length > 0),
+    small: c ? (part ? tablesTable(t, c) : whoTable(t, c, label)) : null,
     svg: p ? (s) => drawPicture(p.picture, { ...s, ink: (x) => INK[x] ?? x, words: { limit: t("rvLimitLine"), lost: t("rvLost") } }) : null,
     caption: p?.picture.kind === "xy" ? (input && study.question.objectives.length < 2 ? t("bpCaption", { c: input }) : t(a.conditions.length ? "bpCaptionPlain" : "rvEach")) : "",
-    each: part ? { head: [part.holds.join(" + "), t("tpDtHold"), ...(part.goal ? [part.goal, ""] : [])], rows: part.each.map((x) => [scenarioText(x.at), `${x.holding} / ${x.sets}`, ...(part.goal ? [x.best ? `★ ${valueText(x.best.goal)}` : "–", x.best ? withTable(x.best.params, study) : ""] : [])]) } : null,
-    how: {
+    each: part ? { head: [part.holds.join(" + "), ...(limits ? [t("tpDtHold")] : []), ...(part.goal ? [part.goal, ""] : [])], rows: part.each.map((x) => [scenarioText(x.at), ...(limits ? [`${x.holding} / ${x.sets}`] : []), ...(part.goal ? [x.best ? `★ ${valueText(x.best.goal)}` : "–", x.best ? withTable(x.best.params, study) : ""] : [])]) } : null,
+    how: !o.how ? null : {
       text: [sentenceText(t, on, f.strip.many), ...values, ...(hold.length ? [t("tpBossIn", { names: `\u2068${hold.join(", ")}\u2069` })] : []), ...(limits ? [t("tpBossLimits", { list: limits })] : []), ...(cmd >= 0 && f.best?.rows[0]?.[cmd] ? [`\u2066${f.best.rows[0][cmd]}\u2069`] : [])],
       first: f.best?.rows.length ? { title: t("tpBossTen", { n: f.best.rows.length }), head: shown.map((x) => (x.group === "input" || x.group === "output" ? x.name : own[x.name] ?? x.name)),
         rows: f.best.rows.map((r) => shown.map((x) => { const v = r[x.i]; return typeof v === "number" ? valueText(v) : x.name === "scenarios" ? String(v ?? "").replace(" of ", " / ") : x.group === "source" ? stem(String(v ?? "")) : String(v ?? ""); })) } : null,
@@ -107,18 +118,22 @@ h1{font-size:24px;line-height:1.25;font-weight:600;color:#0f1822;margin:10px 0 0
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:20px}.three section{border-top:2px solid #c3ccd6;padding-top:10px}.three .warn{border-color:#855d00}.three p{margin:4px 0}
 figure{margin:22px 0 0;direction:ltr}figure svg{display:block;width:100%;height:auto}figcaption{color:#5a6979;margin-top:4px}
 details{margin-top:14px}summary{cursor:pointer;color:#0f1822}details p{margin:6px 0}
+.small{margin-top:18px}.small table{width:auto;margin:4px 0 0}.small td,.small th{padding-inline-end:36px}.small tbody th{color:#0f1822;font-weight:400}.small small{color:#5a6979;margin-inline-start:6px;white-space:nowrap}.small .bad{color:#a3271f;font-weight:600}
 table{border-collapse:collapse;margin:10px 0;width:100%}th,td{text-align:start;padding:5px 10px 5px 0;border-bottom:1px solid #dde3ea}th{color:#5a6979;font-weight:500}td{font-variant-numeric:tabular-nums}
-@media(max-width:700px){main{padding:20px}.three{grid-template-columns:1fr}}@media print{html{background:#fff}main{border:0;padding:0;width:auto}details>*{display:block}}`;
+@media(max-width:700px){main{padding:20px}.three{grid-template-columns:1fr}}@page{size:A4;margin:12mm 14mm}@media print{html{background:#fff}body{font-size:12px}main{border:0;padding:0;width:auto;min-height:0}h1{font-size:21px}.num{margin:12px 0}.num b{font-size:40px}.three{margin-top:12px;gap:20px}figure{margin-top:14px;break-inside:avoid}figure svg{max-height:80mm}.small{margin-top:12px}tr{break-inside:avoid}}`;
 
+const smallHtml = (x: Small): string => `<div class="small"><h2>${esc(x.title)}</h2><table><thead><tr><th><bdi>${esc(x.corner)}</bdi></th>${x.head.map((h) => `<th><bdi>${esc(h.text)}</bdi>${h.note ? `<small>${esc(h.note)}</small>` : ""}</th>`).join("")}</tr></thead><tbody>${
+  x.rows.map((r) => `<tr><th>${esc([r.mark, r.name].filter(Boolean).join(" "))}</th>${r.cells.map((q) => `<td${q.ok === false ? ' class="bad"' : ""}><bdi>${esc(q.text)}</bdi>${q.note ? `<small>${esc(q.note)}</small>` : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 /** The page itself: one file, no script but the print message of the app's window. */
 export function bossHtml(p: BossParts, lang: "en" | "he", how: string): string {
   const he = lang === "he", sec = (s: Section) => `<section${s.warn ? ' class="warn"' : ""}><h2>${esc(s.title)}</h2><p>${esc(s.text.join(" "))}</p></section>`;
   return `<!doctype html><html lang="${lang}" dir="${he ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(p.title.replace(/[\u2066-\u2069]/g, ""))}</title><style>${CSS}</style></head><body><main>
 <p class="by">${esc(p.by)}</p><h1${p.decided ? "" : ' class="not"'}>${esc(p.title)}</h1>${p.lead ? `<p class="lead">${esc(p.lead)}</p>` : ""}${p.mine ? `<p class="mine">${esc(p.mine)}</p>` : ""}
 ${p.number ? `<div class="num"><b class="${p.number.ok === true ? "ok" : p.number.ok === false ? "bad" : ""}"><bdi>${esc(p.number.text)}</bdi></b><span>${esc(p.number.what)}${p.number.allowed ? `<br>${esc(p.number.allowed)}` : ""}</span></div>` : ""}
-${p.each ? grid(p.each) : ""}<div class="three">${p.sections.map(sec).join("")}</div>
+${p.each ? grid(p.each) : ""}${p.sections.length ? `<div class="three" style="grid-template-columns:repeat(${p.sections.length},1fr)">${p.sections.map(sec).join("")}</div>` : ""}
+${p.small ? smallHtml(p.small) : ""}
 ${p.svg ? `<figure>${p.svg({ w: 788, h: 300 })}<figcaption dir="${he ? "rtl" : "ltr"}">${esc(p.caption)}</figcaption></figure>` : ""}
-<details><summary>${esc(how)}</summary><p>${esc(p.question)}</p>${p.how.text.map((x) => `<p>${esc(x)}</p>`).join("")}${p.how.first ? `<h2>${esc(p.how.first.title)}</h2>${grid(p.how.first)}` : ""}</details>
+${p.how ? `<details open><summary>${esc(how)}</summary><p>${esc(p.question)}</p>${p.how.text.map((x) => `<p>${esc(x)}</p>`).join("")}${p.how.first ? `<h2>${esc(p.how.first.title)}</h2>${grid(p.how.first)}` : ""}</details>` : ""}
 </main></body></html>`;
 }
 
@@ -126,8 +141,10 @@ const cell = (v: string): string => v.replace(/\|/g, "\\|").replace(/\n/g, " ");
 const mdGrid = (g: Grid): string => [g.head, g.head.map(() => "---"), ...g.rows].map((r) => `| ${r.map(cell).join(" | ")} |`).join("\n");
 /** The same as the report's text, for PDF and Word; `png`: the picture. */
 export function bossMarkdown(p: BossParts, png: string, how: string): string {
-  return [`# ${p.title}`, p.by, p.lead, p.mine, p.number ? `**${p.number.text}** ${p.number.what}${p.number.allowed ? `, ${p.number.allowed}` : ""}` : "", p.each ? mdGrid(p.each) : "",
-    ...p.sections.flatMap((s) => [`## ${s.title}`, s.text.join(" ")]), png ? `![${p.caption}](${png})` : "", png ? p.caption : "", `## ${how}`, p.question, ...p.how.text, p.how.first ? `### ${p.how.first.title}` : "", p.how.first ? mdGrid(p.how.first) : "", "[[sweep]]"].filter(Boolean).join("\n\n");
+  return [`# ${p.title}`, p.by, p.lead, p.mine, p.number ? `**${p.number.text}** ${p.number.what}${p.number.allowed ? ` ${p.number.allowed}` : ""}` : "", p.each ? mdGrid(p.each) : "",
+    // the sections side by side, as on the page: one table of one row, so that it stays one page
+    p.sections.length ? mdGrid({ head: p.sections.map((s) => s.title), rows: [p.sections.map((s) => s.text.join(" "))] }) : "",
+    p.small ? `**${p.small.title}**` : "", p.small ? mdGrid({ head: [p.small.corner, ...p.small.head.map((h) => [h.text, h.note && `(${h.note})`].filter(Boolean).join(" "))], rows: p.small.rows.map((r) => [[r.mark, r.name].filter(Boolean).join(" "), ...r.cells.map((q) => [q.ok === false ? `**${q.text}**` : q.text, q.note].filter(Boolean).join(" · "))]) }) : "", png ? `![${p.caption}](${png})` : "", png ? p.caption : "", ...(p.how ? [`## ${how}`, p.question, ...p.how.text, p.how.first ? `### ${p.how.first.title}` : "", p.how.first ? mdGrid(p.how.first) : ""] : [])].filter(Boolean).join("\n\n");
 }
 
 /** The picture alone, for the report. */

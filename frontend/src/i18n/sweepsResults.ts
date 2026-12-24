@@ -19,7 +19,7 @@ export const en = {
   rvNoGoalHold: "{n} of {of} combinations meet the limits", rvNoGoalLead: "Nothing says which of them is best: set a goal.",
   rvChosen: "Chosen:", rvChosenNoWhy: "no reason was written", rvEdit: "Edit", rvTakeBack: "Take the choice back",
   // the buttons
-  rvChoose: "Choose one…", rvChooseWhy: "Why, in one sentence", rvChooseThis: "This is the one", rvChooseOpen: "the one that is open", rvChooseLine: "the one on this line", rvCloserN: "Look closer around ★ ({n} runs)", rvCloserTip: "The next round, near the best: set on Run, nothing is sent yet",
+  rvChoose: "Choose one…", rvChooseWhy: "Why, in one sentence", rvChooseThis: "This is the one", rvChooseOpen: "the one that is open", rvChooseLine: "the one on this line", rvCloserN: "Look closer around {mark} ({n} runs)", rvCloserTip: "The next round, near the best: set on Run, nothing is sent yet",
   rvRecordAgain: "Run it again with a recording", rvAgainBeside: "Run it and those beside it again", rvAgainSent: "{n} combinations sent again",
   rvBetween: "Run between them", rvChangeLimit: "Change the limit", rvRunMissing: "Run the {n} again", rvRunMissing1: "Run it again",
   // More
@@ -76,8 +76,12 @@ export const en = {
   bpBy: "[your name]", bpChose: "We choose {set}", bpNotYet: "No recommendation yet", bpNotYetWhy: "Nothing was chosen. The best so far: {set}.", bpNotYetNone: "Nothing meets the limits yet.",
   bpAllowed: "Allowed: {list}.", bpWorstOf: "at the worst {col} of {among}", bpOver: "over {list}", bpWith: "with {list}", bpTrust: "Why it can be trusted", bpChange: "What would change it", bpNext: "What next",
   bpBack: "All {n} runs came back.", bpBackSome: "{n} of {of} runs came back.", bpNothingChanges: "Nothing that was tried changes it.", bpUntested: "No assumption was tried at another value.", bpIf: "If {c} is {v}, {goal} is {then}: over the limit.", bpThen: "Then {set} holds ({v})", bpName: "Your name",
-  bpNextRecord: "One run with a recording, to show what happens in it.", bpNextRecorded: "A recording of it is there to watch.", bpNextCloser: "A round near ★: {n} runs.", bpNextChoose: "Choose one, with the reason.", bpNextNone: "Nothing more is planned.",
+  bpNextRecord: "One run with a recording, to show what happens in it.", bpNextRecorded: "A recording of it is there to watch.", bpNextCloser: "A round around {mark}: {n} runs.", bpNextChoose: "Choose one, with the reason.", bpNextNone: "Nothing more is planned.",
   bpHow: "How it was done", bpCaption: "Each dot is a combination. Green: within the limits. The line: only {c} changes.", bpCaptionPlain: "Each dot is a combination. Green: within the limits.",
+  // W: ★ is the best, ✓ the chosen one
+  rvExportThem: "Export them…", rvTicked1: "1 ticked", rvTriedMore: ", and {n} beside them", rvChosenMark: "chosen", rvBestIs: "The best is {set}: {v}.", rvChooseIt: "Choose this", rvChooseTicked: "ticked", rvAlongWhich: "along", rvAlongTip: "The input the picture goes along",
+  rvWho_chosen: "Chosen", rvWho_best: "The best", rvWho_second: "The second", rvAssumedAt: "assumed", rvByTable: "Each table at each {h}", rvByTableBest: "best {v}", rvByTableOf: "{k} of {n} ({p} %)", rvByTableAll: "{n} combinations",
+  bpMind: "Worth knowing", bpHowAsk: "With how it was done", bpNoChange: "Nothing that was tried changes the decision.",
   // a table of recordings says recordings (RECORDING_WORDS)
   rcAllIn: "{n} recordings",
   rcSomeIn: "{n} of {of} recordings",

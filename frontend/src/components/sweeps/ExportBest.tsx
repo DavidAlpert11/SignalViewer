@@ -47,8 +47,8 @@ export default function ExportBest({ study, onBoss }: { study: Study; /** *Page 
     { label: t("tpExHolding", { n: heldOf(study).toLocaleString(lang === "he" ? "he-IL" : "en-US") }), disabled: none, why, run: () => {}, items: both("holding") },
     { label: t("tpExRuns"), disabled: none, why, run: run(() => save(t, study, "best", ".csv", true)) },
     { label: t("tpExRanking"), run: () => {}, items: rankingItems(t, study, -1, lang) },
-    { label: "", sep: true, run: () => {} },
-    { label: t("tpExCopy"), disabled: none, why, run: run(() => copyCommand(t, study)) },
+    // (a ready table has no program: no command to copy)
+    ...(study.studyTable ? [{ label: "", sep: true, run: () => {} }, { label: t("tpExCopy"), disabled: none, why, run: run(() => copyCommand(t, study)) }] : []),
   ];
   return <button className="btn outline tp-export" data-act="export" onClick={(e) => openUnder(e, items)}>{t("swExportTable")} ▾</button>;
 }

@@ -200,7 +200,7 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
     { label: t("swFollow"), checked: !!study.view.follow, run: () => useSweeps.getState().setView({ follow: !study.view.follow }) },
   ] : [];
   // Q: a ready table has no Run step until it is asked for - the suggested runs and running them from the app, whole
-  const more: MenuItem[] = study && !study.recordings && !runStepOf(st) ? [{ label: t("sfRunMore"), run: runMore }] : [];
+  const more: MenuItem[] = study && !study.recordings && !runStepOf(st) ? [{ label: t("sfRunMore"), title: t("sfRunMoreTip"), run: runMore }] : [];
   /* Clear (owner, 2026-11-03: as in Recordings) - from the least to everything; each but the last is
      undone with Ctrl+Z, closing the studies with the notice's Undo (they are opened again) */
   const clear: MenuItem[] = [

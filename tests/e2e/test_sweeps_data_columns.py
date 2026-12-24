@@ -263,7 +263,7 @@ def test_show_holds_and_the_ticked_ones_run_again(pg):
     _step(pg, "results")
     pg.locator(".sw-sets-table tbody tr").first.locator("input[aria-label='Run this combination again']").check()
     line = pg.locator(".sw-ticked")
-    assert "1 ticked" in line.inner_text() and line.locator(".btn", has_text="Export the runs").count() == 1
+    assert "1 ticked" in line.inner_text() and line.locator(".sw-export-ticked").count() == 1
     assert line.locator(".sw-run-ticked").count() == 0                             # T3.8: a ready table has no button that runs
     _tab(pg, "next")                                                               # Run more from the app: the ticked wait there
     pg.wait_for_selector(".sw-flow[data-flow=next] .sw-rerun li")

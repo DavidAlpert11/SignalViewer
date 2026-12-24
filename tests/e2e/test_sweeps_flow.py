@@ -555,7 +555,7 @@ def test_a_runs_recording_found_by_its_number(pg, tmp_path):
     pg.locator(".sw-ident-kind").first.select_option("id")
     _step(pg, "results")
     pg.locator(".sw-table tbody tr", has_text="2").first.click()        # gain 2: runs 4, 5, 6
-    pg.wait_for_selector(".sw-detail .sw-rec-find")
+    pg.locator(".sw-detail .sw-rec-find summary").click()                # (a ready table: closed until asked for)
     pg.fill(".sw-rec-find input", "flight_{run_id}.csv")
     pg.locator(".sw-rec-find .btn", has_text="Choose").click()
     goto_folder(pg, str(recs))

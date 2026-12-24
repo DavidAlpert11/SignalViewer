@@ -11,11 +11,13 @@ import { sweepApi, type SetDetail as Detail } from "../../sweeps/api";
 import type { Condition, RecordingsPlace } from "../../sweeps/model";
 import { fmtValue, labelOf } from "../../sweeps/scales";
 import { noScenario } from "../../sweeps/coverage";
-import { said } from "../../sweeps/conclusion";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { pickPath } from "../../store";
 import { openRecordings } from "../../folderSummary";
 import { nameOf } from "../../sweeps/record";
+import { said } from "../../sweeps/conclusion";
+import { goFlow } from "../../sweeps/goFlow";
+import { setScreen } from "../../sweeps/screen";
 import { Example } from "./Example";
 
 const breaks = (c: Condition, v: unknown) => {
@@ -49,7 +51,7 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
   // how far it is from each limit
   const margins = (study.answer?.sets ?? []).filter((c) => c.part === "margin");
   const inRerun = inRerunNow(study, set);
-  const conds = study.question.conditions;
+  const conds = study.question.conditions, ready = !study.studyTable && !study.recordings;      // (13: tables somebody else ran: no program, no recordings to match)
   // a run's recording is named by its combination and its scenario
   const runName = (i: number) => nameOf(Object.fromEntries((study.answer?.sets ?? []).filter((c) => c.group === "param").map((c) => [c.name, labelOf(c, c.values[set])])), Object.fromEntries(d!.holds.map((h) => [h, d!.runs[i][d!.columns.indexOf(h)]])));
   return (
@@ -57,6 +59,7 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
       <div className="side-head">
         <h2>{t("swSetDetail")}</h2>
         <span className={holds ? "sw-badge ok" : "sw-badge bad"}>{holds ? t("swHolds") : t("swFails")}</span>
+        {d && study.question.goal && !study.recordings && <button className="btn primary sm sw-choose-this" data-act="choose-this" onClick={() => { goFlow("results"); setView({ pinned: null }); setScreen(study.tableId, { choosing: true, want: d.params as Record<string, string | number> }); }}>{t("rvChooseIt")}</button>}
         <button className="iconbtn" aria-label={t("swCloseDetail")} onClick={() => setView({ pinned: null })}>×</button>
       </div>
       {err && <p className="sw-error">{err}</p>}
@@ -110,10 +113,10 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
           </div>
           {d.recordings.length > 0
             ? <button className="btn outline" onClick={() => { void openRecordings(d.recordings, d.recordings.map((p) => { const i = d.recordingPerRun.indexOf(p); return i < 0 ? "" : runName(i); })); }}>{t("swOpenRecordings", { n: d.recordings.length })}</button>
-            : !rec && <p className="hint">{t("swNoRecordings")}</p>}
+            : !rec && !ready && <p className="hint">{t("swNoRecordings")}</p>}
           {rec && d.notFound && d.notFound.length > 0 && <p className="sw-warn">{t("swRecNotFound", { folder: `\u2066${rec.folder}\u2069`, names: `\u2066${d.notFound.join(", ")}\u2069` })}</p>}
           {recErr && <p className="sw-error">{recErr}</p>}
-          {(rec || d.recordings.length === 0) && <RecordingsFinder place={rec} />}
+          {(rec || d.recordings.length === 0) && <RecordingsFinder place={rec} closed={ready} />}
           {normStep(study.view.step) === "results" && <button className="btn outline sw-show-in-data" onClick={() => showInData(study, set)}>{t("sfShowInData")}</button>}
           <button className={"btn outline"} onClick={() => useSweeps.getState().toggleRerun(set)}>
             {inRerun ? t("swRemoveFromRerun") : t("swAddToRerun")}
@@ -126,7 +129,7 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
 
 /** M3: where the runs' recordings are when the table has no recording column - a folder and a file name made from
  *  the row, saved in the study (one Undo); each run's file is looked for only when a set is shown. */
-function RecordingsFinder({ place }: { place?: RecordingsPlace }) {
+function RecordingsFinder({ place, closed }: { place?: RecordingsPlace; /** tables somebody else ran: only when asked for */ closed?: boolean }) {
   const t = useT();
   const [pattern, setPattern] = useState(place?.pattern ?? "");
   useEffect(() => setPattern(place?.pattern ?? ""), [place?.pattern]);
@@ -136,7 +139,7 @@ function RecordingsFinder({ place }: { place?: RecordingsPlace }) {
     if (folder) save({ folder, pattern });
   };
   return (
-    <details className="sw-rec-find" open={!place}>
+    <details className="sw-rec-find" open={!place && !closed}>
       <summary>{t("swRecFind")}</summary>
       <div className="sw-row">
         <span>{t("swRecFolder")}</span>

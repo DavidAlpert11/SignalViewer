@@ -122,7 +122,7 @@ def test_every_kind_that_was_saved_is_taken_from_one_place(pg):
 def test_the_columns_as_a_csv_and_back(pg):
     _open_case(pg, "bin_xml")
     _flow(pg, "columns")
-    assert pg.locator(".pl-file[data-source]").count() == 3                      # a file is set: a small word under the name
+    assert pg.locator(".pl-file[data-source]").count() == 1                      # the one with a file: a small word under its name
     pg.locator(".sa-open").click()
     pg.locator(".sa-row[data-save=export]").click()                              # before any result: the columns are there to take
     assert pg.locator(".sw-exp-row[data-kind=table] input").is_disabled() and pg.locator(".sw-exp-row[data-kind=columns] input").is_checked()

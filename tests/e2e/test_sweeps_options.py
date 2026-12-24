@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from columns_ui import part  # noqa: E402
 from test_features import env, pg, set_language  # noqa: E402,F401
-from test_sweeps_flow import _open_table  # noqa: E402
+from test_sweeps_flow import _open_table, _panel  # noqa: E402
 from test_sweeps_workspace import _flow  # noqa: E402
 
 
@@ -54,6 +54,7 @@ def test_options_recognised_and_answered_branch_by_branch(pg, tmp_path):
     # the goal: err, smaller is better (through the store - the Goal step's own controls are tested elsewhere)
     pg.evaluate("window.__svSweeps.ask({ goal: { column: 'err', direction: 'min' } })")
     _flow(pg, "results")
+    _panel(pg, "The design choices, compared")
     tree = pg.locator("[data-testid=sw-options-tree]")
     tree.wait_for()
     pg.wait_for_selector("[data-testid=sw-options-tree] li[data-branch='controller=PID / filter_type=A'] .sw-opt-goal")

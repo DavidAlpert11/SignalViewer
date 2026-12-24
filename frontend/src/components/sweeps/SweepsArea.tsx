@@ -320,9 +320,9 @@ function StudyView({ study }: { study: Study }) {
   const [detailW, setDetailW] = usePanelWidth("swDetail", 380);
   const detail = step !== "roles" && study.view.pinned !== null && !!study.answer;
   const box = useRef<HTMLDivElement>(null);
-  const cols = `minmax(0, 1fr)${detail ? ` ${detailW}px` : ""}`;
+  const cols = "minmax(0, 1fr)", over = { "--sw-detail-w": `${detailW}px` } as React.CSSProperties;      // (the open combination lies over the side: nothing moves)
   return (
-      <div className="sw-study" ref={box} style={{ gridTemplateColumns: cols }}>
+      <div className="sw-study" ref={box} style={{ gridTemplateColumns: cols, ...over }}>
         {detail && <PanelResizer label={t("resizePanel")} style={{ insetInlineEnd: detailW - 3 }} width={detailW} setWidth={setDetailW}
           grow={-1} def={380} max={() => (box.current?.clientWidth ?? window.innerWidth) - MIN_MIDDLE} />}
         <main className={`sw-center${step === "roles" ? " ec-page" : ""}`}>

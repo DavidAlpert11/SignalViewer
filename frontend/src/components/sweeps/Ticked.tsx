@@ -8,6 +8,9 @@ import { setsExact } from "../../sweeps/exactSets";
 import { notifyError } from "../../sweeps/notify";
 import { recordRuns } from "../../sweeps/record";
 import { rerunItems, runTicked } from "../../sweeps/rerun";
+import { goFlow, stepsNow } from "../../sweeps/goFlow";
+import { exportSetTable } from "../../sweeps/setsExport";
+import { setScreen } from "../../sweeps/screen";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { activeColumns } from "../../sweeps/view";
 import { openUnder } from "./exportMenus";
@@ -25,12 +28,13 @@ export default function Ticked({ study, n }: { study: Study; n: number }) {
     try { await recordRuns(t, study, await setsExact(study, sets), many, () => saveStudyDialog(t)); } catch (e) { notifyError(e); } finally { setBusy(false); }
   };
   return (
-    <span className="sw-ticked fr-bar" role="status"><b>{t("rvTicked", { n: fmtInt(n, lang) })}</b>
+    <span className="sw-ticked fr-bar" role="status"><b>{t(n === 1 ? "rvTicked1" : "rvTicked", { n: fmtInt(n, lang) })}</b>
+      {n <= 5 && !!study.question.goal && <button className={`btn ${runs ? "outline" : "primary sw-main-act"} sw-choose-ticked`} data-act="choose-ticked" onClick={() => { goFlow("results"); setScreen(study.tableId, { choosing: true, want: null }); }}>{t("rvChooseIt")}</button>}
       {runs && <>
         <button className="btn primary sw-main-act sw-record-ticked" disabled={busy} onClick={() => { void record(); }}>{t("rvRunRecorded", { n: fmtInt(many === "all" ? sets.length * combos : sets.length, lang) })}</button>
         {combos > 1 && <button className="btn outline" title={t("rvWhichScenario")} onClick={(e) => openUnder(e, (["worst", "all"] as const).map((k) => ({ label: words[k], checked: many === k, run: () => setMany(k) })))}>{words[many]} ▾</button>}
         <button className="btn outline sw-run-ticked" onClick={() => { void runTicked(t, study, () => saveStudyDialog(t)); }}>{t("rvRunThem")}</button></>}
-      <button className="btn outline sw-export-ticked" onClick={(e) => openUnder(e, rerunItems(t))}>{t("rvExportRuns")} ▾</button>
+      <button className="btn outline sw-export-ticked" onClick={(e) => { if (study.studyTable || stepsNow().includes("next")) openUnder(e, rerunItems(t)); else void exportSetTable(t, study, sets); }}>{study.studyTable || stepsNow().includes("next") ? `${t("rvExportRuns")} ▾` : t("rvExportThem")}</button>
       <button className="linklike" onClick={() => useSweeps.getState().setView({ rerun: [], rerunSplit: [] })}>{t("rvUntick")}</button>
     </span>
   );

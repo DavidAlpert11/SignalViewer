@@ -8,6 +8,7 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import limit  # noqa: E402
 from test_features import env, goto_folder, pg  # noqa: E402,F401
 from test_sweeps_flow import _bar_menu, _checked, _close_studies, _idle, _open_table, _optimize, _panel, _step, _to_sweeps  # noqa: E402
 
@@ -119,7 +120,7 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
     page = pg.frame_locator("iframe.tp-boss-frame")
     page.locator("h1:has-text('azimuth 60, gain 2')").wait_for()
-    assert "If payload is 120, miss is 34" in "".join(c for c in page.locator(".warn").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    assert "If payload is 120, ✓ breaks the limits: miss is 34" in "".join(c for c in page.locator(".warn").inner_text() if c not in "\u2066\u2067\u2068\u2069")
     pg.locator(".tp-boss-page button[aria-label=Close]").click()
     # 7. show what happens in it: what makes the program record is asked once, then the run is in the list
     pg.locator("[data-act=record]").click()
@@ -162,3 +163,96 @@ def test_a_lone_one_is_a_point_of_the_picture(pg, tmp_path):
     assert pg.locator(".menu.ctx button").count() <= 12
     pg.keyboard.press("Escape")
     assert os.path.exists(tmp_path / "many.csv")
+
+
+def test_the_chosen_one_is_never_the_star(pg, tmp_path):
+    """Rule W, the people test: ★ is always the best and ✓ the chosen one - headline, picture, list, card, Data -, a row that was
+    ticked is what *Choose this* takes, and the page for the boss tells the chosen one's own facts, on one page."""
+    rows = [f"{a},{g},{w},{p},{10 + abs(a - 60) / 5 + abs(g - 2) * 4 + w / 5 + max(0, p - 100)}\n" for a in (20, 40, 60, 80, 100) for g in (1, 2, 3) for w in (0, 5) for p in (80, 100, 120)]
+    (tmp_path / "w.csv").write_text("azimuth,gain,wind,payload,miss\n" + "".join(rows))
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _open_table(pg, tmp_path, "w.csv")
+    _step(pg, "roles")
+    for c, r in (("azimuth", "param"), ("gain", "param"), ("wind", "hold"), ("payload", "assume"), ("miss", "output")):
+        pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
+    pg.evaluate("window.__svSweeps.ask({ goal: { column: 'miss', direction: 'min' }, assumed: { payload: 100 } })")
+    limit(pg, "miss", "<=", 25)
+    _step(pg, "results")
+    pg.wait_for_selector("[data-testid=sw-best]:has-text('azimuth 60, gain 2')")
+    pg.locator("[data-act=all]").first.click()
+    row = pg.locator(".sw-sets-table tbody tr").nth(1)
+    row.locator("input").check()
+    pg.locator("[data-act=choose-ticked]").click()
+    pg.wait_for_selector(".cho-way:has-text('ticked')")
+    first = pg.locator(".cho-way").first
+    assert "ticked" in first.inner_text() and first.locator("input").is_checked()
+    pg.fill(".cho-why input", "it is what we have")
+    pg.locator(".cho-ok").click()
+    pg.wait_for_selector("[data-testid=sw-chosen]:has-text('it is what we have')")
+    assert pg.locator(".fr-answer").get_attribute("data-mark") == "check"
+    assert "azimuth 60, gain 2" in pg.locator("[data-testid=sw-best-is]").inner_text()
+    marks = pg.locator(".sw-sets-table tbody tr[data-chosen], .sw-sets-table tbody tr[data-best]")
+    assert marks.count() == 2 and pg.locator(".sw-sets-table tr[data-best][data-chosen]").count() == 0
+    pg.locator(".fr-back").first.click()
+    pg.wait_for_selector(".rv-body[data-busy='0']")
+    for m in ("star", "check"):
+        assert pg.locator(f".op [data-mark={m}]").count() == 1
+    card = pg.locator(".ask[data-line='assume:payload']")
+    assert card.inner_text().index("✓") < card.inner_text().index("★")
+    card.click()
+    pg.wait_for_selector("[data-testid=sw-small] tr[data-who='✓']")
+    assert pg.locator("[data-testid=sw-small] tbody tr").count() >= 2 and pg.locator("[data-testid=sw-small] td.bad").count() >= 1
+    pg.locator("[data-act=boss]").click()                                       # a ready table: the page is its black button
+    pg.wait_for_selector(".tp-boss-page[data-busy='0']")
+    html = pg.locator(".tp-boss-frame").get_attribute("srcdoc")
+    html = "".join(c for c in html if c not in "\u2066\u2067\u2068\u2069")
+    assert "SHA-" not in html and "How it was done" not in html and "✓ Chosen" in html and "payload is 120" in html
+    p2 = pg.context.new_page()
+    p2.set_content(html)
+    pdf = p2.pdf(prefer_css_page_size=True)
+    p2.close()
+    import io
+    import pypdf
+    assert len(pypdf.PdfReader(io.BytesIO(pdf)).pages) == 1
+    pg.locator(".tp-boss-how input").check()
+    pg.wait_for_function("document.querySelector('.tp-boss-frame')?.srcdoc.includes('How it was done')")
+    pg.locator(".tp-boss-how input").uncheck()
+    pg.locator(".tp-boss-page button[aria-label=Close]").click()
+    _step(pg, "raw")
+    pg.wait_for_selector(".pp canvas[data-star='1'][data-chosen='1']")
+
+
+def test_tables_measured_in_one_scenario_each(pg, tmp_path):
+    """W3, the people test (Rina): green and the counts are where it was measured, no ×; each table at each wind in one small table."""
+    for n, k in (("A", 30), ("B", 12)):
+        (tmp_path / f"design_{n}.csv").write_text("Kp,wind,over,fuel\n" + "".join(f"{1 + i / 10 + ord(n) / 1000:.3f},{i % 2 * 5},{i},{20 - i / 3 + (n == 'B')}\n" for i in range(k)))
+    _to_sweeps(pg)
+    _close_studies(pg)
+    from test_features import goto_folder
+    pg.locator(".sw-welcome .sw-open-any").click()
+    goto_folder(pg, str(tmp_path))
+    for i, n in enumerate("AB"):
+        pg.locator(".dialog .fs-row", has_text=f"design_{n}.csv").click(modifiers=["Control"] if i else [])
+    pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_selector(".tp-chip >> nth=1")                                    # (the first opens alone, then both together)
+    pg.wait_for_function("window.__svSweeps.idle()")
+    _step(pg, "roles")
+    for c, r in (("Kp", "param"), ("wind", "hold"), ("over", "output"), ("fuel", "output")):
+        if pg.locator(f"select[aria-label='Role of {c}']").get_attribute("data-role") != r:
+            pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
+        pg.wait_for_function("window.__svSweeps.idle()")
+    pg.evaluate("window.__svSweeps.ask({ goal: { column: 'fuel', direction: 'min' } })")
+    limit(pg, "over", "<=", 9)
+    _step(pg, "results")
+    pg.locator(".fr-back").first.click()                                        # (the helper opens the list)
+    pg.wait_for_selector("[data-testid=sw-small] tbody tr")
+    text = pg.locator("[data-testid=sw-small]").inner_text()
+    assert "5 of 15 (33 %)" in text and "5 of 6 (83 %)" in text, text
+    assert "design_A 30, design_B 12" in pg.locator(".fr-say").inner_text()
+    pg.locator("[data-act=all]").first.click()
+    cells = pg.locator(".sw-sets-table tbody td.st-2").all_inner_texts()
+    assert cells.count("✓") == 20 and "✗" not in cells, cells
+    pg.locator(".fr-acts [data-act=more]").click()
+    assert pg.locator(".menu.ctx button", has_text="Run").count() == 0               # nothing that runs on a ready table
+    pg.keyboard.press("Escape")

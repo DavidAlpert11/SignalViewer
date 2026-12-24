@@ -9,10 +9,12 @@ import { runsPicture } from "../../sweeps/pictureOf";
 import { wireQuestion, type Study } from "../../sweeps/state";
 import { stripApi } from "../../sweeps/stripApi";
 import OnePicture from "./OnePicture";
+import SmallTable from "./SmallTable";
+import type { Small } from "../../sweeps/smallTable";
 
 const EVERY = 1_000_000;                     // no sample: every run is in the picture
 
-export function ScenarioPicture({ study, onPick }: { study: Study; onPick: (i: number) => void }) {
+export function ScenarioPicture({ study, onPick, table }: { study: Study; onPick: (i: number) => void; /** each table at each scenario, under it */ table?: Small | null }) {
   const t = useT();
   const [runs, setRuns] = useState<Map<string, Col> | null>(null), [err, setErr] = useState("");
   const at = study.answer?.sets;
@@ -26,6 +28,7 @@ export function ScenarioPicture({ study, onPick }: { study: Study; onPick: (i: n
   const p = useMemo(() => (runs ? runsPicture(t, study, runs) : null), [t, study, runs]);
   return (
     <section className="fr-card fr-fig" data-testid="sw-picture">
+      {table && <SmallTable table={table} onPick={onPick} />}
       {p ? <><h2>{p.title}</h2><p className="fr-small op-key">{p.key.map((v, i) => <span key={v}><i style={{ background: category(i) }} aria-hidden="true" /> <bdi dir="ltr">{p.of} {v}</bdi></span>)}</p>
         <OnePicture picture={p.picture} label={p.title} onPick={(i) => { if (i >= 0) onPick(i); }} /></> : <p className="empty-note">{err || t(runs ? "swNoAxes" : "rvReading")}</p>}
     </section>

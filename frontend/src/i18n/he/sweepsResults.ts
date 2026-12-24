@@ -16,7 +16,7 @@ export const he: typeof en = {
   rvBestEach: "{c} הכי קטן לכל {h}", rvBestEachMax: "{c} הכי גדול לכל {h}", rvHoldOf: "{k} מתוך {n} עומדים", rvCombos: "{n} צירופים", rvByScenarioLead: "הטוב ביותר לכל {h} בנפרד; אין אחד לכולם.",
   rvNoGoalHold: "{n} מתוך {of} צירופים עומדים בגבולות", rvNoGoalLead: "עוד לא נאמר מי מהם טוב יותר: צריך מטרה.",
   rvChosen: "נבחר:", rvChosenNoWhy: "לא נכתבה סיבה", rvEdit: "עריכה", rvTakeBack: "ביטול הבחירה",
-  rvChoose: "לבחור…", rvChooseWhy: "למה, במשפט אחד", rvChooseThis: "זה הצירוף", rvChooseOpen: "זה שפתוח", rvChooseLine: "זה שבשורה הזאת", rvCloserN: "לבדוק מקרוב סביב ★ ({n} ריצות)", rvCloserTip: "הסבב הבא, ליד הטוב ביותר: נקבע במסך ההרצה, עוד לא נשלח כלום",
+  rvChoose: "לבחור…", rvChooseWhy: "למה, במשפט אחד", rvChooseThis: "זה הצירוף", rvChooseOpen: "זה שפתוח", rvChooseLine: "זה שבשורה הזאת", rvCloserN: "לבדוק מקרוב סביב {mark} ({n} ריצות)", rvCloserTip: "הסבב הבא, ליד הטוב ביותר: נקבע במסך ההרצה, עוד לא נשלח כלום",
   rvRecordAgain: "להריץ שוב עם הקלטה", rvAgainBeside: "להריץ שוב אותו ואת השכנים", rvAgainSent: "{n} צירופים נשלחו שוב",
   rvBetween: "להריץ ביניהם", rvChangeLimit: "לשנות את הגבול", rvRunMissing: "להריץ שוב את ה-{n}", rvRunMissing1: "להריץ אותה שוב",
   rvFurther: "להעמיק", rvShowBest: "להראות את ★ בנתונים", rvOpenBest: "כל הריצות של ★",
@@ -63,8 +63,12 @@ export const he: typeof en = {
   bpBy: "[השם שלך]", bpChose: "בחרנו {set}", bpNotYet: "עוד אין המלצה", bpNotYetWhy: "עוד לא נבחר צירוף. הטוב ביותר עד כה: {set}.", bpNotYetNone: "עוד אין צירוף שעומד בגבולות.",
   bpAllowed: "מותר: {list}.", bpWorstOf: "ב-{col} הגרוע מבין {among}", bpOver: "על פני {list}", bpWith: "עם {list}", bpTrust: "למה אפשר לסמוך על זה", bpChange: "מה ישנה את ההחלטה", bpNext: "מה הלאה",
   bpBack: "כל {n} הריצות חזרו.", bpBackSome: "חזרו {n} מתוך {of} ריצות.", bpNothingChanges: "שום דבר שנוסה לא משנה אותה.", bpUntested: "אף הנחה לא נוסתה בערך אחר.", bpIf: "אם {c} יהיה {v}, {goal} יהיה {then}: מעל הגבול.", bpThen: "אז {set} עומד ({v})", bpName: "השם שלך",
-  bpNextRecord: "ריצה אחת עם הקלטה, כדי להראות מה קורה בה.", bpNextRecorded: "יש הקלטה שלו שאפשר לראות.", bpNextCloser: "סבב ליד ★: {n} ריצות.", bpNextChoose: "לבחור צירוף, עם הסיבה.", bpNextNone: "לא מתוכנן עוד כלום.",
+  bpNextRecord: "ריצה אחת עם הקלטה, כדי להראות מה קורה בה.", bpNextRecorded: "יש הקלטה שלו שאפשר לראות.", bpNextCloser: "סבב סביב {mark}: {n} ריצות.", bpNextChoose: "לבחור צירוף, עם הסיבה.", bpNextNone: "לא מתוכנן עוד כלום.",
   bpHow: "איך זה נעשה", bpCaption: "כל נקודה היא צירוף. ירוק: בתוך הגבולות. הקו: רק {c} משתנה.", bpCaptionPlain: "כל נקודה היא צירוף. ירוק: בתוך הגבולות.",
+  // W: ★ is the best, ✓ the chosen one
+  rvExportThem: "לייצא אותם…", rvTicked1: "אחד מסומן", rvTriedMore: ", ועוד {n} לידם", rvChosenMark: "נבחר", rvBestIs: "הטוב ביותר הוא {set}: {v}.", rvChooseIt: "לבחור בזה", rvChooseTicked: "מסומן", rvAlongWhich: "לאורך", rvAlongTip: "הקלט שלאורכו התמונה",
+  rvWho_chosen: "נבחר", rvWho_best: "הטוב ביותר", rvWho_second: "השני", rvAssumedAt: "ההנחה", rvByTable: "כל טבלה בכל {h}", rvByTableBest: "הטוב ביותר {v}", rvByTableOf: "{k} מתוך {n} ({p}%)", rvByTableAll: "{n} צירופים",
+  bpMind: "כדאי לדעת", bpHowAsk: "עם איך זה נעשה", bpNoChange: "שום דבר שנוסה לא משנה את ההחלטה.",
   // a table of recordings says recordings (RECORDING_WORDS)
   rcAllIn: "{n} הקלטות",
   rcSomeIn: "{n} מתוך {of} הקלטות",

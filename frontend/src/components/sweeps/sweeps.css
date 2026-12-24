@@ -588,7 +588,6 @@
 @media (max-width: 899px) {
   .sw-study { grid-template-columns: minmax(0, 1fr) !important; }
   .sw-study > .resizer { display: none; }
-  .sw-study > .sw-detail { position: absolute; z-index: 14; inset-block: 0; inset-inline-end: 0; width: min(380px, 92vw); box-shadow: var(--shadow-lg); }
 }
 
 /* the Goal step: several rows edited together, a new column, the column search */
