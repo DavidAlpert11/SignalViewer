@@ -6,6 +6,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 import pandas as pd
@@ -14,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from svcore import launcher as L
-from svcore import loop
+from svcore import loop, night
 from svcore import study as S
 from svcore import study_lock
 
@@ -340,3 +341,29 @@ def test_study_show_says_that_a_round_was_cut_off(tmp_path, monkeypatch):
     path.write_text(json.dumps({"version": 1, "name": "a", "tables": [{"id": "T1", "paths": []}], "shared": [{"name": "az"}],
                                 "search": {"params": {"az": {"text": "1, 2"}}}}), encoding="utf-8")
     assert study_agents.show(str(path))["interrupted"]["left"] == 4 and asked == [str(path)]
+
+
+def test_one_value_that_never_worked_does_not_stop_the_night(tmp_path):
+    """The case *A run that fails*: round 1 worked; round 2 began with five runs of one value that fails - the other runs
+    of the round were kept waiting for an answer."""
+    p = make(tmp_path, "1:1:2", workers=1)
+    d = json.load(open(p))
+    d["shared"].append({"name": "b"})
+    d["search"]["params"]["b"] = {"text": "0"}
+    d["launcher"]["params_template"] = d["launcher"]["params_template"].replace('"a": {{a}}', '"a": {{a}}, "b": {{b}}')
+    json.dump(d, open(p, "w"))
+    loop.run_round(S.load(p))
+    say(tmp_path, fail=[7])
+    sets = [{"a": 7, "b": k} for k in range(1, 8)] + [{"a": 8, "b": k} for k in range(1, 4)]
+    loop.start_background(S.load(p), "next", manual={"sets": sets})
+    until(lambda: not loop.busy(S.load(p)))
+    states = [q.state for q in S.load(p).history[1].proposals]
+    assert states == ["failed"] * 7 + ["done"] * 3
+
+
+def test_failures_at_several_values_pause_a_study_that_had_worked(tmp_path):
+    """The licence lost at 02:00: other rounds worked, now everything fails."""
+    w = night.Watch(str(tmp_path), threading.Event(), {str(i): {"a": i, "b": 5} for i in range(9)}, [{"a": 1, "b": 5}])
+    for i in range(5):
+        assert w.paused is None and w.ended(str(i), 3, "licence denied") == 3
+    assert w.paused

@@ -204,10 +204,15 @@ def disk_full(folder: str) -> str:
 # ------------------------------------------------------------------ U6: a bad start
 
 class Watch:
-    """The round being sent, run by run: five first failures alike pause it, a full disk stops it."""
+    """The round being sent, run by run: five first failures alike pause it, a full disk stops it. Not when the program has
+    worked in this study and the failures are all at one value that never did (Kd = 18): that is the value, not the night - the
+    others of the round go on, and one that fails elsewhere too pauses it."""
 
-    def __init__(self, rdir: str, stop: threading.Event):
+    def __init__(self, rdir: str, stop: threading.Event, values: Optional[Dict[str, Dict[str, Any]]] = None,
+                 worked: Optional[List[Dict[str, Any]]] = None):
         self.rdir, self.stop = rdir, stop
+        self.values, self.worked = values or {}, worked or []       # each run's inputs; those of the runs that gave a result before
+        self.failed: List[str] = []
         self.good = 0
         self.alike: List[str] = []
         self.first = True                               # until something good, a different failure, or "go on anyway"
@@ -237,10 +242,18 @@ class Watch:
                 why = f"{code}|{re.sub(r'[0-9]+', '#', said)}"
                 self.alike = [*self.alike, why] if not self.alike or self.alike[-1] == why else [why]
                 self.first = len(set(self.alike)) == 1
-                if len(self.alike) >= SAME_FAILURES and self.paused is None:
+                self.failed = [*self.failed, key] if len(self.alike) > 1 else [key]
+                if len(self.alike) >= SAME_FAILURES and self.paused is None and not self._one_value():
                     self.paused = {"why": "same_failure", "runs": len(self.alike), "said": said, "exit": code, "at": time.time()}
                     write(self.rdir, paused=self.paused)
         return code
+
+    def _one_value(self) -> bool:
+        """What failed so far has one value in common that no run with a result ever had."""
+        bad = [self.values[k] for k in self.failed if k in self.values]
+        if not self.worked or len(bad) < len(self.failed):
+            return False
+        return any(all(v.get(c) == x for v in bad) and not any(v.get(c) == x for v in self.worked) for c, x in bad[0].items())
 
     def go_on(self) -> None:
         with self.lock:
