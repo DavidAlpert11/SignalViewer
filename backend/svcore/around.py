@@ -52,6 +52,21 @@ def done(s: studies.Study) -> bool:
     return True
 
 
+def agreed(s: studies.Study, name: str) -> List[float]:
+    """The values of an input the user agreed to in *Look closer*: those of the rounds sent around one combination. They count
+    as typed for near the best (the text in Columns is not changed)."""
+    out: Dict[float, None] = {}
+    for r in s.history:
+        b = r.extra.get(KEY)
+        if isinstance(b, dict) and b.get("mode") == "one":
+            own = {t.id: next((o for o, c in t.rename.items() if c == name), name) for t in s.tables}
+            for q in r.proposals:
+                v = _num(q.values.get(own.get(q.table, name), q.values.get(name)))
+                if v is not None:
+                    out[round(v, 12)] = None
+    return sorted(out)
+
+
 def keep(s: studies.Study, without: Any) -> None:
     left = [str(c) for c in without] if isinstance(without, list) else []
     if left:
