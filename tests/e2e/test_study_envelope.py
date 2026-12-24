@@ -42,7 +42,8 @@ INK_LEFT = """(name) => {
   const cv = document.querySelector('.pp canvas'), ax = [...document.querySelectorAll('.pp-axis-name')].find((b) => b.textContent.trim() === name);
   const r = cv.getBoundingClientRect(), a = ax.getBoundingClientRect(), dpr = cv.width / r.width;
   const xa = a.left + a.width / 2 - r.left, ya = a.bottom - r.top;
-  const x0 = Math.round((xa - 14) * dpr), x1 = Math.round((xa - 3) * dpr), y0 = Math.round((ya + 26) * dpr), y1 = Math.round((ya + 48) * dpr);
+  // (the last stretch of the line under the axis' own top number: it is dashed, so a longer one than a dash and a gap)
+  const x0 = Math.round((xa - 40) * dpr), x1 = Math.round((xa - 3) * dpr), y0 = Math.round((ya + 26) * dpr), y1 = Math.round((ya + 90) * dpr);
   const d = cv.getContext('2d').getImageData(x0, y0, x1 - x0, y1 - y0).data;
   let ink = 0;
   for (let i = 3; i < d.length; i += 4) if (d[i] > 40) ink++;

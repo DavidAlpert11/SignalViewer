@@ -30,6 +30,7 @@ step, 4 some runs failed, 5 timed out.
 """
 import argparse
 import json
+import os
 import sys
 from typing import Any, Callable, Dict, List, Optional
 
@@ -429,7 +430,7 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
                 raise L.LauncherError(night.disk_full(s.folder))
         except (L.LauncherError, StudyError, OSError) as e:
             ended.append("error")
-            return _err(night.disk_said(e, s.folder))
+            return _err(night.disk_said(e, os.path.dirname(os.path.abspath(a.study))))      # (refused before the study was read: no s yet)
         rounds += 1
         _print_status(st, say)
         from svcore import whole
