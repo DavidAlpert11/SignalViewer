@@ -227,3 +227,21 @@ def test_my_conclusion_is_one_text_of_the_study(made, tmp_path, capsys):
     for more in ([], ["--full"]):
         assert main(["study-report", str(made), "--out", str(tmp_path / "x.html"), *more]) == 0
         assert "Fly it at 60." in (tmp_path / "x.html").read_text(encoding="utf-8"), more
+
+
+def test_a_column_of_the_apps_own_is_never_an_input_left_out(made):
+    """Truth 4: with a failed run `state` varies, and the page said "state was not taken into account; ✓ was measured at state done"."""
+    from svcore.sweep import describe
+    from svcore.sweep.shape import left_out
+    table, q = question_of_table(S.load(made))
+    n = len(table)
+    table = table.assign(state=["failed" if i % 9 == 0 else "done" for i in range(n)], matched=[i % 2 for i in range(n)], table=[f"T{i % 2}" for i in range(n)], _source=[f"f{i % 3}.csv" for i in range(n)], per=range(1, n + 1))
+    for c in ("per", "state", "matched", "table", "_source", "run_id", "round"):
+        q["roles"][c] = "ignore"
+    q["roles"]["wind"] = "ignore"
+    q.update(chosen={"set": MINE, "why": "ours", "goal": 17.7}, assume=["payload"], assumed={"payload": 100})
+    p = prepare(table, q)
+    a = answer(p, q)
+    text = re.sub("[\u2066-\u2069]", "", boss_page.page(p, a, q, conclusion(p, a, q), boss_file.words("en"), title="t").markdown())
+    assert re.findall(r"(\w+) was not taken into account", text) == ["wind"]
+    assert [x["column"] for x in left_out(table, q["roles"], {x["name"]: x["role"] for x in describe(table)}, p, a["data"])] == ["wind"]
