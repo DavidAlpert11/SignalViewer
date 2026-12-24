@@ -104,7 +104,7 @@ def test_ar4_the_open_table_read_by_itself(pg):
     pg.locator(".areas button[data-area=report]").click()
     pg.wait_for_selector(".rd .rd-text")
     pg.evaluate("() => window.__sv.state().commit(w => { w.report = { ...(w.report || {}), doc: { ...(w.report?.doc || {}), text: '# T\\n\\n[[answer]]\\n\\n## Tuning\\n\\n[[sweep auto]]\\n' } }; return w; })")
-    preview_has(pg, "The answer:", "Nothing was chosen. The best so far: ", "What moves each result", "The combinations that meet the limits",
+    preview_has(pg, "The answer:", "Nothing was chosen. The best so far: ", "What moves each result", "Failures",
                 "What to try next", "crashed: 4 of 810 runs", "data:image/png;base64")
     html = S(pg, "s.reportPreviewHtml")
     assert "Sweeps&#x27; guess" not in html and "Sweeps' guess" not in html          # the study's own roles: no guess said
