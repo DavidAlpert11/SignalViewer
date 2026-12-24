@@ -3,7 +3,7 @@ import { call } from "../api";
 
 /** TR1: one chosen set at one value of the column studied */
 export interface AcrossCell {
-  value: string | number; ran: boolean; holds?: boolean; complete?: boolean; goal?: number | null; best?: number | null;
+  value: string | number; ran: boolean; /** a run of it gave no result, so it neither holds nor fails: where ("wind 5"; "": not said) */ lacks?: string; holds?: boolean; complete?: boolean; goal?: number | null; best?: number | null;
   loss?: number | null; lossPct?: number | null; rank?: number | null; of?: number;
   conditions?: { ok: boolean; worst: number | null; margin: number | null; norm: number | null }[];
   /** the limiting condition's index (the smallest margin) */
@@ -124,6 +124,7 @@ export interface WireQuestion {
   monteCarlo?: { statistic: McStatistic; chance?: number };
 }
 /** A question with what only the conclusion reads (none: the study file's own). */
+export interface BossAsk { id: string; question: ConclusionQuestion; lang: "en" | "he"; title: string; name: string; mine: string; how: boolean }
 export type ConclusionQuestion = WireQuestion & { assume?: string[]; prefer?: Record<string, string | number>; chosen?: Chosen | null };
 export type WhatIf = ({ kind: "assumption" } & ConclusionAssumption) | ({ kind: "preferred" } & ConclusionPreferred);
 /** R48-A3: a column's histogram on the whole table - an output over every run, a parameter over every set */
@@ -305,6 +306,10 @@ export const sweepApi = {
   /** `draw` with runs: the cap, the brush (above the cap the sample is of the runs it keeps) and the open set */
   /** `lane`: a newer call in the same lane of the table stops this one on a big table (the answer, the runs to draw) */
   /** rules T - T3: the whole conclusion of the answer on screen, asked after it (the answer never waits for it) */
+  /** the page for the boss, made by the server; file: what its file is called */
+  boss: (a: BossAsk) => call<{ html: string; title: string; file: string; decided: boolean }>("/api/sweep/boss", a),
+  /** ... as a file: .html, .pdf (this page printed by the computer's browser, else the report's PDF) or .docx */
+  bossSave: (a: BossAsk, path: string) => call<{ path: string; made: "page" | "browser" | "report" }>("/api/sweep/boss/save", { ...a, path }),
   conclusion: (id: string, question: ConclusionQuestion) => call<Conclusion>("/api/sweep/conclusion", { id, question }),
   whatIf: (id: string, question: ConclusionQuestion, column: string, value: string | number) => call<WhatIf>("/api/sweep/what-if", { id, question, column, value }),
   /** the block to keep for a decision (the study's `chosen`, a table's question.chosen) - the page saves it */

@@ -935,7 +935,7 @@ export const swHe: typeof swEn = {
   swAcHoldsIn: "בתוך הגבולות ב-{h} מתוך {n} ערכים",
   swAcFailsAt: "נכשל ב-{v} ‏({cond})",
   swAcNotRun: "לא רץ ב-{v}",
-  swAcNotRunS: "לא רץ",
+  swAcNotRunS: "לא רץ", swAcNotKnown: "לא ידוע ב-{v}: {x}", swAcNoResultAt: "אין תוצאה ב-{at}", swAcNoResult: "אין תוצאה",
   swAcLoss: "ההפסד הגדול ביותר {loss} ‏({pct}) ב-{v}",
   swAcNoLoss: "הטוב ביותר בכל מקום שהוא בתוך הגבולות",
   swAcLimits: "מגביל: {list}",

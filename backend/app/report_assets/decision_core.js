@@ -63,7 +63,9 @@
         }
         stats[col] = o;
       }
-      const complete = seen.map(s => (s.size === all.size && s.size > 0 ? 1 : 0));
+      // (a run with no value is no result: nothing is known of its set there)
+      const read = [grid.goal.column, ...grid.conditions.filter(c => c.editable).map(c => c.column)].filter(c => stats[c]);
+      const complete = seen.map((s, j) => (s.size === all.size && s.size > 0 && !read.some(c => stats[c].nan[j] > 0) ? 1 : 0));
       return Object.assign({}, cs, { stats, complete, scenarios: all.size });
     });
     return Object.assign({}, grid, { cases });
@@ -207,6 +209,9 @@
     this.decision = this._decision();
   }
 
+  /** It has a result in every scenario of the case: else that it breaks a limit there is not known. */
+  Decision.prototype.judged = function (i, w) { const x = this.cell(i, w); return !!(x && x.complete); };
+
   // TR23: greedy / compromise / safe (decision.py _proposals - the same rule)
   Decision.prototype._proposals = function () {
     const knee = this.trade ? this.trade.knee : null, comp = knee != null ? knee : this.balanced;
@@ -216,7 +221,7 @@
       const ys = others.filter(w => this.ok(i, w)).map(w => this.rel(i, w)).filter(y => y != null);
       const same = (out.find(p => p.set === i) || {}).kind || null;
       out.push({ kind, set: i, same, x: this.plan != null && this.ok(i, this.plan) ? this.rel(i, this.plan) : null,
-        y: ys.length ? Math.max(...ys) : null, fails: this.D.filter(w => !this.ok(i, w)).length });
+        y: ys.length ? Math.max(...ys) : null, fails: this.D.filter(w => !this.ok(i, w)).length, open: this.D.filter(w => !this.judged(i, w)).length });
     }
     return out;
   };
@@ -239,7 +244,7 @@
       const ys = others.filter(w => this.ok(i, w)).map(w => this.rel(i, w)).filter(y => y != null);
       const wsum = held.reduce((a, w) => a + this.W.length - place.get(w), 0);
       const exp = wsum ? held.reduce((a, w) => a + (this.W.length - place.get(w)) * (this.rel(i, w) || 0), 0) / wsum : null;
-      return { set: i, x, y: ys.length ? Math.max(...ys) : 0, fails: others.length - others.filter(w => this.ok(i, w)).length, exp };
+      return { set: i, x, y: ys.length ? Math.max(...ys) : 0, fails: others.length - others.filter(w => this.ok(i, w)).length, open: others.filter(w => !this.judged(i, w)).length, exp };
     });
     const whole = pts.filter(p => p.x != null && p.fails === 0);
     const front = whole.filter(p => !whole.some(q => q !== p && q.x <= p.x + EPS && q.y <= p.y + EPS && (q.x < p.x - EPS || q.y < p.y - EPS))).map(p => p.set);
@@ -259,7 +264,10 @@
     const out = [];
     this.conds.forEach((c, k) => {
       if (!c.editable) { if (!x.pass[k]) out.push({ k, past: null }); }
-      else if (this.on[k] && !x.pass[k]) { const m = x.margin[k]; out.push({ k, past: m == null || !isFinite(m) ? null : -m }); }
+      else if (this.on[k] && !x.pass[k]) {
+        const v = x.worst[k], L = this.lims[k];                  // (one run of it lacks the value: another can break the limit all the same)
+        out.push({ k, past: v != null && !passOp(c.op, v, L) ? Math.abs(v - L) / (Math.abs(L) || 1) : null });
+      }
     });
     return out;
   };
@@ -377,8 +385,8 @@
       hardest: this.hardest,
       critical: this.rec ? this.critical(this.rec.set).map(c => ({ k: c.k, margin: fin(c.margin), brokenIn: c.brokenIn })) : [],
       decision: this.decision.map(d => d.kind),
-      proposals: this.proposals.map(p => (p.set == null ? { kind: p.kind, set: null } : { kind: p.kind, set: p.set, same: p.same, x: fin(p.x), y: fin(p.y), fails: p.fails })),
-      trade: this.trade == null ? null : Object.assign({}, this.trade, { points: this.trade.points.map(p => ({ set: p.set, x: fin(p.x), y: fin(p.y), fails: p.fails, exp: fin(p.exp) })) })
+      proposals: this.proposals.map(p => (p.set == null ? { kind: p.kind, set: null } : { kind: p.kind, set: p.set, same: p.same, x: fin(p.x), y: fin(p.y), fails: p.fails, open: p.open })),
+      trade: this.trade == null ? null : Object.assign({}, this.trade, { points: this.trade.points.map(p => ({ set: p.set, x: fin(p.x), y: fin(p.y), fails: p.fails, open: p.open, exp: fin(p.exp) })) })
     };
   };
 

@@ -103,7 +103,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "needsAlone": "{c} ({p})", "needsSeveral": "several limits loosened",
         "ifCase": "If {c}", "mostLikely": "most likely", "leastLikely": "least likely",
         "noSettingHere": "no setting meets the limits here", "notRun": "not run here",
-        "notEveryScenario": "not every scenario ran", "metBest": "limits met · the best possible",
+        "notEveryScenario": "not known: no result in every scenario", "openIn": "not known in {n} other case(s)", "metBest": "limits met · the best possible",
         "metLoss": "limits met · {p} vs the best", "brokenBy": "{c} limit broken by {p}",
         "brokenFixed": "{c} not met", "emptyRun": "✗ a run has no value",
         "recSafe": "Use the setting that works for {every}", "everySolvable": "every solvable case",
@@ -269,7 +269,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "needsAlone": "{c} ({p})", "needsSeveral": "הרחבה של כמה מגבלות",
         "ifCase": "אם {c}", "mostLikely": "הסביר ביותר", "leastLikely": "הכי פחות סביר",
         "noSettingHere": "אף כוונון לא בתוך הגבולות כאן", "notRun": "לא רץ כאן",
-        "notEveryScenario": "לא כל התרחישים רצו", "metBest": "בתוך הגבולות · הטוב ביותר האפשרי",
+        "notEveryScenario": "לא ידוע: אין תוצאה בכל תרחיש", "openIn": "לא ידוע ב-{n} מקרים אחרים", "metBest": "בתוך הגבולות · הטוב ביותר האפשרי",
         "metLoss": "בתוך הגבולות · {p} מול הטוב ביותר", "brokenBy": "חריגה ממגבלת {c} ב-{p}",
         "brokenFixed": "{c} לא מתקיים", "emptyRun": "✗ לריצה אין ערך",
         "recSafe": "להשתמש בכוונון שעובד עבור {every}", "everySolvable": "כל מקרה פתיר",
@@ -711,15 +711,20 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
             return W["worksSolvable"] if len(d.solv) < len(d.W) else W["worksEvery"]
         return W["propCompromise"] if o["kind"] == "knee" else W["balanced"]
 
+    def known_broken(i: int, w: int) -> List[Dict[str, Any]]:
+        """What it breaks for sure: with a result missing, only what a value that did come breaks."""
+        x, b = d.cell(i, w), d.broken(i, w)
+        return b if x is None or x["complete"] else [z for z in b if z["past"] is not None]
+
     def status(i: int, w: int) -> str:
         x = d.cell(i, w)
         if d.best[w] < 0:
             return W["noSettingHere"]
         if x is None:
             return W["notRun"]
-        if not x["complete"]:
+        b = known_broken(i, w)
+        if not x["complete"] and not b:
             return W["notEveryScenario"]
-        b = d.broken(i, w)
         if b:
             return ", ".join(broken(z) for z in b)
         rel = d.rel(i, w)
@@ -755,7 +760,9 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
             inp = (f"{_fmt(c_['g'])} ({W['propBest'] if (p_['x'] or 0) <= 1e-12 else W['propGivesUp'].format(p=_pa(p_['x']))})"
                    if c_ is not None and c_["ok"] else W["propBreaksPlan"].format(c=cn))
             fails = p_["fails"] - (0 if c_ is not None and c_["ok"] else 1)
-            rest = (W["tradeGreedyBreaks"].format(n=fails) if fails > 0 else W["propHoldsAll"]
+            open_ = p_["open"] - (0 if d.judged(p_["set"], d.plan) else 1)
+            fails -= open_
+            rest = (" · ".join([*([W["tradeGreedyBreaks"].format(n=fails)] if fails > 0 else []), *([W["openIn"].format(n=open_)] if open_ > 0 else [])]) if fails > 0 or open_ > 0 else W["propHoldsAll"]
                     + ("" if p_["y"] is None else " · " + W["propLosesUpTo"].format(p=_pa(p_["y"]))))
             rows_.append([name, set_short(p_["set"]), inp, rest])
         out.append(f"**{W['pProps']}**\n\n" + "\n".join(["| " + " | ".join(_esc(x) for x in [W["option"], W["propSetting"],
@@ -768,6 +775,8 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
             h = " + ".join(r.get("scenarios") or [])
             out.append("\n".join([f"| {_esc(h)} | {_esc(W['set'])} | {_esc(g['goal']['column'])} | {_esc(W['eachMeet'])} |", "|---|---|---|---|",
                                   *(f"| {_esc(x['at'])} | {_esc(x['set'] or '–')} | {'★ ' + _fmt(x['goal']) if x['goal'] is not None else '–'} | {x['holding']} / {x['sets']} |" for x in head["each"])]))
+    elif mine is not None:                                    # (one verdict: what was chosen, below)
+        pass
     elif rec is None:
         out.append(f"**{PW['reco']}: {W['noSettingAny']}.**")
     else:
@@ -828,7 +837,7 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
         elif kp["set"] == tr["greedy"]:
             say = W["tradeIsBest"].format(c=case_name(tr["plan"]))
         else:
-            gw = W["tradeGreedyBreaks"].format(n=gp["fails"]) if gp and gp["fails"] else W["tradeGreedyLoses"].format(y=_pa(gp["y"] if gp else None))
+            gw = W["tradeGreedyBreaks"].format(n=gp["fails"] - gp["open"]) if gp and gp["fails"] > gp["open"] else W["openIn"].format(n=gp["open"]) if gp and gp["open"] else W["tradeGreedyLoses"].format(y=_pa(gp["y"] if gp else None))
             say = W["tradeKnee"].format(n=tr["kneeRank"], c=case_name(tr["plan"]), x=f"**{_pa(kp['x'])}**", y=f"**{_pa(kp['y'])}**",
                                         g=gw, s=f"**{set_short(kp['set'])}**")
         out.append(f"**{W['tradeTitle']}**\n\n{say}")
@@ -842,9 +851,9 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
                 rel = d.rel(o["set"], w)
                 cells.append(f"✓ {_fmt(x['g'])} ({W['best'] if rel is not None and rel <= 1e-12 else _pct(rel)})")
             else:
-                b = d.broken(o["set"], w)
-                cells.append("✗ " + (W["notRun"] if x is None else W["notEveryScenario"] if not x["complete"]
-                                     else ", ".join(ops[z["k"]]["column"] + ("" if z["past"] is None else " " + _pct(z["past"])) for z in b) or W["fails"]))
+                b = known_broken(o["set"], w)
+                cells.append(W["notRun"] if x is None else W["notEveryScenario"] if not x["complete"] and not b
+                             else "✗ " + (", ".join(ops[z["k"]]["column"] + ("" if z["past"] is None else " " + _pct(z["past"])) for z in b) or W["fails"]))
         n = sum(1 for w in d.W if d.ok(o["set"], w))
         rows.append([f"{opt_label(o)} ({set_short(o['set'])})", *cells, W["nOf"].format(n=n, of=len(d.W))])
     out.append(f"**{PW['options']}**\n\n" + "\n".join(["| " + " | ".join(_esc(x) for x in heads) + " |", "|" + "---|" * len(heads)]

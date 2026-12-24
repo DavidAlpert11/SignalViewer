@@ -1043,6 +1043,37 @@ def _not_whole(p: Prepared, complete: np.ndarray) -> Dict[str, int]:
     return {"missing": int((lack & (sent < p.n_combos)).sum()), "failed": int((lack & (sent >= p.n_combos)).sum())}
 
 
+def not_known(p: Prepared, q: Dict, holds: np.ndarray, complete: np.ndarray) -> np.ndarray:
+    """The sets that do not hold and of which nobody can say that they fail: a run gave no result, or not the value that was
+    asked for, and no value that did come breaks a limit."""
+    if (q.get("combine") or "and") == "or" or (p.mc is not None and not p.mc.silent):
+        return ~holds & ~complete
+    broken = np.zeros(p.n_sets, bool)
+    back = p.back if p.back is not None else np.ones(len(p.df), bool)
+    for c in q.get("conditions") or []:
+        ok = _run_meets(p, c) if (c.get("mode") or "all") in ("all", "only") else None
+        if ok is None:
+            broken |= complete & ~holds                  # (a limit on a share, or on what is not of one run: judged whole only)
+        else:
+            v = pd.to_numeric(p.df[c["column"]], errors="coerce").to_numpy(dtype=float)
+            broken[p.set_id[~ok & np.isfinite(v) & back]] = True
+    return ~holds & ~broken
+
+
+def lacks_at(p: Prepared, q: Dict, i: int) -> List[Dict[str, Any]]:
+    """The scenarios at which set i has no result, or not the values the goal and the limits read."""
+    if not p.holds:
+        return []
+    rows = np.flatnonzero(p.set_id == i)
+    ok = (p.back[rows] if p.back is not None else np.ones(len(rows), bool)) & ~_goal_blank(p, q)[rows]
+    for c in _judged_columns(q):
+        if c in p.df.columns:
+            ok &= np.isfinite(pd.to_numeric(p.df[c].iloc[rows], errors="coerce").to_numpy(dtype=float))
+    have = set(p.combo_id[rows[ok]].tolist())
+    first = np.unique(p.combo_id, return_index=True)[1]
+    return [{h: _py(p.df[h].iloc[int(first[k])]) for h in p.holds} for k in range(len(first)) if k not in have] + list(p.unseen)
+
+
 def blank_sets(p: Prepared, q: Dict) -> np.ndarray:
     """The sets of which nothing is known but that a run came back without a value the goal or a limit reads: no finite value
     of theirs breaks a limit. They do not hold (rule A1); that they fail is not known."""

@@ -47,7 +47,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
-from svcore.sweep.evaluate import QuestionError, _condition, _enough, _py, answer, is_ready, prepare
+from svcore.sweep.evaluate import QuestionError, _condition, _enough, _py, answer, is_ready, lacks_at, not_known, prepare
 
 SEP = " / "             # TR9: a combination's label - its columns' values in order
 MAX_COMBOS = 64          # TR9: the combinations studied (each a value: every pair of them is a cell)
@@ -205,6 +205,8 @@ class _Value:
         self.rank = d["#rank"]
         self.holds = d["#holds"] == 1
         self.complete = _enough(self.p, self.p.covered, self.p.n_combos)          # may be judged (a ready table: where it was measured)
+        self.open = not_known(self.p, qv, self.holds, self.complete)               # (not judged, and not failing either)
+        self.asked = qv
         ranked = [i for i in np.argsort(self.rank, kind="stable") if np.isfinite(self.rank[i])]
         self.ranked = [int(i) for i in ranked]
         self.best = self.ranked[0] if self.ranked else None
@@ -348,6 +350,17 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
                 "rank": int(V.rank[i]) if np.isfinite(V.rank[i]) else None, "of": len(V.ranked),
                 "conditions": conds, "binding": binding, "runs": V.runs(i)}
 
+    def told(k: Tuple[str, ...], V: _Value) -> Dict[str, Any]:
+        """A chosen set at a value: where a run of it gave no result it neither holds nor fails - `lacks` says where, and it is
+        drawn as a value it was not run at."""
+        i = V.at.get(k)
+        if i is None or not V.open[i]:
+            return at_value(k, V)
+        at = lacks_at(V.p, V.asked, i)
+        one = V.p.holds[0] if len(V.p.holds) == 1 else ""       # wind 0, 5; several scenario columns: each combination of them
+        where = f"{one} " + ", ".join(_fmt_v(x[one]) for x in at[:3]) if one and at else "; ".join(", ".join(f"{h} {_fmt_v(v)}" for h, v in x.items()) for x in at[:3])
+        return {"value": V.value, "ran": False, "lacks": where + (" …" if len(at) > 3 else "")}
+
     def sensitivity(anchor: Any, cells: List[Dict[str, Any]]) -> Optional[List[Dict[str, Any]]]:
         """TR9: each assumption alone wrong - the cells whose combination differs from the anchor's in that column only."""
         if not multi or anchor == ROBUST:
@@ -368,7 +381,7 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
 
     def entry(anchor: Any, k: Tuple[str, ...], place: int, V: _Value, i: int) -> Dict[str, Any]:
         d = V.a["data"]
-        cells = [at_value(k, W) for W in per]
+        cells = [told(k, W) for W in per]
         ok = [c for c in cells if c.get("ran")]
         gs = [c["goal"] for c in ok if c.get("goal") is not None]
         return {"anchor": anchor, "place": place, "sensitivity": sensitivity(anchor, cells),
@@ -404,7 +417,7 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
         "goal": {"column": goal["column"], "direction": "max" if maximize else "min"},
         "conditions": [{"label": lab, "column": col, "op": op, "limit": lim}
                        for lab, col, op, lim in zip(labels, columns, ops, per[0].limits)],
-        "perValue": [{"value": V.value, "sets": int(V.p.n_sets), "holding": int(V.holds.sum()),
+        "perValue": [{"value": V.value, "sets": int(V.p.n_sets), "holding": int(V.holds.sum()), "open": int(V.open.sum()),
                       "bestRuns": None if V.best is None else V.runs(V.best),
                       "best": None if V.best is None or V.goal is None else _f(V.goal[V.best]),
                       # TR10: what the goal gets there over every set that holds (the band of the goal's chart)
@@ -739,7 +752,7 @@ def _grid(per: List[_Value], q: Dict, column: Any, params: List[str], maximize: 
                 stats[c] = _stats(V._num(c), V.p.set_id, n)
         case: Dict[str, Any] = {
             "value": V.value, "combo": [_jv(x) for x in V.combo], "scenarios": int(V.p.n_combos),
-            "set": idx, "complete": [int(x) for x in V.complete.tolist()],
+            "set": idx, "complete": [int(x) for x in (V.complete & ~V.open).tolist()],
             "stats": stats,
             "fixed": [[int(x) for x in np.asarray(V.conds[j]["ok"], bool).tolist()]
                       for j, m in enumerate(cmeta) if not m["editable"]]}

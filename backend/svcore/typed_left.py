@@ -90,5 +90,7 @@ def sets(s: studies.Study, names: List[str]) -> Tuple[Any, Dict[str, Any]]:
     if now is None and pool.continuous:
         raise run_pool.PoolError(f"{', '.join(pool.continuous)} has a range with no step: there is no list of what is left. Give it a step (start:step:end).")
     if now is None or now["all"]:
+        # K7: those a round not counted ran are in the list too, marked and not sent by themselves (svcore/ran_before.py)
+        pool.taken = run_pool.taken_sets(s, names, sorted(studies.round_choice(s, "not_counted")))
         return pool.pick("all")["sets"][names], {"strategy": "left", "all": True}
     return pool.pick("spread", now["sets"])["sets"][names], {"strategy": "left", "all": False, "pick": {"how": "spread", "n": now["sets"]}}

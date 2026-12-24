@@ -83,6 +83,9 @@ def argv_for(cmd: str, args: Dict[str, Any]) -> List[str]:
     from .cli import build_parser, describe_parser
     spec = describe_parser(build_parser(), cmd)["commands"][0]
     known = {a["name"]: a for a in spec["arguments"]}
+    # a flag's own name is taken too (`in` for --in, `max-rounds`): the skills teach the command line
+    flags = {str(a["flag"]).lstrip("-").replace("-", "_"): a["name"] for a in spec["arguments"] if a["flag"]}
+    args = {(k if k in known else flags.get(k.lstrip("-").replace("-", "_"), k)): v for k, v in args.items()}
     bad = [k for k in args if k not in known or k == "json"]
     if bad:
         raise ValueError(f"{cmd} has no argument {', '.join(bad)} (it has: {', '.join(k for k in known if k != 'json')}).")

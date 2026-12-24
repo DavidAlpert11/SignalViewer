@@ -35,7 +35,7 @@ import { headOf } from "./resultsHead";
 import SmallTable from "./SmallTable";
 import { tablesTable, whoTable } from "../../sweeps/smallTable";
 import BossPage from "./BossPage";
-import { pageKey } from "../../sweeps/bossParts";
+import { pageKey } from "../../sweeps/bossPage";
 import { CheckedBody, CheckedLine } from "./Checked";
 import ChooseOne from "./ChooseOne";
 import { LinePer } from "./DataParts";

@@ -2,6 +2,7 @@
 computer (Edge is on every Windows), and with none by the report's engine; Word by the report's engine. The last two take the
 picture as a PNG made here from the page's own SVG, so nothing is drawn twice."""
 import base64
+import functools
 import io
 import logging
 import os
@@ -91,6 +92,7 @@ def _path(d: str) -> Tuple[List[Tuple[float, float]], List[int], List[Tuple[floa
     return at, codes, dots
 
 
+@functools.lru_cache(maxsize=8)
 def raster(svg: str, scale: int = 2) -> bytes:
     """The picture of the page as a PNG: only the shapes boss_picture writes."""
     from app.report import _bidi, _pyplot

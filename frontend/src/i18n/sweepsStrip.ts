@@ -134,7 +134,7 @@ export const en = {
   tpDtAdded: "added {list}",
   tpDtRemoved: "removed {list}",
   tpDtGoal: "the goal: {was} to {now}",
-  tpDtMerge: "Merge now",
+  tpDtMerge: "Read the results now",
   tpDtMergeTip: "Read this round's result files again and make its table anew",
   tpDtRerun: "Re-run failed",
   tpDtLog: "Log",

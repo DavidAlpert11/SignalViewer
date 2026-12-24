@@ -26,8 +26,7 @@ import type { MapSpec } from "./model";
 import { goalName } from "../components/sweeps/GoalsStep";
 import { deskOf } from "../components/sweeps/Desk";
 import { contourReport } from "./contour";
-import { conclusionQuestion } from "./conclusion";
-import { bossPicture } from "./bossParts";
+import { conclusionQuestion, ownWords } from "./conclusion";
 import { countedOf, leftOutTables, namedOf } from "./readyTables";
 
 type Lang = "en" | "he";
@@ -132,28 +131,12 @@ async function refreshSplit(s: Study, lang: Lang): Promise<void> {
   } catch { split = null; /* the part without it */ }
 }
 
-/* The one picture of Results opens the part (owner, 2026-12-24: the main thing first). It is drawn here, as on the page for the
-   boss; the conclusion asks the server, so - as Split by - the last one drawn is kept. */
-const leads: Partial<Record<Lang, { key: string; png: string; caption: string }>> = {};      // one for each language: a part is kept in both
-const drawing = new Set<string>();
 const decisionOf = (s: Study) => { const { assume, prefer, chosen } = conclusionQuestion(s); return { assume, prefer, chosen }; };
-const leadKey = (s: Study, lang: Lang): string => `${lang}|${s.tableId}|${JSON.stringify(conclusionQuestion(s))}`;
-async function refreshLead(s: Study, lang: Lang): Promise<void> {
-  const key = leadKey(s, lang);
-  if (leads[lang]?.key === key || drawing.has(key) || !s.answer || !s.question.goal) return;
-  drawing.add(key);
-  const t: TFn = (k, v) => translate(lang, k, v);
-  try {
-    const c = await sweepApi.conclusion(s.tableId, conclusionQuestion(s)), p = await bossPicture(t, s, c);
-    if (p) leads[lang] = { key, ...p };
-  } catch { /* the part without it */ } finally { drawing.delete(key); }
-}
 
 /** The active table's part: what sweep_report.py needs, as the Sweeps report sent it. */
 function tablePart(study: Study, lang: Lang): Record<string, unknown> | null {
   const a = study.answer;
   if (!a) return null;
-  void refreshLead(study, lang);                              // (for the next time it is read, when it is not this one)
   const t: TFn = (k, v) => translate(lang, k, v);
   const figs = reportFigures(study);
   const setCols = new Set(a.sets.map((c) => c.name));
@@ -175,7 +158,7 @@ function tablePart(study: Study, lang: Lang): Record<string, unknown> | null {
   // the ranking, as Results' table: what is only filtered in Data's plot changes no table (its picture says it is filtered)
   const rows = tableRows(study, true), filtered = shown.length < n;
   return {
-    id: study.tableId, question: wireQuestion(study), decision: decisionOf(study), picture: leads[lang]?.key === leadKey(study, lang) ? { png: leads[lang].png, caption: leads[lang].caption } : null, title: namedOf(study), subtitle: [countedOf(study).join(" + "), leftOutTables(study) && t("rhTablesOut", { list: leftOutTables(study) })].filter(Boolean).join(" · "), sections, labels: { ...reportLabels(t, study), ...(filtered ? { "#plot": `${t("swCenterLines")} (${t("tpAsFiltered")})` } : {}) },
+    id: study.tableId, question: wireQuestion(study), decision: decisionOf(study), mine: ownWords(study), /* (its one picture is the server's: boss_picture.py) */ title: namedOf(study), subtitle: [countedOf(study).join(" + "), leftOutTables(study) && t("rhTablesOut", { list: leftOutTables(study) })].filter(Boolean).join(" · "), sections, labels: { ...reportLabels(t, study), ...(filtered ? { "#plot": `${t("swCenterLines")} (${t("tpAsFiltered")})` } : {}) },
     ready: !study.studyTable,
     summary: [[t("swRuns"), a.counts.rows], [t("swSets"), a.counts.sets], ...(noScenario(study) ? [] : [[t("swCombos"), a.counts.combos]]),
       [t("swRepHolding"), `${heldOf(study)} / ${a.counts.sets}`], ...(noScenario(study) ? [] : [[t("swMissing"), a.counts.sets - a.counts.complete]]), [t("swRepShownNow"), rows.length]],
@@ -301,7 +284,6 @@ export async function putInReport(): Promise<void> {
   const lang = metaOf(app.ws, app.lang).lang as Lang;
   const s = active();
   if (!studyShown() && s) await refreshSplit(s, lang);
-  if (s) await refreshLead(s, lang);
   // TR8: by the table's name, so another table chosen in Sweeps later does not change it (a name the reference
   // cannot hold, or two tables of one name: the active one, as before); a document that has it - or an older plain
   // [[sweep]] - is only shown

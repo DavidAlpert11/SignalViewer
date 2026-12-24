@@ -230,3 +230,8 @@ def test_the_choices_of_tables_measured_in_some_scenarios_only(monkeypatch):
         md = "\n".join(p.md)
         assert "design_B" in md and "_source" not in md and ".csv" not in md and md.count("★ ") >= 2
         assert "wind 5" in md and "| 1 / 2 |" in md
+
+
+def test_my_conclusion_is_in_the_part_above_how_it_was_done():
+    out, _ = _expand({"table": {**_table_payload(), "mine": "Fly it at 60."}})
+    assert "**My conclusion:** Fly it at 60." in out and out.index("Fly it at 60.") < out.index("How it was done")

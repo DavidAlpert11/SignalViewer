@@ -73,18 +73,25 @@ def only_in(df: pd.DataFrame, roles: Dict[str, str], source: str = "") -> List[D
     return out
 
 
-def left_out(df: pd.DataFrame, roles: Dict[str, str], guess: Dict[str, str], p, data: Dict) -> List[Dict]:
+def left_out(df: pd.DataFrame, roles: Dict[str, str], guess: Dict[str, str], p, data: Dict,
+             of: Optional[int] = None) -> List[Dict]:
     """C4: the inputs the question leaves out though they vary (wind set to *not used*): [{column, values, at}] - `at` is
-    what each was in the best set's runs, so an answer never reads as if it held whatever that column does. `p`, `data`:
+    what each was in the best set's runs (of: in that set's), so an answer never reads as if it held whatever that column does. `p`, `data`:
     the prepared question and its answer (svcore/sweep/evaluate.py)."""
-    names = [c for c in df.columns if roles.get(c) == "ignore" and guess.get(c) in ("param", "hold")]
+    from svcore.counted import own_columns
+    app = {*own_columns(list(df.columns)), "table", "_source", "_file", df.attrs.get("source")}          # the app's own columns are nobody's inputs (`state`, with a failed run)
+    names = [c for c in df.columns if roles.get(c) == "ignore" and guess.get(c) in ("param", "hold") and c not in app]
+    sent = getattr(getattr(p, "counting", None), "sent", None)
+    if names and sent and "round" in df.columns:          # ... nor what the study's program wrote of itself (`per`, a run's number): no run was given it
+        outside = ~(pd.to_numeric(df["round"], errors="coerce") > 0)
+        names = [c for c in names if c in sent or bool(df.loc[outside, c].notna().any())]
     if not names:
         return []
     rank = np.asarray(data.get("#rank", []), dtype=float)
     rows = np.asarray([], int)
-    if np.isfinite(rank).any():
-        i = int(np.nanargmin(rank))
-        if np.asarray(data.get("#complete", np.ones(len(rank))))[i] != 1:        # (measured in some scenarios only: no best over all)
+    if of is not None or np.isfinite(rank).any():
+        i = int(np.nanargmin(rank)) if of is None else of
+        if of is None and np.asarray(data.get("#complete", np.ones(len(rank))))[i] != 1:        # (measured in some scenarios only: no best over all)
             i = -1
         rows = np.asarray(p.row_id)[np.asarray(p.set_id) == i]
     out = []

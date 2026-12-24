@@ -69,6 +69,7 @@ export const en = {
   rdFromOne: "{what} - from {study}", rdFromMany: "{n} recordings from {study}", rdBackToStudy: "Back to the study", rdTheStudy: "the study",
   dvShowAll: "Show all", dvHideTools: "Hide the plot's tools", dvHideGroups: "Hide the groups",
   // the page for the boss
+  bpLeftOutAt: "{c} was not taken into account; ✓ was measured at {c} {v}.",
   bpBy: "[your name]", bpChose: "We choose {set}", bpNotYet: "No recommendation yet", bpNotYetWhy: "Nothing was chosen. The best so far: {set}.", bpNotYetNone: "Nothing meets the limits yet.",
   bpAllowed: "Allowed: {list}.", bpWorstOf: "at the worst {col} of {among}", bpOver: "over {list}", bpWith: "with {list}", bpTrust: "Why it can be trusted", bpChange: "What would change it", bpNext: "What next",
   bpBack: "All {n} runs came back.", bpBackSome: "{n} of {of} runs came back.", bpNothingChanges: "Nothing that was tried changes it.", bpUntested: "No assumption was tried at another value.", bpIf: "If {c} is {v}, {goal} is {then}: over the limit.", bpThen: "Then {set} meets the limits ({v})", bpName: "Your name",
@@ -90,7 +91,7 @@ export const en = {
   dvMeet: "{k} of {of} combinations meet the limits", dvMeet1: "{k} of {of} combinations meet the limit",
   rvTickTip: "Tick: to choose it, to run it again or to export it", rhTenAt: "The best {n} (all at {h} {v})", rhPageOld: "The page saved at {time} is from before: {what}. Save it again.", rhPageChanged: "the answer or the choice changed since", rhPageRecorded: "a recording was added since",
   rvTickIt: "Tick it", rvUntickIt: "Untick it", rvExportThem: "Export them…", rvTicked1: "1 ticked", rvTriedMore: ", and {n} beside them", rvChosenMark: "chosen", rvChooseIt: "Choose this", rvChooseTicked: "ticked", rvAlongWhich: "along", rvAlongTip: "The input the picture goes along",
-  rvWho_chosen: "Chosen", rvWho_best: "The best", rvWho_solid: "The solid one", rvWho_third: "The third", rvWho_second: "The second", rvAssumedAt: "assumed", rvByTable: "Each table at each {h}", rvByTableBest: "best {v}", rvByTableOf: "{k} of {n} ({p} %)", rvByTableAll: "{n} combinations",
+  rvWho_chosen: "Chosen", rvWho_best: "The best", rvWhoSoFar: "The best so far", rvWho_solid: "The solid one", rvWho_third: "The third", rvWho_second: "The second", rvAssumedAt: "assumed", rvByTable: "Each table at each {h}", rvByTableBest: "best {v}", rvByTableOf: "{k} of {n} ({p} %)", rvByTableAll: "{n} combinations",
   bpMind: "Worth knowing", bpHowAsk: "With how it was done", bpNoChange: "Nothing that was tried changes the decision.",
   // a table of recordings says recordings (RECORDING_WORDS)
   rcAllIn: "{n} recordings",

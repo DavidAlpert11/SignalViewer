@@ -1,7 +1,7 @@
 """How the report's [[sweep]] opens (owner, 2026-12-24: the main thing first): the decision and its reason - or that nothing was
 chosen yet, and the best so far -, what it was judged on, whether it is solid, what would change it, and the one picture. The
 rest is under one heading, *How it was done*. The facts are the page's own (svcore/sweep/conclusion.py), as on the page for
-the boss (frontend/src/sweeps/bossParts.ts) and in its words (report_words.py)."""
+the boss (svcore/sweep/boss_page.py) and in its words (report_words.py)."""
 from typing import Any, Dict, List, Optional
 
 from app.reportparts_base import Part
@@ -21,10 +21,35 @@ def conclusion_of(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         return None
 
 
+def _in_words(text: str, W: Dict[str, str]) -> str:
+    """The marks are the screen's: here each in words (Hebrew: joined to the word it follows - "מ-✓" is "מהצירוף שנבחר")."""
+    for mark, word in (("★", W["cc_the_best"]), ("○", W["cc_the_first"]), ("✓", W["cc_the_chosen"])):
+        if word.startswith("ה"):
+            text = text.replace("מ-" + mark, "מ" + word).replace("ל-" + mark, "ל" + word[1:]).replace("ב-" + mark, "ב" + word[1:])
+        text = text.replace(mark, word)
+    return text
+
+
+def picture_of(req: Dict[str, Any], c: Dict[str, Any], lang: str) -> Optional[Dict[str, str]]:
+    """The one picture, as on the page for the boss - drawn by the same maker: {png, caption}; None: there is none."""
+    import base64
+
+    from app import boss_file
+    from app.routes.sweep_conclusion import ConclusionReq, _of
+    from svcore.sweep import boss_page
+    try:
+        p, a, q, s, t = _of(ConclusionReq(id=str(req.get("id") or ""), question={**(req.get("question") or {}), **(req.get("decision") or {})}))
+        page = boss_page.page(p, a, q, c, boss_file.words(lang), lang, s, t)
+        svg = page.svg()
+        return {"png": "data:image/png;base64," + base64.b64encode(boss_file.raster(svg)).decode(), "caption": page.caption} if svg else None
+    except Exception:          # noqa: BLE001 - the part without it
+        return None
+
+
 def _line(x: Dict[str, Any], W: Dict[str, str]) -> str:
     """A line of the head as a sentence, its marks in words."""
     from svcore.sweep.conclude import worded
-    text = " · ".join(worded(y["code"], y["args"], W, "cc_").rstrip(". ") for y in x["parts"]).replace("★", W["cc_the_best"]).replace("✓", W["cc_the_chosen"])
+    text = _in_words(" · ".join(worded(y["code"], y["args"], W, "cc_").rstrip(". ") for y in x["parts"]), W)
     code = x["parts"][0]["code"]
     if code == "h_set" and x.get("mark") in ("star", "luck", "none"):
         text = "%s: %s" % (W["cc_the_first" if x["mark"] == "none" else "cc_the_best"], text)
@@ -40,6 +65,13 @@ def head_line(h: Dict[str, Any], lang: str) -> str:
     return title + (": " + _line(h["lines"][0], W).rstrip(".") if h["title"]["code"] == "h_set" and h["lines"] else "")
 
 
+def own_words(p: Part, mine: str) -> None:
+    """K6: *My conclusion*, as the user wrote it beside the page for the boss - the study's one text."""
+    from app.report_words import WORDS
+    if mine.strip():
+        p.say("**%s:** %s" % ((WORDS.get(p.lang) or WORDS["en"])["tpBossMine"], mine.strip()))
+
+
 def lead(p: Part, c: Dict[str, Any], picture: Any = None, short: bool = False) -> None:
     """The head of the conclusion (svcore/sweep/headline.py), whatever its state - the one verdict of the part: the decision and
     its reason, or that nothing was chosen and the best so far, or why there is no best yet. Then what it stands on. short: the
@@ -51,8 +83,8 @@ def lead(p: Part, c: Dict[str, Any], picture: Any = None, short: bool = False) -
 
     def said(x: Optional[Dict[str, Any]]) -> str:
         text = worded(x["code"], x["args"], W, "cc_") if x else ""
-        out = text.replace("✓", W["cc_the_chosen"])        # (its mark is the screen's)
-        return out[:1].upper() + out[1:] if text.startswith("✓") else out
+        out = _in_words(text, W)
+        return out[:1].upper() + out[1:] if text[:1] in "✓★○" else out
 
     def sets(v: Dict[str, Any]) -> str:
         return ", ".join("%s %s" % (k, exact(x)) for k, x in v.items())
@@ -83,7 +115,9 @@ def lead(p: Part, c: Dict[str, Any], picture: Any = None, short: bool = False) -
     text_ += [said(x) for x in c["said"]] if not d or now and now["is"] == 1 else []
     if d and d["said"]["code"] != "chosen_stands":
         text_.append(said(d["said"]))
-    text_ += [said(own["measured"]["said"]), *(said(x["said"]) for x in own["limits"] if x["column"] != goal or x["near"])]
+    # (each limit, but those the head's lines, printed above, told already)
+    told = {y["args"].get("column") for x in h["lines"] for y in x["parts"] if not d and h["title"]["code"] != "h_set" and x["set"] == own["set"]}
+    text_ += [said(own["measured"]["said"]), *(said(x["said"]) for x in own["limits"] if x["column"] not in told and (x["column"] != goal or x["near"]))]
     if d and len(h["lines"]) > 1 and not (d.get("why_not") and h["lines"][1]["mark"]) and h["lines"][1]["set"] != own["set"] and h["lines"][1]["parts"][0]["code"] != (own["said"] or {}).get("code"):
         text_.append(_line(h["lines"][1], W))             # what the best is beside it, or why there is none yet
     text_ += notes

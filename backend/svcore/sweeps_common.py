@@ -1106,6 +1106,8 @@ def report_html(s: studies.Study, result: Optional[Dict[str, Any]], labels: Dict
            "th{background:#f2f4f7}.pass{color:#1f7a3d}.fail{color:#b42318}.muted{color:#667085}"
            "</style></head><body>",
            f"<h1>{e(s.name) or L('title')}</h1>"]
+    if str(s.extra.get("my_conclusion") or "").strip():      # K6: what the user wrote beside the page for the boss
+        out.append(f"<p style='white-space:pre-line'>{e(str(s.extra['my_conclusion']).strip())}</p>")
     # the set-up: what varies, the constraints on it, the start grid
     out.append(f"<h2>{L('setup')}</h2><table><tr><th>{L('param')}</th><th>min</th><th>max</th><th>{L('step')}</th></tr>")
     names = [p.name for p in s.shared] or list(s.search.params)

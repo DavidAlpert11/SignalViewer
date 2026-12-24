@@ -133,7 +133,7 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     _step(pg, "results")
     pg.wait_for_selector("[data-testid=sw-best]")
     text = pg.locator("[data-testid=sw-best]").inner_text() + pg.locator("[data-testid=sw-worth]").inner_text() + f" {_holding(pg)} of 90"
-    assert "wind was left out; the best was measured at wind" in text and "60 of 90" in text.replace("\n", " ")
+    assert "wind was not taken into account; the best was measured at wind" in text and "60 of 90" in text.replace("\n", " ")
     assert "worst" not in text and "scenario" not in text, text            # (a combination is a choice of Kp + Ki)
 
 

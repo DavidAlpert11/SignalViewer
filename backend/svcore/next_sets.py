@@ -29,7 +29,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 import numpy as np
 import pandas as pd
 
-from svcore import counted
+from svcore import counted, ran_before
 from svcore import study as studies
 from svcore.around import agreed
 from svcore.sweep.derived import DerivedError, row_formula
@@ -531,10 +531,19 @@ def suggest(p: Prepared, holds: np.ndarray, goal: Optional[np.ndarray], maximize
 
 # ------------------------------------------------------------------ a study's next round
 
+def _is_number(v: Any) -> bool:
+    try:
+        return bool(np.isfinite(float(v)))
+    except (TypeError, ValueError):
+        return False
+
+
 def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None, write: bool = False,
-              round_no: Optional[int] = None) -> Dict[str, Any]:
+              round_no: Optional[int] = None, held: bool = False) -> Dict[str, Any]:
     """The /api/sweeps/next-runs shape (tests/fixtures/sweeps/next_runs.json). write=True: the round's files
-    in `next.folder`, the proposals appended to the study's history, the study saved (as `study next`)."""
+    in `next.folder`, the proposals appended to the study's history, the study saved (as `study next`).
+    K7: a set that came back in a round not counted is taken - its place is not chosen again, its result not used - so the round
+    goes on to the next places. held: those it would have chosen are at the end all the same, for the caller to say (loop.py)."""
     tds = load_tables(s, frames)
     S = tds[0].shared
     ranking = rank(s, frames, asked=False)               # (rule V: a scenario added since is completed beside this round)
@@ -550,6 +559,9 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
     pend = s.pending()
     pend_pts = {tuple(round(float(p.values.get(_own_name(td, c), p.values.get(c, np.nan))), 12) for c in S)
                 for p in pend for td in tds if td.spec.id == p.table}
+    ran = {} if ran_before.again_on() else ran_before.sent(s)
+    ran_pts = {tuple(round(float(dict(v)[c]), 12) for c in cols) for (table, v), cols in
+               ((k, [_own_name(td, c) for c in S]) for k in ran for td in tds if td.spec.id == k[0]) if all(_is_number(dict(v).get(c)) for c in cols)}
     want = max(1, int(s.next.batch))
     chosen: List[Tuple[Point, str, str, List[str]]] = []
     bases: Dict[int, None] = {}                          # W4: the combinations it goes around, to be said
@@ -559,7 +571,7 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
         g0 = space.grid(per)
         for x in g0[space.allowed(g0)]:
             key = tuple(round(float(v), 12) for v in x)
-            if key not in pend_pts and len(chosen) < want:
+            if key not in pend_pts | ran_pts and len(chosen) < want:
                 chosen.append((key, "start", "a coarse grid to start from", []))
     else:
         # the study's sets as the engine's: one row of shared values each, holding = feasible in every table
@@ -578,12 +590,19 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
         kinds = ["best", "edge", "missing"]
         tot = sum(max(0.0, float(v)) for v in mix.values()) or 1.0
         shares = {kd: int(round(want * max(0.0, float(mix.get(REASON[kd], 0))) / tot)) for kd in kinds}
-        res = propose(g, feasible.astype(int), kinds, want, order=order, value=value, partial=partial, missing=missing,
-                      split="manual", shares=shares, space=space, taken=sorted(pend_pts), top=8)
-        for x in sorted(res["suggestions"], key=lambda x: kinds.index(x["kind"])):
-            key = tuple(round(float(x["params"][c]), 12) for c in S)
+        def asked(taken: set) -> List[Dict[str, Any]]:
+            return propose(g, feasible.astype(int), kinds, want, order=order, value=value, partial=partial, missing=missing,
+                           split="manual", shares=shares, space=space, taken=sorted(taken), top=8)["suggestions"]
+
+        def at(x: Dict[str, Any]) -> Point:
+            return tuple(round(float(x["params"][c]), 12) for c in S)
+        found = sorted(asked(pend_pts | ran_pts), key=lambda x: kinds.index(x["kind"]))
+        if held and ran_pts:
+            found += [x for x in asked(pend_pts) if at(x) in ran_pts]
+        for x in found:
+            key = at(x)
             chosen.append((key, REASON[x["kind"]], _note(x, rows, rank_no), x.get("tables", [])))
-            if x["kind"] != "missing":
+            if x["kind"] != "missing" and key not in ran_pts:
                 bases.update(dict.fromkeys(i for i in (x["from"], x.get("pair")) if i is not None))
 
     # the runs: each candidate in each table (a gap only in the tables that miss it), in the table's scenarios as the
