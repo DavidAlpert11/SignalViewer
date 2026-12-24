@@ -180,6 +180,7 @@ def plan(s: studies.Study, sets: Sequence[Dict[str, Any]] = (), scenarios: Scena
         if not len(hit):
             raise RecordError("no_recording", id=str(x.get("run_id") or x.get("run_index")))
         out.append(of_row(int(hit[0])))
+    assumed = {c: v for c, v in studies.by_column(s, "assumed").items() if c in held}
     worse = _badness(td) if td is not None and len(sets) else np.zeros(0)
     for given in sets:
         want = {c: v for c, v in given.items() if c in inputs}
@@ -187,6 +188,9 @@ def plan(s: studies.Study, sets: Sequence[Dict[str, Any]] = (), scenarios: Scena
         if lack:
             raise RecordError("no_columns", values=", ".join(f"{k} {v}" for k, v in given.items()) or "-", columns=", ".join(lack))
         at = np.flatnonzero(_where(td.df, want)) if td is not None else np.zeros(0, dtype=int)
+        if td is not None and assumed and scenarios in ("worst", "all"):      # judged with the assumption as it is (T3.1): so recorded
+            now = at[_where(td.df.iloc[at], assumed)]
+            at = now if len(now) else at
         named = None if isinstance(scenarios, str) else [dict(x) for x in scenarios]
         if named is None and len(at):
             by: Dict[Tuple[Any, ...], int] = {}

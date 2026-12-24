@@ -18,10 +18,10 @@ def test_the_three_drones_have_runs_and_true_counts(pg):
     _to_sweeps(pg)
     pg.evaluate("p => window.__svRequestStudy(p)", os.path.join(ROOT, "examples", "drones", "drones.svstudy.json"))
     pg.wait_for_function(f"{STUDY}.result?.rows.length > 0")
-    data = pg.locator(".sw-step-btn[data-flow=data]")
-    pg.wait_for_function("document.querySelector(\".sw-step-btn[data-flow=data]\").innerText.includes('runs, 3 tables')")
+    data = pg.locator("footer.status")                                            # the steps are names only (T): the status line says it
+    pg.wait_for_function("document.querySelector('footer.status').innerText.includes('runs, 3 tables')")
     assert "no runs" not in data.inner_text()
-    assert "1,791,153" not in pg.locator(".sw-step-btn[data-flow=columns]").inner_text()
+    assert "1,791,153" not in data.inner_text()
     _flow(pg, "next")
     pg.wait_for_selector(".rc-math")
     assert "19 scenarios over 3 tables" in pg.locator(".rc-math").inner_text()
@@ -45,8 +45,8 @@ def test_an_example_over_a_table_is_itself_and_opens_with_its_rounds(pg, tmp_pat
     assert pg.locator(".sw-pills .sw-tbl-pill", has_text="mine.csv").count() == 1
     # C1: 3 of its 24 runs fail - no star in Results or on Rounds, and both say it
     pg.locator(".rc-run:enabled").click()
-    pg.wait_for_selector(".sw-flow[data-flow=results] .sw-best-line1.no-star", timeout=90000)
-    assert "★" not in pg.locator("[data-testid=sw-best]").inner_text()
+    pg.wait_for_selector(".sw-flow[data-flow=results] .rv-body[data-state=missing]", timeout=90000)
+    assert "★" not in pg.locator(".fr-say").inner_text()
     _flow(pg, "next")
     _run_tab(pg, "rounds")
     pg.wait_for_selector("[data-testid=sw-best-run].short")
@@ -68,4 +68,4 @@ def test_an_example_over_a_table_is_itself_and_opens_with_its_rounds(pg, tmp_pat
         assert pg.locator(".sw-no-runs").count() == 0
     # no limit: nothing "holds"
     pg.evaluate("window.__svStudy.edit((s) => ({ ...s, tables: s.tables.map((t) => ({ ...t, constraints: [] })) }))")
-    pg.wait_for_function("document.querySelector('footer.status').innerText.includes('No limits yet')")
+    pg.wait_for_function("window.__svSweeps.idle() && !/at most|at least/.test(document.querySelector('.ck-line').innerText)")

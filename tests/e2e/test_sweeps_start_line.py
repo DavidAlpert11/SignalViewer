@@ -74,7 +74,7 @@ def test_a_pasted_line_up_to_the_first_round(pg):
     assert os.path.normpath(st["launcher"]["workdir"]["folder"]) == folder and st["search"]["params"]["azimuth"]["text"] == "20:20:80"
     # Save ▾ says what is in each, and when it was last saved
     pg.locator(".sa-open").click()
-    assert pg.locator(".sa-row").evaluate_all("els => els.map((e) => e.dataset.save)") == ["study", "template", "export"]
+    assert pg.locator(".sa-row").evaluate_all("els => els.map((e) => e.dataset.save)") == ["study", "template", "export", "from"]
     assert "Not saved" in pg.locator(".sa-row[data-save=study]").inner_text()
     pg.locator(".sa-row[data-save=study]").click()
     save_as(pg, "line.svstudy.json", pg.env["out"])
@@ -142,7 +142,7 @@ def test_a_template_is_taken_by_its_parts_and_undone(pg):
     pg.evaluate("window.__svStudy.edit((s) => ({ ...s, shared: [{ name: 'gain' }], column_order: ['gain'], search: { params: { gain: { text: '1, 2', values: [1, 2] } }, constraints: [] } }))")
     pg.wait_for_selector(".pl-cols tr[data-col=gain]")
     before = pg.evaluate(f"{STUDY}.study")
-    pg.locator(".sa-from").click()
+    pg.locator(".sa-open").click(); pg.locator(".sa-row[data-save=from]").click()
     pg.locator(".sw-tpl-item[data-setup=Mine]").click()
     does = pg.locator(".su-setup-does")
     pg.wait_for_selector(".su-goes")

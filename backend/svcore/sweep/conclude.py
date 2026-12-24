@@ -9,7 +9,7 @@ docs/dev/reviews/sf/expert/.
     together                        the best value of one input moves with another
 
 Beside them the facts under the best (`facts`: how much was tried), and for the Data screen the one cut on one input that
-separates what meets the limits from what does not (`split`).
+separates what meets the limits from what does not (`split`; none does: a value at which none or all hold, `one_value`).
 
 Read on the sets that hold only, so what a broken limit does to the goal is no evidence. gap = the middle set's goal minus
 the best's: what a difference is measured by. A step = two sets next to each other on one input, the others equal. z = how
@@ -95,6 +95,11 @@ TEXTS = {
     "all_hold": "All {n} hold: the limits rule nothing out.",
     "split_low": "{input} separates them: up to {value}, {yes} of {of} hold; above it, {yes2} of {of2}.",
     "split_high": "{input} separates them: from {value}, {yes} of {of} hold; below it, {yes2} of {of2}.",
+    "judged_worst": "{goal} is {then} at the worst {col} of {among}.",
+    "judged_worst_with": "{goal} is {then} at the worst {col} of {among}, with {assumed}.",
+    "and": "{a} and {b}",
+    "never_holds": "{input} {value} never holds: 0 of {of}.",
+    "always_holds": "{input} {value} always holds: {of} of {of}.",
     "no_split": "No single input separates those that hold from those that do not.",
 }
 
@@ -125,10 +130,16 @@ def said(code: str, **args: Any) -> Dict[str, Any]:
     return {"code": code, "args": a, "text": worded(code, a, TEXTS)}
 
 
+def _among(v: Sequence[Any], both: str) -> str:
+    """0 and 5; 0, 5 and 10"""
+    w = [exact(x) for x in v]
+    return both.format(a=", ".join(w[:-1]), b=w[-1]) if len(w) > 1 else "".join(w)
+
+
 def worded(code: str, args: Dict[str, Any], texts: Dict[str, str], key: str = "") -> str:
     """The sentence in a language's words (`key`: what their names begin with)."""
     words = {k: texts[key + "score"] if k == "goal" and v == "#score" else texts[key + "judge_" + v] if k == "judge" else
-             "★" if k == "n" and v == "*" else ", ".join(map(str, v)) if isinstance(v, list) else exact(v) if k in INPUT else show(v)
+             "★" if k == "n" and v == "*" else _among(v, texts[key + "and"]) if k == "among" else ", ".join(map(str, v)) if isinstance(v, list) else exact(v) if k in INPUT else show(v)
              for k, v in args.items()}
     text = texts[key + code].format(**words)
     return text[:1].upper() + text[1:] if args.get("goal") == "#score" else text
@@ -342,6 +353,21 @@ def _together(g: Grid, inputs: List[int], steps: np.ndarray, v: np.ndarray, ok: 
 
 # ------------------------------------------------------------------ what separates those that hold
 
+def one_value(g: Grid, holds: np.ndarray, unnamed: Sequence[str] = ()) -> List[Dict[str, Any]]:
+    """Beside *no single input separates them*: a value of an input at which none, or every one, of its combinations hold
+    (at least three of them) - the two with the most, by their counts alone."""
+    if holds.all() or not holds.any():
+        return []
+    found = []
+    for j, c in enumerate(g.params):
+        if c in unnamed or len(g.levels[j]) < 2:
+            continue
+        of = np.bincount(g.idx[:, j], minlength=len(g.levels[j]))
+        yes = np.bincount(g.idx[:, j][holds], minlength=len(g.levels[j]))
+        found += [(int(n), said("always_holds" if k else "never_holds", input=c, value=g.levels[j][i], of=int(n))) for i, (n, k) in enumerate(zip(of, yes)) if n >= 3 and k in (0, n)]
+    return [x for _n, x in sorted(found, key=lambda x: -x[0])[:2]]
+
+
 def split(g: Grid, holds: np.ndarray, unnamed: Sequence[str] = ()) -> Optional[Dict[str, Any]]:
     """The one cut on one input with nine in ten of the sets right each way. None separates: said too - but not when some
     values of one input do (a middle range, a choice), and nothing at all with few sets on a side."""
@@ -421,7 +447,7 @@ def space_of(study: Any, values: pd.DataFrame) -> Optional[Space]:
 # ------------------------------------------------------------------ an answer read
 
 def _silent(why: str, facts_: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
-    return {"said": [], "facts": facts_ or [], "split": None, "silent": why}
+    return {"said": [], "facts": facts_ or [], "split": None, "one_value": [], "silent": why}
 
 
 def conclude(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], space: Optional[Space] = None) -> Dict[str, Any]:
@@ -447,7 +473,8 @@ def conclude(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], space: Optional[
         return _silent("runs_missing", [x for x in f if x["code"] != "all_hold"])
     if (np.asarray(d["#covered"]) < p.n_combos).any():
         return _silent("scenarios_missing", [x for x in f if x["code"] != "all_hold"])
-    out = {"said": [], "facts": f, "split": split(g, holds, unnamed) if limits else None, "silent": ""}
+    apart = split(g, holds, unnamed) if limits else None
+    out = {"said": [], "facts": f, "split": apart, "one_value": one_value(g, holds, unnamed) if apart and apart["code"] == "no_split" else [], "silent": ""}
     objs = q.get("objectives") or []
     many = len(objs) >= 2 and "#score" in d
     if best is None:
@@ -480,7 +507,8 @@ def of_rank(study: Any, r: Dict[str, Any]) -> Dict[str, Any]:
         return _silent("runs_missing", [x for x in f if x["code"] != "all_hold"])
     if r["incomplete"] or any(t["status"] == "not_run" for x in rows for t in x["tables"]):
         return _silent("scenarios_missing", [x for x in f if x["code"] != "all_hold"])
-    out = {"said": [], "facts": f, "split": split(g, holds) if limits else None, "silent": ""}
+    apart = split(g, holds) if limits else None
+    out = {"said": [], "facts": f, "split": apart, "one_value": one_value(g, holds) if apart and apart["code"] == "no_split" else [], "silent": ""}
     obj = study.tables[0].objective
     if best is None or not obj.expr.strip():
         return {**out, "silent": "none_hold" if best is None else "no_goal"}

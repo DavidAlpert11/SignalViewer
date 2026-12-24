@@ -246,14 +246,19 @@ def _judged(r: _Read, on: Dict[str, Any], i: int) -> Dict[str, Any]:
     over = [f"{s['column']} = {', '.join(map(exact, s['values']))}" if s["values"] and s["n"] <= SHORT else f"{s['column']} ({s['n']})"
             for s in on["scenarios"] if s["n"] > 1]
     # with one value a scenario is no "worst of": it is what the best was measured at
-    with_ = [f"{s['column']} = {exact(s['values'][0])}" for s in on["scenarios"] if s["n"] == 1 and s["values"]] \
-        + [f"{x['column']} = {exact(x['value'])}" for x in on["assumed"] if x["value"] is not None]
+    with_ = [f"{s['column']} {exact(s['values'][0])}" for s in on["scenarios"] if s["n"] == 1 and s["values"]] \
+        + [f"{x['column']} {exact(x['value'])}" for x in on["assumed"] if x["value"] is not None]
     a: Dict[str, Any] = {"goal": r.goal, "then": _py(r.y[i])}
     if over:
         a["judge"] = on["judge"]
         k = int(r.a["data"]["#covered"][i])
         if k < on["combos"]:
             return said("judged_some", **a, k=k, n=on["combos"])
+        one = [s for s in on["scenarios"] if s["n"] > 1]
+        if on["judge"] == "worst" and len(one) == 1 and one[0]["values"] and one[0]["n"] <= SHORT:      # said as one says it: the worst wind of 0 and 5
+            del a["judge"]
+            a.update(col=one[0]["column"], among=one[0]["values"], **({"assumed": ", ".join(with_)} if with_ else {}))
+            return said("judged_worst" + ("_with" if with_ else ""), **a)
         a["over"] = " × ".join(over)
     if with_:
         a["assumed"] = ", ".join(with_)

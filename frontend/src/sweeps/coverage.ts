@@ -34,11 +34,12 @@ export function judgeText(t: TFn, s: Study, j: Judge | undefined): string {
 const value = (v: unknown): string => (typeof v === "number" ? fmtValue(v) : String(v ?? "–"));
 
 /** "720 of 720 Kp + Ki were not measured at every wind…" - "" when every set ran everywhere. */
-export function missedText(t: TFn, s: Study): string {
+export function missedText(t: TFn, s: Study, marked = false): string {
+  const own = (v: string) => (marked ? `\u2068${v}\u2069` : v);          // on the page: a name keeps its order in a Hebrew line
   const m = partOf(s);
   if (!m) return "";
   return t(s.question.conditions.length ? "swMissedHold" : "swMissedRan",
-    { m: m.missed.toLocaleString(), n: m.sets.toLocaleString(), k: m.holding.toLocaleString(), p: m.params.join(" + "), h: m.holds.join(" + ") });
+    { m: m.missed.toLocaleString(), n: m.sets.toLocaleString(), k: m.holding.toLocaleString(), p: own(m.params.join(" + ")), h: own(m.holds.join(" + ")) });
 }
 
 /** The inputs left out, and where the best was measured: "wind was left out; the best was measured at wind 0". */

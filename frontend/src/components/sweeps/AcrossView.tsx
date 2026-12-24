@@ -8,6 +8,7 @@
    into its own report (Save the report…: page, PDF, Word, Markdown, CSV). TR3 (owner, 2026-12-04): each chosen set's
    runs as a parallel plot coloured as asked (rank or a column), and the report's own words - kept with the study and
    its template, so the report is made the same for the next table. */
+import { setScreen } from "../../sweeps/screen";
 import { fitText } from "../../sweeps/fitText";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
@@ -359,7 +360,7 @@ function SeveralGoals({ study }: { study: Study }) {
       <p className="sw-step-intro"><b>{t(g.rankBy === "pareto" ? "swAcSeveralPareto" : "swAcSeveralScore")}</b> <bdi dir="ltr">{list}</bdi></p>
       <p className="hint">{t("swAcSeveralWhy")}</p>
       <div className="sw-row sw-across-bar">
-        <button className="btn primary sm sw-across-to-sets" onClick={() => useSweeps.getState().setView({ center: "lines" })}>{t("sfRanking")} →</button>
+        <button className="btn primary sm sw-across-to-sets" onClick={() => { useSweeps.getState().setView({ center: "lines" }); setScreen(study.tableId, { panel: "list" }); }}>{t("sfRanking")} →</button>
         <button className="btn sm sw-across-to-pareto" onClick={() => showPareto(study)}>{t("swShowPareto")} →</button>
         <button className="linklike sw-across-to-goal" onClick={() => goFlow("columns")}>{t("swAcSeveralOne")}</button>
       </div>

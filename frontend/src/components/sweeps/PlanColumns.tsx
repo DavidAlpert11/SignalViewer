@@ -39,7 +39,7 @@ import { GoodCell, ResultsOnly, RoleSelect } from "./ColumnCells";
 import { PageHead, PartCard, RowMenu } from "./ColumnsPage";
 import { askValue, openPart, type PagePart } from "../../sweeps/columnsPage";
 import { GoalMore, GoalRank, GoalWarnings, McStatSelect } from "./GoalsStep";
-import { GoalLine } from "./BestSet";
+import GoalLine from "./GoalLine";
 import { AddedAsk, AssumeAsk, KindAsk, TableChanges, ValuesCell } from "./ColumnValues";
 import { FieldHelp, ReadLine } from "./FieldHelp";
 import { goalsPart, tableParts } from "./columnParts";

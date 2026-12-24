@@ -27,7 +27,7 @@ import { Field } from "./Field";
 import { ResultsOnly, RoleSelect } from "./ColumnCells";
 import { AssumeAsk } from "./ColumnValues";
 import { GoalPart, GoalWarnings } from "./GoalsStep";
-import { GoalLine } from "./BestSet";
+import GoalLine from "./GoalLine";
 import { PageHead, PartCard, RowMenu } from "./ColumnsPage";
 import { askValue, openPart, type PagePart } from "../../sweeps/columnsPage";
 import { partOf } from "../../sweeps/coverage";

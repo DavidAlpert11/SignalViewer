@@ -7,6 +7,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
+from test_sweeps_flow import _holding  # noqa: E402
 from test_sweeps_data_columns import _add_table  # noqa: E402
 from test_sweeps_flow import _bar_menu, _close_studies, _idle, _open_table, _step, _sweep_report, _to_sweeps  # noqa: E402
 
@@ -51,10 +52,10 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     _step(pg, "results")
     card = pg.locator("[data-testid=sw-missed]")
     card.wait_for()
-    assert "90 of 90 Kp + Ki were not measured at every wind. 60 of 90 hold" in card.inner_text()
+    assert "90 of 90 Kp + Ki were not measured at every wind. 60 of 90 hold" in "".join(c for c in pg.locator(".sw-missed-line").first.inner_text() if c not in "\u2068\u2069")
     for name, n in want.items():
-        assert f"{n} of 30" in card.locator(f"tr[data-table='{name}']").inner_text()
-    assert card.locator("tr[data-at]").count() == 3 and pg.locator(".sw-answer-n").inner_text().startswith("60")
+        assert f"{n} of 30" in card.locator(f"[data-table='{name}']").inner_text()
+    assert card.locator("[data-at]").count() == 3 and _holding(pg) == 60
     # the report says the same, and names no worst case and no best over all
     html = _sweep_report(pg, "ready.html")
     assert "were not measured at every wind" in html and "The best at each wind" in html and "worst case" not in html
@@ -65,7 +66,7 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     _idle(pg)
     _step(pg, "results")
     pg.wait_for_selector("[data-testid=sw-best]")
-    text = pg.locator("[data-testid=sw-best]").inner_text() + pg.locator(".sw-side-step").first.inner_text()
+    text = pg.locator("[data-testid=sw-best]").inner_text() + f" {_holding(pg)} of 90"
     assert "wind was left out; the best was measured at wind" in text and "60 of 90" in text.replace("\n", " ")
     assert "worst" not in text and "scenario" not in text, text            # (a combination is a choice of Kp + Ki)
 

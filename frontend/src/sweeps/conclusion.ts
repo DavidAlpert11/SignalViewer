@@ -1,0 +1,121 @@
+/* Rules T - T3: the answer's whole conclusion as the server gives it (backend svcore/sweep/conclusion.py) - asked after every
+   new answer, never worked out here. What is said of it is the server's sentence by its code (i18n sweepsConclude.ts). */
+import { useEffect, useRef, useState } from "react";
+import { dictionaries, type TFn, type TKey } from "../i18n";
+import { sweepApi, type ConclusionQuestion, type WhatIf } from "./api";
+import type { Chosen, Condition, Conclusion, Concluded, ConclusionPlace } from "./model";
+import { fmtValue } from "./scales";
+import { assumptionsOf, useSweeps, wireQuestion, type Study } from "./state";
+import { runsFromApp } from "./missing";
+import { editStudy, useStudyPanel } from "./studyStore";
+
+export type { Chosen, Conclusion, Concluded, ConclusionPlace, WhatIf };
+export type SetValues = Record<string, string | number>;
+
+/** The study whose rounds the open table is, or null: then the table keeps its own decision. */
+const fileOf = (s: Study) => { const c = useStudyPanel.getState(); return c.open && !c.demo && s.studyTable ? c.study : null; };
+/** Whether the study can send runs: a ready table has no button that runs (T3.8). */
+export const canRun = (s: Study): boolean => !!fileOf(s) && runsFromApp();
+
+export function conclusionQuestion(s: Study): ConclusionQuestion {
+  const f = fileOf(s) as { prefer?: SetValues; chosen?: Chosen } | null, q = s.question;
+  return { ...wireQuestion(s), assume: assumptionsOf(s), prefer: (f ? f.prefer : q.prefer) ?? {}, chosen: (f ? f.chosen : q.chosen) ?? null };
+}
+
+export function useConclusion(study: Study): { c: Conclusion | null; busy: boolean; error: string } {
+  const file = useStudyPanel((x) => x.study) as { prefer?: unknown; chosen?: unknown } | null;
+  const asked = useRef(0);
+  const [got, setGot] = useState<{ of: string; key: string; at: unknown; c: Conclusion | null; error: string }>({ of: "", key: "", at: null, c: null, error: "" });
+  const at = study.answer?.sets;
+  // (what the study file keeps of it is read when asked: named here so that a decision asks again)
+  const key = at ? JSON.stringify([study.tableId, conclusionQuestion(study), file?.prefer, file?.chosen]) : "";
+  useEffect(() => {
+    if (!key) return;
+    const my = ++asked.current;
+    const h = window.setTimeout(() => {
+      sweepApi.conclusion(study.tableId, conclusionQuestion(study)).then((c) => { if (my === asked.current) setGot({ of: study.tableId, key, at, c, error: "" }); })
+        .catch((e) => { if (my === asked.current) setGot({ of: study.tableId, key, at, c: null, error: (e as Error).message }); });
+    }, 60);
+    return () => window.clearTimeout(h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds what is asked
+  }, [key, at]);
+  // (sets are numbers of one answer: the conclusion of another answer is not drawn over this one)
+  const mine = got.of === study.tableId && got.at === at;
+  return { c: mine ? got.c : null, busy: !mine || got.key !== key, error: mine ? got.error : "" };
+}
+
+/** The decision written down (T, one field): the study's `chosen`, a table's own - one Undo. null: taken back. */
+export async function choose(s: Study, set: SetValues | null, why = ""): Promise<void> {
+  const block = set ? await sweepApi.choose(s.tableId, conclusionQuestion(s), set, why.trim()) : undefined;
+  if (fileOf(s)) editStudy((x) => { const y = x as typeof x & { chosen?: Chosen }; if (block) y.chosen = block; else delete y.chosen; return y; });
+  else useSweeps.getState().setQuestion({ chosen: block });
+}
+export const whatIf = (s: Study, column: string, value: string | number): Promise<WhatIf> => sweepApi.whatIf(s.tableId, conclusionQuestion(s), column, value);
+
+// ------------------------------------------------------------------ the words
+
+const iso = (v: string): string => `\u2068${v}\u2069`;
+export const val = (v: unknown): string => (typeof v === "number" ? fmtValue(v) : String(v ?? "–"));
+/** "azimuth 60, distance 1750" - in its own direction inside a Hebrew line */
+export const setSaid = (v: Record<string, unknown>): string => `\u2066${Object.entries(v).map(([k, x]) => `${k} ${val(x)}`).join(", ")}\u2069`;
+
+/** "0 and 5" */
+const amongSaid = (t: TFn, v: (string | number)[]): string => { const w = v.map((x) => iso(val(x))); return w.length > 1 ? t("cc_and", { a: w.slice(0, -1).join(", "), b: w[w.length - 1] }) : w.join(""); };
+
+/** A sentence of the server's in the page's language; a code with no words here: its English, never nothing. */
+export function said(t: TFn, c: Concluded | null | undefined): string {
+  if (!c) return "";
+  const key = `cc_${c.code}`;
+  if (!(key in dictionaries.en)) return c.text;
+  const word = (k: string, v: Concluded["args"][string]): string => {
+    if (k === "goal" && v === "#score") return t("cc_score");
+    if (k === "judge") return t(`cc_judge_${v}` as TKey);
+    if (k === "n" && v === "*") return "★";
+    if (k === "among" && Array.isArray(v)) return amongSaid(t, v as (string | number)[]);
+    if (Array.isArray(v)) return iso(v.map((x) => (typeof x === "string" ? x : `${x.input} = ${val(x.value)}`)).join(", "));
+    return typeof v === "number" ? val(v) : iso(String(v));
+  };
+  return t(key as TKey, Object.fromEntries(Object.entries(c.args).map(([k, v]) => [k, word(k, v)])));
+}
+
+/** How a goal's value was judged, in a few words: "at worst" - "" where a combination is one run. */
+export const judgeSaid = (t: TFn, c: Conclusion): string => (c.judged_on.scenarios.some((x) => x.n > 1) ? t(`cc_judge_${c.judged_on.judge}` as TKey) : "");
+
+/** ... whole, for one who was not there: "miss, at the worst wind of 0 and 5, with payload 100" (T3.1) */
+export function judgedOn(t: TFn, c: Conclusion, goal: string): string {
+  const many = c.judged_on.scenarios.filter((x) => x.n > 1), one = many.length === 1 && c.judged_on.judge === "worst" && many[0].values && many[0].n <= 5 ? many[0] : null;
+  const fixed = [...c.judged_on.scenarios.filter((x) => x.n === 1 && x.values).map((x) => `${x.column} ${val(x.values![0])}`), ...c.judged_on.assumed.filter((x) => x.value !== null).map((x) => `${x.column} ${val(x.value)}`)].join(", ");
+  const how = one ? t("bpWorstOf", { col: iso(one.column), among: amongSaid(t, one.values!) }) : many.length ? `${judgeSaid(t, c)} ${t("bpOver", { list: iso(many.map((x) => `${x.column} (${x.n})`).join(", ")) })}` : "";
+  return [iso(goal), how, fixed ? t("bpWith", { list: iso(fixed) }) : ""].filter(Boolean).join(", ") + ".";
+}
+
+/** A limit in words: "at most 30", "overshoot at least 2"; `own`: the column is already named. */
+export function limitSaid(t: TFn, d: Condition | undefined, label: string, own: boolean): string {
+  const words = d && !d.in && (d.op === "<=" || d.op === ">=") ? t(d.op === "<=" ? "rvAtMost" : "rvAtLeast", { v: val(d.value) }) : "";
+  return words ? (own ? words : `${iso(d!.column)} ${words}`) : `\u2066${label}\u2069`;
+}
+
+/** The list's title (T3.5): "1 solid place, 1 on a single value" - never "2 good places" of one that stands alone. */
+export function placesSaid(t: TFn, places: ConclusionPlace[]): string {
+  const n = (s: string) => places.filter((x) => x.stands === s).length;
+  const part = (k: number, one: TKey, many: TKey) => (k === 1 ? t(one) : k > 1 ? t(many, { n: k }) : "");
+  const solid = n("solid"), single = n("single"), edge = n("edge"), other = places.length - solid - single - edge;
+  return [part(solid, "rvPlaceSolid1", "rvPlaceSolid"), part(edge, "rvPlaceEdge1", "rvPlaceEdge"), part(single, "rvPlaceSingle1", "rvPlaceSingle"),
+    solid + edge + single ? part(other, "rvPlaceMore1", "rvPlaceMore") : part(other, "rvPlaceOther1", "rvPlaceOther")].filter(Boolean).join(", ");
+}
+
+/** How a place stands, short: beside its values in the list (the whole sentence is under the answer). */
+export function standsSaid(t: TFn, p: ConclusionPlace): string {
+  const b = { hold: p.beside.hold, run: p.beside.run, all: p.beside.all };
+  return p.stands === "solid" ? t("rvStSolid", b) : p.stands === "single" ? t("rvStSingle", b) : p.stands === "edge" ? t("rvStEdge", b) : p.stands === "unknown" ? t("rvStUnknown", b) : said(t, p.said);
+}
+
+/** The combinations one step from the best that were run, by the picture's lines (its own points): to run again with it. */
+export function besideRun(c: Conclusion): SetValues[] {
+  const best = c.places[0];
+  if (!best || !c.picture) return [];
+  return Object.entries(c.picture.lines).flatMap(([input, lines]) => {
+    const pts = lines.find((x) => x.n === best.n)?.points.filter((x) => x.run) ?? [], i = pts.findIndex((x) => x.x === best.values[input]);
+    return i < 0 ? [] : [pts[i - 1], pts[i + 1]].filter(Boolean).map((x) => ({ ...best.values, [input]: x.x }));
+  });
+}

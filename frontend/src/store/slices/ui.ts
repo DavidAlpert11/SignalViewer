@@ -58,6 +58,8 @@ export interface UiSlice {
   startCard: import("../../smartStart").StartCard | null;   // T29: suggestions after the first file (UI only)
   /** OR-N1: the active file's checks as the overview strip counts them - the Checks button's mark (UI only) */
   checksMark: { bad: number; warn: number } | null;
+  /** recordings just opened from a combination in Sweeps: the line that leads back (components/FromStudy.tsx; UI only) */
+  fromStudy: { runs: string[]; name: string; study: string } | null;
   /** RV5: a demo's one line of what to do next, above the plots (UI only) */
   demoGuide: import("../../demoGuide").DemoGuide | null;
   /** SX8: the guided example of Run from the app open now, its checklist beside the study (UI only) */
@@ -328,6 +330,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   menu: null,
   startCard: null,
   checksMark: null,
+  fromStudy: null,
   demoGuide: null,
   sweepCase: null,
   findingsOpen: false,

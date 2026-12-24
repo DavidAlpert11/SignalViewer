@@ -74,6 +74,26 @@ def test_the_answer_is_said_in_words_first():
     assert "parameter sets hold**" in out or "holds**" in out or "The limit that blocks most" in out
 
 
+def test_the_decision_opens_the_part_and_the_rest_is_under_one_heading():
+    """The owner, 2026-12-24: the main thing first - nothing chosen: said so, with the best so far; chosen: the decision and its
+    reason; the picture; everything else under *How it was done*."""
+    p = _table_payload()
+    out, _ = _expand({"table": p})
+    first = [x for x in out.split("\n\n") if x.strip()]
+    assert first[0] == "**No recommendation yet**" and first[1].startswith("Nothing was chosen. The best so far: payload_kg 0.5, ")
+    assert first[2].startswith("range_m is 1717 ")
+    body = out[out.index("How it was done"):]
+    assert "#### The best parameter sets" in body and "43 of 150 parameter sets hold" in body
+    best = client.post("/api/sweep/conclusion", json={"id": p["id"], "question": p["question"]}).json()["best"]["values"]
+    chosen = client.post("/api/sweep/choose", json={"id": p["id"], "question": p["question"], "set": best, "why": "it flies the farthest"}).json()
+    png = "data:image/png;base64,AAAA"
+    out, _ = _expand({"table": {**p, "decision": {"chosen": chosen}, "picture": {"png": png, "caption": "Each dot"}}})
+    assert out.strip().startswith("**We choose payload_kg 0.5, ") and " - it flies the farthest" in out.strip().split("\n\n")[0]
+    assert "![Each dot](%s)" % png in out and out.index(png) < out.index("How it was done")
+    he, _ = _expand({"table": {**p, "decision": {"chosen": chosen}}}, lang="he")
+    assert he.strip().startswith("**בחרנו payload_kg 0.5") and "איך זה נעשה" in he
+
+
 def test_one_number_format_down_a_column():
     """R48-C5: a report table's column is written one way - the decimals of its typical value, exact values kept
     (0.01 / 0.02), whole numbers whole; no 0.833333 beside 0.4, no 132.556 beside 47.86."""

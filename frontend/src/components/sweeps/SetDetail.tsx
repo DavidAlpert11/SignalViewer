@@ -9,10 +9,12 @@ import { inRerun as inRerunNow } from "../../sweeps/split";
 import { useT } from "../../i18n";
 import { sweepApi, type SetDetail as Detail } from "../../sweeps/api";
 import type { Condition, RecordingsPlace } from "../../sweeps/model";
-import { fmtValue } from "../../sweeps/scales";
+import { fmtValue, labelOf } from "../../sweeps/scales";
+import { noScenario } from "../../sweeps/coverage";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { pickPath } from "../../store";
 import { openRecordings } from "../../folderSummary";
+import { nameOf } from "../../sweeps/record";
 import { Example } from "./Example";
 
 const breaks = (c: Condition, v: unknown) => {
@@ -43,9 +45,13 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
   }, [study.tableId, set, qKey, recKey]);
   const col = (name: string) => study.answer?.sets.find((c) => c.name === name)?.values[set];
   const holds = col("#holds") === 1;
+  // how far it is from each limit
+  const margins = (study.answer?.sets ?? []).filter((c) => c.part === "margin");
   const share = col("#neighbours"), tol = col("#tolerance");
   const inRerun = inRerunNow(study, set);
   const conds = study.question.conditions;
+  // a run's recording is named by its combination and its scenario
+  const runName = (i: number) => nameOf(Object.fromEntries((study.answer?.sets ?? []).filter((c) => c.group === "param").map((c) => [c.name, labelOf(c, c.values[set])])), Object.fromEntries(d!.holds.map((h) => [h, d!.runs[i][d!.columns.indexOf(h)]])));
   return (
     <aside className="side sw-detail" aria-label={t("swSetDetail")}>
       <div className="side-head">
@@ -73,6 +79,9 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
             {share !== undefined && Number.isFinite(share) && <span title={t("swNeighboursHint")}>{t("swNeighboursHold", { p: Math.round(share * 100) })}</span>}
             {holds && tol !== undefined && Number.isFinite(tol) && <span title={t("swToleranceHint")}>· {t("swToleranceSteps", { n: tol })}</span>}
           </div>
+          {margins.length > 0 && (
+            <div className="sw-best-margins" title={t(noScenario(study) ? "swBestMarginsHintFlat" : "swBestMarginsHint")}><span className="hint">{t("swBestMargins")}</span>
+              {margins.map((c) => <span key={c.name} className={c.values[set] < 0 ? "bad" : ""}><bdi dir="ltr">{c.label}</bdi>: <b>{labelOf(c, c.values[set])}</b></span>)}</div>)}
           {d.why.length > 0 && (
             <div className="sw-why">
               <h3>{t("swWhy")}</h3>
@@ -93,7 +102,7 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
                 <tr key={i}>
                   {d.recordings.length > 0 && <td>{d.recordingPerRun[i] && (
                     <button className="iconbtn" aria-label={t("swOpenRun")} title={`${t("swOpenRun")}: ${d.recordingPerRun[i]}`}
-                      onClick={() => openRecordings([d.recordingPerRun[i]!])}>↗</button>)}</td>}
+                      onClick={() => { void openRecordings([d.recordingPerRun[i]!], [runName(i)]); }}>↗</button>)}</td>}
                   {r.map((v, j) => {
                   const c = d.columns[j];
                   const bad = conds.some((cd) => cd.column === c && cd.mode !== "only" && breaks(cd, v));
@@ -103,7 +112,7 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
             </table>
           </div>
           {d.recordings.length > 0
-            ? <button className="btn outline" onClick={() => openRecordings(d.recordings)}>{t("swOpenRecordings", { n: d.recordings.length })}</button>
+            ? <button className="btn outline" onClick={() => { void openRecordings(d.recordings, d.recordings.map((p) => { const i = d.recordingPerRun.indexOf(p); return i < 0 ? "" : runName(i); })); }}>{t("swOpenRecordings", { n: d.recordings.length })}</button>
             : !rec && <p className="hint">{t("swNoRecordings")}</p>}
           {rec && d.notFound && d.notFound.length > 0 && <p className="sw-warn">{t("swRecNotFound", { folder: `\u2066${rec.folder}\u2069`, names: `\u2066${d.notFound.join(", ")}\u2069` })}</p>}
           {recErr && <p className="sw-error">{recErr}</p>}

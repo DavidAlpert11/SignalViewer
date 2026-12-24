@@ -6,11 +6,11 @@ import { journalLine, reportJournal } from "../../sweeps/journal";
 import { fmtValue } from "../../sweeps/scales";
 
 /** Folded under *Now shown*: the journal and the iterations, and where they go (File ▾ ▸ Report…, Ctrl+K). */
-export default function JournalFold({ study }: { study: Study }) {
+export default function JournalFold({ study, open }: { study: Study; open?: boolean }) {
   const t = useT();
   const shown = reportJournal(study.log, !study.view.journalAll, study.view.journalStart);
   return (
-    <details className="sw-fold sw-journal-fold">
+    <details className="sw-fold sw-journal-fold" open={open}>
       <summary>{t("swJournalFold", { n: shown.length })}</summary>
       <p className="hint">{t("swReportToDocHint")}</p>
       <Journal study={study} />

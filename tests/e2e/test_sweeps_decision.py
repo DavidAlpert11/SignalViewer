@@ -52,7 +52,7 @@ def test_saved_from_sweeps(pg, browser):
     save_as(pg, "decision.html")
     path = os.path.join(pg.env["out"], "decision.html")
     for _ in range(200):
-        if os.path.exists(path) and os.path.getsize(path) > 10000:
+        if os.path.exists(path) and "</html>" in open(path, encoding="utf-8").read()[-200:]:       # all of it written
             break
         pg.wait_for_timeout(100)
     page = _page(browser, path)

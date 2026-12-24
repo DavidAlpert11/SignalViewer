@@ -104,7 +104,7 @@ def test_without_the_scenario_no_word_of_scenarios_and_where_the_best_was(tables
     good = whole[(whole.overshoot <= 10) & (whole.settle_time <= 4)]
     at = good.sort_values("fuel").wind.iloc[0]
     assert f"wind was left out; the best was measured at wind {at}" in out.out
-    assert "combinations" not in out.out and "worst" not in out.out
+    assert "in every scenario" not in out.out and "in all" not in out.out and "worst" not in out.out
     code, out = run(capsys, *tables, *LIMITS, "--role", "wind=ignore", "--json")
     r = json.loads(out.out)
     assert [t["holding"] for t in r["by_table"]] == [by_hand(pd.read_csv(f)) for f in tables]

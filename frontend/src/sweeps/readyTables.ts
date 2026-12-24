@@ -2,6 +2,7 @@
    (the rows one under the other, a column says which table), compared with each other unless the user asks for one pool. The
    merge is today's (state.ts mergeTables, /api/sweep/combine): made anew from the tables when one comes, goes, or the
    choice for double rows changes; the files never change. */
+import { stem } from "./stripText";
 import { asOption } from "./columnRoles";
 import { removeOption } from "./options";
 import type { MergeSpec, TableRecipe } from "./api";
@@ -17,6 +18,11 @@ const recipeOf = (tb?: StudyTable) => (tb && "merge" in tb.recipe ? (tb.recipe a
 
 /** The table on screen when it is several put one under the other with the column that says which: its merge. */
 export const togetherOf = (s: Study) => { const m = recipeOf(s.tables[s.use]); return m && m.how === "concat" && m.source ? m : null; };
+/** Which of the tables put together a combination is from ("": one table): no input of anybody's, but the best is of one of them. */
+export function tableOf(s: Study, set: number): string {
+  const src = togetherOf(s)?.source, c = src ? s.answer?.sets.find((x) => x.name === src) : undefined;
+  return c ? stem(String(c.labels?.[c.values[set]] ?? "")) : "";
+}
 /** The tables read from files that are in it, by their names in the source column. */
 const partsOf = (s: Study): StudyTable[] => { const m = togetherOf(s); return s.tables.filter((x) => !x.merged && (!m || m.names.includes(x.name))); };
 /** Compared with each other (each answered at its own best), or one pool of runs. */

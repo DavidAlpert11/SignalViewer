@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { category, FAILS, FLAG_COLS, HOLDS, PLAIN, ramp } from "../../sweeps/colors";
 import { hasFilter, keptMask } from "../../sweeps/filters";
 import type { Col, Density, Filter, Scale } from "../../sweeps/model";
-import { labelOf, makeScale, type AxisScale } from "../../sweeps/scales";
+import { fmtValue, labelOf, makeScale, type AxisScale } from "../../sweeps/scales";
 import { NO_ZOOM, zoomAt, type Zoom } from "../../sweeps/zoom";
 import { drawOrder, runProgressive, type Pass } from "../../sweeps/progressive";
 
@@ -35,6 +35,9 @@ interface ParallelPlotProps {
   highlight: Uint8Array | null;
   /** the best set's rows: thick, in the colour of what holds, with the star on the line */
   star?: Uint8Array | null;
+  /** the limits, drawn on their own axes */
+  limits?: Record<string, number[]>;
+  limitLabel?: string;
   labelOf: (name: string) => string;
   onPick: (row: number) => void;
   onFilter: (name: string, f: Filter | null) => void;
@@ -61,6 +64,8 @@ const TIP_ROW = 18, TIP_COL = 220;
 const PAD_X = 56, PAD_TOP = 40, PAD_BOTTOM = 34, MISSING_GAP = 14, NEAR_AXIS = 12, HOVER_PX = 6;
 /** above this many lines they are drawn at 1 px per CSS pixel (see the layers below) */
 const MANY_LINES = 20000;
+/** up to this many lines that fail are dashed: more run together */
+const DASHED = 3000;
 /** the drawing's share of a frame: the page still answers the pointer while lines are drawn */
 const FRAME_BUDGET_MS = 6;
 /** lines per stroke: small enough that a chunk stays well inside the budget on a slow machine */
@@ -306,7 +311,9 @@ export default function ParallelPlot(p: ParallelPlotProps) {
     const alpha = dens ? 0.9 : keptCount > 100000 ? 0.06 : keptCount > 20000 ? 0.12 : keptCount > 3000 ? 0.3 : keptCount > 300 ? 0.55 : 0.85;
     const width = dens ? 1.2 : keptCount > 3000 ? 1 : 1.4;
     return [...bandPasses(ctx, xs, "kept", seriesColour, 0.9),
-      ...buckets.map(([colour, rows]) => ({ n: rows.length, begin: () => { ctx.strokeStyle = colour; ctx.globalAlpha = alpha; ctx.lineWidth = width; },
+      ...buckets.map(([colour, rows]) => ({ n: rows.length, begin: () => { ctx.strokeStyle = colour; ctx.globalAlpha = alpha; ctx.lineWidth = width;
+          // those that fail are dashed (T3) while a dash can be seen
+          ctx.setLineDash(p.colorBy === "#holds" && colour === FAILS && rows.length <= DASHED ? [5, 4] : []); },
         draw: strokeRows(ctx, xs, rows) }))];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [width, height, ys, buckets, keptCount, z.k, z.x, z.y, lineDpr, dens]);
@@ -349,7 +356,9 @@ export default function ParallelPlot(p: ParallelPlotProps) {
       }
       ctx.strokeStyle = muted; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, PAD_TOP); ctx.lineTo(x, PAD_TOP + plotH); ctx.stroke();
       ctx.fillStyle = muted; ctx.font = "11px 'IBM Plex Sans', system-ui, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      const at = (p.limits?.[a] ?? []).map((v) => sc.norm(v));
       for (const tk of sc.ticks) {
+        if (at.some((q) => Math.abs(q - tk.t) * plotH < 12)) continue;             // the limit's own number is there
         const ty = PAD_TOP + (1 - tk.t) * plotH, label = tk.label.length > 12 ? tk.label.slice(0, 11) + "…" : tk.label;
         ctx.fillRect(x - 3, ty, 3, 1);
         // a halo in the panel's colour: a line passing behind does not cross the value out (owner, 2026-12-07)
@@ -358,6 +367,15 @@ export default function ParallelPlot(p: ParallelPlotProps) {
       }
       ctx.textAlign = "center";
       ctx.fillText("–", x, missingY);                                    // the band of missing values
+      for (const v of p.limits?.[a] ?? []) {
+        const q = sc.norm(v);
+        if (!(q >= 0 && q <= 1)) continue;
+        const ty = PAD_TOP + (1 - q) * plotH, text = `${p.limitLabel ?? ""} ${fmtValue(v)}`;
+        ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 8, ty); ctx.lineTo(x + 12, ty); ctx.stroke();
+        ctx.textAlign = "right"; ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.strokeStyle = halo;
+        ctx.strokeText(text, x - 11, ty); ctx.fillStyle = ink; ctx.fillText(text, x - 11, ty); ctx.fillStyle = muted;
+        ctx.textAlign = "center";
+      }
       const f = p.filters[a];
       if (hasFilter(f)) {
         ctx.fillStyle = selSoft; ctx.strokeStyle = sel; ctx.lineWidth = 1;          // a filter is a selection (B7: not amber)

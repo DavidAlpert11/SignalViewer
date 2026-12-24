@@ -120,6 +120,9 @@ export function colLabel(t: TFn, s: Study, name: string): string {
   return shown;
 }
 
+/** ... short, where the direction is said elsewhere: "miss · worst case". */
+export const shortLabel = (t: TFn, s: Study, name: string): string => colLabel(t, s, name).replace(/ \([^()]*\)$/, "");
+
 export function scaleOf(s: Study, name: string, col?: Col): Scale {
   const tc = s.columns.find((c) => c.name === name);
   if (s.view.scales[name]) return s.view.scales[name];
@@ -314,14 +317,25 @@ export function tableOptions(t: TFn, s: Study): { id: string; label: string; gro
     .map((c) => ({ id: c.name, label: colLabel(t, s, c.name), group: groupLabel(t, c.group) }));
 }
 
-/** Which sets the results show (Show: Holds ▾): all, those that hold, those that fail, a group. */
-const showKey = (v: View): string => v.show ?? (v.onlyHolding === false ? "all" : "holds");
+/** The columns the table has until *Every column* is pressed (T2: the inputs, what is optimized, what is limited - each once). */
+export function leanTableColumns(s: Study): string[] {
+  const sets = tableCols(s), judged = new Set([s.question.goal?.column, ...s.question.objectives.map((o) => o.column)]), of = s.answer?.conditions ?? [];
+  return [...sets.filter((c) => c.group === "param" || c.name === "#goal" || /^#obj[1-9]\d*$/.test(c.name)).map((c) => c.name),
+    ...sets.filter((c) => c.part === "worst" && !judged.has(s.question.conditions[c.condition ?? -1]?.column) && of.length > 0).map((c) => c.name),
+    ...sets.filter((c) => c.name === "#robustHolds" || c.name === "#score").map((c) => c.name)];
+}
+
+/** Which sets the results show: all of them (T3: those that fail are drawn too, dashed), those that hold, those that
+ *  fail, a group. */
+const showKey = (v: View): string => v.show ?? (v.onlyHolding ? "holds" : "all");
 /** Is the active goal without any limit: nothing judged, so no set "holds" or "fails" (review C1) */
 export const noGoal = (s: Study): boolean => !s.question.conditions.length;
 /** What colours the lines and points: with no limit nothing holds or fails, so the goal does (none yet: one plain colour). */
 export const colourOf = (s: Study): string | null => (s.view.colorBy !== "#holds" || !noGoal(s) ? s.view.colorBy : s.question.goal ? "#goal" : null);
 /** showKey for a study: with no limit in the goal "holds" / "fail" mean nothing - every set is shown */
 export const showKeyOf = (s: Study): string => { const k = showKey(s.view); return noGoal(s) && (k === "holds" || k === "fail") ? "all" : k; };
+/** ... in words: those that hold, those that fail, a group's name. */
+export const showWord = (t: TFn, s: Study): string => { const k = showKeyOf(s); return k === "holds" ? t("swShowHoldsWord") : k === "fail" ? t("swShowFailWord") : (s.view.groups ?? []).find((g) => g.id === k)?.name ?? k; };
 /** The sets shown, as a mask over the answer's sets (null: every one). */
 export function showMask(s: Study): Uint8Array | null {
   const a = s.answer, k = showKeyOf(s);

@@ -60,5 +60,10 @@ export const en = {
   cc_all_hold: "All {n} hold: the limits rule nothing out.",
   cc_split_low: "{input} separates them: up to {value}, {yes} of {of} hold; above it, {yes2} of {of2}.",
   cc_split_high: "{input} separates them: from {value}, {yes} of {of} hold; below it, {yes2} of {of2}.",
+  cc_judged_worst: "{goal} is {then} at the worst {col} of {among}.",
+  cc_judged_worst_with: "{goal} is {then} at the worst {col} of {among}, with {assumed}.",
+  cc_and: "{a} and {b}",
+  cc_never_holds: "{input} {value} never holds: 0 of {of}.",
+  cc_always_holds: "{input} {value} always holds: {of} of {of}.",
   cc_no_split: "No single input separates those that hold from those that do not.",
 };
