@@ -423,7 +423,7 @@ export const en = {
   lpShowResults: "Show in Results",
   // the inputs as text and the sweep wrapper (owner, 2026-11-16)
     suWrapper: "A wrapper on this PC",
-  suWrapperHint: "The wrapper gets the round's parameters files ({{params_files}}: one JSON file per run, every input in it), runs your simulation once for each and writes each run's row where its file says (\"out\"). sweep_wrapper.py is an example to copy: combination its --sim to your program. You can also run it yourself: python sweep_wrapper.py --spec grid.txt --out sweep.csv.",
+  suWrapperHint: "The wrapper gets the round's parameters files ({{params_files}}: one JSON file per run, every input in it), runs your simulation once for each and writes each run's row where its file says (\"out\"). sweep_wrapper.py is an example to copy: set its --sim to your program. You can also run it yourself: python sweep_wrapper.py --spec grid.txt --out sweep.csv.",
   suWrapperCopy: "Put the example wrapper beside the study",
   suWrapperCopied: "sweep_wrapper.py is beside the study: open it and set --sim to your simulation.",
   suWrapperThere: "sweep_wrapper.py is already beside the study - it was left as it is.",

@@ -1087,14 +1087,14 @@ def test_next_runs_numbers_add_up(pg):
     _tab(pg, "next")
     side = pg.locator(".sw-next-side")
     side.locator("input[type='number']").fill("80")
-    assert "up to 80 sets × 18 combinations each = up to 1,440 runs" in side.inner_text()
+    assert "up to 80 combinations × 18 scenarios each = up to 1,440 runs" in side.inner_text()
     side.locator(".btn", has_text="Suggest").click()
     pg.wait_for_selector(".sw-next .sw-table tbody tr")
     taken = sum(int(n) for n in re.findall(r"taken (\d+)", side.inner_text()))
     n = pg.locator(".sw-next .sw-table tbody tr").count()
     assert taken == n
     main = pg.locator(".sw-next-main").inner_text()
-    assert f"{n} sets × 18 combinations = {n * 18:,} runs" in main
+    assert f"{n} combinations × 18 scenarios = {n * 18:,} runs" in main
     if n < 80:
         assert f"the kinds ticked found only {n}" in main
     side.locator("input[type='number']").fill("2")
@@ -1133,7 +1133,7 @@ def test_next_runs_compact_and_formats(pg):
     n = pg.locator(".sw-next .sw-table tbody tr").count()
     # the sets alone, as JSON
     pg.locator(".sw-next-main .btn", has_text="Export the next runs").click()
-    pg.locator(".menu.ctx button", has_text="sets alone").hover()
+    pg.locator(".menu.ctx button", has_text="combinations alone").hover()
     pg.locator(".menu.ctx button", has_text="JSON").click()
     save_as(pg, "next_sets.json")
     pg.wait_for_selector(".toast:has-text('next_sets.json')")
