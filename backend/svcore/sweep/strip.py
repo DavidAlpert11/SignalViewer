@@ -100,11 +100,14 @@ def _counts_as(p: Prepared, a: Dict, cnt: Optional[counted.Counting], chips: Dic
         i = int(sets[np.nanargmin(r)]) if np.isfinite(r).any() else None
         best = None if i is None else {"values": {c: _py(d[c][i]) for c in p.params}, "goal": _py(d["#goal"][i]) if "#goal" in d else None,
                                        **({"score": _py(d["#score"][i])} if "#score" in d else {})}
-        why = None
+        from svcore.sweep.conclude import exact, said
+        where = ", ".join(f"{c} {exact(v)}" for c, v in own["values"].items())
+        why: Dict[str, Any] = {"code": "not_counted", "args": {"own": own["goal"]}, "said": said("chip_out", then=own["goal"], set=where)}
         if len(at):
             j = int(at[0])
             why = {"code": "run_again", "args": {"round": int(rounds[p.set_id == j].max()), "goal": _py(d["#goal"][j]) if "#goal" in d else None, "own": own["goal"]}}
-        out[key] = {**e, "best": best, "own_best": own, **({"why_not": why} if why else {})}
+            why["said"] = said("chip_again", then=own["goal"], set=where, round=why["args"]["round"], now=why["args"]["goal"])
+        out[key] = {**e, "best": best, "own_best": own, "why_not": why}
     return out
 
 

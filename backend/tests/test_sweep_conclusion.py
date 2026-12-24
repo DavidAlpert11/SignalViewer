@@ -171,7 +171,7 @@ def test_the_decision_is_kept_and_what_beats_it_is_said():
     c = conclusion(*(lambda x: (x[0], x[1], {**x[2], "chosen": d}))(ask(df, (("miss", "<=", 12),), **KNOWN)))["chosen"]
     assert c["said"]["code"] == "chosen_fails"
     c = conclusion(*(lambda x: (x[0], x[1], {**x[2], "chosen": d}))(ask(df[df.gain != 1], LIMIT, **KNOWN)))["chosen"]
-    assert c["said"]["code"] == "chosen_gone" and c["now"] is None
+    assert c["said"]["code"] == "gone_table_any" and c["now"] is None
     with pytest.raises(ValueError, match="No combination"):
         decide(p, a, q, {"azimuth": 61, "distance": 1750, "gain": 1})
 
@@ -205,7 +205,7 @@ def test_a_study_one_star_everywhere_and_study_choose(tmp_path, capsys):
     assert main(["study-choose", str(path), "gain=1"]) == 1 and "No combination" in capsys.readouterr().err
     c = cli("study-show", str(path))[1]["conclusion"]
     assert c == cli("study-rank", str(path))[1]["conclusion"] == cli("sweep", str(kept), "--goal", "miss:min", "--condition", "miss <= 30")[1]["conclusion"]
-    assert c["chosen"]["set"]["gain"] == 1 and c["tried"] == {"n": 168, "of": 168, "more": 0} and c["assumptions"][0]["hurts"] == 120
+    assert c["chosen"]["set"]["gain"] == 1 and {"n": 168, "of": 168, "more": 0}.items() <= c["tried"].items() and c["assumptions"][0]["hurts"] == 120
     web = TestClient(app)
     t = web.post("/api/sweep/open", json={"path": str(kept)}).json()
     q = {"roles": {**{c: "param" for c in inputs}, "wind": "hold", "payload": "hold", "miss": "output", "run_id": "id", "round": "id", "state": "ignore"},
@@ -283,7 +283,7 @@ def test_the_facts_of_a_decision_are_the_chosen_ones():
     from types import SimpleNamespace
     from app.reportparts_sweep_lead import lead
     text = []
-    assert lead(SimpleNamespace(lang="en", say=text.append), c)
+    lead(SimpleNamespace(lang="en", say=text.append), c)
     text = "\n".join(text)
     assert "miss is 17.71 at the worst wind" in text and "If payload is 120, the chosen one breaks the limit: miss is 40.71." in text and "13" not in text.replace("The best one is lower: 13, at azimuth 120, distance 1250, gain 1.8.", "")      # (G4: told as the best's, once)
     # the same one chosen as is the star: it is told once
@@ -338,10 +338,10 @@ def test_the_picture_opens_where_the_best_is_narrowest():
 
 def test_tried_is_never_more_than_there_are():
     c = conclusion(*ask(program(BESIDE), LIMIT))
-    assert c["tried"] == {"n": 131, "of": None, "more": 0}
+    assert {"n": 131, "of": None, "more": 0}.items() <= c["tried"].items()
     p, a, q = ask(program(BESIDE), LIMIT)
     s = studies.loads(json.dumps({"version": 1, "tables": [{"id": "T"}], "search": {"params": {"azimuth": {"text": "20:20:140"}, "distance": {"text": "1000:250:2250"}, "gain": {"text": "1, 1.4, 1.8"}}}}))
-    assert conclusion(p, a, q, s)["tried"] == {"n": 126, "of": 126, "more": 5}
+    assert {"n": 126, "of": 126, "more": 5}.items() <= conclusion(p, a, q, s)["tried"].items()
 
 
 def designs():

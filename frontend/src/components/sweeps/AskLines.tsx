@@ -2,7 +2,7 @@
    reasons, the recordings - and *What if…?*, one column at a value asked by hand. Pressed again: back to the answer's picture. */
 import { useState } from "react";
 import { useT, type TFn } from "../../i18n";
-import { chosenApart, markOf, said, setSaid, val, whatIf, type Conclusion, type WhatIf } from "../../sweeps/conclusion";
+import { fileOf, chosenApart, markOf, said, setSaid, val, whatIf, type Conclusion, type WhatIf } from "../../sweeps/conclusion";
 import type { ConclusionAssumption, ConclusionPreferred } from "../../sweeps/model";
 import { notifyError } from "../../sweeps/notify";
 import { recordingsOf } from "../../sweeps/record";
@@ -41,7 +41,7 @@ function preferText(t: TFn, study: Study, c: Conclusion, p: ConclusionPreferred)
 export default function AskLines({ study, c, asked, setAsked }: { study: Study; c: Conclusion | null; asked: WhatIf | null; setAsked: (w: WhatIf | null) => void }) {
   const t = useT();
   const { line, panel } = useScreen(study.tableId);
-  const file = useStudyPanel((s) => (s.open && !s.demo && study.studyTable ? s.study : null)), recs = recordingsOf(file).length;
+  const file = useStudyPanel(() => fileOf(study)), recs = recordingsOf(file).length;
   const press = (key: string) => setScreen(study.tableId, { panel: "picture", line: line === key && panel === "picture" ? "" : key });
   const card = (key: string, title: string, text: string, bad = false) => (
     <button key={key} className={`ask${bad ? " bad" : ""}${line === key && panel === "picture" ? " on" : ""}`} data-line={key} aria-pressed={line === key && panel === "picture"} onClick={() => press(key)}>

@@ -286,11 +286,21 @@ def test_a_best_that_is_not_final_has_no_star(wide, tmp_path, state):
     pg.wait_for_selector(".sw-steps")
     _results(pg)
     said = _see(pg, state)
+    answer = pg.locator(".fr-answer").inner_text().replace(" ", "").strip()
     assert title in said and line in said and "★" not in said, said
     assert pg.locator(".op [data-mark=star]").count() == 0 and "★" not in pg.locator(".fr-figbar h2").inner_text()
     assert "★" not in pg.locator(".fr").inner_text().replace("around ★", ""), pg.locator(".fr").inner_text()
     assert pg.locator(".tp-warn .btn").count() == 0                              # the headline's own buttons, once
+    if state == "never_sent":                                                    # beside each: where it has a result
+        assert "wind" in pg.locator("[data-testid=sw-places] .pl-say").first.inner_text()
     assert pg.locator(".fr .btn.primary").count() == 1, pg.locator(".fr-acts").inner_text()
+    # the study's own card, beside its rounds in Run, prints the same head
+    from test_sweeps_workspace import _flow, _run_tab
+    _flow(pg, "next")
+    _run_tab(pg, "rounds")
+    card = pg.locator(f"[data-testid=sw-best-run][data-state={state}]")
+    card.wait_for()
+    assert "★" not in card.inner_text() and card.locator(".card-title").inner_text().replace(" ", "").strip() == answer, card.inner_text()
 
 
 def test_no_run_has_the_result(wide, tmp_path):
@@ -299,3 +309,29 @@ def test_no_run_has_the_result(wide, tmp_path):
            {"goal": {"column": "miss", "direction": "min"}})
     _results(pg)
     assert "No run has a value of miss" in _see(pg, "nothing", picture=False)
+
+
+# where the ends of a colour key are, from left to right, with the colours beside them
+ENDS = """(e) => { const at = (x) => x.getBoundingClientRect(), lo = e.querySelector('[data-end=lo]'), hi = e.querySelector('[data-end=hi]'), bar = e.querySelector('.ramp-bar'),
+  stops = getComputedStyle(bar).backgroundImage.match(/rgba?\\([^)]*\\)/g);
+  return { order: at(lo).right <= at(bar).left + 1 && at(bar).right <= at(hi).left + 1, lo: lo.innerText, hi: hi.innerText, first: stops[0], last: stops[stops.length - 1], css: getComputedStyle(bar).backgroundImage.slice(0, 40) }; }"""
+
+
+def test_a_colour_key_says_the_same_in_both_directions(wide, tmp_path):
+    """J23: in Hebrew the numbers beside a colour scale changed sides and the colours did not - the key said the opposite of the lines. The
+    low end stands beside the low end's colour, in Data's key."""
+    pg = wide
+    _table(pg, tmp_path, "map.csv", "a,b,miss\n" + "".join(f"{a},{b},{a * 10 + b}\n" for a in range(1, 6) for b in range(1, 6)), {"a": "param", "b": "param", "miss": "output"},
+           {"goal": {"column": "miss", "direction": "min"}})
+    pg.locator(".sw-step-btn[data-flow=data]").click()
+    pg.wait_for_selector(".sw-colour-key")                                       # (no limit: the lines are coloured by the goal)
+    seen = {}
+    for lang in ("en", "he"):
+        pg.evaluate("(lang) => window.__sv.setState({ lang })", lang)
+        pg.wait_for_function("(d) => document.documentElement.dir === d", arg="rtl" if lang == "he" else "ltr")
+        pg.wait_for_selector(".sw-colour-key .ramp-key")
+        got = pg.locator(".sw-colour-key .ramp-key").first.evaluate(ENDS)
+        assert got["order"] and float(got["lo"]) == 11 and float(got["hi"]) == 55, (lang, got)
+        assert got["first"] == "rgb(68, 1, 84)" and got["last"] == "rgb(253, 231, 37)", got        # dark is low, yellow is high - as the lines are drawn
+        seen[lang] = got
+    assert seen["en"] == seen["he"]

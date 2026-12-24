@@ -17,7 +17,7 @@ import { ShowSets } from "./DataParts";
 import Ticked from "./Ticked";
 import AtPick from "./AtPick";
 import { tableOf, togetherOf } from "../../sweeps/readyTables";
-import type { Conclusion } from "../../sweeps/conclusion";
+import { said, type Conclusion } from "../../sweeps/conclusion";
 import { heldOf, noStar, partOf } from "../../sweeps/coverage";
 import { bestIndex } from "../../sweeps/best";
 import { category } from "../../sweeps/colors";
@@ -27,7 +27,7 @@ const PAGE = 100;
 
 export default function SetsTable({ study: of, c, ranking = false, title, end }: { study: Study; /** whose ★ and ✓ are marked */ c?: Conclusion | null; ranking?: boolean;
   /** at the start of its line while nothing is ticked, and at its end */ title?: React.ReactNode; end?: React.ReactNode }) {
-  const t = useT(), beside = c?.beside_column;
+  const t = useT(), beside = c?.beside_column, whole = c;       // (`c` is a column below)
   // T3.2: how many one step away meet the limits - the conclusion's own count, a column of this table when it is asked for
   const study = useMemo(() => withBeside(of, beside), [of, beside]);
   const { setView } = useSweeps.getState();
@@ -125,7 +125,7 @@ export default function SetsTable({ study: of, c, ranking = false, title, end }:
                   // SC: a set that missed scenarios - its goal is over the ones it ran, said ("3 of 6 scenarios")
                   const part = !apart && col.group === "goal" && cov && cov.values[i] < a.counts.combos && Number.isFinite(val)
                     ? t("scOfCombos", { k: cov.values[i], n: a.counts.combos }) : "";
-                  return <td key={c} className={`${col.kind === "num" ? "num" : ""}${neg ? " bad" : ""}${part ? " sw-partial" : ""}`} title={part || undefined}>
+                  return <td key={c} className={`${col.kind === "num" ? "num" : ""}${neg ? " bad" : ""}${part ? " sw-partial" : ""}`} title={part ? (whole?.partly?.[i] ? said(t, whole?.partly[i]) : part) : undefined}>
                     {text}{part && <span className="hint sw-partial-of"> ({cov!.values[i]}/{a.counts.combos})</span>}</td>;
                 })}
               </tr>

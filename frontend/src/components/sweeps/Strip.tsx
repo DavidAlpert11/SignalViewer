@@ -9,7 +9,7 @@ import { said as saidBy } from "../../sweeps/conclusion";
 import { fmtInt, useT } from "../../i18n";
 import { pickPaths, useApp, type MenuItem } from "../../store";
 import { Icon } from "../../icons";
-import { askAgain, canTick, changeTable, count, cutsOf, fromRecordings, isLast, type Asked, type useStrip } from "../../sweeps/strip";
+import { inHand, askAgain, canTick, changeTable, count, cutsOf, fromRecordings, isLast, type Asked, type useStrip } from "../../sweeps/strip";
 import { addReady, joinAll, takeOut, togetherOf } from "../../sweeps/readyTables";
 import { assumptionsOf, useSweeps, type Study } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
@@ -115,7 +115,7 @@ function StripChip({ s, c, study, lean, onAsk }: { s: StripAnswer; c: Chip; stud
   return (
     <span className={`tp-chip${c.counted ? " on" : ""}${c.as === "compare" ? " beside" : ""}`} data-chip={chipKey(c)} data-counted={c.counted ? "1" : "0"} data-star={c.star ? "1" : undefined}>
       <button role={tick ? "checkbox" : undefined} aria-checked={tick ? c.counted : undefined} aria-disabled={(tick && last) || (!tick && c.why !== "match_columns") || undefined} className="tp-tick" onClick={click}
-        title={tick && last ? t("tpLast") : tick ? `${t("tpTick", { name: iso(name), state: state || t("tpCounted") })}${lean ? `\n${size}` : ""}${(c.reservations ?? []).map((x) => `\n${saidBy(t, x)}`).join("")}` : c.missing?.length ? c.missing.join(", ") : undefined}>
+        title={tick && last ? t("tpLast") : tick ? `${t("tpTick", { name: iso(name), state: state || t("tpCounted") })}${lean ? `\n${size}` : ""}${(c.reservations ?? []).map((x) => `\n${saidBy(t, x)}`).join("")}${c.why_not?.said ? `\n${saidBy(t, c.why_not.said)}` : ""}` : c.missing?.length ? c.missing.join(", ") : undefined}>
         {c.as !== "compare" && <span className="tp-box" aria-hidden="true">{c.counted ? "☑" : "☐"}</span>}
         <span><bdi>{name}</bdi>{[state, ...said].filter(Boolean).map((x) => <span key={x}> · {x}</span>)}</span>
       </button>
@@ -142,7 +142,7 @@ function tableMenu(t: ReturnType<typeof useT>, s: StripAnswer, c: Chip, onAsk: (
 function AddTable({ study, rounds, onAsk }: { study: Study; rounds: boolean; onAsk: (a: Asked[]) => void }) {
   const t = useT();
   const hasRuns = useApp((x) => x.runs.length > 0);
-  const inStudy = useStudyPanel((x) => x.open && !x.demo && !!x.path && !!x.study?.history?.length) && !!study.studyTable;
+  const inStudy = useStudyPanel((x) => !!x.path && inHand(study));
   const file = async () => {
     const paths = await pickPaths({ mode: "open", title: t("tpAddFiles"), exts: TABLE_EXTS });
     if (!paths.length) return;
@@ -171,7 +171,7 @@ function Sentence({ s, study, many, onWhy }: { s: StripAnswer; study: Study; man
   const failed = (on.per_round ?? []).filter((r) => r.counted && r.failed + r.not_run + r.unmatched).map((r) => r.round);
   const outFailed = (on.per_round ?? []).filter((r) => !r.counted && r.failed);
   const lost = lostText(t, on);
-  const whyOf = (rounds: number[]) => (useStudyPanel.getState().path ? <button className="linklike tp-why" onClick={() => onWhy(rounds)}>{t("tpWhyBtn")}</button> : null);
+  const whyOf = (rounds: number[]) => (useStudyPanel.getState().path && inHand(study) ? <button className="linklike tp-why" onClick={() => onWhy(rounds)}>{t("tpWhyBtn")}</button> : null);
   const off = on.tables_not_counted ?? [], assumed = new Set(assumptionsOf(study));
   const undo = undoCuts(study);
   return (

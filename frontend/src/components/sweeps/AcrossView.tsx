@@ -8,6 +8,7 @@
    into its own report (Save the report…: page, PDF, Word, Markdown, CSV). TR3 (owner, 2026-12-04): each chosen set's
    runs as a parallel plot coloured as asked (rank or a column), and the report's own words - kept with the study and
    its template, so the report is made the same for the next table. */
+import ColourRamp from "../ColourRamp";
 import { setScreen } from "../../sweeps/screen";
 import { fitText } from "../../sweeps/fitText";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -890,7 +891,7 @@ function Parallel({ t, r, lines, colour }: { t: T; r: AcrossAnswer; lines: Retur
     <div className="sw-across-parallel" data-colour={key}>
       <div className="sw-across-legend">
         <span>{rank ? t("swAcColourRank") : key}</span>
-        <span className="sw-across-ramp-wrap"><b>{rank ? fmt(chi) : fmt(clo)}</b><i className="sw-across-ramp" style={{ background: rampCss }} /><b>{rank ? fmt(clo) : fmt(chi)}</b></span>
+        <ColourRamp lo={<b>{rank ? fmt(chi) : fmt(clo)}</b>} hi={<b>{rank ? fmt(clo) : fmt(chi)}</b>} background={rampCss} />
         <span><i className="sw-across-key dashed limit" />{t("swAcLimit")}</span>
       </div>
       {lines.map((l, k) => (

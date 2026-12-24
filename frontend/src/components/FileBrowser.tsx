@@ -448,8 +448,8 @@ export default function FileBrowser() {
                 onClick={(ev) => setPicked((cur) => (ev.ctrlKey || ev.metaKey || ev.shiftKey
                   ? (cur.includes(x.path) ? cur.filter((p) => p !== x.path) : [...cur, x.path]) : [x.path]))}
                 onDoubleClick={() => confirm([x.path])}>
-                <Icon.File /><span>{x.name}</span>
-                <span className="mtime fs-folder">{x.exists ? x.folder : t("notFound")}</span><span className="size" />
+                <Icon.File /><span><bdi dir="ltr">{x.name}</bdi></span>
+                <span className="mtime fs-folder">{x.exists ? <bdi dir="ltr">{x.folder}</bdi> : t("notFound")}</span><span className="size" />
               </button>
             ))}
           </div>
@@ -487,7 +487,7 @@ export default function FileBrowser() {
               <button className={`fs-row${picked.includes(e.path) ? " on" : ""}`}
                 onClick={(ev) => (e.dir ? go(e.path) : clickFile(e, ev))}
                 onDoubleClick={() => !e.dir && !saving && void confirm([e.path])}>
-                {e.dir ? <Icon.Folder /> : <Icon.File />}<span>{e.name}</span>
+                {e.dir ? <Icon.Folder /> : <Icon.File />}<span><bdi dir="ltr">{e.name}</bdi></span>
                 <span className="mtime">{fmtDate(e.mtime)}</span><span className="size">{fmtSize(e.size)}</span>
               </button>
               {/* a row's own actions, on hover / focus / selection (F2 and Delete do the same) */}

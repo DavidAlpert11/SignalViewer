@@ -1231,7 +1231,7 @@ def test_four_steps_five_tabs_and_the_goal_as_one_table(pg):
     _step(pg, "goals")
     # review C1: no limit yet - not "45 of 45 hold" but every set shown, none judged
     pg.wait_for_selector(".sw-goal-count .sw-no-goal")
-    assert "none judged" in pg.locator(".sw-goal-count").inner_text() and _holding(pg) == 45
+    assert "No limit is set" in pg.locator(".sw-goal-count").inner_text() and _holding(pg) == 45
     _condition(pg, "kp_roll", "<=", 0.2)                          # a parameter: 3 of its 5 values
     pg.wait_for_function("document.querySelector('.sw-answer-n').innerText.startsWith('27 ')")
     _condition(pg, "roll_error_deg", "<=", 4)

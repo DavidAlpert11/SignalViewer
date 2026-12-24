@@ -2148,7 +2148,7 @@ def build_parser() -> argparse.ArgumentParser:
                    "the answer of each (by_table) and of all together")
     p.add_argument("--question", help="a JSON question, or a study saved by the app (.svsweep)")
     p.add_argument("--top", type=int, default=5, help="how many of the best sets to list")
-    p.add_argument("--min-holding", type=int, default=1, help="exit 1 when fewer sets meet the limits")
+    p.add_argument("--min-holding", type=int, default=1, help="exit 1 when fewer combinations meet the limits")
     p.add_argument("--role", action="append", metavar="COLUMN=ROLE", help="a column's role: param, hold (a scenario), "
                    "output, id, ignore, option (a design choice; with --options), mc_seed (the Monte Carlo seed - guessed "
                    "for a column named seed, mc, mc_index or iteration)")

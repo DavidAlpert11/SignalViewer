@@ -38,6 +38,7 @@ export const en = {
   ecAnsRuns: "runs",
   ecAnsRun: "run",
   ecAnsNothing: "What changes from run to run?",
+  ecAnsNoStep: "The step of {c} is missing",
   ecAnsNoValues: "No values to run yet",
   ecAnsOpen: "As many runs as you choose",
   ecAnsOpenWhy: "{list}: a range with no step.",

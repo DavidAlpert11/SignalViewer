@@ -7,7 +7,7 @@
    figures from the table's answer (backend/app/reportparts_sweep.py, with app/sweep_report.py) or from the study file
    (svcore/sweeps_common.py). With a study file open, the part is the study's; else the active table's. */
 import { onStudy } from "./keptStudies";
-import { appendToDoc, defaultDocText, docBody, docText, matchSweepName, metaOf, placePiece, registerSweepSource } from "../reportDoc";
+import { appendToDoc, defaultDocText, docBody, docOf, docText, matchSweepName, metaOf, placePiece, registerSweepSource } from "../reportDoc";
 import { translate, type TFn } from "../i18n";
 import { actions, pickPath, useApp } from "../store";
 import { sweepApi } from "./api";
@@ -207,6 +207,8 @@ function studyPart(lang: Lang): Record<string, unknown> | null {
   return { study: c.study, study_path: c.path || undefined, labels };
 }
 
+/** ... with no ending of a file */
+const titled = (name: string): string => name.replace(/\.[^.\s]{1,8}$/, "");
 const studyOpen = () => { const c = useSweeps.getState().common; return c.open && !!c.study && !c.demo; };
 /** ... and it is what is on screen, not a table beside it (J1) */
 const studyShown = () => studyOpen() && onStudy(useSweeps.getState());
@@ -275,6 +277,10 @@ registerSweepSource({
     const part = studyShown() ? studyPart(lang) : s ? keep(s, lang) : null;
     return part ? (studyShown() ? { study: part, ...ofStudy(lang) } : { table: part }) : null;
   },
+  title: (name) => {
+    const x = name ? byName(name) : studyShown() ? { name: partName(), i: -1 } : null, s = name ? x && x.i >= 0 && !("table" in x && x.table) ? useSweeps.getState().studies[x.i] : null : studyShown() ? null : active();
+    return titled(s ? namedOf(s) : x?.name ?? "");
+  },
   has: (name) => byName(name) !== null,
   names: () => openNames().map((n) => n.name.replace(/\.[^.\s]{1,8}$/, "")),
   // nothing open (a reload, a session opened before the area was visited): the last studies, then their answers
@@ -303,15 +309,19 @@ export async function putInReport(): Promise<void> {
   const pinned = !!name && !/[[\]|\n]/.test(name) && !/^across\b/i.test(name)
     && openNames().filter((n) => matchSweepName([n.name], name) === 0).length === 1;
   if (s?.answer) { keep(s, "en"); keep(s, "he"); }          // SF-1: this table's, whatever is worked on when the report is read
-  const called = !studyOpen() && s ? namedOf(s).replace(/\.[^.\s]{1,8}$/, "") : name;              // (the heading: what is counted, not "merged (3 tables)")
+  const called = !studyShown() && s ? titled(namedOf(s)) : name;              // (the heading: what is counted, not "merged (3 tables)")
   const ref = pinned ? `[[sweep ${name}]]` : "[[sweep]]";
   const has = pinned ? new RegExp(`\\[\\[\\s*sweep\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*(\\||\\]\\])`, "i").test(text) : false;
   if (!has && !/\[\[\s*sweep\s*(\||\]\])/i.test(text)) {
     // SM-E20: a report nobody wrote yet (no text, no title) is the study's report - titled by its name, not "Report", and opening with its decision (no *process in brief* above it)
     const fresh = !!name && !app.ws.report?.doc?.text && !metaOf(app.ws, app.lang).title.trim();
     app.commit((ws) => {
-      if (!fresh) return appendToDoc(ws, app.lang, `${called ? `## ${called}\n\n` : ""}${ref}`);
-      ws.report = { ...metaOf(ws, app.lang), doc: { v: 1, text: placePiece(defaultDocText(ws, app.lang).replace(/^# .*$/m, () => `# ${called}`).replace(/^\[\[process\]\]\n+/m, ""), ref) } };
+      if (!fresh) {
+        appendToDoc(ws, app.lang, `${called ? `## ${called}\n\n` : ""}${ref}`);
+        if (ws.report?.doc && !ws.report.doc.own) ws.report.doc = docOf(ws, ws.report.doc.text, called);
+        return ws;
+      }
+      ws.report = { ...metaOf(ws, app.lang), doc: docOf(ws, placePiece(defaultDocText(ws, app.lang).replace(/^# .*$/m, () => `# ${called}`).replace(/^\[\[process\]\]\n+/m, ""), ref), called) };
       return ws;
     });
   }

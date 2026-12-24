@@ -3,6 +3,7 @@
    reversing, hiding, its ranges - is in that axis's own menu (click its name on the plot); the
    axes are reordered by dragging their names. A control lives in one place (CLAUDE.md). */
 import { useT } from "../../i18n";
+import ColourRamp from "../ColourRamp";
 import { FAILS, FLAG_COLS, HOLDS, rampCss } from "../../sweeps/colors";
 import { hasFilter } from "../../sweeps/filters";
 import { fmtValue, makeScale } from "../../sweeps/scales";
@@ -134,7 +135,7 @@ export function ColourKey({ study }: { study: Study }) {
   else if (c.kind === "num") {
     const sc = makeScale(c, scaleOf(study, c.name, c) === "log" ? "log" : "linear");
     const ends = [sc.inv(0), sc.inv(1)];
-    key = <>{colLabel(t, study, c.name)} <span className="hint">{fmtValue(ends[0])}</span><span className="sw-ramp" style={{ background: rampCss }} /><span className="hint">{fmtValue(ends[1])}</span></>;
+    key = <>{colLabel(t, study, c.name)} <ColourRamp className="hint" lo={fmtValue(ends[0])} hi={fmtValue(ends[1])} background={rampCss} /></>;
   } else key = <>{colLabel(t, study, c.name)} <span className="hint">· {t("swDistinct", { n: c.labels?.length ?? 0 })}</span></>;
   return (
     <button className="sw-colour-key" onClick={menu} title={t("swColourKeyHint")} aria-label={t("swColourBy")}>

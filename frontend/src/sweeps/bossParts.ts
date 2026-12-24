@@ -4,11 +4,11 @@
 import { closerWay } from "./around";
 import type { TFn } from "../i18n";
 import { bestIndex } from "./best";
-import { judgedOn, limitSaid, partsSaid, said, setSaid, triedSaid, val, type Conclusion, type SetValues } from "./conclusion";
+import { headLines, headTitle, judgedOn, limitSaid, partsSaid, said, setSaid, triedSaid, val, type Conclusion, type SetValues } from "./conclusion";
 import { partOf, scenarioText, withTable } from "./coverage";
 import { drawPicture, type Draw } from "./picture";
 import { pictureOf } from "./pictureOf";
-import { tableOf, togetherOf } from "./readyTables";
+import { headedOf, tableOf, togetherOf } from "./readyTables";
 import { tablesTable, whoTable, type Small } from "./smallTable";
 import { recordingsOf } from "./record";
 import { wireQuestion, type Study } from "./state";
@@ -81,7 +81,7 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
   }
   if (d?.said && d.said.code !== "chosen_stands") change.unshift(said(t, d.said));
   // G4, W9: the same head as Results - undecided: all of it; decided: what the best is beside the chosen one; and what may not be missed
-  const head = c?.head ?? null, heads = (head?.lines ?? []).map((x) => `${x.mark === "none" ? "○ " : typeof x.mark === "number" ? `${x.mark} ` : x.mark === "star" && x.parts[0]?.code === "h_set" ? "★ " : ""}${partsSaid(t, x.parts, true)}`);
+  const head = c?.head ?? null, heads = head ? headLines(t, head) : [];
   const notes = (head?.notes ?? []).map((x) => partsSaid(t, [x], true));
   const recorded = recordingsOf(o.file).some((r) => set && same(r.values, set) && r.files?.length);
   const next = !d ? [t("bpNextChoose")] : [recorded ? t("bpNextRecorded") : o.file?.launcher?.submit?.length ? t("bpNextRecord") : ""].filter(Boolean);
@@ -95,10 +95,10 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
   const values = a.sets.filter((x) => x.group === "param" && x.name !== src).map((x) => { const u = x.kind === "cat" ? x.labels ?? [] : [...new Set(cols.get(x.name)!.values)].filter(Number.isFinite).sort((q, w) => q - w).map(val); return `\u2066${x.name}: ${u.length > 8 ? `${u[0]} … ${u[u.length - 1]} (${u.length})` : u.join(", ")}\u2069`; });
   const hold = activeColumns(study, "hold");
   return {
-    by: [study.studyTable ? o.file?.name || o.path || stem(study.name) : stem(study.name), (o.when ?? new Date()).toLocaleDateString(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "long", year: "numeric" }), o.name.trim() || t("bpBy")].map((x) => `\u2068${x}\u2069`).join(" · "),
+    by: [study.studyTable ? o.file?.name || o.path || stem(study.name) : headedOf(study), (o.when ?? new Date()).toLocaleDateString(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "long", year: "numeric" }), o.name.trim() || t("bpBy")].map((x) => `\u2068${x}\u2069`).join(" · "),
     question: bossQuestion(t, study), decided: !!d, mine: o.mine.trim(),
     title: d ? t("bpChose", { set: of(d.set as SetValues) }) : t("bpNotYet"),
-    lead: d ? d.why : head ? [`${head.title_set === null ? "" : head.mark === "none" ? "○ " : head.mark === "star" || head.mark === "luck" ? "★ " : ""}${partsSaid(t, [head.title], true)}${head.title_set !== null && from ? ` (\u2068${from}\u2069)` : ""}`, ...heads].join("\n") : "",
+    lead: d ? d.why : head ? [`${headTitle(t, head)}${head.title_set !== null && from ? ` (\u2068${from}\u2069)` : ""}`, ...heads].join("\n") : "",
     number: value !== null && value !== undefined && goal && (d || !part) ? { text: val(value), what: its?.measured?.said ? `\u2068${label}\u2069. ${said(t, its.measured.said)}` : c ? judgedOn(t, c, label) : `\u2068${label}\u2069`, allowed: limits ? t("bpAllowed", { list: a.conditions.map((x, i) => limitSaid(t, study.question.conditions[i], x.label, study.question.conditions[i]?.column === goal)).join(", ") }) : "", ok: holds } : null,
     limits: [...notes.map((text) => ({ text, near: true })), ...(d && heads[1] ? [{ text: heads[1], near: d.said?.code !== "chosen_stands" }] : []), ...(its?.limits ?? []).filter((x) => x.said && (x.near || x.column !== col)).map((x) => ({ text: said(t, x.said), near: x.near }))],
     sections: [

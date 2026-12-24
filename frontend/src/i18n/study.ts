@@ -678,9 +678,8 @@ export const en = {
   suIns_round_dir: "The round's own folder",
   suIns_table: "The table (system) the run belongs to",
   // MS-1: the goal or the columns changed in the middle of a study
-  msGoalChanged: "The goal changed after round {n}: earlier rounds are kept and ranked again by the new goal; the best so far is recomputed.",
+  msGoalChanged: "The goal changed: everything was ranked again.",
   msGoalWas: "Rounds up to {n} were chosen by: {g}.",
-  msGoalNext: "The round box shows a best again after the next round.",
   msTargetIgnored: "The stop target {v} was typed for {g}: it is not applied to the goal of now. Type a new one in Stop when, or",
   msTargetKeep: "use {v} for this goal",
   msAdded: "{c} was added after round {n}: the earlier runs have no value for it, so their combinations are kept out of the best.",

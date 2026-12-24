@@ -1,5 +1,6 @@
 /* Rule L: what the strip knows (the server's answer, asked again with every change of the question or of the counted) and
    what its presses do - each one Undo. The study's choices are the study's (studyStore.ts); ready tables' are the question's. */
+import { onStudy } from "./keptStudies";
 import { useEffect, useRef, useState } from "react";
 import { stripApi, type Answers, type Chip, type Cut, type StripAnswer } from "./stripApi";
 import { assumptionsOf, useSweeps, wireQuestion, type Study } from "./state";
@@ -30,7 +31,7 @@ export function useStrip(study: Study): { s: StripAnswer | null; busy: boolean; 
 /** The table is the study's in hand: its choices are the study's, its rounds can be merged and run again. */
 export const inHand = (study: Study): boolean => {
   const c = useStudyPanel.getState();
-  return c.open && !c.demo && !!study.studyTable && !!c.study?.history?.length;
+  return !c.demo && !!study.studyTable && onStudy(useSweeps.getState()) && !!c.study?.history?.length;
 };
 /** The chips can be ticked: ready tables, a table alone with rounds of its own (G7), or a study's own table while its study is in hand. */
 export const canTick = (study: Study, s: StripAnswer): boolean => s.kind === "tables" || inHand(study) || (!study.studyTable && s.chips.every((c) => c.table === undefined));
@@ -71,6 +72,9 @@ export async function count(s: StripAnswer, what: "only" | "all" | "on" | "off",
   }
   put(await stripApi.count(study, { do: what, ...(c?.round !== undefined ? { round: c.round } : c?.table ? { table: c.table } : {}) }));
 }
+/** J13: the rounds or tables a chosen combination is from, when a tick brings it back (the server's: `chosen.out`). */
+export const uncountedOf = (s: StripAnswer | null, out: { rounds?: number[]; tables?: string[] } | null | undefined): Chip[] =>
+  (s?.chips ?? []).filter((c) => !c.counted && (c.round !== undefined ? out?.rounds?.includes(c.round) : c.table !== undefined && (out?.tables?.includes(c.table) || out?.tables?.includes(c.name ?? ""))));
 /** the last one counted cannot be unticked */
 export const isLast = (s: StripAnswer, c: Chip): boolean => c.counted && countable(s).filter((x) => x.counted).length === 1;
 

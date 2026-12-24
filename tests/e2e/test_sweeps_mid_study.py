@@ -93,8 +93,8 @@ def test_the_goal_changed_between_rounds_is_said(pg):
     note = pg.locator(".ms-notes .ms-goal")
     note.wait_for()
     text = note.inner_text()
-    assert "The goal changed after round 2: earlier rounds are kept and ranked again by the new goal" in text
-    assert "min energy" in text
+    assert "The goal changed: everything was ranked again" in text
+    assert "min energy" in note.get_attribute("title")
     assert pg.locator(".rc-next .lp-best").count() == 0 and pg.locator(".rc-next .lp-answer").count() == 0     # not the old goal's best
     _run_round(pg, 3)
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)  # every round ends in Results: back to the rounds

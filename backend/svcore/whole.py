@@ -167,15 +167,17 @@ def remember(s: studies.Study, r: studies.Round, st: Dict[str, Any], to: Optiona
             p.extra["failed_before"] = {"why": said, **stamp}
 
 
-def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
-    """The last round's failed runs, for its one line: {round, n, sent, reason, reasons: [{reason, n}], at: {column, value, n,
+def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None, round_: Optional[int] = None) -> Optional[Dict[str, Any]]:
+    """The last round's failed runs (round_: that round's), for its one line: {round, n, sent, reason, reasons: [{reason, n}], at: {column, value, n,
     reason, fix} - every run at one value failed and no other did -, at_values: {column, values, n}: the same of several values too
     (one: that one) -, again: the sentence that such runs would fail again, outside: the same reason on different values (a licence, the
     disk: not the values), twice: {n, reason, combinations} - failed for the same reason again -, offer: how many *Run them
     again* sends (a run that failed twice alike is not offered)}. None: none failed."""
     if not s.history:
         return None
-    r = s.history[-1]
+    r = next((x for x in s.history if x.round == round_), None) if round_ is not None else s.history[-1]
+    if r is None:
+        return None
     if not any(p.state in ("failed", "submitted") for p in r.proposals):
         return None
     if st is None:
@@ -187,7 +189,8 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None) -> Optional[
         return None
     of = {p.run_id: p for p in r.proposals}
     bad = [x for x in st["runs"] if x["state"] in ("failed", "missing") and x["live"] not in ("far", "unmatched")
-           and (x.get("why") or {}).get("code") != "stopped" and x["run_id"] in of]
+           and (x.get("why") or {}).get("code") != "stopped" and x["run_id"] in of
+           and of[x["run_id"]].state != "done"]          # (its rows are in the table; only its files are gone)
     if not bad:
         return None
     by: Dict[str, List[Dict[str, Any]]] = {}
@@ -198,8 +201,8 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None) -> Optional[
     again = [x for x in bad if (was := of[x["run_id"]].extra.get("failed_before")) and was.get("why") == _alike(x)
              and was.get("program") == stamp["program"] and was.get("command") == stamp["command"]]
     lost = [of[x["run_id"]] for x in bad]
-    # what ran well: of this round, and of those before it - a round at one azimuth alone says nothing of the others by itself
-    good = [p for p in r.proposals if p.run_id not in {x["run_id"] for x in bad}] + [p for k in s.history[:-1] for p in k.proposals if p.state == "done"]
+    # what ran well: of this round, and of the others - a round at one azimuth alone says nothing of the others by itself
+    good = [p for p in r.proposals if p.run_id not in {x["run_id"] for x in bad}] + [p for k in s.history if k is not r for p in k.proposals if p.state == "done"]
     reason = _reason(groups[0][0])
     at = _at_one_value(s, r, lost, good, reason)
     if at is not None:
@@ -208,7 +211,7 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None) -> Optional[
     vary = {c for p in lost for c, v in p.values.items() if not _same(v, lost[0].values.get(c))}
     out: Dict[str, Any] = {"round": r.round, "n": len(bad), "sent": len(r.proposals), "reason": reason,
                            "reasons": [{"reason": _reason(g[0]), "n": len(g)} for g in groups[:5]], "at": at, "at_values": tied, "again": None,
-                           "outside": tied is None and len(groups) == 1 and len(bad) > 1 and bool(vary) and not _their_own(s, lost, good, reason), "twice": None, "offer": len(bad) - len(again)}
+                           "outside": tied is None and len(groups) == 1 and len(bad) > 1 and bool(vary) and not _their_own(s, lost, good, reason) and _elsewhere(s, lost, good, reason), "twice": None, "offer": len(bad) - len(again)}
     if tied is not None:                                      # (nothing in them is left to chance: said before they are offered again)
         from svcore.sweep.conclude import said as sentence
         out["again"] = sentence("fail_again", column=tied["column"], among=tied["values"])
@@ -239,6 +242,16 @@ def _the_one(found: List[Dict[str, Any]], reason: str) -> Optional[Dict[str, Any
     few = min((len(x["values"]) for x in found), default=0)
     best = [x for x in found if len(x["values"]) == few]
     return best[0] if len(best) == 1 else None
+
+
+_OUTSIDE = re.compile(r"licen[cs]e|disk|space|memory|permission|denied|network|connect|time[d ]*out|server|token|busy|locked", re.I)
+
+
+def _elsewhere(s: studies.Study, lost: List[studies.Proposal], good: List[studies.Proposal], reason: str) -> bool:
+    """Something says that the cause is outside the runs: the program's words, or the very same run that went well before. The
+    good ones that crash at one wind say nothing of it - then nothing is said."""
+    ok = [_common(s, p) for p in good]
+    return bool(_OUTSIDE.search(reason)) or any(all(_same(y.get(c), v) for c, v in x.items()) for x in (_common(s, p) for p in lost) for y in ok)
 
 
 def _their_own(s: studies.Study, lost: List[studies.Proposal], good: List[studies.Proposal], reason: str) -> bool:

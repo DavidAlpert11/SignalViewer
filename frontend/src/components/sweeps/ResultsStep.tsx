@@ -6,7 +6,7 @@ import { onStudy } from "../../sweeps/keptStudies";
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { bestIndex, runLeft, runNear, showInData } from "../../sweeps/best";
-import { besideRun, canRun, choose, chosenApart, judgeSaid, said, useConclusion, val, type Conclusion, type SetValues, type WhatIf } from "../../sweeps/conclusion";
+import { fileOf, besideRun, canRun, choose, chosenApart, judgeSaid, said, useConclusion, val, type Conclusion, type SetValues, type WhatIf } from "../../sweeps/conclusion";
 import { heldOf, partOf, TOLD } from "../../sweeps/coverage";
 import { closerWay, leftWords } from "../../sweeps/around";
 import { lacking, runMissing } from "../../sweeps/missing";
@@ -24,7 +24,8 @@ import { setScreen, useScreen } from "../../sweeps/screen";
 import { showPareto } from "../../sweeps/showPareto";
 import { rerunCount } from "../../sweeps/split";
 import { useSweeps, type Study } from "../../sweeps/state";
-import { canTick, goOnWithout, useStrip } from "../../sweeps/strip";
+import { chipName } from "../../sweeps/stripText";
+import { canTick, countThese, goOnWithout, uncountedOf, useStrip } from "../../sweeps/strip";
 import type { NeverSent } from "../../sweeps/studyTypes";
 import { chooseUnmatched, isUnsaved, loopAction, rerunRound, useStudyPanel } from "../../sweeps/studyStore";
 import AcrossView from "./AcrossView";
@@ -56,7 +57,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const st = useSweeps.getState(), a = study.answer, q = study.question;
   useRunsOnScreen(study);                    // the charts of a line per run
   const strip = useStrip(study), { c, busy, error } = useConclusion(study);
-  const failed = useStudyPanel((x) => x.loopProgress?.failed_round ?? null);
+  const failed = useStudyPanel((x) => (fileOf(study) ? x.loopProgress?.failed_round ?? null : null));
   const { panel, line, along = "", page } = useScreen(study.tableId);
   // *What if…?*: of this answer only - its combinations are numbers of one answer
   const [what, setWhat] = useState<{ at: unknown; w: WhatIf } | null>(null);
@@ -105,7 +106,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
     ? <button className={cls} data-act={mark === "★" && apart ? "closer-best" : "closer"} title={t("rvCloserTip")} onClick={() => runNear(study, mark === "✓" ? apart!.values as SetValues : "best")}>{t("rvCloserN", { n: fmtInt(near.runs, lang), mark })}</button> : null);
   const closer = apart ? closerOf(chosen?.next, "✓", "btn outline") : closerOf(closerWay(c?.next), "★", "btn outline");
   // T2: typed combinations no round was sent for; which of the buttons is the black one is the server's (head.main)
-  const rest = !chosen && runs ? c?.next.find((x): x is RunLeft => x.how === "left") : undefined, state = head.state, main = head.main;
+  const rest = !chosen && runs ? c?.next.find((x): x is RunLeft => x.how === "left") : undefined, state = head.state, main = head.main, decided = chosen && c?.head?.mark === "chosen";
   const act = (name: NonNullable<typeof main>, on: () => unknown, text: string, more: { className?: string; title?: string; id?: string } = {}) =>
     <button key={name} className={`${cls(main === name)} ${more.className ?? ""}`} data-act={more.id ?? name} title={more.title} onClick={() => { void on(); }}>{text}</button>;
   const leftBtn = rest && act("left", () => runLeft(), leftWords(t, lang, rest));
@@ -118,6 +119,8 @@ export default function ResultsCenter({ study }: { study: Study }) {
     : lacking(a.counts) > 0 && act("complete", () => { void runMissing(study, t, () => saveStudyDialog(t)); }, t("scRunMissing"), { title: t("scRunMissingHint") });
   const values = act("scenarios", () => { goFlow("columns"); openPart("scenarios"); }, t("rhScenarios"));
   const limit = act("limit", () => goFlow("columns"), t("rvChangeLimit"));
+  const gone = chosen && !chosen.now ? uncountedOf(strip.s, chosen.out) : [];
+  const uncounted = gone.length > 0 ? { name: gone.map((x) => chipName(t, x)).join(", "), count: () => { if (strip.s) countThese(strip.s, (x) => x.counted || gone.includes(x)); } } : undefined;
   const acts = <>
     {state === "missing" ? <>{goOn}{lostBtn}</>
       : state === "unmatched" ? <>{act("match", matched("by_number"), t("rxByNumber"), { title: t("rxByNumberTip") })}<button className="btn outline" data-act="leave-out" title={t("rxLeaveOutTip")} onClick={matched("left_out")}>{t("rxLeaveOut")}</button></>
@@ -127,7 +130,8 @@ export default function ResultsCenter({ study }: { study: Study }) {
       : state === "nothing" ? (main === "start" ? act("start", () => goFlow("next"), t("sfPlanRound", { n: fmtInt((useStudyPanel.getState().study?.history?.length ?? 0) + 1, lang) })) : act("goal", () => goFlow("columns"), t("sfSetGoal")))
       : state === "no_goal" ? act("goal", () => goFlow("columns"), t("sfSetGoal"))
       : state === "none_holds" ? <>{leftBtn}{runs && act("between", () => runNear(study), t("rvBetween"))}{limit}</>
-      : chosen ? <>{runs ? act("record", record(chosen.set as SetValues), t("rvRecordAgain")) : act("boss", () => setBoss(true), t("tpBoss"), { className: "tp-boss", title: t("tpBossTip") })}{closer}</>
+      : decided && !chosen.now ? <>{uncounted && act("tick", uncounted.count, t("rhCountIt", { name: uncounted.name }))}{act("choose", () => setScreen(study.tableId, { choosing: true }), t("rvChoose"), { id: "choose-again" })}</>
+      : decided ? <>{runs ? act("record", record(chosen.set as SetValues), t("rvRecordAgain")) : act("boss", () => setBoss(true), t("tpBoss"), { className: "tp-boss", title: t("tpBossTip") })}{closer}</>
       : state === "luck" && runs ? <>{leftBtn}{act("again", again, t("rvAgainBeside"))}{pick()}</>
       : state === "wait" ? null : <>{leftBtn}{pick()}{closer}</>}
     <ExportBest study={study} c={c} onBoss={() => setBoss(true)} />
@@ -162,7 +166,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const [one, two] = head.lines, worth = [...(old ? [t("rhPageOld", { time: page!.time, what: old })] : []), ...head.more, ...(splitOn ? [splitOn] : [])];
   return (
     <AnswerFrame step="results" testId={state === "none_holds" ? "sw-best-none" : c?.best && !lacks ? "sw-best" : undefined} above={<CheckedLine {...checked} />} below={<CheckedBody {...checked} notes={head.notes} told={TOLD[head.state]} />} mark={head.mark} tone={head.tone} title={head.title}
-      lead={why ? <>{one} {why}</> : one} acts={acts} more={more} notes={[chosen ? <Decision key="chosen" t={t} study={study} c={c!} beside={two} /> : two, lacks && lost && whyOpen && <WhyRuns key="why" rounds={lost.rounds ?? []} onClose={() => setWhy(false)} />]}>
+      lead={why ? <>{one} {why}</> : one} acts={acts} more={more} notes={[decided ? <Decision key="chosen" t={t} study={study} c={c!} beside={two} uncounted={uncounted} /> : two, lacks && lost && whyOpen && <WhyRuns key="why" rounds={lost.rounds ?? []} onClose={() => setWhy(false)} />]}>
       <div className="rv-body" data-state={state} data-panel={whole ? center : panel} data-busy={busy || study.evaluating ? 1 : 0}>
         {whole ? <section className="rv-whole"><div className="fr-bar"><span className="fr-gap" /><button className="btn ghost sm fr-back" data-act="picture" onClick={() => st.setView({ center: "lines" })}>{t("rvBackToPicture")}</button></div>
           {center === "charts" ? <><LinePer study={study} points /><Desk study={study} /></> : <AcrossView study={study} />}</section>
@@ -192,14 +196,14 @@ export default function ResultsCenter({ study }: { study: Study }) {
   );
 }
 
-/** Row E of a decision: why, and what the best is beside it (the head's second line) - amber when what came since is better, or it no longer meets the limits. */
-function Decision({ t, study, c, beside }: { t: TFn; study: Study; c: Conclusion; beside: React.ReactNode }) {
-  const d = c.chosen!, beaten = d.said && d.said.code !== "chosen_stands";
+/** Row E of a decision, only while the headline is the chosen one (its reason is about no other, J13): why, and what the best is beside it (the head's second line) - amber when what came since is better, or it no longer meets the limits. */
+function Decision({ t, study, c, beside, uncounted }: { uncounted?: { name: string; count: () => void }; t: TFn; study: Study; c: Conclusion; beside: React.ReactNode }) {
+  const d = c.chosen!, why = c.head?.why ?? d.why, beaten = d.said && d.said.code !== "chosen_stands";
   return (
-    <span className="rv-chosen" data-testid="sw-chosen"><b>{t("rhWhy")}</b> <span className={d.why ? "rv-why" : "hint"} title={d.why || undefined}>{d.why ? `"${d.why}"` : t("rvChosenNoWhy")}</span>{" "}
+    <span className="rv-chosen" data-testid="sw-chosen"><b>{t("rhWhy")}</b> <span className={why ? "rv-why" : "hint"} title={why || undefined}>{why ? `"${why}"` : t("rvChosenNoWhy")}</span>{" "}
       <button className="linklike" data-act="edit" onClick={() => setScreen(study.tableId, { choosing: true })}>{t("rvEdit")}</button>{" "}
       <button className="linklike" data-act="unchoose" onClick={() => { void choose(study, null).catch(notifyError); }}>{t("rvTakeBack")}</button>
-      {useScreen(study.tableId).choosing && <ChooseOne study={study} c={c} primary={false} bare />}
+      {useScreen(study.tableId).choosing && <ChooseOne study={study} c={c} primary={false} bare uncounted={uncounted} />}
       {beside && <span className={`rv-other${beaten ? " rv-beaten" : ""}`} data-testid="sw-best-is" role={beaten ? "status" : undefined} title={[d.why_not?.said, beaten ? d.said : null].map((x) => said(t, x)).filter(Boolean).join("\n")}>{beside}</span>}</span>
   );
 }

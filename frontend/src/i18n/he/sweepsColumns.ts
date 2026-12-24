@@ -38,6 +38,7 @@ export const he: typeof en = {
   ecAnsRuns: "ריצות",
   ecAnsRun: "ריצה",
   ecAnsNothing: "מה משתנה מריצה לריצה?",
+  ecAnsNoStep: "חסרה הקפיצה של {c}",
   ecAnsNoValues: "עוד אין ערכים להריץ",
   ecAnsOpen: "כמה ריצות שבוחרים",
   ecAnsOpenWhy: "{list}: טווח בלי קפיצה.",

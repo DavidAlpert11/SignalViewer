@@ -17,7 +17,7 @@ const wrote = (path: string, n: number): void => useSweeps.getState().journal("e
 export async function exportSetTable(t: TFn, study: Study, order: number[]): Promise<void> {
   const p = await pickPath({ mode: "save", title: t("swExportSets"), exts: [".csv", ".xlsx"], types: RUN_TYPES.slice(0, 2), defaultName: `${base(study)}_sets.csv` });
   if (!p) return;
-  const names = [...TABLE_FIXED, ...tableColumns(study)];
+  const names = [...TABLE_FIXED, ...tableColumns(study), ...(study.view.tableColumns?.includes("#beside") ? ["#beside"] : [])];
   try {
     const r = await sweepApi.exportSets(study.tableId, wireQuestion(study), order, names, Object.fromEntries(names.map((c) => [c, colLabel(t, study, c)])), p);
     notify(t("swExportedSets", { n: r.rows, path: r.path }));

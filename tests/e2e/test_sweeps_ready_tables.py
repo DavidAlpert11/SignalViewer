@@ -72,7 +72,7 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     assert card.locator("[data-at]").count() == 3 and _holding(pg) == 60
     # the report says the same, and names no worst case and no best over all
     html = _sweep_report(pg, "ready.html")
-    assert "were not measured at every wind" in html and "The best at each wind" in html and "worst case" not in html
+    assert "Each combination was measured at one wind only" in html and "The best at each wind" in html and "worst case" not in html
     _to_sweeps(pg)
     # G13: one table counted alone - the report is of that one by its name, says which are not counted, and tells no answer to an earlier question
     pg.locator(".tp-chip[data-chip='t:design_B.csv'] .tp-menu").click()
@@ -81,10 +81,35 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     _idle(pg)
     html = _sweep_report(pg, "only_b.html")
     assert "merged (" not in html and "Not counted: design_A, design_C" in html and "Iterations" not in html
+    # J3: the report's own title follows what is counted ("design_A + design_B + design_C" was written before)
+    plain = lambda x: "".join(c for c in x if c not in "\u2066\u2067\u2068\u2069")
+    title = "() => document.querySelector('.rd-text').value.split('\\n').find((l) => l.startsWith('# '))"
+    assert "<title>design_B</title>" in plain(html) and pg.evaluate(title) == "# design_B"
+    _to_sweeps(pg)
+    # J2: so does the page for the boss, under the name the study was saved by
+    _bar_menu(pg, "Study", "Save the study")
+    save_as(pg, "three_b.svsweep")
+    pg.wait_for_selector(".toast:has-text('Saved')")
+    pg.locator("[data-act=export]").click()
+    pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
+    pg.wait_for_selector(".tp-boss-page[data-busy='0']")
+    page = plain(pg.locator(".tp-boss-frame").get_attribute("srcdoc"))
+    assert "three_b · design_B" in page and "merged (" not in page
+    pg.keyboard.press("Escape")
+    # a title that was typed stays, whatever is counted next
+    _bar_menu(pg, "Study", "Report…")
+    pg.wait_for_selector(".rd-text")
+    pg.locator(".rd-text").fill(pg.locator(".rd-text").input_value().replace("# design_B", "# My three designs", 1))
+    pg.locator(".rd-text").press("Tab")
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('# My three designs')")
     _to_sweeps(pg)
     pg.locator(".tp-all").click()
     pg.wait_for_selector(".tp-chip[data-chip='t:design_A.csv'][data-counted='1']")
     _idle(pg)
+    _bar_menu(pg, "Study", "Report…")
+    pg.wait_for_selector(".rd-text")
+    assert pg.evaluate(title) == "# My three designs"
+    _to_sweeps(pg)
     # wind left out: every Kp + Ki is one run - no word of scenarios, and where the best was measured
     _step(pg, "roles")
     pg.locator("select[aria-label='Role of wind']").select_option("ignore")

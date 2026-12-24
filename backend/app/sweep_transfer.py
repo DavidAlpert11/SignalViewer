@@ -1117,7 +1117,7 @@ function draw(){var plots=root.querySelector('.plots');plots.innerHTML='';
  var lo=cv.length?Math.min.apply(0,cv):0,hi=cv.length?Math.max.apply(0,cv):1,rank=colour==='#rank';
  function tc(v){var u=hi>lo?(v-lo)/(hi-lo):.5;return rank?1-u:u}
  var g=rank?'linear-gradient(90deg,'+VIR.slice().reverse().map(function(c){return'rgb('+c+')'})+')':'linear-gradient(90deg,'+VIR.map(function(c){return'rgb('+c+')'})+')';
- root.querySelector('.lg').innerHTML=(rank?W.rankShort:colour)+': '+fmt(lo)+' <i class="ramp" style="background:'+g+'"></i> '+fmt(hi)+' &nbsp; <span style="color:#c62828">▬</span> '+W.limit;
+ root.querySelector('.lg').innerHTML=(rank?W.rankShort:colour)+': <span dir="ltr">'+fmt(lo)+' <i class="ramp" style="background:'+g+'"></i> '+fmt(hi)+'</span> &nbsp; <span style="color:#c62828">▬</span> '+W.limit;
  var shown=0,all=0,keys={},kept={};
  figs().forEach(function(s){var f=document.createElement('figure'),c=document.createElement('figcaption');
   c.innerHTML='<i style="background:'+s.colour+'"></i><b></b> <span></span>';c.querySelector('b').textContent=s.name;c.querySelector('span').textContent=s.params?'('+s.params+')':'';f.appendChild(c);

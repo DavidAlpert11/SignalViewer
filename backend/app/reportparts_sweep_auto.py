@@ -8,7 +8,7 @@ import numpy as np
 
 from app.reportparts_base import PALETTE, Part, fmt, table
 
-NOT_YET = ("few", "chance")
+NOT_YET = ("few", "few_1", "chance")
 W: Dict[str, Dict[str, Any]] = {
     "en": {
         "src": "*From {src}.*", "lead": "**{rows} runs: {sets} × {scen}.**", "lead_flat": "**{rows} runs, {sets}.**",
@@ -18,7 +18,7 @@ W: Dict[str, Dict[str, Any]] = {
         "at_most": "{c} at most {v}", "at_least": "{c} at least {v}",
         "never": "; none of its runs failed ({f})", "fails": "; {p} of its runs failed ({f})",
         "fail_lead": "{c}: {k} of {n} runs ({p}){where}.", "fail_where": ", most where {i} = {v} ({p})",
-        "h_table": "The table", "h_moves": "What moves each result", "h_fail": "Failures", "h_sets": "The combinations that meet the limits",
+        "h_table": "The table", "h_moves": "What moves each result", "h_fail": "Failures", "h_sets": "The best combinations",
         "h_next": "What to try next",
         "params": "Parameters (what is chosen): {list}.", "holds": "Scenarios (what must be held across): {list}.",
         "outs": "Results: {list}.", "fail_out": "{c} (a failure: {how})", "how_fail": "1 = failed", "how_ok": "0 = failed",
@@ -47,7 +47,7 @@ W: Dict[str, Dict[str, Any]] = {
         "none": "*The table has no parameter column and no result column to read.*",
         "answer": "the best combination by its worst case: {set} ({worst})",
         # SF-1: with no scenario there is no worst case over anything
-        "answer_flat": "the best combination: {set} ({worst})", "h_sets_flat": "The best sets", "sets_intro_flat": "The combinations ranked by {c}{f}:",
+        "answer_flat": "the best combination: {set} ({worst})", "h_sets_flat": "The best combinations", "sets_intro_flat": "The combinations ranked by {c}{f}:",
         "never_flat": "{k} of the {n} combinations never failed.",
         "is_v": "{c} {v}",
         # SF-1: what could not be judged, and what to do about it - never "all is well"
@@ -80,7 +80,7 @@ W: Dict[str, Dict[str, Any]] = {
         "at_most": "{c} לכל היותר {v}", "at_least": "{c} לפחות {v}",
         "never": "; אף ריצה שלו לא נכשלה ({f})", "fails": "; {p} מהריצות שלו נכשלו ({f})",
         "fail_lead": "{c}: {k} מתוך {n} ריצות ({p}){where}.", "fail_where": ", בעיקר כש-{i} = {v} ({p})",
-        "h_table": "הטבלה", "h_moves": "מה מזיז כל תוצאה", "h_fail": "כשלים", "h_sets": "הצירופים שבתוך הגבולות", "h_next": "מה לנסות עכשיו",
+        "h_table": "הטבלה", "h_moves": "מה מזיז כל תוצאה", "h_fail": "כשלים", "h_sets": "הצירופים הטובים ביותר", "h_next": "מה לנסות עכשיו",
         "params": "פרמטרים (מה שבוחרים): {list}.", "holds": "תרחישים (מה שצריך לעמוד בו): {list}.",
         "outs": "תוצאות: {list}.", "fail_out": "{c} (כשל: {how})", "how_fail": "1 = נכשל", "how_ok": "0 = נכשל",
         "n_vals": "{n} ערכים", "guessed": "התפקידים הם הניחוש של Sweeps מתוך הטבלה - אפשר לתקן אותם ב-Sweeps (התפקיד של העמודה) ולהפיק את הדוח מחדש.",
@@ -164,18 +164,20 @@ def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = 
     # ---- the answer first
     if src:                                             # which table: a report may hold several
         p.say(w["src"].format(src=src))
+    if o.get("headed") and sets:                        # the question's own head stands above: nothing here is judged again
+        sets = {**sets, "best": [], "each": [], "whole": sets["count"]}
     if sets:
         scen = sets["scenarios"]
-        p.say((w["part_lead"] if sets["whole"] < sets["count"] else w["lead"] if scen else w["lead_flat"]).format(rows=a["rows"], sets=_n(w, "n_sets", sets["count"]), scen=_n(w, "n_scen", scen)))
+        p.say((w["part_lead"] if sets["whole"] < sets["count"] else w["lead"] if scen > 1 else w["lead_flat"]).format(rows=a["rows"], sets=_n(w, "n_sets", sets["count"]), scen=_n(w, "n_scen", scen)))
     # SF-1: a table whose parameters (or results) were not found was reported as "nothing out of the ordinary"
     first_cannot = next((c for c in ("params", "outputs", "direction") if c in a["cannot"]), "")
-    if first_cannot:
+    if first_cannot and not o.get("headed"):
         key = {"params": "cannot_params", "outputs": "cannot_outputs", "direction": "cannot_dir"}[first_cannot]
         p.say(w[key])
         p.hl("warn", 20.0, w[key + "_hl"], key="sweep:cannot")
     names_p = " + ".join(d["name"] for d in a["params"])
     names_h = " + ".join(d["name"] for d in a["holds"])
-    flat = not (sets and sets["scenarios"])
+    flat = not (sets and sets["scenarios"] > 1)          # (one scenario: no worst case over anything)
     if sets and sets["whole"] < sets["count"]:          # C4: not every set ran in every scenario
         if sets["whole"]:
             p.say(w["part_some"].format(k=sets["count"] - sets["whole"], n=sets["count"], p=names_p, h=names_h))
@@ -200,7 +202,7 @@ def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = 
             f0 = fails[0]["name"]
             fail = w["never"].format(f=f0) if b["failRate"] == 0 else w["fails"].format(f=f0, p=_pct(b["failRate"]))
         name = " · ".join("%s %s" % (k, _v(v)) for k, v in b["values"].items())
-        p.say(w["best" if sets["scenarios"] else "best_flat"].format(set=name, worst=worst or "—", fail=fail))
+        p.say(w["best_flat" if flat else "best"].format(set=name, worst=worst or "—", fail=fail))
         for x, t in told:                               # not yet the answer: said with it, not among the tips
             if x["code"] in NOT_YET:
                 p.say(t)
@@ -313,7 +315,9 @@ def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = 
         if n_["kind"] == "gaps":
             tips.append(w["gaps"].format(m=n_["missing"], f=n_["full"]))
     tips = [t for x, t in told if x["code"] not in NOT_YET] + tips
-    if first_cannot:                                     # nothing was judged: nothing "stands out" or not
+    if o.get("headed"):
+        tips = [w["gaps"].format(m=n_["missing"], f=n_["full"]) for n_ in a["next"] if n_["kind"] == "gaps"]
+    elif first_cannot:                                   # nothing was judged: nothing "stands out" or not
         tips = [w["next_ask"]]
     elif sets and not sets["whole"]:
         tips.insert(0, w["part_next"].format(h=names_h))

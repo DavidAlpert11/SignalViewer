@@ -23,7 +23,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Results opens with the answer:** the best combination ★, what it was judged on, whether it is solid or stands on one value, and what breaks it; under it one picture and one list. When the lowest is sensitive and another is solid, both are told.
 - **A card for each question:** what if an assumption turns out otherwise, what does a value you prefer cost, *What if…?* for any other column.
 - **Look closer around ★** plans a small round half way to what was run beside it.
-- **Choose one…** keeps your decision and its reason with the study, and says when a later round beats it.
+- **Choose one…** keeps your decision and its reason with the study, and says when a later round beats it, or when its round is not counted.
 - **Page for the boss:** what you chose and why, what would change it, one picture; HTML, PDF or Word. The study's part of the Report opens the same way.
 - **Run it again with a recording,** one combination or several. Say once what makes your program record, pasted as in your line; the recording opens under the combination's name, with *Back to the study*.
 - **Export the best,** the best 10 or all that meet the limits, as CSV or Excel, each with its command and what it was computed on.
@@ -49,6 +49,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 - **Saving asks before it replaces a file** (sessions, reports, exports, studies): *Replace*, or type another name. A new study is offered a name no file there has, and a study with rounds that is replaced all the same is kept beside it as `name (before)`.
 - **The file dialog has a tick box for each file** where several can be opened together.
+- **In Hebrew, the numbers of a colour scale stand beside the right colours** (Sweeps, the tracks' key, the 3D error scale, heat maps in reports).
 
 ### Fixed
 
@@ -62,6 +63,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - A round in which every run fails no longer breaks the study, and new columns are sent after it. A round is not sent while the study has an error.
 - *Start over* keeps what was typed since the last save.
 - With a program folder set, "Unexpected error: list index out of range" under the command (new in 1.62.0) is gone.
+- The Sweeps report gives one verdict, the same as Results. *The best N* said "mean" over the worst case; its columns say what they hold ("miss at worst").
 - A Python script run by the app keeps the reason given to `sys.exit("…")`, and `sys.exit()` counts as success.
 
 **Sweeps: the answer**
