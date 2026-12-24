@@ -272,6 +272,8 @@ def test_a_row_per_run_of_the_best(tmp_path):
     q = {**Q, "roles": ROLES}
     one = post("/api/sweep/best", id=tid, question=q)
     assert one["rows"] == [[1, 1, 3.0, "2 of 2"]] and one["commands"] == "none"
+    # the file of a ready table says what it was computed on, as the strip does (it said "-")
+    assert dict(one["about"])["Computed on"] == "Computed on t.csv: 4 rows read, 0 without a result."
     two = post("/api/sweep/best", id=tid, question=q, per_run=True)
     assert [c["name"] for c in two["columns"]] == ["rank", "az", "wind", "miss"] and two["rows"] == [[1, 1, 0, 1.0], [1, 1, 5, 3.0]]
 
