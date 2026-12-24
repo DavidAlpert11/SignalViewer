@@ -16,6 +16,8 @@ import { ReadLine } from "./FieldHelp";
 import { Example } from "./Example";
 
 const READ_MS = 250;
+/** as many characters as the field shows */
+const FITS = 48;
 /** what the server read already, by the text and whether words are values here: every row asks when the screen opens */
 const answers = new Map<string, Promise<ReadValues>>();
 function read(text: string, words: boolean): Promise<ReadValues> {
@@ -61,6 +63,8 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
   const shown = draft ?? value;
   const text = live ?? shown;
   const reading = useReading(text, words, live !== null);
+  // a list short enough to be seen whole in its field says itself: a line under it only when it adds something
+  const plain = !!reading && !reading.ask && !reading.error && (reading.kind === "list" || reading.kind === "text") && !/\d\s*:\s*[-+.\d]/.test(text) && text.length <= FITS && (isOwnValues(text) || !/\d/.test(text));
   const write = (x: string) => {
     drafts.delete(draftKey(name));
     editStudy((s) => setEnvelope(s, name, x));
@@ -92,7 +96,7 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
         onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); if (!e.ctrlKey && !e.metaKey) onEnter(); } }} />
       {seen ? <Example say="seen" text={seen} /> : choices ? <Example say="option" text="A, B" /> : <Example say={held ? "scenario" : "values"} field="values" column={name} />}
       {/* a choice is pressed with the caret still in the field: leaving it would write the text the choice replaces */}
-      {!!text.trim() && reading && <span className="pl-read" onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); }}><ReadLine reading={reading} onPut={put} /></span>}
+      {!!text.trim() && reading && !plain && <span className="pl-read" onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); }}><ReadLine reading={reading} onPut={put} /></span>}
       {/* (while something is typed, what was understood is said - not that there is nothing) */}
       {none && !text.trim() && <span className="sw-warn pl-no-values">{none}</span>}
       {draft !== null && value && <span className="sw-warn pl-not-taken">{t("ecNotTaken", { v: `\u2068${value}\u2069` })}</span>}

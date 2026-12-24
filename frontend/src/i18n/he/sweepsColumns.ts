@@ -83,4 +83,10 @@ export const he: typeof en = {
   ecNotMeasured: "{n} לא נמדדו",
   ecRunsFailed: "{n} ריצות נכשלו",
   ecNoInput: "צריך לומר אילו עמודות בוחרים: אותן משווים.",
+  ecGoodBelow: "מתחת ל-{v}",
+  ecGoodAbove: "מעל {v}",
+  ecGoodIs: "בדיוק {v}",
+  ecGoodNot: "לא {v}",
+  ecGoodSome: "בחלק מהתרחישים",
+  ecNewRow: "+ עמודה חדשה",
 };

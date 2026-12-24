@@ -68,7 +68,7 @@ def _new_study(pg):
 
 def _plan_col(pg, name, text, role="param"):
     """EV0c: a column added in Columns (a study run from the app) - its role, its values to run as typed."""
-    pg.locator(".pl-add").click()
+    pg.locator(".pl-new").click()
     _field(pg, ".pl-new", name)
     row = f".pl-cols tr[data-col='{name}']"
     pg.wait_for_selector(row)
@@ -246,7 +246,7 @@ def test_goal_before_any_run(pg):
     pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
     _plan_col(pg, "k", "1:1:3")
-    pg.locator(".pl-add").click()
+    pg.locator(".pl-new").click()
     _field(pg, ".pl-new", "err")
     pg.locator(".pl-cols tr[data-col='err'] select[aria-label='Role of err']").select_option("output")
     pg.wait_for_selector(".pl-cols tr[data-col='err'][data-role=output]")

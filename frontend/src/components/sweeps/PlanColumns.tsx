@@ -17,7 +17,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp, type MenuItem } from "../../store";
 import { helpApi, type Check } from "../../sweeps/helpApi";
-import { goalSaid, goalWords } from "../../sweeps/goodWords";
+import { byColumn, goalSaid, goalWords } from "../../sweeps/goodWords";
 import { optionColumns } from "../../sweeps/options";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
@@ -173,12 +173,13 @@ export default function PlanColumns() {
   };
   const span = (col: string) => { const c = own?.columns.find((x) => x.name === (ownName[col] ?? col)); return c && c.min !== undefined && c.max !== undefined ? t("ecInRuns", { lo: fmtValue(c.min), hi: fmtValue(c.max) }) : ""; };
   /** *Good when*: what is asked of the column - an output, or a number we choose */
+  const said = byColumn(t, g.other, names);
   const good = (c: { name: string; role: PlanRole }) => {
     const out = c.role === "output", i = g.terms.findIndex((x) => x.column === c.name), ws = g.terms.map((x) => x.weight);
     if (!out && c.role !== "param") return null;
     return <GoodCell col={c.name} input={!out} weights={ws} met={(op) => met(c.name, op)}
-      ask={{ limits: g.limits[c.name] ?? {}, ...(i >= 0 ? { direction: g.terms[i].direction, weight: ws[i], share: shareOf(ws, i) } : {}) }}
-      onLimit={(op, v) => limit(c.name, op, v)} onDirection={(d) => editStudy((x) => setPlanTerm(x, c.name, { direction: d }))}
+      ask={{ limits: g.limits[c.name] ?? {}, also: said.also[c.name], ...(i >= 0 ? { direction: g.terms[i].direction, weight: ws[i], share: shareOf(ws, i) } : {}) }}
+      onDrop={(k) => editStudy((x) => setPlanOther(x, planGoal(x).other.filter((_, j) => j !== k)))} onLimit={(op, v) => limit(c.name, op, v)} onDirection={(d) => editStudy((x) => setPlanTerm(x, c.name, { direction: d }))}
       onWeight={(w) => editStudy((x) => setPlanTerm(x, c.name, { weight: w }))} />;
   };
   const assumedAt = (n: string) => study.assumed?.[n];
@@ -258,7 +259,7 @@ export default function PlanColumns() {
                   <td className="pl-envelope hint pl-mc-seeds">{t("mcSeedRow", { seeds: "" })}<bdi dir="ltr">{seedsText(c.seeds.seeds)}</bdi></td>
                   <td className="num pl-count">{fmtInt(c.seeds.count, lang)}</td><td /><td /></tr>
               ) : (
-                <tr key={i} data-col={c.name} data-role={c.role} className={`${c.role === "ignore" ? "sw-unused" : ""}${g.limits[c.name] || g.terms.some((x) => x.column === c.name) ? " sw-goal-on" : ""}`}>
+                <tr key={i} data-col={c.name} data-role={c.role} className={`${c.role === "ignore" ? "sw-unused" : ""}${g.limits[c.name] || said.also[c.name] || g.terms.some((x) => x.column === c.name) ? " sw-goal-on" : ""}`}>
                   <td className="sw-col-name"><Cell value={c.name} label={t("swColumn")} onDone={(v) => rename(c.name, v)}
                     onEnter={() => go({ row: i, cell: isInput(c.role) ? VALUES : NAME })} />
                     {isInput(c.role) && (filing === c.name ? <FileSpot name={c.name} all={inputs} found={found} onLeave={() => setFiling(null)} />
@@ -279,7 +280,7 @@ export default function PlanColumns() {
                   <td className="pl-row-tools"><RowMenu name={c.name} items={menuOf(c, i)} /></td>
                 </tr>
               )))}
-              <tr key="new" className="pl-new-row"><td className="sw-col-name"><input className="su-in pl-new" aria-label={t("plNewColumn")} placeholder={t("plNewColumn")} dir="ltr"
+              <tr key="new" className="pl-new-row"><td className="sw-col-name"><input className="su-in pl-new" aria-label={t("plNewColumn")} placeholder={t("ecNewRow")} dir="ltr"
                 onPaste={onPaste} onBlur={(e) => { add(e.target.value); e.target.value = ""; }}
                 onKeyDown={(e) => {
                   const box = e.currentTarget;
@@ -295,7 +296,6 @@ export default function PlanColumns() {
               {!cols.length && <tr><td colSpan={6} className="hint pl-empty">{t("plEmpty")}</td></tr>}
             </tbody>
           </table>
-          <button className="linklike pl-add" onClick={() => go("new")}>+ {t("plAddColumn")}</button>
         </div>
       </main>
     </div>
@@ -344,8 +344,8 @@ function PlanGoalLine({ own }: { own: Table | null }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study)!;
   const g = planGoal(study);
-  const goal = own?.question.goals[own.question.active];
-  const say = goal ? goalSaid(t, goal) : goalWords(t, g.limits, g.terms, g.other, g.terms.length ? "" : g.expr, g.sense);
+  const goal = own?.question.goals[own.question.active], also = byColumn(t, g.other, columnNames(study));
+  const say = goal ? goalSaid(t, goal) : goalWords(t, g.limits, g.terms, also.also, also.rest, g.terms.length ? "" : g.expr, g.sense);
   return (
     <p className={`pg-now ec-good${say ? "" : " sw-warn"}`} data-goal={say ? "1" : "0"} role="status">{say ? t("ecGoodSay", { g: say })
       // D6: what the program writes is not known yet, so there is nothing to choose from: one run shows it

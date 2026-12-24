@@ -38,11 +38,11 @@ def test_the_example_stays_is_copied_and_put_in(pg):
     pg.locator(".ss-back").first.click()
     # Columns: the values cell
     pg.locator(".sw-start-nothing").click()
-    pg.locator(".pl-add").click()
+    pg.locator(".pl-new").click()
     for n in ("azimuth", "wind"):
         _field(pg, ".pl-new", n)
         pg.wait_for_selector(f".pl-cols tr[data-col={n}]")
-        pg.locator(".pl-add").click()
+        pg.locator(".pl-new").click()
     cell = pg.locator(".pl-cols tr[data-col=azimuth] .pl-text")
     top = pg.locator(".pl-cols tr[data-col=wind]").bounding_box()["y"]
     cell.click()
