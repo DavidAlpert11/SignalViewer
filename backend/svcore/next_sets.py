@@ -31,6 +31,7 @@ import pandas as pd
 
 from svcore import counted
 from svcore import study as studies
+from svcore.around import agreed
 from svcore.sweep.derived import DerivedError, row_formula
 from svcore.sweep.analysis import best_set
 from svcore.sweep.evaluate import Prepared
@@ -109,7 +110,9 @@ class Space:
             if refine:
                 p = _refined(p)
             col = tried[:, k] if len(tried) else np.array([])
-            vals = np.array(sorted(set(p.values)), float) if p.values else None
+            # W4: what the user agreed to in *Look closer* is inside, whatever was typed (never in round 1's grid)
+            more = agreed(s, n) if refine or len(tried) else []
+            vals = np.array(sorted({*p.values, *more}), float) if p.values else None
             # a list of values with no bounds is its own range: at 0..1 round 1 of "10, 20" had no set to run (CO-1)
             seen = vals if vals is not None else col
             lo = p.min if p.min is not None else (float(np.nanmin(seen)) if len(seen) else 0.0)
@@ -121,7 +124,7 @@ class Space:
             if p.integer and step:
                 step = max(1.0, round(step))
             self.params.append({"lo": float(lo), "hi": float(hi), "step": float(step or 0), "values": vals,
-                                "int": bool(p.integer), "log": bool(p.log) and lo > 0})
+                                "more": np.array(more, float), "int": bool(p.integer), "log": bool(p.log) and lo > 0})
 
     def snap(self, x: np.ndarray) -> np.ndarray:
         """Each coordinate onto its allowed values (rounded to 12 digits so equal values compare equal)."""
@@ -142,8 +145,14 @@ class Space:
                     v = np.clip(v, p["lo"], p["hi"])
                 if p["int"]:
                     v = np.round(v)
+                v = np.where(self._agreed(p, out[..., k]), out[..., k], v)
             out[..., k] = np.round(v, 12)
         return out
+
+    @staticmethod
+    def _agreed(p: Dict[str, Any], v: np.ndarray) -> np.ndarray:
+        """The values agreed to beside the typed ones: each alone, the range between them is not wider."""
+        return np.isclose(v[..., None], p["more"], rtol=1e-9, atol=1e-9).any(axis=-1)
 
     def norm(self, x: np.ndarray) -> np.ndarray:
         """0..1 per axis (log axes in log), for distances."""
@@ -172,7 +181,7 @@ class Space:
         """Inside the bounds and meeting the constraints on S itself."""
         ok = np.ones(len(pts), bool)
         for k, p in enumerate(self.params):
-            ok &= (pts[:, k] >= p["lo"] - 1e-9) & (pts[:, k] <= p["hi"] + 1e-9)
+            ok &= (pts[:, k] >= p["lo"] - 1e-9) & (pts[:, k] <= p["hi"] + 1e-9) | self._agreed(p, pts[:, k])
         for g in self.links:
             at = [np.abs(pts[:, [k]] - v).argmin(axis=1) for k in g if (v := self.params[k]["values"]) is not None]
             for a in at[1:]:
@@ -193,7 +202,7 @@ class Space:
         for k, p in enumerate(self.params):
             v = pts[:, k]
             with np.errstate(invalid="ignore"):
-                ok &= (v >= p["lo"] - 1e-9) & (v <= p["hi"] + 1e-9)
+                ok &= (v >= p["lo"] - 1e-9) & (v <= p["hi"] + 1e-9) | self._agreed(p, v)
             if p["values"] is not None and len(p["values"]):
                 ok &= np.abs(np.nan_to_num(v, nan=np.inf)[:, None] - p["values"]).min(axis=1) <= 1e-9 * max(1.0, float(np.abs(p["values"]).max()))
         return ok

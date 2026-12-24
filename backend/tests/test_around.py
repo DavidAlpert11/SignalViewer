@@ -1,6 +1,9 @@
 """W4: *Look closer around ★* is around ★ - and says so when it cannot be (people test, round 2, row 2)."""
 import json
+import os
 
+import numpy as np
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -98,3 +101,38 @@ def test_the_command(wing, capsys):
     assert json.loads(capsys.readouterr().out)["runs"] == 3
     s = S.load(wing.path)
     assert len(s.history) == 2 and s.next.extra["around"] == {"not": ["gain"]}
+
+
+def test_near_the_best_goes_on_around_a_value_agreed_to(wing):
+    """Round 1 typed lists, round 2 around ★ at azimuth 100 (not typed), and that is the best now: round 3, near the best, goes
+    around it - as what the round's own record says was agreed to, the text typed unchanged."""
+    path = os.path.join(wing.folder, "next", "collected_T1.csv")
+    df = pd.read_csv(path)
+    df.loc[len(df)] = {"miss": 0.1, "az": 100, "dist": 1250, "gain": 1.8, "run_id": "x", "round": 2, "state": "done"}
+    df.to_csv(path, index=False)
+    wing.history.append(S.Round(round=2, folder="next/round_2", proposals=[S.Proposal(run_id="x", table="T1", values={**STAR, "az": 100.0}, state="done")]))
+    at = lambda: [x["values"]["az"] for x in next_sets.next_runs(wing)["around"]["of"]]          # noqa: E731
+    assert 100 not in at()                                                                      # (a value nobody agreed to: D1)
+    wing.history[1].extra["around"] = {"mode": "one", "values": STAR, "best": True}
+    r = next_sets.next_runs(wing)
+    assert r["around"]["of"][0]["values"]["az"] == 100
+    assert any(x["values"]["az"] == 100 for x in r["runs"])
+    assert wing.search.params["az"].extra["text"] == "60, 80, 120, 160" and 100 not in loop.start_sets(wing)[1][:, 0]
+
+
+def test_a_value_agreed_to_past_a_typed_range(tmp_path):
+    s = study(tmp_path, [(1, 60, 0, 9.0, "done"), (1, 80, 0, 12.0, "done"), (1, 120, 0, 20.0, "done"), (2, 45, 0, 1.0, "done")], text="60:20:160", winds=False)
+    s.history[1].extra["around"] = {"mode": "one", "values": {"az": 60}, "best": True}
+    r = next_sets.next_runs(s)
+    assert r["around"]["of"][0]["values"]["az"] == 45 and all(60 <= x["values"]["az"] <= 160 for x in r["runs"])     # the range is no wider
+
+
+def test_the_other_inputs_move_around_the_agreed_value(wing):
+    d = json.load(open(wing.path))
+    d["search"]["params"]["dist"] = {"text": "1250:50:1750"}
+    json.dump(d, open(wing.path, "w"))
+    s = S.load(wing.path)
+    s.history.append(S.Round(round=2, extra={"around": {"mode": "one"}}, proposals=[S.Proposal(run_id="x", table="T1", values={**STAR, "az": 100}, state="done")]))
+    space = next_sets.Space(s, list(STAR), np.array([[100, 1250, 1.8]]), refine=True)
+    assert space.inside(np.array([[100, 1250, 1.8], [90, 1250, 1.8]])).tolist() == [True, False]
+    assert space.snap(np.array([[100, 1303, 1.8]]))[0][0] == 100
