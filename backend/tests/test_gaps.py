@@ -1,6 +1,7 @@
 """WA-10: what followed what - found when it is there, silent when it is not. Every recording here is made with random places
 and sizes; nothing is fitted to an example."""
 import os
+import re
 import sys
 
 import numpy as np
@@ -71,7 +72,8 @@ def test_the_line_over_a_recording_says_what_followed_what_and_never_a_cause(tmp
     s, rid = _write(tmp_path, (40, 90, 150))
     a = line(s, rid)
     head = a["head"].replace("\u2068", "").replace("\u2069", "")
-    assert head.startswith("out3 at its limit, and 0.3 s after it roll away from its command - 3 of 3 times"), head
+    m = re.match(r"out3 at its limit, and ([\d.]+) s after it roll away from its command - 3 of 3 times", head)
+    assert m and abs(float(m.group(1)) - 0.3) <= 0.1, head       # planted 0.3 s later; the samples and the clock are 0.05 s apart
     assert "not proof of a cause" in a["lead"] and "caused" not in a["head"] + a["lead"] and abs(a["t0"] - 40) < 0.2
     assert "3 מתוך 3 פעמים" in line(s, rid, "he")["head"]
 
