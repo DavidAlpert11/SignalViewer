@@ -8,6 +8,8 @@ import { setsExact } from "../../sweeps/exactSets";
 import { notifyError } from "../../sweeps/notify";
 import { recordRuns } from "../../sweeps/record";
 import { rerunItems, runTicked } from "../../sweeps/rerun";
+import { goFlow } from "../../sweeps/goFlow";
+import { setScreen } from "../../sweeps/screen";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { activeColumns } from "../../sweeps/view";
 import { openUnder } from "./exportMenus";
@@ -26,6 +28,7 @@ export default function Ticked({ study, n }: { study: Study; n: number }) {
   };
   return (
     <span className="sw-ticked fr-bar" role="status"><b>{t("rvTicked", { n: fmtInt(n, lang) })}</b>
+      {n <= 5 && !!study.question.goal && <button className={`btn ${runs ? "outline" : "primary sw-main-act"} sw-choose-ticked`} data-act="choose-ticked" onClick={() => { goFlow("results"); setScreen(study.tableId, { choosing: true, want: null }); }}>{t("rvChooseIt")}</button>}
       {runs && <>
         <button className="btn primary sw-main-act sw-record-ticked" disabled={busy} onClick={() => { void record(); }}>{t("rvRunRecorded", { n: fmtInt(many === "all" ? sets.length * combos : sets.length, lang) })}</button>
         {combos > 1 && <button className="btn outline" title={t("rvWhichScenario")} onClick={(e) => openUnder(e, (["worst", "all"] as const).map((k) => ({ label: words[k], checked: many === k, run: () => setMany(k) })))}>{words[many]} ▾</button>}

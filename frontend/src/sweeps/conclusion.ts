@@ -71,8 +71,9 @@ export function said(t: TFn, c: Concluded | null | undefined): string {
     if (k === "goal" && v === "#score") return t("cc_score");
     if (k === "judge") return t(`cc_judge_${v}` as TKey);
     if (k === "n" && v === "*") return "★";
+    if (k === "n" && v === "chosen") return "✓";
     if (k === "among" && Array.isArray(v)) return amongSaid(t, v as (string | number)[]);
-    if (Array.isArray(v)) return iso(v.map((x) => (typeof x === "string" ? x : `${x.input} = ${val(x.value)}`)).join(", "));
+    if (Array.isArray(v)) return iso(v.map((x) => (typeof x === "string" ? x : "input" in x ? `${x.input} = ${val(x.value)}` : `${x.table} ${x.n}`)).join(", "));
     return typeof v === "number" ? val(v) : iso(String(v));
   };
   return t(key as TKey, Object.fromEntries(Object.entries(c.args).map(([k, v]) => [k, word(k, v)])));
@@ -94,6 +95,16 @@ export function limitSaid(t: TFn, d: Condition | undefined, label: string, own: 
   const words = d && !d.in && (d.op === "<=" || d.op === ">=") ? t(d.op === "<=" ? "rvAtMost" : "rvAtLeast", { v: val(d.value) }) : "";
   return words ? (own ? words : `${iso(d!.column)} ${words}`) : `\u2066${label}\u2069`;
 }
+
+/** "all 126 combinations tried, and 20 beside them": those outside the values typed are said apart. */
+export function triedSaid(t: TFn, c: Conclusion, n: (v: number) => string): string {
+  const { n: k, of, more = 0 } = c.tried;
+  return (of === k ? t("rvAllTried", { n: n(k) }) : of ? t("rvTried", { n: n(k), of: n(of) }) : t("rvTriedN", { n: n(k) })) + (more > 0 ? t("rvTriedMore", { n: n(more) }) : "");
+}
+/** The chosen one when it is not the star (W1: each has its own mark, line and row). */
+export const chosenApart = (c: Conclusion | null) => (c?.chosen?.now && c.best && c.chosen.now.set !== c.best.set ? c.chosen.now : null);
+/** What to call a combination: ★ the best (✓ too, once it is chosen), ✓ the chosen one, else its number. */
+export const markOf = (c: Conclusion | null, set: number, n: number): string => (c?.chosen?.now?.set === set ? (n === 1 ? "★✓" : "✓") : n === 1 ? "★" : String(n));
 
 /** The list's title (T3.5): "1 solid place, 1 on a single value" - never "2 good places" of one that stands alone. */
 export function placesSaid(t: TFn, places: ConclusionPlace[]): string {

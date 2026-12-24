@@ -17,8 +17,10 @@ interface Screen {
   checked?: "all" | "strip" | "closed";
   /** *+ Table…* was pressed in *More*: the strip opens and asks for the file at once */
   add?: boolean;
-  /** *Choose one…* is open */
-  choosing: boolean;
+  /** *Choose one…* is open - and the combination it was asked for (*Choose this* on it) */
+  choosing: boolean; want?: Record<string, string | number> | null;
+  /** the input the picture goes along, when it is not the server's first */
+  along?: string;
 }
 const FIRST: Screen = { panel: "picture", line: "", record: null, tools: false, groups: false, every: false, choosing: false };
 const useScreens = create<{ at: Record<string, Screen> }>(() => ({ at: {} }));

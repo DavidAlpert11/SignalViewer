@@ -57,7 +57,7 @@ def test_the_scenarios_choice_and_its_cost(pg):
     pg.locator(".sw-step-btn[data-flow=results]").click()
     pg.keyboard.press("Control+k")
     pg.fill(".palette-input", "every scenario")
-    pg.locator(".pal-label", has_text="Scenarios for each proposed set").first.click()
+    pg.locator(".pal-label", has_text="Which scenarios each set runs in").first.click()
     pg.locator(".sc-choice").wait_for()
 
 

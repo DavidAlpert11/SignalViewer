@@ -17,8 +17,8 @@ import { bossFacts, bossHtml, bossMarkdown, bossParts, pngOf, type BossFacts } f
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { openMenu, useEscape } from "../Overlays";
 
-const PRINT = "<script>window.addEventListener('message',function(e){if(e.data==='sv-print'){document.querySelectorAll('details').forEach(function(d){d.open=true});window.print()}})</script>";
-const NAME_KEY = "sv3.bossName", W = 788, H = 300;
+const PRINT = "<script>window.addEventListener('message',function(e){if(e.data==='sv-print'){window.print()}})</script>";
+const NAME_KEY = "sv3.bossName", HOW_KEY = "sv3.bossHow", W = 788, H = 300;
 
 export default function BossPage({ study, onClose }: { study: Study; onClose: () => void }) {
   const t = useT();
@@ -26,6 +26,7 @@ export default function BossPage({ study, onClose }: { study: Study; onClose: ()
   const file = useStudyPanel((x) => (x.open && !x.demo && study.studyTable ? x.study : null));
   const { c, busy, error } = useConclusion(study);
   const [mine, setMine] = useState(study.view.conclusion ?? ""), [name, setName] = useState(() => getPref(NAME_KEY) ?? "");
+  const [how, setHow] = useState(() => getPref(HOW_KEY) === "1");
   const [facts, setFacts] = useState<BossFacts | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const close = () => { const x = mine.trim() || undefined; if (x !== study.view.conclusion) useSweeps.getState().setView({ conclusion: x }); setPref(NAME_KEY, name.trim()); onClose(); };
@@ -33,7 +34,7 @@ export default function BossPage({ study, onClose }: { study: Study; onClose: ()
   // read once: the page is of the answer that was on screen when it was asked for
   useEffect(() => { bossFacts(study).then(setFacts).catch((e) => { notifyError(e); onClose(); }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const ready = !!facts && (!!c || (!busy && !!error) || !study.question.goal);
-  const parts = useMemo(() => (ready && facts ? bossParts(t, lang, study, c, facts, { name, mine, file }) : null), [ready, facts, t, lang, study, c, name, mine, file]);
+  const parts = useMemo(() => (ready && facts ? bossParts(t, lang, study, c, facts, { name, mine, file, how }) : null), [ready, facts, t, lang, study, c, name, mine, file, how]);
   const made = useMemo(() => (parts ? bossHtml(parts, lang, t("bpHow")) : ""), [parts, lang, t]);
   // the page on screen is drawn again when the typing rests, not at every key
   const [html, setHtml] = useState("");
@@ -68,7 +69,8 @@ export default function BossPage({ study, onClose }: { study: Study; onClose: ()
           <button className="btn primary sm" disabled={!html} onClick={saveMenu}>{t("tpBossSave")} ▾</button>
           <button className="iconbtn" onClick={close} aria-label={t("close")}>×</button></div>
         <div className="tp-boss-mine"><label><span>{t("bpName")}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <label className="wide"><span>{t("tpBossMine")}</span><textarea rows={1} value={mine} title={t("tpBossPh")} onChange={(e) => setMine(e.target.value)} /></label></div>
+          <label className="wide"><span>{t("tpBossMine")}</span><textarea rows={1} value={mine} title={t("tpBossPh")} onChange={(e) => setMine(e.target.value)} /></label>
+          <label className="tp-boss-how"><input type="checkbox" checked={how} onChange={(e) => { setHow(e.target.checked); setPref(HOW_KEY, e.target.checked ? "1" : ""); }} /> <span>{t("bpHowAsk")}</span></label></div>
         {html ? <iframe ref={frame} className="tp-boss-frame" title={t("tpBoss")} sandbox="allow-scripts allow-modals" srcDoc={html.replace("</body>", `${PRINT}</body>`)} /> : <p className="hint tp-boss-frame">{t("tpBossMaking")}</p>}
       </div>
     </div>

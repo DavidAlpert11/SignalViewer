@@ -10,13 +10,14 @@ import { setScreen, useScreen } from "../../sweeps/screen";
 import type { Study } from "../../sweeps/state";
 import { useEscape } from "../Overlays";
 
+const TICKS = 5;                             // more ticked than this: a list to run, not a choice
 interface Way { key: string; mark: string; values: SetValues; note?: string }
 
 export default function ChooseOne({ study, c, line, primary, bare }: { study: Study; c: Conclusion | null; /** the one the open line shows (gain 1) */ line?: SetValues | null; primary: boolean;
   /** opened by another button (*Edit*): no button of its own */ bare?: boolean }) {
   const t = useT();
   const open = useScreen(study.tableId).choosing;
-  const set = (choosing: boolean) => setScreen(study.tableId, { choosing });
+  const set = (choosing: boolean) => setScreen(study.tableId, { choosing, want: null });
   return (
     <span className="cho">
       {!bare && <button className={`btn ${primary ? "primary sw-main-act" : "outline"} cho-btn`} data-act="choose" aria-haspopup="dialog" aria-expanded={open} onClick={() => set(!open)}>{t("rvChoose")}</button>}
@@ -28,8 +29,8 @@ export default function ChooseOne({ study, c, line, primary, bare }: { study: St
 function Box({ study, c, line, close }: { study: Study; c: Conclusion | null; line?: SetValues | null; close: () => void }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null), first = useRef<HTMLInputElement>(null);
-  const pinned = study.view.pinned;
-  const [row, setRow] = useState<SetValues | null>(null);
+  const pinned = study.view.pinned, ticks = study.view.rerun, want = useScreen(study.tableId).want ?? null;
+  const [row, setRow] = useState<SetValues | null>(null), [ticked, setTicked] = useState<SetValues[]>([]);
   const [key, setKey] = useState("");
   const [why, setWhy] = useState(c?.chosen?.why ?? "");
   const [busy, setBusy] = useState(false);
@@ -47,14 +48,26 @@ function Box({ study, c, line, close }: { study: Study; c: Conclusion | null; li
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- by its number in this answer
   }, [pinned, study.answer?.sets]);
+  useEffect(() => {
+    if (!ticks.length || ticks.length > TICKS) { setTicked([]); return; }
+    let live = true;
+    setsExact(study, ticks).then((v) => { if (live) setTicked(v); }).catch(() => {});
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- by their numbers in this answer
+  }, [ticks, study.answer?.sets]);
   const by = partOf(study);
+  // what was asked for by its own button, ticked, open or shown by the open line comes first: it is what one looks at
   const all: Way[] = [
+    ...(want ? [{ key: "want", mark: "", values: want }] : []),
+    ...ticked.map((values, i) => ({ key: `t${i}`, mark: "", values, note: t("rvChooseTicked") })),
     ...(row ? [{ key: "row", mark: "", values: row, note: t("rvChooseOpen") }] : []),
-    ...(c?.places ?? []).map((p) => ({ key: `p${p.n}`, mark: p.n === 1 ? "★" : String(p.n), values: p.values as SetValues })),
     ...(line ? [{ key: "line", mark: "", values: line, note: t("rvChooseLine") }] : []),
+    ...(c?.places ?? []).map((p) => ({ key: `p${p.n}`, mark: p.n === 1 ? "★" : String(p.n), values: p.values as SetValues })),
     ...(by ? by.each.flatMap((x, i) => (x.best ? [{ key: `s${i}`, mark: "★", values: x.best.params as SetValues, note: Object.entries(x.at).map(([k, v]) => `${k} ${v}`).join(", ") }] : [])) : []),
   ];
-  const seen = new Set<string>(), ways = all.filter((w) => { const k = JSON.stringify(Object.entries(w.values).sort()); if (seen.has(k) && w.key !== "row") return false; seen.add(k); return true; });
+  // each once, with the mark it has among the good places
+  const id = (v: SetValues) => JSON.stringify(Object.entries(v).sort()), marks = new Map((c?.places ?? []).map((p) => [id(p.values as SetValues), p.n === 1 ? "★" : String(p.n)]));
+  const seen = new Set<string>(), ways = all.filter((w) => { const k = id(w.values); if (seen.has(k)) return false; seen.add(k); return true; }).map((w) => ({ ...w, mark: w.mark || marks.get(id(w.values)) || "" }));
   const at = ways.find((w) => w.key === key) ?? ways[0];
   const ok = async () => {
     if (!at) return;

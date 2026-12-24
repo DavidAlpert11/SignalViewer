@@ -2,7 +2,7 @@
    reasons, the recordings - and *What if…?*, one column at a value asked by hand. Pressed again: back to the answer's picture. */
 import { useState } from "react";
 import { useT, type TFn } from "../../i18n";
-import { said, val, whatIf, type Conclusion, type WhatIf } from "../../sweeps/conclusion";
+import { chosenApart, markOf, said, val, whatIf, type Conclusion, type WhatIf } from "../../sweeps/conclusion";
 import type { ConclusionAssumption, ConclusionPreferred } from "../../sweeps/model";
 import { notifyError } from "../../sweeps/notify";
 import { recordingsOf } from "../../sweeps/record";
@@ -15,21 +15,25 @@ import { activeColumns, setColumns } from "../../sweeps/view";
 function assumeText(t: TFn, c: Conclusion, a: ConclusionAssumption): string {
   const at = a.values.find((x) => x.value === a.hurts) ?? (a.values.length === 1 ? a.values[0] : undefined);
   if (!at) return said(t, a.said);
-  return at.places.map((p, i) => {
-    const n = i ? String(c.places[i]?.n ?? i + 1) : "★", place = c.places[i];
+  // each by its own number, the chosen one first; a place that is the chosen one is told once
+  const mine = chosenApart(c), told = at.places.map((p, i) => ({ p, place: c.places[i], n: markOf(c, c.places[i]?.set ?? -1, c.places[i]?.n ?? i + 1) })).filter((x) => x.place?.set !== mine?.set || !at.chosen);
+  return [...(mine && at.chosen ? [{ p: at.chosen, place: null, n: "✓" }] : []), ...told].map(({ p, place, n }) => {
     if (!p.run || p.goal === null) return t("rvGivesNothing", { n });
-    return t(p.holds === false ? "rvGivesOver" : "rvGives", { n, v: val(p.goal) }) + (i && p.holds !== false && place?.stands === "single" ? t("rvNothingBeside") : "");
+    return t(p.holds === false ? "rvGivesOver" : "rvGives", { n, v: val(p.goal) }) + (place && place.n !== 1 && p.holds !== false && place.stands === "single" ? t("rvNothingBeside") : "");
   }).join(". ") + ".";
 }
 const assumeTitle = (t: TFn, a: ConclusionAssumption): string => {
   const v = a.hurts ?? (a.values.length === 1 ? a.values[0].value : null);
   return v === null ? t("rvIfOk", { c: a.column }) : a.assumed === null ? t("rvIfPlain", { c: a.column, v: val(v) }) : t("rvIf", { c: a.column, v: val(v), now: val(a.assumed) });
 };
+/** Does the value that hurts take one that is shown over a limit? */
+const breaks = (a: ConclusionAssumption): boolean => { const at = a.values.find((x) => x.value === a.hurts); return a.damage[0] > 0 || at?.chosen?.holds === false || !!at?.places.some((p) => p.run && p.holds === false); };
 /** "15.6: costs 4 more, still solid." */
-function preferText(t: TFn, p: ConclusionPreferred): string {
+function preferText(t: TFn, c: Conclusion, p: ConclusionPreferred): string {
   if (p.goal === null || !p.values) return t(p.said.code === "prefer_unrun" ? "rvKeepUnrun" : p.holds === false ? "rvKeepNone" : "rvKeepUnrun");
   const how = p.stands === "solid" ? t("rvStillSolid") : p.stands === "single" || p.stands === "edge" ? t("rvNotSolid") : "";
-  return (p.said.code === "prefer_is" ? t("rvKeepIs") : t((p.price ?? 0) > 1e-12 ? "rvKeepCosts" : "rvKeepSaves", { v: val(p.goal), price: val(p.price ?? 0) }) + how) + ".";
+  const mine = chosenApart(c), was = mine && p.set === mine.set ? "✓ " : "";
+  return was + (p.said.code === "prefer_is" ? t("rvKeepIs") : t((p.price ?? 0) > 1e-12 ? "rvKeepCosts" : "rvKeepSaves", { v: val(p.goal), price: val(p.price ?? 0) }) + how) + ".";
 }
 
 export default function AskLines({ study, c, asked, setAsked }: { study: Study; c: Conclusion | null; asked: WhatIf | null; setAsked: (w: WhatIf | null) => void }) {
@@ -43,12 +47,12 @@ export default function AskLines({ study, c, asked, setAsked }: { study: Study; 
   );
   const [worst, ...rest] = c?.assumptions ?? [], hurts = rest.filter((x) => x.hurts !== null);
   return <>
-    {c && worst && card(`assume:${worst.column}`, assumeTitle(t, worst), assumeText(t, c, worst) + (hurts.length ? ` ${t(hurts.length === 1 ? "rvIfMore1" : "rvIfMore", { n: hurts.length, list: hurts.map((x) => x.column).join(", ") })}` : ""), worst.damage[0] > 0)}
+    {c && worst && card(`assume:${worst.column}`, assumeTitle(t, worst), assumeText(t, c, worst) + (hurts.length ? ` ${t(hurts.length === 1 ? "rvIfMore1" : "rvIfMore", { n: hurts.length, list: hurts.map((x) => x.column).join(", ") })}` : ""), breaks(worst))}
     {/* the others: a line each only while the worst one is open ("2 more" are inside it, T2.10) */}
-    {c && line.startsWith("assume:") && hurts.map((a) => card(`assume:${a.column}`, assumeTitle(t, a), assumeText(t, c, a), a.damage[0] > 0))}
-    {c?.preferred.map((p) => card(`prefer:${p.column}`, t("rvKeep", { c: p.column, v: val(p.value) }), preferText(t, p)))}
+    {c && line.startsWith("assume:") && hurts.map((a) => card(`assume:${a.column}`, assumeTitle(t, a), assumeText(t, c, a), breaks(a)))}
+    {c?.preferred.map((p) => card(`prefer:${p.column}`, t("rvKeep", { c: p.column, v: val(p.value) }), preferText(t, c, p)))}
     {recs > 0 && <button className={`ask${panel === "recordings" ? " on" : ""}`} data-line="recordings" onClick={() => setScreen(study.tableId, { panel: panel === "recordings" ? "picture" : "recordings" })}><b>{t(recs === 1 ? "rdOne" : "rdMany", { n: recs })}<i className="caret-mark to-side" aria-hidden="true" /></b></button>}
-    {c && c.places.length > 0 && <WhatIfLine study={study} c={c} asked={asked} setAsked={setAsked} card={(w) => card("asked", w.kind === "assumption" ? assumeTitle(t, w) : t("rvKeep", { c: w.column, v: val(w.value) }), w.kind === "assumption" ? assumeText(t, c, w) : preferText(t, w), w.kind === "assumption" && w.damage[0] > 0)} />}
+    {c && c.places.length > 0 && <WhatIfLine study={study} c={c} asked={asked} setAsked={setAsked} card={(w) => card("asked", w.kind === "assumption" ? assumeTitle(t, w) : t("rvKeep", { c: w.column, v: val(w.value) }), w.kind === "assumption" ? assumeText(t, c, w) : preferText(t, c, w), w.kind === "assumption" && w.damage[0] > 0)} />}
   </>;
 }
 

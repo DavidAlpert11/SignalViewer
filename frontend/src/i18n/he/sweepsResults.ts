@@ -65,6 +65,10 @@ export const he: typeof en = {
   bpBack: "כל {n} הריצות חזרו.", bpBackSome: "חזרו {n} מתוך {of} ריצות.", bpNothingChanges: "שום דבר שנוסה לא משנה אותה.", bpUntested: "אף הנחה לא נוסתה בערך אחר.", bpIf: "אם {c} יהיה {v}, {goal} יהיה {then}: מעל הגבול.", bpThen: "אז {set} עומד ({v})", bpName: "השם שלך",
   bpNextRecord: "ריצה אחת עם הקלטה, כדי להראות מה קורה בה.", bpNextRecorded: "יש הקלטה שלו שאפשר לראות.", bpNextCloser: "סבב ליד ★: {n} ריצות.", bpNextChoose: "לבחור צירוף, עם הסיבה.", bpNextNone: "לא מתוכנן עוד כלום.",
   bpHow: "איך זה נעשה", bpCaption: "כל נקודה היא צירוף. ירוק: בתוך הגבולות. הקו: רק {c} משתנה.", bpCaptionPlain: "כל נקודה היא צירוף. ירוק: בתוך הגבולות.",
+  // W: ★ is the best, ✓ the chosen one
+  rvTriedMore: ", ועוד {n} לידם", rvChosenMark: "נבחר", rvBestIs: "הטוב ביותר הוא {set}: {v}.", rvChooseIt: "לבחור בזה", rvChooseTicked: "מסומן", rvAlongWhich: "לאורך", rvAlongTip: "הקלט שלאורכו התמונה",
+  rvWho_chosen: "נבחר", rvWho_best: "הטוב ביותר", rvWho_second: "השני", rvAssumedAt: "ההנחה", rvByTable: "כל טבלה בכל {h}", rvByTableBest: "הטוב ביותר {v}", rvByTableOf: "{k} מתוך {n} ({p}%)", rvByTableAll: "{n} צירופים",
+  bpHowAsk: "עם איך זה נעשה", bpNoChange: "שום דבר שנוסה לא משנה את ההחלטה.",
   // a table of recordings says recordings (RECORDING_WORDS)
   rcAllIn: "{n} הקלטות",
   rcSomeIn: "{n} מתוך {of} הקלטות",

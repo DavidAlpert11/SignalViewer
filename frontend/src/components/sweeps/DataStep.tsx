@@ -6,13 +6,13 @@ import { fmtInt, useT, type TFn, type TKey } from "../../i18n";
 import { useApp, type MenuItem } from "../../store";
 import { emptyColumns, namesShort, sweepApi } from "../../sweeps/api";
 import { bestIndex } from "../../sweeps/best";
-import { said, useConclusion, val, type Conclusion } from "../../sweeps/conclusion";
+import { chosenApart, said, setSaid, useConclusion, val, type Conclusion } from "../../sweeps/conclusion";
 import { heldOf, missedText, noScenario, noStar, partOf } from "../../sweeps/coverage";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import { useStrip } from "../../sweeps/strip";
 import { hasFilter, keptMask } from "../../sweeps/filters";
 import { formulaFrom } from "../../sweeps/formulaPreset";
-import { goFlow, runMore, stepsNow } from "../../sweeps/goFlow";
+import { goFlow } from "../../sweeps/goFlow";
 import { maskOfKey, setIds } from "../../sweeps/groups";
 import { notifyError, say } from "../../sweeps/notify";
 import { useRunsOnScreen } from "../../sweeps/runsOnScreen";
@@ -54,16 +54,15 @@ export default function DataCenter({ study }: { study: Study }) {
       !!a && { label: t(tools ? "dvHideTools" : "dvTools"), cmd: "sw-tools", run: set({ tools: !tools }) },
       !!a && { label: t(groups ? "dvHideGroups" : "dvGroups"), cmd: "sw-groups", run: set({ groups: !groups }) }] },
     { title: t("dvRest"), items: [
-      { label: t("dvTable"), cmd: "sw-table", run: set({ checked: "strip", add: true }) },
-      !study.recordings && !stepsNow().includes("next") && { label: t("sfRunMore"), title: t("sfRunMoreTip"), run: runMore }] },
+      { label: t("dvTable"), cmd: "sw-table", run: set({ checked: "strip", add: true }) }] },
   ];
   const acts = <>
-    {goal ? <StarButton study={study} /> : <button className="btn primary sw-main-act" onClick={() => goFlow("columns")}>{t("sfSetGoal")}</button>}
+    {goal ? <StarButton study={study} c={c} /> : <button className="btn primary sw-main-act" onClick={() => goFlow("columns")}>{t("sfSetGoal")}</button>}
     <button className="btn outline sw-export-menu" data-act="export" title={t("sfExpHint")} onClick={(e) => openUnder(e, exportItems(t, study, tb, lang))}>{t("swExportTable")} ▾</button>
   </>;
   return (
     <AnswerFrame step="data" above={<Checked study={study} c={c} strip={strip} place="data" />} title={head.title} lead={head.lead} notes={[!ownStudy && !study.recordings && <ReadAs key="r" study={study} />, a && tb && study.view.mode === "sets" && <EmptyColumns key="e" tb={tb} />]} acts={acts} more={more}>
-      {a ? <Lines study={study} tb={tb} /> : waits || !tb ? <p className="empty-note">{t("swReading")}</p> : (
+      {a ? <Lines study={study} tb={tb} c={c} /> : waits || !tb ? <p className="empty-note">{t("swReading")}</p> : (
         <>
           {study.columns.some((x) => x.role === "param" && !study.question.removed.includes(x.name)) && study.evalError && <p className="sw-error">{study.evalError}</p>}
           <RawPlot key={tb.id} study={study} tb={tb} />
@@ -109,10 +108,11 @@ function ReadAs({ study }: { study: Study }) {
 }
 
 /** The best so far, by its values; a click leads to Results, where it is decided. */
-function StarButton({ study }: { study: Study }) {
+function StarButton({ study, c }: { study: Study; c: Conclusion | null }) {
   const t = useT();
   const best = partOf(study) || noStar(study) ? -1 : bestIndex(study);
   if (best < 0 || !study.question.goal) return <button className="btn outline sw-main-act" onClick={() => goFlow("results")}>{t("sfToResults")}</button>;
+  if (c?.chosen?.now) return <button className="btn outline sw-star-line sw-main-act" data-testid="sw-star-line" data-chosen="1" title={t("sfStarTip")} onClick={() => goFlow("results")}><span className="fr-star check">✓</span><bdi>{setSaid(c.chosen.set)}</bdi></button>;
   const text = study.answer!.sets.filter((c) => c.group === "param").map((c) => labelOf(c, c.values[best])).join(", ");
   return <button className="btn outline sw-star-line sw-main-act" data-testid="sw-star-line" title={t("sfStarTip")} onClick={() => goFlow("results")}><span className="fr-star ok">★</span><bdi dir="ltr">{text}</bdi></button>;
 }
@@ -129,7 +129,7 @@ function exportItems(t: TFn, study: Study, tb: StudyTable | undefined, lang: str
   ];
 }
 
-function Lines({ study, tb }: { study: Study; tb: StudyTable | undefined }) {
+function Lines({ study, tb, c }: { study: Study; tb: StudyTable | undefined; c: Conclusion | null }) {
   const t = useT();
   const st = useSweeps.getState();
   const { tools } = useScreen(study.tableId);
@@ -200,6 +200,14 @@ function Lines({ study, tb }: { study: Study; tb: StudyTable | undefined }) {
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [study.answer, v.mode, cols, n, index]);
+  const mine = chosenApart(c)?.set ?? -1;
+  const chosen = useMemo(() => {
+    if (mine < 0) return null;
+    const m = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (setOfRow(i) === mine) m[i] = 1;
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mine, v.mode, cols, n, index]);
   // each limit on the axis of what it judges, however that axis is named
   const limits = useMemo(() => {
     const out: Record<string, number[]> = {}, q = study.question;
@@ -236,7 +244,7 @@ function Lines({ study, tb }: { study: Study; tb: StudyTable | undefined }) {
           {runs?.density && <p className="hint sw-density">{t("swDensityHint", { of: runs.total.toLocaleString(), n: runs.density.sparse.toLocaleString() })}</p>}
           {axes.length ? (
             <ParallelPlot sliderLabel={(a, b, k) => t("swAxesOnScreen", { a, b, n: k })} cols={cols} n={n} axes={axes} scaleOf={scale} reversed={v.reversed} colorBy={cols.has(colourOf(study) ?? "") ? colourOf(study) : null}
-              limits={limits} limitLabel={t("rvLimitLine")} filters={ownFilters(study)} keep={keep} highlight={highlight} star={star} labelOf={(a) => shortLabel(t, study, a)} fit={!!v.fitAxes}
+              limits={limits} limitLabel={t("rvLimitLine")} filters={ownFilters(study)} keep={keep} highlight={highlight} star={star} chosen={chosen} labelOf={(a) => shortLabel(t, study, a)} fit={!!v.fitAxes}
               density={runs?.density ?? null} keptTotal={partial && exact ? shown : undefined}
               zoom={zoom} onZoom={(z) => useSweeps.getState().setZoom(zoomKey, z)}
               onPick={pick}
@@ -246,7 +254,7 @@ function Lines({ study, tb }: { study: Study; tb: StudyTable | undefined }) {
         </>
       )}
       </section>
-      {v.mode === "sets" ? <SetsTable study={study} /> : tb && !loading && <RunsTable study={study} tb={tb} looked={looked ? { show: look.show!, cols } : undefined} />}
+      {v.mode === "sets" ? <SetsTable study={study} c={c} /> : tb && !loading && <RunsTable study={study} tb={tb} looked={looked ? { show: look.show!, cols } : undefined} />}
       {menu && menuCol && (
         <AxisMenu col={menuCol} label={colLabel(t, study, menu.name)} at={menu.at} scale={scale(menu.name)} reversed={!!v.reversed[menu.name]}
           filter={ownFilters(study)[menu.name]} colouring={v.colorBy === menu.name}

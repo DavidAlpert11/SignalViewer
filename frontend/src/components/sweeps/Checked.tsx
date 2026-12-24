@@ -3,7 +3,7 @@
    is not counted, a run is missing, or several tables are compared, what it is computed on is in sight by itself. */
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
-import { limitSaid, val, type Conclusion } from "../../sweeps/conclusion";
+import { limitSaid, triedSaid, val, type Conclusion } from "../../sweeps/conclusion";
 import { heldOf, leftOutText, missedText, noScenario, partOf } from "../../sweeps/coverage";
 import { goFlow } from "../../sweeps/goFlow";
 import { lacking, runMissing, runsFromApp } from "../../sweeps/missing";
@@ -33,8 +33,7 @@ function lookedFor(t: TFn, s: Study): string {
 function tried(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip: StripAnswer | null): string {
   const on = strip?.computed_on, n = (v: number) => fmtInt(v, lang);
   if (on?.sent !== undefined && on.back !== undefined && on.back < on.sent) return t("rvBackOf", { n: n(on.back), of: n(on.sent) });
-  const k = c?.tried.n ?? s.answer?.counts.sets ?? 0, of = c?.tried.of;
-  return of && of > k ? t("rvTried", { n: n(k), of: n(of) }) : of && of === k ? t("rvAllTried", { n: n(k) }) : t("rvTriedN", { n: n(k) });
+  return c ? triedSaid(t, c, n) : t("rvTriedN", { n: n(s.answer?.counts.sets ?? 0) });
 }
 
 export default function Checked({ study, c, strip, place }: { study: Study; c: Conclusion | null; strip: ReturnType<typeof useStrip>; place: "data" | "results" }) {
@@ -63,8 +62,7 @@ export default function Checked({ study, c, strip, place }: { study: Study; c: C
           {leftOutText(t, study).map((x) => <span key={x} className="hint sw-left-out">{x}</span>)}
           {!partOf(study) && !!a.counts.failed && <span className="hint sw-failed-sets">{t("swFailedSets", { n: a.counts.failed.toLocaleString() })}
             {runsFromApp() && <>{" "}<button className="linklike sw-run-again" title={t("swRunAgainHint")} onClick={() => { void runMissing(study, t, () => saveStudyDialog(t), null, true); }}>{t("swRunAgain")}</button></>}</span>}
-          {!partOf(study) && lacking(a.counts) > 0 && <span className="hint sw-incomplete">{t("swIncomplete", { n: lacking(a.counts).toLocaleString() })}{" "}
-            <button className="linklike sw-run-missing" title={t("scRunMissingHint")} onClick={() => { void runMissing(study, t, () => saveStudyDialog(t)); }}>{t("scRunMissing")}</button></span>}
+          {place === "data" && <Lacking study={study} />}
           {study.question.goals.length > 1 && <label>{t("rvGoalWhich")} <select className="sw-goal-pick" value={study.question.active} onChange={(e) => st.setActiveGoal(Number(e.target.value))}>
             {study.question.goals.map((g, i) => <option key={i} value={i}>{goalName(t, g, i)}</option>)}</select></label>}
           <button className="linklike sw-goal-edit" onClick={() => goFlow("columns")}>{t("rvGoalEdit")}</button>
@@ -94,4 +92,12 @@ function Values({ study, c }: { study: Study; c: Conclusion | null }) {
       {row(t("rvLimits"), study.answer!.conditions.map((x) => ({ name: x.label, text: "" })))}
     </div>
   );
+}
+
+/** Combinations that ran in some of the scenarios only: they are not judged - said on the page, with the way to complete them. */
+export function Lacking({ study }: { study: Study }) {
+  const t = useT(), n = study.answer ? lacking(study.answer.counts) : 0;
+  if (!n || partOf(study)) return null;
+  return <span className="hint sw-incomplete">{t(n === 1 ? "swIncompleteOne" : "swIncomplete", { n: n.toLocaleString() })}{" "}
+    <button className="linklike sw-run-missing" title={t("scRunMissingHint")} onClick={() => { void runMissing(study, t, () => saveStudyDialog(t)); }}>{t("scRunMissing")}</button></span>;
 }

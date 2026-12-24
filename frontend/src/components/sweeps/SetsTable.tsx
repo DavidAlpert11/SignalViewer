@@ -11,17 +11,19 @@ import { OUTPUT_AGGS, type SetOp } from "../../sweeps/model";
 import { labelOf } from "../../sweeps/scales";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { colLabel, shortLabel, leanTableColumns, noGoal, setColumns, showKeyOf, tableColumns, tableOptions, tableRows } from "../../sweeps/view";
-import { heldOf } from "../../sweeps/coverage";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import ColumnPicker from "./ColumnPicker";
 import { ShowSets } from "./DataParts";
 import Ticked from "./Ticked";
+import type { Conclusion } from "../../sweeps/conclusion";
+import { heldOf, noStar, partOf } from "../../sweeps/coverage";
+import { bestIndex } from "../../sweeps/best";
 import { category } from "../../sweeps/colors";
 import { failedConditions, groupMask, maskOfKey, setIds, statuses } from "../../sweeps/groups";
 
 const PAGE = 100;
 
-export default function SetsTable({ study, ranking = false, title, end }: { study: Study; ranking?: boolean;
+export default function SetsTable({ study, c, ranking = false, title, end }: { study: Study; /** whose ★ and ✓ are marked */ c?: Conclusion | null; ranking?: boolean;
   /** at the start of its line while nothing is ticked, and at its end */ title?: React.ReactNode; end?: React.ReactNode }) {
   const t = useT();
   const { setView } = useSweeps.getState();
@@ -58,7 +60,8 @@ export default function SetsTable({ study, ranking = false, title, end }: { stud
   };
   const failing = (i: number) => new Set(failedConditions(a, i).map((x) => x.condition));
 
-  const ticked = rerunCount(study);
+  const ticked = rerunCount(study), part = !!partOf(study);
+  const best = part || noStar(study) || c?.state === "luck" ? -1 : bestIndex(study), mine = c?.chosen?.now?.set ?? -1;
   // the names as they are per set, also while Data draws a line per run
   const bySet = v.mode === "sets" ? study : { ...study, view: { ...v, mode: "sets" as const } };
   return (
@@ -97,13 +100,13 @@ export default function SetsTable({ study, ranking = false, title, end }: { stud
           </tr></thead>
           <tbody>
             {rows.map((i) => (
-              <tr key={i} className={`${v.pinned === i ? "pinned" : ""}${activeM?.[i] ? " in-group" : ""}${holds[i] === 1 && !unjudged ? " holds" : ""} status-${unjudged ? "none" : status[i]}`} data-status={status[i]} onClick={() => setView({ pinned: i })}>
+              <tr key={i} className={`${v.pinned === i ? "pinned" : ""}${activeM?.[i] ? " in-group" : ""}${holds[i] === 1 && !unjudged ? " holds" : ""} status-${unjudged ? "none" : status[i]}`} data-status={status[i]} data-best={i === best ? 1 : undefined} data-chosen={i === mine ? 1 : undefined} onClick={() => setView({ pinned: i })}>
                 <td className="st st-0" onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" aria-label={t("swRerunThis")} checked={inRerunNow(study, i)}
                     onChange={() => useSweeps.getState().toggleRerun(i)} />
                 </td>
-                <td className="st st-1 num">{labelOf(cols.get("#rank")!, cols.get("#rank")!.values[i])}</td>
-                <td className={`st st-2 ${unjudged ? "muted" : holds[i] === 1 ? "ok" : "bad"}`} title={why(i)}>{status[i] === "virtual" ? "≈" : unjudged ? "–" : holds[i] === 1 ? "✓" : "✗"}</td>
+                <td className="st st-1 num" title={i === mine ? t("rvChosenMark") : undefined}>{labelOf(cols.get("#rank")!, cols.get("#rank")!.values[i])}</td>
+                <td className={`st st-2 ${unjudged || (part && holds[i] !== 1) ? "muted" : holds[i] === 1 ? "ok" : "bad"}`} title={why(i)}>{status[i] === "virtual" ? "≈" : unjudged || (part && holds[i] !== 1) ? "–" : holds[i] === 1 ? "✓" : "✗"}</td>
                 {groups.length > 0 && <td className="sw-chips">{groups.map((g, k) => masks[k][i]
                   ? <span key={g.id} className="sw-chip" style={{ background: category(g.color) }} title={g.name}>{g.name}</span> : null)}</td>}
                 {show.map((c) => {
