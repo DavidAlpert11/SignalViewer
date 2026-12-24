@@ -306,3 +306,8 @@ def test_a_change_of_kind_keeps_the_file_and_nothing_moves_under_the_pointer(pg)
     pg.keyboard.type("12")
     pg.wait_for_timeout(300)
     assert pg.locator(".sw-flow[data-flow=columns]").count() == 1
+    pg.keyboard.press("Alt+Digit2")                                                              # the step's key, meant
+    pg.wait_for_selector(".sw-flow[data-flow=next]")
+    pg.keyboard.type("1")
+    pg.wait_for_timeout(300)
+    assert pg.locator(".sw-flow[data-flow=next]").count() == 1
