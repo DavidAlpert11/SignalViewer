@@ -512,8 +512,6 @@ export const en = {
   kpDroppedSave: "Save it…",
   kpNoFile: "The file {path} could not be read ({why}). The study is here, without the rounds that were in the file - save it again.",
   rcAgain: "Round {k} brought nothing back - fix what its runs' log says, then run it again",
-  tkSmall: "This round takes a few of the values; all of them are only {total} runs.",
-  tkTakeAll: "Run all of it",
   rcMissingTitle: "Round {k} cannot run yet",
   rcRound1: "{sets} sets × {combos} scenarios = {runs} runs",
   tkTake: "Round 1 takes",

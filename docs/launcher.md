@@ -71,7 +71,8 @@ reads its own line. `tools/own_exe/program.c` shows how in C.
 ## The Run step
 
 The answer is on top: which round and how many runs, what they are, how long they will take when a run was timed before (*Try one*, or an earlier round), and the
-best so far. Beside it are the one main button, **Run 20 runs**, *Try one* and *More*. *Try one* goes to `next/try_run`, so no round and no result changes.
+best so far. While some of the values typed have not run it says so ("50 of 234 combinations, spread over all of them"), and *Run all* or *Run all that are left*, with the runs and
+the time, is one press beside it. Beside it are the one main button, **Run 20 runs**, *Try one* and *More*. *Try one* goes to `next/try_run`, so no round and no result changes.
 
 Under it is the **Program** - typed or *Browse…*. Each run starts in its folder; ✓ *found* says it is there. **Command and results folder** is open until a round came
 back well, and opens by itself when something in it is wrong. Each part has a "?" beside it:

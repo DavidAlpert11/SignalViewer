@@ -435,6 +435,9 @@ export interface RoundTable {
   start?: boolean; way?: string;
   /** W4: the round is around ★ */
   around?: Around | null;
+  /** T3: *All that are left* (svcore/typed_left.py) - what it sends now, all: that is all of them, else the next spread of `rest`;
+   *  seconds null: no time is known. null: there is no count */
+  left?: { sets: number; runs: number; seconds: number | null; all: boolean; rest: { sets: number; runs: number; seconds: number | null } } | null;
   /** kind none: why, in a word the page has its own text for */
   code?: "none_counted";
 }

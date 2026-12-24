@@ -20,13 +20,13 @@ export const useSentRound = (): number => useStudyPanel((x) => Math.max(x.study?
 export interface NextTable { t: RoundTable | null; busy: boolean; error: string; ask: () => Promise<void> }
 
 /** The round about to be sent. While a new answer is on its way the last one stays shown (`busy`). */
-export function useNextTable(page: number): NextTable {
+export function useNextTable(page: number, again = 0): NextTable {
   const study = useStudyPanel((x) => x.study);
   const path = useStudyPanel((x) => x.path);
   const at = useStudyPanel((x) => `${x.loopProgress?.running ? 1 : 0}|${x.loopProgress?.points.length ?? 0}|${x.loopProgress?.round ?? 0}`);
   const [out, setOut] = useState<{ id: string; t: RoundTable | null; error: string }>({ id: "", t: null, error: "" });
   const made = useMemo(() => (study ? keyOf(study) : ""), [study]);
-  const key = made && `${made}|${path}|${at}|${page}`;
+  const key = made && `${made}|${path}|${at}|${page}|${again}`;
   const req = (): { study: Study; study_path?: string } => ({ study: study!, ...(path ? { study_path: path } : {}) });
   const load = (ask: boolean) => studyApi.round(req(), { offset: page * PAGE, limit: PAGE }, ask);
   useEffect(() => {

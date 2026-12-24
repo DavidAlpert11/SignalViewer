@@ -166,4 +166,16 @@ export const he: typeof en = {
   rvWhy_limits: "מגבלה על הקלטים פוסלת אותו",
   rvWhy_run: "הוא כבר רץ",
   rvWhy_no_value: "אין לו כאן ערך",
+  // how much of everything typed a round is (people test, round 3)
+  rvAllOf: "כל {n} הצירופים",
+  rvSpreadOf: "{n} מתוך {of} צירופים, מפוזרים על פני כולם",
+  rvFirstOf: "{n} הצירופים הראשונים מתוך {of}",
+  rvGridOf: "{n} מתוך {of} צירופים, כמה ערכים מכל קלט",
+  rvWhereOf: "{n} מתוך {of} צירופים, אלה שעומדים בתנאי",
+  rvLeftOf: "כל {n} הצירופים שנשארו",
+  rvRunAll: "להריץ הכול: {runs} ריצות",
+  rvRunLeft: "להריץ את כל מה שנשאר: {runs} ריצות",
+  rvByLeft: "כל מה שנשאר ({sets} צירופים, {runs} ריצות)",
+  rvLeftSome: "עוד {n} צירופים, מפוזרים על פני {of} שנשארו",
+  rvRunMore: "להריץ עוד {n}, מפוזרים על פני {of} שנשארו: {runs} ריצות",
 };

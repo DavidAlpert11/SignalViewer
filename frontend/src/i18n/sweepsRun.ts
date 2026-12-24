@@ -164,4 +164,16 @@ export const en = {
   rvWhy_limits: "a limit on the inputs refuses it",
   rvWhy_run: "it was run already",
   rvWhy_no_value: "it has no value here",
+  // how much of everything typed a round is (people test, round 3)
+  rvAllOf: "All {n} combinations",
+  rvSpreadOf: "{n} of {of} combinations, spread over all of them",
+  rvFirstOf: "The first {n} of {of} combinations",
+  rvGridOf: "{n} of {of} combinations, a few values of each input",
+  rvWhereOf: "{n} of {of} combinations, those that meet the condition",
+  rvLeftOf: "All {n} combinations that are left",
+  rvRunAll: "Run all: {runs} runs",
+  rvRunLeft: "Run all that are left: {runs} runs",
+  rvByLeft: "all that are left ({sets} combinations, {runs} runs)",
+  rvLeftSome: "{n} more combinations, spread over the {of} that are left",
+  rvRunMore: "Run {n} more, spread over the {of} left: {runs} runs",
 };

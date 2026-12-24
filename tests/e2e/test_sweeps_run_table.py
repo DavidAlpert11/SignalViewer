@@ -59,7 +59,11 @@ def test_the_owners_path_from_an_exe_to_a_round_changed_by_hand(pg):
     # 2 the command: a ready one, around that program
     pg.locator(".su-ready-cmd[data-preset=pairs]").click()
     pg.wait_for_selector(".su-ready", state="detached")
-    # 3 the results are where a new study puts them; round 1 takes all of it
+    # 3 the results are where a new study puts them; round 1 says how much of everything it is, and takes all of it
+    pg.locator(".sw-run .tk-how").select_option("first")
+    _field(pg, ".sw-run .tk .tk-n", "3")
+    pg.locator(".rc-math", has_text="The first 3 of 4 combinations").wait_for()
+    pg.locator(".rn-run-all[data-runs='8']", has_text="Run all: 8 runs").wait_for()
     pg.locator(".sw-run .tk-how").select_option("all")
     pg.locator(".topbar .file-menu-btn").click()
     pg.locator(".menu.ctx button", has_text="Save the study").first.click()
@@ -70,7 +74,7 @@ def test_the_owners_path_from_an_exe_to_a_round_changed_by_hand(pg):
     pg.wait_for_selector(".rc-run[data-runs='8']")
     rows = pg.locator(".rt-table tbody tr")
     # D3: a row per set, its winds together; one tick for both, and the button says what is left
-    assert rows.count() == 4 and "0, 5" in rows.first.inner_text() and "4 combinations × 2 values" in pg.locator(".rc-math").inner_text()
+    assert rows.count() == 4 and "0, 5" in rows.first.inner_text() and "All 4 combinations × 2 values" in pg.locator(".rc-math").inner_text()
     rows.first.locator(".rt-tick input").uncheck()
     pg.wait_for_selector(".rc-run[data-runs='6']")
     rows.first.locator(".rt-tick input").check()

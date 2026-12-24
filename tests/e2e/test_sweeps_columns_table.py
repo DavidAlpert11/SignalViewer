@@ -233,7 +233,12 @@ def test_the_lean_screen_good_when_what_it_is_and_more(pg):
     pg.locator(".pl-cols tr[data-col=payload] [data-assumed='100']").click()
     pg.wait_for_function("document.querySelector('.pl-cols tr[data-col=payload] .sw-role').selectedOptions[0].text === 'assumed 100, may turn out otherwise'")
     assert _study(pg, "s.assumed") == {"payload": 100}
-    row_menu(pg, "gain", "rather take")
+    # T12: said beside the values typed as a list while the caret is in them, with its place kept; from there or from the row's menu
+    ask, box = pg.locator(".pl-cols tr[data-col=gain] .pl-prefer"), pg.locator(".pl-cols tr[data-col=gain]").bounding_box()
+    assert not ask.is_visible() and pg.locator(".pl-cols tr[data-col=azimuth] .pl-prefer").count() == 0
+    pg.locator(".pl-cols tr[data-col=gain] .pl-text").focus()
+    assert ask.is_visible() and pg.locator(".pl-cols tr[data-col=gain]").bounding_box() == box
+    ask.click()
     pg.locator(".dialog.small select").select_option("1")
     pg.locator(".dialog.small .btn.primary").click()
     pg.wait_for_function("document.querySelector('.pl-cols tr[data-col=gain] .sw-role').selectedOptions[0].text === 'you choose it, rather 1'")
