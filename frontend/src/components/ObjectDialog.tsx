@@ -7,6 +7,7 @@ import { guessRoles, hasOwnAttitude, QUAT_ROLES, ROLES, suggestVectors, trackOfC
 import { useEscape } from "./Overlays";
 import SignalField from "./SignalField";
 import { AXES, createFrameGroup, createSmoothGroup, frameGroupName } from "../frames";
+import { shownKind } from "../movingParts";
 import { api, type SignalInfo } from "../api";
 import { detectAll, detectObjects, VEC_ROLES, type Candidate } from "../objectDetect";
 import { insCandidates } from "../objectIns";
@@ -267,6 +268,8 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
       refSigs: [g.lat ?? "", g.lon ?? "", g.alt ?? ""], refLla: ["", "", ""], lat: o.lat, lon: o.lon, alt: o.alt ?? null, smooth: 0 };
   });
   const [smoothText, setSmoothText] = useState(String(orig?.smooth ?? 0));
+  const [vel, setVel] = useState<[string | null, string | null, string | null]>(() => (o.vel ? [...o.vel]
+    : [preset?.picks.vn?.id ?? null, preset?.picks.ve?.id ?? null, preset?.picks.vd?.id ?? null]));
   const [keepInFile, setKeepInFile] = useState(false);       // REV-S3: kept in the recording's names file too
   const [busy, setBusy] = useState(false);
   if (!req || !plot) return null;
@@ -285,15 +288,17 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
   const setKind = (k: ObjectKind) => setO((c) => {
     // a default name follows the kind ("Aircraft 1" -> "Ship 1"); a name the user typed stays
     const def = OBJECT_KINDS.some((kk) => c.name.startsWith(t(`obj_${kk}` as TKey)));
-    return { ...c, kind: k, name: def ? c.name.replace(/^\S+(\s.*)?$/, `${t(`obj_${k}` as TKey)}$1`) : c.name };
+    return { ...c, kind: k, kindSet: true, name: def ? c.name.replace(/^\S+(\s.*)?$/, `${t(`obj_${k}` as TKey)}$1`) : c.name };
   });
+  const drawn = shownKind({ kind: o.kind, kindSet: o.kindSet, lat: (pos.frame === "lla" ? pos.lat : pos.vec[0]) || o.lat }, runs);      // (what it is drawn as until a kind is chosen here)
   const smooth = Number(smoothText);
   const smoothOk = smoothText.trim() !== "" && Number.isFinite(smooth) && smooth >= 0;
   const local = pos.frame === "ned" || pos.frame === "enu";
   const refOk = !local || (pos.refMode === "signals" ? pos.refSigs.every((x) => !!x)
     : pos.refLla.every((x) => x.trim() !== "" && Number.isFinite(Number(x))) && Math.abs(Number(pos.refLla[0])) <= 90);
   const posOk = pos.frame === "lla" ? !!pos.lat && !!pos.lon : pos.vec.every((x) => !!x) && refOk;
-  const ok = posOk && smoothOk && !!o.name.trim();
+  const velOk = !!vel[0] === !!vel[1] && (!vel[2] || !!vel[0]);
+  const ok = posOk && smoothOk && velOk && !!o.name.trim();
   // REV-S3: an object of one recording's own signals (a position in lat / lon, no smoothing) can be kept with it
   const keepRun = pos.frame === "lla" && smooth === 0 && pos.lat && runOf(pos.lat) === runOf(pos.lon)
     && runs.find((r) => r.id === runOf(pos.lat))?.format !== "derived" ? runOf(pos.lat) : "";
@@ -321,6 +326,8 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
         }
       }
       const clean: MapObject = { ...o, name: o.name.trim(), lat: ids[0], lon: ids[1], alt: ids[2] };
+      if (vel[0] && vel[1]) clean.vel = [vel[0], vel[1], vel[2]]; else delete clean.vel;
+      if (!clean.aim) delete clean.aimFrom;
       // N5: an object with angles of its own has no other source; a new one without them is drawn by its motion
       if (hasOwnAttitude(clean)) { delete clean.attitudeSource; delete clean.minSpeed; }
       else if (!editing && !clean.attitudeSource) clean.attitudeSource = "motion";
@@ -401,7 +408,7 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
         <div className="dialog-body">
           <div className="obj-kinds" role="radiogroup" aria-label={t("objKind")}>
             {OBJECT_KINDS.map((k) => (
-              <button key={k} role="radio" aria-checked={o.kind === k} className={`obj-kind${o.kind === k ? " on" : ""}`} onClick={() => setKind(k)}>
+              <button key={k} role="radio" aria-checked={drawn === k} className={`obj-kind${drawn === k ? " on" : ""}`} onClick={() => setKind(k)}>
                 <img src={iconSvg(k, o.color)} alt="" width={30} height={30} /><span>{t(`obj_${k}` as TKey)}</span>
               </button>
             ))}
@@ -481,6 +488,11 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
                 <option value="">{t("objDrawTrack")}</option>
                 {(["target", "impact", "waypoint", "command"] as const).map((k) => <option key={k} value={k}>{t(`aim_${k}` as TKey)}</option>)}
               </select></label>
+            {o.aim && (plot.objects ?? []).some((x) => x.id !== o.id && !x.aim) && <label title={t("objAimFromHint")}><span>{t("objAimFrom")}</span>
+              <select className="obj-aim-from" value={o.aimFrom ?? ""} onChange={(e) => setO({ ...o, aimFrom: e.target.value || undefined })}>
+                <option value="">{t("objAimFromRef")}</option>
+                {(plot.objects ?? []).filter((x) => x.id !== o.id && !x.aim).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select></label>}
             {o.trail !== false && <label><span>{t("objTrackLook")}</span>
               <select className="obj-track-look" value={o.track ?? "line"} onChange={(e) => setO({ ...o, track: e.target.value === "line" ? undefined : e.target.value as MapObject["track"] })}>
                 {(["line", "dash", "points"] as const).map((k) => <option key={k} value={k}>{t(`objTrack_${k}` as TKey)}</option>)}
@@ -508,6 +520,16 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
               )}
             </div>
           )}
+          {/* N7: its velocity - compared between two objects; found by its names, or chosen here */}
+          <div className="obj-row obj-velocity">
+            <span className="obj-vec-title" title={t("objVelHint")}>{t("objVel")}</span>
+            {(["objVecN", "objVecE", "objVelD"] as const).map((k, i) => (
+              <div key={k} className="obj-vec-field"><span>{t(k)}</span>
+                <SignalField value={vel[i]} ariaLabel={`${t("objVel")} ${t(k)}`} prefer={mainRun} placeholder={t("objNone")} noneLabel={t("objNone")}
+                  onChange={(id) => setVel(vel.map((x, n) => (n === i ? id : x)) as typeof vel)} /></div>
+            ))}
+          </div>
+          {!velOk && <p className="hint err">{t("objVelBoth")}</p>}
           {/* F6: two signals as arrows along the track (a wind, a velocity, a force); a log's wind offered by itself */}
           {(() => {
             const run = runs.find((r) => r.id === mainRun);

@@ -229,6 +229,11 @@ def _usable(run: dict, slot_id: str, e: dict, names: List[str]) -> List[str]:
     return [n for n in names if n not in dead or n in plain]
 
 
+# what a map's Tools draw on it (and a plain 3D plot's own switches): kept as saved - frontend templates.ts OWN
+MAP_LOOK = ("relief", "curtain", "attitudeTrack", "partsStill", "relLines", "relHidden", "relFolded", "errorSurface",
+            "showProfile", "showReadout", "showEvents", "display", "mapUp", "xyzEqual", "xyzFlipZ", "ownBand")
+
+
 def slot_report(e: dict, runs: List[dict]) -> List[dict]:
     """Per slot: the names it asks for and how many each open file has (the binding dialog)."""
     out = []
@@ -275,7 +280,8 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                                        # FI 3: a histogram's bins, a contour's bands, a spectrogram's range, the axes'
                                        # limits, where the names go - a prepared layout shows them as saved
                                        "histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW",
-                                       "rowSpan", "colSpan")                # LY4: a plot over several cells
+                                       "rowSpan", "colSpan",                # LY4: a plot over several cells
+                                       *MAP_LOOK)
                     if tp.get(k) is not None}}
             fo = tp.get("fftOrders")
             if isinstance(fo, dict) and fo.get("name"):     # FI 3: the order marks' speed signal, by name like any other
@@ -294,7 +300,8 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                                          "scale": s.get("scale", 1), "offset": s.get("offset", 0), "state": s.get("state"),
                                          "tOffset": s.get("tOffset"), "label": s.get("label") if one else None,
                                          **({"limits": s["limits"]} if s.get("limits") else {}),
-                                         **({"axis": "right"} if s.get("axis") == "right" else {})})
+                                         **({"axis": "right"} if s.get("axis") == "right" else {}),
+                                         **({"lineStyle": s["lineStyle"]} if s.get("lineStyle") else {})})
             for m in sorted(tp.get("made") or [], key=lambda x: x.get("at") if isinstance(x.get("at"), int) else 1 << 30):
                 mid = (made or {}).get(m.get("name", ""))
                 if not mid:
@@ -304,7 +311,8 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                     "sig": mid, "color": m.get("color"), "width": m.get("width", 1.5), "scale": m.get("scale", 1),
                     "offset": m.get("offset", 0), "state": m.get("state"), "tOffset": m.get("tOffset"), "label": m.get("label"),
                     **({"limits": m["limits"]} if m.get("limits") else {}),
-                    **({"axis": "right"} if m.get("axis") == "right" else {})})
+                    **({"axis": "right"} if m.get("axis") == "right" else {}),
+                    **({"lineStyle": m["lineStyle"]} if m.get("lineStyle") else {})})
             for to in tp.get("objects") or []:
                 roles = to.get("roles") or {}
 
@@ -321,7 +329,7 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                     **{k: role(k) for k in ("alt", "yaw", "pitch", "roll", "qw", "qx", "qy", "qz")},
                     **{k: to.get(k) for k in ("angleUnit", "altRef", "trail", "size")},
                     # N5: the class, the track's look and a motion attitude, when the template has them
-                    **{k: to[k] for k in ("cls", "track", "attitudeSource", "minSpeed", "aim") if to.get(k) is not None},   # N10: aim
+                    **{k: to[k] for k in ("cls", "track", "attitudeSource", "minSpeed", "aim", "kindSet") if to.get(k) is not None},   # N10: aim
                     # UR2: the track coloured by a signal (a flight mode, a speed): {"trackColor": "state", "colorSig": {"name": ...}}
                     **({"trackColor": to["trackColor"], "colorSig": role_of(to["colorSig"])}
                        if to.get("trackColor") in ("state", "value") and isinstance(to.get("colorSig"), dict) and role_of(to["colorSig"]) else {})})
@@ -340,7 +348,7 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
         rows = max(1, -(-len(plots) // tt.get("cols", 1))) if len(plots) < len(tt.get("plots", [])) else tt.get("rows", 1)
         res["tabs"].append({"name": tt.get("name", ""), "rows": rows, "cols": tt.get("cols", 1),
                             "rowSizes": tt.get("rowSizes") if rows == tt.get("rows") else None, "colSizes": tt.get("colSizes"),
-                            "linkX": tt.get("linkX", True), "linkY": tt.get("linkY"), "sharedStates": lanes or None, "plots": plots})
+                            "linkX": tt.get("linkX", True), "linkY": tt.get("linkY"), **({"runLine": tt["runLine"]} if tt.get("runLine") else {}), "sharedStates": lanes or None, "plots": plots})
     res["missing"] = list(missing)
     return res
 

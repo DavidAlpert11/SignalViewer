@@ -82,7 +82,7 @@ export interface Plot {
   ownTime?: number | null;         // 3D: a time of its own (not the timeline's) - null / absent: the shared time
   /** T15 video mode: a local video file played with the timeline. data time = video time + offset (s). */
   video?: { path: string; offset: number };
-  showEvents?: boolean;            // 3D: the log's events as marks on the objects' tracks (default shown)
+  showEvents?: boolean;            // 3D: a log's events, or any recording's changes of mode, as marks on the tracks (absent: a log's and a run's check's shown; true: any recording's modes too)
   /** U3: the tab's lanes drawn in this plot too, although the tab shows them once above its plots
    *  (absent / false: not here - the band above has them) */
   ownBand?: boolean;
@@ -104,6 +104,8 @@ export interface Plot {
   /** the map's Tools: a curtain from the reference's track to the ground, and its attitude along the way as outlines -
    *  each absent = as `relief` (a run the app opened has both) */
   curtain?: boolean; attitudeTrack?: boolean;
+  /** the vehicles' surfaces, rotors and wheels stand still (absent: turned by the recording, where its names say so) */
+  partsStill?: boolean;
   /** P9: the error surface between the pair when they are one vehicle - false hides it; absent = shown */
   errorSurface?: boolean;
 }
@@ -140,6 +142,8 @@ export interface MapObject {
    *  it held (faint, numbered) and the one in force at the time (its mark, its name, a line from `aimFrom` or the
    *  primary with the distance); absent = an object as before */
   aim?: "target" | "impact" | "waypoint" | "command";
+  /** its kind was chosen by a person: an "aircraft" too (absent: "aircraft" is nobody's choice, the names may say another) */
+  kindSet?: boolean;
   /** N10: the object a point is aimed from (its line and distance); absent = the map's primary */
   aimFrom?: string;
   /** P6 (1.26): hidden on the map - not drawn, not in Fit, its chip greyed and struck through; absent = shown */

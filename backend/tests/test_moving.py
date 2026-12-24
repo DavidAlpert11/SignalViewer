@@ -112,5 +112,7 @@ def test_the_reports_scene_turns_the_same_parts(tmp_path):
     mv = sd["objects"][0]["moving"]
     assert [(q["node"], q["axis"]) for q in mv[:2]] == [("wheel_fl", "y"), ("wheel_fl", "z")] and len(mv) == 6           # steered, then rolled
     assert np.abs(mv[0]["deg"]).max() == pytest.approx(80 / moving.STEER, rel=0.02) and all(len(q["deg"]) == len(sd["objects"][0]["t"]) for q in mv)
+    still = scene3d.scene_data(s, {"title": "", "scene": {"partsStill": True, "objects": [{"name": "GPS", "kind": "vehicle", "color": "#123456", "lat": f"{rid}/GPS.lat", "lon": f"{rid}/GPS.lon"}]}})
+    assert not still["objects"][0].get("moving")                                # the map's Tools: the parts stand still
     parts = scene3d.model("vehicle")["parts"]
     assert {"wheel_fl", "base"} <= {q["node"] for q in parts}

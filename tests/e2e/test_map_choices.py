@@ -12,7 +12,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import MAP_LABELS, S, env, goto_folder, map_drawn, menu_item, open_files, pg, save_as, sig  # noqa: E402,F401
+from test_features import MAP_LABELS, S, env, goto_folder, map_drawn, menu_item, open_files, pg, save_as, save_as_template, sig  # noqa: E402,F401
 from test_open_drawn import EX, _drawn  # noqa: E402
 
 PLOT = "s.ws.tabs[0].plots[0]"
@@ -182,3 +182,124 @@ def test_the_line_can_be_asked_for_on_a_persons_own_map(own):
     pg.locator(".menu.ctx button[data-cmd='plot-this']").hover()
     menu_item(pg, "What stands out, over the plots")
     pg.locator(".run-answer[data-step=look]").wait_for(timeout=30000)
+
+
+def test_the_map_arrives_calmly_no_names_before_the_ground(pg):
+    """The map's first seconds: a quiet land, never the whole earth from far with the countries' names on white. Watched
+    every frame from before the map is asked for."""
+    pg.evaluate("""() => { const seen = window.__svSeen = { early: 0, bare: 0, frames: 0 }; const look = () => {
+      const h = document.querySelector('.globe3d-host'), g = window.__svGlobe;
+      if (h && g && !g.widget.isDestroyed()) { seen.frames++;
+        const w = g.widget, on = getComputedStyle(h.querySelector('canvas')).opacity !== '0' && !h.classList.contains('arriving'), layers = w.scene.imageryLayers;
+        if ((window.__svGlobeBorders?.names.length ?? 0) > 0 && !(layers.length && layers.get(0).alpha === 1)) seen.early++;
+        if (on && w.camera.positionCartographic.height > 1e6) seen.bare++; }
+      if (!seen.done) requestAnimationFrame(look); }; look(); }""")
+    with open(os.path.join(pg.env["data"], "calm.csv"), "w") as f:
+        f.write("Time,A.lat,A.lon,A.alt\n" + "".join(f"{i},{32.75 + i * 1e-4:.6f},{35.4 + i * 1e-4:.6f},700\n" for i in range(200)))
+    open_files(pg, "calm.csv")
+    pg.evaluate("""(() => { const s = window.__sv.state(), r = s.runs.find((x) => x.name === 'calm.csv').id, ws = structuredClone(s.ws);
+      Object.assign(ws.tabs[0].plots[0], { mode: '3d', signals: [], objects: [{ id: 'A', name: 'A', kind: 'uav', color: '#1F6FC5', lat: r + '/A.lat', lon: r + '/A.lon', alt: r + '/A.alt' }] });
+      window.__sv.setState({ geoBase: 'offline', ws }); })()""")
+    map_drawn(pg, "A")
+    pg.wait_for_function("!document.querySelector('.globe3d-host').classList.contains('arriving') && window.__svGlobe.widget.scene.imageryLayers.get(0).alpha === 1", timeout=90000)
+    seen = pg.evaluate("Object.assign(window.__svSeen, { done: true })")
+    assert seen["frames"] > 3 and seen["early"] == 0 and seen["bare"] == 0, seen
+
+
+EVENTS = "(() => { const { widget: w, Cesium: C } = window.__svGlobe, out = []; for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i); if (p instanceof C.LabelCollection) for (let k = 0; k < p.length; k++) out.push(p.get(k).text); } return out; })()"
+
+
+@pytest.fixture()
+def quad(pg):
+    """A person's own quadrotor: four motors, a mode with names, a target, an object with no class - on a map he makes."""
+    with open(os.path.join(pg.env["data"], "quad.csv"), "w") as f:
+        f.write("Time,mode,A.lat,A.lon,A.alt,A.roll,A.pitch,A.yaw,B.lat,B.lon,B.alt,v.x,v.y,motor1,motor2,motor3,motor4,T.lat,T.lon\n")
+        for i in range(300):
+            f.write(f"{i * 0.5},{'CLIMB' if i < 100 else 'SURVEY' if i < 220 else 'RETURN'},{32.75 + i * 5e-5:.7f},35.4,{300 + min(i, 100)},2,3,0,{32.75 + i * 5e-5:.7f},35.402,400,11.1,0,60,61,62,63,32.77,35.41\n")
+    open_files(pg, "quad.csv")
+    pg.evaluate("""(() => { const s = window.__sv.state(), r = s.runs.find((x) => x.name === 'quad.csv').id, ws = structuredClone(s.ws), p = ws.tabs[0].plots[0];
+      const o = (n, c, k) => ({ id: n, name: n, kind: 'aircraft', color: c, lat: r + '/' + n + '.lat', lon: r + '/' + n + '.lon', alt: r + '/' + n + '.alt', ...k });
+      Object.assign(p, { mode: '3d', signals: [], showReadout: false, objects: [o('A', '#1F6FC5', { yaw: r + '/A.yaw', pitch: r + '/A.pitch', roll: r + '/A.roll' }), o('B', '#D55E00', {}),
+        o('T', '#E03131', { alt: null, aim: 'target', trail: false })], primaryObject: 'A' });
+      window.__sv.setState({ geoBase: 'offline', ws, cursor: { ...s.cursor, on: true, t1: 50 } }); })()""")
+    map_drawn(pg, "A", "B")
+    return pg
+
+
+def test_the_modes_and_the_moving_parts_are_on_any_map(quad):
+    """What the map of a run the app opened shows by itself, on a map a person made: where the mode changed, on and off;
+    the parts that turn stand still when asked."""
+    pg = quad
+    assert "SURVEY" not in pg.evaluate(EVENTS)
+    _tools(pg, ".g3-events")
+    pg.wait_for_function(f"['CLIMB', 'SURVEY', 'RETURN'].every((m) => {EVENTS}.includes(m))", timeout=20000)
+    _shot(pg, "own_map_modes.png")
+    pg.locator(".map-more-btn").click()
+    assert pg.locator(".g3-events").get_attribute("aria-pressed") == "true" and pg.locator(".map-parts").get_attribute("aria-pressed") == "true"
+    pg.keyboard.press("Escape")
+    _tools(pg, ".g3-events")
+    pg.wait_for_function(f"!{EVENTS}.includes('SURVEY')")
+    assert S(pg, f"{PLOT}.showEvents") is False
+    _tools(pg, ".map-parts")
+    assert S(pg, f"{PLOT}.partsStill") is True
+    _tools(pg, ".map-parts")
+    assert S(pg, f"{PLOT}.partsStill ?? null") is None
+
+
+def _edit(pg, name):
+    pg.evaluate(f"window.__sv.setState({{ objectDialog: {{ plotId: window.__sv.state().ws.tabs[0].plots[0].id, objectId: '{name}' }} }})")
+    pg.wait_for_selector(".obj-dialog")
+
+
+def _pick_vel(pg, i, name):
+    pg.locator(".obj-velocity .picker-btn").nth(i).click()
+    pg.locator(".picker-pop input").fill(name)
+    pg.keyboard.press("Enter")
+
+
+def test_an_objects_kind_its_aim_and_its_velocity_are_chosen_by_hand(quad):
+    """The names of a quadrotor draw a quadrotor; a person can say it is an aeroplane. The line to a target starts at the
+    object chosen, and a velocity its names do not tell is chosen in the form."""
+    pg = quad
+    _edit(pg, "A")
+    kinds = pg.locator(".obj-kind")
+    assert pg.locator(".obj-kind.on").inner_text() == "Drone"                      # what it is drawn as, by its names
+    kinds.first.click()
+    _pick_vel(pg, 0, "v.x")
+    assert pg.locator(".obj-save").is_disabled() and "needs its north and its east" in pg.locator(".obj-dialog").inner_text()
+    _pick_vel(pg, 1, "v.y")
+    pg.screenshot(path=os.path.join(os.environ["SV_SHOTS"], "object_dialog.png")) if os.environ.get("SV_SHOTS") else None
+    pg.locator(".obj-save").click()
+    o = S(pg, f"{PLOT}.objects[0]")
+    assert o["kind"] == "aircraft" and o["kindSet"] is True and [x.split("/")[1] for x in o["vel"][:2]] == ["v.x", "v.y"] and o["vel"][2] is None, o
+    _edit(pg, "T")
+    pg.locator(".obj-aim-from").select_option(label="B")
+    pg.locator(".obj-save").click()
+    assert S(pg, f"{PLOT}.objects[2].aimFrom") == "B"
+
+
+def test_the_line_over_plots_and_a_saved_template_of_ones_own(quad):
+    """The line of what stands out over a person's own plots, and his own template brings the map back as he drew it."""
+    pg = quad
+    _tools(pg, ".map-curtain"); _tools(pg, ".g3-events")
+    save_as_template(pg)
+    pg.wait_for_selector(".tpl-editor")
+    pg.locator(".tpl-editor input").first.fill("My map")
+    pg.locator(".tpl-editor .btn.primary").click()
+    pg.wait_for_selector(".tpl-details h3:has-text('My map')")
+    pg.locator(".tpl-actions .btn.primary").click()                                # opened again, beside the first
+    pg.wait_for_function("window.__sv.state().ws.tabs.length === 2")
+    p = S(pg, "s.ws.tabs[1].plots[0]")
+    assert p["curtain"] is True and p["showEvents"] is True and p["showReadout"] is False and [o["name"] for o in p["objects"]] == ["A", "B", "T"], p
+    # the line, over plots of his own
+    pg.evaluate("""(() => { const s = window.__sv.state(), r = s.runs.find((x) => x.name === 'quad.csv').id, ws = structuredClone(s.ws);
+      ws.tabs = [{ ...ws.tabs[0], name: 'Mine', runLine: undefined, plots: [{ id: 'mine', title: '', signals: [{ sig: r + '/A.alt', color: '#1F6FC5', width: 1.5, scale: 1, offset: 0 }] }] }]; ws.activeTab = ws.tabs[0].id;
+      window.__sv.setState({ ws }); })()""")
+    pg.wait_for_selector(".plot .u-over")
+    assert pg.locator(".run-answer").count() == 0
+    pg.locator(".plot .plot-more").first.click()
+    pg.locator(".menu.ctx button[data-cmd='plot-this']").hover()
+    menu_item(pg, "What stands out, over the plots")
+    pg.locator(".run-answer[data-step=look]").wait_for(timeout=30000)
+    pg.locator(".run-answer .ra-close").click()
+    pg.wait_for_selector(".run-answer", state="detached")

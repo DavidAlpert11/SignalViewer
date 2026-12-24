@@ -24,8 +24,9 @@ const OBJ_ROLES: TplObjectRole[] = ["lat", "lon", "alt", "yaw", "pitch", "roll",
    collection, which opens all their tabs (slots with the same id are the same file). */
 
 /** FI 3: a plot's settings a template keeps as they are (a histogram's bins, the contours' bands, a spectrogram's top,
- *  the axes' limits, the legend's place) - only those set, so an older template and its plots stay as they were. */
-const OWN = ["histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW", "rowSpan", "colSpan"] as const;   // LY4: spans
+ *  the axes' limits, the legend's place; what a map's Tools draw on it) - only those set, so an older template and its plots stay as they were. */
+const OWN = ["histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW", "rowSpan", "colSpan",   // LY4: spans
+  "relief", "curtain", "attitudeTrack", "partsStill", "relLines", "relHidden", "relFolded", "errorSurface", "showProfile", "showReadout", "showEvents", "display", "mapUp", "xyzEqual", "xyzFlipZ", "ownBand"] as const;
 type Own = Pick<Plot, (typeof OWN)[number]>;
 function ownSettings(p: Partial<Record<(typeof OWN)[number], unknown>>): Own {
   return Object.fromEntries(OWN.filter((k) => p[k] !== undefined && p[k] !== null).map((k) => [k, p[k]])) as Own;
@@ -140,11 +141,11 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
     const name = recipe(s.sig);
     if (!name) { skipped++; return []; }
     return [{ name, at, color: s.color, width: s.width, scale: s.scale, offset: s.offset, state: s.state, tOffset: s.tOffset, label: s.label,
-      ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) }];
+      ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}), ...(s.lineStyle ? { lineStyle: s.lineStyle } : {}) }];
   });
   const tplTabs: TplTab[] = tabs.map((tab, k) => ({
     name: suggestTabName(tab, st.ws.tabs.indexOf(tab) >= 0 ? st.ws.tabs.indexOf(tab) : k, st.lang), rows: tab.rows, cols: tab.cols, rowSizes: tab.rowSizes, colSizes: tab.colSizes,
-    linkX: tab.linkX, linkY: tab.linkY,
+    linkX: tab.linkX, linkY: tab.linkY, ...(tab.runLine ? { runLine: tab.runLine } : {}),
     ...(tab.sharedStates?.length ? { lanes: tab.sharedStates.filter(keep).map((id) => ({ name: nameOf(id), slot: slotOf.get(runOf(id)) })) } : {}),
     plots: tab.plots.map((p, k): TplPlot => (coveredCells(tab).has(k) ? { title: "", signals: [], cover: true } : {   // LY4: a cell under a span
       title: p.title, mode: p.mode, xSignal: p.xSignal && keep(p.xSignal) ? nameOf(p.xSignal) : null,
@@ -160,10 +161,10 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
       ...((ml) => (ml.length ? { made: ml } : {}))(madeLines(p)),
       signals: p.signals.filter((s) => runOf(s.sig) !== "derived").map((s) => ({ name: nameOf(s.sig), slot: slotOf.get(runOf(s.sig)), color: s.color,
         width: s.width, scale: s.scale, offset: s.offset, state: s.state, tOffset: s.tOffset, label: s.label,
-        ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) })),
+        ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}), ...(s.lineStyle ? { lineStyle: s.lineStyle } : {}) })),
       ...(p.objects?.length ? { objects: p.objects.map((o): TplObject => ({
         name: o.name, kind: o.kind, color: o.color, angleUnit: o.angleUnit, altRef: o.altRef, trail: o.trail, size: o.size,
-        ...(o.cls ? { cls: o.cls } : {}), ...(o.track ? { track: o.track } : {}), ...(o.aim ? { aim: o.aim } : {}),
+        ...(o.cls ? { cls: o.cls } : {}), ...(o.track ? { track: o.track } : {}), ...(o.aim ? { aim: o.aim } : {}), ...(o.kindSet ? { kindSet: true } : {}),
         ...((o.trackColor === "state" || o.trackColor === "value") && o.colorSig && keep(o.colorSig)
           ? { trackColor: o.trackColor, colorSig: { name: nameOf(o.colorSig), slot: slotOf.get(runOf(o.colorSig)) } } : {}),
         // a borrowed attitude names an object of this session: the template keeps "from motion" instead
@@ -541,7 +542,7 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
             signals: sigs.map((s) => ({ sig: s.sig, color: s.color ?? newPlotSignal(s.sig, ws).color, width: s.width ?? 1.5, scale: s.scale ?? 1,
               offset: s.offset ?? 0, state: s.state ?? undefined, tOffset: s.tOffset ?? undefined, label: s.label ?? undefined,
               colorSet: !!s.color && keepsColour({ sig: s.sig, color: s.color } as PlotSignal, st.runs),
-              ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) })),
+              ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}), ...(s.lineStyle ? { lineStyle: s.lineStyle } : {}) })),
             ...(objs.length ? { objects: objs.map((o): MapObject => ({ ...o, id: uid("o"), kind: (o.kind as ObjectKind) ?? "aircraft",
               color: o.color ?? objColor(), angleUnit: o.angleUnit as MapObject["angleUnit"], altRef: o.altRef as MapObject["altRef"] })) } : {}),
           };
@@ -552,7 +553,7 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
         if (!plots.length) continue;
         const lanes = (rt.sharedStates ?? []).filter(keep);
         const tab: Tab = { id: uid("t"), name: (t.builtin ? tx(rt.name, st.lang) : rt.name /* T51 */) + pass.suffix, rows: rt.rows, cols: rt.cols, rowSizes: rt.rowSizes ?? undefined,
-          colSizes: rt.colSizes ?? undefined, plots, active: 0, linkX: rt.linkX ?? true, linkY: rt.linkY ?? undefined,
+          colSizes: rt.colSizes ?? undefined, plots, active: 0, linkX: rt.linkX ?? true, linkY: rt.linkY ?? undefined, ...(rt.runLine ? { runLine: rt.runLine } : {}),
           ...(lanes.length ? { sharedStates: lanes } : {}) };
         if (plots.length < rt.plots.length && tab.rows * tab.cols > plots.length && tab.cols === 1) tab.rows = plots.length;
         ws.tabs.push(tab);

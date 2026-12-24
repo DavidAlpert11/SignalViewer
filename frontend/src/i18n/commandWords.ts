@@ -769,6 +769,7 @@ export const en = {
   "kw_run-line": "line over the map what stands out finding headline title hide show", "hp_run-line": "The line over the plots that says what stands out in the recording: taken off this tab, or put back.",
   "kw_map-along": "attitude outlines arrows along track vehicle heading roll pitch", "hp_map-along": "Small outlines of the vehicle along the track, as it stood there.",
   "kw_map-curtain": "curtain ground height drop lines track", "hp_map-curtain": "Lines from the track down to the ground.",
+  "kw_map-parts": "rotor propeller surface aileron wheel turn still animate", "hp_map-parts": "Control surfaces, rotors and wheels turn as the recording says, or stand still.",
   "kw_g3-remove": "remove 3d view",
   "hp_g3-remove": "The 3D view goes.",
   "kw_geo-track": "lat lon track map pickers",

@@ -19,5 +19,6 @@ describe("WA-14: the parts that move", () => {
     expect(shownKind(obj("a", "c/lat", { kind: "aircraft" }), runs)).toBe("vehicle");
     expect(shownKind(obj("a", "c/lat", { kind: "ship" }), runs)).toBe("ship");
     expect(shownKind(obj("a", "x/lat", { kind: "aircraft" }), runs)).toBe("aircraft");
+    expect(shownKind(obj("a", "c/lat", { kind: "aircraft", kindSet: true }), runs)).toBe("aircraft");      // an aircraft by hand stays one
   });
 });

@@ -37,6 +37,7 @@ import { markNoPosition } from "../noPosition";
 import FlightDisplay from "./FlightDisplay";
 import MiniMap from "./MiniMap";
 import { errorAlong, errorColor } from "../relation";
+import { loadRunModes } from "../runModes";
 import { anglesAt, movingRun, shownKind, statedReach } from "../movingParts";
 import { poleOf, reachOf, sceneOf } from "../sceneSize";
 import { depthOf, reliefLines, sideOf, sideRange } from "../relief";
@@ -130,7 +131,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   /* what the models, lines and labels are built from: they are rebuilt only when this changes - not
      for every change of the plot (time of its own, camera, primary object...), which gives a new
      objects array each time and made the models vanish while they loaded again */
-  const objLook = objects.map((o) => [o.id, o.kind, o.color, o.name, o.size, o.trail, o.altRef, angleUnitOf(o, allObjs), o.track, derivedAttitude(o, allObjs)].join(":")).join("|");
+  const kindKey = objects.map((o) => `${o.kind}${o.kindSet ? "!" : ""}`).join("|");
+  const objLook = objects.map((o) => [o.id, o.kind, o.kindSet ? 1 : 0, o.color, o.name, o.size, o.trail, o.altRef, angleUnitOf(o, allObjs), o.track, derivedAttitude(o, allObjs)].join(":")).join("|");
   const [tracks, setTracks] = useState<Record<string, Track3>>({});
   const moving = useRef<Map<string, MovingParts>>(new Map());
   // INS-L: how large the scene is - the poles and the models follow it (sceneSize.ts)
@@ -435,7 +437,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       // WA-14: the recording's own surfaces, rotors and wheels; none found - the model stands as it is
       const parts = new Map<string, MovingParts>(), asked = new Map<string, Promise<MovingParts | null>>();
       for (const o of shownObjects(plot)) {
-        const run = out[o.id] ? movingRun(o, plot.objects ?? [], open) : null, kind = shownKind(o, open), key = `${run}|${kind}`;
+        const run = out[o.id] && !plot.partsStill ? movingRun(o, plot.objects ?? [], open) : null, kind = shownKind(o, open), key = `${run}|${kind}`;
         if (!run) continue;
         if (!asked.has(key)) asked.set(key, api.moving(run, kind).catch(() => null));
         const got = await asked.get(key)!;
@@ -445,7 +447,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [objKey, dataVersion, runsKey, failed]);
+  }, [objKey, dataVersion, runsKey, failed, plot.partsStill, kindKey]);
 
   /* a track coloured by a mode or a value (as on the map) */
   const allRuns = useApp((s) => s.runs);
@@ -735,7 +737,12 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   }, [cz, tracks, objKey, objLook, curtain, along, refId]);
   // WA-7: a recording that is no flight log has its modes from the run's check (chain_answer.py `modes`)
   const refRun = recordingOf(objects.find((x) => x.id === refId)?.lat, useApp.getState().runs) ?? "";
-  const checkModes = useApp((s) => (plot.relief ? s.chainOf[refRun]?.res.answer?.modes : undefined));
+  const chainModes = useApp((s) => (plot.relief ? s.chainOf[refRun]?.res.answer?.modes : undefined));
+  // ... and on a map a person made, once its Events are asked for, from its phase signal (runModes.ts)
+  const ownModes = useApp((s) => s.runModes[refRun]), refInfo = useApp((s) => s.runs.find((r) => r.id === refRun));
+  const wantModes = plot.showEvents === true && !logs[refRun] && !!refInfo, refVersion = refInfo?.version ?? "";
+  useEffect(() => { if (wantModes) void loadRunModes(refRun, refVersion); }, [wantModes, refRun, refVersion]);
+  const checkModes = chainModes?.length ? chainModes : wantModes && ownModes?.version === refVersion ? ownModes.at : undefined;
 
   /* the log's events on the tracks: a mark where the object was at each event (errors red, warnings
      amber, mode changes blue), with its text */
@@ -780,6 +787,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, tracks, objKey, objLook, logs, plot.showEvents, checkModes, refId]);
   const hasEvents = objects.some((o) => (logs[o.lat.slice(0, o.lat.indexOf("/"))]?.events.length ?? 0) > 0);
+  const eventsOn = plot.showEvents ?? (hasEvents || !!chainModes?.length);
+  const canEvents = hasEvents || !!chainModes?.length || !!refInfo?.signals.some((s) => s.labels);      // (a state with names: its changes)
 
   /* P7: the places - a point is its icon on a thin pole from the ground, with its name; a line / an area is
      draped on the ground (ground primitives; in the light mode, for the frame rate, plain lines 2 m over the
@@ -1628,6 +1637,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           extras={<>
           <button className={`g3-toggle map-along${along ? " on" : ""}`} aria-pressed={along} title={t("mapAlongHint")} onClick={() => actions.updatePlot(plot.id, { attitudeTrack: !along })}>{t("mapAlong")}</button>
           <button className={`g3-toggle map-curtain${curtain ? " on" : ""}`} aria-pressed={curtain} title={t("mapCurtainHint")} onClick={() => actions.updatePlot(plot.id, { curtain: !curtain })}>{t("mapCurtain")}</button>
+          {(moving.current.size > 0 || plot.partsStill) && <button className={`g3-toggle map-parts${plot.partsStill ? "" : " on"}`} aria-pressed={!plot.partsStill} title={t("mapPartsHint")}
+            onClick={() => actions.updatePlot(plot.id, { partsStill: plot.partsStill ? undefined : true })}>{t("mapParts")}</button>}
           {objects.length > 2 && (() => {
             // a third object: a second dashed line from the reference (the compared one is chosen in the picker)
             const sec = pairOf(plot).secondary;
@@ -1644,8 +1655,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           {/* P9: the flight display of the object the camera is on */}
           {centred && <button className={`g3-toggle g3-display${dispOn ? " on" : ""}`} aria-pressed={dispOn} title={t("g3DisplayHint")}
             onClick={() => actions.updatePlot(plot.id, { display: !dispOn })}>{t("g3Display")}</button>}
-          {hasEvents && <button className={`g3-toggle${plot.showEvents !== false ? " on" : ""}`} aria-pressed={plot.showEvents !== false}
-            onClick={() => actions.updatePlot(plot.id, { showEvents: plot.showEvents === false })} title={t("g3EventsHint")}>{t("g3Events")}</button>}
+          {canEvents && <button className={`g3-toggle g3-events${eventsOn ? " on" : ""}`} aria-pressed={eventsOn}
+            onClick={() => actions.updatePlot(plot.id, { showEvents: !eventsOn })} title={t("g3EventsHint")}>{t("g3Events")}</button>}
           <button className={`g3-toggle${measuring ? " on" : ""}`} aria-pressed={measuring} title={t("g3MeasureHint")}
             onClick={() => { setMeasuring(!measuring); setMeasurePts([]); }}>{t("g3Measure")}</button>
           <span className="g3-seg" role="radiogroup" aria-label={t("g3Time")}>

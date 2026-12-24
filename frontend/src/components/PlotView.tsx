@@ -278,8 +278,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         const v = await prompt(t("plotCaption"), t("plotCaptionLabel"), plot.caption ?? "", true, t("plotCaptionNote"));
         if (v !== null) actions.setPlotCaption(plot.id, v.trim());
       } },
-      // the line over the plots (RunAnswerBar): taken off or put back - on any map, and on the tabs of a run's check
-      ...(isMap || tab.check ? [{ cmd: "run-line", label: t("raMenu"), checked: runLineOn(tab, useApp.getState().runLineAs),
+      // the line over the plots (RunAnswerBar): taken off or put back - over any recording's plots, as over the view the app opened
+      ...(plotHasContent(plot) ? [{ cmd: "run-line", label: t("raMenu"), checked: runLineOn(tab, useApp.getState().runLineAs),
         run: () => actions.setRunLine(tab.id, runLineOn(tab, useApp.getState().runLineAs) ? "hidden" : "shown") }] : []),
       ...(mode === "3d" ? [{ cmd: "g3-remove", label: t("g3Remove"), run: () => actions.remove3d(plot.id) }] : []),
       // N2 / L10: another cell of this tab (the two change places), another tab (its first free cell), a new tab

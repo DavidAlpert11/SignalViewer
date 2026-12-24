@@ -96,6 +96,13 @@ def test_template_keeps_a_plots_own_settings():
     assert (p[1]["histBins"], p[1]["histNorm"], p[1]["legend"], p[1]["legendW"]) == (40, "pct", "side", 180)
     assert p[2]["specFmax"] == 250 and p[2]["xlim"] == [10, 20]
     assert p[3]["contourLevels"] == 14 and "fftOrders" not in p[3]            # its signal is not in this file
+    look = {"curtain": True, "attitudeTrack": True, "partsStill": True, "relLines": "all", "errorSurface": False, "showReadout": False, "showEvents": True}
+    own = {**tpl, "tabs": [{"name": "A", "rows": 1, "cols": 1, "runLine": "shown", "plots": [
+        {"title": "", "mode": "3d", **look, "signals": [{"name": "vib", "lineStyle": "dot"}],
+         "objects": [{"name": "o", "kind": "aircraft", "kindSet": True, "roles": {"lat": {"name": "vib"}, "lon": {"name": "egt"}}}]}]}]}
+    m = T.resolve(own, [own], {"main": "r"}, runs)["tabs"][0]                   # what a map's Tools draw, a line's style, the line over the tab
+    assert m["runLine"] == "shown" and {k: m["plots"][0][k] for k in look} == look
+    assert m["plots"][0]["signals"][0]["lineStyle"] == "dot" and m["plots"][0]["objects"][0]["kindSet"] is True
     old = {**tpl, "tabs": [{"name": "A", "rows": 1, "cols": 1, "plots": [{"title": "", "mode": "fft", "signals": [{"name": "vib"}]}]}]}
     q = T.resolve(old, [old], {"main": "r"}, runs)["tabs"][0]["plots"][0]
-    assert not {"fftOrders", "histBins", "xlim", "legend"} & set(q)
+    assert not {"fftOrders", "histBins", "xlim", "legend", *look} & set(q) and "lineStyle" not in q["signals"][0]

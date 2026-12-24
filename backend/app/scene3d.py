@@ -239,7 +239,8 @@ def scene_data(store, spec: Dict) -> Dict:
         u = np.full(len(g), float(p["alt"])) if (p["kind"] == "point" and p.get("alt") is not None) else g + (0.0 if p["kind"] == "point" else 2.0)
         places.append({**p, "e": e, "n": n, "u": u, "g": g, "tris": _solid(p, e, n, g)})
     _layers(store, objs, want, sc, lat0, lon0)
-    _moving(store, objs, want)
+    if not sc.get("partsStill"):                          # (the map's Tools: the parts stand still)
+        _moving(store, objs, want)
     seen: Dict = next((o for o in objs if o["name"] == sc.get("primary")), shown[0])
     # WA-7 / the map's Tools: the curtain to the ground and the attitude along the track, each its own choice; `relief`: a run
     # the app opened itself - both, unless one was turned off, and the picture framed from the track's side
