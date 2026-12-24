@@ -38,6 +38,7 @@ from svcore.sweep.grid import Grid
 from svcore.sweeps_common import StudyError, TableData, input_limits, load_tables, rank
 
 Point = Tuple[float, ...]
+AROUND_SAID = 5                  # the combinations a round near the best goes around that are named; the rest counted
 KINDS = ("edge", "best", "disagree", "gaps", "missing", "robust")
 # a study's saved reasons (W15) <-> the kinds
 REASON = {"best": "refine", "edge": "boundary", "missing": "gap"}
@@ -542,6 +543,7 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
                 for p in pend for td in tds if td.spec.id == p.table}
     want = max(1, int(s.next.batch))
     chosen: List[Tuple[Point, str, str, List[str]]] = []
+    bases: Dict[int, None] = {}                          # W4: the combinations it goes around, to be said
 
     if not len(pts):
         per = max(2, int(np.ceil(want ** (1 / max(len(S), 1)))))
@@ -572,6 +574,8 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
         for x in sorted(res["suggestions"], key=lambda x: kinds.index(x["kind"])):
             key = tuple(round(float(x["params"][c]), 12) for c in S)
             chosen.append((key, REASON[x["kind"]], _note(x, rows, rank_no), x.get("tables", [])))
+            if x["kind"] != "missing":
+                bases.update(dict.fromkeys(i for i in (x["from"], x.get("pair")) if i is not None))
 
     # the runs: each candidate in each table (a gap only in the tables that miss it), in the table's scenarios as the
     # study's `next.scenarios` says (svcore/scenarios.py: every scenario unless chosen or sampled)
@@ -600,6 +604,8 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
         "counts": {"candidates": len(chosen), "runs": len(runs),
                    **{r: sum(1 for c in chosen if c[1] == r) for r in ("refine", "boundary", "gap")}},
         "pending": len(pend), "exhausted": not chosen,
+        "around": {"mode": "several", "of": [{"values": rows[i]["values"], "rank": rows[i]["rank"]}
+                                             for i in sorted(bases, key=lambda i: rows[i]["rank"] or 1 << 30)[:AROUND_SAID]], "more": max(0, len(bases) - AROUND_SAID)},
     }
     if write and chosen:
         out["files"] = write_round(s, tds, out)

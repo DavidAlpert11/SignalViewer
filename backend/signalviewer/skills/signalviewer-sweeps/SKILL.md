@@ -120,6 +120,8 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      (`study-show`) x the samples. `study-rank STUDY` says each leader's 95 % interval and whether the best is
      better than the runner-up with 95 % confidence (paired on the same seeds) or cannot be told apart yet;
      `study-next STUDY --samples` makes a round of more samples for the leaders only.
+     *Look closer around the best*: `study-next STUDY --around best --dry-run` says what it would run, input by input (values
+     beside those typed too); an input that can take only the typed values: `--not gain`. Without `--dry-run` it is the next round.
    - Run until done: `signalviewer-cli study-loop STUDY --yes --local --timeout 600` - round after round to the study's
      stop (exit 3: nothing left to propose, 4: some runs failed). Then `study-show STUDY --json` for the best.
    - The goal or the columns changed between rounds: the next round still runs. `study-show STUDY --json` says what

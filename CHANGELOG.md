@@ -41,6 +41,7 @@
 
 ### Fixed
 
+- **Sweeps: *Look closer around ★* runs only around the best** (when every typed value beside it had run, it went on to others in silence): each input half way to what was run beside it, also at values you did not type; untick an input that cannot take them. *Near the best* says which combinations it goes around.
 - A Python script run by the app keeps the reason given to `sys.exit("…")`, and `sys.exit()` counts as success.
 - **Sweeps:** a round cut off before its first run started goes on; it is no longer passed over. A study made from a saved set-up finds its program wherever the new study is saved.
 - **Sweeps: a scenario value added after some rounds is said.** The star stayed on the scenarios that had run, with no word; now the next rounds complete the best combinations first, and no best is named while another may still be better. A failed run is no longer called a missing scenario; failed runs are told by their reason, also when all of them are at one value, and a loop left alone tries them once more.
