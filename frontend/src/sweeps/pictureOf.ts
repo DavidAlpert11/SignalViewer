@@ -29,8 +29,13 @@ function holdsOf(s: Study, cols: Map<string, Col>): Float32Array {
   return s.question.conditions.length ? h : new Float32Array(h.length).fill(-1);
 }
 
+/** The study with the question its answer answers: after an Undo the question is the older one at once, its answer a moment later
+ *  - a picture of the one with the columns of the other would name what is not there. */
+const answered = (s: Study): Study => (s.answer?.asked && s.answer.asked !== s.question ? { ...s, question: s.answer.asked } : s);
+
 /** `alone`: only the best (the page for the boss) */
-export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = false, along = ""): Shown | null {
+export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone = false, along = ""): Shown | null {
+  const s = answered(live);
   const cols = setColumns(s), y = cols.get("#goal"), goal = s.question.goal?.column ?? "";
   if (!y || !goal) return null;
   const judge = judgeSaid(t, c), label = goal === "#score" ? t("cc_score") : goal, yText = judge ? t("rvAxisJudged", { c: label, judge }) : label;
@@ -65,7 +70,7 @@ export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = f
     const objs = s.question.objectives, at = (k: number) => (k ? cols.get(`#obj${k}`) : y);
     if (kind === "two") {
       const x = at(1);
-      if (!x) return null;
+      if (!x || objs.length < 2) return null;
       const front = cols.get("#pareto")?.values, line: Line[] = [];
       if (front) line.push({ star: true, pts: [...front.keys()].filter((i) => front[i] === 1 && Number.isFinite(x.values[i]) && Number.isFinite(y.values[i])).map((i) => ({ x: x.values[i], y: y.values[i] })).sort((p, q) => p.x - q.x) });
       const marks: Mark[] = places.map((p) => (p.n === 1 ? star(x.values[p.set], y.values[p.set]) : { kind: "num", n: String(p.n), x: x.values[p.set], y: y.values[p.set] }));
@@ -106,7 +111,8 @@ export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = f
 }
 
 /** Each combination ran in one scenario only (T3.8): the runs, a colour for each scenario. */
-export function runsPicture(t: TFn, s: Study, runs: Map<string, Col>, kept?: string | null, chosen = -1, head: Concluded[] = []): (Shown & { key: string[]; of: string }) | null {
+export function runsPicture(t: TFn, live: Study, runs: Map<string, Col>, kept?: string | null, chosen = -1, head: Concluded[] = []): (Shown & { key: string[]; of: string }) | null {
+  const s = answered(live);
   const m = s.answer?.missed, goal = m?.goal, y = goal ? runs.get(goal) : undefined, by = m?.holds.find((h) => runs.has(h)), k = by ? runs.get(by)! : undefined;
   const along = head[0]?.args.input, x = (typeof along === "string" ? runs.get(along) : undefined) ?? m?.params.map((p) => runs.get(p)).find((c) => c?.kind === "num" && new Set(c.values).size > 1);
   if (!y || !k || !x || !goal) return null;
