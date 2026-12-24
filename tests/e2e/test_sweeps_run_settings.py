@@ -205,6 +205,36 @@ def test_a_round_that_is_not_whole(pg):
     pg.wait_for_selector(".rc-run[data-runs='15']:enabled")
 
 
+def test_look_closer_around_the_best(pg):
+    """W4: Results' *Look closer around ★ (N runs)* opens Run on N runs, each ★ with one input moved; an input unticked stays as
+    it is, and with none ticked it says so instead of running something else."""
+    st = "window.__svStudy.state()"
+    _to_sweeps(pg)
+    pg.locator(".sw-cases-open").click()
+    pg.locator(".sw-case-pick[data-case=bin_xml]").click()
+    pg.locator(".rc-run[data-runs='8']:enabled").click()
+    pg.wait_for_function(f"{st}.loopProgress?.points.length === 1 && !{st}.loopProgress.running", timeout=90000)
+    closer = pg.locator(".sw-flow[data-flow=results] [data-act=closer]")
+    closer.wait_for(timeout=60000)
+    said = closer.inner_text()
+    closer.click()
+    pg.wait_for_selector(".rn-around [data-col=azimuth]")
+    pg.wait_for_selector(".rc-run[data-runs]:enabled")
+    n = pg.locator(".rc-run").get_attribute("data-runs")
+    assert f"({n} runs)" in said and "around ★" in pg.locator(".rn-why").inner_text()
+    best = pg.evaluate(f"{st}.loopProgress.best.values")
+    rows = pg.locator(".rt-table tbody tr")
+    for k in range(rows.count()):                                                # one input moved, the other as in ★
+        got = [float(rows.nth(k).locator(f"td[data-col={c}] input").input_value()) for c in ("azimuth", "distance")]
+        assert sum(a == best[c] for a, c in zip(got, ("azimuth", "distance"))) == 1, (got, best)
+    pg.locator(".rn-around [data-col=azimuth] input").uncheck()
+    pg.wait_for_function("n => +document.querySelector('.rc-run').dataset.runs < n", arg=int(n))
+    pg.locator(".rn-around [data-col=distance] input").uncheck()
+    pg.locator(".rt-exhausted", has_text="Every input is unticked").wait_for()
+    assert pg.locator(".rc-run").is_disabled()
+    assert pg.evaluate(f"{st}.study.next.around") == {"of": "best", "not": ["azimuth", "distance"]}
+
+
 def test_an_empty_study_shows_no_error_and_missing_leads_to_the_command(pg):
     _new_study(pg)
     pg.locator(".sw-start-nothing").click()

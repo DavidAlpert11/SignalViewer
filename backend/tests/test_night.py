@@ -263,6 +263,8 @@ def test_five_failures_alike_pause_the_round(tmp_path, answer):
     assert n["paused"]["why"] == "same_failure" and "licence" in n["paused"]["said"] and look()["now"]["paused"]
     assert n["failed"] >= 5 and n["failed"] + n["running"] + n["waiting"] <= 12 and n["waiting"] <= 7      # what failed does not wait
     assert len((tmp_path / "started.txt").read_text().split()) <= 6                # the two running then, no more
+    rows = client.post("/api/sweeps/round", json={"study_path": p, "view": "sent"}).json()["rows"]
+    assert [x["run"]["live"] for x in rows].count("failed") >= 5 and "missing" not in {x["run"]["live"] for x in rows}      # known before the round ends
     say(tmp_path)
     r = client.post("/api/sweeps/loop", json={"study_path": p, "action": answer})
     assert r.status_code == 200, r.text

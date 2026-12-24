@@ -63,7 +63,7 @@ export const en = {
   tpUndoCut: "Count them again",
   tpUndoFixed: "Back to the values of the file",
   tpWhyBtn: "Why?",
-  tpGoOn: "Go on without them",
+  tpGoOn: "Continue: the best of those that came back",
   tpMissing: "{n} of {sent} runs did not come back.",
   tpMissing1: "1 of {sent} runs did not come back.",
   tpMissingBest: "The best of those that did: {best}.",

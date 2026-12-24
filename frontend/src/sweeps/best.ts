@@ -4,6 +4,7 @@ import { scopeMask, setColumns, showMask } from "./view";
 import { goFlow } from "./goFlow";
 import { editStudy, useStudyPanel } from "./studyStore";
 import { setNext } from "./setup";
+import { aroundBest } from "./around";
 
 /** the set ranked first (-1: none is ranked - none holds, or no goal) */
 export function bestIndex(study: Study): number {
@@ -22,10 +23,10 @@ export function showInData(study: Study, set: number): void {
 }
 
 /** Run near it: a study run from the app - its next round chosen near the best; a table alone - Next runs' *Near the
- *  best* suggestions. Either way Next runs opens. */
-export function runNear(study: Study): void {
+ *  best* suggestions. Either way Next runs opens. star (*Look closer around ★*): around the best only (W4). */
+export function runNear(study: Study, star = false): void {
   const file = useStudyPanel.getState().study;
-  if (file) editStudy((s) => setNext(s, { strategy: "near" }));
+  if (file) editStudy((s) => aroundBest(setNext(s, { strategy: "near" }), star));
   else useSweeps.getState().setView({ next: { ...(study.view.next ?? {}), kinds: ["best"] } });
   goFlow("next");
 }

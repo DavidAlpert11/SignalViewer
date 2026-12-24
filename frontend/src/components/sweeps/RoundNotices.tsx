@@ -71,10 +71,10 @@ function StarLine({ p, rounds }: { p: LoopProgress; rounds: number }) {
   const said = <><bdi dir="ltr">{best.value}</bdi> · <bdi dir="ltr">{best.set}</bdi></>;
   if (part) return !b ? null : <p className="lp-best rx-now">{so ? t("rvBestSoFar", { n: fmtInt(so.back, lang), of: fmtInt(so.sent, lang), best: "" })
     : never && !never.star && never.completed ? <><span aria-hidden="true">○</span> {t("rvBestOf", { n: fmtInt(never.completed, lang), of: fmtInt(never.of, lang), what: `\u2066${list(never.values)}\u2069` })}: </> : `${t("rxStar")}: `}{said}</p>;
-  // gone on without some of them: said; all came back (some in a later round): nothing to say
-  const back = on && on.back !== on.sent && gone && <span className="card-meta rx-back">{t("rxStarBack", { back: fmtInt(on.back, lang), sent: fmtInt(on.sent, lang) })}</span>;
-  if (!b) return back || <span className="card-meta">{t("rcSoFar", { n: Math.max(rounds, p.points.length), back: p.runs.done })}</span>;
-  return <p className="rx-star lp-best"><span className="rx-star-mark" aria-hidden="true">★</span> {t("rxStar")}: {said} {back}</p>;
+  // gone on without some of them: what the best stands on
+  const back = gone && on && on.back !== on.sent;
+  if (!b) return <span className="card-meta">{t("rcSoFar", { n: Math.max(rounds, p.points.length), back: p.runs.done })}</span>;
+  return <p className="rx-star lp-best"><span className="rx-star-mark" aria-hidden="true">★</span> {back ? t("rvBestBack", { back: fmtInt(on.back, lang), sent: fmtInt(on.sent, lang) }) : t("rxStar")}: {said}</p>;
 }
 
 const without = (s: Study, rounds: number[]): Study => ({ ...s, gone_on_without: [...new Set([...roundChoice(s, "gone_on_without"), ...rounds])].sort((a, b) => a - b) });

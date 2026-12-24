@@ -30,6 +30,8 @@ import { useCheck } from "../../sweeps/useHelp";
 import { newOutputs } from "../../sweeps/tried";
 import { saidText } from "../../sweeps/helpText";
 import NextTabs from "./RoundsView";
+import { AroundInputs } from "./AroundInputs";
+import { aroundSaid, setWords } from "../../sweeps/around";
 import { useNextTable, useSentRound, useSentTable, type View } from "../../sweeps/roundTable";
 import { studyApi } from "../../sweeps/studyApi";
 import type { TryRun } from "../../sweeps/studyTypes";
@@ -99,7 +101,8 @@ function OwnRounds() {
   const { k, running, again } = useRound();
   const outdated = useSweeps((s) => !!s.common.loopProgress?.outdated);
   const table = useTable({ running, again, outdated });
-  const [tried, setTried] = useState<TryRun | null>(null);
+  // the answer of *Try one*, when it ran, and its place while it runs (what is under it must not move when it comes)
+  const [tried, setTried] = useState<{ r: TryRun; at: number } | "running" | null>(null);
   const [tab, setTab] = useState<Tab>("runs");
   const [open, setOpen] = useState<ReadonlySet<Panel>>(new Set());
   const show = (p: Panel, on: boolean) => setOpen((x) => { const y = new Set(x); if (on) y.add(p); else y.delete(p); return y; });
@@ -113,10 +116,11 @@ function OwnRounds() {
   const stop = useStopped(k, table);
   return (
     <>
-      <NextRound table={table} stop={stop} tried={tried} onTried={setTried} more={more} />
+      <NextRound table={table} stop={stop} tried={tried && tried !== "running" ? tried.r : null} onTried={(r) => setTried(r && r !== "running" ? { r, at: Date.now() } : r)} more={more} />
       {open.has("until") && <Opened title={t("rxStopTitle")} className="rc-until" onClose={() => show("until", false)}><RunUntil stopped={stop.stopped} /><StopWhen /></Opened>}
       {open.has("advanced") && <Advanced onClose={() => show("advanced", false)}><RoundsMore k={k} table={table} /></Advanced>}
-      {tried && <TryAnswer r={tried} onClose={() => setTried(null)} />}
+      {tried === "running" && <div className="su-tried" role="status"><p>{t("suTryBusy")}</p></div>}
+      {tried && tried !== "running" && <TryAnswer r={tried.r} at={tried.at} onClose={() => setTried(null)} />}
       <RunHow k={k}><SelectedRun k={k} s={table} /></RunHow>
       <NextTabs table={table} tab={tab} onLimit={() => show("advanced", true)} onRuns={() => setTab("runs")} how={<HowChosen table={table} />} />
     </>);
@@ -135,7 +139,7 @@ function HowChosen({ table }: { table: TableState }) {
   if (first || nx?.start) return <><TakeFromEnvelope /><TakeNotes /></>;
   if (again && !outdated) return null;
   const typed = nx?.typed;
-  return <><StrategySelect typed={typed} onMany={() => setMany(true)} />{many && !typed?.on && <PoolTake />}{!typed?.on && <NextChoice />}</>;
+  return <><StrategySelect typed={typed} around={nx?.around !== undefined} onMany={() => setMany(true)} />{many && !typed?.on && <PoolTake />}{!typed?.on && <NextChoice />}{nx?.around?.mode === "one" && !typed?.on && <AroundInputs a={nx.around} />}</>;
 }
 
 /** The command of the row selected in the table (the first one when none is). */
@@ -167,21 +171,21 @@ function useStopped(k: number, table: TableState): Stop {
   const none = nx?.kind === "none" && !table.next.busy ? (nx.code === "none_counted" ? t("rvNoneCounted") : nx.error) : "";         // the server cannot make the round: it says why
   const used = nx?.kind === "exhausted" && !table.next.busy;                   // said in the table, with what to do
   const stopped = miss.length ? t("rcMissingTitle", { k }) : first ? saidText(t, "check", first)
-    : known && (nx.problem_count > 0 || !nx.counts.runs) ? t(nx.problem_count > 0 ? "rnBlocked" : "rtNoneTicked") : used ? t("rtExhausted") : none;
+    : known && (nx.problem_count > 0 || !nx.counts.runs) ? t(nx.problem_count > 0 ? "rnBlocked" : "rtNoneTicked") : used ? aroundSaid(t, nx.around) || t("rtExhausted") : none;
   return { miss, stopped, quiet: miss.length > 0 || elsewhere.length > 0 || ((used || !!none) && table.view === "next"), elsewhere };
 }
 
 /** SM-E4: one run started now, apart from every round - the row selected, else the first. What it did is said under its
  *  command. */
-function TryOne({ table, missing, main, onTried }: { table: TableState; missing: boolean; main: boolean; onTried: (r: TryRun | null) => void }) {
+function TryOne({ table, missing, main, onTried }: { table: TableState; missing: boolean; main: boolean; onTried: (r: TryRun | "running" | null) => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const go = async () => {
     if (isUnsaved() || !useSweeps.getState().common.path) { if (!(await saveStudyDialog(t, "run"))) return; }
     const path = useSweeps.getState().common.path;
     if (!path) return;
-    setBusy(true); onTried(null);
-    try { onTried(await studyApi.tryRun(path, table.view, table.sel ?? undefined)); } catch (e) { notifyError(e); } finally { setBusy(false); }
+    setBusy(true); onTried("running");
+    try { onTried(await studyApi.tryRun(path, table.view, table.sel ?? undefined)); } catch (e) { onTried(null); notifyError(e); } finally { setBusy(false); }
   };
   // asked for from Columns (*Try one run* where there is no goal yet): done here, once
   const asked = useSweeps((s) => s.tryAsked);
@@ -306,7 +310,7 @@ function OtherWays({ table }: { table: TableState }) {
 
 /** The answer: which round and how many runs, what they are, the best so far - and what is missing for it, each a link to
  *  where it is given. */
-function NextRound({ table, stop, tried, onTried, more }: { table: TableState; stop: Stop; tried: TryRun | null; onTried: (r: TryRun | null) => void; more: MoreState }) {
+function NextRound({ table, stop, tried, onTried, more }: { table: TableState; stop: Stop; tried: TryRun | null; onTried: (r: TryRun | "running" | null) => void; more: MoreState }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const study = useSweeps((s) => s.common.study)!;
@@ -377,12 +381,13 @@ function RoundMath({ nx }: { nx: NextTable }) {
   const c = { ...nx.counts, sets: nx.counts.sets - (extra?.n ?? 0) }, per = c.sets ? (nx.total - (extra?.runs ?? 0)) / c.sets : 0, seeds = mcSamples(study, pool?.scenarios), times = per / Math.max(1, seeds);
   const held = planColumns(study).filter((x) => (x.role === "hold" || x.role === "assume") && nx.columns.some((y) => y.name === x.name)).map((x) => x.name);
   const whole = Number.isInteger(times) && !c.added && !c.off;                 // runs unticked or added: the button's number says it
-  const n = fmtInt(c.sets, lang), way = nx.kind === "new" && c.sets > 1 ? nx.way : "";
-  const said = [way === "near" ? t("rvNear", { n }) : way === "pool" ? t("rvPool", { n }) : way === "typed" ? t("rvTyped", { n }) : c.sets === 1 ? t("rxOneSet") : t("rxSets", { sets: n }),
+  const n = fmtInt(c.sets, lang), way = nx.kind === "new" && c.sets > 1 ? nx.way : "", a = nx.kind === "new" ? nx.around : null;
+  const said = [a?.mode === "one" && a.values ? (!a.best ? t("rvAroundThis", { n, set: `\u2066${setWords(a.values)}\u2069` }) : c.sets === 1 ? t("rvAroundOne") : t("rvAround", { n }))
+    : a?.mode === "several" && way === "near" && a.of.length + a.more > 1 ? t("rvAroundFew", { n, m: a.of.length + a.more }) : way === "near" ? t("rvNear", { n }) : way === "pool" ? t("rvPool", { n }) : way === "typed" ? t("rvTyped", { n }) : c.sets === 1 ? t("rxOneSet") : t("rxSets", { sets: n }),
     ...(whole && times > 1 && nx.tables.length > 1 ? [t("rxTimesTables", { n: fmtInt(times, lang), t: nx.tables.length })] : whole && times > 1 && held.length ? [held.length === 1 ? t("rxTimesCol", { n: fmtInt(times, lang), col: `\u2068${held[0]}\u2069` }) : t("rxTimesMany", { n: fmtInt(times, lang), cols: `\u2068${held.join(", ")}\u2069` })] : []),
     ...(whole && seeds > 1 ? [t("rxTimesSeeds", { n: fmtInt(seeds, lang) })] : [])];
   const time = before(t, nx.estimate);
-  return <p className="rn-why rc-math" data-runs={c.runs} data-sets={c.sets}>{said.join(" × ")}{time && <> · <span className="rn-time">{time}</span></>}</p>;
+  return <p className="rn-why rc-math" title={a?.mode === "several" && a.of.length ? t("rvAroundFewTip", { n: a.of.length + a.more, list: a.of.map((x) => setWords(x.values)).join(" · ") }) : undefined} data-runs={c.runs} data-sets={c.sets}>{said.join(" × ")}{time && <> · <span className="rn-time">{time}</span></>}</p>;
 }
 
 /** D1: what was typed since the last round, and whether this round runs it. */

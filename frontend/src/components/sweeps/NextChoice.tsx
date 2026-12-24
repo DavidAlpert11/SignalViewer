@@ -13,6 +13,7 @@ import type { GeneticSettings, RoundPick, StopRules, Strategy } from "../../swee
 import { confirmAsk } from "../Overlays";
 import { Field } from "./Field";
 import { FieldHelp } from "./FieldHelp";
+import { aroundBest, isAround } from "../../sweeps/around";
 import { stopSaid } from "../../sweeps/loopAct";
 
 const CHOICES: Strategy[] = ["pool", "near", "genetic", "external", "manual"];
@@ -21,11 +22,13 @@ const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+
 /** What chooses the next round - one list (RN-2: in the round's bar; before round 1 in Advanced). typed (D1): values were
  *  typed since the last round - *the values I typed* is a choice too, and the one taken unless another is chosen.
  *  onMany: *How many combinations…*, for the way that asks it (rule T2: the numbers are out of sight until asked for). */
-export function StrategySelect({ typed, onMany }: { typed?: { on: boolean } | null; onMany?: () => void }) {
+export function StrategySelect({ typed, onMany, around }: { typed?: { on: boolean } | null; onMany?: () => void; around?: boolean }) {
   const t = useT();
   const on: Strategy = useStudyPanel((x) => x.study?.next?.strategy) ?? "near";
-  const choose = (v: string) => editStudy((x) => {
-    const next = { ...(v === "typed" ? x : setNext(x, { strategy: v as Strategy })).next };
+  const star = useStudyPanel((x) => isAround(x.study)) && !!around;
+  const choose = (v: string) => editStudy((was) => {
+    const x = aroundBest(was, v === "around");
+    const next = { ...(v === "typed" || v === "around" ? x : setNext(x, { strategy: v as Strategy })).next };
     delete next.not_typed;
     const last = x.history?.at(-1), values = Object.fromEntries(Object.entries(x.search?.params ?? {}).map(([n, p]) => [n, p.text ?? ""]));
     // chosen after values were typed: the choice holds (values typed after it win again). Known here too when the table
@@ -34,9 +37,10 @@ export function StrategySelect({ typed, onMany }: { typed?: { on: boolean } | nu
     return { ...x, next };
   });
   return (
-    <select className="lp-strategy" value={typed?.on ? "typed" : on} aria-label={t("lpChosenBy")} title={typed?.on ? undefined : t(`lpByHint_${on}`)} onChange={(e) => { if (e.target.value === "many") onMany?.(); else choose(e.target.value); }}>
+    <select className="lp-strategy" value={typed?.on ? "typed" : star ? "around" : on} aria-label={t("lpChosenBy")} title={typed?.on ? undefined : t(`lpByHint_${on}`)} onChange={(e) => { if (e.target.value === "many") onMany?.(); else choose(e.target.value); }}>
       {typed && <option value="typed">{t("rxTyped")}</option>}
       {CHOICES.map((c) => <option key={c} value={c}>{t(`lpBy_${c}`)}</option>)}
+      {around && <option value="around">{t("rvByAround")}</option>}
       {onMany && on === "pool" && !typed?.on && <option value="many">{t("rvHowMany")}</option>}
     </select>
   );
