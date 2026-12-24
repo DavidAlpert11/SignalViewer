@@ -254,11 +254,10 @@ def test_pareto_score_and_map():
     assert len(m["xs"]) == 3 and len(m["ys"]) == 2 and m["share"][0][0] == 1.0
 
 
-def test_stability_and_suggestions():
+def test_suggestions():
     q = {"roles": ROLES, "conditions": [{"column": "risk", "op": "<=", "value": 2.5}], "goal": {"column": "out"}}
     p = sweep.prepare(_grid(), q)
     d = sweep.answer(p, q)["data"]
-    assert np.nanmax(d["#tolerance"]) >= 0 and np.isfinite(d["#neighbours"]).all()
     s = next_sets.suggest(p, d["#holds"], d["#goal"], True, d["#partial"], ["edge", "best", "gaps"], budget=7)
     got = s["suggestions"]
     assert 0 < len(got) <= 7

@@ -844,7 +844,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
             ps, need = cols[m["name"]], p.n_combos
             partial = np.maximum(partial, ((ps > 0) & (ps < need)).astype(float))
     from svcore.sweep.analysis import objectives as _objectives
-    from svcore.sweep.grid import robustness, stability
+    from svcore.sweep.grid import robustness
     # SX5: a goal's judge (worst, mean...) is every objective's of it unless one says its own
     objs = [{**o, "judge": o.get("judge") or (goal or {}).get("judge")} for o in q.get("objectives") or []]
     front, score, level, dist, knee = _objectives(p, objs, holds)
@@ -876,10 +876,9 @@ def answer(p: Prepared, q: Dict) -> Dict:
         rank = np.full(p.n_sets, np.nan)
         rank[order] = np.arange(1, len(order) + 1)
     check_cancelled()
-    aside = bool(q.get("_also")) and not q.get("robust")        # a question asked beside the user's: its best only (no neighbours)
-    grid = None if aside else grid_of(p)
     robust = {c: t for c, t in (q.get("robust") or {}).items() if c in p.params}
-    if robust and grid is not None:
+    grid = grid_of(p) if robust else None
+    if grid is not None:
         # robust to some parameters (S06): a set holds robustly when every set within their
         # tolerance holds too; then only those are ranked - by the goal's worst case within the
         # tolerance, or by the score when there are several objectives
@@ -898,18 +897,15 @@ def answer(p: Prepared, q: Dict) -> Dict:
             idx = np.where((rh == 1) & np.isfinite(key))[0]
             order = idx[np.argsort(-key[idx], kind="stable")]
             rank[order] = np.arange(1, len(order) + 1)
-    # with no limit, or when every set holds, both only told how far the end of the grid is (a corner looked the safest)
-    judged_all = not conds or bool(holds.all())
-    share, tol = (np.full(p.n_sets, np.nan),) * 2 if grid is None or judged_all else stability(grid, holds.astype(float))
-    add("#neighbours", share, "result")
-    add("#tolerance", tol, "result")
     add("#partial", partial, "result")
+    held = _held(p, q, conds, holds)
     add("#holds", holds.astype(float), "result")
+    add("#held", held.astype(float), "result")
     add("#complete", complete.astype(float), "result")
     add("#covered", p.covered.astype(float), "result")
     add("#rank", rank, "result")
     out = {"columns": meta, "data": cols, "conditions": conds,
-           "counts": {"sets": p.n_sets, "holding": int(holds.sum()), "complete": int(complete.sum()),
+           "counts": {"sets": p.n_sets, "holding": int(holds.sum()), "held": int(held.sum()), "complete": int(complete.sum()),
                       "combos": p.n_combos, "rows": int(len(p.df)), **_not_whole(p, complete)}}
     if by_run is not None:
         out["objectiveScales"] = by_run[1]
@@ -928,6 +924,25 @@ def answer(p: Prepared, q: Dict) -> Dict:
     elif q.get("sources_not_counted") and p.asked is not None:
         out = {**out, **said_of_tables(p, q, [c["label"] for c in conds])}
         out["warnings"] = _uncounted_better(p, q, out)
+    return out
+
+
+def _held(p: Prepared, q: Dict, conds: List[Dict], holds: np.ndarray) -> np.ndarray:
+    """W3, C4 - one count on every screen: in a ready table where sets did not all run in every scenario, a set holds when it
+    meets every limit where it was measured; the count under each limit (`met`) is by the same rule. Else: as it holds."""
+    if p.counting is not None or p.mc is not None or not conds or (q.get("combine") or "and") == "or" or bool((p.covered == p.n_combos).all()):
+        return holds
+    from svcore.sweep.missed import _rows_ok
+    out = np.ones(p.n_sets, bool)
+    for c, said in zip(q["conditions"], conds):
+        if (c.get("mode") or "all") in ("atLeast", "share"):       # so many of all the scenarios: nothing to say of some of them
+            return holds
+        ok = _rows_ok(p, {"conditions": [c]})
+        if ok is None:
+            return holds
+        mine = np.bincount(p.set_id, weights=~ok, minlength=p.n_sets) == 0
+        said["met"] = int(mine.sum())
+        out &= mine
     return out
 
 

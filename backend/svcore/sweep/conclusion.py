@@ -13,8 +13,11 @@ own function, the same for the command line and an agent.
     assumptions  each working assumption alone turning out otherwise: every place at each of its values, the one that hurts
                  the best most first
     preferred    a value wanted for other reasons (`prefer`): the best solid set that has it, and its price
-    picture      the input that moves the best most, and each place's line along every input (the others as they are)
-    chosen       the decision as it was made, and what beats it now
+    picture      the input along which the best is narrowest, and each place's line along every input (the others as they are)
+    chosen       the decision as it was made, what beats it now, and all that a place is told by - of the chosen one itself:
+                 `now` (`is`: the place it is, null: none of them), `assumptions`, `changes` (what would change the decision)
+    table        who (chosen, best, second) x the values of the assumption that hurts most
+    by_table     ready tables: each one x each scenario - measured, holding, the best
 
 A step: the next value of an input's list with every other input the same. The list is the study's; a table alone: the
 values that many sets have (those that a round near the best added between them are steps too where they were run).
@@ -34,6 +37,8 @@ from svcore.sweep.evaluate import Prepared, _py, answer, grid_of, prepare, same_
 from svcore.sweep.grid import Grid
 
 PLACES, NEAREST = 3, 5
+COLUMNS = 12                                 # scenarios side by side in the small table
+ALIKE = .9                                   # tables with nearly as many combinations are alike
 MANY = .25                                   # a table's value is of an input's list when this share of the commonest one's sets have it
 SHORT = 5                                    # scenario values said one by one
 
@@ -119,7 +124,7 @@ class _Read:
         d = a["data"]
         self.p, self.a, self.q, self.space = p, a, q, space
         src = source_of(p.asked[0] if p.asked else p.df)
-        self.inputs = [c for c in p.params if c != src]
+        self.inputs, self.source = [c for c in p.params if c != src], src
         self.rank, self.holds = np.asarray(d["#rank"], float), d["#holds"] == 1
         self.measured = d["#complete"] == 1
         self.limits = bool(q.get("conditions"))
@@ -134,6 +139,9 @@ class _Read:
 
     def set(self, i: int, but: str = "") -> Dict[str, Any]:
         return {c: _py(self.values[c][i]) for c in self.inputs if c != but}
+
+    def table(self, i: int) -> Optional[str]:
+        return str(self.values[self.source][i]) if self.source in self.values else None
 
     def goals(self, i: int) -> Dict[str, Any]:
         return {self.goal: _py(self.y[i]), **{c: _py(self.a["data"][k][i]) for c, k in self.others}}
@@ -276,13 +284,13 @@ def _places(r: _Read, best: int) -> List[Dict[str, Any]]:
         _, first = np.unique(lab[ranked], return_index=True)
         for i in ranked[np.sort(first)][:PLACES - 1]:
             at.append((int(i), "yes" if closed[lab[best]] or closed[lab[i]] else "unknown", int(size[lab[i]])))
-    out = []
-    for n, (i, separate, area) in enumerate(at, 1):
-        s = r.stands(i)
-        out.append({"n": n, "star": n == 1, "set": int(i), "values": r.set(i), "goal": _py(r.y[i]), "goals": r.goals(i), "holds": bool(r.holds[i]) if r.limits else None,
-                    "rank": int(r.rank[i]) if np.isfinite(r.rank[i]) else None, "separate": separate, "area": area, **s,
-                    "unrun_runs": len(s["unrun"]) * max(1, r.p.n_combos)})
-    return out
+    return [{**_place(r, i, n), "separate": separate, "area": area} for n, (i, separate, area) in enumerate(at, 1)]
+
+
+def _place(r: _Read, i: int, n: int) -> Dict[str, Any]:
+    s = r.stands(i)
+    return {"n": n, "star": n == 1, "set": int(i), "values": r.set(i), "goal": _py(r.y[i]), "goals": r.goals(i), "holds": bool(r.holds[i]) if r.limits else None,
+            "rank": int(r.rank[i]) if np.isfinite(r.rank[i]) else None, "table": r.table(i), **s, "unrun_runs": len(s["unrun"]) * max(1, r.p.n_combos)}
 
 
 def _under(every: Prepared, q: Dict[str, Any], sets: List[Dict[str, Any]], fixed: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -334,45 +342,66 @@ def _under(every: Prepared, q: Dict[str, Any], sets: List[Dict[str, Any]], fixed
     return out
 
 
-def _assumption(r: _Read, every: Prepared, assumes: Dict[str, Any], places: List[Dict[str, Any]], c: str, only: Optional[Any] = None,
+def _name(x: Dict[str, Any]) -> Any:
+    """How a sentence names a shown combination: the star, its number, or the mark of the chosen one."""
+    return "*" if x["star"] else x["n"]
+
+
+def _assumption(r: _Read, every: Prepared, assumes: Dict[str, Any], shown: List[Dict[str, Any]], c: str, only: Optional[Any] = None,
                 pic: Optional[int] = None) -> Dict[str, Any]:
-    """The places where column c alone has another value, the other assumptions as they are."""
+    """What is shown (the places, then the chosen one when it is none of them) where column c alone has another value, the
+    other assumptions as they are. `hurts`: the value that breaks most of them, else that worsens one the most; the sentence
+    is about the chosen one when it breaks, else the star, else the one it hurts most."""
     held = {k: v for k, v in assumes.items() if k != c and v is not None}
     now = assumes.get(c)
-    sets = [x["values"] for x in places]
+    sets = [x["values"] for x in shown]
     vals = [only] if only is not None else [v for v in _values(every, c) if now is None or not same_value(pd.Series([v]), now)[0]]
-    rows = [{"value": _py(v), "places": _under(every, r.q, sets, {**held, c: v})} for v in vals]
-    star = places[0]
-    out: Dict[str, Any] = {"column": c, "assumed": _py(now), "values": rows, "hurts": None, "damage": [0, 0.0], "other": None, "lines": [], "other_said": None}
-    ran = [x for x in rows if x["places"][0]["run"]]
-    if not ran:
+    at = [(_py(v), _under(every, r.q, sets, {**held, c: v})) for v in vals]
+    mine = next((k for k, x in enumerate(shown) if x.get("chosen")), None)        # the chosen one, a place or not
+    rows = [{"value": v, "places": [g for x, g in zip(shown, got) if x["n"] != "chosen"], "chosen": got[mine] if mine is not None else None} for v, got in at]
+    out: Dict[str, Any] = {"column": c, "assumed": _py(now), "values": rows, "hurts": None, "damage": [0, 0.0], "other": None, "lines": [], "chosen_line": None,
+                           "other_said": None, "each": []}
+    if not any(g["run"] for _, got in at for g in got):
         return {**out, "said": said("assume_unrun", column=c)}
 
-    def bad(x: Dict[str, Any]) -> Tuple[int, float]:
-        g = x["places"][0]["goal"]
-        return int(x["places"][0]["holds"] is False), (g - star["goal"]) * r.sign if g is not None and star["goal"] is not None else 0.0
-    worst = max(ran, key=bad)
-    fails, more = bad(worst)
+    def bad(k: int, g: Dict[str, Any]) -> Tuple[int, float]:
+        return int(g["holds"] is False), (g["goal"] - shown[k]["goal"]) * r.sign if g["goal"] is not None and shown[k]["goal"] is not None else 0.0
+
+    def hurt(got: List[Dict[str, Any]]) -> Tuple[int, float]:
+        b = [bad(k, g) for k, g in enumerate(got) if g["run"]]
+        return sum(x[0] for x in b), max((x[1] for x in b), default=-np.inf)
+    value, got = max(at, key=lambda x: hurt(x[1]))
+    fails, more = hurt(got)
     out["damage"] = [fails, more]
     if only is None and not fails and more <= 0:
         return {**out, "said": said("assume_fine", column=c)}
-    then = worst["places"][0]
-    code = "assume_breaks" if fails else "assume_worse" if r.limits else "assume_plain"
-    out.update(hurts=worst["value"], said=said(code, column=c, value=worst["value"], goal=r.goal, then=then["goal"]))
-    # another place that suffers less there - and never one steered to without how it stands (T3.6)
-    better = [(x["n"], p) for x, p in zip(places[1:], worst["places"][1:]) if p["run"] and p["holds"] is not False and p["goal"] is not None
-              and (fails or (p["goal"] - then["goal"]) * r.sign < 0)]
+    ran = [k for k, g in enumerate(got) if g["run"]]
+    k = max(ran, key=lambda k: (bad(k, got[k])[0], bool(fails) and (2 if k == mine else shown[k]["star"]), bad(k, got[k])[1]))
+
+    def one(k: int) -> Dict[str, Any]:
+        g = got[k]
+        if not g["run"]:
+            return said("assume_unrun_at", column=c, value=value, n=_name(shown[k]))
+        return said("assume_breaks" if g["holds"] is False else "assume_worse" if r.limits else "assume_plain", column=c, value=value, goal=r.goal, then=g["goal"], n=_name(shown[k]))
+    out.update(hurts=value, said=one(k), each=[one(n) for n in range(len(shown))])
+    then = got[k]
+    # another one that suffers less there - and never one steered to without how it stands (T3.6)
+    better = [n for n in ran if n != k and got[n]["holds"] is not False and got[n]["goal"] is not None and (then["holds"] is False or (got[n]["goal"] - then["goal"]) * r.sign < 0)]
     if better:
-        n, p = min(better, key=lambda x: x[1]["goal"] * r.sign)
-        how = places[n - 1]["stands"]
-        out["other"] = {"n": n, "goal": p["goal"], "stands": how}
-        out["other_said"] = said("assume_other" + ("_" + how if how in ("solid", "single") else ""), n=n, then=p["goal"])
+        n = min(better, key=lambda n: got[n]["goal"] * r.sign)
+        how = shown[n]["stands"]
+        out["other"] = {"n": shown[n]["n"], "goal": got[n]["goal"], "stands": how}
+        out["other_said"] = said("assume_other" + ("_" + how if how in ("solid", "single") else ""), n=_name(shown[n]), then=got[n]["goal"])
     if pic is not None and r.by is not None:              # the evidence: the same lines, at that value
         name = r.by.g.params[pic]
-        for x in places:
+        for n, x in enumerate(shown):
             pts = r.line(x["set"], pic)
-            got = _under(every, r.q, [{**x["values"], name: q["x"]} for q in pts], {**held, c: worst["value"]})
-            out["lines"].append({"n": x["n"], "points": [{"x": q["x"], **{k: g[k] for k in ("run", "goal", "holds")}} for q, g in zip(pts, got)]})
+            there = _under(every, r.q, [{**x["values"], name: q["x"]} for q in pts], {**held, c: value})
+            line = [{"x": q["x"], **{k: g[k] for k in ("run", "goal", "holds")}} for q, g in zip(pts, there)]
+            if x["n"] != "chosen":
+                out["lines"].append({"n": x["n"], "points": line})
+            if n == mine:
+                out["chosen_line"] = line
     return out
 
 
@@ -408,60 +437,198 @@ def _preferred(r: _Read, best: int, c: str, v: Any, pic: Optional[int] = None) -
             "cost_said": None if i == best else said("prefer_cost", price=price, goal=r.goal) if price > 1e-12 else said("prefer_free", goal=r.goal)}
 
 
-def _picture(r: _Read, places: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """T2.9, T3.3 - 4: per input, each place's line; `input`: the one that moves the best most."""
+def _narrow(r: _Read, i: int, j: int) -> Tuple[float, float]:
+    """How narrow set i stands along input j, by the worse of the steps beside it that were run: how much of its room to the
+    nearest limit that one step takes (1 and more: it breaks it), then how much worse the goal is. The largest is the input
+    to look at. The room, not how many steps still hold: a step from 13 to 29 under a limit of 30 is narrower than two of 4."""
+    room, worse = 0.0, 0.0
+    by = r.by
+    assert by is not None
+    for x in by.around(i):
+        t = x["set"]
+        if x["input"] != by.g.params[j] or t is None:
+            continue
+        d = float((r.y[t] - r.y[i]) * r.sign)
+        worse = max(worse, d if np.isfinite(d) else 0.0)
+        if r.limits and not r.holds[t]:
+            room = max(room, 1.0)
+        for k in range(len(r.q.get("conditions") or [])):
+            m = r.a["data"][f"#c{k}.margin"]
+            if np.isfinite(m[i]) and np.isfinite(m[t]) and m[t] < m[i] and m[i] >= 0:
+                room = max(room, float((m[i] - m[t]) / m[i]) if m[i] > 0 else np.inf)
+    return room, worse
+
+
+def _picture(r: _Read, shown: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """T2.9, T3.3 - 4, W: per input, each place's line; `input`: the one along which the best is narrowest (the chosen one:
+    `chosen_input`), so that "solid" is never read off the input where it is wide. `chosen`: the chosen one's own lines."""
     objs = [str(o["column"]) for o in r.q.get("objectives") or []] or [r.goal]
     out: Dict[str, Any] = {"kind": "one" if len(objs) < 2 else "two" if len(objs) == 2 else "many", "goals": objs, "input": None, "lines": {}, "title": [],
+                           "chosen": None, "chosen_input": None, "chosen_title": None,
                            "limits": [{"column": c["column"], "op": c["op"], "value": c["value"]} for c in r.q.get("conditions") or []
                                       if c.get("column") in objs and c.get("in") is None]}
     by = r.by
     if by is None or not by.stepped:
         return out
-    most = -1.0
-    for j, c in enumerate(by.g.params):
-        if not by.g.numeric[j] or len(by.values[j]) < 2 or c not in r.inputs:
-            continue
-        lines = [{"n": x["n"], "points": r.line(x["set"], j)} for x in places]
-        out["lines"][c] = lines
-        y = [q["goal"] for q in lines[0]["points"] if q["goal"] is not None]
-        if len(y) > 1 and max(y) - min(y) > most:
-            most, out["input"] = max(y) - min(y), c
+    js = [j for j, c in enumerate(by.g.params) if by.g.numeric[j] and len(by.values[j]) > 1 and c in r.inputs]
+    if not js:
+        return out
+    for x in shown:
+        lines = {by.g.params[j]: r.line(x["set"], j) for j in js}
+        if x["n"] != "chosen":
+            for c, pts in lines.items():
+                out["lines"].setdefault(c, []).append({"n": x["n"], "points": pts})
+        some = [j for j in js if sum(q["run"] for q in lines[by.g.params[j]]) > 1]
+        first = by.g.params[max(some, key=lambda j: _narrow(r, x["set"], j))] if some else None
+        if x["star"]:
+            out["input"] = first
+        if x.get("chosen"):
+            out["chosen"], out["chosen_input"] = lines, first
     if out["input"] and r.limits:
-        for x in places:
-            name, value = "*" if x["star"] else x["n"], x["values"][out["input"]]
-            near = [s["set"] for s in by.around(x["set"]) if s["input"] == out["input"]]
-            pts = [q for q in next(y for y in out["lines"][out["input"]] if y["n"] == x["n"])["points"] if q["x"] != value]
-            if near and all(s is not None and r.holds[s] for s in near):
-                out["title"].append(said("pic_stays", n=name, input=out["input"]))
-            elif pts and all(q["run"] and not q["holds"] for q in pts):          # (every other value was run, and fails)
-                out["title"].append(said("pic_only", n=name, input=out["input"], value=value))
-            elif near and all(s is not None and not r.holds[s] for s in near):
-                out["title"].append(said("pic_alone", n=name, input=out["input"], value=value))
+        for x in shown:
+            t = _titled(r, x, out["input"])
+            if t and x["n"] != "chosen":
+                out["title"].append(t)
+            if x.get("chosen"):
+                out["chosen_title"] = t
     return out
 
 
-def _chosen(r: _Read, best: Optional[int], c: Any) -> Optional[Dict[str, Any]]:
-    """The decision (`{set, why, when, goal, best}`: the study's `chosen`), and what is better now than all that was known then."""
+def _titled(r: _Read, x: Dict[str, Any], c: str) -> Optional[Dict[str, Any]]:
+    by = r.by
+    assert by is not None
+    value = x["values"][c]
+    near = [s["set"] for s in by.around(x["set"]) if s["input"] == c]
+    pts = [q for q in r.line(x["set"], by.g.params.index(c)) if q["x"] != value]
+    if near and all(s is not None and r.holds[s] for s in near):
+        return said("pic_stays", n=_name(x), input=c)
+    if pts and all(q["run"] and not q["holds"] for q in pts):            # (every other value was run, and fails)
+        return said("pic_only", n=_name(x), input=c, value=value)
+    if near and all(s is not None and not r.holds[s] for s in near):
+        return said("pic_alone", n=_name(x), input=c, value=value)
+    return None
+
+
+def _chosen(r: _Read, best: Optional[int], c: Any, places: List[Dict[str, Any]], on: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    """(the decision (`{set, why, when, goal, best}`: the study's `chosen`), what is better now than all that was known then;
+    the chosen one as a place is told - marked in `places` when it is one of them)."""
     if not isinstance(c, dict) or not isinstance(c.get("set"), dict):
-        return None
-    out: Dict[str, Any] = {**{k: c.get(k) for k in ("set", "why", "when", "goal", "best")}, "why": str(c.get("why") or ""), "now": None, "beaten_by": None}
+        return None, None
+    out: Dict[str, Any] = {**{k: c.get(k) for k in ("set", "why", "when", "goal", "best")}, "why": str(c.get("why") or ""), "now": None, "beaten_by": None,
+                           "assumptions": [], "changes": {"state": None, "said": []}}
     i = r.find(c["set"])
     if i is None or not r.measured[i]:
-        return {**out, "said": said("chosen_gone")}
-    s = r.stands(i)
-    out["now"] = {"set": i, "goal": _py(r.y[i]), "holds": bool(r.holds[i]) if r.limits else None, "rank": int(r.rank[i]) if np.isfinite(r.rank[i]) else None,
-                  **{k: s[k] for k in ("stands", "beside")}, "said": s["said"]}
+        return {**out, "said": said("chosen_gone")}, None
+    x = next((x for x in places if x["set"] == i), None)
+    if x is None:
+        x = {**_place(r, i, 0), "n": "chosen", "star": False, "separate": None, "area": None}
+    x["chosen"] = True
+    out["now"] = {**{k: v for k, v in x.items() if k not in ("n", "star", "chosen")}, "is": x["n"] if x["n"] != "chosen" else None, "judged": _judged(r, on, i)}
     if best is not None and best != i:
         was = (c.get("best") or {}).get("set")
-        known = [x for x in (r.y[i], (c.get("best") or {}).get("goal")) if isinstance(x, (int, float, np.floating)) and np.isfinite(x)]
+        known = [v for v in (r.y[i], (c.get("best") or {}).get("goal")) if isinstance(v, (int, float, np.floating)) and np.isfinite(v)]
         news = not isinstance(was, dict) or r.find(was) != best          # (the best of that day was passed over on purpose)
-        if news and known and r.y[best] * r.sign < min(x * r.sign for x in known) - 1e-12:
+        if news and known and r.y[best] * r.sign < min(v * r.sign for v in known) - 1e-12:
             out["beaten_by"] = {"values": r.set(best), "goal": _py(r.y[best]), "set": best}
     if r.limits and not r.holds[i]:
-        return {**out, "said": said("chosen_fails")}
+        return {**out, "said": said("chosen_fails")}, x
     if out["beaten_by"]:
-        return {**out, "said": said("chosen_beaten", set=_set(out["beaten_by"]["values"]), goal=r.goal, then=out["beaten_by"]["goal"], now=_py(r.y[i]))}
-    return {**out, "said": said("chosen_stands")}
+        return {**out, "said": said("chosen_beaten", set=_set(out["beaten_by"]["values"]), goal=r.goal, then=out["beaten_by"]["goal"], now=_py(r.y[i]))}, x
+    return {**out, "said": said("chosen_stands")}, x
+
+
+def _changes(r: _Read, x: Dict[str, Any], assumptions: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """W2, what would change the decision, by the chosen one's own runs: {state: breaks | unknown | none | fails | null (no
+    limit), said}. `none` - nothing that was tried - only when every other value of each assumption and every step beside it
+    was run, and holds."""
+    if not r.limits:
+        return {"state": None, "said": []}
+    if not x["holds"]:
+        return {"state": "fails", "said": [said("chosen_fails")]}
+    breaks, open_ = [], []
+    for a in assumptions:
+        for v in a["values"]:
+            g = v["chosen"]
+            if g["run"] and g["holds"] is False:
+                breaks.append(said("assume_breaks", column=a["column"], value=v["value"], goal=r.goal, then=g["goal"], n="chosen"))
+        lost = [f"{a['column']} = {exact(v['value'])}" for v in a["values"] if not v["chosen"]["run"]]
+        if lost:
+            open_.append(said("change_unrun_at", at=", ".join(lost)))
+    b = x["beside"]
+    if b["how"] == "steps" and b["all"] and r.by is not None:
+        bad = [f"{s['input']} = {exact(s['value'])}" for s in r.by.around(x["set"]) if s["set"] is not None and not r.holds[s["set"]]]
+        if bad:
+            breaks.append(said("change_beside", at=", ".join(bad)))
+        if b["run"] < b["all"]:
+            open_.append(said("change_unrun_beside", n=b["all"] - b["run"], all=b["all"]))
+    else:
+        open_.append(said("change_no_steps"))
+    if breaks or open_:
+        return {"state": "breaks" if breaks else "unknown", "said": [*breaks, *open_]}
+    cols = [a["column"] for a in assumptions if a["values"]]
+    code = "change_none_beside" if not cols else "change_none" if len(cols) == 1 else "change_none_many"
+    return {"state": "none", "said": [said(code, all=b["all"], **({"columns": cols} if cols else {}))]}
+
+
+def _table(r: _Read, shown: List[Dict[str, Any]], a: Dict[str, Any]) -> Dict[str, Any]:
+    """Finding 11: who (the chosen one, the best, the second) x the assumption's values, the assumed one among them."""
+    at = [(v["value"], v) for v in a["values"]] + ([(a["assumed"], None)] if a["assumed"] is not None else [])
+    at.sort(key=lambda v: (isinstance(v[0], str), v[0]))
+    rows = []
+    for k, x in sorted(enumerate(shown), key=lambda y: not y[1].get("chosen")):
+        cells = [{"run": True, "goal": x["goal"], "holds": x["holds"], "goals": x["goals"]} if v is None else v["chosen"] if x.get("chosen") else v["places"][k] for _, v in at]
+        rows.append({"who": "chosen" if x.get("chosen") else "best" if x["star"] else {2: "second", 3: "third"}[x["n"]], "n": x["n"], "star": x["star"],
+                     "values": x["values"], "cells": cells})
+    return {"kind": "assumption", "column": a["column"], "assumed": a["assumed"], "values": [v for v, _ in at], "goal": r.goal, "rows": rows}
+
+
+def _by_table(r: _Read) -> Optional[Dict[str, Any]]:
+    """Ready tables: each one x each scenario - how many were measured there, how many of them hold, the best that does. One
+    table: only when no one set ran in every scenario (then this is the answer). None: a study's rounds, one scenario, too many."""
+    from svcore.sweep.missed import _rows_ok
+    p = r.p
+    src = source_of(p.asked[0] if p.asked else p.df)
+    if p.counting is not None or not p.holds or not 1 < p.n_combos <= COLUMNS or p.mc is not None or (src is None and bool((p.covered == p.n_combos).all())):
+        return None
+    ok = _rows_ok(p, r.q) if r.limits and (r.q.get("combine") or "and") != "or" else None
+    df = p.df
+    y = pd.to_numeric(df[r.goal], errors="coerce").to_numpy(float) * r.sign if r.goal in df.columns else np.full(len(df), np.nan)
+    first = pd.Series(np.arange(len(df))).groupby(p.combo_id).first()
+    order = sorted(first.index, key=lambda k: tuple((isinstance(v, str), v) for v in (_py(df[h].iloc[int(first[k])]) for h in p.holds)))
+    names = df[src].astype(str).to_numpy() if src else np.full(len(df), "")
+
+    def cell(rows: np.ndarray) -> Dict[str, Any]:
+        t = pd.DataFrame({"s": p.set_id[rows], "ok": True if ok is None else ok[rows], "y": y[rows]})
+        g = t.groupby("s")
+        good, worst = g["ok"].all(), g["y"].max()
+        n, hold = int(len(good)), int(good.sum())
+        fit = worst[good & np.isfinite(worst)]
+        best = int(fit.idxmin()) if len(fit) else None
+        return {"n": n, "holding": None if ok is None else hold, "pct": None if ok is None or not n else 100.0 * hold / n,
+                "best": None if best is None else {"set": best, "values": r.set(best), "goal": float(fit.min() * r.sign)}}
+    rows = []
+    for name in dict.fromkeys(names):
+        mine = names == name
+        whole = cell(np.flatnonzero(mine))
+        rows.append({"table": str(name) if src else None, "n": whole["n"], "holding": whole["holding"], "pct": whole["pct"],
+                     "cells": [cell(np.flatnonzero(mine & (p.combo_id == k))) for k in order]})
+    return {"kind": "tables", "columns": list(p.holds), "values": [{h: _py(df[h].iloc[int(first[k])]) for h in p.holds} for k in order], "goal": r.goal or None, "rows": rows}
+
+
+def _unequal(r: _Read) -> Optional[Dict[str, Any]]:
+    """Finding 12: tables that were not given the same number of combinations - is the comparison fair?"""
+    src = source_of(r.p.asked[0] if r.p.asked else r.p.df)
+    if src is None or r.p.counting is not None:
+        return None
+    n = pd.Series(r.p.df[src].iloc[r.p.first_row].astype(str)).value_counts(sort=False).to_dict()
+    if len(n) < 2 or min(n.values()) >= ALIKE * max(n.values()):
+        return None
+    counts = [{"table": str(k), "n": int(v)} for k, v in n.items()]
+    few = min(n, key=lambda k: n[k])
+    rest = {v for k, v in n.items() if k != few}
+    if len(rest) == 1 and len(n) > 2:
+        return said("unequal", table=str(few), k=int(n[few]), others=int(rest.pop()), counts=counts)
+    return said("unequal_list", list=", ".join(f"{x['table']} {x['n']}" for x in counts), counts=counts)
 
 
 def _nearly(r: _Read) -> Optional[Dict[str, Any]]:
@@ -535,23 +702,44 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
     its assumptions, preferred values and decision, where the question says none)."""
     x = _Asked(p, a, q, study, table)
     r, best = x.r, x.best
+    n = int((np.asarray(a["data"]["#covered"]) > 0).sum())
+    sp = x.space if x.space is not None and x.space.sets and x.space.inside else None
     out: Dict[str, Any] = {**told.conclude(p, a, q, x.space), "best": None, "places": [], "assumptions": [], "preferred": [], "picture": None, "closest": None,
-                           "judged_on": _judged_on(r, x.at, x.every), "tried": {"n": int((np.asarray(a["data"]["#covered"]) > 0).sum()),
-                                                                               "of": x.space.sets if x.space else None}}
-    out["chosen"] = _chosen(r, best, x.decision)
-    missing = no_star(a.get("warnings"))
-    out["state"] = "missing" if missing else "by_scenario" if best is None and (p.covered < p.n_combos).any() and r.goal else \
+                           "judged_on": _judged_on(r, x.at, x.every), "table": None, "by_table": _by_table(r),
+                           # of the values typed; `more`: those tried beside them, told apart
+                           "tried": {"n": sp.inside if sp else n, "of": sp.sets if sp else None, "more": max(0, n - sp.inside) if sp else 0}}
+    fair = _unequal(r)
+    out["facts"] = [*out["facts"], *([fair] if fair else [])]
+    out["state"] = "missing" if no_star(a.get("warnings")) else "by_scenario" if best is None and (p.covered < p.n_combos).any() and r.goal else \
         "no_goal" if not r.goal else "none_holds" if best is None else "luck" if any(s["code"] == "chance" for s in out["said"]) else "ok"
-    if best is None or not r.goal:
-        out["closest"] = _nearly(r) if out["state"] == "none_holds" else None
-        return out
-    places = out["places"] = _places(r, best)
-    out["best"] = {"set": best, "values": r.set(best), "goal": _py(r.y[best]), "goals": r.goals(best), "judged": _judged(r, out["judged_on"], best)}
-    pic = out["picture"] = _picture(r, places)
-    j = r.by.g.params.index(pic["input"]) if pic and pic["input"] and r.by is not None else None
-    out["assumptions"] = sorted((_assumption(r, x.every, x.at, places, c, pic=j) for c in x.at), key=lambda y: (-y["damage"][0], -y["damage"][1]))
-    out["preferred"] = [_preferred(r, best, c, v, j) for c, v in x.prefer.items()]
+    places = out["places"] = _places(r, best) if best is not None and r.goal else []
+    out["chosen"], mine = _chosen(r, best, x.decision, places, out["judged_on"])
+    shown = [*places, *([mine] if mine is not None and mine["n"] == "chosen" else [])]
+    if places:
+        out["best"] = {"set": best, "values": r.set(places[0]["set"]), "goal": places[0]["goal"], "goals": places[0]["goals"], "judged": _judged(r, out["judged_on"], places[0]["set"])}
+        out["picture"] = _picture(r, shown)
+    elif out["state"] == "none_holds":
+        out["closest"] = _nearly(r)
+    pic = (out["picture"] or {}).get("input")
+    j = r.by.g.params.index(pic) if pic and r.by is not None else None
+    if shown and r.goal:
+        out["assumptions"] = sorted((_assumption(r, x.every, x.at, shown, c, pic=j) for c in x.at), key=lambda y: (-y["damage"][0], -y["damage"][1]))
+        out["table"] = _table(r, shown, out["assumptions"][0]) if out["assumptions"] else None
+    if mine is not None and out["chosen"] is not None:
+        out["chosen"]["assumptions"] = [{"column": y["column"], "assumed": y["assumed"], "values": [{"value": v["value"], **v["chosen"]} for v in y["values"]]} for y in out["assumptions"]]
+        out["chosen"]["changes"] = _changes(r, mine, out["assumptions"])
+    if best is not None and places:
+        out["preferred"] = [_preferred(r, best, c, v, j) for c, v in x.prefer.items()]
     return out
+
+
+def around_set(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], i: int, study: Any = None, table: Any = None) -> Dict[str, Any]:
+    """How set i stands, as a place is told: {stands, beside, unrun, stands_said} - the one count of what is beside it."""
+    kept = a.get("_asked")
+    if kept is None or kept[0] is not study:
+        kept = a["_asked"] = (study, _Asked(p, a, q, study, table))
+    s = kept[1].r.stands(i)
+    return {"stands": s["stands"], "beside": s["beside"], "unrun": s["unrun"], "stands_said": s["said"]}
 
 
 def what_if(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], column: str, value: Any, study: Any = None, table: Any = None) -> Dict[str, Any]:
@@ -563,7 +751,9 @@ def what_if(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], column: str, valu
         raise QuestionError("Nothing holds yet: there is no best to ask about.")
     r = x.r
     places = _places(r, x.best)
-    pic = _picture(r, places)
+    _, mine = _chosen(r, x.best, x.decision, places, _judged_on(r, x.at, x.every))
+    shown = [*places, *([mine] if mine is not None and mine["n"] == "chosen" else [])]
+    pic = _picture(r, shown)
     j = r.by.g.params.index(pic["input"]) if pic and pic["input"] and r.by is not None else None
     if column in r.inputs:
         return {"kind": "preferred", **_preferred(r, x.best, column, value, j)}
@@ -571,7 +761,7 @@ def what_if(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], column: str, valu
         raise QuestionError(f"{column} is no input of these runs.")
     if not same_value(x.every.df[column], value).any():
         raise QuestionError(f"No run has {column} = {value} (there are: {', '.join(map(show, _values(x.every, column)[:12]))}).")
-    return {"kind": "assumption", **_assumption(r, x.every, x.at, places, column, only=value, pic=j)}
+    return {"kind": "assumption", **_assumption(r, x.every, x.at, shown, column, only=value, pic=j)}
 
 
 def decide(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], values: Dict[str, Any], why: str = "", study: Any = None, table: Any = None) -> Dict[str, Any]:
@@ -585,17 +775,28 @@ def decide(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], values: Dict[str, 
             "best": None if b is None else {"set": x.r.set(b), "goal": _py(x.r.y[b])}}
 
 
-def look_closer(study: Any, c: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """T3.7, *Look closer around the best (12 runs)*: how many runs the next round near the best would send now - 0: every one
-    of them was run. None: a study that sends nothing, or nothing to look around."""
-    from svcore import next_sets
-    if not c["best"] or c["state"] in ("missing", "none_holds") or not study.launcher.submit:
-        return None
+def look_closer(study: Any, c: Dict[str, Any], names: Optional[Dict[str, str]] = None) -> None:
+    """T3.7, W4, *Look closer around the best (12 runs)*, put into the conclusion: `next` {how: around, runs, error: why nothing
+    would be sent, null: something would} for the best, `chosen.next` the same for the chosen one when it is another. null: a
+    study that sends nothing, or nothing to look around. names: this table's columns -> the study's, where they differ."""
+    from svcore import around, sweeps_common
+    d = c["chosen"]
+    c["next"] = None
+    if d:
+        d["next"] = None
+    if c["state"] in ("missing", "none_holds") or not c["best"] or not study.launcher.submit:
+        return
     try:
-        n = len(next_sets.next_runs(study, write=False).get("runs") or [])
+        ranked = sweeps_common.rank(study, asked=False)
+
+        def runs(of: Any) -> Dict[str, Any]:
+            got = around.look(study, of, ranked=ranked)
+            return {"how": "around", "runs": got["runs"], "error": (got["error"] or {}).get("code")}
+        c["next"] = runs("best")
+        if d and d["now"] and d["now"]["is"] != 1:
+            d["next"] = runs({(names or {}).get(k, k): v for k, v in d["now"]["values"].items()})
     except (ValueError, KeyError, OSError):               # (what stands in its way is said on Run)
-        return None
-    return {"how": "near", "runs": n}
+        return
 
 
 def lines_of(c: Dict[str, Any]) -> List[str]:
@@ -604,6 +805,9 @@ def lines_of(c: Dict[str, Any]) -> List[str]:
     d = c.get("chosen")
     if d:
         out += [f"Chosen: {_set(d['set'])}" + (f" - {d['why']}" if d["why"] else " (no reason was written)"), "  " + d["said"]["text"]]
+        if d["now"]:
+            out.append("  " + d["now"]["judged"]["text"] + (" " + d["now"]["said"]["text"] if d["now"]["said"] else ""))
+        out += ["  " + x["text"] for x in d["changes"]["said"] if x["code"] != d["said"]["code"]]
     if c["state"] == "missing":
         out.append("Runs did not come back: no final best yet." + (" The best of those that did:" if c["best"] else ""))
     for x in c["places"]:

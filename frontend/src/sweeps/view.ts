@@ -105,8 +105,6 @@ export function colLabel(t: TFn, s: Study, name: string): string {
   if (name === "#knee") return t("swKneeCol");
   if (name === "#group") return t("swGroupsCol");
   if (name === "#score") return t("swScoreCol");
-  if (name === "#neighbours") return t("swNeighboursCol");
-  if (name === "#tolerance") return t("swToleranceCol");
   if (name === "#partial") return t("swPartialCol");
   if (name === "#robustHolds") return t("swRobustHoldsCol");
   if (name === "#robustSeen") return t("swRobustSeenCol");
@@ -287,39 +285,34 @@ export function presetChoices(t: TFn, s: Study, available: string[], keys: Recor
 
 /** always in the table, kept in view when it scrolls (SetsTable draws them itself) */
 export const TABLE_FIXED = ["#rank", "#holds"];
-const NOT_IN_TABLE = new Set(["#set", "#row", ...TABLE_FIXED]);
-/** with no limit, or when every set holds, the server gives these two no values: they are not columns then */
-const saysNothing = (c: { name: string; values: ArrayLike<number> }) =>
-  (c.name === "#neighbours" || c.name === "#tolerance") && !Array.prototype.some.call(c.values, Number.isFinite);
-const tableCols = (s: Study) => (s.answer?.sets ?? []).filter((c) => !saysNothing(c));
-
+const NOT_IN_TABLE = new Set(["#set", "#row", "#held", ...TABLE_FIXED]);
 /** The columns a table starts with: the parameters, the goal, each condition's worst case and
  *  margin, the scores there are, and how many combinations ran. */
 function defaultTableColumns(s: Study): string[] {
-  const sets = tableCols(s);
+  const sets = (s.answer?.sets ?? []);
   const have = new Set(sets.map((c) => c.name));
   return [...sets.filter((c) => c.group === "param").map((c) => c.name), ...(have.has("#goal") ? ["#goal"] : []),
     ...sets.filter((c) => /^#obj\d+$/.test(c.name)).map((c) => c.name),
     ...sets.filter((c) => c.group === "condition" && c.part !== "passed").map((c) => c.name),
-    ...["#robustHolds", "#robustGoal", "#robustSeen", "#score", "#pareto", "#front", "#neighbours", "#tolerance", "#covered"].filter((x) => have.has(x))];
+    ...["#robustHolds", "#robustGoal", "#robustSeen", "#score", "#pareto", "#front", "#covered"].filter((x) => have.has(x))];
 }
 
 /** The table's columns now: the chosen ones that this answer has, else the default. */
 export function tableColumns(s: Study): string[] {
-  const have = new Set(tableCols(s).map((c) => c.name));
+  const have = new Set((s.answer?.sets ?? []).map((c) => c.name));
   const chosen = s.view.tableColumns?.filter((c) => have.has(c) && !NOT_IN_TABLE.has(c));
   return chosen?.length ? chosen : defaultTableColumns(s);
 }
 
 /** Every column the table can show, for the picker. */
 export function tableOptions(t: TFn, s: Study): { id: string; label: string; group: string }[] {
-  return tableCols(s).filter((c) => !NOT_IN_TABLE.has(c.name))
+  return (s.answer?.sets ?? []).filter((c) => !NOT_IN_TABLE.has(c.name))
     .map((c) => ({ id: c.name, label: colLabel(t, s, c.name), group: groupLabel(t, c.group) }));
 }
 
 /** The columns the table has until *Every column* is pressed (T2: the inputs, what is optimized, what is limited - each once). */
 export function leanTableColumns(s: Study): string[] {
-  const sets = tableCols(s), judged = new Set([s.question.goal?.column, ...s.question.objectives.map((o) => o.column)]), of = s.answer?.conditions ?? [];
+  const sets = (s.answer?.sets ?? []), judged = new Set([s.question.goal?.column, ...s.question.objectives.map((o) => o.column)]), of = s.answer?.conditions ?? [];
   return [...sets.filter((c) => c.group === "param" || c.name === "#goal" || /^#obj[1-9]\d*$/.test(c.name)).map((c) => c.name),
     ...sets.filter((c) => c.part === "worst" && !judged.has(s.question.conditions[c.condition ?? -1]?.column) && of.length > 0).map((c) => c.name),
     ...sets.filter((c) => c.name === "#robustHolds" || c.name === "#score").map((c) => c.name)];
