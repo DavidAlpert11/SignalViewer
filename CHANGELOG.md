@@ -46,6 +46,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 **Elsewhere**
 
+- **Saving asks before it replaces a file** (sessions, reports, exports, studies): *Replace*, or type another name. A new study is offered a name no file there has, and a study with rounds that is replaced all the same is kept beside it as `name (before)`.
 - **The file dialog has a tick box for each file** where several can be opened together.
 
 ### Fixed
