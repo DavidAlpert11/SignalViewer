@@ -1,12 +1,13 @@
 /* KB-1: the Sweeps area's keys, apart from its Undo (SweepsArea.tsx registers both with areaCommands.ts).
- *   1 - 4        the steps, in the order on screen (Columns and goal, Run, Data, Results), as 1 - 9 pick a plot in Recordings
+ *   Alt+1 - 4    the steps, in the order on screen (Columns and goal, Run, Data, Results). Never the bare digits: numbers are
+ *                typed here, and one typed beside a field that had just closed took the page away (people test, round 2)
  *   PgDn / PgUp  the next / previous view of the step (its row of tabs)
  *   Space        the chart's zoom back to everything (its Reset zoom button)
  *   Ctrl+Enter   the step's main button (Run round N, Plan round N, Set the goal ...)
  * A key presses the control that is on screen - the same click, with its confirmations and its disabled state -
  * so nothing here knows what a step does. */
 import { keyOf, OVERLAY } from "../keys";
-import { goFlow, stepNow, stepsNow } from "./goFlow";
+import { goFlow, stepsNow } from "./goFlow";
 
 const shown = (el: HTMLElement) => el.offsetParent !== null && !el.closest(OVERLAY);
 const first = (sel: string): HTMLElement | null =>
@@ -23,14 +24,15 @@ export function sweepsKey(e: KeyboardEvent): boolean {
     if (b) b.click();
     return !!b;
   }
-  if (mod || e.altKey) return false;
-  // (Columns is where numbers are typed: one typed beside a field that had just closed took the page away - people test 23)
-  if (/^[1-4]$/.test(k) && stepNow() !== "columns") {
-    const to = stepsNow()[Number(k) - 1];
+  // by the key's place: Alt with a digit types something else on a Mac
+  const digit = e.altKey && !mod && !e.shiftKey ? /^Digit([1-4])$/.exec(e.code)?.[1] : undefined;
+  if (digit) {
+    const to = stepsNow()[Number(digit) - 1];
     if (!to) return false;
     goFlow(to);
     return true;
   }
+  if (mod || e.altKey) return false;
   if (k === "PageDown" || k === "PageUp") {
     const list = first('.sw-flow [role="tablist"]');
     const tabs = list ? Array.from(list.querySelectorAll<HTMLElement>('[role="tab"]')).filter((x) => !(x as HTMLButtonElement).disabled) : [];

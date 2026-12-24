@@ -16,7 +16,7 @@ export const KEY_ROWS: [string, TKey][] = [
   ["Ctrl+B", "hDataPanel"], ["I", "hInspectorKey"],
   ["F5 · Ctrl+R", "refreshAll"],
   ["← → ↑ ↓ · + − · F · 0 · Space", "hMapKeys"], ["Q · Shift+Q · X", "relKeysHint"],
-  ["1 – 4", "hSwSteps"], ["PgDn / PgUp", "hSwTabs"], ["Ctrl+Enter", "hSwMain"], ["Space", "hSwFit"],
+  ["Alt+1 – 4", "hSwSteps"], ["PgDn / PgUp", "hSwTabs"], ["Ctrl+Enter", "hSwMain"], ["Space", "hSwFit"],
   ["Ctrl+Plus / Ctrl+Minus", "hTextSize"], ["Ctrl+0", "hTextReset"], ["?", "shortcuts"], ["F1", "menuGuide"], ["Ctrl+,", "settings"], ["Esc", "hEscape"],
 ];
 /** Ctrl+Tab reaches the page only in the app's own window: a browser keeps it for its own tabs, so the sheet does not

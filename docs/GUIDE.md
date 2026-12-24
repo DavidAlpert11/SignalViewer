@@ -998,7 +998,7 @@ best and the figures. The folded **journal** in Results decides which steps it t
     | Ctrl+K · Ctrl+O · Ctrl+S | Commands · open files · save the session |
     | Ctrl+PgUp / PgDn | The previous / next tab (Ctrl+Tab too in the app's own window) |
     | Ctrl+Plus / Minus / 0 | The text size, 100 % to 200 % |
-    | Sweeps: 1 – 4 · PgDn / PgUp · Ctrl+Enter · Space | The step · the step's next / previous view · the step's main button (Run 20 runs …) · the chart's zoom back to everything |
+    | Sweeps: Alt+1 – 4 · PgDn / PgUp · Ctrl+Enter · Space | The step · the step's next / previous view · the step's main button (Run 20 runs …) · the chart's zoom back to everything |
 
     Space presses a button that the keyboard reached (Tab); no key acts on the plots while a dialog or a menu is open.
 - **A blank window**: an offline computer may have a Microsoft Edge WebView2 too old for the app (it
