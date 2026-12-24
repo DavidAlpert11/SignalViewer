@@ -41,14 +41,13 @@ def rel_open(pg):
 
 
 def test_one_map(pg):
-    """P4 (adapted from test_one_map_two_views): no 2D | 3D switch - a map with objects is the Map (the 3D
-    view; here, without WebGL, its flat drawing with its quiet line)."""
+    """P4 (adapted from test_one_map_two_views): no 2D | 3D switch - a map with objects is the Map (the 3D view)."""
     map_and_line(pg)
     geo = pg.locator(".plot").nth(1)
     assert geo.locator(".mode-btn").inner_text().strip() == "Map"
     assert geo.locator(".map-view").count() == 0
     assert S(pg, "s.ws.tabs[0].plots[1].objects.length") == 2                       # the objects stay
-    # 1.26: the relation box in 3D as on the 2D map; the same Relation button hides / shows it in both
+    # 1.26: the relation box ; its Relation button hides / shows it
     rel_open(pg)
     geo.hover()                                       # review R3: a map plot's bar shows on the plot being used (selector change)
     more(geo); geo.locator(".rel-toggle").click()
@@ -65,9 +64,8 @@ def test_one_map(pg):
 
 
 def test_one_bar(pg):
-    """P4 (adapted from test_one_bar_for_2d_and_3d): the Map's bar - camera Free / On the object (owner,
-    2026-11-16: only these two) on the chosen object, + − fit, Relation; drawn flat, On the object can turn
-    the map with the object (track up)."""
+    """P4 (adapted from test_one_bar_for_2d_and_3d): the Map's bar - camera Free / From above / On the
+    object on the chosen object, + − fit, Relation."""
     map_and_line(pg)
     geo = pg.locator(".plot").nth(1)
     geo.hover()                                       # review R3: the pointer on the Map - its whole bar shows
@@ -79,14 +77,11 @@ def test_one_bar(pg):
                 b.locator("select.geo-follow option").all_inner_texts()]
     two = bar()
     # the object picker shows with the camera on an object
-    assert two == [["Free", "On the object"], 4, []], two
+    assert two == [["Free", "From above", "On the object"], 4, []], two
     assert "on" in (geo.locator(".map-bar .g3-cam-free").get_attribute("class") or "")
     geo.locator(".map-bar .g3-cam-object").click()
     pg.wait_for_function("(() => { const p = window.__sv.state().ws.tabs[0].plots[1]; return !p.camera && p.followObject === 'o1'; })()")
     assert geo.locator(".map-bar select.geo-follow option").all_inner_texts() == ["Plane", "Chase"]
-    if geo.locator(".geo-up").count():                                              # drawn flat: the map can turn with it
-        geo.locator(".geo-up").click()
-        pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[1].mapUp === 'track'")
     geo.locator(".map-bar .g3-cam-free").click()
     pg.wait_for_function("(() => { const p = window.__sv.state().ws.tabs[0].plots[1]; return p.followObject === null && p.camera === 'free'; })()")
 
@@ -130,7 +125,7 @@ def test_live_html_report_with_the_3d_view(pg):
         assert fr.evaluate("window.__page.trail()") == 0
         fr.locator("#trailAll").check()
         assert fr.evaluate("window.__page.trail()") is None
-        # the same toolbar in the 3D page as in the 2D map's page, with the app's words
+        # the page's toolbar, with the app's words
         assert fr.locator("#cam button").all_inner_texts() == ["Free", "On the object"]   # the app's two cameras
         if gl:
             fr.locator('#cam [data-cam="free"]').click()

@@ -330,10 +330,15 @@ def object_form(pg, row=0):
     pg.wait_for_selector(".obj-dialog")
 
 
-def flat_maps(pg):
-    """P4: draw the Map flat (the light drawing - the fallback where 3D cannot draw, P8's *Always flat*). For the
-    tests of the flat map itself: their browser may have WebGL, where the Map is the 3D view."""
-    pg.evaluate("window.__sv.setState({ mapFlat: true })")
+# the names drawn on the 3D map now (objects, events, places, distances): the shown labels of every Cesium label collection
+MAP_LABELS = """(() => { if (!window.__svGlobe) return []; const { widget: w, Cesium: C } = window.__svGlobe, out = []; if (w.isDestroyed()) return out;
+  const walk = (ps) => { for (let i = 0; i < ps.length; i++) { const p = ps.get(i); if (p instanceof C.LabelCollection) for (let k = 0; k < p.length; k++) if (p.get(k).show) out.push(p.get(k).text); } };
+  walk(w.scene.primitives); return out; })()"""
+
+
+def map_drawn(pg, *names):
+    """The 3D map is on screen with these objects drawn (its software drawing here takes a few seconds)."""
+    pg.wait_for_function(f"{list(names)!r}.every((n) => {MAP_LABELS}.includes(n)) && !!document.querySelector('.globe3d-host canvas')", timeout=90000)
 
 
 # EX: the eleven examples off the welcome screen - in Help -> Examples, by their label there (the six cards: a flight
@@ -1487,34 +1492,12 @@ def test_xyz_plot_and_place_on_map(pg):
     dlg.locator("label:has-text('Origin') select").select_option("manual")    # no GPS in this file
     for k, v in zip(("Latitude", "Longitude", "Altitude"), ("32.1", "34.8", "10")):
         dlg.locator(f"input[aria-label='{k}']").fill(v)
-    dlg.locator("label:has-text('Show on') select").select_option("new-geo")
+    dlg.locator("label:has-text('Show on') select").select_option("new-3d")
     dlg.get_by_role("button", name="Place", exact=True).click()
     pg.wait_for_selector(".dialog[aria-label='Place on map']", state="detached")
-    pg.wait_for_function("""window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.mode === 'geo'
+    pg.wait_for_function("""window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.mode === '3d'
         && (p.objects || []).length === 1 && p.objects[0].lat.startsWith('derived/')))""")
     assert pg.locator(".obj-chip").count() == 1
-
-
-def test_globe_without_webgl_falls_back(pg):
-    """A computer without WebGL (Chrome / Edge 139+ no longer fall back to software): P4 - the Map is drawn
-    flat (the map with its tracks) and says so in one quiet line, instead of nothing."""
-    open_files(pg, "geo.csv")
-    p2 = pg.context.new_page()
-    p2.add_init_script("""(() => { const get = HTMLCanvasElement.prototype.getContext;
-        HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/i.test(k) ? null : get.call(this, k, ...a); }; })()""")
-    try:
-        p2.goto(pg.url); p2.wait_for_selector(".app")
-        p2.evaluate("fetch('/api/runs').then(r => r.json()).then(runs => window.__sv.setState({ runs }))")
-        p2.wait_for_function("window.__sv.state().runs.some(r => r.name.startsWith('geo'))")
-        rid = p2.evaluate("window.__sv.state().runs.find(r => r.name.startsWith('geo')).id")
-        p2.evaluate(f"""window.__sv.setState({{ ws: (() => {{ const ws = structuredClone(window.__sv.state().ws); const p = ws.tabs[0].plots[0];
-            p.mode = '3d'; p.objects = [{{ id: 'a', name: 'Test', kind: 'uav', color: '#ff3030', lat: '{rid}/Lat', lon: '{rid}/Lon' }}];
-            return ws; }})() }})""")
-        p2.wait_for_selector(".map-flat-note")
-        p2.wait_for_selector(".plot-canvas.geo canvas")
-        assert p2.locator(".globe3d").count() == 0
-    finally:
-        p2.close()
 
 
 def test_play_draw_mode_and_clear_everything(pg):
@@ -2065,17 +2048,15 @@ def test_arrow_keys_move_the_cursor_that_was_clicked_last(pg):
     assert S(pg, "s.cursor.t1") == 5
 
 
-def test_map_plot_draws_track_on_world_outline(pg):
+def test_a_latitude_and_a_longitude_are_a_track_on_the_map(pg):
+    """The type menu's Map of two signals: the 3D map, from above - the track drawn, nothing else asked for."""
     open_files(pg, "geo.csv")
     sig(pg, "Lat").click(); sig(pg, "Lon").click()
     pg.locator(".plot .mode-btn").first.click(); pg.locator(".menu.ctx button", has_text="Map").first.click()
-    pg.wait_for_selector(".plot .geo canvas")
+    map_drawn(pg, "Lat")
     assert S(pg, "s.ws.tabs[0].plots[0].xSignal.endsWith('/Lon')")          # Lon chosen as the X (longitude) signal
-    assert chips(pg) == ["Lat"]
-    # pixels were drawn (land outline / track), not an empty canvas
-    pg.wait_for_function("""(() => { const c = document.querySelector('.plot .geo canvas');
-        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0;
-        for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 1000 })()""")
+    assert chips(pg) == ["Lat"] and S(pg, "s.ws.tabs[0].plots[0].objects ?? null") is None      # the plot keeps its two signals
+    pg.wait_for_selector(".map-scale", timeout=60000)
     pg.keyboard.press("c")                                               # cursor marker needs cursor values
     pg.wait_for_function("Object.keys(window.__sv.state().cvals).length >= 2")
 
@@ -2096,7 +2077,7 @@ def test_map_lon_and_lat_are_both_selectable(pg):
     open_files(pg, "geo.csv")
     sig(pg, "Lat").click(); sig(pg, "Lon").click()
     pg.locator(".plot .mode-btn").first.click(); pg.locator(".menu.ctx button", has_text="Map").first.click()
-    pg.wait_for_selector(".plot .geo canvas")
+    pg.wait_for_selector(".plot .globe3d", timeout=60000)
     # swap them with the two pickers: longitude <- Lat, latitude <- Lon
     pg.locator(".plot .xpick [aria-label='Lon']").first.click()
     pg.get_by_role("option", name="Lat").first.click()

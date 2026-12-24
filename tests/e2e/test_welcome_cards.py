@@ -294,7 +294,7 @@ LAYOUT = """(() => { const s = window.__sv.state(), at = s.ws.tabs.find((t) => t
 # what each example of recordings opens on: its files, its tabs (the first on screen, with these plots), the title of
 # its written report, the number of its steps and the first one's button
 LAYOUTS = {
-    "ardupilot": (["copter_flight.bin"], ["Flight", "3D", "Attitude", "Health"], ["geo", "time", "time", "time"],
+    "ardupilot": (["copter_flight.bin"], ["Flight", "3D", "Attitude", "Health"], ["3d", "time", "time", "time"],
                   "# A flight log, start to finish", "1/3", "Play"),
     "bench": (["pump_run_08.parquet"], ["Requirements", "One cause", "Pump curve"], None, None, "1/3", "Open Checks"),
     "servoStep": (["servo_step.mat", "process_plant.h5"], ["Step response", "Drive current", "Process: set point", "Process: disturbance"],
@@ -319,8 +319,8 @@ LAYOUTS = {
                    ["The link's bytes", "Both ways in one signal", "Two more devices", "The next day"], ["time", "hist", "time", "hist"],
                    "# A serial link, from bytes to signals", "1/4", "Find the messages"),
     "gpsNmea": (["city_drive.nmea", "city_drive_uart.csv"], ["The drive", "Under the bridge", "Speed and course", "The serial port"],
-                ["geo", "time", "time", "time"], "# A GPS receiver under a bridge", "1/3", "Check the receiver"),
-    "canBus": (["vehicle.log"], ["The drive", "Wheels and brakes", "Powertrain", "Battery and temperatures"], ["geo", "time", "time", "time"],
+                ["3d", "time", "time", "time"], "# A GPS receiver under a bridge", "1/3", "Check the receiver"),
+    "canBus": (["vehicle.log"], ["The drive", "Wheels and brakes", "Powertrain", "Battery and temperatures"], ["3d", "time", "time", "time"],
                "# A vehicle's CAN bus, decoded with its DBC", "1/3", "Check the vehicle"),
     "reportDemo": (["mission_ref.csv", "mission_gust.csv"], ["Two runs", "Track", "Navigation in the gust", "Requirements"],
                    ["time", "time", "time"], "# Test mission: two runs, one report", "1/3", "Open the report"),
@@ -411,8 +411,8 @@ def test_the_flight_log_plays_then_checks_then_its_report(pg):
     _open_demo(pg, "ardupilot")
     fl = pg.evaluate("(() => { const s = window.__sv.state(); const t = s.ws.tabs.find((x) => x.id === s.ws.activeTab);"
                      " return [t.name, t.linkX, t.plots.map((p) => p.mode), t.plots[0].objects[0].trackColor]; })()")
-    assert fl == ["Flight", True, ["geo", "time", "time", "time"], "state"], fl
-    assert S(pg, "s.ws.tabs.map((t) => t.plots[0].mode)") == ["geo", "3d", "att", "time"]
+    assert fl == ["Flight", True, ["3d", "time", "time", "time"], "state"], fl
+    assert S(pg, "s.ws.tabs.map((t) => t.plots[0].mode)") == ["3d", "3d", "att", "time"]
     _next(pg, "Play")
     pg.wait_for_function("window.__sv.state().playing")
     pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next")

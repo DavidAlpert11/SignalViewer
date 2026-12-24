@@ -513,10 +513,10 @@ CAM = """(() => { const { widget: w, Cesium: C } = window.__svGlobe;
 
 
 def test_two_cameras(g3multi):
-    """Owner, 2026-11-16: the camera is Free or On the object - nothing else; the hint follows the mode."""
+    """Owner, 2026-11-16: the camera is Free or On the object (and From above, 2026-12-24); the hint follows the mode."""
     pg = g3multi
     seg = pg.locator(".globe3d-bar .g3-seg").first
-    assert seg.locator("button").all_inner_texts() == ["Free", "On the object"]
+    assert seg.locator("button").all_inner_texts() == ["Free", "From above", "On the object"]
     pg.locator(".globe3d-bar .g3-cam-object").click()
     assert pg.evaluate("[window.__sv.state().ws.tabs[0].plots[0].followObject, window.__sv.state().ws.tabs[0].plots[0].camera ?? null]") == ["A", None]
     pg.wait_for_function(f"(() => {{ const c = {CAM}; return c.a > 0.999; }})()", timeout=20000)   # A in the middle
@@ -669,7 +669,7 @@ def test_small_pane_camera_bar_is_one_compact_row(g3):
     # REV-S4 (a): the pane is under 480 px - the bar is its ⋯ button alone, every camera action inside it
     assert pg.locator(".map-bar.map-bar-tiny").count()
     pg.locator(".map-bar .map-more-btn").first.click()
-    for sel in (".g3-cam-free", ".g3-cam-object", ".geo-zoom-in", ".geo-zoom-out", ".geo-fit"):
+    for sel in (".g3-cam-free", ".g3-cam-above", ".g3-cam-object", ".geo-zoom-in", ".geo-zoom-out", ".geo-fit"):
         assert pg.locator(f".map-bar .map-more-pop {sel}").first.is_visible(), sel
     pg.locator(".map-bar .map-more-btn").first.click()
 

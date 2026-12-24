@@ -90,9 +90,9 @@ BREAK_RENDER = """() => { const w = window.__svGlobe.widget;     // a primitive 
   w.scene.requestRender(); }"""
 
 
-def test_a_failed_render_falls_back_to_light_then_flat(env, gl_browser):
+def test_a_failed_render_falls_back_to_light_then_the_picture(env, gl_browser):
     """Full mode fails -> the 3D view is made again in the light mode (the badge says so); the light mode fails ->
-    the map is drawn flat with its note. Cesium's error panel is never shown, the old view's context is lost."""
+    the still picture with its reason. Cesium's error panel is never shown, the old view's context is lost."""
     ctx, pg, errors = _page(env, gl_browser, True)
     _open_map(pg, "canBus")
     assert pg.evaluate("window.__svGlobe.widget.scene.globe.enableLighting")          # full mode
@@ -103,8 +103,8 @@ def test_a_failed_render_falls_back_to_light_then_flat(env, gl_browser):
     assert pg.locator(".cesium-widget-errorPanel").count() == 0
     assert pg.evaluate("window.__svProbe()")["widgets"] == 1
     pg.evaluate(BREAK_RENDER)
-    pg.wait_for_selector(".map-flat-note", timeout=30000)
-    pg.wait_for_selector(".plot-canvas.geo canvas")
+    pg.wait_for_selector(".map-still-why", timeout=30000)
+    pg.wait_for_function("document.querySelector('.map-still img')?.naturalWidth > 0", timeout=60000)
     assert pg.locator(".cesium-widget-errorPanel").count() == 0
     assert pg.evaluate("window.__svProbe()")["gl"] == 0                               # both 3D views' contexts given back
     assert not errors, errors
