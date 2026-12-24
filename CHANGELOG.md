@@ -24,7 +24,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **A card for each question:** what if an assumption turns out otherwise, what does a value you prefer cost, *What if…?* for any other column.
 - **Look closer around ★** plans a small round half way to what was run beside it.
 - **Choose one…** keeps your decision and its reason with the study, and says when a later round beats it, or when its round is not counted.
-- **Page for the boss:** what you chose and why, what would change it, one picture; HTML, PDF or Word. The study's part of the Report opens the same way. It is the same page on the screen, in every file and from the command line (`study-report`, `sweep --page`). *My conclusion* is kept with the study.
+- **Page for the boss:** what you chose and why, what would change it, one picture; HTML, PDF or Word. The study's part of the Report opens the same way. It is the same page on the screen, in every file and from the command line (`study-report`, `sweep --page`). *My conclusion* is kept with the study. The report says which rounds and tables it was computed on.
 - **Run it again with a recording,** one combination or several. Say once what makes your program record, pasted as in your line; the recording opens under the combination's name, with *Back to the study*.
 - **Export the best,** the best 10 or all that meet the limits, as CSV or Excel, each with its command and what it was computed on.
 - **Data says what separates the combinations that meet the limits**, with one plot and its table. Looking there does not change the answer.

@@ -252,7 +252,7 @@ export const he: typeof en = {
   tpBossAskBest: "איזה צירוף {names} הטוב ביותר לפי {goal}?",
   tpBossAskHold: "איזה צירוף {names} בתוך כל הגבולות?",
   tpBossLimits: "הדרישות: {list}.",
-  tpBossIn: "חייב לעמוד בכל הערכים של {names}.",
+  tpBossIn: "חייב לעמוד בכל הערכים של {names}.", tpBossAssumed: "בהנחה: {list}.",
   tpBossAnswer: "התשובה",
   tpBossTen: "{n} הראשונים",
   tpBossRan: "מצבים שרצו",

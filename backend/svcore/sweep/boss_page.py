@@ -303,10 +303,12 @@ def _change(t: Words, c: Dict[str, Any], k: int, goal: str) -> Tuple[List[str], 
                 then = "" if other is None else f" {t('bpThen', set=set_said(c['places'][other]['values']), v=number(v['places'][other]['goal']))}" \
                     f"{t('rvNothingBeside') if c['places'][other]['stands'] == 'single' else ''}."
                 out.append(t("bpIf", c=x["column"], v=own(v["value"]), goal=goal, then=number(here["goal"])) + then)
-    if d and d["said"]["code"] != "chosen_stands":
+    if d and d["said"]["code"] == "chosen_fails":           # (said once, beside the number)
+        out = [x for x in out if x != t.said(d["said"])]
+    elif d and d["said"]["code"] != "chosen_stands":
         out.insert(0, t.said(d["said"]))
     breaks = ch["state"] not in ("none", "unknown") if ch.get("state") else bool(out)
-    return out or ([t("bpNothingChanges")] if c.get("assumptions") else []), breaks
+    return out or ([t("bpNothingChanges")] if c.get("assumptions") and not (d and d["said"]["code"] == "chosen_fails") else []), breaks
 
 
 def _who(t: Words, c: Dict[str, Any], goal: str) -> Optional[Small]:
@@ -386,8 +388,12 @@ def _how(t: Words, p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, An
         if n != src:
             u = [own(v) for v in sorted({x for x in np.asarray(a["data"][n], dtype=object).tolist() if x is not None and x == x}, key=lambda v: (isinstance(v, str), v))]
             text.append(ltr(f"{n}: " + (f"{u[0]} … {u[-1]} ({len(u)})" if len(u) > 8 else ", ".join(u))))
-    if p.holds and not part:
-        text.append(t("tpBossIn", names=iso(", ".join(p.holds))))
+    assumed = [x for x in (c.get("judged_on") or {}).get("assumed") or [] if x["value"] is not None]
+    every = [h for h in p.holds if h not in {x["column"] for x in assumed}]
+    if every and not part:
+        text.append(t("tpBossIn", names=iso(", ".join(every))))
+    if assumed:
+        text.append(t("tpBossAssumed", list=", ".join(ltr(f"{x['column']} {own(x['value'])}") for x in assumed)))
     if limits:
         text.append(t("tpBossLimits", list=limits))
     first = None
@@ -457,13 +463,18 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     number_ = None
     if value is not None and goal and (d or not part):
         what = f"{iso(label)}. {t.said(its['measured']['said'])}" if its and its["measured"]["said"] else _judged_on(t, c, label)
-        number_ = (number(value), what, t("bpAllowed", list=", ".join(_limit(t, x, goal) for x in conds)) if conds else "", its["holds"] if its else None)
+        allowed = t("bpAllowed", list=", ".join(_limit(t, x, goal) for x in conds)) if conds else ""
+        fails = t.said(d["said"]) if d and now and d["said"]["code"] == "chosen_fails" else ""
+        number_ = (number(value), what, " ".join(x for x in (allowed, fails) if x), its["holds"] if its else None)
     lim = [(t.parts([x]), True) for x in (head or {}).get("notes") or []]
     if d and now is None and heads:                                      # J13: it is not among those counted now - said first, with what it was
         lim.insert(0, (heads[0], True))
     if d and len(heads) > 1:
         lim.append((heads[1], now is not None and d["said"]["code"] != "chosen_stands"))
-    lim += [(t.said(x["said"]), x["near"]) for x in (its or {}).get("limits") or [] if x["said"] and (x["near"] or x["column"] != goal)]
+    # (nothing chosen: the head's lines, printed above, told the limits of the one they are of)
+    told = {y["args"].get("goal", y["args"].get("column")) for x in [{"parts": [head["title"]], "set": head.get("title_set")}, *head["lines"]] for y in x["parts"]
+            if x.get("set") in (None, (its or {}).get("set")) and "then" in y["args"]} if head and not d else set()
+    lim += [(t.said(x["said"]), x["near"]) for x in (its or {}).get("limits") or [] if x["said"] and x["column"] not in told and (x["near"] or x["column"] != goal)]
     lim += [(x, True) for x in _left_out(t, p, a, q, src, now["set"] if d and now and now.get("is") != 1 else None)]
     back = "" if "sent" not in on else t("bpBack", n=t.n(on["sent"])) if on["back"] == on["sent"] else t("bpBackSome", n=t.n(on["back"]), of=t.n(on["sent"]))
     apart = bool(d) and (now or {}).get("is") != 1
@@ -482,7 +493,9 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     near = d.get("next") if d is not None and apart else next((x for x in c.get("next") or [] if x["how"] == "around"), None)
     if near and not near.get("error") and near["runs"]:
         nxt.append(t("bpNextCloser", n=t.n(near["runs"]), mark="✓" if apart else "○" if open_star(c) else "★"))
-    sections = [(t("bpTrust"), trust, False), (t("bpMind"), [t.said(x) for x in c.get("facts") or [] if x["code"].startswith("unequal")], False), (t("bpChange"), change, breaks), (t("bpNext"), nxt, False)]
+    # a promise only of what is solid and meets the limits; else the same lines are what is known
+    sure = its is not None and its.get("stands") == "solid" and its.get("holds") is not False
+    sections = [(t("bpTrust" if sure else "bpKnown"), trust, False), (t("bpMind"), [t.said(x) for x in c.get("facts") or [] if x["code"].startswith("unequal")], False), (t("bpChange"), change, breaks), (t("bpNext"), nxt, False)]
     cards = [(x, [z for z in y if z], w) for x, y, w in sections]
     left = [*longer, *(z for _, y, _ in cards for z in y[LINES:])]
     shown = None if part else picture(a, q, c, t, _judge(t, c), label)

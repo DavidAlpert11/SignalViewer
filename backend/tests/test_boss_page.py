@@ -245,3 +245,62 @@ def test_a_column_of_the_apps_own_is_never_an_input_left_out(made):
     text = re.sub("[\u2066-\u2069]", "", boss_page.page(p, a, q, conclusion(p, a, q), boss_file.words("en"), title="t").markdown())
     assert re.findall(r"(\w+) was not taken into account", text) == ["wind"]
     assert [x["column"] for x in left_out(table, q["roles"], {x["name"]: x["role"] for x in describe(table)}, p, a["data"])] == ["wind"]
+
+
+def _ranked(made, change):
+    """The study changed and saved; its page's text, its ranking."""
+    from svcore import sweeps_common
+    d = json.loads(open(made, encoding="utf-8").read())
+    change(d)
+    with open(made, "w", encoding="utf-8") as fh:
+        json.dump(d, fh)
+    s = S.load(made)
+    table, q = question_of_table(s)
+    p = prepare(table, q)
+    a = answer(p, q)
+    g = boss_page.page(p, a, q, conclusion(p, a, q, s, s.tables[0]), boss_file.words("en"), study=s, table=s.tables[0], title="t", how=True)
+    return re.sub("[\u2066-\u2069]", "", g.markdown()).replace("\u00a0", " "), a, sweeps_common.rank(s)
+
+
+def test_the_chosen_one_that_fails_is_said_once_beside_the_number(made):
+    """Truth 4, 3: it stood twice under *What would change it*, and nowhere else."""
+    text, _, _ = _ranked(made, lambda d: d["tables"][0].update(constraints=["miss <= 15"]))
+    assert text.count("does not meet the limit now") == 1
+    assert text.index("does not meet the limit now") < text.index("What is known of it") and "Allowed: at most 15. The chosen one does not" in text
+
+
+def test_with_nothing_chosen_a_limit_is_told_once(made):
+    """Truth 4, 6: "time 21.5 of at most 24" in the head, and "time is 21.5, at most 24." again under the number."""
+    path = os.path.join(os.path.dirname(made), "next", "collected_T1.csv")
+    df = pd.read_csv(path)
+    df.assign(time=21.5).to_csv(path, index=False)
+
+    def change(d):
+        d.pop("chosen")
+        d["tables"][0]["constraints"].append("time <= 24")
+        d["tables"][0]["roles"]["time"] = "output"
+    text, _, _ = _ranked(made, change)
+    head, rest = text.split("**13** ")
+    assert "time 21.5 of at most 24" in head and "21.5" not in rest.split("**What is known of it")[0], text[:900]
+
+
+def test_the_rows_left_out_are_counted_one_way(made):
+    """Truth 4, 4: rows run again and rows of another payload: the command line split them 6 and 16, the page 2 and 20."""
+    path = os.path.join(os.path.dirname(made), "next", "collected_T1.csv")
+    df = pd.read_csv(path)
+    old = df[(df["azimuth"] == 60) & (df["distance"] == 1750)]
+    pd.concat([old.assign(run_id="old" + old["run_id"].astype(str), round=0), df]).to_csv(path, index=False)
+
+    def change(d):
+        d["history"].insert(0, {"round": 0, "proposals": [{"table": "T1", "run_id": f"old{i}", "state": "done", "values": v} for i, v in
+                                                         zip(old["run_id"], old[["azimuth", "distance", "gain", "wind", "payload"]].to_dict("records"))]})
+        d["tables"][0]["drop"] = {"payload": [80, 120]}
+    _, a, r = _ranked(made, change)
+    cuts = [{x["code"]: x["n"] for x in on["computed_on"]["cut"]} for on in (a, r)]
+    assert cuts[0] == cuts[1] and len(cuts[0]) == 2, cuts
+
+
+def test_how_it_was_done_tells_an_assumption_from_what_must_hold(made):
+    """The truth signer: "Must hold at every wind, payload" of a payload that is assumed."""
+    text, _, _ = _ranked(made, lambda d: None)
+    assert "Must hold at every wind." in text and "Assumed: payload 100." in text

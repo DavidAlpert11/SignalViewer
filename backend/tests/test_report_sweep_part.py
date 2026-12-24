@@ -235,3 +235,30 @@ def test_the_choices_of_tables_measured_in_some_scenarios_only(monkeypatch):
 def test_my_conclusion_is_in_the_part_above_how_it_was_done():
     out, _ = _expand({"table": {**_table_payload(), "mine": "Fly it at 60."}})
     assert "**My conclusion:** Fly it at 60." in out and out.index("Fly it at 60.") < out.index("How it was done")
+
+
+def test_the_part_says_what_it_was_computed_on_and_which_round_is_not_counted(tmp_path):
+    """Truth 4, 2 and 5: round 1, not counted, stood in the report with its runs and no word, and nothing said what the answer was
+    computed on; a run that came back with no value for the goal "failed a limit"."""
+    import json
+    d = tmp_path / "next"
+    d.mkdir()
+    rows = [(1, "a", 1, 9), (1, "b", 2, 8), (2, "c", 1, 7), (2, "e", 2, ""), (2, "f", 3, 5)]
+    (d / "collected_T1.csv").write_text("round,run_id,state,az,miss\n" + "".join(f"{r},{i},done,{az},{m}\n" for r, i, az, m in rows))
+    doc = {"version": 1, "name": "tune", "shared": [{"name": "az"}], "launcher": {"submit": ["Program", "{{az}}"]}, "not_counted": [1],
+           "tables": [{"id": "T1", "paths": ["next/collected_T1.csv"], "roles": {"miss": "output"}, "objective": {"expr": "miss", "sense": "min"}, "constraints": ["miss <= 30"]}],
+           "search": {"params": {"az": {"text": "1, 2, 3"}}},
+           "history": [{"round": k, "proposals": [{"table": "T1", "run_id": i, "state": "done", "values": {"az": az}} for r, i, az, _ in rows if r == k]} for k in (1, 2)]}
+    path = tmp_path / "s.svstudy.json"
+    path.write_text(json.dumps(doc))
+    out, _ = _expand({"study": {"study_path": str(path), "labels": {}}})
+    assert "Computed on round 2. 3 of 3 runs came back. Round 1 is not counted." in out
+    assert out.index("Computed on round 2") < out.index("| # |") and "| 1 (not counted) |" in out and "| 2 |" in out
+    assert "no value for miss" not in out and "fail a limit" not in out
+    he, _ = _expand({"study": {"study_path": str(path), "labels": {}}}, lang="he")
+    assert "החישוב על סבב 2." in he and "| 1 (לא נספר) |" in he
+    from svcore import study as S
+    from svcore import sweeps_common
+    s = S.load(str(path))
+    html = sweeps_common.report_html(s, sweeps_common.rank(s), {})
+    assert "1 (not counted)" in html and "not known" in html

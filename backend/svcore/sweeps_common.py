@@ -383,12 +383,12 @@ def _count(td: TableData) -> None:
         seed = td.mc[0] if td.mc else None
         sets = [*td.shared, *td.local]
         td.rows = counted.counted_rows(td.df, sets, td.scenarios, seed, c)
-        if td.trail is not None:
-            counted.newest(td.trail, td.rows.df)
-            left = np.zeros(len(td.rows.df), bool)
+        if td.trail is not None:                             # in the order Results read them (evaluate.prepare): the same counts everywhere
+            left = np.zeros(len(td.df), bool)
             for x, vals in td.spec.drop.items():             # (scenario values the study leaves out)
-                left |= td.rows.df[x].isin(vals).to_numpy() if x in td.rows.df.columns else False
-            td.trail.out("values", td.rows.df.loc[~left])
+                left |= td.df[x].isin(vals).to_numpy() if x in td.df.columns else False
+            td.trail.out("values", td.df.loc[~left])
+            counted.newest(td.trail, td.rows.df)
         lost = td.rows.none != ""
         td.gone = [x for x in c.sent if x in td.df.columns and x not in sets and x not in td.scenarios and x not in td.mc]
         td.none = td.rows.df.loc[lost].assign(__state=td.rows.none[lost]).reset_index(drop=True)
@@ -1089,8 +1089,10 @@ def report_html(s: studies.Study, result: Optional[Dict[str, Any]], labels: Dict
     page's words in the user's language, sent by the UI (a missing one falls back to its key)."""
     import html as _h
 
+    more = {"notKnown": "לא ידוע", "notCounted": "לא נספר"} if lang == "he" else {"notKnown": "not known", "notCounted": "not counted"}
+
     def L(k: str, **kw: Any) -> str:
-        text = labels.get(k, k)
+        text = labels.get(k, more.get(k, k))
         for a, b in kw.items():
             text = text.replace("{" + a + "}", str(b))
         return _h.escape(text)
@@ -1148,7 +1150,7 @@ def report_html(s: studies.Study, result: Optional[Dict[str, Any]], labels: Dict
         for r in result["rows"][:top]:
             cells = "".join(f"<td>{e(r['values'].get(k))}</td>" for k in result["shared"])
             for p in r["tables"]:
-                v = e(p["score"]) if p["status"] == "pass" else L("notRun") if p["status"] == "not_run" else L("fails")
+                v = e(p["score"]) if p["status"] == "pass" else L("notRun") if p["status"] == "not_run" else L("notKnown") if (p.get("failed") or {}).get("code") == "no_value" else L("fails")
                 cells += f"<td class='{e(p['status'])}'>{v}</td>"
             out.append(f"<tr><td>{e(r['rank'] or '')}</td>{cells}</tr>")
         out.append("</table>")
@@ -1160,9 +1162,10 @@ def report_html(s: studies.Study, result: Optional[Dict[str, Any]], labels: Dict
         out.append(f"<p class='muted'>{L('noRounds')}</p>")
     else:
         out.append(f"<table><tr><th>{L('round')}</th><th>{L('date')}</th><th>{L('runs')}</th><th>{L('done')}</th></tr>")
+        off = studies.round_choice(s, "not_counted")
         for rd in s.history:
             done = sum(1 for p in rd.proposals if p.state == "done")
-            out.append(f"<tr><td>{rd.round}</td><td>{e(rd.date)}</td><td>{len(rd.proposals)}</td><td>{done}</td></tr>")
+            out.append(f"<tr><td>{rd.round}{' (' + L('notCounted') + ')' if rd.round in off else ''}</td><td>{e(rd.date)}</td><td>{len(rd.proposals)}</td><td>{done}</td></tr>")
         out.append("</table>")
     out.append("</body></html>")
     return "\n".join(out)

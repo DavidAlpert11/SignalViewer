@@ -47,11 +47,11 @@ def sweep(p: Part, data: Optional[Dict[str, Any]], o: Dict, arg: str = "") -> No
     c: Optional[Dict[str, Any]] = None
     if tbl:
         from app.report_words import WORDS
-        from app.reportparts_sweep_lead import conclusion_of, lead, own_words, picture_of
+        from app.reportparts_sweep_lead import conclusion_of, lead, picture_of
         c = conclusion_of(tbl)
         if c:
-            lead(p, c, None if o.get("table") else tbl.get("picture") or picture_of(tbl, c, p.lang), short=bool(o.get("table")))
-            own_words(p, str(tbl.get("mine") or ""))
+            lead(p, c, None if o.get("table") else tbl.get("picture") or picture_of(tbl, c, p.lang), short=bool(o.get("table")),
+                 mine=str(tbl.get("mine") or ""), on=c["computed_on"])
             if not o.get("table"):
                 p.say("%s %s" % (under, (WORDS.get(p.lang) or WORDS["en"])["bpHow"]))
                 study = under = under + "#"
@@ -87,7 +87,7 @@ def _auto(p: Part, data: Dict[str, Any], o: Dict) -> None:
         from app.reportparts_sweep_lead import conclusion_of, lead
         c = conclusion_of(tbl)
         if c:
-            lead(p, c, None, short=True)
+            lead(p, c, None, short=True, on=c["computed_on"])
             o = {**o, "headed": True}
     src = os.path.basename(str(data["file"])) if data.get("file") else str(tbl.get("subtitle") or tbl.get("title") or "")
     auto(p, df, roles_of(df, q), not q.get("roles"), o, src)
@@ -460,6 +460,7 @@ def _table_df(tid: str):
 def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) -> None:
     """The study file's answer, as its report told it (sweeps_common.report_html's sections, in Markdown)."""
     from app.routes.sweeps_common import StudyReq, study_of
+    from svcore import study as studies
     from svcore import sweeps_common
     S_ = p.S
     L: Dict[str, str] = req.get("labels") or {}
@@ -524,7 +525,7 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
         if L.get("#hl"):
             p.hl("fail", 1.0, lab("noAnswer"))
     else:
-        from app.reportparts_sweep_lead import lead, own_words
+        from app.reportparts_sweep_lead import lead
         from svcore.sweep.boss_page import my_conclusion
         from svcore.sweep.from_study import conclusion_of_study
         c = result["counts"]
@@ -533,8 +534,7 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
         except (sweeps_common.StudyError, OSError, ValueError):
             top_ = None
         if top_ and not headed:                               # the same head as every screen's; under it only numbers
-            lead(p, top_, None, short=True)
-            own_words(p, my_conclusion(s))
+            lead(p, top_, None, short=True, mine=my_conclusion(s), on=result.get("computed_on"))
         said = "" if not c["feasible"] else S_["sv_study_holds1"].format(n=c["feasible"], of=c["values"]) if one is not None else lab("holds", n=c["feasible"], of=c["values"])
         cmp = (result.get("monteCarlo") or {}).get("compare")
         if cmp:                                               # MC: the best against the runner-up, paired on the seeds
@@ -545,7 +545,7 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
         if top_:
             _summary(p, L, top_["head"])
         def unknown(r: Dict[str, Any], tb: Dict[str, Any]) -> bool:       # a run gave no result, or was not sent: it fails nothing yet
-            return bool(r["incomplete"]) or tb["status"] == "fail" and (tb.get("failed") or {}).get("constraint") in ("failed", "not_run", "not run")
+            return bool(r["incomplete"]) or tb["status"] == "fail" and ((tb.get("failed") or {}).get("constraint") in ("failed", "not_run", "not run") or (tb.get("failed") or {}).get("code") == "no_value")
         # a table's column says what its number is: the goal, or the weighted score (1 = best)
         def what(tb: Dict[str, Any]) -> str:
             spec = next((x for x in s.tables if x.id == tb["id"]), None)
@@ -578,6 +578,7 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
         if not s.history:
             p.say("%s %s\n\n*%s*" % (h, lab("rounds"), lab("noRounds")))
         else:
-            rr = [[str(rd.round), e(rd.date), str(len(rd.proposals)), str(sum(1 for x in rd.proposals if x.state == "done")),
+            off = studies.round_choice(s, "not_counted")
+            rr = [["%d (%s)" % (rd.round, S_["sv_not_counted"]) if rd.round in off else str(rd.round), e(rd.date), str(len(rd.proposals)), str(sum(1 for x in rd.proposals if x.state == "done")),
                    str(sum(1 for x in rd.proposals if x.state == "failed") or "")] for rd in s.history]
             p.say("%s %s\n\n%s" % (h, lab("rounds"), table([lab("round"), lab("date"), lab("runs"), lab("done"), S_["sv_study_failed"]], rr)))
