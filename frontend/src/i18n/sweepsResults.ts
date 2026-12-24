@@ -82,7 +82,7 @@ export const en = {
   rvAtAll: "all", rvRunsCol: "runs", rvKeyIn: "within the limits", rvKeyOut: "not", rvExTopEach: "The best {n} of each {h}", rvCheckedRows: "Checked: {list}.",
   rvLead: "Lowest {v}, sensitive. Solid {solid}", rvLeadMax: "Highest {v}, sensitive. Solid {solid}", rvLeadCosts: "{cost} more",
   rvCopyOf: "Copy the command of {mark} {set}", bpNoSteps: "Not known: nothing right beside it was run.",
-  rvRunLeft: "Run the {n} left ({cost})", rvRunLeftSome: "Run {n} more, spread over the {rest} left ({cost})", rvLeftRuns: "{n} runs",
+  rvLeftAll: "Run the {n} left ({cost})", rvRunLeftSome: "Run {n} more, spread over the {rest} left ({cost})", rvLeftRuns: "{n} runs",
   rvNotTaken: "Not taken: {list}.",
   rvItsBest: "Its best is at {set}.",
   rvPartWhere: "{n} combinations did not run in every scenario: judged where they were measured.", rvPartWhere1: "1 combination did not run in every scenario: judged where it was measured.",

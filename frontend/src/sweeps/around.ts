@@ -36,5 +36,5 @@ export function aroundSaid(t: TFn, a: Around | null | undefined): string {
 /** "Run the 184 left (1,104 runs, about 2 min)" - or, too many for once, the next spread of them. */
 export function leftWords(t: TFn, lang: "en" | "he", x: RunLeft): string {
   const n = (v: number) => fmtInt(v, lang), cost = [t("rvLeftRuns", { n: n(x.runs) }), x.seconds !== null ? howLong(t, x.seconds) : ""].filter(Boolean).join(", ");
-  return x.all ? t("rvRunLeft", { n: n(x.sets), cost }) : t("rvRunLeftSome", { n: n(x.sets), rest: n(x.rest.sets), cost });
+  return x.all ? t("rvLeftAll", { n: n(x.sets), cost }) : t("rvRunLeftSome", { n: n(x.sets), rest: n(x.rest.sets), cost });
 }

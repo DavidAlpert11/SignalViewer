@@ -69,7 +69,7 @@ export const he: typeof en = {
   rvAtAll: "הכול", rvRunsCol: "ריצות", rvKeyIn: "בתוך הגבולות", rvKeyOut: "לא", rvExTopEach: "{n} הטובים ביותר לכל {h}", rvCheckedRows: "נבדק: {list}.",
   rvLead: "הכי נמוך {v}, רגיש. יציב {solid}", rvLeadMax: "הכי גבוה {v}, רגיש. יציב {solid}", rvLeadCosts: "עולה עוד {cost}",
   rvCopyOf: "להעתיק את הפקודה של {mark} {set}", bpNoSteps: "לא ידוע: לא הורץ שום דבר ממש לידו.",
-  rvRunLeft: "להריץ את {n} שנשארו ({cost})", rvRunLeftSome: "להריץ עוד {n}, פרוסים על פני {rest} שנשארו ({cost})", rvLeftRuns: "{n} ריצות",
+  rvLeftAll: "להריץ את {n} שנשארו ({cost})", rvRunLeftSome: "להריץ עוד {n}, פרוסים על פני {rest} שנשארו ({cost})", rvLeftRuns: "{n} ריצות",
   rvNotTaken: "לא נבחר: {list}.",
   rvItsBest: "הטוב ביותר שלה ב-{set}.",
   rvPartWhere: "{n} צירופים לא רצו בכל המצבים: הם נשפטים במקום שבו נמדדו.", rvPartWhere1: "צירוף אחד לא רץ בכל המצבים: הוא נשפט במקום שבו נמדד.",
