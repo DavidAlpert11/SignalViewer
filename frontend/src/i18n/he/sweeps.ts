@@ -571,7 +571,6 @@ export const swHe: typeof swEn = {
   swColourNone: "צבע אחד",
   swCombosEach: "כל צירוף צריך לעמוד ב-{n} מצבים.",
   swCompleteCol: "רץ בכל המצבים",
-  swJudgedCol: "יש תוצאות לשפוט לפיהן",
   swAgg_mean: "ממוצע", swAgg_min: "הקטן ביותר", swAgg_max: "הגדול ביותר", swAgg_median: "חציון", swAgg_p10: "אחוזון 10", swAgg_p90: "אחוזון 90", swAgg_spread: "הגדול פחות הקטן",
   swCondColumn: "עמודה",
   swCondOp: "השוואה",

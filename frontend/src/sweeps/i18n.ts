@@ -572,7 +572,6 @@ export const swEn = {
   swColourNone: "One colour",
   swCombosEach: "Each combination must hold in {n} scenarios.",
   swCompleteCol: "ran every scenario",
-  swJudgedCol: "has the results to be judged",
   swAgg_mean: "mean", swAgg_min: "smallest", swAgg_max: "largest", swAgg_median: "median", swAgg_p10: "10th percentile", swAgg_p90: "90th percentile", swAgg_spread: "largest - smallest",
   swCondColumn: "Column",
   swCondOp: "Comparison",
