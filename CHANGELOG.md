@@ -43,6 +43,7 @@
 
 ### Fixed
 
+- **Sweeps: a column keeps its file, values and limits when what it is changes.** Changing an input from *must hold in all* to an assumption dropped the file its value is written in, and the command sent the bare name.
 - **Sweeps: after choosing, Results speak of the chosen combination by its own numbers**, what would change the decision included; "holds" means the same on every screen: where it was measured. One small table shows who holds at which value of an assumption, or how each ready table does at each scenario; tables with different numbers of combinations are said.
 - **Sweeps: *Look closer around ★* runs only around the best** (when every typed value beside it had run, it went on to others in silence): each input half way to what was run beside it, also at values you did not type; untick an input that cannot take them. *Near the best* says which combinations it goes around, and goes on around a value you agreed to in *Look closer*.
 - A Python script run by the app keeps the reason given to `sys.exit("…")`, and `sys.exit()` counts as success.
