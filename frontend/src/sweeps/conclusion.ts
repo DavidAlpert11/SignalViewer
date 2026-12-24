@@ -74,13 +74,17 @@ export function said(t: TFn, c: Concluded | null | undefined): string {
     if (k === "goal" && v === "#score") return t("cc_score");
     if (k === "judge") return t(`cc_judge_${v}` as TKey);
     if (k === "n" && (v === "*" || v === "chosen")) return v === "*" ? "★" : "✓";
+    if (k === "n" && v === "it") return t("cc_it");
+    if (k === "how" && `cc_how_${v}` in dictionaries.en) return t(`cc_how_${v}` as TKey);
+    if (k === "reasons" && Array.isArray(v)) return (v as Concluded[]).map((x) => said(t, x)).join("; ");
     if (k === "among" && Array.isArray(v)) return amongSaid(t, v as (string | number)[]);
-    if (Array.isArray(v)) return iso(v.map((x) => (typeof x === "string" ? x : "input" in x ? `${x.input} = ${val(x.value)}` : `${stemOf(x.table)} ${x.n}`)).join(", "));
+    if (Array.isArray(v)) return iso(v.map((x) => (typeof x === "string" ? x : "code" in x ? said(t, x) : "input" in x ? `${x.input} = ${val(x.value)}` : `${stemOf(x.table)} ${x.n}`)).join(", "));
     if (k === "table") return iso(stemOf(String(v)));
     if (k === "list") return iso(String(v).replace(/\.(csv|tsv|txt|xlsx?|parquet|mat|json|h5)(?= |,|$)/gi, ""));
     return typeof v === "number" ? val(v) : iso(String(v));
   };
-  return t(key as TKey, Object.fromEntries(Object.entries(c.args).map(([k, v]) => [k, word(k, v)])));
+  const text = t(key as TKey, Object.fromEntries(Object.entries(c.args).map(([k, v]) => [k, word(k, v)])));
+  return c.args.n === "it" ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
 /** How a goal's value was judged, in a few words: "at worst" - "" where a combination is one run. */

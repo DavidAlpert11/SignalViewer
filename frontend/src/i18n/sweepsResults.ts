@@ -84,6 +84,7 @@ export const en = {
   rvCopyOf: "Copy the command of {mark} {set}", bpNoSteps: "Not known: nothing right beside it was run.",
   rvRunLeft: "Run the {n} left ({cost})", rvRunLeftSome: "Run {n} more, spread over the {rest} left ({cost})", rvLeftRuns: "{n} runs",
   rvNotTaken: "Not taken: {list}.",
+  rvItsBest: "Its best is at {set}.",
   rvTickIt: "Tick it", rvUntickIt: "Untick it", rvExportThem: "Export them…", rvTicked1: "1 ticked", rvTriedMore: ", and {n} beside them", rvChosenMark: "chosen", rvBestIs: "The best is {set}: {v}.", rvChooseIt: "Choose this", rvChooseTicked: "ticked", rvAlongWhich: "along", rvAlongTip: "The input the picture goes along",
   rvWho_chosen: "Chosen", rvWho_best: "The best", rvWho_solid: "The solid one", rvWho_third: "The third", rvWho_second: "The second", rvAssumedAt: "assumed", rvByTable: "Each table at each {h}", rvByTableBest: "best {v}", rvByTableOf: "{k} of {n} ({p} %)", rvByTableAll: "{n} combinations",
   bpMind: "Worth knowing", bpHowAsk: "With how it was done", bpNoChange: "Nothing that was tried changes the decision.",

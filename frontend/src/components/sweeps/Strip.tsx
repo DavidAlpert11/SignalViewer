@@ -2,6 +2,7 @@
    of a study that runs, or per ready table: the whole chip is one tick. From 7 rounds a field (StripField). Under them the
    sentence, every cut of the calculation in it (with a x where it can be taken back), what is not as it should be, and
    *Details*. Looking at what is not counted is the plot's (PlotShow.tsx). The server says it all (/api/sweep/strip). */
+import { setSaid } from "../../sweeps/conclusion";
 import { useEffect, useState } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { pickPaths, useApp } from "../../store";
@@ -173,9 +174,10 @@ function Beside({ c }: { c: Chip }) {
   return (
     <div className="tp-beside" data-table={c.table}>
       {b && (b.best || c.best) ? t(b.of > b.scenarios ? "tpBeside" : "tpBesideAll", { name, a: bestNumber(c.best), b: bestNumber(b.best), n: b.scenarios, of: b.of }) : t("tpBesideNone", { name })}
+      {!!c.best && Object.keys(c.best.values).length > 0 && <> <span className="hint">{t("rvItsBest", { set: setSaid(c.best.values) })}</span></>}
       {!!c.not_checked?.length && <> <span className="hint">{t("tpNotChecked", { list: iso(c.not_checked.join(", ")) })}</span></>}
       {b?.each && <table className="sw-table"><thead><tr><th>{t("tpBesideAt")}</th><th><bdi>{chipName(t, c)}</bdi></th><th>{t("tpBesideStudy")}</th></tr></thead>
-        <tbody>{b.each.map((x) => <tr key={JSON.stringify(x.at)}><td><bdi dir="ltr">{setText(x.at)}</bdi></td><td className="num">{bestNumber(x.best)}</td><td className="num">{bestNumber(x.study)}</td></tr>)}</tbody></table>}
+        <tbody>{b.each.map((x) => <tr key={JSON.stringify(x.at)}><td><bdi dir="ltr">{setText(x.at)}</bdi></td><td className="num" title={x.best ? setText(x.best.values) : undefined}>{bestNumber(x.best)}</td><td className="num">{bestNumber(x.study)}</td></tr>)}</tbody></table>}
     </div>
   );
 }

@@ -424,7 +424,7 @@ export interface Answer {
   leftOut?: LeftOut[];
 }
 /** One sentence of the server's: its words are i18n/sweepsConclude.ts cc_<code>; `goal` "#score": cc_score. */
-export interface Concluded { code: string; args: Record<string, string | number | string[] | { input: string; side: string; value: number }[] | { table: string; n: number }[]>; text: string }
+export interface Concluded { code: string; args: Record<string, string | number | string[] | { input: string; side: string; value: number }[] | { table: string; n: number }[] | Concluded[]>; text: string }
 /** What was found one step away from a combination (`all`: the steps there are; `run`: those that were run). */
 export interface Beside { how: "steps" | "nearest" | "none"; hold: number; run: number; all: number; worst: number | null }
 export type Stands = "solid" | "edge" | "single" | "unknown" | "nearest";
