@@ -40,6 +40,7 @@ interface SweepSource {
   data: (lang: Lang, name?: string) => Record<string, unknown> | null; name: () => string; made: (path: string) => void;
   /** what the heading over it says now: the tables that are counted */ title: (name?: string) => string;
   has: (name: string) => boolean; names: () => string[]; ready: () => Promise<void>;
+  /** the user wrote a conclusion beside the page for the boss: the part says it */ concluded: () => boolean;
 }
 let sweepSource: SweepSource | null = null;
 export const registerSweepSource = (s: SweepSource | null) => { sweepSource = s; };
@@ -357,6 +358,10 @@ function codeRanges(text: string): [number, number][] {
   return out;
 }
 
+/** The heading with nothing under it but "Write the conclusion here.", taken out: the conclusion was written elsewhere (K6). */
+export const withoutEmptySummary = (text: string): string => (["en", "he"] as const).reduce((x, l) =>
+  x.replace(new RegExp(`(^|\\n)#{1,6} [^\\n]*\\n+${translate(l, "rdSummaryHint").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[ \\t]*(?=\\n|$)`, "g"), "$1"), text);
+
 /** R48-C2: the ready reports' prompts, in both languages (a report may change language after it was made). */
 const PROMPT_KEYS = ["rdSummaryHint", "rpIntro", "rpIntroFull", "rpIntroSweeps", "rpIntroCombined"] as const;
 const reportPrompts = (): string[] => (["en", "he"] as const).flatMap((l) => PROMPT_KEYS.map((k) => translate(l, k)));
@@ -370,10 +375,12 @@ export async function prepareDoc(ws: Workspace, text: string, lang: Lang, previe
   const vars: string[] = [];
   // RE4: Markdown comments (<!-- -->, Ctrl+/ in the editor) are left out before anything is read - their references too
   if (!isLatexDoc(text)) { const c0 = codeRanges(text); text = stripMdComments(text, (i) => c0.some(([a, b]) => i >= a && i < b)); }
+  await sweepsForReport(text);
+  // the study has a conclusion of its own, which its part says: nobody is asked to write one (K6)
+  if (/\[\[\s*sweep\b/i.test(text) && sweepSource?.concluded()) text = withoutEmptySummary(text);
   { const c1 = codeRanges(text); text = dropPrompts(text, reportPrompts(), (i) => c1.some(([a, b]) => i >= a && i < b), preview && !isLatexDoc(text)); }
   const code = codeRanges(text);
   const inCode = (i: number) => code.some(([a, b]) => i >= a && i < b);
-  await sweepsForReport(text);
   const specials: { k: number; name: string; opts: string[] }[] = [];
   const st = useApp.getState();
   // [[ a reference ]]: a single ] inside is part of it (1.50: a signal's name - [[runs max VIBE[0].Clip]])

@@ -1,0 +1,13 @@
+/* K6: a report whose study has a conclusion of the user's does not ask for one at its end. */
+import { expect, it } from "vitest";
+import { translate } from "./i18n";
+import { withoutEmptySummary } from "./reportDoc";
+
+it("takes out the summary nobody wrote, in both languages, and leaves the one somebody wrote", () => {
+  for (const l of ["en", "he"] as const) {
+    const empty = `# T\n\n[[sweep a]]\n\n## ${translate(l, "summary")}\n\n${translate(l, "rdSummaryHint")}\n`;
+    expect(withoutEmptySummary(empty).trim()).toBe("# T\n\n[[sweep a]]");
+    const mine = `# T\n\n## ${translate(l, "summary")}\n\nTake design_B.\n`;
+    expect(withoutEmptySummary(mine)).toBe(mine);
+  }
+});
