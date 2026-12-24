@@ -528,7 +528,7 @@ def _num(v) -> str:
 # =============================================================================
 
 CSS = """
-.mapframe { width: 100%; height: 520px; border: 1px solid var(--line, #d5dce4); border-radius: 6px; }
+.mapframe { width: 100%; height: 440px; border: 1px solid var(--line, #d5dce4); border-radius: 6px; }
 :root,[data-theme=dark]{--bg:#151b23;--panel:#1c2430;--line:#2d3a4b;--ink:#dde4ec;--ink-strong:#f4f7fa;--muted:#8e9cad;
 --amber:#f2a93b;--amber-ink:#1b1305;--plot:#121820;--grid:#222c39;--axis:#8e9cad}
 [data-theme=light]{--bg:#eef1f4;--panel:#fff;--line:#d5dce4;--ink:#1f2a36;--ink-strong:#0f1822;--muted:#5a6979;

@@ -241,7 +241,13 @@ def scene_data(store, spec: Dict) -> Dict:
     _layers(store, objs, want, sc, lat0, lon0)
     _moving(store, objs, want)
     seen: Dict = next((o for o in objs if o["name"] == sc.get("primary")), shown[0])
-    relief = _relief(seen) if sc.get("relief") else None
+    # WA-7 / the map's Tools: the curtain to the ground and the attitude along the track, each its own choice; `relief`: a run
+    # the app opened itself - both, unless one was turned off, and the picture framed from the track's side
+    curtain, along = (bool(sc.get(k) if sc.get(k) is not None else sc.get("relief")) for k in ("curtain", "attitudeTrack"))
+    relief = _relief(seen) if curtain or along else None
+    if relief:
+        relief = {"drops": relief["drops"] if curtain else [], "ground": relief["ground"] if curtain else [], "craft": relief["craft"] if along else [],
+                  "side": relief["side"] if sc.get("relief") else None}
     base = str(geo.get("base") or "offline")
     base = base if base in mapimage.ATTRIB or mapimage._mine(base) else "offline"
     return {"title": spec.get("title") or "", "objects": objs, "profile": bool(sc.get("profile")), "origin": (lat0, lon0), "bounds": box,
@@ -357,9 +363,9 @@ def _relief(o: Dict) -> Optional[Dict]:
     drops = [[[e[i], n[i], u[i]], [e[i], n[i], low[i]]] for i in every(48) if u[i] - low[i] > 1]
     ground = [[e[i], n[i], low[i]] for i in every(400)]
     craft: List[List[List[float]]] = []
-    size = max(1.0, float(np.hypot(np.ptp(e), np.ptp(n))) * 0.022)
+    size = max(1.0, float(np.hypot(np.ptp(e), np.ptp(n))) * 0.011)
     if o.get("own"):
-        for i in every(14):
+        for i in every(8):
             if not np.isfinite(o["yaw"][i]):
                 continue
             y, p, r = (math.radians(float(v[i])) if np.isfinite(v[i]) else 0.0 for v in (o["yaw"], o["pitch"], o["roll"]))
@@ -462,6 +468,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     ri0, ri1, ci0, ci1 = 0.0, 1.0, 0.0, 1.0            # the part of the ground drawn, as shares of its box
     site = not above and any(q.get("tris") is not None for q in sd.get("places") or [])    # IN9: a structure - the near box, no poles
     rel = sd.get("relief")
+    aside = bool(rel and rel["side"])                  # framed from the track's side
     if not site:                                       # WA-9: the track fills the picture - the ground round it only
         f0, f1, g0, g1 = _frame(sd, size[0] / size[1] if above else None)
         ci0, ci1 = ((v - E0) / (E1 - E0) for v in (f0, f1))        # (past the box's edge: its last height goes on)
@@ -489,7 +496,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
             continue                                   # P6: a hidden object is not drawn
         a, z = o["at"], o["u"] * ex
         lw = scale * sd.get("trackWidth", 2.5) / 2.5
-        if sd.get("names", True) and not rel:          # (several solutions end at one place: the legend names them) P8: Names on the Map
+        if sd.get("names", True) and not aside:        # (several solutions end at one place: the legend names them) P8: Names on the Map
             names.append((o["e"][a], o["n"][a], z[a], o["name"]))
         if o.get("aim"):                               # N10: a point aimed at - what it held, faint, and the one in force by its kind
             keep = np.r_[True, (np.diff(o["e"]) != 0) | (np.diff(o["n"]) != 0)]
@@ -515,9 +522,11 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
         ax.scatter([o["e"][a]], [o["n"][a]], [z[a]], s=40 * scale * scale, c=o["color"], edgecolors=paper, linewidths=1.2 * scale, zorder=5, depthshade=False)
     if rel:                                            # WA-9: the picture reads in space as the page does
         c0 = next((o["color"] for o in sd["objects"] if o["name"] == sd.get("primary")), sd["objects"][0]["color"])
-        for line, col, wid, al in [(x, c0, .7, .45) for x in rel["drops"]] + [(rel["ground"], c0, .9, .7)] + [(x, ink, 1.1, 1) for x in rel["craft"]]:
+        for line, col, wid, al in [(x, c0, .7, .45) for x in rel["drops"]] + [(rel["ground"], c0, .9, .7)] + [(x, c0, .9, .85) for x in rel["craft"]]:
+            if not len(line):
+                continue
             q = np.asarray(line, dtype=np.float64)
-            ax.plot(q[:, 0], q[:, 1], q[:, 2] * ex, color=col, lw=wid * scale, alpha=al, zorder=4 if col == ink else 2.6)
+            ax.plot(q[:, 0], q[:, 1], q[:, 2] * ex, color=col, lw=wid * scale, alpha=al, zorder=2.6)
     for o in sd["objects"]:
         for ev in (o.get("events") or []) if not o.get("hidden") else []:
             at = [float(np.interp(ev["t"], o["t"], o[k])) for k in ("e", "n", "u")]
@@ -569,7 +578,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     else:
         if not site:                                   # its square is cut at its own edges: larger than the page, so nothing is
             ax.set_position((-0.3, -0.36, 1.6, 1.6))
-        ax.view_init(elev=24 if site or rel else 34, azim=math.degrees(math.atan2(rel["side"][1], rel["side"][0])) if rel and not site else -62)
+        ax.view_init(elev=24 if site or aside else 34, azim=math.degrees(math.atan2(rel["side"][1], rel["side"][0])) if rel and aside and not site else -62)
     _names(fig, ax, names, marks, ink, paper, scale)
     leg = fig.legend(*ax.get_legend_handles_labels(), loc="upper left", fontsize=8 * scale, framealpha=0.85, facecolor=paper, edgecolor="none")
     for txt in leg.get_texts():
@@ -582,7 +591,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     _north(fig, ax, (E0, E1, N0, N1, float(zs.min())), ink, paper, scale)
     if above:
         _scale_bar(fig, (E1 - E0) / 1.04, ink, paper, scale)
-    if sd.get("title") and not rel:                    # a report's plot has its title over it already: not twice
+    if sd.get("title") and not aside:                    # a report's plot has its title over it already: not twice
         fig.text(0.5, 0.985, sd["title"], ha="center", va="top", fontsize=11 * scale, color=ink, fontweight="bold", bbox=behind)
     buf = io.BytesIO()
     fig.savefig(buf, format=fmt, facecolor=paper)

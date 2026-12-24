@@ -168,6 +168,22 @@ def test_a_map_saved_flat_by_an_older_version_is_the_scene_from_above(rid):
     assert report.build_image(store, old, "png", "light")[:4] == b"\x89PNG"
 
 
+def test_the_attitude_along_the_track_and_the_curtain_are_choices_of_any_map(rid):
+    """The map's Tools: each asked for alone; a run the app opened itself (`relief`) has both, unless one was turned off, and
+    is framed from its side - a person's own map keeps its camera."""
+    def rel(**kw):
+        sp = spec3d(rid)
+        sp["scene"].update(kw)
+        return scene3d.scene_data(store, sp)["relief"]
+    assert rel() is None
+    a, c = rel(attitudeTrack=True), rel(curtain=True)
+    assert a["craft"] and not a["drops"] and not a["ground"] and a["side"] is None
+    assert c["drops"] and c["ground"] and not c["craft"] and c["side"] is None
+    both, off = rel(relief=True), rel(relief=True, attitudeTrack=False)
+    assert both["craft"] and both["drops"] and both["side"] and not off["craft"] and off["drops"]
+    assert scene3d.render(scene3d.scene_data(store, {**spec3d(rid), "scene": {**spec3d(rid)["scene"], "attitudeTrack": True}}), "png", size=(4.0, 3.0))[:4] == b"\x89PNG"
+
+
 def test_the_ground_of_a_picture_follows_the_track(rid):
     """The track fills the picture whatever its size; from above the ground is as wide as the page."""
     sd = scene3d.scene_data(store, spec3d(rid))
