@@ -1,6 +1,7 @@
 /* *Page for the boss* (T): the decision and its why - or "no recommendation yet" -, the value against the limit, why it can be
    trusted, what would change it, what next, the picture; how it was done is under it. One set of facts, the ones on screen,
    written twice: as a page of its own (screen, print, HTML) and as the report's text (PDF, Word). */
+import { closerWay } from "./around";
 import type { TFn } from "../i18n";
 import { bestIndex } from "./best";
 import { judgedOn, limitSaid, said, setSaid, triedSaid, val, type Conclusion, type SetValues } from "./conclusion";
@@ -75,7 +76,7 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
   if (d?.said && d.said.code !== "chosen_stands") change.unshift(said(t, d.said));
   const recorded = recordingsOf(o.file).some((r) => set && same(r.values, set) && r.files?.length);
   const next = !d ? [t("bpNextChoose")] : [recorded ? t("bpNextRecorded") : o.file?.launcher?.submit?.length ? t("bpNextRecord") : ""].filter(Boolean);
-  const near = c && d && at?.is !== 1 ? d.next : c?.next;
+  const near = c && d && at?.is !== 1 ? d.next : closerWay(c?.next);
   if (near && !near.error && near.runs > 0) next.push(t("bpNextCloser", { n: n(near.runs), mark: d && at?.is !== 1 ? "✓" : "★" }));
   const breaks = d?.changes?.state ? d.changes.state !== "none" && d.changes.state !== "unknown" : change.length > 0;
   const p = c && !part ? pictureOf(t, study, c, { k: "main" }, true) : null, input = p?.input ?? "";

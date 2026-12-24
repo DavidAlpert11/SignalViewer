@@ -225,7 +225,7 @@ export interface LoopMore { strategy?: Strategy;
   | { samples: true } }
 /** EV5: how the next round is chosen */
 export interface GeneticSettings { population?: number; mutation?: number; elite?: number; seed?: number }
-export type Strategy = "pool" | "near" | "genetic" | "external" | "manual";
+export type Strategy = "pool" | "left" | "near" | "genetic" | "external" | "manual";
 /** EV5: the loop stops when the first holds */
 export interface StopRules { max_rounds?: number; max_runs?: number; converge_rounds?: number; converge_pct?: number; target?: number; hours?: number;
   /** MS-1: the goal `target` was typed for (written by the loop at the next round; dropped when the number changes) */

@@ -8,7 +8,8 @@
 
 A value that is not among the typed ones is offered, not refused: that is the difference from near the best (D2). An input the
 user unticked (`gain` can only be 1, 1.4, 1.8) stays unticked: `next.around` = {"of": "best" | {input: value}, "not": [input]}.
-`of` is one round's, gone when that round is sent; `not` stays. Nothing possible is said with a code, never something else."""
+`of` is one round's, gone when that round is sent; `not` stays, and wins. Until the user ticks: an input typed as a list starts
+unticked (its values are what it can be), one typed as a range ticked; nothing but lists: all ticked. Nothing possible is said with a code, never something else."""
 from __future__ import annotations
 
 import math
@@ -68,11 +69,17 @@ def agreed(s: studies.Study, name: str) -> List[float]:
 
 
 def keep(s: studies.Study, without: Any) -> None:
-    left = [str(c) for c in without] if isinstance(without, list) else []
-    if left:
-        s.next.extra[KEY] = {"not": left}
+    if isinstance(without, list):                           # (an empty one too: the user ticked them all)
+        s.next.extra[KEY] = {"not": [str(c) for c in without]}
     else:
         s.next.extra.pop(KEY, None)
+
+
+def _is_list(p: studies.SearchParam) -> bool:
+    """Its values were typed one by one (1, 1.4, 1.8): they are what it can be. A range or a count (20:10:140) is only how
+    finely it was looked at."""
+    text = str(p.extra.get("text") or "").strip()
+    return ":" not in text if text else bool(p.values)
 
 
 def _num(v: Any) -> Optional[float]:
@@ -133,7 +140,8 @@ def look(s: studies.Study, of: Any = None, without: Optional[Sequence[str]] = No
     from svcore.sweep.derived import DerivedError, row_formula
     b = block(s)
     of = of if of is not None else b.get("of") or "best"
-    off = {str(c) for c in (without if without is not None else b.get("not") or [])}
+    said_off = without if without is not None else b.get("not") if isinstance(b.get("not"), list) else None        # None: the user ticked nothing yet
+    off = {str(c) for c in said_off or []}
     names = start_names(s)
     out: Dict[str, Any] = {"mode": "one", "values": None, "best": False, "inputs": [], "sets": 0, "runs": 0, "error": None}
 
@@ -220,6 +228,11 @@ def look(s: studies.Study, of: Any = None, without: Optional[Sequence[str]] = No
         x["new"] = [v for v in x["values"] if not any(abs(v - q) <= 1e-9 * max(1.0, abs(q)) for q in nums) and not (span and span[0] <= v <= span[1])]
         x["typed"] = bool(x["values"]) and not x["new"]
         x["why"] = None if x["values"] else why
+    if said_off is None:                                    # T5: a list's values are what it can be - unless nothing else moves
+        lists = [x for x in out["inputs"] if x["values"] and _is_list(s.search.params.get(x["column"]) or studies.SearchParam())]
+        if len(lists) < sum(bool(x["values"]) for x in out["inputs"]):
+            for x in lists:
+                x["on"] = False
     said = ", ".join(f"{n} {_num(v):g}" if _num(v) is not None else f"{n} {v}" for n, v in me.items())
     out["sets"] = sum(len(x["values"]) for x in out["inputs"] if x["on"])
     out["runs"] = out["sets"] * run_pool.scenario_combos(s)
