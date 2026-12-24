@@ -210,6 +210,7 @@ function MapSvg({ t, m, color, marks, style, width, onCell }: { t: TFn; m: MapAn
               fill={fillOf(s, b)} className={s === null ? "sw-cell-empty" : ""}>
               <title>{`${m.x} ${m.xs[i]}, ${m.y} ${m.ys[j]}: ${s === null ? "–" : Math.round(s * 100) + "%"}${b !== null ? ` · ${fmtValue(b)}` : ""}${s === null ? "" : ` - ${t("swMapClickCell")}`}`}</title>
             </rect>
+            {s === null && !!m.unknown?.[j]?.[i] && <text x={cx(i) + cw / 2} y={cy(j) + ch / 2 + 4} textAnchor="middle" className="sw-cell-text hint" data-unknown={m.unknown[j][i]}>?<title>{`${m.x} ${m.xs[i]}, ${m.y} ${m.ys[j]}: ${t("swNotKnownN", { n: m.unknown[j][i] })}`}</title></text>}
             {b !== null && style.numbers && cw >= 40 && <text x={cx(i) + cw / 2} y={cy(j) + ch / 2 + 4} textAnchor="middle" className={`sw-cell-text${big ? " big" : ""}`} style={{ fill: inkOn(fillOf(s, b)) }}>{fmtValue(b)}</text>}
           </g>
         );

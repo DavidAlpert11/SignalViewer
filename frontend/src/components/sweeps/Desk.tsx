@@ -520,16 +520,18 @@ const short = (s: string, n = 14) => (s.length > n ? `${s.slice(0, n - 1)}…` :
 function Broken({ study, group }: { study: Study; group?: string }) {
   const t = useT();
   const { cols, n, kept } = useRows(study, group);
-  const a = study.answer!;
+  const a = study.answer!, open = cols.get("#unknown"), judged = cols.get("#judged");
+  // (a combination some run of which gave no result is not one that breaks a limit)
+  const known = (r: number) => !!kept[r] && open?.values[r] !== 1 && judged?.values[r] !== 0;
   const list = a.conditions.map((c, i) => {
     const m = cols.get(`#c${i}.margin`), p = cols.get(`#c${i}.passed`), need = c.needed ?? 0;
     let k = 0;
-    for (let r = 0; r < n; r++) if (kept[r] && (need > 0 && p ? p.values[r] < need : m ? m.values[r] < 0 : false)) k++;
+    for (let r = 0; r < n; r++) if (known(r) && (need > 0 && p ? p.values[r] < need : m ? m.values[r] < 0 : false)) k++;
     return { i, label: c.label, k, margin: m };
   });
   if (!list.length) return <p className="empty-note">{t("swBrokenNone")}</p>;
   let shown = 0;
-  for (let r = 0; r < n; r++) shown += kept[r];
+  for (let r = 0; r < n; r++) shown += known(r) ? 1 : 0;
   const keepFailing = (x: (typeof list)[number]) => {
     if (!x.margin) return;
     const [lo] = extentOf(x.margin);

@@ -60,7 +60,7 @@ export const he: typeof en = {
   bpAllowed: "מותר: {list}.", bpWorstOf: "ב-{col} הגרוע מבין {among}", bpOver: "על פני {list}", bpWith: "עם {list}", bpTrust: "למה אפשר לסמוך על זה", bpKnown: "מה ידוע עליו", bpChange: "מה ישנה את ההחלטה", bpNext: "מה הלאה",
   bpBack: "כל {n} הריצות חזרו.", bpBackSome: "חזרו {n} מתוך {of} ריצות.", bpNothingChanges: "שום דבר שנוסה לא משנה אותה.", bpUntested: "אף הנחה לא נוסתה בערך אחר.", bpIf: "אם {c} יהיה {v}, {goal} יהיה {then}: מעל הגבול.", bpThen: "אז {set} בתוך הגבולות ({v})", bpName: "השם שלך",
   bpNextRecord: "ריצה אחת עם הקלטה, כדי להראות מה קורה בה.", bpNextRecorded: "יש הקלטה שלו שאפשר לראות.", bpNextCloser: "סבב סביב {mark}: {n} ריצות.", bpNextChoose: "לבחור צירוף, עם הסיבה.", bpNextNone: "לא מתוכנן עוד כלום.",
-  bpHow: "איך זה נעשה", bpCaption: "כל נקודה היא צירוף. ירוק: בתוך הגבולות. הקו: רק {c} משתנה.", bpCaptionPlain: "כל נקודה היא צירוף. ירוק: בתוך הגבולות.",
+  bpHow: "איך זה נעשה", bpCaption: "הקו: רק {c} משתנה.", bpCaptionPlain: "כל נקודה היא צירוף. ירוק: בתוך הגבולות.",
   // the top of Results (docs/dev/reviews/sf/top_of_results.md)
   rhOver: "{over} אם {c} הוא {v} ({then})", rhWordOver: "מעל גבול", rhWordOver1: "מעל הגבול", rhWordOut: "מחוץ לגבול", rhWordOut1: "מחוץ לגבול", rhAlso: "גם עם {c} {v}: במקרה הגרוע {then}", rhGives: "עם {c} {v}: {then}",
   rhBeside: "{hold} מתוך {run} השכנים בתוך הגבולות", rhBeside1: "{hold} מתוך {run} השכנים בתוך הגבול", rhNotKnown: "לא ידוע אם יציב: {run} מתוך {all} השכנים הורצו, {hold} מהם בתוך הגבולות", rhNotKnown1: "לא ידוע אם יציב: {run} מתוך {all} השכנים הורצו, {hold} מהם בתוך הגבול",
@@ -79,7 +79,7 @@ export const he: typeof en = {
   rvTickIt: "לסמן", rvUntickIt: "להסיר את הסימון", rvExportThem: "לייצא אותם…", rvTicked1: "אחד מסומן", rvTriedMore: ", ועוד {n} לידם", rvChosenMark: "נבחר", rvChooseIt: "לבחור בזה", rvChooseTicked: "מסומן", rvAlongWhich: "לאורך", rvAlongTip: "הקלט שלאורכו התמונה",
   rvBestEachOf: "הטוב ביותר לכל {h}, {list} יחד", rvNoOneBest: "אין אחד שטוב לכולם",
   rvTickedWhere: "מסומן ({n}): הוא מחכה ברשימת כל הצירופים, להרצה חוזרת או לייצוא.", rvTickedShow: "להציג את הרשימה",
-  rvWho_chosen: "נבחר", rvWho_best: "הטוב ביותר", rvWhoSoFar: "הטוב ביותר עד כה", rvWho_solid: "היציב", rvWho_third: "השלישי", rvWho_second: "השני", rvAssumedAt: "ההנחה", rvByTable: "כל טבלה בכל {h}", rvByTableBest: "הטוב ביותר {v}", rvByTableOf: "{k} מתוך {n} ({p}%)", rvByTableAll: "{n} צירופים",
+  rvWho_chosen: "נבחר", rvWho_best: "הטוב ביותר", rvWhoSoFar: "הטוב ביותר עד כה", rvWho_solid: "היציב", rvWho_third: "השלישי", rvWho_second: "השני", rvAssumedAt: "ההנחה", rvByTableTogether: "כל טבלה בכל {h}, {list} יחד", rvByTable: "כל טבלה בכל {h}", rvByTableBest: "הטוב ביותר {v}", rvByTableOf: "{k} מתוך {n} ({p}%)", rvByTableAll: "{n} צירופים",
   bpMind: "כדאי לדעת", bpHowAsk: "עם איך זה נעשה", bpNoChange: "שום דבר שנוסה לא משנה את ההחלטה.",
   // a table of recordings says recordings (RECORDING_WORDS)
   rcAllIn: "{n} הקלטות",

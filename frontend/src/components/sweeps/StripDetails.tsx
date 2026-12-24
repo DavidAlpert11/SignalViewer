@@ -12,7 +12,7 @@ import { chooseUnmatched, editStudy, followWholeTables, isUnsaved, refreshLoop, 
 import { studyApi } from "../../sweeps/studyApi";
 import { lookAt } from "../../sweeps/looking";
 import { notify, notifyError } from "../../sweeps/notify";
-import { noStar, partOf, scenarioText } from "../../sweeps/coverage";
+import { goalsText, noStar, partOf, scenarioText } from "../../sweeps/coverage";
 import { bestNumber, bestOfNew, noneNew, chipKey, chipName, chipState, howText, iso, matchText, stem } from "../../sweeps/stripText";
 import { stripApi, type Chip, type Doubles, type Show, type StripAnswer } from "../../sweeps/stripApi";
 import { said } from "../../sweeps/conclusion";
@@ -48,8 +48,8 @@ export default function StripDetails({ s, study, place, onAsk, top }: { s: Strip
   const limits = study.question.conditions.length > 0, part = (c: Chip) => partOf(study)?.by_table?.find((x) => x.table === c.table);
   const bestText = (c: Chip) => {
     if (noneNew(t, c)) return <span className="hint">{noneNew(t, c)}</span>;
-    const b = part(c)?.best;
-    if (b && b.goal !== null) return <>{bestNumber({ values: {}, goal: b.goal })} <span className="hint">{b.at ? iso(scenarioText(b.at)) : ""}</span></>;
+    const own = part(c)?.each;                       // (in each scenario by itself: one best over them would set a calm wind beside a strong one)
+    if (own) return <>{own.filter((x) => x.best).map((x) => <div key={scenarioText(x.at)} style={{ whiteSpace: "nowrap" }}><span className="hint">{iso(scenarioText(x.at))}</span> {x.star && <span className="fr-star ok">★</span>}<bdi dir="ltr">{goalsText(x.best)}</bdi></div>)}{!own.some((x) => x.best) && "–"}</>;
     return <>{c.part ? "–" : bestNumber(c.best)}{bestOfNew(t, c) && <span className="hint"> {bestOfNew(t, c)}</span>}</>;
   };
   const act = (f: () => Promise<unknown>) => () => { void f().catch(notifyError); };

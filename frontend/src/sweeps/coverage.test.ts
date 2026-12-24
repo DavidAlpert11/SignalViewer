@@ -39,7 +39,7 @@ describe("a ready table where no set ran in every scenario (C4)", () => {
   });
   it("a limit is said to hold where each was measured, not in every scenario", () => {
     expect(inAllText(t as never, study({ answer: answer(3, { missed }) as never }))).toBe("where it was measured");
-    expect(inAllText(t as never, study({ answer: answer(3) as never }))).toBe("in every combination");
+    expect(inAllText(t as never, study({ answer: answer(3) as never }))).toBe("in every scenario");
     expect(inAllText(t as never, study({ answer: answer(1) as never }))).toBe("");
   });
   it("a study run from the app stays strict", () => {

@@ -53,36 +53,6 @@ def several_goals(q: Dict) -> bool:
     return len(q.get("objectives") or []) >= 2
 
 
-def best_alone(p: Prepared, q: Dict, at: Optional[Dict[str, Any]] = None, source: str = "", table: str = "") -> Optional[Dict[str, Any]]:
-    """Several goals: the best of one scenario (`at`), or of one table, is the best the page shows when it is asked of that part
-    alone - the same answer, the same score (each goal between its best and its worst THERE), never the first goal's best.
-    {params, goal, goals: [{column, value}], at, set (its number in p)}; None: nothing holds there."""
-    df, was = p.asked if p.asked is not None else (p.df, {})
-    if table:
-        df = df[df[source].astype(str) == table]
-    ask = {**was, **{k: v for k, v in q.items() if k not in ("counting", "study", "sources_not_counted")}, "_also": True}
-    ask["holdValues"] = {**(ask.get("holdValues") or {}), **{h: [v] for h, v in (at or {}).items() if v is not None}}
-    try:
-        p2 = prepare(df, ask)
-        d = answer(p2, ask)["data"]
-    except QuestionError:
-        return None
-    if not np.isfinite(d["#rank"]).any():
-        return None
-    i = int(np.nanargmin(d["#rank"]))
-    params = {c: _py(p2.df[c].iloc[p2.first_row[i]]) for c in p2.params}
-    same = np.ones(p.n_sets, bool)
-    for c in p.params:
-        same &= (p.df[c].iloc[p.first_row] == params.get(c)).to_numpy()
-    if not same.any():
-        return None
-    goals = [{"column": o["column"], "value": _py(np.asarray(d["#goal" if k == 0 else f"#obj{k}"], float)[i])}
-             for k, o in enumerate(ask["objectives"]) if k == 0 or f"#obj{k}" in d]
-    rows = p2.df[p2.set_id == i]
-    return {"params": params, "goal": goals[0]["value"], "goals": goals, "set": int(np.flatnonzero(same)[0]),
-            "at": {h: _py(rows[h].iloc[0]) for h in p2.holds}}
-
-
 class Together:
     """Several goals, several choices side by side (Decide by a parameter, the design choices): every choice's sets on ONE scale - the
     ranking of the whole answer, or of one scenario's (as `best_alone`). Each choice scored by itself, two scores cannot be compared,
@@ -91,8 +61,8 @@ class Together:
     def __init__(self, table: pd.DataFrame, q: Dict) -> None:
         self.table, self.q, self.kept = table, {**{k: v for k, v in q.items() if k not in ("counting", "study", "sources_not_counted")}, "_also": True}, {}  # type: ignore[var-annotated]
 
-    def ranked(self, picks: Sequence[Tuple[str, Any]], at: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
-        """The sets of one choice (`picks`: its columns' values), best first: {params, goal, score}."""
+    def ranked(self, picks: Sequence[Tuple[str, Any]], at: Optional[Dict[str, Any]] = None, most: Optional[int] = None) -> List[Dict[str, Any]]:
+        """The sets of one choice (`picks`: its columns' values; none: of all), best first: {params, goal, goals, score}."""
         key = repr(at)
         if key not in self.kept:
             ask = {**self.q, "holdValues": {**(self.q.get("holdValues") or {}), **{h: [v] for h, v in (at or {}).items() if v is not None}}}
@@ -107,9 +77,36 @@ class Together:
         mine = np.isfinite(d["#rank"])
         for c, v in picks:
             mine &= same_value(first[c], v)
-        rows = sorted(np.flatnonzero(mine), key=lambda i: d["#rank"][i])
+        rows = sorted(np.flatnonzero(mine), key=lambda i: d["#rank"][i])[:most]
         return [{"params": {c: _py(first[c].iloc[i]) for c in p.params}, "goal": _py(d["#goal"][i]), "goals": [{"column": o["column"], "value": _py(np.asarray(d["#goal" if k == 0 else f"#obj{k}"], float)[i])}
                  for k, o in enumerate(self.q["objectives"]) if k == 0 or f"#obj{k}" in d], "score": -float(d["#rank"][i])} for i in rows]
+
+
+def first_in(p: Prepared, key: Optional[np.ndarray], y: Optional[np.ndarray], idx: np.ndarray, tog: Optional[Together], picks: Sequence[Tuple[str, Any]] = ()) -> Optional[Dict[str, Any]]:
+    """THE best of one scenario (`idx`: its runs in p; of one table: `picks`): {set, params, goal, goals?} - the side card, each table at each
+    scenario, the page for the boss, the report and *Details* all ask here. key: per run, the goal turned to "less is better", inf where it
+    does not hold. Several goals: the first of that scenario's one ranking (Together)."""
+    if key is None or y is None or not len(idx) or not np.isfinite(key[idx]).any():
+        return None
+    if tog is not None:
+        own = next(iter(tog.ranked(picks, {h: _py(p.df[h].iloc[int(idx[0])]) for h in p.holds}, 1)), None)
+        if own is None:
+            return None
+        same = np.ones(p.n_sets, bool)
+        for c in p.params:
+            v = own["params"].get(c)
+            col = p.df[c].iloc[p.first_row]
+            same &= col.isna().to_numpy() if v is None else (col == v).to_numpy()
+        return {"params": own["params"], "goal": own["goal"], "goals": own["goals"], "set": int(np.flatnonzero(same)[0])} if same.any() else None
+    # one run stands for its set only where the set has one run in the scenario; several: the worse one, as everywhere
+    sets, inv = np.unique(p.set_id[idx], return_inverse=True)
+    worst = np.full(len(sets), -np.inf)
+    np.maximum.at(worst, inv, key[idx])
+    if not np.isfinite(worst).any():
+        return None
+    j = int(np.argmin(worst))
+    r = int(idx[np.flatnonzero((inv == j) & (key[idx] == worst[j]))[0]])
+    return {"params": {c: _py(p.df[c].iloc[r]) for c in p.params}, "goal": _py(y[r]), "set": int(sets[j])}
 
 
 def same_value(s: pd.Series, v: Any) -> np.ndarray:
@@ -119,6 +116,12 @@ def same_value(s: pd.Series, v: Any) -> np.ndarray:
         except (TypeError, ValueError):
             return np.zeros(len(s), bool)
     return (s.astype(str) == str(v)).to_numpy()
+
+
+def together(p: Prepared, q: Dict) -> Optional[Together]:
+    """The one ranking of several goals, for a prepared question; None: one goal."""
+    df, was = p.asked if p.asked is not None else (p.df, {})
+    return Together(df, {**was, **q}) if several_goals(q) else None
 
 
 def missed(p: Prepared, q: Dict, holds: np.ndarray, source: str = "", always: bool = False) -> Optional[Dict[str, Any]]:
@@ -139,7 +142,7 @@ def missed(p: Prepared, q: Dict, holds: np.ndarray, source: str = "", always: bo
     col = goal.get("column")
     y = pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float) if col in p.df.columns else None
     key = None if y is None else np.where(ok & np.isfinite(y), y if goal.get("direction") != "max" else -y, np.inf)
-    # one run stands for its set only where the set has one run in the scenario; several: the worse one, as everywhere
+    tog = together(p, q)
     each: List[Dict[str, Any]] = []
     order = pd.DataFrame({"k": p.combo_id, "s": p.set_id})
     groups = list(order.groupby("k", sort=False).indices.items())
@@ -152,15 +155,7 @@ def missed(p: Prepared, q: Dict, holds: np.ndarray, source: str = "", always: bo
         np.logical_and.at(good, inv, ok[idx])
         row: Dict[str, Any] = {"at": {h: _py(p.df[h].iloc[int(idx[0])]) for h in p.holds}, "runs": int(len(idx)),
                                "sets": int(len(sets)), "holding": int(good.sum()), "best": None}
-        if key is not None and several_goals(q):
-            row["best"] = best_alone(p, q, row["at"])
-        elif key is not None and y is not None:
-            worst = np.full(len(sets), -np.inf)
-            np.maximum.at(worst, inv, key[idx])
-            if np.isfinite(worst).any():
-                j = int(np.argmin(worst))
-                r = int(idx[np.flatnonzero((inv == j) & (key[idx] == worst[j]))[0]])
-                row["best"] = {"params": {c: _py(p.df[c].iloc[r]) for c in p.params}, "goal": _py(y[r]), "set": int(sets[j])}
+        row["best"] = first_in(p, key, y, idx, tog)
         each.append(row)
     out: Dict[str, Any] = {"sets": int(p.n_sets), "missed": n_miss, "whole": int(p.n_sets) - n_miss, "holding": int(set_ok.sum()),
                            "holds": list(p.holds), "params": [c for c in p.params if c != source], "scenarios": int(p.n_combos),
@@ -170,16 +165,11 @@ def missed(p: Prepared, q: Dict, holds: np.ndarray, source: str = "", always: bo
         run_of = of[p.set_id]
         out["by_table"] = []
         for n in dict.fromkeys(of):
-            t: Dict[str, Any] = {"table": n, "sets": int((of == n).sum()), "holding": int(set_ok[of == n].sum()), "best": None}
-            if key is not None and several_goals(q):
-                own = best_alone(p, q, source=source, table=n)
-                t["best"] = own and {**own, "params": {c: v for c, v in own["params"].items() if c != source}}
-            elif key is not None and y is not None:          # the table's best run, and where it was measured
-                k = np.where((run_of == n) & set_ok[p.set_id], key, np.inf)
-                r = int(np.argmin(k))
-                if np.isfinite(k[r]):
-                    t["best"] = {"params": {c: _py(p.df[c].iloc[r]) for c in p.params if c != source}, "goal": _py(y[r]),
-                                 "at": {h: _py(p.df[h].iloc[r]) for h in p.holds}}
+            # (its best in each scenario by itself: one best over them would set a calm wind beside a strong one)
+            its = [{"at": x["at"], "best": first_in(p, key, y, np.asarray(i)[run_of[np.asarray(i)] == n], tog, [(source, n)])} for x, (_k, i) in zip(each, groups)]
+            for a, x in zip(its, each):
+                a["star"] = a["best"] is not None and x["best"] is not None and a["best"]["set"] == x["best"]["set"]
+            t: Dict[str, Any] = {"table": n, "sets": int((of == n).sum()), "holding": int(set_ok[of == n].sum()), "each": its}
             out["by_table"].append(t)
     return out
 

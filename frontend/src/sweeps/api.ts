@@ -28,8 +28,8 @@ export interface AcrossSens { column: string; cells: number; ran: number; fails:
 /** TR21: one option of a parameter - its best sets of the other parameters (at its own value), its price against the
  *  best option; none holds: the closest set and what it breaks; its best set's goal run by run (or by height steps). */
 export interface AcrossOption {
-  value: string | number; sets: number; holding: number; best: number | null; price: number | null; pricePct: number | null;
-  top: (AcrossCell & { place: number; /** where it was measured, by what is not taken into account */ left?: { column: string; at: (string | number)[] }[]; params: Record<string, string | number | null>; pricePct?: number | null })[];
+  value: string | number; sets: number; holding: number; /** some run gave no result: not known */ open?: number; best: number | null; price: number | null; pricePct: number | null; /** measured at another value of what is not taken into account than the best: no price */ elsewhere?: boolean;
+  top: (AcrossCell & { place: number; /** several goals: each one's number */ goals?: { column: string; value: number | null }[]; /** where it was measured, by what is not taken into account */ left?: { column: string; at: (string | number)[] }[]; params: Record<string, string | number | null>; pricePct?: number | null })[];
   closest?: (AcrossCell & { params: Record<string, string | number | null> }) | null;
   bestRuns?: { goal: (number | null)[]; w?: number[]; n?: number } | null;
   /** options that may not be set beside each other: the best of each in each scenario, ★ the best there */
@@ -42,7 +42,7 @@ export interface AcrossAnswer {
   /** several goals: what is best is by all of them */ goals?: string[]; /** the inputs not taken into account */ unused?: string[]; /** sets run at every value, of how many */ everywhere?: number; sets?: number; /** inside a value the sets were measured in different scenarios */ inside?: boolean;
   column: string; values: (string | number)[]; params: string[]; scenarios?: string[]; outputs?: string[]; goal: { column: string; direction: "min" | "max" };
   conditions: { label: string; column: string; op?: string | null; limit: number | null }[];
-  perValue: { value: string | number; sets: number; holding: number; best: number | null;
+  perValue: { value: string | number; sets: number; holding: number; best: number | null; goals?: { column: string; value: number | null }[];
     /** TR10: the goal over every set that holds there, worst to best ([min, max]; null: none holds) */
     goalRange?: [number, number] | null; bestParams: Record<string, string | number | null> | null; runs: number }[];
   chosen: AcrossChosen[]; top: number;
@@ -181,7 +181,7 @@ export interface SweepTemplate {
 }
 export interface VariantResult { holding?: number; sets?: number; error?: string; stands_said?: Concluded | null;
   best?: { value: number; params: Record<string, string | number | null>; score?: number | null } | null; /** no one best for all: the best of each scenario */ each?: { at: Record<string, string | number | null>; best: MissedBest | null }[]; conditions?: { label: string; met: number }[] }
-export interface PairMap { x: string; y: string; xs: (number | string)[]; ys: (number | string)[]; share: (number | null)[][]; best: (number | null)[][]; count: number[][] }
+export interface PairMap { x: string; y: string; xs: (number | string)[]; ys: (number | string)[]; share: (number | null)[][]; best: (number | null)[][]; count: number[][]; /** combinations there of which nobody can say: a run gave no result */ unknown?: number[][] }
 export type SuggestKind = "edge" | "best" | "disagree" | "gaps" | "missing" | "robust";
 interface Suggestion { params: Record<string, number | string | null>; kind: SuggestKind; from: number; param?: string; distance?: number; set?: number }
 
@@ -238,6 +238,15 @@ export const emptyColumns = (cols: Pick<SweepColumn, "name" | "distinct" | "miss
   cols.filter((c) => c.distinct === 0 && c.missing > 0).map((c) => c.name);
 /** A few names, then how many more. */
 export const namesShort = (names: string[], n = 6): string => names.slice(0, n).join(", ") + (names.length > n ? `, +${names.length - n}` : "");
+
+/** The study in hand, saved or not (studyStore registers it): what is said of its next round is of it, never of the file as last saved -
+ *  the page said 12 runs, and Run, which asks with the study in hand, 9. Nothing for a table that is no study's. */
+let inHandNow: (() => { path: string; study: unknown } | null) | null = null;
+export const registerStudyInHand = (f: typeof inHandNow): void => { inHandNow = f; };
+const handed = (q: { study?: unknown }): { study?: unknown } => {
+  const now = inHandNow?.(), of = (q.study as { path?: string } | undefined)?.path;
+  return now && of && of === now.path ? { study: now.study } : {};
+};
 
 export const sweepApi = {
   /** a table opened as a background job (owner, 2026-12-06: a big file must not stall the app): the jobs bar with
@@ -310,13 +319,13 @@ export const sweepApi = {
   /** `lane`: a newer call in the same lane of the table stops this one on a big table (the answer, the runs to draw) */
   /** rules T - T3: the whole conclusion of the answer on screen, asked after it (the answer never waits for it) */
   /** the page for the boss, made by the server; file: what its file is called */
-  boss: (a: BossAsk) => call<{ html: string; title: string; file: string; decided: boolean }>("/api/sweep/boss", a),
+  boss: (a: BossAsk) => call<{ html: string; title: string; file: string; decided: boolean }>("/api/sweep/boss", { ...a, ...handed(a.question) }),
   /** ... as a file: .html, .pdf (this page printed by the computer's browser, else the report's PDF) or .docx */
-  bossSave: (a: BossAsk, path: string) => call<{ path: string; made: "page" | "browser" | "report" }>("/api/sweep/boss/save", { ...a, path }),
-  conclusion: (id: string, question: ConclusionQuestion) => call<Conclusion>("/api/sweep/conclusion", { id, question }),
-  whatIf: (id: string, question: ConclusionQuestion, column: string, value: string | number) => call<WhatIf>("/api/sweep/what-if", { id, question, column, value }),
+  bossSave: (a: BossAsk, path: string) => call<{ path: string; made: "page" | "browser" | "report" }>("/api/sweep/boss/save", { ...a, ...handed(a.question), path }),
+  conclusion: (id: string, question: ConclusionQuestion) => call<Conclusion>("/api/sweep/conclusion", { id, question, ...handed(question) }),
+  whatIf: (id: string, question: ConclusionQuestion, column: string, value: string | number) => call<WhatIf>("/api/sweep/what-if", { id, question, ...handed(question), column, value }),
   /** the block to keep for a decision (the study's `chosen`, a table's question.chosen) - the page saves it */
-  choose: (id: string, question: ConclusionQuestion, set: Record<string, string | number>, why: string) => call<Chosen>("/api/sweep/choose", { id, question, set, why }),
+  choose: (id: string, question: ConclusionQuestion, set: Record<string, string | number>, why: string) => call<Chosen>("/api/sweep/choose", { id, question, ...handed(question), set, why }),
   evaluate: (id: string, question: WireQuestion, runs: boolean, draw?: { cap: number; select?: RunSelection; pinned?: number | null;
     over?: string; axes?: { column: string; scale: string }[]; colour?: unknown; columns?: string[] }, lane?: "answer" | "runs") =>
     heavy<WireAnswer>("evaluate", { id, question, runs, ...(runs && draw ? { cap: draw.cap, ...(draw.select ? { select: draw.select } : {}),

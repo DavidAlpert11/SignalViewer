@@ -958,11 +958,25 @@ def answer(p: Prepared, q: Dict) -> Dict:
             idx = np.where((rh == 1) & np.isfinite(key))[0]
             order = idx[np.lexsort((-key[idx], late[idx]))]
             rank[order] = np.arange(1, len(order) + 1)
+    if front is not None and len(objs) >= 2:
+        # ★ of each front is the first of the one ranking. "Balanced, no goal favoured" is another idea only where the weights favour one:
+        # with equal weights it is the same question, and two marks for it would contradict each other
+        of = group if group is not None else np.zeros(p.n_sets, np.int64)
+        ahead = np.zeros(p.n_sets)
+        for k in np.unique(of[np.isfinite(rank)]):
+            mine = np.flatnonzero((of == k) & np.isfinite(rank))
+            ahead[mine[np.argmin(rank[mine])]] = 1
+        add("#first", ahead, "result")
+        if len({float(o.get("weight", 1) or 0) for o in objs}) == 1:
+            cols["#knee"] = ahead.copy()
     add("#partial", partial, "result")
     add("#holds", holds.astype(float), "result")
     add("#complete", complete.astype(float), "result")
     add("#judged", measured.astype(float), "result")
     add("#covered", p.covered.astype(float), "result")
+    unknown = not_known(p, q, holds.astype(bool), able)  # a run gave no result and nothing that came back breaks a limit: neither holds nor fails (U4)
+    if unknown.any():
+        add("#unknown", unknown.astype(float), "result")
     add("#rank", rank, "result")
     add("#runs", np.bincount(p.set_id, minlength=p.n_sets).astype(float), "result")
     where = is_ready(p) and bool(late.any())             # C4: some were measured in some scenarios only - in which, said beside each

@@ -214,6 +214,12 @@ class _Value:
         self._rows = [order[bounds[i]:bounds[i + 1]] for i in range(self.p.n_sets)]
         self._cache: Dict[Any, Any] = {}
 
+    def goals(self, i: int) -> List[Dict[str, Any]]:
+        """Several goals: each one's number of set i; one: []."""
+        objs = self.asked.get("objectives") or []
+        d = self.a["data"]
+        return [{"column": str(o.get("column")), "value": _f(d[k][i])} for n, o in enumerate(objs) if (k := "#goal" if n == 0 else f"#obj{n}") in d] if len(objs) > 1 else []
+
     def rank_together(self, tog: Any) -> None:
         """Several goals: its sets in the order of the ranking of all the choices together (missed.Together)."""
         for x in tog.ranked(self.picks):
@@ -362,7 +368,7 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
         best = _f(V.goal[V.best]) if V.goal is not None and V.best is not None else None
         loss = None if g is None or best is None else sign(best) - sign(g)
         return {"value": V.value, "ran": True, "holds": bool(V.holds[i]), "complete": bool(V.complete[i]),
-                "goal": g, "best": best, "loss": loss,
+                "goal": g, **({"goals": gs} if (gs := V.goals(i)) else {}), "best": best, "loss": loss,
                 "lossPct": None if loss is None or not best else 100.0 * loss / abs(best),
                 "rank": int(V.rank[i]) if np.isfinite(V.rank[i]) else None, "of": len(V.ranked),
                 "conditions": conds, "binding": binding, "runs": V.runs(i)}
@@ -441,7 +447,7 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
                        for lab, col, op, lim in zip(labels, columns, ops, per[0].limits)],
         "perValue": [{"value": V.value, "sets": int(V.p.n_sets), "holding": int(V.holds.sum()), "open": int(V.open.sum()),
                       "bestRuns": None if V.best is None else V.runs(V.best),
-                      "best": None if V.best is None or V.goal is None else _f(V.goal[V.best]),
+                      "best": None if V.best is None or V.goal is None else _f(V.goal[V.best]), "goals": [] if V.best is None else V.goals(V.best),
                       # TR10: what the goal gets there over every set that holds (the band of the goal's chart)
                       "goalRange": _range(V),
                       "bestParams": None if V.best is None else {c: _py(V.a["data"][c][V.best]) for c in params},
@@ -518,7 +524,7 @@ def closest_index(V: "_Value") -> Optional[int]:
 def _options(per: List["_Value"], top: int, maximize: bool, at_value: Any, unused: Sequence[str] = (), tog: Any = None) -> Dict[str, Any]:
     """TR21: each option's best sets of the other parameters (at its own value: its conditions, the limiting one, its
     goal), the best option, each one's price against it, and the other parameters that change with the option."""
-    from svcore.sweep.options import set_beside
+    from svcore.sweep.options import elsewhere, set_beside
     from svcore.sweep.shape import left_at
     sign = (lambda x: x) if maximize else (lambda x: -x)
     bests = [(n, _f(V.goal[V.best])) for n, V in enumerate(per) if V.best is not None and V.goal is not None]
@@ -541,9 +547,17 @@ def _options(per: List["_Value"], top: int, maximize: bool, at_value: Any, unuse
         if ci is not None:                               # none holds: the set that misses its limits by the least
             closest = {"params": {c: _py(V.a["data"][c][ci]) for c in V.params}, **at_value(V.keys[ci], V)}
             closest.pop("runs", None)
-        out.append({"value": V.value, "sets": int(V.p.n_sets), "holding": int(V.holds.sum()), "best": g, "closest": closest,
+        out.append({"value": V.value, "sets": int(V.p.n_sets), "holding": int(V.holds.sum()), "open": int(V.open.sum()), "best": g, "closest": closest,
                     "price": price, "pricePct": None if price is None or not best_g else 100.0 * price / abs(best_g),
                     "top": sets, "bestRuns": None if V.best is None else V.runs(V.best)})
+    first = next((o["top"][0] for n, o in enumerate(out) if n == best_n and o["top"]), None)
+    for o in out:                                        # (measured at another value of what is not taken into account; several goals: one of them is no price)
+        o["elsewhere"] = bool(o["top"]) and elsewhere(o["top"][0], first)
+        for s in o["top"]:
+            if s is not first and (tog or elsewhere(s, first)):
+                s["price"] = s["pricePct"] = None
+        if o["top"] and o["top"][0] is not first and (tog or o["elsewhere"]):
+            o["price"] = o["pricePct"] = None
     each = set_beside(per, sign, tog)
     if each is not None:                                 # no best over them, no price, nothing that "changes with the choice"
         for o, x in zip(out, each):

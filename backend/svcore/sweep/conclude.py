@@ -80,6 +80,7 @@ TEXTS = {
     "prefer_best": "With {column} = {value} the best is {set}: {goal} is {then}.",
     "prefer_cost": "It costs {price} of {goal}.",
     "prefer_apart": "It was measured at {at}, the best at {was}: no price can be told between them.",
+    "prefer_goals": "It gives {now}; the best gives {was}.",
     "prefer_free": "It costs nothing in {goal}.",
     "prefer_none": "None of the {n} combinations with {column} = {value} meets {lim}.",
     "prefer_unrun": "No combination with {column} = {value} was run.",
@@ -691,10 +692,28 @@ def facts(tried: np.ndarray, holds: np.ndarray, limits: bool, space: Optional[Sp
     return out
 
 
+def same_text(col: pd.Series, v: Any) -> np.ndarray:
+    from svcore.sweep.evaluate import same_value
+    return np.asarray(same_value(col, v), bool)
+
+
 def space_of(study: Any, values: pd.DataFrame) -> Optional[Space]:
     """The study's values to run, against the sets tried. None: no list of them, or its names are not the table's."""
-    from svcore import run_pool
+    from svcore import branches, run_pool
     try:
+        if branches.tree(study) is not None:             # design choices: each has its own inputs - their lists added, never multiplied
+            per = []
+            for path in branches.all_branches(study):
+                of = np.logical_and.reduce([same_text(values[c], v) for c, v in path]) if all(c in values.columns for c, _ in path) else np.zeros(len(values), bool)
+                one = space_of(branches.view(study, path), values[of].reset_index(drop=True))
+                if one is None or one.sets is None:
+                    return None
+                per.append(one)
+            both: Dict[str, List[float]] = {}
+            for x in per:
+                for c, vs in x.values.items():
+                    both[c] = sorted({*both.get(c, []), *vs})
+            return Space(sum(x.sets or 0 for x in per), sum(x.inside for x in per), both) if per else None
         pool = run_pool.of_study(study)
         if any(c not in values.columns for c in pool.names):
             return None

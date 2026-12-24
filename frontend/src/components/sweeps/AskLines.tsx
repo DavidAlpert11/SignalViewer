@@ -40,6 +40,8 @@ function preferText(t: TFn, study: Study, c: Conclusion, p: ConclusionPreferred)
   const how = p.stands === "solid" ? t("rvStillSolid") : p.stands === "single" || p.stands === "edge" ? t("rvNotSolid") : "";
   const mine = chosenApart(c), was = mine && p.set === mine.set ? "✓ " : "";
   if (p.apart) return `${was}${val(p.goal)}. ${setSaid(p.values)}. ${said(t, p.cost_said)}`;          // (no price between two winds)
+  // several goals: each one's number - what one of them alone costs is not what it costs
+  if (p.cost_said?.code === "prefer_goals") return `${was}${said(t, p.cost_said)} ${setSaid(p.values)}`;
   return was + (p.said.code === "prefer_is" ? t("rvKeepIs") : t((p.price ?? 0) > 1e-12 ? "rvKeepCosts" : "rvKeepSaves", { v: val(p.goal), price: val(p.price ?? 0) }) + how) + "." + (p.said.code === "prefer_is" ? "" : ` ${setSaid(p.values)}`) + (p.place ? assumeWords(t, study, p.place).map((x) => ` · ${x}`).join("") : "");
 }
 

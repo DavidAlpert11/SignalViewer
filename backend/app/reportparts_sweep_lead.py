@@ -27,6 +27,7 @@ def conclusion_of(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 
 def _in_words(text: str, W: Dict[str, str]) -> str:
     """The marks are the screen's: here each in words (Hebrew: joined to the word it follows - "מ-✓" is "מהצירוף שנבחר")."""
+    text = re.sub(r"(?<=\w)\.(csv|tsv|txt|xlsx?|parquet|mat|h5)\b(?=[\s,.;)]|$)", "", text)            # (a table by its own name)
     for mark, word in (("★", W["cc_the_best"]), ("○", W["cc_the_first"]), ("✓", W["cc_the_chosen"])):
         if word.startswith("ה"):
             text = text.replace("מ-" + mark, "מ" + word).replace("ל-" + mark, "ל" + word[1:]).replace("ב-" + mark, "ב" + word[1:])
@@ -95,7 +96,9 @@ def _head(p: Part, c: Dict[str, Any], short: bool, mine: bool = False) -> bool:
     its reason, or that nothing was chosen and the best so far, or why there is no best yet. Then what it stands on. short: the
     head alone. mine: the person's own conclusion stands above (never beside it that there is none). Whether there is one the picture is of."""
     from app.report_words import WORDS
+    from svcore.sweep.boss_page import stem
     from svcore.sweep.conclude import exact, known, show, worded
+    from svcore.sweep import SOURCE
     W = WORDS.get(p.lang) or WORDS["en"]
     h, d, best = c["head"], c.get("chosen"), c.get("best")
 
@@ -105,7 +108,8 @@ def _head(p: Part, c: Dict[str, Any], short: bool, mine: bool = False) -> bool:
         return out[:1].upper() + out[1:] if text[:1] in "✓★○" else out
 
     def sets(v: Dict[str, Any]) -> str:
-        return ", ".join("%s %s" % (k, exact(x)) for k, x in v.items() if known(x))
+        table = next((stem(str(x)) for k, x in v.items() if k == SOURCE), "")          # (as the headline: "Kp 2.85, Ki 0.68 (design_A)")
+        return ", ".join("%s %s" % (k, exact(x)) for k, x in v.items() if known(x) and k != SOURCE) + (" (%s)" % table if table else "")
     notes = [said(x) + "." for x in h["notes"]]
     now = d.get("now") if d else None
     if d:
@@ -136,6 +140,10 @@ def _head(p: Part, c: Dict[str, Any], short: bool, mine: bool = False) -> bool:
         text_.append(said(d["said"]))
     # (each limit, but those the head's lines, printed above, told already)
     told = {y["args"].get("column") for x in h["lines"] for y in x["parts"] if not d and h["title"]["code"] != "h_set" and x["set"] == own["set"]}
+    if d or h["title"]["code"] == "h_set":              # several goals: each one's number, it was ranked by them all
+        limited = {x["column"] for x in own["limits"]}
+        others = [(n, v) for n, v in list((own.get("goals") or {}).items())[1:] if v is not None and n not in limited]
+        text_ += [" · ".join(worded("h_val", {"goal": n, "then": v}, W, "cc_") for n, v in others) + "."] if others else []
     text_ += [said(own["measured"]["said"]), *(said(x["said"]) for x in own["limits"] if x["column"] not in told and (x["column"] != goal or x["near"]))]
     if d and len(h["lines"]) > 1 and not (d.get("why_not") and h["lines"][1]["mark"]) and h["lines"][1]["set"] != own["set"] and h["lines"][1]["parts"][0]["code"] != (own["said"] or {}).get("code"):
         text_.append(_line(h["lines"][1], W))             # what the best is beside it, or why there is none yet
