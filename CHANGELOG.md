@@ -31,6 +31,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **One headline says what state the answer is in,** the same on the page, its picture, the page for the boss, the report and the command line: runs missing, a wind nobody has yet, one wind each, may be luck, chosen. No ★ until the best is final.
 - **Neighbours within the limit** is a column of the ranking, to sort by (*Every column*). It replaces *neighbours hold (%)* and *tolerance (steps)*, which could disagree.
 - **Behind *More*, Design choices and *Decide, in full* say what the headline says:** each combination where it was measured, and no recommendation of their own.
+- **A column set to *not used* is said everywhere:** the whole decision, the design choices and the report say it was not taken into account and at what each was measured, and speak of no worst case over it.
 
 **Sweeps: tables, rounds and tomorrow**
 

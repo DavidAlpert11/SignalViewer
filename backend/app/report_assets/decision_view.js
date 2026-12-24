@@ -318,11 +318,12 @@
       assume: `<b>${ltr(esc(AS.join(" / ")))}</b>`,
       // C1: the chain, its values and the scenarios left to right in Hebrew too ("0 / 12 / 3", "(× wind_mps … (6)" before)
       order: ltr(A.W.length > 8 ? `${esc(caseShort(A.W[0]))} → … → ${esc(caseShort(A.W[A.W.length - 1]))} (${A.W.length})` : A.W.map(w => esc(caseShort(w))).join(" → "))
-    }) + (changed ? ` <span class="pill warn">${esc(t("changed"))}</span>` : "");
+    }) + (SPEC.left || []).map(x => `<div class="sm" data-left>${esc(changed ? x.plain : x.now)}</div>`).join("") + (changed ? ` <span class="pill warn">${esc(t("changed"))}</span>` : "");
     $("edit").hidden = !S.edit;
     $("editBtn").textContent = t(S.edit ? "done" : "editQuestion");
     $("dParams").innerHTML = P.map(p => `<div class="row"><span class="b lab">${esc(p)}</span>${levelsOf(p).map(v => `<button class="chip ${(S.offLevels[p] || []).includes(K(v)) ? "off" : "on"}" data-act="lev" data-p="${esc(p)}" data-v="${esc(K(v))}">${esc(fmtV(v))}</button>`).join("")}</div>`).join("")
       + `<div class="mut sm">${esc(t("candidates", { n: A.cand.length, of: NS }))}</div>`;
+    $("dScen").closest(".card").hidden = !SC.length;
     $("dScen").innerHTML = !SC.length ? `<span class="mut">${esc(t("noScenarios"))}</span>` : !G.carriesRuns ? `<span class="mut sm">${esc(t("scenNoRuns"))}</span>`
       : SC.map((c, j) => `<div class="row"><span class="b lab">${esc(c)}</span>${scenLevels(j).map(v => `<button class="chip ${((S.offScen || {})[c] || []).includes(K(v)) ? "off" : "on"}" data-act="scen" data-c="${esc(c)}" data-v="${esc(K(v))}">${esc(fmtV(v))}</button>`).join("")}</div>`).join("")
         + `<div class="mut sm">${esc(t("scenHint"))}</div>`;
@@ -334,7 +335,7 @@
     }).join("") + `<div class="mut sm">${esc(t("casesHint"))}</div><div>${A.all.map(w => `<button class="chip ${(S.offCases || []).map(K).includes(K(caseVal(w))) ? "off" : "on"}" data-act="case" data-v="${esc(K(caseVal(w)))}">${esc(caseShort(w))}</button>`).join("")}</div>`;
     $("dGoal").innerHTML = `<div class="row"><select id="gDir" aria-label="${esc(t("direction"))}"><option value="min">${esc(t("minimise"))}</option><option value="max">${esc(t("maximise"))}</option></select>`
       + `<select id="gCol" aria-label="${esc(t("goalColumn"))}">${G.columns.map(c => `<option>${esc(c)}</option>`).join("")}</select>`
-      + `<select id="gStat" aria-label="${esc(t("statistic"))}">${["worst", "p90", "mean"].map(s => `<option value="${s}">${esc(t("stat_" + s))}</option>`).join("")}</select><span class="mut">${esc(t("overScenarios"))}</span></div>`;
+      + `<select id="gStat" aria-label="${esc(t("statistic"))}"${SPEC.one ? " hidden" : ""}>${["worst", "p90", "mean"].map(s => `<option value="${s}">${esc(t("stat_" + s))}</option>`).join("")}</select><span class="mut">${esc(t("overScenarios"))}</span></div>`;
     $("gDir").value = S.goal.direction; $("gCol").value = S.goal.column; $("gStat").value = S.goal.stat || "worst";
   }
 
@@ -408,12 +409,13 @@
     const N = Math.max(3, Math.min(10, S.topN || 3)), top = S.pick != null ? S.pick : b;
     const tight = i => { const c = A.cell(i, w); return c.lim >= 0 ? `${ops[c.lim].column} ${pa(c.lm)}` : "–"; };
     const rest = L.map((i, r) => [i, r + 1]).filter(([i]) => i !== b).slice(0, N);
-    const runners = rest.length ? `<table class="runners"><tr><th class="l">#</th><th class="l">${esc(t("set"))}</th><th>${esc(S.goal.column)}</th><th>${esc(t("givesUp"))}</th><th class="l">${esc(t("tightestCol"))}</th></tr>`
-      + rest.map(([i, r]) => `<tr class="clk ${top === i ? "pick" : ""}" data-act="pick" data-i="${i}"><td class="l">${i === STAR ? "★" : r}</td><td class="l">${esc(setNamed(i))}</td><td>${fmt(A.cell(i, w).g)}</td><td class="warn">${esc(pa(A.rel(i, w)))}</td><td class="l">${esc(tight(i))}</td></tr>`).join("") + `</table>`
+    const LA = SPEC.leftAt;                                                // what is not taken into account, and where each was measured
+    const runners = rest.length ? `<table class="runners"><tr><th class="l">#</th><th class="l">${esc(t("set"))}</th>${LA ? LA.columns.map(c => `<th class="l">${esc(c)}</th>`).join("") : ""}<th>${esc(S.goal.column)}</th><th>${esc(t("givesUp"))}</th><th class="l">${esc(t("tightestCol"))}</th></tr>`
+      + rest.map(([i, r]) => `<tr class="clk ${top === i ? "pick" : ""}" data-act="pick" data-i="${i}"><td class="l">${i === STAR ? "★" : r}</td><td class="l">${esc(setNamed(i))}</td>${LA ? LA.of[i].map(v => `<td class="l">${esc(iso(v) || "–")}</td>`).join("") : ""}<td>${fmt(A.cell(i, w).g)}</td><td class="warn">${esc(pa(A.rel(i, w)))}</td><td class="l">${esc(tight(i))}</td></tr>`).join("") + `</table>`
       : `<p class="mut sm">${esc(t("wholeNoRunners"))}</p>`;
     const sign = mark(b) || (SURE ? "" : "○");
     return headHTML() + `<div class="prop${mark(b) ? " rec" : ""} ${!good ? "t-bad" : SURE ? "t-ok" : ""}" data-kind="whole" data-set="${b}">`
-      + `<div class="pset" data-mark="${sign}">${esc(setNamed(b))}</div><div><b>${fmt(x.g)}</b> ${esc(S.goal.column)}${SC.length ? ` <span class="mut sm">(${esc(t("stat_" + (S.goal.stat || "worst")))})</span>` : ""}</div>`
+      + `<div class="pset" data-mark="${sign}">${esc(setNamed(b))}</div><div><b>${fmt(x.g)}</b> ${esc(S.goal.column)}${!SPEC.one ? ` <span class="mut sm">(${esc(t("stat_" + (S.goal.stat || "worst")))})</span>` : ""}</div>`
       + (marg ? `<div class="sm mut">${esc(t("wholeMargins"))}</div><ul class="marg">${marg}</ul>` : "")
       + (top !== b ? `<button class="sm" data-act="pick" data-i="${b}">${esc(t("showIt"))}</button>` : "") + `</div>`
       + `<div class="prop runbox"><div class="kicker">${esc(t("wholeRunners"))}</div><div class="mut sm">${esc(t("wholeHold", { n: A.holding[w], of: HD ? HD.judged : A.cand.length }))}</div>${runners}</div>`;

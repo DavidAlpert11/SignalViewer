@@ -1,5 +1,7 @@
 """The shape of a study for a set of roles: sets, combinations, what is missing."""
-from typing import Dict, List, Optional, Sequence
+import weakref
+from collections import OrderedDict
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -73,18 +75,63 @@ def only_in(df: pd.DataFrame, roles: Dict[str, str], source: str = "") -> List[D
     return out
 
 
-def left_out(df: pd.DataFrame, roles: Dict[str, str], guess: Dict[str, str], p, data: Dict,
-             of: Optional[int] = None) -> List[Dict]:
-    """C4: the inputs the question leaves out though they vary (wind set to *not used*): [{column, values, at}] - `at` is
-    what each was in the best set's runs (of: in that set's), so an answer never reads as if it held whatever that column does. `p`, `data`:
-    the prepared question and its answer (svcore/sweep/evaluate.py)."""
+_GUESSED: "OrderedDict[int, Tuple[Any, Dict[str, str]]]" = OrderedDict()
+
+
+def guess_of(table: pd.DataFrame) -> Dict[str, str]:
+    """What each column looks like by itself ({name: role}), whatever the question says; the last tables' are kept (weakly)."""
+    from svcore.sweep.columns import describe
+    kept = _GUESSED.get(id(table))
+    if kept is None or kept[0]() is not table:
+        kept = _GUESSED[id(table)] = (weakref.ref(table), {c["name"]: c["role"] for c in describe(table)})
+        while len(_GUESSED) > 4:
+            _GUESSED.popitem(last=False)
+    return kept[1]
+
+
+def unused(df: pd.DataFrame, roles: Dict[str, str], guess: Dict[str, str], counting: Any) -> List[str]:
+    """The inputs a question leaves out though they vary (wind set to *not used*)."""
     from svcore.counted import own_columns
     app = {*own_columns(list(df.columns)), "table", "_source", "_file", df.attrs.get("source")}          # the app's own columns are nobody's inputs (`state`, with a failed run)
     names = [c for c in df.columns if roles.get(c) == "ignore" and guess.get(c) in ("param", "hold") and c not in app]
-    sent = getattr(getattr(p, "counting", None), "sent", None)
+    sent = getattr(counting, "sent", None)
     if names and sent and "round" in df.columns:          # ... nor what the study's program wrote of itself (`per`, a run's number): no run was given it
         outside = ~(pd.to_numeric(df["round"], errors="coerce") > 0)
         names = [c for c in names if c in sent or bool(df.loc[outside, c].notna().any())]
+    return names
+
+
+def unused_of(table: pd.DataFrame, q: Dict, counting: Any = None) -> List[str]:
+    """... of a question."""
+    roles = q.get("roles") or {}
+    return unused(table, roles, guess_of(table), counting or q.get("counting")) if "ignore" in roles.values() else []
+
+
+def unused_in(p) -> List[str]:
+    """... of a prepared question."""
+    return [] if p.asked is None else unused_of(*p.asked, p.counting)
+
+
+def at_of(df: pd.DataFrame, names: Sequence[str], rows: Sequence[Any]) -> List[Dict]:
+    """[{column, values, at}]: what each of these columns was in these rows (by their labels)."""
+    out = []
+    for c in names:
+        at = [v.item() if hasattr(v, "item") else v for v in pd.unique(df[c].loc[rows].dropna())]
+        out.append({"column": str(c), "values": int(df[c].nunique()), "at": sorted(at)[:6]})
+    return out
+
+
+def left_at(p, names: Sequence[str], i: int) -> List[Dict]:
+    """Where set i of a prepared question was measured, by the columns it leaves out."""
+    return at_of(p.trail.raw if p.trail is not None else p.df, names, p.row_id[p.set_id == i]) if names else []
+
+
+def left_out(df: pd.DataFrame, roles: Dict[str, str], guess: Dict[str, str], p, data: Dict,
+             of: Optional[int] = None) -> List[Dict]:
+    """C4: the inputs the question leaves out though they vary: [{column, values, at}] - `at` is
+    what each was in the best set's runs (of: in that set's), so an answer never reads as if it held whatever that column does. `p`, `data`:
+    the prepared question and its answer (svcore/sweep/evaluate.py)."""
+    names = unused(df, roles, guess, getattr(p, "counting", None))
     if not names:
         return []
     rank = np.asarray(data.get("#rank", []), dtype=float)
@@ -94,11 +141,15 @@ def left_out(df: pd.DataFrame, roles: Dict[str, str], guess: Dict[str, str], p, 
         if of is None and np.asarray(data.get("#complete", np.ones(len(rank))))[i] != 1:        # (measured in some scenarios only: no best over all)
             i = -1
         rows = np.asarray(p.row_id)[np.asarray(p.set_id) == i]
-    out = []
-    for c in names:
-        at = [v.item() if hasattr(v, "item") else v for v in pd.unique(df[c].iloc[rows].dropna())]
-        out.append({"column": str(c), "values": int(df[c].nunique()), "at": sorted(at)[:6]})
-    return out
+    return at_of(df, names, rows)
+
+
+def left_of(p, data: Dict, of: Optional[int] = None) -> List[Dict]:
+    """left_out of a prepared question and its answer: the one every screen, the page for the boss, the decision page and the reports ask."""
+    if p.asked is None or "ignore" not in (p.asked[1].get("roles") or {}).values():
+        return []
+    table, q = p.asked
+    return left_out(p.trail.raw if p.trail is not None else table, q["roles"], guess_of(table), p, data, of)
 
 
 def head(df: pd.DataFrame, n: int = 20) -> List[List]:

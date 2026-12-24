@@ -420,6 +420,7 @@ export const swEn = {
   swOptionsTreeLeadFlat: "Each choice at its own best combination; the difference is from the best of the choices beside it.",
   swOptionsNoGoal: "Choose what to optimize in Columns and goal: each choice is compared by its best combination.",
   swOptionsBest: "best",
+  swOptionsAt: "measured at {at}", swLeftOutEach: "{c} was not taken into account: each choice was measured where it says.",
   swOptionsPrice: "+{p} against {v}",
   swOptionsNoneHolds: "no combination meets the limits",
   swOptionsClosest: "closest: {s}",

@@ -196,7 +196,7 @@ WORDS: Dict[str, Dict[str, str]] = {
     },
     "he": {
         "title": "בחירת {params} כש-{assume} אינו ידוע",
-        "footer": "Signal Viewer · דף החלטה. כל מספר מחושב מהריצות של המחקר; שינוי בדף הוא תרחיש \"מה אם\" על אותן ריצות "
+        "footer": "Signal Viewer · דף החלטה. כל מספר מחושב מהריצות של המחקר; שינוי בדף הוא \"מה אם\" על אותן ריצות "
                   "ואינו נשמר בחזרה.",
         "headerLine": "המטרה: {goal} ({stat} על פני התרחישים) · {sets} צירופים · {cases} מקרים · {runs} ריצות",
         "titleWhole": "בחירת {params}",
@@ -391,6 +391,91 @@ WHERE: Dict[str, Dict[str, str]] = {
 }
 
 
+# no scenario in the question (none marked, or "not used"): nothing holds "in every scenario" and nothing is "the worst of" them. RUNS: a
+# combination has several runs, judged by the worst (the mean ...) of them; ONE: one run each, so its value is its value
+FLAT: Dict[str, Dict[str, str]] = {
+    "en": {
+        "headerLine": "Goal: {goal} ({stat}) · {sets} combinations · {cases} cases · {runs} runs",
+        "headerLineWhole": "Goal: {goal} ({stat}) · {sets} combinations · {runs} runs",
+        "questionWhole": "Choose {params} ({n} combinations) to {goal} ({stat}), so that {conds}.",
+        "question": "Choose {params} ({n} combinations) to {goal} ({stat}), so that {conds}, not knowing {assume}: {order} (most likely first).",
+        "allRuns": "all its runs", "wholeBestSub": "meets every limit - the best {g}",
+        "wholeNone": "No combination meets every limit - see What it would take.", "wholeGet": "{s}: what it gives", "mustHold": "The limits",
+        "overScenarios": "over each combination's runs", "stat_worst": "the worst of its runs", "stat_p90": "P90 of its runs", "stat_mean": "the mean of its runs",
+        "notEveryScenario": "not known: no result", "incompleteInN": "no result in {n} cases",
+        "violinNote": "Each violin: the combination's runs, every run a dot; the black line is the worst of them. Goal chart: the green dashes are the best any "
+                      "combination gives there. Limit charts: the dashed red line is the limit, the shaded side is past it; red means the limit is broken there.",
+        "solvableN": "{n} of {of} cases have a combination that meets the limits.", "noRelax": "No combination has a result in every case in scope.",
+        "p4Say": "Every run of every case: the black line is the worst of them.",
+    },
+    "he": {
+        "headerLine": "המטרה: {goal} ({stat}) · {sets} צירופים · {cases} מקרים · {runs} ריצות",
+        "headerLineWhole": "המטרה: {goal} ({stat}) · {sets} צירופים · {runs} ריצות",
+        "questionWhole": "לבחור {params} ({n} צירופים) כדי {goal} ({stat}), כך ש-{conds}.",
+        "question": "לבחור {params} ({n} צירופים) כדי {goal} ({stat}), כך ש-{conds}, בלי לדעת את {assume}: {order} (הסביר ביותר ראשון).",
+        "allRuns": "כל הריצות שלו", "wholeBestSub": "בתוך כל הגבולות - ה-{g} הטוב ביותר",
+        "wholeNone": "אין צירוף שבתוך כל הגבולות - ראו מה זה דורש.", "wholeGet": "{s}: מה הוא נותן", "mustHold": "הגבולות",
+        "overScenarios": "על פני הריצות של כל צירוף", "stat_worst": "הגרוע מבין הריצות שלו", "stat_p90": "P90 של הריצות שלו", "stat_mean": "ממוצע הריצות שלו",
+        "notEveryScenario": "לא ידוע: אין תוצאה", "incompleteInN": "אין תוצאה ב-{n} מקרים",
+        "violinNote": "כל כינור: הריצות של הצירוף, כל ריצה היא נקודה; הקו השחור הוא הגרועה מביניהן. בגרף המטרה: המקפים הירוקים הם הטוב ביותר שצירוף כלשהו "
+                      "נותן שם. בגרפי המגבלות: הקו האדום המקווקו הוא המגבלה, הצד המוצלל הוא מעבר לה; אדום פירושו חריגה.",
+        "solvableN": "ל-{n} מתוך {of} מקרים יש צירוף שבתוך הגבולות.", "noRelax": "לאף צירוף אין תוצאה בכל מקרה בתחום.",
+        "p4Say": "כל ריצה בכל מקרה: הקו השחור הוא הגרועה מביניהן.",
+    },
+}
+ONE: Dict[str, Dict[str, str]] = {
+    "en": {
+        "headerLine": "Goal: {goal} · {sets} combinations · {cases} cases · {runs} runs", "headerLineWhole": "Goal: {goal} · {sets} combinations, one run each",
+        "questionWhole": "Choose {params} ({n} combinations) to {goal}, so that {conds}.",
+        "question": "Choose {params} ({n} combinations) to {goal}, so that {conds}, not knowing {assume}: {order} (most likely first).",
+        "allRuns": "its run", "wholeMargin": "{x} · {p} margin", "wholePast": "{x} · past by {p}",
+        "stat_worst": "its run", "stat_p90": "its run", "stat_mean": "its run", "overScenarios": "",
+        "violinNote": "Each dot is the combination's one run. Goal chart: the green dashes are the best any combination gives there. Limit charts: the dashed red "
+                      "line is the limit, the shaded side is past it; red means the limit is broken there.",
+        "p4Say": "Its run in every case.",
+    },
+    "he": {
+        "headerLine": "המטרה: {goal} · {sets} צירופים · {cases} מקרים · {runs} ריצות", "headerLineWhole": "המטרה: {goal} · {sets} צירופים, ריצה אחת לכל צירוף",
+        "questionWhole": "לבחור {params} ({n} צירופים) כדי {goal}, כך ש-{conds}.",
+        "question": "לבחור {params} ({n} צירופים) כדי {goal}, כך ש-{conds}, בלי לדעת את {assume}: {order} (הסביר ביותר ראשון).",
+        "allRuns": "הריצה שלו", "wholeMargin": "{x} · מרווח {p}", "wholePast": "{x} · חורג ב-{p}",
+        "stat_worst": "הריצה שלו", "stat_p90": "הריצה שלו", "stat_mean": "הריצה שלו", "overScenarios": "",
+        "violinNote": "כל נקודה היא הריצה האחת של הצירוף. בגרף המטרה: המקפים הירוקים הם הטוב ביותר שצירוף כלשהו נותן שם. בגרפי המגבלות: הקו האדום "
+                      "המקווקו הוא המגבלה, הצד המוצלל הוא מעבר לה; אדום פירושו חריגה.",
+        "p4Say": "הריצה שלו בכל מקרה.",
+    },
+}
+UNSEEN = ("noScenarios", "scenHint", "scenNoRuns")         # what the page has no place for without scenarios
+
+
+def one_run(r: Dict[str, Any]) -> bool:
+    """No scenario, and each combination is one run in each case: nothing is judged over anything."""
+    return not r["grid"]["scenarioColumns"] and r["grid"]["runs"] <= r["grid"]["cells"]
+
+
+def said_in(r: Dict[str, Any], lang: str, opts: Optional[Dict] = None) -> Dict[str, str]:
+    """The words this answer may be told in: those of its scenarios, of where each was measured (C4), or of no scenario at all."""
+    W, la = words_of(lang, opts), lang if lang in FLAT else "en"
+    if r.get("where"):
+        W.update(WHERE[la])
+    if not r["grid"]["scenarioColumns"]:
+        W.update(FLAT[la])
+        if one_run(r):
+            W.update(ONE[la])
+            if r.get("kind") == "whole":
+                W["worstGoal"] = "{g}"
+    return W
+
+
+def left_words(r: Dict[str, Any], lang: str) -> List[Dict[str, str]]:
+    """What the study does not take into account, a sentence for each: `now` with where the best (the chosen one) was measured, and `plain`
+    for when a setting was changed on the page - the best is another then."""
+    from app.boss_file import words
+    from svcore.sweep.boss_page import Words, left_said
+    left, t = (r.get("verdict") or {}).get("left") or {}, Words(words(lang), lang)
+    return [{"now": left_said(t, {**left, "items": [x]})[0], "plain": left_said(t, {"items": [{**x, "at": []}]})[0]} for x in left.get("items") or []]
+
+
 def words_of(lang: str, opts: Optional[Dict] = None) -> Dict[str, str]:
     """The page's words in `lang` with the study's own over them (opts.texts[lang]: any key of WORDS)."""
     W = dict(WORDS["en"])
@@ -417,7 +502,7 @@ def spec(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "",
     if grid["cells"] > GRID_CELLS:          # measured (TR17): ~285 bytes a cell - 300 000 cells are an 85 MB page
         raise DecisionError(f"{grid['cells']} combination x case cells: too many for one page (at most {GRID_CELLS}) - "
                             "keep fewer parameter values or fewer cases (Columns step: a column's Values; Across: leave combinations out)")
-    W = {**words_of(lang, opts), **(WHERE.get(lang, WHERE["en"]) if r.get("where") else {})}
+    W = said_in(r, lang, opts)
     cols = r.get("columns") or [r["column"]]
     d = decide(r)
     levels: Dict[str, Any] = {}
@@ -444,7 +529,7 @@ def spec(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "",
         "check": [{"holding": pv["holding"], "best": pv["best"]} for pv in r["perValue"]],
         "levels": levels or None,
         "recommended": d.rec["key"] if d.rec else None,
-        "chosen": chosen_in(r), "head": head_said(r, lang),
+        "chosen": chosen_in(r), "head": head_said(r, lang), "one": one_run(r), "left": left_words(r, lang), "leftAt": r.get("leftAt"),
     }
 
 
@@ -650,7 +735,7 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
     """`[[sweep across decision]]`: the recommendation, the decision needed and the options at a glance as Markdown
     (words and a table: the page, PDF and Word read the same)."""
     r = named(r, lang)
-    W, PW = {**words_of(lang, opts), **(WHERE.get(lang, WHERE["en"]) if r.get("where") else {})}, PART_WORDS.get(lang, PART_WORDS["en"])
+    W, PW = said_in(r, lang, opts), PART_WORDS.get(lang, PART_WORDS["en"])
     try:
         d = decide(r)
     except DecisionError as e:
@@ -804,6 +889,7 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
                 lines.append(f"- {W['ifCase'].format(c=case_name(w))}{tag}: **{_fmt(x and x['g'])}** "
                              f"{g['goal']['column']}, {status(rec['set'], w)}.")
         out.append("\n".join(lines))
+    out += [x["now"] for x in left_words(r, lang)]
     items = []
     for n, it in enumerate(d.decision, 1):
         k = it["kind"]

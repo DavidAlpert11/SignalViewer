@@ -282,21 +282,16 @@ def coverage(tid: str, q: Dict[str, Any]) -> Dict[str, Any]:
     """SF-1 (C4): what the answer does not cover, for the page and the report - `missed` (some sets did not run in every
     scenario: svcore/sweep/missed.py) and `leftOut` (inputs that vary and are not used, and where the best was)."""
     from svcore.sweep.missed import missed
-    from svcore.sweep.shape import left_out
+    from svcore.sweep.shape import left_of
     p, a = _answer(tid, q)
     t = _get(tid)
-    df, roles = t["df"], q.get("roles") or {}
     out: Dict[str, Any] = {}
-    m = missed(p, q, a["data"]["#holds"] == 1, df.attrs.get("source") or sweep.SOURCE)
+    m = missed(p, q, a["data"]["#holds"] == 1, t["df"].attrs.get("source") or sweep.SOURCE)
     if m:
         out["missed"] = m
-    if any(r == "ignore" for r in roles.values()):
-        kept = t.get("guess")
-        if not kept or kept[0] is not df:                  # the columns' own guess: which of the ignored are inputs
-            kept = t["guess"] = (df, {c["name"]: c["role"] for c in sweep.describe(df)})
-        left = left_out(df, roles, kept[1], p, a["data"])
-        if left:
-            out["leftOut"] = left
+    left = left_of(p, a["data"])
+    if left:
+        out["leftOut"] = left
     return out
 
 

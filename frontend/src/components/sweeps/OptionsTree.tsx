@@ -18,6 +18,8 @@ const nameOf = (n: OptionTreeNode): string => (n.column === SOURCE ? stem(n.valu
 /** The scenario columns the choices are compared at. */
 const holdsOf = (ns: OptionTreeNode[]): string[] => Object.keys(ns.find((n) => n.each?.length)?.each![0].at ?? {});
 const num = (v: number | null | undefined) => (v === null || v === undefined ? "–" : fmtValue(v));
+/** "wind 5": where it was measured, by what is not taken into account. */
+const leftSaid = (s: OptionSet | null): string => (s?.left ?? []).filter((x) => x.at.length).map((x) => `${x.column} ${x.at.map((v) => (typeof v === "number" ? fmtValue(v) : v)).join(", ")}`).join(" · ");
 const setText = (s: OptionSet) => Object.entries(s.params).map(([k, v]) => `${k}=${v === null ? "–" : typeof v === "number" ? fmtValue(v) : v}`).join(", ");
 
 function depthOf(ns: OptionTreeNode[]): number {
@@ -59,6 +61,7 @@ export default function OptionsTree({ study }: { study: Study }) {
               </label>
             )}
             <p className="hint">{t(a.goal.direction === "max" ? "rvLarge" : "rvSmall", { c: `\u2068${a.goal.column}\u2069` })}</p>
+            {(a.unused ?? []).map((c) => <p key={c} className="hint" data-left={c}>{t("swLeftOutEach", { c: `\u2068${c}\u2069` })}</p>)}
             <ul className="sw-opt-nodes" role="tree">{a.children.map((n) => <Node key={n.label} t={t} n={n} depth={1} fold={fold} siblings={a.children} />)}</ul>
             {!!q.split && <p className="hint sw-opt-note">{t("swOptionsSplitNote")}</p>}
           </>
@@ -72,7 +75,7 @@ function Node({ t, n, depth, fold, siblings }: { t: TFn; n: OptionTreeNode; dept
   const head = (
     <span className="sw-opt-node-head">
       <span className={`sw-tag${n.isBest ? " sw-opt-win" : ""}`}><bdi dir="ltr">{nameOf(n)}</bdi></span>
-      {n.each ? null : n.best ? <b className="sw-opt-goal" dir="ltr">{num(n.best.goal)}</b> : <span className="sw-warn-txt">{t("swOptionsNoneHolds")}</span>}
+      {n.each ? null : n.best ? <><b className="sw-opt-goal" dir="ltr">{num(n.best.goal)}</b>{leftSaid(n.best) && <span className="hint" data-at>{t("swOptionsAt", { at: `\u2066${leftSaid(n.best)}\u2069` })}</span>}</> : <span className="sw-warn-txt">{t("swOptionsNoneHolds")}</span>}
       {n.isBest ? <span className="hint">{t("swOptionsBest")}</span>
         : n.price !== null && n.price !== undefined && win ? <span className="hint">{t("swOptionsPrice", { p: num(n.price), v: win.column === SOURCE ? stem(win.value) : win.value })}{n.pricePct !== null && n.pricePct !== undefined ? ` (${num(n.pricePct)} %)` : ""}</span> : null}
     </span>

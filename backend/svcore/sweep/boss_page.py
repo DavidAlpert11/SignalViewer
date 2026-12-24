@@ -323,19 +323,11 @@ def _who(t: Words, c: Dict[str, Any], goal: str) -> Optional[Small]:
                    [(number(q["goal"]), "", q["holds"]) if q["run"] and q["goal"] is not None else ("–", "", None) for q in r["cells"]]) for r in x["rows"]])
 
 
-def _left_out(t: Words, p: Any, a: Dict[str, Any], q: Dict[str, Any], src: Optional[str], chosen: Optional[int]) -> List[str]:
-    """K1: an input that varies and is "not used": the page says it was not taken into account, and at what the one it is about
-    was measured - as Results do (coverage.ts leftOutText)."""
-    from svcore.sweep import describe
-    from svcore.sweep.shape import left_out
-    raw = p.trail.raw if p.trail is not None else p.df
-    roles = {k: v for k, v in (q.get("roles") or {}).items() if v == "ignore" and k != src and k in raw.columns}
-    if not roles:
-        return []
-    guess = {x["name"]: x["role"] for x in describe(raw[list(roles)])}
-    code = "swLeftOutAt" if chosen is None else "bpLeftOutAt"
-    return [t(code, c=iso(x["column"]), v=ltr(", ".join(own(v) for v in x["at"]))) if x["at"] else t("swLeftOut", c=iso(x["column"]))
-            for x in left_out(raw, roles, guess, p, a["data"], chosen)]
+def left_said(t: Words, left: Optional[Dict[str, Any]]) -> List[str]:
+    """K1: an input that varies and is "not used": it was not taken into account, and at what the one this is about was measured
+    (conclusion.py: `left`) - as Results say it (coverage.ts leftOutText)."""
+    code = "bpLeftOutAt" if (left or {}).get("chosen") else "swLeftOutAt"
+    return [t(code, c=iso(x["column"]), v=ltr(", ".join(own(v) for v in x["at"]))) if x["at"] else t("swLeftOut", c=iso(x["column"])) for x in (left or {}).get("items") or []]
 
 
 def _tables(t: Words, c: Dict[str, Any]) -> Optional[Small]:
@@ -475,7 +467,7 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     told = {y["args"].get("goal", y["args"].get("column")) for x in [{"parts": [head["title"]], "set": head.get("title_set")}, *head["lines"]] for y in x["parts"]
             if x.get("set") in (None, (its or {}).get("set")) and "then" in y["args"]} if head and not d else set()
     lim += [(t.said(x["said"]), x["near"]) for x in (its or {}).get("limits") or [] if x["said"] and x["column"] not in told and (x["near"] or x["column"] != goal)]
-    lim += [(x, True) for x in _left_out(t, p, a, q, src, now["set"] if d and now and now.get("is") != 1 else None)]
+    lim += [(x, True) for x in left_said(t, c.get("left"))]
     back = "" if "sent" not in on else t("bpBack", n=t.n(on["sent"])) if on["back"] == on["sent"] else t("bpBackSome", n=t.n(on["back"]), of=t.n(on["sent"]))
     apart = bool(d) and (now or {}).get("is") != 1
     gone = d is not None and now is None
