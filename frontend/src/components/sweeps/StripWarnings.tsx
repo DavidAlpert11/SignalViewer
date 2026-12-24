@@ -1,10 +1,12 @@
 /* What is not as it should be, under the strip's sentence (C1, A4, B7, N4): runs that did not come back - *Why?* and *Go on
    without them*; a better one in what is not counted - *Count it*; a round whose rows did not match - *Count by number* /
    *Leave out*; an added table whose file changed. The codes are the server's, the same as Run says (RoundNotices.tsx). */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
-import { canTick, changeTable, count, countThese, goOnWithout } from "../../sweeps/strip";
+import { lacking as lackingOf } from "../../sweeps/missing";
+import { partOf } from "../../sweeps/coverage";
+import { canTick, changeTable, count, countThese, cutsOf, goOnWithout } from "../../sweeps/strip";
 import type { Study } from "../../sweeps/state";
 import { bestIndex } from "../../sweeps/best";
 import { chooseUnmatched, isUnsaved } from "../../sweeps/studyStore";
@@ -15,7 +17,9 @@ import { saveStudyDialog } from "./StudyPanel";
 
 const AGAIN = 2;                      // runs that failed again, told one by one
 
-export default function StripWarnings({ s, study, onWhy }: { s: StripAnswer; study: Study; onWhy: (rounds: number[]) => void }) {
+export default function StripWarnings({ s, study, onWhy, cuts, lacking, first }: { s: StripAnswer; study: Study; onWhy: (rounds: number[]) => void;
+  /** what was left out by hand (the one line's; Details has the sentence) */ cuts?: ReactNode; /** combinations that miss a scenario */ lacking?: ReactNode;
+  /** in the one line: only the worst, and this for how many more there are */ first?: (more: number) => ReactNode }) {
   const t = useT();
   const lang = useApp((x) => x.lang);
   const [busy, setBusy] = useState(false);
@@ -29,8 +33,7 @@ export default function StripWarnings({ s, study, onWhy }: { s: StripAnswer; stu
     const v = Object.fromEntries((study.answer?.sets ?? []).filter((c) => c.group === "param").map((c) => [c.name, c.kind === "cat" ? c.labels?.[c.values[i]] : c.values[i]]));
     return `${iso(valueText((col("#score") ?? col("#goal"))?.values[i]))} (${setText(v)})`;
   };
-  return <>
-    {s.warnings.map((w) => {
+  const told = s.warnings.map((w) => {
       if (w.code === "runs_missing") return (
         <p key={w.code} className="tp-warn" data-warn={w.code} role="status"><b>{t((w.sent ?? 0) - (w.back ?? 0) === 1 ? "tpMissing1" : "tpMissing", { n: n((w.sent ?? 0) - (w.back ?? 0)), sent: n(w.sent) })}</b>{" "}
           {best() && t("tpMissingBest", { best: best() })}{" "}
@@ -60,7 +63,13 @@ export default function StripWarnings({ s, study, onWhy }: { s: StripAnswer; stu
             <button className="btn outline sm" disabled={busy} onClick={act(() => changeTable(c, { remove: true }, () => {}))}>{t("tpTakeOut")}</button></>}</p>;
       }
       return null;
-    })}
+    }).filter((x) => x !== null);
+  const miss = study.answer && !partOf(study) && lackingOf(study.answer.counts) > 0 ? <p key="lacking" className="tp-warn" data-warn="lacking" role="status">{lacking}</p> : null;
+  const by = cuts && (cutsOf(s, study).length || s.computed_on.fixed) ? <p key="cut" className="tp-warn" data-warn="cut" role="status">{cuts}</p> : null;
+  const all = [...told, ...(miss ? [miss] : []), ...(by ? [by] : [])];
+  if (first) return all.length ? <>{all[0]}{all.length > 1 && first(all.length - 1)}</> : null;
+  return <>
+    {all}
     {again.length > 0 && <p className="hint tp-again">{again.slice(0, AGAIN).map((w) => t("tpAgain", { set: setText(w.values ?? {}), state: t(w.state === "failed" ? "tpAgain_failed" : "tpAgain_not_run"), k: w.round!, used: w.used! })).join(" ")}
       {again.length > AGAIN && ` ${t("tpAgainMore", { n: again.length - AGAIN })}`}</p>}
   </>;

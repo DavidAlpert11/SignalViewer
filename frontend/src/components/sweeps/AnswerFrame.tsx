@@ -15,11 +15,14 @@ export function MoreButton({ groups, label, className = "" }: { groups: () => Mo
   return <button className={`btn outline fr-more ${className}`} data-act="more" aria-haspopup="menu" onClick={(e) => openUnder(e, moreItems(groups()))}>{label ?? t("frMore")} ▾</button>;
 }
 
-export default function AnswerFrame({ step, testId, above, mark = null, title, tone, lead, notes = [], acts, more, children }: {
+export default function AnswerFrame({ step, testId, above, below, mark = null, title, tone, lead, notes = [], acts, more, children }: {
   /** the step's own class and test hook */
   step: string;
   testId?: string;
+  /** row A: what was looked for, beside the buttons */
   above?: ReactNode;
+  /** row B: what is computed on, when there is something to choose or to know */
+  below?: ReactNode;
   mark?: Mark;
   title: ReactNode;
   /** warn: the answer itself is a warning (runs did not come back) */
@@ -34,8 +37,12 @@ export default function AnswerFrame({ step, testId, above, mark = null, title, t
   return (
     <div className={`fr fr-${step}`} data-frame={step}>
       <header className="fr-head">
+        <div className="fr-top">
+          <div className="fr-above">{above}</div>
+          {(acts || more) && <div className="fr-acts">{acts}{more && <MoreButton groups={more} />}</div>}
+        </div>
+        {below}
         <div className="fr-say" data-testid={testId}>
-          {above}
           <h1 className={`fr-answer${tone ? ` ${tone}` : ""}`} data-mark={mark ?? undefined}>
             {mark === "circle" && <span className="fr-star open" aria-hidden="true">○</span>}
             {mark === "check" && <span className="fr-star check" aria-hidden="true">✓</span>}
@@ -43,7 +50,6 @@ export default function AnswerFrame({ step, testId, above, mark = null, title, t
           {lead && <p className="fr-lead">{lead}</p>}
           {said.map((x, i) => <div key={i} className="fr-note">{x}</div>)}
         </div>
-        {(acts || more) && <div className="fr-acts">{acts}{more && <MoreButton groups={more} />}</div>}
       </header>
       {children}
     </div>

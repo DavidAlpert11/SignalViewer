@@ -1,3 +1,4 @@
+import type { Concluded } from "./model";
 /* W0 contract: the study file (.svstudy.json, docs/dev/study.schema.json, svcore/study.py) and the
    /api/sweeps/* response shapes (tests/fixtures/sweeps/*.json). Types only - the panel and
    its calls build on these. Unknown keys of a study are kept: a study is edited as a whole object and
@@ -343,6 +344,8 @@ export interface Completing { kind: "never_sent"; n: number; runs: number; ticke
 export interface FailedRound { round: number; n: number; sent: number; reason: string; reasons: { reason: string; n: number }[];
   at: { column: string; value: number | string; n: number; reason: string;
     fix: { code: "leave_out"; args: { column: string; value: number | string }; edits: Record<string, unknown>[]; gone_on_without: number } | null } | null;
+  /** every run at these values failed, and none elsewhere; again: they would fail again the same way */
+  at_values?: { column: string; values: (number | string)[]; n: number } | null; again?: Concluded | null;
   outside: boolean; twice: { n: number; reason: string; combinations: Values[] } | null; offer: number }
 /** MS-1: what changed in the columns since the earlier rounds (svcore/loop.py changes()). */
 export interface MidStudy {

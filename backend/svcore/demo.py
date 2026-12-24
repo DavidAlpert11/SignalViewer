@@ -136,7 +136,7 @@ def reference(s: studies.Study) -> Dict[str, Any]:
     rk = sweeps_common.rank(s, frames)
     best = next((x for x in rk["rows"] if x["feasible"]), None)
     if best is None:
-        raise L.LauncherError("Nothing in the full grid holds in every table: loosen a constraint of the demo study.")
+        raise L.LauncherError("Nothing in the full grid meets the limits in every table: loosen a constraint of the demo study.")
     ref = {"key": key, "score": float(best["score"]), "values": best["values"], "values_count": int(len(grid)),
            "runs": int(runs), "seconds": round(time.perf_counter() - t0, 3)}
     with open(path, "w", encoding="utf-8") as f:
@@ -211,7 +211,7 @@ def sentence(p: Dict[str, Any]) -> str:
     """The one-sentence result (English; the panel has its own en / he text from the same numbers)."""
     pts = [x for x in p["points"] if x["gap_pct"] is not None]
     if not pts:
-        return "No value holds in every drone yet."
+        return "No value meets the limits in every drone yet."
     hit = next((x for x in pts if x["gap_pct"] <= p["tolerance_pct"]), None)
     last = hit or pts[-1]
     within = hit is not None

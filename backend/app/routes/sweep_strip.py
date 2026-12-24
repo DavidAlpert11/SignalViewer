@@ -4,7 +4,7 @@ answers are app/routes/sweep.py's."""
 import csv
 import json
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from fastapi import APIRouter
@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from app.common import atomic_path, fail
 from app.routes.sweep import QuestionReq, _answer, _get, _jsonable, counting_of, drawn_runs
-from svcore import counted, ready_tables, sweep
+from svcore import counted, ready_tables, sweep, table_match
 from svcore.sweep import best_sets
 from svcore.sweep import strip as strips
 
@@ -33,9 +33,22 @@ def sweep_strip(req: StripReq):
     chip gives by itself is kept."""
     p, a = _answer(req.id, req.question)
     t = _get(req.id)
+    each, compared, reserved, found = chips_of(req.id, req.question, p)
     q = counting_of(t, req.question)
+    details = None
+    if found is not None and q.get("counting") is not None:
+        from svcore import loop
+        details = strips.rounds_said(*(found[0], found[1].id), loop.counted_points(found[0]))
+    return _jsonable(strips.strip(t["df"], p, a, q, each, req.name or os.path.basename(t.get("path") or ""), details, compared, reserved))
+
+
+def chips_of(tid: str, question: Dict[str, Any], p: Any) -> Tuple[Dict[str, Any], Dict[str, Any], Dict[str, Any], Any]:
+    """What each chip gives by itself, each compared table beside the study, what stays to be known of each joined one, whose
+    rounds these are (the study and its table, or None). Kept: the strip and the conclusion both ask."""
+    t = _get(tid)
+    q = counting_of(t, question)
     c = q.get("counting")
-    key = json.dumps([{k: v for k, v in q.items() if k not in ("counting", "study", "sources_not_counted")},
+    key = json.dumps([{k: v for k, v in q.items() if k not in ("counting", "study", "sources_not_counted", "assume", "prefer", "chosen")},
                       None if c is None else [c.version, c.fill, c.only, sorted(c.left_out), [[r.id, r.entry, r.rows, r.why] for r in c.ready]]],
                      sort_keys=True, default=str)
     kept = t.get("chips")
@@ -45,16 +58,22 @@ def sweep_strip(req: StripReq):
         except _ERRORS as e:
             fail(400, str(e))
     found = counted.study_and_table(t.get("path") or "", q.get("study")) if p.counting is not None else None
-    details = None
-    compared: Dict[str, Dict[str, Any]] = {}
-    if found is not None and c is not None:
-        from svcore import loop
+    if found is None or c is None or not c.ready:
+        return kept[2], {}, {}, found
+    near = t.get("beside")
+    if not near or near[0] is not p or near[1] != key:
         try:
-            compared = {r.id: strips.beside(*found, r, p, q) for r in c.ready if r.compare and not r.changed}
+            near = t["beside"] = (p, key, {r.id: strips.beside(*found, r, p, q) for r in c.ready if r.compare and not r.changed})
         except (*_ERRORS, OSError) as e:
             fail(400, str(e))
-        details = strips.rounds_said(*(found[0], found[1].id), loop.counted_points(found[0]))
-    return _jsonable(strips.strip(t["df"], p, a, q, kept[2], req.name or os.path.basename(t.get("path") or ""), details, compared))
+    of = [c.version, [[r.id, r.entry] for r in c.ready if r.joins]]
+    known = t.get("reserved")
+    if not known or known[0] is not t["df"] or known[1] != of:             # (no limit changes it: a file is not read again for one)
+        try:
+            known = t["reserved"] = (t["df"], of, {r.id: table_match.reservations(*found, r.entry) for r in c.ready if r.joins})
+        except (*_ERRORS, OSError) as e:
+            fail(400, str(e))
+    return kept[2], near[2], known[2], found
 
 
 class CountReq(BaseModel):
@@ -141,8 +160,10 @@ def _best(req: BestReq) -> Dict[str, Any]:
             fail(400, "That combination is not among those counted now.")
     got = best_sets.table(p, a, req.question, req.which, req.n, req.per_run, found, req.each, one)
     got["about"] = about_of(p, a, req.question, os.path.basename(t.get("path") or ""), found[0].name or os.path.basename(found[0].path) if found else "")
+    if got["one_said"]:
+        got["about"].insert(-1, ("Note", got["one_said"]["text"]))
     if not got["rows"]:
-        fail(400, "No set holds, so there is no best to take: loosen a limit, or look at what fails.")
+        fail(400, "No combination meets the limits, so there is no best to take: loosen a limit, or look at what fails.")
     return got
 
 
@@ -196,6 +217,6 @@ def sweep_best_export(req: BestExportReq):
     path = os.path.abspath(os.path.expanduser(req.path))
     table_kind(path)
     got = _best(req)
-    names: List[str] = [c["name"] for c in got["columns"]]
+    names = best_sets.file_columns([c["name"] for c in got["columns"]])
     write_table(path, names, got["rows"], got["about"])
     return {"path": path, "rows": len(got["rows"]), **{k: got[k] for k in ("sets", "commands", "problem")}}

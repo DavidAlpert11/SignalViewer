@@ -77,18 +77,21 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".sw-open-whole").click()
     _settled(pg)
     # 1. what did I check, and look for? one closed line; opened: the values, the assumption, the rounds
-    assert "smallest miss, at most 25" in "".join(c for c in pg.locator(".ck-line").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    assert "Smallest miss in the worst wind, with payload 100, at most 25" in "".join(c for c in pg.locator(".ck-line").inner_text() if c not in "\u2066\u2067\u2068\u2069")
     assert pg.locator(".tp-strip").count() == 0
     _checked(pg)
     text = pg.locator(".ck-values").inner_text()
-    assert "azimuth" in text and "payload" in text and "96 of 96 runs came back" in pg.locator(".tp-sentence").inner_text()
+    assert "azimuth" in text and "payload" in text and "all 48 tried" not in text
+    pg.locator(".tp-details-btn").click()
+    assert "96 of 96 runs came back" in pg.locator(".tp-sentence").inner_text()
+    pg.locator(".tp-details-btn").click()
     pg.locator(".ck-line").click()
     # 2 - 3. a few good ones, solid or on a single value - and what it was judged on
     head = pg.locator("[data-testid=sw-best]").inner_text()
-    assert "azimuth 60, gain 2" in head and "miss is 10 at the worst wind of 0 and 5, with payload 100" in "".join(c for c in head if c not in "\u2066\u2067\u2068\u2069")
+    assert "azimuth 60, gain 2" in head and "miss 10 · " in "".join(c for c in head if c not in "\u2066\u2067\u2068\u2069")
     places = pg.locator("[data-testid=sw-places]")
     assert places.locator("h2").inner_text() == "1 solid place, 1 on a single value"
-    assert "solid: 4 of 4 beside it hold" in places.inner_text() and "on a single value: 0 of" in places.inner_text()
+    assert "solid: 4 of 4 beside it meet the limits" in places.inner_text() and "on a single value: 0 of" in places.inner_text()
     svg = pg.locator("[data-testid=sw-picture] svg")
     assert svg.get_attribute("data-points") == "24" and svg.locator("[data-line]").count() == 2            # every combination, a line through each good one
     # one black button; the budget (T2.11): 12 controls and one of them black
@@ -96,7 +99,7 @@ def test_his_seven_questions(pg, tmp_path):
     assert pg.locator(".fr button:visible, .fr select:visible, .fr input:visible").count() <= 12
     # 4. an assumption that turns out otherwise: the line switches the picture, and back
     line = pg.locator(".ask[data-line='assume:payload']")
-    assert "If payload is 120, not 100?" in line.inner_text() and "over the limit" in line.inner_text() and "but nothing beside it holds" in line.inner_text()
+    assert "If payload is 120, not 100?" in line.inner_text() and "over the limit" in line.inner_text() and "nothing beside it" in line.inner_text()
     line.click()
     pg.wait_for_selector("[data-testid=sw-picture][data-line='assume:payload'] h2:has-text('turns out otherwise')")
     line.click()
@@ -120,7 +123,7 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
     page = pg.frame_locator("iframe.tp-boss-frame")
     page.locator("h1:has-text('azimuth 60, gain 2')").wait_for()
-    assert "If payload is 120, ✓ breaks the limits: miss is 34" in "".join(c for c in page.locator(".warn").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    assert "If payload is 120, ✓ breaks the limit: miss is 34" in "".join(c for c in page.locator(".warn").inner_text() if c not in "\u2066\u2067\u2068\u2069")
     pg.locator(".tp-boss-page button[aria-label=Close]").click()
     # 7. show what happens in it: what makes the program record is asked once, then the run is in the list
     pg.locator("[data-act=record]").click()
@@ -203,12 +206,13 @@ def test_the_chosen_one_is_never_the_star(pg, tmp_path):
     pg.locator(".cho-ok").click()
     pg.wait_for_selector("[data-testid=sw-chosen]:has-text('it is what we have')")
     assert pg.locator(".fr-answer").get_attribute("data-mark") == "check"
-    assert "azimuth 60, gain 2" in pg.locator("[data-testid=sw-best-is]").inner_text()
+    assert "azimuth 60, gain 2" in pg.locator("[data-testid=sw-best-is]").get_attribute("title")
     marks = pg.locator(".sw-sets-table tbody tr[data-chosen], .sw-sets-table tbody tr[data-best]")
     assert marks.count() == 2 and pg.locator(".sw-sets-table tr[data-best][data-chosen]").count() == 0
     pg.locator(".fr-back").first.click()
     pg.wait_for_selector(".rv-body[data-busy='0']")
     for m in ("star", "check"):
+        pg.wait_for_selector(f".op [data-mark={m}]", state="attached")            # (drawn once its room is measured)
         assert pg.locator(f".op [data-mark={m}]").count() == 1
     card = pg.locator(".ask[data-line='assume:payload']")
     assert card.inner_text().index("✓") < card.inner_text().index("★")
@@ -328,13 +332,13 @@ def test_the_lowest_is_sensitive_and_another_is_solid(pg, tmp_path):
     pg.wait_for_selector(".rv-body[data-busy='0']")
     plain = lambda sel: "".join(c for c in pg.locator(sel).first.inner_text() if c not in "\u2066\u2067\u2068\u2069")
     assert "sensitive. Solid" in plain(".fr-answer"), plain(".fr-say")
-    assert pg.locator(".rv-both").count() == 2 and "Over the limit" not in plain(".fr-say") and "★ holds too" in plain(".fr-say")
+    assert pg.locator(".rv-both").count() == 2 and "if payload is 120" in plain(".fr-say") and "of 5 beside it" in plain(".fr-say")
     pg.locator("[data-act=choose]").click()
     pg.wait_for_selector(".cho-way")
     assert pg.locator(".cho-way input:checked").count() == 0 and pg.locator(".cho-ok").is_disabled()
     ways = pg.locator(".cho-way").all_inner_texts()
-    assert all("miss " in w for w in ways) and any("solid" in w for w in ways), ways
-    pg.locator(".cho-way", has_text="solid").first.click()
+    assert all("miss " in w for w in ways) and all("payload" in w and "beside it" in w for w in ways), ways      # V1: what the assumption does to each
+    pg.locator(".cho-way").nth(1).click()
     pg.locator(".cho-ok").click()
     pg.wait_for_selector("[data-testid=sw-chosen]")
     for a in ("azimuth", "gain"):

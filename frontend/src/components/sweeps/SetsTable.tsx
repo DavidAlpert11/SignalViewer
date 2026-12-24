@@ -71,7 +71,7 @@ export default function SetsTable({ study, c, ranking = false, title, end }: { s
   return (
     <div className="sw-sets">
       <div className="sw-sets-bar">
-        {ticked > 0 ? <Ticked study={study} n={ticked} /> : title}
+        {title}
         <AtPick study={study} />
         {every ? <>
           {ranking && <ShowSets study={study} />}
@@ -82,7 +82,7 @@ export default function SetsTable({ study, c, ranking = false, title, end }: { s
               {OUTPUT_AGGS.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>
           <ColumnPicker options={tableOptions(t, study)} value={show} onChange={(ids) => setView({ tableColumns: ids })}
             label={t("swColumnsOf", { n: show.length, of: tableOptions(t, study).length })} />
-        </> : !ticked && <button className="linklike sw-every" onClick={() => setScreen(study.tableId, { every: true })}>{t("rvEveryColumn")}</button>}
+        </> : <button className="linklike sw-every" onClick={() => setScreen(study.tableId, { every: true })}>{t("rvEveryColumn")}</button>}
         {sort && <button className="linklike" onClick={() => setView({ tableSort: null })}>{t("swBestFirst")}</button>}
         {(every || order.length < a.counts.sets) && <span className="hint sw-count">{t("swSetsInTable", { n: order.length.toLocaleString() })}</span>}
         {pages > 1 && <span className="sw-pages">
@@ -107,7 +107,7 @@ export default function SetsTable({ study, c, ranking = false, title, end }: { s
             {rows.map((i) => (
               <tr key={i} className={`${v.pinned === i ? "pinned" : ""}${activeM?.[i] ? " in-group" : ""}${holds[i] === 1 && !unjudged ? " holds" : ""} status-${unjudged ? "none" : status[i]}`} data-status={status[i]} data-best={i === best ? 1 : undefined} data-chosen={i === mine ? 1 : undefined} onClick={() => setView({ pinned: i })}>
                 <td className="st st-0" onClick={(e) => e.stopPropagation()}>
-                  <input type="checkbox" aria-label={t(study.studyTable ? "swRerunThis" : "rvTickIt")} checked={inRerunNow(study, i)}
+                  <input type="checkbox" title={t("rvTickTip")} aria-label={t(study.studyTable ? "swRerunThis" : "rvTickIt")} checked={inRerunNow(study, i)}
                     onChange={() => useSweeps.getState().toggleRerun(i)} />
                 </td>
                 <td className="st st-1 num" title={i === mine ? t("rvChosenMark") : undefined}>{labelOf(cols.get("#rank")!, cols.get("#rank")!.values[i])}</td>
@@ -133,6 +133,8 @@ export default function SetsTable({ study, c, ranking = false, title, end }: { s
         {!order.length && <p className="empty-note" data-empty="shown">{showKeyOf(study) === "holds" && !heldOf(study) ? t("dvNoneHold") : t("swNoSetsShown")}{" "}
           <button className="linklike" onClick={() => useSweeps.getState().setView({ filters: {}, filterTab: {}, show: "all", onlyHolding: false, scope: { key: "", steps: [] } })}>{t("dvShowAll")}</button></p>}
       </div>
+      {/* at the foot: nothing above it changes its place when a row is ticked */}
+      {ticked > 0 && <div className="sw-ticked-foot"><Ticked study={study} n={ticked} /></div>}
     </div>
   );
 }

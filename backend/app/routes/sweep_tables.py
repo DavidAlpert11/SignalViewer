@@ -160,10 +160,11 @@ def sweep_export_sets(req: ExportSetsReq):
             return int(v == 1)
         return "" if isinstance(v, float) and not np.isfinite(v) else v
     from app.routes.sweep_strip import about_of, write_table
+    from svcore.sweep.best_sets import file_columns
     # C4: a set measured in some scenarios only is no use without them, whichever columns are on screen
     first = [c for c in a["data"] if c.startswith("#at:") and c not in cols]
     names = [*(c[4:] for c in first), *(req.labels.get(c, c[4:] if c.startswith("#at:") else c) for c in cols)]
-    write_table(path, names, [[cell(c, i) for c in [*first, *cols]] for i in req.sets], about_of(p, a, req.question, os.path.basename(_get(req.id).get("path") or "")))
+    write_table(path, file_columns(names), [[cell(c, i) for c in [*first, *cols]] for i in req.sets], about_of(p, a, req.question, os.path.basename(_get(req.id).get("path") or "")))
     return {"path": path, "rows": len(req.sets)}
 
 

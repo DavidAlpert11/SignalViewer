@@ -52,8 +52,11 @@
 
 - **Sweeps:** the first screen lists the studies you opened or saved lately. A recording's setting can be pasted as your program's line has it (`../model/config.xml:record 1`); the recordings list follows new runs by itself, a failed run is not counted as a recording, and an opened flight's name says its scenario. The "?" at *Results* on the Run screen says what `next`, `stat` and `loop_progress.json` are.
 
+- **Sweeps, Results and Data: the answer in five lines at most, and the picture right under it.** "Meets the limit" / "בתוך הגבול" in place of "holds". Before you choose, each combination says what happens to it if an assumption turns out otherwise. An added table keeps what was assumed for it and how far its shared runs differ, and says when its best is a combination already shown. Runs that failed at certain values of an input say so, and that running them again would probably not help. Ticking a row or setting a limit no longer moves what is under the pointer.
+
 ### Fixed
 
+- **Sweeps: a study whose runs are made outside the app** calls a combination that lacks a scenario missing, on the page and on the command line.
 - **Sweeps: a sentence under ★ could be about another combination** ("over the limit if payload is 120" when ★ holds there). What is said of a combination is its own, by the server.
 - **Sweeps: a recording and a round asked at the same moment** no longer say that another program runs the study, and the study stays held until the last of them has ended.
 - **Sweeps: a column keeps its file, values and limits when what it is changes.** Changing an input from *must hold in all* to an assumption dropped the file its value is written in, and the command sent the bare name.

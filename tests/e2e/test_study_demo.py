@@ -48,6 +48,6 @@ def test_run_until_converged_writes_the_answer(pg, lang):
         assert nxt.inner_text() == "Open the three drones' study"
         nxt.click()
         pg.wait_for_selector("[data-shot='study'][data-settled='1']", timeout=60000)
-        pg.wait_for_function("document.querySelector('.cp-count')?.innerText.startsWith('14 of 150 sets hold in every table')", timeout=60000)
+        pg.wait_for_function("document.querySelector('.cp-count')?.innerText.startsWith('14 of 150 sets meet the limits in every table')", timeout=60000)
         pg.wait_for_selector(".demo-guide[data-demo='smartSweepDemo'][data-step='done']")
-        assert "14 of 150 gain values hold for every drone" in pg.locator(".demo-guide .demo-text").inner_text()
+        assert "14 of 150 gain values meet the limits for every drone" in pg.locator(".demo-guide .demo-text").inner_text()

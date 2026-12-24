@@ -23,7 +23,7 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
 2. **Read the table with no question asked:** `signalviewer-cli report --auto --sweep table.csv --out round.html` - the
    best set by its worst case, what moves each result, failures, what to try next. When it says *Nothing here was judged*
    (no column was recognised as a parameter), name the columns in step 3 - it is not an "all is well".
-3. **Which sets hold:** write the question and ask:
+3. **Which sets meet the limits:** write the question and ask:
 
    ```json
    {"conditions": [{"column": "overshoot_pct", "op": "<=", "value": 15, "mode": "all"}],
@@ -31,7 +31,7 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    ```
 
    `signalviewer-cli sweep table.csv --question question.json --top 5 --json` - how many sets meet every condition
-   in every scenario, and the best. A study saved by the app (`.svsweep`) is a question too. Exit 1: none holds.
+   in every scenario, and the best. A study saved by the app (`.svsweep`) is a question too. Exit 1: none meets the limits.
    The same without a file, flag by flag (on top of `--question` when both are given):
    `signalviewer-cli sweep table.csv --goal energy_wh:min --judge mean --condition "overshoot_pct <= 15" --json`.
    - `--judge worst|mean|median|p90|best` - how a set's goal is judged over its scenarios (default: its worst case;
@@ -210,7 +210,7 @@ signalviewer-cli study-help values --study try_study/one_at_a_time.svstudy.json 
 
 ## Tell the user
 
-How many sets hold out of how many, the best (its values and goal) and how it was judged (worst case, mean...),
+How many sets meet the limits out of how many, the best (its values and goal) and how it was judged (worst case, mean...),
 which condition limits the rest, and the command. With design choices: each branch's best and the winner's margin.
 After a loop: the rounds run, why it stopped, the best set. Say plainly when nothing holds and which condition is
 closest.

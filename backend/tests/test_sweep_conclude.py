@@ -68,7 +68,7 @@ def test_what_is_said_of_smooth_functions_is_nearly_always_true():
 def test_a_cut_only_where_it_separates():
     d, g = check.clear()
     x = conclude.split(Grid(None, d), (d["gain"] <= 60).to_numpy())
-    assert (x["code"], x["args"]) == ("split_low", {"input": "gain", "value": 60, "yes": 42, "of": 42, "yes2": 0, "of2": 21})
+    assert (x["code"], x["args"]) == ("split_low", {"input": "gain", "value": 60, "yes": 42, "of": 42, "yes2": 0, "of2": 21, "lim": "many"})
     x = conclude.split(Grid(None, d), (d["delay"] >= 3).to_numpy() & (np.arange(len(d)) != 4))
     assert x["code"] == "split_high" and x["args"]["value"] == 3 and (x["args"]["yes"], x["args"]["of"]) == (44, 45)
     # a middle range does separate, but by no one cut: nothing is said, "no single input" would be untrue

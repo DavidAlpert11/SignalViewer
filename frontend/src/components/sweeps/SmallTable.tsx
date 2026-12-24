@@ -9,7 +9,7 @@ export default function SmallTable({ table, title = true, onPick }: { table: Sma
         <thead><tr><th><bdi dir="ltr">{table.corner}</bdi></th>{table.head.map((h, i) => <th key={i}><bdi>{h.text}</bdi>{h.note && <small>{h.note}</small>}</th>)}</tr></thead>
         <tbody>{table.rows.map((r, k) => <tr key={k} data-who={r.mark || r.name}><th>{r.mark && <span className={`smt-mark${r.mark.startsWith("★") ? " ok" : ""}`}>{r.mark}</span>}<bdi>{r.name}</bdi></th>
           {r.cells.map((x, i) => <td key={i} className={x.ok === false ? "bad" : ""} data-ok={x.ok === null ? undefined : x.ok ? 1 : 0}>
-            {x.set !== undefined && onPick ? <button className="linklike" onClick={() => onPick(x.set!)}>{x.text}</button> : <bdi>{x.text}</bdi>}{x.note && <small>{x.note}</small>}</td>)}</tr>)}</tbody>
+            {x.set !== undefined && onPick ? <button className="linklike" onClick={() => onPick(x.set!)}>{x.text}</button> : <bdi>{x.text}</bdi>}{x.note && <small>{x.star && <span className="fr-star ok">★</span>}{x.note}</small>}</td>)}</tr>)}</tbody>
       </table>
     </div>
   );

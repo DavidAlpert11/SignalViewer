@@ -16,6 +16,7 @@ uses most (`grep -rho "<word>" frontend/src/i18n/he | wc -l`) and add it here.
 | report | דוח, דוחות | דו"ח | |
 | requirement | דרישה, דרישות | | A checks file's requirement name in Hebrew: `"names": {"he": "..."}` (docs/command-line.md). |
 | limit (a line on a plot) | גבול, גבולות | | "סף" for a threshold that starts something (an event, a condition). |
+| meets the limit / the limits (Sweeps) | בתוך הגבול / בתוך הגבולות | | Never "עומד בגבול" (read as "right on the edge"); its pair is "מעל הגבול", or "חורג מהגבול" where the side is not known. |
 | template | תבנית | | |
 | tab (of plots) | לשונית, לשוניות (feminine: הלשונית הזו, לשונית חדשה) | טאב, טאבים | The Tab character (a separator): "תו Tab". `test_a_tab_is_lashonit` checks the UI, the backend, the examples, the docs and the README. |
 | tolerance | טולרנס | | |

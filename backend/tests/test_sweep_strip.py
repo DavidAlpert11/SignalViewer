@@ -247,6 +247,49 @@ def test_no_point_is_left_out_of_what_is_shown(tmp_path):
     assert 5000.0 in values(next(c for c in r["runs"]["columns"] if c["name"] == "miss"))
 
 
+def test_a_joined_table_keeps_its_reservations(tmp_path):
+    """Round 4: the value assumed for it and how far its shared runs differ were known only while it was being added."""
+    s = made(tmp_path, **ready(tmp_path, {"miss": [16.0]}, values={"az": 40}))
+    for lim in (40, 10):                                  # (no limit changes it)
+        r = post("/api/sweep/strip", id=table_of(s), question={**Q, "conditions": [{"column": "miss", "op": "<", "value": lim, "mode": "all"}]})
+        c = next(c for c in r["chips"] if c.get("table"))
+        assert [x["text"] for x in c["reservations"]] == ["az = 40 is assumed there.", "miss differs by up to 6.2 % in 1 of 1 shared runs."]
+
+
+@pytest.mark.parametrize("as_", ["join", "compare"])
+def test_the_best_of_another_table_is_a_place_already_shown(tmp_path, as_):
+    def ask(cols, **more):
+        r = ready(tmp_path, cols, **more)
+        r["ready_tables"][0]["as"] = as_
+        s = made(tmp_path, **r)
+        c = post("/api/sweep/conclusion", id=table_of(s), question=Q)
+        return c["other_tables"][0], c["places"]
+    x, places = ask({"az": [80, 40], "miss": [8.5, 16.0]})
+    assert places[0]["values"] == {"az": 80} and x["best"]["goal"] == 8.5 and x["same_as"] == "*"
+    assert x["said"]["text"] == "The best of mine is the same combination as ★."
+    x, _ = ask({"az": [40, 100], "miss": [16.0, 39.0]})
+    assert x["best"]["values"] == {"az": 40} and x["same_as"] is None and x["said"] is None
+
+
+def test_the_best_ten_say_when_they_are_of_one_scenario(tmp_path):
+    df = pd.DataFrame({"az": range(1, 9), "wind": [0] * 4 + [5] * 4, "miss": [1.0, 2, 3, 4, 11, 12, 13, 14], "_source": ["A"] * 4 + ["B"] * 4})
+    df.to_csv(tmp_path / "t.csv", index=False)
+    tid = opened(tmp_path / "t.csv")
+    q = {**Q, "roles": {**ROLES, "_source": "param"}}
+    r = post("/api/sweep/best", id=tid, question=q, which="top", n=4)
+    assert r["one_scenario"] == {"wind": 0} and r["one_said"]["text"] == "All 4 were measured at wind = 0 only."
+    assert post("/api/sweep/best", id=tid, question=q, which="top", n=5)["one_said"] is None
+    # the file: a table's name under a word a reader knows, and no line of About with nothing to say
+    out = post("/api/sweep/best/export", id=tid, question=q, which="top", n=4, path=str(tmp_path / "best.xlsx"))
+    got = pd.read_excel(out["path"], sheet_name=None)
+    assert "table" in got["Best"].columns and "_source" not in got["Best"].columns and set(got["Best"]["table"]) == {"A"}
+    about = got["About"]
+    assert "Study" not in set(about["What"]) and not about["Value"].isin(["-", ""]).any() and about["Value"].notna().all()
+    assert r["one_said"]["text"] in set(about["Value"])
+    post("/api/sweep/export-sets", id=tid, question=q, sets=[0, 1], columns=["_source", "az", "miss"], path=str(tmp_path / "sets.csv"))
+    assert list(pd.read_csv(tmp_path / "sets.csv").columns) == ["wind", "table", "az", "miss"]
+
+
 def test_the_best_goes_out_with_its_command(tmp_path):
     prog = tmp_path / "prog.py"
     prog.write_text("")
@@ -262,7 +305,7 @@ def test_the_best_goes_out_with_its_command(tmp_path):
     out = post("/api/sweep/best/export", id=tid, question=Q, which="holding", path=str(tmp_path / "best.xlsx"))
     assert out["rows"] == 3 and pd.read_excel(out["path"])["rank"].tolist() == [1, 2, 3]
     none = {**Q, "conditions": [{"column": "miss", "op": "<", "value": 0, "mode": "all"}]}
-    assert "No set holds" in post("/api/sweep/best", 400, id=tid, question=none)["detail"]
+    assert "No combination meets the limits" in post("/api/sweep/best", 400, id=tid, question=none)["detail"]
 
 
 def test_a_row_per_run_of_the_best(tmp_path):

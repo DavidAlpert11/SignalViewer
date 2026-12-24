@@ -233,7 +233,7 @@ def test_limits_on_the_charts_one_head_and_the_legend(pg):
     w_pane = pts.evaluate("e => e.clientWidth")
     w_plot = pts.locator(".sw-scatter-box canvas").evaluate("e => e.getBoundingClientRect().width")
     assert w_plot >= w_pane - 40, (w_plot, w_pane)                                  # no dead space beside it
-    assert hist.locator(".sw-legend [data-series='holds']").count() == 1
+    assert hist.locator(".sw-legend [data-series='meets the limits']").count() == 1
     _step(pg, "goals")                                                              # nothing holds now
     limit(pg, "roll_error_deg", "<=", 1.5)
     pg.wait_for_function("document.querySelector('.sw-goal-count')?.innerText.trim().startsWith('0 ')")
@@ -241,7 +241,7 @@ def test_limits_on_the_charts_one_head_and_the_legend(pg):
     _tab(pg, "charts")
     hist = pg.locator(".sw-pane[data-kind='histogram']")
     hist.locator(".sw-legend").wait_for()
-    assert hist.locator(".sw-legend [data-series='holds']").count() == 0
+    assert hist.locator(".sw-legend [data-series='meets the limits']").count() == 0
     assert hist.locator(".sw-legend [data-series='the others']").count() == 1
 
 

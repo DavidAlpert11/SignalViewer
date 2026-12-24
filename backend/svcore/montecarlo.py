@@ -386,7 +386,7 @@ def samples_text(mc: Dict[str, Any]) -> str:
 def verdict_text(cmp: Optional[Dict[str, Any]], statistic: str) -> str:
     """The comparison in English words (the CLI, the study report; the page words it in its own language)."""
     if not cmp:
-        return "only one set holds - nothing to compare"
+        return "only one set meets the limits - nothing to compare"
     if cmp["verdict"] == "too_few":
         return (f"too few samples to compare the best with the runner-up ({cmp['n']} in common; at least "
                 f"{MIN_SAMPLES.get(statistic, 10)} for the {statistic}) - run more samples")

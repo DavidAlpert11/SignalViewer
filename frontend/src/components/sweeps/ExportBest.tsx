@@ -12,6 +12,7 @@ import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { stripApi, type Which } from "../../sweeps/stripApi";
 import { iso, stem } from "../../sweeps/stripText";
+import { atColumn, tableRows } from "../../sweeps/view";
 import { openUnder, rankingItems } from "./exportMenus";
 
 const TOP = 10, KINDS = [".csv", ".xlsx"] as const;
@@ -41,7 +42,8 @@ export default function ExportBest({ study, c, onBoss }: { study: Study; c?: Con
   const lang = useApp((x) => x.lang);
   // a best of all is ★; the best ten and all that hold are there also when each was measured in one scenario only (C4)
   const no = !study.answer || bestIndex(study) < 0, where = !!study.answer?.counts.where, none = no && !(where && heldOf(study) > 0);
-  const chosen = c?.chosen?.now ? c.chosen : null;
+  const chosen = c?.chosen?.now ? c.chosen : null, ac = atColumn(study), first = ac ? tableRows({ ...study, view: { ...study.view, tableSort: null, show: "all" } }, true).slice(0, TOP).map((i) => labelOf(ac, ac.values[i])) : [];
+  const ten = ac && first.length > 1 && first.every((x) => x === first[0]) ? { h: `\u2068${ac.column ?? ""}\u2069`, v: first[0] } : null;
   const at = partOf(study)?.holds.join(" + ") ?? "";
   if (!study.answer) return null;
   const why = none ? t("tpExNone") : undefined;
@@ -51,7 +53,7 @@ export default function ExportBest({ study, c, onBoss }: { study: Study; c?: Con
     { label: t("tpBoss"), title: t("tpBossTip"), cmd: "sw-boss", run: onBoss },
     { label: "", sep: true, run: () => {} },
     ...(no && where ? [] : [{ label: t("tpExBest"), disabled: none, why, run: () => {}, items: both("best") }]),
-    { label: t("tpExTop", { n: TOP }), disabled: none, why, run: () => {}, items: both("top") },
+    { label: ten ? t("rhTenAt", { n: TOP, ...ten }) : t("tpExTop", { n: TOP }), disabled: none, why, run: () => {}, items: both("top") },
     ...(where && at ? [{ label: t("rvExTopEach", { n: TOP, h: at }), disabled: none, why, run: () => {}, items: both("top", true) }] : []),
     { label: t("tpExHolding", { n: heldOf(study).toLocaleString(lang === "he" ? "he-IL" : "en-US") }), disabled: none, why, run: () => {}, items: both("holding") },
     ...(no && where ? [] : [{ label: t("tpExRuns"), disabled: none, why, run: run(() => save(t, study, "best", ".csv", true)) }]),

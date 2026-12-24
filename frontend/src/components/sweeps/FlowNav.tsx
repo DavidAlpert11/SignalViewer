@@ -6,6 +6,7 @@ import { flowStep, flowSteps, type FlowStep } from "../../sweeps/flow";
 import { goFlow, runStepOf } from "../../sweeps/goFlow";
 import { useSweeps } from "../../sweeps/state";
 import SaveMenu from "./SaveMenu";
+import BackToStudy from "./BackToStudy";
 import "./frame.css";
 
 const TITLE: Record<FlowStep, TKey> = { data: "swStepData", columns: "swStepColumns", results: "swStepResults", next: "swCenterNext" };
@@ -34,6 +35,7 @@ export default function FlowNav() {
           className={`sw-step-btn${s === cur ? " on" : ""}`} aria-current={s === cur ? "step" : undefined} onClick={() => goFlow(s)}>
           <span className="sw-step-n">{i + 1}</span><b className="sw-step-name" data-name={flowTitle(t, s)}>{flowTitle(t, s)}</b></button>
       ))}
+      <BackToStudy />
       <SaveMenu />
     </nav>
   );

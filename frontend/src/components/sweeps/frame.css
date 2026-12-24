@@ -178,3 +178,45 @@
 .rv-both b { font-weight: 600; color: var(--ink-strong); margin-inline-end: 6px; }
 .rv-both .fr-star { display: inline-block; min-width: 18px; margin-inline-end: 6px; color: var(--muted); }
 .rv-both .fr-star.ok { color: var(--ok); }
+/* the top in five rows (docs/dev/reviews/sf/top_of_results.md): A what was looked for and the buttons, B what it is computed on, C the
+   headline, D and E a line each - none of them wraps where there is room for a page */
+.fr { gap: 10px; }
+.fr-head { flex-direction: column; align-items: stretch; gap: 4px; }
+.fr-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 28px; }
+.fr-above { min-width: 0; flex: 1 1 0; }
+.ck { margin: 0; }
+.ck-line { display: flex; gap: 6px; max-width: 100%; }
+.ck-line > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck.open { margin-bottom: 6px; }
+.ck-strip { margin-top: 0; }
+.ck[data-open="closed"] { display: none; }
+.fr-lead { font-size: var(--fs-lg, 14px); margin: 2px 0 0; }
+.fr-note { margin: 2px 0 0; }
+.tp-strip { padding: 0; }
+.tp-chips .tp-warn { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; padding: 2px 10px; border-radius: 999px; }
+.tp-chips .tp-warn > * { flex: none; }
+.tp-more { color: var(--warn); }
+.fr-num { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border: 1.5px solid var(--ink-strong); border-radius: 50%; font-size: var(--fs-s); font-weight: 600; color: var(--ink-strong); margin-inline-end: 8px; }
+.rv-both { font-size: inherit; }
+.rv-both .fr-star { min-width: 17px; margin-inline-end: 8px; }
+.rv-other { margin-inline-start: 22px; color: var(--muted); }
+.rv-chosen .rv-other.rv-beaten { display: inline; color: var(--warn); font-weight: 600; }
+.fr-worth p { margin: 6px 0 0; color: var(--ink); }
+.sw-steps .sw-back { margin-inline-start: auto; align-self: center; border: 0; padding: 0; background: none; }
+.sw-steps .sw-back + .sa-tools { margin-inline-start: 0; }
+.fr-fig .smt + .fr-figbar { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
+.fr-fig .smt ~ .op { min-height: 200px; }
+.smt th, .smt td { padding: 3px 36px 3px 0; } [dir="rtl"] .smt th, [dir="rtl"] .smt td { padding: 3px 0 3px 36px; }
+.smt td small .fr-star { margin-inline-end: 3px; }
+@media (min-width: 1200px) { .fr-lead, .fr-note, .rv-both, .tp-chips { white-space: nowrap; } .tp-chips { flex-wrap: nowrap; } }
+@media (max-width: 1099px) { .fr-top { flex-wrap: wrap; } }
+.sw-ticked-foot { flex: none; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--panel); position: sticky; bottom: 0; z-index: 3; }
+.cho-note { display: block; }
+.cho-box { width: 460px; }
+.ck-line > span::first-letter { text-transform: uppercase; }
+/* setting a limit moves nothing under the pointer: the line it brings has its place kept */
+.fr-columns .fr-say { min-height: 98px; }
+.gw-cell:not(:has(.sw-limit-met, .sw-limit-held)) .gw-open { margin-bottom: 18px; }
+.sw-plan .ec-say { min-height: 98px; }
+.ec-page .sw-goals-center { order: 9; position: sticky; bottom: 0; z-index: 3; background: var(--bg); }
+.ec-page .sw-goals-center:empty { display: none; }
