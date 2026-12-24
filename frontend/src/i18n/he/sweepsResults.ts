@@ -56,7 +56,7 @@ export const he: typeof en = {
   rdFromOne: "{what} - מתוך {study}", rdFromMany: "{n} הקלטות מתוך {study}", rdBackToStudy: "חזרה למחקר", rdTheStudy: "המחקר",
   dvShowAll: "להציג הכול", dvHideTools: "להסתיר את כלי הגרף", dvHideGroups: "להסתיר את הקבוצות",
   bpLeftOutAt: "{c} לא נלקח בחשבון; ✓ נמדד ב-{c} {v}.",
-  bpBy: "[השם שלך]", bpChose: "בחרנו {set}", bpNotYet: "עוד אין המלצה", bpNotYetWhy: "עוד לא נבחר צירוף. הטוב ביותר עד כה: {set}.", bpNotYetNone: "עוד אין צירוף שבתוך הגבולות.",
+  bpBy: "[השם שלך]", bpChose: "בחרנו {set}", bpNotYet: "עוד אין המלצה", bpNotYetWhy: "עוד לא נבחר צירוף. הטוב ביותר עד כה: {set}.", bpMineBest: "הטוב ביותר ממה שהורץ: {set}.", bpNextGoal: "להגדיר מטרה: מה הכי טוב.", bpNotYetNone: "עוד אין צירוף שבתוך הגבולות.",
   bpAllowed: "מותר: {list}.", bpWorstOf: "ב-{col} הגרוע מבין {among}", bpOver: "על פני {list}", bpWith: "עם {list}", bpTrust: "למה אפשר לסמוך על זה", bpKnown: "מה ידוע עליו", bpChange: "מה ישנה את ההחלטה", bpNext: "מה הלאה",
   bpBack: "כל {n} הריצות חזרו.", bpBackSome: "חזרו {n} מתוך {of} ריצות.", bpNothingChanges: "שום דבר שנוסה לא משנה אותה.", bpUntested: "אף הנחה לא נוסתה בערך אחר.", bpIf: "אם {c} יהיה {v}, {goal} יהיה {then}: מעל הגבול.", bpThen: "אז {set} בתוך הגבולות ({v})", bpName: "השם שלך",
   bpNextRecord: "ריצה אחת עם הקלטה, כדי להראות מה קורה בה.", bpNextRecorded: "יש הקלטה שלו שאפשר לראות.", bpNextCloser: "סבב סביב {mark}: {n} ריצות.", bpNextChoose: "לבחור צירוף, עם הסיבה.", bpNextNone: "לא מתוכנן עוד כלום.",

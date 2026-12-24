@@ -447,6 +447,7 @@ S: Dict[str, Dict[str, Any]] = {
         "wc_nodata": "**No samples around the moment** ({n}): {list}.",
         "wc_hl": "{rec}: {n} signals changed between {a} and {b} s, the first {name} at {t} s",
         "bad_num": "{part}: \"{o}\" needs a number, e.g. {key} 2.",
+        "part_failed": "The {part} part could not be made, a fault of the app ({e}). The rest of the report is whole; Help > Copy error details has what is needed to report it.",
         "bad_opt": "{part}: the option \"{o}\" is not known (known: {known}).",
         "pa_no_match": "No signal of {f} matches \"{n}\".",
         "no_ref": "No object named \"{r}\" (objects: {list}).", "no_base": "No open file named like \"{b}\" (files: {list}).",
@@ -892,6 +893,7 @@ S: Dict[str, Dict[str, Any]] = {
         "wc_nodata": "**אין דגימות סביב הרגע** ({n}): {list}.",
         "wc_hl": "{rec}: {n} סיגנלים השתנו בין {a} ל-{b} ש', הראשון {name} ב-{t} ש'",
         "bad_num": "{part}: \"{o}\" דורש מספר, למשל {key} 2.",
+        "part_failed": "החלק {part} לא נוצר בגלל תקלה באפליקציה ({e}). שאר הדוח שלם; בעזרה ◂ העתקת פרטי השגיאה יש מה שצריך כדי לדווח.",
         "bad_opt": "{part}: האפשרות \"{o}\" אינה מוכרת (מוכרות: {known}).",
         # follow-up 14: what the two-runs analysis (svcore/investigate_runs.py, svcore/naming.py) refuses, said in Hebrew -
         # the English pattern, the sentence with its groups; a sentence with no words here stays as written
