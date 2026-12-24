@@ -220,3 +220,9 @@
 .sw-plan .ec-say { min-height: 98px; }
 .ec-page .sw-goals-center { order: 9; position: sticky; bottom: 0; z-index: 3; background: var(--bg); }
 .ec-page .sw-goals-center:empty { display: none; }
+/* Details are over the page: the answer under them stays where it is */
+.tp-strip { position: relative; }
+.tp-strip .tp-details { position: absolute; top: calc(100% + 4px); inset-inline: 0; z-index: 25; max-height: min(560px, calc(100vh - 230px)); overflow: auto; box-shadow: var(--shadow, 0 12px 32px rgba(0, 0, 0, .18)); }
+/* what is wrong, in the one line: its words give way before its button does */
+.tp-chips .tp-warn > .tp-warn-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tp-chips { min-height: 32px; }

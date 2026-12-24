@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { fmtInt, type TFn } from "../../i18n";
 import { bestIndex } from "../../sweeps/best";
 import { said, setSaid, val, type Conclusion, type ConclusionPlace } from "../../sweeps/conclusion";
-import { leftOutText, partOf } from "../../sweeps/coverage";
+import { heldOf, leftOutText, partOf } from "../../sweeps/coverage";
 import type { Concluded, LimitLeft, MeasuredAt } from "../../sweeps/model";
 import { tableOf } from "../../sweeps/readyTables";
 import { labelOf } from "../../sweeps/scales";
@@ -55,6 +55,7 @@ export function headOf(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null
     return { state: partOf(s) ? "by_scenario" : c!.state, mark: "check", title: set(d.set, now.set), more,
       lines: [tip(t, join([`${g} ${iso(val(now.goal))}`, now.measured?.said && plain(said(t, now.measured.said)), ...assumeWords(t, s, now), ...nearWords(t, now), besideWords(t, s, now)]))] };
   }
+  if (!q.goal) return { state: "no_goal", mark: null, more, title: limits ? t("rvNoGoalHold", { n: n(heldOf(s)), of: n(a.counts.sets) }) : t("sfNoGoalYet"), lines: [limits ? t("rvNoGoalLead") : ""] };
   if (partOf(s)) {
     const m = partOf(s)!, h = m.holds.join(" + "), all = m.each.reduce((k, x) => k + x.sets, 0) === m.sets, max = q.goal?.direction === "max", got = m.each.filter((x) => typeof x.best?.goal === "number");
     // a few scenarios by their values; more: from the lowest to the highest
@@ -66,7 +67,6 @@ export function headOf(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null
     return { state: "by_scenario", mark: null, title, more, lines: [got.length ? t(all ? "rhOnlyOne" : "rhNotAll", { h: iso(h) }) : "",
       <span key="t" className="sw-missed-line">{join([limits && t(one(s) ? "rhWhere1" : "rhWhere", { k: n(m.holding), n: n(m.sets) }), ...unequal])}</span>] };
   }
-  if (!q.goal) return { state: "no_goal", mark: null, more, title: limits ? t("rvNoGoalHold", { n: n(a.counts.holding), of: n(a.counts.sets) }) : t("sfNoGoalYet"), lines: [limits ? t("rvNoGoalLead") : ""] };
   if (!c) {
     const i = bestIndex(s);
     return { state: "wait", mark: i < 0 ? null : "wait", more: [], title: i < 0 ? t("rvWait") : set(Object.fromEntries(a.sets.filter((x) => x.group === "param").map((x) => [x.name, labelOf(x, x.values[i])]))), lines: [error || "\u00a0", "\u00a0"] };

@@ -75,7 +75,7 @@ export const he: typeof en = {
   rhNoResult: "ל-{n} מתוך {of} שורות אין תוצאה", rhAllAt: "כל ה-{n} ב-{c} {v}: \"{reason}\"", rhSomeAt: "{n} מהן ב-{c} {v}: \"{reason}\"", rhReason: "\"{reason}\"", rhReasons: "\"{reason}\" ({n}), ועוד {more} סיבות אחרות", rhAgain: "בהרצה חוזרת הן כנראה ייכשלו באותה צורה",
   rhOneAt: "זו שב-{c} {v}: \"{reason}\"",
   rhBestBack: "הטוב מבין אלה שחזרו: {g} {v} ב-{set}", rhNoneBack: "מבין אלה שחזרו אף אחד לא בתוך הגבולות", rhNoneBack1: "מבין אלה שחזרו אף אחד לא בתוך הגבול", rhClosest: "הקרוב ביותר הוא {set}: {breaks}", rhBreaks: "{c} {v}, מחוץ לגבול שלו",
-  rhInWorst: "ב-{h} הגרוע", rhTriedOf: "נוסו {n} מתוך {of}", rhTriedAll: "כל ה-{n} נוסו", rhTriedN: "נוסו {n}", rhWhy: "למה:", rhStarLower: "★ נמוך יותר: {v}", rhStarHigher: "★ גבוה יותר: {v}", rhWorth: "כדאי לדעת", rhMoreIn: "עוד {n}", rhPlacesMore: "עוד {n}", rhPlacesLess: "פחות",
+  rhInWorst: "ב-{h} הגרוע", rhTriedOf: "נוסו {n} מתוך {of}", rhTriedAll: "כל ה-{n} נוסו", rhTriedN: "נוסו {n}", rhTablesOut: "לא נספרו: {list}", rhPictureGoal: "התמונה מציירת את התוצאה שצריכה להיות הכי קטנה או הכי גדולה, אחרי שקובעים אותה.", rhWhy: "למה:", rhStarLower: "★ נמוך יותר: {v}", rhStarHigher: "★ גבוה יותר: {v}", rhWorth: "כדאי לדעת", rhMoreIn: "עוד {n}", rhPlacesMore: "עוד {n}", rhPlacesLess: "פחות",
   // W: ★ is the best, ✓ the chosen one
   rvAtAll: "הכול", rvRunsCol: "ריצות", rvKeyIn: "בתוך הגבולות", rvKeyOut: "לא", rvExTopEach: "{n} הטובים ביותר לכל {h}", rvCheckedRows: "נבדק: {list}.",
   rvLead: "{g} הכי נמוך: {v}, אבל רגיש. יציב: {solid}", rvLeadMax: "{g} הכי גבוה: {v}, אבל רגיש. יציב: {solid}", 

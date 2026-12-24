@@ -594,8 +594,10 @@ def test_take_out_a_merged_table_delete_a_goal_and_column_groups(pg):
     pg.locator(".tp-details-btn").click()                                        # each table by itself: the strip's Details
     pg.locator(".sw-table-item").nth(2).locator("button[aria-label^='Remove']").click()   # the merged table out again
     pg.locator(".dialog .btn.primary").click()                                   # it cannot be read again: asked first
-    pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 2")
     pg.wait_for_function("document.querySelector('footer.status').innerText.includes('810 runs')")   # back on the first table
+    if pg.locator(".tp-details").count() == 0:
+        pg.locator(".tp-details-btn").click()
+    pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 2")
     pg.locator(".sw-table-item .sw-table-name").first.click()
     # the runs' table: only the outputs
     _tab(pg, "runs")

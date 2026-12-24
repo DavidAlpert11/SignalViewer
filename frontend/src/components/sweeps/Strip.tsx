@@ -3,7 +3,8 @@
    sentence, every cut of the calculation in it (with a x where it can be taken back), what is not as it should be, and
    *Details*. Looking at what is not counted is the plot's (PlotShow.tsx). The server says it all (/api/sweep/strip). */
 import { setSaid } from "../../sweeps/conclusion";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEscape } from "../Overlays";
 import { said as saidBy } from "../../sweeps/conclusion";
 import { fmtInt, useT } from "../../i18n";
 import { pickPaths, useApp, type MenuItem } from "../../store";
@@ -36,6 +37,16 @@ export default function Strip({ study, place, got, lacking }: { study: Study; pl
   const open = useStripDetails((x) => x.open), setOpen = (v: boolean) => useStripDetails.setState({ open: v });
   const [why, setWhy] = useState<number[] | null>(null);
   const [asked, setAsked] = useState<Asked[]>([]);
+  // over the page: a press beside it, Escape or another step closes it
+  const box = useRef<HTMLElement>(null), shut = useCallback(() => useStripDetails.setState({ open: false }), []);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => { const at = e.target as Element; if (at.closest?.(".fr") && !box.current?.contains(at)) shut(); };
+    window.addEventListener("mousedown", off);
+    return () => window.removeEventListener("mousedown", off);
+  }, [open, shut]);
+  useEffect(() => shut, [shut]);
+  useEscape(shut, open);
   if (!s) return <section className="tp-strip" data-place={place} data-busy={busy ? "1" : "0"} aria-label={t("tpLabel")}>{!busy && error && <span className="hint">{error}</span>}
     <div className="tp-chips"><AddTable study={study} rounds={false} onAsk={setAsked} /></div></section>;
   const rounds = s.kind === "study" ? s.chips.filter((c) => c.round !== undefined) : [];
@@ -44,14 +55,15 @@ export default function Strip({ study, place, got, lacking }: { study: Study; pl
   const manyTables = s.many && !field;
   const chips = field ? s.chips.filter((c) => c.table !== undefined) : manyTables ? [] : s.chips;
   const inPlace = place === "results" ? { ...s, warnings: s.warnings.filter((w) => w.code !== "runs_missing") } : s;
+  const amber = inPlace.warnings.length > 0 || cutsOf(s, study).length > 0;       // (there is more to say in the line: how many runs is in the tip)
   const cuts = <Cuts s={s} study={study} />, more = (n: number) => <button className="linklike tp-more" onClick={() => setOpen(true)}>{t("rhMoreIn", { n })} ▾</button>;
   return (
-    <section className="tp-strip" data-place={place} data-busy={busy ? "1" : "0"} data-kind={s.kind} aria-label={t("tpLabel")}>
+    <section className="tp-strip" ref={box} data-place={place} data-busy={busy ? "1" : "0"} data-kind={s.kind} aria-label={t("tpLabel")}>
       {/* one line, never two: the pills, the worst of what is not as it should be, the rest in Details */}
       <div className="tp-chips">
         {field && <StripField s={s} rounds={rounds} study={study} onDetails={() => setOpen(true)} />}
         {manyTables && <button className="btn outline sm tp-many" onClick={() => setOpen(true)}>{t("tpManyTables", { n: s.chips.filter((c) => c.counted).length, of: s.chips.length })}</button>}
-        {chips.map((c) => <StripChip key={chipKey(c)} s={s} c={c} study={study} lean={chips.length > 4} onAsk={(a) => setAsked([a])} />)}
+        {chips.map((c) => <StripChip key={chipKey(c)} s={s} c={c} study={study} lean={chips.length > 4 || (chips.length > 2 && amber)} onAsk={(a) => setAsked([a])} />)}
         {!field && !s.all_counted && canTick(study, s) && <button className="btn outline sm tp-all" onClick={() => { void count(s, "all").catch(notifyError); }}>{t("tpAll")}</button>}
         {/* one of several tables is worked on by itself: the way back to all of them */}
         {s.kind === "tables" && !togetherOf(study) && study.tables.filter((x) => !x.merged).length > 1 && <button className="btn outline sm tp-all" onClick={() => { void joinAll().catch(notifyError); }}>{t("tpAll")}</button>}

@@ -20,7 +20,8 @@ def used(ref: str) -> set:
 
 
 before, after = (sys.argv + ["173a75a", "HEAD"][len(sys.argv) - 1:])[1:3]
-text = "".join(git("show", f"{before}:{w}") for w in WORDS)
+there = set(git("ls-tree", "-r", "--name-only", before, "frontend/src").split())          # (an old commit has not all of them)
+text = "".join(git("show", f"{before}:{w}") for w in WORDS if w in there)
 said = {m[1]: m[3] for m in re.finditer(r"\b([a-z][A-Za-z0-9]{3,})\s*:\s*([\"'`])((?:\\.|(?!\2).)*)\2", text)}
 was, now = used(before), used(after)
 gone = [k for k in said if k in was and k not in now]

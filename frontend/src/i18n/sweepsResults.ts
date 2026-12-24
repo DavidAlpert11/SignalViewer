@@ -89,7 +89,7 @@ export const en = {
   rhNoResult: "{n} of {of} rows have no result", rhAllAt: "All {n} at {c} {v}: \"{reason}\"", rhSomeAt: "{n} of them at {c} {v}: \"{reason}\"", rhReason: "\"{reason}\"", rhReasons: "\"{reason}\" ({n}), and {more} other reasons", rhAgain: "run again, they will probably fail the same way",
   rhOneAt: "The one at {c} {v}: \"{reason}\"",
   rhBestBack: "Best of those that came back: {g} {v} at {set}", rhNoneBack: "Of those that came back none meets the limits", rhNoneBack1: "Of those that came back none meets the limit", rhClosest: "The closest is {set}: {breaks}", rhBreaks: "{c} {v}, outside its limit",
-  rhInWorst: "in the worst {h}", rhTriedOf: "{n} of {of} tried", rhTriedAll: "all {n} tried", rhTriedN: "{n} tried", rhWhy: "Why:", rhStarLower: "★ is lower: {v}", rhStarHigher: "★ is higher: {v}", rhWorth: "Worth knowing", rhMoreIn: "+{n} more", rhPlacesMore: "{n} more", rhPlacesLess: "Fewer",
+  rhInWorst: "in the worst {h}", rhTriedOf: "{n} of {of} tried", rhTriedAll: "all {n} tried", rhTriedN: "{n} tried", rhTablesOut: "Not counted: {list}", rhPictureGoal: "The picture draws the result that should be as small or as large as possible, once it is set.", rhWhy: "Why:", rhStarLower: "★ is lower: {v}", rhStarHigher: "★ is higher: {v}", rhWorth: "Worth knowing", rhMoreIn: "+{n} more", rhPlacesMore: "{n} more", rhPlacesLess: "Fewer",
   // W: ★ is the best, ✓ the chosen one
   rvAtAll: "all", rvRunsCol: "runs", rvKeyIn: "within the limits", rvKeyOut: "not", rvExTopEach: "The best {n} of each {h}", rvCheckedRows: "Checked: {list}.",
   rvLead: "Lowest {g}: {v}, but sensitive. Solid: {solid}", rvLeadMax: "Highest {g}: {v}, but sensitive. Solid: {solid}", 

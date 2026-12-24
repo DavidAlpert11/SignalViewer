@@ -1,7 +1,7 @@
 /* What is not as it should be, under the strip's sentence (C1, A4, B7, N4): runs that did not come back - *Why?* and *Go on
    without them*; a better one in what is not counted - *Count it*; a round whose rows did not match - *Count by number* /
    *Leave out*; an added table whose file changed. The codes are the server's, the same as Run says (RoundNotices.tsx). */
-import { useState, type ReactNode } from "react";
+import { Children, cloneElement, Fragment, isValidElement, useState, type ReactElement, type ReactNode } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { lacking as lackingOf } from "../../sweeps/missing";
@@ -14,6 +14,14 @@ import { notifyError } from "../../sweeps/notify";
 import { bestNumber, iso, roundsIn, setText, stem, valueText } from "../../sweeps/stripText";
 import type { StripAnswer } from "../../sweeps/stripApi";
 import { saveStudyDialog } from "./StudyPanel";
+
+/** One warning in the one line: its words together, cut before its buttons are, and whole in their tip. */
+function inLine(p: ReactElement<{ children?: ReactNode }>): ReactElement {
+  const flat = (x: ReactNode): ReactNode[] => Children.toArray(x).flatMap((y) => (isValidElement<{ children?: ReactNode }>(y) && y.type === Fragment ? flat(y.props.children) : [y]));
+  const all = flat(p.props.children), acts = all.filter((x) => isValidElement(x) && x.type === "button"), words = all.filter((x) => !acts.includes(x));
+  if (words.some((x) => isValidElement(x) && typeof x.type === "function")) return p;                // (it lays out its own words and button)
+  return cloneElement(p, undefined, <span className="tp-warn-text" ref={(e) => { if (e) e.title = e.textContent ?? ""; }}>{words}</span>, ...acts);
+}
 
 const AGAIN = 2;                      // runs that failed again, told one by one
 
@@ -46,7 +54,7 @@ export default function StripWarnings({ s, study, onWhy, cuts, lacking, first }:
       if (w.code === "program_changed") {
         const other = new Set(w.fix?.code === "not_count" ? w.fix.args.rounds : []);
         return <p key={w.code} className="tp-warn" data-warn={w.code} role="status">
-          {w.round === w.was_round ? t("tpProgramMixed", { round: w.round! }) : t((w.rounds ?? []).length === 1 ? "tpProgram1" : "tpProgram", { was_round: w.was_round!, round: w.round!, rounds: roundsIn(w.rounds ?? []) })}{" "}
+          {w.round === w.was_round ? t("tpProgramMixed", { round: w.round! }) : first ? t("tpProgramShort", { was_round: w.was_round! }) : t((w.rounds ?? []).length === 1 ? "tpProgram1" : "tpProgram", { was_round: w.was_round!, round: w.round!, rounds: roundsIn(w.rounds ?? []) })}{" "}
           {can && other.size > 0 && <button className="btn outline sm tp-program-out" onClick={() => { countThese(s, (c) => c.counted && !(c.round !== undefined && other.has(c.round))); }}>{t(other.size === 1 ? "tpProgramOut1" : "tpProgramOut")}</button>}</p>;
       }
       if (w.code === "uncounted_better") {
@@ -67,7 +75,7 @@ export default function StripWarnings({ s, study, onWhy, cuts, lacking, first }:
   const miss = study.answer && !partOf(study) && lackingOf(study.answer.counts) > 0 ? <p key="lacking" className="tp-warn" data-warn="lacking" role="status">{lacking}</p> : null;
   const by = cuts && (cutsOf(s, study).length || s.computed_on.fixed) ? <p key="cut" className="tp-warn" data-warn="cut" role="status">{cuts}</p> : null;
   const all = [...told, ...(miss ? [miss] : []), ...(by ? [by] : [])];
-  if (first) return all.length ? <>{all[0]}{all.length > 1 && first(all.length - 1)}</> : null;
+  if (first) return all.length ? <>{inLine(all[0])}{all.length > 1 && first(all.length - 1)}</> : null;
   return <>
     {all}
     {again.length > 0 && <p className="hint tp-again">{again.slice(0, AGAIN).map((w) => t("tpAgain", { set: setText(w.values ?? {}), state: t(w.state === "failed" ? "tpAgain_failed" : "tpAgain_not_run"), k: w.round!, used: w.used! })).join(" ")}

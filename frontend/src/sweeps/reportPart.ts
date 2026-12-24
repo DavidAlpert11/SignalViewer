@@ -27,6 +27,7 @@ import { deskOf } from "../components/sweeps/Desk";
 import { contourReport } from "./contour";
 import { conclusionQuestion } from "./conclusion";
 import { bossPicture } from "./bossParts";
+import { countedOf, leftOutTables, namedOf } from "./readyTables";
 
 type Lang = "en" | "he";
 
@@ -57,7 +58,9 @@ function questionLines(t: TFn, s: Study): string[] {
 /** How the answer on screen was reached: tables merged, runs left out, filters, keep / exclude, re-run list. */
 function processLines(t: TFn, s: Study): string[] {
   const v = s.view, out: string[] = [];
-  if (s.sources.length > 1) out.push(t("swRepMerged", { list: s.sources.join(" + ") }));
+  const counted = countedOf(s), missing = leftOutTables(s);
+  if (counted.length > 1) out.push(t("swRepMerged", { list: counted.join(" + ") }));
+  if (missing) out.push(t("rhTablesOut", { list: missing }));
   if (s.question.exclude.length) out.push(t("swLeftOutN", { n: s.question.exclude.length }));
   const cols = setColumns(s);
   if (v.scope.key === scopeKey(s))
@@ -171,7 +174,7 @@ function tablePart(study: Study, lang: Lang): Record<string, unknown> | null {
   // the ranking, as Results' table: what is only filtered in Data's plot changes no table (its picture says it is filtered)
   const rows = tableRows(study, true), filtered = shown.length < n;
   return {
-    id: study.tableId, question: wireQuestion(study), decision: decisionOf(study), picture: leads[lang]?.key === leadKey(study, lang) ? { png: leads[lang].png, caption: leads[lang].caption } : null, title: study.name, subtitle: study.sources.join(" + "), sections, labels: { ...reportLabels(t, study), ...(filtered ? { "#plot": `${t("swCenterLines")} (${t("tpAsFiltered")})` } : {}) },
+    id: study.tableId, question: wireQuestion(study), decision: decisionOf(study), picture: leads[lang]?.key === leadKey(study, lang) ? { png: leads[lang].png, caption: leads[lang].caption } : null, title: namedOf(study), subtitle: [countedOf(study).join(" + "), leftOutTables(study) && t("rhTablesOut", { list: leftOutTables(study) })].filter(Boolean).join(" · "), sections, labels: { ...reportLabels(t, study), ...(filtered ? { "#plot": `${t("swCenterLines")} (${t("tpAsFiltered")})` } : {}) },
     ready: !study.studyTable,
     summary: [[t("swRuns"), a.counts.rows], [t("swSets"), a.counts.sets], ...(noScenario(study) ? [] : [[t("swCombos"), a.counts.combos]]),
       [t("swRepHolding"), `${heldOf(study)} / ${a.counts.sets}`], ...(noScenario(study) ? [] : [[t("swMissing"), a.counts.sets - a.counts.complete]]), [t("swRepShownNow"), rows.length]],
@@ -297,14 +300,15 @@ export async function putInReport(): Promise<void> {
   const pinned = !!name && !/[[\]|\n]/.test(name) && !/^across\b/i.test(name)
     && openNames().filter((n) => matchSweepName([n.name], name) === 0).length === 1;
   if (s?.answer) { keep(s, "en"); keep(s, "he"); }          // SF-1: this table's, whatever is worked on when the report is read
+  const called = !studyOpen() && s ? namedOf(s).replace(/\.[^.\s]{1,8}$/, "") : name;              // (the heading: what is counted, not "merged (3 tables)")
   const ref = pinned ? `[[sweep ${name}]]` : "[[sweep]]";
   const has = pinned ? new RegExp(`\\[\\[\\s*sweep\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*(\\||\\]\\])`, "i").test(text) : false;
   if (!has && !/\[\[\s*sweep\s*(\||\]\])/i.test(text)) {
     // SM-E20: a report nobody wrote yet (no text, no title) is the study's report - titled by its name, not "Report", and opening with its decision (no *process in brief* above it)
     const fresh = !!name && !app.ws.report?.doc?.text && !metaOf(app.ws, app.lang).title.trim();
     app.commit((ws) => {
-      if (!fresh) return appendToDoc(ws, app.lang, `${name ? `## ${name}\n\n` : ""}${ref}`);
-      ws.report = { ...metaOf(ws, app.lang), doc: { v: 1, text: placePiece(defaultDocText(ws, app.lang).replace(/^# .*$/m, () => `# ${name}`).replace(/^\[\[process\]\]\n+/m, ""), ref) } };
+      if (!fresh) return appendToDoc(ws, app.lang, `${called ? `## ${called}\n\n` : ""}${ref}`);
+      ws.report = { ...metaOf(ws, app.lang), doc: { v: 1, text: placePiece(defaultDocText(ws, app.lang).replace(/^# .*$/m, () => `# ${called}`).replace(/^\[\[process\]\]\n+/m, ""), ref) } };
       return ws;
     });
   }

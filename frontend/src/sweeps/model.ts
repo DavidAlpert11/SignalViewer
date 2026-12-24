@@ -213,7 +213,7 @@ export interface LogEntry { at: string; kind: LogKind; args: Record<string, stri
   /** left out of the report by hand (S20) */
   hidden?: boolean }
 /** An iteration: the study after each table merged in (1: the first table) - its latest answer. */
-export interface Iteration { n: number; label: string; at: string; sets: number; holding: number; best: number | null }
+export interface Iteration { n: number; label: string; at: string; sets: number; holding: number; best: number | null; /** what was asked: a step of another question is no step of this one (absent: saved before) */ asked?: string }
 
 /** Next runs' choices and their last answer (S06), kept with the study and in the report. */
 export interface NextRuns {
