@@ -449,9 +449,9 @@ def _sea_level(H: np.ndarray, lat, lon) -> np.ndarray:
 def terrain_tile(z: int, x: int, y: int) -> Optional[bytes]:
     """Heights for the 3D view: a 65 x 65 grid (north to south, west to east, edges included) for
     tile (x, y) of level z in the geographic tiling scheme (2 x 1 tiles at level 0), float32."""
-    # (any level up to 20: beyond the grids' detail it is interpolated - the 3D view must get an
+    # (any level up to 30, tiles of centimetres: beyond the grids' detail it is interpolated - the 3D view must get an
     # answer for every tile it asks for, "no data" makes it ask again)
-    if not available() or not (0 <= z <= 20) or not (0 <= x < 2 ** (z + 1)) or not (0 <= y < 2 ** z):
+    if not available() or not (0 <= z <= 30) or not (0 <= x < 2 ** (z + 1)) or not (0 <= y < 2 ** z):
         return None
     d = 180 / 2 ** z
     w, n = -180 + x * d, 90 - y * d
