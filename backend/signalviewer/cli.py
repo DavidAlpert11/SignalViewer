@@ -2135,7 +2135,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", help="the answer as .md, .html, .pdf or .docx (default: Markdown on the screen)")
     p.add_argument("--title", help="the report's title"); p.add_argument("--lang", default="en", choices=("en", "he"))
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_why)
-    p = sub.add_parser("sweep", help="a run envelope's results table: which parameter sets meet the limits in every scenario (exit code for CI)")
+    p = sub.add_parser("sweep", help="a run envelope's results table: which combinations meet the limits in every scenario (exit code for CI)")
     p.add_argument("table", nargs="+", help="the results table (CSV, Parquet, Excel) or a folder of them; several: compared, "
                    "the answer of each (by_table) and of all together")
     p.add_argument("--question", help="a JSON question, or a study saved by the app (.svsweep)")

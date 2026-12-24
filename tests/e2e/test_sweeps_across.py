@@ -153,7 +153,7 @@ def test_a_parameter_is_compared_as_options(pg):
         assert v.locator(gone).count() == 0, gone
     parts = v.locator("select[aria-label='The report shows'] option").all_inner_texts()
     assert parts == ["the options", "with the engineers' appendix"]        # TR23: the options alone, or with the rest
-    v.locator("input[aria-label='Best sets per option']").fill("2")
+    v.locator("input[aria-label='Best combinations per option']").fill("2")
     pg.wait_for_function("document.querySelectorAll('[data-testid=across] .sw-across-options tbody tr').length === 6")
 
 

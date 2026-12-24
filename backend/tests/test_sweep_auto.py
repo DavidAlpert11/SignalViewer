@@ -92,7 +92,7 @@ def test_the_part_answers_first(tmp_path):
     items = [{"kind": "part", "part": "answer", "arg": "", "opts": []},
              {"kind": "part", "part": "sweep", "arg": "auto", "opts": [], "sweep": {"file": str(path)}}]
     md = _expand("# Sweeps\n\n⟦0⟧\n\n⟦1⟧", items)
-    assert md.index("**The answer:** the best set by its worst case: kp 0.3 · filt") < md.index("## The table")
+    assert md.index("**The answer:** the best combination by its worst case: kp 0.3 · filt") < md.index("## The table")
     assert "one point to check - crashed: 2 of 36 runs" in md and "At a glance:** Runs **36** · Parameter sets **9** · Scenarios **2**" in md
     assert "| track_error_deg | kp 100 %" in md and "| settle_time_s | wind 100 %" in md
     assert "## What moves each result" in md and "## The sets that meet the limits" in md and "Nothing stands out in these runs." in md

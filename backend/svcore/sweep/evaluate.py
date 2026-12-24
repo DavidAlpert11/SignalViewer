@@ -1111,7 +1111,7 @@ def set_rows(p: Prepared, q: Dict, set_index: int) -> Dict:
     """One parameter set: every run of it (its must-hold-across values and outputs) and, per
     condition, which runs break it - the "why does it fail"."""
     if not 0 <= set_index < p.n_sets:
-        raise QuestionError("No such parameter set.")
+        raise QuestionError("No such combination.")
     m = p.set_id == set_index
     sub = p.df[m]
     params = {c: _py(p.df[c].iloc[p.first_row[set_index]]) for c in p.params}

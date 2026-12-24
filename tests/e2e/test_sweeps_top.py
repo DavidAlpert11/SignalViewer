@@ -237,3 +237,67 @@ def test_tables_of_one_scenario_each(wide, tmp_path):
     small = pg.locator("[data-testid=sw-small]")
     assert small.locator(".fr-star").count() == 2                                # the best of each wind, in its own cell
     assert pg.locator(".fr-fig .op").evaluate("e => e.getBoundingClientRect().bottom <= innerHeight")
+
+
+def _rows(*r):
+    """(round, az, wind, miss; None: failed), as test_counted.study takes them."""
+    return [(k, az, w, m, "done" if m is not None else "failed") for k, az, w, m in r]
+
+
+# (rows; the study's own; does a round run now; the state, the headline, a line, the black button)
+STATES = {
+    "never_sent": (_rows((1, 40, 0, 1.), (1, 60, 0, 2.), (1, 80, 0, 9.), (1, 60, 5, 4.)), {"start": {"grid": 3, "scenarios": {"T1": {"wind": [0, 5]}}}}, False,
+                   "az 60", "1 of 3 combinations was also run at wind 5"),
+    "unmatched": ([(1, 40, 0, 15., "done"), (1, 60, 0, 2., "done"), (2, 80, 0, 1., "unmatched"), (2, 100, 0, 1., "unmatched")], {}, False,
+                  "2 of 2 runs came back and did not match what was sent", "Best of those that came back: miss 2 at az 60"),
+    "incomplete": (_rows((1, 40, 0, 15.), (1, 60, 0, 2.)), {"start": {"grid": 3, "scenarios": {"T1": {"wind": [0, 5]}}}}, False,
+                   "No combination has a result at every wind: wind 5 is missing", "Nothing was run at wind 5 yet"),
+    "so_far": ([(1, 40, 0, 15., "done"), (1, 60, 0, 2., "done"), (1, 80, 0, None, "submitted"), (1, 100, 0, None, "submitted")], {}, True,
+               "az 60", "So far 2 of 4 runs came back"),
+}
+
+
+@pytest.mark.parametrize("state", list(STATES))
+def test_a_best_that_is_not_final_has_no_star(wide, tmp_path, state):
+    """The head's states where the best may still change (W9): each says so in its own words, the mark is the empty circle on the page
+    and in the picture's title, and one button is the first."""
+    import os
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend"))
+    import pandas as pd
+    from test_counted import study
+    pg, (rows, own, runs, title, line) = wide, STATES[state]
+    winds = any(r[2] for r in rows) or "start" in own
+    folder = tmp_path / state
+    folder.mkdir()
+    study(folder, rows, winds=winds, limits=("miss <= 30",), launcher={"mode": "run", "submit": ["sim", "--az", "{{az}}"], "results": "res"}, **own)
+    table, file = pd.read_csv(folder / "next" / "collected_T1.csv"), folder / "t.svstudy.json"      # a file per round, as the app writes them
+    for k, x in table.groupby("round"):
+        x[x.state != "submitted"].to_csv(folder / "next" / f"round_{k}" / "collected_T1.csv", index=False)
+    file.write_text(file.read_text().replace("next/collected_T1.csv", "next/round_*/collected_T1.csv"))
+    if runs:
+        for f in (folder / "next").glob("round_*/submit.json"):
+            f.write_text("{}")
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _bar_menu(pg, "Open", "Open a saved study")
+    goto_folder(pg, str(folder))
+    pg.locator(".dialog .fs-row", has_text="t.svstudy.json").click()
+    pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_selector(".sw-steps")
+    _results(pg)
+    said = _see(pg, state)
+    assert title in said and line in said and "★" not in said, said
+    assert pg.locator(".op [data-mark=star]").count() == 0 and "★" not in pg.locator(".fr-figbar h2").inner_text()
+    assert "★" not in pg.locator(".fr").inner_text().replace("around ★", ""), pg.locator(".fr").inner_text()
+    assert pg.locator(".tp-warn .btn").count() == 0                              # the headline's own buttons, once
+    assert pg.locator(".fr .btn.primary").count() == 1, pg.locator(".fr-acts").inner_text()
+
+
+def test_no_run_has_the_result(wide, tmp_path):
+    pg = wide
+    _table(pg, tmp_path, "empty.csv", "p,q,miss,time\n" + "".join(f"{a},{b},,{a + b}\n" for a in range(1, 5) for b in range(1, 5)), {"p": "param", "q": "param", "miss": "output", "time": "output"},
+           {"goal": {"column": "miss", "direction": "min"}})
+    _results(pg)
+    assert "No run has a value of miss" in _see(pg, "nothing", picture=False)

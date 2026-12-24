@@ -205,7 +205,7 @@ def commands(s: studies.Study, t: studies.TableSpec, rows: pd.DataFrame) -> Tupl
         except (launcher.LauncherError, ValueError, OSError, KeyError) as e:
             return out, str(e)
         if not got.get("per_run"):
-            return out, "The command runs a whole round at once: there is none for one set."
+            return out, "The command runs a whole round at once: there is none for one combination."
         problem = problem or next(iter(got.get("problems") or []), "")
         for (i, _), x in zip(runs, got["runs"]):
             out[i] = x["command_text"]

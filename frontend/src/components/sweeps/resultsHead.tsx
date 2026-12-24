@@ -44,6 +44,8 @@ function LineMark({ mark }: { mark: ConclusionHead["lines"][number]["mark"] }) {
   if (typeof mark === "number") return <span className="fr-num">{mark}</span>;
   return mark === "none" ? <span className="fr-star open" aria-hidden="true">○</span> : mark === "chosen" ? <span className="fr-star check">✓</span> : <span className={`fr-star ${mark === "luck" ? "luck" : "ok"}`}>★</span>;
 }
+/** What the headline of a state tells by itself: the strip does not say it again, nor offer the same buttons. */
+export const TOLD: Partial<Record<State, string[]>> = { missing: ["runs_missing"], incomplete: ["runs_missing", "lacking"], unmatched: ["runs_missing", "round_not_matched"], never_sent: ["lacking"] };
 /** What the strip says in its own line, with its way out: not told twice. */
 const IN_STRIP = new Set(["h_program", "h_program_in", "h_missing", "h_missing1", "h_unmatched_round", "h_part"]);
 

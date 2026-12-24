@@ -31,7 +31,7 @@ const menuAt = (e: React.MouseEvent, items: Parameters<typeof openMenu>[1]) => {
   openMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault() {}, stopPropagation() {} } as React.MouseEvent, items);
 };
 
-export default function Strip({ study, place, got, lacking, notes = [] }: { /** what the head says may not be missed */ notes?: string[]; study: Study; place: "data" | "results"; got: ReturnType<typeof useStrip>; /** combinations that did not run in every scenario, with the way to complete them */ lacking?: ReactNode }) {
+export default function Strip({ study, place, got, lacking, notes = [], told = [] }: { /** the warnings the headline tells by itself */ told?: string[]; /** what the head says may not be missed */ notes?: string[]; study: Study; place: "data" | "results"; got: ReturnType<typeof useStrip>; /** combinations that did not run in every scenario, with the way to complete them */ lacking?: ReactNode }) {
   const t = useT();
   const { s, busy, error } = got;
   const open = useStripDetails((x) => x.open), setOpen = (v: boolean) => useStripDetails.setState({ open: v });
@@ -54,7 +54,7 @@ export default function Strip({ study, place, got, lacking, notes = [] }: { /** 
   // many: the rounds in one field, the tables beside it; more than six tables: the list with a search (Details)
   const manyTables = s.many && !field;
   const chips = field ? s.chips.filter((c) => c.table !== undefined) : manyTables ? [] : s.chips;
-  const inPlace = place === "results" ? { ...s, warnings: s.warnings.filter((w) => w.code !== "runs_missing") } : s;
+  const inPlace = told.length ? { ...s, warnings: s.warnings.filter((w) => !told.includes(w.code)) } : s;
   const amber = notes.length > 0 || inPlace.warnings.length > 0 || cutsOf(s, study).length > 0;       // (there is more to say in the line: how many runs is in the tip)
   const cuts = <Cuts s={s} study={study} />, more = (n: number) => <button className="linklike tp-more" onClick={() => setOpen(true)}>{t("rhMoreIn", { n })} ▾</button>;
   return (

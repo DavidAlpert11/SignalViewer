@@ -418,6 +418,7 @@
   }
 
   function decisionHTML(A) {
+    if (CH != null) return `<div class="decide made"><div class="kicker">${esc(t("decisionMade"))}</div><b>✓ ${esc(setShort(CH))}</b></div>`;
     const items = A.decision.map(d => {
       if (d.kind === "use") return `<li>${t("dUse", { s: `<b>${esc(setShort(d.set))}</b>`, p: esc(d.cost == null ? "–" : pct(d.cost)), c: esc(caseName(A.plan)) })}</li>`;
       if (d.kind === "accept") {

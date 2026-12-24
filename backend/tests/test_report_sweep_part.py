@@ -187,7 +187,7 @@ def test_the_answer_by_the_questions_shape():
     q2 = dict(pl["question"], objectives=[{"column": "range_m", "direction": "max"}, {"column": "max_roll_deg", "direction": "min"}])
     two, _ = _expand({"table": dict(pl, question=q2)})
     front = two[two.index("## The Pareto front"):two.index("## The details")]
-    assert "sets where no objective can be bettered" in front and front.count("| ★ |") == 1
+    assert "combinations where no objective can be bettered" in front and front.count("| ★ |") == 1
     assert "range_m (highest)" in front and "max_roll_deg (lowest)" in front
     q3 = dict(pl["question"], options={"column": "controller", "values": {"LQR": {"params": []}, "PID": {"params": []}}})
     opt, _ = _expand({"table": dict(pl, question=q3)})

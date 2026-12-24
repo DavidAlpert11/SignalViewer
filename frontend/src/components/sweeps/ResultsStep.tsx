@@ -28,7 +28,7 @@ import { chooseUnmatched, isUnsaved, loopAction, rerunRound, useStudyPanel } fro
 import AcrossView from "./AcrossView";
 import AnswerFrame from "./AnswerFrame";
 import AskLines from "./AskLines";
-import { headOf } from "./resultsHead";
+import { headOf, TOLD } from "./resultsHead";
 import SmallTable from "./SmallTable";
 import { tablesTable, whoTable } from "../../sweeps/smallTable";
 import BossPage from "./BossPage";
@@ -157,7 +157,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const now = pageKey(study, c), old = page && c && (page.key !== now.key ? t("rhPageChanged") : page.recorded < now.recorded ? t("rhPageRecorded") : "");
   const [one, two] = head.lines, worth = [...(old ? [t("rhPageOld", { time: page!.time, what: old })] : []), ...head.more, ...(splitOn ? [splitOn] : [])];
   return (
-    <AnswerFrame step="results" testId={state === "none_holds" ? "sw-best-none" : c?.best && !lacks ? "sw-best" : undefined} above={<CheckedLine {...checked} />} below={<CheckedBody {...checked} notes={head.notes} />} mark={head.mark} tone={head.tone} title={head.title}
+    <AnswerFrame step="results" testId={state === "none_holds" ? "sw-best-none" : c?.best && !lacks ? "sw-best" : undefined} above={<CheckedLine {...checked} />} below={<CheckedBody {...checked} notes={head.notes} told={TOLD[head.state]} />} mark={head.mark} tone={head.tone} title={head.title}
       lead={why ? <>{one} {why}</> : one} acts={acts} more={more} notes={[chosen ? <Decision key="chosen" t={t} study={study} c={c!} beside={two} /> : two, lacks && lost && whyOpen && <WhyRuns key="why" rounds={lost.rounds ?? []} onClose={() => setWhy(false)} />]}>
       <div className="rv-body" data-state={state} data-panel={whole ? center : panel} data-busy={busy || study.evaluating ? 1 : 0}>
         {whole ? <section className="rv-whole"><div className="fr-bar"><span className="fr-gap" /><button className="btn ghost sm fr-back" data-act="picture" onClick={() => st.setView({ center: "lines" })}>{t("rvBackToPicture")}</button></div>

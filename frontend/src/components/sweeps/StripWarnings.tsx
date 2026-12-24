@@ -72,7 +72,7 @@ export default function StripWarnings({ s, study, onWhy, cuts, lacking, first, n
       }
       return null;
     }).filter((x) => x !== null);
-  const miss = study.answer && !partOf(study) && lackingOf(study.answer.counts) > 0 ? <p key="lacking" className="tp-warn" data-warn="lacking" role="status">{lacking}</p> : null;
+  const miss = lacking && study.answer && !partOf(study) && lackingOf(study.answer.counts) > 0 ? <p key="lacking" className="tp-warn" data-warn="lacking" role="status">{lacking}</p> : null;
   const by = cuts && (cutsOf(s, study).length || s.computed_on.fixed) ? <p key="cut" className="tp-warn" data-warn="cut" role="status">{cuts}</p> : null;
   const all = [...notes.map((x) => <p key={x} className="tp-warn" data-warn="note" role="status">{x}</p>), ...told, ...(miss ? [miss] : []), ...(by ? [by] : [])];
   if (first) return all.length ? <>{inLine(all[0])}{all.length > 1 && first(all.length - 1)}</> : null;
