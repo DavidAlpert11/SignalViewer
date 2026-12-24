@@ -46,7 +46,7 @@ _HOLES = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 MEANINGS: Dict[str, Tuple[str, str]] = {
     "program": ("never", "the program"),
     "run_number": ("each_run", "the run's number"),
-    "results_folder": ("each_round", "the results folder of this round, the round is in it already: stat/round_1, then stat/round_2"),
+    "results_folder": ("each_round", "the results folder of this round, the round is in it already: {first}, then {second}"),
     "results_file": ("each_run", "the run's result file"),
     "input": ("by_values", "the input {name}"),
     "count": ("by_itself", "how many inputs follow"),
@@ -442,6 +442,9 @@ def read(text: str, folder: str = "", corrections: Sequence[Dict[str, Any]] = ()
             a = {"typed": typed, **({"name": r.name} if r.name else {}), **r.args}
             unsure.append({"i": i, "typed": typed, "code": r.unsure, "args": a, "text": UNSURE[r.unsure].format(**a), "can": r.can})
     for u in understood:
+        if u["meaning"] == "results_folder":              # J18: the folders as they will be, not an example of them
+            of = _results(next((r for r in rows if r.meaning == "results_folder"), None), number, cwd)["folder"].replace("{{program_dir}}/", "")
+            u["args"].update(first=of.replace("{{round}}", "1"), second=of.replace("{{round}}", "2"))
         u["text"] = MEANINGS[u["meaning"]][1].format(**{"name": "", **u["args"]}) + " - " + CHANGES[u["changes"]]
     told = {h for w in cmd for h in ph.names(w)}
     if not number and not told & {"run_index", "run_id", "results_file", "params_file", "param_pairs"}:

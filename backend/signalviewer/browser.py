@@ -108,3 +108,17 @@ def snapshot(page: str, out: str, width: int = 1280, height: int = 800, wait: fl
         if e and e not in errors:
             errors.append(e)
     return {"page": page, "out": out, "browser": exe, "errors": errors[:20], **look(out)}
+
+
+def print_pdf(page: str, out: str, wait: float = 10.0) -> None:
+    """A page printed to a PDF, as *Print* does (its own @page size, no header line). OSError: no browser, or no file came."""
+    exe = need()
+    out = os.path.abspath(out)
+    with tempfile.TemporaryDirectory(prefix="sv-browser-") as prof:
+        cmd = args(exe, prof, 1000, 1400) + [f"--virtual-time-budget={int(wait * 1000)}", "--no-pdf-header-footer", "--print-to-pdf-no-header", f"--print-to-pdf={out}", url_of(page)]
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=max(60.0, wait * 4), errors="replace")
+        except subprocess.TimeoutExpired:
+            raise OSError(f"The browser did not finish printing {page} in time.") from None
+    if not os.path.isfile(out) or not os.path.getsize(out):
+        raise OSError(f"The browser printed nothing ({'exit code %s' % p.returncode}).")
