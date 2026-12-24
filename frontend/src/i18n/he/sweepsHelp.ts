@@ -28,7 +28,7 @@ export const he: typeof en = {
   hx_command_kinds: "לכל קלט שישתנה: בוחרים אותו, או שהתשובה חייבת לעמוד בכל הערכים שלו?",
   hx_means_program: "התוכנית",
   hx_means_run_number: "מספר הריצה",
-  hx_means_results_folder: "תיקיית התוצאות של הסבב הזה, הסבב כבר בתוכה: stat/round_1, ואז stat/round_2",
+  hx_means_results_folder: "תיקיית התוצאות של הסבב הזה, הסבב כבר בתוכה: {first}, ואז {second}",
   hx_means_results_file: "קובץ התוצאה של הריצה",
   hx_means_input: "הקלט {name}",
   hx_means_count: "כמה קלטים באים אחריו",
