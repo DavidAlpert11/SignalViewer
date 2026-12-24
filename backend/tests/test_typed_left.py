@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from signalviewer import study as cli
+from signalviewer.cli import main
 from svcore import loop, typed_left
 from svcore import study as S
 from svcore.sweep import conclusion
@@ -36,7 +37,9 @@ def test_all_that_are_left_in_one_round(part):
     loop.write_next(part)
     s = S.load(part.path)
     assert {p.values["az"] for p in s.history[-1].proposals} == set(range(0, 101, 10)) - {20, 50, 80} and s.history[-1].extra["strategy"] == "left"
-    assert typed_left.left(s)["sets"] == 0 and loop.upcoming(s).kind == "exhausted"
+    assert typed_left.left(s)["sets"] == 0
+    s.next.extra["strategy"] = "left"                             # chosen all the same: it says there is nothing
+    assert loop.upcoming(s).kind == "exhausted"
 
 
 def test_very_many_go_on_as_a_spread(part, monkeypatch):
@@ -62,8 +65,36 @@ def ways(s):
 def test_the_conclusion_offers_it_before_looking_closer(part):
     none, ok = ways(part)
     assert none == ["left"] and [x["how"] for x in ok] == ["left", "around"] and (ok[0]["sets"], ok[0]["runs"]) == (8, 16)
-    part.history[0].extra.pop("pick")                             # not a spread: looking closer alone
-    assert [x["how"] for x in ways(part)[1]] == ["around"]
+    part.history[0].extra.update(pick={"how": "first", "n": 3})        # whatever the round was
+    assert [x["how"] for x in ways(part)[1]] == ["left", "around"]
+
+
+@pytest.mark.parametrize("last,first", [({"strategy": "near", "around": {"mode": "one"}}, "around"), ({"strategy": "near", "around": {"mode": "several"}}, "around"),
+                                        ({"strategy": "typed"}, "left"), ({"strategy": "pool", "pick": {"how": "first", "n": 1}}, "left")])
+def test_after_a_closer_look_it_is_the_second_offer(part, last, first):
+    part.history.append(S.Round(round=2, extra=last, proposals=[S.Proposal(run_id="x", table="T1", values={"az": 55, "wind": 0}, state="done")]))
+    none, ok = ways(part)
+    assert none == ["left"] and [x["how"] for x in ok] == [first, "left" if first == "around" else "around"]
+
+
+@pytest.mark.parametrize("before", [None, "genetic"])
+def test_the_way_goes_back_when_nothing_is_left(part, monkeypatch, before):
+    part.next.extra.update(strategy="left", **({"strategy_before": before} if before else {}))
+    monkeypatch.setattr(typed_left, "MOST", 10)
+    loop.write_next(part)                                         # a spread of them: there are more
+    assert S.load(part.path).next.extra["strategy"] == "left"
+    monkeypatch.setattr(typed_left, "MOST", 20_000)
+    loop.write_next(S.load(part.path))
+    s = S.load(part.path)
+    assert typed_left.left(s)["sets"] == 0 and "strategy_before" not in s.next.extra
+    assert s.next.extra.get("strategy") == before and loop.next_settings(s)["strategy"] == (before or "near")
+
+
+def test_the_command_remembers_the_way_before(part, capsys):
+    for way in ("genetic", "left", "left"):
+        assert main(["study-set", part.path, "--strategy", way]) == 0
+    assert S.load(part.path).next.extra["strategy_before"] == "genetic"
+    assert main(["study-set", part.path, "--strategy", "pool"]) == 0 and "strategy_before" not in S.load(part.path).next.extra
 
 
 def test_no_count_no_offer(part):

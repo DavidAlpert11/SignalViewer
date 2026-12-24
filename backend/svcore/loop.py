@@ -700,6 +700,7 @@ def _write_next(s: studies.Study, shown: Optional[str]) -> Dict[str, Any]:
     s.next.extra.pop(round_edit.KEY, None)
     s.next.extra.pop(typed_values.DECLINED, None)
     around.done(s)
+    typed_left.done(s)
     typed_values.keep(s)
     studies.save(s)
     r = s.history[-1]
@@ -1553,6 +1554,7 @@ def _send(s: studies.Study, p: Dict[str, Any], on_poll: Any, measure_fn: Optiona
     mine |= s.next.extra.pop(typed_values.DECLINED, None) is not None
     mine |= isinstance(s.next.extra.get(whole.KEY), dict) and s.next.extra.pop(whole.KEY) is not None
     mine |= around.done(s)
+    mine |= typed_left.done(s)
     if typed_values.keep(s) or mine:
         studies.save(s)
     L.submit(s, clean=clean, rerun=rerun)

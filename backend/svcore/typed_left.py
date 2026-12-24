@@ -1,5 +1,6 @@
 """T2, T3: the combinations typed in Columns that no round was sent for yet, and the round that runs them - *All that are left*
-(`next.strategy` left). After a spread the best may be among them, so it is offered before a closer look around the best so far.
+(`next.strategy` left). The best may be among them, so they are offered before a closer look around the best so far; after one,
+beside it. Once the last ones are sent the study goes back to the way it had.
 Too many for one press (more than MOST runs, or longer than the hours the user said, `next.stop.hours`): the next spread of
 them, of the last spread's size, and what is left in all is said beside it."""
 from __future__ import annotations
@@ -10,6 +11,7 @@ from svcore import run_pool
 from svcore import study as studies
 
 MOST = 20_000                    # runs one press sends at most
+BEFORE = "strategy_before"       # `next`: the way the study had before `left`
 SPREAD = 50                      # combinations of a spread, when no round was one
 
 
@@ -18,9 +20,33 @@ def _pick(r: studies.Round) -> Dict[str, Any]:
     return p if isinstance(p, dict) else {}
 
 
-def after_spread(s: studies.Study) -> bool:
-    """A round ran a spread of what was typed: the rest was not looked at yet."""
-    return any(_pick(r).get("how") == "spread" for r in s.history)
+def closer_last(s: studies.Study) -> bool:
+    """The last round looked closer (around one combination, or near the best few): what is left is then the second offer."""
+    return bool(s.history) and s.history[-1].extra.get("strategy") == "near"
+
+
+def choose(nx: Dict[str, Any], way: str) -> None:
+    """How the next round is chosen, into the study's `next` (near: nothing written). `left` remembers the way before it."""
+    was = nx.get("strategy")
+    if way != "left":
+        nx.pop(BEFORE, None)
+    elif was and was not in ("left", "near"):
+        nx[BEFORE] = was
+    if way == "near":
+        nx.pop("strategy", None)
+    else:
+        nx["strategy"] = way
+
+
+def done(s: studies.Study) -> bool:
+    """The last ones were sent: the study goes back to the way it had before, or near the best."""
+    if s.next.extra.get("strategy") != "left":
+        return False
+    now = left(s)
+    if now is None or now["sets"]:
+        return False
+    choose(s.next.extra, str(s.next.extra.get(BEFORE) or "near"))
+    return True
 
 
 def _seconds(s: studies.Study, runs: int) -> Optional[float]:

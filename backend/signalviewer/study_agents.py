@@ -291,10 +291,8 @@ def apply(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
         said.append(f"round 1 takes {sp}")
     nx = d.setdefault("next", {})
     if a.strategy:
-        if a.strategy == "near":
-            nx.pop("strategy", None)
-        else:
-            nx["strategy"] = a.strategy
+        from svcore import typed_left
+        typed_left.choose(nx, a.strategy)
         said.append(f"the next round chosen by {a.strategy}")
     np_ = _pick(a.pick, a.n, a.where)
     if np_ is not None:
