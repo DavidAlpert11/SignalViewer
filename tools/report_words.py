@@ -27,13 +27,13 @@ REPORT = ("rpTitleAuto", "rpTitleRuns", "rpIntro", "rdSummaryHint", "rpHReq", "r
           "rpIntroCombined", "rpHSweeps")
 CONCLUDE = re.compile(r'\b(cc_[a-z0-9_]+):\s*"((?:[^"\\]|\\.)*)"')       # what a Sweeps table says (svcore/sweep/conclude.py)
 # ... and how the page for the boss opens, the report's [[sweep]] the same (sweepsResults.ts)
-RESULT = ("bpChose", "bpNotYet", "bpNotYetWhy", "bpNotYetNone", "bpIf", "bpThen", "bpHow", "rvNothingBeside", "bpCaption", "bpCaptionPlain")
+RESULT = ("bpChose", "bpNotYet", "bpNotYetWhy", "bpNotYetNone", "bpMineBest", "bpNextGoal", "bpIf", "bpThen", "bpHow", "rvNothingBeside", "bpCaption", "bpCaptionPlain")
 # the page for the boss, whole (svcore/sweep/boss_page.py): wherever in the page's strings each one is
 BOSS = ("bpBy", "bpAllowed", "bpNoSteps", "bpNothingChanges", "bpTrust", "bpKnown", "bpMind", "bpChange", "bpNext", "bpNextChoose", "bpNextRecorded", "bpNextRecord", "bpNextCloser",
         "bpBack", "bpBackSome", "bpWorstOf", "bpOver", "bpWith", "rvEach", "rvLimitLine", "rvLost", "rvAxisJudged", "rvAtMost", "rvAtLeast", "rvAllTried", "rvTried", "rvTriedN",
         "rvTriedMore", "rvTitleAssume", "rvAssumedAt", "rvWho_chosen", "rvWho_best", "rvWho_second", "rvWho_third", "rvWho_solid", "rvWhoSoFar", "swLeftOut", "swLeftOutAt", "bpLeftOutAt", "tpBossMine", "rvByTable", "rvByTableAll", "rvByTableOf", "rvByTableBest", "rhWordOver",
         "rhWordOver1", "tpDtRound", "tpBossRan", "swScoreOne", "tpDtTable", "tpDtHold", "tpBossIn", "tpBossAssumed", "tpBossLimits", "tpBossTen", "tpBossAskHold", "tpBossAskBest", "tpBossAsk", "tpBossAskMax",
-        "tpOn", "tpOnRound", "tpOnRounds", "tpOnMany", "tpAnd", "tpBack", "tpReadAll", "tpRead", "tpOut", "tpOuts", "tpTablesOut", "tpInCalc", "tpFixed",
+        "tpOn", "tpOnRound", "tpOnRounds", "tpOnMany", "tpAnd", "tpBack", "tpWritten", "tpReadAll", "tpRead", "tpOut", "tpOuts", "tpTablesOut", "tpInCalc", "tpFixed",
         *(f"tp{w}{n}" for w in ("Failed", "NotRun", "Unmatched", "Waiting") for n in ("", "1")), *(f"tpCut_{c}" for c in ("older", "double", "again", "excluded", "where", "values", "only", "other")))
 STAGE = re.compile(r'\b(gncStage_[a-z0-9]+):\s*"((?:[^"\\]|\\.)*)"')
 HEAD = '''"""The page's strings the server also says (1.50) - the automatic check's findings for [[health]] (`h_<code>_<level>`,

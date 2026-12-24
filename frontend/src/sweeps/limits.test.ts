@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { blockers, limitsOn } from "./limits";
+import { blockers, limitsOn, tightest } from "./limits";
 import type { Answer, Col, Condition, GoalVariant } from "./model";
 
 const cond = (column: string, op: Condition["op"], value: number, extra: Partial<Condition> = {}): Condition => ({ column, op, value, mode: "all", ...extra });
 const col = (name: string, extra: Partial<Col> = {}): Col => ({ name, kind: "num", values: new Float32Array(), group: "output", ...extra });
+
+describe("tightest", () => {
+  it("says of two limits one way the tighter", () => {
+    const cs = [cond("t", "<=", 30), cond("a", "<=", 4), cond("t", "<=", 25), cond("t", ">=", 1)];
+    expect(tightest(cs).map((c) => c.value)).toEqual([25, 4, 1]);
+    expect(tightest(cs, true)).toHaveLength(4);
+    expect(tightest([cond("a", "<=", 3), cond("a", "<", 3), cond("a", "<=", 2, { mode: "only" })]).map((c) => c.op)).toEqual(["<", "<="]);
+  });
+});
 
 // R48-A4: a chart draws the goal's limits on an axis whose column the goal limits
 describe("limitsOn", () => {

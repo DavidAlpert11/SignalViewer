@@ -5,7 +5,6 @@
    on a row shows that value. */
 import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
-import { fmtValue } from "../../sweeps/scales";
 import { splitRows, splitValues, type SplitRow } from "../../sweeps/split";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { notify } from "../../sweeps/notify";
@@ -47,8 +46,8 @@ export default function SplitBar({ study }: { study: Study }) {
                 <tr key={String(r.value)} className={cur === r.value ? "pinned" : ""} onClick={() => st.setSplitValue(r.value)}>
                   <td>{r.value === null ? t("swAllTogether") : String(r.value)}</td>
                   <td className="num">{r.holding.toLocaleString()} / {r.sets.toLocaleString()}</td>
-                  <td className="num">{r.best === null || !Number.isFinite(r.best) ? "–" : fmtValue(r.best)}</td>
-                  <td className="mono sw-ellipsis" title={r.set}>{r.set || "–"}</td>
+                  <td className="num"><bdi dir="ltr">{r.best}</bdi></td>
+                  <td className={r.none ? "hint" : "mono sw-ellipsis"} title={r.set || undefined}>{r.none ? t("rvNoOneBest") : r.set ? <bdi dir="ltr">{r.set}</bdi> : "–"}</td>
                 </tr>
               ))}</tbody>
             </table>

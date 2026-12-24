@@ -200,7 +200,7 @@ def test_ready_tables_join_at_once_and_the_best_goes_out(pg, tmp_path):
     pg.locator(".tp-boss-mine textarea").fill("Take B.")
     pg.wait_for_selector(".tp-boss-page[data-busy='0']")
     page = pg.frame_locator("iframe.tp-boss-frame")
-    page.locator("h1:has-text('No recommendation yet')").wait_for(timeout=30000)
+    page.locator("h1:has-text('My conclusion')").wait_for(timeout=30000)
     page.locator("text=Take B.").first.wait_for(timeout=30000)
     assert page.locator("details").count() == 0                                          # W6: how it was done, only when asked
     pg.locator(".tp-boss-how input").check()
@@ -295,7 +295,7 @@ def test_a_reason_stands_only_beside_the_one_it_was_given_for(pg, tmp_path):
     pg.locator("[data-act=all]").first.click()
     pg.locator(".sw-sets-table tbody tr", has_text="52").first.locator("input").check()
     pg.locator("[data-act=choose-ticked]").click()
-    pg.fill(".cho-why input", "the quiet one")
+    pg.fill(".cho-why .input", "the quiet one")
     pg.locator(".cho-ok").click()
     pg.wait_for_selector("[data-testid=sw-chosen]:has-text('the quiet one')")
     top = lambda: "".join(c for c in pg.locator(".fr-say").inner_text() if c not in "\u2066\u2067\u2068\u2069")

@@ -368,6 +368,7 @@ export interface Col {
   kind: "num" | "cat";
   values: Float32Array;
   labels?: string[];
+  /** "#apart": what each group was measured at (no combination in every scenario: a front for each group, none over them) */ at?: Record<string, (string | number)[]>[];
   /** "#at:wind": the scenario column whose value it says */
   column?: string;
   group: "param" | "hold" | "scenario" | "output" | "derived" | "condition" | "goal" | "result" | "run";
@@ -401,6 +402,8 @@ export interface DensityCells { a: number[]; b: number[]; s: number[]; n: number
 export interface Answer {
   /** the question it answers */
   asked?: Question;
+  /** ... as it was sent (roles and split too) */
+  wire?: string;
   counts: { sets: number; holding: number; held?: number; /** the set index of ★; null: none was measured in every scenario */ star?: number | null; /** "holds" is where it was measured (C4) */ where?: boolean; complete: number; /** those with results enough to be judged */ judged?: number; combos: number; rows: number; missing?: number; failed?: number };
   conditions: { label: string; column: string; met: number; /** of those that can be judged */ broken?: number; needed?: number;
     /** R48-A3 (limits together): sets that would hold were this the only limit dropped; the value it would have to
@@ -465,6 +468,7 @@ interface Measured { n: number; holding: number | null; pct: number | null; best
 /** ready tables: each one x each scenario, counted where it was measured */
 export interface ByTable { kind: "tables"; columns: string[]; values: Record<string, string | number>[]; goal: string | null; rows: { table: string | null; n: number; holding: number | null; pct: number | null; cells: Measured[] }[] }
 export interface ConclusionPreferred { column: string; value: string | number; values: Values | null; set?: number; goal: number | null; holds: boolean | null; stands: Stands | null; beside?: Beside;
+  /** measured at something else than the best, by what is not taken into account */ apart?: { at: string; best: string } | null;
   stands_said?: Concluded | null; price: number | null; pct: number | null; line: LinePoint[] | null; said: Concluded; cost_said: Concluded | null; /** the whole of it, as a place */ place?: ConclusionPlace | null }
 /** The decision as it is kept: the study file's `chosen`, a table's own `question.chosen`. */
 export interface Chosen { set: Values; /** of several ready tables: which one it is from */ table?: string | null; why: string; when: string; goal: number | null; best: { set: Values; goal: number | null } | null }
@@ -504,7 +508,7 @@ export interface Conclusion {
   next: NextWay[];
 }
 export interface LeftOut { column: string; values: number; at: (string | number)[] }
-interface MissedBest { params: Record<string, string | number | null>; goal: number | null; at?: Record<string, string | number | null> }
+export interface MissedBest { params: Record<string, string | number | null>; goal: number | null; /** several goals: each one's value - the best of all of them together, as when this part is asked alone */ goals?: { column: string; value: number | null }[]; at?: Record<string, string | number | null> }
 export interface Missed {
   sets: number; missed: number; whole: number; holding: number; scenarios: number;
   holds: string[]; params: string[]; goal: string | null;

@@ -35,7 +35,7 @@ export interface SaidTable { id: string; name: string; rows: number; no_result?:
 export interface Doubles { both: number; same: number; other: number; repeats: number; inside?: { name: string; rows: number }[]; keep: string | string[]; choices: string[]; said: Said[] }
 export interface ComputedOn {
   rounds: number[]; not_counted: number[]; cut: Cut[]; runs: number; fixed?: number;
-  sent?: number; back?: number; failed?: number; not_run?: number; unmatched?: number; waiting?: number;
+  sent?: number; back?: number; failed?: number; not_run?: number; unmatched?: number; waiting?: number; /** its files are there, nobody sent it */ written?: { rounds: number[]; runs: number };
   per_round?: { round: number; sent: number; back: number; failed: number; not_run: number; unmatched: number; waiting: number; counted: boolean }[];
   tables?: SaidTable[]; tables_not_counted?: SaidTable[]; tables_compared?: SaidTable[]; doubles?: Doubles;
   rows?: number; no_result?: number;
@@ -87,7 +87,7 @@ export const stripApi = {
     call<{ not_counted: number[]; tables_not_counted: string[] }>("/api/sweeps/study/count", { study, ...what }),
   readRounds: (text: string, rounds: { round: number; runs: number }[]) => call<ReadRounds>("/api/sweeps/read-rounds", { text, rounds }),
   /** the plot's *Show*: evaluate's drawing of what is not counted too; `#counted` per run, `#set` -1: not in the answer */
-  shown: (id: string, question: WireQuestion, show: Show, draw: Record<string, unknown>) =>
+  shown: (id: string, question: WireQuestion, show: Show | "counted", draw: Record<string, unknown>) =>
     call<{ runs: ShownRuns; rows: number; counted: number }>("/api/sweep/shown", { id, question, show, ...draw }),
   best: (ask: BestAsk) => call<BestTable>("/api/sweep/best", ask),
   bestExport: (ask: BestAsk, path: string) => call<{ path: string; rows: number; problem: string }>("/api/sweep/best/export", { ...ask, path }),

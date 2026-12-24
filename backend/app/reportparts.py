@@ -1736,7 +1736,7 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
         items[k] = {"kind": "error", "error": msg}
         return "\u27e6%d\u27e7" % k
     except KeyError as e:                                 # a file closed meanwhile
-        items[k] = {"kind": "error", "error": "%s: %s" % (part, e)}
+        items[k] = {"kind": "error", "error": p.S["part_failed"].format(part=part, e=e) if part == "sweep" else "%s: %s" % (part, e)}
         return "\u27e6%d\u27e7" % k
     for h in p.highlights:
         h.setdefault("part", part)                       # TM3: the opening lists a requirement as ✖ once, not again as ⚠

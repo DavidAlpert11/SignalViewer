@@ -21,9 +21,13 @@ import { ramp, rampCss } from "../../sweeps/colors";
 import { say } from "../../sweeps/notify";
 import { putAcrossInReport } from "../../sweeps/reportPart";
 import { acrossOf, assumptionsOf, combosInLikelyOrder, inLikelyOrder, useSweeps, type Study } from "../../sweeps/state";
+import { colLabel } from "../../sweeps/view";
 import { partOf } from "../../sweeps/coverage";
 import { conclusionQuestion, fileOf } from "../../sweeps/conclusion";
 import { startJob } from "../../files";
+import { SOURCE } from "../../sweeps/readyTables";
+import { stem } from "../../sweeps/stripText";
+import { setSaid } from "../../sweeps/conclusion";
 import { goFlow } from "../../sweeps/goFlow";
 import { showPareto } from "../../sweeps/showPareto";
 
@@ -41,6 +45,22 @@ const acrossColumns = (s: Study) => s.columns.filter((c) => (c.role === "hold" |
 const fmt = (v: number | string | null | undefined) => (v === null || v === undefined ? "–" : typeof v === "number" ? fmtValue(v) : String(v));
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? "–" : `${v >= 0 ? "+" : ""}${v.toFixed(1)} %`);
 const params = (p: Record<string, string | number | null>) => Object.entries(p).map(([k, v]) => `${k} = ${fmt(v)}`).join(", ");
+
+/** The answer with the tables as one names them: "table design_A", never the app's own column (as sweep_transfer.called). */
+function called(r: AcrossAnswer, word: string): AcrossAnswer {
+  const mine = r.column === SOURCE;
+  if (!mine && !r.params.includes(SOURCE)) return r;
+  const name = (c: string) => (c === SOURCE ? word : c), val = <V,>(v: V): V => (mine && typeof v === "string" ? stem(v) as V : v);
+  const pars = <P extends Record<string, string | number | null> | null>(p: P): P => (p && Object.fromEntries(Object.entries(p).map(([k, v]) => [name(k), k === SOURCE && typeof v === "string" ? stem(v) : v]))) as P;
+  return { ...r, column: name(r.column), columns: r.columns?.map(name), params: r.params.map(name), values: r.values.map(val), differs: r.differs?.map(name), bestOption: val(r.bestOption),
+    perValue: r.perValue.map((x) => ({ ...x, value: val(x.value), bestParams: pars(x.bestParams) })),
+    chosen: r.chosen.map((c) => ({ ...c, anchor: val(c.anchor), params: pars(c.params), at: c.at.map((a) => ({ ...a, value: val(a.value) })) })),
+    options: r.options?.map((o) => ({ ...o, value: val(o.value), top: o.top.map((s) => ({ ...s, params: pars(s.params) })), ...(o.each ? { each: o.each.map((e) => ({ ...e, params: e.params ? pars(e.params as Record<string, string | number | null>) : e.params })) } : {}), closest: o.closest && { ...o.closest, params: pars(o.closest.params) } })) };
+}
+/** No limit is set: a hint without its ✗ (what breaks a limit). */
+const unbroken = (r: AcrossAnswer, s: string): string => (r.conditions.length ? s : s.replace(/\s*\(✗[^)]*\)|\s*(?:A red outline and |מסגרת אדומה ו-)?✗.*$/, ""));
+/** "wind 5": where a set was measured, by what is not taken into account. */
+const leftSaid = (left?: { column: string; at: (string | number)[] }[]): string => (left ?? []).filter((x) => x.at.length).map((x) => `${x.column} ${x.at.map(fmt).join(", ")}`).join(" · ");
 
 /** The first-place sets to draw, named: the robust one only when no value chose the same set (else that value's name
  *  says it is the robust one too) - as the report draws them (app/sweep_transfer.py _drawn). */
@@ -78,7 +98,7 @@ const condOf = (r: AcrossAnswer, a: AcrossCell) => (a.binding !== null && a.bind
 const notRunSaid = (t: T, a: AcrossCell): string => (a.lacks === undefined ? t("swAcNotRunS") : a.lacks ? t("swAcNoResultAt", { at: a.lacks }) : t("swAcNoResult"));
 
 function verdict(t: T, r: AcrossAnswer, c: AcrossChosen): string {
-  const bits = [t("swAcHoldsIn", { h: c.holdsIn, n: r.values.length })];
+  const bits = [t(r.conditions.length ? "swAcHoldsIn" : "swAcRanIn", { h: c.holdsIn, n: r.values.length })];
   for (const a of c.at) {
     if (!a.ran) bits.push(a.lacks === undefined ? t("swAcNotRun", { v: fmt(a.value) }) : t("swAcNotKnown", { v: fmt(a.value), x: notRunSaid(t, a) }));
     else if (!a.holds) bits.push(t("swAcFailsAt", { v: fmt(a.value), cond: condOf(r, a) }));
@@ -108,6 +128,7 @@ function combosOf(s: Study, cols: string[], pairing: "all" | "index"): (string |
   return vs.reduce<(string | number)[][]>((acc, v) => acc.flatMap((a) => v.map((x) => [...a, x])), [[]]);
 }
 const MAX_LISTED = 400;
+const MAX_VALUES = 50;                               // ... of one column (TooMany)
 const MAX_COMBOS = 64;                               // svcore/sweep/transfer.py MAX_COMBOS
 /** a combination's name, as the server writes it (transfer.label: a whole number without ".0") */
 const comboLabel = (c: (string | number)[]) => c.map((v) => String(v)).join(" / ");
@@ -141,6 +162,7 @@ export default function AcrossView({ study }: { study: Study }) {
   const dropped = new Set((spec?.drop ?? []).map(comboLabel));
   const values: (string | number)[] = multi ? (listed ?? []).map(comboLabel).filter((l) => !dropped.has(l))
     : inOrder(cols.find((c) => c.name === column)?.values ?? [], column);
+  const many = multi ? 0 : values.length || cols.find((c) => c.name === column)?.distinct || 0;            // (its values are not listed when there are many)
   const goal = study.question.goal?.column;
   const set = (p: Partial<AcrossSpec>) => st.setAcross({ ...(stored ?? {}), ...(assumed.length ? { column, columns: assumed } : { column }), ...(spec ?? {}), ...p } as AcrossSpec);
   const question = acrossQuestion(study);
@@ -176,7 +198,7 @@ export default function AcrossView({ study }: { study: Study }) {
   const r = res?.key === key ? res.r : undefined;
   const error = res?.key === key ? res.error : undefined;
   const stopped = res?.key === key && res.stopped;
-  const lines = useMemo(() => (r ? drawn(r, t) : []), [r, t]);
+  const named = useMemo(() => (r ? called(r, t("tpDtTable")) : null), [r, t]), lines = useMemo(() => (named ? drawn(named, t) : []), [named, t]);
   // TR23: the decision view - the saved page's own, drawn from the same answer (kept by the server: no second job)
   const [page, setPage] = useState<{ key: string; html: string | null; why?: string } | null>(null);
   const pageKey = `${key}|${lang}|${JSON.stringify(spec?.texts ?? null)}`;
@@ -221,15 +243,15 @@ export default function AcrossView({ study }: { study: Study }) {
         <option value="">{t("swAcNone")}</option>
         {/* TR21: a scenario is an assumption (what if it turns out otherwise); a parameter - options to choose from */}
         {cols.some((c) => c.role === "hold") && <optgroup label={t("swAcGroupScen")}>
-          {cols.filter((c) => c.role === "hold").map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>}
+          {cols.filter((c) => c.role === "hold").map((c) => <option key={c.name} value={c.name}>{colLabel(t, study, c.name)}</option>)}</optgroup>}
         {cols.some((c) => c.role === "param") && <optgroup label={t("swAcGroupOpt")}>
-          {cols.filter((c) => c.role === "param").map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>}
+          {cols.filter((c) => c.role === "param").map((c) => <option key={c.name} value={c.name}>{colLabel(t, study, c.name)}</option>)}</optgroup>}
       </select>
           </label>
   );
   return (
     <div className="sw-across-view" data-testid="across" data-multi={multi ? "1" : "0"}>
-      {!(several && whole) && !(whole && partOf(study)) && <p className="sw-step-intro">{t(isOptions ? "swAcOptIntro" : whole ? "swAcWholeIntro" : "swAcIntro")}</p>}
+      {!(several && whole) && !(whole && partOf(study)) && <p className="sw-step-intro">{t(isOptions ? r?.apart ? "swAcOptIntroApart" : "swAcOptIntro" : whole ? "swAcWholeIntro" : "swAcIntro")}</p>}
       {!whole && !assumed.length && <div className="sw-row sw-across-bar">
         {assumed.length ? <span className="sw-row sw-across-assume" title={t("swAcAssumeHint")}>{t("swAcAssumptions")}:
           {assumed.map((c) => <b key={c}>{c}</b>)}</span>
@@ -345,16 +367,17 @@ export default function AcrossView({ study }: { study: Study }) {
       {!goal ? <p className="empty-note">{t("swAcNoGoal")}</p>
         : several && whole ? <SeveralGoals study={study} />
         : !column && !whole ? <p className="empty-note">{t("swAcPick")}</p>
+        : !multi && many > MAX_VALUES ? <p className="empty-note sw-across-error">{t("swAcManyValues", { c: `\u2068${colLabel(t, study, column)}\u2069`, n: many, max: MAX_VALUES })}</p>
         : multi && values.length > MAX_COMBOS ? <p className="empty-note sw-across-error">{t("swAcTooMany", { n: values.length, max: MAX_COMBOS })}</p>
         : error ? <p className="empty-note sw-across-error">{error}</p>
         : stopped ? <p className="hint">{t("swAcStopped")}</p>
         : !r ? <p className="hint sw-across-working">{t("swAcProgress", { p: `${pct0} %` })}
           <progress max={100} value={pct0} />{stop && <button className="btn outline sm" onClick={stop}>{t("swAcCancel")}</button>}</p>
-        : r.kind === "options" ? <OptionsBody t={t} r={r} />
+        : r.kind === "options" ? <OptionsBody t={t} r={named!} />
         : !view ? <p className="hint sw-across-working">{t("swAcWorking")}</p>
         : view.html ? <DecisionFrame html={view.html} />
         : whole ? <p className="hint sw-across-why">{view.why}</p>
-        : <>{view.why && <p className="hint sw-across-why">{several ? t("swAcSeveralWhy") : view.why}</p>}<AcrossBody t={t} r={r} lines={lines} colour={spec?.colour} /></>}
+        : <>{view.why && <p className="hint sw-across-why">{several ? t("swAcSeveralWhy") : view.why}</p>}<AcrossBody t={t} r={named!} lines={lines} colour={spec?.colour} /></>}
       {whole && <div className="sw-row sw-across-bar sw-across-next"><span className="hint">{t("swAcWhatIf")}</span>{chooser}</div>}
       {column && <Words t={t} lang={lang} texts={spec?.texts?.[lang] ?? {}} onChange={(own) => set({ texts: { ...(spec?.texts ?? {}), [lang]: own } })} />}
     </div>
@@ -452,12 +475,14 @@ function AcrossBody({ t, r, lines, colour }: { t: T; r: AcrossAnswer; lines: Ret
             return <li key={String(c.anchor)} data-anchor={String(c.anchor)}><b>{who}</b>{twin ? `: ${t("swAcSameAs", { c: r.column, v: fmt(twin.anchor) })}`
               : <> <span className="mono">({params(c.params)})</span>: {verdict(t, r, c)}</>}</li>;
           })}
-          {!rob && r.chosen.length > 0 && <li className="sw-across-fail">{t("swAcNoRobust", { c: r.column })}</li>}
+          {!rob && r.chosen.length > 0 && (r.everywhere !== undefined && r.sets !== undefined && r.everywhere < r.sets ? <li>{t(r.everywhere ? "swAcRobustSome" : "swAcRobustNone", { c: r.column, n: r.everywhere, k: r.sets - r.everywhere })}</li>
+            : <li className="sw-across-fail">{t("swAcNoRobust", { c: r.column })}</li>)}
+          {r.inside && <li>{t("swAcInside", { c: r.column })}</li>}
         </ul>
       </section>
       <section className="sw-across-sec" data-part="level">
         <h3>{t("swAcLevel", { goal })}</h3>
-        <p className="hint">{t("swAcLevelHint", { c: r.column, goal })}</p>
+        <p className="hint">{unbroken(r, t("swAcLevelHint", { c: r.column, goal }))}</p>
         <LevelChart t={t} r={r} lines={lines} />
       </section>
       {r.columns && r.columns.length > 1 && <section className="sw-across-sec" data-part="sensitivity">
@@ -467,7 +492,7 @@ function AcrossBody({ t, r, lines, colour }: { t: T; r: AcrossAnswer; lines: Ret
       </section>}
       {lines.some((l) => l.c.at.some((a) => a.runs?.goal.length)) && <section className="sw-across-sec">
         <h3>{t("swAcViolins", { goal })}</h3>
-        <p className="hint">{t("swAcViolinsHint", { c: r.column, goal })}</p>
+        <p className="hint">{unbroken(r, t("swAcViolinsHint", { c: r.column, goal }))}</p>
         <Violins t={t} r={r} lines={lines} name={goal} runs={(a) => a.runs?.goal ?? []} weights={(a) => a.runs?.w?.goal} fails={(a) => !a.holds}
           refs={r.perValue.map((pv) => pv.best)} refName={t("swAcWorstBest")} />
       </section>}
@@ -494,7 +519,7 @@ function AcrossBody({ t, r, lines, colour }: { t: T; r: AcrossAnswer; lines: Ret
       </section>
       <section className="sw-across-sec">
         <h3>{t("swAcMatrix")}</h3>
-        <p className="hint">{t("swAcMatrixHint")}</p>
+        <p className="hint">{unbroken(r, t("swAcMatrixHint"))}</p>
         <Matrix t={t} r={r} />
       </section>
       {r.conditions.length > 0 && <section className="sw-across-sec">
@@ -525,9 +550,9 @@ function ValuesTable({ t, r }: { t: T; r: AcrossAnswer }) {
     <section className="sw-across-sec">
       <h3>{t("swAcValues")}</h3>
       <div className="sw-table-wrap"><table className="sw-table">
-        <thead><tr><th>{r.column}</th><th>{t("swAcSetsN")}</th><th>{t("swAcHolding")}</th><th>{t("swAcBest", { goal })}</th><th>{t("swAcBestSet")}</th></tr></thead>
+        <thead><tr><th>{r.column}</th><th>{t("swAcSetsN")}</th>{r.conditions.length > 0 && <th>{t("swAcHolding")}</th>}<th>{t("swAcBest", { goal })}</th><th>{t("swAcBestSet")}</th></tr></thead>
         <tbody>{r.perValue.map((pv) => (
-          <tr key={String(pv.value)}><td>{fmt(pv.value)}</td><td className="num">{pv.sets}</td><td className="num">{pv.holding}</td>
+          <tr key={String(pv.value)}><td>{fmt(pv.value)}</td><td className="num">{pv.sets}</td>{r.conditions.length > 0 && <td className="num">{pv.holding}</td>}
             <td className="num">{fmt(pv.best)}</td><td className="mono">{pv.bestParams ? params(pv.bestParams) : "–"}</td></tr>
         ))}</tbody>
       </table></div>
@@ -552,6 +577,7 @@ function OptionsBody({ t, r }: { t: T; r: AcrossAnswer }) {
   const opts = r.options ?? [];
   const best = opts.find((o) => o.value === r.bestOption && o.best !== null);
   const isBest = (o: AcrossOption) => o.value === r.bestOption;
+  if (r.apart) return <OptionsApart t={t} r={r} />;
   return (
     <>
       <section className="sw-across-sec" data-part="options">
@@ -562,18 +588,20 @@ function OptionsBody({ t, r }: { t: T; r: AcrossAnswer }) {
             {r.differs!.map((p) => <span key={p} className="mono"><b>{p}</b> ({opts.filter((o) => o.top.length).map((o) => `${fmt(o.value)}: ${fmt(o.top[0].params[p])}`).join(", ")}) </span>)}</li>
             : opts.filter((o) => o.top.length).length > 1 && <li>{t("swAcOptSame", { c: r.column })}</li>}
         </ul>
-        <p className="hint">{t("swAcOptionsHint", { c: r.column, goal })}</p>
+        <p className="hint">{unbroken(r, t(r.scenarios?.length ? "swAcOptionsHint" : "swAcOptionsHintFlat", { c: r.column, goal }))}</p>
+        {(r.goals?.length ?? 0) > 1 && <p className="hint" data-goals={r.goals!.length}>{t(r.apart ? "swAcAllGoals" : "swAcSeveralGoals", { list: `\u2068${r.goals!.join(", ")}\u2069`, goal: r.goal.column })}</p>}
+        {(r.unused ?? []).map((c) => <p key={c} className="hint" data-left={c}>{t("swLeftOutEach", { c })}</p>)}
         <OptionsChart t={t} r={r} />
         <div className="sw-table-wrap"><table className="sw-table sw-across-options">
           <thead><tr><th>{t("swAcOptOption")}</th>{r.top > 1 && <th>#</th>}<th>{t("swAcBest", { goal })}</th><th>{t("swAcOptPrice")}</th>
-            <th>{t("swAcHolding")}</th><th>{t("swAcOptBestSet")}</th><th>{t("swAcOptLimiting")}</th></tr></thead>
+            <th>{t(r.conditions.length ? "swAcHolding" : "swAcSetsN")}</th><th>{t("swAcOptBestSet")}</th><th>{t("swAcOptLimiting")}</th></tr></thead>
           <tbody>{opts.flatMap((o) => (o.top.length ? o.top.map((s) => (
             <tr key={`${o.value}#${s.place}`} data-option={String(o.value)} className={isBest(o) && s.place === 1 ? "sw-across-best" : undefined}>
               <td>{s.place === 1 ? `${r.column} = ${fmt(o.value)}` : ""}</td>{r.top > 1 && <td className="num">{s.place}</td>}
               <td className="num">{fmt(s.goal)}</td>
               <td className="num">{s.place === 1 && isBest(o) ? t("swAcOptBestCell") : pct(s.pricePct)}</td>
-              <td className="num">{s.place === 1 ? `${o.holding} / ${o.sets}` : ""}</td>
-              <td className="mono">{params(s.params)}</td><td>{limiting(r, s)}</td></tr>))
+              <td className="num">{s.place === 1 ? (r.conditions.length ? `\u2066${o.holding} / ${o.sets}\u2069` : o.sets) : ""}</td>
+              <td className="mono">{params(s.params)}{leftSaid(s.left) && <span className="hint"> · {t("swOptionsAt", { at: `\u2066${leftSaid(s.left)}\u2069` })}</span>}</td><td>{limiting(r, s)}</td></tr>))
             : [<tr key={String(o.value)} data-option={String(o.value)} className="sw-across-fail">
               <td>{`${r.column} = ${fmt(o.value)}`}</td>{r.top > 1 && <td />}<td>✗ {t("swAcOptNone")}</td><td>–</td>
               <td className="num">{`0 / ${o.sets}`}</td>
@@ -588,6 +616,28 @@ function OptionsBody({ t, r }: { t: T; r: AcrossAnswer }) {
       </section>
       <ValuesTable t={t} r={r} />
     </>
+  );
+}
+
+/** The options where their bests may not be compared (the server's rule: options.set_beside) - as the design choices say it. */
+function OptionsApart({ t, r }: { t: T; r: AcrossAnswer }) {
+  const opts = r.options ?? [], ats = [...new Map(opts.flatMap((o) => o.each ?? []).map((e) => [setSaid(e.at), e.at])).keys()];
+  const h = Object.keys(opts.find((o) => o.each?.length)?.each![0].at ?? {}).join(" + ");
+  return (
+    <section className="sw-across-sec" data-part="options" data-apart="1">
+      <h3>{t("swAcOptions")}</h3>
+      <p className="hint">{t("swOptionsTreeLeadAt", { h: `\u2068${h}\u2069` })}</p>
+      {(r.goals?.length ?? 0) > 1 && <p className="hint" data-goals={r.goals!.length}>{t(r.apart ? "swAcAllGoals" : "swAcSeveralGoals", { list: `\u2068${r.goals!.join(", ")}\u2069`, goal: r.goal.column })}</p>}
+      <div className="sw-table-wrap"><table className="sw-table sw-across-options">
+        <thead><tr><th>{r.column}</th>{ats.map((a) => <th key={a}><bdi>{a}</bdi></th>)}</tr></thead>
+        <tbody>{opts.map((o) => <tr key={String(o.value)} data-option={String(o.value)}><td><bdi dir="ltr">{fmt(o.value)}</bdi></td>{ats.map((a) => {
+          const e = o.each?.find((x) => setSaid(x.at) === a);
+          return <td key={a} data-star={e?.star ? 1 : undefined}>{!e ? "–" : <>
+            {e.goal === null ? <span className="hint">{e.holding > 0 ? t("swOptionsNoValue", { g: r.goal.column }) : t("swOptionsNoneHolds")}</span> : <>{e.star && <span className="fr-star ok">★</span>}<b dir="ltr">{e.goals ? e.goals.map((g) => `${g.column} ${fmt(g.value)}`).join(" · ") : fmt(e.goal)}</b> <bdi className="mono">{setSaid(e.params ?? {})}</bdi></>}
+            {r.conditions.length > 0 && <div className="hint">{t("rvByTableOf", { k: e.holding, n: e.sets, p: Math.round((100 * e.holding) / Math.max(1, e.sets)) })}</div>}</>}</td>;
+        })}</tr>)}</tbody>
+      </table></div>
+    </section>
   );
 }
 

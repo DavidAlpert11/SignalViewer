@@ -3,7 +3,7 @@
    that shows it in Results (its table opened, the combination picked). With the rounds in Run, and in Results while no table is open. */
 import { useEffect, useState } from "react";
 import { fmtInt, useT } from "../../i18n";
-import { headLines, headTitle } from "../../sweeps/conclusion";
+import { headLines, headTitle, partsSaid } from "../../sweeps/conclusion";
 import type { ConclusionHead } from "../../sweeps/model";
 import { studyApi } from "../../sweeps/studyApi";
 import { useApp } from "../../store";
@@ -70,7 +70,7 @@ export default function BestRun() {
   if (!head) return null;
   // MS-1: combinations that have no value (made before an input existed, an output not written) are not "close": the reason
   const f = best ? undefined : result.rows.flatMap((r) => r.tables).find((x) => x.failed?.before || x.failed?.no_value)?.failed;
-  const lines = headLines(t, head);
+  const lines = [...headLines(t, head), ...head.notes.filter((x) => x.code === "h_written").map((x) => partsSaid(t, [x], true))];        // (no strip beside it to say so)
   if (!best) return (
     <div className="card sw-best-run none" data-testid="sw-best-run" data-holds="0" data-state={head.state}>
       <span className="card-title">{headTitle(t, head)}</span>

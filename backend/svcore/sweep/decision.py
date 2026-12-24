@@ -281,12 +281,17 @@ class Decision:
                 for w in W if self.best[w] >= 0]
         if self.safest is not None:
             opts.append({"key": "safe", "kind": "safe", "case": None, "set": self.safest})
-        if self.balanced is not None and not any(o["set"] == self.balanced for o in opts):
-            opts.append({"key": "bal", "kind": "bal", "case": None, "set": self.balanced})
+        # what is known of the sets over the whole scope: run in every case of it, or in some and breaking nothing there (`open`)
+        self.everywhere = sum(1 for i in cand if all(self.judged(i, w) for w in D))
+        self.open = sum(1 for i in cand if not all(self.judged(i, w) for w in D) and all(self.ok(i, w) or not self.judged(i, w) for w in D))
+        self.apart = len(D) > 1 and not self.everywhere          # no set was run in every case: nothing can be weighed between them
         self.trade = self._tradeoff(int(self.S.get("tradeTop") or 3))
         knee = self.trade["knee"] if self.trade else None
-        if knee is not None and not any(o["set"] == knee for o in opts):
-            opts.append({"key": "knee", "kind": "knee", "case": None, "set": knee})
+        # the one compromise, on every part of the page: the best trade, else the balanced one
+        self.compromise = None if self.apart else knee if knee is not None else self.balanced
+        if self.compromise is not None and not any(o["set"] == self.compromise for o in opts):
+            how = "bal" if knee is None else "knee"
+            opts.append({"key": how, "kind": how, "case": None, "set": self.compromise})
         self.options = opts
         plan_opt = next((o for o in opts if o["case"] == plan), None)
         safe_opt = next((o for o in opts if o["kind"] == "safe"), None)
@@ -306,11 +311,9 @@ class Decision:
 
     def _proposals(self) -> List[Dict[str, Any]]:
         """TR23: greedy / compromise / safe (module docstring) - each its set and numbers; `same`: the earlier one it is."""
-        knee = self.trade["knee"] if self.trade else None
-        comp = knee if knee is not None else self.balanced
         others = [w for w in self.D if w != self.plan]
         out: List[Dict[str, Any]] = []
-        for kind, i in (("greedy", self.greedy), ("compromise", comp), ("safe", self.safest)):
+        for kind, i in (("greedy", self.greedy), *([] if self.apart else [("compromise", self.compromise)]), ("safe", self.safest)):
             if i is None:
                 out.append({"kind": kind, "set": None})
                 continue
@@ -325,7 +328,7 @@ class Decision:
     def _tradeoff(self, n: int) -> Optional[Dict[str, Any]]:
         """The trade-off between the planned case and the others (module docstring)."""
         plan, D = self.plan, self.D
-        if plan is None or self.best.get(plan, -1) < 0 or len(D) < 2:
+        if plan is None or self.best.get(plan, -1) < 0 or len(D) < 2 or self.apart:
             return None
         others = [w for w in D if w != plan]
         seen: Dict[int, bool] = {}
@@ -531,8 +534,9 @@ class Decision:
             "cases": list(self.W), "plan": self.plan, "solvable": list(self.solv), "scope": list(self.D),
             "best": [self.best[w] for w in self.W], "holding": [self.holding[w] for w in self.W],
             "bestGoal": [self.cell(self.best[w], w)["g"] if self.best[w] >= 0 else None for w in self.W],
-            "greedy": self.greedy, "balanced": self.balanced, "safest": self.safest,
+            "greedy": self.greedy, "balanced": self.balanced, "compromise": self.compromise, "safest": self.safest,
             "options": [{"key": o["key"], "set": o["set"]} for o in self.options],
+            "everywhere": self.everywhere, "open": self.open, "apart": self.apart,
             "recommended": self.rec["key"] if self.rec else None,
             "relax": [{"set": x["set"], "stretch": x["stretch"],
                        "needs": [{"k": y["k"], "nice": y["nice"]} for y in x["needs"]]} for x in self.relax],

@@ -236,6 +236,19 @@ def test_looking_at_what_is_not_counted_changes_no_number(tmp_path):
     assert "no run to show" in post("/api/sweep/shown", 400, id=tid, question=q, show={"round": 7})["detail"]
 
 
+def test_the_picture_of_what_counts_has_the_rows_of_the_answer(tmp_path):
+    """Yael: only design_C counted (120 rows), and the picture drew 720 points, the others' good ones grey."""
+    df = pd.DataFrame([[f"{t}.csv", 1 + i / 10, (0, 5)[i % 2], 5.0 + i] for t in "ABC" for i in range(6)], columns=["_source", "az", "wind", "miss"])
+    df.to_csv(tmp_path / "m.csv", index=False)
+    tid = opened(tmp_path / "m.csv")
+    q = {**Q, "roles": {**Q["roles"], "_source": "param", "wind": "hold"}, "sources_not_counted": ["A.csv", "B.csv"], "exclude": [17]}
+    e = post("/api/sweep/evaluate", id=tid, question=q)
+    r = post("/api/sweep/shown", id=tid, question=q, runs=True, show="counted")
+    assert r["rows"] == r["counted"] == r["runs"]["n"] == e["counts"]["rows"] == 5
+    assert min(values(next(c for c in r["runs"]["columns"] if c["name"] == "#set"))) == 0
+    assert post("/api/sweep/shown", id=tid, question=q, runs=True)["rows"] == 17
+
+
 def test_no_point_is_left_out_of_what_is_shown(tmp_path):
     """The needle: one extreme run of an uncounted round is drawn although only 50 lines may be."""
     n = 3000

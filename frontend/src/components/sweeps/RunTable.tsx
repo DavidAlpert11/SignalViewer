@@ -130,6 +130,8 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
     }} /> {more.runs === 1 ? t("rvCompleteOne", { k: more.round }) : t("rvComplete", { n: fmtInt(more.runs, lang), k: more.round })}</label>);
   const why = (p: RowProblem) => t(`rtBad_${p.code}` as TKey, { c: `\u2068${p.column ?? ""}\u2069`, v: `\u2068${p.value ?? ""}\u2069`, n: p.other ?? 0 });
   const whole = useStudyPanel((x) => x.study);
+  // "nothing is left" was said of the choice before this one: not until the new answer is here
+  if (tb && s.next.busy && (tb.kind === "exhausted" || tb.kind === "none")) return <>{bar}<p className="empty-note rt-none" data-busy="1">{t("rtWorking")}</p></>;
   if (!tb) return <>{bar}<p className="empty-note rt-none">{error || t("swReading")}</p></>;
   // the ticks as the study says them now (the rest of the row follows with the server's answer)
   const out = offOf(whole, tb);
@@ -143,8 +145,8 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
       <button className="btn outline sm rt-ask-go" disabled={asking} onClick={() => { void askNow(); }}>{t(asking ? "rtAsking" : "rtAskGo")}</button></div></>);
   if (tb.kind === "running") return <>{bar}<p className="empty-note rt-none">{t("rtRunning")}</p></>;
   if (tb.kind === "exhausted") return (
-    <>{bar}{completing}<div className="rt-none rt-ask rt-exhausted"><p className="card-meta">{aroundSaid(t, tb.around) || t("rtExhausted")}</p>
-      {!aroundSaid(t, tb.around) && <button className="btn outline sm" onClick={() => goFlow("columns")}>{t("rxFiner")}</button>}</div></>);
+    <>{bar}{completing}<div className="rt-none rt-ask rt-exhausted"><p className="card-meta">{tb.unsent ? t("rtUnsent", { k: tb.unsent.round, n: tb.unsent.runs }) : aroundSaid(t, tb.around) || t("rtExhausted")}</p>
+      {!tb.unsent && !aroundSaid(t, tb.around) && <button className="btn outline sm" onClick={() => goFlow("columns")}>{t("rxFiner")}</button>}</div></>);
   if (tb.kind === "none") return <>{bar}<p className="empty-note rt-none"><bdi>{tb.code === "none_counted" ? t("rvNoneCounted") : tb.error}</bdi></p></>;
   const edit = (f: (x: Parameters<typeof setCell>[0]) => Parameters<typeof setCell>[0]) => editStudy(f);
   const ed = tb.editable, c = tb.counts;

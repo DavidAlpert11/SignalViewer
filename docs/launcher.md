@@ -84,20 +84,20 @@ back well, and opens by itself when something in it is wrong. Each part has a "?
 What would make the round fail is said at its field, and the run button is grey until it is right.
 
 **While a round runs** one line says how many runs are done, how many run now and when it ends (by the runs that ended), and under it the best so far. *Stop* ends the
-runs that run now and starts no more; *More ▸ Stop after this round* lets the round finish. After a stop - or when the app was closed, or the disk was full - the
+runs that run now and starts no more; *More ▸ Stop after this round* lets the round finish, and *More ▸ Read the results now* takes in what has come back so far while it goes on. After a stop - or when the app was closed, or the disk was full - the
 main button is **Go on with the missing 12**: it runs exactly those. When the first five runs fail the same way the round waits for *Go on anyway* or *Stop*, and a
 run that takes far longer than the others is marked.
 
-***More*** holds the rest, one press each: *Run until a stop condition*, *Rounds so far*, *Map and suggested sets*, the runs of the last round, *Show each run*, *Add a
-run*, *Advanced* and *Start over*. **Advanced** has how the rounds after this one are chosen, which scenarios each set runs in, *Other ways to run*, where it runs, how each
+***More*** holds the rest, one press each: *Run until a stop condition*, *Rounds so far*, *Map and suggested combinations*, the runs of the last round, *Show each run*, *Add a
+run*, *Advanced* and *Start over*. **Advanced** has which scenarios each combination runs in (in round 1 also how the rounds after it are chosen), *Other ways to run*, where it runs, how each
 run is started, how the results are read, and where the study file is; its line says what differs from the usual.
 
 ### The runs about to be sent
 
-The table is one row per set, a column per input. From the second round on, a value that did not run yet is bold and the last column says where it lies (*azimuth
-between two that ran*). A set's runs (every scenario, every seed) go together: one tick for all of them; *More ▸ Show each run* gives each its own row. The number on the button is what is sent. Before sending you can:
+The table is one row per combination, a column per input. From the second round on, a value that did not run yet is bold and the last column says what is new (*azimuth
+between two that ran*, or *values you ran before, together for the first time*). A combination's runs (every scenario, every seed) go together: one tick for all of them; *More ▸ Show each run* gives each its own row. The number on the button is what is sent. Before sending you can:
 
-- type in a cell, untick a set, copy one, or add one with *More ▸ Add a run*;
+- type in a cell, untick a combination, copy one, or add one with *More ▸ Add a run*;
 - **Export the runs** - a CSV with each run's number, its values and the whole command - change it in Excel, and **Import…** it. The columns are found by
   name and the command is made again from the values. A row with no number is a new run; a run that is not in the file is unticked. A wrong line is said
   and nothing changes;
@@ -112,12 +112,12 @@ Round 1 takes all the values, *the first*, a *spread*, *a few of each column's v
 
 | | what it runs | in the study file, `next` |
 |---|---|---|
-| **the next of the values typed** | the sets not run yet, in order or spread | `"strategy": "pool"` |
+| **the next of the values typed** | the combinations not run yet, in order or spread | `"strategy": "pool"` |
 | **all that are left** | every combination typed that was not sent yet | `"strategy": "left"` |
-| **near the best, in finer steps** | around the best sets, their edges and gaps | `"strategy": "near"` |
-| **around ★, finer steps** | the best with one input moved at a time, half way to what was run beside it; untick an input to leave it (*Results ▸ Look closer around ★* opens it) | `"strategy": "near", "around": {"of": "best", "not": ["gain"]}` |
-| **genetic** | new sets made from the best ones | `"strategy": "genetic"` |
-| **my optimizer** | the sets a program of yours writes | `"strategy": "external"` |
+| **near the best, in finer steps** | around the best combinations, their edges and gaps | `"strategy": "near"` |
+| **around ★, finer steps** | the best with one input moved at a time, half way to what was run beside it; untick an input to leave it (*Look closer around ★* in Results opens it) | `"strategy": "near", "around": {"of": "best", "not": ["gain"]}` |
+| **genetic** | new combinations made from the best ones | `"strategy": "genetic"` |
+| **my optimizer** | the combinations a program of yours writes | `"strategy": "external"` |
 | **values typed for this round** | ranges typed for one round | `"strategy": "manual"` |
 
 - Values you changed in *Columns and goal* since the last round are what the next one runs (*the values I typed*), and the screen says what changed.
@@ -125,7 +125,7 @@ Round 1 takes all the values, *the first*, a *spread*, *a few of each column's v
   40`) keeps to its values. Only *around ★* goes between the values of a list, when you tick that input. When nothing is left, *Type finer values* leads to the columns.
 - **My optimizer** gets `{{state}}` (a JSON with every run, the goal and what was tried) and writes `{{out}}` (a CSV, a column per parameter). It runs only when you
   press *Ask my optimizer*. `examples/run_envelope/my_optimizer.py` and `optuna_optimizer.py` are ones to copy.
-- **Scenarios:** *Every scenario for each set* (the default), *One per set (sampled)* to spend less, or *Chosen scenarios*. A combination that
+- **Scenarios:** *Every scenario for each combination* (the default), *One per combination (sampled)* to spend less, or *Chosen scenarios*. A combination that
   missed some is completed in the next round.
 
 **Round after round by itself.** *Run ▸ More ▸ Run until a stop condition* goes on alone until the first of: a number of rounds or runs, the best improving by less
@@ -134,7 +134,7 @@ than so much, the goal reaching a value, or hours. With nothing set it stops whe
 ### Several outputs with weights
 
 Set *Better* on two results or more (*Columns and goal ▸ Good when*) and each gets a **Weight**. Each result is scaled from its best to its worst, so different units can be added, and the
-weighted sum is one score (Results shows it as 1 = the best). The score ranks the sets and leads the next rounds. The scales are measured once, on the runs that meet the limits, and kept in
+weighted sum is one score (Results shows it as 1 = the best). The score ranks the combinations and leads the next rounds. The scales are measured once, on the runs that meet the limits, and kept in
 the study file, so rounds can be compared; *Measure the scales again* does it on the runs there are now.
 
 ## Some runs failed, or came back different
@@ -147,7 +147,7 @@ the study file, so rounds can be compared; *Measure the scales again* does it on
 - **A little different** (90 came back as 90.3): counted under its number, and the table keeps the value that was sent (the other is in `azimuth_returned`).
 - **Most rows do not match:** none of the round is counted, with an example. *Count by number* when the numbers are right and only the inputs are written otherwise; *Leave out* when
   not.
-- **A round you do not count:** when the next round would choose its combinations again, they are in the table unticked, *ran in round 4, not counted*, with *Count it* beside them. Tick one to
+- **A round you do not count:** when the next round would choose its combinations again, they are at the end of the table unticked, *ran in round 4, not counted*, with *Count it* beside them, and the line on top says how many runs that is. Tick one to
   run it again. *Near the best* goes on to the next places. *Run until a stop condition* and the command line do not send them (`--again` does).
 - **Failed again** in a later round: the earlier result is used, and it says so.
 
@@ -229,7 +229,7 @@ With *Columns and goal ▸ More ▸ Monte Carlo* on ([what it does](common-gains
 
 | placeholder | *One run per seed* | *My program runs them* |
 |---|---|---|
-| `{{seed}}` | the run's seed, the same seeds for every set | the first seed |
+| `{{seed}}` | the run's seed, the same seeds for every combination | the first seed |
 | `{{mc_index}}` | the seed's place, 1 to the number of samples | - |
 | `{{mc_count}}` | how many samples | how many your program draws; it writes a row for each |
 
@@ -281,7 +281,7 @@ The results are merged once, when the round has ended. With no time limit and no
 
 ## Run the interesting ones again, with a recording
 
-Most runs write one row. To see what happens inside a few of them, run those again with a recording along the simulation: *Results ▸ Run it again with a recording*, or tick several in the list. It is
+Most runs write one row. To see what happens inside a few of them, run those again with a recording along the simulation: once you chose, *Run it again with a recording* in Results; or tick one or several in *All N*. It is
 not a round and enters no table. The first time you say what makes your program record: a value it reads, pasted as in your line (`../model/config.xml:record 1`), or words added to the command (`-record`). It is kept in the
 study. Each run gets a folder of its own (`stat/<study>/recorded_1/run_1`) and runs in its worst scenario unless you say otherwise. When the program writes the recording elsewhere, say the folder and the name, with the run's number in it: `flight_{{run_index}}.bin`.
 

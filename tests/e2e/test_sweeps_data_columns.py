@@ -39,14 +39,14 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
         pg.locator(".sw-join-keys .sw-pill", has_text=key).click()
     pg.wait_for_selector(".sw-merge-preview:has-text('6 rows')")                 # an outer join: every key once
     pg.locator(".sw-merge .btn", has_text="Create merged table").click()
-    pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('merged (2 tables) 2')")   # it is on the screen, Details closed
+    pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('sim + hw (2)')")   # it is on the screen, Details closed
     pg.locator(".tp-details-btn").click()
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 4")
     # shown at once (UR11: in the Tables list - the copy beside the Table / Parallel tabs is gone)
-    assert "merged (2 tables)" in pg.locator(".sw-table-item").nth(3).inner_text()
+    assert "sim + hw (2)" in pg.locator(".sw-table-item").nth(3).inner_text()
     # SF-1: the merged table is the one worked on at once, its row marked and its name on the tab (it was only shown)
     pg.wait_for_function("document.querySelectorAll('.sw-table-item')[3].classList.contains('used')")
-    pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('merged (2 tables)')")
+    pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('sim + hw (2)')")
     pg.wait_for_function("document.querySelector('footer.status').innerText.includes('6 runs · 5 columns')")
     _step(pg, "roles")
     pg.wait_for_selector("select[aria-label='Role of roll [hw.csv]'][data-role='output']")
@@ -76,7 +76,7 @@ def test_source_column_and_closing_tables(pg):
     pg.locator(".sw-merge select").select_option("concat")
     pg.locator(".sw-source-name").fill("version")
     pg.locator(".sw-merge .btn", has_text="Create merged table").click()
-    pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('merged (2 tables) 2')")
+    pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('drone_tuning + drone_tuning_refine (2)')")
     from test_sweeps_flow import _tab
     _tab(pg, "runs")
     pg.wait_for_selector(".sw-raw th:has-text('version')")
@@ -273,8 +273,8 @@ def test_show_holds_and_the_ticked_ones_run_again(pg):
     _tab(pg, "next")                                                               # Run more from the app: the ticked wait there
     pg.wait_for_selector(".sw-flow[data-flow=next] .sw-rerun li")
     assert "(1)" in pg.locator(".sw-rerun h3").inner_text()
-    pg.locator(".sw-rerun li button[aria-label^='Remove']").click()
-    pg.wait_for_selector(".sw-rerun .hint:has-text('No combination yet')")
+    pg.locator(".sw-rerun li button[aria-label='Untick']").click()
+    pg.wait_for_selector(".sw-rerun .hint:has-text('Nothing is ticked')")
 
 
 def test_split_by_a_condition_and_the_best_set_per_value(pg):
@@ -305,7 +305,7 @@ def test_split_by_a_condition_and_the_best_set_per_value(pg):
     groups_before = pg.evaluate(groups)
     pg.locator(".sw-split-groups").click()
     pg.wait_for_function(f"{groups} === {groups_before + len(values) - 1}")
-    # a set chosen for this value: in the re-run list with it
+    # a set chosen for this value: ticked with it
     pg.locator(".fr-back").click()
     _ranking(pg)
     pg.locator(".sw-sets-table tbody tr").first.locator("input[type=checkbox]").check()
@@ -318,7 +318,7 @@ def test_split_by_a_condition_and_the_best_set_per_value(pg):
     _tab(pg, "next")
     pg.wait_for_selector(".sw-rerun li:has-text('for scenario_payload_kg = ')")
     # the export: its parameters with the combinations of that value only
-    pg.locator(".sw-rerun .btn", has_text="Export re-run list").click()
+    pg.locator(".sw-rerun .btn", has_text="Export the ticked").click()
     pg.locator(".menu.ctx button", has_text="Every scenario").click()
     save_as(pg, "split_rerun.csv")
     pg.wait_for_selector(".toast:has-text('split_rerun.csv')")

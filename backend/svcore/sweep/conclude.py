@@ -60,6 +60,7 @@ TEXTS = {
     "edge_of_area": "Sensitive: {hold} of the {run} beside it meet {lim}.",
     "single": "On a single value: none of the {all} one step away meets {lim}.",
     "unknown": "Not known whether it is solid: {run} of the {all} one step away were run, {hold} of them meet {lim}.",
+    "nearest_worst": "The {run} nearest: the worst of them gives {worst}.",
     "nearest": "The {run} nearest: {hold} meet {lim}.",
     "beside_worst": "{run} of the {all} one step away were run, the worst of them gives {worst}.",
     "beside_none": "None of the {all} one step away was run.",
@@ -78,6 +79,7 @@ TEXTS = {
     "prefer_thin": "With {column} = {value} no solid one was found. The best that meets {lim} is {set}: {goal} is {then}.",
     "prefer_best": "With {column} = {value} the best is {set}: {goal} is {then}.",
     "prefer_cost": "It costs {price} of {goal}.",
+    "prefer_apart": "It was measured at {at}, the best at {was}: no price can be told between them.",
     "prefer_free": "It costs nothing in {goal}.",
     "prefer_none": "None of the {n} combinations with {column} = {value} meets {lim}.",
     "prefer_unrun": "No combination with {column} = {value} was run.",
@@ -155,6 +157,7 @@ TEXTS = {
     "h_meet_where": "{k} of {of} combinations meet {lim} where they were measured",
     "h_nothing": "Nothing was run yet",
     "h_nothing_of": "No run has a value of {goal}",
+    "h_written": "Round {now} is written, not sent (runs: {k})",
     "h_so_far": "So far {k} of {of} runs came back",
     "h_missing": "{k} of {of} runs did not come back",
     "h_missing1": "1 of {of} runs did not come back",
@@ -348,6 +351,11 @@ def enough(values: Sequence[Any]) -> int:
     v = sorted(float(x) for x in values if isinstance(x, (int, float, np.number)) and not isinstance(x, bool) and np.isfinite(x))
     v = [x for i, x in enumerate(v) if not i or x - v[i - 1] > 1e-9 * max(abs(x), abs(v[i - 1]))]
     return next((d for d in range(4, 10) if len({f"{x:.{d}g}" for x in v}) == len(v)), 10)
+
+
+def known(v: Any) -> bool:
+    """An input of another design choice has no value here (kp of an LQR): it is not named at all."""
+    return v is not None and v == v
 
 
 def exact(v: Any) -> str:

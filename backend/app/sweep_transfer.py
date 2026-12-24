@@ -24,6 +24,7 @@ import csv
 import io
 import json
 import os
+import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from app import live_figure
@@ -45,7 +46,7 @@ OPTION_PARTS = ("options", "level", "values")
 
 def parts_of(r: Dict) -> Tuple[str, ...]:
     """The parts that mean something for this answer: an options study's own, else every other one."""
-    return OPTION_PARTS if r.get("kind") == "options" else tuple(k for k in PARTS if k != "options")
+    return OPTION_PARTS[:1] if r.get("apart") else OPTION_PARTS if r.get("kind") == "options" else tuple(k for k in PARTS if k != "options")
 
 # the sets drawn, in the order the answer chose them (owner, 2026-12-07: "the legend has more than two entries, the
 # chart only red and blue"): the colour follows the set's place among those drawn, so two sets never share a hue, and
@@ -65,7 +66,7 @@ S: Dict[str, Dict[str, str]] = {
         "conds": "Conditions: {c}.",
         "runsHere": "{n} runs here",
         "order": "From the most likely to the least: {c} - the values in that order, the most likely combination first.",
-        "noConds": "No conditions: every combination that ran every scenario meets the limits.",
+        "noConds": "No limit is set.", "allGoals": "Several goals ({list}): what is best is by all of them together.", "severalGoals": "Several goals ({list}): what is best is by all of them together; the number shown is {goal}.",
         "summary": "Summary",
         "level": "{goal} at every value",
         "levelNote": "What {goal} gets at each value of {c}: the grey band - from the worst to the best combination that meets the limits "
@@ -149,17 +150,28 @@ S: Dict[str, Dict[str, str]] = {
         "optSame": "The other parameters' best values are the same for every option - only {c} itself changes.",
         "optOption": "Option", "optPrice": "Price", "optBestCell": "the best", "optBestSet": "Its best combination",
         "optLimiting": "Limiting (margin)", "optHolding": "Combinations that meet the limits",
+        "optApartNote": "Each option of {c} by the scenario its combinations were measured at: its best combination there, ★ the best there. They were not all "
+                        "measured at the same ones, so no option is the best over all of them.",
+        "optApartIntro": "**{c}** is a choice: each option ({vals}) was studied on its own runs, with the best combination of the other parameters ({others}) by its goal "
+                         "(**{dir} {goal}**).",
+        "optApartIn": "{n} of {of} meet the limits", "optApartAll": "{of} combinations", "optNoValue": "has no {goal}", "optAt": "measured at {at}",
+        "leftOut": "**{c} was not taken into account**: each combination was measured where it says.",
+        "notEverywhere": "No combination was run at every value of {c}, so it is not known whether one fits them all.",
+        "notEverywhereSome": "Of the {n} combinations run at every value of {c} none meets the limits in all of them; {k} more were not run at all of them.",
+        "insideNote": "Inside one value of {c} the combinations were measured in different scenarios: the best of a value is the best of those numbers, not of all its scenarios.",
+        "dir_min": "the smallest", "dir_max": "the largest",
+        "tooMany": "{c} has {n} values: too many to compare one by one (at most {max}).",
         "optNone": "none meets the limits", "optClosest": "closest: {p} - {x}", "optAxis": "{goal} (each option's best combination)",
     },
     "he": {
         "title": "איזה כיוונון לבחור כש-{c} לא ידוע בוודאות",
         "intro": "כל ערך של **{c}** נבחן על הריצות שלו ({vals}). לכל ערך נבחר הצירוף הטוב ביותר שבתוך הגבולות, לפי "
-                 "המטרה (**{dir} {goal}**, המקרה הגרוע על פני התרחישים); ואז אותו צירוף נבדק בתשובה של כל ערך אחר. "
+                 "המטרה (**{dir} {goal}**, המקרה הגרוע על פני המצבים); ואז אותו צירוף נבדק בתשובה של כל ערך אחר. "
                  "*רובסטי* הוא הצירוף שבתוך הגבולות בכל הערכים עם המקרה הגרוע הטוב ביותר.",
         "conds": "תנאים: {c}.",
         "runsHere": "{n} ריצות כאן",
         "order": "מהסביר ביותר לפחות סביר: {c} - הערכים בסדר הזה, הצירוף הסביר ביותר ראשון.",
-        "noConds": "אין תנאים: כל צירוף שרץ בכל התרחישים בתוך הגבולות.",
+        "noConds": "לא נקבעה מגבלה.", "allGoals": "כמה מטרות ({list}): הטוב ביותר הוא לפי כולן יחד.", "severalGoals": "כמה מטרות ({list}): הטוב ביותר הוא לפי כולן יחד; המספר המוצג הוא {goal}.",
         "summary": "סיכום",
         "level": "{goal} בכל ערך",
         "levelNote": "מה {goal} מקבל בכל ערך של {c}: הפס האפור - מהצירוף הגרוע ועד הטוב ביותר שבתוך הגבולות שם, הקו המקווקו - "
@@ -202,17 +214,17 @@ S: Dict[str, Dict[str, str]] = {
         "anchor": "נבחר עבור", "place": "#", "holdsInH": "בתוך הגבולות ב-", "worst": "{goal} הגרוע", "maxLoss": "ההפסד הגדול",
         "at": "ב-{c} = {v}", "bestEach": "הטוב ביותר של כל ערך", "fails": "נכשל", "notRunS": "לא רץ",
         "margin": "מרווח (% מהגבול)", "lossPct": "הפסד %",
-        "violins": "המטרה בכל ערך, תרחיש אחר תרחיש",
-        "violinsNote": "בכל ערך של {c} (לרוחב), כינור אחד לכל צירוף שנבחר (הצבע: הערך שעבורו נבחר): {goal} שלו בכל תרחיש, "
+        "violins": "המטרה בכל ערך, מצב אחר מצב",
+        "violinsNote": "בכל ערך של {c} (לרוחב), כינור אחד לכל צירוף שנבחר (הצבע: הערך שעבורו נבחר): {goal} שלו בכל מצב, "
                        "כל ריצה נקודה. הקו הקצר הוא המקרה הגרוע של הצירוף הטוב ביותר של אותו ערך - המרחק ממנו הוא המחיר של "
                        "שימוש בצירוף שנבחר לערך אחר. מסגרת אדומה ו-✗: הצירוף נכשל שם בתנאי.",
-        "constraints": "התנאים בכל ערך, תרחיש אחר תרחיש",
+        "constraints": "התנאים בכל ערך, מצב אחר מצב",
         "constraintsNote": "גרף לכל תנאי: הערך שלו בכל ריצה של כל צירוף שנבחר (הצבע: הערך שעבורו נבחר) בכל ערך של {c}; הקו "
                            "המקווקו הוא הגבול. נקודות אדומות הן ריצות שעברו את הגבול (מספרן מעל הכינור); ▲ מסמן את "
                            "התנאי שמגביל את הצירוף שם.",
         "worstBest": "המקרה הגרוע של הטוב ביותר בכל ערך", "limit": "גבול", "beyond": "מעבר לגבול",
         "parallel": "כל צירוף שנבחר, ריצה אחר ריצה",
-        "parallelNote": "גרף מקבילי לכל צירוף שנבחר: כל קו הוא ריצה אחת - בערך של {c} (הציר הראשון), בתרחיש - דרך "
+        "parallelNote": "גרף מקבילי לכל צירוף שנבחר: כל קו הוא ריצה אחת - בערך של {c} (הציר הראשון), במצב - דרך "
                         "התנאים שלה (הסימן האדום: הגבול, הקצה המוצלל: מעבר לו) אל {goal}. הצבע: {colour}. לכל הגרפים "
                         "אותם צירים ואותם צבעים, כך שאפשר להשוות ביניהם.",
         "rank": "הדירוג של הצירוף באותו ערך (1: הטוב ביותר שם)", "notRanked": "נכשל שם (ללא דירוג)",
@@ -225,10 +237,10 @@ S: Dict[str, Dict[str, str]] = {
                       "מעבר עם העכבר על קו מראה את הריצה.",
         "optTitle": "איזה {c} לבחור, והטוב ביותר של שאר הפרמטרים לכל אחת",
         "optIntro": "**{c}** היא בחירה: כל אפשרות ({vals}) נבחנה על הריצות שלה, ולכל אחת נבחר הצירוף הטוב ביותר של שאר "
-                    "הפרמטרים ({others}) לפי המטרה (**{dir} {goal}**, המקרה הגרוע על פני התרחישים). המחיר של אפשרות "
+                    "הפרמטרים ({others}) לפי המטרה (**{dir} {goal}**, המקרה הגרוע על פני המצבים). המחיר של אפשרות "
                     "הוא בכמה הטוב ביותר שלה גרוע מזה של האפשרות הטובה ביותר.",
         "options": "האפשרויות זו לצד זו",
-        "optionsNote": "כל אפשרות של {c} (לרוחב): {goal} של הצירוף הטוב ביותר שלה בכל תרחיש - כינור, כל ריצה נקודה, הקו "
+        "optionsNote": "כל אפשרות של {c} (לרוחב): {goal} של הצירוף הטוב ביותר שלה בכל מצב - כינור, כל ריצה נקודה, הקו "
                        "הקצר הוא המקרה הגרוע - ומעליו המחיר מול האפשרות הטובה ביותר. ✗: אין צירוף שבתוך הגבולות עם האפשרות הזו; "
                        "בטבלה - הקרוב ביותר ומה הוא שובר.",
         "optBestIs": "האפשרות הטובה ביותר: **{c} = {v}** ({goal} {g}).",
@@ -237,14 +249,80 @@ S: Dict[str, Dict[str, str]] = {
         "optSame": "הערכים הטובים ביותר של שאר הפרמטרים זהים בכל האפשרויות - רק {c} עצמו משתנה.",
         "optOption": "אפשרות", "optPrice": "מחיר", "optBestCell": "הטובה ביותר", "optBestSet": "הצירוף הטוב ביותר שלה",
         "optLimiting": "מגביל (מרווח)", "optHolding": "צירופים שבתוך הגבולות",
+        "optApartNote": "כל אפשרות של {c} לפי המצב שבו הצירופים שלה נמדדו: הצירוף הטוב ביותר שלה שם, ★ הטוב ביותר שם. לא כולם נמדדו באותם מצבים, "
+                        "ולכן אין אפשרות שהיא הטובה ביותר על פני כולם.",
+        "optApartIntro": "**{c}** היא בחירה: כל אפשרות ({vals}) נבחנה על הריצות שלה, עם הצירוף הטוב ביותר של שאר הפרמטרים ({others}) לפי המטרה "
+                         "(**{dir} {goal}**).",
+        "optApartIn": "{n} מתוך {of} בתוך הגבולות", "optApartAll": "{of} צירופים", "optNoValue": "אין בה {goal}", "optAt": "נמדד ב-{at}",
+        "leftOut": "**{c} לא נלקח בחשבון**: כל צירוף נמדד היכן שכתוב לידו.",
+        "notEverywhere": "אף צירוף לא הורץ בכל הערכים של {c}, ולכן לא ידוע אם יש אחד שמתאים לכולם.",
+        "notEverywhereSome": "מבין {n} הצירופים שהורצו בכל הערכים של {c} אף אחד לא בתוך הגבולות בכולם; עוד {k} לא הורצו בכולם.",
+        "insideNote": "בתוך ערך אחד של {c} הצירופים נמדדו במצבים שונים: הטוב ביותר של ערך הוא הטוב מבין המספרים האלה, לא על פני כל המצבים שלו.",
+        "dir_min": "הכי קטן:", "dir_max": "הכי גדול:",
+        "tooMany": "ל-{c} יש {n} ערכים: יותר מדי להשוואה אחד-אחד (לכל היותר {max}).",
         "optNone": "אף צירוף לא בתוך הגבולות", "optClosest": "הקרוב ביותר: {p} - {x}", "optAxis": "{goal} (הצירוף הטוב ביותר של כל אפשרות)",
     },
 }
 
 
-def texts_of(lang: str, opts: Optional[Dict] = None) -> Dict[str, str]:
-    """The report's words in `lang` with the study's own over them (opts.texts[lang], or a flat {key: text})."""
+# no scenario in the question: nothing is "the worst case over the scenarios"
+FLAT: Dict[str, List[Tuple[str, str]]] = {
+    "en": [(", worst case over the scenarios", ""), ("with the best worst case", "with the best of its worst value"),
+           ("how far the worst case is inside", "how far the value is inside"), ("The dash is the worst case of", "The dash is the value of"), ("the dash its worst case", "the dash its value"),
+           ("worst case of each value's best", "each value's best"), (", scenario by scenario", ""), (" in each scenario", ""), (", in a scenario -", " -")],
+    "he": [(", המקרה הגרוע על פני המצבים", ""), ("עם המקרה הגרוע הטוב ביותר", "שהערך הגרוע שלו הוא הטוב ביותר"),
+           ("המקרה הגרוע", "הערך"), (", מצב אחר מצב", ""), (" בכל מצב", ""), (", במצב -", " -")],
+}
+
+
+def called(r: Dict, lang: str) -> Dict:
+    """The answer with the tables as one names them - "table design_A", never the app's own column ("_source = design_A.csv")."""
+    src = (r.get("verdict") or {}).get("source")
+    if not src or src != r.get("column") and src not in r.get("params", []):
+        return r
+    from svcore.sweep.boss_page import stem
+
+    from app.sweep_decision import TABLE
+    word = TABLE.get(lang, "table")
+    name, val = lambda c: word if c == src else c, lambda v: stem(v) if isinstance(v, str) else v                 # noqa: E731
+    pars = lambda p: None if p is None else {name(c): val(v) if c == src else v for c, v in p.items()}                # noqa: E731
+    mine = r["column"] == src
+    out = {**r, "column": name(r["column"]), "columns": [name(c) for c in r.get("columns") or []], "params": [name(c) for c in r["params"]], "differs": [name(c) for c in r.get("differs") or []],
+           "perValue": [{**x, "value": val(x["value"]) if mine else x["value"], "bestParams": pars(x.get("bestParams"))} for x in r["perValue"]],
+           "chosen": [{**c, "params": pars(c["params"]), "anchor": val(c["anchor"]) if mine else c["anchor"], "at": [{**a, "value": val(a["value"]) if mine else a["value"]} for a in c["at"]]} for c in r["chosen"]]}
+    if mine:
+        out.update(values=[val(v) for v in r["values"]], bestOption=val(r.get("bestOption")))
+    if r.get("options"):
+        out["options"] = [{**o, "value": val(o["value"]) if mine else o["value"], "top": [{**s, "params": pars(s["params"])} for s in o["top"]], **({"each": [{**e, "params": pars(e.get("params"))} for e in o["each"]]} if o.get("each") else {}),
+                           "closest": o["closest"] and {**o["closest"], "params": pars(o["closest"]["params"])}} for o in r["options"]]
+    return out
+
+
+# no limit is set: nothing "meets the limits", nothing is broken (the last one: the ✗ explained, to the end)
+NO_LIMIT: Dict[str, List[Tuple[str, str]]] = {
+    "en": [("the best combination that meets the limits was", "the best combination was"), ("is the combination that meets the limits in every value with", "is the combination that ran at every value with"),
+           (" that meets the limits there", ""), ("the combinations that meet the limits", "the combinations"), ("Combinations that meet the limits", "Combinations"), ("meets the limits in {h}", "ran at {h}"),
+           (" that meets the limits in every value", " over every value"), (" it meets the limits in", ""), ("Meets the limits in", "Ran at"), ("Meet every condition", "Combinations")],
+    "he": [("הצירוף הטוב ביותר שבתוך הגבולות,", "הצירוף הטוב ביותר,"), ("הוא הצירוף שבתוך הגבולות בכל הערכים", "הוא הצירוף שהורץ בכל הערכים"), ("הטוב ביותר שבתוך הגבולות שם", "הטוב ביותר שם"),
+           ("הצירופים שבתוך הגבולות", "הצירופים"), ("צירופים שבתוך הגבולות", "צירופים"), ("בתוך הגבולות ב-{h}", "הורץ ב-{h}"), ("הטובה ביותר שבתוך הגבולות בכל הערכים", "הטובה ביותר על פני כל הערכים"),
+           ("בכל ערך שהוא בתוך הגבולות בו", "בכל ערך"), ("בתוך הגבולות ב-", "הורץ ב-")],
+}
+BROKEN = re.compile(r"\s*\(✗[^)]*\)|\s*(?:A red outline and |מסגרת אדומה ו-)?✗(?! \{).*$")
+
+
+def texts_of(lang: str, opts: Optional[Dict] = None, r: Optional[Dict] = None) -> Dict[str, str]:
+    """The report's words in `lang` with the study's own over them (opts.texts[lang], or a flat {key: text}). r: the answer they are said of."""
     T = dict(S.get(lang, S["en"]))
+    if r is not None and not r.get("scenarios"):
+        for k, v in T.items():
+            for a, b in FLAT.get(lang, FLAT["en"]):
+                v = v.replace(a, b)
+            T[k] = v
+    if r is not None and not r.get("conditions"):
+        for k, v in T.items():
+            for a, b in NO_LIMIT.get(lang, NO_LIMIT["en"]):
+                v = v.replace(a, b)
+            T[k] = BROKEN.sub("", v)
     own = (opts or {}).get("texts") or {}
     own = own.get(lang, {}) if isinstance(own.get(lang), dict) else {k: v for k, v in own.items() if not isinstance(v, dict)}
     T.update({k: str(v) for k, v in own.items() if k in T and isinstance(v, str) and v.strip()})
@@ -1238,6 +1316,8 @@ def piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, fi
 def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, figures: bool = True) -> str:
     """One part of the report without its heading and note (TR5: `[[sweep across KEY]]` in the report document - the
     words around it are the writer's own): the summary list, a figure, a table. "" when there is nothing to show."""
+    if key != "decision":
+        r = called(r, T.get("@lang", "en"))
     col, goal = r["column"], r["goal"]["column"]
     if key == "summary":
         first = [c for c in r["chosen"] if c["place"] == 1]
@@ -1253,7 +1333,9 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
                 continue
             lines.append(f"- **{who}** ({_params(c['params'])}): {_verdict(r, c, T)}.")
         if not any(c["anchor"] == "*" for c in r["chosen"]) and any(a == "*" for a in r.get("anchorsAsked", ["*"])):
-            lines.append("- " + T["noRobustKnown" if any(pv.get("open") for pv in r["perValue"]) else "noRobust"].format(c=col))
+            n, of = r.get("everywhere"), r.get("sets")              # (known only of those that were run at every value)
+            lines.append("- " + (T["notEverywhere"].format(c=col) if n == 0 else T["noRobustKnown"].format(c=col) if any(pv.get("open") for pv in r["perValue"])
+                                 else T["notEverywhereSome"].format(c=col, n=n, k=of - n) if n is not None and n < of else T["noRobust"].format(c=col)))
         return "\n".join(lines)
     if key == "sensitivity":
         rows = [c for c in r["chosen"] if c.get("sensitivity")]
@@ -1303,10 +1385,10 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
         from app import sweep_decision
         return sweep_decision.part(r, T.get("@lang", "en"), figures=figures)
     if key == "values":
-        head = [T["value"], T["sets_"], T["holding"], T["best"].format(goal=goal), T["bestSet"]]
+        head = [T["value"], T["sets_"], *([T["holding"]] if r["conditions"] else []), T["best"].format(goal=goal), T["bestSet"]]
         from app.reportparts_base import fmt_column
         vv, bb = fmt_column([pv["value"] for pv in r["perValue"]]), fmt_column([pv["best"] for pv in r["perValue"]])
-        body = [[vv[i], str(pv["sets"]), str(pv["holding"]), bb[i],
+        body = [[vv[i], str(pv["sets"]), *([str(pv["holding"])] if r["conditions"] else []), bb[i],
                  _params(pv["bestParams"]) if pv["bestParams"] else "–"] for i, pv in enumerate(r["perValue"])]
         return _table(head, body)
     raise ValueError(f"No part named {key!r} - {', '.join(PARTS)}")
@@ -1321,11 +1403,34 @@ def _limiting(r: Dict, a: Dict[str, Any]) -> str:
     return f"{r['conditions'][b]['label']} ({'–' if m is None else f'{100 * m:+.1f} %'})"
 
 
+def _left(s: Dict[str, Any]) -> str:
+    """"wind 5": where a set was measured, by what is not taken into account."""
+    return " · ".join(f"{x['column']} {', '.join(_fmt(v) for v in x['at'])}" for x in s.get("left") or [] if x["at"])
+
+
+def _options_apart(r: Dict, T: Dict[str, str]) -> str:
+    """The options where their bests may not be compared (options.set_beside): the best of each in each scenario, ★ the best there."""
+    goal, ats = r["goal"]["column"], list({_params(e["at"]): None for o in r["options"] for e in o["each"]})
+    body = []
+    for o in r["options"]:
+        by = {_params(e["at"]): e for e in o["each"]}
+        cells = []
+        for a in ats:
+            e = by.get(a)
+            n = "" if e is None else T["optApartIn" if r["conditions"] else "optApartAll"].format(n=e["holding"], of=e["sets"])
+            cells.append("–" if e is None else f"{'★ ' if e['star'] else ''}{' · '.join(f"{g['column']} {_fmt(g['value'])}" for g in e['goals']) if e.get('goals') else _fmt(e['goal'])} ({_params(e['params'] or {})}) · {n}" if e["goal"] is not None
+                         else f"{T['optNoValue'].format(goal=goal) if e['holding'] else T['optNone']} · {n}")
+        body.append([f"{r['column']} = {_fmt(o['value'])}", *cells])
+    return _table([T["optOption"], *(a.replace(" = ", " ") for a in ats)], body)
+
+
 def _options_part(r: Dict, T: Dict[str, str], figures: bool) -> str:
     """TR21: the best option said, what else changes with it, the figure, and a row per option (and its next best
     sets with `top`): its best goal, its price, how many sets hold, the set, the limiting condition - or, where none
     holds, the closest set and what it breaks."""
     col, goal = r["column"], r["goal"]["column"]
+    if r.get("apart"):
+        return _options_apart(r, T)
     out = []
     best = next((o for o in r["options"] if o["value"] == r.get("bestOption") and o["best"] is not None), None)
     out.append(T["optBestIs"].format(c=col, v=_fmt(best["value"]), goal=goal, g=_fmt(best["best"])) if best else T["optNoBest"])
@@ -1342,7 +1447,8 @@ def _options_part(r: Dict, T: Dict[str, str], figures: bool) -> str:
         if png:
             out.append(_pic(T["options"], png, lambda: fig_options(r, T)))
     head = [T["optOption"], *([T["place"]] if r["top"] > 1 else []), T["best"].format(goal=goal), T["optPrice"],
-            T["optHolding"], T["optBestSet"], T["optLimiting"]]
+            T["optHolding" if r["conditions"] else "sets_"], T["optBestSet"], T["optLimiting"]]
+    count = lambda o: f"{o['holding']} / {o['sets']}" if r["conditions"] else str(o["sets"])                        # noqa: E731  (no limit: nothing meets one)
     body = []
     for o in r["options"]:
         name = f"{col} = {_fmt(o['value'])}"
@@ -1354,7 +1460,7 @@ def _options_part(r: Dict, T: Dict[str, str], figures: bool) -> str:
         for s in o["top"]:
             price = T["optBestCell"] if s["place"] == 1 and o["value"] == r.get("bestOption") else _pct(s.get("pricePct"))
             body.append([name if s["place"] == 1 else "", *([str(s["place"])] if r["top"] > 1 else []), _fmt(s["goal"]), price,
-                         f"{o['holding']} / {o['sets']}" if s["place"] == 1 else "", _params(s["params"]), _limiting(r, s)])
+                         count(o) if s["place"] == 1 else "", _params(s["params"]) + (f" ({T['optAt'].format(at=at)})" if (at := _left(s)) else ""), _limiting(r, s)])
     out.append(_table(head, body))
     return "\n\n".join(out)
 
@@ -1459,23 +1565,32 @@ SECTIONS: Dict[str, Tuple[str, Optional[str]]] = {
 
 
 def _title(r: Dict, T: Dict[str, str], key: str) -> str:
+    r = called(r, T.get("@lang", "en"))
     return T[SECTIONS[key][0]].replace("{goal}", str(r["goal"]["column"])).replace("{c}", str(r["column"]))
 
 
 def _note(r: Dict, T: Dict[str, str], key: str, colour: Optional[str]) -> str:
-    nk = SECTIONS[key][1]
+    r, nk = called(r, T.get("@lang", "en")), SECTIONS[key][1]
+    if key == "options" and r.get("apart"):
+        nk = "optApartNote"
     if not nk:
         return ""
     return T[nk].format(c=r["column"], goal=r["goal"]["column"], colour=colour_label(r, T, colour))
 
 
 def _head(r: Dict, T: Dict[str, str], level: int, title: bool) -> List[str]:
+    r = called(r, T.get("@lang", "en"))
     col, goal = r["column"], r["goal"]["column"]
     opt = r.get("kind") == "options"
     out = [f"{'#' * max(1, level - 1)} {T['optTitle' if opt else 'title'].format(c=col)}"] if title else []
-    out.append(T["optIntro" if opt else "intro"].format(c=col, vals=", ".join(_fmt(v) for v in r["values"]), dir=r["goal"]["direction"],
+    out.append(T["optApartIntro" if r.get("apart") else "optIntro" if opt else "intro"].format(c=col, vals=", ".join(_fmt(v) for v in r["values"]), dir=T["dir_" + r["goal"]["direction"]],
                                                      goal=goal, others=", ".join(r["params"])))
     out.append(T["conds"].format(c=", ".join(f"`{x['label']}`" for x in r["conditions"])) if r["conditions"] else T["noConds"])
+    if len(r.get("goals") or []) > 1:
+        out.append(T["allGoals" if r.get("apart") else "severalGoals"].format(list=", ".join(r["goals"]), goal=r["goal"]["column"]))
+    out += [T["leftOut"].format(c=c) for c in r.get("unused") or []]
+    if r.get("inside"):
+        out.append(T["insideNote"].format(c=col))
     if r.get("order"):                  # the owner's likelihood order (svcore/sweep/transfer.py `order`)
         out.append(T["order"].format(c="; ".join(f"**{c}** " + " → ".join(_fmt(v) for v in vs) for c, vs in r["order"].items())))
     return out
@@ -1484,7 +1599,7 @@ def _head(r: Dict, T: Dict[str, str], level: int, title: bool) -> List[str]:
 def markdown(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = None, figures: bool = True,
              level: int = 2, title: bool = True, opts: Optional[Dict] = None) -> str:
     """The report as Markdown (figures as pictures in it). `level`: the headings' level (3 inside [[sweep]])."""
-    T = texts_of(lang, opts)
+    T = texts_of(lang, opts, r)
     colour = (opts or {}).get("colour") or None
     inc = {k: k not in OFF_BY_DEFAULT for k in PARTS}
     inc.update({k: bool(v) for k, v in (include or {}).items() if k in PARTS})
@@ -1505,7 +1620,7 @@ def skeleton(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = Non
              opts: Optional[Dict] = None) -> str:
     """TR5: the report as the writer's own text in the report document - its headings and notes as words to edit, each
     part's numbers and figures a live `[[sweep across KEY]]` (made again from the table open in Sweeps)."""
-    T = texts_of(lang, opts)
+    T = texts_of(lang, opts, r)
     colour = (opts or {}).get("colour") or None
     inc = {k: k not in OFF_BY_DEFAULT for k in PARTS}
     inc.update({k: bool(v) for k, v in (include or {}).items() if k in PARTS})
@@ -1570,14 +1685,15 @@ def write(r: Dict, fmt: str, path: str, lang: str = "en", include: Optional[Dict
         with open(path, "w", encoding="utf-8") as f:
             f.write(html_page(r, lang, include, title, notes, opts))
         return path
-    text = (f"# {title or T['title'].format(c=r['column'])}\n\n" + (notes.strip() + "\n\n" if notes.strip() else "")
+    heading = T["optTitle" if r.get("kind") == "options" else "title"].format(c=called(r, lang)["column"])
+    text = (f"# {title or heading}\n\n" + (notes.strip() + "\n\n" if notes.strip() else "")
             + markdown(r, lang, include, figures=True, level=2, title=False, opts=opts))
     if fmt == "md":
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
         return path
     from app.reportdoc import build_doc
-    req = {"text": text, "items": [], "lang": lang, "title": title or T["title"].format(c=r["column"])}
+    req = {"text": text, "items": [], "lang": lang, "title": title or heading}
     build_doc(None, req, fmt, path)
     return path
 
@@ -1588,11 +1704,12 @@ def html_page(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = No
     report made two reports"): the same text *Put in the report* writes, the same writer; live figures, the page's own
     parallel plot, and the decision part live (app/sweep_decision.py: the decision page in its place)."""
     from app.reportdoc import build_doc
-    T = texts_of(lang, opts)
-    text = (f"# {title or T['title'].format(c=r['column'])}\n\n" + (notes.strip() + "\n\n" if notes.strip() else "")
+    T = texts_of(lang, opts, r)
+    heading = T["optTitle" if r.get("kind") == "options" else "title"].format(c=called(r, lang)["column"])
+    text = (f"# {title or heading}\n\n" + (notes.strip() + "\n\n" if notes.strip() else "")
             + markdown(r, lang, include, figures=True, level=2, title=False, opts=opts))
-    page = build_doc(None, {"text": text, "items": [], "lang": lang, "title": title or T["title"].format(c=r["column"])},
+    page = build_doc(None, {"text": text, "items": [], "lang": lang, "title": title or heading},
                      "html", "") or ""
     if (include or {}).get("parallel", True) is not False:
-        page = _interactive(page, r, T, (opts or {}).get("colour") or None)
+        page = _interactive(page, called(r, lang), T, (opts or {}).get("colour") or None)
     return page

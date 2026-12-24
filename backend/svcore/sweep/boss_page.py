@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.sweep.conclude import known
 from svcore.sweep.boss_picture import HE, Shown, number, open_star, picture, plain
 
 W, H = 788, 300                               # the picture, in the page's px
@@ -48,7 +49,7 @@ def own(v: Any) -> str:
 
 def set_said(v: Dict[str, Any]) -> str:
     """azimuth 60, distance 1750 - a name and its value never on two lines"""
-    return ltr(", ".join(f"{k}\u00a0{own(x)}" for k, x in v.items()))
+    return ltr(", ".join(f"{k}\u00a0{own(x)}" for k, x in v.items() if known(x)))
 
 
 class Words:
@@ -131,6 +132,7 @@ class Page:
     by: str
     title: str
     decided: bool
+    own: bool = False                         # nothing was chosen, and the person wrote a conclusion: it is the page's, told first
     lead: str = ""
     mine: str = ""
     number: Optional[Tuple[str, str, str, Optional[bool]]] = None       # the value, what it is, what is allowed, whether it holds
@@ -156,11 +158,10 @@ class Page:
         e, d = _html.escape, "rtl" if self.lang == "he" else "ltr"
         out = [f'<!doctype html><html lang="{self.lang}" dir="{d}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
                f"<title>{e(_BIDI.sub('', self.title)).replace(chr(160), ' ')}</title><style>{CSS}</style></head><body><main>",
-               f'<p class="by">{e(self.by)}</p><h1{"" if self.decided else " class=" + chr(34) + "not" + chr(34)}>{e(self.title)}</h1>']
-        if self.lead:
-            out.append(f'<p class="lead">{"<br>".join(map(e, self.lead.splitlines()))}</p>')
-        if self.mine:
-            out.append(f'<p class="mine">{e(self.mine)}</p>')
+               f'<p class="by">{e(self.by)}</p><h1{"" if self.decided or self.own else " class=" + chr(34) + "not" + chr(34)}>{e(self.title)}</h1>']
+        lead = f'<p class="lead">{"<br>".join(map(e, self.lead.splitlines()))}</p>' if self.lead else ""
+        mine = f'<p class="{"lead " if self.own else ""}mine">{e(self.mine)}</p>' if self.mine else ""
+        out += [x for x in ((mine, lead) if self.own else (lead, mine)) if x]
         if self.number:
             v, what, allowed, ok = self.number
             out.append(f'<div class="num"><b class="{"ok" if ok is True else "bad" if ok is False else ""}"><bdi>{e(v)}</bdi></b><span>{e(what)}{"<br>" + e(allowed) if allowed else ""}</span></div>')
@@ -193,7 +194,7 @@ class Page:
 
         def md(g: Grid) -> str:
             return "\n".join("| " + " | ".join(map(cell, r)) + " |" for r in [g.head, ["---"] * len(g.head), *g.rows])
-        out = [f"# {self.title}", self.by.replace(" · ", "\u200f · \u200f") if HE.search(self.title) else self.by, self.lead.replace("\n", "\n\n"), self.mine]
+        out = [f"# {self.title}", self.by.replace(" · ", "\u200f · \u200f") if HE.search(self.title) else self.by, *((self.mine, self.lead.replace("\n", "\n\n")) if self.own else (self.lead.replace("\n", "\n\n"), self.mine))]
         if self.number:
             out.append(" ".join(x for x in (f"**{self.number[0]}**", self.number[1], self.number[2]) if x))
         out += [" ".join(f"**{x}**" if near else x for x, near in self.limits), self.why, md(self.each) if self.each else ""]
@@ -255,6 +256,20 @@ def _limit(t: Words, c: Dict[str, Any], goal: str) -> str:
         text = t("rvAtMost" if c["op"] == "<=" else "rvAtLeast", v=number(c["value"]))
         return text if c["column"] == goal else f"{iso(c['column'])} {text}"
     return ltr(_label(c))
+
+
+def tightest(conds: Sequence[Dict[str, Any]], any_of: bool = False) -> List[Dict[str, Any]]:
+    """The limits as they are said: of two on one column and one way ("at most 25", "at most 30"), asked of every run, the tighter - the
+    other adds nothing. `any_of`: one of them is enough, so each says something."""
+    out: List[Tuple[Optional[int], Dict[str, Any]]] = []
+    for c in conds:
+        way = {"<": -1, "<=": -1, ">": 1, ">=": 1}.get(str(c.get("op"))) if c.get("in") is None and (c.get("mode") or "all") == "all" and isinstance(c.get("value"), (int, float)) else None
+        k = None if way is None or any_of else next((k for k, (w, x) in enumerate(out) if w == way and x["column"] == c.get("column")), None)
+        if k is None or way is None:
+            out.append((way, c))
+        elif (c["value"] - out[k][1]["value"]) * way > 0 or c["value"] == out[k][1]["value"] and c["op"] in ("<", ">"):
+            out[k] = (way, c)
+    return [c for _, c in out]
 
 
 def _label(c: Dict[str, Any]) -> str:
@@ -323,19 +338,11 @@ def _who(t: Words, c: Dict[str, Any], goal: str) -> Optional[Small]:
                    [(number(q["goal"]), "", q["holds"]) if q["run"] and q["goal"] is not None else ("–", "", None) for q in r["cells"]]) for r in x["rows"]])
 
 
-def _left_out(t: Words, p: Any, a: Dict[str, Any], q: Dict[str, Any], src: Optional[str], chosen: Optional[int]) -> List[str]:
-    """K1: an input that varies and is "not used": the page says it was not taken into account, and at what the one it is about
-    was measured - as Results do (coverage.ts leftOutText)."""
-    from svcore.sweep import describe
-    from svcore.sweep.shape import left_out
-    raw = p.trail.raw if p.trail is not None else p.df
-    roles = {k: v for k, v in (q.get("roles") or {}).items() if v == "ignore" and k != src and k in raw.columns}
-    if not roles:
-        return []
-    guess = {x["name"]: x["role"] for x in describe(raw[list(roles)])}
-    code = "swLeftOutAt" if chosen is None else "bpLeftOutAt"
-    return [t(code, c=iso(x["column"]), v=ltr(", ".join(own(v) for v in x["at"]))) if x["at"] else t("swLeftOut", c=iso(x["column"]))
-            for x in left_out(raw, roles, guess, p, a["data"], chosen)]
+def left_said(t: Words, left: Optional[Dict[str, Any]]) -> List[str]:
+    """K1: an input that varies and is "not used": it was not taken into account, and at what the one this is about was measured
+    (conclusion.py: `left`) - as Results say it (coverage.ts leftOutText)."""
+    code = "bpLeftOutAt" if (left or {}).get("chosen") else "swLeftOutAt"
+    return [t(code, c=iso(x["column"]), v=ltr(", ".join(own(v) for v in x["at"]))) if x["at"] else t("swLeftOut", c=iso(x["column"])) for x in (left or {}).get("items") or []]
 
 
 def _tables(t: Words, c: Dict[str, Any]) -> Optional[Small]:
@@ -348,6 +355,14 @@ def _tables(t: Words, c: Dict[str, Any]) -> Optional[Small]:
                  [(stem(r["table"] or "–"), [("–", "", None) if not q["n"] else (
                      t("rvByTableAll", n=q["n"]) if q["holding"] is None else t("rvByTableOf", k=q["holding"], n=q["n"], p=round(q["pct"] or 0)),
                      t("rvByTableBest", v=number(q["best"]["goal"])) if q["best"] else "", None) for q in r["cells"]]) for r in x["rows"]])
+
+
+def out_said(t: Words, on: Dict[str, Any]) -> List[str]:
+    """The rounds and the tables that are not counted: "Round 2 is not counted." """
+    from svcore.rounds_reader import said as rounds
+    no, off = on["not_counted"], on.get("tables_not_counted")
+    return [*([t("tpOut" if len(no) == 1 else "tpOuts", list=", ".join(ltr(x) for x in rounds(no).split(", ")))] if no else []),
+            *([t("tpTablesOut", list=", ".join(iso(stem(x["name"])) for x in off))] if off else [])]
 
 
 def computed_said(t: Words, on: Dict[str, Any], many: bool) -> str:
@@ -364,10 +379,9 @@ def computed_said(t: Words, on: Dict[str, Any], many: bool) -> str:
             out.append(", ".join([t("tpBack", back=t.n(on["back"]), sent=t.n(on["sent"])), *lost]) + ".")
     else:
         out.append(t("tpRead" if on.get("no_result") else "tpReadAll", n=t.n(on.get("rows") or 0), e=t.n(on.get("no_result") or 0)))
-    if no:
-        out.append(t("tpOut" if len(no) == 1 else "tpOuts", list=listed(no)))
-    if on.get("tables_not_counted"):
-        out.append(t("tpTablesOut", list=", ".join(iso(stem(x["name"])) for x in on["tables_not_counted"])))
+    if on.get("written"):
+        out.append(t("tpWritten", list=listed(on["written"]["rounds"]), n=t.n(on["written"]["runs"])))
+    out += out_said(t, on)
     if on.get("cut"):
         out.append(t("tpInCalc", n=t.n(on["runs"])) + " " + "; ".join(t(f"tpCut_{x['code']}", n=t.n(x["n"]), expr=ltr(x.get("expr") or ""), names=iso(", ".join(x.get("columns") or x.get("left") or {}))) for x in on["cut"]) + ".")
     if on.get("fixed"):
@@ -440,7 +454,7 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     goal = (q.get("goal") or {}).get("column") or ""
     label = t("cc_score") if goal == "#score" else goal
     conds = q.get("conditions") or []
-    limits = ", ".join(ltr(x["label"]) for x in a["conditions"])
+    limits = ", ".join(ltr(a["conditions"][next(i for i, y in enumerate(conds) if y is x)]["label"]) for x in tightest(conds, q.get("combine") == "or"))
     on = a.get("computed_on") or said_of_tables(p, q, [x["label"] for x in a["conditions"]], title)["computed_on"]
     d, best, places, head = c.get("chosen"), c.get("best"), c.get("places") or [], c.get("head")
     now = (d or {}).get("now")
@@ -463,10 +477,12 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     number_ = None
     if value is not None and goal and (d or not part):
         what = f"{iso(label)}. {t.said(its['measured']['said'])}" if its and its["measured"]["said"] else _judged_on(t, c, label)
-        allowed = t("bpAllowed", list=", ".join(_limit(t, x, goal) for x in conds)) if conds else ""
+        allowed = t("bpAllowed", list=", ".join(_limit(t, x, goal) for x in tightest(conds, q.get("combine") == "or"))) if conds else ""
         fails = t.said(d["said"]) if d and now and d["said"]["code"] == "chosen_fails" else ""
         number_ = (number(value), what, " ".join(x for x in (allowed, fails) if x), its["holds"] if its else None)
-    lim = [(t.parts([x]), True) for x in (head or {}).get("notes") or []]
+    lim = [] if number_ or not conds else [(t("bpAllowed", list=", ".join(_limit(t, x, goal) for x in tightest(conds, q.get("combine") == "or"))), False)]       # (no one number to tell them beside)
+    lim += [(x, True) for x in out_said(t, on)]                          # "all 60 came back" is of those counted: what is left out may be better
+    lim += [(t.parts([x]), True) for x in (head or {}).get("notes") or []]
     if d and now is None and heads:                                      # J13: it is not among those counted now - said first, with what it was
         lim.insert(0, (heads[0], True))
     if d and len(heads) > 1:
@@ -475,17 +491,20 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     told = {y["args"].get("goal", y["args"].get("column")) for x in [{"parts": [head["title"]], "set": head.get("title_set")}, *head["lines"]] for y in x["parts"]
             if x.get("set") in (None, (its or {}).get("set")) and "then" in y["args"]} if head and not d else set()
     lim += [(t.said(x["said"]), x["near"]) for x in (its or {}).get("limits") or [] if x["said"] and x["column"] not in told and (x["near"] or x["column"] != goal)]
-    lim += [(x, True) for x in _left_out(t, p, a, q, src, now["set"] if d and now and now.get("is") != 1 else None)]
+    lim += [(x, True) for x in left_said(t, c.get("left"))]
     back = "" if "sent" not in on else t("bpBack", n=t.n(on["sent"])) if on["back"] == on["sent"] else t("bpBackSome", n=t.n(on["back"]), of=t.n(on["sent"]))
     apart = bool(d) and (now or {}).get("is") != 1
     gone = d is not None and now is None
     trust = [] if gone else [_stands(t, its, c), back, _tried(t, c, False), *([] if apart else [t.said(x) for x in c.get("said") or []])]
     longer = [] if gone else [x for x in (t.said((its or {}).get("said")), _tried(t, c)) if x and x not in trust]
     why_not = (d or {}).get("why_not")
-    why = t.said({**why_not["said"], "args": {**why_not["said"]["args"], "set": ", ".join(f"{n} {own(v)}" for n, v in why_not["set"].items() if n != src)}}) if why_not else ""
+    why = t.said({**why_not["said"], "args": {**why_not["said"]["args"], "set": ", ".join(f"{n} {own(v)}" for n, v in why_not["set"].items() if n != src and known(v))}}) if why_not else ""
     if gone:
         change, breaks = [], False
-    nxt = [t("bpNextChoose")]
+    said_ = (my_conclusion(study) if mine is None else mine).strip()
+    own_ = bool(said_) and d is None                      # (his words are the conclusion: never beside them that there is none, or that one is to be chosen)
+    main = (head or {}).get("main")                       # the action Results put first
+    nxt = [t("bpNextGoal")] if main == "goal" else [t("bpNextChoose")] if main in ("choose", "again") and not own_ else []
     if d:
         filmed = any(isinstance(r, dict) and r.get("state") == "done" and r.get("files") and all((r.get("values") or {}).get(n) == v for n, v in d["set"].items())
                      for r in (getattr(study, "extra", None) or {}).get("recordings") or [])
@@ -501,13 +520,14 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     shown = None if part else picture(a, q, c, t, _judge(t, c), label)
     caption = "" if shown is None or shown.kind != "xy" else t("bpCaption", c=shown.input) if shown.input and len(q.get("objectives") or []) < 2 else t("bpCaptionPlain" if conds else "rvEach")
     each = None
+    objs_ = q.get("objectives") or []                     # (several goals: the best of them together, each with its value - as the card beside the picture)
     if part:
-        say = lambda v: ", ".join(f"{n} = {own(x)}" for n, x in v.items() if n != src) + (f" ({stem(v[src])})" if src in v else "")            # noqa: E731
-        each = Grid([" + ".join(part["holds"]), *([t("tpDtHold")] if conds else []), *([part["goal"], ""] if part["goal"] else [])],
+        say = lambda v: ", ".join(f"{n} = {own(x)}" for n, x in v.items() if n != src and known(x)) + (f" ({stem(v[src])})" if src in v else "")            # noqa: E731
+        each = Grid([" + ".join(part["holds"]), *([t("tpDtHold")] if conds else []), *([" + ".join(o["column"] for o in objs_) if len(objs_) > 1 else part["goal"], ""] if part["goal"] else [])],
                     [[", ".join(f"{n} {own(v)}" for n, v in x["at"].items()), *([f"{x['holding']} / {x['sets']}"] if conds else []),
-                      *([f"★ {number(x['best']['goal'])}" if x["best"] else "–", say(x["best"]["params"]) if x["best"] else ""] if part["goal"] else [])] for x in part["each"]])
+                      *(["★ " + (ltr(", ".join(f"{o['column']} {number(o['value'])}" for o in x["best"]["goals"])) if x["best"].get("goals") else number(x["best"]["goal"])) if x["best"] else "–", say(x["best"]["params"]) if x["best"] else ""] if part["goal"] else [])] for x in part["each"]])
     return Page(lang, " · ".join(iso(x) for x in (title, _date(lang, when), name.strip() or t("bpBy")) if x),
-                t("bpChose", set=set_said({n: v for n, v in d["set"].items() if n != src}) + of((now or {}).get("set"))) if d else t("bpNotYet"), d is not None, lead, (my_conclusion(study) if mine is None else mine).strip(), number_, lim,
+                t("bpChose", set=set_said({n: v for n, v in d["set"].items() if n != src}) + of((now or {}).get("set"))) if d else t("tpBossMine" if own_ else "bpNotYet"), d is not None, own_, lead, said_, number_, lim,
                 why, [(x, y[:LINES], w) for x, y, w in cards if y], each, _tables(t, c) if part else _who(t, c, label),
                 t("rhWordOver1" if len(conds) == 1 else "rhWordOver"), shown, caption,
                 _how(t, p, a, q, c, on, bool(part), src, limits, (study, table) if study is not None and table is not None else None, left) if how else None)

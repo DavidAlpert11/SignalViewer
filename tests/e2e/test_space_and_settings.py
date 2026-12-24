@@ -192,7 +192,7 @@ def test_text_size_reaches_200_and_every_control_stays_reachable(pg):
 
 
 def test_sweeps_steps_from_the_keyboard(pg):
-    """KB-1: 1 - 4 are the steps, PgDn / PgUp the step's views, Ctrl+Enter its main button - the control on screen is
+    """KB-1: Alt+1 - 4 are the steps (never a bare digit: 7bc7384c), PgDn / PgUp the step's views, Ctrl+Enter its main button - the control on screen is
     pressed, so each key does what its click does."""
     pg.locator(".areas .area-btn", has_text="Sweeps").click()
     pg.wait_for_selector(".sw-welcome, .sw-study-wrap")
@@ -202,19 +202,28 @@ def test_sweeps_steps_from_the_keyboard(pg):
     pg.wait_for_selector(".sw-flow")
     flow = "document.querySelector('.sw-flow').dataset.flow"
     pg.evaluate("document.activeElement.blur()")
-    for key, step in (("2", "columns"), ("3", "results"), ("1", "data"), ("3", "results")):
-        pg.keyboard.press(key)
+    for key, step in (("Digit1", "columns"), ("Digit3", "results"), ("Digit2", "data"), ("Digit3", "results")):
+        pg.keyboard.press(f"Alt+{key}")
         pg.wait_for_function(f"{flow} === '{step}'")
+    # Results is one picture (1372b569: its views' tabs went under More); its charts have a row, a point per combination / run
+    pg.locator(".fr-more", has_text="More").click()
+    pg.locator(".menu.ctx button", has_text="Charts and maps").click()
     tabs = ".sw-flow [role=tablist] [role=tab]"
     pg.wait_for_selector(tabs)
     first = pg.evaluate(f"[...document.querySelectorAll('{tabs}')].findIndex((t) => t.getAttribute('aria-selected') === 'true')")
     pg.keyboard.press("PageDown")
     pg.wait_for_function(f"[...document.querySelectorAll('{tabs}')].findIndex((t) => t.getAttribute('aria-selected') === 'true') !== {first}")
-    # a digit typed into a field is text
-    pg.keyboard.press("1")
-    pg.wait_for_function(f"{flow} === 'data'")
-    box = pg.locator(".sw-flow input[type=search], .sw-flow input[type=text], .sw-flow input:not([type])").first
-    if box.count():
-        box.click(); pg.keyboard.press("3")
-        pg.wait_for_timeout(300)
-        assert pg.evaluate(flow) == "data"
+    pg.keyboard.press("PageUp")
+    pg.wait_for_function(f"[...document.querySelectorAll('{tabs}')].findIndex((t) => t.getAttribute('aria-selected') === 'true') === {first}")
+    # a digit alone goes nowhere, beside a field or in one: a number typed never takes the page away
+    for d in "123":
+        pg.keyboard.press(d)
+    pg.wait_for_timeout(300)
+    assert pg.evaluate(flow) == "results"
+    pg.keyboard.press("Alt+Digit1")
+    pg.wait_for_function(f"{flow} === 'columns'")
+    pg.locator(".gw-open").first.click()                                           # Good when: a number is typed here
+    box = pg.locator(".gw-box input[data-op='<=']")
+    box.click(); pg.keyboard.press("3")
+    pg.wait_for_timeout(300)
+    assert pg.evaluate(flow) == "columns" and box.input_value() == "3"

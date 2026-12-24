@@ -24,7 +24,7 @@ times too high) for *Data health*; `drone_tuning_refine.csv` is a finer second s
 
 **a tuning and its working assumptions** - `mission_assumptions.csv` / `.svsweep`: 1,296 runs; the tuning is
 chosen for a planned mission (2 kg, 6 m/s, 20 °C) but none of the three is certain. It opens on **Decide / Across** (the guide: *Show them in Data* - 24 lines, none green - then *Put it in the report*): 26 of
-27 combinations, most likely first. The answer: **no setting meets the limits in all of them** (0 of 24), so the page offers a
+27 combinations, most likely first. The answer: **no combination meets the limits in all of them** (0 of 24), so the page offers a
 recommendation with its risk (a limit broken in 19 of 25 other cases), a compromise, and the decision needed with three
 ways out - accept a risk, loosen a limit by the least that is enough, or accept that nothing meets the limits. The first
 look at the same question, one column only (the payload), is `payload_transfer.csv`; its HTML pages are in the
@@ -44,7 +44,7 @@ From the command line: `signalviewer-cli summarize examples/folder_of_flights --
 
 **a smart sweep on your PC** - the guide has three steps (*Next round*, *Run until converged*, *Open the three drones' study*); the demo of [the smart sweep](../smart-sweep-demo.md): a real simulation program
 (`examples/smart_sweep_demo/sim.py`) run on your workers; *Next round* runs 768 coarse runs, *Run until converged* proposes
-where to run next and finds the full grid's optimum with about 64 times fewer runs. Its second study,
+where to run next and finds the full grid's optimum with about 56 times fewer runs. Its second study,
 [one parameter set for three drones](../common-gains.md) (`examples/drones`), is the same drones with their grid already run:
 **14 of 150 gain values meet the limits for every drone**, and the Pareto table says which.
 

@@ -4,7 +4,7 @@ import type { Col } from "./model";
 export interface WireCol {
   name: string; type: "num" | "cat"; data: string; labels?: string[];
   group?: Col["group"]; agg?: string; judge?: Col["judge"]; label?: string; part?: Col["part"]; condition?: number; column?: string; constant?: boolean; flat?: boolean;
-  domain?: Col["domain"];
+  domain?: Col["domain"]; at?: Col["at"];
 }
 
 function f32(b64: string): Float32Array {
@@ -17,7 +17,7 @@ function f32(b64: string): Float32Array {
 export function decodeCol(w: WireCol, group: Col["group"] = "run"): Col {
   return { name: w.name, kind: w.type, values: f32(w.data), labels: w.labels, group: w.group ?? group,
     agg: w.agg, judge: w.judge, label: w.label, part: w.part, condition: w.condition, ...(w.column ? { column: w.column } : {}), constant: w.constant, flat: w.flat,
-    ...(w.domain ? { domain: w.domain } : {}) };
+    ...(w.domain ? { domain: w.domain } : {}), ...(w.at ? { at: w.at } : {}) };
 }
 
 /** W3, C4: in ready tables "holds" is where it was measured, and so is "complete": the server ranks and judges such a combination,

@@ -7,7 +7,9 @@ import type { Col, Concluded, ConclusionAssumption, ConclusionPreferred, LinePoi
 import { EACH_DOT, xTicks, type Dots, type Limit, type Line, type Mark, type Picture, type PictureXY } from "./picture";
 import { labelOf } from "./scales";
 import type { Study } from "./state";
-import { setColumns } from "./view";
+import { SOURCE } from "./readyTables";
+import { stem } from "./stripText";
+import { colLabel, setColumns } from "./view";
 
 export type View = { k: "main" } | { k: "assume"; a: ConclusionAssumption } | { k: "prefer"; p: ConclusionPreferred };
 /** What the open line makes the picture show. */
@@ -29,8 +31,13 @@ function holdsOf(s: Study, cols: Map<string, Col>): Float32Array {
   return s.question.conditions.length ? h : new Float32Array(h.length).fill(-1);
 }
 
+/** The study with the question its answer answers: after an Undo the question is the older one at once, its answer a moment later
+ *  - a picture of the one with the columns of the other would name what is not there. */
+const answered = (s: Study): Study => (s.answer?.asked && s.answer.asked !== s.question ? { ...s, question: s.answer.asked } : s);
+
 /** `alone`: only the best (the page for the boss) */
-export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = false, along = ""): Shown | null {
+export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone = false, along = ""): Shown | null {
+  const s = answered(live);
   const cols = setColumns(s), y = cols.get("#goal"), goal = s.question.goal?.column ?? "";
   if (!y || !goal) return null;
   const judge = judgeSaid(t, c), label = goal === "#score" ? t("cc_score") : goal, yText = judge ? t("rvAxisJudged", { c: label, judge }) : label;
@@ -65,7 +72,7 @@ export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = f
     const objs = s.question.objectives, at = (k: number) => (k ? cols.get(`#obj${k}`) : y);
     if (kind === "two") {
       const x = at(1);
-      if (!x) return null;
+      if (!x || objs.length < 2) return null;
       const front = cols.get("#pareto")?.values, line: Line[] = [];
       if (front) line.push({ star: true, pts: [...front.keys()].filter((i) => front[i] === 1 && Number.isFinite(x.values[i]) && Number.isFinite(y.values[i])).map((i) => ({ x: x.values[i], y: y.values[i] })).sort((p, q) => p.x - q.x) });
       const marks: Mark[] = places.map((p) => (p.n === 1 ? star(x.values[p.set], y.values[p.set]) : { kind: "num", n: String(p.n), x: x.values[p.set], y: y.values[p.set] }));
@@ -84,6 +91,7 @@ export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = f
     ?? s.answer!.sets.find((x) => x.group === "param")?.name;
   const x = input ? cols.get(input) : undefined;
   if (!x) return null;
+  const name = colLabel(t, s, x.name);                    // (of several tables: "table", never the app's own column)
   // title, lines and marks of this input come whole from the server: one object, so that they cannot disagree
   const own = c.picture?.inputs?.[x.name], pts = (p: LinePoint[]) => p.map((q) => ({ x: q.x, y: q.run ? q.goal : null }));
   const seen = (own?.lines ?? []).filter((l) => (alone ? l.chosen || l.star : view.k === "main" || l.star || l.chosen));
@@ -99,14 +107,15 @@ export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = f
   const has = new Set<number>();
   for (let i = 0; i < x.values.length; i++) if (Number.isFinite(y.values[i])) has.add(x.values[i]);
   const lost = [...new Set(x.values)].filter((v) => Number.isFinite(v) && !has.has(v));
-  const picture: PictureXY = { kind: "xy", x: lines.length && !alone ? t("rvAlong", { c: x.name }) : x.name, y: yText, ticks: x.kind === "cat" ? (x.labels ?? []).map((l, i) => ({ v: i, label: l })) : xTicks(few(x.values), (v) => labelOf(x, v)), dots: dots(x, y), lines, marks, limits, lost };
+  const picture: PictureXY = { kind: "xy", x: lines.length && !alone ? t("rvAlong", { c: x.name }) : name, y: yText, ticks: x.kind === "cat" ? (x.labels ?? []).map((l, i) => ({ v: i, label: x.name === SOURCE ? stem(l) : l })) : xTicks(few(x.values), (v) => labelOf(x, v)), dots: dots(x, y), lines, marks, limits, lost };
   // the title is the server's, of the input it goes along
-  const title = view.k === "prefer" ? t("rvTitlePrefer", { goal: label, c: x.name }) : pictureSaid(t, own?.head ?? c.head?.picture_title ?? []) || t("rvTitlePlain", { goal: label, c: x.name });
+  const title = view.k === "prefer" ? t("rvTitlePlain", { goal: label, c: name })          /* (every combination is drawn: the other inputs change too) */ : pictureSaid(t, own?.head ?? c.head?.picture_title ?? []) || t("rvTitlePlain", { goal: label, c: name });
   return { title, note: x.values.length > EACH_DOT ? t("rvDense") : "", picture, along: x.name, ...(lines.some((l) => l.pts.filter((q) => q.y !== null).length > 1) ? { input: x.name } : {}) };
 }
 
 /** Each combination ran in one scenario only (T3.8): the runs, a colour for each scenario. */
-export function runsPicture(t: TFn, s: Study, runs: Map<string, Col>, kept?: string | null, chosen = -1, head: Concluded[] = []): (Shown & { key: string[]; of: string }) | null {
+export function runsPicture(t: TFn, live: Study, runs: Map<string, Col>, kept?: string | null, chosen = -1, head: Concluded[] = []): (Shown & { key: string[]; of: string }) | null {
+  const s = answered(live);
   const m = s.answer?.missed, goal = m?.goal, y = goal ? runs.get(goal) : undefined, by = m?.holds.find((h) => runs.has(h)), k = by ? runs.get(by)! : undefined;
   const along = head[0]?.args.input, x = (typeof along === "string" ? runs.get(along) : undefined) ?? m?.params.map((p) => runs.get(p)).find((c) => c?.kind === "num" && new Set(c.values).size > 1);
   if (!y || !k || !x || !goal) return null;

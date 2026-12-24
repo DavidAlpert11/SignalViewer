@@ -7,6 +7,7 @@
 import type { TFn, TKey } from "../i18n";
 import type { Iteration, LogEntry, LogKind } from "./model";
 import type { Study } from "./state";
+import { roleList } from "./columnRoles";
 import type { GoalVariant } from "./model";
 
 /** changes of one kind to one thing closer than this are one line */
@@ -89,15 +90,24 @@ const KEY: Record<LogKind, TKey> = {
 };
 const two = (n: number) => String(n).padStart(2, "0");
 
+/** A time as the journal writes it: local. */
+export function whenText(at: string): string {
+  const d = new Date(at);
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** A role as the page names it, never by its code ("ignore", "hold"). */
+const roleSaid = (t: TFn, r: string): string => { const x = roleList("table").find((y) => y.r === (r === "id" || r === "recording" ? "ident" : r)); return x ? t(x.one) : r; };
+
 /** A journal line as read: its local time and what was done. */
 export function journalLine(t: TFn, e: LogEntry): string {
-  const d = new Date(e.at);
-  const when = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+  const when = whenText(e.at);
   const args = { ...e.args };
   if (args.goal !== undefined) {                               // as the goals' tabs name it (goalName)
     const n = String(args.name ?? "");
     args.name = n && Number.isNaN(Number(n)) ? n : t("swGoalN", { n: args.goal });
   }
+  if (e.kind === "roles") args.list = String(args.list).replace(/: (\S+) → (\S+?)(?=,|$)/g, (_m, a: string, b: string) => `: ${roleSaid(t, a)} ${t("dirArrow")} ${roleSaid(t, b)}`);
   return `${when} · ${t(KEY[e.kind], args)}`;
 }
 

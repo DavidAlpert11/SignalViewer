@@ -10,6 +10,7 @@ import { category, FAILS, FLAG_COLS, HOLDS, PLAIN, rampOf } from "../../sweeps/c
 import { modeKeep } from "../../sweeps/tabs";
 import { makeScale } from "../../sweeps/scales";
 import { useSweeps, type Study } from "../../sweeps/state";
+import { setSaid } from "../../sweeps/conclusion";
 import { axisChoices, colLabel, colourOf, groupRows, scaleOf, scopedColumns, styleOf } from "../../sweeps/view";
 import { limitsOn } from "../../sweeps/limits";
 
@@ -221,36 +222,53 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
     const front = cols.get("#pareto");
     const isObj = (name: string) => name === "#goal" || /^#obj\d+$/.test(name);
     if (front && isObj(xc.name) && isObj(yc.name)) {
-      const pts: [number, number][] = [];
-      for (let r = 0; r < n; r++) if (front.values[r] === 1 && kept[r]) pts.push([px(xc.values[r]), py(yc.values[r])]);
-      pts.sort((a, b) => a[0] - b[0]);
+      // measured in different scenarios: a front for each of them, by the server's groups - a calm wind is no better than a strong one
+      const apart = cols.get("#apart"), fronts = new Map<number, [number, number][]>();
+      for (let r = 0; r < n; r++) if (front.values[r] === 1 && kept[r]) { const k = apart ? apart.values[r] : 0; fronts.set(k, [...(fronts.get(k) ?? []), [px(xc.values[r]), py(yc.values[r])]]); }
+      fronts.forEach((p) => p.sort((a, b) => a[0] - b[0]));
+      const pts = [...fronts.values()].flat();
       ctx.strokeStyle = HOLDS; ctx.lineWidth = 1.5;
       // the front joined only with two objectives: with more, a set on the front can look dominated
       // in any one pair (it is better on a third) - ringed, not joined
       if (!cols.has("#obj2")) {
         ctx.beginPath();
-        pts.forEach(([X, Y], k) => (k ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y)));
+        fronts.forEach((p) => p.forEach(([X, Y], k) => (k ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y))));
         ctx.stroke();
       }
       for (const [X, Y] of pts) { ctx.beginPath(); ctx.arc(X, Y, sz / 2 + 3, 0, Math.PI * 2); ctx.stroke(); }
       ctx.lineWidth = 1;
-      // the balanced choice: the front's set closest to the ideal (best on every objective)
-      const knee = cols.get("#knee");
+      // the balanced choice (closest to the ideal, no goal favoured) is a diamond with its word: ★ is always and only the best (W1),
+      // by the goals' weights, the server's own
+      const knee = cols.get("#knee"), paper = css.getPropertyValue("--panel").trim() || "#fff", ink = css.getPropertyValue("--ink").trim() || "#222";
+      const said = (text: string, x: number, y: number) => {          // a name over the points, read on any of them
+        ctx.font = "600 12px 'IBM Plex Sans', sans-serif"; ctx.textAlign = "left"; ctx.lineWidth = 4; ctx.strokeStyle = paper; ctx.lineJoin = "round";
+        ctx.strokeText(text, x, y); ctx.fillStyle = ink; ctx.fillText(text, x, y);
+      };
       for (let r = 0; knee && r < n; r++) {
         if (knee.values[r] !== 1) continue;
         const X = px(xc.values[r]), Y = py(yc.values[r]);
         if (!Number.isFinite(X) || !Number.isFinite(Y)) continue;
         ctx.fillStyle = sel; ctx.beginPath();
+        ctx.moveTo(X, Y - 8); ctx.lineTo(X + 8, Y); ctx.lineTo(X, Y + 8); ctx.lineTo(X - 8, Y); ctx.closePath(); ctx.fill();
+        const at = apart?.at?.[apart.values[r]];
+        said(at ? setSaid(Object.fromEntries(Object.entries(at).map(([c, v]) => [c, v.join(", ")]))) : t("swKnee"), X + 12, Y - 8 - 15 * (at ? apart!.values[r] : 0));             // (three near each other: one above the other)
+      }
+      const best = study.view.mode === "sets" ? study.answer?.counts.star ?? -1 : -1;
+      for (let r = 0; best >= 0 && r < n; r++) {
+        if ((index ? index[r] : r) !== best) continue;
+        const X = px(xc.values[r]), Y = py(yc.values[r]);
+        if (!Number.isFinite(X) || !Number.isFinite(Y)) continue;
+        ctx.fillStyle = HOLDS; ctx.beginPath();
         for (let k = 0; k < 10; k++) {
           const a = -Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? 4 : 10;
           (k ? ctx.lineTo : ctx.moveTo).call(ctx, X + rr * Math.cos(a), Y + rr * Math.sin(a));
         }
-        ctx.closePath(); ctx.fill();
-        ctx.font = "12px 'IBM Plex Sans', sans-serif"; ctx.textAlign = "left"; ctx.fillStyle = sel;
-        ctx.fillText(t("swKnee"), X + 12, Y - 8);
+        ctx.closePath(); ctx.lineWidth = 3; ctx.strokeStyle = paper; ctx.stroke(); ctx.fill();
+        said(t("swParetoBest"), X + 12, Y + 16);
       }
     }
-  }, [cols, n, kept, xName, yName, pair.size, by, study, t, many, W, H]);
+  }, [cols, n, kept, xName, yName, pair.size, by, study, t, many, W, H, index]);
+  const apartOf = cols.get("#apart")?.at?.length ? cols.get("#apart") : undefined, isGoal = (c?: string) => c === "#goal" || /^#obj\d+$/.test(c ?? "");
   const sel = (key: "x" | "y" | "size", val: string | undefined) => (
     <select value={val ?? ""} onChange={(e) => onChange({ [key]: e.target.value })}>
       {choices.map((c) => <option key={c} value={c}>{colLabel(t, study, c)}</option>)}
@@ -261,6 +279,7 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
       <div className="sw-row sw-map-head sw-pane-fields"><label>{t("swMapX")} {sel("x", xName)}</label><label>{t("swMapY")} {sel("y", yName)}</label>
         {pair.size !== undefined && <label>{t("swBubbleSize")} {sel("size", pair.size)}</label>}
         {onRemove && <button className="iconbtn" aria-label={t("swRemoveScatter")} title={t("swRemoveScatter")} onClick={onRemove}>×</button>}</div>
+      {apartOf && isGoal(xName) && isGoal(yName) && <p className="hint" data-apart={apartOf.at!.length}>{t("swParetoApart", { h: `\u2068${Object.keys(apartOf.at![0]).join(" + ")}\u2069` })}</p>}
       <div className="sw-scatter-box" ref={boxEl}
         onPointerDown={(e) => { const p = at(e); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setDrag({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }); }}
         onPointerMove={(e) => { if (drag) { const p = at(e); setDrag({ ...drag, x1: p.x, y1: p.y }); } }}

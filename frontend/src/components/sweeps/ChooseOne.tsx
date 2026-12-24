@@ -33,7 +33,7 @@ export default function ChooseOne({ study, c, line, primary, bare, uncounted }: 
 
 function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: string; count: () => void }; study: Study; c: Conclusion | null; line?: SetValues | null; /** the choice is edited: it is the one that is taken */ edit?: boolean; close: () => void }) {
   const t = useT();
-  const box = useRef<HTMLDivElement>(null), first = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null), first = useRef<HTMLTextAreaElement>(null);
   const pinned = study.view.pinned, ticks = study.view.rerun, want = useScreen(study.tableId).want ?? null;
   const [row, setRow] = useState<SetValues | null>(null), [ticked, setTicked] = useState<SetValues[]>([]);
   const [key, setKey] = useState("");
@@ -93,7 +93,7 @@ function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: s
     <div className="popover cho-box" role="dialog" aria-label={t("rvChoose")} ref={box}>
       {ways.map((w) => <label key={w.key} className="cho-way"><input type="radio" name="cho" disabled={w.gone} checked={at === w} onChange={() => setKey(w.key)} /> <span>{w.mark && <b className={w.mark === "★" ? "fr-star ok" : ""}>{w.mark}</b>}<bdi>{setSaid(inputsOf(study, w.values))}</bdi>{fromOf(study, w.values)}{w.note && <span className="hint cho-note">{w.note}</span>}{w.gone && uncounted && <button className="btn outline sm" data-act="count-it" onClick={uncounted.count}>{t("rhCountIt", { name: iso(uncounted.name) })}</button>}</span></label>)}
       <label className="cho-why"><span>{t("rvChooseWhy")}</span>
-        <input ref={first} className="input" value={why} onChange={(e) => setWhy(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void ok(); }} /></label>
+        <textarea ref={first} className="input" rows={2} dir="auto" value={why} onChange={(e) => setWhy(e.target.value.replace(/\n/g, " "))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void ok(); } }} /></label>
       <button className="btn primary cho-ok" disabled={busy || waits || !at} onClick={() => { void ok(); }}>{t("rvChooseThis")}</button>
     </div>
   );

@@ -16,7 +16,8 @@ from svcore import study as S
 from svcore import sweep
 from svcore.sweep import headline as heads
 from svcore.sweep.conclude import worded
-from svcore.sweep.conclusion import conclusion, decide, lines_of
+from svcore.sweep.evaluate import answer, prepare
+from svcore.sweep.conclusion import conclusion, decide, lines_of, what_if
 from svcore.sweep.from_study import conclusion_of_study
 
 LIMIT = [{"column": "miss", "op": "<=", "value": 30}]
@@ -759,3 +760,273 @@ def test_the_studys_card_gets_the_same_head(tmp_path):
         s = az_study(tmp_path / name, r, winds=False, limits=("miss <= 30",))
         got = client.post("/api/sweeps/study/head", json={"study_path": s.path}).json()["head"]
         assert got["state"] == ("ok" if name == "final" else "missing") and got["text"] == conclusion_of_study(S.load(s.path))["head"]["text"]
+
+
+# ------------------------------------------------------------------ an assumption set to "not used"
+BARE = lambda x: re.sub("[\u2066-\u2069]", "", x).replace("\u00a0", " ")                              # noqa: E731
+SCENARIOS = {"en": r"scenario|every state|all states", "he": r"תרחיש|המצבים|מצב "}
+
+
+def unused(g):
+    """Tables as people bring them (gains, a wind each was measured at, miss, over), wind "not used"; a combination in one run, or in
+    a few. (the table, the question)."""
+    many, tables = g.random() < .3, g.choice((1, 2, 3))
+    d = []
+    for f in range(tables):
+        for i in range(g.randint(6, 14)):
+            for w in g.sample((0, 5, 10), g.randint(1, 3) if many else 1):
+                d.append([f"design_{'ABC'[f]}.csv", round(1 + i * .25, 2), g.choice((.1, .2, .3)), w, g.randint(20, 300) / 7, g.randint(1, 20)])
+    df = pd.DataFrame(d, columns=["_source", "Kp", "Ki", "wind", "miss", "over"])
+    df = df.drop_duplicates(["_source", "Kp", "Ki", "wind"]).reset_index(drop=True)
+    cond = [{"column": "over", "op": "<=", "value": g.choice((0, 8, 14, 19))}] if g.random() < .8 else []
+    if tables == 1:
+        df = df.drop(columns="_source")
+    keys = [c for c in ("_source", "Kp", "Ki") if c in df]
+    q = {"roles": {**{c: "param" for c in keys}, "wind": "ignore", "miss": "output", "over": "output"}, "goal": {"column": "miss", "direction": g.choice(("min", "max"))}, "conditions": cond}
+    if tables > 1:
+        q["options"] = {"column": "_source", "values": {x: {"params": []} for x in dict.fromkeys(df._source)}}
+    if g.random() < .4:
+        x = df.iloc[g.randrange(len(df))]
+        q["chosen"] = {"set": {c: float(x[c]) for c in keys if c != "_source"}, "why": "quiet", **({"table": x["_source"]} if tables > 1 else {})}
+    return df, q
+
+
+def keys_of(q):
+    return [c for c, r in q["roles"].items() if r == "param"]
+
+
+def winds_n(df, s, q):
+    """How many runs this combination has, within the limits or not."""
+    m = np.ones(len(df), bool)
+    for c in keys_of(q):
+        m &= (df[c] == s[c].iloc[0]).to_numpy()
+    return int(m.sum())
+
+
+def winds_of(df, values):
+    m = np.ones(len(df), bool)
+    for c, v in values.items():
+        m &= (df[c] == v).to_numpy()
+    return sorted(int(x) for x in set(df.wind[m]))
+
+
+def test_no_screen_speaks_of_a_scenario_that_is_not_used():
+    """Yael: wind "not used", and the whole-screen decision said "the worst case over the scenarios" and "in every scenario (no scenario
+    columns)"; the design choices called one the best with no word that the others were measured in another wind."""
+    from app import sweep_decision
+    from svcore.sweep.options import answer_tree
+    from svcore.sweep.transfer import transfer_spec
+    g = random.Random(5)
+    seen = set()
+    for n in range(60):
+        df, q = unused(g)
+        p = prepare(df, q)
+        c = conclusion(p, answer(p, q), q)
+        r = transfer_spec(df, q, {"whole": True})
+        best, one = c["best"], not df.duplicated([x for x in q["roles"] if q["roles"][x] == "param"]).any()
+        mine = (c["chosen"] or {}).get("now")
+        about = mine["set"] if mine and mine["is"] != 1 else best["set"] if best else None
+        data = answer(p, q)["data"]
+        where = None if about is None else winds_of(df, {k: data[k][about] for k in p.params})
+        if not q["conditions"]:                               # no limit: nothing meets one ("no limit is set", and beside it "The 5 nearest: 5 meet the limits")
+            told = json.dumps(c, default=str)
+            assert not re.search(r"\bmeets? the limit", told), (n, re.findall(r".{60}meets? the limit.{20}", told))
+            seen.add("no limit")
+        for lang in ("en", "he"):
+            said_ = BARE(sweep_decision.part(r, lang, figures=False))
+            s = sweep_decision.spec(r, lang)
+            words = [v for k, v in s["words"].items() if k not in (*sweep_decision.UNSEEN, "t2Hard", "hardTitle")]      # (the last two: of several cases)
+            for text in (said_, *map(BARE, words), *(BARE(x) for y in s["left"] for x in y.values())):
+                assert not re.search(SCENARIOS[lang], text), (n, lang, text)
+                assert not one or not re.search(r"\bworst\b(?! goal)|הגרוע(?! ביותר)", text), (n, lang, text)
+            told = " ".join(y["now"] for y in s["left"])
+            for text in (said_, BARE(told)):
+                assert ("wind was not taken into account" if lang == "en" else "wind לא נלקח בחשבון") in text, (n, text)
+                if where:
+                    assert f"wind {', '.join(map(str, where))}." in text, (n, where, text)
+            assert s["chosen"] == (mine["set"] if mine else None), n                   # (the grid has the sets in the answer's order)
+            at = s["leftAt"]
+            each = [winds_of(df, dict(zip(p.params, x))) for x in r["grid"]["sets"]]
+            assert at is None and len({tuple(x) for x in each}) == 1 or at["columns"] == ["wind"] and [x[0] for x in at["of"]] == [", ".join(map(str, x)) for x in each], n
+        if best:                                              # What if: a price between two winds is no price, and a table is asked as an input is
+            x = df.iloc[g.randrange(len(df))]
+            for col in [c for c in ("Kp", "_source") if c in df]:
+                w = what_if(p, answer(p, q), q, col, x[col])
+                of = df[(df[col] == x[col]) & ((df.over <= q["conditions"][0]["value"]) if q["conditions"] else True)]
+                ok = [s for _, s in of.groupby([k for k in keys_of(q)]) if len(s) == winds_n(df, s, q)]
+                assert (w["goal"] is None) == (not ok), (n, col, w["said"])
+                if w["goal"] is None:
+                    continue
+                worst = [s.miss.max() if q["goal"]["direction"] == "min" else s.miss.min() for s in ok]
+                assert w["goal"] == pytest.approx(min(worst) if q["goal"]["direction"] == "min" else max(worst)) or w["stands"] == "solid", (n, col)
+                mine_, best_ = (winds_of(df, {k: data[k][i] for k in p.params}) for i in (w["set"], best["set"]))
+                assert (w["apart"] is not None) == (mine_ != best_) and "_source" not in w["said"]["text"], (n, w)
+                assert not w["apart"] or "costs" not in w["cost_said"]["text"] and f"measured at wind {', '.join(map(str, mine_))}, the best at wind {', '.join(map(str, best_))}" in w["cost_said"]["text"]
+                seen.add("apart" if w["apart"] else "alike")
+        if "options" in q:
+            t = answer_tree(df, q)
+            for x in t["children"]:
+                b = x["best"]
+                if b:
+                    assert [(y["column"], y["at"]) for y in b["left"]] == [("wind", winds_of(df, {"_source": x["value"], **b["params"]}))], n
+            seen.add("options")
+        seen |= {"one" if one else "many", "mine" if mine else "star" if best else "none"}
+    assert seen == {"no limit", "apart", "alike", "options", "one", "many", "mine", "star", "none"}, seen
+
+
+def test_no_offer_over_cases_a_combination_was_not_run_in():
+    """The second checker: across wind, "no setting meets the limits in every case", though none was run at more than one wind (not known,
+    not "none"); a "Compromise" beside it; and Decide's #2 was another combination than Results' 2."""
+    from app import sweep_decision
+    from svcore.sweep.boss_picture import number
+    from svcore.sweep.decision import decide
+    from svcore.sweep.transfer import transfer_spec
+    g = random.Random(11)
+    seen = set()
+    for n in range(60):
+        winds, most = (0, 5, 10)[:g.randint(2, 3)], g.choice((1, 2, 3))
+        d = [[a, b, w, g.randint(20, 300) / 7, g.randint(1, 20)] for a in range(4) for b in range(3) for w in g.sample(winds, min(len(winds), g.randint(1, most) if n % 4 else 3))]
+        df = pd.DataFrame(d, columns=["a", "b", "wind", "miss", "over"])
+        lim = g.choice((6, 12, 19))
+        q = {"roles": {"a": "param", "b": "param", "wind": "hold", "miss": "output", "over": "output"}, "goal": {"column": "miss", "direction": "min"}, "conditions": [{"column": "over", "op": "<=", "value": lim}]}
+        r = transfer_spec(df, q, {"columns": ["wind"]})
+        x, e = decide(r), sweep_decision.spec(r, "en")
+        scope = [r["grid"]["cases"][w]["value"] for w in x.D]
+        ran = {s: dict(zip(y.wind, y.over <= lim)) for s, y in df.groupby(["a", "b"])}
+        every = [s for s, y in ran.items() if all(w in y for w in scope)]
+        maybe = [s for s, y in ran.items() if s not in every and all(y.get(w, True) for w in scope)]
+        good = [s for s in every if all(ran[s][w] for w in scope)]
+        assert (x.everywhere, x.open, x.safest is not None) == (len(every), len(maybe), bool(good) and bool(scope)), n
+        said_ = BARE(sweep_decision.part(r, "en", figures=False))
+        if len(scope) > 1:
+            if not every:
+                assert "Compromise" not in said_ and "loosen the limits" not in said_ and x.compromise is None and x.trade is None, said_
+                seen.add("apart")
+            elif not good and maybe:
+                assert e["head"]["each"] or f"run in every case ({len(every)}) none meets the limits there; not run in all of them: {len(maybe)} more" in said_, said_
+                seen.add("open")
+            elif not good:
+                assert e["head"]["each"] or "no combination meets the limits in every case" in said_, said_
+                seen.add("none")
+            else:
+                seen.add("good")
+        for y in re.findall(r"✓ ([\d.]+) \(", said_):
+            assert y in {number(v) for v in df.miss}, (n, y)
+        # one number, one combination: the page has Results' numbers
+        c = conclusion(prepare(df, q), answer(prepare(df, q), q), q)
+        whole = transfer_spec(df, q, {"whole": True})
+        listed = sweep_decision.spec(whole, "en")["head"]["places"]
+        assert (listed is None) == (c["state"] != "ok" or not any(y["stands"] for y in c["places"])), n
+        assert listed is None or [(whole["grid"]["sets"][i], k) for i, k in listed] == [([y["values"]["a"], y["values"]["b"]], y["n"]) for y in c["places"] if not y["star"]], n
+    assert seen == {"apart", "open", "none", "good"}, seen
+
+
+def test_decide_and_the_whole_report_compare_only_what_was_measured_alike():
+    """The third checker: *Decide* by the table's own column said "the best option: design_B (7.77)", measured with no wind, over design_C, measured
+    at wind 5 - and the full report took it over. Decide by ANY column and every part of the report, over tables measured at one value of the
+    assumption or at all: a best over several choices only where all were measured alike; else the best in each scenario, by the rows."""
+    from app.sweep_transfer import markdown
+    from svcore.sweep import QuestionError
+    from svcore.sweep.boss_picture import number
+    from svcore.sweep.missed import missed
+    from svcore.sweep.options import answer_tree
+    from svcore.sweep.transfer import transfer_spec
+    from test_report_sweep_part import _expand
+
+    from app.routes.sweep import _register
+    g = random.Random(23)
+    seen = set()
+    for n in range(48):
+        winds, one, limits, goals = (0, 5, 10)[:g.randint(2, 3)], n % 3 != 0, n % 4 < 2, 1 + (n // 4) % 2
+        rows_ = []
+        for k, f in enumerate(("design_A.csv", "design_B.csv", "design_C.csv")):
+            its = [g.choice(winds)] if n % 5 else list(winds)                    # a table measured at one wind, or at several
+            for a in range(3):
+                for b in g.sample(range(4), 2):
+                    for w in ([g.choice(its)] if one else winds):
+                        rows_.append([f, a, b, w, 5 + w + g.randint(0, 300) / 70, g.randint(1, 20), g.randint(1, 90) / 7])
+        df = pd.DataFrame(rows_, columns=["_source", "a", "b", "wind", "miss", "over", "time"])
+        df.attrs["source"] = "_source"
+        if df.wind.nunique() < 2:
+            continue
+        obj = [{"column": "miss", "direction": "min", "weight": 1}, {"column": "time", "direction": "min", "weight": 1}][:goals]
+        q = {"roles": {"_source": "param", "a": "param", "b": "param", "wind": "hold", "miss": "output", "over": "output", "time": "output"},
+             "goal": obj[0], "objectives": obj if goals > 1 else [], "conditions": [{"column": "over", "op": "<=", "value": 14}] if limits else []}
+        ok = df.over <= 14 if limits else pd.Series(True, index=df.index)
+        sets = df.assign(ok=ok).groupby(["_source", "a", "b"]).agg(ok=("ok", "all"), miss=("miss", "max"), at=("wind", lambda x: tuple(sorted(x)))).reset_index()
+        for col in ("_source", "a", "b"):
+            r = transfer_spec(df, q, {"columns": [col]})
+            assert r["kind"] == "options", (n, col)
+            text = BARE(markdown(r, "en", figures=False))
+            ats = {x for x in sets["at"]}
+            alike = len(ats) == 1
+            assert "_source" not in text and ".csv" not in text, text
+            assert limits or not re.search(r"meets? (the|every) limits?|within the limits", text), text
+            shown_ = sets[sets.ok]
+            p, a = prepare(df, q), None
+            a = answer(p, q)
+            alone = {x["at"]["wind"]: x["best"] for x in (missed(p, q, a["data"]["#holds"] == 1, "_source", always=True) or {"each": []})["each"]}       # (the headline's own best of each wind)
+            assert goals == 1 or "miss, time" in text, text
+            if r["apart"]:
+                assert not alike and "The best option" not in text and r["bestOption"] is None and "worst case" not in text.lower(), (n, col, text)
+                for o in r["options"]:                           # each cell: the best measured there, by the rows; ★ the least of its column
+                    for e in o["each"]:
+                        w = e["at"]["wind"]
+                        mine = df[(df[col] == o["value"]) & (df.wind == w) & ok].miss
+                        assert (e["goal"] is None) == mine.empty, (n, col, o["value"], w)
+                        if goals == 1:
+                            assert mine.empty or e["goal"] == pytest.approx(mine.min()), (n, col, o["value"], w)
+                            assert e["star"] == (not mine.empty and mine.min() == pytest.approx(df[(df.wind == w) & ok].miss.min())), (n, col, o["value"], w)
+                        elif e["star"]:                                          # several goals: the headline's best there, by all of them
+                            assert {**e["params"], col: o["value"]} == alone[w]["params"], (n, col, w)
+                        assert mine.empty or number(e["goal"])[:4] in text.replace(",", ""), text
+                assert goals == 1 or [w for w in alone if alone[w]] == [w for w in alone if any(e["star"] and e["at"]["wind"] == w for x in r["options"] for e in x["each"])], (n, col)
+                if col == "_source":                                             # ... and the design choices and *Each table at each wind* say the same
+                    cells = {(x["table"], v["wind"]): (y["best"] or {}).get("goal") for x in conclusion(p, a, q)["by_table"]["rows"] for v, y in zip(conclusion(p, a, q)["by_table"]["values"], x["cells"])}
+                    tree = answer_tree(df, q, {"column": "_source", "values": {str(v): {"params": []} for v in r["values"]}})["children"]
+                    for o, k in zip(r["options"], tree):
+                        assert [(e["goal"], e["star"], e["params"]) for e in o["each"]] == [(e["goal"], e["star"], e["params"]) for e in k["each"]], (n, o["value"])
+                        assert all(cells[(o["value"], e["at"]["wind"])] == (None if e["goal"] is None else pytest.approx(e["goal"])) for e in o["each"]), (n, o["value"], cells)
+                seen.add("apart")
+            elif "The best option" in text:
+                best = {v: x.miss.min() for v, x in shown_.groupby(col)}
+                assert len({frozenset(x["at"]) for _, x in sets.groupby(col)}) == 1 and {len(x) for x in ats} == {len(set(df.wind))}, (n, col)
+                assert goals > 1 or r["bestOption"] in [v for v, y in best.items() if y == pytest.approx(min(best.values()))], (n, col)
+                assert r["bestOption"] == a["data"][col][int(np.nanargmin(a["data"]["#rank"]))] or goals == 1, (n, col)
+                seen.add("best")
+            else:
+                assert shown_.empty, text
+        # across the assumption itself: "none meets the limits in all of them" only of combinations that ran in all of them
+        r = transfer_spec(df, q, {"columns": ["wind"]})
+        text = BARE(markdown(r, "en", figures=False))
+        whole = sets[sets["at"].map(len) == df.wind.nunique()]
+        if whole.empty:
+            assert "it is not known" in text and "worst case" not in text.lower(), text
+            seen.add("not known")
+        if n % 5 not in (0, 2):                                                               # (the whole report takes a second each)
+            continue
+        # the whole report: its Pareto front is one for each choice of winds, and nobody is asked for what the page may not say
+        tid = _register(df, "", "t", 0)["id"]
+        out = BARE(_expand({"table": {"id": tid, "question": q, "title": "t", "sections": [], "summary": [], "ready": True, "labels": {},
+                                      "columns": ["#rank", "a", "b", "#goal", "#holds"], "axes": ["a"], "decision": {}, "across": {"columns": ["_source"]},
+                                      "include": {"plot": False, "map": False, "points": False, "contour": False, "table": True, "provenance": False}}}, ["top 4"])[0])
+        assert "_source" not in out and "Traceback" not in out, out
+        if not alike_all(sets, df):
+            assert "The best option" not in out, out
+            if goals > 1 and "The Pareto front" in out:
+                part = out.split("The Pareto front", 1)[1].split("\n#", 1)[0]
+                assert "measured at different wind" in part, part
+                for w in {x for x in sets["at"] if len(x) == 1}:                         # nobody on a wind's front is beaten there
+                    at = df[(df.wind == w[0]) & ok]
+                    alone = at[at.apply(lambda x, w=w: sets[(sets._source == x._source) & (sets.a == x.a) & (sets.b == x.b)]["at"].iloc[0] == w, axis=1)]
+                    front = [x for i, x in alone.iterrows() if not ((alone.miss <= x.miss) & (alone.time <= x.time) & ((alone.miss < x.miss) | (alone.time < x.time))).any()]
+                    lines = [x for x in part.splitlines() if x.startswith("|") and f"| wind {w[0]} |" in x]
+                    assert len(lines) == min(8, len(front)), (n, w, lines, front)
+                seen.add("fronts")
+    with pytest.raises(QuestionError):                                                     # too many values: said, never a raw error in a report
+        transfer_spec(pd.DataFrame({"a": range(60), "wind": 0, "miss": range(60)}), {"roles": {"a": "param", "wind": "hold", "miss": "output"}, "goal": {"column": "miss", "direction": "min"}}, {"columns": ["a"]})
+    assert seen == {"apart", "best", "not known", "fronts"}, seen
+
+
+def alike_all(sets, df):
+    return {len(x) for x in sets["at"]} == {df.wind.nunique()}

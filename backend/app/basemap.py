@@ -326,7 +326,9 @@ def render_tile(style: str, z: int, x: int, y: int, deep: bool = False) -> Optio
         H, G = Hp, Gp
     mask = Image.new("L", (S + 2 * Q, S + 2 * Q), 0)
     md = ImageDraw.Draw(mask)
-    for xy, _k, _r in _visible("ne_land", b, pad):
+    # (its outline is a continent's, a third of a tile's time: not drawn where the detailed grid says every pixel below;
+    # the landscape keeps it - its padded shore is read from this mask)
+    for xy, _k, _r in ([] if not Q and (G > 0).all() else _visible("ne_land", b, pad)):
         p = _to_px(xy, z, x, y, S) + Q
         if len(p) >= 3:
             md.polygon([tuple(v) for v in p], fill=255)

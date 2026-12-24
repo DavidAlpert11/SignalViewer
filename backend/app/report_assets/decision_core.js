@@ -191,11 +191,16 @@
     this.safest = ss.length ? ss[0] : null;
     const opts = this.options = W.filter(w => best[w] >= 0).map(w => ({ key: "w:" + key(cases[w].value), kind: "case", case: w, set: best[w] }));
     if (this.safest != null) opts.push({ key: "safe", kind: "safe", case: null, set: this.safest });
-    if (this.balanced != null && !opts.some(o => o.set === this.balanced)) opts.push({ key: "bal", kind: "bal", case: null, set: this.balanced });
     // TR23: the trade-off first - its best trade (★) is the recommendation when there is one
+    // what is known of the sets over the whole scope (decision.py: everywhere, open, apart)
+    const jd = this.D;
+    this.everywhere = this.cand.filter(i => jd.every(w => this.judged(i, w))).length;
+    this.open = this.cand.filter(i => !jd.every(w => this.judged(i, w)) && jd.every(w => this.ok(i, w) || !this.judged(i, w))).length;
+    this.apart = jd.length > 1 && !this.everywhere;
     this.trade = this._tradeoff(+(S.tradeTop || 3));
     const knee = this.trade ? this.trade.knee : null;
-    if (knee != null && !opts.some(o => o.set === knee)) opts.push({ key: "knee", kind: "knee", case: null, set: knee });
+    const comp = this.compromise = this.apart ? null : knee != null ? knee : this.balanced, how = knee == null ? "bal" : "knee";     // the one compromise, on every part
+    if (comp != null && !opts.some(o => o.set === comp)) opts.push({ key: how, kind: how, case: null, set: comp });
     const planOpt = opts.find(o => o.case === plan) || null, safeOpt = opts.find(o => o.kind === "safe") || null;
     const RANK = { safe: 0, knee: 1, case: 2, bal: 3 };
     if (knee != null) this.rec = opts.filter(o => o.set === knee).sort((a, b) => RANK[a.kind] - RANK[b.kind])[0];
@@ -214,9 +219,8 @@
 
   // TR23: greedy / compromise / safe (decision.py _proposals - the same rule)
   Decision.prototype._proposals = function () {
-    const knee = this.trade ? this.trade.knee : null, comp = knee != null ? knee : this.balanced;
     const others = this.D.filter(w => w !== this.plan), out = [];
-    for (const [kind, i] of [["greedy", this.greedy], ["compromise", comp], ["safe", this.safest]]) {
+    for (const [kind, i] of [["greedy", this.greedy], ...(this.apart ? [] : [["compromise", this.compromise]]), ["safe", this.safest]]) {
       if (i == null) { out.push({ kind, set: null }); continue; }
       const ys = others.filter(w => this.ok(i, w)).map(w => this.rel(i, w)).filter(y => y != null);
       const same = (out.find(p => p.set === i) || {}).kind || null;
@@ -229,7 +233,7 @@
   // TR22: the trade-off between the planned case and the others (decision.py _tradeoff - the same rule)
   Decision.prototype._tradeoff = function (n) {
     const plan = this.plan, D = this.D;
-    if (plan == null || !(this.best[plan] >= 0) || D.length < 2) return null;
+    if (plan == null || !(this.best[plan] >= 0) || D.length < 2 || this.apart) return null;
     const others = D.filter(w => w !== plan);
     const seen = new Set();
     for (const w of D) {
@@ -377,7 +381,8 @@
       cases: this.W.slice(), plan: this.plan, solvable: this.solv.slice(), scope: this.D.slice(),
       best: this.W.map(w => this.best[w]), holding: this.W.map(w => this.holding[w]),
       bestGoal: this.W.map(w => (this.best[w] >= 0 ? this.cell(this.best[w], w).g : null)),
-      greedy: this.greedy, balanced: this.balanced, safest: this.safest,
+      everywhere: this.everywhere, open: this.open, apart: this.apart,
+      greedy: this.greedy, balanced: this.balanced, compromise: this.compromise, safest: this.safest,
       options: this.options.map(o => ({ key: o.key, set: o.set })),
       recommended: this.rec ? this.rec.key : null,
       relax: this.relax.map(x => ({ set: x.set, stretch: x.stretch, needs: x.needs.map(y => ({ k: y.k, nice: y.nice })) })),

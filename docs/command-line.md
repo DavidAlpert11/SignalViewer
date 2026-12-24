@@ -546,7 +546,7 @@ signalviewer-cli study-set   try/one_at_a_time.svstudy.json --strategy genetic -
 signalviewer-cli study-loop  try/one_at_a_time.svstudy.json --yes --local --timeout 600   # round after round, to the stop
 signalviewer-cli study-pool  drones.svstudy.json --pick first --n 20     # how many the values make; what round 1 takes
 signalviewer-cli study-submit drones.svstudy.json [--yes] [--clean]      # sends the round (--clean: empties its results folder)
-signalviewer-cli study-merge drones.svstudy.json [--round K]             # Merge now: what has come back (a running round too); its check
+signalviewer-cli study-merge drones.svstudy.json [--round K]             # Read the results now: what has come back (a running round too); its check
 signalviewer-cli study-set   drones.svstudy.json --mc 20 --mc-statistic p90 --mc-adaptive 5,100   # Monte Carlo: 20 seeds per set
 signalviewer-cli study-next  drones.svstudy.json --samples              # a round of more samples for the leading sets
 signalviewer-cli study-next  drones.svstudy.json --left                 # every typed combination no round was sent for yet
@@ -599,7 +599,10 @@ It is no round and enters no table. What makes the program record is said once a
 `--written-to FOLDER/NAME` when it is not written in the run's own folder. With nothing chosen it lists the recordings there are. More than 20 runs need `--many`
 ([more](launcher.md#run-the-interesting-ones-again-with-a-recording)).
 
-`study-next` proposes the round as the study says (its strategy).
+`study-report` writes the app's own page, from the study's choice: without one it says that nothing was chosen (`study-choose` first). `--name` is who sends it, `--mine "..."`
+a conclusion of your own (default: *My conclusion* written in the app), `--how` adds how it was done.
+
+`study-next` proposes the round as the study says (its strategy). Runs that came back in a round that is not counted are said and not sent; `--again` sends them.
 `study-set --goal` and `--condition` can name a result that came back with a round: it becomes a column. `study-try` after the
 rounds, with nothing new to run or no goal yet, runs one of the runs already sent again.
 
@@ -619,7 +622,7 @@ best. `--run-on pc` runs the command per run on this PC: `--workers N` at once (
 or your program runs the samples and writes a row per sample), `--mc-statistic mean|median|p90|worst` (how a set's
 samples in one scenario are judged, before `--judge` across the scenarios) and `--mc-adaptive TOP,UP_TO` (more seeds for
 the leading sets until the best is told from the runner-up); `study-rank` and `study-show` say the 95 % intervals and
-the verdict (`study-set` and `study-show` warn when `--mc-adaptive`'s UP_TO is too low for one - 10 samples, 20 for p90 / worst - or the mode is inside), and `study-next --samples` makes the round of more samples by hand. `study-merge` is the app's *Merge now*:
+the verdict (`study-set` and `study-show` warn when `--mc-adaptive`'s UP_TO is too low for one - 10 samples, 20 for p90 / worst - or the mode is inside), and `study-next --samples` makes the round of more samples by hand. `study-merge` is the app's *Read the results now*:
 it merges what is there now, on a running or stopped round, and lists the runs without a result (the round's own merge
 still runs when it ends). `study-loop` runs the programs the study names, so it asks first; without a terminal it needs `--yes`, as `study-submit` does.
 One program runs a study at a time: while the app (or another command) runs a round of it, `study-loop`, `study-submit` and

@@ -188,6 +188,8 @@ export interface CommonResult {
     goal?: string }[];
   mapping: { table: string; column: string; name: string; score: number; confirmed: boolean }[];
   rows: CommonRow[]; counts: { values: number; feasible: number }; seconds: number;
+  /** what is not as it should be in what was counted (runs missing: no best yet) */
+  warnings?: { code: string; star?: boolean }[];
 }
 
 // ------------------------------------------------------------------ W15 /api/sweeps/next-runs
@@ -443,7 +445,7 @@ export interface RoundTable {
   /** the round is (again) the first one: no round before it counts; way: how it is chosen (a strategy, typed, start) */
   start?: boolean; way?: string;
   /** W4: the round is around ★ */
-  around?: Around | null;
+  around?: Around | null; /** exhausted, and its last round was only written */ unsent?: { round: number; runs: number } | null;
   /** K7: the runs of it that came back in rounds not counted and are not ticked; sets: combinations of which nothing is sent */
   held?: { runs: number; sets: number; rounds: number[] } | null;
   /** T3: *All that are left* (svcore/typed_left.py) - what it sends now, all: that is all of them, else the next spread of `rest`;

@@ -6,7 +6,7 @@
    recording, runs them again or writes them out. */
 import { useMemo, useState } from "react";
 import { inRerun as inRerunNow, rerunCount } from "../../sweeps/split";
-import { useT } from "../../i18n";
+import { useT, type TKey } from "../../i18n";
 import { OUTPUT_AGGS, type SetOp } from "../../sweeps/model";
 import { labelOf } from "../../sweeps/scales";
 import { useSweeps, type Study } from "../../sweeps/state";
@@ -81,7 +81,7 @@ export default function SetsTable({ study: of, c, ranking = false, title, end }:
           <label className="sw-agg" title={t("swOutputsPerSetHint")}>{t("swOutputsPerSet")}
             <select value={OUTPUT_AGGS.includes(study.question.outputAgg) ? study.question.outputAgg : "mean"} data-testid="sw-output-agg"
               onChange={(e) => useSweeps.getState().setQuestion({ outputAgg: e.target.value as SetOp })}>
-              {OUTPUT_AGGS.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>
+              {OUTPUT_AGGS.map((o) => <option key={o} value={o}>{t(`swAgg_${o}` as TKey)}</option>)}</select></label>
           <ColumnPicker options={tableOptions(t, study)} value={show} onChange={(ids) => setView({ tableColumns: ids })}
             label={t("swColumnsOf", { n: show.length, of: tableOptions(t, study).length })} />
         </> : <button className="linklike sw-every" onClick={() => setScreen(study.tableId, { every: true })}>{t("rvEveryColumn")}</button>}

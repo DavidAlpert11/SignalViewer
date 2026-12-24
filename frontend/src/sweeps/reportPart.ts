@@ -7,7 +7,7 @@
    figures from the table's answer (backend/app/reportparts_sweep.py, with app/sweep_report.py) or from the study file
    (svcore/sweeps_common.py). With a study file open, the part is the study's; else the active table's. */
 import { onStudy } from "./keptStudies";
-import { appendToDoc, defaultDocText, docBody, docOf, docText, matchSweepName, metaOf, placePiece, registerSweepSource } from "../reportDoc";
+import { appendToDoc, defaultDocText, docBody, docOf, docText, matchSweepName, metaOf, placePiece, registerSweepSource, withoutEmptySummary } from "../reportDoc";
 import { translate, type TFn } from "../i18n";
 import { actions, pickPath, useApp } from "../store";
 import { sweepApi } from "./api";
@@ -15,8 +15,8 @@ import { say } from "./notify";
 import { hasFilter } from "./filters";
 import { filterParts, setKeep } from "./tabs";
 import { filterText, fmtValue } from "./scales";
-import { acrossOf, sweepsIdle, useSweeps, wireQuestion, type Study } from "./state";
-import { heldOf, judgeText, noScenario } from "./coverage";
+import { acrossOf, assumptionsOf, sweepsIdle, useSweeps, wireQuestion, type Study } from "./state";
+import { heldOf, inAllText, judgeText, noScenario } from "./coverage";
 import { reopenLastStudies } from "./reopen";
 import { activeColumns, activeParams, colLabel, showKeyOf, showWord, mapAxes, mapList, mapSpec, scopeKey, scopeMask, setColumns, shownAxes, tableColumns, tableRows } from "./view";
 import { KINDS } from "./next";
@@ -34,13 +34,14 @@ type Lang = "en" | "he";
 /** The question, as sentences. */
 function questionLines(t: TFn, s: Study): string[] {
   const q = s.question;
-  const out = [`${t("swRoleParam")}: ${activeParams(s).join(", ")}`];
+  const out = [`${t("swRoleParam")}: ${activeParams(s).map((c) => colLabel(t, s, c)).join(", ")}`];
   const holds = new Set(activeColumns(s, "hold"));
+  const assumed = new Set(assumptionsOf(s));
   for (const h of s.columns.filter((c) => holds.has(c.name)))
-    out.push(`${t("swRoleHold")} - ${h.name}: ${(q.holdValues[h.name]?.length ? q.holdValues[h.name] : h.values ?? []).join(", ")}`);
+    out.push(`${t(assumed.has(h.name) ? "swRepAssumed" : "swRoleHold")} - ${h.name}: ${(q.holdValues[h.name]?.length ? q.holdValues[h.name] : h.values ?? []).join(", ")}`);
   if (q.removed.length) out.push(t("swRepRemoved", { list: q.removed.join(", ") }));
   q.goals.forEach((g, i) => {
-    const where = (c: (typeof g.conditions)[number]) => (c.mode === "all" ? (noScenario(s) ? "" : t("swInAll")) : c.mode === "atLeast" ? `${t("swAtLeast")} ${c.k}`
+    const where = (c: (typeof g.conditions)[number]) => (c.mode === "all" ? inAllText(t, s) : c.mode === "atLeast" ? `${t("swAtLeast")} ${c.k}`
       : c.mode === "share" ? `${t("swShare").replace("…", String(c.pct ?? 100))}`
       : `${t("swOnlyIn")} ${Object.entries(c.where ?? {}).map(([k, v]) => `${k} ${v.join(", ")}`).join("; ")}`);
     const conds = g.conditions.map((c) => `${c.column} ${c.op} ${c.value}${where(c) ? ` (${where(c)})` : ""}`).join(g.combine === "or" ? ` ${t("swOr")} ` : ` ${t("swAnd")} `);
@@ -51,7 +52,7 @@ function questionLines(t: TFn, s: Study): string[] {
   const robust = Object.entries(q.robust ?? {});
   if (robust.length) out.push(t("swRepRobust", { list: robust.map(([c, tol]) => `${c} ± ${tol.value}${tol.mode === "pct" ? "%" : tol.mode === "steps" ? ` ${t("swTolSteps")}` : ""}`).join(", ") }));
   for (const d of q.derived) out.push(`ƒ ${d.name} = ${d.kind === "row" ? d.expr : `${d.op}(${d.column})`}`);
-  out.push(`${t("swOutputsPerSet")} ${q.outputAgg}`);
+  out.push(`${t("swOutputsPerSet")} ${t(`swAgg_${q.outputAgg}` as never)}`);
   return out;
 }
 
@@ -127,7 +128,7 @@ async function refreshSplit(s: Study, lang: Lang): Promise<void> {
     const rows = await splitRows(s);
     split = { key: splitKey(s), lang, section: { title: t("swRepSplit", { c: col }), items: rows.map((r) => t("swRepSplitLine", {
       v: r.value === null ? t("swAllTogether") : `${col} = ${r.value}`, h: r.holding, n: r.sets,
-      b: r.best === null || !Number.isFinite(r.best) ? "–" : fmtValue(r.best), s: r.set || "–" })) } };
+      b: r.best, s: r.none ? t("rvNoOneBest") : r.set || "–" })) } };
   } catch { split = null; /* the part without it */ }
 }
 
@@ -182,7 +183,7 @@ function studyPart(lang: Lang): Record<string, unknown> | null {
   const labels: Record<string, string> = Object.fromEntries(keys.map((k) => [k, t(`sr${k[0].toUpperCase()}${k.slice(1)}` as never)]));
   labels.done = t("srDoneRuns");
   labels.holds = t("srHolds", { n: "{n}", of: "{of}" });
-  labels.more = t("srMore", { n: "{n}" });
+  labels.more = t(c.study.tables.length === 1 ? "srMoreOne" : "srMore", { n: "{n}" });
   labels["#hl"] = t("swRepHl", { name: c.study.name || "", h: "{h}", n: "{n}" });
   // MC: the best against the runner-up in the report's language (sweeps_common.report_html)
   for (const [k, key] of [["mcBetter", "srMcBetter"], ["mcCannotTell", "srMcCannotTell"], ["mcTooFew", "srMcTooFew"]] as const)
@@ -249,6 +250,7 @@ function ofStudy(lang: Lang): { table?: Record<string, unknown> } {
 
 registerSweepSource({
   name: partName,
+  concluded: () => { const s = active(); return !!s && !!ownWords(s).trim(); },
   data: (lang, name) => {
     if (name) {
       const x = byName(name);
@@ -303,7 +305,7 @@ export async function putInReport(): Promise<void> {
         if (ws.report?.doc && !ws.report.doc.own) ws.report.doc = docOf(ws, ws.report.doc.text, called);
         return ws;
       }
-      ws.report = { ...metaOf(ws, app.lang), doc: docOf(ws, placePiece(defaultDocText(ws, app.lang).replace(/^# .*$/m, () => `# ${called}`).replace(/^\[\[process\]\]\n+/m, ""), ref), called) };
+      ws.report = { ...metaOf(ws, app.lang), doc: docOf(ws, placePiece((s && ownWords(s).trim() ? withoutEmptySummary : (x: string) => x)(defaultDocText(ws, app.lang)).replace(/^# .*$/m, () => `# ${called}`).replace(/^\[\[process\]\]\n+/m, ""), ref), called) };
       return ws;
     });
   }

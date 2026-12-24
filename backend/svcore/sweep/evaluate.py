@@ -365,6 +365,34 @@ def _enough(p: Prepared, covered: np.ndarray, expected: int) -> np.ndarray:
     return np.asarray(whole.judged_on(covered, expected, is_ready(p), p.counting is not None and p.counting.partial_ok))
 
 
+def weighed(p: Prepared) -> np.ndarray:
+    """THE rule of what may be set beside what: per set the group it is weighed in - 0, all together, when they ran in every scenario (or
+    are a study's, judged strictly); where some of a ready table's did, only those (the others -1: never against one that ran more);
+    where none did, one group for each choice of scenarios they were measured in (C4: a calm wind is no better than a strong one)."""
+    whole = p.covered >= p.n_combos
+    if not is_ready(p) or p.n_combos <= 1 or whole.all():
+        return np.zeros(p.n_sets, np.int64)
+    if whole.any():
+        return np.where(whole, 0, -1)
+    pairs = pd.DataFrame({"s": p.set_id, "c": p.combo_id}).drop_duplicates().sort_values(["s", "c"])
+    at = pairs.groupby("s")["c"].agg(tuple).reindex(range(p.n_sets))
+    first = p.df[p.holds].iloc[np.unique(p.combo_id, return_index=True)[1]]
+    order = {c: k for k, c in enumerate(sorted(range(len(first)), key=lambda k: tuple((isinstance(v, str), v) for v in map(_py, first.iloc[k]))))}
+    names = sorted(set(at), key=lambda x: (len(x), [order.get(c, c) for c in x]))
+    return at.map({x: k for k, x in enumerate(names)}).to_numpy(np.int64)
+
+
+def weighed_at(p: Prepared, group: np.ndarray) -> List[Dict[str, List[Any]]]:
+    """What each group of `weighed` was measured at: {scenario column: its values}; one group: [] (nothing tells them apart)."""
+    if not len(group) or group.max() < 1:
+        return []
+    out = []
+    for k in range(int(group.max()) + 1):
+        rows = p.df[p.holds].iloc[np.flatnonzero(np.isin(p.set_id, np.flatnonzero(group == k)))]
+        out.append({h: sorted((_py(v) for v in pd.unique(rows[h].dropna())), key=lambda v: (isinstance(v, str), v)) for h in p.holds if p.df[h].nunique() > 1})
+    return out
+
+
 def in_every(p: Prepared) -> np.ndarray:
     """The sets with a result in every scenario - or in some, where the study chose or sampled them."""
     from svcore import whole
@@ -876,7 +904,8 @@ def answer(p: Prepared, q: Dict) -> Dict:
     from svcore.sweep.grid import robustness
     # SX5: a goal's judge (worst, mean...) is every objective's of it unless one says its own
     objs = [{**o, "judge": o.get("judge") or (goal or {}).get("judge")} for o in q.get("objectives") or []]
-    front, score, level, dist, knee = _objectives(p, objs, holds)
+    group = weighed(p) if len(objs) >= 2 else None         # a front, and the balanced one on it, is of those that may be weighed together
+    front, score, level, dist, knee = _objectives(p, objs, holds, group=group)
     # SM-E17: a study's table ranks as the study's loop does - one formula, so Results and the next round agree
     by_run = run_score(p, objs, holds) if q.get("scoreRuns") else None
     if by_run is not None:
@@ -886,6 +915,9 @@ def answer(p: Prepared, q: Dict) -> Dict:
         add("#score", score, "result")
         add("#front", level, "result")
         add("#knee", knee, "result")              # the balanced choice on the front
+        apart = weighed_at(p, group) if group is not None else []
+        if apart and group is not None:           # none ran in every scenario: a front for each choice of scenarios, never one over them
+            add("#apart", group.astype(float), "result", at=apart)
         # each further objective's worst case (the first is #goal): the axes of a Pareto plot (S19)
         for i, o in enumerate(objs[1:], 1):
             if o.get("column") in p.df.columns or o.get("column") in p.set_cols:
@@ -1028,7 +1060,7 @@ def _goal_blank(p: Prepared, q: Dict) -> np.ndarray:
     for c in dict.fromkeys([goal.get("column"), *[o.get("column") for o in objs]]):
         if c in p.df.columns and c not in p.set_cols:
             v = ~np.isfinite(pd.to_numeric(p.df[c], errors="coerce").to_numpy(dtype=float))
-            if q.get("options"):                         # SX3: an output only other branches have is not judged
+            if q.get("options") or q.get("_branch"):      # SX3: an output only other branches have is not judged
                 n = np.bincount(p.set_id, weights=(~v).astype(float), minlength=p.n_sets)
                 v &= n[p.set_id] > 0
             out |= v

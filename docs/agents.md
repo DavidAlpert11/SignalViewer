@@ -157,7 +157,7 @@ signalviewer-cli sweep results.csv --goal err:min --judge mean --options auto --
 The agent can also start from the user's own command line: `study-new --from-command` reads it and says what to ask,
 `study-set --column / --goal / --condition` fills the study, `study-preview` shows what would run, `study-try` runs one, and
 `study-rounds`, `study-choose`, `study-record`, `study-add-table`, `study-setup` and `study-report` do what the screens do (the skill has the whole path):
-`study-report` writes the page for the boss, the same page the app shows (`--full`: the whole report).
+`study-report` writes the page for the boss, the same page the app shows (`--full`: the whole report). Runs that a round you do not count has already are said and not sent again; the agent asks you before it adds `again`.
 The answers have a `conclusion`: the same sentences the page shows - what the best was judged on, whether it is solid, what an assumption does to it. The
 decision is yours: the agent writes it down with your reason (`study-choose`). `study-loop`, `study-submit`
 and `study-try` run the user's programs and need `yes`: the user's, not the agent's. A loop started as a tool holds the MCP server until

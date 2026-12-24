@@ -270,8 +270,9 @@ export const useSweeps = create<SweepsState>((set, get) => {
     },
     mergeTables: async (ids, spec) => {
       const s = get().studies[get().active];
-      const n = s.tables.filter((x) => x.merged).length;
-      const name = `merged (${ids.length} tables)${n ? ` ${n + 1}` : ""}`;
+      // by its tables' names, in any language: "design_A + design_B + design_C"; the same ones put together again: (2)
+      const of = ids.map((id) => s.tables.find((x) => x.id === id)?.name.replace(/\.[a-z0-9]{2,8}$/i, "") ?? ""), short = of.length <= 3 ? of.join(" + ") : `${of[0]} + ${of.length - 1}`;
+      const same = s.tables.filter((x) => x.name === short || x.name.startsWith(`${short} (`)).length, name = same ? `${short} (${same + 1})` : short;
       const r = await sweepApi.combine(ids, spec, name);
       if (get().studies[get().active]?.tableId !== s.tableId) return;
       workOn({ id: r.id, name: r.name, recipe: r.recipe ?? {}, opened: r, merged: true },
@@ -670,16 +671,17 @@ export const useSweeps = create<SweepsState>((set, get) => {
       }
       patch((x) => ({ ...x, evaluating: true }), false);
       const onItsTable = (f: (x: Study) => Study) => set((st) => ({ studies: st.studies.map((x) => (x.tableId === s.tableId ? f(x) : x)) }));
-      const draw = s.view.mode === "runs" ? drawOf(s) : undefined;
-      sweepApi.evaluate(s.tableId, wireQuestion(s), s.view.mode === "runs", draw, "answer").then((w) => {
+      const draw = s.view.mode === "runs" ? drawOf(s) : undefined, wire = wireQuestion(s);
+      sweepApi.evaluate(s.tableId, wire, s.view.mode === "runs", draw, "answer").then((w) => {
         if (evalSeq.get(s.tableId) !== my) return;
-        const answer: Answer = { asked: s.question, counts: w.counts, conditions: w.conditions, seconds: w.seconds, newHolds: w.newHolds, dist: w.dist, monteCarlo: w.monteCarlo, missed: w.missed, leftOut: w.leftOut, warnings: w.warnings,
+        const answer: Answer = { asked: s.question, wire: JSON.stringify(wire), counts: w.counts, conditions: w.conditions, seconds: w.seconds, newHolds: w.newHolds, dist: w.dist, monteCarlo: w.monteCarlo, missed: w.missed, leftOut: w.leftOut, warnings: w.warnings,
           sets: whereMeasured(w.sets.map((c) => decodeCol(c)), !!w.counts.where),
           runs: w.runs && { ...w.runs, columns: w.runs.columns.map((c) => decodeCol(c, "run")), selKey: draw?.key } };
         // the iteration (the tables merged so far) with this answer: how many hold, the best goal
         const rank = answer.sets.find((c) => c.name === "#rank")?.values, goalCol = answer.sets.find((c) => c.name === "#goal")?.values;
         let best: number | null = null;
-        if (rank && goalCol) { let r0 = Infinity; for (let i = 0; i < rank.length; i++) if (rank[i] < r0) { r0 = rank[i]; best = goalCol[i]; } }
+        if (goalCol && answer.counts.where) { const star = answer.counts.star; best = star === null || star === undefined ? null : goalCol[star]; }          // (as the headline)
+        else if (rank && goalCol) { let r0 = Infinity; for (let i = 0; i < rank.length; i++) if (rank[i] < r0) { r0 = rank[i]; best = goalCol[i]; } }
         onItsTable((x) => ({ ...x, answer, evaluating: false, evalError: "",
           // one value of a split condition is not an iteration of the study
           iterations: x.view.splitValue !== undefined && x.view.splitValue !== null ? x.iterations : withIteration(x.iterations, x, heldOf({ ...x, answer }), answer.counts.sets, best),
@@ -798,6 +800,9 @@ export async function lastStudies(): Promise<string[]> {
     return [...(doc?.studyFile ? [doc.studyFile] : doc?.draft ? [doc.draft.name || translate(useApp.getState().lang, "wsUntitled")] : []), ...(doc?.studies ?? []).map((s) => s.path)].map((p) => p.split(/[\\/]/).pop() || p);
   } catch { return []; }
 }
+
+/** Another question than the one its answer answers was asked, and the answer is not back yet. */
+export const answerOnItsWay = (s: Study): boolean => (askPending || s.evaluating) && !!s.answer?.wire && s.answer.wire !== JSON.stringify(wireQuestion(s));
 
 /* W11: what the e2e tests wait on instead of a sleep - an answer asked for (the 200 ms debounce
    before evaluate, when `evaluating` is still false) or on its way, and the autosave written. */

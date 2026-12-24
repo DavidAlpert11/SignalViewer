@@ -812,13 +812,13 @@ Type them as you say them: `20 to 140 step 20`, `1250, 1500, 1750`, or `20:20:14
 
 *Continue: Columns and goal* shows a row for each. The top line counts the runs: "504 runs, 7 azimuth × 4 distance × 3 gain × 3 payload × 2 wind".
 
-The app does not know yet what your program writes. Press **Try one**: it runs once, and *Add them* adds the results it wrote. Then press *+ limit or goal* beside a result: *At most* 30, *Better*: Minimize.
+The app does not know yet what your program writes. Press **Try one**: it runs once, and *Add them* adds the results it wrote. Before the first run the app asks where to save the study; its rounds are kept beside it. Then press *+ limit or goal* beside a result: *At most* 30, *Better*: Minimize.
 
 New columns go in the last row: a name, Enter, its values, Enter. Rows can also be pasted from Excel. While you are in a field its example stands beside it, and the "?" says more.
 
 ### Do I run all of them, or only some?
 
-*Run* says how many of all the combinations this round is. **Run 504 runs** sends all. Many or slow runs? Choose *Spread* above the table and how many: "20 of 84 combinations, spread over all of them". After it, Results offers **Run the 64 left**, with the runs and the time.
+*Run* says how many of all the combinations this round is. **Run 504 runs** sends all. Many or slow runs? Choose *Spread* above the table and how many: "20 of 84 combinations, spread over all of them". After it, Results offers **Run the 64 left**, with the runs and the time. It puts them on *Run*; they start when you press the run button there.
 Run them before you trust the best: it may be among them.
 
 The table shows each combination before it is sent. Type in a cell to change a value, or untick a row. *Export the runs* gives a CSV with every command; change it in Excel and *Import…* it back.
@@ -831,7 +831,7 @@ One line says how many and why, in your program's own words. *Why?* lists each r
 
 - **Run the 4 again**, after you fixed the cause.
 - **Continue: the best of those that came back.** Until you press it, there is no ★.
-- **Leave azimuth 180 out from now on**, when all the failures are at one value.
+- **Leave azimuth 180 out from now on**, on *Run*, when all the failures are at one value.
 
 A failed run never replaces an earlier result.
 
@@ -840,7 +840,7 @@ A failed run never replaces an earlier result.
 *Results* opens by itself when a round ends. Read it from the top:
 
 1. **What was asked**: "Smallest miss in the worst wind, with payload 100, at most 30 · all 84 tried". A click shows the values and limits.
-2. **The answer**: ★ and its values, or, when the lowest is risky, both: "Lowest miss: 13, but sensitive. Solid: 14.11".
+2. **The answer**: ★ and its values, or, when the lowest is risky, both: "Lowest miss: 13, but on a single value. Solid: 14.11". Another result with a limit stands beside it: "flight_time 15.39 of at most 25".
 3. **The picture**: each dot is a combination, green is within the limit. Along a line only one input changes; choose which in *along*.
 4. **At the side**: the good places, and one card for each question below. *All 84* opens the whole list.
 
@@ -854,6 +854,8 @@ The app looks at the combinations one step away.
 - **Sensitive**: some do not.
 - **On a single value**: none does. It is good only exactly there.
 - **Not known if solid**: some were not run.
+
+To compare all of them: *All 84 ▸ Every column*, and in *Columns ▾* tick *Neighbours within the limits*. A click on its heading sorts by it.
 
 **Look closer around ★** plans a small round between the values you ran. The inputs with a range are ticked; tick a list such as `1, 1.4, 1.8` only if values between are possible.
 
@@ -875,15 +877,17 @@ In *Columns and goal*, the row's *⋯ ▸ A value you would rather take…*. Not
 
 ### How do I show it to my boss?
 
-*Results ▸ Export ▾ ▸ Page for the boss*: what you chose and why, why it can be trusted, what would change it, what next, and one picture. Add your name and a conclusion. *Save ▾* makes HTML, PDF or Word.
+Choose first; until then the page says *No recommendation yet*. Then *Results ▸ Export ▾ ▸ Page for the boss*: what you chose and why, why it can be trusted, what would change it, what next, and one picture. When your choice is not solid, *What is known of it* stands in place of *Why it can be trusted*.
+
+Write *Your name* and *My conclusion*. The conclusion is kept with the study and is in *The whole report* too. *With how it was done* adds the question and the first ten. *Save ▾* makes HTML, PDF or Word of the same page. If the answer or your choice changes later, Results says that the saved page is from before.
 
 The same menu exports the best, the best 10 or all that meet the limits, and *Copy the command of ★*.
 
 ### How do I see what happens inside a run?
 
-**Run it again with a recording**. The first time it asks what makes your program record. Paste it as in your line: `../model/config.xml:record 1`. Or give words to add, such as `-record`. Say where the file is written if it is not in the run's own folder.
+Once you chose, the main button is **Run it again with a recording**. The first time it asks what makes your program record. Paste it as in your line: `../model/config.xml:record 1`. Or give words to add, such as `-record`. Say where the file is written if it is not in the run's own folder.
 
-For several, tick them in *All 84* and press *Run 2 with a recording*. The list says whether the result came out *as before*. *Open* shows the recording, with *Back to the study* above it. Nothing here counts as a round.
+For several, or before you chose, tick them in *All 84* and press *Run 2 with a recording*. The list says whether the result came out *as before*. *Open* shows the recording, with *Back to the study* above it. Nothing here counts as a round.
 
 ### How do I add last year's table?
 
@@ -898,11 +902,15 @@ Before you press, it says how many combinations are new and how far the shared o
 
 *I have results ▸ Open files or a folder…*: tick several, or take a folder. Each table gets a tick and its own best. *Details ▾* says how they go together: compared, as one table, or side by side on key columns. A folder with one file for each run becomes one table.
 
+When each combination ran in one wind only, there is no one best for all. Results then says the best at each wind, and how many of each table meet the limit there.
+
 What each column is, is guessed. *Not right? Fix it* leads to the columns. Tables have no *Run* until you press *File ▾ ▸ Run more from the app…*.
 
 ### How do I go on tomorrow?
 
-*Save ▾ ▸ The study* writes it all to one file. New rounds and your choice go into it by themselves; a dot beside its name says that something else changed since. The next time, the app's first page offers *Go on with* it, and Sweeps' start screen lists the *Studies opened lately*. To start another study with the same columns, goal and command: *Save ▾ ▸ A template*, then *From a template ▾*. *Save ▾ ▸ From a template…* takes parts of one into the study you have open.
+*Save ▾ ▸ The study* writes it all to one file. New rounds and your choice go into it by themselves; a dot beside its name says that something else changed since. The next time, the app's first page offers *Go on with* it, and Sweeps' start screen lists the studies opened lately. To start another study with the same columns, goal and command: *Save ▾ ▸ A template*, then *From a template ▾*. *Save ▾ ▸ From a template…* takes parts of one into the study you have open.
+
+Saving asks before it replaces a file: *Replace*, or type another name. A study with rounds that you replace is kept beside the new one, as `name (before)`.
 
 Opening an example or another study does not lose yours: *Back to my study* stays in sight, also after the app was closed.
 
@@ -919,17 +927,20 @@ changed. How to connect it: [AI agents](agents.md). By hand: [Command line](comm
 
 ![One line per run: a filter on energy, then on the roll error](images/41_sweeps_all_runs.png)
 
-**Which rounds count.** With two rounds or tables, each has a pill with a tick. Untick one and everything follows. *Only this* is in its *⋯*. From 7 rounds there is a field instead: `1-5, 9, 10`, or `not 3`. *Details ▾* has the numbers of each round, its log and *Re-run failed*.
+**Which rounds count.** With two rounds or tables, each has a pill with a tick. Untick one and everything follows. *Only this* is in its *⋯*. From 7 rounds there is a field instead: `1-5, 9, 10`, or `not 3`. *Details ▾* has the numbers of each round, *Read the results now*, its log and *Re-run failed*.
+What a round that is not counted ran is not sent again by itself: *Run* says how many runs that is, and lists them last, unticked, with *Count it* beside them.
 
 **Changing things in the middle.** Columns, values, limits and the goal can change at any time; earlier rounds are kept and judged again ([what happens to them](launcher.md#changing-the-goal-or-the-columns-in-the-middle-of-a-study)).
 
 **Two goals or more** get a weight each and become one score; the picture shows one against the other.
 
+**Design choices** (PID or LQR, each with values of its own): *Columns and goal ▸ More ▸ Design choices*. *Results ▸ More ▸ The design choices, compared* then shows each choice at its own best, and what the others cost. When not every combination ran in every wind, it compares them wind by wind.
+
 **A table with holes.** An empty column is kept and marked. Empty rows are skipped and counted. When a line has more values than the header the file is refused, with the line's number: nothing is shifted silently.
 
 **A table of recordings** has the steps *Data*, *Measures and limits* and *Results* ([a folder of recordings](#folder)).
 
-**A decision with several uncertain things.** *Results ▸ More ▸ Decide, in full* studies every combination of the assumed values as a case, and offers the best result, a compromise and the safest, with what each limit would need. It also compares the options of one input, each at its own best. *Save the report…* makes a page that
+**A decision with several uncertain things.** *Results ▸ More ▸ Decide, in full* studies every combination of the assumed values as a case, and offers the best result, a compromise and the safest, with what each limit would need. Once you chose, it says *Decided* and your choice. When each combination ran in one wind only it shows the best at each wind and recommends none. It also compares the options of one input, each at its own best. *Save the report…* makes a page that
 answers offline and can be presented as slides; *Put in the report* brings it into the Report as text you edit. In CI: `signalviewer-cli sweep-across results.csv --question study.svsweep --out across.html`.
 
 ![The decision page: the offers, the decision needed and what it would take](images/60_decision_page.png)

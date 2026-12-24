@@ -43,7 +43,7 @@ When each run draws random values (noise, gusts, sensor errors), one run says li
 
 *Columns and goal ▸ More ▸ Monte Carlo* turns it on:
 
-- **Samples per set** and **the seeds** (empty: 1 to the number of samples). Every combination gets the same seeds, so two of them are compared on the same draws and a small difference shows with
+- **Samples per combination** and **Seeds** (empty: 1 to the number of samples). Every combination gets the same seeds, so two of them are compared on the same draws and a small difference shows with
   few samples.
 - **Who runs the samples:** *One run per seed* - the command gets `{{seed}}` - or *My program runs them* - it gets `{{mc_count}}` and writes one row per sample.
 - **More samples for the leaders:** while the best and the runner-up cannot be told apart, only the leading ones get more seeds, up to the number you give. For *One run per seed*.

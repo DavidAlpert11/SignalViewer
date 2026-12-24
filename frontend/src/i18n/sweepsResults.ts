@@ -26,8 +26,8 @@ export const en = {
   // the picture
   rvBackToPicture: "Back to the picture", rvAxisJudged: "{c}, {judge}", rvLimitLine: "limit", rvLost: "did not come back", rvAlong: "{c} (along a line only {c} changes)", rvStSolid: "solid: {hold} of {all} beside it meet the limits", rvStSingle: "on a single value: 0 of {all} meet the limits", rvStEdge: "sensitive: {hold} of {run} beside it meet the limits", rvStUnknown: "{run} of {all} beside it were run, {hold} meet the limits",
   rvEach: "Each dot is a combination.", rvDense: "Darker: more combinations. A lone one is a dot.",
-  rvTitlePlain: "{goal} by {c}", rvTitleTwoNote: "The line joins those that nothing beats.", 
-  rvTitleAssume: "{goal} when {c} turns out otherwise", rvTitlePrefer: "{goal} when only {c} changes", 
+  rvScoreTip: "1: the best on every goal; the list is in this order", rvTitlePlain: "{goal} by {c}", rvTitleTwoNote: "The line joins those that nothing beats.", 
+  rvTitleAssume: "{goal} when {c} turns out otherwise", 
   rvChosenFor: "{c} (judged with {v})",
   // the list of places
   rvPlaceSolid1: "1 solid place", rvPlaceSolid: "{n} solid places", rvPlaceSingle1: "1 on a single value", rvPlaceSingle: "{n} on a single value", rvPlaceEdge1: "1 sensitive", rvPlaceEdge: "{n} sensitive",
@@ -38,7 +38,7 @@ export const en = {
   // the lines
   rvIf: "If {c} is {v}, not {now}?", rvIfPlain: "If {c} is {v}?", rvIfOk: "Does {c} matter?", rvIfMore1: "One more assumption: {list}", rvIfMore: "{n} more assumptions: {list}",
   rvGives: "{n} gives {v}", rvGivesOver: "{n} gives {v}, over the limit", rvGivesNothing: "{n} was not run there", rvNothingBeside: ", but nothing beside it meets the limits",
-  rvKeep: "Keep {c} at {v}?", rvKeepNone: "Nothing meets the limits then.", rvKeepUnrun: "It was not run.", rvKeepCosts: "{v}: costs {price} more", rvKeepSaves: "{v}: costs nothing", rvKeepIs: "★ has it already",
+  rvKeep: "Keep {c} at {v}?", rvKeepTable: "The best of {v}?", rvKeepNone: "Nothing meets the limits then.", rvKeepUnrun: "It was not run.", rvKeepCosts: "{v}: costs {price} more", rvKeepSaves: "{v}: costs nothing", rvKeepIs: "★ has it already",
   rvStillSolid: ", still solid", rvNotSolid: ", but not solid",
   rvWhatIf: "What if…?", rvWhatIfTip: "One column at another value: what the best gives then", rvWhatColumn: "Column", rvWhatValue: "is", rvWhatClose: "Close the question",
   // the ticked
@@ -70,7 +70,7 @@ export const en = {
   dvShowAll: "Show all", dvHideTools: "Hide the plot's tools", dvHideGroups: "Hide the groups",
   // the page for the boss
   bpLeftOutAt: "{c} was not taken into account; ✓ was measured at {c} {v}.",
-  bpBy: "[your name]", bpChose: "We choose {set}", bpNotYet: "No recommendation yet", bpNotYetWhy: "Nothing was chosen. The best so far: {set}.", bpNotYetNone: "Nothing meets the limits yet.",
+  bpBy: "[your name]", bpChose: "We choose {set}", bpNotYet: "No recommendation yet", bpNotYetWhy: "Nothing was chosen. The best so far: {set}.", bpMineBest: "The best of what was run: {set}.", bpNextGoal: "Set the goal: what is best.", bpNotYetNone: "Nothing meets the limits yet.",
   bpAllowed: "Allowed: {list}.", bpWorstOf: "at the worst {col} of {among}", bpOver: "over {list}", bpWith: "with {list}", bpTrust: "Why it can be trusted", bpKnown: "What is known of it", bpChange: "What would change it", bpNext: "What next",
   bpBack: "All {n} runs came back.", bpBackSome: "{n} of {of} runs came back.", bpNothingChanges: "Nothing that was tried changes it.", bpUntested: "No assumption was tried at another value.", bpIf: "If {c} is {v}, {goal} is {then}: over the limit.", bpThen: "Then {set} meets the limits ({v})", bpName: "Your name",
   bpNextRecord: "One run with a recording, to show what happens in it.", bpNextRecorded: "A recording of it is there to watch.", bpNextCloser: "A round around {mark}: {n} runs.", bpNextChoose: "Choose one, with the reason.", bpNextNone: "Nothing more is planned.",
@@ -91,6 +91,8 @@ export const en = {
   dvMeet: "{k} of {of} combinations meet the limits", dvMeet1: "{k} of {of} combinations meet the limit",
   rvTickTip: "Tick: to choose it, to run it again or to export it", rhTenAt: "The best {n} (all at {h} {v})", rhPageOld: "The page saved at {time} is from before: {what}. Save it again.", rhPageChanged: "the answer or the choice changed since", rhPageRecorded: "a recording was added since",
   rvTickIt: "Tick it", rvUntickIt: "Untick it", rvExportThem: "Export them…", rvTicked1: "1 ticked", rvTriedMore: ", and {n} beside them", rvChosenMark: "chosen", rvChooseIt: "Choose this", rvChooseTicked: "ticked", rvAlongWhich: "along", rvAlongTip: "The input the picture goes along",
+  rvBestEachOf: "The best at each {h}, {list} together", rvNoOneBest: "no one best for all",
+  rvTickedWhere: "Ticked ({n}): it waits in the list of all the combinations, to run again or to export.", rvTickedShow: "Show the list",
   rvWho_chosen: "Chosen", rvWho_best: "The best", rvWhoSoFar: "The best so far", rvWho_solid: "The solid one", rvWho_third: "The third", rvWho_second: "The second", rvAssumedAt: "assumed", rvByTable: "Each table at each {h}", rvByTableBest: "best {v}", rvByTableOf: "{k} of {n} ({p} %)", rvByTableAll: "{n} combinations",
   bpMind: "Worth knowing", bpHowAsk: "With how it was done", bpNoChange: "Nothing that was tried changes the decision.",
   // a table of recordings says recordings (RECORDING_WORDS)

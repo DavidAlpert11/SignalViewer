@@ -5,7 +5,7 @@ vi.mock("../api", () => ({ call: () => new Promise(() => { /* never */ }) }));
 
 const { emptyQuestion, emptyView } = await import("./model");
 const { useSweeps, onTable, savedOf } = await import("./state");
-const { heldOf, judgeText, leftOutText, missedText, partOf } = await import("./coverage");
+const { heldOf, inAllText, judgeText, leftOutText, missedText, partOf } = await import("./coverage");
 const { withIteration } = await import("./journal");
 const { translate } = await import("../i18n");
 const { swEn } = await import("./i18n");
@@ -36,6 +36,11 @@ describe("a ready table where no set ran in every scenario (C4)", () => {
     s.question.conditions = [{ column: "fuel", op: "<=", value: 1, mode: "all" }];
     expect(heldOf(s)).toBe(43);
     expect(missedText(t as never, s)).toBe("720 of 720 Kp + Ki were not measured at every wind. 43 of 720 meet the limits where they were measured.");
+  });
+  it("a limit is said to hold where each was measured, not in every scenario", () => {
+    expect(inAllText(t as never, study({ answer: answer(3, { missed }) as never }))).toBe("where it was measured");
+    expect(inAllText(t as never, study({ answer: answer(3) as never }))).toBe("in every combination");
+    expect(inAllText(t as never, study({ answer: answer(1) as never }))).toBe("");
   });
   it("a study run from the app stays strict", () => {
     const s = study({ studyTable: "T1", answer: answer(3, { missed }) as never });

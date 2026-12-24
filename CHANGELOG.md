@@ -82,6 +82,19 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **One headline says what state the answer is in,** the same on the page, its picture, the page for the boss, the report and the command line: runs missing, a wind nobody has yet, one wind each, may be luck, chosen. No ★ until the best is final.
 - **Neighbours within the limit** is a column of the ranking, to sort by (*Every column*). It replaces *neighbours hold (%)* and *tolerance (steps)*, which could disagree.
 - **Behind *More*, Design choices and *Decide, in full* say what the headline says:** each combination where it was measured, and no recommendation of their own.
+- **A column set to *not used* is said everywhere:** the whole decision, the design choices and the report say it was not taken into account and at what each was measured, and speak of no worst case over it.
+- **With *Only this* on a table, the picture draws only its rows,** as the headline counts.
+- **Your own conclusion heads the page for the boss and the report** also when no combination was chosen: nothing beside it says that there is none. The limits are always on the page, and which rounds or tables are not counted.
+- **The decision across a column says *not known* where combinations were not run in every case,** and offers no compromise over what nobody measured. A number (2, 3) is the same combination as in Results, values have the same digits, and *Compromise* is one choice on the whole page.
+- ***What if…?* tells no price between two winds** when wind is not used: it says where each was measured. A table can be asked as an input is: the best of that one.
+- **Choices are set beside each other only where they were measured alike.** *Decide* by a table or by any input, the design choices, the trade-off and the report give the best at each wind when no combination ran at all of them,
+  never one best of a calm wind over a strong one; the front of two goals is drawn for each wind. With several goals, all of them rank the choices by all the goals together, as the headline does.
+- **With no limit set, nothing "meets the limits".** *Decide*, the design choices and the report leave those counts out. A column with too many values to compare is said in your language, with what to do.
+- **Titles say what the picture shows:** "fuel by Kp", not "when only Kp changes", and a table is called *table* and by its name on every screen. Several tables together are named by their names. The journal names roles in your language, and a list ranked by several goals shows the score it is ranked by.
+- **A report whose conclusion you wrote no longer ends by asking for one.** Run says a round is written and not sent, instead of *nothing is left to run*.
+- **A round that was only written (`study-next`) is called that,** not *still running*, and the best keeps its star.
+- **Design choices count what meets the limits as Results do,** name only the inputs a choice has, and the picture goes along one of them.
+- **Leaving a value out stays when you go to another study and back.** Two limits on one output are said once, the tighter; the report says which column is an assumption.
 
 **Sweeps: tables, rounds and tomorrow**
 
@@ -117,11 +130,20 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Sweeps: a column keeps its file, values and limits when what it is changes.** Changing an input from *must hold in all* to an assumption dropped the file its value is written in, and the command sent the bare name.
 - **Sweeps: after choosing, Results speak of the chosen combination by its own numbers**, what would change the decision included; "holds" means the same on every screen: where it was measured. One small table shows who holds at which value of an assumption, or how each ready table does at each scenario; tables with different numbers of combinations are said. ★ is always the best and ✓ the chosen one, on every screen and on the page for the boss, which prints as one page. `study-loop` says why a round was refused before it began (it crashed).
 - **Sweeps: *Look closer around ★* runs only around the best** (when every typed value beside it had run, it went on to others in silence): each input half way to what was run beside it, also at values you did not type; untick an input that cannot take them. After going on without runs that failed, the best says how many runs it stands on; a run whose file is awaited is not shown as "no results"; *Try one* says when it ran. *Near the best* says which combinations it goes around, and goes on around a value you agreed to in *Look closer*.
+- **The first preview of a report with a map comes sooner** where the detailed offline map covers it (the ballistics lecture's map tiles take a bit over half the computing they took); the map is the same, pixel for pixel.
+
 **Sweeps: the runs**
 
 - Results are read from the folder your command really writes to, also when it adds to `{{results_dir}}`; the app says that the round is in it already.
 - Every run that was sent is in the table, the failed ones with their reason. A result with slightly different inputs (90 as 90.3) is counted under its run's number; when most rows do not match, none is counted and an example is shown. Files of an earlier round are not read as the new one's.
 - Two studies of one program no longer mix. A study copied with its program runs its own copy, and one made from a template finds its program.
+- Undo while Results is open no longer breaks the screen: the picture stays the one of the answer it was made from until the new answer is there.
+- With two goals or more there is one best at each scenario value: the side card, *Each {column} by itself* and the headline after pressing a value give the same combination, with the value of each goal. The trade-off chart marks it ★; the balanced choice is a diamond with its name.
+- *The goals, compared* and *All together* no longer name one best where each combination was measured at one scenario value: they give the best of each.
+- The journal lists the rounds that ran. A chart in the order of the runs speaks of a line only where it draws one, and *Broken conditions* draws 18 of 45 as 18 of 45.
+- An open combination no longer covers *Choose one*, *Export* and *More*, and Esc closes it. *Tick it* says where the ticked ones wait.
+- *The systems together* has one ★, says limits, smallest and largest as every other screen, and a study of one table opens on its own Results.
+- Charts, tables and comparisons name columns and tables as the Data screen does, in Hebrew too. With several goals saved, *The trade-off between the goals* stays under *More*.
 - An input with no values, or with words, is said; it was sent as 0. Values typed as a list no longer leave round 1 with nothing to run.
 - *Near the best* stays in the range you typed, goes to finer steps between its values, and never fills in a typed list. No round has the same run twice.
 - A round in which every run fails no longer breaks the study, and new columns are sent after it. A round is not sent while the study has an error.

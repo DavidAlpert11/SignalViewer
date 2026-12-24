@@ -65,6 +65,13 @@ def _value(a: Dict, name: str, i: int):
     return v.item() if hasattr(v, "item") else v
 
 
+def _shown(a: Dict, name: str, i: int):
+    """... as a person reads it: a table by its own name, as everywhere (design_A)."""
+    from svcore.sweep.boss_page import stem
+    v = _value(a, name, i)
+    return stem(v) if name == sweep.SOURCE and isinstance(v, str) else v
+
+
 def rows_of(a: Dict, req: Dict) -> List[int]:
     """The sets of the report's table: those of the table on screen, in its order (`rows`, S04),
     else every set, best first."""
@@ -85,7 +92,7 @@ def table(a: Dict, columns: List[str], labels: Dict[str, str], top: Optional[int
     # a set that lacks a scenario, or a result, does not fail: nobody knows
     known = a["data"]["#judged"] == 1 if "#judged" in a["data"] else np.ones(len(a["data"]["#holds"]), bool)
     # R48-C5: each column formatted as one (the same decimals down a column); the CSV keeps every digit
-    text = {c: (["✓" if a["data"][c][i] == 1 else "✗" if known[i] else "–" for i in idx] if c == "#holds" else fmt_column([_value(a, c, i) for i in idx]))
+    text = {c: (["✓" if a["data"][c][i] == 1 else "✗" if known[i] else "–" for i in idx] if c == "#holds" else fmt_column([_shown(a, c, i) for i in idx]))
             for c in cols}
     head = {c: labels.get(c, c) for c in cols}
     if merge:
@@ -105,7 +112,7 @@ def cell(a: Dict, name: str, i: int, among: Optional[List[int]] = None) -> str:
     """One value as the table writes it: formatted with its column (`among`: the rows of that table, else all sets)."""
     from app.reportparts_base import fmt_column
     rows = among if among is not None and i in among else list(range(len(a["data"][name])))
-    return fmt_column([_value(a, name, j) for j in rows])[rows.index(i)]
+    return fmt_column([_shown(a, name, j) for j in rows])[rows.index(i)]
 
 
 # ----------------------------------------------------------------------------- figures
@@ -274,10 +281,10 @@ def fig_contour(a: Dict, spec: Dict, labels: Dict[str, str], params: List[str]):
         ex, ey = np.linspace(e["x0"], e["x1"], e["nx"]), np.linspace(e["y0"], e["y1"], e["ny"])
         ax.contour(ex, ey, E, levels=[0.5], colors=INK, linewidths=1.2, linestyles="--")
         ax.plot([], [], color=INK, ls="--", lw=1.2, label=_bidi(labels.get("#contourEdge", "conditions' boundary")))
-    rank = np.asarray(d.get("#rank", []), dtype=float)
-    if len(rank) and np.isfinite(rank).any():                          # the best set, when it is in the slice
-        b = int(np.nanargmin(rank))
-        if keep[b]:
+    from svcore.sweep.analysis import star_set
+    if len(rank := np.asarray(d.get("#rank", []), dtype=float)) and np.isfinite(rank).any():      # the best set, when it is in the slice
+        b = star_set(a)
+        if b is not None and keep[b]:
             ax.plot([float(d[x][b])], [float(d[y][b])], marker="*", ms=14, color="#f2a93b", mec=INK, mew=0.8, ls="",
                     label=_bidi(labels.get("#contourBest", "best")))
     if ax.get_legend_handles_labels()[0]:

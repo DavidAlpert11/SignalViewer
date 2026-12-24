@@ -530,7 +530,6 @@ function Broken({ study, group }: { study: Study; group?: string }) {
   if (!list.length) return <p className="empty-note">{t("swBrokenNone")}</p>;
   let shown = 0;
   for (let r = 0; r < n; r++) shown += kept[r];
-  const max = Math.max(1, ...list.map((x) => x.k));
   const keepFailing = (x: (typeof list)[number]) => {
     if (!x.margin) return;
     const [lo] = extentOf(x.margin);
@@ -541,7 +540,7 @@ function Broken({ study, group }: { study: Study; group?: string }) {
       {list.map((x) => (
         <button key={x.i} role="listitem" className="sw-broken-row" onClick={() => keepFailing(x)} title={t("swBrokenKeep")}>
           <span className="sw-broken-label mono">{x.label}</span>
-          <span className="sw-broken-bar"><i style={{ width: `${(x.k / max) * 100}%` }} /></span>
+          <span className="sw-broken-bar"><i style={{ width: `${shown ? (x.k / shown) * 100 : 0}%` }} /></span>
           <span className="sw-broken-n">{t("swBrokenN", { k: x.k.toLocaleString(), n: shown.toLocaleString() })}</span>
         </button>
       ))}
@@ -574,7 +573,7 @@ function LinesPane({ study, group }: { study: Study; group?: string }) {
 }
 
 /** A column against the sets' order (their order in the table: the order they were run in), with
- *  the best so far when the column is the goal. */
+ *  the lowest (or highest) so far when the column is the goal - and the words of the line only where there is one. */
 function History({ study, column, group }: { study: Study; column: string; group?: string }) {
   const t = useT();
   const { cols, n, kept } = useRows(study, group);
@@ -615,7 +614,7 @@ function History({ study, column, group }: { study: Study; column: string; group
       <line x1={HL} y1={HT} x2={HL} y2={HH - HB} className="sw-ax-line" />
       {pts.map(([k, v], q) => <circle key={q} cx={X(k)} cy={Y(v)} r={2.5} fill={FAILS} />)}
       {bestPts.length > 0 && <polyline points={bestPts.join(" ")} fill="none" stroke={HOLDS} strokeWidth={2} className="sw-history-best" />}
-      <text x={(HL + HW - HR) / 2} y={HH - 4} textAnchor="middle" className="sw-ax">{t("swHistoryX", { c: colLabel(t, study, column) })}</text>
+      <text x={(HL + HW - HR) / 2} y={HH - 4} textAnchor="middle" className="sw-ax">{t(!bestPts.length ? "swHistoryPlain" : dir === "max" ? "swHistoryMax" : "swHistoryMin", { c: colLabel(t, study, column) })}</text>
     </svg>
   );
 }
