@@ -66,7 +66,10 @@ def test_the_setting_turns_it_off(pg):
     pg.locator(".dialog.settings button[role=radio]", has_text="Don't ask").click()
     pg.keyboard.press("Escape")
     pg.wait_for_function("window.__sv.state().askBeforeClose === false")
-    assert pg.evaluate("window.__svCloseRequest()") is True
+    # the window asks whether a round runs first (U2), then closes by itself - with no question about unsaved work
+    with pg.expect_request("**/api/window/close"):
+        assert pg.evaluate("window.__svCloseRequest()") is False
+    assert pg.locator(".dialog").count() == 0
     assert _close_and_catch(pg) == []
 
 
