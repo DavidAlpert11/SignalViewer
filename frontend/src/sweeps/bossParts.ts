@@ -141,7 +141,7 @@ const cell = (v: string): string => v.replace(/\|/g, "\\|").replace(/\n/g, " ");
 const mdGrid = (g: Grid): string => [g.head, g.head.map(() => "---"), ...g.rows].map((r) => `| ${r.map(cell).join(" | ")} |`).join("\n");
 /** The same as the report's text, for PDF and Word; `png`: the picture. */
 export function bossMarkdown(p: BossParts, png: string, how: string): string {
-  return [`# ${p.title}`, p.by, p.lead, p.mine, p.number ? `**${p.number.text}** ${p.number.what}${p.number.allowed ? `, ${p.number.allowed}` : ""}` : "", p.each ? mdGrid(p.each) : "",
+  return [`# ${p.title}`, p.by, p.lead, p.mine, p.number ? `**${p.number.text}** ${p.number.what}${p.number.allowed ? ` ${p.number.allowed}` : ""}` : "", p.each ? mdGrid(p.each) : "",
     // the sections side by side, as on the page: one table of one row, so that it stays one page
     p.sections.length ? mdGrid({ head: p.sections.map((s) => s.title), rows: [p.sections.map((s) => s.text.join(" "))] }) : "",
     p.small ? `**${p.small.title}**` : "", p.small ? mdGrid({ head: [p.small.corner, ...p.small.head.map((h) => [h.text, h.note && `(${h.note})`].filter(Boolean).join(" "))], rows: p.small.rows.map((r) => [[r.mark, r.name].filter(Boolean).join(" "), ...r.cells.map((q) => [q.ok === false ? `**${q.text}**` : q.text, q.note].filter(Boolean).join(" · "))]) }) : "", png ? `![${p.caption}](${png})` : "", png ? p.caption : "", ...(p.how ? [`## ${how}`, p.question, ...p.how.text, p.how.first ? `### ${p.how.first.title}` : "", p.how.first ? mdGrid(p.how.first) : ""] : [])].filter(Boolean).join("\n\n");

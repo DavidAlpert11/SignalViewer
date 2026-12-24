@@ -330,7 +330,7 @@ export default function ParallelPlot(p: ParallelPlotProps) {
     const width = dens ? 1.2 : keptCount > 3000 ? 1 : 1.4;
     return [...bandPasses(ctx, xs, "kept", seriesColour, 0.9),
       ...buckets.map(([colour, rows]) => ({ n: rows.length, begin: () => { ctx.strokeStyle = colour; ctx.globalAlpha = alpha; ctx.lineWidth = width;
-          ctx.setLineDash(dashed(colour, rows.length) ? [6, 4] : []); },
+          ctx.setLineDash(dashed(colour, rows.length) ? [9, 4] : []); },
         draw: (dashed(colour, rows.length) ? dashRows : strokeRows)(ctx, xs, rows) }))];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [width, height, ys, buckets, keptCount, z.k, z.x, z.y, lineDpr, dens]);

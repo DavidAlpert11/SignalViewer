@@ -142,6 +142,7 @@ export const en = {
   rvAroundThis: "{n} combinations around {set}",
   rvAroundOne: "1 combination around ★",
   rvByAround: "around ★, finer steps",
+  rvByAroundThis: "around the one you chose, in finer steps",
   rvAroundInputs: "Look closer around ★ {values}:",
   rvAroundInputsOf: "Look closer around {values}:",
   rvAroundNew: "not among the values you typed: {values}",

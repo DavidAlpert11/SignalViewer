@@ -26,9 +26,11 @@ export function StrategySelect({ typed, onMany, around }: { typed?: { on: boolea
   const t = useT();
   const on: Strategy = useStudyPanel((x) => x.study?.next?.strategy) ?? "near";
   const star = useStudyPanel((x) => isAround(x.study)) && !!around;
+  // around one combination that is not the best (*Look closer around ✓*): said so, and ★ is a choice beside it
+  const whose = useStudyPanel((x) => isAround(x.study) && x.study!.next!.around!.of !== "best");
   const choose = (v: string) => editStudy((was) => {
-    const x = aroundBest(was, v === "around");
-    const next = { ...(v === "typed" || v === "around" ? x : setNext(x, { strategy: v as Strategy })).next };
+    const x = aroundBest(was, v === "around" || v === "star");
+    const next = { ...(v === "typed" || v === "around" || v === "star" ? x : setNext(x, { strategy: v as Strategy })).next };
     delete next.not_typed;
     const last = x.history?.at(-1), values = Object.fromEntries(Object.entries(x.search?.params ?? {}).map(([n, p]) => [n, p.text ?? ""]));
     // chosen after values were typed: the choice holds (values typed after it win again). Known here too when the table
@@ -40,7 +42,7 @@ export function StrategySelect({ typed, onMany, around }: { typed?: { on: boolea
     <select className="lp-strategy" value={typed?.on ? "typed" : star ? "around" : on} aria-label={t("lpChosenBy")} title={typed?.on ? undefined : t(`lpByHint_${on}`)} onChange={(e) => { if (e.target.value === "many") onMany?.(); else choose(e.target.value); }}>
       {typed && <option value="typed">{t("rxTyped")}</option>}
       {CHOICES.map((c) => <option key={c} value={c}>{t(`lpBy_${c}`)}</option>)}
-      {around && <option value="around">{t("rvByAround")}</option>}
+      {around && (whose ? <><option value="around">{t("rvByAroundThis")}</option><option value="star">{t("rvByAround")}</option></> : <option value="around">{t("rvByAround")}</option>)}
       {onMany && on === "pool" && !typed?.on && <option value="many">{t("rvHowMany")}</option>}
     </select>
   );

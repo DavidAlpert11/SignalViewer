@@ -144,6 +144,7 @@ export const he: typeof en = {
   rvAroundThis: "{n} צירופים סביב {set}",
   rvAroundOne: "צירוף אחד סביב ★",
   rvByAround: "סביב ★, בצעדים עדינים",
+  rvByAroundThis: "סביב הצירוף שנבחר, בצעדים עדינים",
   rvAroundInputs: "להתמקד סביב ★ {values}:",
   rvAroundInputsOf: "להתמקד סביב {values}:",
   rvAroundNew: "לא מהערכים שהקלדת: {values}",

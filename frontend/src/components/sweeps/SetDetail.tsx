@@ -59,7 +59,7 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
       <div className="side-head">
         <h2>{t("swSetDetail")}</h2>
         <span className={holds ? "sw-badge ok" : "sw-badge bad"}>{holds ? t("swHolds") : t("swFails")}</span>
-        {d && study.question.goal && !study.recordings && <button className="btn primary sm sw-choose-this" data-act="choose-this" onClick={() => { goFlow("results"); setScreen(study.tableId, { choosing: true, want: d.params as Record<string, string | number> }); }}>{t("rvChooseIt")}</button>}
+        {d && study.question.goal && !study.recordings && <button className="btn primary sm sw-choose-this" data-act="choose-this" onClick={() => { goFlow("results"); setView({ pinned: null }); setScreen(study.tableId, { choosing: true, want: d.params as Record<string, string | number> }); }}>{t("rvChooseIt")}</button>}
         <button className="iconbtn" aria-label={t("swCloseDetail")} onClick={() => setView({ pinned: null })}>×</button>
       </div>
       {err && <p className="sw-error">{err}</p>}
