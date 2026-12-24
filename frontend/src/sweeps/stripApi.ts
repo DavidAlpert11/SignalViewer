@@ -87,7 +87,7 @@ export const stripApi = {
     call<{ not_counted: number[]; tables_not_counted: string[] }>("/api/sweeps/study/count", { study, ...what }),
   readRounds: (text: string, rounds: { round: number; runs: number }[]) => call<ReadRounds>("/api/sweeps/read-rounds", { text, rounds }),
   /** the plot's *Show*: evaluate's drawing of what is not counted too; `#counted` per run, `#set` -1: not in the answer */
-  shown: (id: string, question: WireQuestion, show: Show, draw: Record<string, unknown>) =>
+  shown: (id: string, question: WireQuestion, show: Show | "counted", draw: Record<string, unknown>) =>
     call<{ runs: ShownRuns; rows: number; counted: number }>("/api/sweep/shown", { id, question, show, ...draw }),
   best: (ask: BestAsk) => call<BestTable>("/api/sweep/best", ask),
   bestExport: (ask: BestAsk, path: string) => call<{ path: string; rows: number; problem: string }>("/api/sweep/best/export", { ...ask, path }),

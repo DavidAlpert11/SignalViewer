@@ -34,6 +34,9 @@ export const noScenario = (s: Study): boolean => (s.answer ? s.answer.counts.com
 /** Each set is one run: its value is its value, not judged over anything. */
 export const oneRun = (s: Study): boolean => !!s.answer && s.answer.counts.rows <= s.answer.counts.sets;
 
+/** What "all" of a limit means here: in every scenario, where each was measured, or nothing to say. */
+export const inAllText = (t: TFn, s: Study): string => (noScenario(s) ? "" : t(whereMeasured(s) ? "swInMeasured" : "swInAll"));
+
 /** By what the goal judges a set, in words - "" when there is nothing to judge over. */
 export function judgeText(t: TFn, s: Study, j: Judge | undefined): string {
   if (oneRun(s)) return "";

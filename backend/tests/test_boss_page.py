@@ -229,6 +229,63 @@ def test_my_conclusion_is_one_text_of_the_study(made, tmp_path, capsys):
         assert "Fly it at 60." in (tmp_path / "x.html").read_text(encoding="utf-8"), more
 
 
+def by_wind():
+    """Ready tables whose combinations were each measured at one wind: no best over all."""
+    d = pd.DataFrame([[f"design_{t}.csv", 1 + i / 4, (0, 5)[i % 2], 10 - i + k, i] for k, t in enumerate("AB") for i in range(6)], columns=["_source", "Kp", "wind", "fuel", "over"])
+    q = {"roles": {"_source": "param", "Kp": "param", "wind": "hold", "fuel": "output", "over": "output"}, "goal": {"column": "fuel", "direction": "min"},
+         "conditions": [{"column": "over", "op": "<=", "value": 4}]}
+    return d, q
+
+
+@pytest.mark.parametrize("wind", ["hold", "ignore"])
+@pytest.mark.parametrize("lang", ["en", "he"])
+def test_my_own_words_with_nothing_chosen_are_the_conclusion(wind, lang):
+    """Yael: "recommended design_B" was typed, and stood under the big "no recommendation yet", with "choose one" as the next step - on the
+    page and in the report. And the limits were left out where nothing was chosen."""
+    from app.report_words import WORDS
+    d, q = by_wind()
+    q["roles"]["wind"] = wind
+    p = prepare(d, q)
+    a, W, mine = answer(p, q), WORDS[lang], "Take design_B at wind 5."
+    c = conclusion(p, a, q)
+    g, bare = boss_page.page(p, a, q, c, W, lang, title="t", mine=mine), boss_page.page(p, a, q, c, W, lang, title="t")
+    for text in (g.html(), g.markdown()):
+        assert W["bpNotYet"] not in text and W["bpNextChoose"] not in text and text.index(W["tpBossMine"]) < text.index(mine) < text.index("fuel")
+    assert not g.decided and 'class="not"' not in g.html()
+    assert bare.title == W["bpNotYet"] and W["bpNextChoose"] in bare.html()
+    for x in (g, bare):
+        assert re.sub("[\u2066-\u2069]", "", x.html()).count("over " + W["rvAtMost"].format(v=4)) == 1
+    from app.routes.sweep import _register
+    from test_report_sweep_part import _expand
+    said = _expand({"table": {"id": _register(d, "", "t", 0)["id"], "question": q, "title": "t", "mine": mine, "ready": True}}, lang=lang)[0]
+    assert W["bpNotYet"] not in said and W["bpNotYetWhy"].split(".")[0] not in said and said.index(mine) < said.index("fuel"), said[:500]
+
+
+def test_what_is_not_counted_is_said(tmp_path):
+    """A round unticked: "all 60 runs came back", and not a word of the round left out, whose results were better."""
+    from app.report_words import WORDS
+    rows = [[k, f"r{k}{i}", i, 10.0 * k + i] for k in (1, 2) for i in range(3)]
+    d = pd.DataFrame(rows, columns=["round", "run_id", "gain", "miss"])
+    d.to_csv(tmp_path / "t.csv", index=False)
+    body = {"id": web.post("/api/sweep/open", json={"path": str(tmp_path / "t.csv")}).json()["id"],
+            "question": {"roles": {"gain": "param", "miss": "output", "round": "id", "run_id": "id"}, "goal": {"column": "miss", "direction": "min"}, "conditions": [], "study": {"not_counted": [1]}}}
+    for lang in ("en", "he"):
+        said = re.sub("[\u2066-\u2069]", "", web.post("/api/sweep/boss", json={**body, "lang": lang}).json()["html"])
+        assert WORDS[lang]["tpOut"].format(list=1) in said
+    d, q = by_wind()
+    p = prepare(d, q := {**q, "sources_not_counted": ["design_A.csv"]})
+    a = answer(p, q)
+    assert "Not counted: design_A." in re.sub("[\u2066-\u2069]", "", boss_page.page(p, a, q, conclusion(p, a, q), WORDS["en"], title="t").html())
+
+
+def test_the_next_step_is_the_one_results_offers():
+    """Results says "Set the goal", and the page said "Choose one, with the reason"; none within the limits: there is none to choose."""
+    d, q = by_wind()
+    say = lambda q: boss_page.page(p := prepare(d, q), a := answer(p, q), q, conclusion(p, a, q), boss_file.words("en"), title="t").html()          # noqa: E731
+    assert "Set the goal" in say({**q, "goal": None}) and "Choose one" not in say({**q, "goal": None})
+    assert "Choose one" not in say({**q, "conditions": [{"column": "over", "op": "<=", "value": -1}]})
+
+
 def test_a_column_of_the_apps_own_is_never_an_input_left_out(made):
     """Truth 4: with a failed run `state` varies, and the page said "state was not taken into account; ✓ was measured at state done"."""
     from svcore.sweep import describe

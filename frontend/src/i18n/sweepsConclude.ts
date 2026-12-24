@@ -43,6 +43,7 @@ export const en = {
   cc_prefer_thin: "With {column} = {value} no solid one was found. The best that meets {lim} is {set}: {goal} is {then}.",
   cc_prefer_best: "With {column} = {value} the best is {set}: {goal} is {then}.",
   cc_prefer_cost: "It costs {price} of {goal}.",
+  cc_prefer_apart: "It was measured at {at}, the best at {was}: no price can be told between them.",
   cc_prefer_free: "It costs nothing in {goal}.",
   cc_prefer_none: "None of the {n} combinations with {column} = {value} meets {lim}.",
   cc_prefer_unrun: "No combination with {column} = {value} was run.",

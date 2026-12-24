@@ -109,7 +109,8 @@ export function prune(tree: OptionNode | null | undefined, has: (c: string) => b
 
 /** The server's answer for the tree (svcore/sweep/options.py answer_tree). */
 export interface OptionSet { params: Record<string, string | number | null>; goal: number | null; holds: boolean;
-  conditions: { ok: boolean; worst: number | null; margin: number | null; norm: number | null }[]; binding: number | null; branch?: string }
+  conditions: { ok: boolean; worst: number | null; margin: number | null; norm: number | null }[]; binding: number | null; branch?: string;
+  /** what is not taken into account, and where this one was measured by it */ left?: { column: string; at: (string | number)[] }[] }
 export interface OptionTreeNode {
   path: { column: string; value: string }[]; label: string; column: string; value: string; own: string[];
   runs: number; sets: number; holding: number; best: OptionSet | null; closest: OptionSet | null;
@@ -119,7 +120,7 @@ export interface OptionTreeNode {
   top?: OptionSet[]; option?: string; children?: OptionTreeNode[]; bestChild?: string | null;
 }
 export interface OptionTreeAnswer {
-  /** no best over all of them: each was measured in some scenarios only */ where?: boolean;
+  /** the inputs that are "not used" */ unused?: string[]; /** no best over all of them: each was measured in some scenarios only */ where?: boolean;
   kind: "tree"; option: string; children: OptionTreeNode[]; goal: { column: string; direction: "max" | "min" };
   conditions: string[]; best: OptionSet | null; bestChild: string | null; bestLeaf: string | null; leaves: number; runs: number;
 }

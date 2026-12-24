@@ -94,13 +94,16 @@ def study_count(req: CountReq):
 
 
 class ShownReq(QuestionReq):
-    show: Any = "all"                    # all | {"round": 2} | {"table": "design_A"}
+    show: Any = "all"                    # all | counted (the rows of the answer, no other) | {"round": 2} | {"table": "design_A"}
 
 
 def looked_at(tid: str, question: Dict[str, Any], show: Any) -> Any:
     """(the answer, strip.shown: the rows looked at, per row its set in the answer, whether it is counted)."""
+    if show == "counted":
+        p, a = _answer(tid, question)
+        return a, (p, p.set_id, np.ones(len(p.df), bool))
     if show != "all" and not (isinstance(show, dict) and (isinstance(show.get("round"), int) or show.get("table"))):
-        fail(400, 'show: "all", {"round": 2} or {"table": "design_A"}.')
+        fail(400, 'show: "all", "counted", {"round": 2} or {"table": "design_A"}.')
     p, a = _answer(tid, question)
     t = _get(tid)
     kept = t.get("shown")

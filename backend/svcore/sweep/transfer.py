@@ -459,7 +459,23 @@ def _whole(table: pd.DataFrame, q: Dict, progress: Optional[Any] = None) -> Dict
                       "runs": int(len(V.p.df))}],
         "chosen": [], "top": 1, "every": None,
         "grid": _grid([V], q, [], V.params, maximize),
+        "leftAt": _left_each(V),
     }
+
+
+def _left_each(V: "_Value") -> Optional[Dict[str, Any]]:
+    """What each set of the grid was measured at, by the columns not used: {columns, of: [a text for each column] per set}; None: nothing
+    varies there, or every set was measured at the same - then it tells none of them apart."""
+    from svcore.sweep.shape import unused_in
+    names = unused_in(V.p)
+    raw = V.p.trail.raw if V.p.trail is not None else V.p.df
+    of = [[""] * len(names) for _ in range(V.p.n_sets)]
+    for j, c in enumerate(names):
+        d = pd.DataFrame({"s": V.p.set_id, "v": raw[c].loc[V.p.row_id].to_numpy()}).dropna().drop_duplicates()
+        for i, g in d.groupby("s")["v"]:
+            v = sorted(g.tolist(), key=lambda x: (isinstance(x, str), x))
+            of[int(i)][j] = ", ".join(_fmt_v(x) for x in v[:3]) + (" …" if len(v) > 3 else "")
+    return {"columns": names, "of": of} if len({tuple(x) for x in of}) > 1 else None
 
 
 def closest_index(V: "_Value") -> Optional[int]:
@@ -556,6 +572,7 @@ def for_page(r: Dict, cap: int = PAGE_RUNS) -> Dict:
             ys, w = _levels(g)
             return {"goal": ys, "w": w, "n": len(g)}
         out["options"] = [{**o, "bestRuns": best_runs(o.get("bestRuns"))} for o in r["options"]]
+    out.pop("leftAt", None)
     out.pop("grid", None)                                # TR14: the decision page's, never the tab's
     return out
 
@@ -616,7 +633,10 @@ def _transfer_spec(table: pd.DataFrame, q: Dict, spec: Dict, progress: Optional[
                     order=order or None, whole=bool(spec.get("whole")))
     r = {**r, "verdict": _verdict(table, q)}
     mine = q.get("chosen")
-    return {**r, "decided": dict(mine["set"])} if isinstance(mine, dict) and isinstance(mine.get("set"), dict) else r
+    if not isinstance(mine, dict) or not isinstance(mine.get("set"), dict):
+        return r
+    src = (r["verdict"] or {}).get("source")                # (of several tables: the one it was chosen from, never the same values in another)
+    return {**r, "decided": {**({src: mine["table"]} if src and mine.get("table") else {}), **mine["set"]}}
 
 
 def _verdict(table: pd.DataFrame, q: Dict) -> Optional[Dict[str, Any]]:
@@ -638,8 +658,11 @@ def _verdict(table: pd.DataFrame, q: Dict) -> Optional[Dict[str, Any]]:
     final = head["state"] not in (*NOT_FINAL, "by_scenario")
     src = source_of(p.df) or source_of(table) or ""
     each = missed(p, q, a["data"]["#holds"] == 1, src) if head["state"] == "by_scenario" else None
-    return {"head": head, "final": final, "star": best["values"] if head["state"] in ("ok", "luck") and best else None, "judged": int(a["counts"]["judged"]), "source": src,
-            "each": (each or {}).get("each")}
+    def whole(i: int) -> Dict[str, Any]:                      # (with the table it is from: two may have the same values)
+        return {x: _py(a["data"][x][i]) for x in p.params}
+    return {"head": head, "final": final, "star": whole(best["set"]) if head["state"] in ("ok", "luck") and best else None,
+            "places": [{"n": x["n"], "values": whole(x["set"])} for x in c["places"] if not x["star"]], "judged": int(a["counts"]["judged"]), "source": src,
+            "each": (each or {}).get("each"), "left": c["left"]}
 
 
 def _every(per: List[_Value], column: str, params: List[str], assume: Sequence[str] = ()) -> Optional[Dict[str, Any]]:

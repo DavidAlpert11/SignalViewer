@@ -55,6 +55,7 @@ export const he: typeof en = {
   cc_prefer_thin: "עם {column} = {value} לא נמצא צירוף יציב. הטוב ביותר בתוך {lim} הוא {set}: {goal} הוא {then}.",
   cc_prefer_best: "עם {column} = {value} הטוב ביותר הוא {set}: {goal} הוא {then}.",
   cc_prefer_cost: "זה עולה {price} ב-{goal}.",
+  cc_prefer_apart: "הוא נמדד ב-{at}, והטוב ביותר ב-{was}: אי אפשר לומר מה המחיר ביניהם.",
   cc_prefer_free: "זה לא עולה כלום ב-{goal}.",
   cc_prefer_none: "אף אחד מ-{n} הצירופים עם {column} = {value} לא בתוך {lim}.",
   cc_prefer_unrun: "לא הורץ אף צירוף עם {column} = {value}.",

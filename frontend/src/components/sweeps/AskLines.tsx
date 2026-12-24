@@ -5,6 +5,8 @@ import { useT, type TFn } from "../../i18n";
 import { fileOf, chosenApart, markOf, placeOf, said, setSaid, val, whatIf, type Conclusion, type WhatIf } from "../../sweeps/conclusion";
 import type { ConclusionAssumption, ConclusionPreferred } from "../../sweeps/model";
 import { notifyError } from "../../sweeps/notify";
+import { SOURCE } from "../../sweeps/readyTables";
+import { stem } from "../../sweeps/stripText";
 import { recordingsOf } from "../../sweeps/record";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import type { Study } from "../../sweeps/state";
@@ -30,11 +32,14 @@ const assumeTitle = (t: TFn, a: ConclusionAssumption): string => {
 };
 /** Does the value that hurts take one that is shown over a limit? */
 const breaks = (a: ConclusionAssumption): boolean => { const at = a.values.find((x) => x.value === a.hurts); return a.damage[0] > 0 || at?.chosen?.holds === false || !!at?.places.some((p) => p.run && p.holds === false); };
+/** "Keep gain at 1?"; of several tables: "The best of design_A?" */
+const keepTitle = (t: TFn, p: ConclusionPreferred): string => (p.column === SOURCE ? t("rvKeepTable", { v: `\u2068${stem(String(p.value))}\u2069` }) : t("rvKeep", { c: p.column, v: val(p.value) }));
 /** "15.6: costs 4 more, still solid." */
 function preferText(t: TFn, study: Study, c: Conclusion, p: ConclusionPreferred): string {
   if (p.goal === null || !p.values) return t(p.said.code === "prefer_unrun" ? "rvKeepUnrun" : p.holds === false ? "rvKeepNone" : "rvKeepUnrun");
   const how = p.stands === "solid" ? t("rvStillSolid") : p.stands === "single" || p.stands === "edge" ? t("rvNotSolid") : "";
   const mine = chosenApart(c), was = mine && p.set === mine.set ? "✓ " : "";
+  if (p.apart) return `${was}${val(p.goal)}. ${setSaid(p.values)}. ${said(t, p.cost_said)}`;          // (no price between two winds)
   return was + (p.said.code === "prefer_is" ? t("rvKeepIs") : t((p.price ?? 0) > 1e-12 ? "rvKeepCosts" : "rvKeepSaves", { v: val(p.goal), price: val(p.price ?? 0) }) + how) + "." + (p.said.code === "prefer_is" ? "" : ` ${setSaid(p.values)}`) + (p.place ? assumeWords(t, study, p.place).map((x) => ` · ${x}`).join("") : "");
 }
 
@@ -52,9 +57,9 @@ export default function AskLines({ study, c, asked, setAsked }: { study: Study; 
     {c && worst && card(`assume:${worst.column}`, assumeTitle(t, worst), assumeText(t, c, worst) + (hurts.length ? ` ${t(hurts.length === 1 ? "rvIfMore1" : "rvIfMore", { n: hurts.length, list: hurts.map((x) => x.column).join(", ") })}` : ""), breaks(worst))}
     {/* the others: a line each only while the worst one is open ("2 more" are inside it, T2.10) */}
     {c && line.startsWith("assume:") && hurts.map((a) => card(`assume:${a.column}`, assumeTitle(t, a), assumeText(t, c, a), breaks(a)))}
-    {c?.preferred.map((p) => card(`prefer:${p.column}`, t("rvKeep", { c: p.column, v: val(p.value) }), preferText(t, study, c, p)))}
+    {c?.preferred.map((p) => card(`prefer:${p.column}`, keepTitle(t, p), preferText(t, study, c, p)))}
     {recs > 0 && <button className={`ask${panel === "recordings" ? " on" : ""}`} data-line="recordings" onClick={() => setScreen(study.tableId, { panel: panel === "recordings" ? "picture" : "recordings" })}><b>{t(recs === 1 ? "rdOne" : "rdMany", { n: recs })}<i className="caret-mark to-side" aria-hidden="true" /></b></button>}
-    {c && c.places.length > 0 && <WhatIfLine study={study} c={c} asked={asked} setAsked={setAsked} card={(w) => card("asked", w.kind === "assumption" ? assumeTitle(t, w) : t("rvKeep", { c: w.column, v: val(w.value) }), w.kind === "assumption" ? assumeText(t, c, w) : preferText(t, study, c, w), w.kind === "assumption" && w.damage[0] > 0)} />}
+    {c && c.places.length > 0 && <WhatIfLine study={study} c={c} asked={asked} setAsked={setAsked} card={(w) => card("asked", w.kind === "assumption" ? assumeTitle(t, w) : keepTitle(t, w), w.kind === "assumption" ? assumeText(t, c, w) : preferText(t, study, c, w), w.kind === "assumption" && w.damage[0] > 0)} />}
   </>;
 }
 
@@ -83,10 +88,10 @@ function WhatIfLine({ study, c, asked, setAsked, card }: { study: Study; c: Conc
   return (
     <div className="fr-card ask-form">
       <div className="fr-bar"><b>{t("rvWhatIf")}</b>
-        <select aria-label={t("rvWhatColumn")} value={name} onChange={(e) => { setCol(e.target.value); setAsked(null); }}>{names.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+        <select aria-label={t("rvWhatColumn")} value={name} onChange={(e) => { setCol(e.target.value); setAsked(null); }}>{names.map((x) => <option key={x} value={x}>{x === SOURCE ? t("tpDtTable") : x}</option>)}</select>
         <span>{t("rvWhatValue")}</span>
         <select aria-label={`${name} ${t("rvWhatValue")}`} value={asked && asked.column === name ? String(valuesOf(name).findIndex((v) => v === (asked.kind === "assumption" ? asked.values[0]?.value : asked.value))) : ""} onChange={(e) => { if (e.target.value) ask(name, Number(e.target.value)); }}>
-          <option value="">…</option>{valuesOf(name).map((v, i) => <option key={String(v)} value={i}>{val(v)}</option>)}</select>
+          <option value="">…</option>{valuesOf(name).map((v, i) => <option key={String(v)} value={i}>{name === SOURCE ? stem(String(v)) : val(v)}</option>)}</select>
         <span className="fr-gap" /><button className="iconbtn sm" aria-label={t("rvWhatClose")} title={t("rvWhatClose")} onClick={() => { setOpen(false); setAsked(null); setScreen(study.tableId, { line: "" }); }}>×</button></div>
       {asked && card(asked)}
     </div>

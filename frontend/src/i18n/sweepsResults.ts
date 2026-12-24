@@ -38,7 +38,7 @@ export const en = {
   // the lines
   rvIf: "If {c} is {v}, not {now}?", rvIfPlain: "If {c} is {v}?", rvIfOk: "Does {c} matter?", rvIfMore1: "One more assumption: {list}", rvIfMore: "{n} more assumptions: {list}",
   rvGives: "{n} gives {v}", rvGivesOver: "{n} gives {v}, over the limit", rvGivesNothing: "{n} was not run there", rvNothingBeside: ", but nothing beside it meets the limits",
-  rvKeep: "Keep {c} at {v}?", rvKeepNone: "Nothing meets the limits then.", rvKeepUnrun: "It was not run.", rvKeepCosts: "{v}: costs {price} more", rvKeepSaves: "{v}: costs nothing", rvKeepIs: "★ has it already",
+  rvKeep: "Keep {c} at {v}?", rvKeepTable: "The best of {v}?", rvKeepNone: "Nothing meets the limits then.", rvKeepUnrun: "It was not run.", rvKeepCosts: "{v}: costs {price} more", rvKeepSaves: "{v}: costs nothing", rvKeepIs: "★ has it already",
   rvStillSolid: ", still solid", rvNotSolid: ", but not solid",
   rvWhatIf: "What if…?", rvWhatIfTip: "One column at another value: what the best gives then", rvWhatColumn: "Column", rvWhatValue: "is", rvWhatClose: "Close the question",
   // the ticked

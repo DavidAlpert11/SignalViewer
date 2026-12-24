@@ -29,7 +29,7 @@ export const he: typeof en = {
   rvEveryColumn: "כל העמודות",
   rvIf: "ואם {c} יהיה {v} ולא {now}?", rvIfPlain: "ואם {c} יהיה {v}?", rvIfOk: "האם {c} משנה?", rvIfMore1: "עוד הנחה אחת: {list}", rvIfMore: "עוד {n} הנחות: {list}",
   rvGives: "{n} נותן {v}", rvGivesOver: "{n} נותן {v}, מעל הגבול", rvGivesNothing: "{n} לא הורץ שם", rvNothingBeside: ", אבל שום דבר לידו לא בתוך הגבולות",
-  rvKeep: "להשאיר {c} על {v}?", rvKeepNone: "אז שום צירוף לא בתוך הגבולות.", rvKeepUnrun: "זה לא הורץ.", rvKeepCosts: "{v}: עולה עוד {price}", rvKeepSaves: "{v}: לא עולה כלום", rvKeepIs: "ב-★ זה כבר כך",
+  rvKeep: "להשאיר {c} על {v}?", rvKeepTable: "הטוב ביותר של {v}?", rvKeepNone: "אז שום צירוף לא בתוך הגבולות.", rvKeepUnrun: "זה לא הורץ.", rvKeepCosts: "{v}: עולה עוד {price}", rvKeepSaves: "{v}: לא עולה כלום", rvKeepIs: "ב-★ זה כבר כך",
   rvStillSolid: ", ועדיין יציב", rvNotSolid: ", אבל לא יציב",
   rvWhatIf: "מה אם…?", rvWhatIfTip: "עמודה אחת בערך אחר: מה הטוב ביותר נותן אז", rvWhatColumn: "עמודה", rvWhatValue: "יהיה", rvWhatClose: "לסגור את השאלה",
   rvTicked: "{n} מסומנים", rvRunRecorded: "להריץ {n} עם הקלטה", rvRunThem: "להריץ אותם", rvExportRuns: "ייצוא הריצות", rvUntick: "להסיר סימון",

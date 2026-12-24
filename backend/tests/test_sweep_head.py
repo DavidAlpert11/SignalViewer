@@ -16,7 +16,8 @@ from svcore import study as S
 from svcore import sweep
 from svcore.sweep import headline as heads
 from svcore.sweep.conclude import worded
-from svcore.sweep.conclusion import conclusion, decide, lines_of
+from svcore.sweep.evaluate import answer, prepare
+from svcore.sweep.conclusion import conclusion, decide, lines_of, what_if
 from svcore.sweep.from_study import conclusion_of_study
 
 LIMIT = [{"column": "miss", "op": "<=", "value": 30}]
@@ -759,3 +760,156 @@ def test_the_studys_card_gets_the_same_head(tmp_path):
         s = az_study(tmp_path / name, r, winds=False, limits=("miss <= 30",))
         got = client.post("/api/sweeps/study/head", json={"study_path": s.path}).json()["head"]
         assert got["state"] == ("ok" if name == "final" else "missing") and got["text"] == conclusion_of_study(S.load(s.path))["head"]["text"]
+
+
+# ------------------------------------------------------------------ an assumption set to "not used"
+BARE = lambda x: re.sub("[\u2066-\u2069]", "", x).replace("\u00a0", " ")                              # noqa: E731
+SCENARIOS = {"en": r"scenario|every state|all states", "he": r"תרחיש|המצבים|מצב "}
+
+
+def unused(g):
+    """Tables as people bring them (gains, a wind each was measured at, miss, over), wind "not used"; a combination in one run, or in
+    a few. (the table, the question)."""
+    many, tables = g.random() < .3, g.choice((1, 2, 3))
+    d = []
+    for f in range(tables):
+        for i in range(g.randint(6, 14)):
+            for w in g.sample((0, 5, 10), g.randint(1, 3) if many else 1):
+                d.append([f"design_{'ABC'[f]}.csv", round(1 + i * .25, 2), g.choice((.1, .2, .3)), w, g.randint(20, 300) / 7, g.randint(1, 20)])
+    df = pd.DataFrame(d, columns=["_source", "Kp", "Ki", "wind", "miss", "over"])
+    df = df.drop_duplicates(["_source", "Kp", "Ki", "wind"]).reset_index(drop=True)
+    cond = [{"column": "over", "op": "<=", "value": g.choice((0, 8, 14, 19))}] if g.random() < .8 else []
+    if tables == 1:
+        df = df.drop(columns="_source")
+    keys = [c for c in ("_source", "Kp", "Ki") if c in df]
+    q = {"roles": {**{c: "param" for c in keys}, "wind": "ignore", "miss": "output", "over": "output"}, "goal": {"column": "miss", "direction": g.choice(("min", "max"))}, "conditions": cond}
+    if tables > 1:
+        q["options"] = {"column": "_source", "values": {x: {"params": []} for x in dict.fromkeys(df._source)}}
+    if g.random() < .4:
+        x = df.iloc[g.randrange(len(df))]
+        q["chosen"] = {"set": {c: float(x[c]) for c in keys if c != "_source"}, "why": "quiet", **({"table": x["_source"]} if tables > 1 else {})}
+    return df, q
+
+
+def keys_of(q):
+    return [c for c, r in q["roles"].items() if r == "param"]
+
+
+def winds_n(df, s, q):
+    """How many runs this combination has, within the limits or not."""
+    m = np.ones(len(df), bool)
+    for c in keys_of(q):
+        m &= (df[c] == s[c].iloc[0]).to_numpy()
+    return int(m.sum())
+
+
+def winds_of(df, values):
+    m = np.ones(len(df), bool)
+    for c, v in values.items():
+        m &= (df[c] == v).to_numpy()
+    return sorted(int(x) for x in set(df.wind[m]))
+
+
+def test_no_screen_speaks_of_a_scenario_that_is_not_used():
+    """Yael: wind "not used", and the whole-screen decision said "the worst case over the scenarios" and "in every scenario (no scenario
+    columns)"; the design choices called one the best with no word that the others were measured in another wind."""
+    from app import sweep_decision
+    from svcore.sweep.options import answer_tree
+    from svcore.sweep.transfer import transfer_spec
+    g = random.Random(5)
+    seen = set()
+    for n in range(60):
+        df, q = unused(g)
+        p = prepare(df, q)
+        c = conclusion(p, answer(p, q), q)
+        r = transfer_spec(df, q, {"whole": True})
+        best, one = c["best"], not df.duplicated([x for x in q["roles"] if q["roles"][x] == "param"]).any()
+        mine = (c["chosen"] or {}).get("now")
+        about = mine["set"] if mine and mine["is"] != 1 else best["set"] if best else None
+        data = answer(p, q)["data"]
+        where = None if about is None else winds_of(df, {k: data[k][about] for k in p.params})
+        for lang in ("en", "he"):
+            said_ = BARE(sweep_decision.part(r, lang, figures=False))
+            s = sweep_decision.spec(r, lang)
+            words = [v for k, v in s["words"].items() if k not in (*sweep_decision.UNSEEN, "t2Hard", "hardTitle")]      # (the last two: of several cases)
+            for text in (said_, *map(BARE, words), *(BARE(x) for y in s["left"] for x in y.values())):
+                assert not re.search(SCENARIOS[lang], text), (n, lang, text)
+                assert not one or not re.search(r"\bworst\b(?! goal)|הגרוע(?! ביותר)", text), (n, lang, text)
+            told = " ".join(y["now"] for y in s["left"])
+            for text in (said_, BARE(told)):
+                assert ("wind was not taken into account" if lang == "en" else "wind לא נלקח בחשבון") in text, (n, text)
+                if where:
+                    assert f"wind {', '.join(map(str, where))}." in text, (n, where, text)
+            assert s["chosen"] == (mine["set"] if mine else None), n                   # (the grid has the sets in the answer's order)
+            at = s["leftAt"]
+            each = [winds_of(df, dict(zip(p.params, x))) for x in r["grid"]["sets"]]
+            assert at is None and len({tuple(x) for x in each}) == 1 or at["columns"] == ["wind"] and [x[0] for x in at["of"]] == [", ".join(map(str, x)) for x in each], n
+        if best:                                              # What if: a price between two winds is no price, and a table is asked as an input is
+            x = df.iloc[g.randrange(len(df))]
+            for col in [c for c in ("Kp", "_source") if c in df]:
+                w = what_if(p, answer(p, q), q, col, x[col])
+                of = df[(df[col] == x[col]) & ((df.over <= q["conditions"][0]["value"]) if q["conditions"] else True)]
+                ok = [s for _, s in of.groupby([k for k in keys_of(q)]) if len(s) == winds_n(df, s, q)]
+                assert (w["goal"] is None) == (not ok), (n, col, w["said"])
+                if w["goal"] is None:
+                    continue
+                worst = [s.miss.max() if q["goal"]["direction"] == "min" else s.miss.min() for s in ok]
+                assert w["goal"] == pytest.approx(min(worst) if q["goal"]["direction"] == "min" else max(worst)) or w["stands"] == "solid", (n, col)
+                mine_, best_ = (winds_of(df, {k: data[k][i] for k in p.params}) for i in (w["set"], best["set"]))
+                assert (w["apart"] is not None) == (mine_ != best_) and "_source" not in w["said"]["text"], (n, w)
+                assert not w["apart"] or "costs" not in w["cost_said"]["text"] and f"measured at wind {', '.join(map(str, mine_))}, the best at wind {', '.join(map(str, best_))}" in w["cost_said"]["text"]
+                seen.add("apart" if w["apart"] else "alike")
+        if "options" in q:
+            t = answer_tree(df, q)
+            for x in t["children"]:
+                b = x["best"]
+                if b:
+                    assert [(y["column"], y["at"]) for y in b["left"]] == [("wind", winds_of(df, {"_source": x["value"], **b["params"]}))], n
+            seen.add("options")
+        seen |= {"one" if one else "many", "mine" if mine else "star" if best else "none"}
+    assert seen == {"apart", "alike", "options", "one", "many", "mine", "star", "none"}, seen
+
+
+def test_no_offer_over_cases_a_combination_was_not_run_in():
+    """The second checker: across wind, "no setting meets the limits in every case", though none was run at more than one wind (not known,
+    not "none"); a "Compromise" beside it; and Decide's #2 was another combination than Results' 2."""
+    from app import sweep_decision
+    from svcore.sweep.boss_picture import number
+    from svcore.sweep.decision import decide
+    from svcore.sweep.transfer import transfer_spec
+    g = random.Random(11)
+    seen = set()
+    for n in range(60):
+        winds, most = (0, 5, 10)[:g.randint(2, 3)], g.choice((1, 2, 3))
+        d = [[a, b, w, g.randint(20, 300) / 7, g.randint(1, 20)] for a in range(4) for b in range(3) for w in g.sample(winds, min(len(winds), g.randint(1, most) if n % 4 else 3))]
+        df = pd.DataFrame(d, columns=["a", "b", "wind", "miss", "over"])
+        lim = g.choice((6, 12, 19))
+        q = {"roles": {"a": "param", "b": "param", "wind": "hold", "miss": "output", "over": "output"}, "goal": {"column": "miss", "direction": "min"}, "conditions": [{"column": "over", "op": "<=", "value": lim}]}
+        r = transfer_spec(df, q, {"columns": ["wind"]})
+        x, e = decide(r), sweep_decision.spec(r, "en")
+        scope = [r["grid"]["cases"][w]["value"] for w in x.D]
+        ran = {s: dict(zip(y.wind, y.over <= lim)) for s, y in df.groupby(["a", "b"])}
+        every = [s for s, y in ran.items() if all(w in y for w in scope)]
+        maybe = [s for s, y in ran.items() if s not in every and all(y.get(w, True) for w in scope)]
+        good = [s for s in every if all(ran[s][w] for w in scope)]
+        assert (x.everywhere, x.open, x.safest is not None) == (len(every), len(maybe), bool(good) and bool(scope)), n
+        said_ = BARE(sweep_decision.part(r, "en", figures=False))
+        if len(scope) > 1:
+            if not every:
+                assert "Compromise" not in said_ and "loosen the limits" not in said_ and x.compromise is None and x.trade is None, said_
+                seen.add("apart")
+            elif not good and maybe:
+                assert e["head"]["each"] or f"run in every case ({len(every)}) none meets the limits there; not run in all of them: {len(maybe)} more" in said_, said_
+                seen.add("open")
+            elif not good:
+                assert e["head"]["each"] or "no combination meets the limits in every case" in said_, said_
+                seen.add("none")
+            else:
+                seen.add("good")
+        for y in re.findall(r"✓ ([\d.]+) \(", said_):
+            assert y in {number(v) for v in df.miss}, (n, y)
+        # one number, one combination: the page has Results' numbers
+        c = conclusion(prepare(df, q), answer(prepare(df, q), q), q)
+        whole = transfer_spec(df, q, {"whole": True})
+        assert [(whole["grid"]["sets"][i], k) for i, k in sweep_decision.spec(whole, "en")["head"]["places"]] == [([y["values"]["a"], y["values"]["b"]], y["n"]) for y in c["places"] if not y["star"]], n
+    assert seen == {"apart", "open", "none", "good"}, seen

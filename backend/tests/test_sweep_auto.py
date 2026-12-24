@@ -103,7 +103,7 @@ def test_the_part_answers_first(tmp_path):
     md = _expand("# R\n\n## The tuning\n\n⟦0⟧", items)
     assert "### What moves each result" in md and "## What moves" not in md.replace("### What moves", "")
     md = _expand("# R\n\n⟦0⟧", [{"kind": "part", "part": "sweep", "arg": "auto", "opts": [], "sweep": {"file": str(path)}}], "he")
-    assert "*מתוך gains.csv.*" in md and "## מה מזיז כל תוצאה" in md and "הצירוף הטוב ביותר לפי המקרה הגרוע שלו בכל התרחישים: **kp 0.3" in md
+    assert "*מתוך gains.csv.*" in md and "## מה מזיז כל תוצאה" in md and "הצירוף הטוב ביותר לפי המקרה הגרוע שלו בכל המצבים: **kp 0.3" in md
 
 
 def test_a_success_column_says_0_is_the_failure(tmp_path):

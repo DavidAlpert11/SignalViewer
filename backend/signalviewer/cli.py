@@ -1434,7 +1434,7 @@ def cmd_sweep(a) -> int:
         d, n = ans["data"], ans["counts"]
         by_table = _sweep_by_table(df, p, ans)
         from svcore.sweep.missed import missed
-        from svcore.sweep.shape import left_out
+        from svcore.sweep.shape import left_of
         # C4: a ready table where not every set ran in every scenario (a study's own table is judged strictly)
         part = None if a.roles_study else missed(p, q, d["#holds"] == 1, df.attrs.get("source") or sweep.SOURCE)
         if part and by_table and part.get("by_table"):
@@ -1448,7 +1448,7 @@ def cmd_sweep(a) -> int:
             from svcore.sweep import boss_page
             file = boss_page.stem(os.path.basename(paths[0])) if len(paths) == 1 else " + ".join(boss_page.stem(os.path.basename(x)) for x in paths)
             boss_file.write(boss_page.page(p, ans, q, told, boss_file.words(a.lang), a.lang, whose[0], whose[1], title=boss_page.called(whose[0], file, p, q)), os.path.abspath(a.page))
-        left = left_out(df, q["roles"], {c["name"]: c["role"] for c in sweep.describe(df)}, p, d)
+        left = left_of(p, d)
         groups = _sweep_groups(a, d, list(p.params), list(p.outputs)) if a.group else None
     except Exception as e:
         print(f"error: {e}", file=sys.stderr)
@@ -1523,6 +1523,7 @@ def _print_tree(nodes: list, depth: int) -> None:
         price = x.get("price")
         print("  " * depth + f"- {x['label']}: {x.get('holding', 0)} of {x.get('sets', 0)} combinations meet the limits"
               + (f", best goal {b['goal']:.4g}" if b.get("goal") is not None else ", none meets the limits")
+              + "".join(f", measured at {y['column']} {', '.join(map(str, y['at']))}" for y in b.get("left") or [] if y["at"])
               + (f" (+{price:.3g} vs the best sibling)" if isinstance(price, (int, float)) and price else ""))
         if x.get("children"):
             _print_tree(x["children"], depth + 1)

@@ -353,7 +353,7 @@ def test_the_trade_off_between_the_plan_and_the_rest():
     assert k["x"] == pytest.approx(0.0325, abs=5e-4) and k["y"] == pytest.approx(0.015, abs=5e-4) and k["fails"] == 0
     assert len(t["points"]) == 9 and all(p["x"] is None or p["fails"] or p["set"] in t["front"] for p in t["points"])
     md = sweep_decision.part(r, "en", figures=False)
-    assert "The #4 setting for payload_kg = 1 (**kp 1.2 · kd 0.15 · filter_hz 40**) gives up **3.3%** there and loses at most **1.5%**" in md
+    assert "The #4 combination for payload_kg = 1 (**kp 1.2 · kd 0.15 · filter_hz 40**) gives up **3.3%** there and loses at most **1.5%**" in md
     assert decide(r, {"plan": 2}).trade["plan"] != t["plan"]                   # another plan, another trade
     one = transfer(df, q, "payload_kg", values=[1, 2])
     assert decide(one, {"offCases": [2]}).trade is None                         # one case: nothing to trade
@@ -398,7 +398,7 @@ def test_measured_in_one_scenario_only_the_page_says_what_the_study_says():
     assert h["star"] is None and not h["final"] and re.sub("[\u2066-\u2069]", "", h["title"]).replace("\u00a0", " ") == "Lowest fuel that meets the limit: 3 at wind 0, 6 at 5"
     assert [(re.sub("[\u2066-\u2069]", "", x["at"]).replace("\u00a0", " "), x["goal"], x["holding"], x["sets"]) for x in h["each"]] == [("wind 0", 3.0, 3, 3), ("wind 5", 6.0, 2, 3)]
     assert "(design_B)" in h["each"][0]["set"] and "_source" not in json.dumps(s["grid"]) and ".csv" not in json.dumps(h)
-    for lang, no in (("en", ("ecommended", "every scenario", "worst case", "_source", ".csv")), ("he", ("מומלץ", "בכל תרחיש", "המקרה הגרוע", "סט", "_source", ".csv"))):
+    for lang, no in (("en", ("ecommended", "every scenario", "worst case", "_source", ".csv")), ("he", ("מומלץ", "בכל תרחיש", "בכל מצב", "המקרה הגרוע", "סט", "_source", ".csv"))):
         text = sweep_decision.part(r, lang)
         assert not [x for x in no if x in text], (lang, text)
 

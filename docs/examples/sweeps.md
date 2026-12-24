@@ -24,7 +24,7 @@ times too high) for *Data health*; `drone_tuning_refine.csv` is a finer second s
 
 **a tuning and its working assumptions** - `mission_assumptions.csv` / `.svsweep`: 1,296 runs; the tuning is
 chosen for a planned mission (2 kg, 6 m/s, 20 °C) but none of the three is certain. It opens on **Decide / Across** (the guide: *Show them in Data* - 24 lines, none green - then *Put it in the report*): 26 of
-27 combinations, most likely first. The answer: **no setting meets the limits in all of them** (0 of 24), so the page offers a
+27 combinations, most likely first. The answer: **no combination meets the limits in all of them** (0 of 24), so the page offers a
 recommendation with its risk (a limit broken in 19 of 25 other cases), a compromise, and the decision needed with three
 ways out - accept a risk, loosen a limit by the least that is enough, or accept that nothing meets the limits. The first
 look at the same question, one column only (the payload), is `payload_transfer.csv`; its HTML pages are in the

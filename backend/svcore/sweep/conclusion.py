@@ -448,17 +448,24 @@ def _assumption(r: _Read, every: Prepared, assumes: Dict[str, Any], shown: List[
     return out
 
 
+def _at_of(left: List[Dict[str, Any]]) -> str:
+    return "; ".join(f"{x['column']} {', '.join(exact(v) for v in x['at'])}" for x in left if x["at"])
+
+
 def _preferred(r: _Read, best: int, c: str, v: Any, pic: Optional[int] = None) -> Dict[str, Any]:
     """The best solid set that has this value, and what it costs beside the best."""
-    base: Dict[str, Any] = {"column": c, "value": _py(v), "values": None, "goal": None, "holds": None, "stands": None, "price": None, "pct": None, "line": None, "cost_said": None, "place": None}
-    if c not in r.inputs:
+    base: Dict[str, Any] = {"column": c, "value": _py(v), "values": None, "goal": None, "holds": None, "stands": None, "price": None, "pct": None, "line": None, "cost_said": None, "place": None, "apart": None}
+    if c not in r.inputs and c != r.source:               # (of several tables: the best of one of them)
         return {**base, "said": said("prefer_not_input", column=c)}
+    from svcore.sweep.boss_page import stem
+    from svcore.sweep.shape import left_at, unused_in
+    name, v_ = ("table", stem(v)) if c == r.source else (c, v)
     have = same_value(pd.Series(r.values[c]), v) & r.measured
     if not have.any():
-        return {**base, "said": said("prefer_unrun", column=c, value=v)}
+        return {**base, "said": said("prefer_unrun", column=name, value=v_)}
     fit = np.flatnonzero(have & np.isfinite(r.rank))
     if not len(fit):
-        return {**base, "holds": False, "said": said("prefer_none", n=int(have.sum()), column=c, value=v)}
+        return {**base, "holds": False, "said": said("prefer_none", n=int(have.sum()), column=name, value=v_)}
     fit = fit[np.argsort(r.rank[fit], kind="stable")]
     solid = fit
     if r.limits and r.by is not None and r.by.stepped:
@@ -473,11 +480,14 @@ def _preferred(r: _Read, best: int, c: str, v: Any, pic: Optional[int] = None) -
     price = float((r.y[i] - r.y[best]) * r.sign)
     b = abs(float(r.y[best]))
     s = r.stands(i)
-    return {**base, "values": r.set(i), "set": i, "place": _place(r, i, 0), "goal": _py(r.y[i]), "goals": r.goals(i), "holds": bool(r.holds[i]) if r.limits else None, "stands": s["stands"],
+    # what is not taken into account may be what differs: its price is then no price
+    here, there = (left_at(r.p, unused_in(r.p), k) for k in (i, best))
+    apart = None if [x["at"] for x in here] == [x["at"] for x in there] else {"at": _at_of(here), "best": _at_of(there)}
+    return {**base, "values": r.set(i), "set": i, "apart": apart, "place": _place(r, i, 0), "goal": _py(r.y[i]), "goals": r.goals(i), "holds": bool(r.holds[i]) if r.limits else None, "stands": s["stands"],
             "beside": s["beside"], "stands_said": s["said"], "price": price, "pct": 100 * price / b if b > 1e-12 else None,
             "line": r.line(i, pic) if pic is not None else None,
-            "said": said(code, column=c, value=v, set=_set(r.set(i, c)), goal=r.goal, then=_py(r.y[i])),
-            "cost_said": None if i == best else said("prefer_cost", price=price, goal=r.goal) if price > 1e-12 else said("prefer_free", goal=r.goal)}
+            "said": said(code, column=name, value=v_, set=_set(r.set(i, c)), goal=r.goal, then=_py(r.y[i])),
+            "cost_said": None if i == best else said("prefer_apart", at=apart["at"], was=apart["best"]) if apart else said("prefer_cost", price=price, goal=r.goal) if price > 1e-12 else said("prefer_free", goal=r.goal)}
 
 
 def _narrow(r: _Read, i: int, j: int) -> Tuple[float, float]:
@@ -898,7 +908,11 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
                 y["place"]["assume"] = [z["said"] for z in _rows_of(x, y["place"])]
     told.with_limits(out, len(q.get("conditions") or []))
     from svcore.sweep.headline import head_of, partly
+    from svcore.sweep.shape import left_of
     out["partly"] = partly(p, a)
+    own = (out["chosen"] or {}).get("now")                # what is not used, and where the one this is about was measured: the chosen one, unless it is the best
+    apart = own["set"] if own and own["is"] != 1 else None
+    out["left"] = {"items": left_of(p, a["data"], apart), "chosen": apart is not None}
     out["head"] = head_of(p, a, q, out, study, table)     # (last: it is read from all the rest)
     return out
 
@@ -953,7 +967,7 @@ def what_if(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], column: str, valu
     pic = _picture(r, shown)
     j = r.by.g.params.index(pic["input"]) if pic and pic["input"] and r.by is not None else None
     n = len(q.get("conditions") or [])
-    if column in r.inputs:
+    if column in r.inputs or column == r.source:
         return told.with_limits({"kind": "preferred", **_preferred(r, x.best, column, value, j)}, n)
     if column not in p.df.columns or column in p.outputs:
         raise QuestionError(f"{column} is no input of these runs.")

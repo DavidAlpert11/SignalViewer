@@ -16,7 +16,7 @@ import { hasFilter } from "./filters";
 import { filterParts, setKeep } from "./tabs";
 import { filterText, fmtValue } from "./scales";
 import { acrossOf, sweepsIdle, useSweeps, wireQuestion, type Study } from "./state";
-import { heldOf, judgeText, noScenario } from "./coverage";
+import { heldOf, inAllText, judgeText, noScenario } from "./coverage";
 import { reopenLastStudies } from "./reopen";
 import { activeColumns, activeParams, colLabel, showKeyOf, showWord, mapAxes, mapList, mapSpec, scopeKey, scopeMask, setColumns, shownAxes, tableColumns, tableRows } from "./view";
 import { KINDS } from "./next";
@@ -34,13 +34,13 @@ type Lang = "en" | "he";
 /** The question, as sentences. */
 function questionLines(t: TFn, s: Study): string[] {
   const q = s.question;
-  const out = [`${t("swRoleParam")}: ${activeParams(s).join(", ")}`];
+  const out = [`${t("swRoleParam")}: ${activeParams(s).map((c) => colLabel(t, s, c)).join(", ")}`];
   const holds = new Set(activeColumns(s, "hold"));
   for (const h of s.columns.filter((c) => holds.has(c.name)))
     out.push(`${t("swRoleHold")} - ${h.name}: ${(q.holdValues[h.name]?.length ? q.holdValues[h.name] : h.values ?? []).join(", ")}`);
   if (q.removed.length) out.push(t("swRepRemoved", { list: q.removed.join(", ") }));
   q.goals.forEach((g, i) => {
-    const where = (c: (typeof g.conditions)[number]) => (c.mode === "all" ? (noScenario(s) ? "" : t("swInAll")) : c.mode === "atLeast" ? `${t("swAtLeast")} ${c.k}`
+    const where = (c: (typeof g.conditions)[number]) => (c.mode === "all" ? inAllText(t, s) : c.mode === "atLeast" ? `${t("swAtLeast")} ${c.k}`
       : c.mode === "share" ? `${t("swShare").replace("…", String(c.pct ?? 100))}`
       : `${t("swOnlyIn")} ${Object.entries(c.where ?? {}).map(([k, v]) => `${k} ${v.join(", ")}`).join("; ")}`);
     const conds = g.conditions.map((c) => `${c.column} ${c.op} ${c.value}${where(c) ? ` (${where(c)})` : ""}`).join(g.combine === "or" ? ` ${t("swOr")} ` : ` ${t("swAnd")} `);

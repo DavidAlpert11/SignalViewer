@@ -355,6 +355,8 @@ def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, s
             rows.append([name(x), S_["sv_opts_none"], "—", "—", "—"])
             continue
         sets = " · ".join("%s %s" % (L.get(k, k), fmt_column([v])[0] if isinstance(v, (int, float)) else v) for k, v in b["params"].items())
+        at = " · ".join("%s %s" % (L.get(y["column"], y["column"]), ", ".join(fmt_column([v])[0] if isinstance(v, (int, float)) else v for v in y["at"])) for y in b["left"] if y["at"])
+        sets += f" ({at})" if at else ""
         worst = min((c["norm"] for c in b["conditions"] if c.get("norm") is not None), default=None)
         price = x.get("price")
         rows.append([("★ " if x["label"] == r.get("bestLeaf") else "") + name(x), sets,
@@ -362,7 +364,7 @@ def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, s
                      "%+.0f %%" % (100 * worst) if worst is not None else "—",
                      fmt_column([price])[0] if isinstance(price, (int, float)) else "—"])
     p.say("%s %s" % (h, S_["sv_opts_h"]))
-    p.say(S_["sv_opts_lead"])
+    p.say(" ".join([S_["sv_opts_lead"], *(S_["sv_opts_left"].format(c=L.get(c, c)) for c in r["unused"])]))
     p.say(table(S_["sv_opts_head"], rows))
 
 
