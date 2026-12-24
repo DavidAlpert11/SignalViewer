@@ -6,7 +6,7 @@ import { fitRange, heightAt, type Track3 } from "./components/globe3dParts";
 import { groundDistance } from "./mapObjects";
 
 export interface ReliefLine { kind: "ground" | "drop" | "craft"; points: [number, number, number][] }
-const DROPS = 60, CRAFT = 14, M_DEG = 111_194.9;
+const DROPS = 60, CRAFT = 8, M_DEG = 111_194.9;
 
 /** The outline of a craft, forward / right / up, its half length 1: a nose, two wing tips, a fin. */
 const OUTLINE: [number, number, number][][] = [[[1, 0, 0], [-0.8, 0.8, 0], [-0.4, 0, 0], [-0.8, -0.8, 0], [1, 0, 0]], [[-0.4, 0, 0], [-0.9, 0, 0.45], [-0.8, 0, 0]]];
@@ -38,7 +38,7 @@ export function reliefLines(o: MapObject, tr: Track3, unit: "auto" | "deg" | "ra
   if (!tr.yaw && !tr.pitch && !tr.roll) return out;
   let la0 = Infinity, la1 = -Infinity, lo0 = Infinity, lo1 = -Infinity;
   for (const a of at) { la0 = Math.min(la0, tr.lat[a.i]); la1 = Math.max(la1, tr.lat[a.i]); lo0 = Math.min(lo0, tr.lon[a.i]); lo1 = Math.max(lo1, tr.lon[a.i]); }
-  const size = Math.max(1, groundDistance(la0, lo0, la1, lo1) * 0.022);
+  const size = Math.max(1, groundDistance(la0, lo0, la1, lo1) * 0.011);         // small: the way it stood, not a second vehicle over the model
   const rad = (v: Float32Array | null | undefined, u: string | undefined, i: number, none: number) => {
     const x = v ? v[i] : NaN;
     return !Number.isFinite(x) ? none : unit === "rad" || (unit === "auto" && u === "rad") ? x : (x * Math.PI) / 180;

@@ -22,9 +22,11 @@ function CamIcon({ m }: { m: "free" | "object" | "above" }) {
    `extras`) is under one ⋯ - the bar no longer wraps to a second row over the map with the Inspector open. */
 const TINY_W = 480;
 
-export default function MapBar({ plot, objects, onZoom, onFit, className, objectHint, extras, small, above, onAbove }: {
+export default function MapBar({ plot, objects, onZoom, onFit, className, objectHint, extras, now, small, above, onAbove }: {
   plot: Plot; objects: MapObject[]; onZoom: (dir: 1 | -1) => void; onFit: () => void; className: string; objectHint: TKey;
   extras?: ReactNode;
+  /** what applies only now, on the bar itself (Track up, Back to following) */
+  now?: ReactNode;
   /** the camera looks straight down now; `onAbove`: the whole track from above, or at an angle */
   above: boolean; onAbove: (on: boolean) => void;
   /** R48-H2: a small pane (useSmallPane) - one compact row, the words of the buttons in their titles */
@@ -93,6 +95,7 @@ export default function MapBar({ plot, objects, onZoom, onFit, className, object
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></svg></button>
       </span>
       <MapStory plot={plot} objects={objects} />
+      {now}
   </>;
   return (
     <div ref={barRef} className={`map-bar ${className}${small ? " map-bar-small" : ""}${tiny ? " map-bar-tiny" : ""}`} role="toolbar" aria-label={t("g3Bar")} onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>

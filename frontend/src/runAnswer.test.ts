@@ -1,13 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadLang } from "./i18n";
-import { answerOf, navFirst } from "./runAnswer";
+import { answerOf, navFirst, runLineOn } from "./runAnswer";
 import type { ChainElement, ChainResult, RunAnswer } from "./api";
 import type { CheckStep } from "./store/model";
 
 const plain = (s: string) => s.replace(/[\u2066-\u2069]/g, "");
 const el = (label: string, status: ChainElement["status"], text = ""): ChainElement => ({ element: label, label, status, text, why: [], ids: [] });
 const nav = (over: Partial<RunAnswer["nav"][number]> = {}) => ({ name: "ins", max: 25.92, t: 199.9, usual: 0.8, end: 1.4, seconds: 1.14, times: 7.36, stands: true, ...over });
-const said = { head: "ins was off by up to 26 m, at 200 s.", lead: "The gap of ins: 1.1 s of flight, 7 × the usual error of gps.", against: "Compared with 6dof, the truth.", leads: true };
+const said = { head: "ins was off by up to 26 m, at 200 s.", lead: "The gap of ins: 1.1 s of flight, 7 × the usual error of gps.", against: "Compared with 6dof, the truth.", leads: true, short: "ins was off by up to 26 m, at 200 s" };
 const ch = (a: Partial<RunAnswer>, stages: ChainResult["stages"] = {}) => ({ stages, answer: { ref: "6dof", kind: "truth", choices: [], said: a.nav?.length ? said : null, end: null, nav: [], gnss: { name: "gps", m: 3.5, lag: 0.25 }, waypoint: null, ...a } }) as unknown as ChainResult;
 const HAVE: CheckStep[] = ["map", "navigation", "sensors", "guidance", "control", "sixdof"];
 const map = (c: ChainResult, have = HAVE) => { const a = answerOf(c, "map", have, "en")!; return { ...a, head: plain(a.head), lead: plain(a.lead) }; };
@@ -33,7 +33,7 @@ describe("WA-6: the bottom line of a run", () => {
     expect([map(c(true)).next, map(c(false)).next]).toEqual(["navigation", "guidance"]);
   });
   it("nothing to compare with: said in the largest text, also after how it ended", () => {
-    const none = { head: "Nothing to compare the navigation with: its error was not checked.", lead: "", against: "The recording has no truth and no GNSS receiver.", leads: false };
+    const none = { head: "Nothing to compare the navigation with: its error was not checked.", lead: "", against: "The recording has no truth and no GNSS receiver.", leads: false, short: "" };
     const a = map(ch({ ref: null, kind: "none", nav: [], said: none, end: { d: 12, t: 240, closing: true, rate: -19 } }));
     expect(a.head).toBe("The recording ends 12 m from the target, still closing. Nothing to compare the navigation with: its error was not checked.");
     expect([a.lead, a.next]).toEqual(["The recording has no truth and no GNSS receiver.", "guidance"]);
@@ -47,7 +47,21 @@ describe("WA-6: the bottom line of a run", () => {
       sixdof: { status: "ok", elements: [el("6dof", "ok"), el("x", "none")] } });
     const a = answerOf(c, "control", HAVE, "en")!;
     expect([plain(a.head), plain(a.lead), a.next]).toEqual(["ctrl.q: off its command for 9.8 s", "largest 8 at 161 s. One more is off: ctrl.roll.", "sixdof"]);
-    expect(answerOf(c, "sixdof", HAVE, "en")).toEqual({ head: "Nothing is off in this step (1 check).", lead: "", next: null });
+    expect(answerOf(c, "sixdof", HAVE, "en")).toEqual({ head: "Nothing is off in this step (1 check).", lead: "", short: "", next: null });
+  });
+  it("one short line: the largest finding alone, in the server's words; nothing found - nothing", () => {
+    const wp = { k: 3, d: 150, t: 139.9, believed: 2.5 }, quiet = { ...said, leads: false, short: "" };
+    const off = { control: { status: "error", elements: [el("ctrl.q", "error", "off its command for 9.8 s; largest 8 at 161 s")] } } as ChainResult["stages"];
+    const short = (c: ChainResult, step: CheckStep = "map") => plain(answerOf(c, step, HAVE, "en")!.short);
+    expect(short(ch({ nav: [nav()], waypoint: wp }))).toBe("ins was off by up to 26 m, at 200 s");
+    expect(short(ch({ nav: [nav()], said: quiet, waypoint: wp }))).toBe("Guidance took waypoint 3 for reached (2.5 m) when it was 150 m away");
+    expect(short(ch({ nav: [nav()], said: quiet }, off))).toBe("ctrl.q: off its command for 9.8 s");
+    expect(short(ch({ nav: [nav()], said: quiet }))).toBe("");
+    expect(short(ch({}, off), "control")).toBe("ctrl.q: off its command for 9.8 s");
+  });
+  it("the line of a tab: what was pressed on it, else Settings; a tab no check made has none until asked for", () => {
+    expect([runLineOn({ check: "map" }, "short"), runLineOn({ check: "map" }, "none"), runLineOn({}, "full")]).toEqual([true, false, false]);
+    expect([runLineOn({ check: "map", runLine: "hidden" }, "full"), runLineOn({ runLine: "shown" }, "none")]).toEqual([false, true]);
   });
   it("in Hebrew too", () => {
     expect(plain(answerOf(ch({ end: { d: 12, t: 240, closing: true, rate: -19 } }), "map", HAVE, "he")!.head)).toBe("ההקלטה נגמרת 12 מ׳ מהמטרה, עדיין מתקרבת.");

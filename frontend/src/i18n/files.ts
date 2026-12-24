@@ -587,6 +587,8 @@ export const en = {
   raWpMissed: "Waypoint {k} was passed {d} m away, at {t} s.",
   raAllOk: "Nothing is off in this step ({n} checks).", raNotJudged: "This step was not judged: what it needs is not in the recording.",
   raAlso: "{n} more are off: {list}", raAlsoOne: "One more is off: {list}",
+  raClose: "Take this line off", raCloseHint: "Take this line off this tab (the plot's ⋯ menu brings it back; for every file: Settings)",
+  raMore: "More", raLess: "Less", raMenu: "What stands out, over the plots",
   raShow: "Show it",
   raNext: "Next: {step}",
   raStep_look: "the recording", raStep_map: "the map", raStep_navigation: "navigation", raStep_sensors: "sensors", raStep_guidance: "guidance", raStep_control: "control",

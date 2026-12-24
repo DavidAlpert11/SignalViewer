@@ -153,8 +153,9 @@ with it hidden and their legend rows are buttons (`svLegend` in `report_assets/r
 There is one Map, and it is the 3D view; "every 3D map can be seen from above" (the owner). Saved values do not change:
 `mode: "3d"` is a map; `mode: "geo"` is what versions until 1.62 called the flat map - it opens in 3D **seen from above**, and
 its longitude and latitude signals (`xSignal`, `signals`), where it has them, are drawn as tracks (`withLineTracks`,
-`mapDefaults.ts` - made for drawing, never written into the plot). `mapUp` (the flat map's *track up*) stays in the file and is
-not read, and the setting *Map drawing: Always flat* (`sv3.map.drawing`) of an older settings file is ignored. The app before
+`mapDefaults.ts` - made for drawing, never written into the plot), a green dot where the line began and a red one where it ended. (A
+line's own scale and offset are for a value axis: a position has none, and on the latitude alone they would only put the track
+somewhere it was not.) The setting *Map drawing: Always flat* (`sv3.map.drawing`) of an older settings file is ignored. The app before
 this one opens a session of this one as before.
 
 **The camera** is *Free*, *From above*, or *On the object* (owner, 2026-11-16: "enough to mark whether the camera is free or on
@@ -164,6 +165,15 @@ camera is, not a saved choice. *On the object* (`followObject` set): the camera 
 + − go towards the object itself down to 1 m, sitting on it (within 15 m its own model and any within 20 m of it are hidden).
 `mapCamera` reads every older `camera` value (`"top"`, `"chase"`, `"cockpit"`, `"lookat"`) by `followObject` alone; Free writes
 `camera: "free"`, On the object clears it.
+
+*Track up* (on the bar while the camera is on an object or above; `mapUp: "track"`): the heading points up, from straight above to
+begin with, and the map turns with it - with a free camera above, by the reference's heading. On the object, a drag with Shift (from
+above any drag) moves the map off it; it keeps that distance as the time moves until *Back to following*. Pointing at an object says
+what its ring means; with two cursors a mark *2* stands where each object was at the second.
+
+**In Tools, on any map** (saved with it): *Attitude along the track* (`attitudeTrack`) - eight small outlines of the vehicle along the
+reference's track, in its colour, as it stood there - and *Curtain to the ground* (`curtain`). A run the app opens by itself has both
+(`relief`); each can be turned off. A report draws what the map shows.
 
 A track with no altitude lies on the ground, and seen from above nothing is behind the terrain: in both cases the ground does not
 hide the tracks.

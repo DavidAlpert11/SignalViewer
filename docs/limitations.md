@@ -179,8 +179,7 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 * *Compare with similar…* reads names of one file; the same signal across files is the Compare panel. *One plot at a time* is a way to look, not part of a session or a report.
 * The 3D camera On the object and the map's smoothness depend on the graphics: on software rendering (no GPU) the 3D view uses lighter settings.
 * Line styles: opacity is not a line setting (a setpoint's faded look is automatic).
-* A computer that cannot draw 3D (no WebGL) shows the Map as a still picture, at an angle or from above, at the cursor's time: no zoom, no clicks on it, no relation box.
-* On the object, the 3D map does not turn by itself with the object's heading (the flat map's *track up* until 1.62): turn it by hand.
+* A computer that cannot draw 3D (no WebGL) shows the Map as a still picture, at an angle or from above, at the cursor's time: no zoom, no clicks on it, no relation box, no measuring.
 * The offline 3D page draws the ground as a flat local plane (no earth curvature) - right for a flight of tens of kilometres, increasingly off beyond ~100 km.
 * MGRS covers 80° S to 84° N; near the poles (the UPS grid) positions are shown in decimal degrees.
 * Places: KML styles, folders and time spans are not imported (the shapes and names are); a polygon's holes are left out. Lines and areas are drawn 2 m over the ground in the light mode.

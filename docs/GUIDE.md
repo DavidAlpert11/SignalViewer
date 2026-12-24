@@ -318,6 +318,9 @@ flight. Nothing is copied; each file keeps its own rate.
   one centre, each as its own kind (aircraft, UAV, multirotor, missile, ship, vehicle), turned only by its roll / pitch /
   yaw, so differences are seen at a glance; opened on its own, **Use the map's objects (N)** beside *+ Add an object*
   brings the map's objects. **Objects of all N files** beside *+ Object* adds every open file's objects at once.
+- **What stands out, over the plots:** a file the app opens says its largest finding in one line over the map or the plots; *More*
+  opens the rest, × takes the line off this tab, and the plot's ⋯ menu ▸ *This plot* ▸ *What stands out, over the plots* brings it
+  back - on a map you made yourself too. *Settings* (beside *When a file opens*): one line, in full, or none.
 - **Settings → Map and objects** (for new things only - a session already open does not change): the icon
   a new object gets by its class (truth, navigation, receiver, other), the camera of a new Map, the relation box and names shown or hidden, the track's width, the model size,
   m / km or ft / NM, coordinates as decimal degrees, degrees-minutes-seconds or MGRS, the folder of your
@@ -327,6 +330,8 @@ flight. Nothing is copied; each file keeps its own rate.
   above, north up, with a scale. Click the map and the keys work on it: arrows move it, + / − zoom, F puts the
   camera on the object, T looks from above, 0 fits everything (Shift+←/→ still step the cursor). *Settings → Camera following an object*: *Smooth* (default) eases after the object,
   so a noisy position does not shake the view; *Exact* stays right on it.
+  On the object, **Track up** turns the map with its heading, and a drag with Shift moves off it (*Back to following* returns).
+  In **Tools**: the vehicle's attitude along the track, and a curtain from it to the ground - on any map of yours.
   A computer that cannot draw 3D shows the map as a still picture, at an angle or from above, and says why.
 - **The map's background:** the *Map* button in the corner of every map shows each background
   as a picture of the place on screen - *Offline* (the default, shipped with the app), the online maps

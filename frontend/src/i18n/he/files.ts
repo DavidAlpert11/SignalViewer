@@ -582,6 +582,8 @@ export const he: typeof en = {
   raWpMissed: "נקודת ציון {k} הוחמצה ב־{d} מ׳, בשנייה {t}.",
   raAllOk: "אין חריגות בשלב הזה ({n} בדיקות).", raNotJudged: "השלב הזה לא נשפט: מה שנדרש לו אינו בהקלטה.",
   raAlso: "עוד {n} חורגים: {list}", raAlsoOne: "עוד אחד חורג: {list}",
+  raClose: "להוריד את השורה", raCloseHint: "להוריד את השורה מהלשונית הזאת (תפריט ⋯ של הגרף מחזיר אותה; לכל הקבצים: הגדרות)",
+  raMore: "עוד", raLess: "פחות", raMenu: "מה בולט, מעל הגרפים",
   raShow: "להראות",
   raNext: "הלאה: {step}",
   raStep_look: "ההקלטה", raStep_map: "מפה", raStep_navigation: "ניווט", raStep_sensors: "חיישנים", raStep_guidance: "הנחיה", raStep_control: "בקרה",

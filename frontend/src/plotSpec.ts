@@ -95,6 +95,7 @@ export function plotSpec(tab: Tab, saved: Plot, index: number, plotLabel: string
       scene: { objects: objs.map((o) => ({ ...trackRequest(o, objs), kind: shownKind(o, st.runs), reach: statedReach(o, st.runs), ...(o.hidden ? { hidden: true } : {}) })), follow: nameOf(plot.followObject),
         camera: mapCamera(plot) === "object" ? "centre" : "free", ...(plot.mode === "geo" && !plot.followObject ? { above: true } : {}), ...pairNames(plot),
         // RP 6: the page draws what the map showed - its height profile, the log's events (shown unless turned off)
+        ...(plot.relief ? { relief: true } : {}), ...(plot.curtain !== undefined ? { curtain: plot.curtain } : {}), ...(plot.attitudeTrack !== undefined ? { attitudeTrack: plot.attitudeTrack } : {}),
         ...(plot.showProfile ? { profile: true } : {}), ...(plot.showEvents === false ? { events: false } : {}) } };
   }
   const runs = st.runs;

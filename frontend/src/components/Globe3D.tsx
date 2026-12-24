@@ -23,7 +23,7 @@ import { fmtNum, useT } from "../i18n";
 import { indexSpan } from "./chartUtil";
 import { keyOf, registerFit } from "../keys";
 import { pairOf, relation, type At } from "../relation";
-import RelationPanel from "./RelationPanel";
+import RelationPanel, { RingIcon } from "./RelationPanel";
 import MapScale from "./MapScale";
 import MapBar from "./MapBar";
 import { altAt, angleUnitOf, bearing, colorRuns, derivedAttitude, fmtDistance, groundDistance, objectAt, trackColors, trackKey, trackRequest, trackTime, visualOrder, type TrackColors, shownObjects, mapCamera, positionOpen, recordingOf } from "../mapObjects";
@@ -321,10 +321,10 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     if (!cz || !w) return;
     const dark = theme === "dark";
     w.imageryLayers.removeAll();
-    // M5: the sky is the plot's own background (a token); the globe under the tiles the offline map's water
+    // M5: the sky is the plot's own background (a token); the globe under the tiles a neutral land
     const plotBg = getComputedStyle(document.documentElement).getPropertyValue("--plot-bg").trim();
     w.scene.backgroundColor = cz.Color.fromCssColorString(plotBg || (dark ? "#0b1016" : "#ffffff"));
-    w.scene.globe.baseColor = cz.Color.fromCssColorString(dark ? "#111e2b" : "#c0d4e6");     // = basemap._WATER
+    w.scene.globe.baseColor = cz.Color.fromCssColorString(dark ? "#232c2b" : "#dfe4da");     // (a quiet land: what is seen until the map's own tiles come)
     const merc = new cz.WebMercatorTilingScheme();
     const off = dark ? "offline_topo_dark" : "offline_topo";
     const offCredit = "Natural Earth · Terrain Tiles (Mapzen: SRTM, GMTED2010, ETOPO1) · © OpenStreetMap contributors";
@@ -337,8 +337,20 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       w.imageryLayers.addImageryProvider(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${encodeURIComponent(tileSrc(online, dark))}/{z}/{x}/{y}`,
         maximumLevel: layerMaxZoom(online), tilingScheme: merc, ...(isMyMap(online) ? { credit: myMapAttribution(online) } : online === "land" ? { credit: t("mlLandCredit") } : {}) }));
     }
+    // while the first tiles come, the globe enlarges the whole world's: one pixel of a road or a border filled the screen in
+    // orange or lilac. The map is shown once they are here (or after 20 s, whatever has come)
+    const show = () => { for (let i = 0; i < w.imageryLayers.length; i++) w.imageryLayers.get(i).alpha = 1; mapIn.current = true; w.scene.requestRender(); };
+    let late = 0, off2 = () => {};
+    if (!mapIn.current) {
+      for (let i = 0; i < w.imageryLayers.length; i++) w.imageryLayers.get(i).alpha = 0;
+      const done = () => { off2(); window.clearTimeout(late); if (!w.isDestroyed()) show(); };
+      off2 = w.scene.globe.tileLoadProgressEvent.addEventListener((left: number) => { if (left === 0 && scene3.current.fitted) done(); });
+      late = window.setTimeout(done, 20000);
+    }
     w.scene.requestRender();
+    return () => { off2(); window.clearTimeout(late); };
   }, [cz, base, theme, bordersInMap, countries, lightMode, t]);
+  const mapIn = useRef(false);                          // the map's own tiles have been here once
 
   /* FI 5b: the names (labels) and, over a photo, the borders as a layer of their own on top of it - added and
      taken away by themselves */
@@ -524,6 +536,13 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         placed.push(r);
         if (l.pixelOffset.y !== dy) { l.pixelOffset = new cz.Cartesian2(22, dy); moved = true; }
       }
+      // a distance on a line gives way to the names (two objects at one point: the relation box says it)
+      for (let k = 0; G.linkLabels && k < G.linkLabels.length; k++) {
+        const l = G.linkLabels.get(k), p = l.id === "distance" ? cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position) : undefined;
+        if (!p) continue;
+        const wpx = l.text.length * 6.4, free = !placed.some((b) => p.x < b.x + b.w && b.x < p.x + wpx && p.y - 12 < b.y + b.h && b.y < p.y + 4);
+        if (l.show !== free) { l.show = free; moved = true; }
+      }
       if (moved) w.scene.requestRender();
       if (!G.eventLabels || !G.eventLabels.length) return;
       // OR-D1: a mode's or an event's name takes the first free place around its point - right or left of it, below or
@@ -648,6 +667,10 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         d.drop = S.drops.add({ positions: pos.slice(0, 2), width: 1.2, show: false, material: cz.Material.fromType("PolylineDash", { color: col.withAlpha(0.8), dashLength: 8 }) });
         d.disc = S.discs.add({ position: pos[0], pixelSize: 18, color: cz.Color.BLACK.withAlpha(0.3), show: false });
       }
+      // a lon / lat line has no object to say where it began and ended: a green and a red dot, as the lines of a map always had
+      if (o.id.startsWith("line-") && pos.length > 1) for (const [p, c] of [[pos[0], "#2da44e"], [pos[pos.length - 1], "#e5484d"]] as const)
+        S.labels.add({ position: p, text: "●", font: `600 18px ${getComputedStyle(document.body).fontFamily}`, fillColor: cz.Color.fromCssColorString(c), outlineColor: cz.Color.WHITE,
+          outlineWidth: 4, style: cz.LabelStyle.FILL_AND_OUTLINE, horizontalOrigin: cz.HorizontalOrigin.CENTER, verticalOrigin: cz.VerticalOrigin.CENTER, disableDepthTestDistance: Number.POSITIVE_INFINITY });
       if (o.aim === "waypoint" || o.aim === "target") {      // N10: the points it held, numbered in their order (a path with hundreds is no list)
         const held = pos.filter((p, i) => !i || !cz.Cartesian3.equalsEpsilon(p, pos[i - 1], 0, 0.01));
         if (held.length > 1 && held.length <= 60) held.forEach((p, i) => S.labels!.add({ position: p, text: String(i + 1), font: `600 11px ${getComputedStyle(document.body).fontFamily}`,
@@ -663,7 +686,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, tracks, objKey, objLook, objColors, tw, lightMode]);
 
-  /* WA-7: the reference's track in space (plot.relief): the curtain to the ground, the attitude along it */
+  /* WA-7: the reference's track in space: the curtain to the ground, the attitude along it - each a choice in Tools (a run
+     the app opened itself, `relief`, has both) */
+  const curtain = plot.curtain ?? !!plot.relief, along = plot.attitudeTrack ?? !!plot.relief;
   // (compared with a receiver, which has no attitude: the solution beside it is drawn)
   const flown = pairOf(plot), held = (id: string | null | undefined) => !!objects.find((x) => x.id === id && (x.roll || x.pitch || x.qw));
   const refId = !held(flown.primary) && held(flown.secondary) ? flown.secondary : flown.primary;
@@ -673,18 +698,20 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     if (!cz || !w) return;
     if (S.relief) w.scene.primitives.remove(S.relief);
     S.relief = null;
-    const o = plot.relief ? objects.find((x) => x.id === refId) : undefined, tr = o && tracks[o.id];
-    if (!o || !tr || !tr.alt) { w.scene.requestRender(); return; }
+    const o = curtain || along ? objects.find((x) => x.id === refId) ?? objects.find((x) => !x.aim) : undefined, tr = o && tracks[o.id];
+    if (!o || !tr) { w.scene.requestRender(); return; }
     const lines = S.relief = w.scene.primitives.add(new cz.PolylineCollection()) as import("cesium").PolylineCollection;
     const col = cz.Color.fromCssColorString(o.color);
-    for (const line of reliefLines(o, tr, angleUnitOf(o, allObjs)))
-      lines.add({ positions: line.points.map((p) => cz.Cartesian3.fromDegrees(p[0], p[1], p[2])), width: line.kind === "craft" ? 2.5 : line.kind === "ground" ? 2 : 1,
-        material: cz.Material.fromType("Color", { color: line.kind === "craft" ? cz.Color.fromCssColorString("#0b1118") : col.withAlpha(line.kind === "ground" ? 0.55 : 0.35) }),
+    for (const line of reliefLines(o, tr, angleUnitOf(o, allObjs))) {
+      if (!(line.kind === "craft" ? along : curtain)) continue;
+      lines.add({ positions: line.points.map((p) => cz.Cartesian3.fromDegrees(p[0], p[1], p[2])), width: line.kind === "craft" ? 1.5 : line.kind === "ground" ? 2 : 1,
+        material: cz.Material.fromType("Color", { color: col.withAlpha(line.kind === "craft" ? 0.85 : line.kind === "ground" ? 0.55 : 0.35) }),
         // the outlines are for the whole way seen at once: near one, it would hide the model itself (WA-14)
         ...(line.kind === "craft" ? { distanceDisplayCondition: new cz.DistanceDisplayCondition(18 * spanOf(line.points), Number.MAX_VALUE) } : {}) });
+    }
     w.scene.requestRender();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, tracks, objKey, objLook, plot.relief, refId]);
+  }, [cz, tracks, objKey, objLook, curtain, along, refId]);
   // WA-7: a recording that is no flight log has its modes from the run's check (chain_answer.py `modes`)
   const refRun = recordingOf(objects.find((x) => x.id === refId)?.lat, useApp.getState().runs) ?? "";
   const checkModes = useApp((s) => (plot.relief ? s.chainOf[refRun]?.res.answer?.modes : undefined));
@@ -1168,9 +1195,14 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       // frame with it); entering, the distance to it
       const onIt = !cz.Matrix4.equals(cam.transform, cz.Matrix4.IDENTITY);
       const range = Math.max(1, onIt ? cz.Cartesian3.magnitude(cam.position) : cam.positionCartographic ? cz.Cartesian3.distance(cam.positionWC, fs.pos) : 2000);
-      cam.lookAt(fs.pos, new cz.HeadingPitchRange(cam.heading, cam.pitch, range));
+      cam.lookAt(aimPoint(fs), turned(fs, cam, range));
     }
-    if (!follow) cam.lookAtTransform(cz.Matrix4.IDENTITY);
+    if (!follow) {
+      cam.lookAtTransform(cz.Matrix4.IDENTITY);
+      // Track up with the camera free: the view from above turns with the reference's heading, about its middle
+      const lead = trackUp && cam.pitch < -1.4 ? states.get(pairOf(plot).primary ?? "") ?? states.values().next().value : undefined;
+      if (lead?.hdg != null) cam.setView({ orientation: { heading: cz.Math.toRadians(lead.hdg), pitch: cam.pitch, roll: 0 } });
+    }
     if (fly && from) {
       // where the mode puts the camera now, reached from where it was when the mode changed
       fly.fresh = false;
@@ -1187,8 +1219,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         cam.setView({ destination: mix(s0.pos, to.pos, false), orientation: { direction: mix(s0.dir, to.dir, true), up: mix(s0.up, to.up, true) } });
         if (fs) {
           // back on the object for the next frame (its own transform: turning goes around it)
-          const r = cz.Cartesian3.distance(cam.positionWC, fs.pos);
-          cam.lookAt(fs.pos, new cz.HeadingPitchRange(cam.heading, cam.pitch, r));
+          const r = cz.Cartesian3.distance(cam.positionWC, aimPoint(fs));
+          cam.lookAt(aimPoint(fs), new cz.HeadingPitchRange(cam.heading, Math.max(-1.569, cam.pitch), r));
         }
         if (!fly.raf) fly.raf = requestAnimationFrame(() => { fly.raf = 0; updateRef.current(); });
       } else flyRef.current = null;
@@ -1253,7 +1285,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     }
     const link = (a: ObjState, b: ObjState, color: string, text: string) => {
       S.links?.add({ positions: [a.pos, b.pos], width: 2, material: linkMat(cz.Color.fromCssColorString(color)) });
-      S.linkLabels?.add({ position: cz.Cartesian3.midpoint(a.pos, b.pos, new cz.Cartesian3()), text,
+      S.linkLabels?.add({ id: "distance", position: cz.Cartesian3.midpoint(a.pos, b.pos, new cz.Cartesian3()), text,
         font: `600 12px ${getComputedStyle(document.body).fontFamily}`, fillColor: cz.Color.WHITE, outlineColor: cz.Color.fromCssColorString("#0b1118"),
         outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE, disableDepthTestDistance: Number.POSITIVE_INFINITY });
     };
@@ -1266,6 +1298,17 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       const q = o.aim ? states.get(o.id) : undefined, from = q && (states.get(o.aimFrom ?? "") ?? primary);
       if (!q || !from || from.id === q.id || related.includes(q.id)) continue;
       link(from, q, q.color, visualOrder(t("aimDist", { d: fmtDistance(groundDistance(from.lat, from.lon, q.lat, q.lon), st.lang), name: q.name })));
+    }
+    // the second cursor: where each object was at it, marked 2 (the object itself stands at the first)
+    if (cur.on && cur.dual && cur.t2 !== null && own === null) for (const o of objects) {
+      const tr = tracks[o.id], tt = tr && !o.aim ? trackTime(tr, cur.t2, false) : NaN, p = tr && Number.isFinite(tt) ? objectAt(tr, tt, angleUnitOf(o, allObjs)) : null;
+      if (!p) continue;
+      let i = 0;
+      while (i < tr.t.length - 1 && tr.t[i + 1] <= tt) i++;
+      const h = heightAt(o, tr, i);
+      if (Number.isFinite(h)) S.linkLabels?.add({ position: cz.Cartesian3.fromDegrees(p.lon, p.lat, h), text: "2", font: `700 12px ${getComputedStyle(document.body).fontFamily}`,
+        fillColor: cz.Color.fromCssColorString("#0b1118"), showBackground: true, backgroundColor: cz.Color.fromCssColorString(getComputedStyle(document.documentElement).getPropertyValue("--amber").trim() || "#d29922"),
+        backgroundPadding: new cz.Cartesian2(6, 3), horizontalOrigin: cz.HorizontalOrigin.CENTER, verticalOrigin: cz.VerticalOrigin.CENTER, disableDepthTestDistance: Number.POSITIVE_INFINITY });
     }
     // P9: the error surface is metres wide - drawn while the camera is within 3 km of the reference (from
     // further it is under a pixel, and a see-through surface is not free on a slow graphics card)
@@ -1281,6 +1324,20 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         outlineColor: second ? amber.withAlpha(0.55) : amber, outlineWidth: second ? 2 : 3, disableDepthTestDistance: Number.POSITIVE_INFINITY });
     }
     w.scene.requestRender();
+  };
+  // N6 (the flat map's, 2026-12-24): *Track up* - the heading points up, from straight above to begin with (tilted after, it stays
+  // behind the object); dragged off the object while on it - the camera keeps that far from it until *Back to following*
+  const trackUp = plot.mapUp === "track";
+  const upFresh = useRef(false);
+  const offBy = useRef<{ e: number; n: number } | null>(null);
+  const [dragged, setDragged] = useState(false);
+  const aimPoint = (q: ObjState) => (offBy.current
+    ? cz!.Matrix4.multiplyByPoint(cz!.Transforms.eastNorthUpToFixedFrame(q.pos), new cz!.Cartesian3(offBy.current.e, offBy.current.n, 0), new cz!.Cartesian3()) : q.pos);
+  const turned = (q: ObjState, cam: import("cesium").Camera, range: number) => {
+    const h = trackUp && q.hdg !== null ? cz!.Math.toRadians(q.hdg) : cam.heading, 
+      p = Math.max(-1.569, upFresh.current ? -1.569 : cam.pitch);                   // (-89.9°: from exactly above, Cesium forgets the heading)
+    upFresh.current = false;
+    return new cz!.HeadingPitchRange(h, p, range);
   };
   const updateRef = useRef(update);
   updateRef.current = update;
@@ -1336,6 +1393,13 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     else return;
     e.preventDefault(); e.stopPropagation();
   };
+  const [ringTip, setRingTip] = useState<{ kind: "primary" | "secondary" | "None"; name: string; x: number; y: number } | null>(null);
+  const ringRef = useRef<(q: ObjState | null, x: number, y: number) => void>(() => {});
+  ringRef.current = (q, x, y) => {
+    if (!q || objects.length < 2) { if (ringTip) setRingTip(null); return; }
+    const pr = pairOf(plot), kind = q.id === pr.primary ? "primary" : q.id === pr.secondary ? "secondary" : "None";
+    if (ringTip?.name !== q.name || ringTip.kind !== kind) setRingTip({ kind, name: q.name, x, y });
+  };
   const rootRef = useRef<HTMLDivElement>(null);
   const small = useSmallPane(rootRef);
   const [dockOpen, setDockOpen] = useState<string | null>(null);   // R48-E1: the one card open on a small pane
@@ -1357,6 +1421,10 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     const pick = () => {
       raf = 0;
       if (!last || w.isDestroyed()) return;
+      // L7: what the ring of the object under the pointer means
+      let near: ObjState | null = null, dmin = 26;
+      for (const q of lastStates.current.values()) { const s = cz.SceneTransforms.worldToWindowCoordinates(w.scene, q.pos), d = s ? Math.hypot(s.x - last.x, s.y - last.y) : Infinity; if (d < dmin) { dmin = d; near = q; } }
+      ringRef.current(near, last.x, last.y);
       const ray = w.camera.getPickRay(new cz.Cartesian2(last.x, last.y));
       // the terrain under the mouse; where its tiles are not drawn yet, the ellipsoid
       const p = (ray ? w.scene.globe.pick(ray, w.scene) : undefined) ?? w.camera.pickEllipsoid(new cz.Cartesian2(last.x, last.y));
@@ -1382,7 +1450,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       last = { x: e.clientX - b.left, y: e.clientY - b.top };
       if (!raf) raf = requestAnimationFrame(pick);                       // one update a frame
     };
-    const leave = () => { last = null; setMouseAt(null); };
+    const leave = () => { last = null; setMouseAt(null); ringRef.current(null, 0, 0); };
     // P7: a right-click on the ground: its position rides on the event to the plot's menu (Add a place here…)
     const ctx = (e: MouseEvent) => {
       const b = host.getBoundingClientRect(), xy = new cz.Cartesian2(e.clientX - b.left, e.clientY - b.top);
@@ -1397,6 +1465,34 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     host.addEventListener("pointerleave", leave);
     return () => { host.removeEventListener("pointermove", move); host.removeEventListener("pointerleave", leave); host.removeEventListener("contextmenu", ctx); if (raf) cancelAnimationFrame(raf); };
   }, [cz]);
+  useEffect(() => { offBy.current = null; setDragged(false); }, [plot.followObject]);
+  useEffect(() => { upFresh.current = trackUp && !!plot.followObject; if (cz) updateRef.current(); }, [cz, trackUp, plot.followObject, above]);
+  const backToFollow = () => { offBy.current = null; setDragged(false); updateRef.current(); };
+  /* on the object: a drag from above, or with Shift at any angle, moves the map off it (else a drag turns around it) */
+  useEffect(() => {
+    const w = widgetRef.current, host = hostRef.current;
+    if (!cz || !w || !host || !plot.followObject) return;
+    let stop = () => {};
+    const down = (e: PointerEvent) => {
+      const c = w.camera, cc = w.scene.screenSpaceCameraController;
+      if (e.button !== 0 || e.ctrlKey || measuringRef.current || !(e.shiftKey || c.pitch < -1.4)) return;
+      let x = e.clientX, y = e.clientY, on = false;
+      cc.enableInputs = false;
+      const move = (m: PointerEvent) => {
+        if (!on && Math.hypot(m.clientX - x, m.clientY - y) < 4) return;         // (a click picks the object)
+        const px = (2 * cz.Cartesian3.magnitude(c.position) * Math.tan(((c.frustum as import("cesium").PerspectiveFrustum).fovy ?? 0.7) / 2)) / w.canvas.clientHeight;
+        const r = (x - m.clientX) * px, f = ((m.clientY - y) * px) / Math.max(0.2, Math.sin(-c.pitch)), sn = Math.sin(c.heading), cs = Math.cos(c.heading), was = offBy.current ?? { e: 0, n: 0 };
+        offBy.current = { e: was.e + r * cs + f * sn, n: was.n - r * sn + f * cs };
+        x = m.clientX; y = m.clientY;
+        if (!on) { on = true; setDragged(true); }
+        updateRef.current();
+      };
+      stop = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); if (!w.isDestroyed()) cc.enableInputs = true; };
+      window.addEventListener("pointermove", move); window.addEventListener("pointerup", stop);
+    };
+    host.addEventListener("pointerdown", down, true);
+    return () => { stop(); host.removeEventListener("pointerdown", down, true); };
+  }, [cz, plot.followObject]);
   // On the object: a zoom in to sitting on it (or out again) hides / shows its model - checked after each frame
   // drawn (the camera's moveEnd needs frames the request-render mode does not draw), the scene updated only
   // when the camera crosses the line
@@ -1501,7 +1597,15 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       {/* the camera, the primary object and the related ones, the data box */}
       {cz && objects.length > 0 && (
         <MapBar plot={plot} objects={objects} small={small} className="globe3d-bar" objectHint="g3CamObjectHint" onZoom={zoom3d}
-          onFit={() => fitFree()} above={above} onAbove={fitFree} extras={<>
+          onFit={() => fitFree()} above={above} onAbove={fitFree}
+          now={<>
+            {(trackUp || centred || above) && <button className={`g3-toggle geo-up${trackUp ? " on" : ""}`} aria-pressed={trackUp} title={t(trackUp ? "mapTrackUpOnHint" : "mapTrackUpHint")}
+              aria-label={t("mapTrackUp")} onClick={() => actions.updatePlot(plot.id, { mapUp: trackUp ? undefined : "track" })}>↑<span className="cam-txt"> {t("mapTrackUp")}</span></button>}
+            {dragged && centred && <button className="g3-toggle geo-back" onClick={backToFollow}>{t("mapBackToFollow")}</button>}
+          </>}
+          extras={<>
+          <button className={`g3-toggle map-along${along ? " on" : ""}`} aria-pressed={along} title={t("mapAlongHint")} onClick={() => actions.updatePlot(plot.id, { attitudeTrack: !along })}>{t("mapAlong")}</button>
+          <button className={`g3-toggle map-curtain${curtain ? " on" : ""}`} aria-pressed={curtain} title={t("mapCurtainHint")} onClick={() => actions.updatePlot(plot.id, { curtain: !curtain })}>{t("mapCurtain")}</button>
           {objects.length > 2 && (() => {
             // a third object: a second dashed line from the reference (the compared one is chosen in the picker)
             const sec = pairOf(plot).secondary;
@@ -1558,6 +1662,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           </select>
         </div>
       )}
+      {ringTip && <div className="ring-tip" role="tooltip" style={{ left: ringTip.x + 14, top: ringTip.y + 14 }}>
+        {ringTip.kind !== "None" && <RingIcon kind={ringTip.kind} />}<b>{ringTip.name}</b><span>{t(ringTip.kind === "None" ? "relRingTipNone" : `relRingTip_${ringTip.kind}`)}</span></div>}
       {close && miniTracks.length > 0 && <div className="g3-mini"><MiniMap tracks={miniTracks} camera={camNow}
         focus={dispSrc ? { lat: dispSrc.lat, lon: dispSrc.lon, hdg: dispSrc.hdg, color: dispSrc.color } : null}
         onPick={(lat, lon) => flyTo({ lat, lon, range: 1500, pitch: -40 })} /></div>}

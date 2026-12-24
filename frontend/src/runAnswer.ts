@@ -2,13 +2,17 @@
    navigation went; each stage: what is off in it - and the step to take next. Pure (runAnswer.test.ts); the numbers are
    the server's (svcore/chain_answer.py, svcore/chain.py). It never says why: an order of events is not a cause. */
 import type { ChainResult } from "./api";
-import type { CheckStep } from "./store/model";
+import type { CheckStep, Tab } from "./store/model";
 import type { Lang, TKey } from "./i18n";
 import { fmtNum, translate } from "./i18n";
 
-export interface Answer { head: string; lead: string; next: CheckStep | null }
+/** `short`: the largest finding alone, "" when nothing was found (Settings: one short line) */
+export interface Answer { head: string; lead: string; short: string; next: CheckStep | null }
 const ORDER: CheckStep[] = ["map", "navigation", "sensors", "guidance", "control", "actuators", "mixer", "sixdof"];
 const iso = (s: string) => `\u2068${s}\u2069`;
+
+/** Does a tab have its line: what was pressed on the tab itself, else Settings (a tab no check made has none until asked for). */
+export const runLineOn = (tab: Pick<Tab, "check" | "runLine">, as: "full" | "short" | "none") => (tab.runLine ? tab.runLine === "shown" : as !== "none" && !!tab.check);
 
 /** A length as it is worth reading: 150, 26, 2.5 */
 const metres = (v: number, lang: Lang) => fmtNum(v >= 10 ? Math.round(v) : Math.round(v * 10) / 10, lang, 6);
@@ -40,14 +44,18 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
       lead.push(...[a.said.lead, a.said.against].filter(Boolean));
     }
     const w = a.waypoint;
-    if (w) lead.unshift(w.believed !== null ? t("raWpBelieved", { k: w.k, d: metres(w.d, lang), b: metres(w.believed, lang) }) : t("raWpMissed", { k: w.k, d: metres(w.d, lang), t: fmtNum(Math.round(w.t), lang, 6) }));
+    const missed = !w ? "" : w.believed !== null ? t("raWpBelieved", { k: w.k, d: metres(w.d, lang), b: metres(w.believed, lang) }) : t("raWpMissed", { k: w.k, d: metres(w.d, lang), t: fmtNum(Math.round(w.t), lang, 6) });
+    if (missed) lead.unshift(missed);
     // INS-L: judged against the site beside the recording - what it came too near to, what it missed, before the rest
     const site = (ch.stages.mission?.elements ?? []).filter((e) => e.status === "error" || e.status === "limit").sort((x, y) => Number(y.status === "error") - Number(x.status === "error"));
     if (site.length) { head.unshift(`${site[0].text.split("; ")[0]}.`); if (site[1]) lead.unshift(`${site[1].text.split("; ")[0]}.`); }
     if (!head.length && lead.length) head.push(lead.shift()!);
     if (!head.length) return null;
     const next = navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");
-    return { head: head.join(" "), lead: lead.join(" "), next };
+    // the short line: the site first, the navigation where it stands out, a waypoint, then the first element off its bounds
+    const worst = ORDER.flatMap((s) => (s === "map" || s === "look" ? [] : ch.stages[s]?.elements ?? [])).find((e) => e.status === "error");
+    const short = site[0]?.text.split("; ")[0] || a.said?.short || missed || (worst ? `${iso(worst.label)}: ${worst.text.split("; ")[0]}` : "");
+    return { head: head.join(" "), lead: lead.join(" "), short: short.replace(/\.$/, ""), next };
   }
   const els = ch.stages[step]?.elements ?? [];
   if (!els.length) return null;
@@ -56,9 +64,9 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
   // a check's reasons are joined by "; ": the first is the headline, the second its reason under it, the rest the report's
   const said = (e: (typeof els)[number]) => { const [first, second] = e.text.split("; "); return { head: `${iso(e.label)}: ${first}`, more: second ?? "" }; };
   const judged = els.filter((e) => e.status !== "none" && e.status !== "inactive");
-  if (!off.length) return { head: judged.length ? t("raAllOk", { n: judged.length }) : t("raNotJudged"), lead: "", next: after(step) };
+  if (!off.length) return { head: judged.length ? t("raAllOk", { n: judged.length }) : t("raNotJudged"), lead: "", short: "", next: after(step) };
   const rest = off.slice(1);
   const top = said(off[0]);
   const others = rest.length ? t(rest.length === 1 ? "raAlsoOne" : "raAlso", { n: rest.length, list: rest.slice(0, 4).map((e) => iso(e.label)).join(", ") + (rest.length > 4 ? " …" : "") }) : "";
-  return { head: top.head, lead: [top.more && `${top.more}.`, others && `${others}.`].filter(Boolean).join(" "), next: after(step) };
+  return { head: top.head, short: top.head, lead: [top.more && `${top.more}.`, others && `${others}.`].filter(Boolean).join(" "), next: after(step) };
 }

@@ -78,6 +78,8 @@ export const en = {
   workAreas: "Work areas",
   areaRecordings: "Recordings",
   areaSweeps: "Sweeps",
+  setRunLine: "What stands out in it, over the plots", setRunLineHint: "One line: only the largest finding, the rest a press away; nothing when nothing was found",
+  setRunLineShort: "One line", setRunLineFull: "In full", setRunLineNone: "None",
   setOpenView: "When a file opens", setOpenViewHint: "Drawn: the view that fits it opens at once - a run with its navigation and control on the map, a view of yours that fits, else a quick look at its signals",
   setOpenDrawn: "Drawn", setOpenEmpty: "Empty plot",
   railPanels: "Panels",

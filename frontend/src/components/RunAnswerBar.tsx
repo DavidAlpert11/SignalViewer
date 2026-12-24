@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, type Compared, type RunLine } from "../api";
 import { chainOpts } from "../autoSettings";
 import { useT, type TKey } from "../i18n";
 import { recordingOf } from "../mapObjects";
 import { goToFinding } from "../quality";
-import { answerOf } from "../runAnswer";
+import { answerOf, runLineOn } from "../runAnswer";
 import { actions, activeTab, useApp, type Tab } from "../store";
 import type { CheckStep } from "../store/model";
 
@@ -21,7 +21,11 @@ export default function RunAnswerBar() {
   const lang = useApp((s) => s.lang);
   const tab = useApp((s) => activeTab(s.ws));
   const tabs = useApp((s) => s.ws.tabs);
-  const step = tab?.check;
+  const as = useApp((s) => s.runLineAs);
+  // off: by Settings, unless it was asked for on this tab - or taken off on this tab, whatever Settings says
+  const on = tab ? runLineOn(tab, as) : false;
+  // asked for on a map a person made: any recording's own line
+  const step = on ? tab?.check ?? (tab?.runLine === "shown" ? "look" as const : undefined) : undefined;
   // the navigation's own signals are made by the app: the recording is the other tabs' of the check
   const rid = step ? runOf(tab) ?? tabs.filter((x) => x.check).map(runOf).find(Boolean) ?? null : null;
   const run = useApp((s) => s.runs.find((r) => r.id === rid));
@@ -37,20 +41,42 @@ export default function RunAnswerBar() {
     // the run object is made anew at every refresh of the list: its id and version say when to ask again
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, run?.id, run?.version, lang, fresh]);
-  if (step === "look" && run) return <LookLine key={run.id} runId={run.id} version={run.version ?? ""} />;
+  if (step === "look" && run) return <LookLine key={run.id} tab={tab} runId={run.id} version={run.version ?? ""} />;
   if (!step || !run || !got) return null;
   const have = tabs.map((x) => x.check).filter((x): x is CheckStep => !!x);
   const a = answerOf(got.res, step, have, lang);
   // a run whose end and navigation cannot be told (a flight log with one GNSS): what stands out in it, as any recording's
-  if (!a) return step === "map" ? <LookLine key={run.id} runId={run.id} version={run.version ?? ""} /> : null;
+  if (!a) return step === "map" ? <LookLine key={run.id} tab={tab} runId={run.id} version={run.version ?? ""} /> : null;
   const go = tabs.find((x) => x.check === a.next);
+  return (
+    <Line key={tab.id} tab={tab} step={step} short={a.short} head={a.head}
+      lead={a.lead && <>{a.lead}{step === "map" && got.res.answer && <Against runId={run.id} of={got.res.answer} />}</>}
+      next={go && <button className="btn primary ra-next" onClick={() => actions.switchTab(go.id)}>{t("raNext", { step: t(`raStep_${a.next}` as TKey) })}</button>} />
+  );
+}
+
+/** The line itself: whole, or only the largest finding with the rest a press away (nothing at all when nothing was found);
+ *  × takes it off this tab - the plot's ⋯ menu brings it back. */
+function Line({ tab, step, short, head, lead, next }: { tab: Tab; step: string; short: string; head: string; lead: ReactNode; next?: ReactNode }) {
+  const t = useT();
+  const as = useApp((s) => s.runLineAs);
+  const [open, setOpen] = useState(false);
+  const whole = as === "full" || open;
+  if (!whole && !short && tab.runLine !== "shown") return null;
+  const close = <button className="iconbtn sm ra-close" aria-label={t("raClose")} title={t("raCloseHint")} onClick={() => actions.setRunLine(tab.id, "hidden")}>×</button>;
+  if (!whole) return (
+    <section className="run-answer ra-short" aria-label={t("raLabel")} data-step={step}>
+      <p className="ra-one">{short || head}</p>
+      <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{t("raMore")}</button>{close}
+    </section>
+  );
   return (
     <section className="run-answer" aria-label={t("raLabel")} data-step={step}>
       <div className="ra-text">
-        <h2 className="ra-head">{a.head}</h2>
-        {a.lead && <p className="ra-lead">{a.lead}{step === "map" && got.res.answer && <Against runId={run.id} of={got.res.answer} />}</p>}
+        <h2 className="ra-head">{head}</h2>
+        {lead && <p className="ra-lead">{lead}{open && as !== "full" && <button className="linkbtn ra-less" aria-expanded onClick={() => setOpen(false)}>{t("raLess")}</button>}</p>}
       </div>
-      {go && <button className="btn primary ra-next" onClick={() => actions.switchTab(go.id)}>{t("raNext", { step: t(`raStep_${a.next}` as TKey) })}</button>}
+      {next}{close}
     </section>
   );
 }
@@ -94,7 +120,7 @@ function show(line: RunLine, runId: string) {
 }
 
 /** WA-8: any recording, as it opened: what stands out in it most, and *Show it* - the place, on the plots. */
-function LookLine({ runId, version }: { runId: string; version: string }) {
+function LookLine({ tab, runId, version }: { tab: Tab; runId: string; version: string }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const [line, setLine] = useState<RunLine | null>(null);
@@ -107,12 +133,7 @@ function LookLine({ runId, version }: { runId: string; version: string }) {
   }, [runId, version, lang, against, site]);
   if (!line) return null;
   return (
-    <section className="run-answer" aria-label={t("raLabel")} data-step="look">
-      <div className="ra-text">
-        <h2 className="ra-head">{line.head}</h2>
-        <p className="ra-lead" title={line.looked}>{line.brief || line.looked}{line.nav && <Against runId={runId} of={line.nav} />}</p>
-      </div>
-      {line.t0 !== null && <button className="btn primary ra-next" onClick={() => show(line, runId)}>{t("raShow")}</button>}
-    </section>
+    <Line tab={tab} step="look" short={line.short} head={line.head} lead={<><span title={line.looked}>{line.brief || line.looked}</span>{line.nav && <Against runId={runId} of={line.nav} />}</>}
+      next={line.t0 !== null && <button className="btn primary ra-next" onClick={() => show(line, runId)}>{t("raShow")}</button>} />
   );
 }

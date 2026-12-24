@@ -317,7 +317,7 @@ def test_a_model_placed_as_a_structure_to_keep_away_from_is_judged(pg):
         f.write("time,ins.lat,ins.lon,ins.alt\n" + "".join(f"{i * 0.1:.1f},{32 + i / 111194.9:.8f},35.0,30\n" for i in range(1000)))
     with open(os.path.join(d, "tower.obj"), "w") as f:
         f.write("".join(f"v {x} {y} {z}\n" for x in (-5, 5) for y in (-5, 5) for z in (0, 40)) + "f 1 2 4 3\nf 5 6 8 7\nf 1 2 6 5\nf 3 4 8 7\nf 1 3 7 5\nf 2 4 8 6\n")
-    pg.evaluate("fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': 'drawn'}})})")
+    pg.evaluate("fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': 'drawn', runLineAs: 'full'}})})")
     pg.wait_for_timeout(300)
     pg.reload()
     pg.wait_for_selector(".app")

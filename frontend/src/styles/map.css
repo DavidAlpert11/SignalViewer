@@ -197,3 +197,7 @@
 .map-still-foot > .seg { flex: none; }
 .map-still-why { margin: 0; }
 .map-still > .hprof { position: static; --hprof-h: 116px; flex: none; }
+/* L7: what the ring of the object under the pointer means */
+.ring-tip { position: absolute; z-index: 5; max-width: 260px; pointer-events: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-m); padding: var(--sp-1) var(--sp-1_5); font-size: var(--fs-xs); color: var(--ink); box-shadow: var(--shadow); }
+.ring-tip span { flex-basis: 100%; color: var(--muted); }

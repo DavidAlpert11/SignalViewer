@@ -282,12 +282,12 @@ export interface ChainResult {
 /** the angle of each moving part of the model, evenly from t0 to t1; several for one node are applied in this order */
 export interface MovingParts { t0: number; t1: number; parts: { node: string; axis: "x" | "y" | "z"; deg: number[]; signal: string }[] }
 /** `lead`: all of it (the report's); `brief`: without what was looked at, which `looked` says */
-export interface RunLine { head: string; lead: string; brief: string; n: number; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null;
+export interface RunLine { head: string; /** the largest finding alone; "" when nothing was found */ short: string; lead: string; brief: string; n: number; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null;
   nav?: Compared }
 /** what the navigation is compared with (backend/svcore/reference.py): the truth, a receiver, a person's choice, nothing -
  *  what else it could be, and the words (backend/app/run_nav.py) */
 export interface Compared { ref: string | null; kind: "truth" | "precise" | "gnss" | "chosen" | "none"; choices: { name: string; cls: string }[];
-  said: { head: string; lead: string; against: string; leads: boolean } | null }
+  said: { head: string; lead: string; against: string; leads: boolean; short: string } | null }
 /** WA-6: what a run came to (backend/svcore/chain_answer.py) - the end's and the waypoint's words are runAnswer.ts's */
 export interface RunAnswer extends Compared {
   end: { d: number; t: number; closing: boolean; rate: number } | null;
