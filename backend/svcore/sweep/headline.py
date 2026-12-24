@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Sequence
 import numpy as np
 import pandas as pd
 
-from svcore.sweep.conclude import exact, said
+from svcore.sweep.conclude import exact, known, said
 from svcore.sweep.evaluate import Prepared, _goal_blank, _py, _run_meets, answer, is_ready, prepare, said_of_tables, source_of
 
 ROWS = 500                                   # combinations told one by one where they were measured
@@ -26,7 +26,7 @@ NOT_FINAL = ("missing", "unmatched", "incomplete", "never_sent", "so_far")
 
 
 def _set(values: Dict[str, Any]) -> str:
-    return ", ".join(f"{k} {exact(v)}" for k, v in values.items())
+    return ", ".join(f"{k} {exact(v)}" for k, v in values.items() if known(v))
 
 
 def _at(values: Dict[str, Any]) -> str:
@@ -429,6 +429,9 @@ class _Head:
         x = w.get("program_changed")
         if x is not None:
             out.append(said("h_program", was=x["was_round"], now=x["round"]) if x["round"] != x["was_round"] else said("h_program_in", now=x["round"]))
+        w_ = (self.a.get("computed_on") or {}).get("written")
+        if w_:
+            out.append(said("h_written", k=w_["runs"], now=w_["rounds"][-1]))
         if state not in ("missing", "unmatched") and "runs_missing" in w:
             m = w["runs_missing"]
             out.append(said("h_missing" if m["sent"] - m["back"] != 1 else "h_missing1", k=m["sent"] - m["back"], of=self.a["computed_on"]["sent"]))
@@ -457,7 +460,7 @@ class _Head:
         inputs = (pic or {}).get("inputs") or {}
         names = [x for x in self.p.params if x != source_of(self.p.df)]
         first = ((pic or {}).get("chosen_input") if mark == "chosen" else None) or (pic or {}).get("input") or \
-            next((x for x in names if self.p.df[x].nunique() > 1), names[0] if names else None)
+            next((x for x in names if pd.api.types.is_numeric_dtype(self.p.df[x]) and self.p.df[x].nunique(dropna=False) > 1), names[0] if names else None)          # (the one the page draws along: pictureOf.ts)
         if first is None:
             return []
         for x in inputs:

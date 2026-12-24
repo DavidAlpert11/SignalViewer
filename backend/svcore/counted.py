@@ -118,6 +118,7 @@ class Counting:
     not_counted: Set[int] = field(default_factory=set)
     left_out: Set[int] = field(default_factory=set)
     gone_on_without: Set[int] = field(default_factory=set)
+    written: Set[int] = field(default_factory=set)      # its files are there and nobody started it from here (study-next): nothing runs
     runs: Optional[List[Run]] = None                    # the history's runs of this table (None: no study)
     fill: Dict[str, Any] = field(default_factory=dict)  # an input added since: its value in the runs before it
     only: Dict[str, Any] = field(default_factory=dict)  # an input removed since: the runs of this value alone
@@ -140,7 +141,7 @@ class Counting:
         return self.not_counted | self.left_out
 
     def __str__(self) -> str:                           # how a question that carries it is told from another
-        return f"{self.version}|{self.found}|{self.newest}|{sorted(self.not_counted)}|{sorted(self.left_out)}|{sorted(self.gone_on_without)}|{self.fill}|{self.only}|{self.assumed}" \
+        return f"{self.version}|{self.found}|{self.newest}|{sorted(self.not_counted)}|{sorted(self.left_out)}|{sorted(self.gone_on_without)}|{sorted(self.written)}|{self.fill}|{self.only}|{self.assumed}" \
                f"|{sorted(self.tables_not_counted)}|{[(r.id, r.entry, r.rows, r.missing, r.changed) for r in self.ready]}|{self.doubles}"
 
 
@@ -169,7 +170,7 @@ def of_study(s: studies.Study, t: studies.TableSpec, own_names: bool = False) ->
     declared = [c for v in (start.scenarios if start else {}).values() for c in v]
     return Counting(
         found=True, sent=list(sent), per_run=mc.per_run if mc is not None else None, not_counted=round_choice(s, "not_counted"),
-        left_out=round_choice(s, "left_out"), gone_on_without=round_choice(s, "gone_on_without"),
+        left_out=round_choice(s, "left_out"), gone_on_without=round_choice(s, "gone_on_without"), written=written(s),
         runs=runs if s.history else None, fill={name(c): v for c, v in table_fill(t).items()},
         only={name(c): v for c, v in table_only(t).items()}, twins=dict(t.rename) if own_names else {},
         assumed={name(c): v for c, v in studies.by_column(s, "assumed").items()},
@@ -185,6 +186,21 @@ def _ready(s: studies.Study, t: studies.TableSpec) -> Dict[str, Any]:
     b = s.extra.get(table_match.DOUBLES)
     return {"ready": ready, "keys": [c for c, n in table_match._needs(s, t).items() if n["kind"] != "output"],
             "doubles": dict(b) if isinstance(b, dict) else {}} if ready else {}
+
+
+def written(s: studies.Study) -> Set[int]:
+    """The last round, when only its files were written (`study-next`): nobody sent it from here and nothing of it came."""
+    r = s.history[-1] if s.history else None
+    return {r.round} if r is not None and not _started(s, r) and all(p.state not in ("done", "partly done", "failed") for p in r.proposals) else set()
+
+
+def _started(s: studies.Study, r: studies.Round) -> bool:
+    """Its command was run from here (or the round is of before that was kept): its record says so."""
+    from svcore import launcher
+    try:
+        return bool(launcher._read_record(launcher.round_dir(s, r)))
+    except (OSError, ValueError):
+        return False
 
 
 def _ended(s: studies.Study, r: studies.Round) -> bool:
@@ -520,7 +536,7 @@ def _values(df: pd.DataFrame, i: int, names: Sequence[str]) -> Dict[str, Any]:
 # ------------------------------------------------------------------ what an answer is computed on (E4)
 
 def run_counts(raw: pd.DataFrame, c: Counting) -> Dict[int, Dict[str, int]]:
-    """Per round: the runs sent, back, failed, not run and still waited for - the study's own runs, read against the
+    """Per round: the runs sent, back, failed, not run and still waited for (`written`: only written, a round nobody sent) - the study's own runs, read against the
     table (a run whose rows are far or unmatched is not back); with no study, the table's rows by their run."""
     st, rn = states(raw), round_numbers(raw)
     seen: Dict[Tuple[int, str], str] = {}
@@ -543,6 +559,9 @@ def run_counts(raw: pd.DataFrame, c: Counting) -> Dict[int, Dict[str, int]]:
         if s in ("failed", "not_run") and x.state == "waiting":
             s = "waiting"
         n[{"done": "back", "failed": "failed", "waiting": "waiting"}.get(s, "unmatched" if s in NO_RUN else "not_run")] += 1
+    for k in c.written:                                  # nothing of it came: its files wait for somebody to send them
+        if k in out and out[k]["waiting"] == out[k]["sent"]:
+            out[k].update(waiting=0, written=out[k]["sent"])
     return out
 
 
@@ -597,7 +616,7 @@ def _cuts(parts: Sequence[Part], back: int) -> Tuple[int, List[Dict[str, Any]]]:
 def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dict[str, Any]:
     """E4: what a ranking was computed on - the same block in every answer (page, CLI, MCP) - and its warnings
     [{code, ...args}]. tables: the study's, as read. Two sums hold: sent = back + failed + not_run + unmatched + waiting, over the
-    counted rounds; and back + the rows of the counted `tables` = runs (in the calculation) + the n of each of `cut` (_cuts).
+    counted rounds that were sent (`written`: {rounds, runs} of those that were not); and back + the rows of the counted `tables` = runs (in the calculation) + the n of each of `cut` (_cuts).
         runs_missing       {rounds, sent, back, failed, not_run}: runs of counted rounds that gave no result (nor did
                            their set in the same scenario before or since), not gone on without - no star
         round_not_matched  {round, sent}: a counted round none of whose runs could be matched - no star
@@ -614,7 +633,7 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
         for k, n in run_counts(raw, c).items():
             p = per.setdefault(k, dict.fromkeys(n, 0))
             for a, b in n.items():
-                p[a] += b
+                p[a] = p.get(a, 0) + b
         n_diff, first = rows.repeated(judged)
         differently += n_diff
         examples += first
@@ -622,7 +641,8 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
         for made, n_ in rows.since.items():
             since[made] = since.get(made, 0) + n_
     skip = c0.skipped
-    on = {k: n for k, n in sorted(per.items()) if k not in skip}
+    on = {k: n for k, n in sorted(per.items()) if k not in skip and not n.get("written")}
+    only = {k: n["written"] for k, n in sorted(per.items()) if k not in skip and n.get("written")}
 
     def total(what: str, among: Optional[Dict[int, Dict[str, int]]] = None) -> int:
         return sum(n[what] for n in (on if among is None else among).values())
@@ -632,6 +652,7 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
         "not_run": total("not_run"), "unmatched": total("unmatched"), "waiting": total("waiting"),
         "not_counted": sorted(k for k in per if k in skip),
         "per_round": [{"round": k, **n, "counted": k not in skip} for k, n in sorted(per.items())],
+        **({"written": {"rounds": list(only), "runs": sum(only.values())}} if only else {}),
         **_ready_said(tables), "repeated_differently": differently,
         "repeated": examples[:SHOWN],
         "goal": goal, "limits": list(limits)}
@@ -758,6 +779,7 @@ def said(answer: Dict[str, Any]) -> List[str]:
     which = f"{n} of {of} rounds ({rounds_reader.said(on['rounds'])})" if of > MANY and n else rounds(on["rounds"])         # M7
     out = [f"Computed on {' and '.join([which] * bool(on['rounds']) + names)}: {on['back']} of {on['sent']} runs came back"
            + (f" ({', '.join(lost)})" if lost else "") + "."
+           + (f" Round {rounds_reader.said(on['written']['rounds'])} is written, not sent (runs: {on['written']['runs']})." if on.get("written") else "")
            + (f" Not counted: {', '.join(more)}." if more else "")
            + _cut_said(on) + "".join(f" {x['text']}" for x in (on.get("doubles") or {}).get("said") or [])
            + (f" Only compared: {', '.join(x['name'] for x in on['tables_compared'])}." if on.get("tables_compared") else "")

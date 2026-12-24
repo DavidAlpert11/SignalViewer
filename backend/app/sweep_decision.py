@@ -18,7 +18,7 @@ import math
 import os
 from typing import Any, Dict, List, Optional
 
-from svcore.sweep.conclude import exact
+from svcore.sweep.conclude import exact, known
 from svcore.sweep.decision import Decision, DecisionError, check, decide, key
 from svcore.sweep.boss_page import ltr
 from svcore.sweep.boss_picture import number
@@ -234,9 +234,9 @@ WORDS: Dict[str, Dict[str, str]] = {
         "needsSayRun": "אף צירוף שהורץ בכל המקרים לא בתוך כל הגבולות שם. כל מגבלה - כמה היא צריכה לזוז כדי שאחד מהם יתאים לכולם:",
         "tradeNoFrontRun": "אף צירוף שהורץ בכל המקרים לא בתוך כל הגבולות שם: כל נקודה מראה על מה הצירוף מוותר, ובאדום - בכמה מקרים הוא שובר מגבלה. "
                            "הדרך החוצה - בהחלטה הנדרשת.",
-        "propIfPlan": "אם {c}", "propBest": "הטובה ביותר שם", "propGivesUp": "מוותרת על {p} שם",
-        "propLosesUpTo": "מפסידה עד {p} באחרים", "propHoldsAll": "בתוך הגבולות בכל מקרה",
-        "propBreaksPlan": "שוברת מגבלה אם {c}",
+        "propIfPlan": "אם {c}", "propBest": "הטוב ביותר שם", "propGivesUp": "מוותר על {p} שם",
+        "propLosesUpTo": "מפסיד עד {p} באחרים", "propHoldsAll": "בתוך הגבולות בכל מקרה",
+        "propBreaksPlan": "שובר מגבלה אם {c}",
         "caseByCase": "מקרה אחר מקרה", "propSetting": "צירוף", "propElsewhere": "במקרים האחרים",
         "dGreedy": "או לקחת את התוצאה הטובה ביותר אם {c}, ‏{s}, ולקבל: {x}.",
         "needsTitle": "מה זה ידרוש", "needsSay": "אין צירוף שבתוך כל הגבולות בכל המקרים. כל מגבלה - כמה היא צריכה "
@@ -251,11 +251,11 @@ WORDS: Dict[str, Dict[str, str]] = {
                      "הוא שובר מגבלה (✗n: ב-n מקרים אחרים). הקו הירוק מחבר את הצירופים שאין טוב מהם בשניהם; ★ הפשרה "
                      "הטובה ביותר; הגודל - ההפסד המשוקלל לפי הסבירות. לחיצה על נקודה מציגה אותה בכוונון עבור…",
         "tradeX": "ויתור ב-{c} (התכנון)", "tradeY": "ההפסד הגדול במקרים האחרים",
-        "tradeExp": "משוקלל לפי הסבירות", "tradeFailsPlan": "✗ שוברת בתכנון", "tradeFailsElse": "✗ שוברת באחרים", "tradeGreedy": "הטובה ל-{c}",
+        "tradeExp": "משוקלל לפי הסבירות", "tradeFailsPlan": "✗ שובר בתכנון", "tradeFailsElse": "✗ שובר באחרים", "tradeGreedy": "הטוב ל-{c}",
         "tradeKnee": "הצירוף ה-{n} בטיבו עבור {c} ({s}) מוותר על {x} שם ומפסיד לכל היותר {y} במקרים האחרים, "
                      "ונשאר "
                      "בתוך כל הגבולות, בעוד שהטוב ביותר עבורו {g}.",
-        "tradeGreedyBreaks": "שוברת מגבלה ב-{n} מקרים אחרים", "tradeGreedyLoses": "מפסידה עד {y}",
+        "tradeGreedyBreaks": "שובר מגבלה ב-{n} מקרים אחרים", "tradeGreedyLoses": "מפסיד עד {y}",
         "tradeIsBest": "הצירוף הטוב ביותר עבור {c} הוא גם הפשרה הטובה ביותר: אין צירוף שמוותר פחות שם ומפסיד פחות באחרים.",
         "tradeNoFront": "אין צירוף שבתוך כל הגבולות בכל המקרים שבתחום: כל נקודה מראה על מה הצירוף מוותר, ובאדום - בכמה מקרים "
                         "הוא שובר מגבלה. הדרך החוצה - בהחלטה הנדרשת.",
@@ -594,7 +594,7 @@ def head_said(r: Dict[str, Any], lang: str) -> Optional[Dict[str, Any]]:
         return set_said({k: x for k, x in p.items() if k != src}) + (f" ({stem(p[src])})" if src in p else "")
     return {"title": (marks.get(str(h["mark"]), "") if h["title"]["code"] == "h_set" else "") + t.parts([h["title"]]), "lines": [line(x) for x in h["lines"]], "notes": [t.parts([x]) for x in h["notes"]],
             "final": v["final"], "star": at, "judged": v["judged"],
-            "places": [[place(x["values"]), x["n"]] for x in v["places"]],          # the numbers Results gives them: a number is one combination on every screen
+            "places": None if v["places"] is None else [[place(x["values"]), x["n"]] for x in v["places"]],          # the numbers Results gives them: a number is one combination on every screen
             "each": [{"values": x["at"], "at": set_said(x["at"]), "set": of(x["best"]["params"]) if x["best"] else "", "goal": x["best"]["goal"] if x["best"] else None, "holding": x["holding"], "sets": x["sets"]} for x in v["each"]] if v.get("each") else None}
 
 
@@ -794,10 +794,10 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
         return _fv(g["cases"][w]["value"])
 
     def set_name(i: int) -> str:
-        return ", ".join(f"{p} = {_fv(v)}" for p, v in zip(g["params"], g["sets"][i]))
+        return ", ".join(f"{p} = {_fv(v)}" for p, v in zip(g["params"], g["sets"][i]) if known(v))
 
     def set_short(i: int) -> str:            # R48-B6: with the parameters' names, as the page writes it
-        return " · ".join(f"{p} {_fv(v)}" for p, v in zip(g["params"], g["sets"][i]))
+        return " · ".join(f"{p} {_fv(v)}" for p, v in zip(g["params"], g["sets"][i]) if known(v))
 
     def broken(z: Dict[str, Any]) -> str:
         if z["past"] is None:

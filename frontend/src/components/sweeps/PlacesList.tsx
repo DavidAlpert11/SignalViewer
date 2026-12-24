@@ -25,7 +25,7 @@ export default function PlacesList({ study, c, closer }: { study: Study; c: Conc
   const mine = c && !rows.includes(chosenApart(c)?.set ?? -1) ? chosenApart(c) : null;           // chosen, and none of these: its own row, first
   const [all, setAll] = useState(false), cut = places && places.length > FIRST && !all ? places.length - FIRST : 0;
   const open = (i: number) => useSweeps.getState().setView({ pinned: i });
-  const cells = (i: number) => (wide ? <td><bdi dir="ltr">{params.map((p) => `${p.name} ${labelOf(p, p.values[i])}`).join(", ")}</bdi></td> : params.map((p) => <td key={p.name} className="num">{p.name === src ? tableOf(study, i) : labelOf(p, p.values[i])}</td>));
+  const cells = (i: number) => (wide ? <td><bdi dir="ltr">{params.filter((p) => labelOf(p, p.values[i]) !== "–").map((p) => `${p.name} ${labelOf(p, p.values[i])}`).join(", ")}</bdi></td> : params.map((p) => <td key={p.name} className="num">{p.name === src ? tableOf(study, i) : labelOf(p, p.values[i])}</td>));
   const span = (wide ? 1 : params.length) + (goal ? 1 : 0), one = places?.[0];
   const title = places ? placesSaid(t, places) : t(c?.state === "none_holds" ? "rvClosest" : "rvFirst", { n: fmtInt(rows.length, lang) });
   return (

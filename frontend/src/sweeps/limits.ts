@@ -18,6 +18,18 @@ export function limitsOn(conditions: Condition[], name: string, col?: Col): Axis
   return out;
 }
 
+/** The limits as they are said: of two on one column and one way ("at most 25", "at most 30"), asked of every run, the
+ *  tighter - the other adds nothing (the page for the boss: boss_page.tightest). `any`: one is enough, so each says something. */
+export function tightest(conditions: Condition[], any = false): Condition[] {
+  const way = (c: Condition): number => (c.in || (c.mode ?? "all") !== "all" || !PLAIN.has(c.op) ? 0 : c.op[0] === "<" ? -1 : 1), out: Condition[] = [];
+  for (const c of conditions) {
+    const w = way(c), k = any || !w ? -1 : out.findIndex((x) => x.column === c.column && way(x) === w);
+    if (k < 0) out.push(c);
+    else if ((c.value - out[k].value) * w > 0 || (c.value === out[k].value && c.op.length === 1)) out[k] = c;
+  }
+  return out;
+}
+
 interface Blocker { i: number; label: string; op?: string; drop: number; at: number | null }
 
 /** R48-A3 / A6: when no set holds the goal's limits together, the limits that block - each with how many sets would

@@ -546,6 +546,8 @@ def show(path: str) -> Dict[str, Any]:
         pool_counts = {k: pool.get(k) for k in ("sets", "combos", "runs", "remaining", "estimated")}
     except Exception as e:                               # a space that cannot be counted: said, not a failure
         pool_counts = {"error": str(e)}
+    from svcore import counted
+    only = counted.written(s)
     tree = branches.tree(s)
     best, concluded = _best(s), _concluded(s)
     out: Dict[str, Any] = {
@@ -566,7 +568,8 @@ def show(path: str) -> Dict[str, Any]:
         "goal": {t.id: {"expr": t.objective.expr, "sense": t.objective.sense, "constraints": t.constraints,
                          **({"label": goal_label(t.objective), "terms": goal_terms(t.objective)} if goal_terms(t.objective) else {})} for t in s.tables},
         "rounds": [{"round": r.round, "runs": len(r.proposals), "strategy": r.extra.get("strategy"),
-                    "states": {st: sum(1 for p in r.proposals if p.state == st) for st in {p.state for p in r.proposals}}}
+                    "states": {st: sum(1 for p in r.proposals if p.state == st) for st in {p.state for p in r.proposals}},
+                    **({"written": True} if r.round in only else {})}               # (its files are there, nobody sent it)
                    for r in s.history],
         "points": loop.counted_points(s),
         "best": best, "conclusion": concluded, "head": before(s) if not s.history else (concluded or {}).get("head"),
@@ -613,7 +616,8 @@ def cmd_show(a: argparse.Namespace) -> int:
           + (f" - {sc['runs_per_set']} runs per set" if sc["runs_per_set"] else ""))
     r = d["run"]
     print(f"  runs on {r['on']}" + (f", {r['workers']} at once" if r["workers"] else "") + f": {' '.join(r['command'])}")
-    print(f"  judged by: {', '.join(f'{k} {v}' for k, v in d['judge'].items())}; {len(d['rounds'])} round(s) done")
+    print(f"  judged by: {', '.join(f'{k} {v}' for k, v in d['judge'].items())}; {sum(not x.get('written') for x in d['rounds'])} round(s) done"
+          + "".join(f"; round {x['round']} is written, not sent (runs: {x['runs']})" for x in d['rounds'] if x.get('written')))
     cut = d.get("interrupted")
     if cut:
         why = {"closed": "the app was closed", "disk_full": "the disk was full"}.get(cut["why"], "it was stopped")

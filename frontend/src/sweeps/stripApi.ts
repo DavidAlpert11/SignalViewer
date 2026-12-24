@@ -35,7 +35,7 @@ export interface SaidTable { id: string; name: string; rows: number; no_result?:
 export interface Doubles { both: number; same: number; other: number; repeats: number; inside?: { name: string; rows: number }[]; keep: string | string[]; choices: string[]; said: Said[] }
 export interface ComputedOn {
   rounds: number[]; not_counted: number[]; cut: Cut[]; runs: number; fixed?: number;
-  sent?: number; back?: number; failed?: number; not_run?: number; unmatched?: number; waiting?: number;
+  sent?: number; back?: number; failed?: number; not_run?: number; unmatched?: number; waiting?: number; /** its files are there, nobody sent it */ written?: { rounds: number[]; runs: number };
   per_round?: { round: number; sent: number; back: number; failed: number; not_run: number; unmatched: number; waiting: number; counted: boolean }[];
   tables?: SaidTable[]; tables_not_counted?: SaidTable[]; tables_compared?: SaidTable[]; doubles?: Doubles;
   rows?: number; no_result?: number;

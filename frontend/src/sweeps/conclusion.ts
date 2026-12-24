@@ -70,8 +70,8 @@ export const whatIf = (s: Study, column: string, value: string | number): Promis
 
 const iso = (v: string): string => `\u2068${v}\u2069`;
 export const val = (v: unknown): string => (typeof v === "number" ? fmtValue(v) : String(v ?? "–"));
-/** "azimuth 60, distance 1750" - in its own direction inside a Hebrew line */
-export const setSaid = (v: Record<string, unknown>): string => `\u2066${Object.entries(v).map(([k, x]) => `${k} ${val(x)}`).join(", ")}\u2069`;
+/** (an input of another design choice has no value: it is not named) "azimuth 60, distance 1750" - in its own direction inside a Hebrew line */
+export const setSaid = (v: Record<string, unknown>): string => `\u2066${Object.entries(v).filter(([, x]) => x !== null && x !== undefined).map(([k, x]) => `${k} ${val(x)}`).join(", ")}\u2069`;
 
 /** "0 and 5" */
 const amongSaid = (t: TFn, v: (string | number)[]): string => { const w = v.map((x) => iso(val(x))); return w.length > 1 ? t("cc_and", { a: w.slice(0, -1).join(", "), b: w[w.length - 1] }) : w.join(""); };

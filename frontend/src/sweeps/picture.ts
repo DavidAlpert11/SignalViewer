@@ -37,6 +37,7 @@ export function scalesOf(p: PictureXY, w: number, h: number, px = 13): Scales {
   const seeY = (v: number | null) => { if (v !== null && Number.isFinite(v)) { ylo = Math.min(ylo, v); yhi = Math.max(yhi, v); } };
   for (let i = 0; i < p.dots.x.length; i++) { if (Number.isFinite(p.dots.y[i])) { seeX(p.dots.x[i]); seeY(p.dots.y[i]); } }
   for (const l of p.lines) for (const q of l.pts) { seeX(q.x); seeY(q.y); }
+  // (of another design choice, with no value of this input: it has no place here - never a mark cut off at the edge)
   for (const m of p.marks) { seeX(m.x); seeY(m.y); }
   for (const v of p.lost) seeX(v);
   if (p.dots.x.length === 0) for (const q of p.ticks) seeX(q.v);
@@ -162,7 +163,7 @@ function drawXY(p: PictureXY, d: Draw): string {
   const taken: { x: number; y: number }[] = [];
   // two combinations at one point: their marks side by side, and the value once
   const same = (a: Mark, b: Mark) => Math.abs(s.x(a.x) - s.x(b.x)) < 4 * k && Math.abs(s.y(a.y) - s.y(b.y)) < 4 * k;
-  for (const m of [...p.marks].reverse()) {           // the star last: on top
+  for (const m of [...p.marks].reverse().filter((q) => Number.isFinite(q.x) && Number.isFinite(q.y))) {           // the star last: on top
     const x = s.x(m.x), y = s.y(m.y), before = p.marks.slice(0, p.marks.indexOf(m)).filter((q) => same(q, m)).length;
     mark(x + before * 22 * k * (x > s.right - 60 * k ? -1 : 1), y, m);
     if (!m.text || before) continue;

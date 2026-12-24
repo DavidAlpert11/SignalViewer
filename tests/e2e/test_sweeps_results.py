@@ -114,8 +114,8 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".ask-form .iconbtn").click()
     # 6. the decision: the reason is the user's own; kept with the study, one Undo
     pg.locator("[data-act=choose]").click()
-    assert pg.locator(".cho-why input").input_value() == ""
-    pg.fill(".cho-why input", "solid, payload stays at 100")
+    assert pg.locator(".cho-why .input").input_value() == ""
+    pg.fill(".cho-why .input", "solid, payload stays at 100")
     pg.locator(".cho-ok").click()
     pg.wait_for_selector("[data-testid=sw-chosen]:has-text('solid, payload stays at 100')")
     assert pg.evaluate("window.__svStudy.state().study.chosen.set") == {"azimuth": 60, "gain": 2}
@@ -214,7 +214,7 @@ def test_the_chosen_one_is_never_the_star(pg, tmp_path):
     pg.wait_for_selector(".cho-way:has-text('ticked')")
     first = pg.locator(".cho-way").first
     assert "ticked" in first.inner_text() and first.locator("input").is_checked()
-    pg.fill(".cho-why input", "it is what we have")
+    pg.fill(".cho-why .input", "it is what we have")
     pg.locator(".cho-ok").click()
     pg.wait_for_selector("[data-testid=sw-chosen]:has-text('it is what we have')")
     assert pg.locator(".fr-answer").get_attribute("data-mark") == "check"

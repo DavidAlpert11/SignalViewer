@@ -6,6 +6,7 @@ import { fmtInt, useT, type TFn, type TKey } from "../../i18n";
 import { useApp } from "../../store";
 import { limitSaid, said, val, type Conclusion } from "../../sweeps/conclusion";
 import { heldOf, leftOutText, missedText, noScenario, partOf } from "../../sweeps/coverage";
+import { tightest } from "../../sweeps/limits";
 import { goFlow } from "../../sweeps/goFlow";
 import { lacking, runMissing, runsFromApp } from "../../sweeps/missing";
 import { setScreen, useScreen } from "../../sweeps/screen";
@@ -25,8 +26,8 @@ const SHOWN_LIMITS = 3;
 function lookedFor(t: TFn, s: Study, c: Conclusion | null): string {
   const q = s.question, objs = q.objectives.length ? q.objectives : q.goal ? [q.goal] : [];
   const goals = objs.map((o) => t(o.direction === "max" ? "rvLarge" : "rvSmall", { c: `\u2068${o.column === "#score" ? t("cc_score") : o.column}\u2069` }));
-  const limits = (s.answer?.conditions ?? []).map((x, i) => {
-    const d = q.conditions[i];
+  const said_ = tightest(q.conditions, q.combine === "or");
+  const limits = (s.answer?.conditions ?? []).map((x, i) => ({ x, d: q.conditions[i] })).filter(({ d }) => !d || said_.includes(d)).map(({ x, d }) => {
     return limitSaid(t, d, x.label, !!d && objs.length === 1 && d.column === objs[0].column);
   });
   const shown = limits.length > SHOWN_LIMITS ? [...limits.slice(0, SHOWN_LIMITS), t("rvMoreLimits", { n: limits.length - SHOWN_LIMITS })] : limits;

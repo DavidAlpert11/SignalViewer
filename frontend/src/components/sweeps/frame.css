@@ -103,7 +103,7 @@
 .cho-way b { margin-inline-end: 6px; }
 .cho-way input { accent-color: var(--ink-strong); }
 .cho-why { display: flex; flex-direction: column; gap: 4px; color: var(--muted); }
-.cho-why .input { width: 100%; }
+.cho-why .input { width: 100%; height: auto; min-height: 3.4em; max-height: 12em; padding-block: 5px; line-height: 1.4; resize: vertical; overflow-y: auto; field-sizing: content; }
 .cho-ok { align-self: flex-start; }
 
 .rd-setup { display: flex; flex-direction: column; gap: 8px; overflow: auto; }

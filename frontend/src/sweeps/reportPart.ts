@@ -15,7 +15,7 @@ import { say } from "./notify";
 import { hasFilter } from "./filters";
 import { filterParts, setKeep } from "./tabs";
 import { filterText, fmtValue } from "./scales";
-import { acrossOf, sweepsIdle, useSweeps, wireQuestion, type Study } from "./state";
+import { acrossOf, assumptionsOf, sweepsIdle, useSweeps, wireQuestion, type Study } from "./state";
 import { heldOf, inAllText, judgeText, noScenario } from "./coverage";
 import { reopenLastStudies } from "./reopen";
 import { activeColumns, activeParams, colLabel, showKeyOf, showWord, mapAxes, mapList, mapSpec, scopeKey, scopeMask, setColumns, shownAxes, tableColumns, tableRows } from "./view";
@@ -36,8 +36,9 @@ function questionLines(t: TFn, s: Study): string[] {
   const q = s.question;
   const out = [`${t("swRoleParam")}: ${activeParams(s).map((c) => colLabel(t, s, c)).join(", ")}`];
   const holds = new Set(activeColumns(s, "hold"));
+  const assumed = new Set(assumptionsOf(s));
   for (const h of s.columns.filter((c) => holds.has(c.name)))
-    out.push(`${t("swRoleHold")} - ${h.name}: ${(q.holdValues[h.name]?.length ? q.holdValues[h.name] : h.values ?? []).join(", ")}`);
+    out.push(`${t(assumed.has(h.name) ? "swRepAssumed" : "swRoleHold")} - ${h.name}: ${(q.holdValues[h.name]?.length ? q.holdValues[h.name] : h.values ?? []).join(", ")}`);
   if (q.removed.length) out.push(t("swRepRemoved", { list: q.removed.join(", ") }));
   q.goals.forEach((g, i) => {
     const where = (c: (typeof g.conditions)[number]) => (c.mode === "all" ? inAllText(t, s) : c.mode === "atLeast" ? `${t("swAtLeast")} ${c.k}`
@@ -182,7 +183,7 @@ function studyPart(lang: Lang): Record<string, unknown> | null {
   const labels: Record<string, string> = Object.fromEntries(keys.map((k) => [k, t(`sr${k[0].toUpperCase()}${k.slice(1)}` as never)]));
   labels.done = t("srDoneRuns");
   labels.holds = t("srHolds", { n: "{n}", of: "{of}" });
-  labels.more = t("srMore", { n: "{n}" });
+  labels.more = t(c.study.tables.length === 1 ? "srMoreOne" : "srMore", { n: "{n}" });
   labels["#hl"] = t("swRepHl", { name: c.study.name || "", h: "{h}", n: "{n}" });
   // MC: the best against the runner-up in the report's language (sweeps_common.report_html)
   for (const [k, key] of [["mcBetter", "srMcBetter"], ["mcCannotTell", "srMcCannotTell"], ["mcTooFew", "srMcTooFew"]] as const)

@@ -828,6 +828,10 @@ def test_no_screen_speaks_of_a_scenario_that_is_not_used():
         about = mine["set"] if mine and mine["is"] != 1 else best["set"] if best else None
         data = answer(p, q)["data"]
         where = None if about is None else winds_of(df, {k: data[k][about] for k in p.params})
+        if not q["conditions"]:                               # no limit: nothing meets one ("no limit is set", and beside it "The 5 nearest: 5 meet the limits")
+            told = json.dumps(c, default=str)
+            assert not re.search(r"\bmeets? the limit", told), (n, re.findall(r".{60}meets? the limit.{20}", told))
+            seen.add("no limit")
         for lang in ("en", "he"):
             said_ = BARE(sweep_decision.part(r, lang, figures=False))
             s = sweep_decision.spec(r, lang)
@@ -867,7 +871,7 @@ def test_no_screen_speaks_of_a_scenario_that_is_not_used():
                     assert [(y["column"], y["at"]) for y in b["left"]] == [("wind", winds_of(df, {"_source": x["value"], **b["params"]}))], n
             seen.add("options")
         seen |= {"one" if one else "many", "mine" if mine else "star" if best else "none"}
-    assert seen == {"apart", "alike", "options", "one", "many", "mine", "star", "none"}, seen
+    assert seen == {"no limit", "apart", "alike", "options", "one", "many", "mine", "star", "none"}, seen
 
 
 def test_no_offer_over_cases_a_combination_was_not_run_in():
@@ -911,5 +915,7 @@ def test_no_offer_over_cases_a_combination_was_not_run_in():
         # one number, one combination: the page has Results' numbers
         c = conclusion(prepare(df, q), answer(prepare(df, q), q), q)
         whole = transfer_spec(df, q, {"whole": True})
-        assert [(whole["grid"]["sets"][i], k) for i, k in sweep_decision.spec(whole, "en")["head"]["places"]] == [([y["values"]["a"], y["values"]["b"]], y["n"]) for y in c["places"] if not y["star"]], n
+        listed = sweep_decision.spec(whole, "en")["head"]["places"]
+        assert (listed is None) == (c["state"] != "ok" or not any(y["stands"] for y in c["places"])), n
+        assert listed is None or [(whole["grid"]["sets"][i], k) for i, k in listed] == [([y["values"]["a"], y["values"]["b"]], y["n"]) for y in c["places"] if not y["star"]], n
     assert seen == {"apart", "open", "none", "good"}, seen

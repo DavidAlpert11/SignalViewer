@@ -45,6 +45,7 @@ export const en = {
   tpNotRun1: "1 did not run",
   tpUnmatched: "{n} do not match what was sent",
   tpUnmatched1: "1 does not match what was sent",
+  tpWritten: "Round {list} is written, not sent (runs: {n}).",
   tpWaiting: "{n} still running",
   tpWaiting1: "1 still running",
   tpReadAll: "{n} rows read.", tpRead: "{n} rows read, {e} without a result.",

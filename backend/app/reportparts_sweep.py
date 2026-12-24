@@ -332,6 +332,7 @@ def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, s
     def name(x: Dict[str, Any]) -> str:                    # (a table by its own name, not by the column that says which)
         return " / ".join(stem(v["value"]) if v["column"] == src else f"{v['column']}={v['value']}" for v in x["path"])
     leaves: List[Dict[str, Any]] = []
+    none = lambda x: S_["sv_opts_no_value"].format(g=r["goal"]["column"]) if x["holding"] else S_["sv_opts_none"]         # noqa: E731
 
     def flat(ns: List[Dict[str, Any]]) -> None:
         for x in ns:
@@ -342,7 +343,7 @@ def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, s
     flat(r.get("children") or [])
     if r.get("where"):                                    # (each measured in some scenarios only: the best in each, none over all)
         say = lambda v: fmt_column([v])[0] if isinstance(v, (int, float)) else str(v)
-        by = [[name(x), " · ".join(f"{k} {say(v)}" for k, v in e["at"].items()), " · ".join(f"{L.get(k, k)} {say(v)}" for k, v in (e["params"] or {}).items()) or S_["sv_opts_none"],
+        by = [[name(x), " · ".join(f"{k} {say(v)}" for k, v in e["at"].items()), " · ".join(f"{L.get(k, k)} {say(v)}" for k, v in (e["params"] or {}).items()) or none(e),
                ("★ " if e["star"] else "") + say(e["goal"]) if e["goal"] is not None else "—", f"{e['holding']} / {e['sets']}"] for x in leaves for e in x.get("each") or []]
         p.say("%s %s" % (h, S_["sv_opts_h"]))
         p.say(S_["sv_opts_lead_at"])
@@ -352,7 +353,7 @@ def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, s
     for x in leaves:
         b = x.get("best")
         if not b:
-            rows.append([name(x), S_["sv_opts_none"], "—", "—", "—"])
+            rows.append([name(x), none(x), "—", "—", "—"])
             continue
         sets = " · ".join("%s %s" % (L.get(k, k), fmt_column([v])[0] if isinstance(v, (int, float)) else v) for k, v in b["params"].items())
         at = " · ".join("%s %s" % (L.get(y["column"], y["column"]), ", ".join(fmt_column([v])[0] if isinstance(v, (int, float)) else v for v in y["at"])) for y in b["left"] if y["at"])
@@ -499,11 +500,15 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
                 typed = (", ".join(e(v) for v in sp.values) if sp.values else
                          " – ".join(x for x in (e(sp.min), e(sp.max)) if x) + (" · %s %s" % (lab("step"), e(sp.step)) if sp.step else ""))
             rows.append([n, lab("param"), typed])
-        plan = s.start_plan()
+        plan, given = s.start_plan(), studies.by_column(s, "assumed")
         for tid, sc in ((plan.scenarios if plan else {}) or {}).items():
             for n, vals in (sc or {}).items():
                 if not any(r[0] == n for r in rows):
-                    rows.append([str(n), S_["sv_study_scenario"], ", ".join(e(v) for v in vals)])
+                    tb = next((x for x in s.tables if x.id == tid), None)          # (a working assumption is not a scenario it must hold in)
+                    name = tb.rename.get(n, n) if tb else n
+                    said, at = ", ".join(e(v) for v in vals), given.get(name, given.get(n))
+                    rows.append([str(n), S_["sv_study_assumed" if at is not None or tb and n in (tb.extra.get("assume") or []) else "sv_study_scenario"],
+                                 said if at is None else S_["sv_study_judged"].format(v=said, at=e(at))])
         p.say("%s %s\n\n%s" % (h, lab("setup"), table(["", "", S_["sv_study_values"]], rows) if rows else ""))
         if s.search.constraints:
             p.say("%s: `%s`" % (lab("constraints"), "; ".join(s.search.constraints)))

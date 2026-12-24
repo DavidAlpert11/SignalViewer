@@ -96,7 +96,7 @@ def test_solid_sensitive_chosen_and_none(wide, tmp_path):
     assert pg.locator(".op text", has_text=circled).count() >= 1                 # the second row's number is a mark in the picture
     pg.locator("[data-act=choose]").click()
     pg.locator(".cho-way").nth(1).click()
-    pg.fill(".cho-why input", "it stays good")
+    pg.fill(".cho-why .input", "it stays good")
     pg.locator(".cho-ok").click()
     pg.wait_for_selector("[data-testid=sw-chosen]")
     chosen = _see(pg)

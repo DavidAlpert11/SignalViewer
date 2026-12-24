@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from svcore import sweep
 from svcore.sweep.evaluate import QuestionError
 from svcore.sweep.options import answer_tree, leaves, recognise, tree_columns
 
@@ -77,6 +78,20 @@ def test_answer_tree_none_holds_gives_the_closest():
     assert r["best"] is None
     pid = r["children"][0]
     assert pid["closest"]["branch"].startswith("controller=PID")
+
+
+def test_a_choice_without_the_goal_meets_the_limits_as_the_answer_says():
+    """Tables A and B, a goal only B has: Results counted those of A within the limits, and the design choices said 0."""
+    d = pd.DataFrame([[t, a, w, 5 * a, a if t == "B" else np.nan] for t in "AB" for a in (1, 2, 3) for w in ((0, 5)[a % 2],)], columns=["t", "a", "wind", "over", "heat"])
+    tree = {"column": "t", "values": {x: {"params": []} for x in "AB"}}
+    for wind in ("hold", "ignore"):
+        q = {"roles": {"t": "param", "a": "param", "wind": wind, "over": "output", "heat": "output"}, "goal": {"column": "heat", "direction": "min"},
+             "conditions": [{"column": "over", "op": "<=", "value": 10}], "options": tree}
+        whole = sweep.answer(sweep.prepare(d, q), q)["data"]
+        want = {x: int(((whole["#holds"] == 1) & (np.asarray(whole["t"], object) == x)).sum()) for x in "AB"}
+        got = {x["value"]: x for x in answer_tree(d, q)["children"]}
+        assert {k: x["holding"] for k, x in got.items()} == want == {"A": 2, "B": 2} and got["A"]["best"] is None
+        assert wind == "ignore" or sum(x["holding"] for x in got["A"]["each"]) == 2
 
 
 def test_answer_tree_names_a_missing_column():
@@ -163,3 +178,29 @@ def test_each_choice_in_winds_of_its_own_is_not_priced_against_the_other():
     df = df[(df["_source"] == "design_A.csv") == (df["wind"] == 0)]
     r = answer_tree(df, BY_TABLE)
     assert r["where"] and r["bestLeaf"] is None and [[e["at"]["wind"] for e in x["each"]] for x in r["children"]] == [[0], [5]]
+
+
+def test_an_input_of_another_choice_is_not_named():
+    """The headline said "filter_type None, kp None", and the picture that runs along kp was titled "by controller"."""
+    import json
+
+    from app import sweep_decision
+    from app.report_words import WORDS
+    from svcore.sweep import boss_page
+    from svcore.sweep.conclusion import conclusion
+    from svcore.sweep.transfer import transfer_spec
+    d = two_levels()
+    d["kp"] = d["kp"].astype(float)
+    for down in ("min", "max"):
+        q = {"roles": ROLES, "options": TREE, "goal": {"column": "err", "direction": down}, "conditions": []}
+        p = sweep.prepare(d, q)
+        a = sweep.answer(p, q)
+        c = conclusion(p, a, q)
+        page = boss_page.page(p, a, q, c, WORDS["en"], title="t")
+        r = transfer_spec(d, q, {"whole": True})
+        best = c["best"]["values"]                         # along an input the best has: its star has a place there
+        first = next(x for x in p.params if pd.api.types.is_numeric_dtype(d[x]) and best[x] is not None and d[x].nunique() > 1)
+        assert c["picture"]["input"] == first
+        assert c["head"]["picture_title"][0]["args"]["input"] == first
+        for text in (json.dumps(c["head"]), page.html(), page.markdown(), sweep_decision.part(r, "en", figures=False)):
+            assert "None" not in text and " nan" not in text, text[:1500]
