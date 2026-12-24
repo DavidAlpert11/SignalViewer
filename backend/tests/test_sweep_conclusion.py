@@ -210,7 +210,7 @@ def test_a_study_one_star_everywhere_and_study_choose(tmp_path, capsys):
     q = {"roles": {**{c: "param" for c in inputs}, "wind": "hold", "payload": "hold", "miss": "output", "run_id": "id", "round": "id", "state": "ignore"},
          "goal": {"column": "miss", "direction": "min"}, "conditions": [{"column": "miss", "op": "<=", "value": 30}], "study": {"path": str(path), "table": "T1"}}
     page = web.post("/api/sweep/conclusion", json={"id": t["id"], "question": q}).json()
-    assert page.pop("next") is None and page == c
+    assert page.pop("next") is None and page["chosen"].pop("next") is None and page == c
     w = web.post("/api/sweep/what-if", json={"id": t["id"], "question": q, "column": "payload", "value": 80}).json()
     assert w["kind"] == "assumption" and w["values"][0]["places"][0]["goal"] == 11.5
     b = web.post("/api/sweep/choose", json={"id": t["id"], "question": q, "set": c["best"]["values"]}).json()
@@ -396,3 +396,34 @@ def test_one_count_of_neighbours(tmp_path):
         assert (d["stands"], d["beside"], d["stands_said"]) == (x["stands"], x["beside"], x["said"])
     names = [s["name"] for s in web.post("/api/sweep/evaluate", json={"id": t["id"], "question": q}).json()["sets"]]
     assert "#neighbours" not in names and "#tolerance" not in names
+
+
+def test_look_closer_is_around_the_best_and_around_the_chosen(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from svcore import around
+    df = program()
+    runs = [f"r{i}" for i in range(len(df))]
+    (tmp_path / "next").mkdir()
+    kept = tmp_path / "next" / "collected_T1.csv"
+    df.assign(run_id=runs, round=1, state="done").to_csv(kept, index=False)
+    inputs = ["azimuth", "distance", "gain"]
+    doc = {"version": 1, "name": "s", "shared": [{"name": c} for c in inputs], "launcher": {"submit": ["Program", "{{azimuth}}"]},
+           "tables": [{"id": "T1", "paths": ["next/collected_T1.csv"], "roles": {**{c: "shared" for c in inputs}, "wind": "scenario", "payload": "scenario", "miss": "output"},
+                       "objective": {"expr": "miss", "sense": "min"}, "constraints": ["miss <= 30"], "assume": ["payload"]}],
+           "search": {"params": {"azimuth": {"text": "20:20:140"}, "distance": {"text": "1000:250:2250"}, "gain": {"text": "1, 1.4, 1.8"}}}, "assumed": {"payload": 100}, "chosen": MINE,
+           "history": [{"round": 1, "proposals": [{"table": "T1", "run_id": i, "state": "done", "values": r} for i, r in zip(runs, df.drop(columns="miss").to_dict("records"))]}]}
+    path = tmp_path / "s.svstudy.json"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    web = TestClient(app)
+    t = web.post("/api/sweep/open", json={"path": str(kept)}).json()
+    q = {"roles": {**{c: "param" for c in inputs}, "wind": "hold", "payload": "hold", "miss": "output", "run_id": "id", "round": "id", "state": "ignore"},
+         "goal": {"column": "miss", "direction": "min"}, "conditions": [{"column": "miss", "op": "<=", "value": 30}], "study": {"path": str(path), "table": "T1"}}
+    c = web.post("/api/sweep/conclusion", json={"id": t["id"], "question": q}).json()
+    s = studies.load(str(path))
+    assert c["next"] == {"how": "around", "runs": around.look(s, "best")["runs"], "error": None} and c["next"]["runs"] > 0
+    assert c["chosen"]["next"] == {"how": "around", "runs": around.look(s, MINE["set"])["runs"], "error": None} and c["chosen"]["now"]["goal"] == 17.714
+    s.next.extra["around"] = {"not": inputs}
+    studies.save(s)
+    c = web.post("/api/sweep/conclusion", json={"id": t["id"], "question": q}).json()
+    assert c["next"] == {"how": "around", "runs": 0, "error": "all_unticked"}

@@ -775,17 +775,28 @@ def decide(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], values: Dict[str, 
             "best": None if b is None else {"set": x.r.set(b), "goal": _py(x.r.y[b])}}
 
 
-def look_closer(study: Any, c: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """T3.7, *Look closer around the best (12 runs)*: how many runs the next round near the best would send now - 0: every one
-    of them was run. None: a study that sends nothing, or nothing to look around."""
-    from svcore import next_sets
-    if not c["best"] or c["state"] in ("missing", "none_holds") or not study.launcher.submit:
-        return None
+def look_closer(study: Any, c: Dict[str, Any], names: Optional[Dict[str, str]] = None) -> None:
+    """T3.7, W4, *Look closer around the best (12 runs)*, put into the conclusion: `next` {how: around, runs, error: why nothing
+    would be sent, null: something would} for the best, `chosen.next` the same for the chosen one when it is another. null: a
+    study that sends nothing, or nothing to look around. names: this table's columns -> the study's, where they differ."""
+    from svcore import around, sweeps_common
+    d = c["chosen"]
+    c["next"] = None
+    if d:
+        d["next"] = None
+    if c["state"] in ("missing", "none_holds") or not c["best"] or not study.launcher.submit:
+        return
     try:
-        n = len(next_sets.next_runs(study, write=False).get("runs") or [])
+        ranked = sweeps_common.rank(study, asked=False)
+
+        def runs(of: Any) -> Dict[str, Any]:
+            got = around.look(study, of, ranked=ranked)
+            return {"how": "around", "runs": got["runs"], "error": (got["error"] or {}).get("code")}
+        c["next"] = runs("best")
+        if d and d["now"] and d["now"]["is"] != 1:
+            d["next"] = runs({(names or {}).get(k, k): v for k, v in d["now"]["values"].items()})
     except (ValueError, KeyError, OSError):               # (what stands in its way is said on Run)
-        return None
-    return {"how": "near", "runs": n}
+        return
 
 
 def lines_of(c: Dict[str, Any]) -> List[str]:
