@@ -596,5 +596,4 @@
 .ss-kind { padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-s); background: var(--raised); color: var(--ink); font: inherit; font-size: var(--fs-s); text-align: start; cursor: pointer; }
 .ss-kind:hover, .ss-kind:focus-visible { border-color: var(--focus); }
 .ss-assumed { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); font-size: var(--fs-s); }
-.ss-assumed .btn.on { border-color: var(--focus); background: var(--panel-2); font-weight: 600; }
 .fs-here.yes { color: var(--ok); }

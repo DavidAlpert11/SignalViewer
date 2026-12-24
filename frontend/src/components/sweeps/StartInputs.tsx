@@ -40,7 +40,7 @@ export function InputAnswer({ name, value, answer, onAnswer, now, first }: { nam
       {explain && <div className="ss-kinds" role="group" aria-label={t("ssKindFor", { name })}>
         {kinds.map(([k, label]) => <button key={k} type="button" className="ss-kind" data-kind={k} aria-pressed={false} onClick={() => choose(k)}><b>{label}</b> <span className="hint">{say(k)}</span></button>)}</div>}
       {answer?.kind === "assume" && (reading?.count ?? 0) > 1 && <div className="ss-assumed" role="group" aria-label={t("ecAssumeAsk")}><span>{t("ecAssumeAsk")}</span>
-        {reading!.values.slice(0, 12).map((v) => <button key={String(v)} type="button" className={`btn outline sm${answer.assumed === String(v) ? " on" : ""}`} data-assumed={String(v)} aria-pressed={answer.assumed === String(v)}
+        {reading!.values.slice(0, 12).map((v) => <button key={String(v)} type="button" className={`chipbtn${answer.assumed === String(v) ? " on" : ""}`} data-assumed={String(v)} aria-pressed={answer.assumed === String(v)}
           onClick={() => onAnswer({ ...answer, assumed: String(v) })}><bdi>{String(v)}</bdi></button>)}</div>}
       {typed.trim() && <ReadLine reading={reading} onPut={(text) => onAnswer({ ...answer, values: text, count: null, assumed: undefined })} />}
     </div>

@@ -87,9 +87,9 @@ def test_the_program_by_its_name_alone_and_a_folder_that_is_not_there(tmp_path):
     assert "Nope.exe" in loop.command_preview(s)["problems"][0]
     s.launcher.extra["workdir"] = {"folder": "../nowhere"}
     pv = loop.command_preview(s)
-    assert "no program folder" in pv["problems"][0] and pv["sources"] == []
+    assert "nowhere" in pv["problems"][0] and pv["sources"] == []
     loop.start_round(s)
-    with pytest.raises(L.LauncherError, match="no program folder"):
+    with pytest.raises(L.LauncherError, match="nowhere"):
         L.submit(s, wait=True)
 
 

@@ -134,6 +134,7 @@ def test_a_round_that_brought_nothing_back_is_sent_again(tmp_path):
     r = study_cases.make("one_at_a_time", SRC, str(tmp_path / "c"))
     s = studies.load(r["path"])
     good = list(s.launcher.submit)
+    (tmp_path / "c" / "nope.py").write_text("import sys; sys.exit(1)")
     s.launcher.submit = ["{{study_cli}}", "wrap", "{{study_dir}}/nope.py", "{{params_file}}"]
     studies.save(s)
     with pytest.raises(Exception):

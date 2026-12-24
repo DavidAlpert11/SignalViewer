@@ -72,7 +72,7 @@ def test_stop_now_ends_the_study_command_line_pool_at_once(tmp_path):
     assert 2 <= back <= 6 and sum(1 for c in codes.values() if c == L.STOPPED) == 12 - back   # the rest never ran
     rep = L.merge(S.load(s.path))
     assert rep["ended"]["reason"] == "stopped" and rep["partial"] and rep["back"] == back
-    assert rep["no_result_count"] == 12 - back and len(pd.read_csv(os.path.join(rdir, "collected_T1.csv"))) == back
+    assert rep["no_result_count"] == 12 - back and len(pd.read_csv(os.path.join(rdir, "collected_T1.csv")).query("state != 'not_run'")) == back
 
 
 def test_after_a_stopped_round_the_loop_sends_what_did_not_run_then_goes_on(tmp_path):
