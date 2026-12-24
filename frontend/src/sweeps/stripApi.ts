@@ -48,7 +48,7 @@ export interface ReadRounds { typed: string; rounds: number[] | null; text: stri
   ask: (Said & { choices: { code: "all_but" | "last"; text: string; count: number; runs: number | null }[] }) | null; error: (Said & { fix?: string | null }) | null }
 
 /** what the plot shows (L4): what is counted, everything, one round or one table */
-export type Show = "all" | { round: number } | { table: string };
+export type Show = "all" | "counted" | { round: number } | { table: string };
 export interface ShownRuns { columns: WireCol[]; sampled: boolean; total: number; n: number; cap?: number; kept?: number; density?: Density }
 
 
