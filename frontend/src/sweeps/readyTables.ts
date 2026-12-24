@@ -23,6 +23,12 @@ export function tableOf(s: Study, set: number): string {
   const src = togetherOf(s)?.source, c = src ? s.answer?.sets.find((x) => x.name === src) : undefined;
   return c ? stem(String(c.labels?.[c.values[set]] ?? "")) : "";
 }
+/** The tables an answer is of, by name: what is not counted is no part of it. */
+export const countedOf = (s: Study): string[] => { const off = new Set(s.question.sourcesNotCounted ?? []); return (togetherOf(s)?.names ?? s.sources).filter((x) => !off.has(x)); };
+const notCountedOf = (s: Study): string[] => (togetherOf(s)?.names ?? []).filter((x) => s.question.sourcesNotCounted?.includes(x));
+/** ... and in a report: "design_A + design_C", never "merged (3 tables)". */
+export const namedOf = (s: Study): string => (togetherOf(s) ? countedOf(s).map(stem).join(" + ") : s.name);
+export const leftOutTables = (s: Study): string => notCountedOf(s).map(stem).join(", ");
 /** The tables read from files that are in it, by their names in the source column. */
 const partsOf = (s: Study): StudyTable[] => { const m = togetherOf(s); return s.tables.filter((x) => !x.merged && (!m || m.names.includes(x.name))); };
 /** Compared with each other (each answered at its own best), or one pool of runs. */

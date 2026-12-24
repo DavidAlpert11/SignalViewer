@@ -23,9 +23,9 @@ export function metOf(s: Study, i: number): { n: number; where: boolean } | unde
 }
 
 /** No best may be called the best yet (svcore/whole.no_star): runs of a counted round did not come back, or none of them matched,
- *  and nobody went on without them (C1); or a scenario value was never sent to a combination that may be better (V4). */
+ *  and nobody went on without them (C1); or a scenario value was never sent to a combination that may be better (V4); or a round runs now. */
 export const unproven = (ws: { code: string; star?: boolean }[] | undefined): boolean =>
-  !!ws?.some((w) => w.code === "runs_missing" || w.code === "round_not_matched" || (w.code === "never_sent" && !w.star));
+  !!ws?.some((w) => w.code === "runs_missing" || w.code === "so_far" || w.code === "round_not_matched" || (w.code === "never_sent" && !w.star));
 export const noStar = (s: Study): boolean => unproven(s.answer?.warnings);
 
 /** No scenario in the question (or a single one): no "in every scenario", no "worst case". */
@@ -62,3 +62,6 @@ export function withTable(p: Record<string, unknown>, s: Study): string {
   return setText(rest) + (from ? ` (${String(from).replace(/\.[a-z0-9]{2,8}$/i, "")})` : "");
 }
 export const setText = (p: Record<string, unknown>): string => Object.entries(p).map(([k, v]) => `${k} = ${value(v)}`).join(", ");
+
+/** What the headline of a state tells by itself: the strip does not say it again, nor offer the same buttons. */
+export const TOLD: Record<string, string[] | undefined> = { missing: ["runs_missing"], incomplete: ["runs_missing", "lacking"], unmatched: ["runs_missing", "round_not_matched"], never_sent: ["lacking"] };

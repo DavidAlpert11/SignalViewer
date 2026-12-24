@@ -18,7 +18,7 @@ import math
 import os
 from typing import Any, Dict, List, Optional
 
-from svcore.sweep.decision import Decision, DecisionError, check, decide
+from svcore.sweep.decision import Decision, DecisionError, check, decide, key
 from svcore.sweep.transfer import GRID_CELLS, _levels
 
 HERE = os.path.join(os.path.dirname(__file__), "report_assets")
@@ -29,18 +29,18 @@ WORDS: Dict[str, Dict[str, str]] = {
         "title": "Choosing {params} when {assume} is uncertain",
         "footer": "Signal Viewer · decision page. Every number comes from the study's runs; a change on this page is a "
                   "what-if on the same runs and is not saved back.",
-        "headerLine": "Goal: {goal} ({stat} over the scenarios) · {sets} parameter sets · {cases} cases · {runs} runs",
+        "headerLine": "Goal: {goal} ({stat} over the scenarios) · {sets} combinations · {cases} cases · {runs} runs",
         # R48-B1: a plain sweep (no column studied value by value) - the study as asked, one case
         "titleWhole": "Choosing {params}",
-        "headerLineWhole": "Goal: {goal} ({stat} over the scenarios) · {sets} parameter sets · {runs} runs",
-        "questionWhole": "Choose {params} ({n} sets) to {goal} ({stat} over the scenarios), so that {conds} in every "
+        "headerLineWhole": "Goal: {goal} ({stat} over the scenarios) · {sets} combinations · {runs} runs",
+        "questionWhole": "Choose {params} ({n} combinations) to {goal} ({stat} over the scenarios), so that {conds} in every "
                          "scenario ({scen}).",
-        "allRuns": "every scenario", "wholeBest": "The best set", "wholeBestSub": "meets every limit in every scenario - the best {g}",
-        "wholeHold": "{n} of {of} parameter sets meet every limit.", "wholeMargins": "Margin to each limit",
+        "allRuns": "every scenario", "wholeBest": "The best combination", "wholeBestSub": "meets every limit in every scenario - the best {g}",
+        "wholeHold": "{n} of {of} combinations meet every limit.", "wholeMargins": "Margin to each limit",
         "wholeMargin": "worst {x} · {p} margin", "wholePast": "worst {x} · past by {p}",
-        "wholeRunners": "Runners-up: what each gives up", "wholeNoRunners": "No other set meets every limit.",
+        "wholeRunners": "Runners-up: what each gives up", "wholeNoRunners": "No other combination meets every limit.",
         "givesUp": "Gives up", "tightestCol": "Tightest limit",
-        "wholeNone": "No parameter set meets every limit in every scenario - see What it would take.",
+        "wholeNone": "No combination meets every limit in every scenario - see What it would take.",
         "wholeGet": "{s}: what it gets in every scenario", "wholeHolds": "meets every limit", "wholeBreaks": "breaks a limit",
         "checkOk": "Same answer as Signal Viewer for every case.",
         "checkBad": "This page's answer differs from Signal Viewer's in: {c}.",
@@ -82,14 +82,14 @@ WORDS: Dict[str, Dict[str, str]] = {
         "noneSolvable": "No case can be solved under these limits.",
         "present": "Present", "reset": "Reset", "undo": "↶", "redo": "↷", "undoName": "Undo", "redoName": "Redo",
         "undoTip": "Undo the last change of the settings (Ctrl+Z)", "redoTip": "Redo (Ctrl+Y)", "nothing": "Nothing to undo yet", "endPresent": "End (Esc)",
-        "question": "Choose {params} ({n} sets) to {goal} ({stat} over the scenarios), so that {conds} in every "
+        "question": "Choose {params} ({n} combinations) to {goal} ({stat} over the scenarios), so that {conds} in every "
                     "scenario ({scen}), not knowing {assume}: {order} (most likely first).",
         "noLimits": "no limits", "noScenarios": "no scenario columns", "changed": "changed from the study",
         "editQuestion": "Edit the question", "done": "Done",
         "youChoose": "You choose: the parameters", "mustHold": "Must hold in every scenario",
         "youDontKnow": "You don't know: the working assumptions", "theGoal": "The goal",
-        "candidates": "{n} of {of} parameter sets are candidates (click a value to leave it out).",
-        "scenHint": "A crossed-out value is left out: a set no longer has to hold in it.",
+        "candidates": "{n} of {of} combinations are candidates (click a value to leave it out).",
+        "scenHint": "A crossed-out value is left out: a combination no longer has to hold in it.",
         "scenNoRuns": "Too many runs to carry one by one: scenario values cannot be left out on this page.",
         "casesHint": "Each case is one value (or combination) you could tune for; reality may be any of them. "
                      "Click a case to leave it out; ↑ ↓ set the order from the most likely.",
@@ -110,7 +110,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "everyCase": "every case", "tuneFor": "Tune for {c}", "worksSolvable": "Works for every solvable case",
         "worksEvery": "Works for every case", "balanced": "Balanced", "balancedSub": "good in the most cases",
         "safest": "safest", "safestName": "Safest", "greedy": "Greedy",
-        "decisionNeeded": "Decision needed",
+        "decisionNeeded": "Decision needed", "decisionMade": "Decided",
         "dUse": "Use {s}: it meets the limits in every case in scope; it costs {p} if {c}.",
         "dAccept": "Go with {o}, and accept: {x}.", "dAcceptClean": "Go with {o}.",
         "dBreakIn": "{x} if {c}",
@@ -136,19 +136,19 @@ WORDS: Dict[str, Dict[str, str]] = {
         "limit": "limit", "limitIs": "limit: {v}", "over": "✗ {p} over", "atLimit": "✓ at the limit",
         "margin": "✓ {p} margin", "lowerBetter": "lower is better", "higherBetter": "higher is better",
         "bestHere": "the best possible here: {v}", "runs": "runs",
-        "numbersOnly": "Too many runs to draw for a set picked by hand: its least and largest value.",
+        "numbersOnly": "Too many runs to draw for a combination picked by hand: its least and largest value.",
         "violinNote": "Each violin: the values over that case's scenarios - every run is a dot (hover it for its "
                       "scenario); the black line is the worst case. Goal chart: the green dashes are the best any "
                       "setting can do in that case. Limit charts: the dashed red line is the limit, the shaded side is "
                       "past it; red means the limit is broken there.",
-        "option": "option", "worksIn": "works in", "recommended": "recommended", "best": "best", "fails": "fails",
+        "option": "option", "worksIn": "works in", "recommended": "recommended", "chosenOne": "chosen", "best": "best", "fails": "fails",
         "nOf": "{n} of {of}", "allNote": "Click a row to see it in the charts above.",
         "engTitle": "For engineers: how this was worked out",
         "limitsYours": "Your limits", "on": "on", "condition": "condition", "asSent": "as sent",
-        "s1Title": "Each case alone: the best sets, or what stops it", "topN": "Sets shown per case:",
-        "solvableN": "{n} of {of} cases have a set that meets the limits in every scenario.",
-        "unsolvableList": "No set meets the limits if {c}.",
-        "setsHold": "{n} of {of} sets meet the limits", "noSetHolds": "no set meets the limits", "same": "same",
+        "s1Title": "Each case alone: the best combinations, or what stops it", "topN": "Combinations shown per case:",
+        "solvableN": "{n} of {of} cases have a combination that meets the limits in every scenario.",
+        "unsolvableList": "No combination meets the limits if {c}.",
+        "setsHold": "{n} of {of} combinations meet the limits", "noSetHolds": "no combination meets the limits", "same": "same",
         "closest": "closest: {c} {p}", "moreHold": "+{n} more meet the limits",
         "aloneRow": "{c} → needs {b} ({p})", "aloneNone": "{c}: loosening it alone is not enough",
         "aloneTry": "Loosen {c} to {v} and {s} meets the limits here.", "try": "Try",
@@ -163,27 +163,27 @@ WORDS: Dict[str, Dict[str, str]] = {
                          "as many other cases as possible; Safest meets the limits in every case.",
         "planUnknownText": "You don't know which case will be reality. Greedy then bets on {c}, where the best {g} is "
                            "possible; Balanced counts every case the same; Safest meets the limits in all of them.",
-        "unsolvableAre": "Cases no set can solve:", "scopeSolvable": "leave them out ({n})",
+        "unsolvableAre": "Cases no combination can solve:", "scopeSolvable": "leave them out ({n})",
         "scopeAll": "count them as failures",
         "s4Title": "Greedy, balanced or safest", "tolerance": "Good = within",
-        "greedyHow": "the best set if {c} is reality; no protection if it is not.",
+        "greedyHow": "the best combination if {c} is reality; no protection if it is not.",
         "balancedHow": "meets the limits in the planned case, then good in the most cases; ties: the smaller largest loss.",
         "safestHow": "meets the limits in every case in scope; among those, the smallest largest loss.",
-        "noneHere": "none under these limits", "sameAs": "the same set as {x}",
+        "noneHere": "none under these limits", "sameAs": "the same combination as {x}",
         "underPlan": "if {c}", "goodUnder": "good (within {t}%) in", "ifWrong": "if the plan is wrong",
         "lossUpTo": "meets the limits; loses up to {p}",
         "expectTitle": "What to expect from each choice, in each reality", "ifReality": "if reality is",
         "planned": "planned", "theBet": "the bet", "limitsHold": "meets the limits",
-        "hardTitle": "{c} is poor whatever you choose (the worst goal for {n} of {of} sets)", "tunedFor": "tuned for",
-        "hardBreaks": "But the set tuned for {w} breaks {x} if {h}: that is not a small penalty. Tuning for {w} only "
+        "hardTitle": "{c} is poor whatever you choose (the worst goal for {n} of {of} combinations)", "tunedFor": "tuned for",
+        "hardBreaks": "But the combination tuned for {w} breaks {x} if {h}: that is not a small penalty. Tuning for {w} only "
                       "makes sense if you accept that {h} will not happen, or loosen that limit.",
         "hardCheap": "Tuning for {w} costs only {p} if {h}, which is poor anyway.",
         "hardOther": "Tuning for {h} costs {p} if {w}.",
         "hardCost": "Tuning for {w} costs {p} if {h}.",
         "relaxTitle": "Loosen the limits just enough for one set to meet them in every case in scope",
         "set": "set", "limitsNeeded": "limits it needs", "largest": "largest change", "worstGoal": "worst {g}",
-        "noChange": "meets the limits as it is", "noRelax": "No set ran every scenario in every case in scope.",
-        "everySet": "Every set", "holdsCases": "meets the limits (cases by likelihood)", "inPlan": "in the planned case",
+        "noChange": "meets the limits as it is", "noRelax": "No combination ran every scenario in every case in scope.",
+        "everySet": "Every combination", "holdsCases": "meets the limits (cases by likelihood)", "inPlan": "in the planned case",
         "largestLoss": "largest loss", "recordTitle": "Decision record", "copy": "Copy", "copied": "Copied.",
         "p1": "The question", "p1Say": "What we choose, what it must meet, and what we do not know.",
         "p4": "Tuned as recommended", "p4Say": "Every run of every case: the black line is the worst case.",
@@ -198,16 +198,16 @@ WORDS: Dict[str, Dict[str, str]] = {
         "title": "בחירת {params} כש-{assume} אינו ידוע",
         "footer": "Signal Viewer · דף החלטה. כל מספר מחושב מהריצות של המחקר; שינוי בדף הוא תרחיש \"מה אם\" על אותן ריצות "
                   "ואינו נשמר בחזרה.",
-        "headerLine": "המטרה: {goal} ({stat} על פני התרחישים) · {sets} סטים של פרמטרים · {cases} מקרים · {runs} ריצות",
+        "headerLine": "המטרה: {goal} ({stat} על פני התרחישים) · {sets} צירופים · {cases} מקרים · {runs} ריצות",
         "titleWhole": "בחירת {params}",
-        "headerLineWhole": "המטרה: {goal} ({stat} על פני התרחישים) · {sets} סטים של פרמטרים · {runs} ריצות",
-        "questionWhole": "לבחור {params} ({n} סטים) כדי {goal} ({stat} על פני התרחישים), כך ש-{conds} בכל תרחיש ({scen}).",
-        "allRuns": "כל התרחישים", "wholeBest": "הסט הטוב ביותר", "wholeBestSub": "בתוך כל הגבולות בכל תרחיש - ה-{g} הטוב ביותר",
-        "wholeHold": "{n} מתוך {of} סטים של פרמטרים בתוך כל הגבולות.", "wholeMargins": "המרווח מכל מגבלה",
+        "headerLineWhole": "המטרה: {goal} ({stat} על פני התרחישים) · {sets} צירופים · {runs} ריצות",
+        "questionWhole": "לבחור {params} ({n} צירופים) כדי {goal} ({stat} על פני התרחישים), כך ש-{conds} בכל תרחיש ({scen}).",
+        "allRuns": "כל התרחישים", "wholeBest": "הצירוף הטוב ביותר", "wholeBestSub": "בתוך כל הגבולות בכל תרחיש - ה-{g} הטוב ביותר",
+        "wholeHold": "{n} מתוך {of} צירופים בתוך כל הגבולות.", "wholeMargins": "המרווח מכל מגבלה",
         "wholeMargin": "הגרוע {x} · מרווח {p}", "wholePast": "הגרוע {x} · חורג ב-{p}",
-        "wholeRunners": "הבאים אחריו: מה כל אחד מוותר", "wholeNoRunners": "אין סט אחר שבתוך כל הגבולות.",
+        "wholeRunners": "הבאים אחריו: מה כל אחד מוותר", "wholeNoRunners": "אין צירוף אחר שבתוך כל הגבולות.",
         "givesUp": "מוותר", "tightestCol": "המגבלה הצמודה ביותר",
-        "wholeNone": "אין סט פרמטרים שבתוך כל הגבולות בכל תרחיש - ראו מה זה דורש.",
+        "wholeNone": "אין צירוף שבתוך כל הגבולות בכל תרחיש - ראו מה זה דורש.",
         "wholeGet": "{s}: מה הוא מקבל בכל תרחיש", "wholeHolds": "בתוך כל הגבולות", "wholeBreaks": "חורג ממגבלה",
         "checkOk": "אותה תשובה כמו Signal Viewer בכל מקרה.",
         "checkBad": "התשובה בדף שונה מזו של Signal Viewer ב: {c}.",
@@ -248,14 +248,14 @@ WORDS: Dict[str, Dict[str, str]] = {
         "noneSolvable": "אף מקרה אינו פתיר במגבלות האלה.",
         "present": "הצגה", "reset": "איפוס", "undo": "↶", "redo": "↷", "undoName": "ביטול", "redoName": "חזרה",
         "undoTip": "ביטול השינוי האחרון בהגדרות (Ctrl+Z)", "redoTip": "חזרה (Ctrl+Y)", "nothing": "אין עדיין מה לבטל", "endPresent": "סיום (Esc)",
-        "question": "לבחור {params} ({n} סטים) כדי {goal} ({stat} על פני התרחישים), כך ש-{conds} בכל תרחיש "
+        "question": "לבחור {params} ({n} צירופים) כדי {goal} ({stat} על פני התרחישים), כך ש-{conds} בכל תרחיש "
                     "({scen}), בלי לדעת את {assume}: {order} (הסביר ביותר ראשון).",
         "noLimits": "אין מגבלות", "noScenarios": "אין עמודות תרחיש", "changed": "שונה מהמחקר",
         "editQuestion": "עריכת השאלה", "done": "סיום",
         "youChoose": "אתה בוחר: הפרמטרים", "mustHold": "חייב לעמוד בכל תרחיש",
         "youDontKnow": "אינך יודע: הנחות העבודה", "theGoal": "המטרה",
-        "candidates": "{n} מתוך {of} סטים מועמדים (לחיצה על ערך מוציאה אותו).",
-        "scenHint": "ערך מחוק הוצא: סט כבר אינו צריך לעמוד בו.",
+        "candidates": "{n} מתוך {of} צירופים מועמדים (לחיצה על ערך מוציאה אותו).",
+        "scenHint": "ערך מחוק הוצא: צירוף כבר אינו צריך לעמוד בו.",
         "scenNoRuns": "יותר מדי ריצות כדי לשאת אחת-אחת: לא ניתן להוציא ערכי תרחיש בדף הזה.",
         "casesHint": "כל מקרה הוא ערך (או צירוף) שאפשר לכוונן עבורו; המציאות יכולה להיות כל אחד מהם. "
                      "לחיצה על מקרה מוציאה אותו; ↑ ↓ קובעים את הסדר מהסביר ביותר.",
@@ -276,7 +276,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "everyCase": "כל מקרה", "tuneFor": "כוונון עבור {c}", "worksSolvable": "עובד בכל מקרה פתיר",
         "worksEvery": "עובד בכל מקרה", "balanced": "מאוזן", "balancedSub": "טוב ברוב המקרים",
         "safest": "הבטוח ביותר", "safestName": "הבטוח ביותר", "greedy": "חמדן",
-        "decisionNeeded": "ההחלטה הנדרשת",
+        "decisionNeeded": "ההחלטה הנדרשת", "decisionMade": "הוחלט",
         "dUse": "להשתמש ב-{s}: המגבלות מתקיימות בכל מקרה בתחום; המחיר {p} אם {c}.",
         "dAccept": "ללכת עם {o}, ולקבל: {x}.", "dAcceptClean": "ללכת עם {o}.",
         "dBreakIn": "{x} אם {c}",
@@ -301,25 +301,25 @@ WORDS: Dict[str, Dict[str, str]] = {
         "limit": "מגבלה", "limitIs": "מגבלה: {v}", "over": "✗ חריגה {p}", "atLimit": "✓ על המגבלה",
         "margin": "✓ מרווח {p}", "lowerBetter": "נמוך יותר עדיף", "higherBetter": "גבוה יותר עדיף",
         "bestHere": "הטוב ביותר האפשרי כאן: {v}", "runs": "ריצות",
-        "numbersOnly": "יותר מדי ריצות לציור עבור סט שנבחר ידנית: הערך הקטן והגדול שלו.",
+        "numbersOnly": "יותר מדי ריצות לציור עבור צירוף שנבחר ידנית: הערך הקטן והגדול שלו.",
         "violinNote": "כל כינור: הערכים על פני התרחישים של המקרה - כל ריצה היא נקודה (ריחוף מציג את התרחיש שלה); "
                       "הקו השחור הוא המקרה הגרוע. בגרף המטרה: המקפים הירוקים הם הטוב ביותר שכוונון כלשהו משיג במקרה. "
                       "בגרפי המגבלות: הקו האדום המקווקו הוא המגבלה, הצד המוצלל הוא מעבר לה; אדום פירושו חריגה.",
-        "option": "אפשרות", "worksIn": "עובד ב", "recommended": "מומלץ", "best": "הטוב ביותר", "fails": "נכשל",
+        "option": "אפשרות", "worksIn": "עובד ב", "recommended": "מומלץ", "chosenOne": "נבחר", "best": "הטוב ביותר", "fails": "נכשל",
         "nOf": "{n} מתוך {of}", "allNote": "לחיצה על שורה מציגה אותה בגרפים למעלה.",
         "engTitle": "למהנדסים: איך זה חושב",
         "limitsYours": "המגבלות שלך", "on": "פעיל", "condition": "תנאי", "asSent": "כפי שנשלח",
-        "s1Title": "כל מקרה לבד: הסטים הטובים ביותר, או מה עוצר", "topN": "סטים לכל מקרה:",
-        "solvableN": "ל-{n} מתוך {of} מקרים יש סט שבתוך הגבולות בכל תרחיש.",
-        "unsolvableList": "אף סט לא בתוך הגבולות אם {c}.",
-        "setsHold": "{n} מתוך {of} סטים בתוך הגבולות", "noSetHolds": "אף סט לא בתוך הגבולות", "same": "זהה",
+        "s1Title": "כל מקרה לבד: הצירופים הטובים ביותר, או מה עוצר", "topN": "צירופים לכל מקרה:",
+        "solvableN": "ל-{n} מתוך {of} מקרים יש צירוף שבתוך הגבולות בכל תרחיש.",
+        "unsolvableList": "אף צירוף לא בתוך הגבולות אם {c}.",
+        "setsHold": "{n} מתוך {of} צירופים בתוך הגבולות", "noSetHolds": "אף צירוף לא בתוך הגבולות", "same": "זהה",
         "closest": "הקרוב ביותר: {c} {p}", "moreHold": "עוד {n} בתוך הגבולות",
         "aloneRow": "{c} ← צריך {b} ({p})", "aloneNone": "{c}: הרחבה שלה לבדה אינה מספיקה",
         "aloneTry": "להרחיב את {c} ל-{v} ואז {s} בתוך הגבולות כאן.", "try": "נסה",
         "s2Title": "זה לצד זה: אילו מקרים פתירים, ועד כמה טוב",
         "t2Uns": "{n} מתוך {of} מקרים אינם פתירים במגבלות האלה.", "t2All": "כל המקרים פתירים.",
         "t2Range": "ה-{g} הטוב ביותר נע מ-{a} ({ca}) עד {b} ({cb}), {p}.",
-        "t2Hard": "נותן את ה-{g} הגרוע ביותר עבור {n} מתוך {of} סטים: הוא קשה יותר מה שלא תבחר.",
+        "t2Hard": "נותן את ה-{g} הגרוע ביותר עבור {n} מתוך {of} צירופים: הוא קשה יותר מה שלא תבחר.",
         "harder": "קשה יותר מה שלא תבחר",
         "s3Title": "לאיזה מקרה מתכננים?", "planLikely": "הסביר ביותר ({c})",
         "planUnknown": "באמת שאינני יודע",
@@ -327,27 +327,27 @@ WORDS: Dict[str, Dict[str, str]] = {
                          "שיותר מקרים אחרים; הבטוח ביותר בתוך הגבולות בכל מקרה.",
         "planUnknownText": "לא ידוע איזה מקרה יהיה המציאות. החמדן מהמר אז על {c}, שבו ה-{g} הטוב ביותר אפשרי; המאוזן "
                            "סופר כל מקרה באותו משקל; הבטוח ביותר בתוך הגבולות בכולם.",
-        "unsolvableAre": "מקרים שאף סט אינו פותר:", "scopeSolvable": "להשאיר אותם בחוץ ({n})",
+        "unsolvableAre": "מקרים שאף צירוף אינו פותר:", "scopeSolvable": "להשאיר אותם בחוץ ({n})",
         "scopeAll": "לספור אותם ככישלון",
         "s4Title": "חמדן, מאוזן או הבטוח ביותר", "tolerance": "טוב = בטווח",
-        "greedyHow": "הסט הטוב ביותר אם {c} הוא המציאות; אין הגנה אם לא.",
+        "greedyHow": "הצירוף הטוב ביותר אם {c} הוא המציאות; אין הגנה אם לא.",
         "balancedHow": "בתוך הגבולות במקרה המתוכנן, ואז טוב ברוב המקרים; בשוויון: ההפסד הגדול הקטן יותר.",
         "safestHow": "בתוך הגבולות בכל מקרה בתחום; מביניהם, ההפסד הגדול הקטן ביותר.",
-        "noneHere": "אין במגבלות האלה", "sameAs": "אותו סט כמו {x}",
+        "noneHere": "אין במגבלות האלה", "sameAs": "אותו צירוף כמו {x}",
         "underPlan": "אם {c}", "goodUnder": "טוב (בטווח {t}%) ב", "ifWrong": "אם התכנון שגוי",
         "lossUpTo": "המגבלות מתקיימות; הפסד עד {p}",
         "expectTitle": "מה לצפות מכל בחירה, בכל מציאות", "ifReality": "אם המציאות היא",
         "planned": "מתוכנן", "theBet": "ההימור", "limitsHold": "המגבלות מתקיימות",
-        "hardTitle": "{c} גרוע מה שלא תבחר (המטרה הגרועה ביותר עבור {n} מתוך {of} סטים)", "tunedFor": "מכוונן עבור",
-        "hardBreaks": "אבל הסט שמכוונן עבור {w} חורג מ-{x} אם {h}: זה לא מחיר קטן. כוונון עבור {w} הגיוני רק אם "
+        "hardTitle": "{c} גרוע מה שלא תבחר (המטרה הגרועה ביותר עבור {n} מתוך {of} צירופים)", "tunedFor": "מכוונן עבור",
+        "hardBreaks": "אבל הצירוף שמכוונן עבור {w} חורג מ-{x} אם {h}: זה לא מחיר קטן. כוונון עבור {w} הגיוני רק אם "
                       "מקבלים ש-{h} לא יקרה, או מרחיבים את המגבלה.",
         "hardCheap": "כוונון עבור {w} עולה רק {p} אם {h}, שגרוע בכל מקרה.",
         "hardOther": "כוונון עבור {h} עולה {p} אם {w}.",
         "hardCost": "כוונון עבור {w} עולה {p} אם {h}.",
-        "relaxTitle": "להרחיב את המגבלות בדיוק כדי שסט אחד יעמוד בכל מקרה בתחום",
+        "relaxTitle": "להרחיב את המגבלות בדיוק כדי שצירוף אחד יעמוד בכל מקרה בתחום",
         "set": "סט", "limitsNeeded": "המגבלות שהוא צריך", "largest": "השינוי הגדול", "worstGoal": "{g} הגרוע",
-        "noChange": "בתוך הגבולות כמו שהוא", "noRelax": "אף סט לא הריץ כל תרחיש בכל מקרה בתחום.",
-        "everySet": "כל הסטים", "holdsCases": "בתוך הגבולות (מקרים לפי סבירות)", "inPlan": "במקרה המתוכנן",
+        "noChange": "בתוך הגבולות כמו שהוא", "noRelax": "אף צירוף לא הריץ כל תרחיש בכל מקרה בתחום.",
+        "everySet": "כל הצירופים", "holdsCases": "בתוך הגבולות (מקרים לפי סבירות)", "inPlan": "במקרה המתוכנן",
         "largestLoss": "ההפסד הגדול", "recordTitle": "תיעוד ההחלטה", "copy": "העתק", "copied": "הועתק.",
         "p1": "השאלה", "p1Say": "מה בוחרים, במה זה חייב לעמוד, ומה אנחנו לא יודעים.",
         "p4": "מכוונן כמומלץ", "p4Say": "כל ריצה בכל מקרה: הקו השחור הוא המקרה הגרוע.",
@@ -362,13 +362,13 @@ WORDS: Dict[str, Dict[str, str]] = {
 # the report part's own words (the Markdown of [[sweep across decision]]: PDF, Word)
 PART_WORDS = {"en": {"case": "case", "options": "Options at a glance", "decision": "Decision needed",
                      "reco": "Recommendation",
-                     "noLive": "{n} parameter sets × cases - too many for the live decision block of this page (at most "
+                     "noLive": "{n} combinations × cases - too many for the live decision block of this page (at most "
                                "{max}): the picture, the words and the table below are the decision. For the live block "
                                "keep fewer parameter values or fewer cases (Columns step: a column's Values; Across: leave combinations "
                                "out)."},
               "he": {"case": "מקרה", "options": "האפשרויות במבט אחד", "decision": "ההחלטה הנדרשת",
                      "reco": "המלצה",
-                     "noLive": "{n} סטים של פרמטרים × מקרים - יותר מדי לחלק החי של ההחלטה בדף הזה (לכל היותר {max}): "
+                     "noLive": "{n} צירופים × מקרים - יותר מדי לחלק החי של ההחלטה בדף הזה (לכל היותר {max}): "
                                "התמונה, המילים והטבלה שלמטה הן ההחלטה. לחלק החי השאירו פחות ערכי פרמטרים או פחות "
                                "מקרים (שלב העמודות: הערכים של עמודה; לאורך עמודה: השמטת צירופים)."}}
 
@@ -376,9 +376,9 @@ PART_WORDS = {"en": {"case": "case", "options": "Options at a glance", "decision
 # C4, the people test: a ready table whose sets were each measured in some scenarios only is judged where they were - in these words
 WHERE: Dict[str, Dict[str, str]] = {
     "en": {
-        "questionWhole": "Choose {params} ({n} sets) to {goal}, so that {conds} where each was measured ({scen}).",
+        "questionWhole": "Choose {params} ({n} combinations) to {goal}, so that {conds} where each was measured ({scen}).",
         "allRuns": "where it was measured", "wholeBest": "The first of the ranking", "wholeBestSub": "meets every limit where it was measured - the best {g} there; the others were measured elsewhere",
-        "wholeNone": "No parameter set meets every limit where it was measured - see What it would take.",
+        "wholeNone": "No combination meets every limit where it was measured - see What it would take.",
         "wholeGet": "{s}: what it gets where it was measured", "mustHold": "Judged where each was measured",
         "recommended": "",                                # (no set was measured in every scenario: no ★ over all - Results says so)
     },
@@ -414,7 +414,7 @@ def spec(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "",
         raise DecisionError("This Across answer has no decision grid")
     check(grid)
     if grid["cells"] > GRID_CELLS:          # measured (TR17): ~285 bytes a cell - 300 000 cells are an 85 MB page
-        raise DecisionError(f"{grid['cells']} parameter set x case cells: too many for one page (at most {GRID_CELLS}) - "
+        raise DecisionError(f"{grid['cells']} combination x case cells: too many for one page (at most {GRID_CELLS}) - "
                             "keep fewer parameter values or fewer cases (Columns step: a column's Values; Across: leave combinations out)")
     W = {**words_of(lang, opts), **(WHERE.get(lang, WHERE["en"]) if r.get("where") else {})}
     cols = r.get("columns") or [r["column"]]
@@ -443,7 +443,16 @@ def spec(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "",
         "check": [{"holding": pv["holding"], "best": pv["best"]} for pv in r["perValue"]],
         "levels": levels or None,
         "recommended": d.rec["key"] if d.rec else None,
+        "chosen": chosen_in(r),
     }
+
+
+def chosen_in(r: Dict[str, Any]) -> Optional[int]:
+    """The place of the study's decision among the sets here; None: nothing was chosen, or it is none of them."""
+    own, g = r.get("decided"), r["grid"]
+    if not own or not any(p in own for p in g["params"]):
+        return None
+    return next((i for i, s in enumerate(g["sets"]) if all(p not in own or key(v) == key(own[p]) for p, v in zip(g["params"], s))), None)
 
 
 def page(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "", opts: Optional[Dict] = None,
@@ -674,7 +683,7 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
         return W["metBest"] if rel is not None and rel <= 1e-12 else W["metLoss"].format(p=_pct(rel))
 
     out: List[str] = []
-    rec = d.rec
+    rec, mine = d.rec, chosen_in(r)
     try:                                         # TR16: the picture (PDF, Word) whose live twin is the decision block
         from app import live_figure
         from app.report import ReportNeedsExtra
@@ -694,7 +703,7 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
             if p_.get("same"):
                 continue
             kinds = [p_["kind"], *[q["kind"] for q in d.proposals if q.get("same") == p_["kind"]]]
-            name = " = ".join(W["prop_" + k] for k in kinds) + (" ★" if rec is not None and p_["set"] == rec["set"] else "")
+            name = " = ".join(W["prop_" + k] for k in kinds) + (" ✓" if mine is not None and p_["set"] == mine else " ★" if mine is None and rec is not None and p_["set"] == rec["set"] else "")
             if p_["set"] is None:
                 rows_.append([name, "–", "–", W["propNoSafe"]])
                 continue
@@ -755,7 +764,9 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
             items.append(W["dLoosen"].format(x=x, s=f"**{set_short(it['set'])}**", c=cs))
         elif k == "unsolvable":
             items.append(W["dUnsolvable"].format(c=case_name(it["case"]), x=alone(it.get("alone"))))
-    if items:
+    if mine is not None:                         # somebody chose: nothing is needed any more
+        out.append(f"**{W['decisionMade']}:** ✓ {set_short(mine)}")
+    elif items:
         out.append(f"**{PW['decision']}**\n\n" + "\n".join(f"{n}. {x}" for n, x in enumerate(items, 1)))
     tr = d.trade                                 # TR22: the best trade, in words (the page draws it)
     if tr:

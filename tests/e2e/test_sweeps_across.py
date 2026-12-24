@@ -88,7 +88,7 @@ def test_the_report_is_saved(pg):
         pg.wait_for_timeout(100)
     text = open(path, encoding="utf-8").read()
     assert "## In short" in text and "Robust (every value)" in text and "data:image/png;base64," in text
-    assert "Each chosen set, run by run" in text and "Recommendation" in text      # the decision, then the appendix
+    assert "Each chosen combination, run by run" in text and "Recommendation" in text      # the decision, then the appendix
 
 
 def test_put_in_the_report_as_the_writer_s_own_text(pg):
@@ -153,7 +153,7 @@ def test_a_parameter_is_compared_as_options(pg):
         assert v.locator(gone).count() == 0, gone
     parts = v.locator("select[aria-label='The report shows'] option").all_inner_texts()
     assert parts == ["the options", "with the engineers' appendix"]        # TR23: the options alone, or with the rest
-    v.locator("input[aria-label='Best sets per option']").fill("2")
+    v.locator("input[aria-label='Best combinations per option']").fill("2")
     pg.wait_for_function("document.querySelectorAll('[data-testid=across] .sw-across-options tbody tr').length === 6")
 
 
@@ -185,6 +185,6 @@ def test_no_set_holds_the_showing_line_says_what_breaks(pg):
     pg.evaluate(f"""(() => {{ const d = {D}; d.querySelector('#engD').open = true;
       const i = [...d.querySelectorAll('#dConds input[data-act=lim]')].find(x => x.getAttribute('aria-label').endsWith('roll_error_deg'));
       i.value = '1.5'; i.dispatchEvent(new Event('change', {{ bubbles: true }})); }})()""")
-    pg.wait_for_function(f"{D}.querySelector('#props').textContent.includes('No parameter set meets every limit')")
+    pg.wait_for_function(f"{D}.querySelector('#props').textContent.includes('No combination meets every limit')")
     verdict = pg.evaluate(f"{D}.querySelector('#verdict').textContent")
     assert "meets every limit" not in verdict and "✗ roll_error_deg limit broken by" in verdict, verdict

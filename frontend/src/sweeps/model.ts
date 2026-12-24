@@ -215,7 +215,7 @@ export interface LogEntry { at: string; kind: LogKind; args: Record<string, stri
   /** left out of the report by hand (S20) */
   hidden?: boolean }
 /** An iteration: the study after each table merged in (1: the first table) - its latest answer. */
-export interface Iteration { n: number; label: string; at: string; sets: number; holding: number; best: number | null }
+export interface Iteration { n: number; label: string; at: string; sets: number; holding: number; best: number | null; /** what was asked: a step of another question is no step of this one (absent: saved before) */ asked?: string }
 
 /** Next runs' choices and their last answer (S06), kept with the study and in the report. */
 export interface NextRuns {
@@ -451,7 +451,7 @@ export interface LimitLeft { label: string; column: string; op: string; limit: n
 /** ★ is not solid and another place is (people test 3, O9): both, and what the solid one costs */
 export interface Lead { best: ConclusionPlace; solid: ConclusionPlace; cost: number; pct: number | null; said: Concluded }
 /** one input's picture whole: its title, its lines and whose each is */
-export interface InputPicture { title: Concluded[]; lines: { n: number | "*" | "chosen"; star: boolean; chosen: boolean; x: number; goal: number | null; points: LinePoint[] }[] }
+export interface InputPicture { title: Concluded[]; /** its title by the state of the answer (W9) */ head?: Concluded[]; lines: { n: number | "*" | "chosen"; star: boolean; chosen: boolean; x: number; goal: number | null; points: LinePoint[] }[] }
 export interface LookCloser { how: "around"; sets?: number; runs: number; seconds?: number | null; error: string | null }
 /** T2: the typed combinations no round was sent for (svcore/typed_left.py). all false: too many for once - the next spread of `rest` */
 export interface RunLeft { how: "left"; sets: number; runs: number; seconds: number | null; all: boolean; rest: { sets: number; runs: number; seconds: number | null }; error: null }
@@ -468,9 +468,20 @@ export interface ConclusionPreferred { column: string; value: string | number; v
   stands_said?: Concluded | null; price: number | null; pct: number | null; line: LinePoint[] | null; said: Concluded; cost_said: Concluded | null; /** the whole of it, as a place */ place?: ConclusionPlace | null }
 /** The decision as it is kept: the study file's `chosen`, a table's own `question.chosen`. */
 export interface Chosen { set: Values; why: string; when: string; goal: number | null; best: { set: Values; goal: number | null } | null }
+/** The headline of a conclusion: `lines` at most two, each its parts; `notes` always seen; `main` the action that comes first. */
+export interface ConclusionHead {
+  state: Conclusion["state"] | "nothing" | "unmatched" | "never_sent" | "so_far"; mark: "star" | "none" | "luck" | "chosen" | null; tone: "warn" | null;
+  title: Concluded; title_set: number | null; lines: { mark: "star" | "none" | "luck" | "chosen" | number | null; set: number | null; parts: Concluded[]; text: string }[]; notes: Concluded[];
+  main: "goal" | "limit" | "start" | "wait" | "match" | "run_again" | "go_on" | "complete" | "scenarios" | "between" | "left" | "again" | "record" | "boss" | "choose" | null;
+  picture_title: Concluded[]; text: string;
+}
 /** Rules T - T3: the whole conclusion (backend/svcore/sweep/conclusion.py), POST /api/sweep/conclusion. */
 export interface Conclusion {
-  state: "ok" | "luck" | "none_holds" | "missing" | "by_scenario" | "no_goal";
+  state: "ok" | "luck" | "none_holds" | "missing" | "incomplete" | "by_scenario" | "no_goal";
+  /** W9: what the screen opens with - decided by the server once (svcore/sweep/headline.py) */
+  head: ConclusionHead | null;
+  /** T3.2: per combination, how many one step away meet the limits, were run, there are; null: no steps, or no limit */
+  beside_column?: { hold: number[]; run: number[]; all: number[] } | null;
   judged_on: { judge: string; combos: number; scenarios: { column: string; n: number; values: (string | number)[] | null }[]; assumed: { column: string; value: string | number | null; values: (string | number)[] }[] };
   best: { set: number; values: Values; goal: number | null; goals: Record<string, number | null>; judged: Concluded } | null;
   lead?: Lead | null; places: ConclusionPlace[]; assumptions: ConclusionAssumption[]; preferred: ConclusionPreferred[]; tried: { n: number; of: number | null; more: number };

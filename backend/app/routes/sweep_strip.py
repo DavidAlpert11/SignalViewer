@@ -159,7 +159,7 @@ def _best(req: BestReq) -> Dict[str, Any]:
         if one is None:
             fail(400, "That combination is not among those counted now.")
     got = best_sets.table(p, a, req.question, req.which, req.n, req.per_run, found, req.each, one)
-    got["about"] = about_of(p, a, req.question, os.path.basename(t.get("path") or ""), found[0].name or os.path.basename(found[0].path) if found else "")
+    got["about"] = about_of(p, a, req.question, os.path.basename(t.get("path") or ""), found[0].name or os.path.basename(found[0].path) if found else "", found[0] if found else None)
     if got["one_said"]:
         got["about"].insert(-1, ("Note", got["one_said"]["text"]))
     if not got["rows"]:
@@ -198,11 +198,11 @@ def write_table(path: str, names: List[str], rows: List[List[Any]], about: List[
         fail(400, f"Could not write {path}: {e}")
 
 
-def about_of(p: Any, a: Dict[str, Any], q: Dict[str, Any], table: str, study: str = "") -> List[Any]:
+def about_of(p: Any, a: Dict[str, Any], q: Dict[str, Any], table: str, study: str = "", s: Any = None) -> List[Any]:
     """What the rows of a file are (best_sets.about); ready tables: in the strip's own sentence (it said "-")."""
     if "computed_on" not in a:
         a = {**a, **strips.said_of_tables(p, q, [c["label"] for c in a["conditions"]], table)}
-    return best_sets.about(a, q, study, table)
+    return best_sets.about(a, q, study, table, q["chosen"] if "chosen" in q else s.extra.get("chosen") if s is not None else None)
 
 
 @router.post("/api/sweep/best")

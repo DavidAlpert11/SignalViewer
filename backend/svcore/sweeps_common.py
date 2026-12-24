@@ -235,6 +235,7 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
     out: List[TableData] = []
     from svcore import montecarlo
     from svcore.launcher import index_columns
+    from svcore.whole import plans_runs
     mc = montecarlo.settings(s)
     numbers = set(index_columns(s)) - set(s.search.params)
     for t in s.tables:
@@ -264,6 +265,7 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         raw = df
         if s.history or counted.is_kept(df):
             cnt = counted.of_study(s, t)
+            cnt.found = plans_runs(s)                  # (else its table is a ready one, whatever columns it has)
             cnt.not_counted -= set(also)
             cnt.tables_not_counted -= set(also)
             df = counted.of_runs(df, cnt)
@@ -610,7 +612,7 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
     whole = whole & ~frame["__none"].to_numpy(dtype=bool)
     n_full = np.bincount(frame["__g"], weights=whole.astype(float), minlength=n_g).astype(int)
     from svcore import whole as rule
-    feasible = (n_ok == n) & np.asarray(rule.judged_on(n if partial_ok else n_full, n_combo, alone and td.counting is None and mc is None, partial_ok))
+    feasible = (n_ok == n) & np.asarray(rule.judged_on(n if partial_ok else n_full, n_combo, alone and mc is None, partial_ok))
     if spec.aggregate == "mean":
         score = np.bincount(frame["__g"], weights=np.nan_to_num(frame["__j"].to_numpy()), minlength=n_g) / np.maximum(n, 1)
     elif spec.aggregate in ("median", "p90", "best"):                            # SX5: as Results judges the goal
@@ -886,7 +888,7 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
             for r, k in zip(feas, key):
                 r["score"] = round(float(k), 6)
         # (a ready table: those measured in every scenario first - only among them is the first one the best, C4)
-        late = [not partial_ok and ready and tds[0].counting is None and r["incomplete"] for r in feas]
+        late = [not partial_ok and ready and r["incomplete"] for r in feas]
         order = sorted(range(len(feas)), key=lambda i: (late[i], not front[i], float(key[i])))
         for k, i in enumerate(order):
             feas[i]["rank"] = k + 1

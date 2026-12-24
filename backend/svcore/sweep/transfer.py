@@ -589,10 +589,20 @@ def transfer_spec(table: pd.DataFrame, q: Dict, spec: Dict, progress: Optional[A
 
 def _transfer_spec(table: pd.DataFrame, q: Dict, spec: Dict, progress: Optional[Any] = None) -> Dict:
     cols = spec_columns(q, spec)
-    return transfer(table, q, cols if len(cols) > 1 else (cols[0] if cols else ""), anchors=spec.get("anchors") or None,
+    # what the study assumes is the case it plans for: it comes first, whatever the order of the others
+    cnt = q.get("counting")
+    own = q.get("assumed")
+    assumed: Dict[str, Any] = own if isinstance(own, dict) else getattr(cnt, "assumed", None) or {}
+    order = {**(spec.get("order") or {})}
+    for c in cols:
+        if assumed.get(c) is not None:
+            order[c] = [assumed[c], *(x for x in order.get(c) or [] if _key([x]) != _key([assumed[c]]))]
+    r = transfer(table, q, cols if len(cols) > 1 else (cols[0] if cols else ""), anchors=spec.get("anchors") or None,
                     top=int(spec.get("top") or 1), robust=spec.get("robust", True) is not False,
                     pairing=str(spec.get("pairing") or "all"), drop=spec.get("drop") or None, progress=progress,
-                    order=spec.get("order") or None, whole=bool(spec.get("whole")))
+                    order=order or None, whole=bool(spec.get("whole")))
+    mine = q.get("chosen")
+    return {**r, "decided": dict(mine["set"])} if isinstance(mine, dict) and isinstance(mine.get("set"), dict) else r
 
 
 def _every(per: List[_Value], column: str, params: List[str], assume: Sequence[str] = ()) -> Optional[Dict[str, Any]]:

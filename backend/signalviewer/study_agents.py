@@ -524,6 +524,7 @@ def show(path: str) -> Dict[str, Any]:
     from svcore import study as studies
     from svcore.objective import label as goal_label
     from svcore.objective import terms as goal_terms
+    from svcore.sweep.headline import before
     from svcore.sweep.options import path_label
     loop.settle(path)                          # U1: a round whose runner is gone is stopped, the moment it is asked about
     s = studies.load(path)
@@ -558,7 +559,7 @@ def show(path: str) -> Dict[str, Any]:
                     "states": {st: sum(1 for p in r.proposals if p.state == st) for st in {p.state for p in r.proposals}}}
                    for r in s.history],
         "points": loop.counted_points(s),
-        "best": _best(s), "conclusion": _concluded(s),
+        "best": _best(s), "conclusion": _concluded(s), "head": None if s.history else before(s),
         "interrupted": loop.interrupted(s),
     }
     if s.history:
@@ -595,7 +596,7 @@ def cmd_show(a: argparse.Namespace) -> int:
           + "".join(f"; {c} {v}" for t in d["space"]["scenarios"].values() for c, v in t.items()))
     pc = d["space"]["pool"]
     if pc.get("sets") is not None:
-        print(f"  {pc['sets']:,} sets x {pc['combos']} scenario combinations = {pc['runs']:,} runs; {pc['remaining']:,} not proposed yet")
+        print(f"  {pc['sets']:,} combinations x {pc['combos']} scenarios = {pc['runs']:,} runs; {pc['remaining']:,} not proposed yet")
     print(f"  round 1: {d['round1']['pick'] or {'grid': d['round1']['grid']}}; next: {d['next']['strategy']}"
           + (f" {d['next']['pick']}" if d['next']['pick'] else "") + f"; stop: {d['stop']}")
     sc = d["next"]["scenarios"]
@@ -611,7 +612,7 @@ def cmd_show(a: argparse.Namespace) -> int:
               f"study-loop --yes goes on with the missing {cut['left']}")
     m = d.get("monte_carlo")
     if m:
-        print(f"  Monte Carlo: {m['count']} samples per set ({m['mode']}), judged by the {m['statistic']} of a set's samples "
+        print(f"  Monte Carlo: {m['count']} samples per combination ({m['mode']}), judged by the {m['statistic']} of its samples "
               f"in each scenario" + (f"; more samples for the best {m['adaptive']['top']} up to {m['adaptive']['up_to']}"
                                      if m.get("adaptive") else ""))
         for w in m.get("warnings") or []:
@@ -623,7 +624,7 @@ def cmd_show(a: argparse.Namespace) -> int:
     for line in counted.said(b or {}):
         print("  " + line)
     if b and b["values"]:
-        print(f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {b['held']} of {b['of']} hold)")
+        print(f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {b['held']} of {b['of']} meet the limits)")
         iv = b.get("interval")
         if iv and iv.get("ci_low") is not None:
             print(f"    95 % interval {iv['ci_low']:.4g} .. {iv['ci_high']:.4g} ({iv['n']} samples)")
@@ -631,12 +632,12 @@ def cmd_show(a: argparse.Namespace) -> int:
             from svcore.montecarlo import verdict_text
             print(f"    {verdict_text(b['compare'], m['statistic'])}")
     from svcore.sweep.conclusion import lines_of
-    for line in lines_of(d["conclusion"]) if d["conclusion"] else []:
+    for line in lines_of(d["conclusion"]) if d["conclusion"] else [d["head"]["title"]["text"]] if d["head"] else []:
         print("  " + line)
     for x in (d.get("options") or {}).get("branches", []):
         bb = x["best"] or {}
         print(f"  branch {x['branch']}{' (stopped)' if x['stopped'] else ''}: "
-              + (f"best {bb['values']} score {bb['score']:.4g}" if bb.get("values") else "no set meets the limits yet"))
+              + (f"best {bb['values']} score {bb['score']:.4g}" if bb.get("values") else "none meets the limits yet"))
     return EXIT_OK
 
 

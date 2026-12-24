@@ -1,5 +1,5 @@
-/* The tables an open study of ready tables has - those read from files and those made of them - in the strip's Details: a
-   click works on one by itself, each exported whole or taken out (its notice's Undo reads it again). */
+/* The tables an open study of ready tables has - those read from files and those made of them - each a row in the strip's Details:
+   a press on its name works on it by itself, and it is exported whole or taken out (its notice's Undo reads it again). */
 import { useT } from "../../i18n";
 import { Icon } from "../../icons";
 import { useApp } from "../../store";
@@ -8,20 +8,19 @@ import { recipeFiles, useSweeps, type Study } from "../../sweeps/state";
 import { exportTable } from "../../sweeps/tableExport";
 import { confirmAsk } from "../Overlays";
 
-export default function TableParts({ study: s }: { study: Study }) {
-  const t = useT();
-  const st = useSweeps.getState();
-  const work = (j: number) => { st.useTable(j); st.setShown(j); };
-  return (
-    <ul className="sw-table-list tp-parts" aria-label={t("tpDtEach")}>{s.tables.map((tb, j) => (
-      <li key={tb.id} className={`sw-table-item${j === s.use ? " used on" : ""}`}>
-        <button className="sw-table-name" title={tb.name} aria-current={j === s.use ? "true" : undefined} onClick={() => work(j)}>
-          {tb.merged && <Icon.Merge width={13} height={13} />}<span className="sw-ellipsis">{tb.name}</span></button>
-        <span className="sw-nav-n sw-table-rows">{tb.opened.rows.toLocaleString()}</span>
-        <button className="iconbtn sm" title={t("swExportDataHint")} aria-label={`${t("swExportDataHint")}: ${tb.name}`} onClick={() => { void exportTable(t, s, tb); }}><Icon.Download width={14} height={14} /></button>
-        <button className="iconbtn sm sw-rm" data-remove="part" title={t("nvRemoveN", { n: tb.name })} aria-label={t("nvRemoveN", { n: tb.name })} onClick={() => { void removePart(j, t); }}><Icon.X width={13} height={13} /></button>
-      </li>))}</ul>
-  );
+/** Its name: a press works on it by itself. */
+export function TableName({ study: s, j }: { study: Study; j: number }) {
+  const t = useT(), tb = s.tables[j], st = useSweeps.getState();
+  return <button className="sw-table-name" title={`${t("tpDtEach")}: ${tb.name}`} aria-current={j === s.use ? "true" : undefined} onClick={() => { st.useTable(j); st.setShown(j); }}>
+    {tb.merged && <Icon.Merge width={13} height={13} />}<bdi>{tb.name}</bdi></button>;
+}
+
+/** Written out whole, taken out. */
+export function TableActs({ study: s, j }: { study: Study; j: number }) {
+  const t = useT(), tb = s.tables[j];
+  return <>
+    <button className="iconbtn sm" title={t("swExportDataHint")} aria-label={`${t("swExportDataHint")}: ${tb.name}`} onClick={() => { void exportTable(t, s, tb); }}><Icon.Download width={14} height={14} /></button>
+    <button className="iconbtn sm sw-rm" data-remove="part" title={t("nvRemoveN", { n: tb.name })} aria-label={t("nvRemoveN", { n: tb.name })} onClick={() => { void removePart(j, t); }}><Icon.X width={13} height={13} /></button></>;
 }
 
 /** A merged one is asked about first (it cannot be read again). */

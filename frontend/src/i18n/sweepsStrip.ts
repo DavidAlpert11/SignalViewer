@@ -72,6 +72,7 @@ export const en = {
   tpBetter: "{name}, which is not counted, has a better one: {best}.",
   tpCountIt: "Count it",
   tpProgram: "The program changed between round {was_round} and round {round}: the results of rounds {rounds} are another program's.",
+  tpProgramShort: "The program changed after round {was_round}.",
   tpProgramOut: "Do not count the earlier rounds",
   tpProgramMixed: "The program changed inside round {round}: some of its runs were sent again with another one.",
   tpProgramTry: "This is not the program round {was_round} ran.",

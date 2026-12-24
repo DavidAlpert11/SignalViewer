@@ -159,9 +159,9 @@ def _next(a: argparse.Namespace) -> int:
         if a.json:
             print(json.dumps(m, ensure_ascii=False, default=float))
         elif m["exhausted"]:
-            print("No set that meets the limits can get more samples (none does yet, or each has as many as adaptive.up_to).")
+            print("No combination that meets the limits can get more samples (none does yet, or each has as many as adaptive.up_to).")
         else:
-            print(f"Round {m['round']}: more samples for the best {m['candidates']} sets -> {m['runs']} runs "
+            print(f"Round {m['round']}: more samples for the best {m['candidates']} combination{'s' * (m['candidates'] != 1)} -> {m['runs']} runs "
                   "(pending; study submit runs them).")
         return EXIT_EXHAUSTED if m["exhausted"] else EXIT_OK
     if getattr(a, "complete", False):                # rule V: only what completes combinations a scenario value added since was not sent for
@@ -185,9 +185,9 @@ def _next(a: argparse.Namespace) -> int:
         if a.json:
             print(json.dumps(m, ensure_ascii=False, default=float))
         elif m["exhausted"]:
-            print("No set misses a scenario: every set ran every scenario combination of its table.")
+            print("No combination misses a scenario: each ran every scenario of its table.")
         else:
-            print(f"Round {m['round']}: the missing scenarios of {m['candidates']} sets -> {m['runs']} runs "
+            print(f"Round {m['round']}: the missing scenarios of {m['candidates']} combination{'s' * (m['candidates'] != 1)} -> {m['runs']} runs "
                   "(pending; study submit runs them).")
         return EXIT_EXHAUSTED if m["exhausted"] else EXIT_OK
     if getattr(a, "left", False):                    # T3: all that was typed and never sent
@@ -254,15 +254,15 @@ def cmd_pool(a: argparse.Namespace) -> int:
         print(f"Continuous (no step): {', '.join(r['continuous'])} - no count; take a spread number of sets.")
     else:
         est = "about " if r["estimated"] else ""
-        print(f"The envelope: {est}{r['sets']:,} sets x {r['combos']} scenario combinations = {est}{r['runs']:,} runs; "
-              f"{r['remaining']:,} sets not proposed yet.")
+        print(f"The envelope: {est}{r['sets']:,} combinations x {r['combos']} scenarios = {est}{r['runs']:,} runs; "
+              f"{r['remaining']:,} combinations not proposed yet.")
     for p in r["params"]:
         cnt = f"{p['count']:,} values" if p["count"] is not None else f"continuous {p['min']:g} .. {p['max']:g}"
         print(f"  {p['name']}: {cnt}" + (f" (linked: {p['link']})" if p["link"] else ""))
     if pick:
         k = r["pick"]
-        print(f"Take {a.pick}{f' {a.n}' if a.n else ''}{f' where {a.where}' if a.where else ''}: {k['sets']:,} sets = {k['runs']:,} runs"
-              + (f" (stopped after {k['checked']:,} sets checked)" if k["capped"] else ""))
+        print(f"Take {a.pick}{f' {a.n}' if a.n else ''}{f' where {a.where}' if a.where else ''}: {k['sets']:,} combinations = {k['runs']:,} runs"
+              + (f" (stopped after {k['checked']:,} combinations checked)" if k["capped"] else ""))
         for row in k["preview"]:
             print("  " + _fmt_values(row))
     return EXIT_OK

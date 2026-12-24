@@ -49,11 +49,11 @@ def test_contours_beside_points_held_at_the_best_set(pg):
     pg.wait_for_function(f"window.__svSweeps.doc().view.desk.panes.some((p) => p.kind === 'contour' && p.levels === 5)")
     # Others ▾: every set (each cell the mean) - more runs in the grid
     pane.locator(".sw-contour-others summary").click()
-    pane.locator(".sw-contour-others label", has_text="every set").click()
+    pane.locator(".sw-contour-others label", has_text="every combination").click()
     pg.wait_for_function(f"document.querySelector(\"{PANE} .sw-contour\").dataset.held === 'all'")
     pg.wait_for_function(f"+document.querySelector(\"{PANE} .sw-contour\").dataset.points > {at_best}")
     # ... or held at a value chosen for it
-    pane.locator(".sw-contour-others label", has_text="at the best set").click()
+    pane.locator(".sw-contour-others label", has_text="at the best combination").click()
     pick = pane.locator(".sw-contour-held[data-param='filter_hz'] select")
     other = [v for v in pick.locator("option").evaluate_all("os => os.map((o) => o.value)") if v and f"filter_hz={v}" != held][0]
     pick.select_option(other)

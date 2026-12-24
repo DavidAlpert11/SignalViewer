@@ -209,6 +209,41 @@ def test_ready_tables_join_at_once_and_the_best_goes_out(pg, tmp_path):
     assert "Computed on design_A and design_B." in "".join(c for c in page.locator("body").inner_text() if c not in "\u2066\u2067\u2068\u2069")
 
 
+def test_the_program_changed_is_said_whole_and_details_are_over_the_page(pg, tmp_path):
+    """G15, G14: with three rounds the words and the button of *The program changed* are whole at 1440 in both languages; Details
+    move nothing under them, and a press beside them or Escape closes them."""
+    folder = tmp_path / "programs"; folder.mkdir()
+    _study(folder, 3)
+    d = json.loads((folder / "strip.svstudy.json").read_text())
+    for r in d["history"]:
+        r["program"] = {"name": "sim.py", "size": 10, "sha256": ("a" if r["round"] < 3 else "b") * 64}
+    (folder / "strip.svstudy.json").write_text(json.dumps(d))
+    pg.set_viewport_size({"width": 1440, "height": 900})
+    _open(pg, folder)
+    whole = "() => { const w = document.querySelector('.tp-chips .tp-warn'), x = w.querySelector('.tp-warn-text'), b = w.querySelector('.tp-program-out').getBoundingClientRect(), f = document.querySelector('.fr-head').getBoundingClientRect(); return x.scrollWidth <= x.clientWidth + 1 && b.left >= f.left && b.right <= f.right + 1; }"
+    for lang in ("he", "en"):
+        pg.evaluate("(lang) => window.__sv.setState({ lang })", lang)
+        pg.wait_for_function("(d) => document.documentElement.dir === d", arg="rtl" if lang == "he" else "ltr")
+        pg.wait_for_selector(".tp-chips .tp-program-out")
+        assert pg.evaluate(whole), lang
+    top = "() => document.querySelector('.fr-answer').getBoundingClientRect().top"
+    was = pg.evaluate(top)
+    pg.locator(".tp-details-btn").click()
+    pg.wait_for_selector(".tp-details")
+    assert pg.evaluate(top) == was
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector(".tp-details", state="detached")
+    pg.locator(".tp-details-btn").click()
+    pg.locator(".ck-line").click()
+    pg.wait_for_selector(".tp-details", state="detached")
+    # G4: the page for the boss says it too
+    pg.locator("[data-act=export]").click()
+    pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
+    pg.wait_for_selector(".tp-boss-page[data-busy='0']")
+    assert "The program changed between round 2 and round 3" in "".join(c for c in pg.locator(".tp-boss-frame").get_attribute("srcdoc") if c not in "\u2066\u2067\u2068\u2069")
+    pg.keyboard.press("Escape")
+
+
 def test_a_table_alone_with_rounds_and_a_filter_on_them(pg, tmp_path):
     """G7: no study is open, its rounds are ticked all the same. G6: `round == 3` - only 3 is ticked, a tick changes the condition."""
     (tmp_path / "with_rounds.csv").write_text("round,run_id,Kp,miss\n" + "".join(f"{k},r{k}{i},{i * 10 + k},{abs(i * 10 + k - 23) + k}\n" for k in (1, 2, 3) for i in range(1, 5)))

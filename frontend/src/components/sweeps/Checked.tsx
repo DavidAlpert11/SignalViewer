@@ -42,7 +42,7 @@ function tried(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip:
   return of && of > k ? t("rhTriedOf", { n: n(k), of: n(of) }) : of === k ? t("rhTriedAll", { n: n(k) }) : t("rhTriedN", { n: n(k) });
 }
 
-interface On { study: Study; c: Conclusion | null; strip: ReturnType<typeof useStrip>; place: "data" | "results" }
+interface On { study: Study; c: Conclusion | null; strip: ReturnType<typeof useStrip>; place: "data" | "results"; /** what may not be missed and the strip does not know (the head's) */ notes?: string[]; /** the warnings the headline tells by itself */ told?: string[] }
 const stateOf = ({ study, strip }: On, chosen: "all" | "strip" | "closed" | undefined) => {
   const s = strip.s, alone = s?.kind === "tables" && study.tables.filter((x) => !x.merged).length > 1 && !togetherOf(study);
   // (one of several tables is worked on by itself: the way back to all of them is in sight)
@@ -59,10 +59,10 @@ export function CheckedLine(on: On) {
 
 /** What row A opens, and row B. */
 export function CheckedBody(on: On) {
-  const { study, c, strip, place } = on, a = study.answer, s = strip.s;
+  const { study, c, strip, place, notes = [], told = [] } = on, a = study.answer, s = strip.s;
   const t = useT(), lang = useApp((x) => x.lang), st = useSweeps.getState();
   const chosen = useScreen(study.tableId).checked, { all, pills } = stateOf(on, chosen);
-  const amber = !!s && (s.warnings.some((w) => !(place === "results" && w.code === "runs_missing")) || cutsOf(s, study).length > 0 || !!s.computed_on.fixed) || (!!a && !partOf(study) && lacking(a.counts) > 0);
+  const amber = notes.length > 0 || !!s && (s.warnings.some((w) => !told.includes(w.code)) || cutsOf(s, study).length > 0 || !!s.computed_on.fixed) || (!told.includes("lacking") && !!a && !partOf(study) && lacking(a.counts) > 0);
   return (
     <div className={`ck${all ? " open" : ""}`} data-open={all ? "all" : pills || amber ? "strip" : "closed"}>
       {all && a && <Values study={study} c={c} />}
@@ -80,7 +80,7 @@ export function CheckedBody(on: On) {
           <button className="linklike sw-goal-edit" onClick={() => goFlow("columns")}>{t("rvGoalEdit")}</button>
         </div>
       )}
-      {(all || pills || amber || chosen === "strip") && <div className="ck-strip"><Strip study={study} place={place} got={strip} lacking={<Lacking study={study} />} /></div>}
+      {(all || pills || amber || chosen === "strip") && <div className="ck-strip"><Strip study={study} place={place} got={strip} notes={notes} told={told} lacking={told.includes("lacking") ? null : <Lacking study={study} />} /></div>}
     </div>
   );
 }

@@ -95,12 +95,12 @@ def test_a_set_missing_scenarios_is_flagged_and_completed(pg):
     # Next runs: every scenario, 6 per point; the budget of 48 runs said as points
     _flow(pg, "next")
     _per(pg, "6")
-    assert "48 runs = about 8 sets" in pg.locator(".sc-budget").inner_text()
+    assert "48 runs = about 8 combinations" in pg.locator(".sc-budget").inner_text()
     pg.locator(".sw-step-btn[data-flow=results]").click()
     inc = pg.locator(".sw-incomplete")
     inc.wait_for()
-    assert inc.inner_text().startswith("1 combination") and "Run the missing scenarios" in inc.inner_text()
-    inc.locator(".sw-run-missing").click()             # every set that misses one: one round
+    assert inc.inner_text().startswith("1 combination") and "Run the missing scenarios" in inc.inner_text() and pg.locator(".tp-more").count() == 0      # said once
+    inc.locator(".sw-run-missing").click()            # every set that misses one: one round
     pg.wait_for_function("window.__svStudy.state().error || window.__svStudy.state().loopProgress?.round >= 1", timeout=30000)
     # SM-B1: the stand-in command writes no result and the round ends when its runs end - the only error allowed here
     err = pg.evaluate("window.__svStudy.state().error")

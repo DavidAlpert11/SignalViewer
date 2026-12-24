@@ -149,7 +149,7 @@ def warnings(st: Optional[Settings]) -> List[str]:
         out.append(f"adaptive.up_to is {st.adaptive.up_to}, but telling the best from the runner-up by the {st.statistic} "
                    f"needs at least {need} samples in common: they can never be told apart - raise up_to to {need} or more.")
     if st.adaptive is not None and not st.per_run:
-        out.append("adaptive needs mode per_run (more seeds of a set); with mode inside raise count instead.")
+        out.append("adaptive needs mode per_run (more seeds of a combination); with mode inside raise count instead.")
     return out
 
 
@@ -386,7 +386,7 @@ def samples_text(mc: Dict[str, Any]) -> str:
 def verdict_text(cmp: Optional[Dict[str, Any]], statistic: str) -> str:
     """The comparison in English words (the CLI, the study report; the page words it in its own language)."""
     if not cmp:
-        return "only one set meets the limits - nothing to compare"
+        return "only one combination meets the limits - nothing to compare"
     if cmp["verdict"] == "too_few":
         return (f"too few samples to compare the best with the runner-up ({cmp['n']} in common; at least "
                 f"{MIN_SAMPLES.get(statistic, 10)} for the {statistic}) - run more samples")

@@ -73,6 +73,7 @@ export const he: typeof en = {
   tpBetter: "ב{name}, שלא נספר, יש טוב יותר: {best}.",
   tpCountIt: "לספור אותו",
   tpProgram: "התוכנית השתנתה בין סבב {was_round} לסבב {round}: התוצאות של סבבים {rounds} הן של תוכנית אחרת.",
+  tpProgramShort: "התוכנית השתנתה אחרי סבב {was_round}.",
   tpProgramOut: "לא לספור את הסבבים הקודמים",
   tpProgramMixed: "התוכנית השתנתה בתוך סבב {round}: חלק מהריצות נשלחו שוב עם תוכנית אחרת.",
   tpProgramTry: "זו לא התוכנית שהריצה את סבב {was_round}.",

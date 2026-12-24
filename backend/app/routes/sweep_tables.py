@@ -148,13 +148,20 @@ def sweep_export_sets(req: ExportSetsReq):
     from app import sweep_report
     p, a = _answer(req.id, req.question)
     n = len(a["data"]["#holds"])
-    cols = [c for c in req.columns if c in a["data"]]
+    found = counted.study_and_table(_get(req.id).get("path") or "", req.question.get("study"))
+    near = None
+    if "#beside" in req.columns:                          # G11: "4 of 5", as on screen
+        from svcore.sweep.conclusion import neighbours
+        near = neighbours(p, a, req.question, *(found or (None, None)))
+    cols = [c for c in req.columns if c in a["data"] or c == "#beside" and near]
     bad = [s for s in req.sets if not 0 <= s < n]
     if bad:
         fail(400, f"No parameter set {bad[0]} in this answer (it has {n}); the table changed - export again.")
     path = os.path.abspath(os.path.expanduser(req.path))
 
     def cell(c: str, i: int):
+        if c == "#beside" and near:
+            return f"{near['hold'][i]} of {near['run'][i]}" if near["run"][i] else ""
         v = sweep_report._value(a, c, i)
         if c == "#holds":
             return int(v == 1)
@@ -164,7 +171,7 @@ def sweep_export_sets(req: ExportSetsReq):
     # C4: a set measured in some scenarios only is no use without them, whichever columns are on screen
     first = [c for c in a["data"] if c.startswith("#at:") and c not in cols]
     names = [*(c[4:] for c in first), *(req.labels.get(c, c[4:] if c.startswith("#at:") else c) for c in cols)]
-    write_table(path, file_columns(names), [[cell(c, i) for c in [*first, *cols]] for i in req.sets], about_of(p, a, req.question, os.path.basename(_get(req.id).get("path") or "")))
+    write_table(path, file_columns(names), [[cell(c, i) for c in [*first, *cols]] for i in req.sets], about_of(p, a, req.question, os.path.basename(_get(req.id).get("path") or ""), s=found[0] if found else None))
     return {"path": path, "rows": len(req.sets)}
 
 

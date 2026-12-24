@@ -510,14 +510,10 @@
 .pp canvas.zoomed { cursor: grab; } .pp canvas.panning { cursor: grabbing; }
 
 /* the Data step's side panel: the tables, the merge, Continue with */
-.sw-table-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-.sw-table-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 4px; padding: 3px 6px;
-  border: 1px solid transparent; border-radius: 6px; }
-.sw-table-item.on { border-color: var(--select); background: var(--select-soft); }   /* a selection (A1: amber is the cursor only) */
+.sw-table-item.on { background: var(--select-soft); }   /* a selection (A1: amber is the cursor only) */
 .sw-table-item.used .sw-table-name { font-weight: 600; }
 .sw-table-name { display: flex; align-items: center; gap: 4px; min-width: 0; border: 0; background: none; padding: 2px 0; color: var(--ink-strong); font: inherit; cursor: pointer; text-align: start; }
 .sw-table-name svg { flex: none; color: var(--muted); }
-.sw-table-rows { font-variant-numeric: tabular-nums; }
 .sw-merge .sw-row { flex-wrap: wrap; }
 .sw-source-name { width: 9em; margin-inline-start: 6px; }
 .sw-merge-preview { margin: 0; }
@@ -888,7 +884,7 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .tp-panel-head { display: flex; align-items: center; gap: 10px; }
 .tp-panel-head .iconbtn { margin-inline-start: auto; }
 .tp-scroll { max-height: 260px; overflow: auto; }
-.tp-scroll .sw-table { width: auto; }
+.tp-scroll .sw-table { width: auto; min-width: min(100%, 720px); }
 .tp-dim { color: var(--muted); }
 .tp-acts { white-space: nowrap; }
 .tp-acts .linklike { margin-inline-end: 10px; }
@@ -971,7 +967,6 @@ p.tp-boss-frame { padding: 18px; }
 .gw-cell .sw-limit-met { display: block; margin-top: var(--sp-0_5); }
 .pl-row-tools { width: 36px; }
 .ec-page .sw-table-wrap > .pl-add { display: inline-block; margin: var(--sp-2) var(--sp-3) var(--sp-3); }
-.tp-parts { max-width: 420px; }
 .ec-page .pl-envelope .rl { max-width: none; }
 .ec-page .pl-envelope .rl .btn.sm, .ec-page .sw-range-cell .rl .btn.sm { border-color: var(--line-strong); }
 .sw-center.ec-page > *, .ec-page .sw-plan-center > * { flex: none; }

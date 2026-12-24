@@ -48,6 +48,11 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     _idle(pg)
     _step(pg, "roles")
     assert pg.locator("select[aria-label='Role of _source']").get_attribute("data-role") == "option"      # compared, never a scenario
+    # G12: with no goal the black button sets it, and nothing says "no axes"
+    pg.locator(".sw-step-btn[data-flow=results]").click()
+    pg.wait_for_selector(".rv-body[data-state=no_goal][data-busy='0']")
+    assert pg.locator(".fr .btn.primary").all_inner_texts() == ["Set the goal"] and "No axes" not in pg.locator(".fr").inner_text()
+    _step(pg, "roles")
     _limits(pg)
     # people test 8, 13: one count on every screen, where each was measured; and a ready table has no program
     bare = "document.querySelector('.ec-page').textContent.replace(/[\u2066-\u2069]/g, '')"
@@ -58,7 +63,7 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     _step(pg, "results")
     card = pg.locator("[data-testid=sw-missed]")
     card.wait_for()
-    assert "60 of 90 meet the limit where they were measured" in "".join(c for c in pg.locator(".sw-missed-line").first.inner_text() if c not in "\u2068\u2069")
+    assert "60 of 90 combinations meet the limit where they were measured" in "".join(c for c in pg.locator(".fr-say").inner_text() if c not in "\u2068\u2069")
     pg.locator(".fr-back").first.click()                                         # (the helper opens the list)
     pg.wait_for_selector("[data-testid=sw-small] tbody tr")
     for name, n in want.items():
@@ -69,6 +74,17 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     html = _sweep_report(pg, "ready.html")
     assert "were not measured at every wind" in html and "The best at each wind" in html and "worst case" not in html
     _to_sweeps(pg)
+    # G13: one table counted alone - the report is of that one by its name, says which are not counted, and tells no answer to an earlier question
+    pg.locator(".tp-chip[data-chip='t:design_B.csv'] .tp-menu").click()
+    pg.locator(".menu.ctx [data-cmd=tp-only]").click()
+    pg.wait_for_selector(".tp-chip[data-chip='t:design_A.csv'][data-counted='0']")
+    _idle(pg)
+    html = _sweep_report(pg, "only_b.html")
+    assert "merged (" not in html and "Not counted: design_A, design_C" in html and "Iterations" not in html
+    _to_sweeps(pg)
+    pg.locator(".tp-all").click()
+    pg.wait_for_selector(".tp-chip[data-chip='t:design_A.csv'][data-counted='1']")
+    _idle(pg)
     # wind left out: every Kp + Ki is one run - no word of scenarios, and where the best was measured
     _step(pg, "roles")
     pg.locator("select[aria-label='Role of wind']").select_option("ignore")

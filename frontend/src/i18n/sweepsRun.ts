@@ -50,7 +50,7 @@ export const en = {
   rxWhy_unmatched: "came back with other inputs than it was sent",
   rxRuns: "Runs",
   rxEach: "Show each run",
-  rxEachTip: "A row per run instead of a row per set: to change or untick a single run",
+  rxEachTip: "A row per run instead of a row per combination: to change or untick a single run",
   rxTickSet: "Runs {list} will be sent",
   rxPartly: "{n} of {of} will run",
   rxSetCell: "{c} of runs {list}",

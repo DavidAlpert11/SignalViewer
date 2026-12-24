@@ -59,181 +59,181 @@ INK, INK2, GRID, FAILC, ROBUSTC = "#191919", "#666666", "#e3e6ea", "#c62828", "#
 S: Dict[str, Dict[str, str]] = {
     "en": {
         "title": "Which setting to choose when {c} is not known for sure",
-        "intro": "Each value of **{c}** was studied on its own runs ({vals}). For each value the best parameter set that "
-                 "meets the limits was chosen by its goal (**{dir} {goal}**, worst case over the scenarios); then that set was looked "
-                 "up in every other value's answer. *Robust* is the set that meets the limits in every value with the best worst case.",
+        "intro": "Each value of **{c}** was studied on its own runs ({vals}). For each value the best combination that "
+                 "meets the limits was chosen by its goal (**{dir} {goal}**, worst case over the scenarios); then that combination was looked "
+                 "up in every other value's answer. *Robust* is the combination that meets the limits in every value with the best worst case.",
         "conds": "Conditions: {c}.",
         "runsHere": "{n} runs here",
         "order": "From the most likely to the least: {c} - the values in that order, the most likely combination first.",
-        "noConds": "No conditions: every set that ran every scenario meets the limits.",
+        "noConds": "No conditions: every combination that ran every scenario meets the limits.",
         "summary": "Summary",
         "level": "{goal} at every value",
-        "levelNote": "What {goal} gets at each value of {c}: the grey band - from the worst to the best set that meets the limits "
-                     "there, the dashed line - that value's best; each chosen set's own {goal} on it (✗: it breaks a "
+        "levelNote": "What {goal} gets at each value of {c}: the grey band - from the worst to the best combination that meets the limits "
+                     "there, the dashed line - that value's best; each chosen combination's own {goal} on it (✗: it breaks a "
                      "condition there).",
         "levelAxis": "{goal}",
-        "levelBand": "the sets that meet the limits",
-        "levelSame": "{name} (+{n} with the same set)",
+        "levelBand": "the combinations that meet the limits",
+        "levelSame": "{name} (+{n} with the same combination)",
         "goalFig": "The goal across the values",
-        "goalNote": "How much worse each chosen set's {goal} is than the best set of each value (0: it is the best there; "
-                    "below 0 only where it fails - a set that breaks a condition can look better).",
+        "goalNote": "How much worse each chosen combination's {goal} is than the best combination of each value (0: it is the best there; "
+                    "below 0 only where it fails - a combination that breaks a condition can look better).",
         "lossAxis": "{goal}: % worse than the best",
         "matrix": "The loss against each value's own best",
-        "matrixNote": "Each cell: the goal of the set chosen for the row's value, run at the column's value, and how much "
-                      "worse it is than that value's own best (0 on the diagonal). ✗ - the set fails there (the condition "
+        "matrixNote": "Each cell: the goal of the combination chosen for the row's value, run at the column's value, and how much "
+                      "worse it is than that value's own best (0 on the diagonal). ✗ - the combination fails there (the condition "
                       "that fails is named).",
         "margins": "Which condition limits",
         "marginsNote": "Margin: how far the worst case is inside the limit, as a share of the limit (below 0: the "
                        "condition fails). The limiting condition, outlined, is the one with the smallest margin.",
-        "sets": "The sets chosen",
+        "sets": "The combinations chosen",
         "values": "Each value alone",
         "decisionH": "The decision",
         # TR9: working assumptions - several columns, a value is a combination of theirs
         "sensitivity": "Which wrong assumption costs most",
-        "sensitivityNote": "For the set chosen for each assumed combination (a row): each assumption alone wrong - the "
+        "sensitivityNote": "For the combination chosen for each assumed combination (a row): each assumption alone wrong - the "
                            "combinations that differ from the row's in that column only. ✗ n/m: it fails in n of the m; "
-                           "else the largest loss against those combinations' own best. Red: a wrong assumption the set "
+                           "else the largest loss against those combinations' own best. Red: a wrong assumption the combination "
                            "does not survive.",
         "sensAlone": "{c} alone wrong", "sensFails": "✗ {n}/{m}", "sensNone": "–",
         "chosenFor": "Chosen for",
         "robust": "Robust (every value)", "robustShort": "robust",
-        "sameAs": "the set chosen for {c} = {v} - it is also the best choice that meets the limits in every value.",
-        "noRobust": "No set meets the limits in every value of {c}: no single choice fits them all.",
+        "sameAs": "the combination chosen for {c} = {v} - it is also the best choice that meets the limits in every value.",
+        "noRobust": "No combination meets the limits in every value of {c}: no single choice fits them all.",
         "holdsIn": "meets the limits in {h} of {n} values",
         "failsAt": "fails at {c} = {v} (limited by {cond})",
         "notRun": "not run at {c} = {v}",
         "lossLine": "the largest loss of {goal}: {loss} ({pct})",
         "noLoss": "the best at every value it meets the limits in",
         "limits": "closest to its limit: {list}",
-        "noneHold": "{c} = {v}: no set meets the limits - nothing to choose for this value.",
-        "value": "Value", "sets_": "Sets", "holding": "Meet every condition", "best": "Best {goal}", "bestSet": "The best set",
+        "noneHold": "{c} = {v}: no combination meets the limits - nothing to choose for this value.",
+        "value": "Value", "sets_": "Combinations", "holding": "Meet every condition", "best": "Best {goal}", "bestSet": "The best combination",
         "anchor": "Chosen for", "place": "#", "holdsInH": "Meets the limits in", "worst": "Worst {goal}", "maxLoss": "Largest loss",
         "at": "at {c} = {v}", "bestEach": "best of each value", "fails": "fails", "notRunS": "not run",
         "margin": "margin (% of the limit)", "lossPct": "loss %",
         "violins": "The goal at each value, scenario by scenario",
-        "violinsNote": "At each value of {c} (across), one violin per chosen set (colour: the value it was chosen for): "
+        "violinsNote": "At each value of {c} (across), one violin per chosen combination (colour: the value it was chosen for): "
                        "its {goal} in each scenario, every run a dot. The dash is the worst case of that value's own best "
-                       "set - the gap to it is the price of using a set chosen for another value. A red outline and ✗: "
-                       "the set fails a condition there.",
+                       "set - the gap to it is the price of using a combination chosen for another value. A red outline and ✗: "
+                       "the combination fails a condition there.",
         "constraints": "The conditions at each value, scenario by scenario",
-        "constraintsNote": "One chart per condition: its value in each run of each chosen set (colour: the value it was "
+        "constraintsNote": "One chart per condition: its value in each run of each chosen combination (colour: the value it was "
                            "chosen for) at each value of {c}; the dashed line is the limit. Red dots are runs past the "
-                           "limit (their count above the violin); ▲ marks the condition that limits the set there.",
+                           "limit (their count above the violin); ▲ marks the condition that limits the combination there.",
         "worstBest": "worst case of each value's best", "limit": "limit", "beyond": "past the limit",
-        "parallel": "Each chosen set, run by run",
-        "parallelNote": "One parallel plot per chosen set: each line is one run - at a value of {c} (the first axis), in "
+        "parallel": "Each chosen combination, run by run",
+        "parallelNote": "One parallel plot per chosen combination: each line is one run - at a value of {c} (the first axis), in "
                         "a scenario - through its conditions (the red mark: the limit, the shaded end: past it) to "
                         "{goal}. Colour: {colour}. Every plot has the same axes and the same colours, so they compare.",
-        "rank": "the set's rank at that value (1: the best there)", "notRanked": "fails there (no rank)",
+        "rank": "the combination's rank at that value (1: the best there)", "notRanked": "fails there (no rank)",
         "colourBy": "Colour by", "rankShort": "rank at that value", "reset": "Clear the filters",
         "undo": "Undo", "redo": "Redo", "undoTip": "Undo the last filter or choice (Ctrl+Z)", "redoTip": "Redo (Ctrl+Y)",
-        "modeChosen": "the chosen sets, a plot each", "modeEvery": "every set in one plot (the chosen ones bold)",
-        "setsKept": "{n} of {all} parameter sets have a run kept", "show": "Show",
-        "shown": "{n} of {all} runs shown", "sets_shown": "Sets",
+        "modeChosen": "the chosen combinations, a plot each", "modeEvery": "every combination in one plot (the chosen ones bold)",
+        "setsKept": "{n} of {all} combinations have a run kept", "show": "Show",
+        "shown": "{n} of {all} runs shown", "sets_shown": "Combinations",
         "filterHint": "Drag along an axis to keep only the runs in that range (on every plot at once); a click on the "
                       "axis clears it. Hover a line for its run.",
         # TR21: a parameter's options (a choice, not an assumption)
         "optTitle": "Which {c} to choose, and the best of the other parameters for each",
-        "optIntro": "**{c}** is a choice: each option ({vals}) was studied on its own runs, and the best set of the "
+        "optIntro": "**{c}** is a choice: each option ({vals}) was studied on its own runs, and the best combination of the "
                     "other parameters ({others}) chosen for it by its goal (**{dir} {goal}**, worst case over the "
                     "scenarios). An option's price is how much worse its best is than the best option's.",
         "options": "The options side by side",
-        "optionsNote": "Each option of {c} (across): its best set's {goal} in each scenario - a violin, every run a dot, "
-                       "the dash its worst case - and above it the price against the best option. ✗: no set meets the limits with "
+        "optionsNote": "Each option of {c} (across): its best combination's {goal} in each scenario - a violin, every run a dot, "
+                       "the dash its worst case - and above it the price against the best option. ✗: no combination meets the limits with "
                        "this option; the table names the closest one and what it breaks.",
         "optBestIs": "The best option: **{c} = {v}** ({goal} {g}).",
-        "optNoBest": "No option has a set that meets every condition.",
+        "optNoBest": "No option has a combination that meets every condition.",
         "optChanges": "What else changes with the option: {list}.",
         "optSame": "The other parameters' best values are the same for every option - only {c} itself changes.",
-        "optOption": "Option", "optPrice": "Price", "optBestCell": "the best", "optBestSet": "Its best set",
-        "optLimiting": "Limiting (margin)", "optHolding": "Sets that meet the limits",
-        "optNone": "none meets the limits", "optClosest": "closest: {p} - {x}", "optAxis": "{goal} (each option's best set)",
+        "optOption": "Option", "optPrice": "Price", "optBestCell": "the best", "optBestSet": "Its best combination",
+        "optLimiting": "Limiting (margin)", "optHolding": "Combinations that meet the limits",
+        "optNone": "none meets the limits", "optClosest": "closest: {p} - {x}", "optAxis": "{goal} (each option's best combination)",
     },
     "he": {
         "title": "איזה כיוונון לבחור כש-{c} לא ידוע בוודאות",
-        "intro": "כל ערך של **{c}** נבחן על הריצות שלו ({vals}). לכל ערך נבחר סט הפרמטרים הטוב ביותר שבתוך הגבולות, לפי "
-                 "המטרה (**{dir} {goal}**, המקרה הגרוע על פני התרחישים); ואז אותו סט נבדק בתשובה של כל ערך אחר. "
-                 "*רובסטי* הוא הסט שבתוך הגבולות בכל הערכים עם המקרה הגרוע הטוב ביותר.",
+        "intro": "כל ערך של **{c}** נבחן על הריצות שלו ({vals}). לכל ערך נבחר הצירוף הטוב ביותר שבתוך הגבולות, לפי "
+                 "המטרה (**{dir} {goal}**, המקרה הגרוע על פני התרחישים); ואז אותו צירוף נבדק בתשובה של כל ערך אחר. "
+                 "*רובסטי* הוא הצירוף שבתוך הגבולות בכל הערכים עם המקרה הגרוע הטוב ביותר.",
         "conds": "תנאים: {c}.",
         "runsHere": "{n} ריצות כאן",
         "order": "מהסביר ביותר לפחות סביר: {c} - הערכים בסדר הזה, הצירוף הסביר ביותר ראשון.",
-        "noConds": "אין תנאים: כל סט שרץ בכל התרחישים בתוך הגבולות.",
+        "noConds": "אין תנאים: כל צירוף שרץ בכל התרחישים בתוך הגבולות.",
         "summary": "סיכום",
         "level": "{goal} בכל ערך",
-        "levelNote": "מה {goal} מקבל בכל ערך של {c}: הפס האפור - מהסט הגרוע ועד הטוב ביותר שבתוך הגבולות שם, הקו המקווקו - "
-                     "הטוב ביותר של אותו ערך; ועליו {goal} של כל סט שנבחר (✗: הוא שובר שם תנאי).",
+        "levelNote": "מה {goal} מקבל בכל ערך של {c}: הפס האפור - מהצירוף הגרוע ועד הטוב ביותר שבתוך הגבולות שם, הקו המקווקו - "
+                     "הטוב ביותר של אותו ערך; ועליו {goal} של כל צירוף שנבחר (✗: הוא שובר שם תנאי).",
         "levelAxis": "{goal}",
-        "levelBand": "הסטים שבתוך הגבולות",
-        "levelSame": "{name} (+{n} עם אותו סט)",
+        "levelBand": "הצירופים שבתוך הגבולות",
+        "levelSame": "{name} (+{n} עם אותו צירוף)",
         "goalFig": "המטרה לאורך הערכים",
-        "goalNote": "בכמה {goal} של כל סט שנבחר גרוע מהסט הטוב ביותר של כל ערך (0: הוא הטוב ביותר שם; מתחת ל-0 רק "
-                    "כשהוא נכשל - סט ששובר תנאי יכול להיראות טוב יותר).",
+        "goalNote": "בכמה {goal} של כל צירוף שנבחר גרוע מהצירוף הטוב ביותר של כל ערך (0: הוא הטוב ביותר שם; מתחת ל-0 רק "
+                    "כשהוא נכשל - צירוף ששובר תנאי יכול להיראות טוב יותר).",
         "lossAxis": "{goal}: % גרוע מהטוב ביותר",
         "matrix": "ההפסד מול הטוב ביותר של כל ערך",
-        "matrixNote": "כל תא: המטרה של הסט שנבחר לערך של השורה, כשהוא רץ בערך של העמודה, וכמה הוא גרוע מהטוב ביותר של "
-                      "אותו ערך (0 באלכסון). ✗ - הסט נכשל שם (עם שם התנאי שנכשל).",
+        "matrixNote": "כל תא: המטרה של הצירוף שנבחר לערך של השורה, כשהוא רץ בערך של העמודה, וכמה הוא גרוע מהטוב ביותר של "
+                      "אותו ערך (0 באלכסון). ✗ - הצירוף נכשל שם (עם שם התנאי שנכשל).",
         "margins": "איזה תנאי מגביל",
         "marginsNote": "מרווח: כמה המקרה הגרוע נמצא בתוך הגבול, כחלק מהגבול (מתחת ל-0: התנאי נכשל). התנאי המגביל, "
                        "במסגרת, הוא זה עם המרווח הקטן ביותר.",
-        "sets": "הסטים שנבחרו",
+        "sets": "הצירופים שנבחרו",
         "values": "כל ערך לבד",
         "decisionH": "ההחלטה",
         "sensitivity": "איזו הנחה שגויה עולה הכי הרבה",
-        "sensitivityNote": "לסט שנבחר לכל צירוף של הנחות (שורה): כל הנחה שגויה לבד - הצירופים שנבדלים מהצירוף של השורה "
-                           "רק בעמודה הזו. ✗ n/m: הסט נכשל ב-n מתוך m; אחרת - ההפסד הגדול ביותר מול הטוב ביותר של אותם "
-                           "צירופים. אדום: הנחה שגויה שהסט לא שורד.",
+        "sensitivityNote": "לצירוף שנבחר לכל צירוף של הנחות (שורה): כל הנחה שגויה לבד - הצירופים שנבדלים מהצירוף של השורה "
+                           "רק בעמודה הזו. ✗ n/m: הצירוף נכשל ב-n מתוך m; אחרת - ההפסד הגדול ביותר מול הטוב ביותר של אותם "
+                           "צירופים. אדום: הנחה שגויה שהצירוף לא שורד.",
         "sensAlone": "{c} שגוי לבד", "sensFails": "✗ {n}/{m}", "sensNone": "–",
         "chosenFor": "נבחר עבור",
         "robust": "רובסטי (כל הערכים)", "robustShort": "רובסטי",
-        "sameAs": "הסט שנבחר ל-{c} = {v} - הוא גם הבחירה הטובה ביותר שבתוך הגבולות בכל הערכים.",
-        "noRobust": "אין סט שבתוך הגבולות בכל הערכים של {c}: אין בחירה אחת שמתאימה לכולם.",
+        "sameAs": "הצירוף שנבחר ל-{c} = {v} - הוא גם הבחירה הטובה ביותר שבתוך הגבולות בכל הערכים.",
+        "noRobust": "אין צירוף שבתוך הגבולות בכל הערכים של {c}: אין בחירה אחת שמתאימה לכולם.",
         "holdsIn": "בתוך הגבולות ב-{h} מתוך {n} ערכים",
         "failsAt": "נכשל ב-{c} = {v} (מוגבל על ידי {cond})",
         "notRun": "לא רץ ב-{c} = {v}",
         "lossLine": "ההפסד הגדול ביותר ב-{goal}: {loss} ({pct})",
         "noLoss": "הטוב ביותר בכל ערך שהוא בתוך הגבולות בו",
         "limits": "הכי קרוב לגבול: {list}",
-        "noneHold": "{c} = {v}: אף סט לא בתוך הגבולות - אין מה לבחור לערך הזה.",
-        "value": "ערך", "sets_": "סטים", "holding": "בתוך כל הגבולות", "best": "{goal} הטוב ביותר", "bestSet": "הסט הטוב ביותר",
+        "noneHold": "{c} = {v}: אף צירוף לא בתוך הגבולות - אין מה לבחור לערך הזה.",
+        "value": "ערך", "sets_": "צירופים", "holding": "בתוך כל הגבולות", "best": "{goal} הטוב ביותר", "bestSet": "הצירוף הטוב ביותר",
         "anchor": "נבחר עבור", "place": "#", "holdsInH": "בתוך הגבולות ב-", "worst": "{goal} הגרוע", "maxLoss": "ההפסד הגדול",
         "at": "ב-{c} = {v}", "bestEach": "הטוב ביותר של כל ערך", "fails": "נכשל", "notRunS": "לא רץ",
         "margin": "מרווח (% מהגבול)", "lossPct": "הפסד %",
         "violins": "המטרה בכל ערך, תרחיש אחר תרחיש",
-        "violinsNote": "בכל ערך של {c} (לרוחב), כינור אחד לכל סט שנבחר (הצבע: הערך שעבורו נבחר): {goal} שלו בכל תרחיש, "
-                       "כל ריצה נקודה. הקו הקצר הוא המקרה הגרוע של הסט הטוב ביותר של אותו ערך - המרחק ממנו הוא המחיר של "
-                       "שימוש בסט שנבחר לערך אחר. מסגרת אדומה ו-✗: הסט נכשל שם בתנאי.",
+        "violinsNote": "בכל ערך של {c} (לרוחב), כינור אחד לכל צירוף שנבחר (הצבע: הערך שעבורו נבחר): {goal} שלו בכל תרחיש, "
+                       "כל ריצה נקודה. הקו הקצר הוא המקרה הגרוע של הצירוף הטוב ביותר של אותו ערך - המרחק ממנו הוא המחיר של "
+                       "שימוש בצירוף שנבחר לערך אחר. מסגרת אדומה ו-✗: הצירוף נכשל שם בתנאי.",
         "constraints": "התנאים בכל ערך, תרחיש אחר תרחיש",
-        "constraintsNote": "גרף לכל תנאי: הערך שלו בכל ריצה של כל סט שנבחר (הצבע: הערך שעבורו נבחר) בכל ערך של {c}; הקו "
+        "constraintsNote": "גרף לכל תנאי: הערך שלו בכל ריצה של כל צירוף שנבחר (הצבע: הערך שעבורו נבחר) בכל ערך של {c}; הקו "
                            "המקווקו הוא הגבול. נקודות אדומות הן ריצות שעברו את הגבול (מספרן מעל הכינור); ▲ מסמן את "
-                           "התנאי שמגביל את הסט שם.",
+                           "התנאי שמגביל את הצירוף שם.",
         "worstBest": "המקרה הגרוע של הטוב ביותר בכל ערך", "limit": "גבול", "beyond": "מעבר לגבול",
-        "parallel": "כל סט שנבחר, ריצה אחר ריצה",
-        "parallelNote": "גרף מקבילי לכל סט שנבחר: כל קו הוא ריצה אחת - בערך של {c} (הציר הראשון), בתרחיש - דרך "
+        "parallel": "כל צירוף שנבחר, ריצה אחר ריצה",
+        "parallelNote": "גרף מקבילי לכל צירוף שנבחר: כל קו הוא ריצה אחת - בערך של {c} (הציר הראשון), בתרחיש - דרך "
                         "התנאים שלה (הסימן האדום: הגבול, הקצה המוצלל: מעבר לו) אל {goal}. הצבע: {colour}. לכל הגרפים "
                         "אותם צירים ואותם צבעים, כך שאפשר להשוות ביניהם.",
-        "rank": "הדירוג של הסט באותו ערך (1: הטוב ביותר שם)", "notRanked": "נכשל שם (ללא דירוג)",
+        "rank": "הדירוג של הצירוף באותו ערך (1: הטוב ביותר שם)", "notRanked": "נכשל שם (ללא דירוג)",
         "colourBy": "צבע לפי", "rankShort": "דירוג באותו ערך", "reset": "ניקוי הסינונים",
         "undo": "ביטול", "redo": "חזרה", "undoTip": "ביטול הסינון או הבחירה האחרונים (Ctrl+Z)", "redoTip": "חזרה (Ctrl+Y)",
-        "modeChosen": "הסטים שנבחרו, גרף לכל אחד", "modeEvery": "כל הסטים בגרף אחד (שנבחרו - מודגשים)",
-        "setsKept": "ל-{n} מתוך {all} סטי פרמטרים נשארה ריצה", "show": "הצגה",
-        "shown": "מוצגות {n} מתוך {all} ריצות", "sets_shown": "סטים",
+        "modeChosen": "הצירופים שנבחרו, גרף לכל אחד", "modeEvery": "כל הצירופים בגרף אחד (שנבחרו - מודגשים)",
+        "setsKept": "ל-{n} מתוך {all} צירופים נשארה ריצה", "show": "הצגה",
+        "shown": "מוצגות {n} מתוך {all} ריצות", "sets_shown": "צירופים",
         "filterHint": "גוררים לאורך ציר כדי להשאיר רק את הריצות בטווח הזה (בכל הגרפים יחד); לחיצה על הציר מבטלת. "
                       "מעבר עם העכבר על קו מראה את הריצה.",
         "optTitle": "איזה {c} לבחור, והטוב ביותר של שאר הפרמטרים לכל אחת",
-        "optIntro": "**{c}** היא בחירה: כל אפשרות ({vals}) נבחנה על הריצות שלה, ולכל אחת נבחר הסט הטוב ביותר של שאר "
+        "optIntro": "**{c}** היא בחירה: כל אפשרות ({vals}) נבחנה על הריצות שלה, ולכל אחת נבחר הצירוף הטוב ביותר של שאר "
                     "הפרמטרים ({others}) לפי המטרה (**{dir} {goal}**, המקרה הגרוע על פני התרחישים). המחיר של אפשרות "
                     "הוא בכמה הטוב ביותר שלה גרוע מזה של האפשרות הטובה ביותר.",
         "options": "האפשרויות זו לצד זו",
-        "optionsNote": "כל אפשרות של {c} (לרוחב): {goal} של הסט הטוב ביותר שלה בכל תרחיש - כינור, כל ריצה נקודה, הקו "
-                       "הקצר הוא המקרה הגרוע - ומעליו המחיר מול האפשרות הטובה ביותר. ✗: אין סט שבתוך הגבולות עם האפשרות הזו; "
+        "optionsNote": "כל אפשרות של {c} (לרוחב): {goal} של הצירוף הטוב ביותר שלה בכל תרחיש - כינור, כל ריצה נקודה, הקו "
+                       "הקצר הוא המקרה הגרוע - ומעליו המחיר מול האפשרות הטובה ביותר. ✗: אין צירוף שבתוך הגבולות עם האפשרות הזו; "
                        "בטבלה - הקרוב ביותר ומה הוא שובר.",
         "optBestIs": "האפשרות הטובה ביותר: **{c} = {v}** ({goal} {g}).",
-        "optNoBest": "לאף אפשרות אין סט שבתוך כל הגבולות.",
+        "optNoBest": "לאף אפשרות אין צירוף שבתוך כל הגבולות.",
         "optChanges": "מה עוד משתנה עם האפשרות: {list}.",
         "optSame": "הערכים הטובים ביותר של שאר הפרמטרים זהים בכל האפשרויות - רק {c} עצמו משתנה.",
-        "optOption": "אפשרות", "optPrice": "מחיר", "optBestCell": "הטובה ביותר", "optBestSet": "הסט הטוב ביותר שלה",
-        "optLimiting": "מגביל (מרווח)", "optHolding": "סטים שבתוך הגבולות",
-        "optNone": "אף סט לא בתוך הגבולות", "optClosest": "הקרוב ביותר: {p} - {x}", "optAxis": "{goal} (הסט הטוב ביותר של כל אפשרות)",
+        "optOption": "אפשרות", "optPrice": "מחיר", "optBestCell": "הטובה ביותר", "optBestSet": "הצירוף הטוב ביותר שלה",
+        "optLimiting": "מגביל (מרווח)", "optHolding": "צירופים שבתוך הגבולות",
+        "optNone": "אף צירוף לא בתוך הגבולות", "optClosest": "הקרוב ביותר: {p} - {x}", "optAxis": "{goal} (הצירוף הטוב ביותר של כל אפשרות)",
     },
 }
 

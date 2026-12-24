@@ -4,8 +4,8 @@
 import { closerWay } from "./around";
 import type { TFn } from "../i18n";
 import { bestIndex } from "./best";
-import { judgedOn, limitSaid, said, setSaid, triedSaid, val, type Conclusion, type SetValues } from "./conclusion";
-import { missedText, partOf, scenarioText, withTable } from "./coverage";
+import { judgedOn, limitSaid, partsSaid, said, setSaid, triedSaid, val, type Conclusion, type SetValues } from "./conclusion";
+import { partOf, scenarioText, withTable } from "./coverage";
 import { drawPicture, type Draw } from "./picture";
 import { pictureOf } from "./pictureOf";
 import { tableOf, togetherOf } from "./readyTables";
@@ -80,6 +80,9 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
     change.push(t("bpIf", { c: x.column, v: val(v.value), goal: label, then: val(p.goal) }) + (op ? ` ${t("bpThen", { set: setSaid(op.values), v: val(v.places[other].goal) })}${op.stands === "single" ? t("rvNothingBeside") : ""}.` : ""));
   }
   if (d?.said && d.said.code !== "chosen_stands") change.unshift(said(t, d.said));
+  // G4, W9: the same head as Results - undecided: all of it; decided: what the best is beside the chosen one; and what may not be missed
+  const head = c?.head ?? null, heads = (head?.lines ?? []).map((x) => `${x.mark === "none" ? "○ " : typeof x.mark === "number" ? `${x.mark} ` : x.mark === "star" && x.parts[0]?.code === "h_set" ? "★ " : ""}${partsSaid(t, x.parts, true)}`);
+  const notes = (head?.notes ?? []).map((x) => partsSaid(t, [x], true));
   const recorded = recordingsOf(o.file).some((r) => set && same(r.values, set) && r.files?.length);
   const next = !d ? [t("bpNextChoose")] : [recorded ? t("bpNextRecorded") : o.file?.launcher?.submit?.length ? t("bpNextRecord") : ""].filter(Boolean);
   const near = c && d && at?.is !== 1 ? d.next : closerWay(c?.next);
@@ -95,9 +98,9 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
     by: [study.studyTable ? o.file?.name || o.path || stem(study.name) : stem(study.name), (o.when ?? new Date()).toLocaleDateString(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "long", year: "numeric" }), o.name.trim() || t("bpBy")].map((x) => `\u2068${x}\u2069`).join(" · "),
     question: bossQuestion(t, study), decided: !!d, mine: o.mine.trim(),
     title: d ? t("bpChose", { set: of(d.set as SetValues) }) : t("bpNotYet"),
-    lead: d ? d.why : part ? missedText(t, study) : best ? t("bpNotYetWhy", { set: of(best.values as SetValues) }) : t(a.conditions.length ? "bpNotYetNone" : "sfNoGoalYet"),
+    lead: d ? d.why : head ? [`${head.title_set === null ? "" : head.mark === "none" ? "○ " : head.mark === "star" || head.mark === "luck" ? "★ " : ""}${partsSaid(t, [head.title], true)}${head.title_set !== null && from ? ` (\u2068${from}\u2069)` : ""}`, ...heads].join("\n") : "",
     number: value !== null && value !== undefined && goal && (d || !part) ? { text: val(value), what: its?.measured?.said ? `\u2068${label}\u2069. ${said(t, its.measured.said)}` : c ? judgedOn(t, c, label) : `\u2068${label}\u2069`, allowed: limits ? t("bpAllowed", { list: a.conditions.map((x, i) => limitSaid(t, study.question.conditions[i], x.label, study.question.conditions[i]?.column === goal)).join(", ") }) : "", ok: holds } : null,
-    limits: (its?.limits ?? []).filter((x) => x.said && (x.near || x.column !== col)).map((x) => ({ text: said(t, x.said), near: x.near })),
+    limits: [...notes.map((text) => ({ text, near: true })), ...(d && heads[1] ? [{ text: heads[1], near: d.said?.code !== "chosen_stands" }] : []), ...(its?.limits ?? []).filter((x) => x.said && (x.near || x.column !== col)).map((x) => ({ text: said(t, x.said), near: x.near }))],
     sections: [
       { title: t("bpTrust"), text: [back, tried.charAt(0).toUpperCase() + tried.slice(1), d ? said(t, at?.said) : said(t, c?.places[0]?.said), ...(d && at?.is !== 1 ? [] : c?.said ?? []).map((x) => said(t, x)), said(t, d?.why_not?.said)].filter(Boolean) },
       { title: t("bpMind"), text: (c?.facts ?? []).filter((x) => x.code.startsWith("unequal")).map((x) => said(t, x)) },
@@ -137,7 +140,7 @@ const smallHtml = (x: Small): string => `<div class="small"><h2>${esc(x.title)}<
 export function bossHtml(p: BossParts, lang: "en" | "he", how: string): string {
   const he = lang === "he", sec = (s: Section) => `<section${s.warn ? ' class="warn"' : ""}><h2>${esc(s.title)}</h2><p>${esc(s.text.join(" "))}</p></section>`;
   return `<!doctype html><html lang="${lang}" dir="${he ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(p.title.replace(/[\u2066-\u2069]/g, ""))}</title><style>${CSS}</style></head><body><main>
-<p class="by">${esc(p.by)}</p><h1${p.decided ? "" : ' class="not"'}>${esc(p.title)}</h1>${p.lead ? `<p class="lead">${esc(p.lead)}</p>` : ""}${p.mine ? `<p class="mine">${esc(p.mine)}</p>` : ""}
+<p class="by">${esc(p.by)}</p><h1${p.decided ? "" : ' class="not"'}>${esc(p.title)}</h1>${p.lead ? `<p class="lead">${p.lead.split("\n").map(esc).join("<br>")}</p>` : ""}${p.mine ? `<p class="mine">${esc(p.mine)}</p>` : ""}
 ${p.number ? `<div class="num"><b class="${p.number.ok === true ? "ok" : p.number.ok === false ? "bad" : ""}"><bdi>${esc(p.number.text)}</bdi></b><span>${esc(p.number.what)}${p.number.allowed ? `<br>${esc(p.number.allowed)}` : ""}</span></div>` : ""}
 ${p.limits.length ? `<ul class="lim">${p.limits.map((x) => `<li${x.near ? ' class="near"' : ""}>${esc(x.text)}</li>`).join("")}</ul>` : ""}${p.each ? grid(p.each) : ""}${p.sections.length ? `<div class="three" style="grid-template-columns:repeat(${p.sections.length},1fr)">${p.sections.map(sec).join("")}</div>` : ""}
 ${p.small ? smallHtml(p.small) : ""}
@@ -150,7 +153,7 @@ const cell = (v: string): string => v.replace(/\|/g, "\\|").replace(/\n/g, " ");
 const mdGrid = (g: Grid): string => [g.head, g.head.map(() => "---"), ...g.rows].map((r) => `| ${r.map(cell).join(" | ")} |`).join("\n");
 /** The same as the report's text, for PDF and Word; `png`: the picture. */
 export function bossMarkdown(p: BossParts, png: string, how: string): string {
-  return [`# ${p.title}`, /[\u0590-\u05ff]/.test(p.title) ? p.by.replaceAll(" · ", "\u200f · \u200f") : p.by, p.lead, p.mine, p.number ? `**${p.number.text}** ${p.number.what}${p.number.allowed ? ` ${p.number.allowed}` : ""}` : "", p.limits.map((x) => (x.near ? `**${x.text}**` : x.text)).join(" "), p.each ? mdGrid(p.each) : "",
+  return [`# ${p.title}`, /[\u0590-\u05ff]/.test(p.title) ? p.by.replaceAll(" · ", "\u200f · \u200f") : p.by, p.lead.replace(/\n/g, "\n\n"), p.mine, p.number ? `**${p.number.text}** ${p.number.what}${p.number.allowed ? ` ${p.number.allowed}` : ""}` : "", p.limits.map((x) => (x.near ? `**${x.text}**` : x.text)).join(" "), p.each ? mdGrid(p.each) : "",
     // (a paragraph each, its name in bold: side by side in a table they came out tiny)
     ...p.sections.map((s) => `**${s.title}.** ${s.text.join(" ")}`),
     p.small ? `**${p.small.title}**` : "", p.small ? mdGrid({ head: [p.small.corner, ...p.small.head.map((h) => [h.text, h.note && `(${h.note})`].filter(Boolean).join(" "))], rows: p.small.rows.map((r) => [[r.mark, r.name].filter(Boolean).join(" "), ...r.cells.map((q) => [q.ok === false ? `**${q.text} (${p.over})**` : q.text, q.note].filter(Boolean).join(" · "))]) }) : "", png ? `![${p.caption}](${png})` : "", png ? p.caption : "", ...(p.how ? [`## ${how}`, p.question, ...p.how.text, p.how.first ? `### ${p.how.first.title}` : "", p.how.first ? mdGrid(p.how.first) : ""] : [])].filter(Boolean).join("\n\n");

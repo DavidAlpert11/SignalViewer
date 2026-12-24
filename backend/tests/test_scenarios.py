@@ -270,7 +270,7 @@ def test_the_cli_sets_the_scenarios_and_runs_the_missing(tmp_path):
     assert scenarios.settings(S.load(path)).mode == "sample"
     p = _cli("next", path, "--missing")
     assert p.returncode == 0, p.stderr + p.stdout
-    assert "the missing scenarios of 1 sets -> 5 runs" in p.stdout
+    assert "the missing scenarios of 1 combination -> 5 runs" in p.stdout
     assert _cli("set", path, "--scenario-range", "gust=0:12").returncode == 0
     assert json.loads(open(path).read())["start"]["ranges"] == {"T1": {"gust": [0.0, 12.0]}}
 

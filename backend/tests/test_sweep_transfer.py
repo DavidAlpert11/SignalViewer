@@ -3,10 +3,11 @@ its report (app/sweep_transfer.py) in every format, the API, the [[sweep]] part 
 import json
 import os
 
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from app import sweep_transfer
+from app import sweep_decision, sweep_transfer
 from app.main import app
 from app.reportparts import expand_all
 from app.store import Store
@@ -474,3 +475,21 @@ def test_a_live_chart_keeps_its_text_readable_on_a_phone(r):
     need = float(re.search(r'min-width:(\d+)px', live).group(1))
     assert need >= 300
     assert 'overflow-x:auto' in live and live.count('min-width:') == live.count('class="svl-svg"')
+
+
+def test_decide_plans_by_what_the_study_assumes_and_stars_nothing_beside_the_chosen_one():
+    """It planned by payload 80 - the lowest value - though the study assumes 100, and called another than the chosen one "★ recommended"."""
+    from svcore.sweep.transfer import transfer_spec
+    df = pd.DataFrame([(k, p, 10. * abs(k - (1 if p == 80 else 2)) + p / 10) for k in range(4) for p in (80, 100, 120)], columns=["kp", "payload", "miss"])
+    q = {"roles": {"kp": "param", "payload": "hold", "miss": "output"}, "goal": {"column": "miss", "direction": "min"}, "conditions": [{"column": "miss", "op": "<=", "value": 30}],
+         "assume": ["payload"]}
+    assert sweep_decision.spec(transfer_spec(df, q, {}))["grid"]["cases"][0]["value"] == 80
+    r = transfer_spec(df, {**q, "assumed": {"payload": 100}}, {"order": {"payload": [120, 100, 80]}})
+    s = sweep_decision.spec(r)
+    assert [c["value"] for c in s["grid"]["cases"]][0] == 100 and s["order"]["payload"][0] == 100 and s["chosen"] is None
+    assert "★" in sweep_decision.part(r, figures=False)
+    r = transfer_spec(df, {**q, "assumed": {"payload": 100}, "chosen": {"set": {"kp": 1}}}, {})
+    s = sweep_decision.spec(r)
+    md = sweep_decision.part(r, figures=False)
+    assert s["grid"]["sets"][s["chosen"]] == [1] and "★" not in md
+    assert "**Decided:** ✓ " in md and "Decision needed" not in md         # somebody chose: nothing is needed any more

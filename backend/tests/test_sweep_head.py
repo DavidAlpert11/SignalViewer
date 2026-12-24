@@ -1,0 +1,366 @@
+"""W9: the head of a conclusion (svcore/sweep/headline.py) - one headline for every screen. Each state from a small study or table,
+with its words; then many small random ones (runs missing, a scenario that failed everywhere, one scenario each, ties, no limit),
+where every sentence of the head is held against the rows themselves, counted here the plain way."""
+import json
+import os
+import random
+import re
+
+import numpy as np
+import pandas as pd
+import pytest
+from test_counted import study as az_study
+
+from svcore import study as S
+from svcore import sweep
+from svcore.sweep import headline as heads
+from svcore.sweep.conclusion import conclusion, lines_of
+from svcore.sweep.from_study import conclusion_of_study
+
+LIMIT = [{"column": "miss", "op": "<=", "value": 30}]
+
+
+def table(rows, cols=("a", "b", "wind", "miss"), limits=LIMIT, goal=True, direction="min", **more):
+    df = pd.DataFrame(rows, columns=list(cols))
+    q = {"roles": {c: "output" if c in ("miss", "other") else "hold" if c == "wind" else "param" for c in df.columns if c not in ("round", "run_id")},
+         "conditions": limits, **({"goal": {"column": "miss", "direction": direction}} if goal else {}), **more}
+    p = sweep.prepare(df, q)
+    return conclusion(p, sweep.answer(p, q), q)
+
+
+def shown(c):
+    h = c["head"]
+    return h["state"], h["mark"], h["title"]["text"], [x["text"] for x in h["lines"]]
+
+
+def rows(*r):
+    """(round, az, wind, miss; None: failed)"""
+    return [(k, az, w, m, "done" if m is not None else "failed") for k, az, w, m in r]
+
+
+# ------------------------------------------------------------------ each state, by hand
+
+def test_the_states_of_a_study(tmp_path):
+    def of(name, r, winds=True, **top):
+        d = tmp_path / name
+        d.mkdir()
+        return conclusion_of_study(az_study(d, r, winds=winds, limits=("miss <= 30",), **top))
+    c = of("ok", rows((1, 40, 0, 20.), (1, 60, 0, 5.), (1, 80, 0, 12.), (1, 100, 0, 40.)), winds=False)
+    assert shown(c) == ("ok", "star", "az 60", ["miss 5", "Solid: all 2 one step away meet the limit, the worst of them gives 20"]) and c["head"]["main"] == "choose"
+    assert lines_of(c)[0] == "★ az 60"
+    # G1: not known is not "sensitive"
+    c = of("lead", rows((1, 0, 0, 25.), (1, 20, 0, 21.), (1, 40, 0, 22.), (1, 80, 0, 5.), (1, 100, 0, 39.)), winds=False)
+    assert shown(c)[:3] == ("ok", "star", "Lowest miss: 5, not known if solid. Solid: 21") and [x["mark"] for x in c["head"]["lines"]] == ["star", 2]
+    assert shown(c)[3] == ["az 80 · not known if solid: 1 of 2 beside it was run, and it does not meet the limit", "az 20 · 2 of 2 beside it meet the limit"]
+    # G2: every run of one wind failed; and the same after going on without them
+    r = rows((1, 40, 0, 15.), (1, 60, 0, 2.), (1, 80, 0, 31.), (1, 40, 5, None), (1, 60, 5, None), (1, 80, 5, None))
+    for more in ({}, {"gone_on_without": [1]}):
+        c = of(f"wind{len(more)}", r, **more)
+        assert shown(c)[:3] == ("incomplete", None, "No combination has a result at every wind: wind 5 is missing") and c["state"] != "none_holds" and not c["places"]
+        assert shown(c)[3][-1] == "Without wind 5, the lowest miss that meets the limit is 2, at az 60"
+    # runs missing: the best of the rest is no star, in no sentence
+    c = of("missing", rows((1, 40, 0, 15.), (1, 60, 0, 2.), (1, 80, 0, 9.), (1, 100, 0, None)), winds=False)
+    assert shown(c)[:3] == ("missing", None, "1 of 4 runs did not come back") and shown(c)[3][-1] == "Best of those that came back: miss 2 at az 60"
+    assert c["head"]["lines"][-1]["mark"] == "none" and "★" not in json.dumps(c, ensure_ascii=False, default=str) and c["head"]["picture_title"][0]["text"].startswith(("○", "Nothing is known"))
+    # none meets it; some are not known
+    c = of("none", rows((1, 40, 0, 45.), (1, 60, 0, 32.)), winds=False)
+    assert shown(c) == ("none_holds", None, "No combination meets the limit", ["The closest is az = 60: it breaks miss <= 30 (32)"]) and c["head"]["picture_title"][0]["text"] == "None gets under the limit"
+    c = of("some", rows((1, 40, 0, 45.), (1, 40, 5, 45.), (1, 60, 0, 3.), (1, 60, 5, None)), gone_on_without=[1])
+    assert shown(c)[2:] == ("The only combination with every run back does not meet the limit", ["1 more lacks a result, so it is not known whether it meets the limit", "The closest is az = 40: it breaks miss <= 30 (45)"])
+    # a scenario value added since
+    c = of("never", rows((1, 40, 0, 15.), (1, 60, 0, 2.)), start={"grid": 3, "scenarios": {"T1": {"wind": [0, 5]}}})
+    assert shown(c)[:3] == ("incomplete", None, "No combination has a result at every wind: wind 5 is missing") and shown(c)[3][0] == "Nothing was run at wind 5 yet"
+    assert c["head"]["main"] == "scenarios"               # (this study has no command to run it)
+    # what every run of a scenario value failed by is that value, not "look outside"
+    from svcore import whole
+    bad = [S.Proposal(table="T1", values={"az": a, "wind": 5}) for a in (40, 60)]
+    good = [S.Proposal(table="T1", values={"az": a, "wind": 0}) for a in (40, 60)]
+    assert whole._at_values(S.load(str(tmp_path / "never" / "t.svstudy.json")), bad, good) == {"column": "wind", "values": [5], "n": 2}
+    # the program changed between two rounds: said whatever the state is
+    d = tmp_path / "prog"
+    d.mkdir()
+    s = az_study(d, rows((1, 40, 0, 15.), (2, 60, 0, 2.)), winds=False, limits=("miss <= 30",))
+    j = json.load(open(s.path))
+    for r_, sha in zip(j["history"], "ab"):
+        r_["program"] = {"sha256": sha * 64}
+    json.dump(j, open(s.path, "w"))
+    assert [x["text"] for x in conclusion_of_study(S.load(s.path))["head"]["notes"]] == ["The program changed between round 1 and round 2: the results are of two programs"]
+    # they came back with other inputs than were sent
+    c = of("other", [(1, 40, 0, 15., "done"), (1, 60, 0, 2., "done"), (2, 80, 0, 1., "unmatched"), (2, 100, 0, 1., "unmatched")], winds=False)
+    assert shown(c)[:3] == ("unmatched", None, "2 of 2 runs came back and did not match what was sent") and shown(c)[3][-1] == "Best of those that came back: miss 2 at az 60"
+    # nothing ran
+    assert heads.before(S.load(s.path))["title"]["text"] == "Nothing was run yet"
+
+
+def test_the_states_of_a_table():
+    grid = [(a, b, w, 10. * a + b + w) for a in range(3) for b in range(2) for w in (0, 5)]
+    assert shown(table(grid))[:3] == ("ok", "star", "a 0, b 0")
+    c = table(grid, limits=[])
+    assert shown(c)[3][0] == "miss 5 · no limit is set" and "solid" not in c["head"]["text"].lower() and "meet" not in c["head"]["text"]
+    assert shown(table(grid, goal=False))[:3] == ("no_goal", None, "6 of 6 combinations meet the limit")
+    assert shown(table(grid, goal=False, limits=[]))[2] == "No goal yet: there is nothing to rank the combinations by"
+    assert shown(table([(1, 1, 0, np.nan), (1, 2, 0, np.nan)]))[2] == "No run has a value of miss"
+    # each measured at one wind
+    one = [(a, b, (0, 5, 10)[(a + b) % 3], 10. * a + b) for a in range(4) for b in range(3)]
+    c = table(one)
+    assert shown(c) == ("by_scenario", None, "Lowest miss that meets the limit: 0 at wind 0, 1 at 5, 2 at 10",
+                        ["Each combination was measured at one wind only: no one best for all", "10 of 12 combinations meet the limit where they were measured"])
+    assert shown(table(one, limits=[]))[2] == "Lowest miss: 0 at wind 0, 1 at 5, 2 at 10"
+    many = [(a, 0, a % 5, 10. * a) for a in range(8)]
+    assert shown(table(many))[2] == "Lowest miss that meets the limit: 0 to 30, by wind" and "at 1 of 5 values of wind none meets the limit" in shown(table(many))[3][0]
+    # W10: the app's own columns with no study found change nothing but the ticks
+    c2 = table([(*r, 1 + i % 3, f"r{i}") for i, r in enumerate(one)], cols=("a", "b", "wind", "miss", "round", "run_id"))
+    assert shown(c2) == shown(c)
+    # several goals: the first of a ranking is never "the lowest"
+    two = table([(a, b, 0, 10. * a + b, 5. - a) for a in range(3) for b in range(2)], cols=("a", "b", "wind", "miss", "other"),
+                objectives=[{"column": "miss", "direction": "min", "weight": 1}, {"column": "other", "direction": "min", "weight": 1}])
+    assert "owest" not in two["head"]["text"] and two["lead"] is None and two["head"]["picture_title"][0]["text"] == "miss against other"
+
+
+def test_the_chosen_one_heads_and_the_best_is_beside_it():
+    grid = [(a, b, 0, 10. * a + b) for a in range(3) for b in range(3)]
+    c = table(grid, chosen={"set": {"a": 1, "b": 1}, "why": "calm"})
+    assert shown(c)[:3] == ("ok", "chosen", "a 1, b 1") and shown(c)[3] == ["miss 11 · 4 of 4 beside it meet the limit", "★ is lower: 0, at a 0, b 0"] and c["head"]["main"] == "boss"
+    assert table(grid, chosen={"set": {"a": 0, "b": 0}})["head"]["lines"][0]["text"] == "miss 0 · also the best"
+    assert shown(table(grid, chosen={"set": {"a": 0, "b": 0}}, direction="max", limits=[]))[3][1] == "★ is higher: 22, at a 2, b 2"
+    one = [(a, b, (0, 5)[(a + b) % 2], 10. * a + b) for a in range(4) for b in range(3)]
+    c = table(one, chosen={"set": {"a": 1, "b": 1}, "why": ""})
+    assert shown(c) == ("by_scenario", "chosen", "a 1, b 1", ["miss 11 · Measured at wind = 0 only", "At wind 0 another is lower: 0, at a 0, b 0"])
+    assert table(one, chosen={"set": {"a": 9, "b": 9}})["head"]["notes"][0]["code"] == "chosen_gone"
+
+
+# ------------------------------------------------------------------ many random ones, against their rows
+
+class Rows:
+    """The table again, by plain loops. at: {set: {wind: miss, None where the run failed}}."""
+
+    def __init__(self, at, winds, limit, down, strict, lost, sent):
+        self.at, self.winds, self.limit, self.down, self.strict, self.lost, self.sent = at, winds, limit, down, strict, lost, sent
+        self.back = {s: {w: v for w, v in x.items() if v is not None} for s, x in at.items()}
+        self.whole = {s for s, x in self.back.items() if len(x) == len(winds)}
+        self.ok = {s: bool(x) and None not in at[s].values() and all(self.meets(v) for v in x.values()) for s, x in self.back.items()}
+        self.good = {s for s in at if self.ok[s] and (not strict or s in self.whole)}
+        self.open = {s for s in at if strict and s not in self.whole and all(self.meets(v) for v in self.back[s].values())}
+
+    def meets(self, v):
+        return self.limit is None or (v <= self.limit if self.down else v >= self.limit)
+
+    def worst(self, s, winds=None):
+        v = [y for w, y in self.back[s].items() if winds is None or w in winds]
+        return max(v) if self.down else min(v)
+
+    def best(self, sets, winds=None):
+        v = [self.worst(s, winds) for s in sets]
+        return (min(v) if self.down else max(v)) if v else None
+
+
+def _parse(text):
+    return tuple(int(x.split()[1]) for x in text.split(", "))
+
+
+def check(c, r):
+    """Every sentence of the head is true of the rows; the codes seen."""
+    h, near = c["head"], lambda a, b: a == pytest.approx(b, abs=1e-9)
+    assert (h["mark"] == "star") <= bool(c["best"]) and (h["title_set"] is None) == (h["title"]["code"] != "h_set")
+    if h["mark"] == "star":                              # the best of those that have every scenario, and nothing is missing
+        s = tuple(int(v) for v in c["places"][0]["values"].values())
+        assert s in r.good & r.whole and near(r.worst(s), r.best(r.good & r.whole)) and not r.lost
+    if h["state"] == "none_holds":
+        assert not r.good and (h["title"]["code"] .startswith("h_none_of") or not r.open)
+    if h["state"] in heads.NOT_FINAL:
+        assert "★" not in json.dumps(c, ensure_ascii=False, default=str)
+    seen = []
+    lines = [(None, h["title"])] + [(x["mark"], y) for x in h["lines"] for y in x["parts"]] + [(None, x) for x in h["notes"]]
+    lines += [(None, y) for _, x in list(lines) for y in x["args"].get("items", [])]
+    title = None
+    for mark, x in lines:
+        code, a = x["code"], x["args"]
+        seen.append(code)
+        assert not re.search(r"\b(all|the|none of the) 1\b", x["text"], re.I) and not re.search(r"\b1 (of \d+ \w+ )?(have|meet|were|lack)\b", x["text"]), x["text"]
+        code = re.sub(r"_(1|yes|no)$", "", code)          # (the words for one)
+        if code == "h_set":
+            title = _parse(a["set"])
+            assert title in r.at
+        elif code == "h_val":
+            assert near(a["then"], r.worst(title))
+        elif code in ("solid", "edge_of_area", "single", "unknown", "alone", "beside_none", "nearest", "h_beside", "h_unknown", "h_unknown0", "beside_worst"):
+            b = next(p for p in c["places"] if tuple(int(v) for v in p["values"].values()) == title)["beside"]
+            assert all(a[k] == b[k] for k in ("run", "all", "hold") if k in a) and (r.limit is not None or code in ("beside_worst", "beside_none", "alone"))
+            assert code != "solid" or b["hold"] == b["run"] == b["all"] > 0
+        elif code in ("h_near_goal", "h_on"):
+            left = abs(r.worst(title) - r.limit)
+            assert a["limit"] == r.limit and near(a.get("left", 0), left) and left <= .05 * abs(r.limit) and title in r.good
+        elif code == "h_no_limit":
+            assert r.limit is None
+        elif code == "chance":
+            assert h["state"] == "luck"
+        elif code.startswith("h_lead_"):
+            lead = c["lead"]
+            assert near(a["then"], r.best(r.good & r.whole)) and code.endswith(lead["best"]["stands"]) and lead["solid"]["stands"] == "solid"
+            assert "then2" not in a or near(a["then2"], r.worst(tuple(int(v) for v in lead["solid"]["values"].values())))
+        elif code in ("h_missing", "h_missing1"):
+            assert a.get("k", 1) == r.lost and a["of"] == r.sent
+        elif code in ("h_best_back", "h_best_whole"):
+            assert near(a["then"], r.best(r.good & r.whole)) and near(r.worst(_parse(a["set"])), a["then"]) and a.get("k", len(r.whole)) == len(r.whole) and mark == "none"
+        elif code in ("h_none_back", "h_none_of"):
+            assert a["k"] == len(r.whole) and not r.good
+        elif code == "h_none_whole":
+            assert not r.whole
+        elif code == "h_none":
+            assert not r.good and not r.open
+        elif code == "h_not_known":
+            assert a["k"] == len(r.open)
+        elif code == "closest":
+            assert not r.good
+        elif code == "h_incomplete_at":
+            v = {int(w) for w in a["at"].replace(",", "").split()[1:]}
+            assert v and not r.whole and all(w not in r.back[s] for s in r.at for w in v) and r.open
+        elif code == "h_incomplete":
+            assert not r.whole and all(any(w in r.back[s] for s in r.at) for w in r.winds)
+        elif code == "h_most":
+            assert (a["k"], a["of"]) == (max(len(x) for x in r.back.values()), len(r.winds))
+        elif code == "h_never_at":
+            assert all(int(w) not in x for w in a["at"].replace(",", "").split()[1:] for x in r.at.values())
+        elif code.startswith("h_without"):
+            off = {int(w) for w in a["at"].replace(",", "").split()[1:]}
+            rest = [w for w in r.winds if w not in off]
+            full = {s for s in r.at if all(w in r.back[s] for w in rest)}
+            fit = {s for s in full if all(r.meets(r.back[s][w]) for w in rest)}
+            assert (not fit and len(full) == a["k"] == len(r.at)) if code == "h_without_none" else near(a["then"], r.best(fit, rest)) and near(r.worst(_parse(a["set"]), rest), a["then"])
+        elif code.startswith("h_reason"):
+            assert r.lost
+        elif code.startswith(("h_each", "h_range")):
+            v = [r.best([s for s in r.at if w in r.back[s] and r.meets(r.back[s][w])], [w]) for w in sorted(r.winds)]
+            v = [y for y in v if y is not None]
+            assert [y["args"]["then"] for y in a["items"]] == pytest.approx(v) if "items" in a else (a["low"], a["high"]) == pytest.approx((min(v), max(v)))
+            assert ("_all" in code) == (r.limit is None) and ("_min" in code) == r.down
+        elif code == "h_none_at":
+            assert a["k"] == sum(not any(w in r.back[s] and r.meets(r.back[s][w]) for s in r.at) for w in r.winds) and a["of"] == len(r.winds)
+        elif code in ("h_at", "h_at_first"):
+            pass                                         # (checked with its list)
+        elif code == "h_only_one":
+            assert all(len(x) == 1 for x in r.back.values())
+        elif code == "h_not_all":
+            assert not r.whole
+        elif code == "h_whole_none":
+            assert a["k"] == len(r.whole) and not r.good & r.whole
+        elif code in ("h_meet", "h_meet_where"):
+            assert (a["k"], a["of"]) == (len(r.good), len(r.at)) and r.limit is not None
+        elif code == "h_part":
+            assert (a["k"], a["of"]) == (len(r.at) - len(r.whole), len(r.at))
+        elif code == "h_nothing_of":
+            assert not any(r.back.values())
+        else:
+            raise AssertionError(f"nothing checks {code}: {x['text']}")
+    for t in h["picture_title"]:
+        k, a = t["code"], t["args"]
+        if k == "h_pic_none_under":
+            assert all(r.worst(s) >= r.limit for s in r.at if r.back[s])
+        elif k == "h_pic_none_over":
+            assert all(r.worst(s) <= r.limit for s in r.at if r.back[s])
+        elif k == "h_pic_lost":
+            j = "ab".index(a["column"])
+            assert all(not r.back[s] for s in r.at if s[j] in a["among"])
+    return h["state"], seen
+
+
+def made(g, tmp):
+    winds = g.choice([[0], [0, 5], [0, 5, 10], [0, 5, 10, 15]])
+    study, down = g.random() < .5, g.random() < .75
+    limit = g.choice([None, 8., 14., 1e9]) if down else g.choice([None, 14., 8., -1e9])
+    keep = g.choice([1, .9, .6])
+    sets = [(a, b) for a in range(4) for b in range(3) if g.random() < keep] or [(0, 0)]
+    lose, dead, each = g.choice([0, 0, .15, .5]), g.choice(winds) if g.random() < .25 else None, not study and g.random() < .5
+    digits, flat = g.choice([0, 0, 2]), g.random() < .15
+    at = {}
+    for s in sets:
+        w = [g.choice(winds)] if each else winds if study else [w for w in winds if g.random() > lose] or [winds[0]]
+        v = {x: round((0 if flat else abs(s[0] - 1) * 3 + abs(s[1] - 1) * 4) + x / 5 + g.random() * g.choice([2, 8]), digits) for x in w}
+        at[s] = {x: None if study and (x == dead or g.random() < lose) else y for x, y in v.items()}
+    ran = sorted({w for x in at.values() for w in x})
+    lost = sum(v is None for x in at.values() for v in x.values())
+    df = pd.DataFrame([(*s, w, v) for s, x in at.items() for w, v in x.items()], columns=["a", "b", "wind", "miss"]).astype({"miss": float})
+    r = Rows(at, ran, limit, down, study, lost, len(df))
+    cond = [] if limit is None else [{"column": "miss", "op": "<=" if down else ">=", "value": limit}]
+    if not study:
+        return table(df.values.tolist(), limits=cond, direction="min" if down else "max"), r
+    os.makedirs(tmp / "next" / "round_1", exist_ok=True)
+    (tmp / "next" / "round_1" / "submit.json").write_text(json.dumps({"ended": {"reason": "finished"}}))
+    df.assign(run_id=[f"r{i}" for i in range(len(df))], round=1, state=np.where(df.miss.isna(), "failed", "done")).to_csv(tmp / "next" / "collected_T1.csv", index=False)
+    d = {"version": 1, "name": "t", "tables": [{"id": "T1", "paths": ["next/collected_T1.csv"], "constraints": [] if limit is None else [f"miss {'<=' if down else '>='} {limit}"],
+                                                "roles": {"miss": "output", "wind": "scenario"}, "objective": {"expr": "miss", "sense": "min" if down else "max"}}],
+         "shared": [{"name": "a"}, {"name": "b"}], "search": {"params": {"a": {"text": "0:1:3"}, "b": {"text": "0:1:2"}}}, "start": {"scenarios": {"T1": {"wind": ran}}},
+         "history": [{"round": 1, "folder": "next/round_1", "proposals": [{"run_id": f"r{i}", "table": "T1", "values": {"a": x.a, "b": x.b, "wind": x.wind}, "reason": "start",
+                                                                           "state": "failed" if np.isnan(x.miss) else "done"} for i, x in enumerate(df.itertuples())]}]}
+    p = tmp / "t.svstudy.json"
+    p.write_text(json.dumps(d))
+    return conclusion_of_study(S.load(str(p))), r
+
+
+def test_no_sentence_contradicts_the_rows(tmp_path):
+    states, codes = {}, set()
+    for i in range(300):
+        d = tmp_path / str(i)
+        d.mkdir()
+        c, r = made(random.Random(i), d)
+        try:
+            state, seen = check(c, r)
+        except AssertionError as e:
+            raise AssertionError(f"{i}: {c['head']['text']}\nat {r.at} limit {r.limit} down {r.down} strict {r.strict}\n{e}") from e
+        states[state] = states.get(state, 0) + 1
+        codes |= set(seen)
+    assert {"ok", "missing", "incomplete", "none_holds", "by_scenario"} <= set(states) and len(codes) > 25, (states, sorted(codes))
+
+
+# ------------------------------------------------------------------ W10: whose rounds
+
+def test_a_table_is_a_studys_only_when_a_study_of_it_is_found(tmp_path):
+    """collected_with_rounds.csv alone said "no best" and offered to run the missing scenarios; without its two columns the same
+    rows gave each wind's best. Its rounds are ticks, not a study."""
+    from test_sweep_strip import opened, post
+    one = pd.DataFrame([(a, b, (0, 5, 10)[(a + b) % 3], 10. * a + b, 1 + a % 3) for a in range(4) for b in range(3)], columns=["a", "b", "wind", "miss", "round"])
+    q = {"roles": {"a": "param", "b": "param", "wind": "hold", "miss": "output"}, "goal": {"column": "miss", "direction": "min"}, "conditions": LIMIT}
+    got = {}
+    for name, df in (("plain", one.drop(columns="round")), ("round", one), ("kept", one.assign(run_id=[f"r{i}" for i in range(len(one))]))):
+        df.to_csv(tmp_path / f"{name}.csv", index=False)
+        tid = opened(tmp_path / f"{name}.csv")
+        got[name] = post("/api/sweep/conclusion", id=tid, question=q)["head"]["text"]
+        chips = post("/api/sweep/strip", id=tid, question=q)["chips"]
+        assert [c["round"] for c in chips] == ([] if name == "plain" else [1, 2, 3])
+        if chips:                                        # a tick, with no study's path, takes the round out and nothing else
+            ticked = {**q, "study": {"not_counted": [1]}}
+            c = post("/api/sweep/conclusion", id=tid, question=ticked)
+            assert c["head"]["state"] == "by_scenario" and c["head"]["lines"][-1]["text"] == "6 of 6 combinations meet the limit where they were measured"
+            assert [x["counted"] for x in post("/api/sweep/strip", id=tid, question=ticked)["chips"]] == [False, True, True]
+    assert got["plain"] == got["round"] == got["kept"] and "Lowest miss that meets the limit: 0 at wind 0, 1 at 5, 2 at 10" in got["plain"]
+    # three repeats called rounds: every one counts, the worst of them judges
+    df = pd.DataFrame({"a": [1, 1, 1, 2, 2, 2], "round": [1, 2, 3] * 2, "miss": [5., 9., 1., 6., 6., 6.]})
+    p = sweep.prepare(df, {"roles": {"a": "param", "miss": "output"}, "goal": {"column": "miss", "direction": "min"}})
+    assert sweep.answer(p, {"roles": {"a": "param", "miss": "output"}, "goal": {"column": "miss", "direction": "min"}})["data"]["#goal"].tolist() == [9, 6]
+
+
+def test_only_the_round_kept_is_computed_on(tmp_path):
+    from test_sweep_strip import Q, made as study_of, post, table_of
+    on = post("/api/sweep/strip", id=table_of(study_of(tmp_path)), question={**Q, "rowFilter": "round == 2"})
+    assert on["computed_on"]["rounds"] == [2] and on["computed_on"]["cut"] == [] and on["said"][0].startswith("Computed on round 2:")
+
+
+def test_the_file_names_the_chosen_one(tmp_path):
+    from test_sweep_strip import Q, made as study_of, post, table_of
+    s = study_of(tmp_path, chosen={"set": {"az": 80}, "why": "quiet", "goal": 9.0})
+    assert dict(post("/api/sweep/best", id=table_of(s), question=Q)["about"])["Chosen"] == "az 80: miss 9 - quiet"
+
+
+def test_the_ranking_has_each_ones_neighbours(tmp_path):
+    """G11: 1.62's sortable column, by the count the places are told by - in the file as on the screen."""
+    from test_sweep_strip import opened, post
+    pd.DataFrame([(a, b, 0, 10. * a + b) for a in range(4) for b in range(3)], columns=["a", "b", "wind", "miss"]).to_csv(tmp_path / "t.csv", index=False)
+    tid = opened(tmp_path / "t.csv")
+    q = {"roles": {"a": "param", "b": "param", "wind": "hold", "miss": "output"}, "goal": {"column": "miss", "direction": "min"}, "conditions": [{"column": "miss", "op": "<=", "value": 20}]}
+    c = post("/api/sweep/conclusion", id=tid, question=q)
+    n = c["beside_column"]
+    assert all((n["hold"][p["set"]], n["run"][p["set"]], n["all"][p["set"]]) == tuple(p["beside"][k] for k in ("hold", "run", "all")) for p in c["places"])
+    i = 2 * 3                                            # a 2, b 0 holds; beside it a 1 does, a 3 and b 1 do not
+    post("/api/sweep/export-sets", id=tid, question=q, sets=[i], columns=["a", "b", "#beside"], labels={"#beside": "Neighbours"}, path=str(tmp_path / "s.csv"))
+    assert pd.read_csv(tmp_path / "s.csv").values.tolist() == [[2, 0, "1 of 3"]]
+    assert post("/api/sweep/conclusion", id=tid, question={**q, "conditions": []})["beside_column"] is None

@@ -1387,11 +1387,11 @@ def _sweep_count(n: dict, scenarios: bool, limits: bool) -> str:
     """The count, in words the answer supports: "in all N combinations" only where there are scenarios."""
     miss = n["sets"] - n["complete"]
     if not scenarios:
-        return f"{n['holding']} of {n['sets']} parameter sets " + ("meet every limit" if limits else "ran (no limit is set)")
+        return f"{n['holding']} of {n['sets']} combinations " + ("meet every limit" if limits else "ran (no limit is set)")
     if n.get("where"):
-        return f"{n['holding']} of {n['sets']} parameter sets meet the limits where they were measured ({miss} were not measured in all {n['combos']} combinations)"
-    return (f"{n['holding']} of {n['sets']} parameter sets meet the limits in all {n['combos']} combinations "
-            f"({miss} miss a combination)")
+        return f"{n['holding']} of {n['sets']} combinations meet the limits where they were measured ({miss} were not measured in all {n['combos']} scenarios)"
+    return (f"{n['holding']} of {n['sets']} combinations meet the limits in all {n['combos']} scenarios "
+            f"({miss} miss a scenario)")
 
 
 def _sweep_part(m: dict) -> str:
@@ -1499,12 +1499,12 @@ def cmd_sweep(a) -> int:
         for line in lines_of(told):
             print("  " + line)
         for t in by_table:
-            print(f"  {t['table']}: {t['sets']} sets, {t.get('holding_where_run', t['holding'])} meet the limits" + ("; best " + ", ".join(f"{k}={v}" for k, v in t["best"].items()) if t["best"] else ""))
+            print(f"  {t['table']}: {t['sets']} combinations, {t.get('holding_where_run', t['holding'])} meet the limits" + ("; best " + ", ".join(f"{k}={v}" for k, v in t["best"].items()) if t["best"] else ""))
         if tree_ans is not None:
             _print_tree(tree_ans["children"], 1)
             print(f"  best branch: {tree_ans['bestLeaf'] or 'none meets the limits'}")
         for g in groups or []:
-            print(f"  group {g['name']}: {g['sets']} sets, {g['holding']} meet the limits" + (f"; best {g['best']}" if g["best"] else ""))
+            print(f"  group {g['name']}: {g['sets']} combinations, {g['holding']} meet the limits" + (f"; best {g['best']}" if g["best"] else ""))
     held = part["holding"] if part and not part["whole"] else n["holding"]
     return 0 if held >= a.min_holding else 1
 
@@ -1513,8 +1513,8 @@ def _print_tree(nodes: list, depth: int) -> None:
     for x in nodes:
         b = x.get("best") or {}
         price = x.get("price")
-        print("  " * depth + f"- {x['label']}: {x.get('holding', 0)} of {x.get('sets', 0)} sets meet the limits"
-              + (f", best goal {b['goal']:.4g}" if b.get("goal") is not None else ", no set meets the limits")
+        print("  " * depth + f"- {x['label']}: {x.get('holding', 0)} of {x.get('sets', 0)} combinations meet the limits"
+              + (f", best goal {b['goal']:.4g}" if b.get("goal") is not None else ", none meets the limits")
               + (f" (+{price:.3g} vs the best sibling)" if isinstance(price, (int, float)) and price else ""))
         if x.get("children"):
             _print_tree(x["children"], depth + 1)
@@ -2135,7 +2135,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", help="the answer as .md, .html, .pdf or .docx (default: Markdown on the screen)")
     p.add_argument("--title", help="the report's title"); p.add_argument("--lang", default="en", choices=("en", "he"))
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_why)
-    p = sub.add_parser("sweep", help="a run envelope's results table: which parameter sets meet the limits in every scenario (exit code for CI)")
+    p = sub.add_parser("sweep", help="a run envelope's results table: which combinations meet the limits in every scenario (exit code for CI)")
     p.add_argument("table", nargs="+", help="the results table (CSV, Parquet, Excel) or a folder of them; several: compared, "
                    "the answer of each (by_table) and of all together")
     p.add_argument("--question", help="a JSON question, or a study saved by the app (.svsweep)")
