@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Files as Excel and loggers write them open:** a date and a clock in one cell in any usual order (21/12/2026 09:14:03, 12/21/2026 9:14:03 AM, 21.12.2026, 21-Dec-2026), also in live files; when nothing tells the day from the month the app reads day first and says so. A row of units under the names (rpm; bar; degC) gives the signals their units. Where the time is a clock's, the pointer, the cursors and the timeline show the time of day.
+- **`sixdof`** (also `six_dof`, `SixDOF`) is known as the 6-DOF model, as `6dof` is.
 - **Sweeps, *Run*, much leaner:** which round, how many runs and the best so far on top, one button, and the table with what is new in each run; everything else is behind *More* or opens by itself when something is wrong. While a round runs one line says how many are done, how many run now and when it ends. After a stop, a closed app or a full disk *Go on with the missing N* runs exactly those. When runs of a round fail, one line gives the program's own reason and offers to run them again, go on without them, or leave out the value they share. A scenario value added later: the next round completes the best combinations with it, by a ticked line above the table.
 - **Sweeps, *Columns and goal*, much leaner:** how many runs and why, and what counts as good, in words on top; one cell says when a result is good; everything rarer is under *More* or the row's menu, and what is in use is said in one line. Say which value of an assumption you count on ("assumed 100, may turn out otherwise") and which value of an input you would rather take ("you choose it, rather 1"). Design choices the app recognises in a table are offered in a line on the page. A condition on a result is shown beside that result, however it was written; opening a study with rounds no longer offers to start over.
 - **Sweeps says what the results mean** (command line and agents now: `sweep`, `study-rank`, `study-show`; the page follows): the good places and whether each is solid or stands on one value, what happens if an assumption turns out otherwise, what a preferred value costs, and when the best may be luck. `study-choose` keeps the decision and its reason, and says when new results beat it.
@@ -37,6 +39,7 @@
 
 ### Fixed
 
+- **Automatic check:** two signals paired by their names that have nothing in common are asked about ("an open loop, or not a pair?") instead of being called a loop with an error; a command nobody gives in a mode (MANUAL) is no longer reported as lost samples.
 - **Sweeps: a column keeps its file, values and limits when what it is changes.** Changing an input from *must hold in all* to an assumption dropped the file its value is written in, and the command sent the bare name.
 - A Python script run by the app keeps the reason given to `sys.exit("…")`, and `sys.exit()` counts as success.
 - **Sweeps:** a round cut off before its first run started goes on; it is no longer passed over. A study made from a saved set-up finds its program wherever the new study is saved.

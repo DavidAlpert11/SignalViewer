@@ -215,6 +215,8 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
       if (rep.timeUnit) parts.push(translate(lang, "timeUnitRead", { unit: rep.timeUnit }));
       if (rep.clockStart) parts.push(translate(lang, "clockTimeRead", { t: rep.clockStart }));
       if (rep.dateJoined) parts.push(translate(lang, rep.dateJoined.order === "dmy?" ? "dateJoinedGuess" : "dateJoined", { col: rep.dateJoined.column }));
+      // WA-1: only an order nothing told is worth a word; the others are read as they are written
+      if (rep.dateRead === "dmy?") parts.push(translate(lang, "dateReadGuess"));
       if (rep.skipped?.length) parts.push(translate(lang, "skippedCols", { n: rep.skipped.length }));
       if (parts.length) notes.set(parts.join(" · "), [...(notes.get(parts.join(" · ")) ?? []), o.name]);
       // MSG3: a link recording without its structure is bytes - the Messages panel describes them (the library there)

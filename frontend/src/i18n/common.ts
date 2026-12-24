@@ -123,6 +123,7 @@ export const en = {
   startedAtZeroOne: "The file now starts at 0 (its time offset; Time axis… changes it)",
   dateJoined: "the date from its {col} column joined to the time",
   dateJoinedGuess: "the date from its {col} column joined to the time - read day first (no day above 12 to tell; Time axis… to check)",
+  dateReadGuess: "the dates were read day first, month second (no day above 12 to tell)",
   timeRestarts: "{name}: the time starts again - {n} recordings in one file? Its rows were put in time order together",
   splitParts: "Open as {n} files",
   timeUnitRead: "time read as {unit} (the column's name says so) and put in seconds - Time axis… changes it",

@@ -8,7 +8,7 @@ from app.report_words import WORDS
 from app.reportparts_base import Part, _name, table
 
 # a pair's tracking and steps are said by [[tracking]] with its numbers: not repeated in What to look at
-_BY_TRACKING = ("tracking", "stepResponse", "stepNoSettle")
+_BY_TRACKING = ("tracking", "noRelation", "stepResponse", "stepNoSettle")
 _MARK = {"error": "✖", "warning": "⚠", "ok": "✓"}
 
 

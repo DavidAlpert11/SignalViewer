@@ -111,5 +111,11 @@ export const cursorTime = (t: number, dec: number): number => Number(t.toFixed(d
  *  width while the time runs (the timeline's clock). */
 export function cursorTimeText(t: number | null | undefined, dec: number, fixed = false): string {
   if (t === null || t === undefined || !Number.isFinite(t)) return "—";
+  // WA-1: a clock's time (seconds since 1970, 2000 .. 2100) as its axis writes it - "09:22:35.5", not 1797844955.5
+  if (t >= 946684800 && t < 4102444800) {
+    const s = new Date(Math.round(t * 1000)).toISOString().slice(11, 23);
+    const cut = dec > 0 ? s.slice(0, 9 + Math.min(3, dec)) : s.slice(0, 8);
+    return fixed ? cut : cut.includes(".") ? cut.replace(/\.?0+$/, "") : cut;
+  }
   return fixed ? t.toFixed(dec) : String(cursorTime(t, dec));
 }

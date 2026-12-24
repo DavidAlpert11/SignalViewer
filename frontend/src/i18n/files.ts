@@ -67,7 +67,7 @@ export const en = {
   err_csvFailed: "Could not read this file as CSV. Check the delimiter, header row and time column.",
   err_csvNoRows: "The file has a header row but no data rows - the recording is empty.",
   err_csvNoNumbers: "No numeric values were found in this file - if the numbers use a decimal comma or another separator, open it with File ▾ ▸ Open files… and set them.",
-  err_csvNoTime: "The column taken as the time holds no numbers or times. Open the file with another column as the time (Import settings ▸ Time column).",
+  err_csvNoTime: "The times in the time column could not be read: they are neither numbers nor a date and a clock the app knows. If another column is the time, choose it in Import options.",
   filesOpen: "{n} files",
   filesOpenOne: "1 file",
   recsAndFiles: "{r} recordings · {n} files",

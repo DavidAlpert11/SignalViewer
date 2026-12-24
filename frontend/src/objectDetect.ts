@@ -316,7 +316,7 @@ function edit1(a: string, b: string): boolean {
 export function classify(prefix: string): { cls: ObjClass; word?: string; known?: string } {
   const k = KNOWN_GROUPS[baseOf(prefix)];
   if (k) return { cls: k.cls, known: baseOf(prefix) };
-  const segs = prefix.split(/[./_]/).map((s) => s.replace(/\[[^\]]*\]$/, "").toLowerCase()).filter(Boolean);
+  const segs = prefix.toLowerCase().replace("six_dof", "sixdof").split(/[./_]/).map((s) => s.replace(/\[[^\]]*\]$/, "").toLowerCase()).filter(Boolean);
   for (let i = segs.length - 1; i >= 0; i--) {
     const m = /^([a-z]+?)(\d+)?$/.exec(segs[i]);
     const c = CLASS_OF.get(segs[i]) ?? (m ? CLASS_OF.get(m[1]) : undefined);     // AU2: "6dof" is a word as it is

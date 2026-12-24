@@ -272,7 +272,7 @@ export default function Timeline() {
         <TrailRow />
       </div>
       <span className="tl-clock" title={now === null ? "" : fmtNum(now, lang, 9)}>
-        {now === null ? "–" : nowText(now)} <span className="hint">/ {timeFormat === "clock" ? fmtClock(span, span) : clock(t0 + span)}</span>
+        {now === null ? "–" : nowText(now)} <span className="hint">/ {timeFormat === "clock" ? fmtClock(span, span) : (t0 >= 946684800 ? nowText(t0 + span) : clock(t0 + span))}</span>
       </span>
       <select className="mini-select" dir="ltr" value={speed} onChange={(e) => useApp.setState({ playSpeed: Number(e.target.value) })}
         aria-label={t("tlSpeed")} title={t("tlSpeed")}>

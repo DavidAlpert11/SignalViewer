@@ -303,7 +303,7 @@ def classify(prefix: str) -> Dict:
     """The class of a prefix: the known group, else the deepest whole segment that is a class word."""
     if base_of(prefix) in KNOWN_GROUPS:
         return {"cls": KNOWN_GROUPS[base_of(prefix)]["cls"], "known": base_of(prefix)}
-    segs = [_INST.sub("", s).lower() for s in re.split(r"[./_]", prefix) if s]
+    segs = [_INST.sub("", s).lower() for s in re.split(r"[./_]", prefix.lower().replace("six_dof", "sixdof")) if s]
     for s in reversed(segs):
         m = re.fullmatch(r"([a-z]+?)(\d+)?", s)
         c = CLASS_OF.get(s) or (m and CLASS_OF.get(m.group(1)))     # AU2: "6dof" is a word as it is

@@ -156,6 +156,8 @@
    "phys",
    "physics",
    "6dof",
+   "sixdof",
+   "six_dof",
    "groundtruth",
    "truth",
    "true",

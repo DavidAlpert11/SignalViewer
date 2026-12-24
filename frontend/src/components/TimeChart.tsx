@@ -709,7 +709,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
         const dd = Math.abs(u.valToPos(m.t, "x") - x);
         if (dd < bd) { bd = dd; best = m; }
       }
-      const tip = best ? `${fmtNum(best.t, "en", 7)} s · ${best.text}` : "";
+      const tip = best ? `${best.t >= 946684800 ? cursorTimeText(best.t, cursorDecimals(runsRef.current)) : `${fmtNum(best.t, "en", 7)} s`} · ${best.text}` : "";
       if (u.over.title !== tip) u.over.title = tip;
     };
     u.over.addEventListener("mousemove", onMoveTip);

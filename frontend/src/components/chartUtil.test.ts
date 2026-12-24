@@ -59,8 +59,9 @@ describe("FR1: the time axis says its unit", () => {
     expect(timeTicks([], "s")).toEqual([]);
     // OR-S2b: a clock's time reads as the time of day (UTC), the date where it starts and where it changes
     const t0 = Date.UTC(2026, 2, 1, 23, 59, 40) / 1000;
-    expect(timeTicks([t0, t0 + 10, t0 + 20, t0 + 30], "s")).toEqual(["2026-03-01 23:59:40", "23:59:50", "2026-03-02 00:00:00", "00:00:10"]);
-    expect(timeTicks([t0, t0 + 0.5], "s")).toEqual(["2026-03-01 23:59:40.0", "23:59:40.5"]);
+    expect(timeTicks([t0, t0 + 10, t0 + 20, t0 + 30], "s")).toEqual(["2026-03-01 23:59:40", "", "2026-03-02 00:00:00", ""]);     // WA-1: the date reaches over the next tick
+    expect(timeTicks([t0 - 30, t0 - 20, t0 - 10, t0], "s")).toEqual(["2026-03-01 23:59:10", "", "23:59:30", "23:59:40"]);
+    expect(timeTicks([t0, t0 + 0.5], "s")).toEqual(["2026-03-01 23:59:40.0", ""]);
     const { clockTicks } = await import("./chartUtil");
     expect(clockTicks([1e6, 2e6], "s")).toBeNull();                    // a time from the start: numbers
     expect(clockTicks([t0, t0 + 10], "ms")).toBeNull();

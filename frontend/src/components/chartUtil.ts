@@ -154,15 +154,17 @@ export function clockTicks(splits: number[], unit: string): string[] | null {
   if (!ok.length || (unit && unit !== "s") || ok.some((v) => v < 946684800 || v >= 4102444800)) return null;
   const step = ok.length > 1 ? Math.abs(ok[1] - ok[0]) : 1;
   const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
-  let shown = "";
+  let shown = "", wide = false;
   return splits.map((v) => {
     if (v === null || v === undefined || !Number.isFinite(v)) return "";
     const iso = new Date(Math.round(v * 1000)).toISOString();      // 2026-03-01T10:42:07.123Z
     const day = iso.slice(0, 10);
     const time = iso.slice(11, digits ? 20 + digits : 19).replace(/\.$/, "");
-    const label = day !== shown ? `${day} ${time}` : time;            // the date where it starts and where it changes
+    // the date where it starts and where it changes; the tick after it stays unnumbered - the date reaches over its place
+    const dated = day !== shown, room = !wide;
+    wide = dated;
     shown = day;
-    return label;
+    return dated ? `${day} ${time}` : room ? time : "";
   });
 }
 

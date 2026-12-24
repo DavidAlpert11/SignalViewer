@@ -172,7 +172,7 @@ time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,
 
 ### מה כל קבוצה (חלק שלם מהשם שלה)
 
-- **אמת / סימולציה**: `phys`, `physics`, `6dof`, `groundtruth`, `truth`, `true`, `sim`, `model`, `plant`, `dyn`
+- **אמת / סימולציה**: `phys`, `physics`, `6dof`, `sixdof`, `six_dof`, `groundtruth`, `truth`, `true`, `sim`, `model`, `plant`, `dyn`
 - **פתרון ניווט**: `nav`, `navigation`, `ins`, `ekf`, `ahrs`, `est`, `kf`, `filter`, `fusion`
 - **מקלט**: `gps`, `gnss`, `rcv`, `rx`, `pvt`, `ublox`, `novatel`
 

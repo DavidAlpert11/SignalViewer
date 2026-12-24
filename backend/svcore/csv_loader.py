@@ -341,6 +341,94 @@ def _date_seconds(cells: pd.Series) -> Tuple[Optional[np.ndarray], str]:
     return d.to_numpy(dtype="datetime64[ns]").astype("int64").astype(np.float64) / 1e9, how
 
 
+# WA-1: a date and a clock in ONE cell, as Excel and many loggers write it outside ISO 8601: 21/12/2026 09:14:03.250,
+# 12/21/2026 9:14:03 AM, 21.12.2026 09:14, 2026/12/21 09:14:03, 21-Dec-2026 09:14:03
+_MOMENT = re.compile(
+    r"^(?:(?P<y>\d{4})[./-](?P<ym>\d{1,2})[./-](?P<yd>\d{1,2})|(?P<a>\d{1,2})[./-](?P<b>\d{1,2})[./-](?P<c>\d{4}|\d{2})"
+    r"|(?P<nd>\d{1,2})[ -](?P<nm>[A-Za-z]{3})[a-z]*[ -](?P<ny>\d{4}|\d{2}))"
+    r"[T ,]+(?P<h>\d{1,2}):(?P<mi>[0-5]\d)(?::(?P<s>[0-5]\d(?:[.,]\d+)?))?\s*(?P<ap>[AaPp][Mm])?$")
+_MONTHS = {m: i for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
+
+
+def _moments(cells: pd.Series, order: Optional[str] = None) -> Tuple[Optional[np.ndarray], str]:
+    """The cells as moments (seconds since 1970, the clock taken as it is written) and how the date's order was read:
+    "iso", "name" (21-Dec-2026), "dmy" / "mdy" (told by a day above 12 anywhere in the column, else by the order that
+    makes the recording shorter), "dmy?" (nothing tells: day first, and said). Cells that are no moment are NaN;
+    (None, "") when fewer than nine in ten of the written cells are. order: keep to this one (a live file's new rows)."""
+    c = cells.fillna("").astype(str).str.strip().str.strip('"').str.strip()
+    g = c.str.extract(_MOMENT)
+    ok = g["h"].notna().to_numpy()
+    written = int((c != "").sum())
+    if not ok.any() or ok.sum() < 0.9 * max(1, written - 1):       # - 1: a row of units under the header
+        return None, ""
+    g = g[ok]
+    num = lambda k: pd.to_numeric(g[k], errors="coerce").to_numpy(np.float64)          # noqa: E731
+    year4 = lambda v: np.where(v < 100, v + 2000, v)                                    # noqa: E731
+
+    def days(y, m, d) -> np.ndarray:
+        frame = pd.DataFrame({"year": y, "month": m, "day": d})
+        out = pd.to_datetime(frame, errors="coerce")
+        v = out.to_numpy(dtype="datetime64[ns]").astype("int64").astype(np.float64) / 1e9
+        v[out.isna().to_numpy()] = np.nan
+        return v
+
+    if g["y"].notna().all():
+        day, how = days(num("y"), num("ym"), num("yd")), "iso"
+    elif g["nm"].notna().all():
+        day, how = days(year4(num("ny")), g["nm"].str.lower().map(_MONTHS).to_numpy(np.float64), num("nd")), "name"
+    elif g["a"].notna().all():
+        a, b, y = num("a"), num("b"), year4(num("c"))
+        if (a > 12).any() and (b > 12).any():
+            return None, ""
+        how = order or ("mdy" if (b > 12).any() else "dmy" if (a > 12).any() else "")
+        if not how:
+            d1, d2 = days(y, b, a), days(y, a, b)
+            s1, s2 = float(np.ptp(d1)), float(np.ptp(d2))       # over midnight of 5/6: a day, or a month
+            how = "dmy?" if s1 == s2 or not np.isfinite(s1 + s2) else "dmy" if s1 < s2 else "mdy"
+        day = days(y, a, b) if how == "mdy" else days(y, b, a)
+    else:
+        return None, ""
+    hour = num("h")
+    ap = g["ap"].str.lower()
+    hour = np.where((ap == "pm").to_numpy() & (hour < 12), hour + 12, np.where((ap == "am").to_numpy() & (hour == 12), 0, hour))
+    sec = pd.to_numeric(g["s"].str.replace(",", ".", regex=False), errors="coerce").fillna(0.0).to_numpy(np.float64)
+    out = np.full(len(c), np.nan)
+    out[ok] = day + hour * 3600.0 + num("mi") * 60.0 + sec
+    return out, how
+
+
+# a cell that can be a unit: short, with a letter, a % or a degree sign - or "-" for "no unit"
+_UNIT_CELL = re.compile(r"^(?:-|\[-\]|\[?[^\W\d_%°µΩ]{0,3}[A-Za-z%°µΩ][\w%°µΩ/^*·.²³-]{0,11}\]?)$")
+
+
+def _units_row(filepath: str, encoding: str, skip_lines: int, delimiter: str, n: int, time_idx: int, decimal: str) -> Optional[List[str]]:
+    """WA-1: the units written in a row of their own under the names (Speed;P out / rpm;bar): that row's cells, or
+    None. Only when no cell of it is a number, its time cell is empty or a unit, every written cell can be a unit, and
+    at least one column (not the time) that holds a number in the next row holds a unit here."""
+    try:
+        rows = [ln.rstrip("\r\n") for ln in _read_head_lines(filepath, 2, encoding, skip=skip_lines)]
+    except OSError:
+        return None
+    if len(rows) < 2:
+        return None
+    cut = [[c.strip().strip('"').strip() for c in (re.split(delimiter, r.strip()) if delimiter == r"\s+" else r.split(delimiter))] for r in rows]
+    u, v = cut
+    if len(u) != n or len(v) != n or not any(u) or not all(c == "" or _UNIT_CELL.match(c) for c in u):
+        return None
+
+    def number(c: str) -> bool:
+        try:
+            float(c.replace(",", ".") if decimal == "," else c)
+            return True
+        except ValueError:
+            return False
+    if any(number(c) for c in u) or _MOMENT.match(u[time_idx]):
+        return None
+    if not any(number(v[i]) and u[i] not in ("", "-") for i in range(n) if i != time_idx):
+        return None
+    return u
+
+
 def _join_date(t: np.ndarray, columns: List[str], time_idx: int, filepath: str, encoding: str, skip_lines: int,
                delimiter: str) -> Tuple[np.ndarray, Optional[Dict]]:
     """OR-S7c: a clock time of the day (10:00:00.250) beside a `Date` column is a moment: the day's seconds added, so
@@ -889,6 +977,18 @@ def load_csv(
                                                limit=file_size, decimal=decimal, stats=parse_stats)
 
             time_array = np.asarray(arrays.pop("Time"), dtype=np.float64)
+            if time_array.size and not np.isfinite(time_array).any():      # WA-1: a date and a clock in one cell
+                try:
+                    nrows, cells = _read_text_columns(filepath, source_columns, ["Time"], skip_lines, delimiter,
+                                                      settings.encoding, used_arrow, limit=file_size, decimal=decimal)
+                    if nrows == len(time_array):
+                        moments, how = _moments(pd.Series(cells["Time"]))
+                        if moments is not None:
+                            time_array, parse_stats["dateRead"] = moments, how
+                except LoadCancelled:
+                    raise
+                except Exception as e:
+                    log.info(f"The time column's text not read ({e})")
             time_array, parse_stats["dateJoined"] = _join_date(time_array, columns, time_idx, filepath, settings.encoding, skip_lines, delimiter)
             if not parse_stats["dateJoined"]:           # no date beside it: a fall back at midnight is the next day
                 time_array, parse_stats["midnights"] = _through_midnight(time_array, filepath, settings.encoding, skip_lines, delimiter, time_idx)
@@ -976,6 +1076,8 @@ def load_csv(
                 load_report["midnights"] = parse_stats["midnights"]
             if parse_stats.get("dateJoined"):
                 load_report["dateJoined"] = parse_stats["dateJoined"]
+            if parse_stats.get("dateRead"):
+                load_report["dateRead"] = parse_stats["dateRead"]
             if parse_stats.get("restarts"):
                 load_report["restarts"] = parse_stats["restarts"]
             if parse_stats.get("segment"):
@@ -1018,6 +1120,7 @@ def load_csv(
                                       "skipped": list(load_report["skippedColumns"]),
                                       "restarts": load_report.get("restarts", 0), "segment": load_report.get("segment"),
                                       "timeFalls": load_report.get("timeFalls", 0), "largestFall": load_report.get("largestFall", 0.0),
+                                      "dateRead": load_report.get("dateRead"),
                                       "labels": {n: {str(k): v for k, v in l.items()}
                                                                           for n, l in text_labels.items()}},
                                 time_array, signal_arrays):
@@ -1048,18 +1151,25 @@ def load_csv(
             if name not in run.signals:
                 run.signals[name] = Signal(name=name, data=data, labels=text_labels.get(name))
 
+        units = _units_row(filepath, settings.encoding, skip_lines, delimiter, len(columns), time_idx, decimal)
+        of = dict(zip(source_columns, units or []))
         for sg in run.signals.values():
-            sg.unit = suffix_unit(sg.name)
+            written = of.get(sg.name, "").strip("[]")
+            sg.unit = written if written not in ("", "-") else suffix_unit(sg.name)
         run.import_settings = settings.to_dict()
         run.time_source = None if time_is_index else columns[time_idx]
         run.time_is_index = time_is_index
         run.original_names = {n: o for n, o in zip(source_columns, columns) if n != o and n != "Time"}
         # a column of no values is left out of the signals; the report keeps its name (a cache from before has none)
         run.load_report = load_report if cached is None else {"fromCache": True, "skippedColumns": list(cached.get("skipped") or []),
-                                                              **{k: cached[k] for k in ("restarts", "segment", "timeFalls", "largestFall")
+                                                              **{k: cached[k] for k in ("restarts", "segment", "timeFalls", "largestFall", "dateRead")
                                                                  if cached.get(k)},
                                                               **({"sorted": True} if cached.get("timeFalls") else {})}
         run.load_report["timeByName"] = bool(time_by_name)
+        if units:                                   # the row of units is read, not a row lost
+            run.load_report["unitsRow"] = True
+            if cached is None and run.load_report.get("droppedRows") and not time_is_index:
+                run.load_report["droppedRows"] -= 1
         run.delimiter = delimiter
         run.decimal = decimal                       # live mode reads the appended rows the same way
         run.encoding = settings.encoding
@@ -1196,6 +1306,15 @@ def append_new_rows(run: Run, max_bytes: int = 256 * 1024 * 1024) -> int:
         return 0
 
     cols_new = _parse_appended(raw, text, run)
+    how = (run.load_report or {}).get("dateRead")
+    if how and "Time" in cols_new:                    # WA-1: dates in the time column - read the way the file was
+        k = run.source_columns.index("Time")
+        cells = pd.read_csv(io.StringIO(text), sep=run.delimiter, header=None, usecols=[k], dtype=str, keep_default_na=False,
+                            on_bad_lines="skip", index_col=False, engine="python" if run.delimiter == r"\s+" else "c").iloc[:, 0]
+        moments, _how = _moments(cells, how if how in ("dmy", "mdy", "dmy?") else None)
+        if moments is None or len(moments) != len(cols_new["Time"]):
+            return -1
+        cols_new["Time"] = moments
     if getattr(run, "time_is_index", False):         # the row number is the time: it goes on counting
         rows = len(next(iter(cols_new.values()))) if cols_new else 0
         t_new = len(run.time) + np.arange(rows, dtype=np.float64)

@@ -7,6 +7,9 @@ written, and says what is worth a look. Conservative on purpose (a list full of 
                 hot) - not noise (spread over all frequencies) and not a slow manoeuvre (a few cycles)
   tracking      a commanded / measured pair (svcore/reportparts.setpoint_pairs - Cmd / Pos, ATT.DesRoll / ATT.Roll):
                 how far the measured value stays from its command (RMS, worst, the lasting offset)
+  noRelation    a pair by its names whose measured value never answers its command, at any delay: an open loop, or two
+                signals that are no pair - asked, instead of an RMS error between two things that are not related
+  noCommand     (ok) a command left empty in whole modes (MANUAL: nobody commands the roll) - not lost samples
   stepResponse  the command's steps: overshoot and settling (svcore/requirements), the worst of the first few
                 (stepNoSettle: one of them never settles within 5 % of the step, or the measured value's own noise)
   rule          a user profile's rule (a JSON file in the profiles folder - the checks file's entries, applied to
@@ -171,6 +174,26 @@ def _wrap(name: str, e: np.ndarray, values: List[np.ndarray]) -> np.ndarray:
     return (e + period / 2) % period - period / 2 if period else e
 
 
+def related(t: np.ndarray, ref: np.ndarray, y: np.ndarray, blocks: int = 240) -> Optional[float]:
+    """Does y move with ref, now or a while later? The largest correlation of their movements (differences of block
+    means, so that two slow drifts are not "related" by chance) with y up to a tenth of the record behind; None when it
+    cannot be told - too short, or a command that hardly moves (then nothing could answer it)."""
+    n = min(blocks, len(t) // 4)
+    if n < 40:
+        return None
+    at = np.linspace(0, len(t), n + 1).astype(int)
+    a, b = (np.diff(np.add.reduceat(v, at[:-1]) / np.diff(at)) for v in (ref, y))
+    if np.count_nonzero(np.abs(a) > 1e-6 * (span(ref) or 1.0)) < 12 or not np.std(b) > 0:
+        return None
+    best = 0.0
+    for lag in range(0, n // 10 + 1):
+        p, q = a[:len(a) - lag], b[lag:]
+        sp_, sq = float(np.std(p)), float(np.std(q))
+        if sp_ > 0 and sq > 0:
+            best = max(best, abs(float(np.mean((p - p.mean()) * (q - q.mean())))) / (sp_ * sq))
+    return best
+
+
 def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, np.ndarray],
          o: Dict[str, float] = DEFAULTS) -> List[Dict[str, Any]]:
     (nc, tc, yc), (nm, tm, ym) = cmd, meas
@@ -196,6 +219,12 @@ def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, n
     # error is mostly the transient after each jump, so plain tracking says it but does not warn
     if st and _held(yc):
         level = "ok"
+    if level == "warning":
+        # WA-2: a pair is made of names; before its error is called a loop's, the two must have something in common.
+        # The bound: 4.5 standard errors - unrelated noise passes it about once in a thousand pairs
+        rel = related(tm, ref, ym)
+        if rel is not None and rel < 4.5 / np.sqrt(min(240, len(tm) // 4) - 1):
+            return [_result("noRelation", "warning", {"meas": nm, "cmd": nc, "r": _r(rel, 2)}, None, [], [nm, nc])]
     out = [_result("tracking", level, {"meas": nm, "cmd": nc, "rms": _r(rms), "max": _r(abs(e[worst])), "bias": _r(bias),
                                          "pct": round(100 * rms / sp), "u": _unit_words(nm)}, float(tm[worst]), [], [nm, nc])]
     # the first steps: overshoot and settling (5 % of the step) until the next step
@@ -290,6 +319,37 @@ def matches(profile: Dict[str, Any], names: List[str]) -> bool:
     return all(any(re.search(p, n, re.I) for n in names) for p in pats)
 
 
+def no_command(name: str, t: np.ndarray, y: np.ndarray, m: Tuple[np.ndarray, np.ndarray],
+               states: List[Tuple[np.ndarray, np.ndarray, Dict[int, str]]]) -> Optional[List[str]]:
+    """A command empty in whole stretches of a state (MANUAL, ATT_HOLD) while its measured value goes on is a command
+    nobody gave, not lost samples: the names of those states, or None (then the holes are holes)."""
+    good = np.flatnonzero(np.isfinite(y))
+    if len(good) < 2:
+        return None
+    holes = [(a, b) for a, b in _runs(~np.isfinite(y)) if a > good[0] and b <= good[-1]]
+    if not holes or len(t) < 3:
+        return None
+    tol = 2.5 * float(np.median(np.diff(t)))
+    tm, ym = m
+    for ts, code, labels in states:
+        edges = ts[1:][np.diff(code) != 0]
+        if not len(edges):
+            continue
+        inside: List[str] = []
+        for a, b in holes:
+            t0, t1 = float(t[a]), float(t[b])                       # the first empty sample, the first full one after
+            w = (tm >= t0) & (tm < t1)
+            if min(abs(edges - t0)) > tol or min(abs(edges - t1)) > tol or not w.any() or np.isfinite(ym[w]).mean() < 0.9:
+                break
+            for c in dict.fromkeys(code[(ts >= t0 + tol / 2) & (ts < t1 - tol / 2)].tolist()):
+                word = labels.get(int(c), str(int(c)))
+                if word not in inside:
+                    inside.append(word)
+        else:
+            return inside or None
+    return None
+
+
 def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None,
          names: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     """The "Any data" profile on one run. pairs=False: no commanded / measured analysis - a flight log's own profile
@@ -298,19 +358,33 @@ def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None,
     sigs = _numeric(run)
     found: List[Dict[str, Any]] = []
     failed: List[Dict[str, Any]] = []
+    by = {n: (n, t, y) for n, t, y in sigs}
+    # REV-S3 `names`: the recording's names file (its pairs, its "not a pair")
+    made = setpoint_pairs([f"r/{n}" for n in by], {"r": names} if names else {}) if pairs else []
+    answer = {p["setpoint"][2:]: p["measured"][2:] for p in made}
+    shift = float(getattr(run, "time_offset", 0.0) or 0.0)
+    states = [(np.asarray(s.time if s.time is not None else run.time) + float(getattr(s, "time_offset", 0.0) or 0.0) + shift,
+               np.asarray(s.data), s.labels) for s in run.signals.values() if s.labels] if answer else []
+    left: Dict[Tuple[str, ...], List[str]] = {}             # the modes with no command -> the commands empty in them
     for name, t, y in sigs:
         r = _judge(failed, [name], nonfinite, name, t, _f64(y))
-        if r:
+        if not r:
+            continue
+        m = by.get(answer.get(name, ""))
+        modes = _judge(failed, [name], no_command, name, t, _f64(y), (m[1], _f64(m[2])), states) if m and states else None
+        if modes:
+            left.setdefault(tuple(modes), []).append(name)
+        else:
             found.append(r)
+    for modes_, cmds in left.items():
+        found.append(_result("noCommand", "ok", {"modes": ", ".join(modes_), "list": ", ".join(cmds[:5]) + (" …" if len(cmds) > 5 else "")}, signals=cmds))
     osc = [r for r in (_judge(failed, [n], oscillation, n, t, _f64(y), o) for n, t, y in sigs) if r]
     osc.sort(key=lambda r: -r["vals"]["pct"])
     found += osc[:MAX_OSC]
     if len(osc) > MAX_OSC:                                  # the rest in one finding: how many, and which first
         rest = [r["vals"]["sig"] for r in osc[MAX_OSC:]]
         found.append(_result("oscillationMore", "warning", {"n": len(rest), "list": ", ".join(rest[:5]) + (" …" if len(rest) > 5 else "")}))
-    by = {n: (n, t, y) for n, t, y in sigs}
-    # REV-S3 `names`: the recording's names file (its pairs, its "not a pair")
-    for p in [] if not pairs else setpoint_pairs([f"r/{n}" for n in by], {"r": names} if names else {})[:MAX_PAIRS]:
+    for p in made[:MAX_PAIRS]:
         c, m = p["setpoint"][2:], p["measured"][2:]
         cmd, meas = ((by[k][0], by[k][1], _f64(by[k][2])) for k in (c, m))
         found += _judge(failed, [m, c], pair, cmd, meas, o) or []

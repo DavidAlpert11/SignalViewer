@@ -14,7 +14,7 @@ import { fmtNum, translate, useT } from "../i18n";
 import { api, latest } from "../api";
 import { exportRange, placesSpec, plotSpec } from "../plotSpec";
 import { plotSignalUnit, withUnit } from "../units";
-import { labelsOf, labelText } from "../values";
+import { cursorDecimals, cursorTimeText, labelsOf, labelText } from "../values";
 import { Icon } from "../icons";
 import TimeChart from "./TimeChart";
 import { EmptyPlotSuggestions } from "./TemplateStrip";
@@ -901,7 +901,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
             ? <EmptyPlotSuggestions /> : <div className="plot-empty">{t("emptyPlot")}</div>)}
         {/* W13.4: a skeleton, not a word, while the plot's data comes */}
         {loading && <div className="plot-loading skeleton" role="status" aria-label={t("loading")}><i /><i /><i /></div>}
-        {hover && mode === "time" && <span className="hover-t" title={t("hoverValue")}>t = {fmtNum(hover.t, lang, 7)}</span>}
+        {hover && mode === "time" && <span className="hover-t" title={t("hoverValue")}>t = {hover.t >= 946684800 ? cursorTimeText(hover.t, cursorDecimals(runs)) : fmtNum(hover.t, lang, 7)}</span>}
         {legendAt === "side" && (
           <aside className="legend-side" style={{ width: sideW }} aria-label={t("legend")}
             onMouseDown={(e) => e.stopPropagation()}>
