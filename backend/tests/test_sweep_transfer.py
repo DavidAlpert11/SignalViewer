@@ -492,3 +492,4 @@ def test_decide_plans_by_what_the_study_assumes_and_stars_nothing_beside_the_cho
     s = sweep_decision.spec(r)
     md = sweep_decision.part(r, figures=False)
     assert s["grid"]["sets"][s["chosen"]] == [1] and "★" not in md
+    assert "**Decided:** ✓ " in md and "Decision needed" not in md         # somebody chose: nothing is needed any more
