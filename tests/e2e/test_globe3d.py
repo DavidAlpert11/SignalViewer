@@ -151,8 +151,8 @@ def test_light_settings_without_graphics_acceleration(g3):
 
 
 @pytest.fixture
-def g3multi(env, gl_browser):
-    """Three still objects: A at 32.5, 34.5, 300 m; B 0.01 deg east at 500 m; C 0.01 deg north at 300 m."""
+def g3multi(env, gl_browser, request):
+    """(a parameter: the hour, UTC, on the user's own clock) Three still objects: A at 32.5, 34.5, 300 m; B 0.01 deg east at 500 m; C 0.01 deg north at 300 m."""
     d = env["data"]
     for name, lat, lon, alt in (("obj_A.csv", 32.5, 34.5, 300), ("obj_B.csv", 32.5, 34.51, 500), ("obj_C.csv", 32.51, 34.5, 300)):
         with open(os.path.join(d, name), "w") as f:
@@ -168,6 +168,8 @@ def g3multi(env, gl_browser):
     empty_start(env["home"])
     ctx = gl_browser.new_context(viewport={"width": 1200, "height": 800}, locale="en-US")
     pg = ctx.new_page()
+    if getattr(request, "param", None) is not None:
+        pg.clock.set_fixed_time(f"2026-12-24T{request.param:02d}:00:00Z")
     pg.goto(env["url"])
     pg.wait_for_selector(".app")
     pg.evaluate("fetch('/api/runs').then(r => r.json()).then(runs => window.__sv.setState({ runs }))")
@@ -442,7 +444,9 @@ def test_measure_two_points_on_the_ground(g3multi):
     pg.wait_for_selector(".g3-measure", state="detached")
 
 
+@pytest.mark.parametrize("g3multi", [9, 21], indirect=True, ids=["morning", "night"])
 def test_log_events_on_the_track_and_image(g3multi):
+    """... at any hour of the user's day: without graphics acceleration the models were lit by the computer's own clock's sun"""
     pg = g3multi
     rid = pg.evaluate("window.__sv.state().runs.find(r => r.name === 'obj_A.csv').id")
     # events of A's file (as a flight log would give them): an error and a mode change

@@ -14,6 +14,7 @@ import "cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css";
 import { api, type MovingParts } from "../api";
 import { requestMesh, useMeshVersion } from "../placeModel";
 import { actions, activeTab, mapGhost, mapSpan, pickPath, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
+import { sunMoment } from "../sun";
 import { isPhotoBase, useMapBase, isOwnBase, tileSrc } from "../mapBase";
 import { globeImage, mapCameraNow, mapFly, mapLook, mapObjectAt, type FlyTarget } from "../globeBridge";
 import { nearestPlace, placeIconSvg, placesBounds, shownPlaces } from "../places";
@@ -643,7 +644,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
   }, [cz, tracks, objKey, objLook, objColors, tw, lightMode]);
 
   /* WA-7: the reference's track in space (plot.relief): the curtain to the ground, the attitude along it */
-  const refId = pairOf(plot).primary;
+  // (compared with a receiver, which has no attitude: the solution beside it is drawn)
+  const flown = pairOf(plot), held = (id: string | null | undefined) => !!objects.find((x) => x.id === id && (x.roll || x.pitch || x.qw));
+  const refId = !held(flown.primary) && held(flown.secondary) ? flown.secondary : flown.primary;
   useEffect(() => {
     const w = widgetRef.current;
     const S = scene3.current;
@@ -1175,14 +1178,14 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     const fr = cam.frustum as import("cesium").PerspectiveFrustum;
     const fov = cz.Math.toRadians(60);
     if (fr.fov !== undefined && Math.abs(fr.fov - fov) > 1e-6) fr.fov = fov;
-    // P9: the sun where it was - the recording's own time when it has real dates (Unix seconds), else a
-    // mid-morning sun (10:00 local solar time at an equinox, over the scene)
-    if (!lightMode) {
+    // P9: the sun where it was, else a mid-morning one (sun.ts) - in the light mode too: a sun never set is the
+    // computer's own clock's, and every model went dark in the evening
+    {
       const any = states.values().next().value as ObjState | undefined;
       const tr0 = Object.values(tracks)[0];
       if (any && tr0) {
         const tt = trackTime(tr0, cur.on ? cur.t1 : null, st.streaming && own === null);
-        const ms = tt > 1e9 ? tt * 1000 : Date.UTC(2026, 2, 20, 10, 0, 0) - (any.lon / 15) * 3600_000;
+        const ms = sunMoment(tt, any.lat, any.lon);
         if (!(Math.abs(ms - sunMs.current) <= 20_000)) { sunMs.current = ms; w.clock.currentTime = cz.JulianDate.fromDate(new Date(ms)); }
       }
     }
