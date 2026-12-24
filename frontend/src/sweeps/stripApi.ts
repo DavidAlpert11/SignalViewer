@@ -54,12 +54,24 @@ interface BestAsk { id: string; question: WireQuestion; which: Which; n?: number
 
 /** a table from outside, checked against the study (backend svcore/table_match.py) */
 export interface Answers { match?: Record<string, string>; unit?: Record<string, "same" | "convert" | "other" | number>; values?: Record<string, string | number | null> }
-export interface TableQuestion extends Said { choices: { code: "convert" | "same" | "other" | "match" | "value" | "not_known"; args?: Record<string, unknown>; answer: Answers }[] }
+export interface TableQuestion extends Said { /** the answer it has (TableCheck.answered) */ given?: Answers; choices: { code: "convert" | "same" | "other" | "match" | "value" | "not_known"; args?: Record<string, unknown>; answer: Answers }[] }
 export interface TableCheck {
   file: string; name: string; rows: number; ask: boolean; id?: string;
   columns: { name: string; kind: "input" | "scenario" | "output"; read_by: ("goal" | "limit")[]; file_column: string | null; how: string; convert?: { scale: number; offset: number }; value?: unknown; suggested?: string | null }[];
-  only_in_file: string[]; questions: TableQuestion[]; join: { allowed: boolean; why: Said[] };
+  only_in_file: string[]; questions: TableQuestion[];
+  /** the questions that were answered, each with its answer: *Change* shows them */
+  answered?: TableQuestion[]; join: { allowed: boolean; why: Said[] };
   compare: { new: number; common: number; said: Said } | null; notes: Said[]; line: Said | null; marked: "compare" | null; doubles: Doubles | null;
+}
+/** A question answered (again): only its column's answer is another, the rest stay (people test O3). */
+export function answeredWith(now: Answers, q: TableQuestion, a: Answers): Answers {
+  const c = String(q.args?.column ?? "");
+  const but = <T,>(x: Record<string, T> | undefined, drop: (k: string, v: T) => boolean) => Object.fromEntries(Object.entries(x ?? {}).filter(([k, v]) => !drop(k, v)));
+  const missing = q.code === "missing_input";
+  return { match: { ...but(now.match, (_, v) => missing && v === c), ...a.match },
+    // a column of the file named for it now: "not the same column", said of another one, is over
+    unit: { ...but(now.unit, (k) => k === c && (!missing || !!a.match)), ...a.unit },
+    values: { ...but(now.values, (k) => k === c), ...a.values } };
 }
 interface Refused { refused?: Said }
 interface TableAsk { study: Study; study_path: string; table?: string }
