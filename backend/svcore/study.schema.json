@@ -307,6 +307,15 @@
      "properties": {"round": {"type": "integer"}, "on": {"type": "boolean"}},
      "description": "Rule V: whether the round after `round` also completes combinations that were never sent a scenario value added since (missing: it does; the best so far first, ten at a time). false: never by itself."
     },
+    "around": {
+     "type": "object",
+     "properties": {
+      "of": {"description": "What the next round goes around: \"best\", or a combination {input: value}. One round's: gone when it is sent. Missing: near the best as always."},
+      "not": {"type": "array", "items": {"type": "string"}, "description": "The inputs the user unticked: not moved, this time and the next. []: all ticked. Missing: the user chose nothing - an input typed as a list is then not moved."}
+     },
+     "description": "W4, *Look closer around ★* (svcore/around.py), with `strategy` near. Optional."
+    },
+    "strategy_before": {"type": "string", "description": "T3: the way the study had before `strategy` left; it goes back to it once the last ones are sent (missing: near the best). Optional."},
     "not_typed": {
      "type": "object",
      "properties": {
@@ -326,12 +335,13 @@
     "strategy": {
      "enum": [
       "pool",
+      "left",
       "near",
       "genetic",
       "external",
       "manual"
      ],
-     "description": "EV5: how the next round is chosen (absent: near the best)"
+     "description": "EV5: how the next round is chosen (absent: near the best; left: every typed combination not sent yet)"
     },
     "pick": {
      "type": "object",
@@ -1144,6 +1154,8 @@
     "set": {"type": "object", "additionalProperties": {"type": ["number", "string", "boolean", "null"]}, "description": "The combination: every input that is chosen -> its value."},
     "why": {"type": "string", "description": "In the user's own words; empty: none was written (the app never writes it)."},
     "when": {"type": "string"},
+    "table": {"type": ["string", "null"], "description": "Of several ready tables: the one it is from."},
+    "measured_at": {"type": "array", "items": {"type": "object"}, "description": "The scenarios it was measured in, when not in all of them (a ready table)."},
     "goal": {"type": ["number", "null"], "description": "What it gave when it was chosen."},
     "best": {"type": ["object", "null"], "description": "The best of that day, {set, goal}: a better one that was known then is no news."}
    },

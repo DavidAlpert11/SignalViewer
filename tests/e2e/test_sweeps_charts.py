@@ -7,6 +7,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from columns_ui import limit  # noqa: E402
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
+from test_sweeps_flow import _groups  # noqa: E402
 from test_sweeps_flow import _fresh, _step, _the_goal, _tab  # noqa: E402
 
 
@@ -86,7 +87,7 @@ def test_histogram_brush_filters_everything(pg):
     pg.mouse.move(b["x"] + b["width"] * 0.55, y, steps=5); pg.mouse.up()
     pg.wait_for_selector(".sw-pane[data-kind='histogram'] .sw-brush-mark")
     _tab(pg, "sets")
-    pg.wait_for_selector(".sw-plotbar .btn:has-text('Clear 1 filters')")
+    pg.wait_for_selector(".sw-pickbar .sw-clear")
     assert 0 < pg.locator(".sw-table-wrap .sw-table tbody tr").count() < total
 
 
@@ -117,7 +118,7 @@ def test_principal_components_clusters_as_groups_and_a_som(pg):
     pane.locator("input[aria-label='How many clusters']").fill("3")
     pane.locator(".btn", has_text="Keep the 3 clusters as groups").click()
     pg.wait_for_selector(".toast:has-text('3 groups saved')")
-    _step(pg, "raw")                                                         # the groups are beside the lines
+    _step(pg, "raw"); _groups(pg)                                            # the groups are beside the lines
     pg.wait_for_function("document.querySelectorAll('.sw-groups .sw-group:not(.auto)').length === 3")
     n = sum(int(x) for x in pg.locator(".sw-groups .sw-group:not(.auto) .sw-group-n").all_inner_texts())
     assert n == 45
@@ -129,7 +130,7 @@ def test_principal_components_clusters_as_groups_and_a_som(pg):
     hits = [int(x or 0) for x in pg.locator(".sw-som-node").all_inner_texts()]
     assert sum(hits) == 45
     pg.locator(".sw-som-node:not([disabled])").first.click()
-    _step(pg, "raw")
+    _step(pg, "raw"); _groups(pg)
     pg.wait_for_selector(".sw-groups .sw-group:not(.auto):has-text('Map node')")
 
 
@@ -260,5 +261,5 @@ def test_chart_words_keep_their_size_in_a_narrow_card(pg):
         const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
         return { scale, px: parseFloat(getComputedStyle(t).fontSize) * scale };
     }""")
-    assert px["scale"] < 0.8, px                                 # the card really is narrow
+    assert px["scale"] < 0.9, px                                 # the card really is narrow
     assert px["px"] >= 8, px

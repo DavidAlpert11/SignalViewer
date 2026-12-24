@@ -27,12 +27,13 @@ import { Field } from "./Field";
 import { ResultsOnly, RoleSelect } from "./ColumnCells";
 import { AssumeAsk } from "./ColumnValues";
 import { GoalPart, GoalWarnings } from "./GoalsStep";
-import { GoalLine } from "./BestSet";
+import GoalLine from "./GoalLine";
 import { PageHead, PartCard, RowMenu } from "./ColumnsPage";
 import { askValue, openPart, type PagePart } from "../../sweeps/columnsPage";
 import { partOf } from "../../sweeps/coverage";
 import { goalSaid } from "../../sweeps/goodWords";
 import { goalsPart, tableParts } from "./columnParts";
+import { runStepOf } from "../../sweeps/goFlow";
 import { flowTitle, goFlow } from "./FlowNav";
 import { useGoalCells } from "./GoalCells";
 import { Example } from "./Example";
@@ -239,7 +240,9 @@ export function RolesCenter({ study }: { study: Study }) {
   const goal = useGoalCells(study);
   const changed = cols.some((c) => c.role !== c.guessRole);
   // EV0c: with the study file open, the inputs' envelope beside the values in the data - widening it asks for more runs
-  const cs = useStudyPanel((x) => (x.open && !x.demo ? x.study : null));
+  // ... once it is to be run: a ready table has no program, and nothing here speaks of one (people test 13)
+  const program = useSweeps(runStepOf);
+  const cs = useStudyPanel((x) => (program && x.open && !x.demo ? x.study : null));
   const spec = cs ? cs.tables.find((x) => x.id === study.studyTable) ?? cs.tables[0] : null;
   const plan = cs ? Object.fromEntries(planColumns(cs).map((c) => [c.name, c])) : null;
   const studyName = (n: string) => spec?.rename?.[n] ?? n;
@@ -252,6 +255,7 @@ export function RolesCenter({ study }: { study: Study }) {
     return <><Field num value={p?.text ?? ""} label={t("plEnvelope")} className="pl-text"
       onDone={(v) => editStudy((x) => setEnvelope(planRole(x, n) ? x : setPlanRole(x, n, base), n, v))} /><Example say="values" field="values" column={n} /></>;
   };
+  const part = partOf(study), once = !!part && part.each.length === part.scenarios && part.each.reduce((n, x) => n + x.sets, 0) === part.sets;
   const all = sm.rowsAll ?? sm.rows, q = study.question, g = q.goals[q.active], ps = sm.params.join(" + ");
   const values = (c: StudyColumn) => c.values ?? [];
   const mcCol = cols.find((c) => c.role === "mc_seed" && !removed.has(c.name));
@@ -280,8 +284,8 @@ export function RolesCenter({ study }: { study: Study }) {
   return (
     <>
       <PageHead answer={<><span className="ec-runs" data-n={sm.rows}>{sm.rowsAll !== undefined && sm.rowsAll !== sm.rows ? t("swNOfM", { n: sm.rows.toLocaleString(), of: all.toLocaleString() }) : sm.rows.toLocaleString()}</span> {t(sm.rows === 1 ? "ecAnsRun" : "ecAnsRuns")}</>}
-        lead={!ps ? t("ecNoInput") : <>{t("ecCombos", { n: sm.sets.toLocaleString(), p: `\u2066${ps}\u2069` })}{sm.combos > 1 && <>, {t("ecEachIn", { n: sm.combos.toLocaleString() })}</>}
-          {sm.missing > 0 && !partOf(study) && <span className="sw-warn-txt"> · {t("ecNotMeasured", { n: sm.missing.toLocaleString() })}</span>}{sm.failedRuns > 0 && <span className="sw-warn-txt"> · {t("ecRunsFailed", { n: sm.failedRuns.toLocaleString() })}</span>}</>}
+        lead={!ps ? t("ecNoInput") : <>{t("ecCombos", { n: sm.sets.toLocaleString(), p: `\u2066${ps}\u2069` })}{sm.combos > 1 && <>, {!part ? t("ecEachIn", { n: sm.combos.toLocaleString() }) : t(once ? "ecEachOne" : "ecEachSome", { n: part.scenarios.toLocaleString(), h: part.holds.join(" + ") })}</>}
+          {sm.missing > 0 && !part && <span className="sw-warn-txt"> · {t("ecNotMeasured", { n: sm.missing.toLocaleString() })}</span>}{sm.failedRuns > 0 && <span className="sw-warn-txt"> · {t("ecRunsFailed", { n: sm.failedRuns.toLocaleString() })}</span>}</>}
         good={<>{goalSaid(t, g) && <p className="pg-now ec-good" data-goal="1" role="status">{t("ecGoodSay", { g: goalSaid(t, g) })}</p>}<GoalLine study={study} link={false} /></>}
         primary={<button className="btn primary ec-next" onClick={() => goFlow("results")}>{flowTitle(t, "results")} {lang === "he" ? "←" : "→"}</button>} parts={parts}
         more={[...(changed ? [{ group: "table" as const, item: { label: t("swResetGuessed"), run: st.resetRoles } }] : []),
@@ -292,7 +296,7 @@ export function RolesCenter({ study }: { study: Study }) {
       {check.size > 0 && <p className="hint sw-check-note">{t("swToCheck", { n: check.size })}</p>}
       <OptionsFound study={study} />
       <NothingBox study={study} />
-      <McWarnings />
+      {program && <McWarnings />}
       <GoalWarnings study={study} />
       <PartCard parts={parts} />
       {goal.bulk}

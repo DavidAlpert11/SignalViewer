@@ -16,6 +16,7 @@ import Timeline from "./components/Timeline";
 import { useApp } from "./store";
 import { loadWords, useT } from "./i18n";
 import TopBar, { RecordingsBar } from "./components/TopBar";
+import FromStudy from "./components/FromStudy";
 import StageBar from "./components/StageBar";
 import Inspector from "./components/Inspector";
 import StatusBar from "./components/StatusBar";
@@ -37,7 +38,7 @@ import { PlaceContext } from "./shell/PanelFrame";
 import CursorValues from "./shell/CursorValues";
 import {
   useConditions, useDocumentLook, useFileDrop, useGroundOnline, useLinksResume, useLiveFollow, useLivePoll, useLogData, useLogErrors,
-  usePanelChosen, usePlayback, usePlotNoticesGo, usePushEvents, useRestoreAndAutosave, useServerPing, useStartGivesWay,
+  usePanelChosen, usePlayback, usePlotNoticesGo, useAreaKept, usePushEvents, useRestoreAndAutosave, useServerPing, useStartGivesWay,
 } from "./shell/effects";
 // FINB: Ctrl+K (its registry, menus and words) is not needed for the first paint - loaded on idle after the start
 const CommandPalette = lazyPreload(async () => { await loadWords(); return import("./components/CommandPalette"); });
@@ -82,6 +83,7 @@ export default function App() {
   useGroundOnline();
   useConditions();
   useServerPing();
+  useAreaKept();
   const restored = useRestoreAndAutosave();
   useStartGivesWay();
   useLogData(logErrors, hasFiles);
@@ -145,6 +147,7 @@ export default function App() {
           {/* UR5: an empty start - no file, the one empty tab as it came - has no plots to act on: the welcome alone */}
           {!pristine && <StageBar />}
           {runs.length > 0 && area === "recordings" && <DemoGuide />}
+          {area === "recordings" && <FromStudy />}
           {runs.length > 0 && <OverviewStrip />}
           {runs.length > 0 && <TabBand />}
           {runs.length > 0 && !startOpen && <RunAnswerBar />}

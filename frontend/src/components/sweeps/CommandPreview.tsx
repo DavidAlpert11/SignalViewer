@@ -4,6 +4,7 @@
    the {{...}} it is made from only behind *Edit the command*. What a run tried apart from every round did: TryAnswer. */
 import { useEffect, useRef, useState } from "react";
 import { useT, type TKey } from "../../i18n";
+import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { copyText } from "../../errorReport";
 import { notify } from "../../sweeps/notify";
@@ -141,8 +142,9 @@ export function SourceCell({ name, all, found, focus }: { name: string; all: str
 
 /** SM-E4: what the tried run did - how it ended, the outputs it wrote that the study does not have yet (*Add them*), and,
  *  folded, what it printed and the rows the app read. */
-export function TryAnswer({ r, onClose }: { r: TryRun; onClose: () => void }) {
+export function TryAnswer({ r, at, onClose }: { r: TryRun; at: number; onClose: () => void }) {
   const t = useT();
+  const lang = useApp((x) => x.lang);
   const study = useStudyPanel((x) => x.study);
   const ok = r.exit_code === 0;
   const s = String(r.seconds);
@@ -151,7 +153,7 @@ export function TryAnswer({ r, onClose }: { r: TryRun; onClose: () => void }) {
   const add = async () => { if (await editBy(wrote.map((c) => ({ do: "add", name: c.name, role: "output" })))) setAdded(wrote.map((c) => c.name).join(", ")); };
   return (
     <div className="su-tried" data-exit={r.exit_code} data-rows={r.rows} role="status">
-      <div className="su-tried-head"><p className={ok ? "su-tried-ok" : "sw-error"}><b>{ok ? t("suTryOk", { s }) : r.timed_out ? t("suTryTime", { l: String(r.limit_s) }) : r.exit_code === 127 ? t("suTryStart") : t("suTryFail", { c: String(r.exit_code), s })}</b></p>
+      <div className="su-tried-head"><p className={ok ? "su-tried-ok" : "sw-error"}><b>{ok ? t("suTryOk", { s }) : r.timed_out ? t("suTryTime", { l: String(r.limit_s) }) : r.exit_code === 127 ? t("suTryStart") : t("suTryFail", { c: String(r.exit_code), s })}</b> <span className="card-meta su-tried-at">{t("rvRanAt", { at: new Date(at).toLocaleTimeString(lang === "he" ? "he" : "en-GB") })}</span></p>
         <button className="iconbtn sm su-tried-close" title={t("rxClose")} aria-label={t("rxClose")} onClick={onClose}><Icon.X width={12} height={12} /></button></div>
       {!!wrote.length && <p className="su-tried-new" data-n={wrote.length}>{t("rxWrote", { list: wrote.map((c) => `\u2068${c.name} ${c.value}\u2069`).join(", ") })}{" "}
         <button className="btn primary sm su-tried-add" title={t("rxAddThemTip")} onClick={() => { void add(); }}>{t("rxAddThem")}</button></p>}

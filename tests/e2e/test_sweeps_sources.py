@@ -52,6 +52,7 @@ def test_a_file_per_variable_the_program_folder_and_a_relative_path(pg, tmp_path
     _field(pg, ".su-source[data-source=azimuth] .su-source-file", "")
     pg.wait_for_function("!('azimuth' in window.__svStudy.state().study.launcher.sources)")
     # Next runs: the command has it, and only what is wrong is said there
+    set_language(pg, "en")
     _flow(pg, "next")
     pg.wait_for_selector(".su-cmds[data-run='1']")
     pg.wait_for_function(f"{CMD}.includes(' cfg/scen.xml:distance ')")

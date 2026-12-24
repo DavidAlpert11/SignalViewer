@@ -297,6 +297,7 @@ export const he: typeof en = {
   fsFilterClear: "ניקוי הסינון",
   fsNewFolder: "תיקייה חדשה",
   fsNewFolderName: "שם התיקייה החדשה",
+  fsTick: "סימון {n}", fsTickTip: "אפשר לסמן כמה ולפתוח אותם יחד",
   fsRenameN: "שינוי השם של {n}",
   fsDelete: "מחיקה",
   fsDeleteN: "מחיקת {n}",

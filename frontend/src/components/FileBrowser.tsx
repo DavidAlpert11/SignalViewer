@@ -8,9 +8,11 @@ import { Icon } from "../icons";
 import { useEscape } from "./Overlays";
 import { openPaths, recentToOpen, refreshRecent } from "../files";
 import { fmtSize } from "../values";
+import { homePlace } from "../homePlace";
 import { safeFileName } from "../fileName";
 
 const LAST_DIR = "sv3.lastDir";        // opening data files (the key since 1.0 - kept)
+const usedAt = new Set<string>();
 /** F21: each use of the dialog remembers its own folder (saving a report somewhere else must not
  *  move where Open files starts); a use with no folder yet starts where the data is. */
 const lastDirKey = (picker: { mode: string; exts?: string[] } | null) =>
@@ -21,6 +23,9 @@ const dirOfPath = (p: string) => {        // the folder of a file path; a drive 
 };
 function startFolder(picker: { mode: string; exts?: string[]; startIn?: string } | null): string | null {
   if (picker?.startIn) return picker.startIn;           // Browse… beside a folder already filled in opens there
+  // beside the work on the screen (Sweeps: its study), until another folder was used for this since it was opened
+  const home = homePlace();
+  if (picker && home && !usedAt.has(`${home}|${lastDirKey(picker)}`)) return home;
   const once = useApp.getState().browserStart;          // T24: quick open chose a folder
   if (once && !picker) { useApp.setState({ browserStart: null }); return once; }
   const own = getPref(lastDirKey(picker));
@@ -57,6 +62,7 @@ export default function FileBrowser() {
   const [name, setName] = useState("");
   const [typeAt, setTypeAt] = useState(0);              // save: the "Save as type" chosen
   const [error, setError] = useState("");
+  const [here, setHere] = useState<boolean | null>(null);   // the file the folder is chosen for is in it
   const [hidden, setHidden] = useState(0);              // files of other types in this folder
   const [places, setPlaces] = useState<FsPlaces | null>(null);
   // FB1: another folder is being listed - the list shown is the old folder's and takes no clicks until the new one
@@ -112,7 +118,7 @@ export default function FileBrowser() {
     const bare = (x: string) => x.replace(/[\\/]+$/, "");
     setLoading(!!listed.current && (p == null || bare(p) !== bare(listed.current)));
     try {
-      const r = await api.listDir(p, folderMode ? [".\u0000none"] : picker?.exts);   // folder mode: folders only
+      const r = await api.listDir(p, folderMode ? [".\u0000none"] : picker?.exts, picker?.lookFor);   // folder mode: folders only
       if (my !== seq.current || (initial && navigated.current)) return;
       // the folder already shown, listed again (typed while it was loading, Enter on the same path, a
       // refresh): keep what was picked - a click made meanwhile was lost and Open stayed disabled
@@ -120,7 +126,7 @@ export default function FileBrowser() {
       listed.current = r.path;
       edited.current = false;
       setLoading(false);
-      setPath(r.path); if (!(initial && userTyped.current)) setTyped(r.path); setParent(r.parent); setEntries(r.entries); setError(""); setHidden(r.hidden ?? 0);
+      setPath(r.path); if (!(initial && userTyped.current)) setTyped(r.path); setParent(r.parent); setEntries(r.entries); setError(""); setHidden(r.hidden ?? 0); setHere(r.here ?? null);
       setPicked((cur) => (same ? cur.filter((x) => r.entries.some((en) => en.path === x)) : []));
       if (!same) { anchor.current = null; setFilter(""); }
       setSugg([]); setSuggAt(-1);
@@ -174,7 +180,7 @@ export default function FileBrowser() {
   if (!open) return null;
   const sep = path.includes("\\") ? "\\" : "/";
   const close = (result: string | null = null) => {
-    if (picker) { picker.resolve(result); useApp.setState({ picker: null }); }
+    if (picker) { if (result) usedAt.add(`${homePlace() ?? ""}|${lastDirKey(picker)}`); picker.resolve(result); useApp.setState({ picker: null }); }
     else useApp.setState({ browserOpen: false });
   };
   // nameNow: what is in the name box at Enter (the state may not have caught up with the last keys)
@@ -455,6 +461,9 @@ export default function FileBrowser() {
               <NameBox value={e.name} label={t("fsRenameN", { n: e.name })} onDone={(v) => { void rename(e, v); }} onCancel={() => setRenaming(null)} /></div>
           ) : (
             <div key={e.path} className={`fs-item${picked.includes(e.path) ? " on" : ""}`}>
+              {/* several can be opened at once: a tick each (Ctrl / Shift and Ctrl+A do the same) */}
+              {many && !e.dir && <input type="checkbox" className="fs-tick" checked={picked.includes(e.path)} aria-label={t("fsTick", { n: e.name })} title={t("fsTickTip")}
+                onChange={() => { anchor.current = e.path; setPicked((cur) => (cur.includes(e.path) ? cur.filter((x) => x !== e.path) : [...cur, e.path])); }} />}
               <button className={`fs-row${picked.includes(e.path) ? " on" : ""}`}
                 onClick={(ev) => (e.dir ? go(e.path) : clickFile(e, ev))}
                 onDoubleClick={() => !e.dir && !saving && confirm([e.path])}>
@@ -470,7 +479,10 @@ export default function FileBrowser() {
               </span>
             </div>
           ))}
-          {!error && !filter && path && !entries.length && (
+          {folderMode && here !== null && !error && path && (
+            <p className={`empty-note fs-here${here ? " yes" : ""}`} role="status">{here ? "✓ " : ""}{t(here ? "ssHere" : "ssNotInFolder", { program: `\u2066${picker?.lookFor}\u2069` })}</p>
+          )}
+          {!error && !filter && path && !entries.length && here === null && (
             <p className="empty-note fs-empty">{t(saving ? "fsEmptySave" : "fsEmpty")}{hidden > 0 ? ` ${t(hidden === 1 ? "fsHiddenOne" : "fsHidden", { n: hidden })}` : ""}</p>
           )}
           {!error && !filter && path && entries.length > 0 && !entries.some((e) => !e.dir) && !folderMode && (

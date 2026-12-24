@@ -841,7 +841,7 @@ brings its line forward in the plot. The same star is on *Run* and on *Data*; a 
 
 <!-- layout -->
 
-*How sure* opens beside the best: how many of its neighbours hold too, and how much is left to the closest limit. **Page for the boss** is
+Under the answer: how many of the combinations one step from it hold too - *solid*, or *on a single value*. **Page for the boss** is
 one page to print or save: the question, the answer, how sure it is, the first ten and your conclusion.
 
 ### Where is the parallel plot?
@@ -918,7 +918,7 @@ compared with each other, as one table, or side by side on key columns.
 ### Some runs did not come back
 
 *Run* says so - "3 of 24 runs did not come back" - with the best of those that did, and no star. **Why?** lists each one with its
-number, values and reason. Fix the program and run them again, or press **Go on without them**: the star returns and the count stays
+number, values and reason. Fix the program and run them again, or press **Continue: the best of those that came back**: the star returns and the count stays
 beside it. When the rows that came back do not match the runs that were sent, none is counted and an example is shown; you choose *Count
 by number* or *Leave out*. A failed run never replaces a result of an earlier round.
 
@@ -998,7 +998,7 @@ best and the figures. The folded **journal** in Results decides which steps it t
     | Ctrl+K · Ctrl+O · Ctrl+S | Commands · open files · save the session |
     | Ctrl+PgUp / PgDn | The previous / next tab (Ctrl+Tab too in the app's own window) |
     | Ctrl+Plus / Minus / 0 | The text size, 100 % to 200 % |
-    | Sweeps: 1 – 4 · PgDn / PgUp · Ctrl+Enter · Space | The step · the step's next / previous view · the step's main button (Run 20 runs …) · the chart's zoom back to everything |
+    | Sweeps: Alt+1 – 4 · PgDn / PgUp · Ctrl+Enter · Space | The step · the step's next / previous view · the step's main button (Run 20 runs …) · the chart's zoom back to everything |
 
     Space presses a button that the keyboard reached (Tab); no key acts on the plots while a dialog or a menu is open.
 - **A blank window**: an offline computer may have a Microsoft Edge WebView2 too old for the app (it

@@ -467,7 +467,18 @@ def to_study(reading: Dict[str, Any], answers: Optional[Dict[str, Dict[str, Any]
     for c in reading["columns"]:
         a = (answers or {}).get(c["name"]) or {}
         d = _input(d, c["name"], a.get("role"), a.get("values"), c["value"], c["file"] or "")
+        d = _assumed(d, c["name"], a)
     return _with_run(d, reading["command"], reading["program"]["folder"], reading["results"])
+
+
+def _assumed(d: se.Study, name: str, a: Dict[str, Any]) -> se.Study:
+    """T3: the value an assumption is judged at, said with it: one of its values, or its only one."""
+    if a.get("role") != "assume" or a.get("assumed") in (None, ""):
+        return d
+    vals = {values_reader.number_text(v) if isinstance(v, (int, float)) else str(v): v
+            for v in values_reader.read(se.column(d, name)["text"], True)["values"]}
+    v = vals.get(str(a["assumed"]).strip())
+    return d if v is None else {**d, "assumed": {**(d.get("assumed") or {}), name: v}}
 
 
 def _input(d: se.Study, name: str, role: Optional[str], values: Any, now: Any, file: str = "") -> se.Study:

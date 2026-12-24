@@ -6,6 +6,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { helpApi, type ReadValues } from "../../sweeps/helpApi";
 import { saidText } from "../../sweeps/helpText";
+import { afterPress } from "../../sweeps/afterPress";
 import { inCommand, roundsText, typed } from "../../sweeps/midStudy";
 import { answerKind, isOwnValues, planColumns, setEnvelope, setFill } from "../../sweeps/setup";
 import type { MidStudy } from "../../sweeps/studyTypes";
@@ -92,7 +93,7 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
     <>
       <input key={shown} ref={input} className={`su-in pl-text${none ? " warn" : ""}`} defaultValue={shown} aria-label={label} dir="ltr"
         onChange={(e) => { turn.current++; setLive(e.target.value); }}
-        onBlur={(e) => { if (live !== null) commit(e.target.value); }}
+        onBlur={(e) => { const v = e.target.value; if (live !== null) afterPress(() => commit(v)); }}
         onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); if (!e.ctrlKey && !e.metaKey) onEnter(); } }} />
       {seen ? <Example say="seen" text={seen} /> : choices ? <Example say="option" text="A, B" /> : <Example say={held ? "scenario" : "values"} field="values" column={name} />}
       {/* a choice is pressed with the caret still in the field: leaving it would write the text the choice replaces */}

@@ -298,6 +298,7 @@ export const en = {
   fsFilterClear: "Clear the filter",
   fsNewFolder: "New folder",
   fsNewFolderName: "Name of the new folder",
+  fsTick: "Pick {n}", fsTickTip: "Tick several to open them together",
   fsRenameN: "Rename {n}",
   fsDelete: "Delete",
   fsDeleteN: "Delete {n}",

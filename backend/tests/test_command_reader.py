@@ -94,6 +94,13 @@ def test_an_interpreter_by_its_full_path_runs_the_script_after_it(tmp_path):
     assert cr.read("/opt/my tools/prog.sh -per 7 a 4")["program"]["name"] == "prog.sh"           # a space in its path still needs no quotes
 
 
+def test_an_assumption_with_its_value(tmp_path):
+    r = cr.read("p.exe -per 7 -perdata 2 az 4 payload 80")
+    d = cr.to_study(r, {"az": {}, "payload": {"role": "assume", "values": "80, 100, 120", "assumed": "80"}})
+    assert se.columns(d)[1]["role"] == "assume" and d["assumed"] == {"payload": 80}
+    assert "assumed" not in cr.to_study(r, {"az": {}, "payload": {"role": "assume", "values": "80, 100", "assumed": 90}})        # not one of them
+
+
 def test_what_is_not_sure_is_said_and_can_be_corrected():
     line = "prog.exe 12 fast --mode slow --threads 4 --seed 3 --config a.ini -perdata 3 a 1 b 2 > log.txt"
     r = cr.read(line)

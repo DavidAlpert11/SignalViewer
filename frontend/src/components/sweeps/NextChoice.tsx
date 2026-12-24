@@ -9,34 +9,33 @@ import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { branches, pathLabel } from "../../sweeps/options";
 import { beyondSpace, handStudy, joinCommand, paramNames, setEnvelope, setNext, spaceText, widenSpace } from "../../sweeps/setup";
 import { MANY_RUNS, usePool } from "../../sweeps/pool";
-import type { GeneticSettings, RoundPick, StopRules, Strategy } from "../../sweeps/studyTypes";
+import type { RoundTable, GeneticSettings, RoundPick, StopRules, Strategy } from "../../sweeps/studyTypes";
 import { confirmAsk } from "../Overlays";
 import { Field } from "./Field";
 import { FieldHelp } from "./FieldHelp";
+import { isAround } from "../../sweeps/around";
+import { chooseWay, type Way } from "../../sweeps/nextWay";
 import { stopSaid } from "../../sweeps/loopAct";
 
-const CHOICES: Strategy[] = ["pool", "near", "genetic", "external", "manual"];
+const CHOICES: Strategy[] = ["pool", "left", "near", "genetic", "external", "manual"];
 const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
 
 /** What chooses the next round - one list (RN-2: in the round's bar; before round 1 in Advanced). typed (D1): values were
  *  typed since the last round - *the values I typed* is a choice too, and the one taken unless another is chosen.
- *  onMany: *How many combinations…*, for the way that asks it (rule T2: the numbers are out of sight until asked for). */
-export function StrategySelect({ typed, onMany }: { typed?: { on: boolean } | null; onMany?: () => void }) {
+ *  left: the combinations typed that have not run, and their runs (null: not known); onMany: *How many combinations…*, for the way that asks it (rule T2: the numbers are out of sight until asked for). */
+export function StrategySelect({ typed, onMany, around, left }: { typed?: { on: boolean } | null; onMany?: () => void; around?: boolean; left?: RoundTable["left"] }) {
   const t = useT();
+  const lang = useApp((x) => x.lang);
   const on: Strategy = useStudyPanel((x) => x.study?.next?.strategy) ?? "near";
-  const choose = (v: string) => editStudy((x) => {
-    const next = { ...(v === "typed" ? x : setNext(x, { strategy: v as Strategy })).next };
-    delete next.not_typed;
-    const last = x.history?.at(-1), values = Object.fromEntries(Object.entries(x.search?.params ?? {}).map(([n, p]) => [n, p.text ?? ""]));
-    // chosen after values were typed: the choice holds (values typed after it win again). Known here too when the table
-    // has not said yet that they changed
-    if (v !== "typed" && last && (typed || (last.typed && Object.keys(values).some((n) => n in last.typed! && last.typed![n] !== values[n])))) next.not_typed = { round: last.round, values };
-    return { ...x, next };
-  });
+  const star = useStudyPanel((x) => isAround(x.study)) && !!around;
+  // around one combination that is not the best (*Look closer around ✓*): said so, and ★ is a choice beside it
+  const whose = useStudyPanel((x) => isAround(x.study) && x.study!.next!.around!.of !== "best");
+  const choose = (v: string) => editStudy((s) => chooseWay(s, v as Way, !!typed));
   return (
-    <select className="lp-strategy" value={typed?.on ? "typed" : on} aria-label={t("lpChosenBy")} title={typed?.on ? undefined : t(`lpByHint_${on}`)} onChange={(e) => { if (e.target.value === "many") onMany?.(); else choose(e.target.value); }}>
+    <select className="lp-strategy" value={typed?.on ? "typed" : star ? "around" : on} aria-label={t("lpChosenBy")} title={typed?.on ? undefined : t(`lpByHint_${on}`)} onChange={(e) => { if (e.target.value === "many") onMany?.(); else choose(e.target.value); }}>
       {typed && <option value="typed">{t("rxTyped")}</option>}
-      {CHOICES.map((c) => <option key={c} value={c}>{t(`lpBy_${c}`)}</option>)}
+      {CHOICES.filter((c) => c !== "left" || on === "left" || !!left?.sets).map((c) => <option key={c} value={c}>{c === "left" && left?.sets ? !left.all ? t("rvLeftSome", { n: fmtInt(left.sets, lang), of: fmtInt(left.rest.sets, lang) }) : t("rvByLeft", { sets: fmtInt(left.rest.sets, lang), runs: fmtInt(left.rest.runs, lang) }) : t(`lpBy_${c}`)}</option>)}
+      {around && (whose ? <><option value="around">{t("rvByAroundThis")}</option><option value="star">{t("rvByAround")}</option></> : <option value="around">{t("rvByAround")}</option>)}
       {onMany && on === "pool" && !typed?.on && <option value="many">{t("rvHowMany")}</option>}
     </select>
   );
@@ -72,7 +71,7 @@ export default function NextChoice({ all }: { all?: boolean }) {
     <label className="su-row">{t(label)}
       <Field num value={gen[k] != null ? String(gen[k]) : ""} label={t(label)} className={`lp-gen-${k}`} ph={ph}
         onDone={(v) => { const x = num(v); editStudy((s) => setNext(s, { genetic: { [k]: x === null ? null : fix(x) } })); }} /></label>);
-  if (!all && (on === "near" || on === "pool")) return null;
+  if (!all && (on === "near" || on === "pool" || on === "left")) return null;
   return (
     <div className="lp-choice" data-strategy={on}>
       <p className="card-meta lp-choice-hint">{t(`lpByHint_${on}`)}</p>

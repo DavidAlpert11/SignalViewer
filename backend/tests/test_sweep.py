@@ -143,12 +143,12 @@ def test_kept_values_and_new_columns():
     assert a["counts"]["holding"] == 4                      # out in a = 10p + k >= 20: p = 2, 3
 
 
-def test_a_missing_run_or_empty_output_cannot_hold():
+def test_a_missing_run_is_judged_where_it_was_measured_and_an_empty_output_cannot_hold():
     df = _grid()
     df = df.drop(index=0)                                   # set (p=1, k=0.1) misses scenario a
     df.loc[5, "risk"] = np.nan                              # and another run gave no result
     p, a = _ans(df, conditions=[{"column": "risk", "op": "<=", "value": 100}])
-    assert a["counts"]["holding"] == 4 and a["counts"]["complete"] == 5
+    assert a["counts"]["holding"] == 5 and a["counts"]["complete"] == 5       # (C4: a ready table; a study with rounds is strict)
     # SC: the set's detail says which combinations it misses; the re-run of only what is missing writes just those
     q = {"roles": ROLES, "conditions": [{"column": "risk", "op": "<=", "value": 100}]}
     s0 = int(np.where(a["data"]["#complete"] == 0)[0][0])
@@ -254,11 +254,10 @@ def test_pareto_score_and_map():
     assert len(m["xs"]) == 3 and len(m["ys"]) == 2 and m["share"][0][0] == 1.0
 
 
-def test_stability_and_suggestions():
+def test_suggestions():
     q = {"roles": ROLES, "conditions": [{"column": "risk", "op": "<=", "value": 2.5}], "goal": {"column": "out"}}
     p = sweep.prepare(_grid(), q)
     d = sweep.answer(p, q)["data"]
-    assert np.nanmax(d["#tolerance"]) >= 0 and np.isfinite(d["#neighbours"]).all()
     s = next_sets.suggest(p, d["#holds"], d["#goal"], True, d["#partial"], ["edge", "best", "gaps"], budget=7)
     got = s["suggestions"]
     assert 0 < len(got) <= 7
@@ -836,7 +835,8 @@ def test_folder_kind_tells_runs_from_recordings(tmp_path):
     recs.mkdir()
     for i in range(2):
         (recs / f"flight_{i}.csv").write_bytes(("t,alt\n" + "".join(f"{k * 0.1},{k}\n" for k in range(200))).encode())
-    assert sweep.folder_kind(str(recs)) == {"kind": "recordings", "tables": 2, "recordings": 2}
+    k = sweep.folder_kind(str(recs))
+    assert (k["kind"], k["tables"], k["recordings"]) == ("recordings", 2, 2)
     (recs / "a.bin").write_bytes(b"\0")
     assert sweep.folder_kind(str(recs))["kind"] == "recordings"
     (runs / "flight.ulg").write_bytes(b"\0")
@@ -847,7 +847,9 @@ def test_folder_kind_tells_runs_from_recordings(tmp_path):
     for i in range(2):
         (tables / f"drone_{i}.csv").write_bytes(("Kp,wind,overshoot\n" + "".join(f"{k // 6},{k % 6},{k * 0.5}\n" for k in range(120))).encode())
     (tables / "numbered.csv").write_bytes(("run_id,Kp,overshoot\n" + "".join(f"{k + 1},{k},{k * 0.5}\n" for k in range(120))).encode())
-    assert sweep.folder_kind(str(tables)) == {"kind": "runs", "tables": 3, "recordings": 0}
+    k = sweep.folder_kind(str(tables))
+    assert (k["kind"], k["tables"], k["recordings"], k["each"]) == ("runs", 3, 0, "table")
+    assert [os.path.basename(f) for f in k["files"]] == ["drone_0.csv", "drone_1.csv", "numbered.csv"]
     (tables / "flight.csv").write_bytes(("Time,alt\n" + "".join(f"{k * 0.1},{k}\n" for k in range(200))).encode())
     assert sweep.folder_kind(str(tables))["kind"] == "ask"                 # a time series beside them: asked
     examples = os.path.join(os.path.dirname(__file__), "..", "..", "examples")
@@ -863,6 +865,24 @@ def test_folder_kind_tells_runs_from_recordings(tmp_path):
     assert r.status_code == 200 and r.json()["kind"] == "recordings"
     assert TestClient(app).get("/api/sweep/folder-kind", params={"path": str(tmp_path / "nope")}).status_code == 404
     assert TestClient(app).get("/api/sweep/folder-kind", params={"path": str(runs / "statistics_1.csv")}).json()["kind"] == "file"
+
+
+def test_a_folder_of_tables_is_the_tables_and_a_file_per_run_is_one(tmp_path):
+    """People test 10: *Use this folder* put three designs' tables into one with no way to tell them apart."""
+    def made(name, files):
+        d = tmp_path / name
+        d.mkdir()
+        for n, text in files.items():
+            (d / n).write_bytes(text.encode())
+        return sweep.folder_kind(str(d))
+    design = "Kp,wind,fuel\n" + "".join(f"{k},{w},{k + w}\n" for k in range(1, 9) for w in (0, 5))
+    assert made("designs", {f"design_{x}.csv": design for x in "ABC"})["each"] == "table"
+    assert made("runs", {f"r_{i}.csv": f"Kp,wind,fuel\n{i},0,3\n" for i in range(5)})["each"] == "run"
+    winds = {f"r_{i}.csv": "Kp,payload,fuel\n" + "".join(f"{i},{p},{p * i}\n" for p in range(0, 60, 10)) for i in range(4)}
+    assert made("a run per file, a row per payload", winds)["each"] == "run"           # its Kp is one value in each file
+    in_order = "Kp,wind,fuel\n" + "".join(f"{k / 10},{k % 3},{k}\n" for k in range(60))
+    assert made("in the order of Kp", {f"d_{x}.csv": in_order for x in "AB"})["each"] == "table"
+    assert made("one", {"a.csv": design})["each"] == "run"
 
 
 def test_roles_from_a_header_line_alone():

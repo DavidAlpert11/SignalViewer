@@ -301,7 +301,7 @@ describe("Update now", () => {
   test("unsaved work: the prompt first - Cancel cancels the update", async () => {
     useApp.setState({ wsRev: 2, savedRev: 1 });
     const p = U.applyUpdate(offer());
-    expect(closeAsk.open).toBe(true);
+    await until(() => closeAsk.open);                            // after the question whether a round runs (none does)
     closeCancelled();
     await p;
     expect(m.updatesApply).not.toHaveBeenCalled();
@@ -311,7 +311,7 @@ describe("Update now", () => {
     useApp.setState({ wsRev: 2, savedRev: 1 });
     m.updatesApply.mockResolvedValue({ ok: true, closing: "server", dryRun: false });
     const p = U.applyUpdate(offer());
-    expect(closeAsk.open).toBe(true);
+    await until(() => closeAsk.open);                            // after the question whether a round runs (none does)
     closeAnswered();
     await p;
     expect(closeAsk.open).toBe(false);

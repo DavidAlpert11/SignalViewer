@@ -188,6 +188,8 @@ export default function Welcome() {
   const shown = galleryIds(filter, have).map((id) => examples.find((ex) => ex.id === id)).filter((ex): ex is Example => !!ex);
   // FD-1: Continue only when Sweeps has a study to continue (its autosave) - never on a first start
   const [sweepsLeft, setSweepsLeft] = useState(false);
+  const [goOn, setGoOn] = useState("");
+  useEffect(() => { let off = false; void import("../sweeps/state").then((m) => m.lastStudyName()).then((n) => { if (!off) setGoOn(n); }).catch(() => {}); return () => { off = true; }; }, []);
   useEffect(() => {
     let off = false;
     void import("../sweeps/api").then((m) => m.sweepApi.autosave()).then((r) => {
@@ -263,6 +265,13 @@ export default function Welcome() {
             </div>
           </div>
           <aside className="welcome-side">
+            {/* people test 17: the app opened with no word of the study one was in */}
+            {goOn && (
+              <div className="last-work go-on">
+                <button className="btn primary sw-go-on" onClick={() => { void startSweeps("continue", t); }}><Icon.Open /> {t("ssGoOnWith", { name: `\u2068${goOn}\u2069` })}</button>
+                <span className="hint">{t("areaSweeps")}</span>
+              </div>
+            )}
             {/* 1.40: the app starts empty - the last work is one click away */}
             {lastWork && (
               <div className="last-work">

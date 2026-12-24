@@ -3,6 +3,7 @@
    files dropped on the window, the named conditions and the flight-log data. Each hook is mounted once,
    by App. */
 import { useEffect, useRef, useState } from "react";
+import { keepArea } from "../areas";
 import { pageOnScreen } from "../components/rail";
 import { api } from "../api";
 import { evaluateAll } from "../conditions";
@@ -53,6 +54,12 @@ export function useConditions() {
   const condRuns = useApp((s) => s.runs.map((r) => r.id).join("|"));
   const condData = useApp((s) => s.dataVersion);
   useEffect(() => { void evaluateAll(); }, [condKey, condRuns, condData]);
+}
+
+/** where one was: a reload of the window comes back to its area (Sweeps opens its study and step by itself) */
+export function useAreaKept() {
+  const area = useApp((s) => s.area);
+  useEffect(() => keepArea(area), [area]);
 }
 
 /** tell the local server a tab is open (in browser mode it stops when none is) */

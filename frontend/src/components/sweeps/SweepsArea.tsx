@@ -8,10 +8,13 @@
      NextStep                   Run: the proposal (NextRunsView) and running it (RunPanel)
      DataStep                   Data: the one parallel plot and the table of its lines (PlotToolbar, ParallelPlot, AxisMenu,
                                 SetsTable, RawStep); at the side the tables (Navigator), the groups, what is shown now
-     ResultsStep                Results: the best (BestSet), the ranking, the charts (Desk), Decide (AcrossView), Together
-                                (StudyPanel, a study file of several systems); at the side ResultsSide
+     AnswerFrame                the top of a step: what was asked, the answer, its reason, the buttons, *More*
+     ResultsStep                Results: the answer (sweeps/conclusion.ts), the one picture (OnePicture) with the lines that
+                                switch it (AskLines), the good places (PlacesList), the choice (ChooseOne), the recordings
+                                (Recorded); from *More* the charts (Desk), Decide (AcrossView), Together (StudyPanel) and
+                                what ResultsPanels has
+     Checked                    what was checked, one line; opened: the values, the limits, the strip of what is computed
      SetDetail                  one set on the right: why it fails, its runs, its recordings
-     Places                     what other packages fill: the strip, the plot's Show, Export the best, the page to send
    State: sweeps/state.ts. Styles: ./sweeps.css (its own file, to restyle the area alone). */
 import { Words } from "../../i18n";
 import { RECORDING_WORDS } from "../../sweeps/i18n";
@@ -32,7 +35,6 @@ import Toasts from "../Toasts";
 import { normCenter, normStep } from "../../sweeps/model";
 import { stepsNow } from "../../sweeps/goFlow";
 import FlowNav, { flowTitle, goFlow, useFlowStep } from "./FlowNav";
-import { useLeftHidden } from "../../sweeps/narrow";
 import { Icon } from "../../icons";
 import { lastRun, useCanRedo, useCanUndo, useSweeps, useStudy, type Study } from "../../sweeps/state";
 import { notify, notifyError } from "../../sweeps/notify";
@@ -51,8 +53,7 @@ import { useStudySide } from "../../sweeps/studySide";
 import NextStep from "./NextStep";
 import { RolesCenter } from "./RolesStep";
 import { templateSummary } from "../../sweeps/templates";
-import ResultsSide from "./ResultsSide";
-import { StepFoot } from "./StepNav";
+import { useScreen } from "../../sweeps/screen";
 import { TogetherTabs } from "./CenterTabs";
 import SetDetail from "./SetDetail";
 import StudyPanel from "./StudyPanel";
@@ -72,7 +73,6 @@ import "./sweeps.css";
 
 /** the middle (plot, tables) never narrower than this when a panel is dragged wider */
 const MIN_MIDDLE = 380;
-const LEFT_MIN = 220, LEFT_MAX = 320;
 
 /* The area's keys and its commands in Ctrl+K (areaCommands.ts): registered when this code loads. */
 const tNow: TFn = (k, v) => translate(useApp.getState().lang, k, v);
@@ -176,17 +176,19 @@ function StudyFlow() {
   const [navW, setNavW] = usePanelWidth("swNav", 260);
   const box = useRef<HTMLDivElement>(null);
   const ofStudy = useStudySide();
+  const groups = useScreen(study?.tableId ?? "").groups;
   const empty = <p className="empty-note sw-flow-empty">{t("flNeedsTableHint")}</p>;
   let body: React.ReactNode;
   if (step === "data") {
-    // the groups and what is shown now on the start side (a study of several systems: its systems too), the data in the middle
+    // the data takes the width (T): the groups and what is shown now beside it only once asked for (*More*), a study of several
+    // systems its systems
     const middle = common && demo && part === "about" ? <div className="cp-panel dm-panel dm-about"><HowItWorks /></div>
       : study && part !== "data" ? <StudyView study={study} /> : <NoRuns step="data" />;
-    const own = !!study && part !== "data" && part !== "about", side = ofStudy || (own && (!!study.answer || study.evaluating));
+    const own = !!study && part !== "data" && part !== "about", side = ofStudy || (own && groups && !!study.answer);
     // (one tree with the side or without it: what is open in the middle stays open when the groups come and go)
     body = (
       <div className="sw-ws" ref={box} style={{ gridTemplateColumns: side ? `${navW}px minmax(0, 1fr)` : "minmax(0, 1fr)" }}>
-        {side && <DataSide>{own && study.answer && <><GroupsPanel study={study} /><NowShown study={study} /></>}</DataSide>}
+        {side && <DataSide>{own && groups && study.answer && <><GroupsPanel study={study} /><NowShown study={study} /></>}</DataSide>}
         {side && <PanelResizer label={t("resizePanel")} style={{ insetInlineStart: navW - 3 }} width={navW} setWidth={setNavW} grow={+1} def={260}
           max={() => Math.min(480, (box.current?.clientWidth ?? window.innerWidth) - MIN_MIDDLE)} />}
         {middle}
@@ -313,28 +315,16 @@ function StudyView({ study }: { study: Study }) {
     const h = window.setInterval(() => useSweeps.getState().checkChanged(), 3000);
     return () => window.clearInterval(h);
   }, [study.tableId, study.path]);
-  // Columns has none (T2: its rarer parts are under *More*); the Data step's side is the navigator (StudyFlow): the tables, the groups, what is shown now
-  const side = step === "results" ? <ResultsSide study={study} /> : null;
   const noParams = !activeParams(study).length;
-  // the side panels: widths dragged (and remembered) as in Recordings, the steps' panel can be hidden
-  // the steps' panel: about 220 to 320 px (owner, 2026-11-02)
-  const [leftW0, setLeftW] = usePanelWidth("swLeft", 280);
-  const leftW = Math.max(LEFT_MIN, Math.min(LEFT_MAX, leftW0));
+  // every step has the whole width (T): only the set that is open stands beside it, its width dragged and remembered
   const [detailW, setDetailW] = usePanelWidth("swDetail", 380);
-  const leftHidden = useLeftHidden() || !side;
   const detail = step !== "roles" && study.view.pinned !== null && !!study.answer;
   const box = useRef<HTMLDivElement>(null);
-  const room = (other: number) => () => (box.current?.clientWidth ?? window.innerWidth) - other - MIN_MIDDLE;
-  const cols = [leftHidden ? "" : `${leftW}px`, "minmax(0, 1fr)", detail ? `${detailW}px` : ""].filter(Boolean).join(" ");
+  const cols = "minmax(0, 1fr)", over = { "--sw-detail-w": `${detailW}px` } as React.CSSProperties;      // (the open combination lies over the side: nothing moves)
   return (
-      <div className="sw-study" ref={box} style={{ gridTemplateColumns: cols }}>
-        {!leftHidden && <aside className="side sw-left" aria-label={t("swSteps")}><div className="sw-left-body">{side}</div>
-          {/* R48-A2: the step's buttons below the panel, not over it - the panel scrolls wholly above them */}
-          <StepFoot study={study} /></aside>}
-        {!leftHidden && <PanelResizer label={t("resizePanel")} style={{ insetInlineStart: leftW - 3 }} width={leftW} setWidth={setLeftW}
-          grow={+1} def={280} max={() => Math.min(LEFT_MAX, room(detail ? detailW : 0)())} />}
+      <div className="sw-study" ref={box} style={{ gridTemplateColumns: cols, ...over }}>
         {detail && <PanelResizer label={t("resizePanel")} style={{ insetInlineEnd: detailW - 3 }} width={detailW} setWidth={setDetailW}
-          grow={-1} def={380} max={room(leftHidden ? 0 : leftW)} />}
+          grow={-1} def={380} max={() => (box.current?.clientWidth ?? window.innerWidth) - MIN_MIDDLE} />}
         <main className={`sw-center${step === "roles" ? " ec-page" : ""}`}>
           {study.changed && (
             <div className="sw-banner" role="status">{t("swFileChanged")}

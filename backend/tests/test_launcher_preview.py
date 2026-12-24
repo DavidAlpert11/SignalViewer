@@ -69,7 +69,7 @@ def test_without_it_the_runs_start_in_the_rounds_folder_as_before(tmp_path):
 def test_the_programs_folder_needs_a_full_path_that_exists(tmp_path):
     s = studies.load(_study(tmp_path, ["bin/Program.exe", *PAIRS], workdir={"in_program": True}))
     loop.start_round(s)
-    with pytest.raises(L.LauncherError, match="full path"):
+    with pytest.raises(L.LauncherError, match="Say in which folder the program is"):
         L.submit(s, wait=True)
     assert all(p.state == "pending" for p in s.history[0].proposals)
 
@@ -169,7 +169,7 @@ def test_one_run_is_tried_apart_from_the_study(tmp_path):
     d = r.json()
     assert (d["exit_code"], d["matched"], d["rows"], d["missing_outputs"]) == (0, 1, 1, [])
     assert "miss_m" in d["columns"] and d["files"] == ["results/statistics_8.csv"]
-    assert open(path).read() == before and sorted(os.listdir(tmp_path / "next")) == ["try_run"] and not (tmp_path / "new").exists()
+    assert open(path).read() == before and sorted(os.listdir(tmp_path / "next")) == ["try.json", "try_run"] and not (tmp_path / "new").exists()
 
 
 def test_a_tried_run_that_fails_says_what_the_program_printed(tmp_path):

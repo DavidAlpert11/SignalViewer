@@ -13,6 +13,6 @@ export async function fixCheck(c: Check, choice?: string): Promise<void> {
   if (await takeFix(c, choice)) return;
   if (c.fix?.code === "paste_command") useSweeps.setState({ pasteOpen: true });
   if (c.fix?.code !== "choose_folder") return;
-  const folder = await pickPath({ mode: "folder", title: translate(useApp.getState().lang, "rxFolderPick") });
+  const folder = await pickPath({ mode: "folder", title: translate(useApp.getState().lang, "rxFolderPick"), ...(c.args?.program ? { lookFor: String(c.args.program).split(/[\\/]/).pop() } : {}) });
   if (folder) { forgetChecks(); forgetCommands(); editStudy((x) => setRunOptions(x, { folder })); }
 }

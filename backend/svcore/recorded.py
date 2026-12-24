@@ -180,6 +180,7 @@ def plan(s: studies.Study, sets: Sequence[Dict[str, Any]] = (), scenarios: Scena
         if not len(hit):
             raise RecordError("no_recording", id=str(x.get("run_id") or x.get("run_index")))
         out.append(of_row(int(hit[0])))
+    assumed = {c: v for c, v in studies.by_column(s, "assumed").items() if c in held}
     worse = _badness(td) if td is not None and len(sets) else np.zeros(0)
     for given in sets:
         want = {c: v for c, v in given.items() if c in inputs}
@@ -187,6 +188,9 @@ def plan(s: studies.Study, sets: Sequence[Dict[str, Any]] = (), scenarios: Scena
         if lack:
             raise RecordError("no_columns", values=", ".join(f"{k} {v}" for k, v in given.items()) or "-", columns=", ".join(lack))
         at = np.flatnonzero(_where(td.df, want)) if td is not None else np.zeros(0, dtype=int)
+        if td is not None and assumed and scenarios in ("worst", "all"):      # judged with the assumption as it is (T3.1): so recorded
+            now = at[_where(td.df.iloc[at], assumed)]
+            at = now if len(now) else at
         named = None if isinstance(scenarios, str) else [dict(x) for x in scenarios]
         if named is None and len(at):
             by: Dict[Tuple[Any, ...], int] = {}
@@ -239,6 +243,7 @@ class Job:
     thread: Optional[threading.Thread] = None
     error: str = ""
     ended: bool = False
+    begun: threading.Event = field(default_factory=threading.Event)
 
 
 _JOBS: Dict[str, Job] = {}
@@ -301,6 +306,9 @@ def start(s: studies.Study, runs: List[Run], many: bool = False) -> Dict[str, An
     job = _job(s, runs, many)
     job.thread = threading.Thread(target=_go, args=(s, runs, job), daemon=True, name="sweep-record")
     job.thread.start()
+    job.begun.wait(20)                               # it holds the study, or was refused: a round asked right after hears of it
+    if job.ended and job.error and all(r["state"] == "waiting" for r in job.runs):
+        raise L.LauncherError(job.error)
     return status(s) or {}
 
 
@@ -343,6 +351,7 @@ def _go(s: studies.Study, runs: List[Run], job: Job, on_done: Optional[Callable[
     from svcore import loop
     try:
         with loop.runner(s):
+            job.begun.set()
             ended = threading.Event()
 
             def hear() -> None:                      # a stop asked by another program (study-stop), or by the loop's own button
@@ -360,6 +369,7 @@ def _go(s: studies.Study, runs: List[Run], job: Job, on_done: Optional[Callable[
     finally:
         L._STOPS.pop(job.folder, None)
         job.ended = True
+        job.begun.set()
 
 
 def _copy(s: studies.Study, how: Dict[str, Any], r: Run, k: int, folder: str) -> Tuple[studies.Study, studies.Round, studies.Proposal]:

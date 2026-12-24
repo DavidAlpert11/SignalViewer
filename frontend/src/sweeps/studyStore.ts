@@ -19,6 +19,8 @@ import { PLAN_PARTS } from "./flow";
 import { useApp } from "../store";
 import { translate, type TFn } from "../i18n";
 import { registerWork, workChanged } from "../unsaved";
+import { registerPlace } from "../homePlace";
+import { studyPlace } from "./program";
 import { STUDY_EXT, fileKind } from "./studyFile";
 import type { DemoProgress, LauncherSubmitResult, LoopMore, LoopProgress, NextRunsResult, Study, StudyReq, StudyTable } from "./studyTypes";
 import { prune, type OptionNode } from "./options";
@@ -691,7 +693,7 @@ export async function lookAtFile(): Promise<void> {
 /** The study written to its file. What another program changed there since is kept; a setting changed on both sides is
  *  asked about (`ask`: its keys; "mine" / "theirs", null: not saved - then "" comes back). */
 let saving = false;
-export async function saveStudyAs(path: string, ask?: (keys: string[]) => Promise<"mine" | "theirs" | null>): Promise<string> {
+export async function saveStudyAs(path: string, ask?: (keys: string[]) => Promise<"mine" | "theirs" | null>, itself = true): Promise<string> {
   const s = get(), my = doc;
   if (!s.study) return "";
   const sent = s.study, base = path === s.path && s.saved ? (JSON.parse(s.saved) as Study) : undefined;
@@ -709,7 +711,7 @@ export async function saveStudyAs(path: string, ask?: (keys: string[]) => Promis
     // typed while it was written: still typed, and unsaved
     const step = (x: Study) => (base ? mergeStudy(sent, x, file).study : x);
     set({ path: r.path, study: mergeStudy(sent, now.study ?? sent, file).study, saved: JSON.stringify(file), past: now.past.map(step), future: now.future.map(step),
-      seenAt: now.seenAt ?? Date.now() / 1000, fromTemplate: undefined, savedAt: Date.now() });
+      seenAt: now.seenAt ?? Date.now() / 1000, fromTemplate: undefined, savedAt: Date.now(), savedItself: itself });
     if (r.study && settingsDiffer(sent, now.study ?? sent)) void evaluate();
     watch();
     return r.path;
@@ -956,6 +958,14 @@ export function closePanel(): void {
   set({ ...EMPTY });
 }
 
+// the file dialogs open beside the study, or beside the table that is worked on
+registerPlace("sweeps", () => {
+  const s = get(), st = useSweeps.getState(), of = (p: string) => p.replace(/[\\/][^\\/]*$/, "");
+  if (s.open && !s.demo) return s.path ? of(s.path) : (s.study && studyPlace(s.study).folder) || null;
+  const t = st.studies[st.active];
+  return t?.path ? of(t.path) : null;
+});
+
 // W14: what the e2e tests wait on
 (window as unknown as { __svStudy: unknown }).__svStudy = { state: () => get(), edit: editStudy };
 
@@ -972,6 +982,6 @@ const tr: TFn = (k, v) => translate(useApp.getState().lang, k, v);
 registerWork({
   dirty: () => studyNeedsFile() && isUnsaved(),
   what: () => tr("swStudyUnsaved", { name: studyFileName() || tr("wsUntitled") }),
-  save: async () => (await import("../components/sweeps/StudyPanel")).saveStudyDialog(tr),
+  save: async () => (await import("../components/sweeps/StudyPanel")).saveStudyDialog(tr, false, true),
 });
 useSweeps.subscribe((st, prev) => { if (st.common !== prev.common || st.studies.length !== prev.studies.length) workChanged(); });

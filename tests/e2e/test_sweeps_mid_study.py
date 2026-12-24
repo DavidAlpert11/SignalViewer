@@ -11,6 +11,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from columns_ui import part  # noqa: E402
 from test_features import env, pg, goto_folder, set_language  # noqa: E402,F401
+from test_sweeps_flow import _tools  # noqa: E402
 from test_sweeps_workspace import _field, _flow, _run_tab  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -137,7 +138,7 @@ def test_one_editor_after_the_rounds_with_the_table_open(pg):
     in its row -, an input out, all in the one definition; no second way to it in Data."""
     _two_rounds(pg, "ms_role")
     pg.locator("button", has_text="Open every round's runs").click()
-    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-plotbar")         # the study's table, open in Data
+    pg.wait_for_selector(".sw-flow[data-flow=data] .sw-pickbar")         # the study's table, open in Data
     _flow(pg, "columns")
     pg.wait_for_selector("[data-part=setup] .pl-cols tr[data-col='Kd'][data-role=param]")
     for sel in (".pl-new", ".pg-now[data-goal='1']", ".sw-best-line"):
@@ -191,8 +192,12 @@ def test_empty_columns_are_said_and_hidden_in_one_click(pg):
     pg.wait_for_selector(".sw-study-wrap")
     toast = pg.locator(".toast", has_text="3 empty columns were left out of the roles (notes, column 6, column 7)")
     toast.wait_for()
-    toast.locator("button", has_text="Hide them").click()
     _flow(pg, "data")
+    said = pg.locator(".sw-empty-said")                                # on the page too, after the notice is gone
+    assert "3 empty columns (notes, column 6, column 7)" in said.inner_text()
+    toast.locator("button", has_text="Hide them").click()
+    said.wait_for(state="detached")
+    _tools(pg)
     pg.locator(".sw-line-per [data-tab=runs]").click()                 # every run, every column of the table
     box = pg.locator(".sw-empty-cols")
     box.wait_for()

@@ -31,7 +31,9 @@ def _of(req: ConclusionReq) -> Tuple[Any, Dict[str, Any], Dict[str, Any], Any, A
 def sweep_conclusion(req: ConclusionReq):
     p, a, q, s, t = _of(req)
     out = concluding.conclusion(p, a, q, s, t)
-    out["next"] = concluding.look_closer(s, out) if s is not None and len(p.df) <= NEAR_ROWS else None
+    out["next"] = []
+    if s is not None and len(p.df) <= NEAR_ROWS:
+        concluding.look_closer(s, out, p.counting.twins if p.counting is not None else None)
     return _jsonable(out)
 
 

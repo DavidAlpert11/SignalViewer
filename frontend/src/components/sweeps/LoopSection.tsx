@@ -86,12 +86,14 @@ export default function LoopSection({ k, stopped, missing, unmatched }: { k: num
   const p = useStudyPanel((s) => s.loopProgress);
   const running = !!p?.running, state = p?.state ?? "";
   const failedSaid = !!p?.again && !!p.failed_round;                    // nothing came back: the failed runs' own line says why
+  // converged, in words: how many rounds since the best was found
+  const best = p?.points.map((x) => x.best) ?? [], same = best.length - 1 - best.findIndex((_, i) => best.slice(i).every((v) => v === best.at(-1)));
   // waiting for the next press says nothing the button does not
   const said = !!state && state !== "stopped" && state !== "running" && !unmatched && !failedSaid;
   return (
     <section className="lp" aria-label={t("rcRoundN", { k })} data-state={state} data-round={p?.round ?? 0} data-points={p?.points.length ?? 0}>
       {p && !running && <MidStudyNotes p={p} />}
-      {said && <span className={`lp-state ${state}`}>{t(`lpState_${state}` as never)}</span>}
+      {said && <span className={`lp-state ${state}`}>{state === "converged" ? (same > 1 ? t("rvNoBetter", { n: same }) : t("rvNoBetterPct")) : t(`lpState_${state}` as never)}</span>}
       {!running && !missing && stopped && <p className="rl lp-why" data-stopped="1">{t("rxFixFirst", { why: stopped })}</p>}
       {p?.converged && !unproven(p.warnings) && <LoopAnswer p={p} edge />}
       {/* SX8: why the loop stopped by an error, said where its buttons are (round 1 included) */}

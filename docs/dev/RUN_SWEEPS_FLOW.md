@@ -367,3 +367,13 @@ Signed by all eight with these texts (2026-12-23).
 4. Never sent is completed in the order of the results so far, first ten, then on *Complete 3 more*. **A star only when no combination still missing a scenario is better on what it did run**; until then an open circle: "best of the 10 checked on all winds". Not judged by the worst case (mean, p90 ...): that rule proves nothing, so the count is said: "10 of 60 were completed".
 5. Failed twice for the same reason: not offered in the next round; the line is the program's own reason and the combinations: "Failed twice: no licence". **The app never says the values are at fault.** *Run them again* stays in *Details*; a changed command or program: offered again.
 6. *Run until a stop condition*, where nobody is there to press (the night operator): failed runs are tried once more at the round's end, never twice. The same reason on different values (licence, disk) is said as a cause outside the values.
+
+**W. No two screens say different things (people test, round 2: `reviews/sf/people_test/round2/findings.md`, 26 rows; trust got 2-3 of 5).**
+1. ★ is always and only the best; ✓ *chosen* is a mark of its own, wherever a combination is shown. The headline after choosing is the chosen one, with ★ in a line under it when they differ.
+2. Every sentence about the decision (what changes it, why trust it, the picture) is about the chosen one, with its own numbers; the server says it or it is not said.
+3. A count has one definition on all screens: "holds" = where it was measured (C4), with "in all its scenarios" said when not.
+4. *Around ★* means around ★. An action that cannot do what its words say, says so instead of doing something else.
+5. What a column carries (file, unit, limits, values) survives every change of its role.
+6. A page for the boss is one page.
+7. (round 3) A sentence about a combination comes from the server, about that combination. A page never builds one from a count over several.
+8. (round 3) "Holds" is decided by one function; choosing, exporting, the file, the report and the CLI ask it.

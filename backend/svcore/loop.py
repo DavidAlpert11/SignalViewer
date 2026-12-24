@@ -32,7 +32,7 @@ from svcore import launcher as L
 from svcore.atomic import atomic_write, read_text
 from svcore import objective as goals
 from svcore import study as studies
-from svcore import branches, next_sets, night, round_edit, study_lock, sweeps_common, typed_values, whole
+from svcore import around, branches, next_sets, night, round_edit, study_lock, sweeps_common, typed_left, typed_values, whole
 
 PROGRESS = "loop_progress.json"
 _LOCK = threading.Lock()
@@ -503,7 +503,7 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
     out: Dict[str, Any] = {"view": "next", "kind": "none", "round": (s.history[-1].round if s.history else 0) + 1, "total": 0, "shown": 0, "offset": 0,
                            "rows": [], "columns": [], "tables": [], "error": "", "proposal": "", "editable": False, "stale": 0, "problems": [],
                            "last": 0, "problem_count": 0, "counts": {"runs": 0, "sets": 0, "changed": 0, "added": 0, "off": 0}, "cap": round_edit.EDIT_CAP,
-                           "typed": None, "new_values": {}, "set_runs": [], "complete": None, "start": not s.history or _all_left_out(s), "way": ""}
+                           "typed": None, "new_values": {}, "set_runs": [], "complete": None, "start": not s.history or _all_left_out(s), "way": "", "around": None, "left": None}
     if busy(s) or L.running(s):
         return {**out, "kind": "running", "round": s.history[-1].round if s.history else 1}
     b = round_edit.block(s)
@@ -517,7 +517,8 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
     rs = edited(s, up)
     stale = _changes_of(b) if b and rs is None else 0
     if up.kind == "exhausted":
-        return {**out, "kind": "exhausted", "round": up.round, "stale": stale, "complete": whole.offered(s)}
+        return {**out, "kind": "exhausted", "round": up.round, "stale": stale, "complete": whole.offered(s), "around": around.look(s) if s.history and around.asked(s) else None,
+                "left": typed_left.left(s) if s.history else None, "way": next_settings(s)["strategy"]}
     rs = rs if rs is not None else round_edit.rows(up.study, up.runs, None)
     n = round_edit.counts(rs)
     bad = [r for r in rs if r.problem]
@@ -530,6 +531,8 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
             "estimate": night.estimate(s, up.total + n["added"] - n["off"]),         # U4: before the press
             "set_runs": _set_runs(up, rs, {id(r) for r in rs[offset:offset + limit]}),
             "complete": whole.offered(s, up) if up.kind == "new" else None,          # V3
+            "around": around.look(s) if up.kind == "new" and s.history and around.asked(s) else up.extra.get("around"),          # W4: around which
+            "left": typed_left.left(s) if up.kind == "new" and s.history else None,          # T3: beside the way it is in the list
             "way": "start" if out["start"] else str(up.extra.get("strategy") or "near")}
 
 
@@ -677,10 +680,14 @@ def _write_next(s: studies.Study, shown: Optional[str]) -> Dict[str, Any]:
     s = before_round(s, runs=False)
     up = upcoming(s)
     _as_shown(up, shown, "written")
-    if up.kind != "new":
+    one = bool(s.history) and around.asked(s) is not None          # W4: around one combination - nothing left there is said, not another round
+    if up.kind != "new" and not (one and up.kind == "exhausted"):
         return next_sets.next_runs(s, write=True)
+    if up.kind != "new":
+        return {"study": s.name, "round": up.round, "written": False, "folder": "", "files": [], "candidates": [], "runs": [],
+                "counts": {"candidates": 0, "runs": 0, "refine": 0, "boundary": 0, "gap": 0}, "pending": 0, "exhausted": True, "around": around.look(s)}
     rs = edited(s, up)
-    if rs is None and up.runs and next_settings(s)["strategy"] == "near" and not up.extra.get("branches") and not up.extra.get("completed") and up.runs[0].reason in ("refine", "boundary", "gap"):
+    if rs is None and up.runs and not one and next_settings(s)["strategy"] == "near" and not up.extra.get("branches") and not up.extra.get("completed") and up.runs[0].reason in ("refine", "boundary", "gap"):
         return next_sets.next_runs(s, write=True)    # its own notes on each set
     if rs is None:
         p = propose(s)
@@ -692,6 +699,8 @@ def _write_next(s: studies.Study, shown: Optional[str]) -> Dict[str, Any]:
     s = studies.load(s.path)
     s.next.extra.pop(round_edit.KEY, None)
     s.next.extra.pop(typed_values.DECLINED, None)
+    around.done(s)
+    typed_left.done(s)
     typed_values.keep(s)
     studies.save(s)
     r = s.history[-1]
@@ -706,7 +715,7 @@ def _write_next(s: studies.Study, shown: Optional[str]) -> Dict[str, Any]:
         seen.setdefault(tuple(map(str, v.values())), {"values": v, "reason": x["reason"], "note": ""})
     return {"study": s.name, "round": r.round, "written": True, "folder": r.folder, "files": files, "candidates": list(seen.values()), "runs": runs,
             "counts": {"candidates": len(seen), "runs": p["runs"], **{w: sum(1 for c in seen.values() if c["reason"] == w) for w in ("refine", "boundary", "gap")}},
-            "pending": 0, "exhausted": False}
+            "pending": 0, "exhausted": False, **({"around": up.extra["around"]} if "around" in up.extra else {})}
 
 
 def _add_round(s: studies.Study, k: int, rs: List[round_edit.Row], extra: Dict[str, Any]) -> Dict[str, Any]:
@@ -966,7 +975,7 @@ def _tables_empty(s: studies.Study) -> bool:
     return all(not s.table_files(t) for t in s.tables)
 
 
-STRATEGIES = ("pool", "near", "genetic", "external", "manual")
+STRATEGIES = ("pool", "left", "near", "genetic", "external", "manual")
 
 
 def next_settings(s: studies.Study) -> Dict[str, Any]:
@@ -1044,7 +1053,9 @@ def _chosen_round(s: studies.Study, strategy: Optional[str] = None, manual: Opti
     if s.history and not manual and _all_left_out(s) and s.start_plan() is not None and branches.tree(s) is None:
         names, grid, extra = start_sets(s)           # B7: every round was left out - nothing to go on from: the start again
         return round_from_sets(s, max(r.round for r in s.history) + 1, names, grid, "start", extra, save=save, cap=cap)
-    if not manual and not strategy and (typed := _typed(s)) is not None:      # D1: what was typed since the last round wins
+    if manual and isinstance(manual.get(around.KEY), dict) or not manual and not strategy and s.history and around.asked(s):
+        return _around_round(s, (manual or {}).get(around.KEY) or around.block(s), save, cap)        # W4: around one combination, and nothing else
+    if not manual and not strategy and next_settings(s)["strategy"] != "left" and (typed := _typed(s)) is not None:      # D1: what was typed since the last round wins
         k = max((r.round for r in s.history), default=0) + 1
         return round_from_sets(s, k, start_names(s), typed, "pool", {"strategy": "typed"}, save=save, cap=cap)
     how = "manual" if manual else (strategy or next_settings(s)["strategy"])
@@ -1061,17 +1072,29 @@ def _chosen_round(s: studies.Study, strategy: Optional[str] = None, manual: Opti
     if how == "near":
         r = next_sets.next_runs(s, write=save)
         if not save and r["runs"]:
-            studies.add_round(s, studies.Round(round=k, folder=r["folder"], extra={"strategy": "near"}, proposals=[studies.Proposal(
+            studies.add_round(s, studies.Round(round=k, folder=r["folder"], extra={"strategy": "near", "around": r["around"]}, proposals=[studies.Proposal(
                 run_id=x["run_id"], table=x["table"], values=x["values"], reason=x["reason"], state="pending") for x in r["runs"]]))
         if r["written"]:
             s2 = studies.load(s.path)
-            s2.history[-1].extra["strategy"] = "near"
+            s2.history[-1].extra.update(strategy="near", around=r["around"])
             studies.save(s2)
         return {"round": r["round"], "candidates": r["counts"]["candidates"], "runs": r["counts"]["runs"], "exhausted": r["exhausted"], "files": r["files"]}
     names, sets, extra = _engine(s, how, manual, k)
     if not len(sets):
         return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
     return round_from_sets(s, k, names, sets, REASONS[how], extra, save=save, cap=cap)
+
+
+def _around_round(s: studies.Study, b: Dict[str, Any], save: bool, cap: Optional[int]) -> Dict[str, Any]:
+    """W4, *Look closer*: the round of svcore/around.py - nothing left there: exhausted, never a round around something else."""
+    k = max((r.round for r in s.history), default=0) + 1
+    got = around.look(s, b.get("of"), b.get("not"))
+    if got["error"]:
+        return {"round": k, "candidates": 0, "runs": 0, "exhausted": True, "around": got}
+    names = start_names(s)
+    r = round_from_sets(s, k, names, around.sets_of(got, names), REASONS["near"], {"strategy": "near", "around": {w: got[w] for w in ("mode", "values", "best")}},
+                        save=save, cap=cap)
+    return {**r, "around": got}
 
 
 def _typed(s: studies.Study) -> Any:
@@ -1083,7 +1106,7 @@ def _typed(s: studies.Study) -> Any:
         return None
 
 
-REASONS = {"pool": "pool", "manual": "manual", "external": "external", "genetic": "genetic", "near": "refine"}
+REASONS = {"pool": "pool", "left": "pool", "manual": "manual", "external": "external", "genetic": "genetic", "near": "refine"}
 
 
 def _engine(s: studies.Study, how: str, manual: Optional[Dict[str, Any]], k: int) -> Any:
@@ -1103,6 +1126,8 @@ def _engine(s: studies.Study, how: str, manual: Optional[Dict[str, Any]], k: int
             return names, rows, {"strategy": "near"}
         if how == "external":
             sets, extra = external_sets(s, k, names)
+        elif how == "left":                              # T3: every typed combination not sent yet
+            sets, extra = typed_left.sets(s, names)
         elif how == "genetic":
             from svcore import genetic
             sets, extra = genetic.next_sets(s, k, names)
@@ -1528,6 +1553,8 @@ def _send(s: studies.Study, p: Dict[str, Any], on_poll: Any, measure_fn: Optiona
     mine = s.next.extra.pop(round_edit.KEY, None) is not None    # the changes were this round's only
     mine |= s.next.extra.pop(typed_values.DECLINED, None) is not None
     mine |= isinstance(s.next.extra.get(whole.KEY), dict) and s.next.extra.pop(whole.KEY) is not None
+    mine |= around.done(s)
+    mine |= typed_left.done(s)
     if typed_values.keep(s) or mine:
         studies.save(s)
     L.submit(s, clean=clean, rerun=rerun)

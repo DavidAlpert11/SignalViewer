@@ -34,7 +34,7 @@ function whole(p: Path): ((v: unknown) => unknown) | null {
   const at = p.join("\u0000");
   if (p.length === 3 && p[0] === "tables" && p[2] === "objective") return goal;
   if (at === "next\u0000stop") return stop;
-  if (["options", "table_doubles", "workspace", "next\u0000edited_runs", "start\u0000pick", "next\u0000pick"].includes(at) || (p.length === 3 && p[0] === "search" && p[1] === "params")) return (v) => v;
+  if (["options", "table_doubles", "workspace", "next\u0000edited_runs", "start\u0000pick", "next\u0000pick", "next\u0000around"].includes(at) || (p.length === 3 && p[0] === "search" && p[1] === "params")) return (v) => v;
   return null;
 }
 
@@ -128,8 +128,8 @@ export function baseFor(theirs: Study, base: Study, conflicts: Path[]): Study {
 
 /** What the user set in a study: without its rounds, the engine's own marks and the page's view of it. */
 function userPart(s: Study): unknown {
-  const { history: _h, workspace: _w, ...rest } = s;
-  void _h; void _w;
+  const { history: _h, workspace: _w, recordings: _r, ...rest } = s;          // (its recordings are its runs' too)
+  void _h; void _w; void _r;
   return { ...rest, tables: s.tables.map((t) => ({ ...t, objective: goal(t.objective) })), next: { ...(s.next ?? {}), stop: stop(s.next?.stop), edited_runs: null } };
 }
 export const settingsDiffer = (a: Study, b: Study): boolean => !same(userPart(a), userPart(b));

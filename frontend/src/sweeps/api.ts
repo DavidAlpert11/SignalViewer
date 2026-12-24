@@ -91,7 +91,7 @@ export interface SweepOpened {
 import type { WireCol } from "./decode";
 import type { Doubles, Show, StripWarning } from "./stripApi";
 import type { RunSelection, WireFilter } from "./selection";
-import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, Chosen, Conclusion, ConclusionAssumption, ConclusionPreferred, LeftOut, Missed } from "./model";
+import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, Chosen, Conclusion, ConclusionAssumption, ConclusionPreferred, Concluded, Beside, Stands, LeftOut, Missed } from "./model";
 import type { OptionNode, OptionTreeAnswer } from "./options";
 
 /** The study a table belongs to and its choices of what is counted (backend svcore/counted.of_table). */
@@ -130,7 +130,7 @@ export type WhatIf = ({ kind: "assumption" } & ConclusionAssumption) | ({ kind: 
 interface Dist { lo: number; hi: number; counts: number[]; of: "runs" | "sets"; n: number }
 interface WireAnswer {
   /** of the sets not complete: missing - a scenario was never sent; failed - all were, and a run gave no result */
-  counts: { sets: number; holding: number; complete: number; combos: number; rows: number; missing?: number; failed?: number };
+  counts: { sets: number; holding: number; held?: number; complete: number; combos: number; rows: number; missing?: number; failed?: number; star?: number | null; where?: boolean };
   conditions: { label: string; column: string; met: number; dropHolds?: number; firstAt?: number | null }[];
   sets: WireCol[];
   dist?: Record<string, Dist>;
@@ -143,12 +143,17 @@ interface WireAnswer {
   warnings?: StripWarning[];
 }
 export interface SetDetail {
+  /** how it stands: what was found one step from it - the conclusion's own count (T3.2) */
+  stands?: Stands | null; beside?: Beside; stands_said?: Concluded | null;
   params: Record<string, string | number | null>;
   columns: string[]; holds: string[];
   runs: (string | number | null)[][];
   why: { condition: number; column: string; broken: number; of: number; worst: number | null; noResult?: boolean;
     where: Record<string, string | number | null> | null }[];
   missingCombos: number;
+  measured?: import("./model").MeasuredAt | null; limits?: import("./model").LimitLeft[];
+  /** what it gives at each value of each working assumption (T7) */
+  assumptions?: { column: string; assumed: string | number | null; values: (string | number)[]; cells: { run: boolean; goal: number | null; holds: boolean | null }[]; said: Concluded | null }[];
   /** SC: the combinations it did not run (the first 50) */
   missingList?: Record<string, string | number | null>[];
   /** ... and those it was sent in with no result */
@@ -170,7 +175,7 @@ export interface SweepTemplate {
   question: unknown;
   view: unknown;
 }
-export interface VariantResult { holding?: number; sets?: number; error?: string; robust?: number | null; tolerance?: number | null;
+export interface VariantResult { holding?: number; sets?: number; error?: string; stands_said?: Concluded | null;
   best?: { value: number; params: Record<string, string | number | null>; score?: number | null } | null; conditions?: { label: string; met: number }[] }
 export interface PairMap { x: string; y: string; xs: (number | string)[]; ys: (number | string)[]; share: (number | null)[][]; best: (number | null)[][]; count: number[][] }
 export type SuggestKind = "edge" | "best" | "disagree" | "gaps" | "missing" | "robust";
@@ -279,7 +284,9 @@ export const sweepApi = {
     call<{ path: string; rows: number }>("/api/sweep/export-table", { id, path, format, ...body }),
   example: () => call<{ path: string; refine: string }>("/api/sweep/example"),
   /** EV0a: a file, a folder with a file per run, a folder of recordings, both (ask) or nothing usable */
-  folderKind: (path: string) => call<{ folder: string; kind: "file" | "runs" | "recordings" | "ask" | "none"; tables: number; recordings: number }>(
+  folderKind: (path: string) => call<{ folder: string; kind: "file" | "runs" | "recordings" | "ask" | "none"; tables: number; recordings: number;
+    /** the table files: each a table of its own, or one run's rows (then the folder is one table); files: when they are few enough to be tables */
+    each?: "table" | "run"; files?: string[] }>(
     `/api/sweep/folder-kind?path=${encodeURIComponent(path)}`),
   variants: (id: string, question: WireQuestion, variants: { goal: unknown; conditions: unknown; combine: string; objectives: unknown }[]) =>
     call<{ variants: VariantResult[] }>("/api/sweep/variants", { id, question, variants }),

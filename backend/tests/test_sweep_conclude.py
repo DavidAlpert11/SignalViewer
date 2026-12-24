@@ -84,13 +84,11 @@ def test_an_answer_with_its_limits_and_what_was_missed():
     p, a, q = ask(df, ["gain", "delay"], [{**lim, "value": 80}])
     c = conclusion.conclusion(p, a, q)
     assert [x["code"] for x in c["facts"]] == ["combinations", "all_hold"] and c["places"][0]["beside"]["run"] == 4
-    assert c["split"] is None and np.isnan(a["data"]["#tolerance"]).all() and np.isnan(a["data"]["#neighbours"]).all()
+    assert c["split"] is None
     p, a, q = ask(df, ["gain", "delay"], [{**lim, "value": 43}])
-    assert conclusion.conclusion(p, a, q)["split"]["args"]["value"] == 60 and np.isfinite(a["data"]["#tolerance"]).any()
+    assert conclusion.conclusion(p, a, q)["split"]["args"]["value"] == 60
     p, a, q = ask(df, ["gain", "delay"], [{**lim, "value": 1}])
     assert conclusion.conclusion(p, a, q)["silent"] == "none_hold"
-    p, a, q = ask(df, ["gain", "delay"])                      # no limit: the corner looked the safest
-    assert np.isnan(a["data"]["#tolerance"]).all()
     # a set that missed a scenario: nothing is said
     d, g = check.edge()
     two = pd.concat([d.assign(miss=g, wind=w) for w in (0, 5)], ignore_index=True)
@@ -124,7 +122,7 @@ def test_a_study_says_the_same_on_the_page_the_command_line_and_its_ranking(tmp_
     path, kept = _study(tmp_path, *check.edge())
     r = conclusion_of_study(studies.load(path))
     assert [x["code"] for x in r["said"]] == ["edge_high"]
-    assert r["facts"][0] == {"code": "tried", "args": {"n": 63, "of": 80}, "text": "63 of 80 possible combinations were tried."}
+    assert r["facts"][0] == {"code": "tried", "args": {"n": 63, "of": 80}, "text": "63 of 80 combinations tried."}
     b = r["places"][0]
     assert (b["beside"]["run"], b["beside"]["all"], b["unrun"]) == (3, 4, [{"gain": 100, "delay": 4}])      # gain 100 is to be run, and was not
     c = TestClient(app)
@@ -132,7 +130,7 @@ def test_a_study_says_the_same_on_the_page_the_command_line_and_its_ranking(tmp_
     q = {"roles": {"gain": "param", "delay": "param", "miss": "output", "run_id": "id", "round": "id", "state": "ignore"},
          "goal": {"column": "miss", "direction": "min"}, "study": {"path": path, "table": "T1"}}
     page = c.post("/api/sweep/conclusion", json={"id": t["id"], "question": q}).json()
-    assert page.pop("next") is None                           # (this study sends nothing)
+    assert page.pop("next") == []                           # (this study sends nothing)
     assert page == json.loads(json.dumps(r))
     out = subprocess.run([sys.executable, "-m", "signalviewer.cli", "sweep", kept, "--goal", "miss:min", "--json"],
                          cwd=os.path.join(ROOT, "backend"), capture_output=True, text=True, encoding="utf-8")

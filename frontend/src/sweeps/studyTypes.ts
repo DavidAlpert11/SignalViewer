@@ -87,7 +87,7 @@ export interface Study extends Extra {
   options?: OptionNode;
   next?: { batch?: number; mix?: { refine: number; boundary: number; gap: number }; folder?: string; columns?: string[] | null; format?: "csv" | "xlsx";
     /** EV5: how the next round is chosen, what a pool round takes, my optimizer, when the loop stops */
-    strategy?: Strategy; pick?: RoundPick | null; external?: { command?: string[]; snap?: boolean }; stop?: StopRules | null;
+    strategy?: Strategy; strategy_before?: Strategy; pick?: RoundPick | null; external?: { command?: string[]; snap?: boolean }; stop?: StopRules | null;
     /** EV6: the genetic algorithm (absent: population = batch, mutation 0.3, elite 2, seed 0) */
     genetic?: GeneticSettings;
     /** SX3: the branches of the design choices stopped (by hand, or by the rule - `why`), by label */
@@ -103,7 +103,9 @@ export interface Study extends Extra {
     /** D1: another way chosen after that round, with these values typed - `strategy` decides the next round, not they */
     not_typed?: { round: number; values: Record<string, string> };
     /** V3: the runs that complete combinations are not wanted in the round after this one */
-    complete?: { round: number; on: boolean } };
+    complete?: { round: number; on: boolean };
+    /** W4, *Look closer around ★*: what the next round goes around (one round's), and the inputs left as they are (with strategy near) */
+    around?: { of?: "best" | Values; not?: string[] } };
   launcher?: LauncherBlock; demo?: DemoBlock | null; history?: StudyRound[];
   /** C1: round 1 of a study with no runs yet - values per parameter (one count or per parameter) x each table's scenarios */
   start?: StartBlock | null;
@@ -223,7 +225,7 @@ export interface LoopMore { strategy?: Strategy;
   | { samples: true } }
 /** EV5: how the next round is chosen */
 export interface GeneticSettings { population?: number; mutation?: number; elite?: number; seed?: number }
-export type Strategy = "pool" | "near" | "genetic" | "external" | "manual";
+export type Strategy = "pool" | "left" | "near" | "genetic" | "external" | "manual";
 /** EV5: the loop stops when the first holds */
 export interface StopRules { max_rounds?: number; max_runs?: number; converge_rounds?: number; converge_pct?: number; target?: number; hours?: number;
   /** MS-1: the goal `target` was typed for (written by the loop at the next round; dropped when the number changes) */
@@ -398,6 +400,14 @@ export interface RoundRow { n: number; table: string; values: Record<string, num
   added?: boolean; off?: boolean; problem?: RowProblem; run?: RoundRun;
   /** its values no earlier round ran, and where they lie among those that ran ({}: only together are they new) */
   fresh?: Record<string, "between" | "below" | "above" | "new"> }
+/** W4: which combination(s) the round goes around (svcore/around.py). one: exactly this one, input by input - best: it is ★; new: values
+ *  not among the typed ones; on: not unticked; why: a code where there is no value; beyond: past the end of what was run; failed: neighbours that failed; error: nothing would be sent.
+ *  several: near the best few */
+export type Around = { mode: "one"; values: Values | null; best: boolean; sets?: number; runs?: number;
+  inputs?: { column: string; at: number | string | null; values: (number | string)[]; new: (number | string)[]; typed: boolean; on: boolean;
+    beyond: (number | string)[]; failed: (number | string)[]; why: string | null }[];
+  error?: { code: "no_best" | "bad_set" | "nothing" | "all_unticked"; text: string } | null }
+  | { mode: "several"; of: { values: Values; rank: number | null }[]; more: number };
 /** RN-2 POST /api/sweeps/round: a page of the round about to be sent (next) or of the last one (sent) */
 export interface RoundTable {
   /** U4: how long the round would take, before the press */
@@ -423,6 +433,11 @@ export interface RoundTable {
   set_runs?: number[][];
   /** the round is (again) the first one: no round before it counts; way: how it is chosen (a strategy, typed, start) */
   start?: boolean; way?: string;
+  /** W4: the round is around ★ */
+  around?: Around | null;
+  /** T3: *All that are left* (svcore/typed_left.py) - what it sends now, all: that is all of them, else the next spread of `rest`;
+   *  seconds null: no time is known. null: there is no count */
+  left?: { sets: number; runs: number; seconds: number | null; all: boolean; rest: { sets: number; runs: number; seconds: number | null } } | null;
   /** kind none: why, in a word the page has its own text for */
   code?: "none_counted";
 }

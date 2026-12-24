@@ -29,7 +29,7 @@ const fmtVals = (v: Record<string, number | string> | null | undefined, lang: "e
   v ? Object.entries(v).map(([k, x]) => `${k} = ${typeof x === "number" ? fmtNum(x, lang) : x}`).join(", ") : "";
 
 /** Save the study; it has no file yet (or `as`: true, another file): asked where. "run": asked by a run that needs it. */
-export async function saveStudyDialog(t: TFn, as: boolean | "run" = false): Promise<boolean> {
+export async function saveStudyDialog(t: TFn, as: boolean | "run" = false, /** *Save* was pressed: not a round that needs its file */ pressed = as === true): Promise<boolean> {
   const st = useStudyPanel.getState();
   let path = st.path;
   if (as === true || !path || st.demo) {
@@ -41,7 +41,7 @@ export async function saveStudyDialog(t: TFn, as: boolean | "run" = false): Prom
   }
   const ask = async (keys: string[]) => (await choose(t("smgTitle"), t("smgText", { what: conflictWords(t as never, useStudyPanel.getState().study!, keys).join(", ") }),
     [{ value: "mine", label: t("smgMine") }, { value: "theirs", label: t("smgTheirs") }], "mine")) as "mine" | "theirs" | null;
-  try { if (!(await saveStudyAs(path, ask))) return false; say(t("savedTo" as never, { path })); return true; }
+  try { if (!(await saveStudyAs(path, ask, !pressed && path === st.path))) return false; say(t("savedTo" as never, { path })); return true; }
   catch (e) { say((e as Error).message, "error"); return false; }
 }
 

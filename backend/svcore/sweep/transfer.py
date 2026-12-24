@@ -47,7 +47,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
-from svcore.sweep.evaluate import QuestionError, _condition, _py, answer, prepare
+from svcore.sweep.evaluate import QuestionError, _condition, _enough, _py, answer, is_ready, prepare
 
 SEP = " / "             # TR9: a combination's label - its columns' values in order
 MAX_COMBOS = 64          # TR9: the combinations studied (each a value: every pair of them is a cell)
@@ -204,7 +204,7 @@ class _Value:
         self.goal = d.get("#goal")
         self.rank = d["#rank"]
         self.holds = d["#holds"] == 1
-        self.complete = d["#complete"] == 1
+        self.complete = _enough(self.p, self.p.covered, self.p.n_combos)          # may be judged (a ready table: where it was measured)
         ranked = [i for i in np.argsort(self.rank, kind="stable") if np.isfinite(self.rank[i])]
         self.ranked = [int(i) for i in ranked]
         self.best = self.ranked[0] if self.ranked else None
@@ -432,6 +432,8 @@ def _whole(table: pd.DataFrame, q: Dict, progress: Optional[Any] = None) -> Dict
         progress(1, 1)
     asked = _question_for(q, []).get("conditions") or []
     return {
+        # C4: judged where each set was measured - the page says so, never "in every scenario"
+        "where": is_ready(V.p) and bool((V.p.covered < V.p.n_combos).any()),
         "kind": "whole", "column": "", "columns": [], "values": [WHOLE], "combos": [[]], "pairing": "all", "order": None,
         "params": V.params, "scenarios": list(V.p.holds), "outputs": list(V.p.outputs[:MAX_OUTPUTS]),
         "goal": {"column": goal["column"], "direction": "max" if maximize else "min"},

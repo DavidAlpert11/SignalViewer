@@ -84,7 +84,7 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    - The space (Columns and goal) and the round (Run): `signalviewer-cli study-pool STUDY --pick spread --n 20 --json`
      counts them; `signalviewer-cli study-set STUDY --space "Kd=1:1:15, 18" --space wind=0,5,10 --start-pick spread
      --start-n 20` changes them.
-   - The next round's engine: `signalviewer-cli study-set STUDY --strategy pool|near|genetic|external|manual`
+   - The next round's engine: `signalviewer-cli study-set STUDY --strategy pool|left|near|genetic|external|manual`
      (`--pick` / `--n` for pool; `--hand "Kd=5:1:9" --hand-pick spread --n 6` for manual; `--optimizer "CMD
      {{state}} {{out}}"` for external - none: the example optimizer).
    - How runs start: `--run-on pc --workers 1` (one at a time) / `--workers 4` (in parallel); `--run-on wrapper
@@ -120,6 +120,10 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      (`study-show`) x the samples. `study-rank STUDY` says each leader's 95 % interval and whether the best is
      better than the runner-up with 95 % confidence (paired on the same seeds) or cannot be told apart yet;
      `study-next STUDY --samples` makes a round of more samples for the leaders only.
+     After a round that was a spread: `study-next STUDY --left --dry-run` says how many typed combinations were never sent, `--left`
+     sends them - before looking closer: the best may be among them.
+     *Look closer around the best*: `study-next STUDY --around best --dry-run` says what it would run, input by input (values
+     beside those typed too); an input that can take only the typed values: `--not gain`. Without `--dry-run` it is the next round.
    - Run until done: `signalviewer-cli study-loop STUDY --yes --local --timeout 600` - round after round to the study's
      stop (exit 3: nothing left to propose, 4: some runs failed). Then `study-show STUDY --json` for the best.
    - The goal or the columns changed between rounds: the next round still runs. `study-show STUDY --json` says what

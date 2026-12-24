@@ -38,5 +38,5 @@ export function goFlow(to: FlowStep): void {
   asked.part = go ? go.part : null;
   if (!go) return;
   if (go.view && Object.keys(go.view).length) useSweeps.getState().setView(go.view);
-  useSweeps.setState({ part: go.part, narrowOpen: false });
+  useSweeps.setState({ part: go.part });
 }

@@ -373,6 +373,24 @@ PART_WORDS = {"en": {"case": "case", "options": "Options at a glance", "decision
                                "מקרים (שלב העמודות: הערכים של עמודה; לאורך עמודה: השמטת צירופים)."}}
 
 
+# C4, the people test: a ready table whose sets were each measured in some scenarios only is judged where they were - in these words
+WHERE: Dict[str, Dict[str, str]] = {
+    "en": {
+        "questionWhole": "Choose {params} ({n} sets) to {goal}, so that {conds} where each was measured ({scen}).",
+        "allRuns": "where it was measured", "wholeBest": "The first of the ranking", "wholeBestSub": "holds every limit where it was measured - the best {g} there; the others were measured elsewhere",
+        "wholeNone": "No parameter set holds every limit where it was measured - see What it would take.",
+        "wholeGet": "{s}: what it gets where it was measured", "mustHold": "Judged where each was measured",
+        "recommended": "",                                # (no set was measured in every scenario: no ★ over all - Results says so)
+    },
+    "he": {
+        "questionWhole": "לבחור {params} ({n} צירופים) כדי {goal}, כך ש-{conds} היכן שכל אחד נמדד ({scen}).",
+        "allRuns": "היכן שנמדד", "wholeBest": "הראשון בדירוג", "wholeBestSub": "עומד בכל מגבלה היכן שנמדד - ה-{g} הטוב ביותר שם; האחרים נמדדו במקום אחר",
+        "wholeNone": "אין צירוף שעומד בכל מגבלה היכן שנמדד - ראו מה זה דורש.",
+        "wholeGet": "{s}: מה הוא נותן היכן שנמדד", "mustHold": "נשפט היכן שכל אחד נמדד", "recommended": "",
+    },
+}
+
+
 def words_of(lang: str, opts: Optional[Dict] = None) -> Dict[str, str]:
     """The page's words in `lang` with the study's own over them (opts.texts[lang]: any key of WORDS)."""
     W = dict(WORDS["en"])
@@ -398,7 +416,7 @@ def spec(r: Dict[str, Any], lang: str = "en", title: str = "", source: str = "",
     if grid["cells"] > GRID_CELLS:          # measured (TR17): ~285 bytes a cell - 300 000 cells are an 85 MB page
         raise DecisionError(f"{grid['cells']} parameter set x case cells: too many for one page (at most {GRID_CELLS}) - "
                             "keep fewer parameter values or fewer cases (Columns step: a column's Values; Across: leave combinations out)")
-    W = words_of(lang, opts)
+    W = {**words_of(lang, opts), **(WHERE.get(lang, WHERE["en"]) if r.get("where") else {})}
     cols = r.get("columns") or [r["column"]]
     d = decide(r)
     levels: Dict[str, Any] = {}
@@ -580,7 +598,7 @@ def _live_block(r: Dict[str, Any], lang: str, opts: Optional[Dict], PW: Dict[str
 def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figures: bool = True) -> str:
     """`[[sweep across decision]]`: the recommendation, the decision needed and the options at a glance as Markdown
     (words and a table: the page, PDF and Word read the same)."""
-    W, PW = words_of(lang, opts), PART_WORDS.get(lang, PART_WORDS["en"])
+    W, PW = {**words_of(lang, opts), **(WHERE.get(lang, WHERE["en"]) if r.get("where") else {})}, PART_WORDS.get(lang, PART_WORDS["en"])
     try:
         d = decide(r)
     except DecisionError as e:

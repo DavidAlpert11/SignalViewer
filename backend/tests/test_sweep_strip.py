@@ -133,6 +133,14 @@ def test_a_ready_table_counts_once_it_matches_and_is_older_than_round_1(tmp_path
     assert "tables_not_counted" not in s.extra and "ready_tables" in s.extra
 
 
+def test_a_joined_table_says_how_many_of_its_rows_are_new(tmp_path):
+    """People test 19: "its best" of a table the rounds ran most of went up when they were joined; it is the best of its new rows."""
+    s = made(tmp_path, **ready(tmp_path, {"az": [40, 60, 70, 90], "miss": [9.0, 1.0, 5.0, 7.0]}))
+    r = post("/api/sweep/strip", id=table_of(s), question=Q)
+    c = next(c for c in r["chips"] if c.get("table"))
+    assert c["counted"] and c["runs"] == 4 and c["new"] == 2, c
+
+
 def test_every_cut_is_in_the_sentence(tmp_path):
     """L3: *Keep runs where*, runs left out by hand and values typed over cut the calculation too - and it still adds up."""
     s = made(tmp_path, [*ROWS, (2, 90, 0, 30.0, "done")])
@@ -264,27 +272,14 @@ def test_a_row_per_run_of_the_best(tmp_path):
     q = {**Q, "roles": ROLES}
     one = post("/api/sweep/best", id=tid, question=q)
     assert one["rows"] == [[1, 1, 3.0, "2 of 2"]] and one["commands"] == "none"
+    # the file of a ready table says what it was computed on, as the strip does (it said "-")
+    assert dict(one["about"])["Computed on"] == "Computed on t.csv: 4 rows read, 0 without a result."
     two = post("/api/sweep/best", id=tid, question=q, per_run=True)
     assert [c["name"] for c in two["columns"]] == ["rank", "az", "wind", "miss"] and two["rows"] == [[1, 1, 0, 1.0], [1, 1, 5, 3.0]]
 
 
 def test_half_written_choices_are_read_safely():
     assert ready_tables.off({"tables_not_counted": ["a", 3, None, ""]}) == {"a"} and ready_tables.off({"tables_not_counted": "a"}) == set()
-
-
-def test_how_sure_the_best_is(tmp_path):
-    """C2: the sets one step from the best and its margin to each limit; a table that is no grid: the closest sets."""
-    g = [(x, y) for x in (1, 2, 3) for y in (1, 2, 3)]
-    (tmp_path / "g.csv").write_text("a,b,miss\n" + "".join(f"{x},{y},{(x - 2) ** 2 + (y - 2) ** 2 + 1}\n" for x, y in g))
-    q = {"roles": {"a": "param", "b": "param", "miss": "output"}, "goal": {"column": "miss", "direction": "min"},
-         "conditions": [{"column": "miss", "op": "<", "value": 2, "mode": "all"}]}
-    r = post("/api/sweep/sure", id=opened(tmp_path / "g.csv"), question=q)
-    assert r["best"]["values"] == {"a": 2, "b": 2} and r["how"] == "steps" and r["direction"] == "min"
-    assert [(x["column"], x["goal"], x["holds"]) for x in r["beside"]] == [("a", 2, False), ("a", 2, False), ("b", 2, False), ("b", 2, False)] and r["hold"] == 0
-    assert r["limits"] == [{"label": "miss < 2", "column": "miss", "margin": 1, "pct": 50}]
-    (tmp_path / "f.csv").write_text("a,b,miss\n" + "".join(f"{x},{x * 1.7 % 3},{x}\n" for x in range(1, 12)))
-    r = post("/api/sweep/sure", id=opened(tmp_path / "f.csv"), question={**q, "conditions": []})
-    assert r["how"] == "closest" and len(r["beside"]) == 6 and r["limits"] == []
 
 
 def test_the_table_under_the_plot_has_the_rows_looked_at(tmp_path):

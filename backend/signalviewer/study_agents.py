@@ -20,7 +20,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 EXIT_OK, EXIT_ERROR = 0, 1
 JUDGES = ("worst", "mean", "median", "p90", "best")
-STRATEGIES = ("pool", "near", "genetic", "external", "manual")
+STRATEGIES = ("pool", "left", "near", "genetic", "external", "manual")
 PICKS = ("all", "first", "spread", "where")
 STOPS = {"stop_rounds": "max_rounds", "stop_runs": "max_runs", "stop_converge": "converge_rounds",
          "stop_converge_pct": "converge_pct", "stop_target": "target", "stop_hours": "hours"}
@@ -291,10 +291,8 @@ def apply(d: Dict[str, Any], a: argparse.Namespace) -> List[str]:
         said.append(f"round 1 takes {sp}")
     nx = d.setdefault("next", {})
     if a.strategy:
-        if a.strategy == "near":
-            nx.pop("strategy", None)
-        else:
-            nx["strategy"] = a.strategy
+        from svcore import typed_left
+        typed_left.choose(nx, a.strategy)
         said.append(f"the next round chosen by {a.strategy}")
     np_ = _pick(a.pick, a.n, a.where)
     if np_ is not None:

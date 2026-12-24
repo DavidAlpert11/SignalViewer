@@ -4,13 +4,13 @@
 import { useState } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
-import { canTick, changeTable, count, countThese } from "../../sweeps/strip";
+import { canTick, changeTable, count, countThese, goOnWithout } from "../../sweeps/strip";
 import type { Study } from "../../sweeps/state";
 import { bestIndex } from "../../sweeps/best";
-import { chooseUnmatched, editStudy, isUnsaved, roundChoice } from "../../sweeps/studyStore";
+import { chooseUnmatched, isUnsaved } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
 import { bestNumber, iso, roundsIn, setText, stem, valueText } from "../../sweeps/stripText";
-import type { StripAnswer, StripWarning } from "../../sweeps/stripApi";
+import type { StripAnswer } from "../../sweeps/stripApi";
 import { saveStudyDialog } from "./StudyPanel";
 
 const AGAIN = 2;                      // runs that failed again, told one by one
@@ -22,7 +22,6 @@ export default function StripWarnings({ s, study, onWhy }: { s: StripAnswer; stu
   const can = canTick(study, s), n = (v?: number) => fmtInt(v ?? 0, lang);
   const again = s.warnings.filter((w) => w.code === "failed_again" && w.used);
   const act = (f: () => Promise<unknown>) => () => { setBusy(true); void f().catch(notifyError).finally(() => setBusy(false)); };
-  const goOn = (w: StripWarning) => editStudy((x) => ({ ...x, gone_on_without: [...new Set([...roundChoice(x, "gone_on_without"), ...(w.rounds ?? (typeof w.round === "number" ? [w.round] : []))])].sort((a, b) => a - b) }));
   const unmatched = (k: number, c: "by_number" | "left_out") => act(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; await chooseUnmatched(k, c); });
   const best = () => {
     const i = bestIndex(study), col = (c: string) => study.answer?.sets.find((x) => x.name === c);
@@ -36,7 +35,7 @@ export default function StripWarnings({ s, study, onWhy }: { s: StripAnswer; stu
         <p key={w.code} className="tp-warn" data-warn={w.code} role="status"><b>{t((w.sent ?? 0) - (w.back ?? 0) === 1 ? "tpMissing1" : "tpMissing", { n: n((w.sent ?? 0) - (w.back ?? 0)), sent: n(w.sent) })}</b>{" "}
           {best() && t("tpMissingBest", { best: best() })}{" "}
           <button className="btn outline sm tp-why" onClick={() => onWhy(w.rounds ?? [])}>{t("tpWhyBtn")}</button>{" "}
-          {can && <button className="btn outline sm tp-go-on" onClick={() => goOn(w)}>{t("tpGoOn")}</button>}</p>);
+          {can && <button className="btn outline sm tp-go-on" onClick={() => goOnWithout(w)}>{t("tpGoOn")}</button>}</p>);
       if (w.code === "round_not_matched") return (
         <p key={`${w.code}${w.round}`} className="tp-warn" data-warn={w.code} role="alert"><b>{t("tpNoMatch", { k: w.round!, n: n(w.sent) })}</b>{" "}
           {can && <><button className="btn outline sm tp-by-number" disabled={busy} title={t("rxByNumberTip")} onClick={unmatched(w.round!, "by_number")}>{t("rxByNumber")}</button>{" "}

@@ -31,6 +31,9 @@ export const setText = (v: Record<string, unknown>): string => ltr(Object.entrie
 /** the number a best is known by: the weighted score where there is one */
 export const bestNumber = (b: ChipBest | null | undefined): string => (!b ? "–" : ltr(valueText(b.score ?? b.goal)));
 
+/** ... of a joined table some of whose combinations the rounds ran again: the best of the rest. "" - nothing to say. */
+export const bestOfNew = (t: TFn, c: Chip): string => (c.new !== undefined && c.new < c.runs ? t("tpBestNew", { n: c.new }) : "");
+
 /** Why a chip is not in the calculation ("" - it is). */
 export function chipState(t: TFn, c: Chip): string {
   if (c.why === "compare" || c.as === "compare") return t("tpToCompare");
@@ -62,7 +65,7 @@ export function sentenceText(t: TFn, on: ComputedOn, many: boolean): string {
   const out = [t("tpOn", { what: onWhat(t, on, many) })];
   if (on.sent !== undefined) {
     if (on.rounds.length) out.push([t("tpBack", { back: (on.back ?? 0).toLocaleString(), sent: on.sent.toLocaleString() }), ...lostText(t, on)].join(", ") + ".");
-  } else out.push(t("tpRead", { n: (on.rows ?? 0).toLocaleString(), e: (on.no_result ?? 0).toLocaleString() }));
+  } else out.push(t(on.no_result ? "tpRead" : "tpReadAll", { n: (on.rows ?? 0).toLocaleString(), e: (on.no_result ?? 0).toLocaleString() }));
   if (on.not_counted.length) out.push(t(on.not_counted.length === 1 ? "tpOut" : "tpOuts", { list: roundsIn(on.not_counted) }));
   if (on.tables_not_counted?.length) out.push(t("tpTablesOut", { list: on.tables_not_counted.map((x) => iso(stem(x.name))).join(", ") }));
   if (on.cut.length) out.push(`${t("tpInCalc", { n: on.runs.toLocaleString() })} ${on.cut.map((c) => cutText(t, c)).join("; ")}.`);

@@ -12,9 +12,10 @@ import { chooseUnmatched, editStudy, followWholeTables, isUnsaved, refreshLoop, 
 import { studyApi } from "../../sweeps/studyApi";
 import { lookAt } from "../../sweeps/looking";
 import { notify, notifyError } from "../../sweeps/notify";
-import { noStar } from "../../sweeps/coverage";
-import { bestNumber, chipKey, chipName, chipState, howText, iso, matchText, stem } from "../../sweeps/stripText";
+import { noStar, partOf, scenarioText } from "../../sweeps/coverage";
+import { bestNumber, bestOfNew, chipKey, chipName, chipState, howText, iso, matchText, stem, valueText } from "../../sweeps/stripText";
 import { stripApi, type Chip, type Doubles, type Show, type StripAnswer } from "../../sweeps/stripApi";
+import { said } from "../../sweeps/conclusion";
 import ConvergenceChart from "./ConvergenceChart";
 import { saveStudyDialog } from "./StudyPanel";
 import MergeBox from "./MergeBox";
@@ -41,6 +42,13 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
   };
   const box = (c: Chip) => (!all.length || (all.length < 2 && !s.chips.length) ? null : c.can_count && can
     ? <input type="checkbox" checked={c.counted} aria-label={`${t("tpDtCount")}: ${chipName(t, c)}`} title={t("tpDtRange")} onChange={() => {}} onClick={(e) => tick(c, e.shiftKey)} /> : <span className="hint">{chipState(t, c)}</span>);
+  // C4: no set ran in every scenario - the counts and the best are the answer's own, where each was measured (as the chips)
+  const limits = study.question.conditions.length > 0, part = (c: Chip) => partOf(study)?.by_table?.find((x) => x.table === c.table);
+  const bestText = (c: Chip) => {
+    const b = part(c)?.best;
+    if (b && b.goal !== null) return <>{bestNumber({ values: {}, goal: b.goal })} <span className="hint">{b.at ? iso(scenarioText(b.at)) : ""}</span></>;
+    return <>{c.part ? "–" : bestNumber(c.best)}{bestOfNew(t, c) && <span className="hint"> {bestOfNew(t, c)}</span>}</>;
+  };
   const act = (f: () => Promise<unknown>) => () => { void f().catch(notifyError); };
   // looking is Data's: a line per run there (what is not counted is no combination of the answer)
   const look = (show: Show) => { lookAt(study.tableId, show); useSweeps.getState().setView({ mode: "runs" }); if (place === "results") goFlow("data"); };
@@ -54,6 +62,7 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
     c.changed?.goal && t("tpDtGoal", { was: iso(c.changed.goal.was), now: iso(c.changed.goal.now) })].filter(Boolean).join("; ");
   return (
     <div className="tp-panel tp-details" data-place={place}>
+      {!!s.checked?.said.length && <p className="hint tp-checked">{t("rvCheckedRows", { list: s.checked.said.map((x) => said(t, x)).join(", ") })}</p>}
       {all.length > 6 && s.kind === "tables" && <input className="tp-search" type="search" value={find} placeholder={t("tpSearch")} aria-label={t("tpSearch")} onChange={(e) => setFind(e.target.value)} />}
       {all.length > 0 && !rows.length && <span className="hint">{t("tpNoSuch")}</span>}
       {rounds.length > 0 && <div className="tp-scroll"><table className="sw-table tp-rounds">
@@ -62,7 +71,7 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
         <tbody>{rounds.map((c) => { const k = c.round!, bad = (c.failed ?? 0) + (c.not_run ?? 0); return (
           <tr key={k} data-round={k} className={c.counted ? "" : "tp-dim"}>
             <td>{box(c)}</td><td className="num">{k}{c.star && !noStar(study) && " ★"}</td><td><bdi dir="ltr">{(c.when ?? "").replace("T", " ").slice(0, 16)}</bdi></td><td>{howText(t, c.how)}</td>
-            <td className="num">{n(c.runs)}</td><td className="num">{n(c.back)}</td><td className={`num${bad ? " sw-error" : ""}`}>{n(bad)}</td><td className="num">{bestNumber(c.best)}</td><td>{changed(c)}</td>
+            <td className="num">{n(c.runs)}</td><td className="num">{n(c.back)}</td><td className={`num${bad ? " sw-error" : ""}`}>{n(bad)}</td><td className="num">{bestNumber(c.best)}</td><td>{changed(c)}{c.why_not && <span className="hint">{t("swOwnBest", { own: valueText(c.why_not.args.own), round: c.why_not.args.round, goal: valueText(c.why_not.args.goal) })}</span>}</td>
             <td className="tp-acts"><button className="linklike" onClick={() => look({ round: k })}>{t("tpDtShow")}</button>
               {can && <><button className="linklike" title={t("tpDtMergeTip")} onClick={merge(k)}>{t("tpDtMerge")}</button>
                 {bad > 0 && <><button className="linklike" onClick={again(k)}>{t("tpDtRerun")}</button><button className="linklike" onClick={readLog(k)}>{t("tpDtLog")}</button></>}
@@ -73,8 +82,8 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
         <thead><tr><th>{t("tpDtCount")}</th><th>{t("tpDtTable")}</th><th className="num">{t("tpDtRows")}</th><th className="num">{t("tpDtHold")}</th><th className="num">{t("tpDtBest")}</th><th>{t("tpDtOnly")}</th><th /></tr></thead>
         <tbody>{tables.map((c) => (
           <tr key={c.table} data-table={c.table} className={c.counted || c.as === "compare" ? "" : "tp-dim"}>
-            <td>{box(c)}</td><td><bdi>{chipName(t, c)}</bdi>{c.star && " ★"} {c.as === "join" && <span className="hint">{t("tpJoined")}</span>}</td><td className="num">{n(c.runs)}</td><td className="num">{c.part ? "–" : n(c.holding)}</td>
-            <td className="num">{c.part ? "–" : bestNumber(c.best)}</td><td><bdi>{(c.only ?? []).join(", ")}</bdi></td>
+            <td>{box(c)}</td><td><bdi>{chipName(t, c)}</bdi>{c.star && " ★"} {c.as === "join" && <span className="hint">{t("tpJoined")}</span>}</td><td className="num">{n(c.runs)}</td><td className="num">{!limits ? "–" : n(part(c)?.holding ?? c.holding)}</td>
+            <td className="num">{bestText(c)}</td><td><bdi>{(c.only ?? []).join(", ")}</bdi></td>
             <td className="tp-acts">{c.why !== "compare" && <button className="linklike" onClick={() => look({ table: c.table! })}>{t("tpDtShow")}</button>}
               {s.kind === "study" && can && <button className="linklike" onClick={act(() => changeTable(c, { remove: true }, onAsk))}>{t("tpTakeOut")}</button>}</td>
           </tr>))}</tbody></table></div>}

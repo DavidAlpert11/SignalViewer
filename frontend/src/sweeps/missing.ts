@@ -12,10 +12,12 @@ import { notify, notifyError } from "./notify";
 
 /** The sets (indices) that miss a scenario combination of the table. */
 export function incompleteSets(study: Study): number[] {
-  const c = study.answer?.sets.find((x) => x.name === "#complete");
+  // (judged where it was measured, a combination is "complete" on screen: here what counts is the scenarios it did not run)
+  const where = !!study.answer?.counts.where, all = where ? study.answer!.counts.combos : 1;
+  const c = study.answer?.sets.find((x) => x.name === (where ? "#covered" : "#complete"));
   if (!c) return [];
   const out: number[] = [];
-  c.values.forEach((v, i) => { if (v === 0) out.push(i); });
+  c.values.forEach((v, i) => { if (v < all) out.push(i); });
   return out;
 }
 

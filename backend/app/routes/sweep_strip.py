@@ -105,19 +105,13 @@ def sweep_shown(req: ShownReq):
     return {"runs": drawn_runs(p2, holds, req, names, on), "show": req.show, "rows": int(len(p2.df)), "counted": int(on.sum())}
 
 
-@router.post("/api/sweep/sure")
-def sweep_sure(req: StripReq):
-    """C2: the sets beside the best with what they give, and its margin to each limit."""
-    from svcore.sweep.sure import sure
-    p, a = _answer(req.id, req.question)
-    return _jsonable(sure(p, a, req.question))
-
-
 class BestReq(BaseModel):
     id: str
     question: Dict[str, Any]
     which: str = "best"                  # best | top (the best n) | holding (all that hold)
     n: int = 10
+    set: Optional[Dict[str, Any]] = None  # this combination (T9: the chosen one), not the best
+    each: bool = False                   # with top: the best n of every scenario (a ready table measured in one each)
     per_run: bool = False                # a row per run of each set (every scenario and seed), each with its command
     study_path: Optional[str] = None     # the study its commands come from (missing: the one the table belongs to)
     study: Optional[Dict[str, Any]] = None    # ... as the page has it now
@@ -139,11 +133,55 @@ def _best(req: BestReq) -> Dict[str, Any]:
         tid = found[1].id if found else str((req.question.get("study") or {}).get("table") or (s.tables[0].id if s.tables else ""))
         spec = next((x for x in s.tables if x.id == tid), None)
         found = (s, spec) if spec is not None else None
-    got = best_sets.table(p, a, req.question, req.which, req.n, req.per_run, found)
-    got["about"] = best_sets.about(a, req.question, found[0].name or os.path.basename(found[0].path) if found else "", os.path.basename(t.get("path") or ""))
+    one = None
+    if req.set is not None:
+        from svcore.sweep.conclusion import find_set
+        one = find_set(p, a, req.set)
+        if one is None:
+            fail(400, "That combination is not among those counted now.")
+    got = best_sets.table(p, a, req.question, req.which, req.n, req.per_run, found, req.each, one)
+    got["about"] = about_of(p, a, req.question, os.path.basename(t.get("path") or ""), found[0].name or os.path.basename(found[0].path) if found else "")
     if not got["rows"]:
         fail(400, "No set holds, so there is no best to take: loosen a limit, or look at what fails.")
     return got
+
+
+def table_kind(path: str) -> str:
+    """The kind of file its name says (R3: what was typed decides): .csv or .xlsx."""
+    ext = os.path.splitext(path)[1].lower()
+    if ext not in (".csv", ".xlsx"):
+        fail(400, "The combinations are written as .csv or .xlsx.")
+    if ext == ".xlsx":
+        try:
+            import openpyxl  # noqa: F401
+        except ImportError:
+            fail(400, "Excel export needs the openpyxl package (pip install openpyxl) - or export it as CSV.")
+    return ext
+
+
+def write_table(path: str, names: List[str], rows: List[List[Any]], about: List[Any]) -> None:
+    import pandas as pd
+    try:
+        with atomic_path(path) as tmp:
+            if table_kind(path) == ".xlsx":
+                with pd.ExcelWriter(tmp, engine="openpyxl") as x:
+                    pd.DataFrame(rows, columns=names).to_excel(x, index=False, sheet_name="Best")
+                    pd.DataFrame(about, columns=["What", "Value"]).to_excel(x, index=False, sheet_name="About")
+                    x.sheets["About"].column_dimensions["A"].width, x.sheets["About"].column_dimensions["B"].width = 16, 100
+            else:
+                with open(tmp, "w", newline="", encoding="utf-8-sig") as f:
+                    w = csv.writer(f)
+                    w.writerow(names)
+                    w.writerows([["" if v is None else v for v in r] for r in rows])
+    except (OSError, ValueError) as e:
+        fail(400, f"Could not write {path}: {e}")
+
+
+def about_of(p: Any, a: Dict[str, Any], q: Dict[str, Any], table: str, study: str = "") -> List[Any]:
+    """What the rows of a file are (best_sets.about); ready tables: in the strip's own sentence (it said "-")."""
+    if "computed_on" not in a:
+        a = {**a, **strips.said_of_tables(p, q, [c["label"] for c in a["conditions"]], table)}
+    return best_sets.about(a, q, study, table)
 
 
 @router.post("/api/sweep/best")
@@ -155,30 +193,9 @@ def sweep_best(req: BestReq):
 @router.post("/api/sweep/best/export")
 def sweep_best_export(req: BestExportReq):
     """H6 *Export*: the same rows as a CSV or an Excel file."""
-    import pandas as pd
     path = os.path.abspath(os.path.expanduser(req.path))
-    ext = os.path.splitext(path)[1].lower()
-    if ext not in (".csv", ".xlsx"):
-        fail(400, "The best is written as .csv or .xlsx.")
-    if ext == ".xlsx":
-        try:
-            import openpyxl  # noqa: F401
-        except ImportError:
-            fail(400, "Excel export needs the openpyxl package (pip install openpyxl) - or export it as CSV.")
+    table_kind(path)
     got = _best(req)
     names: List[str] = [c["name"] for c in got["columns"]]
-    try:
-        with atomic_path(path) as tmp:
-            if ext == ".xlsx":
-                with pd.ExcelWriter(tmp, engine="openpyxl") as x:
-                    pd.DataFrame(got["rows"], columns=names).to_excel(x, index=False, sheet_name="Best")
-                    pd.DataFrame(got["about"], columns=["What", "Value"]).to_excel(x, index=False, sheet_name="About")
-                    x.sheets["About"].column_dimensions["A"].width, x.sheets["About"].column_dimensions["B"].width = 16, 100
-            else:
-                with open(tmp, "w", newline="", encoding="utf-8-sig") as f:
-                    w = csv.writer(f)
-                    w.writerow(names)
-                    w.writerows([["" if v is None else v for v in r] for r in got["rows"]])
-    except (OSError, ValueError) as e:
-        fail(400, f"Could not write {path}: {e}")
+    write_table(path, names, got["rows"], got["about"])
     return {"path": path, "rows": len(got["rows"]), **{k: got[k] for k in ("sets", "commands", "problem")}}

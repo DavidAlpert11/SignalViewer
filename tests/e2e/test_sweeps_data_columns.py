@@ -10,11 +10,12 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from columns_ui import good, part  # noqa: E402
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
+from test_sweeps_flow import _add_ready, _holding, _panel, _ranking, _tab  # noqa: E402
 from test_sweeps_flow import _bar_menu, _close_studies, _fresh, _open_table, _step, _to_sweeps  # noqa: E402
 
 
 def _add_table(pg, folder, name, n):
-    pg.locator(".tp-add").click()                                              # on the strip: read and joined at once, a chip each
+    _add_ready(pg)                                              # on the strip: read and joined at once, a chip each
     goto_folder(pg, str(folder))
     pg.locator(".dialog .fs-row", has_text=name).click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function(f"document.querySelectorAll('.tp-chip').length === {n}", timeout=20000)
@@ -44,7 +45,7 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
     # SF-1: the merged table is the one worked on at once, its row marked and its name on the tab (it was only shown)
     pg.wait_for_function("document.querySelectorAll('.sw-table-item')[3].classList.contains('used')")
     pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('merged (2 tables)')")
-    pg.wait_for_function("document.querySelector('.sw-step-btn[data-step=raw]').innerText.includes('6 runs · 5 columns')")
+    pg.wait_for_function("document.querySelector('footer.status').innerText.includes('6 runs · 5 columns')")
     _step(pg, "roles")
     pg.wait_for_selector("select[aria-label='Role of roll [hw.csv]'][data-role='output']")
     # saved and opened again: every table, the merged one in use
@@ -58,7 +59,8 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
     pg.locator(".dialog .fs-row", has_text="joined.svsweep").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_selector(".sw-steps")
     _step(pg, "raw")
-    pg.locator(".tp-details-btn").click()
+    if pg.locator(".tp-details-btn").get_attribute("aria-expanded") == "false":      # (Details are as they were left)
+        pg.locator(".tp-details-btn").click()
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 4")
     assert "used" in pg.locator(".sw-table-item").nth(3).get_attribute("class").split()
 
@@ -189,15 +191,13 @@ def test_table_tools_keep_runs_name_unit_drop_unused_and_undo(pg):
         tools.locator(".btn", has_text="Bring back the dropped").wait_for(state="detached")
 
 
-def test_a_narrow_window_folds_the_side_panel(pg):
+def test_a_narrow_window_keeps_results_whole(pg):
+    """T: Results has no side panel - in a narrow window the good places come under the picture, nothing is cut."""
     _fresh(pg)
-    _step(pg, "results")                            # T2: Columns has no side panel, as Data (C7)
     pg.set_viewport_size({"width": 820, "height": 700})
     try:
-        pg.wait_for_selector(".sw-left", state="detached")
-        pg.locator(".sw-panel-toggle").click()
-        pg.wait_for_selector(".sw-left")
-        assert pg.evaluate("getComputedStyle(document.querySelector('.sw-left')).position") == "absolute"
+        pg.locator(".sw-step-btn[data-flow=results]").click()
+        pg.wait_for_selector(".fr-results .fr-answer")
         assert pg.evaluate("document.querySelector('.app').scrollWidth") <= 820
     finally:
         pg.set_viewport_size({"width": 1440, "height": 900})
@@ -250,7 +250,9 @@ def test_show_holds_and_the_ticked_ones_run_again(pg):
     _step(pg, "raw")
     sel = pg.locator(".sw-show select")
     pg.wait_for_selector(".sw-sets-table tbody tr")
-    assert sel.input_value() == "holds"
+    assert sel.input_value() == "all"                                            # T3: those that fail are drawn too, dashed
+    sel.select_option("holds")
+    pg.wait_for_function("!document.querySelector('.sw-sets-table tbody tr:not(.holds)')")
     holds = pg.locator(".sw-sets-table tbody tr").count()
     sel.select_option("all")
     pg.wait_for_function(f"document.querySelectorAll('.sw-sets-table tbody tr').length > {holds}")
@@ -259,12 +261,13 @@ def test_show_holds_and_the_ticked_ones_run_again(pg):
     pg.wait_for_function(f"document.querySelector('.sw-plotbar .sw-count').innerText !== {shown_all!r}")
     sel.select_option("holds")
     _step(pg, "results")
-    pg.locator(".sw-sets-table tbody tr").first.locator("input[aria-label='Run this combination again']").check()
+    pg.locator(".sw-sets-table tbody tr").first.locator("input[type=checkbox]").check()
     line = pg.locator(".sw-ticked")
-    assert "1 ticked to run again" in line.inner_text() and line.locator(".btn", has_text="Export the runs").count() == 1
-    line.locator(".sw-run-ticked").click()
+    assert "1 ticked" in line.inner_text() and line.locator(".sw-export-ticked").count() == 1
+    assert line.locator(".sw-run-ticked").count() == 0                             # T3.8: a ready table has no button that runs
+    _tab(pg, "next")                                                               # Run more from the app: the ticked wait there
     pg.wait_for_selector(".sw-flow[data-flow=next] .sw-rerun li")
-    assert "1 to run again" in pg.locator(".sw-step-btn[data-flow=next]").inner_text()
+    assert "(1)" in pg.locator(".sw-rerun h3").inner_text()
     pg.locator(".sw-rerun li button[aria-label^='Remove']").click()
     pg.wait_for_selector(".sw-rerun .hint:has-text('No combination yet')")
 
@@ -281,9 +284,10 @@ def test_split_by_a_condition_and_the_best_set_per_value(pg):
     card.locator(".sw-split-toggle input").check()
     _the_goal(pg)
     _step(pg, "results")
+    together = _holding(pg)
+    _panel(pg, "scenario_payload_kg by itself")
     bar = pg.locator(".sw-split-bar")
     bar.wait_for()
-    together = int(pg.locator(".sw-answer-n").inner_text().split()[0].replace(",", ""))
     values = bar.locator(".sw-pill").all_inner_texts()
     assert values[0] == "All together" and len(values) >= 3
     bar.locator(".sw-pill").nth(1).click()
@@ -297,8 +301,13 @@ def test_split_by_a_condition_and_the_best_set_per_value(pg):
     pg.locator(".sw-split-groups").click()
     pg.wait_for_function(f"{groups} === {groups_before + len(values) - 1}")
     # a set chosen for this value: in the re-run list with it
-    pg.locator(".sw-sets-table tbody tr").first.locator("input[aria-label='Run this combination again']").check()
+    pg.locator(".fr-back").click()
+    _ranking(pg)
+    pg.locator(".sw-sets-table tbody tr").first.locator("input[type=checkbox]").check()
     pg.wait_for_selector(".sw-ticked:has-text('1 ticked')")
+    _panel(pg, "scenario_payload_kg by itself")
+    if not pg.locator(".sw-split-table").count():
+        pg.locator(".sw-split-bar .linklike", has_text="Best combination per value").click()
     pg.locator(".sw-split-table tbody tr").first.click()
     pg.wait_for_function("document.querySelector('.sw-split-bar .sw-pill.on').innerText === 'All together'")
     _tab(pg, "next")

@@ -10,8 +10,17 @@ import type { Study } from "./studyState";
  *  strictly (its missing runs are still to come). */
 export const partOf = (s: Study) => (!s.studyTable && s.answer?.missed && s.answer.missed.whole === 0 ? s.answer.missed : null);
 
-/** How many sets hold, as every screen says it: in every scenario, or - `partOf` - in those each one ran. */
-export const heldOf = (s: Study): number => partOf(s)?.holding ?? s.answer?.counts.holding ?? 0;
+/** A ready table where some sets did not run in every scenario: counted where each was measured (evaluate.py `_held`). */
+export const whereMeasured = (s: Study) => (!s.studyTable && s.question.combine !== "or" ? s.answer?.missed ?? null : null);
+
+/** How many sets hold - the one count of every screen: in every scenario, or (`whereMeasured`) in those each one ran. */
+export const heldOf = (s: Study): number => s.answer?.counts.held ?? partOf(s)?.holding ?? s.answer?.counts.holding ?? 0;
+
+/** How many meet the goal's limit `i`, by the same rule. */
+export function metOf(s: Study, i: number): { n: number; where: boolean } | undefined {
+  const n = s.answer?.conditions[i]?.met;
+  return n === undefined ? undefined : { n, where: !!whereMeasured(s) };
+}
 
 /** No best may be called the best yet (svcore/whole.no_star): runs of a counted round did not come back, or none of them matched,
  *  and nobody went on without them (C1); or a scenario value was never sent to a combination that may be better (V4). */
@@ -34,11 +43,12 @@ export function judgeText(t: TFn, s: Study, j: Judge | undefined): string {
 const value = (v: unknown): string => (typeof v === "number" ? fmtValue(v) : String(v ?? "–"));
 
 /** "720 of 720 Kp + Ki were not measured at every wind…" - "" when every set ran everywhere. */
-export function missedText(t: TFn, s: Study): string {
+export function missedText(t: TFn, s: Study, marked = false): string {
+  const own = (v: string) => (marked ? `\u2068${v}\u2069` : v);          // on the page: a name keeps its order in a Hebrew line
   const m = partOf(s);
   if (!m) return "";
   return t(s.question.conditions.length ? "swMissedHold" : "swMissedRan",
-    { m: m.missed.toLocaleString(), n: m.sets.toLocaleString(), k: m.holding.toLocaleString(), p: m.params.join(" + "), h: m.holds.join(" + ") });
+    { m: m.missed.toLocaleString(), n: m.sets.toLocaleString(), k: m.holding.toLocaleString(), p: own(m.params.join(" + ")), h: own(m.holds.join(" + ")) });
 }
 
 /** The inputs left out, and where the best was measured: "wind was left out; the best was measured at wind 0". */

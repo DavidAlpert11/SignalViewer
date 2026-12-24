@@ -11,6 +11,7 @@ import { sweepApi, type VariantResult } from "../../sweeps/api";
 import { JUDGES, MC_STATISTICS, condText, type GoalVariant, type Judge, type McStatistic } from "../../sweeps/model";
 import { fmtValue, roundOutward } from "../../sweeps/scales";
 import { heldOf, judgeText, missedText, noScenario, partOf } from "../../sweeps/coverage";
+import { said } from "../../sweeps/conclusion";
 import { blockers } from "../../sweeps/limits";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import ConditionRow from "./ConditionRow";
@@ -184,8 +185,6 @@ export function GoalWarnings({ study }: { study: Study }) {
       {unusedInGoals(study).map((u) => (
         <p key={`${u.goal}:${u.column}`} className="sw-warn" role="status">{t("swGoalUnused", { g: goalName(t, q.goals[u.goal], u.goal), c: u.column })}</p>
       ))}
-      {/* C4: no combination ran in every scenario - "0 hold" is then not an answer */}
-      {partOf(study) && <p className="sw-warn sw-part-of" role="status">{missedText(t, study)}</p>}
       <Blockers study={study} />
     </div>
   );
@@ -285,7 +284,7 @@ export function GoalsCompare({ study }: { study: Study }) {
       <div className="sw-table-wrap">
         <table className="sw-table sw-variants">
           <thead><tr><th>{t("swGoal")}</th><th>{t("swGoalWhat")}</th><th className="num">{t("swRepHolding")}</th><th className="num">{t("swBestValue")}</th>
-            <th>{t("swBestSet")}</th><th className="num" title={t("swNeighboursHint")}>{t("swRobust")}</th><th className="num" title={t("swToleranceHint")}>{t("swToleranceCol")}</th><th /></tr></thead>
+            <th>{t("swBestSet")}</th><th>{t("swRobust")}</th><th /></tr></thead>
           <tbody>{q.goals.map((g, i) => {
             const r = res?.[i];
             return (
@@ -295,8 +294,7 @@ export function GoalsCompare({ study }: { study: Study }) {
                 <td className="num">{r?.error ? <span className="sw-error">{r.error}</span> : r ? `${r.holding} / ${r.sets}` : "…"}</td>
                 <td className="num">{r?.best ? fmtValue(r.best.value) : "–"}{r?.best?.score != null && <span className="hint"> · {t("swScoreCol")} {fmtValue(r.best.score)}</span>}</td>
                 <td className="hint">{r?.best ? Object.values(r.best.params).join(" · ") : ""}</td>
-                <td className="num">{r?.robust != null ? `${Math.round(r.robust * 100)}%` : "–"}</td>
-                <td className="num">{r?.tolerance != null ? r.tolerance : "–"}</td>
+                <td className="hint sw-wrap">{said(t, r?.stands_said) || "–"}</td>
                 <td onClick={(e) => e.stopPropagation()}><button className="iconbtn" aria-label={t("swGoalDeleteN", { n: goalName(t, g, i) })}
                   title={t("swGoalDeleteN", { n: goalName(t, g, i) })} onClick={() => st.removeGoal(i)}>×</button></td>
               </tr>

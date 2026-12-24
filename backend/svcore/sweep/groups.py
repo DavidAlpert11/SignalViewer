@@ -104,13 +104,14 @@ def auto_masks(columns: Mapping[str, np.ndarray], n: int, suggested: Optional[Se
         return np.isfinite(a) & (a > 0.5)
 
     holds = flag("#holds", False)
-    complete = flag("#complete", True)
+    # (a ready table: measured in one scenario is measured - what is not judged at all is a set with no result)
+    judged = flag("#judged", True) if "#judged" in columns else flag("#complete", True)
     out = {
         "all": np.ones(n, dtype=bool),
         "holds": holds,
         "pareto": flag("#pareto", False),
-        "error": ~complete,
-        "fails": complete & ~holds,
+        "error": ~judged,
+        "fails": judged & ~holds,
     }
     out["suggested"] = ids_mask(ids, suggested) if suggested is not None and ids is not None else np.zeros(n, dtype=bool)
     return out

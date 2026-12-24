@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { category, FAILS, FLAG_COLS, HOLDS, PLAIN, ramp } from "../../sweeps/colors";
 import { hasFilter, keptMask } from "../../sweeps/filters";
 import type { Col, Density, Filter, Scale } from "../../sweeps/model";
-import { labelOf, makeScale, type AxisScale } from "../../sweeps/scales";
+import { fmtValue, labelOf, makeScale, type AxisScale } from "../../sweeps/scales";
 import { NO_ZOOM, zoomAt, type Zoom } from "../../sweeps/zoom";
 import { drawOrder, runProgressive, type Pass } from "../../sweeps/progressive";
 
@@ -35,6 +35,11 @@ interface ParallelPlotProps {
   highlight: Uint8Array | null;
   /** the best set's rows: thick, in the colour of what holds, with the star on the line */
   star?: Uint8Array | null;
+  /** the chosen set's rows, when it is not the best (W1): thick, in ink, a check on the line */
+  chosen?: Uint8Array | null;
+  /** the limits, drawn on their own axes */
+  limits?: Record<string, number[]>;
+  limitLabel?: string;
   labelOf: (name: string) => string;
   onPick: (row: number) => void;
   onFilter: (name: string, f: Filter | null) => void;
@@ -61,6 +66,8 @@ const TIP_ROW = 18, TIP_COL = 220;
 const PAD_X = 56, PAD_TOP = 40, PAD_BOTTOM = 34, MISSING_GAP = 14, NEAR_AXIS = 12, HOVER_PX = 6;
 /** above this many lines they are drawn at 1 px per CSS pixel (see the layers below) */
 const MANY_LINES = 20000;
+/** up to this many lines that fail are dashed: more run together */
+const DASHED = 3000;
 /** the drawing's share of a frame: the page still answers the pointer while lines are drawn */
 const FRAME_BUDGET_MS = 6;
 /** lines per stroke: small enough that a chunk stays well inside the budget on a slow machine */
@@ -168,6 +175,11 @@ export default function ParallelPlot(p: ParallelPlotProps) {
     if (p.star) for (let r = 0; r < p.n; r++) if (p.star[r] && kept[r]) out.push(r);
     return out;
   }, [p.star, p.n, kept]);
+  const mine = useMemo(() => {
+    const out: number[] = [];
+    if (p.chosen) for (let r = 0; r < p.n; r++) if (p.chosen[r] && kept[r]) out.push(r);
+    return out;
+  }, [p.chosen, p.n, kept]);
   // each axis's histogram of the kept lines - once per filter, not per hover
   // a density picture's cells as places on the plot: per pair of neighbouring axes on screen, each cell's y on
   // either axis, its count and colour series - kept and left out apart
@@ -291,6 +303,15 @@ export default function ParallelPlot(p: ParallelPlotProps) {
     }
     ctx.stroke();
   };
+  /* Dashed, and at every axis a dash and never a gap: the end of a lone line is where its value is read (the needle). */
+  const dashRows = (ctx: CanvasRenderingContext2D, xs: number[], rows: ArrayLike<number>) => (from: number, to: number) => {
+    ctx.beginPath();
+    for (let j = from; j < to; j++) for (let i = 1; i < xs.length; i++) {
+      const a = ys[i - 1][rows[j]], b = ys[i][rows[j]], mx = (xs[i - 1] + xs[i]) / 2, my = (a + b) / 2;
+      ctx.moveTo(xs[i - 1], a); ctx.lineTo(mx, my); ctx.moveTo(xs[i], b); ctx.lineTo(mx, my);
+    }
+    ctx.stroke();
+  };
   // the lines left out: faint, under the rest
   useEffect(() => lineLayer(bgLayer, "bg", (ctx, xs) => {
     const css = getComputedStyle(canvas.current!);
@@ -301,13 +322,16 @@ export default function ParallelPlot(p: ParallelPlotProps) {
       draw: strokeRows(ctx, xs, leftOut) }];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [width, height, ys, leftOut, z.k, z.x, z.y, lineDpr, dens]);
+  // those that fail are dashed (T3) while a dash can be seen
+  const dashed = (colour: string, n: number) => p.colorBy === "#holds" && colour === FAILS && n <= DASHED;
   // the lines kept, a stroke per colour; fainter the more there are (a density picture: its bands first, under them)
   useEffect(() => lineLayer(fgLayer, "fg", (ctx, xs) => {
     const alpha = dens ? 0.9 : keptCount > 100000 ? 0.06 : keptCount > 20000 ? 0.12 : keptCount > 3000 ? 0.3 : keptCount > 300 ? 0.55 : 0.85;
     const width = dens ? 1.2 : keptCount > 3000 ? 1 : 1.4;
     return [...bandPasses(ctx, xs, "kept", seriesColour, 0.9),
-      ...buckets.map(([colour, rows]) => ({ n: rows.length, begin: () => { ctx.strokeStyle = colour; ctx.globalAlpha = alpha; ctx.lineWidth = width; },
-        draw: strokeRows(ctx, xs, rows) }))];
+      ...buckets.map(([colour, rows]) => ({ n: rows.length, begin: () => { ctx.strokeStyle = colour; ctx.globalAlpha = alpha; ctx.lineWidth = width;
+          ctx.setLineDash(dashed(colour, rows.length) ? [9, 4] : []); },
+        draw: (dashed(colour, rows.length) ? dashRows : strokeRows)(ctx, xs, rows) }))];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [width, height, ys, buckets, keptCount, z.k, z.x, z.y, lineDpr, dens]);
 
@@ -322,10 +346,10 @@ export default function ParallelPlot(p: ParallelPlotProps) {
     const xs = p.axes.map((_, i) => axisX(i));
     const path = (r: number) => { ctx.moveTo(xs[0], ys[0][r]); for (let i = 1; i < xs.length; i++) ctx.lineTo(xs[i], ys[i][r]); };
     if (xs.length > 1) {
-      if (best.length) {
+      for (const [rows, colour] of [[mine, ink], [best, HOLDS]] as const) if (rows.length) {
         ctx.globalAlpha = 1; ctx.lineJoin = "round";
-        for (const [w, c] of [[best.length > 1 ? 5 : 7, halo], [best.length > 1 ? 2.4 : 4, HOLDS]] as const) {
-          ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); for (const r of best) path(r); ctx.stroke();
+        for (const [w, c] of [[rows.length > 1 ? 5 : 7, halo], [rows.length > 1 ? 2.4 : 4, colour]] as const) {
+          ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); for (const r of rows) path(r); ctx.stroke();
         }
       }
       if (lit.length) {
@@ -349,7 +373,9 @@ export default function ParallelPlot(p: ParallelPlotProps) {
       }
       ctx.strokeStyle = muted; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, PAD_TOP); ctx.lineTo(x, PAD_TOP + plotH); ctx.stroke();
       ctx.fillStyle = muted; ctx.font = "11px 'IBM Plex Sans', system-ui, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      const at = (p.limits?.[a] ?? []).map((v) => sc.norm(v));
       for (const tk of sc.ticks) {
+        if (at.some((q) => Math.abs(q - tk.t) * plotH < 12)) continue;             // the limit's own number is there
         const ty = PAD_TOP + (1 - tk.t) * plotH, label = tk.label.length > 12 ? tk.label.slice(0, 11) + "…" : tk.label;
         ctx.fillRect(x - 3, ty, 3, 1);
         // a halo in the panel's colour: a line passing behind does not cross the value out (owner, 2026-12-07)
@@ -358,6 +384,15 @@ export default function ParallelPlot(p: ParallelPlotProps) {
       }
       ctx.textAlign = "center";
       ctx.fillText("–", x, missingY);                                    // the band of missing values
+      for (const v of p.limits?.[a] ?? []) {
+        const q = sc.norm(v);
+        if (!(q >= 0 && q <= 1)) continue;
+        const ty = PAD_TOP + (1 - q) * plotH, text = `${p.limitLabel ?? ""} ${fmtValue(v)}`;
+        ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 8, ty); ctx.lineTo(x + 12, ty); ctx.stroke();
+        ctx.textAlign = "right"; ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.strokeStyle = halo;
+        ctx.strokeText(text, x - 11, ty); ctx.fillStyle = ink; ctx.fillText(text, x - 11, ty); ctx.fillStyle = muted;
+        ctx.textAlign = "center";
+      }
       const f = p.filters[a];
       if (hasFilter(f)) {
         ctx.fillStyle = selSoft; ctx.strokeStyle = sel; ctx.lineWidth = 1;          // a filter is a selection (B7: not amber)
@@ -369,15 +404,16 @@ export default function ParallelPlot(p: ParallelPlotProps) {
         ctx.fillStyle = "rgba(111,168,255,.25)"; ctx.fillRect(x - 7, Math.min(brush.y0, brush.y1), 14, Math.abs(brush.y1 - brush.y0));
       }
     });
-    if (best.length && xs.length > 1) {                                    // the star on the best line, between the first two axes
-      const x = (xs[0] + xs[1]) / 2, y = (ys[0][best[0]] + ys[1][best[0]]) / 2;
+    // the star on the best line, the check on the chosen one: between the first two axes, not one over the other
+    for (const [rows, sign, colour, f] of [[mine, "✓", ink, 0.35], [best, "★", HOLDS, 0.5]] as const) if (rows.length && xs.length > 1) {
+      const x = xs[0] + (xs[1] - xs[0]) * f, y = ys[0][rows[0]] + (ys[1][rows[0]] - ys[0][rows[0]]) * f;
       ctx.globalAlpha = 1; ctx.font = "18px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-      ctx.lineWidth = 5; ctx.strokeStyle = halo; ctx.strokeText("★", x, y); ctx.fillStyle = HOLDS; ctx.fillText("★", x, y);
+      ctx.lineWidth = 5; ctx.strokeStyle = halo; ctx.strokeText(sign, x, y); ctx.fillStyle = colour; ctx.fillText(sign, x, y);
     }
   };
   // what changes often: only the canvas on screen is drawn again (the line layers as they are)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => composite(), [width, height, ys, hists, lit, best, hover, brush, p.filters, scales, z.k, z.x, z.y, dpr]);
+  useEffect(() => composite(), [width, height, ys, hists, lit, best, mine, hover, brush, p.filters, scales, z.k, z.x, z.y, dpr]);
 
   // ------------------------------------------------------------------- pointer
   // the pointer in the plot's own coordinates (before the zoom)
@@ -456,7 +492,7 @@ export default function ParallelPlot(p: ParallelPlotProps) {
     <div className="pp-scroll" ref={scroller} onScroll={(e) => setScrollX((e.currentTarget as HTMLDivElement).scrollLeft)}>
     <div className="pp" style={{ height, width }}>
       <canvas ref={canvas} className={brush ? "brushing" : pan?.moved ? "panning" : z.k > 1 ? "zoomed" : ""} onPointerMove={onMove} onPointerDown={onDown} onPointerUp={onUp}
-        onPointerLeave={() => setHover(null)} role="img" data-shown={p.keptTotal ?? keptCount} data-star={best.length} data-density={p.density ? "1" : "0"} data-zoom={z.k.toFixed(2)} aria-label={p.axes.map(p.labelOf).join(", ")} />
+        onPointerLeave={() => setHover(null)} role="img" data-shown={p.keptTotal ?? keptCount} data-star={best.length} data-chosen={mine.length} data-density={p.density ? "1" : "0"} data-zoom={z.k.toFixed(2)} aria-label={p.axes.map(p.labelOf).join(", ")} />
       {p.axes.map((a, i) => {
         const dragging = dragAxis?.name === a;
         const moved = dragging && Math.abs(dragAxis!.x - dragAxis!.x0) > 4;

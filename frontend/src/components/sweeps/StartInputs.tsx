@@ -10,9 +10,11 @@ import { useReadValues } from "../../sweeps/useHelp";
 import { ReadLine } from "./FieldHelp";
 import { Example } from "./Example";
 
-export function InputAnswer({ name, value, answer, onAnswer, now }: { name: string; answer?: Answer; onAnswer: (a: Answer) => void;
+export function InputAnswer({ name, value, answer, onAnswer, now, first }: { name: string; answer?: Answer; onAnswer: (a: Answer) => void;
   /** the value it has in the line; none in *Build it with me*, where nothing can stay */
-  value?: string; now?: boolean }) {
+  value?: string; now?: boolean;
+  /** the first one still to be said: its kinds are explained, a line each */
+  first?: boolean }) {
   const t = useT();
   const typed = answer?.values ?? "";
   const own = useMemo(() => oneInput(name, value), [name, value]);             // the example is made of the line's own value
@@ -21,19 +23,26 @@ export function InputAnswer({ name, value, answer, onAnswer, now }: { name: stri
     if (reading && reading.typed.trim() === typed.trim() && (answer?.count ?? null) !== countOf(reading)) onAnswer({ ...answer, count: countOf(reading) });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when what was understood changes
   }, [reading]);
-  const kinds: [Kind, string][] = [["param", t("hxKind_param")], ["hold", t("hxKind_hold")], ...(value !== undefined ? [["stays", t("ssKeep", { value })] as [Kind, string]] : [])];
+  const kinds: [Kind, string][] = [["param", t("hxKind_param")], ["hold", t("hxKind_hold")], ["assume", t("ssKindAssume")], ...(value !== undefined ? [["stays", t("ssKeep", { value })] as [Kind, string]] : [])];
+  const explain = !!first && !!now && !answer?.kind;
+  const say = (k: Kind) => t(k === "stays" ? "ssSayStays" : (`ecSay_${k}` as "ecSay_param"));
+  const choose = (k: Kind) => onAnswer(k === "stays" ? { kind: k } : { ...answer, kind: k });
   return (
     <div className="ss-input" data-input={name} data-open={now ? "1" : undefined}>
       <div className="ss-input-row">
         <input className="su-in ss-values" dir="auto" value={typed} placeholder={t("plEnvelope")} aria-label={t("ssValuesFor", { name })} title={t("ssValuesPh")}
-          onChange={(e) => onAnswer({ ...answer, values: e.target.value, count: null, kind: answer?.kind === "stays" ? undefined : answer?.kind })} />
+          onChange={(e) => onAnswer({ ...answer, values: e.target.value, count: null, assumed: undefined, kind: answer?.kind === "stays" ? undefined : answer?.kind })} />
         <Example say="values" field="values" column={name} study={own} />
-        <span className="seg" role="group" aria-label={t("ssKindFor", { name })}>
-          {kinds.map(([k, label]) => <button key={k} type="button" className={`btn sm${answer?.kind === k ? " on" : ""}`} data-kind={k} aria-pressed={answer?.kind === k}
-            onClick={() => onAnswer(k === "stays" ? { kind: k } : { ...answer, kind: k })}>{label}</button>)}
-        </span>
+        {!explain && <span className="seg" role="group" aria-label={t("ssKindFor", { name })}>
+          {kinds.map(([k, label]) => <button key={k} type="button" className={`btn sm${answer?.kind === k ? " on" : ""}`} data-kind={k} aria-pressed={answer?.kind === k} title={say(k)} onClick={() => choose(k)}>{label}</button>)}
+        </span>}
       </div>
-      {typed.trim() && <ReadLine reading={reading} onPut={(text) => onAnswer({ ...answer, values: text, count: null })} />}
+      {explain && <div className="ss-kinds" role="group" aria-label={t("ssKindFor", { name })}>
+        {kinds.map(([k, label]) => <button key={k} type="button" className="ss-kind" data-kind={k} aria-pressed={false} onClick={() => choose(k)}><b>{label}</b> <span className="hint">{say(k)}</span></button>)}</div>}
+      {answer?.kind === "assume" && (reading?.count ?? 0) > 1 && <div className="ss-assumed" role="group" aria-label={t("ecAssumeAsk")}><span>{t("ecAssumeAsk")}</span>
+        {reading!.values.slice(0, 12).map((v) => <button key={String(v)} type="button" className={`chipbtn${answer.assumed === String(v) ? " on" : ""}`} data-assumed={String(v)} aria-pressed={answer.assumed === String(v)}
+          onClick={() => onAnswer({ ...answer, assumed: String(v) })}><bdi>{String(v)}</bdi></button>)}</div>}
+      {typed.trim() && <ReadLine reading={reading} onPut={(text) => onAnswer({ ...answer, values: text, count: null, assumed: undefined })} />}
     </div>
   );
 }

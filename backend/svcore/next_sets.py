@@ -31,6 +31,7 @@ import pandas as pd
 
 from svcore import counted
 from svcore import study as studies
+from svcore.around import agreed
 from svcore.sweep.derived import DerivedError, row_formula
 from svcore.sweep.analysis import best_set
 from svcore.sweep.evaluate import Prepared
@@ -38,6 +39,7 @@ from svcore.sweep.grid import Grid
 from svcore.sweeps_common import StudyError, TableData, input_limits, load_tables, rank
 
 Point = Tuple[float, ...]
+AROUND_SAID = 5                  # the combinations a round near the best goes around that are named; the rest counted
 KINDS = ("edge", "best", "disagree", "gaps", "missing", "robust")
 # a study's saved reasons (W15) <-> the kinds
 REASON = {"best": "refine", "edge": "boundary", "missing": "gap"}
@@ -108,7 +110,9 @@ class Space:
             if refine:
                 p = _refined(p)
             col = tried[:, k] if len(tried) else np.array([])
-            vals = np.array(sorted(set(p.values)), float) if p.values else None
+            # W4: what the user agreed to in *Look closer* is inside, whatever was typed (never in round 1's grid)
+            more = agreed(s, n) if refine or len(tried) else []
+            vals = np.array(sorted({*p.values, *more}), float) if p.values else None
             # a list of values with no bounds is its own range: at 0..1 round 1 of "10, 20" had no set to run (CO-1)
             seen = vals if vals is not None else col
             lo = p.min if p.min is not None else (float(np.nanmin(seen)) if len(seen) else 0.0)
@@ -120,7 +124,7 @@ class Space:
             if p.integer and step:
                 step = max(1.0, round(step))
             self.params.append({"lo": float(lo), "hi": float(hi), "step": float(step or 0), "values": vals,
-                                "int": bool(p.integer), "log": bool(p.log) and lo > 0})
+                                "more": np.array(more, float), "int": bool(p.integer), "log": bool(p.log) and lo > 0})
 
     def snap(self, x: np.ndarray) -> np.ndarray:
         """Each coordinate onto its allowed values (rounded to 12 digits so equal values compare equal)."""
@@ -141,8 +145,14 @@ class Space:
                     v = np.clip(v, p["lo"], p["hi"])
                 if p["int"]:
                     v = np.round(v)
+                v = np.where(self._agreed(p, out[..., k]), out[..., k], v)
             out[..., k] = np.round(v, 12)
         return out
+
+    @staticmethod
+    def _agreed(p: Dict[str, Any], v: np.ndarray) -> np.ndarray:
+        """The values agreed to beside the typed ones: each alone, the range between them is not wider."""
+        return np.isclose(v[..., None], p["more"], rtol=1e-9, atol=1e-9).any(axis=-1)
 
     def norm(self, x: np.ndarray) -> np.ndarray:
         """0..1 per axis (log axes in log), for distances."""
@@ -171,7 +181,7 @@ class Space:
         """Inside the bounds and meeting the constraints on S itself."""
         ok = np.ones(len(pts), bool)
         for k, p in enumerate(self.params):
-            ok &= (pts[:, k] >= p["lo"] - 1e-9) & (pts[:, k] <= p["hi"] + 1e-9)
+            ok &= (pts[:, k] >= p["lo"] - 1e-9) & (pts[:, k] <= p["hi"] + 1e-9) | self._agreed(p, pts[:, k])
         for g in self.links:
             at = [np.abs(pts[:, [k]] - v).argmin(axis=1) for k in g if (v := self.params[k]["values"]) is not None]
             for a in at[1:]:
@@ -192,7 +202,7 @@ class Space:
         for k, p in enumerate(self.params):
             v = pts[:, k]
             with np.errstate(invalid="ignore"):
-                ok &= (v >= p["lo"] - 1e-9) & (v <= p["hi"] + 1e-9)
+                ok &= (v >= p["lo"] - 1e-9) & (v <= p["hi"] + 1e-9) | self._agreed(p, v)
             if p["values"] is not None and len(p["values"]):
                 ok &= np.abs(np.nan_to_num(v, nan=np.inf)[:, None] - p["values"]).min(axis=1) <= 1e-9 * max(1.0, float(np.abs(p["values"]).max()))
         return ok
@@ -542,6 +552,7 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
                 for p in pend for td in tds if td.spec.id == p.table}
     want = max(1, int(s.next.batch))
     chosen: List[Tuple[Point, str, str, List[str]]] = []
+    bases: Dict[int, None] = {}                          # W4: the combinations it goes around, to be said
 
     if not len(pts):
         per = max(2, int(np.ceil(want ** (1 / max(len(S), 1)))))
@@ -572,6 +583,8 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
         for x in sorted(res["suggestions"], key=lambda x: kinds.index(x["kind"])):
             key = tuple(round(float(x["params"][c]), 12) for c in S)
             chosen.append((key, REASON[x["kind"]], _note(x, rows, rank_no), x.get("tables", [])))
+            if x["kind"] != "missing":
+                bases.update(dict.fromkeys(i for i in (x["from"], x.get("pair")) if i is not None))
 
     # the runs: each candidate in each table (a gap only in the tables that miss it), in the table's scenarios as the
     # study's `next.scenarios` says (svcore/scenarios.py: every scenario unless chosen or sampled)
@@ -600,6 +613,8 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
         "counts": {"candidates": len(chosen), "runs": len(runs),
                    **{r: sum(1 for c in chosen if c[1] == r) for r in ("refine", "boundary", "gap")}},
         "pending": len(pend), "exhausted": not chosen,
+        "around": {"mode": "several", "of": [{"values": rows[i]["values"], "rank": rows[i]["rank"]}
+                                             for i in sorted(bases, key=lambda i: rows[i]["rank"] or 1 << 30)[:AROUND_SAID]], "more": max(0, len(bases) - AROUND_SAID)},
     }
     if write and chosen:
         out["files"] = write_round(s, tds, out)

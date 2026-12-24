@@ -116,6 +116,15 @@ def test_which_scenarios(s):
     assert e.value.code == "many"
 
 
+def test_an_assumption_stays_as_it_is(s):
+    """The worst of a combination is looked for where it is judged: with the assumed value, not at another one."""
+    s.extra["assumed"] = {"wind": 0}
+    assert [r.scenario for r in recorded.plan(s, [{"azimuth": 40}])] == [{"wind": 0}]
+    assert [r.scenario for r in recorded.plan(s, [{"azimuth": 40}], "all")] == [{"wind": 0}]
+    s.extra["assumed"] = {"wind": 9}                 # no run has it
+    assert [r.scenario for r in recorded.plan(s, [{"azimuth": 40}])] == [{"wind": 5}]
+
+
 def test_written_elsewhere_with_the_number_in_its_name(s, tmp_path):
     _how(tmp_path, to="../logs/flight_%s.bin")
     got = recorded.run(s, recorded.plan(s, [{"azimuth": 60}]))[0]

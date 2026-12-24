@@ -2901,9 +2901,12 @@ def matched_mode(s: studies.Study) -> bool:
     return bool(results_settings(s)["dir"]) or merge_settings(s)["by"] != "app"
 
 
-def _live(state: str, code: Optional[int], times: Optional[List[Optional[float]]]) -> str:
-    """A run's state as the live table says it: queued / running / done / failed / timed out / no results."""
+def _live(state: str, code: Optional[int], times: Optional[List[Optional[float]]], ended: Optional[int] = None) -> str:
+    """A run's state as the live table says it: queued / running / done / failed / timed out / no results. ended: the code its
+    program ended with, known before the round is over."""
     if state == "submitted":
+        if ended and times and times[1]:
+            return "timed_out" if ended == TIMED_OUT else "failed"
         return "running" if times and times[0] and not times[1] else "queued" if not times else "missing" if times[1] else "running"
     if state == "failed" and code == TIMED_OUT:
         return "timed_out"
@@ -3078,6 +3081,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     rec = night.settle(s, r, rdir, _read_record(rdir))             # U1: its runner is gone - the round is stopped
     codes = rec.get("exit_codes") or {}
     times = {**(rec.get("times") or {}), **(night.times(rdir) if rec and not rec.get("finished") else {}), **_TIMES.get(key, {})}
+    live_codes = {k2: x.get("code") for k2, x in night.read(rdir)["runs"].items()} if rec and not rec.get("finished") else {}
     timeout = round_timeout(s)
     # past the round's time limit: what has not come back is missing (a farm's submit has returned long before - C3)
     late = bool(timeout and rec.get("started") and time.time() - rec["started"] > timeout)
@@ -3203,7 +3207,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         tm = times.get(p.run_id)
         plog = run_log(rdir, p.run_id)
         runs.append({"run_id": p.run_id, "run_index": studies.run_index(p), "table": p.table, "state": state, "result": res and os.path.relpath(res, s.folder).replace(os.sep, "/"),
-                     "live": _live(state, code, tm), "code": code,
+                     "live": _live(state, code, tm, live_codes.get(p.run_id)), "code": code,
                      "seconds": round((tm[1] or time.time()) - tm[0], 2) if tm and tm[0] else None,
                      "log": os.path.relpath(plog, s.folder).replace(os.sep, "/") if os.path.isfile(plog) else None})
         if p.run_id in far_runs and state == "missing":

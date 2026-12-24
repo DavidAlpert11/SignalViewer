@@ -26,6 +26,13 @@ export const AREAS: readonly AreaDef[] = [
 
 export const DEFAULT_AREA: AreaId = "recordings";
 
+/** The area this window was on before it was reloaded (a window of its own: two windows do not move each other). */
+const AREA_KEY = "sv-area";
+export function lastArea(): AreaId {
+  try { const a = sessionStorage.getItem(AREA_KEY); return AREAS.some((x) => x.id === a) ? a as AreaId : DEFAULT_AREA; } catch { return DEFAULT_AREA; }
+}
+export function keepArea(id: AreaId): void { try { sessionStorage.setItem(AREA_KEY, id); } catch { /* none here */ } }
+
 export function areaDef(id: AreaId): AreaDef {
   return AREAS.find((a) => a.id === id) ?? AREAS[0];
 }

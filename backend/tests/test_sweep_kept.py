@@ -1,6 +1,6 @@
 """SK: what does not depend on the goal or its limits is worked out once per prepared table (owner, 2026-12-15: on
 2 million runs every new limit aggregated every output again). The same numbers as the code before - the aggregates
-per set, the stability per set - and a new limit, or another view asking the same question, does not redo them."""
+per set - and a new limit, or another view asking the same question, does not redo them."""
 import os
 import sys
 
@@ -13,7 +13,6 @@ from svcore import sweep  # noqa: E402
 from svcore.sweep import evaluate as ev  # noqa: E402
 from svcore.sweep.derived import set_aggregate  # noqa: E402
 import svcore.sweep.grid as grid_mod  # noqa: E402
-from svcore.sweep.grid import Grid, stability  # noqa: E402
 
 
 def _table(n=6000, seed=0):
@@ -43,52 +42,6 @@ def test_set_values_as_set_aggregate():
     for op in ev._FAST_OPS:
         np.testing.assert_allclose(ev._set_values(p2, "gap", op), set_aggregate(df2["gap"], p2.set_id, p2.n_sets, op),
                                    rtol=1e-9, equal_nan=True)
-
-
-def _stability_before(g, holds):
-    """stability() as it was (a loop over the sets): the reference."""
-    n = len(g.values)
-    share, tol = np.full(n, np.nan), np.full(n, np.nan)
-    for s in range(n):
-        nb = g.neighbours(s)
-        if nb:
-            share[s] = float(np.mean([holds[t] for t, _, _ in nb]))
-        if not holds[s]:
-            continue
-        steps = []
-        for j, num in enumerate(g.numeric):
-            if not num or len(g.levels[j]) < 2:
-                continue
-            for d in (-1, 1):
-                if not 0 <= g.idx[s][j] + d < len(g.levels[j]):
-                    continue
-                k, cur = 0, list(g.idx[s])
-                while True:
-                    cur[j] += d
-                    t = g.at.get(tuple(cur))
-                    if t is None or not holds[t]:
-                        break
-                    k += 1
-                steps.append(k)
-        if steps:
-            tol[s] = float(min(steps))
-    return share, tol
-
-
-@pytest.mark.parametrize("seed", range(5))
-def test_stability_as_before(seed, monkeypatch):
-    rng = np.random.default_rng(seed)
-    pts = pd.DataFrame({"x": rng.integers(0, 7, 400).astype(float), "y": rng.choice([1.0, 2.0, 5.0], 400),
-                        "t": rng.choice(["A", "B"], 400), "one": np.full(400, 3.0)}).drop_duplicates()
-    pts = pts.sample(frac=0.8, random_state=seed)                     # holes: neighbours that were not run
-    g = Grid(None, pts)
-    holds = (rng.random(len(pts)) < 0.6).astype(float)
-    got, want = stability(g, holds), _stability_before(g, holds)
-    np.testing.assert_allclose(got[0], want[0], equal_nan=True)
-    np.testing.assert_array_equal(got[1], want[1])
-    # a grid too big to number its places: the same answers by the slower lookup
-    monkeypatch.setattr(grid_mod.math, "prod", lambda dims: 2 ** 63)
-    np.testing.assert_array_equal(stability(Grid(None, pts), holds)[1], want[1])
 
 
 def test_a_new_limit_does_not_aggregate_again(monkeypatch):

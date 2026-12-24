@@ -25,7 +25,9 @@ REPORT = ("rpTitleAuto", "rpTitleRuns", "rpIntro", "rdSummaryHint", "rpHReq", "r
           "rpFlightOne", "rpFlightJoined", "rpFlightSpan", "rpFlightSecs", "rpFlightMins", "rpHTrajectory", "rpTitleFlights", "rpHScenarios", "rpHTracksTogether", "rpHSignalsDiffer", "rpHTrack", "rpHStates", "rpChainChecked",
           "rpChainMethod", "rpChainFidelity", "rpChainIdentify", "rpHMarked", "rpMarkedHint", "rpIntroSweeps",
           "rpIntroCombined", "rpHSweeps")
-CONCLUDE = re.compile(r'\b(cc_[a-z_]+):\s*"((?:[^"\\]|\\.)*)"')       # what a Sweeps table says (svcore/sweep/conclude.py)
+CONCLUDE = re.compile(r'\b(cc_[a-z0-9_]+):\s*"((?:[^"\\]|\\.)*)"')       # what a Sweeps table says (svcore/sweep/conclude.py)
+# ... and how the page for the boss opens, the report's [[sweep]] the same (sweepsResults.ts)
+RESULT = ("bpChose", "bpNotYet", "bpNotYetWhy", "bpNotYetNone", "bpIf", "bpThen", "bpHow", "rvNothingBeside", "bpCaption", "bpCaptionPlain")
 STAGE = re.compile(r'\b(gncStage_[a-z0-9]+):\s*"((?:[^"\\]|\\.)*)"')
 HEAD = '''"""The page's strings the server also says (1.50) - the automatic check's findings for [[health]] (`h_<code>_<level>`,
 frontend/src/i18n/flightlog.ts) and the automatic report's title and headings (live.ts) for the command line's
@@ -55,6 +57,12 @@ def words(lang: str) -> dict:
     for m in STAGE.finditer(_read(*sub, "files.ts")):
         out[m.group(1)] = json.loads('"' + m.group(2) + '"')
     out.update({m.group(1): json.loads('"' + m.group(2) + '"') for m in CONCLUDE.finditer(_read(*sub, "sweepsConclude.ts"))})
+    results = _read(*sub, "sweepsResults.ts")
+    for k in RESULT:
+        m = re.search(r'\b%s:\s*"((?:[^"\\]|\\.)*)"' % k, results)
+        if not m:
+            raise SystemExit("%s is not in i18n/%ssweepsResults.ts" % (k, "" if lang == "en" else lang + "/"))
+        out[k] = json.loads('"' + m.group(1) + '"')
     # each threshold's name, as Settings ▸ Events found by themselves says it (a report says which thresholds judged)
     for m in LABEL.finditer(_read(*sub, "app.ts")):
         if not m.group(1).endswith("Hint"):

@@ -39,12 +39,14 @@ import { GoodCell, ResultsOnly, RoleSelect } from "./ColumnCells";
 import { PageHead, PartCard, RowMenu } from "./ColumnsPage";
 import { askValue, openPart, type PagePart } from "../../sweeps/columnsPage";
 import { GoalMore, GoalRank, GoalWarnings, McStatSelect } from "./GoalsStep";
-import { GoalLine } from "./BestSet";
+import GoalLine from "./GoalLine";
 import { AddedAsk, AssumeAsk, KindAsk, TableChanges, ValuesCell } from "./ColumnValues";
 import { FieldHelp, ReadLine } from "./FieldHelp";
 import { goalsPart, tableParts } from "./columnParts";
 import { useGoalCells } from "./GoalCells";
 import { alsoWritten, ownTable } from "../../sweeps/tableRoles";
+import { afterPress } from "../../sweeps/afterPress";
+import { metOf } from "../../sweeps/coverage";
 import { simpleLimit } from "../../sweeps/limits";
 import { fmtValue } from "../../sweeps/scales";
 import type { Study as Table } from "../../sweeps/state";
@@ -61,7 +63,7 @@ const isInput = (r: PlanRole) => baseOf(r) === "param" || baseOf(r) === "hold";
  *  taken (`onDone` says false). `onEnter`: where the focus goes after Enter. */
 function Cell({ value, onDone, onEnter, label, className }: { value: string; onDone: (v: string) => void | boolean; onEnter?: () => void; label: string; className?: string }) {
   return <input key={value} className={`su-in${className ? " " + className : ""}`} defaultValue={value} aria-label={label} dir="ltr"
-    onBlur={(e) => { if (e.target.value !== value && onDone(e.target.value) === false) e.target.value = value; }}
+    onBlur={(e) => { const at = e.target, v = at.value; if (v !== value) afterPress(() => { if (onDone(v) === false) at.value = value; }); }}
     onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); if (!e.ctrlKey && !e.metaKey) onEnter?.(); } }} />;
 }
 
@@ -169,7 +171,7 @@ export default function PlanColumns() {
   const ownName = Object.fromEntries(Object.entries(own ? study.tables[0].rename ?? {} : {}).map(([o, n]) => [n, o]));
   const met = (col: string, op: ">=" | "<=") => {
     const i = tableGoal?.conditions.findIndex((c) => simpleLimit(c) && c.column === (ownName[col] ?? col) && c.op === op) ?? -1;
-    return i >= 0 ? own?.answer?.conditions[i]?.met : undefined;
+    return own ? metOf(own, i) : undefined;
   };
   const span = (col: string) => { const c = own?.columns.find((x) => x.name === (ownName[col] ?? col)); return c && c.min !== undefined && c.max !== undefined ? t("ecInRuns", { lo: fmtValue(c.min), hi: fmtValue(c.max) }) : ""; };
   /** *Good when*: what is asked of the column - an output, or a number we choose */
@@ -217,16 +219,20 @@ export default function PlanColumns() {
     { id: "name", group: "table", title: t("suName"), body: () => <NamePart /> },
   ];
   const seenIn = (n: string) => found.find((f) => f.name === n);
+  const preferOf = async (c: { name: string; text: string }) => {
+    const v = await askValue(`${c.name}: ${t("ecRowPrefer")}`, t("ecPreferWhy"), t("ecNone"), parseValues(c.text), study.prefer?.[c.name]);
+    if (v !== undefined) editStudy((x) => setPrefer(x, c.name, v));
+  };
   const menuOf = (c: { name: string; role: PlanRole; text: string }, i: number): (MenuItem | false)[] => {
-    const vals = parseValues(c.text), set = (title: string, note: string, now: number | string | undefined, f: (x: Study, v: number | string | null) => Study) => async () => {
+    const vals = parseValues(c.text), pick = (title: string, note: string, now: number | string | undefined, f: (x: Study, v: number | string | null) => Study) => async () => {
       const v = await askValue(title, note, t("ecNone"), vals, now);
       if (v !== undefined) editStudy((x) => f(x, v));
     };
     return [
       (c.role === "param" || c.role === "output") && { label: t("ecRowLimit"), run: () => useSweeps.setState({ goodOpen: c.name }) },
       isInput(c.role) && { label: t("ecRowFile"), run: () => setFiling(c.name) },
-      c.role === "assume" && vals.length > 1 && { label: t("ecRowAssume"), run: () => { void set(t("ecAssumeAsk"), t("ecAssumeWhy"), assumedAt(c.name), (x, v) => setAssumedValue(x, c.name, v))(); } },
-      c.role === "param" && vals.length > 1 && { label: t("ecRowPrefer"), run: () => { void set(`${c.name}: ${t("ecRowPrefer")}`, t("ecPreferWhy"), study.prefer?.[c.name], (x, v) => setPrefer(x, c.name, v))(); } },
+      c.role === "assume" && vals.length > 1 && { label: t("ecRowAssume"), run: () => { void pick(t("ecAssumeAsk"), t("ecAssumeWhy"), assumedAt(c.name), (x, v) => setAssumedValue(x, c.name, v))(); } },
+      c.role === "param" && vals.length > 1 && { label: t("ecRowPrefer"), run: () => { void preferOf(c); } },
       !!own && baseOf(c.role) === "hold" && { label: t("ecRowValues"), run: () => openPart("scenarios") },
       { label: t("ecRowUp"), keys: "Alt+↑", disabled: i === 0, run: () => move({ row: i, cell: TOOLS }, -1) },
       { label: t("ecRowDown"), keys: "Alt+↓", disabled: i === rows.length - 1, run: () => move({ row: i, cell: TOOLS }, 1) },
@@ -271,6 +277,9 @@ export default function PlanColumns() {
                     ? <><ValuesCell name={c.name} value={c.text} words={c.role !== "param" || asked.has(c.name)} held={baseOf(c.role) === "hold"} label={t("plEnvelope")} none={lacks(c) ? t(baseOf(c.role) === "hold" ? "plNotSent" : "plNoValuesRun") : ""}
                         onEnter={() => go("new")} onDone={() => go({ row: i, cell: VALUES })}
                         choices={c.role === "option"} seen={seen[c.name]?.slice(0, 6).join(", ")} />
+                      {/* T12: of values typed as a list - with the caret in them, or once one is preferred. Its place is kept: nothing moves */}
+                      {c.role === "param" && !asks(c) && !c.text.includes(":") && (study.prefer?.[c.name] !== undefined || parseValues(c.text).length > 1) && <button type="button" tabIndex={-1} className="linklike pl-prefer" data-on={study.prefer?.[c.name] !== undefined ? "1" : "0"}
+                        title={t("ecPreferWhy")} onMouseDown={(e) => e.preventDefault()} onClick={() => { void preferOf(c); }}>{study.prefer?.[c.name] !== undefined ? t("ecPrefers", { v: study.prefer[c.name] }) : t("ecPreferAsk")}</button>}
                       {asks(c) && <KindAsk name={c.name} />}
                       {c.role === "assume" && (countOf(c) ?? 0) > 1 && assumedAt(c.name) === undefined && <AssumeAsk values={parseValues(c.text)} onPick={(v) => editStudy((x) => setAssumedValue(x, c.name, v))} />}
                       {c.role === "param" && g.limits[c.name] && <span className="hint pl-limit-says">{t("ecLimitOnInput", { c: `\u2068${c.name}\u2069` })}</span>}
@@ -282,7 +291,7 @@ export default function PlanColumns() {
                 </tr>
               )))}
               <tr key="new" className="pl-new-row"><td className="sw-col-name"><input className="su-in pl-new" aria-label={t("plNewColumn")} placeholder={t("ecNewRow")} dir="ltr"
-                onPaste={onPaste} onBlur={(e) => { add(e.target.value); e.target.value = ""; }}
+                onPaste={onPaste} onBlur={(e) => { const at = e.target, v = at.value; if (v) afterPress(() => { add(v); at.value = ""; }); }}
                 onKeyDown={(e) => {
                   const box = e.currentTarget;
                   if (e.key === "Escape") box.value = "";

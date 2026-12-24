@@ -8,6 +8,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg, open_example  # noqa: E402,F401
+from test_sweeps_flow import _panel  # noqa: E402
 from test_sweeps_workspace import _flow, _folds, _next_round, _run_tab  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -91,7 +92,7 @@ def test_a_copy_of_the_demo_runs_the_loop(pg):
     _run_tab(pg, "rounds")
     pg.wait_for_selector(".nr-tabs[data-tab=rounds] .lp-rounds")
     pg.locator(".sw-step-btn[data-flow=results]").click()
-    pg.locator(".sw-center-tabs [data-tab=together]").click()
+    _panel(pg, "The systems together")
     pg.wait_for_selector("[data-shot='study'][data-settled='1']", timeout=60000)
     assert pg.locator(".cp-rank tbody tr[data-rank='1']").count() == 1           # the round's results ranked
     assert os.path.isdir(os.path.join(folder, "results", "A"))                    # read from where the program wrote them
@@ -191,6 +192,7 @@ def test_the_results_folder_emptied_when_asked(pg):
             f.write(text)
     # (table A's file count; the question counts every table's folder)
     before = {n for n in os.listdir(place) if n.endswith(".csv")}
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)            # it goes there by itself first
     _flow(pg, "next")
     pg.locator(".rc-run:enabled").click()
     dlg = pg.locator(".dialog.small", has_text="Empty before round 2?")

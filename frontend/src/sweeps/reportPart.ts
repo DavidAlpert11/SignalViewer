@@ -17,7 +17,7 @@ import { filterText, fmtValue } from "./scales";
 import { acrossOf, sweepsIdle, useSweeps, wireQuestion, type Study } from "./state";
 import { heldOf, judgeText, noScenario } from "./coverage";
 import { reopenLastStudies } from "./reopen";
-import { activeColumns, activeParams, colLabel, showKeyOf, mapAxes, mapList, mapSpec, scopeKey, scopeMask, setColumns, shownAxes, tableColumns, tableRows } from "./view";
+import { activeColumns, activeParams, colLabel, showKeyOf, showWord, mapAxes, mapList, mapSpec, scopeKey, scopeMask, setColumns, shownAxes, tableColumns, tableRows } from "./view";
 import { KINDS } from "./next";
 import { journalLine, reportJournal } from "./journal";
 import { splitColumn, splitRows } from "./split";
@@ -25,6 +25,8 @@ import type { MapSpec } from "./model";
 import { goalName } from "../components/sweeps/GoalsStep";
 import { deskOf } from "../components/sweeps/Desk";
 import { contourReport } from "./contour";
+import { conclusionQuestion } from "./conclusion";
+import { bossPicture } from "./bossParts";
 
 type Lang = "en" | "he";
 
@@ -68,7 +70,7 @@ function processLines(t: TFn, s: Study): string[] {
     out.push(t(per ? "swRepFilterRuns" : "swRepFilter", { c: colLabel(t, s, name), what: filterText(f, (per ? runCols : cols).get(name) ?? cols.get(name)) }) + ` (${t("tpAsFiltered")})`);
   }
   const k = showKeyOf(s);
-  if (k !== "all") out.push(t("swRepShown", { what: k === "holds" ? t("swShowHoldsWord") : k === "fail" ? t("swShowFailWord") : (v.groups ?? []).find((g) => g.id === k)?.name ?? k }));
+  if (k !== "all") out.push(t("swRepShown", { what: showWord(t, s) }));
   if (v.tableSort && setColumns(s).has(v.tableSort.column))
     out.push(t(v.tableSort.desc ? "swRepSortedDesc" : "swRepSorted", { c: colLabel(t, s, v.tableSort.column) }));
   if (v.rerun.length) out.push(t("swRepRerun", { n: v.rerun.length }));
@@ -126,10 +128,28 @@ async function refreshSplit(s: Study, lang: Lang): Promise<void> {
   } catch { split = null; /* the part without it */ }
 }
 
+/* The one picture of Results opens the part (owner, 2026-12-24: the main thing first). It is drawn here, as on the page for the
+   boss; the conclusion asks the server, so - as Split by - the last one drawn is kept. */
+const leads: Partial<Record<Lang, { key: string; png: string; caption: string }>> = {};      // one for each language: a part is kept in both
+const drawing = new Set<string>();
+const decisionOf = (s: Study) => { const { assume, prefer, chosen } = conclusionQuestion(s); return { assume, prefer, chosen }; };
+const leadKey = (s: Study, lang: Lang): string => `${lang}|${s.tableId}|${JSON.stringify(conclusionQuestion(s))}`;
+async function refreshLead(s: Study, lang: Lang): Promise<void> {
+  const key = leadKey(s, lang);
+  if (leads[lang]?.key === key || drawing.has(key) || !s.answer || !s.question.goal) return;
+  drawing.add(key);
+  const t: TFn = (k, v) => translate(lang, k, v);
+  try {
+    const c = await sweepApi.conclusion(s.tableId, conclusionQuestion(s)), p = await bossPicture(t, s, c);
+    if (p) leads[lang] = { key, ...p };
+  } catch { /* the part without it */ } finally { drawing.delete(key); }
+}
+
 /** The active table's part: what sweep_report.py needs, as the Sweeps report sent it. */
 function tablePart(study: Study, lang: Lang): Record<string, unknown> | null {
   const a = study.answer;
   if (!a) return null;
+  void refreshLead(study, lang);                              // (for the next time it is read, when it is not this one)
   const t: TFn = (k, v) => translate(lang, k, v);
   const figs = reportFigures(study);
   const setCols = new Set(a.sets.map((c) => c.name));
@@ -151,7 +171,7 @@ function tablePart(study: Study, lang: Lang): Record<string, unknown> | null {
   // the ranking, as Results' table: what is only filtered in Data's plot changes no table (its picture says it is filtered)
   const rows = tableRows(study, true), filtered = shown.length < n;
   return {
-    id: study.tableId, question: wireQuestion(study), title: study.name, subtitle: study.sources.join(" + "), sections, labels: { ...reportLabels(t, study), ...(filtered ? { "#plot": `${t("swCenterLines")} (${t("tpAsFiltered")})` } : {}) },
+    id: study.tableId, question: wireQuestion(study), decision: decisionOf(study), picture: leads[lang]?.key === leadKey(study, lang) ? { png: leads[lang].png, caption: leads[lang].caption } : null, title: study.name, subtitle: study.sources.join(" + "), sections, labels: { ...reportLabels(t, study), ...(filtered ? { "#plot": `${t("swCenterLines")} (${t("tpAsFiltered")})` } : {}) },
     ready: !study.studyTable,
     summary: [[t("swRuns"), a.counts.rows], [t("swSets"), a.counts.sets], ...(noScenario(study) ? [] : [[t("swCombos"), a.counts.combos]]),
       [t("swRepHolding"), `${heldOf(study)} / ${a.counts.sets}`], ...(noScenario(study) ? [] : [[t("swMissing"), a.counts.sets - a.counts.complete]]), [t("swRepShownNow"), rows.length]],
@@ -269,6 +289,7 @@ export async function putInReport(): Promise<void> {
   const lang = metaOf(app.ws, app.lang).lang as Lang;
   const s = active();
   if (!studyOpen() && s) await refreshSplit(s, lang);
+  if (s) await refreshLead(s, lang);
   // TR8: by the table's name, so another table chosen in Sweeps later does not change it (a name the reference
   // cannot hold, or two tables of one name: the active one, as before); a document that has it - or an older plain
   // [[sweep]] - is only shown
@@ -279,11 +300,11 @@ export async function putInReport(): Promise<void> {
   const ref = pinned ? `[[sweep ${name}]]` : "[[sweep]]";
   const has = pinned ? new RegExp(`\\[\\[\\s*sweep\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*(\\||\\]\\])`, "i").test(text) : false;
   if (!has && !/\[\[\s*sweep\s*(\||\]\])/i.test(text)) {
-    // SM-E20: a report nobody wrote yet (no text, no title) is the study's report - titled by its name, not "Report"
+    // SM-E20: a report nobody wrote yet (no text, no title) is the study's report - titled by its name, not "Report", and opening with its decision (no *process in brief* above it)
     const fresh = !!name && !app.ws.report?.doc?.text && !metaOf(app.ws, app.lang).title.trim();
     app.commit((ws) => {
       if (!fresh) return appendToDoc(ws, app.lang, `${name ? `## ${name}\n\n` : ""}${ref}`);
-      ws.report = { ...metaOf(ws, app.lang), doc: { v: 1, text: placePiece(defaultDocText(ws, app.lang).replace(/^# .*$/m, () => `# ${name}`), ref) } };
+      ws.report = { ...metaOf(ws, app.lang), doc: { v: 1, text: placePiece(defaultDocText(ws, app.lang).replace(/^# .*$/m, () => `# ${name}`).replace(/^\[\[process\]\]\n+/m, ""), ref) } };
       return ws;
     });
   }

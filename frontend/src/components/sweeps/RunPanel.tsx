@@ -30,10 +30,13 @@ import { useCheck } from "../../sweeps/useHelp";
 import { newOutputs } from "../../sweeps/tried";
 import { saidText } from "../../sweeps/helpText";
 import NextTabs from "./RoundsView";
+import { AroundInputs } from "./AroundInputs";
+import { aroundSaid, setWords } from "../../sweeps/around";
 import { useNextTable, useSentRound, useSentTable, type View } from "../../sweeps/roundTable";
 import { studyApi } from "../../sweeps/studyApi";
 import type { TryRun } from "../../sweeps/studyTypes";
-import { atTime, before } from "../../sweeps/roundNow";
+import { chooseWay } from "../../sweeps/nextWay";
+import { atTime, before, timeOf } from "../../sweeps/roundNow";
 import { loopAct } from "../../sweeps/loopAct";
 import { onPlaceRequest, placeAsked } from "../../sweeps/studyOpen";
 import type { TableState } from "./RunTable";
@@ -89,7 +92,7 @@ function useTable(k: { running: boolean; again: boolean; outdated: boolean }): T
   const setView = (v: View | null) => { setPicked(v); setSel(null); setPage(0); setOnly(""); };
   const [was, setWas] = useState(k.running);
   if (was !== k.running) { setWas(k.running); setView(k.running ? "sent" : null); }        // a round starts: its runs, live; it ended: the next one
-  const next = useNextTable(view === "next" ? page : 0);
+  const next = useNextTable(view === "next" ? page : 0, n);
   const sent = useSentTable(view === "sent", view === "sent" ? page : 0, only, n);
   return { view, setView, sel, setSel, page, setPage, next, sent, only, setOnly, again: () => setN(n + 1), each, setEach, adds, askAdd: () => setAdds(adds + 1) };
 }
@@ -99,7 +102,8 @@ function OwnRounds() {
   const { k, running, again } = useRound();
   const outdated = useSweeps((s) => !!s.common.loopProgress?.outdated);
   const table = useTable({ running, again, outdated });
-  const [tried, setTried] = useState<TryRun | null>(null);
+  // the answer of *Try one*, when it ran, and its place while it runs (what is under it must not move when it comes)
+  const [tried, setTried] = useState<{ r: TryRun; at: number } | "running" | null>(null);
   const [tab, setTab] = useState<Tab>("runs");
   const [open, setOpen] = useState<ReadonlySet<Panel>>(new Set());
   const show = (p: Panel, on: boolean) => setOpen((x) => { const y = new Set(x); if (on) y.add(p); else y.delete(p); return y; });
@@ -113,10 +117,11 @@ function OwnRounds() {
   const stop = useStopped(k, table);
   return (
     <>
-      <NextRound table={table} stop={stop} tried={tried} onTried={setTried} more={more} />
+      <NextRound table={table} stop={stop} tried={tried && tried !== "running" ? tried.r : null} onTried={(r) => setTried(r && r !== "running" ? { r, at: Date.now() } : r)} more={more} />
       {open.has("until") && <Opened title={t("rxStopTitle")} className="rc-until" onClose={() => show("until", false)}><RunUntil stopped={stop.stopped} /><StopWhen /></Opened>}
       {open.has("advanced") && <Advanced onClose={() => show("advanced", false)}><RoundsMore k={k} table={table} /></Advanced>}
-      {tried && <TryAnswer r={tried} onClose={() => setTried(null)} />}
+      {tried === "running" && <div className="su-tried" role="status"><p>{t("suTryBusy")}</p></div>}
+      {tried && tried !== "running" && <TryAnswer r={tried.r} at={tried.at} onClose={() => setTried(null)} />}
       <RunHow k={k}><SelectedRun k={k} s={table} /></RunHow>
       <NextTabs table={table} tab={tab} onLimit={() => show("advanced", true)} onRuns={() => setTab("runs")} how={<HowChosen table={table} />} />
     </>);
@@ -135,7 +140,7 @@ function HowChosen({ table }: { table: TableState }) {
   if (first || nx?.start) return <><TakeFromEnvelope /><TakeNotes /></>;
   if (again && !outdated) return null;
   const typed = nx?.typed;
-  return <><StrategySelect typed={typed} onMany={() => setMany(true)} />{many && !typed?.on && <PoolTake />}{!typed?.on && <NextChoice />}</>;
+  return <><StrategySelect typed={typed} left={nx?.left} around={nx?.around !== undefined} onMany={() => setMany(true)} />{many && !typed?.on && <PoolTake />}{!typed?.on && <NextChoice />}{nx?.around?.mode === "one" && !typed?.on && <AroundInputs a={nx.around} />}</>;
 }
 
 /** The command of the row selected in the table (the first one when none is). */
@@ -167,21 +172,22 @@ function useStopped(k: number, table: TableState): Stop {
   const none = nx?.kind === "none" && !table.next.busy ? (nx.code === "none_counted" ? t("rvNoneCounted") : nx.error) : "";         // the server cannot make the round: it says why
   const used = nx?.kind === "exhausted" && !table.next.busy;                   // said in the table, with what to do
   const stopped = miss.length ? t("rcMissingTitle", { k }) : first ? saidText(t, "check", first)
-    : known && (nx.problem_count > 0 || !nx.counts.runs) ? t(nx.problem_count > 0 ? "rnBlocked" : "rtNoneTicked") : used ? t("rtExhausted") : none;
+    : known && (nx.problem_count > 0 || !nx.counts.runs) ? t(nx.problem_count > 0 ? "rnBlocked" : "rtNoneTicked") : used ? aroundSaid(t, nx.around) || t("rtExhausted") : none;
   return { miss, stopped, quiet: miss.length > 0 || elsewhere.length > 0 || ((used || !!none) && table.view === "next"), elsewhere };
 }
 
 /** SM-E4: one run started now, apart from every round - the row selected, else the first. What it did is said under its
  *  command. */
-function TryOne({ table, missing, main, onTried }: { table: TableState; missing: boolean; main: boolean; onTried: (r: TryRun | null) => void }) {
+function TryOne({ table, missing, main, onTried }: { table: TableState; missing: boolean; main: boolean; onTried: (r: TryRun | "running" | null) => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const go = async () => {
     if (isUnsaved() || !useSweeps.getState().common.path) { if (!(await saveStudyDialog(t, "run"))) return; }
     const path = useSweeps.getState().common.path;
     if (!path) return;
-    setBusy(true); onTried(null);
-    try { onTried(await studyApi.tryRun(path, table.view, table.sel ?? undefined)); } catch (e) { notifyError(e); } finally { setBusy(false); }
+    setBusy(true); onTried("running");
+    // (the round is asked again: how long it takes is known now)
+    try { onTried(await studyApi.tryRun(path, table.view, table.sel ?? undefined)); table.again(); } catch (e) { onTried(null); notifyError(e); } finally { setBusy(false); }
   };
   // asked for from Columns (*Try one run* where there is no goal yet): done here, once
   const asked = useSweeps((s) => s.tryAsked);
@@ -208,7 +214,7 @@ function SpaceSummary() {
   return (
     <div className="rc-space" aria-label={t("rcSpace")} title={t("rcSpaceHint")}>
       <span className="su-row"><b>{t("rcSpace")}</b>{runs !== null && runs !== undefined && <span className="card-meta rc-space-runs">{t("rcSpaceRuns", { runs: fmtInt(runs, lang) })}</span>}
-        <button className="linklike rc-space-edit" onClick={() => useSweeps.setState({ part: "setup", narrowOpen: false })}>{t("rcSpaceEdit")} →</button></span>
+        <button className="linklike rc-space-edit" onClick={() => useSweeps.setState({ part: "setup" })}>{t("rcSpaceEdit")} →</button></span>
       <ul className="rc-space-list">
         {cols.map((c) => <li key={c.name} data-col={c.name} className={c.role === "hold" ? "hold" : ""}><bdi dir="ltr"><b>{c.name}</b>: <code>{c.text}</code></bdi></li>)}
       </ul>
@@ -306,7 +312,7 @@ function OtherWays({ table }: { table: TableState }) {
 
 /** The answer: which round and how many runs, what they are, the best so far - and what is missing for it, each a link to
  *  where it is given. */
-function NextRound({ table, stop, tried, onTried, more }: { table: TableState; stop: Stop; tried: TryRun | null; onTried: (r: TryRun | null) => void; more: MoreState }) {
+function NextRound({ table, stop, tried, onTried, more }: { table: TableState; stop: Stop; tried: TryRun | null; onTried: (r: TryRun | "running" | null) => void; more: MoreState }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const study = useSweeps((s) => s.common.study)!;
@@ -339,7 +345,7 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
           <h1 className="rn-answer">{title}</h1>
           {running ? now && <NowLine now={now} />
             : left ? back && <p className="rn-why rn-came-back">{t("rvBack", { n: fmtInt(back.n, lang), of: fmtInt(back.of, lang) })}{cut?.why === "disk_full" ? `. ${t("rvMakeRoom")}` : time && ` · ${time}`}</p>
-              : !setup.length && !!c?.runs && <RoundMath nx={nx!} />}
+              : !setup.length && !!c?.runs && <RoundMath nx={nx!} all={!stopped && (first || goal) && !tryFirst ? first || !!nx!.start ? "start" : "left" : null} />}
         </div>
         <RunButtons k={k} first={first} stopped={stopped} runs={runs} left={left} shown={known ? nx.proposal : undefined} quiet={tryFirst || goalFirst || toAdd}
           tryOne={<TryOne table={table} missing={miss.length > 0} main={tryFirst} onTried={onTried} />}
@@ -366,7 +372,7 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
 }
 
 /** "6 new combinations near the best × 2 values of wind · 7 at a time: about 57 hours" - as the table holds it: what is sent. */
-function RoundMath({ nx }: { nx: NextTable }) {
+function RoundMath({ nx, all }: { nx: NextTable; all: "start" | "left" | null }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const study = useSweeps((s) => s.common.study)!;
@@ -377,12 +383,25 @@ function RoundMath({ nx }: { nx: NextTable }) {
   const c = { ...nx.counts, sets: nx.counts.sets - (extra?.n ?? 0) }, per = c.sets ? (nx.total - (extra?.runs ?? 0)) / c.sets : 0, seeds = mcSamples(study, pool?.scenarios), times = per / Math.max(1, seeds);
   const held = planColumns(study).filter((x) => (x.role === "hold" || x.role === "assume") && nx.columns.some((y) => y.name === x.name)).map((x) => x.name);
   const whole = Number.isInteger(times) && !c.added && !c.off;                 // runs unticked or added: the button's number says it
-  const n = fmtInt(c.sets, lang), way = nx.kind === "new" && c.sets > 1 ? nx.way : "";
-  const said = [way === "near" ? t("rvNear", { n }) : way === "pool" ? t("rvPool", { n }) : way === "typed" ? t("rvTyped", { n }) : c.sets === 1 ? t("rxOneSet") : t("rxSets", { sets: n }),
+  const n = fmtInt(c.sets, lang), way = nx.kind === "new" && c.sets > 1 ? nx.way : "", a = nx.kind === "new" ? nx.around : null;
+  // how much of everything typed it is, and all of it in one press beside it
+  const of = pool && !pool.estimated ? pool.sets : null, sized = nx.kind === "new" && of !== null && !c.added && !c.off ? { n, of: fmtInt(of, lang) } : null;
+  const pick = pickOf(study)?.how ?? "grid";
+  const part = !sized ? "" : nx.way === "start" ? (c.sets >= of! ? t("rvAllOf", { n }) : t(pick === "spread" ? "rvSpreadOf" : pick === "first" ? "rvFirstOf" : pick === "where" ? "rvWhereOf" : "rvGridOf", sized))
+    : "";
+  const l = nx.left, mine = nx.way === "left";
+  const rest = !all || nx.kind !== "new" || mine ? null : all === "start" ? (pool && !pool.estimated && pool.runs !== null && pool.runs <= MANY_RUNS ? { runs: pool.runs, all: true, of: 0, sets: 0 } : null) : l?.sets ? { runs: l.runs, all: l.all, of: l.rest.sets, sets: l.sets } : null;
+  const leftSaid = mine && l ? (l.all ? t("rvLeftOf", { n }) : t("rvLeftSome", { n, of: fmtInt(l.rest.sets, lang) })) : "";
+  const said = [part || leftSaid ? part || leftSaid : a?.mode === "one" && a.values ? (!a.best ? t("rvAroundThis", { n, set: `\u2066${setWords(a.values)}\u2069` }) : c.sets === 1 ? t("rvAroundOne") : t("rvAround", { n }))
+    : a?.mode === "several" && way === "near" && a.of.length + a.more > 1 ? t("rvAroundFew", { n, m: a.of.length + a.more }) : way === "near" ? t("rvNear", { n }) : way === "pool" ? t("rvPool", { n }) : way === "typed" ? t("rvTyped", { n }) : c.sets === 1 ? t("rxOneSet") : t("rxSets", { sets: n }),
     ...(whole && times > 1 && nx.tables.length > 1 ? [t("rxTimesTables", { n: fmtInt(times, lang), t: nx.tables.length })] : whole && times > 1 && held.length ? [held.length === 1 ? t("rxTimesCol", { n: fmtInt(times, lang), col: `\u2068${held[0]}\u2069` }) : t("rxTimesMany", { n: fmtInt(times, lang), cols: `\u2068${held.join(", ")}\u2069` })] : []),
     ...(whole && seeds > 1 ? [t("rxTimesSeeds", { n: fmtInt(seeds, lang) })] : [])];
   const time = before(t, nx.estimate);
-  return <p className="rn-why rc-math" data-runs={c.runs} data-sets={c.sets}>{said.join(" × ")}{time && <> · <span className="rn-time">{time}</span></>}</p>;
+  return <p className="rn-why rc-math" title={a?.mode === "several" && a.of.length ? t("rvAroundFewTip", { n: a.of.length + a.more, list: a.of.map((x) => setWords(x.values)).join(" · ") }) : undefined} data-runs={c.runs} data-sets={c.sets}>{said.join(" × ")}{time && <> · <span className="rn-time">{time}</span></>}
+    {rest && rest.runs > c.runs && <>{" · "}<button className="linklike rn-run-all" data-runs={rest.runs} onClick={() => {
+      editStudy((x) => (all === "start" ? setPick(x, { how: "all" }) : chooseWay(x, "left", !!nx.typed)));
+      void loopAct(t, "next");
+    }}>{[rest.all ? t(all === "start" ? "rvRunAll" : "rvRunLeft", { runs: fmtInt(rest.runs, lang) }) : t("rvRunMore", { n: fmtInt(rest.sets, lang), of: fmtInt(rest.of, lang), runs: fmtInt(rest.runs, lang) }), timeOf(t, nx.estimate, rest.runs)].filter(Boolean).join(", ")}</button></>}</p>;
 }
 
 /** D1: what was typed since the last round, and whether this round runs it. */
@@ -412,9 +431,7 @@ const HOWS: { how: RoundPick["how"] | "grid"; key: "tkGrid" | "tkFirst" | "tkSpr
   { how: "grid", key: "tkGrid", tip: "tkGridTip" }, { how: "first", key: "tkFirst", tip: "tkFirstTip" }, { how: "spread", key: "tkSpread", tip: "tkSpreadTip" },
   { how: "where", key: "tkWhere", tip: "tkWhereTip" }, { how: "all", key: "tkAll", tip: "tkAllTip" },
 ];
-const SMALL_ENVELOPE = 200;          // runs: a small envelope is usually meant to be run whole
 const setTake = (p: RoundPick | null) => editStudy((x) => setPick(x, p));
-const takeAll = () => setTake({ how: "all" });
 
 /** EV1: what round 1 takes from the envelope - the start grid (as before), or the first n / a spread n / where a
  *  condition holds / all of it; the count of what that is comes from the server (the envelope is never listed here). */
@@ -438,8 +455,7 @@ function TakeFromEnvelope() {
   );
 }
 
-/** What is worth saying about round 1's choice: too many runs, a condition that matches few, a range with no step, a small
- *  envelope not taken whole. */
+/** What is worth saying about round 1's choice: too many runs, a condition that matches few, a range with no step. */
 function TakeNotes() {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -454,9 +470,6 @@ function TakeNotes() {
       {pick && took?.capped && <p className="hint tk-capped">{t("tkCapped", { n: fmtInt(took.checked, lang) })}</p>}
       {!!pool?.continuous.length && pick?.how !== "spread" && <p className="hint tk-cont">{t("tkContinuous", { names: pool.continuous.join(", ") })}</p>}
       {pick && error && <p className="sw-warn tk-error" role="alert">{error}</p>}
-      {/* the student's review: the start grid skipped values of a small envelope typed in full - say it, offer all */}
-      {!pick && pool?.runs != null && pool.runs <= SMALL_ENVELOPE && <p className="hint tk-small">{t("tkSmall", { total: fmtInt(pool.runs, lang) })}{" "}
-        <button className="linklike tk-take-all" onClick={takeAll}>{t("tkTakeAll")}</button></p>}
     </>
   );
 }

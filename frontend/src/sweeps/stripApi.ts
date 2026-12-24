@@ -4,7 +4,7 @@ import { call } from "../api";
 import type { Said } from "./helpApi";
 import type { WireCol } from "./decode";
 import type { WireQuestion } from "./api";
-import type { Density } from "./model";
+import type { Concluded, Density } from "./model";
 import type { Study } from "./studyTypes";
 
 type Values = Record<string, string | number | null>;
@@ -13,8 +13,12 @@ export interface ChipBest { values: Values; goal: number | null; score?: number 
 export interface Chip {
   round?: number; table?: string; name?: string; as?: "join" | "compare";
   runs: number; sets: number; holding: number; best: ChipBest | null; star: boolean; counted: boolean; can_count: boolean;
+  /** its best by itself, when another round's newer result of the same combination counts instead */
+  own_best?: ChipBest | null; why_not?: { code: string; args: { round: number; goal: number | null; own: number | null } } | null;
   /** why it is not counted (a table), or left_out (a round) */
   why?: "unticked" | "match_columns" | "file_changed" | "file_gone" | "file" | "compare" | "not_read" | "left_out";
+  /** a joined table: how many of its rows count (the rounds ran the others again) */
+  new?: number;
   missing?: string[]; only?: string[]; part?: boolean; no_result?: number;
   back?: number; failed?: number; not_run?: number; unmatched?: number; waiting?: number;
   when?: string; how?: string; changed?: { added?: string[]; removed?: string[]; goal?: { was: string; now: string } } | null;
@@ -34,7 +38,7 @@ export interface ComputedOn {
 }
 export interface StripWarning { code: string; round?: number | null; was_round?: number; fix?: { code: string; args: { rounds: number[] } }; rounds?: number[]; used?: number | null; state?: string; runs?: number; sent?: number; back?: number; failed?: number; not_run?: number;
   table?: string; name?: string; path?: string; values?: Values; score?: number; best?: number | null; text?: string }
-export interface StripAnswer { kind: "study" | "tables"; many: boolean; all_counted: boolean; one: Chip | null; chips: Chip[]; computed_on: ComputedOn; warnings: StripWarning[]; said: string[] }
+export interface StripAnswer { kind: "study" | "tables"; many: boolean; all_counted: boolean; one: Chip | null; chips: Chip[]; computed_on: ComputedOn; warnings: StripWarning[]; said: string[]; /** ready tables: what was looked for in their rows (R10) */ checked?: { double: number; empty: number; shared: number; said: Concluded[] } | null }
 
 export interface ReadRounds { typed: string; rounds: number[] | null; text: string | null; count: number | null; runs: number | null; of: number;
   ask: (Said & { choices: { code: "all_but" | "last"; text: string; count: number; runs: number | null }[] }) | null; error: (Said & { fix?: string | null }) | null }
@@ -43,22 +47,31 @@ export interface ReadRounds { typed: string; rounds: number[] | null; text: stri
 export type Show = "all" | { round: number } | { table: string };
 export interface ShownRuns { columns: WireCol[]; sampled: boolean; total: number; n: number; cap?: number; kept?: number; density?: Density }
 
-export interface Beside { values: Values; column?: string; goal: number | null; holds: boolean }
-export interface Sure { best: Beside | null; column?: string; direction?: "min" | "max"; how?: "steps" | "closest" | "none"; beside?: Beside[]; hold?: number;
-  limits?: { label: string; column: string; margin: number; pct: number | null }[] }
 
 export type Which = "best" | "top" | "holding";
 export interface BestTable { columns: { name: string; group: string }[]; rows: (string | number | null)[][]; sets: number; runs: number; commands: "written" | "none" | "capped"; problem: string }
-interface BestAsk { id: string; question: WireQuestion; which: Which; n?: number; per_run?: boolean; study?: Study; study_path?: string }
+interface BestAsk { id: string; question: WireQuestion; which: Which; n?: number; per_run?: boolean; /** with "top": the best n of each scenario */ each?: boolean; /** this combination, not the best (the chosen one's command) */ set?: Record<string, unknown>; study?: Study; study_path?: string }
 
 /** a table from outside, checked against the study (backend svcore/table_match.py) */
 export interface Answers { match?: Record<string, string>; unit?: Record<string, "same" | "convert" | "other" | number>; values?: Record<string, string | number | null> }
-export interface TableQuestion extends Said { choices: { code: "convert" | "same" | "other" | "match" | "value" | "not_known"; args?: Record<string, unknown>; answer: Answers }[] }
+export interface TableQuestion extends Said { /** the answer it has (TableCheck.answered) */ given?: Answers; choices: { code: "convert" | "same" | "other" | "match" | "value" | "not_known"; args?: Record<string, unknown>; answer: Answers }[] }
 export interface TableCheck {
   file: string; name: string; rows: number; ask: boolean; id?: string;
   columns: { name: string; kind: "input" | "scenario" | "output"; read_by: ("goal" | "limit")[]; file_column: string | null; how: string; convert?: { scale: number; offset: number }; value?: unknown; suggested?: string | null }[];
-  only_in_file: string[]; questions: TableQuestion[]; join: { allowed: boolean; why: Said[] };
+  only_in_file: string[]; questions: TableQuestion[];
+  /** the questions that were answered, each with its answer: *Change* shows them */
+  answered?: TableQuestion[]; join: { allowed: boolean; why: Said[] };
   compare: { new: number; common: number; said: Said } | null; notes: Said[]; line: Said | null; marked: "compare" | null; doubles: Doubles | null;
+}
+/** A question answered (again): only its column's answer is another, the rest stay (people test O3). */
+export function answeredWith(now: Answers, q: TableQuestion, a: Answers): Answers {
+  const c = String(q.args?.column ?? "");
+  const but = <T,>(x: Record<string, T> | undefined, drop: (k: string, v: T) => boolean) => Object.fromEntries(Object.entries(x ?? {}).filter(([k, v]) => !drop(k, v)));
+  const missing = q.code === "missing_input";
+  return { match: { ...but(now.match, (_, v) => missing && v === c), ...a.match },
+    // a column of the file named for it now: "not the same column", said of another one, is over
+    unit: { ...but(now.unit, (k) => k === c && (!missing || !!a.match)), ...a.unit },
+    values: { ...but(now.values, (k) => k === c), ...a.values } };
 }
 interface Refused { refused?: Said }
 interface TableAsk { study: Study; study_path: string; table?: string }
@@ -72,7 +85,6 @@ export const stripApi = {
   /** the plot's *Show*: evaluate's drawing of what is not counted too; `#counted` per run, `#set` -1: not in the answer */
   shown: (id: string, question: WireQuestion, show: Show, draw: Record<string, unknown>) =>
     call<{ runs: ShownRuns; rows: number; counted: number }>("/api/sweep/shown", { id, question, show, ...draw }),
-  sure: (id: string, question: WireQuestion) => call<Sure>("/api/sweep/sure", { id, question }),
   best: (ask: BestAsk) => call<BestTable>("/api/sweep/best", ask),
   bestExport: (ask: BestAsk, path: string) => call<{ path: string; rows: number; problem: string }>("/api/sweep/best/export", { ...ask, path }),
   tableCheck: (ask: TableAsk, file: string, answers?: Answers) => call<TableCheck & Refused>("/api/sweeps/table/check", { ...ask, file, answers }),

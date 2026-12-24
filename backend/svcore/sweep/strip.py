@@ -19,6 +19,11 @@ SCENARIOS = 30                               # ... of a compared table told one 
 SHOW = 8                                     # more chips than this: the last ones, with the unticked ones and the star's
 
 
+def first_whole(d: Dict[str, Any]) -> Optional[int]:
+    from svcore.sweep.conclude import first_whole as f
+    return f(d)
+
+
 def of_row(df: pd.DataFrame, source: Optional[str], rounds: bool) -> np.ndarray:
     """Each row's chip: `r2` - its round; `t:design_A` - its ready table; "" - neither (the table a study began from)."""
     out = np.full(len(df), "", dtype=object)
@@ -105,10 +110,10 @@ def _counts_as(p: Prepared, a: Dict, cnt: Optional[counted.Counting], chips: Dic
 
 def star_of(p: Prepared, a: Dict, cnt: Optional[counted.Counting]) -> Optional[str]:
     """The chip the best is in: the newest of its runs."""
-    rank = a["data"]["#rank"]
-    if not np.isfinite(rank).any():
+    i = first_whole(a["data"])
+    if i is None:                                          # (C4: each measured in some scenarios only - no star over them)
         return None
-    df = p.df.loc[p.set_id == int(np.nanargmin(rank))]
+    df = p.df.loc[p.set_id == i]
     if cnt is None:
         return str(of_row(df, _source(df, cnt), False)[0])
     return str(of_row(df, _source(df, cnt), True)[int(np.argmax(counted.round_numbers(df)))])
@@ -165,15 +170,15 @@ def beside(s: studies.Study, t: studies.TableSpec, r: ready_tables.Ready, p: Pre
     ours = p.df if p.back is None else p.df.loc[p.back]
     holds = [c for c in p.holds if c in df.columns]
 
-    def best(d: pd.DataFrame) -> Tuple[int, int, Optional[Dict[str, Any]]]:
+    def best(d: pd.DataFrame, study: bool = False) -> Tuple[int, int, Optional[Dict[str, Any]]]:
         if not len(d):
             return 0, 0, None
         try:
-            p2 = prepare(d.reset_index(drop=True).drop(columns=["round", "run_id"], errors="ignore"), q2)
+            p2 = prepare(d.reset_index(drop=True).drop(columns=["round", "run_id"], errors="ignore"), {**q2, "strict": study})
             a = answer(p2, q2)["data"]
         except (QuestionError, DerivedError):
             return 0, 0, None
-        i = int(np.nanargmin(a["#rank"])) if np.isfinite(a["#rank"]).any() else None
+        i = first_whole(a)
         return p2.n_sets, int((a["#holds"] == 1).sum()), None if i is None else {"values": {c: _py(a[c][i]) for c in p2.params}, "goal": _py(a["#goal"][i])}
 
     def at(d: pd.DataFrame) -> pd.Series:
@@ -182,11 +187,32 @@ def beside(s: studies.Study, t: studies.TableSpec, r: ready_tables.Ready, p: Pre
     mine, theirs = list(dict.fromkeys(a)), list(dict.fromkeys(b))
     both = [x for x in theirs if x in set(mine)]
     out["sets"], out["holding"], out["best"] = best(df.loc[a.isin(both)])
-    out["beside"] = {"scenarios": len(both), "of": len(set(mine) | set(theirs)), "best": best(ours.loc[b.isin(both)])[2]}
+    out["beside"] = {"scenarios": len(both), "of": len(set(mine) | set(theirs)), "best": best(ours.loc[b.isin(both)], True)[2]}
     if len(both) < len(set(mine) | set(theirs)):
-        out["beside"]["each"] = [{"at": dict(zip(holds, x)), "best": best(df.loc[a == x])[2], "study": best(ours.loc[b == x])[2]}
+        out["beside"]["each"] = [{"at": dict(zip(holds, x)), "best": best(df.loc[a == x])[2], "study": best(ours.loc[b == x], True)[2]}
                                  for x in [*theirs, *(y for y in mine if y not in set(theirs))][:SCENARIOS]]
     return out
+
+
+def checked(p: Prepared, q: Dict) -> Optional[Dict[str, Any]]:
+    """R10, was the data looked at: rows that are there twice, empty cells in what is judged, combinations in more than one
+    table - each said, none silently. None: a study's rounds (they have their own sentence)."""
+    from svcore.sweep.conclude import said
+    if p.counting is not None or not len(p.df):
+        return None
+    src = source_of(p.asked[0] if p.asked else p.df)
+    keys = [c for c in [*p.params, *p.holds] if c != src]
+    twice = int(p.df[[*keys, *p.outputs, *([src] if src else [])]].duplicated().sum())
+    used = [c for c in dict.fromkeys([*keys, *_judged_columns(q)]) if c in p.df.columns]
+    empty = int(p.df[used].isna().to_numpy().sum())
+    parts = [said("check_double" if twice else "check_double0", **({"k": twice} if twice else {})),
+             said("check_empty" if empty else "check_empty0", **({"k": empty} if empty else {}))]
+    shared = 0
+    if src and p.df[src].nunique() > 1:
+        one = [c for c in p.params if c != src]
+        shared = int((p.df[[*one, src]].drop_duplicates().groupby(one, dropna=False).size() > 1).sum()) if one else 0
+        parts.append(said("check_shared" if shared > 1 else f"check_shared{shared}", **({"k": shared} if shared > 1 else {})))
+    return {"double": twice, "empty": empty, "shared": shared, "said": parts}
 
 
 def _goal_text(g: Any) -> str:
@@ -207,6 +233,7 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
                       **{k: e[k] for k in ("own_best", "why_not") if k in e}})
     if cnt is not None:
         on = {"computed_on": a["computed_on"], "warnings": a["warnings"]}
+        mine = of_row(p.df, _source(p.df, cnt), True)
         for r in cnt.ready:
             off = next((x for x in on["computed_on"].get("tables_not_counted", []) if x["id"] == r.id), None)
             why = r.why or (off["why"] if off else "")
@@ -214,6 +241,8 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
                                "can_count": r.joins, **({"why": why} if why else {}), "missing": r.missing, "only": r.only})
             if r.compare:
                 chips[-1].update((compared or {}).get(r.id) or {})
+            elif not why:                     # the rounds ran some of its combinations again: its best is of the others
+                chips[-1]["new"] = int((mine == f"t:{r.id}").sum())
         for x in on["computed_on"]["per_round"]:
             k = x["round"]
             chip(f"r{k}", {"round": k, "runs": x["sent"], **{w: x[w] for w in ("back", "failed", "not_run", "unmatched", "waiting")},
@@ -238,7 +267,7 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
     for i, c in enumerate(chips):                          # 8 at most in sight; an unticked one and the star's always
         c["hidden"] = many > SHOW and i < many - SHOW and c["counted"] and not c["star"]
     return {"kind": kind, "chips": chips if many > 1 else [], "one": chips[0] if many == 1 else None,
-            "many": len(chips) > counted.MANY, "all_counted": all(c["counted"] or not c["can_count"] for c in chips), **on, "said": counted.said(on)}
+            "many": len(chips) > counted.MANY, "checked": checked(p, q), "all_counted": all(c["counted"] or not c["can_count"] for c in chips), **on, "said": counted.said(on)}
 
 
 def shown(table: pd.DataFrame, q: Dict, p: Prepared, a: Dict, show: Any) -> Tuple[Prepared, np.ndarray, np.ndarray]:

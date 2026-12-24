@@ -9,10 +9,17 @@ import { inRerun as inRerunNow } from "../../sweeps/split";
 import { useT } from "../../i18n";
 import { sweepApi, type SetDetail as Detail } from "../../sweeps/api";
 import type { Condition, RecordingsPlace } from "../../sweeps/model";
-import { fmtValue } from "../../sweeps/scales";
+import { fmtValue, labelOf } from "../../sweeps/scales";
+import { noScenario } from "../../sweeps/coverage";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { pickPath } from "../../store";
 import { openRecordings } from "../../folderSummary";
+import { nameOf } from "../../sweeps/record";
+import { said } from "../../sweeps/conclusion";
+import { rowTable } from "../../sweeps/smallTable";
+import SmallTable from "./SmallTable";
+import { goFlow } from "../../sweeps/goFlow";
+import { setScreen } from "../../sweeps/screen";
 import { Example } from "./Example";
 
 const breaks = (c: Condition, v: unknown) => {
@@ -43,36 +50,42 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
   }, [study.tableId, set, qKey, recKey]);
   const col = (name: string) => study.answer?.sets.find((c) => c.name === name)?.values[set];
   const holds = col("#holds") === 1;
-  const share = col("#neighbours"), tol = col("#tolerance");
+  // how far it is from each limit
+  const margins = (study.answer?.sets ?? []).filter((c) => c.part === "margin");
   const inRerun = inRerunNow(study, set);
-  const conds = study.question.conditions;
+  const conds = study.question.conditions, ready = !study.studyTable && !study.recordings;      // (13: tables somebody else ran: no program, no recordings to match)
+  // a run's recording is named by its combination and its scenario
+  const runName = (i: number) => nameOf(Object.fromEntries((study.answer?.sets ?? []).filter((c) => c.group === "param").map((c) => [c.name, labelOf(c, c.values[set])])), Object.fromEntries(d!.holds.map((h) => [h, d!.runs[i][d!.columns.indexOf(h)]])));
   return (
     <aside className="side sw-detail" aria-label={t("swSetDetail")}>
       <div className="side-head">
         <h2>{t("swSetDetail")}</h2>
         <span className={holds ? "sw-badge ok" : "sw-badge bad"}>{holds ? t("swHolds") : t("swFails")}</span>
+        {d && study.question.goal && !study.recordings && <button className="btn primary sm sw-choose-this" data-act="choose-this" onClick={() => { goFlow("results"); setView({ pinned: null }); setScreen(study.tableId, { choosing: true, want: d.params as Record<string, string | number> }); }}>{t("rvChooseIt")}</button>}
         <button className="iconbtn" aria-label={t("swCloseDetail")} onClick={() => setView({ pinned: null })}>×</button>
       </div>
       {err && <p className="sw-error">{err}</p>}
       {d && (
         <div className="sw-detail-body">
-          <dl className="sw-params">{Object.entries(d.params).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v === null ? "–" : String(v)}</dd></div>)}</dl>
-          {d.missingCombos > 0 && <div className="sw-warn sw-set-missing" data-missing={d.missingCombos}>
+          <dl className="sw-params">{Object.entries(d.params).map(([k, v]) => { const src = study.columns.some((x) => x.name === k && x.why?.code === "source"); return <div key={k}><dt>{src ? t("tpDtTable") : k}</dt><dd>{v === null ? "–" : src ? String(v).replace(/\.[a-z0-9]{2,8}$/i, "") : String(v)}</dd></div>; })}</dl>
+          {d.missingCombos > 0 && !d.measured?.said && <div className="sw-warn sw-set-missing" data-missing={d.missingCombos}>
             <p>{t("swMissingCombos", { n: d.missingCombos })}</p>
             {!!d.missingList?.length && <p className="hint">{t("scMissingList", { list: d.missingList.map((m) => Object.entries(m).map(([k, v]) => `${k}=${v ?? "–"}`).join(", ")).join(" · ")
               + (d.missingList.length < d.missingCombos ? " …" : "") })}</p>}
-            <button className="btn outline sm sw-run-missing-one" title={t("scRunMissingHint")}
-              onClick={() => { void runMissing(study, t, () => saveStudyDialog(t), { index: set, params: d.params }); }}>{t("scRunMissing")}</button>
+            {!ready && <button className="btn outline sm sw-run-missing-one" title={t("scRunMissingHint")}
+              onClick={() => { void runMissing(study, t, () => saveStudyDialog(t), { index: set, params: d.params }); }}>{t("scRunMissing")}</button>}
           </div>}
           {!!d.failedCombos && <div className="sw-warn sw-set-failed" data-failed={d.failedCombos}>
             <p>{t("swFailedCombos", { n: d.failedCombos, list: (d.failedList ?? []).map((m) => Object.entries(m).map(([k, v]) => `${k}=${v ?? "–"}`).join(", ")).join(" · ") })}</p>
             {runsFromApp() && <button className="btn outline sm sw-run-again-one" title={t("swRunAgainHint")}
               onClick={() => { void runMissing(study, t, () => saveStudyDialog(t), { index: set, params: d.params }, true); }}>{t("swRunAgain")}</button>}
           </div>}
-          <div className="sw-row hint">
-            {share !== undefined && Number.isFinite(share) && <span title={t("swNeighboursHint")}>{t("swNeighboursHold", { p: Math.round(share * 100) })}</span>}
-            {holds && tol !== undefined && Number.isFinite(tol) && <span title={t("swToleranceHint")}>· {t("swToleranceSteps", { n: tol })}</span>}
-          </div>
+          {[d.measured?.said, ...(d.limits ?? []).filter((x) => x.near).map((x) => x.said)].map((x, i) => x && <p key={i} className="hint">{said(t, x)}</p>)}
+          {(d.assumptions ?? []).map((x) => <div key={x.column} className="sw-assume" data-assume={x.column}><SmallTable title={false} table={rowTable(t, x, study.question.goal?.column ?? "")} />{x.said && <p className="hint">{said(t, x.said)}</p>}</div>)}
+          {d.stands_said && <p className="hint sw-stands">{said(t, d.stands_said)}</p>}
+          {margins.length > 0 && (
+            <div className="sw-best-margins" title={t(noScenario(study) ? "swBestMarginsHintFlat" : "swBestMarginsHint")}><span className="hint">{t("swBestMargins")}</span>
+              {margins.map((c) => <span key={c.name} className={c.values[set] < 0 ? "bad" : ""}><bdi dir="ltr">{c.label}</bdi>: <b>{labelOf(c, c.values[set])}</b></span>)}</div>)}
           {d.why.length > 0 && (
             <div className="sw-why">
               <h3>{t("swWhy")}</h3>
@@ -93,7 +106,7 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
                 <tr key={i}>
                   {d.recordings.length > 0 && <td>{d.recordingPerRun[i] && (
                     <button className="iconbtn" aria-label={t("swOpenRun")} title={`${t("swOpenRun")}: ${d.recordingPerRun[i]}`}
-                      onClick={() => openRecordings([d.recordingPerRun[i]!])}>↗</button>)}</td>}
+                      onClick={() => { void openRecordings([d.recordingPerRun[i]!], [runName(i)]); }}>↗</button>)}</td>}
                   {r.map((v, j) => {
                   const c = d.columns[j];
                   const bad = conds.some((cd) => cd.column === c && cd.mode !== "only" && breaks(cd, v));
@@ -103,14 +116,14 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
             </table>
           </div>
           {d.recordings.length > 0
-            ? <button className="btn outline" onClick={() => openRecordings(d.recordings)}>{t("swOpenRecordings", { n: d.recordings.length })}</button>
-            : !rec && <p className="hint">{t("swNoRecordings")}</p>}
+            ? <button className="btn outline" onClick={() => { void openRecordings(d.recordings, d.recordings.map((p) => { const i = d.recordingPerRun.indexOf(p); return i < 0 ? "" : runName(i); })); }}>{t("swOpenRecordings", { n: d.recordings.length })}</button>
+            : !rec && !ready && <p className="hint">{t("swNoRecordings")}</p>}
           {rec && d.notFound && d.notFound.length > 0 && <p className="sw-warn">{t("swRecNotFound", { folder: `\u2066${rec.folder}\u2069`, names: `\u2066${d.notFound.join(", ")}\u2069` })}</p>}
           {recErr && <p className="sw-error">{recErr}</p>}
-          {(rec || d.recordings.length === 0) && <RecordingsFinder place={rec} />}
+          {(rec || (d.recordings.length === 0 && (!ready || study.columns.some((x) => ["id", "recording"].includes(x.role))))) && <RecordingsFinder place={rec} closed={ready} />}
           {normStep(study.view.step) === "results" && <button className="btn outline sw-show-in-data" onClick={() => showInData(study, set)}>{t("sfShowInData")}</button>}
           <button className={"btn outline"} onClick={() => useSweeps.getState().toggleRerun(set)}>
-            {inRerun ? t("swRemoveFromRerun") : t("swAddToRerun")}
+            {ready ? t(inRerun ? "rvUntickIt" : "rvTickIt") : inRerun ? t("swRemoveFromRerun") : t("swAddToRerun")}
           </button>
         </div>
       )}
@@ -120,7 +133,7 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
 
 /** M3: where the runs' recordings are when the table has no recording column - a folder and a file name made from
  *  the row, saved in the study (one Undo); each run's file is looked for only when a set is shown. */
-function RecordingsFinder({ place }: { place?: RecordingsPlace }) {
+function RecordingsFinder({ place, closed }: { place?: RecordingsPlace; /** tables somebody else ran: only when asked for */ closed?: boolean }) {
   const t = useT();
   const [pattern, setPattern] = useState(place?.pattern ?? "");
   useEffect(() => setPattern(place?.pattern ?? ""), [place?.pattern]);
@@ -130,7 +143,7 @@ function RecordingsFinder({ place }: { place?: RecordingsPlace }) {
     if (folder) save({ folder, pattern });
   };
   return (
-    <details className="sw-rec-find" open={!place}>
+    <details className="sw-rec-find" open={!place && !closed}>
       <summary>{t("swRecFind")}</summary>
       <div className="sw-row">
         <span>{t("swRecFolder")}</span>

@@ -65,7 +65,8 @@ def test_a_folder_of_sweep_tables_opens_as_runs(pg, folder):
     pg.locator(".sw-welcome .sw-open-any").click()
     goto_folder(pg, os.path.join(ROOT, "examples", folder))
     pg.locator(".dialog-foot .fs-this-folder").click()
-    pg.wait_for_function(f"window.__svSweeps.doc() && window.__svSweeps.doc().path.endsWith({folder!r})", timeout=60000)
+    # a folder of tables is its tables, as when they are picked together (people test 2, row 10)
+    pg.wait_for_function("document.querySelectorAll('.tp-chip').length >= 2 && !!window.__svSweeps.doc()", timeout=60000)
     _a_sweep(pg)
 
 

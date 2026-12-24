@@ -286,7 +286,7 @@ def coverage(tid: str, q: Dict[str, Any]) -> Dict[str, Any]:
     t = _get(tid)
     df, roles = t["df"], q.get("roles") or {}
     out: Dict[str, Any] = {}
-    m = missed(p, q, df.attrs.get("source") or sweep.SOURCE)
+    m = missed(p, q, a["data"]["#holds"] == 1, df.attrs.get("source") or sweep.SOURCE)
     if m:
         out["missed"] = m
     if any(r == "ignore" for r in roles.values()):
@@ -607,6 +607,14 @@ def _jsonable(o: Any) -> Any:
     return o
 
 
+def _around(tid: str, q: Dict, i: int) -> Dict[str, Any]:
+    """What is beside a set, as the conclusion counts it (one count on every screen)."""
+    from svcore import counted
+    from svcore.sweep.conclusion import around_set
+    p, a = _answer(tid, {k: v for k, v in q.items() if k not in ("assume", "prefer", "chosen")})
+    return _jsonable(around_set(p, a, q, i, *(counted.study_and_table(_get(tid).get("path") or "", q.get("study")) or (None, None))))
+
+
 @router.post("/api/sweep/set")
 def sweep_set(req: SetReq):
     p = _prepared(req.id, req.question)
@@ -614,6 +622,7 @@ def sweep_set(req: SetReq):
         out = sweep.set_rows(p, req.question, req.set)
     except (sweep.QuestionError, ValueError) as e:
         fail(400, str(e))
+    out.update(_around(req.id, req.question, req.set))
     if not out["recordings"]:                        # T1: the runs of the study that were run again with a recording
         from svcore import counted, recorded
         t = _get(req.id)

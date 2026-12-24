@@ -93,7 +93,6 @@
 .lp-head .spacer { flex: 1; }
 .lp-state { font-size: var(--fs-s); padding: 1px 8px; border-radius: var(--r-round); border: 1px solid var(--line-strong); color: var(--muted); }
 .lp-state.running { color: var(--info); border-color: var(--info); }
-.lp-state.converged { color: var(--ok); border-color: var(--ok); }
 .lp-state.error { color: var(--danger); border-color: var(--danger); }
 .lp-choice { display: flex; flex-direction: column; gap: var(--sp-1_5); margin-bottom: var(--sp-2); }
 .lp-choice .seg { flex-wrap: wrap; }
@@ -410,7 +409,7 @@
 .rc-next { display: flex; flex-direction: column; gap: var(--sp-1_5); padding: var(--sp-1) var(--sp-3) var(--sp-2); }
 .sw-run .rc-next .lp:empty { display: none; }
 .sw-run .rc-next .lp { display: flex; flex-direction: column; gap: var(--sp-1_5); border: 0; padding: 0; margin: 0; background: none; }
-.rc-sofar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.rc-sofar { min-height: 1.5em; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
 .rn-go { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); }
 .rn-go .rc-run { font-weight: 600; }
 .tk { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1_5); }
@@ -484,7 +483,11 @@
 /* D3: a set's row, and its runs one by one under it */
 .rt-table .rt-runs { text-align: start; width: 1%; }
 .rt-table .rt-runs.in-set { padding-inline-start: var(--sp-5); color: var(--muted); }
-.rt-head > p, .rt-head > .lp-choice { flex-basis: 100%; order: 1; }
+.rt-head > p, .rt-head > .lp-choice, .rt-head > .rn-around { flex-basis: 100%; order: 1; }
+.rn-run-all { font-size: var(--fs-base); }
+.pl-prefer { margin-inline-start: var(--sp-2); font-size: var(--fs-s); }
+.pl-prefer[data-on="0"] { visibility: hidden; }
+.pl-envelope:focus-within .pl-prefer { visibility: visible; }
 .rt-table .fresh, .rt-table .fresh input { font-weight: 600; color: var(--ink-strong); }
 
 /* T2: the answer on top, its buttons at the end; the program's line; what *More* opened */
@@ -500,6 +503,7 @@
 /* found: its help comes with the pointer or the keyboard */
 .rn-program[data-found="1"]:not(:hover):not(:focus-within) .fh-open { visibility: hidden; }
 .rx-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); vertical-align: middle; }
+.rn-around { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); }
 .rt-complete { align-self: flex-start; }
 .rm-panel { padding: var(--sp-3) var(--sp-4); gap: var(--sp-2); }
 .rm-head { display: flex; align-items: center; gap: var(--sp-2); }
@@ -592,3 +596,8 @@
 .ex-say { color: var(--muted); }
 .ex-line .ex-text, .ex-box .ex-text { display: inline; margin: 0; font-size: var(--fs-s); font-family: var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; padding: 1px var(--sp-1); border-radius: var(--r-s); background: var(--panel-2); color: var(--ink); }
 .ex-btn { margin-inline-start: var(--sp-1); }
+.ss-kinds { display: flex; flex-direction: column; gap: 2px; margin-top: var(--sp-1); }
+.ss-kind { padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-s); background: var(--raised); color: var(--ink); font: inherit; font-size: var(--fs-s); text-align: start; cursor: pointer; }
+.ss-kind:hover, .ss-kind:focus-visible { border-color: var(--focus); }
+.ss-assumed { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); font-size: var(--fs-s); }
+.fs-here.yes { color: var(--ok); }
