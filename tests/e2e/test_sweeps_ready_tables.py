@@ -49,6 +49,12 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     _step(pg, "roles")
     assert pg.locator("select[aria-label='Role of _source']").get_attribute("data-role") == "option"      # compared, never a scenario
     _limits(pg)
+    # people test 8, 13: one count on every screen, where each was measured; and a ready table has no program
+    bare = "document.querySelector('.ec-page').textContent.replace(/[\u2066-\u2069]/g, '')"
+    pg.wait_for_function(f"{bare}.includes('60 meet it where they were measured')")
+    text = pg.evaluate(bare)
+    assert "each run at one wind of 3" in text and "60 of 90 combinations hold, each at the wind it was run at" in text.replace("\u00a0", " "), text[:600]
+    assert "program" not in text.lower() and "Values to run" not in text
     _step(pg, "results")
     card = pg.locator("[data-testid=sw-missed]")
     card.wait_for()

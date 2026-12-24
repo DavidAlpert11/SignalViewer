@@ -68,9 +68,9 @@ def _folds(pg):
         pg.locator(".sw-run .rn-fold").click()
     if pg.locator(".sw-run .rm-more").count():                               # (the demo and a table alone have none)
         if not pg.locator(".sw-run .rn-adv").count():
-            _more(pg, "Advanced:")
+            _more(pg, re.compile("Advanced:|מתקדם:"))
         if not pg.locator(".sw-run .rc-until").count() and not pg.evaluate("!!window.__svStudy.state().loopProgress?.running"):
-            _more(pg, "Run until a stop condition")
+            _more(pg, re.compile("Run until a stop condition|להריץ עד תנאי עצירה…"))
     for b in (".rn-edit", ".rn-results-edit"):
         if pg.locator(f".sw-run {b}[aria-expanded=false]").count():
             pg.locator(f".sw-run {b}").click()

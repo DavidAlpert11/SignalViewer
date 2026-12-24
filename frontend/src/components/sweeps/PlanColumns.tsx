@@ -45,6 +45,8 @@ import { FieldHelp, ReadLine } from "./FieldHelp";
 import { goalsPart, tableParts } from "./columnParts";
 import { useGoalCells } from "./GoalCells";
 import { alsoWritten, ownTable } from "../../sweeps/tableRoles";
+import { afterPress } from "../../sweeps/afterPress";
+import { metOf } from "../../sweeps/coverage";
 import { simpleLimit } from "../../sweeps/limits";
 import { fmtValue } from "../../sweeps/scales";
 import type { Study as Table } from "../../sweeps/state";
@@ -61,7 +63,7 @@ const isInput = (r: PlanRole) => baseOf(r) === "param" || baseOf(r) === "hold";
  *  taken (`onDone` says false). `onEnter`: where the focus goes after Enter. */
 function Cell({ value, onDone, onEnter, label, className }: { value: string; onDone: (v: string) => void | boolean; onEnter?: () => void; label: string; className?: string }) {
   return <input key={value} className={`su-in${className ? " " + className : ""}`} defaultValue={value} aria-label={label} dir="ltr"
-    onBlur={(e) => { if (e.target.value !== value && onDone(e.target.value) === false) e.target.value = value; }}
+    onBlur={(e) => { const at = e.target, v = at.value; if (v !== value) afterPress(() => { if (onDone(v) === false) at.value = value; }); }}
     onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); if (!e.ctrlKey && !e.metaKey) onEnter?.(); } }} />;
 }
 
@@ -169,7 +171,7 @@ export default function PlanColumns() {
   const ownName = Object.fromEntries(Object.entries(own ? study.tables[0].rename ?? {} : {}).map(([o, n]) => [n, o]));
   const met = (col: string, op: ">=" | "<=") => {
     const i = tableGoal?.conditions.findIndex((c) => simpleLimit(c) && c.column === (ownName[col] ?? col) && c.op === op) ?? -1;
-    return i >= 0 ? own?.answer?.conditions[i]?.met : undefined;
+    return own ? metOf(own, i) : undefined;
   };
   const span = (col: string) => { const c = own?.columns.find((x) => x.name === (ownName[col] ?? col)); return c && c.min !== undefined && c.max !== undefined ? t("ecInRuns", { lo: fmtValue(c.min), hi: fmtValue(c.max) }) : ""; };
   /** *Good when*: what is asked of the column - an output, or a number we choose */
@@ -282,7 +284,7 @@ export default function PlanColumns() {
                 </tr>
               )))}
               <tr key="new" className="pl-new-row"><td className="sw-col-name"><input className="su-in pl-new" aria-label={t("plNewColumn")} placeholder={t("ecNewRow")} dir="ltr"
-                onPaste={onPaste} onBlur={(e) => { add(e.target.value); e.target.value = ""; }}
+                onPaste={onPaste} onBlur={(e) => { const at = e.target, v = at.value; if (v) afterPress(() => { add(v); at.value = ""; }); }}
                 onKeyDown={(e) => {
                   const box = e.currentTarget;
                   if (e.key === "Escape") box.value = "";

@@ -964,7 +964,9 @@ p.tp-boss-frame { padding: 18px; }
 .gw-open { display: block; width: 100%; min-height: 28px; text-align: start; font: inherit; color: var(--ink); cursor: pointer; padding: var(--sp-0_5) var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-s); background: var(--bg); }
 .gw-open:hover { border-color: var(--ink-strong); }
 .gw-open.none { color: var(--muted); }
-.gw-box { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-1) var(--sp-3); }
+/* over its cell: opening and closing it moves nothing */
+.gw-box { position: fixed; z-index: 30; width: max-content; max-width: min(520px, calc(100vw - 16px)); display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2) var(--sp-4); padding: var(--sp-2) var(--sp-3);
+  background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-m); box-shadow: var(--shadow-md); outline: none; }
 .gw-box label { display: inline-flex; align-items: baseline; gap: var(--sp-1); }
 .gw-cell .sw-limit-met { display: block; margin-top: var(--sp-0_5); }
 .pl-row-tools { width: 36px; }
@@ -976,3 +978,4 @@ p.tp-boss-frame { padding: 18px; }
 .pl-new-row:not(:focus-within) .pl-new-hint { color: transparent; }
 .gw-also { display: inline-flex; align-items: center; gap: var(--sp-0_5); }
 [dir=rtl] .pl-cols .pl-new:placeholder-shown { direction: rtl; }
+.gw-cell .sw-limit-held { display: block; margin-top: var(--sp-0_5); }
