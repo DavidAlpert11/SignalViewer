@@ -15,7 +15,7 @@ import { api, type MovingParts } from "../api";
 import { requestMesh, useMeshVersion } from "../placeModel";
 import { actions, activeTab, mapGhost, mapSpan, pickPath, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
 import { isPhotoBase, useMapBase, isOwnBase, tileSrc } from "../mapBase";
-import { globeImage, mapCameraNow, mapFly, mapObjectAt, type FlyTarget } from "../globeBridge";
+import { globeImage, mapCameraNow, mapFly, mapLook, mapObjectAt, type FlyTarget } from "../globeBridge";
 import { nearestPlace, placeIconSvg, placesBounds, shownPlaces } from "../places";
 import { fmtCoord, fmtHud } from "../mapDefaults";
 import { fmtNum, useT } from "../i18n";
@@ -35,7 +35,8 @@ import { markNoPosition } from "../noPosition";
 import FlightDisplay from "./FlightDisplay";
 import MiniMap from "./MiniMap";
 import { errorAlong, errorColor } from "../relation";
-import { anglesAt, movingRun, shownKind } from "../movingParts";
+import { anglesAt, movingRun, shownKind, statedReach } from "../movingParts";
+import { poleOf, reachOf, sceneOf } from "../sceneSize";
 import { depthOf, reliefLines, sideOf, sideRange } from "../relief";
 import { bodyTint, cesiumLoaded, fitRange, FLY_MS, heightAt, loadCesium, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, softwareWebGL, spanOf, TERRAIN_SIZE, turnParts, TRACK_POINTS, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
 
@@ -130,6 +131,16 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
   const objLook = objects.map((o) => [o.id, o.kind, o.color, o.name, o.size, o.trail, o.altRef, angleUnitOf(o, allObjs), o.track, derivedAttitude(o, allObjs)].join(":")).join("|");
   const [tracks, setTracks] = useState<Record<string, Track3>>({});
   const moving = useRef<Map<string, MovingParts>>(new Map());
+  // INS-L: how large the scene is - the poles and the models follow it (sceneSize.ts)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const scene = useMemo(() => sceneOf(objects.flatMap((o) => (tracks[o.id] ? [tracks[o.id]] : [])), places), [tracks, objKey, placesKey]);
+  const pole = poleOf(scene.size);
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
+  const ownReach = useRef(new WeakMap<object, number>());   // a model's half size as its file has it
+  const reaches = useRef(new Map<string, number>());        // each object's half size as drawn (m)
+  /** the camera sits on an object from here: 15 m, down to 4 for a small one - it is to be looked at from close by */
+  const sitAt = (id: string) => Math.max(4, Math.min(SIT_M, 4 * (reaches.current.get(id) ?? SIT_M)));
   /* per object, built once (when the objects or their data change) and only moved as time passes:
      rebuilding lines, colours (materials) and labels every frame held playback below 1 fps */
   interface Drawn { idx: number[]; pos: import("cesium").Cartesian3[]; full: import("cesium").Polyline | null; part: import("cesium").Polyline | null;
@@ -265,12 +276,21 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
         // for the tests, next to window.__sv (the app's state)
         (window as unknown as { __svGlobe?: unknown }).__svGlobe = { widget: w, Cesium: Cz };
         // WA-11: the first terrain to arrive is coarse - a hill averaged over the valley lifted the camera off the track it had
-        // just been fitted to, and it stayed there. It meets the ground only once the ground has come (or after 20 s)
+        // just been fitted to, and it stayed there. It meets the ground only once the ground has come (or after 20 s) - and,
+        // INS-L, a ground that is under it: beside a small site the camera is lower than the coarse hill, and was lifted 200 m
         const cc = w.scene.screenSpaceCameraController;
         cc.enableCollisionDetection = false;
-        const solid = () => { if (!w.isDestroyed()) cc.enableCollisionDetection = true; };
-        const late = window.setTimeout(solid, 20000);
-        const settled = w.scene.globe.tileLoadProgressEvent.addEventListener((left: number) => { if (left === 0 && scene3.current.fitted) { settled(); window.clearTimeout(late); solid(); } });
+        let late = 0;
+        const solid = () => {
+          if (w.isDestroyed() || cc.enableCollisionDetection) return;
+          window.clearTimeout(late);
+          const at = w.camera.positionCartographic, g = w.scene.globe.getHeight(at);
+          if (scene3.current.fitted && g !== undefined && at.height > g + 2) { settled(); cc.enableCollisionDetection = true; } else late = window.setTimeout(solid, 2000);
+        };
+        late = window.setTimeout(solid, 20000);
+        const settled = w.scene.globe.tileLoadProgressEvent.addEventListener((left: number) => {      // (the queue is empty for a moment between one level and the next)
+          if (!w.isDestroyed()) { window.clearTimeout(late); late = window.setTimeout(solid, left === 0 && scene3.current.fitted ? 1500 : 20000); }
+        });
         setCz(Cz);
       } catch (e) {
         setFailed(String((e as Error).message || e));
@@ -709,7 +729,6 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     const ground = (lat: number, lon: number) => w.scene.globe.getHeight(cz.Cartographic.fromDegrees(lon, lat)) ?? 0;
     const bodies: string[] = [];
     const models: string[] = [];
-    const POLE = 30;                                       // m: the icon stands this high over its point
     for (const p of placesRef.current) {
       const col = cz.Color.fromCssColorString(p.color || "#d29922");
       if (p.kind === "point") {
@@ -742,7 +761,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
             continue;
           } catch { /* a mesh the GPU cannot take: the pin below */ }
         }
-        const base = cz.Cartesian3.fromDegrees(p.lon, p.lat, h), top = cz.Cartesian3.fromDegrees(p.lon, p.lat, h + POLE);
+        const base = cz.Cartesian3.fromDegrees(p.lon, p.lat, h), top = cz.Cartesian3.fromDegrees(p.lon, p.lat, h + (scene.near(p) ? pole : poleOf(0)));     // the icon stands this high over its point
         G.poles!.add({ positions: [base, top], width: 1.5, material: cz.Material.fromType("Color", { color: col.withAlpha(0.85) }) });
         G.bills!.add({ id: `place-${p.id}`, position: top, image: placeIconSvg(p.icon, p.color, 48), width: 26, height: 26,
           verticalOrigin: cz.VerticalOrigin.BOTTOM, disableDepthTestDistance: Number.POSITIVE_INFINITY });
@@ -798,7 +817,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     (window as unknown as { __svPlacesDrawn?: string[] }).__svPlacesDrawn = placesRef.current.map((p) => p.name);   // for tests
     w.scene.requestRender();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, placesKey, lightMode, meshVer]);
+  }, [cz, placesKey, lightMode, meshVer, pole]);
 
   /* P7 (P9.3 makes every camera change fly): the one camera flight of this view - to a place, a saved view,
      a typed position. A flight leaves On the object for Free (the user then looks around). */
@@ -817,8 +836,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       w.camera.flyTo({ destination: cz.Cartesian3.fromDegrees(to.lon, to.lat, to.alt ?? 1000), orientation: { heading: rad(to.heading), pitch: rad(to.pitch ?? -35), roll: 0 }, duration });
     } else {
       const h = to.alt ?? w.scene.globe.getHeight(cz.Cartographic.fromDegrees(to.lon, to.lat)) ?? 0;
+      const s = sceneRef.current, around = s.size > 0 && s.near(to) ? Math.min(1500, Math.max(20, 1.2 * s.size)) : 1500;      // INS-L: a small site's place from near by
       w.camera.flyToBoundingSphere(new cz.BoundingSphere(cz.Cartesian3.fromDegrees(to.lon, to.lat, h), 1), { duration,
-        offset: new cz.HeadingPitchRange(to.heading !== undefined ? rad(to.heading) : w.camera.heading, rad(to.pitch ?? -35), to.range ?? 1500) });
+        offset: new cz.HeadingPitchRange(to.heading !== undefined ? rad(to.heading) : w.camera.heading, rad(to.pitch ?? -35), to.range ?? around) });
     }
     (window as unknown as { __svFly?: FlyTarget }).__svFly = to;          // for tests
     w.scene.requestRender();
@@ -834,8 +854,15 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       return { lat: cz.Math.toDegrees(c.latitude), lon: cz.Math.toDegrees(c.longitude), alt: c.height, heading: cz.Math.toDegrees(w.camera.heading),
         pitch: cz.Math.toDegrees(w.camera.pitch), range: 0 };
     });
+    mapLook.set(plot.id, () => {
+      const w = widgetRef.current;
+      if (!w) return null;
+      const mid = new cz.Cartesian2(w.canvas.clientWidth / 2, w.canvas.clientHeight / 2), ray = w.camera.getPickRay(mid);
+      const at = (ray && w.scene.globe.pick(ray, w.scene)) || w.camera.pickEllipsoid(mid), c = at && cz.Cartographic.fromCartesian(at);
+      return c ? { lat: cz.Math.toDegrees(c.latitude), lon: cz.Math.toDegrees(c.longitude) } : null;
+    });
     mapObjectAt.set(plot.id, (id) => { const q = lastStates.current.get(id); return q ? { lat: q.lat, lon: q.lon, alt: Number.isFinite(q.alt) ? q.alt : null } : null; });
-    return () => { mapFly.delete(plot.id); mapCameraNow.delete(plot.id); mapObjectAt.delete(plot.id); };
+    return () => { mapFly.delete(plot.id); mapCameraNow.delete(plot.id); mapLook.delete(plot.id); mapObjectAt.delete(plot.id); };
   }, [cz, plot.id]);
 
   /* the measured points: a line and the distances */
@@ -1062,6 +1089,13 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
         m.modelMatrix = cz.Transforms.headingPitchRollToFixedFrame(pos, new cz.HeadingPitchRoll(hdg, pitch, roll), cz.Ellipsoid.WGS84,
           cz.Transforms.localFrameToFixedFrameGenerator("north", "west"));
         const mv = moving.current.get(o.id);
+        if (m.ready && !ownReach.current.has(m)) ownReach.current.set(m, m.boundingSphere.radius);     // (still at scale 1)
+        const mine = ownReach.current.get(m);
+        if (mine) {
+          const reach = reachOf(mine, sceneRef.current.size, statedReach(o, st.runs));
+          reaches.current.set(o.id, reach);
+          if (m.scale !== reach / mine) m.scale = reach / mine;
+        }
         m.minimumPixelSize = Math.round((o.size ?? 26) * (follow === o.id ? MODEL_PX_NEAR : MODEL_PX));
         if (mv && m.ready) turnParts(cz, m, anglesAt(mv, tNow));
         m.show = true;
@@ -1125,12 +1159,12 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
         if (!fly.raf) fly.raf = requestAnimationFrame(() => { fly.raf = 0; updateRef.current(); });
       } else flyRef.current = null;
     }
-    // sitting on the object (the camera within 15 m): its own model is hidden, and any within 20 m of it - a
+    // sitting on the object (the camera within 15 m; sitAt): its own model is hidden, and any within 20 m of it - a
     // solution of the same vehicle would fill the view
-    const ck = fs && cz.Cartesian3.distance(cam.positionWC, fs.pos) < SIT_M ? fs : null;
+    const ck = fs && cz.Cartesian3.distance(cam.positionWC, fs.pos) < sitAt(fs.id) ? fs : null;
     for (const [id, q] of states) {
       const m = S.models.get(id);
-      if (m && ck) m.show = !(id === ck.id || cz.Cartesian3.distance(q.pos, ck.pos) < 20);
+      if (m && ck) m.show = !(id === ck.id || cz.Cartesian3.distance(q.pos, ck.pos) < sitAt(ck.id) * 4 / 3);
       const dr = S.drawn.get(id);
       if (dr?.label && ck && id === ck.id) dr.label.show = false;
     }
@@ -1325,7 +1359,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     const off = w.scene.postRender.addEventListener(() => {
       const fs = lastStates.current.get(id);
       if (!fs) return;
-      const near = cz.Cartesian3.distance(w.camera.positionWC, fs.pos) < SIT_M;
+      const near = cz.Cartesian3.distance(w.camera.positionWC, fs.pos) < sitAt(id);
       if (near !== was) { const first = was === null; was = near; setSitting(near); if (!first) updateRef.current(); }
     });
     return () => { off(); setSitting(false); };

@@ -22,6 +22,10 @@ export function shownKind(o: Pick<MapObject, "kind" | "lat">, runs: { id: string
   return (runs.find((r) => r.id === recordingOf(o.lat, runs.map((x) => ({ id: x.id, signals: x.signals ?? [] }))))?.vehicle as ObjectKind | undefined) ?? "aircraft";
 }
 
+/** INS-L: a vehicle's half size on the map (m) when the site file beside its recording gives it; else undefined (reachOf). */
+export const statedReach = (o: Pick<MapObject, "lat">, runs: (Runs[number] & { vehicleReach?: number })[]): number | undefined =>
+  runs.find((r) => r.id === recordingOf(o.lat, runs))?.vehicleReach;
+
 /** Each part's angle at `t`, between the samples; held at the ends. */
 export function anglesAt(m: MovingParts, t: number): { node: string; axis: "x" | "y" | "z"; deg: number }[] {
   return m.parts.map((p) => {

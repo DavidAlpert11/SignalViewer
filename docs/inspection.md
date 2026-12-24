@@ -73,11 +73,19 @@ runs for Sweeps.
   gimbal (`gimbal.pitch`, `gimbal.yaw`) is added to them. `fov` is the full angle of its cone; `incidence` the largest
   angle between the line of sight and the surface's front.
 - The **limits**: the distance to keep from every body, the vehicle's own size (nearer than that is a collision),
-  the share of the points required.
+  the share of the points required. When `collision` is written, the maps and the report's 3D scene draw the vehicle
+  that large - from its centre to its edge.
+- `"vehicle"` (may be left out): what they draw - `aircraft`, `uav`, `drone`, `missile`, `ship` or `vehicle` (a car). Left out,
+  the recording's names suggest it.
 - A simulation in local metres: `"origin": [lat, lon, alt]`, a footprint as `"xy": [[east, north], ...]`, a point as
   `"east"`, `"north"`, `"up"`, heights above the origin. The same origin places a recording whose own position is in
-  metres (`truth.enu.x / y / z`, `nav.ned.x / y / z`) and has no origin signals. An inspection simulator's
-  `location_error_*.csv` is known by its whole header; try `examples/inspection_local` (synthetic).
+  metres (`truth.enu.x / y / z`, `nav.ned.x / y / z`) and has no origin signals. Beside such a site file plain columns
+  are enough: x, y, z after a word that says whose place it is (`truth_x`, `nav.x`, `ekf2_x`, `target_x`; the words are in
+  [Name your signals](naming.md)) or after `pos` (`truth.pos.x`). They are read as the site's own metres - x east, y north,
+  z up. Is z down in your recording (x north, y east)? Write `"frame": "ned"`. Left out, a path that lies under the origin of a
+  site that stands above it is read so by itself; *Why?* in *+ Add an object* says what was taken. With no site file the same
+  dialog lists such columns, and *Advanced…* takes the frame and the origin by hand. Try `examples/inspection_local` (synthetic:
+  a small bridge, a multirotor under it, three flights).
 
 The same file is a map layer: **End to end** adds its bodies and points to every map of the session, and
 *Places → Import…* reads it as it reads KML or GeoJSON. A place of kind *area* with a **top height** is drawn as a
@@ -117,7 +125,10 @@ a latitude, a longitude and a height: **its point (0, 0, 0) is put there**, turn
 from above) and scaled into metres (1 for a file in metres, 0.001 for millimetres); a file whose up axis is Y says so.
 
 - **In the app**: a map's menu ▸ *Places…* ▸ **3D model from a file… (OBJ, STL, glTF)** - choose the file, then set the
-  origin, the heading, the scale and the up axis in the place's dialog. It is drawn as the mesh on the 3D map and as
+  origin, the heading, the scale and the up axis in the place's dialog. It says how large the model comes out in metres. In a
+  map of a recording in local metres it starts at that recording's origin, and takes metres east, north and up of it. Add as
+  many models as you need, each at its own place. A model placed this way is only drawn: the mission's clearance and
+  collision are judged against the site file's. It is drawn as the mesh on the 3D map and as
   its outline seen from above on the 2D map, saved with the session and undone like any place.
 - **In a site file**, beside or instead of `structures`:
 

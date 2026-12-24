@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs backend/svcore/example_data/make_inspection_local.py - writes an inspection simulator's runs in local metres into examples/inspection_local/."""
+"""Runs backend/svcore/example_data/make_inspection_local.py - writes a small bridge and three flights in local metres into examples/inspection_local/."""
 import os
 import sys
 

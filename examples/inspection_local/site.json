@@ -1,435 +1,135 @@
 {
- "name": "Ten boxes in a row (synthetic)",
+ "name": "A small bridge (synthetic)",
  "origin": [
-  32.52,
-  35.02,
-  99.5
+  32.6,
+  35.3,
+  55.0
  ],
- "structures": [
+ "vehicle": "drone",
+ "models": [
   {
-   "name": "Box 1",
-   "xy": [
-    [
-     -14.5,
-     2
-    ],
-    [
-     -12.5,
-     2
-    ],
-    [
-     -12.5,
-     3
-    ],
-    [
-     -14.5,
-     3
-    ]
-   ],
-   "base": -5,
-   "top": 5
-  },
-  {
-   "name": "Box 2",
-   "xy": [
-    [
-     -11.5,
-     2
-    ],
-    [
-     -9.5,
-     2
-    ],
-    [
-     -9.5,
-     3
-    ],
-    [
-     -11.5,
-     3
-    ]
-   ],
-   "base": -5,
-   "top": 5
-  },
-  {
-   "name": "Box 3",
-   "xy": [
-    [
-     -8.5,
-     2
-    ],
-    [
-     -6.5,
-     2
-    ],
-    [
-     -6.5,
-     3
-    ],
-    [
-     -8.5,
-     3
-    ]
-   ],
-   "base": -5,
-   "top": 5
-  },
-  {
-   "name": "Box 4",
-   "xy": [
-    [
-     -5.5,
-     2
-    ],
-    [
-     -3.5,
-     2
-    ],
-    [
-     -3.5,
-     3
-    ],
-    [
-     -5.5,
-     3
-    ]
-   ],
-   "base": -5,
-   "top": 5
-  },
-  {
-   "name": "Box 5",
-   "xy": [
-    [
-     -2.5,
-     2
-    ],
-    [
-     -0.5,
-     2
-    ],
-    [
-     -0.5,
-     3
-    ],
-    [
-     -2.5,
-     3
-    ]
-   ],
-   "base": -5,
-   "top": 5
-  },
-  {
-   "name": "Box 6",
-   "xy": [
-    [
-     0.5,
-     2
-    ],
-    [
-     2.5,
-     2
-    ],
-    [
-     2.5,
-     3
-    ],
-    [
-     0.5,
-     3
-    ]
-   ],
-   "base": -5,
-   "top": 5
-  },
-  {
-   "name": "Box 7",
-   "xy": [
-    [
-     3.5,
-     2
-    ],
-    [
-     5.5,
-     2
-    ],
-    [
-     5.5,
-     3
-    ],
-    [
-     3.5,
-     3
-    ]
-   ],
-   "base": -5,
-   "top": 5
-  },
-  {
-   "name": "Box 8",
-   "xy": [
-    [
-     6.5,
-     2
-    ],
-    [
-     8.5,
-     2
-    ],
-    [
-     8.5,
-     3
-    ],
-    [
-     6.5,
-     3
-    ]
-   ],
-   "base": -5,
-   "top": 5
-  },
-  {
-   "name": "Box 9",
-   "xy": [
-    [
-     9.5,
-     2
-    ],
-    [
-     11.5,
-     2
-    ],
-    [
-     11.5,
-     3
-    ],
-    [
-     9.5,
-     3
-    ]
-   ],
-   "base": -5,
-   "top": 5
-  },
-  {
-   "name": "Box 10",
-   "xy": [
-    [
-     12.5,
-     2
-    ],
-    [
-     14.5,
-     2
-    ],
-    [
-     14.5,
-     3
-    ],
-    [
-     12.5,
-     3
-    ]
-   ],
-   "base": -5,
-   "top": 5
+   "name": "Bridge",
+   "file": "bridge.obj",
+   "east": 0,
+   "north": 0,
+   "up": 0,
+   "scale": 0.4
   }
  ],
  "points": [
   {
-   "name": "P01",
-   "east": -12,
-   "north": 4,
-   "up": -3,
+   "name": "S1",
+   "east": -14,
+   "north": -1.6,
+   "up": 7.8,
    "facing": 180
   },
   {
-   "name": "P02",
-   "east": -12,
-   "north": 4,
-   "up": 0,
+   "name": "S2",
+   "east": -7,
+   "north": -1.6,
+   "up": 7.8,
    "facing": 180
   },
   {
-   "name": "P03",
-   "east": -12,
-   "north": 4,
-   "up": 3,
-   "facing": 180
-  },
-  {
-   "name": "P04",
-   "east": -9,
-   "north": 4,
-   "up": -3,
-   "facing": 180
-  },
-  {
-   "name": "P05",
-   "east": -9,
-   "north": 4,
-   "up": 0,
-   "facing": 180
-  },
-  {
-   "name": "P06",
-   "east": -9,
-   "north": 4,
-   "up": 3,
-   "facing": 180
-  },
-  {
-   "name": "P07",
-   "east": -6,
-   "north": 4,
-   "up": -3,
-   "facing": 180
-  },
-  {
-   "name": "P08",
-   "east": -6,
-   "north": 4,
-   "up": 0,
-   "facing": 180
-  },
-  {
-   "name": "P09",
-   "east": -6,
-   "north": 4,
-   "up": 3,
-   "facing": 180
-  },
-  {
-   "name": "P10",
-   "east": -3,
-   "north": 4,
-   "up": -3,
-   "facing": 180
-  },
-  {
-   "name": "P11",
-   "east": -3,
-   "north": 4,
-   "up": 0,
-   "facing": 180
-  },
-  {
-   "name": "P12",
-   "east": -3,
-   "north": 4,
-   "up": 3,
-   "facing": 180
-  },
-  {
-   "name": "P13",
+   "name": "S3",
    "east": 0,
-   "north": 4,
-   "up": -3,
+   "north": -1.6,
+   "up": 7.8,
    "facing": 180
   },
   {
-   "name": "P14",
+   "name": "S4",
+   "east": 7,
+   "north": -1.6,
+   "up": 7.8,
+   "facing": 180
+  },
+  {
+   "name": "S5",
+   "east": 14,
+   "north": -1.6,
+   "up": 7.8,
+   "facing": 180
+  },
+  {
+   "name": "N1",
+   "east": -14,
+   "north": 1.6,
+   "up": 7.8,
+   "facing": 0
+  },
+  {
+   "name": "N2",
+   "east": -7,
+   "north": 1.6,
+   "up": 7.8,
+   "facing": 0
+  },
+  {
+   "name": "N3",
    "east": 0,
-   "north": 4,
-   "up": 0,
-   "facing": 180
+   "north": 1.6,
+   "up": 7.8,
+   "facing": 0
   },
   {
-   "name": "P15",
-   "east": 0,
-   "north": 4,
-   "up": 3,
-   "facing": 180
+   "name": "N4",
+   "east": 7,
+   "north": 1.6,
+   "up": 7.8,
+   "facing": 0
   },
   {
-   "name": "P16",
+   "name": "N5",
+   "east": 14,
+   "north": 1.6,
+   "up": 7.8,
+   "facing": 0
+  },
+  {
+   "name": "P1W",
+   "east": -8.36,
+   "north": 0,
+   "up": 4,
+   "facing": 270
+  },
+  {
+   "name": "P1E",
+   "east": -7.64,
+   "north": 0,
+   "up": 4,
+   "facing": 90
+  },
+  {
+   "name": "P2W",
+   "east": 7.64,
+   "north": 0,
+   "up": 4,
+   "facing": 270
+  },
+  {
+   "name": "P2E",
+   "east": 8.36,
+   "north": 0,
+   "up": 4,
+   "facing": 90
+  },
+  {
+   "name": "U1",
+   "east": -3,
+   "north": 0,
+   "up": 7.5
+  },
+  {
+   "name": "U2",
    "east": 3,
-   "north": 4,
-   "up": -3,
-   "facing": 180
-  },
-  {
-   "name": "P17",
-   "east": 3,
-   "north": 4,
-   "up": 0,
-   "facing": 180
-  },
-  {
-   "name": "P18",
-   "east": 3,
-   "north": 4,
-   "up": 3,
-   "facing": 180
-  },
-  {
-   "name": "P19",
-   "east": 6,
-   "north": 4,
-   "up": -3,
-   "facing": 180
-  },
-  {
-   "name": "P20",
-   "east": 6,
-   "north": 4,
-   "up": 0,
-   "facing": 180
-  },
-  {
-   "name": "P21",
-   "east": 6,
-   "north": 4,
-   "up": 3,
-   "facing": 180
-  },
-  {
-   "name": "P22",
-   "east": 9,
-   "north": 4,
-   "up": -3,
-   "facing": 180
-  },
-  {
-   "name": "P23",
-   "east": 9,
-   "north": 4,
-   "up": 0,
-   "facing": 180
-  },
-  {
-   "name": "P24",
-   "east": 9,
-   "north": 4,
-   "up": 3,
-   "facing": 180
-  },
-  {
-   "name": "P25",
-   "east": 12,
-   "north": 4,
-   "up": -3,
-   "facing": 180
-  },
-  {
-   "name": "P26",
-   "east": 12,
-   "north": 4,
-   "up": 0,
-   "facing": 180
-  },
-  {
-   "name": "P27",
-   "east": 12,
-   "north": 4,
-   "up": 3,
-   "facing": 180
+   "north": 0,
+   "up": 7.5
   }
  ],
  "sensor": {
-  "range": 10,
+  "range": 8,
   "fov": 70,
   "incidence": 70
  },

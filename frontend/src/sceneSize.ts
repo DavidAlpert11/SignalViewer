@@ -1,0 +1,40 @@
+/* INS-L: what the 3D map draws at a size of its own - a vehicle's model, the pole of a point - follows the size of the
+   scene it is in, so a 30 m site is not under a 15 m aeroplane and 30 m poles. The report's scene has the same rule
+   (backend/svcore/scenesize.py; shared cases: tests/data/scene_size_cases.json). Pure. */
+import type { Place } from "./store/model";
+
+const M_DEG = 111_194.9;
+/** A place belongs to the scene of the tracks when it is this near to them (m); a scene larger than this needs no rule. */
+const NEAR = 300;
+const POLE_MOST = 30;
+
+type Pt = [lat: number, lon: number, alt?: number | null];
+interface Box { la0: number; la1: number; lo0: number; lo1: number; h0: number; h1: number }
+const EMPTY: Box = { la0: Infinity, la1: -Infinity, lo0: Infinity, lo1: -Infinity, h0: Infinity, h1: -Infinity };
+function grow(b: Box, [la, lo, h]: Pt): void {
+  if (!Number.isFinite(la) || !Number.isFinite(lo)) return;
+  b.la0 = Math.min(b.la0, la); b.la1 = Math.max(b.la1, la); b.lo0 = Math.min(b.lo0, lo); b.lo1 = Math.max(b.lo1, lo);
+  if (typeof h === "number" && Number.isFinite(h)) { b.h0 = Math.min(b.h0, h); b.h1 = Math.max(b.h1, h); }
+}
+const cosOf = (b: Box) => Math.cos((((b.la0 + b.la1) / 2) * Math.PI) / 180);
+const diagonal = (b: Box) => (b.la1 < b.la0 ? 0 : Math.hypot((b.la1 - b.la0) * M_DEG, (b.lo1 - b.lo0) * M_DEG * cosOf(b), b.h1 > b.h0 ? b.h1 - b.h0 : 0));
+const away = (b: Box, [la, lo]: Pt) => Math.hypot(Math.max(b.la0 - la, la - b.la1, 0) * M_DEG, Math.max(b.lo0 - lo, lo - b.lo1, 0) * M_DEG * cosOf(b));
+const corners = (p: Pick<Place, "lat" | "lon" | "alt" | "top" | "points">): Pt[] => [...(p.points?.length ? p.points.map(([a, b]): Pt => [a, b, p.alt]) : [[p.lat, p.lon, p.alt] as Pt]), ...(p.top !== undefined ? [[p.points?.[0]?.[0] ?? p.lat, p.points?.[0]?.[1] ?? p.lon, p.top] as Pt] : [])];
+
+/** The size of a scene (m, corner to corner): its tracks with the places beside them; with no track, its places. `near`: is
+ *  this place part of it. */
+export function sceneOf(tracks: { lat: ArrayLike<number>; lon: ArrayLike<number>; alt?: ArrayLike<number> | null }[], places: Pick<Place, "lat" | "lon" | "alt" | "top" | "points">[]) {
+  const tr = { ...EMPTY };
+  for (const t of tracks) for (let i = 0; i < t.lat.length; i++) grow(tr, [t.lat[i], t.lon[i], t.alt?.[i]]);
+  const flown = tr.la1 >= tr.la0;
+  const near = (p: (typeof places)[number]) => !flown || corners(p).some((c) => away(tr, c) <= NEAR);
+  const all = { ...tr };
+  for (const p of places) if (near(p)) for (const c of corners(p)) grow(all, c);
+  return { size: diagonal(all), near };
+}
+
+/** How tall a point's pole stands: a tenth of the scene, 30 m at the most (and with nothing to measure by). */
+export const poleOf = (size: number): number => (size > 0 ? Math.min(POLE_MOST, Math.max(0.5, size / 10)) : POLE_MOST);
+
+/** A vehicle's half size (m): as stated; else its model's own, never more than a fortieth of the scene (a model a twentieth of it across). */
+export const reachOf = (own: number, size: number, stated?: number | null): number => (stated ? stated : size > 0 ? Math.min(own, size / 40) : own);

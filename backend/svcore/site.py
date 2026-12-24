@@ -20,7 +20,9 @@ and of the folders in it (a simulation, its Monte-Carlo runs and the field test 
 A structure is a body: a footprint (latitude, longitude) between two heights above sea level (`base` left out: from
 the ground up). A point's `facing` is the compass direction its surface looks at (left out: seen from any side).
 Positions may also be local metres: `"origin": [lat, lon, alt]` with `"xy": [[east, north], ...]` for a footprint,
-`"east" / "north" / "up"` for a point and heights above the origin.
+`"east" / "north" / "up"` for a point and heights above the origin. A recording whose position is in the same metres is
+placed by that origin; `"frame": "ned"` when its x / y / z are north / east / down ("enu", east / north / up, when left out).
+`"vehicle"` (KINDS) is only how the maps draw it, at the size `"collision"` gives.
 
 A 3D model is a body too - an OBJ or STL file from a CAD tool placed by an origin: `"models": [{"name": "Bridge",
 "file": "bridge.obj", "lat": .., "lon": .., "alt": .., "heading": 0, "scale": 1, "up": "z", "color": "#8b949e",
@@ -41,9 +43,9 @@ import numpy as np
 
 from svcore import mesh
 
-R_EARTH = 6371008.8
 SENSOR: Dict[str, float] = {"range": 15.0, "minRange": 0.0, "fov": 60.0, "yaw": 0.0, "pitch": 0.0, "incidence": 75.0}
 LIMITS: Dict[str, float] = {"clearance": 3.0, "collision": 0.5, "coverage": 90.0}
+KINDS = ("aircraft", "uav", "drone", "missile", "ship", "vehicle")       # the maps' models (frontend/public/models)
 MAX_BODIES, MAX_POINTS, MAX_CORNERS, MAX_MODELS = 400, 5000, 500, 50
 COLOR_BODY, COLOR_POINT = "#8b949e", "#0072b2"
 
@@ -72,10 +74,17 @@ def _num(v: Any) -> Optional[float]:
     return float(v)
 
 
+def _radii(lat: float, h: float = 0.0) -> Tuple[float, float]:
+    """The Earth's own radii at a latitude, along the meridian and across it (WGS84) - as the app places a recording's local
+    metres (analysis.py "frame"): on a sphere a structure would stand 0.3 % off the path flown past it, 1.5 m at 500 m"""
+    e2 = 6.69437999014e-3
+    s2 = 1 - e2 * math.sin(math.radians(lat)) ** 2
+    return 6378137.0 * (1 - e2) / s2 ** 1.5 + h, 6378137.0 / math.sqrt(s2) + h
+
+
 def _lla(east: float, north: float, origin: Sequence[float]) -> Tuple[float, float]:
-    lat = origin[0] + math.degrees(north / R_EARTH)
-    lon = origin[1] + math.degrees(east / (R_EARTH * math.cos(math.radians(origin[0]))))
-    return lat, lon
+    ns, ew = _radii(origin[0], origin[2] if len(origin) > 2 else 0.0)
+    return origin[0] + math.degrees(north / ns), origin[1] + math.degrees(east / (ew * math.cos(math.radians(origin[0]))))
 
 
 def is_site(doc: Any) -> bool:
@@ -83,25 +92,52 @@ def is_site(doc: Any) -> bool:
                                       or (isinstance(doc.get("points"), list) and "sensor" in doc))
 
 
-_ORIGINS: Dict[Tuple[str, float], Optional[Tuple[List[float], str]]] = {}
+_SITES: Dict[Tuple[str, float], Dict[str, Any]] = {}
 
 
-def origin_beside(recording: Optional[str]) -> Optional[Tuple[List[float], str]]:
-    """INS-L3: ([lat, lon, alt], the file's name) of the site file beside a recording - where its local metres start; None:
-    no file, no origin, or a file that cannot be read (the mission stage says what is wrong with it)."""
+def _beside(recording: Optional[str]) -> Tuple[str, Dict[str, Any]]:
+    """the site file beside a recording: (its name, the site); ("", {}) with none, or one that cannot be read (the mission
+    stage says what is wrong with it)"""
     path = find_site_file(recording) if recording else None
     if not path:
-        return None
+        return "", {}
     try:
         key = (path, os.path.getmtime(path))
-        if key not in _ORIGINS:
-            if len(_ORIGINS) > 200:
-                _ORIGINS.clear()
-            o = load(path).get("origin")
-            _ORIGINS[key] = (o, os.path.basename(path)) if o else None
-        return _ORIGINS[key]
+        if key not in _SITES:
+            if len(_SITES) > 200:
+                _SITES.clear()
+            s = load(path)
+            tops = [b["top"] for b in s["structures"]] + [q["alt"] for q in s["points"]]
+            for m in s["models"]:
+                v = mesh.place(mesh.load_cached(m["file"])[0], m["heading"], m["scale"], m["up"])
+                tops.append(m["alt"] + float(v[:, 2].max()))
+            _SITES[key] = {**s, "above": bool(s["origin"]) and float(np.median(tops)) > s["origin"][2]}
+        return os.path.basename(path), _SITES[key]
     except (OSError, ValueError, SiteError):
+        return "", {}
+
+
+def origin_beside(recording: Optional[str]) -> Optional[Dict[str, Any]]:
+    """INS-L3: where the local metres of a recording start, when the site file beside it says: {"at": [lat, lon, alt], "via":
+    the file's name, "frame": "enu" / "ned" when it is written, "above": the site stands above its origin}."""
+    via, s = _beside(recording)
+    if not s.get("origin"):
         return None
+    return {"at": s["origin"], "via": via, "above": s["above"], **({"frame": s["frame"]} if s["frame"] else {})}
+
+
+def vehicle_beside(recording: Optional[str]) -> Dict[str, Any]:
+    """The vehicle as the site file beside a recording describes it, for the maps to draw: "kind" (one of KINDS) and "reach" -
+    metres from its centre to its edge, the distance the file calls a collision. {}: nothing written."""
+    v: Dict[str, Any] = _beside(recording)[1].get("vehicle") or {}
+    return v
+
+
+def solids_beside(recording: Optional[str]) -> List[Dict[str, Any]]:
+    """What stands at the site beside a recording, as places to draw: its 3D models, else its bodies."""
+    s = _beside(recording)[1]
+    out = places(s) if s else []
+    return [q for q in out if q.get("model")] or [q for q in out if q["kind"] == "area"]
 
 
 def clean(doc: Any) -> Dict[str, Any]:
@@ -116,6 +152,12 @@ def clean(doc: Any) -> Dict[str, Any]:
             raise SiteError("\"origin\" must be [latitude, longitude, altitude]")
         origin = [float(o[0]), float(o[1]), float(o[2]) if len(o) > 2 else 0.0]
     h0 = origin[2] if origin else 0.0
+    frame = doc.get("frame")
+    if frame not in (None, "", "enu", "ned"):
+        raise SiteError("\"frame\" is \"enu\" (x east, y north, z up) or \"ned\" (x north, y east, z down) - how the recordings' local metres are written")
+    kind = doc.get("vehicle")
+    if kind not in (None, "", *KINDS):
+        raise SiteError(f"\"vehicle\" is one of {', '.join(KINDS)} - what the maps draw")
     bodies: List[Dict[str, Any]] = []
     for k, s in enumerate((doc.get("structures") or [])[:MAX_BODIES]):
         if not isinstance(s, dict):
@@ -213,7 +255,9 @@ def clean(doc: Any) -> Dict[str, Any]:
     sensor, limits = numbers("sensor", SENSOR), numbers("limits", LIMITS)
     if sensor["range"] <= 0 or not 0 < sensor["fov"] <= 360:
         raise SiteError("\"sensor\": \"range\" must be above 0 m and \"fov\" between 0 and 360 degrees")
-    return {"name": str(doc.get("name") or "")[:120], "origin": origin, "structures": bodies, "models": models, "points": points, "sensor": sensor, "limits": limits}
+    given = doc["limits"].get("collision") if isinstance(doc.get("limits"), dict) else None      # written, not the default
+    vehicle = {**({"kind": kind} if kind else {}), **({"reach": limits["collision"]} if _num(given) and limits["collision"] > 0 else {})}
+    return {"name": str(doc.get("name") or "")[:120], "origin": origin, "frame": frame or None, "vehicle": vehicle, "structures": bodies, "models": models, "points": points, "sensor": sensor, "limits": limits}
 
 
 def load(path: str) -> Dict[str, Any]:
@@ -265,7 +309,8 @@ def origin_of(site: Dict[str, Any]) -> Tuple[float, float]:
 def to_local(lat, lon, o: Tuple[float, float]) -> Tuple[np.ndarray, np.ndarray]:
     """east, north in metres about the site (flat: a site is hundreds of metres)"""
     lat, lon = np.asarray(lat, dtype=np.float64), np.asarray(lon, dtype=np.float64)
-    return np.radians(lon - o[1]) * R_EARTH * math.cos(math.radians(o[0])), np.radians(lat - o[0]) * R_EARTH
+    ns, ew = _radii(o[0])
+    return np.radians(lon - o[1]) * ew * math.cos(math.radians(o[0])), np.radians(lat - o[0]) * ns
 
 
 def _inside(poly: np.ndarray, e: np.ndarray, n: np.ndarray) -> np.ndarray:
@@ -422,11 +467,11 @@ def inspect(site: Dict[str, Any], t, lat, lon, alt, yaw=None, cam_yaw=None, cam_
         for k_, b in enumerate(bodies):
             d = body_distance(b, e, n, alt)
             i = int(np.argmin(d))
-            out["bodies"].append({"name": b["name"], "d": float(d[i]), "t": float(t[i])})
+            out["bodies"].append({"name": b["name"], "d": round(float(d[i]), 2), "t": float(t[i])})
             closer = d < best
             best[closer], which[closer] = d[closer], k_
         i = int(np.argmin(best))
-        out["clearance"] = {"d": float(best[i]), "t": float(t[i]), "body": bodies[int(which[i])]["name"], "alt": float(alt[i])}
+        out["clearance"] = {"d": round(float(best[i]), 2), "t": float(t[i]), "body": bodies[int(which[i])]["name"], "alt": float(alt[i])}
         out["tClear"], out["yClear"] = t, best
     return out
 

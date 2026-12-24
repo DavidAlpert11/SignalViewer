@@ -52,6 +52,12 @@ def test_still_closing_or_passed():
     assert not e["closing"] and e["d"] == pytest.approx(7, abs=0.1) and e["t"] == pytest.approx(50, abs=0.11)
 
 
+def test_a_point_it_was_sent_along_from_the_start_is_not_reached():
+    """INS-L: a commanded place moves with the vehicle - "the closest to the target: 0 m" would say nothing"""
+    d = _data(**{"6dof": (2 * T, np.where(T > 60, 3.0, 0)), "tgt": (2 * T + 0.6, 0 * T)})
+    assert _answer(d, nav=(), target="tgt")["end"] is None
+
+
 def test_a_real_flight_is_measured_against_its_gnss():
     a = _answer(_data(gps=(20 * T, 0 * T), ins=(20 * T, 0 * T + 4)), truth=None, gps="gps")
     assert (a["ref"], a["truth"], a["gnss"]) == ("gps", False, None) and a["nav"][0]["max"] == pytest.approx(4, abs=0.05)

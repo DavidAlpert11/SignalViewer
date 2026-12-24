@@ -38,13 +38,13 @@ export const asAim = (o: MapObject, c: Candidate, held: Record<string, boolean>)
 export async function resolveFrames<C extends Candidate>(cands: C[]): Promise<C[]> {
   const ask = cands.filter((c) => c.frameGuess && !c.frameBy && VEC_ROLES.every((r) => c.picks[r]));
   if (!ask.length) return cands;
-  let frames: ("ecef" | "enu" | "ned" | null)[] = [];
-  try { frames = (await api.objectFrames(ask.map((c) => VEC_ROLES.map((r) => c.picks[r]!.id)))).frames; } catch { return cands; }
-  const by = new Map(ask.map((c, i) => [c.key, frames[i]]));
+  let got: Awaited<ReturnType<typeof api.objectFrames>>;
+  try { got = await api.objectFrames(ask.map((c) => VEC_ROLES.map((r) => c.picks[r]!.id)), ask.map((c) => c.origin?.rule === "site")); } catch { return cands; }
+  const by = new Map(ask.map((c, i) => [c.key, [got.frames[i], got.by[i]] as const]));
   return cands.map((c) => {
-    const f = by.get(c.key);
+    const [f, why] = by.get(c.key) ?? [];
     if (!f) return c;
-    const out: C = { ...c, pos: f, frameBy: "values" };
+    const out: C = { ...c, pos: f, frameBy: why };
     if (f === "ecef") delete out.origin;                    // from the Earth's centre: nothing to place it by
     return out;
   });
@@ -201,7 +201,8 @@ export function whyLines(c: Candidate, lang: Lang, borrowedFrom?: string): strin
   out.push(c.pos === "lla" ? tr("objWhyPos", { list: names(posRoles), how: how(posRoles) })
     : tr("objWhyPosVec", { frame: c.pos.toUpperCase(), list: names(posRoles), how: how(posRoles) }));
   // MT3 / N1: posx / posy / posz - the frame not written: by the values once read, else NED
-  if (c.frameGuess) out.push(c.frameBy ? tr("objWhyFrameValues", { frame: c.pos.toUpperCase() }) : tr("objWhyFrameGuess"));
+  if (c.frameGuess) out.push(c.frameBy === "site" ? tr(c.pos === "ned" ? "objWhyFrameSiteNed" : "objWhyFrameSiteEnu", { via: c.origin?.via ?? "" })
+    : c.frameBy ? tr("objWhyFrameValues", { frame: c.pos.toUpperCase() }) : tr("objWhyFrameGuess"));
   // L3: where a local position is placed on Earth
   if (c.pos === "ned" || c.pos === "enu") {
     const o = c.origin;

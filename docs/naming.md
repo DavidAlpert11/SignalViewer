@@ -176,9 +176,9 @@ The model's parameters file (the template - per radian, metres, kg, kg·m²):
 
 ### What each group is (a whole part of its name)
 
-- **Truth / simulation**: `phys`, `physics`, `6dof`, `sixdof`, `six_dof`, `groundtruth`, `truth`, `true`, `sim`, `model`, `plant`, `dyn`
+- **Truth / simulation**: `phys`, `physics`, `6dof`, `sixdof`, `six_dof`, `groundtruth`, `ground_truth`, `gt`, `truth`, `true`, `reference`, `sim`, `model`, `plant`, `dyn`
 - **Navigation solution**: `nav`, `navigation`, `ins`, `ekf`, `ahrs`, `est`, `kf`, `filter`, `fusion`
-- **Receiver**: `gps`, `gnss`, `rcv`, `rx`, `pvt`, `ublox`, `novatel`
+- **Receiver**: `gps`, `gnss`, `rtk`, `rcv`, `rx`, `pvt`, `ublox`, `novatel`
 
 ### Units
 

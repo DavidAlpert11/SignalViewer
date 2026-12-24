@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { RunInfo } from "./api";
 import { copySets, findIn, platformOf, quaternionGroups, truthNavPairs } from "./found";
-import { detectObjects } from "./objectDetect";
+import { CLASS_WORDS, detectObjects } from "./objectDetect";
 import { NAMING_HEADER, namingHeader } from "./naming";
 
 let k = 0;
@@ -133,4 +133,13 @@ describe("N9: end to end", () => {
     expect(namingHeader(END_TO_END)).toBe("time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,target.lon,target.alt,6dof.lat,6dof.lon,6dof.alt,6dof.att.roll,6dof.att.pitch,6dof.att.yaw,6dof.vel.n,6dof.vel.e,6dof.vel.d,ins.lat,ins.lon,ins.alt,ins.att.roll,ins.att.pitch,ins.att.yaw,ins.vel.n,ins.vel.e,ins.vel.d,imu.acc_x,imu.acc_y,imu.acc_z,imu.gyro_x,imu.gyro_y,imu.gyro_z,6dof.alpha,6dof.beta,6dof.nz,6dof.p,6dof.q,6dof.r,6dof.mass,6dof.thrust,6dof.Ixx,6dof.Iyy,6dof.Izz,6dof.cg_x,gps.lat,gps.lon,gps.alt,baro.alt,mag.heading,airspeed.ias,gdn.acc_y_cmd,gdn.acc_y,gdn.alt_cmd,gdn.alt,gdn.speed_cmd,gdn.speed,gdn.spd_weight,ctrl.roll_cmd,ctrl.roll,ctrl.pitch_cmd,ctrl.pitch,ctrl.p_cmd,ctrl.p,ctrl.q_cmd,ctrl.q,act.aileron_l_cmd,act.aileron_l,act.aileron_r_cmd,act.aileron_r,act.vtail_l_cmd,act.vtail_l,act.vtail_r_cmd,act.vtail_r,mix.roll,mix.pitch,mix.yaw,mix.thrust,act.motor");
     expect(ids(r)).toContain("navcheck");
   });
+});
+
+it("every truth word is the truth of its navigation solution, on its own platform too", () => {
+  for (const w of CLASS_WORDS.truth) for (const at of ["", "uav1_"]) {
+    const names = [`${at}${w}`, `${at}nav`].flatMap((g) => ["lat", "lon", "alt"].map((k) => `${g}.${k}`));
+    const r = { id: "r", name: "a.csv", signals: names.map((n) => ({ id: `r/${n}`, name: n })) } as never;
+    expect(truthNavPairs(detectObjects(r).candidates).map((p) => [p.truth.prefix, p.nav.prefix]), w).toEqual([[at + w, at + "nav"]]);
+    expect(platformOf(at + w), w).toBe(at ? "uav1" : "");
+  }
 });

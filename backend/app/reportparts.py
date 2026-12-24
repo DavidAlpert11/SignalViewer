@@ -109,18 +109,16 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
 
 def detect_objects(store, rids: Sequence[str]) -> List[dict]:
     """The addable map objects of these files, best first ("file:name" where two files share a name)."""
-    from svcore.objects import addable, apply_names, detect, held_point, resolve_frames, with_site
-    from svcore.site import origin_beside
+    from svcore.objects import addable, apply_names, find_objects, held_point
     cands = []
     read = lambda sid: _sig(store, sid)                                    # noqa: E731
     for rid in rids:
         lr = store.get(rid)
-        d = detect([(f"{rid}/{n}", n) for n in lr.run.signals], rid, lr.name)
+        # N1: the frame by the values; INS-L3: local metres placed by the site file beside the recording
+        d = find_objects([(f"{rid}/{n}", n) for n in lr.run.signals], rid, lr.name, read, lr.run.beside or lr.run.file_path)
         d = apply_names(d, rp.NAMES_OF(rid) if rp.NAMES_OF else None, rid, list(lr.run.signals))   # REV-S3
-        # N1: the frame by the values; N10: a waypoint / target that holds its position is not a track
-        beside = lr.run.beside or lr.run.file_path
-        o = origin_beside(beside) if beside and not beside.startswith("python:") else None
-        cands += [dict(c) for c in with_site(resolve_frames(d["candidates"], read), o[0] if o else None, o[1] if o else "") if addable(c) and not held_point(c, read)]
+        # N10: a waypoint / target that holds its position is not a track
+        cands += [dict(c) for c in d["candidates"] if addable(c) and not held_point(c, read)]
     names = [c["name"] for c in cands]
     for c in cands:
         if len(rids) > 1 and names.count(c["name"]) > 1:
@@ -357,27 +355,25 @@ def _state_means(p: Part, rid: str, sid: str, name: str, tl: List[Dict], tot: Di
 
 
 def _track_of(store, rid: str) -> Optional[dict]:
-    objs = [c for c in detect_objects(store, [rid]) if c.get("pos") == "lla"]
-    if not objs:
+    """the recording's own way over the Earth - one in local metres placed as the map places it (INS-L3)"""
+    from svcore.objects import as_lla
+    c = guess_reference(detect_objects(store, [rid]))
+    got = as_lla(c, lambda sid: _sig(store, sid)) if c else None
+    if c is None or got is None:
         return None
-    c = guess_reference(objs)
-    if c is None:
-        return None
-    pk = c["picks"]
-    t, lat = _sig(store, pk["lat"]["id"])
-    _, lon = _sig(store, pk["lon"]["id"])
+    pk, read = got[0]["picks"], got[1]
+    t, lat = read(pk["lat"]["id"])
+    tl, lon = read(pk["lon"]["id"])
+    if len(lon) != len(lat):
+        lon = np.interp(t, tl, lon)
     alt = None
     if "alt" in pk:
-        ta, a = _sig(store, pk["alt"]["id"])
+        ta, a = read(pk["alt"]["id"])
         alt = np.interp(t, ta, a) if len(ta) > 1 else None
-    if len(lon) != len(lat):
-        tl, lon0 = _sig(store, pk["lon"]["id"])
-        lon = np.interp(t, tl, lon0)
     ok = np.flatnonzero(np.isfinite(lat) & np.isfinite(lon) & ~((np.abs(lat) < 1e-9) & (np.abs(lon) < 1e-9)))
     if not len(ok):
         return None
-    return {"name": c["name"], "t": t, "lat": lat, "lon": lon, "alt": alt, "lat0": float(lat[ok[0]]), "lon0": float(lon[ok[0]]),
-            "latId": pk["lat"]["id"], "lonId": pk["lon"]["id"]}
+    return {"name": c["name"], "t": t, "lat": lat, "lon": lon, "alt": alt, "lat0": float(lat[ok[0]]), "lon0": float(lon[ok[0]])}
 
 
 def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
@@ -392,7 +388,7 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
         if not objs:
             continue
         c = (guess_reference(objs) if not arg.strip() else None) or objs[0]
-        tr = _track_of_obj(st, c)
+        tr = _track_of_obj(_Series(p), c)
         f = rp.path_facts(tr["t"], tr["lat"], tr["lon"], tr["alt"]) if tr else {}
         if not f:
             continue
@@ -403,7 +399,7 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
             if len(rids) == 1:                           # WA-9: one recording - every object of it, its attitude, its states
                 _scene3d(p, rid, objs, c, tr, False)
                 return
-            tracks[-1]["kind"] = _kind_of(st, rid)
+            tracks[-1].update(vehicle_drawn(st, rid))
             continue
         p.say(S_["tr_intro"].format(o=c["name"], f=_name(st, rid), t0=secs(f["t0"]), t1=secs(f["t1"])))
         rows = [[S_["tr_dur"], secs(f["t1"] - f["t0"]) + (" s" if p.lang == "en" else " ש'"), ""],
@@ -430,7 +426,7 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
         pk = c["picks"]
         tracks.append({"name": name, "color": run_color(st, rid, len(tracks)) if len(rids) > 1 else PALETTE[len(tracks) % len(PALETTE)], "lat": pk["lat"]["id"], "lon": pk["lon"]["id"],
                        "alt": pk["alt"]["id"] if "alt" in pk else None, "track": None})
-        tracks[-1]["kind"] = _kind_of(st, rid)
+        tracks[-1].update(vehicle_drawn(st, rid))
         if (o.get("3d") or len(rids) == 1) and not o.get("table"):
             _scene3d(p, rid, objs, c, tr, len(rids) > 1)
     if not tracks:
@@ -445,9 +441,14 @@ _CLS_COLOR = {"truth": "#1f2937", "navigation": "#e69f00", "receiver": "#009e73"
 _CLS_MORE = ("#d55e00", "#cc79a7", "#56b4e9", "#f0e442")
 
 
-def _kind_of(store, rid: str) -> str:
+def vehicle_drawn(store, rid: str) -> Dict[str, Any]:
+    """The recording's own vehicle as the 3D scene draws it - as the app's map does (Store.describe): the site file's word
+    and size (INS-L), else what the names suggest."""
     from svcore.moving import vehicle_of
-    return vehicle_of(list(store.get(rid).run.signals))
+    from svcore.site import vehicle_beside
+    run = store.get(rid).run
+    v = vehicle_beside(run.beside or run.file_path)
+    return {"kind": v.get("kind") or vehicle_of(list(run.signals)), "reach": v.get("reach")}
 
 
 def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict], prefix: bool):
@@ -457,7 +458,7 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
     S_ = p.S
     st = p.store
     ordered = sorted(objs, key=lambda c: GUESS.get(c.get("cls", "other"), 3))[:5]
-    kind = _kind_of(st, rid)
+    drawn = vehicle_drawn(st, rid)
     scene, used = [], set()
     for c in ordered:
         pk = c["picks"]
@@ -465,7 +466,7 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
         if col in used:                                  # two navigation solutions: two colours
             col = next((x for x in _CLS_MORE if x not in used), col)
         used.add(col)
-        ob: Dict[str, Any] = {"name": ("%s: %s" % (_name(st, rid), c["name"])) if prefix else c["name"], "color": col, "kind": kind,
+        ob: Dict[str, Any] = {"name": ("%s: %s" % (_name(st, rid), c["name"])) if prefix else c["name"], "color": col, **drawn,
                               "lat": pk["lat"]["id"], "lon": pk["lon"]["id"], "alt": pk["alt"]["id"] if "alt" in pk else None,
                               "cls": c.get("cls") or "", "track": "points" if c.get("cls") == "receiver" else None}
         for a in ("roll", "pitch", "yaw"):
@@ -491,7 +492,20 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
     names = [x["name"] for x in scene]
     who = ", ".join(names[:4]) + ((" " + S_["tr_3d_more"].format(n=len(names) - 4)) if len(names) > 4 else "")
     cap = S_["tr_3d_cap"].format(o=ref["name"], s=sname, n=len(states)) if states else S_["tr_3d_cap0"]
-    p.map(S_["tr_3d"].format(objs=who), scene, caption=cap, scene={"relief": True, **({"primary": first, "secondary": nav} if first and nav else {})})
+    from svcore.site import solids_beside
+    run = st.get(rid).run
+    solids = solids_beside(run.beside or run.file_path)      # INS-L: flown at a site - the structure is in the scene
+    p.map(S_["tr_3d"].format(objs=who), scene, caption=cap, scene={"relief": True, **({"primary": first, "secondary": nav} if first and nav else {})},
+          places=solids, min_span=40.0 if solids else 200.0)
+
+
+class _Series:
+    """signals of the recordings and the series a part made (a local track placed on the Earth: `placed`), read alike"""
+    def __init__(self, p: Part):
+        self.p = p
+
+    def signal(self, sid: str):
+        return self.p.extra[sid] if sid in self.p.extra else self.p.store.signal(sid)
 
 
 def _track_of_obj(store, c: dict) -> Optional[dict]:
@@ -613,8 +627,8 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
 
         varying = [n for n in nums if not _constant(stats_of(n))]       # a signal that never moves takes no plot (the table lists it)
         if "trajectory" in p.doc_parts:                  # AR 2: a latitude / longitude is the map's - two lines say nothing
-            on_map = {c["picks"][k]["id"].split("/", 1)[1] for c in detect_objects(st, [rid]) if c.get("pos") == "lla"
-                      for k in ("lat", "lon") if k in c["picks"]}
+            on_map = {c["picks"][k]["id"].split("/", 1)[1] for c in detect_objects(st, [rid])
+                      for k in ("lat", "lon", "px", "py") if k in c["picks"]}
             varying = [n for n in varying if n not in on_map]
         cap = o.get("plots", 4 if len(rids) > 1 else len(varying))
         for n in varying[:cap]:
@@ -1807,7 +1821,7 @@ def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Di
             "reference": ref["name"] if ref else None,
             "base": store.get(guess_base(store, rids)).name if rids else None,
             "states": [{"name": s.split("/", 1)[1], "file": store.get(s.split("/")[0]).name} for s in state_signals(store, rids)],
-            "tracks": sum(1 for c in objs if c.get("pos") == "lla"),
+            "tracks": len(objs),                          # each has a place on the Earth (addable), local metres too
             "checks": _checks_files(store, rids),
             "profile": _guess_profile(store, rids),
             "tolerances": bool(len(rids) == 2 and _tolerances_file(store, rids)),

@@ -57,6 +57,15 @@ def _id(o: Dict, role: str) -> str:
     return i
 
 
+def origin_params(o: Dict) -> Tuple[Dict, List[str]]:
+    """the frame op's params for a local position, and the ids of its origin's signals (none: the site file's numbers, INS-L3)"""
+    params = {"qty": "position", "src": o["pos"], "dst": "lla"}
+    at = o["origin"].get("at")
+    if at:
+        return {**params, "ref": "manual", "ref_lat": at[0], "ref_lon": at[1], "ref_alt": at[2]}, []
+    return {**params, "ref": "signals"}, list(o["origin"]["ids"])
+
+
 def position(sig: Callable[[str], Series], o: Dict) -> List[Series]:
     """lat, lon (and alt) of an object: recorded, or its position in metres through the frame op as the app
     adds it (NED / ENU: from its origin's first valid sample, ECEF: by itself)."""
@@ -69,8 +78,8 @@ def position(sig: Callable[[str], Series], o: Dict) -> List[Series]:
     else:
         if not o.get("origin"):
             raise ValueError(f"{o['name']} has no origin: its {o['pos'].upper()} position cannot be placed on Earth.")
-        params = {"qty": "position", "src": o["pos"], "dst": "lla", "ref": "signals"}
-        srcs = vec + [sig(i) for i in o["origin"]["ids"]]
+        params, ids = origin_params(o)
+        srcs = vec + [sig(i) for i in ids]
     return [compute("frame", srcs, {**params, "axis": k}) for k in range(3)]
 
 

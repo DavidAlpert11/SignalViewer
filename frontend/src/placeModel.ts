@@ -3,7 +3,10 @@
    triangles) and the 2D map (draws the footprint). Pure helpers first: they are what the tests check. */
 import { useSyncExternalStore } from "react";
 import { api, type MeshData } from "./api";
-import { useApp, type Place, type PlaceModel } from "./store";
+import { pickPath, useApp, type Place, type PlaceModel } from "./store";
+import { translate } from "./i18n";
+import { mapLook } from "./globeBridge";
+import { recordingOf } from "./mapObjects";
 
 export const MODEL_EXTS = [".obj", ".stl", ".gltf", ".glb"];
 
@@ -24,6 +27,38 @@ export function modelKey(p: Pick<Place, "lat" | "lon" | "alt" | "model">): strin
   const m = modelFields(p.model);
   return JSON.stringify([m.file, m.heading, m.scale, m.up, p.lat, p.lon, p.alt ?? null]);
 }
+
+/** INS-L: metres east / north of an origin, and back - by the Earth's own radii there, as a recording's local metres are placed
+ *  (svcore/site.py _radii). */
+type LLA = readonly [number, number, number];
+const perDegree = (o: LLA): [number, number] => {
+  const e2 = 6.69437999014e-3, la = (o[0] * Math.PI) / 180, s2 = 1 - e2 * Math.sin(la) ** 2;
+  return [((6378137 / Math.sqrt(s2) + o[2]) * Math.cos(la) * Math.PI) / 180, (((6378137 * (1 - e2)) / s2 ** 1.5 + o[2]) * Math.PI) / 180];
+};
+export const metresFrom = (o: LLA, lat: number, lon: number): [east: number, north: number] => { const [e, n] = perDegree(o); return [(lon - o[1]) * e, (lat - o[0]) * n]; };
+export const atMetres = (o: LLA, east: number, north: number): { lat: number; lon: number } => { const [e, n] = perDegree(o); return { lat: o[0] + north / n, lon: o[1] + east / e }; };
+
+/** Where the local metres of the recordings on this map start, when a site file beside one of them says. */
+export function originOnMap(plotId?: string): { at: [number, number, number]; via: string } | null {
+  const { ws, runs } = useApp.getState();
+  for (const o of ws.tabs.flatMap((tb) => tb.plots).find((p) => p.id === plotId)?.objects ?? []) {
+    const r = runs.find((x) => x.id === recordingOf(o.lat, runs));
+    if (r?.siteOrigin) return r.siteOrigin;
+  }
+  return null;
+}
+
+/** The app's file browser, then the place's dialog: at the origin of the map's recordings when they are in local metres, else
+ *  in the middle of the view. */
+export async function addModelPlace(plotId: string): Promise<void> {
+  const file = await pickPath({ mode: "open", title: translate(useApp.getState().lang, "plModelPick"), exts: MODEL_EXTS });
+  if (!file) return;
+  const o = originOnMap(plotId), at = o ? { lat: o.at[0], lon: o.at[1], alt: o.at[2] } : mapLook.get(plotId)?.() ?? {};
+  useApp.setState({ placeEdit: { plotId, place: { kind: "point", name: modelDefaultName(file), model: { file }, ...at } } });
+}
+
+/** How far to stand from a model to see it whole. */
+export const modelRange = (m: MeshData): number => Math.max(5, 1.6 * Math.hypot(...m.bounds.max.map((v, k) => v - m.bounds.min[k])));
 
 type MeshState = { status: "loading" } | { status: "ready"; mesh: MeshData } | { status: "error"; message: string };
 

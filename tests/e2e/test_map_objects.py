@@ -262,3 +262,47 @@ def test_map_track_coloured_by_the_flight_mode(pg):
     # the object's dialog: the choice and its signal
     pg.locator(".obj-chip-main").first.click()
     assert pg.locator(".obj-trackcolor select").input_value() == "state"
+
+
+def test_my_own_columns_in_metres_and_my_own_model_placed_from_their_origin(pg):
+    """INS-L: a user's file (its own names and extra columns) beside a site file with an origin is on the map by itself, its
+    vehicle as the site file says; their own OBJ starts at that origin, is placed in metres of it, turned, scaled"""
+    import json
+    from test_features import found_chip, goto_folder
+    d = os.path.join(pg.env["data"], "metres")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "mine.csv"), "w") as f:
+        f.write("t,volts,ins_z,ins_y,ins_x,gt_x,gt_y,gt_z\n" + "".join(f"{i * 0.1:.1f},12,{5 + i * 0.01:.2f},{i * 0.05:.2f},{i * 0.1:.2f},{i * 0.1 + 0.2:.2f},{i * 0.05:.2f},{5 + i * 0.01:.2f}\n" for i in range(200)))
+    with open(os.path.join(d, "site.json"), "w") as f:
+        json.dump({"origin": [32.6, 35.3, 55], "vehicle": "drone", "limits": {"collision": 0.4}, "sensor": {},
+                   "points": [{"name": "P1", "east": 10, "north": 3, "up": 6}]}, f)
+    with open(os.path.join(d, "box.obj"), "w") as f:                            # 2 x 3 x 4 in the file's unit
+        f.write("".join(f"v {x} {y} {z}\n" for x in (0, 2) for y in (0, 3) for z in (0, 4)) + "f 1 2 4 3\nf 5 6 8 7\nf 1 2 6 5\nf 3 4 8 7\nf 1 3 7 5\nf 2 4 8 6\n")
+    pg.keyboard.press("Control+o")
+    goto_folder(pg, d)
+    pg.locator(".dialog .dialog-body .fs-row", has_text="mine.csv").first.dblclick()
+    found_chip(pg, "gnc").click()                               # End to end: a truth, a navigation, a site to be judged against
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).length === 2))", timeout=60000)
+    run = S(pg, "s.runs.find(r => r.name === 'mine.csv')")
+    assert (run["siteOrigin"]["at"], run["vehicle"], run["vehicleReach"]) == ([32.6, 35.3, 55], "drone", 0.4)
+    names = S(pg, "s.ws.tabs.flatMap(t => t.plots).find(p => (p.objects || []).length === 2).objects.map(o => o.name)")
+    assert sorted(names) == ["gt", "ins"]
+    pid = S(pg, "s.ws.tabs.flatMap(t => t.plots).find(p => (p.objects || []).length === 2).id")
+    pg.evaluate("(id) => window.__sv.setState({ placesPanel: id })", pid)
+    pg.locator(".pl-add-model").click()
+    goto_folder(pg, d)
+    pg.locator(".dialog .dialog-body .fs-row", has_text="box.obj").first.dblclick()
+    dlg = pg.locator(".place-dialog")
+    dlg.locator(".place-model-size", has_text="2 × 3 × 4").wait_for(timeout=20000)
+    assert dlg.locator(".place-pos").input_value() == "32.6, 35.3" and dlg.locator(".place-alt").input_value() == "55"
+    dlg.locator(".place-scale").fill("0.5")
+    dlg.locator(".place-model-size", has_text="1 × 1.5 × 2").wait_for()
+    dlg.locator(".place-heading").fill("90")
+    dlg.locator(".place-m0").fill("12.5")
+    dlg.locator(".place-m2").fill("1.5")
+    assert dlg.locator(".place-m0").input_value() == "12.5" and dlg.locator(".place-alt").input_value() == "56.5"
+    dlg.locator(".place-save").click()
+    pg.wait_for_function("(window.__sv.state().ws.places || []).some(p => p.model && p.name === 'box')", timeout=20000)
+    p = S(pg, "s.ws.places.find(p => p.name === 'box')")
+    assert abs(p["lat"] - 32.6) < 1e-6 and abs((p["lon"] - 35.3) * 93900 - 12.5) < 0.05 and p["alt"] == 56.5
+    assert p["model"]["heading"] == 90 and p["model"]["scale"] == 0.5 and p["model"]["file"].endswith("box.obj")

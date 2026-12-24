@@ -63,7 +63,8 @@ def usual_error(ref: List[np.ndarray], gnss: List[np.ndarray]) -> Optional[Dict[
 
 
 def _end(track: List[np.ndarray], target: Optional[List[np.ndarray]]) -> Optional[Dict[str, Any]]:
-    """The closest the vehicle came to the target; `closing`: it was still coming closer when the recording ended."""
+    """The closest the vehicle came to the target; `closing`: it was still coming closer when the recording ended.
+    None for a vehicle that began at it - the point it is sent to moves with it, or is its home: nothing was reached (INS-L)."""
     if target is None:
         return None
     t = track[0]
@@ -75,6 +76,9 @@ def _end(track: List[np.ndarray], target: Optional[List[np.ndarray]]) -> Optiona
     k = int(w.sum())
     d = np.hypot(n[:k] - n[k:], e[:k] - e[k:])
     i, tw = int(np.argmin(d)), t[w]
+    way = float(np.sum(np.hypot(np.diff(n[:k]), np.diff(e[:k]))))
+    if float(np.median(d[tw <= tw[0] + 1.0])) <= max(1.0, 0.01 * way):
+        return None
     back = tw >= tw[-1] - 1.0
     rate = float((d[-1] - d[back][0]) / (tw[-1] - tw[back][0])) if tw[-1] > tw[back][0] else 0.0
     return {"d": float(d[i]), "t": float(tw[i]), "closing": bool(i >= k - 2 and rate < -0.5), "rate": rate}
