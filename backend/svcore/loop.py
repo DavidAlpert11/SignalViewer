@@ -23,7 +23,7 @@ import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
-from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 import pandas as pd
@@ -38,6 +38,7 @@ PROGRESS = "loop_progress.json"
 _LOCK = threading.Lock()
 _RUN: Dict[str, threading.Thread] = {}
 _STOP: Dict[str, bool] = {}
+_STOP_NEXT: Set[str] = set()              # Stop now pressed while the round was still being written: ended as soon as it is sent
 Measure = Callable[[studies.Study], Dict[str, Any]]
 
 
@@ -271,14 +272,39 @@ def send(s: studies.Study, start: Callable[[], Dict[str, Any]]) -> Dict[str, Any
         raise
 
     def end() -> None:
-        while L.running(s):
-            time.sleep(0.2)
-        lock.__exit__(None, None, None)
+        try:
+            while L.running(s):
+                time.sleep(0.2)
+            _point_of_sent(s)
+        finally:
+            _SENDING.discard(_key(s))
+            lock.__exit__(None, None, None)
+    _SENDING.add(_key(s))
     if L.running(s):
         threading.Thread(target=end, daemon=True, name="sweep-runner").start()
     else:
         end()
     return out
+
+
+_SENDING: Set[str] = set()                  # studies whose round was handed over and is not read to its end yet (progress says running)
+
+
+def _point_of_sent(s: studies.Study) -> None:
+    """A round handed over by hand has ended here: read as the loop reads its own, with its point - the best after it and the goal
+    it was judged by. Nothing of it back, or it cannot be ranked: no point, as in the loop."""
+    try:
+        now = studies.load(s.path)
+        if not now.history:
+            return
+        k = now.history[-1].round
+        L.status(now, k)
+        now = studies.load(s.path)
+        had = next((p for p in points(now) if p["round"] == k), None)
+        if any(q.state == "done" for q in now.history[-1].proposals) and (had is None or goal_same(had.get("goal"), goal_of(now), now)):
+            append_point(now, measure(now))
+    except (OSError, ValueError, L.LauncherError, sweeps_common.StudyError):
+        return
 
 
 def busy(s: studies.Study) -> bool:
@@ -578,7 +604,8 @@ def _said_of(s: studies.Study, up: Upcoming) -> Dict[str, Any]:
 def _with_new(s: studies.Study, up: Upcoming, page: List[round_edit.Row]) -> List[Dict[str, Any]]:
     """The page's rows, each with what is new in it (`fresh`) - from the second round on."""
     got = round_edit.as_json(page)
-    before = [r for r in up.study.history[:-1] if r.round not in L.round_choice(s, "left_out")]
+    # (a round that was only written did not run: its values are not among those that did)
+    before = [replace(r, proposals=ran) for r in up.study.history[:-1] if r.round not in L.round_choice(s, "left_out") and (ran := [q for q in r.proposals if q.state != "pending"])]
     if not before or up.kind != "new":
         return got
     return [{**d, "fresh": f} for d, f in zip(got, typed_values.what_is_new(s, before, [r.values for r in page], start_names(s)))]
@@ -1513,6 +1540,18 @@ def goal_words(goal: Optional[str], s: Optional[studies.Study] = None) -> str:
     return base.strip().rstrip("|").strip()
 
 
+def goal_parts(goal: Optional[str], table: str) -> Optional[Dict[str, Any]]:
+    """A recorded goal of one table, for the page's words: {sense, expr, limits, over (how a set is judged; None: not recorded)}."""
+    base, _, more = (goal or "").partition(GOAL_MORE)
+    mine = next((x.partition(": ")[2] for x in base.split("; ") if x.startswith(f"{table}: ")), None)
+    if mine is None:
+        return None
+    aim, _, limits = mine.partition("|")
+    sense, _, expr = aim.strip().partition(" ")
+    over = next((x.partition(": over=")[2].split(" ")[0] for x in more.split("; ") if x.startswith(f"{table}: over=")), None)
+    return {"sense": sense, "expr": expr.strip(), "limits": [x.strip() for x in limits.split(", ") if x.strip()], "over": over}
+
+
 def no_goal(goal: Optional[str]) -> bool:
     """A recorded goal of a study that aimed at nothing yet: no output, no limit (J20: the first goal is set, not changed)."""
     if goal is None:
@@ -1696,6 +1735,9 @@ def _send(s: studies.Study, p: Dict[str, Any], on_poll: Any, measure_fn: Optiona
     if typed_values.keep(s) or mine:
         studies.save(s)
     L.submit(s, clean=clean, rerun=rerun)
+    if _key(s) in _STOP_NEXT:
+        _STOP_NEXT.discard(_key(s))
+        L.stop_now(s)
     # C3: the round's own time limit (status.timeout_s; Run settings warns when a wrapper or a farm has none) - without
     # one the round still ends: its wrapper ends (C1), the farm's queue check (C4), Stop now, a failed merge (C7)
     code, st = night.wait(s, timeout=L.round_timeout(s), poll=0.2, on_poll=on_poll)
@@ -2184,6 +2226,7 @@ def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = 
                 lock.__exit__(None, None, None)
 
         ERRORS.pop(_key(s), None)
+        _STOP_NEXT.discard(_key(s))
         th = threading.Thread(target=job, daemon=True, name="sweep-loop")
         _RUN[_key(s)] = th
         th.start()
@@ -2196,7 +2239,11 @@ def stop(s: studies.Study, now: bool = False) -> None:
     """Stop after the round that is running (its runs finish; nothing new is sent); now: its runs are ended too."""
     if stop_elsewhere(s, now) is None:               # another program's loop hears it through its lock
         _STOP[_key(s)] = True
-        if now:
+        if now and L.running(s):
+            L.stop_now(s)
+        elif now and busy(s):
+            _STOP_NEXT.add(_key(s))
+        elif now:
             L.stop_now(s)
 
 
@@ -2480,7 +2527,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     pts = counted_points(s)
     last = pts[-1] if pts else None
     other = study_lock.runner(s.path) if s.path else None       # E2: the command line (or another window) runs it
-    running_now = busy(s) or L.running(s) or other is not None
+    running_now = busy(s) or L.running(s) or _key(s) in _SENDING or other is not None
     # MS-1: the goal of now against the goal each round was judged by. Changed since the last round: that round's best
     # is another goal's number - not "the best", not "the answer"; the next round judges by the new one
     now = goal_of(s)

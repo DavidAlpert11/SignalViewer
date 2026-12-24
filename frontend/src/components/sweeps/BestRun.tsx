@@ -78,7 +78,9 @@ export default function BestRun() {
       {f && <p className="hint sw-best-why">{f.before ? t("cpBefore", { c: f.before }) : t("cpNoValue", { c: f.no_value! })}</p>}
     </div>
   );
-  const round = tried?.find((x) => Object.entries(best.values).every(([k, v]) => same(x.values[k], v)))?.round;
+  // the round of the one the head is about: the chosen one, when it is that
+  const about = head.mark === "chosen" ? (study as { chosen?: { set?: Record<string, number | string> } }).chosen?.set ?? best.values : best.values;
+  const round = tried?.find((x) => Object.entries(about).every(([k, v]) => same(x.values[k], v)))?.round;
   const open = head.mark === "none" || head.tone === "warn";
   return (
     <div className={`card sw-best-run${open ? " short" : ""}`} data-testid="sw-best-run" data-holds={holding} data-state={head.state}>

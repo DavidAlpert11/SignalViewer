@@ -138,6 +138,7 @@ def rounds_said(s: studies.Study, tid: str, points: List[Dict[str, Any]]) -> Dic
     """Details: when each round was sent, how it was chosen, what changed since the round before it (its inputs, by the
     study's names; the goal it was judged by)."""
     t = s.table(tid)
+    from svcore import loop
     goal = {p["round"]: _goal_text(p.get("goal")) for p in points if "round" in p}
     out: Dict[int, Dict[str, Any]] = {}
     before: Optional[List[str]] = None
@@ -149,8 +150,9 @@ def rounds_said(s: studies.Study, tid: str, points: List[Dict[str, Any]]) -> Dic
         if before is not None:
             changed = {"added": [c for c in now if c not in before], "removed": [c for c in before if c not in now]}
             changed = {k: v for k, v in changed.items() if v}
-            if g and last and g != last:
-                changed["goal"] = {"was": last, "now": g}
+            was_, now_ = loop.goal_parts(last, tid), loop.goal_parts(g, tid)
+            if was_ and now_ and not loop.no_goal(last) and not loop.goal_same(last, g, s):
+                changed["goal"] = {"was": was_, "now": now_}
         out[r.round] = {"when": r.date, "how": how_chosen(r), "changed": changed or None,
                         "edited": r.extra.get("edited")}
         before, last = now or before, g or last

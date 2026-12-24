@@ -77,6 +77,7 @@ export const setSaid = (v: Record<string, unknown>): string => `\u2066${Object.e
 const amongSaid = (t: TFn, v: (string | number)[]): string => { const w = v.map((x) => iso(val(x))); return w.length > 1 ? t("cc_and", { a: w.slice(0, -1).join(", "), b: w[w.length - 1] }) : w.join(""); };
 
 const stemOf = (v: string): string => v.replace(/\.[a-z0-9]{2,8}$/i, "");
+const COUNT_ARGS = new Set(["k", "n", "of", "of2", "all", "run", "hold", "yes", "yes2", "more", "others", "count"]);
 const GOAL_ARGS = new Set(["then", "then2", "now", "worst", "limit", "low", "high"]);
 /** A sentence of the server's in the page's language; a code with no words here: its English, never nothing. */
 export function said(t: TFn, c: Concluded | null | undefined): string {
@@ -98,6 +99,8 @@ export function said(t: TFn, c: Concluded | null | undefined): string {
     if (k === "table") return iso(stemOf(String(v)));
     if (k === "list") return iso(String(v).replace(/\.(csv|tsv|txt|xlsx?|parquet|mat|json|h5)(?= |,|$)/gi, ""));
     // (`digits`: the server's, enough to tell 20.00005 from 20.0001 in one sentence, or in a headline with its lines)
+    // (a count is whole: four digits of 12832 are another number)
+    if (typeof v === "number" && Number.isInteger(v) && COUNT_ARGS.has(k)) return v.toLocaleString("en-US");
     return typeof v === "number" ? (typeof c.args.digits === "number" && GOAL_ARGS.has(k) ? fmtValue(v, c.args.digits) : val(v)) : iso(String(v));
   };
   const text = t(key as TKey, Object.fromEntries(Object.entries({ lim: "many", ...c.args }).map(([k, v]) => [k, word(k, v)])));

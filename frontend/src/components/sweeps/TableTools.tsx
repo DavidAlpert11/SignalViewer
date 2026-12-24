@@ -21,6 +21,8 @@ export default function TableTools({ study }: { study: Study }) {
   const removed = new Set(q.removed);
   const unused = study.columns.filter((c) => c.role === "ignore" && !removed.has(c.name)).map((c) => c.name);
   const names = study.columns.filter((c) => !removed.has(c.name)).map((c) => c.name);
+  // (which of several tables a run is from: the app's own column, by the name every screen has for it)
+  const nameOf = (c: string) => (study.columns.some((x) => x.name === c && x.why?.code === "source") ? t("tpDtTable") : c);
   const [filter, setFilter] = useState(q.rowFilter ?? "");
   const [col, setCol] = useState(names[0] ?? "");
   const [label, setLabel] = useState(q.labels?.[col] ?? "");
@@ -86,13 +88,13 @@ export default function TableTools({ study }: { study: Study }) {
       <div className="sw-tt-group">
         <span className="hint">{t("swNameUnit")}</span>
         <div className="sw-row">
-          <select aria-label={t("swColumn")} value={col} onChange={(e) => pick(e.target.value)}>{names.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+          <select aria-label={t("swColumn")} value={col} onChange={(e) => pick(e.target.value)}>{names.map((c) => <option key={c} value={c}>{nameOf(c)}</option>)}</select>
           <input aria-label={t("swShownName")} placeholder={t("swShownName")} value={label} onChange={(e) => setLabel(e.target.value)} />
           <input aria-label={t("swUnit")} placeholder={t("swUnit")} value={unit} size={5} onChange={(e) => setUnit(e.target.value)} />
           <button className="btn" disabled={!col} onClick={() => st.editTable({ labels: without(q.labels, col, label), units: without(q.units, col, unit) })}>{t("swApply")}</button>
         </div>
         {named.map((c) => (
-          <div key={c} className="sw-tt-item"><span className="sw-ellipsis">{c} → <b>{q.labels?.[c] || c}{q.units?.[c] ? ` [${q.units[c]}]` : ""}</b></span>
+          <div key={c} className="sw-tt-item"><span className="sw-ellipsis">{nameOf(c)} → <b>{q.labels?.[c] || nameOf(c)}{q.units?.[c] ? ` [${q.units[c]}]` : ""}</b></span>
             <button className="iconbtn sm" aria-label={t("swUndoName", { n: c })} title={t("swUndoName", { n: c })}
               onClick={() => st.editTable({ labels: without(q.labels, c, ""), units: without(q.units, c, "") })}><Icon.X width={12} height={12} /></button></div>
         ))}
@@ -102,13 +104,13 @@ export default function TableTools({ study }: { study: Study }) {
         <p className="hint">{t("swFixValueHint")}</p>
         <div className="sw-row">
           <input aria-label={t("swRunRow")} placeholder={t("swRunRow")} inputMode="numeric" size={5} value={cell.row} onChange={(e) => setCell({ ...cell, row: e.target.value })} />
-          <select aria-label={t("swColumn")} value={cell.column} onChange={(e) => setCell({ ...cell, column: e.target.value })}>{names.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+          <select aria-label={t("swColumn")} value={cell.column} onChange={(e) => setCell({ ...cell, column: e.target.value })}>{names.map((c) => <option key={c} value={c}>{nameOf(c)}</option>)}</select>
           <input aria-label={t("swValue")} placeholder={t("swValue")} size={7} value={cell.value} onChange={(e) => setCell({ ...cell, value: e.target.value })}
             onKeyDown={(e) => { if (e.key === "Enter") addCell(); }} />
           <button className="btn" onClick={addCell}>{t("swApply")}</button>
         </div>
         {cells.map((c) => (
-          <div key={`${c.row}/${c.column}`} className="sw-tt-item"><span className="sw-ellipsis">#{c.row} · {c.column} = <b>{c.value === null ? "–" : String(c.value)}</b></span>
+          <div key={`${c.row}/${c.column}`} className="sw-tt-item"><span className="sw-ellipsis">#{c.row} · {nameOf(c.column)} = <b>{c.value === null ? "–" : String(c.value)}</b></span>
             <button className="iconbtn sm" aria-label={t("swUndoFix", { n: c.row })} title={t("swUndoFix", { n: c.row })}
               onClick={() => st.editTable({ cells: cells.filter((x) => x !== c) })}><Icon.X width={12} height={12} /></button></div>
         ))}

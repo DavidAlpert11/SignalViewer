@@ -210,7 +210,7 @@ export const normStep = (s: Step): Step => (s === "clean" || s === "goals" ? "ro
 /** A line of the study's journal (S08): when, what kind of step, its details (rendered in the
  *  report's language). */
 export type LogKind = "open" | "merge" | "unmerge" | "template" | "reset" | "roles" | "clean" | "scenarios" | "derived"
-  | "goalAdd" | "goalRemove" | "goal" | "robust" | "excludeRuns" | "keep" | "exclude" | "scopeBack" | "suggest" | "export" | "report";
+  | "goalAdd" | "goalRemove" | "goal" | "robust" | "excludeRuns" | "keep" | "exclude" | "scopeBack" | "suggest" | "export" | "report" | "choose";
 export interface LogEntry { at: string; kind: LogKind; args: Record<string, string | number>;
   /** left out of the report by hand (S20) */
   hidden?: boolean }

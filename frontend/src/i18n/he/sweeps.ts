@@ -804,6 +804,7 @@ export const swHe: typeof swEn = {
   swLogSuggest: "הריצות הבאות: הוצעו {n}",
   swLogExport: "נכתב: {path}",
   swLogReport: "נוצר דוח: {path}",
+  swLogChoose: "נבחר: {list}. {why}", swLogUnchoose: "הבחירה בוטלה",
   swAddChart: "הוספת גרף",
   swSplitThis: "להציג כל ערך בנפרד בתוצאות",
   swSplitGroups: "קבוצה לכל ערך",
@@ -974,6 +975,7 @@ export const swHe: typeof swEn = {
   swAcColourRank: "דירוג באותו ערך",
   swAcWords: "המילים של הדוח",
   swAcWordsHint: "אפשר לכתוב מילים משלכם במקום אלה של הדוח ({lang}); ריק משאיר את ברירת המחדל. {c}, {goal}, {v}… ממולאים. נשמר עם המחקר והתבנית שלו - גם לדוח של הטבלה הבאה.",
+  swAcWordsYours: "המילים שלכם",
   swAcWordsReset: "חזרה למילים המקוריות",
   swAcBeyond: "מעבר לגבול",
   swAcSets: "הצירופים שנבחרו",
@@ -1051,6 +1053,7 @@ export const swHe: typeof swEn = {
   swContourAllSets: "שאר הפרמטרים: כל הצירופים (כל תא - הממוצע)", swContourNoBest: "אין עדיין צירוף טוב ביותר - שאר הפרמטרים: כל הצירופים",
   swContourBest: "הטוב ביותר", swContourEdge: "גבול התנאים",
   swContourFew: "יש מעט מדי ריצות בחתך הזה כדי לצייר קווי גובה: בחרו ערכים אחרים תחת 'האחרים', או כל הצירופים.",
+  swContourLine: "הריצות שמוצגות מעטות מדי, או רחוקות מדי זו מזו, כדי לצבוע שטח ביניהן: בחרו צירים אחרים, או הציגו עוד ריצות.",
   swAddChartKind: "הוספת גרף מסוג", swRepContour: "קווי גובה: {z} לפי {x} ו-{y}",
   /* B4: a results table opened with empty lines or rows of empty cells */
   swRowsSkipped: "{name}: דולגו {n} שורות ריקות או שורות של תאים ריקים ({where}). תא ריק הוא ערך חסר.",

@@ -105,4 +105,19 @@ describe("a study table's file opened in the area is that table (C11)", () => {
     redoStudy();
     expect(st().objective).toEqual({ expr: "err", sense: "max" });
   });
+
+  it("what is changed in the study's own Columns is a line of its table's journal, and so is a choice (U8)", () => {
+    const spec = { id: "T1", name: "A", paths: ["/x/A.csv"], roles: { err: "output" as const }, constraints: ["err < 5"], objective: { expr: "err", sense: "min" as const }, aggregate: "worst" as const };
+    useSweeps.setState({ common: { ...emptyCommon(), open: true, study: { version: 1, name: "s0", tables: [spec] } } });
+    applyStudyTable(0, "T1");
+    const log = () => useSweeps.getState().studies[0].log;
+    expect(log()).toEqual([]);                                                             // opened: nothing was done yet
+    editStudy((s) => { s.tables[0].constraints = ["err < 4"]; return s; });
+    expect(log().map((e) => e.kind)).toEqual(["goal"]);
+    expect(log()[0].args.text).toBe("err < 4 · ↓err");
+    editStudy((s) => ({ ...s, chosen: { set: { kp: 2 }, why: "calmer" } }) as never);
+    expect(log().at(-1)).toMatchObject({ kind: "choose", args: { list: "kp 2", why: "calmer" } });
+    undoStudy();
+    expect(log().at(-1)?.args.list).toBe("-");
+  });
 });

@@ -57,10 +57,11 @@ export function useGoalCells(study: Study) {
   /** the row's marks: a limit or an objective on it, chosen */
   const mark = (col: string) => `${idx(col, ">=") >= 0 || idx(col, "<=") >= 0 || opt(col) || g.conditions.some((c) => c.column === col) ? " sw-goal-on" : ""}${sel.includes(col) ? " sw-sel" : ""}`;
   /** the name's cell: chosen by a click; "new" on a new column until it is used here */
+  const called = (col: string) => (study.columns.some((c) => c.name === col && c.why?.code === "source") ? colLabel(t, study, col) : col);
   const name = (col: string, more?: ReactNode) => {
     const on = order.includes(col);
     return (
-      <td className={`sw-col-name${on ? " sw-pickable" : ""}`} title={on ? `${col} - ${t("swGoalPickHint")}` : col} onClick={on ? (e) => pick(col, e) : undefined}>
+      <td className={`sw-col-name${on ? " sw-pickable" : ""}`} title={on ? `${called(col)} - ${t("swGoalPickHint")}` : called(col)} onClick={on ? (e) => pick(col, e) : undefined}>
         <span className="sw-ellipsis">{colLabel(t, study, col)}</span>{more}
         {derivedNames.has(col) && !seen.has(col) && <span className="sw-new" onClick={() => st.seeInGoal([col])}>{t("swNewBadge")}</span>}</td>
     );

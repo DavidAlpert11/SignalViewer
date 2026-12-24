@@ -223,7 +223,8 @@ function StudyFlow() {
 function NoRuns({ step }: { step: "data" | "results" }) {
   const t = useT();
   const cs = useStudyPanel((s) => s.study);
-  const rounds = cs?.history?.length ?? 0;
+  const demo = useStudyPanel((s) => (s.demo ? s.demoProgress?.points.length ?? 0 : 0));                 // (the demo's rounds are followed by its progress)
+  const rounds = Math.max(cs?.history?.length ?? 0, demo);
   const ready = cs ? readiness(cs).missing.length === 0 : false;
   // a study made of tables that are there (the three drones): their runs, each table to open
   const there = cs && !rounds && !noRunsYet(cs) ? cs.tables : [];

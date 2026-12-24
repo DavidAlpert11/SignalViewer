@@ -136,6 +136,7 @@ export const he: typeof en = {
   tpDtAdded: "נוסף {list}",
   tpDtRemoved: "ירד {list}",
   tpDtGoal: "המטרה: מ-{was} ל-{now}",
+  tpGoalMin: "{c} הכי קטן", tpGoalMax: "{c} הכי גדול", tpGoalSet: "המטרה היא {now}", tpGoalGone: "אין יותר מטרה", tpLimitAdded: "נוסף גבול: {list}", tpLimitGone: "הוסר גבול: {list}", tpJudged: "נשפט לפי: {how}", tpGoalOther: "איך המטרה נשפטת",
   tpDtMerge: "לקרוא את התוצאות עכשיו",
   tpDtMergeTip: "לקרוא שוב את קובצי התוצאות של הסבב ולבנות את הטבלה שלו מחדש",
   tpDtRerun: "להריץ שוב את הנכשלות",

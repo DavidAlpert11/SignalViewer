@@ -78,6 +78,12 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - With two goals or more there is one best at each scenario value: the side card, *Each {column} by itself* and the headline after pressing a value give the same combination, with the value of each goal. The trade-off chart marks it ★; the balanced choice is a diamond with its name.
 - *The goals, compared* and *All together* no longer name one best where each combination was measured at one scenario value: they give the best of each.
 - The journal lists the rounds that ran. A chart in the order of the runs speaks of a line only where it draws one, and *Broken conditions* draws 18 of 45 as 18 of 45.
+- A second goal that is taken back is gone from Results too. The best of one goal is again the best of that goal.
+- A round started with *Run the written files*, and one gone on with after *Stop*, is followed to its end like any other: its best is in *Rounds so far*, and Results shows its runs without *Read the table again*. *Stop* pressed right after *Run* stops the new round.
+- Run says when a round was written and not sent, and values that were only written no longer count as run. "Found in round" is of the combination in the headline.
+- The first few beside the picture are only those that meet the limits. Counts are whole numbers everywhere (12,832, not 12830).
+- The journal tells limits and goals changed in *Columns and goal*, and the choice with its reason. *Details* says what changed in the goal: "limit added: settling_time <= 0.4".
+- Columns shows no product of values that is not the number of runs. The contour chart says why it is empty. The report's words are listed by their text.
 - An open combination no longer covers *Choose one*, *Export* and *More*, and Esc closes it. *Tick it* says where the ticked ones wait.
 - *The systems together* has one ★, says limits, smallest and largest as every other screen, and a study of one table opens on its own Results.
 - Charts, tables and comparisons name columns and tables as the Data screen does, in Hebrew too. With several goals saved, *The trade-off between the goals* stays under *More*.

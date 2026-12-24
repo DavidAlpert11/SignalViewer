@@ -775,7 +775,7 @@ export function moveColumn(s: Study, name: string, by: -1 | 1): Study {
 
 export function planColumns(s: Study): PlanColumn[] {
   const opts = new Set(optionColumns(s.options)), assumed = new Set(assumedOf(s));
-  const ps: PlanColumn[] = params(s).map((p) => ({ name: p.name, role: opts.has(p.name) ? "option" : "param", text: envelopeText(s, p), count: fineCount(p) }));
+  const ps: PlanColumn[] = params(s).map((p) => ({ name: p.name, role: opts.has(p.name) ? "option" : "param", text: envelopeText(s, p), count: opts.has(p.name) ? parseValues(envelopeText(s, p)).length : fineCount(p) }));
   const hold = (name: string): PlanRole => (assumed.has(name) ? "assume" : "hold");
   const sc: PlanColumn[] = [...scenarios(s).map((x) => ({ name: x.name, role: hold(x.name), text: x.values.join(", "), count: x.values.length })),
     ...Object.entries(ranges(s)).map(([name, r]) => ({ name, role: hold(name), text: `range ${r[0]}:${r[1]}`, count: null }))];

@@ -153,3 +153,43 @@ def test_the_systems_together_have_one_star_and_one_table_its_own_results(pg, tm
     _panel(pg, "Journal")
     pg.wait_for_selector(f".sw-journal-rounds li:has-text('round 1: {n} runs sent')")
     assert "Nothing to tell" not in pg.locator("[data-testid=sw-journal]").inner_text()
+
+
+def test_no_raw_name_in_the_tools_and_an_empty_chart_says_why(pg, tmp_path):
+    """The app's own column of several tables is "table" in every list; the report's words are told by their text; contours of runs too far apart."""
+    _to_sweeps(pg)
+    _close_studies(pg)
+    from test_sweeps_data_columns import _add_table
+    for k in "AB":
+        (tmp_path / f"d_{k}.csv").write_text("a,b,y\n" + "".join(f"{a},{b},{a + b + (k == 'B')}\n" for a, b in ((1, 1.44), (2, 1.43), (2, 1.436), (2, 1.438), (2, 1.44), (2, 1.444))))
+    _open_table(pg, tmp_path, "d_A.csv")
+    for c, r in (("a", "param"), ("b", "param"), ("y", "output")):
+        _step(pg, "roles")
+        pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
+    pg.evaluate("window.__svSweeps.ask({ goal: { column: 'y', direction: 'min' } })")
+    _results(pg)
+    _panel(pg, "Charts and maps")
+    pane = pg.locator(".sw-pane").first
+    pane.locator("select").first.select_option("contour")
+    pane.locator(".empty-note[data-empty]").wait_for()
+    assert pane.locator("canvas").count() == 0
+    _step(pg, "raw")
+    _add_table(pg, tmp_path, "d_B.csv", 2)
+    _idle(pg)
+    _step(pg, "roles")
+    from columns_ui import part
+    part(pg, "tools")
+    tools = pg.locator(".sw-table-tools")
+    tools.wait_for()
+    assert "_source" not in " ".join(tools.locator("option").all_text_contents()) and "Table" in tools.locator("option").all_text_contents()
+    assert not [x for x in pg.locator("tr[data-col=_source] [title]").evaluate_all("(xs) => xs.map((x) => x.title)") if "_source" in x]
+
+
+def test_the_reports_words_are_shown_as_words(pg):
+    from test_sweeps_across import _open
+    _open(pg)
+    pg.locator("[data-testid=across] .sw-across-words summary").click()
+    names = pg.locator(".sw-across-word > span")
+    names.first.wait_for()
+    keys = pg.locator(".sw-across-word").evaluate_all("(xs) => xs.map((x) => x.dataset.key)")
+    assert not [x for x, k in zip(names.all_inner_texts(), keys) if x == k and x != x.lower()]
