@@ -52,6 +52,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const st = useSweeps.getState(), a = study.answer, q = study.question;
   useRunsOnScreen(study);                    // the charts of a line per run
   const strip = useStrip(study), { c, busy, error } = useConclusion(study);
+  const failed = useStudyPanel((x) => x.loopProgress?.failed_round ?? null);
   const { panel, line, along = "", page } = useScreen(study.tableId);
   // *What if…?*: of this answer only - its combinations are numbers of one answer
   const [what, setWhat] = useState<{ at: unknown; w: WhatIf } | null>(null);
@@ -68,7 +69,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   if (!a) return <AnswerFrame step="results" above={null} title={study.evalError ? t("rvNoAnswer") : t("rvReading")} lead={study.evalError} />;
 
   const runs = canRun(study), ticked = rerunCount(study) > 0 && panel === "list" && !whole;
-  const failed = useStudyPanel.getState().loopProgress?.failed_round ?? null, head = headOf(t, lang, study, c, strip.s, failed, error);
+  const head = headOf(t, lang, study, c, strip.s, failed, error);
   const chosen = c?.chosen ?? null, best = c?.best ?? null;
   const bestRow = best ? best.set : bestIndex(study);
   // one black button, by the state (T2.5); rows ticked: it is their line's

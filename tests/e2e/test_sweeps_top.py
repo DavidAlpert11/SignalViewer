@@ -1,5 +1,7 @@
 """The top of Results and Data (docs/dev/reviews/sf/top_of_results.md): by its state, in English and Hebrew at 1440 x 900 - five rows at
 most above the picture, none of them wraps or is cut, the picture is whole, and what is wrong is in sight."""
+import json
+
 import pytest
 
 pytest.importorskip("playwright.sync_api")
@@ -135,20 +137,34 @@ def test_may_be_luck(wide, tmp_path):
 
 
 def test_runs_that_did_not_come_back(wide, tmp_path):
-    from test_sweeps_strip import _study
-    pg, folder = wide, tmp_path / "three"
-    folder.mkdir()
-    _study(folder, 3, [2])
+    """The program refuses two values of azimuth: how many, at what and why, the best of the others with no star, and that running them
+    again would fail the same way."""
+    from test_sweeps_results import _study
+    pg, folder = wide, tmp_path / "wing"
+    _study(folder)
+    table, file = folder / "next" / "round_1" / "collected_T1.csv", folder / "wing.svstudy.json"
+    head, *rows = table.read_text().splitlines()
+    table.write_text("\n".join([head] + [r if int(r.split(",")[0]) < 140 else ",".join([*r.split(",")[:4], "", *r.split(",")[5:7], "failed"]) for r in rows]) + "\n")
+    out = folder / "stat" / "wing" / "round_1"                                    # the program's own files of those that came back
+    out.mkdir(parents=True)
+    for r in (x.split(",") for x in rows):
+        if int(r[0]) < 140:
+            (out / f"result_{r[5][1:]}.csv").write_text("azimuth,gain,payload,wind,miss\n" + ",".join(r[:5]) + "\n")
+    d = json.loads(file.read_text())
+    for run in d["history"][0]["proposals"]:
+        run["state"] = "failed" if run["values"]["azimuth"] >= 140 else "done"
+    file.write_text(json.dumps(d))
     _to_sweeps(pg)
     _close_studies(pg)
     _bar_menu(pg, "Open", "Open a saved study")
     goto_folder(pg, str(folder))
-    pg.locator(".dialog .fs-row", has_text="strip.svstudy.json").click()
+    pg.locator(".dialog .fs-row", has_text="wing.svstudy.json").click()
     pg.click(".dialog-foot .btn.primary")
     pg.wait_for_selector(".sw-steps")
     _results(pg)
     said = _see(pg, "missing")
-    assert "1 of 6 runs did not come back" in said and "○" in said and "★" not in said, said
+    assert "24 of 96 runs did not come back" in said and "○Best of those that came back: miss 10 at azimuth 60, gain 2" in said and "★" not in said, said
+    assert "All 24 at azimuth 140, 160: " in said and "they will probably fail the same way" in said, said
     assert pg.locator(".op [data-mark=star]").count() == 0
 
 

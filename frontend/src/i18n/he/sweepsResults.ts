@@ -72,7 +72,8 @@ export const he: typeof en = {
   rhIf: "אם {c} הוא {v}: {then}", rhIfOver: "אם {c} הוא {v}: {then}, {over}",
   rhEach: "{g} הכי נמוך בתוך הגבולות: {list}", rhEachMax: "{g} הכי גבוה בתוך הגבולות: {list}", rhEach1: "{g} הכי נמוך: {list}", rhEach1Max: "{g} הכי גבוה: {list}", rhAtFirst: "{v} ב-{h} {at}", rhAt: "{v} ב-{at}", rhRange: "מ-{lo} עד {hi}, לפי {h}",
   rhOnlyOne: "כל צירוף נמדד ב-{h} אחד בלבד: אין אחד שטוב לכולם", rhNotAll: "אף צירוף לא נמדד בכל {h}: אין אחד שטוב לכולם", rhWhere: "{k} מתוך {n} בתוך הגבולות במקום שבו נמדדו", rhWhere1: "{k} מתוך {n} בתוך הגבול במקום שבו נמדדו",
-  rhNoResult: "ל-{n} מתוך {of} שורות אין תוצאה", rhAllAt: "כל ה-{n} ב-{c} {v}: \"{reason}\"", rhSomeAt: "{n} מהן ב-{c} {v}: \"{reason}\"", rhReason: "\"{reason}\"", rhReasons: "\"{reason}\" ({n}), ועוד {more} סיבות אחרות", rhAgain: "בהרצה חוזרת הן ייכשלו באותה צורה",
+  rhNoResult: "ל-{n} מתוך {of} שורות אין תוצאה", rhAllAt: "כל ה-{n} ב-{c} {v}: \"{reason}\"", rhSomeAt: "{n} מהן ב-{c} {v}: \"{reason}\"", rhReason: "\"{reason}\"", rhReasons: "\"{reason}\" ({n}), ועוד {more} סיבות אחרות", rhAgain: "בהרצה חוזרת הן כנראה ייכשלו באותה צורה",
+  rhOneAt: "זו שב-{c} {v}: \"{reason}\"",
   rhBestBack: "הטוב מבין אלה שחזרו: {g} {v} ב-{set}", rhNoneBack: "מבין אלה שחזרו אף אחד לא בתוך הגבולות", rhNoneBack1: "מבין אלה שחזרו אף אחד לא בתוך הגבול", rhClosest: "הקרוב ביותר הוא {set}: {breaks}", rhBreaks: "{c} {v}, מחוץ לגבול שלו",
   rhInWorst: "ב-{h} הגרוע", rhTriedOf: "נוסו {n} מתוך {of}", rhTriedAll: "כל ה-{n} נוסו", rhTriedN: "נוסו {n}", rhWhy: "למה:", rhStarLower: "★ נמוך יותר: {v}", rhStarHigher: "★ גבוה יותר: {v}", rhWorth: "כדאי לדעת", rhMoreIn: "עוד {n}", rhPlacesMore: "עוד {n}", rhPlacesLess: "פחות",
   // W: ★ is the best, ✓ the chosen one
