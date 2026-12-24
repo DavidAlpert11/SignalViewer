@@ -77,7 +77,8 @@ class Words:
             return ""
         if f"cc_{c['code']}" not in self.w:
             return str(c.get("text") or "")
-        from svcore.sweep.conclude import INPUT
+        from svcore.sweep.conclude import GOALS, INPUT, show
+        digits = c["args"].get("digits")                  # (J14: enough to tell the two numbers apart)
 
         def word(k: str, v: Any) -> str:
             if k == "goal" and v == "#score":
@@ -95,7 +96,7 @@ class Words:
             if k == "set" and isinstance(v, str):
                 return ltr(v)
             if isinstance(v, (int, float)) and not isinstance(v, bool):
-                return own(v) if k in INPUT else number(v)
+                return own(v) if k in INPUT else show(float(v), digits) if digits and k in GOALS else number(v)
             return iso(stem(v) if k == "table" else re.sub(r"\.(csv|tsv|txt|xlsx?|parquet|mat|json|h5)(?= |,|$)", "", str(v), flags=re.I) if k == "list" else v)
         text = self(f"cc_{c['code']}", **{k: word(k, v) for k, v in {"lim": "many", **c["args"]}.items()})
         return text[:1].upper() + text[1:] if c["args"].get("n") == "it" else text

@@ -602,7 +602,6 @@ export const swEn = {
   swIncomplete: "{n} combinations did not run in every scenario: they are not judged.", swIncompleteOne: "1 combination did not run in every scenario: it is not judged.",
   swFailedSets: "{n} combinations have a run that failed: they cannot meet the limits.", swRunAgain: "Run them again", swFailedCombos: "Failed in {n} scenarios: {list}",
   swRunAgainHint: "Sends only the runs that gave no result, as the next round.", swRunAgainSent: "The failed runs of {n} combinations were started as the next round.",
-  swOwnBest: "Its best by itself, {own}, was run in round {round} too: {goal}. The round's result counts.",
   swKeep: "Keep",
   swMargin: "room to the limit",
   swMaximize: "Maximize",

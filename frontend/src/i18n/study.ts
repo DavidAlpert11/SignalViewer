@@ -180,6 +180,7 @@ export const en = {
   cpEmpty: 'Add two or more sweep tables (one per system) to find the values that meet the limits in all of them.',
   cpNoLauncher: 'This study has no launcher block yet - see the guide, Launcher mode.',
   cpAddTableTitle: 'A sweep table (CSV, Excel, Parquet)',
+  cpKeptOld: "The study that was in this file is kept as {path}",
   cpSaveTitle: 'Save the study',
   dmTitle: 'Smart sweep demo',
   dmRun: 'Run until converged',

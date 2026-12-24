@@ -601,7 +601,6 @@ export const swHe: typeof swEn = {
   swIncomplete: "{n} צירופים לא רצו בכל המצבים: הם לא נשפטים.", swIncompleteOne: "צירוף אחד לא רץ בכל המצבים: הוא לא נשפט.",
   swFailedSets: "ב-{n} צירופים יש ריצה שנכשלה: הם לא יכולים להיות בתוך הגבולות.", swRunAgain: "להריץ אותן שוב", swFailedCombos: "נכשל ב-{n} מצבים: {list}",
   swRunAgainHint: "שולח רק את הריצות שלא נתנו תוצאה, כסבב הבא.", swRunAgainSent: "הריצות שנכשלו של {n} צירופים נשלחו כסבב הבא.",
-  swOwnBest: "הטוב ביותר שלה לבדה, {own}, רץ גם בסבב {round}: {goal}. התוצאה של הסבב היא שנספרת.",
   swKeep: "להשאיר",
   swMargin: "מרחק מהגבול",
   swMaximize: "הכי גדול",

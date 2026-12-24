@@ -9,6 +9,7 @@ import { useEscape } from "./Overlays";
 import { openPaths, recentToOpen, refreshRecent } from "../files";
 import { fmtSize } from "../values";
 import { homePlace } from "../homePlace";
+import { freeName } from "../fileNames";
 import { safeFileName } from "../fileName";
 
 const LAST_DIR = "sv3.lastDir";        // opening data files (the key since 1.0 - kept)
@@ -99,6 +100,8 @@ export default function FileBrowser() {
 
   // only the latest listing request may update the view (a slow initial load must
   // not overwrite a folder the user typed in the meantime)
+  const proposed = useRef("");       // save: the name offered, as long as nobody typed another
+  const [replacing, setReplacing] = useState<string | null>(null);    // save: the file of this name is there - asked first
   const seq = useRef(0);
   const navigated = useRef(false);   // the user moved on: the initial load must not apply
   const userTyped = useRef(false);   // the user typed in the path box: the initial load must not overwrite it
@@ -128,6 +131,12 @@ export default function FileBrowser() {
       setLoading(false);
       setPath(r.path); if (!(initial && userTyped.current)) setTyped(r.path); setParent(r.parent); setEntries(r.entries); setError(""); setHidden(r.hidden ?? 0); setHere(r.here ?? null);
       setPicked((cur) => (same ? cur.filter((x) => r.entries.some((en) => en.path === x)) : []));
+      if (!same) setReplacing(null);
+      if (saving && picker?.freeName) {                                        // a new thing: a name no file here has
+        const was = proposed.current, next = freeName(safeFileName(picker.defaultName ?? ""), r.entries.map((en) => en.name), picker.exts?.[0]);
+        proposed.current = next;
+        setName((n) => (n === was ? next : n));
+      }
       if (!same) { anchor.current = null; setFilter(""); }
       setSugg([]); setSuggAt(-1);
       if (!same) { setMaking(false); setRenaming(null); setAsking(null); setNote(null); }
@@ -154,7 +163,7 @@ export default function FileBrowser() {
       setPath(""); setTyped(""); setEntries([]); setSugg([]); setFilter(""); setLoading(false);   // not the previous open's folder, even for a moment
       setMaking(false); setRenaming(null); setAsking(null); setNote(null);
       api.places().then(setPlaces).catch(() => setPlaces(null));        // T24: the side column
-      navigated.current = false; userTyped.current = false; listed.current = null; setWithOptions(false); go(startFolder(picker), true); setName(safeFileName(picker?.defaultName ?? ""));
+      navigated.current = false; userTyped.current = false; listed.current = null; setWithOptions(false); go(startFolder(picker), true); proposed.current = safeFileName(picker?.defaultName ?? ""); setName(proposed.current); setReplacing(null);
       setTypeAt(Math.max(0, Math.min((picker?.types?.length ?? 1) - 1, picker?.type ?? 0)));
       if (!picker) refreshRecent();
     }
@@ -184,7 +193,7 @@ export default function FileBrowser() {
     else useApp.setState({ browserOpen: false });
   };
   // nameNow: what is in the name box at Enter (the state may not have caught up with the last keys)
-  const confirm = (paths = picked, nameNow = name) => {
+  const confirm = async (paths = picked, nameNow = name) => {
     if (folderMode) { if (path) close(path); return; }
     if (picker) {
       if (saving) {
@@ -194,6 +203,11 @@ export default function FileBrowser() {
         const ext = picker.types?.[typeAt]?.ext ?? picker.exts?.[0];
         // a name typed with another of the allowed extensions (x.parquet while CSV is chosen) is kept as typed
         if (ext && ![ext, ...(picker.exts ?? [])].some((e) => full.toLowerCase().endsWith(e.toLowerCase()))) full += ext;
+        // a file of this name is there: it is replaced only when that is said (every save of the app comes through here)
+        if (replacing !== full) {
+          const dir = dirOfPath(full), here = samePath(dir, path) ? entries : await api.listDir(dir, picker.exts).then((x) => x.entries, () => []);
+          if (here.some((en) => !en.dir && samePath(en.path, full))) { setReplacing(full); return; }
+        }
         close(full);
       } else if (paths[0]) close(picker.many ? paths.join("\n") : paths[0]);
       return;
@@ -444,6 +458,12 @@ export default function FileBrowser() {
           {error && <p className="empty-note">{error}</p>}
           {note && <p className={`fs-note ${note.kind}`} role={note.kind === "error" ? "alert" : "status"}><span>{note.text}</span>
             <button className="iconbtn sm" onClick={() => setNote(null)} aria-label={t("close")}><Icon.X /></button></p>}
+          {replacing && (
+            <div className="fs-confirm fs-replace" role="alertdialog" aria-label={t("fsReplace")}>
+              <span>{t("fsReplaceAsk", { name: `\u2066${baseName(replacing)}\u2069` })}</span>
+              <button className="btn primary danger sm fs-replace-yes" onClick={() => close(replacing)}>{t("fsReplace")}</button>
+            </div>
+          )}
           {asking && (
             <div className="fs-confirm" role="alertdialog" aria-label={t("fsDeleteN", { n: asking.name })}>
               <span>{t(asking.dir ? "fsDeleteAskDir" : "fsDeleteAsk", { n: asking.name })}</span>
@@ -466,7 +486,7 @@ export default function FileBrowser() {
                 onChange={() => { anchor.current = e.path; setPicked((cur) => (cur.includes(e.path) ? cur.filter((x) => x !== e.path) : [...cur, e.path])); }} />}
               <button className={`fs-row${picked.includes(e.path) ? " on" : ""}`}
                 onClick={(ev) => (e.dir ? go(e.path) : clickFile(e, ev))}
-                onDoubleClick={() => !e.dir && !saving && confirm([e.path])}>
+                onDoubleClick={() => !e.dir && !saving && void confirm([e.path])}>
                 {e.dir ? <Icon.Folder /> : <Icon.File />}<span><bdi dir="ltr">{e.name}</bdi></span>
                 <span className="mtime">{fmtDate(e.mtime)}</span><span className="size">{fmtSize(e.size)}</span>
               </button>
@@ -494,7 +514,7 @@ export default function FileBrowser() {
         <div className="dialog-foot">
           {saving ? (
             <label className="savename"><span>{t("fileName")}</span>
-              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") confirm(picked, (e.target as HTMLInputElement).value); }} />
+              <input autoFocus value={name} onChange={(e) => { setName(e.target.value); setReplacing(null); }} onKeyDown={(e) => { if (e.key === "Enter" && !replacing) void confirm(picked, (e.target as HTMLInputElement).value); }} />
               {picker?.types && picker.types.length > 1 && <>
                 <span>{t("saveAsType")}</span>
                 <select aria-label={t("saveAsType")} value={typeAt} onChange={(e) => {
@@ -514,7 +534,7 @@ export default function FileBrowser() {
           <button className="btn outline" onClick={() => close()}>{t("cancel")}</button>
           {/* EV0a: a file or the folder listed (Sweeps' *Open a file or a folder…*) */}
           {picker?.folderToo && !saving && !folderMode && <button className="btn outline fs-this-folder" disabled={!path} onClick={() => close(path)}>{t("chooseThisFolder")}</button>}
-          <button className="btn primary" disabled={folderMode ? !path : saving ? !name.trim() : !picked.length} onClick={() => confirm()}>
+          <button className="btn primary" disabled={folderMode ? !path : saving ? !name.trim() || !!replacing : !picked.length} onClick={() => { void confirm(); }}>
             {folderMode ? t("chooseThisFolder") : saving ? t("save") : t("open")}{!saving && !folderMode && picked.length > 1 ? ` (${picked.length})` : ""}</button>
         </div>
       </div>

@@ -66,9 +66,14 @@ def test_the_states_of_a_study(tmp_path):
     assert c["head"]["lines"][-1]["mark"] == "none" and "★" not in json.dumps(c, ensure_ascii=False, default=str) and c["head"]["picture_title"][0]["text"].startswith(("○", "Nothing is known"))
     # ... counted of the whole study, as "3 of 4 came back" beside it; and each row that lacks a scenario says where it was measured
     c = of("missing2", rows((1, 40, 0, 15.), (1, 60, 0, 2.), (2, 80, 0, 9.), (2, 100, 0, None)), winds=False)
-    assert shown(c)[2] == "1 of 4 runs did not come back"
+    assert shown(c)[2] == "1 of 4 runs did not come back, of round 2"
     c = of("partly", rows((1, 40, 0, 15.), (1, 40, 5, 16.), (1, 60, 0, 2.), (1, 80, 5, 3.)))
     assert {k: v["text"] for k, v in c["partly"].items()} == {"1": "only wind 0", "2": "only wind 5"}
+    # J24: a later round came back whole: still the study's count, whose the lost ones are, why, and no button that fails again
+    r = rows((1, 40, 0, 15.), (1, 40, 5, 16.), (1, 100, 0, None), (1, 100, 5, None), (2, 60, 0, 2.), (2, 60, 5, 3.))
+    c = of("late", r, launcher={"submit": ["prog", "-az", "{{az}}"], "submit_mode": "run"})
+    assert shown(c)[2] == "2 of 6 runs did not come back, all of round 1" and shown(c)[3][0].startswith("Both at az 100: ") and c["head"]["main"] == "go_on"
+    assert c["tried"]["said"]["text"].startswith("2 of 6 combinations tried")
     # none meets it; some are not known
     c = of("none", rows((1, 40, 0, 45.), (1, 60, 0, 32.)), winds=False)
     assert shown(c) == ("none_holds", None, "No combination meets the limit", ["The closest is az = 60: it breaks miss <= 30 (32)"]) and c["head"]["picture_title"][0]["text"] == "None gets under the limit"
@@ -254,7 +259,7 @@ def check(c, r):
     for mark, x in lines:
         code, a = x["code"], x["args"]
         seen.append(code)
-        code = re.sub(r"_(1|yes|no|any)$", "", code)          # (the words for one)
+        code = re.sub(r"_(1|2|yes|no|any)$", "", code)          # (the words for one)
         if code == "h_set":
             title = _parse(a["set"])
             assert title in r.at or d and not d["now"]
@@ -305,7 +310,7 @@ def check(c, r):
             lead = c["lead"]
             assert near(a["then"], r.best(r.good & r.whole)) and code.endswith(lead["best"]["stands"]) and lead["solid"]["stands"] == "solid"
             assert "then2" not in a or near(a["then2"], r.worst(tuple(_n(v) for v in lead["solid"]["values"].values())))
-        elif code in ("h_missing", "h_missing1"):
+        elif code in ("h_missing", "h_missing1", "h_missing_in", "h_missing1_in"):
             assert a.get("k", 1) == r.lost and a["of"] == r.sent
         elif code in ("h_best_back", "h_best_whole"):
             assert near(a["then"], r.best(r.good & r.whole)) and near(r.worst(_parse(a["set"])), a["then"]) and a.get("k", len(r.whole)) == len(r.whole) and (mark == "none" or d)
@@ -420,6 +425,8 @@ def made(g, tmp):
     if not study:
         c = table(df.values.tolist(), cols=df.columns, limits=cond, direction="min" if down else "max", **why)
         c["rows_of_test"] = dict(enumerate(dict.fromkeys(tuple(_n(v) for v in x) for x in df[cols].values)))
+        c["asked"] = df.reset_index(drop=True), {"roles": {**{x: "param" for x in cols}, "wind": "hold", "miss": "output"}, "goal": {"column": "miss", "direction": "min" if down else "max"},
+                                                 "conditions": cond, **why}
         return c, r
     for k in (1, 2):
         os.makedirs(tmp / "next" / f"round_{k}", exist_ok=True)
@@ -436,6 +443,99 @@ def made(g, tmp):
     c = conclusion_of_study(S.load(str(p)))
     c["rows_of_test"] = dict(enumerate(s for s in dict.fromkeys(keys) if s in at))
     return c, r
+
+
+def reported(tmp, r, rows=None, q=None, i=0):
+    """The whole [[sweep]] of it, with no figures."""
+    from app.routes.sweep import _register, open_table
+    from svcore import launcher
+    from svcore.sweep.from_study import question_of_table
+    from test_report_sweep_part import _expand
+    if r.strict:
+        s = S.load(str(tmp / "t.svstudy.json"))
+        q = {k: v for k, v in question_of_table(s)[1].items() if k != "counting"}
+        tid = open_table(launcher.whole_path(s, "T1"))["id"]
+        study = _expand({"study": {"study_path": s.path, "labels": {}}})[0]
+    else:
+        tid, study = _register(rows, "", "t", 0)["id"], ""
+    params = [c for c, x in q["roles"].items() if x == "param"]
+    q = {**q, "assume": [], **({"study": {"path": str(tmp / "t.svstudy.json"), "table": "T1"}} if r.strict else {})}
+    out = _expand({"table": {"id": tid, "question": q, "title": "t", "sections": [], "summary": [], "ready": not r.strict, "labels": {"#best": "Table", "#hl": "Sweeps: {h} of {n}"},
+                             "columns": ["#rank", *params, "#goal", "#holds"], "axes": params[:1], "decision": {"chosen": q["chosen"]} if q.get("chosen") else {},
+                             "include": {"plot": False, "map": False, "points": False, "contour": False, "table": True, "provenance": False}}}, ["top 4"])[0]
+    if not r.strict and i % 4 == 0:                       # ... and the automatic one: nothing asked, the table by itself
+        auto = _expand({"table": {"id": tid, "question": {"roles": q["roles"]}, "title": "t"}})[0]
+        check_auto(r, auto, params)
+    return out, study, params
+
+
+def check_auto(r, text, params):
+    """Its best is the best by the rows (smaller, by the name `miss`), only where every scenario was run; its table is theirs."""
+    down, r.down = r.down, True
+    try:
+        m = re.search(r"The best combination[^*]*\*\*([^*]+)\*\* - miss (?:at most )?([-\d.]+)", text)
+        assert bool(m) == bool(r.whole), text[:600]
+        if m:
+            s = _parse(m[1].replace(" · ", ", "))
+            assert s in r.whole and float(m[2]) == pytest.approx(r.best(r.whole), rel=.01, abs=.01) == pytest.approx(r.worst(s), rel=.01, abs=.01)
+        assert "meet the limits" not in text and ("worst case" in text) <= (len(r.winds) > 1)
+        for x in re.findall(r"(\d+) of the (\d+) combinations \([^)]*\) did not run", text):
+            assert tuple(map(int, x)) == (len(r.at) - len(r.whole), len(r.at))
+    finally:
+        r.down = down
+
+
+def check_report(c, r, out, study, params):
+    """Under the head no second verdict, and every number is the rows'."""
+    h = c["head"]
+    for text in filter(None, (out, study)):
+        body = text.split("**What to look at**")[0]
+        opens = re.sub(r"\s+", " ", body.replace("★", "The best one"))
+        want = h["title"]["text"] if h["mark"] not in ("star", "luck", "chosen") else "We choose " + h["title"]["args"]["set"] if h["mark"] == "chosen" else "No recommendation yet"
+        assert want.rstrip(".") in opens, (want, opens[:300])
+        assert body.count("We choose") == (h["mark"] == "chosen") and ("quiet at night" in body) == (h["mark"] == "chosen")
+        if "No combination meets" in body or "closest" in body.lower():
+            assert h["state"] == "none_holds"
+        if "The best so far:" in body or re.search(r"## The best \d", body):
+            assert h["state"] in ("ok", "luck")
+        for k, of in re.findall(r"(\d+) of (\d+) combinations meets?(?:\\*\\*)? every limit", body.replace("*", "")):
+            assert (int(k), int(of)) == (len(r.good), len(r.at))
+        for k, of in re.findall(r"(\d+) of (\d+) combinations ran in all", body.replace("*", "")):
+            assert (int(k), int(of)) == (len(r.whole), len(r.at))
+        assert r.limit is not None or "✓" not in body and "✗" not in body
+        for x in re.findall(r"(\d+) of (\d+) runs did not come back", body):
+            assert tuple(map(int, x)) == (r.lost, r.sent)
+        head = None
+        for line in body.splitlines():
+            if not line.startswith("| ") or set(line) <= set("|- "):
+                head = None if not line.startswith("|") else head
+                continue
+            cells = [x.strip() for x in line.strip("| ").split(" | ")] if not line.startswith("|  |") else [""] + [x.strip() for x in line.strip().strip("|").split(" | ")][1:]
+            if head is None:
+                head = cells
+                continue
+            if head[0] not in ("#", "#rank") or not all(p in head for p in params):
+                continue
+            s = tuple(_n(cells[head.index(p)]) for p in params)
+            g = next((i for i, x in enumerate(head) if x.startswith(("miss at", "miss (", "min miss", "max miss")) or x == "miss"), None)
+            if g is not None and re.fullmatch(r"[-\d.]+", cells[g]):
+                assert float(cells[g]) == pytest.approx(r.worst(s), rel=.02, abs=.06), (line, r.back[s])
+            if "#holds" in head:
+                assert {"✓": s in r.good, "✗": s not in r.good and (s in r.whole or not r.strict), "–": s not in r.good}[cells[head.index("#holds")]], (line, r.back[s])
+            if "fails" in cells:
+                assert s not in r.good and s not in r.open and r.back[s]
+
+
+def test_the_whole_report_says_nothing_the_rows_do_not(tmp_path):
+    for i in range(48):
+        d = tmp_path / str(i)
+        d.mkdir()
+        c, r = made(random.Random(1000 + i), d)
+        text = reported(d, r, *c.get("asked", (None, None)), i=i)
+        try:
+            check_report(c, r, *text)
+        except AssertionError as e:
+            raise AssertionError(f"{i}: {c['head']['text']}\nat {r.at} limit {r.limit} strict {r.strict}\n{text[0]}\n{text[1]}\n{e}") from e
 
 
 def test_no_sentence_contradicts_the_rows(tmp_path):

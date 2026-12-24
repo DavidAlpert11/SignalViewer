@@ -103,7 +103,7 @@ def test_the_report_of_one_table_says_the_score_its_weights_and_how_it_ran(s):
     loop.run_round(S.load(s.path))
     out, _ = _expand({"study": {"study_path": s.path, "labels": {}}})
     assert out.index("### The answer") < out.index("### setup")
-    assert " combinations meet every limit. The best: **azimuth " in out
+    assert " combinations meet every limit." in out and "The best so far: azimuth " in out
     assert "| # | azimuth | distance | score (1 = best) |" in out
     assert "the score, by weight (each output from its best to its worst value): ↓ miss_m 75 % (" in out and "↑ flight_s 25 % (" in out
     assert "| azimuth | param | 0:10:180 |" in out and "| wind | scenario | 0, 5 |" in out

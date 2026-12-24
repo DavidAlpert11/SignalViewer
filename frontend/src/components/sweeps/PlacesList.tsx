@@ -39,6 +39,7 @@ export default function PlacesList({ study, c, closer }: { study: Study; c: Conc
         {(cut ? rows.filter((_, k) => k < FIRST || places![k].n === c?.lead?.solid.n || c?.chosen?.now?.set === rows[k]) : rows).map((i) => { const k = rows.indexOf(i); return (
           <tbody key={i} data-place={k + 1} data-chosen={c?.chosen?.now?.set === i ? 1 : undefined} onClick={() => open(i)}>
             <tr className={k === 0 && c?.state === "ok" && !noStar(study) ? "best" : ""}><td>{markOf(c, i, k === 0 && c?.state === "ok" && !noStar(study) ? 1 : k === 0 ? 0 : k + 1).replace(/^0$/, "1")}</td>{cells(i)}{goal && <td className="num">{val(goal.values[i])}</td>}</tr>
+            {!places && c?.partly?.[i] && <tr className="pl-say"><td /><td colSpan={span}>{said(t, c.partly[i])}</td></tr>}
             {places && <tr className="pl-say"><td /><td colSpan={span}>{standsSaid(t, places[k])}{k === 0 && closer && <> · {closer}</>}</td></tr>}
             {!places && c?.partly?.[i] && <tr className="pl-say"><td /><td colSpan={span}>{said(t, c.partly[i])}</td></tr>}
           </tbody>

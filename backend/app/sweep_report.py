@@ -82,8 +82,10 @@ def table(a: Dict, columns: List[str], labels: Dict[str, str], top: Optional[int
     from app.reportparts_base import fmt_column
     cols = [c for c in columns if c in a["data"]]
     idx = list((order if order is not None else _order(a))[: top or None])
+    # a set that lacks a scenario, or a result, does not fail: nobody knows
+    known = a["data"]["#judged"] == 1 if "#judged" in a["data"] else np.ones(len(a["data"]["#holds"]), bool)
     # R48-C5: each column formatted as one (the same decimals down a column); the CSV keeps every digit
-    text = {c: (["✓" if a["data"][c][i] == 1 else "✗" for i in idx] if c == "#holds" else fmt_column([_value(a, c, i) for i in idx]))
+    text = {c: (["✓" if a["data"][c][i] == 1 else "✗" if known[i] else "–" for i in idx] if c == "#holds" else fmt_column([_value(a, c, i) for i in idx]))
             for c in cols}
     head = {c: labels.get(c, c) for c in cols}
     if merge:

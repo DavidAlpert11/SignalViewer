@@ -30,7 +30,7 @@ export const studyApi = {
   /** E2: `base` - the study as this page read it: what another program wrote since is kept. A setting changed on both
    *  sides: nothing is written and `conflicts` names it, until `prefer` says whose */
   save: (path: string, study: Study, more: { template?: string; base?: Study; prefer?: "mine" | "theirs" } = {}) =>
-    call<{ path: string; saved?: boolean; conflicts?: string[]; study?: Study; written: string[]; stamp?: string }>("/api/sweeps/study/save", { path, study,
+    call<{ path: string; saved?: boolean; conflicts?: string[]; study?: Study; written: string[]; stamp?: string; /** the study with rounds that was there: kept as this file */ kept?: string }>("/api/sweeps/study/save", { path, study,
       ...(more.template ? { template: more.template } : {}), ...(more.base ? { base: more.base } : {}), ...(more.prefer ? { prefer: more.prefer } : {}) }),
   /** E2: was the file written since `stamp` (of open / save) */
   changed: (study_path: string, stamp: string) =>

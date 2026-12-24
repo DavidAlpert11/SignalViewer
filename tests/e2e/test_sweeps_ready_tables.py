@@ -72,7 +72,7 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     assert card.locator("[data-at]").count() == 3 and _holding(pg) == 60
     # the report says the same, and names no worst case and no best over all
     html = _sweep_report(pg, "ready.html")
-    assert "were not measured at every wind" in html and "The best at each wind" in html and "worst case" not in html
+    assert "Each combination was measured at one wind only" in html and "The best at each wind" in html and "worst case" not in html
     _to_sweeps(pg)
     # G13: one table counted alone - the report is of that one by its name, says which are not counted, and tells no answer to an earlier question
     pg.locator(".tp-chip[data-chip='t:design_B.csv'] .tp-menu").click()

@@ -291,6 +291,10 @@ def save_as(pg, name, folder=None):
         if pg.evaluate("document.querySelector('.crumbs input').value") == folder:
             break
     pg.fill(".savename input", name); pg.click(".dialog:has(.savename) .dialog-foot .btn.primary")   # the save dialog's, even over another one
+    # a file of that name is there from an earlier step: asked, and replaced (its end state: the dialog closed)
+    pg.wait_for_function("!document.querySelector('.savename') || document.querySelector('.fs-replace')")
+    if pg.locator(".fs-replace").count():
+        pg.click(".fs-replace-yes")
 
 
 def template_strip(pg):

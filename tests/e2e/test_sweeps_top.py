@@ -299,6 +299,8 @@ def test_a_best_that_is_not_final_has_no_star(wide, tmp_path, state):
     assert pg.locator(".op [data-mark=star]").count() == 0 and "★" not in pg.locator(".fr-figbar h2").inner_text()
     assert "★" not in pg.locator(".fr").inner_text().replace("around ★", ""), pg.locator(".fr").inner_text()
     assert pg.locator(".tp-warn .btn").count() == 0                              # the headline's own buttons, once
+    if state == "never_sent":                                                    # beside each: where it has a result
+        assert "wind" in pg.locator("[data-testid=sw-places] .pl-say").first.inner_text()
     assert pg.locator(".fr .btn.primary").count() == 1, pg.locator(".fr-acts").inner_text()
 
 
