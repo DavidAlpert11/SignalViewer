@@ -471,7 +471,7 @@ def test_runs_first_round_one_then_round_two(pg):
     pg.wait_for_function("document.querySelector('footer.status').innerText.includes('columns')")
     _flow(pg, "data")
     _checked(pg)
-    pg.wait_for_selector(".tp-sentence:has-text('Computed on round')")             # the table shown, its round counted
+    pg.wait_for_selector(".ck-line:has-text('tried')")           # the table shown, its round counted
     assert _study(pg, "s.tables[0].objective.expr") == ""
     _flow(pg, "next")
     assert pg.locator(".sw-run .rc-next .rc-goal[data-goal='0'] .rc-to-goal").count() == 1   # the loop asks for its goal, first

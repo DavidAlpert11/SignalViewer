@@ -212,6 +212,7 @@ def test_the_chosen_one_is_never_the_star(pg, tmp_path):
     pg.locator(".fr-back").first.click()
     pg.wait_for_selector(".rv-body[data-busy='0']")
     for m in ("star", "check"):
+        pg.wait_for_selector(f".op [data-mark={m}]", state="attached")            # (drawn once its room is measured)
         assert pg.locator(f".op [data-mark={m}]").count() == 1
     card = pg.locator(".ask[data-line='assume:payload']")
     assert card.inner_text().index("✓") < card.inner_text().index("★")
