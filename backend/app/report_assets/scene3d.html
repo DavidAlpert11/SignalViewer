@@ -206,15 +206,17 @@ if (!webgl()) {
   // ---- the objects: the track (a line, a navigation solution dashed, a receiver as points), the model
   const labels = $("labels");
   const models = {};
+  const unpack = (b64, Kind) => new Kind(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer);
   for (const [kind, m] of Object.entries(D.models || {})) {
     if (!m) continue;
     const grp = []; let r0 = 0;
     for (const p of m.parts) {
       const g = new T.BufferGeometry();
-      g.setAttribute("position", new T.Float32BufferAttribute(p.p, 3));
-      if (p.n) g.setAttribute("normal", new T.Float32BufferAttribute(p.n, 3)); else g.computeVertexNormals();
-      g.setIndex(p.i); g.computeBoundingSphere(); r0 = Math.max(r0, g.boundingSphere.radius + g.boundingSphere.center.length());
-      grp.push({ g, tint: p.tint, color: p.color, node: p.node, at: p.at || [0, 0, 0] });
+      g.setAttribute("position", new T.Float32BufferAttribute(Array.from(unpack(p.p, Int16Array), (v) => v * p.k), 3));
+      g.setAttribute("normal", new T.Float32BufferAttribute(Array.from(unpack(p.n, Int8Array), (v) => v / 127), 3));
+      if (p.a) g.setAttribute("color", new T.Float32BufferAttribute(Array.from(unpack(p.a, Uint8Array)).flatMap((v) => [v / 255, v / 255, v / 255]), 3));   // the shadow where shapes meet
+      g.setIndex(new T.BufferAttribute(unpack(p.i, Uint16Array), 1)); g.computeBoundingSphere(); r0 = Math.max(r0, g.boundingSphere.radius + g.boundingSphere.center.length() + Math.hypot(...p.at));
+      grp.push({ ...p, g });
     }
     models[kind] = { parts: grp, r: r0 || 1 };
   }
@@ -231,9 +233,9 @@ if (!webgl()) {
     if (o.aim) { /* nothing: the mark is drawn over the scene */ }
     else if (m) {
       for (const p of m.parts) {                        // WA-14: a part that moves is a group at its hinge
-        const x = new T.Mesh(p.g, new T.MeshLambertMaterial({ color: p.tint ? col : new T.Color(p.color), side: T.DoubleSide }));
+        const x = new T.Mesh(p.g, new T.MeshStandardMaterial({ color: p.tint ? col : new T.Color(p.color), vertexColors: !!p.a, roughness: p.rough, metalness: Math.min(p.metal, 0.35), side: T.DoubleSide }));   // no sky to mirror here: metal is held back
         const n = p.node || "base";
-        if (!nodes[n]) { nodes[n] = new T.Group(); nodes[n].position.set(...p.at); inner.add(nodes[n]); }
+        if (!nodes[n]) { nodes[n] = new T.Group(); nodes[n].position.set(...p.at); nodes[n].userData.q = new T.Quaternion(...p.q); nodes[n].quaternion.copy(nodes[n].userData.q); inner.add(nodes[n]); }
         nodes[n].add(x);
       }
       inner.scale.setScalar(1 / m.r);
@@ -488,7 +490,7 @@ if (!webgl()) {
       if (o.moving) {                                  // the recording's own surfaces, rotors, wheels
         const q = new T.Quaternion(), done = new Set();
         for (const m of o.moving) { const n = ob.nodes[m.node]; if (!n) continue;
-          if (!done.has(m.node)) { done.add(m.node); n.quaternion.identity(); }
+          if (!done.has(m.node)) { done.add(m.node); n.quaternion.copy(n.userData.q); }
           n.quaternion.multiply(q.setFromAxisAngle(AXES[m.axis], (m.deg[k] + (m.deg[k2] - m.deg[k]) * f) * R)); }
       }
       ob.body.rotation.x = (lerpAng(o.pitch[k], o.pitch[k2], f) || 0) * R;

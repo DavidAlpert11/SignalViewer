@@ -567,10 +567,16 @@ def _names(fig, ax, marks, ink: str, paper: str, scale: float) -> None:
 
 # ---- the live page --------------------------------------------------------------------------------
 
+def _b64(a: np.ndarray, kind: str) -> str:
+    return base64.b64encode(np.asarray(a).astype(kind).tobytes()).decode()
+
+
 @functools.lru_cache(maxsize=None)
 def model(kind: str) -> Optional[Dict]:
-    """The app's 3D model of a kind (frontend/public/models/<kind>.glb) as plain triangles: parts of
-    {node: the moving part it is of ("base": none; svcore/moving.py), at: its hinge, p: positions, n: normals, i: indices, tint: drawn in the object's colour (a white material) or not}.
+    """The app's 3D model of a kind (frontend/public/models/<kind>.glb) as triangles: parts of
+    {node: the moving part it is of ("base": none; svcore/moving.py), at: its hinge, q: how the hinge's axes are turned, color, rough, metal,
+    tint: drawn in the object's colour (the material "accent") or not} and, packed for the page (base64), p: positions in `k` metres (int16),
+    n: normals (int8), a: the contact shadow (uint8, one a point; "" without), i: indices (uint16).
     A .glb is a JSON header and one binary block - read with struct / numpy, no glTF library."""
     path = next((p for p in (os.path.join(d, f"{kind}.glb") for d in MODEL_DIRS) if os.path.exists(p)), "")
     try:
@@ -593,13 +599,17 @@ def model(kind: str) -> Optional[Dict]:
         where = [(n, prim) for n in j["nodes"] if "mesh" in n for prim in j["meshes"][n["mesh"]]["primitives"]]
         for node, prim in where:
             mat = j.get("materials", [{}])[prim.get("material", 0)] if j.get("materials") else {}
-            col = (mat.get("pbrMetallicRoughness") or {}).get("baseColorFactor") or [1, 1, 1, 1]
-            p = acc(prim["attributes"]["POSITION"])
-            nn = acc(prim["attributes"]["NORMAL"]) if "NORMAL" in prim["attributes"] else None
-            ii = acc(prim["indices"]) if "indices" in prim else np.arange(len(p) // 3)
-            parts.append({"node": node.get("name") or "", "at": node.get("translation") or [0, 0, 0], "p": np.round(p, 3).tolist(), "n": None if nn is None else np.round(nn, 2).tolist(),
-                          "i": ii.astype(int).tolist(), "tint": bool(min(col[:3]) > 0.9),
-                          "color": "#%02x%02x%02x" % tuple(int(255 * c) for c in col[:3])})
+            pbr = mat.get("pbrMetallicRoughness") or {}
+            col = np.array((pbr.get("baseColorFactor") or [1, 1, 1, 1])[:3], dtype=np.float64)
+            col = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.power(col, 1 / 2.4) - 0.055)          # the file's colours are linear
+            at = prim["attributes"]
+            p, nn = acc(at["POSITION"]), acc(at["NORMAL"])
+            shade = acc(at["COLOR_0"])[::4] if "COLOR_0" in at else np.zeros(0, np.uint8)
+            k = float(np.abs(p).max()) / 32000 or 1.0
+            parts.append({"node": node.get("name") or "", "at": node.get("translation") or [0, 0, 0], "q": node.get("rotation") or [0, 0, 0, 1], "k": k,
+                          "p": _b64(np.round(p / k), "<i2"), "n": _b64(np.round(nn * 127), "i1"), "a": _b64(shade, "u1"), "i": _b64(acc(prim["indices"]), "<u2"),
+                          "tint": mat.get("name") == "accent", "color": "#%02x%02x%02x" % tuple(int(round(255 * c)) for c in np.clip(col, 0, 1)),
+                          "rough": pbr.get("roughnessFactor", 1), "metal": pbr.get("metallicFactor", 1)})
         return {"parts": parts}
     except (OSError, KeyError, IndexError, ValueError, struct.error):
         return None                                   # a missing / unreadable model: the page draws a dart
