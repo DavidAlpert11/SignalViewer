@@ -29,6 +29,11 @@ def _of(req: ConclusionReq) -> Tuple[Any, Dict[str, Any], Dict[str, Any], Any, A
 
 @router.post("/api/sweep/conclusion")
 def sweep_conclusion(req: ConclusionReq):
+    return _jsonable(concluded(req)[5])
+
+
+def concluded(req: ConclusionReq) -> Tuple[Any, Dict[str, Any], Dict[str, Any], Any, Any, Dict[str, Any]]:
+    """The answer, whose it is, and its conclusion with how to go on - what the page and the page for the boss both tell."""
     p, a, q, s, t = _of(req)
     out = concluding.conclusion(p, a, q, s, t)
     ready = p.counting.ready if p.counting is not None else []
@@ -41,7 +46,7 @@ def sweep_conclusion(req: ConclusionReq):
     out["next"] = []
     if s is not None and len(p.df) <= NEAR_ROWS:
         concluding.look_closer(s, out, p.counting.twins if p.counting is not None else None)
-    return _jsonable(out)
+    return p, a, q, s, t, out
 
 
 class WhatIfReq(ConclusionReq):

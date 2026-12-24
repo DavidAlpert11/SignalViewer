@@ -35,7 +35,7 @@ export async function saveStudyDialog(t: TFn, as: boolean | "run" = false, /** *
   if (as === true || !path || st.demo) {
     // no file yet: beside the program's folder (project/ for project/bin), by the program's name - and at a run, why now
     const at = st.study && !path ? studyPlace(st.study) : null;
-    const p = await pickPath({ mode: "save", title: t(as === "run" ? "rxSaveFirst" : "cpSaveTitle"), exts: [STUDY_EXT], defaultName: (st.study?.name || at?.name || "study") + STUDY_EXT, startIn: at?.folder });
+    const p = await pickPath({ mode: "save", title: t(as === "run" ? "rxSaveFirst" : "cpSaveTitle"), exts: [STUDY_EXT], defaultName: (st.study?.name || at?.name || "study") + STUDY_EXT, startIn: at?.folder, freeName: !path });
     if (!p) return false;
     path = p;
   }

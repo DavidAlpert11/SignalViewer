@@ -96,7 +96,7 @@ def test_the_whole_path(place, capsys):
     assert main(["study-rounds", p, "--not-counted", "9"]) == 1 and "no round 9" in capsys.readouterr().err
 
     html = str(place / "r.html")
-    assert said(capsys, "study-report", p, "--out", html)["computed_on"] == page["computed_on"]
+    assert said(capsys, "study-report", p, "--out", html, "--full")["computed_on"] == page["computed_on"]
     assert "Computed on rounds 1-3" in open(html, encoding="utf-8").read()
 
     # the set-up, and a second study from it

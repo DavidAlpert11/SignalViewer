@@ -186,6 +186,7 @@ export const en = {
   unitDeg: "degrees",
   unitRad: "radians",
   fileName: "File name",
+  fsReplaceAsk: "{name} is there already. Replace it, or type another name.", fsReplace: "Replace",
   saveAsType: "Save as type",
   openWithNewFiles: "Open with the new files",
   replaceInputFiles: "Replace the input files…",

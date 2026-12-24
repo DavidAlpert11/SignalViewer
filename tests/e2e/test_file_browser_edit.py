@@ -99,3 +99,37 @@ def test_a_click_while_another_folder_loads_is_not_lost(pg):
     pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function("window.__sv.state().runs.some(r => r.path.includes('fb_b'))", timeout=30000)
     assert not pg.evaluate("window.__sv.state().runs.some(r => r.path.includes('fb_a'))")
+
+
+def test_a_file_that_is_there_is_replaced_only_when_said(pg):
+    """People test: a save under a name that is there wrote over it in silence. It is asked; another name goes on; a new study
+    is offered a free name."""
+    work = os.path.join(pg.env["home"], "saves")
+    os.makedirs(work, exist_ok=True)
+    for n in ("mine.svsession", "study.svstudy.json"):
+        with open(os.path.join(work, n), "w") as f:
+            f.write("old")
+    ask = """([name, exts, free]) => { window.__picked = undefined; window.__sv.setState({ picker: { mode: 'save', title: 'Save', exts, defaultName: name,
+             freeName: free, startIn: %r, resolve: (p) => { window.__picked = p; } } }); }""" % work.replace(os.sep, "/")
+    pg.evaluate(ask, ["mine.svsession", [".svsession"], False])
+    pg.wait_for_selector(".fs-dialog .fs-row:has-text('mine.svsession')")
+    save = pg.locator(".fs-dialog .dialog-foot .btn.primary")
+    save.click()
+    pg.wait_for_selector(".fs-replace")
+    assert "mine.svsession is there already" in pg.locator(".fs-replace").inner_text().replace("\u2066", "").replace("\u2069", "") and save.is_disabled()
+    pg.fill(".savename input", "other.svsession")
+    assert pg.locator(".fs-replace").count() == 0
+    save.click()
+    pg.wait_for_function("window.__picked?.endsWith('other.svsession')")
+    pg.evaluate(ask, ["mine.svsession", [".svsession"], False])
+    pg.wait_for_selector(".fs-dialog .fs-row:has-text('mine.svsession')")
+    pg.press(".savename input", "Enter")
+    pg.wait_for_selector(".fs-replace")
+    pg.press(".savename input", "Enter")                                       # a second Enter does not replace either
+    assert pg.evaluate("window.__picked === undefined")
+    pg.click(".fs-replace-yes")
+    pg.wait_for_function("window.__picked?.endsWith('mine.svsession')")
+    pg.evaluate(ask, ["study.svstudy.json", [".svstudy.json"], True])
+    pg.wait_for_function("document.querySelector('.savename input')?.value === 'study 2.svstudy.json'")
+    pg.locator(".fs-dialog .dialog-foot .btn.primary").click()
+    pg.wait_for_function("window.__picked?.endsWith('study 2.svstudy.json')")

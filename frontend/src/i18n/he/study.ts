@@ -181,6 +181,7 @@ export const he: typeof en = {
   cpEmpty: 'הוסיפו שתי טבלאות של מעטפות ריצה או יותר (אחת לכל מערכת) כדי למצוא את הערכים שבתוך הגבולות בכולן.',
   cpNoLauncher: 'למחקר הזה עוד אין בלוק launcher – ראו במדריך, מצב Launcher.',
   cpAddTableTitle: 'טבלת מעטפת ריצה (CSV, Excel, Parquet)',
+  cpKeptOld: "המחקר שהיה בקובץ הזה נשמר בשם {path}",
   cpSaveTitle: 'שמירת המחקר',
   dmTitle: 'הדגמת מעטפת ריצה חכמה',
   dmRun: 'להריץ עד התכנסות',

@@ -61,6 +61,8 @@ export interface PickerRequest {
   many?: boolean;
   /** folder: the file the folder is chosen for (a program, `bin/Program`): the dialog says whether it is there */
   lookFor?: string;
+  /** save: a new thing, never offered under the name of a file that is there ("study 2") */
+  freeName?: boolean;
   /** the folder to start in (e.g. the one already typed beside Browse…) - before the last one used */
   startIn?: string;
   resolve: (path: string | null) => void;
