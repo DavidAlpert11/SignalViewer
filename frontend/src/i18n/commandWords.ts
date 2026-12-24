@@ -214,7 +214,7 @@ export const en = {
   "how_sweep-table": "Add last year's table to a study",
   "how_sweep-table_s": "Sweeps ▸ Results or Data ▸ + Table. Join: the same program and version, counted with your rounds. Only compare: stands beside, never in ★. The file does not change.",
   "how_sweep-save": "Go on with a study tomorrow, or start another one from it",
-  "how_sweep-save_s": "The study is kept by itself once it has a file; Sweeps' start screen lists the studies opened lately. Save ▾ ▸ A template keeps the columns, the goal and the command for another study.",
+  "how_sweep-save_s": "Save ▾ ▸ The study keeps everything in one file; Sweeps' start screen lists the studies opened lately. Save ▾ ▸ A template keeps the columns, the goal and the command for another study.",
   "how_sweep-next-runs": "Export the runs about to be sent, or change them in Excel",
   "how_sweep-next-runs_s": "Sweeps ▸ Run ▸ Export the runs: a CSV with each run's number, values and whole command. Change it in Excel, then Import….",
   "how_sweep-plot": "Find the parallel plot of my runs",

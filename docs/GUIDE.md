@@ -900,7 +900,7 @@ What each column is, is guessed. *Not right? Fix it* leads to the columns. Table
 
 ### How do I go on tomorrow?
 
-The study is kept by itself once it has a file. The next time, the app's first page offers *Go on with* it, and Sweeps' start screen lists the *Studies opened lately*. To start another study with the same columns, goal and command: *Save ▾ ▸ A template*, then *From a template ▾*. *Save ▾ ▸ From a template…* takes parts of one into the study you have open.
+*Save ▾ ▸ The study* writes it all to one file. New rounds and your choice go into it by themselves; a dot beside its name says that something else changed since. The next time, the app's first page offers *Go on with* it, and Sweeps' start screen lists the *Studies opened lately*. To start another study with the same columns, goal and command: *Save ▾ ▸ A template*, then *From a template ▾*. *Save ▾ ▸ From a template…* takes parts of one into the study you have open.
 
 Opening an example or another study does not lose yours: *Back to my study* stays in sight, also after the app was closed.
 

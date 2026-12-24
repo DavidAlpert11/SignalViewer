@@ -872,7 +872,7 @@ How to use it: the [user guide](GUIDE.md#how-do-i-run-my-program-many-times) and
 
 ![A guided example after its round 1, its four lines above the step](images/70_sweeps_case.png){ .sv-shot loading=lazy }
 
-- **Save ▾**: *The study* (everything, with its rounds), *A template* (columns, goal and how it runs, with the scripts it runs), *Export…* (the table, the runs kept, the best, the charts, the columns and the goal as CSV, a Confluence page). It says when it was last saved; a study with a file is kept by itself. *From a template…*, in the same menu, takes the columns, the goal or how it runs into the study in hand and says first what changes.
+- **Save ▾**: *The study* (everything, with its rounds), *A template* (columns, goal and how it runs, with the scripts it runs), *Export…* (the table, the runs kept, the best, the charts, the columns and the goal as CSV, a Confluence page). It says when it was last saved; new rounds and your choice go into the file by themselves. *From a template…*, in the same menu, takes the columns, the goal or how it runs into the study in hand and says first what changes.
 - **Two programs, one study**: the command line or an agent can change a study that is open in the app; both sides' changes are kept, and one program runs it at a time.
 - One Undo for the whole area. *File ▾*: *New study…*, a table, a folder, recordings, *Open a saved study*, *Read the table again*, *Follow the file*, *Report…* (the decision and the answer, as `[[sweep NAME]]` in the report document), *Clear ▸*. *Start over…* moves a study's rounds aside and keeps its columns, goal and command.
 
