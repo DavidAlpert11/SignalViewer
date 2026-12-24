@@ -11,6 +11,7 @@
       habits: "delete remove close plot chart graph") and `hp_<id>` (one line: what it does); a new label `cmd_<id>`;
    3. the menu item gets `cmd: "<id>"` (and `why` when it is greyed);
    4. commands.test.ts checks the words, and that every menu row carries its `cmd` (or is in NOT_COMMANDS with a reason). */
+import { addModelPlace } from "./placeModel";
 import { api, type RunInfo } from "./api";
 import { dictionaries, translate, type Lang, type TKey } from "./i18n";
 import { actions, activeTab, plotHasContent, setInspectorByUser, useApp, type AppState, type Plot } from "./store";
@@ -376,6 +377,10 @@ export const COMMANDS: Command[] = [
     if (id) useApp.setState({ placesPanel: id }); else st().toast({ kind: "info", text: translate(st().lang, "plNoMap") });
   } },
   { id: "placeAdd", labelKey: "plCmdAdd", group: "plPanel", icon: "Plus", run: () => useApp.setState({ placeEdit: { plotId: mapId(), place: { kind: "point" } } }) },
+  { id: "placeModel", labelKey: "plCmdModel", group: "plPanel", icon: "Plus", run: () => {
+    const id = mapId();
+    if (id) void addModelPlace(id); else st().toast({ kind: "info", text: translate(st().lang, "plNoMap") });
+  } },
   { id: "naming", labelKey: "nmTitle", group: "fndPalette", run: set({ namingOpen: true }) },
   /* ---------------------------------------------------------------- help, settings, look */
   { id: "caps", labelKey: "capMenu", group: "capPalette", icon: "Search", everywhere: true, run: set({ capsOpen: true, capsTab: "abilities" }) },

@@ -604,6 +604,9 @@
 .place-form { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-4); }
 .place-form > label { display: flex; flex-direction: column; gap: 2px; }
 .place-form > label > span { font-size: var(--fs-xs); color: var(--muted); }
+.place-metres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px var(--sp-2); font-size: var(--fs-xs); color: var(--muted); }
+.place-metres > span { grid-column: 1 / -1; }
+.place-metres input { width: 100%; }
 .place-model-file { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .place-model-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .place-icons { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }

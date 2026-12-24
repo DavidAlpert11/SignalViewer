@@ -406,6 +406,8 @@ export const en = {
   plHeading: "Heading (°)",
   plHeadingHint: "Degrees clockwise seen from above; 0 leaves the model as the file has it",
   plScale: "Scale",
+  plModelSize: "As placed: {size} m (length × width × height)",
+  plMetres: "In metres from the recording's origin", plMetresHint: "The origin of the local metres, from {via} beside the recording", plEast: "East", plNorth: "North", plUpM: "Up",
   plScaleHint: "1 when the file is in metres; 0.001 for millimetres",
   plUp: "Up axis",
   plUpHint: "The axis of the file that points up: Z for most CAD files, Y for many OBJ files and every glTF",
@@ -421,6 +423,7 @@ export const en = {
   plKind_line: "line", plKind_area: "area", plKind_view: "view",
   plCmdGo: "Go to a place…",
   plCmdAdd: "Add a place…",
+  plCmdModel: "A 3D model on the map… (OBJ, STL, glTF)",
   plNoMap: "Open a Map first - places are shown on it",
   plRelGroup: "Places",
   // P8: Settings > Map and objects

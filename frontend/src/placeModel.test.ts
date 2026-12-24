@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { actions, useApp, type Place } from "./store";
 import { meshQuery } from "./api";
-import { modelDefaultName, modelFields, modelFileName, modelKey } from "./placeModel";
+import { atMetres, metresFrom, modelDefaultName, modelFields, modelFileName, modelKey } from "./placeModel";
 import { reset } from "./test/fixtures";
 
 const hangar: Omit<Place, "id"> = { name: "Hangar", kind: "point", lat: 32.1, lon: 34.8, alt: 12, model: { file: "/cad/hangar.obj", heading: 90, scale: 0.001, up: "y" } };
@@ -58,5 +58,13 @@ describe("a place with a model", () => {
     actions.addPlace(hangar);
     const back = JSON.parse(JSON.stringify(useApp.getState().ws)) as { places: Place[] };
     expect(back.places[0].model).toEqual(hangar.model);
+  });
+});
+
+describe("INS-L: a place in the recording's own metres", () => {
+  test("there and back, and as the server places them (svcore/site.py)", () => {
+    const o = [32.6, 35.3, 55] as const, q = atMetres(o, 500, -300), [e, n] = metresFrom(o, q.lat, q.lon);
+    expect([e, n]).toEqual([expect.closeTo(500, 6), expect.closeTo(-300, 6)]);
+    expect([q.lat, q.lon]).toEqual([expect.closeTo(32.5972948, 6), expect.closeTo(35.3053267, 6)]);
   });
 });

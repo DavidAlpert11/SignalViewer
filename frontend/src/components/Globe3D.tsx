@@ -15,7 +15,7 @@ import { api, type MovingParts } from "../api";
 import { requestMesh, useMeshVersion } from "../placeModel";
 import { actions, activeTab, mapGhost, mapSpan, pickPath, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
 import { isPhotoBase, useMapBase, isOwnBase, tileSrc } from "../mapBase";
-import { globeImage, mapCameraNow, mapFly, mapObjectAt, type FlyTarget } from "../globeBridge";
+import { globeImage, mapCameraNow, mapFly, mapLook, mapObjectAt, type FlyTarget } from "../globeBridge";
 import { nearestPlace, placeIconSvg, placesBounds, shownPlaces } from "../places";
 import { fmtCoord, fmtHud } from "../mapDefaults";
 import { fmtNum, useT } from "../i18n";
@@ -836,8 +836,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       w.camera.flyTo({ destination: cz.Cartesian3.fromDegrees(to.lon, to.lat, to.alt ?? 1000), orientation: { heading: rad(to.heading), pitch: rad(to.pitch ?? -35), roll: 0 }, duration });
     } else {
       const h = to.alt ?? w.scene.globe.getHeight(cz.Cartographic.fromDegrees(to.lon, to.lat)) ?? 0;
+      const s = sceneRef.current, around = s.size > 0 && s.near(to) ? Math.min(1500, Math.max(20, 1.2 * s.size)) : 1500;      // INS-L: a small site's place from near by
       w.camera.flyToBoundingSphere(new cz.BoundingSphere(cz.Cartesian3.fromDegrees(to.lon, to.lat, h), 1), { duration,
-        offset: new cz.HeadingPitchRange(to.heading !== undefined ? rad(to.heading) : w.camera.heading, rad(to.pitch ?? -35), to.range ?? 1500) });
+        offset: new cz.HeadingPitchRange(to.heading !== undefined ? rad(to.heading) : w.camera.heading, rad(to.pitch ?? -35), to.range ?? around) });
     }
     (window as unknown as { __svFly?: FlyTarget }).__svFly = to;          // for tests
     w.scene.requestRender();
@@ -853,8 +854,15 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       return { lat: cz.Math.toDegrees(c.latitude), lon: cz.Math.toDegrees(c.longitude), alt: c.height, heading: cz.Math.toDegrees(w.camera.heading),
         pitch: cz.Math.toDegrees(w.camera.pitch), range: 0 };
     });
+    mapLook.set(plot.id, () => {
+      const w = widgetRef.current;
+      if (!w) return null;
+      const mid = new cz.Cartesian2(w.canvas.clientWidth / 2, w.canvas.clientHeight / 2), ray = w.camera.getPickRay(mid);
+      const at = (ray && w.scene.globe.pick(ray, w.scene)) || w.camera.pickEllipsoid(mid), c = at && cz.Cartographic.fromCartesian(at);
+      return c ? { lat: cz.Math.toDegrees(c.latitude), lon: cz.Math.toDegrees(c.longitude) } : null;
+    });
     mapObjectAt.set(plot.id, (id) => { const q = lastStates.current.get(id); return q ? { lat: q.lat, lon: q.lon, alt: Number.isFinite(q.alt) ? q.alt : null } : null; });
-    return () => { mapFly.delete(plot.id); mapCameraNow.delete(plot.id); mapObjectAt.delete(plot.id); };
+    return () => { mapFly.delete(plot.id); mapCameraNow.delete(plot.id); mapLook.delete(plot.id); mapObjectAt.delete(plot.id); };
   }, [cz, plot.id]);
 
   /* the measured points: a line and the distances */
