@@ -1024,7 +1024,9 @@ def lines_of(c: Dict[str, Any]) -> List[str]:
     d, h = c.get("chosen"), c.get("head")
     if h:                                                 # W9: as every screen opens
         out += [{"star": "★ ", "none": "○ ", "luck": "☆ ", "chosen": "✓ "}.get(h["mark"], "") + h["title"]["text"]]
-        out += ["  " + {"star": "★ ", "none": "○ ", "chosen": "✓ "}.get(x["mark"], f"{x['mark']} " if isinstance(x["mark"], int) else "") + x["text"] for x in h["lines"]]
+        for x in h["lines"]:
+            m = {"star": "★ ", "none": "○ ", "chosen": "✓ "}.get(x["mark"], f"{x['mark']} " if isinstance(x["mark"], int) else "")
+            out += ["  " + ("" if m and x["text"].startswith(m) else m) + x["text"]]        # (the mark once)
         out += ["  ! " + x["text"] for x in h["notes"]]
     if d:
         out += [f"Chosen: {_set(d['set'])}" + (f" - {d['why']}" if d["why"] else " (no reason was written)"), "  " + d["said"]["text"]]

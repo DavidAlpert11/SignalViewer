@@ -213,6 +213,7 @@
 .sw-ticked-foot { flex: none; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--panel); position: sticky; bottom: 0; z-index: 3; }
 .cho-note { display: block; }
 .cho-box { width: 460px; }
+.cho-box .cho-way > :not(input) { min-width: 0; overflow-wrap: anywhere; }
 .ck-line > span::first-letter { text-transform: uppercase; }
 /* setting a limit moves nothing under the pointer: the line it brings has its place kept */
 .fr-columns .fr-say { min-height: 98px; }

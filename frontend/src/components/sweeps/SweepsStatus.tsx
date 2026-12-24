@@ -1,4 +1,4 @@
-/* The status line under the Sweeps area: each fact once (rule T) - the table on screen and its size, the rounds behind it,
+/* The status line under the Sweeps area: each fact once (rule T) - the table on screen and its size, the rounds behind it (a study's by the study's name),
    and in a study of several systems how many combinations hold in all of them. The study's name is the top row's, the
    answer's count is Results'. */
 import { onStudy } from "../../sweeps/keptStudies";
@@ -24,7 +24,8 @@ export default function SweepsStatus() {
   if (!st && !s) return <footer className="status" role="status"><span>{t("swStatusNone")}</span></footer>;
   return (
     <footer className="status" role="status">
-      {table && <span>{table.savedAs && table.savedAs !== table.name.replace(/\.[^.]+$/, "") ? `${table.savedAs} · ` : ""}<bdi dir="ltr">{table.name}</bdi></span>}
+      {table && <span>{on && st?.name ? <bdi>{st.name}</bdi>
+        : <>{table.savedAs && table.savedAs !== table.name.replace(/\.[^.]+$/, "") ? `${table.savedAs} · ` : ""}<bdi dir="ltr">{table.name}</bdi></>}</span>}
       {table && <span>{t(table.recordings ? "swStRawRec" : used < table.rows ? "swStRawOf" : "swStRaw", { k: fmtInt(used, lang), rows: fmtInt(table.rows, lang), cols: fmtInt(table.columns.length, lang) })}</span>}
       {rounds > 0 && <span>{t(rounds === 1 ? "flRounds" : "frRounds", { k: fmtInt(rounds, lang) })}</span>}
       {st && !table && !rounds && <span>{there ? t("flRunsReady", { n: fmtInt(there, lang), t: res!.tables.length }) : t("flNoRunsShort")}</span>}
