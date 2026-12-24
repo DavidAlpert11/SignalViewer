@@ -188,6 +188,7 @@ def sweep_variants(req: VariantsReq):
     value, and how the best stands (what is one step from it)."""
     from svcore import counted
     from svcore.sweep.conclusion import around_set
+    from svcore.sweep.missed import missed
     found = counted.study_and_table(_get(req.id).get("path") or "", req.question.get("study"))
     out: List[Dict[str, Any]] = []
     for v in req.variants:
@@ -201,6 +202,12 @@ def sweep_variants(req: VariantsReq):
         d = a["data"]
         h = d["#holds"] == 1
         best = None
+        # W: measured in one scenario only, no combination is the best for all - the best of each, as the headline and the side card
+        part = None if found else missed(p, q, h, _get(req.id)["df"].attrs.get("source") or sweep.SOURCE)
+        if part and not part["whole"]:
+            out.append({"holding": int(h.sum()), "sets": a["counts"]["sets"], "best": None, "stands_said": None, "conditions": a["conditions"],
+                        "each": [{"at": x["at"], "best": x["best"]} for x in part["each"]]})
+            continue
         if "#goal" in d and np.isfinite(d["#rank"]).any():
             i = int(np.nanargmin(d["#rank"]))
             best = {"value": float(d["#goal"][i]), "params": {c: sweep.evaluate._py(d[c][i]) for c in p.params},
