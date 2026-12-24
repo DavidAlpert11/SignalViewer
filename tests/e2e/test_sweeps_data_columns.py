@@ -10,7 +10,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from columns_ui import good, part  # noqa: E402
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
-from test_sweeps_flow import _add_ready, _holding, _panel, _ranking  # noqa: E402
+from test_sweeps_flow import _add_ready, _holding, _panel, _ranking, _tab  # noqa: E402
 from test_sweeps_flow import _bar_menu, _close_studies, _fresh, _open_table, _step, _to_sweeps  # noqa: E402
 
 
