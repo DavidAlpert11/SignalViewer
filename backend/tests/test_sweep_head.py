@@ -413,3 +413,13 @@ def test_the_ranking_has_each_ones_neighbours(tmp_path):
     post("/api/sweep/export-sets", id=tid, question=q, sets=[i], columns=["a", "b", "#beside"], labels={"#beside": "Neighbours"}, path=str(tmp_path / "s.csv"))
     assert pd.read_csv(tmp_path / "s.csv").values.tolist() == [[2, 0, "1 of 3"]]
     assert post("/api/sweep/conclusion", id=tid, question={**q, "conditions": []})["beside_column"] is None
+
+
+def test_the_studys_card_gets_the_same_head(tmp_path):
+    """The card of the best run (no table open) prints what Results does: the route gives the head of the study's own conclusion."""
+    from test_counted import client
+    for name, r in (("final", rows((1, 40, 0, 20.), (1, 60, 0, 5.), (1, 80, 0, 12.))), ("missing", rows((1, 40, 0, 20.), (1, 60, 0, 5.), (1, 80, 0, None)))):
+        (tmp_path / name).mkdir()
+        s = az_study(tmp_path / name, r, winds=False, limits=("miss <= 30",))
+        got = client.post("/api/sweeps/study/head", json={"study_path": s.path}).json()["head"]
+        assert got["state"] == ("ok" if name == "final" else "missing") and got["text"] == conclusion_of_study(S.load(s.path))["head"]["text"]

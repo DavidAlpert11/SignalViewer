@@ -65,7 +65,6 @@
 .sw-chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 4px 0 6px; border: 1px solid var(--line-strong); border-radius: 12px; font-size: var(--fs-s); cursor: grab; background: var(--panel); }
 .sw-chip.dragging { opacity: .4; }
 .sw-chip button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 3px; }
-.sw-ramp { width: 70px; height: 8px; border-radius: 4px; }
 .sw-count { margin-inline-start: auto; white-space: nowrap; }
 .pp-scroll { flex: none; overflow-x: auto; overflow-y: hidden; direction: ltr; background: var(--plot-bg); border: 1px solid var(--line); border-radius: 8px; }
 .pp { position: relative; flex: none; overflow: hidden; }
@@ -718,8 +717,6 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .sw-across-pline.none { stroke: var(--muted); stroke-dasharray: 4 3; opacity: 0.6; }
 .sw-across-pastband { fill: var(--danger); opacity: 0.12; }
 .sw-across-limitmark { stroke: var(--danger); stroke-width: 2.5; }
-.sw-across-ramp-wrap { gap: 4px; }
-.sw-across-ramp { display: inline-block; width: 90px; height: 8px; border-radius: 2px; }
 .sw-across-words { margin-top: 8px; }
 .sw-across-words summary { cursor: pointer; font-weight: 600; }
 .sw-across-words-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 6px 14px; margin-top: 6px; }

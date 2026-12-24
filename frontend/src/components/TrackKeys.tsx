@@ -1,6 +1,7 @@
 import { useApp, type MapObject } from "../store";
 import { fmtNum } from "../i18n";
 import type { TrackColors } from "../mapObjects";
+import ColourRamp from "./ColourRamp";
 
 /** What a coloured track's colours are: a mode per colour, or the scale from lowest to highest. */
 export default function TrackKeys({ objects, colors }: { objects: MapObject[]; colors: Record<string, TrackColors> }) {
@@ -17,8 +18,7 @@ export default function TrackKeys({ objects, colors }: { objects: MapObject[]; c
           <div key={o.id} className="track-key">
             <b>{o.name}</b> <span className="tk-sig">{name}</span>
             {c.ramp
-              ? <div className="tk-ramp"><span dir="ltr">{fmtNum(c.ramp.lo, lang, 4)}</span>
-                  <i style={{ background: `linear-gradient(to right, ${c.ramp.colors.join(",")})` }} /><span dir="ltr">{fmtNum(c.ramp.hi, lang, 4)}</span></div>
+              ? <ColourRamp className="tk-ramp" lo={fmtNum(c.ramp.lo, lang, 4)} hi={fmtNum(c.ramp.hi, lang, 4)} background={`linear-gradient(to right, ${c.ramp.colors.join(",")})`} />
               : <div className="tk-items">{c.key.slice(0, 14).map((k) => <span key={k.label}><i style={{ background: k.color }} />{k.label}</span>)}</div>}
           </div>
         );

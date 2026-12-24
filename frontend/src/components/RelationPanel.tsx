@@ -1,3 +1,4 @@
+import ColourRamp from "./ColourRamp";
 import { actions, useApp, type MapObject, type Plot } from "../store";
 import { fmtNum, useT, type TKey } from "../i18n";
 import { altAt, angleUnitOf, fmtDistance, objectAt, trackTime, type ObjTrack } from "../mapObjects";
@@ -122,7 +123,7 @@ export default function RelationPanel({ plot, objects, tracks }: { plot: Plot; o
         return (
           <label className="rel-err" title={t("errSurfaceHint")}>
             <input type="checkbox" checked={plot.errorSurface !== false} onChange={(ev) => actions.updatePlot(plot.id, { errorSurface: ev.target.checked ? undefined : false })} />
-            {t("errSurface")} <bdi dir="ltr">0</bdi><i className="ramp" aria-hidden="true" /><bdi dir="ltr">{fmtDistance(e.p95, lang)}</bdi> <small>({t("errScale")})</small>
+            {t("errSurface")} <ColourRamp lo="0" hi={fmtDistance(e.p95, lang)} background="linear-gradient(90deg, var(--err-lo), var(--err-mid), var(--err-hi))" /> <small>({t("errScale")})</small>
           </label>
         );
       })()}

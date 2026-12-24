@@ -100,7 +100,7 @@ export default function HeightProfile({ obj }: { obj: MapObject }) {
         {hi !== null && <line className="hprof-hover" x1={geo.X(p.d[hi])} x2={geo.X(p.d[hi])} y1={0} y2={H} vectorEffect="non-scaling-stroke" />}
       </svg>
       <span />
-      <div className="hprof-axis num"><span>{fmtDistance(0, lang)}</span><span>{fmtDistance(p.length_m, lang)}</span></div>
+      <div className="hprof-axis num" dir="ltr"><span>{fmtDistance(0, lang)}</span><span>{fmtDistance(p.length_m, lang)}</span></div>
       </div>
     </div>
   );
