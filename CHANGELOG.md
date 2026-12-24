@@ -43,6 +43,8 @@
 
 - **Sweeps, Columns:** *Good when* opens over its cell and nothing on the page moves; Enter closes it, and the cursor waits in *At most* when smaller is better. In a table where not every combination ran in every scenario, the count under a limit and the count in the goal line follow one rule, and say it is where each was measured. A ready table's Columns no longer speaks of values to run or of a program. The steps' keys are Alt+1 – 4: a number typed with no field open no longer moves to another step.
 
+- **The file dialog has a tick box for each file** where several can be opened together. In Sweeps, *Change* on an added table's questions keeps the answers already given, and an input that is not known is said as the reason the table can only be compared.
+
 ### Fixed
 
 - **Sweeps: a recording and a round asked at the same moment** no longer say that another program runs the study, and the study stays held until the last of them has ended.

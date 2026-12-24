@@ -87,6 +87,22 @@ def test_what_the_file_lacks(s, tmp_path):
     assert [x["code"] for x in c["notes"]] == ["no_goal", "limit_not_checked"]
 
 
+def test_the_answers_given_can_be_looked_at_again(s, tmp_path):
+    """People test O3, O5: *Change* shows each question with the answer it got; what is not known is the reason, not the files."""
+    f = _file(tmp_path, distance=None, D=[1800] * 4)
+    c = _check(s, f)
+    assert c["answered"] == [] and _codes(c) == [("missing_input", "distance")]
+    for v in (1800, None):
+        c = _check(s, f, values={"distance": v})
+        assert not c["questions"] and [(q["code"], q["args"]["column"], q["given"]) for q in c["answered"]] == [("missing_input", "distance", {"values": {"distance": v}})]
+    assert c["compare"]["said"]["code"] == "unplaced" and "distance is not known" in c["compare"]["said"]["text"] and c["marked"] == "compare"
+    c = _check(s, f, match={"D": "distance"})
+    assert [q["given"] for q in c["answered"]] == [{"match": {"D": "distance"}}] and "D" in c["answered"][0]["args"]["file_columns"]
+    f = _file(tmp_path, distance=None, distance_km=[1.8] * 4)
+    q = _check(s, f, unit={"distance": "convert"})["answered"][0]
+    assert (q["code"], q["given"]) == ("unit", {"unit": {"distance": "convert"}}) and [x["code"] for x in q["choices"]] == ["convert", "same", "other"]
+
+
 def test_taken_in_changed_and_out(s, tmp_path):
     f = _file(tmp_path, azimuth=None, Az=[40, 60, 70, 80], distance=[1.8] * 4)
     before, d = open(f).read(), _d(s)

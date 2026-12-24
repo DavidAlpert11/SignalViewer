@@ -979,3 +979,4 @@ p.tp-boss-frame { padding: 18px; }
 .gw-also { display: inline-flex; align-items: center; gap: var(--sp-0_5); }
 [dir=rtl] .pl-cols .pl-new:placeholder-shown { direction: rtl; }
 .gw-cell .sw-limit-held { display: block; margin-top: var(--sp-0_5); }
+.tp-q .btn.on { border-color: var(--focus); background: var(--panel-2); font-weight: 600; }

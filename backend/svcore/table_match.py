@@ -51,6 +51,7 @@ TEXTS = {
     "differs": "{column} differs in {count} of {of}, by up to {pct} %: another version, or other fixed settings?",
     "same": "The {of} combinations run in both gave the same results.",
     "cannot_check": "None in common: cannot check that it is the same program.",
+    "unplaced": "{columns} is not known for these runs, so their combinations cannot be compared.",
     "samples": "The runs are random samples: the two cannot be compared run by run.",
     "file_gone": "{name}: the file is not there any more ({path}).",
     "file_changed": "{name}: the file changed since it was added ({path}).",
@@ -272,14 +273,34 @@ def check(study: Dict[str, Any], path: str, file: str, answers: Any = None, tabl
         if c not in needs:
             raise MatchError("bad_answer", answer=c, why=f"the study has no column {c} (it has: {', '.join(needs)}).")
     questions: List[Dict[str, Any]] = []
+    answered: List[Dict[str, Any]] = []                       # ... and those that have an answer, with it (`given`): to be changed
     why: List[Dict[str, Any]] = []
     notes: List[Dict[str, Any]] = []
     columns: List[Dict[str, Any]] = []
     entry: Dict[str, Any] = {"rename": {}, "convert": {}, "values": {}, "unlike": [f for f, c in a["match"].items() if not c]}
+    for c, u in a["unit"].items():
+        if c in pairs:
+            known = [*(ran[c].tolist() if c in ran.columns else []), *(_typed(s, c) if needs[c]["kind"] != "output" else [])]
+            q = _unit_question(c, pairs[c][0], raw[pairs[c][0]], known, None)
+            if isinstance(q, dict) and "code" in q:
+                answered.append({**q, "given": {"unit": {c: u}}})
     for c in list(needs):                                     # *not the same column*: as if the file had none of it
         if a["unit"].get(c) == "other" and c in pairs:
             entry["unlike"].append(pairs.pop(c)[0])
     free = [f for f in have if f not in {x[0] for x in pairs.values()} and f not in entry["unlike"]]
+
+    def missing(c: str, left: List[str]) -> Dict[str, Any]:
+        guess = _suggested(c, left)
+        return {**_say("missing_input", column=c, kind=needs[c]["kind"], suggested=guess, file_columns=left), "choices": [
+            *({"code": "match", "args": {"file_column": f}, "answer": {"match": {f: c}}} for f in ([guess] if guess else [])),
+            {"code": "value", "args": {}, "answer": {"values": {c: ""}}}, {"code": "not_known", "args": {}, "answer": {"values": {c: None}}}]}
+    for c, need in needs.items():
+        if need["kind"] == "output":
+            continue
+        if c in pairs and pairs[c][1] == "said":
+            answered.append({**missing(c, [pairs[c][0], *free]), "given": {"match": {pairs[c][0]: c}}})
+        elif c not in pairs and c in a["values"]:
+            answered.append({**missing(c, free), "given": {"values": {c: a["values"][c]}}})
     for c, need in needs.items():
         row: Dict[str, Any] = {"name": c, **need, "file_column": None, "how": "missing"}
         columns.append(row)
@@ -297,11 +318,8 @@ def check(study: Dict[str, Any], path: str, file: str, answers: Any = None, tabl
             if text is not None:
                 why.append(_say("not_numbers", column=c, value=text))
         elif need["kind"] != "output":
-            guess = _suggested(c, free)
             if c not in a["values"]:
-                questions.append({**_say("missing_input", column=c, kind=need["kind"], suggested=guess, file_columns=free), "choices": [
-                    *({"code": "match", "args": {"file_column": f}, "answer": {"match": {f: c}}} for f in ([guess] if guess else [])),
-                    {"code": "value", "args": {}, "answer": {"values": {c: ""}}}, {"code": "not_known", "args": {}, "answer": {"values": {c: None}}}]})
+                questions.append(missing(c, free))
             elif a["values"][c] is None:
                 row["how"] = "not_known"
                 why.append(_say("unknown_input", column=c))
@@ -320,7 +338,7 @@ def check(study: Dict[str, Any], path: str, file: str, answers: Any = None, tabl
     keys = [c for c, n in needs.items() if n["kind"] != "output"]
     compare = _both(s, _as_meant(raw, entry), ran, keys, [c for c, n in needs.items() if n["kind"] == "output"]) if not ran.empty and not questions else None
     out = {"file": full, "name": os.path.splitext(os.path.basename(full))[0], "rows": len(raw), "ask": bool(s.history), "columns": columns,
-           "only_in_file": free, "questions": questions, "join": {"allowed": not why, "why": why}, "compare": compare, "notes": notes,
+           "only_in_file": free, "questions": questions, "answered": answered, "join": {"allowed": not why, "why": why}, "compare": compare, "notes": notes,
            "line": None, "marked": None, "doubles": None, "entry": entry}
     if not questions and not why:                             # O6: among the joined tables only - a round's result wins over them all
         others = [x for x in entries(study) if _joins(x, t, s) and full_path(str(x["path"]), s.folder) != full]
@@ -461,7 +479,7 @@ def _both(s: studies.Study, df: pd.DataFrame, ran: pd.DataFrame, keys: List[str]
     from svcore import montecarlo
     lack = [c for c in keys if c not in df.columns]
     if lack:
-        return {"new": 0, "common": 0, "combinations": 0, "unplaced": lack, "results": [], "said": _say("cannot_check")}
+        return {"new": 0, "common": 0, "combinations": 0, "unplaced": lack, "results": [], "said": _say("unplaced", columns=", ".join(lack))}
     on = [c for c in keys if c in ran.columns]
 
     def keyed(d: pd.DataFrame) -> pd.Series:
