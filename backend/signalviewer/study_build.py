@@ -621,7 +621,7 @@ def _boss(a: argparse.Namespace, s: Any) -> str:
     c = conclusion(p, ans, q, s, s.tables[0])
     look_closer(s, c)
     out = os.path.abspath(a.out if os.path.splitext(a.out)[1].lower() in boss_file.EXTS else a.out + ".html")
-    page = boss_page.page(p, ans, q, c, boss_file.words(a.lang), a.lang, s, s.tables[0], boss_page.called(s, "", p, q), a.name or "", a.mine or "", a.how)
+    page = boss_page.page(p, ans, q, c, boss_file.words(a.lang), a.lang, s, s.tables[0], boss_page.called(s, "", p, q), a.name or "", a.mine, a.how)
     try:
         made = boss_file.write(page, out)
     except OSError as e:
@@ -915,7 +915,7 @@ def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--out", required=True, help="the file to write: .html, .pdf (this page printed by the computer's browser; none: the report's PDF) or .docx")
     p.add_argument("--lang", choices=["en", "he"], default="en", help="the page's language")
     p.add_argument("--name", help="who sends it, at its head")
-    p.add_argument("--mine", metavar="TEXT", help="a conclusion of your own, under the decision")
+    p.add_argument("--mine", metavar="TEXT", help="a conclusion of the user's own, under the decision (not given: the one written in the app's page, kept in the study)")
     p.add_argument("--how", action="store_true", help="with how it was done: the question, what it was computed on, the first ten")
     p.add_argument("--full", action="store_true", help="the study's whole report instead (.html): its set-up, goal, answer and rounds")
     p = add("stop", cmd_stop, "ask whoever runs this study (the app, or study-loop in another terminal) to stop after its round, or now")

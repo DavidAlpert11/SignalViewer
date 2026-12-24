@@ -144,6 +144,12 @@ def _ticks(v: np.ndarray, labels: Optional[List[str]] = None) -> List[Tuple[floa
     return [(x, plain(x)) for x in nice_ticks(float(u[0]), float(u[-1]), 8)]
 
 
+def open_star(c: Dict[str, Any]) -> bool:
+    """No best may be called the best yet (runs missing, a round running): its mark is ○ everywhere on the page."""
+    head = c.get("head") or {}
+    return head.get("mark") == "none" or head.get("state") in ("missing", "unmatched", "incomplete", "never_sent", "so_far")
+
+
 def picture(a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], t: Callable[..., str], judge: str, label: str) -> Optional[Shown]:
     """The picture of an answer's conclusion; None: there is none to draw (no goal, no input). judge: how the goal was judged,
     in words ("" - a combination is one run); label: the goal's name."""
@@ -152,9 +158,8 @@ def picture(a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], t: Callable
         return None
     y = np.asarray(d["#goal"], dtype=float)
     ok = np.asarray(d["#holds"], dtype=float) if q.get("conditions") else np.full(len(y), -1.0)
-    head = c.get("head") or {}
     none = c["state"] == "none_holds"
-    open_ = none or head.get("mark") == "none" or head.get("state") in ("missing", "unmatched", "incomplete", "never_sent", "so_far")
+    open_ = none or open_star(c)
     grey = c["state"] == "luck"
     places, now = c.get("places") or [], (c.get("chosen") or {}).get("now")
     mine = now if now and places and now["set"] != places[0]["set"] else None

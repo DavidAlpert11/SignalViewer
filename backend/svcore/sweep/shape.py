@@ -73,18 +73,19 @@ def only_in(df: pd.DataFrame, roles: Dict[str, str], source: str = "") -> List[D
     return out
 
 
-def left_out(df: pd.DataFrame, roles: Dict[str, str], guess: Dict[str, str], p, data: Dict) -> List[Dict]:
+def left_out(df: pd.DataFrame, roles: Dict[str, str], guess: Dict[str, str], p, data: Dict,
+             of: Optional[int] = None) -> List[Dict]:
     """C4: the inputs the question leaves out though they vary (wind set to *not used*): [{column, values, at}] - `at` is
-    what each was in the best set's runs, so an answer never reads as if it held whatever that column does. `p`, `data`:
+    what each was in the best set's runs (of: in that set's), so an answer never reads as if it held whatever that column does. `p`, `data`:
     the prepared question and its answer (svcore/sweep/evaluate.py)."""
     names = [c for c in df.columns if roles.get(c) == "ignore" and guess.get(c) in ("param", "hold")]
     if not names:
         return []
     rank = np.asarray(data.get("#rank", []), dtype=float)
     rows = np.asarray([], int)
-    if np.isfinite(rank).any():
-        i = int(np.nanargmin(rank))
-        if np.asarray(data.get("#complete", np.ones(len(rank))))[i] != 1:        # (measured in some scenarios only: no best over all)
+    if of is not None or np.isfinite(rank).any():
+        i = int(np.nanargmin(rank)) if of is None else of
+        if of is None and np.asarray(data.get("#complete", np.ones(len(rank))))[i] != 1:        # (measured in some scenarios only: no best over all)
             i = -1
         rows = np.asarray(p.row_id)[np.asarray(p.set_id) == i]
     out = []

@@ -495,7 +495,7 @@ def test_why_not_the_star_only_by_what_the_numbers_show():
     more = {"assume": ["payload"], "assumed": {"payload": 100}}
     w = conclusion(*ask(program(BESIDE[2:4]), LIMIT, **more, prefer={"gain": 1}, chosen=MINE))["chosen"]["why_not"]
     assert [x["code"] for x in w["reasons"]] == ["why_edge", "why_prefer"]
-    assert w["said"]["text"] == "Why not ★ (azimuth = 120, distance = 1250, gain = 1.8; miss 13): one step in azimuth and gain breaks the limit; it needs gain 1.8, not 1."
+    assert w["said"]["text"] == "Why not ★ (azimuth 120, distance 1250, gain 1.8; miss 13): one step in azimuth and gain breaks the limit; it needs gain 1.8, not 1."
     # it stands as well and nothing is preferred: no reason is made up
     c = conclusion(*ask(mission(), LIMIT, **more, chosen={"set": {"azimuth": 60, "distance": 1750, "gain": 1}}))
     assert c["chosen"]["why_not"] is None

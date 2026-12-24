@@ -137,7 +137,7 @@ export const swEn = {
   swMissedHold: "{m} of {n} {p} were not measured at every {h}. {k} of {n} meet the limits where they were measured.",
   swMissedRan: "{m} of {n} {p} were not measured at every {h}: there is no one best over all of them.",
   swMissedOf: "{k} of {n}", swMissedHolding: "In limits", swMissedBest: "Best {c}", swMissedNone: "none meets the limits", swMissedTable: "Table",
-  swLeftOutAt: "{c} was left out; the best was measured at {c} {v}.", swLeftOut: "{c} was left out.",
+  swLeftOutAt: "{c} was not taken into account; the best was measured at {c} {v}.", swLeftOut: "{c} was not taken into account.",
   swGoalPlainMax: "{c} (maximize)", swGoalPlainMin: "{c} (minimize)", swValueWord: "value",
   swJudgeRuns_worst: "worst of its runs", swJudgeRuns_mean: "mean of its runs", swJudgeRuns_median: "median of its runs",
   swJudgeRuns_p90: "90 % of its runs", swJudgeRuns_best: "best of its runs",
