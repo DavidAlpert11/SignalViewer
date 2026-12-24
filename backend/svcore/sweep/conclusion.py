@@ -33,7 +33,7 @@ import pandas as pd
 from svcore.whole import no_star
 from svcore.sweep import conclude as told
 from svcore.sweep.conclude import Space, exact, said, show
-from svcore.sweep.evaluate import Prepared, _py, answer, grid_of, measured_at, prepare, same_value, source_of
+from svcore.sweep.evaluate import Prepared, _py, answer, grid_of, is_ready, measured_at, prepare, same_value, source_of
 from svcore.sweep.grid import Grid
 
 PLACES, NEAREST = 3, 5
@@ -197,7 +197,7 @@ class _Read:
             how = "edge" if 0 < k["hold"] < k["run"] else "unknown"
         if how == "solid" and b["worst"] is None:
             how = "unknown"
-        code = {"edge": "edge_of_area"}.get(how, how)
+        code = {"edge": "edge_of_area"}.get(how, how) if how != "unknown" or k["run"] != 1 else "unknown_yes" if k["hold"] else "unknown_no"
         return {**out, "stands": how, "said": said("beside_none", all=k["all"]) if how == "unknown" and not k["run"] else said(code, **k, worst=b["worst"])}
 
     def _worst(self, sets: Sequence[int]) -> Optional[float]:
@@ -622,9 +622,11 @@ def _lead(r: _Read, places: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """O9: the best is not solid and a solid one exists: both, with their numbers and what the solid one costs. It becomes a
     place when it is none (`separate`: "no" - of an area told already)."""
     by, star = r.by, places[0]
+    if len(r.q.get("objectives") or []) >= 2 or r.q.get("robust"):         # (the first of such a ranking is not "the lowest")
+        return None
     if by is None or not by.stepped or not r.limits or star["stands"] not in ("edge", "single", "unknown"):
         return None
-    fit = np.flatnonzero(np.isfinite(r.rank) & (by.all > 0) & (by.hold == by.all))
+    fit = np.flatnonzero(np.isfinite(r.rank) & r.measured & (by.all > 0) & (by.hold == by.all))
     if not len(fit):
         return None
     i = int(fit[np.argmin(r.rank[fit])])
@@ -678,7 +680,7 @@ def _by_table(r: _Read) -> Optional[Dict[str, Any]]:
     from svcore.sweep.missed import rows_ok
     p = r.p
     src = source_of(p.asked[0] if p.asked else p.df)
-    if p.counting is not None or not p.holds or not 1 < p.n_combos <= COLUMNS or p.mc is not None or (src is None and bool((p.covered == p.n_combos).all())):
+    if not is_ready(p) or not p.holds or not 1 < p.n_combos <= COLUMNS or (src is None and bool((p.covered == p.n_combos).all())):
         return None
     ok = rows_ok(p, r.q) if r.limits else None
     if r.limits and ok is None:                           # (so many of the scenarios: a set's verdict is its own in each)
@@ -711,7 +713,7 @@ def _by_table(r: _Read) -> Optional[Dict[str, Any]]:
 def _unequal(r: _Read) -> Optional[Dict[str, Any]]:
     """Finding 12: tables that were not given the same number of combinations - is the comparison fair?"""
     src = source_of(r.p.asked[0] if r.p.asked else r.p.df)
-    if src is None or r.p.counting is not None:
+    if src is None or not is_ready(r.p):
         return None
     n = pd.Series(r.p.df[src].iloc[r.p.first_row].astype(str)).value_counts(sort=False).to_dict()
     if len(n) < 2 or min(n.values()) >= ALIKE * max(n.values()):
@@ -797,7 +799,7 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
     r, best = x.r, x.best
     n = int((np.asarray(a["data"]["#covered"]) > 0).sum())
     sp = x.space if x.space is not None and x.space.sets and x.space.inside else None
-    out: Dict[str, Any] = {**told.conclude(p, a, q, x.space), "best": None, "places": [], "assumptions": [], "preferred": [], "picture": None, "closest": None,
+    out: Dict[str, Any] = {**told.conclude(p, a, q, x.space), "best": None, "places": [], "assumptions": [], "preferred": [], "picture": None, "closest": None, "head": None, "beside_column": None,
                            "judged_on": _judged_on(r, x.at, x.every), "table": None, "tables": [], "by_table": _by_table(r), "lead": None,
                            "other_tables": [],                 # (the route fills it: strip.same_place)
                            # of the values typed; `more`: those tried beside them, told apart
@@ -817,6 +819,7 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
         out["picture"] = _picture(r, shown)
     elif out["state"] == "none_holds":
         out["closest"] = _nearly(r)
+    out["beside_column"] = _beside_column(r)
     pic = (out["picture"] or {}).get("input")
     j = r.by.g.params.index(pic) if pic and r.by is not None else None
     if shown and r.goal:
@@ -837,7 +840,21 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
         for y in out["preferred"]:
             if y["place"]:
                 y["place"]["assume"] = [z["said"] for z in _rows_of(x, y["place"])]
-    return told.with_limits(out, len(q.get("conditions") or []))
+    told.with_limits(out, len(q.get("conditions") or []))
+    from svcore.sweep.headline import head_of
+    out["head"] = head_of(p, a, q, out, study, table)     # (last: it is read from all the rest)
+    return out
+
+
+def _beside_column(r: _Read) -> Optional[Dict[str, Any]]:
+    """T3.2, G11: each combination's neighbours, by the one count the places are told by; None: no steps, or no limit to meet."""
+    by = r.by
+    return {"hold": by.hold.tolist(), "run": by.run.tolist(), "all": by.all.tolist()} if by is not None and by.stepped and r.limits else None
+
+
+def neighbours(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = None, table: Any = None) -> Optional[Dict[str, Any]]:
+    """The same for a file of the ranking."""
+    return _beside_column(_Asked(p, a, q, study, table).r)
 
 
 def _rows_of(x: "_Asked", place: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -921,6 +938,7 @@ def look_closer(study: Any, c: Dict[str, Any], names: Optional[Dict[str, str]] =
         if now and now["sets"]:
             c["next"].append({"how": "left", **now, "error": None})
         if c["state"] == "none_holds" or not c["best"]:
+            _left_first(c)
             return
         ranked = sweeps_common.rank(study, asked=False)
 
@@ -930,16 +948,27 @@ def look_closer(study: Any, c: Dict[str, Any], names: Optional[Dict[str, str]] =
                     "error": (got["error"] or {}).get("code")}
         near = runs("best")
         c["next"].insert(0 if typed_left.closer_last(study) and not near["error"] else len(c["next"]), near)
+        _left_first(c)
         if d and d["now"] and d["now"]["is"] != 1:
             d["next"] = runs({(names or {}).get(k, k): v for k, v in d["now"]["values"].items()})
     except (ValueError, KeyError, OSError):               # (what stands in its way is said on Run)
         return
 
 
+def _left_first(c: Dict[str, Any]) -> None:
+    """Typed combinations nobody ran come before anything is chosen: the best may be among them."""
+    if c["next"] and c["next"][0]["how"] == "left" and c["head"]["main"] in ("choose", "between", "again"):
+        c["head"]["main"] = "left"
+
+
 def lines_of(c: Dict[str, Any]) -> List[str]:
     """The conclusion as sentences, for the command line."""
     out: List[str] = []
-    d = c.get("chosen")
+    d, h = c.get("chosen"), c.get("head")
+    if h:                                                 # W9: as every screen opens
+        out += [{"star": "★ ", "none": "○ ", "luck": "☆ ", "chosen": "✓ "}.get(h["mark"], "") + h["title"]["text"]]
+        out += ["  " + {"star": "★ ", "none": "○ ", "chosen": "✓ "}.get(x["mark"], f"{x['mark']} " if isinstance(x["mark"], int) else "") + x["text"] for x in h["lines"]]
+        out += ["  ! " + x["text"] for x in h["notes"]]
     if d:
         out += [f"Chosen: {_set(d['set'])}" + (f" - {d['why']}" if d["why"] else " (no reason was written)"), "  " + d["said"]["text"]]
         if d["now"]:
@@ -949,10 +978,6 @@ def lines_of(c: Dict[str, Any]) -> List[str]:
         out += ["  " + x["text"] for x in d["changes"]["said"] if x["code"] != d["said"]["code"]]
         out += ["  " + x["said"]["text"] for x in (d["now"] or {}).get("limits") or [] if x["near"]]
         out += ["  " + d["why_not"]["said"]["text"]] if d["why_not"] else []
-    if c["state"] == "missing":
-        out.append("Runs did not come back: no final best yet." + (" The best of those that did:" if c["best"] else ""))
-    if c.get("lead"):
-        out.append(c["lead"]["said"]["text"])
     for x in c["places"]:
         head = f"{'★' if x['star'] and c['state'] == 'ok' else 'o' if x['star'] else x['n']} {_set(x['values'])}: "
         text = c["best"]["judged"]["text"] if x["star"] else f"{next(iter(x['goals']))} is {show(x['goal'])}."

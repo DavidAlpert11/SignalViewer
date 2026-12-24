@@ -4,16 +4,15 @@ sentence (`computed_on`, svcore/counted.py). And what is only looked at (`shown`
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
 
 from svcore import counted, ready_tables
 from svcore import study as studies
-from svcore.formula import row_names
 from svcore.sweep.derived import DerivedError
-from svcore.sweep.evaluate import Prepared, QuestionError, _judged_columns, _py, _row_filter, answer, prepare, said_of_tables, source_of
+from svcore.sweep.evaluate import Prepared, QuestionError, _judged_columns, _py, answer, filtered_rounds, prepare, said_of_tables, source_of
 
 CHIP = "#chip"
 SCENARIOS = 30                               # ... of a compared table told one by one
@@ -200,6 +199,7 @@ def same_place(ready: List[ready_tables.Ready], bests: Dict[str, Any], c: Dict[s
     (`same_as`: "*", the place's number, "chosen"). An input it does not have is said: the same as far as is known."""
     from svcore.sweep.conclude import said
     from svcore.sweep.evaluate import same_value
+    from svcore.sweep.headline import NOT_FINAL
     shown = [("*" if x["star"] else x["n"], x["values"]) for x in c["places"]]
     now = (c.get("chosen") or {}).get("now")
     if now and now["is"] is None:
@@ -213,9 +213,10 @@ def same_place(ready: List[ready_tables.Ready], bests: Dict[str, Any], c: Dict[s
             continue
         for n, values in shown:
             have = [k for k in values if k in best["values"]]
+            name = "open" if n == "*" and c["head"] and c["head"]["state"] in NOT_FINAL else n
             if have and all(same_value(pd.Series([values[k]]), best["values"][k])[0] for k in have):
                 lack = [k for k in values if k not in have]
-                row.update(same_as=n, said=said("same_place_known", table=r.name, n=n, columns=lack) if lack else said("same_place", table=r.name, n=n))
+                row.update(same_as=n, said=said("same_place_known", table=r.name, n=name, columns=lack) if lack else said("same_place", table=r.name, n=name))
                 break
     return out
 
@@ -243,20 +244,6 @@ def checked(p: Prepared, q: Dict) -> Optional[Dict[str, Any]]:
 
 def _goal_text(g: Any) -> str:
     return g if isinstance(g, str) else "; ".join(str(x) for x in g.values()) if isinstance(g, dict) else "; ".join(map(str, g)) if isinstance(g, list) else ""
-
-
-def filtered_rounds(p: Prepared, q: Dict) -> Tuple[Set[int], bool]:
-    """G6: (the rounds none of whose results pass *Keep runs where*, whether that condition reads nothing but `round` - then
-    ticking a round is changing it)."""
-    expr = str(q.get("rowFilter") or "").strip()
-    if not expr or p.trail is None:
-        return set(), False
-    only = set(row_names(expr)) == {"round"}
-    raw = p.trail.raw
-    rn = counted.round_numbers(raw)
-    at = rn >= 0 if only else (rn >= 0) & (counted.states(raw) == "done")          # (a run with no result passes no limit on one)
-    cut = ~raw.index.isin(_row_filter(raw, expr).index) if only else (p.trail.why == "where").to_numpy()
-    return {int(k) for k in np.unique(rn[at]) if cut[at & (rn == k)].all()}, only
 
 
 def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Dict[str, Any]], name: str = "",
@@ -290,7 +277,7 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
         away, by_filter = filtered_rounds(p, q)
         for x in on["computed_on"]["per_round"]:
             k = x["round"]
-            why = "left_out" if k in cnt.left_out else "where" if k in away and x["counted"] else ""
+            why = "left_out" if k in cnt.left_out else "where" if k in away and k not in cnt.not_counted else ""
             chip(f"r{k}", {"round": k, "runs": x["sent"], **{w: x[w] for w in ("back", "failed", "not_run", "unmatched", "waiting")},
                            "counted": x["counted"] and not why, "can_count": not why or why == "where" and by_filter, **({"why": why} if why else {}),
                            **((details or {}).get(k) or {})})

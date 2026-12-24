@@ -143,9 +143,9 @@ def table(p: Prepared, a: Dict, q: Dict, which: str = "best", n: int = 10, per_r
     return out
 
 
-def about(a: Dict, q: Dict, name: str = "", table_name: str = "") -> List[Tuple[str, str]]:
+def about(a: Dict, q: Dict, name: str = "", table_name: str = "", chosen_: Any = None) -> List[Tuple[str, str]]:
     """What the rows are, for a file that goes alone: the study, the goal and its direction, the limits, what it was
-    computed on and what is not as it should be."""
+    computed on and what is not as it should be. chosen_: the decision, when there is one."""
     import time
     on = a.get("computed_on") or {}
     goals = [g for g in (q.get("objectives") or [q.get("goal") or {}]) if g.get("column")]
@@ -156,8 +156,17 @@ def about(a: Dict, q: Dict, name: str = "", table_name: str = "") -> List[Tuple[
             ("Goal", on.get("goal") or ", ".join(str(g["column"]) for g in goals) or "none"),
             ("Direction", "; ".join(f"{g['column']}: {ways.get(str(g.get('direction') or 'max'), '')}" for g in goals) or "-"),
             ("Limits", "; ".join(on.get("limits") or lims) or "none"),
+            ("Chosen", _chosen_said(chosen_, goals)),
             *[("Note" if i else "Computed on", x) for i, x in enumerate(lines)], ("Written", time.strftime("%Y-%m-%d %H:%M"))]
     return [x for x in rows if x[1] and x[1] != "-"]          # (a line with nothing to say is left out)
+
+
+def _chosen_said(c: Any, goals: List[Dict]) -> str:
+    if not isinstance(c, dict) or not isinstance(c.get("set"), dict):
+        return ""
+    then = c.get("goal")
+    return ", ".join(f"{k} {exact(v)}" for k, v in c["set"].items()) + (f": {goals[0]['column']} {exact(then)}" if goals and isinstance(then, (int, float)) else "") \
+        + (f" - {c['why']}" if c.get("why") else "")
 
 
 def file_columns(names: Sequence[str]) -> List[str]:

@@ -266,7 +266,7 @@ def test_the_best_of_another_table_is_a_place_already_shown(tmp_path, as_):
         return c["other_tables"][0], c["places"]
     x, places = ask({"az": [80, 40], "miss": [8.5, 16.0]})
     assert places[0]["values"] == {"az": 80} and x["best"]["goal"] == 8.5 and x["same_as"] == "*"
-    assert x["said"]["text"] == "The best of mine is the same combination as ★."
+    assert x["said"]["text"] == "The best of mine is the same combination as ○."      # (a run did not come back: no star yet)
     x, _ = ask({"az": [40, 100], "miss": [16.0, 39.0]})
     assert x["best"]["values"] == {"az": 40} and x["same_as"] is None and x["said"] is None
 

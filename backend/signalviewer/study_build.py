@@ -26,8 +26,8 @@ CHOICES = {"not_counted": ("not_counted", True), "count": ("not_counted", False)
 _LIMIT = re.compile(r"\s*([^\W\d]\w*)\s*(>=|<=)\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*")
 REPORT_WORDS = {
     "title": "Study", "setup": "Set-up", "param": "Input", "step": "step", "constraints": "Conditions on the inputs", "tables": "Tables and goals", "table": "Table",
-    "goal": "Goal", "limits": "Limits", "over": "Judged by", "answer": "The answer", "noAnswer": "No results yet.", "holds": "{n} of {of} sets meet the limits.", "notRun": "not run",
-    "fails": "fails", "more": "{n} more sets are not listed.", "rounds": "Rounds", "noRounds": "No rounds yet.", "round": "Round", "date": "Date", "runs": "Runs", "done": "Back"}
+    "goal": "Goal", "limits": "Limits", "over": "Judged by", "answer": "The answer", "noAnswer": "No results yet.", "holds": "{n} of {of} combinations meet the limits.", "notRun": "not run",
+    "fails": "fails", "more": "{n} more combinations are not listed.", "rounds": "Rounds", "noRounds": "No rounds yet.", "round": "Round", "date": "Date", "runs": "Runs", "done": "Back"}
 
 
 class Refused(ValueError):
@@ -179,7 +179,7 @@ def state_of(d: Dict[str, Any], path: str) -> Dict[str, Any]:
 
 def _check_lines(st: Dict[str, Any]) -> List[str]:
     c = st["counts"]
-    out = [f"{c['sets']:,} sets = {c['runs']:,} runs in all the values" if c.get("sets") is not None and c.get("runs") is not None else ""]
+    out = [f"{c['sets']:,} combinations = {c['runs']:,} runs in all the values" if c.get("sets") is not None and c.get("runs") is not None else ""]
     out += [f"  {x['level']}: {x['text']}" for x in st["checks"]]
     return [x for x in [*out, "Ready to run." if st["ready"] else "Not ready: the errors above first."] if x]
 
@@ -396,7 +396,7 @@ def cmd_preview(a: argparse.Namespace) -> int:
         out["out"] = os.path.abspath(a.out)
     c = t["counts"]
     lines = [f"Round {t['round']}: " + {"exhausted": "nothing left to propose in the values typed: type finer values (study-set --column).", "running": "is running now.",
-                                        "ask": "chosen by your optimizer, which study-loop asks."}.get(t["kind"], f"{c['sets']} sets, {c['runs']} runs.")]
+                                        "ask": "chosen by your optimizer, which study-loop asks."}.get(t["kind"], f"{c['sets']} combinations, {c['runs']} runs.")]
     lines += ["  " + ", ".join(f"{k}={v}" for k, v in r["values"].items()) for r in t["rows"][:10]] + ([f"  ... {t['total'] - 10} more"] if t["total"] > 10 else [])
     lines += [f"  runs: {r['command_text']}\n    in {r['cwd']}" for r in out.get("commands", [])]
     lines += [f"  error: {x}" for x in problems] + _check_lines({**st, "ready": ok})
@@ -456,8 +456,8 @@ def answer_lines(ans: Dict[str, Any]) -> List[str]:
     from svcore import counted
     b = ans["best"]
     return [*(["  " + x for x in counted.said(ans)]),
-            f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {ans['held']} of {ans['of']} hold)" if b else
-            f"  no best: {ans.get('why') or 'no set meets the limits'}"]
+            f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {ans['held']} of {ans['of']} meet the limits)" if b else
+            f"  no best: {ans.get('why') or 'no combination meets the limits'}"]
 
 
 def cmd_rounds(a: argparse.Namespace) -> int:
@@ -507,7 +507,7 @@ def cmd_rounds(a: argparse.Namespace) -> int:
     _out(a, out, [*[f"round {x['round']}: {x['back']} of {x['runs']} back" + (f", {x['failed']} failed" if x["failed"] else "") + ("" if x["counted"] else " - not counted")
                     + "".join(f" - {w}" for k, w in (("by_number", "taken by number"), ("left_out", "left out"), ("gone_on_without", "gone on without the failed")) if x.get(k)) for x in rows],
                   *([] if rows else ["No rounds yet."]), *(answer_lines(ans) if rows else []),
-                  *(["  the best set changed"] if out.get("best_changed") else []), *[f"All rounds: {f}" for f in out.get("out", [])]])
+                  *(["  the best combination changed"] if out.get("best_changed") else []), *[f"All rounds: {f}" for f in out.get("out", [])]])
     return EXIT_OK
 
 

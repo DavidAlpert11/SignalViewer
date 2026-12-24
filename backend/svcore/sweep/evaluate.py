@@ -39,13 +39,14 @@ Worst case: for a ">=" condition or a goal to maximize, the smallest value over 
 for "<=" or a goal to minimize, the largest. Margin: how far the worst case is inside the limit.
 """
 import math
-from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from dataclasses import dataclass, field, replace
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import numpy as np
 import pandas as pd
 
 from svcore import counted
+from svcore.formula import row_names
 from svcore.load_common import check_cancelled
 from svcore.sweep.derived import DerivedError, SET_OPS, hold_mask, is_text, row_formula, set_aggregate
 
@@ -167,7 +168,7 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
         raise QuestionError("Choose at least one parameter column.")
     df = with_cells(table, q.get("cells"))
     cnt = counted.of_question(table, q)
-    strict = cnt is not None or bool(q.get("strict"))
+    strict = (cnt is not None and cnt.found) or bool(q.get("strict"))       # W10: whose rounds, not which columns
     raw = df
     double: Dict[str, Any] = {}
     if cnt is not None:                                   # a study's table: its runs, of the rounds that count
@@ -322,7 +323,7 @@ def _add_asked(p: Prepared, cnt: counted.Counting, q: Dict, at: Dict[str, Any]) 
 def _never_sent(p: Prepared, q: Dict, by: List[Dict], g: Optional[np.ndarray], maximize: bool, score: Optional[np.ndarray], rank: np.ndarray, judge: str) -> Optional[Dict]:
     """Rule V for this answer - as sweeps_common._never_sent says it for the study's own ranking."""
     from svcore import whole
-    if p.counting is None or p.counting.partial_ok or not p.holds:
+    if p.counting is None or not p.counting.found or p.counting.partial_ok or not p.holds:
         return None
     pairs = np.unique(p.set_id.astype(np.int64) * p.n_combos + p.combo_id)
     had = np.bincount(pairs // p.n_combos, minlength=p.n_sets)
@@ -353,8 +354,9 @@ def _never_sent(p: Prepared, q: Dict, by: List[Dict], g: Optional[np.ndarray], m
 
 
 def is_ready(p: Prepared) -> bool:
-    """A ready table, judged where it was measured (whole.judged_on); Monte Carlo samples are judged by scenario, as a study's."""
-    return not p.strict and p.counting is None and (p.mc is None or p.mc.silent)
+    """A ready table - no study of it was found (W10) -, judged where it was measured (whole.judged_on); Monte Carlo samples are
+    judged by scenario, as a study's."""
+    return not p.strict and (p.mc is None or p.mc.silent)
 
 
 def _enough(p: Prepared, covered: np.ndarray, expected: int) -> np.ndarray:
@@ -943,7 +945,9 @@ def answer(p: Prepared, q: Dict) -> Dict:
         out["monteCarlo"] = mc_answer(p, rank, goal, score is not None and len(objs) >= 2)
     if p.counting is not None and p.rows is not None and p.raw is not None:
         judged_cols = [str(c) for c in _judged_columns(q)]
-        said = counted.computed_on([counted.Part(p.raw, p.rows, p.counting, judged_cols, p.trail or counted.Trail(p.raw), p.doubles, p.cut_args)],
+        away, by_round = filtered_rounds(p, q)           # (*Keep runs where* round == 3: computed on round 3, not on all with two cut out)
+        cnt = replace(p.counting, not_counted=p.counting.not_counted | away) if by_round and away else p.counting
+        said = counted.computed_on([counted.Part(p.raw, p.rows, cnt, judged_cols, p.trail or counted.Trail(p.raw), p.doubles, p.cut_args)],
                                    _goal_said(q), [c["label"] for c in conds])
         if q.get("cells"):
             said["computed_on"]["fixed"] = len(q["cells"])
@@ -957,6 +961,20 @@ def answer(p: Prepared, q: Dict) -> Dict:
     # the best, not only the first of the ranking: measured in every scenario, and nothing it was compared with is missing
     out["counts"]["star"] = first if first is not None and complete[first] and not no_star(out.get("warnings")) else None
     return out
+
+
+def filtered_rounds(p: Prepared, q: Dict) -> Tuple[Set[int], bool]:
+    """G6: (the rounds none of whose results pass *Keep runs where*, whether that condition reads nothing but `round` - then
+    ticking a round is changing it)."""
+    expr = str(q.get("rowFilter") or "").strip()
+    if not expr or p.trail is None:
+        return set(), False
+    only = set(row_names(expr)) == {"round"}
+    raw = p.trail.raw
+    rn = counted.round_numbers(raw)
+    at = rn >= 0 if only else (rn >= 0) & (counted.states(raw) == "done")          # (a run with no result passes no limit on one)
+    cut = ~raw.index.isin(_row_filter(raw, expr).index) if only else (p.trail.why == "where").to_numpy()
+    return {int(k) for k in np.unique(rn[at]) if cut[at & (rn == k)].all()}, only
 
 
 def _plain(v: Any) -> Any:
@@ -1054,7 +1072,6 @@ def _run_meets(p: Prepared, c: Dict) -> Optional[np.ndarray]:
 
 def _uncounted_better(p: Prepared, q: Dict, now: Dict) -> List[Dict]:
     """A4: each round (or table) the user took out of the calculation that would bring a better best, were it counted too."""
-    from dataclasses import replace
     out: List[Dict] = []
     objs = q.get("objectives") or []
     from svcore import objective as goals

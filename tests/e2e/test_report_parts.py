@@ -207,7 +207,7 @@ def test_from_sweeps_the_sweeps_report_is_offered_first(pg):
     assert not pg.locator("nav.rail").is_visible()                       # the rail's tools do not act on a report
     pg.locator(".rd-start-sweeps").click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[sweep]]')")
-    preview_has(pg, "parameter sets meet")                               # R48-C1: the answer in words
+    preview_has(pg, "combinations meet")                               # R48-C1: the answer in words
     pg.locator(".rd-text").press("Tab")
     pg.evaluate("() => window.__sv.state().undo()")                       # one Undo: the empty report again
     pg.wait_for_function("!(window.__sv.state().ws.report?.doc?.text || '').includes('[[sweep]]')")

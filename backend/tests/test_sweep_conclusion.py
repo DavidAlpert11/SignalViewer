@@ -107,7 +107,7 @@ def test_the_way_he_concludes():
     v = c["preferred"][0]
     assert v["values"] == {"azimuth": 60, "distance": 1750, "gain": 1} and v["price"] == pytest.approx(4.8) and v["said"]["code"] == "prefer_solid"
     assert c["picture"]["input"] == "azimuth" and [x["code"] for x in c["picture"]["title"]] == ["pic_stays", "pic_alone"]      # (azimuth 60 holds there too)
-    assert lines_of(c)[0].startswith("★ azimuth = 60, distance = 1750, gain = 1.4: miss is 11.5")
+    assert lines_of(c)[0] == "★ azimuth 60, distance 1750, gain 1.4" and any(x.startswith("★ azimuth = 60, distance = 1750, gain = 1.4: miss is 11.5") for x in lines_of(c))
     # no assumed value: it must hold in all three, as any scenario - and the best is another
     p, a, q = ask(df, LIMIT, assume=["payload"])
     c = conclusion(p, a, q)
@@ -285,7 +285,7 @@ def test_the_facts_of_a_decision_are_the_chosen_ones():
     text = []
     assert lead(SimpleNamespace(lang="en", say=text.append), c)
     text = "\n".join(text)
-    assert "miss is 17.71 at the worst wind" in text and "If payload is 120, the chosen one breaks the limit: miss is 40.71." in text and "13" not in text
+    assert "miss is 17.71 at the worst wind" in text and "If payload is 120, the chosen one breaks the limit: miss is 40.71." in text and "13" not in text.replace("The best one is lower: 13, at azimuth 120, distance 1250, gain 1.8.", "")      # (G4: told as the best's, once)
     # the same one chosen as is the star: it is told once
     c = conclusion(*ask(program(BESIDE), LIMIT, assume=["payload"], assumed={"payload": 100}, chosen={"set": MINE["best"]["set"]}))
     assert c["chosen"]["now"]["is"] == 1 and [r_["who"] for r_ in c["table"]["rows"]] == ["chosen", "second"]
@@ -303,7 +303,7 @@ def test_nothing_changes_it_is_said_only_when_all_was_tried():
     got = of(whole[~(here & (whole.payload == 80))])
     assert got["state"] == "unknown" and [s["code"] for s in got["said"]] == ["change_unrun_at"]
     got = of(whole[~((whole.azimuth == 40) & (whole.distance == 1750) & (whole.gain == 1))])
-    assert got["state"] == "unknown" and [s["code"] for s in got["said"]] == ["change_unrun_beside"]
+    assert got["state"] == "unknown" and [s["code"] for s in got["said"]] == ["change_unrun_beside_1"]
     # a neighbour that was run and fails: said by its value
     got = conclusion(*ask(whole, (("miss", "<=", 22),), **q, chosen=MINE))["chosen"]["changes"]
     assert got["state"] == "breaks" and got["said"][-1]["code"] == "change_beside" and got["said"][-1]["args"]["at"] == "azimuth = 40"

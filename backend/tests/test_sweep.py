@@ -280,7 +280,7 @@ def test_cli_sweep_exit_codes(tmp_path, capsys):
     q = tmp_path / "q.json"
     q.write_text('{"conditions": [{"column": "max_roll_deg", "op": "<=", "value": 25}]}')
     assert main(["sweep", EXAMPLE, "--question", str(q)]) == 0
-    assert "parameter sets meet the limits" in capsys.readouterr().out
+    assert "combinations meet the limits" in capsys.readouterr().out
     assert main(["sweep", EXAMPLE, "--question", str(q), "--min-holding", "1000"]) == 1
     assert main(["sweep", str(tmp_path / "nope.csv")]) == 2
 

@@ -73,11 +73,12 @@ export function said(t: TFn, c: Concluded | null | undefined): string {
   const word = (k: string, v: Concluded["args"][string]): string => {
     if (k === "goal" && v === "#score") return t("cc_score");
     if (k === "judge") return t(`cc_judge_${v}` as TKey);
-    if (k === "n" && (v === "*" || v === "chosen")) return v === "*" ? "★" : "✓";
+    if (k === "n" && (v === "*" || v === "chosen" || v === "open")) return v === "*" ? "★" : v === "open" ? "○" : "✓";
     if (k === "n" && v === "it") return t("cc_it");
     if (k === "lim") return t(`cc_lim_${v}` as TKey);
     if (k === "how" && `cc_how_${v}` in dictionaries.en) return t(`cc_how_${v}` as TKey);
     if (k === "reasons" && Array.isArray(v)) return (v as Concluded[]).map((x) => said(t, x)).join("; ");
+    if (k === "items" && Array.isArray(v)) return (v as Concluded[]).map((x) => said(t, x)).join(", ");
     if (k === "among" && Array.isArray(v)) return amongSaid(t, v as (string | number)[]);
     if (Array.isArray(v)) return iso(v.map((x) => (typeof x === "string" ? x : "code" in x ? said(t, x) : "input" in x ? `${x.input} = ${val(x.value)}` : `${stemOf(x.table)} ${x.n}`)).join(", "));
     if (k === "set" && typeof v === "string") return `\u2066${v}\u2069`;
