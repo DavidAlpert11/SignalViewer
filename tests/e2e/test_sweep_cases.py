@@ -7,6 +7,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+import columns_ui  # noqa: E402
 from test_features import env, pg  # noqa: E402,F401
 from test_sweeps_flow import _panel  # noqa: E402
 from test_sweeps_workspace import _folds, _run_tab, _to_sweeps  # noqa: E402
@@ -37,7 +38,14 @@ def _run_to_the_end(pg, case, runs_per_round):
     assert pg.locator(f".sw-case[data-case={case}] li[data-step='2'].done").count() == 1
     box.locator(".cs-until").click()                                         # 3: until the study's stop
     _answer_clean(pg, case)
-    pg.wait_for_selector(f".sw-case[data-case={case}] li[data-step='3'].done", timeout=180000)
+    done = f".sw-case[data-case={case}] li[data-step='3'].done"
+    while case == "failing" and not pg.locator(done).count():                # U6: a round whose first five fail alike asks: gone on
+        go = pg.locator(".sw-run button", has_text="Go on anyway")
+        if go.count() and pg.evaluate("!!window.__svStudy.state().loopProgress?.running"):
+            go.first.click()
+        pg.wait_for_timeout(500)
+    pg.wait_for_selector(done, timeout=180000)
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=30000)       # (the last round opens Results by itself)
     p = pg.evaluate("window.__svStudy.state().loopProgress")
     assert p["state"] in ("max_rounds", "converged", "target") and len(p["points"]) >= 2 and not p["error"], p
     if runs_per_round:
@@ -61,11 +69,12 @@ def test_a_round_that_comes_back_is_shown_in_results(pg):
     pg.wait_for_selector(".sw-flow[data-flow=next]")
     pg.locator(".lp-next").first.click()
     pg.wait_for_function(came, arg=2, timeout=120000)
-    pg.locator(".sw-flow[data-flow=results] .sw-plan-round", has_text="Plan round 3").wait_for(timeout=30000)
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=30000)
     pg.wait_for_function("n => (window.__svSweeps.col('Kp')?.values.length ?? 0) > n", arg=n1, timeout=30000)
     n1 = len(pg.evaluate("window.__svSweeps.col('Kp').values"))
     # another step chosen while it runs: no jump, a notice
-    pg.locator(".sw-plan-round").click()
+    _panel(pg, "Plan round 3")
+    pg.wait_for_selector(".sw-flow[data-flow=next]")
     pg.locator(".lp-next").first.click()
     pg.locator(".sw-step-btn[data-flow=columns]").click()
     pg.wait_for_selector(".sw-flow[data-flow=columns] .pl-cols")
@@ -184,6 +193,7 @@ def test_every_case_runs_to_its_end(pg, case):
 def test_design_choices_in_a_table_are_recognised(pg):
     _open_case(pg, "options_table")
     box = pg.locator(".sw-case[data-case=options_table]")
+    columns_ui.part(pg, "options")
     pg.locator(".sw-opt-found .btn.primary").click()                         # Columns: the tree found - Use it
     pg.wait_for_selector(".sw-case[data-case=options_table] li[data-step='1'].done")
     box.locator(".cs-results").click()

@@ -149,7 +149,7 @@ function drawXY(p: PictureXY, d: Draw): string {
   }
   for (const l of p.lines) {
     const q = [...l.pts].reverse().find((x) => x.y !== null && Number.isFinite(x.y));
-    if (!q || !l.label) continue;
+    if (!q || !l.label || l.pts.filter((x) => x.y !== null && Number.isFinite(x.y)).length < 2) continue;      // one point is no line: its mark says it
     let y = s.y(q.y as number) + 5 * k;
     while (ends.some((e) => Math.abs(e - y) < 15 * k)) y += 15 * k;
     ends.push(y);
