@@ -116,7 +116,7 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
             : !rec && !ready && <p className="hint">{t("swNoRecordings")}</p>}
           {rec && d.notFound && d.notFound.length > 0 && <p className="sw-warn">{t("swRecNotFound", { folder: `\u2066${rec.folder}\u2069`, names: `\u2066${d.notFound.join(", ")}\u2069` })}</p>}
           {recErr && <p className="sw-error">{recErr}</p>}
-          {(rec || (d.recordings.length === 0 && !ready)) && <RecordingsFinder place={rec} />}
+          {(rec || d.recordings.length === 0) && <RecordingsFinder place={rec} closed={ready} />}
           {normStep(study.view.step) === "results" && <button className="btn outline sw-show-in-data" onClick={() => showInData(study, set)}>{t("sfShowInData")}</button>}
           <button className={"btn outline"} onClick={() => useSweeps.getState().toggleRerun(set)}>
             {inRerun ? t("swRemoveFromRerun") : t("swAddToRerun")}
@@ -129,7 +129,7 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
 
 /** M3: where the runs' recordings are when the table has no recording column - a folder and a file name made from
  *  the row, saved in the study (one Undo); each run's file is looked for only when a set is shown. */
-function RecordingsFinder({ place }: { place?: RecordingsPlace }) {
+function RecordingsFinder({ place, closed }: { place?: RecordingsPlace; /** tables somebody else ran: only when asked for */ closed?: boolean }) {
   const t = useT();
   const [pattern, setPattern] = useState(place?.pattern ?? "");
   useEffect(() => setPattern(place?.pattern ?? ""), [place?.pattern]);
@@ -139,7 +139,7 @@ function RecordingsFinder({ place }: { place?: RecordingsPlace }) {
     if (folder) save({ folder, pattern });
   };
   return (
-    <details className="sw-rec-find" open={!place}>
+    <details className="sw-rec-find" open={!place && !closed}>
       <summary>{t("swRecFind")}</summary>
       <div className="sw-row">
         <span>{t("swRecFolder")}</span>

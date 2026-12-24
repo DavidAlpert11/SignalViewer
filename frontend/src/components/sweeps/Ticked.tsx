@@ -34,7 +34,7 @@ export default function Ticked({ study, n }: { study: Study; n: number }) {
         <button className="btn primary sw-main-act sw-record-ticked" disabled={busy} onClick={() => { void record(); }}>{t("rvRunRecorded", { n: fmtInt(many === "all" ? sets.length * combos : sets.length, lang) })}</button>
         {combos > 1 && <button className="btn outline" title={t("rvWhichScenario")} onClick={(e) => openUnder(e, (["worst", "all"] as const).map((k) => ({ label: words[k], checked: many === k, run: () => setMany(k) })))}>{words[many]} ▾</button>}
         <button className="btn outline sw-run-ticked" onClick={() => { void runTicked(t, study, () => saveStudyDialog(t)); }}>{t("rvRunThem")}</button></>}
-      <button className="btn outline sw-export-ticked" onClick={(e) => { if (study.studyTable || stepsNow().includes("next")) openUnder(e, rerunItems(t)); else void exportSetTable(t, study, sets); }}>{study.studyTable || stepsNow().includes("next") ? `${t("rvExportRuns")} ▾` : t("sfExpShown")}</button>
+      <button className="btn outline sw-export-ticked" onClick={(e) => { if (study.studyTable || stepsNow().includes("next")) openUnder(e, rerunItems(t)); else void exportSetTable(t, study, sets); }}>{study.studyTable || stepsNow().includes("next") ? `${t("rvExportRuns")} ▾` : t("rvExportThem")}</button>
       <button className="linklike" onClick={() => useSweeps.getState().setView({ rerun: [], rerunSplit: [] })}>{t("rvUntick")}</button>
     </span>
   );

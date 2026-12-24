@@ -175,6 +175,7 @@ def test_ready_tables_join_at_once_and_the_best_goes_out(pg, tmp_path):
     page = pg.frame_locator("iframe.tp-boss-frame")
     page.locator("h1:has-text('No recommendation yet')").wait_for(timeout=30000)
     page.locator("text=Take B.").first.wait_for(timeout=30000)
-    page.locator("summary").click()
+    assert page.locator("details").count() == 0                                          # W6: how it was done, only when asked
+    pg.locator(".tp-boss-how input").check()
     page.locator("details p", has_text="give the smallest").first.wait_for()
     assert "Computed on design_A and design_B." in "".join(c for c in page.locator("body").inner_text() if c not in "\u2066\u2067\u2068\u2069")

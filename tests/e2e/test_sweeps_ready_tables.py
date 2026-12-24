@@ -53,8 +53,11 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     card = pg.locator("[data-testid=sw-missed]")
     card.wait_for()
     assert "90 of 90 Kp + Ki were not measured at every wind. 60 of 90 hold" in "".join(c for c in pg.locator(".sw-missed-line").first.inner_text() if c not in "\u2068\u2069")
+    pg.locator(".fr-back").first.click()                                         # (the helper opens the list)
+    pg.wait_for_selector("[data-testid=sw-small] tbody tr")
     for name, n in want.items():
-        assert f"{n} of 30" in card.locator(f"[data-table='{name}']").inner_text()
+        row = pg.locator(f"[data-testid=sw-small] tr[data-who='{name[:-4]}']")               # W: each table at each wind, in one small table
+        assert sum(int(x.split(" of ")[0]) for x in row.locator("td .linklike").all_inner_texts()) == n
     assert card.locator("[data-at]").count() == 3 and _holding(pg) == 60
     # the report says the same, and names no worst case and no best over all
     html = _sweep_report(pg, "ready.html")
