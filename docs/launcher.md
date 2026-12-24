@@ -148,7 +148,7 @@ the study file, so rounds can be compared; *Measure the scales again* does it on
 - **Most rows do not match:** none of the round is counted, with an example. *Count by number* when the numbers are right and only the inputs are written otherwise; *Leave out* when
   not.
 - **A round you do not count:** when the next round would choose its combinations again, they are in the table unticked, *ran in round 4, not counted*, with *Count it* beside them. Tick one to
-  run it again. *Run until a stop condition* and the command line do not send them (`--again` does).
+  run it again. *Near the best* goes on to the next places. *Run until a stop condition* and the command line do not send them (`--again` does).
 - **Failed again** in a later round: the earlier result is used, and it says so.
 
 Each run has its own log (`round_<k>/logs/`). *Read the results again* reads a round's files again after you fixed some by hand. *Run ▸ More ▸ Start over…* moves the rounds' folders aside (`old_<date>`): nothing is

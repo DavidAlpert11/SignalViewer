@@ -93,3 +93,22 @@ def test_no_better_one_is_said_of_the_counted_rounds_only(tmp_path):
     pts = [{"round": k, "values": {"azimuth": 60.0}, "best": 5.0, "goal": None} for k in (1, 2)] + [{"round": 3, "values": {"azimuth": 60.0}, "best": 5.0, "goal": None, "counted": False}]
     assert not loop.converged(pts, s)
     assert loop.converged([*pts, {"round": 4, "values": {"azimuth": 60.0}, "best": 5.0, "goal": None}], s)
+
+
+@pytest.mark.parametrize("out", [1, 2])
+def test_near_the_best_goes_on_to_new_places(tmp_path, out):
+    """What ran in a round not counted is taken, its result not used: a night's loop sends new runs, round after round."""
+    s = _edit(_case(tmp_path, "bin_xml"), lambda d: d["next"].update({"strategy": "near", "batch": 4}))
+    loop.run_round(s)
+    loop.run_round(S.load(s.path))
+    s = _edit(S.load(s.path), lambda d: d.update(not_counted=[out]))
+    t = loop.round_table(s)
+    assert t["counts"]["runs"] > 0
+    if out == 2:                                                 # those it would have chosen are still said, apart
+        assert t["held"]["rounds"] == [2] and {r["ran"] for r in t["rows"] if r.get("off")} == {2}
+    for k in (3, 4, 5):
+        now = S.load(s.path)
+        loop.run_round(now)
+        now = S.load(s.path)
+        assert len(now.history) == k and now.history[-1].proposals
+        assert not _sent(now, k) & set().union(*(_sent(now, j) for j in range(1, k)))
