@@ -90,4 +90,10 @@ export const en = {
   ecGoodSome: "in some of the scenarios",
   ecNewRow: "+ new column",
   ecOptFound: "Looks like design choices:",
+  ecSayTable_output: "what was measured",
+  ecMetWhere: "{n} meet it where they were measured",
+  ecHoldWhere: "each at the {h} it was run at",
+  ecEachOne: "each run at one {h} of {n}",
+  ecEachSome: "each run at some of the {n} of {h}",
+  ecGoodBetter: "Better",
 };

@@ -8,7 +8,7 @@ import re
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from columns_ui import limit, optimize, part, row_menu  # noqa: E402
+from columns_ui import good, limit, optimize, part, row_menu  # noqa: E402
 from test_features import env, pg, set_language  # noqa: E402,F401
 from test_sweeps_workspace import _field, _flow, _study, _to_sweeps  # noqa: E402
 
@@ -256,3 +256,53 @@ def test_the_lean_screen_good_when_what_it_is_and_more(pg):
     pg.wait_for_timeout(600)
     assert "values to run yet" not in pg.locator(".sw-plan").inner_text()
     set_language(pg, "en")
+
+
+def test_a_change_of_kind_keeps_the_file_and_nothing_moves_under_the_pointer(pg):
+    """People test, round 2 - row 1: payload's kind changed and back, its file still in the command; 22: the cursor in *At
+    most* of what is better small, else in neither; 23: opening and closing *Good when* moves no row, one press on another
+    row's cell opens it with what was typed written, and a digit typed beside a closed box stays in Columns."""
+    _nothing(pg)
+    _paste(pg, "wind\t0, 5\tscenario\npayload\t80, 100\tscenario\t../model/config.xml\nkp\t1, 2\tparameter\nmiss\t\toutput\ntime\t\toutput\nfuel\t\toutput")
+    pg.wait_for_selector(".pl-cols tr[data-col=fuel]")
+    _flow(pg, "next")
+    _field(pg, ".sw-run .su-command", "prog.exe -perdata {{param_count}} {{param_pairs}}")
+    cmd = "document.querySelector('.sw-run .su-cmd')?.textContent"
+    pg.wait_for_function(f"{cmd}?.includes(' ../model/config.xml:payload 80')")
+    _flow(pg, "columns")
+    for kind in ("assume", "output", "param", "ignore", "option", "hold"):
+        _role(pg, "payload", kind)
+        pg.wait_for_selector(f".pl-cols tr[data-col=payload][data-role={kind}]")
+        assert pg.locator(".pl-file[data-source=payload]").count() == (0 if kind in ("output", "ignore") else 1), kind
+    assert pg.locator(".pl-cols tr[data-col=payload] .pl-text").input_value() == "80, 100" and _study(pg, "'set_aside' in s") is False
+    _flow(pg, "next")
+    pg.wait_for_function(f"{cmd}?.includes(' ../model/config.xml:payload 80')")
+    _flow(pg, "columns")
+    # 23: no row moves
+    tops = "[...document.querySelectorAll('.pl-cols tr[data-col]')].map((r) => Math.round(r.getBoundingClientRect().top)).join()"
+    was = pg.evaluate(tops)
+    pg.locator(".pl-cols tr[data-col=miss] .gw-open").click()
+    pg.wait_for_selector(".pl-cols tr[data-col=miss] .gw-box")
+    assert pg.evaluate(tops) == was
+    assert pg.evaluate("document.activeElement.matches('.gw-box')")            # 22: what is better is not known: neither
+    if SHOTS:
+        for lang in ("he", "en"):
+            set_language(pg, lang)
+            pg.locator(".pl-cols tr[data-col=miss] .gw-open").click() if not pg.locator(".gw-box").count() else None
+            _shot(pg, f"{lang}_good_open")
+    good(pg, "miss").locator("input[data-op='<=']").fill("30")
+    pg.locator(".pl-cols tr[data-col=fuel] .gw-open").click(timeout=5000)     # one press: written, and the next one open
+    pg.wait_for_selector(".pl-cols tr[data-col=fuel] .gw-box")
+    pg.wait_for_function("window.__svStudy.state().study.tables[0].constraints.join() === 'miss <= 30'")
+    pg.keyboard.press("Escape")
+    optimize(pg, "miss", "min")
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector(".gw-box", state="detached")
+    pg.locator(".pl-cols tr[data-col=miss] .gw-open").click()
+    pg.wait_for_function("document.activeElement.matches('.gw-box input[data-op=\"<=\"]')")      # 22: smaller is better
+    pg.keyboard.press("Enter")                                                                   # Enter closes it, the cell has the focus
+    pg.wait_for_function("document.activeElement.matches('.gw-open')")
+    pg.locator(".ec-answer").click()
+    pg.keyboard.type("12")
+    pg.wait_for_timeout(300)
+    assert pg.locator(".sw-flow[data-flow=columns]").count() == 1

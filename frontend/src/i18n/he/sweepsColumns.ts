@@ -90,4 +90,10 @@ export const he: typeof en = {
   ecGoodSome: "בחלק מהמצבים",
   ecNewRow: "+ עמודה חדשה",
   ecOptFound: "נראה כמו בחירות תכן:",
+  ecSayTable_output: "מה שנמדד",
+  ecMetWhere: "{n} עומדים בו היכן שנמדדו",
+  ecHoldWhere: "כל אחד ב-{h} שבו נמדד",
+  ecEachOne: "כל אחד נמדד בערך אחד של {h}, מתוך {n}",
+  ecEachSome: "כל אחד נמדד רק בחלק מ-{n} הערכים של {h}",
+  ecGoodBetter: "עדיף",
 };

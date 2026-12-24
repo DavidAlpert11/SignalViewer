@@ -41,6 +41,8 @@
 
 - **Sweeps, opening:** a folder of tables opens as its tables, each with its own tick, and a folder with a file per run stays one table (the other way is one press away). Reloading comes back to the study and the step; opening the app offers *Go on with* the last study. The first screen has the fourth kind of input, an assumption, with the value it is planned by. Choosing the program's folder says whether the program is there, and file dialogs open beside the study.
 
+- **Sweeps, Columns:** *Good when* opens over its cell and nothing on the page moves; Enter closes it, and the cursor waits in *At most* when smaller is better. In a table where not every combination ran in every scenario, the count under a limit and the count in the goal line follow one rule, and say it is where each was measured. A ready table's Columns no longer speaks of values to run or of a program.
+
 ### Fixed
 
 - **Sweeps: a column keeps its file, values and limits when what it is changes.** Changing an input from *must hold in all* to an assumption dropped the file its value is written in, and the command sent the bare name.
