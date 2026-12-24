@@ -201,8 +201,6 @@ def test_with_two_goals_the_best_of_a_scenario_is_the_one_shown_when_it_is_asked
     for x in m["each"]:
         assert tuple(g["value"] for g in x["best"]["goals"]) == alone(df, {"wind": [x["at"]["wind"]]}), x
         assert {c: p.df[c].iloc[p.first_row[x["best"]["set"]]] for c in p.params} == x["best"]["params"]
-    for t in m["by_table"]:
-        assert tuple(g["value"] for g in t["best"]["goals"]) == alone(df[df._source == t["table"]], {}), t
     from svcore.sweep.conclusion import conclusion
     c = conclusion(p, sweep.answer(p, q), q)
     for r in c["by_table"]["rows"]:
@@ -213,6 +211,8 @@ def test_with_two_goals_the_best_of_a_scenario_is_the_one_shown_when_it_is_asked
             d = sweep.answer(p2, q2)["data"]
             rank = np.where(np.asarray(d["_source"]).astype(str) == r["table"], d["#rank"], np.nan)
             assert cell["best"]["goal"] == float(d["#goal"][int(np.nanargmin(rank))])
+            mine = next(e["best"] for t in m["by_table"] if t["table"] == r["table"] for e in t["each"] if e["at"] == at)          # (*Details* and the report's table)
+            assert mine["set"] == cell["best"]["set"] and mine["goals"] == cell["best"]["goals"]
 
 
 def test_goals_compared_names_no_one_best_where_there_is_none(tables):

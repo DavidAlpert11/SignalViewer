@@ -345,16 +345,23 @@ def left_said(t: Words, left: Optional[Dict[str, Any]]) -> List[str]:
     return [t(code, c=iso(x["column"]), v=ltr(", ".join(own(v) for v in x["at"]))) if x["at"] else t("swLeftOut", c=iso(x["column"])) for x in (left or {}).get("items") or []]
 
 
+def _goals(b: Dict[str, Any]) -> str:
+    """What a best gives: the goal; several - each by its name (as the page: coverage.ts goalsText)."""
+    return ltr(", ".join(f"{o['column']} {number(o['value'])}" for o in b["goals"])) if b.get("goals") else number(b["goal"])
+
+
 def _tables(t: Words, c: Dict[str, Any]) -> Optional[Small]:
     """Each table at each scenario: how many hold of those measured there, and its best."""
     x = c.get("by_table")
     if not x or len(x["rows"]) < 2:
         return None
     h = " + ".join(x["columns"])
-    return Small(t("rvByTable", h=iso(h)), h, [(", ".join(own(y) for y in v.values()), "") for v in x["values"]],
+    goals = next((q["best"]["goals"] for r in x["rows"] for q in r["cells"] if q["best"] and q["best"].get("goals")), None)       # (several: the best is of them all together)
+    best = lambda q: ("★ " if q.get("star") else "") + t("rvByTableBest", v=_goals(q["best"]))                                          # noqa: E731
+    return Small(t("rvByTableTogether", h=iso(h), list=iso(" + ".join(g["column"] for g in goals))) if goals else t("rvByTable", h=iso(h)), h, [(", ".join(own(y) for y in v.values()), "") for v in x["values"]],
                  [(stem(r["table"] or "–"), [("–", "", None) if not q["n"] else (
                      t("rvByTableAll", n=q["n"]) if q["holding"] is None else t("rvByTableOf", k=q["holding"], n=q["n"], p=round(q["pct"] or 0)),
-                     t("rvByTableBest", v=number(q["best"]["goal"])) if q["best"] else "", None) for q in r["cells"]]) for r in x["rows"]])
+                     best(q) if q["best"] else "", None) for q in r["cells"]]) for r in x["rows"]])
 
 
 def out_said(t: Words, on: Dict[str, Any]) -> List[str]:
@@ -475,8 +482,10 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     else:
         lead = ""
     number_ = None
+    # several goals: the others beside the first, each with its number - it is ranked by all of them
+    more = "".join(f" · {ltr(f'{n} {number(v)}')}" for n, v in list((its or {}).get("goals", {}).items())[1:] if v is not None)
     if value is not None and goal and (d or not part):
-        what = f"{iso(label)}. {t.said(its['measured']['said'])}" if its and its["measured"]["said"] else _judged_on(t, c, label)
+        what = f"{iso(label)}{more}. {t.said(its['measured']['said'])}" if its and its["measured"]["said"] else _judged_on(t, c, label)[:-1] + more + "."
         allowed = t("bpAllowed", list=", ".join(_limit(t, x, goal) for x in tightest(conds, q.get("combine") == "or"))) if conds else ""
         fails = t.said(d["said"]) if d and now and d["said"]["code"] == "chosen_fails" else ""
         number_ = (number(value), what, " ".join(x for x in (allowed, fails) if x), its["holds"] if its else None)
@@ -518,14 +527,14 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     cards = [(x, [z for z in y if z], w) for x, y, w in sections]
     left = [*longer, *(z for _, y, _ in cards for z in y[LINES:])]
     shown = None if part else picture(a, q, c, t, _judge(t, c), label)
-    caption = "" if shown is None or shown.kind != "xy" else t("bpCaption", c=shown.input) if shown.input and len(q.get("objectives") or []) < 2 else t("bpCaptionPlain" if conds else "rvEach")
+    caption = "" if shown is None or shown.kind != "xy" else t("bpCaptionPlain" if conds else "rvEach") + (" " + t("bpCaption", c=shown.input) if shown.input and len(q.get("objectives") or []) < 2 else "")
     each = None
     objs_ = q.get("objectives") or []                     # (several goals: the best of them together, each with its value - as the card beside the picture)
     if part:
         say = lambda v: ", ".join(f"{n} = {own(x)}" for n, x in v.items() if n != src and known(x)) + (f" ({stem(v[src])})" if src in v else "")            # noqa: E731
         each = Grid([" + ".join(part["holds"]), *([t("tpDtHold")] if conds else []), *([" + ".join(o["column"] for o in objs_) if len(objs_) > 1 else part["goal"], ""] if part["goal"] else [])],
                     [[", ".join(f"{n} {own(v)}" for n, v in x["at"].items()), *([f"{x['holding']} / {x['sets']}"] if conds else []),
-                      *(["★ " + (ltr(", ".join(f"{o['column']} {number(o['value'])}" for o in x["best"]["goals"])) if x["best"].get("goals") else number(x["best"]["goal"])) if x["best"] else "–", say(x["best"]["params"]) if x["best"] else ""] if part["goal"] else [])] for x in part["each"]])
+                      *(["★ " + _goals(x["best"]) if x["best"] else "–", say(x["best"]["params"]) if x["best"] else ""] if part["goal"] else [])] for x in part["each"]])
     return Page(lang, " · ".join(iso(x) for x in (title, _date(lang, when), name.strip() or t("bpBy")) if x),
                 t("bpChose", set=set_said({n: v for n, v in d["set"].items() if n != src}) + of((now or {}).get("set"))) if d else t("tpBossMine" if own_ else "bpNotYet"), d is not None, own_, lead, said_, number_, lim,
                 why, [(x, y[:LINES], w) for x, y, w in cards if y], each, _tables(t, c) if part else _who(t, c, label),

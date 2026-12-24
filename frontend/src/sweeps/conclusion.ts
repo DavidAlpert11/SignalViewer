@@ -38,7 +38,9 @@ export function useConclusion(study: Study): { c: Conclusion | null; busy: boole
   const [got, setGot] = useState<{ of: string; key: string; at: unknown; wire: string; c: Conclusion | null; error: string }>({ of: "", key: "", at: null, wire: "", c: null, error: "" });
   const at = study.answer?.sets;
   // (what the study file keeps of it is read when asked: named here so that a decision asks again)
-  const key = at ? JSON.stringify([study.tableId, conclusionQuestion(study), file?.prefer, file?.chosen]) : "";
+  // ... and what its next round is made of (the server plans it from the study in hand)
+  const plan = file as { search?: unknown; start?: unknown; next?: unknown; options?: unknown } | null;
+  const key = at ? JSON.stringify([study.tableId, conclusionQuestion(study), file?.prefer, file?.chosen, plan?.search, plan?.start, plan?.next, plan?.options]) : "";
   // the same question of the same rows numbers its sets the same: a decision written down does not empty the screen
   const wire = at ? JSON.stringify([wireQuestion(study), study.rows, at[0]?.values.length]) : "";
   // the answer on screen is still the one before this question: its conclusion waits for the answer of its own (it names sets by number)

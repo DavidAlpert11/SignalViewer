@@ -74,7 +74,7 @@ export const en = {
   bpAllowed: "Allowed: {list}.", bpWorstOf: "at the worst {col} of {among}", bpOver: "over {list}", bpWith: "with {list}", bpTrust: "Why it can be trusted", bpKnown: "What is known of it", bpChange: "What would change it", bpNext: "What next",
   bpBack: "All {n} runs came back.", bpBackSome: "{n} of {of} runs came back.", bpNothingChanges: "Nothing that was tried changes it.", bpUntested: "No assumption was tried at another value.", bpIf: "If {c} is {v}, {goal} is {then}: over the limit.", bpThen: "Then {set} meets the limits ({v})", bpName: "Your name",
   bpNextRecord: "One run with a recording, to show what happens in it.", bpNextRecorded: "A recording of it is there to watch.", bpNextCloser: "A round around {mark}: {n} runs.", bpNextChoose: "Choose one, with the reason.", bpNextNone: "Nothing more is planned.",
-  bpHow: "How it was done", bpCaption: "Each dot is a combination. Green: within the limits. The line: only {c} changes.", bpCaptionPlain: "Each dot is a combination. Green: within the limits.",
+  bpHow: "How it was done", bpCaption: "The line: only {c} changes.", bpCaptionPlain: "Each dot is a combination. Green: within the limits.",
   // the top of Results (docs/dev/reviews/sf/top_of_results.md)
   rhOver: "{over} if {c} is {v} ({then})", rhWordOver: "over a limit", rhWordOver1: "over the limit", rhWordOut: "outside a limit", rhWordOut1: "outside the limit", rhAlso: "also at {c} {v}: at worst {then}", rhGives: "at {c} {v}: {then}",
   rhBeside: "{hold} of {run} beside it meet the limits", rhBeside1: "{hold} of {run} beside it meet the limit", rhNotKnown: "not known if solid: {run} of {all} beside it were run, {hold} of them meet the limits", rhNotKnown1: "not known if solid: {run} of {all} beside it were run, {hold} of them meet the limit",
@@ -93,7 +93,7 @@ export const en = {
   rvTickIt: "Tick it", rvUntickIt: "Untick it", rvExportThem: "Export them…", rvTicked1: "1 ticked", rvTriedMore: ", and {n} beside them", rvChosenMark: "chosen", rvChooseIt: "Choose this", rvChooseTicked: "ticked", rvAlongWhich: "along", rvAlongTip: "The input the picture goes along",
   rvBestEachOf: "The best at each {h}, {list} together", rvNoOneBest: "no one best for all",
   rvTickedWhere: "Ticked ({n}): it waits in the list of all the combinations, to run again or to export.", rvTickedShow: "Show the list",
-  rvWho_chosen: "Chosen", rvWho_best: "The best", rvWhoSoFar: "The best so far", rvWho_solid: "The solid one", rvWho_third: "The third", rvWho_second: "The second", rvAssumedAt: "assumed", rvByTable: "Each table at each {h}", rvByTableBest: "best {v}", rvByTableOf: "{k} of {n} ({p} %)", rvByTableAll: "{n} combinations",
+  rvWho_chosen: "Chosen", rvWho_best: "The best", rvWhoSoFar: "The best so far", rvWho_solid: "The solid one", rvWho_third: "The third", rvWho_second: "The second", rvAssumedAt: "assumed", rvByTableTogether: "Each table at each {h}, {list} together", rvByTable: "Each table at each {h}", rvByTableBest: "best {v}", rvByTableOf: "{k} of {n} ({p} %)", rvByTableAll: "{n} combinations",
   bpMind: "Worth knowing", bpHowAsk: "With how it was done", bpNoChange: "Nothing that was tried changes the decision.",
   // a table of recordings says recordings (RECORDING_WORDS)
   rcAllIn: "{n} recordings",

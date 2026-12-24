@@ -495,6 +495,13 @@ NO_LIMIT: Dict[str, Dict[str, str]] = {
         "lossUpTo": "הפסד עד {p}", "safestHow": "ההפסד הגדול הקטן ביותר.", "kneeHow": "מוותר הכי מעט במקרה המתוכנן ובאחרים יחד.", "holdsCases": "יש תוצאה (מקרים לפי סבירות)",
     },
 }
+# nobody said which case is the more likely: the cases are in the order of their values, and no word of likelihood
+NO_ORDER: Dict[str, Dict[str, str]] = {
+    "en": {"mostLikely": "first", "leastLikely": "last", "moreLikely": "earlier: more likely", "lessLikely": "later: less likely", "planLikely": "The first ({c})", "tradeExp": "the first cases count more",
+           "holdsCases": "meets the limits (the first cases count more)"},
+    "he": {"mostLikely": "ראשון", "leastLikely": "אחרון", "moreLikely": "קודם: סביר יותר", "lessLikely": "אחר כך: סביר פחות", "planLikely": "הראשון ({c})", "tradeExp": "המקרים הראשונים נספרים יותר",
+           "holdsCases": "בתוך הגבולות (המקרים הראשונים נספרים יותר)"},
+}
 UNSEEN = ("noScenarios", "scenHint", "scenNoRuns")         # what the page has no place for without scenarios
 
 
@@ -516,8 +523,12 @@ def said_in(r: Dict[str, Any], lang: str, opts: Optional[Dict] = None) -> Dict[s
                 W["worstGoal"] = "{g}"
     if r.get("kind") == "whole":
         W.update(ONE_CASE[la])
+    if not r.get("order") and r.get("kind") != "whole":
+        W.update(NO_ORDER[la])
+        for k in ("question", "tradeHint"):
+            W[k] = re.sub(r" \((?:most likely first|הסביר ביותר ראשון)\)|; the size - the loss weighted by likelihood|; הגודל - ההפסד המשוקלל לפי הסבירות", "", W[k])
     if not r["grid"]["conditions"]:
-        W.update(NO_LIMIT[la])
+        W.update({**NO_LIMIT[la], **({} if r.get("order") else {"holdsCases": {"en": "has a result", "he": "יש תוצאה"}[la]})})
         for k in ("question", "questionWhole"):               # ("..., so that no limits in every scenario")
             W[k] = re.sub(r", (?:so that |כך ש-)\{conds\}.*?(?=, not knowing|, בלי לדעת|\.$)", "", W[k])
     return W

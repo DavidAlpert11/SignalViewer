@@ -125,7 +125,7 @@ export const en = {
   tpDtHow: "Chosen",
   tpDtSent: "Sent",
   tpDtBack: "Back",
-  tpDtFailed: "Failed",
+  tpDtFailed: "No result",
   tpDtBest: "Best",
   tpDtHold: "In limits",
   tpDtChanged: "What changed",

@@ -67,7 +67,7 @@ export function withTable(p: Record<string, unknown>, s: Study): string {
 export const setText = (p: Record<string, unknown>): string => Object.entries(p).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => `${k} = ${value(v)}`).join(", ");
 
 /** What the best of one scenario (or of one table) gives: its value; of several goals, each by its name. */
-export const goalsText = (b: MissedBest | null | undefined): string => (!b ? "–" : (b.goals?.length ?? 0) > 1 ? b.goals!.map((g) => `${g.column} ${value(g.value)}`).join(", ") : typeof b.goal === "number" ? fmtValue(b.goal) : "–");
+export const goalsText = (b: Partial<MissedBest> | null | undefined): string => (!b ? "–" : (b.goals?.length ?? 0) > 1 ? b.goals!.map((g) => `${g.column} ${value(g.value)}`).join(", ") : typeof b.goal === "number" ? fmtValue(b.goal) : "–");
 
 /** What the headline of a state tells by itself: the strip does not say it again, nor offer the same buttons. */
 export const TOLD: Record<string, string[] | undefined> = { missing: ["runs_missing"], incomplete: ["runs_missing", "lacking"], unmatched: ["runs_missing", "round_not_matched"], never_sent: ["lacking"] };

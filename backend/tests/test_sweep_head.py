@@ -1000,7 +1000,7 @@ def test_decide_and_the_whole_report_compare_only_what_was_measured_alike():
         r = transfer_spec(df, q, {"columns": ["wind"]})
         text = BARE(markdown(r, "en", figures=False))
         whole = sets[sets["at"].map(len) == df.wind.nunique()]
-        if whole.empty:
+        if whole.empty and goals == 1:                                                     # (several goals: each value's own best, nothing over them)
             assert "it is not known" in text and "worst case" not in text.lower(), text
             seen.add("not known")
         if n % 5 not in (0, 2):                                                               # (the whole report takes a second each)
@@ -1030,3 +1030,106 @@ def test_decide_and_the_whole_report_compare_only_what_was_measured_alike():
 
 def alike_all(sets, df):
     return {len(x) for x in sets["at"]} == {df.wind.nunique()}
+
+
+def test_the_whole_report_is_made_in_every_state():
+    """The fourth checker: one's own conclusion typed, nothing chosen, wind not used - and the study's part was one line, "⚠ sweep: 'bpMineBest'".
+    Every state x a conclusion typed or not x chosen or not x both languages: the part is made, and names nothing by its code."""
+    from test_report_sweep_part import _expand
+
+    from app.routes.sweep import _register
+    g, seen = random.Random(31), set()
+    for n in range(48):
+        role, limit, goals, mine, choose = ("hold", "ignore")[n % 2], (None, 14, 0)[n % 3], 1 + n // 2 % 2, "Take B." if n // 4 % 2 else "", n // 8 % 2
+        many = n % 5                                                                   # tables measured at one wind each, or at all
+        df = pd.DataFrame([[f, a, b, w, 5 + w + g.randint(0, 300) / 70, g.randint(1, 20), g.randint(1, 90) / 7] for k, f in enumerate(("design_A.csv", "design_B.csv"))
+                           for a in range(3) for b in range(2) for w in ((0, 5) if many == 0 else [(0, 5)[(k + b) % 2]])], columns=["_source", "a", "b", "wind", "miss", "over", "time"])
+        df.attrs["source"] = "_source"
+        obj = [{"column": "miss", "direction": "min", "weight": 1}, {"column": "time", "direction": "min", "weight": 1}][:goals]
+        q = {"roles": {"_source": "param", "a": "param", "b": "param", "wind": role, "miss": "output", "over": "output", "time": "output"}, "goal": obj[0],
+             "objectives": obj if goals > 1 else [], "conditions": [] if limit is None else [{"column": "over", "op": "<=", "value": limit}]}
+        r = df.iloc[g.randrange(len(df))]
+        chosen = {"chosen": {"values": {"_source": r["_source"], "a": int(r.a), "b": int(r.b)}, "why": "calm"}} if choose else {}
+        for lang in ("en", "he"):
+            out = BARE(_expand({"table": {"id": _register(df, "", "t", 0)["id"], "question": q, "title": "t", "sections": [], "summary": [], "ready": True, "labels": {}, "mine": mine,
+                                          "columns": ["#rank", "a", "b", "#goal", "#holds"], "axes": ["a"], "decision": chosen, "across": {"columns": ["_source"]},
+                                          "include": {"plot": False, "map": False, "points": False, "contour": False, "table": True, "provenance": False}}}, ["top 4"], lang)[0])
+            text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", out)                                  # (a picture: what is said under it)
+            assert "⚠" not in text and "_source" not in text and ".csv" not in text and not re.search(r"\b(cc|sv|bp|rv|tp)_?[A-Z]\w+", text), text
+            assert (mine in out) and (limit is not None or not re.search(r"meets? (the|every) limits?|within the limits|בתוך (כל )?הגבולות", text)), (n, text)
+        seen.add((role, limit, bool(mine), bool(choose)))
+    assert len(seen) > 20, seen
+
+
+def test_with_several_goals_every_place_shows_what_it_is_ranked_by():
+    """The fourth checker: ranked by two goals, five places showed one - an unstarred 7.45 beside a star at 8.05, design_B's best 7.77 in *Details* and 6.3
+    beside the picture, a diamond where the star was not, "costs nothing" by the first goal. One best in each wind, everywhere, with each goal's number."""
+    from app import boss_file
+    from app.sweep_transfer import markdown
+    from svcore.sweep import boss_page
+    from svcore.sweep.boss_picture import number
+    from svcore.sweep.missed import missed
+    from svcore.sweep.options import answer_tree
+    from svcore.sweep.transfer import transfer_spec
+    from test_report_sweep_part import _expand
+
+    from app.routes.sweep import _register
+    g, seen = random.Random(41), set()
+    for n in range(24):
+        role, even = ("hold", "ignore")[n % 3 == 2], n % 4 < 2
+        df = pd.DataFrame([[f, a, b, (0, 5, 10)[g.randrange(3)] if n % 3 else (0, 5, 10)[k], 5 + g.randint(0, 300) / 70, g.randint(1, 20), g.randint(1, 90) / 7]
+                           for k, f in enumerate(("design_A.csv", "design_B.csv", "design_C.csv")) for a in range(4) for b in range(3)], columns=["_source", "a", "b", "wind", "miss", "over", "time"])
+        df.attrs["source"] = "_source"
+        obj = [{"column": "miss", "direction": "min", "weight": 1}, {"column": "time", "direction": "min", "weight": 1 if even else 4}]
+        q = {"roles": {"_source": "param", "a": "param", "b": "param", "wind": role, "miss": "output", "over": "output", "time": "output"}, "goal": obj[0], "objectives": obj,
+             "conditions": [{"column": "over", "op": "<=", "value": 14}]}
+        p = prepare(df, q)
+        a = answer(p, q)
+        c, d = conclusion(p, a, q), a["data"]
+        first = {int(i) for i in np.flatnonzero(d["#first"])}
+        assert not even or set(np.flatnonzero(d["#knee"])) == first, n                       # equal weights: "balanced" asks what the star asks
+        html = BARE(boss_page.page(p, a, q, c, boss_file.words("en"), "en").html())
+        out = BARE(_expand({"table": {"id": _register(df, "", "t", 0)["id"], "question": q, "title": "t", "sections": [], "summary": [], "ready": True, "labels": {}, "columns": ["#rank"], "axes": ["a"], "decision": {},
+                                      "include": {"plot": False, "map": False, "points": False, "contour": False, "table": False, "provenance": False}}}, ["top 4"])[0])
+        front = [x for x in out.split("The Pareto front")[1].splitlines() if x.startswith("| ★")]
+        nums = lambda i: f"miss {number(float(d['#goal'][i]))}, time {number(float(d['#obj1'][i]))}"                              # noqa: E731
+        r = transfer_spec(df, q, {"columns": ["_source"]})
+        tree = answer_tree(df, q, {"column": "_source", "values": {x: {"params": []} for x in sorted(set(df["_source"]))}})
+        stars = {tuple(e["params"].values()) for o in r["options"] for e in o.get("each") or [] if e["star"]}
+        assert "price" not in markdown(r, "en", figures=False).lower() or r["apart"], n
+        if role == "hold":
+            m = missed(p, q, d["#holds"] == 1, "_source")
+            side = {x["at"]["wind"]: x["best"]["set"] for x in m["each"] if x["best"]}
+            assert set(side.values()) == first and len(front) == len(side), (n, side, first)
+            assert {(e["at"]["wind"], e["best"]["set"]) for t in m["by_table"] for e in t["each"] if e["star"]} == set(side.items()), n
+            for x, t in zip(c["by_table"]["rows"], m["by_table"]):
+                for v, cell in zip(c["by_table"]["values"], x["cells"]):
+                    own = next((e["best"] for e in t["each"] if e["at"] == v), None)
+                    assert (cell["best"] or {}).get("set") == (own or {}).get("set") and cell["star"] == (cell["best"] is not None and cell["best"]["set"] == side.get(v["wind"])), (n, v)
+                    if cell["best"]:
+                        assert [y["column"] for y in cell["best"]["goals"]] == ["miss", "time"] and f"best {nums(cell['best']['set'])}" in html, (n, html)
+            assert stars == {tuple(p.df[["a", "b"]].iloc[p.first_row[i]]) for i in first}, n
+            seen.add("each wind")
+        else:
+            i = c["best"]["set"]
+            assert first == {i} and len(front) == 1 and f"time {number(float(d['#obj1'][i]))}" in html and f"time {number(float(d['#obj1'][i]))}" in out.split("How it was done")[0], (n, html, out)
+            assert r["bestOption"] == df["_source"].iloc[p.first_row[i]] and tree["bestLeaf"] == f"_source={r['bestOption']}", n
+            for x in tree["children"]:
+                assert x["price"] is None or x["isBest"], (n, x)
+                w = what_if(p, a, q, "_source", x["value"])
+                assert (w.get("cost_said") or {}).get("code") in (None, "prefer_goals", "prefer_apart") and (w["cost_said"] is None or w["price"] is None), (n, w)
+            seen.add("one best")
+        # one of them chosen: its own number of each goal, on the page and in the report, and which table it is of
+        k = sorted(np.flatnonzero(d["#holds"] == 1))[-1]
+        own = {"set": {x: d[x][k].item() if hasattr(d[x][k], "item") else d[x][k] for x in p.params}, "why": "calm"}
+        c2 = conclusion(p, a, {**q, "chosen": own})
+        page = BARE(boss_page.page(p, a, {**q, "chosen": own}, c2, boss_file.words("en"), "en").html())
+        assert f"time {number(float(d['#obj1'][k]))}" in page.split("Allowed")[0], page
+    assert seen == {"each wind", "one best"}, seen
+    # one goal, wind not used: what a table costs is told by both or by neither
+    q = {**q, "objectives": [], "roles": {**q["roles"], "wind": "ignore"}}
+    p = prepare(df, q)
+    a = answer(p, q)
+    for x in answer_tree(df, q, {"column": "_source", "values": {v: {"params": []} for v in sorted(set(df["_source"]))}})["children"]:
+        w = what_if(p, a, q, "_source", x["value"])
+        assert x["isBest"] or not x["best"] or (x["price"] is None) == (w["price"] is None) == bool(w["apart"]), (x["value"], x["price"], w)

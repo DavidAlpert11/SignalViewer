@@ -6,6 +6,7 @@
    folder. */
 import { emptyCommon, recipeFiles, registerCounts, registerInHand, registerSetupHistory, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
 import { isOwn, keptOf, onStudy, putKept, studyLabel, type KeptStudy } from "./keptStudies";
+import { registerStudyInHand } from "./api";
 import { studyApi } from "./studyApi";
 import { goalToStudy, studyToGoal } from "./studyRoles";
 import { ownNames, studyTableRoles } from "./tableRoles";
@@ -45,6 +46,7 @@ export const reqOf = (s = get()): StudyReq => (s.study ? { study: s.study, study
 
 /** Rule L: the choices of what is counted, as they are here - saved or not - go with every question asked of a table of the
  *  study, so a tick is in the numbers at once. */
+registerStudyInHand(() => { const s = get(); return s.open && !s.demo && s.path && s.study ? { path: s.path, study: s.study } : null; });
 registerCounts((t) => {
   const s = get();
   if (!s.open || s.demo || !s.path || !t.studyTable || !s.study?.history?.length) return null;

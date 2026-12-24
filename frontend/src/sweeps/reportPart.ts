@@ -7,7 +7,7 @@
    figures from the table's answer (backend/app/reportparts_sweep.py, with app/sweep_report.py) or from the study file
    (svcore/sweeps_common.py). With a study file open, the part is the study's; else the active table's. */
 import { onStudy } from "./keptStudies";
-import { appendToDoc, defaultDocText, docBody, docOf, docText, matchSweepName, metaOf, placePiece, registerSweepSource, withoutEmptySummary } from "../reportDoc";
+import { appendToDoc, defaultDocText, docBody, docOf, docText, matchSweepName, metaOf, placePiece, onlyMade, registerSweepSource, withoutEmptySummary } from "../reportDoc";
 import { translate, type TFn } from "../i18n";
 import { actions, pickPath, useApp } from "../store";
 import { sweepApi } from "./api";
@@ -162,7 +162,7 @@ function tablePart(study: Study, lang: Lang): Record<string, unknown> | null {
     id: study.tableId, question: wireQuestion(study), decision: decisionOf(study), mine: ownWords(study), /* (its one picture is the server's: boss_picture.py) */ title: namedOf(study), subtitle: [countedOf(study).join(" + "), leftOutTables(study) && t("rhTablesOut", { list: leftOutTables(study) })].filter(Boolean).join(" · "), sections, labels: { ...reportLabels(t, study), ...(filtered ? { "#plot": `${t("swCenterLines")} (${t("tpAsFiltered")})` } : {}) },
     ready: !study.studyTable,
     summary: [[t("swRuns"), a.counts.rows], [t("swSets"), a.counts.sets], ...(noScenario(study) ? [] : [[t("swCombos"), a.counts.combos]]),
-      [t("swRepHolding"), `${heldOf(study)} / ${a.counts.sets}`], ...(noScenario(study) ? [] : [[t("swMissing"), a.counts.sets - a.counts.complete]]), [t("swRepShownNow"), rows.length]],
+      ...(study.question.conditions.length ? [[t("swRepHolding"), `${heldOf(study)} / ${a.counts.sets}`]] : []), ...(noScenario(study) ? [] : [[t("swMissing"), a.counts.sets - a.counts.complete]]), [t("swRepShownNow"), rows.length]],
     // the table as on screen (S04): its columns, its sets in its order (only those that hold, sorted)
     columns: ["#rank", ...tableColumns(study), "#holds"], rows, axes: shownAxes(study), shown: filtered ? shown : null, top: 25,
     include: { plot: true, map: figs.maps.length > 0, points: figs.scatters.length > 0, contour: figs.contours.length > 0, table: true, provenance: true, iterations: true },
@@ -295,10 +295,13 @@ export async function putInReport(): Promise<void> {
   if (s?.answer) { keep(s, "en"); keep(s, "he"); }          // SF-1: this table's, whatever is worked on when the report is read
   const called = !studyShown() && s ? titled(namedOf(s)) : name;              // (the heading: what is counted, not "merged (3 tables)")
   const ref = pinned ? `[[sweep ${name}]]` : "[[sweep]]";
-  const has = pinned ? new RegExp(`\\[\\[\\s*sweep\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*(\\||\\]\\])`, "i").test(text) : false;
+  const others = onlyMade(app.ws.report?.doc) && (text.match(/\[\[\s*sweep\b/gi) ?? []).length > 1;          // (made before, of several)
+  const has = !others && pinned ? new RegExp(`\\[\\[\\s*sweep\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*(\\||\\]\\])`, "i").test(text) : false;
   if (!has && !/\[\[\s*sweep\s*(\||\]\])/i.test(text)) {
     // SM-E20: a report nobody wrote yet (no text, no title) is the study's report - titled by its name, not "Report", and opening with its decision (no *process in brief* above it)
-    const fresh = !!name && !app.ws.report?.doc?.text && !metaOf(app.ws, app.lang).title.trim();
+    // ... and one made for another study, where nobody wrote a word: a report is about its own study (it held all three that were open,
+    // under the first one's name). A report with the user's own words, or a plot, is added to
+    const fresh = !!name && (onlyMade(app.ws.report?.doc) || !app.ws.report?.doc?.text && !metaOf(app.ws, app.lang).title.trim());
     app.commit((ws) => {
       if (!fresh) {
         appendToDoc(ws, app.lang, `${called ? `## ${called}\n\n` : ""}${ref}`);

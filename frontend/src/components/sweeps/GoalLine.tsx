@@ -12,13 +12,16 @@ export default function GoalLine({ study, link = true }: { study: Study; link?: 
   const a = study.answer, q = study.question;
   if (!a) return null;
   const best = bestIndex(study), part = whereMeasured(study);
-  const g = setColumns(study).get("#goal");
+  const cols = setColumns(study), g = cols.get("#goal");
   return (
     <div className="sw-answer sw-goal-count sw-best-line" aria-live="polite" data-testid="sw-best-line">
       {q.conditions.length
         ? <span className="sw-answer-n">{heldOf(study).toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}{part && <>, {t("ecHoldWhere", { h: part.holds.join(" + ") })}</>}</span></span>
         : <span className="sw-no-goal hint" data-testid="sw-no-goal" data-n={a.counts.sets}>{t("swNoGoalYet", { n: a.counts.sets.toLocaleString() })}</span>}
-      {best >= 0 && g && q.goal && <span className="sw-best-val"> · {t("swBestIs", { c: q.goal.column })} <b>{labelOf(g, g.values[best])}</b></span>}
+      {best >= 0 && g && q.goal && <span className="sw-best-val"> · {q.objectives.length > 1
+        // several goals: the one ranked first by all of them, each with its number - "best energy" would be the first goal's, which is lower elsewhere
+        ? <>★ <b><bdi dir="ltr">{q.objectives.map((o, k) => { const c = k ? cols.get(`#obj${k}`) : g; return c ? `${o.column} ${labelOf(c, c.values[best])}` : ""; }).filter(Boolean).join(", ")}</bdi></b></>
+        : <>{t("swBestIs", { c: q.goal.column })} <b>{labelOf(g, g.values[best])}</b></>}</span>}
       {link && <>{" "}<button className="linklike" data-go="results" onClick={() => useSweeps.getState().setView({ step: "results" })}>{t("swToResults")}</button></>}
     </div>
   );

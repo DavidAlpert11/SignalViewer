@@ -464,7 +464,7 @@ export interface Changes { state: "breaks" | "unknown" | "none" | "fails" | null
 /** who (the chosen one, the best, the second) x the values of the assumption that hurts most */
 export interface ConclusionTable { kind: "assumption"; column: string; assumed: string | number | null; values: (string | number)[]; goal: string;
   rows: { who: "chosen" | "best" | "second" | "third"; n: number | "chosen"; star: boolean; values: Values; cells: AtValue[] }[] }
-interface Measured { n: number; holding: number | null; pct: number | null; best: { set: number; values: Values; goal: number } | null }
+interface Measured { n: number; holding: number | null; pct: number | null; best: { set: number; values: Values; goal: number; /** several goals */ goals?: { column: string; value: number | null }[] } | null; /** the best of that scenario, of whichever table */ star?: boolean }
 /** ready tables: each one x each scenario, counted where it was measured */
 export interface ByTable { kind: "tables"; columns: string[]; values: Record<string, string | number>[]; goal: string | null; rows: { table: string | null; n: number; holding: number | null; pct: number | null; cells: Measured[] }[] }
 export interface ConclusionPreferred { column: string; value: string | number; values: Values | null; set?: number; goal: number | null; holds: boolean | null; stands: Stands | null; beside?: Beside;
@@ -513,7 +513,7 @@ export interface Missed {
   sets: number; missed: number; whole: number; holding: number; scenarios: number;
   holds: string[]; params: string[]; goal: string | null;
   each: { at: Record<string, string | number | null>; runs: number; sets: number; holding: number; best: MissedBest | null }[];
-  by_table?: { table: string; sets: number; holding: number; best: MissedBest | null }[];
+  by_table?: { table: string; sets: number; holding: number; /** its best in each scenario by itself; star: the best there of all the tables */ each: { at: Record<string, string | number | null>; best: MissedBest | null; star: boolean }[] }[];
 }
 
 /** MC: how a set's samples in one scenario are judged (svcore/montecarlo.py STATISTICS). */

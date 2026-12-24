@@ -126,7 +126,7 @@ export const he: typeof en = {
   tpDtHow: "איך נבחר",
   tpDtSent: "נשלחו",
   tpDtBack: "חזרו",
-  tpDtFailed: "נכשלו",
+  tpDtFailed: "בלי תוצאה",
   tpDtBest: "הטוב",
   tpDtHold: "בתוך הגבול",
   tpDtChanged: "מה השתנה",

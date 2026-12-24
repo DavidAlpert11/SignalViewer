@@ -31,7 +31,7 @@ RESULT = ("bpChose", "bpNotYet", "bpNotYetWhy", "bpNotYetNone", "bpMineBest", "b
 # the page for the boss, whole (svcore/sweep/boss_page.py): wherever in the page's strings each one is
 BOSS = ("bpBy", "bpAllowed", "bpNoSteps", "bpNothingChanges", "bpTrust", "bpKnown", "bpMind", "bpChange", "bpNext", "bpNextChoose", "bpNextRecorded", "bpNextRecord", "bpNextCloser",
         "bpBack", "bpBackSome", "bpWorstOf", "bpOver", "bpWith", "rvEach", "rvLimitLine", "rvLost", "rvAxisJudged", "rvAtMost", "rvAtLeast", "rvAllTried", "rvTried", "rvTriedN",
-        "rvTriedMore", "rvTitleAssume", "rvAssumedAt", "rvWho_chosen", "rvWho_best", "rvWho_second", "rvWho_third", "rvWho_solid", "rvWhoSoFar", "swLeftOut", "swLeftOutAt", "bpLeftOutAt", "tpBossMine", "rvByTable", "rvByTableAll", "rvByTableOf", "rvByTableBest", "rhWordOver",
+        "rvTriedMore", "rvTitleAssume", "rvAssumedAt", "rvWho_chosen", "rvWho_best", "rvWho_second", "rvWho_third", "rvWho_solid", "rvWhoSoFar", "swLeftOut", "swLeftOutAt", "bpLeftOutAt", "tpBossMine", "rvByTable", "rvByTableTogether", "rvByTableAll", "rvByTableOf", "rvByTableBest", "rhWordOver",
         "rhWordOver1", "tpDtRound", "tpBossRan", "swScoreOne", "tpDtTable", "tpDtHold", "tpBossIn", "tpBossAssumed", "tpBossLimits", "tpBossTen", "tpBossAskHold", "tpBossAskBest", "tpBossAsk", "tpBossAskMax",
         "tpOn", "tpOnRound", "tpOnRounds", "tpOnMany", "tpAnd", "tpBack", "tpWritten", "tpReadAll", "tpRead", "tpOut", "tpOuts", "tpTablesOut", "tpInCalc", "tpFixed",
         *(f"tp{w}{n}" for w in ("Failed", "NotRun", "Unmatched", "Waiting") for n in ("", "1")), *(f"tpCut_{c}" for c in ("older", "double", "again", "excluded", "where", "values", "only", "other")))

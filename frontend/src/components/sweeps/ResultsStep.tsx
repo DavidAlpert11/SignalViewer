@@ -179,7 +179,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
                 : panel === "recordings" ? <RecordingsList study={study} /> : panel === "record" ? <RecordSetup study={study} />
                 : panel === "why" ? <WhyPanel study={study} /> : panel === "goals" ? <GoalsPanel study={study} /> : panel === "choices" ? <ChoicesPanel study={study} />
                 : panel === "split" ? <SplitPanel study={study} /> : panel === "journal" ? <JournalPanel study={study} />
-                : state === "by_scenario" ? <ScenarioPicture study={study} onPick={open} chosen={chosen?.now?.set} title={c?.head ? c.head.picture_title : undefined} table={c && tablesTable(t, c, c.by_table?.values.map((v) => partOf(study)?.each.find((x) => JSON.stringify(Object.values(x.at)) === JSON.stringify(Object.values(v)))?.best?.goal))} />
+                : state === "by_scenario" ? <ScenarioPicture study={study} onPick={open} chosen={chosen?.now?.set} title={c?.head ? c.head.picture_title : undefined} table={c && tablesTable(t, c)} />
                 : <section className="fr-card fr-fig" data-testid="sw-picture" data-line={line}>
                   {shown ? <><div className="fr-figbar"><h2>{shown.title}</h2>{inputs.length > 1 && <label title={t("rvAlongTip")}>{t("rvAlongWhich")}<select data-act="along" value={shown.along} onChange={(e) => setScreen(study.tableId, { along: e.target.value })}>{inputs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>}</div>{shown.note && <p className="fr-small">{shown.note}</p>}
                     <OnePicture picture={shown.picture} label={shown.title} onPick={open} tip={(i) => tipOf(study, c!, t, i)} />{small && <SmallTable table={small} title={false} />}</>

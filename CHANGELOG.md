@@ -38,6 +38,12 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - ***What if…?* tells no price between two winds** when wind is not used: it says where each was measured. A table can be asked as an input is: the best of that one.
 - **Choices are set beside each other only where they were measured alike.** *Decide* by a table or by any input, the design choices, the trade-off and the report give the best at each wind when no combination ran at all of them,
   never one best of a calm wind over a strong one; the front of two goals is drawn for each wind. With several goals, all of them rank the choices by all the goals together, as the headline does.
+- **Ranked by several goals, every place shows each goal's number** and stars the same combination: each table at each wind, *Details*, the design choices, *Decide*, the trade-off, the page for the boss, the report and *What if…?*. *Balanced* (◆) is
+  marked only where the weights favour one goal, by its name. What a choice costs is not told between two winds nobody took into account, on any screen.
+- **A combination with a run that did not come back is not known** - not one that breaks a limit: in *Broken conditions*, the map (a "?"), *Decide*, the design choices and the report.
+- **Results plans the next round from the study as you have it,** saved or not: the runs it names are those Run sends. With design choices, how many were tried is said of all there are to run.
+- **A combination of a design choice can be chosen, and asked about at another wind,** with an input that choice has not.
+- **The full report is about its own study,** also when another was reported before and nobody wrote in it.
 - **With no limit set, nothing "meets the limits".** *Decide*, the design choices and the report leave those counts out. A column with too many values to compare is said in your language, with what to do.
 - **Titles say what the picture shows:** "fuel by Kp", not "when only Kp changes", and a table is called *table* and by its name on every screen. Several tables together are named by their names. The journal names roles in your language, and a list ranked by several goals shows the score it is ranked by.
 - **A report whose conclusion you wrote no longer ends by asking for one.** Run says a round is written and not sent, instead of *nothing is left to run*.

@@ -454,6 +454,12 @@ def _at_of(left: List[Dict[str, Any]]) -> str:
     return "; ".join(f"{x['column']} {', '.join(exact(v) for v in x['at'])}" for x in left if x["at"])
 
 
+def _nums(goals: Dict[str, Any]) -> str:
+    """Several goals: "energy 1.64, settling_time 0.314" - what one of them alone costs is not what it costs."""
+    from svcore.sweep.boss_page import number
+    return ", ".join(f"{c} {number(v)}" for c, v in goals.items() if v is not None)
+
+
 def _preferred(r: _Read, best: int, c: str, v: Any, pic: Optional[int] = None) -> Dict[str, Any]:
     """The best solid set that has this value, and what it costs beside the best."""
     base: Dict[str, Any] = {"column": c, "value": _py(v), "values": None, "goal": None, "holds": None, "stands": None, "price": None, "pct": None, "line": None, "cost_said": None, "place": None, "apart": None}
@@ -473,6 +479,8 @@ def _preferred(r: _Read, best: int, c: str, v: Any, pic: Optional[int] = None) -
     if r.limits and r.by is not None and r.by.stepped:
         solid = fit[(r.by.all[fit] > 0) & (r.by.hold[fit] == r.by.all[fit])]
     judged = r.limits and r.by is not None and r.by.stepped
+    # the best of a table, or of a design choice, is the one *Design choices* and the report name: the first of its ranking, solid or not
+    judged = judged and c != r.source and c != (r.q.get("options") or {}).get("column")
     if have[best]:
         i, code = best, "prefer_is"
     elif not judged:
@@ -486,10 +494,10 @@ def _preferred(r: _Read, best: int, c: str, v: Any, pic: Optional[int] = None) -
     here, there = (left_at(r.p, unused_in(r.p), k) for k in (i, best))
     apart = None if [x["at"] for x in here] == [x["at"] for x in there] else {"at": _at_of(here), "best": _at_of(there)}
     return {**base, "values": r.set(i), "set": i, "apart": apart, "place": _place(r, i, 0), "goal": _py(r.y[i]), "goals": r.goals(i), "holds": bool(r.holds[i]) if r.limits else None, "stands": s["stands"],
-            "beside": s["beside"], "stands_said": s["said"], "price": price, "pct": 100 * price / b if b > 1e-12 else None,
+            "beside": s["beside"], "stands_said": s["said"], "price": None if apart or r.others else price, "pct": 100 * price / b if b > 1e-12 and not apart and not r.others else None,
             "line": r.line(i, pic) if pic is not None else None,
             "said": said(code, column=name, value=v_, set=_set(r.set(i, c)), goal=r.goal, then=_py(r.y[i])),
-            "cost_said": None if i == best else said("prefer_apart", at=apart["at"], was=apart["best"]) if apart else said("prefer_cost", price=price, goal=r.goal) if price > 1e-12 else said("prefer_free", goal=r.goal)}
+            "cost_said": None if i == best else said("prefer_apart", at=apart["at"], was=apart["best"]) if apart else said("prefer_goals", now=_nums(r.goals(i)), was=_nums(r.goals(best))) if r.others else said("prefer_cost", price=price, goal=r.goal) if price > 1e-12 else said("prefer_free", goal=r.goal)}
 
 
 def _narrow(r: _Read, i: int, j: int) -> Tuple[float, float]:
@@ -751,7 +759,7 @@ def _table(r: _Read, shown: List[Dict[str, Any]], a: Dict[str, Any]) -> Dict[str
 def _by_table(r: _Read) -> Optional[Dict[str, Any]]:
     """Ready tables: each one x each scenario - how many were measured there, how many of them hold, the best that does. One
     table: only when no one set ran in every scenario (then this is the answer). None: a study's rounds, one scenario, too many."""
-    from svcore.sweep.missed import Together, rows_ok, several_goals
+    from svcore.sweep.missed import first_in, rows_ok, together
     p = r.p
     src = source_of(p.asked[0] if p.asked else p.df)
     if not is_ready(p) or not p.holds or not 1 < p.n_combos <= COLUMNS or (src is None and bool((p.covered == p.n_combos).all())):
@@ -764,22 +772,15 @@ def _by_table(r: _Read) -> Optional[Dict[str, Any]]:
     first = pd.Series(np.arange(len(df))).groupby(p.combo_id).first()
     order = sorted(first.index, key=lambda k: tuple((isinstance(v, str), v) for v in (_py(df[h].iloc[int(first[k])]) for h in p.holds)))
     names = df[src].astype(str).to_numpy() if src else np.full(len(df), "")
-    tog = Together(p.asked[0] if p.asked else df, {**(p.asked[1] if p.asked else {}), **r.q}) if several_goals(r.q) else None
+    tog = together(p, r.q)
+    key = np.where((True if ok is None else ok) & np.isfinite(y), y, np.inf)
 
     def cell(rows: np.ndarray, name: str) -> Dict[str, Any]:
-        t = pd.DataFrame({"s": p.set_id[rows], "ok": True if ok is None else ok[rows], "y": y[rows]})
-        g = t.groupby("s")
-        good, worst = g["ok"].all(), g["y"].max()
+        good = pd.Series(np.ones(len(rows), bool) if ok is None else ok[rows]).groupby(p.set_id[rows]).all()
         n, hold = int(len(good)), int(good.sum())
-        fit = worst[good & np.isfinite(worst)]
-        best = int(fit.idxmin()) if len(fit) else None
-        if best is not None and tog:                         # (the table's first in that scenario's ranking of them all: the one the star is of)
-            own = next(iter(tog.ranked([(src, name)] if src else [], {h: _py(df[h].iloc[int(rows[0])]) for h in p.holds})), None)
-            i = find_set(p, r.a, own["params"]) if own else None
-            return {"n": n, "holding": None if ok is None else hold, "pct": None if ok is None or not n else 100.0 * hold / n,
-                    "best": None if own is None or i is None else {"set": i, "values": r.set(i), "goal": own["goal"]}}
+        best = first_in(p, key, y * r.sign, rows, tog, [(src, name)] if src else [])
         return {"n": n, "holding": None if ok is None else hold, "pct": None if ok is None or not n else 100.0 * hold / n,
-                "best": None if best is None else {"set": best, "values": r.set(best), "goal": float(fit.min() * r.sign)}}
+                "best": best and {"set": best["set"], "values": r.set(best["set"]), "goal": best["goal"], **({"goals": best["goals"]} if tog else {})}}
     rows = []
     for name in dict.fromkeys(names):
         mine = names == name
@@ -787,6 +788,10 @@ def _by_table(r: _Read) -> Optional[Dict[str, Any]]:
         n, hold = len(here), int(r.holds[here].sum()) if r.limits else None        # (the answer's own count)
         rows.append({"table": str(name) if src else None, "n": n, "holding": hold, "pct": None if hold is None else 100.0 * hold / n,
                      "cells": [cell(np.flatnonzero(mine & (p.combo_id == k)), str(name) if src else "") for k in order]})
+    for k, c in enumerate(order):                         # ★: the best of that scenario, of whichever table - the one the side card names
+        top = first_in(p, key, y * r.sign, np.flatnonzero(p.combo_id == c), tog)
+        for x in rows:
+            x["cells"][k]["star"] = top is not None and x["cells"][k]["best"] is not None and x["cells"][k]["best"]["set"] == top["set"]
     return {"kind": "tables", "columns": list(p.holds), "values": [{h: _py(df[h].iloc[int(first[k])]) for h in p.holds} for k in order], "goal": r.goal or None, "rows": rows}
 
 
@@ -885,7 +890,7 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
                            # of the values typed; `more`: those tried beside them, told apart
                            "tried": {"n": sp.inside if sp else n, "of": sp.sets if sp else None, "more": max(0, n - sp.inside) if sp else 0}}
     fair = _unequal(r)
-    out["tried"]["said"] = next((x for x in out["facts"] if x["code"].startswith(("tried", "combinations"))), None)       # (J26: both counts, named)
+    out["tried"]["said"] = next((x for x in out["facts"] if x["code"].startswith(("tried", "combinations"))), said("tried", n=out["tried"]["n"], of=out["tried"]["of"]) if out["tried"]["of"] else None)       # (J26: both counts, named)
     out["facts"] = [*out["facts"], *([fair] if fair else [])]
     out["state"] = "missing" if no_star(a.get("warnings")) else "no_goal" if not r.goal else \
         "by_scenario" if best is None and (p.covered < p.n_combos).any() and (r.holds.any() or not r.limits) else "none_holds" if best is None else "luck" if any(s["code"] == "chance" for s in out["said"]) else "ok"
