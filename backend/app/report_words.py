@@ -1092,7 +1092,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "bpMind": "כדאי לדעת",
         "bpChange": "מה ישנה את ההחלטה",
         "bpNext": "מה הלאה",
-        "bpNextChoose": "לבחור צירוף, עם הסיבה.", "bpNextGoal": "לקבוע את המטרה: מה הכי טוב.",
+        "bpNextChoose": "לבחור צירוף, עם הסיבה.", "bpNextGoal": "להגדיר מטרה: מה הכי טוב.",
         "bpMineBest": "הטוב ביותר ממה שהורץ: {set}.",
         "bpNextRecorded": "יש הקלטה שלו שאפשר לראות.",
         "bpNextRecord": "ריצה אחת עם הקלטה, כדי להראות מה קורה בה.",

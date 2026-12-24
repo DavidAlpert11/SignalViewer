@@ -48,7 +48,7 @@ export interface ReadRounds { typed: string; rounds: number[] | null; text: stri
   ask: (Said & { choices: { code: "all_but" | "last"; text: string; count: number; runs: number | null }[] }) | null; error: (Said & { fix?: string | null }) | null }
 
 /** what the plot shows (L4): what is counted, everything, one round or one table */
-export type Show = "all" | "counted" | { round: number } | { table: string };
+export type Show = "all" | { round: number } | { table: string };
 export interface ShownRuns { columns: WireCol[]; sampled: boolean; total: number; n: number; cap?: number; kept?: number; density?: Density }
 
 
@@ -87,7 +87,7 @@ export const stripApi = {
     call<{ not_counted: number[]; tables_not_counted: string[] }>("/api/sweeps/study/count", { study, ...what }),
   readRounds: (text: string, rounds: { round: number; runs: number }[]) => call<ReadRounds>("/api/sweeps/read-rounds", { text, rounds }),
   /** the plot's *Show*: evaluate's drawing of what is not counted too; `#counted` per run, `#set` -1: not in the answer */
-  shown: (id: string, question: WireQuestion, show: Show, draw: Record<string, unknown>) =>
+  shown: (id: string, question: WireQuestion, show: Show | "counted", draw: Record<string, unknown>) =>
     call<{ runs: ShownRuns; rows: number; counted: number }>("/api/sweep/shown", { id, question, show, ...draw }),
   best: (ask: BestAsk) => call<BestTable>("/api/sweep/best", ask),
   bestExport: (ask: BestAsk, path: string) => call<{ path: string; rows: number; problem: string }>("/api/sweep/best/export", { ...ask, path }),

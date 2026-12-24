@@ -342,6 +342,14 @@ def _tables(t: Words, c: Dict[str, Any]) -> Optional[Small]:
                      t("rvByTableBest", v=number(q["best"]["goal"])) if q["best"] else "", None) for q in r["cells"]]) for r in x["rows"]])
 
 
+def out_said(t: Words, on: Dict[str, Any]) -> List[str]:
+    """The rounds and the tables that are not counted: "Round 2 is not counted." """
+    from svcore.rounds_reader import said as rounds
+    no, off = on["not_counted"], on.get("tables_not_counted")
+    return [*([t("tpOut" if len(no) == 1 else "tpOuts", list=", ".join(ltr(x) for x in rounds(no).split(", ")))] if no else []),
+            *([t("tpTablesOut", list=", ".join(iso(stem(x["name"])) for x in off))] if off else [])]
+
+
 def computed_said(t: Words, on: Dict[str, Any], many: bool) -> str:
     """How the calculation came to its rows, whole: the sentence of the strip (counted.computed_on)."""
     from svcore.rounds_reader import said as rounds
@@ -356,10 +364,7 @@ def computed_said(t: Words, on: Dict[str, Any], many: bool) -> str:
             out.append(", ".join([t("tpBack", back=t.n(on["back"]), sent=t.n(on["sent"])), *lost]) + ".")
     else:
         out.append(t("tpRead" if on.get("no_result") else "tpReadAll", n=t.n(on.get("rows") or 0), e=t.n(on.get("no_result") or 0)))
-    if no:
-        out.append(t("tpOut" if len(no) == 1 else "tpOuts", list=listed(no)))
-    if on.get("tables_not_counted"):
-        out.append(t("tpTablesOut", list=", ".join(iso(stem(x["name"])) for x in on["tables_not_counted"])))
+    out += out_said(t, on)
     if on.get("cut"):
         out.append(t("tpInCalc", n=t.n(on["runs"])) + " " + "; ".join(t(f"tpCut_{x['code']}", n=t.n(x["n"]), expr=ltr(x.get("expr") or ""), names=iso(", ".join(x.get("columns") or x.get("left") or {}))) for x in on["cut"]) + ".")
     if on.get("fixed"):
@@ -459,6 +464,7 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
         fails = t.said(d["said"]) if d and now and d["said"]["code"] == "chosen_fails" else ""
         number_ = (number(value), what, " ".join(x for x in (allowed, fails) if x), its["holds"] if its else None)
     lim = [] if number_ or not conds else [(t("bpAllowed", list=", ".join(_limit(t, x, goal) for x in conds)), False)]       # (no one number to tell them beside)
+    lim += [(x, True) for x in out_said(t, on)]                          # "all 60 came back" is of those counted: what is left out may be better
     lim += [(t.parts([x]), True) for x in (head or {}).get("notes") or []]
     if d and now is None and heads:                                      # J13: it is not among those counted now - said first, with what it was
         lim.insert(0, (heads[0], True))

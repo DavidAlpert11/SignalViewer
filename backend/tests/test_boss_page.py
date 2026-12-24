@@ -261,6 +261,23 @@ def test_my_own_words_with_nothing_chosen_are_the_conclusion(wind, lang):
     assert W["bpNotYet"] not in said and W["bpNotYetWhy"].split(".")[0] not in said and said.index(mine) < said.index("fuel"), said[:500]
 
 
+def test_what_is_not_counted_is_said(tmp_path):
+    """A round unticked: "all 60 runs came back", and not a word of the round left out, whose results were better."""
+    from app.report_words import WORDS
+    rows = [[k, f"r{k}{i}", i, 10.0 * k + i] for k in (1, 2) for i in range(3)]
+    d = pd.DataFrame(rows, columns=["round", "run_id", "gain", "miss"])
+    d.to_csv(tmp_path / "t.csv", index=False)
+    body = {"id": web.post("/api/sweep/open", json={"path": str(tmp_path / "t.csv")}).json()["id"],
+            "question": {"roles": {"gain": "param", "miss": "output", "round": "id", "run_id": "id"}, "goal": {"column": "miss", "direction": "min"}, "conditions": [], "study": {"not_counted": [1]}}}
+    for lang in ("en", "he"):
+        said = re.sub("[\u2066-\u2069]", "", web.post("/api/sweep/boss", json={**body, "lang": lang}).json()["html"])
+        assert WORDS[lang]["tpOut"].format(list=1) in said
+    d, q = by_wind()
+    p = prepare(d, q := {**q, "sources_not_counted": ["design_A.csv"]})
+    a = answer(p, q)
+    assert "Not counted: design_A." in re.sub("[\u2066-\u2069]", "", boss_page.page(p, a, q, conclusion(p, a, q), WORDS["en"], title="t").html())
+
+
 def test_the_next_step_is_the_one_results_offers():
     """Results says "Set the goal", and the page said "Choose one, with the reason"; none within the limits: there is none to choose."""
     d, q = by_wind()
