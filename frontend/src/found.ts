@@ -38,7 +38,7 @@ const data = (run: Pick<RunInfo, "signals">) => run.signals.filter((s) => !s.lab
 
 /** A prefix without its class words: the platform it belongs to ("uav1.truth" -> "uav1", "6dof" -> ""). */
 export function platformOf(prefix: string): string {
-  return prefix.split(/[./_]/).filter((s) => s && !["truth", "navigation"].includes(classOfSegment(s) ?? "")).join(".").toLowerCase();
+  return prefix.replace(/six_dof/i, "sixdof").replace(/ground_truth/i, "groundtruth").split(/[./_]/).filter((s) => s && !["truth", "navigation"].includes(classOfSegment(s) ?? "")).join(".").toLowerCase();
 }
 /** Each navigation solution with the truth of its platform: the same prefix once the class words are taken out
  *  (`uav1.truth` / `uav1.nav`), or - one truth in the file - that truth for every navigation solution. */
