@@ -26,8 +26,8 @@ export const en = {
   // the picture
   rvBackToPicture: "Back to the picture", rvAxisJudged: "{c}, {judge}", rvLimitLine: "limit", rvLost: "did not come back", rvAlong: "{c} (along a line only {c} changes)", rvStSolid: "solid: {hold} of {all} beside it meet the limits", rvStSingle: "on a single value: 0 of {all} meet the limits", rvStEdge: "sensitive: {hold} of {run} beside it meet the limits", rvStUnknown: "{run} of {all} beside it were run, {hold} meet the limits",
   rvEach: "Each dot is a combination.", rvDense: "Darker: more combinations. A lone one is a dot.",
-  rvTitlePlain: "{goal} by {c}", rvTitleTwoNote: "The line joins those that nothing beats.", 
-  rvTitleAssume: "{goal} when {c} turns out otherwise", rvTitlePrefer: "{goal} when only {c} changes", 
+  rvScoreTip: "1: the best on every goal; the list is in this order", rvTitlePlain: "{goal} by {c}", rvTitleTwoNote: "The line joins those that nothing beats.", 
+  rvTitleAssume: "{goal} when {c} turns out otherwise", 
   rvChosenFor: "{c} (judged with {v})",
   // the list of places
   rvPlaceSolid1: "1 solid place", rvPlaceSolid: "{n} solid places", rvPlaceSingle1: "1 on a single value", rvPlaceSingle: "{n} on a single value", rvPlaceEdge1: "1 sensitive", rvPlaceEdge: "{n} sensitive",

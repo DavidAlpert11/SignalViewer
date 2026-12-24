@@ -54,13 +54,14 @@ def pareto_levels(m: np.ndarray, max_level: int = 10) -> np.ndarray:
     return level
 
 
-def objectives(p: Prepared, objs: List[Dict], holds: np.ndarray, only_holding: bool = True):
+def objectives(p: Prepared, objs: List[Dict], holds: np.ndarray, only_holding: bool = True, group: Optional[np.ndarray] = None):
     """objs: [{column, direction, weight}]. Worst case of each per set. Returns (pareto 0/1, score
     0..1, Pareto level 1.., distance to the ideal 0..1 - NaN outside the pool). A set is on the front
     when no other set is at least as good on every objective and better on one. The score is the
     weighted mean of each objective scaled 0 (worst set) .. 1; the distance is from the point best on
     every objective, in the same scaled units (weighted), 0 = ideal; and the balanced choice (1 on
-    the front's set closest to the ideal, every objective counted the same)."""
+    the front's set closest to the ideal, every objective counted the same). group (evaluate.weighed): only those of one group are set
+    beside one another - each has its own front, its own balanced one and its own scale; -1: weighed with none."""
     n = p.n_sets
     if not objs:
         return None, None, None, None, None
@@ -76,7 +77,14 @@ def objectives(p: Prepared, objs: List[Dict], holds: np.ndarray, only_holding: b
     score = np.full(n, np.nan)
     dist = np.full(n, np.nan)
     knee = np.zeros(n)
-    if len(pool):
+    every = pool
+    for k in np.unique(group[every]) if group is not None else [0]:
+        pool = every if group is None else every[group[every] == k]
+        if k < 0:                                          # (it may still be ranked, after the others: its score on their scale)
+            score[pool] = _on_scale(m, pool, every[group[every] >= 0] if group is not None else pool, objs)
+            continue
+        if not len(pool):
+            continue
         sub = m[pool]
         lv = pareto_levels(sub)
         level[pool] = lv
@@ -97,12 +105,29 @@ def objectives(p: Prepared, objs: List[Dict], holds: np.ndarray, only_holding: b
     return front, score, level, dist, knee
 
 
+def _on_scale(m: np.ndarray, pool: np.ndarray, of: np.ndarray, objs: List[Dict]) -> np.ndarray:
+    ref = m[of] if len(of) else m[pool]
+    if not len(pool):
+        return np.zeros(0)
+    lo, hi = ref.min(axis=0), ref.max(axis=0)
+    w = np.array([float(o.get("weight", 1) or 0) for o in objs])
+    w = w / w.sum() if w.sum() > 0 else np.full(len(objs), 1 / len(objs))
+    return ((m[pool] - lo) / np.where(hi > lo, hi - lo, 1.0)) @ w
+
+
 def best_set(rank: np.ndarray, holds: np.ndarray) -> Optional[int]:
     """The set ranked first, else the first that holds, else none."""
     if np.isfinite(rank).any():
         return int(np.nanargmin(rank))
     h = np.where(holds == 1)[0]
     return int(h[0]) if len(h) else None
+
+
+def star_set(a: Dict) -> Optional[int]:
+    """The best set of an answer as the headline has it: of tables where each set was measured in some scenarios only,
+    the first of the ranking is not it (a calm scenario ranks first) - then None."""
+    d, n = a["data"], a.get("counts") or {}
+    return n.get("star") if n.get("where") and "#goal" in d else best_set(d["#rank"], d["#holds"])
 
 
 def slice_mask(p: Prepared, base: int, free: List[str]) -> np.ndarray:
@@ -147,7 +172,7 @@ def map_for(p: Prepared, a: Dict, q: Dict, x: str, y: str, rest: str = "all") ->
     mini = (q.get("goal") or {}).get("direction") == "min" and "#goal" in d
     only, fixed = None, None
     if rest == "best":
-        b = best_set(d["#rank"], d["#holds"])
+        b = star_set(a)
         if b is not None:
             from svcore.sweep.evaluate import _py
             only = slice_mask(p, b, [x, y])
@@ -159,7 +184,7 @@ def map_for(p: Prepared, a: Dict, q: Dict, x: str, y: str, rest: str = "all") ->
         m["best"] = [[None if b is None else -b for b in r] for r in m["best"]]
     # where the best set is (rank 1), for its star on the map
     at = None
-    b = best_set(d["#rank"], d["#holds"]) if "#goal" in d or np.isfinite(d["#rank"]).any() else None
+    b = star_set(a) if "#goal" in d or np.isfinite(d["#rank"]).any() else None
     if b is not None:
         from svcore.sweep.evaluate import _py
         bx, by = _py(d[x][b]), _py(d[y][b])

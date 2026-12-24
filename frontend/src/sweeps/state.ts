@@ -270,8 +270,9 @@ export const useSweeps = create<SweepsState>((set, get) => {
     },
     mergeTables: async (ids, spec) => {
       const s = get().studies[get().active];
-      const n = s.tables.filter((x) => x.merged).length;
-      const name = `merged (${ids.length} tables)${n ? ` ${n + 1}` : ""}`;
+      // by its tables' names, in any language: "design_A + design_B + design_C"; the same ones put together again: (2)
+      const of = ids.map((id) => s.tables.find((x) => x.id === id)?.name.replace(/\.[a-z0-9]{2,8}$/i, "") ?? ""), short = of.length <= 3 ? of.join(" + ") : `${of[0]} + ${of.length - 1}`;
+      const same = s.tables.filter((x) => x.name === short || x.name.startsWith(`${short} (`)).length, name = same ? `${short} (${same + 1})` : short;
       const r = await sweepApi.combine(ids, spec, name);
       if (get().studies[get().active]?.tableId !== s.tableId) return;
       workOn({ id: r.id, name: r.name, recipe: r.recipe ?? {}, opened: r, merged: true },
@@ -679,7 +680,8 @@ export const useSweeps = create<SweepsState>((set, get) => {
         // the iteration (the tables merged so far) with this answer: how many hold, the best goal
         const rank = answer.sets.find((c) => c.name === "#rank")?.values, goalCol = answer.sets.find((c) => c.name === "#goal")?.values;
         let best: number | null = null;
-        if (rank && goalCol) { let r0 = Infinity; for (let i = 0; i < rank.length; i++) if (rank[i] < r0) { r0 = rank[i]; best = goalCol[i]; } }
+        if (goalCol && answer.counts.where) { const star = answer.counts.star; best = star === null || star === undefined ? null : goalCol[star]; }          // (as the headline)
+        else if (rank && goalCol) { let r0 = Infinity; for (let i = 0; i < rank.length; i++) if (rank[i] < r0) { r0 = rank[i]; best = goalCol[i]; } }
         onItsTable((x) => ({ ...x, answer, evaluating: false, evalError: "",
           // one value of a split condition is not an iteration of the study
           iterations: x.view.splitValue !== undefined && x.view.splitValue !== null ? x.iterations : withIteration(x.iterations, x, heldOf({ ...x, answer }), answer.counts.sets, best),

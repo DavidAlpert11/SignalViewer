@@ -368,6 +368,7 @@ export interface Col {
   kind: "num" | "cat";
   values: Float32Array;
   labels?: string[];
+  /** "#apart": what each group was measured at (no combination in every scenario: a front for each group, none over them) */ at?: Record<string, (string | number)[]>[];
   /** "#at:wind": the scenario column whose value it says */
   column?: string;
   group: "param" | "hold" | "scenario" | "output" | "derived" | "condition" | "goal" | "result" | "run";

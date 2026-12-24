@@ -400,8 +400,8 @@
   // R48-B1: the study as asked (one case) - the best set by name, its goal, its margin to each limit; the runners-up and
   // what each gives up (a click shows it below)
   // measured in some scenarios only: the best in each, and none over all of them
-  const eachHTML = () => { const sc = Object.keys((HD.each[0] || {}).values || {}).join(" + "); return `<div class="prop runbox"><div class="kicker">${esc(t("eachBest", { h: sc }))}</div><table class="runners"><tr><th class="l">${esc(sc)}</th><th class="l">${esc(t("set"))}</th><th>${esc(S.goal.column)}</th><th class="l">${esc(t("eachMeet"))}</th></tr>`
-      + HD.each.map(x => `<tr><td class="l">${esc(x.at)}</td><td class="l">${esc(iso(x.set) || "–")}</td><td>${x.goal == null ? "–" : `★ ${fmt(x.goal)}`}</td><td class="l">${ltr(`${x.holding} / ${x.sets}`)}</td></tr>`).join("") + `</table></div>`; };
+  const eachHTML = () => { const sc = Object.keys((HD.each[0] || {}).values || {}).join(" + "); return `<div class="prop runbox"><div class="kicker">${esc(t("eachBest", { h: sc }))}</div><table class="runners"><tr><th class="l">${esc(sc)}</th><th class="l">${esc(t("set"))}</th><th>${esc(S.goal.column)}</th>${ops.length ? `<th class="l">${esc(t("eachMeet"))}</th>` : ""}</tr>`
+      + HD.each.map(x => `<tr><td class="l">${esc(x.at)}</td><td class="l">${esc(iso(x.set) || "–")}</td><td>${x.goal == null ? "–" : `★ ${fmt(x.goal)}`}</td>${ops.length ? `<td class="l">${ltr(`${x.holding} / ${x.sets}`)}</td>` : ""}</tr>`).join("") + `</table></div>`; };
   function wholeHTML(A) {
     if (HD && HD.each) return headHTML() + eachHTML();
     const w = A.W[0], first = w == null ? -1 : A.best[w], b = CH != null && w != null && A.cell(CH, w) ? CH : first;

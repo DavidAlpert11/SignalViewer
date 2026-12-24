@@ -36,6 +36,11 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Your own conclusion heads the page for the boss and the report** also when no combination was chosen: nothing beside it says that there is none. The limits are always on the page, and which rounds or tables are not counted.
 - **The decision across a column says *not known* where combinations were not run in every case,** and offers no compromise over what nobody measured. A number (2, 3) is the same combination as in Results, values have the same digits, and *Compromise* is one choice on the whole page.
 - ***What if…?* tells no price between two winds** when wind is not used: it says where each was measured. A table can be asked as an input is: the best of that one.
+- **Choices are set beside each other only where they were measured alike.** *Decide* by a table or by any input, the design choices, the trade-off and the report give the best at each wind when no combination ran at all of them,
+  never one best of a calm wind over a strong one; the front of two goals is drawn for each wind. With several goals, all of them rank the choices by all the goals together, as the headline does.
+- **With no limit set, nothing "meets the limits".** *Decide*, the design choices and the report leave those counts out. A column with too many values to compare is said in your language, with what to do.
+- **Titles say what the picture shows:** "fuel by Kp", not "when only Kp changes", and a table is called *table* and by its name on every screen. Several tables together are named by their names. The journal names roles in your language, and a list ranked by several goals shows the score it is ranked by.
+- **A report whose conclusion you wrote no longer ends by asking for one.** Run says a round is written and not sent, instead of *nothing is left to run*.
 - **A round that was only written (`study-next`) is called that,** not *still running*, and the best keeps its star.
 - **Design choices count what meets the limits as Results do,** name only the inputs a choice has, and the picture goes along one of them.
 - **Leaving a value out stays when you go to another study and back.** Two limits on one output are said once, the tighter; the report says which column is an assumption.

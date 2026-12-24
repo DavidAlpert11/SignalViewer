@@ -107,7 +107,6 @@ export function colLabel(t: TFn, s: Study, name: string): string {
   if (name === "#covered") return t("swCoveredCol");
   if (name === "#judged") return t("swJudgedCol");
   if (name === "#complete") return t("swCompleteCol");
-  if (name === "#judged") return t("swJudgedCol");
   if (name === "#set") return t("swSetCol");
   if (name === "#pareto") return t("swParetoCol");
   if (name === "#front") return t("swFrontCol");
@@ -150,7 +149,7 @@ export function axisChoices(s: Study): string[] {
   const { cols } = modeColumns(s);
   const out: string[] = [];
   for (const c of cols.values()) {
-    if (c.name === "#set" || c.name === "#row" || c.name === "#group") continue;
+    if (c.name === "#set" || c.name === "#row" || c.name === "#group" || c.name === "#apart") continue;
     const meta = s.answer?.sets.find((x) => x.name === c.name);
     if (s.view.hideConstant && meta?.constant) continue;
     if (s.view.hideFlat && meta?.flat) continue;
@@ -297,7 +296,7 @@ export function presetChoices(t: TFn, s: Study, available: string[], keys: Recor
 
 /** always in the table, kept in view when it scrolls (SetsTable draws them itself) */
 export const TABLE_FIXED = ["#rank", "#holds"];
-const NOT_IN_TABLE = new Set(["#set", "#row", "#judged", ...TABLE_FIXED]);
+const NOT_IN_TABLE = new Set(["#set", "#row", "#judged", "#apart", ...TABLE_FIXED]);
 /** The columns a table starts with: the parameters, the goal, each condition's worst case and
  *  margin, the scores there are, and how many combinations ran. */
 function defaultTableColumns(s: Study): string[] {

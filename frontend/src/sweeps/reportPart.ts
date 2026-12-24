@@ -7,7 +7,7 @@
    figures from the table's answer (backend/app/reportparts_sweep.py, with app/sweep_report.py) or from the study file
    (svcore/sweeps_common.py). With a study file open, the part is the study's; else the active table's. */
 import { onStudy } from "./keptStudies";
-import { appendToDoc, defaultDocText, docBody, docOf, docText, matchSweepName, metaOf, placePiece, registerSweepSource } from "../reportDoc";
+import { appendToDoc, defaultDocText, docBody, docOf, docText, matchSweepName, metaOf, placePiece, registerSweepSource, withoutEmptySummary } from "../reportDoc";
 import { translate, type TFn } from "../i18n";
 import { actions, pickPath, useApp } from "../store";
 import { sweepApi } from "./api";
@@ -52,7 +52,7 @@ function questionLines(t: TFn, s: Study): string[] {
   const robust = Object.entries(q.robust ?? {});
   if (robust.length) out.push(t("swRepRobust", { list: robust.map(([c, tol]) => `${c} ± ${tol.value}${tol.mode === "pct" ? "%" : tol.mode === "steps" ? ` ${t("swTolSteps")}` : ""}`).join(", ") }));
   for (const d of q.derived) out.push(`ƒ ${d.name} = ${d.kind === "row" ? d.expr : `${d.op}(${d.column})`}`);
-  out.push(`${t("swOutputsPerSet")} ${q.outputAgg}`);
+  out.push(`${t("swOutputsPerSet")} ${t(`swAgg_${q.outputAgg}` as never)}`);
   return out;
 }
 
@@ -250,6 +250,7 @@ function ofStudy(lang: Lang): { table?: Record<string, unknown> } {
 
 registerSweepSource({
   name: partName,
+  concluded: () => { const s = active(); return !!s && !!ownWords(s).trim(); },
   data: (lang, name) => {
     if (name) {
       const x = byName(name);
@@ -304,7 +305,7 @@ export async function putInReport(): Promise<void> {
         if (ws.report?.doc && !ws.report.doc.own) ws.report.doc = docOf(ws, ws.report.doc.text, called);
         return ws;
       }
-      ws.report = { ...metaOf(ws, app.lang), doc: docOf(ws, placePiece(defaultDocText(ws, app.lang).replace(/^# .*$/m, () => `# ${called}`).replace(/^\[\[process\]\]\n+/m, ""), ref), called) };
+      ws.report = { ...metaOf(ws, app.lang), doc: docOf(ws, placePiece((s && ownWords(s).trim() ? withoutEmptySummary : (x: string) => x)(defaultDocText(ws, app.lang)).replace(/^# .*$/m, () => `# ${called}`).replace(/^\[\[process\]\]\n+/m, ""), ref), called) };
       return ws;
     });
   }

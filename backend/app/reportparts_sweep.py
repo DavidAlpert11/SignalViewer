@@ -108,6 +108,7 @@ def _table(p: Part, req: Dict[str, Any], o: Dict, h: str, c: Optional[Dict[str, 
     from app import sweep_report
     from app.report import ReportNeedsExtra
     from app.routes.sweep import _answer
+    from svcore import sweep as sweep_core
     from app.routes.sweeps_report import provenance
     S_ = p.S
     try:
@@ -127,7 +128,7 @@ def _table(p: Part, req: Dict[str, Any], o: Dict, h: str, c: Optional[Dict[str, 
     m = cover.get("missed") if req.get("ready", True) else None
     part = m if m and not m["whole"] else None           # C4: no set ran in every scenario - each scenario's best instead
     state = c["head"]["state"] if c else ""
-    L = {**L, **{m["name"]: goal_name(m, a, p.lang) for m in a["columns"] if m["group"] == "goal"}}          # (J5: "miss at worst", not "miss · mean")
+    L = {sweep_core.SOURCE: S_["sv_by_table"], **L, **{m["name"]: goal_name(m, a, p.lang) for m in a["columns"] if m["group"] == "goal"}}          # (J5: "miss at worst", not "miss · mean")
     first = (counts_said(a, state, S_) + left_out_text(cover.get("leftOut") or [], L, S_)).strip()
     if first:
         p.say(first)
@@ -303,14 +304,19 @@ def pareto(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], h: 
         return
     knee = np.asarray(d.get("#knee", np.zeros(len(front))), dtype=float) > 0
     rank = np.asarray(d.get("#rank", np.full(len(front), np.nan)), dtype=float)
-    idx.sort(key=lambda i: rank[i] if np.isfinite(rank[i]) else np.inf)
-    idx = idx[:20]
+    # measured in different scenarios (evaluate.weighed): a front for each of them, said where - never one over all
+    apart = next((m for m in a["columns"] if m["name"] == "#apart"), None)
+    group = np.asarray(d["#apart"], dtype=float) if apart else np.zeros(len(front))
+    idx.sort(key=lambda i: (group[i], rank[i] if np.isfinite(rank[i]) else np.inf))
+    of = [i for i in idx if sum(group[j] == group[i] for j in idx[:idx.index(i)]) < (20 if not apart else 8)]
+    idx = of[:40]
+    at = lambda i: "; ".join(f"{k} {', '.join(f'{x:g}' if isinstance(x, float) else str(x) for x in v)}" for k, v in apart["at"][int(group[i])].items()) if apart else ""               # noqa: E731
     params = [m["name"] for m in a["columns"] if m["group"] == "param" and not m.get("constant")]
     objs = [m for m in a["columns"] if m["name"] == "#goal" or m["name"].startswith("#obj")]
-    head = [""] + [L.get(k, k) for k in params] + [goal_head(m, a, p) for m in objs]
-    rows = [["◆" if knee[i] else ""] + _sets_text(a, i, params, L, idx) + [cell(a, m["name"], i, idx) for m in objs] for i in idx]
+    head = [""] + ([S_["sv_measured_at"]] if apart else []) + [L.get(k, k) for k in params] + [goal_head(m, a, p) for m in objs]
+    rows = [["◆" if knee[i] else ""] + ([at(i)] if apart else []) + _sets_text(a, i, params, L, idx) + [cell(a, m["name"], i, idx) for m in objs] for i in idx]
     p.say("%s %s" % (h, S_["sv_pareto_h"]))
-    p.say(S_["sv_pareto_lead" if int(front.sum()) != 1 else "sv_pareto_lead1"].format(n=int(front.sum())))
+    p.say(S_["sv_pareto_apart" if apart else "sv_pareto_lead" if int(front.sum()) != 1 else "sv_pareto_lead1"].format(n=int(front.sum()), h=" + ".join(apart["at"][0]) if apart else ""))
     p.say(table(head, rows))
 
 
@@ -344,10 +350,10 @@ def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, s
     if r.get("where"):                                    # (each measured in some scenarios only: the best in each, none over all)
         say = lambda v: fmt_column([v])[0] if isinstance(v, (int, float)) else str(v)
         by = [[name(x), " · ".join(f"{k} {say(v)}" for k, v in e["at"].items()), " · ".join(f"{L.get(k, k)} {say(v)}" for k, v in (e["params"] or {}).items()) or none(e),
-               ("★ " if e["star"] else "") + say(e["goal"]) if e["goal"] is not None else "—", f"{e['holding']} / {e['sets']}"] for x in leaves for e in x.get("each") or []]
+               ("★ " if e["star"] else "") + say(e["goal"]) if e["goal"] is not None else "—", *([f"{e['holding']} / {e['sets']}"] if r["conditions"] else [])] for x in leaves for e in x.get("each") or []]
         p.say("%s %s" % (h, S_["sv_opts_h"]))
         p.say(S_["sv_opts_lead_at"])
-        p.say(table(S_["sv_opts_head_at"], by))
+        p.say(table(S_["sv_opts_head_at"][:None if r["conditions"] else -1], by))
         return
     rows = []
     for x in leaves:
@@ -402,6 +408,13 @@ def goal_head(m: Dict[str, Any], a: Dict[str, Any], p: Part) -> str:
     return p.S["sv_plain_goal"].format(g=goal_name(m, a, p.lang), dir=p.S["sv_dir"][m.get("direction", "max")])
 
 
+def _refused(p: Part, e: Exception) -> str:
+    """Why there is no study across this column, in the report's language."""
+    from app import sweep_transfer
+    many = getattr(e, "too_many", None)
+    return sweep_transfer.texts_of(p.lang)["tooMany"].format(**many) if many else p.S["sweep_gone"].format(e=getattr(e, "detail", None) or e)
+
+
 def _across(p: Part, req: Dict[str, Any]) -> None:
     """TR1: the study across a column's values (app/sweep_transfer.py), as the Sweeps tab *Across a column* set it."""
     from app import sweep_transfer
@@ -411,7 +424,7 @@ def _across(p: Part, req: Dict[str, Any]) -> None:
     try:
         r = across_answer(str(req.get("id") or ""), {**(req.get("question") or {}), **(req.get("decision") or {})}, spec)
     except Exception as e:                               # a question it cannot answer: said in place
-        p.say("*%s*" % p.S["sweep_gone"].format(e=e))
+        p.say("*%s*" % _refused(p, e))
         return
     try:
         p.say(sweep_transfer.markdown(r, p.lang, spec.get("include"), figures=True, level=4, title=True, opts=spec))
@@ -438,9 +451,9 @@ def _across_part(p: Part, req: Dict[str, Any], key: str) -> None:
     try:
         r = across_answer(str(req.get("id") or ""), {**(req.get("question") or {}), **(req.get("decision") or {})}, spec)
     except Exception as e:
-        p.say("*%s*" % p.S["sweep_gone"].format(e=getattr(e, "detail", None) or e))
+        p.say("*%s*" % _refused(p, e))
         return
-    T = sweep_transfer.texts_of(p.lang, spec)
+    T = sweep_transfer.texts_of(p.lang, spec, r)
     try:
         body = sweep_transfer.piece(r, key, T, spec.get("colour") or None, figures=True)
     except ReportNeedsExtra as e:                        # no matplotlib: a table still, a figure said

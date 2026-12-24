@@ -7,7 +7,9 @@ import type { Col, Concluded, ConclusionAssumption, ConclusionPreferred, LinePoi
 import { EACH_DOT, xTicks, type Dots, type Limit, type Line, type Mark, type Picture, type PictureXY } from "./picture";
 import { labelOf } from "./scales";
 import type { Study } from "./state";
-import { setColumns } from "./view";
+import { SOURCE } from "./readyTables";
+import { stem } from "./stripText";
+import { colLabel, setColumns } from "./view";
 
 export type View = { k: "main" } | { k: "assume"; a: ConclusionAssumption } | { k: "prefer"; p: ConclusionPreferred };
 /** What the open line makes the picture show. */
@@ -89,6 +91,7 @@ export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone 
     ?? s.answer!.sets.find((x) => x.group === "param")?.name;
   const x = input ? cols.get(input) : undefined;
   if (!x) return null;
+  const name = colLabel(t, s, x.name);                    // (of several tables: "table", never the app's own column)
   // title, lines and marks of this input come whole from the server: one object, so that they cannot disagree
   const own = c.picture?.inputs?.[x.name], pts = (p: LinePoint[]) => p.map((q) => ({ x: q.x, y: q.run ? q.goal : null }));
   const seen = (own?.lines ?? []).filter((l) => (alone ? l.chosen || l.star : view.k === "main" || l.star || l.chosen));
@@ -104,9 +107,9 @@ export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone 
   const has = new Set<number>();
   for (let i = 0; i < x.values.length; i++) if (Number.isFinite(y.values[i])) has.add(x.values[i]);
   const lost = [...new Set(x.values)].filter((v) => Number.isFinite(v) && !has.has(v));
-  const picture: PictureXY = { kind: "xy", x: lines.length && !alone ? t("rvAlong", { c: x.name }) : x.name, y: yText, ticks: x.kind === "cat" ? (x.labels ?? []).map((l, i) => ({ v: i, label: l })) : xTicks(few(x.values), (v) => labelOf(x, v)), dots: dots(x, y), lines, marks, limits, lost };
+  const picture: PictureXY = { kind: "xy", x: lines.length && !alone ? t("rvAlong", { c: x.name }) : name, y: yText, ticks: x.kind === "cat" ? (x.labels ?? []).map((l, i) => ({ v: i, label: x.name === SOURCE ? stem(l) : l })) : xTicks(few(x.values), (v) => labelOf(x, v)), dots: dots(x, y), lines, marks, limits, lost };
   // the title is the server's, of the input it goes along
-  const title = view.k === "prefer" ? t("rvTitlePrefer", { goal: label, c: x.name }) : pictureSaid(t, own?.head ?? c.head?.picture_title ?? []) || t("rvTitlePlain", { goal: label, c: x.name });
+  const title = view.k === "prefer" ? t("rvTitlePlain", { goal: label, c: name })          /* (every combination is drawn: the other inputs change too) */ : pictureSaid(t, own?.head ?? c.head?.picture_title ?? []) || t("rvTitlePlain", { goal: label, c: name });
   return { title, note: x.values.length > EACH_DOT ? t("rvDense") : "", picture, along: x.name, ...(lines.some((l) => l.pts.filter((q) => q.y !== null).length > 1) ? { input: x.name } : {}) };
 }
 

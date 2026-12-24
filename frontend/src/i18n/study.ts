@@ -765,6 +765,7 @@ export const en = {
   rtAsking: "Asking…",
   rtRunning: "A round is running. The next one is shown when it ends.",
   rtWorking: "Working out the next runs…",
+  rtUnsent: "Round {k} is written, not sent (runs: {n}): send it. No other combination of the values typed is left.",
   rtExhausted: "Nothing is left to run: every combination of the values typed was run.",
   rtOnlyFailed: "Only the failed ({n})",
   rtLogResult: "Log and result file",

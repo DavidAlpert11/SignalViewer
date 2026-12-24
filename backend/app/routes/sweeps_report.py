@@ -4,7 +4,7 @@ import os
 import time
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.common import atomic_path, atomic_write, fail
@@ -122,7 +122,7 @@ class AcrossReq(BaseModel):
 
 def across_answer(tid: str, q: Dict[str, Any], spec: Dict[str, Any]) -> Dict[str, Any]:
     """The study across one column's values (svcore/sweep/transfer.py) on an open table."""
-    from svcore.sweep.transfer import transfer_spec
+    from svcore.sweep.transfer import TooMany, transfer_spec
     from svcore import counted
     t = _get(tid)
     found = counted.study_and_table(t.get("path") or "", q.get("study"))
@@ -130,6 +130,10 @@ def across_answer(tid: str, q: Dict[str, Any], spec: Dict[str, Any]) -> Dict[str
         q = {**q, "chosen": found[0].extra.get("chosen")}
     try:
         return transfer_spec(t["df"], counting_of(t, q), spec)
+    except TooMany as e:
+        said = HTTPException(400, str(e))
+        said.too_many = e.args_                          # type: ignore[attr-defined]   # (the report says it in its own language)
+        raise said from e
     except (sweep.QuestionError, sweep.DerivedError, ValueError) as e:
         fail(400, str(e))
 

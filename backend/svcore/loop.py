@@ -507,7 +507,7 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
     out: Dict[str, Any] = {"view": "next", "kind": "none", "round": (s.history[-1].round if s.history else 0) + 1, "total": 0, "shown": 0, "offset": 0,
                            "rows": [], "columns": [], "tables": [], "error": "", "proposal": "", "editable": False, "stale": 0, "problems": [],
                            "last": 0, "problem_count": 0, "counts": {"runs": 0, "sets": 0, "changed": 0, "added": 0, "off": 0}, "cap": round_edit.EDIT_CAP,
-                           "typed": None, "new_values": {}, "set_runs": [], "complete": None, "start": not s.history or _all_left_out(s), "way": "", "around": None, "left": None, "held": None}
+                           "typed": None, "new_values": {}, "set_runs": [], "complete": None, "start": not s.history or _all_left_out(s), "way": "", "around": None, "left": None, "held": None, "unsent": None}
     if busy(s) or L.running(s):
         return {**out, "kind": "running", "round": s.history[-1].round if s.history else 1}
     b = round_edit.block(s)
@@ -522,7 +522,7 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
     stale = _changes_of(b) if b and not round_edit.fits(s, up.round, up.proposal) else 0
     if up.kind == "exhausted":
         return {**out, "kind": "exhausted", "round": up.round, "stale": stale, "complete": whole.offered(s), "around": around.look(s) if s.history and around.asked(s) else None,
-                "left": typed_left.left(s) if s.history else None, "way": next_settings(s)["strategy"]}
+                "left": typed_left.left(s) if s.history else None, "way": next_settings(s)["strategy"], "unsent": _unsent(s)}
     rs = rs if rs is not None else round_edit.rows(up.study, up.runs, None)
     n = round_edit.counts(rs)
     apart = _held(up, rs)
@@ -539,6 +539,13 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
             "around": around.look(s) if up.kind == "new" and s.history and around.asked(s) else up.extra.get("around"),          # W4: around which
             "left": typed_left.left(s) if up.kind == "new" and s.history else None,          # T3: beside the way it is in the list
             "way": "start" if out["start"] else str(up.extra.get("strategy") or "near")}
+
+
+def _unsent(s: studies.Study) -> Optional[Dict[str, int]]:
+    """The last round when only its files were written: "every combination was run" is not so."""
+    from svcore import counted
+    r = s.history[-1] if counted.written(s) else None
+    return None if r is None else {"round": r.round, "runs": len(r.proposals)}
 
 
 def _held(up: Upcoming, rs: List[round_edit.Row]) -> Optional[Dict[str, Any]]:

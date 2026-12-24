@@ -29,14 +29,17 @@ export interface AcrossSens { column: string; cells: number; ran: number; fails:
  *  best option; none holds: the closest set and what it breaks; its best set's goal run by run (or by height steps). */
 export interface AcrossOption {
   value: string | number; sets: number; holding: number; best: number | null; price: number | null; pricePct: number | null;
-  top: (AcrossCell & { place: number; params: Record<string, string | number | null>; pricePct?: number | null })[];
+  top: (AcrossCell & { place: number; /** where it was measured, by what is not taken into account */ left?: { column: string; at: (string | number)[] }[]; params: Record<string, string | number | null>; pricePct?: number | null })[];
   closest?: (AcrossCell & { params: Record<string, string | number | null> }) | null;
   bestRuns?: { goal: (number | null)[]; w?: number[]; n?: number } | null;
+  /** options that may not be set beside each other: the best of each in each scenario, ★ the best there */
+  each?: NonNullable<import("./options").OptionTreeNode["each"]>;
 }
 export interface AcrossAnswer {
   /** TR21: "options" - a parameter studied option by option (a choice: nothing chosen for one value and run at the
    *  others); "assume" (or missing) - a scenario / working assumptions */
-  kind?: "options" | "assume" | "whole"; options?: AcrossOption[]; differs?: string[]; bestOption?: string | number | null;
+  kind?: "options" | "assume" | "whole"; options?: AcrossOption[]; differs?: string[]; bestOption?: string | number | null; /** measured in different scenarios: no best option, `options[].each` instead */ apart?: boolean;
+  /** several goals: what is best is by all of them */ goals?: string[]; /** the inputs not taken into account */ unused?: string[]; /** sets run at every value, of how many */ everywhere?: number; sets?: number; /** inside a value the sets were measured in different scenarios */ inside?: boolean;
   column: string; values: (string | number)[]; params: string[]; scenarios?: string[]; outputs?: string[]; goal: { column: string; direction: "min" | "max" };
   conditions: { label: string; column: string; op?: string | null; limit: number | null }[];
   perValue: { value: string | number; sets: number; holding: number; best: number | null;

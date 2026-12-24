@@ -16,6 +16,7 @@ nothing names a domain. Offline, no library, light and dark.
 import json
 import math
 import os
+import re
 from typing import Any, Dict, List, Optional
 
 from svcore.sweep.conclude import exact, known
@@ -464,6 +465,36 @@ ONE: Dict[str, Dict[str, str]] = {
         "p4Say": "הריצה שלו בכל מקרה.",
     },
 }
+# the study as asked, one case: no word of "each case", "every case that can be solved"
+ONE_CASE: Dict[str, Dict[str, str]] = {
+    "en": {
+        "critOk": "Every limit is met. The closest is {c}, with {p} margin left.", "critTight": "Every limit is met, but {c} has almost no margin ({p}): little room if conditions get worse.",
+        "critBroken": "{c} is the critical limit: it is broken (up to {p} past {l}).", "limitsTitle": "The limits: which one is critical", "s1Title": "The best combinations, or what stops them",
+        "topN": "Combinations shown:", "solvableN": "", "unsolvableList": "No combination meets the limits.", "relaxTitle": "Loosen the limits just enough for one combination to meet them",
+        "noRelax": "No combination has a result to loosen the limits for.", "checkOk": "Same answer as Signal Viewer.", "checkBad": "This page's answer differs from Signal Viewer's.", "noneSolvable": "No combination meets these limits.",
+    },
+    "he": {
+        "critOk": "כל המגבלות מתקיימות. הקרובה ביותר היא {c}, עם מרווח של {p}.", "critTight": "כל המגבלות מתקיימות, אבל ל-{c} כמעט אין מרווח ({p}): מעט מקום אם התנאים יחמירו.",
+        "critBroken": "{c} היא המגבלה הקריטית: יש חריגה ממנה (עד {p} מעבר ל-{l}).", "limitsTitle": "המגבלות: איזו קריטית", "s1Title": "הצירופים הטובים ביותר, או מה עוצר אותם",
+        "topN": "צירופים מוצגים:", "solvableN": "", "unsolvableList": "אף צירוף לא בתוך הגבולות.", "relaxTitle": "להרחיב את המגבלות בדיוק כדי שצירוף אחד יעמוד בהן",
+        "noRelax": "לאף צירוף אין תוצאה שאפשר להרחיב עבורה את המגבלות.", "checkOk": "אותה תשובה כמו Signal Viewer.", "checkBad": "התשובה בדף שונה מזו של Signal Viewer.", "noneSolvable": "אף צירוף לא בתוך המגבלות האלה.",
+    },
+}
+# no limit is set: nothing "meets" one
+NO_LIMIT: Dict[str, Dict[str, str]] = {
+    "en": {
+        "wholeBestSub": "the best {g}", "wholeHold": "{of} combinations, no limit is set.", "wholeHolds": "no limit is set", "wholeNoRunners": "No other combination.", "holdsAll": "no limit is set",
+        "metBest": "the best possible", "metLoss": "{p} vs the best", "setsHold": "{of} combinations", "solvableN": "{n} of {of} cases have a combination with a result.",
+        "propHoldsAll": "no limit is set", "prop_safeSub": "the smallest loss in the case that suits it least", "dUse": "Use {s}: it costs {p} if {c}.", "dSafest": "Or use {s}: it costs {p} if {c}.",
+        "lossUpTo": "loses up to {p}", "safestHow": "the smallest largest loss.", "kneeHow": "gives up the least in the planned case and elsewhere together.", "holdsCases": "has a result (cases by likelihood)",
+    },
+    "he": {
+        "wholeBestSub": "ה-{g} הטוב ביותר", "wholeHold": "{of} צירופים, לא נקבעה מגבלה.", "wholeHolds": "לא נקבעה מגבלה", "wholeNoRunners": "אין צירוף אחר.", "holdsAll": "לא נקבעה מגבלה",
+        "metBest": "הטוב ביותר האפשרי", "metLoss": "{p} מול הטוב ביותר", "setsHold": "{of} צירופים", "solvableN": "ל-{n} מתוך {of} מקרים יש צירוף עם תוצאה.",
+        "propHoldsAll": "לא נקבעה מגבלה", "prop_safeSub": "ההפסד הקטן ביותר במקרה שהכי פחות מתאים לו", "dUse": "להשתמש ב-{s}: המחיר {p} אם {c}.", "dSafest": "או להשתמש ב-{s}: המחיר {p} אם {c}.",
+        "lossUpTo": "הפסד עד {p}", "safestHow": "ההפסד הגדול הקטן ביותר.", "kneeHow": "מוותר הכי מעט במקרה המתוכנן ובאחרים יחד.", "holdsCases": "יש תוצאה (מקרים לפי סבירות)",
+    },
+}
 UNSEEN = ("noScenarios", "scenHint", "scenNoRuns")         # what the page has no place for without scenarios
 
 
@@ -483,6 +514,12 @@ def said_in(r: Dict[str, Any], lang: str, opts: Optional[Dict] = None) -> Dict[s
             W.update(ONE[la])
             if r.get("kind") == "whole":
                 W["worstGoal"] = "{g}"
+    if r.get("kind") == "whole":
+        W.update(ONE_CASE[la])
+    if not r["grid"]["conditions"]:
+        W.update(NO_LIMIT[la])
+        for k in ("question", "questionWhole"):               # ("..., so that no limits in every scenario")
+            W[k] = re.sub(r", (?:so that |כך ש-)\{conds\}.*?(?=, not knowing|, בלי לדעת|\.$)", "", W[k])
     return W
 
 
@@ -879,8 +916,9 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
         out.append("\n\n".join([f"**{head['title']}**", *head["lines"], *head["notes"]]))
         if head["each"]:
             h = " + ".join(head["each"][0]["values"]) if head["each"] else ""
-            out.append("\n".join([f"| {_esc(h)} | {_esc(W['set'])} | {_esc(g['goal']['column'])} | {_esc(W['eachMeet'])} |", "|---|---|---|---|",
-                                  *(f"| {_esc(x['at'])} | {_esc(x['set'] or '–')} | {'★ ' + _fmt(x['goal']) if x['goal'] is not None else '–'} | {ltr(str(x['holding']) + ' / ' + str(x['sets']))} |" for x in head["each"])]))
+            met = bool(g["conditions"])                         # (no limit: how many meet it is not a question)
+            out.append("\n".join([f"| {_esc(h)} | {_esc(W['set'])} | {_esc(g['goal']['column'])} |" + (f" {_esc(W['eachMeet'])} |" if met else ""), "|---|---|---|" + "---|" * met,
+                                  *(f"| {_esc(x['at'])} | {_esc(x['set'] or '–')} | {'★ ' + _fmt(x['goal']) if x['goal'] is not None else '–'} |" + (f" {ltr(str(x['holding']) + ' / ' + str(x['sets']))} |" if met else "") for x in head["each"])]))
     elif mine is not None:                                    # (one verdict: what was chosen, below)
         pass
     elif rec is None:
