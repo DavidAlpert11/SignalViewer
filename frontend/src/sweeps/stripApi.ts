@@ -17,8 +17,8 @@ export interface Chip {
   runs: number; sets: number; holding: number; best: ChipBest | null; star: boolean; counted: boolean; can_count: boolean;
   /** its best by itself, when another round's newer result of the same combination counts instead */
   own_best?: ChipBest | null; why_not?: { code: string; args: { round: number; goal: number | null; own: number | null } } | null;
-  /** why it is not counted (a table), or left_out (a round) */
-  why?: "unticked" | "match_columns" | "file_changed" | "file_gone" | "file" | "compare" | "not_read" | "left_out";
+  /** why it is not counted (a table), left_out (a round), or where: *Keep runs where* leaves none of it */
+  why?: "unticked" | "match_columns" | "file_changed" | "file_gone" | "file" | "compare" | "not_read" | "left_out" | "where";
   /** a joined table: how many of its rows count (the rounds ran the others again) */
   new?: number;
   missing?: string[]; only?: string[]; part?: boolean; no_result?: number;
@@ -40,7 +40,7 @@ export interface ComputedOn {
 }
 export interface StripWarning { code: string; round?: number | null; was_round?: number; fix?: { code: string; args: { rounds: number[] } }; rounds?: number[]; used?: number | null; state?: string; runs?: number; sent?: number; back?: number; failed?: number; not_run?: number;
   table?: string; name?: string; path?: string; values?: Values; score?: number; best?: number | null; text?: string }
-export interface StripAnswer { kind: "study" | "tables"; many: boolean; all_counted: boolean; one: Chip | null; chips: Chip[]; computed_on: ComputedOn; warnings: StripWarning[]; said: string[]; /** ready tables: what was looked for in their rows (R10) */ checked?: { double: number; empty: number; shared: number; said: Concluded[] } | null }
+export interface StripAnswer { kind: "study" | "tables"; many: boolean; /** *Keep runs where* reads nothing but `round`: a tick changes it */ round_filter?: boolean; all_counted: boolean; one: Chip | null; chips: Chip[]; computed_on: ComputedOn; warnings: StripWarning[]; said: string[]; /** ready tables: what was looked for in their rows (R10) */ checked?: { double: number; empty: number; shared: number; said: Concluded[] } | null }
 
 export interface ReadRounds { typed: string; rounds: number[] | null; text: string | null; count: number | null; runs: number | null; of: number;
   ask: (Said & { choices: { code: "all_but" | "last"; text: string; count: number; runs: number | null }[] }) | null; error: (Said & { fix?: string | null }) | null }

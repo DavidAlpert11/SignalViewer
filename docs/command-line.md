@@ -568,6 +568,7 @@ signalviewer-cli study-add-table tune.svstudy.json old.csv --as join --dry-run #
 signalviewer-cli study-add-table tune.svstudy.json old.csv --as compare        # beside the rounds, never in the best
 signalviewer-cli study-record tune.svstudy.json --top 2 --record-value "../model/config.xml:record=1" --yes  # the best 2 again, with a recording
 signalviewer-cli study-setup save tune.svstudy.json tuning        # its columns, goal and run; study-new other.svstudy.json --setup tuning
+signalviewer-cli study-choose tune.svstudy.json azimuth=60,distance=1750 --why "solid at every wind"   # the decision and its reason
 signalviewer-cli study-report tune.svstudy.json --out report.html
 signalviewer-cli study-stop tune.svstudy.json --now               # a loop of the app or of another terminal
 signalviewer-cli study-help values --study tune.svstudy.json --column azimuth
@@ -575,13 +576,14 @@ signalviewer-cli study-help values --study tune.svstudy.json --column azimuth
 
 `study-new` says how each word of the line was understood (`understood`), what it is not sure of (`unsure`) and which inputs it
 must ask about (`ask`: is it chosen, or must the result hold in all its values?); a row read wrong is corrected with `--correct
-3=input:gain`. A role is `param` (chosen), `hold` (must hold in all its values), `output`, `assume`, `option`, `mc_seed` or `ignore`.
+3=input:gain`. A role is `param` (chosen), `hold` (must hold in all its values), `output`, `assume`, `option`, `mc_seed` or `ignore`. The value an
+assumed input is counted on, and a value you would rather take: `study-set --set assumed.payload=100 --set prefer.gain=1`.
 A round whose program was killed, or whose PC was switched off, is a stopped round the next time the study is asked about:
 `study-loop` then runs exactly the runs that have no result. A round whose first five runs all fail alike pauses and waits:
 `study-stop STUDY --go-on` lets it go on, `--now` ends it.
 
 Every ranking answer (`study-rank`, `study-show`, `study-loop`, `study-rounds`, `study-status`, `study-report`, `sweep` of a study's
-table) has the page's `computed_on` and `warnings`.
+table) has the page's `computed_on` and `warnings`, and `conclusion`: what the best was judged on, whether it is solid, what an assumption or a preferred value does to it, and what was chosen.
 
 `study-add-table` never changes the file it reads. `--as` is required: `join` is for more results of the same program and version
 (counted as older than round 1), `compare` for anything else. A question that is open - a column with another name or unit

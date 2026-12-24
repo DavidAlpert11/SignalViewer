@@ -2,105 +2,91 @@
 
 ## Next – unreleased
 
+Sweeps is made anew around what you do: run your program, read one answer, decide, and show it.
+
 ### Added
 
-- **Sweeps, *Results*, opens with the answer:** the best combination, what it was judged on, whether it is solid or stands on one value, what would change it, one picture and one list. *Choose one…* keeps your decision and its reason with the study; *Look closer around ★* plans the next round. The rest is in *More*.
-- **Sweeps, *Data*, says what separates the combinations that meet the limits**, or a value at which none or all do; one plot and a lean table. An empty table says why and offers *Show all*.
-- **A page for the boss, and the study's part of the Report, open with the decision and its reason;** how it was done is below.
-- **Sweeps: chosen combinations run again with a recording from the screen**; it opens in Recordings under the combination's name, with *Back to the study*.
-- **Sweeps, *Run*, much leaner:** which round, how many runs and the best so far on top, one button, and the table with what is new in each run; everything else is behind *More* or opens by itself when something is wrong. While a round runs one line says how many are done, how many run now and when it ends. After a stop, a closed app or a full disk *Go on with the missing N* runs exactly those. When runs of a round fail, one line gives the program's own reason and offers to run them again, go on without them, or leave out the value they share. A scenario value added later: the next round completes the best combinations with it, by a ticked line above the table.
-- **Sweeps, *Columns and goal*, much leaner:** how many runs and why, and what counts as good, in words on top; one cell says when a result is good; everything rarer is under *More* or the row's menu, and what is in use is said in one line. Say which value of an assumption you count on ("assumed 100, may turn out otherwise") and which value of an input you would rather take ("you choose it, rather 1"). Design choices the app recognises in a table are offered in a line on the page. A condition on a result is shown beside that result, however it was written; opening a study with rounds no longer offers to start over.
-- **Sweeps says what the results mean** (command line and agents now: `sweep`, `study-rank`, `study-show`; the page follows): the good places and whether each is solid or stands on one value, what happens if an assumption turns out otherwise, what a preferred value costs, and when the best may be luck. `study-choose` keeps the decision and its reason, and says when new results beat it.
-- **Sweeps, *Data* and *Results*: one strip on top says and decides what is computed** - a chip per round or table, a field from seven rounds (`1-5, 9`), and a sentence that names every run left out. *Show* beside the plot only looks and changes no number. A table from outside joins a study or is only compared with it, without opening everything again; double rows are said and chosen.
-- **Sweeps, *Results*: *Export the best*** (the best, the best 10, all that hold; CSV or Excel, each with the command that runs it), how sure the best is, and ***Page for the boss***. The report's table no longer follows filters made in Data's plot.
-- **Sweeps, the steps: Columns and goal · Run · Data · Results.** A ready table has no Run until you ask for it (*Run more from the app…*) and opens on its data. Every round opens Results when it ends, and its button plans the next one.
-- **Sweeps: one parallel plot, in *Data***, a line per combination or per run, with the table of the same lines under it; the best is thick, with a star. *Results* starts with the best and all its values, then the ranking and why the others do not hold. What you filter in Data no longer changes the ranking.
-- **Sweeps, *Next runs*: the program, the real command of the selected run and the results folder in three rows**; the runs about to be sent always in sight, one tick per set; everything else in *Advanced*. What would make a round fail is said at its field with a button that fixes it, and the run button waits. Values changed since the last round are what the next round runs, and it says so. *Try one run* offers to add the outputs it wrote. *Export the runs* has the full command of each.
-- **Sweeps: a "?" beside the main fields** - what to write, an example made of your own columns and program, the common mistake, *Put it in*.
-- **Sweeps: runs that did not come back are said**, with their number, values and reason; there is no best until all came back or you choose *Go on without them*.
-- **Sweeps, *Columns and goal*: one screen in every round of a study.** Add a column, its file, its values, limits and goal after round 3 exactly as before round 1. Values are read as you say them (`20 to 80 step 5`, `20-80`); what was understood is shown while you type, and a missing step is asked, never taken as one value. An input with several values asks whether you choose it or the answer must hold in all of them; one added between rounds asks what it was before. The screen says how many runs the values make and what a change does to the table of all rounds.
-- **Sweeps: a table of older results in a study with rounds** (`study-add-table`): counted with the rounds or only compared; its columns, units and the runs both have are checked first.
-- **Sweeps' start screen: *Run my program*.** Paste a line that works and see what was understood and what changes in every run; correct any row, type the values as you say them (`20 to 80 step 10`), and go on - or *Build it with me*, field by field. Several tables picked in one dialog open as one study, ready to merge.
-- **Sweeps: *Save ▾* and *From a template…*.** The study, a template (columns, goal and run in one), or files for others, each saying what is in it. Loading takes the columns, the goal or how it runs - from a template, another study, a columns file or a saved command - and says first what goes, comes and changes. One Undo.
-- **Sweeps, Next runs laid out anew.** Three cards say what runs: *1 The program* (one field with Browse; each run starts in its folder, and the card says whether it was found), *2 The command*, *3 The results*. Everything else is in one fold, *Advanced options*, which says what differs from the usual. Under the round's bar is a table of **the runs about to be sent**: change a value, untick, copy or add a run, export it to CSV and read it back, or go back to the proposal. The changes are for this round only; the envelope stays. The real command of the selected run is always under the table. While the round runs, the same table shows each run's state, time and log. *Only write the files* now writes exactly the runs shown.
-- **Columns, typed as in a spreadsheet.** The Columns table ends with an empty row: type a name, Enter, its values, Enter, the next name - no mouse. A row stays where you made it whatever role you give it; Alt+↑ / Alt+↓ (or the arrows at the row's end) move it, and `{{param_pairs}}` sends the inputs in the order you see. Paste lines from Excel into the empty row to add or update many columns at once (name, values, role), with one Undo. A scenario or parameter with no values says so in its row, and Next runs names it.
-- **Sweeps, the command:** type `{` and the field shows what can be put there (by name and by meaning; arrows, Enter, the mouse). With no command yet, the ready ones are in sight with their whole text. *My commands ▾ ▸ Take how another study runs…* takes the command, the program folder and the results folder from another `.svstudy.json`.
-- **Sweeps: *Start over…* is in sight in Next runs** once there are rounds, and a study opened with rounds from before says so with the same button. The columns, the goal and how it runs stay.
+**Sweeps: run my program**
 
-- **Sweeps: *Back to my study*.** Opening an example, a template, another study or a new one no longer replaces the study you are building: it waits whole, unsaved changes included and also with no file yet, and one line brings it back - also after the app was closed.
+- **Paste a line that works.** Each word is shown with what was understood and what changes from run to run; correct any row. Type the values as you say them (`20 to 80 step 10`), and say of each input whether you choose it, the answer must hold in all its values, or it is assumed, with the value you count on. No line at hand: *Build it with me*.
+- **Try one** runs once, shows what your program wrote and adds it as results.
+- **Columns and goal is one screen in every round:** how many runs and what counts as good on top, a row per column, typed or pasted as in Excel. Columns, values, limits and the goal can change after any round; one added later asks what it was before.
+- **An example stands beside each field** while you type, made of your own columns, to put in or copy; a "?" says what goes there and the common mistake.
+- **Run says it on top:** how many of all the combinations this round is, how long it takes, and one button. *Run all* or *Run all that are left* is one press. The table shows what is new in each run: change a value, untick, export with the whole command, import back.
+- **What would make a round fail is said before it**, at its field, with a button that fixes it: a number or a folder that is the same in every run, a column the command does not send, a program that is not there.
+- **A long night is safe.** One line says how many are done and when it ends; the PC does not go to sleep. After *Stop*, a closed app, a power cut or a full disk, *Go on with the missing* runs exactly the rest. A round whose first five runs fail alike waits for you.
+- **Runs that failed are said in your program's own words.** Run them again, continue with the best of those that came back, or leave out the value they share. There is no best until then.
+- **A scenario value added later** is completed by the next round, the best combinations first.
 
-- **Sweeps from the command line and by an AI agent, whole.** `study-new` reads a command line that works, a table or a saved set-up; `study-set` sets columns, goal and limits; `study-preview`, `study-try`, `study-rounds`, `study-setup`, `study-report`, `study-stop` and `study-help` do what the screens do. Every ranking answer says which rounds and runs it was computed on. `open` takes a study to Sweeps and `view` says which one is open.
+**Sweeps: read the answer and decide**
 
-- **Sweeps, *Save ▾ > Export*** also writes the columns and the goal as a CSV to edit in Excel; *From a template…* takes it back and says which line is wrong when one is. A new command line can be pasted over a study that has rounds: its goal, values and rounds stay, and an input the line lacks is asked about.
+- **Results opens with the answer:** the best combination ★, what it was judged on, whether it is solid or stands on one value, and what breaks it; under it one picture and one list. When the lowest is sensitive and another is solid, both are told.
+- **A card for each question:** what if an assumption turns out otherwise, what does a value you prefer cost, *What if…?* for any other column.
+- **Look closer around ★** plans a small round half way to what was run beside it.
+- **Choose one…** keeps your decision and its reason with the study, and says when a later round beats it.
+- **Page for the boss:** what you chose and why, what would change it, one picture; HTML, PDF or Word. The study's part of the Report opens the same way.
+- **Run it again with a recording,** one combination or several. Say once what makes your program record, pasted as in your line; the recording opens under the combination's name, with *Back to the study*.
+- **Export the best,** the best 10 or all that meet the limits, as CSV or Excel, each with its command and what it was computed on.
+- **Data says what separates the combinations that meet the limits**, with one plot and its table. Looking there does not change the answer.
 
-- **Sweeps: when it is not known yet what your program writes**, the app offers one run first, adds the outputs it found, and takes you to choose what is best. A round whose rows do not match its runs asks: *Count by number*, or *Leave out* - then the same sets are offered again as a new round.
+**Sweeps: tables, rounds and tomorrow**
 
-- **Sweeps: a field's example no longer disappears when you start to type.** It stands beside the field while the cursor is in it, in words ("20 to 80 step 10"), made of your column's own numbers, and can be put in or copied.
+- **+ Table adds older results in the middle of a study:** joined to your rounds or only compared. Columns, units and the runs both have are checked first.
+- **Several tables or a folder of them open together,** each with its own best; a combination measured at one condition only is judged there.
+- **Each round and table has a tick** that says whether it counts; from seven rounds one field (`1-5, 9`). *Details* names everything left out.
+- **Save ▾** has the study, a template, and files for others. *From a template…* takes the columns, the goal or how it runs, and says first what changes. Columns and goal can go to Excel and back.
+- **The first screen lists the studies opened lately.** Opening an example or another study puts yours aside whole: *Back to my study*, also after the app was closed.
 
-- **Sweeps: chosen combinations can be run again with a recording** along the simulation, apart from the rounds (`study-record`). Say once what makes your program record (a variable such as `../model/config.xml:record=1`, or a word such as `-record`) and where it writes it. The app says whether the result came out as before, and keeps where each recording is.
+**Sweeps: from the command line and by an AI agent**
 
-- **Sweeps, opening:** a folder of tables opens as its tables, each with its own tick, and a folder with a file per run stays one table (the other way is one press away). Reloading comes back to the study and the step; opening the app offers *Go on with* the last study. The first screen has the fourth kind of input, an assumption, with the value it is planned by. Choosing the program's folder says whether the program is there, and file dialogs open beside the study.
+- **Everything the screens do is a command:** `study-new` from a line that works, `study-set`, `study-preview`, `study-try`, `study-rounds`, `study-add-table`, `study-choose`, `study-record`, `study-setup`, `study-report`, `study-stop`, `study-help`. `study-next --left` runs what is left, `--around best` looks closer.
+- **Every answer says what it was computed on and what it means** (`conclusion`): the sentences the page shows. `open` takes a study to Sweeps, and `view` says which one is open.
 
-- **Sweeps, Columns:** *Good when* opens over its cell and nothing on the page moves; Enter closes it, and the cursor waits in *At most* when smaller is better. In a table where not every combination ran in every scenario, the count under a limit and the count in the goal line follow one rule, and say it is where each was measured. A ready table's Columns no longer speaks of values to run or of a program. The steps' keys are Alt+1 – 4: a number typed with no field open no longer moves to another step.
+**Elsewhere**
 
-- **The file dialog has a tick box for each file** where several can be opened together. In Sweeps, *Change* on an added table's questions keeps the answers already given, and an input that is not known is said as the reason the table can only be compared.
-
-- **Sweeps: all the typed combinations that are left** can be run in one press (*Run* says how much of everything typed a round is, and *Run all* with the runs and the time stands beside it), offered in Results before looking closer around the best, and a way of the next round (`study-next --left`). In *Look closer*, an input typed as a list keeps to its values unless you tick it.
-
-- **Sweeps, Results:** when the lowest is sensitive and another place is solid, both are told, with what the solid one costs. The page for the boss shows every limit with the chosen one's value and why ★ was not taken.
-- **Sweeps, ready tables where each combination was measured at one condition:** "holds" is the same on every screen, in every file, in the report and on the command line. Any combination can be chosen, the best ten (or ten of each scenario) exported as CSV or Excel, and the list kept to one scenario.
-
-- **Sweeps:** the first screen lists the studies you opened or saved lately. A recording's setting can be pasted as your program's line has it (`../model/config.xml:record 1`); the recordings list follows new runs by itself, a failed run is not counted as a recording, and an opened flight's name says its scenario. The "?" at *Results* on the Run screen says what `next`, `stat` and `loop_progress.json` are.
-
-- **Sweeps, Results and Data: the answer in five lines at most, and the picture right under it.** "Meets the limit" / "בתוך הגבול" in place of "holds". Before you choose, each combination says what happens to it if an assumption turns out otherwise. An added table keeps what was assumed for it and how far its shared runs differ, and says when its best is a combination already shown. Runs that failed at certain values of an input say so, and that running them again would probably not help. Ticking a row or setting a limit no longer moves what is under the pointer.
+- **The file dialog has a tick box for each file** where several can be opened together.
 
 ### Fixed
 
-- **Sweeps: a study whose runs are made outside the app** calls a combination that lacks a scenario missing, on the page and on the command line.
-- **Sweeps: a sentence under ★ could be about another combination** ("over the limit if payload is 120" when ★ holds there). What is said of a combination is its own, by the server.
-- **Sweeps: a recording and a round asked at the same moment** no longer say that another program runs the study, and the study stays held until the last of them has ended.
-- **Sweeps: a column keeps its file, values and limits when what it is changes.** Changing an input from *must hold in all* to an assumption dropped the file its value is written in, and the command sent the bare name.
-- **Sweeps: after choosing, Results speak of the chosen combination by its own numbers**, what would change the decision included; "holds" means the same on every screen: where it was measured. One small table shows who holds at which value of an assumption, or how each ready table does at each scenario; tables with different numbers of combinations are said. ★ is always the best and ✓ the chosen one, on every screen and on the page for the boss, which prints as one page. `study-loop` says why a round was refused before it began (it crashed).
-- **Sweeps: *Look closer around ★* runs only around the best** (when every typed value beside it had run, it went on to others in silence): each input half way to what was run beside it, also at values you did not type; untick an input that cannot take them. After going on without runs that failed, the best says how many runs it stands on; a run whose file is awaited is not shown as "no results"; *Try one* says when it ran. *Near the best* says which combinations it goes around, and goes on around a value you agreed to in *Look closer*.
+**Sweeps: the runs**
+
+- Results are read from the folder your command really writes to, also when it adds to `{{results_dir}}`; the app says that the round is in it already.
+- Every run that was sent is in the table, the failed ones with their reason. A result with slightly different inputs (90 as 90.3) is counted under its run's number; when most rows do not match, none is counted and an example is shown. Files of an earlier round are not read as the new one's.
+- Two studies of one program no longer mix. A study copied with its program runs its own copy, and one made from a template finds its program.
+- An input with no values, or with words, is said; it was sent as 0. Values typed as a list no longer leave round 1 with nothing to run.
+- *Near the best* stays in the range you typed, goes to finer steps between its values, and never fills in a typed list. No round has the same run twice.
+- A round in which every run fails no longer breaks the study, and new columns are sent after it. A round is not sent while the study has an error.
+- *Start over* keeps what was typed since the last save.
+- With a program folder set, "Unexpected error: list index out of range" under the command (new in 1.62.0) is gone.
 - A Python script run by the app keeps the reason given to `sys.exit("…")`, and `sys.exit()` counts as success.
-- **Sweeps:** a round cut off before its first run started goes on; it is no longer passed over. A study made from a saved set-up finds its program wherever the new study is saved.
-- **Sweeps: a scenario value added after some rounds is said.** The star stayed on the scenarios that had run, with no word; now the next rounds complete the best combinations first, and no best is named while another may still be better. A failed run is no longer called a missing scenario; failed runs are told by their reason, also when all of them are at one value, and a loop left alone tries them once more.
-- **Sweeps: a round never holds the same run twice.**
-- **Sweeps: every round ends in Results by itself, however quick the program is**, and a study with rounds opens with its table. An answer missed while a round runs no longer leaves the page on "running". A new study saved beside another one starts with its own round 1. *Near the best* goes to finer steps for a range typed as `20 to 100 step 20`. With no limits set nothing is said to "hold": lines are coloured by the goal.
-- **The automatic report no longer says that inputs act together, or to try beyond the range, when it is only noise.** *Tolerance* and *neighbours hold* show only when a limit rules something out.
-- **Sweeps: a round cut off by a crash, a power cut, a full disk or closing the app goes on.** The study was stuck, and *Merge now* could show a wrong best; now the next press runs only the missing runs. Closing the app while runs are going asks: keep running, stop and go on later, or cancel. The PC does not go to sleep while runs are going. A round whose first five runs fail for the same reason pauses and waits for you. It does not when the program has worked before and what fails is one value that never did. A run's log keeps its first and last part only (2 MB).
-- **Sweeps: a round in which every run fails no longer breaks the study** (Results stayed empty for ever; also in 1.62.0). A round is not sent when the program is not on this PC, also from the command line.
-- **Sweeps: the app says when the program changed between rounds**, and offers not to count the earlier ones. Run and Results always show the same best. A study copied together with its program runs its own copy.
-- **Sweeps, what is sent to others:** the best in Excel has a sheet with the study, goal, limits and what it was computed on; the report no longer names folders of your PC.
-- **Sweeps: results are read from the folder your command really writes to**, also when it adds to `{{results_dir}}` (`{{results_dir}}\\round{{round}}`, a folder for each run); every such run was reported as missing. The app says that `{{results_dir}}` has the round in it already, and offers to take a second one out.
-- **Sweeps:** a way of choosing the next round picked after changing values holds; a scenario the command does not send is said before the round, with a button that adds it; a wrapper that writes to a folder of its own is not moved to another; the first save says why it is asked and offers the program's place and name.
-- **Sweeps: a goal set after round 1** on a column nobody had named left "0 hold" and nothing for round 2.
-- **Sweeps, *Remove duplicate rows* did nothing** while the source column was added, which is the default.
-- **Sweeps: the table of all rounds follows your columns.** Its columns are the columns of now, in your order, with each run's number. A renamed column has one name in every round, an added one has the value you gave for the earlier rounds. Renaming a column after a round no longer breaks the next one.
-- **Sweeps: a round is not sent while the study has an error**, also from the command line.
-- **Sweeps: one best everywhere.** Next runs, the study's report, Results and the command line now give the same best. When a set ran again its newest result counts; a crash never replaces a result; a set with a run that gave no result, or with an empty goal value, does not hold. **The best shown for an older study may change.**
-- **Sweeps: a result that comes back with slightly different inputs** (90 as 90.3) is counted under its run's number, with the values that were sent. When most rows of a round do not match its runs, none is counted and an example is said. Files left from an earlier round are no longer read as the new round's.
-- **Sweeps: every run that was sent is in the round's table**, the failed ones with their reason.
-- **Sweeps: two studies that use one program no longer mix.** A new study keeps its results in a folder of its own; older studies keep theirs; *Empty* is never chosen for you.
-- **Sweeps: a command that sends every run to one file** (a fixed `-per 7`) is stopped before the round, with a button that fixes it.
-- **Sweeps: Undo never takes a round away**, what you type while a round runs stays, and an open results table follows the study's columns, goal and limits at once.
-- **Sweeps: a study changed by the command line or an agent while it is open in the app keeps both sides' changes**; the app shows the other's by itself and asks only about a setting changed on both. One program runs a study at a time.
-- **Sweeps: a new study no longer shows the progress and tables of the one before.**
-- **Sweeps, ready tables: "0 hold" when each set was measured in only some scenarios.** The answer is now by what was measured: how many hold, the best at each scenario and in each table. Merged tables are compared, and their file name is no longer a condition.
-- **Sweeps: columns' roles are guessed from names and data together**, and each guess says why. The merged or added table is the one you work on, by its own name in the tab and the report. When a condition is not used, the page and the report say so.
-- **The automatic report says when it could not judge a table**, and what to do (it said all was well).
-- *Near the best* never leaves the range you typed, never refines a typed list, keeps whole numbers whole and goes down by round steps (500 to 50: 1750, 1800 - not 1748). A limit on an input (azimuth >= 80) also stops new runs that could not meet it.
-- **Sweeps: values typed as a list (`10, 20, 40`) left round 1 with nothing to run** ("list index out of range" under the command). One scenario with no values made a round drop all its other scenarios.
-- **Sweeps: after a round 1 that failed whole, other columns were not sent.** The app sent round 1 again with the old columns; it is now made again from the columns of now.
-- **Sweeps, *Start over* lost what was typed since the last save** (new columns); the study is saved first.
-- **Sweeps: a round that failed whole was not known to the page** until the study was opened again, so there was nothing to start over.
-- **Sweeps: an input with no values, or with words, was sent as 0** in round 1's start grid; it is now said.
-- **Sweeps, *Run settings*: "Unexpected error: list index out of range" under the command** (new in 1.62.0). With a program folder set, a study that gives no run yet - no table, or a condition on the inputs that leaves no set - now says why there is no run to show; a command that comes out empty is said too.
+
+**Sweeps: the answer**
+
+- **One best everywhere:** Run, Data, Results, the report and the command line. The newest result of a combination counts, a crash never replaces a result, and a combination with a missing or empty result does not meet the limits. **The best shown for an older study may change.**
+- The table of all rounds follows your columns: their order and names of now, each once, with the value you gave for the rounds before.
+- Changing what a column is keeps its file, values and limits.
+- Tables whose combinations ran in only some scenarios no longer say that none is good; they are judged where they were measured.
+- What each column is, is guessed from its name and its data together, with the reason.
+- *Remove duplicate rows* did nothing while the source column was added.
+- When the program changed between rounds the app says so, and offers not to count the earlier ones.
+- The report sent to others no longer names folders of your PC.
+
+**Sweeps: the study**
+
+- A study changed by the command line or an agent while it is open in the app keeps both sides' changes, and one program runs it at a time.
+- Undo never takes a round away, and what you type while a round runs stays. A new study no longer shows the progress of the one before.
+
+**The automatic report**
+
+- It says when it could not judge a table, and what to do; it said all was well.
+- It no longer says that inputs act together, or to try beyond the range, when it is only noise.
 
 ### Changed
 
-- **The guides for Sweeps are rewritten and much shorter**, in English and Hebrew, from what people ask: which command to write, what can be saved, where the plot and the best are, exporting the next runs, adding a table, runs that did not come back. *Help ▸ How do I…?* and Ctrl+K answer the same questions, also from inside Sweeps.
-- **Command line:** `study-next` proposes the round as the study says, not always near the best; `study-loop --json` and `study-submit --json` print JSON only. `study-loop` asks before it runs your programs; scripts need `--yes`. `study-set --set` refuses unknown fields and wrong values and leaves the file as it was. `sweep` compares several tables; an unknown `--role` is an error, and it exits 0 when sets hold where they were measured.
+- **"Meets the limit"** takes the place of "holds" in Sweeps, on the screens and in the reports.
+- **The steps are Columns and goal, Run, Data and Results** (Alt+1 to Alt+4). Tables have no Run until *File ▾ ▸ Run more from the app…*. What is rarely needed is under *More*.
+- **The guides for Sweeps are rewritten**, in English and Hebrew, as *How do I…?* questions; *Help ▸ How do I…?* and Ctrl+K answer the same ones, also from inside Sweeps.
+- **Command line:** `study-next` proposes the round as the study says, not always near the best. `study-loop` asks before it runs your programs: scripts need `--yes`. `study-loop --json` and `study-submit --json` print JSON only. `study-set --set` refuses unknown fields and wrong values and leaves the file as it was. `sweep` compares several tables, an unknown `--role` is an error, and it exits 0 when combinations meet the limits where they were measured.
 
 ## 1.62.0 – 2026-12-23
 

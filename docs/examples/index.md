@@ -54,7 +54,7 @@ the same on your own data. Everything works offline; the recordings are written 
 
 | Example | What it shows | Its data |
 |---|---|---|
-| [The settings that hold in every scenario](sweeps.md#the-settings-that-hold-in-every-scenario) | 810 runs of a controller: the sets that hold every limit in every scenario, the decision, the report | CSV, `.svsweep` |
+| [The settings that meet the limits in every scenario](sweeps.md#the-settings-that-meet-the-limits-in-every-scenario) | 810 runs of a controller: the combinations that meet the limits in every scenario, the decision, the report | CSV, `.svsweep` |
 | [A tuning and its working assumptions](sweeps.md#a-tuning-and-its-working-assumptions) | a tuning for a planned mission when payload, wind and temperature are uncertain: Across and the decision page | CSV, `.svsweep` |
 | [A folder of recordings, a row each](sweeps.md#a-folder-of-recordings-a-row-each) | a folder becomes a table, a row per recording; a Monte-Carlo folder as an envelope | ArduPilot `.bin`, CSV |
 | [A smart sweep on your PC](sweeps.md#a-smart-sweep-on-your-pc) | the next runs converge on the best gains with far fewer runs; then one gain set for three drones ([the demo](../smart-sweep-demo.md), [common gains](../common-gains.md)) | a simulation program, CSV |

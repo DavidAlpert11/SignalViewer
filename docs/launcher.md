@@ -13,7 +13,7 @@ values to run ─► a command per run ─► your program (this PC, a wrapper, 
      └────────── the best so far ◄── results, read from where the runs write them
 ```
 
-The first round, step by step, is in the [user guide](GUIDE.md#13-sweeps-many-runs-and-which-combination-is-best). This page has the rest: every
+The first round, step by step, is in the [user guide](GUIDE.md#how-do-i-run-my-program-many-times). This page has the rest: every
 placeholder, setting and file.
 
 ## Which command do I write?
@@ -57,8 +57,8 @@ takes how another study runs. Under the field stands what each `{{…}}` became 
 - A column that has the name of a placeholder (`run_id`, `round` …) still goes into `{{param_pairs}}`; by name, the placeholder wins.
 - `pairs_exclude` (in the file's `launcher` block) leaves columns out of `{{param_pairs}}`.
 
-**A value that is a field of a file.** For a program that takes `cfg/scen.xml:distance 30`, give the file in *Columns and goal ▸ File* beside that
-input. The table and the charts keep the short name. The app says whether the file and the field are there and the value now; it never changes
+**A value that is a field of a file.** For a program that takes `cfg/scen.xml:distance 30`, write it with its file in the pasted line, or in *Columns and goal* choose *⋯ ▸ The file it is a field of…* in
+that input's row. The table and the charts keep the short name. The app says whether the file and the field are there and the value now; it never changes
 the file.
 
 **A parameters file per run.** Take a real one (XML or JSON), put `{{Kp}}` in place of each value, save it beside the study and set
@@ -70,7 +70,7 @@ reads its own line. `tools/own_exe/program.c` shows how in C.
 
 ## The Run step
 
-The answer is on top: which round and how many runs, what they are, how long they will take when a run was timed before (*Try one*, or an earlier round), and the
+On top: which round and how many runs, what they are, how long they will take when a run was timed before (*Try one*, or an earlier round), and the
 best so far. While some of the values typed have not run it says so ("50 of 234 combinations, spread over all of them"), and *Run all* or *Run all that are left*, with the runs and
 the time, is one press beside it. Beside it are the one main button, **Run 20 runs**, *Try one* and *More*. *Try one* goes to `next/try_run`, so no round and no result changes.
 
@@ -113,6 +113,7 @@ Round 1 takes all the values, *the first*, a *spread*, *a few of each column's v
 | | what it runs | in the study file, `next` |
 |---|---|---|
 | **the next of the values typed** | the sets not run yet, in order or spread | `"strategy": "pool"` |
+| **all that are left** | every combination typed that was not sent yet | `"strategy": "left"` |
 | **near the best, in finer steps** | around the best sets, their edges and gaps | `"strategy": "near"` |
 | **around ★, finer steps** | the best with one input moved at a time, half way to what was run beside it; untick an input to leave it (*Results ▸ Look closer around ★* opens it) | `"strategy": "near", "around": {"of": "best", "not": ["gain"]}` |
 | **genetic** | new sets made from the best ones | `"strategy": "genetic"` |
@@ -120,19 +121,19 @@ Round 1 takes all the values, *the first*, a *spread*, *a few of each column's v
 | **values typed for this round** | ranges typed for one round | `"strategy": "manual"` |
 
 - Values you changed in *Columns and goal* since the last round are what the next one runs (*the values I typed*), and the screen says what changed.
-- No way of choosing goes outside the range you typed, or finer than its step. When nothing is left, *Type finer values* leads to the columns. A list (`10, 20,
-  40`) is never filled in between.
+- No way of choosing goes outside the range you typed. *Near the best* goes to finer steps between the values of a range (`20 to 100 step 20`); a list (`10, 20,
+  40`) keeps to its values. Only *around ★* goes between the values of a list, when you tick that input. When nothing is left, *Type finer values* leads to the columns.
 - **My optimizer** gets `{{state}}` (a JSON with every run, the goal and what was tried) and writes `{{out}}` (a CSV, a column per parameter). It runs only when you
   press *Ask my optimizer*. `examples/run_envelope/my_optimizer.py` and `optuna_optimizer.py` are ones to copy.
-- **Scenarios:** *Every scenario for each set* (the default), *One per set (sampled)* to spend less, or *Chosen scenarios*. A set that missed some says so ("3 of 6"), and
-  *Run the missing scenarios* completes it.
+- **Scenarios:** *Every scenario for each set* (the default), *One per set (sampled)* to spend less, or *Chosen scenarios*. A combination that
+  missed some is completed in the next round.
 
 **Round after round by itself.** *Run ▸ More ▸ Run until a stop condition* goes on alone until the first of: a number of rounds or runs, the best improving by less
 than so much, the goal reaching a value, or hours. With nothing set it stops when the best is the same for two rounds, 12 rounds at most.
 
 ### Several outputs with weights
 
-Set *Optimize* on two results or more and each gets a **Weight**. Each result is scaled from its best to its worst, so different units can be added, and the
+Set *Better* on two results or more (*Columns and goal ▸ Good when*) and each gets a **Weight**. Each result is scaled from its best to its worst, so different units can be added, and the
 weighted sum is one score (Results shows it as 1 = the best). The score ranks the sets and leads the next rounds. The scales are measured once, on the runs that meet the limits, and kept in
 the study file, so rounds can be compared; *Measure the scales again* does it on the runs there are now.
 
@@ -171,13 +172,13 @@ columns of now, in your order, so a script finds them by name after any round. E
 
 ## Many rounds, and tables from outside
 
-Which rounds are counted is chosen on the strip over Data and Results ([the guide](GUIDE.md#what-is-computed-rounds-and-tables)). A round that ended is counted by itself. *Details ▾* there has
-each round's *Merge now*, *Re-run failed* and log. A table of older results joins with *+ Table* ([how](GUIDE.md#how-do-i-add-a-table)). On the command line: `study-rounds --count 1-5,9` and `study-add-table`.
+Each round and table has a pill with a tick on top of Data and Results: it says what is counted ([the guide](GUIDE.md#more-when-you-need-it)). A round that ended is counted by itself. *Details ▾* there has
+each round's *Merge now*, *Re-run failed* and log. A table of older results joins with *+ Table* ([how](GUIDE.md#how-do-i-add-last-years-table)). On the command line: `study-rounds --count 1-5,9` and `study-add-table`.
 
 ## What can I save?
 
-*Save ▾* has **The study**, **A template** and **Export…** ([what is in each](GUIDE.md#what-can-i-save-and-export)). A template keeps the scripts it runs from its folder too. *Export…* also writes **the columns and the goal as a CSV** to edit
-in Excel; *From a template… ▸ From a file…* takes it back and says which line is wrong when one is:
+*Save ▾* has **The study**, **A template** and **Export…** ([going on tomorrow](GUIDE.md#how-do-i-go-on-tomorrow)). A template keeps the scripts it runs from its folder too. *Export…* also writes **the columns and the goal as a CSV** to edit
+in Excel; *Save ▾ ▸ From a template… ▸ From a file…* takes it back and says which line is wrong when one is:
 
 ```text
 name,role,values,file,link,at_least,at_most,optimize,weight
@@ -222,7 +223,7 @@ ended. When it fails the round says what happened, and *Merge again* tries again
 
 ## Monte Carlo on the command line
 
-With *Columns and goal ▸ Monte Carlo* on ([what it does](common-gains.md#monte-carlo)), the seed is not in `{{param_pairs}}`; it goes by `{{seed}}`:
+With *Columns and goal ▸ More ▸ Monte Carlo* on ([what it does](common-gains.md#monte-carlo)), the seed is not in `{{param_pairs}}`; it goes by `{{seed}}`:
 
 | placeholder | *One run per seed* | *My program runs them* |
 |---|---|---|
@@ -276,11 +277,13 @@ The results are merged once, when the round has ended. With no time limit and no
 **HPC Pack** (not verified): `tools/hpc/run_one.ps1` is one task of a parametric sweep, `tools/hpc/submit_round.ps1` submits a round of them.
 **Without a farm:** `tools/launcher_mock.py` plays one; `--fail-rate 0.1` fails some runs on purpose.
 
-<!-- layout: the button comes with the leaner Results (T1) -->
-
 ## Run the interesting ones again, with a recording
 
-Most runs write one row. To see what happens inside a few of them, run those again with a recording along the simulation. It is not a round and enters no table:
+Most runs write one row. To see what happens inside a few of them, run those again with a recording along the simulation: *Results ▸ Run it again with a recording*, or tick several in the list. It is
+not a round and enters no table. The first time you say what makes your program record: a value it reads, pasted as in your line (`../model/config.xml:record 1`), or words added to the command (`-record`). It is kept in the
+study. Each run gets a folder of its own (`stat/<study>/recorded_1/run_1`) and runs in its worst scenario unless you say otherwise. When the program writes the recording elsewhere, say the folder and the name, with the run's number in it: `flight_{{run_index}}.bin`.
+
+The list says for each one whether the result came out *as before* - when not, the program does not repeat itself, or it changed. *Open* shows it in Recordings, with *Back to the study* above it. On the command line:
 
 ```bash
 signalviewer-cli study-record tune.svstudy.json --top 2 --record-value "../model/config.xml:record=1" --yes
@@ -288,10 +291,7 @@ signalviewer-cli study-record tune.svstudy.json --sets azimuth=60,distance=2000 
 signalviewer-cli study-record tune.svstudy.json                    # the recordings there are, and their files
 ```
 
-Say once what makes your program record: a value it reads (`--record-value`, sent beside the inputs) or words added to the command (`--record-words=-record`). It is kept in the study. Each run gets a folder of its own (`stat/<study>/recorded_1/run_1`) and runs in its
-worst scenario unless you say otherwise. When the program writes the recording elsewhere, say where: `--written-to "../logs/flight_{{run_index}}.bin"`.
-
-The answer says for each one whether the result came out as before - when not, the program does not repeat itself, or it changed - and where its files are. Open them in *Recordings*.
+`--record-words=-record` and `--written-to "../logs/flight_{{run_index}}.bin"` say the same as the screen.
 
 ## Try it with an example
 

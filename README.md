@@ -65,7 +65,7 @@ use it, every command answers `--json` - [AI agents](https://davidalpert11.githu
 
 **From one run to a whole sweep, in one place, offline:** **1. a run** - open it, look, find what went wrong;
 **2. runs** - a folder of recordings or simulations becomes one table, a row each, a click back to the recording;
-**3. a sweep** - which parameters hold in every scenario, and what to run next.
+**3. a sweep** - which combination is best, whether it is solid, and what to run next.
 
 Made for test engineers (flight, vehicle, bench) and simulation engineers. It runs entirely on your machine: no
 account, no cloud, no telemetry, no internet.
@@ -101,10 +101,10 @@ account, no cloud, no telemetry, no internet.
   with the final table, by the platform's profile. The report *Flight end to end* opens on the trajectory in 3D, draws
   the sensors and the navigation as vectors, and compares several flights; a simulation written in several files is
   joined into one recording.
-- **Sweeps** – the best combination, and whether it holds in every scenario: paste the command line that already works, say
+- **Sweeps** – the best combination, whether it is solid, and what would change the decision: paste the command line that already works, say
   what changes from run to run, and the app runs your program round after round until the best stops changing. Results opens
   with the best, Data draws every combination, and a table of older results joins or is only compared. *Across a column*: the set chosen for one payload (or mission, or scenario) run at the others -
-  where it still holds, which limit stops it, what it costs scenario by scenario, the one set that fits them all - as
+  where it still meets the limits, which limit stops it, what it costs scenario by scenario, the one set that fits them all - as
   a report ([an example](examples/sweeps/payload_transfer_README.md)); with several *working assumptions* (payload,
   wind, temperature) every combination of them, the most likely first, and which one costs most when it is wrong
   (the report's charts live: hover, zoom); and the report opens on
@@ -186,8 +186,8 @@ Values at the cursor with their units, statistics of what is on screen, modes as
 <a href="docs/images/01_overview.png"><img src="docs/images/01_overview.png" alt="Several plots on one time axis: the legend with values at the cursor and their units, the modes as a band inside the plot"></a>
 </td>
 <td width="50%" valign="top">
-<b>Choose parameters that hold everywhere</b><br>
-Filter on any axis – the count and the table follow; which sets hold in every scenario, the next runs to make.
+<b>Choose the best combination, and know why</b><br>
+Filter on any axis – the count and the table follow; which combinations meet the limits in every scenario, the next runs to make.
 <a href="https://davidalpert11.github.io/SignalViewer/smart-sweep-demo/">Smart-sweep demo</a><br><br>
 <a href="docs/images/45_sweeps_filter.gif"><img src="docs/images/45_sweeps_filter.gif" alt="Sweeps, All runs: a filter on energy and then on roll error narrows the 810 runs step by step; the count above the plot follows each step"></a>
 </td>
@@ -358,7 +358,7 @@ and `report --out report.md` gives it a report to read. Every number still compu
 
 **לראות בלי להתקין:** [דוח חי](https://davidalpert11.github.io/SignalViewer/live/flight_report.he.html) שנכתב לבד מלוג טיסה לדוגמה; או, עם [uv](https://docs.astral.sh/uv/), לנסות בשורה אחת: <code dir="ltr">uvx --from signalviewer signalviewer-cli examples</code> ואז <code dir="ltr">report --auto</code> על אחת הדוגמאות.
 
-**מריצה אחת ועד מעטפת ריצה שלמה, במקום אחד:** **1. ריצה** – פותחים, מסתכלים, מוצאים מה השתבש; **2. ריצות** – תיקייה של הקלטות או סימולציות הופכת לטבלה אחת, שורה לכל ריצה, קליק בחזרה להקלטה; **3. מעטפות ריצה** – אילו פרמטרים עומדים בכל תרחיש, ומה להריץ אחר כך.
+**מריצה אחת ועד מעטפת ריצה שלמה, במקום אחד:** **1. ריצה** – פותחים, מסתכלים, מוצאים מה השתבש; **2. ריצות** – תיקייה של הקלטות או סימולציות הופכת לטבלה אחת, שורה לכל ריצה, קליק בחזרה להקלטה; **3. מעטפות ריצה** – איזה צירוף הוא הטוב ביותר, האם הוא יציב, ומה להריץ אחר כך.
 
 - **כל נתון של סדרת זמן:** CSV, Parquet, HDF5, ‏`.mat` של MATLAB / Simulink, ‏CAN עם `.dbc`, ‏ROS 2 ‏`.mcap`, לוגי טיסה – או פורמט משלכם דרך קורא קצר בפייתון.
 - **מה השתנה?** שני סמנים סביב הרגע: הסיגנלים שיצאו מהטווח הרגיל שלהם, לפי סדר הזמן, ומי הוביל את מי.
@@ -368,7 +368,7 @@ and `report --out report.md` gives it a report to read. Every number still compu
 - **עובר / נכשל שאפשר להגן עליו:** דרישות (התייצבות, חריגה, זמן עלייה, מעקב, קצב, סדר אירועים), מגבלות לפי שלב או מצב, ריצת ייחוס עם טולרנסים ואיכות נתונים – פסק דין לכל קובץ ולכל ריצה, ואותן בדיקות גם ב־CI.
 - **מסתכלת בעצמה:** ערכים שאינם מספרים, תנודות, כל זוג של פקודה ומדידה, בדיקת תקינות ללוג טיסה וכללים משלכם; מה שאפשר לעשות עם קובץ נאמר בשורה אחת כשהוא נפתח.
 - **ההקלטה העשירית:** קובץ נפתח ואומר מה השתנה מאז הקודם מסוגו; היסטוריה של המתקן ובסיס מהריצות הטובות שלכם; ממצא שסומן "לא בעיה" נשאר כך; יחידות בשמות מומרות; כל מה שנוחש מהשמות מתוקן בקובץ אחד ליד ההקלטה.
-- **מעטפות ריצה (Sweeps):** הצירוף הטוב ביותר, והאם הוא עומד בכל מצב: מדביקים את שורת הפקודה שכבר עובדת, אומרים מה משתנה מריצה לריצה, והאפליקציה מריצה את התוכנית שלכם סבב אחרי סבב עד שהטוב ביותר מפסיק להשתנות. *לאורך עמודה*: הצירוף שנבחר למטען אחד (או משימה, או תרחיש) כשהוא רץ באחרים – איפה הוא עדיין עומד, איזה אילוץ עוצר אותו, מה המחיר בכל תרחיש, והצירוף האחד שמתאים לכולם – כדוח ([דוגמה](examples/sweeps/payload_transfer_README.md)); עם כמה *הנחות עבודה* (מטען, רוח, טמפרטורה) – כל הצירופים שלהן, מהסביר ביותר, ואיזו הנחה עולה הכי הרבה כשהיא שגויה; והדוח נפתח ב**החלטה** למנהל – ההמלצה, ההחלטה הנדרשת ומחירה, כל מקרה בלחיצה, מצב הצגה כשקפים, כל הגרפים מתחת, ועריכה באזור הדוחות ([דוגמה](https://davidalpert11.github.io/SignalViewer/live/sweeps-working-assumptions.html)).
+- **מעטפות ריצה (Sweeps):** הצירוף הטוב ביותר, האם הוא יציב, ומה היה משנה את ההחלטה: מדביקים את שורת הפקודה שכבר עובדת, אומרים מה משתנה מריצה לריצה, והאפליקציה מריצה את התוכנית שלכם סבב אחרי סבב עד שהטוב ביותר מפסיק להשתנות. *לאורך עמודה*: הצירוף שנבחר למטען אחד (או משימה, או תרחיש) כשהוא רץ באחרים – איפה הוא עדיין בתוך הגבולות, איזה אילוץ עוצר אותו, מה המחיר בכל תרחיש, והצירוף האחד שמתאים לכולם – כדוח ([דוגמה](examples/sweeps/payload_transfer_README.md)); עם כמה *הנחות עבודה* (מטען, רוח, טמפרטורה) – כל הצירופים שלהן, מהסביר ביותר, ואיזו הנחה עולה הכי הרבה כשהיא שגויה; והדוח נפתח ב**החלטה** למנהל – ההמלצה, ההחלטה הנדרשת ומחירה, כל מקרה בלחיצה, מצב הצגה כשקפים, כל הגרפים מתחת, ועריכה באזור הדוחות ([דוגמה](https://davidalpert11.github.io/SignalViewer/live/sweeps-working-assumptions.html)).
 - **התוכנית שלכם, סבב אחרי סבב:** מקלידים את הערכים כמו שאומרים אותם (20 עד 80 בקפיצות של 5) או כמו ב־MATLAB (<code dir="ltr">1:1:15, 18</code>), אומרים מה טוב, ומריצים – במקביל על המחשב הזה (כל הליבות פחות אחת כברירת מחדל), או הסבב כולו ל־wrapper או לחווה; הערכים בקובץ פרמטרים או בשורת הפקודה שלה (<code dir="ltr">-per {{run_index}} {{param_pairs}}</code>). קובצי התוצאות, בכל שם, מתמזגים לטבלה אחת ונבדקים; הסבב הבא – הבאים מהערכים שהוקלדו, ליד הטוב ביותר, אלגוריתם גנטי או אופטימייזר משלכם – עד תנאי עצירה. בחירות תכן (PID או LQR, ומתחת מסנן A או B) מושוות כל אחת בכיוונון הטוב ביותר שלה. **מונטה קרלו:** כל צירוף רץ עם אותם זרעים אקראיים ונשפט על פני הדגימות שלו, עם רווח של 95% ו"טוב מהשני" או "צריך עוד דגימות". לנסות: מעטפות ריצה ← דוגמאות: תוכניות שרצות – שבעה־עשר מקרים מודרכים, אחד לכל בחירה, כל אחד רץ עד הסוף עם רשימת צעדים – ואז שמים את התוכנית שלכם.
 - **מבתים לסיגנלים:** קו שהוקלט בית אחר בית, או שמאזינים לו חי בפורט טורי, UDP או TCP: ההודעות נמצאות לבד ומפוענחות להקלטה; החריגות של ערוץ תקשורת נספרות, ולכל אחת אם היא של הקו או של הסניפר.
 - **הנחיה, בקרה וניווט מקצה לקצה:** נותנים לסיגנלים שמות לפי מדריך קצר (או משאירים את שלכם), ובלחיצה אחת השרשרת נבדקת שלב אחרי שלב: ה־6DOF לבדו, נתוני המודל (אווירודינמיקה, אינרציה, מרכז כובד, דחף) לפי היגיון פיזיקלי, חיישנים, ניווט (גם מול ה־IMU שלו לבדו, בלי GPS), חוגי הנחיה והמסלול מול נקודות הציון והמטרה, בקרה, סרווים ומיקסר (הלוך־חזור, סימנים, מול המודל), יחידות לאורך השרשרת וסריקות תדר (רוחב סרט, תהודות, שולי יציבות) - לשונית לכל שלב ודוח עם טבלה מסכמת: באיזה חלק יש שגיאות או מגבלות. הדוח *טיסה מקצה לקצה* נפתח במסלול בתלת־ממד, מצייר את החיישנים והניווט כווקטורים ומשווה כמה טיסות; סימולציה שנכתבה בכמה קבצים מחוברת להקלטה אחת. לולאה שלא שלטה במוד (למשל בשלב ידני) אינה נספרת כשגיאה. לוג שנקטע באוויר מושלם עד הקרקע, ולכל מסלול אפשר להוסיף צל - איפה היה נופל אילו נפל בכל רגע. וגם: זוויות מקווטרניונים, תצוגת יציבה של כל העצמים יחד, נקודות כוון (מטרה, פגיעה, נקודת ציון) וסליידר שובל מתחת לציר הזמן כמו ב־Tacview. לנסות: עזרה ← דוגמאות ← הנחיה, בקרה וניווט - מקצה לקצה.

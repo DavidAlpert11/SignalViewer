@@ -34,6 +34,6 @@ export const en = {
   exPat_leaveOut: "the values to leave out",
   exPat_template: "one run's file, a {{name}} for each value",
   exPat_recording: "the recording's file name",
-  exPat_howMany: "how many sets",
+  exPat_howMany: "how many combinations",
   exPat_inData: "in the data:",
 };

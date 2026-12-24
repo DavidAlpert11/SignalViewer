@@ -50,7 +50,7 @@ export const en = {
   rxWhy_unmatched: "came back with other inputs than it was sent",
   rxRuns: "Runs",
   rxEach: "Show each run",
-  rxEachTip: "A row per run instead of a row per set: to change or untick a single run",
+  rxEachTip: "A row per run instead of a row per combination: to change or untick a single run",
   rxTickSet: "Runs {list} will be sent",
   rxPartly: "{n} of {of} will run",
   rxSetCell: "{c} of runs {list}",
@@ -176,4 +176,6 @@ export const en = {
   rvByLeft: "all that are left ({sets} combinations, {runs} runs)",
   rvLeftSome: "{n} more combinations, spread over the {of} that are left",
   rvRunMore: "Run {n} more, spread over the {of} left: {runs} runs",
+  rvUntickedToo: "the unticked too",
+  rvNoChanges: "without your changes to the list",
 };
