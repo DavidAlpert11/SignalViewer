@@ -474,6 +474,13 @@
        },
        "description": "run number -> {input: its value in this round}"
       },
+      "on": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "description": "numbers of runs that came back in a round not counted (off by themselves) and are to be run again"
+      },
       "off": {
        "type": "array",
        "items": {

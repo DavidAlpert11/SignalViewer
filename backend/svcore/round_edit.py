@@ -20,6 +20,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore import ran_before
 from svcore import study as studies
 
 KEY = "edited_runs"
@@ -39,12 +40,13 @@ class Row:
     was: Dict[str, Any] = field(default_factory=dict)       # the changed ones, as proposed
     added: bool = False
     off: bool = False
+    ran: Optional[int] = None                               # K7: it came back in this round, which is not counted: off until ticked
     problem: Optional[Dict[str, Any]] = None                # {code: empty | number | whole | same, column, value, other}
 
 
 def block(s: studies.Study) -> Optional[Dict[str, Any]]:
     v = s.next.extra.get(KEY)
-    return v if isinstance(v, dict) and (v.get("set") or v.get("off") or v.get("add")) else None
+    return v if isinstance(v, dict) and (v.get("set") or v.get("off") or v.get("on") or v.get("add")) else None
 
 
 def _names(s: studies.Study, table: str) -> Dict[str, str]:
@@ -105,12 +107,16 @@ def rows(s: studies.Study, runs: Sequence[studies.Proposal], edits: Optional[Dic
     """The round's runs with the changes in them, each checked."""
     maps = {t.id: _names(s, t.id) for t in s.tables}
     out = [Row(n=studies.run_index(p) or i + 1, table=p.table, reason=p.reason,
-               values={maps.get(p.table, {}).get(own, own): plain(v) for own, v in p.values.items()}) for i, p in enumerate(runs)]
+               values={maps.get(p.table, {}).get(own, own): plain(v) for own, v in p.values.items()}, ran=p.extra.get(ran_before.MARK)) for i, p in enumerate(runs)]
     if not edits:
+        for r, p in zip(out, runs):
+            r.off = ran_before.held(p)
         return out
     cols = columns(s, runs)
     first = s.tables[0].id if s.tables else ""
     off = {int(x) for x in edits.get("off") or [] if _number(x)}
+    on = {int(x) for x in edits.get("on") or [] if _number(x)}
+    off |= {r.n for r, p in zip(out, runs) if ran_before.held(p) and r.n not in on}
     change = edits["set"] if isinstance(edits.get("set"), dict) else {}
     for r in out:
         for c, v in (change.get(str(r.n)) or {}).items():
@@ -170,13 +176,16 @@ def refuse(rs: Sequence[Row]) -> None:
     bad = [said(r) for r in rs if r.problem]
     if bad:
         raise LauncherError(" ".join(bad[:5]) + (f" ({len(bad)} runs in all.)" if len(bad) > 5 else ""))
+    if not any(not r.off for r in rs) and rs and all(r.ran is not None for r in rs):
+        raise LauncherError(f"These combinations came back in round {', '.join(str(k) for k in sorted({r.ran for r in rs if r.ran}))}, which is not counted: "
+                            "count it again, or tick the runs to run them again.")
     if not any(not r.off for r in rs):
         raise LauncherError("No run is ticked: tick at least one run of the round, or go back to the proposal.")
 
 
 def counts(rs: Sequence[Row]) -> Dict[str, int]:
     return {"changed": sum(1 for r in rs if r.changed and not r.off), "added": sum(1 for r in rs if r.added and not r.off),
-            "off": sum(1 for r in rs if r.off)}
+            "off": sum(1 for r in rs if r.off and r.ran is None)}
 
 
 def proposals(s: studies.Study, k: int, rs: Sequence[Row], everyone: bool = False) -> List[studies.Proposal]:
@@ -286,6 +295,7 @@ def import_csv(s: studies.Study, k: int, proposal: str, runs: Sequence[studies.P
     ids = [t.id for t in s.tables]
     by_n = {r.n: r for r in base}
     left = dict(by_n)
+    here: List[int] = []
     change: Dict[str, Dict[str, Any]] = {}
     add: List[Dict[str, Any]] = []
     for i, (line, cells) in enumerate(lines[1:]):
@@ -302,14 +312,19 @@ def import_csv(s: studies.Study, k: int, proposal: str, runs: Sequence[studies.P
                 left[r.n] = r
             add.append({**({"table": table} if table else {}), "values": vals})
             continue
+        if r.ran is not None:                               # in the file: wanted
+            here.append(r.n)
         diff = {c: v for c, v in vals.items() if c in r.values and r.values[c] != v}
         if diff:
             change[str(r.n)] = diff
     out: Dict[str, Any] = {"round": k, "proposal": proposal}
     if change:
         out["set"] = change
+    left = {n: r for n, r in left.items() if r.ran is None}          # (those are off by themselves)
     if left:
         out["off"] = sorted(left)
+    if here:
+        out["on"] = sorted(here)
     if add:
         out["add"] = add
     return out
@@ -317,7 +332,7 @@ def import_csv(s: studies.Study, k: int, proposal: str, runs: Sequence[studies.P
 
 def as_json(rs: Sequence[Row]) -> List[Dict[str, Any]]:
     return [{"n": r.n, "table": r.table, "values": r.values, **({"changed": r.changed, "was": r.was} if r.changed else {}), **({"added": True} if r.added else {}),
-             **({"off": True} if r.off else {}), **({"problem": r.problem} if r.problem else {})} for r in rs]
+             **({"off": True} if r.off else {}), **({"ran": r.ran} if r.ran is not None else {}), **({"problem": r.problem} if r.problem else {})} for r in rs]
 
 
 def key_of(d: Dict[str, Any]) -> str:
