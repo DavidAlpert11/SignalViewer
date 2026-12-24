@@ -136,3 +136,20 @@ def test_the_other_inputs_move_around_the_agreed_value(wing):
     space = next_sets.Space(s, list(STAR), np.array([[100, 1250, 1.8]]), refine=True)
     assert space.inside(np.array([[100, 1250, 1.8], [90, 1250, 1.8]])).tolist() == [True, False]
     assert space.snap(np.array([[100, 1303, 1.8]]))[0][0] == 100
+
+
+def test_a_typed_list_starts_unticked_and_the_user_wins(wing):
+    """T5: 1, 1.4, 1.8 is what gain can be; 60:20:160 is only how finely azimuth was looked at."""
+    ticks = lambda: {x["column"]: x["on"] for x in around.look(wing)["inputs"]}          # noqa: E731
+    assert ticks() == {"az": True, "dist": True, "gain": True}                          # nothing but lists: all of them
+    wing.search.params["az"].extra["text"] = "60:20:160"
+    assert ticks() == {"az": True, "dist": False, "gain": False}
+    got = around.look(wing)
+    assert got["sets"] == len(got["inputs"][0]["values"]) and got["inputs"][2]["values"]             # said, and not sent
+    for said in ([], ["az"]):
+        around.keep(wing, said)
+        S.save(wing)
+        wing = S.load(wing.path)
+        assert ticks() == {n: n not in said for n in ("az", "dist", "gain")}
+        wing.next.extra["around"]["of"] = "best"
+        assert around.done(wing) and wing.next.extra["around"] == {"not": said}
