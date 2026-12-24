@@ -1324,11 +1324,24 @@ def _sweep_options(a, df, q: dict) -> dict:
     return tree
 
 
-def _sweep_groups(a, d: dict, params: list, outputs: list) -> list:
+def _measured(p, i: int) -> dict:
+    """{"measured_at": ...} of a set that did not run in every scenario: its number is of those only, never beside another's."""
+    from svcore.sweep.evaluate import is_ready, measured_at
+    return {"measured_at": measured_at(p, i)} if is_ready(p) and p.holds and p.covered[i] < p.n_combos else {}
+
+
+def _best_said(b: dict) -> str:
+    """"Kp=0.4, goal=8.2 (measured at wind 5)"."""
+    at = "; ".join(", ".join(f"{k} {v}" for k, v in x.items()) for x in b.get("measured_at") or [])
+    return ", ".join(f"{k}={v}" for k, v in b.items() if k != "measured_at") + (f" (measured at {at})" if at else "")
+
+
+def _sweep_groups(a, d: dict, p) -> list:
     """SX7: each group's sets beside All's - how many, how many hold, its best, each output's min / mean / max."""
     import numpy as _np
     import pandas as _pd
     from svcore.sweep.derived import row_formula
+    params, outputs = list(p.params), list(p.outputs)
     cols = [c for c in params + outputs if c in d]
     frame = _pd.DataFrame({c: d[c] for c in cols})
     goal = _np.asarray(d["#goal"], float) if "#goal" in d else None
@@ -1352,7 +1365,7 @@ def _sweep_groups(a, d: dict, params: list, outputs: list) -> list:
         out.append({"name": name if g != "All=True" else "All", "where": None if expr == "True" else expr,
                     "sets": len(idx), "holding": int(holds[m].sum()),
                     "best": None if best is None else {**{p: _py_value(d[p][best]) for p in params},
-                                                       **({"goal": float(goal[best])} if goal is not None else {})},
+                                                       **({"goal": float(goal[best])} if goal is not None else {}), **_measured(p, best)},
                     "outputs": stats})
     return out
 
@@ -1379,7 +1392,7 @@ def _sweep_by_table(df, p, ans) -> list:
         b = min(ranked, key=lambda i: rank[i]) if ranked else None
         out.append({"table": name, "sets": len(idx), "holding": int(holds[idx].sum()) if idx else 0,
                     "best": None if b is None else {**{c: _py_value(d[c][b]) for c in p.params if c != src},
-                                                    **({"goal": float(d["#goal"][b])} if "#goal" in d else {})}})
+                                                    **({"goal": float(d["#goal"][b])} if "#goal" in d else {}), **_measured(p, b)}})
     return out
 
 
@@ -1449,13 +1462,13 @@ def cmd_sweep(a) -> int:
             file = boss_page.stem(os.path.basename(paths[0])) if len(paths) == 1 else " + ".join(boss_page.stem(os.path.basename(x)) for x in paths)
             boss_file.write(boss_page.page(p, ans, q, told, boss_file.words(a.lang), a.lang, whose[0], whose[1], title=boss_page.called(whose[0], file, p, q)), os.path.abspath(a.page))
         left = left_of(p, d)
-        groups = _sweep_groups(a, d, list(p.params), list(p.outputs)) if a.group else None
+        groups = _sweep_groups(a, d, p) if a.group else None
     except Exception as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
     order = [i for i in _np.argsort(d["#rank"]) if _np.isfinite(d["#rank"][i])] or list(_np.where(d["#holds"] == 1)[0])
     best = [{**{c: _py_value(d[c][i]) for c in p.params},
-             **({"goal": float(d["#goal"][i])} if "#goal" in d else {})} for i in order[: a.top]]
+             **({"goal": float(d["#goal"][i])} if "#goal" in d else {}), **_measured(p, i)} for i in order[: a.top]]
     if a.export:                                  # every set: its parameters, outputs, verdict, goal, rank, groups
         import pandas as _pd
         from svcore.sweep.derived import row_formula
@@ -1503,16 +1516,16 @@ def cmd_sweep(a) -> int:
         for c in [] if part and not part["whole"] else ans["conditions"]:        # "met by 0" of what no set could meet
             print(f"  {c['label']}: met by {c['met']}")
         for i, b in enumerate(best, 1):
-            print(f"  {i}. " + ", ".join(f"{k}={v}" for k, v in b.items()))
+            print(f"  {i}. " + _best_said(b))
         for line in lines_of(told):
             print("  " + line)
         for t in by_table:
-            print(f"  {t['table']}: {t['sets']} combinations, {t.get('holding_where_run', t['holding'])} meet the limits" + ("; best " + ", ".join(f"{k}={v}" for k, v in t["best"].items()) if t["best"] else ""))
+            print(f"  {t['table']}: {t['sets']} combinations, {t.get('holding_where_run', t['holding'])} meet the limits" + ("; best " + _best_said(t["best"]) if t["best"] else ""))
         if tree_ans is not None:
             _print_tree(tree_ans["children"], 1)
-            print(f"  best branch: {tree_ans['bestLeaf'] or 'none meets the limits'}")
+            print(f"  best branch: {tree_ans['bestLeaf'] or ('none over all the scenarios (each was measured in some of them only)' if tree_ans['where'] else 'none meets the limits')}")
         for g in groups or []:
-            print(f"  group {g['name']}: {g['sets']} combinations, {g['holding']} meet the limits" + (f"; best {g['best']}" if g["best"] else ""))
+            print(f"  group {g['name']}: {g['sets']} combinations, {g['holding']} meet the limits" + ("; best " + _best_said(g["best"]) if g["best"] else ""))
     held = part["holding"] if part and not part["whole"] else n["holding"]
     return 0 if held >= a.min_holding else 1
 

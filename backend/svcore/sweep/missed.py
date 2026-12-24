@@ -1,7 +1,7 @@
 """C4: a ready table where a set of parameters did not run in every scenario (each Kp + Ki measured at one wind). "Holds in
 every scenario" has no answer there - 0 of 720 is not a finding - so the answer is what was measured: how many sets meet
 every limit in the scenarios they ran, and the best of each scenario. Never "worst case", never one best over all."""
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -81,6 +81,44 @@ def best_alone(p: Prepared, q: Dict, at: Optional[Dict[str, Any]] = None, source
     rows = p2.df[p2.set_id == i]
     return {"params": params, "goal": goals[0]["value"], "goals": goals, "set": int(np.flatnonzero(same)[0]),
             "at": {h: _py(rows[h].iloc[0]) for h in p2.holds}}
+
+
+class Together:
+    """Several goals, several choices side by side (Decide by a parameter, the design choices): every choice's sets on ONE scale - the
+    ranking of the whole answer, or of one scenario's (as `best_alone`). Each choice scored by itself, two scores cannot be compared,
+    and the first goal alone is not what the headline ranks by."""
+
+    def __init__(self, table: pd.DataFrame, q: Dict) -> None:
+        self.table, self.q, self.kept = table, {**{k: v for k, v in q.items() if k not in ("counting", "study", "sources_not_counted")}, "_also": True}, {}  # type: ignore[var-annotated]
+
+    def ranked(self, picks: Sequence[Tuple[str, Any]], at: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+        """The sets of one choice (`picks`: its columns' values), best first: {params, goal, score}."""
+        key = repr(at)
+        if key not in self.kept:
+            ask = {**self.q, "holdValues": {**(self.q.get("holdValues") or {}), **{h: [v] for h, v in (at or {}).items() if v is not None}}}
+            try:
+                p = prepare(self.table, ask)
+                self.kept[key] = (p, answer(p, ask)["data"], p.df.iloc[p.first_row])
+            except QuestionError:
+                self.kept[key] = None
+        if self.kept[key] is None:
+            return []
+        p, d, first = self.kept[key]
+        mine = np.isfinite(d["#rank"])
+        for c, v in picks:
+            mine &= same_value(first[c], v)
+        rows = sorted(np.flatnonzero(mine), key=lambda i: d["#rank"][i])
+        return [{"params": {c: _py(first[c].iloc[i]) for c in p.params}, "goal": _py(d["#goal"][i]), "goals": [{"column": o["column"], "value": _py(np.asarray(d["#goal" if k == 0 else f"#obj{k}"], float)[i])}
+                 for k, o in enumerate(self.q["objectives"]) if k == 0 or f"#obj{k}" in d], "score": -float(d["#rank"][i])} for i in rows]
+
+
+def same_value(s: pd.Series, v: Any) -> np.ndarray:
+    if pd.api.types.is_numeric_dtype(s):
+        try:
+            return s.to_numpy(dtype=float) == float(v)
+        except (TypeError, ValueError):
+            return np.zeros(len(s), bool)
+    return (s.astype(str) == str(v)).to_numpy()
 
 
 def missed(p: Prepared, q: Dict, holds: np.ndarray, source: str = "", always: bool = False) -> Optional[Dict[str, Any]]:

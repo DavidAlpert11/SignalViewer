@@ -115,7 +115,7 @@ export interface OptionTreeNode {
   path: { column: string; value: string }[]; label: string; column: string; value: string; own: string[];
   runs: number; sets: number; holding: number; best: OptionSet | null; closest: OptionSet | null;
   /** measured in some scenarios only: the best in each, ★ the best of the choices there */
-  each?: { at: Record<string, string | number>; sets: number; holding: number; goal: number | null; params: Record<string, string | number | null> | null; star?: boolean }[] | null;
+  each?: { at: Record<string, string | number>; sets: number; holding: number; goal: number | null; /** several goals: each one's number */ goals?: { column: string; value: number | null }[]; params: Record<string, string | number | null> | null; star?: boolean }[] | null;
   price?: number | null; pricePct?: number | null; isBest?: boolean; why?: string;
   top?: OptionSet[]; option?: string; children?: OptionTreeNode[]; bestChild?: string | null;
 }

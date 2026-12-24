@@ -60,7 +60,7 @@ export const he: typeof en = {
   tpCut_again: "ריצות שהוחלפו בתוצאה חדשה יותר: {n}",
   tpCut_excluded: "שהוצאו ביד: {n}",
   tpCut_where: "בגלל התנאי {expr}: {n}",
-  tpCut_values: "ערכים של {names} שהושארו בחוץ: {n}",
+  tpCut_values: "{n} ריצות בערכים של {names} שהושארו בחוץ",
   tpCut_only: "ערך אחר של {names}: {n}",
   tpCut_other: "לא בטבלה: {n}",
   tpFixed: "ערכים ששונו ביד: {n}",

@@ -67,14 +67,15 @@ def _each(table: pd.DataFrame, q: Dict, cnt: Optional[counted.Counting]) -> Dict
     for c in pd.unique(chip):
         at = np.flatnonzero(chip == c)
         r = np.where(holds[at], rank[at], np.nan)
-        best = None
+        best, part = None, False
         if np.isfinite(r).any():
             i = int(at[np.nanargmin(r)])
+            part = cnt is None and d["#complete"][i] != 1              # (as the headline: the first ran in some scenarios only - no best over all)
             best = {"values": {x: _py(d[x][i]) for x in p.params if x != CHIP}, "goal": _py(d["#goal"][i]) if "#goal" in d else None,
                     **({"score": _py(d["#score"][i])} if "#score" in d else {})}
         out[str(c)] = {"sets": int(len(at)), "holding": int(holds[at].sum()), "best": best,
                        # its sets ran only some of the scenarios (a round of the missing ones): no best by itself
-                       "part": bool((d["#complete"][at] != 1).all())}
+                       "part": bool((d["#complete"][at] != 1).all()) or part}
     return out
 
 

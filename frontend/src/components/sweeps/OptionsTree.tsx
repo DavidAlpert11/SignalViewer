@@ -62,7 +62,7 @@ export default function OptionsTree({ study }: { study: Study }) {
             )}
             <p className="hint">{t(a.goal.direction === "max" ? "rvLarge" : "rvSmall", { c: `\u2068${a.goal.column}\u2069` })}</p>
             {(a.unused ?? []).map((c) => <p key={c} className="hint" data-left={c}>{t("swLeftOutEach", { c: `\u2068${c}\u2069` })}</p>)}
-            <ul className="sw-opt-nodes" role="tree">{a.children.map((n) => <Node key={n.label} t={t} n={n} depth={1} fold={fold} siblings={a.children} goal={`\u2068${a.goal.column}\u2069`} />)}</ul>
+            <ul className="sw-opt-nodes" role="tree">{a.children.map((n) => <Node key={n.label} t={t} n={n} depth={1} fold={fold} siblings={a.children} goal={`\u2068${a.goal.column}\u2069`} limited={a.conditions.length > 0} />)}</ul>
             {!!q.split && <p className="hint sw-opt-note">{t("swOptionsSplitNote")}</p>}
           </>
         )}
@@ -70,7 +70,7 @@ export default function OptionsTree({ study }: { study: Study }) {
   );
 }
 
-function Node({ t, n, depth, fold, siblings, goal }: { t: TFn; n: OptionTreeNode; depth: number; fold: number; siblings: OptionTreeNode[]; goal: string }) {
+function Node({ t, n, depth, fold, siblings, goal, limited }: { /** no limit set: nothing "meets the limits" */ limited: boolean; t: TFn; n: OptionTreeNode; depth: number; fold: number; siblings: OptionTreeNode[]; goal: string }) {
   const win = siblings.find((x) => x.isBest);
   const head = (
     <span className="sw-opt-node-head">
@@ -82,10 +82,10 @@ function Node({ t, n, depth, fold, siblings, goal }: { t: TFn; n: OptionTreeNode
   );
   const body = (
     <div className="sw-opt-node-body">
-      <div className="hint">{t("swOptionsBranchRuns", { sets: n.sets.toLocaleString(), holding: n.holding.toLocaleString() })}</div>
+      <div className="hint">{t(limited ? "swOptionsBranchRuns" : "swOptionsBranchSets", { sets: n.sets.toLocaleString(), holding: n.holding.toLocaleString() })}</div>
       {n.each && <ul className="sw-opt-each">{n.each.map((x, i) => (
-        <li key={i} data-star={x.star ? 1 : undefined}><bdi>{setSaid(x.at)}</bdi>: {x.goal === null ? <span className="hint">{x.holding > 0 ? t("swOptionsNoValue", { g: goal }) : t("swOptionsNoneHolds")}</span> : <>{x.star && <span className="fr-star ok">★</span>}<b dir="ltr">{num(x.goal)}</b> · <bdi>{setSaid(x.params ?? {})}</bdi></>}
-          <span className="hint"> · {t("rvByTableOf", { k: x.holding, n: x.sets, p: Math.round((100 * x.holding) / Math.max(1, x.sets)) })}</span></li>))}</ul>}
+        <li key={i} data-star={x.star ? 1 : undefined}><bdi>{setSaid(x.at)}</bdi>: {x.goal === null ? <span className="hint">{x.holding > 0 ? t("swOptionsNoValue", { g: goal }) : t("swOptionsNoneHolds")}</span> : <>{x.star && <span className="fr-star ok">★</span>}<b dir="ltr">{x.goals ? x.goals.map((g) => `${g.column} ${num(g.value)}`).join(" · ") : num(x.goal)}</b> · <bdi>{setSaid(x.params ?? {})}</bdi></>}
+          {limited && <span className="hint"> · {t("rvByTableOf", { k: x.holding, n: x.sets, p: Math.round((100 * x.holding) / Math.max(1, x.sets)) })}</span>}</li>))}</ul>}
       {!n.each && n.best && <div className="sw-opt-set" dir="ltr">{setText(n.best)}</div>}
       {!n.each && !n.best && n.closest && <div className="hint">{t("swOptionsClosest", { s: setText(n.closest) })}</div>}
       {n.why && <div className="hint">{n.why}</div>}
@@ -97,7 +97,7 @@ function Node({ t, n, depth, fold, siblings, goal }: { t: TFn; n: OptionTreeNode
         <details open={depth < fold}>
           <summary>{head}</summary>
           {body}
-          <ul className="sw-opt-nodes">{n.children.map((c) => <Node key={c.label} t={t} n={c} depth={depth + 1} fold={fold} siblings={n.children!} goal={goal} />)}</ul>
+          <ul className="sw-opt-nodes">{n.children.map((c) => <Node key={c.label} t={t} n={c} depth={depth + 1} fold={fold} siblings={n.children!} goal={goal} limited={limited} />)}</ul>
         </details>
       ) : <>{head}{body}</>}
     </li>

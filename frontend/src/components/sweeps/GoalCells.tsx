@@ -11,6 +11,7 @@ import { conditionsByColumn } from "../../sweeps/goodWords";
 import { GoodCell } from "./ColumnCells";
 import { BulkBar } from "./BulkBar";
 import DistSpark from "./DistSpark";
+import { colLabel } from "../../sweeps/view";
 
 /** The goal's cells of the columns' table: what each row asks of its column, and the rows chosen together. */
 export function useGoalCells(study: Study) {
@@ -60,7 +61,7 @@ export function useGoalCells(study: Study) {
     const on = order.includes(col);
     return (
       <td className={`sw-col-name${on ? " sw-pickable" : ""}`} title={on ? `${col} - ${t("swGoalPickHint")}` : col} onClick={on ? (e) => pick(col, e) : undefined}>
-        <span className="sw-ellipsis">{col}</span>{more}
+        <span className="sw-ellipsis">{colLabel(t, study, col)}</span>{more}
         {derivedNames.has(col) && !seen.has(col) && <span className="sw-new" onClick={() => st.seeInGoal([col])}>{t("swNewBadge")}</span>}</td>
     );
   };

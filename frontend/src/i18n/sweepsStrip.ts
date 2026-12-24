@@ -59,7 +59,7 @@ export const en = {
   tpCut_again: "{n} runs replaced by a newer result",
   tpCut_excluded: "{n} left out by hand",
   tpCut_where: "{n} out by: keep runs where {expr}",
-  tpCut_values: "{n} with values of {names} that were left out",
+  tpCut_values: "{n} runs at values of {names} that were left out",
   tpCut_only: "{n} made with another value of {names}",
   tpCut_other: "{n} not in the table",
   tpFixed: "{n} values were typed over by hand",

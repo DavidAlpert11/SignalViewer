@@ -189,6 +189,7 @@ def sweep_variants(req: VariantsReq):
     from svcore import counted
     from svcore.sweep.conclusion import around_set
     from svcore.sweep.missed import missed
+    from svcore.sweep.analysis import star_set
     found = counted.study_and_table(_get(req.id).get("path") or "", req.question.get("study"))
     out: List[Dict[str, Any]] = []
     for v in req.variants:
@@ -208,12 +209,12 @@ def sweep_variants(req: VariantsReq):
             out.append({"holding": int(h.sum()), "sets": a["counts"]["sets"], "best": None, "stands_said": None, "conditions": a["conditions"],
                         "each": [{"at": x["at"], "best": x["best"]} for x in part["each"]]})
             continue
-        if "#goal" in d and np.isfinite(d["#rank"]).any():
-            i = int(np.nanargmin(d["#rank"]))
+        i = star_set(a) if "#goal" in d and np.isfinite(d["#rank"]).any() else None
+        if i is not None:
             best = {"value": float(d["#goal"][i]), "params": {c: sweep.evaluate._py(d[c][i]) for c in p.params},
                     "score": float(d["#score"][i]) if "#score" in d and np.isfinite(d["#score"][i]) else None}
         out.append({"holding": int(h.sum()), "sets": a["counts"]["sets"], "best": best,
-                    "stands_said": around_set(p, a, q, i, *(found or (None, None)))["stands_said"] if best else None,
+                    "stands_said": around_set(p, a, q, i, *(found or (None, None)))["stands_said"] if best and i is not None else None,
                     "conditions": a["conditions"]})
     return {"variants": out}
 
