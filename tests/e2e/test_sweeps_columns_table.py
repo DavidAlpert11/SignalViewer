@@ -295,6 +295,19 @@ def test_a_change_of_kind_keeps_the_file_and_nothing_moves_under_the_pointer(pg)
             set_language(pg, lang)
             pg.locator(".pl-cols tr[data-col=miss] .gw-open").click() if not pg.locator(".gw-box").count() else None
             _shot(pg, f"{lang}_good_open")
+    # K5: typed at once, with no field chosen: it is in At most, whole, the cursor after it - from the cell and from the row's menu
+    pg.keyboard.press("Escape")
+    row_menu(pg, "kp", "Limit or goal")
+    pg.wait_for_function("document.activeElement.matches('.pl-cols tr[data-col=kp] .gw-box')")
+    pg.keyboard.type("10")
+    assert pg.locator(".gw-box input[data-op='<=']").input_value() == "10" and pg.locator(".gw-box input[data-op='>=']").input_value() == ""
+    pg.keyboard.press("Escape")
+    pg.locator(".pl-cols tr[data-col=miss] .gw-open").click()
+    pg.wait_for_selector(".pl-cols tr[data-col=miss] .gw-box")
+    pg.keyboard.type("10")
+    most = pg.locator(".gw-box input[data-op='<=']")
+    assert most.input_value() == "10" and most.evaluate("(e) => e === document.activeElement && e.selectionStart === 2 && e.selectionEnd === 2")
+    assert pg.locator(".gw-box input[data-op='>=']").input_value() == ""
     good(pg, "miss").locator("input[data-op='<=']").fill("30")
     pg.locator(".pl-cols tr[data-col=fuel] .gw-open").click(timeout=5000)     # one press: written, and the next one open
     pg.wait_for_selector(".pl-cols tr[data-col=fuel] .gw-box")
