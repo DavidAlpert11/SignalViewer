@@ -59,6 +59,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - Results are read from the folder your command really writes to, also when it adds to `{{results_dir}}`; the app says that the round is in it already.
 - Every run that was sent is in the table, the failed ones with their reason. A result with slightly different inputs (90 as 90.3) is counted under its run's number; when most rows do not match, none is counted and an example is shown. Files of an earlier round are not read as the new one's.
 - Two studies of one program no longer mix. A study copied with its program runs its own copy, and one made from a template finds its program.
+- Undo while Results is open no longer breaks the screen: the picture stays the one of the answer it was made from until the new answer is there.
 - An input with no values, or with words, is said; it was sent as 0. Values typed as a list no longer leave round 1 with nothing to run.
 - *Near the best* stays in the range you typed, goes to finer steps between its values, and never fills in a typed list. No round has the same run twice.
 - A round in which every run fails no longer breaks the study, and new columns are sent after it. A round is not sent while the study has an error.

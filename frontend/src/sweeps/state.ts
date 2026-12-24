@@ -670,10 +670,10 @@ export const useSweeps = create<SweepsState>((set, get) => {
       }
       patch((x) => ({ ...x, evaluating: true }), false);
       const onItsTable = (f: (x: Study) => Study) => set((st) => ({ studies: st.studies.map((x) => (x.tableId === s.tableId ? f(x) : x)) }));
-      const draw = s.view.mode === "runs" ? drawOf(s) : undefined;
-      sweepApi.evaluate(s.tableId, wireQuestion(s), s.view.mode === "runs", draw, "answer").then((w) => {
+      const draw = s.view.mode === "runs" ? drawOf(s) : undefined, wire = wireQuestion(s);
+      sweepApi.evaluate(s.tableId, wire, s.view.mode === "runs", draw, "answer").then((w) => {
         if (evalSeq.get(s.tableId) !== my) return;
-        const answer: Answer = { asked: s.question, counts: w.counts, conditions: w.conditions, seconds: w.seconds, newHolds: w.newHolds, dist: w.dist, monteCarlo: w.monteCarlo, missed: w.missed, leftOut: w.leftOut, warnings: w.warnings,
+        const answer: Answer = { asked: s.question, wire: JSON.stringify(wire), counts: w.counts, conditions: w.conditions, seconds: w.seconds, newHolds: w.newHolds, dist: w.dist, monteCarlo: w.monteCarlo, missed: w.missed, leftOut: w.leftOut, warnings: w.warnings,
           sets: whereMeasured(w.sets.map((c) => decodeCol(c)), !!w.counts.where),
           runs: w.runs && { ...w.runs, columns: w.runs.columns.map((c) => decodeCol(c, "run")), selKey: draw?.key } };
         // the iteration (the tables merged so far) with this answer: how many hold, the best goal
@@ -798,6 +798,9 @@ export async function lastStudies(): Promise<string[]> {
     return [...(doc?.studyFile ? [doc.studyFile] : doc?.draft ? [doc.draft.name || translate(useApp.getState().lang, "wsUntitled")] : []), ...(doc?.studies ?? []).map((s) => s.path)].map((p) => p.split(/[\\/]/).pop() || p);
   } catch { return []; }
 }
+
+/** Another question than the one its answer answers was asked, and the answer is not back yet. */
+export const answerOnItsWay = (s: Study): boolean => (askPending || s.evaluating) && !!s.answer?.wire && s.answer.wire !== JSON.stringify(wireQuestion(s));
 
 /* W11: what the e2e tests wait on instead of a sleep - an answer asked for (the 200 ms debounce
    before evaluate, when `evaluating` is still false) or on its way, and the autosave written. */

@@ -401,6 +401,8 @@ export interface DensityCells { a: number[]; b: number[]; s: number[]; n: number
 export interface Answer {
   /** the question it answers */
   asked?: Question;
+  /** ... as it was sent (roles and split too) */
+  wire?: string;
   counts: { sets: number; holding: number; held?: number; /** the set index of ★; null: none was measured in every scenario */ star?: number | null; /** "holds" is where it was measured (C4) */ where?: boolean; complete: number; /** those with results enough to be judged */ judged?: number; combos: number; rows: number; missing?: number; failed?: number };
   conditions: { label: string; column: string; met: number; /** of those that can be judged */ broken?: number; needed?: number;
     /** R48-A3 (limits together): sets that would hold were this the only limit dropped; the value it would have to

@@ -6,7 +6,7 @@ import { dictionaries, type TFn, type TKey } from "../i18n";
 import { sweepApi, type ConclusionQuestion, type WhatIf } from "./api";
 import type { ConclusionHead, Chosen, Condition, Conclusion, Concluded, ConclusionPlace } from "./model";
 import { fmtValue } from "./scales";
-import { assumptionsOf, useSweeps, wireQuestion, type Study } from "./state";
+import { answerOnItsWay, assumptionsOf, useSweeps, wireQuestion, type Study } from "./state";
 import { runsFromApp } from "./missing";
 import { editStudy, useStudyPanel } from "./studyStore";
 
@@ -41,8 +41,10 @@ export function useConclusion(study: Study): { c: Conclusion | null; busy: boole
   const key = at ? JSON.stringify([study.tableId, conclusionQuestion(study), file?.prefer, file?.chosen]) : "";
   // the same question of the same rows numbers its sets the same: a decision written down does not empty the screen
   const wire = at ? JSON.stringify([wireQuestion(study), study.rows, at[0]?.values.length]) : "";
+  // the answer on screen is still the one before this question: its conclusion waits for the answer of its own (it names sets by number)
+  const waits = answerOnItsWay(study);
   useEffect(() => {
-    if (!key) return;
+    if (!key || waits) return;
     const my = ++asked.current;
     const h = window.setTimeout(() => {
       sweepApi.conclusion(study.tableId, conclusionQuestion(study)).then((c) => { if (my === asked.current) setGot({ of: study.tableId, key, at, wire, c, error: "" }); })
@@ -50,7 +52,7 @@ export function useConclusion(study: Study): { c: Conclusion | null; busy: boole
     }, 60);
     return () => window.clearTimeout(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds what is asked
-  }, [key, at]);
+  }, [key, at, waits]);
   // (sets are numbers of one answer: the conclusion of another answer is not drawn over this one)
   const mine = !!at && got.of === study.tableId && (got.at === at || got.wire === wire);
   return { c: mine ? got.c : null, busy: !mine || got.key !== key, error: mine ? got.error : "" };
