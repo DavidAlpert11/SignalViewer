@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from svcore.sweep.derived import hold_mask
-from svcore.sweep.evaluate import _OPS, Prepared, _condition_in
+from svcore.sweep.evaluate import _OPS, Prepared, _condition_in, _goal_blank, is_ready
 
 MOST = 50                                    # scenarios listed (the count is whole)
 
@@ -17,47 +17,51 @@ def _py(v: Any) -> Any:
     return None if isinstance(v, float) and v != v else v
 
 
-def _rows_ok(p: Prepared, q: Dict) -> Optional[np.ndarray]:
-    """Per run: does it meet every limit it is asked for (a run with no value does not); None for a question this cannot
-    say (a limit on something that is neither a column of the runs nor of the sets)."""
-    ok = np.ones(len(p.df), bool)
-    for c in q.get("conditions") or []:
+def rows_ok(p: Prepared, q: Dict) -> Optional[np.ndarray]:
+    """Per run: it meets the limits (all of them, or one: the question's `combine`) and has a value for the goal - what the
+    answer's `#holds` says of a set, told scenario by scenario. None for a question that cannot be asked of one run (so many
+    of the scenarios; a limit on something that is neither a column of the runs nor of the sets)."""
+    conds = q.get("conditions") or []
+    any_of = (q.get("combine") or "and") == "or" and bool(conds)
+    ok = np.zeros(len(p.df), bool) if any_of else np.ones(len(p.df), bool)
+    for c in conds:
         col, op = c.get("column"), c.get("op")
+        if (c.get("mode") or "all") in ("atLeast", "share"):
+            return None
         if c.get("in") is not None:
-            ok &= np.asarray(_condition_in(p, col, c["in"])["ok"], bool)[p.set_id]
-            continue
-        if op not in _OPS or not isinstance(c.get("value"), (int, float)):
-            return None
-        if col in p.set_cols:
-            v = np.asarray(p.set_cols[col], float)[p.set_id]
-        elif col in p.df.columns:
-            v = pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float)
+            good = np.asarray(_condition_in(p, col, c["in"])["ok"], bool)[p.set_id]
         else:
-            return None
-        with np.errstate(invalid="ignore"):
-            good = _OPS[op](v, float(c["value"])) & np.isfinite(v)
+            if op not in _OPS or not isinstance(c.get("value"), (int, float)):
+                return None
+            if col in p.set_cols:
+                v = np.asarray(p.set_cols[col], float)[p.set_id]
+            elif col in p.df.columns:
+                v = pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float)
+            else:
+                return None
+            with np.errstate(invalid="ignore"):
+                good = _OPS[op](v, float(c["value"])) & np.isfinite(v)
         if c.get("mode") == "only":          # asked only of some scenarios: a run elsewhere is not judged by it
             scope = hold_mask(p.df, c.get("where"))
             if scope is not None:
                 good = good | ~np.asarray(scope, bool)
-        ok &= good
-    return ok
+        ok = ok | good if any_of else ok & good
+    return ok & ~_goal_blank(p, q)
 
 
-def missed(p: Prepared, q: Dict, source: str = "") -> Optional[Dict[str, Any]]:
+def missed(p: Prepared, q: Dict, holds: np.ndarray, source: str = "") -> Optional[Dict[str, Any]]:
     """None when every set ran in every scenario (then the ordinary answer is the answer). Else {sets, missed, whole,
-    holding, holds, each: [{at, runs, sets, holding, best}], goal, by_table?}: `holding` counts the sets that meet every
-    limit in each scenario they ran. `source`: the column that says which table a run came from."""
+    holding, holds, each: [{at, runs, sets, holding, best}], goal, by_table?}. holds: the answer's `#holds` - how many hold is
+    never counted a second way here. `source`: the column that says which table a run came from."""
     if not p.holds or not p.n_sets or bool((p.covered == p.n_combos).all()) or "mc_seed" in (q.get("roles") or {}).values():
         return None
-    if p.counting is not None:               # a study's own table is judged strictly (A1)
+    if not is_ready(p):                      # a study's own table is judged strictly (A1)
         return None
-    ok = _rows_ok(p, q)
+    set_ok = np.asarray(holds, bool)
+    ok = rows_ok(p, q)
     if ok is None:
-        return None
+        ok = set_ok[p.set_id]
     n_miss = int((p.covered < p.n_combos).sum())
-    set_ok = np.ones(p.n_sets, bool)
-    np.logical_and.at(set_ok, p.set_id, ok)
     goal = q.get("goal") or {}
     col = goal.get("column")
     y = pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float) if col in p.df.columns else None
@@ -93,7 +97,7 @@ def missed(p: Prepared, q: Dict, source: str = "") -> Optional[Dict[str, Any]]:
         for n in dict.fromkeys(of):
             t: Dict[str, Any] = {"table": n, "sets": int((of == n).sum()), "holding": int(set_ok[of == n].sum()), "best": None}
             if key is not None and y is not None:          # the table's best run, and where it was measured
-                k = np.where(run_of == n, key, np.inf)
+                k = np.where((run_of == n) & set_ok[p.set_id], key, np.inf)
                 r = int(np.argmin(k))
                 if np.isfinite(k[r]):
                     t["best"] = {"params": {c: _py(p.df[c].iloc[r]) for c in p.params if c != source}, "goal": _py(y[r]),

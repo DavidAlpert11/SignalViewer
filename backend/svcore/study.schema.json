@@ -1152,6 +1152,8 @@
     "set": {"type": "object", "additionalProperties": {"type": ["number", "string", "boolean", "null"]}, "description": "The combination: every input that is chosen -> its value."},
     "why": {"type": "string", "description": "In the user's own words; empty: none was written (the app never writes it)."},
     "when": {"type": "string"},
+    "table": {"type": ["string", "null"], "description": "Of several ready tables: the one it is from."},
+    "measured_at": {"type": "array", "items": {"type": "object"}, "description": "The scenarios it was measured in, when not in all of them (a ready table)."},
     "goal": {"type": ["number", "null"], "description": "What it gave when it was chosen."},
     "best": {"type": ["object", "null"], "description": "The best of that day, {set, goal}: a better one that was known then is no news."}
    },

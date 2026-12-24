@@ -1388,6 +1388,8 @@ def _sweep_count(n: dict, scenarios: bool, limits: bool) -> str:
     miss = n["sets"] - n["complete"]
     if not scenarios:
         return f"{n['holding']} of {n['sets']} parameter sets " + ("hold every limit" if limits else "ran (no limit is set)")
+    if n.get("where"):
+        return f"{n['holding']} of {n['sets']} parameter sets hold where they were measured ({miss} were not measured in all {n['combos']} combinations)"
     return (f"{n['holding']} of {n['sets']} parameter sets hold in all {n['combos']} combinations "
             f"({miss} miss a combination)")
 
@@ -1434,7 +1436,7 @@ def cmd_sweep(a) -> int:
         from svcore.sweep.missed import missed
         from svcore.sweep.shape import left_out
         # C4: a ready table where not every set ran in every scenario (a study's own table is judged strictly)
-        part = None if a.roles_study else missed(p, q, df.attrs.get("source") or sweep.SOURCE)
+        part = None if a.roles_study else missed(p, q, d["#holds"] == 1, df.attrs.get("source") or sweep.SOURCE)
         if part and by_table and part.get("by_table"):
             for t, m in zip(by_table, part["by_table"]):
                 t["holding_where_run"] = m["holding"]
