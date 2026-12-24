@@ -141,7 +141,13 @@ def _tools(pg, what="sw-tools", shows=".sw-plotbar"):
     pg.wait_for_selector(".fr-answer")
     _idle(pg)
     if pg.evaluate("!!window.__svSweeps.col('#holds')") and not pg.locator(shows).count():
-        pg.locator(".fr-acts [data-act=more]").click()
+        for _ in range(3):                                   # (a study just opened is asked again: a menu opened in that moment has no plot's items)
+            pg.locator(".fr-acts [data-act=more]").click()
+            if pg.locator(f".menu.ctx [data-cmd={what}]").count():
+                break
+            pg.keyboard.press("Escape")
+            pg.wait_for_function("!!window.__svSweeps.col('#holds')")
+            _idle(pg)
         pg.locator(f".menu.ctx [data-cmd={what}]").click()
         pg.wait_for_selector(shows)
     if what == "sw-tools" and pg.locator(".sw-every").count():

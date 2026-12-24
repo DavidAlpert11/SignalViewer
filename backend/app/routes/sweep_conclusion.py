@@ -25,10 +25,11 @@ def _of(req: ConclusionReq) -> Tuple[Any, Dict[str, Any], Dict[str, Any], Any, A
     asked = {k: v for k, v in req.question.items() if k not in ("assume", "prefer", "chosen")}
     p, a = _answer(req.id, asked)
     s, t = counted.study_and_table(_get(req.id).get("path") or "", req.question.get("study")) or (None, None)
-    if s is not None and req.study is not None:
+    if s is not None and t is not None and req.study is not None:
         from app.routes.sweeps_common import StudyReq, study_of
+        own = t.id
         now = study_of(StudyReq(study=req.study, study_path=s.path))
-        mine = next((x for x in now.tables if x.id == t.id), None)
+        mine = next((x for x in now.tables if x.id == own), None)
         s, t = (now, mine) if mine is not None else (s, t)
     return p, a, req.question, s, t
 

@@ -451,11 +451,12 @@ def elsewhere(a: Optional[Dict[str, Any]], b: Optional[Dict[str, Any]]) -> bool:
 def _prices(kids: List[Dict], sign: Any) -> None:
     """Each child's price against its best sibling (0 for the best; below 0 only with several goals, where the first is not all it is ranked by)."""
     w = _winner(kids, sign)
-    bg = kids[w]["best"]["goal"] if w is not None else None
+    first = kids[w] if w is not None else None
+    bg = first["best"]["goal"] if first is not None else None
     for k in kids:
         g = (k.get("best") or {}).get("goal")
-        k["apart"] = w is not None and k is not kids[w] and elsewhere(k.get("best"), kids[w]["best"])
-        pr = None if g is None or bg is None or k["apart"] or k.get("score") is not None and k is not kids[w] else sign(bg) - sign(g)      # (several goals: one of them is no price)
+        k["apart"] = first is not None and k is not first and elsewhere(k.get("best"), first["best"])
+        pr = None if g is None or bg is None or k["apart"] or k.get("score") is not None and k is not first else sign(bg) - sign(g)      # (several goals: one of them is no price)
         k["price"] = pr
         k["pricePct"] = None if pr is None or not bg else 100.0 * pr / abs(bg)
         k["isBest"] = w is not None and k is kids[w]

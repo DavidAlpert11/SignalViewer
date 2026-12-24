@@ -791,7 +791,8 @@ def _by_table(r: _Read) -> Optional[Dict[str, Any]]:
     for k, c in enumerate(order):                         # ★: the best of that scenario, of whichever table - the one the side card names
         top = first_in(p, key, y * r.sign, np.flatnonzero(p.combo_id == c), tog)
         for x in rows:
-            x["cells"][k]["star"] = top is not None and x["cells"][k]["best"] is not None and x["cells"][k]["best"]["set"] == top["set"]
+            cells: Any = x["cells"]
+            cells[k]["star"] = top is not None and cells[k]["best"] is not None and cells[k]["best"]["set"] == top["set"]
     return {"kind": "tables", "columns": list(p.holds), "values": [{h: _py(df[h].iloc[int(first[k])]) for h in p.holds} for k in order], "goal": r.goal or None, "rows": rows}
 
 
