@@ -301,10 +301,16 @@ TEXTS = {
     "gone_table_any": "It is not in the table any more.",
     "gone_never": "It was not run.",
     "gone_inputs": "It was chosen before these inputs were there: {columns}.",
-    "chip_again": "Its {then} at {set} was run again in round {round}: {now} counts.",
+    "chip_again": "Its {then} at {set} was run again in round {round}, and that result, {now}, counts.",
     "chip_out": "Its {then} at {set} is not in the calculation.",
     "judged_some_1": "{goal} is {then} in the only one of {n} scenarios it ran.",
     "change_unrun_only": "The only one a step away from ✓ was not run.",
+    "h_missing_in": "{k} of {of} runs did not come back, all of round {now}",
+    "h_missing1_in": "1 of {of} runs did not come back, of round {now}",
+    "h_all_at_2": "Both at {column} {among}: \"{reason}\"",
+    "tried_all": "All {of} combinations typed were tried.",
+    "tried_all_more": "All {of} combinations typed were tried, and {more} at other values.",
+    "the_first": "the first so far",
 }
 
 
@@ -658,8 +664,9 @@ def facts(tried: np.ndarray, holds: np.ndarray, limits: bool, space: Optional[Sp
     n = int(tried.sum())
     out: List[Dict[str, Any]] = []
     if space is not None and space.sets and space.inside:
-        out.append(said("tried", n=space.inside, of=space.sets) if space.inside >= n else
-                   said("tried_more", n=space.inside, of=space.sets, more=n - space.inside))
+        whole = "tried_all" if space.inside == space.sets > 1 else "tried"
+        out.append(said(whole, n=space.inside, of=space.sets) if space.inside >= n else
+                   said("tried_all_more" if whole == "tried_all" else "tried_more", n=space.inside, of=space.sets, more=n - space.inside))
     elif n:
         out.append(said("combinations", n=n))
     if limits and n >= SPLIT_EACH and holds[tried].all():

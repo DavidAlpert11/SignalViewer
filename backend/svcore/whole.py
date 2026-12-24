@@ -167,15 +167,17 @@ def remember(s: studies.Study, r: studies.Round, st: Dict[str, Any], to: Optiona
             p.extra["failed_before"] = {"why": said, **stamp}
 
 
-def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
-    """The last round's failed runs, for its one line: {round, n, sent, reason, reasons: [{reason, n}], at: {column, value, n,
+def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None, round_: Optional[int] = None) -> Optional[Dict[str, Any]]:
+    """The last round's failed runs (round_: that round's), for its one line: {round, n, sent, reason, reasons: [{reason, n}], at: {column, value, n,
     reason, fix} - every run at one value failed and no other did -, at_values: {column, values, n}: the same of several values too
     (one: that one) -, again: the sentence that such runs would fail again, outside: the same reason on different values (a licence, the
     disk: not the values), twice: {n, reason, combinations} - failed for the same reason again -, offer: how many *Run them
     again* sends (a run that failed twice alike is not offered)}. None: none failed."""
     if not s.history:
         return None
-    r = s.history[-1]
+    r = next((x for x in s.history if x.round == round_), None) if round_ is not None else s.history[-1]
+    if r is None:
+        return None
     if not any(p.state in ("failed", "submitted") for p in r.proposals):
         return None
     if st is None:
@@ -199,8 +201,8 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None) -> Optional[
     again = [x for x in bad if (was := of[x["run_id"]].extra.get("failed_before")) and was.get("why") == _alike(x)
              and was.get("program") == stamp["program"] and was.get("command") == stamp["command"]]
     lost = [of[x["run_id"]] for x in bad]
-    # what ran well: of this round, and of those before it - a round at one azimuth alone says nothing of the others by itself
-    good = [p for p in r.proposals if p.run_id not in {x["run_id"] for x in bad}] + [p for k in s.history[:-1] for p in k.proposals if p.state == "done"]
+    # what ran well: of this round, and of the others - a round at one azimuth alone says nothing of the others by itself
+    good = [p for p in r.proposals if p.run_id not in {x["run_id"] for x in bad}] + [p for k in s.history if k is not r for p in k.proposals if p.state == "done"]
     reason = _reason(groups[0][0])
     at = _at_one_value(s, r, lost, good, reason)
     if at is not None:

@@ -57,7 +57,8 @@ class _Head:
         if self._failed is self:
             from svcore import whole
             try:
-                self._failed = whole.failures(self.study) if self.study is not None else None
+                k = (self.warn.get("runs_missing") or {}).get("rounds")          # (the last that lacks some: a later one may be whole)
+                self._failed = whole.failures(self.study, round_=k[-1]) if self.study is not None and k else None
             except Exception:      # noqa: BLE001 - only the program's reason is lost with it
                 self._failed = None
         return self._failed
@@ -181,7 +182,7 @@ class _Head:
             return []
         reason, at = str(f["reason"]).strip().rstrip("."), f["at_values"]
         if at is not None:
-            text = said("h_all_at" if at["n"] == lost else "h_some_at", k=at["n"], column=at["column"], among=at["values"], reason=reason, **({} if at["n"] == lost else {"now": f["round"]}))
+            text = said("h_all_at_2" if at["n"] == lost == 2 else "h_all_at" if at["n"] == lost else "h_some_at", k=at["n"], column=at["column"], among=at["values"], reason=reason, **({} if at["n"] == lost else {"now": f["round"]}))
         elif len(f["reasons"]) > 1:
             text = said("h_reasons", reason=reason, k=f["reasons"][0]["n"], more=len(f["reasons"]) - 1)
         else:
@@ -202,7 +203,9 @@ class _Head:
         w = self.warn["runs_missing"]
         lost, other = w["sent"] - w["back"], self.unmatched(w)
         of = self.a["computed_on"]["sent"]               # of the whole study, as "384 of 480 came back" beside it - not of the rounds that lack some
-        return {"title": said("h_missing" if lost != 1 else "h_missing1", k=lost, of=of),
+        on = w["rounds"] if len(self.a["computed_on"]["rounds"]) > len(w["rounds"]) == 1 else []          # of one round, while others came back whole
+        return {"title": said("h_missing" if lost != 1 else "h_missing1", k=lost, of=of) if not on else
+                said("h_missing_in" if lost != 1 else "h_missing1_in", k=lost, of=of, now=on[0]),
                 "lines": [x for x in (_line([*self.why(lost), said("h_and_unmatched", k=other) if other else None]), self.rest()) if x["parts"]]}
 
     def unmatched_(self) -> Dict[str, Any]:

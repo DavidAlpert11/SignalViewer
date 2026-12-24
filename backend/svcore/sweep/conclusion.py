@@ -857,6 +857,7 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
                            # of the values typed; `more`: those tried beside them, told apart
                            "tried": {"n": sp.inside if sp else n, "of": sp.sets if sp else None, "more": max(0, n - sp.inside) if sp else 0}}
     fair = _unequal(r)
+    out["tried"]["said"] = next((x for x in out["facts"] if x["code"].startswith(("tried", "combinations"))), None)       # (J26: both counts, named)
     out["facts"] = [*out["facts"], *([fair] if fair else [])]
     out["state"] = "missing" if no_star(a.get("warnings")) else "no_goal" if not r.goal else \
         "by_scenario" if best is None and (p.covered < p.n_combos).any() and (r.holds.any() or not r.limits) else "none_holds" if best is None else "luck" if any(s["code"] == "chance" for s in out["said"]) else "ok"
