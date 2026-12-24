@@ -1386,7 +1386,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       const ray = w.camera.getPickRay(xy);
       const p = (ray ? w.scene.globe.pick(ray, w.scene) : undefined) ?? w.camera.pickEllipsoid(xy);
       if (!p) return;
-      const c = cz.Cartographic.fromCartesian(p), g = w.scene.globe.getHeight(c);
+      const c = cz.Cartographic.fromCartesian(p), g = w.scene.globe.tilesLoaded ? w.scene.globe.getHeight(c) : undefined;      // (a ground still coarse is no height to keep)
       (e as MouseEvent & { svGeo?: unknown }).svGeo = { lat: cz.Math.toDegrees(c.latitude), lon: cz.Math.toDegrees(c.longitude), ground: g === undefined ? null : Math.round(g * 10) / 10 };
     };
     host.addEventListener("contextmenu", ctx);

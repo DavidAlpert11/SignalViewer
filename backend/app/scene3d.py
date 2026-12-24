@@ -458,7 +458,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     above = bool(sd.get("above")) if above is None else above
     ex = 1.0 if above else _exaggeration(sd)
     # the ground: a coarser grid (matplotlib draws one polygon per cell), coloured from the map picture
-    k = 49 if fmt == "svg" else 257 if above else 129                    # (an SVG holds every cell as a path of its own)
+    k = 49 if fmt == "svg" else 193 if above else 97                    # (an SVG holds every cell as a path of its own)
     ri0, ri1, ci0, ci1 = 0.0, 1.0, 0.0, 1.0            # the part of the ground drawn, as shares of its box
     site = not above and any(q.get("tris") is not None for q in sd.get("places") or [])    # IN9: a structure - the near box, no poles
     rel = sd.get("relief")

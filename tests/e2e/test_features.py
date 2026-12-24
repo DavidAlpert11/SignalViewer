@@ -2055,7 +2055,7 @@ def test_a_latitude_and_a_longitude_are_a_track_on_the_map(pg):
     pg.locator(".plot .mode-btn").first.click(); pg.locator(".menu.ctx button", has_text="Map").first.click()
     map_drawn(pg, "Lat")
     assert S(pg, "s.ws.tabs[0].plots[0].xSignal.endsWith('/Lon')")          # Lon chosen as the X (longitude) signal
-    assert chips(pg) == ["Lat"] and S(pg, "s.ws.tabs[0].plots[0].objects ?? null") is None      # the plot keeps its two signals
+    assert chips(pg) == ["Lat"] and S(pg, "(s.ws.tabs[0].plots[0].objects ?? []).length") == 0      # the plot keeps its two signals
     pg.wait_for_selector(".map-scale", timeout=60000)
     pg.keyboard.press("c")                                               # cursor marker needs cursor values
     pg.wait_for_function("Object.keys(window.__sv.state().cvals).length >= 2")

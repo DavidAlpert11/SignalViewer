@@ -24,7 +24,7 @@ LABELS = """(() => { const { widget: w, Cesium: C } = window.__svGlobe, out = []
   for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
     if (p instanceof C.LabelCollection) for (let k = 0; k < p.length; k++) if (p.get(k).show) out.push(p.get(k).text); } return out; })()"""
 _pg = getattr(pg, "__wrapped__", None) or pg.__pytest_wrapped__.obj          # the fixture's own function, for another browser
-DOWN = "window.__svGlobe && window.__svGlobe.widget.camera.positionCartographic.height < 1e5 && window.__svGlobe.widget.camera.pitch < -1.5 && !!document.querySelector('.map-scale')"
+DOWN = "window.__svGlobe && window.__svGlobe.widget.camera.positionCartographic.height < 1e5 && window.__svGlobe.widget.camera.pitch < -1.56 && !!document.querySelector('.map-scale')"
 SLANT = "window.__svGlobe.widget.camera.pitch > -1.2 && !document.querySelector('.map-scale')"
 
 

@@ -118,6 +118,7 @@ def test_places_add_fly_and_page(pg, tmp_path):
     the panel flies there (the view's centre within 100 m); the offline page draws it."""
     _map(pg)
     map_drawn(pg, "phys")
+    pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=90000)       # (its ground, as fine as it gets)
     canvas = pg.locator(".globe3d-host canvas").first
     box = canvas.bounding_box()
     canvas.click(button="right", position={"x": box["width"] * 0.3, "y": box["height"] * 0.4})
