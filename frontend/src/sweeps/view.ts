@@ -266,7 +266,7 @@ function presetColumns(s: Study, preset: ColumnPreset, available: string[]): str
 
 /** A column's group in the column picker: its role, a new column, or part of the answer. */
 export function groupLabel(t: TFn, group: Col["group"] | Role): string {
-  return group === "param" ? t("swRoleParam") : group === "hold" ? t("swRoleHold") : group === "output" ? t("swRoleOutput")
+  return group === "param" ? t("swRoleParam") : group === "hold" || group === "scenario" ? t("swRoleHold") : group === "output" ? t("swRoleOutput")
     : group === "derived" ? t("swNewColumns") : group === "id" ? t("swRoleId") : group === "recording" ? t("swRoleRecording")
     : group === "ignore" ? t("swRoleIgnore") : group === "mc_seed" ? t("swRoleMcSeed") : t("swGroupAnswer");
 }
@@ -294,16 +294,16 @@ export function presetChoices(t: TFn, s: Study, available: string[], keys: Recor
 
 /** always in the table, kept in view when it scrolls (SetsTable draws them itself) */
 export const TABLE_FIXED = ["#rank", "#holds"];
-const NOT_IN_TABLE = new Set(["#set", "#row", "#held", ...TABLE_FIXED]);
+const NOT_IN_TABLE = new Set(["#set", "#row", "#judged", ...TABLE_FIXED]);
 /** The columns a table starts with: the parameters, the goal, each condition's worst case and
  *  margin, the scores there are, and how many combinations ran. */
 function defaultTableColumns(s: Study): string[] {
   const sets = (s.answer?.sets ?? []);
   const have = new Set(sets.map((c) => c.name));
-  return [...sets.filter((c) => c.group === "param").map((c) => c.name), ...(have.has("#goal") ? ["#goal"] : []),
+  return [...sets.filter((c) => c.group === "param" || c.group === "scenario").map((c) => c.name), ...(have.has("#goal") ? ["#goal"] : []),
     ...sets.filter((c) => /^#obj\d+$/.test(c.name)).map((c) => c.name),
     ...sets.filter((c) => c.group === "condition" && c.part !== "passed").map((c) => c.name),
-    ...["#robustHolds", "#robustGoal", "#robustSeen", "#score", "#pareto", "#front", "#covered"].filter((x) => have.has(x))];
+    ...["#robustHolds", "#robustGoal", "#robustSeen", "#score", "#pareto", "#front", ...(s.answer?.counts.where ? [] : ["#covered"])].filter((x) => have.has(x))];
 }
 
 /** The table's columns now: the chosen ones that this answer has, else the default. */

@@ -380,12 +380,13 @@ WHERE: Dict[str, Dict[str, str]] = {
         "allRuns": "where it was measured", "wholeBest": "The first of the ranking", "wholeBestSub": "holds every limit where it was measured - the best {g} there; the others were measured elsewhere",
         "wholeNone": "No parameter set holds every limit where it was measured - see What it would take.",
         "wholeGet": "{s}: what it gets where it was measured", "mustHold": "Judged where each was measured",
+        "recommended": "",                                # (no set was measured in every scenario: no ★ over all - Results says so)
     },
     "he": {
         "questionWhole": "לבחור {params} ({n} צירופים) כדי {goal}, כך ש-{conds} היכן שכל אחד נמדד ({scen}).",
         "allRuns": "היכן שנמדד", "wholeBest": "הראשון בדירוג", "wholeBestSub": "עומד בכל מגבלה היכן שנמדד - ה-{g} הטוב ביותר שם; האחרים נמדדו במקום אחר",
         "wholeNone": "אין צירוף שעומד בכל מגבלה היכן שנמדד - ראו מה זה דורש.",
-        "wholeGet": "{s}: מה הוא נותן היכן שנמדד", "mustHold": "נשפט היכן שכל אחד נמדד",
+        "wholeGet": "{s}: מה הוא נותן היכן שנמדד", "mustHold": "נשפט היכן שכל אחד נמדד", "recommended": "",
     },
 }
 

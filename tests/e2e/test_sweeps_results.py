@@ -256,3 +256,78 @@ def test_tables_measured_in_one_scenario_each(pg, tmp_path):
     pg.locator(".fr-acts [data-act=more]").click()
     assert pg.locator(".menu.ctx button", has_text="Run").count() == 0               # nothing that runs on a ready table
     pg.keyboard.press("Escape")
+    # people test 3 (Rina): the list has the wind and is kept to one; what is offered can be chosen, and so can a row; the file is the screen
+    pg.locator(".fr-list [data-act=at]").select_option("5")
+    pg.wait_for_function("document.querySelectorAll('.sw-sets-table tbody tr').length === 21")
+    pg.locator(".fr-list [data-act=at]").select_option("")
+    pg.wait_for_function("document.querySelectorAll('.sw-sets-table tbody tr').length === 42")
+    head = [x.strip() for x in pg.locator(".sw-sets-table thead th").all_inner_texts()]
+    shown = [[x.strip() for x in r.split("\t")] for r in pg.locator(".sw-sets-table tbody tr").all_inner_texts()[:10]]
+    pg.locator("[data-act=choose]").click()
+    pg.wait_for_selector(".cho-way")
+    assert pg.locator(".cho-way input:checked").count() == 0 and "wind 0" in pg.locator(".cho-way").first.inner_text()      # none is taken for granted
+    pg.locator(".cho-way").nth(1).click()
+    pg.locator(".cho-ok").click()
+    pg.wait_for_selector("[data-testid=sw-chosen]")
+    say = "".join(c for c in pg.locator(".fr-say").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    assert "Measured at wind = 5 only" in say, say
+    pg.locator("[data-act=export]").click()
+    pg.locator(".menu.ctx button", has_text="The best 10").first.hover()
+    pg.locator(".menu.ctx button", has_text="CSV").last.click()
+    goto_folder(pg, str(tmp_path))
+    pg.locator(".dialog-foot input").fill("best10.xlsx")                              # (the ending that was typed decides)
+    pg.locator(".dialog-foot .btn.primary").last.click()
+    pg.wait_for_selector(".toast:has-text('best10.xlsx')")
+    import openpyxl
+    book = openpyxl.load_workbook(tmp_path / "best10.xlsx")
+    rows = list(book["Best"].values)
+    for want, got in zip(shown, rows[1:], strict=True):
+        for c in ("wind", "fuel", "over"):
+            assert float(want[next(i for i, x in enumerate(head) if x.startswith(c))].split()[0]) == pytest.approx(got[rows[0].index(c)], rel=1e-3), (c, want, got)
+    pg.locator("[data-act=export]").click()
+    pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
+    pg.wait_for_selector(".tp-boss-page[data-busy='0']")
+    page = "".join(c for c in pg.locator(".tp-boss-frame").get_attribute("srcdoc") if c not in "\u2066\u2067\u2068\u2069")
+    assert "Measured at wind = 5 only" in page and "at most 9" in page and "5 of 15 (33 %)" in page
+
+
+def test_the_lowest_is_sensitive_and_another_is_solid(pg, tmp_path):
+    """People test 3 (O1, O9, T1): both are in the headline and in *Choose*, none taken for granted; what is said under ★ is its own;
+    after choosing, the picture's title, axis and marks are of one input, whichever it is drawn along."""
+    rows = []
+    for a in range(20, 141, 20):
+        for d in range(1000, 2251, 250):
+            for g in (1, 1.4, 1.8):
+                for load in (80, 100, 120):
+                    wide = 8 + abs(a - 65) * .28 + abs(d - 1800) / 70 + 9 * abs(g - 1.4) + (1.15 * (load - 100) if load > 100 else 0)
+                    lone = 9 + .6 * abs(a - 120) + abs(d - 1250) / 12 + 45 * abs(g - 1.8) + .1 * abs(load - 100)
+                    rows.append(f"{a},{d},{g},{load},{min(wide, lone):.3f}\n")
+    (tmp_path / "two.csv").write_text("azimuth,distance,gain,payload,miss\n" + "".join(rows))
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _open_table(pg, tmp_path, "two.csv")
+    _step(pg, "roles")
+    for c, r in (("azimuth", "param"), ("distance", "param"), ("gain", "param"), ("payload", "assume"), ("miss", "output")):
+        pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
+    pg.evaluate("window.__svSweeps.ask({ goal: { column: 'miss', direction: 'min' }, assumed: { payload: 100 } })")
+    limit(pg, "miss", "<=", 26)
+    _step(pg, "results")
+    pg.locator(".fr-back").first.click()
+    pg.wait_for_selector(".rv-body[data-busy='0']")
+    plain = lambda sel: "".join(c for c in pg.locator(sel).first.inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    assert "sensitive. Solid" in plain(".fr-answer"), plain(".fr-say")
+    assert pg.locator(".rv-both").count() == 2 and "Over the limit" not in plain(".fr-say") and "★ holds too" in plain(".fr-say")
+    pg.locator("[data-act=choose]").click()
+    pg.wait_for_selector(".cho-way")
+    assert pg.locator(".cho-way input:checked").count() == 0 and pg.locator(".cho-ok").is_disabled()
+    ways = pg.locator(".cho-way").all_inner_texts()
+    assert all("miss " in w for w in ways) and any("solid" in w for w in ways), ways
+    pg.locator(".cho-way", has_text="solid").first.click()
+    pg.locator(".cho-ok").click()
+    pg.wait_for_selector("[data-testid=sw-chosen]")
+    for a in ("azimuth", "gain"):
+        pg.wait_for_selector(".rv-body[data-busy='0']")
+        pg.locator("[data-act=along]").select_option(a)
+        pg.wait_for_function("(a) => document.querySelector('.fr-figbar h2').innerText.includes(a)", arg=a)
+        assert pg.locator(".op [data-mark=star]").count() == 1 and pg.locator(".op [data-mark=check]").count() == 1
+        assert a in pg.locator(".op-draw svg").text_content()
