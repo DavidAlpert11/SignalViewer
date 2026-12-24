@@ -121,12 +121,15 @@ export function spanOf(points: [number, number, number][]): number {
 /** The object's colour on the model's accent parts alone (tools/model_kit.py: the material "accent"): a shader sees no names, so it
  *  is known by the ratio of its colour, which no other material comes near; its contact shadow is kept. The rest looks as it is. */
 export const ACCENT: readonly [number, number, number] = [0.95, 0.42, 0.06];
+/** The sky's light on the side away from the sun: without it a white wing is grey and a blue tail is not the blue of its track. */
+const FILL = 0.35;
 export function bodyTint(cz: C, css: string): import("cesium").CustomShader {
   const c = cz.Color.fromCssColorString(css), lin = (v: number) => v ** 2.2, [r, g, b] = ACCENT;
   return new cz.CustomShader({
     uniforms: { u_tint: { type: cz.UniformType.VEC3, value: new cz.Cartesian3(lin(c.red), lin(c.green), lin(c.blue)) } },
     fragmentShaderText: `void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) { vec3 c = material.diffuse; float r = max(c.r, 0.0001);
-      if (abs(c.g / r - ${(g / r).toFixed(4)}) < 0.05 && abs(c.b / r - ${(b / r).toFixed(4)}) < 0.05) material.diffuse = u_tint * r / ${r.toFixed(3)}; }`,
+      if (abs(c.g / r - ${(g / r).toFixed(4)}) < 0.05 && abs(c.b / r - ${(b / r).toFixed(4)}) < 0.05) material.diffuse = u_tint * r / ${r.toFixed(3)};
+      material.emissive += material.diffuse * ${FILL}; }`,
   });
 }
 
