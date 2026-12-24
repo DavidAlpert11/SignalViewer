@@ -76,9 +76,13 @@ def lead(p: Part, c: Dict[str, Any], picture: Any = None, short: bool = False, m
     from svcore import counted
     from svcore.sweep import boss_page
     words = WORDS.get(p.lang) or WORDS["en"]
-    whole = _head(p, c, short)
-    if mine.strip():
-        p.say("**%s:** %s" % (words["tpBossMine"], mine.strip()))
+    own = bool(mine.strip()) and not c.get("chosen")      # nothing was chosen: his words are the conclusion, first
+    said = "**%s:** %s" % (words["tpBossMine"], mine.strip())
+    if own:
+        p.say(said)
+    whole = _head(p, c, short, own)
+    if mine.strip() and not own:
+        p.say(said)
     if on:
         text = boss_page.computed_said(boss_page.Words(words, p.lang), on, len(on["rounds"]) + len(on["not_counted"]) > counted.MANY)
         p.say(re.sub("[\u2066-\u2069]", "", text))
@@ -86,10 +90,10 @@ def lead(p: Part, c: Dict[str, Any], picture: Any = None, short: bool = False, m
         p.say("![%s](%s)" % (str(picture.get("caption") or "").replace("[", "(").replace("]", ")"), picture["png"]))
 
 
-def _head(p: Part, c: Dict[str, Any], short: bool) -> bool:
+def _head(p: Part, c: Dict[str, Any], short: bool, own: bool = False) -> bool:
     """The head of the conclusion (svcore/sweep/headline.py), whatever its state - the one verdict of the part: the decision and
     its reason, or that nothing was chosen and the best so far, or why there is no best yet. Then what it stands on. short: the
-    head alone. Whether there is one the picture is of."""
+    head alone. own: the person's own conclusion stands above (never beside it that there is none). Whether there is one the picture is of."""
     from app.report_words import WORDS
     from svcore.sweep.conclude import exact, show, worded
     W = WORDS.get(p.lang) or WORDS["en"]
@@ -107,8 +111,9 @@ def _head(p: Part, c: Dict[str, Any], short: bool) -> bool:
     if d:
         p.say("**%s**%s" % (W["bpChose"].format(set=sets(d["set"])), " - " + d["why"] if d["why"] else ""))
     elif best and h["mark"] in ("star", "luck"):
-        p.say("**%s**" % W["bpNotYet"])
-        p.say(W["bpNotYetWhy"].format(set=sets(best["values"])))
+        if not own:
+            p.say("**%s**" % W["bpNotYet"])
+        p.say(W["bpMineBest" if own else "bpNotYetWhy"].format(set=sets(best["values"])))
         if h["title"]["code"] != "h_set":                 # (the lowest is not solid: both, with their numbers)
             p.say(" ".join([worded(h["title"]["code"], h["title"]["args"], W, "cc_") + ".", *(_line(x, W) for x in h["lines"])]))
     else:

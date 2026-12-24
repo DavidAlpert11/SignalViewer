@@ -95,6 +95,7 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     pg.locator(".menu.ctx [data-cmd=tp-only]").click()
     pg.wait_for_selector(".tp-chip[data-chip='t:design_A.csv'][data-counted='0']")
     _idle(pg)
+    pg.wait_for_function("document.querySelector('[data-testid=sw-picture]')?.dataset.points === '30'")          # the picture has its rows, and no other table's
     html = _sweep_report(pg, "only_b.html")
     assert "merged (" not in html and "Not counted: design_A, design_C" in html and "Iterations" not in html
     # J3: the report's own title follows what is counted ("design_A + design_B + design_C" was written before)
@@ -110,7 +111,12 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
     pg.wait_for_selector(".tp-boss-page[data-busy='0']")
     page = plain(pg.locator(".tp-boss-frame").get_attribute("srcdoc"))
-    assert "three_b · design_B" in page and "merged (" not in page
+    assert "three_b · design_B" in page and "merged (" not in page and "No recommendation yet" in page
+    # my own words are the conclusion: the page does not say beside them that there is none
+    pg.locator(".tp-boss-mine textarea").fill("Take design_B.")
+    pg.wait_for_function("document.querySelector('.tp-boss-frame')?.srcdoc.includes('Take design_B.')")
+    page = plain(pg.locator(".tp-boss-frame").get_attribute("srcdoc"))
+    assert "<h1>My conclusion</h1>" in page and "No recommendation yet" not in page and "Choose one" not in page
     pg.keyboard.press("Escape")
     # a title that was typed stays, whatever is counted next
     _bar_menu(pg, "Study", "Report…")
@@ -135,6 +141,18 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     text = pg.locator("[data-testid=sw-best]").inner_text() + pg.locator("[data-testid=sw-worth]").inner_text() + f" {_holding(pg)} of 90"
     assert "wind was not taken into account; the best was measured at wind" in text and "60 of 90" in text.replace("\n", " ")
     assert "worst" not in text and "scenario" not in text, text            # (a combination is a choice of Kp + Ki)
+    # the whole-screen decision and the design choices say the same: no scenario, and where each was measured
+    pg.locator(".fr-acts [data-act=more]").click()
+    pg.locator(".menu.ctx button", has_text="Decide, in full").click()
+    page = pg.frame_locator("iframe[name=sv-decision-app]")
+    page.locator(".runners").wait_for()
+    text = plain(page.locator("body").inner_text())
+    assert "wind was not taken into account; the best was measured at wind" in text and "worst" not in text and "scenario" not in text, text
+    pg.locator("[data-act=picture]").first.click()
+    pg.locator(".fr-acts [data-act=more]").click()
+    pg.locator(".menu.ctx button", has_text="The design choices, compared").click()
+    pg.wait_for_selector("[data-testid=sw-options-tree] [data-at]")
+    assert pg.locator("[data-testid=sw-options-tree] [data-at]").count() == 3
 
 
 def test_the_table_worked_on_names_the_report_and_the_reopened_study(pg, tmp_path):

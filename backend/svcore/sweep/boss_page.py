@@ -131,6 +131,7 @@ class Page:
     by: str
     title: str
     decided: bool
+    own: bool = False                         # nothing was chosen, and the person wrote a conclusion: it is the page's, told first
     lead: str = ""
     mine: str = ""
     number: Optional[Tuple[str, str, str, Optional[bool]]] = None       # the value, what it is, what is allowed, whether it holds
@@ -156,11 +157,10 @@ class Page:
         e, d = _html.escape, "rtl" if self.lang == "he" else "ltr"
         out = [f'<!doctype html><html lang="{self.lang}" dir="{d}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
                f"<title>{e(_BIDI.sub('', self.title)).replace(chr(160), ' ')}</title><style>{CSS}</style></head><body><main>",
-               f'<p class="by">{e(self.by)}</p><h1{"" if self.decided else " class=" + chr(34) + "not" + chr(34)}>{e(self.title)}</h1>']
-        if self.lead:
-            out.append(f'<p class="lead">{"<br>".join(map(e, self.lead.splitlines()))}</p>')
-        if self.mine:
-            out.append(f'<p class="mine">{e(self.mine)}</p>')
+               f'<p class="by">{e(self.by)}</p><h1{"" if self.decided or self.own else " class=" + chr(34) + "not" + chr(34)}>{e(self.title)}</h1>']
+        lead = f'<p class="lead">{"<br>".join(map(e, self.lead.splitlines()))}</p>' if self.lead else ""
+        mine = f'<p class="{"lead " if self.own else ""}mine">{e(self.mine)}</p>' if self.mine else ""
+        out += [x for x in ((mine, lead) if self.own else (lead, mine)) if x]
         if self.number:
             v, what, allowed, ok = self.number
             out.append(f'<div class="num"><b class="{"ok" if ok is True else "bad" if ok is False else ""}"><bdi>{e(v)}</bdi></b><span>{e(what)}{"<br>" + e(allowed) if allowed else ""}</span></div>')
@@ -193,7 +193,7 @@ class Page:
 
         def md(g: Grid) -> str:
             return "\n".join("| " + " | ".join(map(cell, r)) + " |" for r in [g.head, ["---"] * len(g.head), *g.rows])
-        out = [f"# {self.title}", self.by.replace(" · ", "\u200f · \u200f") if HE.search(self.title) else self.by, self.lead.replace("\n", "\n\n"), self.mine]
+        out = [f"# {self.title}", self.by.replace(" · ", "\u200f · \u200f") if HE.search(self.title) else self.by, *((self.mine, self.lead.replace("\n", "\n\n")) if self.own else (self.lead.replace("\n", "\n\n"), self.mine))]
         if self.number:
             out.append(" ".join(x for x in (f"**{self.number[0]}**", self.number[1], self.number[2]) if x))
         out += [" ".join(f"**{x}**" if near else x for x, near in self.limits), self.why, md(self.each) if self.each else ""]
@@ -458,7 +458,8 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
         allowed = t("bpAllowed", list=", ".join(_limit(t, x, goal) for x in conds)) if conds else ""
         fails = t.said(d["said"]) if d and now and d["said"]["code"] == "chosen_fails" else ""
         number_ = (number(value), what, " ".join(x for x in (allowed, fails) if x), its["holds"] if its else None)
-    lim = [(t.parts([x]), True) for x in (head or {}).get("notes") or []]
+    lim = [] if number_ or not conds else [(t("bpAllowed", list=", ".join(_limit(t, x, goal) for x in conds)), False)]       # (no one number to tell them beside)
+    lim += [(t.parts([x]), True) for x in (head or {}).get("notes") or []]
     if d and now is None and heads:                                      # J13: it is not among those counted now - said first, with what it was
         lim.insert(0, (heads[0], True))
     if d and len(heads) > 1:
@@ -477,7 +478,10 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     why = t.said({**why_not["said"], "args": {**why_not["said"]["args"], "set": ", ".join(f"{n} {own(v)}" for n, v in why_not["set"].items() if n != src)}}) if why_not else ""
     if gone:
         change, breaks = [], False
-    nxt = [t("bpNextChoose")]
+    said_ = (my_conclusion(study) if mine is None else mine).strip()
+    own_ = bool(said_) and d is None                      # (his words are the conclusion: never beside them that there is none, or that one is to be chosen)
+    main = (head or {}).get("main")                       # the action Results put first
+    nxt = [t("bpNextGoal")] if main == "goal" else [t("bpNextChoose")] if main in ("choose", "again") and not own_ else []
     if d:
         filmed = any(isinstance(r, dict) and r.get("state") == "done" and r.get("files") and all((r.get("values") or {}).get(n) == v for n, v in d["set"].items())
                      for r in (getattr(study, "extra", None) or {}).get("recordings") or [])
@@ -499,7 +503,7 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
                     [[", ".join(f"{n} {own(v)}" for n, v in x["at"].items()), *([f"{x['holding']} / {x['sets']}"] if conds else []),
                       *([f"★ {number(x['best']['goal'])}" if x["best"] else "–", say(x["best"]["params"]) if x["best"] else ""] if part["goal"] else [])] for x in part["each"]])
     return Page(lang, " · ".join(iso(x) for x in (title, _date(lang, when), name.strip() or t("bpBy")) if x),
-                t("bpChose", set=set_said({n: v for n, v in d["set"].items() if n != src}) + of((now or {}).get("set"))) if d else t("bpNotYet"), d is not None, lead, (my_conclusion(study) if mine is None else mine).strip(), number_, lim,
+                t("bpChose", set=set_said({n: v for n, v in d["set"].items() if n != src}) + of((now or {}).get("set"))) if d else t("tpBossMine" if own_ else "bpNotYet"), d is not None, own_, lead, said_, number_, lim,
                 why, [(x, y[:LINES], w) for x, y, w in cards if y], each, _tables(t, c) if part else _who(t, c, label),
                 t("rhWordOver1" if len(conds) == 1 else "rhWordOver"), shown, caption,
                 _how(t, p, a, q, c, on, bool(part), src, limits, (study, table) if study is not None and table is not None else None, left) if how else None)
