@@ -17,7 +17,7 @@ export interface Place { x: number; y: number; n: string; h: string; r: number; 
 let placesP: Promise<Place[]> | null = null;
 export const loadPlaces = () => (placesP ??= fetch("/api/basemap/places").then((r) => r.json()).then((d) => d.places as Place[]).catch(() => []));
 
-/* --------------------------------------------------------------- country borders (FI 5b: one line for the flat map and the globe) */
+/* --------------------------------------------------------------- country borders (FI 5b) */
 /** A country's ring in Web-Mercator world units (0..1), with its box. */
 export interface BorderRing { x0: number; y0: number; x1: number; y1: number; pts: Float64Array }
 const ringsOf = new WeakMap<Country[], BorderRing[]>();
@@ -119,7 +119,7 @@ export function strokeBorders(ctx: Ctx2D, rings: BorderRing[], ox: number, oy: n
 /* The globe's border tiles (256 px, Web-Mercator z / x / y), drawn here. A tile with no border in it - most of
    them from a town's scale on - is one shared 1-pixel picture; the last 64 drawn are kept (16 MB of pixels: the
    globe asks again for a tile when the switch or the layer under it changes). `thin`: the line's width against the
-   flat map's - the globe shows a tile larger than it is (2 to 4 times in the light mode), and the line with it. */
+   picture's - the globe shows a tile larger than it is (2 to 4 times in the light mode), and the line with it. */
 export const BORDER_TILE = 256;
 const TILE_KEEP = 64;
 const borderTiles = new Map<string, HTMLCanvasElement>();

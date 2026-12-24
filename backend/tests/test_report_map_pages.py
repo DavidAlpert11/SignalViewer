@@ -19,6 +19,9 @@ def _page(lang):
     t = np.arange(50.0)
 
     class St:
+        def get(self, rid):                                   # (no recording behind the signals)
+            raise KeyError(rid)
+
         def signal(self, sid):
             return t, (32.7840 if sid.endswith("lat") else 35.6422) + t * 4e-5
     spec = {"mode": "3d", "title": "GPS", "geo": {"objects": [{"name": "GPS", "color": "#3d8bfd", "lat": "r/lat", "lon": "r/lon"}]}}

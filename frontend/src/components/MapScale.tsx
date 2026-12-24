@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { scaleOf } from "../mapDefaults";
 import { useApp } from "../store";
 import type { C } from "./globe3dParts";
 
@@ -36,12 +37,4 @@ export default function MapScale({ cz, widget, onAbove }: { cz: C; widget: impor
       <span className="map-scale-bar" style={{ width: bar.w }}>{bar.text}</span>
     </div>
   );
-}
-
-/** The longest round length (1, 2, 5 x 10^k) of at most 110 px, at `mpp` metres a pixel. */
-export function scaleOf(mpp: number, imperial: boolean): { w: number; text: string } {
-  const [small, big] = imperial ? [["ft", 0.3048], ["NM", 1852]] as const : [["m", 1], ["km", 1000]] as const;
-  const [name, unit] = mpp * 110 >= big[1] ? big : small;
-  const most = (mpp * 110) / unit, k = 10 ** Math.floor(Math.log10(most)), n = [5, 2, 1].map((f) => f * k).find((v) => v <= most * (1 + 1e-9)) ?? k;
-  return { w: Math.round((n * unit) / mpp), text: `${Number(n.toPrecision(1))} ${name}` };
 }

@@ -765,7 +765,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
     kinds = sorted({o["kind"] for o in sd["objects"]})
     data = {
         "title": sd["title"], "extent": list(sd["extent"]), "origin": list(sd["origin"]), "grid": GRID,
-        "heights": _r(sd["heights"].ravel(), 1), "textures": tex, "cursor": sd["cursor"], "dark": dark, "tail": sd.get("tail"),
+        "heights": _r(sd["heights"].ravel(), 1), "textures": tex, "cursor": sd["cursor"], "dark": dark, "tail": sd.get("tail"), "tailGhost": bool(sd.get("tailGhost")),
         "follow": sd.get("follow"), "camera": sd.get("camera"), "pair": {"primary": sd.get("primary"), "secondary": sd.get("secondary")},
         "models": {k: model(k) for k in kinds}, "ex": 1,
         "far": ({"extent": list(sd["far"]["extent"]), "heights": _r(sd["far"]["heights"].ravel(), 1), "textures": far_tex}

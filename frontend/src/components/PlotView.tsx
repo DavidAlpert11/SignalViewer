@@ -33,7 +33,7 @@ import { iconSvg } from "./mapIcons";
 // the 3D view (CesiumJS, a few MB) loads only when a plot is switched to 3D
 const Globe3D = lazy(loadGlobe);                     // UR18: the same chunk the preload fetched
 const VideoView = lazy(() => import("./VideoView"));
-// PERF-4: the flat map and the 3D X-Y-Z plot out of the start-up bundle (fetched in the background once the app is up)
+// PERF-4: the still map and the 3D X-Y-Z plot out of the start-up bundle (fetched in the background once the app is up)
 const MapStill = lazyPreload(() => import("./MapStill"));
 const XYZChart = lazyPreload(() => import("./XYZChart"));
 const AttitudeChart = lazyPreload(() => import("./AttitudeChart"));
@@ -122,7 +122,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   // N8 / P1: the objects of this map / 3D view for Tacview (.acmi or CSV files) and Google Earth (.kml) -
   // positions and attitudes as this view draws them, one submenu "Export the run"
   const exportFlight = async (kind: "acmi" | "csv" | "kml") => {
-    const objs = drawn.objects ?? [];
+    const objs = withLineTracks(plot).objects ?? [];
     const path = kind === "csv"
       ? await pickPath({ mode: "folder", title: t("exportFlightCsv") })
       : await pickPath({ mode: "save", title: t(kind === "acmi" ? "exportAcmi" : "exportKml"), exts: [`.${kind}`], defaultName: `${baseName}.${kind}` });
@@ -165,7 +165,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const hiddenRecs = useApp((s) => s.hiddenRecs);
   const plotSel = useApp((s) => s.plotSel);               // LY4: plots selected together
   const drawn = useMemo(() => withLineTracks(shownPlot(plot, runs, hiddenRecs)), [plot, runs, hiddenRecs]);
-  const lineTracks = isMap ? (drawn.objects ?? []).filter((o) => !plot.objects?.includes(o)) : [];   // a map's lon / lat signals
+  const lineTracks = mode === "geo" ? drawn.objects?.filter((o) => o.id.startsWith("line-")) ?? [] : [];   // a map's lon / lat signals
   const setpoints = setpointsIn(plot.signals);      // U4: drawn dashed (and the legend shows it)
   /* T49 item 12 / F25: the plot's options live in the app's one menu (drawn above everything, so a
      short plot no longer cuts them off); the ⋯ button and a right-click on the plot open them */

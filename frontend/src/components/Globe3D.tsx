@@ -104,7 +104,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const widgetRef = useRef<import("cesium").CesiumWidget | null>(null);
   const handlerRef = useRef<import("cesium").ScreenSpaceEventHandler | null>(null);
   const terrainV = useRef(0);                         // P5: the terrain version new tiles are asked with
-  // P4: the mouse's position, as the 2D map's readout had it - lat / lon (decimals by the camera's height),
+  // P4: the mouse's position - lat / lon (decimals by the camera's height),
   // the ground there, and distance / bearing from the reference
   const refState = useRef<{ name: string; lat: number; lon: number } | null>(null);
   const [mouseAt, setMouseAt] = useState<{ lat: number; lon: number; ground: number | null; prec: number; from: { name: string; d: number; brg: number } | null;

@@ -62,7 +62,7 @@ def _report_tabs(resolved: dict) -> List[dict]:
     """Resolved template tabs -> the report's plot specs (what plotSpec.ts sends from the app)."""
     out = []
     for tab in resolved["tabs"]:
-        plots = []
+        plots: List[dict] = []
         for p in tab["plots"]:
             mode = p.get("mode") or "time"
             if p.get("cover"):

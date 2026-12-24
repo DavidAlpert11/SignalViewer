@@ -109,7 +109,7 @@ def test_the_pages_legend_hides_objects(pg, tmp_path):
 
 
 VIEW_CENTRE = """(() => { const { widget: w, Cesium: C } = window.__svGlobe, d = C.Math.toDegrees;
-  const p = w.scene.globe.pick(w.camera.getPickRay(new C.Cartesian2(w.canvas.clientWidth / 2, w.canvas.clientHeight / 2)), w.scene), c = C.Cartographic.fromCartesian(p);
+  const p = w.scene.globe.pick(w.camera.getPickRay(new C.Cartesian2(w.canvas.clientWidth / 2, w.canvas.clientHeight / 2)), w.scene) || w.camera.pickEllipsoid(new C.Cartesian2(w.canvas.clientWidth / 2, w.canvas.clientHeight / 2)), c = C.Cartographic.fromCartesian(p);
   return [d(c.latitude), d(c.longitude)]; })()"""
 
 

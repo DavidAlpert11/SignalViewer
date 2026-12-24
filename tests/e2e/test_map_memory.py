@@ -1,6 +1,6 @@
 """2026-11-16 (Out of Memory and "Fragment shader failed to compile" on the owner's PC): a closed map gives its
 WebGL context back, opening and closing a map many times keeps the page's memory flat, and a failed render of
-the 3D view falls back to its light mode, then to the flat map - never Cesium's dead dialog.
+the 3D view falls back to its light mode, then to the still picture - never Cesium's dead dialog.
 
     python -m pytest tests/e2e/test_map_memory.py -q
 Measured with tools/measure_maps.py (its probe counts the contexts and widgets in the page).
@@ -72,8 +72,8 @@ def test_opening_and_closing_a_map_keeps_memory_flat(env, gl_browser, full):
         took = _open_map(pg, ex)
         assert took < DRAW_BUDGET_S
         on = pg.evaluate("window.__svProbe()")
-        # one view; its postRender listeners do not pile up (4 since FI 5b: the names of the map follow the camera)
-        assert on["widgets"] == 1 and on["post"] <= 4, on
+        # one view; its postRender listeners do not pile up (4 since FI 5b: the names of the map follow the camera; 5: the scale, seen from above)
+        assert on["widgets"] == 1 and on["post"] <= 5, on
         if full and i == 0:
             assert pg.evaluate("window.__svGlobe.widget.scene.globe.enableLighting")   # the full mode really ran
         _close_files(pg)

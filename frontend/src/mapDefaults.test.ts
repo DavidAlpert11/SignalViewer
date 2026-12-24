@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { useApp, type Plot } from "./store";
 import { setPref } from "./prefs";
-import { fmtCoord, fmtDistance, fmtHud, MAP_DEFAULTS, mgrs, newMapFields, newObjectLook, readMapPrefs, resetMapPrefs, setIconFor, setMapPref, loadMapPrefs, withLineTracks } from "./mapDefaults";
+import { fmtCoord, fmtDistance, fmtHud, MAP_DEFAULTS, mgrs, newMapFields, newObjectLook, readMapPrefs, resetMapPrefs, setIconFor, setMapPref, loadMapPrefs, scaleOf, withLineTracks } from "./mapDefaults";
 
 /* P8: Settings > Map and objects - read through one module; a bad value falls back; new things only */
 
@@ -104,4 +104,13 @@ describe("the data box's numbers (R48-E3)", () => {
     expect(fmtHud(NaN, "height", "en")).toBe("—");
     expect(fmtHud(1234.56, "height", "he", "metric")).toBe("1,234.6 m");
   });
+});
+
+test("the scale bar is a round length of at most 110 px, in the units of Settings", () => {
+  expect(scaleOf(1, false)).toEqual({ w: 100, text: "100 m" });
+  expect(scaleOf(0.5, false)).toEqual({ w: 100, text: "50 m" });
+  expect(scaleOf(25, false)).toEqual({ w: 80, text: "2 km" });
+  expect(scaleOf(1, true).text).toBe("200 ft");
+  expect(scaleOf(100, true)).toEqual({ w: 93, text: "5 NM" });
+  for (const m of [0.013, 0.4, 7, 333, 9000]) { const s = scaleOf(m, false); expect(s.w).toBeLessThanOrEqual(110); expect(s.w).toBeGreaterThan(40); }
 });

@@ -122,6 +122,14 @@ export function fmtDistance(m: number, lang: string, units: MapPrefs["units"] = 
   return Math.abs(m) < 1000 ? `${(Math.round(m) + 0).toLocaleString(loc)} m` : `${(m / 1000).toLocaleString(loc, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} km`;
 }
 
+/** The longest round length (1, 2, 5 x 10^k) of at most 110 px, at `mpp` metres a pixel. */
+export function scaleOf(mpp: number, imperial: boolean): { w: number; text: string } {
+  const [small, big] = imperial ? [["ft", 0.3048], ["NM", 1852]] as const : [["m", 1], ["km", 1000]] as const;
+  const [name, unit] = mpp * 110 >= big[1] ? big : small;
+  const most = (mpp * 110) / unit, k = 10 ** Math.floor(Math.log10(most)), n = [5, 2, 1].map((f) => f * k).find((v) => v <= most * (1 + 1e-9)) ?? k;
+  return { w: Math.round((n * unit) / mpp), text: `${Number(n.toPrecision(1))} ${name}` };
+}
+
 /** R48-E3: the data box's numbers - one precision per kind, so two files never read "-198.07 m" and "-200 m":
  *  height 0.1 m (feet: whole), speed / climb 0.1 m/s (feet per second: 0.1), angles 0.1 degree. A value that rounds to
  *  zero is "0.0", never "-0.0". The units setting is the one `fmtDistance` follows. */

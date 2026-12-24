@@ -698,7 +698,7 @@ def test_borders_and_names_on_the_3d_map(g3):
     assert "Egypt" not in pg.evaluate("window.__svGlobeBorders.names")
     pg.evaluate("window.__sv.setState({ lang: 'en' })")
     pg.wait_for_function("window.__svGlobeBorders.names.includes('Egypt')", timeout=60000)
-    # the switch (the same one as the flat map's)
+    # the switch
     pg.locator(".map-layers-btn").first.click()
     box = pg.locator(".map-layers-pop .ml-borders input")
     box.wait_for()
