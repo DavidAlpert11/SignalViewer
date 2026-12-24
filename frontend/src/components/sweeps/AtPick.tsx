@@ -4,8 +4,7 @@ import { useT } from "../../i18n";
 import { labelOf } from "../../sweeps/scales";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import type { Study } from "../../sweeps/state";
-
-export const atColumn = (s: Study) => (s.answer?.counts.where ? s.answer.sets.find((c) => c.name.startsWith("#at:")) : undefined);
+import { atColumn } from "../../sweeps/view";
 
 export default function AtPick({ study }: { study: Study }) {
   const t = useT(), { at = null } = useScreen(study.tableId), c = atColumn(study);

@@ -76,6 +76,9 @@ export function nextMapPair(s: Study): MapSpec | null {
 /** The sets' columns (the table, the detail). */
 export const setColumns = (s: Study) => new Map((s.answer?.sets ?? []).map((c) => [c.name, c]));
 
+/** C4: the scenario each combination was measured in, a column of the ready tables where none ran in every one. */
+export const atColumn = (s: Study) => (s.answer?.counts.where ? s.answer.sets.find((c) => c.name.startsWith("#at:")) : undefined);
+
 /** SX5: the goal's label says how each set is judged ("energy_wh · mean over scenarios (minimize)") */
 /** "fuel · worst case (minimize)" - with no scenario and one run a set, "fuel (minimize)": nothing was judged */
 const goalLabel = (t: TFn, s: Study, column: string, max: boolean, judge: Judge | undefined): string => {
