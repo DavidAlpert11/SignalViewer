@@ -307,6 +307,14 @@
      "properties": {"round": {"type": "integer"}, "on": {"type": "boolean"}},
      "description": "Rule V: whether the round after `round` also completes combinations that were never sent a scenario value added since (missing: it does; the best so far first, ten at a time). false: never by itself."
     },
+    "around": {
+     "type": "object",
+     "properties": {
+      "of": {"description": "What the next round goes around: \"best\", or a combination {input: value}. One round's: gone when it is sent. Missing: near the best as always."},
+      "not": {"type": "array", "items": {"type": "string"}, "description": "The inputs the user unticked: not moved, this time and the next."}
+     },
+     "description": "W4, *Look closer around ★* (svcore/around.py), with `strategy` near. Optional."
+    },
     "not_typed": {
      "type": "object",
      "properties": {

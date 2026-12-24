@@ -1,6 +1,6 @@
 """W17 / W18: hand a study's runs to the user's launcher application, and the smart-sweep demo.
 The shapes are the W0 contract (tests/fixtures/sweeps/)."""
-from typing import NoReturn, Optional
+from typing import Any, Dict, List, NoReturn, Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -107,6 +107,22 @@ def round_table(req: RoundTableReq):
     try:
         return loop.round_table(s, req.view, req.offset, req.limit, req.only, req.ask)
     except (launcher.LauncherError, sweeps_common.StudyError, ValueError) as e:
+        fail(409, str(e))
+
+
+class AroundReq(StudyReq):
+    of: Optional[Any] = None               # "best" | {input: value}; missing: what the study says, else the best
+    without: Optional[List[str]] = None    # the inputs unticked now; missing: those the study remembers
+
+
+@router.post("/api/sweeps/around")
+def around_look(req: AroundReq):
+    """W4, *Look closer around ★*: what a round around one combination would run, input by input, before it is chosen. The page
+    then writes `next.around` = {of, not} with `next.strategy` near; the round's table (/round) shows and sends just that."""
+    from svcore import around
+    try:
+        return around.look(study_of(req), req.of, req.without)
+    except (sweeps_common.StudyError, ValueError) as e:
         fail(409, str(e))
 
 

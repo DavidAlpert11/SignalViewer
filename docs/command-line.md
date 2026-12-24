@@ -548,6 +548,7 @@ signalviewer-cli study-submit drones.svstudy.json [--yes] [--clean]      # sends
 signalviewer-cli study-merge drones.svstudy.json [--round K]             # Merge now: what has come back (a running round too); its check
 signalviewer-cli study-set   drones.svstudy.json --mc 20 --mc-statistic p90 --mc-adaptive 5,100   # Monte Carlo: 20 seeds per set
 signalviewer-cli study-next  drones.svstudy.json --samples              # a round of more samples for the leading sets
+signalviewer-cli study-next  drones.svstudy.json --around best --not gain --dry-run   # closer around the best only: what it would run
 signalviewer-cli study-wrap  pid_run.py params.json                      # any Python script with the app's own Python
 ```
 

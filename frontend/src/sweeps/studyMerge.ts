@@ -34,7 +34,7 @@ function whole(p: Path): ((v: unknown) => unknown) | null {
   const at = p.join("\u0000");
   if (p.length === 3 && p[0] === "tables" && p[2] === "objective") return goal;
   if (at === "next\u0000stop") return stop;
-  if (["options", "table_doubles", "workspace", "next\u0000edited_runs", "start\u0000pick", "next\u0000pick"].includes(at) || (p.length === 3 && p[0] === "search" && p[1] === "params")) return (v) => v;
+  if (["options", "table_doubles", "workspace", "next\u0000edited_runs", "start\u0000pick", "next\u0000pick", "next\u0000around"].includes(at) || (p.length === 3 && p[0] === "search" && p[1] === "params")) return (v) => v;
   return null;
 }
 
