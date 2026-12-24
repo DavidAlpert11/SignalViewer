@@ -64,6 +64,7 @@ export const he: typeof en = {
   ecRowFile: "הקובץ שבו היא רשומה…",
   ecRowLimit: "גבול או מטרה…",
   ecRowAssume: "הערך שמניחים…",
+  ecPreferAsk: "יש ערך שמעדיפים?", ecPrefers: "מעדיפים {v}",
   ecRowPrefer: "ערך שמעדיפים…",
   ecRowValues: "אילו ערכים נספרים…",
   ecRowUp: "למעלה",

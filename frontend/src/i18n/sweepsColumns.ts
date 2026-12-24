@@ -64,6 +64,7 @@ export const en = {
   ecRowFile: "The file it is a field of…",
   ecRowLimit: "Limit or goal…",
   ecRowAssume: "The value assumed…",
+  ecPreferAsk: "prefer one?", ecPrefers: "would rather take {v}",
   ecRowPrefer: "A value you would rather take…",
   ecRowValues: "Which values count…",
   ecRowUp: "Move up",

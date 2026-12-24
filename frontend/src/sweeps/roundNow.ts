@@ -20,6 +20,11 @@ export function atTime(at: number, lang: string, now = new Date()): string {
     ...(far ? { day: "numeric", month: "long" } : {}) }).format(d);
 }
 
+/** So many runs, by what one takes: "about 2 minutes" ("" without a basis, and for less than a minute). */
+export function timeOf(t: TFn, e: Estimate | null | undefined, runs: number): string {
+  const s = e?.per_run_s ? (e.per_run_s * runs) / Math.max(1, Math.min(runs, e.at_once ?? 1)) : 0;
+  return s < 60 ? "" : howLong(t, s);
+}
 /** Before the button: "7 at a time: about 57 hours" ("" without a basis, and for less than a minute: nothing to plan for). */
 export const before = (t: TFn, e: Estimate | null | undefined): string =>
   ((e?.left_s ?? 0) < 60 || !e?.left_s ? "" : e.at_once ? t("rvBefore", { n: e.at_once, time: howLong(t, e.left_s) }) : howLong(t, e.left_s));

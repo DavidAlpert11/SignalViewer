@@ -219,16 +219,20 @@ export default function PlanColumns() {
     { id: "name", group: "table", title: t("suName"), body: () => <NamePart /> },
   ];
   const seenIn = (n: string) => found.find((f) => f.name === n);
+  const preferOf = async (c: { name: string; text: string }) => {
+    const v = await askValue(`${c.name}: ${t("ecRowPrefer")}`, t("ecPreferWhy"), t("ecNone"), parseValues(c.text), study.prefer?.[c.name]);
+    if (v !== undefined) editStudy((x) => setPrefer(x, c.name, v));
+  };
   const menuOf = (c: { name: string; role: PlanRole; text: string }, i: number): (MenuItem | false)[] => {
-    const vals = parseValues(c.text), set = (title: string, note: string, now: number | string | undefined, f: (x: Study, v: number | string | null) => Study) => async () => {
+    const vals = parseValues(c.text), pick = (title: string, note: string, now: number | string | undefined, f: (x: Study, v: number | string | null) => Study) => async () => {
       const v = await askValue(title, note, t("ecNone"), vals, now);
       if (v !== undefined) editStudy((x) => f(x, v));
     };
     return [
       (c.role === "param" || c.role === "output") && { label: t("ecRowLimit"), run: () => useSweeps.setState({ goodOpen: c.name }) },
       isInput(c.role) && { label: t("ecRowFile"), run: () => setFiling(c.name) },
-      c.role === "assume" && vals.length > 1 && { label: t("ecRowAssume"), run: () => { void set(t("ecAssumeAsk"), t("ecAssumeWhy"), assumedAt(c.name), (x, v) => setAssumedValue(x, c.name, v))(); } },
-      c.role === "param" && vals.length > 1 && { label: t("ecRowPrefer"), run: () => { void set(`${c.name}: ${t("ecRowPrefer")}`, t("ecPreferWhy"), study.prefer?.[c.name], (x, v) => setPrefer(x, c.name, v))(); } },
+      c.role === "assume" && vals.length > 1 && { label: t("ecRowAssume"), run: () => { void pick(t("ecAssumeAsk"), t("ecAssumeWhy"), assumedAt(c.name), (x, v) => setAssumedValue(x, c.name, v))(); } },
+      c.role === "param" && vals.length > 1 && { label: t("ecRowPrefer"), run: () => { void preferOf(c); } },
       !!own && baseOf(c.role) === "hold" && { label: t("ecRowValues"), run: () => openPart("scenarios") },
       { label: t("ecRowUp"), keys: "Alt+↑", disabled: i === 0, run: () => move({ row: i, cell: TOOLS }, -1) },
       { label: t("ecRowDown"), keys: "Alt+↓", disabled: i === rows.length - 1, run: () => move({ row: i, cell: TOOLS }, 1) },
@@ -273,6 +277,9 @@ export default function PlanColumns() {
                     ? <><ValuesCell name={c.name} value={c.text} words={c.role !== "param" || asked.has(c.name)} held={baseOf(c.role) === "hold"} label={t("plEnvelope")} none={lacks(c) ? t(baseOf(c.role) === "hold" ? "plNotSent" : "plNoValuesRun") : ""}
                         onEnter={() => go("new")} onDone={() => go({ row: i, cell: VALUES })}
                         choices={c.role === "option"} seen={seen[c.name]?.slice(0, 6).join(", ")} />
+                      {/* T12: of values typed as a list - with the caret in them, or once one is preferred. Its place is kept: nothing moves */}
+                      {c.role === "param" && !asks(c) && !c.text.includes(":") && (study.prefer?.[c.name] !== undefined || parseValues(c.text).length > 1) && <button type="button" tabIndex={-1} className="linklike pl-prefer" data-on={study.prefer?.[c.name] !== undefined ? "1" : "0"}
+                        title={t("ecPreferWhy")} onMouseDown={(e) => e.preventDefault()} onClick={() => { void preferOf(c); }}>{study.prefer?.[c.name] !== undefined ? t("ecPrefers", { v: study.prefer[c.name] }) : t("ecPreferAsk")}</button>}
                       {asks(c) && <KindAsk name={c.name} />}
                       {c.role === "assume" && (countOf(c) ?? 0) > 1 && assumedAt(c.name) === undefined && <AssumeAsk values={parseValues(c.text)} onPick={(v) => editStudy((x) => setAssumedValue(x, c.name, v))} />}
                       {c.role === "param" && g.limits[c.name] && <span className="hint pl-limit-says">{t("ecLimitOnInput", { c: `\u2068${c.name}\u2069` })}</span>}
