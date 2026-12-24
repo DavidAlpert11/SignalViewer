@@ -115,7 +115,7 @@ class _Beside:
             v = self.values[j]
             at = int(np.searchsorted(v, float(self.g.levels[j][self.g.idx[i, j]])))
             beyond = [k for k in (range(at + 1, len(v)) if side == 1 else range(at - 1, -1, -1)) if self.main[j][k]]
-            out.append({"input": self.g.params[j], "side": side, "set": t if t >= 0 and self.measured[t] else None, "blank": t >= 0 and bool(self.blank[t]),
+            out.append({"input": self.g.params[j], "side": side, "set": t if t >= 0 and self.measured[t] else None, "lacks": t >= 0 and not self.measured[t], "blank": t >= 0 and bool(self.blank[t]),
                         "value": _py(self.g.levels[j][self.g.idx[t, j]]) if t >= 0 else _py(v[beyond[0]])})
         return out
 
@@ -186,7 +186,7 @@ class _Read:
         b = {"how": "steps", **k, "worst": self._worst(run)}
         me = self.set(i)
         unrun = [{**me, x["input"]: x["value"]} for x in around if x["set"] is None and not x["blank"]]
-        blank = sum(x["blank"] for x in around)
+        blank = sum(x["lacks"] for x in around)              # they were run, and a result is missing (a crash, an empty value): not "not run"
         if blank:
             b["blank"] = blank
         ends = [{"input": by.g.params[j], "side": "high" if side == 1 else "low", "value": _py(self.values[by.g.params[j]][i])}
@@ -195,7 +195,7 @@ class _Read:
         if not k["all"]:
             return {**out, "stands": None, "said": said("alone")}
         if blank and not self.limits:
-            return {**out, "stands": None, "said": said("beside_blank", k=blank, all=k["all"], goal=self.goal)}
+            return {**out, "stands": None, "said": said("beside_blank", k=blank, all=k["all"])}
         if not self.limits:
             return {**out, "stands": None, "said": said("beside_worst" if k["all"] > 1 else "beside_worst_only", **k, worst=b["worst"]) if b["worst"] is not None else said("beside_none", all=k["all"])}
         if k["run"] == k["all"]:
@@ -205,7 +205,7 @@ class _Read:
         if how == "solid" and b["worst"] is None:
             how = "unknown"
         if how == "unknown" and blank:
-            return {**out, "stands": how, "said": said("unknown_blank", k=blank, all=k["all"], goal=self.goal)}
+            return {**out, "stands": how, "said": said("unknown_blank", k=blank, all=k["all"])}
         code = {"edge": "edge_of_area"}.get(how, how) if how != "unknown" or k["run"] != 1 else "unknown_yes" if k["hold"] else "unknown_no"
         return {**out, "stands": how, "said": said("beside_none", all=k["all"]) if how == "unknown" and not k["run"] else said(code, **k, worst=b["worst"])}
 
@@ -312,8 +312,8 @@ def _measured(r: _Read, i: int) -> Dict[str, Any]:
             "said": None if whole or not at else said("measured_only", at="; ".join(_set(x) for x in at[:SHORT]) + (" …" if len(at) > SHORT else ""))}
 
 
-def _limits(r: _Read, i: int) -> List[Dict[str, Any]]:
-    """Each limit with the set's own value and what is left to it; `near`: at most 5 % of the limit is left."""
+def _limits(r: Any, i: int) -> List[Dict[str, Any]]:
+    """(r: what has the answer `a` of a question `q`.) Each limit with the set's own value and what is left to it; `near`: at most 5 % of the limit is left."""
     out = []
     for k, c in enumerate(r.q.get("conditions") or []):
         v, m, lim = r.a["data"][f"#c{k}.worst"][i], r.a["data"][f"#c{k}.margin"][i], c.get("value")
@@ -341,7 +341,9 @@ def _under(every: Prepared, q: Dict[str, Any], sets: List[Dict[str, Any]], fixed
         here &= same_value(df[c], v)
     if every.back is not None:
         here &= every.back                                # a run that gave no result says nothing here
-    combos = len(np.unique(every.combo_id[here]))
+    # what it must have a result in: every scenario of the study beside the fixed ones - also one where every run crashed
+    others = [h for h in every.holds if h not in fixed]
+    combos = len(np.unique(every.combo_id[here])) if is_ready(every) else max(1, len(df[others].drop_duplicates())) if others else 1
     first = df.iloc[every.first_row]
     own = [c for c in every.params if all(c in s for s in sets)]
     want = np.zeros(every.n_sets, bool)
@@ -370,10 +372,11 @@ def _under(every: Prepared, q: Dict[str, Any], sets: List[Dict[str, Any]], fixed
     d = a["data"]
     of = {int(every.set_id[rows[r]]): k for k, r in enumerate(p.first_row)}
     enough = p.covered >= combos if not (every.counting is not None and every.counting.partial_ok) else p.covered > 0
+    blank = blank_sets(p, ask)
     out = []
     for s_ in at:
         k = of.get(s_) if s_ is not None else None
-        if k is None or not enough[k]:
+        if k is None or not enough[k] or blank[k]:       # (no result, or one without the value: neither holds nor breaks)
             out.append(none)
             continue
         goals = {str((q.get("goal") or {}).get("column")): _py(d["#goal"][k])}
@@ -645,7 +648,7 @@ def _changes(r: _Read, x: Dict[str, Any], assumptions: List[Dict[str, Any]]) -> 
             breaks.append(said("change_beside", at=", ".join(bad)))
         away = b.get("blank", 0)
         if away:
-            open_.append(said("change_blank_beside", k=away, all=b["all"], goal=r.goal))
+            open_.append(said("change_blank_beside", k=away, all=b["all"]))
         if b["run"] + away < b["all"]:
             open_.append(said("change_unrun_beside" if b["all"] > 1 else "change_unrun_only", n=b["all"] - b["run"] - away, all=b["all"]))
     else:
@@ -711,7 +714,7 @@ def _why_not(r: _Read, star: Dict[str, Any], mine: Dict[str, Any], prefer: Dict[
             why.append(said("why_breaks", column=a["column"], among=bad))
     if not why:
         return None
-    return {"set": star["values"], "goal": star["goal"], "reasons": why, "said": said("why_not", set=_set(star["values"]), goal=r.goal, then=star["goal"], reasons=why)}
+    return {"set": star["values"], "goal": star["goal"], "reasons": why, "said": said("why_not", n="*", set=_set(star["values"]), goal=r.goal, then=star["goal"], reasons=why)}
 
 
 def _table(r: _Read, shown: List[Dict[str, Any]], a: Dict[str, Any]) -> Dict[str, Any]:

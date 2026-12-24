@@ -938,7 +938,7 @@ export const swEn = {
   swAcHoldsIn: "meets the limits at {h} of {n} values",
   swAcFailsAt: "fails at {v} ({cond})",
   swAcNotRun: "not run at {v}",
-  swAcNotRunS: "not run",
+  swAcNotRunS: "not run", swAcNotKnown: "not known at {v}: {x}", swAcNoResultAt: "no result at {at}", swAcNoResult: "no result",
   swAcLoss: "the largest loss {loss} ({pct}) at {v}",
   swAcNoLoss: "the best wherever it meets the limits",
   swAcLimits: "limiting: {list}",

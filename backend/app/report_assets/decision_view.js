@@ -196,12 +196,14 @@
   }
 
   // ---------- words about a cell
+  /** What it breaks for sure: with a result missing, only what a value that did come breaks. */
+  const surely = (A, i, w) => { const x = A.cell(i, w), b = A.broken(i, w); return !x || x.complete ? b : b.filter(z => z.past != null); };
   function status(A, i, w) {
     const x = A.cell(i, w);
     if (A.best[w] < 0) return { cls: "bad", t: t("noSettingHere") };
     if (!x) return { cls: "bad", t: t("notRun") };
-    if (!x.complete) return { cls: "bad", t: t("notEveryScenario") };
-    const b = A.broken(i, w);
+    const b = surely(A, i, w);
+    if (!x.complete && !b.length) return { cls: "mut", t: t("notEveryScenario") };
     if (b.length) return { cls: "bad", t: b.map(z => brokenText(z)).join(", ") };
     const l = A.rel(i, w);
     return { cls: "ok", t: l <= 1e-12 ? t("metBest") : t("metLoss", { p: pct(l) }) };
@@ -370,8 +372,8 @@
       const rec = A.rec && A.rec.set === p.set, c = plan == null ? null : A.cell(p.set, plan);
       const inPlan = c && c.ok ? `<b>${fmt(c.g)}</b> ${esc(S.goal.column)} ${esc(t("propIfPlan", { c: cn }))} · ${esc(p.x != null && p.x <= 1e-12 ? t("propBest") : t("propGivesUp", { p: pa(p.x) }))}`
         : `<span class="bad">${esc(t("propBreaksPlan", { c: cn }))}</span>`;
-      const fails = p.fails - (c && c.ok ? 0 : 1);
-      const rest = fails > 0 ? `<span class="bad">${esc(t("tradeGreedyBreaks", { n: fails }))}</span>`
+      const open = p.open - (c && c.complete ? 0 : 1), fails = p.fails - (c && c.ok ? 0 : 1) - open;
+      const rest = fails > 0 || open > 0 ? [fails > 0 ? `<span class="bad">${esc(t("tradeGreedyBreaks", { n: fails }))}</span>` : "", open > 0 ? `<span class="mut">${esc(t("openIn", { n: open }))}</span>` : ""].filter(Boolean).join(" · ")
         : p.y == null ? esc(t("propHoldsAll")) : `${esc(t("propHoldsAll"))} · ${esc(t("propLosesUpTo", { p: pa(p.y) }))}`;
       // R48-B3: one colour meaning - green holds every limit in scope, red breaks one, amber the recommended one that
       // breaks one (its risk taken knowingly); the recommendation is marked by the accent badge, not by a colour
@@ -456,7 +458,7 @@
     if (!tr.front.length) say = esc(t("tradeNoFront"));
     else if (k && k.set === tr.greedy) say = t("tradeIsBest", { c: cn });
     else {
-      const gw = g && g.fails ? t("tradeGreedyBreaks", { n: g.fails }) : t("tradeGreedyLoses", { y: esc(pa(g ? g.y : null)) });
+      const gw = g && g.fails > g.open ? t("tradeGreedyBreaks", { n: g.fails - g.open }) : g && g.open ? t("openIn", { n: g.open }) : t("tradeGreedyLoses", { y: esc(pa(g ? g.y : null)) });
       say = t("tradeKnee", { n: tr.kneeRank, c: cn, x: `<b>${esc(pa(k.x))}</b>`, y: `<b>${esc(pa(k.y))}</b>`, g: gw, s: `<b>${esc(setShort(k.set))}</b>` });
     }
     $("tradeSay").innerHTML = say;
@@ -548,8 +550,8 @@
         + A.W.map(w => {
           const x = A.cell(o.set, w);
           if (x && x.ok) { const l = A.rel(o.set, w); return `<td class="l"><span class="cell ok">✓ ${fmt(x.g)}</span> <span class="sm ${l <= T() ? "ok" : "warn"}">${esc(l <= 1e-12 ? t("best") : pct(l))}</span></td>`; }
-          const b = A.broken(o.set, w);
-          return `<td class="l"><span class="cell bad">✗ ${esc(!x ? t("notRun") : !x.complete ? t("notEveryScenario") : b.length ? b.map(z => z.past == null ? condLabel(z.k) : `${ops[z.k].column} ${pct(z.past)}`).join(", ") : t("fails"))}</span></td>`;
+          const b = surely(A, o.set, w), sure = x && (x.complete || b.length > 0);
+          return `<td class="l"><span class="cell ${sure ? "bad" : "mut"}">${sure ? "✗ " : ""}${esc(!x ? t("notRun") : !sure ? t("notEveryScenario") : b.length ? b.map(z => z.past == null ? condLabel(z.k) : `${ops[z.k].column} ${pct(z.past)}`).join(", ") : t("fails"))}</span></td>`;
         }).join("") + `<td class="l ${n === A.W.length ? "ok" : n ? "warn" : "bad"}">${esc(t("nOf", { n, of: A.W.length }))}</td></tr>`;
     }
     $("score").innerHTML = h;

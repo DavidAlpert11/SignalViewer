@@ -210,6 +210,11 @@ class Decision:
         x = self.cell(i, w)
         return bool(x and x["ok"])
 
+    def judged(self, i: Any, w: Any) -> bool:
+        """It has a result in every scenario of the case: else that it breaks a limit there is not known."""
+        x = self.cell(i, w)
+        return bool(x and x["complete"])
+
     # ------------------------------------------------------------------ the rules
     def _solve(self) -> None:
         W, cand = self.W, self.cand
@@ -313,7 +318,8 @@ class Decision:
             same = next((p["kind"] for p in out if p["set"] == i), None)
             out.append({"kind": kind, "set": i, "same": same,
                         "x": self.rel(i, self.plan) if self.plan is not None and self.ok(i, self.plan) else None,
-                        "y": max(ys) if ys else None, "fails": sum(1 for w in self.D if not self.ok(i, w))})
+                        "y": max(ys) if ys else None, "fails": sum(1 for w in self.D if not self.ok(i, w)),
+                        "open": sum(1 for w in self.D if not self.judged(i, w))})
         return out
 
     def _tradeoff(self, n: int) -> Optional[Dict[str, Any]]:
@@ -338,7 +344,7 @@ class Decision:
             ys = [y for y in (self.rel(i, w) for w in others if self.ok(i, w)) if y is not None]
             wsum = sum(len(self.W) - place[w] for w in held)
             exp = (sum((len(self.W) - place[w]) * (self.rel(i, w) or 0.0) for w in held) / wsum) if wsum else None
-            pts.append({"set": i, "x": x, "y": max(ys) if ys else 0.0, "fails": len(others) - len([w for w in others if self.ok(i, w)]),
+            pts.append({"set": i, "x": x, "y": max(ys) if ys else 0.0, "fails": len(others) - len([w for w in others if self.ok(i, w)]), "open": sum(1 for w in others if not self.judged(i, w)),
                         "exp": exp})
         whole: List[Dict[str, Any]] = [p for p in pts if p["x"] is not None and p["fails"] == 0]
         front = [p["set"] for p in whole if not any(q is not p and q["x"] <= p["x"] + EPS and q["y"] <= p["y"] + EPS
@@ -382,8 +388,9 @@ class Decision:
                 if not x["pass"][k]:
                     out.append({"k": k, "past": None})
             elif self.on[k] and not x["pass"][k]:
-                m = x["margin"][k]
-                out.append({"k": k, "past": None if m is None or not math.isfinite(m) else -m})
+                v, lim = x["worst"][k], self.lims[k]          # (one run of it lacks the value: another can break the limit all the same)
+                sure = v is not None and not _pass(c["op"], v, lim)
+                out.append({"k": k, "past": abs(v - lim) / (abs(lim) or 1.0) if sure else None})
         return out
 
     def alone_of(self, w: int) -> List[Dict[str, Any]]:

@@ -72,10 +72,12 @@ function XLabels({ r, x, y, label }: { r: AcrossAnswer; x: (i: number) => number
 
 const condOf = (r: AcrossAnswer, a: AcrossCell) => (a.binding !== null && a.binding !== undefined ? r.conditions[a.binding]?.label ?? "" : "");
 
+const notRunSaid = (t: T, a: AcrossCell): string => (a.lacks === undefined ? t("swAcNotRunS") : a.lacks ? t("swAcNoResultAt", { at: a.lacks }) : t("swAcNoResult"));
+
 function verdict(t: T, r: AcrossAnswer, c: AcrossChosen): string {
   const bits = [t("swAcHoldsIn", { h: c.holdsIn, n: r.values.length })];
   for (const a of c.at) {
-    if (!a.ran) bits.push(t("swAcNotRun", { v: fmt(a.value) }));
+    if (!a.ran) bits.push(a.lacks === undefined ? t("swAcNotRun", { v: fmt(a.value) }) : t("swAcNotKnown", { v: fmt(a.value), x: notRunSaid(t, a) }));
     else if (!a.holds) bits.push(t("swAcFailsAt", { v: fmt(a.value), cond: condOf(r, a) }));
   }
   const held = c.at.filter((a) => a.ran && a.holds && a.loss !== null && a.loss !== undefined);
@@ -979,7 +981,7 @@ function Matrix({ t, r }: { t: T; r: AcrossAnswer }) {
         <tr key={`${c.anchor}#${c.place}`}>
           <th>{c.anchor === ROBUST ? t("swAcRobustName") : `${r.column} = ${fmt(c.anchor)}`}{r.top > 1 ? ` #${c.place}` : ""}</th>
           {c.at.map((a) => {
-            if (!a.ran) return <td key={String(a.value)} className="sw-across-cell">{t("swAcNotRunS")}</td>;
+            if (!a.ran) return <td key={String(a.value)} className="sw-across-cell">{notRunSaid(t, a)}</td>;
             if (!a.holds) return <td key={String(a.value)} className="sw-across-cell fails" data-holds="0">✗ {fmt(a.goal)}<small>{condOf(r, a)}</small></td>;
             const share = Math.max(0, a.lossPct ?? 0) / top;
             return <td key={String(a.value)} className="sw-across-cell" data-holds="1" style={{ background: `color-mix(in srgb, var(--info) ${Math.round(share * 45)}%, transparent)` }}>

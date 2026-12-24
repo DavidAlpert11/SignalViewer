@@ -67,9 +67,9 @@ TEXTS = {
     "assume_breaks": "If {column} is {value}, {n} breaks {lim}: {goal} is {then}.",
     "assume_worse": "If {column} is {value}, {n} gives {goal} {then}, still within {lim}.",
     "assume_plain": "If {column} is {value}, {n} gives {goal} {then}.",
-    "assume_unrun_at": "{n} was not run at {column} = {value}.",
+    "assume_unrun_at": "{n} has no result at {column} = {value}.",
     "assume_fine": "No other value of {column} that was run makes any of them worse.",
-    "assume_unrun": "None of them was run at another {column}.",
+    "assume_unrun": "None of them has a result at another {column}.",
     "assume_other_solid": "{n} gives {then} there, and is solid.",
     "assume_other_single": "{n} gives {then} there, but nothing beside it meets {lim}.",
     "assume_other": "{n} gives {then} there, but is not known to be solid.",
@@ -87,7 +87,7 @@ TEXTS = {
     "chosen_beaten": "{set} is better now: {goal} is {then}, the chosen one gives {now}.",
     "chosen_fails": "The chosen one does not meet {lim} now.",
     "change_beside": "One step from ✓, at {at}, {lim} would be broken.",
-    "change_unrun_at": "✓ was not run at {at}.",
+    "change_unrun_at": "✓ has no result at {at}.",
     "change_unrun_beside": "{n} of the {all} one step away from ✓ were not run.",
     "change_no_steps": "Not known what would change the decision: nothing is one step away from ✓.",
     "change_none": "Nothing that was tried changes the decision: it meets {lim} at every other {columns}, and so do all {all} one step away.",
@@ -100,13 +100,13 @@ TEXTS = {
     "own_holds": "With {column} {among} {n} meets {lim} too: {goal} is {then} at worst.",
     "own_gives": "With {column} {among} {n} gives {goal} {then} at worst.",
     "own_breaks": "{n} breaks {lim} if {column} is {among}: {goal} is {then}.",
-    "own_unrun": "{n} was not run at another {column}.",
+    "own_unrun": "{n} has no result at another {column}.",
     "lead_min": "Lowest {goal}: {then}, {how}, at {set}. Solid: {then2}, at {set2}: {cost} more.",
     "lead_max": "Highest {goal}: {then}, {how}, at {set}. Solid: {then2}, at {set2}: {cost} less.",
     "lead_free": "The lowest or highest {goal}, {then}, is {how}, at {set}. As good and solid: {set2}.",
     "it": "it",
     "how_edge": "sensitive", "how_single": "on a single value", "how_unknown": "not known whether it is solid",
-    "why_not": "Why not ★ ({set}; {goal} {then}): {reasons}.",
+    "why_not": "Why not {n} ({set}; {goal} {then}): {reasons}.",
     "why_single": "no combination beside it meets {lim}", "why_edge": "one step in {among} breaks {lim}",
     "why_prefer": "it needs {column} {value}, not {want}", "why_breaks": "it breaks {lim} if {column} is {among}",
     "check_double0": "no double rows", "check_double": "{k} double rows", "check_empty0": "no empty cells", "check_empty": "{k} empty cells",
@@ -281,14 +281,14 @@ TEXTS = {
     "check_empty_1": "1 empty cell",
     "tried_1": "1 of {of} combinations tried.",
     "beside_worst_only": "The only one a step away gives {worst}.",
-    "unknown_blank": "Not known whether it is solid: {k} of the {all} one step away came back without {goal}.",
-    "beside_blank": "{k} of the {all} one step away came back without {goal}.",
-    "change_blank_beside": "{k} of the {all} one step away from ✓ came back without {goal}: not known.",
-    "unknown_blank_1": "Not known whether it is solid: one of the {all} one step away came back without {goal}.",
-    "beside_blank_1": "One of the {all} one step away came back without {goal}.",
-    "change_blank_beside_1": "One of the {all} one step away from ✓ came back without {goal}: not known.",
-    "h_unknown_blank": "not known if solid: {k} of {all} beside it came back without {goal}",
-    "h_unknown_blank_1": "not known if solid: one of {all} beside it came back without {goal}",
+    "unknown_blank": "Not known whether it is solid: {k} of the {all} one step away lack a result.",
+    "beside_blank": "{k} of the {all} one step away lack a result.",
+    "change_blank_beside": "{k} of the {all} one step away from ✓ lack a result: not known.",
+    "unknown_blank_1": "Not known whether it is solid: one of the {all} one step away lacks a result.",
+    "beside_blank_1": "One of the {all} one step away lacks a result.",
+    "change_blank_beside_1": "One of the {all} one step away from ✓ lacks a result: not known.",
+    "h_unknown_blank": "not known if solid: {k} of {all} beside it lack a result",
+    "h_unknown_blank_1": "not known if solid: one of {all} beside it lacks a result",
     "h_same": "{set} gives the same",
     "h_same_k": "{k} others give the same",
     "h_was": "{goal} was {then} when it was chosen",
@@ -311,6 +311,12 @@ TEXTS = {
     "tried_all": "All {of} combinations typed were tried.",
     "tried_all_more": "All {of} combinations typed were tried, and {more} at other values.",
     "the_first": "the first so far",
+    "unknown_blank_only": "Not known whether it is solid: the only one a step away lacks a result.",
+    "beside_blank_only": "The only one a step away lacks a result.",
+    "change_blank_beside_only": "The only one a step away from ✓ lacks a result: not known.",
+    "h_unknown_blank_only": "not known if solid: the only one beside it lacks a result",
+    "h_lim_most": "{column} {then} of at most {limit}",
+    "h_lim_least": "{column} {then} of at least {limit}",
 }
 
 
@@ -326,6 +332,7 @@ class Space:
 ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside solid single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "change_unrun_beside prefer_none combinations tried"),
                             ("k", "judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
                                   "h_all_at h_no_result h_meet h_meet_where")) for c in codes.split()}
+ALONE = ("unknown_blank_1", "beside_blank_1", "change_blank_beside_1", "h_unknown_blank_1")          # ... of one there is: "the only one", not "one of the 1"
 INPUT = ("value", "want", "limit", "lo", "hi", "a1", "b1", "a2", "b2")             # arguments that are an input's value: shown whole
 
 
@@ -351,6 +358,8 @@ def said(code: str, **args: Any) -> Dict[str, Any]:
     a = {k: _py(v) for k, v in args.items()}
     if code in ONE and a.get(ONE[code]) == 1:             # "all 1 of them" is said by nobody: words of its own for one
         code += "_1"
+    if code in ALONE and a.get("all") == 1:
+        code = code.removesuffix("_1") + "_only"
     if "{lim}" in TEXTS[code]:
         a.setdefault("lim", "many")
     d = enough([a.get(k) for k in GOALS])

@@ -2,7 +2,7 @@
    otherwise, a value preferred for other reasons, or, when each combination ran in one scenario only, the runs by scenario
    (T3.8). It puts the server's conclusion and the answer's columns in their places; nothing is worked out. */
 import type { TFn } from "../i18n";
-import { judgeSaid, pictureSaid, val, type Conclusion, type WhatIf } from "./conclusion";
+import { judgeSaid, notFinal, pictureSaid, val, type Conclusion, type WhatIf } from "./conclusion";
 import type { Col, Concluded, ConclusionAssumption, ConclusionPreferred, LinePoint } from "./model";
 import { EACH_DOT, xTicks, type Dots, type Limit, type Line, type Mark, type Picture, type PictureXY } from "./picture";
 import { labelOf } from "./scales";
@@ -34,19 +34,19 @@ export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = f
   const cols = setColumns(s), y = cols.get("#goal"), goal = s.question.goal?.column ?? "";
   if (!y || !goal) return null;
   const judge = judgeSaid(t, c), label = goal === "#score" ? t("cc_score") : goal, yText = judge ? t("rvAxisJudged", { c: label, judge }) : label;
-  const ok = holdsOf(s, cols), limits = limitsOf(s, goal), best = c.places[0], grey = c.state === "luck", none = c.state === "none_holds", open = c.head ? c.head.mark === "none" || none || ["missing", "unmatched", "incomplete", "never_sent", "so_far"].includes(c.head.state) : none;
+  const ok = holdsOf(s, cols), limits = limitsOf(s, goal), best = c.places[0], grey = c.state === "luck", none = c.state === "none_holds", open = c.head ? c.head.mark === "none" || none || notFinal(c) : none;
   // the chosen one, when it is not the star: a mark, a point and a line of its own (W1); of the places it is, it is told once
   const now = c.chosen?.now ?? null, mine = now && best && now.set !== best.set ? now : null, tick = now && !mine ? "✓ " : "";
   const places = c.places.filter((p) => p.n === 1 || p.set !== mine?.set);
   const dots = (x: Col, of: Col): Dots => ({ x: x.values, y: of.values, ok });
-  const star = (x: number, v: number, small = false): Mark => ({ kind: small ? "small" : open ? "open" : "star", x, y: v, text: (mine ? "" : tick) + val(v), grey });
+  const star = (x: number, v: number, small = false): Mark => ({ kind: open ? "open" : small ? "small" : "star", x, y: v, text: (mine ? "" : tick) + val(v), grey });
   const check = (x: number, v: number, small = false): Mark => ({ kind: small ? "smallcheck" : "check", x, y: v, text: val(v) });
 
   if (view.k === "assume") {
     const { a } = view, at = [...(a.assumed === null ? [] : [{ value: a.assumed, places: c.places.map((p) => ({ run: true, goal: p.goal })), chosen: mine ? { run: true, goal: mine.goal } : null }]), ...a.values];
     const words = at.some((x) => typeof x.value === "string"), xs = [...at].sort((p, q) => (words ? 0 : num(p.value) - num(q.value)));
     const idx = places.map((p) => c.places.indexOf(p)), px0 = (x: { value: string | number }, k: number) => (words ? k : num(x.value));
-    const lines: Line[] = idx.map((i) => ({ star: i === 0, pts: xs.map((x, k) => ({ x: px0(x, k), y: x.places[i]?.run ? x.places[i].goal : null })) }));
+    const lines: Line[] = idx.map((i) => ({ star: i === 0, plain: open, pts: xs.map((x, k) => ({ x: px0(x, k), y: x.places[i]?.run ? x.places[i].goal : null })) }));
     if (mine) lines.push({ star: false, check: true, pts: xs.map((x, k) => ({ x: px0(x, k), y: x.chosen?.run ? x.chosen.goal : null })) });
     const marks: Mark[] = idx.flatMap((i) => xs.flatMap((x, k): Mark[] => {
       const p = c.places[i];

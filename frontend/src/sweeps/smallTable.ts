@@ -2,7 +2,7 @@
    hurts most - or, for ready tables measured in one scenario each, each table at each scenario. The server's numbers in their
    places, once: Results and the page for the boss draw the same (SmallTable.tsx, bossParts.ts). */
 import type { TFn, TKey } from "../i18n";
-import { chosenApart, markOf, setSaid, val, type Conclusion } from "./conclusion";
+import { bestMark, bestName, chosenApart, markOf, setSaid, val, type Conclusion } from "./conclusion";
 import type { ConclusionAssumption } from "./model";
 
 export interface SmallCell { text: string; /** the best of its column (★) */ star?: boolean; note?: string; ok: boolean | null; set?: number }
@@ -17,7 +17,7 @@ export function whoTable(t: TFn, c: Conclusion, goal: string, a?: ConclusionAssu
   if (x && (!a || a.column === x.column)) {
     const best = c.best?.set, mine = c.chosen?.now?.set;
     return { title, corner: x.column, head: head(x.values, x.assumed), rows: x.rows.map((r) => ({
-      mark: r.who === "chosen" ? (mine === best ? "★✓" : "✓") : r.star ? "★" : String(r.n), name: t(`rvWho_${r.who}` as TKey) + (named ? `: ${setSaid(r.values)}` : ""), cells: r.cells.map(cell) })) };
+      mark: r.who === "chosen" ? (mine === best ? `${bestMark(c)}✓` : "✓") : r.star ? bestMark(c) : String(r.n), name: (r.who === "best" ? bestName(t, c) : t(`rvWho_${r.who}` as TKey)) + (named ? `: ${setSaid(r.values)}` : ""), cells: r.cells.map(cell) })) };
   }
   if (!a) return null;
   // another assumption's: the same rows from its own values
@@ -26,7 +26,7 @@ export function whoTable(t: TFn, c: Conclusion, goal: string, a?: ConclusionAssu
   const mine = chosenApart(c), places = c.places.map((p, i) => ({ p, i })).filter((q) => q.p.set !== mine?.set).slice(0, 2);
   return { title, corner: a.column, head: head(at.map((q) => q.value), a.assumed), rows: [
     ...(mine ? [{ mark: "✓", name: t("rvWho_chosen"), cells: at.map((q) => cell(q.chosen)) }] : []),
-    ...places.map(({ p, i }) => ({ mark: markOf(c, p.set, p.n), name: t(p.n === 1 ? "rvWho_best" : "rvWho_second"), cells: at.map((q) => cell(q.places[i])) }))] };
+    ...places.map(({ p, i }) => ({ mark: markOf(c, p.set, p.n), name: p.n === 1 ? bestName(t, c) : t("rvWho_second"), cells: at.map((q) => cell(q.places[i])) }))] };
 }
 
 /** Each table at each scenario: how many hold of those measured there, and its best. */
