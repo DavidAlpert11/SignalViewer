@@ -27,7 +27,7 @@ export default function StripDetails({ s, study, place, onAsk, top }: { s: Strip
   const [find, setFind] = useState("");
   const [log, setLog] = useState<{ k: number; text: string } | null>(null);
   const from = useRef("");
-  const p = useStudyPanel((x) => (x.open && !x.demo ? x.loopProgress : null)), path = useStudyPanel((x) => x.path);
+  const p = useStudyPanel((x) => (inHand(study) ? x.loopProgress : null)), path = useStudyPanel((x) => x.path);
   const all = s.chips.length ? s.chips : s.one ? [s.one] : [], can = canTick(study, s), own = inHand(study);
   const rows = all.filter((c) => !find.trim() || chipName(t, c).toLowerCase().includes(find.trim().toLowerCase()));
   const rounds = rows.filter((c) => c.round !== undefined), tables = rows.filter((c) => c.table !== undefined);

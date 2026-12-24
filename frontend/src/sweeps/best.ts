@@ -1,4 +1,5 @@
 /* SX6: the best set of an answer, and the ways from it - Data, the next round. */
+import { onStudy } from "./keptStudies";
 import { useSweeps, type Study } from "./state";
 import { scopeMask, setColumns, showMask } from "./view";
 import { goFlow } from "./goFlow";
@@ -36,7 +37,7 @@ export function runLeft(): void {
 /** Run near it: a study run from the app - its next round chosen near the best; a table alone - Next runs' *Near the
  *  best* suggestions. Either way Next runs opens. of (*Look closer around ★ / ✓*): around the best, or that combination, only (W4). */
 export function runNear(study: Study, of?: "best" | Record<string, string | number>): void {
-  const file = useStudyPanel.getState().study;
+  const file = onStudy(useSweeps.getState()) ? useStudyPanel.getState().study : null;
   // (the table's own names of the inputs -> the study's)
   const names = file?.tables.find((x) => x.id === study.studyTable)?.rename as Record<string, string> | undefined;
   const whose = of && of !== "best" ? Object.fromEntries(Object.entries(of).map(([k, v]) => [names?.[k] ?? k, v])) : of;

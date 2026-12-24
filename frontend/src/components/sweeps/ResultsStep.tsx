@@ -2,10 +2,11 @@
    or not, the one picture with the lines that switch it, the choice and its reason. Everything else is one press away: all the
    combinations under the picture's place, the rest in *More*. The conclusion is the server's (sweeps/conclusion.ts). */
 import { useMemo, useState } from "react";
+import { onStudy } from "../../sweeps/keptStudies";
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { bestIndex, runLeft, runNear, showInData } from "../../sweeps/best";
-import { besideRun, canRun, choose, chosenApart, judgeSaid, said, useConclusion, val, type Conclusion, type SetValues, type WhatIf } from "../../sweeps/conclusion";
+import { fileOf, besideRun, canRun, choose, chosenApart, judgeSaid, said, useConclusion, val, type Conclusion, type SetValues, type WhatIf } from "../../sweeps/conclusion";
 import { heldOf, partOf, TOLD } from "../../sweeps/coverage";
 import { closerWay, leftWords } from "../../sweeps/around";
 import { lacking, runMissing } from "../../sweeps/missing";
@@ -56,7 +57,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const st = useSweeps.getState(), a = study.answer, q = study.question;
   useRunsOnScreen(study);                    // the charts of a line per run
   const strip = useStrip(study), { c, busy, error } = useConclusion(study);
-  const failed = useStudyPanel((x) => x.loopProgress?.failed_round ?? null);
+  const failed = useStudyPanel((x) => (fileOf(study) ? x.loopProgress?.failed_round ?? null : null));
   const { panel, line, along = "", page } = useScreen(study.tableId);
   // *What if…?*: of this answer only - its combinations are numbers of one answer
   const [what, setWhat] = useState<{ at: unknown; w: WhatIf } | null>(null);
@@ -139,7 +140,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const fails = q.conditions.length ? a.counts.sets - heldOf(study) : 0;
   const to = (p: typeof panel) => () => { if (whole) st.setView({ center: "lines" }); setScreen(study.tableId, { panel: p }); };
   const split = !!q.split && study.columns.some((x) => x.name === q.split && x.role === "hold");
-  const systems = useStudyPanel.getState().study?.tables.length ?? 0, common = useStudyPanel.getState().open && !useStudyPanel.getState().demo;
+  const systems = useStudyPanel.getState().study?.tables.length ?? 0, common = onStudy(useSweeps.getState()) && !useStudyPanel.getState().demo;
   const more = (): MoreGroup[] => [
     { items: [
       runs ? { label: t("sfPlanRound", { n: fmtInt((useStudyPanel.getState().study?.history?.length ?? 0) + 1, lang) }), cmd: "sw-plan", run: () => goFlow("next") }

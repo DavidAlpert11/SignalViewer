@@ -1,7 +1,8 @@
 /* The flow's steps (flow.ts) acted on: where the area stands now, and a click on a step - apart from flow.ts so
    that stays pure (its unit test needs no store). */
 import { flowGo, flowStep, flowSteps, hasRun, type FlowAt, type FlowStep } from "./flow";
-import { isRecordings, useSweeps, type Part, type SweepsState } from "./state";
+import { onStudy } from "./keptStudies";
+import { useSweeps, type Part, type SweepsState } from "./state";
 import { runsHere } from "./tableRoles";
 
 /** Where the area stands now (the store read once - for clicks, not for rendering). */
@@ -10,10 +11,11 @@ function flowAt(): FlowAt {
   return { part: st.part, table: s ? { step: s.view.step, center: s.view.center } : null, common: st.common.open, systems: st.common.study?.tables.length ?? 0 };
 }
 
-/** Whether the study in hand has a Run step (flow.ts hasRun), from the store. */
+/** Whether what is on screen has a Run step (flow.ts hasRun), from the store: a table beside the study in hand has none of
+ *  the study's (J1). */
 export function runStepOf(st: Pick<SweepsState, "studies" | "active" | "common" | "part">): boolean {
-  const c = st.common, s = st.studies[st.active];
-  return hasRun({ recordings: isRecordings(st), study: c.open, ready: !!c.guess && !!c.study && !runsHere(c.study), part: st.part, view: s?.view ?? null });
+  const c = st.common, s = st.studies[st.active], on = onStudy(st);
+  return hasRun({ recordings: !!s?.recordings && !on, study: on, ready: !!c.guess && !!c.study && !runsHere(c.study), part: st.part, view: s?.view ?? null });
 }
 /** The steps there are now, in order, and the one shown - for clicks and keys. */
 export const stepsNow = (): FlowStep[] => flowSteps(runStepOf(useSweeps.getState()));

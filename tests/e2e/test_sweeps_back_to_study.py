@@ -64,3 +64,34 @@ def test_an_example_in_the_middle_of_building_loses_nothing(pg):
     pg.wait_for_function(f"{STUDY}.study?.shared?.[0]?.name === 'mass'")
     assert pg.evaluate(f"{STUDY}.study") == mine
     pg.wait_for_selector(".sw-flow[data-flow=next] .sw-run")
+
+
+def test_a_study_opens_with_its_table_by_itself(pg, tmp_path):
+    """J25: opened by its path, or after the window is opened again, Results said "no table is open" with a button."""
+    from test_sweeps_strip import _open, _study
+    _study(tmp_path, 2)
+    _open(pg, tmp_path)                                                      # (no button pressed on the way)
+    pg.locator(".sw-tbl-pill .x").click()
+    pg.wait_for_function("document.querySelectorAll('.sw-tbl-pill').length === 0")
+    _on_disk(pg, lambda st: (st.get("draft") or {}).get("path", "").endswith("strip.svstudy.json") and not st.get("studies"))
+    _reload(pg)
+    pg.wait_for_selector(".sw-tbl-pill.on:has-text('strip')")
+    pg.locator(".sw-step-btn[data-flow=results]").click()
+    pg.wait_for_selector(".rv-body")
+
+
+def test_a_study_opened_from_the_recent_ones_keeps_what_waits_in_it(pg, tmp_path):
+    """The start screen's list opened it as an example is opened: the edits that waited were gone."""
+    from test_sweeps_strip import _open, _study
+    _study(tmp_path, 2)
+    _open(pg, tmp_path)
+    pg.evaluate("window.__svStudy.edit((s) => ({ ...s, next: { ...s.next, batch: 7 } }))")
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="Clear").first.hover()
+    pg.locator(".menu.ctx button", has_text="Close the study").first.click()
+    while pg.locator(".sw-tbl-pill").count():
+        pg.locator(".sw-tbl-pill .x").first.click()
+        pg.wait_for_timeout(200)
+    pg.locator(".ss-recent button", has_text="strip").first.click()
+    pg.wait_for_function(f"{STUDY}.path.endsWith('strip.svstudy.json') && {STUDY}.study")
+    assert pg.evaluate(f"{STUDY}.study.next.batch") == 7

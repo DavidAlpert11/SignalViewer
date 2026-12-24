@@ -18,7 +18,7 @@ import { decodeCol, whereMeasured } from "./decode";
 import { filterParts, runsTabAsk } from "./tabs";
 import { emptyQuestion, emptyView, materialize, newGoal, normCenter, upgradeQuestion, type Answer, type Condition, type Filter, type GoalVariant, type LogEntry, type Question, type View } from "./model";
 import { changes, entry, withEntry, withIteration } from "./journal";
-import { isOwn, putKept, type KeptStudy } from "./keptStudies";
+import { isOwn, onStudy, putKept, type KeptStudy } from "./keptStudies";
 import { AXES_OFF_KEPT, ORDER_DEPTH, SETUP_KEY, UNDO_DEPTH, UNDO_MERGE_MS, UNDO_SAME_ACTION_MS, applySnap, changedKind, drawOf, emptyCommon, emptyHistory, fits, formulaColumns, memoryKey, onTable, recipeFiles, remember, savedHere, savedOf, setupHistory, snapOf, tableKey, wireQuestion, nextAxes } from "./studyState";
 import type { Part, SavedStudy, Study, StudyColumn, SweepsState, TemplateResult } from "./studyState";
 export * from "./studyState";
@@ -145,7 +145,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
     get().evaluate();
   };
   /** open a table as a new study (and merge what a saved study merged); throws what went wrong */
-  const openOne = async (path: string, saved?: SavedStudy) => {
+  const openOne = async (path: string, saved?: SavedStudy, studyTable?: string) => {
     if (!get().templates.length) await get().loadTemplates();
     if (saved?.tables?.length) {
       // a study saved with its tables (2026-11-02): each made again from its recipe, the one in use last
@@ -164,7 +164,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       return;
     }
     const r = await sweepApi.open(path);
-    add(r, saved);
+    add(r, saved, studyTable ? { studyTable } : undefined);      // (the study's own from its first moment on screen)
     for (const m of saved?.merged ?? []) await get().merge(m.path, m.prefer);
   };
   return {
@@ -178,10 +178,11 @@ export const useSweeps = create<SweepsState>((set, get) => {
     busy: false,
     error: "",
 
-    open: async (path, saved) => {
+    open: async (path, saved, studyTable) => {
       set({ busy: true, error: "" });
       // a table opened from the New study choice or Set up is shown (C6)
-      try { await openOne(path, saved); if (get().part === "new" || PLAN_PARTS.includes(get().part)) set({ part: get().common.open ? "table" : "" }); }
+      // (J1: or while the study in hand is on a part of its own - Run, together: the tab is this table's)
+      try { await openOne(path, saved, studyTable); if (get().part === "new" || PLAN_PARTS.includes(get().part) || (get().part && !onStudy(get()))) set({ part: get().common.open ? "table" : "" }); }
       catch (e) { set({ busy: false, error: (e as Error).message }); notifyError(e); }   // seen wherever the user is, not only on the welcome card
     },
     templatesOpen: false,

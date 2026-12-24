@@ -7,6 +7,7 @@ import type { TFn } from "../i18n";
 import { sweepApi } from "./api";
 import { useSweeps, wireQuestion, type Study } from "./state";
 import { askClean } from "./askClean";
+import { onStudy } from "./keptStudies";
 import { isUnsaved, loopAction, useStudyPanel } from "./studyStore";
 import { notify, notifyError } from "./notify";
 
@@ -24,10 +25,10 @@ export function incompleteSets(study: Study): number[] {
 /** How many sets miss a scenario nobody sent (an answer of before did not tell them from the failed ones). */
 export const lacking = (c: { sets: number; complete: number; missing?: number }): number => c.missing ?? c.sets - c.complete;
 
-/** Whether the missing runs go to the study's loop (it runs from the app) or into a run list. */
+/** Whether the missing runs go to the study's loop (it runs from the app, and is what is on screen) or into a run list. */
 export const runsFromApp = (): boolean => {
   const p = useStudyPanel.getState();
-  return p.open && !p.demo && !!p.study?.launcher?.submit?.length;
+  return onStudy(useSweeps.getState()) && !p.demo && !!p.study?.launcher?.submit?.length;
 };
 
 /** failed: the runs that crashed, again (a study's only) - else the scenarios never sent.

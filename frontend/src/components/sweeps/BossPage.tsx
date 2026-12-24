@@ -10,7 +10,7 @@ import { docBody } from "../../reportDoc";
 import { fileBase } from "../../reportReady";
 import { sweepApi } from "../../sweeps/api";
 import { setScreen } from "../../sweeps/screen";
-import { useConclusion } from "../../sweeps/conclusion";
+import { fileOf, useConclusion } from "../../sweeps/conclusion";
 import { notifyError } from "../../sweeps/notify";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { putInReport } from "../../sweeps/reportPart";
@@ -24,7 +24,7 @@ const NAME_KEY = "sv3.bossName", HOW_KEY = "sv3.bossHow", W = 788, H = 300;
 export default function BossPage({ study, onClose }: { study: Study; onClose: () => void }) {
   const t = useT();
   const lang = useApp((x) => x.lang);
-  const file = useStudyPanel((x) => (x.open && !x.demo && study.studyTable ? x.study : null));
+  const file = useStudyPanel(() => fileOf(study));
   const { c, busy, error } = useConclusion(study);
   const [mine, setMine] = useState(study.view.conclusion ?? ""), [name, setName] = useState(() => getPref(NAME_KEY) ?? "");
   const [how, setHow] = useState(() => getPref(HOW_KEY) === "1");

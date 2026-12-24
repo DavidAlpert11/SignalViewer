@@ -1,5 +1,6 @@
 /* The Sweeps area's file actions (CC1 / CC2): opening a table, a folder, a saved study; saving the study; and the
    top row's File ▾ built from them. Plain functions - the views that use them are SweepsArea and SweepsTools. */
+import { onStudy } from "./keptStudies";
 import { runMore, runStepOf } from "./goFlow";
 import { pickPath, pickPaths, useApp, type MenuItem } from "../store";
 import { translate, type TFn } from "../i18n";
@@ -160,7 +161,7 @@ export async function saveStudy(t: TFn) {
   // C10: one Save - the study file when the study needs one (C5 `fileKind`); one table with a guessed Set up
   // (*I have results*) stays the table's own .svsweep; a study opened from its file is saved there
   const asStudy = !st.studies.length || !!cp.path?.toLowerCase().endsWith(STUDY_FILE_EXT) || fileKind(cp.study, st.studies.length) === "svstudy";
-  if (cp.open && asStudy) { await saveStudyDialog(t, false, true); return; }
+  if (onStudy(st) && asStudy) { await saveStudyDialog(t, false, true); return; }
   const study = st.studies[st.active], doc = st.saved();
   if (!study || !doc) return;
   if (!doc.path && !doc.tables?.length) { notify(t("swCannotSaveRows"), "error"); return; }
@@ -180,7 +181,7 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
   const st = useSweeps.getState();
   const studies = st.studies;
   const study = studies[st.active];
-  const common = useStudyPanel.getState().open;
+  const common = useStudyPanel.getState().open, on = onStudy(st);
   const SEP: MenuItem = { label: "", sep: true, run: () => {} };
   // C10: one Open - a new study, a table, a folder, a saved study of either kind (.svsweep or .svstudy.json)
   const open: MenuItem[] = [
@@ -196,8 +197,8 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
   const studyReport: MenuItem = { label: t("swReportMenu"), run: () => { void putInReport(); } };
   const kept: MenuItem[] = !study ? (common ? [{ label: t("swSaveStudy"), run: () => saveStudy(t) }, studyReport] : []) : [
     { label: t("swSaveStudy"), run: () => saveStudy(t) },
-    common ? studyReport : { ...studyReport, disabled: !study.answer },
-    ...(common ? [] : [{ label: t("swExportAnswer"), disabled: !study.answer, run: () => { void exportAnswer(); } }]),
+    on ? studyReport : { ...studyReport, disabled: !study.answer },
+    ...(on ? [] : [{ label: t("swExportAnswer"), disabled: !study.answer, run: () => { void exportAnswer(); } }]),
     // TB5: several exports at once - the table, the runs kept, the answer, the charts, Confluence - into one folder
     { label: t("swExportMenu"), run: () => useSweeps.setState({ exportOpen: true }) },
   ];

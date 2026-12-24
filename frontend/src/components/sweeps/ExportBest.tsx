@@ -5,7 +5,7 @@ import { useT, type TFn } from "../../i18n";
 import { pickPath, useApp, type MenuItem } from "../../store";
 import { bestIndex } from "../../sweeps/best";
 import { heldOf, partOf } from "../../sweeps/coverage";
-import { setSaid, type Conclusion } from "../../sweeps/conclusion";
+import { fileOf, setSaid, type Conclusion } from "../../sweeps/conclusion";
 import { labelOf } from "../../sweeps/scales";
 import { notify, notifyError } from "../../sweeps/notify";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
@@ -19,7 +19,7 @@ import { openUnder, rankingItems } from "./exportMenus";
 const TOP = 10, KINDS = [".csv", ".xlsx"] as const;
 const askOf = (study: Study, which: Which, per_run = false, each = false) => {
   const c = useStudyPanel.getState();
-  return { id: study.tableId, question: wireQuestion(study), which, n: TOP, ...(per_run ? { per_run } : {}), ...(each ? { each } : {}), ...(c.open && !c.demo && study.studyTable && c.study ? { study: c.study, study_path: c.path } : {}) };
+  return { id: study.tableId, question: wireQuestion(study), which, n: TOP, ...(per_run ? { per_run } : {}), ...(each ? { each } : {}), ...(fileOf(study) && c.study ? { study: c.study, study_path: c.path } : {}) };
 };
 async function save(t: TFn, study: Study, which: Which, ext: ".csv" | ".xlsx", per_run = false, each = false): Promise<void> {
   const p = await pickPath({ mode: "save", title: t("tpExport"), exts: [ext, ...KINDS.filter((x) => x !== ext)], defaultName: `${stem(study.savedAs || namedOf(study))}_${per_run ? "best_runs" : each ? `best_${TOP}_each` : which === "top" ? `best_${TOP}` : which}${ext}` });

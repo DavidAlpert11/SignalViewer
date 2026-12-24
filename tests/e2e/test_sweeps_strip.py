@@ -42,7 +42,6 @@ def _open(pg, folder):
     pg.locator(".dialog .fs-row", has_text="strip.svstudy.json").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function("(p) => window.__svStudy.state().study && window.__svStudy.state().path.includes(p)", arg=folder.name)
     pg.locator(".sw-step-btn[data-flow=results]").click()
-    pg.locator(".sw-open-whole").click()
     _checked(pg)                                                                 # T2.7: a closed line while all is counted and back
     pg.wait_for_selector(".tp-strip[data-kind=study]")
     _said(pg)

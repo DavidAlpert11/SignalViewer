@@ -46,7 +46,7 @@ export default function LineRead({ text, state, setState, into, onDone }: { text
   // the file as the line has it (`bin/Program`), from the folder it is typed in
   const programFile = r.program.words.flatMap((w) => w.split(" ")).find((w) => w.replace(/\\/g, "/").endsWith(r.program.name)) ?? r.program.name;
   const chooseFolder = async () => {
-    const p = await pickPath({ mode: "folder", title: t("ssChooseFolder"), lookFor: programFile, ...(state.folder ? { startIn: state.folder } : {}) });
+    const p = await pickPath({ mode: "folder", title: t("ssChooseFolder"), lookFor: programFile.replace(/^(\.[\\/])+/, ""), ...(state.folder ? { startIn: state.folder } : {}) });
     if (p) setState({ ...state, folder: p, later: false });
   };
   const go = async () => {

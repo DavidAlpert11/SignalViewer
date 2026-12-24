@@ -177,9 +177,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     _run_tab(pg, "rounds")
     pg.wait_for_function("document.querySelectorAll('.nr-tabs .lp-rounds tr[data-round]').length === 3")
     _flow(pg, "data")
-    pg.wait_for_selector(".sw-open-whole, .ck-line", timeout=60000)
-    if pg.locator(".sw-open-whole").count():
-        pg.locator(".sw-open-whole").click()
+    pg.wait_for_selector(".ck-line", timeout=60000)
     _checked(pg)                                                                 # the rounds: in the *Looked for* line, opened
     pg.wait_for_function("document.querySelectorAll('.tp-chip').length === 3", timeout=60000)
     _tools(pg)                                                                   # the plot's tools: More

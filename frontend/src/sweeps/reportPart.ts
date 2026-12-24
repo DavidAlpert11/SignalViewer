@@ -6,6 +6,7 @@
    sentences, the columns' names, the table as on screen, the figures on screen; the server makes the numbers and the
    figures from the table's answer (backend/app/reportparts_sweep.py, with app/sweep_report.py) or from the study file
    (svcore/sweeps_common.py). With a study file open, the part is the study's; else the active table's. */
+import { onStudy } from "./keptStudies";
 import { appendToDoc, defaultDocText, docBody, docOf, docText, matchSweepName, metaOf, placePiece, registerSweepSource } from "../reportDoc";
 import { translate, type TFn } from "../i18n";
 import { actions, pickPath, useApp } from "../store";
@@ -209,9 +210,11 @@ function studyPart(lang: Lang): Record<string, unknown> | null {
 /** ... with no ending of a file */
 const titled = (name: string): string => name.replace(/\.[^.\s]{1,8}$/, "");
 const studyOpen = () => { const c = useSweeps.getState().common; return c.open && !!c.study && !c.demo; };
+/** ... and it is what is on screen, not a table beside it (J1) */
+const studyShown = () => studyOpen() && onStudy(useSweeps.getState());
 const active = () => { const st = useSweeps.getState(); return st.studies[st.active]; };
 function partName(): string {
-  if (studyOpen()) return useSweeps.getState().common.study?.name || useSweeps.getState().common.path.split(/[\\/]/).pop() || "";
+  if (studyShown()) return useSweeps.getState().common.study?.name || useSweeps.getState().common.path.split(/[\\/]/).pop() || "";
   const s = active();
   return s?.answer ? s.name.replace(/\.[^.]+$/, "") : "";
 }
@@ -271,11 +274,11 @@ registerSweepSource({
       return part ? (x.i < 0 ? { study: part, ...ofStudy(lang) } : { table: part }) : null;
     }
     const s = active();
-    const part = studyOpen() ? studyPart(lang) : s ? keep(s, lang) : null;
-    return part ? (studyOpen() ? { study: part, ...ofStudy(lang) } : { table: part }) : null;
+    const part = studyShown() ? studyPart(lang) : s ? keep(s, lang) : null;
+    return part ? (studyShown() ? { study: part, ...ofStudy(lang) } : { table: part }) : null;
   },
   title: (name) => {
-    const x = name ? byName(name) : studyOpen() ? { name: partName(), i: -1 } : null, s = name ? x && x.i >= 0 && !("table" in x && x.table) ? useSweeps.getState().studies[x.i] : null : studyOpen() ? null : active();
+    const x = name ? byName(name) : studyShown() ? { name: partName(), i: -1 } : null, s = name ? x && x.i >= 0 && !("table" in x && x.table) ? useSweeps.getState().studies[x.i] : null : studyShown() ? null : active();
     return titled(s ? namedOf(s) : x?.name ?? "");
   },
   has: (name) => byName(name) !== null,
@@ -297,7 +300,7 @@ export async function putInReport(): Promise<void> {
   const app = useApp.getState();
   const lang = metaOf(app.ws, app.lang).lang as Lang;
   const s = active();
-  if (!studyOpen() && s) await refreshSplit(s, lang);
+  if (!studyShown() && s) await refreshSplit(s, lang);
   if (s) await refreshLead(s, lang);
   // TR8: by the table's name, so another table chosen in Sweeps later does not change it (a name the reference
   // cannot hold, or two tables of one name: the active one, as before); a document that has it - or an older plain
@@ -306,7 +309,7 @@ export async function putInReport(): Promise<void> {
   const pinned = !!name && !/[[\]|\n]/.test(name) && !/^across\b/i.test(name)
     && openNames().filter((n) => matchSweepName([n.name], name) === 0).length === 1;
   if (s?.answer) { keep(s, "en"); keep(s, "he"); }          // SF-1: this table's, whatever is worked on when the report is read
-  const called = !studyOpen() && s ? titled(namedOf(s)) : name;              // (the heading: what is counted, not "merged (3 tables)")
+  const called = !studyShown() && s ? titled(namedOf(s)) : name;              // (the heading: what is counted, not "merged (3 tables)")
   const ref = pinned ? `[[sweep ${name}]]` : "[[sweep]]";
   const has = pinned ? new RegExp(`\\[\\[\\s*sweep\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*(\\||\\]\\])`, "i").test(text) : false;
   if (!has && !/\[\[\s*sweep\s*(\||\]\])/i.test(text)) {

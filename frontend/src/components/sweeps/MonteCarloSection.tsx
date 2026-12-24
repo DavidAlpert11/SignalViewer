@@ -7,6 +7,7 @@
      (Columns' radio) and how many samples per set and scenario were found.
    The statistic is the Goal step's (a control in one place): named here, read only. Every edit is editStudy (one Undo). */
 import { useState } from "react";
+import { onStudy } from "../../sweeps/keptStudies";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
@@ -19,7 +20,7 @@ import { Field } from "./Field";
 const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : Math.round(+v));
 
 export default function MonteCarloSection({ table }: { table?: Study }) {
-  const cs = useStudyPanel((x) => (x.open && !x.demo ? x.study : null));
+  const cs = useSweeps((x) => (onStudy(x) && !x.common.demo ? x.common.study : null));
   const program = useSweeps(runStepOf);
   if (!cs || (table && !program)) return table ? <TableSamples study={table} /> : null;
   return <StudyMonteCarlo table={table} />;

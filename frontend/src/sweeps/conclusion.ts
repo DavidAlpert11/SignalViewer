@@ -1,5 +1,6 @@
 /* Rules T - T3: the answer's whole conclusion as the server gives it (backend svcore/sweep/conclusion.py) - asked after every
    new answer, never worked out here. What is said of it is the server's sentence by its code (i18n sweepsConclude.ts). */
+import { onStudy } from "./keptStudies";
 import { useEffect, useRef, useState } from "react";
 import { dictionaries, type TFn, type TKey } from "../i18n";
 import { sweepApi, type ConclusionQuestion, type WhatIf } from "./api";
@@ -13,7 +14,8 @@ export type { Chosen, Conclusion, Concluded, ConclusionPlace, WhatIf };
 export type SetValues = Record<string, string | number>;
 
 /** The study whose rounds the open table is, or null: then the table keeps its own decision. */
-const fileOf = (s: Study) => { const c = useStudyPanel.getState(); return c.open && !c.demo && s.studyTable ? c.study : null; };
+/** The study file a table on screen is of: the study in hand, while the table is its own (J1); null: a table by itself. */
+export const fileOf = (s: Study) => { const c = useStudyPanel.getState(); return !c.demo && s.studyTable && onStudy(useSweeps.getState()) ? c.study : null; };
 /** Whether the study can send runs: a ready table has no button that runs (T3.8). */
 export const canRun = (s: Study): boolean => !!fileOf(s) && runsFromApp();
 
