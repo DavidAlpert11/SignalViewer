@@ -188,6 +188,8 @@ export interface CommonResult {
     goal?: string }[];
   mapping: { table: string; column: string; name: string; score: number; confirmed: boolean }[];
   rows: CommonRow[]; counts: { values: number; feasible: number }; seconds: number;
+  /** what is not as it should be in what was counted (runs missing: no best yet) */
+  warnings?: { code: string; star?: boolean }[];
 }
 
 // ------------------------------------------------------------------ W15 /api/sweeps/next-runs

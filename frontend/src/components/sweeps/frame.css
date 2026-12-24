@@ -166,7 +166,7 @@
 .smt-mark { display: inline-block; min-width: 22px; margin-inline-end: 6px; font-weight: 600; color: var(--muted); }
 .smt-mark.ok { color: var(--ok); }
 /* W, 23: the open combination lies over the side of the page: nothing under the mouse moves when it opens or closes */
-.sw-study > .sw-detail { position: absolute; z-index: 14; inset-block: 0; inset-inline-end: 0; width: min(var(--sw-detail-w, 380px), 92vw); box-shadow: var(--shadow-lg); }
+.sw-study > .sw-detail { position: absolute; z-index: 14; inset-block: var(--sw-detail-top, 0) 0; inset-inline-end: 0; width: min(var(--sw-detail-w, 380px), 92vw); box-shadow: var(--shadow-lg); }
 .tp-boss-how { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .tp-boss-mine label.tp-boss-how { flex-direction: row; align-self: flex-end; padding-bottom: 5px; }
 .smt .linklike { text-decoration: none; color: inherit; }

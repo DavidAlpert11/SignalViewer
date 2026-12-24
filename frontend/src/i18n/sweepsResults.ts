@@ -91,6 +91,8 @@ export const en = {
   dvMeet: "{k} of {of} combinations meet the limits", dvMeet1: "{k} of {of} combinations meet the limit",
   rvTickTip: "Tick: to choose it, to run it again or to export it", rhTenAt: "The best {n} (all at {h} {v})", rhPageOld: "The page saved at {time} is from before: {what}. Save it again.", rhPageChanged: "the answer or the choice changed since", rhPageRecorded: "a recording was added since",
   rvTickIt: "Tick it", rvUntickIt: "Untick it", rvExportThem: "Export them…", rvTicked1: "1 ticked", rvTriedMore: ", and {n} beside them", rvChosenMark: "chosen", rvChooseIt: "Choose this", rvChooseTicked: "ticked", rvAlongWhich: "along", rvAlongTip: "The input the picture goes along",
+  rvBestEachOf: "The best at each {h}, {list} together", rvNoOneBest: "no one best for all",
+  rvTickedWhere: "Ticked ({n}): it waits in the list of all the combinations, to run again or to export.", rvTickedShow: "Show the list",
   rvWho_chosen: "Chosen", rvWho_best: "The best", rvWhoSoFar: "The best so far", rvWho_solid: "The solid one", rvWho_third: "The third", rvWho_second: "The second", rvAssumedAt: "assumed", rvByTable: "Each table at each {h}", rvByTableBest: "best {v}", rvByTableOf: "{k} of {n} ({p} %)", rvByTableAll: "{n} combinations",
   bpMind: "Worth knowing", bpHowAsk: "With how it was done", bpNoChange: "Nothing that was tried changes the decision.",
   // a table of recordings says recordings (RECORDING_WORDS)

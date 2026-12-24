@@ -506,7 +506,7 @@ export interface Conclusion {
   next: NextWay[];
 }
 export interface LeftOut { column: string; values: number; at: (string | number)[] }
-interface MissedBest { params: Record<string, string | number | null>; goal: number | null; at?: Record<string, string | number | null> }
+export interface MissedBest { params: Record<string, string | number | null>; goal: number | null; /** several goals: each one's value - the best of all of them together, as when this part is asked alone */ goals?: { column: string; value: number | null }[]; at?: Record<string, string | number | null> }
 export interface Missed {
   sets: number; missed: number; whole: number; holding: number; scenarios: number;
   holds: string[]; params: string[]; goal: string | null;

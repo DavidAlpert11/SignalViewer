@@ -2,7 +2,7 @@
    run in every scenario (nothing "holds in every scenario" there, and nothing failed), a question with no scenario
    (no "worst case"), and an input that was left out. One place: the counts and the words on every screen come from here. */
 import type { TFn, TKey } from "../i18n";
-import type { Judge } from "./model";
+import type { Judge, MissedBest } from "./model";
 import { fmtValue } from "./scales";
 import type { Study } from "./studyState";
 
@@ -62,6 +62,9 @@ export function withTable(p: Record<string, unknown>, s: Study): string {
   return setText(rest) + (from ? ` (${String(from).replace(/\.[a-z0-9]{2,8}$/i, "")})` : "");
 }
 export const setText = (p: Record<string, unknown>): string => Object.entries(p).map(([k, v]) => `${k} = ${value(v)}`).join(", ");
+
+/** What the best of one scenario (or of one table) gives: its value; of several goals, each by its name. */
+export const goalsText = (b: MissedBest | null | undefined): string => (!b ? "–" : (b.goals?.length ?? 0) > 1 ? b.goals!.map((g) => `${g.column} ${value(g.value)}`).join(", ") : typeof b.goal === "number" ? fmtValue(b.goal) : "–");
 
 /** What the headline of a state tells by itself: the strip does not say it again, nor offer the same buttons. */
 export const TOLD: Record<string, string[] | undefined> = { missing: ["runs_missing"], incomplete: ["runs_missing", "lacking"], unmatched: ["runs_missing", "round_not_matched"], never_sent: ["lacking"] };

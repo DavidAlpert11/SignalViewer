@@ -60,6 +60,12 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - Every run that was sent is in the table, the failed ones with their reason. A result with slightly different inputs (90 as 90.3) is counted under its run's number; when most rows do not match, none is counted and an example is shown. Files of an earlier round are not read as the new one's.
 - Two studies of one program no longer mix. A study copied with its program runs its own copy, and one made from a template finds its program.
 - Undo while Results is open no longer breaks the screen: the picture stays the one of the answer it was made from until the new answer is there.
+- With two goals or more there is one best at each scenario value: the side card, *Each {column} by itself* and the headline after pressing a value give the same combination, with the value of each goal. The trade-off chart marks it ★; the balanced choice is a diamond with its name.
+- *The goals, compared* and *All together* no longer name one best where each combination was measured at one scenario value: they give the best of each.
+- The journal lists the rounds that ran. A chart in the order of the runs speaks of a line only where it draws one, and *Broken conditions* draws 18 of 45 as 18 of 45.
+- An open combination no longer covers *Choose one*, *Export* and *More*, and Esc closes it. *Tick it* says where the ticked ones wait.
+- *The systems together* has one ★, says limits, smallest and largest as every other screen, and a study of one table opens on its own Results.
+- Charts, tables and comparisons name columns and tables as the Data screen does, in Hebrew too. With several goals saved, *The trade-off between the goals* stays under *More*.
 - An input with no values, or with words, is said; it was sent as 0. Values typed as a list no longer leave round 1 with nothing to run.
 - *Near the best* stays in the range you typed, goes to finer steps between its values, and never fills in a typed list. No round has the same run twice.
 - A round in which every run fails no longer breaks the study, and new columns are sent after it. A round is not sent while the study has an error.

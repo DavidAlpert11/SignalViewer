@@ -273,8 +273,8 @@ def test_show_holds_and_the_ticked_ones_run_again(pg):
     _tab(pg, "next")                                                               # Run more from the app: the ticked wait there
     pg.wait_for_selector(".sw-flow[data-flow=next] .sw-rerun li")
     assert "(1)" in pg.locator(".sw-rerun h3").inner_text()
-    pg.locator(".sw-rerun li button[aria-label^='Remove']").click()
-    pg.wait_for_selector(".sw-rerun .hint:has-text('No combination yet')")
+    pg.locator(".sw-rerun li button[aria-label='Untick']").click()
+    pg.wait_for_selector(".sw-rerun .hint:has-text('Nothing is ticked')")
 
 
 def test_split_by_a_condition_and_the_best_set_per_value(pg):
@@ -305,7 +305,7 @@ def test_split_by_a_condition_and_the_best_set_per_value(pg):
     groups_before = pg.evaluate(groups)
     pg.locator(".sw-split-groups").click()
     pg.wait_for_function(f"{groups} === {groups_before + len(values) - 1}")
-    # a set chosen for this value: in the re-run list with it
+    # a set chosen for this value: ticked with it
     pg.locator(".fr-back").click()
     _ranking(pg)
     pg.locator(".sw-sets-table tbody tr").first.locator("input[type=checkbox]").check()
@@ -318,7 +318,7 @@ def test_split_by_a_condition_and_the_best_set_per_value(pg):
     _tab(pg, "next")
     pg.wait_for_selector(".sw-rerun li:has-text('for scenario_payload_kg = ')")
     # the export: its parameters with the combinations of that value only
-    pg.locator(".sw-rerun .btn", has_text="Export re-run list").click()
+    pg.locator(".sw-rerun .btn", has_text="Export the ticked").click()
     pg.locator(".menu.ctx button", has_text="Every scenario").click()
     save_as(pg, "split_rerun.csv")
     pg.wait_for_selector(".toast:has-text('split_rerun.csv')")
