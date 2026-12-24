@@ -8,11 +8,11 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { fmtInt, fmtNum, useT, type TKey } from "../../i18n";
 import { pickPath, useApp } from "../../store";
 import { Icon } from "../../icons";
-import { editStudy, isUnsaved, reqOf, useStudyPanel } from "../../sweeps/studyStore";
+import { editStudy, setNotCounted, isUnsaved, reqOf, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notify, notifyError } from "../../sweeps/notify";
 import { planColumns } from "../../sweeps/setup";
-import { addRun, cellValue, removeRun, setCell, tick, writeEdits } from "../../sweeps/runEdits";
+import { addRun, offOf, cellValue, removeRun, setCell, tick, writeEdits } from "../../sweeps/runEdits";
 import { PAGE, useSentRound, type NextTable, type View } from "../../sweeps/roundTable";
 import type { RoundRow, RoundTable, RowProblem, SentTable } from "../../sweeps/studyTypes";
 import { goFlow } from "../../sweeps/goFlow";
@@ -129,10 +129,10 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
       editStudy((x) => { const next = { ...x.next }; if (on) delete next.complete; else next.complete = { round: x.history?.at(-1)?.round ?? 0, on: false }; return { ...x, next }; });
     }} /> {more.runs === 1 ? t("rvCompleteOne", { k: more.round }) : t("rvComplete", { n: fmtInt(more.runs, lang), k: more.round })}</label>);
   const why = (p: RowProblem) => t(`rtBad_${p.code}` as TKey, { c: `\u2068${p.column ?? ""}\u2069`, v: `\u2068${p.value ?? ""}\u2069`, n: p.other ?? 0 });
-  const mine = useStudyPanel((x) => x.study?.next?.edited_runs);
+  const whole = useStudyPanel((x) => x.study);
   if (!tb) return <>{bar}<p className="empty-note rt-none">{error || t("swReading")}</p></>;
   // the ticks as the study says them now (the rest of the row follows with the server's answer)
-  const out = new Set(mine && mine.round === tb.round && mine.proposal === tb.proposal ? mine.off ?? [] : []);
+  const out = offOf(whole, tb);
   const askNow = async () => {
     if ((!useStudyPanel.getState().path || isUnsaved()) && !(await saveStudyDialog(t, "run"))) return;
     setAsking(true);
@@ -183,9 +183,11 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
   const many = groups.some((g) => g.rows.length > 1);
   const open = (g: SetRows) => each || g.rows.length < 2 || g.rows.some((r) => r.problem);
   // the runs' numbers where one is spoken of by its number; what is new from the second round on
-  const nums = each || tb.problem_count > 0, news = tb.rows.some((r) => r.fresh);
+  const nums = each || tb.problem_count > 0, news = tb.rows.some((r) => r.fresh || r.ran !== undefined);
   const isNew = (rows: RoundRow[], c: string) => rows.some((r) => r.fresh?.[c]);
   const whatIsNew = (rows: RoundRow[]) => {
+    const ran = rows.find((r) => r.ran !== undefined)?.ran;
+    if (ran !== undefined) return <>{t("rvRan", { k: ran })} <button className="linklike rt-count-it" onClick={(e) => { e.stopPropagation(); setNotCounted(ran, false); }}>{t("tpCountIt")}</button></>;
     const by = new Map<string, string[]>();
     for (const [c, k] of new Map(rows.flatMap((r) => Object.entries(r.fresh ?? {})))) by.set(k, [...(by.get(k) ?? []), c]);
     if (more?.numbers.includes(rows[0].n)) return t("rvCompletes", { k: more.round });
@@ -214,7 +216,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
               onBlur={(e) => { const text = e.target.value; if (text.trim() !== v) edit((y) => setCell(y, tb, r, x.name, cellValue(text))); }} /></td>);
       })}
       <td className="rt-state"><span className={r.problem ? "sw-error" : r.changed || r.added ? "sw-warn-txt" : ""}>
-        {r.problem ? why(r.problem) : r.off ? t("rtStOff") : r.added ? t("rtStAdded") : r.changed ? t("rtStChanged") : tb.kind === "resend" ? t("rtStResend") : whatIsNew([r])}</span>
+        {r.problem ? why(r.problem) : r.off && r.ran === undefined ? t("rtStOff") : r.added ? t("rtStAdded") : r.changed ? t("rtStChanged") : tb.kind === "resend" ? t("rtStResend") : whatIsNew([r])}</span>
         {ed && <span className="rt-acts">
           <button className="iconbtn sm rt-copy" title={t("rtCopy")} aria-label={`${t("rtCopy")}: ${r.n}`} onClick={(e) => { e.stopPropagation(); add(r); }}><Icon.Copy width={12} height={12} /></button>
           {r.added && <button className="iconbtn sm rt-remove" title={t("rtRemove")} aria-label={`${t("rtRemove")}: ${r.n}`}
@@ -237,7 +239,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
               <input key={v} dir="ltr" defaultValue={v} aria-label={t("rxSetCell", { c: x.name, list })} onFocus={() => s.setSel(first.n)} onKeyDown={down}
                 onBlur={(e) => { const text = e.target.value; if (text.trim() !== v) edit((y) => ns.reduce((z, n) => setCell(z, tb, tb.rows.find((r) => r.n === n) ?? { n, table: first.table, values: {} }, x.name, cellValue(text)), y)); }} /></td>);
         })}
-        <td className="rt-state"><span className={g.rows.some((r) => r.changed) ? "sw-warn-txt" : ""}>{gone === ns.length ? t("rtStOff") : gone ? t("rxPartly", { n: ns.length - gone, of: ns.length })
+        <td className="rt-state"><span className={g.rows.some((r) => r.changed) ? "sw-warn-txt" : ""}>{gone === ns.length && g.rows.every((r) => r.ran === undefined) ? t("rtStOff") : gone && g.rows.every((r) => r.ran === undefined) ? t("rxPartly", { n: ns.length - gone, of: ns.length })
           : g.rows.some((r) => r.changed) ? t("rtStChanged") : tb.kind === "resend" ? t("rtStResend") : whatIsNew(g.rows)}</span></td>
       </tr>);
   };

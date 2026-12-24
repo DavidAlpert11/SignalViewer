@@ -328,8 +328,8 @@ def axis_of(name: str, p: studies.SearchParam) -> Axis:
     raise PoolError(f"{name} has no values to run yet: type them in Columns (e.g. 1:0.5:10, or 1, 2, 5).")
 
 
-def taken_sets(s: studies.Study, names: Sequence[str]) -> Set[Tuple]:
-    """Every set proposed in any round (the table's own names mapped back to the shared ones)."""
+def taken_sets(s: studies.Study, names: Sequence[str], but: Sequence[int] = ()) -> Set[Tuple]:
+    """Every set proposed in any round (the table's own names mapped back to the shared ones); but: not in these."""
     from svcore.sweeps_common import table_fill, table_only
     out: Set[Tuple] = set()
     own = {t.id: {c: o for o, c in t.rename.items()} for t in s.tables}
@@ -339,7 +339,7 @@ def taken_sets(s: studies.Study, names: Sequence[str]) -> Set[Tuple]:
     only = {t.id: table_only(t) for t in s.tables}
     out_of = studies.round_choice(s, "left_out")            # B7: a round left out gave nothing - its sets can be run
     for r in s.history:
-        if r.round in out_of:
+        if r.round in out_of or r.round in but:
             continue
         for p in r.proposals:
             m = own.get(p.table, {})

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addRun, cellValue, removeRun, setCell, tick, writeEdits } from "./runEdits";
+import { addRun, cellValue, offOf, removeRun, setCell, tick, writeEdits } from "./runEdits";
 import { newSetupStudy } from "./setup";
 import type { RoundRow, RoundTable, Study } from "./studyTypes";
 
@@ -21,6 +21,16 @@ describe("the user's changes to a round (RN-2)", () => {
     const back = setCell(s, t, row(10, 42, { changed: ["a"], was: { a: 2 } }), "a", 2);
     expect(edits(back)).toBeUndefined();
     expect("edited_runs" in back.next!).toBe(false);
+  });
+
+  it("a run that a round not counted ran already is off by itself: its tick is what is kept (K7)", () => {
+    const t = table({ rows: [row(9, 1), row(10, 2, { ran: 1 }), row(11, 3)] });
+    let s = tick(newSetupStudy("s"), t, 9, false);
+    expect([...offOf(s, t)].sort()).toEqual([10, 9]);
+    s = tick(s, t, 10, true);
+    expect([edits(s)?.on, edits(s)?.off, [...offOf(s, t)]]).toEqual([[10], [9], [9]]);
+    s = tick(tick(s, t, 10, false), t, 9, true);
+    expect([edits(s), [...offOf(s, t)]]).toEqual([undefined, [10]]);
   });
 
   it("runs unticked and ticked again", () => {

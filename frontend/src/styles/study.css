@@ -91,7 +91,7 @@
 .lp-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
 .lp-head h3 { margin: 0; font-size: var(--fs-l); color: var(--ink-strong); }
 .lp-head .spacer { flex: 1; }
-.lp-state { font-size: var(--fs-s); padding: 1px 8px; border-radius: var(--r-round); border: 1px solid var(--line-strong); color: var(--muted); }
+.lp-state { align-self: flex-start; font-size: var(--fs-s); padding: 1px 8px; border-radius: var(--r-round); border: 1px solid var(--line-strong); color: var(--muted); }
 .lp-state.running { color: var(--info); border-color: var(--info); }
 .lp-state.error { color: var(--danger); border-color: var(--danger); }
 .lp-choice { display: flex; flex-direction: column; gap: var(--sp-1_5); margin-bottom: var(--sp-2); }

@@ -396,13 +396,17 @@ export interface CommandPreview {
 }
 /** RN-2: the user's changes to one round (`next.edited_runs`), by the runs' numbers */
 export interface EditedRuns { round: number; proposal: string; set?: Record<string, Record<string, number | string | null>>; off?: number[];
+  /** K7: runs a round not counted ran already, ticked to run again */
+  on?: number[];
   add?: { table?: string; values: Record<string, number | string | null> }[] }
 /** why a run cannot be sent as it is */
 export interface RowProblem { code: "empty" | "number" | "whole" | "same"; column?: string; value?: string; other?: number }
 export type RoundRun = LauncherStatusResult["runs"][number];
 /** a run of the round: its values by the inputs' common names; was: the changed ones as proposed; run (sent): its state */
 export interface RoundRow { n: number; table: string; values: Record<string, number | string | null>; changed?: string[]; was?: Record<string, number | string | null>;
-  added?: boolean; off?: boolean; problem?: RowProblem; run?: RoundRun;
+  added?: boolean; off?: boolean;
+  /** K7: it came back in this round, which is not counted: off until ticked */
+  ran?: number; problem?: RowProblem; run?: RoundRun;
   /** its values no earlier round ran, and where they lie among those that ran ({}: only together are they new) */
   fresh?: Record<string, "between" | "below" | "above" | "new"> }
 /** W4: which combination(s) the round goes around (svcore/around.py). one: exactly this one, input by input - best: it is ★; new: values
@@ -440,6 +444,8 @@ export interface RoundTable {
   start?: boolean; way?: string;
   /** W4: the round is around ★ */
   around?: Around | null;
+  /** K7: the runs of it that came back in rounds not counted and are not ticked; sets: combinations of which nothing is sent */
+  held?: { runs: number; sets: number; rounds: number[] } | null;
   /** T3: *All that are left* (svcore/typed_left.py) - what it sends now, all: that is all of them, else the next spread of `rest`;
    *  seconds null: no time is known. null: there is no count */
   left?: { sets: number; runs: number; seconds: number | null; all: boolean; rest: { sets: number; runs: number; seconds: number | null } } | null;

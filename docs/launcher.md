@@ -147,9 +147,11 @@ the study file, so rounds can be compared; *Measure the scales again* does it on
 - **A little different** (90 came back as 90.3): counted under its number, and the table keeps the value that was sent (the other is in `azimuth_returned`).
 - **Most rows do not match:** none of the round is counted, with an example. *Count by number* when the numbers are right and only the inputs are written otherwise; *Leave out* when
   not.
+- **A round you do not count:** when the next round would choose its combinations again, they are in the table unticked, *ran in round 4, not counted*, with *Count it* beside them. Tick one to
+  run it again. *Run until a stop condition* and the command line do not send them (`--again` does).
 - **Failed again** in a later round: the earlier result is used, and it says so.
 
-Each run has its own log (`round_<k>/logs/`). *Merge again* reads a round's files again after you fixed some by hand. *Run ▸ More ▸ Start over…* moves the rounds' folders aside (`old_<date>`): nothing is
+Each run has its own log (`round_<k>/logs/`). *Read the results again* reads a round's files again after you fixed some by hand. *Run ▸ More ▸ Start over…* moves the rounds' folders aside (`old_<date>`): nothing is
 deleted, and the columns, the goal and how it runs stay.
 
 ## Changing the goal or the columns in the middle of a study
@@ -173,7 +175,7 @@ columns of now, in your order, so a script finds them by name after any round. E
 ## Many rounds, and tables from outside
 
 Each round and table has a pill with a tick on top of Data and Results: it says what is counted ([the guide](GUIDE.md#more-when-you-need-it)). A round that ended is counted by itself. *Details ▾* there has
-each round's *Merge now*, *Re-run failed* and log. A table of older results joins with *+ Table* ([how](GUIDE.md#how-do-i-add-last-years-table)). On the command line: `study-rounds --count 1-5,9` and `study-add-table`.
+each round's *Read the results now*, *Re-run failed* and log. A table of older results joins with *+ Table* ([how](GUIDE.md#how-do-i-add-last-years-table)). On the command line: `study-rounds --count 1-5,9` and `study-add-table`.
 
 ## What can I save?
 
@@ -219,7 +221,7 @@ a `run_id` column, by a column with the run's number (`per` for a command with `
 Emptying deletes only the files of that pattern, only in a folder this study made, and never another study's. Two studies of one program do not mix: a new study gets a folder of its own (`stat/study-2`), and it says so.
 
 **One table from.** *Run ▸ More ▸ Advanced ▸ One table from*: *the app (every file)*; *the wrapper's file*, one file for the whole round; or *my program*, a command that gets `{{results_dir}}` and writes `{{out}}`. It runs once, when the round has
-ended. When it fails the round says what happened, and *Merge again* tries again.
+ended. When it fails the round says what happened, and *Read the results again* tries again.
 
 ## Monte Carlo on the command line
 
