@@ -809,57 +809,62 @@ The servo and the process model are one example now, *a simulation against its r
 ## Sweeps: many runs, and which combination is best { #sweeps }
 
 A second work area (the top bar: *Recordings · Sweeps · Report*). It runs your program many times and reads the results, or reads a table you
-have (CSV, Parquet, Excel, or a folder of them), and answers: *which combination is best, and does it hold in every scenario?* The same on the
+have (CSV, Parquet, Excel, or a folder of them), and answers: *which combination is best, is it solid, and what would change the decision?* The same on the
 command line: [`signalviewer-cli sweep`](command-line.md#a-sweeps-results-sweep) for a table, [`study-…`](command-line.md#study) for a program.
-How to use it: the [user guide](GUIDE.md#13-sweeps-many-runs-and-which-combination-is-best) and [Run your program round after round](launcher.md).
+How to use it: the [user guide](GUIDE.md#how-do-i-run-my-program-many-times) and [Run your program round after round](launcher.md).
 
 ### Starting
 
 ![The Sweeps start screen: run my program, I have results, go on or from a template](images/67_sweeps_welcome.png){ .sv-shot loading=lazy }
 
-- **Run my program**: *Paste a line that works* - each word with what was understood and what changes in every run, any row corrected, the values typed as you say them (`20 to 80 step 10`), each input chosen or *Must hold in all*; or *Build it with me*, field by field; or an empty table.
+- **Run my program**: *Paste a line that works* - each word with what was understood and what changes in every run, any row corrected, the values typed as you say them (`20 to 80 step 10`), each input chosen, *Must hold in all* or assumed; or *Build it with me*, field by field; or an empty table.
 - **I have results**: one table, several together, a folder with a file per run, or a folder of recordings, told apart by itself. What each column is, is guessed from its name and its data, and each guess says why.
-- **Go on, or from a template**, and examples: ready tables, and seventeen guided cases of a program that runs - how the runs start, how the results come back, each way of choosing the next round, design choices - with four lines above the step.
+- **Go on, or from a template**: the studies opened lately, and examples: ready tables, and seventeen guided cases of a program that runs - how the runs start, how the results come back, each way of choosing the next round, design choices - with four lines above the step.
 - **The study in hand waits**: opening anything else puts it aside whole, also with no file yet; *Back to my study* (up to 5 wait), also after the app was closed.
 
 ### The steps
 
-- **Columns and goal · Run · Data · Results.** A table opened alone has no *Run* until *Run more from the app…*, and opens on its data. A table of recordings: *Data · Measures and limits · Results*. The step bar says where the study stands.
-- **Columns and goal**: a row per column, the same screen in every round - its role (*Parameter*, *Option (compare)*, *Output*, *Scenario*, *Working assumption*, *Monte Carlo seed*, *Identifier*, *Not used*), the values to run, *At least* / *At most*, *Optimize*, *Weight*, *File*. Typed as in a spreadsheet or pasted from Excel; values as `20 to 80 step 5`, `1:1:15, 18` or a list, with what was understood shown while you type; *Alt+↑* / *Alt+↓* move a row. Linked parameters, conditions on the inputs, design choices, Monte Carlo. The screen counts the runs the values make.
-- **A "?" beside the main fields**: what to write, the common mistake, *Put it in*. The example of a field stands beside it while you type, made of your own columns and program, to put in or copy.
-- **The goal**: limits on results, one or more to optimize, *Judge each combination by* the worst case (default), the mean, the median, 90 % of the scenarios or the best case; conditions in some scenarios only, an expression, *Robust to* a parameter; several goals side by side in a table.
-- **Weights**: several results to optimize become one score, scaled once so the rounds stay comparable; it ranks and leads the next rounds, and the Pareto front is a view ([how](launcher.md#several-outputs-with-weights)).
-- **New columns and corrections** (a table): a formula per run (`range_m / payload_kg`, `if(wind > 8, "high", "low")`, `bins`, `rank`, `wrap180` …), a value per combination, unit transforms, keep runs where a condition holds, one cell corrected. The file never changes.
-- **Changes in the middle of a study**: a column added, removed or renamed, other values, another goal - the earlier rounds are kept and ranked again, one table holds all of them, and the screen says what the change does ([table](launcher.md#changing-the-goal-or-the-columns-in-the-middle-of-a-study)).
+- **Columns and goal · Run · Data · Results** (Alt+1 to Alt+4). Tables opened alone have no *Run* until *File ▾ ▸ Run more from the app…*, and open on their data. A table of recordings: *Data · Measures and limits · Results*. What is rarely needed is under *More* in each step.
+- **Columns and goal**: how many runs, and what counts as good, in words on top; a row per column, the same screen in every round. *What it is*: you choose it, must hold in every value, assumed (with the value you count on), a result, an option to compare, the Monte Carlo seed, not used. *Values to run* as `20 to 80 step 5`, `1:1:15, 18` or a list, with what was understood. *Good when*: at least, at most, smaller or larger is better. Typed as in a spreadsheet or pasted from Excel.
+- **A value you would rather take** for an input, for a reason that is not a result: Results says what it costs.
+- **An example beside each field** while you type, made of your own columns and program, to put in or copy; a "?" with what goes there and the common mistake.
+- **More on the goal**: *Judge each combination by* the worst case (default), the mean, the median, 90 % of the scenarios or the best case; conditions in some scenarios only, an expression, *Robust to* a parameter; several goals side by side. Linked parameters, conditions on the inputs, design choices, Monte Carlo.
+- **Weights**: several results to optimize become one score, scaled once so the rounds stay comparable; it ranks and leads the next rounds ([how](launcher.md#several-outputs-with-weights)).
+- **New columns and corrections** (a table): a formula per run (`range_m / payload_kg`, `if(wind > 8, "high", "low")`, `bins`, `rank`, `wrap180` …), a value per combination, unit transforms, only the runs that meet a condition, one cell corrected. The file never changes.
+- **Changes in the middle of a study**: a column added, removed or renamed, other values, another goal - the earlier rounds are kept and judged again, one table has all of them, and the screen says what the change does ([table](launcher.md#changing-the-goal-or-the-columns-in-the-middle-of-a-study)).
 
 ### Running
 
-- **The answer on top**: which round, how many runs, how long, and one button. Under it the program; the real command of the selected run and the results folder open by themselves when something is wrong. The command takes `{{results_dir}}` (the round is in it already), `{{run_index}}`, `{{param_pairs}}`, `{{param_count}}` or any column by name; `{` lists them. The results are read from the folder the command really writes to ([how](launcher.md)).
+- **On top**: which round, how many of all the combinations it is, how long, and one button; *Run all* or *Run all that are left* beside it. The program under it; the real command of the selected run and the results folder open by themselves when something is wrong. The command takes `{{results_dir}}` (the round is in it already), `{{run_index}}`, `{{param_pairs}}`, `{{param_count}}` or any column by name. The results are read from the folder the command really writes to ([how](launcher.md)).
 - **What would make a round fail is said at its field**, with a button that fixes it: a number or a folder that is the same in every run, a column the command does not send, a program that is not there.
-- **The runs about to be sent**, always in sight: change a value, untick, copy or add a set, *Export the runs* (number, values, whole command) and *Import…*, *Back to the proposal* - for this round only. While it runs, each run's state, time and log.
+- **The runs about to be sent**: what is new in each, change a value, untick, add one, *Export the runs* (number, values, whole command) and *Import…*, *Back to the proposal* - for this round only. While it runs, each run's state, time and log.
 - **Try one** first: what it printed and wrote, and *Add them* takes its results as columns.
-- **The next round**: the next of the values typed, near the best, genetic, my optimizer, or values typed for this round; values changed since the last round are what the next one runs. Every scenario for each set, one per set, or chosen ones, with the cost said before.
-- **Round after round by itself**, until so many rounds or runs, no improvement, a goal value or hours. *Stop* ends the runs that run now, and *Go on with the missing* runs exactly the rest.
-- **Where it runs**: this PC (one at a time or in parallel, a time limit, retries, a work folder per run), a wrapper that gets the whole round, or a farm's launcher with a queue check and a cancel command. A round always ends, and says why.
-- **Runs that did not come back** are said with their number, values and reason; there is no best until all came back or *Continue: the best of those that came back*. A round whose rows do not match its runs is not counted, with an example, *Count by number* and *Leave out*. A crash never replaces a result.
-- **Monte Carlo**: the same seeds for every set, one run per seed or drawn by your program, judged by the mean, the median, p90 or the worst sample; Results says whether the best is better than the runner-up with 95 % confidence, and *More samples for the leaders* runs only what can still decide it ([more](common-gains.md#monte-carlo)).
-- **A chosen few again with a recording** along the simulation (`study-record`): apart from the rounds, with whether the result came out as before and where each recording is ([how](launcher.md#run-the-interesting-ones-again-with-a-recording)).
-- **One table of all rounds** (`next/collected_<table>.csv`), its columns those of now; made by the app, your wrapper or your merge program; *Merge now* takes what has come back while a round still runs.
+- **The next round**: all that are left, the next of the values typed, around ★ or near the best in finer steps, genetic, my optimizer, or values typed for this round; values changed since the last round are what the next one runs. Every scenario for each combination, one, or chosen ones, with the cost said before.
+- **Round after round by itself**, until so many rounds or runs, no improvement, a goal value or hours.
+- **A long night**: *Stop*, a closed app, a power cut or a full disk lose nothing - *Go on with the missing* runs exactly the rest. Closing the app asks first, the PC does not go to sleep, and a round whose first runs all fail alike waits for you.
+- **Where it runs**: this PC (one at a time or in parallel, a time limit, retries, a work folder per run), a wrapper that gets the whole round, or a farm's launcher with a queue check and a cancel command.
+- **Runs that failed** are said in one line with the program's own reason: run them again, go on without them, or leave out the value they share. There is no ★ until then. A round whose rows do not match its runs is not counted, with an example, *Count by number* and *Leave out*. A failed run never replaces a result.
+- **A scenario value added later**: the next round completes the best combinations with it first.
+- **Monte Carlo**: the same seeds for every combination, one run per seed or drawn by your program, judged by the mean, the median, p90 or the worst sample; Results says whether the best is better than the runner-up with 95 % confidence, and *More samples for the leaders* runs only what can still decide it ([more](common-gains.md#monte-carlo)).
+- **Again with a recording**: a chosen combination or several, with what makes your program record said once. The list says whether the result came out as before, and *Open* shows it in Recordings under the combination's name ([how](launcher.md#run-the-interesting-ones-again-with-a-recording)).
+- **One table of all rounds** (`next/collected_<table>.csv`), its columns those of now; made by the app, your wrapper or your merge program.
 
-### Looking and deciding
+### The answer
 
-- **Data**: one parallel plot, a line per combination or per run, the best thick with a star, and the table of the same lines under it. Drag on an axis to filter, *Keep*, *Exclude*, groups that follow new results, colours by round, group or value, zoom, *Fit to width*. Filtering here does not change the ranking.
-
-<!-- layout -->
-
-- **What is computed**: a strip over Data and Results with a tick per round or table, *Only this*, *Count all*; from 7 rounds one field (`1-5, 9, 10`, `not 3`); a sentence says it in words. *Details*: a row per round, and how several tables go together. *Show* in the plot looks at a round without changing a number.
-- **A table from outside** in the middle of a study: *Join* (counted as older than round 1) or *Only compare*; its columns, units and the runs both have are checked first, and double rows are said.
-- **Export the best**: the best, the best 10 or all that hold, with their values, results and command; *Copy the command of the best*. *Page for the boss*: one page to print.
-- **Results**: the best first with every value, its margins and how sure it is, *Show in Data*, *Run near it*, *Plan round N*; the ranking; *Why the others do not hold*; *Charts* (lines, points, histograms, contours, boxes, maps, Pareto, principal components …), each exported and in the report or not; the journal of the process; several systems that share values, [ranked together](common-gains.md).
+- **Results on top**: what was asked, ★ and what it was judged on, whether it is *solid*, *sensitive* or *on a single value* by the combinations beside it, and what breaks it. When the lowest is sensitive and another place is solid, both are told.
+- **One picture**: each combination a dot, green within the limits, and lines along which one input changes; two goals one against the other; more, a line per goal.
+- **A card for each question**: *If payload is 120, not 100?*, *Keep gain at 1?*, *What if…?*, the recordings. *All N* is the whole list, to tick, choose, run again or export.
+- **Look closer around ★**: a small round half way to what was run beside it.
+- **Choose one…** keeps the decision and its reason with the study, and says when new results beat it. **Page for the boss**: what was chosen and why, what would change it, one picture; HTML, PDF or Word.
+- **Export**: the best, the best 10 or all that meet the limits, as CSV or Excel, each with its command and what it was computed on; *Copy the command of ★*.
+- **More** in Results: why the others do not meet the limits, charts (lines, points, histograms, contours, boxes, maps, Pareto, principal components …), the goals or the design choices compared, a scenario's values apart, *Decide, in full*, [the systems together](common-gains.md), the journal.
+- **Data**: what separates the combinations that meet the limits, one plot with a line for each, and their table. Drag on an axis to keep a range, groups that follow new results, colours by round, group or value. Looking here does not change the answer.
+- **What is computed**: a pill with a tick per round or table, *Only this*; from 7 rounds one field (`1-5, 9, 10`, `not 3`). *Details*: a row for each, and how several tables go together. *Show* in the plot looks at a round without changing a number.
+- **A table from outside** in the middle of a study: *Join* or *Only compare*; its columns, units and the runs both have are checked first, and double rows are said.
+- **Several tables, or a folder of them**: each with its own best, compared, as one table or side by side; each combination judged where it was measured.
 - **Suggested runs** of a table: *Sharpen the edge*, *Near the best*, *Where scenarios disagree*, *Fill the gaps*, *Finish what's missing*, *Is it robust?*, with a budget; exported as CSV, TSV, JSON, MATLAB or Python.
 - **Big tables**: every run stays in the picture - up to *most lines to draw* (Settings, 200,000) a line each, above it a shade where many pass and the rare runs as lines. Counts, groups, exports and charts always use every run.
-- **Split results by a scenario**: one value at a time, the best for each side by side.
-- **Decide** (*Results ▸ Decide*): when the case itself is uncertain - the best result for the plan, the compromise ★ and the safest, the decision needed and what it would take, *Tune for…* each case, all options, the engineers' detail folded. Several *working assumptions* at once, ordered by likelihood, and *Each working assumption alone wrong*; or a parameter's options, each at its own best. Saved as one offline page that answers what-ifs, with *Present* as slides, PDF, Word, Markdown or CSV; `signalviewer-cli sweep-across` for CI. Examples: `examples/sweeps/mission_assumptions_report.html`, `payload_transfer_report.html`.
+- **Decide, in full**: when the case itself is uncertain - the best result for the plan, a compromise and the safest, the decision needed and what it would take, *Tune for…* each case, all options, the engineers' detail folded. Several *working assumptions* at once, or an input's options, each at its own best. Saved as one offline page that answers what-ifs, with *Present* as slides, PDF, Word, Markdown or CSV; `signalviewer-cli sweep-across` for CI. Examples: `examples/sweeps/mission_assumptions_report.html`, `payload_transfer_report.html`.
 - **The charts of the saved report are live**: the numbers under the mouse, a click on the legend, zoom; PDF and Word keep pictures.
 - **A table read by itself** (`[[sweep auto]]`, *Automatic report*, `report --auto --sweep results.csv`): the best by its worst case, what moves each result, the failures, what to try next. Example: [the drone tuning table](live/sweeps-drone-tuning-auto.html).
 
@@ -867,9 +872,9 @@ How to use it: the [user guide](GUIDE.md#13-sweeps-many-runs-and-which-combinati
 
 ![A guided example after its round 1, its four lines above the step](images/70_sweeps_case.png){ .sv-shot loading=lazy }
 
-- **Save ▾**: *The study* (everything, with its rounds), *A template* (columns, goal and how it runs, with the scripts it runs), *Export…* (the table, the runs kept, the best, the charts, the columns and the goal as CSV, a Confluence page). It says when it was last saved. *From a template…* takes the columns, the goal or how it runs into the study in hand and says first what changes.
+- **Save ▾**: *The study* (everything, with its rounds), *A template* (columns, goal and how it runs, with the scripts it runs), *Export…* (the table, the runs kept, the best, the charts, the columns and the goal as CSV, a Confluence page). It says when it was last saved; new rounds and your choice go into the file by themselves. *From a template…*, in the same menu, takes the columns, the goal or how it runs into the study in hand and says first what changes.
 - **Two programs, one study**: the command line or an agent can change a study that is open in the app; both sides' changes are kept, and one program runs it at a time.
-- One Undo for the whole area. *File ▾*: *New study…*, a table, a folder, recordings, *Open a saved study*, *Read the table again*, *Follow the file*, *Report…* (the answer as `[[sweep NAME]]` in the report document), *Clear ▸*. *Start over…* moves a study's rounds aside and keeps its columns, goal and command.
+- One Undo for the whole area. *File ▾*: *New study…*, a table, a folder, recordings, *Open a saved study*, *Read the table again*, *Follow the file*, *Report…* (the decision and the answer, as `[[sweep NAME]]` in the report document), *Clear ▸*. *Start over…* moves a study's rounds aside and keeps its columns, goal and command.
 
 ## Reports, sessions and templates { #reports }
 
