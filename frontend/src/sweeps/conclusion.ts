@@ -132,7 +132,7 @@ export function starUnder(t: TFn, c: Conclusion): string {
     const at = a.values.filter((v) => v.places[own]?.run && v.places[own].holds === false), v = at.find((x) => x.value === a.hurts) ?? at[0];
     if (v) return t("rvOver", { c: a.column, v: val(v.value) });
   }
-  return c.assumptions.map((a) => a.each?.find((x) => x.args.n === "*" && x.code === "assume_worse")).filter((x) => !!x).map((x) => said(t, x)).join(" ");
+  return c.assumptions.map((a) => a.each?.find((x) => (x.args.n === "*" || x.args.n === "open") && x.code === "assume_worse")).filter((x) => !!x).map((x) => said(t, x)).join(" ");
 }
 /** The chosen one when it is not the star (W1: each has its own mark, line and row). */
 export const chosenApart = (c: Conclusion | null) => (c?.chosen?.now && c.best && c.chosen.now.set !== c.best.set ? c.chosen.now : null);
@@ -140,6 +140,9 @@ export const chosenApart = (c: Conclusion | null) => (c?.chosen?.now && c.best &
 export const starOf = (c: Conclusion | null): string => (c?.head && (c.head.mark === "none" || ["missing", "unmatched", "incomplete", "never_sent", "so_far"].includes(c.head.state)) ? "○" : "★");
 /** What to call a combination: ★ the best (✓ too, once it is chosen), ✓ the chosen one, else its number. */
 export const markOf = (c: Conclusion | null, set: number, n: number): string => (c?.chosen?.now?.set === set ? (n === 1 ? `${starOf(c)}✓` : "✓") : n === 1 ? starOf(c) : String(n));
+
+/** The shown place a sentence of the server's is about, by its `n`; undefined: the chosen one apart, or none. */
+export const placeOf = (c: Conclusion, x: Concluded): ConclusionPlace | undefined => c.places.find((p) => (p.n === 1 ? x.args.n === "*" || x.args.n === "open" : p.n === x.args.n));
 
 /** The list's title (T3.5): "1 solid place, 1 on a single value" - never "2 good places" of one that stands alone. */
 export function placesSaid(t: TFn, places: ConclusionPlace[]): string {
@@ -153,7 +156,7 @@ export function placesSaid(t: TFn, places: ConclusionPlace[]): string {
 /** How a place stands, short: beside its values in the list (the whole sentence is under the answer). */
 export function standsSaid(t: TFn, p: ConclusionPlace): string {
   const b = { hold: p.beside.hold, run: p.beside.run, all: p.beside.all };
-  return p.stands === "solid" ? t("rvStSolid", b) : p.stands === "single" ? t("rvStSingle", b) : p.stands === "edge" ? t("rvStEdge", b) : p.stands === "unknown" ? t("rvStUnknown", b) : said(t, p.said);
+  return p.stands === "solid" ? t("rvStSolid", b) : p.stands === "single" ? t("rvStSingle", b) : p.stands === "edge" ? t("rvStEdge", b) : p.stands === "unknown" ? (p.short ? partsSaid(t, [p.short], true) : t("rvStUnknown", b)) : said(t, p.said);
 }
 
 /** The combinations one step from the best that were run, by the picture's lines (its own points): to run again with it. */

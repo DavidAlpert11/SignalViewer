@@ -20,6 +20,7 @@ from svcore.sweep.conclude import exact, said
 from svcore.sweep.evaluate import Prepared, _goal_blank, _py, _run_meets, answer, is_ready, prepare, said_of_tables, source_of
 
 ROWS = 500                                   # combinations told one by one where they were measured
+LIMITS = 2                                   # limits on other outputs told beside the goal
 FEW = 3                                      # scenarios told one by one; more: from the lowest to the highest
 NOT_FINAL = ("missing", "unmatched", "incomplete", "never_sent", "so_far")
 
@@ -97,6 +98,28 @@ class _Head:
 
     # ---- the parts of a line
     def value(self, i: int) -> List[Optional[Dict[str, Any]]]:
+        """What it gives: the goal, and beside it each other output a limit is set on (K9)."""
+        return [*self.goals(i), *(self.limit(k) for k in self.limits(i))]
+
+    def limits(self, i: int) -> List[Dict[str, Any]]:
+        """The limits on outputs that are not a goal, the nearest to its limit first: two of them, an output once (the rest: *Choose*, Data)."""
+        from svcore.sweep.conclusion import _limits
+        told = {self.goal, *(str(o["column"]) for o in self.q.get("objectives") or []), *self.p.params}
+        out: Dict[str, Dict[str, Any]] = {}
+        for k in sorted(_limits(self, i), key=lambda k: k["left"] / (abs(k["limit"]) or 1.0)):
+            if k["column"] not in told:
+                out.setdefault(k["column"], k)
+        return list(out.values())[:LIMITS]
+
+    def limit(self, k: Dict[str, Any]) -> Dict[str, Any]:
+        if k["near"]:
+            code = "h_on" if not k["left"] else "h_near_goal" if k["column"] == self.goal else "h_near"
+            return said(code, column=k["column"], limit=k["limit"], **({} if code == "h_on" else {"left": abs(k["left"])}), **({"then": k["value"]} if code == "h_near" else {}))
+        return said("h_lim_least" if k["op"] in (">", ">=") else "h_lim_most", column=k["column"], then=k["value"], limit=k["limit"])
+
+    def goals(self, i: int) -> List[Dict[str, Any]]:
+        if not self.goal:
+            return []
         if not self.many:
             return [said("h_val", goal=self.goal, then=_py(self.y[i]))]
         d = self.a["data"]
@@ -108,11 +131,8 @@ class _Head:
         as_ = {"own_breaks": "h_over" if up else "h_out", "own_holds": "h_also", "own_gives": "h_gives"}
         out: List[Optional[Dict[str, Any]]] = [said(as_[s["code"]], **{k: s["args"][k] for k in ("column", "among", "goal", "then")})
                for s in x.get("assume") or [] if s["code"] in as_ and s["args"].get("then") is not None]
-        for k in x["limits"]:
-            if k["near"]:
-                code = "h_on" if not k["left"] else "h_near_goal" if k["column"] == self.goal else "h_near"
-                out.append(said(code, column=k["column"], limit=k["limit"], **({} if code == "h_on" else {"left": abs(k["left"])}), **({"then": k["value"]} if code == "h_near" else {})))
-        return out
+        beside = {(k["column"], k["op"], k["limit"]) for k in self.limits(x["set"])}          # (told beside the goal already)
+        return out + [self.limit(k) for k in x["limits"] if k["near"] and (k["column"], k["op"], k["limit"]) not in beside]
 
     def beside(self, x: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         b = x["beside"]
@@ -120,7 +140,7 @@ class _Head:
             return None
         if x["stands"] == "unknown":
             if b.get("blank"):
-                return said("h_unknown_blank", k=b["blank"], all=b["all"], goal=self.goal)
+                return said("h_unknown_blank", k=b["blank"], all=b["all"])
             if b["run"] == 1:
                 return said("h_unknown_yes" if b["hold"] else "h_unknown_no", all=b["all"])
             return said("h_unknown" if b["run"] else "h_unknown0", run=b["run"], all=b["all"], hold=b["hold"])
@@ -314,7 +334,7 @@ class _Head:
         if lead and not self.mine():
             code = "h_lead_free" if lead["cost"] <= 1e-12 else "h_lead_max" if self.max else "h_lead_min"
             return {"title": said(f"{code}_{x['stands']}", goal=self.goal, then=x["goal"], then2=lead["solid"]["goal"]), "mark": "star",
-                    "lines": [_line([said("h_set", set=_set(y["values"])), self.beside(y), *self.turns(y)], "star" if y["star"] else y["n"], y["set"]) for y in (x, lead["solid"])]}
+                    "lines": [_line([said("h_set", set=_set(y["values"])), *(self.limit(k) for k in self.limits(y["set"])), self.beside(y), *self.turns(y)], "star" if y["star"] else y["n"], y["set"]) for y in (x, lead["solid"])]}
         return {**s, "mark": "star", "lines": [_line([*self.value(x["set"]), self.same(x["set"]), free, *self.turns(x)]), _line([x["said"]])]}
 
     def same(self, i: int) -> Optional[Dict[str, Any]]:
@@ -346,7 +366,7 @@ class _Head:
         x = self.mine()
         assert x is not None
         best = self.c["best"]
-        first = _line([*(self.value(x["set"]) if self.goal else []), said("chosen_fails") if x["holds"] is False else None, x["measured"]["said"], *self.turns(x), self.beside(x)])
+        first = _line([*self.value(x["set"]), said("chosen_fails") if x["holds"] is False else None, x["measured"]["said"], *self.turns(x), self.beside(x)])
         if state not in ("ok", "luck"):
             there = self.there(x) if state == "by_scenario" else None
             second = there or _line([base["title"], *(base["lines"][0]["parts"] if base["lines"] and not base.get("title_set") else [])])
@@ -505,6 +525,9 @@ def head_of(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any]
         c["state"] = state
     made = h.chosen(state, base) if h.mine() else h.gone(state, base) if c["chosen"] else base
     mark = made.get("mark")
+    for x in [*c["places"], *([c["chosen"]["now"]] if c["chosen"] and c["chosen"]["now"] else [])]:
+        x["short"] = h.beside(x)                          # beside its row in a list: the same as in the headline
+    told_with(c, len(h.conds))
     if state in NOT_FINAL:
         _open(c)
     # why the best is not final is said whoever heads: what the lines have no room for is a note
@@ -542,6 +565,11 @@ def partly(p: Prepared, a: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         else:
             out[str(int(i))] = said("h_only_at", at="; ".join(_set({h: _py(r[h]) for h in differ}) for _, r in seen.iterrows()))
     return out
+
+
+def told_with(c: Dict[str, Any], limits: int) -> None:
+    from svcore.sweep.conclude import with_limits
+    with_limits([x["short"] for x in c["places"] if x["short"]] + ([c["chosen"]["now"]["short"]] if c["chosen"] and c["chosen"]["now"] else []), limits)
 
 
 def finish(head: Dict[str, Any], limits: int) -> Dict[str, Any]:

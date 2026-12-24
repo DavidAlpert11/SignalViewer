@@ -2,7 +2,7 @@
    reasons, the recordings - and *What if…?*, one column at a value asked by hand. Pressed again: back to the answer's picture. */
 import { useState } from "react";
 import { useT, type TFn } from "../../i18n";
-import { fileOf, chosenApart, markOf, said, setSaid, val, whatIf, type Conclusion, type WhatIf } from "../../sweeps/conclusion";
+import { fileOf, chosenApart, markOf, placeOf, said, setSaid, val, whatIf, type Conclusion, type WhatIf } from "../../sweeps/conclusion";
 import type { ConclusionAssumption, ConclusionPreferred } from "../../sweeps/model";
 import { notifyError } from "../../sweeps/notify";
 import { recordingsOf } from "../../sweeps/record";
@@ -15,10 +15,10 @@ import { activeColumns, setColumns } from "../../sweeps/view";
 /** "★ gives 33.6, over the limit. 2 gives 14.3, but nothing beside it holds." (T3.6: never an arrow to a place that stands alone) */
 function assumeText(t: TFn, c: Conclusion, a: ConclusionAssumption): string {
   // the server's sentence for each shown one (the chosen one first), the shared "if payload is 120" being the card's title
-  const mine = a.each.some((x) => x.args.n === "chosen") ? chosenApart(c) : null, each = a.each.filter((x) => x.args.n === "chosen" || !mine || c.places.find((p) => (p.n === 1 ? "*" : p.n) === x.args.n)?.set !== mine.set);
+  const mine = a.each.some((x) => x.args.n === "chosen") ? chosenApart(c) : null, each = a.each.filter((x) => x.args.n === "chosen" || !mine || placeOf(c, x)?.set !== mine.set);
   if (!each.length) return said(t, a.said);
   return [...each].sort((x, y) => Number(y.args.n === "chosen") - Number(x.args.n === "chosen")).map((x) => {
-    const place = c.places.find((p) => (p.n === 1 ? "*" : p.n) === x.args.n), n = x.args.n === "chosen" ? "✓" : place ? markOf(c, place.set, place.n) : String(x.args.n);
+    const place = placeOf(c, x), n = x.args.n === "chosen" ? "✓" : place ? markOf(c, place.set, place.n) : "";
     if (x.code === "assume_unrun_at") return t("rvGivesNothing", { n });
     const over = x.code === "assume_breaks";
     return t(over ? "rvGivesOver" : "rvGives", { n, v: val(x.args.then) }) + (!over && place && place.n !== 1 && place.stands === "single" ? t("rvNothingBeside") : "");

@@ -20,7 +20,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 **Sweeps: read the answer and decide**
 
-- **Results opens with the answer:** the best combination ★, what it was judged on, whether it is solid or stands on one value, and what breaks it; under it one picture and one list. When the lowest is sensitive and another is solid, both are told.
+- **Results opens with the answer:** the best combination ★, what it was judged on, whether it is solid or stands on one value, and what breaks it; under it one picture and one list. When the lowest is sensitive and another is solid, both are told. Each output with a limit stands beside the goal. A combination whose run crashed is "not known", never "fails".
 - **A card for each question:** what if an assumption turns out otherwise, what does a value you prefer cost, *What if…?* for any other column.
 - **Look closer around ★** plans a small round half way to what was run beside it.
 - **Choose one…** keeps your decision and its reason with the study, and says when a later round beats it, or when its round is not counted.

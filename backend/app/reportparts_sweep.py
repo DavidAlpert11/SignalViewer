@@ -388,10 +388,10 @@ def _across(p: Part, req: Dict[str, Any]) -> None:
     """TR1: the study across a column's values (app/sweep_transfer.py), as the Sweeps tab *Across a column* set it."""
     from app import sweep_transfer
     from app.report import ReportNeedsExtra
-    from svcore.sweep.transfer import transfer_spec
+    from app.routes.sweeps_report import across_answer             # (its rows counted as Results counts them)
     spec = req["across"]
     try:
-        r = transfer_spec(_table_df(str(req.get("id") or "")), {**(req.get("question") or {}), **(req.get("decision") or {})}, spec)
+        r = across_answer(str(req.get("id") or ""), {**(req.get("question") or {}), **(req.get("decision") or {})}, spec)
     except Exception as e:                               # a question it cannot answer: said in place
         p.say("*%s*" % p.S["sweep_gone"].format(e=e))
         return
@@ -406,7 +406,7 @@ def _across_part(p: Part, req: Dict[str, Any], key: str) -> None:
     """TR5: the across report, or one of its parts (no heading, no note: the writer's words are around it)."""
     from app import sweep_transfer
     from app.report import ReportNeedsExtra
-    from svcore.sweep.transfer import transfer_spec
+    from app.routes.sweeps_report import across_answer             # (its rows counted as Results counts them)
     spec = req.get("across") or {}
     if not _has_across(req):
         p.say("*%s*" % p.S["sweep_no_across"])
@@ -418,7 +418,7 @@ def _across_part(p: Part, req: Dict[str, Any], key: str) -> None:
         _across(p, req)
         return
     try:
-        r = transfer_spec(_table_df(str(req.get("id") or "")), {**(req.get("question") or {}), **(req.get("decision") or {})}, spec)
+        r = across_answer(str(req.get("id") or ""), {**(req.get("question") or {}), **(req.get("decision") or {})}, spec)
     except Exception as e:
         p.say("*%s*" % p.S["sweep_gone"].format(e=getattr(e, "detail", None) or e))
         return

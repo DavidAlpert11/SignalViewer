@@ -21,6 +21,15 @@ def conclusion_of(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         return None
 
 
+def _in_words(text: str, W: Dict[str, str]) -> str:
+    """The marks are the screen's: here each in words (Hebrew: joined to the word it follows - "מ-✓" is "מהצירוף שנבחר")."""
+    for mark, word in (("★", W["cc_the_best"]), ("○", W["cc_the_first"]), ("✓", W["cc_the_chosen"])):
+        if word.startswith("ה"):
+            text = text.replace("מ-" + mark, "מ" + word).replace("ל-" + mark, "ל" + word[1:]).replace("ב-" + mark, "ב" + word[1:])
+        text = text.replace(mark, word)
+    return text
+
+
 def picture_of(req: Dict[str, Any], c: Dict[str, Any], lang: str) -> Optional[Dict[str, str]]:
     """The one picture, as on the page for the boss - drawn by the same maker: {png, caption}; None: there is none."""
     import base64
@@ -40,7 +49,7 @@ def picture_of(req: Dict[str, Any], c: Dict[str, Any], lang: str) -> Optional[Di
 def _line(x: Dict[str, Any], W: Dict[str, str]) -> str:
     """A line of the head as a sentence, its marks in words."""
     from svcore.sweep.conclude import worded
-    text = " · ".join(worded(y["code"], y["args"], W, "cc_").rstrip(". ") for y in x["parts"]).replace("★", W["cc_the_best"]).replace("✓", W["cc_the_chosen"])
+    text = _in_words(" · ".join(worded(y["code"], y["args"], W, "cc_").rstrip(". ") for y in x["parts"]), W)
     code = x["parts"][0]["code"]
     if code == "h_set" and x.get("mark") in ("star", "luck", "none"):
         text = "%s: %s" % (W["cc_the_first" if x["mark"] == "none" else "cc_the_best"], text)
@@ -74,8 +83,8 @@ def lead(p: Part, c: Dict[str, Any], picture: Any = None, short: bool = False) -
 
     def said(x: Optional[Dict[str, Any]]) -> str:
         text = worded(x["code"], x["args"], W, "cc_") if x else ""
-        out = text.replace("✓", W["cc_the_chosen"])        # (its mark is the screen's)
-        return out[:1].upper() + out[1:] if text.startswith("✓") else out
+        out = _in_words(text, W)
+        return out[:1].upper() + out[1:] if text[:1] in "✓★○" else out
 
     def sets(v: Dict[str, Any]) -> str:
         return ", ".join("%s %s" % (k, exact(x)) for k, x in v.items())
@@ -106,7 +115,9 @@ def lead(p: Part, c: Dict[str, Any], picture: Any = None, short: bool = False) -
     text_ += [said(x) for x in c["said"]] if not d or now and now["is"] == 1 else []
     if d and d["said"]["code"] != "chosen_stands":
         text_.append(said(d["said"]))
-    text_ += [said(own["measured"]["said"]), *(said(x["said"]) for x in own["limits"] if x["column"] != goal or x["near"])]
+    # (each limit, but those the head's lines, printed above, told already)
+    told = {y["args"].get("column") for x in h["lines"] for y in x["parts"] if not d and h["title"]["code"] != "h_set" and x["set"] == own["set"]}
+    text_ += [said(own["measured"]["said"]), *(said(x["said"]) for x in own["limits"] if x["column"] not in told and (x["column"] != goal or x["near"]))]
     if d and len(h["lines"]) > 1 and not (d.get("why_not") and h["lines"][1]["mark"]) and h["lines"][1]["set"] != own["set"] and h["lines"][1]["parts"][0]["code"] != (own["said"] or {}).get("code"):
         text_.append(_line(h["lines"][1], W))             # what the best is beside it, or why there is none yet
     text_ += notes

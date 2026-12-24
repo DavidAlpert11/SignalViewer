@@ -435,7 +435,7 @@ type Values = Record<string, string | number>;
 export interface LinePoint { x: number; run: boolean; goal: number | null; holds: boolean | null }
 export interface ConclusionPlace { n: number; star: boolean; set: number; values: Values; goal: number | null; goals: Record<string, number | null>; holds: boolean | null; rank: number | null; table: string | null; chosen?: boolean; measured?: MeasuredAt | null; limits?: LimitLeft[]; /** its own sentence for each assumption (W7) */ assume?: Concluded[];
   /** null: the best itself; "unknown": not known whether they join */
-  separate: "yes" | "unknown" | null; area: number | null; stands: Stands | null; beside: Beside; said: Concluded | null;
+  separate: "yes" | "unknown" | null; area: number | null; stands: Stands | null; beside: Beside; said: Concluded | null; /** how it stands, as the headline says it */ short?: Concluded | null;
   /** the combinations one step away that were not run, and how many runs would tell */
   unrun: Values[]; unrun_runs: number; ends: { input: string; side: "high" | "low"; value: number }[] }
 interface AtValue { run: boolean; goal: number | null; holds: boolean | null; goals: Record<string, number | null> }

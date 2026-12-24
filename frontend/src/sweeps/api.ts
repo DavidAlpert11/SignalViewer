@@ -3,7 +3,7 @@ import { call } from "../api";
 
 /** TR1: one chosen set at one value of the column studied */
 export interface AcrossCell {
-  value: string | number; ran: boolean; holds?: boolean; complete?: boolean; goal?: number | null; best?: number | null;
+  value: string | number; ran: boolean; /** a run of it gave no result, so it neither holds nor fails: where ("wind 5"; "": not said) */ lacks?: string; holds?: boolean; complete?: boolean; goal?: number | null; best?: number | null;
   loss?: number | null; lossPct?: number | null; rank?: number | null; of?: number;
   conditions?: { ok: boolean; worst: number | null; margin: number | null; norm: number | null }[];
   /** the limiting condition's index (the smallest margin) */

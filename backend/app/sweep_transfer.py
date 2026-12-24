@@ -101,7 +101,9 @@ S: Dict[str, Dict[str, str]] = {
         "noRobust": "No combination meets the limits in every value of {c}: no single choice fits them all.",
         "holdsIn": "meets the limits in {h} of {n} values",
         "failsAt": "fails at {c} = {v} (limited by {cond})",
-        "notRun": "not run at {c} = {v}",
+        "notRun": "not run at {c} = {v}", "notKnown": "not known at {c} = {v}: {x}", "noResultAt": "no result at {at}", "noResult": "no result",
+        "noneKnown": "{c} = {v}: nothing to choose yet - {k} lack results, so it is not known whether they meet the limits.",
+        "noRobustKnown": "None is known to meet the limits in every value of {c}: some lack results.",
         "lossLine": "the largest loss of {goal}: {loss} ({pct})",
         "noLoss": "the best at every value it meets the limits in",
         "limits": "closest to its limit: {list}",
@@ -189,7 +191,9 @@ S: Dict[str, Dict[str, str]] = {
         "noRobust": "אין צירוף שבתוך הגבולות בכל הערכים של {c}: אין בחירה אחת שמתאימה לכולם.",
         "holdsIn": "בתוך הגבולות ב-{h} מתוך {n} ערכים",
         "failsAt": "נכשל ב-{c} = {v} (מוגבל על ידי {cond})",
-        "notRun": "לא רץ ב-{c} = {v}",
+        "notRun": "לא רץ ב-{c} = {v}", "notKnown": "לא ידוע ב-{c} = {v}: {x}", "noResultAt": "אין תוצאה ב-{at}", "noResult": "אין תוצאה",
+        "noneKnown": "{c} = {v}: עוד אין מה לבחור - ל-{k} חסרות תוצאות, ולכן לא ידוע אם הם בתוך הגבולות.",
+        "noRobustKnown": "לא ידוע על אף צירוף שהוא בתוך הגבולות בכל הערכים של {c}: לחלקם חסרות תוצאות.",
         "lossLine": "ההפסד הגדול ביותר ב-{goal}: {loss} ({pct})",
         "noLoss": "הטוב ביותר בכל ערך שהוא בתוך הגבולות בו",
         "limits": "הכי קרוב לגבול: {list}",
@@ -450,7 +454,7 @@ def fig_matrix(r: Dict, T: Dict[str, str]) -> bytes:
     top = np.nanmax(m) if np.isfinite(m).any() else 1.0
     im = ax.imshow(np.nan_to_num(m, nan=0.0), cmap="Blues", vmin=0, vmax=max(top, 1e-9) * 1.4, aspect="auto")
     words = [[_anchor_name(T, r, c["anchor"]) + "\n" + T["at"].format(c=r["column"], v=_fmt(a["value"])) + "\n"
-              + (T["notRunS"] if not a.get("ran") else f"{r['goal']['column']} = {_fmt(a.get('goal'))}"
+              + (_not_run(T, a) if not a.get("ran") else f"{r['goal']['column']} = {_fmt(a.get('goal'))}"
                  + (f" ({_pct(a.get('lossPct'))})" if a.get("lossPct") is not None else "")
                  + ("" if a["holds"] else " ✗ " + (r["conditions"][a["binding"]]["label"]
                                                    if a.get("binding") is not None and r["conditions"] else "")))
@@ -459,7 +463,7 @@ def fig_matrix(r: Dict, T: Dict[str, str]) -> bytes:
     if tall:
         for i, c in enumerate(rows):
             for j, a in enumerate(c["at"]):
-                colr, txt = INK2, T["notRunS"]
+                colr, txt = INK2, _not_run(T, a)
                 if a.get("ran"):
                     colr = INK if a["holds"] else FAILC
                     txt = _fmt(a.get("goal")) + (f"  {_pct(a.get('lossPct'))}" if a["holds"] and a.get("lossPct") is not None else "")
@@ -483,7 +487,7 @@ def fig_matrix(r: Dict, T: Dict[str, str]) -> bytes:
     for i, c in enumerate(rows):
         for j, a in enumerate(c["at"]):
             if not a.get("ran"):
-                txt, colr = T["notRunS"], INK2
+                txt, colr = _not_run(T, a), INK2
             else:
                 txt = _fmt(a.get("goal")) + ("\n" + _pct(a.get("lossPct")) if a.get("lossPct") is not None else "")
                 colr = INK
@@ -1174,13 +1178,19 @@ def _pic(alt: str, png: bytes, make=None) -> str:
     return "![%s](data:image/png;base64,%s)" % (alt.replace("[", "(").replace("]", ")"), base64.b64encode(png).decode("ascii"))
 
 
+def _not_run(T: Dict[str, str], a: Dict) -> str:
+    """Nothing is judged there: it was not run, or a run of it gave no result - said where."""
+    return T["notRunS"] if "lacks" not in a else T["noResultAt"].format(at=a["lacks"]) if a["lacks"] else T["noResult"]
+
+
 def _verdict(r: Dict, c: Dict, T: Dict[str, str]) -> str:
     """One chosen set in a line: where it holds, where it fails and by which condition (the values of one condition
     together), its largest loss, the condition that limits it - no code marks (R48-C6: readable)."""
     col, n = r["column"], len(r["values"])
     lab = lambda k: r["conditions"][k]["label"].replace("<=", "≤").replace(">=", "≥")       # noqa: E731
     bits = [T["holdsIn"].format(h=c["holdsIn"], n=n)]
-    not_run = [_fmt(a["value"]) for a in c["at"] if not a.get("ran")]
+    not_run = [_fmt(a["value"]) for a in c["at"] if not a.get("ran") and "lacks" not in a]
+    bits += [T["notKnown"].format(c=col, v=_fmt(a["value"]), x=_not_run(T, a)) for a in c["at"] if "lacks" in a]
     if not_run:
         bits.append(T["notRun"].format(c=col, v=", ".join(not_run)))
     fails: Dict[str, List[str]] = {}
@@ -1234,7 +1244,7 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
         lines = []
         for pv in r["perValue"]:
             if pv["best"] is None:
-                lines.append("- " + T["noneHold"].format(c=col, v=_fmt(pv["value"])))
+                lines.append("- " + T["noneKnown" if pv.get("open") else "noneHold"].format(c=col, v=_fmt(pv["value"]), k=pv.get("open")))
         for c in first:
             who = T["robust"] if c["anchor"] == "*" else f"{T['chosenFor']} {col} = {_fmt(c['anchor'])}"
             same = next((x for x in first if x is not c and x["anchor"] != "*" and x["params"] == c["params"]), None) if c["anchor"] == "*" else None
@@ -1243,7 +1253,7 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
                 continue
             lines.append(f"- **{who}** ({_params(c['params'])}): {_verdict(r, c, T)}.")
         if not any(c["anchor"] == "*" for c in r["chosen"]) and any(a == "*" for a in r.get("anchorsAsked", ["*"])):
-            lines.append("- " + T["noRobust"].format(c=col))
+            lines.append("- " + T["noRobustKnown" if any(pv.get("open") for pv in r["perValue"]) else "noRobust"].format(c=col))
         return "\n".join(lines)
     if key == "sensitivity":
         rows = [c for c in r["chosen"] if c.get("sensitivity")]
@@ -1269,7 +1279,7 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
             cells = [_anchor_name(T, r, c["anchor"]) + (f" #{c['place']}" if r["top"] > 1 else "")]
             for a in c["at"]:
                 if not a.get("ran"):
-                    cells.append(T["notRunS"])
+                    cells.append(_not_run(T, a))
                 elif not a["holds"]:
                     cond = r["conditions"][a["binding"]]["label"] if a.get("binding") is not None and r["conditions"] else ""
                     cells.append(f"✗ {_fmt(a.get('goal'))} ({cond})" if cond else f"✗ {_fmt(a.get('goal'))}")
