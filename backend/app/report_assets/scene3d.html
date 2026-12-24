@@ -260,7 +260,7 @@ if (!webgl()) {
       aimGeo = lineGeo(2); const am = lineMat(o.color, 1.6, 8, 6); mats.push(am);
       aimMesh = new T.Mesh(aimGeo, am); aimMesh.frustumCulled = false; aimMesh.renderOrder = 2; am.depthTest = false; scene.add(aimMesh);
     }
-    return { o, nodes, line, mesh, mat, body, size: o.size || 26, at: { x: 0, y: 0, z: 0, yaw: 0, g: 0 }, visible: true, dropGeo, drop, disc, recent, recentMesh, held, aimGeo, aimMesh, arrows: [] };
+    return { o, nodes, line, mesh, mat, body, size: o.size || 26, reach: o.reach || Math.min(m ? m.r : 5, D.reachMost || Infinity), at: { x: 0, y: 0, z: 0, yaw: 0, g: 0 }, visible: true, dropGeo, drop, disc, recent, recentMesh, held, aimGeo, aimMesh, arrows: [] };
   });
   /* RP 6: a track coloured by a state (a colour per value, the app's state colours: the plots' bands agree) or by a
      value (viridis, low to high) - as the app's map draws it, with its key */
@@ -314,7 +314,7 @@ if (!webgl()) {
   mats.push(linkMat);
   const link = new T.Mesh(linkGeo, linkMat); link.frustumCulled = false; link.renderOrder = 2; linkMat.depthTest = false; scene.add(link);
   // P7: the places - a point is a thin pole (POLE m) with its tag on top; a line / an area 2 m over the ground
-  const POLE = D.pole || 40;
+  const POLE = D.pole || 30;
   // IN9: a place that is a solid (a body, a 3D model): its triangles, lit like the ground; no pole, no outline
   const solids = (D.places || []).filter((p) => p.tris).map((p) => {
     const g = new T.BufferGeometry(), mat = new T.MeshLambertMaterial({ color: new T.Color(p.color), side: T.DoubleSide, flatShading: true });
@@ -385,8 +385,8 @@ if (!webgl()) {
       const [se, sn] = RL.side; let wide = 0, deep = 0;
       for (const ob of objs) { const P = ob.line.attributes.position; for (let i = 0; i < P.count; i += 2) { const x = P.getX(i) - c.x, z = P.getZ(i) - c.z; wide = Math.max(wide, Math.abs(x * sn + z * se)); deep = Math.max(deep, Math.abs(x * se - z * sn)); } }
       const near = Math.max(wide / (half * asp), (s.y / 2 + deep * 0.4) / half) * 1.2 + deep * 0.9;
-      glideTo({ x: c.x, y: c.y - s.y * 0.15, z: c.z, r: Math.max(POLE < 40 ? 20 : 120, near), th: Math.atan2(se, -sn), ph: 1.16 }, fitted ? 1200 : 0);
-    } else glideTo({ x: c.x, y: c.y, z: c.z, r: Math.max(POLE < 40 ? 20 : 200, r), th: -0.7, ph: 0.95 }, fitted ? 1200 : 0);
+      glideTo({ x: c.x, y: c.y - s.y * 0.15, z: c.z, r: Math.max(POLE < 30 ? 5 : 120, near), th: Math.atan2(se, -sn), ph: 1.16 }, fitted ? 1200 : 0);
+    } else glideTo({ x: c.x, y: c.y, z: c.z, r: Math.max(POLE < 30 ? 5 : 200, r), th: -0.7, ph: 0.95 }, fitted ? 1200 : 0);
     fitted = true; fitAsp = W && H ? asp : 0;
   }
   let fitted = false, fitAsp = 0, autoFit = true;
@@ -431,7 +431,8 @@ if (!webgl()) {
     errMesh.renderOrder = 3; scene.add(errMesh);
   }
   if (follows()) sph.r = 1500;
-  const sitting = () => (follows() && sph.r < 15 && followOff.lengthSq() < 1 ? objs[cam.st.obj] || null : null);
+  const sitAt = (ob) => Math.max(1.5, Math.min(15, 2 * ob.reach));     // INS-L: nearer for a small vehicle (as Globe3D.tsx)
+  const sitting = () => (follows() && sph.r < sitAt(objs[cam.st.obj] || objs[0]) && followOff.lengthSq() < 1 ? objs[cam.st.obj] || null : null);
   const place = () => {
     glideStep();
     if (follows()) {
@@ -500,7 +501,7 @@ if (!webgl()) {
       // sitting on the object (within 15 m of it): not its own model, nor one within 20 m (a solution of the same
       // vehicle would fill the view)
       const ckOb = sitting();
-      ob.body.visible = ob.visible && !(ckOb && (ckOb === ob || Math.hypot(ckOb.at.x - ob.at.x, ckOb.at.y - ob.at.y, ckOb.at.z - ob.at.z) < 20));
+      ob.body.visible = ob.visible && !(ckOb && (ckOb === ob || Math.hypot(ckOb.at.x - ob.at.x, ckOb.at.y - ob.at.y, ckOb.at.z - ob.at.z) < sitAt(ckOb) * 4 / 3));
       ob.mesh.visible = !lg.hidden(objs.indexOf(ob));
       const g = L(o.g) * ex;
       ob.at.g = g;
@@ -554,8 +555,8 @@ if (!webgl()) {
     const scr = objs.map((ob) => toScreen(ob.at.x, ob.at.y, ob.at.z)), sitOn = sitting();
     objs.forEach((ob, i) => {
       const d = camera.position.distanceTo(ob.body.position);
-      ob.body.scale.setScalar(Math.max(0.5, ob.size * (follows() ? 3 : 1.1) * px * d));     // a model keeps its size on screen; with the camera on it, large enough to see what moves (WA-14)
-      ob.disc.scale.setScalar(Math.max(0.5, ob.size * 0.6 * px * camera.position.distanceTo(ob.disc.position)));
+      ob.body.scale.setScalar(Math.max(ob.reach, ob.size * (follows() ? 3 : 1.1) * px * d));     // INS-L: a model at its size, never too small to see; with the camera on it, large enough to see what moves (WA-14)
+      ob.disc.scale.setScalar(Math.max(ob.reach * 0.6, ob.size * 0.6 * px * camera.position.distanceTo(ob.disc.position)));
       const mine = sitOn === ob;                                         // sitting on it: no name on yourself
       if (ob.visible && scr[i][2] < 1 && D.names !== false && !mine && d > 1) put("lab", scr[i][0], scr[i][1], ob.o.name);
     });

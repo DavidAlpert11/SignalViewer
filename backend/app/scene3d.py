@@ -30,6 +30,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 from app import basemap, mapimage
+from svcore.scenesize import pole_of, reach_of, scene_size
 
 R_EARTH = 6378137.0
 GRID = 129                     # terrain heights: GRID x GRID over the padded box (and over the far ground)
@@ -166,6 +167,7 @@ def scene_data(store, spec: Dict) -> Dict:
     except (HTTPException, KeyError) as err:
         raise ValueError(f"A 3D view's object could not be read: {getattr(err, 'detail', err)}") from err
     sizes = {o.get("name"): o.get("size") for o in want}
+    reaches = {o.get("name"): o.get("reach") for o in want}        # INS-L: the vehicle's half size (m), where it is known
     hidden = {o.get("name") for o in want if o.get("hidden")}      # P6
     looks = {o.get("name"): o.get("track") for o in want}
     objs: List[Dict] = []
@@ -179,7 +181,7 @@ def scene_data(store, spec: Dict) -> Dict:
             cols.append(np.asarray(o[r], dtype=np.float64)[ok] if o[r] is not None else np.full(int(ok.sum()), np.nan))
         d = mapimage._decimate(*cols, n=POINTS)
         objs.append({"name": o["name"], "color": o["color"] or "#3d8bfd", "kind": o["kind"] if o["kind"] in KINDS else "aircraft",
-                     "size": float(sizes.get(o["name"]) or 26),
+                     "size": float(sizes.get(o["name"]) or 26), "reach": reaches.get(o["name"]) or None,
                      "track": looks.get(o["name"]) if looks.get(o["name"]) in ("dash", "points") else None, "t": d[0], "lat": d[1], "lon": d[2], "alt": d[3],
                      "roll": d[4], "pitch": d[5], "yaw": d[6], "own": o["yaw"] is not None, "hidden": o["name"] in hidden})
     if not objs:
@@ -243,7 +245,7 @@ def scene_data(store, spec: Dict) -> Dict:
     return {"title": spec.get("title") or "", "objects": objs, "profile": bool(sc.get("profile")), "origin": (lat0, lon0), "bounds": box,
             "extent": (float(E0), float(E1), float(N0), float(N1)), "heights": H, "cursor": cur, "base": base,
             "far": {"bounds": far_box, "extent": (-far_side / 2, far_side / 2, -far_side / 2, far_side / 2), "heights": HF},
-            "step": basemap.step_at(lat0, lon0), "places": places, "relief": relief, **mapimage.page_look(geo), **mapimage.page_trail(geo),
+            "step": basemap.step_at(lat0, lon0), "places": places, "size": scene_size(shown, places), "relief": relief, **mapimage.page_look(geo), **mapimage.page_trail(geo),
             "story": _story(objs, sc, geo),
             "sun": scene_sun(float(cur) if cur is not None else float(min(float(o["t"][0]) for o in objs)), lat0, lon0),
             "follow": sc.get("follow"), "primary": sc.get("primary"), "secondary": sc.get("secondary"),
@@ -406,13 +408,6 @@ def _solid(p: Dict, e: np.ndarray, n: np.ndarray, g: np.ndarray) -> Optional[np.
     return None
 
 
-def _pole(sd: Dict) -> float:
-    """how far over a point place its tag stands: 40 m in a flight's scene, less in a small site's"""
-    E0, E1, N0, N1 = sd["extent"]
-    side = max(E1 - E0, N1 - N0)
-    return 40.0 if side >= 2000 else max(1.0, 0.02 * side)
-
-
 def _exaggeration(sd: Dict) -> float:
     """Heights drawn this many times: enough that a flight over flat ground still shows its climb."""
     E0, E1, N0, N1 = sd["extent"]
@@ -501,7 +496,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
             at = [float(np.interp(ev["t"], o["t"], o[k])) for k in ("e", "n", "u")]
             ax.scatter([at[0]], [at[1]], [at[2] * ex], s=26 * scale * scale, c={"error": "#e5534b", "warning": "#f2a93b"}.get(ev["kind"], "#4f8cff"), edgecolors=paper, zorder=5, depthshade=False)
             marks.append((at[0], at[1], at[2] * ex, ev["text"]))
-    pole = 0.0 if site else _pole(sd)
+    pole = 0.0 if site else pole_of(sd["size"])
     for p in sd.get("places") or []:                    # P7
         pc = p.get("color") or "#d29922"
         if p.get("tris") is not None:                   # IN9: a body / a 3D model - its faces, lit from the north-west
@@ -679,12 +674,12 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
                     "e": _r(p["e"], 1), "n": _r(p["n"], 1), "u": _r(p["u"], 1), "g": _r(p["g"], 1),
                     "tris": _r(p["tris"].ravel(), 2) if p.get("tris") is not None else None} for p in sd.get("places") or []],
         "relief": {k: [_r(x, 1) for x in v] if k != "side" else v for k, v in sd["relief"].items()} if sd.get("relief") else None,
-        "pole": _pole(sd),
+        "pole": pole_of(sd["size"]), "reachMost": reach_of(math.inf, sd["size"]) if sd["size"] > 0 else None,
         "attribution": mapimage.attribution_in(" · ".join(a for a in (mapimage.attribution(s) for s in sorted(used or {"offline"})) if a), lang),
         "S": {**STRINGS.get(lang, STRINGS["en"]), "units": sd.get("units", "metric")},
         "names": sd.get("names", True), "trackWidth": sd.get("trackWidth", 2.5),
         "fallback": "data:image/png;base64," + base64.b64encode(fallback_png if fallback_png is not None else render(sd, "png", theme, 1.4)).decode(),
-        "objects": [{"name": o["name"], "color": o["color"], "kind": o["kind"], "size": o["size"], "track": o["track"], "hidden": bool(o.get("hidden")), "t": _r(o["t"], 3),
+        "objects": [{"name": o["name"], "color": o["color"], "kind": o["kind"], "size": o["size"], **({"reach": o["reach"]} if o["reach"] else {}), "track": o["track"], "hidden": bool(o.get("hidden")), "t": _r(o["t"], 3),
                      "e": _r(o["e"], 2), "n": _r(o["n"], 2), "u": _r(o["u"], 2), "g": _r(o["g"], 1),
                      "roll": _nan_none(o["roll"], 2), "pitch": _nan_none(o["pitch"], 2), "yaw": _nan_none(o["yaw"], 2),
                      **_layer_data(o)} for o in sd["objects"]],
