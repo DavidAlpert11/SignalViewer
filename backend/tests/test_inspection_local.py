@@ -191,3 +191,14 @@ def test_the_example_is_one_clear_one_near_one_hit_and_its_camera_is_only_assume
     assert "≤ 16 / 16" in md and "upper bound" in md and "coverage required" not in md and "A collision in 1 of 3 recordings" in md
     d = s.describe(s.get(rids[0]))
     assert d["siteOrigin"] == {"at": ex.ORIGIN, "via": "site.json"} and d["vehicle"] == "drone" and d["vehicleReach"] == 0.3
+
+
+def test_the_automatic_report_opens_with_the_scene_of_a_run_in_metres():
+    from app.reportparts import scan
+    s, rids = _open(os.path.join(EXAMPLE, "flight_3.csv"))
+    assert scan(s, rids)["tracks"] == 3
+    items = [{"kind": "part", "part": "trajectory", "arg": "", "opts": ["map"], "runs": rids}]
+    expand_all(s, "⟦0⟧", items, "en")
+    assert not [i for i in items if i["kind"] == "error"]
+    objs = next(p for i in items for p in i.get("plots", []) if p.get("mode") == "3d")["geo"]["objects"]
+    assert [o["name"] for o in objs] == ["true", "nav", "target"] and all((o["kind"], o["reach"]) == ("drone", 0.3) for o in objs)

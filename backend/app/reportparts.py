@@ -355,27 +355,25 @@ def _state_means(p: Part, rid: str, sid: str, name: str, tl: List[Dict], tot: Di
 
 
 def _track_of(store, rid: str) -> Optional[dict]:
-    objs = [c for c in detect_objects(store, [rid]) if c.get("pos") == "lla"]
-    if not objs:
+    """the recording's own way over the Earth - one in local metres placed as the map places it (INS-L3)"""
+    from svcore.objects import as_lla
+    c = guess_reference(detect_objects(store, [rid]))
+    got = as_lla(c, lambda sid: _sig(store, sid)) if c else None
+    if c is None or got is None:
         return None
-    c = guess_reference(objs)
-    if c is None:
-        return None
-    pk = c["picks"]
-    t, lat = _sig(store, pk["lat"]["id"])
-    _, lon = _sig(store, pk["lon"]["id"])
+    pk, read = got[0]["picks"], got[1]
+    t, lat = read(pk["lat"]["id"])
+    tl, lon = read(pk["lon"]["id"])
+    if len(lon) != len(lat):
+        lon = np.interp(t, tl, lon)
     alt = None
     if "alt" in pk:
-        ta, a = _sig(store, pk["alt"]["id"])
+        ta, a = read(pk["alt"]["id"])
         alt = np.interp(t, ta, a) if len(ta) > 1 else None
-    if len(lon) != len(lat):
-        tl, lon0 = _sig(store, pk["lon"]["id"])
-        lon = np.interp(t, tl, lon0)
     ok = np.flatnonzero(np.isfinite(lat) & np.isfinite(lon) & ~((np.abs(lat) < 1e-9) & (np.abs(lon) < 1e-9)))
     if not len(ok):
         return None
-    return {"name": c["name"], "t": t, "lat": lat, "lon": lon, "alt": alt, "lat0": float(lat[ok[0]]), "lon0": float(lon[ok[0]]),
-            "latId": pk["lat"]["id"], "lonId": pk["lon"]["id"]}
+    return {"name": c["name"], "t": t, "lat": lat, "lon": lon, "alt": alt, "lat0": float(lat[ok[0]]), "lon0": float(lon[ok[0]])}
 
 
 def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
@@ -390,7 +388,7 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
         if not objs:
             continue
         c = (guess_reference(objs) if not arg.strip() else None) or objs[0]
-        tr = _track_of_obj(st, c)
+        tr = _track_of_obj(_Series(p), c)
         f = rp.path_facts(tr["t"], tr["lat"], tr["lon"], tr["alt"]) if tr else {}
         if not f:
             continue
@@ -495,6 +493,15 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
     who = ", ".join(names[:4]) + ((" " + S_["tr_3d_more"].format(n=len(names) - 4)) if len(names) > 4 else "")
     cap = S_["tr_3d_cap"].format(o=ref["name"], s=sname, n=len(states)) if states else S_["tr_3d_cap0"]
     p.map(S_["tr_3d"].format(objs=who), scene, caption=cap, scene={"relief": True, **({"primary": first, "secondary": nav} if first and nav else {})})
+
+
+class _Series:
+    """signals of the recordings and the series a part made (a local track placed on the Earth: `placed`), read alike"""
+    def __init__(self, p: Part):
+        self.p = p
+
+    def signal(self, sid: str):
+        return self.p.extra[sid] if sid in self.p.extra else self.p.store.signal(sid)
 
 
 def _track_of_obj(store, c: dict) -> Optional[dict]:
@@ -616,8 +623,8 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
 
         varying = [n for n in nums if not _constant(stats_of(n))]       # a signal that never moves takes no plot (the table lists it)
         if "trajectory" in p.doc_parts:                  # AR 2: a latitude / longitude is the map's - two lines say nothing
-            on_map = {c["picks"][k]["id"].split("/", 1)[1] for c in detect_objects(st, [rid]) if c.get("pos") == "lla"
-                      for k in ("lat", "lon") if k in c["picks"]}
+            on_map = {c["picks"][k]["id"].split("/", 1)[1] for c in detect_objects(st, [rid])
+                      for k in ("lat", "lon", "px", "py") if k in c["picks"]}
             varying = [n for n in varying if n not in on_map]
         cap = o.get("plots", 4 if len(rids) > 1 else len(varying))
         for n in varying[:cap]:
@@ -1810,7 +1817,7 @@ def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Di
             "reference": ref["name"] if ref else None,
             "base": store.get(guess_base(store, rids)).name if rids else None,
             "states": [{"name": s.split("/", 1)[1], "file": store.get(s.split("/")[0]).name} for s in state_signals(store, rids)],
-            "tracks": sum(1 for c in objs if c.get("pos") == "lla"),
+            "tracks": len(objs),                          # each has a place on the Earth (addable), local metres too
             "checks": _checks_files(store, rids),
             "profile": _guess_profile(store, rids),
             "tolerances": bool(len(rids) == 2 and _tolerances_file(store, rids)),
