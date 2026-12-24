@@ -336,3 +336,24 @@ def test_the_table_under_the_plot_has_the_rows_looked_at(tmp_path):
     assert {x[r["columns"].index("round")] for x in r["rows"]} == {1}
     r = post("/api/sweep/rows", id=tid, question=q, show={"round": 1}, select={"filters": {"az": {"kind": "ranges", "ranges": [[50, 70]]}}})
     assert [x[r["columns"].index("az")] for x in r["rows"]] == [60]
+
+
+@pytest.mark.parametrize("expr,on,can", [("round == 2", [2], True), ("round in (1, 2)", [1, 2], True), ("round == 2 and az > 10", [2], False), ("az < 85", [1, 2], True)])
+def test_the_ticks_show_what_the_filter_leaves(tmp_path, expr, on, can):
+    """G6: `round == 3` typed as *Keep runs where*, and rounds 1, 2, 3 all stayed ticked though only 3 was computed."""
+    r = post("/api/sweep/strip", id=table_of(made(tmp_path)), question={**Q, "rowFilter": expr})
+    assert [c["round"] for c in r["chips"] if c["counted"]] == on
+    assert r["round_filter"] is (can and expr.startswith("round"))
+    assert all(c["can_count"] is can and c["why"] == "where" for c in r["chips"] if not c["counted"])
+    assert r["all_counted"] is (len(on) == 2 or not can)
+
+
+def test_a_table_alone_with_rounds_is_ticked_by_the_question(tmp_path):
+    """G7: its rounds are taken out by the question itself; how they were chosen is not in the file, and is not said."""
+    df = pd.DataFrame({"round": [1, 1, 2, 2], "run_id": ["a", "b", "c", "d"], "az": [40, 60, 70, 80], "miss": [15.0, 2.0, 7.0, 9.0]})
+    df.to_csv(tmp_path / "collected_with_rounds.csv", index=False)
+    tid = opened(tmp_path / "collected_with_rounds.csv")
+    r = post("/api/sweep/strip", id=tid, question=Q)
+    assert [(c["round"], c["counted"], c["can_count"], "how" in c) for c in r["chips"]] == [(1, True, True, False), (2, True, True, False)]
+    r = post("/api/sweep/strip", id=tid, question={**Q, "study": {"not_counted": [1]}})
+    assert [c["counted"] for c in r["chips"]] == [False, True] and r["chips"][1]["star"] and r["chips"][1]["best"]["goal"] == 7

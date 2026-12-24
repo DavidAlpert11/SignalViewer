@@ -17,6 +17,7 @@ export const he: typeof en = {
   tpWhy_file_gone: "לא נספרת: הקובץ איננו",
   tpWhy_file: "לא נספרת: אי אפשר לקרוא את הקובץ",
   tpWhy_not_read: "בקריאה",
+  tpWhy_where: "מחוץ לתנאי של הריצות שנשארות",
   tpWhy_unticked: "לא נספרת",
   tpJoined: "מצורפת",
   tpToCompare: "להשוואה",

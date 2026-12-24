@@ -16,6 +16,7 @@ export const en = {
   tpWhy_file_gone: "not counted: its file is gone",
   tpWhy_file: "not counted: its file cannot be read",
   tpWhy_not_read: "being read",
+  tpWhy_where: "out by: keep runs where",
   tpWhy_unticked: "not counted",
   tpJoined: "joined",
   tpToCompare: "to compare",
