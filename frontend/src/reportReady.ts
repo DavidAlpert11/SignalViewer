@@ -104,6 +104,7 @@ export function partCategories(scan: ReportScan, lang: Lang, choice: Choice = {}
         ...(choice.conditions ?? []).filter((c) => c.text.trim()).map((c) => ({ label: t("rpStretchesOne", { name: c.name }), insert: `[[stretches ${c.text}]]`, title: t("rpStretchesHint") })),
         { label: t("rpStretches"), insert: "[[stretches {Signal} > 0; Signal]]", title: t("rpStretchesHint") },
         ...(scan.tracks ? [{ label: t("rpTrajectory"), insert: "[[trajectory]]" }, { label: t("rpTrajectory3d"), insert: "[[trajectory | 3d]]", title: t("rpTrajectory3dHint") }] : []),
+        { label: t("rpGaps"), insert: "[[gaps]]", title: t("rpGapsHint") },
         { label: t("rpMoments"), insert: "[[moments]]", title: t("rpMomentsHint") },
       ] },
     { id: "compare", title: t("rpCatCompare"), found: t("rpFoundFiles", { n }), empty: n >= 2 ? undefined : t("rpNoFiles"),

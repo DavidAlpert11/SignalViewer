@@ -19,6 +19,7 @@ from svcore.verdicts import fmt_row
 from app.reportparts_base import (dist, fmt, KNOWN, NumberError, WordsError, _label, _name, options, PALETTE, Part, PartError, run_color, pct, _runs, run_label, run_tag, S,
                                   secs, _sig, sig_line, table, UNITS)
 from app.reportparts_messages import (byte_streams, find_streams, messages)
+from app import reportparts_gaps as _gaps
 from app import reportparts_verdicts as _rv
 from app.reportparts_fidelity import fidelity as _fidelity
 from app import reportparts_campaign as _campaign
@@ -1442,7 +1443,8 @@ RUN = {"requirements": requirements, "overview": overview, "moments": moments, "
        "chain": chain, "health": health, "runs": runs, "stretches": stretches,
        "verdicts": _rv.verdicts, "coverage": _rv.coverage, "quality": _rv.quality, "method": _rv.method,
        "profile": _rv.profile, "regression": _rv.regression, "fidelity": _fidelity,
-       "campaign": _campaign.campaign, "comparison": _campaign.comparison, "parted": _investigate.parted, "changed": _investigate.changed}
+       "campaign": _campaign.campaign, "comparison": _campaign.comparison, "parted": _investigate.parted, "changed": _investigate.changed,
+       "gaps": _gaps.gaps_part}
 
 
 # What two parts of ONE document both need is found once: a pair's tracking is read by Special moments and by Commanded

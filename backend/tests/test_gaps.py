@@ -181,3 +181,33 @@ def test_a_controllers_next_command_is_not_the_reason_for_its_own_error(tmp_path
     s.open_file(str(p))
     q = largest(s, next(k for k in s.runs if k != "derived"))
     assert q and q[0]["id"] == "ctrl.roll" and q[0]["why"] is None, q
+
+
+def test_the_debrief_part_and_its_ready_report(tmp_path):
+    from app import autoreport
+    from app.reportparts import expand_all, scan
+    s, rid = _mission(tmp_path)
+    for lang, words in (("en", "after gps without samples"), ("he", "gps בלי דגימות")):
+        it = [{"kind": "part", "part": "gaps", "arg": "", "opts": [], "runs": [rid]}]
+        text = expand_all(s, "⟦0⟧", it, lang)
+        text = (text if isinstance(text, str) else text[0]).replace("\u2068", "").replace("\u2069", "")
+        assert words in text and " m |" in text.replace(" מ' |", " m |"), text
+        plots = [q for x in it if x.get("kind") == "plots" for q in x["plots"]]
+        assert len(plots) == 1 and plots[0]["range"][0] < 80 < 100 < plots[0]["range"][1]      # what came with it is in the picture
+    sc = scan(s, [rid])
+    assert "debrief" in [r["id"] for r in autoreport.ready_list(sc)]
+    text = autoreport.ready_text("debrief", sc, "en", for_file=True)
+    assert text.index("[[bottomline]]") < text.index("[[trajectory | map]]") < text.index("[[gaps]]") < text.index("[[method]]")
+    assert "[[gaps | quiet]]" in autoreport.ready_text("auto", sc, "en")
+
+
+def test_a_quiet_recording_says_it_found_no_gap(tmp_path):
+    from app.reportparts import expand_all
+    r, t = np.random.default_rng(9), np.arange(0, 100, 0.05)
+    p = tmp_path / "quiet.csv"
+    np.savetxt(p, np.c_[t, r.normal(0, 1, (t.size, 2))], delimiter=",", header="time,a,b", comments="", fmt="%.4f")
+    s = Store()
+    s.open_file(str(p))
+    rid = next(k for k in s.runs if k != "derived")
+    say = lambda opts: str(expand_all(s, "⟦0⟧", [{"kind": "part", "part": "gaps", "arg": "", "opts": opts, "runs": [rid]}], "en"))      # noqa: E731
+    assert "No gap found" in say([]) and "No gap" not in say(["quiet"])

@@ -97,7 +97,7 @@ def _base_only(opts: str) -> str:
 
 # RP-1 (owner, 2026-12-22: "keep only what is needed"): the ready reports offered - four; the ids taken out of the list
 # ("runs", "lab" without a checks file, "combined") still build (a saved choice, the command line's --runs)
-READY_IDS = ("auto", "chain", "compare", "runs", "lab", "sweeps", "combined")
+READY_IDS = ("auto", "debrief", "chain", "compare", "runs", "lab", "sweeps", "combined")
 CAMPAIGN_FROM = 3                 # files: from here the automatic report is the several-runs one (no per-file parts)
 CPK_FROM = 30                     # runs: the capability index is computed from here ([[campaign cpk]])
 
@@ -109,6 +109,8 @@ def ready_list(scan: Dict[str, Any], lang: str = "en", sweeps: Sequence[str] = (
     W = WORDS.get(lang, WORDS["en"])
     files = scan["files"]
     ids = ["auto"] if files or not sweeps else []       # tables and no recording: the Sweeps report is the automatic one
+    if files and len(files) <= 2 and (scan["pairs"] or two_in_one(scan)):
+        ids.append("debrief")                            # WA-13: what went wrong and what came with it
     if scan.get("chain"):
         ids.append("chain")
     if len(files) == 2:
@@ -117,7 +119,7 @@ def ready_list(scan: Dict[str, Any], lang: str = "en", sweeps: Sequence[str] = (
         ids.append("lab")
     if sweeps:
         ids.append("sweeps")
-    key = {"auto": "rpReadyAuto", "chain": "rpReadyChain", "compare": "rpReadyCompare", "lab": "rpReadyLab", "sweeps": "rpReadySweeps"}
+    key = {"auto": "rpReadyAuto", "debrief": "rpReadyDebrief", "chain": "rpReadyChain", "compare": "rpReadyCompare", "lab": "rpReadyLab", "sweeps": "rpReadySweeps"}
     return [{"id": i, "label": W[key[i]], "hint": W[key[i] + "Hint"]} for i in ids]
 
 
@@ -144,6 +146,8 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         return _template_text(rid, scan, W, choice, notes, for_file)
     if rid == "chain":
         return _chain_text(scan, W, notes, for_file, choice)
+    if rid == "debrief":
+        return _debrief_text(scan, W, notes, for_file)
     if rid == "lab":
         return _lab_text(scan, W, for_file)
     sweeps = list(choice.get("sweeps") or [])
@@ -197,7 +201,7 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
                 out += ["## " + W["rpHParted"], "[[parted | top 10]]"]     # ten rows: the table and its heat map stay a page
         out += against + results + quality
     if rid == "auto" and not campaign:
-        obs = ["## " + W["rpHObservations"], "[[health | quiet]]"]
+        obs = ["## " + W["rpHGaps"], "[[gaps | quiet]]", "## " + W["rpHObservations"], "[[health | quiet]]"]
         if not crit:                                     # no Results table: what a suggested profile's limits saw is said here
             obs.append("[[verdicts | observations]]")
         if streams:
@@ -228,6 +232,21 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
     prof = choice.get("profile") or ""
     out += ["## " + W["rpHMethod"]] + (["[[profile%s]]" % (" " + prof if prof else "")] if prof or scan.get("profile") else []) + ["[[method]]"]
     return "\n\n".join(out) + "\n"
+
+
+def _debrief_text(scan: Dict[str, Any], W: Dict[str, str], notes: bool, for_file: bool) -> str:
+    """WA-13 (owner, 2026-12-24: "sometimes the debrief is to focus on whether there were faults and their causes"): the
+    bottom line, the run in 3D, every gap with what came and went with it, the automatic checks - nothing else."""
+    names = ", ".join(f["name"] for f in scan["files"])
+    out = ["# %s - %s" % (W["rpTitleDebrief"], names), "*%s*" % W["rpQDebrief"], "[[bottomline]]"]
+    if scan["tracks"]:
+        out.append("[[trajectory | map]]")
+    out += ["## " + W["rpHGaps"], "[[gaps]]", "## " + W["rpHObservations"], "[[health | quiet]]", "## " + W["rpHMoments"], "[[moments | flags, quiet]]"]
+    if notes:
+        out += ["## " + W["rpHNotes"], "[[notes]]"]
+    if not for_file:
+        out += ["## " + W["rpHConclusion"], W["rdSummaryHint"]]
+    return "\n\n".join(out + ["## " + W["rpHMethod"], "[[method]]"]) + "\n"
 
 
 def _lab_text(scan: Dict[str, Any], W: Dict[str, str], for_file: bool) -> str:
@@ -290,11 +309,13 @@ def _flight_body(scan: Dict[str, Any], W: Dict[str, str], of: str, h: str, sfx: 
             out += (["%s# %s" % (h, W["rpHTrack"])] if subs else []) + ["[[trajectory | 3d%s]]" % of.replace(" |", ",")]
         if scan["states"]:
             out += (["%s# %s" % (h, W["rpHStates"])] if subs else []) + ["[[states%s]]" % of]
-    out += ["%s %s%s" % (h, W["gncStage_sixdof"], sfx), "[[chain sixdof%s]]" % of]
-    out += (["%s# %s" % (h, W["gncStage_model"])] if subs else []) + ["[[chain model%s]]" % of]
-    for s in CHAIN_STAGES[2:]:        # IN1: the mission only where a site file says what it was
+    # WA-13 (owner, 2026-12-24): the navigation when it went away, then its sensors; guidance and control - were the commands
+    # closed; the 6-DOF model's own soundness LAST
+    for s in ("navigation", "sensors", *CHAIN_STAGES[4:]):        # IN1: the mission only where a site file says what it was
         if s != "mission" or scan.get("site"):
             out += ["%s %s%s" % (h, W["gncStage_" + s], sfx), "[[chain %s%s]]" % (s, of)]
+    out += ["%s %s%s" % (h, W["gncStage_sixdof"], sfx), "[[chain sixdof%s]]" % of]
+    out += (["%s# %s" % (h, W["gncStage_model"])] if subs else []) + ["[[chain model%s]]" % of]
     out += ["%s %s%s" % (h, W["rpHChainTable"], sfx), "[[chain table%s]]" % of]
     return out
 

@@ -157,7 +157,7 @@ def test_a_folder_of_runs_has_nothing_per_file(tmp_path):
 OLD = ["[[toc]]", "[[requirements]]", "[[requirements | table]]", "[[requirements | failures, plots]]", "[[overview]]", "[[overview | table]]",
        "[[health]]", "[[health | quiet]]", "[[tracking]]", "[[tracking | table]]", "[[tracking | tol 2, outside 1%]]", "[[navigation]]",
        "[[navigation | position]]", "[[navigation | table]]", "[[states]]", "[[stretches {GPS.Alt} > 100; GroundSpeed]]", "[[trajectory]]",
-       "[[trajectory | 3d]]", "[[trajectory | map]]", "[[moments]]", "[[moments | quiet]]", "[[differences]]", "[[differences | table]]",
+       "[[trajectory | 3d]]", "[[trajectory | map]]", "[[gaps]]", "[[gaps | table]]", "[[moments]]", "[[moments | quiet]]", "[[differences]]", "[[differences | table]]",
        "[[runs]]", "[[runs why]]", "[[runs max GroundSpeed]]", "[[parted]]", "[[parted | table]]", "[[comparison]]", "[[fidelity]]", "[[campaign]]",
        "[[campaign cpk]]", "[[messages]]", "[[chain]]", "[[chain table]]", "[[chain table | recorded]]", "[[chain strip]]", "[[chain method]]",
        "[[summary]]", "[[answer]]", "[[bottomline]]", "[[verdicts]]", "[[verdicts | all]]", "[[coverage]]", "[[quality]]", "[[method]]",

@@ -37,12 +37,12 @@ def test_tm0_the_ready_reports_that_fit_and_none_of_the_deleted_ones():
     has everything they had (requirements, tracking, navigation, messages, reproduce).
     RP-1 (owner, 2026-12-22: keep only what is needed): four ready reports - the automatic one, the comparison for
     exactly two files, the chain's where one is found, the Sweeps report; the lab sheet only with a checks file."""
-    assert ids(SCAN) == ["auto", "compare"]
+    assert ids(SCAN) == ["auto", "debrief", "compare"]
     assert ids(ONE) == ["auto"]
     assert ids(dict(ONE, checks=1)) == ["auto", "lab"]                  # a lab sheet judges against a checks file
     assert ids(dict(ONE, files=[]), ["drone_tuning"]) == ["sweeps"]     # tables and no recording: not two nearly equal reports
     assert ids(dict(ONE, files=[])) == ["auto"]
-    assert ids(SCAN, ["drone_tuning"]) == ["auto", "compare", "sweeps"]  # recordings and tables: the automatic one has both
+    assert ids(SCAN, ["drone_tuning"]) == ["auto", "debrief", "compare", "sweeps"]  # recordings and tables: the automatic one has both
     assert "chain" in ids(dict(SCAN, chain=["x.csv"])) and "chain" not in ids(SCAN)
     assert ids(more(3)) == ["auto"]                                     # three files: the automatic report IS the runs report
     for l in ("en", "he"):
@@ -53,7 +53,7 @@ def test_tm0_the_ready_reports_that_fit_and_none_of_the_deleted_ones():
 def test_rp1_every_ready_report_id_still_builds():
     """Backward compatibility: an id taken out of the list (runs, lab without a checks file, combined) is still built -
     a saved choice, a session template, the command line's --runs."""
-    assert set(autoreport.READY_IDS) == {"auto", "chain", "compare", "runs", "lab", "sweeps", "combined"}
+    assert set(autoreport.READY_IDS) == {"auto", "debrief", "chain", "compare", "runs", "lab", "sweeps", "combined"}
     for rid in autoreport.READY_IDS:
         for scan in (ONE, SCAN, more(4), dict(SCAN, chain=["mission_ref.csv"], checks=2)):
             for l in ("en", "he"):
@@ -165,9 +165,9 @@ def test_the_chain_and_the_lab_sheet():
     assert both.index("[[chain scenarios") < both.index("[[chain fidelity | of sim.csv, of field.csv]]") < both.index("[[chain identify | of sim.csv, of field.csv]]")
     text = autoreport.ready_text("chain", scan, "he")
     assert text.startswith("# טיסה מקצה לקצה - mission_run.csv")
-    # RG5: the owner's order - the trajectory, the 6-DOF, the sensors, the navigation, the guidance, the control...
-    order = ["[[chain strip]]", "[[trajectory | 3d]]", "[[chain sixdof]]", "[[chain sensors]]", "[[chain navigation]]",
-             "[[chain guidance]]", "[[chain control]]", "[[chain mixer]]", "[[chain table]]", "[[chain method]]"]
+    # WA-13: the owner's order (2026-12-24) - the trajectory, the navigation and its sensors, guidance, control, the 6-DOF last
+    order = ["[[chain strip]]", "[[trajectory | 3d]]", "[[chain navigation]]", "[[chain sensors]]",
+             "[[chain guidance]]", "[[chain control]]", "[[chain mixer]]", "[[chain sixdof]]", "[[chain model]]", "[[chain table]]", "[[chain method]]"]
     assert [text.index(x) for x in order] == sorted(text.index(x) for x in order)
     assert "[[chain mission]]" not in text                           # the mission only with a site file
     md = autoreport.ready_text("lab", ONE, "en")
@@ -198,7 +198,7 @@ def test_the_page_asks_the_server_for_the_ready_reports():
     r = TestClient(app).post("/api/report/ready", json={"scan": SCAN, "lang": "he", "choice": {"sweeps": ["t"]}, "notes": True})
     assert r.status_code == 200
     got = {x["id"]: x for x in r.json()["reports"]}
-    assert list(got) == ["auto", "compare", "sweeps"]
+    assert list(got) == ["auto", "debrief", "compare", "sweeps"]
     assert got["auto"]["text"] == autoreport.ready_text("auto", SCAN, "he", {"sweeps": ["t"]}, True)
 
 

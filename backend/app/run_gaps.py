@@ -17,7 +17,7 @@ MOST = 60                   # channels asked
 W: Dict[str, Dict[str, str]] = {
     "en": {"missing": "{s} without samples", "during": "It began {after} after {a} ({t0}), and closed {closed} after that ended.",
            "during1": "It began together with {a} ({t0}), and closed {closed} after that ended.",
-           "during0": "It came and went together with {a} ({t0}).", "once": "It happened once: a match in time, not proof.", "loop": "{m} away from its command", "nav": "{o} away from {r}", "dip": "{s} leaving its level and coming back", "gap": "samples missing", "spike": "{s} jumping", "stuck": "{s} frozen",
+           "during0": "It came and went together with {a} ({t0}).", "once": "It happened once: a match in time, not proof.", "loop": "{m} away from its command", "nav": "{o} away from {r}", "dip": "{s} out of its usual level", "gap": "samples missing", "spike": "{s} jumping", "stuck": "{s} frozen",
            "saturated": "{s} at its limit", "head": "{a}, and {lag} after it {b} - {n} of {m} times", "same": "{a}, and at the same moment {b} - {n} of {m} times",
            "also": "Then {b}, {n} times.", "alone": "{a} also happened {k} times without it.", "alone1": "{a} also happened once without it.",
            "other": "{b} also happened {k} times without it.", "other1": "{b} also happened once without it.",
@@ -26,7 +26,7 @@ W: Dict[str, Dict[str, str]] = {
            "own": "{s} moves with it in the rest of the recording, but not here: only {p} % of it.", "s_nav": "the error of {o}", "s_loop": "the error of {m}"},
     "he": {"missing": "{s} בלי דגימות", "during": "הוא התחיל {after} אחרי {a} ({t0}), ונסגר {closed} אחרי שזה נגמר.",
            "during1": "הוא התחיל יחד עם {a} ({t0}), ונסגר {closed} אחרי שזה נגמר.",
-           "during0": "הוא בא והלך יחד עם {a} ({t0}).", "once": "זה קרה פעם אחת: התאמה בזמן, לא הוכחה.", "loop": "{m} רחוק מהפקודה שלו", "nav": "{o} רחוק מ־{r}", "dip": "{s} עזב את הרמה שלו וחזר", "gap": "דגימות חסרות", "spike": "{s} קופץ", "stuck": "{s} קפוא",
+           "during0": "הוא בא והלך יחד עם {a} ({t0}).", "once": "זה קרה פעם אחת: התאמה בזמן, לא הוכחה.", "loop": "{m} רחוק מהפקודה שלו", "nav": "{o} רחוק מ־{r}", "dip": "{s} מחוץ לרמה הרגילה שלו", "gap": "דגימות חסרות", "spike": "{s} קופץ", "stuck": "{s} קפוא",
            "saturated": "{s} בגבול שלו", "head": "{a}, ואחרי {lag} גם {b} - {n} מתוך {m} פעמים", "same": "{a}, ובאותו רגע גם {b} - {n} מתוך {m} פעמים",
            "also": "אחר כך {b}, {n} פעמים.", "alone": "{a} קרה עוד {k} פעמים בלי זה.", "alone1": "{a} קרה עוד פעם אחת בלי זה.",
            "other": "{b} קרה עוד {k} פעמים בלי זה.", "other1": "{b} קרה עוד פעם אחת בלי זה.",
@@ -293,11 +293,11 @@ def reason(store, rid: str, lang: str = "en", kind: str = "") -> Optional[Dict[s
     return {**{k: q[k] for k in ("id", "text", "t0", "t1")}, "said": said} if q and said else None
 
 
-def largest(store, rid: str, lang: str = "en") -> List[Dict[str, Any]]:
+def largest(store, rid: str, lang: str = "en", whole: bool = False) -> List[Dict[str, Any]]:
     """Every loop / navigation gap's largest episode with its answer, the largest against its own level first."""
     w = W.get(lang, W["en"])
     g, ch = channels(store, rid)
-    out = []
+    out: List[Dict[str, Any]] = []
     for c in ch:
         if c["kind"] not in ("loop", "nav") or not c["episodes"]:
             continue
@@ -310,6 +310,8 @@ def largest(store, rid: str, lang: str = "en") -> List[Dict[str, Any]]:
         out.append({"id": c["id"], "kind": c["kind"], "text": w[c["kind"]].format(**c["words"]), "t0": ep["t0"], "t1": ep["t1"], "at": ep["at"], "peak": ep["peak"], "level": c["level"],
                     "why": a and {**{k: a[k] for k in ("state", "share", "lag", "learnt", "leads", "asked")}, "signal": a["by"]["signal"], "text": why_words(a, w)},
                     "during": d and {**{k: v for k, v in d.items() if k != "words"}, "text": during_words(d, w, len(c["episodes"]))}})
+        if whole:                                        # (the report draws it)
+            out[-1]["channel"] = c
     return sorted(out, key=lambda q: -q["peak"] / (q["level"] or 1.0))
 
 

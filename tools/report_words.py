@@ -18,7 +18,7 @@ REPORT = ("rpTitleAuto", "rpTitleRuns", "rpIntro", "rdSummaryHint", "rpHReq", "r
           "rpHMessages", "rpHTracking", "rpHNav", "rpHChainTable", "rpChainGlance", "rpFilesMany", "rpHCompare", "rpHParted", "rpHRuns", "rpHRunsWhy", "rpHConclusion",
           "rpTitleSweeps", "rpTitleCombined", "rpHTuning",
           # TM0: every ready report is built by the server (app/autoreport.py ready_text)
-          "rpReadyAuto", "rpReadyAutoHint", "rpReadyChain", "rpReadyChainHint", "rpReadyCompare", "rpReadyCompareHint",
+          "rpReadyAuto", "rpReadyAutoHint", "rpReadyChain", "rpReadyChainHint", "rpReadyDebrief", "rpReadyDebriefHint", "rpTitleDebrief", "rpQDebrief", "rpHGaps", "rpReadyCompare", "rpReadyCompareHint",
           "rpReadyRuns", "rpReadyRunsHint", "rpReadyLab", "rpReadyLabHint", "rpReadySweeps", "rpReadySweepsHint",
           "rpReadyCombined", "rpReadyCombinedHint", "rpTitleCompare", "rpHNotes", "rpHReproduce", "rpReproduce",
           "rpTitleLab", "rpLabQ", "rpLabQText", "rpHLabAnswer", "rpLabAnswerText", "rpTitleChain", "rpIntroChain",
