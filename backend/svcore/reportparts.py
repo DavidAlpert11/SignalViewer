@@ -43,6 +43,20 @@ D_PREFIX = re.compile(r"^D([A-Z][A-Za-z0-9]{2,})$")
 # a group that is itself a command (cmd.pos, cmd.pos_cmd): its response may live in another group (plant.pos)
 CMD_GROUP = re.compile(r"(^|\.)(?:commanded|reference|setpoint|command|desired|demand|cmd|ref|des|dem)$", re.I)
 
+# "reference" is a command's word and a truth's: where it has a latitude and a longitude it is a place something WAS (a
+# reference system, svcore/object_names.json) - reference.p is then no command to ctrl.p
+TRUTH_POS = re.compile(r"^((?:.*[._])?reference[._])(?:(?:pos|position|lla|geo)[._])?(lat|latitude|lon|lng|long|longitude)$", re.I)
+
+
+def truth_heads(names: Sequence[str]) -> Tuple[str, ...]:
+    """The beginnings of the names of a reference system ("reference.", "uav1.reference_"), of names without units."""
+    got: Dict[str, set] = {}
+    for n in names:
+        m = TRUTH_POS.match(n)
+        if m:
+            got.setdefault(m.group(1), set()).add(m.group(2)[:2].lower())
+    return tuple(h for h, axes in got.items() if len(axes) == 2)
+
 
 def bare(name: str) -> str:
     """A name without its unit: "ATT.DesRoll [deg]" -> "ATT.DesRoll"."""
@@ -120,8 +134,12 @@ def _guessed_pairs(ids: Sequence[str]) -> List[Dict[str, str]]:
         by_key.setdefault(file(i) + "/" + b, i)
         by_leaf.setdefault(file(i) + "/" + _leaf(b), []).append(i)
     out = []
+    was = {f: truth_heads([k[len(f) + 1:] for k in by_key if k.startswith(f + "/")]) for f in dict.fromkeys(file(i) for i in ids)} \
+        if any("reference" in i.lower() for i in ids) else {}
     for i in ids:
         name = bare(i[i.find("/") + 1:])
+        if was.get(file(i)) and name.startswith(was[file(i)]):
+            continue
         cands = actual_names(name)
         m = next((x for x in (by_key.get(file(i) + "/" + n) for n in cands) if x and x != i), None)
         dot = name.rfind(".")
