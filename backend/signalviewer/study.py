@@ -31,7 +31,7 @@ step, 4 some runs failed, 5 timed out.
 import argparse
 import json
 import sys
-from typing import Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 EXIT_OK, EXIT_ERROR, EXIT_EXHAUSTED, EXIT_FAILED, EXIT_TIMEOUT = 0, 1, 3, 4, 5
 
@@ -165,6 +165,35 @@ def _next(a: argparse.Namespace) -> int:
             print(f"Round {m['round']}: the missing scenarios of {m['candidates']} sets -> {m['runs']} runs "
                   "(pending; study submit runs them).")
         return EXIT_EXHAUSTED if m["exhausted"] else EXIT_OK
+    if getattr(a, "around", None):                   # W4: look closer around the best, or a combination given
+        from svcore import around
+        from svcore.launcher import LauncherError
+        of: Any = "best"
+        if a.around != "best":
+            pairs = [x.split("=", 1) for x in a.around.split(",")]
+            if any(len(x) != 2 for x in pairs):
+                return _err(f"--around takes best, or each input's value (A=1,B=2) - not {a.around}.")
+            of = {k.strip(): v.strip() for k, v in pairs}
+        if a.without is not None:
+            left = [x.strip() for x in a.without.split(",") if x.strip()]
+            unknown = [x for x in left if x not in loop.start_names(s)]
+            if unknown:
+                return _err(f"--not {unknown[0]}: no such input (they are: {', '.join(loop.start_names(s))}).")
+            around.keep(s, left)
+        try:
+            m = {"around": around.look(s, of), "written": False} if a.dry_run else \
+                loop.propose(s, manual={"around": {"of": of, "not": around.block(s).get("not")}})
+        except (StudyError, LauncherError, ValueError) as e:
+            return _err(str(e))
+        got = m["around"]
+        if a.json:
+            print(json.dumps(m, ensure_ascii=False, default=float))
+        else:
+            print("\n".join(around.lines(got) + ([] if got["error"] else [f"{got['sets']} combinations -> {got['runs']} runs"
+                  + (" (nothing written)." if a.dry_run else f" (round {m['round']}, pending; study submit runs them).")])))
+        return EXIT_EXHAUSTED if got["error"] else EXIT_OK
+    if getattr(a, "without", None) is not None or getattr(a, "dry_run", False):
+        return _err("--not and --dry-run go with --around best (or --around A=1,B=2).")
     try:
         r = loop.write_next(s)                       # as the study chooses it (next.strategy), with the page's changes to it
     except loop.NotAsked:
@@ -648,6 +677,11 @@ def add_commands(sub, prefix: str = "") -> None:
                            "some scenarios miss (each set completed in every scenario combination of its table)")
             p.add_argument("--complete", action="store_true", help="instead: only the runs that complete combinations which were never "
                            "sent a scenario value added since, the best so far first, ten at a time (a round as usual has them beside its own)")
+            p.add_argument("--around", metavar="best|A=1,B=2", help="instead: look closer around one combination only - each input half way to "
+                           "what was run beside it, also at values not typed; nothing left there: it says so (exit 3)")
+            p.add_argument("--not", dest="without", metavar="INPUT,...", help="with --around: inputs that are not moved (kept for the next time; "
+                           "--not \"\": all are moved again)")
+            p.add_argument("--dry-run", action="store_true", help="with --around: only say what it would run")
             p.add_argument("--samples", action="store_true", help="instead: Monte Carlo - a round of more samples (the "
                            "next seeds) for the leading sets only, to tell the best from the runner-up")
         if name in ("submit", "wait", "merge"):

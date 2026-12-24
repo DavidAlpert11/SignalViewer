@@ -491,7 +491,10 @@ export function nextAxes(axes: string[], prev: Answer | null, a: Answer, q: Ques
   if (!prev || !was) return axes;
   if (JSON.stringify(axes) === JSON.stringify(defaultAxes(prev, was))) return defaultAxes(a, q);
   const had = new Set(judgedAxes(prev, was)), add = judgedAxes(a, q).filter((n) => !had.has(n) && !axes.includes(n));
-  return add.length ? [...axes, ...add] : axes;
+  // the same column as it was drawn before it was judged leaves its place to it: not one quantity on two axes
+  const of = (n: string) => (n === "#goal" ? q.goal?.column : /^#obj\d+$/.test(n) ? q.objectives[Number(n.slice(4))]?.column : q.conditions[a.sets.find((c) => c.name === n)?.condition ?? -1]?.column);
+  const plain = new Set(add.map(of));
+  return add.length ? [...axes.filter((x) => !plain.has(x) || a.sets.some((c) => c.name === x && c.group === "param")), ...add] : axes;
 }
 
 /** A study as a .svsweep document (also what autosave keeps). */

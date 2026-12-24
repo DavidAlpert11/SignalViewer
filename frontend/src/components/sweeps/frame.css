@@ -153,17 +153,21 @@
 .fr-figbar label { flex: none; color: var(--muted); }
 .fr-figbar select { margin-inline-start: 4px; }
 .smt { overflow-x: auto; }
-.fr-fig .smt { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; flex: none; }
+.fr-fig .smt { flex: none; }
+.fr-fig .op + .smt { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; }
+.fr-fig .smt + h2 { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 12px; }
 .smt table { border-collapse: collapse; margin-top: 4px; }
 .smt th, .smt td { text-align: start; font-weight: 400; padding: 5px 0; padding-inline-end: 36px; vertical-align: top; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .smt thead th { color: var(--muted); }
 .smt tbody th { color: var(--ink-strong); }
 .smt small { display: block; font-size: var(--fs-s); color: var(--muted); font-weight: 400; }
 .smt thead small { display: inline; margin-inline-start: 6px; }
-.smt td.bad { color: var(--bad); font-weight: 600; }
+.smt td.bad { color: var(--danger); font-weight: 600; }
 .smt-mark { display: inline-block; min-width: 22px; margin-inline-end: 6px; font-weight: 600; color: var(--muted); }
 .smt-mark.ok { color: var(--ok); }
 /* W, 23: the open combination lies over the side of the page: nothing under the mouse moves when it opens or closes */
 .sw-study > .sw-detail { position: absolute; z-index: 14; inset-block: 0; inset-inline-end: 0; box-shadow: var(--shadow-lg); }
 .tp-boss-how { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .tp-boss-mine label.tp-boss-how { flex-direction: row; align-self: flex-end; padding-bottom: 5px; }
+.smt .linklike { text-decoration: none; color: inherit; }
+.smt .linklike:hover { text-decoration: underline; }

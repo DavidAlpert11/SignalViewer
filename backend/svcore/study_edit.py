@@ -451,9 +451,94 @@ def remove_column(d: Study, name: str) -> Study:
     order = [r["name"] for r in columns(d) if r["name"] != name]
     d = set_file(d, name, "")
     _drop_everywhere(d, name)
+    _aside(d, name, {})
     _answered(d, name)
     d["column_order"] = order
     return _template(d)
+
+
+_EXTENT = ("min", "max", "step", "values", "text", "log")
+_INPUT = ("param", "option", "hold", "assume")
+
+
+def _same_values(a: Optional[str], b: str) -> bool:
+    """However written: `0:5` and `0, 1, 2, 3, 4, 5`."""
+    def v(x: str) -> Any:
+        try:
+            return run_pool.parse_values(re.sub(r"(?i)^(log|range)\s+", "", x))
+        except run_pool.PoolError:
+            return x
+    return a is not None and v(a) == v(b)
+
+
+def _seeds(text: str) -> bool:
+    try:
+        return bool(text and montecarlo.read_seeds(text))
+    except (ValueError, TypeError):
+        return False
+
+
+def _carried(d: Study, c: Dict[str, Any]) -> Dict[str, Any]:
+    """W5: what a column carries besides its kind - its values as typed, its file, link, tolerance, the value assumed or
+    preferred, its place among the design choices. What the new kind has no place for waits in the study's `set_aside`, so
+    any change of kind and back leaves the column as it was (setup.ts does the same)."""
+    n, r = c["name"], c["role"]
+    own: Dict[str, Any] = copy.deepcopy((d.get("set_aside") or {}).get(n) or {})
+    if r not in _INPUT:
+        return own
+
+    def put(k: str, v: Any) -> None:
+        if v is None or v == "" or v == {}:
+            own.pop(k, None)
+        else:
+            own[k] = v
+    if not _same_values(own.get("values"), c["text"]):
+        put("values", c["text"])
+    put("file", c["file"])
+    if r == "assume":
+        put("assumed", (d.get("assumed") or {}).get(n))
+    if r in ("param", "option"):
+        put("prefer", (d.get("prefer") or {}).get(n))
+        put("param", {k: v for k, v in (((d.get("search") or {}).get("params") or {}).get(n) or {}).items() if k not in _EXTENT})
+        put("tolerance", next((x.get("tolerance") for x in d.get("shared") or [] if x.get("name") == n), None))
+        grid = (d.get("start") or {}).get("grid")
+        put("grid", grid.get(n) if isinstance(grid, dict) and grid.get(n) != START_COUNT else None)
+        tree = d.get("options")
+        named = set().union(*tree_columns(tree)) if isinstance(tree, dict) else set()
+        put("options", copy.deepcopy(tree) if n in named and len(named) > 1 else None)          # alone in the tree: its values make it again
+    return own
+
+
+def _give_back(d: Study, n: str, r: str, own: Dict[str, Any]) -> None:
+    if r in _INPUT:
+        if own.get("file"):
+            d.setdefault("launcher", {}).setdefault("sources", {})[n] = own.pop("file")
+        if column(d, n)["text"] == own.get("values"):
+            own.pop("values", None)
+    else:                                                # (a file named for a column nobody sends would be looked for)
+        src = (d.get("launcher") or {}).get("sources")
+        if isinstance(src, dict) and src.pop(n, None) is not None and not src:
+            d["launcher"].pop("sources")
+    if r == "assume" and "assumed" in own:
+        d.setdefault("assumed", {})[n] = own.pop("assumed")
+    if r in ("param", "option"):
+        if "prefer" in own:
+            d.setdefault("prefer", {})[n] = own.pop("prefer")
+        ps = d["search"]["params"]
+        ps[n] = {**own.pop("param", {}), **ps[n]}
+        if "tolerance" in own:
+            next(x for x in d["shared"] if x.get("name") == n)["tolerance"] = own.pop("tolerance")
+        if "grid" in own:
+            d["start"]["grid"][n] = own.pop("grid")
+    _aside(d, n, own)
+
+
+def _aside(d: Study, n: str, own: Dict[str, Any]) -> None:
+    rest = {k: v for k, v in {**(d.get("set_aside") or {}), n: own}.items() if v}
+    if rest:
+        d["set_aside"] = rest
+    else:
+        d.pop("set_aside", None)
 
 
 def set_role(d: Study, name: str, role: str) -> Study:
@@ -463,25 +548,27 @@ def set_role(d: Study, name: str, role: str) -> Study:
     _answered(d, name)
     if was["role"] == r:
         return d
-    order, text = [x["name"] for x in columns(d)], was["text"]
+    order, own = [x["name"] for x in columns(d)], _carried(d, was)
+    text = own.get("values", "") or (was["text"] if was["role"] == "mc_seed" else "")
     if r == "param" and text:
-        text = _read_values(name, text, words=False)
-    link = was["link"]
+        text = _read_values(name, re.sub(r"(?i)^range\s+", "", text), words=False)
     _drop_everywhere(d, name)
     if r in ("output", "ignore"):
         _table(d).setdefault("roles", {})[name] = r
     elif r == "mc_seed":
-        _seed(d, name, text)
+        _seed(d, name, text if _seeds(text) else "")
     else:
-        if r in ("hold", "assume") and re.match(r"(?i)log\s", text):
-            text = re.sub(r"(?i)^log", "range", text)
-        if r in ("param", "option") and re.match(r"(?i)range\s", text):
+        if r in ("hold", "assume"):
+            text = re.sub(r"(?i)^log\s", "range ", text)
+        else:
             text = re.sub(r"(?i)^range\s+", "", text)
+            tree = own.get("options")                 # its place among the design choices, when they are as it left them
+            if tree and (name in tree_columns(tree)[0]) == (r == "option") and _tree(tree, lambda c: None if c == name else c) == d.get("options"):
+                d["options"] = own.pop("options")
         _write_values(d, name, r, text)
-        if link and r in ("param", "option"):
-            d["search"]["params"][name]["link"] = link
         if r == "assume":
             _table(d).setdefault("assume", []).append(name)
+    _give_back(d, name, r, own)
     d["column_order"] = order
     return _template(d)
 
@@ -679,9 +766,12 @@ def rename_column(d: Study, old: str, new: str) -> Study:
     for k in ("scenarios", "ranges"):
         if isinstance(st.get(k), dict):
             st[k] = {t: key(v) for t, v in st[k].items()}
-    for k in ("prefer", "assumed"):
+    for k in ("prefer", "assumed", "set_aside"):
         if isinstance(d.get(k), dict):
             d[k] = key(d[k])
+    for own in (d.get("set_aside") or {}).values():
+        if isinstance(own.get("options"), dict):
+            own["options"] = _tree(own["options"], say_name)
     if isinstance(d.get("chosen"), dict):
         d["chosen"] = {**d["chosen"], "set": key(d["chosen"].get("set") or {}),
                        **({"best": {**d["chosen"]["best"], "set": key(d["chosen"]["best"].get("set") or {})}} if isinstance(d["chosen"].get("best"), dict) else {})}

@@ -11,6 +11,7 @@ export const en = {
   cc_idles: "{inputs} hardly change {goal} (each at most {most}): keep one value of each and save runs.",
   cc_together: "The best {a} depends on {b}: {a1} at {b} = {b1}, {a2} at {b} = {b2}. Change them together.",
   cc_score: "the score",
+  cc_the_chosen: "the chosen one",
   cc_judged: "{goal} is {then}.",
   cc_judged_over: "{goal} is {then} {judge} over {over}.",
   cc_judged_with: "{goal} is {then}, with {assumed}.",

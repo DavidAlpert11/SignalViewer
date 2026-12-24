@@ -30,7 +30,9 @@ def lead(p: Part, c: Dict[str, Any], picture: Any = None) -> bool:
     W = WORDS.get(p.lang) or WORDS["en"]
 
     def said(x: Optional[Dict[str, Any]]) -> str:
-        return worded(x["code"], x["args"], W, "cc_") if x else ""
+        text = worded(x["code"], x["args"], W, "cc_") if x else ""
+        out = text.replace("✓", W["cc_the_chosen"])        # (its mark is the screen's)
+        return out[:1].upper() + out[1:] if text.startswith("✓") else out
 
     def sets(v: Dict[str, Any]) -> str:
         return ", ".join("%s %s" % (k, exact(x)) for k, x in v.items())
@@ -41,13 +43,15 @@ def lead(p: Part, c: Dict[str, Any], picture: Any = None) -> bool:
     if not d:
         p.say(W["bpNotYetWhy"].format(set=sets(best["values"])))
     now = d.get("now") if d else None
-    text = [said(best["judged"]) if not d or k == 0 else ("%s %s." % (goal, show(now["goal"])) if now and now["goal"] is not None else ""),
+    text = [said(best["judged"]) if not d else said((now or {}).get("judged")),
             said((now or {}).get("said") if d else c["places"][0]["said"]), *map(said, c["said"])]
     if d and d["said"]["code"] != "chosen_stands":
         text.append(said(d["said"]))
     p.say(" ".join(x for x in text if x))
     change: List[str] = []
-    for x in c["assumptions"] if k >= 0 else []:
+    if d and now:                                         # W2: about the chosen one, by its own runs - or it is not said
+        change = [said(x) for x in d["changes"]["said"] if x["code"] != d["said"]["code"]]
+    for x in c["assumptions"] if not d and k >= 0 else []:
         for v in x["values"]:
             here = v["places"][k]
             if not here["run"] or here["holds"] is not False:

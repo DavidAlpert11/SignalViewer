@@ -13,13 +13,14 @@ import { activeColumns, setColumns } from "../../sweeps/view";
 
 /** "★ gives 33.6, over the limit. 2 gives 14.3, but nothing beside it holds." (T3.6: never an arrow to a place that stands alone) */
 function assumeText(t: TFn, c: Conclusion, a: ConclusionAssumption): string {
-  const at = a.values.find((x) => x.value === a.hurts) ?? (a.values.length === 1 ? a.values[0] : undefined);
-  if (!at) return said(t, a.said);
-  // each by its own number, the chosen one first; a place that is the chosen one is told once
-  const mine = chosenApart(c), told = at.places.map((p, i) => ({ p, place: c.places[i], n: markOf(c, c.places[i]?.set ?? -1, c.places[i]?.n ?? i + 1) })).filter((x) => x.place?.set !== mine?.set || !at.chosen);
-  return [...(mine && at.chosen ? [{ p: at.chosen, place: null, n: "✓" }] : []), ...told].map(({ p, place, n }) => {
-    if (!p.run || p.goal === null) return t("rvGivesNothing", { n });
-    return t(p.holds === false ? "rvGivesOver" : "rvGives", { n, v: val(p.goal) }) + (place && place.n !== 1 && p.holds !== false && place.stands === "single" ? t("rvNothingBeside") : "");
+  // the server's sentence for each shown one (the chosen one first), the shared "if payload is 120" being the card's title
+  const mine = chosenApart(c), each = a.each.filter((x) => x.args.n === "chosen" || !mine || c.places.find((p) => (p.n === 1 ? "*" : p.n) === x.args.n)?.set !== mine.set);
+  if (!each.length) return said(t, a.said);
+  return [...each].sort((x, y) => Number(y.args.n === "chosen") - Number(x.args.n === "chosen")).map((x) => {
+    const place = c.places.find((p) => (p.n === 1 ? "*" : p.n) === x.args.n), n = x.args.n === "chosen" ? "✓" : place ? markOf(c, place.set, place.n) : String(x.args.n);
+    if (x.code === "assume_unrun_at") return t("rvGivesNothing", { n });
+    const over = x.code === "assume_breaks";
+    return t(over ? "rvGivesOver" : "rvGives", { n, v: val(x.args.then) }) + (!over && place && place.n !== 1 && place.stands === "single" ? t("rvNothingBeside") : "");
   }).join(". ") + ".";
 }
 const assumeTitle = (t: TFn, a: ConclusionAssumption): string => {

@@ -48,7 +48,7 @@ TEXTS = {
     "idle_words": "{input} hardly changes {goal} (at most {most}) in any of its values: keep one and save runs.",
     "idles": "{inputs} hardly change {goal} (each at most {most}): keep one value of each and save runs.",
     "together": "The best {a} depends on {b}: {a1} at {b} = {b1}, {a2} at {b} = {b2}. Change them together.",
-    "score": "the score",
+    "score": "the score", "the_chosen": "the chosen one",
     # ---- svcore/sweep/conclusion.py: the best, the good places, the assumptions, a preferred value, the decision
     "judged": "{goal} is {then}.",
     "judged_over": "{goal} is {then} {judge} over {over}.",
@@ -64,11 +64,12 @@ TEXTS = {
     "beside_worst": "{run} of the {all} one step away were run, the worst of them gives {worst}.",
     "beside_none": "None of the {all} one step away was run.",
     "alone": "Nothing is one step away from it: its inputs have no steps.",
-    "assume_breaks": "If {column} is {value} it breaks the limits: {goal} is {then}.",
-    "assume_worse": "If {column} is {value}, {goal} is {then}, still within the limits.",
-    "assume_plain": "If {column} is {value}, {goal} is {then}.",
-    "assume_fine": "No other value of {column} that was run makes it worse.",
-    "assume_unrun": "It was not run at another {column}.",
+    "assume_breaks": "If {column} is {value}, {n} breaks the limits: {goal} is {then}.",
+    "assume_worse": "If {column} is {value}, {n} gives {goal} {then}, still within the limits.",
+    "assume_plain": "If {column} is {value}, {n} gives {goal} {then}.",
+    "assume_unrun_at": "{n} was not run at {column} = {value}.",
+    "assume_fine": "No other value of {column} that was run makes any of them worse.",
+    "assume_unrun": "None of them was run at another {column}.",
     "assume_other_solid": "{n} gives {then} there, and is solid.",
     "assume_other_single": "{n} gives {then} there, but nothing beside it holds.",
     "assume_other": "{n} gives {then} there, but is not known to be solid.",
@@ -86,6 +87,15 @@ TEXTS = {
     "chosen_beaten": "{set} is better now: {goal} is {then}, the chosen one gives {now}.",
     "chosen_fails": "The chosen one does not hold now.",
     "chosen_gone": "The chosen one is not among the combinations counted now.",
+    "change_beside": "✓ does not hold one step away, at {at}.",
+    "change_unrun_at": "✓ was not run at {at}.",
+    "change_unrun_beside": "{n} of the {all} one step away from ✓ were not run.",
+    "change_no_steps": "Not known what would change the decision: nothing is one step away from ✓.",
+    "change_none": "Nothing that was tried changes the decision: it holds at every other {columns}, and in all {all} one step away.",
+    "change_none_many": "Nothing that was tried changes the decision: it holds at every other value of {columns}, each alone, and in all {all} one step away.",
+    "change_none_beside": "Nothing that was tried changes the decision: it holds in all {all} one step away.",
+    "unequal": "{table} has {k} combinations, the others {others}.",
+    "unequal_list": "The tables do not have the same number of combinations: {list}.",
     "pic_stays": "{n} stays good when {input} is one step off",
     "pic_only": "{n} is good only at {input} = {value}",
     "pic_alone": "{n} is good at {input} = {value} and not one step beside it",
@@ -139,8 +149,8 @@ def _among(v: Sequence[Any], both: str) -> str:
 def worded(code: str, args: Dict[str, Any], texts: Dict[str, str], key: str = "") -> str:
     """The sentence in a language's words (`key`: what their names begin with)."""
     words = {k: texts[key + "score"] if k == "goal" and v == "#score" else texts[key + "judge_" + v] if k == "judge" else
-             "★" if k == "n" and v == "*" else _among(v, texts[key + "and"]) if k == "among" else ", ".join(map(str, v)) if isinstance(v, list) else exact(v) if k in INPUT else show(v)
-             for k, v in args.items()}
+             {"*": "★", "chosen": "✓"}[v] if k == "n" and v in ("*", "chosen") else _among(v, texts[key + "and"]) if k == "among" else ", ".join(map(str, v)) if isinstance(v, list) else exact(v) if k in INPUT else show(v)
+             for k, v in args.items() if k != "counts"}
     text = texts[key + code].format(**words)
     return text[:1].upper() + text[1:] if args.get("goal") == "#score" else text
 

@@ -31,6 +31,9 @@ export const setText = (v: Record<string, unknown>): string => ltr(Object.entrie
 /** the number a best is known by: the weighted score where there is one */
 export const bestNumber = (b: ChipBest | null | undefined): string => (!b ? "–" : ltr(valueText(b.score ?? b.goal)));
 
+/** ... of a joined table some of whose combinations the rounds ran again: the best of the rest. "" - nothing to say. */
+export const bestOfNew = (t: TFn, c: Chip): string => (c.new !== undefined && c.new < c.runs ? t("tpBestNew", { n: c.new }) : "");
+
 /** Why a chip is not in the calculation ("" - it is). */
 export function chipState(t: TFn, c: Chip): string {
   if (c.why === "compare" || c.as === "compare") return t("tpToCompare");

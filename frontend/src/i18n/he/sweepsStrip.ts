@@ -7,6 +7,7 @@ export const he: typeof en = {
   tpRuns: "{n} ריצות",
   tpRows: "{n} שורות",
   tpBest: "הטוב {v}",
+  tpBestNew: "הטוב מ-{n} השורות החדשות שלה",
   tpHold: "{n} עומדים",
   tpCounted: "נספר",
   tpNotCounted: "לא נספר",

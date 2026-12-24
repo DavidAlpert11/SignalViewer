@@ -75,7 +75,8 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
   if (d?.said && d.said.code !== "chosen_stands") change.unshift(said(t, d.said));
   const recorded = recordingsOf(o.file).some((r) => set && same(r.values, set) && r.files?.length);
   const next = !d ? [t("bpNextChoose")] : [recorded ? t("bpNextRecorded") : o.file?.launcher?.submit?.length ? t("bpNextRecord") : ""].filter(Boolean);
-  if (c?.next && c.next.runs > 0) next.push(t("bpNextCloser", { n: n(c.next.runs) }));
+  const near = c && d && at?.is !== 1 ? d.next : c?.next;
+  if (near && !near.error && near.runs > 0) next.push(t("bpNextCloser", { n: n(near.runs), mark: d && at?.is !== 1 ? "✓" : "★" }));
   const breaks = d?.changes?.state ? d.changes.state !== "none" && d.changes.state !== "unknown" : change.length > 0;
   const p = c && !part ? pictureOf(t, study, c, { k: "main" }, true) : null, input = p?.input ?? "";
   const cols = setColumns(study), src = togetherOf(study)?.source;
@@ -90,14 +91,15 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
     lead: d ? d.why : part ? missedText(t, study) : best ? t("bpNotYetWhy", { set: of(best.values as SetValues) }) : t(a.conditions.length ? "bpNotYetNone" : "sfNoGoalYet"),
     number: value !== null && value !== undefined && goal && !part ? { text: val(value), what: c ? judgedOn(t, c, label) : `\u2068${label}\u2069`, allowed: limits ? t("bpAllowed", { list: a.conditions.map((x, i) => limitSaid(t, study.question.conditions[i], x.label, study.question.conditions[i]?.column === goal)).join(", ") }) : "", ok: holds } : null,
     sections: [
-      { title: t("bpTrust"), text: [back, tried.charAt(0).toUpperCase() + tried.slice(1), d ? said(t, at?.said) : said(t, c?.places[0]?.said), ...(d && at?.is !== 1 ? [] : c?.said ?? []).map((x) => said(t, x)), ...(c?.facts ?? []).filter((x) => x.code.startsWith("unequal")).map((x) => said(t, x))].filter(Boolean) },
+      { title: t("bpTrust"), text: [back, tried.charAt(0).toUpperCase() + tried.slice(1), d ? said(t, at?.said) : said(t, c?.places[0]?.said), ...(d && at?.is !== 1 ? [] : c?.said ?? []).map((x) => said(t, x))].filter(Boolean) },
+      { title: t("bpMind"), text: (c?.facts ?? []).filter((x) => x.code.startsWith("unequal")).map((x) => said(t, x)) },
       { title: t("bpChange"), warn: breaks, text: change.length ? change : c?.assumptions.length ? [t("bpNothingChanges")] : [] },
       { title: t("bpNext"), text: next },
     ].filter((x) => x.text.length > 0),
     small: c ? (part ? tablesTable(t, c) : whoTable(t, c, label)) : null,
     svg: p ? (s) => drawPicture(p.picture, { ...s, ink: (x) => INK[x] ?? x, words: { limit: t("rvLimitLine"), lost: t("rvLost") } }) : null,
     caption: p?.picture.kind === "xy" ? (input && study.question.objectives.length < 2 ? t("bpCaption", { c: input }) : t(a.conditions.length ? "bpCaptionPlain" : "rvEach")) : "",
-    each: part ? { head: [part.holds.join(" + "), t("tpDtHold"), ...(part.goal ? [part.goal, ""] : [])], rows: part.each.map((x) => [scenarioText(x.at), `${x.holding} / ${x.sets}`, ...(part.goal ? [x.best ? `★ ${valueText(x.best.goal)}` : "–", x.best ? withTable(x.best.params, study) : ""] : [])]) } : null,
+    each: part ? { head: [part.holds.join(" + "), ...(limits ? [t("tpDtHold")] : []), ...(part.goal ? [part.goal, ""] : [])], rows: part.each.map((x) => [scenarioText(x.at), ...(limits ? [`${x.holding} / ${x.sets}`] : []), ...(part.goal ? [x.best ? `★ ${valueText(x.best.goal)}` : "–", x.best ? withTable(x.best.params, study) : ""] : [])]) } : null,
     how: !o.how ? null : {
       text: [sentenceText(t, on, f.strip.many), ...values, ...(hold.length ? [t("tpBossIn", { names: `\u2068${hold.join(", ")}\u2069` })] : []), ...(limits ? [t("tpBossLimits", { list: limits })] : []), ...(cmd >= 0 && f.best?.rows[0]?.[cmd] ? [`\u2066${f.best.rows[0][cmd]}\u2069`] : [])],
       first: f.best?.rows.length ? { title: t("tpBossTen", { n: f.best.rows.length }), head: shown.map((x) => (x.group === "input" || x.group === "output" ? x.name : own[x.name] ?? x.name)),
@@ -116,7 +118,7 @@ h1{font-size:24px;line-height:1.25;font-weight:600;color:#0f1822;margin:10px 0 0
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:20px}.three section{border-top:2px solid #c3ccd6;padding-top:10px}.three .warn{border-color:#855d00}.three p{margin:4px 0}
 figure{margin:22px 0 0;direction:ltr}figure svg{display:block;width:100%;height:auto}figcaption{color:#5a6979;margin-top:4px}
 details{margin-top:14px}summary{cursor:pointer;color:#0f1822}details p{margin:6px 0}
-.small{margin-top:18px}.small table{width:auto;margin:4px 0 0}.small td,.small th{padding-inline-end:36px}.small tbody th{color:#0f1822;font-weight:400}.small small{color:#5a6979;margin-inline-start:6px}.small .bad{color:#a3271f;font-weight:600}
+.small{margin-top:18px}.small table{width:auto;margin:4px 0 0}.small td,.small th{padding-inline-end:36px}.small tbody th{color:#0f1822;font-weight:400}.small small{color:#5a6979;margin-inline-start:6px;white-space:nowrap}.small .bad{color:#a3271f;font-weight:600}
 table{border-collapse:collapse;margin:10px 0;width:100%}th,td{text-align:start;padding:5px 10px 5px 0;border-bottom:1px solid #dde3ea}th{color:#5a6979;font-weight:500}td{font-variant-numeric:tabular-nums}
 @media(max-width:700px){main{padding:20px}.three{grid-template-columns:1fr}}@page{size:A4;margin:12mm 14mm}@media print{html{background:#fff}body{font-size:12px}main{border:0;padding:0;width:auto;min-height:0}h1{font-size:21px}.num{margin:12px 0}.num b{font-size:40px}.three{margin-top:12px;gap:20px}figure{margin-top:14px;break-inside:avoid}figure svg{max-height:80mm}.small{margin-top:12px}tr{break-inside:avoid}}`;
 

@@ -59,6 +59,8 @@ export interface PickerRequest {
   folderToo?: boolean;
   /** open: several files can be picked (Ctrl / Shift, as when opening data) - pickPaths resolves them */
   many?: boolean;
+  /** folder: the file the folder is chosen for (a program, `bin/Program`): the dialog says whether it is there */
+  lookFor?: string;
   /** the folder to start in (e.g. the one already typed beside Browse…) - before the last one used */
   startIn?: string;
   resolve: (path: string | null) => void;

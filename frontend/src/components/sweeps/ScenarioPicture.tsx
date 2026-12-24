@@ -28,8 +28,9 @@ export function ScenarioPicture({ study, onPick, table }: { study: Study; onPick
   const p = useMemo(() => (runs ? runsPicture(t, study, runs) : null), [t, study, runs]);
   return (
     <section className="fr-card fr-fig" data-testid="sw-picture">
+      {table && <SmallTable table={table} onPick={onPick} />}
       {p ? <><h2>{p.title}</h2><p className="fr-small op-key">{p.key.map((v, i) => <span key={v}><i style={{ background: category(i) }} aria-hidden="true" /> <bdi dir="ltr">{p.of} {v}</bdi></span>)}</p>
-        <OnePicture picture={p.picture} label={p.title} onPick={(i) => { if (i >= 0) onPick(i); }} />{table && <SmallTable table={table} onPick={onPick} />}</> : <p className="empty-note">{err || t(runs ? "swNoAxes" : "rvReading")}</p>}
+        <OnePicture picture={p.picture} label={p.title} onPick={(i) => { if (i >= 0) onPick(i); }} /></> : <p className="empty-note">{err || t(runs ? "swNoAxes" : "rvReading")}</p>}
     </section>
   );
 }

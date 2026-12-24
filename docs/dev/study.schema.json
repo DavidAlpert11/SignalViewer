@@ -307,6 +307,14 @@
      "properties": {"round": {"type": "integer"}, "on": {"type": "boolean"}},
      "description": "Rule V: whether the round after `round` also completes combinations that were never sent a scenario value added since (missing: it does; the best so far first, ten at a time). false: never by itself."
     },
+    "around": {
+     "type": "object",
+     "properties": {
+      "of": {"description": "What the next round goes around: \"best\", or a combination {input: value}. One round's: gone when it is sent. Missing: near the best as always."},
+      "not": {"type": "array", "items": {"type": "string"}, "description": "The inputs the user unticked: not moved, this time and the next."}
+     },
+     "description": "W4, *Look closer around ★* (svcore/around.py), with `strategy` near. Optional."
+    },
     "not_typed": {
      "type": "object",
      "properties": {
@@ -1242,6 +1250,13 @@
     }
    },
    "description": "T1: combinations run again with a recording (svcore/recorded.py) - no rounds, in no table. Optional."
+  },
+  "set_aside": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object"
+   },
+   "description": "W5: what a column carries that its kind of now has no place for (its values as typed, its file, link, tolerance, the value assumed or preferred, its place among the design choices): it comes back with a kind that has one. The engine never reads it. Optional."
   },
   "unanswered": {
    "type": "array",

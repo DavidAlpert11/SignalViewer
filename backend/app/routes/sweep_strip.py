@@ -105,14 +105,6 @@ def sweep_shown(req: ShownReq):
     return {"runs": drawn_runs(p2, holds, req, names, on), "show": req.show, "rows": int(len(p2.df)), "counted": int(on.sum())}
 
 
-@router.post("/api/sweep/sure")
-def sweep_sure(req: StripReq):
-    """C2: the sets beside the best with what they give, and its margin to each limit."""
-    from svcore.sweep.sure import sure
-    p, a = _answer(req.id, req.question)
-    return _jsonable(sure(p, a, req.question))
-
-
 class BestReq(BaseModel):
     id: str
     question: Dict[str, Any]
@@ -140,6 +132,8 @@ def _best(req: BestReq) -> Dict[str, Any]:
         spec = next((x for x in s.tables if x.id == tid), None)
         found = (s, spec) if spec is not None else None
     got = best_sets.table(p, a, req.question, req.which, req.n, req.per_run, found)
+    if "computed_on" not in a:                                     # ready tables: the strip's own sentence (it said "-")
+        a = {**a, **strips.said_of_tables(p, req.question, [c["label"] for c in a["conditions"]], os.path.basename(t.get("path") or ""))}
     got["about"] = best_sets.about(a, req.question, found[0].name or os.path.basename(found[0].path) if found else "", os.path.basename(t.get("path") or ""))
     if not got["rows"]:
         fail(400, "No set holds, so there is no best to take: loosen a limit, or look at what fails.")

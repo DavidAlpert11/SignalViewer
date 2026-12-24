@@ -841,7 +841,7 @@ brings its line forward in the plot. The same star is on *Run* and on *Data*; a 
 
 <!-- layout -->
 
-*How sure* opens beside the best: how many of its neighbours hold too, and how much is left to the closest limit. **Page for the boss** is
+Under the answer: how many of the combinations one step from it hold too - *solid*, or *on a single value*. **Page for the boss** is
 one page to print or save: the question, the answer, how sure it is, the first ten and your conclusion.
 
 ### Where is the parallel plot?

@@ -7,7 +7,7 @@ import { partOf } from "../../sweeps/coverage";
 import { setsExact } from "../../sweeps/exactSets";
 import { notifyError } from "../../sweeps/notify";
 import { setScreen, useScreen } from "../../sweeps/screen";
-import type { Study } from "../../sweeps/state";
+import { useSweeps, type Study } from "../../sweeps/state";
 import { useEscape } from "../Overlays";
 
 const TICKS = 5;                             // more ticked than this: a list to run, not a choice
@@ -72,7 +72,7 @@ function Box({ study, c, line, close }: { study: Study; c: Conclusion | null; li
   const ok = async () => {
     if (!at) return;
     setBusy(true);
-    try { await choose(study, at.values, why); close(); } catch (e) { notifyError(e); setBusy(false); }
+    try { await choose(study, at.values, why); if (at.key.startsWith("t")) useSweeps.getState().setView({ rerun: [], rerunSplit: [] }); close(); } catch (e) { notifyError(e); setBusy(false); }
   };
   return (
     <div className="popover cho-box" role="dialog" aria-label={t("rvChoose")} ref={box}>

@@ -23,9 +23,10 @@ export function showInData(study: Study, set: number): void {
 
 /** Run near it: a study run from the app - its next round chosen near the best; a table alone - Next runs' *Near the
  *  best* suggestions. Either way Next runs opens. */
-export function runNear(study: Study): void {
+export function runNear(study: Study, /** W4: around this one and nothing else - "best", or a combination */ of?: "best" | Record<string, string | number>): void {
   const file = useStudyPanel.getState().study;
-  if (file) editStudy((s) => setNext(s, { strategy: "near" }));
+  if (file) editStudy((s) => { const next = setNext(s, { strategy: "near" }), was = (next.next as { around?: { not?: string[] } } | undefined)?.around;
+    return of ? { ...next, next: { ...next.next, around: { ...(was?.not ? { not: was.not } : {}), of } } } as typeof next : next; });
   else useSweeps.getState().setView({ next: { ...(study.view.next ?? {}), kinds: ["best"] } });
   goFlow("next");
 }

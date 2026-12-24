@@ -3,7 +3,7 @@ import hashlib
 import os
 import re
 import threading
-from typing import Any, Optional
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
@@ -393,6 +393,9 @@ def _time_series(path: str) -> bool:
     name = str(d.columns[0]).strip().lower()
     if name in ("id", "run", "index", "idx", "#", "n", "no", "case", "sample", "row") or name.endswith(("_id", " id", "_no", "_index")):
         return False                    # a run's number counts up too: not a time
+    from svcore.sweep.columns import guess_from_names
+    if guess_from_names([str(c) for c in d.columns]).get(str(d.columns[0])) == "param":
+        return False                    # an input by its name (Kp), in order: a sweep's table
     first = pd.to_numeric(d.iloc[:, 0], errors="coerce").to_numpy(dtype=float)
     return len(first) > 1 and bool(np.isfinite(first).all()) and bool(np.all(np.diff(first) > 0))
 
@@ -418,7 +421,37 @@ def folder_kind(folder: str) -> dict:
         kind = "recordings"
     else:
         kind = "ask"
-    return {"kind": kind, "tables": len(tables), "recordings": len(other) + (len(tables) if kind == "recordings" else 0)}
+    out = {"kind": kind, "tables": len(tables), "recordings": len(other) + (len(tables) if kind == "recordings" else 0)}
+    if kind in ("runs", "ask") and tables:
+        files = [os.path.join(folder, n) for n in tables]
+        out.update(each="table" if _whole_tables(files) else "run", files=files if len(files) <= MOST_TABLES else [])
+    return out
+
+
+MOST_TABLES = 20       # more files than this are a file per run: nobody ticks so many tables
+
+
+def _whole_tables(files: List[str]) -> bool:
+    """Is each file a table of its own (a design's runs: its inputs vary inside it), or one run's rows - a few, or a row
+    per scenario, with the run's own inputs the same all through the file and others in the next one?"""
+    if not 1 < len(files) <= MOST_TABLES:
+        return False
+    from svcore.sweep.columns import describe
+    seen: Dict[str, List[Any]] = {}                          # a number that does not change inside a file: its value in each
+    for f in files[:_PEEK_FILES]:
+        try:
+            d = read_table(f, use_cache=False).head(_PEEK_ROWS)
+        except Exception:                                    # said when it is opened
+            continue
+        varies = any(c["role"] in ("param", "hold") and c["distinct"] > 1 for c in describe(d))
+        if len(d) < 5 or (len(d) < 20 and not varies):
+            return False
+        for c in d.columns:
+            if pd.api.types.is_numeric_dtype(d[c]) and d[c].nunique() == 1:
+                seen.setdefault(str(c), []).append(d[c].iloc[0])
+        if (len(d) < 20 or not varies) and any(len(v) > 1 and len(set(v)) == len(v) for v in seen.values()):
+            return False
+    return True
 
 
 def read_any(path: str) -> pd.DataFrame:

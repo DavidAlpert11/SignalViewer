@@ -180,7 +180,10 @@ class VariantsReq(BaseModel):
 @router.post("/api/sweep/variants")
 def sweep_variants(req: VariantsReq):
     """Several goals asked of the same sets, side by side: how many hold under each, the best goal
-    value, and how robust the holding sets are (the share of their neighbours that hold too)."""
+    value, and how the best stands (what is one step from it)."""
+    from svcore import counted
+    from svcore.sweep.conclusion import around_set
+    found = counted.study_and_table(_get(req.id).get("path") or "", req.question.get("study"))
     out: List[Dict[str, Any]] = []
     for v in req.variants:
         q = {**req.question, "goal": v.get("goal"), "conditions": v.get("conditions") or [],
@@ -197,10 +200,8 @@ def sweep_variants(req: VariantsReq):
             i = int(np.nanargmin(d["#rank"]))
             best = {"value": float(d["#goal"][i]), "params": {c: sweep.evaluate._py(d[c][i]) for c in p.params},
                     "score": float(d["#score"][i]) if "#score" in d and np.isfinite(d["#score"][i]) else None}
-        nb = d["#neighbours"][h]
         out.append({"holding": int(h.sum()), "sets": a["counts"]["sets"], "best": best,
-                    "robust": float(np.nanmean(nb)) if h.any() and np.isfinite(nb).any() else None,
-                    "tolerance": float(np.nanmax(d["#tolerance"])) if h.any() and np.isfinite(d["#tolerance"]).any() else None,
+                    "stands_said": around_set(p, a, q, i, *(found or (None, None)))["stands_said"] if best else None,
                     "conditions": a["conditions"]})
     return {"variants": out}
 

@@ -15,6 +15,7 @@ import { setScreen, useScreen } from "../../sweeps/screen";
 import ColumnPicker from "./ColumnPicker";
 import { ShowSets } from "./DataParts";
 import Ticked from "./Ticked";
+import { tableOf, togetherOf } from "../../sweeps/readyTables";
 import type { Conclusion } from "../../sweeps/conclusion";
 import { heldOf, noStar, partOf } from "../../sweeps/coverage";
 import { bestIndex } from "../../sweeps/best";
@@ -60,6 +61,7 @@ export default function SetsTable({ study, c, ranking = false, title, end }: { s
   };
   const failing = (i: number) => new Set(failedConditions(a, i).map((x) => x.condition));
 
+  const src = togetherOf(study)?.source;
   const ticked = rerunCount(study), part = !!partOf(study);
   const best = part || noStar(study) || c?.state === "luck" ? -1 : bestIndex(study), mine = c?.chosen?.now?.set ?? -1;
   // the names as they are per set, also while Data draws a line per run
@@ -96,7 +98,7 @@ export default function SetsTable({ study, c, ranking = false, title, end }: { s
             <th className="st st-2 sortable" onClick={() => sortBy("#holds")}>{t("swHoldsCol")}{arrow("#holds")}</th>
             {groups.length > 0 && <th>{t("swGroupsCol")}</th>}
             {show.map((c) => <th key={c} className={`sortable ${c.startsWith("#c") ? "num cond" : c === "#goal" ? "num goal" : cols.get(c)?.kind === "num" ? "num" : ""}`}
-              onClick={() => sortBy(c)}>{every ? colLabel(t, bySet, c) : shortLabel(t, bySet, c)}{arrow(c)}</th>)}
+              onClick={() => sortBy(c)}>{c === src ? t("tpDtTable") : every ? colLabel(t, bySet, c) : shortLabel(t, bySet, c)}{arrow(c)}</th>)}
           </tr></thead>
           <tbody>
             {rows.map((i) => (
@@ -114,7 +116,7 @@ export default function SetsTable({ study, c, ranking = false, title, end }: { s
                   const col = cols.get(c)!, val = col.values[i];
                   // the condition this set fails: its cells marked (worst, margin, passed)
                   const neg = (col.part === "margin" && val < 0) || (col.condition != null && status[i] === "fails" && failing(i).has(col.condition));
-                  const text = c === "#covered" ? `\u2066${val} / ${a.counts.combos}\u2069` : c === "#pareto" ? (val === 1 ? (cols.get("#knee")?.values[i] === 1 ? "◆ ★" : "◆") : "") : c === "#neighbours" ? (!unjudged && Number.isFinite(val) ? `${Math.round(val * 100)}%` : "–")   /* CC19: no limit - nothing holds, as #holds */ : labelOf(col, val);
+                  const text = c === "#covered" ? `\u2066${val} / ${a.counts.combos}\u2069` : c === "#pareto" ? (val === 1 ? (cols.get("#knee")?.values[i] === 1 ? "◆ ★" : "◆") : "") : c === src ? tableOf(study, i) : labelOf(col, val);
                   // SC: a set that missed scenarios - its goal is over the ones it ran, said ("3 of 6 scenarios")
                   const part = col.group === "goal" && cov && cov.values[i] < a.counts.combos && Number.isFinite(val)
                     ? t("scOfCombos", { k: cov.values[i], n: a.counts.combos }) : "";

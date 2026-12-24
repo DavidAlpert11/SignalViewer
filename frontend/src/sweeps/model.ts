@@ -440,6 +440,7 @@ export interface ConclusionAssumption { column: string; assumed: string | number
   damage: [number, number]; other: { n: number | "chosen"; goal: number; stands: Stands | null } | null; said: Concluded; other_said: Concluded | null; lines: { n: number; points: LinePoint[] }[];
   /** the chosen one's line there, and what each shown one gives there (the places in order, then the chosen one) */
   chosen_line: LinePoint[] | null; each: Concluded[] }
+export interface LookCloser { how: "around"; runs: number; error: string | null }
 /** W2: what would change the decision, by the chosen one's own runs; "none": all that is beside it and every other value of the assumptions was run, and holds */
 export interface Changes { state: "breaks" | "unknown" | "none" | "fails" | null; said: Concluded[] }
 /** who (the chosen one, the best, the second) x the values of the assumption that hurts most */
@@ -464,12 +465,13 @@ export interface Conclusion {
     chosen: Record<string, LinePoint[]> | null; chosen_input: string | null; chosen_title: Concluded | null; limits: { column: string; op: string; value: number }[] } | null;
   closest: { set: number; values: Values; breaks: { label: string; column: string; value: number; by: number }[]; said: Concluded } | null;
   chosen: (Chosen & { now: (Omit<ConclusionPlace, "n" | "star" | "chosen"> & { is: number | null; judged: Concluded }) | null;
-    assumptions: { column: string; assumed: string | number | null; values: ({ value: string | number } & AtValue)[] }[]; changes: Changes;
+    assumptions: { column: string; assumed: string | number | null; values: ({ value: string | number } & AtValue)[] }[]; changes: Changes; next?: LookCloser | null;
     beaten_by: { values: Values; goal: number; set: number } | null; said: Concluded }) | null;
   said: Concluded[]; facts: Concluded[]; split: Concluded | null; silent: string;
   /** no single input separates them: a value at which none, or every one, holds - with its count */
   one_value: Concluded[];
-  next: { how: "near"; runs: number } | null;
+  /** W4: what *Look closer around the best* would send; error: why it would send nothing (svcore/around.py) */
+  next: LookCloser | null;
 }
 export interface LeftOut { column: string; values: number; at: (string | number)[] }
 interface MissedBest { params: Record<string, string | number | null>; goal: number | null; at?: Record<string, string | number | null> }

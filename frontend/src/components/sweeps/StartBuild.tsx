@@ -9,7 +9,7 @@ import { studyApi } from "../../sweeps/studyApi";
 import { startFromStudy } from "../../sweeps/studyStore";
 import { useLate } from "../../sweeps/useHelp";
 import { notifyError } from "../../sweeps/notify";
-import { openOf, wireAnswers, type Answer } from "../../sweeps/startLine";
+import { OPEN_WORDS, openOf, wireAnswers, type Answer } from "../../sweeps/startLine";
 import { InputAnswer, OpenLine } from "./StartInputs";
 import { Example } from "./Example";
 
@@ -37,7 +37,7 @@ export default function StartBuild({ onDone, onBack }: { onDone: () => void; onB
   if (made && made !== now) setNow(made);            // the last line written stays until the next one is here
   const open = [...(program.trim() ? [] : [t("ssOpenProgram")]), ...(named.length ? [] : [t("ssOpenNames")]),
     ...named.map((x) => [x, openOf(x.name, x.answer, false)] as const).filter(([, o]) => o)
-      .map(([x, o]) => t(o === "kind" ? "ssOpenKind" : "ssOpenValues", { name: `\u2068${x.name.trim()}\u2069` }))];
+      .map(([x, o]) => t(OPEN_WORDS[o || "kind"], { name: `\u2068${x.name.trim()}\u2069` }))];
   const set = (id: number, p: Partial<{ name: string; answer: Answer }>) => setRows((xs) => {
     const out = xs.map((x) => (x.id === id ? { ...x, ...p } : x));
     return out[out.length - 1].name.trim() ? [...out, { id: next.current++, name: "" }] : out;     // always an empty line to go on in
@@ -70,7 +70,7 @@ export default function StartBuild({ onDone, onBack }: { onDone: () => void; onB
                 <input className="su-in ss-name" dir="ltr" value={x.name} aria-label={t("ssNameOf")} onChange={(e) => set(x.id, { name: e.target.value })}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); list.current?.querySelectorAll<HTMLInputElement>(".ss-name")[i + 1]?.focus(); } }} />
                 <Example say="column" text={["azimuth", "distance", "wind"][i] ?? "gain"} />
-                {x.name.trim() && <InputAnswer name={x.name.trim()} answer={x.answer} onAnswer={(a) => set(x.id, { answer: a })} now={openOf(x.name, x.answer, false) === "kind"} />}
+                {x.name.trim() && <InputAnswer name={x.name.trim()} answer={x.answer} onAnswer={(a) => set(x.id, { answer: a })} now={openOf(x.name, x.answer, false) === "kind"} first />}
                 {x.name.trim() && <button type="button" className="iconbtn sm" aria-label={t("ssBuildRemove", { name: x.name })} title={t("ssBuildRemove", { name: x.name })}
                   onClick={() => setRows((xs) => xs.filter((y) => y.id !== x.id))}><Icon.X width={12} height={12} /></button>}
               </div>

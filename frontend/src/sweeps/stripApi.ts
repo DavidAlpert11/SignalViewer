@@ -17,6 +17,8 @@ export interface Chip {
   own_best?: ChipBest | null; why_not?: { code: string; args: { round: number; goal: number | null; own: number | null } } | null;
   /** why it is not counted (a table), or left_out (a round) */
   why?: "unticked" | "match_columns" | "file_changed" | "file_gone" | "file" | "compare" | "not_read" | "left_out";
+  /** a joined table: how many of its rows count (the rounds ran the others again) */
+  new?: number;
   missing?: string[]; only?: string[]; part?: boolean; no_result?: number;
   back?: number; failed?: number; not_run?: number; unmatched?: number; waiting?: number;
   when?: string; how?: string; changed?: { added?: string[]; removed?: string[]; goal?: { was: string; now: string } } | null;

@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { bestIndex, runNear, showInData } from "../../sweeps/best";
-import { besideRun, canRun, choose, judgeSaid, said, setSaid, useConclusion, val, type Conclusion, type SetValues, type WhatIf } from "../../sweeps/conclusion";
+import { besideRun, canRun, choose, chosenApart, judgeSaid, said, setSaid, useConclusion, val, type Conclusion, type SetValues, type WhatIf } from "../../sweeps/conclusion";
 import { heldOf, leftOutText, missedText, partOf } from "../../sweeps/coverage";
 import { goFlow } from "../../sweeps/goFlow";
 import { askClean } from "../../sweeps/askClean";
@@ -94,7 +94,9 @@ export default function ResultsCenter({ study }: { study: Study }) {
     if (!useStudyPanel.getState().error) goFlow("next");
   });
   const pick = (primary: boolean) => <ChooseOne study={study} c={c} primary={primary && black} line={view.k === "prefer" ? view.p.values as SetValues | null : null} />;
-  const closer = runs && c?.next && c.next.runs > 0 && <button className="btn outline" data-act="closer" title={t("rvCloserTip")} onClick={() => runNear(study)}>{t("rvCloserN", { n: fmtInt(c.next.runs, lang) })}</button>;
+  // W4: around the one the headline is about; nothing would be sent - no button
+  const apart = chosenApart(c), near = apart ? chosen?.next : c?.next;
+  const closer = runs && near && !near.error && near.runs > 0 && <button className="btn outline" data-act="closer" title={t("rvCloserTip")} onClick={() => runNear(study, apart ? apart.values as SetValues : "best")}>{t("rvCloserN", { n: fmtInt(near.runs, lang), mark: apart ? "✓" : "★" })}</button>;
   const limit = (on: boolean) => <button className={cls(on)} data-act="limit" onClick={() => goFlow("columns")}>{t("rvChangeLimit")}</button>;
   const state = head.state;
   const acts = <>
@@ -177,7 +179,7 @@ function headOf(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip
   const set = (v: Record<string, unknown>, at?: number) => <><bdi>{setSaid(v)}</bdi>{at !== undefined && tableOf(s, at) && <span className="fr-from"> <bdi>{tableOf(s, at)}</bdi></span>}</>;
   if (partOf(s)) {
     const m = partOf(s)!, h = m.holds.join(" + ");
-    return { state: "by_scenario", mark: null, title: t(m.each.reduce((k, x) => k + x.sets, 0) === m.sets ? "rvByScenario" : "rvByScenarioSome", { h }), lead: t("rvByScenarioLead", { h }), notes: [<span key="t" className="sw-missed-line">{missedText(t, s, true)}</span>] };
+    return { state: "by_scenario", mark: null, title: t(m.each.reduce((k, x) => k + x.sets, 0) === m.sets ? "rvByScenario" : "rvByScenarioSome", { h }), lead: t("rvByScenarioLead", { h }), notes: [<span key="t" className="sw-missed-line">{missedText(t, s, true)}</span>, ...(c?.facts ?? []).filter((x) => x.code.startsWith("unequal")).map((x) => said(t, x))] };
   }
   if (!q.goal) return { state: "no_goal", mark: null, title: q.conditions.length ? t("rvNoGoalHold", { n: n(a.counts.holding), of: n(a.counts.sets) }) : t("sfNoGoalYet"), lead: q.conditions.length ? t("rvNoGoalLead") : undefined, notes: [] };
   if (!c) {

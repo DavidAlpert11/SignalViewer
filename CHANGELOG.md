@@ -39,8 +39,13 @@
 
 - **Sweeps: chosen combinations can be run again with a recording** along the simulation, apart from the rounds (`study-record`). Say once what makes your program record (a variable such as `../model/config.xml:record=1`, or a word such as `-record`) and where it writes it. The app says whether the result came out as before, and keeps where each recording is.
 
+- **Sweeps, opening:** a folder of tables opens as its tables, each with its own tick, and a folder with a file per run stays one table (the other way is one press away). Reloading comes back to the study and the step; opening the app offers *Go on with* the last study. The first screen has the fourth kind of input, an assumption, with the value it is planned by. Choosing the program's folder says whether the program is there, and file dialogs open beside the study.
+
 ### Fixed
 
+- **Sweeps: a column keeps its file, values and limits when what it is changes.** Changing an input from *must hold in all* to an assumption dropped the file its value is written in, and the command sent the bare name.
+- **Sweeps: after choosing, Results speak of the chosen combination by its own numbers**, what would change the decision included; "holds" means the same on every screen: where it was measured. One small table shows who holds at which value of an assumption, or how each ready table does at each scenario; tables with different numbers of combinations are said.
+- **Sweeps: *Look closer around ★* runs only around the best** (when every typed value beside it had run, it went on to others in silence): each input half way to what was run beside it, also at values you did not type; untick an input that cannot take them. *Near the best* says which combinations it goes around, and goes on around a value you agreed to in *Look closer*.
 - A Python script run by the app keeps the reason given to `sys.exit("…")`, and `sys.exit()` counts as success.
 - **Sweeps:** a round cut off before its first run started goes on; it is no longer passed over. A study made from a saved set-up finds its program wherever the new study is saved.
 - **Sweeps: a scenario value added after some rounds is said.** The star stayed on the scenarios that had run, with no word; now the next rounds complete the best combinations first, and no best is named while another may still be better. A failed run is no longer called a missing scenario; failed runs are told by their reason, also when all of them are at one value, and a loop left alone tries them once more.

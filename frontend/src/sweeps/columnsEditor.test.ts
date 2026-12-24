@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { inCommand } from "./midStudy";
 import { emptyQuestion, newGoal, type GoalVariant, type Question } from "./model";
-import { addInput, answerKind, askedKinds, dropColumn, isOwnValues, newSetupStudy, planColumns, readiness, renameColumn, setAssumedValue, setEnvelope, setPlanRole, setPrefer } from "./setup";
+import { addInput, answerKind, askedKinds, dropColumn, isOwnValues, newSetupStudy, planColumns, readiness, renameColumn, setAssumedValue, setEnvelope, setPlanLimit, setPlanRole, setPrefer, setSource, setLink, planGoal } from "./setup";
+import type { Study } from "./studyTypes";
 import type { TFn } from "../i18n";
 import { en as words } from "../i18n/sweepsColumns";
 import { byColumn, goalSaid, goalWords, goodWords } from "./goodWords";
@@ -73,5 +74,46 @@ describe("T2: the lean Columns screen", () => {
   it("a pasted line may name the file", () => {
     const { study } = pasteColumns(newSetupStudy("x"), "gain\t0.6, 1\tparameter\t../model/config.xml");
     expect([planColumns(study)[0].text, study.launcher?.sources]).toEqual(["0.6, 1", { gain: "../model/config.xml" }]);
+  });
+});
+
+
+describe("W5: what a column carries survives every change of its kind", () => {
+  const KINDS = ["param", "option", "hold", "assume", "output", "ignore", "mc_seed"] as const;
+  const made = (kind: (typeof KINDS)[number], values: string) => {
+    let s = setPlanLimit(setSource(setEnvelope(setPlanRole(setEnvelope(setPlanRole(newSetupStudy("x"), "other", "param"), "other", "1, 2"), "c", kind), "c", values), "c", "../model/config.xml"), "c", "<=", 9);
+    if (kind === "param" || kind === "option") s = setPrefer(setLink(s, ["c", "other"], "A"), "c", 2);
+    if (kind === "assume") s = setAssumedValue(s, "c", 3);
+    return s;
+  };
+  const face = (s: Study) => ({ row: planColumns(s).find((x) => x.name === "c"), file: s.launcher?.sources?.c, link: s.search?.params?.c?.link, prefer: s.prefer, assumed: s.assumed, limits: planGoal(s).limits, order: s.column_order, tree: s.options, aside: s.set_aside });
+  for (const from of ["param", "option", "hold", "assume"] as const) for (const to of KINDS) for (const by of [null, "output", "hold"] as const) {
+    if (from === to) continue;
+    it(`${from} -> ${to}${by ? ` -> ${by}` : ""} -> ${from}`, () => {
+      const s = made(from, from === "param" ? "1:1:4" : "1, 2, 3, 4"), was = face(s);
+      let x = setPlanRole(structuredClone(s), "c", to);
+      const now = planColumns(x).find((c) => c.name === "c");
+      if (now && ["param", "option", "hold", "assume"].includes(to)) expect([x.launcher?.sources?.c, now.count, planGoal(x).limits]).toEqual(["../model/config.xml", 4, was.limits]);
+      if (by) x = setPlanRole(x, "c", by);
+      expect(face(setPlanRole(x, "c", from))).toEqual(was);
+    });
+  }
+  it("its place among the design choices comes back while they are as it left them", () => {
+    let s = made("option", "1, 2");
+    s = setPlanRole(setEnvelope(setPlanRole(s, "k", "param"), "k", "5, 6"), "k", "param");
+    s.options = { column: "c", values: { "1": { params: ["k"] }, "2": { params: [] } } };
+    const back = setPlanRole(setPlanRole(structuredClone(s), "c", "hold"), "c", "option");
+    expect(back.options).toEqual(s.options);
+    const under = setPlanRole(setPlanRole(structuredClone(s), "k", "output"), "k", "param");
+    expect([under.options, planColumns(under).find((x) => x.name === "k")?.text]).toEqual([s.options, "5, 6"]);
+  });
+  it("a log range comes back a log range; one column's kind leaves the others' alone; gone with its column", () => {
+    const log = setEnvelope(setPlanRole(newSetupStudy("x"), "c", "param"), "c", "log 1:100");
+    const held = setPlanRole(structuredClone(log), "c", "hold");
+    expect(planColumns(held)[0].text).toBe("range 1:100");
+    expect(planColumns(setPlanRole(held, "c", "param"))[0].text).toBe("log 1:100");
+    const out = renameColumn(setPlanRole(made("param", "1:1:4"), "c", "output"), "c", "d");
+    expect(Object.keys(out.set_aside ?? {})).toEqual(["d"]);
+    expect("set_aside" in dropColumn(out, "d")).toBe(false);
   });
 });
