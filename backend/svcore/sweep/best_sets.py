@@ -16,14 +16,21 @@ WHICH = ("best", "top", "holding")
 COMMANDS = 2000                              # the runs whose command is written out
 
 
-def chosen(a: Dict, which: str = "best", n: int = 10) -> List[int]:
-    """The sets, best first (with no goal: those that hold, as they come)."""
+def chosen(a: Dict, which: str = "best", n: int = 10, p: Optional[Prepared] = None, each: bool = False) -> List[int]:
+    """The sets, best first (with no goal: those that hold, as they come). each (C4): the best n of every scenario it was
+    measured in, scenario by scenario."""
     d = a["data"]
     rank, holds = d["#rank"], d["#holds"] == 1
     idx = [int(i) for i in np.argsort(rank, kind="stable") if np.isfinite(rank[i])]
     if which == "holding":
         have = set(idx)
         idx += [int(i) for i in np.flatnonzero(holds) if int(i) not in have]
+    if each and p is not None and p.holds and which == "top":
+        place = {i: k for k, i in enumerate(idx)}
+        out: List[int] = []
+        for _, sets in sorted(pd.Series(p.set_id).groupby([p.df[h] for h in p.holds]).unique().items(), key=lambda x: str(x[0]) if isinstance(x[0], str) else x[0]):
+            out += [i for i in sorted((int(i) for i in sets if int(i) in place), key=place.__getitem__)[:max(1, int(n))] if i not in out]
+        return out
     return idx[:1] if which == "best" else idx[:max(1, int(n))] if which == "top" else idx
 
 
@@ -54,11 +61,12 @@ def _deciding(p: Prepared, q: Dict, rows: np.ndarray) -> int:
 
 
 def table(p: Prepared, a: Dict, q: Dict, which: str = "best", n: int = 10, per_run: bool = False,
-          study: Optional[Tuple[studies.Study, studies.TableSpec]] = None) -> Dict[str, Any]:
+          study: Optional[Tuple[studies.Study, studies.TableSpec]] = None, each: bool = False, one: Optional[int] = None) -> Dict[str, Any]:
     """{columns: [{name, group}], rows, sets, runs, commands: written | none | capped, problem}. A set is one row, its
     command that of the run it is judged by; per_run: a row per run of it (each scenario, each seed) with its own."""
     from svcore.sweep.strip import _source, of_row
-    sets = chosen(a, which, n)
+    sets = [one] if one is not None else chosen(a, which, n, p, each)
+    at_ = [h for h in p.holds if f"#at:{h}" in a["data"] and not per_run]          # C4: where each was measured, beside its inputs
     judged = _judged(p, a, q)
     score = a["data"].get("#score")
     src = _source(p.df, p.counting)
@@ -67,7 +75,7 @@ def table(p: Prepared, a: Dict, q: Dict, which: str = "best", n: int = 10, per_r
     ends = np.searchsorted(p.set_id[order], np.arange(p.n_sets + 1))
     scen = max(1, p.n_combos)
     own = [c for c in p.params if c != src]
-    head = [("rank", "result")] + [(c, "input") for c in own] + ([(c, "scenario") for c in p.holds] if per_run else []) + [(c, "output") for c in judged] \
+    head = [("rank", "result")] + [(c, "input") for c in own] + ([(c, "scenario") for c in (p.holds if per_run else at_)]) + [(c, "output") for c in judged] \
         + ([("score", "result")] if score is not None else [])
     if p.counting is not None:
         head += [("round" if per_run else "rounds", "result")] + ([("_source", "source")] if src else [])
@@ -89,7 +97,7 @@ def table(p: Prepared, a: Dict, q: Dict, which: str = "best", n: int = 10, per_r
             if per_run:
                 v += [_py(p.df[c].iloc[r]) for c in p.holds] + [_py(p.df[c].iloc[r]) if c in p.df.columns else _py(judged[c][s]) for c in judged]
             else:
-                v += [_py(judged[c][s]) for c in judged]
+                v += [_py(a["data"][f"#at:{h}"][s]) for h in at_] + [_py(judged[c][s]) for c in judged]
             if score is not None:
                 v.append(_py(score[s]))
             if p.counting is not None:

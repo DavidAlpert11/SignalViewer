@@ -129,7 +129,8 @@ def test_a_run_with_no_result_is_one_whose_asked_output_is_empty(tables):
 def test_every_set_in_every_scenario_is_the_ordinary_answer():
     df = pd.DataFrame([(a, w, a + w) for a in (1, 2, 3) for w in (0, 5)], columns=["gain", "wind", "miss"])
     q = {"roles": {"gain": "param", "wind": "hold", "miss": "output"}, "goal": {"column": "miss", "direction": "min"}, "conditions": []}
-    assert missed(sweep.prepare(df, q), q) is None
+    p = sweep.prepare(df, q)
+    assert missed(p, q, sweep.answer(p, q)["data"]["#holds"] == 1) is None
 
 
 def _report(tmp_path, table, lang="en"):

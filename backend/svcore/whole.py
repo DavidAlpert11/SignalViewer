@@ -18,6 +18,17 @@ from svcore import launcher as L
 from svcore import study as studies
 
 KEY = "complete"
+
+
+def judged_on(ran: Any, asked: Any, ready: bool, sampled: bool = False) -> Any:
+    """THE rule of what a combination may be judged on - every screen, file and command asks here (people test, round 3).
+    ran: in how many scenarios it has a result; asked: how many there are.
+
+    * a ready table (C4): where it was measured - each may have been measured at another wind, and "in every scenario" has no
+      answer there;
+    * a study with rounds: in every scenario it should have had - one that lacks a scenario is missing, it does not hold -
+      unless the study itself chose or sampled the scenarios (`sampled`)."""
+    return (ran > 0) if ready or sampled else (ran == asked) & (ran > 0)
 FIRST = 10                                   # combinations completed in one round, the best so far first
 
 

@@ -83,7 +83,10 @@ def left_out(df: pd.DataFrame, roles: Dict[str, str], guess: Dict[str, str], p, 
     rank = np.asarray(data.get("#rank", []), dtype=float)
     rows = np.asarray([], int)
     if np.isfinite(rank).any():
-        rows = np.asarray(p.row_id)[np.asarray(p.set_id) == int(np.nanargmin(rank))]
+        i = int(np.nanargmin(rank))
+        if np.asarray(data.get("#complete", np.ones(len(rank))))[i] != 1:        # (measured in some scenarios only: no best over all)
+            i = -1
+        rows = np.asarray(p.row_id)[np.asarray(p.set_id) == i]
     out = []
     for c in names:
         at = [v.item() if hasattr(v, "item") else v for v in pd.unique(df[c].iloc[rows].dropna())]

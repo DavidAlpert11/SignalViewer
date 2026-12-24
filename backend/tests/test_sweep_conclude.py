@@ -122,7 +122,7 @@ def test_a_study_says_the_same_on_the_page_the_command_line_and_its_ranking(tmp_
     path, kept = _study(tmp_path, *check.edge())
     r = conclusion_of_study(studies.load(path))
     assert [x["code"] for x in r["said"]] == ["edge_high"]
-    assert r["facts"][0] == {"code": "tried", "args": {"n": 63, "of": 80}, "text": "63 of 80 possible combinations were tried."}
+    assert r["facts"][0] == {"code": "tried", "args": {"n": 63, "of": 80}, "text": "63 of 80 combinations tried."}
     b = r["places"][0]
     assert (b["beside"]["run"], b["beside"]["all"], b["unrun"]) == (3, 4, [{"gain": 100, "delay": 4}])      # gain 100 is to be run, and was not
     c = TestClient(app)

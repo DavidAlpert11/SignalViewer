@@ -340,7 +340,8 @@ def verdict(a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], S_: Dict[st
     if not conds:
         return [S_["sv_nolimits_f" if flat(a) else "sv_nolimits"].format(h=h, n=n, c=combos)]
     if h:
-        out = [S_[("sv_hold1" if h == 1 else "sv_hold") + ("_f" if flat(a) else "")].format(h=h, n=n, c=combos)]
+        k = int(((np.asarray(d["#holds"]) == 1) & (np.asarray(d["#complete"]) == 1)).sum())
+        out = [S_["sv_hold_w"].format(h=h, n=n, c=combos, k=k)] if c.get("where") else [S_[("sv_hold1" if h == 1 else "sv_hold") + ("_f" if flat(a) else "")].format(h=h, n=n, c=combos)]
         rank = np.asarray(d["#rank"], dtype=float)
         if "#goal" not in d or not np.isfinite(rank).any():
             return out + [S_["sv_nogoal"]]

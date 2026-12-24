@@ -159,14 +159,11 @@ def sweep_export_sets(req: ExportSetsReq):
         if c == "#holds":
             return int(v == 1)
         return "" if isinstance(v, float) and not np.isfinite(v) else v
-    try:
-        with open(path, "w", newline="", encoding="utf-8-sig") as f:
-            w = csv.writer(f)
-            w.writerow([req.labels.get(c, c) for c in cols])
-            for i in req.sets:
-                w.writerow([cell(c, i) for c in cols])
-    except OSError as e:
-        fail(400, f"Could not write {path}: {e}")
+    from app.routes.sweep_strip import about_of, write_table
+    # C4: a set measured in some scenarios only is no use without them, whichever columns are on screen
+    first = [c for c in a["data"] if c.startswith("#at:") and c not in cols]
+    names = [*(c[4:] for c in first), *(req.labels.get(c, c[4:] if c.startswith("#at:") else c) for c in cols)]
+    write_table(path, names, [[cell(c, i) for c in [*first, *cols]] for i in req.sets], about_of(p, a, req.question, os.path.basename(_get(req.id).get("path") or "")))
     return {"path": path, "rows": len(req.sets)}
 
 
