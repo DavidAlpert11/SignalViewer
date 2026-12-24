@@ -480,6 +480,8 @@ export interface Conclusion {
   state: "ok" | "luck" | "none_holds" | "missing" | "incomplete" | "by_scenario" | "no_goal";
   /** W9: what the screen opens with - decided by the server once (svcore/sweep/headline.py) */
   head: ConclusionHead | null;
+  /** per combination that has no result in every scenario: where it has ("only wind 0"), by its number */
+  partly?: Record<string, Concluded>;
   /** T3.2: per combination, how many one step away meet the limits, were run, there are; null: no steps, or no limit */
   beside_column?: { hold: number[]; run: number[]; all: number[] } | null;
   judged_on: { judge: string; combos: number; scenarios: { column: string; n: number; values: (string | number)[] | null }[]; assumed: { column: string; value: string | number | null; values: (string | number)[] }[] };

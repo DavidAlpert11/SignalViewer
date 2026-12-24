@@ -19,6 +19,7 @@ import pandas as pd
 from svcore.sweep.conclude import exact, said
 from svcore.sweep.evaluate import Prepared, _goal_blank, _py, _run_meets, answer, is_ready, prepare, said_of_tables, source_of
 
+ROWS = 500                                   # combinations told one by one where they were measured
 FEW = 3                                      # scenarios told one by one; more: from the lowest to the highest
 NOT_FINAL = ("missing", "unmatched", "incomplete", "never_sent", "so_far")
 
@@ -198,7 +199,8 @@ class _Head:
     def missing(self) -> Dict[str, Any]:
         w = self.warn["runs_missing"]
         lost, other = w["sent"] - w["back"], self.unmatched(w)
-        return {"title": said("h_missing" if lost != 1 else "h_missing1", k=lost, of=w["sent"]),
+        of = self.a["computed_on"]["sent"]               # of the whole study, as "384 of 480 came back" beside it - not of the rounds that lack some
+        return {"title": said("h_missing" if lost != 1 else "h_missing1", k=lost, of=of),
                 "lines": [x for x in (_line([*self.why(lost), said("h_and_unmatched", k=other) if other else None]), self.rest()) if x["parts"]]}
 
     def unmatched_(self) -> Dict[str, Any]:
@@ -376,7 +378,7 @@ class _Head:
             out.append(d["said"])
         if state not in ("missing", "unmatched") and "runs_missing" in w:
             m = w["runs_missing"]
-            out.append(said("h_missing" if m["sent"] - m["back"] != 1 else "h_missing1", k=m["sent"] - m["back"], of=m["sent"]))
+            out.append(said("h_missing" if m["sent"] - m["back"] != 1 else "h_missing1", k=m["sent"] - m["back"], of=self.a["computed_on"]["sent"]))
         if "round_not_matched" in w and (state != "unmatched" or "runs_missing" in w):
             out.append(said("h_unmatched_round", k=w["round_not_matched"]["sent"], now=w["round_not_matched"]["round"]))
         if "never_sent" in w and state in ("missing", "unmatched", "so_far", "no_goal"):
@@ -475,6 +477,32 @@ def head_of(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any]
     main = first_action(state, c, h.can_run, bool(failed and (failed["again"] or failed["twice"])), "runs_missing" in h.warn)
     return finish({"state": state, "mark": mark, "tone": "warn" if state in NOT_FINAL and state != "so_far" else None, "title": made["title"], "title_set": made.get("title_set"),
                    "lines": made["lines"][:2], "notes": h.notes(state), "main": main, "picture_title": h.titles(state, mark)}, len(h.conds))
+
+
+def partly(p: Prepared, a: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    """Beside its values, for each combination that has no result in every scenario: where it has - else a list in the order of
+    what each gave so far reads 4, 1, 9 with no word why. {set: sentence}, the first of them by the goal."""
+    d = a["data"]
+    lack = np.flatnonzero(d["#complete"] != 1)
+    if p.n_combos <= 1 or not len(lack):
+        return {}
+    y = np.asarray(d["#goal"], float)[lack] if "#goal" in d else np.zeros(len(lack))
+    maximize = any(c["name"] == "#goal" and c.get("direction") == "max" for c in a["columns"])
+    lack = lack[np.argsort(-y if maximize else y, kind="stable")][:ROWS]          # (nan: last)
+    back = p.back if p.back is not None else np.ones(len(p.df), bool)
+    rows = np.flatnonzero(back & np.isin(p.set_id, lack))
+    out = {str(int(i)): said("h_only_none") for i in lack}
+    for i, at in pd.Series(rows).groupby(p.set_id[rows]):
+        first = at[~pd.Series(p.combo_id[at.to_numpy()], index=at.index).duplicated()]
+        seen = p.df[p.holds].iloc[first.to_numpy()]
+        differ = [h for h in p.holds if p.df[h].nunique() > 1]
+        if len(first) > FEW:
+            out[str(int(i))] = said("h_only_k", k=len(first), of=p.n_combos)
+        elif len(differ) == 1:
+            out[str(int(i))] = said("h_only_at", at=_at({differ[0]: sorted((_py(v) for v in seen[differ[0]]), key=lambda v: (isinstance(v, str), v))}))
+        else:
+            out[str(int(i))] = said("h_only_at", at="; ".join(_set({h: _py(r[h]) for h in differ}) for _, r in seen.iterrows()))
+    return out
 
 
 def finish(head: Dict[str, Any], limits: int) -> Dict[str, Any]:
