@@ -377,3 +377,5 @@ Signed by all eight with these texts (2026-12-23).
 6. A page for the boss is one page.
 7. (round 3) A sentence about a combination comes from the server, about that combination. A page never builds one from a count over several.
 8. (round 3) "Holds" is decided by one function; choosing, exporting, the file, the report and the CLI ask it.
+9. (signatures) The state of the answer and the headline's words are decided by the server once (`head`): the page, the picture's title, the page for the boss, the report and `study-show` print it.
+10. (signatures) A table is a study's only when a study of it is found; `round` / `run_id` columns alone make its rounds tickable, they do not make its rule strict.
