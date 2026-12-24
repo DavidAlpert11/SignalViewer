@@ -6,6 +6,7 @@ import { useT } from "../../i18n";
 import { simpleLimit } from "../../sweeps/limits";
 import { shareOf } from "../../sweeps/objective";
 import { useSweeps, type Study } from "../../sweeps/state";
+import { metOf } from "../../sweeps/coverage";
 import { conditionsByColumn } from "../../sweeps/goodWords";
 import { GoodCell } from "./ColumnCells";
 import { BulkBar } from "./BulkBar";
@@ -51,7 +52,7 @@ export function useGoalCells(study: Study) {
     st.updateGoal({ optimize: dir ? [...g.optimize.map((o) => (o.column === col ? { ...o, direction: dir } : o)), ...(opt(col) ? [] : [{ column: col, direction: dir, weight: 1 }])] : rest });
     st.seeInGoal([col]);
   };
-  const met = (col: string, op: ">=" | "<=") => { const i = idx(col, op); return i >= 0 ? a?.conditions[i]?.met : undefined; };
+  const met = (col: string, op: ">=" | "<=") => { return metOf(study, idx(col, op)); };
   /** the row's marks: a limit or an objective on it, chosen */
   const mark = (col: string) => `${idx(col, ">=") >= 0 || idx(col, "<=") >= 0 || opt(col) || g.conditions.some((c) => c.column === col) ? " sw-goal-on" : ""}${sel.includes(col) ? " sw-sel" : ""}`;
   /** the name's cell: chosen by a click; "new" on a new column until it is used here */

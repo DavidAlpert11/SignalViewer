@@ -10,8 +10,17 @@ import type { Study } from "./studyState";
  *  strictly (its missing runs are still to come). */
 export const partOf = (s: Study) => (!s.studyTable && s.answer?.missed && s.answer.missed.whole === 0 ? s.answer.missed : null);
 
-/** How many sets hold, as every screen says it: in every scenario, or - `partOf` - in those each one ran. */
-export const heldOf = (s: Study): number => partOf(s)?.holding ?? s.answer?.counts.holding ?? 0;
+/** A ready table where some sets did not run in every scenario: counted where each was measured (evaluate.py `_held`). */
+export const whereMeasured = (s: Study) => (!s.studyTable && s.question.combine !== "or" ? s.answer?.missed ?? null : null);
+
+/** How many sets hold - the one count of every screen: in every scenario, or (`whereMeasured`) in those each one ran. */
+export const heldOf = (s: Study): number => s.answer?.counts.held ?? partOf(s)?.holding ?? s.answer?.counts.holding ?? 0;
+
+/** How many meet the goal's limit `i`, by the same rule. */
+export function metOf(s: Study, i: number): { n: number; where: boolean } | undefined {
+  const n = s.answer?.conditions[i]?.met;
+  return n === undefined ? undefined : { n, where: !!whereMeasured(s) };
+}
 
 /** No best may be called the best yet (svcore/whole.no_star): runs of a counted round did not come back, or none of them matched,
  *  and nobody went on without them (C1); or a scenario value was never sent to a combination that may be better (V4). */

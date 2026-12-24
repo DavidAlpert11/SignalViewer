@@ -12,7 +12,7 @@ import { useApp } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { mcOf, mcWarnings, readSeeds, seedsText, setMonteCarlo } from "../../sweeps/setup";
 import { usePool } from "../../sweeps/pool";
-import { goFlow } from "../../sweeps/goFlow";
+import { goFlow, runStepOf } from "../../sweeps/goFlow";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { Field } from "./Field";
 
@@ -20,7 +20,8 @@ const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+
 
 export default function MonteCarloSection({ table }: { table?: Study }) {
   const cs = useStudyPanel((x) => (x.open && !x.demo ? x.study : null));
-  if (!cs) return table ? <TableSamples study={table} /> : null;
+  const program = useSweeps(runStepOf);
+  if (!cs || (table && !program)) return table ? <TableSamples study={table} /> : null;
   return <StudyMonteCarlo table={table} />;
 }
 

@@ -1,7 +1,7 @@
 /* The goal's live answer in Columns, one line: how many hold, the best, and the way to Results (SX6). */
 import { useT } from "../../i18n";
 import { bestIndex } from "../../sweeps/best";
-import { heldOf } from "../../sweeps/coverage";
+import { heldOf, whereMeasured } from "../../sweeps/coverage";
 import { labelOf } from "../../sweeps/scales";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { setColumns } from "../../sweeps/view";
@@ -11,12 +11,12 @@ export default function GoalLine({ study, link = true }: { study: Study; link?: 
   const t = useT();
   const a = study.answer, q = study.question;
   if (!a) return null;
-  const best = bestIndex(study);
+  const best = bestIndex(study), part = whereMeasured(study);
   const g = setColumns(study).get("#goal");
   return (
     <div className="sw-answer sw-goal-count sw-best-line" aria-live="polite" data-testid="sw-best-line">
       {q.conditions.length
-        ? <span className="sw-answer-n">{heldOf(study).toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}</span></span>
+        ? <span className="sw-answer-n">{heldOf(study).toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}{part && <>, {t("ecHoldWhere", { h: part.holds.join(" + ") })}</>}</span></span>
         : <span className="sw-no-goal hint" data-testid="sw-no-goal" data-n={a.counts.sets}>{t("swNoGoalYet", { n: a.counts.sets.toLocaleString() })}</span>}
       {best >= 0 && g && q.goal && <span className="sw-best-val"> · {t("swBestIs", { c: q.goal.column })} <b>{labelOf(g, g.values[best])}</b></span>}
       {link && <>{" "}<button className="linklike" data-go="results" onClick={() => useSweeps.getState().setView({ step: "results" })}>{t("swToResults")}</button></>}

@@ -6,7 +6,7 @@
  * A key presses the control that is on screen - the same click, with its confirmations and its disabled state -
  * so nothing here knows what a step does. */
 import { keyOf, OVERLAY } from "../keys";
-import { goFlow, stepsNow } from "./goFlow";
+import { goFlow, stepNow, stepsNow } from "./goFlow";
 
 const shown = (el: HTMLElement) => el.offsetParent !== null && !el.closest(OVERLAY);
 const first = (sel: string): HTMLElement | null =>
@@ -24,7 +24,8 @@ export function sweepsKey(e: KeyboardEvent): boolean {
     return !!b;
   }
   if (mod || e.altKey) return false;
-  if (/^[1-4]$/.test(k)) {
+  // (Columns is where numbers are typed: one typed beside a field that had just closed took the page away - people test 23)
+  if (/^[1-4]$/.test(k) && stepNow() !== "columns") {
     const to = stepsNow()[Number(k) - 1];
     if (!to) return false;
     goFlow(to);
