@@ -69,8 +69,10 @@ function Box({ study, c, line, close }: { study: Study; c: Conclusion | null; li
   const id = (v: SetValues) => JSON.stringify(Object.entries(v).sort()), marks = new Map((c?.places ?? []).map((p) => [id(p.values as SetValues), p.n === 1 ? "★" : String(p.n)]));
   const seen = new Set<string>(), ways = all.filter((w) => { const k = id(w.values); if (seen.has(k)) return false; seen.add(k); return true; }).map((w) => ({ ...w, mark: w.mark || marks.get(id(w.values)) || "" }));
   const at = ways.find((w) => w.key === key) ?? ways[0];
+  // (what was ticked or is open is on its way: Enter must not take another one meanwhile)
+  const waits = (ticks.length > 0 && ticks.length <= TICKS && !ticked.length) || (pinned !== null && !row);
   const ok = async () => {
-    if (!at) return;
+    if (!at || waits) return;
     setBusy(true);
     try { await choose(study, at.values, why); if (at.key.startsWith("t")) useSweeps.getState().setView({ rerun: [], rerunSplit: [] }); close(); } catch (e) { notifyError(e); setBusy(false); }
   };
@@ -79,7 +81,7 @@ function Box({ study, c, line, close }: { study: Study; c: Conclusion | null; li
       {ways.map((w) => <label key={w.key} className="cho-way"><input type="radio" name="cho" checked={at === w} onChange={() => setKey(w.key)} /> <span>{w.mark && <b className={w.mark === "★" ? "fr-star ok" : ""}>{w.mark}</b>}<bdi>{setSaid(w.values)}</bdi>{w.note && <span className="hint"> {w.note}</span>}</span></label>)}
       <label className="cho-why"><span>{t("rvChooseWhy")}</span>
         <input ref={first} className="input" value={why} onChange={(e) => setWhy(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void ok(); }} /></label>
-      <button className="btn primary cho-ok" disabled={busy || !at} onClick={() => { void ok(); }}>{t("rvChooseThis")}</button>
+      <button className="btn primary cho-ok" disabled={busy || waits || !at} onClick={() => { void ok(); }}>{t("rvChooseThis")}</button>
     </div>
   );
 }

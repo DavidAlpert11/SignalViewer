@@ -25,22 +25,24 @@ export function conclusionQuestion(s: Study): ConclusionQuestion {
 export function useConclusion(study: Study): { c: Conclusion | null; busy: boolean; error: string } {
   const file = useStudyPanel((x) => x.study) as { prefer?: unknown; chosen?: unknown } | null;
   const asked = useRef(0);
-  const [got, setGot] = useState<{ of: string; key: string; at: unknown; c: Conclusion | null; error: string }>({ of: "", key: "", at: null, c: null, error: "" });
+  const [got, setGot] = useState<{ of: string; key: string; at: unknown; wire: string; c: Conclusion | null; error: string }>({ of: "", key: "", at: null, wire: "", c: null, error: "" });
   const at = study.answer?.sets;
   // (what the study file keeps of it is read when asked: named here so that a decision asks again)
   const key = at ? JSON.stringify([study.tableId, conclusionQuestion(study), file?.prefer, file?.chosen]) : "";
+  // the same question of the same rows numbers its sets the same: a decision written down does not empty the screen
+  const wire = at ? JSON.stringify([wireQuestion(study), study.rows, at[0]?.values.length]) : "";
   useEffect(() => {
     if (!key) return;
     const my = ++asked.current;
     const h = window.setTimeout(() => {
-      sweepApi.conclusion(study.tableId, conclusionQuestion(study)).then((c) => { if (my === asked.current) setGot({ of: study.tableId, key, at, c, error: "" }); })
-        .catch((e) => { if (my === asked.current) setGot({ of: study.tableId, key, at, c: null, error: (e as Error).message }); });
+      sweepApi.conclusion(study.tableId, conclusionQuestion(study)).then((c) => { if (my === asked.current) setGot({ of: study.tableId, key, at, wire, c, error: "" }); })
+        .catch((e) => { if (my === asked.current) setGot({ of: study.tableId, key, at, wire, c: null, error: (e as Error).message }); });
     }, 60);
     return () => window.clearTimeout(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds what is asked
   }, [key, at]);
   // (sets are numbers of one answer: the conclusion of another answer is not drawn over this one)
-  const mine = got.of === study.tableId && got.at === at;
+  const mine = !!at && got.of === study.tableId && (got.at === at || got.wire === wire);
   return { c: mine ? got.c : null, busy: !mine || got.key !== key, error: mine ? got.error : "" };
 }
 
@@ -75,6 +77,7 @@ export function said(t: TFn, c: Concluded | null | undefined): string {
     if (k === "among" && Array.isArray(v)) return amongSaid(t, v as (string | number)[]);
     if (Array.isArray(v)) return iso(v.map((x) => (typeof x === "string" ? x : "input" in x ? `${x.input} = ${val(x.value)}` : `${stemOf(x.table)} ${x.n}`)).join(", "));
     if (k === "table") return iso(stemOf(String(v)));
+    if (k === "list") return iso(String(v).replace(/\.(csv|tsv|txt|xlsx?|parquet|mat|json|h5)(?= |,|$)/gi, ""));
     return typeof v === "number" ? val(v) : iso(String(v));
   };
   return t(key as TKey, Object.fromEntries(Object.entries(c.args).map(([k, v]) => [k, word(k, v)])));

@@ -8,6 +8,7 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import limit  # noqa: E402
 from test_features import env, goto_folder, pg  # noqa: E402,F401
 from test_sweeps_flow import _bar_menu, _checked, _close_studies, _idle, _open_table, _optimize, _panel, _step, _to_sweeps  # noqa: E402
 
@@ -119,7 +120,7 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
     page = pg.frame_locator("iframe.tp-boss-frame")
     page.locator("h1:has-text('azimuth 60, gain 2')").wait_for()
-    assert "If payload is 120, miss is 34" in "".join(c for c in page.locator(".warn").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    assert "If payload is 120, ✓ breaks the limits: miss is 34" in "".join(c for c in page.locator(".warn").inner_text() if c not in "\u2066\u2067\u2068\u2069")
     pg.locator(".tp-boss-page button[aria-label=Close]").click()
     # 7. show what happens in it: what makes the program record is asked once, then the run is in the list
     pg.locator("[data-act=record]").click()
@@ -175,13 +176,15 @@ def test_the_chosen_one_is_never_the_star(pg, tmp_path):
     _step(pg, "roles")
     for c, r in (("azimuth", "param"), ("gain", "param"), ("wind", "hold"), ("payload", "assume"), ("miss", "output")):
         pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
-    pg.evaluate("window.__svSweeps.ask({ goal: { column: 'miss', direction: 'min' }, assumed: { payload: 100 }, conditions: [{ column: 'miss', op: '<=', value: 25 }] })")
+    pg.evaluate("window.__svSweeps.ask({ goal: { column: 'miss', direction: 'min' }, assumed: { payload: 100 } })")
+    limit(pg, "miss", "<=", 25)
     _step(pg, "results")
     pg.wait_for_selector("[data-testid=sw-best]:has-text('azimuth 60, gain 2')")
     pg.locator("[data-act=all]").first.click()
     row = pg.locator(".sw-sets-table tbody tr").nth(1)
     row.locator("input").check()
     pg.locator("[data-act=choose-ticked]").click()
+    pg.wait_for_selector(".cho-way:has-text('ticked')")
     first = pg.locator(".cho-way").first
     assert "ticked" in first.inner_text() and first.locator("input").is_checked()
     pg.fill(".cho-why input", "it is what we have")
@@ -192,6 +195,7 @@ def test_the_chosen_one_is_never_the_star(pg, tmp_path):
     marks = pg.locator(".sw-sets-table tbody tr[data-chosen], .sw-sets-table tbody tr[data-best]")
     assert marks.count() == 2 and pg.locator(".sw-sets-table tr[data-best][data-chosen]").count() == 0
     pg.locator(".fr-back").first.click()
+    pg.wait_for_selector(".rv-body[data-busy='0']")
     for m in ("star", "check"):
         assert pg.locator(f".op [data-mark={m}]").count() == 1
     card = pg.locator(".ask[data-line='assume:payload']")
@@ -202,7 +206,8 @@ def test_the_chosen_one_is_never_the_star(pg, tmp_path):
     pg.locator("[data-act=boss]").click()                                       # a ready table: the page is its black button
     pg.wait_for_selector(".tp-boss-page[data-busy='0']")
     html = pg.locator(".tp-boss-frame").get_attribute("srcdoc")
-    assert "SHA" not in html and "How it was done" not in html and "✓ Chosen" in html and "payload is 120" in html
+    html = "".join(c for c in html if c not in "\u2066\u2067\u2068\u2069")
+    assert "SHA-" not in html and "How it was done" not in html and "✓ Chosen" in html and "payload is 120" in html
     p2 = pg.context.new_page()
     p2.set_content(html)
     pdf = p2.pdf(prefer_css_page_size=True)
@@ -230,16 +235,21 @@ def test_tables_measured_in_one_scenario_each(pg, tmp_path):
     for i, n in enumerate("AB"):
         pg.locator(".dialog .fs-row", has_text=f"design_{n}.csv").click(modifiers=["Control"] if i else [])
     pg.click(".dialog-foot .btn.primary")
-    pg.wait_for_selector(".sw-steps")
+    pg.wait_for_selector(".tp-chip >> nth=1")                                    # (the first opens alone, then both together)
+    pg.wait_for_function("window.__svSweeps.idle()")
     _step(pg, "roles")
     for c, r in (("Kp", "param"), ("wind", "hold"), ("over", "output"), ("fuel", "output")):
-        pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
-    pg.evaluate("window.__svSweeps.ask({ goal: { column: 'fuel', direction: 'min' }, conditions: [{ column: 'over', op: '<=', value: 9 }] })")
+        if pg.locator(f"select[aria-label='Role of {c}']").get_attribute("data-role") != r:
+            pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
+        pg.wait_for_function("window.__svSweeps.idle()")
+    pg.evaluate("window.__svSweeps.ask({ goal: { column: 'fuel', direction: 'min' } })")
+    limit(pg, "over", "<=", 9)
     _step(pg, "results")
+    pg.locator(".fr-back").first.click()                                        # (the helper opens the list)
     pg.wait_for_selector("[data-testid=sw-small] tbody tr")
     text = pg.locator("[data-testid=sw-small]").inner_text()
     assert "5 of 15 (33 %)" in text and "5 of 6 (83 %)" in text, text
-    assert "design_B has 12 combinations, the other" in pg.locator(".fr-say").inner_text()
+    assert "design_A 30, design_B 12" in pg.locator(".fr-say").inner_text()
     pg.locator("[data-act=all]").first.click()
     cells = pg.locator(".sw-sets-table tbody td.st-2").all_inner_texts()
     assert cells.count("✓") == 20 and "✗" not in cells, cells
