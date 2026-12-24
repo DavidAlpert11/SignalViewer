@@ -29,7 +29,7 @@ CONCLUDE = re.compile(r'\b(cc_[a-z0-9_]+):\s*"((?:[^"\\]|\\.)*)"')       # what 
 # ... and how the page for the boss opens, the report's [[sweep]] the same (sweepsResults.ts)
 RESULT = ("bpChose", "bpNotYet", "bpNotYetWhy", "bpNotYetNone", "bpIf", "bpThen", "bpHow", "rvNothingBeside", "bpCaption", "bpCaptionPlain")
 # the page for the boss, whole (svcore/sweep/boss_page.py): wherever in the page's strings each one is
-BOSS = ("bpBy", "bpAllowed", "bpNoSteps", "bpNothingChanges", "bpTrust", "bpMind", "bpChange", "bpNext", "bpNextChoose", "bpNextRecorded", "bpNextRecord", "bpNextCloser",
+BOSS = ("bpBy", "bpAllowed", "bpNoSteps", "bpNothingChanges", "bpTrust", "bpKnown", "bpMind", "bpChange", "bpNext", "bpNextChoose", "bpNextRecorded", "bpNextRecord", "bpNextCloser",
         "bpBack", "bpBackSome", "bpWorstOf", "bpOver", "bpWith", "rvEach", "rvLimitLine", "rvLost", "rvAxisJudged", "rvAtMost", "rvAtLeast", "rvAllTried", "rvTried", "rvTriedN",
         "rvTriedMore", "rvTitleAssume", "rvAssumedAt", "rvWho_chosen", "rvWho_best", "rvWho_second", "rvWho_third", "rvWho_solid", "rvWhoSoFar", "swLeftOut", "swLeftOutAt", "bpLeftOutAt", "tpBossMine", "rvByTable", "rvByTableAll", "rvByTableOf", "rvByTableBest", "rhWordOver",
         "rhWordOver1", "tpDtRound", "tpBossRan", "swScoreOne", "tpDtTable", "tpDtHold", "tpBossIn", "tpBossLimits", "tpBossTen", "tpBossAskHold", "tpBossAskBest", "tpBossAsk", "tpBossAskMax",

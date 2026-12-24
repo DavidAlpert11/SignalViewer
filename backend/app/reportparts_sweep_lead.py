@@ -2,6 +2,7 @@
 chosen yet, and the best so far -, what it was judged on, whether it is solid, what would change it, and the one picture. The
 rest is under one heading, *How it was done*. The facts are the page's own (svcore/sweep/conclusion.py), as on the page for
 the boss (svcore/sweep/boss_page.py) and in its words (report_words.py)."""
+import re
 from typing import Any, Dict, List, Optional
 
 from app.reportparts_base import Part
@@ -11,12 +12,15 @@ def conclusion_of(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """The conclusion of the table's answer; None: there is none to open with (nothing asked, the table gone)."""
     from app.routes.sweep_conclusion import ConclusionReq, _of
     from svcore.sweep import conclusion as concluding
+    from svcore.sweep.evaluate import said_of_tables
     q = {**(req.get("question") or {}), **(req.get("decision") or {})}
     if not (q.get("goal") or {}).get("column") and not q.get("conditions"):
         return None
     try:
         p, a, q, s, t = _of(ConclusionReq(id=str(req.get("id") or ""), question=q))
-        return concluding.conclusion(p, a, q, s, t)
+        c = concluding.conclusion(p, a, q, s, t)
+        c["computed_on"] = a.get("computed_on") or said_of_tables(p, q, [x["label"] for x in a["conditions"]], str(req.get("title") or ""))["computed_on"]
+        return c
     except Exception:          # noqa: BLE001 - the part says itself what is wrong with the table or the question
         return None
 
@@ -65,17 +69,27 @@ def head_line(h: Dict[str, Any], lang: str) -> str:
     return title + (": " + _line(h["lines"][0], W).rstrip(".") if h["title"]["code"] == "h_set" and h["lines"] else "")
 
 
-def own_words(p: Part, mine: str) -> None:
-    """K6: *My conclusion*, as the user wrote it beside the page for the boss - the study's one text."""
+def lead(p: Part, c: Dict[str, Any], picture: Any = None, short: bool = False, mine: str = "", on: Optional[Dict[str, Any]] = None) -> None:
+    """The head (_head); mine: *My conclusion*, as the user wrote it beside the page for the boss (K6); what it was computed on, in
+    the page's own sentence - the rounds and the tables counted, those not (on: counted.computed_on); the picture."""
     from app.report_words import WORDS
+    from svcore import counted
+    from svcore.sweep import boss_page
+    words = WORDS.get(p.lang) or WORDS["en"]
+    whole = _head(p, c, short)
     if mine.strip():
-        p.say("**%s:** %s" % ((WORDS.get(p.lang) or WORDS["en"])["tpBossMine"], mine.strip()))
+        p.say("**%s:** %s" % (words["tpBossMine"], mine.strip()))
+    if on:
+        text = boss_page.computed_said(boss_page.Words(words, p.lang), on, len(on["rounds"]) + len(on["not_counted"]) > counted.MANY)
+        p.say(re.sub("[\u2066-\u2069]", "", text))
+    if whole and isinstance(picture, dict) and str(picture.get("png") or "").startswith("data:image/png;base64,"):
+        p.say("![%s](%s)" % (str(picture.get("caption") or "").replace("[", "(").replace("]", ")"), picture["png"]))
 
 
-def lead(p: Part, c: Dict[str, Any], picture: Any = None, short: bool = False) -> None:
+def _head(p: Part, c: Dict[str, Any], short: bool) -> bool:
     """The head of the conclusion (svcore/sweep/headline.py), whatever its state - the one verdict of the part: the decision and
     its reason, or that nothing was chosen and the best so far, or why there is no best yet. Then what it stands on. short: the
-    head alone."""
+    head alone. Whether there is one the picture is of."""
     from app.report_words import WORDS
     from svcore.sweep.conclude import exact, show, worded
     W = WORDS.get(p.lang) or WORDS["en"]
@@ -102,10 +116,10 @@ def lead(p: Part, c: Dict[str, Any], picture: Any = None, short: bool = False) -
         text = " ".join([*(_line(x, W) for x in h["lines"]), *notes])
         if text:
             p.say(text)
-        return
+        return False
     if short or d and not now:
         p.say(" ".join([*(_line(x, W) for x in h["lines"] if h["title"]["code"] == "h_set"), *notes]))
-        return
+        return False
     goal = next(iter((now or best or {}).get("goals") or {}), "")
     own_set = d["set"] if d else (best or {})["values"]
     k = next((i for i, x in enumerate(c["places"]) if all(x["values"].get(n) == v for n, v in own_set.items())), -1)
@@ -139,5 +153,4 @@ def lead(p: Part, c: Dict[str, Any], picture: Any = None, short: bool = False) -
             change.append(line)
     if change:
         p.say(" ".join(change))
-    if isinstance(picture, dict) and str(picture.get("png") or "").startswith("data:image/png;base64,"):
-        p.say("![%s](%s)" % (str(picture.get("caption") or "").replace("[", "(").replace("]", ")"), picture["png"]))
+    return True
