@@ -63,7 +63,7 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     _step(pg, "results")
     card = pg.locator("[data-testid=sw-missed]")
     card.wait_for()
-    assert "60 of 90 meet the limit where they were measured" in "".join(c for c in pg.locator(".sw-missed-line").first.inner_text() if c not in "\u2068\u2069")
+    assert "60 of 90 combinations meet the limit where they were measured" in "".join(c for c in pg.locator(".fr-say").inner_text() if c not in "\u2068\u2069")
     pg.locator(".fr-back").first.click()                                         # (the helper opens the list)
     pg.wait_for_selector("[data-testid=sw-small] tbody tr")
     for name, n in want.items():

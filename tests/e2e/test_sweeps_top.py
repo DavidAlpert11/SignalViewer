@@ -40,6 +40,8 @@ def _see(pg, state=None, picture=True):
         if picture:
             assert got["picture"] and got["picture"][0] >= 380 and got["picture"][1], (lang, got)
         if lang == "he":                                                        # (the owner's words)
+            title = pg.locator(".fr-answer").evaluate("e => [e.innerText, !!e.querySelector('bdi:dir(ltr)')]")
+            assert not (title[1] and any("\u05d0" <= c <= "\u05ea" for c in title[0])), title       # a sentence reads right to left, whatever word begins it
             assert "עומד" not in " ".join(r["text"] for r in rows), rows
         said = "\n".join(r["text"] for r in rows)
     return "".join(c for c in said if c not in "\u2066\u2067\u2068\u2069")
@@ -231,7 +233,7 @@ def test_tables_of_one_scenario_each(wide, tmp_path):
     limit(pg, "over", "<=", 9)
     _results(pg)
     said = _see(pg, "by_scenario", picture=False)
-    assert "Lowest fuel that meets the limits: " in said and " at wind 0, " in said and "where they were measured" in said and "design_A 30, design_B 12" in said, said
+    assert "Lowest fuel that meets the limit: " in said and " at wind 0, " in said and "where they were measured" in said and "design_A 30, design_B 12" in said, said
     small = pg.locator("[data-testid=sw-small]")
     assert small.locator(".fr-star").count() == 2                                # the best of each wind, in its own cell
     assert pg.locator(".fr-fig .op").evaluate("e => e.getBoundingClientRect().bottom <= innerHeight")

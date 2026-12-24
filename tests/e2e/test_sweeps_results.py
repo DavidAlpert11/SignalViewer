@@ -206,7 +206,7 @@ def test_the_chosen_one_is_never_the_star(pg, tmp_path):
     pg.locator(".cho-ok").click()
     pg.wait_for_selector("[data-testid=sw-chosen]:has-text('it is what we have')")
     assert pg.locator(".fr-answer").get_attribute("data-mark") == "check"
-    assert "azimuth 60, gain 2" in pg.locator("[data-testid=sw-best-is]").get_attribute("title")
+    assert "azimuth 60, gain 2" in pg.locator("[data-testid=sw-best-is]").inner_text()
     marks = pg.locator(".sw-sets-table tbody tr[data-chosen], .sw-sets-table tbody tr[data-best]")
     assert marks.count() == 2 and pg.locator(".sw-sets-table tr[data-best][data-chosen]").count() == 0
     pg.locator(".fr-back").first.click()

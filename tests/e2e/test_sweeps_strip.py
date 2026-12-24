@@ -236,6 +236,12 @@ def test_the_program_changed_is_said_whole_and_details_are_over_the_page(pg, tmp
     pg.locator(".tp-details-btn").click()
     pg.locator(".ck-line").click()
     pg.wait_for_selector(".tp-details", state="detached")
+    # G4: the page for the boss says it too
+    pg.locator("[data-act=export]").click()
+    pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
+    pg.wait_for_selector(".tp-boss-page[data-busy='0']")
+    assert "The program changed between round 2 and round 3" in "".join(c for c in pg.locator(".tp-boss-frame").get_attribute("srcdoc") if c not in "\u2066\u2067\u2068\u2069")
+    pg.keyboard.press("Escape")
 
 
 def test_a_table_alone_with_rounds_and_a_filter_on_them(pg, tmp_path):
