@@ -1,20 +1,25 @@
 /* W4, *Look closer around ★*: the study's `next.around` (svcore/around.py reads it) and what its answer says. */
 import type { TFn } from "../i18n";
+import type { LookCloser, NextWay } from "./model";
 import type { Around, Study } from "./studyTypes";
+
+/** *Look closer* among the ways the conclusion offers. */
+export const closerWay = (ways: NextWay[] | undefined): LookCloser | null => ways?.find((x): x is LookCloser => x.how === "around") ?? null;
 
 const put = (s: Study, around: NonNullable<Study["next"]>["around"]): Study => {
   const next = { ...s.next };
-  if (around && (around.of || around.not?.length)) next.around = around; else delete next.around;
+  if (around && (around.of || around.not)) next.around = around; else delete next.around;
   return { ...s, next };
 };
 /** The next round goes around the best (true), around one combination, or is chosen as always; the inputs unticked stay so. */
 export function aroundBest(s: Study, on: boolean | "best" | Record<string, string | number>): Study {
   const not = s.next?.around?.not;
-  return put(on ? { ...s, next: { ...s.next, strategy: "near" } } : s, { ...(on ? { of: on === true ? "best" as const : on } : {}), ...(not?.length ? { not } : {}) });
+  return put(on ? { ...s, next: { ...s.next, strategy: "near" } } : s, { ...(on ? { of: on === true ? "best" as const : on } : {}), ...(not ? { not } : {}) });
 }
-/** An input tried, or left as it is. */
-export function tickInput(s: Study, column: string, on: boolean): Study {
-  const { not = [], ...rest } = s.next?.around ?? {}, left = not.filter((c) => c !== column);
+/** An input tried, or left as it is. off: those the server left unticked by itself (an input typed as a list), while the user
+ *  ticked nothing - the first tick says all of them. */
+export function tickInput(s: Study, column: string, on: boolean, off: string[] = []): Study {
+  const { not = off, ...rest } = s.next?.around ?? {}, left = not.filter((c) => c !== column);
   return put(s, { ...rest, not: on ? left : [...left, column] });
 }
 /** "azimuth 60, distance 1750" */

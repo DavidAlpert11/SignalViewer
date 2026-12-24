@@ -16,7 +16,7 @@ import { FieldHelp } from "./FieldHelp";
 import { aroundBest, isAround } from "../../sweeps/around";
 import { stopSaid } from "../../sweeps/loopAct";
 
-const CHOICES: Strategy[] = ["pool", "near", "genetic", "external", "manual"];
+const CHOICES: Strategy[] = ["pool", "left", "near", "genetic", "external", "manual"];
 const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
 
 /** What chooses the next round - one list (RN-2: in the round's bar; before round 1 in Advanced). typed (D1): values were
@@ -78,7 +78,7 @@ export default function NextChoice({ all }: { all?: boolean }) {
     <label className="su-row">{t(label)}
       <Field num value={gen[k] != null ? String(gen[k]) : ""} label={t(label)} className={`lp-gen-${k}`} ph={ph}
         onDone={(v) => { const x = num(v); editStudy((s) => setNext(s, { genetic: { [k]: x === null ? null : fix(x) } })); }} /></label>);
-  if (!all && (on === "near" || on === "pool")) return null;
+  if (!all && (on === "near" || on === "pool" || on === "left")) return null;
   return (
     <div className="lp-choice" data-strategy={on}>
       <p className="card-meta lp-choice-hint">{t(`lpByHint_${on}`)}</p>

@@ -210,7 +210,7 @@ def test_a_study_one_star_everywhere_and_study_choose(tmp_path, capsys):
     q = {"roles": {**{c: "param" for c in inputs}, "wind": "hold", "payload": "hold", "miss": "output", "run_id": "id", "round": "id", "state": "ignore"},
          "goal": {"column": "miss", "direction": "min"}, "conditions": [{"column": "miss", "op": "<=", "value": 30}], "study": {"path": str(path), "table": "T1"}}
     page = web.post("/api/sweep/conclusion", json={"id": t["id"], "question": q}).json()
-    assert page.pop("next") is None and page["chosen"].pop("next") is None and page == c
+    assert page.pop("next") == [] and page["chosen"].pop("next") is None and page == c
     w = web.post("/api/sweep/what-if", json={"id": t["id"], "question": q, "column": "payload", "value": 80}).json()
     assert w["kind"] == "assumption" and w["values"][0]["places"][0]["goal"] == 11.5
     b = web.post("/api/sweep/choose", json={"id": t["id"], "question": q, "set": c["best"]["values"]}).json()
@@ -421,12 +421,13 @@ def test_look_closer_is_around_the_best_and_around_the_chosen(tmp_path):
          "goal": {"column": "miss", "direction": "min"}, "conditions": [{"column": "miss", "op": "<=", "value": 30}], "study": {"path": str(path), "table": "T1"}}
     c = web.post("/api/sweep/conclusion", json={"id": t["id"], "question": q}).json()
     s = studies.load(str(path))
-    assert c["next"] == {"how": "around", "runs": around.look(s, "best")["runs"], "error": None} and c["next"]["runs"] > 0
-    assert c["chosen"]["next"] == {"how": "around", "runs": around.look(s, MINE["set"])["runs"], "error": None} and c["chosen"]["now"]["goal"] == 17.714
+    near = [x for x in c["next"] if x["how"] == "around"]
+    assert [(x["runs"], x["error"]) for x in near] == [(around.look(s, "best")["runs"], None)] and near[0]["runs"] > 0
+    assert (c["chosen"]["next"]["runs"], c["chosen"]["next"]["error"]) == (around.look(s, MINE["set"])["runs"], None) and c["chosen"]["now"]["goal"] == 17.714
     s.next.extra["around"] = {"not": inputs}
     studies.save(s)
     c = web.post("/api/sweep/conclusion", json={"id": t["id"], "question": q}).json()
-    assert c["next"] == {"how": "around", "runs": 0, "error": "all_unticked"}
+    assert [(x["how"], x["runs"], x["error"]) for x in c["next"]] == [("around", 0, "all_unticked")]
 
 
 # ------------------------------------------------------------------ people test, round 3

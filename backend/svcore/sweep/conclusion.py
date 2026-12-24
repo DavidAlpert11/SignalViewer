@@ -899,23 +899,34 @@ def decide(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], values: Dict[str, 
 
 
 def look_closer(study: Any, c: Dict[str, Any], names: Optional[Dict[str, str]] = None) -> None:
-    """T3.7, W4, *Look closer around the best (12 runs)*, put into the conclusion: `next` {how: around, runs, error: why nothing
-    would be sent, null: something would} for the best, `chosen.next` the same for the chosen one when it is another. null: a
-    study that sends nothing, or nothing to look around. names: this table's columns -> the study's, where they differ."""
-    from svcore import around, sweeps_common
+    """T3.7, T2, W4: how to go on, put into the conclusion. `next`: a list, the first offer first ([]: a study that sends nothing,
+    runs that did not come back) -
+        {how: left, sets, runs, seconds, all, rest, error}  the typed combinations no round was sent for, while there are
+                                                             any (svcore/typed_left.py): the best may be among them; second
+                                                             once the last round looked closer
+        {how: around, sets, runs, seconds, error}            *Look closer around the best*; error: why nothing would be sent
+    `chosen.next`: around the chosen one, when it is another than the best; else null. names: this table's columns -> the study's."""
+    from svcore import around, sweeps_common, typed_left
     d = c["chosen"]
-    c["next"] = None
+    c["next"] = []
     if d:
         d["next"] = None
-    if c["state"] in ("missing", "none_holds") or not c["best"] or not study.launcher.submit:
+    if c["state"] == "missing" or not study.launcher.submit:
         return
     try:
+        now = typed_left.left(study)
+        if now and now["sets"]:
+            c["next"].append({"how": "left", **now, "error": None})
+        if c["state"] == "none_holds" or not c["best"]:
+            return
         ranked = sweeps_common.rank(study, asked=False)
 
         def runs(of: Any) -> Dict[str, Any]:
             got = around.look(study, of, ranked=ranked)
-            return {"how": "around", "runs": got["runs"], "error": (got["error"] or {}).get("code")}
-        c["next"] = runs("best")
+            return {"how": "around", "sets": got["sets"], "runs": got["runs"], "seconds": typed_left._seconds(study, got["runs"]) if got["runs"] else None,
+                    "error": (got["error"] or {}).get("code")}
+        near = runs("best")
+        c["next"].insert(0 if typed_left.closer_last(study) and not near["error"] else len(c["next"]), near)
         if d and d["now"] and d["now"]["is"] != 1:
             d["next"] = runs({(names or {}).get(k, k): v for k, v in d["now"]["values"].items()})
     except (ValueError, KeyError, OSError):               # (what stands in its way is said on Run)

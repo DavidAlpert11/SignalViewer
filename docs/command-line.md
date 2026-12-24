@@ -548,6 +548,7 @@ signalviewer-cli study-submit drones.svstudy.json [--yes] [--clean]      # sends
 signalviewer-cli study-merge drones.svstudy.json [--round K]             # Merge now: what has come back (a running round too); its check
 signalviewer-cli study-set   drones.svstudy.json --mc 20 --mc-statistic p90 --mc-adaptive 5,100   # Monte Carlo: 20 seeds per set
 signalviewer-cli study-next  drones.svstudy.json --samples              # a round of more samples for the leading sets
+signalviewer-cli study-next  drones.svstudy.json --left                 # every typed combination no round was sent for yet
 signalviewer-cli study-next  drones.svstudy.json --around best --not gain --dry-run   # closer around the best only: what it would run
 signalviewer-cli study-wrap  pid_run.py params.json                      # any Python script with the app's own Python
 ```
@@ -597,7 +598,7 @@ It is no round and enters no table. What makes the program record is said once a
 
 `study-set` changes the study as the app does, keeping every other field: the space (`--space "Kd=1:1:15, 18"`,
 `--space wind=0,5,10`), round 1 (`--start-pick all|first|spread|where --start-n N`), the next round's engine
-(`--strategy pool|near|genetic|external|manual`, with `--pick` / `--n`, `--hand NAME=VALUES --hand-pick`,
+(`--strategy pool|left|near|genetic|external|manual`, with `--pick` / `--n`, `--hand NAME=VALUES --hand-pick`,
 `--optimizer CMD`), how the runs start (`--run-on pc|wrapper|farm`, `--workers N`, `--command`, `--results-dir`,
 `--clean`, `--merge-by app|file|command`), the scenarios for each proposed point (`--scenarios all|sample|chosen`, `--scenario-values
 wind=5,10` - it implies chosen -, `--draws N` for a continuous scenario, `--scenario-range wind=0:15` declares one), the stop (`--stop-rounds`, `--stop-runs`, `--stop-converge [--stop-converge-pct]`,

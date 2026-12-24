@@ -340,6 +340,8 @@ describe("EV5: how the next round is chosen, when the loop stops", () => {
     s = setNext(s, { snap: false, stop: { max_rounds: 3, target: 0, hours: null } });
     expect(s.next?.external?.snap).toBe(false);
     expect(s.next?.stop).toEqual({ max_rounds: 3, target: 0 });
+    expect(setNext(setNext(s, { strategy: "genetic" }), { strategy: "left" }).next).toMatchObject({ strategy: "left", strategy_before: "genetic" });
+    expect(setNext(setNext(setNext(s, { strategy: "genetic" }), { strategy: "left" }), { strategy: "pool" }).next).not.toHaveProperty("strategy_before");
     s = setNext(s, { strategy: "near", stop: { max_rounds: null, target: null } });
     expect(s.next?.strategy).toBeUndefined();
     expect(s.next?.stop).toBeUndefined();
