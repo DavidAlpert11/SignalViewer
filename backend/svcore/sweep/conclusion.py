@@ -362,7 +362,7 @@ def _under(every: Prepared, q: Dict[str, Any], sets: List[Dict[str, Any]], fixed
     if not len(rows):
         return [none for _ in sets]
     seed = every.mc.column if every.mc is not None and not every.mc.silent else None
-    ask: Dict[str, Any] = {**{k: q[k] for k in ("goal", "conditions", "combine", "objectives") if q.get(k)},
+    ask: Dict[str, Any] = {**{k: q[k] for k in ("goal", "conditions", "combine", "objectives", "options") if q.get(k)},
                            "roles": {**{c: "param" for c in every.params}, **{c: "hold" for c in every.holds}, **{c: "output" for c in every.outputs},
                                      **({seed: "mc_seed"} if seed else {})},
                            "derived": [d for d in q.get("derived") or [] if d.get("kind") == "set"], "_also": True}
