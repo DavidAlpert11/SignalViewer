@@ -58,7 +58,7 @@ export function headOf(t: TFn, s: Study, c: Conclusion | null, error: string): H
     const first = x.parts[0]?.code === "h_set" ? x.parts[0] : null, rest = first ? x.parts.slice(1) : x.parts, near = x.parts.some((y) => /^h_(beside|unknown)/.test(y.code));
     return <span key={k} className={first ? "rv-both" : undefined} data-place={x.mark ?? undefined} title={near ? t("rhBesideTip") : undefined}>{lineMark(x.parts[0]?.code.startsWith("h_star") ? null : x.mark)}{first && <><b><bdi>{said(t, first)}</bdi></b>{rest.length > 0 && " · "}</>}{partsSaid(t, rest, !first)}</span>;
   };
-  return { state: h.state, mark: h.title_set === null ? null : h.mark && MARKS[h.mark], tone: h.tone ?? undefined, main: h.main, title: <>{h.title_set === null ? partsSaid(t, [h.title], true) : <bdi>{partsSaid(t, [h.title])}</bdi>}{from && <span className="fr-from"> <bdi>{from}</bdi></span>}</>, lines: h.lines.map(line),
+  return { state: h.state, mark: h.title.code === "h_set" && h.mark ? MARKS[h.mark] : null, tone: h.tone ?? undefined, main: h.main, title: <>{h.title.code !== "h_set" ? partsSaid(t, [h.title], true) : <bdi>{partsSaid(t, [h.title])}</bdi>}{from && <span className="fr-from"> <bdi>{from}</bdi></span>}</>, lines: h.lines.map(line),
     notes: h.notes.filter((x) => !IN_STRIP.test(x.code)).map((x) => partsSaid(t, [x], true)),
     more: [...c.said.filter((x) => !told.has(x.text)).map((x) => said(t, x)), ...(c.other_tables ?? []).map((x) => (x.said ? said(t, x.said) : "")).filter(Boolean), ...leftOutText(t, s)] };
 }

@@ -40,7 +40,7 @@ function tried(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip:
   if (on?.sent !== undefined && on.back !== undefined && on.back < on.sent) return t("rvBackOf", { n: n(on.back), of: n(on.sent) });
   const k = c?.tried.n ?? s.answer?.counts.sets ?? 0, of = c?.tried.of;
   // (what was tried beside the values typed is counted too: the list has them all)
-  if (of && (c?.tried.more ?? 0) > 0) return t("rhTriedMore", { n: n(k), of: n(of), more: n(c!.tried.more) });
+  if (of && (c?.tried.more ?? 0) > 0) return t("cc_tried_more", { n: n(k), of: n(of), more: n(c!.tried.more) }).replace(/[.\s]+$/, "");
   return of && of > k ? t("rhTriedOf", { n: n(k), of: n(of) }) : of === k ? t("rhTriedAll", { n: n(k) }) : t("rhTriedN", { n: n(k) });
 }
 

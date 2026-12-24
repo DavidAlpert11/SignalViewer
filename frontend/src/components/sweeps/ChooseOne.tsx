@@ -68,7 +68,7 @@ function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: s
   // what was asked for by its own button, ticked, open or shown by the open line comes first: it is what one looks at
   const all: Way[] = [
     ...(want ? [{ key: "want", mark: "", values: want, mine: true }] : []),
-    ...(edit && c?.chosen ? [{ key: "chosen", mark: "✓", values: c.chosen.set as SetValues, note: c.chosen.now ? placeSaid(c.chosen.now as unknown as ConclusionPlace) : uncounted ? t("rhUncounted", { name: iso(uncounted.name) }) : said(t, c.chosen.said), mine: true, gone: !c.chosen.now }] : []),
+    ...(edit && c?.chosen ? [{ key: "chosen", mark: "✓", values: c.chosen.set as SetValues, note: c.chosen.now ? placeSaid(c.chosen.now as unknown as ConclusionPlace) : said(t, c.chosen.said), mine: true, gone: !c.chosen.now }] : []),
     ...ticked.map((values, i) => ({ key: `t${i}`, mark: "", values, note: t("rvChooseTicked"), mine: true })),
     ...(row ? [{ key: "row", mark: "", values: row, note: t("rvChooseOpen"), mine: true }] : []),
     ...(line ? [{ key: "line", mark: "", values: line, note: t("rvChooseLine"), mine: true }] : []),

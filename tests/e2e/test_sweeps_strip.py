@@ -308,7 +308,11 @@ def test_a_reason_stands_only_beside_the_one_it_was_given_for(pg, tmp_path):
     if pg.locator(".fr-answer").get_attribute("data-mark") == "check":           # the headline is still the chosen one's: its reason, and the way back
         assert "azimuth 52" in pg.locator(".fr-answer").inner_text() and "the quiet one" in top()
         pg.locator("[data-act=edit]").click()
-        assert "is not counted now" in pg.locator(".cho-way").first.inner_text() and pg.locator(".cho-ok").is_disabled()
+        assert "is not counted" in pg.locator(".cho-way").first.inner_text() and pg.locator(".cho-ok").is_disabled()
+        pg.locator("[data-act=count-it]").wait_for()
+        pg.keyboard.press("Escape")
+        assert pg.locator(".fr .btn.primary").get_attribute("data-act") == "tick"      # ... and it is the first button
+        pg.locator("[data-act=edit]").click()
         pg.locator("[data-act=count-it]").click()
     else:
         assert pg.locator("[data-testid=sw-chosen]").count() == 0 and "the quiet one" not in top() and pg.locator("[data-act=edit], [data-act=unchoose]").count() == 0

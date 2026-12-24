@@ -109,7 +109,7 @@ export function partsSaid(t: TFn, parts: Concluded[], upper = false): string {
   return upper && parts.length && !["h_set", "h_val"].includes(parts[0].code) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 /** The head as text, each line with its mark: the page for the boss and the study's own card. */
-export const headTitle = (t: TFn, h: ConclusionHead): string => `${h.title_set === null && h.title.code !== "h_set" ? "" : h.mark === "none" ? "○ " : h.mark === "star" || h.mark === "luck" ? "★ " : h.mark === "chosen" ? "✓ " : ""}${partsSaid(t, [h.title], true)}`;
+export const headTitle = (t: TFn, h: ConclusionHead): string => `${h.title.code !== "h_set" ? "" : h.mark === "none" ? "○ " : h.mark === "star" || h.mark === "luck" ? "★ " : h.mark === "chosen" ? "✓ " : ""}${partsSaid(t, [h.title], true)}`;
 export const headLines = (t: TFn, h: ConclusionHead): string[] => h.lines.map((x) => `${x.mark === "none" ? "○ " : typeof x.mark === "number" ? `${x.mark} ` : x.mark === "star" && x.parts[0]?.code === "h_set" ? "★ " : ""}${partsSaid(t, x.parts, true)}`);
 /** The picture's title of the input it goes along (W9). */
 export const pictureSaid = (t: TFn, parts: Concluded[]): string => { const x = parts.map((p) => said(t, p).replace(/[.\s]+$/, "")).join("; "); return x.charAt(0).toUpperCase() + x.slice(1); };

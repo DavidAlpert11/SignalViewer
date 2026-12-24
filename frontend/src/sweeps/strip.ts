@@ -71,13 +71,9 @@ export async function count(s: StripAnswer, what: "only" | "all" | "on" | "off",
   }
   put(await stripApi.count(study, { do: what, ...(c?.round !== undefined ? { round: c.round } : c?.table ? { table: c.table } : {}) }));
 }
-/** J13: where a chosen combination is from, when that is not counted now - its rounds (the runs that were sent), or its table. */
-export function uncountedOf(s: StripAnswer | null, d: { set: Record<string, unknown>; table?: string | null } | null | undefined): Chip[] {
-  if (!s || !d) return [];
-  const was = (v: Record<string, unknown>) => Object.entries(d.set).every(([k, x]) => !(k in v) || String(v[k]) === String(x)) && Object.keys(d.set).some((k) => k in v);
-  const rounds = new Set((useStudyPanel.getState().study?.history ?? []).filter((r) => (r.proposals ?? []).some((p) => was(p.values))).map((r) => r.round));
-  return s.chips.filter((c) => !c.counted && c.can_count && (c.round !== undefined ? rounds.has(c.round) : !!d.table && c.table === d.table));
-}
+/** J13: the rounds or tables a chosen combination is from, when a tick brings it back (the server's: `chosen.out`). */
+export const uncountedOf = (s: StripAnswer | null, out: { rounds?: number[]; tables?: string[] } | null | undefined): Chip[] =>
+  (s?.chips ?? []).filter((c) => !c.counted && (c.round !== undefined ? out?.rounds?.includes(c.round) : c.table !== undefined && (out?.tables?.includes(c.table) || out?.tables?.includes(c.name ?? ""))));
 /** the last one counted cannot be unticked */
 export const isLast = (s: StripAnswer, c: Chip): boolean => c.counted && countable(s).filter((x) => x.counted).length === 1;
 
