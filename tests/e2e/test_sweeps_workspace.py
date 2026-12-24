@@ -57,7 +57,7 @@ def _run_tab(pg, name):
     if name == "runs":
         pg.locator(".rm-to-runs").click()
     else:
-        _more(pg, {"rounds": "Rounds so far", "map": "Map and suggested sets"}[name])
+        _more(pg, {"rounds": "Rounds so far", "map": "Map and suggested combinations"}[name])
     pg.wait_for_selector(f".nr-tabs[data-tab={name}]")
 
 

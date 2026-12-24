@@ -1086,7 +1086,7 @@ export const swEn = {
 export const RECORDING_WORDS = {
   swOfSetsHold: "rcOfSetsHold", swNoGoalYet: "rcNoGoalYet", swPerSetHint: "rcPerSetHint", swPerSetHintFlat: "rcPerSetHint", swGoalTableHintFlat: "rcLimitIsFilter", swRepNothing: "rcRepNothing", swCombosEach: "rcCombosEach",
   swOptimizeNone: "rcOptimizeNone", swCompareSetsHint: "rcCompareSetsHint",
-  swSetsInTable: "rcSetsInTable", swSets: "rcSets", sfLineRun: "rcLineRun", sfPointRun: "rcPointRun", sfShowSets: "rcShowSets", sfNoGoalYet: "rcNoGoal", sfNoneHolds: "rcNoneHolds", sfNoOptimize: "rcNoOptimize", swLimitMetHint: "rcLimitMetHint", swRepHolding: "rcRepHolding",
+  swSetsInTable: "rcSetsInTable", swSets: "rcSets", sfLineRun: "rcLineRun", sfPointRun: "rcPointRun", sfShowSets: "rcShowSets", sfNoGoalYet: "rcNoGoal", cc_h_no_goal: "rcNoGoal", cc_h_none: "rcNoneMeets", cc_h_meet: "rcMeet", sfNoneHolds: "rcNoneHolds", sfNoOptimize: "rcNoOptimize", swLimitMetHint: "rcLimitMetHint", swRepHolding: "rcRepHolding",
   swGrpHolds: "rcGrpHolds", swGrpHow2: "rcGrpHow2", swGrpHow3: "rcGrpHow3", swOutputsPerSet: "rcOutputsPerSet", swGoalMore: "rcMoreOptions", swGoalTableHint: "rcLimitIsFilter", swStResults: "rcStResults", swStepColumns: "swStepMeasures",
   rvAllTried: "rcAllIn", rvTried: "rcSomeIn", rvTriedN: "rcTriedN", rvNone: "rcNoneMeets", rvNone1: "rcNoneMeets1", rvCombos: "rcCount", rvNoGoalHold: "rcSomeMeet", rvEach: "rcEachDot", rvDense: "rcDense", rvAllTitle: "rcAllTitle", rvKeepNone: "rcKeepNone", dvMostAbove: "rcMostAbove", dvMostBelow: "rcMostBelow", dvNoneHold: "rcNoneMeets", dvNoLimit: "rcNoLimit", bpCaptionPlain: "rcCaption", cc_tried: "rcTriedOf", cc_combinations: "rcTriedAll", swNoSetsShown: "rcNoneShown",
 } as const;

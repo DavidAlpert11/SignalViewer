@@ -80,7 +80,7 @@ export const en = {
   rhNotKnownAll: "not known if solid: {run} of {all} beside it were run, all {hold} meet the limits", rhNotKnownAll1: "not known if solid: {run} of {all} beside it were run, all {hold} meet the limit",
   rhBesideTip: "Beside it: the combinations one step away", 
   rhWhere: "{k} of {n} meet the limits where they were measured", rhWhere1: "{k} of {n} meet the limit where they were measured",
-  rhInWorst: "in the worst {h}", rhTriedOf: "{n} of {of} tried", rhTriedAll: "all {n} tried", rhTriedN: "{n} tried", rhTablesOut: "Not counted: {list}", rhScenarios: "Choose the scenarios that count", rhSeeRun: "See the round run", rhNeighbours: "Neighbours within the limits", rhNeighbours1: "Neighbours within the limit", rhOf: "{n} of {of}", rhPictureGoal: "The picture draws the result that should be as small or as large as possible, once it is set.", rhWhy: "Why:", rhWorth: "Worth knowing", rhMoreIn: "+{n} more", rhPlacesMore: "{n} more", rhPlacesLess: "Fewer",
+  rhInWorst: "in the worst {h}", rhTriedOf: "{n} of {of} tried", rhTriedAll: "all {n} tried", rhTriedN: "{n} tried", rhTablesOut: "Not counted: {list}", rhScenarios: "Choose the scenarios that count", rhSeeRun: "See the round run", rhNeighbours: "Neighbours within the limits", rhNeighbours1: "Neighbours within the limit", rhOf: "{n} of {of}", rhPictureGoal: "The picture draws the result that should be as small or as large as possible, once there is one.", rhWhy: "Why:", rhWorth: "Worth knowing", rhMoreIn: "+{n} more", rhPlacesMore: "{n} more", rhPlacesLess: "Fewer",
   // W: ★ is the best, ✓ the chosen one
   rvAtAll: "all", rvRunsCol: "runs", rvKeyIn: "within the limits", rvKeyOut: "not", rvExTopEach: "The best {n} of each {h}", rvCheckedRows: "Checked: {list}.",
   rvCopyOf: "Copy the command of {mark} {set}", bpNoSteps: "Not known: nothing right beside it was run.",
@@ -96,6 +96,7 @@ export const en = {
   rcAllIn: "{n} recordings",
   rcSomeIn: "{n} of {of} recordings",
   rcTriedN: "{n} recordings",
+  rcMeet: "{k} of {of} recordings meet {lim}",
   rcNoneMeets: "No recording meets the limits",
   rcNoneMeets1: "No recording meets the limit",
   rcCount: "{n} recordings",

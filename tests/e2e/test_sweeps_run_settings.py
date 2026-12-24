@@ -169,7 +169,7 @@ def test_a_round_that_is_not_whole(pg):
         good = f.read()
     at = good.index("\nimport ") + 1
     with open(prog, "w", encoding="utf-8") as f:
-        f.write(good[:at] + "import sys\nif sys.argv[sys.argv.index('azimuth') + 1] == '140':\n    sys.exit('out of range')\n" + good[at:])
+        f.write(good[:at] + "import sys\nif sys.argv[sys.argv.index('azimuth') + 1] == '140':\n    sys.exit('azimuth out of range')\n" + good[at:])
     ended = f"k => {st}.loopProgress?.points.length === k && !{st}.loopProgress.running"
 
     def back(k):

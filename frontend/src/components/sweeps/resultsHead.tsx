@@ -39,15 +39,13 @@ export function besideWords(t: TFn, s: Study, p: Own): string {
 
 const MARKS: Record<NonNullable<ConclusionHead["mark"]>, Mark> = { star: "ok", none: "circle", luck: "luck", chosen: "check" };
 /** The mark a line begins with: whose it is. A place that is not the best is circled as in the picture. */
-function LineMark({ mark }: { mark: ConclusionHead["lines"][number]["mark"] }) {
+function lineMark(mark: ConclusionHead["lines"][number]["mark"]): ReactNode {
   if (mark === null) return null;
   if (typeof mark === "number") return <span className="fr-num">{mark}</span>;
   return mark === "none" ? <span className="fr-star open" aria-hidden="true">○</span> : mark === "chosen" ? <span className="fr-star check">✓</span> : <span className={`fr-star ${mark === "luck" ? "luck" : "ok"}`}>★</span>;
 }
-/** What the headline of a state tells by itself: the strip does not say it again, nor offer the same buttons. */
-export const TOLD: Partial<Record<State, string[]>> = { missing: ["runs_missing"], incomplete: ["runs_missing", "lacking"], unmatched: ["runs_missing", "round_not_matched"], never_sent: ["lacking"] };
 /** What the strip says in its own line, with its way out: not told twice. */
-const IN_STRIP = new Set(["h_program", "h_program_in", "h_missing", "h_missing1", "h_unmatched_round", "h_part"]);
+const IN_STRIP = /^h_(program|missing|unmatched_round|part)/;
 
 export function headOf(t: TFn, s: Study, c: Conclusion | null, error: string): Head {
   const a = s.answer!, h = c?.head;
@@ -58,9 +56,9 @@ export function headOf(t: TFn, s: Study, c: Conclusion | null, error: string): H
   const from = h.title_set === null ? "" : tableOf(s, h.title_set), told = new Set([h.title.text, ...h.lines.flatMap((x) => x.parts.map((y) => y.text)), ...h.notes.map((x) => x.text)]);
   const line = (x: ConclusionHead["lines"][number], k: number): ReactNode => {
     const first = x.parts[0]?.code === "h_set" ? x.parts[0] : null, rest = first ? x.parts.slice(1) : x.parts, near = x.parts.some((y) => /^h_(beside|unknown)/.test(y.code));
-    return <span key={k} className={first ? "rv-both" : undefined} data-place={x.mark ?? undefined} title={near ? t("rhBesideTip") : undefined}><LineMark mark={x.parts[0]?.code.startsWith("h_star") ? null : x.mark} />{first && <><b><bdi>{said(t, first)}</bdi></b>{rest.length > 0 && " · "}</>}{partsSaid(t, rest, !first)}</span>;
+    return <span key={k} className={first ? "rv-both" : undefined} data-place={x.mark ?? undefined} title={near ? t("rhBesideTip") : undefined}>{lineMark(x.parts[0]?.code.startsWith("h_star") ? null : x.mark)}{first && <><b><bdi>{said(t, first)}</bdi></b>{rest.length > 0 && " · "}</>}{partsSaid(t, rest, !first)}</span>;
   };
   return { state: h.state, mark: h.title_set === null ? null : h.mark && MARKS[h.mark], tone: h.tone ?? undefined, main: h.main, title: <>{h.title_set === null ? partsSaid(t, [h.title], true) : <bdi>{partsSaid(t, [h.title])}</bdi>}{from && <span className="fr-from"> <bdi>{from}</bdi></span>}</>, lines: h.lines.map(line),
-    notes: h.notes.filter((x) => !IN_STRIP.has(x.code)).map((x) => partsSaid(t, [x], true)),
+    notes: h.notes.filter((x) => !IN_STRIP.test(x.code)).map((x) => partsSaid(t, [x], true)),
     more: [...c.said.filter((x) => !told.has(x.text)).map((x) => said(t, x)), ...(c.other_tables ?? []).map((x) => (x.said ? said(t, x.said) : "")).filter(Boolean), ...leftOutText(t, s)] };
 }

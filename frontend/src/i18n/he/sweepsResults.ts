@@ -82,6 +82,7 @@ export const he: typeof en = {
   rcAllIn: "{n} הקלטות",
   rcSomeIn: "{n} מתוך {of} הקלטות",
   rcTriedN: "{n} הקלטות",
+  rcMeet: "{k} מתוך {of} הקלטות בתוך {lim}",
   rcNoneMeets: "אף הקלטה לא בתוך הגבולות",
   rcNoneMeets1: "אף הקלטה לא בתוך הגבול",
   rcCount: "{n} הקלטות",

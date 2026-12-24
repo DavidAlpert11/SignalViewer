@@ -6,8 +6,9 @@ import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { bestIndex, runLeft, runNear, showInData } from "../../sweeps/best";
 import { besideRun, canRun, choose, chosenApart, judgeSaid, said, useConclusion, val, type Conclusion, type SetValues, type WhatIf } from "../../sweeps/conclusion";
-import { heldOf, partOf } from "../../sweeps/coverage";
+import { heldOf, partOf, TOLD } from "../../sweeps/coverage";
 import { closerWay, leftWords } from "../../sweeps/around";
+import { lacking, runMissing } from "../../sweeps/missing";
 import { goFlow } from "../../sweeps/goFlow";
 import { openPart } from "../../sweeps/columnsPage";
 import { askClean } from "../../sweeps/askClean";
@@ -28,7 +29,7 @@ import { chooseUnmatched, isUnsaved, loopAction, rerunRound, useStudyPanel } fro
 import AcrossView from "./AcrossView";
 import AnswerFrame from "./AnswerFrame";
 import AskLines from "./AskLines";
-import { headOf, TOLD } from "./resultsHead";
+import { headOf } from "./resultsHead";
 import SmallTable from "./SmallTable";
 import { tablesTable, whoTable } from "../../sweeps/smallTable";
 import BossPage from "./BossPage";
@@ -111,7 +112,9 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const matched = (how: "by_number" | "left_out") => go(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; if (nomatch) await chooseUnmatched(nomatch, how); });
   const goOn = lost && strip.s && canTick(study, strip.s) && act("go_on", () => goOnWithout(lost), t("tpGoOn"), { className: "tp-go-on" });
   const lostBtn = runs && lostN > 0 && act("run_again", runAgain, lostN === 1 ? t("rvRunMissing1") : t("rvRunMissing", { n: fmtInt(lostN, lang) }), { id: "run-lost", title: failed?.again ? said(t, failed.again) : undefined });
-  const completes = runs && (never?.next ?? 0) > 0 && act("complete", complete, t("rvCompleteN", { n: fmtInt(never!.next, lang) }));
+  // the scenarios that are missing: those that decide the best first; a table alone gets the list of its runs
+  const completes = runs && (never?.next ?? 0) > 0 ? act("complete", complete, t("rvCompleteN", { n: fmtInt(never!.next, lang) }))
+    : lacking(a.counts) > 0 && act("complete", () => { void runMissing(study, t, () => saveStudyDialog(t)); }, t("scRunMissing"), { title: t("scRunMissingHint") });
   const values = act("scenarios", () => { goFlow("columns"); openPart("scenarios"); }, t("rhScenarios"));
   const limit = act("limit", () => goFlow("columns"), t("rvChangeLimit"));
   const acts = <>
