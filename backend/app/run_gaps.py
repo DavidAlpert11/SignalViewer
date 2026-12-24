@@ -15,16 +15,24 @@ _ORDER = [(0, r"gps|gnss|imu|gyro|acc(el)?|baro|mag|airspeed|sensor|ubx|gga|rmc"
 MOST = 60                   # channels asked
 
 W: Dict[str, Dict[str, str]] = {
-    "en": {"loop": "{m} away from its command", "nav": "{o} away from {r}", "dip": "{s} gone and back", "gap": "samples missing", "spike": "{s} jumping", "stuck": "{s} frozen",
+    "en": {"missing": "{s} without samples", "during": "It began {after} after {a} ({t0}), and closed {closed} after that ended.",
+           "during1": "It began together with {a} ({t0}), and closed {closed} after that ended.",
+           "during0": "It came and went together with {a} ({t0}).", "once": "It happened once: a match in time, not proof.", "loop": "{m} away from its command", "nav": "{o} away from {r}", "dip": "{s} leaving its level and coming back", "gap": "samples missing", "spike": "{s} jumping", "stuck": "{s} frozen",
            "saturated": "{s} at its limit", "head": "{a}, and {lag} after it {b} - {n} of {m} times", "same": "{a}, and at the same moment {b} - {n} of {m} times",
            "also": "Then {b}, {n} times.", "alone": "{a} also happened {k} times without it.", "alone1": "{a} also happened once without it.",
            "other": "{b} also happened {k} times without it.", "other1": "{b} also happened once without it.",
-           "note": "What followed what - not proof of a cause.", "lag": "{d} s"},
-    "he": {"loop": "{m} רחוק מהפקודה שלו", "nav": "{o} רחוק מ־{r}", "dip": "{s} נעלם וחזר", "gap": "דגימות חסרות", "spike": "{s} קופץ", "stuck": "{s} קפוא",
+           "note": "What followed what - not proof of a cause.", "lag": "{d} s",
+           "why": "The rest of the recording foretells {p} % of it from {s}{lag}.", "why_lag": ", {d} s before it", "why_with": "; which of the two leads cannot be told",
+           "own": "{s} moves with it in the rest of the recording, but not here: only {p} % of it.", "s_nav": "the error of {o}", "s_loop": "the error of {m}"},
+    "he": {"missing": "{s} בלי דגימות", "during": "הוא התחיל {after} אחרי {a} ({t0}), ונסגר {closed} אחרי שזה נגמר.",
+           "during1": "הוא התחיל יחד עם {a} ({t0}), ונסגר {closed} אחרי שזה נגמר.",
+           "during0": "הוא בא והלך יחד עם {a} ({t0}).", "once": "זה קרה פעם אחת: התאמה בזמן, לא הוכחה.", "loop": "{m} רחוק מהפקודה שלו", "nav": "{o} רחוק מ־{r}", "dip": "{s} עזב את הרמה שלו וחזר", "gap": "דגימות חסרות", "spike": "{s} קופץ", "stuck": "{s} קפוא",
            "saturated": "{s} בגבול שלו", "head": "{a}, ואחרי {lag} גם {b} - {n} מתוך {m} פעמים", "same": "{a}, ובאותו רגע גם {b} - {n} מתוך {m} פעמים",
            "also": "אחר כך {b}, {n} פעמים.", "alone": "{a} קרה עוד {k} פעמים בלי זה.", "alone1": "{a} קרה עוד פעם אחת בלי זה.",
            "other": "{b} קרה עוד {k} פעמים בלי זה.", "other1": "{b} קרה עוד פעם אחת בלי זה.",
-           "note": "מה בא אחרי מה - לא הוכחה לסיבה.", "lag": "{d} שניות"}}
+           "note": "מה בא אחרי מה - לא הוכחה לסיבה.", "lag": "{d} שניות",
+           "why": "לפי שאר ההקלטה, {s} מנבא {p}% ממנו{lag}.", "why_lag": ", {d} שניות לפניו", "why_with": "; אי אפשר לדעת מי מהשניים מוביל",
+           "own": "בשאר ההקלטה {s} זז איתו, אבל לא כאן: רק {p}% ממנו.", "s_nav": "השגיאה של {o}", "s_loop": "השגיאה של {m}"}}
 
 
 def order_of(name: str) -> Optional[int]:
@@ -66,13 +74,16 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
             continue
         ref = yc[ok][np.clip(np.searchsorted(tc[ok], tm, "right") - 1, 0, int(ok.sum()) - 1)]
         err = ym - ref
-        if rp.wraps(m, ym):
+        turn = max(float(np.nanmax(ym, initial=0) - np.nanmin(ym, initial=0)), float(np.ptp(yc[ok])))
+        if rp.wraps(m, ym) or rp.wraps(c, yc[ok]) or (300 < turn <= 361 and re.search(r"course|heading|yaw|bearing|psi|azim|track", m.lower())):
             err = (err + 180.0) % 360.0 - 180.0
         e = gaps.on_clock(g, tm, err)
         level, eps = gaps.episodes(g, e, floor=0.05 * float(np.ptp(yc[ok])))
         eps = _answering(g, gaps.on_clock(g, tc[ok], yc[ok] - yc[ok].min()), eps)
-        out.append({"id": m, "kind": "loop", "words": {"m": _iso(m)}, "e": e, "level": level, "episodes": eps, "order": order_of(m), "signals": [c, m]})
+        out.append({"id": m, "kind": "loop", "words": {"m": _iso(m)}, "e": e, "level": level, "episodes": eps, "order": order_of(m), "signals": [c, m],
+                    "signed": _hold(g, tm, err)})
     out += _navigation(store, rid, g)
+    out += _missing(store, rid, g)
     judged = {c["signals"][1] for c in out if c["kind"] == "loop"}      # a signal with a command is said against it, once
     flags: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
     for f in store.overview(rid)["flags"]:
@@ -85,6 +96,69 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
         eps = [{"t0": float(f["a"]), "t1": float(f["b"]), "peak": 1.0, "at": float(f["a"])} for f in sorted(fs, key=lambda f: f["a"])]
         out.append({"id": f"{kind}:{sig}", "kind": kind, "words": {"s": _iso(sig)}, "e": e, "level": 0.5, "episodes": eps, "order": order_of(sig) if sig else 0, "signals": [sig] if sig else []})
     return g, out[:MOST]
+
+
+def _missing(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
+    """A source that went silent: its signals not numbers together, from .. to (a multi-rate file's empty cells, coming and
+    going all the time, are not this)."""
+    by: Dict[Tuple[Tuple[float, float], ...], List[str]] = {}
+    for n, sg in store.get(rid).run.signals.items():
+        if sg.labels or not getattr(sg, "loaded", True):
+            continue
+        t, y = store.signal(f"{rid}/{n}")
+        bad = ~np.isfinite(np.asarray(y, dtype=np.float64))
+        if not bad.any() or bad.mean() > 1 / 3 or len(t) < 20:
+            continue
+        edge = np.flatnonzero(np.diff(np.r_[0, bad.astype(int), 0]))
+        runs = tuple((round(float(t[a]), 3), round(float(t[min(b, len(t) - 1)]), 3)) for a, b in zip(edge[::2], edge[1::2]) if b - a >= 3)
+        if runs and len(edge) // 2 <= 12:
+            by.setdefault(runs, []).append(n)
+    out = []
+    for spans, names in by.items():
+        heads = {re.split(r"[./\[]", n)[0] for n in names}
+        who = heads.pop() if len(heads) == 1 and len(names) > 1 else names[0]
+        e = np.zeros(len(g))
+        for a, b in spans:
+            e[(g >= a) & (g <= b)] = 1.0
+        out.append({"id": "missing:" + who, "kind": "missing", "words": {"s": _iso(who)}, "e": e, "level": 0.5, "order": order_of(names[0]), "signals": names,
+                    "episodes": [{"t0": a, "t1": b, "peak": 1.0, "at": a} for a, b in spans]})
+    return out
+
+
+CHANCE = 0.05               # a gap put anywhere else in the recording must find such a match less often than this
+
+
+def during(g: np.ndarray, ch: List[Dict[str, Any]], c: Dict[str, Any], ep: Dict[str, float]) -> Optional[Dict[str, Any]]:
+    """A gap that happened once: what else was out over the same stretch - it began before (or with) the gap AND the gap
+    closed after it ended. Both edges: one alone is met by almost anything. The one that covers it most - and nothing when
+    the same gap put elsewhere in the recording would find one too (a recording where something is always out)."""
+    tol = max(3 * float(g[1] - g[0]), 0.003 * float(g[-1] - g[0]))
+    long = ep["t1"] - ep["t0"]
+    asked = [(q, a) for q in ch for a in q["episodes"]
+             if q is not c and q["kind"] != "spike" and not (q["order"] is not None and c["order"] is not None and q["order"] >= c["order"])
+             and not (q["order"] is None and q["kind"] == "loop")              # which of two loops stands first is not known
+             and not set(q["signals"]) & set(c["signals"])]
+    if not asked:
+        return None
+    A0, A1 = (np.array([a[k] for _q, a in asked]) for k in ("t0", "t1"))
+
+    def cover(t0: float) -> np.ndarray:
+        t1 = t0 + long
+        after, closed = t0 - A0, t1 - A1
+        got = (np.minimum(t1, A1) - np.maximum(t0, A0)) / np.maximum(1e-9, np.maximum(t1, A1) - np.minimum(t0, A0))
+        fits = (after >= -tol) & (after <= max(0.5 * long, tol)) & (closed >= -tol) & (closed <= max(0.5 * long, tol)) & (got >= 0.5)
+        return np.where(fits, got, 0.0)
+    here = cover(ep["t0"])
+    k = int(np.argmax(here))
+    if not here[k] > 0:
+        return None
+    q, a = asked[k]
+    elsewhere = [t for t in np.linspace(g[0], max(g[0], g[-1] - long), 400) if abs(t - ep["t0"]) > long + tol]
+    chance = float(np.mean([bool(np.any(cover(t))) for t in elsewhere])) if elsewhere else 1.0
+    if chance > CHANCE and len(c["episodes"]) < 3:
+        return None
+    return {"id": q["id"], "kind": q["kind"], "words": q["words"], "signal": (q["signals"] or [None])[0], "t0": a["t0"], "t1": a["t1"], "after": max(0.0, ep["t0"] - a["t0"]),
+            "closed": max(0.0, ep["t1"] - a["t1"]), "cover": float(here[k]), "chance": chance}
 
 
 def _navigation(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
@@ -106,8 +180,137 @@ def _navigation(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
         e = gaps.on_clock(g, b["t"], np.hypot(north, east))
         level, eps = gaps.episodes(g, e, floor=1.0)
         out.append({"id": "nav:" + c["name"], "kind": "nav", "words": {"o": _iso(c["name"]), "r": _iso(ref["name"])}, "e": e, "level": level, "episodes": eps,
-                    "order": 0 if c.get("cls") == "receiver" else 1, "signals": [b["latId"].split("/", 1)[1]]})
+                    "order": 0 if c.get("cls") == "receiver" else 1, "signals": [b[k].split("/", 1)[1] for k in ("latId", "lonId")],
+                    "north": _hold(g, b["t"], north), "east": _hold(g, b["t"], east)})
     return out
+
+
+def _hold(g: np.ndarray, t: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """A signal with its sign on the clock: the mean of each step, between samples the last one."""
+    ok = np.isfinite(t) & np.isfinite(y)
+    t, y = np.asarray(t[ok], dtype=np.float64), np.asarray(y[ok], dtype=np.float64)
+    if len(t) < 2:
+        return np.full(len(g), np.nan)
+    out = y[np.clip(np.searchsorted(t, g, "right") - 1, 0, len(y) - 1)].copy()
+    k = np.clip(np.round((t - g[0]) / (g[1] - g[0])).astype(int), 0, len(g) - 1)
+    n = np.bincount(k, minlength=len(g))
+    s = np.bincount(k, weights=y, minlength=len(g))
+    out[n > 0] = s[n > 0] / n[n > 0]
+    return out
+
+
+def why(store, rid: str, g: np.ndarray, ch: List[Dict[str, Any]], c: Dict[str, Any], ep: Dict[str, float]) -> Optional[Dict[str, Any]]:
+    """WA-12: a gap that may have happened once - does something else in the recording foretell its size, by how the two
+    move together in the REST of it (gaps.foretold)? Asked of every other gap channel and every numeric signal that does not
+    stand after it in the chain, is not part of it and is not a twin of what it measures. The best answer, or the nearest
+    refusal: what usually moves with it and did not this time ("own")."""
+    from svcore import gaps as gp
+    step = float(g[1] - g[0])
+    i, j = int(np.clip(round((ep["t0"] - g[0]) / step), 0, len(g) - 2)), int(np.clip(round((ep["t1"] - g[0]) / step) + 1, 1, len(g)))
+    if c["kind"] == "nav":                               # along the way it went off
+        k = int(np.clip(round((ep["at"] - g[0]) / step), 0, len(g) - 1))
+        d = np.array([c["north"][k], c["east"][k]])
+        d = d / (np.hypot(*d) or 1.0)
+        b = c["north"] * d[0] + c["east"] * d[1]
+    elif c["kind"] == "loop":
+        d, b = np.zeros(2), c["signed"]
+    else:
+        return None
+    if j - i < 3 or not np.isfinite(b).all():
+        return None
+    out = c["e"] > c["level"]
+    reach = max(3, int(round(max(1.0, 0.01 * (g[-1] - g[0])) / step)))
+    asked: List[Tuple[Dict[str, Any], np.ndarray]] = []
+    for q in ch:
+        if q is c or (q["order"] is not None and c["order"] is not None and q["order"] > c["order"]) or set(q["signals"]) & set(c["signals"]):
+            continue
+        if q["kind"] == "nav" and c["kind"] == "nav":
+            asked.append(({"name": q["words"]["o"], "key": "s_nav", "words": q["words"], "signal": q["signals"][0], "order": q["order"]}, q["north"] * d[0] + q["east"] * d[1]))
+        elif q["kind"] == "loop":
+            asked.append(({"name": q["words"]["m"], "key": "s_loop", "words": q["words"], "signal": q["signals"][1], "order": q["order"]}, q["signed"]))
+    mine = _hold(g, *(np.asarray(v, dtype=np.float64) for v in store.signal(f"{rid}/{c['signals'][-1]}")))
+    lr = store.get(rid)
+    n_raw = 0
+    for n, sg in lr.run.signals.items():
+        if n_raw >= MOST:
+            break
+        o = order_of(n)
+        if n in c["signals"] or sg.labels or not getattr(sg, "loaded", True) or (o is not None and c["order"] is not None and o > c["order"]) or o == 5:
+            continue
+        t, y = store.signal(f"{rid}/{n}")
+        s = _hold(g, np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64))
+        if not np.isfinite(s).all() or not np.std(s) > 0:
+            continue
+        n_raw += 1
+        if np.std(mine) > 0 and abs(np.corrcoef(s, mine)[0, 1]) > 0.95:
+            continue                                     # the same quantity again (its twin, its filtered copy)
+        asked.append(({"name": _iso(n), "key": None, "words": {}, "signal": n, "order": o}, s))
+    yes: List[Tuple[float, Dict[str, Any], Dict[str, Any]]] = []
+    no: List[Tuple[float, Dict[str, Any], Dict[str, Any]]] = []
+    for who, a in asked:
+        if not np.isfinite(a).all():
+            continue
+        r = gp.foretold(a, b, out, (i, j), reach)
+        if r["state"] != "unlearnt":
+            before = who["order"] is not None and c["order"] is not None and who["order"] < c["order"]
+            # with it or after it, and not before it in the chain: computed FROM the gap (a controller's next command is a gain
+            # times this very error), or its effect - it explains nothing
+            if (r["lag"] <= 0 and not before) or (r["state"] == "no" and r["learnt"] < 0.6):
+                continue
+        if r["state"] == "yes":
+            yes.append((r["share"], who, r))
+        elif r["state"] == "no":
+            no.append((r["learnt"], who, r))
+    if not yes and not no:
+        return None
+    share, who, r = max(yes or no, key=lambda q: q[0])
+    known = who["order"] is not None and c["order"] is not None and who["order"] < c["order"]
+    return {"by": who, "state": r["state"], "share": r["share"], "lag": r["lag"] * step, "learnt": r["learnt"], "leads": r["lag"] > 0 or known, "asked": len(asked)}
+
+
+def why_words(a: Dict[str, Any], w: Dict[str, str]) -> str:
+    s = w[a["by"]["key"]].format(**a["by"]["words"]) if a["by"]["key"] else a["by"]["name"]
+    p = "%d" % round(100 * a["share"])
+    if a["state"] == "no":
+        t = w["own"].format(s=s, p=p)
+        return t[0].upper() + t[1:]
+    lag = w["why_with"] if not a["leads"] else w["why_lag"].format(d="%.2g" % a["lag"]) if a["lag"] > 0 else ""
+    return w["why"].format(p=p, s=s, lag=lag)
+
+
+def during_words(d: Dict[str, Any], w: Dict[str, str], times: int) -> str:
+    dur = lambda v: w["lag"].format(d=("%.1f" if v >= 1 else "%.2g") % v)          # noqa: E731
+    t0 = w["lag"].format(d="%.1f-%.1f" % (d["t0"], d["t1"])) if d["t1"] < 1e6 else ""
+    key = "during" if d["after"] >= 0.3 else "during1" if d["closed"] >= 0.3 else "during0"
+    text = w[key].format(a=w[d["kind"]].format(**d["words"]), t0=t0, after=dur(d["after"]), closed=dur(d["closed"])).replace(" ()", "")
+    return text + " " + w["once"] if times < 3 else text
+
+
+def reason(store, rid: str, lang: str = "en", kind: str = "") -> Optional[Dict[str, Any]]:
+    """What can be said of the largest gap (of a `kind`): {id, text, t0, t1, said}; None when nothing can."""
+    q = next((x for x in largest(store, rid, lang) if not kind or x["kind"] == kind), None)
+    said = q and ((q["why"] or {}).get("text") or (q["during"] or {}).get("text"))
+    return {**{k: q[k] for k in ("id", "text", "t0", "t1")}, "said": said} if q and said else None
+
+
+def largest(store, rid: str, lang: str = "en") -> List[Dict[str, Any]]:
+    """Every loop / navigation gap's largest episode with its answer, the largest against its own level first."""
+    w = W.get(lang, W["en"])
+    g, ch = channels(store, rid)
+    out = []
+    for c in ch:
+        if c["kind"] not in ("loop", "nav") or not c["episodes"]:
+            continue
+        eps = [q for q in c["episodes"] if q["t0"] > g[0] + 0.01 * (g[-1] - g[0])]      # settling at the start is no gap
+        if not eps:
+            continue
+        ep = max(eps, key=lambda q: q["peak"])
+        a = why(store, rid, g, ch, c, ep)
+        d = during(g, ch, c, ep) if not a or a["state"] != "yes" else None
+        out.append({"id": c["id"], "kind": c["kind"], "text": w[c["kind"]].format(**c["words"]), "t0": ep["t0"], "t1": ep["t1"], "at": ep["at"], "peak": ep["peak"], "level": c["level"],
+                    "why": a and {**{k: a[k] for k in ("state", "share", "lag", "learnt", "leads", "asked")}, "signal": a["by"]["signal"], "text": why_words(a, w)},
+                    "during": d and {**{k: v for k, v in d.items() if k != "words"}, "text": during_words(d, w, len(c["episodes"]))}})
+    return sorted(out, key=lambda q: -q["peak"] / (q["level"] or 1.0))
 
 
 def run_gaps(store, rid: str, lang: str = "en") -> Dict[str, Any]:

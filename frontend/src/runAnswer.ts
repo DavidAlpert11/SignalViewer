@@ -35,6 +35,7 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
       head.push(t("raNav", { name: iso(n.name), d: metres(n.max, lang), t: fmtNum(Math.round(n.t), lang, 6) }));
       const as = [n.seconds !== null ? t("raNavSeconds", { s: fmtNum(Math.round(n.seconds * 10) / 10, lang, 3) }) : "",
         n.times !== null && a.gnss ? t("raNavTimes", { k: fmtNum(n.times >= 3 ? Math.round(n.times) : Math.round(n.times * 10) / 10, lang, 3), ref: iso(a.gnss.name) }) : ""].filter(Boolean);
+      if (a.why) lead.push(a.why);
       if (as.length) lead.push(t("raNavIs", { name: iso(n.name), as: as.join(", ") }));
       if (!a.truth && a.ref) lead.push(t("raRefGnss", { ref: iso(a.ref) }));
     }

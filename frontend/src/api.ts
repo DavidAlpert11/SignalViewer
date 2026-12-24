@@ -283,6 +283,8 @@ export interface RunAnswer {
   waypoint: { k: number; d: number; t: number; believed: number | null } | null;
   /** the mode's changes, the first where it began */
   modes?: { t: number; name: string }[];
+  /** WA-12: what came and went with the navigation's largest gap (backend/app/run_gaps.py), in the page's words */
+  why?: string | null;
 }
 
 export interface ReportScan {

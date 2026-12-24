@@ -109,3 +109,75 @@ def test_a_glitch_after_a_glitch_does_not_lead_the_line(tmp_path):
     s.open_file(str(p))
     g = run_gaps(s, next(k for k in s.runs if k != "derived"))
     assert len(g["links"]) == 1 and g["head"] is None         # kept in the list, not said over the recording
+
+
+# ---- WA-12: a gap that happened once
+
+def _slow(r, n):
+    k = int(r.integers(5, 200))
+    w = np.convolve(r.normal(0, 1, n + 400), np.ones(k) / k ** .5, "same")[200:200 + n]
+    return w / w.std()
+
+
+def test_the_rest_of_the_recording_foretells_the_gap_or_refuses_to():
+    r, n = np.random.default_rng(6), len(G)
+    reach = 40
+    said = {"cause": [], "own": [], "moment": []}
+    for _ in range(25):
+        i, lag, k = int(r.integers(400, 3200)), int(r.integers(1, 36)), r.choice([-1, 1]) * r.uniform(.3, 3)
+        j = i + int(r.integers(20, 200))
+        out, near = np.zeros(n, dtype=bool), (i, j + lag)
+        out[i:j + lag] = True
+        a = _slow(r, n)
+        hit = a.copy()
+        hit[i:j] += 15
+        rest = abs(k) * 0.5 * _slow(r, n)
+        said["cause"].append(gaps.foretold(hit, k * np.roll(hit, lag) + rest, out, near, reach)["state"])
+        b = k * np.roll(a, lag) + rest
+        b[i:j] += 15 * abs(k)
+        said["own"].append(gaps.foretold(a, b, out, near, reach)["state"])
+        c = _slow(r, n)
+        c[i:j] += 15
+        said["moment"].append(gaps.foretold(hit, c, out, near, reach)["state"])
+    assert said["cause"].count("yes") >= 24 and said["own"].count("no") >= 24 and said["moment"].count("yes") == 0, said
+
+
+def _mission(tmp_path, lost=(80.0, 95.0), name="m.csv"):
+    r, t = np.random.default_rng(7), np.arange(0, 200, 0.1)
+    lat, lon = 32 + t * 1e-5, 35 + t * 1e-5
+    noise = lambda s: r.normal(0, s, t.size) / 111320.0                             # noqa: E731
+    gps = np.c_[lat + noise(1.0), lon + noise(1.0), 100 + r.normal(0, 1, t.size)]
+    off = np.interp(t, [0, 82, 95, 100, 200], [0, 0, 14, 0, 0]) / 111320.0
+    if lost:
+        gps[(t >= lost[0]) & (t < lost[1])] = np.nan
+    p = tmp_path / name
+    rows = np.c_[t, lat, lon, np.full(t.size, 100.0), lat + off + noise(0.2), lon + noise(0.2), np.full(t.size, 100.0), gps]
+    head = "time,truth.lat,truth.lon,truth.alt,nav.lat,nav.lon,nav.alt,gps.lat,gps.lon,gps.alt"
+    p.write_text(head + "\n" + "\n".join(",".join("" if np.isnan(v) else "%.8f" % v for v in row) for row in rows) + "\n", encoding="utf-8")
+    s = Store()
+    s.open_file(str(p))
+    return s, next(k for k in s.runs if k != "derived")
+
+
+def test_once_both_edges_must_match_and_it_is_said_as_a_match_in_time(tmp_path):
+    from app.run_gaps import reason
+    s, rid = _mission(tmp_path)
+    q = reason(s, rid, "en", "nav")
+    said = q["said"].replace("\u2068", "").replace("\u2069", "")
+    assert q["id"] == "nav:nav" and "after gps without samples (80.0-95.0 s)" in said and "a match in time, not proof" in said, said
+    assert "gps בלי דגימות" in reason(s, rid, "he", "nav")["said"].replace("\u2068", "").replace("\u2069", "")
+    s, rid = _mission(tmp_path, lost=(150.0, 165.0), name="other.csv")          # lost at another time: nothing to say
+    assert reason(s, rid, "en", "nav") is None
+
+
+def test_a_controllers_next_command_is_not_the_reason_for_its_own_error(tmp_path):
+    from app.run_gaps import largest
+    r, t = np.random.default_rng(8), np.arange(0, 200, 0.05)
+    cmd, err = 5 * np.sin(t / 7), 0.3 * _slow(r, t.size)
+    err[(t > 100) & (t < 102)] += 8
+    p = tmp_path / "loop.csv"
+    np.savetxt(p, np.c_[t, cmd, cmd - err, 2.5 * err], delimiter=",", header="time,ctrl.roll_cmd,ctrl.roll,ctrl.out", comments="", fmt="%.5f")
+    s = Store()
+    s.open_file(str(p))
+    q = largest(s, next(k for k in s.runs if k != "derived"))
+    assert q and q[0]["id"] == "ctrl.roll" and q[0]["why"] is None, q

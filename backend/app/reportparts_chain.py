@@ -606,6 +606,9 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     r["window"] = w
     try:                                                 # WA-6: what the run came to, over the map
         r["answer"] = chain_answer.answer(p, read, ids, r["stages"], float(lim["values"].get("wpRadius") or 50.0), modes)
+        if r["answer"] and r["answer"].get("nav"):       # WA-12: what came and went with the navigation's gap
+            from app.run_gaps import reason
+            r["answer"]["why"] = (reason(store, rid, lang, "nav") or {}).get("said")
     except Exception:                                    # the stages stand without it
         log.warning("the run's answer could not be made", exc_info=True)
         r["answer"] = None

@@ -441,7 +441,9 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         from app.run_line import line
         for r_ in rids:
             ln = line(p.store, r_, p.lang)
-            if ln.get("tied"):                           # (the largest single finding is listed below anyway)
+            if ln.get("why"):
+                p.say("%s**%s.** %s" % ("%s: " % p.store.get(r_).name if len(rids) > 1 else "", ln["why"]["text"][0].upper() + ln["why"]["text"][1:], ln["why"]["said"]))
+            elif ln.get("tied"):                         # (the largest single finding is listed below anyway)
                 p.say("%s**%s** %s" % ("%s: " % p.store.get(r_).name if len(rids) > 1 else "", ln["head"], ln["lead"]))
     # A1 / A7 / A11 (engineer, sign-off round 5): page 1's items are the events of the one model (vd.events) - the same
     # ids, spans and merged rows as results.json's `events`; a finding that is not a row (a stage's tracking, a special

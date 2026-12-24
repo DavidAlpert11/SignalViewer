@@ -84,6 +84,11 @@ def line(store, rid: str, lang: str = "en") -> Dict[str, Any]:
         more = (w["more1"] if len(kept) == 1 else w["more"].format(n=len(kept))) + " " if kept else ""
         return {**out, "head": tied["head"], "lead": tied["lead"] + " " + more + looked, "t0": e["t0"], "t1": max(e["t1"], first["t"][0]),
                 "signal": (src["signals"] or [None])[-1], "tied": True}
+    from app.run_gaps import reason                      # WA-12: the largest gap, and what came and went with it
+    why = reason(store, rid, lang)
+    if why:
+        looked = "%s: %s " % (why["text"][0].upper() + why["text"][1:], why["said"]) + looked
+        out["why"] = why
     if not kept:
         return {**out, "head": w["none"] + ".", "lead": looked}
     top = kept[0]
