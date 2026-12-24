@@ -9,7 +9,7 @@
    computes every value on all the data (backend/svcore/docfields.py) and draws the page / PDF / Word
    (backend/app/reportdoc.py). What cannot be found is said in place, never left out without a word. */
 import { dropPrompts, stripMdComments } from "./editText";
-import { actions, activeTab, clone, colorLines, gridCells, DEFAULT_LINE_WIDTH, nameColour, onTimeAxis, rangeKey, shownPlot, signalName, styledSignal, useApp, type Plot, type PlotSignal, type ReportMeta, type Tab, type Workspace } from "./store";
+import { actions, activeTab, clone, colorLines, gridCells, DEFAULT_LINE_WIDTH, nameColour, onTimeAxis, rangeKey, shownPlot, signalName, styledSignal, useApp, type Plot, type PlotSignal, type ReportMeta, type Tab, type ReportDoc, type Workspace } from "./store";
 import { labelsOf } from "./values";
 import { lineLook, setpointsIn } from "./desired";
 import { translate, type TKey } from "./i18n";
@@ -38,6 +38,7 @@ export const PARTS = ["toc", "requirements", "overview", "health", "runs", "trac
  *  editor's suggestions); `ready` opens the last studies when nothing is open and waits for their answers. */
 interface SweepSource {
   data: (lang: Lang, name?: string) => Record<string, unknown> | null; name: () => string; made: (path: string) => void;
+  /** what the heading over it says now: the tables that are counted */ title: (name?: string) => string;
   has: (name: string) => boolean; names: () => string[]; ready: () => Promise<void>;
 }
 let sweepSource: SweepSource | null = null;
@@ -117,11 +118,24 @@ export function defaultDocText(ws: Workspace, lang: Lang): string {
 }
 
 /** The text of the session's report: what the user wrote, else the default made from the old form. */
-export const docText = (ws: Workspace, lang: Lang) => ws.report?.doc?.text ?? defaultDocText(ws, lang);
+export const docText = (ws: Workspace, lang: Lang): string => {
+  const d = ws.report?.doc;
+  if (!d) return defaultDocText(ws, lang);
+  const now = d.own ? sweepTitle(d.text) : "";
+  return d.own && now && now !== d.own ? d.text.replace(headingOf(d.own), (_m, h: string) => `${h} ${now}`) : d.text;
+};
+const headingOf = (title: string) => new RegExp(`^(#{1,2}) ${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[ \\t]*$`, "m");
+/** The title of the first sweep a text shows, as its table is counted now ("": it is not open). */
+const sweepTitle = (text: string): string => { const m = /\[\[\s*sweep(?:\s+([^\]|]*?))?\s*(?:\||\]\])/i.exec(text); return m ? sweepSource?.title(m[1]?.trim() || undefined) ?? "" : ""; };
+/** A text as it is kept: the app's own heading stays the app's while nobody typed over it. */
+export function docOf(ws: Workspace, text: string, own = ws.report?.doc?.own): ReportDoc {
+  const mine = own && [sweepTitle(text), own].find((x) => x && headingOf(x).test(text));
+  return { v: 1, text, ...(mine ? { own: mine } : {}) };
+}
 
 /** Add a piece at the end of the report (a plot's "Add to report", Compare's verdict) - inside a commit. */
 export function appendToDoc(ws: Workspace, lang: Lang, piece: string): Workspace {
-  ws.report = { ...metaOf(ws, lang), doc: { v: 1, text: placePiece(docText(ws, lang), piece) } };
+  ws.report = { ...metaOf(ws, lang), doc: docOf(ws, placePiece(docText(ws, lang), piece)) };
   return ws;
 }
 

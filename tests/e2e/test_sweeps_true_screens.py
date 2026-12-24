@@ -47,10 +47,11 @@ def test_an_example_over_a_table_is_itself_and_opens_with_its_rounds(pg, tmp_pat
     pg.locator(".rc-run:enabled").click()
     pg.wait_for_selector(".sw-flow[data-flow=results] .rv-body[data-state=missing]", timeout=90000)
     assert "★" not in pg.locator(".fr-say").inner_text()
+    said = pg.locator(".fr-answer").inner_text().strip()
     _flow(pg, "next")
     _run_tab(pg, "rounds")
     pg.wait_for_selector("[data-testid=sw-best-run].short")
-    assert "★" not in pg.locator("[data-testid=sw-best-run]").inner_text()
+    assert "★" not in pg.locator("[data-testid=sw-best-run]").inner_text() and pg.locator("[data-testid=sw-best-run] .card-title").inner_text() == said      # W9: Results' own headline
     # opened again, its table is there at once
     path = pg.evaluate(f"{STUDY}.path")
     pg.locator(".topbar .file-menu-btn").click()

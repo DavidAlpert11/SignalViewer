@@ -286,8 +286,15 @@ def test_a_best_that_is_not_final_has_no_star(wide, tmp_path, state):
     pg.locator(".dialog .fs-row", has_text="t.svstudy.json").click()
     pg.click(".dialog-foot .btn.primary")
     pg.wait_for_selector(".sw-steps")
+    # no table is open yet: the study's own card says what Results will, by the same head
+    pg.locator(".sw-step-btn[data-flow=results]").click()
+    card = pg.locator(f"[data-testid=sw-best-run][data-state={state}]")
+    card.wait_for()
+    assert "★" not in card.inner_text(), card.inner_text()
+    head = card.locator(".card-title").inner_text()
     _results(pg)
     said = _see(pg, state)
+    assert pg.locator(".fr-answer").inner_text().replace(" ", "").strip() == head.replace(" ", ""), head
     assert title in said and line in said and "★" not in said, said
     assert pg.locator(".op [data-mark=star]").count() == 0 and "★" not in pg.locator(".fr-figbar h2").inner_text()
     assert "★" not in pg.locator(".fr").inner_text().replace("around ★", ""), pg.locator(".fr").inner_text()

@@ -16,9 +16,9 @@ const sourceOf = (s: Study): string => s.columns.find((c) => c.why?.code === "so
 const inputsOf = (s: Study, v: SetValues): SetValues => Object.fromEntries(Object.entries(v).filter(([k]) => k !== sourceOf(s)));
 const fromOf = (s: Study, v: SetValues): string => { const x = v[sourceOf(s)]; return x === undefined ? "" : ` \u2068${String(x).replace(/\.[a-z0-9]{2,8}$/i, "")}\u2069`; };
 const TICKS = 5;                             // more ticked than this: a list to run, not a choice
-interface Way { key: string; mark: string; values: SetValues; note?: string; /** pointed at: ticked, open, asked for */ mine?: boolean }
+interface Way { key: string; /** it cannot be judged now, so it cannot be taken */ gone?: boolean; mark: string; values: SetValues; note?: string; /** pointed at: ticked, open, asked for */ mine?: boolean }
 
-export default function ChooseOne({ study, c, line, primary, bare }: { study: Study; c: Conclusion | null; /** the one the open line shows (gain 1) */ line?: SetValues | null; primary: boolean;
+export default function ChooseOne({ study, c, line, primary, bare, uncounted }: { /** J13: its round is not counted, and the way to count it again */ uncounted?: { name: string; count: () => void }; study: Study; c: Conclusion | null; /** the one the open line shows (gain 1) */ line?: SetValues | null; primary: boolean;
   /** opened by another button (*Edit*): no button of its own */ bare?: boolean }) {
   const t = useT();
   const open = useScreen(study.tableId).choosing;
@@ -26,12 +26,12 @@ export default function ChooseOne({ study, c, line, primary, bare }: { study: St
   return (
     <span className="cho">
       {!bare && <button className={`btn ${primary ? "primary sw-main-act" : "outline"} cho-btn`} data-act="choose" aria-haspopup="dialog" aria-expanded={open} onClick={() => set(!open)}>{t("rvChoose")}</button>}
-      {open && <Box study={study} c={c} line={line} edit={bare} close={() => set(false)} />}
+      {open && <Box study={study} c={c} line={line} edit={bare} uncounted={uncounted} close={() => set(false)} />}
     </span>
   );
 }
 
-function Box({ study, c, line, edit, close }: { study: Study; c: Conclusion | null; line?: SetValues | null; /** the choice is edited: it is the one that is taken */ edit?: boolean; close: () => void }) {
+function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: string; count: () => void }; study: Study; c: Conclusion | null; line?: SetValues | null; /** the choice is edited: it is the one that is taken */ edit?: boolean; close: () => void }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null), first = useRef<HTMLInputElement>(null);
   const pinned = study.view.pinned, ticks = study.view.rerun, want = useScreen(study.tableId).want ?? null;
@@ -68,7 +68,7 @@ function Box({ study, c, line, edit, close }: { study: Study; c: Conclusion | nu
   // what was asked for by its own button, ticked, open or shown by the open line comes first: it is what one looks at
   const all: Way[] = [
     ...(want ? [{ key: "want", mark: "", values: want, mine: true }] : []),
-    ...(edit && c?.chosen ? [{ key: "chosen", mark: "✓", values: c.chosen.set as SetValues, note: c.chosen.now ? placeSaid(c.chosen.now as unknown as ConclusionPlace) : "", mine: true }] : []),
+    ...(edit && c?.chosen ? [{ key: "chosen", mark: "✓", values: c.chosen.set as SetValues, note: c.chosen.now ? placeSaid(c.chosen.now as unknown as ConclusionPlace) : uncounted ? t("rhUncounted", { name: iso(uncounted.name) }) : said(t, c.chosen.said), mine: true, gone: !c.chosen.now }] : []),
     ...ticked.map((values, i) => ({ key: `t${i}`, mark: "", values, note: t("rvChooseTicked"), mine: true })),
     ...(row ? [{ key: "row", mark: "", values: row, note: t("rvChooseOpen"), mine: true }] : []),
     ...(line ? [{ key: "line", mark: "", values: line, note: t("rvChooseLine"), mine: true }] : []),
@@ -81,7 +81,7 @@ function Box({ study, c, line, edit, close }: { study: Study; c: Conclusion | nu
   const id = (v: SetValues) => JSON.stringify(Object.entries(v).sort()), marks = new Map((c?.places ?? []).map((p) => [id(p.values as SetValues), p.n === 1 ? "★" : String(p.n)]));
   const seen = new Set<string>(), ways = all.filter((w) => { const k = id(w.values); if (seen.has(k)) return false; seen.add(k); return true; }).map((w) => ({ ...w, mark: w.mark || marks.get(id(w.values)) || "" }));
   // ★ alone is taken for granted only while it is solid, or nothing else is
-  const at = ways.find((w) => w.key === key) ?? (ways[0]?.mine || (c?.best && !c.lead) ? ways[0] : undefined);
+  const at = ways.find((w) => w.key === key && !w.gone) ?? (!ways[0]?.gone && (ways[0]?.mine || (c?.best && !c.lead)) ? ways[0] : undefined);
   // (what was ticked or is open is on its way: Enter must not take another one meanwhile)
   const waits = (ticks.length > 0 && ticks.length <= TICKS && !ticked.length) || (pinned !== null && !row);
   const ok = async () => {
@@ -91,7 +91,7 @@ function Box({ study, c, line, edit, close }: { study: Study; c: Conclusion | nu
   };
   return (
     <div className="popover cho-box" role="dialog" aria-label={t("rvChoose")} ref={box}>
-      {ways.map((w) => <label key={w.key} className="cho-way"><input type="radio" name="cho" checked={at === w} onChange={() => setKey(w.key)} /> <span>{w.mark && <b className={w.mark === "★" ? "fr-star ok" : ""}>{w.mark}</b>}<bdi>{setSaid(inputsOf(study, w.values))}</bdi>{fromOf(study, w.values)}{w.note && <span className="hint cho-note">{w.note}</span>}</span></label>)}
+      {ways.map((w) => <label key={w.key} className="cho-way"><input type="radio" name="cho" disabled={w.gone} checked={at === w} onChange={() => setKey(w.key)} /> <span>{w.mark && <b className={w.mark === "★" ? "fr-star ok" : ""}>{w.mark}</b>}<bdi>{setSaid(inputsOf(study, w.values))}</bdi>{fromOf(study, w.values)}{w.note && <span className="hint cho-note">{w.note}</span>}{w.gone && uncounted && <button className="btn outline sm" data-act="count-it" onClick={uncounted.count}>{t("rhCountIt", { name: iso(uncounted.name) })}</button>}</span></label>)}
       <label className="cho-why"><span>{t("rvChooseWhy")}</span>
         <input ref={first} className="input" value={why} onChange={(e) => setWhy(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void ok(); }} /></label>
       <button className="btn primary cho-ok" disabled={busy || waits || !at} onClick={() => { void ok(); }}>{t("rvChooseThis")}</button>

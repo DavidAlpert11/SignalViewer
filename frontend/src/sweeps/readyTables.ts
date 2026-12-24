@@ -28,6 +28,8 @@ export const countedOf = (s: Study): string[] => { const off = new Set(s.questio
 const notCountedOf = (s: Study): string[] => (togetherOf(s)?.names ?? []).filter((x) => s.question.sourcesNotCounted?.includes(x));
 /** ... and in a report: "design_A + design_C", never "merged (3 tables)". */
 export const namedOf = (s: Study): string => (togetherOf(s) ? countedOf(s).map(stem).join(" + ") : s.name);
+/** What a page of it is headed by and its file is called: the name it was saved by, then the tables that are counted. */
+export const headedOf = (s: Study): string => [...new Set([s.savedAs ? stem(s.savedAs) : "", stem(namedOf(s))])].filter(Boolean).join(" · ");
 export const leftOutTables = (s: Study): string => notCountedOf(s).map(stem).join(", ");
 /** The tables read from files that are in it, by their names in the source column. */
 const partsOf = (s: Study): StudyTable[] => { const m = togetherOf(s); return s.tables.filter((x) => !x.merged && (!m || m.names.includes(x.name))); };

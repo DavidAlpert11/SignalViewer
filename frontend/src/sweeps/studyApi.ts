@@ -2,6 +2,7 @@
    sweeps_farm.py). Types: studyTypes.ts (the W0 contract). */
 import { call } from "../api";
 import type { FromTable } from "./setup";
+import type { ConclusionHead } from "./model";
 import type { CleanPreview, CommandPreview, EditedRuns, RoundTable, SentTable, TryRun, LoopMore, RoundReport, CommonResult, DemoProgress, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
 
 /** C2: each table's files by round, and the history's rounds (the navigator's Tables). */
@@ -51,6 +52,7 @@ export const studyApi = {
   copyWrapper: (study_path: string) => call<{ path: string; existed: boolean }>("/api/sweeps/study/wrapper", { study_path }),
   mapping: (paths: Record<string, string[]>) =>
     call<{ columns: Record<string, string[]>; roles: Record<string, Record<string, string>>; mapping: { table: string; column: string; name: string; score: number }[] }>("/api/sweeps/mapping", { paths }),
+  head: (req: StudyReq) => call<{ head: ConclusionHead | null }>("/api/sweeps/study/head", req),
   common: (req: StudyReq) => call<CommonResult>("/api/sweeps/common", req),
   runs: (req: StudyReq, table: string, rows: number[]) =>
     call<{ table: string; columns: string[]; rows: (number | string | null)[][] }>("/api/sweeps/common/runs", { ...req, table, rows }),

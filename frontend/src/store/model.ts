@@ -158,7 +158,8 @@ export interface ReportMeta { title: string; intro: string; summary: string; lan
   assets?: Record<string, ReportAsset>;
   /** TR20: this report's own signature (a team's template carries it): over the user's from Settings ▸ Reports */
   brand?: ReportBrand }
-export interface ReportDoc { v: 1; text: string }
+/** own: the heading the app wrote for a sweep, not the user - it follows what is counted there; typed over, it is the user's (absent) */
+export interface ReportDoc { v: 1; text: string; own?: string }
 /** TR20: a report's signature - the organisation, the author, a footer line, a logo (a data URL) */
 export interface ReportBrand { org?: string; author?: string; footer?: string; logo?: string }
 /** MSG1 (owner, 2026-11-19): a signal (or byte columns) defined as a stream of messages - which way it goes: only

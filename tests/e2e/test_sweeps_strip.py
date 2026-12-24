@@ -282,3 +282,38 @@ def test_a_filter_on_the_rounds_of_the_study_in_hand(pg, tmp_path):
     pg.wait_for_function(f"{COUNTED} === 'r2,r3'")
     assert pg.evaluate("window.__svSweeps.doc().question.rowFilter") == "round in (2, 3)"
     assert not pg.evaluate("window.__svStudy.state().study.not_counted")          # one thing says it, not two
+
+
+def test_a_reason_stands_only_beside_the_one_it_was_given_for(pg, tmp_path):
+    """J13: a combination of round 2 is chosen with a reason, then round 2 is unticked - the reason, *Edit* and *Undo the choice* are
+    never under another one's headline; ticked again it is all back."""
+    folder = tmp_path / "chosen"; folder.mkdir()
+    _study(folder, 3)
+    _open(pg, folder)
+    if pg.locator(".tp-go-on").count():                                          # (a run of round 3 failed)
+        pg.locator(".tp-go-on").click()
+    pg.wait_for_selector(".rv-body[data-busy='0']:not([data-state=missing])")
+    pg.locator("[data-act=all]").first.click()
+    pg.locator(".sw-sets-table tbody tr", has_text="52").first.locator("input").check()
+    pg.locator("[data-act=choose-ticked]").click()
+    pg.fill(".cho-why input", "the quiet one")
+    pg.locator(".cho-ok").click()
+    pg.wait_for_selector("[data-testid=sw-chosen]:has-text('the quiet one')")
+    top = lambda: "".join(c for c in pg.locator(".fr-say").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    assert "✓" in top() and "azimuth 52" in top()
+    pg.locator(".tp-chip[data-chip=r2] .tp-tick").click()
+    pg.wait_for_selector(".tp-chip[data-chip=r2][data-counted='0']")
+    _idle(pg)
+    pg.wait_for_selector(".rv-body[data-busy='0']")
+    if pg.locator(".fr-answer").get_attribute("data-mark") == "check":           # the headline is still the chosen one's: its reason, and the way back
+        assert "azimuth 52" in pg.locator(".fr-answer").inner_text() and "the quiet one" in top()
+        pg.locator("[data-act=edit]").click()
+        assert "is not counted now" in pg.locator(".cho-way").first.inner_text() and pg.locator(".cho-ok").is_disabled()
+        pg.locator("[data-act=count-it]").click()
+    else:
+        assert pg.locator("[data-testid=sw-chosen]").count() == 0 and "the quiet one" not in top() and pg.locator("[data-act=edit], [data-act=unchoose]").count() == 0
+        assert "chosen one is not among" in pg.locator(".tp-warn[data-warn=note]").inner_text()
+        pg.locator(".tp-chip[data-chip=r2] .tp-tick").click()
+    pg.wait_for_selector(".tp-chip[data-chip=r2][data-counted='1']")
+    pg.wait_for_selector("[data-testid=sw-chosen]:has-text('the quiet one')")
+    assert "azimuth 52" in pg.locator(".fr-answer").inner_text()

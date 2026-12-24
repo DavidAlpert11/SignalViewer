@@ -467,7 +467,7 @@ export interface ByTable { kind: "tables"; columns: string[]; values: Record<str
 export interface ConclusionPreferred { column: string; value: string | number; values: Values | null; set?: number; goal: number | null; holds: boolean | null; stands: Stands | null; beside?: Beside;
   stands_said?: Concluded | null; price: number | null; pct: number | null; line: LinePoint[] | null; said: Concluded; cost_said: Concluded | null; /** the whole of it, as a place */ place?: ConclusionPlace | null }
 /** The decision as it is kept: the study file's `chosen`, a table's own `question.chosen`. */
-export interface Chosen { set: Values; why: string; when: string; goal: number | null; best: { set: Values; goal: number | null } | null }
+export interface Chosen { set: Values; /** of several ready tables: which one it is from */ table?: string | null; why: string; when: string; goal: number | null; best: { set: Values; goal: number | null } | null }
 /** The headline of a conclusion: `lines` at most two, each its parts; `notes` always seen; `main` the action that comes first. */
 export interface ConclusionHead {
   state: Conclusion["state"] | "nothing" | "unmatched" | "never_sent" | "so_far"; mark: "star" | "none" | "luck" | "chosen" | null; tone: "warn" | null;
