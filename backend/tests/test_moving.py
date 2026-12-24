@@ -1,6 +1,8 @@
 """WA-14: what moves on a vehicle, found by its names - the right part, the right way, and nothing guessed."""
+import base64
 import json
 import os
+import re
 import struct
 import sys
 
@@ -60,13 +62,40 @@ def test_the_vehicle_drawn():
     assert moving.vehicle_of(["RCOU.C%d" % k for k in range(1, 5)]) == "drone"
 
 
-@pytest.mark.parametrize("kind, nodes", [("aircraft", ["aileron_l", "aileron_r", "elevator_l", "elevator_r", "rudder"]), ("uav", ["aileron_l", "aileron_r", "elevator_l", "elevator_r", "prop"]),
-                                         ("drone", ["rotor_1", "rotor_2", "rotor_3", "rotor_4"]), ("vehicle", ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"])])
-def test_the_models_have_the_nodes_and_stay_small(kind, nodes):
+SURFACES = ["aileron_l", "aileron_r", "elevator_l", "elevator_r"]
+
+
+@pytest.mark.parametrize("kind, nodes", [("aircraft", SURFACES + ["rudder"]), ("uav", SURFACES + ["prop"]), ("drone", ["rotor_1", "rotor_2", "rotor_3", "rotor_4"]),
+                                         ("missile", ["elevator_l", "elevator_r", "rudder"]), ("ship", []), ("vehicle", ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"])])
+def test_every_model_has_its_moving_nodes_its_accent_and_stays_small(kind, nodes):
     b = open(os.path.join(MODELS, kind + ".glb"), "rb").read()
     j = json.loads(b[20:20 + struct.unpack("<I", b[12:16])[0]])
     at = {n["name"]: n.get("translation") for n in j["nodes"]}
-    assert set(nodes) <= set(at) and all(at[n] for n in nodes) and len(b) < 120_000
+    assert set(nodes) | {"base"} == set(at) and all(at[n] for n in nodes) and len(b) < 340_000
+    for n in j["nodes"]:                                                       # a hinge may lean with its wing, never point the other way
+        x, y, z, w = n.get("rotation") or (0, 0, 0, 1)
+        assert (1 - 2 * (x * x + z * z) if n["name"] == "rudder" else 1 - 2 * (x * x + y * y)) > 0.7
+    # the object's colour: one material, known by its name in the report and by the ratio of its colour in the app's shader
+    ts = open(os.path.join(MODELS, "..", "..", "src", "components", "globe3dParts.ts"), encoding="utf-8").read()
+    accent = json.loads(re.search(r"ACCENT[^=]*= (\[[^\]]*\])", ts).group(1))                # type: ignore[union-attr]
+    mats = {m["name"]: m["pbrMetallicRoughness"]["baseColorFactor"][:3] for m in j["materials"]}
+    assert mats.pop("accent") == accent and all(p.get("material") is not None for m in j["meshes"] for p in m["primitives"])
+    for r, g, bl in mats.values():
+        assert abs(g / r - accent[1] / accent[0]) > 0.2 or abs(bl / r - accent[2] / accent[0]) > 0.2
+
+
+def test_the_reports_model_is_the_files(monkeypatch):
+    from app import scene3d
+    monkeypatch.setattr(scene3d, "MODEL_DIRS", [MODELS])                        # the sources, not an older build beside them
+    scene3d.model.cache_clear()
+    got = scene3d.model("aircraft")["parts"]                                    # type: ignore[index]
+    assert {q["node"] for q in got if q["tint"]} >= {"base", "rudder", "aileron_l"} and not all(q["tint"] for q in got)
+    for q in got:
+        p, i = np.frombuffer(base64.b64decode(q["p"]), "<i2") * q["k"], np.frombuffer(base64.b64decode(q["i"]), "<u2")
+        assert len(p) == len(base64.b64decode(q["n"])) == 3 * len(base64.b64decode(q["a"])) and i.max() < len(p) // 3
+    length = np.concatenate([np.frombuffer(base64.b64decode(q["p"]), "<i2")[::3] * q["k"] for q in got if q["node"] == "base"])
+    assert np.ptp(length) == pytest.approx(37.6, abs=0.1)                       # metres, as in the file
+    scene3d.model.cache_clear()
 
 
 def test_the_reports_scene_turns_the_same_parts(tmp_path):
