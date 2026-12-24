@@ -29,7 +29,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Export the best,** the best 10 or all that meet the limits, as CSV or Excel, each with its command and what it was computed on.
 - **Data says what separates the combinations that meet the limits**, with one plot and its table. Looking there does not change the answer.
 - **One headline says what state the answer is in,** the same on the page, its picture, the page for the boss, the report and the command line: runs missing, a wind nobody has yet, one wind each, may be luck, chosen. No ★ until the best is final.
-- **Neighbours within the limit** is a column of the ranking, to sort by (*Every column*).
+- **Neighbours within the limit** is a column of the ranking, to sort by (*Every column*). It replaces *neighbours hold (%)* and *tolerance (steps)*, which could disagree.
 
 **Sweeps: tables, rounds and tomorrow**
 
