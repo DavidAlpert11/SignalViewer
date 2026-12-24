@@ -138,7 +138,11 @@ def test_each_limited_output_stands_beside_the_goal(tmp_path):
         q = {"roles": {"a": "param", **{c: "output" for c in outputs}}, "goal": {"column": "miss", "direction": "min"},
              "conditions": [{"column": c, "op": op, "value": v} for c, op, v in limits]}
         p = sweep.prepare(df, q)
-        study = S.Study.from_dict({"version": 1, "tables": [{"id": "T1", "paths": [path.name], "roles": q["roles"]}], "chosen": {"set": {"a": chosen}, "why": "", "goal": 1.}}) if chosen is not None else None
+        study = None
+        if chosen is not None:
+            (tmp_path / f"{name}.svstudy.json").write_text(json.dumps({"version": 1, "name": name, "tables": [{"id": "T1", "paths": [path.name], "roles": q["roles"]}], "shared": [{"name": "a"}],
+                                                                       "chosen": {"set": {"a": chosen}, "why": "", "goal": 1.}}))
+            study = S.load(str(tmp_path / f"{name}.svstudy.json"))
         return conclusion(p, sweep.answer(p, q), q, study, study.tables[0] if study else None)["head"]["lines"]
     r = [(0, 12., 24., 5., 90.), (1, 9.47, 20.9, 7., 80.), (2, 11., 19., 6., 70.)]
     first = lambda *x, **y: of(*x, **y)[0]["text"]          # noqa: E731
