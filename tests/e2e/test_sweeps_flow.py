@@ -415,7 +415,7 @@ def test_new_column_in_the_cleaning_step(pg):
     _fresh(pg)
     _step(pg, "roles")
     part(pg, "new").locator(".btn", has_text="Add").click()                        # the form opens only on + Add
-    pg.locator(".sw-seg button", has_text="per parameter set").click()
+    pg.locator(".sw-seg button", has_text="per combination").click()
     pg.locator(".sw-derived-editor input").first.fill("energy_strong_max")
     pg.select_option(".sw-derived-editor select[aria-label='Operation']", "max")
     pg.select_option(".sw-derived-editor select[aria-label='Of the column']", "energy_wh")

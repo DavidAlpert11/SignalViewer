@@ -133,7 +133,7 @@ def test_a_table_with_a_seed_column_gives_the_interval_and_the_verdict(pg, tmp_p
     _idle(pg)
     part(pg, "mc")
     pg.wait_for_function("document.querySelector('.mc-section .mc-found')?.dataset.max === '12'")
-    assert "12 samples per set and scenario" in pg.locator(".mc-section .mc-found").inner_text()
+    assert "12 samples per combination and scenario" in pg.locator(".mc-section .mc-found").inner_text()
     # Goal: the statistic beside the judge, the two levels in words
     _flow(pg, "columns")
     part(pg, "goal")
