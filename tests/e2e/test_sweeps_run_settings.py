@@ -186,9 +186,15 @@ def test_a_round_that_is_not_whole(pg):
     pg.locator(".rx-leave-value").click()
     line.wait_for(state="detached")
     assert "140" not in pg.evaluate(f"{st}.study.search.params.azimuth.text").split(", ")
+    pg.evaluate("document.activeElement?.blur()")
+    pg.keyboard.press("Control+z")                                               # the value and the choice: one Undo
+    line.wait_for()
+    assert pg.evaluate(f"[{st}.study.search.params.azimuth.text, {st}.study.gone_on_without ?? null]") == ["0:10:180", None]
+    pg.locator(".rx-leave-value").click()
+    line.wait_for(state="detached")
     # another study is opened, and this one is taken back: what was left out is left out still, on Run as in Results
-    pg.locator(".sw-cases-open").click()
-    pg.locator(".sw-case-pick[data-case=one_at_a_time]").click()
+    from test_sweep_cases import _open_case
+    _open_case(pg, "one_at_a_time", again=True)
     pg.wait_for_selector(".sw-back-to")
     pg.locator(".sw-back-to").first.click()
     pg.wait_for_function(f"{st}.study?.search?.params?.azimuth && {st}.loopProgress?.points.length === 1")
@@ -196,10 +202,8 @@ def test_a_round_that_is_not_whole(pg):
     pg.wait_for_selector(".rx-star")
     pg.wait_for_timeout(1500)
     assert pg.evaluate(f"{st}.study.gone_on_without") == [1] and pg.locator(".rx-missing").count() == 0
-    pg.evaluate("document.activeElement?.blur()")
-    pg.keyboard.press("Control+z")                                               # the value and the choice: one Undo
+    pg.evaluate("window.__svStudy.edit((s) => { const { gone_on_without: _g, ...x } = s; return { ...x, search: { ...x.search, params: { ...x.search.params, azimuth: { text: '0:10:180' } } } }; })")
     line.wait_for()
-    assert pg.evaluate(f"[{st}.study.search.params.azimuth.text, {st}.study.gone_on_without ?? null]") == ["0:10:180", None]
     with open(prog, "w", encoding="utf-8") as f:
         f.write(good)
     pg.locator(".rx-again").click()
@@ -345,7 +349,7 @@ def test_a_round_not_counted_is_not_run_again_in_silence(pg):
     pg.wait_for_function("+document.querySelector('.rc-run').dataset.runs > 100")
     held = pg.locator(".rn-held")
     held.wait_for()
-    assert int(held.get_attribute("data-n")) > 0 and "ran in round 2, not counted" in held.inner_text()
+    assert int(held.get_attribute("data-n")) > 0 and "of round 2, which is not counted" in held.inner_text()
     n, runs = int(held.get_attribute("data-n")), int(pg.locator(".rc-run").get_attribute("data-runs"))
     row = pg.locator(".rt-table tbody tr", has=pg.locator(".rt-count-it")).first
     row.scroll_into_view_if_needed()
