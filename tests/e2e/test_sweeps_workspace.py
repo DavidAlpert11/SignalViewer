@@ -195,8 +195,7 @@ def test_start_from_nothing_types_the_set_up(pg):
     _flow(pg, "next")
     _command(pg, "python sim.py {{params_file}}")                                 # how to run: Next runs' cards
     pg.wait_for_function("document.querySelector('.sw-run .rc-next').dataset.missing === ''")       # round 1 is ready
-    pg.wait_for_selector(".sw-run .rc-math")
-    assert pg.locator(".sw-run .rc-math[data-sets='16'][data-runs='32']").inner_text().startswith("16 of 105 combinations")
+    pg.wait_for_selector(".sw-run .rc-math[data-sets='16'][data-runs='32']:has-text('16 of 105 combinations')")   # (how many of all: once they are counted)
     assert pg.locator(".sw-run .su-send-btn").is_enabled()
     assert _study(pg, "s.launcher.submit") == ["python", "sim.py", "{{params_file}}"]
     assert pg.locator(".lp-run").is_disabled()                                   # no goal: no loop (round 1 alone runs)
