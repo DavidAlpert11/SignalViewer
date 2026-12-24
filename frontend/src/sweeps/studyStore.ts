@@ -709,6 +709,7 @@ export async function saveStudyAs(path: string, ask?: (keys: string[]) => Promis
       if (!prefer) return "";
       r = await studyApi.save(path, sent, { template: s.fromTemplate, base, prefer });
     }
+    if (r.kept) notify(tr("cpKeptOld", { path: r.kept }));
     if (!isDoc(my)) return r.path;
     fileStamp = r.stamp ?? "";
     const now = get(), file = r.study ?? sent;
