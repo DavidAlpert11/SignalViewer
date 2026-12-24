@@ -243,6 +243,76 @@ def test_look_closer_around_the_best(pg):
     assert pg.evaluate(f"{st}.study.next.around") == {"of": "best", "not": ["azimuth", "distance"]}
 
 
+def test_the_number_on_a_button_is_what_runs(pg):
+    """G10: a run unticked, then each way to run - the button, *Run all*, *Look closer*, *Run all that are left*: as many runs are
+    sent as it says, the unticked too where it says all."""
+    import re
+    st = "window.__svStudy.state()"
+    _to_sweeps(pg)
+    pg.locator(".sw-cases-open").click()
+    pg.locator(".sw-case-pick[data-case=bin_xml]").click()
+    pg.wait_for_selector(".rc-run[data-runs='8']:enabled")
+    pg.evaluate("""window.__svStudy.edit(s => ({ ...s, start: { ...s.start, pick: { how: 'first', n: 3 } }, search: { ...s.search,
+        params: { ...s.search.params, azimuth: { text: '20, 40, 60, 80' }, distance: { text: '1000, 1500, 2000' } } } }))""")
+    sent = f"{st}.study.history.map(h => h.proposals.length)"
+
+    def untick():
+        pg.locator(".rt-table tbody .rt-tick input").first.uncheck()
+        pg.wait_for_selector(".rt-said[data-off='2']")
+
+    def press(sel, k):
+        """The number said on it, pressed: the runs of round k that were sent."""
+        b = pg.locator(sel)
+        n = int(re.search(r"([0-9,]+) runs", b.inner_text()).group(1).replace(",", ""))
+        b.click()
+        if pg.locator(".dialog.small", has_text="Save").count():
+            pg.locator(".dialog.small .btn.primary").click()
+        pg.wait_for_function(f"k => {st}.loopProgress?.points.length === k && !{st}.loopProgress.running && {st}.study.history.length === k", arg=k, timeout=90000)
+        assert pg.evaluate(sent)[k - 1] == n, (sel, n, pg.evaluate(sent))
+        pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)
+        return n
+    pg.wait_for_selector(".rc-run[data-runs='6']:enabled")
+    untick()
+    assert press(".rc-run", 1) == 4                                              # the button: without the unticked
+    closer = pg.locator("[data-act=closer]")
+    closer.wait_for()
+    said = int(re.search(r"([0-9]+) runs", closer.inner_text()).group(1))
+    closer.click()
+    pg.wait_for_selector(f".rc-run[data-runs='{said}']:enabled")
+    untick()                                                                     # a tick of this list ...
+    pg.locator(".sw-step-btn[data-flow=results]").click()
+    closer.click()
+    pg.wait_for_selector(f".rc-run[data-runs='{said}']:enabled")                 # ... is not taken along when it is asked for again
+    assert press(".rc-run", 2) == said
+    pg.locator(".sw-step-btn[data-flow=next]").click()
+    pg.locator(".lp-strategy").select_option("pool")
+    pg.wait_for_function("document.querySelector('.rn-why')?.innerText.startsWith('The next')")
+    untick()
+    assert press(".rn-run-all", 3) > 6                                           # all that are left, the unticked too
+
+
+def test_run_all_is_all_the_unticked_too(pg):
+    """G10 as it was found: round 1 is all there is, one combination unticked - *Run all* runs all of it, and says so."""
+    st = "window.__svStudy.state()"
+    _to_sweeps(pg)
+    pg.locator(".sw-cases-open").click()
+    pg.locator(".sw-case-pick[data-case=bin_xml]").click()
+    pg.wait_for_selector(".rc-run[data-runs='8']:enabled")
+    pg.evaluate("""window.__svStudy.edit(s => ({ ...s, start: { ...s.start, pick: { how: 'all' } }, search: { ...s.search,
+        params: { ...s.search.params, azimuth: { text: '20, 40' }, distance: { text: '1000, 1500' } } } }))""")
+    pg.wait_for_selector(".rc-run[data-runs='8']:enabled")
+    pg.wait_for_function("document.querySelectorAll('.rt-table tbody tr').length === 4 && document.querySelector('.rn-why').innerText.startsWith('All 4')")
+    assert pg.locator(".rn-run-all").count() == 0                                # the button is all of it
+    pg.locator(".rt-table tbody .rt-tick input").first.uncheck()
+    pg.wait_for_selector(".rc-run[data-runs='6']")
+    assert "Run all: 8 runs, the unticked too" in pg.locator(".rn-run-all").inner_text()
+    pg.locator(".rn-run-all").click()
+    if pg.locator(".dialog.small", has_text="Save").count():
+        pg.locator(".dialog.small .btn.primary").click()
+    pg.wait_for_function(f"{st}.loopProgress?.points.length === 1 && !{st}.loopProgress.running", timeout=90000)
+    pg.wait_for_function(f"{st}.study.history?.[0]?.proposals.length === 8")
+
+
 def test_an_empty_study_shows_no_error_and_missing_leads_to_the_command(pg):
     _new_study(pg)
     pg.locator(".sw-start-nothing").click()

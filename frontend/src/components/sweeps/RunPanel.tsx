@@ -36,6 +36,7 @@ import { useNextTable, useSentRound, useSentTable, type View } from "../../sweep
 import { studyApi } from "../../sweeps/studyApi";
 import type { TryRun } from "../../sweeps/studyTypes";
 import { chooseWay } from "../../sweeps/nextWay";
+import { writeEdits } from "../../sweeps/runEdits";
 import { atTime, before, timeOf } from "../../sweeps/roundNow";
 import { loopAct } from "../../sweeps/loopAct";
 import { onPlaceRequest, placeAsked } from "../../sweeps/studyOpen";
@@ -390,7 +391,9 @@ function RoundMath({ nx, all }: { nx: NextTable; all: "start" | "left" | null })
   const part = !sized ? "" : nx.way === "start" ? (c.sets >= of! ? t("rvAllOf", { n }) : t(pick === "spread" ? "rvSpreadOf" : pick === "first" ? "rvFirstOf" : pick === "where" ? "rvWhereOf" : "rvGridOf", sized))
     : "";
   const l = nx.left, mine = nx.way === "left";
-  const rest = !all || nx.kind !== "new" || mine ? null : all === "start" ? (pool && !pool.estimated && pool.runs !== null && pool.runs <= MANY_RUNS ? { runs: pool.runs, all: true, of: 0, sets: 0 } : null) : l?.sets ? { runs: l.runs, all: l.all, of: l.rest.sets, sets: l.sets } : null;
+  const rest = !all || nx.kind !== "new" || mine ? null : all === "start" ? (pool && !pool.estimated && pool.runs !== null && pool.runs <= MANY_RUNS ? { runs: pool.runs, all: true, of: 0, sets: 0 } : null) : l?.sets ? { runs: l.runs + (nx.complete?.ticked ? nx.complete.runs : 0), all: l.all, of: l.rest.sets, sets: l.sets } : null;
+  // the ticks and changes are this list's: all of it is all of it, and that is said (the number is what starts)
+  const own = c.changed || c.added ? t("rvNoChanges") : c.off ? t("rvUntickedToo") : "";
   const leftSaid = mine && l ? (l.all ? t("rvLeftOf", { n }) : t("rvLeftSome", { n, of: fmtInt(l.rest.sets, lang) })) : "";
   const said = [part || leftSaid ? part || leftSaid : a?.mode === "one" && a.values ? (!a.best ? t("rvAroundThis", { n, set: `\u2066${setWords(a.values)}\u2069` }) : c.sets === 1 ? t("rvAroundOne") : t("rvAround", { n }))
     : a?.mode === "several" && way === "near" && a.of.length + a.more > 1 ? t("rvAroundFew", { n, m: a.of.length + a.more }) : way === "near" ? t("rvNear", { n }) : way === "pool" ? t("rvPool", { n }) : way === "typed" ? t("rvTyped", { n }) : c.sets === 1 ? t("rxOneSet") : t("rxSets", { sets: n }),
@@ -399,9 +402,9 @@ function RoundMath({ nx, all }: { nx: NextTable; all: "start" | "left" | null })
   const time = before(t, nx.estimate);
   return <p className="rn-why rc-math" title={a?.mode === "several" && a.of.length ? t("rvAroundFewTip", { n: a.of.length + a.more, list: a.of.map((x) => setWords(x.values)).join(" · ") }) : undefined} data-runs={c.runs} data-sets={c.sets}>{said.join(" × ")}{time && <> · <span className="rn-time">{time}</span></>}
     {rest && rest.runs > c.runs && <>{" · "}<button className="linklike rn-run-all" data-runs={rest.runs} onClick={() => {
-      editStudy((x) => (all === "start" ? setPick(x, { how: "all" }) : chooseWay(x, "left", !!nx.typed)));
+      editStudy((x) => { const y = writeEdits(x, null); return all === "start" ? setPick(y, { how: "all" }) : chooseWay(y, "left", !!nx.typed); });
       void loopAct(t, "next");
-    }}>{[rest.all ? t(all === "start" ? "rvRunAll" : "rvRunLeft", { runs: fmtInt(rest.runs, lang) }) : t("rvRunMore", { n: fmtInt(rest.sets, lang), of: fmtInt(rest.of, lang), runs: fmtInt(rest.runs, lang) }), timeOf(t, nx.estimate, rest.runs)].filter(Boolean).join(", ")}</button></>}</p>;
+    }}>{[rest.all ? t(all === "start" ? "rvRunAll" : "rvRunLeft", { runs: fmtInt(rest.runs, lang) }) : t("rvRunMore", { n: fmtInt(rest.sets, lang), of: fmtInt(rest.of, lang), runs: fmtInt(rest.runs, lang) }), own, timeOf(t, nx.estimate, rest.runs)].filter(Boolean).join(", ")}</button></>}</p>;
 }
 
 /** D1: what was typed since the last round, and whether this round runs it. */
