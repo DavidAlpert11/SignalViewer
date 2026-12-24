@@ -12,6 +12,7 @@ import time
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import empty_start  # noqa: E402
 from test_features import env, open_example  # noqa: E402,F401
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools"))
@@ -29,6 +30,7 @@ def _page(env, gl_browser, full):
         p = os.path.join(env["home"], ".signalviewer", f)
         if os.path.exists(p):
             os.remove(p)
+    empty_start(env["home"])
     pg = ctx.new_page()
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))

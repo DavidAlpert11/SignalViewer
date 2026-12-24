@@ -27,6 +27,11 @@ def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     # a tab per stage, named with its status mark; the model's data has no time plot (it is in the report)
     pg.wait_for_function("['✖ 6-DOF on its own', '✖ Sensors', '✖ Guidance', '✖ Control', '◐ Actuators (servos)', '◐ Mixer']"
                          ".every(n => window.__sv.state().ws.tabs.some(t => t.name === n))", timeout=40000)
+    # WA-5: in the order a run is checked - the map first and on screen, the model's own soundness last
+    pg.wait_for_function("(() => { const s = window.__sv.state(); return s.ws.tabs.find(t => t.id === s.ws.activeTab).name === 'Map'; })()", timeout=40000)
+    order = S(pg, "s.ws.tabs.map(t => t.name)")
+    at = [order.index(n) for n in ("Map", "Navigation check", "✖ Sensors", "✖ Guidance", "✖ Control", "✖ 6-DOF on its own")]
+    assert at == sorted(at), order
     titles = S(pg, "s.ws.tabs.find(t => t.name === '✖ Control').plots.map(p => p.title)")
     assert "✖ ctrl.q · rate" in titles and "✔ ctrl.p · rate" in titles, titles
     # the command dashed under its response, the mode a lane over the plots
@@ -160,7 +165,7 @@ def test_an_inspection_mission_the_structure_on_the_map_and_the_mission_in_the_r
                 timeout=90000)   # End to end's first preview takes ~40 s with its marked events (GN10); under load more
     assert len(S(pg, "s.ws.places")) == 38
     # the structure extruded on the 3D map End to end made (its tab chosen once End to end has finished opening tabs)
-    pg.evaluate("window.__sv.setState(s => ({ panel: 'data', ws: { ...s.ws, activeTab: s.ws.tabs.filter(t => t.name.includes('6-DOF')).pop().id } }))")
+    pg.evaluate("window.__sv.setState(s => ({ panel: 'data', ws: { ...s.ws, activeTab: s.ws.tabs.filter(t => t.name === 'Map').pop().id } }))")
     pg.wait_for_function("(window.__svModelsDrawn || []).includes('Bridge (model)')", timeout=150000)
     assert pg.evaluate("window.__svBodiesDrawn") == []             # hidden: inside the model
     # the bodies shown again (their eye in the Places panel): extruded beside the model

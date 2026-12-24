@@ -79,6 +79,8 @@ export const he: typeof en = {
   workAreas: "אזורי עבודה",
   areaRecordings: "הקלטות",
   areaSweeps: "מעטפות ריצה",
+  setOpenView: "כשקובץ נפתח", setOpenViewHint: "מצויר: התצוגה המתאימה נפתחת מיד - הרצה עם ניווט ובקרה על המפה, תבנית שלך שמתאימה, ואחרת מבט מהיר על הסיגנלים",
+  setOpenDrawn: "מצויר", setOpenEmpty: "גרף ריק",
   railPanels: "חלוניות",
   skipToContent: "דילוג אל התוכן",
   railData: "נתונים",

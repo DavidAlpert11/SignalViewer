@@ -12,6 +12,7 @@ import urllib.request
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import empty_start  # noqa: E402
 from test_features import menu_item, env, frames  # noqa: E402,F401
 
 
@@ -36,6 +37,7 @@ def g3(env, gl_browser):
     for f in (auto, auto.replace("autosave.json", "ui_settings.json")):   # T18: settings too - each test starts like a new user
         if os.path.exists(f):
             os.remove(f)
+    empty_start(env["home"])
     ctx = gl_browser.new_context(viewport={"width": 1100, "height": 800}, locale="en-US")
     pg = ctx.new_page()
     external = []
@@ -163,6 +165,7 @@ def g3multi(env, gl_browser):
     for f in (auto, auto.replace("autosave.json", "ui_settings.json")):   # T18: settings too - each test starts like a new user
         if os.path.exists(f):
             os.remove(f)
+    empty_start(env["home"])
     ctx = gl_browser.new_context(viewport={"width": 1200, "height": 800}, locale="en-US")
     pg = ctx.new_page()
     pg.goto(env["url"])
@@ -253,6 +256,7 @@ def _g3move(env, gl_browser, gpu=False):
     for f in (auto, auto.replace("autosave.json", "ui_settings.json")):   # T18: settings too - each test starts like a new user
         if os.path.exists(f):
             os.remove(f)
+    empty_start(env["home"])
     ctx = gl_browser.new_context(viewport={"width": 1200, "height": 800}, locale="en-US")
     pg = ctx.new_page()
     if gpu:

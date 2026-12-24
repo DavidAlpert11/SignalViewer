@@ -1,4 +1,6 @@
 import { useEdgeFade } from "./edgeFade";
+import { openView, type OpenView } from "../smartStart";
+import { setPref } from "../prefs";
 import { AUTO_DEFAULTS, AUTO_GROUPS, AUTO_ROWS, VEHICLE_KINDS, withVehicle, type AutoSettings, type VehicleKind } from "../autoSettings";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { saveConfluenceMacro } from "../clip";
@@ -199,6 +201,7 @@ export default function SettingsDialog() {
   };
   const secs = useRef<HTMLElement>(null);
   useEdgeFade(secs, heads.length);
+  const [openAs, setOpenAs] = useState<OpenView>(openView);
   const seg = <V extends string | number>(value: V, opts: [V, string][], set: (v: V) => void, label: string) => (
     <span className="seg" role="radiogroup" aria-label={label}>
       {opts.map(([v, l]) => <button key={String(v)} role="radio" aria-checked={value === v} className={value === v ? "on" : ""} onClick={() => set(v)}>{l}</button>)}
@@ -254,6 +257,8 @@ export default function SettingsDialog() {
           <h3 className="set-group-title">{t("setGrpWork")}</h3>
           <div className="set-row set-add-new"><span>{t("setAddNew")}<small>{t("setAddNewHint")}</small></span>
             {seg(addNewFiles ? "always" : "ask", [["ask", t("setAddNewAsk")], ["always", t("setAddNewAlways")]], (v) => useApp.setState({ addNewFiles: v === "always" }), t("setAddNew"))}</div>
+          <div className="set-row set-open-view"><span>{t("setOpenView")}<small>{t("setOpenViewHint")}</small></span>
+            {seg(openAs, [["drawn", t("setOpenDrawn")], ["empty", t("setOpenEmpty")]], (v) => { setPref("sv3.openView", v); setOpenAs(v); }, t("setOpenView"))}</div>
           <div className="set-row"><span>{t("setTabChoice")}<small>{t("setTabChoiceHint")}</small></span>
             {seg(tplTabChoice, [["ask", t("setTabChoiceAsk")], ["defaults", t("setTabChoiceDefaults")]], (v) => useApp.setState({ tplTabChoice: v }), t("setTabChoice"))}</div>
                     <div className="set-row"><span>{t("setAskClose")}<small>{t("setAskCloseHint")}</small></span>

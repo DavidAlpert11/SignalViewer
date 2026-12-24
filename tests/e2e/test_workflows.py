@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from test_features import open_clear_menu, open_example, set_language  # noqa: E402  (CC1: in Settings / File ▾)
 
 pw = pytest.importorskip("playwright.sync_api")
+from conftest import empty_start  # noqa: E402
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
@@ -65,6 +66,7 @@ def page(server, browser):
     for f in (auto, auto.replace("autosave.json", "ui_settings.json")):   # T18: settings too - each test starts like a new user
         if os.path.exists(f):
             os.remove(f)
+    empty_start(server["home"])
     for r in json.loads(urllib.request.urlopen(server["url"] + "/api/runs").read()):
         if r["format"] != "derived":
             urllib.request.urlopen(urllib.request.Request(f"{server['url']}/api/runs/{r['id']}", method="DELETE"))

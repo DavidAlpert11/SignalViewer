@@ -6,7 +6,7 @@
 import type { RunInfo, SignalInfo } from "./api";
 import { actions, activeTab, fileLabel, useApp, type MapObject, type Plot } from "./store";
 import { translate, type TKey } from "./i18n";
-import { openTemplateNow } from "./smartStart";
+import { isEmptyStart, openTemplateNow } from "./smartStart";
 import { getPrefValue, setPref } from "./prefs";
 import { openTemplates } from "./templateMenu";
 import { addable, asAim, candidateObject, byPosition, heldAims, resolveFrames, candidateSource, firstSource, isAdded, objectColors, positionCounts, positionNote, addedSummary } from "./objectAdd";
@@ -179,8 +179,8 @@ function isChain(run: RunInfo, layers = gncLayers(run)): boolean {
 
 /** N16 (owner, 2026-12-08: "an end-to-end solution with automatic built-in plots - the user only sets up his recording"):
  *  the chain checked on the server (/api/chain), then a tab per stage it has (chainTabs.ts: each element a plot titled
- *  with its status, the command dashed, the mode as a lane), the objects on a map (truth, solutions, waypoints, target),
- *  the navigation's consistency checks, and the events. The toast says what was found and opens the report with the
+ *  with its status, the command dashed, the mode as a lane), after the map (truth, solutions, waypoints, target) and
+ *  the navigation's consistency checks; and the events. The toast says what was found and opens the report with the
  *  final table. Without the server's answer: the tabs from the names alone (N9). */
 async function endToEnd(run: RunInfo) {
   const st = useApp.getState();
@@ -188,16 +188,27 @@ async function endToEnd(run: RunInfo) {
   let ch: ChainResult | null = null;
   // AF2: the kind the map's objects were set to judges the chain, as a report's [[profile X]] does
   try { ch = await api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs))); } catch { ch = null; }
+  // WA-5 (owner, 2026-12-24): the map first, on its own - the truth, the navigation solutions, the waypoints and the target;
+  // a receiver's track (its noise hides the others) is one press away in the map's + Add an object. The truth is the
+  // reference and the first navigation solution is measured against it. Then the navigation, then the other stages
+  const cands = detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c));
+  const flown = cands.some((c) => c.cls === "truth" || c.cls === "navigation");
+  const objs = cands.filter((c) => !(flown && c.cls === "receiver"));
+  let mapTab: string | null = null;
+  if (objs.length) {
+    if (!isEmptyStart()) actions.addTab();
+    const at = activeTab(useApp.getState().ws).id;
+    const { plotId } = await addFoundObjects(objs);
+    if (plotId) { mapTab = at; actions.renameTab(at, translate(L, "modeGeo")); pairTruthNav(plotId, cands); }
+  }
+  if (navInputs(run)) await navigationCheck(run);
   const tabs = ch ? chainTabs(ch) : [];
   if (tabs.length) actions.plotTabs(tabs);
   else endToEndByNames(run);
+  if (mapTab) actions.switchTab(mapTab);
   // IN1: the site the mission is judged against - its bodies and points to inspect on every map
   if (ch?.site?.places.length) actions.addPlaces(ch.site.places, "session", true);
   if (ch?.site?.error) useApp.getState().toast({ kind: "error", text: translate(L, "gncSiteError", { e: ch.site.error }) });
-  // the navigation: its objects on a map (truth and solution, receivers, waypoints, target), then its checks
-  const objs = detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c));
-  if (objs.length) await addFoundObjects(objs);
-  if (navInputs(run)) await navigationCheck(run);
   // N16b: a recording that ends in the air - the fall to the ground beside its track on the map
   const end = ch ? Object.values(ch.stages).flatMap((s) => s?.elements ?? []).find((e) => e.kind === "end") : undefined;
   if (end) {
@@ -218,6 +229,15 @@ async function endToEnd(run: RunInfo) {
     now.toast({ kind: c.e ? "error" : "info", text: translate(L, "gncChainDone", { e: c.e, l: c.l, d: c.d, n: evs.length }),
       action: { label: translate(L, "gncChainReport"), run: () => { void import("./reportReady").then((m) => m.openAutoReport("chain")); } } });
   });
+}
+
+/** The map's pair: the truth the reference, its first navigation solution the compared one (nothing asked). */
+function pairTruthNav(plotId: string, cands: Candidate[]) {
+  const pair = truthNavPairs(cands)[0];
+  const plot = useApp.getState().ws.tabs.flatMap((tb) => tb.plots).find((p) => p.id === plotId);
+  const idOf = (c: Candidate) => plot?.objects?.find((o) => firstSource(o, derivedSignals()) === candidateSource(c))?.id;
+  const P = pair && idOf(pair.truth), S = pair && idOf(pair.nav);
+  if (P && S) { actions.setObjectPair(plotId, P, S); useApp.setState({ compareOffer: null }); }
 }
 
 /** N9: the layers' tabs from the names alone - Guidance (its signals, its own command / response pairs), Control (each

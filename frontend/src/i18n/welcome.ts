@@ -222,9 +222,9 @@ export const en = {
   nextCompare: "Next: compare the {n} files",
   nextCompareLink: "Compare",
   nextPartedLink: "where did they part?",
-  nextFindings: "Next: the log has {n} findings worth a look",
-  nextFindingsOne: "Next: the log has a finding worth a look",
-  nextFindingsLink: "Log panel",
+  nextFindings: "Next: {n} of the findings come from the log's health check",
+  nextFindingsOne: "Next: one of the findings comes from the log's health check",
+  nextFindingsLink: "Checks",
   nextJudge: "Next: judge it against the reference run {name}",
   nextJudgeLink: "Judge it",
   // W6: the status bar in the user's language

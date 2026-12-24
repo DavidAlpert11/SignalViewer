@@ -26,12 +26,16 @@ const SIXDOF_GROUPS: [string, RegExp][] = [
 const title = (e: ChainElement, kinds: Record<string, string>) =>
   `${CHAIN_MARK[e.status] ?? ""} ${e.label}${e.kind && kinds[e.kind] ? ` · ${kinds[e.kind]}` : ""}`.trim();
 
-/** The tabs of one file's chain, in the chain's order. */
+/** WA-5 (owner, 2026-12-24: how he checks a run): the map and the navigation come first (found.ts endToEnd), then what the
+ *  sensors said, whether guidance's and control's commands were closed, and the model's own soundness last. */
+const TAB_ORDER = ["sensors", "guidance", "control", "actuators", "mixer", "sixdof"] as const;
+
+/** The tabs of one file's chain, in the order a run is checked. */
 export function chainTabs(ch: ChainResult): ChainTab[] {
   const out: ChainTab[] = [];
   const lanes = ch.mode ? [ch.mode] : undefined;
   const W = ch.stageWords, K = ch.kindWords;
-  for (const stage of ["sixdof", "sensors", "guidance", "control", "actuators", "mixer"] as const) {
+  for (const stage of TAB_ORDER) {
     const s = ch.stages[stage];
     if (!s) continue;
     const name = `${CHAIN_MARK[s.status] ?? ""} ${W[stage]}`.trim();

@@ -10,9 +10,24 @@ Set SV_CHROMIUM=/path/to/chrome to use an existing browser binary.
 """
 import os
 
+import json
+
 import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
+
+
+def empty_start(home) -> None:
+    """WA-5: a file opens drawn since 2026-12-24; the tests build their own plots, so theirs opens on the empty one
+    (test_open_drawn.py is about the drawn start). Call it on a test's home before its page loads."""
+    p = os.path.join(str(home), ".signalviewer", "ui_settings.json")
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    got = {}
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as f:
+            got = json.load(f)
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump({"sv3.openView": "empty", **got}, f)
 
 PLAIN = ["--no-sandbox"]
 GL = ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]

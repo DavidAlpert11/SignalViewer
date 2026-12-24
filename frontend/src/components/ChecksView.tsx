@@ -191,7 +191,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
         <h3 className="eyebrow" title={t("chkFindingsHint")}>{t(which === "flags" ? "chkFlagsTitle" : "chkFindings")}</h3>
         {data && !q ? <p className="hint">…</p> : (
           <ul className="card-list">
-            {data && !qIssues.length && !fl && <li className="card ok"><p className="card-title">{t("chkQualityOk", { n: q!.checked })}</p></li>}
+            {data && !qIssues.length && !fl && <li className="card chk-looked"><p className="hint">{t("chkQualityOk", { n: q!.checked })}</p></li>}
             {data && causeCardsEl}
             {data && qIssues.length > QUALITY_CARDS && (
               <li><button className="linklike" onClick={() => useApp.setState({ qualityFor: runId })}>

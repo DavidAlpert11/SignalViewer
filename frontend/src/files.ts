@@ -2,7 +2,7 @@ import { checkQuality } from "./quality";
 import { forgetAllRunState, forgetRuns } from "./runGone";
 import { DATA_EXTS } from "./values";
 import { hasSetting } from "./settings";
-import { isEmptyStart, offerStart } from "./smartStart";
+import { isEmptyStart, offerStart, openView } from "./smartStart";
 import { api, type FaultyMessage, type JobInfo, type LoadErrorInfo } from "./api";
 import { actions, colorLinesQuietly, undoHooks, useApp } from "./store";
 import { clock, forgetNewer } from "./fileTimes";
@@ -172,7 +172,7 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     if (opened.length) void offerGroups();
     // IV4: with Link plots on, a file opened after the plots were built is offered their signals (Add / Always)
     if (!emptyStart && !opts.noStart) for (const id of opened) void offerNewFile(id);
-    if (emptyStart && firstNew && !opts.noStart) started = offerStart(firstNew, opened.length, !!opts.autoView);   // in the background
+    if (emptyStart && firstNew && !opts.noStart) started = offerStart(firstNew, opened.length, !!opts.autoView || openView() === "drawn", !opts.autoView && openView() === "drawn");   // in the background
     refreshRecent();
     for (const err of res.errors) {
       const name = err.path.split(/[\\/]/).pop() || err.path;

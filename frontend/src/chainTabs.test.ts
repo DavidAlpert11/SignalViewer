@@ -29,20 +29,21 @@ const CH: ChainResult = {
 };
 
 describe("N16: the chain's tabs", () => {
-  it("a tab per stage with plots, in the chain's order, the status in each title, the mode a lane", () => {
+  it("a tab per stage with plots, in the order a run is checked, the status in each title, the mode a lane", () => {
     const tabs = chainTabs(CH);
-    expect(tabs.map((t) => t.name)).toEqual(["✖ 6-DOF", "✖ Sensors", "✖ Guidance", "✖ Control", "◐ Mixer"]);   // the model has no time plots
+    expect(tabs.map((t) => t.name)).toEqual(["✖ Sensors", "✖ Guidance", "✖ Control", "◐ Mixer", "✖ 6-DOF"]);   // the model has no time plots
     expect(tabs.every((t) => t.lanes?.[0] === "r/mode")).toBe(true);
-    expect(tabs[0].plots.map((p) => p.ids)).toEqual([["r/6dof.alt"], ["r/6dof.att.roll", "r/6dof.att.pitch", "r/6dof.att.yaw"], ["r/6dof.alpha"], ["r/6dof.p", "r/6dof.q"]]);
-    expect(tabs[0].plots.every((p) => !/[✔✖◐]/.test(p.title))).toBe(true);   // the stage's mark is on its tab, not on every plot
+    const own = tabs.at(-1)!;
+    expect(own.plots.map((p) => p.ids)).toEqual([["r/6dof.alt"], ["r/6dof.att.roll", "r/6dof.att.pitch", "r/6dof.att.yaw"], ["r/6dof.alpha"], ["r/6dof.p", "r/6dof.q"]]);
+    expect(own.plots.every((p) => !/[✔✖◐]/.test(p.title))).toBe(true);   // the stage's mark is on its tab, not on every plot
   });
   it("a sensor beside its truth (dashed), the GPS's altitude only; an IMU's accelerometers and gyros apart", () => {
-    const s = chainTabs(CH)[1];
+    const s = chainTabs(CH)[0];
     expect(s.plots.map((p) => p.ids)).toEqual([["r/imu.acc_x", "r/imu.acc_y"], ["r/imu.gyro_x"], ["r/mag.heading", "r/6dof.att.yaw"], ["r/gps.alt", "r/6dof.alt"]]);
     expect(s.look?.["r/6dof.att.yaw"]).toEqual({ lineStyle: "dash" });
   });
   it("a loop is its response with the command dashed; the path is on the map, not a time plot", () => {
-    const g = chainTabs(CH)[2];
+    const g = chainTabs(CH)[1];
     expect(g.plots.map((p) => [p.title, p.ids])).toEqual([["◐ gdn.alt · altitude", ["r/gdn.alt", "r/gdn.alt_cmd"]], ["✔ gdn.spd_weight · speed weight", ["r/gdn.spd_weight"]]]);
     expect(g.look?.["r/gdn.alt_cmd"]).toEqual({ lineStyle: "dash" });
   });

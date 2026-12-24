@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
+from conftest import empty_start  # noqa: E402
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
@@ -119,6 +120,7 @@ def pg(env, browser):
     for f in (auto, auto.replace("autosave.json", "ui_settings.json"), auto.replace("autosave.json", "sweep_autosave.json")):   # T18: settings too (and Sweeps' studies, S02) - each test starts like a new user
         if os.path.exists(f):
             os.remove(f)
+    empty_start(env["home"])
     for r in json.loads(urllib.request.urlopen(env["url"] + "/api/runs").read()):
         if r["format"] == "derived":
             for s in r["signals"]:
