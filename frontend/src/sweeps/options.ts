@@ -1,5 +1,5 @@
 /* SX3 (owner, 2026-12-13): design choices nested to any depth - an option column, under each of its values the
-   parameters that exist only there and further options (`controller: PID {kp, filter_type: A {fa}, B {fb}}, LQR {q}`).
+   parameters that exist only there and further options (`controller: PID (kp, filter_type: A (fa) / B (fb)) / LQR (q)`).
    The tree is the question's `options` (a table) and the study file's top-level `options`; the server answers it
    branch by branch (backend/svcore/sweep/options.py). Pure helpers - the Columns editor and Results draw them. */
 
@@ -85,14 +85,14 @@ export function branches(tree?: OptionNode | null, path: OptionPath = []): Optio
 export const pathLabel = (p: { column: string; value: string }[] | OptionPath) =>
   p.map((x) => (Array.isArray(x) ? `${x[0]}=${x[1]}` : `${x.column}=${x.value}`)).join(" / ");
 
-/** The tree in one line: `controller: PID {kp, filter_type: A {fa}, B {fb}}, LQR {q}`. */
+/** The tree in one line: `controller: PID (kp, filter_type: A (fa) / B (fb)) / LQR (q)`. */
 export function treeText(tree?: OptionNode | null): string {
   if (!tree) return "";
   const vals = Object.entries(tree.values).map(([v, sub]) => {
     const inner = [...(sub.params ?? []), ...(sub.options ? [treeText(sub.options)] : [])];
-    return inner.length ? `${v} {${inner.join(", ")}}` : v;
+    return inner.length ? `${v} (${inner.join(", ")})` : v;
   });
-  return `${tree.column}: ${vals.join(", ")}`;
+  return `${tree.column}: ${vals.join(" / ")}`;
 }
 
 /** The tree with only the columns a table has (a renamed or dropped column leaves it; an option without its column

@@ -1801,7 +1801,9 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
     _TIMES[os.path.abspath(rdir)] = {k2: v for k2, v in (before.get("times") or {}).items() if k2 not in again}
     _STOPS[os.path.abspath(rdir)] = threading.Event()
     if nw or wrapper:
-        night.WATCHES[os.path.abspath(rdir)] = night.Watch(os.path.abspath(rdir), _STOPS[os.path.abspath(rdir)])
+        night.WATCHES[os.path.abspath(rdir)] = night.Watch(
+            os.path.abspath(rdir), _STOPS[os.path.abspath(rdir)], {q.run_id: q.values for q in r.proposals},
+            [q.values for x in s.history if x is not r for q in x.proposals if q.state == "done"])
     in_jobs = {id(j[1]) for j in jobs}
     for prop in r.proposals:
         if id(prop) in in_jobs or (mode == "round" and prop.table in files):

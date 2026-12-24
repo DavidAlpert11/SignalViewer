@@ -34,10 +34,10 @@ def _setup(pg, tmp_path):
     for c in ("controller", "filter_type", "kp", "fa", "fb", "q"):           # the guess may differ: say what they are
         pg.locator(f"select[aria-label='Role of {c}']").select_option("param")
     pg.locator("select[aria-label='Role of wind']").select_option("hold")
+    pg.wait_for_function("document.querySelector('.sw-opt-found code')?.innerText === 'controller: PID (kp, filter_type: A (fa) / B (fb)) / LQR (q)'")     # SX8: said by itself, on the page
+    pg.locator(".sw-opt-found [data-answer=yes]").click()
+    pg.wait_for_selector(".sw-opt-found", state="detached")
     part(pg, "options")
-    pg.wait_for_selector(".sw-opt-found code")                               # SX8: proposed by itself, no click
-    assert pg.locator(".sw-opt-found code").inner_text() == "controller: PID {kp, filter_type: A {fa}, B {fb}}, LQR {q}"
-    pg.locator(".sw-opt-found button", has_text="Use them").click()
     pg.wait_for_selector(".sw-opt-level[data-option=controller] .sw-opt-level[data-option=filter_type]")
     # the option columns show their role as Option (compare)
     assert pg.locator("select[aria-label='Role of controller'][data-role='option']").count() == 1
@@ -73,3 +73,28 @@ def test_options_recognised_and_answered_branch_by_branch(pg, tmp_path):
         pg.screenshot(path=os.path.join(shots, "sx3_results_he.png"))
         _flow(pg, "columns")
         pg.screenshot(path=os.path.join(shots, "sx3_columns_he.png"))
+
+
+def test_a_suggestion_waits_on_the_page_and_no_takes_it_away(pg, tmp_path):
+    """What the app found by itself is a line of the page, not of a menu's part; *No* is an answer: it does not come
+    back, and *Find in the table* still finds it."""
+    tree_csv(tmp_path)
+    _open_table(pg, tmp_path, "controllers.csv")
+    _flow(pg, "columns")
+    for c in ("controller", "filter_type", "kp", "fa", "fb", "q"):
+        pg.locator(f"select[aria-label='Role of {c}']").select_option("param")
+    line = pg.locator(".ec-page .sw-opt-found")
+    line.wait_for()
+    if os.environ.get("SV_SHOTS"):
+        for lang in ("he", "en"):
+            set_language(pg, lang)
+            pg.wait_for_timeout(500)
+            pg.screenshot(path=os.path.join(os.environ["SV_SHOTS"], f"found_{lang}.png"))
+    line.locator("[data-answer=no]").click()
+    pg.wait_for_selector(".sw-opt-found", state="detached")
+    _flow(pg, "results")
+    _flow(pg, "columns")
+    pg.wait_for_timeout(1200)
+    assert pg.locator(".sw-opt-found").count() == 0
+    part(pg, "options").locator("button", has_text="Find in the table").click()
+    pg.locator(".sw-opt-looked code").wait_for()

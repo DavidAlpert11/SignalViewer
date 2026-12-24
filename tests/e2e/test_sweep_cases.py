@@ -7,7 +7,6 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-import columns_ui  # noqa: E402
 from test_features import env, pg  # noqa: E402,F401
 from test_sweeps_flow import _panel  # noqa: E402
 from test_sweeps_workspace import _folds, _run_tab, _to_sweeps  # noqa: E402
@@ -193,8 +192,7 @@ def test_every_case_runs_to_its_end(pg, case):
 def test_design_choices_in_a_table_are_recognised(pg):
     _open_case(pg, "options_table")
     box = pg.locator(".sw-case[data-case=options_table]")
-    columns_ui.part(pg, "options")
-    pg.locator(".sw-opt-found .btn.primary").click()                         # Columns: the tree found - Use it
+    pg.locator(".sw-opt-found [data-answer=yes]").click()                         # Columns: the tree found - Use it
     pg.wait_for_selector(".sw-case[data-case=options_table] li[data-step='1'].done")
     box.locator(".cs-results").click()
     pg.wait_for_selector(".sw-flow[data-flow=results]")

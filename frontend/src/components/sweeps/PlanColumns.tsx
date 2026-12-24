@@ -31,7 +31,7 @@ import { goFlow } from "../../sweeps/goFlow";
 import { usePool } from "../../sweeps/pool";
 import { addColumns, addInput, answerKind, askedKinds, badLinks, columnNames, dropColumn, dropScales, headerNames, inColumnOrder, isOwnValues, linkGroups, mcOf, moveColumn, paramNames, parseValues, planColumns, planGoal, readiness, renameColumn, seedsText, setAggregate,
   knowsOutputs, setAssumedValue, setEnvelope, setLink, setPrefer, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanTerm, setSource, type PlanRole } from "../../sweeps/setup";
-import MonteCarloSection from "./MonteCarloSection";
+import MonteCarloSection, { McWarnings } from "./MonteCarloSection";
 import { baseOf } from "../../sweeps/columnRoles";
 import { scaled, shareOf } from "../../sweeps/objective";
 import { JUDGES, type Judge } from "../../sweeps/model";
@@ -240,6 +240,7 @@ export default function PlanColumns() {
           primary={<button className="btn primary pl-to-next" onClick={() => goFlow("next")}>{t("pgToNext")} {lang === "he" ? "←" : "→"}</button>}
           more={[{ group: "table", item: { label: `${t("plPaste")}…`, run: () => { void paste(); } } }]} />
         {own && <GoalWarnings study={own} />}
+        <McWarnings />
         <TableChanges />
         {poolError && !unread && !bare && <PoolProblem error={poolError} />}
         <PartCard parts={parts} />

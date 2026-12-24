@@ -14,8 +14,8 @@ import { assumptionsOf, useSweeps, type Study, type StudyColumn } from "../../sw
 import { templateSummary } from "../../sweeps/templates";
 import { newHoldColumns } from "../../sweeps/view";
 import DerivedEditor from "./DerivedEditor";
-import OptionsEditor from "./OptionsEditor";
-import MonteCarloSection from "./MonteCarloSection";
+import OptionsEditor, { OptionsFound } from "./OptionsEditor";
+import MonteCarloSection, { McWarnings } from "./MonteCarloSection";
 import { optionColumns, removeOption } from "../../sweeps/options";
 import { asOption, baseOf, type RoleChoice } from "../../sweeps/columnRoles";
 import { fmtValue } from "../../sweeps/scales";
@@ -30,6 +30,7 @@ import { GoalPart, GoalWarnings } from "./GoalsStep";
 import GoalLine from "./GoalLine";
 import { PageHead, PartCard, RowMenu } from "./ColumnsPage";
 import { askValue, openPart, type PagePart } from "../../sweeps/columnsPage";
+import { partOf } from "../../sweeps/coverage";
 import { goalSaid } from "../../sweeps/goodWords";
 import { goalsPart, tableParts } from "./columnParts";
 import { flowTitle, goFlow } from "./FlowNav";
@@ -280,7 +281,7 @@ export function RolesCenter({ study }: { study: Study }) {
     <>
       <PageHead answer={<><span className="ec-runs" data-n={sm.rows}>{sm.rowsAll !== undefined && sm.rowsAll !== sm.rows ? t("swNOfM", { n: sm.rows.toLocaleString(), of: all.toLocaleString() }) : sm.rows.toLocaleString()}</span> {t(sm.rows === 1 ? "ecAnsRun" : "ecAnsRuns")}</>}
         lead={!ps ? t("ecNoInput") : <>{t("ecCombos", { n: sm.sets.toLocaleString(), p: `\u2066${ps}\u2069` })}{sm.combos > 1 && <>, {t("ecEachIn", { n: sm.combos.toLocaleString() })}</>}
-          {sm.missing > 0 && <span className="sw-warn-txt"> · {t("ecNotMeasured", { n: sm.missing.toLocaleString() })}</span>}{sm.failedRuns > 0 && <span className="sw-warn-txt"> · {t("ecRunsFailed", { n: sm.failedRuns.toLocaleString() })}</span>}</>}
+          {sm.missing > 0 && !partOf(study) && <span className="sw-warn-txt"> · {t("ecNotMeasured", { n: sm.missing.toLocaleString() })}</span>}{sm.failedRuns > 0 && <span className="sw-warn-txt"> · {t("ecRunsFailed", { n: sm.failedRuns.toLocaleString() })}</span>}</>}
         good={<>{goalSaid(t, g) && <p className="pg-now ec-good" data-goal="1" role="status">{t("ecGoodSay", { g: goalSaid(t, g) })}</p>}<GoalLine study={study} link={false} /></>}
         primary={<button className="btn primary ec-next" onClick={() => goFlow("results")}>{flowTitle(t, "results")} {lang === "he" ? "←" : "→"}</button>} parts={parts}
         more={[...(changed ? [{ group: "table" as const, item: { label: t("swResetGuessed"), run: st.resetRoles } }] : []),
@@ -289,7 +290,9 @@ export function RolesCenter({ study }: { study: Study }) {
       {sm.duplicates > 0 && <p className="sw-warn">{t("swDuplicates", { n: sm.duplicates })}</p>}
       {(sm.onlyIn ?? []).length > 0 && <p className="hint sw-only-in">{sm.onlyIn!.map((x) => t("swOnlyInTables", { c: x.column, list: x.tables.join(", ") })).join(" · ")}</p>}
       {check.size > 0 && <p className="hint sw-check-note">{t("swToCheck", { n: check.size })}</p>}
+      <OptionsFound study={study} />
       <NothingBox study={study} />
+      <McWarnings />
       <GoalWarnings study={study} />
       <PartCard parts={parts} />
       {goal.bulk}
