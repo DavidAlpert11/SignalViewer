@@ -380,3 +380,35 @@ def test_without_a_front_the_rule_is_as_before(payload):
     d = decide(payload)                                                # no setting holds at every payload
     assert d.trade["knee"] is None and d.rec["key"] == "w:2" and [x["kind"] for x in d.decision][0] == "accept"
     assert [p["kind"] for p in d.proposals] == ["greedy", "compromise", "safe"] and d.proposals[2]["set"] is None
+
+
+def _tables(chosen=None):
+    from test_sweep_options import BY_TABLE, _by_table
+    q = {k: v for k, v in BY_TABLE.items() if k != "options"}
+    return transfer_spec(_by_table(), {**q, **({"chosen": {"set": chosen}} if chosen else {})}, {"column": "", "whole": True})
+
+
+def test_measured_in_one_scenario_only_the_page_says_what_the_study_says():
+    """K2: no *recommended*, no *every scenario*, no *worst case* of a combination measured at one wind; the conclusion's words, the best at
+    each wind, and the tables by their names."""
+    from app import sweep_decision
+    r = _tables()
+    s = sweep_decision.spec(r, "en")
+    h = s["head"]
+    assert h["star"] is None and not h["final"] and re.sub("[\u2066-\u2069]", "", h["title"]) == "Lowest fuel that meets the limit: 3 at wind 0, 6 at 5"
+    assert [(re.sub("[\u2066-\u2069]", "", x["at"]), x["goal"], x["holding"], x["sets"]) for x in h["each"]] == [("wind 0", 3.0, 3, 3), ("wind 5", 6.0, 2, 3)]
+    assert "(design_B)" in h["each"][0]["set"] and "_source" not in json.dumps(s["grid"]) and ".csv" not in json.dumps(h)
+    for lang, no in (("en", ("ecommended", "every scenario", "worst case", "_source", ".csv")), ("he", ("מומלץ", "בכל תרחיש", "המקרה הגרוע", "סט", "_source", ".csv"))):
+        text = sweep_decision.part(r, lang)
+        assert not [x for x in no if x in text], (lang, text)
+
+
+def test_a_choice_that_is_not_the_best_is_the_one_marked(whole):
+    """K2: once something was chosen, ✓ is that one, and the best is not called the one to take."""
+    from app import sweep_decision
+    assert sweep_decision.spec(whole, "en")["head"]["star"] is not None
+    g = whole["grid"]
+    best = sweep_decision.spec(whole, "en")["head"]["star"]
+    other = next(i for i in range(len(g["sets"])) if i != best)
+    s = sweep_decision.spec({**whole, "decided": dict(zip(g["params"], g["sets"][other]))}, "en")
+    assert s["chosen"] == other

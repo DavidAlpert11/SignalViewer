@@ -18,15 +18,16 @@ function Panel({ study, title, name, children }: { study: Study; title: string; 
 /** Which limit stops the ones that fail: how many break each, how many more would hold without it. */
 export function WhyPanel({ study }: { study: Study }) {
   const t = useT();
-  const a = study.answer!, held = heldOf(study), of = a.counts.sets;
+  const a = study.answer!, held = heldOf(study), of = a.counts.judged ?? a.counts.sets, unknown = a.counts.sets - of;
   const see = () => { useSweeps.getState().setView({ show: "fail" }); goFlow("data"); };
   return (
     <Panel study={study} name="why-others" title={t("sfWhyOthers", { n: (of - held).toLocaleString() })}>
       <Blockers study={study} />
       <ul className="rv-list">{a.conditions.map((c, i) => (
-        <li key={i}><bdi dir="ltr">{c.label}</bdi>: {t("sfWhyBroken", { n: (of - c.met).toLocaleString(), of: of.toLocaleString() })}
+        <li key={i}><bdi dir="ltr">{c.label}</bdi>: {t("sfWhyBroken", { n: (c.broken ?? of - c.met).toLocaleString(), of: of.toLocaleString() })}
           {held > 0 && !!c.dropHolds && c.dropHolds > held && <span className="hint"> · {t("sfWhyAlone", { n: (c.dropHolds - held).toLocaleString() })}</span>}</li>
-      ))}</ul>
+      ))}
+        {unknown > 0 && <li data-why="unknown">{t("sfWhyUnknown", { n: unknown.toLocaleString() })}</li>}</ul>
       <div className="fr-bar"><button className="linklike" onClick={see}>{t("sfWhySee")}</button>
         {held === 0 && <button className="linklike" data-go="decide" onClick={() => useSweeps.getState().setView({ step: "results", center: "across" })}>{t("swNoneWhatItTakes")}</button>}</div>
     </Panel>

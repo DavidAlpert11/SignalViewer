@@ -28,6 +28,7 @@ export const he: typeof en = {
   sfShowInData: "להראות בנתונים", sfPlanRound: "לתכנן את סבב {n}",
   sfRunMore: "להריץ עוד מהאפליקציה…", sfRunMoreTip: "ריצות מוצעות, רשימה להרצה במקום אחר, או התוכנית שלך מכאן: מוסיף את שלב ההרצה",
   sfWhyOthers: "למה האחרים לא בתוך הגבולות ({n})",
+  sfWhyUnknown: "ל-{n} אין תוצאה, ולכן לא ידוע אם הם בתוך הגבולות",
   sfWhyBroken: "{n} מתוך {of} שוברים אותו", sfWhyAlone: "עוד {n} היו בתוך הגבולות בלעדיו", sfWhySee: "להראות אותם בנתונים",
   sfTradeOff: "הפשרה בין התוצאות שממטבים",
   sfGoalsInResults: "המטרות זו לצד זו: בתוצאות",

@@ -216,3 +216,17 @@ def test_a_contour_chart_in_the_report_with_its_slice():
     with um.patch.object(sweep_report, "fig_contour", spy):
         _expand({"table": sweep})
     assert seen["title"] == "Held: cruise_mps = 12" and 0 < seen["n"] < seen["all"]
+
+
+def test_the_choices_of_tables_measured_in_some_scenarios_only(monkeypatch):
+    """K3: the report compares them where each was measured, by the tables' names - no best over all, no price"""
+    from app import reportparts_sweep as rs
+    from app.reportparts_base import Part
+    from test_sweep_options import BY_TABLE, _by_table
+    monkeypatch.setattr(rs, "_table_df", lambda _id: _by_table())
+    for lang in ("en", "he"):
+        p = Part(None, [], {}, lang)
+        rs.options_best(p, {"id": "x"}, BY_TABLE, {}, "##")
+        md = "\n".join(p.md)
+        assert "design_B" in md and "_source" not in md and ".csv" not in md and md.count("★ ") >= 2
+        assert "wind 5" in md and "| 1 / 2 |" in md

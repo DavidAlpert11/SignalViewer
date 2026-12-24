@@ -38,7 +38,11 @@
   const caseLabel = w => (AS.length === 1 ? caseName(w) : caseShort(w));     // under a chart: short when several
   const fmtV = v => (typeof v === "number" ? String(+v) : String(v));
   // ★ is what is recommended while nobody chose; once somebody did, ✓ marks the chosen one and nothing else is called the one to take
-  const CH = SPEC.chosen, mark = i => (CH == null ? "★" : i === CH ? "✓" : ""), badge = i => { const w = CH == null ? t("recommended") : t("chosenOne"); return mark(i) && w ? `<span class="recb">${mark(i)} ${esc(w)}</span>` : ""; };
+  // (★ is the study's own best, by its conclusion, and only while it is final: this page recommends nothing of its own)
+  const HD = SPEC.head, SURE = !HD || HD.final, STAR = HD ? HD.star : null;
+  const CH = SPEC.chosen, mark = i => (CH != null ? (i === CH ? "✓" : "") : i != null && i === STAR ? "★" : ""), badge = i => (mark(i) ? `<span class="recb">${mark(i)} ${esc(t(CH == null ? "theBest" : "chosenOne"))}</span>` : "");
+  const headHTML = () => (!HD || SPEC.inApp ? "" : `<div class="hd"><div class="big">${esc(HD.title)}</div>${HD.lines.concat(HD.notes).map(x => `<div>${esc(x)}</div>`).join("")}</div>`);
+  if (HD && HD.each) document.body.classList.add("noone");              // no one best over all: what is about one has no place
   const setName = i => iso(P.map((p, j) => `${p} = ${fmtV(G.sets[i][j])}`).join(", "));
   // R48-B6: a set always with its parameters' names, compact ("kp 1.4 · kd 0.12 · filter_hz 60") - never bare values
   const setShort = i => iso(P.map((p, j) => `${p} ${fmtV(G.sets[i][j])}`).join(" · "));
@@ -349,9 +353,10 @@
       h = `<div class="rec ${fw.length ? "warn" : "ok"}"><div class="kicker">${esc(t("recommendation"))} ${mark(ri)}</div><div class="big">${esc(head)}: ${esc(setName(ri))}</div><details class="cases"><summary>${esc(t("caseByCase"))}</summary><ul>${lines}</ul></details></div>`;
     }
     if (WHOLE) { $("props").innerHTML = wholeHTML(A); $("mVerdict").innerHTML = ""; $("mDecide").innerHTML = ""; return; }
-    $("props").innerHTML = propsHTML(A);
-    $("mVerdict").innerHTML = h;
-    $("mDecide").innerHTML = decisionHTML(A);
+    $("props").innerHTML = headHTML() + propsHTML(A);
+    // not final, or decided: what to take is not this page's to say
+    $("mVerdict").innerHTML = SURE && CH == null ? h : "";
+    $("mDecide").innerHTML = SURE || CH != null ? decisionHTML(A) : "";
   }
 
   // TR23 (owner, 2026-12-07: "one greedy offer with a good result and sometimes a risk, one really safe with lower
@@ -377,7 +382,7 @@
       // breaks one (its risk taken knowingly); the recommendation is marked by the accent badge, not by a colour
       const tone = !p.fails ? "t-ok" : rec ? "t-warn" : "t-bad";
       return `<div class="prop ${tone}${rec ? " rec" : ""}${p.fails ? " risk" : ""}" data-kind="${p.kind}" data-set="${p.set}">`
-        + (rec || p.set === CH ? badge(p.set) : "") + `<div class="kicker">${title}</div><div class="mut sm">${esc(t("prop_" + kinds[kinds.length - 1] + "Sub", { c: cn }))}</div>`
+        + (rec || p.set === CH ? badge(p.set) : "") + `<div class="kicker">${title}</div>${kinds.length > 1 ? "" : `<div class="mut sm">${esc(t("prop_" + kinds[0] + "Sub", { c: cn }))}</div>`}`
         + `<div class="pset">${esc(setShort(p.set))}</div>`
         + `<div class="sm">${inPlan}</div><div class="sm">${rest}</div>`
         + `<button class="sm" data-act="pick" data-i="${p.set}" data-tune="${esc(keyOf(p.set))}">${esc(t("showIt"))}</button></div>`;
@@ -387,25 +392,29 @@
   // R48-B1: the study as asked (one case) - the best set by name, its goal, its margin to each limit; the runners-up and
   // what each gives up (a click shows it below)
   function wholeHTML(A) {
-    const w = A.W[0], b = w == null ? -1 : A.best[w];
-    if (b < 0) return `<div class="prop t-bad" data-kind="whole"><div class="kicker">${esc(t("wholeBest"))}</div><div class="b bad">${esc(t("wholeNone"))}</div></div>`;
-    const x = A.cell(b, w), on = ops.map((c, k) => k).filter(k => S.on[k]);
+    if (HD && HD.each) return headHTML() + `<div class="prop runbox"><div class="kicker">${esc(t("eachBest", { h: SC.join(" + ") }))}</div><table class="runners"><tr><th class="l">${esc(SC.join(" + "))}</th><th class="l">${esc(t("set"))}</th><th>${esc(S.goal.column)}</th><th class="l">${esc(t("eachMeet"))}</th></tr>`
+      + HD.each.map(x => `<tr><td class="l">${esc(x.at)}</td><td class="l">${esc(iso(x.set) || "–")}</td><td>${x.goal == null ? "–" : `★ ${fmt(x.goal)}`}</td><td class="l">${x.holding} / ${x.sets}</td></tr>`).join("") + `</table></div>`;
+    const w = A.W[0], first = w == null ? -1 : A.best[w], b = CH != null && w != null && A.cell(CH, w) ? CH : first;
+    if (b < 0) return headHTML() + `<div class="prop t-bad" data-kind="whole"><div class="b bad">${esc(t("wholeNone"))}</div></div>`;
+    const x = A.cell(b, w), on = ops.map((c, k) => k).filter(k => S.on[k]), good = A.ok(b, w);
     const marg = on.map(k => {
-      if (!editable(k)) return `<li><span class="ok">✓</span> ${esc(condLabel(k))}</li>`;
+      if (!editable(k)) return `<li><span class="${x.pass[k] ? "ok" : "bad"}">${x.pass[k] ? "✓" : "✗"}</span> ${esc(condLabel(k))}</li>`;
       const m = x.margin[k], ok = x.pass[k];
       return `<li><span class="${!ok ? "bad" : m < 0.05 ? "warn" : "ok"}">${ok ? "✓" : "✗"}</span> ${esc(condName(k))}: ${esc(t(ok ? "wholeMargin" : "wholePast", { x: fmt0(x.worst[k]), p: pa(m) }))}</li>`;
     }).join("");
     const L = A.cand.filter(i => A.ok(i, w)).sort((p, q) => A.cost(p, w) - A.cost(q, w) || A.cell(p, w).j - A.cell(q, w).j);
     const N = Math.max(3, Math.min(10, S.topN || 3)), top = S.pick != null ? S.pick : b;
     const tight = i => { const c = A.cell(i, w); return c.lim >= 0 ? `${ops[c.lim].column} ${pa(c.lm)}` : "–"; };
-    const runners = L.length > 1 ? `<table class="runners"><tr><th class="l">#</th><th class="l">${esc(t("set"))}</th><th>${esc(S.goal.column)}</th><th>${esc(t("givesUp"))}</th><th class="l">${esc(t("tightestCol"))}</th></tr>`
-      + L.slice(1, N + 1).map((i, r) => `<tr class="clk ${top === i ? "pick" : ""}" data-act="pick" data-i="${i}"><td class="l">${r + 2}</td><td class="l">${esc(setNamed(i))}</td><td>${fmt(A.cell(i, w).g)}</td><td class="warn">${esc(pa(A.rel(i, w)))}</td><td class="l mut">${esc(tight(i))}</td></tr>`).join("") + `</table>`
+    const rest = L.map((i, r) => [i, r + 1]).filter(([i]) => i !== b).slice(0, N);
+    const runners = rest.length ? `<table class="runners"><tr><th class="l">#</th><th class="l">${esc(t("set"))}</th><th>${esc(S.goal.column)}</th><th>${esc(t("givesUp"))}</th><th class="l">${esc(t("tightestCol"))}</th></tr>`
+      + rest.map(([i, r]) => `<tr class="clk ${top === i ? "pick" : ""}" data-act="pick" data-i="${i}"><td class="l">${i === STAR ? "★" : r}</td><td class="l">${esc(setNamed(i))}</td><td>${fmt(A.cell(i, w).g)}</td><td class="warn">${esc(pa(A.rel(i, w)))}</td><td class="l">${esc(tight(i))}</td></tr>`).join("") + `</table>`
       : `<p class="mut sm">${esc(t("wholeNoRunners"))}</p>`;
-    return `<div class="prop rec t-ok" data-kind="whole" data-set="${b}">${badge(b)}<div class="kicker">${esc(t("wholeBest"))}</div><div class="mut sm">${esc(t("wholeBestSub", { g: S.goal.column }))}</div>`
-      + `<div class="pset">${esc(setNamed(b))}</div><div><b>${fmt(x.g)}</b> ${esc(S.goal.column)} <span class="mut sm">(${esc(t("stat_" + (S.goal.stat || "worst")))})</span></div>`
-      + `<div class="sm mut">${esc(t("wholeMargins"))}</div><ul class="marg">${marg}</ul>`
+    const sign = mark(b) || (SURE ? "" : "○");
+    return headHTML() + `<div class="prop${mark(b) ? " rec" : ""} ${!good ? "t-bad" : SURE ? "t-ok" : ""}" data-kind="whole" data-set="${b}">`
+      + `<div class="pset" data-mark="${sign}">${esc(setNamed(b))}</div><div><b>${fmt(x.g)}</b> ${esc(S.goal.column)}${SC.length ? ` <span class="mut sm">(${esc(t("stat_" + (S.goal.stat || "worst")))})</span>` : ""}</div>`
+      + (marg ? `<div class="sm mut">${esc(t("wholeMargins"))}</div><ul class="marg">${marg}</ul>` : "")
       + (top !== b ? `<button class="sm" data-act="pick" data-i="${b}">${esc(t("showIt"))}</button>` : "") + `</div>`
-      + `<div class="prop runbox"><div class="kicker">${esc(t("wholeRunners"))}</div><div class="mut sm">${esc(t("wholeHold", { n: A.holding[w], of: A.cand.length }))}</div>${runners}</div>`;
+      + `<div class="prop runbox"><div class="kicker">${esc(t("wholeRunners"))}</div><div class="mut sm">${esc(t("wholeHold", { n: A.holding[w], of: HD ? HD.judged : A.cand.length }))}</div>${runners}</div>`;
   }
 
   function manyLines(A, ri) {

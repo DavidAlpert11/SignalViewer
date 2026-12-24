@@ -20,7 +20,7 @@ export const en = {
   rvRecordAgain: "Run it again with a recording", rvAgainBeside: "Run it and those beside it again", rvAgainSent: "{n} combinations sent again",
   rvBetween: "Run between them", rvChangeLimit: "Change the limit", rvRunMissing: "Run the {n} again", rvRunMissing1: "Run it again",
   // More
-  rvFurther: "Look further", rvShowBest: "Show ★ in Data", rvOpenBest: "Every run of ★",
+  rvFurther: "Look further", rvShowBest: "Show {b} in Data", rvOpenBest: "Every run of {b}", rvTheSoFar: "the best so far",
   rvWhyOthers: "Why {n} do not meet the limits", rvGoals: "The goals, compared", rvChoices: "The design choices, compared", rvSplit: "Each {c} by itself", rvTradeOff: "The trade-off between the goals",
   rvCharts: "Charts and maps", rvDecide: "Decide, in full", rvTogether: "The systems together", rvJournal: "Journal",
   // the picture

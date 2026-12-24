@@ -834,6 +834,8 @@ def answer(p: Prepared, q: Dict) -> Dict:
                       "needed": int(np.nanmax(need_c)) if need_c.size and np.isfinite(need_c).any() else 0})
     able = measured & _judgeable(p, q, any_of)
     holds = able & met
+    for d, r in zip(conds, results):                     # (one with no result breaks no limit: it is not known)
+        d["broken"] = int((able & ~r["ok"]).sum())
     if conds and not any_of:
         _blockers(conds, results, q.get("conditions") or [], able)
     goal = q.get("goal") or None
@@ -936,7 +938,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
         add(f"#at:{h}", _at(p, h), "scenario", column=h)
     first = int(np.nanargmin(rank)) if np.isfinite(rank).any() else None
     out: Dict[str, Any] = {"columns": meta, "data": cols, "conditions": conds,
-           "counts": {"sets": p.n_sets, "holding": int(holds.sum()), "held": int(holds.sum()), "where": where, "complete": int(complete.sum()),
+           "counts": {"sets": p.n_sets, "holding": int(holds.sum()), "held": int(holds.sum()), "where": where, "complete": int(complete.sum()), "judged": int(able.sum()),
                       "combos": p.n_combos, "rows": int(len(p.df)), **_not_whole(p, complete)}}
     if by_run is not None:
         out["objectiveScales"] = by_run[1]

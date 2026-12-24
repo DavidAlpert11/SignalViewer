@@ -70,6 +70,22 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
         row = pg.locator(f"[data-testid=sw-small] tr[data-who='{name[:-4]}']")               # W: each table at each wind, in one small table
         assert sum(int(x.split(" of ")[0]) for x in row.locator("td .linklike").all_inner_texts()) == n
     assert card.locator("[data-at]").count() == 3 and _holding(pg) == 60
+    # K2, K3: *More* says no more than the headline - the choices at each wind, by the tables' names; the decision page the best at each wind
+    pg.locator(".fr-acts [data-act=more]").click()
+    pg.locator(".menu.ctx button", has_text="The design choices, compared").click()
+    pg.wait_for_selector("[data-testid=sw-options-tree] .sw-opt-each li")
+    text = pg.locator("[data-testid=sw-options-tree]").inner_text()
+    assert pg.locator("[data-testid=sw-options-tree] .sw-opt-each li").count() == 9 and pg.locator(".sw-opt-each [data-star='1']").count() == 3
+    assert "design_A" in text and "_source" not in text and ".csv" not in text and " vs " not in text, text
+    pg.locator("[data-act=picture]").first.click()
+    pg.locator(".fr-acts [data-act=more]").click()
+    pg.locator(".menu.ctx button", has_text="Decide, in full").click()
+    page = pg.frame_locator("iframe[name=sv-decision-app]")
+    page.locator(".runners").wait_for()
+    text = page.locator("body").inner_text()
+    assert "best at each wind" in text.lower() and not [x for x in ("ecommended", "worst case", "every scenario", "_source", ".csv") if x in text], text
+    pg.locator("[data-act=picture]").first.click()
+    card.wait_for()
     # the report says the same, and names no worst case and no best over all
     html = _sweep_report(pg, "ready.html")
     assert "Each combination was measured at one wind only" in html and "The best at each wind" in html and "worst case" not in html
