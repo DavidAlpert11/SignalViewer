@@ -1,9 +1,11 @@
-/* EV0e (owner, 2026-12-12: "everything about running in Next runs") / RN-2: under the round's bar - three tabs. *This
-   round*: the table of its runs, before it is sent and while it runs (RunTable; the command of the row selected is above, RunPanel). *Rounds*: one row per round sent (chosen by, sent, back, failed, the best so far), its runs opened in
-   Data (the system's one table, filtered to that round - EV0f), and the convergence chart. *Map*: the suggested sets
-   and the maps they are marked on (a table open), or what round 1 will run. */
-import { useEffect, useState } from "react";
+/* EV0e (owner, 2026-12-12: "everything about running in Next runs") / T2: under the answer - the runs of the round, before it is
+   sent and while it runs (RunTable) -, or what *More* chose in their place: *Rounds so far*, one row per round sent (chosen
+   by, sent, back, failed, the best so far), its runs opened in Data (the system's one table, filtered to that round - EV0f),
+   and the convergence chart; *Map*: the suggested sets and the maps they are marked on (a table open), or what round 1 will
+   run. */
+import { useEffect, useState, type ReactNode } from "react";
 import { fmtInt, fmtNum, useT, type TKey } from "../../i18n";
+import type { Tab } from "./RunMore";
 import { useApp } from "../../store";
 import { useStudy, useSweeps } from "../../sweeps/state";
 import { showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
@@ -17,18 +19,14 @@ import { Round1Count } from "./RunPanel";
 import BestRun from "./BestRun";
 import RunTable, { type TableState } from "./RunTable";
 
-type Tab = "rounds" | "runs" | "map";
-
-export default function NextTabs({ table }: { table: TableState }) {
+/** tab: what *More* chose; onRuns: back to the runs; onLimit: to a run's time limit; how: how the round is chosen, above its runs. */
+export default function NextTabs({ table, tab, onRuns, onLimit, how }: { table: TableState; tab: Tab; onRuns: () => void; onLimit: () => void; how: ReactNode }) {
   const t = useT();
-  const [on, setTab] = useState<Tab>("runs");
-  const tabs: [Tab, TKey][] = [["runs", "nrTabRuns"], ["rounds", "nrTabRounds"], ["map", "nrTabMap"]];
   return (
-    <div className="nr-tabs" data-tab={on}>
-      <div className="sw-center-tabs" role="tablist">
-        {tabs.map(([id, key]) => <button key={id} role="tab" data-tab={id} aria-selected={on === id} className={on === id ? "on" : ""} onClick={() => setTab(id)}>{t(key)}</button>)}
-      </div>
-      {on === "rounds" ? <><BestRun /><Rounds /></> : on === "runs" ? <RunTable s={table} /> : <NextMap />}
+    <div className="nr-tabs card" data-tab={tab}>
+      {tab !== "runs" && <div className="rm-head"><b className="card-title">{t(tab === "rounds" ? "rvRounds" : "nrTabMap")}</b><span className="spacer" />
+        <button className="btn outline rm-to-runs" onClick={onRuns}>{t("rvToRuns")}</button></div>}
+      {tab === "rounds" ? <><BestRun /><Rounds /></> : tab === "runs" ? <RunTable s={table} how={how} onLimit={onLimit} /> : <NextMap />}
     </div>
   );
 }

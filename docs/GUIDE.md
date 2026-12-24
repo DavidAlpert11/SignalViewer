@@ -814,7 +814,7 @@ data. *Results ▸ Run more from the app…* adds *Run* to it. A table of record
 ![Sweeps: a goal set on the columns, the count and the best following each change](images/23_sweeps_goal.png)
 
 **The first round, from the start.** *Next: run it →* opens *Run*. The app does not know yet what your program writes:
-**Try one run** starts one, shows what it printed and wrote, and *Add them* makes its results columns of the study. *Choose
+**Try one** starts one run, shows what it printed and wrote, and *Add them* makes its results columns of the study. *Choose
 what is best* goes back to the columns: set *Optimize* or a limit on a result. Then **Run 20 runs** (the button says the
 number). Results opens when the round ends, and its button, *Plan round 2*, goes on.
 

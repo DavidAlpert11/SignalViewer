@@ -4,6 +4,7 @@
    picked). None holds yet: it says so, and the closest set with the condition it fails. At the top of Next runs (every
    tab) and in Results while no table is open. */
 import { fmtNum, fmtInt, useT } from "../../i18n";
+import { unproven } from "../../sweeps/coverage";
 import { useApp } from "../../store";
 import { showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
 import { hasLimits } from "../../sweeps/setup";
@@ -50,7 +51,7 @@ export default function BestRun() {
   const study = useStudyPanel((s) => s.study);
   const tried = useStudyPanel((s) => s.loopProgress?.tried);
   // C1: runs of a counted round did not come back - no star until the user goes on without them
-  const short = useStudyPanel((s) => !!s.loopProgress?.warnings?.some((w) => w.code === "runs_missing" || w.code === "round_not_matched"));
+  const short = useStudyPanel((s) => unproven(s.loopProgress?.warnings));
   if (!result?.rows.length || !study?.history?.length) return null;
   const best = result.rows.find((r) => r.feasible);
   const holding = result.counts.feasible, of = result.counts.values;

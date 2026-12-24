@@ -227,10 +227,11 @@ def test_the_estimate_and_what_runs_and_waits(tmp_path):
     def look():
         return client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()
     n = until(lambda: (lambda x: x if x["now"] and x["now"]["done"] == 2 and x["now"]["running"] == 2 else None)(look()))["now"]
-    assert (n["sent"], n["waiting"], n["known"], n["paused"], n["slow"]) == (6, 2, True, None, [])
+    assert (n["sent"], n["known"], n["paused"], n["slow"]) == (6, True, None, [])
+    assert n["waiting"] <= 2                                                        # (a run that ended and is not read yet does not wait)
     n = until(lambda: (lambda x: x if x["now"] and x["now"]["done"] >= 4 else None)(look()))
     assert n["now"]["estimate"]["basis"] == "this_round" and 0 <= n["now"]["estimate"]["left_s"] <= 3
-    assert n["runs"]["running"] + n["runs"]["waiting"] == 6 - n["now"]["done"]
+    assert n["runs"]["running"] + n["runs"]["waiting"] <= 6 - n["now"]["done"]      # (one that ended and is not read yet is neither)
     until(lambda: not loop.busy(S.load(p)))
     assert look()["estimate"]["basis"] == "rounds" and look()["now"] is None
 
@@ -259,6 +260,7 @@ def test_five_failures_alike_pause_the_round(tmp_path, answer):
     n = until(lambda: (look()["now"] or {}).get("paused") and look()["now"])
     time.sleep(1)
     assert n["paused"]["why"] == "same_failure" and "licence" in n["paused"]["said"] and look()["now"]["paused"]
+    assert n["failed"] >= 5 and n["failed"] + n["running"] + n["waiting"] <= 12 and n["waiting"] <= 7      # what failed does not wait
     assert len((tmp_path / "started.txt").read_text().split()) <= 6                # the two running then, no more
     say(tmp_path)
     r = client.post("/api/sweeps/loop", json={"study_path": p, "action": answer})

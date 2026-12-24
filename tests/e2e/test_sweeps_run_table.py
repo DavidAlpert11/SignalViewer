@@ -70,7 +70,7 @@ def test_the_owners_path_from_an_exe_to_a_round_changed_by_hand(pg):
     pg.wait_for_selector(".rc-run[data-runs='8']")
     rows = pg.locator(".rt-table tbody tr")
     # D3: a row per set, its winds together; one tick for both, and the button says what is left
-    assert rows.count() == 4 and "0, 5" in rows.first.inner_text() and "4 sets × 2 values" in pg.locator(".rc-math").inner_text()
+    assert rows.count() == 4 and "0, 5" in rows.first.inner_text() and "4 combinations × 2 values" in pg.locator(".rc-math").inner_text()
     rows.first.locator(".rt-tick input").uncheck()
     pg.wait_for_selector(".rc-run[data-runs='6']")
     rows.first.locator(".rt-tick input").check()

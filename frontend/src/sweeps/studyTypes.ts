@@ -98,7 +98,9 @@ export interface Study extends Extra {
     /** RN-2: the round about to be sent, changed by hand (svcore/round_edit.py; for this round and proposal only) */
     edited_runs?: EditedRuns;
     /** D1: another way chosen after that round, with these values typed - `strategy` decides the next round, not they */
-    not_typed?: { round: number; values: Record<string, string> } };
+    not_typed?: { round: number; values: Record<string, string> };
+    /** V3: the runs that complete combinations are not wanted in the round after this one */
+    complete?: { round: number; on: boolean } };
   launcher?: LauncherBlock; demo?: DemoBlock | null; history?: StudyRound[];
   /** C1: round 1 of a study with no runs yet - values per parameter (one count or per parameter) x each table's scenarios */
   start?: StartBlock | null;
@@ -273,6 +275,9 @@ export interface LauncherStatusResult {
 /** The loop of any study (svcore/loop.py progress()): rounds so far, the runs now, the best, every value tried. */
 /** U4: how long. null fields: not known (a farm: no time per run) */
 export interface Estimate { basis: "test_run" | "rounds" | "this_round"; per_run_s: number | null; at_once: number | null; left_s: number | null; ends_at: number | null }
+/** results: a goal of several results - each one's own value for this combination */
+export interface BestSoFar { values: Values; score: number; results?: Record<string, number> | null }
+export type RoundNow = NonNullable<LoopProgress["now"]>;
 export interface LoopProgress {
   study: string; round: number; running: boolean; converged: boolean; exhausted: boolean;
   state: "" | "running" | "converged" | "exhausted" | "stopped" | "error" | "target" | "max_rounds" | "max_runs" | "time"; error: string;
@@ -282,7 +287,7 @@ export interface LoopProgress {
     paused: { why: "same_failure"; runs: number; said: string; exit: number; at: number } | null;
     slow: { run_index: number | null; run_id: string; seconds: number; median_s: number }[]; estimate: Estimate | null } | null;
   /** U5: the best while the round runs - no star */
-  so_far?: { round: number; back: number; sent: number; best: { values: Values; score: number } | null; held: number; of: number; at: number } | null;
+  so_far?: { round: number; back: number; sent: number; best: BestSoFar | null; held: number; of: number; at: number } | null;
   /** U1: the last round was stopped with runs that never ran - the next press runs exactly those */
   interrupted?: { round: number; sent: number; back: number; failed: number; left: number; why: "closed" | "disk_full" | "stopped"; at: number | null } | null;
   /** what one run takes (left_s 0): the last round's, or the test run's */
@@ -303,7 +308,7 @@ export interface LoopProgress {
     counted?: boolean;
     /** MC: a round of more samples for the leaders only; the leaders not told apart yet; the paired verdict */
     samples?: boolean; mc_open?: boolean; mc_verdict?: "better" | "cannot_tell" | "too_few" | null }[];
-  best: { values: Values; score: number } | null;
+  best: BestSoFar | null;
   /** MS-1: the goal changed since the last round (its best is another goal's number); the round after which it last
    *  changed and that goal in words; a target typed for another goal; what changed in the columns (loop.changes) */
   /** the last round gave nothing and its columns are not the study's any more: the next press makes it anew */
@@ -387,7 +392,9 @@ export interface RowProblem { code: "empty" | "number" | "whole" | "same"; colum
 export type RoundRun = LauncherStatusResult["runs"][number];
 /** a run of the round: its values by the inputs' common names; was: the changed ones as proposed; run (sent): its state */
 export interface RoundRow { n: number; table: string; values: Record<string, number | string | null>; changed?: string[]; was?: Record<string, number | string | null>;
-  added?: boolean; off?: boolean; problem?: RowProblem; run?: RoundRun }
+  added?: boolean; off?: boolean; problem?: RowProblem; run?: RoundRun;
+  /** its values no earlier round ran, and where they lie among those that ran ({}: only together are they new) */
+  fresh?: Record<string, "between" | "below" | "above" | "new"> }
 /** RN-2 POST /api/sweeps/round: a page of the round about to be sent (next) or of the last one (sent) */
 export interface RoundTable {
   /** U4: how long the round would take, before the press */
@@ -411,6 +418,10 @@ export interface RoundTable {
   new_values?: Record<string, { values: (number | string)[]; count: number }>;
   /** D3: the runs of each set that has a row on the page */
   set_runs?: number[][];
+  /** the round is (again) the first one: no round before it counts; way: how it is chosen (a strategy, typed, start) */
+  start?: boolean; way?: string;
+  /** kind none: why, in a word the page has its own text for */
+  code?: "none_counted";
 }
 export interface SentTable extends Pick<RoundTable, "round" | "total" | "shown" | "offset" | "rows" | "columns" | "tables"> {
   view: "sent"; kind: "sent"; all: number; live: boolean; again: number; status: Omit<LauncherStatusResult, "runs">;

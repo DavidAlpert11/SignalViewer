@@ -19,8 +19,9 @@ const CHOICES: Strategy[] = ["pool", "near", "genetic", "external", "manual"];
 const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
 
 /** What chooses the next round - one list (RN-2: in the round's bar; before round 1 in Advanced). typed (D1): values were
- *  typed since the last round - *the values I typed* is a choice too, and the one taken unless another is chosen. */
-export function StrategySelect({ typed }: { typed?: { on: boolean } | null }) {
+ *  typed since the last round - *the values I typed* is a choice too, and the one taken unless another is chosen.
+ *  onMany: *How many combinations…*, for the way that asks it (rule T2: the numbers are out of sight until asked for). */
+export function StrategySelect({ typed, onMany }: { typed?: { on: boolean } | null; onMany?: () => void }) {
   const t = useT();
   const on: Strategy = useStudyPanel((x) => x.study?.next?.strategy) ?? "near";
   const choose = (v: string) => editStudy((x) => {
@@ -33,9 +34,10 @@ export function StrategySelect({ typed }: { typed?: { on: boolean } | null }) {
     return { ...x, next };
   });
   return (
-    <select className="lp-strategy" value={typed?.on ? "typed" : on} aria-label={t("lpChosenBy")} title={typed?.on ? undefined : t(`lpByHint_${on}`)} onChange={(e) => choose(e.target.value)}>
+    <select className="lp-strategy" value={typed?.on ? "typed" : on} aria-label={t("lpChosenBy")} title={typed?.on ? undefined : t(`lpByHint_${on}`)} onChange={(e) => { if (e.target.value === "many") onMany?.(); else choose(e.target.value); }}>
       {typed && <option value="typed">{t("rxTyped")}</option>}
       {CHOICES.map((c) => <option key={c} value={c}>{t(`lpBy_${c}`)}</option>)}
+      {onMany && on === "pool" && !typed?.on && <option value="many">{t("rvHowMany")}</option>}
     </select>
   );
 }

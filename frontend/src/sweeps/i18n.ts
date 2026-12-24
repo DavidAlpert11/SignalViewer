@@ -540,7 +540,7 @@ export const swEn = {
   swStatusTables: "{n} tables",
   swStatusNoneOpen: "none open",
   swStatusShown: "shown: {part}",
-  swStatusStudyHold: "{n} of {of} sets hold in every table",
+  swStatusStudyHold: "{n} of {of} combinations hold in every table",
   swStatusRows: "{n} runs",
   swStatusRecordings: "{n} recordings",
   swStatusRecHold: "{n} of {of} within the limits",

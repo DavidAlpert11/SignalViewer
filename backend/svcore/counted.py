@@ -386,6 +386,7 @@ class Rows:
     df: pd.DataFrame                                    # the rows that count (the index kept)
     none: np.ndarray                                    # per row of it: "" - a result; else failed | not_run
     again: List[Dict[str, Any]] = field(default_factory=list)        # attempts with no result an earlier result stands for
+    since: Dict[Tuple[int, str], int] = field(default_factory=dict)  # ... that a later round made good: {(round, state): runs}
     superseded: Optional[Tuple[Any, ...]] = field(default=None, repr=False)
 
     def repeated(self, judged: Sequence[str]) -> Tuple[int, List[Dict[str, Any]]]:
@@ -425,6 +426,9 @@ def counted_rows(df: pd.DataFrame, sets: Sequence[str], scenarios: Sequence[str]
     keep = np.where(has[key], res & (rounds == newest[key]), rounds == tried[key])
     out = Rows(df if keep.all() else df.loc[keep], none[keep])
     names = [x for x in sets if x in df.columns]
+    good = ~res & has[key] & (rounds < newest[key])
+    for r, st in zip(rounds[good], none[good]):
+        out.since[(int(r), str(st))] = out.since.get((int(r), str(st)), 0) + 1
     over = has & (tried > newest)
     if over.any():
         at = np.flatnonzero(over[key] & ~res & (rounds == tried[key]))
@@ -569,7 +573,7 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
     [{code, ...args}]. tables: the study's, as read. Two sums hold: sent = back + failed + not_run + unmatched + waiting, over the
     counted rounds; and back + the rows of the counted `tables` = runs (in the calculation) + the n of each of `cut` (_cuts).
         runs_missing       {rounds, sent, back, failed, not_run}: runs of counted rounds that gave no result (nor did
-                           their set in the same scenario before), not gone on without - no star
+                           their set in the same scenario before or since), not gone on without - no star
         round_not_matched  {round, sent}: a counted round none of whose runs could be matched - no star
         failed_again       {round, used, state, runs, values}: no result this time; the result of round `used` counts
     (`uncounted_better` is added by the rankings: they have to rank again for it.)"""
@@ -578,6 +582,7 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
     differently = 0
     examples: List[Dict[str, Any]] = []
     again: List[Dict[str, Any]] = []
+    since: Dict[Tuple[int, str], int] = {}
     for part in tables:
         raw, rows, c, judged = part.raw, part.rows, part.counting, part.judged
         for k, n in run_counts(raw, c).items():
@@ -588,6 +593,8 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
         differently += n_diff
         examples += first
         again += rows.again
+        for made, n_ in rows.since.items():
+            since[made] = since.get(made, 0) + n_
     skip = c0.skipped
     on = {k: n for k, n in sorted(per.items()) if k not in skip}
 
@@ -611,6 +618,10 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
         had = open_.get(x["round"])
         if had is not None and x["used"] is not None:
             open_[x["round"]] = {**had, x["state"]: max(0, had[x["state"]] - x["runs"]), "sent": had["sent"] - x["runs"]}
+    for (k, state), n_ in since.items():            # rule V: *Run the 4 again*, and they came back in the later round
+        had = open_.get(k)
+        if had is not None and state in had:
+            open_[k] = {**had, state: max(0, had[state] - n_), "sent": had["sent"] - n_}
     short = {k: n for k, n in open_.items() if k not in lost and n["failed"] + n["not_run"] + n["unmatched"]}
     if short:
         warn.append({"code": "runs_missing", "rounds": list(short), "sent": total("sent", short), "back": total("back", short),

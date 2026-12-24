@@ -902,12 +902,37 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
                     **({"goal": goals.label(td.spec.objective)} if goals.terms(td.spec.objective) else {})} for td in tds],
         "mapping": mapping,
         "rows": rows,
-        "counts": {"values": len(rows), "feasible": len(feas)},
+        "counts": {"values": len(rows), "feasible": len(feas)}, "best_results": own_results(tds, rows),
         "incomplete": sum(1 for r in rows if r["incomplete"]), "scenarioMode": scenarios.settings(s).mode,
         "seconds": round(time.perf_counter() - t0, 4),
         **({"monteCarlo": mc_out} if mc_out is not None else {}),
         **on,
     }
+
+
+def own_results(tds: List[TableData], rows: List[Dict[str, Any]]) -> Optional[Dict[str, float]]:
+    """A goal of several results with weights: what each of them is for the best combination, over its scenarios as the goal is
+    judged (its worst, usually) - "miss_m 7.55, flight_s 6" says something, a score does not. None: one result, or its samples."""
+    best = next((r for r in rows if r["feasible"]), None)
+    if best is None:
+        return None
+    out: Dict[str, float] = {}
+    for td, p in zip(tds, best["tables"]):
+        for x in goals.terms(td.spec.objective):
+            col, up = str(x["column"]), x.get("direction") == "max"
+            at = [i for i in p["runs"] if i >= 0]
+            if td.at is not None:                                  # their places in the files -> in the rows that count
+                at = np.flatnonzero(np.isin(td.at, at)).tolist()
+            if td.mc_st is not None or col not in td.df.columns or not at:
+                return None
+            v = pd.to_numeric(td.df.iloc[at][col], errors="coerce").dropna()
+            if v.empty:
+                return None
+            how = td.spec.aggregate
+            got = float(v.mean() if how == "mean" else v.median() if how == "median" else v.quantile(0.1 if up else 0.9) if how == "p90"
+                        else v.min() if up == (how != "best") else v.max())
+            out[col] = got if col not in out else (min if up else max)(out[col], got)
+    return out or None
 
 
 def computed_on(tds: List[TableData]) -> Dict[str, Any]:

@@ -24,7 +24,8 @@ export default function SweepsStatus() {
         <>
           {/* FR6: "1 table", and whether one of them is open (it said "1 tables" with none open) */}
           <span>{t("swStatusStudy", { name: name || "–" })}</span>
-          {st.tables.length > 0 && <span>{t(st.tables.length === 1 ? "swStatusOneTable" : "swStatusTables", { n: st.tables.length })}{s ? "" : ` · ${t("swStatusNoneOpen")}`}</span>}
+          {/* one table, and it is open: nothing to say */}
+          {(st.tables.length > 1 || (st.tables.length === 1 && !s)) && <span>{t(st.tables.length === 1 ? "swStatusOneTable" : "swStatusTables", { n: st.tables.length })}{s ? "" : ` · ${t("swStatusNoneOpen")}`}</span>}
           {shown && <span>{t("swStatusShown", { part: shown })}</span>}
           {res && <span>{hasLimits(st) ? t("swStatusStudyHold", { n: res.counts.feasible.toLocaleString(), of: res.counts.values.toLocaleString() }) : t("swStNoGoal", { of: res.counts.values.toLocaleString() })}</span>}
         </>

@@ -41,6 +41,8 @@ export function programText(s: Study): string {
     words[i] = `${folder.replace(/[\\/]+$/, "")}${folder.includes("\\") && !folder.includes("/") ? "\\" : "/"}${w}`;
   return joinCommand(words);
 }
+/** The program as a person says it: a script the app's own Python runs, without the words that run it. */
+export const programShort = (text: string): string => text.replace(/^\{\{study_cli\}\}\s+wrap\s+/, "").replace(/^("?)\{\{study_dir\}\}[\\/]/, "$1");
 export const restText = (s: Study): string => joinCommand(splitProgram(s.launcher?.submit ?? []).rest);
 
 /** A program as typed or pasted: its words, and what follows them when a whole command was pasted. A path with spaces

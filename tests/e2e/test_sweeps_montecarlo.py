@@ -11,7 +11,7 @@ pytest.importorskip("playwright.sync_api")
 from columns_ui import optimize, part  # noqa: E402
 from test_features import env, pg, set_language  # noqa: E402,F401
 from test_sweeps_flow import _open_table  # noqa: E402
-from test_sweeps_workspace import _field, _flow, _idle, _to_sweeps  # noqa: E402
+from test_sweeps_workspace import _field, _flow, _folds, _idle, _to_sweeps  # noqa: E402
 
 STUDY = "window.__svStudy.state().study"
 
@@ -96,9 +96,9 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
 
     # D4: Run settings - this PC, no number typed: the default as the field's placeholder; a number overrides it
     _flow(pg, "next")
-    pg.locator(".su-more").evaluate("d => { d.open = true }")
+    _folds(pg)
     pg.locator(".sw-run .su-where [data-where='pc']").click()
-    pg.locator(".su-more").evaluate("d => { d.open = true }")
+    _folds(pg)
     pg.wait_for_selector(".su-workers")
     assert pg.evaluate(f"'local_workers' in {STUDY}.launcher") is False
     assert "this PC's cores less one" in pg.locator(".su-workers").get_attribute("placeholder")
@@ -107,7 +107,7 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     pg.wait_for_function(f"{STUDY}.launcher.local_workers === 3")
     _field(pg, ".su-workers", "")
     pg.wait_for_function(f"!('local_workers' in {STUDY}.launcher)")
-    pg.locator(".su-more").evaluate("d => { d.open = true }")
+    _folds(pg)
     pg.locator(".sw-run .su-where [data-where='farm']").click()
     pg.wait_for_function(f"{STUDY}.launcher.submit_returns === 'done'")
 
