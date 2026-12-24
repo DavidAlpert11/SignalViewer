@@ -184,6 +184,8 @@ export function GoalWarnings({ study }: { study: Study }) {
       {unusedInGoals(study).map((u) => (
         <p key={`${u.goal}:${u.column}`} className="sw-warn" role="status">{t("swGoalUnused", { g: goalName(t, q.goals[u.goal], u.goal), c: u.column })}</p>
       ))}
+      {/* C4: no combination ran in every scenario - "0 hold" is then not an answer */}
+      {partOf(study) && <p className="sw-warn sw-part-of" role="status">{missedText(t, study)}</p>}
       <Blockers study={study} />
     </div>
   );

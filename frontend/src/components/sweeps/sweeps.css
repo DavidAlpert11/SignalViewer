@@ -773,8 +773,9 @@ rect.sw-across-band { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
 .sw-opt-value { display: flex; flex-direction: column; gap: 4px; }
 .sw-opt-nest { font-size: var(--fs-s); color: var(--muted); }
 .sw-opt-nest select { margin-inline-start: 4px; }
-.sw-opt-found { border: 1px solid var(--focus); border-radius: 6px; padding: 6px 8px; margin-block: 6px; display: flex; flex-direction: column; gap: 6px; }
-.sw-opt-found code { white-space: normal; word-break: break-word; }
+.sw-opt-looked { border: 1px solid var(--focus); border-radius: 6px; padding: 6px 8px; margin-block: 6px; display: flex; flex-direction: column; gap: 6px; }
+.sw-opt-found { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); margin: 0; }
+.sw-opt-looked code, .sw-opt-found code { white-space: normal; word-break: break-word; }
 .sw-opt-nodes { list-style: none; margin: 0; padding-inline-start: 12px; display: flex; flex-direction: column; gap: 6px; }
 .sw-opt-tree > .sw-opt-nodes { padding-inline-start: 0; }
 .sw-opt-node-head { display: inline-flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
