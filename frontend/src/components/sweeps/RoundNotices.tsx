@@ -110,7 +110,7 @@ function MissingRuns({ w, p, table }: { w: NonNullable<LoopProgress["warnings"]>
   const sent = w.sent ?? 0;
   const goOn = () => editStudy((s) => without(s, w.rounds ?? []));
   // a round that was stopped: the answer says how many came back, and the main button goes on with the rest - or this
-  if (p.interrupted) return <p className="card-meta rx-missing" data-n={sent - (w.back ?? 0)}><button className="linklike rx-go-on" onClick={goOn}>{t("rxGoOn")}</button></p>;
+  if (p.interrupted) return <p className="card-meta rx-left" data-n={sent - (w.back ?? 0)}><button className="linklike rx-go-on" onClick={goOn}>{t("rxGoOn")}</button></p>;
   return (
     <p className="rl warning rx-missing" role="status" data-n={sent - (w.back ?? 0)}>
       {t("rxMissing", { n: fmtInt(sent - (w.back ?? 0), lang), sent: fmtInt(sent, lang) })}{" "}
