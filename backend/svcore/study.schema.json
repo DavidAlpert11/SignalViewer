@@ -311,7 +311,7 @@
      "type": "object",
      "properties": {
       "of": {"description": "What the next round goes around: \"best\", or a combination {input: value}. One round's: gone when it is sent. Missing: near the best as always."},
-      "not": {"type": "array", "items": {"type": "string"}, "description": "The inputs the user unticked: not moved, this time and the next."}
+      "not": {"type": "array", "items": {"type": "string"}, "description": "The inputs the user unticked: not moved, this time and the next. []: all ticked. Missing: the user chose nothing - an input typed as a list is then not moved."}
      },
      "description": "W4, *Look closer around ★* (svcore/around.py), with `strategy` near. Optional."
     },
@@ -334,12 +334,13 @@
     "strategy": {
      "enum": [
       "pool",
+      "left",
       "near",
       "genetic",
       "external",
       "manual"
      ],
-     "description": "EV5: how the next round is chosen (absent: near the best)"
+     "description": "EV5: how the next round is chosen (absent: near the best; left: every typed combination not sent yet)"
     },
     "pick": {
      "type": "object",

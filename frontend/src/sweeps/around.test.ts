@@ -13,5 +13,8 @@ describe("around the best (W4)", () => {
     expect(aroundBest(less, false).next).toEqual({ strategy: "near", around: { not: ["gain"] } });
     expect(tickInput(less, "gain", true).next?.around).toEqual({ of: "best", not: [] });
     expect(aroundBest(on, false).next).toEqual({ strategy: "near" });
+    // the first tick keeps what the server left unticked by itself (a typed list)
+    expect(tickInput(on, "dist", false, ["gain"]).next?.around).toEqual({ of: "best", not: ["gain", "dist"] });
+    expect(aroundBest(tickInput(on, "gain", true, ["gain"]), false).next?.around).toEqual({ not: [] });
   });
 });

@@ -122,7 +122,10 @@ export function colLabel(t: TFn, s: Study, name: string): string {
 }
 
 /** ... short, where the direction is said elsewhere: "miss · worst case". */
-export const shortLabel = (t: TFn, s: Study, name: string): string => colLabel(t, s, name).replace(/ \([^()]*\)$/, "");
+export const shortLabel = (t: TFn, s: Study, name: string): string => {
+  const c = name.startsWith("#") ? s.answer?.sets.find((x) => x.name === name) : undefined, q = c?.part === "worst" ? s.question.conditions[c.condition ?? -1] : undefined;
+  return q && oneRun(s) ? q.column : colLabel(t, s, name).replace(/ \([^()]*\)$/, "");          // (one run each: the limit's column as it is)
+};
 
 export function scaleOf(s: Study, name: string, col?: Col): Scale {
   const tc = s.columns.find((c) => c.name === name);

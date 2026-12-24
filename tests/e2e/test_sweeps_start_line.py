@@ -167,8 +167,9 @@ def test_several_tables_in_one_dialog_are_one_study(pg, tmp_path):
     _to_sweeps(pg)
     pg.locator(".sw-open-any").click()
     goto_folder(pg, str(tmp_path))
-    for k, mod in (("A", []), ("B", ["Control"]), ("C", ["Control"])):
-        pg.locator(".dialog .fs-row", has_text=f"design_{k}.csv").click(modifiers=mod)
+    for k in "ABC":                                                          # a tick each, no key to know about
+        pg.locator(".dialog .fs-item", has_text=f"design_{k}.csv").locator(".fs-tick").check()
+    pg.wait_for_selector(".dialog-foot .btn.primary:has-text('(3)')")
     pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function("window.__svSweeps.doc()?.tables?.length === 4")
     assert pg.locator(".sw-pills .sw-tbl-pill").count() == 1                       # one study, not three

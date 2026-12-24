@@ -1,6 +1,7 @@
 /* *Page for the boss* (T): the decision and its why - or "no recommendation yet" -, the value against the limit, why it can be
    trusted, what would change it, what next, the picture; how it was done is under it. One set of facts, the ones on screen,
    written twice: as a page of its own (screen, print, HTML) and as the report's text (PDF, Word). */
+import { closerWay } from "./around";
 import type { TFn } from "../i18n";
 import { bestIndex } from "./best";
 import { judgedOn, limitSaid, said, setSaid, triedSaid, val, type Conclusion, type SetValues } from "./conclusion";
@@ -78,7 +79,7 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
   if (d?.said && d.said.code !== "chosen_stands") change.unshift(said(t, d.said));
   const recorded = recordingsOf(o.file).some((r) => set && same(r.values, set) && r.files?.length);
   const next = !d ? [t("bpNextChoose")] : [recorded ? t("bpNextRecorded") : o.file?.launcher?.submit?.length ? t("bpNextRecord") : ""].filter(Boolean);
-  const near = c && d && at?.is !== 1 ? d.next : c?.next;
+  const near = c && d && at?.is !== 1 ? d.next : closerWay(c?.next);
   if (near && !near.error && near.runs > 0) next.push(t("bpNextCloser", { n: n(near.runs), mark: d && at?.is !== 1 ? "✓" : "★" }));
   const breaks = d?.changes?.state ? d.changes.state !== "none" && d.changes.state !== "unknown" : change.length > 0;
   const p = c && !part ? pictureOf(t, study, c, { k: "main" }, true) : null, input = p?.input ?? "";
@@ -92,10 +93,10 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
     question: bossQuestion(t, study), decided: !!d, mine: o.mine.trim(),
     title: d ? t("bpChose", { set: of(d.set as SetValues) }) : t("bpNotYet"),
     lead: d ? d.why : part ? missedText(t, study) : best ? t("bpNotYetWhy", { set: of(best.values as SetValues) }) : t(a.conditions.length ? "bpNotYetNone" : "sfNoGoalYet"),
-    number: value !== null && value !== undefined && goal && !part ? { text: val(value), what: c ? judgedOn(t, c, label) : `\u2068${label}\u2069`, allowed: limits ? t("bpAllowed", { list: a.conditions.map((x, i) => limitSaid(t, study.question.conditions[i], x.label, study.question.conditions[i]?.column === goal)).join(", ") }) : "", ok: holds } : null,
+    number: value !== null && value !== undefined && goal && (d || !part) ? { text: val(value), what: its?.measured?.said ? `\u2068${label}\u2069. ${said(t, its.measured.said)}` : c ? judgedOn(t, c, label) : `\u2068${label}\u2069`, allowed: limits ? t("bpAllowed", { list: a.conditions.map((x, i) => limitSaid(t, study.question.conditions[i], x.label, study.question.conditions[i]?.column === goal)).join(", ") }) : "", ok: holds } : null,
     limits: (its?.limits ?? []).filter((x) => x.said && (x.near || x.column !== col)).map((x) => ({ text: said(t, x.said), near: x.near })),
     sections: [
-      { title: t("bpTrust"), text: [said(t, its?.measured?.said), back, tried.charAt(0).toUpperCase() + tried.slice(1), d ? said(t, at?.said) : said(t, c?.places[0]?.said), ...(d && at?.is !== 1 ? [] : c?.said ?? []).map((x) => said(t, x)), said(t, d?.why_not?.said)].filter(Boolean) },
+      { title: t("bpTrust"), text: [back, tried.charAt(0).toUpperCase() + tried.slice(1), d ? said(t, at?.said) : said(t, c?.places[0]?.said), ...(d && at?.is !== 1 ? [] : c?.said ?? []).map((x) => said(t, x)), said(t, d?.why_not?.said)].filter(Boolean) },
       { title: t("bpMind"), text: (c?.facts ?? []).filter((x) => x.code.startsWith("unequal")).map((x) => said(t, x)) },
       { title: t("bpChange"), warn: breaks, text: change.length ? change : c?.assumptions.length ? [t("bpNothingChanges")] : [] },
       { title: t("bpNext"), text: next },

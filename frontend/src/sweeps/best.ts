@@ -25,6 +25,12 @@ export function showInData(study: Study, set: number): void {
   goFlow("data");
 }
 
+/** *Run the 184 left* (T2): the typed combinations no round was sent for, as the next round; Run opens. */
+export function runLeft(): void {
+  editStudy((s) => setNext(aroundBest(s, false), { strategy: "left" }));
+  goFlow("next");
+}
+
 /** Run near it: a study run from the app - its next round chosen near the best; a table alone - Next runs' *Near the
  *  best* suggestions. Either way Next runs opens. of (*Look closer around ★ / ✓*): around the best, or that combination, only (W4). */
 export function runNear(study: Study, of?: "best" | Record<string, string | number>): void {

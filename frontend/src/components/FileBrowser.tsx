@@ -461,6 +461,9 @@ export default function FileBrowser() {
               <NameBox value={e.name} label={t("fsRenameN", { n: e.name })} onDone={(v) => { void rename(e, v); }} onCancel={() => setRenaming(null)} /></div>
           ) : (
             <div key={e.path} className={`fs-item${picked.includes(e.path) ? " on" : ""}`}>
+              {/* several can be opened at once: a tick each (Ctrl / Shift and Ctrl+A do the same) */}
+              {many && !e.dir && <input type="checkbox" className="fs-tick" checked={picked.includes(e.path)} aria-label={t("fsTick", { n: e.name })} title={t("fsTickTip")}
+                onChange={() => { anchor.current = e.path; setPicked((cur) => (cur.includes(e.path) ? cur.filter((x) => x !== e.path) : [...cur, e.path])); }} />}
               <button className={`fs-row${picked.includes(e.path) ? " on" : ""}`}
                 onClick={(ev) => (e.dir ? go(e.path) : clickFile(e, ev))}
                 onDoubleClick={() => !e.dir && !saving && confirm([e.path])}>

@@ -450,7 +450,10 @@ export interface LimitLeft { label: string; column: string; op: string; limit: n
 export interface Lead { best: ConclusionPlace; solid: ConclusionPlace; cost: number; pct: number | null; said: Concluded }
 /** one input's picture whole: its title, its lines and whose each is */
 export interface InputPicture { title: Concluded[]; lines: { n: number | "*" | "chosen"; star: boolean; chosen: boolean; x: number; goal: number | null; points: LinePoint[] }[] }
-export interface LookCloser { how: "around"; runs: number; error: string | null }
+export interface LookCloser { how: "around"; sets?: number; runs: number; seconds?: number | null; error: string | null }
+/** T2: the typed combinations no round was sent for (svcore/typed_left.py). all false: too many for once - the next spread of `rest` */
+export interface RunLeft { how: "left"; sets: number; runs: number; seconds: number | null; all: boolean; rest: { sets: number; runs: number; seconds: number | null }; error: null }
+export type NextWay = LookCloser | RunLeft;
 /** W2: what would change the decision, by the chosen one's own runs; "none": all that is beside it and every other value of the assumptions was run, and holds */
 export interface Changes { state: "breaks" | "unknown" | "none" | "fails" | null; said: Concluded[] }
 /** who (the chosen one, the best, the second) x the values of the assumption that hurts most */
@@ -480,8 +483,8 @@ export interface Conclusion {
   said: Concluded[]; facts: Concluded[]; split: Concluded | null; silent: string;
   /** no single input separates them: a value at which none, or every one, holds - with its count */
   one_value: Concluded[];
-  /** W4: what *Look closer around the best* would send; error: why it would send nothing (svcore/around.py) */
-  next: LookCloser | null;
+  /** how to go on, the first offer first (T2, W4); error: why it would send nothing. []: nothing to offer */
+  next: NextWay[];
 }
 export interface LeftOut { column: string; values: number; at: (string | number)[] }
 interface MissedBest { params: Record<string, string | number | null>; goal: number | null; at?: Record<string, string | number | null> }

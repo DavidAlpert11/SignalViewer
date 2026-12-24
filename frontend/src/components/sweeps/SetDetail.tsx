@@ -67,7 +67,7 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
       {err && <p className="sw-error">{err}</p>}
       {d && (
         <div className="sw-detail-body">
-          <dl className="sw-params">{Object.entries(d.params).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v === null ? "–" : String(v)}</dd></div>)}</dl>
+          <dl className="sw-params">{Object.entries(d.params).map(([k, v]) => { const src = study.columns.some((x) => x.name === k && x.why?.code === "source"); return <div key={k}><dt>{src ? t("tpDtTable") : k}</dt><dd>{v === null ? "–" : src ? String(v).replace(/\.[a-z0-9]{2,8}$/i, "") : String(v)}</dd></div>; })}</dl>
           {d.missingCombos > 0 && !d.measured?.said && <div className="sw-warn sw-set-missing" data-missing={d.missingCombos}>
             <p>{t("swMissingCombos", { n: d.missingCombos })}</p>
             {!!d.missingList?.length && <p className="hint">{t("scMissingList", { list: d.missingList.map((m) => Object.entries(m).map(([k, v]) => `${k}=${v ?? "–"}`).join(", ")).join(" · ")

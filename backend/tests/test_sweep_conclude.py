@@ -130,7 +130,7 @@ def test_a_study_says_the_same_on_the_page_the_command_line_and_its_ranking(tmp_
     q = {"roles": {"gain": "param", "delay": "param", "miss": "output", "run_id": "id", "round": "id", "state": "ignore"},
          "goal": {"column": "miss", "direction": "min"}, "study": {"path": path, "table": "T1"}}
     page = c.post("/api/sweep/conclusion", json={"id": t["id"], "question": q}).json()
-    assert page.pop("next") is None                           # (this study sends nothing)
+    assert page.pop("next") == []                           # (this study sends nothing)
     assert page == json.loads(json.dumps(r))
     out = subprocess.run([sys.executable, "-m", "signalviewer.cli", "sweep", kept, "--goal", "miss:min", "--json"],
                          cwd=os.path.join(ROOT, "backend"), capture_output=True, text=True, encoding="utf-8")

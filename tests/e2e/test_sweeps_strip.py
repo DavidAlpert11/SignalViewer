@@ -100,6 +100,8 @@ def test_a_table_from_outside_is_only_compared(pg, tmp_path):
     assert pg.locator(".tp-card .tp-join").is_disabled() and pg.locator(".tp-card .tp-compare").is_disabled()
     pg.locator(".tp-card [data-answer=same]").click()
     pg.wait_for_selector(".tp-line:has-text('2 rows join: 1 new')")
+    pg.locator(".tp-told button", has_text="Change").click()                    # O3: the answer given stays, and is marked
+    assert pg.locator(".tp-q[data-given] [data-answer=same]").get_attribute("aria-pressed") == "true" and pg.locator(".tp-card .tp-compare").is_enabled()
     pg.locator(".tp-card .tp-compare").click()
     chip = ".tp-chip[data-chip='t:old_runs']"
     pg.wait_for_selector(f"{chip}:has-text('to compare')", timeout=20000)

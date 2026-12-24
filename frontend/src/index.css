@@ -772,8 +772,10 @@ table.vals .sw { display: inline-block; width: 8px; height: 8px; border-radius: 
 .fs-row svg { width: 16px; height: 16px; color: var(--muted); }
 .fs-row .size { color: var(--faint); text-align: right; font-size: var(--fs-sm); }
 /* §7b: a row's Rename / Delete at its end, over the size, on hover / focus / selection; a name typed in a row */
-.fs-item { position: relative; }
-.fs-acts { position: absolute; inset-block: 0; inset-inline-end: 10px; display: none; align-items: center; gap: 2px; }
+.fs-item { position: relative; }   /* a file row reads left to right in Hebrew too (.fs-row): its tick and actions are placed by side */
+.fs-tick { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); margin: 0; z-index: 1; cursor: pointer; }
+.fs-item:has(> .fs-tick) .fs-row { padding-left: 36px; }
+.fs-acts { position: absolute; inset-block: 0; right: 10px; display: none; align-items: center; gap: 2px; }
 /* C5 (student review): rename / delete only on the row picked (or reached by keyboard) - not a bin beside every file the mouse passes */
 .fs-item:focus-within .fs-acts, .fs-item.on .fs-acts { display: flex; }
 .fs-item:hover .size, .fs-item:focus-within .size, .fs-item.on .size { visibility: hidden; }   /* the actions take its place */

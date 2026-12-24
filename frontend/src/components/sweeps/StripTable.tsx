@@ -10,9 +10,7 @@ import { editStudy, putAside, useStudyPanel } from "../../sweeps/studyStore";
 import { notify, notifyError } from "../../sweeps/notify";
 import type { Asked } from "../../sweeps/strip";
 import { iso, matchText, valueText } from "../../sweeps/stripText";
-import { stripApi, type Answers, type TableCheck, type TableQuestion } from "../../sweeps/stripApi";
-
-const merged = (a: Answers, b: Answers): Answers => ({ match: { ...a.match, ...b.match }, unit: { ...a.unit, ...b.unit }, values: { ...a.values, ...b.values } });
+import { answeredWith, stripApi, type Answers, type TableCheck, type TableQuestion } from "../../sweeps/stripApi";
 
 export default function StripTable({ asked, more, study, onDone }: { asked: Asked; more: number; study: Study; onDone: () => void }) {
   const t = useT();
@@ -33,7 +31,9 @@ export default function StripTable({ asked, more, study, onDone }: { asked: Aske
     }).catch((e) => { if (my === seq.current) setError((e as Error).message); }).finally(() => { if (my === seq.current) setBusy(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- asked again with each answer
   }, [answers, asked.file]);
-  const answer = (a: Answers) => setAnswers((x) => merged(x, a));
+  const [changing, setChanging] = useState(false);
+  const answer = (q: TableQuestion, a: Answers) => setAnswers((x) => answeredWith(x, q, a));
+  const matchTo = (f: string, name: string) => setAnswers((x) => ({ ...x, match: { ...Object.fromEntries(Object.entries(x.match ?? {}).filter(([, v]) => v !== name)), ...(f ? { [f]: name } : {}) } }));
   const apply = async (as_: "join" | "compare") => {
     setBusy(true);
     try {
@@ -52,7 +52,7 @@ export default function StripTable({ asked, more, study, onDone }: { asked: Aske
   // what was matched with something to say: another name, a unit converted, a value given
   const told = (c?.columns ?? []).filter((x) => x.file_column && x.file_column !== x.name || x.convert || x.how === "value" || x.how === "not_known")
     .map((x) => iso(x.how === "value" ? `${x.name} = ${valueText(x.value)}` : x.how === "not_known" ? `${x.name} = ?` : `${x.file_column} → ${x.name}${x.convert ? ` (x ${valueText(x.convert.scale)})` : ""}`));
-  const lack = (c?.columns ?? []).filter((x) => x.kind === "output" && x.read_by.length && !x.file_column);
+  const lack = (c?.columns ?? []).filter((x) => x.kind === "output" && (x.read_by.length > 0 && !x.file_column || changing && x.how === "said"));
   const given = !!(Object.keys(answers.match ?? {}).length || Object.keys(answers.unit ?? {}).length || Object.keys(answers.values ?? {}).length);
   return (
     <div className="tp-panel tp-card" role="region" aria-label={file} data-busy={busy ? "1" : "0"}>
@@ -63,10 +63,12 @@ export default function StripTable({ asked, more, study, onDone }: { asked: Aske
       {!c && !error && <span className="hint">{t("swReading")}</span>}
       {c && <>
         {c.questions.length > 0 && <b className="tp-first">{t("tpCdFirst")}</b>}
-        {c.questions.map((q) => <Question key={`${q.code}${String(q.args?.column)}`} q={q} free={c.only_in_file} onAnswer={answer} />)}
+        {c.questions.map((q) => <Question key={`${q.code}${String(q.args?.column)}`} q={q} free={c.only_in_file} onAnswer={(a) => answer(q, a)} />)}
+        {/* the answers given stay until another is pressed */}
+        {changing && (c.answered ?? []).map((q) => <Question key={`${q.code}${String(q.args?.column)}${JSON.stringify(q.given)}`} q={q} free={(q.args?.file_columns as string[] | undefined) ?? c.only_in_file} onAnswer={(a) => answer(q, a)} />)}
         {lack.map((x) => <label key={x.name} className="tp-q tp-lack">{t("tpCdIsColumn", { c: iso(x.name) })}{" "}
-          <select value="" onChange={(e) => answer({ match: { [e.target.value]: x.name } })}><option value="">{t("tpCdPick")}</option>{c.only_in_file.map((f) => <option key={f}>{f}</option>)}</select></label>)}
-        {told.length > 0 && <p className="hint tp-told">{t("tpCdColumns", { list: told.join(", ") })}{given && <> <button className="linklike" onClick={() => setAnswers({})}>{t("tpCdAgain")}</button></>}</p>}
+          <select value={x.file_column ?? ""} onChange={(e) => matchTo(e.target.value, x.name)}><option value="">{t("tpCdPick")}</option>{[...(x.file_column ? [x.file_column] : []), ...c.only_in_file].map((f) => <option key={f}>{f}</option>)}</select></label>)}
+        {told.length > 0 && <p className="hint tp-told">{t("tpCdColumns", { list: told.join(", ") })}{given && <> <button className="linklike" aria-expanded={changing} onClick={() => setChanging(!changing)}>{t(changing ? "tpCdAgainDone" : "tpCdAgain")}</button></>}</p>}
         {c.line && <p className="tp-line"><b>{matchText(t, c.line)}</b> {c.compare && matchText(t, c.compare.said)}</p>}
         {(c.doubles?.said ?? []).map((x, i) => <p key={i} className="hint">{matchText(t, x, "tpDb")}</p>)}
         <div className="tp-ways">
@@ -86,18 +88,20 @@ export default function StripTable({ asked, more, study, onDone }: { asked: Aske
 /** One question of the check, a button per answer; a value or a number to multiply by is typed. */
 function Question({ q, free, onAnswer }: { q: TableQuestion; free: string[]; onAnswer: (a: Answers) => void }) {
   const t = useT();
-  const [v, setV] = useState("");
-  const column = String(q.args?.column ?? "");
+  const column = String(q.args?.column ?? ""), g = q.given;
+  const was = g?.values?.[column] ?? (typeof g?.unit?.[column] === "number" ? g.unit[column] : undefined);
+  const [v, setV] = useState(was === undefined || was === null ? "" : String(was));
+  const on = (a: Answers) => !!g && JSON.stringify(a) === JSON.stringify(g);
   const value = q.choices.some((x) => x.code === "value"), unit = q.choices.some((x) => x.code === "same");
   const num = (x: string): string | number => (x.trim() !== "" && Number.isFinite(Number(x)) ? Number(x) : x.trim());
   const put = () => { if (!v.trim()) return; if (value) onAnswer({ values: { [column]: num(v) } }); else if (typeof num(v) === "number" && num(v) !== 0) onAnswer({ unit: { [column]: num(v) as number } }); };
   return (
-    <div className="tp-q" data-q={q.code} data-column={column}>
+    <div className="tp-q" data-q={q.code} data-column={column} data-given={g ? "1" : undefined}>
       <span>{matchText(t, q)}</span>
       <span className="tp-q-ways">
-        {q.choices.filter((x) => x.code !== "value").map((x, i) => <button key={i} className="btn outline sm" data-answer={x.code} onClick={() => onAnswer(x.answer)}>
+        {q.choices.filter((x) => x.code !== "value").map((x, i) => <button key={i} className={`btn outline sm${on(x.answer) ? " on" : ""}`} data-answer={x.code} aria-pressed={g ? on(x.answer) : undefined} onClick={() => onAnswer(x.answer)}>
           {t(`tpAn_${x.code}` as TKey, Object.fromEntries(Object.entries(x.args ?? {}).map(([k, y]) => [k, iso(valueText(y))])))}</button>)}
-        {value && free.length > 0 && <select value="" aria-label={t("tpCdIsColumn", { c: column })} onChange={(e) => onAnswer({ match: { [e.target.value]: column } })}><option value="">{t("tpCdPick")}</option>{free.map((f) => <option key={f}>{f}</option>)}</select>}
+        {value && free.length > 0 && <select value={Object.keys(g?.match ?? {})[0] ?? ""} aria-label={t("tpCdIsColumn", { c: column })} onChange={(e) => e.target.value && onAnswer({ match: { [e.target.value]: column } })}><option value="">{t("tpCdPick")}</option>{free.map((f) => <option key={f}>{f}</option>)}</select>}
         {(value || unit) && <><input className="tp-q-in" dir="ltr" value={v} aria-label={value ? t("tpCdValue") : t("tpCdNumber")} placeholder={value ? t("tpCdValue") : t("tpCdNumber")}
           onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") put(); }} />
           <button className="btn outline sm" data-answer="put" disabled={!v.trim()} onClick={put}>{t("tpCdPut")}</button></>}
