@@ -128,3 +128,38 @@ def test_the_whole_table_judges_a_branch_condition_only_in_its_branch():
     ctrl = [df["controller"].iloc[i] for i in prepare(df, q).first_row]
     assert all(h == 1 for h, c in zip(d["#holds"], ctrl) if c == "PID")       # outside the branch: not judged
     assert all(h == 0 for h, c in zip(d["#holds"], ctrl) if c == "LQR")
+
+
+def _by_table() -> pd.DataFrame:
+    """Two tables put together, every combination at one wind only: design_B is the best in calm air, design_A in wind."""
+    rows = [("design_A.csv", 1, 0, 5.0), ("design_A.csv", 2, 0, 4.0), ("design_A.csv", 3, 5, 6.0),
+            ("design_B.csv", 4, 0, 3.0), ("design_B.csv", 5, 5, 8.0), ("design_B.csv", 6, 5, 30.0)]
+    return pd.DataFrame(rows, columns=["_source", "kp", "wind", "fuel"])
+
+
+BY_TABLE = {"roles": {"_source": "param", "kp": "param", "wind": "hold", "fuel": "output"}, "goal": {"column": "fuel", "direction": "min"},
+            "conditions": [{"column": "fuel", "op": "<=", "value": 10, "mode": "all"}],
+            "options": {"column": "_source", "values": {"design_A.csv": {"params": []}, "design_B.csv": {"params": []}}}}
+
+
+def test_measured_in_some_scenarios_only_no_best_over_all():
+    """K3: a choice's calm wind is not set against another's strong one - the best in each wind, no price and no best over all."""
+    r = answer_tree(_by_table(), BY_TABLE)
+    assert r["where"] and r["best"] is None and r["bestChild"] is None and r["bestLeaf"] is None
+    a, b = r["children"]
+    assert all(x["price"] is None and x["pricePct"] is None and x["isBest"] is False for x in (a, b))
+    assert [(e["at"]["wind"], e["goal"], e["holding"], e["sets"], bool(e["star"])) for e in a["each"]] == [(0, 4.0, 2, 2, False), (5, 6.0, 1, 1, True)]
+    assert [(e["at"]["wind"], e["goal"], e["holding"], e["sets"], bool(e["star"])) for e in b["each"]] == [(0, 3.0, 1, 1, True), (5, 8.0, 1, 2, False)]
+
+
+def test_measured_in_every_scenario_keeps_the_best_and_the_price():
+    r = answer_tree(two_levels(), {"roles": ROLES, "options": TREE, "goal": {"column": "err", "direction": "min"}, "conditions": []})
+    assert not r["where"] and r["bestLeaf"] and any(x["isBest"] for x in r["children"]) and all(not x.get("each") for x in r["children"])
+
+
+def test_each_choice_in_winds_of_its_own_is_not_priced_against_the_other():
+    """K3: design_A measured in calm air only and design_B in wind only: each is whole by itself, and still no best over both."""
+    df = _by_table()
+    df = df[(df["_source"] == "design_A.csv") == (df["wind"] == 0)]
+    r = answer_tree(df, BY_TABLE)
+    assert r["where"] and r["bestLeaf"] is None and [[e["at"]["wind"] for e in x["each"]] for x in r["children"]] == [[0], [5]]

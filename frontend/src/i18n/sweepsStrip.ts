@@ -68,6 +68,8 @@ export const en = {
   tpGoOn: "Continue: the best of those that came back",
   tpMissing: "{n} of {sent} runs did not come back.",
   tpMissing1: "1 of {sent} runs did not come back.",
+  tpMissingOf1: "(Round {k}.)",
+  tpMissingOf: "(Rounds {k}.)",
   tpMissingBest: "The best of those that did: {best}.",
   tpBetter: "{name}, which is not counted, has a better one: {best}.",
   tpCountIt: "Count it",

@@ -137,7 +137,9 @@ export default function ResultsCenter({ study }: { study: Study }) {
     <ExportBest study={study} c={c} onBoss={() => setBoss(true)} />
   </>;
 
-  const fails = q.conditions.length ? a.counts.sets - heldOf(study) : 0;
+  const fails = q.conditions.length ? (a.counts.judged ?? a.counts.sets) - heldOf(study) : 0;
+  // ★ only while the headline has one: with runs missing it is the best so far
+  const star = ["missing", "unmatched", "incomplete", "never_sent", "so_far"].includes(state ?? "") ? t("rvTheSoFar") : "★";
   const to = (p: typeof panel) => () => { if (whole) st.setView({ center: "lines" }); setScreen(study.tableId, { panel: p }); };
   const split = !!q.split && study.columns.some((x) => x.name === q.split && x.role === "hold");
   const systems = useStudyPanel.getState().study?.tables.length ?? 0, common = onStudy(useSweeps.getState()) && !useStudyPanel.getState().demo;
@@ -145,8 +147,8 @@ export default function ResultsCenter({ study }: { study: Study }) {
     { items: [
       runs ? { label: t("sfPlanRound", { n: fmtInt((useStudyPanel.getState().study?.history?.length ?? 0) + 1, lang) }), cmd: "sw-plan", run: () => goFlow("next") }
         : null,
-      bestRow >= 0 && { label: t("rvShowBest"), run: () => showInData(study, bestRow) },
-      bestRow >= 0 && { label: t("rvOpenBest"), run: () => open(bestRow) }] },
+      bestRow >= 0 && { label: t("rvShowBest", { b: star }), run: () => showInData(study, bestRow) },
+      bestRow >= 0 && { label: t("rvOpenBest", { b: star }), run: () => open(bestRow) }] },
     { title: t("rvFurther"), items: [
       fails > 0 && !partOf(study) && { label: t("rvWhyOthers", { n: fmtInt(fails, lang) }), run: to("why") },
       q.goals.length > 1 ? { label: t("rvGoals"), run: to("goals") } : q.objectives.length > 1 && { label: t("rvTradeOff"), run: () => showPareto(study) },

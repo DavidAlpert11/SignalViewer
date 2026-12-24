@@ -317,13 +317,20 @@ def pareto(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], h: 
 def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], h: str) -> None:
     """design choices: each branch at its own best tuning (svcore/sweep/options.answer_tree)"""
     from app.reportparts_base import fmt_column
+    from svcore.sweep.boss_page import stem
+    from svcore.sweep.evaluate import source_of
     from svcore.sweep.options import answer_tree
     S_ = p.S
     try:
-        r = answer_tree(_table_df(str(req.get("id") or "")), q, top=1)
+        df = _table_df(str(req.get("id") or ""))
+        r = answer_tree(df, q, top=1)
     except Exception as e:                               # a question it cannot answer per branch: said in place
         p.say("*%s*" % S_["sweep_gone"].format(e=getattr(e, "detail", None) or e))
         return
+    src = source_of(df)
+
+    def name(x: Dict[str, Any]) -> str:                    # (a table by its own name, not by the column that says which)
+        return " / ".join(stem(v["value"]) if v["column"] == src else f"{v['column']}={v['value']}" for v in x["path"])
     leaves: List[Dict[str, Any]] = []
 
     def flat(ns: List[Dict[str, Any]]) -> None:
@@ -333,16 +340,24 @@ def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, s
             else:
                 leaves.append(x)
     flat(r.get("children") or [])
+    if r.get("where"):                                    # (each measured in some scenarios only: the best in each, none over all)
+        say = lambda v: fmt_column([v])[0] if isinstance(v, (int, float)) else str(v)
+        by = [[name(x), " · ".join(f"{k} {say(v)}" for k, v in e["at"].items()), " · ".join(f"{L.get(k, k)} {say(v)}" for k, v in (e["params"] or {}).items()) or S_["sv_opts_none"],
+               ("★ " if e["star"] else "") + say(e["goal"]) if e["goal"] is not None else "—", f"{e['holding']} / {e['sets']}"] for x in leaves for e in x.get("each") or []]
+        p.say("%s %s" % (h, S_["sv_opts_h"]))
+        p.say(S_["sv_opts_lead_at"])
+        p.say(table(S_["sv_opts_head_at"], by))
+        return
     rows = []
     for x in leaves:
         b = x.get("best")
         if not b:
-            rows.append([x["label"], S_["sv_opts_none"], "—", "—", "—"])
+            rows.append([name(x), S_["sv_opts_none"], "—", "—", "—"])
             continue
         sets = " · ".join("%s %s" % (L.get(k, k), fmt_column([v])[0] if isinstance(v, (int, float)) else v) for k, v in b["params"].items())
         worst = min((c["norm"] for c in b["conditions"] if c.get("norm") is not None), default=None)
         price = x.get("price")
-        rows.append([("★ " if x["label"] == r.get("bestLeaf") else "") + x["label"], sets,
+        rows.append([("★ " if x["label"] == r.get("bestLeaf") else "") + name(x), sets,
                      fmt_column([b["goal"]])[0] if b.get("goal") is not None else "—",
                      "%+.0f %%" % (100 * worst) if worst is not None else "—",
                      fmt_column([price])[0] if isinstance(price, (int, float)) else "—"])

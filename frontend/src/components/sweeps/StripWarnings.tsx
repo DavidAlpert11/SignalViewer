@@ -43,7 +43,7 @@ export default function StripWarnings({ s, study, onWhy, cuts, lacking, first, n
   };
   const told = s.warnings.map((w) => {
       if (w.code === "runs_missing") return (
-        <p key={w.code} className="tp-warn" data-warn={w.code} role="status"><b>{t((w.sent ?? 0) - (w.back ?? 0) === 1 ? "tpMissing1" : "tpMissing", { n: n((w.sent ?? 0) - (w.back ?? 0)), sent: n(w.sent) })}</b>{" "}
+        <p key={w.code} className="tp-warn" data-warn={w.code} role="status"><b>{t((w.sent ?? 0) - (w.back ?? 0) === 1 ? "tpMissing1" : "tpMissing", { n: n((w.sent ?? 0) - (w.back ?? 0)), sent: n(w.sent) })}</b>{w.rounds?.length ? ` ${t(w.rounds.length === 1 ? "tpMissingOf1" : "tpMissingOf", { k: w.rounds.join(", ") })}` : ""}{" "}
           {best() && t("tpMissingBest", { best: best() })}{" "}
           <button className="btn outline sm tp-why" onClick={() => onWhy(w.rounds ?? [])}>{t("tpWhyBtn")}</button>{" "}
           {can && <button className="btn outline sm tp-go-on" onClick={() => goOnWithout(w)}>{t("tpGoOn")}</button>}</p>);
