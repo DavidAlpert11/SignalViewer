@@ -126,7 +126,7 @@ def test_what_is_not_known_is_not_said():
     r = np.random.default_rng(1)
     s = pd.DataFrame({"x": r.random(80), "y": r.random(80)}).assign(miss=lambda d: d.x + d.y, ok=1)
     c = conclusion(*ask(s))
-    assert [x["stands"] for x in c["places"]] == ["nearest"] and c["places"][0]["said"]["text"] == "The 5 nearest: 5 hold." and c["picture"]["input"] is None
+    assert [x["stands"] for x in c["places"]] == ["nearest"] and c["places"][0]["said"]["text"] == "The 5 nearest: 5 meet the limits." and c["picture"]["input"] is None
     # no limit: nothing holds or fails
     c = conclusion(*ask(df, (), **KNOWN))
     assert len(c["places"]) == 1 and c["places"][0]["stands"] is None and c["places"][0]["said"]["code"] == "beside_worst" and c["assumptions"][0]["said"]["code"] == "assume_plain"
@@ -297,7 +297,7 @@ def test_nothing_changes_it_is_said_only_when_all_was_tried():
         return conclusion(*ask(df, (("miss", "<=", 60),), **{**q, "chosen": MINE, **more}))["chosen"]["changes"]
     whole = program()
     got = of(whole)
-    assert got["state"] == "none" and got["said"][0]["text"] == "Nothing that was tried changes the decision: it holds at every other payload, and in all 5 one step away."
+    assert got["state"] == "none" and got["said"][0]["text"] == "Nothing that was tried changes the decision: it meets the limits at every other payload, and in all 5 one step away."
     here = (whole.azimuth == 60) & (whole.distance == 1750) & (whole.gain == 1)
     got = of(whole[~(here & (whole.payload == 80))])
     assert got["state"] == "unknown" and [s["code"] for s in got["said"]] == ["change_unrun_at"]
@@ -464,7 +464,7 @@ def test_a_sentence_that_names_a_combination_agrees_with_its_own_row():
             assert a["then"] == max(g["goal"] for g in got), (seed, s)
     assert codes >= {"own_holds", "own_breaks", "assume_breaks", "assume_worse"}
     c = conclusion(*ask(program(), LIMIT, assume=["payload"], assumed={"payload": 100}))
-    assert c["places"][0]["assume"][0]["text"] == "With payload 80 and 120 ★ holds too: miss is 15 at worst."
+    assert c["places"][0]["assume"][0]["text"] == "With payload 80 and 120 ★ meets the limits too: miss is 15 at worst."
 
 
 def test_the_title_the_axis_and_the_marks_are_one_object():
