@@ -39,6 +39,8 @@
 
 - **Sweeps: chosen combinations can be run again with a recording** along the simulation, apart from the rounds (`study-record`). Say once what makes your program record (a variable such as `../model/config.xml:record=1`, or a word such as `-record`) and where it writes it. The app says whether the result came out as before, and keeps where each recording is.
 
+- **Sweeps, opening:** a folder of tables opens as its tables, each with its own tick, and a folder with a file per run stays one table (the other way is one press away). Reloading comes back to the study and the step; opening the app offers *Go on with* the last study. The first screen has the fourth kind of input, an assumption, with the value it is planned by. Choosing the program's folder says whether the program is there, and file dialogs open beside the study.
+
 ### Fixed
 
 - **Sweeps: after choosing, Results speak of the chosen combination by its own numbers**, what would change the decision included; "holds" means the same on every screen: where it was measured. One small table shows who holds at which value of an assumption, or how each ready table does at each scenario; tables with different numbers of combinations are said.

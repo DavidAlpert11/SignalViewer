@@ -12,8 +12,8 @@ import { chooseUnmatched, editStudy, followWholeTables, isUnsaved, refreshLoop, 
 import { studyApi } from "../../sweeps/studyApi";
 import { lookAt } from "../../sweeps/looking";
 import { notify, notifyError } from "../../sweeps/notify";
-import { noStar } from "../../sweeps/coverage";
-import { bestNumber, chipKey, chipName, chipState, howText, iso, matchText, stem, valueText } from "../../sweeps/stripText";
+import { noStar, partOf, scenarioText } from "../../sweeps/coverage";
+import { bestNumber, bestOfNew, chipKey, chipName, chipState, howText, iso, matchText, stem, valueText } from "../../sweeps/stripText";
 import { stripApi, type Chip, type Doubles, type Show, type StripAnswer } from "../../sweeps/stripApi";
 import ConvergenceChart from "./ConvergenceChart";
 import { saveStudyDialog } from "./StudyPanel";
@@ -41,6 +41,13 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
   };
   const box = (c: Chip) => (!all.length || (all.length < 2 && !s.chips.length) ? null : c.can_count && can
     ? <input type="checkbox" checked={c.counted} aria-label={`${t("tpDtCount")}: ${chipName(t, c)}`} title={t("tpDtRange")} onChange={() => {}} onClick={(e) => tick(c, e.shiftKey)} /> : <span className="hint">{chipState(t, c)}</span>);
+  // C4: no set ran in every scenario - the counts and the best are the answer's own, where each was measured (as the chips)
+  const limits = study.question.conditions.length > 0, part = (c: Chip) => partOf(study)?.by_table?.find((x) => x.table === c.table);
+  const bestText = (c: Chip) => {
+    const b = part(c)?.best;
+    if (b && b.goal !== null) return <>{bestNumber({ values: {}, goal: b.goal })} <span className="hint">{b.at ? iso(scenarioText(b.at)) : ""}</span></>;
+    return <>{c.part ? "–" : bestNumber(c.best)}{bestOfNew(t, c) && <span className="hint"> {bestOfNew(t, c)}</span>}</>;
+  };
   const act = (f: () => Promise<unknown>) => () => { void f().catch(notifyError); };
   // looking is Data's: a line per run there (what is not counted is no combination of the answer)
   const look = (show: Show) => { lookAt(study.tableId, show); useSweeps.getState().setView({ mode: "runs" }); if (place === "results") goFlow("data"); };
@@ -73,8 +80,8 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
         <thead><tr><th>{t("tpDtCount")}</th><th>{t("tpDtTable")}</th><th className="num">{t("tpDtRows")}</th><th className="num">{t("tpDtHold")}</th><th className="num">{t("tpDtBest")}</th><th>{t("tpDtOnly")}</th><th /></tr></thead>
         <tbody>{tables.map((c) => (
           <tr key={c.table} data-table={c.table} className={c.counted || c.as === "compare" ? "" : "tp-dim"}>
-            <td>{box(c)}</td><td><bdi>{chipName(t, c)}</bdi>{c.star && " ★"} {c.as === "join" && <span className="hint">{t("tpJoined")}</span>}</td><td className="num">{n(c.runs)}</td><td className="num">{c.part ? "–" : n(c.holding)}</td>
-            <td className="num">{c.part ? "–" : bestNumber(c.best)}</td><td><bdi>{(c.only ?? []).join(", ")}</bdi></td>
+            <td>{box(c)}</td><td><bdi>{chipName(t, c)}</bdi>{c.star && " ★"} {c.as === "join" && <span className="hint">{t("tpJoined")}</span>}</td><td className="num">{n(c.runs)}</td><td className="num">{!limits ? "–" : n(part(c)?.holding ?? c.holding)}</td>
+            <td className="num">{bestText(c)}</td><td><bdi>{(c.only ?? []).join(", ")}</bdi></td>
             <td className="tp-acts">{c.why !== "compare" && <button className="linklike" onClick={() => look({ table: c.table! })}>{t("tpDtShow")}</button>}
               {s.kind === "study" && can && <button className="linklike" onClick={act(() => changeTable(c, { remove: true }, onAsk))}>{t("tpTakeOut")}</button>}</td>
           </tr>))}</tbody></table></div>}

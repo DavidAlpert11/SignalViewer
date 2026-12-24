@@ -12,7 +12,7 @@ import { assumptionsOf, useSweeps, type Study } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
 import { TABLE_EXTS } from "../../sweeps/studyFile";
-import { bestNumber, chipKey, chipName, chipState, cutText, iso, lostText, matchText, onWhat, roundsIn, setText, stem } from "../../sweeps/stripText";
+import { bestNumber, bestOfNew, chipKey, chipName, chipState, cutText, iso, lostText, matchText, onWhat, roundsIn, setText, stem } from "../../sweeps/stripText";
 import { setScreen, useScreen, useStripDetails } from "../../sweeps/screen";
 import type { Chip, Cut, StripAnswer } from "../../sweeps/stripApi";
 import { noStar, partOf } from "../../sweeps/coverage";
@@ -75,7 +75,7 @@ function StripChip({ s, c, study, onAsk }: { s: StripAnswer; c: Chip; study: Stu
   const part = partOf(study)?.by_table?.find((x) => x.table === c.table);
   const holding = part?.holding ?? c.holding, limits = study.question.conditions.length > 0;
   const said = [c.round !== undefined ? t("tpRuns", { n: fmtInt(c.runs, lang) }) : limits && c.as === undefined && (part || !c.part) ? t("tpHold", { n: fmtInt(holding, lang) }) : t("tpRows", { n: fmtInt(c.runs, lang) }),
-    c.star && c.best && !noStar(study) ? `★ ${bestNumber(c.best)}` : c.best && !c.part ? t("tpBest", { v: bestNumber(c.best) }) : ""].filter(Boolean);
+    c.star && c.best && !noStar(study) ? `★ ${bestNumber(c.best)}` : c.best && !c.part && bestOfNew(t, c) ? `${bestOfNew(t, c)} ${bestNumber(c.best)}` : c.best && !c.part ? t("tpBest", { v: bestNumber(c.best) }) : ""].filter(Boolean);
   const click = () => {
     if (c.why === "match_columns") { askAgain(c, onAsk); return; }
     if (tick && !last) void count(s, c.counted ? "off" : "on", c).catch(notifyError);

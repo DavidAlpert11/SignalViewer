@@ -23,7 +23,7 @@ export async function openTable(title: string) {
 }
 /** Several tables picked at once are one study's: the first opens, the rest join it on the strip.
  *  `study`: the first also fills a study's definition. One that cannot be read is said; the others stay. */
-export async function openTables(paths: string[], study = false): Promise<void> {
+export async function openTables(paths: string[], study = false, quiet = false): Promise<void> {
   const [first, ...rest] = paths;
   if (!first) return;
   const before = useSweeps.getState().studies.length;
@@ -40,11 +40,28 @@ export async function openTables(paths: string[], study = false): Promise<void> 
   if (!(await joinAll().catch(() => false))) st.setPicked(s.tables.map((x) => x.id));
   st.setView({ step: "raw" });
   useSweeps.setState({ part: st.common.open ? "table" : "" });
-  notify(t("ssTablesIn", { n: s.tables.filter((x) => !x.merged).length }));
+  if (!quiet) notify(t("ssTablesIn", { n: s.tables.filter((x) => !x.merged).length }));
 }
 export async function openFolder(title: string) {
   const p = await pickPath({ mode: "folder", title });
-  if (p) await useSweeps.getState().open(p);
+  if (!p) return;
+  const k = await sweepApi.folderKind(p);
+  if (k.kind === "none") { await useSweeps.getState().open(p); return; }            // (it says what is wrong with it)
+  await openFolderAs(k.folder, k.each ?? "run", k.files ?? []);
+}
+/** A folder of tables is its tables, a chip each, as when they are picked together; a file per run is one table. What it was
+ *  taken as is said, with the other way beside it. */
+export async function openFolderAs(folder: string, as: "table" | "run", files: string[], study = false): Promise<void> {
+  const t: TFn = (k, v) => translate(useApp.getState().lang, k, v), before = useSweeps.getState().studies.length;
+  if (as === "table") await openTables(files, study, true); else await (study ? haveResults(folder) : useSweeps.getState().open(folder));
+  if (files.length < 2 || useSweeps.getState().studies.length === before) return;
+  const id = useSweeps.getState().studies[useSweeps.getState().active]?.tableId, name = `\u2068${folder.split(/[\\/]/).filter(Boolean).pop() ?? folder}\u2069`;
+  useApp.getState().toast({ kind: "info", key: "sw-folder-as", ms: 20000, text: t(as === "table" ? "ssFolderTables" : "ssFolderRuns", { name, n: files.length }),
+    action: { label: t(as === "table" ? "ssFolderAsOne" : "ssFolderAsTables"), run: () => {
+      const st = useSweeps.getState(), i = st.studies.findIndex((s) => s.tableId === id || s.path === folder || s.path === files[0]);
+      if (i >= 0) st.close(i);
+      void openFolderAs(folder, as === "table" ? "run" : "table", files, study).catch((e: Error) => notify(e.message, "error"));
+    } } });
 }
 /** EV0a: *I have results* - one *Open a file or a folder…*: a table, a folder with a file per run (one table) or a
  *  folder of recordings (summed up, a row each), told apart by the backend; asked only when it cannot tell.
@@ -64,7 +81,8 @@ export async function openResults(t: TFn, study = false): Promise<void> {
     if (!kind) return;
   }
   if (kind === "recordings") { await fromFolder(k.folder); return; }
-  await (study ? haveResults(k.folder) : useSweeps.getState().open(k.folder));
+  if (k.kind === "file") { await (study ? haveResults(k.folder) : useSweeps.getState().open(k.folder)); return; }
+  await openFolderAs(k.folder, k.each ?? "run", k.files ?? [], study);
 }
 
 /** RB-1: a .svsweep read - damaged JSON says the file and where (not "Unterminated string in JSON at position 1635"),

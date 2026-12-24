@@ -37,7 +37,7 @@ import { PlaceContext } from "./shell/PanelFrame";
 import CursorValues from "./shell/CursorValues";
 import {
   useConditions, useDocumentLook, useFileDrop, useGroundOnline, useLinksResume, useLiveFollow, useLivePoll, useLogData, useLogErrors,
-  usePanelChosen, usePlayback, usePlotNoticesGo, usePushEvents, useRestoreAndAutosave, useServerPing, useStartGivesWay,
+  usePanelChosen, usePlayback, usePlotNoticesGo, useAreaKept, usePushEvents, useRestoreAndAutosave, useServerPing, useStartGivesWay,
 } from "./shell/effects";
 // FINB: Ctrl+K (its registry, menus and words) is not needed for the first paint - loaded on idle after the start
 const CommandPalette = lazyPreload(async () => { await loadWords(); return import("./components/CommandPalette"); });
@@ -82,6 +82,7 @@ export default function App() {
   useGroundOnline();
   useConditions();
   useServerPing();
+  useAreaKept();
   const restored = useRestoreAndAutosave();
   useStartGivesWay();
   useLogData(logErrors, hasFiles);

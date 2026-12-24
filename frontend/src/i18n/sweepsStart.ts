@@ -98,6 +98,11 @@ export const en = {
   ssOpenLost: "what happens to {name}", ssIntoGo: "Write it into the study", ssIntoDone: "The new line is in the study. The goal and the rounds are as they were; Ctrl+Z brings the old line back.",
   ssIntoKept: "{names}: still in the study and the line does not send it, so no round goes until it is added to the line.",
   ssColumnsCsv: "The columns and the goal (CSV, to edit in Excel and take back with From a template…)", ssColumnsCsvNone: "for a study that runs a program", ssExpNeedsTable: "once a table of results is open",
+  ssGoOnWith: "Go on with {name}",
+  ssFolderTables: "{name}: {n} tables, each with its own tick above.", ssFolderRuns: "{name}: one table, made of a file for each run ({n} files).",
+  ssFolderAsOne: "Make it one table", ssFolderAsTables: "Each file is a table",
+  ssHere: "{program} is here", ssNotInFolder: "{program} is not in this folder.",
+  ssKindAssume: "Assumed", ssSayStays: "the same in every run, as you wrote it", ssOpenAssumed: "the value assumed for {name}",
   ssTablesIn: "{n} tables, together in one study: above the table, tick which of them to compute on.",
   ssTableFailed: "{name} was not added: {why}",
 };

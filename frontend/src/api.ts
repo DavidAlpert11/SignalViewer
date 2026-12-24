@@ -785,7 +785,7 @@ export const api = {
   prepareExample: (id: string) => call<{ id: ExampleId; paths: string[]; open?: ExampleOpen; templates?: Template[] }>(`/api/examples/${encodeURIComponent(id)}/prepare`, undefined, "POST"),
   completePath: (text: string, base: string | null, exts?: string[]) =>
     call<{ dir: string | null; items: { name: string; path: string; dir: boolean }[]; common: string }>("/api/fs/complete", { text, base, exts }),
-  listDir: (path?: string | null, exts?: string[]) => call<{ path: string; parent: string | null; entries: FsEntry[]; hidden?: number }>("/api/fs/list", { path, exts }),
+  listDir: (path?: string | null, exts?: string[], look_for?: string) => call<{ path: string; parent: string | null; entries: FsEntry[]; hidden?: number; here?: boolean }>("/api/fs/list", { path, exts, ...(look_for ? { look_for } : {}) }),
   places: () => call<FsPlaces>("/api/fs/places"),
   // §7b: the file dialog as a browser - a new folder, a rename, to the recycle bin (only in the user's own folders)
   makeFolder: (parent: string, name: string) => call<{ path: string }>("/api/fs/mkdir", { parent, name }),
