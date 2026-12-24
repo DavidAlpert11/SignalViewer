@@ -16,7 +16,7 @@ import type { Small } from "../../sweeps/smallTable";
 
 const EVERY = 1_000_000;                     // no sample: every run is in the picture
 
-export function ScenarioPicture({ study, onPick, table }: { study: Study; onPick: (i: number) => void; /** each table at each scenario, under it */ table?: Small | null }) {
+export function ScenarioPicture({ study, onPick, table, chosen = -1 }: { /** the chosen one's number: ✓ in the picture */ chosen?: number; study: Study; onPick: (i: number) => void; /** each table at each scenario, under it */ table?: Small | null }) {
   const t = useT();
   const [runs, setRuns] = useState<Map<string, Col> | null>(null), [err, setErr] = useState("");
   const sets = study.answer?.sets, { at = null } = useScreen(study.tableId);
@@ -27,7 +27,7 @@ export function ScenarioPicture({ study, onPick, table }: { study: Study; onPick
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per answer
   }, [sets]);
-  const p = useMemo(() => (runs ? runsPicture(t, study, runs, at) : null), [t, study, runs, at]);
+  const p = useMemo(() => (runs ? runsPicture(t, study, runs, at, chosen) : null), [t, study, runs, at, chosen]);
   return (
     <section className="fr-card fr-fig" data-testid="sw-picture">
       {table && <SmallTable table={table} onPick={onPick} />}

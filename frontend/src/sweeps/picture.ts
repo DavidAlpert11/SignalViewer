@@ -144,7 +144,7 @@ function drawXY(p: PictureXY, d: Draw): string {
   }
   // each line is one combination with only this input moved: broken where a run is missing (T3.4)
   const ends: number[] = [];
-  for (const l of [...p.lines].sort((a, b) => Number(a.star) - Number(b.star))) {
+  for (const l of [...p.lines].sort((a, b) => Number(a.star) * 2 + Number(!!a.check) - Number(b.star) * 2 - Number(!!b.check))) {
     let path = "", on = false;
     for (const q of l.pts) { if (q.y === null || !Number.isFinite(q.y)) { on = false; continue; } path += `${on ? "L" : "M"}${n1(s.x(q.x))} ${n1(s.y(q.y))}`; on = true; }
     if (!path) continue;

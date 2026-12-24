@@ -14,7 +14,7 @@ import { activeColumns, setColumns } from "../../sweeps/view";
 /** "★ gives 33.6, over the limit. 2 gives 14.3, but nothing beside it holds." (T3.6: never an arrow to a place that stands alone) */
 function assumeText(t: TFn, c: Conclusion, a: ConclusionAssumption): string {
   // the server's sentence for each shown one (the chosen one first), the shared "if payload is 120" being the card's title
-  const mine = chosenApart(c), each = a.each.filter((x) => x.args.n === "chosen" || !mine || c.places.find((p) => (p.n === 1 ? "*" : p.n) === x.args.n)?.set !== mine.set);
+  const mine = a.each.some((x) => x.args.n === "chosen") ? chosenApart(c) : null, each = a.each.filter((x) => x.args.n === "chosen" || !mine || c.places.find((p) => (p.n === 1 ? "*" : p.n) === x.args.n)?.set !== mine.set);
   if (!each.length) return said(t, a.said);
   return [...each].sort((x, y) => Number(y.args.n === "chosen") - Number(x.args.n === "chosen")).map((x) => {
     const place = c.places.find((p) => (p.n === 1 ? "*" : p.n) === x.args.n), n = x.args.n === "chosen" ? "✓" : place ? markOf(c, place.set, place.n) : String(x.args.n);

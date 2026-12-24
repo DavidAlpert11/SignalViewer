@@ -842,7 +842,7 @@ export const swHe: typeof swEn = {
   swMapKeyGoal: "צבע: ה-{c} הטוב ביותר מבין הצירופים שעומדים שם, {worse} (גרוע) ← {better} (טוב); אפור: אף אחד לא עומד",
   swMapKeyNumber: "מספר: ה-{c} הטוב ביותר שם",
   swOpenBestSet: "פתיחה",
-  swBestMargins: "מרווחים:",
+  swBestMargins: "מרחק מהגבולות:",
   swBestMarginsHint: "כמה כל גבול נמצא בפנים (חיובי) או מעבר (שלילי) עבור הצירוף הזה, במצב הגרוע שלו.",
   swRunNear: "להריץ לידו",
   swRunNearHint: "הרצה: הסבב הבא נבחר ליד הצירוף הזה (טבלה לבדה: 'ליד הטוב ביותר' בהרצה)",

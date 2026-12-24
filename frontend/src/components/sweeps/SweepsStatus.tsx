@@ -4,7 +4,7 @@
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { hasLimits } from "../../sweeps/setup";
-import { useStudy, useSweeps } from "../../sweeps/state";
+import { assumptionsOf, useStudy, useSweeps } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
 
 export default function SweepsStatus() {
@@ -17,8 +17,8 @@ export default function SweepsStatus() {
   // a study made of tables that are there has their runs, and no round of its own
   const there = res && !rounds ? res.tables.reduce((a, x) => a + x.rows, 0) : 0;
   const table = s && part !== "together" ? s : null;
-  // (a table or a round is not counted, runs left out: of how many the numbers on screen are)
-  const used = table?.answer && !table.evaluating ? table.answer.counts.rows : table?.rows ?? 0;
+  // (a table or a round is not counted, runs left out: of how many the numbers on screen are; an assumption's other values are looked at too)
+  const used = table?.answer && !table.evaluating && !assumptionsOf(table).length ? table.answer.counts.rows : table?.rows ?? 0;
   if (!st && !s) return <footer className="status" role="status"><span>{t("swStatusNone")}</span></footer>;
   return (
     <footer className="status" role="status">

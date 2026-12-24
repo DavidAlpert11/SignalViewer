@@ -27,14 +27,14 @@ export const en = {
   rvWhyOthers: "Why {n} do not hold", rvGoals: "The goals, compared", rvChoices: "The design choices, compared", rvSplit: "Each {c} by itself", rvTradeOff: "The trade-off between the goals",
   rvCharts: "Charts and maps", rvDecide: "Decide, in full", rvTogether: "The systems together", rvJournal: "Journal",
   // the picture
-  rvBackToPicture: "Back to the picture", rvAxisJudged: "{c}, {judge}", rvLimitLine: "limit", rvLost: "did not come back", rvAlong: "{c} (along a line only {c} changes)", rvStSolid: "solid: {hold} of {all} beside it hold", rvStSingle: "on a single value: 0 of {all} hold", rvStEdge: "at the edge: {hold} of {run} beside it hold", rvStUnknown: "{run} of {all} beside it were run, {hold} hold",
+  rvBackToPicture: "Back to the picture", rvAxisJudged: "{c}, {judge}", rvLimitLine: "limit", rvLost: "did not come back", rvAlong: "{c} (along a line only {c} changes)", rvStSolid: "solid: {hold} of {all} beside it hold", rvStSingle: "on a single value: 0 of {all} hold", rvStEdge: "sensitive: {hold} of {run} beside it hold", rvStUnknown: "{run} of {all} beside it were run, {hold} hold",
   rvEach: "Each dot is a combination.", rvDense: "Darker: more combinations. A lone one is a dot.",
   rvTitlePlain: "{goal} by {c}", rvTitleTwo: "{a} against {b}", rvTitleTwoNote: "The line joins those that nothing beats.", rvTitleMany: "A line per goal; left is better",
   rvTitleLuck: "Every {c} gives much the same {goal}", rvTitleNone: "None gets under the limit", rvTitleNoneOver: "None gets over the limit", rvTitleLost: "Nothing is known at {c} {list}",
   rvTitleAssume: "{goal} when {c} turns out otherwise", rvTitlePrefer: "{goal} when only {c} changes", rvTitleScenario: "{goal} by {c}, a colour for each {h}",
   rvChosenFor: "{c} (judged with {v})",
   // the list of places
-  rvPlaceSolid1: "1 solid place", rvPlaceSolid: "{n} solid places", rvPlaceSingle1: "1 on a single value", rvPlaceSingle: "{n} on a single value", rvPlaceEdge1: "1 at the edge", rvPlaceEdge: "{n} at the edge",
+  rvPlaceSolid1: "1 solid place", rvPlaceSolid: "{n} solid places", rvPlaceSingle1: "1 on a single value", rvPlaceSingle: "{n} on a single value", rvPlaceEdge1: "1 sensitive", rvPlaceEdge: "{n} sensitive",
   rvPlaceOther1: "1 good place", rvPlaceOther: "{n} good places", rvPlaceMore1: "1 more place", rvPlaceMore: "{n} more places",
   rvJoinUnknown: "Not known whether they join: combinations between them were not run.", rvArea: "{n} hold around ★",
   rvFirst: "The first {n}", rvClosest: "The closest {n}", rvAll: "All {n}", rvAllTitle: "All {n} combinations",
@@ -83,8 +83,9 @@ export const en = {
   rvLead: "Lowest {v}, sensitive. Solid {solid}", rvLeadMax: "Highest {v}, sensitive. Solid {solid}", rvLeadCosts: "{cost} more",
   rvCopyOf: "Copy the command of {mark} {set}", bpNoSteps: "Not known: nothing right beside it was run.",
   rvRunLeft: "Run the {n} left ({cost})", rvRunLeftSome: "Run {n} more, spread over the {rest} left ({cost})", rvLeftRuns: "{n} runs",
+  rvNotTaken: "Not taken: {list}.",
   rvTickIt: "Tick it", rvUntickIt: "Untick it", rvExportThem: "Export them…", rvTicked1: "1 ticked", rvTriedMore: ", and {n} beside them", rvChosenMark: "chosen", rvBestIs: "The best is {set}: {v}.", rvChooseIt: "Choose this", rvChooseTicked: "ticked", rvAlongWhich: "along", rvAlongTip: "The input the picture goes along",
-  rvWho_chosen: "Chosen", rvWho_best: "The best", rvWho_second: "The second", rvAssumedAt: "assumed", rvByTable: "Each table at each {h}", rvByTableBest: "best {v}", rvByTableOf: "{k} of {n} ({p} %)", rvByTableAll: "{n} combinations",
+  rvWho_chosen: "Chosen", rvWho_best: "The best", rvWho_solid: "The solid one", rvWho_third: "The third", rvWho_second: "The second", rvAssumedAt: "assumed", rvByTable: "Each table at each {h}", rvByTableBest: "best {v}", rvByTableOf: "{k} of {n} ({p} %)", rvByTableAll: "{n} combinations",
   bpMind: "Worth knowing", bpHowAsk: "With how it was done", bpNoChange: "Nothing that was tried changes the decision.",
   // a table of recordings says recordings (RECORDING_WORDS)
   rcAllIn: "{n} recordings",

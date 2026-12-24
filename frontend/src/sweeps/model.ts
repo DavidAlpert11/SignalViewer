@@ -478,7 +478,7 @@ export interface Conclusion {
     chosen: Record<string, LinePoint[]> | null; chosen_input: string | null; chosen_title: Concluded | null; inputs?: Record<string, InputPicture>; limits: { column: string; op: string; value: number }[] } | null;
   closest: { set: number; values: Values; breaks: { label: string; column: string; value: number; by: number }[]; said: Concluded } | null;
   chosen: (Chosen & { now: (Omit<ConclusionPlace, "n" | "star" | "chosen"> & { is: number | null; judged: Concluded }) | null;
-    assumptions: { column: string; assumed: string | number | null; values: ({ value: string | number } & AtValue)[] }[]; changes: Changes; /** why ★ was passed over, by the numbers; null: they show no reason */ why_not?: { said: Concluded } | null; next?: LookCloser | null;
+    assumptions: { column: string; assumed: string | number | null; values: ({ value: string | number } & AtValue)[] }[]; changes: Changes; /** why ★ was passed over, by the numbers; null: they show no reason */ why_not?: { reasons: Concluded[]; said: Concluded } | null; next?: LookCloser | null;
     beaten_by: { values: Values; goal: number; set: number } | null; said: Concluded }) | null;
   said: Concluded[]; facts: Concluded[]; split: Concluded | null; silent: string;
   /** no single input separates them: a value at which none, or every one, holds - with its count */

@@ -843,7 +843,7 @@ export const swEn = {
   swMapKeyGoal: "colour: the best {c} of the sets that hold there, {worse} (worse) → {better} (better); grey: none holds",
   swMapKeyNumber: "number: that best {c}",
   swOpenBestSet: "Open it",
-  swBestMargins: "Margins:",
+  swBestMargins: "Room to the limits:",
   swBestMarginsHint: "How far each limit is inside (positive) or past (negative) for this combination, at its worst scenario.",
   swRunNear: "Run near it",
   swRunNearHint: "Run: the next round chosen near this set (a table alone: Run: Near the best)",

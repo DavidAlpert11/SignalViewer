@@ -45,7 +45,7 @@ export const en = {
   tpUnmatched1: "1 does not match what was sent",
   tpWaiting: "{n} still running",
   tpWaiting1: "1 still running",
-  tpRead: "{n} rows read, {e} without a result.",
+  tpReadAll: "{n} rows read.", tpRead: "{n} rows read, {e} without a result.",
   tpOut: "Round {list} is not counted.",
   tpOuts: "Rounds {list} are not counted.",
   tpOutFailed: "Round {k} is not counted ({n} of its {sent} runs failed).",

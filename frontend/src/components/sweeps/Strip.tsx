@@ -151,7 +151,7 @@ function Sentence({ s, study, many, onWhy }: { s: StripAnswer; study: Study; man
       <span>{t("tpOn", { what: onWhat(t, on, many) })}</span>{" "}
       {on.sent !== undefined ? on.rounds.length > 0 && <span className="tp-back">{t("tpBack", { back: n(on.back), sent: n(on.sent) })}
         {lost.map((x) => <span key={x}>, {x}</span>)}{lost.length > 0 && failed.length > 0 ? <>: {whyOf(failed)}</> : "."}</span>
-        : <span className="tp-read">{t("tpRead", { n: n(on.rows), e: n(on.no_result) })}</span>}{" "}
+        : <span className="tp-read">{t(on.no_result ? "tpRead" : "tpReadAll", { n: n(on.rows), e: n(on.no_result) })}</span>}{" "}
       {on.not_counted.length === 1 && outFailed.length === 1 ? <span className="tp-out">{t("tpOutFailed", { k: outFailed[0].round, n: n(outFailed[0].failed), sent: n(outFailed[0].sent) })} {whyOf([outFailed[0].round])} </span>
         : on.not_counted.length > 0 && <span className="tp-out">{t(on.not_counted.length === 1 ? "tpOut" : "tpOuts", { list: roundsIn(on.not_counted) })} </span>}
       {off.length > 0 && <span className="tp-out">{t("tpTablesOut", { list: off.map((x) => iso(stem(x.name)) + (x.why && x.why !== "unticked" ? ` (${t(`tpWhy_${x.why}` as "tpWhy_file")})` : "")).join(", ") })} </span>}

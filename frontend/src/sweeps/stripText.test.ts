@@ -21,7 +21,7 @@ describe("the strip's sentence", () => {
     expect(plain(onWhat(t, on({ rounds: [1, 2, 3, 4, 5, 9, 10], not_counted: [6, 7, 8, 11, 12] }), true))).toBe("7 of 12 rounds (1-5, 9, 10)");
     expect(plain(onWhat(t, on({ rounds: [1, 2], tables: [{ id: "a", name: "old_runs", rows: 3 }] }), false))).toBe("rounds 1, 2 and old_runs");
     expect(plain(sentenceText(t, on({ rows: 600, no_result: 0, tables: [{ id: "a", name: "A.csv", rows: 300 }, { id: "b", name: "B.csv", rows: 300 }] }), false)))
-      .toBe("Computed on A and B. 600 rows read, 0 without a result.");
+      .toBe("Computed on A and B. 600 rows read.");
   });
   it("a table is called without its extension", () => expect(stem("design_A.csv")).toBe("design_A"));
 });

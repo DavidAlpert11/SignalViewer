@@ -76,7 +76,7 @@ function Box({ study, c, line, close }: { study: Study; c: Conclusion | null; li
   const id = (v: SetValues) => JSON.stringify(Object.entries(v).sort()), marks = new Map((c?.places ?? []).map((p) => [id(p.values as SetValues), p.n === 1 ? "★" : String(p.n)]));
   const seen = new Set<string>(), ways = all.filter((w) => { const k = id(w.values); if (seen.has(k)) return false; seen.add(k); return true; }).map((w) => ({ ...w, mark: w.mark || marks.get(id(w.values)) || "" }));
   // ★ alone is taken for granted only while it is solid, or nothing else is
-  const at = ways.find((w) => w.key === key) ?? (ways[0]?.mine || !c?.lead ? ways[0] : undefined);
+  const at = ways.find((w) => w.key === key) ?? (ways[0]?.mine || (c?.best && !c.lead) ? ways[0] : undefined);
   // (what was ticked or is open is on its way: Enter must not take another one meanwhile)
   const waits = (ticks.length > 0 && ticks.length <= TICKS && !ticked.length) || (pinned !== null && !row);
   const ok = async () => {
