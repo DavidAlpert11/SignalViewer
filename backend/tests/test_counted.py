@@ -340,3 +340,15 @@ def test_a_round_only_written_does_not_run(tmp_path):
         json.dump({"started": 1.0}, f)
     assert "written" not in SC.rank(S.load(s.path))["computed_on"] and SC.rank(S.load(s.path))["computed_on"]["waiting"] == n
     assert all("{k}" in WORDS[x]["cc_h_written"] for x in ("en", "he"))
+
+
+def test_the_reports_study_says_what_is_assumed(tmp_path):
+    """The whole report called payload a scenario though it is planned at 100."""
+    from test_report_sweep_part import _expand
+    s = study(tmp_path, [(1, a, w, abs(a - 60) + 5.0 + w, "done") for a in range(20, 141, 20) for w in (0, 5)], assumed={"wind": 5})
+    out = _expand({"study": {"study_path": s.path, "labels": {}}})[0]
+    assert "| wind | assumption | 0, 5 (judged at 5) |" in out, out[:900]
+    d = json.load(open(s.path))
+    del d["assumed"]
+    json.dump(d, open(s.path, "w"))
+    assert "| wind | scenario | 0, 5 |" in _expand({"study": {"study_path": s.path, "labels": {}}})[0]

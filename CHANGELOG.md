@@ -36,6 +36,9 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Your own conclusion heads the page for the boss and the report** also when no combination was chosen: nothing beside it says that there is none. The limits are always on the page, and which rounds or tables are not counted.
 - **The decision across a column says *not known* where combinations were not run in every case,** and offers no compromise over what nobody measured. A number (2, 3) is the same combination as in Results, values have the same digits, and *Compromise* is one choice on the whole page.
 - ***What if…?* tells no price between two winds** when wind is not used: it says where each was measured. A table can be asked as an input is: the best of that one.
+- **A round that was only written (`study-next`) is called that,** not *still running*, and the best keeps its star.
+- **Design choices count what meets the limits as Results do,** name only the inputs a choice has, and the picture goes along one of them.
+- **Leaving a value out stays when you go to another study and back.** Two limits on one output are said once, the tighter; the report says which column is an assumption.
 
 **Sweeps: tables, rounds and tomorrow**
 

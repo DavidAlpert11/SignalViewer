@@ -278,6 +278,20 @@ def test_what_is_not_counted_is_said(tmp_path):
     assert "Not counted: design_A." in re.sub("[\u2066-\u2069]", "", boss_page.page(p, a, q, conclusion(p, a, q), WORDS["en"], title="t").html())
 
 
+def test_two_limits_on_one_column_are_said_once():
+    """"flight_time at most 25, at most 30": the tighter says it all."""
+    d, q = by_wind()
+    d["fuel"] += 10.0
+    lim = lambda c, o, v, **k: {"column": c, "op": o, "value": v, **k}                                    # noqa: E731
+    q["conditions"] = [lim("fuel", "<=", 30), lim("over", "<=", 4), lim("fuel", "<=", 25), lim("fuel", ">=", 1)]
+    assert [x["value"] for x in boss_page.tightest(q["conditions"])] == [25, 4, 1] and len(boss_page.tightest(q["conditions"], True)) == 4
+    assert [x["op"] for x in boss_page.tightest([lim("a", "<=", 3), lim("a", "<", 3), lim("a", ">=", 3, mode="only")])] == ["<", ">="]
+    p = prepare(d, q)
+    a = answer(p, q)
+    text = re.sub("[\u2066-\u2069]", "", boss_page.page(p, a, q, conclusion(p, a, q), boss_file.words("en"), title="t", how=True).html())
+    assert "at most 25, over at most 4, at least 1" in text and "at most 30" not in text and "30" not in text.split("The limits:")[1][:60]
+
+
 def test_the_next_step_is_the_one_results_offers():
     """Results says "Set the goal", and the page said "Choose one, with the reason"; none within the limits: there is none to choose."""
     d, q = by_wind()

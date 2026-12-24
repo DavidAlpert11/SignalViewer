@@ -295,7 +295,7 @@ def test_a_reason_stands_only_beside_the_one_it_was_given_for(pg, tmp_path):
     pg.locator("[data-act=all]").first.click()
     pg.locator(".sw-sets-table tbody tr", has_text="52").first.locator("input").check()
     pg.locator("[data-act=choose-ticked]").click()
-    pg.fill(".cho-why input", "the quiet one")
+    pg.fill(".cho-why .input", "the quiet one")
     pg.locator(".cho-ok").click()
     pg.wait_for_selector("[data-testid=sw-chosen]:has-text('the quiet one')")
     top = lambda: "".join(c for c in pg.locator(".fr-say").inner_text() if c not in "\u2066\u2067\u2068\u2069")

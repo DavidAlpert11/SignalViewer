@@ -25,6 +25,8 @@ uses most (`grep -rho "<word>" frontend/src/i18n/he | wc -l`) and add it here.
 | solid (a combination whose neighbours hold too) | יציב | רובסטי | On one value only: "על ערך בודד"; not known: "לא ידוע אם הוא יציב". |
 | one step away (the next value of one input) | במרחק צעד אחד | | |
 | state (a signal of discrete values) | מצב | | |
+| scenario (Sweeps: the values a combination must hold in) | מצב, מצבים | תרחיש (in Sweeps) | By its column where there is one ("3 רוחות"). A flight or a simulation run is still "תרחיש". |
+| design choice (Sweeps: PID or LQR, each at its own best) | בחירת תכן, בחירות תכן | בחירת תכנון, חלופות תכן, אפשרויות תכן | |
 
 The check: `backend/tests/test_hebrew_glossary.py` fails on a word of the "Not" column (and on "אות" for a data
 signal) in those texts - add a kept use to its `KEEP` with the reason here.

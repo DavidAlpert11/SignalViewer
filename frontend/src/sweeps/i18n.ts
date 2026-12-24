@@ -428,6 +428,7 @@ export const swEn = {
   swOptionsBranchRuns: "{sets} combinations · {holding} meet the limits",
   swOptionsFold: "Fold to level",
   swOptionsSplitNote: "Not the same as Split results by this: that one re-asks the question per value of a scenario; design choices compare values you choose.",
+  swRepAssumed: "Assumptions",
   swRoleAssume: "assumed, may turn out otherwise",
   swRoleAssumeTip: "A scenario you choose the parameters for, which may turn out otherwise (the payload planned, the wind forecast…): a scenario too, and Results ▸ Across a column studies every combination of the working assumptions - the combination chosen for one, run at the others.",
   swRoleIdent: "Identifiers",

@@ -500,11 +500,15 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
                 typed = (", ".join(e(v) for v in sp.values) if sp.values else
                          " – ".join(x for x in (e(sp.min), e(sp.max)) if x) + (" · %s %s" % (lab("step"), e(sp.step)) if sp.step else ""))
             rows.append([n, lab("param"), typed])
-        plan = s.start_plan()
+        plan, given = s.start_plan(), studies.by_column(s, "assumed")
         for tid, sc in ((plan.scenarios if plan else {}) or {}).items():
             for n, vals in (sc or {}).items():
                 if not any(r[0] == n for r in rows):
-                    rows.append([str(n), S_["sv_study_scenario"], ", ".join(e(v) for v in vals)])
+                    tb = next((x for x in s.tables if x.id == tid), None)          # (a working assumption is not a scenario it must hold in)
+                    name = tb.rename.get(n, n) if tb else n
+                    said, at = ", ".join(e(v) for v in vals), given.get(name, given.get(n))
+                    rows.append([str(n), S_["sv_study_assumed" if at is not None or tb and n in (tb.extra.get("assume") or []) else "sv_study_scenario"],
+                                 said if at is None else S_["sv_study_judged"].format(v=said, at=e(at))])
         p.say("%s %s\n\n%s" % (h, lab("setup"), table(["", "", S_["sv_study_values"]], rows) if rows else ""))
         if s.search.constraints:
             p.say("%s: `%s`" % (lab("constraints"), "; ".join(s.search.constraints)))

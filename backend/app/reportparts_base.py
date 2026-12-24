@@ -139,7 +139,7 @@ S: Dict[str, Dict[str, Any]] = {
         "sv_opts_head": ["Choice", "Best combination", "Goal", "Worst margin", "Against the best"], "sv_opts_none": "none meets the limits", "sv_opts_no_value": "has no {g}", "sv_opts_left": "**{c} was not taken into account**: each choice was measured where it says.",
         "sv_assume_h": "If another assumption is chosen", "sv_details_h": "The details",
         "sv_study_score": "{t} - the score, by weight (each output from its best to its worst value): {list}.",
-        "sv_study_run": "Each run: `{cmd}` · {how}", "sv_study_fails": "{n} fail a limit, most often: {list}.", "sv_study_failed": "failed", "sv_study_scenario": "scenario", "sv_study_values": "Values to run",
+        "sv_study_run": "Each run: `{cmd}` · {how}", "sv_study_fails": "{n} fail a limit, most often: {list}.", "sv_study_failed": "failed", "sv_study_scenario": "scenario", "sv_study_assumed": "assumption", "sv_study_judged": "{v} (judged at {at})", "sv_study_values": "Values to run",
         "sv_study_answer1": "The answer", "sv_study_holds1": "{n} of {of} combinations meet every limit.", "sv_study_score_col": "score (1 = best)",
         "sv_dir": {"min": "lowest", "max": "highest"},
         "sv_study_mc_better": "Monte Carlo ({n} paired samples, the {stat} of each scenario's samples): the best is better than "
@@ -592,7 +592,7 @@ S: Dict[str, Dict[str, Any]] = {
         "sv_opts_head": ["בחירה", "הצירוף הטוב ביותר", "יעד", "השוליים הגרועים", "מול הטוב ביותר"], "sv_opts_none": "אף צירוף לא בתוך הגבולות", "sv_opts_no_value": "אין בה {g}", "sv_opts_left": "**{c} לא נלקח בחשבון**: כל בחירה נמדדה היכן שכתוב לידה.",
         "sv_assume_h": "אם נבחרת הנחה אחרת", "sv_details_h": "הפרטים",
         "sv_study_score": "{t} - הציון, לפי משקל (כל פלט מהערך הטוב שלו ועד הגרוע): {list}.",
-        "sv_study_run": "כל ריצה: `{cmd}` · {how}", "sv_study_fails": "{n} חורגים מגבול, לרוב: {list}.", "sv_study_failed": "נכשלו", "sv_study_scenario": "מצב", "sv_study_values": "הערכים להרצה",
+        "sv_study_run": "כל ריצה: `{cmd}` · {how}", "sv_study_fails": "{n} חורגים מגבול, לרוב: {list}.", "sv_study_failed": "נכשלו", "sv_study_scenario": "מצב", "sv_study_assumed": "הנחה", "sv_study_judged": "{v} (נשפט לפי {at})", "sv_study_values": "הערכים להרצה",
         "sv_study_answer1": "התשובה", "sv_study_holds1": "{n} מתוך {of} צירופים בתוך כל הגבולות.", "sv_study_score_col": "ציון (1 = הטוב ביותר)",
         "sv_dir": {"min": "נמוך", "max": "גבוה"},
         "sv_study_mc_better": "מונטה קרלו ({n} דגימות מזווגות, ה-{stat} של הדגימות בכל מצב): הטוב ביותר עדיף על השני "

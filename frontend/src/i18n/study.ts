@@ -571,7 +571,7 @@ export const en = {
   srTitle: "Study report", srSetup: "Set up: what varies", srParam: "Parameter", srStep: "step", srConstraints: "Constraints",
   srTables: "Tables", srTable: "Table", srGoal: "Goal", srLimits: "Must hold", srOver: "Over the scenarios",
   srAnswer: "The shared answer", srHolds: "{n} of {of} combinations meet the limits in every table.", srNoAnswer: "No results yet.",
-  srFails: "fails", srNotRun: "not run", srMore: "… and {n} more combinations (Export CSV in Together has them all).",
+  srFails: "fails", srNotRun: "not run", srMore: "… and {n} more combinations (Export CSV in Together has them all).", srMoreOne: "… and {n} more combinations (Results ▸ Export has them all).",
   srRounds: "Rounds", srNoRounds: "No round run yet.", srRound: "Round", srDate: "Date", srRuns: "Runs", srDoneRuns: "Done",
   /* SC: how each proposed point meets the scenarios (ScenarioChoice) */
   scTitle: "Scenarios", scAll: "Every scenario for each combination", scSample: "One per combination (sampled)", scChosen: "Chosen scenarios",
@@ -763,6 +763,7 @@ export const en = {
   rtAskGo: "Ask my optimizer",
   rtAsking: "Asking…",
   rtRunning: "A round is running. The next one is shown when it ends.",
+  rtWorking: "Working out the next runs…",
   rtExhausted: "Nothing is left to run: every combination of the values typed was run.",
   rtOnlyFailed: "Only the failed ({n})",
   rtLogResult: "Log and result file",

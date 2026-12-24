@@ -258,6 +258,20 @@ def _limit(t: Words, c: Dict[str, Any], goal: str) -> str:
     return ltr(_label(c))
 
 
+def tightest(conds: Sequence[Dict[str, Any]], any_of: bool = False) -> List[Dict[str, Any]]:
+    """The limits as they are said: of two on one column and one way ("at most 25", "at most 30"), asked of every run, the tighter - the
+    other adds nothing. `any_of`: one of them is enough, so each says something."""
+    out: List[Tuple[Optional[int], Dict[str, Any]]] = []
+    for c in conds:
+        way = {"<": -1, "<=": -1, ">": 1, ">=": 1}.get(str(c.get("op"))) if c.get("in") is None and (c.get("mode") or "all") == "all" and isinstance(c.get("value"), (int, float)) else None
+        k = None if way is None or any_of else next((k for k, (w, x) in enumerate(out) if w == way and x["column"] == c.get("column")), None)
+        if k is None or way is None:
+            out.append((way, c))
+        elif (c["value"] - out[k][1]["value"]) * way > 0 or c["value"] == out[k][1]["value"] and c["op"] in ("<", ">"):
+            out[k] = (way, c)
+    return [c for _, c in out]
+
+
 def _label(c: Dict[str, Any]) -> str:
     return f"{c['column']} ∈ {{{', '.join(map(str, c['in']))}}}" if c.get("in") is not None else f"{c['column']} {c['op']} {c['value']}"
 
@@ -440,7 +454,7 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     goal = (q.get("goal") or {}).get("column") or ""
     label = t("cc_score") if goal == "#score" else goal
     conds = q.get("conditions") or []
-    limits = ", ".join(ltr(x["label"]) for x in a["conditions"])
+    limits = ", ".join(ltr(a["conditions"][next(i for i, y in enumerate(conds) if y is x)]["label"]) for x in tightest(conds, q.get("combine") == "or"))
     on = a.get("computed_on") or said_of_tables(p, q, [x["label"] for x in a["conditions"]], title)["computed_on"]
     d, best, places, head = c.get("chosen"), c.get("best"), c.get("places") or [], c.get("head")
     now = (d or {}).get("now")
@@ -463,10 +477,10 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     number_ = None
     if value is not None and goal and (d or not part):
         what = f"{iso(label)}. {t.said(its['measured']['said'])}" if its and its["measured"]["said"] else _judged_on(t, c, label)
-        allowed = t("bpAllowed", list=", ".join(_limit(t, x, goal) for x in conds)) if conds else ""
+        allowed = t("bpAllowed", list=", ".join(_limit(t, x, goal) for x in tightest(conds, q.get("combine") == "or"))) if conds else ""
         fails = t.said(d["said"]) if d and now and d["said"]["code"] == "chosen_fails" else ""
         number_ = (number(value), what, " ".join(x for x in (allowed, fails) if x), its["holds"] if its else None)
-    lim = [] if number_ or not conds else [(t("bpAllowed", list=", ".join(_limit(t, x, goal) for x in conds)), False)]       # (no one number to tell them beside)
+    lim = [] if number_ or not conds else [(t("bpAllowed", list=", ".join(_limit(t, x, goal) for x in tightest(conds, q.get("combine") == "or"))), False)]       # (no one number to tell them beside)
     lim += [(x, True) for x in out_said(t, on)]                          # "all 60 came back" is of those counted: what is left out may be better
     lim += [(t.parts([x]), True) for x in (head or {}).get("notes") or []]
     if d and now is None and heads:                                      # J13: it is not among those counted now - said first, with what it was
