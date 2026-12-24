@@ -19,6 +19,8 @@ import { PLAN_PARTS } from "./flow";
 import { useApp } from "../store";
 import { translate, type TFn } from "../i18n";
 import { registerWork, workChanged } from "../unsaved";
+import { registerPlace } from "../homePlace";
+import { studyPlace } from "./program";
 import { STUDY_EXT, fileKind } from "./studyFile";
 import type { DemoProgress, LauncherSubmitResult, LoopMore, LoopProgress, NextRunsResult, Study, StudyReq, StudyTable } from "./studyTypes";
 import { prune, type OptionNode } from "./options";
@@ -955,6 +957,14 @@ export function closePanel(): void {
   if (useSweeps.getState().active < 0) useSweeps.setState({ active: 0 });
   set({ ...EMPTY });
 }
+
+// the file dialogs open beside the study, or beside the table that is worked on
+registerPlace("sweeps", () => {
+  const s = get(), st = useSweeps.getState(), of = (p: string) => p.replace(/[\\/][^\\/]*$/, "");
+  if (s.open && !s.demo) return s.path ? of(s.path) : (s.study && studyPlace(s.study).folder) || null;
+  const t = st.studies[st.active];
+  return t?.path ? of(t.path) : null;
+});
 
 // W14: what the e2e tests wait on
 (window as unknown as { __svStudy: unknown }).__svStudy = { state: () => get(), edit: editStudy };

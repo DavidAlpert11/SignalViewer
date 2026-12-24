@@ -92,6 +92,11 @@ export const he: typeof en = {
   ssOpenLost: "מה עושים עם {name}", ssIntoGo: "לכתוב למחקר", ssIntoDone: "השורה החדשה במחקר. המטרה והסבבים כמו שהיו; ‏Ctrl+Z מחזיר את השורה הקודמת.",
   ssIntoKept: "{names}: עדיין במחקר והשורה לא שולחת, ולכן לא יוצא סבב עד שמוסיפים לשורה.",
   ssColumnsCsv: "העמודות והמטרה (CSV, לעריכה באקסל ולהחזרה דרך מתבנית…)", ssColumnsCsvNone: "למחקר שמריץ תוכנית", ssExpNeedsTable: "אחרי שיש טבלת תוצאות פתוחה",
+  ssGoOnWith: "להמשיך עם {name}",
+  ssFolderTables: "{name}: {n} טבלאות, לכל אחת סימון משלה למעלה.", ssFolderRuns: "{name}: טבלה אחת, מקובץ לכל ריצה ({n} קבצים).",
+  ssFolderAsOne: "לעשות מהן טבלה אחת", ssFolderAsTables: "כל קובץ הוא טבלה",
+  ssHere: "{program} כאן", ssNotInFolder: "{program} לא בתיקייה הזו.",
+  ssKindAssume: "הנחה", ssSayStays: "אותו ערך בכל ריצה, כמו שכתבת", ssOpenAssumed: "הערך שמניחים ל-{name}",
   ssTablesIn: "{n} טבלאות, יחד במחקר אחד: מעל הטבלה מסמנים על אילו מהן לחשב.",
   ssTableFailed: "{name} לא נוספה: {why}",
 };

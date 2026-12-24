@@ -592,3 +592,9 @@
 .ex-say { color: var(--muted); }
 .ex-line .ex-text, .ex-box .ex-text { display: inline; margin: 0; font-size: var(--fs-s); font-family: var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; padding: 1px var(--sp-1); border-radius: var(--r-s); background: var(--panel-2); color: var(--ink); }
 .ex-btn { margin-inline-start: var(--sp-1); }
+.ss-kinds { display: flex; flex-direction: column; gap: 2px; margin-top: var(--sp-1); }
+.ss-kind { padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-s); background: var(--raised); color: var(--ink); font: inherit; font-size: var(--fs-s); text-align: start; cursor: pointer; }
+.ss-kind:hover, .ss-kind:focus-visible { border-color: var(--focus); }
+.ss-assumed { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); font-size: var(--fs-s); }
+.ss-assumed .btn.on { border-color: var(--focus); background: var(--panel-2); font-weight: 600; }
+.fs-here.yes { color: var(--ok); }

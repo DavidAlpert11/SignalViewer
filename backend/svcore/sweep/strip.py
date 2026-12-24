@@ -207,6 +207,7 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
                       **{k: e[k] for k in ("own_best", "why_not") if k in e}})
     if cnt is not None:
         on = {"computed_on": a["computed_on"], "warnings": a["warnings"]}
+        mine = of_row(p.df, _source(p.df, cnt), True)
         for r in cnt.ready:
             off = next((x for x in on["computed_on"].get("tables_not_counted", []) if x["id"] == r.id), None)
             why = r.why or (off["why"] if off else "")
@@ -214,6 +215,8 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
                                "can_count": r.joins, **({"why": why} if why else {}), "missing": r.missing, "only": r.only})
             if r.compare:
                 chips[-1].update((compared or {}).get(r.id) or {})
+            elif not why:                     # the rounds ran some of its combinations again: its best is of the others
+                chips[-1]["new"] = int((mine == f"t:{r.id}").sum())
         for x in on["computed_on"]["per_round"]:
             k = x["round"]
             chip(f"r{k}", {"round": k, "runs": x["sent"], **{w: x[w] for w in ("back", "failed", "not_run", "unmatched", "waiting")},

@@ -133,6 +133,14 @@ def test_a_ready_table_counts_once_it_matches_and_is_older_than_round_1(tmp_path
     assert "tables_not_counted" not in s.extra and "ready_tables" in s.extra
 
 
+def test_a_joined_table_says_how_many_of_its_rows_are_new(tmp_path):
+    """People test 19: "its best" of a table the rounds ran most of went up when they were joined; it is the best of its new rows."""
+    s = made(tmp_path, **ready(tmp_path, {"az": [40, 60, 70, 90], "miss": [9.0, 1.0, 5.0, 7.0]}))
+    r = post("/api/sweep/strip", id=table_of(s), question=Q)
+    c = next(c for c in r["chips"] if c.get("table"))
+    assert c["counted"] and c["runs"] == 4 and c["new"] == 2, c
+
+
 def test_every_cut_is_in_the_sentence(tmp_path):
     """L3: *Keep runs where*, runs left out by hand and values typed over cut the calculation too - and it still adds up."""
     s = made(tmp_path, [*ROWS, (2, 90, 0, 30.0, "done")])

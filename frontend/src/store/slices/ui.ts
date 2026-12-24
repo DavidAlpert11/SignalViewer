@@ -6,7 +6,7 @@ import { uid, type JournalStep } from "../model";
 import type { CondResult, MenuItem, PanelId, PickerRequest, Toast } from "../types";
 import type { AppState } from "../state";
 import { inspectorPref } from "../inspector";
-import { DEFAULT_AREA, type AreaId } from "../../areas";
+import { lastArea, type AreaId } from "../../areas";
 import type { PartedCase } from "../../parted";
 import type { WcSettings } from "../../investigationKinds";
 
@@ -306,7 +306,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   theme: window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark",
   lang: (navigator.language || "").startsWith("he") ? "he" : "en",
   heLoaded: false,
-  area: DEFAULT_AREA,
+  area: lastArea(),
   panel: "data",
   reportFrom: null,
   panelChosen: false,

@@ -49,9 +49,13 @@ def test_a_pasted_line_up_to_the_first_round(pg):
     assert "another in every run" in pg.locator(".ss-table tr[data-means=run_number]").inner_text()
     # what is open is said, and nothing is guessed: the three inputs and where the program is
     go, still = pg.locator(".ss-go"), pg.locator(".ss-open")
+    assert pg.locator(".ss-kinds").count() == 1 and pg.locator(".ss-input[data-input=azimuth] .ss-kind").count() == 4    # each with its line
     assert go.is_disabled() and all(x in still.inner_text() for x in ("azimuth", "distance", "wind", "folder"))
     pg.locator(".ss-folder").click()
+    goto_folder(pg, pg.env["out"])
+    pg.wait_for_selector(".fs-here:has-text('is not in this folder')")
     goto_folder(pg, folder)
+    pg.wait_for_selector(".fs-here.yes:has-text('is here')")
     pg.click(".dialog-foot .btn.primary")
     pg.wait_for_selector(".ss-where[data-found='1']")
     # as people say it: a range with no step is asked about, beside the box
@@ -259,3 +263,56 @@ def test_every_round_ends_in_results_by_itself(pg, seconds):
         assert pg.locator(".sw-no-runs").count() == 0
         if k == 1:
             _flow(pg, "next")
+
+
+def test_a_folder_of_tables_is_the_tables_and_the_other_way_is_offered(pg, tmp_path):
+    d = tmp_path / "rina"
+    d.mkdir()
+    for k in "ABC":
+        (d / f"design_{k}.csv").write_bytes(("Kp,wind,fuel\n" + "".join(f"{x},{w},{x + w + ord(k)}\n" for x in range(1, 9) for w in (0, 5))).encode())
+    _to_sweeps(pg)
+    pg.locator(".sw-open-any").click()
+    goto_folder(pg, str(d))
+    pg.locator(".dialog-foot .fs-this-folder").click()
+    pg.wait_for_selector(".tp-chip[data-chip='t:design_C.csv'], .tp-chip:has-text('design_C')")
+    assert pg.locator(".tp-chip").count() == 3
+    pg.locator(".toast", has_text="3 tables, each").locator("button", has_text="Make it one table").click()
+    pg.wait_for_function("(window.__svSweeps.doc()?.path || '').endsWith('rina')")
+    assert pg.locator(".tp-chip").count() == 0
+
+
+def test_an_assumption_on_the_first_screen_and_where_one_was_after_a_reload(pg):
+    folder = _program(pg)
+    _to_sweeps(pg)
+    pg.locator(".ss-line").fill(f"{sys.executable} {folder}/sim.py -o stat/round_1 -per 7 -perdata 3 azimuth 40 distance 1500 wind 0")
+    _row(pg, "wind").locator(".ss-values").fill("0, 5")
+    pg.wait_for_selector(".ss-input[data-input=wind] .rl[data-count='2']")
+    _row(pg, "wind").locator("[data-kind=assume]").click()
+    pg.locator(".ss-keep-rest").click()
+    assert "assumed for" in pg.locator(".ss-open").inner_text() and pg.locator(".ss-go").is_disabled()
+    pg.locator("[data-assumed='5']").click()
+    pg.locator(".ss-go").click()
+    pg.wait_for_selector(".pl-cols tr[data-col=wind]")
+    assert pg.evaluate(f"{STUDY}.study.assumed") == {"wind": 5}
+    pg.locator(".sa-open").click()
+    pg.locator(".sa-row[data-save=study]").click()
+    save_as(pg, "wing.svstudy.json", pg.env["out"])
+    pg.wait_for_function(f"({STUDY}.path || '').endsWith('wing.svstudy.json')")
+    pg.locator(".sa-open").click()
+    pg.locator(".sa-row[data-save=from]").click()                             # a file dialog opens beside the study
+    pg.locator(".su-setup-file").click()
+    pg.wait_for_function("p => document.querySelector('.crumbs input')?.value === p", arg=pg.env["out"])
+    pg.keyboard.press("Escape"); pg.keyboard.press("Escape")
+    pg.wait_for_selector(".su-setup", state="detached")
+    _flow(pg, "next")
+    pg.wait_for_timeout(300)
+    pg.wait_for_function("window.__svSweeps.saved()")
+    pg.reload()
+    pg.wait_for_selector(".sw-flow[data-flow=next]", timeout=20000)             # the area, the study, the step
+    assert pg.evaluate(f"{STUDY}.path").endswith("wing.svstudy.json")
+    # the app opened anew (another window): the first screen says it
+    page = pg.context.browser.new_context(viewport={"width": 1440, "height": 900}, locale="en-US").new_page()
+    page.goto(pg.env["url"])
+    page.locator(".sw-go-on", has_text="Go on with").click()
+    page.wait_for_selector(".sw-flow[data-flow=next]", timeout=20000)
+    page.context.close()

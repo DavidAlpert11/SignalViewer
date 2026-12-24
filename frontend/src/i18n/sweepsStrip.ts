@@ -6,6 +6,7 @@ export const en = {
   tpRuns: "{n} runs",
   tpRows: "{n} rows",
   tpBest: "best {v}",
+  tpBestNew: "best of its {n} new rows",
   tpHold: "{n} hold",
   tpCounted: "counted",
   tpNotCounted: "not counted",

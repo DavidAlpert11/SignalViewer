@@ -29,6 +29,7 @@ router = APIRouter()
 class ListDirRequest(BaseModel):
     path: Optional[str] = None
     exts: Optional[List[str]] = None
+    look_for: str = ""                      # a file (a program, `bin/Program`) looked for from this folder: `here` says it is there
 
 
 
@@ -316,7 +317,14 @@ def list_dir(req: ListDirRequest):
     entries.sort(key=lambda x: (not x["dir"], x["name"].lower()))
     parent = os.path.dirname(path)
     return {"path": path, "parent": parent if parent != path else ("" if os.name == "nt" else None),
-            "entries": entries, "hidden": hidden}
+            "entries": entries, "hidden": hidden, **({"here": _here(path, req.look_for)} if req.look_for else {})}
+
+
+def _here(folder: str, name: str) -> bool:
+    if os.path.isabs(name):
+        return False
+    full = os.path.join(folder, name.replace("\\", os.sep))
+    return any(os.path.isfile(full + x) for x in ("", ".exe"))
 
 
 # ------------------------------------------------------------------ places (T24)

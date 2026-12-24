@@ -14,6 +14,13 @@ describe("what is open about an input", () => {
     expect(openOf("wind", { values: "5", count: 1 }, false)).toBe("");
     expect(openOf("wind", { values: "0, 5", count: 2 }, false)).toBe("kind");
   });
+  it("an assumption of several values waits for the one it is planned by, and sends it", () => {
+    const a = { kind: "assume" as const, values: "80, 100", count: 2 };
+    expect(openOf("payload", a, true)).toBe("assumed");
+    expect(openOf("payload", { ...a, assumed: "80" }, true)).toBe("");
+    expect(openOf("payload", { kind: "assume" }, true)).toBe("");
+    expect(wireAnswers(["payload"], { payload: { ...a, assumed: "80" } })).toEqual({ payload: { role: "assume", values: "80, 100", assumed: "80" } });
+  });
   it("one that stays is sent with no answer, so its one value of the line is kept", () => {
     expect(wireAnswers(["a", "b", "c"], { a: { kind: "stays" }, b: { kind: "hold", values: " 0, 5 ", count: 2 } }))
       .toEqual({ a: {}, b: { role: "hold", values: "0, 5" }, c: {} });

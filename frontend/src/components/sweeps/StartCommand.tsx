@@ -14,7 +14,7 @@ import { notify, notifyError } from "../../sweeps/notify";
 import type { Study } from "../../sweeps/studyTypes";
 import { ReadLine } from "./FieldHelp";
 import { InputAnswer, OpenLine } from "./StartInputs";
-import { openOf, wireAnswers, type Answer, type LineState } from "../../sweeps/startLine";
+import { OPEN_WORDS, openOf, wireAnswers, type Answer, type LineState } from "../../sweeps/startLine";
 
 const INPUTS = new Set<PlanRole>(["param", "option", "hold", "assume"]);
 const corrections = (s: LineState): Correction[] => [...Object.values(s.fixes), ...(s.folder ? [{ program_folder: s.folder }] : [])];
@@ -42,9 +42,11 @@ export default function LineRead({ text, state, setState, into, onDone }: { text
   const openNames = names.filter((n) => !asStudy(n) && openOf(n, answers[n], true));
   const openLost = lost.filter((c) => !state.lost?.[c.name]);
   const nowhere = !r.program.found && !state.later;
-  const open = [...openNames.map((n) => t(openOf(n, answers[n], true) === "kind" ? "ssOpenKind" : "ssOpenValues", { name: `\u2068${n}\u2069` })), ...openLost.map((c) => t("ssOpenLost", { name: `\u2068${c.name}\u2069` })), ...(nowhere ? [t("ssOpenFolder")] : [])];
+  const open = [...openNames.map((n) => t(OPEN_WORDS[openOf(n, answers[n], true) || "kind"], { name: `\u2068${n}\u2069` })), ...openLost.map((c) => t("ssOpenLost", { name: `\u2068${c.name}\u2069` })), ...(nowhere ? [t("ssOpenFolder")] : [])];
+  // the file as the line has it (`bin/Program`), from the folder it is typed in
+  const programFile = r.program.words.flatMap((w) => w.split(" ")).find((w) => w.replace(/\\/g, "/").endsWith(r.program.name)) ?? r.program.name;
   const chooseFolder = async () => {
-    const p = await pickPath({ mode: "folder", title: t("ssChooseFolder"), ...(state.folder ? { startIn: state.folder } : {}) });
+    const p = await pickPath({ mode: "folder", title: t("ssChooseFolder"), lookFor: programFile, ...(state.folder ? { startIn: state.folder } : {}) });
     if (p) setState({ ...state, folder: p, later: false });
   };
   const go = async () => {
@@ -79,7 +81,7 @@ export default function LineRead({ text, state, setState, into, onDone }: { text
                   <Means t={t} u={u} onFix={(c) => setState({ ...state, fixes: { ...state.fixes, [u.i]: { ...state.fixes[u.i], i: u.i, ...c } } })} />
                   {odd.map((s) => <ReadLine key={s.code} said={s} />)}
                 </td>
-                <td>{was ? <span className="hint" data-as-study={was.name}>{was.text ? t("ssAsStudy", { values: `\u2066${was.text}\u2069` }) : t("ssAsStudyNone")}</span> : col ? <InputAnswer name={col.name} value={String(col.value ?? "")} answer={answers[col.name]} onAnswer={(a) => say(col.name, a)} now={asks} />
+                <td>{was ? <span className="hint" data-as-study={was.name}>{was.text ? t("ssAsStudy", { values: `\u2066${was.text}\u2069` }) : t("ssAsStudyNone")}</span> : col ? <InputAnswer name={col.name} value={String(col.value ?? "")} answer={answers[col.name]} onAnswer={(a) => say(col.name, a)} now={asks} first={col.name === openNames[0]} />
                   : t(`hx_changes_${u.changes}` as TKey)}</td>
               </tr>
             );

@@ -6,7 +6,7 @@
    Every change to the roles or the question asks the server again (debounced); a change to the
    view only redraws. */
 import { heldOf } from "./coverage";
-import { PLAN_PARTS } from "./flow";
+import { PLAN_PARTS, flowStep, type FlowAt, type FlowStep } from "./flow";
 import { freeColor, freeze, fromBrush, groupMask, setIds, upgradeGroups, type Group } from "./groups";
 import { create } from "zustand";
 import { getPrefValue } from "../prefs";
@@ -198,9 +198,11 @@ export const useSweeps = create<SweepsState>((set, get) => {
       if (restoreStarted || restored) return [];
       restoreStarted = true;
       const failed: { name: string; why: string }[] = [];
+      let step: FlowStep | undefined;
       set({ restoring: true, busy: true });
       try {
         const { doc, damaged } = await lastRun();
+        step = doc?.step;
         if (damaged) failed.push({ name: damaged, why: "damaged" });
         for (const s of doc?.studies ?? []) {
           try { await openOne(s.path, s); }
@@ -209,11 +211,13 @@ export const useSweeps = create<SweepsState>((set, get) => {
         if (doc && get().studies.length) set({ active: Math.max(0, Math.min(doc.active ?? 0, get().studies.length - 1)) });
         // SF-1b: the study in hand as it was, what was typed and not saved included - with no file too
         if (doc?.draft) await (await import("./studyStore")).bringBack({ ...doc.draft, studies: [] }, true);
-        else if (doc?.studyFile) void (await import("./studyStore")).openStudyFile(doc.studyFile);
+        else if (doc?.studyFile) await (await import("./studyStore")).openStudyFile(doc.studyFile);
       } catch { /* no autosave: start empty */ }
       // the studies opened again are not changes to undo
       set((st) => ({ restoring: false, busy: false, studies: st.studies.map((x) => ({ ...x, history: emptyHistory() })) }));
       restored = true;
+      // where one was: the study is there now, and its step
+      if (step) { const m = await import("./goFlow"); m.goFlow(step); }
       return failed;
     },
     openRows: async (name, columns, rows) => {
@@ -724,7 +728,9 @@ export const useSweeps = create<SweepsState>((set, get) => {
  *  (optional - older autosaves have none) */
 interface AutosaveDoc { version: 1; active: number; studies: SavedStudy[]; studyFile?: string;
   /** SF-1b: the study in hand (its tables are `studies`), and those that wait */
-  draft?: KeptStudy; kept?: KeptStudy[] }
+  draft?: KeptStudy; kept?: KeptStudy[];
+  /** the step on the screen (flow.ts) */
+  step?: FlowStep }
 /** The study in hand as the autosave keeps it (studyStore.ts sets it: it knows what is unsaved). */
 let inHand: () => KeptStudy | null = () => null;
 export function registerInHand(f: typeof inHand): void { inHand = f; }
@@ -746,6 +752,12 @@ async function lastGivesWay(): Promise<void> {
   const d = doc.draft, k = { ...d, id: `last-${Date.now()}`, studies: doc.studies.filter((s) => isOwn(d.study, s)) };
   useSweeps.setState((st) => ({ kept: putKept(st.kept, k).kept }));
 }
+const placeOf = (st: SweepsState): FlowAt => {
+  const s = st.studies[st.active];
+  return { part: st.part, table: s ? { step: s.view.step, center: s.view.center } : null, common: st.common.open, systems: st.common.study?.tables.length ?? 0 };
+};
+/** What the first screen offers of the last run: its name ("" - nothing), and how many rounds it had. */
+export async function lastStudyName(): Promise<string> { return (await lastStudies())[0]?.replace(/\.(svstudy\.json|svsweep|csv|tsv|txt|xlsx?|parquet|pq)$/i, "") ?? ""; }
 let restoreStarted = false;
 let restored = false;
 let savePending = false;
@@ -766,6 +778,7 @@ useSweeps.subscribe((st, prev) => {
     const kept = now.studies.filter((s) => s.path || s.tables.some((x) => recipeFiles(x.recipe).length));
     const doc: AutosaveDoc = { version: 1, active: Math.max(0, kept.indexOf(now.studies[now.active])), studies: kept.map(savedHere),
       ...(file(now) ? { studyFile: file(now) } : {}), ...(draft ? { draft } : {}), ...(now.kept.length ? { kept: now.kept } : {}) };
+    if (now.common.open || kept.length) doc.step = flowStep(placeOf(now));
     const text = JSON.stringify(doc);
     if (text === lastSaved) { savePending = false; return; }
     lastSaved = text;
