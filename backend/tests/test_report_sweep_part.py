@@ -29,10 +29,12 @@ def _table_payload():
             "columns": ["#rank", "payload_kg", "kp_roll", "#goal", "#holds"], "axes": ["payload_kg", "kp_roll", "range_m"]}
 
 
-def _expand(sweep, opts=None, lang="en"):
+def _expand(sweep, opts=None, lang="en", whole=True):
     items = [{"kind": "part", "part": "sweep", "arg": "", "opts": opts or [], "runs": [], "sweep": sweep},
              {"kind": "part", "part": "summary", "arg": "", "opts": [], "runs": []}]
     out, _ = expand_all(Store(), "⟦0⟧\n\n⟦1⟧", items, lang)
+    broke = [x["error"] for x in items if x.get("kind") == "error"]          # (what a person sees as "⚠ sweep: 'bpMineBest'")
+    assert not broke or not whole, broke
     return out, items
 
 

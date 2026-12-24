@@ -70,7 +70,7 @@ export const en = {
   dvShowAll: "Show all", dvHideTools: "Hide the plot's tools", dvHideGroups: "Hide the groups",
   // the page for the boss
   bpLeftOutAt: "{c} was not taken into account; ✓ was measured at {c} {v}.",
-  bpBy: "[your name]", bpChose: "We choose {set}", bpNotYet: "No recommendation yet", bpNotYetWhy: "Nothing was chosen. The best so far: {set}.", bpNotYetNone: "Nothing meets the limits yet.",
+  bpBy: "[your name]", bpChose: "We choose {set}", bpNotYet: "No recommendation yet", bpNotYetWhy: "Nothing was chosen. The best so far: {set}.", bpMineBest: "The best of what was run: {set}.", bpNextGoal: "Set the goal: what is best.", bpNotYetNone: "Nothing meets the limits yet.",
   bpAllowed: "Allowed: {list}.", bpWorstOf: "at the worst {col} of {among}", bpOver: "over {list}", bpWith: "with {list}", bpTrust: "Why it can be trusted", bpKnown: "What is known of it", bpChange: "What would change it", bpNext: "What next",
   bpBack: "All {n} runs came back.", bpBackSome: "{n} of {of} runs came back.", bpNothingChanges: "Nothing that was tried changes it.", bpUntested: "No assumption was tried at another value.", bpIf: "If {c} is {v}, {goal} is {then}: over the limit.", bpThen: "Then {set} meets the limits ({v})", bpName: "Your name",
   bpNextRecord: "One run with a recording, to show what happens in it.", bpNextRecorded: "A recording of it is there to watch.", bpNextCloser: "A round around {mark}: {n} runs.", bpNextChoose: "Choose one, with the reason.", bpNextNone: "Nothing more is planned.",
