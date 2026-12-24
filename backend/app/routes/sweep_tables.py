@@ -156,7 +156,7 @@ def sweep_export_sets(req: ExportSetsReq):
     cols = [c for c in req.columns if c in a["data"] or c == "#beside" and near]
     bad = [s for s in req.sets if not 0 <= s < n]
     if bad:
-        fail(400, f"No parameter set {bad[0]} in this answer (it has {n}); the table changed - export again.")
+        fail(400, f"No combination {bad[0]} in this answer (it has {n}); the table changed - export again.")
     path = os.path.abspath(os.path.expanduser(req.path))
 
     def cell(c: str, i: int):

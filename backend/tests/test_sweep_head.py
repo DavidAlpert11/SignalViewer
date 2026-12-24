@@ -11,9 +11,11 @@ import pandas as pd
 import pytest
 from test_counted import study as az_study
 
+from app.report_words import WORDS
 from svcore import study as S
 from svcore import sweep
 from svcore.sweep import headline as heads
+from svcore.sweep.conclude import worded
 from svcore.sweep.conclusion import conclusion, lines_of
 from svcore.sweep.from_study import conclusion_of_study
 
@@ -62,6 +64,11 @@ def test_the_states_of_a_study(tmp_path):
     c = of("missing", rows((1, 40, 0, 15.), (1, 60, 0, 2.), (1, 80, 0, 9.), (1, 100, 0, None)), winds=False)
     assert shown(c)[:3] == ("missing", None, "1 of 4 runs did not come back") and shown(c)[3][-1] == "Best of those that came back: miss 2 at az 60"
     assert c["head"]["lines"][-1]["mark"] == "none" and "★" not in json.dumps(c, ensure_ascii=False, default=str) and c["head"]["picture_title"][0]["text"].startswith(("○", "Nothing is known"))
+    # ... counted of the whole study, as "3 of 4 came back" beside it; and each row that lacks a scenario says where it was measured
+    c = of("missing2", rows((1, 40, 0, 15.), (1, 60, 0, 2.), (2, 80, 0, 9.), (2, 100, 0, None)), winds=False)
+    assert shown(c)[2] == "1 of 4 runs did not come back"
+    c = of("partly", rows((1, 40, 0, 15.), (1, 40, 5, 16.), (1, 60, 0, 2.), (1, 80, 5, 3.)))
+    assert {k: v["text"] for k, v in c["partly"].items()} == {"1": "only wind 0", "2": "only wind 5"}
     # none meets it; some are not known
     c = of("none", rows((1, 40, 0, 45.), (1, 60, 0, 32.)), winds=False)
     assert shown(c) == ("none_holds", None, "No combination meets the limit", ["The closest is az = 60: it breaks miss <= 30 (32)"]) and c["head"]["picture_title"][0]["text"] == "None gets under the limit"
@@ -155,7 +162,31 @@ class Rows:
 
 
 def _parse(text):
-    return tuple(int(x.split()[1]) for x in text.split(", "))
+    return tuple(_n(x.split()[1]) for x in text.split(", "))
+
+
+def _n(v):
+    """An input's value as a number: 2, 2.0 or, of a text input, "p2"."""
+    return int(float(str(v).lstrip("p")))
+
+
+ONE_EN = re.compile(r"\b(all|the|none of the) 1\b|\b1 (of \d+ \w+ )?(have|meet|were|lack)\b|(?<![\d.= ])\b1 (combinations|inputs|rows|runs|scenarios|cells|sets|others|nearest)\b|The 1 ", re.I)
+ONE_HE = re.compile(r"(?<![\d.=])\b1 (צירופים|קלטים|השכנים|ריצות|שורות|התנאים|הקרובים|תאים)|(כל|מבין|ל-)1\b(?! מתוך)|(?<![\d.=\w-])1 מתוך \d+ (צירופים|השכנים|ריצות)")
+
+
+def words_for_one(c):
+    """No sentence of the whole conclusion, in either language, says "1 combinations" or "all 1"."""
+    def walk(x):
+        if isinstance(x, dict):
+            if "code" in x and isinstance(x.get("args"), dict) and "text" in x:
+                he = worded(x["code"], x["args"], WORDS["he"], "cc_")
+                assert not ONE_EN.search(x["text"]) and not ONE_HE.search(he), (x["text"], he)
+            for y in x.values():
+                walk(y)
+        elif isinstance(x, list):
+            for y in x:
+                walk(y)
+    walk(c)
 
 
 def check(c, r):
@@ -163,12 +194,21 @@ def check(c, r):
     h, near = c["head"], lambda a, b: a == pytest.approx(b, abs=1e-9)
     assert (h["mark"] == "star") <= bool(c["best"]) and (h["title_set"] is None) == (h["title"]["code"] != "h_set")
     if h["mark"] == "star":                              # the best of those that have every scenario, and nothing is missing
-        s = tuple(int(v) for v in c["places"][0]["values"].values())
+        s = tuple(_n(v) for v in c["places"][0]["values"].values())
         assert s in r.good & r.whole and near(r.worst(s), r.best(r.good & r.whole)) and not r.lost
     if h["state"] == "none_holds":
         assert not r.good and (h["title"]["code"] .startswith("h_none_of") or not r.open)
     if h["state"] in heads.NOT_FINAL:
         assert "★" not in json.dumps(c, ensure_ascii=False, default=str)
+    words_for_one(c)
+    names = ("a", "b")[:len(next(iter(r.at)))]
+    here = {int(k): v for k, v in c["partly"].items()}          # each row that lacks a scenario says where it has a result
+    for i, v in c["rows_of_test"].items():
+        s, got = v, here.get(i)
+        assert (got is None) == (len(r.back[s]) == len(r.winds) or len(r.winds) == 1)
+        if got:
+            assert got["code"] == ("h_only_none" if not r.back[s] else "h_only_k" if len(r.back[s]) > 3 else "h_only_at")
+            assert got["code"] != "h_only_at" or got["args"]["at"] == "wind " + ", ".join(map(str, sorted(r.back[s])))
     seen = []
     lines = [(None, h["title"])] + [(x["mark"], y) for x in h["lines"] for y in x["parts"]] + [(None, x) for x in h["notes"]]
     lines += [(None, y) for _, x in list(lines) for y in x["args"].get("items", [])]
@@ -176,15 +216,14 @@ def check(c, r):
     for mark, x in lines:
         code, a = x["code"], x["args"]
         seen.append(code)
-        assert not re.search(r"\b(all|the|none of the) 1\b", x["text"], re.I) and not re.search(r"\b1 (of \d+ \w+ )?(have|meet|were|lack)\b", x["text"]), x["text"]
-        code = re.sub(r"_(1|yes|no)$", "", code)          # (the words for one)
+        code = re.sub(r"_(1|yes|no|only)$", "", code)          # (the words for one)
         if code == "h_set":
             title = _parse(a["set"])
             assert title in r.at
         elif code == "h_val":
             assert near(a["then"], r.worst(title))
         elif code in ("solid", "edge_of_area", "single", "unknown", "alone", "beside_none", "nearest", "h_beside", "h_unknown", "h_unknown0", "beside_worst"):
-            b = next(p for p in c["places"] if tuple(int(v) for v in p["values"].values()) == title)["beside"]
+            b = next(p for p in c["places"] if tuple(_n(v) for v in p["values"].values()) == title)["beside"]
             assert all(a[k] == b[k] for k in ("run", "all", "hold") if k in a) and (r.limit is not None or code in ("beside_worst", "beside_none", "alone"))
             assert code != "solid" or b["hold"] == b["run"] == b["all"] > 0
         elif code in ("h_near_goal", "h_on"):
@@ -197,7 +236,7 @@ def check(c, r):
         elif code.startswith("h_lead_"):
             lead = c["lead"]
             assert near(a["then"], r.best(r.good & r.whole)) and code.endswith(lead["best"]["stands"]) and lead["solid"]["stands"] == "solid"
-            assert "then2" not in a or near(a["then2"], r.worst(tuple(int(v) for v in lead["solid"]["values"].values())))
+            assert "then2" not in a or near(a["then2"], r.worst(tuple(_n(v) for v in lead["solid"]["values"].values())))
         elif code in ("h_missing", "h_missing1"):
             assert a.get("k", 1) == r.lost and a["of"] == r.sent
         elif code in ("h_best_back", "h_best_whole"):
@@ -259,8 +298,8 @@ def check(c, r):
         elif k == "h_pic_none_over":
             assert all(r.worst(s) <= r.limit for s in r.at if r.back[s])
         elif k == "h_pic_lost":
-            j = "ab".index(a["column"])
-            assert all(not r.back[s] for s in r.at if s[j] in a["among"])
+            j = names.index(a["column"])
+            assert all(not r.back[s] for s in r.at if s[j] in [_n(v) for v in a["among"]])
     return h["state"], seen
 
 
@@ -269,7 +308,8 @@ def made(g, tmp):
     study, down = g.random() < .5, g.random() < .75
     limit = g.choice([None, 8., 14., 1e9]) if down else g.choice([None, 14., 8., -1e9])
     keep = g.choice([1, .9, .6])
-    sets = [(a, b) for a in range(4) for b in range(3) if g.random() < keep] or [(0, 0)]
+    text, alone = g.random() < .15, g.random() < .15       # an input of words; one input only
+    sets = [(a, b) for a in range(4) for b in range(1 if alone else 3) if g.random() < keep] or [(0, 0)]
     lose, dead, each = g.choice([0, 0, .15, .5]), g.choice(winds) if g.random() < .25 else None, not study and g.random() < .5
     digits, flat = g.choice([0, 0, 2]), g.random() < .15
     at = {}
@@ -280,21 +320,30 @@ def made(g, tmp):
     ran = sorted({w for x in at.values() for w in x})
     lost = sum(v is None for x in at.values() for v in x.values())
     df = pd.DataFrame([(*s, w, v) for s, x in at.items() for w, v in x.items()], columns=["a", "b", "wind", "miss"]).astype({"miss": float})
+    if text:
+        df["b"] = "p" + df["b"].astype(str)
+    cols = ["a"] if alone else ["a", "b"]
+    if alone:
+        df, at = df.drop(columns="b"), {s[:1]: x for s, x in at.items()}
     r = Rows(at, ran, limit, down, study, lost, len(df))
     cond = [] if limit is None else [{"column": "miss", "op": "<=" if down else ">=", "value": limit}]
     if not study:
-        return table(df.values.tolist(), limits=cond, direction="min" if down else "max"), r
+        c = table(df.values.tolist(), cols=df.columns, limits=cond, direction="min" if down else "max")
+        c["rows_of_test"] = dict(enumerate(dict.fromkeys(tuple(_n(v) for v in x) for x in df[cols].values)))
+        return c, r
     os.makedirs(tmp / "next" / "round_1", exist_ok=True)
     (tmp / "next" / "round_1" / "submit.json").write_text(json.dumps({"ended": {"reason": "finished"}}))
     df.assign(run_id=[f"r{i}" for i in range(len(df))], round=1, state=np.where(df.miss.isna(), "failed", "done")).to_csv(tmp / "next" / "collected_T1.csv", index=False)
     d = {"version": 1, "name": "t", "tables": [{"id": "T1", "paths": ["next/collected_T1.csv"], "constraints": [] if limit is None else [f"miss {'<=' if down else '>='} {limit}"],
                                                 "roles": {"miss": "output", "wind": "scenario"}, "objective": {"expr": "miss", "sense": "min" if down else "max"}}],
-         "shared": [{"name": "a"}, {"name": "b"}], "search": {"params": {"a": {"text": "0:1:3"}, "b": {"text": "0:1:2"}}}, "start": {"scenarios": {"T1": {"wind": ran}}},
-         "history": [{"round": 1, "folder": "next/round_1", "proposals": [{"run_id": f"r{i}", "table": "T1", "values": {"a": x.a, "b": x.b, "wind": x.wind}, "reason": "start",
+         "shared": [{"name": x} for x in cols], "search": {"params": {x: {"text": {"a": "0:1:3", "b": "p0, p1, p2" if text else "0:1:2"}[x]} for x in cols}}, "start": {"scenarios": {"T1": {"wind": ran}}},
+         "history": [{"round": 1, "folder": "next/round_1", "proposals": [{"run_id": f"r{i}", "table": "T1", "values": {k: getattr(x, k) for k in (*cols, "wind")}, "reason": "start",
                                                                            "state": "failed" if np.isnan(x.miss) else "done"} for i, x in enumerate(df.itertuples())]}]}
     p = tmp / "t.svstudy.json"
     p.write_text(json.dumps(d))
-    return conclusion_of_study(S.load(str(p))), r
+    c = conclusion_of_study(S.load(str(p)))
+    c["rows_of_test"] = dict(enumerate(dict.fromkeys(tuple(_n(v) for v in x) for x in df[cols].values)))
+    return c, r
 
 
 def test_no_sentence_contradicts_the_rows(tmp_path):

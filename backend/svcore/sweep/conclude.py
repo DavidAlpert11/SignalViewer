@@ -269,6 +269,19 @@ TEXTS = {
     "h_meet_where_1": "1 of {of} combinations meets {lim} where it was measured",
     "h_beside_1": "1 of {run} beside it meets {lim}",
     "edge_of_area_1": "Sensitive: 1 of the {run} beside it meets {lim}.",
+    "h_only_at": "only {at}",
+    "h_only_k": "only {k} of {of} scenarios",
+    "h_only_none": "no result",
+    "few_1": "Only {n} tried: the best of these, not yet the optimum.",
+    "nearest_yes": "The only other one meets {lim}.",
+    "nearest_no": "The only other one does not meet {lim}.",
+    "change_none_1": "Nothing that was tried changes the decision: it meets {lim} at every other {columns}, and so does the only one a step away.",
+    "change_none_many_1": "Nothing that was tried changes the decision: it meets {lim} at every other value of {columns}, each alone, and so does the only one a step away.",
+    "change_none_beside_1": "Nothing that was tried changes the decision: the only one a step away meets {lim}.",
+    "check_double_1": "1 double row",
+    "check_empty_1": "1 empty cell",
+    "tried_1": "1 of {of} combinations tried.",
+    "beside_worst_only": "The only one a step away gives {worst}.",
 }
 
 
@@ -281,8 +294,8 @@ class Space:
 
 
 # the count that has words of its own when it is one: <code>_1
-ONE = {c: k for k, codes in (("all", "solid single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "change_unrun_beside prefer_none combinations"),
-                            ("k", "h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
+ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside solid single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "change_unrun_beside prefer_none combinations tried"),
+                            ("k", "few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
                                   "h_all_at h_no_result h_meet h_meet_where")) for c in codes.split()}
 INPUT = ("value", "want", "limit", "lo", "hi", "a1", "b1", "a2", "b2")             # arguments that are an input's value: shown whole
 

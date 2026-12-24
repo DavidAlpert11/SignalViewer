@@ -177,7 +177,7 @@ class _Read:
             hold = int(self.holds[near].sum())
             b = {"how": "nearest", "hold": hold, "run": len(near), "all": len(near), "worst": self._worst(near)}
             return {"stands": "nearest" if self.limits else None, "beside": b, "unrun": [], "ends": [],
-                    "said": said("nearest", run=len(near), hold=hold) if self.limits else None}
+                    "said": said("nearest", run=len(near), hold=hold) if len(near) > 1 else said("nearest_yes" if hold else "nearest_no") if self.limits else None}
         around = by.around(i)
         run = [x["set"] for x in around if x["set"] is not None]
         k = {"hold": int(by.hold[i]), "run": int(by.run[i]), "all": int(by.all[i])}
@@ -190,7 +190,7 @@ class _Read:
         if not k["all"]:
             return {**out, "stands": None, "said": said("alone")}
         if not self.limits:
-            return {**out, "stands": None, "said": said("beside_worst", **k, worst=b["worst"]) if b["worst"] is not None else said("beside_none", all=k["all"])}
+            return {**out, "stands": None, "said": said("beside_worst" if k["all"] > 1 else "beside_worst_only", **k, worst=b["worst"]) if b["worst"] is not None else said("beside_none", all=k["all"])}
         if k["run"] == k["all"]:
             how = "solid" if k["hold"] == k["all"] else "single" if not k["hold"] else "edge"
         else:                                             # (one that was run and fails is enough to say: not solid)
@@ -841,7 +841,8 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
             if y["place"]:
                 y["place"]["assume"] = [z["said"] for z in _rows_of(x, y["place"])]
     told.with_limits(out, len(q.get("conditions") or []))
-    from svcore.sweep.headline import head_of
+    from svcore.sweep.headline import head_of, partly
+    out["partly"] = partly(p, a)
     out["head"] = head_of(p, a, q, out, study, table)     # (last: it is read from all the rest)
     return out
 

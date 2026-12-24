@@ -278,7 +278,7 @@ def pareto(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], h: 
                                                                               dir=S_["sv_dir"][m.get("direction", "max")]) for m in objs]
     rows = [["★" if knee[i] else ""] + _sets_text(a, i, params, L, idx) + [cell(a, m["name"], i, idx) for m in objs] for i in idx]
     p.say("%s %s" % (h, S_["sv_pareto_h"]))
-    p.say(S_["sv_pareto_lead"].format(n=int(front.sum())))
+    p.say(S_["sv_pareto_lead" if int(front.sum()) != 1 else "sv_pareto_lead1"].format(n=int(front.sum())))
     p.say(table(head, rows))
 
 

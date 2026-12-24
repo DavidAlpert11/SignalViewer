@@ -8,7 +8,7 @@ import numpy as np
 
 from app.reportparts_base import PALETTE, Part, fmt, table
 
-NOT_YET = ("few", "chance")
+NOT_YET = ("few", "few_1", "chance")
 W: Dict[str, Dict[str, Any]] = {
     "en": {
         "src": "*From {src}.*", "lead": "**{rows} runs: {sets} × {scen}.**", "lead_flat": "**{rows} runs, {sets}.**",

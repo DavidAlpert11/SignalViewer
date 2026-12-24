@@ -14,3 +14,7 @@
 | J10 | truth | round 1's chip "best 21.31" and its rows hold 2.348 | the best of its rows, or says why not | server |
 | J11 | truth | equal bests 40 and 80: only 40 named | "azimuth 80 gives the same" | server |
 | J12 | architect | the changelog does not say that *tolerance (steps)* is gone | one line | docs |
+**exe** (their five are fixed; one break of the headline):
+| J13 | exe | gain 0.8 chosen with a reason, then its round unticked: the head is ★ gain 1 and the user's reason stands under it; the chosen one is named nowhere; *Edit > This is the one*: "No combination was run" | the head stays ✓ "azimuth 60, distance 1800, gain 0.8: its round is not counted", the reason on that line, ★ on its own; *Edit*: "its round is not counted", with the tick | server head, page |
+| J14 | exe | 20.00005 and 20.0001: "Lowest miss: 20 ... Solid: 20"; "breaks miss <= 30 (30)" | digits enough to tell the two apart | server |
+| J15 | exe | "4 of 10 runs did not come back" beside "16 of 20 runs came back" | the study's count, or "in round 3" | server |
