@@ -207,7 +207,12 @@ def test_with_two_goals_the_best_of_a_scenario_is_the_one_shown_when_it_is_asked
     c = conclusion(p, sweep.answer(p, q), q)
     for r in c["by_table"]["rows"]:
         for at, cell in zip(c["by_table"]["values"], r["cells"]):
-            assert cell["best"]["goal"] == alone(df[df._source == r["table"]], {"wind": [at["wind"]]})[0]
+            # tables beside each other: each one's first in that wind's ranking of them all - the star's own number is in its table's cell
+            q2 = {**q, "holdValues": {"wind": [at["wind"]]}}
+            p2 = sweep.prepare(df, q2)
+            d = sweep.answer(p2, q2)["data"]
+            rank = np.where(np.asarray(d["_source"]).astype(str) == r["table"], d["#rank"], np.nan)
+            assert cell["best"]["goal"] == float(d["#goal"][int(np.nanargmin(rank))])
 
 
 def test_goals_compared_names_no_one_best_where_there_is_none(tables):
