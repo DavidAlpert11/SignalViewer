@@ -24,7 +24,7 @@ export interface Chip {
   /** ... none of them: whether the rounds ran them all (else a filter or a double took some out) */
   all_ran?: boolean;
   missing?: string[]; only?: string[]; part?: boolean; no_result?: number;
-  back?: number; failed?: number; not_run?: number; unmatched?: number; waiting?: number;
+  back?: number; failed?: number; not_run?: number; unmatched?: number; waiting?: number; /** its files are there, nobody sent it */ written?: { rounds: number[]; runs: number };
   when?: string; how?: string; changed?: { added?: string[]; removed?: string[]; goal?: { was: string; now: string } } | null;
   /** a table only compared: its best and the study's over the scenarios both have; a row per scenario when they differ */
   not_checked?: string[];

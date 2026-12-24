@@ -309,3 +309,34 @@ def test_a_goal_set_after_round_1_on_a_column_nobody_named(tmp_path):
     assert td.roles["miss"] == "output"
     best = [r for r in SC.rank(s)["rows"] if r["feasible"]][0]
     assert best["values"]["az"] == 40
+
+
+def test_a_round_only_written_does_not_run(tmp_path):
+    """`study-next` writes a round and sends nothing: "4 still running" was said of it, and the best had no star for runs nobody started."""
+    from app.report_words import WORDS
+    from signalviewer.cli import main
+    from svcore.sweep.from_study import conclusion_of_study
+    s = study(tmp_path, [(1, a, 0, abs(a - 60) + 5.0, "done") for a in range(20, 141, 20)], winds=False)
+    assert main(["study-next", s.path]) == 0
+    s = S.load(s.path)
+    n = len(s.history[-1].proposals)
+    r = SC.rank(s)
+    on = r["computed_on"]
+    assert len(s.history) == 2 and n and on["written"] == {"rounds": [2], "runs": n} and (on["sent"], on["back"], on["waiting"], on["rounds"]) == (7, 7, 0, [1])
+    assert not [w for w in r["warnings"] if w["code"] == "so_far"]
+    h = conclusion_of_study(s)["head"]
+    assert h["state"] == "ok" and [x["code"] for x in h["notes"]] == ["h_written"]
+    for how, said in (("study-show", f"Round 2 is written, not sent (runs: {n})"), ("study-show", "1 round(s) done")):
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            main([how, s.path])
+        assert said in out.getvalue() and "still running" not in out.getvalue(), out.getvalue()
+    from svcore.launcher import round_dir
+    # sent by hand and a run came back: the others are waited for
+    os.makedirs(round_dir(s, s.history[-1]), exist_ok=True)
+    with open(os.path.join(round_dir(s, s.history[-1]), "submit.json"), "w") as f:
+        json.dump({"started": 1.0}, f)
+    assert "written" not in SC.rank(S.load(s.path))["computed_on"] and SC.rank(S.load(s.path))["computed_on"]["waiting"] == n
+    assert all("{k}" in WORDS[x]["cc_h_written"] for x in ("en", "he"))

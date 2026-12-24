@@ -133,6 +133,7 @@ export const he: typeof en = {
   cc_h_meet_where: "{k} מתוך {of} צירופים בתוך {lim} במקום שבו נמדדו",
   cc_h_nothing: "עוד לא הורץ כלום",
   cc_h_nothing_of: "לאף ריצה אין ערך של {goal}",
+  cc_h_written: "סבב {now} נכתב ולא נשלח (ריצות: {k})",
   cc_h_so_far: "עד עכשיו חזרו {k} מתוך {of} ריצות",
   cc_h_missing: "{k} מתוך {of} ריצות לא חזרו",
   cc_h_missing1: "ריצה אחת מתוך {of} לא חזרה",

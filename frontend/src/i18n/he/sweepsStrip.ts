@@ -46,6 +46,7 @@ export const he: typeof en = {
   tpNotRun1: "אחת לא רצה",
   tpUnmatched: "{n} לא תואמות למה שנשלח",
   tpUnmatched1: "אחת לא תואמת למה שנשלח",
+  tpWritten: "סבב {list} נכתב ולא נשלח (ריצות: {n}).",
   tpWaiting: "{n} עוד רצות",
   tpWaiting1: "אחת עוד רצה",
   tpReadAll: "נקראו {n} שורות.", tpRead: "נקראו {n} שורות, {e} בלי תוצאה.",

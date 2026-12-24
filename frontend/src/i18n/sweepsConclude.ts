@@ -133,6 +133,7 @@ export const en = {
   cc_h_meet_where: "{k} of {of} combinations meet {lim} where they were measured",
   cc_h_nothing: "Nothing was run yet",
   cc_h_nothing_of: "No run has a value of {goal}",
+  cc_h_written: "Round {now} is written, not sent (runs: {k})",
   cc_h_so_far: "So far {k} of {of} runs came back",
   cc_h_missing: "{k} of {of} runs did not come back",
   cc_h_missing1: "1 of {of} runs did not come back",

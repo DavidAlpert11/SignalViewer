@@ -429,6 +429,9 @@ class _Head:
         x = w.get("program_changed")
         if x is not None:
             out.append(said("h_program", was=x["was_round"], now=x["round"]) if x["round"] != x["was_round"] else said("h_program_in", now=x["round"]))
+        w_ = (self.a.get("computed_on") or {}).get("written")
+        if w_:
+            out.append(said("h_written", k=w_["runs"], now=w_["rounds"][-1]))
         if state not in ("missing", "unmatched") and "runs_missing" in w:
             m = w["runs_missing"]
             out.append(said("h_missing" if m["sent"] - m["back"] != 1 else "h_missing1", k=m["sent"] - m["back"], of=self.a["computed_on"]["sent"]))

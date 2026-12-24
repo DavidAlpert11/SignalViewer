@@ -156,6 +156,7 @@ TEXTS = {
     "h_meet_where": "{k} of {of} combinations meet {lim} where they were measured",
     "h_nothing": "Nothing was run yet",
     "h_nothing_of": "No run has a value of {goal}",
+    "h_written": "Round {now} is written, not sent (runs: {k})",
     "h_so_far": "So far {k} of {of} runs came back",
     "h_missing": "{k} of {of} runs did not come back",
     "h_missing1": "1 of {of} runs did not come back",

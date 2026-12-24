@@ -364,6 +364,8 @@ def computed_said(t: Words, on: Dict[str, Any], many: bool) -> str:
             out.append(", ".join([t("tpBack", back=t.n(on["back"]), sent=t.n(on["sent"])), *lost]) + ".")
     else:
         out.append(t("tpRead" if on.get("no_result") else "tpReadAll", n=t.n(on.get("rows") or 0), e=t.n(on.get("no_result") or 0)))
+    if on.get("written"):
+        out.append(t("tpWritten", list=listed(on["written"]["rounds"]), n=t.n(on["written"]["runs"])))
     out += out_said(t, on)
     if on.get("cut"):
         out.append(t("tpInCalc", n=t.n(on["runs"])) + " " + "; ".join(t(f"tpCut_{x['code']}", n=t.n(x["n"]), expr=ltr(x.get("expr") or ""), names=iso(", ".join(x.get("columns") or x.get("left") or {}))) for x in on["cut"]) + ".")
