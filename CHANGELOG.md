@@ -62,6 +62,8 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Fixed
 
+- **The first preview of a report with a map comes sooner** where the detailed offline map covers it (the ballistics lecture's map tiles take a bit over half the computing they took); the map is the same, pixel for pixel.
+
 **Sweeps: the runs**
 
 - Results are read from the folder your command really writes to, also when it adds to `{{results_dir}}`; the app says that the round is in it already.

@@ -111,3 +111,18 @@ def test_more_area_packs_are_picked_up(tmp_path, monkeypatch):
     row = int((fy - int(fy)) * 256)
     band = img[max(0, row - 3):row + 4].reshape(-1, 3)
     assert ((band[:, 0] > 190) & (band[:, 1] > 90) & (band[:, 1] < 160) & (band[:, 2] < 110)).sum() > 50
+
+
+def test_the_world_outline_is_not_drawn_where_the_detailed_grid_covers_the_tile(monkeypatch):
+    """The outline of a continent was filled for every tile and then overwritten by the detailed heights - almost half of
+    a report's map (the first preview of the ballistics report took a minute). Outside that grid it still makes the coast."""
+    asked, real = [], basemap._visible
+    monkeypatch.setattr(basemap, "_visible", lambda name, *a: asked.append(name) or real(name, *a))
+
+    def drawn(z, lat, lon):
+        asked.clear()
+        n = 2 ** z
+        assert basemap.render_tile("offline_topo", z, int((lon + 180) / 360 * n), int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n))
+        return "ne_land" in asked
+    assert not drawn(12, 32.7, 34.9) and not drawn(12, 32.7, 34.45)          # Israel: land and sea
+    assert drawn(7, 41.4, 2.2) and drawn(4, 32.7, 34.9)                      # Barcelona; a tile wider than the detailed grid
