@@ -292,6 +292,16 @@ def test_two_limits_on_one_column_are_said_once():
     assert "at most 25, over at most 4, at least 1" in text and "at most 30" not in text and "30" not in text.split("The limits:")[1][:60]
 
 
+def test_the_best_at_each_wind_by_two_goals_says_both():
+    """The best by fuel and overshoot together stood under "fuel" alone, higher than another table's fuel."""
+    d, q = by_wind()
+    q["objectives"] = [{"column": "fuel", "direction": "min"}, {"column": "over", "direction": "min"}]
+    p = prepare(d, q)
+    a = answer(p, q)
+    each = boss_page.page(p, a, q, conclusion(p, a, q), boss_file.words("en"), title="t").each
+    assert each is not None and each.head[2] == "fuel + over" and all(re.search(r"★ .?fuel [\d.]+, over [\d.]+", r[2]) for r in each.rows), each
+
+
 def test_the_next_step_is_the_one_results_offers():
     """Results says "Set the goal", and the page said "Choose one, with the reason"; none within the limits: there is none to choose."""
     d, q = by_wind()

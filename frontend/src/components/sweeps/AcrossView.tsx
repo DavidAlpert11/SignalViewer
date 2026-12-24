@@ -21,6 +21,7 @@ import { ramp, rampCss } from "../../sweeps/colors";
 import { say } from "../../sweeps/notify";
 import { putAcrossInReport } from "../../sweeps/reportPart";
 import { acrossOf, assumptionsOf, combosInLikelyOrder, inLikelyOrder, useSweeps, type Study } from "../../sweeps/state";
+import { colLabel } from "../../sweeps/view";
 import { partOf } from "../../sweeps/coverage";
 import { conclusionQuestion, fileOf } from "../../sweeps/conclusion";
 import { startJob } from "../../files";
@@ -221,9 +222,9 @@ export default function AcrossView({ study }: { study: Study }) {
         <option value="">{t("swAcNone")}</option>
         {/* TR21: a scenario is an assumption (what if it turns out otherwise); a parameter - options to choose from */}
         {cols.some((c) => c.role === "hold") && <optgroup label={t("swAcGroupScen")}>
-          {cols.filter((c) => c.role === "hold").map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>}
+          {cols.filter((c) => c.role === "hold").map((c) => <option key={c.name} value={c.name}>{colLabel(t, study, c.name)}</option>)}</optgroup>}
         {cols.some((c) => c.role === "param") && <optgroup label={t("swAcGroupOpt")}>
-          {cols.filter((c) => c.role === "param").map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</optgroup>}
+          {cols.filter((c) => c.role === "param").map((c) => <option key={c.name} value={c.name}>{colLabel(t, study, c.name)}</option>)}</optgroup>}
       </select>
           </label>
   );

@@ -520,11 +520,12 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     shown = None if part else picture(a, q, c, t, _judge(t, c), label)
     caption = "" if shown is None or shown.kind != "xy" else t("bpCaption", c=shown.input) if shown.input and len(q.get("objectives") or []) < 2 else t("bpCaptionPlain" if conds else "rvEach")
     each = None
+    objs_ = q.get("objectives") or []                     # (several goals: the best of them together, each with its value - as the card beside the picture)
     if part:
         say = lambda v: ", ".join(f"{n} = {own(x)}" for n, x in v.items() if n != src and known(x)) + (f" ({stem(v[src])})" if src in v else "")            # noqa: E731
-        each = Grid([" + ".join(part["holds"]), *([t("tpDtHold")] if conds else []), *([part["goal"], ""] if part["goal"] else [])],
+        each = Grid([" + ".join(part["holds"]), *([t("tpDtHold")] if conds else []), *([" + ".join(o["column"] for o in objs_) if len(objs_) > 1 else part["goal"], ""] if part["goal"] else [])],
                     [[", ".join(f"{n} {own(v)}" for n, v in x["at"].items()), *([f"{x['holding']} / {x['sets']}"] if conds else []),
-                      *([f"★ {number(x['best']['goal'])}" if x["best"] else "–", say(x["best"]["params"]) if x["best"] else ""] if part["goal"] else [])] for x in part["each"]])
+                      *(["★ " + (ltr(", ".join(f"{o['column']} {number(o['value'])}" for o in x["best"]["goals"])) if x["best"].get("goals") else number(x["best"]["goal"])) if x["best"] else "–", say(x["best"]["params"]) if x["best"] else ""] if part["goal"] else [])] for x in part["each"]])
     return Page(lang, " · ".join(iso(x) for x in (title, _date(lang, when), name.strip() or t("bpBy")) if x),
                 t("bpChose", set=set_said({n: v for n, v in d["set"].items() if n != src}) + of((now or {}).get("set"))) if d else t("tpBossMine" if own_ else "bpNotYet"), d is not None, own_, lead, said_, number_, lim,
                 why, [(x, y[:LINES], w) for x, y, w in cards if y], each, _tables(t, c) if part else _who(t, c, label),
