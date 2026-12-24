@@ -524,6 +524,7 @@ def show(path: str) -> Dict[str, Any]:
     from svcore import study as studies
     from svcore.objective import label as goal_label
     from svcore.objective import terms as goal_terms
+    from svcore.sweep.headline import before
     from svcore.sweep.options import path_label
     loop.settle(path)                          # U1: a round whose runner is gone is stopped, the moment it is asked about
     s = studies.load(path)
@@ -558,7 +559,7 @@ def show(path: str) -> Dict[str, Any]:
                     "states": {st: sum(1 for p in r.proposals if p.state == st) for st in {p.state for p in r.proposals}}}
                    for r in s.history],
         "points": loop.counted_points(s),
-        "best": _best(s), "conclusion": _concluded(s),
+        "best": _best(s), "conclusion": _concluded(s), "head": None if s.history else before(s),
         "interrupted": loop.interrupted(s),
     }
     if s.history:
@@ -631,7 +632,7 @@ def cmd_show(a: argparse.Namespace) -> int:
             from svcore.montecarlo import verdict_text
             print(f"    {verdict_text(b['compare'], m['statistic'])}")
     from svcore.sweep.conclusion import lines_of
-    for line in lines_of(d["conclusion"]) if d["conclusion"] else []:
+    for line in lines_of(d["conclusion"]) if d["conclusion"] else [d["head"]["title"]["text"]] if d["head"] else []:
         print("  " + line)
     for x in (d.get("options") or {}).get("branches", []):
         bb = x["best"] or {}
