@@ -13,9 +13,9 @@ const RUN_TYPES = [{ label: "CSV (*.csv)", ext: ".csv" }, { label: "Excel (*.xls
 const base = (s: Study): string => s.name.replace(/\.[^.]+$/, "");
 const wrote = (path: string, n: number): void => useSweeps.getState().journal("export", { path, n });
 
-/** The sets in this order, a row each, the columns shown (CSV). */
+/** The sets in this order, a row each, the columns shown (CSV or Excel, by the ending). */
 export async function exportSetTable(t: TFn, study: Study, order: number[]): Promise<void> {
-  const p = await pickPath({ mode: "save", title: t("swExportSets"), exts: [".csv"], defaultName: `${base(study)}_sets.csv` });
+  const p = await pickPath({ mode: "save", title: t("swExportSets"), exts: [".csv", ".xlsx"], types: RUN_TYPES.slice(0, 2), defaultName: `${base(study)}_sets.csv` });
   if (!p) return;
   const names = [...TABLE_FIXED, ...tableColumns(study)];
   try {

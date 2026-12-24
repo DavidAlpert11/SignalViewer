@@ -48,12 +48,14 @@ export default function Checked({ study, c, strip, place }: { study: Study; c: C
   const alone = s?.kind === "tables" && study.tables.filter((x) => !x.merged).length > 1 && !togetherOf(study);
   const quiet = !alone && (!s || (s.all_counted && !s.warnings.some((w) => !(place === "results" && w.code === "runs_missing")) && s.chips.length + (s.one ? 1 : 0) < (s.kind === "tables" ? 2 : Infinity) && !cuts.length && !s.computed_on.fixed && !(place === "data" && s.computed_on.sent && (s.computed_on.back ?? 0) < s.computed_on.sent)));
   const open = chosen ?? (quiet ? "closed" : "strip"), all = open === "all";
+  // the pills of two rounds or tables never leave the page (people test 3: "the rounds are gone")
+  const pills = (s?.chips.length ?? 0) > 1;
   const line = a ? `${t("rvLooked")} ${lookedFor(t, study)} · ${tried(t, lang, study, c, s)}` : t("rvRead", { n: fmtInt(study.rows, lang) });
   return (
     <div className={`ck${all ? " open" : ""}`} data-open={open}>
       <button className="ck-line" data-testid="sw-checked" aria-expanded={all} title={t("rvCheckedTip")} onClick={() => setScreen(study.tableId, { checked: all ? "closed" : "all" })}>{line} {all ? "▴" : "▾"}</button>
       {all && a && <Values study={study} c={c} />}
-      {(all || open === "strip") && <div className="ck-strip" onClickCapture={() => { if (!chosen) setScreen(study.tableId, { checked: "strip" }); }}><Strip study={study} place={place} got={strip} /></div>}
+      {(all || open === "strip" || pills) && <div className="ck-strip" onClickCapture={() => { if (!chosen) setScreen(study.tableId, { checked: "strip" }); }}><Strip study={study} place={place} got={strip} /></div>}
       {all && a && (
         <div className="sw-answer" aria-live="polite">
           {study.question.conditions.length ? <span className="sw-answer-n">{heldOf(study).toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}</span></span>

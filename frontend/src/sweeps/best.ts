@@ -8,6 +8,9 @@ import { aroundBest } from "./around";
 
 /** the set ranked first (-1: none is ranked - none holds, or no goal) */
 export function bestIndex(study: Study): number {
+  // ★ is the server's; the first of the ranking is not it when nothing ran in every scenario
+  const star = study.answer?.counts.star;
+  if (star !== undefined) return star ?? -1;
   const rank = setColumns(study).get("#rank")?.values;
   let best = -1;
   if (rank) for (let i = 0; i < rank.length; i++) if (Number.isFinite(rank[i]) && (best < 0 || rank[i] < rank[best])) best = i;

@@ -15,6 +15,7 @@ import { setScreen, useScreen } from "../../sweeps/screen";
 import ColumnPicker from "./ColumnPicker";
 import { ShowSets } from "./DataParts";
 import Ticked from "./Ticked";
+import AtPick, { atColumn } from "./AtPick";
 import { tableOf, togetherOf } from "../../sweeps/readyTables";
 import type { Conclusion } from "../../sweeps/conclusion";
 import { heldOf, noStar, partOf } from "../../sweeps/coverage";
@@ -33,7 +34,8 @@ export default function SetsTable({ study, c, ranking = false, title, end }: { s
   const v = study.view;
   const every = useScreen(study.tableId).every || !!v.tableColumns?.length;
   const show = useMemo(() => (every ? tableColumns(study) : leanTableColumns(study)), [study, every]);
-  const order = useMemo(() => tableRows(study, ranking), [study, ranking]);
+  const { at = null } = useScreen(study.tableId), ac = atColumn(study);
+  const order = useMemo(() => { const all = tableRows(study, ranking); return ac && at !== null ? all.filter((i) => labelOf(ac, ac.values[i]) === at) : all; }, [study, ranking, ac, at]);
   const [pageWanted, setPage] = useState(0);
   const pages = Math.max(1, Math.ceil(order.length / PAGE));
   const page = Math.min(pageWanted, pages - 1);              // fewer rows now (a filter): the last page
@@ -62,7 +64,7 @@ export default function SetsTable({ study, c, ranking = false, title, end }: { s
   const failing = (i: number) => new Set(failedConditions(a, i).map((x) => x.condition));
 
   const src = togetherOf(study)?.source;
-  const ticked = rerunCount(study), part = !!partOf(study);
+  const ticked = rerunCount(study), part = !!partOf(study), apart = part;      // (each measured in one scenario: "1 of 3" on every row says nothing)
   const best = part || noStar(study) || c?.state === "luck" ? -1 : bestIndex(study), mine = c?.chosen?.now?.set ?? -1;
   // the names as they are per set, also while Data draws a line per run
   const bySet = v.mode === "sets" ? study : { ...study, view: { ...v, mode: "sets" as const } };
@@ -70,6 +72,7 @@ export default function SetsTable({ study, c, ranking = false, title, end }: { s
     <div className="sw-sets">
       <div className="sw-sets-bar">
         {ticked > 0 ? <Ticked study={study} n={ticked} /> : title}
+        <AtPick study={study} />
         {every ? <>
           {ranking && <ShowSets study={study} />}
           {/* SX5: how the other outputs show per set - next to the table it changes (the goal: Judge each set by) */}
@@ -104,7 +107,7 @@ export default function SetsTable({ study, c, ranking = false, title, end }: { s
             {rows.map((i) => (
               <tr key={i} className={`${v.pinned === i ? "pinned" : ""}${activeM?.[i] ? " in-group" : ""}${holds[i] === 1 && !unjudged ? " holds" : ""} status-${unjudged ? "none" : status[i]}`} data-status={status[i]} data-best={i === best ? 1 : undefined} data-chosen={i === mine ? 1 : undefined} onClick={() => setView({ pinned: i })}>
                 <td className="st st-0" onClick={(e) => e.stopPropagation()}>
-                  <input type="checkbox" aria-label={t("swRerunThis")} checked={inRerunNow(study, i)}
+                  <input type="checkbox" aria-label={t(study.studyTable ? "swRerunThis" : "rvTickIt")} checked={inRerunNow(study, i)}
                     onChange={() => useSweeps.getState().toggleRerun(i)} />
                 </td>
                 <td className="st st-1 num" title={i === mine ? t("rvChosenMark") : undefined}>{labelOf(cols.get("#rank")!, cols.get("#rank")!.values[i])}</td>
@@ -118,7 +121,7 @@ export default function SetsTable({ study, c, ranking = false, title, end }: { s
                   const neg = (col.part === "margin" && val < 0) || (col.condition != null && status[i] === "fails" && failing(i).has(col.condition));
                   const text = c === "#covered" ? `\u2066${val} / ${a.counts.combos}\u2069` : c === "#pareto" ? (val === 1 ? (cols.get("#knee")?.values[i] === 1 ? "◆ ★" : "◆") : "") : c === src ? tableOf(study, i) : labelOf(col, val);
                   // SC: a set that missed scenarios - its goal is over the ones it ran, said ("3 of 6 scenarios")
-                  const part = col.group === "goal" && cov && cov.values[i] < a.counts.combos && Number.isFinite(val)
+                  const part = !apart && col.group === "goal" && cov && cov.values[i] < a.counts.combos && Number.isFinite(val)
                     ? t("scOfCombos", { k: cov.values[i], n: a.counts.combos }) : "";
                   return <td key={c} className={`${col.kind === "num" ? "num" : ""}${neg ? " bad" : ""}${part ? " sw-partial" : ""}`} title={part || undefined}>
                     {text}{part && <span className="hint sw-partial-of"> ({cov!.values[i]}/{a.counts.combos})</span>}</td>;

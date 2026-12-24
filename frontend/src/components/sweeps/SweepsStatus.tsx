@@ -17,11 +17,13 @@ export default function SweepsStatus() {
   // a study made of tables that are there has their runs, and no round of its own
   const there = res && !rounds ? res.tables.reduce((a, x) => a + x.rows, 0) : 0;
   const table = s && part !== "together" ? s : null;
+  // (a table or a round is not counted, runs left out: of how many the numbers on screen are)
+  const used = table?.answer && !table.evaluating ? table.answer.counts.rows : table?.rows ?? 0;
   if (!st && !s) return <footer className="status" role="status"><span>{t("swStatusNone")}</span></footer>;
   return (
     <footer className="status" role="status">
       {table && <span>{table.savedAs && table.savedAs !== table.name.replace(/\.[^.]+$/, "") ? `${table.savedAs} · ` : ""}<bdi dir="ltr">{table.name}</bdi></span>}
-      {table && <span>{t(table.recordings ? "swStRawRec" : "swStRaw", { rows: fmtInt(table.rows, lang), cols: fmtInt(table.columns.length, lang) })}</span>}
+      {table && <span>{t(table.recordings ? "swStRawRec" : used < table.rows ? "swStRawOf" : "swStRaw", { k: fmtInt(used, lang), rows: fmtInt(table.rows, lang), cols: fmtInt(table.columns.length, lang) })}</span>}
       {rounds > 0 && <span>{t(rounds === 1 ? "flRounds" : "frRounds", { k: fmtInt(rounds, lang) })}</span>}
       {st && !table && !rounds && <span>{there ? t("flRunsReady", { n: fmtInt(there, lang), t: res!.tables.length }) : t("flNoRunsShort")}</span>}
       {(st?.tables.length ?? 0) > 1 && <span>{t("swStatusTables", { n: st!.tables.length })}</span>}

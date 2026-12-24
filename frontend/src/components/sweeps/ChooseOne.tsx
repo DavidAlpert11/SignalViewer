@@ -2,7 +2,7 @@
    The field starts empty: the app never writes the reason. Kept with the study; one Undo. */
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
-import { choose, setSaid, type Conclusion, type SetValues } from "../../sweeps/conclusion";
+import { choose, said, setSaid, standsSaid, val, type Conclusion, type ConclusionPlace, type SetValues } from "../../sweeps/conclusion";
 import { partOf } from "../../sweeps/coverage";
 import { setsExact } from "../../sweeps/exactSets";
 import { notifyError } from "../../sweeps/notify";
@@ -11,7 +11,7 @@ import { useSweeps, type Study } from "../../sweeps/state";
 import { useEscape } from "../Overlays";
 
 const TICKS = 5;                             // more ticked than this: a list to run, not a choice
-interface Way { key: string; mark: string; values: SetValues; note?: string }
+interface Way { key: string; mark: string; values: SetValues; note?: string; /** pointed at: ticked, open, asked for */ mine?: boolean }
 
 export default function ChooseOne({ study, c, line, primary, bare }: { study: Study; c: Conclusion | null; /** the one the open line shows (gain 1) */ line?: SetValues | null; primary: boolean;
   /** opened by another button (*Edit*): no button of its own */ bare?: boolean }) {
@@ -55,20 +55,24 @@ function Box({ study, c, line, close }: { study: Study; c: Conclusion | null; li
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- by their numbers in this answer
   }, [ticks, study.answer?.sets]);
-  const by = partOf(study);
+  const by = partOf(study), goal = study.question.goal?.column ?? "";
+  const placeSaid = (p: ConclusionPlace) => [p.goal !== null ? `${goal === "#score" ? t("cc_score") : goal} ${val(p.goal)}` : "", p.stands ? standsSaid(t, p) : "", said(t, p.measured?.said)].filter(Boolean).join(" · ");
   // what was asked for by its own button, ticked, open or shown by the open line comes first: it is what one looks at
   const all: Way[] = [
-    ...(want ? [{ key: "want", mark: "", values: want }] : []),
-    ...ticked.map((values, i) => ({ key: `t${i}`, mark: "", values, note: t("rvChooseTicked") })),
-    ...(row ? [{ key: "row", mark: "", values: row, note: t("rvChooseOpen") }] : []),
-    ...(line ? [{ key: "line", mark: "", values: line, note: t("rvChooseLine") }] : []),
-    ...(c?.places ?? []).map((p) => ({ key: `p${p.n}`, mark: p.n === 1 ? "★" : String(p.n), values: p.values as SetValues })),
+    ...(want ? [{ key: "want", mark: "", values: want, mine: true }] : []),
+    ...ticked.map((values, i) => ({ key: `t${i}`, mark: "", values, note: t("rvChooseTicked"), mine: true })),
+    ...(row ? [{ key: "row", mark: "", values: row, note: t("rvChooseOpen"), mine: true }] : []),
+    ...(line ? [{ key: "line", mark: "", values: line, note: t("rvChooseLine"), mine: true }] : []),
+    ...(c?.places ?? []).map((p) => ({ key: `p${p.n}`, mark: p.n === 1 ? "★" : String(p.n), values: p.values as SetValues, note: placeSaid(p) })),
+    // (each value that is preferred for other reasons: the answer the page shows for it, by its name)
+    ...(c?.preferred ?? []).filter((p) => p.values && p.goal !== null).map((p) => ({ key: `f:${p.column}`, mark: "", values: p.values as SetValues, note: p.place ? placeSaid(p.place) : `${goal} ${val(p.goal)}` })),
     ...(by ? by.each.flatMap((x, i) => (x.best ? [{ key: `s${i}`, mark: "★", values: x.best.params as SetValues, note: Object.entries(x.at).map(([k, v]) => `${k} ${v}`).join(", ") }] : [])) : []),
   ];
   // each once, with the mark it has among the good places
   const id = (v: SetValues) => JSON.stringify(Object.entries(v).sort()), marks = new Map((c?.places ?? []).map((p) => [id(p.values as SetValues), p.n === 1 ? "★" : String(p.n)]));
   const seen = new Set<string>(), ways = all.filter((w) => { const k = id(w.values); if (seen.has(k)) return false; seen.add(k); return true; }).map((w) => ({ ...w, mark: w.mark || marks.get(id(w.values)) || "" }));
-  const at = ways.find((w) => w.key === key) ?? ways[0];
+  // ★ alone is taken for granted only while it is solid, or nothing else is
+  const at = ways.find((w) => w.key === key) ?? (ways[0]?.mine || !c?.lead ? ways[0] : undefined);
   // (what was ticked or is open is on its way: Enter must not take another one meanwhile)
   const waits = (ticks.length > 0 && ticks.length <= TICKS && !ticked.length) || (pinned !== null && !row);
   const ok = async () => {

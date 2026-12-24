@@ -110,6 +110,7 @@ export function triedSaid(t: TFn, c: Conclusion, n: (v: number) => string): stri
 export function starUnder(t: TFn, c: Conclusion): string {
   const own = c.places.findIndex((p) => p.n === 1);
   if (own < 0) return "";
+  if (c.places[own].assume) return c.places[own].assume!.map((x) => said(t, x)).join(" ");
   for (const a of c.assumptions) {
     const at = a.values.filter((v) => v.places[own]?.run && v.places[own].holds === false), v = at.find((x) => x.value === a.hurts) ?? at[0];
     if (v) return t("rvOver", { c: a.column, v: val(v.value) });
@@ -140,8 +141,8 @@ export function standsSaid(t: TFn, p: ConclusionPlace): string {
 export function besideRun(c: Conclusion): SetValues[] {
   const best = c.places[0];
   if (!best || !c.picture) return [];
-  return Object.entries(c.picture.lines).flatMap(([input, lines]) => {
-    const pts = lines.find((x) => x.n === best.n)?.points.filter((x) => x.run) ?? [], i = pts.findIndex((x) => x.x === best.values[input]);
+  return Object.entries(c.picture.inputs ?? {}).flatMap(([input, { lines }]) => {
+    const pts = lines.find((x) => x.star)?.points.filter((x) => x.run) ?? [], i = pts.findIndex((x) => x.x === best.values[input]);
     return i < 0 ? [] : [pts[i - 1], pts[i + 1]].filter(Boolean).map((x) => ({ ...best.values, [input]: x.x }));
   });
 }

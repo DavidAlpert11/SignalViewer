@@ -673,7 +673,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       sweepApi.evaluate(s.tableId, wireQuestion(s), s.view.mode === "runs", draw, "answer").then((w) => {
         if (evalSeq.get(s.tableId) !== my) return;
         const answer: Answer = { asked: s.question, counts: w.counts, conditions: w.conditions, seconds: w.seconds, newHolds: w.newHolds, dist: w.dist, monteCarlo: w.monteCarlo, missed: w.missed, leftOut: w.leftOut, warnings: w.warnings,
-          sets: whereMeasured(w.sets.map((c) => decodeCol(c)), !s.studyTable && !!w.missed && w.missed.whole === 0),
+          sets: whereMeasured(w.sets.map((c) => decodeCol(c)), !!w.counts.where),
           runs: w.runs && { ...w.runs, columns: w.runs.columns.map((c) => decodeCol(c, "run")), selKey: draw?.key } };
         // the iteration (the tables merged so far) with this answer: how many hold, the best goal
         const rank = answer.sets.find((c) => c.name === "#rank")?.values, goalCol = answer.sets.find((c) => c.name === "#goal")?.values;

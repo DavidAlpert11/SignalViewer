@@ -3,7 +3,7 @@ import type { Col } from "./model";
 
 export interface WireCol {
   name: string; type: "num" | "cat"; data: string; labels?: string[];
-  group?: Col["group"]; agg?: string; judge?: Col["judge"]; label?: string; part?: Col["part"]; condition?: number; constant?: boolean; flat?: boolean;
+  group?: Col["group"]; agg?: string; judge?: Col["judge"]; label?: string; part?: Col["part"]; condition?: number; column?: string; constant?: boolean; flat?: boolean;
   domain?: Col["domain"];
 }
 
@@ -16,14 +16,13 @@ function f32(b64: string): Float32Array {
 
 export function decodeCol(w: WireCol, group: Col["group"] = "run"): Col {
   return { name: w.name, kind: w.type, values: f32(w.data), labels: w.labels, group: w.group ?? group,
-    agg: w.agg, judge: w.judge, label: w.label, part: w.part, condition: w.condition, constant: w.constant, flat: w.flat,
+    agg: w.agg, judge: w.judge, label: w.label, part: w.part, condition: w.condition, ...(w.column ? { column: w.column } : {}), constant: w.constant, flat: w.flat,
     ...(w.domain ? { domain: w.domain } : {}) };
 }
 
-/** W3: in ready tables where no combination ran in every scenario, "holds" on every screen is: where it was measured
- *  (the server's `#held`) - the lines, the points, the table and the counts are then one. */
-export function whereMeasured(sets: Col[], part: boolean): Col[] {
-  const held = part ? sets.find((c) => c.name === "#held") : undefined;
-  return sets.flatMap((c) => (c.name === "#held" ? [] : held && c.name === "#holds" ? [{ ...c, values: held.values }]
-    : held && c.name === "#complete" ? [{ ...c, values: new Float32Array(c.values.length).fill(1) }] : [c]));
+/** W3, C4: in ready tables "holds" is where it was measured, and so is "complete": the server ranks and judges such a combination,
+ *  so no screen calls it one with a run missing. */
+export function whereMeasured(sets: Col[], where: boolean): Col[] {
+  const ran = where ? sets.find((c) => c.name === "#judged") ?? sets.find((c) => c.name === "#covered") : undefined;
+  return !ran ? sets : sets.map((c) => (c.name === "#complete" ? { ...c, values: Float32Array.from(ran.values, (v) => (v > 0 ? 1 : 0)) } : c));
 }

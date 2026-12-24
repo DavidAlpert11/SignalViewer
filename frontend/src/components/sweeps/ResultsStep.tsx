@@ -5,11 +5,11 @@ import { useMemo, useState } from "react";
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { bestIndex, runNear, showInData } from "../../sweeps/best";
-import { besideRun, canRun, choose, chosenApart, judgeSaid, said, setSaid, starUnder, useConclusion, val, type Conclusion, type SetValues, type WhatIf } from "../../sweeps/conclusion";
+import { besideRun, canRun, choose, chosenApart, judgeSaid, said, setSaid, standsSaid, starUnder, useConclusion, val, type Conclusion, type ConclusionPlace, type SetValues, type WhatIf } from "../../sweeps/conclusion";
 import { heldOf, leftOutText, missedText, partOf } from "../../sweeps/coverage";
 import { goFlow } from "../../sweeps/goFlow";
 import { askClean } from "../../sweeps/askClean";
-import { normCenter, type LookCloser } from "../../sweeps/model";
+import { normCenter, type LimitLeft, type LookCloser } from "../../sweeps/model";
 import { notify, notifyError } from "../../sweeps/notify";
 import type { MoreGroup } from "../../sweeps/more";
 import { pictureOf, viewOf } from "../../sweeps/pictureOf";
@@ -111,7 +111,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
         : <button className={`${cls(true)} tp-boss`} data-act="boss" title={t("tpBossTip")} onClick={() => setBoss(true)}>{t("tpBoss")}</button>}{closer}</>
       : state === "luck" && runs ? <><button className={cls(true)} data-act="again" onClick={again}>{t("rvAgainBeside")}</button>{pick(false)}</>
       : state === "ok" || state === "luck" || state === "by_scenario" ? <>{pick(true)}{closer}</> : null}
-    <ExportBest study={study} onBoss={() => setBoss(true)} />
+    <ExportBest study={study} c={c} onBoss={() => setBoss(true)} />
   </>;
 
   const fails = q.conditions.length ? a.counts.sets - heldOf(study) : 0;
@@ -178,6 +178,8 @@ interface Head { state: State; mark: Mark; tone?: "warn"; title: React.ReactNode
 function headOf(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip: ReturnType<typeof useStrip>["s"], error: string): Head {
   const a = s.answer!, q = s.question, n = (v: number) => fmtInt(v, lang);
   const set = (v: Record<string, unknown>, at?: number) => <><bdi>{setSaid(v)}</bdi>{at !== undefined && tableOf(s, at) && <span className="fr-from"> <bdi>{tableOf(s, at)}</bdi></span>}</>;
+  // chosen where nothing ran in every scenario: the chosen one, and where it was measured (R1)
+  if (partOf(s) && c?.chosen?.now) return chosenHead(t, c, s, set, c.chosen.now);
   if (partOf(s)) {
     const m = partOf(s)!, h = m.holds.join(" + ");
     return { state: "by_scenario", mark: null, title: t(m.each.reduce((k, x) => k + x.sets, 0) === m.sets ? "rvByScenario" : "rvByScenarioSome", { h }), lead: t("rvByScenarioLead", { h }), notes: [<span key="t" className="sw-missed-line">{missedText(t, s, true)}</span>, ...(c?.facts ?? []).filter((x) => x.code.startsWith("unequal")).map((x) => said(t, x))] };
@@ -205,15 +207,26 @@ function headOf(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip
   if (c.state === "luck") return { state: "luck", mark: "luck", title: set(c.best.values, c.best.set), lead: judged, notes };
   // T3.11: the heading is the chosen one, once it is
   const d = c.chosen;
-  if (d?.now && d.now.set !== c.best.set) {
-    // W1 - 2: the headline is the chosen one's with its own facts; the star has a line of its own under it
-    const breaks = d.changes?.state === "breaks" ? d.changes.said.map((x) => said(t, x)) : [];
-    return { state: c.state, mark: "check", title: set(d.set, d.now.set), lead: d.now.judged ? said(t, d.now.judged) : undefined,
-      notes: [[said(t, d.now.said), ...breaks].filter(Boolean).join(" ")] };
+  if (d?.now && d.now.set !== c.best.set) return chosenHead(t, c, s, set, d.now);
+  if (c.lead && !d) {
+    // O9: the lowest is not solid and another place is - both in the headline, with what the solid one costs
+    const { best: b, solid, cost } = c.lead, g = `\u2068${q.goal.column === "#score" ? t("cc_score") : q.goal.column}\u2069`, max = q.goal.direction === "max";
+    const row = (m: string, p: ConclusionPlace, more: string) => <span key={m} className="rv-both" data-place={p.n}><span className={`fr-star${m === "★" ? " ok" : ""}`}>{m}</span><b><bdi>{setSaid(p.values)}</bdi></b> {[`${g} ${val(p.goal)}`, standsSaid(t, p), more].filter(Boolean).join(" · ")}</span>;
+    return { state: c.state, mark: null, title: t(max ? "rvLeadMax" : "rvLead", { v: val(b.goal), solid: val(solid.goal), cost: val(cost) }),
+      notes: [row("★", b, ""), row(String(solid.n), solid, t("rvLeadCosts", { cost: val(cost) })), judged, starUnder(t, c), ...near(t, b), ...notes] };
   }
   return { state: c.state, mark: "ok", title: set(c.best.values, c.best.set), lead: judged,
-    notes: [[said(t, place.said), starUnder(t, c)].filter(Boolean).join(" "), ...notes] };
+    notes: [[said(t, place.said), starUnder(t, c)].filter(Boolean).join(" "), ...near(t, place), ...notes] };
 }
+
+/** W1 - 2: the headline is the chosen one's with its own facts; the star has a line of its own under it. */
+function chosenHead(t: TFn, c: Conclusion, s: Study, set: (v: Record<string, unknown>, at?: number) => React.ReactNode, now: NonNullable<NonNullable<Conclusion["chosen"]>["now"]>): Head {
+  const breaks = c.chosen!.changes?.state === "breaks" ? c.chosen!.changes.said.map((x) => said(t, x)) : [];
+  return { state: partOf(s) ? "by_scenario" : c.state, mark: "check", title: set(c.chosen!.set, now.set), lead: now.judged ? said(t, now.judged) : undefined,
+    notes: [<span key="at" className="rv-at">{said(t, now.measured?.said)}</span>, [said(t, now.said), ...breaks].filter(Boolean).join(" "), ...near(t, now)].filter((x) => typeof x === "string" ? x : !!now.measured?.said) };
+}
+/** A limit that is almost touched: said of the one the headline is about. */
+const near = (t: TFn, p: { limits?: LimitLeft[] }): string[] => (p.limits ?? []).filter((x) => x.near && x.said).map((x) => said(t, x.said));
 
 /** The decision under the answer, and what it is worth now. */
 function Decision({ t, study, c }: { t: TFn; study: Study; c: Conclusion }) {

@@ -172,3 +172,9 @@
 .smt .linklike { text-decoration: none; color: inherit; }
 .smt .linklike:hover { text-decoration: underline; }
 .sw-study > .resizer { z-index: 15; }
+.op-key i.in { background: var(--ok); } .op-key i.out { background: var(--muted); }
+.sw-at { color: var(--muted); }
+.rv-both { display: block; color: var(--ink); font-size: var(--fs-xl); }
+.rv-both b { font-weight: 600; color: var(--ink-strong); margin-inline-end: 6px; }
+.rv-both .fr-star { display: inline-block; min-width: 18px; margin-inline-end: 6px; color: var(--muted); }
+.rv-both .fr-star.ok { color: var(--ok); }

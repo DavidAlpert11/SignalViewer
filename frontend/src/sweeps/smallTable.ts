@@ -12,7 +12,7 @@ const cell = (x: { run: boolean; goal: number | null; holds: boolean | null } | 
 
 /** The chosen, the best and the second by what is assumed; `a`: the assumption whose card is open. */
 export function whoTable(t: TFn, c: Conclusion, goal: string, a?: ConclusionAssumption): Small | null {
-  const x = c.table, title = t("rvTitleAssume", { goal, c: a?.column ?? x?.column ?? "" });
+  const x = c.tables?.find((y) => y.column === a?.column) ?? c.table, title = t("rvTitleAssume", { goal, c: a?.column ?? x?.column ?? "" });
   const head = (values: (string | number)[], now: string | number | null) => values.map((v) => ({ text: val(v), ...(v === now ? { note: t("rvAssumedAt") } : {}) }));
   if (x && (!a || a.column === x.column)) {
     const best = c.best?.set, mine = c.chosen?.now?.set;
@@ -37,4 +37,9 @@ export function tablesTable(t: TFn, c: Conclusion): Small | null {
   return { title: t("rvByTable", { h: `\u2068${h}\u2069` }), corner: h, head: x.values.map((v) => ({ text: Object.values(v).map(val).join(", ") })),
     rows: x.rows.map((r) => ({ mark: "", name: stem(r.table), cells: r.cells.map((q): SmallCell => (!q.n ? { text: "–", ok: null } : {
       text: q.holding === null ? t("rvByTableAll", { n: q.n }) : t("rvByTableOf", { k: q.holding, n: q.n, p: Math.round(q.pct ?? 0) }), ok: null, ...(q.best ? { note: t("rvByTableBest", { v: val(q.best.goal) }), set: q.best.set } : {}) })) })) };
+}
+
+/** One combination's own row: what it gives at each value of an assumption (the open combination, T7). */
+export function rowTable(t: TFn, x: { column: string; assumed: string | number | null; values: (string | number)[]; cells: { run: boolean; goal: number | null; holds: boolean | null }[] }, goal: string): Small {
+  return { title: "", corner: x.column, head: x.values.map((v) => ({ text: val(v), ...(v === x.assumed ? { note: t("rvAssumedAt") } : {}) })), rows: [{ mark: "", name: goal === "#score" ? t("cc_score") : goal, cells: x.cells.map(cell) }] };
 }

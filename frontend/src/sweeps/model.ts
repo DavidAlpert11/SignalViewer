@@ -366,7 +366,9 @@ export interface Col {
   kind: "num" | "cat";
   values: Float32Array;
   labels?: string[];
-  group: "param" | "hold" | "output" | "derived" | "condition" | "goal" | "result" | "run";
+  /** "#at:wind": the scenario column whose value it says */
+  column?: string;
+  group: "param" | "hold" | "scenario" | "output" | "derived" | "condition" | "goal" | "result" | "run";
   agg?: string;
   /** SX5: the goal's column - how each set was judged over its runs */
   judge?: Judge;
@@ -397,7 +399,7 @@ export interface DensityCells { a: number[]; b: number[]; s: number[]; n: number
 export interface Answer {
   /** the question it answers */
   asked?: Question;
-  counts: { sets: number; holding: number; held?: number; complete: number; combos: number; rows: number; missing?: number; failed?: number };
+  counts: { sets: number; holding: number; held?: number; /** the set index of ★; null: none was measured in every scenario */ star?: number | null; /** "holds" is where it was measured (C4) */ where?: boolean; complete: number; combos: number; rows: number; missing?: number; failed?: number };
   conditions: { label: string; column: string; met: number; needed?: number;
     /** R48-A3 (limits together): sets that would hold were this the only limit dropped; the value it would have to
      *  move to for the first of them to hold (null: none would, or not a plain comparison) */
@@ -429,7 +431,7 @@ export type Stands = "solid" | "edge" | "single" | "unknown" | "nearest";
 type Values = Record<string, string | number>;
 /** run false: not run there - the line is broken; holds null: there is no limit */
 export interface LinePoint { x: number; run: boolean; goal: number | null; holds: boolean | null }
-export interface ConclusionPlace { n: number; star: boolean; set: number; values: Values; goal: number | null; goals: Record<string, number | null>; holds: boolean | null; rank: number | null; table: string | null; chosen?: boolean;
+export interface ConclusionPlace { n: number; star: boolean; set: number; values: Values; goal: number | null; goals: Record<string, number | null>; holds: boolean | null; rank: number | null; table: string | null; chosen?: boolean; measured?: MeasuredAt | null; limits?: LimitLeft[]; /** its own sentence for each assumption (W7) */ assume?: Concluded[];
   /** null: the best itself; "unknown": not known whether they join */
   separate: "yes" | "unknown" | null; area: number | null; stands: Stands | null; beside: Beside; said: Concluded | null;
   /** the combinations one step away that were not run, and how many runs would tell */
@@ -440,6 +442,14 @@ export interface ConclusionAssumption { column: string; assumed: string | number
   damage: [number, number]; other: { n: number | "chosen"; goal: number; stands: Stands | null } | null; said: Concluded; other_said: Concluded | null; lines: { n: number; points: LinePoint[] }[];
   /** the chosen one's line there, and what each shown one gives there (the places in order, then the chosen one) */
   chosen_line: LinePoint[] | null; each: Concluded[] }
+/** where a combination was measured; said (only when not everywhere): "Measured at wind 5 only." */
+export interface MeasuredAt { all: boolean; k: number; n: number; at: Record<string, string | number>[]; said: Concluded | null }
+/** a limit with this combination's own value and how far it is; near: 5 % of the limit or less is left */
+export interface LimitLeft { label: string; column: string; op: string; limit: number; value: number | null; left: number | null; pct: number | null; near: boolean; said: Concluded | null }
+/** ★ is not solid and another place is (people test 3, O9): both, and what the solid one costs */
+export interface Lead { best: ConclusionPlace; solid: ConclusionPlace; cost: number; pct: number | null; said: Concluded }
+/** one input's picture whole: its title, its lines and whose each is */
+export interface InputPicture { title: Concluded[]; lines: { n: number | "*" | "chosen"; star: boolean; chosen: boolean; x: number; goal: number | null; points: LinePoint[] }[] }
 export interface LookCloser { how: "around"; runs: number; error: string | null }
 /** W2: what would change the decision, by the chosen one's own runs; "none": all that is beside it and every other value of the assumptions was run, and holds */
 export interface Changes { state: "breaks" | "unknown" | "none" | "fails" | null; said: Concluded[] }
@@ -450,7 +460,7 @@ interface Measured { n: number; holding: number | null; pct: number | null; best
 /** ready tables: each one x each scenario, counted where it was measured */
 export interface ByTable { kind: "tables"; columns: string[]; values: Record<string, string | number>[]; goal: string | null; rows: { table: string | null; n: number; holding: number | null; pct: number | null; cells: Measured[] }[] }
 export interface ConclusionPreferred { column: string; value: string | number; values: Values | null; set?: number; goal: number | null; holds: boolean | null; stands: Stands | null; beside?: Beside;
-  stands_said?: Concluded | null; price: number | null; pct: number | null; line: LinePoint[] | null; said: Concluded; cost_said: Concluded | null }
+  stands_said?: Concluded | null; price: number | null; pct: number | null; line: LinePoint[] | null; said: Concluded; cost_said: Concluded | null; /** the whole of it, as a place */ place?: ConclusionPlace | null }
 /** The decision as it is kept: the study file's `chosen`, a table's own `question.chosen`. */
 export interface Chosen { set: Values; why: string; when: string; goal: number | null; best: { set: Values; goal: number | null } | null }
 /** Rules T - T3: the whole conclusion (backend/svcore/sweep/conclusion.py), POST /api/sweep/conclusion. */
@@ -458,14 +468,14 @@ export interface Conclusion {
   state: "ok" | "luck" | "none_holds" | "missing" | "by_scenario" | "no_goal";
   judged_on: { judge: string; combos: number; scenarios: { column: string; n: number; values: (string | number)[] | null }[]; assumed: { column: string; value: string | number | null; values: (string | number)[] }[] };
   best: { set: number; values: Values; goal: number | null; goals: Record<string, number | null>; judged: Concluded } | null;
-  places: ConclusionPlace[]; assumptions: ConclusionAssumption[]; preferred: ConclusionPreferred[]; tried: { n: number; of: number | null; more: number };
-  table: ConclusionTable | null; by_table: ByTable | null;
+  lead?: Lead | null; places: ConclusionPlace[]; assumptions: ConclusionAssumption[]; preferred: ConclusionPreferred[]; tried: { n: number; of: number | null; more: number };
+  table: ConclusionTable | null; /** ... of every assumption */ tables?: ConclusionTable[]; by_table: ByTable | null;
   picture: { kind: "one" | "two" | "many"; goals: string[]; input: string | null; lines: Record<string, { n: number; points: LinePoint[] }[]>; title: Concluded[];
     /** the chosen one's own line along every input, the input along which it is narrowest, what is said of it */
-    chosen: Record<string, LinePoint[]> | null; chosen_input: string | null; chosen_title: Concluded | null; limits: { column: string; op: string; value: number }[] } | null;
+    chosen: Record<string, LinePoint[]> | null; chosen_input: string | null; chosen_title: Concluded | null; inputs?: Record<string, InputPicture>; limits: { column: string; op: string; value: number }[] } | null;
   closest: { set: number; values: Values; breaks: { label: string; column: string; value: number; by: number }[]; said: Concluded } | null;
   chosen: (Chosen & { now: (Omit<ConclusionPlace, "n" | "star" | "chosen"> & { is: number | null; judged: Concluded }) | null;
-    assumptions: { column: string; assumed: string | number | null; values: ({ value: string | number } & AtValue)[] }[]; changes: Changes; next?: LookCloser | null;
+    assumptions: { column: string; assumed: string | number | null; values: ({ value: string | number } & AtValue)[] }[]; changes: Changes; /** why ★ was passed over, by the numbers; null: they show no reason */ why_not?: { said: Concluded } | null; next?: LookCloser | null;
     beaten_by: { values: Values; goal: number; set: number } | null; said: Concluded }) | null;
   said: Concluded[]; facts: Concluded[]; split: Concluded | null; silent: string;
   /** no single input separates them: a value at which none, or every one, holds - with its count */

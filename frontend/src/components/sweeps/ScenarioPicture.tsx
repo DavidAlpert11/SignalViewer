@@ -10,6 +10,8 @@ import { wireQuestion, type Study } from "../../sweeps/state";
 import { stripApi } from "../../sweeps/stripApi";
 import OnePicture from "./OnePicture";
 import SmallTable from "./SmallTable";
+import AtPick from "./AtPick";
+import { useScreen } from "../../sweeps/screen";
 import type { Small } from "../../sweeps/smallTable";
 
 const EVERY = 1_000_000;                     // no sample: every run is in the picture
@@ -17,19 +19,19 @@ const EVERY = 1_000_000;                     // no sample: every run is in the p
 export function ScenarioPicture({ study, onPick, table }: { study: Study; onPick: (i: number) => void; /** each table at each scenario, under it */ table?: Small | null }) {
   const t = useT();
   const [runs, setRuns] = useState<Map<string, Col> | null>(null), [err, setErr] = useState("");
-  const at = study.answer?.sets;
+  const sets = study.answer?.sets, { at = null } = useScreen(study.tableId);
   useEffect(() => {
     let live = true;
     stripApi.shown(study.tableId, wireQuestion(study), "all", { runs: true, cap: EVERY, over: "sample" })
       .then((r) => { if (live) setRuns(new Map(r.runs.columns.map((c) => [c.name, decodeCol(c, "run")] as [string, Col]))); }).catch((e) => { if (live) setErr((e as Error).message); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per answer
-  }, [at]);
-  const p = useMemo(() => (runs ? runsPicture(t, study, runs) : null), [t, study, runs]);
+  }, [sets]);
+  const p = useMemo(() => (runs ? runsPicture(t, study, runs, at) : null), [t, study, runs, at]);
   return (
     <section className="fr-card fr-fig" data-testid="sw-picture">
       {table && <SmallTable table={table} onPick={onPick} />}
-      {p ? <><h2>{p.title}</h2><p className="fr-small op-key">{p.key.map((v, i) => <span key={v}><i style={{ background: category(i) }} aria-hidden="true" /> <bdi dir="ltr">{p.of} {v}</bdi></span>)}</p>
+      {p ? <><div className="fr-figbar"><h2>{p.title}</h2><AtPick study={study} /></div><p className="fr-small op-key">{!p.key.length && <><span><i className="in" aria-hidden="true" /> {t("rvKeyIn")}</span><span><i className="out" aria-hidden="true" /> {t("rvKeyOut")}</span></>}{p.key.map((v, i) => <span key={v}><i style={{ background: category(i) }} aria-hidden="true" /> <bdi dir="ltr">{p.of} {v}</bdi></span>)}</p>
         <OnePicture picture={p.picture} label={p.title} onPick={(i) => { if (i >= 0) onPick(i); }} /></> : <p className="empty-note">{err || t(runs ? "swNoAxes" : "rvReading")}</p>}
     </section>
   );

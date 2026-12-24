@@ -41,6 +41,8 @@ export interface StudyPanelState {
   fromTemplate?: string;
   /** when it was last saved from here (Save ▾ says it) */
   savedAt?: number;
+  /** ... by itself (a round was sent), not by *Save* */
+  savedItself?: boolean;
   /** opened as an example (the rounds it had): put aside only when it was changed */
   example?: { rounds: number };
 }

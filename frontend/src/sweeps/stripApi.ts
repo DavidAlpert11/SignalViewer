@@ -4,7 +4,7 @@ import { call } from "../api";
 import type { Said } from "./helpApi";
 import type { WireCol } from "./decode";
 import type { WireQuestion } from "./api";
-import type { Density } from "./model";
+import type { Concluded, Density } from "./model";
 import type { Study } from "./studyTypes";
 
 type Values = Record<string, string | number | null>;
@@ -38,7 +38,7 @@ export interface ComputedOn {
 }
 export interface StripWarning { code: string; round?: number | null; was_round?: number; fix?: { code: string; args: { rounds: number[] } }; rounds?: number[]; used?: number | null; state?: string; runs?: number; sent?: number; back?: number; failed?: number; not_run?: number;
   table?: string; name?: string; path?: string; values?: Values; score?: number; best?: number | null; text?: string }
-export interface StripAnswer { kind: "study" | "tables"; many: boolean; all_counted: boolean; one: Chip | null; chips: Chip[]; computed_on: ComputedOn; warnings: StripWarning[]; said: string[] }
+export interface StripAnswer { kind: "study" | "tables"; many: boolean; all_counted: boolean; one: Chip | null; chips: Chip[]; computed_on: ComputedOn; warnings: StripWarning[]; said: string[]; /** ready tables: what was looked for in their rows (R10) */ checked?: { double: number; empty: number; shared: number; said: Concluded[] } | null }
 
 export interface ReadRounds { typed: string; rounds: number[] | null; text: string | null; count: number | null; runs: number | null; of: number;
   ask: (Said & { choices: { code: "all_but" | "last"; text: string; count: number; runs: number | null }[] }) | null; error: (Said & { fix?: string | null }) | null }
@@ -50,7 +50,7 @@ export interface ShownRuns { columns: WireCol[]; sampled: boolean; total: number
 
 export type Which = "best" | "top" | "holding";
 export interface BestTable { columns: { name: string; group: string }[]; rows: (string | number | null)[][]; sets: number; runs: number; commands: "written" | "none" | "capped"; problem: string }
-interface BestAsk { id: string; question: WireQuestion; which: Which; n?: number; per_run?: boolean; study?: Study; study_path?: string }
+interface BestAsk { id: string; question: WireQuestion; which: Which; n?: number; per_run?: boolean; /** with "top": the best n of each scenario */ each?: boolean; /** this combination, not the best (the chosen one's command) */ set?: Record<string, unknown>; study?: Study; study_path?: string }
 
 /** a table from outside, checked against the study (backend svcore/table_match.py) */
 export interface Answers { match?: Record<string, string>; unit?: Record<string, "same" | "convert" | "other" | number>; values?: Record<string, string | number | null> }

@@ -66,7 +66,10 @@ export const he: typeof en = {
   bpNextRecord: "ריצה אחת עם הקלטה, כדי להראות מה קורה בה.", bpNextRecorded: "יש הקלטה שלו שאפשר לראות.", bpNextCloser: "סבב סביב {mark}: {n} ריצות.", bpNextChoose: "לבחור צירוף, עם הסיבה.", bpNextNone: "לא מתוכנן עוד כלום.",
   bpHow: "איך זה נעשה", bpCaption: "כל נקודה היא צירוף. ירוק: בתוך הגבולות. הקו: רק {c} משתנה.", bpCaptionPlain: "כל נקודה היא צירוף. ירוק: בתוך הגבולות.",
   // W: ★ is the best, ✓ the chosen one
-  rvExportThem: "לייצא אותם…", rvTicked1: "אחד מסומן", rvTriedMore: ", ועוד {n} לידם", rvChosenMark: "נבחר", rvBestIs: "הטוב ביותר הוא {set}: {v}.", rvChooseIt: "לבחור בזה", rvChooseTicked: "מסומן", rvAlongWhich: "לאורך", rvAlongTip: "הקלט שלאורכו התמונה",
+  rvAtAll: "הכול", rvRunsCol: "ריצות", rvKeyIn: "בתוך הגבולות", rvKeyOut: "לא", rvExTopEach: "{n} הטובים ביותר לכל {h}", rvCheckedRows: "נבדק: {list}.",
+  rvLead: "הכי נמוך {v}, רגיש. יציב {solid}", rvLeadMax: "הכי גבוה {v}, רגיש. יציב {solid}", rvLeadCosts: "עולה עוד {cost}",
+  rvCopyOf: "להעתיק את הפקודה של {mark} {set}", bpNoSteps: "לא ידוע: לא הורץ שום דבר ממש לידו.",
+  rvTickIt: "לסמן", rvUntickIt: "להסיר את הסימון", rvExportThem: "לייצא אותם…", rvTicked1: "אחד מסומן", rvTriedMore: ", ועוד {n} לידם", rvChosenMark: "נבחר", rvBestIs: "הטוב ביותר הוא {set}: {v}.", rvChooseIt: "לבחור בזה", rvChooseTicked: "מסומן", rvAlongWhich: "לאורך", rvAlongTip: "הקלט שלאורכו התמונה",
   rvWho_chosen: "נבחר", rvWho_best: "הטוב ביותר", rvWho_second: "השני", rvAssumedAt: "ההנחה", rvByTable: "כל טבלה בכל {h}", rvByTableBest: "הטוב ביותר {v}", rvByTableOf: "{k} מתוך {n} ({p}%)", rvByTableAll: "{n} צירופים",
   bpMind: "כדאי לדעת", bpHowAsk: "עם איך זה נעשה", bpNoChange: "שום דבר שנוסה לא משנה את ההחלטה.",
   // a table of recordings says recordings (RECORDING_WORDS)

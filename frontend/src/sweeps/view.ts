@@ -84,6 +84,7 @@ const goalLabel = (t: TFn, s: Study, column: string, max: boolean, judge: Judge 
 };
 
 export function colLabel(t: TFn, s: Study, name: string): string {
+  if (s.columns.some((x) => x.name === name && x.why?.code === "source")) return t("tpDtTable");           // (of several tables: which one, not "_source")
   const c = s.answer?.sets.find((x) => x.name === name);
   if (name === "#goal") {
     const g = s.question.goal;
@@ -95,6 +96,8 @@ export function colLabel(t: TFn, s: Study, name: string): string {
     const j = s.question.goals[s.question.active]?.judge ?? "worst";
     return o ? goalLabel(t, s, o.column, o.direction === "max", j) : name;
   }
+  if (name.startsWith("#at:")) return c?.column ?? name.slice(4);
+  if (name === "#runs") return t("rvRunsCol");
   if (name === "#holds") return t("swHoldsCol");
   if (name === "#rank") return t("swRankCol");
   if (name === "#covered") return t("swCoveredCol");
@@ -114,7 +117,7 @@ export function colLabel(t: TFn, s: Study, name: string): string {
   }
   if (c?.group === "condition" && c.label) return `${c.label} · ${t(c.part === "worst" ? (noScenario(s) || oneRun(s) ? "swValueWord" : "swWorst") : c.part === "margin" ? "swMargin" : "swPassed")}`;
   const shown = (s.question.labels?.[name] || name) + (s.question.units?.[name] ? ` [${s.question.units[name]}]` : "");
-  if (c?.group === "output" && c.agg && s.view.mode === "sets") return `${shown} · ${c.agg}`;
+  if (c?.group === "output" && c.agg && s.view.mode === "sets" && !oneRun(s)) return `${shown} · ${c.agg}`;
   return shown;
 }
 
@@ -313,7 +316,7 @@ export function tableOptions(t: TFn, s: Study): { id: string; label: string; gro
 /** The columns the table has until *Every column* is pressed (T2: the inputs, what is optimized, what is limited - each once). */
 export function leanTableColumns(s: Study): string[] {
   const sets = (s.answer?.sets ?? []), judged = new Set([s.question.goal?.column, ...s.question.objectives.map((o) => o.column)]), of = s.answer?.conditions ?? [];
-  return [...sets.filter((c) => c.group === "param" || c.name === "#goal" || /^#obj[1-9]\d*$/.test(c.name)).map((c) => c.name),
+  return [...sets.filter((c) => c.group === "param" || c.group === "scenario").map((c) => c.name), ...sets.filter((c) => c.name === "#goal" || /^#obj[1-9]\d*$/.test(c.name)).map((c) => c.name),
     ...sets.filter((c) => c.part === "worst" && !judged.has(s.question.conditions[c.condition ?? -1]?.column) && of.length > 0).map((c) => c.name),
     ...sets.filter((c) => c.name === "#robustHolds" || c.name === "#score").map((c) => c.name)];
 }
