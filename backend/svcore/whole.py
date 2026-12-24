@@ -187,7 +187,8 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None) -> Optional[
         return None
     of = {p.run_id: p for p in r.proposals}
     bad = [x for x in st["runs"] if x["state"] in ("failed", "missing") and x["live"] not in ("far", "unmatched")
-           and (x.get("why") or {}).get("code") != "stopped" and x["run_id"] in of]
+           and (x.get("why") or {}).get("code") != "stopped" and x["run_id"] in of
+           and of[x["run_id"]].state != "done"]          # (its rows are in the table; only its files are gone)
     if not bad:
         return None
     by: Dict[str, List[Dict[str, Any]]] = {}
@@ -208,7 +209,7 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None) -> Optional[
     vary = {c for p in lost for c, v in p.values.items() if not _same(v, lost[0].values.get(c))}
     out: Dict[str, Any] = {"round": r.round, "n": len(bad), "sent": len(r.proposals), "reason": reason,
                            "reasons": [{"reason": _reason(g[0]), "n": len(g)} for g in groups[:5]], "at": at, "at_values": tied, "again": None,
-                           "outside": tied is None and len(groups) == 1 and len(bad) > 1 and bool(vary) and not _their_own(s, lost, good, reason), "twice": None, "offer": len(bad) - len(again)}
+                           "outside": tied is None and len(groups) == 1 and len(bad) > 1 and bool(vary) and not _their_own(s, lost, good, reason) and _elsewhere(s, lost, good, reason), "twice": None, "offer": len(bad) - len(again)}
     if tied is not None:                                      # (nothing in them is left to chance: said before they are offered again)
         from svcore.sweep.conclude import said as sentence
         out["again"] = sentence("fail_again", column=tied["column"], among=tied["values"])
@@ -239,6 +240,16 @@ def _the_one(found: List[Dict[str, Any]], reason: str) -> Optional[Dict[str, Any
     few = min((len(x["values"]) for x in found), default=0)
     best = [x for x in found if len(x["values"]) == few]
     return best[0] if len(best) == 1 else None
+
+
+_OUTSIDE = re.compile(r"licen[cs]e|disk|space|memory|permission|denied|network|connect|time[d ]*out|server|token|busy|locked", re.I)
+
+
+def _elsewhere(s: studies.Study, lost: List[studies.Proposal], good: List[studies.Proposal], reason: str) -> bool:
+    """Something says that the cause is outside the runs: the program's words, or the very same run that went well before. The
+    good ones that crash at one wind say nothing of it - then nothing is said."""
+    ok = [_common(s, p) for p in good]
+    return bool(_OUTSIDE.search(reason)) or any(all(_same(y.get(c), v) for c, v in x.items()) for x in (_common(s, p) for p in lost) for y in ok)
 
 
 def _their_own(s: studies.Study, lost: List[studies.Proposal], good: List[studies.Proposal], reason: str) -> bool:

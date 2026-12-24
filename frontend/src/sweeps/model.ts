@@ -428,7 +428,7 @@ export interface Answer {
 /** One sentence of the server's: its words are i18n/sweepsConclude.ts cc_<code>; `goal` "#score": cc_score. */
 export interface Concluded { code: string; args: Record<string, string | number | string[] | { input: string; side: string; value: number }[] | { table: string; n: number }[] | Concluded[]>; text: string }
 /** What was found one step away from a combination (`all`: the steps there are; `run`: those that were run). */
-export interface Beside { how: "steps" | "nearest" | "none"; hold: number; run: number; all: number; worst: number | null }
+export interface Beside { how: "steps" | "nearest" | "none"; hold: number; run: number; all: number; /** came back without a value: not known */ blank?: number; worst: number | null }
 export type Stands = "solid" | "edge" | "single" | "unknown" | "nearest";
 type Values = Record<string, string | number>;
 /** run false: not run there - the line is broken; holds null: there is no limit */
@@ -472,8 +472,8 @@ export interface Chosen { set: Values; why: string; when: string; goal: number |
 export interface ConclusionHead {
   state: Conclusion["state"] | "nothing" | "unmatched" | "never_sent" | "so_far"; mark: "star" | "none" | "luck" | "chosen" | null; tone: "warn" | null;
   title: Concluded; title_set: number | null; lines: { mark: "star" | "none" | "luck" | "chosen" | number | null; set: number | null; parts: Concluded[]; text: string }[]; notes: Concluded[];
-  main: "goal" | "limit" | "start" | "wait" | "match" | "run_again" | "go_on" | "complete" | "scenarios" | "between" | "left" | "again" | "record" | "boss" | "choose" | null;
-  picture_title: Concluded[]; text: string;
+  main: "goal" | "limit" | "start" | "wait" | "match" | "run_again" | "go_on" | "complete" | "scenarios" | "between" | "left" | "again" | "record" | "boss" | "choose" | "tick" | null;
+  picture_title: Concluded[]; text: string; /** the user's reason - with mark "chosen" only */ why?: string;
 }
 /** Rules T - T3: the whole conclusion (backend/svcore/sweep/conclusion.py), POST /api/sweep/conclusion. */
 export interface Conclusion {
@@ -493,7 +493,8 @@ export interface Conclusion {
     /** the chosen one's own line along every input, the input along which it is narrowest, what is said of it */
     chosen: Record<string, LinePoint[]> | null; chosen_input: string | null; chosen_title: Concluded | null; inputs?: Record<string, InputPicture>; limits: { column: string; op: string; value: number }[] } | null;
   closest: { set: number; values: Values; breaks: { label: string; column: string; value: number; by: number }[]; said: Concluded } | null;
-  chosen: (Chosen & { now: (Omit<ConclusionPlace, "n" | "star" | "chosen"> & { is: number | null; judged: Concluded }) | null;
+  chosen: (Chosen & { /** where it is now: anything but "counted" - `now` is null, `said` says it, `out` which rounds or tables */
+    state?: "counted" | "round_off" | "table_off" | "left_out" | "no_result" | "inputs" | "not_in_table" | "not_run"; out?: { rounds?: number[]; tables?: string[]; columns?: string[] } | null; now: (Omit<ConclusionPlace, "n" | "star" | "chosen"> & { is: number | null; judged: Concluded }) | null;
     assumptions: { column: string; assumed: string | number | null; values: ({ value: string | number } & AtValue)[] }[]; changes: Changes; /** why ★ was passed over, by the numbers; null: they show no reason */ why_not?: { reasons: Concluded[]; said: Concluded } | null; next?: LookCloser | null;
     beaten_by: { values: Values; goal: number; set: number } | null; said: Concluded }) | null;
   said: Concluded[]; facts: Concluded[]; split: Concluded | null; silent: string;

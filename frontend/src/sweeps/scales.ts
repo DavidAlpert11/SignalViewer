@@ -14,11 +14,11 @@ export interface AxisScale {
   places?: number[];
 }
 
-export function fmtValue(v: number): string {
+export function fmtValue(v: number, digits = 4): string {
   if (!Number.isFinite(v)) return "–";
   const a = Math.abs(v);
   if (a !== 0 && (a >= 1e6 || a < 1e-3)) return v.toExponential(2);
-  return String(+v.toPrecision(4));
+  return String(+v.toPrecision(digits));
 }
 
 /** R48-A3: a limit's value to offer, short (4 significant digits) and rounded the way that loosens it - up for "at
