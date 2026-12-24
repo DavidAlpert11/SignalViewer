@@ -1441,7 +1441,13 @@ def cmd_sweep(a) -> int:
             for t, m in zip(by_table, part["by_table"]):
                 t["holding_where_run"] = m["holding"]
         from svcore.sweep.conclusion import conclusion, lines_of
-        told = conclusion(p, ans, q, *((counted.study_and_table(own) if own else None) or (None, None)))
+        whose = (counted.study_and_table(own) if own else None) or (None, None)
+        told = conclusion(p, ans, q, *whose)
+        if a.page:                                  # J16: the page for the boss, by the app's own maker
+            from app import boss_file
+            from svcore.sweep import boss_page
+            file = boss_page.stem(os.path.basename(paths[0])) if len(paths) == 1 else " + ".join(boss_page.stem(os.path.basename(x)) for x in paths)
+            boss_file.write(boss_page.page(p, ans, q, told, boss_file.words(a.lang), a.lang, whose[0], whose[1], title=boss_page.called(whose[0], file, p, q)), os.path.abspath(a.page))
         left = left_out(df, q["roles"], {c["name"]: c["role"] for c in sweep.describe(df)}, p, d)
         groups = _sweep_groups(a, d, list(p.params), list(p.outputs)) if a.group else None
     except Exception as e:
@@ -1482,6 +1488,8 @@ def cmd_sweep(a) -> int:
             out["groups"] = groups
         if a.export:
             out["export"] = os.path.abspath(a.export)
+        if a.page:
+            out["page"] = os.path.abspath(a.page)
         print(_json.dumps(out, indent=2, default=str))
     else:
         if a.roles_study:
@@ -2159,6 +2167,8 @@ def build_parser() -> argparse.ArgumentParser:
                    "and each option's best child (auto: recognised in the table - columns empty where another has certain values)")
     p.add_argument("--group", action="append", metavar="NAME=FORMULA", help="a group of sets (a formula over the "
                    "parameters and outputs): its count, how many meet the limits, its best, its outputs beside All's")
+    p.add_argument("--page", metavar="FILE", help="also write the page for the boss, the same as the app's (.html, .pdf or .docx)")
+    p.add_argument("--lang", choices=["en", "he"], default="en", help="that page's language")
     p.add_argument("--export", metavar="FILE.csv", help="every set as a table: parameters, outputs, holds, goal, "
                    "rank, a column per group")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout")

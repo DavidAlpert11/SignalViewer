@@ -569,7 +569,8 @@ signalviewer-cli study-add-table tune.svstudy.json old.csv --as compare        #
 signalviewer-cli study-record tune.svstudy.json --top 2 --record-value "../model/config.xml:record=1" --yes  # the best 2 again, with a recording
 signalviewer-cli study-setup save tune.svstudy.json tuning        # its columns, goal and run; study-new other.svstudy.json --setup tuning
 signalviewer-cli study-choose tune.svstudy.json azimuth=60,distance=1750 --why "solid at every wind"   # the decision and its reason
-signalviewer-cli study-report tune.svstudy.json --out report.html
+signalviewer-cli study-report tune.svstudy.json --out page.pdf --name "..."   # the page for the boss, as the app shows it (.html, .pdf, .docx; --full: the whole report)
+signalviewer-cli sweep results.csv --role Kp=param --goal fuel:min --page page.html   # the same page, of a ready table
 signalviewer-cli study-stop tune.svstudy.json --now               # a loop of the app or of another terminal
 signalviewer-cli study-help values --study tune.svstudy.json --column azimuth
 ```
