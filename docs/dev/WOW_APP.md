@@ -5,6 +5,12 @@ inactive things, add something that is needed. Is each area cleaned separately? 
 
 **State.** Sweeps is being finished in another session (its plan and rules: `RUN_SWEEPS_FLOW.md`; the approved look: `sketches/results/v2/`). This file is the task for the rest: **Recordings** (files, signals, plots, map and 3D, instruments, checks, compare, investigate, messages, live, log), the **Report**, and what all share (start, top bar, Settings, Help, dialogs, words, colours).
 
+**Plan ready, waiting for the owner (2026-12-24).** The page he was given: `sketches/app_plan.html` (Hebrew: three facts, five screens today / proposed with counts, seven fixes before any design, ten removals, three additions, the order, nine questions). No product code was changed.
+The seven agents' reports: `reviews/wow/` (`newcomer`, `comparer`, `editor`, `unreached` + `_lists`, `reporter`, `expert`, `oneapp`); the pictures they name stayed in that session. `reviews/wow/drive.py` runs the app as a separate user, step by step, with `shot()` and `count()`.
+Run or seen by the manager, not only reported: the report whose text changed when other recordings were opened (`oneapp` 1); Align shifting twice (`comparer` 1); dates with `/` or `.` refused and the units row dropped (`newcomer` 1, 4); command / response warnings on unrelated noise, 100 of 100 (`expert` 1); two noise runs "Same 0, Close 4"; 28 / "Nothing found" / 3 on one flight log. The rest rests on one agent: run it before fixing.
+Proposed order: trust (the seven fixes) - what all areas share - Recordings - Report. Maps, 3D, Messages, Live and Settings were hardly examined and have no proposal yet. The big sentences in the sketches were written by hand; short drops and slow drift have no finder today.
+**Next:** his answers (first of all question 1, how he really works after a run); fresh agents read the corrected sketches; then build, only after the Sweeps session is done.
+
 ## How to work
 1. **First a plan, no product code**, with fresh agents that run the app and look at pictures; then one page with sketches and all the questions to the owner at once; he approves; then building in small steps. A step a person sees or presses is shown to the agents before it is built.
 2. Not all agents at once (the usage limit is shared with the Sweeps session, and the machine has 4 cores): three or four at a time.
