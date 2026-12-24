@@ -3,7 +3,7 @@
    written twice: as a page of its own (screen, print, HTML) and as the report's text (PDF, Word). */
 import type { TFn } from "../i18n";
 import { bestIndex } from "./best";
-import { judgeSaid, said, setSaid, val, type Conclusion, type SetValues } from "./conclusion";
+import { judgedOn, limitSaid, said, setSaid, val, type Conclusion, type SetValues } from "./conclusion";
 import { missedText, partOf, scenarioText, withTable } from "./coverage";
 import { drawPicture, type Draw } from "./picture";
 import { pictureOf } from "./pictureOf";
@@ -54,7 +54,7 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
   const d = c?.chosen ?? null, best = c?.best ?? null, n = (v: number) => v.toLocaleString(lang === "he" ? "he-IL" : "en-US"), limits = a.conditions.map((x) => `\u2066${x.label}\u2069`).join(", ");
   const from = d?.now ? tableOf(study, d.now.set) : best ? tableOf(study, best.set) : "", of = (v: SetValues) => setSaid(v) + (from ? ` (\u2068${from}\u2069)` : "");
   const at = d ? d.now : null, set = (d?.set ?? best?.values ?? null) as SetValues | null, value = d ? at?.goal ?? d.goal : best?.goal ?? null, holds = d ? at?.holds ?? null : c?.places[0]?.holds ?? null;
-  const k = set && c ? c.places.findIndex((p) => same(p.values as SetValues, set)) : -1, judge = c ? judgeSaid(t, c) : "";
+  const k = set && c ? c.places.findIndex((p) => same(p.values as SetValues, set)) : -1;
   const back = on.sent === undefined ? t("rvRead", { n: n(on.rows ?? a.counts.rows) }) + "." : (on.back ?? 0) === on.sent ? t("bpBack", { n: n(on.sent) }) : t("bpBackSome", { n: n(on.back ?? 0), of: n(on.sent) });
   const tried = c ? (c.tried.of === c.tried.n ? t("rvAllTried", { n: n(c.tried.n) }) : c.tried.of ? t("rvTried", { n: n(c.tried.n), of: n(c.tried.of) }) : t("rvTriedN", { n: n(c.tried.n) })) + "." : "";
   // what would change it: each assumption's values where the chosen one breaks a limit, and who holds there
@@ -80,7 +80,7 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
     question: bossQuestion(t, study), decided: !!d, mine: o.mine.trim(),
     title: d ? t("bpChose", { set: of(d.set as SetValues) }) : t("bpNotYet"),
     lead: d ? d.why : part ? missedText(t, study) : best ? t("bpNotYetWhy", { set: of(best.values as SetValues) }) : t(a.conditions.length ? "bpNotYetNone" : "sfNoGoalYet"),
-    number: value !== null && value !== undefined && goal && !part ? { text: val(value), what: judge ? t("rvAxisJudged", { c: `\u2068${label}\u2069`, judge }) : `\u2068${label}\u2069`, allowed: limits ? t("bpAllowed", { list: limits }) : "", ok: holds } : null,
+    number: value !== null && value !== undefined && goal && !part ? { text: val(value), what: c ? judgedOn(t, c, label) : `\u2068${label}\u2069`, allowed: limits ? t("bpAllowed", { list: a.conditions.map((x, i) => limitSaid(t, study.question.conditions[i], x.label, study.question.conditions[i]?.column === goal)).join(", ") }) : "", ok: holds } : null,
     sections: [
       { title: t("bpTrust"), text: [back, tried.charAt(0).toUpperCase() + tried.slice(1), d ? said(t, at?.said) : said(t, c?.places[0]?.said), ...(c?.said ?? []).map((x) => said(t, x))].filter(Boolean) },
       { title: t("bpChange"), warn: change.length > 0, text: change.length ? change : [t(c?.assumptions.length ? "bpNothingChanges" : "bpUntested")] },
@@ -128,6 +128,14 @@ const mdGrid = (g: Grid): string => [g.head, g.head.map(() => "---"), ...g.rows]
 export function bossMarkdown(p: BossParts, png: string, how: string): string {
   return [`# ${p.title}`, p.by, p.lead, p.mine, p.number ? `**${p.number.text}** ${p.number.what}${p.number.allowed ? `, ${p.number.allowed}` : ""}` : "", p.each ? mdGrid(p.each) : "",
     ...p.sections.flatMap((s) => [`## ${s.title}`, s.text.join(" ")]), png ? `![${p.caption}](${png})` : "", png ? p.caption : "", `## ${how}`, p.question, ...p.how.text, p.how.first ? `### ${p.how.first.title}` : "", p.how.first ? mdGrid(p.how.first) : "", "[[sweep]]"].filter(Boolean).join("\n\n");
+}
+
+/** The picture alone, for the report. */
+export async function bossPicture(t: TFn, s: Study, c: Conclusion): Promise<{ png: string; caption: string } | null> {
+  const p = partOf(s) ? null : pictureOf(t, s, c, { k: "main" }, true);
+  if (!p) return null;
+  const caption = p.input && s.question.objectives.length < 2 ? t("bpCaption", { c: p.input }) : t(s.answer!.conditions.length ? "bpCaptionPlain" : "rvEach");
+  return { caption, png: await pngOf(drawPicture(p.picture, { w: 788, h: 300, ink: (x) => INK[x] ?? x, words: { limit: t("rvLimitLine"), lost: t("rvLost") } }), 788, 300) };
 }
 
 /** An SVG as a PNG, twice its size: what PDF and Word can hold. */

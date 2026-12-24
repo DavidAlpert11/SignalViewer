@@ -95,7 +95,7 @@ def test_the_way_he_concludes():
     p, a, q = ask(df, LIMIT, **KNOWN)
     c = conclusion(p, a, q)
     assert c["state"] == "ok" and [x["stands"] for x in c["places"]] == ["solid", "single"] and c["places"][1]["separate"] == "yes"
-    assert c["best"]["judged"]["text"] == "miss is 11.5 at worst over wind = 0, 5, with payload = 100."
+    assert c["best"]["judged"]["text"] == "miss is 11.5 at the worst wind of 0 and 5, with payload 100."
     h = c["assumptions"][0]
     assert (h["hurts"], h["said"]["code"], h["other"]) == (120, "assume_breaks", {"n": 2, "goal": 14, "stands": "single"}) and h["other_said"]["code"] == "assume_other_single"
     at = df[df.payload == 120].groupby(["azimuth", "distance", "gain"]).miss.max()
@@ -114,7 +114,7 @@ def test_the_way_he_concludes():
     # nothing was declared: nothing is told of it; asked by hand it is
     p, a, q = ask(df[df.payload == 100], LIMIT)
     c = conclusion(p, a, q)
-    assert c["assumptions"] == [] and c["preferred"] == [] and "payload = 100" in c["best"]["judged"]["text"]
+    assert c["assumptions"] == [] and c["preferred"] == [] and "payload 100" in c["best"]["judged"]["text"]
     assert what_if(p, a, q, "wind", 0)["values"][0]["places"][0]["goal"] == 8 and what_if(p, a, q, "gain", .6)["kind"] == "preferred"
     with pytest.raises(sweep.QuestionError, match="No run has"):
         what_if(p, a, q, "wind", 7)

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { dictionaries, type TFn, type TKey } from "../i18n";
 import { sweepApi, type ConclusionQuestion, type WhatIf } from "./api";
-import type { Chosen, Conclusion, Concluded, ConclusionPlace } from "./model";
+import type { Chosen, Condition, Conclusion, Concluded, ConclusionPlace } from "./model";
 import { fmtValue } from "./scales";
 import { assumptionsOf, useSweeps, wireQuestion, type Study } from "./state";
 import { runsFromApp } from "./missing";
@@ -59,6 +59,9 @@ export const val = (v: unknown): string => (typeof v === "number" ? fmtValue(v) 
 /** "azimuth 60, distance 1750" - in its own direction inside a Hebrew line */
 export const setSaid = (v: Record<string, unknown>): string => `\u2066${Object.entries(v).map(([k, x]) => `${k} ${val(x)}`).join(", ")}\u2069`;
 
+/** "0 and 5" */
+const amongSaid = (t: TFn, v: (string | number)[]): string => { const w = v.map((x) => iso(val(x))); return w.length > 1 ? t("cc_and", { a: w.slice(0, -1).join(", "), b: w[w.length - 1] }) : w.join(""); };
+
 /** A sentence of the server's in the page's language; a code with no words here: its English, never nothing. */
 export function said(t: TFn, c: Concluded | null | undefined): string {
   if (!c) return "";
@@ -68,6 +71,7 @@ export function said(t: TFn, c: Concluded | null | undefined): string {
     if (k === "goal" && v === "#score") return t("cc_score");
     if (k === "judge") return t(`cc_judge_${v}` as TKey);
     if (k === "n" && v === "*") return "★";
+    if (k === "among" && Array.isArray(v)) return amongSaid(t, v as (string | number)[]);
     if (Array.isArray(v)) return iso(v.map((x) => (typeof x === "string" ? x : `${x.input} = ${val(x.value)}`)).join(", "));
     return typeof v === "number" ? val(v) : iso(String(v));
   };
@@ -76,6 +80,20 @@ export function said(t: TFn, c: Concluded | null | undefined): string {
 
 /** How a goal's value was judged, in a few words: "at worst" - "" where a combination is one run. */
 export const judgeSaid = (t: TFn, c: Conclusion): string => (c.judged_on.scenarios.some((x) => x.n > 1) ? t(`cc_judge_${c.judged_on.judge}` as TKey) : "");
+
+/** ... whole, for one who was not there: "miss, at the worst wind of 0 and 5, with payload 100" (T3.1) */
+export function judgedOn(t: TFn, c: Conclusion, goal: string): string {
+  const many = c.judged_on.scenarios.filter((x) => x.n > 1), one = many.length === 1 && c.judged_on.judge === "worst" && many[0].values && many[0].n <= 5 ? many[0] : null;
+  const fixed = [...c.judged_on.scenarios.filter((x) => x.n === 1 && x.values).map((x) => `${x.column} ${val(x.values![0])}`), ...c.judged_on.assumed.filter((x) => x.value !== null).map((x) => `${x.column} ${val(x.value)}`)].join(", ");
+  const how = one ? t("bpWorstOf", { col: iso(one.column), among: amongSaid(t, one.values!) }) : many.length ? `${judgeSaid(t, c)} ${t("bpOver", { list: iso(many.map((x) => `${x.column} (${x.n})`).join(", ")) })}` : "";
+  return [iso(goal), how, fixed ? t("bpWith", { list: iso(fixed) }) : ""].filter(Boolean).join(", ") + ".";
+}
+
+/** A limit in words: "at most 30", "overshoot at least 2"; `own`: the column is already named. */
+export function limitSaid(t: TFn, d: Condition | undefined, label: string, own: boolean): string {
+  const words = d && !d.in && (d.op === "<=" || d.op === ">=") ? t(d.op === "<=" ? "rvAtMost" : "rvAtLeast", { v: val(d.value) }) : "";
+  return words ? (own ? words : `${iso(d!.column)} ${words}`) : `\u2066${label}\u2069`;
+}
 
 /** The list's title (T3.5): "1 solid place, 1 on a single value" - never "2 good places" of one that stands alone. */
 export function placesSaid(t: TFn, places: ConclusionPlace[]): string {

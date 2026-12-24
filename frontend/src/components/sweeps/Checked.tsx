@@ -3,7 +3,7 @@
    is not counted, a run is missing, or several tables are compared, what it is computed on is in sight by itself. */
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
-import { val, type Conclusion } from "../../sweeps/conclusion";
+import { limitSaid, val, type Conclusion } from "../../sweeps/conclusion";
 import { heldOf, leftOutText, missedText, noScenario, partOf } from "../../sweeps/coverage";
 import { goFlow } from "../../sweeps/goFlow";
 import { lacking, runMissing, runsFromApp } from "../../sweeps/missing";
@@ -24,9 +24,8 @@ function lookedFor(t: TFn, s: Study): string {
   const q = s.question, objs = q.objectives.length ? q.objectives : q.goal ? [q.goal] : [];
   const goals = objs.map((o) => t(o.direction === "max" ? "rvLarge" : "rvSmall", { c: `\u2068${o.column}\u2069` }));
   const limits = (s.answer?.conditions ?? []).map((c, i) => {
-    const d = q.conditions[i], own = !!d && objs.length === 1 && d.column === objs[0].column;
-    const words = d && !d.in && (d.op === "<=" || d.op === ">=") ? t(d.op === "<=" ? "rvAtMost" : "rvAtLeast", { v: val(d.value) }) : "";
-    return words ? (own ? words : `\u2068${d.column}\u2069 ${words}`) : `\u2066${c.label}\u2069`;
+    const d = q.conditions[i];
+    return limitSaid(t, d, c.label, !!d && objs.length === 1 && d.column === objs[0].column);
   });
   const shown = limits.length > SHOWN_LIMITS ? [...limits.slice(0, SHOWN_LIMITS), t("rvMoreLimits", { n: limits.length - SHOWN_LIMITS })] : limits;
   return [...(goals.length ? goals : [t("rvNoGoal")]), ...shown].join(", ");

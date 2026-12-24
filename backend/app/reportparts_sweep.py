@@ -42,10 +42,19 @@ def sweep(p: Part, data: Optional[Dict[str, Any]], o: Dict, arg: str = "") -> No
             raise PartError(p.S["sweep_why_usage"])
         sweep_why(p, data["table"], arg.strip()[3:].strip(), o)
         return
+    # the decision first (owner, 2026-12-24), all the rest under one heading - folded in the page, as every heading is
+    under, study = "#" * min(6, p.level + 1), "###"
+    if tbl and not o.get("table"):
+        from app.report_words import WORDS
+        from app.reportparts_sweep_lead import conclusion_of, lead
+        c = conclusion_of(tbl)
+        if c and lead(p, c, tbl.get("picture")):
+            p.say("%s %s" % (under, (WORDS.get(p.lang) or WORDS["en"])["bpHow"]))
+            study = under = under + "#"
     if data.get("study"):
-        _study(p, data["study"], o)
+        _study(p, data["study"], o, study[:6])
     if data.get("table"):
-        _table(p, data["table"], o)
+        _table(p, data["table"], o, under[:6])
 
 
 def _auto(p: Part, data: Dict[str, Any], o: Dict) -> None:
@@ -74,7 +83,7 @@ def _auto(p: Part, data: Dict[str, Any], o: Dict) -> None:
     auto(p, df, roles_of(df, q), not q.get("roles"), o, src)
 
 
-def _table(p: Part, req: Dict[str, Any], o: Dict) -> None:
+def _table(p: Part, req: Dict[str, Any], o: Dict, h: str) -> None:
     """The active table's answer, as the Sweeps report told it (sweep_report.build's sections, in Markdown)."""
     from app import sweep_report
     from app.report import ReportNeedsExtra
@@ -105,7 +114,6 @@ def _table(p: Part, req: Dict[str, Any], o: Dict) -> None:
     # RG10 (owner, 2026-12-16: "much simpler"): by the question's shape - plainly the best N (the user sets N) with each
     # one's distance from every limit; several objectives: their Pareto front; design choices: the best of each;
     # working assumptions: what another one would give. The long details after them, folded under one heading.
-    h = "#" * min(6, p.level + 1)
     if part:
         missed_tables(p, part, L, h)
     else:
@@ -117,7 +125,7 @@ def _table(p: Part, req: Dict[str, Any], o: Dict) -> None:
     if not only_table and _has_across(req):
         p.say("%s %s" % (h, S_["sv_assume_h"]))
         _across(p, {**req, "across": req.get("across") or {}})
-    hh = h + "#"
+    hh = (h + "#")[:6]
     if not only_table:
         p.say("%s %s" % (h, S_["sv_details_h"]))
     if req.get("summary"):                               # the counts (with `| table` too)
@@ -452,7 +460,7 @@ def _table_df(tid: str):
     return _get(tid)["df"]
 
 
-def _study(p: Part, req: Dict[str, Any], o: Dict) -> None:
+def _study(p: Part, req: Dict[str, Any], o: Dict, h: str) -> None:
     """The study file's answer, as its report told it (sweeps_common.report_html's sections, in Markdown)."""
     from app.routes.sweeps_common import StudyReq, study_of
     from svcore import sweeps_common
@@ -496,13 +504,13 @@ def _study(p: Part, req: Dict[str, Any], o: Dict) -> None:
             for n, vals in (sc or {}).items():
                 if not any(r[0] == n for r in rows):
                     rows.append([str(n), S_["sv_study_scenario"], ", ".join(e(v) for v in vals)])
-        p.say("### %s\n\n%s" % (lab("setup"), table(["", "", S_["sv_study_values"]], rows) if rows else ""))
+        p.say("%s %s\n\n%s" % (h, lab("setup"), table(["", "", S_["sv_study_values"]], rows) if rows else ""))
         if s.search.constraints:
             p.say("%s: `%s`" % (lab("constraints"), "; ".join(s.search.constraints)))
         goals = [[t.id, t.name or t.id, goal_label(t.objective),
                   "; ".join(t.constraints), e(t.aggregate)] for t in s.tables]
         if goals:
-            p.say("### %s\n\n%s" % (lab("tables") if one is None else lab("goal"), table(["", lab("table"), lab("goal"), lab("limits"), lab("over")], goals)))
+            p.say("%s %s\n\n%s" % (h, lab("tables") if one is None else lab("goal"), table(["", lab("table"), lab("goal"), lab("limits"), lab("over")], goals)))
         for t in s.tables:                                    # SM-E18: the weighted goal for a reader - shares and scales
             parts = goal_parts(t.objective)
             if parts:
@@ -513,7 +521,7 @@ def _study(p: Part, req: Dict[str, Any], o: Dict) -> None:
         if lch and lch.submit:                                # how it was run: the command as written, the strategy
             nx = s.next
             p.say(S_["sv_study_run"].format(cmd=" ".join(str(x) for x in lch.submit), how=str(getattr(nx, "extra", {}).get("strategy") or "")).rstrip(" ·("))
-    p.say("### %s" % (S_["sv_study_answer1"] if one is not None else lab("answer")))
+    p.say("%s %s" % (h, S_["sv_study_answer1"] if one is not None else lab("answer")))
     if not result or not result.get("rows"):
         p.say("*%s*" % lab("noAnswer"))
         if L.get("#hl"):
@@ -561,8 +569,8 @@ def _study(p: Part, req: Dict[str, Any], o: Dict) -> None:
     if not o.get("table"):
         setup()
         if not s.history:
-            p.say("### %s\n\n*%s*" % (lab("rounds"), lab("noRounds")))
+            p.say("%s %s\n\n*%s*" % (h, lab("rounds"), lab("noRounds")))
         else:
             rr = [[str(rd.round), e(rd.date), str(len(rd.proposals)), str(sum(1 for x in rd.proposals if x.state == "done")),
                    str(sum(1 for x in rd.proposals if x.state == "failed") or "")] for rd in s.history]
-            p.say("### %s\n\n%s" % (lab("rounds"), table([lab("round"), lab("date"), lab("runs"), lab("done"), S_["sv_study_failed"]], rr)))
+            p.say("%s %s\n\n%s" % (h, lab("rounds"), table([lab("round"), lab("date"), lab("runs"), lab("done"), S_["sv_study_failed"]], rr)))

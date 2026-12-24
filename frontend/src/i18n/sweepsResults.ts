@@ -73,7 +73,7 @@ export const en = {
   dvHideTools: "Hide the plot's tools", dvHideGroups: "Hide the groups",
   // the page for the boss
   bpBy: "[your name]", bpChose: "We choose {set}", bpNotYet: "No recommendation yet", bpNotYetWhy: "Nothing was chosen. The best so far: {set}.", bpNotYetNone: "Nothing meets the limits yet.",
-  bpAllowed: "allowed: {list}", bpTrust: "Why it can be trusted", bpChange: "What would change it", bpNext: "What next",
+  bpAllowed: "Allowed: {list}.", bpWorstOf: "at the worst {col} of {among}", bpOver: "over {list}", bpWith: "with {list}", bpTrust: "Why it can be trusted", bpChange: "What would change it", bpNext: "What next",
   bpBack: "All {n} runs came back.", bpBackSome: "{n} of {of} runs came back.", bpNothingChanges: "Nothing that was tried changes it.", bpUntested: "No assumption was tried at another value.", bpIf: "If {c} is {v}, {goal} is {then}: over the limit.", bpThen: "Then {set} holds ({v})", bpName: "Your name",
   bpNextRecord: "One run with a recording, to show what happens in it.", bpNextRecorded: "A recording of it is there to watch.", bpNextCloser: "A round near ★: {n} runs.", bpNextChoose: "Choose one, with the reason.", bpNextNone: "Nothing more is planned.",
   bpHow: "How it was done", bpCaption: "Each dot is a combination. Green: within the limits. The line: only {c} changes.", bpCaptionPlain: "Each dot is a combination. Green: within the limits.",

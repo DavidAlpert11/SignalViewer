@@ -60,7 +60,7 @@ export const he: typeof en = {
   dvPlot: "הגרף", dvPerRun: "קו לכל ריצה", dvTools: "עמודות, צבע, זום…", dvGroups: "קבוצות…", dvTable: "+ טבלה…", dvRest: "השאר", dvKept: "נשארו {n} מתוך {of}",
   dvHideTools: "להסתיר את כלי הגרף", dvHideGroups: "להסתיר את הקבוצות",
   bpBy: "[השם שלך]", bpChose: "בחרנו {set}", bpNotYet: "עוד אין המלצה", bpNotYetWhy: "עוד לא נבחר צירוף. הטוב ביותר עד כה: {set}.", bpNotYetNone: "עוד אין צירוף שעומד בגבולות.",
-  bpAllowed: "מותר: {list}", bpTrust: "למה אפשר לסמוך על זה", bpChange: "מה ישנה את ההחלטה", bpNext: "מה הלאה",
+  bpAllowed: "מותר: {list}.", bpWorstOf: "ב-{col} הגרוע מבין {among}", bpOver: "על פני {list}", bpWith: "עם {list}", bpTrust: "למה אפשר לסמוך על זה", bpChange: "מה ישנה את ההחלטה", bpNext: "מה הלאה",
   bpBack: "כל {n} הריצות חזרו.", bpBackSome: "חזרו {n} מתוך {of} ריצות.", bpNothingChanges: "שום דבר שנוסה לא משנה אותה.", bpUntested: "אף הנחה לא נוסתה בערך אחר.", bpIf: "אם {c} יהיה {v}, {goal} יהיה {then}: מעל הגבול.", bpThen: "אז {set} עומד ({v})", bpName: "השם שלך",
   bpNextRecord: "ריצה אחת עם הקלטה, כדי להראות מה קורה בה.", bpNextRecorded: "יש הקלטה שלו שאפשר לראות.", bpNextCloser: "סבב ליד ★: {n} ריצות.", bpNextChoose: "לבחור צירוף, עם הסיבה.", bpNextNone: "לא מתוכנן עוד כלום.",
   bpHow: "איך זה נעשה", bpCaption: "כל נקודה היא צירוף. ירוק: בתוך הגבולות. הקו: רק {c} משתנה.", bpCaptionPlain: "כל נקודה היא צירוף. ירוק: בתוך הגבולות.",

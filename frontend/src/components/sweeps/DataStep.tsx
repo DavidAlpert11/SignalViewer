@@ -6,7 +6,7 @@ import { fmtInt, useT, type TFn, type TKey } from "../../i18n";
 import { useApp, type MenuItem } from "../../store";
 import { sweepApi } from "../../sweeps/api";
 import { bestIndex } from "../../sweeps/best";
-import { useConclusion, val, type Conclusion } from "../../sweeps/conclusion";
+import { said, useConclusion, val, type Conclusion } from "../../sweeps/conclusion";
 import { heldOf, missedText, noScenario, noStar, partOf } from "../../sweeps/coverage";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import { useStrip } from "../../sweeps/strip";
@@ -84,7 +84,7 @@ function headOf(t: TFn, n: (v: number) => string, s: Study, c: Conclusion | null
   if (held === of) return { title: t("dvAllHold"), lead: hold };
   if (!held) return { title: t("dvNoneHold"), lead: hold };
   const x = c?.split;
-  if (!x || !x.code.startsWith("split")) return { title: c ? t("dvNoSplit") : hold, lead: c ? hold : undefined };
+  if (!x || !x.code.startsWith("split")) return { title: c ? t("dvNoSplit") : hold, lead: c ? [hold, ...c.one_value.map((y) => said(t, y))].join(" ") : undefined };
   const up = x.code === "split_high", v = (k: string) => (typeof x.args[k] === "number" ? val(x.args[k]) : String(x.args[k])), all = x.args.yes === x.args.of;
   const words = { c: `\u2068${v("input")}\u2069`, v: v("value"), yes: v("yes"), of: v("of"), yes2: v("yes2"), of2: v("of2") };
   return { title: t(up ? (all ? "dvAbove" : "dvMostAbove") : all ? "dvBelow" : "dvMostBelow", words), lead: t(up ? "dvReasonAbove" : "dvReasonBelow", words) };

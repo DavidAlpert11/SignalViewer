@@ -453,6 +453,8 @@ export interface Conclusion {
   chosen: (Chosen & { now: { set: number; goal: number | null; holds: boolean | null; rank: number | null; stands: Stands | null; beside: Beside; said: Concluded | null } | null;
     beaten_by: { values: Values; goal: number; set: number } | null; said: Concluded }) | null;
   said: Concluded[]; facts: Concluded[]; split: Concluded | null; silent: string;
+  /** no single input separates them: a value at which none, or every one, holds - with its count */
+  one_value: Concluded[];
   next: { how: "near"; runs: number } | null;
 }
 export interface LeftOut { column: string; values: number; at: (string | number)[] }
