@@ -33,7 +33,8 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Behind *More*, Design choices and *Decide, in full* say what the headline says:** each combination where it was measured, and no recommendation of their own.
 - **A column set to *not used* is said everywhere:** the whole decision, the design choices and the report say it was not taken into account and at what each was measured, and speak of no worst case over it.
 - **With *Only this* on a table, the picture draws only its rows,** as the headline counts.
-- **Your own conclusion heads the page for the boss and the report** also when no combination was chosen: nothing beside it says that there is none. The limits are always on the page.
+- **Your own conclusion heads the page for the boss and the report** also when no combination was chosen: nothing beside it says that there is none. The limits are always on the page, and which rounds or tables are not counted.
+- **The decision across a column says *not known* where combinations were not run in every case,** and offers no compromise over what nobody measured. A number (2, 3) is the same combination as in Results, values have the same digits, and *Compromise* is one choice on the whole page.
 
 **Sweeps: tables, rounds and tomorrow**
 

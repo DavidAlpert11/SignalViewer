@@ -658,7 +658,10 @@ def _verdict(table: pd.DataFrame, q: Dict) -> Optional[Dict[str, Any]]:
     final = head["state"] not in (*NOT_FINAL, "by_scenario")
     src = source_of(p.df) or source_of(table) or ""
     each = missed(p, q, a["data"]["#holds"] == 1, src) if head["state"] == "by_scenario" else None
-    return {"head": head, "final": final, "star": best["values"] if head["state"] in ("ok", "luck") and best else None, "judged": int(a["counts"]["judged"]), "source": src,
+    def whole(i: int) -> Dict[str, Any]:                      # (with the table it is from: two may have the same values)
+        return {x: _py(a["data"][x][i]) for x in p.params}
+    return {"head": head, "final": final, "star": whole(best["set"]) if head["state"] in ("ok", "luck") and best else None,
+            "places": [{"n": x["n"], "values": whole(x["set"])} for x in c["places"] if not x["star"]], "judged": int(a["counts"]["judged"]), "source": src,
             "each": (each or {}).get("each"), "left": c["left"]}
 
 

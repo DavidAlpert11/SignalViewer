@@ -353,7 +353,7 @@ def test_the_trade_off_between_the_plan_and_the_rest():
     assert k["x"] == pytest.approx(0.0325, abs=5e-4) and k["y"] == pytest.approx(0.015, abs=5e-4) and k["fails"] == 0
     assert len(t["points"]) == 9 and all(p["x"] is None or p["fails"] or p["set"] in t["front"] for p in t["points"])
     md = sweep_decision.part(r, "en", figures=False)
-    assert "The #4 setting for payload_kg = 1 (**kp 1.2 · kd 0.15 · filter_hz 40**) gives up **3.3%** there and loses at most **1.5%**" in md
+    assert "The #4 combination for payload_kg = 1 (**kp 1.2 · kd 0.15 · filter_hz 40**) gives up **3.3%** there and loses at most **1.5%**" in md
     assert decide(r, {"plan": 2}).trade["plan"] != t["plan"]                   # another plan, another trade
     one = transfer(df, q, "payload_kg", values=[1, 2])
     assert decide(one, {"offCases": [2]}).trade is None                         # one case: nothing to trade

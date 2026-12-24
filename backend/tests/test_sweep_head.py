@@ -841,3 +841,48 @@ def test_no_screen_speaks_of_a_scenario_that_is_not_used():
             seen.add("options")
         seen |= {"one" if one else "many", "mine" if mine else "star" if best else "none"}
     assert seen == {"options", "one", "many", "mine", "star", "none"}, seen
+
+
+def test_no_offer_over_cases_a_combination_was_not_run_in():
+    """The second checker: across wind, "no setting meets the limits in every case", though none was run at more than one wind (not known,
+    not "none"); a "Compromise" beside it; and Decide's #2 was another combination than Results' 2."""
+    from app import sweep_decision
+    from svcore.sweep.boss_picture import number
+    from svcore.sweep.decision import decide
+    from svcore.sweep.transfer import transfer_spec
+    g = random.Random(11)
+    seen = set()
+    for n in range(60):
+        winds, most = (0, 5, 10)[:g.randint(2, 3)], g.choice((1, 2, 3))
+        d = [[a, b, w, g.randint(20, 300) / 7, g.randint(1, 20)] for a in range(4) for b in range(3) for w in g.sample(winds, min(len(winds), g.randint(1, most) if n % 4 else 3))]
+        df = pd.DataFrame(d, columns=["a", "b", "wind", "miss", "over"])
+        lim = g.choice((6, 12, 19))
+        q = {"roles": {"a": "param", "b": "param", "wind": "hold", "miss": "output", "over": "output"}, "goal": {"column": "miss", "direction": "min"}, "conditions": [{"column": "over", "op": "<=", "value": lim}]}
+        r = transfer_spec(df, q, {"columns": ["wind"]})
+        x, e = decide(r), sweep_decision.spec(r, "en")
+        scope = [r["grid"]["cases"][w]["value"] for w in x.D]
+        ran = {s: dict(zip(y.wind, y.over <= lim)) for s, y in df.groupby(["a", "b"])}
+        every = [s for s, y in ran.items() if all(w in y for w in scope)]
+        maybe = [s for s, y in ran.items() if s not in every and all(y.get(w, True) for w in scope)]
+        good = [s for s in every if all(ran[s][w] for w in scope)]
+        assert (x.everywhere, x.open, x.safest is not None) == (len(every), len(maybe), bool(good) and bool(scope)), n
+        said_ = BARE(sweep_decision.part(r, "en", figures=False))
+        if len(scope) > 1:
+            if not every:
+                assert "Compromise" not in said_ and "loosen the limits" not in said_ and x.compromise is None and x.trade is None, said_
+                seen.add("apart")
+            elif not good and maybe:
+                assert e["head"]["each"] or f"run in every case ({len(every)}) none meets the limits there; not run in all of them: {len(maybe)} more" in said_, said_
+                seen.add("open")
+            elif not good:
+                assert e["head"]["each"] or "no combination meets the limits in every case" in said_, said_
+                seen.add("none")
+            else:
+                seen.add("good")
+        for y in re.findall(r"✓ ([\d.]+) \(", said_):
+            assert y in {number(v) for v in df.miss}, (n, y)
+        # one number, one combination: the page has Results' numbers
+        c = conclusion(prepare(df, q), answer(prepare(df, q), q), q)
+        whole = transfer_spec(df, q, {"whole": True})
+        assert [(whole["grid"]["sets"][i], k) for i, k in sweep_decision.spec(whole, "en")["head"]["places"]] == [([y["values"]["a"], y["values"]["b"]], y["n"]) for y in c["places"] if not y["star"]], n
+    assert seen == {"apart", "open", "none", "good"}, seen
