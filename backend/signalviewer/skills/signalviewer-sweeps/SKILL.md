@@ -183,9 +183,11 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    found: ask the user where the program writes it, `--written-to "../logs/flight_{{run_index}}.bin"`.
 7. Keep it: `study-setup save STUDY tuning` (columns, goal, run - no rounds); another study: `study-new
    other.svstudy.json --setup tuning`; part of it into one that is there: `study-setup use STUDY tuning --parts goal`.
-   For their boss: `study-report STUDY --out page.html` (or `.pdf`, `.docx`; `--lang he`, `--name "..."`, `--how` with how it
-   was done) - the very page the app shows: choose first (`study-choose`), else it says that nothing was chosen. The whole
-   report of the study, its set-up and rounds: `--full`.
+   For their boss: `study-report STUDY --out page.html` (or `.pdf`, `.docx`; `--lang he`, `--name "..."`, `--how` with
+   how it was done) - the very page the app shows: choose first (`study-choose`), else it says that nothing was
+   chosen. `--mine "..."`: the user's own conclusion, in their words (never yours; not given: the one they wrote in
+   the app). A choice that is not solid has *What is known of it* in place of *Why it can be trusted*: say so before
+   they send it. The whole report of the study, its set-up and rounds: `--full`.
 8. Stop a loop that runs elsewhere (the app, another terminal): `study-stop STUDY` (after its round), `--now` (at once).
 
 9. A night of runs: a round that was cut off (the app or the PC closed) goes on with the missing runs only - the same

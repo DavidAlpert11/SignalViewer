@@ -44,7 +44,7 @@ From the command line: `signalviewer-cli summarize examples/folder_of_flights --
 
 **a smart sweep on your PC** - the guide has three steps (*Next round*, *Run until converged*, *Open the three drones' study*); the demo of [the smart sweep](../smart-sweep-demo.md): a real simulation program
 (`examples/smart_sweep_demo/sim.py`) run on your workers; *Next round* runs 768 coarse runs, *Run until converged* proposes
-where to run next and finds the full grid's optimum with about 64 times fewer runs. Its second study,
+where to run next and finds the full grid's optimum with about 56 times fewer runs. Its second study,
 [one parameter set for three drones](../common-gains.md) (`examples/drones`), is the same drones with their grid already run:
 **14 of 150 gain values meet the limits for every drone**, and the Pareto table says which.
 
