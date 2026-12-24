@@ -490,7 +490,7 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     if near and not near.get("error") and near["runs"]:
         nxt.append(t("bpNextCloser", n=t.n(near["runs"]), mark="✓" if apart else "○" if open_star(c) else "★"))
     # a promise only of what is solid and meets the limits; else the same lines are what is known
-    sure = bool(its) and its.get("stands") == "solid" and its.get("holds") is not False
+    sure = its is not None and its.get("stands") == "solid" and its.get("holds") is not False
     sections = [(t("bpTrust" if sure else "bpKnown"), trust, False), (t("bpMind"), [t.said(x) for x in c.get("facts") or [] if x["code"].startswith("unequal")], False), (t("bpChange"), change, breaks), (t("bpNext"), nxt, False)]
     cards = [(x, [z for z in y if z], w) for x, y, w in sections]
     left = [*longer, *(z for _, y, _ in cards for z in y[LINES:])]

@@ -266,7 +266,7 @@ def test_the_chosen_one_that_fails_is_said_once_beside_the_number(made):
     """Truth 4, 3: it stood twice under *What would change it*, and nowhere else."""
     text, _, _ = _ranked(made, lambda d: d["tables"][0].update(constraints=["miss <= 15"]))
     assert text.count("does not meet the limit now") == 1
-    assert text.index("does not meet the limit now") < text.index("Why it can be trusted") and "Allowed: at most 15. The chosen one does not" in text
+    assert text.index("does not meet the limit now") < text.index("What is known of it") and "Allowed: at most 15. The chosen one does not" in text
 
 
 def test_with_nothing_chosen_a_limit_is_told_once(made):
@@ -281,7 +281,7 @@ def test_with_nothing_chosen_a_limit_is_told_once(made):
         d["tables"][0]["roles"]["time"] = "output"
     text, _, _ = _ranked(made, change)
     head, rest = text.split("**13** ")
-    assert "time 21.5 of at most 24" in head and "21.5" not in rest.split("**Why it can be trusted")[0], text[:900]
+    assert "time 21.5 of at most 24" in head and "21.5" not in rest.split("**What is known of it")[0], text[:900]
 
 
 def test_the_rows_left_out_are_counted_one_way(made):
