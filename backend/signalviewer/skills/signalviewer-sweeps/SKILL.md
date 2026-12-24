@@ -72,7 +72,8 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    - Start from an example: `signalviewer-cli study-example` lists them; `signalviewer-cli study-example NAME
      --out DIR --json` writes one fresh (its study path in `path`).
    - Read it: `signalviewer-cli study-show STUDY --json` - the space, round 1, the next round's engine, the run, the
-     stop, the judge, the design choices and each branch's best, the rounds done, the best set.
+     stop, the judge, the design choices and each branch's best, the rounds done, the best set; `head` (the page's headline),
+     `computed_on` and `warnings`.
    - Columns, goal and limits: `signalviewer-cli study-set STUDY --column miss=output --goal miss:min --condition "time <= 25"`
      (`--column azimuth=param:20:5:80`, `--column wind=hold:0,5,10`, `--rename A=B`, `--remove A`, `--file A=config.xml`,
      `--link A,B`, `--only-where "distance > azimuth * 10"`; several goals with weights: `--goal miss:min:3 --goal time:min`).
@@ -149,13 +150,15 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
 ```
 
 1. Read `understood` to the user in a line (what is the run's number, the results folder, the inputs) and ask what
-   `unsure` and `ask` say. **Always ask of each input that will vary: is it chosen (`param`), must the result hold in
+   `unsure` and `ask` say. The results folder's row says the real folders of rounds 1 and 2 (`args.first`, `args.second`). **Always ask of each input that will vary: is it chosen (`param`), must the result hold in
    all its values (`hold`), or is it assumed (`assume`: they plan by one value and it may turn out otherwise)?** Never decide it yourself. A row read wrong: `--correct 3=fixed`.
 2. Their answers: `study-set STUDY --column azimuth=param:20:5:80 --column wind=hold:0,5,10 --json`. An assumed input: `--column
    payload=assume:80,100,120 --set assumed.payload=100`. A value they would rather take, for a reason that is not a result: `--set prefer.gain=1`.
 3. `study-preview STUDY --json`: say how many runs that is and show the first command. Ask before running anything.
 4. `study-try STUDY --yes --json`: one run. Offer `outputs_found`; then `--take-outputs miss,time`.
-5. `study-set STUDY --goal miss:min --condition "time <= 25"`, then `study-loop STUDY --yes --max-rounds 1 --json`.
+   After a round too: with nothing new to run, a run already sent is tried again.
+5. `study-set STUDY --goal miss:min --condition "time <= 25"` (a result that came back with a round is taken as a column by
+   itself), then `study-loop STUDY --yes --max-rounds 1 --json`.
    Later rounds: the same command again (exit 3: nothing left in the values typed - offer finer ones).
 6. The answer (`study-loop`, `study-show`, `study-rank`, `study-rounds`): the best with `computed_on` and `warnings`.
    **`runs_missing` or `round_not_matched`: there is no final best** - say "x of y runs came back", then the best so far.
@@ -178,7 +181,9 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    found: ask the user where the program writes it, `--written-to "../logs/flight_{{run_index}}.bin"`.
 7. Keep it: `study-setup save STUDY tuning` (columns, goal, run - no rounds); another study: `study-new
    other.svstudy.json --setup tuning`; part of it into one that is there: `study-setup use STUDY tuning --parts goal`.
-   For their boss: `study-report STUDY --out report.html`.
+   For their boss: `study-report STUDY --out page.html` (or `.pdf`, `.docx`; `--lang he`, `--name "..."`, `--how` with how it
+   was done) - the very page the app shows: choose first (`study-choose`), else it says that nothing was chosen. The whole
+   report of the study, its set-up and rounds: `--full`.
 8. Stop a loop that runs elsewhere (the app, another terminal): `study-stop STUDY` (after its round), `--now` (at once).
 
 9. A night of runs: a round that was cut off (the app or the PC closed) goes on with the missing runs only - the same

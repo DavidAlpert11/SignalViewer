@@ -186,7 +186,8 @@ def edit(req: EditReq):
     d = _study(req.study) if req.study is not None else study_edit.new_study(req.name)
     refused = None
     try:
-        d = study_edit.apply(d, req.edits)
+        from svcore import loop
+        d = study_edit.apply(d, loop.with_results(d, req.study_path, req.edits)[0] if req.study_path else req.edits)
     except study_edit.EditError as e:
         refused = e.as_dict()
     return {"study": d, "columns": study_edit.columns(d), "refused": refused, **_checked(d, req.study_path)}
