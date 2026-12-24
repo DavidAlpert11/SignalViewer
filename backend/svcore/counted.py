@@ -240,6 +240,7 @@ def of_table(path: str, study: Any = None) -> Optional[Counting]:
     question's own block {path, table, not_counted, left_out, gone_on_without, fill, only} - what the page holds and has
     not saved yet wins over the file (fill / only by the study's column names)."""
     from svcore import launcher
+    from svcore.whole import plans_runs
     said: Dict[str, Any] = study if isinstance(study, dict) else {}
     c: Optional[Counting] = None
     spath, tid = str(said.get("path") or ""), str(said.get("table") or "")
@@ -256,6 +257,8 @@ def of_table(path: str, study: Any = None) -> Optional[Counting]:
             if t is not None and s.history:
                 c = of_study(s, t, own_names=True)
                 c.version = f"{spath}|{t.id}|{stamp}|{_ended(s, s.history[-1])}"
+            elif t is not None and plans_runs(s):        # its runs are made outside the app: one that lacks a scenario is missing
+                c = Counting(version=f"{spath}|{t.id}|{stamp}")
         except Exception:           # noqa: BLE001 - a study that no longer opens: the table's own columns say what they can
             c = None
     if not said:

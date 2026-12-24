@@ -29,6 +29,15 @@ def judged_on(ran: Any, asked: Any, ready: bool, sampled: bool = False) -> Any:
     * a study with rounds: in every scenario it should have had - one that lacks a scenario is missing, it does not hold -
       unless the study itself chose or sampled the scenarios (`sampled`)."""
     return (ran > 0) if ready or sampled else (ran == asked) & (ran > 0)
+
+
+def plans_runs(study: Any) -> bool:
+    """A study that says which scenarios its combinations are to run in (it sent rounds, or its start names them - the runs may
+    be made outside the app): one that lacks a scenario is missing, whatever file its rows came in. Else its table is a
+    ready one."""
+    return bool(study.history or (study.start is not None and getattr(study.start, "scenarios", None)))
+
+
 FIRST = 10                                   # combinations completed in one round, the best so far first
 
 

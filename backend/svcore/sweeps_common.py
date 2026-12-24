@@ -844,7 +844,9 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
     tol = {p.name: float(p.tolerance or 0) for p in s.shared}
     from svcore import scenarios
     partial_ok = scenarios.settings(s).mode != "all"
-    answers = [answer_table(td, tol, partial_ok, len(tds) == 1) for td in tds]
+    from svcore.whole import plans_runs
+    ready = len(tds) == 1 and not plans_runs(s)
+    answers = [answer_table(td, tol, partial_ok, ready) for td in tds]
     values = list(dict.fromkeys(k for a in answers for k in a.by_s))
     try:
         values.sort()
@@ -884,7 +886,7 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
             for r, k in zip(feas, key):
                 r["score"] = round(float(k), 6)
         # (a ready table: those measured in every scenario first - only among them is the first one the best, C4)
-        late = [not partial_ok and len(tds) == 1 and tds[0].counting is None and r["incomplete"] for r in feas]
+        late = [not partial_ok and ready and tds[0].counting is None and r["incomplete"] for r in feas]
         order = sorted(range(len(feas)), key=lambda i: (late[i], not front[i], float(key[i])))
         for k, i in enumerate(order):
             feas[i]["rank"] = k + 1
