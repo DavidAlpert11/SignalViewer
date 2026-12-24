@@ -69,6 +69,8 @@ export const he: typeof en = {
   tpGoOn: "להמשיך: הטוב מבין אלה שחזרו",
   tpMissing: "{n} מתוך {sent} ריצות לא חזרו.",
   tpMissing1: "ריצה אחת מתוך {sent} לא חזרה.",
+  tpMissingOf1: "(סבב {k}.)",
+  tpMissingOf: "(סבבים {k}.)",
   tpMissingBest: "הטוב מבין אלה שחזרו: {best}.",
   tpBetter: "ב{name}, שלא נספר, יש טוב יותר: {best}.",
   tpCountIt: "לספור אותו",

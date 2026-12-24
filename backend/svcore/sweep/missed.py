@@ -49,11 +49,12 @@ def rows_ok(p: Prepared, q: Dict) -> Optional[np.ndarray]:
     return ok & ~_goal_blank(p, q)
 
 
-def missed(p: Prepared, q: Dict, holds: np.ndarray, source: str = "") -> Optional[Dict[str, Any]]:
+def missed(p: Prepared, q: Dict, holds: np.ndarray, source: str = "", always: bool = False) -> Optional[Dict[str, Any]]:
     """None when every set ran in every scenario (then the ordinary answer is the answer). Else {sets, missed, whole,
     holding, holds, each: [{at, runs, sets, holding, best}], goal, by_table?}. holds: the answer's `#holds` - how many hold is
-    never counted a second way here. `source`: the column that says which table a run came from."""
-    if not p.holds or not p.n_sets or bool((p.covered == p.n_combos).all()) or "mc_seed" in (q.get("roles") or {}).values():
+    never counted a second way here. `source`: the column that says which table a run came from. `always`: also where every
+    set ran in every scenario (a part of a table, to be set beside another part)."""
+    if not p.holds or not p.n_sets or not always and bool((p.covered == p.n_combos).all()) or "mc_seed" in (q.get("roles") or {}).values():
         return None
     if not is_ready(p):                      # a study's own table is judged strictly (A1)
         return None

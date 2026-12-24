@@ -20,7 +20,9 @@ import { fmtValue } from "../../sweeps/scales";
 import { ramp, rampCss } from "../../sweeps/colors";
 import { say } from "../../sweeps/notify";
 import { putAcrossInReport } from "../../sweeps/reportPart";
-import { acrossOf, assumptionsOf, combosInLikelyOrder, inLikelyOrder, useSweeps, wireQuestion, type Study } from "../../sweeps/state";
+import { acrossOf, assumptionsOf, combosInLikelyOrder, inLikelyOrder, useSweeps, type Study } from "../../sweeps/state";
+import { partOf } from "../../sweeps/coverage";
+import { conclusionQuestion, fileOf } from "../../sweeps/conclusion";
 import { startJob } from "../../files";
 import { goFlow } from "../../sweeps/goFlow";
 import { showPareto } from "../../sweeps/showPareto";
@@ -30,7 +32,8 @@ const ROBUST = "*";
 const SERIES = 8;                                   // --acr-1 .. --acr-8 (sweeps.css): a value's colour follows the value
 
 /** The question as the whole table asks it: Split by's value shown does not narrow the column studied. */
-const acrossQuestion = (s: Study) => wireQuestion({ ...s, view: { ...s.view, splitValue: null } });
+// (with the decision, also one not saved yet: the page must not call another the one to take)
+const acrossQuestion = (s: Study) => conclusionQuestion({ ...s, view: { ...s.view, splitValue: null } });
 
 /** The columns that can be studied value by value: the scenarios and the parameters. */
 const acrossColumns = (s: Study) => s.columns.filter((c) => (c.role === "hold" || c.role === "param") && !s.question.removed.includes(c.name));
@@ -127,11 +130,17 @@ export default function AcrossView({ study }: { study: Study }) {
   const orderCols = assumed.length ? assumed : column ? [column] : [];
   const order = Object.fromEntries(orderCols.filter((c) => spec?.order?.[c]?.length).map((c) => [c, spec!.order![c]]));
   const hasOrder = Object.keys(order).length > 0;
+  // (what the study assumes is the case it plans for: first, as the server puts it)
+  const plans = study.question.assumed ?? (fileOf(study) as { assumed?: Record<string, string | number> } | null)?.assumed ?? {};
+  const inOrder = <T extends string | number>(vs: T[], c: string): T[] => {
+    const of = inLikelyOrder(vs, order[c]), at = of.findIndex((v) => plans[c] !== undefined && String(v) === String(plans[c]));
+    return at > 0 ? [of[at], ...of.filter((_, i) => i !== at)] : of;
+  };
   const raw = multi ? combosOf(study, assumed, pairing) : null;
-  const listed = raw ? combosInLikelyOrder(raw, assumed, order) : null;
+  const listed = raw ? combosInLikelyOrder(raw, assumed, Object.fromEntries(assumed.filter((c) => order[c] || plans[c] !== undefined).map((c) => [c, inOrder(keptValues(study, c) ?? [], c)]))) : null;
   const dropped = new Set((spec?.drop ?? []).map(comboLabel));
   const values: (string | number)[] = multi ? (listed ?? []).map(comboLabel).filter((l) => !dropped.has(l))
-    : inLikelyOrder(cols.find((c) => c.name === column)?.values ?? [], order[column]);
+    : inOrder(cols.find((c) => c.name === column)?.values ?? [], column);
   const goal = study.question.goal?.column;
   const set = (p: Partial<AcrossSpec>) => st.setAcross({ ...(stored ?? {}), ...(assumed.length ? { column, columns: assumed } : { column }), ...(spec ?? {}), ...p } as AcrossSpec);
   const question = acrossQuestion(study);
@@ -220,7 +229,7 @@ export default function AcrossView({ study }: { study: Study }) {
   );
   return (
     <div className="sw-across-view" data-testid="across" data-multi={multi ? "1" : "0"}>
-      {!(several && whole) && <p className="sw-step-intro">{t(isOptions ? "swAcOptIntro" : whole ? "swAcWholeIntro" : "swAcIntro")}</p>}
+      {!(several && whole) && !(whole && partOf(study)) && <p className="sw-step-intro">{t(isOptions ? "swAcOptIntro" : whole ? "swAcWholeIntro" : "swAcIntro")}</p>}
       {!whole && !assumed.length && <div className="sw-row sw-across-bar">
         {assumed.length ? <span className="sw-row sw-across-assume" title={t("swAcAssumeHint")}>{t("swAcAssumptions")}:
           {assumed.map((c) => <b key={c}>{c}</b>)}</span>
@@ -278,7 +287,7 @@ export default function AcrossView({ study }: { study: Study }) {
             <summary>{t("swAcOrder")}</summary>
             <p className="hint">{t("swAcOrderHint")}</p>
             {orderCols.map((c) => {
-              const vs = inLikelyOrder(keptValues(study, c) ?? [], order[c]);
+              const vs = inOrder(keptValues(study, c) ?? [], c), held = plans[c] !== undefined && String(vs[0]) === String(plans[c]) ? 1 : 0;
               const move = (i: number, d: number) => {
                 const next = [...vs];
                 [next[i], next[i + d]] = [next[i + d], next[i]];
@@ -288,9 +297,9 @@ export default function AcrossView({ study }: { study: Study }) {
                 <b>{c}</b>
                 {vs.length > 40 ? <span className="hint">{t("swAcOrderMany", { n: vs.length })}</span> : vs.map((v, i) => (
                   <span key={String(v)} className="sw-across-order-v" data-v={String(v)}>
-                    <button className="btn ghost sm" disabled={i === 0} title={t("swAcMoreLikely")} aria-label={`${t("swAcMoreLikely")}: ${v}`} onClick={() => move(i, -1)}>{lang === "he" ? "›" : "‹"}</button>
+                    <button className="btn ghost sm" disabled={i <= held} title={t("swAcMoreLikely")} aria-label={`${t("swAcMoreLikely")}: ${v}`} onClick={() => move(i, -1)}>{lang === "he" ? "›" : "‹"}</button>
                     <span className="sw-across-rank" title={t("swAcRankHint", { n: i + 1 })}>#{i + 1}</span><b>{String(v)}</b>
-                    <button className="btn ghost sm" disabled={i === vs.length - 1} title={t("swAcLessLikely")} aria-label={`${t("swAcLessLikely")}: ${v}`} onClick={() => move(i, 1)}>{lang === "he" ? "‹" : "›"}</button>
+                    <button className="btn ghost sm" disabled={i < held || i === vs.length - 1} title={t("swAcLessLikely")} aria-label={`${t("swAcLessLikely")}: ${v}`} onClick={() => move(i, 1)}>{lang === "he" ? "‹" : "›"}</button>
                   </span>))}
               </div>;
             })}

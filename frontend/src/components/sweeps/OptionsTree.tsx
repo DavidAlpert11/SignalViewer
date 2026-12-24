@@ -1,7 +1,11 @@
 /* SX3: the design choices in Results - the tree answered by the server branch by branch (svcore/sweep/options.py):
-   each node its best set, the goal, the limiting margin, the price against its best sibling, "no set holds" with the
+   each node its best combination, the goal, the price against the best of the choices beside it (measured in some scenarios only: the best in
+   each, and no price), "none meets the limits" with the
    closest set; folded to any level. Shown when the question has design choices. */
 import { noScenario } from "../../sweeps/coverage";
+import { setSaid } from "../../sweeps/conclusion";
+import { SOURCE } from "../../sweeps/readyTables";
+import { stem } from "../../sweeps/stripText";
 import { useEffect, useState } from "react";
 import { useT, type TFn } from "../../i18n";
 import { sweepApi } from "../../sweeps/api";
@@ -9,6 +13,10 @@ import { wireQuestion, type Study } from "../../sweeps/state";
 import { fmtValue } from "../../sweeps/scales";
 import type { OptionSet, OptionTreeAnswer, OptionTreeNode } from "../../sweeps/options";
 
+/** A choice by its name: a table of several by its own, not by the column that says which. */
+const nameOf = (n: OptionTreeNode): string => (n.column === SOURCE ? stem(n.value) : `${n.column} ${n.value}`);
+/** The scenario columns the choices are compared at. */
+const holdsOf = (ns: OptionTreeNode[]): string[] => Object.keys(ns.find((n) => n.each?.length)?.each![0].at ?? {});
 const num = (v: number | null | undefined) => (v === null || v === undefined ? "–" : fmtValue(v));
 const setText = (s: OptionSet) => Object.entries(s.params).map(([k, v]) => `${k}=${v === null ? "–" : typeof v === "number" ? fmtValue(v) : v}`).join(", ");
 
@@ -38,7 +46,7 @@ export default function OptionsTree({ study }: { study: Study }) {
   return (
     <details className="sw-fold sw-opt-tree" open data-testid="sw-options-tree">
       <summary><b>{t("swOptionsTree")}</b></summary>
-      <p className="hint">{t(noScenario(study) ? "swOptionsTreeLeadFlat" : "swOptionsTreeLead")}</p>
+      {a && <p className="hint">{t(a.where ? "swOptionsTreeLeadAt" : noScenario(study) ? "swOptionsTreeLeadFlat" : "swOptionsTreeLead", { h: `\u2068${holdsOf(a.children).join(" + ")}\u2069` })}</p>}
       {!q.goal ? <p className="hint">{t("swOptionsNoGoal")}</p>
         : r?.key === key && r.err ? <p className="sw-error">{r.err}</p>
         : !a ? <p className="hint">{t("swReading")}</p> : (
@@ -50,9 +58,9 @@ export default function OptionsTree({ study }: { study: Study }) {
                 </select>
               </label>
             )}
-            <p className="hint"><bdi dir="ltr">{a.goal.column}</bdi> ({a.goal.direction})</p>
+            <p className="hint">{t(a.goal.direction === "max" ? "rvLarge" : "rvSmall", { c: `\u2068${a.goal.column}\u2069` })}</p>
             <ul className="sw-opt-nodes" role="tree">{a.children.map((n) => <Node key={n.label} t={t} n={n} depth={1} fold={fold} siblings={a.children} />)}</ul>
-            {!noScenario(study) && <p className="hint sw-opt-note">{t("swOptionsSplitNote")}</p>}
+            {!!q.split && <p className="hint sw-opt-note">{t("swOptionsSplitNote")}</p>}
           </>
         )}
     </details>
@@ -63,17 +71,20 @@ function Node({ t, n, depth, fold, siblings }: { t: TFn; n: OptionTreeNode; dept
   const win = siblings.find((x) => x.isBest);
   const head = (
     <span className="sw-opt-node-head">
-      <span className={`sw-tag${n.isBest ? " sw-opt-win" : ""}`}><bdi dir="ltr">{n.column}={n.value}</bdi></span>
-      {n.best ? <b className="sw-opt-goal" dir="ltr">{num(n.best.goal)}</b> : <span className="sw-warn-txt">{t("swOptionsNoneHolds")}</span>}
+      <span className={`sw-tag${n.isBest ? " sw-opt-win" : ""}`}><bdi dir="ltr">{nameOf(n)}</bdi></span>
+      {n.each ? null : n.best ? <b className="sw-opt-goal" dir="ltr">{num(n.best.goal)}</b> : <span className="sw-warn-txt">{t("swOptionsNoneHolds")}</span>}
       {n.isBest ? <span className="hint">{t("swOptionsBest")}</span>
-        : n.price !== null && n.price !== undefined && win ? <span className="hint">{t("swOptionsPrice", { p: num(n.price), v: win.value })}{n.pricePct !== null && n.pricePct !== undefined ? ` (${num(n.pricePct)} %)` : ""}</span> : null}
+        : n.price !== null && n.price !== undefined && win ? <span className="hint">{t("swOptionsPrice", { p: num(n.price), v: win.column === SOURCE ? stem(win.value) : win.value })}{n.pricePct !== null && n.pricePct !== undefined ? ` (${num(n.pricePct)} %)` : ""}</span> : null}
     </span>
   );
   const body = (
     <div className="sw-opt-node-body">
       <div className="hint">{t("swOptionsBranchRuns", { sets: n.sets.toLocaleString(), holding: n.holding.toLocaleString() })}</div>
-      {n.best && <div className="sw-opt-set" dir="ltr">{setText(n.best)}</div>}
-      {!n.best && n.closest && <div className="hint">{t("swOptionsClosest", { s: setText(n.closest) })}</div>}
+      {n.each && <ul className="sw-opt-each">{n.each.map((x, i) => (
+        <li key={i} data-star={x.star ? 1 : undefined}><bdi>{setSaid(x.at)}</bdi>: {x.goal === null ? <span className="hint">{t("swOptionsNoneHolds")}</span> : <>{x.star && <span className="fr-star ok">★</span>}<b dir="ltr">{num(x.goal)}</b> · <bdi>{setSaid(x.params ?? {})}</bdi></>}
+          <span className="hint"> · {t("rvByTableOf", { k: x.holding, n: x.sets, p: Math.round((100 * x.holding) / Math.max(1, x.sets)) })}</span></li>))}</ul>}
+      {!n.each && n.best && <div className="sw-opt-set" dir="ltr">{setText(n.best)}</div>}
+      {!n.each && !n.best && n.closest && <div className="hint">{t("swOptionsClosest", { s: setText(n.closest) })}</div>}
       {n.why && <div className="hint">{n.why}</div>}
     </div>
   );

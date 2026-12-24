@@ -614,8 +614,32 @@ def _transfer_spec(table: pd.DataFrame, q: Dict, spec: Dict, progress: Optional[
                     top=int(spec.get("top") or 1), robust=spec.get("robust", True) is not False,
                     pairing=str(spec.get("pairing") or "all"), drop=spec.get("drop") or None, progress=progress,
                     order=order or None, whole=bool(spec.get("whole")))
+    r = {**r, "verdict": _verdict(table, q)}
     mine = q.get("chosen")
     return {**r, "decided": dict(mine["set"])} if isinstance(mine, dict) and isinstance(mine.get("set"), dict) else r
+
+
+def _verdict(table: pd.DataFrame, q: Dict) -> Optional[Dict[str, Any]]:
+    """What the study concludes, for the decision pages to print (W9: they decide nothing of their own): the head, the best by its
+    values while it is final, how many can be judged, which column says the table; measured in some scenarios only: the best in each."""
+    from svcore.sweep.conclusion import conclusion
+    from svcore.sweep.evaluate import source_of
+    from svcore.sweep.headline import NOT_FINAL
+    from svcore.sweep.missed import missed
+    try:
+        p = prepare(table, {k: v for k, v in q.items() if k not in ("assume", "prefer", "chosen")})
+        a = answer(p, p.asked[1] if p.asked else q)
+        c = conclusion(p, a, q)
+    except (QuestionError, KeyError, ValueError):              # (the page has its numbers all the same)
+        return None
+    head, best = c.get("head"), c.get("best")
+    if not head:
+        return None
+    final = head["state"] not in (*NOT_FINAL, "by_scenario")
+    src = source_of(p.df) or source_of(table) or ""
+    each = missed(p, q, a["data"]["#holds"] == 1, src) if head["state"] == "by_scenario" else None
+    return {"head": head, "final": final, "star": best["values"] if head["state"] in ("ok", "luck") and best else None, "judged": int(a["counts"]["judged"]), "source": src,
+            "each": (each or {}).get("each")}
 
 
 def _every(per: List[_Value], column: str, params: List[str], assume: Sequence[str] = ()) -> Optional[Dict[str, Any]]:

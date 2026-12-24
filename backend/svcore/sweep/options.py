@@ -264,8 +264,39 @@ def _leaf(table: pd.DataFrame, q: Dict, tree: Dict, path: List[Tuple[str, str]],
     tops = [_set_of(V, i) for i in V.ranked[:top]]
     ci = closest_index(V) if not tops else None
     return {**base, "runs": int(len(V.p.df)), "sets": int(V.p.n_sets), "holding": int(V.holds.sum()),
-            "best": tops[0] if tops else None, "top": tops,
+            "best": tops[0] if tops else None, "top": tops, "each": _each(V), "whole": not tops or bool(V.p.covered[V.ranked[0]] == V.p.n_combos),
             "closest": None if ci is None else _set_of(V, ci), "params": list(V.params)}
+
+
+def _each(V: _Value) -> Optional[List[Dict[str, Any]]]:
+    """The best in each scenario by itself, of a ready table (None: a study's own, judged in every scenario - or no scenarios)."""
+    from svcore.sweep.missed import missed
+    m = missed(V.p, V.p.asked[1] if V.p.asked else {}, V.holds, always=True)
+    return None if m is None else [{"at": x["at"], "sets": x["sets"], "holding": x["holding"], "goal": (x["best"] or {}).get("goal"),
+                                    "params": (x["best"] or {}).get("params")} for x in m["each"]]
+
+
+def _stars(kids: List[Dict], sign: Any) -> None:
+    """In each scenario by itself, which of the choices is the best."""
+    best: Dict[Any, float] = {}
+    for x in (y for k in kids for y in k.get("each") or [] if y["goal"] is not None):
+        g = _key(list(x["at"].values()))
+        best[g] = max(best.get(g, -np.inf), sign(x["goal"]))
+    for x in (y for k in kids for y in k.get("each") or []):
+        x["star"] = x["goal"] is not None and sign(x["goal"]) == best[_key(list(x["at"].values()))]
+
+
+def _under(kids: List[Dict], sign: Any) -> List[Dict[str, Any]]:
+    """What a choice with choices under it gives in each scenario: the best of those under it."""
+    out: Dict[Any, Dict[str, Any]] = {}
+    for k in kids:
+        for x in k.get("each") or []:
+            g = _key(list(x["at"].values()))
+            was = out.setdefault(g, {"at": x["at"], "sets": 0, "holding": 0, "goal": None, "params": None})
+            was["sets"], was["holding"] = was["sets"] + x["sets"], was["holding"] + x["holding"]
+            if x["goal"] is not None and (was["goal"] is None or sign(x["goal"]) > sign(was["goal"])):
+                was["goal"], was["params"] = x["goal"], {**{k["column"]: k["value"]}, **(x["params"] or {})}
+    return list(out.values())
 
 
 def answer_tree(table: pd.DataFrame, q: Dict, tree: Optional[Dict] = None, top: int = 3) -> Dict[str, Any]:
@@ -301,8 +332,11 @@ def answer_tree(table: pd.DataFrame, q: Dict, tree: Optional[Dict] = None, top: 
             node["best"] = children[win]["best"] if win is not None else None
             node["bestChild"] = children[win]["value"] if win is not None else None
             node["closest"] = None if win is not None else _closest_child(children)
+            if any(c.get("each") for c in children):
+                node["each"] = _under(children, sign)
             kids.append(node)
         _prices(kids, sign)
+        _stars(kids, sign)
         return kids
 
     root = _node(tree)
@@ -318,16 +352,38 @@ def answer_tree(table: pd.DataFrame, q: Dict, tree: Optional[Dict] = None, top: 
             else:
                 every.append(x)
     flat(children)
-    holding = [x for x in every if x.get("best") and x["best"].get("goal") is not None]
+    # measured in some scenarios only: the best of each scenario, and none over all of them
+    # (set beside each other over all of them, one choice's calm wind would stand against another's strong one)
+    ran = [x for x in every if x.get("each")]
+    where = any(not x["whole"] for x in ran) or len({frozenset(_key(list(e["at"].values())) for e in x["each"]) for x in ran}) > 1
+    if where:
+        _no_overall(children)
+    else:
+        _no_each(children)
+    holding = [] if where else [x for x in every if x.get("best") and x["best"].get("goal") is not None]
     overall = max(holding, key=lambda x: sign(x["best"]["goal"])) if holding else None
-    return {"kind": "tree", "option": str(root["column"]), "children": children,
+    return {"kind": "tree", "where": where, "option": str(root["column"]), "children": children,
             "goal": {"column": goal["column"], "direction": "max" if maximize else "min"},
             "conditions": [c.get("label") or f"{c.get('column')} {c.get('op')} {c.get('value')}"
                            for c in q.get("conditions") or []],
-            "best": children[win]["best"] if win is not None else None,
-            "bestChild": children[win]["value"] if win is not None else None,
+            "best": children[win]["best"] if win is not None and not where else None,
+            "bestChild": children[win]["value"] if win is not None and not where else None,
             "bestLeaf": None if overall is None else overall["label"],
             "leaves": len(every), "runs": sum(x["runs"] for x in every)}
+
+
+def _no_each(kids: List[Dict]) -> None:
+    for k in kids:
+        k["each"] = None
+        _no_each(k.get("children") or [])
+
+
+def _no_overall(kids: List[Dict]) -> None:
+    for k in kids:
+        k.update(price=None, pricePct=None, isBest=False)
+        if "children" in k:
+            k["bestChild"] = None
+            _no_overall(k["children"])
 
 
 def _winner(kids: List[Dict], sign: Any) -> Optional[int]:
