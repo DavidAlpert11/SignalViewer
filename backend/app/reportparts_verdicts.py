@@ -437,6 +437,12 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
     p.say(_identity(p, rids, j, "what" if paper_later else "all"))
     if not paper_later:
         p.say(_how_line(p, rids, j))
+    if len(rids) <= 2:                                   # WA-10: what stands out, the same line the app says over the recording
+        from app.run_line import line
+        for r_ in rids:
+            ln = line(p.store, r_, p.lang)
+            if ln.get("tied"):                           # (the largest single finding is listed below anyway)
+                p.say("%s**%s** %s" % ("%s: " % p.store.get(r_).name if len(rids) > 1 else "", ln["head"], ln["lead"]))
     # A1 / A7 / A11 (engineer, sign-off round 5): page 1's items are the events of the one model (vd.events) - the same
     # ids, spans and merged rows as results.json's `events`; a finding that is not a row (a stage's tracking, a special
     # moment) stays in its section, never joined to a line here

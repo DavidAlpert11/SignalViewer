@@ -4,6 +4,7 @@
 
 ### Added
 
+- **What followed what:** when one gap of a recording keeps coming after another - a motor at its limit and, 0.13 s later, the roll away from its command, 3 of 3 times - the line over the recording and the automatic report's first page say so, with how many times it happened without it. Only when it is well beyond chance and at least three times; it is said as what followed, never as a proven cause.
 - **Landscape, a map layer with no internet:** *Map* > *Landscape* draws the place as it might look - fields, woods, towns, desert, snow and a sea that deepens from the shore - from the heights, roads and shores that ship with the app; in the 3D map and in the report. It says it is drawn, not a photo: the heights, shore, lakes and roads are real, the fields, trees and houses are made up.
 - **The report shows the run in 3D, at its top:** the automatic report of one or two recordings opens with the live scene, not folded - a recording alone with every solution, the curtain to the ground, the attitude along the way, the modes on the track and the truth beside the navigation; a car is drawn as a car. PDF and Word get the same view as a picture that fills the page. No ready part draws a flat map any more.
 - **What stands out, over any recording:** a bench, a vehicle, a flight log - the strongest finding in one line with its time and the mode it was in, how many others there are, what was looked at and what was not, and *Show it*. A level that is lost for a while and comes back (a pressure, a wheel's speed) is found now, longer than a spike.

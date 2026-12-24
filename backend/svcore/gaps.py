@@ -84,7 +84,7 @@ def follows(a: np.ndarray, b: np.ndarray, reach: int) -> Tuple[float, int, float
 def links(g: np.ndarray, channels: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """`channels`: {id, e (on the clock), level, episodes, order (its place in the chain, None: none)}. Of every two that
     were ever out within reach of each other: {a, b, lag, n (times b followed a), alone (a without b), other (b without
-    a), p, sure}: `sure` - it happened twice or more, and chance would not give it over all the pairs asked."""
+    a), p, sure}: `sure` - it happened three times or more, and chance would not give it over all the pairs asked."""
     live = [c for c in channels if c["episodes"]]
     step = float(g[1] - g[0])
     reach = max(3, int(round(max(1.0, 0.01 * (g[-1] - g[0])) / step)))
@@ -109,7 +109,7 @@ def links(g: np.ndarray, channels: Sequence[Dict[str, Any]]) -> List[Dict[str, A
             found.append({"a": a["id"], "b": b["id"], "lag": max(0.0, lag), "n": n, "alone": len(a["episodes"]) - len(used), "other": len(b["episodes"]) - n, "r": r, "p": p,
                           "t": [x["t0"] for x, v in zip(b["episodes"], near) if v]})
     for q in found:
-        q["sure"] = q["n"] >= 2 and q["n"] > q["other"] and q["n"] >= q["alone"] and q["p"] * asked <= SURE * max(1, len(live))
+        q["sure"] = q["n"] >= 3 and q["n"] > q["other"] and q["n"] >= q["alone"] and q["p"] * asked <= SURE * max(1, len(live))
     # of a pair asked both ways, the way the chain runs, else the earlier first
     out: Dict[Tuple[str, str], Dict[str, Any]] = {}
     for q in found:
