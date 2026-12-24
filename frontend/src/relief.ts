@@ -74,10 +74,22 @@ export function sideOf(tr: Pick<Track3, "lat" | "lon">): number | null {
   return Math.cos(look) >= -1e-9 ? look : look + Math.PI;
 }
 
+/** How deep a track is as the camera looks along `look` (radians): 0 a line across the view, 1 as deep as it is long (a loop). */
+export function depthOf(tr: Pick<Track3, "lat" | "lon">, look: number): number {
+  let la0 = Infinity, la1 = -Infinity, lo0 = Infinity, lo1 = -Infinity;
+  const each = (f: (x: number, y: number) => void) => { for (let i = 0; i < tr.lat.length; i++) if (Number.isFinite(tr.lat[i]) && Number.isFinite(tr.lon[i])) f(tr.lon[i], tr.lat[i]); };
+  each((x, y) => { la0 = Math.min(la0, y); la1 = Math.max(la1, y); lo0 = Math.min(lo0, x); lo1 = Math.max(lo1, x); });
+  const my = (la0 + la1) / 2, mx = (lo0 + lo1) / 2, c = Math.cos((my * Math.PI) / 180);
+  let deep = 0, far = 0;
+  each((x, y) => { const e = (x - mx) * c, n = y - my; deep = Math.max(deep, Math.abs(e * Math.sin(look) + n * Math.cos(look))); far = Math.max(far, Math.hypot(e, n)); });
+  return far > 0 ? deep / far : 0;
+}
+
 /** How far the camera stands to see a track of half length `radius` from its side: its length across the wider angle of the
- *  view (fitRange fits a sphere, which leaves a long track a third of the screen); a square, tall view as fitRange. */
-export function sideRange(radius: number, w: number, h: number): number {
+ *  view (fitRange fits a sphere, which leaves a long track a third of the screen); a square, tall view as fitRange.
+ *  `depth` (depthOf): a loop's near side, seen from 24° above, must not fall under the lower edge. */
+export function sideRange(radius: number, w: number, h: number, depth = 0): number {
   const whole = fitRange(radius, w, h);
   if (!(w > 1.4 * h)) return whole;
-  return Math.min(whole, Math.max((1.3 * radius) / Math.tan(Math.PI / 6), 300));
+  return Math.min(whole, Math.max((1.3 * radius) / Math.tan(Math.PI / 6), 1.2 * depth * radius * (0.91 + (0.41 * w) / (h * Math.tan(Math.PI / 6))), 300));
 }

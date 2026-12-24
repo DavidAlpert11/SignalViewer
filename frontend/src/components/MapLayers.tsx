@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useApp } from "../store";
 import { useT, type TKey } from "../i18n";
-import { effectiveBase, isOnlineBase, isPhotoBase, type GeoBase } from "../mapBase";
+import { effectiveBase, isOnlineBase, isPhotoBase, type GeoBase, isOwnBase, tileSrc } from "../mapBase";
 import { removeMyMap, tileAt, useLayerDown, useMyMaps } from "../mapLayers";
 import KeepAreaDialog, { type AreaOf } from "./KeepAreaDialog";
 import MyMapDialog from "./MyMapDialog";
@@ -13,7 +13,7 @@ import MyMapDialog from "./MyMapDialog";
    the network" is on, the Borders switch, My maps (M4) and Keep this area offline… (M3). The choice is the app's
    (remembered, and kept with a session, as before). */
 
-const BUILT_IN: GeoBase[] = ["auto", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"];
+const BUILT_IN: GeoBase[] = ["auto", "land", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"];
 
 export default function MapLayers({ where, areaOf }: {
   /** the place on screen and its zoom (for the thumbnails); null when unknown */
@@ -34,7 +34,7 @@ export default function MapLayers({ where, areaOf }: {
   const [at, setAt] = useState<React.CSSProperties>({});
   const shown = effectiveBase(chosen, netOff);
   const sel = chosen === "offline" ? "auto" : chosen;
-  const noLink = useLayerDown(shown, shown !== "offline");      // the offline map stands in for an unreachable layer
+  const noLink = useLayerDown(shown, !isOwnBase(shown));      // the offline map stands in for an unreachable layer
 
   useEffect(() => {
     if (!open) return;
@@ -64,7 +64,7 @@ export default function MapLayers({ where, areaOf }: {
   const here = open ? where() : null;
   const [z, x, y] = here ? tileAt(here.lat, here.lon, Math.max(2, Math.min(13, Math.round(here.z) - 1))) : [2, 2, 1];
   const thumb = (b: string) => b === "auto" ? `/api/tiles/${dark ? "offline_topo_dark" : "offline_topo"}/${z}/${x}/${y}`
-    : `/api/tiles/${encodeURIComponent(b)}/${z}/${x}/${y}?cached=1`;
+    : b === "land" ? `/api/tiles/${tileSrc(b, dark)}/${z}/${x}/${y}` : `/api/tiles/${encodeURIComponent(b)}/${z}/${x}/${y}?cached=1`;
   // (the store's own type of geoBase is narrower until L3 widens it to GeoBase - TASKS.md, a request from L4)
   type StoreBase = ReturnType<typeof useApp.getState>["geoBase"];
   const choose = (b: GeoBase) => { useApp.setState({ geoBase: b as StoreBase }); };
@@ -102,12 +102,12 @@ export default function MapLayers({ where, areaOf }: {
           </div>
           {noLink && <p className="ml-note ml-down" role="status">{t("netOnlineDown")}. {t("netOnlineDownHint")}</p>}
           <div className="ml-grid" role="radiogroup" aria-label={t("mlTitle")}>
-            {BUILT_IN.map((b) => card(b, t(`ml_${b}` as TKey)))}
+            {BUILT_IN.map((b) => card(b, t(`ml_${b}` as TKey), b === "land" ? { title: t("mlLandCredit") } : undefined))}
             {mine.map((m) => card(m.src as GeoBase, m.name, {
               title: m.kind === "mbtiles" ? m.path : m.url, problem: m.ok ? "" : m.problem,
               remove: () => { if (sel === m.src) choose("auto"); void removeMyMap(m.src); } }))}
           </div>
-          {(shown === "offline" || isPhotoBase(shown)) && (
+          {(isOwnBase(shown) || isPhotoBase(shown)) && (
             <label className="acheck ml-borders" title={t("geoBordersHint")}>
               <input type="checkbox" checked={borders} onChange={(e) => useApp.setState({ geoBorders: e.target.checked })} />{t("geoBorders")}</label>
           )}

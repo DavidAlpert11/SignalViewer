@@ -497,6 +497,7 @@ export const en = {
   mlAdd: "Add a map…",
   mlRemove: "Remove from My maps",
   ml_auto: "Offline",
+  ml_land: "Landscape", mlLandCredit: "Drawn landscape, not a photo: the heights, shore, lakes and roads are real; the fields, trees and houses are made up",
   ml_offline: "Offline",
   ml_osm: "Streets",
   ml_esri: "Streets (Esri)",

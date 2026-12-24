@@ -495,6 +495,7 @@ export const he: typeof en = {
   mlAdd: "הוספת מפה…",
   mlRemove: "הסרה מהמפות שלי",
   ml_auto: "לא מקוונת",
+  ml_land: "נוף", mlLandCredit: "נוף מצויר, לא תצלום: הגבהים, החוף, האגמים והכבישים אמיתיים; השדות, העצים והבתים מצוירים",
   ml_offline: "לא מקוונת",
   ml_osm: "רחובות",
   ml_esri: "רחובות (Esri)",

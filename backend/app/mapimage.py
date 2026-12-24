@@ -27,6 +27,7 @@ TILE = 256
 LAT_MAX = 85.05112878
 ATTRIB = {
     "offline": basemap.ATTRIBUTION,
+    "land": "Drawn landscape, not a photo · " + basemap.ATTRIBUTION,       # WA-11 (app/natural.py)
     "osm": "© OpenStreetMap contributors",
     "esri": "Esri, HERE, Garmin, © OpenStreetMap contributors, GIS User Community",
     "light": "Esri, HERE, Garmin, © OpenStreetMap contributors, GIS User Community",
@@ -203,7 +204,7 @@ def attribution_in(text: str, lang: str) -> str:
     """A3: the sources' credits in the page's language - their names as they are, the words around them translated."""
     if lang != "he":
         return text
-    return text.replace("© OpenStreetMap contributors", "© התורמים של OpenStreetMap").replace("Tiles ©", "אריחים ©")
+    return text.replace("© OpenStreetMap contributors", "© התורמים של OpenStreetMap").replace("Tiles ©", "אריחים ©").replace("Drawn landscape, not a photo", "נוף מצויר, לא תצלום")
 
 
 def attribution(src: str) -> str:
@@ -214,7 +215,7 @@ def attribution(src: str) -> str:
 
 
 def max_zoom(base: str) -> int:
-    if base == "offline":
+    if base in ("offline", "land"):
         return basemap.DEEP_ZOOM                  # A4: drawn sharp past its data's last level (tile_bytes)
     if base.startswith("my:"):
         from app import mymaps
@@ -246,6 +247,9 @@ def _cached_online(src: str, z: int, x: int, y: int) -> Optional[bytes]:
 
 def tile_bytes(base: str, dark: bool, z: int, x: int, y: int) -> Tuple[Optional[bytes], str]:
     """(image bytes, the layer it came from): the chosen online layer from the cache, else the offline map."""
+    if base == "land":
+        got = tiles.tile("offline_land_dark" if dark else "offline_land", z, x, y, deep=True)
+        return (got[0] if got else None), "land"
     if base != "offline":
         data = _cached_online(base, z, x, y)
         if data:
@@ -451,7 +455,7 @@ def _tiles_for(mdata: Dict, dark: bool, budget: int) -> Tuple[Dict[str, str], Li
     base = mdata["base"]
     fit = _zoom_for((s_, w_, n_, e_), 900, max_zoom(base))
     z0 = max(1, fit - 1)
-    top = min(max_zoom(base), max(fit + 1, basemap.MAX_ZOOM if base == "offline" else basemap.MAX_ZOOM + 2))
+    top = min(max_zoom(base), max(fit + 1, basemap.MAX_ZOOM if base in ("offline", "land") else basemap.MAX_ZOOM + 2))
     out: Dict[str, str] = {}
     levels: List[int] = []
     used = set()

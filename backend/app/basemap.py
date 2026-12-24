@@ -25,7 +25,8 @@ DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "basemap_data")
 MAX_ZOOM = 14
 DEEP_ZOOM = 18          # A4: a map exported in a report is drawn this deep - the data is no finer than at 14, but a
                         # 200 m flight's runway and roads come out as sharp lines, not a zoom-14 tile stretched 16 times
-STYLES = ("offline_topo", "offline_topo_dark")
+LAND_ZOOM = 17
+STYLES = ("offline_topo", "offline_topo_dark", "offline_land", "offline_land_dark")      # land: app/natural.py
 REGION = (27.5, 31.5, 35.5, 39.0)                 # the built-in pack (Israel and around): s, w, n, e
 PACKS = "packs"                                    # more detailed areas: basemap_data/packs/<name>/ (tools/make_basemap.py --pack)
 ATTRIBUTION = ("Natural Earth · Terrain Tiles (Mapzen: SRTM, GMTED2010, ETOPO1) · "
@@ -35,6 +36,11 @@ _lock = threading.Lock()
 _grids: Optional[List[dict]] = None
 _layers: Optional[Dict[str, object]] = None
 _pack_boxes: List[Tuple[float, float, float, float]] = []      # where detailed (OpenStreetMap) data replaces the world's
+
+
+def top_zoom(style: str) -> int:
+    """The closest zoom the app asks a style for: the landscape's fields and trees are drawn, so they go on past the data."""
+    return LAND_ZOOM if style.startswith("offline_land") else MAX_ZOOM
 
 
 def available() -> bool:
@@ -256,14 +262,43 @@ def _visible(name, b, pad, keep=None):
     return [(xy[off[i]:off[i + 1]].astype(np.float64), int(L["k"][i]), int(L["r"][i])) for i in np.flatnonzero(m)]
 
 
+_ROADS_LAND = {   # on the landscape: asphalt, quieter the smaller the road
+    False: {1: ((104, 102, 100), (206, 198, 178)), 2: ((116, 112, 108), (190, 182, 160)), 3: ((132, 127, 118), (172, 164, 140)), 4: ((150, 144, 130), None)},
+    True: {1: ((92, 94, 98), (44, 46, 50)), 2: ((80, 82, 86), (40, 42, 46)), 3: ((68, 70, 74), None), 4: ((58, 60, 64), None)}}
+
+
+def _streets(b, z: int, x: int, y: int, S: int, P: int) -> Optional[np.ndarray]:
+    """How built up each pixel is, 0..1, from how dense the small roads are round it (None: no detailed roads here)."""
+    from PIL import Image, ImageDraw
+    from scipy.ndimage import gaussian_filter
+    m_px = 40075016.7 * math.cos(math.radians((b[0] + b[2]) / 2)) / (2 ** z * S)
+    if m_px > 80:
+        return None
+    f = max(1, int(round(16 / m_px)))                    # on a grid of about 16 m, 700 m round the tile: the same at every zoom
+    more = int(math.ceil(700 / (m_px * f)))
+    n = (S + 2 * P) // f + 1 + 2 * more
+    im = Image.new("L", (n, n), 0)
+    d = ImageDraw.Draw(im)
+    for xy, kind, _r in _visible("osm_roads", b, (P + more * f) * m_px / 90000.0):
+        if kind >= 3:
+            d.line([tuple(v) for v in (_to_px(xy, z, x, y, S) + P) / f + more], fill=255, width=1)
+    a = gaussian_filter(np.asarray(im, dtype=np.float32) / 255 * (f * m_px / 16), 210 / (f * m_px))
+    if a.max() < 0.02:
+        return None
+    from scipy.ndimage import map_coordinates
+    c = (np.arange(S + 2 * P) + 0.5) / f + more - 0.5
+    return np.clip((map_coordinates(a, np.meshgrid(c, c, indexing="ij"), order=1, mode="nearest") - 0.045) / 0.05, 0, 1).astype(np.float32)
+
+
 def render_tile(style: str, z: int, x: int, y: int, deep: bool = False) -> Optional[bytes]:
-    if style not in STYLES or not (0 <= z <= (DEEP_ZOOM if deep else MAX_ZOOM)) or not (0 <= x < 2 ** z) or not (0 <= y < 2 ** z):
+    if style not in STYLES or not (0 <= z <= (DEEP_ZOOM if deep else top_zoom(style))) or not (0 <= x < 2 ** z) or not (0 <= y < 2 ** z):
         return None
     if not available():
         return None
     from PIL import Image, ImageDraw
     _load()
     dark = style.endswith("dark")
+    scenic = style.startswith("offline_land")
     S = 512                                                       # drawn at 2x, then scaled down (smooth lines)
     P = 48                                                        # margin around the tile (no seams)
     b = _tile_bounds(z, x, y)
@@ -271,24 +306,35 @@ def render_tile(style: str, z: int, x: int, y: int, deep: bool = False) -> Optio
     Hp, Gp = _heights(z, x, y, S, P)
     sh = _shade(Hp, z, lat_mid, S)[P:-P, P:-P]
     H, G = Hp[P:-P, P:-P], Gp[P:-P, P:-P]
-    rgb = _tint(H, _STOPS_DARK if dark else _STOPS_LIGHT)
-    rgb *= (0.72 + 0.36 * sh)[..., None] if not dark else (0.7 + 0.42 * sh)[..., None]       # M5: relief, quieter
+    if scenic:
+        from app import natural
+        # the ground at the tile's own size (256): only the lines gain from being drawn at twice it - four times quicker
+        s2, p2 = S // 2, 4
+        rgb = natural.land(_heights(z, x, y, s2, p2)[0], z, x, y, s2, p2, dark, _streets(b, z, x, y, s2, p2))[p2:-p2, p2:-p2]
+        rgb = np.repeat(np.repeat(rgb, 2, axis=0), 2, axis=1)
+    else:
+        rgb = _tint(H, _STOPS_DARK if dark else _STOPS_LIGHT)
+        rgb *= (0.72 + 0.36 * sh)[..., None] if not dark else (0.7 + 0.42 * sh)[..., None]       # M5: relief, quieter
     img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
 
     water = _WATER[dark]
     pad = (b[3] - b[1]) * 0.05
-    # land: everything else is water
-    mask = Image.new("L", (S, S), 0)
+    # land: everything else is water. The landscape needs the shore round the tile too (its colour by the distance from
+    # it, tiles meeting without a seam): Q pixels more on each side, cut off again below
+    Q = P if scenic else 0
+    if Q:
+        H, G = Hp, Gp
+    mask = Image.new("L", (S + 2 * Q, S + 2 * Q), 0)
     md = ImageDraw.Draw(mask)
     for xy, _k, _r in _visible("ne_land", b, pad):
-        p = _to_px(xy, z, x, y, S)
+        p = _to_px(xy, z, x, y, S) + Q
         if len(p) >= 3:
             md.polygon([tuple(v) for v in p], fill=255)
-    lake_mask = Image.new("L", (S, S), 0)
+    lake_mask = Image.new("L", mask.size, 0)
     ld = ImageDraw.Draw(lake_mask)
     for xy, _k, rank in _visible("ne_lakes", b, pad):
         if rank <= z + 3:
-            p = _to_px(xy, z, x, y, S)
+            p = _to_px(xy, z, x, y, S) + Q
             if len(p) >= 3:
                 md.polygon([tuple(v) for v in p], fill=0)
                 ld.polygon([tuple(v) for v in p], fill=255)
@@ -297,7 +343,7 @@ def render_tile(style: str, z: int, x: int, y: int, deep: bool = False) -> Optio
     land = np.asarray(mask) > 127
     if (G > 0).any():
         n2 = 2 ** z
-        cols = (np.arange(S) + 0.5) / S
+        cols = (np.arange(-Q, S + Q) + 0.5) / S
         lon = ((x + cols) / n2) * 360 - 180
         lat = np.degrees(np.arctan(np.sinh(math.pi * (1 - 2 * (y + cols) / n2))))
         rift = ((lat >= _RIFT[0]) & (lat <= _RIFT[2]))[:, None] & ((lon >= _RIFT[1]) & (lon <= _RIFT[3]))[None, :]
@@ -305,9 +351,17 @@ def render_tile(style: str, z: int, x: int, y: int, deep: bool = False) -> Optio
         # sea: clearly below 0 m, and not a speck (low ground by the coast reads a little below 0)
         from scipy.ndimage import binary_opening
         sea = binary_opening((H < -1.5) & ~rift, iterations=3)
+        if Q:                                            # the opening eats a rim: said by its neighbours, not "land"
+            sea[:4], sea[-4:], sea[:, :4], sea[:, -4:] = sea[4], sea[-5], sea[:, 4:5], sea[:, -5:-4]
         land = np.where(G > 0, ~sea & ~lake, land)
+    whole, land = land, land[Q:Q + S, Q:Q + S]
     mask = Image.fromarray((land * 255).astype(np.uint8), "L")
-    img = Image.composite(img, Image.new("RGB", (S, S), water), mask)
+    sea_img = Image.new("RGB", (S, S), water)
+    if scenic and not land.all():
+        from scipy.ndimage import distance_transform_edt
+        shore = np.minimum(distance_transform_edt(~whole) if whole.any() else np.full(whole.shape, float(P)), P)[Q:Q + S, Q:Q + S]
+        sea_img = Image.fromarray(np.clip(natural.water(shore[::2, ::2], z, x, y, S // 2, dark), 0, 255).astype(np.uint8), "RGB").resize((S, S), Image.Resampling.BILINEAR)
+    img = Image.composite(img, sea_img, mask)
     d = ImageDraw.Draw(img)
     k = S / 256
 
@@ -331,7 +385,7 @@ def render_tile(style: str, z: int, x: int, y: int, deep: bool = False) -> Optio
         return out
     ne_roads = _visible("ne_roads", b, pad, outside)
     osm_roads = _visible("osm_roads", b, pad)
-    pal = _ROADS[dark]
+    pal = _ROADS_LAND[dark] if scenic else _ROADS[dark]
     min_zoom = {1: 5, 2: 7, 3: 10, 4: 11}
     for cls in (4, 3, 2, 1):                                     # main roads on top
         if z < min_zoom[cls]:

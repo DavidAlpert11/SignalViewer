@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reliefLines, sideOf } from "./relief";
+import { depthOf, reliefLines, sideOf, sideRange } from "./relief";
 import type { Track3 } from "./components/globe3dParts";
 import type { MapObject } from "./store/model";
 
@@ -40,5 +40,16 @@ describe("WA-7: the reference's track in space", () => {
     const lat = Float64Array.from({ length: 100 }, (_, i) => (i % 3 ? NaN : 32 + i * 1e-3));
     expect(reliefLines(o, track(100, { lat } as Partial<Track3>)).every((l) => l.points.every((p) => p.every(Number.isFinite)))).toBe(true);
     expect(reliefLines(o, track(5, { lat: new Float64Array(5).fill(32) } as Partial<Track3>))).toEqual([]);
+  });
+  it("the camera is nearer to a line than to a loop, whose near side must be in the picture", () => {
+    const a = Float64Array.from({ length: 100 }, (_, i) => (i / 100) * 2 * Math.PI), loop = { lat: a.map((v) => 32 + 1e-3 * Math.sin(v)), lon: a.map((v) => 35 + (1e-3 * Math.cos(v)) / Math.cos((32 * Math.PI) / 180)) };
+    const line = { lat: new Float64Array(100).fill(32), lon: a.map((v) => 35 + v * 1e-3) };
+    expect(depthOf(line, 0)).toBeCloseTo(0, 6);
+    expect(depthOf(loop, 0.7)).toBeGreaterThan(0.98);
+    const near = sideRange(1000, 1080, 510, 0), far = sideRange(1000, 1080, 510, 1);
+    expect(far).toBeGreaterThan(near * 1.2);
+    // seen from 24 degrees above: the near edge under the middle by less than half the view's height
+    const half = (510 / 1080) * Math.tan(Math.PI / 6);
+    expect((1000 * 0.41) / (far - 1000 * 0.91)).toBeLessThan(half);
   });
 });

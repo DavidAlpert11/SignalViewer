@@ -6,14 +6,19 @@ import { useApp } from "./store";
 import { isMyMap, myMap, myMapsLoaded, useMyMaps } from "./mapLayers";
 
 /** M4: "my:<id>" = a layer of My maps (an MBTiles file or the user's own tile server). */
-export type GeoBase = "auto" | "osm" | "esri" | "light" | "dark" | "satellite" | "satroads" | "topo" | "offline" | `my:${string}`;
-const GEO_BASES: GeoBase[] = ["auto", "offline", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"];
+export type GeoBase = "auto" | "osm" | "esri" | "light" | "dark" | "satellite" | "satroads" | "topo" | "offline" | "land" | `my:${string}`;
+const GEO_BASES: GeoBase[] = ["auto", "offline", "land", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"];
 /** A layer whose picture is a photo (names and borders drawn light over it). M2: "satroads" = the photo + roads. */
 export const isPhotoBase = (b: string): boolean => b === "satellite" || b === "satroads";
 
+/** Drawn by the app itself from the data that ships with it: the map, and the landscape (WA-11, backend/app/natural.py). */
+export const isOwnBase = (b: string): boolean => b === "offline" || b === "land";
+/** What the tile server calls a layer (the app's own ones have a dark twin). */
+export const tileSrc = (b: string, dark: boolean): string => (b === "land" ? (dark ? "offline_land_dark" : "offline_land") : b);
+
 /** Online = its tiles come from the internet. My maps: an MBTiles file or a server on this PC / the local network is not. */
 export const isOnlineBase = (b: GeoBase): boolean =>
-  b !== "auto" && b !== "offline" && (!isMyMap(b) || !(myMap(b)?.localOnly ?? true));
+  b !== "auto" && !isOwnBase(b) && (!isMyMap(b) || !(myMap(b)?.localOnly ?? true));
 
 /** The layer drawn for the chosen one: "offline" or an online source (a map of My maps no longer in the list: offline). */
 export function effectiveBase(chosen: GeoBase, networkOff: boolean): Exclude<GeoBase, "auto"> {

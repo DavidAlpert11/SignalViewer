@@ -155,7 +155,7 @@ def addressable(src: str, z: int, x: int, y: int) -> bool:
     if not (0 <= x < 2 ** z and 0 <= y < 2 ** z) or z < 0:
         return False
     if src in basemap.STYLES:
-        return z <= basemap.MAX_ZOOM
+        return z <= basemap.top_zoom(src)
     if src in COMPOSITES:
         return all(n in SOURCES and z <= SOURCES[n]["max"] for n in COMPOSITES[src])
     if src.startswith("my:"):
@@ -169,7 +169,7 @@ def tile(src: str, z: int, x: int, y: int, deep: bool = False) -> Optional[tuple
     global _offline_until
     from app import basemap
     if src in basemap.STYLES:                                   # drawn here from bundled data: no network
-        if not (0 <= z <= (basemap.DEEP_ZOOM if deep else basemap.MAX_ZOOM)) or not (0 <= x < 2 ** z) or not (0 <= y < 2 ** z):
+        if not (0 <= z <= (basemap.DEEP_ZOOM if deep else basemap.top_zoom(src))) or not (0 <= x < 2 ** z) or not (0 <= y < 2 ** z):
             return None
         path = os.path.join(CACHE, f"{src}-{basemap.data_version()}-{basemap.LOOK}", str(z), str(x), f"{y}.jpg")   # M5: a new look, new tiles
         if os.path.isfile(path):

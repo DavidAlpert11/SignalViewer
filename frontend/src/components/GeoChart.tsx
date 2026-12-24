@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { useVectors } from "../mapVectors";
 import { actions, activeTab, mapGhost, mapSpan, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
-import { isPhotoBase, useMapBase } from "../mapBase";
+import { isPhotoBase, useMapBase, isOwnBase, tileSrc } from "../mapBase";
 import { boundsOf, layerMaxZoom, myMapAttribution } from "../mapLayers";
 import MapLayers from "./MapLayers";
 import HeightProfile from "./HeightProfile";
@@ -333,7 +333,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
     ctx.fillRect(0, 0, W, H);
 
     // 1. countries filled: what shows while online tiles load (the offline map has its own land)
-    if (countries && base !== "offline") {
+    if (countries && !isOwnBase(base)) {
       ctx.lineWidth = 1;
       ctx.fillStyle = dark ? "#1d2735" : "#f3f1ea"; ctx.strokeStyle = dark ? "#41536b" : "#a8a49a";
       for (const c of countries) for (const poly of c.p) {
@@ -352,7 +352,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
     // 2. tiles at the nearest whole zoom (a missing tile falls back to a lower-zoom one already loaded)
     let tilesShown = 0, tilesWanted = 0, offlineUsed = 0;
     const offSrc = offlineSrc(dark);
-    const src = base === "offline" ? offSrc : base;
+    const src = base === "offline" ? offSrc : tileSrc(base, dark);
     {
       const zi = Math.max(0, Math.min(layerMaxZoom(base), Math.round(view.z)));
       const n = 2 ** zi, tsz = S / n;
@@ -389,7 +389,7 @@ export default function GeoChart({ plot, index, onLoading, emptyText, notDegrees
     // 3. what the offline map's tiles and the satellite photos do not carry: borders, and names
     //    (drawn here: crisp, in the UI language). A halo under each border so it reads on any land,
     //    and dashed, so it is not taken for a road.
-    const ownLayer = borders && (base === "offline" || isPhotoBase(base));
+    const ownLayer = borders && (isOwnBase(base) || isPhotoBase(base));
     const ownNames = ownLayer || offlineUsed > 0 || tilesShown < tilesWanted / 2;
     const inkOf = mapInk(isPhotoBase(base));                  // index.css: --map-* (names and borders light on a photo)
     if (countries && (ownLayer || offlineUsed > 0)) {

@@ -14,7 +14,7 @@ import "cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css";
 import { api } from "../api";
 import { requestMesh, useMeshVersion } from "../placeModel";
 import { actions, activeTab, mapGhost, mapSpan, pickPath, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
-import { isPhotoBase, useMapBase } from "../mapBase";
+import { isPhotoBase, useMapBase, isOwnBase, tileSrc } from "../mapBase";
 import { globeImage, mapCameraNow, mapFly, mapObjectAt, type FlyTarget } from "../globeBridge";
 import { nearestPlace, placeIconSvg, placesBounds, shownPlaces } from "../places";
 import { fmtCoord, fmtHud } from "../mapDefaults";
@@ -35,7 +35,7 @@ import { markNoPosition } from "../noPosition";
 import FlightDisplay from "./FlightDisplay";
 import MiniMap from "./MiniMap";
 import { errorAlong, errorColor } from "../relation";
-import { reliefLines, sideOf, sideRange } from "../relief";
+import { depthOf, reliefLines, sideOf, sideRange } from "../relief";
 import { cesiumLoaded, fitRange, FLY_MS, heightAt, loadCesium, ratesAt, reducedMotion, releaseWidget, SIT_M, softwareWebGL, TERRAIN_SIZE, TRACK_POINTS, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
 
 /* The 3D view: the earth with the app's own terrain (bundled elevation) and map tiles (offline or
@@ -66,8 +66,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
   // FI 5b: borders and names over the offline map and the photos (the Borders switch of the background picker),
   // and whenever the offline map stands in for an online layer that does not answer - as on the flat map
   const borders = useApp((s) => s.geoBorders);
-  const layerDown = useLayerDown(base, base !== "offline");
-  const ownBorders = (borders && (base === "offline" || isPhotoBase(base))) || layerDown;
+  const layerDown = useLayerDown(base, !isOwnBase(base));
+  const ownBorders = (borders && (isOwnBase(base) || isPhotoBase(base))) || layerDown;
   const onPhoto = isPhotoBase(base) && !layerDown;
   const bordersInMap = ownBorders && !onPhoto;              // drawn into the offline map's tiles (globeBorders.ts)
   const [countries, setCountries] = useState<Country[] | null>(null);
@@ -262,6 +262,13 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
         }, Cz.ScreenSpaceEventType.LEFT_CLICK);
         // for the tests, next to window.__sv (the app's state)
         (window as unknown as { __svGlobe?: unknown }).__svGlobe = { widget: w, Cesium: Cz };
+        // WA-11: the first terrain to arrive is coarse - a hill averaged over the valley lifted the camera off the track it had
+        // just been fitted to, and it stayed there. It meets the ground only once the ground has come (or after 20 s)
+        const cc = w.scene.screenSpaceCameraController;
+        cc.enableCollisionDetection = false;
+        const solid = () => { if (!w.isDestroyed()) cc.enableCollisionDetection = true; };
+        const late = window.setTimeout(solid, 20000);
+        const settled = w.scene.globe.tileLoadProgressEvent.addEventListener((left: number) => { if (left === 0 && scene3.current.fitted) { settled(); window.clearTimeout(late); solid(); } });
         setCz(Cz);
       } catch (e) {
         setFailed(String((e as Error).message || e));
@@ -303,11 +310,11 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       : new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${off}/{z}/{x}/{y}`, maximumLevel: 14, tilingScheme: merc, credit: offCredit }));
     const online = base;                                        // O1: "offline" unless an online layer is chosen
     if (online !== "offline") {                                // M4: My maps too ("my:<id>", their own last zoom and credit)
-      w.imageryLayers.addImageryProvider(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${encodeURIComponent(online)}/{z}/{x}/{y}`,
-        maximumLevel: layerMaxZoom(online), tilingScheme: merc, ...(isMyMap(online) ? { credit: myMapAttribution(online) } : {}) }));
+      w.imageryLayers.addImageryProvider(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${encodeURIComponent(tileSrc(online, dark))}/{z}/{x}/{y}`,
+        maximumLevel: layerMaxZoom(online), tilingScheme: merc, ...(isMyMap(online) ? { credit: myMapAttribution(online) } : online === "land" ? { credit: t("mlLandCredit") } : {}) }));
     }
     w.scene.requestRender();
-  }, [cz, base, theme, bordersInMap, countries, lightMode]);
+  }, [cz, base, theme, bordersInMap, countries, lightMode, t]);
 
   /* FI 5b: the names (labels) and, over a photo, the borders as a layer of their own on top of it - added and
      taken away by themselves */
@@ -935,7 +942,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     const refTrack = plot.relief ? tracks[pairOf(plot).primary ?? ""] : undefined, side = refTrack ? sideOf(refTrack) : null;
     w.camera.flyToBoundingSphere(bs, { duration: fitFlies.current && !reducedMotion() ? 1.2 : 0,
       offset: new cz.HeadingPitchRange(side ?? 0, cz.Math.toRadians(side === null ? -35 : -24),
-        side === null ? fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight) : sideRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight)) });
+        side === null ? fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight) : sideRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, depthOf(refTrack!, side))) });
     scene3.current.fitted = true;
     fitFlies.current = true;                              // P9: every later Fit flies there
     w.scene.requestRender();
