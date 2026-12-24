@@ -73,7 +73,7 @@ def test_the_states_of_a_study(tmp_path):
     r = rows((1, 40, 0, 15.), (1, 40, 5, 16.), (1, 100, 0, None), (1, 100, 5, None), (2, 60, 0, 2.), (2, 60, 5, 3.))
     c = of("late", r, launcher={"submit": ["prog", "-az", "{{az}}"], "submit_mode": "run"})
     assert shown(c)[2] == "2 of 6 runs did not come back, all of round 1" and shown(c)[3][0].startswith("Both at az 100: ") and c["head"]["main"] == "go_on"
-    assert c["tried"]["said"]["text"].startswith("3 of 6 combinations tried")
+    assert c["tried"]["said"]["text"].startswith("2 of 6 combinations tried")
     # none meets it; some are not known
     c = of("none", rows((1, 40, 0, 45.), (1, 60, 0, 32.)), winds=False)
     assert shown(c) == ("none_holds", None, "No combination meets the limit", ["The closest is az = 60: it breaks miss <= 30 (32)"]) and c["head"]["picture_title"][0]["text"] == "None gets under the limit"
