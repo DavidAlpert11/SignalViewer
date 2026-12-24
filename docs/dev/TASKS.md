@@ -30,7 +30,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **HANDOFF (owner, 2026-12-24: one new session manages everything)** | read `HANDOFF_SWEEPS.md` and `HANDOFF_APP.md` first: what is left in each area, what waits for the owner | - |
+| **MGR - one managing session from 2026-12-24 evening (owner)** | the one ordered list of everything open is right under this table: *The managing session's list* | - |
 | **SF - Sweeps made anew around how the owner concludes (owner, 2026-12-23 / 24)** | BUILT, on main: SF-1 - SF-8 (rules A - W in `RUN_SWEEPS_FLOW.md`; found and signed in `reviews/sf/`). Seven of eight signers signed; new people's trust went 2-3 -> 4 of 5 | the five items of `HANDOFF_SWEEPS.md`, *What is left*; then "Sweeps is done" |
 | **WOW - the whole app beside Sweeps (owner, 2026-12-24)** | BUILDING on the branch `claude/wow-recordings` (approved 2026-12-24): its own `WOW_APP.md` and TASKS row are the current ones | to main only after "Sweeps is done" and the whole e2e suite on the branch (`HANDOFF_APP.md`) |
 | **SM-E - the owner's exe: its own start folder, the full command shown (owner, 2026-12-22)** | SM-E1 - E16 DONE 2026-12-22, on main after 1.61.0 (E10 same file for all + the bin / XML example and a C program, E11 a run by its number, E12 the number is no scenario, E13 shorter Run settings, E14 the file of a variable in Columns, E15 the columns from a CSV / a template, E16 results in the program's folder emptied and started over, E6 match by the `per` column, E7 the round's json beside its results, E8 a file for each variable, E9 the program folder and a relative `-o`); CHANGELOG `## Next` | offered to the owner, not started: a pattern offered when no result file is found; every command of a round in a table; a release when he asks |
@@ -67,6 +67,33 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 | **CLEAN - the repository put in order; every open spec built (owner, 2026-12-11: "complete everything; at the end no open tasks")** | DONE 2026-12-11 | - |
 | OR (the outside review), REV (the review of 1.51.0), FI, LF2, IN6 | DONE (ROADMAP: every item ticked) | - |
 | Every earlier round (1.28 … 1.50: N, MT, TR, AR, RP, EX, MS, BL, MV, IN, R50 …) | DONE / tagged | history: `git show 1b2888ef:docs/dev/TASKS.md` |
+
+## The managing session's list (2026-12-24; one writer, both old sessions stopped)
+
+Everything open from `HANDOFF_SWEEPS.md` and `HANDOFF_APP.md`, checked against git, in the order it is done. State: `[ ]` open, `[~]` in work, `[x]` done.
+
+**A. Sweeps, on main**
+- [~] A1 Yael's signature (the eighth; ready tables, Hebrew) - a fresh agent on the built app.
+- [~] A2 The screens behind *More* not walked yet (Plan round, The goals compared, Trade-off, Each by itself, Together, inside Charts, Decide's *For engineers*, the side panel of *Every run of ★*): walked by an agent; untrue sentences fixed first, each pushed alone.
+- [~] A3 The guides against the screens (GUIDE en / he 13, features, launcher, command-line, agents, the skill).
+- [~] A4 The whole suites on main's final tree: e2e (180 files), backend, Vitest, `mkdocs build --strict`.
+- [ ] A5 "Sweeps is done" written here.
+- [ ] A6 Small, not blocking A5 (after the branch is on main): *What if* of two conditions; notices that stay until answered; "lacks a result" of a crashed neighbour; dead CSS of the old screens; `test_night` / `test_demo` under load.
+
+**B. The whole app, branch `claude/wow-recordings`**
+- [x] B1 main merged into the branch (cccd1657; TASKS / ROADMAP kept both sides).
+- [~] B2 INS-L, finish. Owner, 2026-12-24 evening: **nothing in the app that a user cannot bring as a regular case** - the user loads a 3D file onto the map, gives it a place, a heading, a scale; an example may bring only its bridge and its drone. Found on the built branch: the file is known by one simulator's whole header (`object_names.json` "layouts") - to be replaced by a general rule (a triple `<word>_x / _y / _z` whose word is a known class is a position in local metres; the frame by the values or asked; the origin from the site file or typed); the vehicle is drawn as a 15 m airliner beside a 30 m site; the inspection points stand as poles into the sky. Then pictures and a short summary to the owner, before main.
+- [ ] B3 No 2D map in the app: Settings *Always flat*, `GeoChart.tsx` (the fallback: the still 3D picture), the CLI's `map` default, `report_assets/map.html`; old sessions open as 3D.
+- [ ] B4 Compare against the noise; one answer to "who parted first".
+- [ ] B5 Fewer controls: the top bar and the start (`sketches/app_plan.html`); agents agree first; nothing a person sees is removed without the owner.
+- [ ] B6 Left inside WA: a plot in the report follows the zoom of the data view (WA-4); the fault-free `gnc_split/nominal_*` that got errors (WOW_APP "How he really works" 5); the still 3D picture (names pile up, credits over the scale).
+- [ ] B7 Test agents as in Sweeps: three "people" who see only the screen (the owner after a run; a newcomer with a CSV of his own; a manager with only the report), rounds until trust is 4 of 5 for all; four signers (numbers recomputed from the files; files of 1.62; losing work; an AI agent by the skill / MCP alone); a random walk of every sentence the app says by itself (`run_line`, `run_gaps`, `chain_answer`) against the data, as `test_sweep_head.py`.
+- [ ] B8 The whole backend, Vitest and e2e on the branch; main merged once more; the branch to main in one go.
+- [ ] B9 Tell the owner it is ready for a release (the release itself only when he asks: pictures 23, 41, 60, 67, 68, 70, the example reports, `validation.md`, What's new).
+
+**C. Waiting for the owner (asked once, not blocking)**: the Sweeps area's Hebrew name ("סריקות" / "מעטפות ריצה"); which doubled screens behind *More* may go, and the word "Recommendation" in *Decide, in full*; the header of the precise GNSS that rides along; his five-minute check of a long night on Windows.
+
+**Where the handoffs and git disagreed**: INS-L was handed over as "nothing made for one recording" while its reader knows one file by its exact header (B2); only 44 of 180 e2e files ran on main's last tree (A4); main's `WOW_APP.md` was older than the branch's (the merge B1 settles it).
 
 **SX in parallel (owner, 2026-12-13: "yes - do not wait for my approval; move fast, finish, run the checks at the end").**
 Three sessions at once, each pushing straight to main (`git pull --rebase` before every commit; conflicts only in
@@ -1408,6 +1435,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-24 evening, the managing session starts (one writer; both old sessions idle since 16:13 UTC). Both handoffs read and checked against git; the one list is *The managing session's list*. Running: the whole e2e suite on main 3b7b0b5 (180 files, two at a time), three agents on Sweeps (Yael's signature, the screens behind *More*, the guides). main merged into `claude/wow-recordings` (cccd1657). Nothing else checked yet.
 - 2026-12-24 Sweeps session closed (13f8074 and this commit): the screens behind *Go deeper* say what the headline says (K2 - K4). On this tree: the whole backend 4,470 passed, 24 skipped, one failed (`test_demo`'s minute, under load; passes alone on a quiet machine), Vitest 1,281, 44 e2e files (every `*sweep*` and `test_study*`, report parts / templates, welcome cards, start, close, file dialog, needle) ALL-GREEN, `mkdocs build --strict`. NOT run on it: the other e2e files (the last ones run beside Sweeps: `test_features`, `test_workflows`, `test_everyday_actions`, `test_discoverability`, `test_compat_157`, `test_report_mixed` earlier the same day). Left: `HANDOFF_SWEEPS.md`.
 - 2026-12-23 RN-2 (the Run screen) merged (an agent's branch, main already in it). After the merge: build, oxlint, backend 82 (round_edit, round_outdated, preview_no_runs, glossary, design tokens, whitelist, agent skills), e2e test_sweeps_run_table, _start_clean, _mid_study, _run_settings, test_study_loop (25). The agent's own runs before it: 24 e2e files. The whole suites were not run since 1.62.0. Nothing is running in the earlier session any more: the next is the plan of `RUN_SWEEPS_FLOW.md`, in a new session.
 - 2026-12-23 SF planned, no code: eight fresh agents, three of them people who see only the screen and one an AI user of the CLI; the first four ran the app (exe to round 3; one / three / 200,000-row tables; architect; the calculation). Wrong answers found today (two bests in one study, a merge that empties the answer, Undo dropping a round, two studies in one folder). The plan is at the end of `RUN_SWEEPS_FLOW.md`, sketches `sketches/sweeps_4_plan.html`, reports `reviews/sf/`. The owner said yes to all of it; the agents objected, their texts went in (*The agreed rules*, `reviews/sf/acceptance.md`). SF-1 is next; RN-2 came into main during it (dcb5a9c).
