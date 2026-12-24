@@ -28,6 +28,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 import numpy as np
 import pandas as pd
 
+from svcore import command_reader
 from svcore import launcher as L
 from svcore import placeholders as ph
 from svcore import study as studies
@@ -65,6 +66,13 @@ class RecordError(L.LauncherError):
 
 # ------------------------------------------------------------------ what makes the program record
 
+def _number(text: str) -> Any:
+    try:
+        return _plain(float(text)) if math.isfinite(float(text)) else text
+    except ValueError:
+        return text
+
+
 def settings(s: studies.Study) -> Optional[Dict[str, Any]]:
     """`launcher.record` read safely; None: not said yet."""
     r = s.launcher.extra.get("record")
@@ -74,7 +82,12 @@ def settings(s: studies.Study) -> Optional[Dict[str, Any]]:
     words = [str(w) for w in words] if isinstance(words, list) else L.ph_split(words) if isinstance(words, str) else []
     if not name and not words:
         return None
-    return {"name": name, "value": r.get("value", 1), "file": str(r.get("file") or "").strip(), "words": [] if name else words,
+    file, value = str(r.get("file") or "").strip(), r.get("value", 1)
+    one = command_reader.one_value(name) if name and not file else None
+    if one:                                          # V2: `../model/config.xml:record 1` written as the name
+        name, file = one["name"], one["file"]
+        value = value if one["value"] is None else _number(one["value"])
+    return {"name": name, "value": value, "file": file, "words": [] if name else words,
             "folder": str(r.get("folder") or "").strip(), "pattern": str(r.get("pattern") or "").strip()}
 
 

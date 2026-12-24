@@ -89,6 +89,16 @@ def test_a_round_is_ticked_and_the_sentence_follows(pg, tmp_path):
     assert pg.evaluate(COUNTED) == "r1,r2,r3"
 
 
+def _dot(pg):
+    """What the work's name says and what the Save menu says: the same, once the tables are in the file."""
+    pg.wait_for_timeout(1500)
+    dot = pg.locator(".sw-work-name .work-dot").count() > 0
+    pg.locator(".sa-open").click()
+    since = "changed since" in pg.locator(".sa-box").inner_text()
+    pg.keyboard.press("Escape")
+    return dot, since
+
+
 def test_a_table_from_outside_is_only_compared(pg, tmp_path):
     folder = tmp_path / "outside"; folder.mkdir()
     _study(folder, 2)
@@ -107,11 +117,13 @@ def test_a_table_from_outside_is_only_compared(pg, tmp_path):
     pg.wait_for_selector(f"{chip}:has-text('to compare')", timeout=20000)
     pg.wait_for_selector(".tp-beside:has-text('its best')")
     assert "old_runs" not in _said(pg)                                          # never in the calculation
+    assert _dot(pg) == (False, False)                                             # in the file already: nothing waits to be saved
     # joined instead: counted, and in the study's file at once; Undo takes it back
     pg.locator(f"{chip} .tp-menu").click()
     pg.locator(".menu.ctx button", has_text="Join").click()
     pg.wait_for_selector(f"{chip}[data-counted='1'][data-star='1']", timeout=20000)
     assert "Computed on rounds 1, 2 and old_runs." in _said(pg)
+    assert _dot(pg) == (False, False)
     pg.locator(".topbar button[aria-label='Undo']").click()
     pg.wait_for_selector(f"{chip}:has-text('to compare')", timeout=20000)
     with open(folder / "strip.svstudy.json", encoding="utf-8") as f:

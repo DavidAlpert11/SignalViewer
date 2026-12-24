@@ -124,17 +124,29 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".tp-boss-page button[aria-label=Close]").click()
     # 7. show what happens in it: what makes the program record is asked once, then the run is in the list
     pg.locator("[data-act=record]").click()
-    pg.fill(".rd-name", "record")
+    pg.fill(".rd-name", "record maybe")                                          # V3: it fails, and is no recording
     pg.locator(".rd-ok").click()
+    pg.wait_for_selector(".rd-list tr[data-state=failed]", timeout=60000)
+    assert pg.locator(".rd-list h2").inner_text() == "No recordings yet"
+    pg.locator(".rd-how").click()
+    pg.fill(".rd-name", "../model/config.xml:record 1")                          # V2: split by itself, as the line has it
+    pg.locator(".rd-name").press("Tab")
+    pg.wait_for_function("document.querySelector('.rd-in').value === '../model/config.xml'")
+    assert (pg.locator(".rd-name").input_value(), pg.locator(".rd-value").input_value()) == ("record", "1")
+    pg.locator(".rd-ok").click()
+    pg.wait_for_selector(".rd-list")
+    pg.locator("[data-act=record]").click()                                      # with the list on screen: it follows
     pg.wait_for_selector(".rd-list tr[data-state=done]", timeout=60000)
+    assert pg.locator(".rd-list h2").inner_text() == "1 recording" and pg.locator(".rd-list tbody tr").count() == 1
     row = pg.locator(".rd-list tbody tr").inner_text()
-    assert "as before" in row and "flight_1.csv" in row, row
+    assert "as before" in row and "flight_2.csv" in row, row
     pg.locator(".rd-open").click()
     pg.wait_for_selector(".rail")
     pg.wait_for_function("document.querySelectorAll('.run-head').length >= 1")
     # T1.5: under the combination's name, and the way back is in sight
     pg.wait_for_selector("[data-testid=from-study]:has-text('azimuth 60, gain 2')")
-    assert "azimuth 60, gain 2" in pg.locator(".run-head").first.inner_text()
+    head = pg.locator(".run-head").first.inner_text()
+    assert "azimuth 60, gain 2" in head and "wind 5" in head, head                # V11: and the scenario it is of
     pg.screenshot(path=os.path.join(os.environ.get("SV_SHOTS", str(tmp_path)), "e3_recordings.png"))
     pg.locator("[data-act=back-to-study]").click()
     pg.wait_for_selector(".sw-flow[data-flow=results]")

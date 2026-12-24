@@ -147,6 +147,22 @@ def _source(word: str) -> Tuple[str, str]:
     return (f, name) if name and f and (_FILE.search(f) or re.search(r"[\\/]", f)) and _NAME.fullmatch(name) else ("", word)
 
 
+def one_value(text: str) -> Optional[Dict[str, Any]]:
+    """One thing as a line sends it, pasted into a name's field: `../model/config.xml:record 1`, `config.xml:record`,
+    `record=1`, `record 1` -> {name, file, value (None: not said)}. None: it is nothing of the kind (a plain name also)."""
+    words, bad = split(_tidy(text)[0])
+    if bad or len(words) not in (1, 2):
+        return None
+    word, value = words[0], words[1] if len(words) == 2 else None
+    file, name = _source(word)
+    if not file and value is None and "=" in word:
+        word, _, value = word.partition("=")
+        file, name = _source(word)
+    if not _NAME.fullmatch(name) or not value and not file:
+        return None
+    return {"name": name, "file": file, "value": value or None}
+
+
 # ------------------------------------------------------------------ the words -> rows
 
 class _Row:
