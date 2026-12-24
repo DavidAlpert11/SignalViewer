@@ -28,7 +28,7 @@ export const en = {
   hx_command_kinds: "For each input that will vary: is it chosen, or must the answer hold in all its values?",
   hx_means_program: "the program",
   hx_means_run_number: "the run's number",
-  hx_means_results_folder: "the results folder of this round, the round is in it already: stat/round_1, then stat/round_2",
+  hx_means_results_folder: "the results folder of this round, the round is in it already: {first}, then {second}",
   hx_means_results_file: "the run's result file",
   hx_means_input: "the input {name}",
   hx_means_count: "how many inputs follow",

@@ -115,7 +115,8 @@ export default function LineRead({ text, state, setState, into, onDone }: { text
 /** What a row was understood as: a list to correct it where it can be something else, and a name for an input that has none. */
 function Means({ t, u, onFix }: { t: TFn; u: Understood; onFix: (c: Correction) => void }) {
   const name = String(u.args?.name ?? ""), file = String(u.args?.file ?? "");
-  const words = file ? t("ssInFile", { file: `\u2066${file}\u2069` }) : u.meaning === "input" ? t("ssPick_input") : t(`hx_means_${u.meaning}` as TKey, { name });
+  const words = file ? t("ssInFile", { file: `\u2066${file}\u2069` }) : u.meaning === "input" ? t("ssPick_input") : t(`hx_means_${u.meaning}` as TKey, { name,
+    first: `\u2066${String(u.args?.first ?? "stat/round_1")}\u2069`, second: `\u2066${String(u.args?.second ?? "stat/round_2")}\u2069` });
   if (u.can.length < 2) return <>{words}</>;
   const bare = u.meaning === "input" && !u.typed.includes(name);          // a number that stood alone: it has no name yet
   return (

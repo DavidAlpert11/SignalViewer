@@ -597,6 +597,8 @@ It is no round and enters no table. What makes the program record is said once a
 ([more](launcher.md#run-the-interesting-ones-again-with-a-recording)).
 
 `study-next` proposes the round as the study says (its strategy).
+`study-set --goal` and `--condition` can name a result that came back with a round: it becomes a column. `study-try` after the
+rounds, with nothing new to run or no goal yet, runs one of the runs already sent again.
 
 `study-set` changes the study as the app does, keeping every other field: the space (`--space "Kd=1:1:15, 18"`,
 `--space wind=0,5,10`), round 1 (`--start-pick all|first|spread|where --start-n N`), the next round's engine

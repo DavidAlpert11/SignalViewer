@@ -412,7 +412,7 @@ def cmd_try(a: argparse.Namespace) -> int:
     from .study_agents import change_file
     s = _open(a.study)
     if not a.yes:
-        first = (loop.command_preview(s, view="next", n=a.run).get("runs") or [{}])[0]
+        first = loop.try_command(s, a.run)
         import sys
         print(f"study try runs one run, apart from every round:\n  {first.get('command_text', '')}\n  in {first.get('cwd', '')}", file=sys.stderr if a.json else sys.stdout)
         if not _agreed(a):
