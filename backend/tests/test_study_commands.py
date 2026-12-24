@@ -191,3 +191,79 @@ def test_stop_a_loop_of_another_program(place, capsys, now):
         assert json.loads(o)["stopped"] == "stopped"
     assert len(studies.load(p).history) == 1
     assert not [f for f in os.listdir(os.path.dirname(p)) if f.startswith(".")]
+
+
+# ------------------------------------------------------------------ the agent's stumbles (reviews/sf/sign_built_2.md)
+
+def _no_outputs_yet(place, capsys):
+    """Round 1 ran before anyone said what the results are."""
+    p = make(place, capsys)
+    said(capsys, "study-set", p, "--workers", "4")
+    got = main(["study-loop", p, "--yes", "--max-rounds", "1", "--json"])
+    capsys.readouterr()
+    assert got in (0, 1) and len(studies.load(p).history) == 1
+    return p
+
+
+def _roles(p):
+    return json.load(open(p, encoding="utf-8"))["tables"][0]["roles"]
+
+
+def test_a_result_the_round_brought_is_a_column_to_aim_at(place, capsys):
+    """J4: `miss` came back with the round, and --goal said there is no such column."""
+    p = _no_outputs_yet(place, capsys)
+    r = said(capsys, "study-set", p, "--goal", "miss:min", "--condition", "time <= 25")
+    assert _roles(p)["miss"] == _roles(p)["time"] == "output"
+    assert r["show"]["goal"]["T1"]["expr"] == "miss" and any("miss" in x for x in r["changed"])
+    was = open(p, "rb").read()
+    assert main(["study-set", p, "--goal", "misss:min"]) == 1                 # a typo is still one, and the results are named
+    assert "miss" in capsys.readouterr().err.replace("misss", "") and open(p, "rb").read() == was
+    assert said(capsys, "study-show", p)["best"]["values"]["azimuth"] == 40
+
+
+def test_a_run_tried_after_the_round_takes_its_results(place, capsys):
+    """J17: with a round and no goal yet, the trial that would say the results refused."""
+    p = _no_outputs_yet(place, capsys)
+    r = said(capsys, "study-try", p, "--yes", "--take-outputs", "miss,time")
+    assert r["ok"] and r["taken"] == ["miss", "time"] and _roles(p)["miss"] == "output" and len(studies.load(p).history) == 1
+
+
+def test_the_first_goal_is_set_not_changed(place, capsys):
+    """J20: nothing was aimed at before."""
+    p = _no_outputs_yet(place, capsys)
+    said(capsys, "study-set", p, "--goal", "miss:min")
+    pr = client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()
+    assert pr["best"]["values"]["azimuth"] == 40                              # the round there is, by the first goal
+    assert pr["goal_changed"] is False and pr["goal_since"] is None and pr["goal_was"] is None
+    assert "goal_was" not in (said(capsys, "study-show", p).get("mid_study") or {})
+    said(capsys, "study-loop", p, "--yes", "--max-rounds", "1")
+    pr = client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()
+    assert pr["best"]["values"]["azimuth"] == 40 and not pr["goal_changed"] and not any(x["new_goal"] for x in pr["points"])
+    said(capsys, "study-set", p, "--goal", "time:min")
+    pr = client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()
+    assert pr["goal_changed"] is True and pr["goal_was"].startswith("min miss")     # another goal than one there was: as before
+
+
+@pytest.mark.parametrize("typed", ["stat/round_1", "stat/run1", "stat"])
+def test_the_folder_said_is_the_folder_written(place, capsys, typed):
+    """J18: `-o stat/run1` was explained as stat/round_1, and the files went to stat/run1/round_1."""
+    p = str(place / "study" / "one.svstudy.json")
+    r = said(capsys, "study-new", p, "--from-command", line(place).replace("stat/round_1", typed), "--in", str(place / "bin"),
+             "--input", "azimuth=param:20:10:60", "--input", "wind=hold:0,5")
+    row = next(u for u in r["understood"] if u["meaning"] == "results_folder")
+    said(capsys, "study-set", p, "--column", "miss=output", "--goal", "miss:min")
+    said(capsys, "study-loop", p, "--yes", "--max-rounds", "1")
+    wrote = {os.path.relpath(os.path.dirname(os.path.join(d, f)), place / "bin").replace(os.sep, "/")
+             for d, _, fs in os.walk(place / "bin") for f in fs if f.startswith("run_")}
+    assert len(wrote) == 1 and next(iter(wrote)) in json.dumps(row, ensure_ascii=False), (wrote, row)
+
+
+def test_show_answers_what_the_skill_promises(place, capsys):
+    """J19: `head`, `computed_on` and `warnings` at the top of the answer, with results too."""
+    p = make(place, capsys)
+    said(capsys, "study-set", p, "--column", "miss=output", "--goal", "miss:min", "--workers", "4")
+    assert said(capsys, "study-show", p)["head"]
+    said(capsys, "study-loop", p, "--yes", "--max-rounds", "1")
+    s, rank = said(capsys, "study-show", p), said(capsys, "study-rank", p)
+    assert s["computed_on"] == rank["computed_on"] and s["warnings"] == rank["warnings"]
+    assert s["head"] and s["head"] == s["conclusion"]["head"]
