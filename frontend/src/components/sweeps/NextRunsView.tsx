@@ -5,6 +5,7 @@
    stay at the values of the set a suggestion starts from. The choices and the last answer are kept
    with the study (and go into the report). Nothing runs from here. */
 import { useState } from "react";
+import { onStudy } from "../../sweeps/keptStudies";
 import { pickPath } from "../../store";
 import { useT, type TKey } from "../../i18n";
 import { openMenu } from "../Overlays";
@@ -52,8 +53,8 @@ function useNext(study: Study) {
   // the runs a set costs: a study's sets run as its Scenarios choice says (SC: every scenario, chosen, sampled); a table
   // alone's run list crosses every combination of the table
   const tableCombos = study.answer?.counts.combos ?? 1;
-  const panel = useStudyPanel((x) => (x.open && !x.demo ? x.study : null));
-  const panelPath = useStudyPanel((x) => x.path);
+  const panel = useSweeps((x) => (onStudy(x) && !x.common.demo ? x.common.study : null));
+  const panelPath = useSweeps((x) => (onStudy(x) ? x.common.path : ""));
   const { pool } = usePool(panel, panelPath);
   const combos = pool?.scenarios?.per_point ?? tableCombos;
   const onMaps = [...new Set(mapList(study).flatMap((m) => [m.x, m.y]))];
@@ -62,7 +63,7 @@ function useNext(study: Study) {
     const f = focus?.length && focus.length < params.length ? focus : null;
     try {
       const r = await sweepApi.suggest(study.tableId, wireQuestion(study), kinds, budget, f, split, split === "manual" ? shares : undefined,
-        useStudyPanel.getState().open ? useStudyPanel.getState().path : null);
+        onStudy(useSweeps.getState()) ? useStudyPanel.getState().path : null);
       setNext({ result: { ...r, at: stamp(), focus: f, key: keyOf(study, f) } });
       useSweeps.getState().journal("suggest", { n: r.suggestions.length });
     } catch (e) { notifyError(e); }
@@ -176,7 +177,7 @@ export function ProposeMain({ study }: { study: Study }) {
   const { t, res, run, combos, exportMenu, same, shownCols, everyCol, setEveryCol, stale, marks } = useNext(study);
   // the owner (2026-12-14: "how do I take THIS suggestion, not the algorithm above it"): in a study run from the app,
   // the sets listed here are the next round as they are (the strategy chosen above is not asked this time)
-  const runsHere = useStudyPanel((s) => s.open && !s.demo && !!s.study?.launcher?.submit?.length);
+  const runsHere = useSweeps((s) => onStudy(s) && !s.common.demo && !!s.common.study?.launcher?.submit?.length);
   const running = useStudyPanel((s) => !!s.loopProgress?.running);
   const sendThese = async () => {
     if (!res?.suggestions.length) return;

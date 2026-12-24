@@ -4,6 +4,7 @@
    selected and the results' folder (RunSettings, CommandPreview, Folders), open until a round came back well and when
    something in them is wrong; the runs about to be sent, with how they are chosen above them (RunTable). The demo's
    controls are here too, and a table opened alone gets its study file here, with *Run from the app*. */
+import { onStudy } from "../../sweeps/keptStudies";
 import LoopAnswer from "./LoopAnswer";
 import { useEffect, useState } from "react";
 import { fmtInt, useT } from "../../i18n";
@@ -69,11 +70,11 @@ export default function RunPanel() {
   const t = useT();
   const common = useSweeps((s) => s.common);
   const table = useSweeps((s) => s.studies[s.active]);
-  const own = common.open && !!common.study && !common.demo;
+  const on = useSweeps(onStudy), own = on && !!common.study && !common.demo;
   return (
     <section className="sw-run" aria-label={t("rcTitle")}>
       {!own && <h3 className="sw-run-title">{t("rcTitle")}</h3>}
-      {common.open && common.study ? (common.demo ? <DemoControls /> : <OwnRounds />) : table ? <RunOffer /> : null}
+      {on && common.study ? (common.demo ? <DemoControls /> : <OwnRounds />) : table ? <RunOffer /> : null}
     </section>
   );
 }

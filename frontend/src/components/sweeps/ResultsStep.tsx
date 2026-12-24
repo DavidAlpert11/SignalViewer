@@ -2,6 +2,7 @@
    or not, the one picture with the lines that switch it, the choice and its reason. Everything else is one press away: all the
    combinations under the picture's place, the rest in *More*. The conclusion is the server's (sweeps/conclusion.ts). */
 import { useMemo, useState } from "react";
+import { onStudy } from "../../sweeps/keptStudies";
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { bestIndex, runLeft, runNear, showInData } from "../../sweeps/best";
@@ -135,7 +136,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const fails = q.conditions.length ? a.counts.sets - heldOf(study) : 0;
   const to = (p: typeof panel) => () => { if (whole) st.setView({ center: "lines" }); setScreen(study.tableId, { panel: p }); };
   const split = !!q.split && study.columns.some((x) => x.name === q.split && x.role === "hold");
-  const systems = useStudyPanel.getState().study?.tables.length ?? 0, common = useStudyPanel.getState().open && !useStudyPanel.getState().demo;
+  const systems = useStudyPanel.getState().study?.tables.length ?? 0, common = onStudy(useSweeps.getState()) && !useStudyPanel.getState().demo;
   const more = (): MoreGroup[] => [
     { items: [
       runs ? { label: t("sfPlanRound", { n: fmtInt((useStudyPanel.getState().study?.history?.length ?? 0) + 1, lang) }), cmd: "sw-plan", run: () => goFlow("next") }

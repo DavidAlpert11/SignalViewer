@@ -68,9 +68,7 @@ def _table(pg, folder, name, text, roles, ask):
 
 def _results(pg):
     pg.locator(".sw-step-btn[data-flow=results]").click()
-    pg.wait_for_selector(".rv-body, .sw-open-whole")
-    if pg.locator(".sw-open-whole").count():
-        pg.locator(".sw-open-whole").click()
+    pg.wait_for_selector(".rv-body")
     pg.wait_for_selector(".rv-body[data-busy='0']")
     _idle(pg)
 

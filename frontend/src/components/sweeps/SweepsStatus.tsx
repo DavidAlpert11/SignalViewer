@@ -1,6 +1,7 @@
 /* The status line under the Sweeps area: each fact once (rule T) - the table on screen and its size, the rounds behind it,
    and in a study of several systems how many combinations hold in all of them. The study's name is the top row's, the
    answer's count is Results'. */
+import { onStudy } from "../../sweeps/keptStudies";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { hasLimits } from "../../sweeps/setup";
@@ -12,8 +13,9 @@ export default function SweepsStatus() {
   const lang = useApp((x) => x.lang);
   const s = useStudy();
   const part = useSweeps((x) => x.part);
-  const st = useStudyPanel((x) => (x.open ? x.study : null)), res = useStudyPanel((x) => x.result);
-  const rounds = useStudyPanel((x) => (x.open ? x.loopProgress?.round || x.demoProgress?.round || x.study?.history?.length || 0 : 0));
+  const on = useSweeps(onStudy);                             // (J1: a table beside the study in hand has none of its rounds)
+  const st = useStudyPanel((x) => (on ? x.study : null)), res = useStudyPanel((x) => (on ? x.result : null));
+  const rounds = useStudyPanel((x) => (on ? x.loopProgress?.round || x.demoProgress?.round || x.study?.history?.length || 0 : 0));
   // a study made of tables that are there has their runs, and no round of its own
   const there = res && !rounds ? res.tables.reduce((a, x) => a + x.rows, 0) : 0;
   const table = s && part !== "together" ? s : null;

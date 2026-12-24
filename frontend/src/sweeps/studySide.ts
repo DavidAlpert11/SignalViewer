@@ -1,4 +1,5 @@
 /* Data's start side: does the study have anything of its own to show there (components/sweeps/DataSide.tsx)? */
+import { onStudy } from "./keptStudies";
 import { useStudy, useSweeps } from "./state";
 import { ownTable } from "./tableRoles";
 
@@ -7,6 +8,6 @@ import { ownTable } from "./tableRoles";
 export function useStudySide(): boolean {
   const study = useStudy();
   const common = useSweeps((s) => s.common);
-  return common.open && (common.demo || (common.study?.tables.length ?? 0) > 1 || (!study && !!common.path) || (!!study && !ownTable(common.study, study)));
+  return useSweeps(onStudy) && (common.demo || (common.study?.tables.length ?? 0) > 1 || (!study && !!common.path) || (!!study && !ownTable(common.study, study)));
 }
 

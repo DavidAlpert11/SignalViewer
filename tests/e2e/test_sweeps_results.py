@@ -74,7 +74,6 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".dialog .fs-row", has_text="wing.svstudy.json").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function("window.__svStudy.state().study?.name === 'wing'")
     pg.locator(".sw-step-btn[data-flow=results]").click()
-    pg.locator(".sw-open-whole").click()
     _settled(pg)
     # 1. what did I check, and look for? one closed line; opened: the values, the assumption, the rounds
     assert "Smallest miss in the worst wind, with payload 100, at most 25" in "".join(c for c in pg.locator(".ck-line").inner_text() if c not in "\u2066\u2067\u2068\u2069")

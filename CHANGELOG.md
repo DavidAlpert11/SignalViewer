@@ -38,6 +38,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Each round and table has a tick** that says whether it counts; from seven rounds one field (`1-5, 9`). *Details* names everything left out.
 - **Save ▾** has the study, a template, and files for others. *From a template…* takes the columns, the goal or how it runs, and says first what changes. Columns and goal can go to Excel and back.
 - **The first screen lists the studies opened lately.** Opening an example or another study puts yours aside whole: *Back to my study*, also after the app was closed.
+- **A study with rounds opens with its table,** also after a restart. Tables opened beside it have a tab of their own, with nothing of the study in it.
 
 **Sweeps: from the command line and by an AI agent**
 
