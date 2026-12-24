@@ -43,7 +43,9 @@ def _close_files(pg):
     pg.evaluate("""async () => { for (const r of await (await fetch('/api/runs')).json())
       if (r.format !== 'derived') await fetch('/api/runs/' + r.id, { method: 'DELETE' });
       window.__sv.setState({ runs: [] }); }""")
-    pg.wait_for_selector(".ex-card")
+    # never wait_for_selector here: it hands back the element, and each handle kept a whole closed start screen alive (0.3 MB
+    # of the measured rise was the test's own - a heap snapshot's "DevTools console" root)
+    pg.wait_for_function("!!document.querySelector('.ex-card')")
 
 
 def _open_map(pg, ex):
@@ -80,6 +82,9 @@ def test_opening_and_closing_a_map_keeps_memory_flat(env, gl_browser, full):
         heaps.append(_heap_mb(cdp))
         after = pg.evaluate("window.__svProbe()")
         assert after["widgets"] == 0 and after["gl"] == 0, after    # no context left alive once the map is closed
+    # the JS heap flat after the first opening. What still rises (2 - 6 MB, falling off) is compiled code and the browser's
+    # record of the page's requests: fourteen openings of one map keep no model, texture, picture or track
+    print("HEAPS", [round(x, 1) for x in heaps])
     assert heaps[-1] - heaps[1] < 8, heaps                          # the JS heap flat after the first opening
     assert not errors, errors
     ctx.close()
