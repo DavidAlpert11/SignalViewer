@@ -9,6 +9,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, goto_folder, pg, open_example  # noqa: E402,F401
+from test_sweeps_flow import _panel  # noqa: E402
 
 EXAMPLE = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "folder_of_flights")
 
@@ -128,6 +129,6 @@ def test_a_results_table_has_its_steps_and_run_when_asked(pg):
     open_example(pg, "sweepTable")
     pg.wait_for_function("document.querySelectorAll('.sw-steps .sw-step-btn').length === 3", timeout=60000)
     pg.click(".sw-step-btn[data-flow='results']")
-    pg.locator(".sw-run-more").click()                                      # the quiet link adds Run
+    _panel(pg, "Run more from the app")                                     # a line of More adds Run
     pg.wait_for_function("document.querySelectorAll('.sw-steps .sw-step-btn').length === 4")
-    assert pg.locator(".sw-step-btn[data-flow='columns'] b").inner_text() == "Columns and goal"
+    assert pg.locator(".sw-step-btn[data-flow='columns'] .sw-step-name").inner_text() == "Columns and goal"

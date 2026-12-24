@@ -1093,4 +1093,5 @@ export const RECORDING_WORDS = {
   swOptimizeNone: "rcOptimizeNone", swCompareSetsHint: "rcCompareSetsHint",
   swSetsInTable: "rcSetsInTable", swSets: "rcSets", sfLineRun: "rcLineRun", sfPointRun: "rcPointRun", sfShowSets: "rcShowSets", sfNoGoalYet: "rcNoGoal", sfNoneHolds: "rcNoneHolds", sfNoOptimize: "rcNoOptimize", swLimitMetHint: "rcLimitMetHint", swRepHolding: "rcRepHolding",
   swGrpHolds: "rcGrpHolds", swGrpHow2: "rcGrpHow2", swGrpHow3: "rcGrpHow3", swOutputsPerSet: "rcOutputsPerSet", swGoalMore: "rcMoreOptions", swGoalTableHint: "rcLimitIsFilter", swStResults: "rcStResults", swStepColumns: "swStepMeasures",
+  rvAllTried: "rcAllIn", rvTried: "rcSomeIn", rvTriedN: "rcTriedN", rvNone: "rcNoneMeets", rvNone1: "rcNoneMeets1", rvCombos: "rcCount", rvNoGoalHold: "rcSomeMeet", rvEach: "rcEachDot", rvDense: "rcDense", rvAllTitle: "rcAllTitle", rvKeepNone: "rcKeepNone", dvMostAbove: "rcMostAbove", dvMostBelow: "rcMostBelow", dvAllHold: "rcAllMeet", dvNoneHold: "rcNoneMeets", dvNoLimit: "rcNoLimit", bpCaptionPlain: "rcCaption", cc_tried: "rcTriedOf", cc_combinations: "rcTriedAll", swNoSetsShown: "rcNoneShown",
 } as const;
