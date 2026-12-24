@@ -70,7 +70,8 @@ export const en = {
   dvReasonAbove: "{yes} of {of} from {v} up meet them; below it, {yes2} of {of2}.", dvReasonBelow: "{yes} of {of} up to {v} meet them; above it, {yes2} of {of2}.",
   dvHold: "{n} of {of} meet the limits.", dvDrag: "Drag along an axis to keep a range.", dvPicked: "{n} of {of} picked", dvKeep: "Keep only these", dvExclude: "Exclude", dvGroup: "Save as group…", dvClear: "Clear",
   dvPlot: "The plot", dvPerRun: "One line per run", dvTools: "Columns, colour, zoom…", dvGroups: "Groups…", dvTable: "+ Table…", dvRest: "The rest", dvKept: "Kept: {n} of {of}",
-  dvHideTools: "Hide the plot's tools", dvHideGroups: "Hide the groups",
+  rdFromOne: "{what} - from {study}", rdFromMany: "{n} recordings from {study}", rdBackToStudy: "Back to the study", rdTheStudy: "the study",
+  dvShowAll: "Show all", dvHideTools: "Hide the plot's tools", dvHideGroups: "Hide the groups",
   // the page for the boss
   bpBy: "[your name]", bpChose: "We choose {set}", bpNotYet: "No recommendation yet", bpNotYetWhy: "Nothing was chosen. The best so far: {set}.", bpNotYetNone: "Nothing meets the limits yet.",
   bpAllowed: "Allowed: {list}.", bpWorstOf: "at the worst {col} of {among}", bpOver: "over {list}", bpWith: "with {list}", bpTrust: "Why it can be trusted", bpChange: "What would change it", bpNext: "What next",

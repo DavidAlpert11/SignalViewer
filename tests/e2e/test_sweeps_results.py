@@ -131,6 +131,13 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".rd-open").click()
     pg.wait_for_selector(".rail")
     pg.wait_for_function("document.querySelectorAll('.run-head').length >= 1")
+    # T1.5: under the combination's name, and the way back is in sight
+    pg.wait_for_selector("[data-testid=from-study]:has-text('azimuth 60, gain 2')")
+    assert "azimuth 60, gain 2" in pg.locator(".run-head").first.inner_text()
+    pg.screenshot(path=os.path.join(os.environ.get("SV_SHOTS", str(tmp_path)), "e3_recordings.png"))
+    pg.locator("[data-act=back-to-study]").click()
+    pg.wait_for_selector(".sw-flow[data-flow=results]")
+    assert pg.locator("[data-testid=from-study]").count() == 0
     pg.locator(".areas .area-btn", has_text="Sweeps").click()
     pg.wait_for_selector(".sw-flow[data-flow=results]")
 

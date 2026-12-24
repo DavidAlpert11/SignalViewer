@@ -7,6 +7,7 @@ import { dictionaries, type TFn, type TKey } from "../i18n";
 import { confirmAsk } from "../components/Overlays";
 import { openRecordings } from "../folderSummary";
 import type { SetValues } from "./conclusion";
+import { setSaid } from "./conclusion";
 import { val } from "./conclusion";
 import { notify } from "./notify";
 import { setScreen } from "./screen";
@@ -90,6 +91,11 @@ export function fullPath(p: string): string {
   return cut < 0 ? p : at.slice(0, cut + 1) + p;
 }
 export const fileOf = (r: Recorded): RecordedFile | null => r.files?.find((f) => f.opens && !f.gone) ?? null;
+/** A recording's name in Recordings: its combination - of several, with the scenario of each. */
+export const nameOf = (...parts: Record<string, unknown>[]): string => setSaid(Object.assign({}, ...parts)).slice(1, -1);
 /** Opened in Recordings, together; *Back to the study* waits there. */
-export const openRecorded = (rs: Recorded[]): void => openRecordings(rs.flatMap((r) => { const f = fileOf(r); return f ? [fullPath(f.path)] : []; }));
+export const openRecorded = (rs: Recorded[]): void => {
+  const there = rs.filter(fileOf);
+  void openRecordings(there.map((r) => fullPath(fileOf(r)!.path)), there.map((r) => nameOf(r.values, rs.length > 1 ? r.scenario : {})));
+};
 export const sizeText = (b: number): string => (b >= 1e6 ? `${(b / 1e6).toPrecision(3)} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`);

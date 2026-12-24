@@ -29,10 +29,20 @@ export async function summarizeFolder(dir: string, measures?: Omit<Measure, "id"
   return true;
 }
 
-/** Rows of a Sweeps table opened again as recordings, together (their signals side by side, Compare-ready). */
-export function openRecordings(paths: string[]): void {
-  useApp.setState({ area: "recordings", startOpen: false });
-  void openPaths(paths, undefined, { autoView: true });
+/** Rows of a Sweeps table opened again as recordings, together (their signals side by side, Compare-ready), each under
+ *  its combination's name (`names`, as `paths`); a line above the plots says what opened and leads back to the study. */
+export async function openRecordings(paths: string[], names?: string[]): Promise<void> {
+  const { studyLabel } = await import("./sweeps/fromStudy");
+  useApp.setState({ area: "recordings", startOpen: false, fromStudy: null });
+  await openPaths(paths, undefined, { autoView: true });
+  const key = (p: string) => p.replace(/\\/g, "/").toLowerCase();
+  const opened = paths.flatMap((p, i) => { const run = useApp.getState().runs.find((x) => x.format !== "derived" && key(x.path) === key(p)); return run ? [{ id: run.id, name: names?.[i] }] : []; });
+  if (!opened.length) return;                               // (why it did not open was said)
+  try {
+    for (const x of opened) if (x.name) await api.patchRun(x.id, { name: x.name });
+    if (names?.length) useApp.setState({ runs: await api.listRuns() });
+  } catch { /* the file's own name stays */ }
+  useApp.setState({ fromStudy: { runs: opened.map((x) => x.id), name: opened.length === 1 ? opened[0].name ?? "" : "", study: studyLabel() } });
 }
 
 /** Sweeps > Data > From a folder of recordings: pick a folder; with its measures.json it is summed up at once,

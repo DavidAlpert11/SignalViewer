@@ -17,7 +17,7 @@ import { filterText, fmtValue } from "./scales";
 import { acrossOf, sweepsIdle, useSweeps, wireQuestion, type Study } from "./state";
 import { heldOf, judgeText, noScenario } from "./coverage";
 import { reopenLastStudies } from "./reopen";
-import { activeColumns, activeParams, colLabel, showKeyOf, mapAxes, mapList, mapSpec, scopeKey, scopeMask, setColumns, shownAxes, tableColumns, tableRows } from "./view";
+import { activeColumns, activeParams, colLabel, showKeyOf, showWord, mapAxes, mapList, mapSpec, scopeKey, scopeMask, setColumns, shownAxes, tableColumns, tableRows } from "./view";
 import { KINDS } from "./next";
 import { journalLine, reportJournal } from "./journal";
 import { splitColumn, splitRows } from "./split";
@@ -70,7 +70,7 @@ function processLines(t: TFn, s: Study): string[] {
     out.push(t(per ? "swRepFilterRuns" : "swRepFilter", { c: colLabel(t, s, name), what: filterText(f, (per ? runCols : cols).get(name) ?? cols.get(name)) }) + ` (${t("tpAsFiltered")})`);
   }
   const k = showKeyOf(s);
-  if (k !== "all") out.push(t("swRepShown", { what: k === "holds" ? t("swShowHoldsWord") : k === "fail" ? t("swShowFailWord") : (v.groups ?? []).find((g) => g.id === k)?.name ?? k }));
+  if (k !== "all") out.push(t("swRepShown", { what: showWord(t, s) }));
   if (v.tableSort && setColumns(s).has(v.tableSort.column))
     out.push(t(v.tableSort.desc ? "swRepSortedDesc" : "swRepSorted", { c: colLabel(t, s, v.tableSort.column) }));
   if (v.rerun.length) out.push(t("swRepRerun", { n: v.rerun.length }));

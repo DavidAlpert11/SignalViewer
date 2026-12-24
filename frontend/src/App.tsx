@@ -15,6 +15,7 @@ import Timeline from "./components/Timeline";
 import { useApp } from "./store";
 import { loadWords, useT } from "./i18n";
 import TopBar, { RecordingsBar } from "./components/TopBar";
+import FromStudy from "./components/FromStudy";
 import StageBar from "./components/StageBar";
 import Inspector from "./components/Inspector";
 import StatusBar from "./components/StatusBar";
@@ -144,6 +145,7 @@ export default function App() {
           {/* UR5: an empty start - no file, the one empty tab as it came - has no plots to act on: the welcome alone */}
           {!pristine && <StageBar />}
           {runs.length > 0 && area === "recordings" && <DemoGuide />}
+          {area === "recordings" && <FromStudy />}
           {runs.length > 0 && <OverviewStrip />}
           {runs.length > 0 && <TabBand />}
           {!runs.length || startOpen ? <div className="stage-body"><Welcome /></div> : (

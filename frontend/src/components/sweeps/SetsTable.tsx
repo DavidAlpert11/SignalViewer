@@ -10,7 +10,8 @@ import { useT } from "../../i18n";
 import { OUTPUT_AGGS, type SetOp } from "../../sweeps/model";
 import { labelOf } from "../../sweeps/scales";
 import { useSweeps, type Study } from "../../sweeps/state";
-import { colLabel, shortLabel, leanTableColumns, noGoal, setColumns, tableColumns, tableOptions, tableRows } from "../../sweeps/view";
+import { colLabel, shortLabel, leanTableColumns, noGoal, setColumns, showKeyOf, tableColumns, tableOptions, tableRows } from "../../sweeps/view";
+import { heldOf } from "../../sweeps/coverage";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import ColumnPicker from "./ColumnPicker";
 import { ShowSets } from "./DataParts";
@@ -121,7 +122,8 @@ export default function SetsTable({ study, ranking = false, title, end }: { stud
             ))}
           </tbody>
         </table>
-        {!order.length && <p className="empty-note">{v.onlyHolding ? t("swNoneHoldShown") : t("swNoSetsShown")}</p>}
+        {!order.length && <p className="empty-note" data-empty="shown">{showKeyOf(study) === "holds" && !heldOf(study) ? t("dvNoneHold") : t("swNoSetsShown")}{" "}
+          <button className="linklike" onClick={() => useSweeps.getState().setView({ filters: {}, filterTab: {}, show: "all", onlyHolding: false, scope: { key: "", steps: [] } })}>{t("dvShowAll")}</button></p>}
       </div>
     </div>
   );

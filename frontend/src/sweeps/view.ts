@@ -334,6 +334,8 @@ export const noGoal = (s: Study): boolean => !s.question.conditions.length;
 export const colourOf = (s: Study): string | null => (s.view.colorBy !== "#holds" || !noGoal(s) ? s.view.colorBy : s.question.goal ? "#goal" : null);
 /** showKey for a study: with no limit in the goal "holds" / "fail" mean nothing - every set is shown */
 export const showKeyOf = (s: Study): string => { const k = showKey(s.view); return noGoal(s) && (k === "holds" || k === "fail") ? "all" : k; };
+/** ... in words: those that hold, those that fail, a group's name. */
+export const showWord = (t: TFn, s: Study): string => { const k = showKeyOf(s); return k === "holds" ? t("swShowHoldsWord") : k === "fail" ? t("swShowFailWord") : (s.view.groups ?? []).find((g) => g.id === k)?.name ?? k; };
 /** The sets shown, as a mask over the answer's sets (null: every one). */
 export function showMask(s: Study): Uint8Array | null {
   const a = s.answer, k = showKeyOf(s);

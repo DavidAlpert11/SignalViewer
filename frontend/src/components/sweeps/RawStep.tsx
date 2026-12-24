@@ -103,7 +103,7 @@ export function RawTable({ study, tb, question, select, looked }: { study: Study
         {/* UR11: a muted line until rows are ticked (a grey button looked like one that does not work), then the button */}
         {recCol >= 0 && (ticked.size ? <>
           <button className="btn primary sm sw-open-ticked" title={t("swOpenTickedHint")}
-            onClick={() => openRecordings([...ticked.values()])}>{t("swOpenTicked", { n: ticked.size })}</button>
+            onClick={() => { void openRecordings([...ticked.values()]); }}>{t("swOpenTicked", { n: ticked.size })}</button>
           <button className="linklike" onClick={() => setTicked(new Map())}>{t("swUntickAll")}</button>
         </> : <span className="hint sw-tick-hint">{t("swTickToOpen")}</span>)}
       </div>

@@ -482,7 +482,7 @@ def test_runs_first_round_one_then_round_two(pg):
     pg.wait_for_function("window.__svStudy.state().study.tables[0].objective.expr === 'err'")
     _flow(pg, "next")
     pg.locator(".sw-run .lp-next").click()
-    pg.wait_for_selector(".sw-flow[data-flow=results] .sw-plan-round:has-text('Plan round 3')", timeout=120000)      # in Results by itself
+    pg.wait_for_selector(".sw-flow[data-flow=results] .rv-body:not([data-state=wait])", timeout=120000)      # in Results by itself
     _flow(pg, "data")
     pg.wait_for_function("document.querySelectorAll('.tp-chip').length === 2", timeout=120000)   # one table, two rounds
     # EV0f: the Rounds tab opens a round's runs - the one table, filtered by Round

@@ -3,7 +3,7 @@
 import { useT } from "../../i18n";
 import { hasFilter } from "../../sweeps/filters";
 import { useSweeps, type Study } from "../../sweeps/state";
-import { colLabel, noGoal, scopeKey, showKeyOf } from "../../sweeps/view";
+import { colLabel, noGoal, scopeKey, showKeyOf, showWord } from "../../sweeps/view";
 
 /** One line per combination, or per run. A combination is a choice of the inputs: off until a column is one. `points`:
  *  over the charts, whose marks are the same rows. */
@@ -47,11 +47,12 @@ export function NowShown({ study }: { study: Study }) {
   const t = useT();
   const st = useSweeps.getState(), v = study.view, left = study.question.exclude.length;
   const filters = Object.entries(v.filters).filter(([, f]) => hasFilter(f));
-  const steps = v.scope.key === scopeKey(study) ? v.scope.steps : [];
+  const steps = v.scope.key === scopeKey(study) ? v.scope.steps : [], show = showKeyOf(study);
   return (
     <div className="sw-hide-box sw-now-shown">
       <b>{t("swNowShown")}</b>
-      {filters.length === 0 && steps.length === 0 && <span className="hint">{t("swRepNothing")}</span>}
+      {filters.length === 0 && steps.length === 0 && show === "all" && !left && <span className="hint">{t("swRepNothing")}</span>}
+      {show !== "all" && <span className="hint">{t("swRepShown", { what: showWord(t, study) })} <button className="linklike" onClick={() => st.setView({ show: "all" })}>{t("dvShowAll")}</button></span>}
       {filters.map(([name]) => (
         <div key={name} className="sw-row"><span>{colLabel(t, study, name)}</span>
           <button className="iconbtn" aria-label={t("swClearFilter")} onClick={() => st.setFilter(name, null)}>×</button></div>
