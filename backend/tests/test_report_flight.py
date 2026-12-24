@@ -1,5 +1,7 @@
 """RG5 / RG6: the ready report *Flight end to end* on a recording joined from several files - what it is under the
 title, and its trajectory in 3D with every object and the state changes."""
+import pytest
+
 from app.reportparts import expand_all, scan
 from app.store import Store
 from tests.test_recgroup import split_gnc
@@ -33,15 +35,18 @@ def test_the_trajectory_in_3d_has_every_object_and_the_states(tmp_path):
     assert [o["cls"] for o in geo["objects"]] == ["truth", "receiver", "navigation", "navigation"]     # ins and ekf
     assert len({o["color"] for o in geo["objects"]}) == 4 and objs["receiver"]["track"] == "points"
     assert objs["truth"]["roll"].endswith("6dof.att.roll") and "roll" not in objs["receiver"]
-    names = [q["name"] for q in geo["places"]]
-    assert names[:2] == ["TAKEOFF · 0 s", "CLIMB · 20.0 s"] and all(q["kind"] == "point" and "alt" in q for q in geo["places"])
+    names = objs["truth"]["states"]                                  # WA-9: on the track itself, not a place over it
+    assert names[:2] == [[0.0, "TAKEOFF"], [pytest.approx(20.0), "CLIMB"]] and geo["places"] == []
     assert "where mode changed (%d)" % len(names) in plots[0]["caption"]
+    assert plots[0]["scene"]["primary"] == objs["truth"]["name"] and plots[0]["scene"]["secondary"] == geo["objects"][2]["name"]     # the navigation, not the GPS
     sd = scene3d.scene_data(st, plots[0])                            # the scene reads them (the page and the picture)
-    assert len(sd["objects"]) == 4 and len(sd["places"]) == len(names)
+    assert len(sd["objects"]) == 4 and [e["text"] for e in sd["objects"][0]["events"]] == [x[1] for x in names]
+    rel = sd["relief"]
+    assert len(rel["craft"]) >= 8 and all(a[2] > b[2] and a[:2] == b[:2] for a, b in rel["drops"]) and rel["side"][1] <= 0
     assert scene3d.render(sd, "png", size=(4.0, 3.0))[:4] == b"\x89PNG"
     flat = [{"kind": "part", "part": "trajectory", "arg": "", "opts": [], "runs": ["g"]}]
     expand_all(st, "⟦0⟧", flat, "en")
-    assert [sp["mode"] for it in flat if it.get("kind") == "plots" for sp in it["plots"]] == ["geo"]     # as before without 3d
+    assert [sp["mode"] for it in flat if it.get("kind") == "plots" for sp in it["plots"]] == ["3d"]     # WA-9: no flat map in a report
 
 
 def test_body_rates_and_the_sensors_unit():

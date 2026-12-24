@@ -79,6 +79,7 @@ const followIdx = D.objects.findIndex((o) => o.name === D.follow);
 let onCam = () => {};
 const follows = () => cam.st.mode !== "free";
 // the app's two cameras (2026-11-16): Free · On the object (the page's "centre")
+if (D.relief) { const f = document.querySelector(".svrel-fold"); if (f) f.click(); }      // WA-9: the numbers wait folded - the track is seen whole
 const startMode = followIdx < 0 || D.camera === "free" ? "free" : "centre";
 const cam = svToolbar(S, D.objects, { mode: startMode, obj: followIdx >= 0 ? followIdx : rel.pair.p }, (st, user) => onCam(st, user));
 $("help").textContent = S.help3d;
@@ -327,7 +328,18 @@ if (!webgl()) {
   const setPlaces = () => { for (const q of places) { const p = q.p;
     if (p.kind === "point") setLine(q.g, [[p.e[0], p.g[0] * ex, -p.n[0]], [p.e[0], p.u[0] * ex + POLE, -p.n[0]]]);
     else { const pts = p.e.map((e, i) => [e, p.u[i] * ex, -p.n[i]]); if (p.kind === "area") pts.push(pts[0]); setLine(q.g, pts); } } };
-  const setTracks = () => { setPlaces(); setSolids(); for (const ob of objs) { const o = ob.o, pts = o.t.map((_, i) => [o.e[i], o.u[i] * ex, -o.n[i]]); setLine(ob.line, pts); setLine(ob.recent, pts); } setArrows(); buildErr(); };
+  // WA-9: the track read in space - a curtain to the ground, the line under it, the craft's attitude along the way
+  const RL = D.relief, rlG = [];
+  if (RL) {
+    const main = D.objects.find((o) => o.name === (D.pair || {}).primary) || D.objects[0];
+    const seg = (lines, color, opacity) => { const pts = []; for (const l of lines) for (let i = 1; i < l.length; i++) pts.push(l[i - 1], l[i]);
+      if (!pts.length) return;
+      const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(new Float32Array(pts.length * 3), 3));
+      const m = new T.LineSegments(g, new T.LineBasicMaterial({ color, transparent: opacity < 1, opacity })); m.frustumCulled = false; scene.add(m); rlG.push({ g, pts, m }); };
+    seg(RL.drops, main.color, 0.5); seg([RL.ground], main.color, 0.8); seg(RL.craft, "#0b1118", 1);
+  }
+  const setRelief = () => { for (const q of rlG) { q.pts.forEach((p, i) => q.g.attributes.position.setXYZ(i, p[0], p[2] * ex, -p[1])); q.g.attributes.position.needsUpdate = true; } };
+  const setTracks = () => { setRelief(); setPlaces(); setSolids(); for (const ob of objs) { const o = ob.o, pts = o.t.map((_, i) => [o.e[i], o.u[i] * ex, -o.n[i]]); setLine(ob.line, pts); setLine(ob.recent, pts); } setArrows(); buildErr(); };
   setTracks();
   // ---- the camera: orbit around a target (drag), move (right-drag / Shift), zoom (wheel / pinch);
   // On the object keeps it in the middle - the wheel goes towards it down to a metre, sitting on it
@@ -363,7 +375,12 @@ if (!webgl()) {
        again when it gets one, unless the reader moved the camera meanwhile */
     const W = canvas.clientWidth, H = canvas.clientHeight, asp = W && H ? W / H : 1.6, half = Math.tan(camera.fov * Math.PI / 360);
     const ext = Math.max(s.x, s.z, s.y) / 2, r = ext / (half * Math.min(1, asp)) * 1.2;
-    glideTo({ x: c.x, y: c.y, z: c.z, r: Math.max(POLE < 40 ? 20 : 200, r), th: -0.7, ph: 0.95 }, fitted ? 1200 : 0);
+    if (RL) {                                            // from the track's own side: it fills the frame, its height is seen
+      const [se, sn] = RL.side; let wide = 0, deep = 0;
+      for (const ob of objs) { const P = ob.line.attributes.position; for (let i = 0; i < P.count; i += 2) { const x = P.getX(i) - c.x, z = P.getZ(i) - c.z; wide = Math.max(wide, Math.abs(x * sn + z * se)); deep = Math.max(deep, Math.abs(x * se - z * sn)); } }
+      const near = Math.max(wide / (half * asp), (s.y / 2 + deep * 0.4) / half) * 1.2 + deep * 0.9;
+      glideTo({ x: c.x, y: c.y - s.y * 0.15, z: c.z, r: Math.max(POLE < 40 ? 20 : 120, near), th: Math.atan2(se, -sn), ph: 1.16 }, fitted ? 1200 : 0);
+    } else glideTo({ x: c.x, y: c.y, z: c.z, r: Math.max(POLE < 40 ? 20 : 200, r), th: -0.7, ph: 0.95 }, fitted ? 1200 : 0);
     fitted = true; fitAsp = W && H ? asp : 0;
   }
   let fitted = false, fitAsp = 0, autoFit = true;
@@ -571,6 +588,9 @@ if (!webgl()) {
     return [o.e[k] + (o.e[k2] - o.e[k]) * f, (o.u[k] + (o.u[k2] - o.u[k]) * f) * ex, -(o.n[k] + (o.n[k2] - o.n[k]) * f)]; };
   function layers(put, scr) {
     const t = Number(slider.value);
+    const taken = [];                                    // the names' boxes: a name that would lie on another moves, or waits for a closer look
+    const free = (x, y, text) => { const w = text.length * 6.2 + 10; for (const dy of [0, -14, 14, -28, 28, 42]) { const b = [x + 8, y + dy, x + 8 + w, y + dy + 13];
+      if (!taken.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) { taken.push(b); return dy; } } return null; };
     nEv = 0;
     objs.forEach((ob, i) => {
       const o = ob.o, shown = !lg.hidden(i);
@@ -579,7 +599,8 @@ if (!webgl()) {
         const s2 = toScreen(...posAt(o, ev.t));
         if (s2[2] >= 1) continue;
         const d = put("evm", s2[0], s2[1]); d.style.background = EVC[ev.kind]; d.title = `${ev.t.toFixed(1)} ${S.sec} · ${ev.text}`;
-        put("evt", s2[0], s2[1], ev.text.length > 40 ? ev.text.slice(0, 39) + "…" : ev.text);
+        const said = ev.text.length > 40 ? ev.text.slice(0, 39) + "…" : ev.text, dy = free(s2[0], s2[1], said);
+        if (dy !== null) put("evt", s2[0], s2[1] + dy, said);
         nEv++;
       }
       if (!o.aim) return;

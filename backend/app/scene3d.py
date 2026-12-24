@@ -235,12 +235,14 @@ def scene_data(store, spec: Dict) -> Dict:
         u = np.full(len(g), float(p["alt"])) if (p["kind"] == "point" and p.get("alt") is not None) else g + (0.0 if p["kind"] == "point" else 2.0)
         places.append({**p, "e": e, "n": n, "u": u, "g": g, "tris": _solid(p, e, n, g)})
     _layers(store, objs, want, sc, lat0, lon0)
+    seen: Dict = next((o for o in objs if o["name"] == sc.get("primary")), shown[0])
+    relief = _relief(seen) if sc.get("relief") else None
     base = str(geo.get("base") or "offline")
     base = base if base in mapimage.ATTRIB or mapimage._mine(base) else "offline"
     return {"title": spec.get("title") or "", "objects": objs, "profile": bool(sc.get("profile")), "origin": (lat0, lon0), "bounds": box,
             "extent": (float(E0), float(E1), float(N0), float(N1)), "heights": H, "cursor": cur, "base": base,
             "far": {"bounds": far_box, "extent": (-far_side / 2, far_side / 2, -far_side / 2, far_side / 2), "heights": HF},
-            "step": basemap.step_at(lat0, lon0), "places": places, **mapimage.page_look(geo), **mapimage.page_trail(geo),
+            "step": basemap.step_at(lat0, lon0), "places": places, "relief": relief, **mapimage.page_look(geo), **mapimage.page_trail(geo),
             "story": _story(objs, sc, geo),
             "sun": scene_sun(float(cur) if cur is not None else float(min(float(o["t"][0]) for o in objs)), lat0, lon0),
             "follow": sc.get("follow"), "primary": sc.get("primary"), "secondary": sc.get("secondary"),
@@ -304,6 +306,44 @@ def _layers(store, objs: List[Dict], want: List[Dict], sc: Dict, lat0: float, lo
                 te = float(ev.get("t", math.nan)) + off
                 if kind and math.isfinite(te) and o["t"][0] <= te <= o["t"][-1] and len(o["events"]) < 200:
                     o["events"].append({"t": te, "kind": kind, "text": str(ev.get("text") or "")[:60]})
+        if not any(ev["kind"] == "mode" for ev in o["events"]):     # a log says its modes itself: never twice
+            o["events"] += [{"t": float(a), "kind": "mode", "text": str(b)[:60]} for a, b in list(w.get("states") or []) if o["t"][0] <= float(a) <= o["t"][-1]]
+
+
+OUTLINE: List[List[Tuple[float, float, float]]] = [[(1, 0, 0), (-.8, .8, 0), (-.4, 0, 0), (-.8, -.8, 0), (1, 0, 0)], [(-.4, 0, 0), (-.9, 0, .45), (-.8, 0, 0)]]   # as the app's relief.ts
+
+
+def _relief(o: Dict) -> Optional[Dict]:
+    """WA-9: a track read in space, as the app's map draws it (frontend/src/relief.ts): a curtain down to the ground, the
+    line on the ground under it and the craft's outline along the way with its yaw, pitch and roll - evenly along the
+    DISTANCE, not the time. Metres, {drops, ground, craft}; `side`: the direction (east, north) it is best seen from."""
+    e, n, u = o["e"], o["n"], o["u"]
+    way = np.r_[0.0, np.cumsum(np.hypot(np.diff(e), np.diff(n)))]
+    if not way[-1] > 0:
+        return None
+    low = np.minimum(o["g"] + 1.0, u)
+    def every(k: int) -> np.ndarray:
+        return np.unique(np.clip(np.searchsorted(way, (np.arange(k) + 0.5) / k * way[-1]), 0, len(e) - 1))
+    drops = [[[e[i], n[i], u[i]], [e[i], n[i], low[i]]] for i in every(48) if u[i] - low[i] > 1]
+    ground = [[e[i], n[i], low[i]] for i in every(400)]
+    craft: List[List[List[float]]] = []
+    size = max(1.0, float(np.hypot(np.ptp(e), np.ptp(n))) * 0.022)
+    if o.get("own"):
+        for i in every(14):
+            if not np.isfinite(o["yaw"][i]):
+                continue
+            y, p, r = (math.radians(float(v[i])) if np.isfinite(v[i]) else 0.0 for v in (o["yaw"], o["pitch"], o["roll"]))
+            for part in OUTLINE:
+                pts = []
+                for f, right, up in part:
+                    r1, u1 = right * math.cos(r) + up * math.sin(r), -right * math.sin(r) + up * math.cos(r)      # roll right: the right wing down
+                    f2, u2 = f * math.cos(p) - u1 * math.sin(p), f * math.sin(p) + u1 * math.cos(p)                 # pitch up: the nose up
+                    pts.append([e[i] + size * (f2 * math.sin(y) + r1 * math.cos(y)), n[i] + size * (f2 * math.cos(y) - r1 * math.sin(y)), u[i] + size * u2])
+                craft.append(pts)
+    # across its longest direction, from the south: the map keeps its north up there
+    _val, vec = np.linalg.eigh(np.cov(np.vstack([e, n])))
+    side = vec[:, 0] if vec[1, 0] <= 0 else -vec[:, 0]
+    return {"drops": drops, "ground": ground, "craft": craft, "side": [float(side[0]), float(side[1])]}
 
 
 # ---- the picture ----------------------------------------------------------------------------------
@@ -376,20 +416,30 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     ex = _exaggeration(sd)
     # the ground: a coarser grid (matplotlib draws one polygon per cell), coloured from the map picture
     k = 49
-    idx = np.linspace(0, GRID - 1, k).round().astype(int)
-    Hs = sd["heights"][np.ix_(idx, idx)]
-    Es = np.linspace(E0, E1, k)
-    Ns = np.linspace(N1, N0, k)
+    ri0, ri1, ci0, ci1 = 0.0, 1.0, 0.0, 1.0            # the part of the ground drawn, as shares of its box
+    rel = sd.get("relief")
+    if rel:                                            # WA-9: the track fills the picture - the ground round it only
+        shown = [o for o in sd["objects"] if not o.get("hidden")] or sd["objects"]
+        e_, n_ = (np.concatenate([o[q] for o in shown]) for q in ("e", "n"))
+        m_ = 0.16 * max(float(np.ptp(e_)), float(np.ptp(n_)))
+        ci0, ci1 = (float(np.clip((v - E0) / (E1 - E0), 0, 1)) for v in (e_.min() - m_, e_.max() + m_))
+        ri0, ri1 = (float(np.clip((N1 - v) / (N1 - N0), 0, 1)) for v in (n_.max() + m_, n_.min() - m_))
+    rows, cols = np.linspace(ri0, ri1, k), np.linspace(ci0, ci1, k)
+    Es, Ns = E0 + cols * (E1 - E0), N1 - rows * (N1 - N0)
+    g_ = np.arange(GRID) / (GRID - 1)
+    across = np.vstack([np.interp(cols, g_, row) for row in sd["heights"]])
+    Hs = np.vstack([np.interp(rows, g_, c) for c in across.T]).T
+    E0, E1, N0, N1 = float(Es[0]), float(Es[-1]), float(Ns[-1]), float(Ns[0])
     EE, NN = np.meshgrid(Es, Ns)
-    img, used = _ground_image(sd["bounds"], sd["base"], dark, 512)
+    img, used = _ground_image(sd["bounds"], sd["base"], dark, 1024 if rel else 512)
     if img is not None:
         h, w = img.shape[:2]
-        fc = img[np.ix_(np.linspace(0, h - 1, k).round().astype(int), np.linspace(0, w - 1, k).round().astype(int))] / 255.0
+        fc = img[np.ix_((rows * (h - 1)).round().astype(int), (cols * (w - 1)).round().astype(int))] / 255.0
     else:
         fc = np.broadcast_to(np.array([0.55, 0.62, 0.5] if not dark else [0.2, 0.24, 0.22]), (k, k, 3))
     site = any(q.get("tris") is not None for q in sd.get("places") or [])    # IN9: a structure - the near box only, no poles
     far = sd.get("far")
-    if far is not None and not site:                   # P5: the far ground too, as far as twice the near box
+    if far is not None and not site and not rel:                   # P5: the far ground too, as far as twice the near box
         fe0, fe1, fn0, fn1 = far["extent"]
         g = far["heights"].shape[0]
         fe, fnn = np.linspace(fe0, fe1, g), np.linspace(fn1, fn0, g)
@@ -403,6 +453,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
                             antialiased=False, shade=True, alpha=0.9, zorder=-1)
             E0, E1, N0, N1 = float(fe[ci][0]), float(fe[ci][-1]), float(fnn[ri][-1]), float(fnn[ri][0])
     ax.plot_surface(EE, NN, Hs * ex, facecolors=fc, rstride=1, cstride=1, linewidth=0, antialiased=False, shade=False, zorder=0)
+    marks: List[Tuple[float, float, float, str]] = []
     for o in sd["objects"]:
         if o.get("hidden"):
             continue                                   # P6: a hidden object is not drawn
@@ -414,8 +465,18 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
         ax.plot(o["e"][tr], o["n"][tr], o["u"][tr] * ex, color=o["color"], lw=1.8 * scale * sd.get("trackWidth", 2.5) / 2.5, zorder=3, label=o["name"])
         ax.plot([o["e"][a], o["e"][a]], [o["n"][a], o["n"][a]], [o["g"][a] * ex, o["u"][a] * ex], color=o["color"], lw=0.8 * scale, alpha=0.6, zorder=3)
         ax.scatter([o["e"][a]], [o["n"][a]], [o["u"][a] * ex], s=40 * scale * scale, c=o["color"], edgecolors=paper, linewidths=1.2 * scale, zorder=5, depthshade=False)
-        if sd.get("names", True):                           # P8: Names on the Map
+        if sd.get("names", True) and not sd.get("relief"):  # (several solutions end at one place: the legend names them) P8: Names on the Map
             ax.text(o["e"][a], o["n"][a], o["u"][a] * ex, "  " + o["name"], color=ink, fontsize=8 * scale, zorder=6)
+    if rel:                                            # WA-9: the picture reads in space as the page does
+        c0 = next((o["color"] for o in sd["objects"] if o["name"] == sd.get("primary")), sd["objects"][0]["color"])
+        for line, col, wid, al in [(x, c0, .7, .45) for x in rel["drops"]] + [(rel["ground"], c0, .9, .7)] + [(x, ink, 1.1, 1) for x in rel["craft"]]:
+            q = np.asarray(line, dtype=np.float64)
+            ax.plot(q[:, 0], q[:, 1], q[:, 2] * ex, color=col, lw=wid * scale, alpha=al, zorder=4 if col == ink else 2.6)
+    for o in sd["objects"]:
+        for ev in (o.get("events") or []) if not o.get("hidden") else []:
+            at = [float(np.interp(ev["t"], o["t"], o[k])) for k in ("e", "n", "u")]
+            ax.scatter([at[0]], [at[1]], [at[2] * ex], s=26 * scale * scale, c={"error": "#e5534b", "warning": "#f2a93b"}.get(ev["kind"], "#4f8cff"), edgecolors=paper, zorder=5, depthshade=False)
+            marks.append((at[0], at[1], at[2] * ex, ev["text"]))
     pole = 0.0 if site else _pole(sd)
     for p in sd.get("places") or []:                    # P7
         pc = p.get("color") or "#d29922"
@@ -443,26 +504,46 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
             ax.plot(list(p["e"]) + ([p["e"][0]] if closed else []), list(p["n"]) + ([p["n"][0]] if closed else []),
                     list(p["u"] * ex) + ([p["u"][0] * ex] if closed else []), color=pc, lw=1.4 * scale, zorder=2.5)
         ax.text(p["e"][0], p["n"][0], p["u"][0] * ex + pole, "  " + p["name"], color=ink, fontsize=7 * scale, zorder=6)
-    zs = np.concatenate([sd["heights"].ravel()] + [o["u"] for o in sd["objects"]]) * ex
+    zs = np.concatenate([Hs.ravel() if rel else sd["heights"].ravel()] + [o["u"] for o in sd["objects"]]) * ex
     ax.set_xlim(E0, E1); ax.set_ylim(N0, N1); ax.set_zlim(float(zs.min()), float(zs.max()) + 1)
     if site:                                           # a structure fills the picture, seen from lower
         tz = np.concatenate([q["tris"][:, :, 2].ravel() for q in sd["places"] if q.get("tris") is not None]) * ex
         ax.set_zlim(float(min(zs.min(), tz.min())), float(max(zs.max(), tz.max())) + 1)
         zs = np.concatenate([zs, tz])
     ax.set_box_aspect((E1 - E0, N1 - N0, max(1.0, float(zs.max() - zs.min()))), zoom=1.7 if site else 1.0)
-    ax.view_init(elev=24 if site else 32, azim=-62)
-    leg = ax.legend(loc="upper left", fontsize=8 * scale, framealpha=0.85, facecolor=paper, edgecolor="none")
+    if rel and not site:                               # its square is cut at its own edges: larger than the page, so nothing is
+        ax.set_position((-0.3, -0.36, 1.6, 1.6))
+    ax.view_init(elev=24 if site or rel else 32, azim=math.degrees(math.atan2(rel["side"][1], rel["side"][0])) if rel and not site else -62)
+    _names(fig, ax, marks, ink, paper, scale)
+    leg = (fig if rel else ax).legend(*ax.get_legend_handles_labels(), loc="upper left", fontsize=8 * scale, framealpha=0.85, facecolor=paper, edgecolor="none")
     for txt in leg.get_texts():
         txt.set_color(ink)
     att = " · ".join(a for a in (mapimage.attribution(s) for s in sorted(used or {"offline"})) if a)
     fig.text(0.995, 0.005, att, ha="right", va="bottom", fontsize=6 * scale, color=ink)
     fig.text(0.005, 0.005, f"heights x{ex:g}" if ex > 1 else "", ha="left", va="bottom", fontsize=7 * scale, color=ink)
-    if sd.get("title"):
+    if sd.get("title") and not rel:                    # a report's plot has its title over it already: not twice
         fig.text(0.5, 0.985, sd["title"], ha="center", va="top", fontsize=11 * scale, color=ink, fontweight="bold")
     buf = io.BytesIO()
     fig.savefig(buf, format=fmt, facecolor=paper)
     plt.close(fig)
     return buf.getvalue()
+
+
+def _names(fig, ax, marks, ink: str, paper: str, scale: float) -> None:
+    """The names of the marks on the picture, none over another: each to the right of its mark, else a little lower or higher."""
+    from mpl_toolkits.mplot3d import proj3d
+    fig.canvas.draw()
+    taken: List[Tuple[float, float, float, float]] = []
+    for x, y, z, text in marks:
+        px, py = ax.transData.transform(proj3d.proj_transform(x, y, z, ax.get_proj())[:2])
+        w, h = (len(text) * 5.6 + 8) * scale * fig.dpi / 110 / scale * 1.5, 13 * fig.dpi / 72
+        for k in (0, -1, 1, -2, 2, -3, 3):
+            box = (px + 8, py + k * h, px + 8 + w, py + (k + 1) * h)
+            if not any(box[0] < q[2] and box[2] > q[0] and box[1] < q[3] and box[3] > q[1] for q in taken):
+                taken.append(box)
+                fig.text(box[0] / fig.bbox.width, (box[1] + h * .3) / fig.bbox.height, text, color=ink, fontsize=7.5 * scale, zorder=20,
+                         bbox={"facecolor": paper, "alpha": .7, "edgecolor": "none", "pad": 1})
+                break
 
 
 # ---- the live page --------------------------------------------------------------------------------
@@ -570,6 +651,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "places": [{"name": p["name"], "kind": p["kind"], "color": p.get("color") or "#d29922", "img": p.get("img"),
                     "e": _r(p["e"], 1), "n": _r(p["n"], 1), "u": _r(p["u"], 1), "g": _r(p["g"], 1),
                     "tris": _r(p["tris"].ravel(), 2) if p.get("tris") is not None else None} for p in sd.get("places") or []],
+        "relief": {k: [_r(x, 1) for x in v] if k != "side" else v for k, v in sd["relief"].items()} if sd.get("relief") else None,
         "pole": _pole(sd),
         "attribution": mapimage.attribution_in(" · ".join(a for a in (mapimage.attribution(s) for s in sorted(used or {"offline"})) if a), lang),
         "S": {**STRINGS.get(lang, STRINGS["en"]), "units": sd.get("units", "metric")},

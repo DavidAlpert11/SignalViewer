@@ -4,6 +4,7 @@
 
 ### Added
 
+- **The report shows the run in 3D, at its top:** the automatic report of one or two recordings opens with the live scene, not folded - a recording alone with every solution, the curtain to the ground, the attitude along the way, the modes on the track and the truth beside the navigation; a car is drawn as a car. PDF and Word get the same view as a picture that fills the page. No ready part draws a flat map any more.
 - **What stands out, over any recording:** a bench, a vehicle, a flight log - the strongest finding in one line with its time and the mode it was in, how many others there are, what was looked at and what was not, and *Show it*. A level that is lost for a while and comes back (a pressure, a wheel's speed) is found now, longer than a spike.
 - **A run's map is read in space:** seen from its side, a curtain from the track to the ground, the vehicle's attitude along the way and the modes where they changed - for a simulation too, not only a flight log.
 - **The bottom line of a run, over its map:** how it ended, how far the navigation went from the trajectory and when - in metres, in seconds of flight and against the usual error of the GNSS (its delay taken out), with no fixed threshold - and a waypoint guidance took for reached while the vehicle was far from it. Every step of the check has its own line, and one button goes to the next step by what was found.

@@ -165,6 +165,9 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
     if not for_file:
         out.append(W["rpIntro"])
     out += ["[[bottomline]]"]
+    top_map = rid == "auto" and not campaign and scan["tracks"] > 0
+    if top_map:                                          # WA-9: who gets the report sees the run first - live, in 3D, not folded
+        out += ["[[trajectory | map]]"]
     if rid != "compare" and sweeps:
         out += ["## " + W["rpHTuning"]] + sweep_lines(sweeps)
     results = ["## " + W["rpHResults"], "[[verdicts]]"] if crit else []
@@ -208,7 +211,7 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         if scan["tracks"] > 0 or (scan["states"] and n == 1):   # the track, and the states along it (not in the appendix)
             obs.append("## " + W["rpHScenario"])
         if scan["tracks"] > 0:                           # two files: their tracks on one map (the numbers are At a glance's)
-            obs.append("[[trajectory%s]]" % (" | map" if n == 2 else ""))
+            obs.append("[[trajectory | table]]")         # its picture is at the top
         if scan["states"] and n == 1:                    # two files: where their states differ is Differences'
             obs.append("[[states]]")
         obs += ["## " + W["rpHMoments"], "[[moments | flags, quiet]]"]

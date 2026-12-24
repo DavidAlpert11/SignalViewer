@@ -81,8 +81,8 @@ def test_the_automatic_report_is_everything_found():
     allx = autoreport.ready_text("auto", dict(ONE, checks=1, chain=["bench.csv"], states=SCAN["states"], pairs=SCAN["pairs"], tracks=1), "en")
     # RP-1 (owner, 2026-12-22): findings first, paperwork last - the verdict, the results, the observations, the chain,
     # the loops, the scenario with its states, the statistics; then what was judged, how to reproduce, the method
-    _order(allx, ["[[bottomline]]", "[[verdicts]]", "[[requirements | failures, plots]]", "[[quality | quiet]]", "[[health | quiet]]",
-                  "[[chain table | recorded]]", "[[tracking]]", "[[trajectory]]", "[[states]]", "[[moments | flags, quiet]]",
+    _order(allx, ["[[bottomline]]", "[[trajectory | map]]", "[[verdicts]]", "[[requirements | failures, plots]]", "[[quality | quiet]]", "[[health | quiet]]",
+                  "[[chain table | recorded]]", "[[tracking]]", "[[trajectory | table]]", "[[states]]", "[[moments | flags, quiet]]",
                   "[[overview | table]]", "## Conclusion", "[[coverage]]", "signalviewer-cli check bench.csv", "## How it was checked", "[[method]]"])
     assert allx.rstrip().endswith("[[method]]") and "[[chain sixdof]]" not in allx
     assert "[[verdicts | observations]]" not in allx                   # with criteria the Results table has them
@@ -127,7 +127,7 @@ def test_rp1_each_section_only_when_it_has_something_to_say():
     assert autoreport.two_in_one(SCAN)                                  # a scan with no file on its objects: as before
     # two files: what changed comes first; one map, no states table per file
     two = autoreport.ready_text("auto", SCAN, "en")
-    _order(two, ["[[bottomline]]", "[[differences]]", "[[comparison]]", "[[health | quiet]]", "[[tracking]]", "[[trajectory | map]]", "[[overview | table]]", "[[method]]"])
+    _order(two, ["[[bottomline]]", "[[trajectory | map]]", "[[differences]]", "[[comparison]]", "[[health | quiet]]", "[[tracking]]", "[[trajectory | table]]", "[[overview | table]]", "[[method]]"])
     assert "[[states]]" not in two and "[[states]]" in autoreport.ready_text("auto", dict(ONE, states=SCAN["states"]), "en")
     # three files or more: nothing per file
     for n in (3, 10, 40):

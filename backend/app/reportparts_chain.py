@@ -1188,13 +1188,10 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
             b = bel["ids"]
             objs.append({"name": bel["label"], "color": "#e69f00", "kind": kind, "lat": b[0], "lon": b[1], "alt": b[2] if len(b) > 2 else None, "track": None})
         bodies = [q for q in places if q["kind"] == "area"]
-        flat = [q for q in places if not q.get("model")] if bodies else places       # the bodies already say where the model stands
-        p.map(W["map"], objs, places=flat, min_span=40.0)
-        # IN9: the same in 3D (a picture in a PDF; in the page a scene to turn, with a time slider) - the structure as
-        # its 3D model when the site has one, else as its bodies
-        if len(ids) > 2:
-            solid = [q for q in places if q.get("model")] or [q for q in places if q["kind"] == "area"]
-            p.map(W["map3d"], objs, places=solid + [q for q in places if q["kind"] == "point" and not q.get("model")], min_span=40.0, three_d=True)
+        # IN9: in 3D (a picture in a PDF; in the page a scene to turn, with a time slider) - the structure as its 3D model
+        # when the site has one, else as its bodies
+        solid = [q for q in places if q.get("model")] or bodies
+        p.map(W["map3d"], objs, places=solid + [q for q in places if q["kind"] == "point" and not q.get("model")], min_span=40.0)
 
 
 def _mission_runs(p: Part, results: List[Dict], L: str):
