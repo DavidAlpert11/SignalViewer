@@ -37,13 +37,10 @@ def test_the_automatic_report_answers_first_and_its_map_shows_the_whole_track(br
     frame_el = page.locator("iframe").first
     frame_el.scroll_into_view_if_needed()
     frame = frame_el.element_handle().content_frame()
-    frame.wait_for_function("typeof objs !== 'undefined' && cv.clientWidth > 0")
-    page.wait_for_timeout(500)
-    inside = frame.evaluate("""() => { const W = cv.width, H = cv.height; let n = 0, out = 0;
-        for (const o of objs) for (let i = 0; i < o.X.length; i++) { const [x, y] = toPx(o.X[i], o.Y[i]); n++;
-          if (x < 0 || y < 0 || x > W || y > H) out++; }
-        return [n, out]; }""")
-    assert inside[0] > 100 and inside[1] == 0, inside
+    frame.wait_for_function("window.__scene && window.__scene.state.objects.length", timeout=60000)
+    page.wait_for_timeout(1500)
+    st = frame.evaluate("window.__scene.state")
+    assert len(st["objects"]) >= 1 and st["outside"] == 0, st
     page.close()
 
 

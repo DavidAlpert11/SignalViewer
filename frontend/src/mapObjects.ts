@@ -262,10 +262,10 @@ export function shownObjects(plot: { objects?: MapObject[] }): MapObject[] {
   return (plot.objects ?? []).filter((o) => !o.hidden);
 }
 
-/** P4 (1.26): the Map is the 3D view. A plot is "the Map" when it is a 3D map, or a map ("geo") with objects
- *  (a 2D-era map: drawn in 3D, From above). A map without objects stays the plain lon / lat X-Y on a map. */
-export function isMapPlot(p: { mode?: string; objects?: MapObject[] }): boolean {
-  return p.mode === "3d" || (p.mode === "geo" && (p.objects?.length ?? 0) > 0);
+/** Every map is the 3D view (owner, 2026-12-24). "geo" is what older versions called the flat map: it opens in 3D from above;
+ *  its longitude and latitude signals, where it has them, are drawn as tracks (mapDefaults.ts `withLineTracks`). */
+export function isMapPlot(p: { mode?: string }): boolean {
+  return p.mode === "3d" || p.mode === "geo";
 }
 
 /** The objects set on the workspace's maps that `plot` does not have yet (owner, 2026-12-09: the attitude view offers

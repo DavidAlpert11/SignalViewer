@@ -83,7 +83,7 @@ def test_the_one_page_carries_the_brand_line(rid):
 def test_map_follows_the_page():
     """The map's own page listens for the replay's time and hides its slider there (one time control)."""
     from app import mapimage
-    with open(os.path.join(os.path.dirname(report.__file__), "report_assets", "map.html"), encoding="utf-8") as f:
+    with open(os.path.join(os.path.dirname(report.__file__), "report_assets", "scene3d.html"), encoding="utf-8") as f:
         page = mapimage.page_parts(f.read())                  # 1.26: with the pages' shared stylesheet and toolbar
     assert 'm.sv !== "replay"' in page and "hideTime" in page and "#time[hidden]" in page
 

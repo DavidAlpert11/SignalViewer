@@ -7,7 +7,7 @@ import { activeTab, colorAllocator, colorLines, coveredCells, fileLabel, fileMar
 import { translate } from "./i18n";
 import { detectObjects, type Candidate } from "./objectDetect";
 import { addedSummary } from "./objectAdd";
-import { trackOfClass } from "./mapObjects";
+import { isMapPlot, trackOfClass } from "./mapObjects";
 import { mergeProfile, profileOf } from "./store/actions/profile";   // D14
 import { usedAssets } from "./reportPaste";
 import { applyTemplateDecodings, decodingOf } from "./messages";
@@ -312,8 +312,7 @@ function objectTabs(files: { run: RunInfo; slot: string }[], lang: "en" | "he", 
       roles: Object.fromEntries(OBJ_ROLES.filter((k) => c.picks[k]).map((k) => [k, { name: bare(c.picks[k]!.id), slot }])) }));
   }
   if (!objs.length) return [];
-  // one map: its cameras (From above … Cockpit) cover both views; the plot's kind menu turns it into the 3D globe
-  const map: TplPlot = { title: translate(lang, "modeGeo"), mode: "geo", signals: [], objects: objs };
+  const map: TplPlot = { title: translate(lang, "modeGeo"), mode: "3d", signals: [], objects: objs };
   // UR2: one file - the map beside a time plot of the (first) object's altitude and speed, the time axes linked so
   // Play and the cursor move both; several files keep the map alone (their objects already share it)
   const first = many ? undefined : firstCand;
@@ -504,7 +503,7 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
         : compareTabs(st.runs, slot, L)));
     }
     // UR18: a map among the tabs - its code is fetched now, while the server resolves the names, not once it is drawn
-    if (extraTabs.some((x) => x.plots.some((p) => p.mode === "geo")) || e.tabs.some((x) => x.plots.some((p) => p.mode === "geo"))) preloadMap();
+    if ([...extraTabs, ...e.tabs].some((x) => x.plots.some(isMapPlot))) preloadMap();
     const mk = opts.rest ? { ids: {}, left: [] } : await makeAgain(recipes, rbind, pass.files, e.slots[0]?.id ?? "main");
     mk.left.forEach((n) => madeLeft.add(n));
     done.push({ pass, rbind, r: await api.resolveTemplate(t, all, rbind, chosen ?? null, extraTabs, mk.ids) });
@@ -692,7 +691,7 @@ export function announceOpened(t: Template, res: ApplyResult, undo = false) {
     ...(undo ? { action: { label: translate(L, "undo"), run: () => useApp.getState().undo() } } : {}),
     // N5: *Why?* opens the found list with every explanation open, on the new map
     ...(res.objects?.length ? { action2: { label: translate(L, "objWhy"), run: () => {
-      const p = activeTab(useApp.getState().ws).plots.find((x) => x.mode === "geo" && x.objects?.length);
+      const p = activeTab(useApp.getState().ws).plots.find((x) => isMapPlot(x) && x.objects?.length);
       if (p) useApp.setState({ objectDialog: { plotId: p.id, why: true } });
     } } } : {}) });
 }

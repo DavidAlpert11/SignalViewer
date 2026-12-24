@@ -1,6 +1,6 @@
 /** Can this browser make a WebGL context at all? (No: an old / blocked graphics driver, a virtual
  *  machine or remote desktop - and Chrome / Edge 139+ no longer fall back to software WebGL.) P4: when it
- *  cannot, the Map is drawn flat (GeoChart) - this module is tiny so the check does not load CesiumJS. */
+ *  cannot, the Map is a still picture (MapStill) - this module is tiny so the check does not load CesiumJS. */
 let known: boolean | null = null;
 export function hasWebGL(): boolean {
   if (known !== null) return known;

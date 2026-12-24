@@ -51,7 +51,8 @@ def _iso(s: str) -> str:
 def line(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     """The line of `_found` with the navigation in it, where the recording has one: what it was compared with is always said,
     and a gap that stands out - or nothing to compare it with, where nothing else stands out - is the first word. `nav`:
-    {ref, kind, choices, against, said} for the page's *Compared with*."""
+    {ref, kind, choices, against, said} for the page's *Compared with*. `short`: the largest finding alone, "" when nothing
+    was found - what a person who wants one short line reads."""
     from app import run_nav
     out = _found(store, rid, lang)
     try:
@@ -70,7 +71,7 @@ def line(store, rid: str, lang: str = "en") -> Dict[str, Any]:
         brief = " ".join(x for x in (q["lead"], q["against"], rest.strip(), more) if x)
         top = (a.get("nav") or [a.get("together")])[0] if a["nav"] or a.get("together") else a.get("jump")
         at = top["t"] if top else None
-        return {**out, "head": q["head"], "brief": brief, "lead": brief + " " + (w["else"] + ". " if not rest else "") + out["looked"], "n": out["n"] + int(q["leads"]),
+        return {**out, "head": q["head"], "brief": brief, "lead": brief + " " + (w["else"] + ". " if not rest else "") + out["looked"], "n": out["n"] + int(q["leads"]), "short": q["short"] or out["short"],
                 "t0": at, "t1": at, "signal": None}
     said = " ".join(x for x in (q["head"], q["lead"], q["against"]) if x)
     return {**out, "brief": (out["brief"] + " " + said).strip(), "lead": (out["lead"][:-len(out["looked"])] + said + " " + out["looked"]).strip()}
@@ -121,7 +122,7 @@ def _found(store, rid: str, lang: str = "en") -> Dict[str, Any]:
         e = next((x for x in reversed(src["episodes"]) if x["t0"] <= first["t"][0] + 1e-6), src["episodes"][0])
         more = (w["more1"] if len(kept) == 1 else w["more"].format(n=len(kept))) + " " if kept else ""
         return {**out, "head": tied["head"], "lead": tied["lead"] + " " + more + looked, "brief": tied["lead"] + (" " + more).rstrip(), "t0": e["t0"], "t1": max(e["t1"], first["t"][0]),
-                "signal": (src["signals"] or [None])[-1], "tied": True}
+                "signal": (src["signals"] or [None])[-1], "tied": True, "short": tied["head"].rstrip(".")}
     from app.run_gaps import reason                      # WA-12: the largest gap, and what came and went with it
     why = reason(store, rid, lang)
     said = ""
@@ -129,7 +130,7 @@ def _found(store, rid: str, lang: str = "en") -> Dict[str, Any]:
         said = "%s: %s " % (why["text"][0].upper() + why["text"][1:], why["said"])
         out["why"] = why
     if not kept:
-        return {**out, "head": w["none"] + ".", "lead": said + looked, "brief": said.strip()}
+        return {**out, "head": w["none"] + ".", "lead": said + looked, "brief": said.strip(), "short": ""}
     top = kept[0]
     at = top.get("t") if top.get("t") is not None else top["t0"]
     phase: Optional[str] = next((p.get("label") or p.get("name") for p in ov["phases"] if at is not None and p["a"] <= at < p["b"]), None)
@@ -148,5 +149,6 @@ def _found(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     if phase:
         head += w["in"].format(p=_iso(str(phase)))
     rest = len(kept) - 1
+    short = head.split("; ")[0].rstrip(".")
     lead = (w["more1"] if rest == 1 else w["more"].format(n=rest)) + " " if rest else ""
-    return {**out, "head": head + ".", "lead": lead + said + looked, "brief": (lead + said).strip(), "t0": top["t0"], "t1": top["t1"], "signal": top["signal"]}
+    return {**out, "head": head + ".", "lead": lead + said + looked, "brief": (lead + said).strip(), "t0": top["t0"], "t1": top["t1"], "signal": top["signal"], "short": short}

@@ -38,7 +38,7 @@
    "plots": [
     {
      "title": "The track, coloured by HDOP",
-     "mode": "geo",
+     "mode": "3d",
      "signals": [],
      "objects": [
       {

@@ -113,8 +113,8 @@ export default function RelationPanel({ plot, objects, tracks }: { plot: Plot; o
           {r.aspect !== null && row("relAspect", `${deg(r.aspect)}${r.aspectSide ? ` ${r.aspectSide}` : ""}`)}
         </div>
       )}
-      {/* P9: the pair is one vehicle - the error surface between their tracks (3D; the flat drawing colours the
-          compared track), its toggle and scale */}
+      {/* P9: the pair is one vehicle - the error surface between their tracks (without a graphics card the
+          compared track coloured by it), its toggle and scale */}
       {!folded && (() => {
         const tp = tracks[P.id], tq = S && !place ? tracks[S.id] : undefined;
         const alt = (tr: ObjTrack & { alt?: ArrayLike<number> | null }) => (i: number) => (tr.alt ? tr.alt[i] : NaN);
@@ -142,7 +142,7 @@ export default function RelationPanel({ plot, objects, tracks }: { plot: Plot; o
   );
 }
 
-/** 1.26: the relation box shown / hidden - the same button in the 2D map's and the 3D view's bars. */
+/** 1.26: the relation box shown / hidden - the button in the map's bar. */
 export function RelationToggle({ plot, objects }: { plot: Plot; objects: MapObject[] }) {
   const t = useT();
   if (objects.length < 2 && !(objects.length && shownPlaces().length)) return null;

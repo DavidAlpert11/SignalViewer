@@ -93,7 +93,6 @@ function MapSection({ seg }: { seg: <V extends string | number>(value: V, opts: 
       {row("setMapCamera", seg(m.camera, [["free", t("g3CamFree")], ["centre", t("g3CamObject")]], (v) => setMapPref("camera", v), t("setMapCamera")))}
       {/* RV11 (review B9): how the camera follows an object - beside the camera of a new Map (it was under Time) */}
       {row("setSmoothFollow", seg(smoothFollow ? "on" : "off", [["on", t("setSmoothFollowOn")], ["off", t("setSmoothFollowOff")]], (v) => useApp.setState({ smoothFollow: v === "on" }), t("setSmoothFollow")), "setSmoothFollowHint")}
-      {row("setMapDrawing", seg(m.drawing, [["auto", t("setMapDrawAuto")], ["flat", t("setMapDrawFlat")]], (v) => setMapPref("drawing", v), t("setMapDrawing")), "setMapDrawingHint")}
       {row("setMapRelation", seg(m.relation, [["shown", t("setShown")], ["hidden", t("setHidden")]], (v) => setMapPref("relation", v), t("setMapRelation")))}
       {row("setMapNames", seg(m.names, [["shown", t("setShown")], ["hidden", t("setHidden")]], (v) => setMapPref("names", v), t("setMapNames")))}
       {row("setMapTrack", seg(m.trackWidth, MAP_CHOICES.trackWidth.map((w) => [w, `\u2066${w} px\u2069`] as [number, string]), (v) => setMapPref("trackWidth", v), t("setMapTrack")))}
@@ -134,6 +133,7 @@ export default function SettingsDialog() {
   const lineWidth = useApp((s) => s.lineWidth);
   const lineStyle = useApp((s) => s.lineStyle);
   const bandInCard = useApp((s) => s.bandInCard);
+  const runLineAs = useApp((s) => s.runLineAs);
   const tplTabChoice = useApp((s) => s.tplTabChoice);
   const confluenceMacro = useApp((s) => s.confluenceMacro);
   const copyScale = useApp((s) => s.copyScale);
@@ -259,6 +259,8 @@ export default function SettingsDialog() {
             {seg(addNewFiles ? "always" : "ask", [["ask", t("setAddNewAsk")], ["always", t("setAddNewAlways")]], (v) => useApp.setState({ addNewFiles: v === "always" }), t("setAddNew"))}</div>
           <div className="set-row set-open-view"><span>{t("setOpenView")}<small>{t("setOpenViewHint")}</small></span>
             {seg(openAs, [["drawn", t("setOpenDrawn")], ["empty", t("setOpenEmpty")]], (v) => { setPref("sv3.openView", v); setOpenAs(v); }, t("setOpenView"))}</div>
+          <div className="set-row set-run-line"><span>{t("setRunLine")}<small>{t("setRunLineHint")}</small></span>
+            {seg(runLineAs, [["short", t("setRunLineShort")], ["full", t("setRunLineFull")], ["none", t("setRunLineNone")]], (v) => useApp.setState({ runLineAs: v }), t("setRunLine"))}</div>
           <div className="set-row"><span>{t("setTabChoice")}<small>{t("setTabChoiceHint")}</small></span>
             {seg(tplTabChoice, [["ask", t("setTabChoiceAsk")], ["defaults", t("setTabChoiceDefaults")]], (v) => useApp.setState({ tplTabChoice: v }), t("setTabChoice"))}</div>
                     <div className="set-row"><span>{t("setAskClose")}<small>{t("setAskCloseHint")}</small></span>

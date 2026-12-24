@@ -637,6 +637,10 @@ export const layoutActions = {
       return ws;
     });
   },
+  /** The line over the tab that says what stands out (RunAnswerBar): taken off or put back here, saved with the tab. */
+  setRunLine(tabId: string, runLine: "hidden" | "shown") {
+    useApp.getState().commit((ws) => { const t = ws.tabs.find((x) => x.id === tabId); if (t) t.runLine = runLine; return ws; });
+  },
   /** The next / previous tab, wrapping around (Ctrl+PageDown / Ctrl+PageUp, F22). */
   cycleTab(dir: 1 | -1) {
     const { ws } = useApp.getState();

@@ -287,7 +287,8 @@ flight. Nothing is copied; each file keeps its own rate.
   template) and *My places* (yours, in every session - ★ moves a place there). A click flies the camera there;
   the search box also takes a position; *Save this view* keeps the camera by name. The mouse readout says
   how far the nearest place is, and the relation box can compare the reference with a place.
-- **The Map's camera** is *Free* (move it yourself) or *On the object*: the camera stays on the object as the
+- **The Map's camera** is *Free* (move it yourself), *From above* (the whole track from straight above, north up, with a
+  scale; a map saved by a version until 1.62 as a flat map opens so) or *On the object*: the camera stays on the object as the
   replay moves it; drag to turn around it, the wheel (or + / −) goes nearer or further - always towards the
   object itself, all the way in to sitting on it (its own model is hidden there) and looking where you turned.
   Every change flies there; a session saved with one of the earlier cameras (From above, Around it, Behind
@@ -304,11 +305,11 @@ flight. Nothing is copied; each file keeps its own rate.
 - **▶ Story** (the Map's bar, and beside Play in a live HTML page): the flight tells itself - the time runs
   and stops at each moment that matters, the camera flies to the object, a card says what happened. ◀ ▶ step
   through the moments, Esc ends it, a click on the card stays there.
-- **The trail** (a row under the time slider, for every map of the tab, 2D and 3D, always there - as in Tacview): drag
+- **The trail** (a row under the time slider, for every map of the tab, always there - as in Tacview): drag
   the *Trail* slider - left, the object alone; between, the last seconds; right, from the start up to the object. The
   seconds can be typed beside it and *The rest faint* draws the whole track behind. **Whole track** beside the slider
   (pressed to begin with) draws all of each track; moving the slider leaves it. The trail goes into the report: a
-  picture draws only the trail set, and the HTML report's map and 3D pages have the same row under their time slider.
+  picture draws only the trail set, and the HTML report's map page has the same row under their time slider.
 - **Where it would land if it fell now** (the map plot's ⋯ menu): the track's shadow - for every moment, where a ballistic fall
   (no lift, no thrust) that began then would reach the ground, an impact point on the map that moves with the time. With
   several tracks it asks which objects (a box per object). *End to end* draws the whole fall by itself when a recording
@@ -317,27 +318,28 @@ flight. Nothing is copied; each file keeps its own rate.
   one centre, each as its own kind (aircraft, UAV, multirotor, missile, ship, vehicle), turned only by its roll / pitch /
   yaw, so differences are seen at a glance; opened on its own, **Use the map's objects (N)** beside *+ Add an object*
   brings the map's objects. **Objects of all N files** beside *+ Object* adds every open file's objects at once.
+- **What stands out, over the plots:** a file the app opens says its largest finding in one line over the map or the plots; *More*
+  opens the rest, × takes the line off this tab, and the plot's ⋯ menu ▸ *This plot* ▸ *What stands out, over the plots* brings it
+  back - on a map you made yourself too. *Settings* (beside *When a file opens*): one line, in full, or none.
 - **Settings → Map and objects** (for new things only - a session already open does not change): the icon
-  a new object gets by its class (truth, navigation, receiver, other), the camera of a new Map, *Always
-  flat* (the light drawing), the relation box and names shown or hidden, the track's width, the model size,
+  a new object gets by its class (truth, navigation, receiver, other), the camera of a new Map, the relation box and names shown or hidden, the track's width, the model size,
   m / km or ft / NM, coordinates as decimal degrees, degrees-minutes-seconds or MGRS, the folder of your
   elevation files, the export rate for Tacview / KML and the Story's length. *Reset this group* restores them.
-- **Moving the map:** drag it (a quick drag glides on), zoom with the wheel or **+ / −** in its corner,
-  **Fit everything** (or a double-click) shows every track, **Follow ▾** keeps an object in the middle -
-  dragging while following moves the map around it, *Back to following* centres it again. Click the map
-  and the keys work on it: arrows move it, + / − zoom, F follows, 0 fits everything (Shift+←/→ still
-  step the cursor). *Settings → Camera following an object*: *Smooth* (default) eases after the object,
+- **Moving the map:** drag it, zoom with the wheel or **+ / −** on its bar, Ctrl+drag tilts it;
+  **Fit everything** (or a double-click) shows every track; **From above** shows the whole track from straight
+  above, north up, with a scale. Click the map and the keys work on it: arrows move it, + / − zoom, F puts the
+  camera on the object, T looks from above, 0 fits everything (Shift+←/→ still step the cursor). *Settings → Camera following an object*: *Smooth* (default) eases after the object,
   so a noisy position does not shake the view; *Exact* stays right on it.
-  Drawn flat, On the object has the **N** button: the map turns with the object (its heading up) and back
-  north again. A line at the bottom says what the
-  mouse does.
-- **The map's background:** the *Map* button in the corner of every map (2D and 3D) shows each background
+  On the object, **Track up** turns the map with its heading, and a drag with Shift moves off it (*Back to following* returns).
+  In **Tools**: the vehicle's attitude along the track, and a curtain from it to the ground - on any map of yours.
+  A computer that cannot draw 3D shows the map as a still picture, at an angle or from above, and says why.
+- **The map's background:** the *Map* button in the corner of every map shows each background
   as a picture of the place on screen - *Offline* (the default, shipped with the app), the online maps
   marked ☁ (*Satellite*, *Satellite + roads*, the street and topographic maps; greyed out with the reason
-  when *Settings → Never use the network* is on), *Borders* (country borders and names over the map, flat and 3D, with
+  when *Settings → Never use the network* is on), *Borders* (country borders and names over the map, with
   no internet too) and **My maps**. Opening the picker downloads nothing.
   - **Add a map…** takes a raster **MBTiles** file (fully offline) or your organisation's tile server
-    (XYZ / TMS, for example on the local network); it is used like any background in 2D, 3D and exports.
+    (XYZ / TMS, for example on the local network); it is used like any background, in exports too.
     *Never use the network* blocks a server on the internet, not one on this PC or a private address.
   - **Keep this area offline…** downloads an area's tiles at the zooms you choose before going to the
     field - the size is estimated first, with progress, Stop, and the kept areas listed with their size and

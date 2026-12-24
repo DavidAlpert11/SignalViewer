@@ -9,7 +9,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, flat_maps, frames, menu_item, open_files, pg, S, object_form, save_as  # noqa: E402,F401
+from test_features import env, frames, map_drawn, menu_item, open_files, pg, S, object_form, save_as  # noqa: E402,F401
 
 
 @pytest.fixture(autouse=True)
@@ -31,7 +31,6 @@ def _files(pg):
 
 def _map_with_objects(pg):
     open_files(pg, "obj_aircraft.csv", "obj_ship.csv")
-    flat_maps(pg)                                                                 # P4: the icons on the flat drawing
     pg.locator(".plot .mode-btn").first.click(); pg.locator(".menu.ctx button", has_text="Map").first.click()
     pg.locator(".obj-add").click(); object_form(pg)
     # each role: a signal typed by name (SignalField) - the one guessed from the names is shown in it
@@ -63,14 +62,14 @@ def test_object_position_and_heading_at_the_time(pg):
     import struct
     course = struct.unpack(f"<{tr['n']}f", base64.b64decode(tr["course"]))
     assert all(abs(c - 90) < 1 for c in course[5:-5])
-    # icons are drawn where the objects are at the timeline's time: something at the ship's place changes as time moves
-    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, t1: 10 } })")
-    frames(pg, 3)
-    a = pg.locator(".plot .geo canvas").screenshot()
-    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, t1: 250 } })")
-    frames(pg, 3)
-    b = pg.locator(".plot .geo canvas").screenshot()
-    assert a != b                                                               # the icons moved
+    # the models are drawn where the objects are at the timeline's time: the ship's place moves east as time moves
+    map_drawn(pg, "obj_ship")
+    where = """((t) => { const { widget: w, Cesium: C } = window.__svGlobe; for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
+        if (p instanceof C.LabelCollection) for (let k = 0; k < p.length; k++) if (p.get(k).text === 'obj_ship') return C.Math.toDegrees(C.Cartographic.fromCartesian(p.get(k).position).longitude); } })()"""
+    for t in (10, 250):
+        pg.evaluate(f"window.__sv.setState({{ cursor: {{ ...window.__sv.state().cursor, on: true, t1: {t} }} }})")
+        frames(pg, 3)
+        assert abs(pg.evaluate(where) - (34.70 + t * 1e-4)) < 2e-5
 
 
 def test_follow_and_remove_with_its_file(pg):
@@ -318,7 +317,7 @@ def test_a_model_placed_as_a_structure_to_keep_away_from_is_judged(pg):
         f.write("time,ins.lat,ins.lon,ins.alt\n" + "".join(f"{i * 0.1:.1f},{32 + i / 111194.9:.8f},35.0,30\n" for i in range(1000)))
     with open(os.path.join(d, "tower.obj"), "w") as f:
         f.write("".join(f"v {x} {y} {z}\n" for x in (-5, 5) for y in (-5, 5) for z in (0, 40)) + "f 1 2 4 3\nf 5 6 8 7\nf 1 2 6 5\nf 3 4 8 7\nf 1 3 7 5\nf 2 4 8 6\n")
-    pg.evaluate("fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': 'drawn'}})})")
+    pg.evaluate("fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': 'drawn', runLineAs: 'full'}})})")
     pg.wait_for_timeout(300)
     pg.reload()
     pg.wait_for_selector(".app")

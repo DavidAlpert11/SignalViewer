@@ -95,7 +95,7 @@
    "plots": [
     {
      "title": "The track: the truth, the navigation, the receiver",
-     "mode": "geo",
+     "mode": "3d",
      "signals": [],
      "objects": [
       {

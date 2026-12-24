@@ -61,8 +61,7 @@ export interface Plot {
    *  as before), "chase" (behind and above it, along its heading) or "lookat" (from it towards the
    *  first related object) */
   camera?: "chase" | "lookat" | "top" | "free" | "cockpit";   // P4: "top" = From above, "free" = General (absent on a 2D-era map: "top"); P9: "cockpit"
-  /** N6: the 2D map's "up" - north (absent) or the heading of the followed object (else the primary, else
-   *  the first): "track" */
+  /** N6: *Track up* - the heading of the object the camera is on (else the reference's) points up; absent: as turned by hand */
   mapUp?: "track";
   /** MT1 (owner, 2026-12-08): the objects' trail on this map / 3D view, always ending where each object is at the
    *  time - absent: as the timeline's Playback (as before); 0: the whole way up to the time; N > 0: the last N s */
@@ -102,6 +101,9 @@ export interface Plot {
   /** WA-7: the track of the map's reference read in space - a curtain from it down to the ground, the vehicle's attitude
    *  drawn along it, and the names of the modes where they changed (a run's check; absent: not drawn) */
   relief?: boolean;
+  /** the map's Tools: a curtain from the reference's track to the ground, and its attitude along the way as outlines -
+   *  each absent = as `relief` (a run the app opened has both) */
+  curtain?: boolean; attitudeTrack?: boolean;
   /** P9: the error surface between the pair when they are one vehicle - false hides it; absent = shown */
   errorSurface?: boolean;
 }
@@ -152,6 +154,8 @@ export interface Tab {
   kind?: "similarity";
   /** WA-6: the step of a run's check this tab shows (found.ts endToEnd): its answer stands over the plots */
   check?: CheckStep;
+  /** the line over the tab (RunAnswerBar): taken off or asked for here, whatever Settings says; absent = as Settings says */
+  runLine?: "hidden" | "shown";
 }
 /** "look": any recording as it opened - the line over it is what stands out in it (WA-8); the others: a run's check */
 export type CheckStep = "look" | "map" | "navigation" | "sensors" | "guidance" | "control" | "actuators" | "mixer" | "sixdof";

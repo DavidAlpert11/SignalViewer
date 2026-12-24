@@ -9,7 +9,7 @@ import { validAuto, withAutoDefaults, type AutoSettings } from "./autoSettings";
 const KEYS = [
   "theme", "lang", "uiScale", "timeFormat", "liveAutoStop", "liveNewFiles", "tplTabChoice", "offlineOnly", "smoothFollow", "lineWidth", "lineStyle",
   "clickPlacesCursor", "addNewFiles",
-  "askBeforeClose", "bandInCard", "sweepLines", "sweepOver", "confluenceMacro", "byteShow", "copyScale", "reportPaths",
+  "askBeforeClose", "bandInCard", "runLineAs", "sweepLines", "sweepOver", "confluenceMacro", "byteShow", "copyScale", "reportPaths",
   "diffTop", "diffSmall", "reportBrand", "reportOrg", "reportAuthor", "reportFooter", "autoEvents",
   "presenter", "spaceDoes",
 ] as const;
@@ -31,6 +31,7 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   addNewFiles: (v) => typeof v === "boolean",
   askBeforeClose: (v) => typeof v === "boolean",
   bandInCard: (v) => typeof v === "boolean",
+  runLineAs: (v) => v === "full" || v === "short" || v === "none",
   sweepLines: (v) => typeof v === "number" && Number.isInteger(v) && v >= 0,
   sweepOver: (v) => v === "density" || v === "sample",
   confluenceMacro: (v) => v === "html" || v === "user",

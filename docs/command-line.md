@@ -655,12 +655,13 @@ signalviewer-cli compare-objects flight.bin --ref POS --objects "XKF1[0],XKF1[1]
 signalviewer-cli compare-objects flight.bin --ref POS --tolerance position=2m,attitude=1deg --junit r.xml   # CI
 signalviewer-cli compare-objects truth.csv flight.bin --ref truth:phys --objects POS   # two files
 signalviewer-cli compare-similar flight.bin --leaf Yaw --ref "XKF1[0]" --csv yaw.csv   # nav1 / nav2, XKF1[0] / XKF1[1]
-signalviewer-cli map flight.bin --out map.html      # the offline map page (or .png / .svg)
+signalviewer-cli map flight.bin --out map.html      # the live 3D page, opens offline (or a picture: .png / .svg)
 signalviewer-cli map drive.csv --object "Truck=gps_lat,gps_lon,gps_alt" --places sites.kml --title "Test drive" --out map.html
-signalviewer-cli map flight.bin --3d --out view3d.html   # the 3D view on the terrain; .kml for Google Earth
+signalviewer-cli map flight.bin --above --out map.png    # a picture from straight above, north up, with a scale; .kml: Google Earth
 ```
 
-`map` (1.52): an object the names do not tell is given by its signals, `--object "NAME=LAT,LON[,ALT[,ROLL,PITCH,YAW]]"`
+`map`: always the 3D map on the terrain, the models with their attitude (until 1.62 a flat map unless `--3d` was given; the
+flag is still accepted and changes nothing). An object the names do not tell is given by its signals, `--object "NAME=LAT,LON[,ALT[,ROLL,PITCH,YAW]]"`
 (again for more), or kept in the recording's names file (`<name>.names.json` beside it, else `names.json` in its
 folder, or `--names FILE`: `{"objects": [{"name": "Truck", "lat": "gps_lat", "lon": "gps_lon"}]}`) - which `objects`,
 `compare-objects`, the app and reports read too. `--places` draws points, lines and areas from a `.kml` / `.kmz`,

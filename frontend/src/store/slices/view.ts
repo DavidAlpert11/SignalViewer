@@ -20,6 +20,8 @@ export interface ViewSlice {
   valuesOnPlot: boolean;
   /** B3: the tab's state lanes (the mode band) drawn inside the top plot's card; off = above the plots (a setting) */
   bandInCard: boolean;
+  /** the line over a tab that says what stands out (RunAnswerBar): whole, only the largest finding, or none */
+  runLineAs: "full" | "short" | "none";
   /** F2: plots whose legend shows the statistics of the visible window (min · mean · max; UI only, on demand) */
   windowStats: Record<string, true>;
   follow: number | null;           // live mode: show only the last N seconds
@@ -49,6 +51,7 @@ export const viewSlice = (): ViewSlice => ({
   preview: null,
   valuesOnPlot: false,
   bandInCard: true,
+  runLineAs: "short",
   windowStats: {},
   follow: null,
   playing: false,

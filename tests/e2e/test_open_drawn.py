@@ -19,7 +19,11 @@ EX = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "gnc_end_to
 
 @pytest.fixture()
 def drawn(pg):
-    pg.evaluate("fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': 'drawn'}})})")
+    yield _drawn(pg, "full")
+
+
+def _drawn(pg, line):
+    pg.evaluate("(line) => fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': 'drawn', runLineAs: line}})})", line)          # (the whole line: what it says)
     pg.wait_for_timeout(300)
     pg.reload()
     pg.wait_for_selector(".app")

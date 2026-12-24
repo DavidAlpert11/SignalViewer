@@ -1,6 +1,6 @@
 /* M1 / M3 / M4: the map's backgrounds beyond the built-in ones - My maps (an MBTiles file or the user's own tile
    server, layers "my:<id>", backend app/mymaps.py) and the kept areas (app/tilekeep.py). One small cache of My
-   maps for every map view (the picker, the 2D map's zoom limit and attribution, the 3D globe). */
+   maps for every map view (the picker, the globe, the still picture). */
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { call } from "./api";
 

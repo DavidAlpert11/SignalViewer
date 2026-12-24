@@ -116,13 +116,6 @@ def _geo(rid):
             "scene": {"objects": [o]}}
 
 
-def test_map_picture_track(rid):
-    """PERF-1: the map drawn by the server (export picture, report map, standalone map page)."""
-    from app import mapimage
-    o = mapimage.map_data(store, _geo(rid))["objects"][0]
-    assert len(o["lat"]) <= 3500 and abs(np.nanmax(o["lat"]) - 32.5) < 1e-9
-
-
 def test_offline_3d_page_track(rid):
     """PERF-1: the 3D scene (offline page, report picture): the jump north is in the track."""
     from app import scene3d

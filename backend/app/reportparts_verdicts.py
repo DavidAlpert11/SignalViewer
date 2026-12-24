@@ -434,20 +434,23 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
     # RP-1 (owner, 2026-12-22: findings first, paperwork last): in a document that has [[method]] the hashes, the report's
     # id, what it was checked against and the sign-off line are said there, at the end; page 1 keeps what the recording is
     paper_later = "method" in p.doc_parts
-    p.say(_identity(p, rids, j, "what" if paper_later else "all"))
+    # WA-10: what stands out, the same line the app says over the recording
+    from app.run_line import line
+    lines = {r_: line(p.store, r_, p.lang) for r_ in rids} if len(rids) <= 2 else {}
+    navs = {r_: ln["nav"]["said"] for r_, ln in lines.items() if ln.get("nav")}
+    # nothing to compare its position with: a word on the recording, not a finding - said beside what it is
+    beside = navs.pop(rids[0])["against"] if len(rids) == 1 and navs and not (navs[rids[0]]["head"] or navs[rids[0]]["lead"]) else ""
+    p.say(_identity(p, rids, j, "what" if paper_later else "all") + (". " + beside if beside else ""))
     if not paper_later:
         p.say(_how_line(p, rids, j))
-    if len(rids) <= 2:                                   # WA-10: what stands out, the same line the app says over the recording
-        from app.run_line import line
-        for r_ in rids:
-            ln = line(p.store, r_, p.lang)
-            if ln.get("nav"):                            # what the navigation came to, and against what - or that it was not checked
-                q = ln["nav"]["said"]
-                p.say(" ".join(x for x in ("%s: " % p.store.get(r_).name if len(rids) > 1 else "", "**%s**" % q["head"] if q["head"] else "", q["lead"], q["against"]) if x))
-            if ln.get("why"):
-                p.say("%s**%s.** %s" % ("%s: " % p.store.get(r_).name if len(rids) > 1 else "", ln["why"]["text"][0].upper() + ln["why"]["text"][1:], ln["why"]["said"]))
-            elif ln.get("tied"):                         # (the largest single finding is listed below anyway)
-                p.say("%s**%s** %s" % ("%s: " % p.store.get(r_).name if len(rids) > 1 else "", ln["head"], ln["lead"]))
+    for r_, ln in lines.items():
+        if r_ in navs:                                   # what the navigation came to, and against what - or that it was not checked
+            q = navs[r_]
+            p.say(" ".join(x for x in ("%s: " % p.store.get(r_).name if len(rids) > 1 else "", "**%s**" % q["head"] if q["head"] else "", q["lead"], q["against"]) if x))
+        if ln.get("why"):
+            p.say("%s**%s.** %s" % ("%s: " % p.store.get(r_).name if len(rids) > 1 else "", ln["why"]["text"][0].upper() + ln["why"]["text"][1:], ln["why"]["said"]))
+        elif ln.get("tied"):                             # (the largest single finding is listed below anyway)
+            p.say("%s**%s** %s" % ("%s: " % p.store.get(r_).name if len(rids) > 1 else "", ln["head"], ln["lead"]))
     # A1 / A7 / A11 (engineer, sign-off round 5): page 1's items are the events of the one model (vd.events) - the same
     # ids, spans and merged rows as results.json's `events`; a finding that is not a row (a stage's tracking, a special
     # moment) stays in its section, never joined to a line here
@@ -502,10 +505,15 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         c = s["counts"]
         seen["req"] = {**seen["req"], "value": w["gl_met"].format(p=c[vd.PASS], n=s["total"] - c[vd.WAIVED]) +
                        (w["gl_inc"].format(n=c[vd.INCONCLUSIVE]) if c[vd.INCONCLUSIVE] else "")}
+    if "dur" in seen and len(seen) > 1 and len(rids) == 1:                 # the line over it says how long the recording is
+        del seen["dur"]
+        most = GLANCE - 1
+    else:
+        most = GLANCE
     if seen:
         iso = (lambda v: v) if p.lang == "en" else (lambda v: "⁨%s⁩" % v)
         p.say("%s %s" % (w["glance"], " · ".join("%s **%s**" % (f["label"], iso(f["value"])) for f in
-                                                  sorted(seen.values(), key=lambda f: f["order"])[:GLANCE])))
+                                                  sorted(seen.values(), key=lambda f: f["order"])[:most])))
     if p.final and not paper_later:
         p.say(w["review"])
 

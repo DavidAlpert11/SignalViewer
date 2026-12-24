@@ -16,9 +16,6 @@
  "src/components/FFTChart.tsx": {
   "react-hooks(exhaustive-deps)": 3
  },
- "src/components/GeoChart.tsx": {
-  "react-hooks(exhaustive-deps)": 2
- },
  "src/components/GuideDialog.tsx": {
   "react(only-export-components)": 1
  },

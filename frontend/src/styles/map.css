@@ -6,7 +6,7 @@
    theme-independent (--overlay-*). Loaded after review.css, so these rules win over the older ones. */
 
 /* the bar: glass, as wide as its buttons (not the whole plot), top-start */
-.map-bar.geo-bar, .map-bar.globe3d-bar {
+.map-bar.globe3d-bar {
   inset-inline-start: var(--sp-2); inset-inline-end: auto; top: var(--sp-2);
   width: max-content; max-width: calc(100% - 3 * var(--sp-2) - 76px);   /* room for the Map button top-end (M1) */
   justify-content: flex-start; gap: var(--sp-1_5) var(--sp-2); padding: var(--sp-1) var(--sp-1_5);
@@ -46,13 +46,13 @@
 .globe3d.own-time .map-dock { bottom: calc(var(--sp-6) * 2); }     /* above the own-time bar */
 /* what used to be placed one by one now flows in its dock */
 .map-dock .globe3d-readout, .map-dock .globe3d-light, .map-dock .track-keys, .map-dock .g3-fd, .map-dock .rel-panel,
-.map-dock .geo-readout, .plot-canvas.geo .map-dock .geo-readout, .map-dock .geo-readout.g3-readout {
+.map-dock .geo-readout, .map-dock .geo-readout.g3-readout {
   position: static; inset: auto; transform: none; max-width: 100%; }
 .map-dock .track-keys { max-width: 100%; }
 .map-dock .g3-fd { pointer-events: none; }      /* a picture: the wheel and a drag over it go to the map */
 .map-dock .rel-panel { box-shadow: var(--shadow-md); border-radius: var(--r-card); max-width: 270px; }   /* its width before B6: wider, it covered the map's right edge */
 /* the camera's hint and the measure line sit under the bar (start-aligned), clear of the docks at the bottom */
-.g3-cam-hint, .geo-hint, .g3-measure { left: auto; right: auto; bottom: auto; transform: none;
+.g3-cam-hint, .g3-measure { left: auto; right: auto; bottom: auto; transform: none;
   inset-inline-start: var(--sp-2); top: calc(var(--mapbar-bottom, 48px) + var(--sp-1_5)); max-width: min(60%, 420px); text-align: start; }
 .plot:not(.active):not(:hover):not(:focus-within) .g3-cam-hint { display: none; }   /* with the bar's buttons */
 /* the camera's line says what the camera does when it changes, then gets out of the map's way; pointing at
@@ -131,9 +131,8 @@
 
 /* F5: the height profile - a strip UNDER the map (LM-1: the map gives it room; it lay over the map's lower half and
    pushed the docks into the bar in a small pane). The strip hangs below the map's own box, which is made shorter. */
-.plot-canvas.geo:has(> .hprof), .globe3d:has(> .hprof) { --hprof-h: 116px; }
+.globe3d:has(> .hprof) { --hprof-h: 116px; }
 .globe3d:has(> .hprof) { bottom: var(--hprof-h); }
-.plot-canvas.geo:has(> .hprof) { margin-bottom: var(--hprof-h); overflow: visible; clip-path: inset(0 0 calc(-1 * var(--hprof-h)) 0); }
 .hprof { position: absolute; inset-inline: 0; top: 100%; height: var(--hprof-h); z-index: 3; display: flex; flex-direction: column; gap: var(--sp-0_5);
   padding: var(--sp-1) var(--sp-2); background: var(--panel); color: var(--ink); border-top: 1px solid var(--line); font-size: var(--fs-xs); overflow: hidden; }
 .hprof-empty { color: var(--muted); }
@@ -151,7 +150,6 @@
 .hprof-cursor { stroke: var(--amber); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .hprof-hover { stroke: var(--ink); stroke-width: 1; opacity: .5; }
 .hprof-axis { display: flex; justify-content: space-between; color: var(--muted); }
-.plot-canvas.geo .map-dock-start { bottom: 34px; }   /* above the flat map's scale bar */
 /* F6: the object dialog's arrows row - laid out like a role, not one of the roles (tests and code read .obj-role) */
 .obj-vectors { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1_5) var(--sp-3); }
 .obj-vec-title { flex-basis: 100%; font-size: var(--fs-s); color: var(--muted); }
@@ -185,3 +183,21 @@
 .att-view .att-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: 6px; vertical-align: middle; }
 .map-bar .map-more-btn, .map-bar .map-story { gap: var(--sp-1); }
 .map-bar .map-story { display: inline-flex; align-items: center; }
+/* from above: the scale and where north is (MapScale.tsx) */
+.map-scale { display: flex; align-items: flex-end; gap: var(--sp-2); padding: 2px var(--sp-1_5); border-radius: var(--r-s); background: var(--overlay-bg); color: var(--overlay-ink); font-size: var(--fs-xs); pointer-events: none; }
+.map-north { display: inline-flex; flex-direction: column; align-items: center; line-height: 1; font-weight: 700; }
+.map-north i { font-style: normal; }
+.map-scale-bar { border: solid currentColor; border-width: 0 2px 2px; text-align: center; line-height: 1.5; box-sizing: border-box; white-space: nowrap; }
+/* a computer that cannot draw 3D (MapStill.tsx): the picture, and why */
+.map-still { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; background: var(--plot-bg); }
+.map-still-pic { position: relative; flex: 1; min-height: 0; }
+.map-still-pic > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.map-still-busy { position: absolute; bottom: var(--sp-2); inset-inline-start: var(--sp-2); color: var(--muted); font-size: var(--fs-xs); }
+.map-still-foot { flex: none; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-1) var(--sp-2); border-top: 1px solid var(--line); background: var(--panel); color: var(--ink); font-size: var(--fs-s); }
+.map-still-foot > .seg { flex: none; }
+.map-still-why { margin: 0; }
+.map-still > .hprof { position: static; --hprof-h: 116px; flex: none; }
+/* L7: what the ring of the object under the pointer means */
+.ring-tip { position: absolute; z-index: 5; max-width: 260px; pointer-events: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-m); padding: var(--sp-1) var(--sp-1_5); font-size: var(--fs-xs); color: var(--ink); box-shadow: var(--shadow); }
+.ring-tip span { flex-basis: 100%; color: var(--muted); }

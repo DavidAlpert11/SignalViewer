@@ -1001,8 +1001,8 @@ EX_PICS = os.environ.get("SV_EX_PICS") or os.path.join(ROOT, "frontend", "public
 EX_W, EX_H, EX_MAX_BYTES = 480, 270, 40_000
 # what is hidden while the picture is taken: every text of the interface, so a picture serves both languages
 EX_NO_TEXT = """.plot-head, .legend, .plot-title, .mode-bar, .plot-mode, .stage-bar, .toasts, .start-card, .tpl-strip, .plot-empty,
-  .u-legend, .readout, .cursor-bar, .tl, .map-bar, .relation, .sw-shot-text, .geo-hint, .geo-readout, .globe3d-readout,
-  .g3-readout, .g3-cam-hint, .g3-seg-label, .globe3d-light, .map-layers, .map-cam-line, .map-dock { visibility: hidden !important; }"""
+  .u-legend, .readout, .cursor-bar, .tl, .map-bar, .relation, .sw-shot-text, .geo-readout, .globe3d-readout,
+  .g3-readout, .g3-cam-hint, .g3-seg-label, .globe3d-light, .map-layers, .map-dock { visibility: hidden !important; }"""
 
 
 EX_DECISION = "iframe.sw-decision"
@@ -1111,10 +1111,8 @@ def img_examples(browser, app):
         for theme in os.environ.get("SV_EX_THEMES", "dark,light").split(","):     # SV_EX_THEMES=light: one theme again
             ctx, pg = page(browser, app, dark=theme == "dark", scale=2)
             try:
-                # maps: the built-in basemap while it opens. SV_CARD_MAP=offline (no internet): the map drawn flat on
-                # it - the whole track fitted in its plot (the 3D view zoomed in on the built-in map is a blur)
-                offline = os.environ.get("SV_CARD_MAP") == "offline"
-                pg.evaluate(f"window.__sv.setState({{ theme: '{theme}', geoBase: 'offline', mapFlat: {'true' if offline else 'false'} }})")
+                # maps: the built-in basemap while it opens (SV_CARD_MAP=offline, no internet: it stays)
+                pg.evaluate(f"window.__sv.setState({{ theme: '{theme}', geoBase: 'offline' }})")
                 pg.wait_for_selector(".ex-card")
                 if pg.locator(".ex-filter[data-area=all]").count():
                     pg.locator(".ex-filter[data-area=all]").click()          # every card, not only the six of Start here
@@ -1135,8 +1133,6 @@ def img_examples(browser, app):
                     pg.wait_for_timeout(1500)
                     pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=90000)
                     pg.wait_for_timeout(6000)
-                elif pg.locator(".plot-canvas.geo").count():    # the flat map: its built-in tiles are local - a moment
-                    pg.wait_for_timeout(4000)
                 # texts drawn inside the plots and the map (the log's event names, object names): off for the picture
                 pg.evaluate("(() => { const s = window.__sv.state(); window.__sv.setState({ logMarkers: 'off', mapPrefs: { ...s.mapPrefs, names: 'hidden' } }); })()")
                 pg.evaluate("n => new Promise((r) => { const f = (k) => (k ? requestAnimationFrame(() => f(k - 1)) : r(true)); f(n); })", 6)

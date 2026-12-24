@@ -80,7 +80,7 @@ export default function InsSection() {
   const [attOut, setAttOut] = useState(true);          // 6DOF: the integrated attitude as signals
   const maps = tab.plots.map((p, i) => ({ p, i })).filter(({ p }) => p.mode === "geo" || p.mode === "3d");
   const [onMap, setOnMap] = useState(true);
-  const [target, setTarget] = useState<string>(maps[0]?.p.id ?? "new-geo");
+  const [target, setTarget] = useState<string>(maps[0]?.p.id ?? "new-3d");
   const [kind, setKind] = useState<ObjectKind>("uav");
   const [busy, setBusy] = useState(false);
 
@@ -173,7 +173,7 @@ export default function InsSection() {
         const derived = useApp.getState().runs.find((r) => r.format === "derived")?.signals ?? [];
         const refNew = addRef && refCand && !isAdded(refCand, tplot, derived) ? await candidateObject(refCand, nextColor(useApp.getState().ws)) : null;
         if (refNew) objs.unshift(refNew);
-        if (target === "new-geo" || target === "new-3d") actions.addObjectsToNewPlot(target === "new-geo" ? "geo" : "3d", objs);
+        if (target === "new-3d") actions.addObjectsToNewPlot(objs);
         else for (const x of objs) actions.addObject(target, x);
         const mp = useApp.getState().ws.tabs.flatMap((x) => x.plots).find((x) => (x.objects ?? []).some((y) => y.id === o.id));
         mapId = mp?.id ?? null;
@@ -337,9 +337,8 @@ export default function InsSection() {
       {onMap && placed && <div className="arow wrap">
         <label className="afield"><span>{t("placeTarget")}</span>
           <select value={target} onChange={(e) => setTarget(e.target.value)}>
-            {maps.map(({ p, i }) => <option key={p.id} value={p.id}>{p.title || t("plotTitle", { n: i + 1 })} ({t(p.mode === "3d" ? "mode3d" : "modeGeo")})</option>)}
-            <option value="new-geo">{t("placeNewMap")}</option>
-            <option value="new-3d">{t("placeNew3d")}</option>
+            {maps.map(({ p, i }) => <option key={p.id} value={p.id}>{p.title || t("plotTitle", { n: i + 1 })}</option>)}
+            <option value="new-3d">{t("placeNewMap")}</option>
           </select></label>
         <label className="afield"><span>{t("objKind")}</span>
           <select value={kind} onChange={(e) => setKind(e.target.value as ObjectKind)}>

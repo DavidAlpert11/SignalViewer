@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { useApp } from "./store";
+import { useApp, type Plot } from "./store";
 import { setPref } from "./prefs";
-import { fmtCoord, fmtDistance, fmtHud, MAP_DEFAULTS, mgrs, newMapFields, newObjectLook, readMapPrefs, resetMapPrefs, setIconFor, setMapPref } from "./mapDefaults";
+import { fmtCoord, fmtDistance, fmtHud, MAP_DEFAULTS, mgrs, newMapFields, newObjectLook, readMapPrefs, resetMapPrefs, setIconFor, setMapPref, loadMapPrefs, scaleOf, withLineTracks } from "./mapDefaults";
 
 /* P8: Settings > Map and objects - read through one module; a bad value falls back; new things only */
 
@@ -36,11 +36,23 @@ describe("mapDefaults", () => {
     setPref("sv3.map.camera", "top");
     expect(readMapPrefs().camera).toBe("free");
   });
-  test("drawing: Always flat turns the light drawing on", () => {
-    setMapPref("drawing", "flat");
-    expect(useApp.getState().mapFlat).toBe(true);
-    setMapPref("drawing", "auto");
-    expect(useApp.getState().mapFlat).toBe(false);
+  test("Always flat, kept by a version until 1.62, is ignored", () => {
+    setPref("sv3.map.drawing", "flat");
+    expect(readMapPrefs()).toEqual(MAP_DEFAULTS);
+    loadMapPrefs();
+    expect(useApp.getState().mapPrefs).toEqual(MAP_DEFAULTS);
+    setPref("sv3.map.drawing", null);
+  });
+  test("a map of a longitude and a latitude signal is drawn as tracks, the saved plot as it was", () => {
+    const line = (sig: string) => ({ sig, color: "#123456", width: 2, scale: 1, offset: 0 });
+    const p: Plot = { id: "p", title: "", mode: "geo", xSignal: "r/Lon", signals: [line("r/Lat"), line("r/Nav.Lat")] };
+    const was = structuredClone(p), got = withLineTracks(p);
+    expect(got.objects!.map((o) => [o.name, o.lat, o.lon, o.color])).toEqual([["Lat", "r/Lat", "r/Lon", "#123456"], ["Nav.Lat", "r/Nav.Lat", "r/Lon", "#123456"]]);
+    expect(p).toEqual(was);
+    const obj = { id: "o", name: "Car", kind: "vehicle" as const, color: "#000", lat: "r/Lat", lon: "r/Lon" };
+    expect(withLineTracks({ ...p, objects: [obj] }).objects!.map((o) => o.name)).toEqual(["Car", "Nav.Lat"]);      // the same position once
+    const three: Plot = { ...p, mode: "3d" };
+    expect(withLineTracks(three)).toBe(three);
   });
 });
 
@@ -92,4 +104,13 @@ describe("the data box's numbers (R48-E3)", () => {
     expect(fmtHud(NaN, "height", "en")).toBe("—");
     expect(fmtHud(1234.56, "height", "he", "metric")).toBe("1,234.6 m");
   });
+});
+
+test("the scale bar is a round length of at most 110 px, in the units of Settings", () => {
+  expect(scaleOf(1, false)).toEqual({ w: 100, text: "100 m" });
+  expect(scaleOf(0.5, false)).toEqual({ w: 100, text: "50 m" });
+  expect(scaleOf(25, false)).toEqual({ w: 80, text: "2 km" });
+  expect(scaleOf(1, true).text).toBe("200 ft");
+  expect(scaleOf(100, true)).toEqual({ w: 93, text: "5 NM" });
+  for (const m of [0.013, 0.4, 7, 333, 9000]) { const s = scaleOf(m, false); expect(s.w).toBeLessThanOrEqual(110); expect(s.w).toBeGreaterThan(40); }
 });

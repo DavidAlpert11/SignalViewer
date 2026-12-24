@@ -1,5 +1,5 @@
-"""L11: a map saved as a standalone HTML page opens with no network at all (tiles and code embedded): the
-slider moves the markers, the theme switches; the ⋯ menu offers the map's picture and page.
+"""L11: a map saved as a standalone HTML page opens with no network at all (the ground and the code embedded): the
+slider moves the objects, the theme switches; the ⋯ menu offers the map's picture and page.
 
     python -m pytest tests/e2e/test_map_export.py -q
 """
@@ -9,7 +9,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, flat_maps, open_files, pg  # noqa: E402,F401
+from test_features import S, env, open_files, pg  # noqa: E402,F401
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -17,16 +17,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 def test_html_map_works_offline(pg, tmp_path):
     shutil.copy(os.path.join(ROOT, "examples", "ardupilot_lanes.csv"), pg.env["data"])
     open_files(pg, "ardupilot_lanes.csv")
-    flat_maps(pg)                                                                 # P4: the flat map's own menu and page
     pg.locator(".obj-suggest-add").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.some((p) => (p.mode === 'geo' || p.mode === '3d') && (p.objects ?? []).length === 4)")
     # the map's ⋯ menu has the map's own picture and page
-    geo = pg.locator(".plot", has=pg.locator(".plot-canvas.geo")).first
+    geo = pg.locator(".plot", has=pg.locator(".globe3d")).first
     geo.locator(".plot-more").click()
     pg.locator(".menu.ctx button", has_text="Save / export").hover()              # review: one submenu for saving / exporting
-    pg.wait_for_selector(".menu.ctx button:has-text('this view')")
+    pg.wait_for_selector(".menu.ctx button:has-text('as in reports')")
     items = pg.locator(".menu.ctx button").all_inner_texts()
-    assert any("this view" in x for x in items) and any("fit all tracks" in x for x in items) and any("Save as HTML" in x for x in items)
+    assert any("as in reports" in x for x in items) and any("Save as HTML - live 3D" in x for x in items)
     pg.keyboard.press("Escape")
     # the page as the menu saves it (the same request: the plot's objects, the layer, the cursor)
     path = str(tmp_path / "lanes_map.html")
@@ -41,11 +40,12 @@ def test_html_map_works_offline(pg, tmp_path):
     ctx.route("**/*", lambda route: (blocked.append(route.request.url), route.abort()) if not route.request.url.startswith(("file:", "data:")) else route.continue_())
     page = ctx.new_page()
     page.goto("file://" + path)
-    page.wait_for_function("Array.isArray(window.__markers) && window.__markers.length === 4")
-    end = page.evaluate("window.__markers.map((m) => m.join(','))")
+    page.wait_for_function("window.__scene && window.__scene.state.objects.length === 4", timeout=60000)
+    end = page.evaluate("window.__scene.state.objects.map((o) => [o.x, o.north, o.up].join(','))")
     page.evaluate("() => { const s = document.getElementById('slider'); s.value = s.min; s.dispatchEvent(new Event('input')); }")
-    start = page.evaluate("window.__markers.map((m) => m.join(','))")
-    assert start != end                                                         # the markers moved with the slider
+    page.wait_for_timeout(500)
+    start = page.evaluate("window.__scene.state.objects.map((o) => [o.x, o.north, o.up].join(','))")
+    assert start != end                                                         # the objects moved with the slider
     assert page.locator("#legend").inner_text().count("\n") >= 3
     page.locator("#theme").click()
     assert "dark" in page.evaluate("document.documentElement.className")

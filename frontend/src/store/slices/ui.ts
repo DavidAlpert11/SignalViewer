@@ -86,7 +86,6 @@ export interface UiSlice {
   placesPanel: string | null;
   /** P7: the place dialog - a new place (its position filled in) or an existing one (`id`) */
   placeEdit: { plotId: string | null; place: Partial<import("../model").Place>; id?: string; where?: "session" | "mine" } | null;
-  mapFlat: boolean;                // P4: draw the Map flat (the light drawing) - P8's setting "Map drawing: Always flat"         // P2: map objects whose track has no position (always 0, 0) - chips say so
   objSuggestHidden: string[];      // N5 / AU1: files whose *Found in this file* line was dismissed (by run id; the name is remembered in prefs)
   /** AU1: finds used ("<runId>:<find>") - their chips go for this run of the app */
   foundDone: string[];
@@ -348,11 +347,10 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   objectDialog: null,
   objNoPosition: [],
   myPlaces: [],
-  mapPrefs: { icon: { truth: "aircraft", navigation: "aircraft", receiver: "aircraft", other: "aircraft" }, camera: "free", drawing: "auto", relation: "shown",
+  mapPrefs: { icon: { truth: "aircraft", navigation: "aircraft", receiver: "aircraft", other: "aircraft" }, camera: "free", relation: "shown",
     names: "shown", trackWidth: 2.5, modelSize: 26, units: "metric", coords: "dd", rate: 10, story: "on", storyLength: 90 },   // = MAP_DEFAULTS
   placesPanel: null,
   placeEdit: null,
-  mapFlat: false,
   objSuggestHidden: [],
   foundDone: [],
   chainOf: {},

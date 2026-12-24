@@ -83,10 +83,10 @@ def test_position_template_only_for_a_file_with_a_position(pg):
     chip = pg.locator(".tpl-chips .chipbtn", has_text="Position on the map")
     chip.wait_for()
     chip.click()                                           # T48: one file, nothing to choose - opens at once
-    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.mode === 'geo' && (p.objects || []).length))")
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.mode === '3d' && (p.objects || []).length))")
     tab = [t for t in S(pg, "s.ws.tabs") if any(p.get("objects") for p in t["plots"])][-1]
     # one map (its cameras cover the 3D views); UR2: beside it, when the object has an altitude or a speed, their time plot
-    assert [p["mode"] for p in tab["plots"]][0] == "geo" and [p["mode"] for p in tab["plots"]][1:] in ([], ["time"])
+    assert [p["mode"] for p in tab["plots"]][0] == "3d" and [p["mode"] for p in tab["plots"]][1:] in ([], ["time"])
     assert len(tab["plots"]) == 1 or tab["linkX"]
     o = tab["plots"][0]["objects"][0]
     assert o["lat"].endswith("/latitude") and o["lon"].endswith("/longitude") and o["alt"].endswith("/altitude") and o["yaw"].endswith("/heading")
@@ -121,7 +121,7 @@ def test_position_template_adds_every_object_with_why(pg):
     open_files(pg, "three_objects.csv")
     chip = pg.locator(".tpl-chips .chipbtn", has_text="Position on the map")
     chip.wait_for(); chip.click()
-    pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.mode === 'geo' && (p.objects ?? []).length === 3))")
+    pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.mode === '3d' && (p.objects ?? []).length === 3))")
     toast = pg.locator(".toast", has_text="3 objects")
     assert "phys (truth), nav (navigation), gps (receiver)" in toast.inner_text()
     toast.locator("button", has_text="Why?").click()

@@ -68,7 +68,7 @@ S: Dict[str, Dict[str, Any]] = {
         "st_most": "Most time in **{s}** ({p} %). Changes: {list}.", "st_more": "and {n} more", "st_hl": "{name}: {n} changes, most time in {s} ({p} %)",
         "none_tr": "No map object with a latitude and a longitude in the open files.", "no_of": "No open recording is named {name} - `| of NAME` takes a recording's name as Recordings shows it.",
         "tr_head": ["", "Value", "at (s)"], "tr_dur": "Duration", "tr_trav": "Distance travelled", "tr_far": "Farthest from the start",
-        "tr_high": "Highest", "tr_low": "Lowest", "tr_above": "{v} from the start", "tr_speed": "Fastest (from the positions)", "tr_plot": "Track of {o}", "tr_map": "The tracks on the map", "tr_3d": "The trajectory in 3D - {objs}", "tr_3d_cap": "Each object at its own position and attitude; the dots on {o}'s track: where {s} changed ({n}). Turn it, zoom, move the time.", "tr_3d_cap0": "Each object at its own position and attitude. Turn it, zoom, move the time.", "tr_3d_more": "and {n} more",
+        "tr_high": "Highest", "tr_low": "Lowest", "tr_above": "{v} from the start", "tr_speed": "Fastest (from the positions)", "tr_plot": "Track of {o}", "tr_map": "The tracks on the map", "tr_3d": "The trajectory in 3D - {objs}", "tr_3d_cap": "Each object at its own position and attitude; the dots on {o}'s track: where {s} changed ({n}).", "tr_3d_cap0": "Each object at its own position and attitude.", "tr_3d_more": "and {n} more",
         "tr_intro": "**{o}** in {f}, from {t0} s to {t1} s.",
         "tr_hl": "{o}: {d} travelled, {far} from the start at most",
         "none_diff": "One file is open - open two or more to compare them.",
@@ -527,7 +527,7 @@ S: Dict[str, Dict[str, Any]] = {
         "st_most": "רוב הזמן ב-**{s}** ({p} %). מעברים: {list}.", "st_more": "ועוד {n}", "st_hl": "{name}: {n} מעברים, רוב הזמן ב-{s} ({p} %)",
         "none_tr": "אין בקבצים הפתוחים אובייקט עם קו רוחב וקו אורך.", "no_of": "אין הקלטה פתוחה בשם {name} - ‏`| of NAME` מקבל את שם ההקלטה כפי שהוא מופיע בהקלטות.",
         "tr_head": ["", "ערך", "בזמן (ש')"], "tr_dur": "משך", "tr_trav": "מרחק שעבר", "tr_far": "הכי רחוק מההתחלה",
-        "tr_high": "הגובה הרב ביותר", "tr_low": "הגובה הנמוך ביותר", "tr_above": "{v} ביחס להתחלה", "tr_speed": "המהירות הגבוהה ביותר (מחושבת מהמיקומים)", "tr_plot": "המסלול של {o}", "tr_map": "המסלולים על המפה", "tr_3d": "המסלול בתלת-ממד - {objs}", "tr_3d_cap": "כל אובייקט במיקום ובוויסות שלו; הנקודות על המסלול של {o}: היכן {s} השתנה ({n}). אפשר לסובב, להתקרב ולהזיז את הזמן.", "tr_3d_cap0": "כל אובייקט במיקום ובוויסות שלו. אפשר לסובב, להתקרב ולהזיז את הזמן.", "tr_3d_more": "ועוד {n}",
+        "tr_high": "הגובה הרב ביותר", "tr_low": "הגובה הנמוך ביותר", "tr_above": "{v} ביחס להתחלה", "tr_speed": "המהירות הגבוהה ביותר (מחושבת מהמיקומים)", "tr_plot": "המסלול של {o}", "tr_map": "המסלולים על המפה", "tr_3d": "המסלול בתלת-ממד - {objs}", "tr_3d_cap": "כל אובייקט במיקום ובוויסות שלו; הנקודות על המסלול של {o}: היכן {s} השתנה ({n}).", "tr_3d_cap0": "כל אובייקט במיקום ובוויסות שלו.", "tr_3d_more": "ועוד {n}",
         "tr_intro": "**{o}** ב-{f}, מ-{t0} ש' עד {t1} ש'.",
         "tr_hl": "{o}: עבר {d}, התרחק עד {far} מההתחלה",
         "none_diff": "פתוח קובץ אחד - פתח שניים או יותר כדי להשוות.",
@@ -1230,11 +1230,11 @@ class Part:
         self.md.append("\u27e6%d\u27e7" % (len(self.items) - 1))
 
     def map(self, title: str, objects: List[dict], caption: str = "", places: Optional[List[dict]] = None, min_span: float = 200.0,
-            three_d: bool = True, scene: Optional[Dict[str, Any]] = None):
+            scene: Optional[Dict[str, Any]] = None):
         """WA-9 (owner, 2026-12-24: "3D in the report too, no reason at all for a 2D map"): every map of a ready part is the
-        3D scene (app/scene3d.py) - live in the page, its picture in PDF / Word. A map of tracks (app/mapimage.py: the picture in PDF / Word, the interactive offline map in the page), on
-        the map layer the app shows (only the tiles it has kept are used; else the offline world map)."""
-        sp: Dict[str, Any] = {"title": title, "caption": caption, "mode": "3d" if three_d else "geo", "signals": [],     # 3d: app/scene3d.py
+        3D scene (app/scene3d.py) - live in the page, its picture in PDF / Word - on the map layer the app shows (only the
+        tiles it has kept are used; else the offline world map)."""
+        sp: Dict[str, Any] = {"title": title, "caption": caption, "mode": "3d", "signals": [],
               "geo": {"objects": objects, "base": self.base or "offline", "cursor": None, "places": list(places or []), "names": True, "trackWidth": 2.5,
                       "minSpan": min_span}}
         if scene:                                        # what the scene opens with: the pair compared, the relief

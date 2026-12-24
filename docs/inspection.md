@@ -129,8 +129,8 @@ from above) and scaled into metres (1 for a file in metres, 0.001 for millimetre
   map of a recording in local metres it starts at that recording's origin, and takes metres east, north and up of it. Add as
   many models as you need, each at its own place. Tick **A structure to keep away from** (and *Keep at least*, in metres;
   3 when left empty) and it counts exactly as a model of a site file: the nearest distance of every open recording is judged by the
-  same check, with or without a site file, over the map and in the report. Not ticked, it is only drawn. It is drawn as the mesh on the 3D map and as
-  its outline seen from above on the 2D map, saved with the session and undone like any place.
+  same check, with or without a site file, over the map and in the report. Not ticked, it is only drawn. It is drawn as the mesh on the
+  map, saved with the session and undone like any place.
 - **In a site file**, beside or instead of `structures`:
 
 ```json

@@ -301,7 +301,7 @@ def template(lang: str) -> dict:
     speed = _sig("VTG.speed_kmh", color=COLORS["speed"])
     tabs = [
         {"name": W["tabs"][0], "rows": 2, "cols": 2, "linkX": True, "colSizes": [1.5, 1], "rowSizes": [1.4, 1], "lanes": lanes, "plots": [
-            {"title": W["map"], "mode": "geo", "signals": [], "objects": [gps]},
+            {"title": W["map"], "mode": "3d", "signals": [], "objects": [gps]},
             _plot(W["sats"], [_sig("GGA.sats", color=COLORS["sats"]), _sig("GGA.hdop", color=COLORS["hdop"], axis="right")]),
             _plot(W["speed"], [speed]),
             _plot(W["alt"], [_sig("GGA.alt", color=COLORS["alt"])])]},

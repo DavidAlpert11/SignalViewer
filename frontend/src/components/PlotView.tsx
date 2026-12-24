@@ -24,6 +24,8 @@ import { fxTitle } from "../fxActions";
 import { gridNote, quickLabels } from "../quickOps";
 import { errorsOf, plotsWithTwoLines, twoLines } from "../errors";
 import XYChart from "./XYChart";
+import { withLineTracks } from "../mapDefaults";
+import { runLineOn } from "../runAnswer";
 import { hasWebGL } from "../webgl";
 import { isMapPlot, mapObjectsFor } from "../mapObjects";
 import { mapObjectAt } from "../globeBridge";
@@ -32,8 +34,8 @@ import { iconSvg } from "./mapIcons";
 // the 3D view (CesiumJS, a few MB) loads only when a plot is switched to 3D
 const Globe3D = lazy(loadGlobe);                     // UR18: the same chunk the preload fetched
 const VideoView = lazy(() => import("./VideoView"));
-// PERF-4: the flat map and the 3D X-Y-Z plot out of the start-up bundle (fetched in the background once the app is up)
-const GeoChart = lazyPreload(() => import("./GeoChart"));
+// PERF-4: the still map and the 3D X-Y-Z plot out of the start-up bundle (fetched in the background once the app is up)
+const MapStill = lazyPreload(() => import("./MapStill"));
 const XYZChart = lazyPreload(() => import("./XYZChart"));
 const AttitudeChart = lazyPreload(() => import("./AttitudeChart"));
 import FFTChart from "./FFTChart";
@@ -111,22 +113,17 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     } catch (e) { failed(e); }
   };
   // PNG (scale 2: high resolution, for a report or a slide), SVG, or the plot alone as an interactive page
-  const saveImage = async (format: "png" | "svg" | "html", scale = 1, view = false) => {
+  const saveImage = async (format: "png" | "svg" | "html", scale = 1) => {
     const path = await pickPath({ mode: "save", title: t(format === "html" ? "saveInteractivePage" : "saveImage"), exts: [`.${format}`], defaultName: `${baseName}${scale > 1 ? "_hires" : ""}.${format}` });
     if (!path) return;
-    try { done((await api.image(path, format, theme, plotSpec(tab, plot, index, t("plotTitle", { n: "{n}" }), view), scale, lang)).path); } catch (e) { failed(e); }
+    try { done((await api.image(path, format, theme, plotSpec(tab, plot, index, t("plotTitle", { n: "{n}" })), scale, lang)).path); } catch (e) { failed(e); }
   };
-  // L11: a map with objects - its picture (this view, or every track fitted) and its standalone page
   const isMap = isMapPlot(plot);                           // P4: drawn by the 3D view
-  const [flatWhy, setFlatWhy] = useState<string | null>(() => (hasWebGL() ? null : "WebGL is not available in this browser."));
-  const forceFlat = useApp((s) => s.mapFlat);              // the user's (P8) or a test's choice: the light drawing
-  const flat = !!flatWhy || forceFlat;
-  const map3d = isMap && !flat;                            // the 3D view's menu items
-  const geoObjects = isMap && flat;                        // drawn flat: the flat map's items
+  const [no3d, setNo3d] = useState<string | null>(() => (hasWebGL() ? null : "WebGL is not available in this browser."));   // why this computer cannot draw 3D: the still picture
   // N8 / P1: the objects of this map / 3D view for Tacview (.acmi or CSV files) and Google Earth (.kml) -
   // positions and attitudes as this view draws them, one submenu "Export the run"
   const exportFlight = async (kind: "acmi" | "csv" | "kml") => {
-    const objs = plot.objects ?? [];
+    const objs = withLineTracks(plot).objects ?? [];
     const path = kind === "csv"
       ? await pickPath({ mode: "folder", title: t("exportFlightCsv") })
       : await pickPath({ mode: "save", title: t(kind === "acmi" ? "exportAcmi" : "exportKml"), exts: [`.${kind}`], defaultName: `${baseName}.${kind}` });
@@ -150,11 +147,11 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     const canvas = sectionRef.current?.querySelector("canvas");
     const scale = useApp.getState().copyScale;
     // CP7: drawn again by the server at 2 or 3 times the pixels (Settings: Copied pictures); as on the screen at 1,
-    // and for a map / 3D view (its own drawing)
+    // and for a map (its own drawing)
     const server = scale > 1 && !isMap;
     if (!canvas && !server) return;
     try {
-      const blob: Promise<Blob> = server ? api.imageBytes(plotSpec(tab, plot, index, t("plotTitle", { n: "{n}" }), true), theme, scale, lang)
+      const blob: Promise<Blob> = server ? api.imageBytes(plotSpec(tab, plot, index, t("plotTitle", { n: "{n}" })), theme, scale, lang)
         : new Promise((res, rej) => canvas!.toBlob((b) => (b ? res(b) : rej(new Error("No image"))), "image/png"));
       // ClipboardItem takes the promise: the write starts inside the click while the server draws
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
@@ -168,7 +165,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   // LY4: the recordings hidden everywhere - their lines are not drawn (the chips stay, dimmed)
   const hiddenRecs = useApp((s) => s.hiddenRecs);
   const plotSel = useApp((s) => s.plotSel);               // LY4: plots selected together
-  const drawn = useMemo(() => shownPlot(plot, runs, hiddenRecs), [plot, runs, hiddenRecs]);
+  const drawn = useMemo(() => withLineTracks(shownPlot(plot, runs, hiddenRecs)), [plot, runs, hiddenRecs]);
+  const lineTracks = mode === "geo" ? drawn.objects?.filter((o) => o.id.startsWith("line-")) ?? [] : [];   // a map's lon / lat signals
   const setpoints = setpointsIn(plot.signals);      // U4: drawn dashed (and the legend shows it)
   /* T49 item 12 / F25: the plot's options live in the app's one menu (drawn above everything, so a
      short plot no longer cuts them off); the ⋯ button and a right-click on the plot open them */
@@ -176,6 +174,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   // alignment) say nothing until asked for - "Lat / lon track…" in the plot's menu shows them
   const [geoPicks, setGeoPicks] = useState(false);
   const geoPicksHidden = mode === "geo" && (plot.objects?.length ?? 0) > 0 && !plot.xSignal && !plot.signals[0] && !geoPicks;
+  const mapEmpty = t(mode === "geo" && plot.signals.length > 0 && !plot.xSignal ? "geoNeedsLon" : "globeNeedsObject");
   // the plot's every way to be saved or exported, one submenu (below)
   const saveExportItems = (): MenuItem[] => [
     { cmd: "plot-csv", label: t("exportData"), run: exportCsv, disabled: !plot.signals.length },
@@ -192,25 +191,21 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         useApp.getState().toast({ kind: ok ? "info" : "error", text: t(ok ? "copyMatlabDone" : "copyPandasFail") }));
     } },
     // the 3D view's picture is Cesium's (globeBridge); every other plot's comes from the server
-    ...(map3d ? [
-      { cmd: "plot-png", label: `${t("saveImage")} (PNG)`, run: () => globeImage.get(plot.id)?.(1) },
-      { cmd: "plot-pnghi", label: t("saveImageHires"), run: () => globeImage.get(plot.id)?.(2) },
+    ...(isMap ? [
+      ...(no3d ? [] : [{ cmd: "plot-png", label: `${t("saveImage")} (PNG)`, run: () => globeImage.get(plot.id)?.(1) },
+        { cmd: "plot-pnghi", label: t("saveImageHires"), run: () => globeImage.get(plot.id)?.(2) }]),
       // 1.26: as reports draw it (the server's picture), and its own live offline page (three.js)
-      ...(plot.objects?.length ? [{ cmd: "plot-pnghi", label: t("sceneSavePicture"), run: () => saveImage("png", 2) }, { cmd: "plot-html", label: t("sceneSaveHtml"), run: () => saveImage("html") }] : []),
-    ] : geoObjects ? [
-      { cmd: "plot-png", label: t("mapSaveView"), run: () => saveImage("png", 2, true) },
-      { cmd: "plot-pnghi", label: t("mapSaveFit"), run: () => saveImage("png", 2, false) },
-      { cmd: "plot-html", label: t("mapSaveHtml"), run: () => saveImage("html") },
+      ...(drawn.objects?.length ? [{ cmd: no3d ? "plot-png" : "plot-pnghi", label: t("sceneSavePicture"), run: () => saveImage("png", 2) }, { cmd: "plot-html", label: t("sceneSaveHtml"), run: () => saveImage("html") }] : []),
     ] : [
       { cmd: "plot-png", label: `${t("saveImage")} (PNG)`, run: () => saveImage("png"), disabled: !plot.signals.length },
       { cmd: "plot-pnghi", label: t("saveImageHires"), run: () => saveImage("png", 2), disabled: !plot.signals.length },
     ]),
-    ...(geoObjects || map3d ? [] : [
+    ...(isMap ? [] : [
       { cmd: "plot-svg", label: `${t("saveImage")} (SVG)`, run: () => saveImage("svg"), disabled: !plot.signals.length },
       { cmd: "plot-html", label: t("saveImageHtml"), run: () => saveImage("html"), disabled: !plot.signals.length },
     ]),
     // the flight's objects for other tools (the menu has one submenu level: listed here, under a line)
-    ...((mode === "geo" || mode === "3d") && plot.objects?.length ? [
+    ...(isMap && drawn.objects?.length ? [
       { label: "", run: () => {}, sep: true },
       { cmd: "plot-flight", label: t("exportAcmi"), run: () => { void exportFlight("acmi"); } },
       { cmd: "plot-flight", label: t("exportFlightCsv"), run: () => { void exportFlight("csv"); } },
@@ -283,6 +278,9 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         const v = await prompt(t("plotCaption"), t("plotCaptionLabel"), plot.caption ?? "", true, t("plotCaptionNote"));
         if (v !== null) actions.setPlotCaption(plot.id, v.trim());
       } },
+      // the line over the plots (RunAnswerBar): taken off or put back - on any map, and on the tabs of a run's check
+      ...(isMap || tab.check ? [{ cmd: "run-line", label: t("raMenu"), checked: runLineOn(tab, useApp.getState().runLineAs),
+        run: () => actions.setRunLine(tab.id, runLineOn(tab, useApp.getState().runLineAs) ? "hidden" : "shown") }] : []),
       ...(mode === "3d" ? [{ cmd: "g3-remove", label: t("g3Remove"), run: () => actions.remove3d(plot.id) }] : []),
       // N2 / L10: another cell of this tab (the two change places), another tab (its first free cell), a new tab
       SEP, heading(t("plotMoveTo")),
@@ -421,7 +419,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     ...(plot.occ ? [["occ", t("modeOcc")] as [PlotMode, string]] : [])];
   /* T49 item 9: the plot type is one button with its name (a menu of the types), not nine buttons on
      every plot - the header keeps room for the legend and the type's own settings */
-  // one Map (2D or 3D - the switch in the map's bar); "3D" alone is XYZ, three signals on plain axes
+  // one Map; "3D" alone is XYZ, three signals on plain axes
   const modeShown = mode === "3d" ? "geo" : mode;
   const openModeMenu = (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -876,14 +874,12 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         <PlotBoundary label={t("plotFailed")} retry={t("tryAgain")} resetKey={`${mode}|${plot.signals.map((x) => x.sig).join(",")}|${plot.xSignal ?? ""}`}>
           {mode === "time" && <TimeChart tab={tab} plot={drawn} index={index} onLoading={setLoading} />}
           {mode === "xy" && <XYChart plot={drawn} index={index} onLoading={setLoading} emptyText={!plot.xSignal ? t("xyNeedsX") : t("emptyPlot")} />}
-          {/* P4: the Map is the 3D view (a 2D-era map with objects: From above); flat (GeoChart) only where 3D
-              cannot draw, and for a plain lon / lat X-Y without objects */}
-          {isMap && !flat && <Suspense fallback={<div className="plot-empty">{t("globeLoading")}</div>}>
-            <Globe3D plot={drawn} index={index} onLoading={setLoading} emptyText={t("globeNeedsObject")} onFlat={setFlatWhy} /></Suspense>}
-          {isMap && flatWhy && <div className="map-flat-note" role="status" title={flatWhy}>{t("mapFlat")}</div>}
+          {/* every map is 3D (owner, 2026-12-24); a computer that cannot draw it gets the same scene as a still picture */}
+          {isMap && <Suspense fallback={<div className="plot-empty">{t("globeLoading")}</div>}>{no3d
+            ? <MapStill plot={drawn} index={index} why={no3d} emptyText={mapEmpty} />
+            : <Globe3D plot={drawn} index={index} onLoading={setLoading} emptyText={mapEmpty} onFailed={setNo3d} />}</Suspense>}
+          {lineTracks.length > 0 && lineTracks.every((o) => noPos.includes(o.id)) && <div className="plot-empty">{t("geoNotDegrees")}</div>}
           {isMap && placesOpen && <Suspense fallback={null}><PlacesPanel plotId={plot.id} /></Suspense>}
-          {((isMap && flat) || (mode === "geo" && !isMap)) && <Suspense fallback={null}><GeoChart plot={drawn} index={index} onLoading={setLoading}
-            emptyText={!plot.xSignal ? t("geoNeedsLon") : t("emptyPlot")} notDegrees={t("geoNotDegrees")} /></Suspense>}
           {mode === "att" && <Suspense fallback={null}><AttitudeChart plot={drawn} onLoading={setLoading} /></Suspense>}
           {mode === "env" && <EnvelopeChart tab={tab} plot={drawn} index={index} onLoading={setLoading} />}
           {mode === "step" && <StepChart plot={drawn} index={index} onLoading={setLoading} />}

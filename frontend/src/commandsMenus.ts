@@ -28,6 +28,7 @@ import { FIND_LABEL, findIn, onSomeMap, runFind } from "./found";
 import { errorSignals } from "./relation";
 import { mapObjectAt } from "./globeBridge";
 import { isMapPlot } from "./mapObjects";
+import { runLineOn } from "./runAnswer";
 import { FUNC_INFO } from "./formulaHelp";
 import { prompt } from "./components/Overlays";
 import { glanceLabel } from "./templates";
@@ -181,6 +182,10 @@ export const MENU_COMMANDS: Command[] = [
     sub: (_t, c) => menuSub(`plot-${k}`, (handle(c)?.thisPlot() ?? []).filter((x) => x.cmd === `plot-${k}` || (k === "copyto" && x.cmd === "plot-copy"))) })),
   { id: "plot-winstats", labelKey: "legendWinStats", group: "plot", needs: "plot", when: (c) => !!c.plot && (c.plot.mode ?? "time") === "time",
     run: (c) => useApp.setState((s) => { const w = { ...s.windowStats }; if (w[c.plot!.id]) delete w[c.plot!.id]; else w[c.plot!.id] = true; return { windowStats: w }; }) },
+  { id: "run-line", labelKey: "raMenu", group: "plot", needs: "plot", when: (c) => !!c.plot && (isMapPlot(c.plot) || !!activeTab(st().ws).check),
+    run: () => { const tb = activeTab(st().ws); actions.setRunLine(tb.id, runLineOn(tb, st().runLineAs) ? "hidden" : "shown"); } },
+  { id: "map-along", labelKey: "mapAlong", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { attitudeTrack: !(p.attitudeTrack ?? !!p.relief) }); } },
+  { id: "map-curtain", labelKey: "mapCurtain", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { curtain: !(p.curtain ?? !!p.relief) }); } },
   { id: "g3-remove", labelKey: "g3Remove", group: "plot", needs: "plot", when: (c) => c.plot?.mode === "3d", run: (c) => actions.remove3d(c.plot!.id) },
   { id: "geo-track", labelKey: "geoTrackShow", group: "plot", needs: "plot", when: (c) => !!handle(c)?.geoTrack, run: (c) => handle(c)?.geoTrack?.() },
   { id: "att-beside", labelKey: "attBeside", group: "objects", needs: "map", run: (c) => actions.attitudeBeside(mapPlot(c)!.id) },

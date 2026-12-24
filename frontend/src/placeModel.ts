@@ -1,6 +1,5 @@
 /* 3D models at a place (OBJ / STL / glTF): the model fields with their defaults, the cache of the meshes the backend
-   builds (/api/mesh) and a hook that re-renders a map when one arrives. Shared by the 3D map (draws the
-   triangles) and the 2D map (draws the footprint). Pure helpers first: they are what the tests check. */
+   builds (/api/mesh) and a hook that re-renders the map when one arrives. Pure helpers first: they are what the tests check. */
 import { useSyncExternalStore } from "react";
 import { api, type MeshData } from "./api";
 import { pickPath, useApp, type Place, type PlaceModel } from "./store";
