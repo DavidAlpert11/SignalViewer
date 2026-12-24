@@ -127,7 +127,11 @@ def test_what_is_not_known_is_not_said():
     r = np.random.default_rng(1)
     s = pd.DataFrame({"x": r.random(80), "y": r.random(80)}).assign(miss=lambda d: d.x + d.y, ok=1)
     c = conclusion(*ask(s))
-    assert [x["stands"] for x in c["places"]] == ["nearest"] and c["places"][0]["said"]["text"] == "The 5 nearest: 5 meet the limit." and c["picture"]["input"] is None
+    assert [x["stands"] for x in c["places"]] == ["nearest"] and c["places"][0]["said"]["text"] == "The 5 nearest: 5 meet the limit." and c["picture"]["input"] == "x" and not c["picture"]["inputs"]
+    # ... and with no limit nothing meets one: "no limit is set", and beside it "The 5 nearest: 5 meet the limits"
+    p, a, q = ask(s, ())
+    c = conclusion(p, a, q)
+    assert c["places"][0]["said"]["code"] == "nearest_worst" and c["places"][0]["stands"] is None and "no limit is set" in c["head"]["text"] and "meet" not in c["head"]["text"]
     # no limit: nothing holds or fails
     c = conclusion(*ask(df, (), **KNOWN))
     assert len(c["places"]) == 1 and c["places"][0]["stands"] is None and c["places"][0]["said"]["code"] == "beside_worst" and c["assumptions"][0]["said"]["code"] == "assume_plain"

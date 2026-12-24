@@ -178,8 +178,10 @@ class _Read:
                 return {**none, "said": said("alone")}
             hold = int(self.holds[near].sum())
             b = {"how": "nearest", "hold": hold, "run": len(near), "all": len(near), "worst": self._worst(near)}
-            return {"stands": "nearest" if self.limits else None, "beside": b, "unrun": [], "ends": [],
-                    "said": said("nearest", run=len(near), hold=hold) if len(near) > 1 else said("nearest_yes" if hold else "nearest_no") if self.limits else None}
+            if not self.limits:                               # (nothing to meet: how much worse it gets beside it)
+                return {"stands": None, "beside": b, "unrun": [], "ends": [], "said": said("nearest_worst", run=len(near), worst=b["worst"]) if len(near) > 1 and b["worst"] is not None else None}
+            return {"stands": "nearest", "beside": b, "unrun": [], "ends": [],
+                    "said": said("nearest", run=len(near), hold=hold) if len(near) > 1 else said("nearest_yes" if hold else "nearest_no")}
         around = by.around(i)
         run = [x["set"] for x in around if x["set"] is not None]
         k = {"hold": int(by.hold[i]), "run": int(by.run[i]), "all": int(by.all[i])}
@@ -898,7 +900,7 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
         out["closest"] = _nearly(r)
     out["beside_column"] = _beside_column(r)
     pic = (out["picture"] or {}).get("input")
-    j = r.by.g.params.index(pic) if pic and r.by is not None else None
+    j = r.by.g.params.index(pic) if pic and r.by is not None and r.by.stepped else None
     if shown and r.goal:
         out["assumptions"] = sorted((_assumption(r, x.every, x.at, shown, c, pic=j) for c in x.at), key=lambda y: (-y["damage"][0], -y["damage"][1]))
         out["tables"] = [_table(r, shown, y) for y in out["assumptions"]]
@@ -976,7 +978,7 @@ def what_if(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], column: str, valu
     _, mine = _chosen(r, x.best, x.decision, places, _judged_on(r, x.at, x.every))
     shown = [*places, *([mine] if mine is not None and mine["n"] == "chosen" else [])]
     pic = _picture(r, shown)
-    j = r.by.g.params.index(pic["input"]) if pic and pic["input"] and r.by is not None else None
+    j = r.by.g.params.index(pic["input"]) if pic and pic["input"] and r.by is not None and r.by.stepped else None
     n = len(q.get("conditions") or [])
     if column in r.inputs or column == r.source:
         return told.with_limits({"kind": "preferred", **_preferred(r, x.best, column, value, j)}, n)

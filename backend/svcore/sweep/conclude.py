@@ -60,6 +60,7 @@ TEXTS = {
     "edge_of_area": "Sensitive: {hold} of the {run} beside it meet {lim}.",
     "single": "On a single value: none of the {all} one step away meets {lim}.",
     "unknown": "Not known whether it is solid: {run} of the {all} one step away were run, {hold} of them meet {lim}.",
+    "nearest_worst": "The {run} nearest: the worst of them gives {worst}.",
     "nearest": "The {run} nearest: {hold} meet {lim}.",
     "beside_worst": "{run} of the {all} one step away were run, the worst of them gives {worst}.",
     "beside_none": "None of the {all} one step away was run.",

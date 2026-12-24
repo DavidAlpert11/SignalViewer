@@ -26,6 +26,7 @@ export const en = {
   cc_edge_of_area: "Sensitive: {hold} of the {run} beside it meet {lim}.",
   cc_single: "On a single value: none of the {all} one step away meets {lim}.",
   cc_unknown: "Not known whether it is solid: {run} of the {all} one step away were run, {hold} of them meet {lim}.",
+  cc_nearest_worst: "The {run} nearest: the worst of them gives {worst}.",
   cc_nearest: "The {run} nearest: {hold} meet {lim}.",
   cc_beside_worst: "{run} of the {all} one step away were run, the worst of them gives {worst}.",
   cc_beside_none: "None of the {all} one step away was run.",

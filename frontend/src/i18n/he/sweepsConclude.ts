@@ -38,6 +38,7 @@ export const he: typeof en = {
   cc_edge_of_area: "רגיש: {hold} מתוך {run} שלידו בתוך {lim}.",
   cc_single: "על ערך בודד: אף אחד מ-{all} הצירופים במרחק צעד אחד לא בתוך {lim}.",
   cc_unknown: "לא ידוע אם הוא יציב: {run} מתוך {all} הצירופים במרחק צעד אחד הורצו, ו-{hold} מהם בתוך {lim}.",
+  cc_nearest_worst: "מבין {run} הקרובים ביותר, הגרוע נותן {worst}.",
   cc_nearest: "מבין {run} הקרובים ביותר, {hold} בתוך {lim}.",
   cc_beside_worst: "{run} מתוך {all} הצירופים במרחק צעד אחד הורצו, והגרוע שבהם נותן {worst}.",
   cc_beside_none: "אף אחד מ-{all} הצירופים במרחק צעד אחד לא הורץ.",
