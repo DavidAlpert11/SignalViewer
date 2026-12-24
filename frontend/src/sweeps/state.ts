@@ -18,7 +18,7 @@ import { decodeCol, whereMeasured } from "./decode";
 import { filterParts, runsTabAsk } from "./tabs";
 import { emptyQuestion, emptyView, materialize, newGoal, normCenter, upgradeQuestion, type Answer, type Condition, type Filter, type GoalVariant, type LogEntry, type Question, type View } from "./model";
 import { changes, entry, withEntry, withIteration } from "./journal";
-import { isOwn, putKept, type KeptStudy } from "./keptStudies";
+import { isOwn, onStudy, putKept, type KeptStudy } from "./keptStudies";
 import { AXES_OFF_KEPT, ORDER_DEPTH, SETUP_KEY, UNDO_DEPTH, UNDO_MERGE_MS, UNDO_SAME_ACTION_MS, applySnap, changedKind, drawOf, emptyCommon, emptyHistory, fits, formulaColumns, memoryKey, onTable, recipeFiles, remember, savedHere, savedOf, setupHistory, snapOf, tableKey, wireQuestion, nextAxes } from "./studyState";
 import type { Part, SavedStudy, Study, StudyColumn, SweepsState, TemplateResult } from "./studyState";
 export * from "./studyState";
@@ -181,7 +181,8 @@ export const useSweeps = create<SweepsState>((set, get) => {
     open: async (path, saved) => {
       set({ busy: true, error: "" });
       // a table opened from the New study choice or Set up is shown (C6)
-      try { await openOne(path, saved); if (get().part === "new" || PLAN_PARTS.includes(get().part)) set({ part: get().common.open ? "table" : "" }); }
+      // (J1: or while the study in hand is on a part of its own - Run, together: the tab is this table's)
+      try { await openOne(path, saved); if (get().part === "new" || PLAN_PARTS.includes(get().part) || (get().part && !onStudy(get()))) set({ part: get().common.open ? "table" : "" }); }
       catch (e) { set({ busy: false, error: (e as Error).message }); notifyError(e); }   // seen wherever the user is, not only on the welcome card
     },
     templatesOpen: false,

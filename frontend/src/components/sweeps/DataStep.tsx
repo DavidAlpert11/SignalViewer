@@ -2,6 +2,7 @@
    run, with the table of the same lines under it. What is dragged, kept or excluded here changes the picture and what is
    exported, never the ranking (Results). A table with no parameter yet is drawn as it is (RawPlot). */
 import { useEffect, useMemo, useState } from "react";
+import { onStudy } from "../../sweeps/keptStudies";
 import { fmtInt, useT, type TFn, type TKey } from "../../i18n";
 import { useApp, type MenuItem } from "../../store";
 import { emptyColumns, namesShort, sweepApi } from "../../sweeps/api";
@@ -43,7 +44,7 @@ export default function DataCenter({ study }: { study: Study }) {
   const tb = study.tables[study.use];
   const waits = !study.answer && study.evaluating;
   const strip = useStrip(study), { c } = useConclusion(study);
-  const { tools, groups } = useScreen(study.tableId), ownStudy = useSweeps((s) => s.common.open);
+  const { tools, groups } = useScreen(study.tableId), ownStudy = useSweeps(onStudy);
   const st = useSweeps.getState(), a = study.answer, n = (v: number) => fmtInt(v, lang);
   const set = (p: Parameters<typeof setScreen>[1]) => () => setScreen(study.tableId, p);
   const g = study.question.goals[study.question.active], goal = !!g && (g.optimize.length > 0 || g.conditions.length > 0);

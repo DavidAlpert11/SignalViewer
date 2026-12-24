@@ -6,6 +6,7 @@
    sentences, the columns' names, the table as on screen, the figures on screen; the server makes the numbers and the
    figures from the table's answer (backend/app/reportparts_sweep.py, with app/sweep_report.py) or from the study file
    (svcore/sweeps_common.py). With a study file open, the part is the study's; else the active table's. */
+import { onStudy } from "./keptStudies";
 import { appendToDoc, defaultDocText, docBody, docText, matchSweepName, metaOf, placePiece, registerSweepSource } from "../reportDoc";
 import { translate, type TFn } from "../i18n";
 import { actions, pickPath, useApp } from "../store";
@@ -207,9 +208,11 @@ function studyPart(lang: Lang): Record<string, unknown> | null {
 }
 
 const studyOpen = () => { const c = useSweeps.getState().common; return c.open && !!c.study && !c.demo; };
+/** ... and it is what is on screen, not a table beside it (J1) */
+const studyShown = () => studyOpen() && onStudy(useSweeps.getState());
 const active = () => { const st = useSweeps.getState(); return st.studies[st.active]; };
 function partName(): string {
-  if (studyOpen()) return useSweeps.getState().common.study?.name || useSweeps.getState().common.path.split(/[\\/]/).pop() || "";
+  if (studyShown()) return useSweeps.getState().common.study?.name || useSweeps.getState().common.path.split(/[\\/]/).pop() || "";
   const s = active();
   return s?.answer ? s.name.replace(/\.[^.]+$/, "") : "";
 }
@@ -269,8 +272,8 @@ registerSweepSource({
       return part ? (x.i < 0 ? { study: part, ...ofStudy(lang) } : { table: part }) : null;
     }
     const s = active();
-    const part = studyOpen() ? studyPart(lang) : s ? keep(s, lang) : null;
-    return part ? (studyOpen() ? { study: part, ...ofStudy(lang) } : { table: part }) : null;
+    const part = studyShown() ? studyPart(lang) : s ? keep(s, lang) : null;
+    return part ? (studyShown() ? { study: part, ...ofStudy(lang) } : { table: part }) : null;
   },
   has: (name) => byName(name) !== null,
   names: () => openNames().map((n) => n.name.replace(/\.[^.\s]{1,8}$/, "")),
@@ -291,7 +294,7 @@ export async function putInReport(): Promise<void> {
   const app = useApp.getState();
   const lang = metaOf(app.ws, app.lang).lang as Lang;
   const s = active();
-  if (!studyOpen() && s) await refreshSplit(s, lang);
+  if (!studyShown() && s) await refreshSplit(s, lang);
   if (s) await refreshLead(s, lang);
   // TR8: by the table's name, so another table chosen in Sweeps later does not change it (a name the reference
   // cannot hold, or two tables of one name: the active one, as before); a document that has it - or an older plain

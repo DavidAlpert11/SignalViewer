@@ -2,6 +2,7 @@
    the groups and what is shown now (`children`), and - for a study of several systems, or the demo - its systems' tables (a
    click opens one; *new* while a round came back that was not shown yet), the study's own definition and its About. */
 import { useEffect, useState } from "react";
+import { onStudy } from "../../sweeps/keptStudies";
 import { useT } from "../../i18n";
 import { Icon } from "../../icons";
 import { recipeFiles, useSweeps, type Study } from "../../sweeps/state";
@@ -23,16 +24,16 @@ export default function DataSide({ children }: { children?: React.ReactNode }) {
   const part = useSweeps((s) => s.part);
   const common = useSweeps((s) => s.common);
   const study = studies[active];
-  const systems = common.open && (common.demo || !study || (common.study?.tables.length ?? 0) > 1);
+  const on = useSweeps(onStudy), systems = on && (common.demo || !study || (common.study?.tables.length ?? 0) > 1);
   const tables = useStudyFileTables(systems ? common.path : "", common.loopProgress?.round ?? common.demoProgress?.round ?? 0,
     common.loopProgress?.runs.done ?? common.demoProgress?.runs.done ?? 0, common.seenAt);
-  const done = common.open && common.study ? setupDone(common.study, !!common.guess) : null;
+  const done = on && common.study ? setupDone(common.study, !!common.guess) : null;
   const show = (p: "setup" | "about") => useSweeps.setState({ part: p });
   return (
     <aside className="side sw-nav" aria-label={t("nvTitle")}>
       <div className="sw-nav-tree">
         {/* the study's definition while a table that is not its own is open (the Columns step is then that table's) */}
-        {study && common.open && (common.demo || !ownTable(common.study, study)) && <>
+        {study && on && (common.demo || !ownTable(common.study, study)) && <>
           <div className="sw-nav-sec"><span className="eyebrow">{t("suTitle")}</span>
             {done && <span className={`sw-nav-done${done.every(Boolean) ? " ok" : ""}`}>✓ {done.filter(Boolean).length}/3</span>}</div>
           <button className={`sw-nav-item${part === "setup" ? " on" : ""}`} data-nav="setup" aria-current={part === "setup" ? "true" : undefined}
@@ -40,7 +41,7 @@ export default function DataSide({ children }: { children?: React.ReactNode }) {
             <Icon.Settings width={14} height={14} /><span className="sw-ellipsis">{t("nvSetupItem")}</span>
           </button>
         </>}
-        {common.open && common.demo && (
+        {on && common.demo && (
           <button className={`sw-nav-item${part === "about" ? " on" : ""}`} data-nav="about" aria-current={part === "about" ? "true" : undefined}
             onClick={() => show("about")}>
             <span aria-hidden="true">ⓘ</span><span className="sw-ellipsis">{t("nvAbout")}</span>

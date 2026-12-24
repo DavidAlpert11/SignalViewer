@@ -1,6 +1,7 @@
 /* H2 / E5: the one set-up - a template (the columns, the goal, how it runs) saved, started from, or taken into the study
    in hand part by part. What was saved before is in the same list: a columns file, a saved command
    (svcore/setup_file.py; /api/sweeps/setups). */
+import { onStudy } from "./keptStudies";
 import { useApp } from "../store";
 import { translate, type TFn, type TKey } from "../i18n";
 import { confirmAsk, prompt } from "../components/Overlays";
@@ -53,7 +54,7 @@ export async function takeSetup(t: TFn, s: Setup, parts: Part[]): Promise<boolea
 /** Save ▾ A template: of the study run from the app, else of the table's roles, goal and plots. */
 export async function saveTemplate(t: TFn): Promise<void> {
   const st = useSweeps.getState(), table = st.studies[st.active], common = st.common;
-  const whole = common.open && !!common.study && !common.demo;
+  const whole = onStudy(st) && !!common.study && !common.demo;
   if (!whole && !table) return;
   const name = (await prompt(t(whole ? "stplSave" : "swSaveTemplate"), t(whole ? "stplName" : "swTemplateName"), whole ? common.study!.name ?? "" : table.name.replace(/\.[^.]+$/, "")))?.trim();
   if (!name) return;

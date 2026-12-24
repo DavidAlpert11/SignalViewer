@@ -6,6 +6,7 @@ import { useRef } from "react";
 import { useT } from "../../i18n";
 import PanelResizer from "../PanelResizer";
 import { usePanelWidth } from "../panelWidth";
+import { onStudy } from "../../sweeps/keptStudies";
 import { useStudy, useSweeps } from "../../sweeps/state";
 import NextRunsView from "./NextRunsView";
 import RunPanel from "./RunPanel";
@@ -16,8 +17,8 @@ const DEF = 380, GUTTER = 12;
 export default function NextStep() {
   const t = useT();
   const study = useStudy();
-  const common = useSweeps((s) => s.common.open && !!s.common.study);
-  const demo = useSweeps((s) => s.common.open && s.common.demo);
+  const common = useSweeps((s) => onStudy(s) && !!s.common.study);
+  const demo = useSweeps((s) => onStudy(s) && s.common.demo);
   const [w, setW] = usePanelWidth("swNext", DEF);
   const box = useRef<HTMLDivElement>(null);
   const max = () => (box.current?.clientWidth ?? window.innerWidth) - 420;

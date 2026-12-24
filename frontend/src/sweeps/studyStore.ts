@@ -5,7 +5,7 @@
    is asked with the copy as it is now (unsaved edits included), relative paths read against the saved file's
    folder. */
 import { emptyCommon, recipeFiles, registerCounts, registerInHand, registerSetupHistory, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
-import { isOwn, keptOf, putKept, studyLabel, type KeptStudy } from "./keptStudies";
+import { isOwn, keptOf, onStudy, putKept, studyLabel, type KeptStudy } from "./keptStudies";
 import { studyApi } from "./studyApi";
 import { goalToStudy, studyToGoal } from "./studyRoles";
 import { ownNames, studyTableRoles } from "./tableRoles";
@@ -272,6 +272,13 @@ async function adoptTables(): Promise<void> {
   } catch { /* its tables cannot be listed: they stay tables opened alone */ }
 }
 
+/** The study in hand on screen (its tab): its table, or - none open - the study itself. */
+export function showStudyTab(): void {
+  const st = useSweeps.getState(), s = get().study;
+  const at = st.studies.findIndex((_, i) => onStudy({ ...st, active: i }));
+  useSweeps.setState({ active: at, part: at >= 0 ? "table" : s?.history?.length ? "data" : "setup" });
+}
+
 /** *New study* (C6): the choice between *I have results* and *Start from nothing*. */
 export function chooseNewStudy(): void { markPlace(false); useSweeps.setState({ part: "new" }); }
 
@@ -461,7 +468,7 @@ async function laterResultsIn(running: boolean, asked: number): Promise<void> {
   if (!n || !s.study || !useSweeps.getState().studies.length) return;
   const lang = useApp.getState().lang, one = s.study.tables.length === 1;
   const show = async () => { await showStudyTable(s.study!.tables[0].id); goFlow("results"); };
-  const waiting = (stepNow() === "next" || stepNow() === "results") && !typing();
+  const waiting = (stepNow() === "next" || stepNow() === "results") && onStudy(useSweeps.getState()) && !typing();
   if (!running && one && waiting && flowAsked().n === asked) {         // a step clicked since the round came back wins
     await show();
     notify(translate(lang, "lpRoundInShown", { k: n }));

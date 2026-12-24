@@ -6,6 +6,7 @@
    numbers, the table of columns - what each is, and what is asked of it (GoalsStep's cells). The side panel: the goal
    now, then folding parts - each condition's values, the new columns, the goal's rarer options. */
 import { useEffect, useState } from "react";
+import { onStudy } from "../../sweeps/keptStudies";
 import { pickPath, useApp, type MenuItem } from "../../store";
 import { useT, type TFn, type TKey } from "../../i18n";
 import { Icon } from "../../icons";
@@ -21,7 +22,7 @@ import { asOption, baseOf, type RoleChoice } from "../../sweeps/columnRoles";
 import { fmtValue } from "../../sweeps/scales";
 import { notify, notifyError } from "../../sweeps/notify";
 import type { Derived } from "../../sweeps/model";
-import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
+import { editStudy } from "../../sweeps/studyStore";
 import { planColumns, planRole, setEnvelope, setPlanRole } from "../../sweeps/setup";
 import { Field } from "./Field";
 import { ResultsOnly, RoleSelect } from "./ColumnCells";
@@ -242,7 +243,7 @@ export function RolesCenter({ study }: { study: Study }) {
   // EV0c: with the study file open, the inputs' envelope beside the values in the data - widening it asks for more runs
   // ... once it is to be run: a ready table has no program, and nothing here speaks of one (people test 13)
   const program = useSweeps(runStepOf);
-  const cs = useStudyPanel((x) => (program && x.open && !x.demo ? x.study : null));
+  const cs = useSweeps((x) => (program && onStudy(x) && !x.common.demo ? x.common.study : null));
   const spec = cs ? cs.tables.find((x) => x.id === study.studyTable) ?? cs.tables[0] : null;
   const plan = cs ? Object.fromEntries(planColumns(cs).map((c) => [c.name, c])) : null;
   const studyName = (n: string) => spec?.rename?.[n] ?? n;

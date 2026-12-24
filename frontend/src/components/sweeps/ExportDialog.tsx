@@ -4,6 +4,7 @@
    study; Confluence asks its two questions (the page, where on it). Each kind is also where it was (the table's ⬇, the
    rows' Export, File ▾ Export the answer, a chart's ⋯) - this is the way to take several at once. */
 import { useState } from "react";
+import { onStudy } from "../../sweeps/keptStudies";
 import { pickPath } from "../../store";
 import { useT } from "../../i18n";
 import { sweepApi } from "../../sweeps/api";
@@ -18,7 +19,6 @@ import { paneImage } from "../../sweeps/paneImage";
 import { writeTable } from "../../sweeps/tableExport";
 import { columnsText } from "../../sweeps/columnsFile";
 import { studyApi } from "../../sweeps/studyApi";
-import { useStudyPanel } from "../../sweeps/studyStore";
 
 type Kind = "columns" | "table" | "kept" | "answer" | "charts" | "confluence";
 const ORDER: Kind[] = ["table", "kept", "answer", "charts", "columns", "confluence"];
@@ -28,7 +28,7 @@ export default function ExportDialog({ study, onClose }: { /** the table shown; 
   useEscape(onClose);
   const charts = () => [...document.querySelectorAll<HTMLElement>(".sw-desk .sw-pane")];
   const hasCharts = charts().length > 0;
-  const whole = useStudyPanel((s) => (s.open && !s.demo ? s.study : null));          // its columns and goal, to edit in Excel
+  const whole = useSweeps((s) => (onStudy(s) && !s.common.demo ? s.common.study : null));          // its columns and goal, to edit in Excel
   const answer = !!study?.answer;
   const can: Record<Kind, boolean> = { table: !!study, kept: answer, answer, charts: hasCharts && !!study, columns: !!whole, confluence: answer };
   const [pick, setPick] = useState<Record<Kind, boolean>>({ table: !!study, kept: false, answer, charts: false, columns: !study, confluence: false });

@@ -3,6 +3,7 @@
    a set-up is taken into the study in hand (SetupDialog; for a table opened alone, its templates). */
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { onStudy } from "../../sweeps/keptStudies";
 import { useApp } from "../../store";
 import { useT, type TFn } from "../../i18n";
 import { saveStudy } from "../../sweeps/fileMenu";
@@ -13,8 +14,8 @@ import { isUnsaved, studyFileName, studyNeedsFile } from "../../sweeps/studyStor
 /** "Saved at 12:40 in my_study.svstudy.json - changed since". */
 function savedLine(t: TFn, lang: string): string {
   const st = useSweeps.getState(), c = st.common, table = st.studies[st.active];
-  if (!c.open || !studyNeedsFile(c)) {
-    return table?.savedAs ? t("ssSavedAs", { name: `\u2068${table.savedAs}\u2069` }) : t(c.open ? "ssSavedNot" : "ssSavedKept");
+  if (!onStudy(st) || !studyNeedsFile(c)) {
+    return table?.savedAs ? t("ssSavedAs", { name: `\u2068${table.savedAs}\u2069` }) : t(onStudy(st) ? "ssSavedNot" : "ssSavedKept");
   }
   if (!c.path) return t("ssSavedNot");
   const name = `\u2068${studyFileName(c)}\u2069`;
@@ -26,12 +27,13 @@ export default function SaveMenu() {
   const t = useT();
   const [at, setAt] = useState<DOMRect | null>(null);
   const table = useSweeps((s) => !!s.studies[s.active]), common = useSweeps((s) => s.common);
+  const on = useSweeps(onStudy);
   if ((!table && !common.open) || common.demo) return null;
   return (
     <span className="sa-tools">
       <button className="btn outline sm sa-open" aria-haspopup="menu" aria-expanded={!!at} title={t("ssSaveTip")} onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => setAt(at ? null : e.currentTarget.getBoundingClientRect())}>{t("ssSave")} ▾</button>
-      {at && <SaveBox at={at} table={table} whole={common.open} onClose={() => setAt(null)} />}
+      {at && <SaveBox at={at} table={table} whole={on} onClose={() => setAt(null)} />}
     </span>
   );
 }

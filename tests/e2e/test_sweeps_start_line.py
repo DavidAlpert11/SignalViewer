@@ -371,3 +371,47 @@ def test_a_file_that_does_not_open_leaves_the_open_study(pg, tmp_path):
     pg.wait_for_selector(".toast")
     pg.wait_for_timeout(1000)
     assert pg.evaluate(f"{STUDY}.path").endswith("strip.svstudy.json")
+
+
+def test_a_tables_tab_beside_a_study_has_nothing_of_the_study(pg, tmp_path):
+    """J1: tables opened beside a study kept its Run step - *Try one* there started the other study's program."""
+    from test_sweeps_strip import _open, _study
+    _study(tmp_path, 2)
+    _open(pg, tmp_path)
+    assert pg.locator(".sw-tbl-pill.on").inner_text().split("\n")[0].strip() == "strip"           # the study's tab, by its name
+    tables = tmp_path / "tables"
+    tables.mkdir()
+    for k in "AB":
+        (tables / f"design_{k}.csv").write_text("Kp,wind,fuel\n" + "".join(f"{i},0,{abs(i - 4) + ord(k)}\n" for i in range(8)))
+    pg.locator(".sw-step-btn[data-flow=next]").click()                            # the study is on its Run screen
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="Open a table").click()
+    goto_folder(pg, str(tables))
+    for k in "AB":
+        pg.locator(".dialog .fs-item", has_text=f"design_{k}.csv").locator(".fs-tick").check()
+    pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_function("document.querySelectorAll('.tp-chip[data-chip*=design_]').length === 2", timeout=15000)
+    steps = "Array.from(document.querySelectorAll('.sw-step-btn')).map((e) => e.dataset.flow).join()"
+    assert pg.evaluate(steps) == "columns,data,results"
+    assert pg.locator(".sw-tbl-pill").count() == 2 and "round" not in pg.locator("footer.status").inner_text()
+    assert pg.locator(".sw-work-name").count() == 0
+    for s in ("columns", "data", "results"):
+        pg.locator(f".sw-step-btn[data-flow={s}]").click()
+        pg.wait_for_selector(f".sw-flow[data-flow={s}]")
+        assert pg.locator(".sw-nav-done, .sw-nav [data-nav=setup], .sw-run").count() == 0, s
+    # its own Run, when asked for, is an offer for these tables - not the study's round
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="Run more from the app").click()
+    pg.wait_for_selector(".sw-flow[data-flow=next] .rc-offer")
+    assert pg.locator(".rn").count() == 0
+    # back on the study's tab: its Run, its round
+    pg.locator(".sw-tbl-pill", has_text="strip").click()
+    pg.locator(".sw-step-btn[data-flow=next]").click()
+    pg.wait_for_selector(".rn:has-text('Round 3')")
+    assert "2 rounds" in pg.locator("footer.status").inner_text()
+    # its table closed: the study still has a tab
+    pg.locator(".sw-tbl-pill", has_text="strip").locator(".x").click()
+    pg.wait_for_selector(".sw-study-pill:not(.on)")
+    pg.locator(".sw-study-pill", has_text="strip").click()
+    pg.locator(".sw-step-btn[data-flow=next]").click()
+    pg.wait_for_selector(".rn:has-text('Round 3')")
