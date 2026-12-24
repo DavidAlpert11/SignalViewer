@@ -140,7 +140,7 @@ def test_a_round_not_counted_and_that_it_holds_a_better_set(tmp_path):
     w = next(x for x in r["warnings"] if x["code"] == "uncounted_better")
     assert (w["round"], w["values"]["az"], w["score"], w["best"]) == (2, 80, 1.0, 2.35)
     html = SC.report_html(S.load(str(tmp_path / "t.svstudy.json")), r, {})
-    assert "Computed on round 1: 3 of 3 runs came back. Not counted: round 2." in html and "holds a better set: az 80." in html
+    assert "Computed on round 1: 3 of 3 runs came back. Not counted: round 2." in html and "has a better set: az 80." in html
     assert both(study(tmp_path, rows, winds=False, left_out=[2]), winds=False)[0] == (60, 2.35)
     # the page's choice, not saved yet, wins over the file
     assert results(study(tmp_path, rows, winds=False), winds=False, study={"not_counted": [2]})[0] == (60, 2.35)

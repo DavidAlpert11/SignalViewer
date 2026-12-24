@@ -1,8 +1,8 @@
 /* Rule L: what the strip knows (the server's answer, asked again with every change of the question or of the counted) and
    what its presses do - each one Undo. The study's choices are the study's (studyStore.ts); ready tables' are the question's. */
 import { useEffect, useRef, useState } from "react";
-import { stripApi, type Answers, type Chip, type StripAnswer } from "./stripApi";
-import { useSweeps, wireQuestion, type Study } from "./state";
+import { stripApi, type Answers, type Chip, type Cut, type StripAnswer } from "./stripApi";
+import { assumptionsOf, useSweeps, wireQuestion, type Study } from "./state";
 import { useApp } from "../store";
 import { editStudy, roundChoice, useStudyPanel } from "./studyStore";
 import type { Study as StudyFile } from "./studyTypes";
@@ -27,11 +27,13 @@ export function useStrip(study: Study): { s: StripAnswer | null; busy: boolean; 
   return { s: mine ? got.s : null, busy: !mine || got.key !== key || got.at !== at, error: mine ? got.error : "" };
 }
 
-/** The chips can be ticked: ready tables, or a study's own table while its study is in hand. */
-export const canTick = (study: Study, s: StripAnswer): boolean => {
+/** The table is the study's in hand: its choices are the study's, its rounds can be merged and run again. */
+export const inHand = (study: Study): boolean => {
   const c = useStudyPanel.getState();
-  return s.kind === "tables" || (c.open && !c.demo && !!study.studyTable && !!c.study?.history?.length);
+  return c.open && !c.demo && !!study.studyTable && !!c.study?.history?.length;
 };
+/** The chips can be ticked: ready tables, a table alone with rounds of its own (G7), or a study's own table while its study is in hand. */
+export const canTick = (study: Study, s: StripAnswer): boolean => s.kind === "tables" || inHand(study) || (!study.studyTable && s.chips.every((c) => c.table === undefined));
 
 /** Both choices of the study written at once: one Undo. */
 function put(r: { not_counted: number[]; tables_not_counted: string[] }): void {
@@ -41,19 +43,29 @@ function put(r: { not_counted: number[]; tables_not_counted: string[] }): void {
     return x;
   });
 }
+/** The condition that keeps these rounds; none left out: no condition. */
+export function roundsFilter(all: number[], out: number[]): string | undefined {
+  const on = all.filter((k) => !out.includes(k));
+  return !out.length ? undefined : on.length === 1 ? `round == ${on[0]}` : `round in (${on.join(", ")})`;
+}
 const countable = (s: StripAnswer): Chip[] => s.chips.filter((c) => c.can_count);
 /** Exactly these chips counted (of those that can be); never none. */
 export function countThese(s: StripAnswer, on: (c: Chip) => boolean): boolean {
   const all = countable(s), out = all.filter((c) => !on(c));
   if (out.length === all.length) return false;
-  if (s.kind === "tables") useSweeps.getState().setQuestion({ sourcesNotCounted: out.map((c) => c.table!) });
+  const st = useSweeps.getState(), study = st.studies[st.active], own = !!study && inHand(study);
+  if (s.round_filter) {                                     // G6: the rounds are chosen by *Keep runs where*: it is what changes
+    st.editTable({ rowFilter: roundsFilter(all.flatMap((c) => c.round ?? []), out.flatMap((c) => c.round ?? [])) });
+    if (all.every((c) => c.round !== undefined || c.counted === on(c)) && !all.some((c) => c.round !== undefined && on(c) && !c.counted && c.why !== "where")) return true;
+  }
+  if (!own) st.setQuestion({ sourcesNotCounted: out.flatMap((c) => c.table ?? []), roundsNotCounted: out.flatMap((c) => c.round ?? []) });
   else put({ not_counted: out.flatMap((c) => c.round ?? []), tables_not_counted: out.flatMap((c) => c.table ?? []) });
   return true;
 }
 /** A tick, *Only this*, *Count all*. The study's are the server's to work out (the same rule as the command line's). */
 export async function count(s: StripAnswer, what: "only" | "all" | "on" | "off", c?: Chip): Promise<void> {
-  const study = useStudyPanel.getState().study;
-  if (s.kind === "tables" || !study) {
+  const st = useSweeps.getState(), at = st.studies[st.active], study = at && inHand(at) ? useStudyPanel.getState().study : null;
+  if (s.kind === "tables" || s.round_filter || !study) {
     countThese(s, (x) => (what === "all" ? true : what === "only" ? x === c : x === c ? what === "on" : x.counted));
     return;
   }
@@ -85,3 +97,9 @@ export async function changeTable(c: Chip, what: { as_?: "join" | "compare"; rem
 
 /** M1: a table from the open recordings - defined in the Runs matrix (measures, parameters from the file names). */
 export const fromRecordings = (): void => useApp.setState({ area: "recordings", matrixOpen: true, panel: "investigate", matrixFolder: null });
+
+/** What is left out of the calculation by somebody's hand (an assumption's other values are out by what it is). */
+export const cutsOf = (s: StripAnswer, study: Study): Cut[] => {
+  const assumed = new Set(assumptionsOf(study));
+  return s.computed_on.cut.filter((x) => !(x.code === "values" && Object.keys(x.columns ?? {}).every((k) => assumed.has(k))) && !["older", "double", "again", "only", "other"].includes(x.code));
+};

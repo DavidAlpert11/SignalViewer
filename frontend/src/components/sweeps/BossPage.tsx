@@ -9,11 +9,12 @@ import { runJob } from "../../files";
 import { docBody } from "../../reportDoc";
 import { fileBase } from "../../reportReady";
 import { sweepApi } from "../../sweeps/api";
+import { setScreen } from "../../sweeps/screen";
 import { useConclusion } from "../../sweeps/conclusion";
 import { notifyError } from "../../sweeps/notify";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { putInReport } from "../../sweeps/reportPart";
-import { bossFacts, bossHtml, bossMarkdown, bossParts, pngOf, type BossFacts } from "../../sweeps/bossParts";
+import { pageKey, bossFacts, bossHtml, bossMarkdown, bossParts, pngOf, type BossFacts } from "../../sweeps/bossParts";
 import { studyFileName, useStudyPanel } from "../../sweeps/studyStore";
 import { openMenu, useEscape } from "../Overlays";
 
@@ -53,6 +54,7 @@ export default function BossPage({ study, onClose }: { study: Study; onClose: ()
     }
     if (!r) return;
     const at = r.path;
+    setScreen(study.tableId, { page: { time: new Date().toLocaleTimeString(lang === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" }), ...pageKey(study, c) } });
     useSweeps.getState().journal("report", { path: at });
     useApp.getState().toast({ kind: "info", text: t("savedTo", { path: at }), ms: 12000, ...(format === "html" ? { action: { label: t("replayOpen"), run: () => { void api.openPage(at).catch(() => {}); } } } : {}) });
   };

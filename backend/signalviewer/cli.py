@@ -1387,21 +1387,21 @@ def _sweep_count(n: dict, scenarios: bool, limits: bool) -> str:
     """The count, in words the answer supports: "in all N combinations" only where there are scenarios."""
     miss = n["sets"] - n["complete"]
     if not scenarios:
-        return f"{n['holding']} of {n['sets']} parameter sets " + ("hold every limit" if limits else "ran (no limit is set)")
+        return f"{n['holding']} of {n['sets']} parameter sets " + ("meet every limit" if limits else "ran (no limit is set)")
     if n.get("where"):
-        return f"{n['holding']} of {n['sets']} parameter sets hold where they were measured ({miss} were not measured in all {n['combos']} combinations)"
-    return (f"{n['holding']} of {n['sets']} parameter sets hold in all {n['combos']} combinations "
+        return f"{n['holding']} of {n['sets']} parameter sets meet the limits where they were measured ({miss} were not measured in all {n['combos']} combinations)"
+    return (f"{n['holding']} of {n['sets']} parameter sets meet the limits in all {n['combos']} combinations "
             f"({miss} miss a combination)")
 
 
 def _sweep_part(m: dict) -> str:
     """C4: what can be said when sets missed scenarios - each scenario's own count and best."""
     names, holds = " + ".join(m["params"]), " + ".join(m["holds"])
-    lines = [f"{m['missed']} of {m['sets']} {names} were not measured at every {holds}; {m['holding']} of {m['sets']} hold where they were measured"]
+    lines = [f"{m['missed']} of {m['sets']} {names} were not measured at every {holds}; {m['holding']} of {m['sets']} meet the limits where they were measured"]
     for x in m["each"]:
         at = ", ".join(f"{k} {v}" for k, v in x["at"].items())
         b = x["best"]
-        lines.append(f"  at {at}: {x['holding']} of {x['sets']} hold" + (
+        lines.append(f"  at {at}: {x['holding']} of {x['sets']} meet the limits" + (
             f"; best {m['goal']} {b['goal']} (" + ", ".join(f"{k}={v}" for k, v in b["params"].items()) + ")" if b else ""))
     return "\n".join(lines)
 
@@ -1458,6 +1458,8 @@ def cmd_sweep(a) -> int:
         for g in a.group or []:
             name, expr = (x.strip() for x in g.split("=", 1))
             t[f"group:{name}"] = _np.asarray(row_formula(t, expr)) == 1
+        from svcore.sweep.best_sets import file_columns
+        t.columns = _pd.Index(file_columns(list(t.columns)))
         t.to_csv(a.export, index=False, encoding="utf-8-sig")
     goal = q.get("goal") or {}
     if a.json:
@@ -1497,12 +1499,12 @@ def cmd_sweep(a) -> int:
         for line in lines_of(told):
             print("  " + line)
         for t in by_table:
-            print(f"  {t['table']}: {t['sets']} sets, {t.get('holding_where_run', t['holding'])} hold" + ("; best " + ", ".join(f"{k}={v}" for k, v in t["best"].items()) if t["best"] else ""))
+            print(f"  {t['table']}: {t['sets']} sets, {t.get('holding_where_run', t['holding'])} meet the limits" + ("; best " + ", ".join(f"{k}={v}" for k, v in t["best"].items()) if t["best"] else ""))
         if tree_ans is not None:
             _print_tree(tree_ans["children"], 1)
-            print(f"  best branch: {tree_ans['bestLeaf'] or 'none holds'}")
+            print(f"  best branch: {tree_ans['bestLeaf'] or 'none meets the limits'}")
         for g in groups or []:
-            print(f"  group {g['name']}: {g['sets']} sets, {g['holding']} hold" + (f"; best {g['best']}" if g["best"] else ""))
+            print(f"  group {g['name']}: {g['sets']} sets, {g['holding']} meet the limits" + (f"; best {g['best']}" if g["best"] else ""))
     held = part["holding"] if part and not part["whole"] else n["holding"]
     return 0 if held >= a.min_holding else 1
 
@@ -1511,8 +1513,8 @@ def _print_tree(nodes: list, depth: int) -> None:
     for x in nodes:
         b = x.get("best") or {}
         price = x.get("price")
-        print("  " * depth + f"- {x['label']}: {x.get('holding', 0)} of {x.get('sets', 0)} sets hold"
-              + (f", best goal {b['goal']:.4g}" if b.get("goal") is not None else ", no set holds")
+        print("  " * depth + f"- {x['label']}: {x.get('holding', 0)} of {x.get('sets', 0)} sets meet the limits"
+              + (f", best goal {b['goal']:.4g}" if b.get("goal") is not None else ", no set meets the limits")
               + (f" (+{price:.3g} vs the best sibling)" if isinstance(price, (int, float)) and price else ""))
         if x.get("children"):
             _print_tree(x["children"], depth + 1)
@@ -1988,7 +1990,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("files", nargs="*", help="data files (wildcards allowed)")
     p.add_argument("--template", help="template name, id, or a .json file (see: templates)")
     p.add_argument("--sweep", action="append", metavar="TABLE", help="a results table (CSV, Parquet, Excel; one row per run) "
-                   "read with no question asked - what moves each result, failures, the sets that hold up; again for more; "
+                   "read with no question asked - what moves each result, failures, the sets that meet the limits; again for more; "
                    "with --auto alone or beside recordings")
     p.add_argument("--auto", action="store_true", help="the automatic report - everything found in the files")
     p.add_argument("--runs", action="store_true", help="the several-runs report - side by side, what sets the different runs "
@@ -2133,12 +2135,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", help="the answer as .md, .html, .pdf or .docx (default: Markdown on the screen)")
     p.add_argument("--title", help="the report's title"); p.add_argument("--lang", default="en", choices=("en", "he"))
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout"); p.set_defaults(fn=cmd_why)
-    p = sub.add_parser("sweep", help="a run envelope's results table: which parameter sets hold in every scenario (exit code for CI)")
+    p = sub.add_parser("sweep", help="a run envelope's results table: which parameter sets meet the limits in every scenario (exit code for CI)")
     p.add_argument("table", nargs="+", help="the results table (CSV, Parquet, Excel) or a folder of them; several: compared, "
                    "the answer of each (by_table) and of all together")
     p.add_argument("--question", help="a JSON question, or a study saved by the app (.svsweep)")
     p.add_argument("--top", type=int, default=5, help="how many of the best sets to list")
-    p.add_argument("--min-holding", type=int, default=1, help="exit 1 when fewer sets hold")
+    p.add_argument("--min-holding", type=int, default=1, help="exit 1 when fewer sets meet the limits")
     p.add_argument("--role", action="append", metavar="COLUMN=ROLE", help="a column's role: param, hold (a scenario), "
                    "output, id, ignore, option (a design choice; with --options), mc_seed (the Monte Carlo seed - guessed "
                    "for a column named seed, mc, mc_index or iteration)")
@@ -2156,7 +2158,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--options", metavar="auto|TREE.json", help="the design choices: the best set within each branch "
                    "and each option's best child (auto: recognised in the table - columns empty where another has certain values)")
     p.add_argument("--group", action="append", metavar="NAME=FORMULA", help="a group of sets (a formula over the "
-                   "parameters and outputs): its count, how many hold, its best, its outputs beside All's")
+                   "parameters and outputs): its count, how many meet the limits, its best, its outputs beside All's")
     p.add_argument("--export", metavar="FILE.csv", help="every set as a table: parameters, outputs, holds, goal, "
                    "rank, a column per group")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
@@ -2175,7 +2177,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--config", help="a JSON file of the settings: column, anchors, top, include")
     p.add_argument("--anchors", help="the values to choose a set for, comma-separated (default: every value)")
     p.add_argument("--top", type=int, help="follow the best k sets of each value (default 1)")
-    p.add_argument("--no-robust", action="store_true", help="leave out the robust choice (a set that holds in every value)")
+    p.add_argument("--no-robust", action="store_true", help="leave out the robust choice (a set that meets the limits in every value)")
     p.add_argument("--colour", help="what colours the parallel plot: #rank (the set's rank at each value) or a column (default: the goal)")
     p.add_argument("--only", help="the report's parts, comma-separated: summary, decision, level, sensitivity, violins, constraints, parallel, goal, matrix, margins, sets, values")
     p.add_argument("--out", help="the report: .html, .pdf, .docx, .md, .csv or .json (default: Markdown on the screen)")

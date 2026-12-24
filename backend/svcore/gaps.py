@@ -148,3 +148,54 @@ def quiet(g: np.ndarray, e: np.ndarray, level: float) -> Optional[float]:
     """The channel's usual size - the middle of it while it was not out."""
     ok = e <= level
     return float(np.median(e[ok])) if ok.any() else None
+
+
+# ---- a gap that happened once: does something else in the recording foretell its size? ----------------------------------
+
+LEARNT = 0.25               # the share of the quiet movement a relation must hold before it may be asked about the gap
+HELD = 0.6                  # the share of the gap it must foretell
+
+
+def _fit(a: np.ndarray, b: np.ndarray, use: np.ndarray, reach: int) -> Tuple[float, float, int]:
+    """(the share of b's movement a holds, the gain, the delay in steps - positive: a first), over the points `use`."""
+    best = (0.0, 0.0, 0)
+    n = len(a)
+    for lag in range(-reach, reach + 1):
+        x = np.roll(a, lag)
+        ok = use.copy()
+        if lag > 0:
+            ok[:lag] = False
+        elif lag < 0:
+            ok[n + lag:] = False
+        u, v = x[ok], b[ok]
+        if len(u) < 200:
+            continue
+        u, v = u - u.mean(), v - v.mean()
+        uu, vv, uv = float(u @ u), float(v @ v), float(u @ v)
+        if uu > 0 and vv > 0 and uv * uv / (uu * vv) > best[0]:
+            best = (uv * uv / (uu * vv), uv / uu, lag)
+    return best
+
+
+def foretold(a: np.ndarray, b: np.ndarray, out: np.ndarray, ep: Tuple[int, int], reach: int) -> Dict[str, Any]:
+    """`a`, `b` signed, on the clock; `out`: where b is out of its level (all its episodes); `ep`: the one asked about.
+    The relation is learnt with b's gaps left out - in each half of what is left by itself: a relation that is not the same in
+    both is a chance likeness of two slow signals - and then asked how much of the gap it foretells.
+    {state: "unlearnt" (nothing to compare with) | "no" | "yes", share, gain, lag, learnt}"""
+    n = len(a)
+    near = np.convolve(out.astype(float), np.ones(2 * reach + 1), "same") > 0.5
+    use = ~near & np.isfinite(a) & np.isfinite(b)
+    if use.sum() < 0.3 * n or not np.std(a[use]) > 0:
+        return {"state": "unlearnt"}
+    r2, k, lag = _fit(a, b, use, reach)
+    half = np.cumsum(use) <= use.sum() / 2
+    parts = [_fit(a, b, use & h, reach) for h in (half, ~half)]
+    if r2 < LEARNT or any(p[0] < 0.6 * LEARNT or p[1] * k <= 0 or not 0.5 < p[1] / k < 2.0 for p in parts):
+        return {"state": "unlearnt", "learnt": r2}
+    x = np.roll(a, lag)
+    base_a, base_b = float(np.mean(x[use])), float(np.mean(b[use]))
+    i, j = ep
+    want, got = b[i:j] - base_b, k * (x[i:j] - base_a)
+    power = float(want @ want)
+    share = 1.0 - float((want - got) @ (want - got)) / power if power > 0 else 0.0
+    return {"state": "yes" if share >= HELD else "no", "share": max(0.0, share), "gain": k, "lag": lag, "learnt": r2}

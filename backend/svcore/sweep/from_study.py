@@ -126,13 +126,13 @@ def question_of_table(s: Any, tid: str = "") -> Tuple[pd.DataFrame, Dict[str, An
 def conclusion_of_study(s: Any, ranking: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The conclusion of a study's rounds (svcore/sweep/conclusion.py). Several systems together have no one table to read:
     only what their ranking says."""
-    from svcore.sweep.conclude import of_rank
+    from svcore.sweep.conclude import of_rank, with_limits
     from svcore.sweep.conclusion import conclusion
     from svcore.sweep.evaluate import answer, prepare
     if len(s.tables) > 1:
         from svcore.sweeps_common import rank
         r = ranking if ranking is not None else rank(s)
-        c = of_rank(s, r)
+        c = with_limits(of_rank(s, r), sum(len(t.constraints) for t in s.tables))
         b = next((x for x in r["rows"] if x["rank"] == 1), None)
         return {**c, "state": "missing" if c["silent"] == "runs_missing" else "none_holds" if b is None else "luck" if any(x["code"] == "chance" for x in c["said"]) else "ok",
                 "best": b and {"values": b["values"], "goal": b["score"], "judged": None}, "places": [], "assumptions": [], "preferred": [], "picture": None,

@@ -226,3 +226,10 @@ def test_a_set_up_keeps_how_to_record_and_not_the_recordings(s):
     recorded.run(s, recorded.plan(s, [{"azimuth": 60}]))
     got = setup_file.take(study_edit.new_study("other"), json.load(open(s.path)), ["columns", "goal", "run"])["study"]
     assert got["launcher"]["record"]["file"] == "../model/config.xml" and "recordings" not in got
+
+
+def test_a_name_with_its_file_and_value_in_it_is_read_as_the_line_has_it(s):
+    """V2: `../model/config.xml:record 1` was kept as the name, and the program refused the argument."""
+    s.launcher.extra["record"] = {"name": "../model/config.xml:record 1", "value": 0}
+    how = recorded.settings(s)
+    assert (how["name"], how["value"], how["file"]) == ("record", 1, "../model/config.xml")

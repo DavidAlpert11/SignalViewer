@@ -19,7 +19,7 @@ The simulation is a real program (`examples/smart_sweep_demo/sim.py`, plain Pyth
 ## How to read it
 
 - **The convergence chart**: the runs executed across, the best settling time of the worst drone up. The dashed line is the full grid's optimum; the mark at the right is where the full grid would finish.
-- **The gain space**: two of the three gains on the axes, the third on the slider. The values tried, filled when they hold for every drone; the best found; the true optimum as a ring.
+- **The gain space**: two of the three gains on the axes, the third on the slider. The values tried, filled when they meet the limits for every drone; the best found; the true optimum as a ring.
 - **The sentence** is made from the numbers: *"Found the full-grid optimum within 0.5 % after 1 728 runs – the full grid needs 9 261 × 12 = 111 132 runs (≈ 64× fewer)."* The full grid is computed once in memory, only to measure, never to
   propose.
 

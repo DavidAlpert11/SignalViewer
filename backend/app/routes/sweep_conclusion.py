@@ -31,6 +31,13 @@ def _of(req: ConclusionReq) -> Tuple[Any, Dict[str, Any], Dict[str, Any], Any, A
 def sweep_conclusion(req: ConclusionReq):
     p, a, q, s, t = _of(req)
     out = concluding.conclusion(p, a, q, s, t)
+    ready = p.counting.ready if p.counting is not None else []
+    if ready:
+        from app.routes.sweep_strip import chips_of
+        from svcore.sweep.strip import same_place
+        each, compared, _, _ = chips_of(req.id, {k: v for k, v in q.items() if k not in ("assume", "prefer", "chosen")}, p)
+        bests = {r.id: (compared.get(r.id) or {}).get("best") if r.compare else (each.get(f"t:{r.id}") or {}).get("best") for r in ready}
+        out["other_tables"] = same_place(ready, bests, out)
     out["next"] = []
     if s is not None and len(p.df) <= NEAR_ROWS:
         concluding.look_closer(s, out, p.counting.twins if p.counting is not None else None)

@@ -56,51 +56,51 @@ TEXTS = {
     "judged_over_with": "{goal} is {then} {judge} over {over}, with {assumed}.",
     "judged_some": "{goal} is {then} {judge} over the {k} of {n} scenarios it ran.",
     "judge_worst": "at worst", "judge_mean": "on average", "judge_median": "at the median", "judge_p90": "at the 90 % mark", "judge_best": "at best",
-    "solid": "Solid: all {all} one step away hold, the worst of them gives {worst}.",
-    "edge_of_area": "Sensitive: {hold} of the {run} beside it hold.",
-    "single": "On a single value: none of the {all} one step away holds.",
-    "unknown": "Not known whether it is solid: {run} of the {all} one step away were run, {hold} of them hold.",
-    "nearest": "The {run} nearest: {hold} hold.",
+    "solid": "Solid: all {all} one step away meet {lim}, the worst of them gives {worst}.",
+    "edge_of_area": "Sensitive: {hold} of the {run} beside it meet {lim}.",
+    "single": "On a single value: none of the {all} one step away meets {lim}.",
+    "unknown": "Not known whether it is solid: {run} of the {all} one step away were run, {hold} of them meet {lim}.",
+    "nearest": "The {run} nearest: {hold} meet {lim}.",
     "beside_worst": "{run} of the {all} one step away were run, the worst of them gives {worst}.",
     "beside_none": "None of the {all} one step away was run.",
     "alone": "Nothing is one step away from it: its inputs have no steps.",
-    "assume_breaks": "If {column} is {value}, {n} breaks the limits: {goal} is {then}.",
-    "assume_worse": "If {column} is {value}, {n} gives {goal} {then}, still within the limits.",
+    "assume_breaks": "If {column} is {value}, {n} breaks {lim}: {goal} is {then}.",
+    "assume_worse": "If {column} is {value}, {n} gives {goal} {then}, still within {lim}.",
     "assume_plain": "If {column} is {value}, {n} gives {goal} {then}.",
     "assume_unrun_at": "{n} was not run at {column} = {value}.",
     "assume_fine": "No other value of {column} that was run makes any of them worse.",
     "assume_unrun": "None of them was run at another {column}.",
     "assume_other_solid": "{n} gives {then} there, and is solid.",
-    "assume_other_single": "{n} gives {then} there, but nothing beside it holds.",
+    "assume_other_single": "{n} gives {then} there, but nothing beside it meets {lim}.",
     "assume_other": "{n} gives {then} there, but is not known to be solid.",
     "prefer_is": "The best has {column} = {value} already.",
     "prefer_solid": "With {column} = {value} the best solid one is {set}: {goal} is {then}.",
-    "prefer_thin": "With {column} = {value} no solid one was found. The best that holds is {set}: {goal} is {then}.",
+    "prefer_thin": "With {column} = {value} no solid one was found. The best that meets {lim} is {set}: {goal} is {then}.",
     "prefer_best": "With {column} = {value} the best is {set}: {goal} is {then}.",
     "prefer_cost": "It costs {price} of {goal}.",
     "prefer_free": "It costs nothing in {goal}.",
-    "prefer_none": "None of the {n} combinations with {column} = {value} holds.",
+    "prefer_none": "None of the {n} combinations with {column} = {value} meets {lim}.",
     "prefer_unrun": "No combination with {column} = {value} was run.",
     "prefer_not_input": "{column} is not an input that is chosen here.",
     "closest": "The closest is {set}: it breaks {limits}.",
     "chosen_stands": "Nothing found since is better than the chosen one.",
     "chosen_beaten": "{set} is better now: {goal} is {then}, the chosen one gives {now}.",
-    "chosen_fails": "The chosen one does not hold now.",
+    "chosen_fails": "The chosen one does not meet {lim} now.",
     "chosen_gone": "The chosen one is not among the combinations counted now.",
-    "change_beside": "✓ does not hold one step away, at {at}.",
+    "change_beside": "One step from ✓, at {at}, {lim} would be broken.",
     "change_unrun_at": "✓ was not run at {at}.",
     "change_unrun_beside": "{n} of the {all} one step away from ✓ were not run.",
     "change_no_steps": "Not known what would change the decision: nothing is one step away from ✓.",
-    "change_none": "Nothing that was tried changes the decision: it holds at every other {columns}, and in all {all} one step away.",
-    "change_none_many": "Nothing that was tried changes the decision: it holds at every other value of {columns}, each alone, and in all {all} one step away.",
-    "change_none_beside": "Nothing that was tried changes the decision: it holds in all {all} one step away.",
+    "change_none": "Nothing that was tried changes the decision: it meets {lim} at every other {columns}, and so do all {all} one step away.",
+    "change_none_many": "Nothing that was tried changes the decision: it meets {lim} at every other value of {columns}, each alone, and so do all {all} one step away.",
+    "change_none_beside": "Nothing that was tried changes the decision: all {all} one step away meet {lim}.",
     "measured_only": "Measured at {at} only.",
     "limit_at_most": "{column} is {then}, at most {limit}.", "limit_at_least": "{column} is {then}, at least {limit}.",
     "limit_near_most": "{column} is {then} of at most {limit}: only {left} left.", "limit_near_least": "{column} is {then}, and must be at least {limit}: only {left} left.",
     "limit_broken": "{column} is {then}: over the limit of {limit} by {left}.", "limit_broken_least": "{column} is {then}: under the limit of {limit} by {left}.",
-    "own_holds": "With {column} {among} {n} holds too: {goal} is {then} at worst.",
+    "own_holds": "With {column} {among} {n} meets {lim} too: {goal} is {then} at worst.",
     "own_gives": "With {column} {among} {n} gives {goal} {then} at worst.",
-    "own_breaks": "{n} breaks the limits if {column} is {among}: {goal} is {then}.",
+    "own_breaks": "{n} breaks {lim} if {column} is {among}: {goal} is {then}.",
     "own_unrun": "{n} was not run at another {column}.",
     "lead_min": "Lowest {goal}: {then}, {how}, at {set}. Solid: {then2}, at {set2}: {cost} more.",
     "lead_max": "Highest {goal}: {then}, {how}, at {set}. Solid: {then2}, at {set2}: {cost} less.",
@@ -108,8 +108,8 @@ TEXTS = {
     "it": "it",
     "how_edge": "sensitive", "how_single": "on a single value", "how_unknown": "not known whether it is solid",
     "why_not": "Why not ★ ({set}; {goal} {then}): {reasons}.",
-    "why_single": "no combination beside it holds", "why_edge": "one step in {among} breaks the limits",
-    "why_prefer": "it needs {column} {value}, not {want}", "why_breaks": "it breaks the limits if {column} is {among}",
+    "why_single": "no combination beside it meets {lim}", "why_edge": "one step in {among} breaks {lim}",
+    "why_prefer": "it needs {column} {value}, not {want}", "why_breaks": "it breaks {lim} if {column} is {among}",
     "check_double0": "no double rows", "check_double": "{k} double rows", "check_empty0": "no empty cells", "check_empty": "{k} empty cells",
     "check_shared0": "no combination is in two tables", "check_shared1": "1 combination is in more than one table", "check_shared": "{k} combinations are in more than one table",
     "unequal": "{table} has {k} combinations, the others {others}.",
@@ -120,15 +120,23 @@ TEXTS = {
     "tried": "{n} of {of} combinations tried.",
     "tried_more": "{n} of {of} combinations tried, and {more} at other values.",
     "combinations": "{n} combinations were tried.",
-    "all_hold": "All {n} hold: the limits rule nothing out.",
-    "split_low": "{input} separates them: up to {value}, {yes} of {of} hold; above it, {yes2} of {of2}.",
-    "split_high": "{input} separates them: from {value}, {yes} of {of} hold; below it, {yes2} of {of2}.",
+    "all_hold": "All {n} meet {lim}: nothing is ruled out.",
+    "split_low": "{input} separates them: up to {value}, {yes} of {of} meet {lim}; above it, {yes2} of {of2}.",
+    "split_high": "{input} separates them: from {value}, {yes} of {of} meet {lim}; below it, {yes2} of {of2}.",
     "judged_worst": "{goal} is {then} at the worst {col} of {among}.",
     "judged_worst_with": "{goal} is {then} at the worst {col} of {among}, with {assumed}.",
     "and": "{a} and {b}",
-    "never_holds": "{input} {value} never holds: 0 of {of}.",
-    "always_holds": "{input} {value} always holds: {of} of {of}.",
-    "no_split": "No single input separates those that hold from those that do not.",
+    "never_holds": "{input} {value} never meets {lim}: 0 of {of}.",
+    "always_holds": "{input} {value} always meets {lim}: {of} of {of}.",
+    "no_split": "No single input separates those that meet {lim} from those that do not.",
+    "lim_one": "the limit",
+    "lim_many": "the limits",
+    "same_place": "The best of {table} is the same combination as {n}.",
+    "same_place_known": "The best of {table} is the same combination as {n}, as far as is known: it does not say {columns}.",
+    "res_assumed": "{column} = {value} is assumed there.",
+    "res_differs": "{column} differs by up to {pct} % in {count} of {of} shared runs.",
+    "top_one": "All {k} were measured at {at} only.",
+    "fail_again": "These will probably fail again the same way, unless the program or its settings change: every run at {column} {among} failed.",
 }
 
 
@@ -153,6 +161,8 @@ def exact(v: Any) -> str:
 
 def said(code: str, **args: Any) -> Dict[str, Any]:
     a = {k: _py(v) for k, v in args.items()}
+    if "{lim}" in TEXTS[code]:
+        a.setdefault("lim", "many")
     if "ends" in a:
         a["at"] = ", ".join(f"{e['input']} = {exact(e['value'])}" for e in a["ends"])
     return {"code": code, "args": a, "text": worded(code, a, TEXTS)}
@@ -166,11 +176,28 @@ def _among(v: Sequence[Any], both: str) -> str:
 
 def worded(code: str, args: Dict[str, Any], texts: Dict[str, str], key: str = "") -> str:
     """The sentence in a language's words (`key`: what their names begin with)."""
-    words = {k: texts[key + "score"] if k == "goal" and v == "#score" else texts[key + "judge_" + v] if k == "judge" else texts[key + "how_" + v] if k == "how" else
+    words = {k: texts[key + "score"] if k == "goal" and v == "#score" else texts[key + "judge_" + v] if k == "judge" else texts[key + "how_" + v] if k == "how" else texts[key + "lim_" + v] if k == "lim" else
              {"*": "★", "chosen": "✓", "it": texts[key + "it"]}[v] if k == "n" and v in ("*", "chosen", "it") else _among(v, texts[key + "and"]) if k == "among" else "; ".join(worded(x["code"], x["args"], texts, key) for x in v) if k == "reasons" else ", ".join(map(str, v)) if isinstance(v, list) else exact(v) if k in INPUT else show(v)
              for k, v in args.items() if k not in ("counts",)}
     text = texts[key + code].format(**words)
     return text[:1].upper() + text[1:] if args.get("goal") == "#score" or args.get("n") == "it" else text
+
+
+def with_limits(out: Any, n: int) -> Any:
+    """One limit is "the limit", several "the limits": every sentence in an answer that names them, by how many the question has."""
+    if isinstance(out, list):
+        for x in out:
+            with_limits(x, n)
+    elif isinstance(out, dict):
+        for x in out.values():
+            if isinstance(x, (dict, list)):
+                with_limits(x, n)
+        if isinstance(out.get("args"), dict) and out.get("code") in TEXTS:
+            if "lim" in out["args"]:
+                out["args"]["lim"] = "one" if n == 1 else "many"
+            if "lim" in out["args"] or "reasons" in out["args"]:
+                out["text"] = worded(out["code"], out["args"], TEXTS)
+    return out
 
 
 # ------------------------------------------------------------------ the sentences

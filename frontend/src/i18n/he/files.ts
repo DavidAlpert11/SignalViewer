@@ -185,6 +185,7 @@ export const he: typeof en = {
   unitDeg: "מעלות",
   unitRad: "רדיאנים",
   fileName: "שם קובץ",
+  fsReplaceAsk: "כבר יש כאן {name}. להחליף אותו, או להקליד שם אחר.", fsReplace: "להחליף",
   saveAsType: "שמירה כסוג",
   openWithNewFiles: "פתיחה עם הקבצים החדשים",
   replaceInputFiles: "החלפת קבצי הקלט…",

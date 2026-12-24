@@ -58,7 +58,7 @@ def test_three_assumptions_their_combinations_and_each_alone_wrong(pg):
     assert pg.evaluate(f"[...{D}.querySelectorAll('#props .prop.t-warn.rec .recb, #props .prop.t-bad[data-kind=compromise]')].length") == 2
     assert pg.evaluate(f"{D}.querySelector('#mVerdict .rec').className") == "rec warn"
     # R48-B4: the offer that does not exist is one line, not an empty card
-    assert pg.evaluate(f"{D}.querySelector('#props .pnone[data-kind=safe]').textContent").startswith("Safest: no setting holds in every case")
+    assert pg.evaluate(f"{D}.querySelector('#props .pnone[data-kind=safe]').textContent").startswith("Safest: no setting meets the limits in every case")
     assert pg.evaluate(f"{D}.querySelector('#tradeTitle').textContent") == "What it would take"
     # R48-B5: said once - the decision links to What it would take, whose Apply is the only one
     assert pg.evaluate(f"{D}.querySelectorAll('button[data-act=apply]').length") == 1

@@ -153,7 +153,7 @@ export const en = {
   rvAroundStay: "as in ★: {list}",
   rvAroundFew: "{n} new combinations around the {m} best",
   rvAroundFewTip: "Around the {n} best: {list}",
-  rvAroundNoBest: "No combination holds yet: there is no best to look around.",
+  rvAroundNoBest: "No combination meets the limits yet: there is no best to look around.",
   rvAroundNone: "Nothing is left between {values} and what was run beside it.",
   rvAroundOff: "Every input is unticked: tick one.",
   rvWhy_one_value: "only one value of it was run",
@@ -176,4 +176,6 @@ export const en = {
   rvByLeft: "all that are left ({sets} combinations, {runs} runs)",
   rvLeftSome: "{n} more combinations, spread over the {of} that are left",
   rvRunMore: "Run {n} more, spread over the {of} left: {runs} runs",
+  rvUntickedToo: "the unticked too",
+  rvNoChanges: "without your changes to the list",
 };

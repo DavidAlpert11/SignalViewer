@@ -155,7 +155,7 @@ export const he: typeof en = {
   rvAroundStay: "כמו ב-★: {list}",
   rvAroundFew: "{n} צירופים חדשים סביב {m} הטובים ביותר",
   rvAroundFewTip: "סביב {n} הטובים ביותר: {list}",
-  rvAroundNoBest: "עדיין אין צירוף שעומד בדרישות, ואין סביב מה להתמקד.",
+  rvAroundNoBest: "עדיין אין צירוף שבתוך הגבולות, ואין סביב מה להתמקד.",
   rvAroundNone: "לא נשאר מה להריץ בין {values} לבין מה שכבר רץ לידו.",
   rvAroundOff: "כל הקלטים לא מסומנים: צריך לסמן אחד.",
   rvWhy_one_value: "רץ רק ערך אחד שלו",
@@ -178,4 +178,6 @@ export const he: typeof en = {
   rvByLeft: "כל מה שנשאר ({sets} צירופים, {runs} ריצות)",
   rvLeftSome: "עוד {n} צירופים, מפוזרים על פני {of} שנשארו",
   rvRunMore: "להריץ עוד {n}, מפוזרים על פני {of} שנשארו: {runs} ריצות",
+  rvUntickedToo: "גם מה שלא מסומן",
+  rvNoChanges: "בלי השינויים שלכם ברשימה",
 };

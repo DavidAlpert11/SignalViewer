@@ -32,7 +32,9 @@ export const setText = (v: Record<string, unknown>): string => ltr(Object.entrie
 export const bestNumber = (b: ChipBest | null | undefined): string => (!b ? "–" : ltr(valueText(b.score ?? b.goal)));
 
 /** ... of a joined table some of whose combinations the rounds ran again: the best of the rest. "" - nothing to say. */
-export const bestOfNew = (t: TFn, c: Chip): string => (c.new !== undefined && c.new < c.runs ? t("tpBestNew", { n: c.new }) : "");
+export const bestOfNew = (t: TFn, c: Chip): string => (c.new !== undefined && c.new > 0 && c.new < c.runs ? t("tpBestNew", { n: c.new }) : "");
+/** ... with none left there is no best of its own to say: why instead. */
+export const noneNew = (t: TFn, c: Chip): string => (c.new !== 0 ? "" : t(c.all_ran ? "tpAllRan" : "tpNoneIn"));
 
 /** Why a chip is not in the calculation ("" - it is). */
 export function chipState(t: TFn, c: Chip): string {

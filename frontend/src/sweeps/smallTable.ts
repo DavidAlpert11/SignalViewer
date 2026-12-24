@@ -2,22 +2,22 @@
    hurts most - or, for ready tables measured in one scenario each, each table at each scenario. The server's numbers in their
    places, once: Results and the page for the boss draw the same (SmallTable.tsx, bossParts.ts). */
 import type { TFn, TKey } from "../i18n";
-import { chosenApart, markOf, val, type Conclusion } from "./conclusion";
+import { chosenApart, markOf, setSaid, val, type Conclusion } from "./conclusion";
 import type { ConclusionAssumption } from "./model";
 
-export interface SmallCell { text: string; note?: string; ok: boolean | null; set?: number }
+export interface SmallCell { text: string; /** the best of its column (★) */ star?: boolean; note?: string; ok: boolean | null; set?: number }
 export interface Small { title: string; corner: string; head: { text: string; note?: string }[]; rows: { mark: string; name: string; cells: SmallCell[] }[] }
 
 const cell = (x: { run: boolean; goal: number | null; holds: boolean | null } | null | undefined): SmallCell => (x?.run && x.goal !== null ? { text: val(x.goal), ok: x.holds } : { text: "–", ok: null });
 
 /** The chosen, the best and the second by what is assumed; `a`: the assumption whose card is open. */
-export function whoTable(t: TFn, c: Conclusion, goal: string, a?: ConclusionAssumption): Small | null {
+export function whoTable(t: TFn, c: Conclusion, goal: string, a?: ConclusionAssumption, named = false): Small | null {
   const x = c.tables?.find((y) => y.column === a?.column) ?? c.table, title = t("rvTitleAssume", { goal, c: a?.column ?? x?.column ?? "" });
   const head = (values: (string | number)[], now: string | number | null) => values.map((v) => ({ text: val(v), ...(v === now ? { note: t("rvAssumedAt") } : {}) }));
   if (x && (!a || a.column === x.column)) {
     const best = c.best?.set, mine = c.chosen?.now?.set;
     return { title, corner: x.column, head: head(x.values, x.assumed), rows: x.rows.map((r) => ({
-      mark: r.who === "chosen" ? (mine === best ? "★✓" : "✓") : r.star ? "★" : String(r.n), name: t(`rvWho_${r.who}` as TKey), cells: r.cells.map(cell) })) };
+      mark: r.who === "chosen" ? (mine === best ? "★✓" : "✓") : r.star ? "★" : String(r.n), name: t(`rvWho_${r.who}` as TKey) + (named ? `: ${setSaid(r.values)}` : ""), cells: r.cells.map(cell) })) };
   }
   if (!a) return null;
   // another assumption's: the same rows from its own values
@@ -30,13 +30,13 @@ export function whoTable(t: TFn, c: Conclusion, goal: string, a?: ConclusionAssu
 }
 
 /** Each table at each scenario: how many hold of those measured there, and its best. */
-export function tablesTable(t: TFn, c: Conclusion): Small | null {
+export function tablesTable(t: TFn, c: Conclusion, best: (number | null | undefined)[] = []): Small | null {
   const x = c.by_table;
-  if (!x || !x.rows.length) return null;
+  if (!x || x.rows.length < 2) return null;             // one table: nothing to compare
   const h = x.columns.join(" + "), stem = (v: string | null) => (v ?? "–").replace(/\.[a-z0-9]{2,8}$/i, "");
   return { title: t("rvByTable", { h: `\u2068${h}\u2069` }), corner: h, head: x.values.map((v) => ({ text: Object.values(v).map(val).join(", ") })),
-    rows: x.rows.map((r) => ({ mark: "", name: stem(r.table), cells: r.cells.map((q): SmallCell => (!q.n ? { text: "–", ok: null } : {
-      text: q.holding === null ? t("rvByTableAll", { n: q.n }) : t("rvByTableOf", { k: q.holding, n: q.n, p: Math.round(q.pct ?? 0) }), ok: null, ...(q.best ? { note: t("rvByTableBest", { v: val(q.best.goal) }), set: q.best.set } : {}) })) })) };
+    rows: x.rows.map((r) => ({ mark: "", name: stem(r.table), cells: r.cells.map((q, i): SmallCell => (!q.n ? { text: "–", ok: null } : {
+      text: q.holding === null ? t("rvByTableAll", { n: q.n }) : t("rvByTableOf", { k: q.holding, n: q.n, p: Math.round(q.pct ?? 0) }), ok: null, ...(q.best ? { note: t("rvByTableBest", { v: val(q.best.goal) }), set: q.best.set, star: typeof best[i] === "number" && q.best.goal === best[i] } : {}) })) })) };
 }
 
 /** One combination's own row: what it gives at each value of an assumption (the open combination, T7). */

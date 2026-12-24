@@ -126,3 +126,27 @@ def test_build_it_with_me():
     assert [(c["name"], c["role"], c["text"]) for c in se.columns(b["study"])] == [("azimuth", "param", ""), ("wind", "hold", "0, 5")]
     assert se.unanswered(b["study"]) == ["azimuth"]
     assert "--azimuth {{azimuth}} --wind {{wind}}" in cr.build("p.exe", ["azimuth", "wind"], style="flags")["command_text"]
+
+
+@pytest.mark.parametrize("text,one", [
+    ("../model/config.xml:record 1", ("record", "../model/config.xml", "1")),
+    ("..\\model\\config.xml:record 1", ("record", "..\\model\\config.xml", "1")),
+    ('"C:/my model/c.xml:record" on', ("record", "C:/my model/c.xml", "on")),
+    ("../model/config.xml:record", ("record", "../model/config.xml", None)),
+    ("config.xml:record=1", ("record", "config.xml", "1")), ("record 1", ("record", "", "1")), ("record=1", ("record", "", "1")),
+    ("record", None), ("", None), ("-record", None), ("a b c", None), ("C:\\bin\\sim.exe", None)])
+def test_one_value_pasted_into_a_names_field(text, one):
+    """V2: a person pastes what the program's line has into *Name*."""
+    got = cr.one_value(text)
+    assert (got and (got["name"], got["file"], got["value"])) == one
+
+
+@pytest.mark.parametrize("line,there,found", [
+    ("Program -o results -per 7", False, False), ("Program -o results -per 7", True, True), ("Program.exe -per 7", True, True),
+    ("python -m sim -per 7", True, True), (r"C:\work> matlab -batch 1", True, True), (r"C:\work> matlab -batch 1", False, False)])
+def test_a_program_named_alone_is_found_only_where_the_system_finds_it(monkeypatch, line, there, found):
+    """G16: a pasted `Program` that is nowhere was "runs from anywhere on this PC"."""
+    monkeypatch.setattr(cr.shutil, "which", lambda p, *a, **k: "/usr/bin/" + p if there else None)
+    r = cr.read(line)
+    assert r["program"]["found"] is found and (r["program"]["how"] == "path") is found
+    assert ("program_folder" in [a["code"] for a in r["ask"]]) is not found

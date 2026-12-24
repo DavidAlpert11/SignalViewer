@@ -2,6 +2,7 @@
    makes the program record is asked once and kept on the study (launcher.record); the recordings are the study's own list.
    Nothing opens by itself. */
 import { useEffect, useState } from "react";
+import { create } from "zustand";
 import { call } from "../api";
 import { dictionaries, type TFn, type TKey } from "../i18n";
 import { confirmAsk } from "../components/Overlays";
@@ -50,12 +51,26 @@ export const recordHow = (s: StudyFile | null): RecordHow | null => {
 };
 export const setRecordHow = (r: RecordHow): void => editStudy((s) => { s.launcher = { ...(s.launcher ?? {}), record: r } as StudyFile["launcher"]; return s; });
 const NO_RECORDINGS: Recorded[] = [];                       // one and the same: a store selector returns it
-export const recordingsOf = (s: StudyFile | null): Recorded[] => (Array.isArray(s?.recordings) ? (s.recordings as Recorded[]) : NO_RECORDINGS);
+/** Every run made again with a recording, the failed ones too. */
+export const triedOf = (s: StudyFile | null): Recorded[] => (Array.isArray(s?.recordings) ? (s.recordings as Recorded[]) : NO_RECORDINGS);
+/** V3: a run that failed or was stopped is no recording. */
+export const isRecording = (r: Recorded): boolean => r.state === "done";
+let last: [Recorded[], Recorded[]] = [NO_RECORDINGS, NO_RECORDINGS];      // (a selector gives the same list for the same study)
+export const recordingsOf = (s: StudyFile | null): Recorded[] => {
+  const all = triedOf(s);
+  if (last[0] !== all) last = [all, all.filter(isRecording)];
+  return last[1];
+};
+const sameRun = (a: Recorded, b: Recorded) => setSaid(a.values) === setSaid(b.values) && setSaid(a.scenario ?? {}) === setSaid(b.scenario ?? {});
+/** The list's rows: a run that failed stays in sight with its reason until the same one was recorded. */
+export const listed = (rs: Recorded[]): Recorded[] => rs.filter((r) => (r.state !== "failed" && r.state !== "stopped") || !rs.some((x) => x.run > r.run && isRecording(x) && sameRun(x, r)));
+const useStarted = create(() => ({ n: 0 }));               // V3: runs started while the list is on screen are followed too
 
 /** The study's recordings as the disk has them, followed while some are being made. `on`: someone looks at them. */
 export function useRecordings(on: boolean, again: number): Status | null {
   const path = useStudyPanel((s) => (s.open && !s.demo ? s.path : ""));
   const [got, setGot] = useState<Status | null>(null);
+  const started = useStarted((s) => s.n), inFile = useStudyPanel((s) => triedOf(s.study).map((r) => r.id + r.state).join());
   useEffect(() => {
     if (!on || !path) return;
     let live = true, timer = 0, was = false;
@@ -68,7 +83,7 @@ export function useRecordings(on: boolean, again: number): Status | null {
     };
     ask();
     return () => { live = false; window.clearTimeout(timer); };
-  }, [on, path, again]);
+  }, [on, path, again, started, inFile]);
   return got;
 }
 
@@ -81,6 +96,7 @@ export async function recordRuns(t: TFn, study: Study, sets: SetValues[], many: 
   if (p.refused) { notify(whyText(t, p.refused), "error"); if (["no_record", "is_input", "not_sent"].includes(p.refused.code)) setScreen(study.tableId, { panel: "record", record: { sets, many } }); return; }
   if (p.many && !(await confirmAsk(t("rvRecordAgain"), t("rdMany_ask", { n: p.count }), t("rdMany_ok", { n: p.count })))) return;
   await recordApi.start(sets, many, p.many);
+  useStarted.setState((s) => ({ n: s.n + 1 }));
   setScreen(study.tableId, { panel: "recordings", record: null });
 }
 
@@ -91,11 +107,11 @@ export function fullPath(p: string): string {
   return cut < 0 ? p : at.slice(0, cut + 1) + p;
 }
 export const fileOf = (r: Recorded): RecordedFile | null => r.files?.find((f) => f.opens && !f.gone) ?? null;
-/** A recording's name in Recordings: its combination - of several, with the scenario of each. */
+/** A recording's name in Recordings: its combination and the scenario it is of (V11). */
 export const nameOf = (...parts: Record<string, unknown>[]): string => setSaid(Object.assign({}, ...parts)).slice(1, -1);
 /** Opened in Recordings, together; *Back to the study* waits there. */
 export const openRecorded = (rs: Recorded[]): void => {
   const there = rs.filter(fileOf);
-  void openRecordings(there.map((r) => fullPath(fileOf(r)!.path)), there.map((r) => nameOf(r.values, rs.length > 1 ? r.scenario : {})));
+  void openRecordings(there.map((r) => fullPath(fileOf(r)!.path)), there.map((r) => nameOf(r.values, r.scenario ?? {})));
 };
 export const sizeText = (b: number): string => (b >= 1e6 ? `${(b / 1e6).toPrecision(3)} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`);

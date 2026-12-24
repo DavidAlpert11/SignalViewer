@@ -273,3 +273,18 @@ def test_the_cli_sets_the_scenarios_and_runs_the_missing(tmp_path):
     assert "the missing scenarios of 1 sets -> 5 runs" in p.stdout
     assert _cli("set", path, "--scenario-range", "gust=0:12").returncode == 0
     assert json.loads(open(path).read())["start"]["ranges"] == {"T1": {"gust": [0.0, 12.0]}}
+
+
+def test_a_planned_study_run_outside_is_strict_on_the_page_too(tmp_path):
+    """The study says which scenarios its combinations run in, the runs were made outside the app (no rounds): Results and the
+    command line both call the one that lacks four of six missing; the same file opened as a table alone is judged where measured."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    path = _study(tmp_path, _full([(0, 0), (2, 1)]) + _full([(4, 3)], winds=[0, 5], cases=["nominal"]))
+    web = TestClient(app)
+    t = web.post("/api/sweep/open", json={"path": str(tmp_path / "runs.csv")}).json()
+    q = {"roles": {"a": "param", "b": "param", "wind": "hold", "case": "hold", "y": "output"}, "goal": {"column": "y", "direction": "min"},
+         "conditions": [{"column": "y", "op": "<=", "value": 100, "mode": "all"}]}
+    said = lambda x: web.post("/api/sweep/evaluate", json={"id": t["id"], "question": {**q, **x}}).json()["counts"]["holding"]
+    ranked = sum(x["feasible"] for x in sweeps_common.rank(S.load(path))["rows"])
+    assert (said({"study": {"path": path, "table": "T1"}}), ranked, said({})) == (2, 2, 3)

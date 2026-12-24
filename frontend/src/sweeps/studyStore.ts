@@ -302,12 +302,16 @@ export async function saveStudyTemplate(name: string): Promise<string> {
   return (await studyApi.saveTemplate(name, s.study, s.path || undefined)).path;
 }
 
-/** *I have results*: the table opens (its results at once) and the study's Set up is filled from its columns. */
-export async function haveResults(path: string): Promise<void> {
+/** *I have results*: the table opens (its results at once) and the study's Set up is filled from its columns.
+ *  false: it did not open (said) - the study in hand stays, nothing is made of the table it had. */
+export async function haveResults(path: string): Promise<boolean> {
+  const were = new Set(useSweeps.getState().studies.map((s) => s.tableId));
   markPlace(true);                                   // opening the table moves the screen: the study waits where it was
   try {
     await useSweeps.getState().open(path);
+    if (useSweeps.getState().studies.every((s) => were.has(s.tableId))) return false;
     if (await setupFromOpenTable()) useSweeps.setState({ part: "table" });
+    return true;
   } finally { before = null; }
 }
 
@@ -705,6 +709,7 @@ export async function saveStudyAs(path: string, ask?: (keys: string[]) => Promis
       if (!prefer) return "";
       r = await studyApi.save(path, sent, { template: s.fromTemplate, base, prefer });
     }
+    if (r.kept) notify(tr("cpKeptOld", { path: r.kept }));
     if (!isDoc(my)) return r.path;
     fileStamp = r.stamp ?? "";
     const now = get(), file = r.study ?? sent;

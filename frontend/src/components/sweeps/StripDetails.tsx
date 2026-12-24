@@ -1,10 +1,10 @@
 /* The strip's *Details* (L5, M5, O): a row per round or table with its tick (Shift+click: a range; the head: all), when,
    how it was chosen, what came back, its best, what changed; a round's *Merge now* / *Re-run failed* / log; the best
    against the runs; how ready tables go together, the double rows and the join on key columns. */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
-import { canTick, changeTable, count, countThese, isLast, type Asked } from "../../sweeps/strip";
+import { canTick, changeTable, count, countThese, inHand, isLast, type Asked } from "../../sweeps/strip";
 import { askDoubles, compared, keepDoubles, setCompared, togetherOf } from "../../sweeps/readyTables";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { goFlow } from "../../sweeps/goFlow";
@@ -13,7 +13,7 @@ import { studyApi } from "../../sweeps/studyApi";
 import { lookAt } from "../../sweeps/looking";
 import { notify, notifyError } from "../../sweeps/notify";
 import { noStar, partOf, scenarioText } from "../../sweeps/coverage";
-import { bestNumber, bestOfNew, chipKey, chipName, chipState, howText, iso, matchText, stem, valueText } from "../../sweeps/stripText";
+import { bestNumber, bestOfNew, noneNew, chipKey, chipName, chipState, howText, iso, matchText, stem, valueText } from "../../sweeps/stripText";
 import { stripApi, type Chip, type Doubles, type Show, type StripAnswer } from "../../sweeps/stripApi";
 import { said } from "../../sweeps/conclusion";
 import ConvergenceChart from "./ConvergenceChart";
@@ -21,14 +21,14 @@ import { saveStudyDialog } from "./StudyPanel";
 import MergeBox from "./MergeBox";
 import TableParts from "./TableParts";
 
-export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswer; study: Study; place: "data" | "results"; onAsk: (a: Asked) => void }) {
+export default function StripDetails({ s, study, place, onAsk, top }: { s: StripAnswer; study: Study; place: "data" | "results"; onAsk: (a: Asked) => void; /** what it is computed on, and all that is not as it should be */ top?: ReactNode }) {
   const t = useT();
   const lang = useApp((x) => x.lang);
   const [find, setFind] = useState("");
   const [log, setLog] = useState<{ k: number; text: string } | null>(null);
   const from = useRef("");
   const p = useStudyPanel((x) => (x.open && !x.demo ? x.loopProgress : null)), path = useStudyPanel((x) => x.path);
-  const all = s.chips.length ? s.chips : s.one ? [s.one] : [], can = canTick(study, s);
+  const all = s.chips.length ? s.chips : s.one ? [s.one] : [], can = canTick(study, s), own = inHand(study);
   const rows = all.filter((c) => !find.trim() || chipName(t, c).toLowerCase().includes(find.trim().toLowerCase()));
   const rounds = rows.filter((c) => c.round !== undefined), tables = rows.filter((c) => c.table !== undefined);
   const tickable = all.filter((c) => c.can_count), every = tickable.every((c) => c.counted);
@@ -45,6 +45,7 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
   // C4: no set ran in every scenario - the counts and the best are the answer's own, where each was measured (as the chips)
   const limits = study.question.conditions.length > 0, part = (c: Chip) => partOf(study)?.by_table?.find((x) => x.table === c.table);
   const bestText = (c: Chip) => {
+    if (noneNew(t, c)) return <span className="hint">{noneNew(t, c)}</span>;
     const b = part(c)?.best;
     if (b && b.goal !== null) return <>{bestNumber({ values: {}, goal: b.goal })} <span className="hint">{b.at ? iso(scenarioText(b.at)) : ""}</span></>;
     return <>{c.part ? "–" : bestNumber(c.best)}{bestOfNew(t, c) && <span className="hint"> {bestOfNew(t, c)}</span>}</>;
@@ -62,6 +63,7 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
     c.changed?.goal && t("tpDtGoal", { was: iso(c.changed.goal.was), now: iso(c.changed.goal.now) })].filter(Boolean).join("; ");
   return (
     <div className="tp-panel tp-details" data-place={place}>
+      {top}
       {!!s.checked?.said.length && <p className="hint tp-checked">{t("rvCheckedRows", { list: s.checked.said.map((x) => said(t, x)).join(", ") })}</p>}
       {all.length > 6 && s.kind === "tables" && <input className="tp-search" type="search" value={find} placeholder={t("tpSearch")} aria-label={t("tpSearch")} onChange={(e) => setFind(e.target.value)} />}
       {all.length > 0 && !rows.length && <span className="hint">{t("tpNoSuch")}</span>}
@@ -70,10 +72,10 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
           <th>{t("tpDtRound")}</th><th>{t("tpDtWhen")}</th><th>{t("tpDtHow")}</th><th className="num">{t("tpDtSent")}</th><th className="num">{t("tpDtBack")}</th><th className="num">{t("tpDtFailed")}</th><th className="num">{t("tpDtBest")}</th><th>{t("tpDtChanged")}</th><th /></tr></thead>
         <tbody>{rounds.map((c) => { const k = c.round!, bad = (c.failed ?? 0) + (c.not_run ?? 0); return (
           <tr key={k} data-round={k} className={c.counted ? "" : "tp-dim"}>
-            <td>{box(c)}</td><td className="num">{k}{c.star && !noStar(study) && " ★"}</td><td><bdi dir="ltr">{(c.when ?? "").replace("T", " ").slice(0, 16)}</bdi></td><td>{howText(t, c.how)}</td>
+            <td>{box(c)}</td><td className="num">{k}{c.star && !noStar(study) && " ★"}</td><td><bdi dir="ltr">{(c.when ?? "").replace("T", " ").slice(0, 16)}</bdi></td><td>{c.how === undefined ? "" : howText(t, c.how)}</td>
             <td className="num">{n(c.runs)}</td><td className="num">{n(c.back)}</td><td className={`num${bad ? " sw-error" : ""}`}>{n(bad)}</td><td className="num">{bestNumber(c.best)}</td><td>{changed(c)}{c.why_not && <span className="hint">{t("swOwnBest", { own: valueText(c.why_not.args.own), round: c.why_not.args.round, goal: valueText(c.why_not.args.goal) })}</span>}</td>
             <td className="tp-acts"><button className="linklike" onClick={() => look({ round: k })}>{t("tpDtShow")}</button>
-              {can && <><button className="linklike" title={t("tpDtMergeTip")} onClick={merge(k)}>{t("tpDtMerge")}</button>
+              {own && <><button className="linklike" title={t("tpDtMergeTip")} onClick={merge(k)}>{t("tpDtMerge")}</button>
                 {bad > 0 && <><button className="linklike" onClick={again(k)}>{t("tpDtRerun")}</button><button className="linklike" onClick={readLog(k)}>{t("tpDtLog")}</button></>}
                 {c.why === "left_out" && <button className="linklike" onClick={act(() => chooseUnmatched(k, null))}>{t("tpDtUndoLeft")}</button>}</>}</td>
           </tr>); })}</tbody></table></div>}
@@ -85,9 +87,9 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
             <td>{box(c)}</td><td><bdi>{chipName(t, c)}</bdi>{c.star && " ★"} {c.as === "join" && <span className="hint">{t("tpJoined")}</span>}</td><td className="num">{n(c.runs)}</td><td className="num">{!limits ? "–" : n(part(c)?.holding ?? c.holding)}</td>
             <td className="num">{bestText(c)}</td><td><bdi>{(c.only ?? []).join(", ")}</bdi></td>
             <td className="tp-acts">{c.why !== "compare" && <button className="linklike" onClick={() => look({ table: c.table! })}>{t("tpDtShow")}</button>}
-              {s.kind === "study" && can && <button className="linklike" onClick={act(() => changeTable(c, { remove: true }, onAsk))}>{t("tpTakeOut")}</button>}</td>
+              {own && <button className="linklike" onClick={act(() => changeTable(c, { remove: true }, onAsk))}>{t("tpTakeOut")}</button>}</td>
           </tr>))}</tbody></table></div>}
-      {s.kind === "study" && can && all.some((c) => c.as === "join") && <StudyDoubles s={s} study={study} />}
+      {own && all.some((c) => c.as === "join") && <StudyDoubles s={s} study={study} />}
       {s.kind === "tables" && togetherOf(study) && <ReadyTogether study={study} />}
       {s.kind === "tables" && study.tables.length > 1 && <div><b>{t("tpDtEach")}</b><TableParts study={study} /></div>}
       {s.kind === "tables" && study.tables.length > 1 && <details className="tp-side"><summary>{t("tpDtSide")}</summary><MergeBox study={study} /></details>}

@@ -21,6 +21,8 @@ interface Screen {
   choosing: boolean; want?: Record<string, string | number> | null;
   /** where each combination was measured in one scenario: the one the list and the picture are kept to */
   at?: string | null;
+  /** the page for the boss as it was saved last: when, and what it told */
+  page?: { time: string; key: string; recorded: number };
   /** the input the picture goes along, when it is not the server's first */
   along?: string;
 }

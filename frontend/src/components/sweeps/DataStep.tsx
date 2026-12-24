@@ -7,7 +7,7 @@ import { useApp, type MenuItem } from "../../store";
 import { emptyColumns, namesShort, sweepApi } from "../../sweeps/api";
 import { bestIndex } from "../../sweeps/best";
 import { chosenApart, said, setSaid, useConclusion, val, type Conclusion } from "../../sweeps/conclusion";
-import { heldOf, missedText, noScenario, noStar, partOf } from "../../sweeps/coverage";
+import { heldOf, noScenario, noStar, partOf } from "../../sweeps/coverage";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import { useStrip } from "../../sweeps/strip";
 import { hasFilter, keptMask } from "../../sweeps/filters";
@@ -30,7 +30,7 @@ import { NO_ZOOM } from "../../sweeps/zoom";
 import type { MoreGroup } from "../../sweeps/more";
 import AnswerFrame from "./AnswerFrame";
 import AxisMenu from "./AxisMenu";
-import Checked from "./Checked";
+import { CheckedBody, CheckedLine } from "./Checked";
 import { openUnder, wholeTableItems } from "./exportMenus";
 import { exportPlot } from "./exportPlot";
 import ParallelPlot from "./ParallelPlot";
@@ -61,7 +61,8 @@ export default function DataCenter({ study }: { study: Study }) {
     <button className="btn outline sw-export-menu" data-act="export" title={t("sfExpHint")} onClick={(e) => openUnder(e, exportItems(t, study, tb, lang))}>{t("swExportTable")} ▾</button>
   </>;
   return (
-    <AnswerFrame step="data" above={<Checked study={study} c={c} strip={strip} place="data" />} title={head.title} lead={head.lead} notes={[!ownStudy && !study.recordings && <ReadAs key="r" study={study} />, a && tb && study.view.mode === "sets" && <EmptyColumns key="e" tb={tb} />]} acts={acts} more={more}>
+    <AnswerFrame step="data" above={<CheckedLine study={study} c={c} strip={strip} place="data" />} below={<CheckedBody study={study} c={c} strip={strip} place="data" />} title={head.title} lead={head.lead}
+      notes={[<ReadLine key="r" study={study} read={!ownStudy && !study.recordings} tb={a && tb && study.view.mode === "sets" ? tb : undefined} />]} acts={acts} more={more}>
       {a ? <Lines study={study} tb={tb} c={c} /> : waits || !tb ? <p className="empty-note">{t("swReading")}</p> : (
         <>
           {study.columns.some((x) => x.role === "param" && !study.question.removed.includes(x.name)) && study.evalError && <p className="sw-error">{study.evalError}</p>}
@@ -73,20 +74,25 @@ export default function DataCenter({ study }: { study: Study }) {
   );
 }
 
-/** What separates those that hold from those that do not (the server's: `split`) - or that no single input does. */
+/** How many meet the limits - or, when one input decides it, what it takes (the server's: `split`) -, and a value at which none or
+ *  all do, by its count. Nothing is said of the rest: it is not known. */
 function headOf(t: TFn, n: (v: number) => string, s: Study, c: Conclusion | null): { title: React.ReactNode; lead?: string } {
   const a = s.answer;
   if (!a) return { title: t("dvNoRuns", { n: n(s.rows) }) };
-  const of = a.counts.sets, held = heldOf(s), hold = t("dvHold", { n: n(held), of: n(of) });
+  const of = a.counts.sets, held = heldOf(s), one = s.question.conditions.length === 1, part = !!partOf(s);
   if (!s.question.conditions.length) return { title: t("dvNoLimit", { n: n(of) }) };
-  if (partOf(s)) return { title: hold, lead: missedText(t, s) };
-  if (held === of) return { title: t("dvAllHold"), lead: hold };
-  if (!held) return { title: t("dvNoneHold"), lead: hold };
+  const count = t(part ? (one ? "rhWhere1" : "rhWhere") : one ? "dvMeet1" : "dvMeet", { n: n(part ? of : held), k: n(held), of: n(of) });
+  if (part || held === of || !held) return { title: count };
   const x = c?.split;
-  if (!x || !x.code.startsWith("split")) return { title: c ? t("dvNoSplit") : hold, lead: c ? [hold, ...c.one_value.map((y) => said(t, y))].join(" ") : undefined };
+  if (!x || !x.code.startsWith("split")) return { title: count, lead: c?.one_value.map((y) => said(t, y)).join(" ") || undefined };
   const up = x.code === "split_high", v = (k: string) => (typeof x.args[k] === "number" ? val(x.args[k]) : String(x.args[k])), all = x.args.yes === x.args.of;
   const words = { c: `\u2068${v("input")}\u2069`, v: v("value"), yes: v("yes"), of: v("of"), yes2: v("yes2"), of2: v("of2") };
   return { title: t(up ? (all ? "dvAbove" : "dvMostAbove") : all ? "dvBelow" : "dvMostBelow", words), lead: t(up ? "dvReasonAbove" : "dvReasonBelow", words) };
+}
+
+/** One line: how the columns were read, and those that are empty. */
+function ReadLine({ study, read, tb }: { study: Study; read: boolean; tb?: StudyTable }) {
+  return <>{read && <ReadAs study={study} />}{tb && <EmptyColumns tb={tb} />}</>;
 }
 
 /** The columns with no value in any run, said until they are hidden (with a line per run the table's own row says it). */

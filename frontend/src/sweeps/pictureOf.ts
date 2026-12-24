@@ -89,7 +89,7 @@ export function pictureOf(t: TFn, s: Study, c: Conclusion, view: View, alone = f
   const own = c.picture?.inputs?.[x.name], pts = (p: LinePoint[]) => p.map((q) => ({ x: q.x, y: q.run ? q.goal : null }));
   const seen = (own?.lines ?? []).filter((l) => (alone ? l.chosen || l.star : view.k === "main" || l.star || l.chosen));
   // it may be chance: no line to follow. Sent, the page is about the chosen one: its line, the star a mark beside it
-  const lines: Line[] = grey ? [] : seen.filter((l) => !alone || l.chosen || !mine).map((l) => ({ star: l.star, check: l.chosen && !l.star, plain: open && !l.chosen, ...(alone ? {} : { label: l.star ? "★" : l.chosen ? "✓" : String(l.n) }), pts: pts(l.points) }));
+  const lines: Line[] = grey ? [] : seen.filter((l) => !alone || l.chosen || !mine).map((l) => ({ star: l.star, check: l.chosen && !l.star, plain: open && !l.chosen, ...(alone ? {} : { label: l.star ? (open ? "○" : "★") : l.chosen ? "✓" : String(l.n) }), pts: pts(l.points) }));
   // (the chosen one that is one of the places keeps its number in the server's sentences: on the page it is ✓)
   const mineN = own?.lines.find((l) => l.chosen)?.n;
   const setAt = (i: number) => x.values[i], front = (l: { star: boolean; chosen: boolean }) => (l.star ? 0 : l.chosen ? 1 : 2);

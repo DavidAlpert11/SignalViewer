@@ -115,7 +115,7 @@ export interface WireQuestion {
   cells?: CellFix[];
   rowFilter?: string;
   /** rule L: what is counted, as the page has it now (its unsaved ticks too) - a study's rounds and tables, or ready tables */
-  study?: CountsBlock;
+  study?: CountsBlock | { not_counted: number[] };
   sources_not_counted?: string[];
   /** SX3: the design choices (read by /api/sweep/options; the rest of the server ignores it) */
   options?: OptionNode;

@@ -475,7 +475,7 @@ decision]]` in a report document; `--only` without it leaves it out). A question
 ## A sweep's results: `sweep`
 
 ```bash
-signalviewer-cli sweep results.csv --question question.json         # how many sets hold, the best five
+signalviewer-cli sweep results.csv --question question.json         # how many sets meet the limits, the best five
 signalviewer-cli sweep results/ --question study.svsweep --top 10   # a folder of tables; a study saved by the app
 signalviewer-cli sweep results.csv --question q.json --min-holding 3 --json
 ```
@@ -492,13 +492,13 @@ goal. The answer is the app's: how many parameter sets meet every condition in e
 combination, and the best of them. On the bundled example (`examples/sweeps/drone_tuning.csv`):
 
 ```
-12 of 45 parameter sets hold in all 18 combinations (0 miss a combination)
+12 of 45 parameter sets meet the limits in all 18 combinations (0 miss a combination)
   roll_error_deg <= 5: met by 27
   overshoot_pct <= 15: met by 28
   1. kp_roll=0.2, ki_roll=0.02, filter_hz=10, goal=47.86
 ```
 
-Exit code 0 = at least `--min-holding` sets hold (default 1), 1 = fewer, 2 = the table or the
+Exit code 0 = at least `--min-holding` sets meet the limits (default 1), 1 = fewer, 2 = the table or the
 question cannot be read - so a CI job fails when a change leaves no tuning that works everywhere.
 
 **The question flag by flag** (on top of `--question` when both are given) - what the app's *Columns and goal* step sets:
@@ -568,6 +568,7 @@ signalviewer-cli study-add-table tune.svstudy.json old.csv --as join --dry-run #
 signalviewer-cli study-add-table tune.svstudy.json old.csv --as compare        # beside the rounds, never in the best
 signalviewer-cli study-record tune.svstudy.json --top 2 --record-value "../model/config.xml:record=1" --yes  # the best 2 again, with a recording
 signalviewer-cli study-setup save tune.svstudy.json tuning        # its columns, goal and run; study-new other.svstudy.json --setup tuning
+signalviewer-cli study-choose tune.svstudy.json azimuth=60,distance=1750 --why "solid at every wind"   # the decision and its reason
 signalviewer-cli study-report tune.svstudy.json --out report.html
 signalviewer-cli study-stop tune.svstudy.json --now               # a loop of the app or of another terminal
 signalviewer-cli study-help values --study tune.svstudy.json --column azimuth
@@ -575,13 +576,14 @@ signalviewer-cli study-help values --study tune.svstudy.json --column azimuth
 
 `study-new` says how each word of the line was understood (`understood`), what it is not sure of (`unsure`) and which inputs it
 must ask about (`ask`: is it chosen, or must the result hold in all its values?); a row read wrong is corrected with `--correct
-3=input:gain`. A role is `param` (chosen), `hold` (must hold in all its values), `output`, `assume`, `option`, `mc_seed` or `ignore`.
+3=input:gain`. A role is `param` (chosen), `hold` (must hold in all its values), `output`, `assume`, `option`, `mc_seed` or `ignore`. The value an
+assumed input is counted on, and a value you would rather take: `study-set --set assumed.payload=100 --set prefer.gain=1`.
 A round whose program was killed, or whose PC was switched off, is a stopped round the next time the study is asked about:
 `study-loop` then runs exactly the runs that have no result. A round whose first five runs all fail alike pauses and waits:
 `study-stop STUDY --go-on` lets it go on, `--now` ends it.
 
 Every ranking answer (`study-rank`, `study-show`, `study-loop`, `study-rounds`, `study-status`, `study-report`, `sweep` of a study's
-table) has the page's `computed_on` and `warnings`.
+table) has the page's `computed_on` and `warnings`, and `conclusion`: what the best was judged on, whether it is solid, what an assumption or a preferred value does to it, and what was chosen.
 
 `study-add-table` never changes the file it reads. `--as` is required: `join` is for more results of the same program and version
 (counted as older than round 1), `compare` for anything else. A question that is open - a column with another name or unit

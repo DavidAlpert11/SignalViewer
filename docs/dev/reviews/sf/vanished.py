@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 PATHS = ("frontend/src/components/sweeps/", "frontend/src/sweeps/")
-WORDS = ("frontend/src/sweeps/i18n.ts", "frontend/src/i18n/study.ts", "frontend/src/i18n/welcome.ts")
+WORDS = ("frontend/src/i18n/sweepsResults.ts", "frontend/src/i18n/sweepsStrip.ts", "frontend/src/i18n/sweepsFlow.ts", "frontend/src/sweeps/i18n.ts", "frontend/src/i18n/study.ts", "frontend/src/i18n/welcome.ts")
 
 
 def git(*a: str) -> str:

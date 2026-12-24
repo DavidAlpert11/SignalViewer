@@ -77,6 +77,16 @@ def read_command(req: CommandReq):
         fail(400, str(e))
 
 
+class ValueReq(BaseModel):
+    text: str
+
+
+@router.post("/api/sweeps/read-one-value")
+def read_one_value(req: ValueReq):
+    """V2: `../model/config.xml:record 1` pasted into a field that asks for a name: its name, file and value; `one` null: as typed."""
+    return {"one": command_reader.one_value(req.text[:4000])}
+
+
 def _study(d: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     if not isinstance(d, dict) or not isinstance(d.get("tables"), list) or not d["tables"] or not isinstance(d["tables"][0], dict):
         fail(400, "No study: send the study as it is now.")

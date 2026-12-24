@@ -326,7 +326,7 @@ def test_results_has_no_plot_and_show_in_data_brings_the_line(pg):
     assert pg.locator(".sw-sets-table tbody tr.holds").count() == 12 and pg.locator(".sw-sets-table tbody tr").count() == 45
     card = pg.locator("[data-testid=sw-best]").inner_text()
     assert all(x in card for x in ("kp_roll 0.2", "ki_roll 0.02", "filter_hz 10", "47.86"))
-    _panel(pg, "do not hold")
+    _panel(pg, "do not meet")
     assert "roll_error_deg <= 5" in pg.locator("[data-testid=sw-why-others]").inner_text()
     pg.evaluate("window.__svSweeps.filter('kp_roll', null)")
     _panel(pg, "Show ★ in Data")
@@ -820,9 +820,9 @@ def test_robust_to_a_parameter_and_next_runs_on_chosen_ones(pg):
     box.click(); box.fill("kp"); box.press("Enter")
     row = sec.locator(".sw-robust-row", has_text="kp_roll")
     assert row.locator("select").first.input_value() == "steps"          # the mode (then the distribution, MF08)
-    pg.wait_for_function("document.querySelector('.sw-optimize-now').innerText.includes('hold robustly')")
+    pg.wait_for_function("document.querySelector('.sw-optimize-now').innerText.includes('meet the limits robustly')")
     _step(pg, "results")
-    pg.wait_for_selector(".sw-sets-table th:has-text('holds robustly')")
+    pg.wait_for_selector(".sw-sets-table th:has-text('robustly in limits')")
     # next runs: only ki_roll moves
     _tab(pg, "next")
     pg.locator(".sw-next-side .sw-colpick-btn").click()
@@ -971,7 +971,7 @@ def test_goal_distributions_and_what_blocks(pg):
     line = pg.locator("[data-testid=sw-blockers]")
     line.wait_for()
     first = line.locator(".sw-blocker").first
-    assert "roll_error_deg <= 1.5" in first.inner_text() and "would hold" in first.inner_text()
+    assert "roll_error_deg <= 1.5" in first.inner_text() and "would meet" in first.inner_text()
     pg.wait_for_timeout(1100)              # edits of one kind within a second are one Undo step (studyState.UNDO_MERGE_MS)
     first.locator("button").click()                                                 # move it where the first holds
     pg.wait_for_function("document.querySelector('.sw-goal-count')?.innerText.trim().startsWith('1 ')")
@@ -1006,7 +1006,7 @@ def test_nothing_holds_leads_somewhere(pg):
     pg.wait_for_function("document.querySelector('.sw-goal-count')?.innerText.trim().startsWith('0 ')")
     assert pg.locator("[data-testid=sw-best-none]").count() == 0     # SX6: on the Goal step only its line (and what blocks)
     _step(pg, "results")
-    _panel(pg, "do not hold")
+    _panel(pg, "do not meet")
     box = pg.locator("[data-testid=sw-best-none]")
     box.wait_for()
     why = pg.locator("[data-testid=sw-why-others]")                  # Results' More
@@ -1196,7 +1196,7 @@ def test_the_best_set_while_editing_a_goal(pg):
     _optimize(pg, "energy_wh", "min")
     # SX6: the Goal step keeps one live line - how many hold, the best goal, the way to Results; the card is Results'
     pg.wait_for_selector(".ec-head .sw-best-line:has-text('best energy_wh')")
-    assert "combinations hold" in pg.locator(".sw-goal-count").inner_text()
+    assert "combinations meet the limits" in pg.locator(".sw-goal-count").inner_text()
     assert pg.locator(".fr-results").count() == 0
     _optimize(pg, "roll_error_deg", "min")
     w = lambda i, v: weight(pg, ("roll_error_deg", "energy_wh")[i], v)

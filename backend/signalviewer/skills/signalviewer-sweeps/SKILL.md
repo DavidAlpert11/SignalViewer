@@ -23,7 +23,7 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
 2. **Read the table with no question asked:** `signalviewer-cli report --auto --sweep table.csv --out round.html` - the
    best set by its worst case, what moves each result, failures, what to try next. When it says *Nothing here was judged*
    (no column was recognised as a parameter), name the columns in step 3 - it is not an "all is well".
-3. **Which sets hold:** write the question and ask:
+3. **Which sets meet the limits:** write the question and ask:
 
    ```json
    {"conditions": [{"column": "overshoot_pct", "op": "<=", "value": 15, "mode": "all"}],
@@ -31,7 +31,7 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    ```
 
    `signalviewer-cli sweep table.csv --question question.json --top 5 --json` - how many sets meet every condition
-   in every scenario, and the best. A study saved by the app (`.svsweep`) is a question too. Exit 1: none holds.
+   in every scenario, and the best. A study saved by the app (`.svsweep`) is a question too. Exit 1: none meets the limits.
    The same without a file, flag by flag (on top of `--question` when both are given):
    `signalviewer-cli sweep table.csv --goal energy_wh:min --judge mean --condition "overshoot_pct <= 15" --json`.
    - `--judge worst|mean|median|p90|best` - how a set's goal is judged over its scenarios (default: its worst case;
@@ -42,9 +42,9 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
      the roles used are in `roles` (and `roles_from`: the study that keeps the table, when there is one). A name the
      table does not have is an error (exit 2).
    - Several tables: `signalviewer-cli sweep A.csv B.csv C.csv ...` - compared; `by_table` has each one's sets, how many
-     hold and its best (a column `_source` says the table; it is never a scenario).
+     meet the limits and its best (a column `_source` says the table; it is never a scenario).
    - `not_every_scenario` in the answer: no set (or not every set) ran in every scenario, so `counts.holding` is not
-     the finding. Say `holding` of it (sets that hold where they were measured) and the best at each scenario (`each`);
+     the finding. Say `holding` of it (sets that meet the limits where they were measured) and the best at each scenario (`each`);
      do not name one best over all, nor a "worst case". `left_out`: inputs that vary and are not used, and where the
      best was measured - say it with the best.
    - Monte Carlo: a column named `seed`, `mc`, `mc_index` or `iteration` is the seed (role `mc_seed`, not a
@@ -56,7 +56,7 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
 4. **Design choices** (a "hyper-parameter": controller PID or LQR, each at its own best tuning; nested to any depth):
    `signalviewer-cli sweep table.csv --options auto --goal err:min --json` - the tree recognised in the table (a
    column empty exactly where another has certain values belongs under them), the best set within each branch
-   (every scenario still holds), each option's best child and the price of the others. `--options tree.json` gives
+   (in every scenario, as always), each option's best child and the price of the others. `--options tree.json` gives
    the tree: `{"column": "controller", "values": {"PID": {"params": ["kp"]}, "LQR": {"params": ["q"]}}}`.
 5. **Why some runs differ:** `signalviewer-cli why table.csv --result COLUMN [--rule "> 5"] --json` - the columns
    that separate those rows, then the ones that lean, with the odds of chance.
@@ -149,9 +149,10 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
 ```
 
 1. Read `understood` to the user in a line (what is the run's number, the results folder, the inputs) and ask what
-   `unsure` and `ask` say. **Always ask of each input that will vary: is it chosen (`param`), or must the result hold in
-   all its values (`hold`)?** Never decide it yourself. A row read wrong: `--correct 3=fixed`.
-2. Their answers: `study-set STUDY --column azimuth=param:20:5:80 --column wind=hold:0,5,10 --json`.
+   `unsure` and `ask` say. **Always ask of each input that will vary: is it chosen (`param`), must the result hold in
+   all its values (`hold`), or is it assumed (`assume`: they plan by one value and it may turn out otherwise)?** Never decide it yourself. A row read wrong: `--correct 3=fixed`.
+2. Their answers: `study-set STUDY --column azimuth=param:20:5:80 --column wind=hold:0,5,10 --json`. An assumed input: `--column
+   payload=assume:80,100,120 --set assumed.payload=100`. A value they would rather take, for a reason that is not a result: `--set prefer.gain=1`.
 3. `study-preview STUDY --json`: say how many runs that is and show the first command. Ask before running anything.
 4. `study-try STUDY --yes --json`: one run. Offer `outputs_found`; then `--take-outputs miss,time`.
 5. `study-set STUDY --goal miss:min --condition "time <= 25"`, then `study-loop STUDY --yes --max-rounds 1 --json`.
@@ -210,7 +211,7 @@ signalviewer-cli study-help values --study try_study/one_at_a_time.svstudy.json 
 
 ## Tell the user
 
-How many sets hold out of how many, the best (its values and goal) and how it was judged (worst case, mean...),
+How many sets meet the limits out of how many, the best (its values and goal) and how it was judged (worst case, mean...),
 which condition limits the rest, and the command. With design choices: each branch's best and the winner's margin.
-After a loop: the rounds run, why it stopped, the best set. Say plainly when nothing holds and which condition is
+After a loop: the rounds run, why it stopped, the best set. Say plainly when nothing meets the limits and which condition is
 closest.

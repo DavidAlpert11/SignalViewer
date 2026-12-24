@@ -545,7 +545,7 @@ def save_edits(path: str, mine: Dict[str, Any], base: Optional[Dict[str, Any]], 
     """The page's save: its copy `mine`, edited from `base` (the file as the page read it), over the file as it is now.
     The file's rounds stay (only the engine writes rounds) and so does each setting changed outside; changed on both
     sides and no `prefer` ("mine" / "theirs"): nothing is written and `conflicts` names the keys. No base, or no file:
-    written as it is (a new file, or another one the user chose to replace)."""
+    written as it is (a new file, or another one the user chose to replace: one with rounds is kept beside it, `kept`)."""
     target = os.path.abspath(path)
     with study_lock.writing(target):
         mine = portable(mine, target, base)
@@ -561,8 +561,28 @@ def save_edits(path: str, mine: Dict[str, Any], base: Optional[Dict[str, Any]], 
                 return {"path": target, "saved": False, "conflicts": conflicts}
             s = loads(json.dumps(merged), target)
             s.base = now
+        kept = _keep_old(target, s) if base is None else None
         save(s)
-        return {"path": target, "saved": True, "conflicts": [], "study": to_dict(s)}
+        return {"path": target, "saved": True, "conflicts": [], "study": to_dict(s), **({"kept": kept} if kept else {})}
+
+
+def _keep_old(target: str, new: Study) -> Optional[str]:
+    """Another study is about to be written over one that has rounds (a new one saved under its name): the old one is kept
+    beside it - its rounds are days of runs, and nothing else knows them. Its new path, or None: nothing to keep."""
+    try:
+        text = read_text(target)
+        rounds = json.loads(text).get("history") or []
+    except (OSError, ValueError, AttributeError):
+        return None
+    mine = {(r.round, r.date) for r in new.history}
+    if all((r.get("round"), r.get("date") or "") in mine for r in rounds):
+        return None
+    stem = target[: -len(STUDY_SUFFIX)] if target.endswith(STUDY_SUFFIX) else target
+    n = 1
+    while os.path.exists(to := f"{stem} (before{'' if n == 1 else f' {n}'}){STUDY_SUFFIX}"):
+        n += 1
+    atomic_write(to, text, newline="\n")
+    return to
 
 
 def stamp(path: str) -> str:
