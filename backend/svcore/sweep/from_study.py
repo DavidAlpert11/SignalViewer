@@ -144,6 +144,18 @@ def conclusion_of_study(s: Any, ranking: Optional[Dict[str, Any]] = None) -> Dic
         return {**c, "head": of_ranking(s, c, sum(len(t.constraints) for t in s.tables))}
     table, q = question_of_table(s)
     p = prepare(table, q)
-    a = answer(p, q)
-    # each limit with how many break it: one that breaks two is counted at both (only what has every result: the rest is not known)
-    return {**conclusion(p, a, q, s, s.tables[0]), "breaking": {"n": a["counts"]["judged"] - a["counts"]["holding"], "limits": [[c["label"], c["broken"]] for c in a["conditions"] if c["broken"]]}}
+    return conclusion(p, answer(p, q), q, s, s.tables[0])
+
+
+def breaking(s: Any) -> Optional[Dict[str, Any]]:
+    """{n: how many break a limit, limits: [[the limit, how many break it]]} of a study with one table: one that breaks two is counted at
+    both; only what has every result - the rest is not known. None: several tables, or nothing to read."""
+    from svcore.sweep.evaluate import QuestionError, answer, prepare
+    if len(s.tables) != 1:
+        return None
+    try:
+        table, q = question_of_table(s)
+        a = answer(prepare(table, q), q)
+    except (QuestionError, OSError, ValueError, KeyError):
+        return None
+    return {"n": a["counts"]["judged"] - a["counts"]["holding"], "limits": [[c["label"], c["broken"]] for c in a["conditions"] if c["broken"]]}

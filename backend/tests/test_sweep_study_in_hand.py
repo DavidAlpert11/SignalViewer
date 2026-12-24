@@ -14,7 +14,7 @@ from svcore import study as S
 from svcore import typed_left
 from svcore.sweep.analysis import map_for
 from svcore.sweep.evaluate import answer, prepare
-from svcore.sweep.from_study import conclusion_of_study, question_of_table
+from svcore.sweep.from_study import breaking, question_of_table
 from svcore.sweep.transfer import transfer_spec
 
 web = TestClient(app, base_url="http://127.0.0.1:8000")
@@ -86,7 +86,7 @@ def test_what_is_said_is_of_the_study_in_hand(tmp_path, seed):
     # the report: each limit with every combination that breaks it, of those with every run back
     whole = {x: v for x, v in by.items() if None not in v}
     n = sum(any(y >= limit for y in v) for v in whole.values())
-    assert conclusion_of_study(now)["breaking"] == {"n": n, "limits": [[f"miss < {limit}", n]] if n else []}, seed
+    assert breaking(now) == {"n": n, "limits": [[f"miss < {limit}", n]] if n else []}, seed
 
 
 def test_the_report_names_nothing_by_its_code(tmp_path):

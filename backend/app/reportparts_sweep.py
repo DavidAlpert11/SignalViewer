@@ -570,7 +570,7 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
     else:
         from app.reportparts_sweep_lead import lead
         from svcore.sweep.boss_page import my_conclusion
-        from svcore.sweep.from_study import conclusion_of_study
+        from svcore.sweep.from_study import breaking, conclusion_of_study
         c = result["counts"]
         try:
             top_ = conclusion_of_study(s, result)
@@ -612,7 +612,7 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
                 f = tb.get("failed") or {}
                 if tb["status"] == "fail" and f.get("constraint") and not unknown(r, tb):
                     why[str(f["constraint"])] = why.get(str(f["constraint"]), 0) + 1
-        failing = (top_ or {}).get("breaking") or {"n": sum(why.values()), "limits": list(why.items())}      # (one table: every limit it breaks, not the first of them)
+        failing = breaking(s) or {"n": sum(why.values()), "limits": list(why.items())}      # (one table: every limit it breaks, not the first of them)
         if failing["n"] and failing["limits"]:
             p.say(S_["sv_study_fails"].format(n=failing["n"], list=" · ".join("`%s` %d" % (x, k) for x, k in sorted(failing["limits"], key=lambda kv: -kv[1])[:3])))
         if len(result["rows"]) > len(shown):
