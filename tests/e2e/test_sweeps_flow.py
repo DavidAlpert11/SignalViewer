@@ -820,9 +820,9 @@ def test_robust_to_a_parameter_and_next_runs_on_chosen_ones(pg):
     box.click(); box.fill("kp"); box.press("Enter")
     row = sec.locator(".sw-robust-row", has_text="kp_roll")
     assert row.locator("select").first.input_value() == "steps"          # the mode (then the distribution, MF08)
-    pg.wait_for_function("document.querySelector('.sw-optimize-now').innerText.includes('hold robustly')")
+    pg.wait_for_function("document.querySelector('.sw-optimize-now').innerText.includes('meet the limits robustly')")
     _step(pg, "results")
-    pg.wait_for_selector(".sw-sets-table th:has-text('holds robustly')")
+    pg.wait_for_selector(".sw-sets-table th:has-text('robustly in limits')")
     # next runs: only ki_roll moves
     _tab(pg, "next")
     pg.locator(".sw-next-side .sw-colpick-btn").click()

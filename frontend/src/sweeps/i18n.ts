@@ -597,7 +597,7 @@ export const swEn = {
   swHideAxis: "Hide this axis",
   swHideNothing: "Hide what tells nothing",
   swHolds: "meets the limits",
-  swHoldsCol: "in limits",
+  swHoldsCol: "in limit",
   swInAll: "in every combination",
   swIncomplete: "{n} combinations did not run in every scenario: they are not judged.", swIncompleteOne: "1 combination did not run in every scenario: it is not judged.",
   swFailedSets: "{n} combinations have a run that failed: they cannot meet the limits.", swRunAgain: "Run them again", swFailedCombos: "Failed in {n} scenarios: {list}",
@@ -1088,5 +1088,5 @@ export const RECORDING_WORDS = {
   swOptimizeNone: "rcOptimizeNone", swCompareSetsHint: "rcCompareSetsHint",
   swSetsInTable: "rcSetsInTable", swSets: "rcSets", sfLineRun: "rcLineRun", sfPointRun: "rcPointRun", sfShowSets: "rcShowSets", sfNoGoalYet: "rcNoGoal", sfNoneHolds: "rcNoneHolds", sfNoOptimize: "rcNoOptimize", swLimitMetHint: "rcLimitMetHint", swRepHolding: "rcRepHolding",
   swGrpHolds: "rcGrpHolds", swGrpHow2: "rcGrpHow2", swGrpHow3: "rcGrpHow3", swOutputsPerSet: "rcOutputsPerSet", swGoalMore: "rcMoreOptions", swGoalTableHint: "rcLimitIsFilter", swStResults: "rcStResults", swStepColumns: "swStepMeasures",
-  rvAllTried: "rcAllIn", rvTried: "rcSomeIn", rvTriedN: "rcTriedN", rvNone: "rcNoneMeets", rvNone1: "rcNoneMeets1", rvCombos: "rcCount", rvNoGoalHold: "rcSomeMeet", rvEach: "rcEachDot", rvDense: "rcDense", rvAllTitle: "rcAllTitle", rvKeepNone: "rcKeepNone", dvMostAbove: "rcMostAbove", dvMostBelow: "rcMostBelow", dvAllHold: "rcAllMeet", dvNoneHold: "rcNoneMeets", dvNoLimit: "rcNoLimit", bpCaptionPlain: "rcCaption", cc_tried: "rcTriedOf", cc_combinations: "rcTriedAll", swNoSetsShown: "rcNoneShown",
+  rvAllTried: "rcAllIn", rvTried: "rcSomeIn", rvTriedN: "rcTriedN", rvNone: "rcNoneMeets", rvNone1: "rcNoneMeets1", rvCombos: "rcCount", rvNoGoalHold: "rcSomeMeet", rvEach: "rcEachDot", rvDense: "rcDense", rvAllTitle: "rcAllTitle", rvKeepNone: "rcKeepNone", dvMostAbove: "rcMostAbove", dvMostBelow: "rcMostBelow", dvNoneHold: "rcNoneMeets", dvNoLimit: "rcNoLimit", bpCaptionPlain: "rcCaption", cc_tried: "rcTriedOf", cc_combinations: "rcTriedAll", swNoSetsShown: "rcNoneShown",
 } as const;

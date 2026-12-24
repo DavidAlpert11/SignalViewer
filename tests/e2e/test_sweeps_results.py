@@ -123,7 +123,7 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
     page = pg.frame_locator("iframe.tp-boss-frame")
     page.locator("h1:has-text('azimuth 60, gain 2')").wait_for()
-    assert "If payload is 120, ✓ breaks the limits: miss is 34" in "".join(c for c in page.locator(".warn").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    assert "If payload is 120, ✓ breaks the limit: miss is 34" in "".join(c for c in page.locator(".warn").inner_text() if c not in "\u2066\u2067\u2068\u2069")
     pg.locator(".tp-boss-page button[aria-label=Close]").click()
     # 7. show what happens in it: what makes the program record is asked once, then the run is in the list
     pg.locator("[data-act=record]").click()

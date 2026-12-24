@@ -179,14 +179,17 @@ export default function ResultsCenter({ study }: { study: Study }) {
 
 /** Row E of a decision: why, and - when it is another - what ★ is; amber when what came since is better, or it no longer meets them. */
 function Decision({ t, study, c }: { t: TFn; study: Study; c: Conclusion }) {
-  const d = c.chosen!, beaten = d.said && d.said.code !== "chosen_stands", apart = chosenApart(c), best = c.best, place = c.places[0], max = study.question.goal?.direction === "max";
-  const how = place?.stands === "edge" ? t("rhSensitive") : place?.stands === "single" ? t("rhSingle") : "";
+  const d = c.chosen!, beaten = d.said && d.said.code !== "chosen_stands", apart = chosenApart(c), place = c.places[0], max = study.question.goal?.direction === "max";
+  // measured in some scenarios only: compared with the best of the same ones, never with another's
+  const at = d.now?.measured?.at, there = partOf(study)?.each.find((x) => at?.length === 1 && Object.entries(x.at).every(([k, v]) => String(at[0][k]) === String(v)))?.best;
+  const best = there ? { values: there.params as SetValues, goal: there.goal } : c.best, lower = there && there.goal !== null && d.now?.goal !== null && there.goal !== d.now?.goal;
+  const how = there ? "" : place?.stands === "edge" ? t("rhSensitive") : place?.stands === "single" ? t("rhSingle") : "";
   return (
     <span className="rv-chosen" data-testid="sw-chosen"><b>{t("rhWhy")}</b> <span className={d.why ? "rv-why" : "hint"}>{d.why ? `"${d.why}"` : t("rvChosenNoWhy")}</span>{" "}
       <button className="linklike" data-act="edit" onClick={() => setScreen(study.tableId, { choosing: true })}>{t("rvEdit")}</button>{" "}
       <button className="linklike" data-act="unchoose" onClick={() => { void choose(study, null).catch(notifyError); }}>{t("rvTakeBack")}</button>
       {useScreen(study.tableId).choosing && <ChooseOne study={study} c={c} primary={false} bare />}
-      {apart && best && <span className={`rv-other${beaten ? " rv-beaten" : ""}`} data-testid="sw-best-is" role={beaten ? "status" : undefined} title={[setSaid(best.values), said(t, d.why_not?.said), beaten ? said(t, d.said) : ""].filter(Boolean).join("\n")}>
+      {(there ? lower : apart) && best && <span className={`rv-other${beaten ? " rv-beaten" : ""}`} data-testid="sw-best-is" role={beaten ? "status" : undefined} title={[setSaid(best.values), said(t, d.why_not?.said), beaten ? said(t, d.said) : ""].filter(Boolean).join("\n")}>
         {t(max ? "rhStarHigher" : "rhStarLower", { v: `\u2068${val(best.goal)}\u2069` })}{how && `, ${how}`}</span>}
       {beaten && !apart && <span className="rv-beaten" role="status">{said(t, d.said)}</span>}</span>
   );
