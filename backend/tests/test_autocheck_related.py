@@ -25,11 +25,12 @@ def test_unrelated_noise_is_asked_about_never_called_a_loops_error(kind):
     assert wrong <= 3                                            # it was 100 of 100
 
 
-@pytest.mark.parametrize("bad", ["late", "weak", "offset", "noisy", "reversed"])
+@pytest.mark.parametrize("bad", ["late", "weak", "offset", "noisy", "reversed", "swinging"])
 def test_a_loop_that_answers_badly_is_still_a_loop(bad):
     r = np.random.default_rng(5)
     cmd = 10 * np.sin(2 * np.pi * T / 7) + 4 * np.sin(2 * np.pi * T / 2.3)
-    meas = {"late": np.interp(T - 1.2, T, cmd), "weak": 0.3 * cmd, "offset": cmd + 6, "noisy": cmd + r.normal(0, 16, T.size), "reversed": -cmd}[bad]
+    meas = {"late": np.interp(T - 1.2, T, cmd), "weak": 0.3 * cmd, "offset": cmd + 6, "noisy": cmd + r.normal(0, 16, T.size), "reversed": -cmd,
+            "swinging": 0.8 * cmd + 12 * np.sin(2 * np.pi * T * 0.9)}[bad]            # held about its command, swinging hard
     assert _codes(cmd, meas + r.normal(0, 0.05, T.size))["tracking"] == "warning"
 
 

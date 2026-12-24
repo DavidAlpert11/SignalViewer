@@ -105,7 +105,16 @@ def _believed(p: Dict, read: Reader, ids: Sequence[str], track: List[np.ndarray]
     return at if good and 0 <= at < lim and missed["d"] - at > lim else None
 
 
-def answer(p: Dict, read: Reader, ids: Sequence[str], stages: Dict[str, Dict], wp_radius: float = 50.0) -> Dict[str, Any]:
+def switches(modes: Optional[Tuple[np.ndarray, Sequence[str]]], most: int = 200) -> List[Dict[str, Any]]:
+    """When the vehicle changed its mode, and to which (the first is where it began)."""
+    if not modes or not len(modes[0]):
+        return []
+    names = list(modes[1])
+    return [{"t": float(modes[0][i]), "name": str(names[i])} for i in range(len(names)) if i == 0 or names[i] != names[i - 1]][:most]
+
+
+def answer(p: Dict, read: Reader, ids: Sequence[str], stages: Dict[str, Dict], wp_radius: float = 50.0,
+           modes: Optional[Tuple[np.ndarray, Sequence[str]]] = None) -> Dict[str, Any]:
     truth = _track(p.get("truth"), read)
     receivers = [(o, _track(o, read)) for o in p.get("receivers") or []]
     gnss = next(((o, tr) for o, tr in receivers if tr), None)
@@ -113,7 +122,7 @@ def answer(p: Dict, read: Reader, ids: Sequence[str], stages: Dict[str, Dict], w
     ref = truth or (gnss[1] if gnss else None)
     flown = ref or (navs[0][1] if navs else None)
     out: Dict[str, Any] = {"ref": (p["truth"]["name"] if truth else gnss[0]["name"] if gnss else None), "truth": truth is not None,
-                           "end": None, "nav": [], "gnss": None, "waypoint": None}
+                           "end": None, "nav": [], "gnss": None, "waypoint": None, "modes": switches(modes)}
     if flown is None:
         return out
     targets = [tr for tr in (_track(o, read) for o in p.get("targets") or []) if tr]

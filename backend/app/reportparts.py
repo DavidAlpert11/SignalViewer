@@ -644,7 +644,7 @@ def _overview_tables(p: Part, slots: List[Tuple[int, str, List[List[str]], int]]
 # ------------------------------------------------------------------------------------------------ moments
 
 # how much a flag of the recording weighs in What to look at: a signal at its limit or frozen before a gap or a spike
-FLAG_WEIGHT = {"saturated": 3.0, "stuck": 2.5, "gap": 2.0, "spike": 1.5}
+FLAG_WEIGHT = {"dip": 3.5, "saturated": 3.0, "stuck": 2.5, "gap": 2.0, "spike": 1.5}
 
 
 def moments(p: Part, rids: List[str], arg: str, o: Dict):

@@ -147,7 +147,7 @@ export const en = {
   h_oscillationMore_warning_one: "1 more signal oscillates too: {list}",
   h_oscillation_warning: "{sig} oscillates at {hz} Hz – {pp}{u} peak to peak, {pct} % of its movement",
   h_tracking_ok: "{meas} follows {cmd} – RMS error {rms}{u} ({pct} % of its range)",
-  h_noRelation_warning: "{meas} does not answer {cmd} at all, at any delay (correlation {r}). An open loop - or are they not a pair?",
+  h_noRelation_warning: "{meas} does not answer {cmd} at all, at any delay. An open loop - or are they not a pair?",
   h_noCommand_ok: "No command in {modes}: {list} - judged only where there is one",
   h_tracking_warning: "{meas} stays away from {cmd} – RMS error {rms}{u} ({pct} % of its range), worst {max}{u}, lasting offset {bias}{u}",
   h_stepResponse_ok: "{meas}: {n} steps – overshoot up to {os} %, settled within {settle} s of the step (inside ±{band} % of it)",

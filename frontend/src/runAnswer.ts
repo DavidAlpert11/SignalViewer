@@ -24,6 +24,7 @@ export function navFirst(ch: ChainResult): boolean {
 export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], lang: Lang): Answer | null {
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
   const after = (s: CheckStep) => ORDER.slice(ORDER.indexOf(s) + 1).find((x) => have.includes(x)) ?? null;
+  if (step === "look") return null;                      // any recording: the server's own line (RunAnswerBar LookLine)
   if (step === "map") {
     const a = ch.answer;
     if (!a) return null;

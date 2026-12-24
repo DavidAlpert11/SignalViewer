@@ -99,6 +99,9 @@ export interface Plot {
   /** P9: the flight display of the object the camera is on - shown (true) / hidden (false); absent = by the
    *  camera (shown in Chase and Cockpit) */
   display?: boolean;
+  /** WA-7: the track of the map's reference read in space - a curtain from it down to the ground, the vehicle's attitude
+   *  drawn along it, and the names of the modes where they changed (a run's check; absent: not drawn) */
+  relief?: boolean;
   /** P9: the error surface between the pair when they are one vehicle - false hides it; absent = shown */
   errorSurface?: boolean;
 }
@@ -150,7 +153,8 @@ export interface Tab {
   /** WA-6: the step of a run's check this tab shows (found.ts endToEnd): its answer stands over the plots */
   check?: CheckStep;
 }
-export type CheckStep = "map" | "navigation" | "sensors" | "guidance" | "control" | "actuators" | "mixer" | "sixdof";
+/** "look": any recording as it opened - the line over it is what stands out in it (WA-8); the others: a run's check */
+export type CheckStep = "look" | "map" | "navigation" | "sensors" | "guidance" | "control" | "actuators" | "mixer" | "sixdof";
 export interface ReportMeta { title: string; intro: string; summary: string; lang: "en" | "he"; theme: "light" | "dark"; scope: "tab" | "all"; investigation?: boolean;
   /** 26.U4: Compare's verdict (made by "Report…" in Compare) and whether the report includes it (default yes) */
   verdict?: ReportVerdict; includeVerdict?: boolean;

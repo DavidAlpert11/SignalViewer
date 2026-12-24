@@ -31,7 +31,15 @@ Owner, 2026-12-24: "yes. But check the planning again, if there is a better idea
 | WA-4 a report stays about its recordings (`doc.about`) | done, e2e `test_report_about`. Left: a plot in the report still follows the zoom of the data view |
 | WA-5 a file opens drawn; a run on the map, its stages in his order; Settings *When a file opens* | done, e2e `test_open_drawn` |
 | WA-6 the bottom line over the map and each step (`chain_answer.py`, `runAnswer.ts`) | done, tests |
-| next | the map itself (seen aslant, modes and attitude along the track, the largest gap enlarged, fewer names and boxes, no fall track); no 2D map, the report's 3D; Compare against the noise and one "who parted first"; cause and effect; the two reports |
+| WA-7 the map in space (`relief.ts`), modes and attitude along the track, seen from its side; the fall track hidden when a run ends at its target | done, tests |
+| WA-8 the one line over ANY recording (`app/run_line.py`), short drops (`overview.py` dips) | done: 0 false on 300 noise, walk and wave signals, 200 of 200 planted drops; run on ~75 example recordings, none failed |
+| next | **one engine of gaps** (every check's findings on one clock, the relations tested by themselves, a cause never claimed) that feeds the line, *Cause and effect* and the automatic report; the report in 3D; no 2D map; Compare against the noise; fewer controls |
+
+**THE RULE (owner, 2026-12-24): "If it is manual and specific it is not wow. Anyone can analyse one scenario and edit it with an AI. The beauty is the automations, the automatic recognition, the automatic report."** So:
+1. Nothing is written for one recording: every line, plot, gap, test of a cause and report comes from recognition and general rules. The sentences of the sketches are only what the engine must be able to write by itself.
+2. Every new finder is measured before it goes in: false alarms on noise, walks and waves; planted faults of random place and size found; and a run over every example recording, each hit looked at.
+3. Where it does not know, it says what was looked at and what was not.
+4. The user's own words are optional: the report is whole without them.
 
 **What a second look at the plan changed** (a fresh GNC critic; every number run again by the manager):
 - His order of tabs stays. The better idea is taken into cause and effect: **the believed chain** - on one clock, where it was / where it thought it was / where it wanted to go / what it commanded / what moved; reached from any gap, not only at the end; the map stays beside it.
@@ -39,6 +47,8 @@ Owner, 2026-12-24: "yes. But check the planning again, if there is a better idea
 - **A test of a cause must first hold on a quiet stretch of the same recording**, else "not comparable" (`ctrl.q` is not the body rate `6dof.q`). Never say "caused by", "explained", or "not the cause" when only one path was tested.
 - `6dof.alpha` jumps 5 to 24 degrees for 0.6 s while nothing else moves: the truth itself can be wrong. The model's soundness is read last but must be checked, silently, first.
 **Ideas with vision, not promised:** two ghosts on the map (where it was, where guidance thought it was); the recording opens by itself when the run ends, with what changed since the last run; "what was not looked at" (signals no check reads) and "the smallest fault that would have been seen" in this very recording, by planting small faults in a copy of it.
+**Models from Blender? (owner's question, 2026-12-24.)** Checked: the six models of the map are made by `tools/make_models.py`, 60 - 520 triangles, one piece each, nothing moves; `bpy` (Blender as a Python package) can be fetched here, so models can be made by a script, offline, kept small. The manager's opinion, for him to decide: not the toolbar's icons (they are fine as line drawings), but the vehicles on the map, and only with parts that move by themselves from the recording - ailerons, elevator, rudder from the actuators' signals, rotors by the motor outputs - recognised by name as everything else. After the engine of gaps and the report.
+
 **Not known:** same name, other quantity (body rate or angle rate, height above the sea or the ellipsoid, a command before or after its limiter); which version and parameters really flew.
 
 ## His second answer (2026-12-24, translated) and what follows

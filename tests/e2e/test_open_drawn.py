@@ -7,6 +7,7 @@ brings the empty plot back.
 import os
 import re
 
+import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
@@ -49,6 +50,23 @@ def test_a_run_opens_on_the_map_and_its_stages_follow_the_check(drawn, model):
     pg.locator(".ra-next", has_text="navigation").click()
     pg.locator(".run-answer[data-step=navigation]").wait_for()
     assert (by.get(plot.get("primaryObject")), by.get((plot.get("relatedObjects") or [None])[0])) == (model, "ins"), plot
+
+
+def test_any_recording_says_what_stands_out_and_shows_it(drawn):
+    """WA-8: nothing about this file is known to the app - a level lost for a second is found, said and shown."""
+    pg = drawn
+    r = np.random.default_rng(9)
+    t = np.arange(0, 200, 0.05)
+    p = 6 + r.normal(0, 0.02, t.size)
+    p[(t > 130) & (t < 131.5)] -= 2
+    np.savetxt(os.path.join(pg.env["data"], "any_rig.csv"), np.c_[t, r.normal(0, 1, t.size), np.cumsum(r.normal(0, 0.1, t.size)), p], delimiter=",", header="time,q1,q2,line_7", comments="", fmt="%.4f")
+    open_files(pg, "any_rig.csv", clear=False)
+    pg.locator(".run-answer[data-step=look]").wait_for(timeout=30000)
+    said = re.sub("[\u2066-\u2069]", "", pg.locator(".run-answer").inner_text())
+    assert "line_7 went from " in said and "s and came back, at 130" in said and "Looked at 3 of 3 signals" in said, said
+    pg.locator(".ra-next").click()
+    pg.wait_for_function("(() => { const s = window.__sv.state(), c = s.cursor; return c.on && Math.abs(c.t1 - 130) < 0.2; })()")
+    assert S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).plots.some(p => p.signals.some(x => x.sig.endsWith('/line_7')))")
 
 
 def test_another_file_opens_as_a_quick_look_and_settings_bring_the_empty_plot_back(drawn):

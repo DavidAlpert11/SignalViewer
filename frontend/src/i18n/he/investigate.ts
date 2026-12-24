@@ -102,6 +102,7 @@ export const he: typeof en = {
   ovFlag_stuck: "{signal} תקוע על {v} מ-{a} עד {b} ש׳ ({s} ש׳) - חיישן קפוא?",
   ovFlag_saturated: "{signal} שטוח בגבול שלו {v} מ-{a} עד {b} ש׳ ({s} ש׳) - נגמר המרווח?",
   ovFlag_gap: "אין דגימות מ-{a} עד {b} ש׳ ({s} ש׳)",
+  ovFlag_dip: "{signal} עובר ל-{v} מ-{a} עד {b} ש׳ ({s} ש׳) וחוזר",
   ovFlag_spike: "{signal} קופץ ל-{v} ב-{a} ש׳ וחוזר - תקלה רגעית?",
   investigate: "חקירה",
   conditions: "תנאים",

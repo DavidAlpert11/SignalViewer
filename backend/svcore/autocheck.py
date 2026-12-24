@@ -175,23 +175,46 @@ def _wrap(name: str, e: np.ndarray, values: List[np.ndarray]) -> np.ndarray:
 
 
 def related(t: np.ndarray, ref: np.ndarray, y: np.ndarray, blocks: int = 240) -> Optional[float]:
-    """Does y move with ref, now or a while later? The largest correlation of their movements (differences of block
-    means, so that two slow drifts are not "related" by chance) with y up to a tenth of the record behind; None when it
-    cannot be told - too short, or a command that hardly moves (then nothing could answer it)."""
+    """Does y move with ref, now or a while later? How many standard errors their correlation stands from none, y up to a
+    tenth of the record behind: over SURE they are related. Two readings, the stronger counts: of their movements
+    (differences of block means), and of their levels with the error two slow signals have by chance (Bartlett: two drifts
+    look alike although neither knows of the other). None when it cannot be told - too short, or a command that hardly
+    moves (then nothing could answer it)."""
     n = min(blocks, len(t) // 4)
     if n < 40:
         return None
     at = np.linspace(0, len(t), n + 1).astype(int)
-    a, b = (np.diff(np.add.reduceat(v, at[:-1]) / np.diff(at)) for v in (ref, y))
+    la, lb = (np.add.reduceat(v, at[:-1]) / np.diff(at) for v in (ref, y))
+    a, b = np.diff(la), np.diff(lb)
     if np.count_nonzero(np.abs(a) > 1e-6 * (span(ref) or 1.0)) < 12 or not np.std(b) > 0:
         return None
-    best = 0.0
-    for lag in range(0, n // 10 + 1):
-        p, q = a[:len(a) - lag], b[lag:]
-        sp_, sq = float(np.std(p)), float(np.std(q))
-        if sp_ > 0 and sq > 0:
-            best = max(best, abs(float(np.mean((p - p.mean()) * (q - q.mean())))) / (sp_ * sq))
-    return best
+
+    def most(p: np.ndarray, q: np.ndarray) -> float:
+        best = 0.0
+        for lag in range(0, n // 10 + 1):
+            u, v = p[:len(p) - lag], q[lag:]
+            su, sv = float(np.std(u)), float(np.std(v))
+            if su > 0 and sv > 0:
+                best = max(best, abs(float(np.mean((u - u.mean()) * (v - v.mean())))) / (su * sv))
+        return best
+
+    def own(p: np.ndarray) -> np.ndarray:                      # a signal's correlation with itself, by lag
+        z = p - p.mean()
+        f = np.fft.rfft(z, 2 * len(z))
+        c = np.fft.irfft(f * np.conj(f))[:len(z)]
+        return c / c[0]
+    # a command that swings at one rate (a sine, a doublet train): y has that very rate, standing out of its neighbours -
+    # a loop that swings hard at a rate of its own on top still shows the command's
+    A, B = (np.abs(np.fft.rfft((v - v.mean()) * np.hanning(len(v)))) ** 2 for v in (la, lb))
+    k = int(np.argmax(A))
+    near = np.r_[B[max(1, k - 9):max(1, k - 2)], B[k + 3:k + 10]]
+    if k >= 4 and A[k - 1:k + 2].sum() > 0.2 * A[1:].sum() and len(near) >= 7 and B[k] > 14.0 * float(np.median(near)):
+        return SURE + 1.0
+    chance = 1.0 + 2.0 * float(np.sum(own(la)[1:n // 2] * own(lb)[1:n // 2]))
+    return max(most(a, b) * float(np.sqrt(len(a))), most(la, lb) / float(np.sqrt(max(chance, 1.0) / n)))
+
+
+SURE = 4.5              # standard errors: unrelated noise passes it about once in a thousand pairs
 
 
 def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, np.ndarray],
@@ -221,10 +244,9 @@ def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, n
         level = "ok"
     if level == "warning":
         # WA-2: a pair is made of names; before its error is called a loop's, the two must have something in common.
-        # The bound: 4.5 standard errors - unrelated noise passes it about once in a thousand pairs
         rel = related(tm, ref, ym)
-        if rel is not None and rel < 4.5 / np.sqrt(min(240, len(tm) // 4) - 1):
-            return [_result("noRelation", "warning", {"meas": nm, "cmd": nc, "r": _r(rel, 2)}, None, [], [nm, nc])]
+        if rel is not None and rel < SURE:
+            return [_result("noRelation", "warning", {"meas": nm, "cmd": nc}, None, [], [nm, nc])]
     out = [_result("tracking", level, {"meas": nm, "cmd": nc, "rms": _r(rms), "max": _r(abs(e[worst])), "bias": _r(bias),
                                          "pct": round(100 * rms / sp), "u": _unit_words(nm)}, float(tm[worst]), [], [nm, nc])]
     # the first steps: overshoot and settling (5 % of the step) until the next step

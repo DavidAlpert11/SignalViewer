@@ -191,7 +191,7 @@ export interface FrfResult { status: "ok" | "short" | "nooverlap"; f?: number[];
 /** Investigation step 7: a run's phases and automatic flags (svcore/overview.py). */
 export interface RunOverview { phaseSignal: string | null; phases: { a: number; b: number; label: string; v?: number }[];
   rows?: Record<string, { a: number; b: number; label: string; v?: number }[]>;
-  flags: { kind: "stuck" | "saturated" | "gap" | "spike"; signal: string; a: number; b: number; value?: number; edge?: "max" | "min" }[];
+  flags: { kind: "stuck" | "saturated" | "gap" | "spike" | "dip"; signal: string; a: number; b: number; value?: number; edge?: "max" | "min" }[];
   start: number; end: number; scanned: number; partial: boolean }
 export interface TimeAxisInfo {
   canColumn: boolean; canScale: boolean;
@@ -273,6 +273,7 @@ export interface ChainResult {
   site?: { file: string; error: string | null; name: string; places: import("./store/model").Place[] } | null;
   answer?: RunAnswer | null;
 }
+export interface RunLine { head: string; lead: string; n: number; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null }
 /** WA-6: what a run came to (backend/svcore/chain_answer.py) - numbers only, the words are runAnswer.ts's */
 export interface RunAnswer {
   ref: string | null; truth: boolean;
@@ -280,6 +281,8 @@ export interface RunAnswer {
   nav: { name: string; max: number; t: number; usual: number; end: number; seconds: number | null; times: number | null }[];
   gnss: { name: string; m: number; lag: number } | null;
   waypoint: { k: number; d: number; t: number; believed: number | null } | null;
+  /** the mode's changes, the first where it began */
+  modes?: { t: number; name: string }[];
 }
 
 export interface ReportScan {
@@ -830,6 +833,8 @@ export const api = {
     navcheck: { name: string; check: "posvel" | "velimu" | "gyroatt"; unit?: string; spans: { t0: number; t1: number; peak: number }[] }[];
   }>("/api/events/auto", req),
   /** N16: one file's guidance-navigation-control chain, each stage checked (svcore/chain.py); opts: its bounds */
+  /** WA-8: the one line over any recording (backend/app/run_line.py) */
+  runLine: (runId: string, lang: string) => call<RunLine>(`/api/runs/${encodeURIComponent(runId)}/line?lang=${lang}`),
   chain: (runId: string, lang: string, opts?: Record<string, number>, model?: string, profile?: string) =>
     call<ChainResult>("/api/chain", { runId, lang, opts, model, profile }),
   /** N10: how often each position changes (a point aimed at holds between steps) */

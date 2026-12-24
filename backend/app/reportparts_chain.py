@@ -605,7 +605,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     r = ch.check(p, read, store.is_state, modes, lim["values"], model, ids, site, (w["t0"], w["t1"]) if w else None)
     r["window"] = w
     try:                                                 # WA-6: what the run came to, over the map
-        r["answer"] = chain_answer.answer(p, read, ids, r["stages"], float(lim["values"].get("wpRadius") or 50.0))
+        r["answer"] = chain_answer.answer(p, read, ids, r["stages"], float(lim["values"].get("wpRadius") or 50.0), modes)
     except Exception:                                    # the stages stand without it
         log.warning("the run's answer could not be made", exc_info=True)
         r["answer"] = None

@@ -381,6 +381,17 @@ def run_health(run_id: str):
         fail(404, "This file is no longer open.")
 
 
+@router.get("/api/runs/{run_id}/line")
+def run_line(run_id: str, lang: str = "en"):
+    """WA-8: the one line over any recording - what stands out in it most and when, how many other findings, and what was
+    looked at (app/run_line.py)."""
+    from app.run_line import line
+    try:
+        return line(store, run_id, lang)
+    except KeyError:
+        fail(404, "This file is no longer open.")
+
+
 class ThresholdsBody(BaseModel):
     thresholds: dict
     note: str = ""

@@ -84,7 +84,11 @@ export async function offerStart(runId: string, files = 1, auto = false, chain =
   if (!useApp.getState().runs.some((r) => r.id === runId)) return;      // closed meanwhile
   const card: StartCard = { runId, template, health, golden };
   useApp.setState({ startCard: card, findingsOpen: false });
-  if (auto && template && !golden) await openSuggested(card);      // T48: an example opens ready to look at
+  if (auto && template && !golden) {
+    await openSuggested(card);      // T48: an example opens ready to look at
+    // WA-8: what stands out in the recording is said over the view it opened with
+    if (chain) useApp.getState().commit((w) => { const tb = w.tabs.find((x) => x.id === w.activeTab); if (tb && !tb.check) tb.check = "look"; return w; });
+  }
 }
 
 /** Whether openPaths should offer a start: the workspace has nothing plotted yet. */

@@ -4,6 +4,7 @@ worth a look, not faults. Conservative on purpose: a strip full of flags would b
   stuck       a signal that moves elsewhere holds one exact value for a long stretch (a frozen sensor);
   saturated   a signal sits flat at its own maximum or minimum (an actuator at its limit);
   gap         the recording has no samples for much longer than its usual step;
+  dip         the level drops or rises at once, stays there a while and comes back the same way (a pressure lost for a second);
   spike       one or two samples jump far from both neighbours and come back (a glitch).
 """
 import re
@@ -176,7 +177,46 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
             n_flags += 1
             flags.append({"kind": "spike", "signal": name, "a": float(tt[a]), "b": float(tt[b - 1]), "value": float(ys[k]),
                           "score": float(size[k] / noise)})
+        flags += _dips(name, tt, ys, noise, far, widest, dur, inside)
     return flags
+
+
+def _dips(name: str, t: np.ndarray, y: np.ndarray, noise: float, far: float, widest: int, dur: float, inside) -> List[dict]:
+    """WA-8: the level drops (or rises) in one or two samples, stays there longer than a spike, and comes back the same way
+    to where it was - a pressure lost for a second in a quarter of an hour. At most a fiftieth of the recording long, and
+    at most three of them: more is how the signal works (a pulse train), not an event. A manoeuvre takes its time to get
+    there and back, and is none."""
+    two = y[2:] - y[:-2]                                   # over two samples: an edge may catch one sample half way
+    e = np.r_[0.0, two, 0.0]
+    edge = np.flatnonzero(np.abs(e) > 1.3 * far)
+    if not len(edge) or len(edge) > 400:
+        return []
+    most = max(0.02 * dur, 0.0)
+    out: List[dict] = []
+    k = 8                                                  # samples of each side that say its level
+    i = 0
+    while i < len(edge):
+        a = int(edge[i])
+        j = next((q for q in range(i + 1, len(edge)) if edge[q] - a > max(widest, 3)
+                  and np.sign(e[edge[q]]) == -np.sign(e[a]) and t[edge[q]] - t[a] <= most), None)
+        i += 1
+        if j is None:
+            continue
+        b = int(edge[j])
+        before, after, mid = y[max(0, a - k - 1):a - 1], y[b + 2:b + 2 + k], y[a + 2:b - 1]
+        if len(before) < 4 or len(after) < 4 or len(mid) < 2 or not t[b] > t[a]:
+            continue
+        lb, la, lm = float(np.median(before)), float(np.median(after)), float(np.median(mid))
+        depth = abs(lm - lb)
+        # back where it was; away the whole time; each side quiet against the drop (not a stretch of a busy signal)
+        if (abs(la - lb) > max(4 * noise, 0.1 * depth) or depth < 1.3 * far or np.min(np.abs(mid - lb)) < 0.5 * depth
+                or max(np.ptp(before), np.ptp(after)) > 0.35 * depth or not inside(float(t[a]), float(t[b]))):
+            continue
+        w = y[a:b + 1]
+        out.append({"kind": "dip", "signal": name, "a": float(t[a]), "b": float(t[b]), "value": float(w[int(np.argmax(np.abs(w - lb)))]),
+                    "level": lb, "score": float(depth / noise)})
+        i = j + 1
+    return out if len(out) <= 3 else []
 
 
 def gaps(t, name: str = "") -> List[dict]:

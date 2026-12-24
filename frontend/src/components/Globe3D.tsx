@@ -35,6 +35,7 @@ import { markNoPosition } from "../noPosition";
 import FlightDisplay from "./FlightDisplay";
 import MiniMap from "./MiniMap";
 import { errorAlong, errorColor } from "../relation";
+import { reliefLines, sideOf, sideRange } from "../relief";
 import { cesiumLoaded, fitRange, FLY_MS, heightAt, loadCesium, ratesAt, reducedMotion, releaseWidget, SIT_M, softwareWebGL, TERRAIN_SIZE, TRACK_POINTS, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
 
 /* The 3D view: the earth with the app's own terrain (bundled elevation) and map tiles (offline or
@@ -140,10 +141,10 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     events: import("cesium").PointPrimitiveCollection | null; eventLabels: import("cesium").LabelCollection | null;
     measure: import("cesium").PolylineCollection | null; measurePts: import("cesium").PointPrimitiveCollection | null;
     ghosts: import("cesium").PointPrimitiveCollection | null;      // U6: each object at the time under the pointer
-    drops: import("cesium").PolylineCollection | null; discs: import("cesium").PointPrimitiveCollection | null; recent: import("cesium").PolylineCollection | null;   // P9
+    drops: import("cesium").PolylineCollection | null; discs: import("cesium").PointPrimitiveCollection | null; recent: import("cesium").PolylineCollection | null; relief: import("cesium").PolylineCollection | null;   // P9, WA-7
     rings: import("cesium").PointPrimitiveCollection | null;       // N7: the primary and the secondary marked
     drawn: Map<string, Drawn>; fitted: boolean }>({ models: new Map(), lines: null, parts: null, labels: null, links: null, linkLabels: null,
-      events: null, eventLabels: null, measure: null, measurePts: null, ghosts: null, rings: null, drops: null, discs: null, recent: null, drawn: new Map(), fitted: false });
+      events: null, eventLabels: null, measure: null, measurePts: null, ghosts: null, rings: null, drops: null, discs: null, recent: null, relief: null, drawn: new Map(), fitted: false });
   /* the dashed line material of each colour, made once (a new material per frame is costly) */
   const linkMats = useRef(new Map<string, import("cesium").Material>());
   const linkMat = (c: import("cesium").Color) => {
@@ -275,7 +276,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
       const g = window as unknown as { __svGlobe?: { widget: unknown } };
       if (g.__svGlobe?.widget === w) g.__svGlobe = undefined;
       scene3.current = { models: new Map(), lines: null, parts: null, labels: null, links: null, linkLabels: null,
-        events: null, eventLabels: null, measure: null, measurePts: null, ghosts: null, rings: null, drops: null, discs: null, recent: null, drawn: new Map(), fitted: false };
+        events: null, eventLabels: null, measure: null, measurePts: null, ghosts: null, rings: null, drops: null, discs: null, recent: null, relief: null, drawn: new Map(), fitted: false };
       mats.clear();
       const Cz = cesiumLoaded();
       if (w && !w.isDestroyed() && Cz) releaseWidget(Cz, w);
@@ -602,6 +603,28 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, tracks, objKey, objLook, objColors, tw, lightMode]);
 
+  /* WA-7: the reference's track in space (plot.relief): the curtain to the ground, the attitude along it */
+  const refId = pairOf(plot).primary;
+  useEffect(() => {
+    const w = widgetRef.current;
+    const S = scene3.current;
+    if (!cz || !w) return;
+    if (S.relief) w.scene.primitives.remove(S.relief);
+    S.relief = null;
+    const o = plot.relief ? objects.find((x) => x.id === refId) : undefined, tr = o && tracks[o.id];
+    if (!o || !tr || !tr.alt) { w.scene.requestRender(); return; }
+    const lines = S.relief = w.scene.primitives.add(new cz.PolylineCollection()) as import("cesium").PolylineCollection;
+    const col = cz.Color.fromCssColorString(o.color);
+    for (const line of reliefLines(o, tr, angleUnitOf(o, allObjs)))
+      lines.add({ positions: line.points.map((p) => cz.Cartesian3.fromDegrees(p[0], p[1], p[2])), width: line.kind === "craft" ? 2.5 : line.kind === "ground" ? 2 : 1,
+        material: cz.Material.fromType("Color", { color: line.kind === "craft" ? cz.Color.fromCssColorString("#0b1118") : col.withAlpha(line.kind === "ground" ? 0.55 : 0.35) }) });
+    w.scene.requestRender();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cz, tracks, objKey, objLook, plot.relief, refId]);
+  // WA-7: a recording that is no flight log has its modes from the run's check (chain_answer.py `modes`)
+  const refRun = objects.find((x) => x.id === refId)?.lat.split("/")[0] ?? "";
+  const checkModes = useApp((s) => (plot.relief ? s.chainOf[refRun]?.res.answer?.modes : undefined));
+
   /* the log's events on the tracks: a mark where the object was at each event (errors red, warnings
      amber, mode changes blue), with its text */
   useEffect(() => {
@@ -619,11 +642,12 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     for (const o of objects) {
       const tr = tracks[o.id];
       const L = logs[o.lat.slice(0, o.lat.indexOf("/"))];
-      if (!tr || !L) continue;
-      for (const ev of L.events) {
+      const modes = !L && o.id === refId ? checkModes?.map((m) => ({ kind: "mode", level: undefined, t: m.t, text: m.name })) : undefined;
+      if (!tr || (!L && !modes)) continue;
+      for (const ev of modes ?? L.events) {
         const kind = ev.kind === "mode" ? "mode" : ev.level === "error" ? "error" : ev.level === "warning" ? "warning" : null;
         if (!kind) continue;
-        const te = ev.t + (L.timeOffset || 0);
+        const te = ev.t + (L?.timeOffset || 0);
         const p = objectAt(tr, te, angleUnitOf(o, allObjs));
         if (!p) continue;
         let i = 0;
@@ -636,13 +660,13 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
         const lab = labs.add({ position: pos, text: visualOrder(ev.text.length > 40 ? ev.text.slice(0, 39) + "…" : ev.text), font, fillColor: cz.Color.WHITE,
           outlineColor: cz.Color.fromCssColorString("#0b1118"), outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new cz.Cartesian2(8, 10),
           verticalOrigin: cz.VerticalOrigin.CENTER, showBackground: true, backgroundColor: cz.Color.fromCssColorString("#0b1118").withAlpha(0.45),
-          disableDepthTestDistance: Number.POSITIVE_INFINITY, translucencyByDistance: new cz.NearFarScalar(2e3, 1, 6e4, 0) });
+          disableDepthTestDistance: Number.POSITIVE_INFINITY, ...(plot.relief ? {} : { translucencyByDistance: new cz.NearFarScalar(2e3, 1, 6e4, 0) }) });
         (lab as unknown as { svPrio: number }).svPrio = kind === "mode" ? 1 : 2;      // W9: declutter by priority
       }
     }
     w.scene.requestRender();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, tracks, objKey, objLook, logs, plot.showEvents]);
+  }, [cz, tracks, objKey, objLook, logs, plot.showEvents, checkModes, refId]);
   const hasEvents = objects.some((o) => (logs[o.lat.slice(0, o.lat.indexOf("/"))]?.events.length ?? 0) > 0);
 
   /* P7: the places - a point is its icon on a thin pole from the ground, with its name; a line / an area is
@@ -907,8 +931,11 @@ function Globe3DView({ plot, onLoading, emptyText, onFlat, onRenderFailed }: Pro
     // the whole flight framed, from the south - FI 2: at the distance the narrower of the view's two angles needs (a
     // wide, short plot sees 33° up and down: 2.6 radii cut a drive's far end), and no farther than that - a 1.5 km
     // floor left a small flight a speck
+    // WA-7: a run read in space is seen from its side, low - its heights and its curtain show; from the south otherwise
+    const refTrack = plot.relief ? tracks[pairOf(plot).primary ?? ""] : undefined, side = refTrack ? sideOf(refTrack) : null;
     w.camera.flyToBoundingSphere(bs, { duration: fitFlies.current && !reducedMotion() ? 1.2 : 0,
-      offset: new cz.HeadingPitchRange(0, cz.Math.toRadians(-35), fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight)) });
+      offset: new cz.HeadingPitchRange(side ?? 0, cz.Math.toRadians(side === null ? -35 : -24),
+        side === null ? fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight) : sideRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight)) });
     scene3.current.fitted = true;
     fitFlies.current = true;                              // P9: every later Fit flies there
     w.scene.requestRender();

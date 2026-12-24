@@ -101,6 +101,7 @@ export const en = {
   ovFlag_stuck: "{signal} holds {v} from {a} to {b} s ({s} s) - a frozen sensor?",
   ovFlag_saturated: "{signal} flat at its limit {v} from {a} to {b} s ({s} s) - out of headroom?",
   ovFlag_gap: "No samples from {a} to {b} s ({s} s)",
+  ovFlag_dip: "{signal} goes to {v} from {a} to {b} s ({s} s) and comes back",
   ovFlag_spike: "{signal} jumps to {v} at {a} s and back - a glitch?",
   investigate: "Investigate",
   conditions: "Conditions",

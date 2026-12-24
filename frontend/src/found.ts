@@ -200,7 +200,10 @@ async function endToEnd(run: RunInfo) {
     const at = activeTab(useApp.getState().ws).id;
     const { plotId } = await addFoundObjects(objs);
     if (plotId) { mapTab = at; actions.renameTab(at, translate(L, "modeGeo")); pairTruthNav(plotId, cands); }
-    useApp.getState().commit((ws) => { const tb = ws.tabs.find((x) => x.id === mapTab); if (tb) tb.check = "map"; return ws; });
+    useApp.getState().commit((ws) => { const tb = ws.tabs.find((x) => x.id === mapTab); if (tb) tb.check = "map";
+      // WA-7: read in space, and nothing over it but the vehicle and its modes - the boxes are a press away in its bar
+      for (const p of tb?.plots ?? []) if (p.id === plotId) Object.assign(p, { relief: true, relHidden: true, showReadout: false });
+      return ws; });
   }
   if (navInputs(run)) await navigationCheck(run);
   if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res: ch! } } }));
@@ -219,6 +222,11 @@ async function endToEnd(run: RunInfo) {
     if (plot && o) {
       const n = end.numbers as { from?: number; bc?: number } | undefined;
       try { await (await import("./fallToGround")).fallOf(plot.id, o, n?.from ?? null, n?.bc ?? 0); } catch { /* the check says it in the report */ }
+      // WA-7: a run that ends at its target was meant to end there - its fall is on the map, hidden (its eye shows it)
+      if (ch?.answer?.end) useApp.getState().commit((ws) => {
+        for (const p of ws.tabs.flatMap((x) => x.plots)) if (p.id === plot.id) for (const x of p.objects ?? []) if (x.id.startsWith(`${o.id}-fall-`)) x.hidden = true;
+        return ws;
+      });
     }
   }
   // IN6: the mission's coverage and clearance as signals - last, so the maps above stay in the chain's own tabs
