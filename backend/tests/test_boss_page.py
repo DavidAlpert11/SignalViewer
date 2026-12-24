@@ -298,3 +298,9 @@ def test_the_rows_left_out_are_counted_one_way(made):
     _, a, r = _ranked(made, change)
     cuts = [{x["code"]: x["n"] for x in on["computed_on"]["cut"]} for on in (a, r)]
     assert cuts[0] == cuts[1] and len(cuts[0]) == 2, cuts
+
+
+def test_how_it_was_done_tells_an_assumption_from_what_must_hold(made):
+    """The truth signer: "Must hold at every wind, payload" of a payload that is assumed."""
+    text, _, _ = _ranked(made, lambda d: None)
+    assert "Must hold at every wind." in text and "Assumed: payload 100." in text

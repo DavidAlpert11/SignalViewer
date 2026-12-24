@@ -388,8 +388,12 @@ def _how(t: Words, p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, An
         if n != src:
             u = [own(v) for v in sorted({x for x in np.asarray(a["data"][n], dtype=object).tolist() if x is not None and x == x}, key=lambda v: (isinstance(v, str), v))]
             text.append(ltr(f"{n}: " + (f"{u[0]} … {u[-1]} ({len(u)})" if len(u) > 8 else ", ".join(u))))
-    if p.holds and not part:
-        text.append(t("tpBossIn", names=iso(", ".join(p.holds))))
+    assumed = [x for x in (c.get("judged_on") or {}).get("assumed") or [] if x["value"] is not None]
+    every = [h for h in p.holds if h not in {x["column"] for x in assumed}]
+    if every and not part:
+        text.append(t("tpBossIn", names=iso(", ".join(every))))
+    if assumed:
+        text.append(t("tpBossAssumed", list=", ".join(ltr(f"{x['column']} {own(x['value'])}") for x in assumed)))
     if limits:
         text.append(t("tpBossLimits", list=limits))
     first = None

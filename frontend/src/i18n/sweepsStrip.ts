@@ -249,7 +249,7 @@ export const en = {
   tpBossAskBest: "Which {names} are best by {goal}?",
   tpBossAskHold: "Which {names} meet every limit?",
   tpBossLimits: "The limits: {list}.",
-  tpBossIn: "Must hold at every {names}.",
+  tpBossIn: "Must hold at every {names}.", tpBossAssumed: "Assumed: {list}.",
   tpBossAnswer: "The answer",
   tpBossTen: "The first {n}",
   tpBossRan: "Scenarios run",
