@@ -118,6 +118,8 @@ class _Head:
         if x["stands"] not in ("solid", "edge", "single", "unknown") or not b["all"]:
             return None
         if x["stands"] == "unknown":
+            if b.get("blank"):
+                return said("h_unknown_blank", k=b["blank"], all=b["all"], goal=self.goal)
             if b["run"] == 1:
                 return said("h_unknown_yes" if b["hold"] else "h_unknown_no", all=b["all"])
             return said("h_unknown" if b["run"] else "h_unknown0", run=b["run"], all=b["all"], hold=b["hold"])
@@ -175,11 +177,11 @@ class _Head:
     def why(self, lost: int) -> List[Optional[Dict[str, Any]]]:
         """The program's own reason for the runs that failed, and what they have in common."""
         f = self.failed
-        if f is None or not f["reason"]:
+        if f is None or not f["reason"] or f["round"] not in self.warn["runs_missing"]["rounds"]:         # (of a round that is not counted)
             return []
         reason, at = str(f["reason"]).strip().rstrip("."), f["at_values"]
         if at is not None:
-            text = said("h_all_at" if at["n"] == lost else "h_some_at", k=at["n"], column=at["column"], among=at["values"], reason=reason)
+            text = said("h_all_at" if at["n"] == lost else "h_some_at", k=at["n"], column=at["column"], among=at["values"], reason=reason, **({} if at["n"] == lost else {"now": f["round"]}))
         elif len(f["reasons"]) > 1:
             text = said("h_reasons", reason=reason, k=f["reasons"][0]["n"], more=len(f["reasons"]) - 1)
         else:
@@ -310,7 +312,22 @@ class _Head:
             code = "h_lead_free" if lead["cost"] <= 1e-12 else "h_lead_max" if self.max else "h_lead_min"
             return {"title": said(f"{code}_{x['stands']}", goal=self.goal, then=x["goal"], then2=lead["solid"]["goal"]), "mark": "star",
                     "lines": [_line([said("h_set", set=_set(y["values"])), self.beside(y), *self.turns(y)], "star" if y["star"] else y["n"], y["set"]) for y in (x, lead["solid"])]}
-        return {**s, "mark": "star", "lines": [_line([*self.value(x["set"]), free, *self.turns(x)]), _line([x["said"]])]}
+        return {**s, "mark": "star", "lines": [_line([*self.value(x["set"]), self.same(x["set"]), free, *self.turns(x)]), _line([x["said"]])]}
+
+    def same(self, i: int) -> Optional[Dict[str, Any]]:
+        """The others that give the very same: the first of equals is not "the" best."""
+        if not self.lowest:
+            return None
+        near = np.isclose(self.y, self.y[i], rtol=1e-12, atol=0) & self.holds & self.complete
+        near[i] = False
+        at = np.flatnonzero(near)
+        if not len(at):
+            return None
+        if len(at) > 1:
+            return said("h_same_k", k=len(at))
+        d, src = self.a["data"], source_of(self.p.df)
+        differ = {c: _py(d[c][at[0]]) for c in self.p.params if c != src and _py(d[c][at[0]]) != _py(d[c][i])}
+        return said("h_same", set=_set(differ or {str(src): _py(d[src][at[0]])}))
 
     def luck(self) -> Dict[str, Any]:
         s = self.star()
@@ -326,7 +343,7 @@ class _Head:
         x = self.mine()
         assert x is not None
         best = self.c["best"]
-        first = _line([*self.value(x["set"]), said("chosen_fails") if x["holds"] is False else None, x["measured"]["said"], *self.turns(x), self.beside(x)])
+        first = _line([*(self.value(x["set"]) if self.goal else []), said("chosen_fails") if x["holds"] is False else None, x["measured"]["said"], *self.turns(x), self.beside(x)])
         if state not in ("ok", "luck"):
             there = self.there(x) if state == "by_scenario" else None
             second = there or _line([base["title"], *(base["lines"][0]["parts"] if base["lines"] and not base.get("title_set") else [])])
@@ -336,9 +353,25 @@ class _Head:
             first["parts"].insert(1, said("h_is_best"))
             first["parts"] = [y for y in first["parts"] if not y["code"].startswith(("h_beside", "h_unknown"))]
             second = base["lines"][-1]
+        elif not x["measured"]["all"]:                     # (never its one wind against another's worst of three)
+            star = self.c["places"][0]
+            second = self.there(x) or _line([said("h_set", set=_set(best["values"])), *self.value(best["set"])], "luck" if state == "luck" else "star", star["set"])
         else:
             second = self.beaten(x, best, self.c["places"][0], state)
         return {"title": said("h_set", set=_set(x["values"])), "title_set": x["set"], "mark": "chosen", "lines": [y for y in (first, second) if y["parts"]]}
+
+    def gone(self, state: str, base: Dict[str, Any]) -> Dict[str, Any]:
+        """The decision heads by its own values also when it is not among those counted now - never another in its place, with the
+        user's reason beside it (J13)."""
+        d = self.c["chosen"]
+        first = _line([d["said"], said("h_was", goal=self.goal, then=d["goal"]) if self.goal and isinstance(d["goal"], (int, float)) else None])
+        x = self.c["places"][0] if self.c["places"] else None
+        if x is not None and state in ("ok", "luck", *NOT_FINAL):
+            mark = "luck" if state == "luck" else "none" if state in NOT_FINAL else "star"
+            second = _line([said("h_set", set=_set(x["values"])), *self.value(x["set"])], mark, x["set"])
+        else:
+            second = _line([base["title"]])
+        return {"title": said("h_set", set=_set(d["set"])), "title_set": None, "mark": "chosen", "lines": [first, second]}
 
     def beaten(self, x: Dict[str, Any], best: Dict[str, Any], star: Dict[str, Any], state: str) -> Dict[str, Any]:
         a, b = x["goal"], best["goal"]
@@ -373,9 +406,6 @@ class _Head:
         x = w.get("program_changed")
         if x is not None:
             out.append(said("h_program", was=x["was_round"], now=x["round"]) if x["round"] != x["was_round"] else said("h_program_in", now=x["round"]))
-        d = self.c["chosen"]
-        if d and d["now"] is None:
-            out.append(d["said"])
         if state not in ("missing", "unmatched") and "runs_missing" in w:
             m = w["runs_missing"]
             out.append(said("h_missing" if m["sent"] - m["back"] != 1 else "h_missing1", k=m["sent"] - m["back"], of=self.a["computed_on"]["sent"]))
@@ -456,8 +486,9 @@ def first_action(state: str, c: Dict[str, Any], can_run: bool, again: bool, sent
         return "complete" if can_run else "choose" if c["best"] else "scenarios"
     if state == "none_holds":
         return "between" if can_run else "limit"
-    if c["chosen"] and c["chosen"]["now"]:
-        return "record" if can_run else "boss"
+    if c["chosen"]:
+        away = c["chosen"]["state"]
+        return "tick" if away in ("round_off", "table_off") else "choose" if away != "counted" else "record" if can_run else "boss"
     return "again" if state == "luck" and can_run else "choose"
 
 
@@ -469,14 +500,19 @@ def head_of(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any]
     base = getattr(h, {"unmatched": "unmatched_"}.get(state, state))()
     if state == "incomplete" and c["state"] != "missing":
         c["state"] = state
-    made = h.chosen(state, base) if h.mine() and state not in ("no_goal", "nothing") else base
+    made = h.chosen(state, base) if h.mine() else h.gone(state, base) if c["chosen"] else base
     mark = made.get("mark")
     if state in NOT_FINAL:
         _open(c)
+    # why the best is not final is said whoever heads: what the lines have no room for is a note
+    seen = [y["code"] for x in made["lines"] for y in x["parts"]] + [made["title"]["code"]]
+    facts = [base["title"]] if base["title"]["code"] != "h_set" else base["lines"][-1]["parts"]
+    open_ = [x for x in facts if x["code"] not in seen] if state in NOT_FINAL and mark == "chosen" else []
     failed = h.failed if state in ("missing", "incomplete") else None
     main = first_action(state, c, h.can_run, bool(failed and (failed["again"] or failed["twice"])), "runs_missing" in h.warn)
     return finish({"state": state, "mark": mark, "tone": "warn" if state in NOT_FINAL and state != "so_far" else None, "title": made["title"], "title_set": made.get("title_set"),
-                   "lines": made["lines"][:2], "notes": h.notes(state), "main": main, "picture_title": h.titles(state, mark)}, len(h.conds))
+                   "why": c["chosen"]["why"] if mark == "chosen" else "",       # (what a person wrote stands beside what it was written of only)
+                   "lines": made["lines"][:2], "notes": [*open_, *h.notes(state)], "main": main, "picture_title": h.titles(state, mark)}, len(h.conds))
 
 
 def partly(p: Prepared, a: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
@@ -506,8 +542,14 @@ def partly(p: Prepared, a: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
 
 
 def finish(head: Dict[str, Any], limits: int) -> Dict[str, Any]:
-    from svcore.sweep.conclude import with_limits
+    from svcore.sweep.conclude import GOALS, TEXTS, enough, with_limits, worded
     with_limits(head, limits)
+    parts = [head["title"], *(y for x in head["lines"] for y in x["parts"])]
+    parts += [y for x in parts for y in x["args"].get("items", [])]
+    digits = enough([x["args"].get(k) for x in parts for k in GOALS])       # (read together, so told apart together)
+    for x in reversed(parts) if digits > 4 else []:
+        x["args"]["digits"] = digits
+        x["text"] = worded(x["code"], x["args"], TEXTS)
     for x in head["lines"]:
         x["text"] = _joined(x["parts"])
     head["text"] = " / ".join([_plain(head["title"]["text"]), *(x["text"] for x in head["lines"])])

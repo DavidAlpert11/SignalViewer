@@ -171,7 +171,7 @@ def test_the_decision_is_kept_and_what_beats_it_is_said():
     c = conclusion(*(lambda x: (x[0], x[1], {**x[2], "chosen": d}))(ask(df, (("miss", "<=", 12),), **KNOWN)))["chosen"]
     assert c["said"]["code"] == "chosen_fails"
     c = conclusion(*(lambda x: (x[0], x[1], {**x[2], "chosen": d}))(ask(df[df.gain != 1], LIMIT, **KNOWN)))["chosen"]
-    assert c["said"]["code"] == "chosen_gone" and c["now"] is None
+    assert c["said"]["code"] == "gone_table_any" and c["now"] is None
     with pytest.raises(ValueError, match="No combination"):
         decide(p, a, q, {"azimuth": 61, "distance": 1750, "gain": 1})
 

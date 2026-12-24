@@ -86,7 +86,6 @@ TEXTS = {
     "chosen_stands": "Nothing found since is better than the chosen one.",
     "chosen_beaten": "{set} is better now: {goal} is {then}, the chosen one gives {now}.",
     "chosen_fails": "The chosen one does not meet {lim} now.",
-    "chosen_gone": "The chosen one is not among the combinations counted now.",
     "change_beside": "One step from ✓, at {at}, {lim} would be broken.",
     "change_unrun_at": "✓ was not run at {at}.",
     "change_unrun_beside": "{n} of the {all} one step away from ✓ were not run.",
@@ -161,7 +160,7 @@ TEXTS = {
     "h_missing1": "1 of {of} runs did not come back",
     "h_not_back": "Not all the runs came back",
     "h_all_at": "All {k} at {column} {among}: \"{reason}\"",
-    "h_some_at": "{k} of them at {column} {among}: \"{reason}\"",
+    "h_some_at": "the {k} of round {now} at {column} {among}: \"{reason}\"",
     "h_reason": "\"{reason}\"",
     "h_reasons": "\"{reason}\" ({k}), and {more} more",
     "h_again": "run again, they will probably fail the same way",
@@ -282,6 +281,30 @@ TEXTS = {
     "check_empty_1": "1 empty cell",
     "tried_1": "1 of {of} combinations tried.",
     "beside_worst_only": "The only one a step away gives {worst}.",
+    "unknown_blank": "Not known whether it is solid: {k} of the {all} one step away came back without {goal}.",
+    "beside_blank": "{k} of the {all} one step away came back without {goal}.",
+    "change_blank_beside": "{k} of the {all} one step away from ✓ came back without {goal}: not known.",
+    "unknown_blank_1": "Not known whether it is solid: one of the {all} one step away came back without {goal}.",
+    "beside_blank_1": "One of the {all} one step away came back without {goal}.",
+    "change_blank_beside_1": "One of the {all} one step away from ✓ came back without {goal}: not known.",
+    "h_unknown_blank": "not known if solid: {k} of {all} beside it came back without {goal}",
+    "h_unknown_blank_1": "not known if solid: one of {all} beside it came back without {goal}",
+    "h_same": "{set} gives the same",
+    "h_same_k": "{k} others give the same",
+    "h_was": "{goal} was {then} when it was chosen",
+    "gone_round": "Its round, {among}, is not counted.",
+    "gone_rounds": "Its rounds, {among}, are not counted.",
+    "gone_table": "Its table, {list}, is not counted.",
+    "gone_left": "Its runs are left out of the calculation.",
+    "gone_result": "Its runs gave no result.",
+    "gone_part": "It has a result in {k} of {of} scenarios.",
+    "gone_table_any": "It is not in the table any more.",
+    "gone_never": "It was not run.",
+    "gone_inputs": "It was chosen before these inputs were there: {columns}.",
+    "chip_again": "Its {then} at {set} was run again in round {round}: {now} counts.",
+    "chip_out": "Its {then} at {set} is not in the calculation.",
+    "judged_some_1": "{goal} is {then} in the only one of {n} scenarios it ran.",
+    "change_unrun_only": "The only one a step away from ✓ was not run.",
 }
 
 
@@ -295,13 +318,23 @@ class Space:
 
 # the count that has words of its own when it is one: <code>_1
 ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside solid single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "change_unrun_beside prefer_none combinations tried"),
-                            ("k", "few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
+                            ("k", "judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
                                   "h_all_at h_no_result h_meet h_meet_where")) for c in codes.split()}
 INPUT = ("value", "want", "limit", "lo", "hi", "a1", "b1", "a2", "b2")             # arguments that are an input's value: shown whole
 
 
-def show(v: Any) -> str:
-    return f"{v:.4g}" if isinstance(v, (float, np.floating)) else str(v)
+def show(v: Any, digits: int = 4) -> str:
+    return f"{v:.{digits}g}" if isinstance(v, (float, np.floating)) else str(v)
+
+
+GOALS = ("then", "then2", "now", "worst", "limit", "low", "high")
+
+
+def enough(values: Sequence[Any]) -> int:
+    """The digits that tell these values apart: 20.00005 and 20.0001 are not both "20"."""
+    v = sorted(float(x) for x in values if isinstance(x, (int, float, np.number)) and not isinstance(x, bool) and np.isfinite(x))
+    v = [x for i, x in enumerate(v) if not i or x - v[i - 1] > 1e-9 * max(abs(x), abs(v[i - 1]))]
+    return next((d for d in range(4, 10) if len({f"{x:.{d}g}" for x in v}) == len(v)), 10)
 
 
 def exact(v: Any) -> str:
@@ -314,6 +347,9 @@ def said(code: str, **args: Any) -> Dict[str, Any]:
         code += "_1"
     if "{lim}" in TEXTS[code]:
         a.setdefault("lim", "many")
+    d = enough([a.get(k) for k in GOALS])
+    if d > 4:
+        a["digits"] = d
     if "ends" in a:
         a["at"] = ", ".join(f"{e['input']} = {exact(e['value'])}" for e in a["ends"])
     return {"code": code, "args": a, "text": worded(code, a, TEXTS)}
@@ -328,8 +364,8 @@ def _among(v: Sequence[Any], both: str) -> str:
 def worded(code: str, args: Dict[str, Any], texts: Dict[str, str], key: str = "") -> str:
     """The sentence in a language's words (`key`: what their names begin with)."""
     words = {k: texts[key + "score"] if k == "goal" and v == "#score" else texts[key + "judge_" + v] if k == "judge" else texts[key + "how_" + v] if k == "how" else texts[key + "lim_" + v] if k == "lim" else
-             {"*": "★", "open": "○", "chosen": "✓", "it": texts[key + "it"]}[v] if k == "n" and v in ("*", "open", "chosen", "it") else _among(v, texts[key + "and"]) if k == "among" else "; ".join(worded(x["code"], x["args"], texts, key) for x in v) if k == "reasons" else ", ".join(worded(x["code"], x["args"], texts, key) for x in v) if k == "items" else ", ".join(map(str, v)) if isinstance(v, list) else exact(v) if k in INPUT else show(v)
-             for k, v in args.items() if k not in ("counts",)}
+             {"*": "★", "open": "○", "chosen": "✓", "it": texts[key + "it"]}[v] if k == "n" and v in ("*", "open", "chosen", "it") else _among(v, texts[key + "and"]) if k == "among" else "; ".join(worded(x["code"], x["args"], texts, key) for x in v) if k == "reasons" else ", ".join(worded(x["code"], x["args"], texts, key) for x in v) if k == "items" else ", ".join(map(str, v)) if isinstance(v, list) else exact(v) if k in INPUT else show(v, args.get("digits", 4) if k in GOALS else 4)
+             for k, v in args.items() if k not in ("counts", "digits")}
     text = texts[key + code].format(**words)
     return text[:1].upper() + text[1:] if args.get("goal") == "#score" or args.get("n") == "it" else text
 

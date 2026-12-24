@@ -1041,6 +1041,24 @@ def _not_whole(p: Prepared, complete: np.ndarray) -> Dict[str, int]:
     return {"missing": int((lack & (sent < p.n_combos)).sum()), "failed": int((lack & (sent >= p.n_combos)).sum())}
 
 
+def blank_sets(p: Prepared, q: Dict) -> np.ndarray:
+    """The sets of which nothing is known but that a run came back without a value the goal or a limit reads: no finite value
+    of theirs breaks a limit. They do not hold (rule A1); that they fail is not known."""
+    out, broken = np.zeros(p.n_sets, bool), np.zeros(p.n_sets, bool)
+    if (q.get("combine") or "and") == "or" or (p.mc is not None and not p.mc.silent):
+        return out
+    back = p.back if p.back is not None else np.ones(len(p.df), bool)
+    blank = _goal_blank(p, q) & back
+    for c in q.get("conditions") or []:
+        ok = _run_meets(p, c) if (c.get("mode") or "all") in ("all", "only") else None
+        if ok is not None:
+            nan = ~np.isfinite(pd.to_numeric(p.df[c["column"]], errors="coerce").to_numpy(dtype=float))
+            blank |= nan & ~ok & back
+            broken[p.set_id[~ok & ~nan & back]] = True
+    out[p.set_id[blank]] = True
+    return out & ~broken
+
+
 def _judgeable(p: Prepared, q: Dict, any_of: bool) -> np.ndarray:
     """Per set: every run of it gave a result, with a value for the goal, and no input of it is empty."""
     bad = _goal_blank(p, q)
