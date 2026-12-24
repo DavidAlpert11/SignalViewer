@@ -113,6 +113,7 @@ Round 1 takes all the values, *the first*, a *spread*, *a few of each column's v
 |---|---|---|
 | **the next of the values typed** | the sets not run yet, in order or spread | `"strategy": "pool"` |
 | **near the best, in finer steps** | around the best sets, their edges and gaps | `"strategy": "near"` |
+| **around ★, finer steps** | the best with one input moved at a time, half way to what was run beside it; untick an input to leave it (*Results ▸ Look closer around ★* opens it) | `"strategy": "near", "around": {"of": "best", "not": ["gain"]}` |
 | **genetic** | new sets made from the best ones | `"strategy": "genetic"` |
 | **my optimizer** | the sets a program of yours writes | `"strategy": "external"` |
 | **values typed for this round** | ranges typed for one round | `"strategy": "manual"` |
@@ -136,7 +137,7 @@ the study file, so rounds can be compared; *Measure the scales again* does it on
 
 ## Some runs failed, or came back different
 
-- **Runs that failed:** *Run* says it in one line - how many and the program's own reason - and the best has no star yet. *Run the 4 again* sends only them; *Go on without them* takes
+- **Runs that failed:** *Run* says it in one line - how many and the program's own reason - and the best has no star yet. *Run the 4 again* sends only them; *Continue: the best of those that came back* takes
   the round as it is; *Why?* shows each with its number, values and reason. When every run at one value failed and no other did, *Leave azimuth 180 out from now on* takes that value out
   of the columns. *Run until a stop condition* tries them once more by itself and does not wait.
 - **A scenario value added later:** the combinations that ran without it are completed in the next round, the best so far first. The line above the table, *+ 4 runs that complete round 2*, is

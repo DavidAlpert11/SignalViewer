@@ -274,7 +274,8 @@ const IN_FOLD = new Set(["command", "results_folder", "results_pattern"]);
 export function RunHow({ k, children }: { k: number; children: React.ReactNode }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study);
-  const well = useStudyPanel((x) => !!x.loopProgress?.points.length && !x.loopProgress.error && !x.loopProgress.again);
+  // (not known yet, on opening: rounds in the study's file say it - else it opened, closed, and the page jumped)
+  const well = useStudyPanel((x) => !x.loopProgress ? !!x.study?.history?.length : !!x.loopProgress.points.length && !x.loopProgress.error && !x.loopProgress.again);
   const running = useStudyPanel((x) => !!x.loopProgress?.running);
   const wrong = useWrong(k) && !running, usual = wrong || (!well && !running);
   const [mine, setMine] = useState<{ on: boolean; usual: boolean } | null>(null);       // opened or closed by hand - until what is usual changes

@@ -237,7 +237,6 @@ export const en = {
   rcSpaceRuns: "{runs} runs in all", rcSpaceEdit: "Edit in Columns",
   lpState_target: "reached the target", lpState_max_rounds: "stopped: its rounds are done", lpState_max_runs: "stopped: its runs are done", lpState_time: "stopped: its time is up",
   lpState_running: "running",
-  lpState_converged: "converged",
   lpState_exhausted: "nothing left to try",
   lpState_stopped: "waiting - Run the next round or Run until a stop condition",
   cpRoundsDone: "round {k} done",

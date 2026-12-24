@@ -238,7 +238,6 @@ export const he: typeof en = {
   rcSpaceRuns: "{runs} ריצות בסך הכול", rcSpaceEdit: "עריכה בעמודות",
   lpState_target: "הגיעה ליעד", lpState_max_rounds: "נעצרה: הסבבים הסתיימו", lpState_max_runs: "נעצרה: הריצות הסתיימו", lpState_time: "נעצרה: הזמן נגמר",
   lpState_running: "רצה",
-  lpState_converged: "התכנסה",
   lpState_exhausted: "לא נשאר מה לנסות",
   lpState_stopped: "ממתינה – להריץ את הסבב הבא, או להריץ עד תנאי עצירה",
   cpRoundsDone: "סבב {k} הסתיים",

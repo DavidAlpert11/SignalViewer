@@ -89,7 +89,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
     if (!useStudyPanel.getState().error) goFlow("next");
   });
   const pick = (primary: boolean) => <ChooseOne study={study} c={c} primary={primary && black} line={view.k === "prefer" ? view.p.values as SetValues | null : null} />;
-  const closer = runs && c?.next && c.next.runs > 0 && <button className="btn outline" data-act="closer" title={t("rvCloserTip")} onClick={() => runNear(study)}>{t("rvCloserN", { n: fmtInt(c.next.runs, lang) })}</button>;
+  const closer = runs && c?.next && c.next.runs > 0 && <button className="btn outline" data-act="closer" title={t("rvCloserTip")} onClick={() => runNear(study, true)}>{t("rvCloserN", { n: fmtInt(c.next.runs, lang) })}</button>;
   const limit = (on: boolean) => <button className={cls(on)} data-act="limit" onClick={() => goFlow("columns")}>{t("rvChangeLimit")}</button>;
   const state = head.state;
   const acts = <>

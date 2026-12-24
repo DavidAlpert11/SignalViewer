@@ -918,7 +918,7 @@ compared with each other, as one table, or side by side on key columns.
 ### Some runs did not come back
 
 *Run* says so - "3 of 24 runs did not come back" - with the best of those that did, and no star. **Why?** lists each one with its
-number, values and reason. Fix the program and run them again, or press **Go on without them**: the star returns and the count stays
+number, values and reason. Fix the program and run them again, or press **Continue: the best of those that came back**: the star returns and the count stays
 beside it. When the rows that came back do not match the runs that were sent, none is counted and an example is shown; you choose *Count
 by number* or *Leave out*. A failed run never replaces a result of an earlier round.
 
