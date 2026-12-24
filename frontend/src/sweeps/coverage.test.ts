@@ -35,7 +35,7 @@ describe("a ready table where no set ran in every scenario (C4)", () => {
     const s = study({ answer: answer(3, { missed }) as never });
     s.question.conditions = [{ column: "fuel", op: "<=", value: 1, mode: "all" }];
     expect(heldOf(s)).toBe(43);
-    expect(missedText(t as never, s)).toBe("720 of 720 Kp + Ki were not measured at every wind. 43 of 720 hold where they were measured.");
+    expect(missedText(t as never, s)).toBe("720 of 720 Kp + Ki were not measured at every wind. 43 of 720 meet the limits where they were measured.");
   });
   it("a study run from the app stays strict", () => {
     const s = study({ studyTable: "T1", answer: answer(3, { missed }) as never });

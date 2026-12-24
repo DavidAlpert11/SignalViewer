@@ -1,7 +1,7 @@
 /* The strip's *Details* (L5, M5, O): a row per round or table with its tick (Shift+click: a range; the head: all), when,
    how it was chosen, what came back, its best, what changed; a round's *Merge now* / *Re-run failed* / log; the best
    against the runs; how ready tables go together, the double rows and the join on key columns. */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { canTick, changeTable, count, countThese, isLast, type Asked } from "../../sweeps/strip";
@@ -21,7 +21,7 @@ import { saveStudyDialog } from "./StudyPanel";
 import MergeBox from "./MergeBox";
 import TableParts from "./TableParts";
 
-export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswer; study: Study; place: "data" | "results"; onAsk: (a: Asked) => void }) {
+export default function StripDetails({ s, study, place, onAsk, top }: { s: StripAnswer; study: Study; place: "data" | "results"; onAsk: (a: Asked) => void; /** what it is computed on, and all that is not as it should be */ top?: ReactNode }) {
   const t = useT();
   const lang = useApp((x) => x.lang);
   const [find, setFind] = useState("");
@@ -62,6 +62,7 @@ export default function StripDetails({ s, study, place, onAsk }: { s: StripAnswe
     c.changed?.goal && t("tpDtGoal", { was: iso(c.changed.goal.was), now: iso(c.changed.goal.now) })].filter(Boolean).join("; ");
   return (
     <div className="tp-panel tp-details" data-place={place}>
+      {top}
       {!!s.checked?.said.length && <p className="hint tp-checked">{t("rvCheckedRows", { list: s.checked.said.map((x) => said(t, x)).join(", ") })}</p>}
       {all.length > 6 && s.kind === "tables" && <input className="tp-search" type="search" value={find} placeholder={t("tpSearch")} aria-label={t("tpSearch")} onChange={(e) => setFind(e.target.value)} />}
       {all.length > 0 && !rows.length && <span className="hint">{t("tpNoSuch")}</span>}

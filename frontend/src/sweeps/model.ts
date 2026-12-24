@@ -472,6 +472,7 @@ export interface Conclusion {
   judged_on: { judge: string; combos: number; scenarios: { column: string; n: number; values: (string | number)[] | null }[]; assumed: { column: string; value: string | number | null; values: (string | number)[] }[] };
   best: { set: number; values: Values; goal: number | null; goals: Record<string, number | null>; judged: Concluded } | null;
   lead?: Lead | null; places: ConclusionPlace[]; assumptions: ConclusionAssumption[]; preferred: ConclusionPreferred[]; tried: { n: number; of: number | null; more: number };
+  /** where the best of a joined or compared table is among these places */ other_tables?: { table: string; name: string; same_as: string | number | null; said: Concluded | null }[];
   table: ConclusionTable | null; /** ... of every assumption */ tables?: ConclusionTable[]; by_table: ByTable | null;
   picture: { kind: "one" | "two" | "many"; goals: string[]; input: string | null; lines: Record<string, { n: number; points: LinePoint[] }[]>; title: Concluded[];
     /** the chosen one's own line along every input, the input along which it is narrowest, what is said of it */

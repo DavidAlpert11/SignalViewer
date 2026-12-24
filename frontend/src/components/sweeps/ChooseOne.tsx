@@ -2,13 +2,14 @@
    The field starts empty: the app never writes the reason. Kept with the study; one Undo. */
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
-import { choose, said, setSaid, standsSaid, val, type Conclusion, type ConclusionPlace, type SetValues } from "../../sweeps/conclusion";
+import { choose, said, setSaid, val, type Conclusion, type ConclusionPlace, type SetValues } from "../../sweeps/conclusion";
 import { partOf } from "../../sweeps/coverage";
 import { setsExact } from "../../sweeps/exactSets";
 import { notifyError } from "../../sweeps/notify";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { useEscape } from "../Overlays";
+import { assumeWords, besideWords } from "./resultsHead";
 
 /** The inputs, without which of several tables it is from - that is said by the table's own name. */
 const sourceOf = (s: Study): string => s.columns.find((c) => c.why?.code === "source")?.name ?? "";
@@ -25,12 +26,12 @@ export default function ChooseOne({ study, c, line, primary, bare }: { study: St
   return (
     <span className="cho">
       {!bare && <button className={`btn ${primary ? "primary sw-main-act" : "outline"} cho-btn`} data-act="choose" aria-haspopup="dialog" aria-expanded={open} onClick={() => set(!open)}>{t("rvChoose")}</button>}
-      {open && <Box study={study} c={c} line={line} close={() => set(false)} />}
+      {open && <Box study={study} c={c} line={line} edit={bare} close={() => set(false)} />}
     </span>
   );
 }
 
-function Box({ study, c, line, close }: { study: Study; c: Conclusion | null; line?: SetValues | null; close: () => void }) {
+function Box({ study, c, line, edit, close }: { study: Study; c: Conclusion | null; line?: SetValues | null; /** the choice is edited: it is the one that is taken */ edit?: boolean; close: () => void }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null), first = useRef<HTMLInputElement>(null);
   const pinned = study.view.pinned, ticks = study.view.rerun, want = useScreen(study.tableId).want ?? null;
@@ -60,17 +61,21 @@ function Box({ study, c, line, close }: { study: Study; c: Conclusion | null; li
     // eslint-disable-next-line react-hooks/exhaustive-deps -- by their numbers in this answer
   }, [ticks, study.answer?.sets]);
   const by = partOf(study), goal = study.question.goal?.column ?? "";
-  const placeSaid = (p: ConclusionPlace) => [p.goal !== null ? `${goal === "#score" ? t("cc_score") : goal} ${val(p.goal)}` : "", p.stands ? standsSaid(t, p) : "", said(t, p.measured?.said)].filter(Boolean).join(" · ");
+  // every limit with its value, how it stands, and what an assumption does to it: each piece in its own direction
+  const iso = (v: string) => `\u2068${v}\u2069`, name = goal === "#score" ? t("cc_score") : goal;
+  const placeSaid = (p: ConclusionPlace) => [p.goal !== null ? `${name} ${val(p.goal)}` : "", ...(p.limits ?? []).filter((x) => x.column !== goal && x.value !== null).map((x) => `${x.column} ${val(x.value)}`),
+    ...assumeWords(t, study, p), besideWords(t, study, p) || said(t, p.measured?.said)].filter(Boolean).map(iso).join(" · ");
   // what was asked for by its own button, ticked, open or shown by the open line comes first: it is what one looks at
   const all: Way[] = [
     ...(want ? [{ key: "want", mark: "", values: want, mine: true }] : []),
+    ...(edit && c?.chosen ? [{ key: "chosen", mark: "✓", values: c.chosen.set as SetValues, note: c.chosen.now ? placeSaid(c.chosen.now as unknown as ConclusionPlace) : "", mine: true }] : []),
     ...ticked.map((values, i) => ({ key: `t${i}`, mark: "", values, note: t("rvChooseTicked"), mine: true })),
     ...(row ? [{ key: "row", mark: "", values: row, note: t("rvChooseOpen"), mine: true }] : []),
     ...(line ? [{ key: "line", mark: "", values: line, note: t("rvChooseLine"), mine: true }] : []),
     ...(c?.places ?? []).map((p) => ({ key: `p${p.n}`, mark: p.n === 1 ? "★" : String(p.n), values: p.values as SetValues, note: placeSaid(p) })),
     // (each value that is preferred for other reasons: the answer the page shows for it, by its name)
     ...(c?.preferred ?? []).filter((p) => p.values && p.goal !== null).map((p) => ({ key: `f:${p.column}`, mark: "", values: p.values as SetValues, note: p.place ? placeSaid(p.place) : `${goal} ${val(p.goal)}` })),
-    ...(by ? by.each.flatMap((x, i) => (x.best ? [{ key: `s${i}`, mark: "★", values: x.best.params as SetValues, note: [x.best.goal !== null ? `${goal} ${val(x.best.goal)}` : "", Object.entries(x.at).map(([k, v]) => `${k} ${v}`).join(", ")].filter(Boolean).join(" · ") }] : [])) : []),
+    ...(by ? by.each.flatMap((x, i) => (x.best ? [{ key: `s${i}`, mark: "★", values: x.best.params as SetValues, note: [x.best.goal !== null ? `${goal} ${val(x.best.goal)}` : "", Object.entries(x.at).map(([k, v]) => `${k} ${v}`).join(", ")].filter(Boolean).map(iso).join(" · ") }] : [])) : []),
   ];
   // each once, with the mark it has among the good places
   const id = (v: SetValues) => JSON.stringify(Object.entries(v).sort()), marks = new Map((c?.places ?? []).map((p) => [id(p.values as SetValues), p.n === 1 ? "★" : String(p.n)]));
@@ -86,7 +91,7 @@ function Box({ study, c, line, close }: { study: Study; c: Conclusion | null; li
   };
   return (
     <div className="popover cho-box" role="dialog" aria-label={t("rvChoose")} ref={box}>
-      {ways.map((w) => <label key={w.key} className="cho-way"><input type="radio" name="cho" checked={at === w} onChange={() => setKey(w.key)} /> <span>{w.mark && <b className={w.mark === "★" ? "fr-star ok" : ""}>{w.mark}</b>}<bdi>{setSaid(inputsOf(study, w.values))}</bdi>{fromOf(study, w.values)}{w.note && <span className="hint"> {w.note}</span>}</span></label>)}
+      {ways.map((w) => <label key={w.key} className="cho-way"><input type="radio" name="cho" checked={at === w} onChange={() => setKey(w.key)} /> <span>{w.mark && <b className={w.mark === "★" ? "fr-star ok" : ""}>{w.mark}</b>}<bdi>{setSaid(inputsOf(study, w.values))}</bdi>{fromOf(study, w.values)}{w.note && <span className="hint cho-note">{w.note}</span>}</span></label>)}
       <label className="cho-why"><span>{t("rvChooseWhy")}</span>
         <input ref={first} className="input" value={why} onChange={(e) => setWhy(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void ok(); }} /></label>
       <button className="btn primary cho-ok" disabled={busy || waits || !at} onClick={() => { void ok(); }}>{t("rvChooseThis")}</button>

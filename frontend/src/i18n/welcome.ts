@@ -179,7 +179,7 @@ export const en = {
   demoAssume1: "The tuning is chosen for a planned mission (2 kg, 6 m/s, 20 °C), but none of the three is certain: 27 cases, the most likely first. No setting holds in all of them - the page gives the recommendation with its risk, a compromise and three ways out. Next: see the combinations.",
   demoAssume1Line: "A mission with three uncertain assumptions: 27 cases. Next: see the combinations.",
   demoAssume1Act: "Show them in Data",
-  demoAssume2: "24 combinations, a line each in Data - none is green: none holds every limit in all 27 cases. Next: the decision page into the report, for the people who decide.",
+  demoAssume2: "24 combinations, a line each in Data - none is green: none meets every limit in all 27 cases. Next: the decision page into the report, for the people who decide.",
   demoAssume2Line: "24 combinations, none holds in every case. Next: the decision page into the report.",
   demoAssumeDone: "The decision in the report: its headings and notes are words to edit, each part stays live from the table open in Sweeps. Export it as HTML, PDF or Word.",
   demoAssumeDoneLine: "The decision in the report, live from the table. Export it.",
@@ -211,8 +211,8 @@ export const en = {
   demoSmart3: "Found within a fraction of a percent of the full grid's optimum, with about 64 times fewer runs. The same three drones, their grids already run, are the next study: one set of gains for all three.",
   demoSmart3Line: "The optimum found with about 64 times fewer runs. Next: three drones, one set of gains.",
   demoSmart3Act: "Open the three drones' study",
-  demoSmartDone: "14 of 150 gain values hold for every drone; the table says which. Put it in the report: File ▾ ▸ Report…",
-  demoSmartDoneLine: "14 of 150 gain values hold for every drone; File ▾ ▸ Report… puts it in a report.",
+  demoSmartDone: "14 of 150 gain values meet the limits for every drone; the table says which. Put it in the report: File ▾ ▸ Report…",
+  demoSmartDoneLine: "14 of 150 gain values meet the limits for every drone; File ▾ ▸ Report… puts it in a report.",
   // CC16: the simulation examples, and Help -> Examples by task
   // RT1: the report templates' examples - what is on screen, then keeping the template
   // W1: the pictures' alternative text (what the picture shows)

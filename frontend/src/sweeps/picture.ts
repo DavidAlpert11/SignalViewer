@@ -160,10 +160,12 @@ function drawXY(p: PictureXY, d: Draw): string {
     text(s.x(q.x) + 12 * k, y, l.label, { ink: l.star && !l.plain ? "ok" : "ink-strong", bold: true, halo: true, big: true });
   }
   const taken: { x: number; y: number }[] = [];
+  // two combinations at one point: their marks side by side, and the value once
+  const same = (a: Mark, b: Mark) => Math.abs(s.x(a.x) - s.x(b.x)) < 4 * k && Math.abs(s.y(a.y) - s.y(b.y)) < 4 * k;
   for (const m of [...p.marks].reverse()) {           // the star last: on top
-    const x = s.x(m.x), y = s.y(m.y);
-    mark(x, y, m);
-    if (!m.text) continue;
+    const x = s.x(m.x), y = s.y(m.y), before = p.marks.slice(0, p.marks.indexOf(m)).filter((q) => same(q, m)).length;
+    mark(x + before * 22 * k * (x > s.right - 60 * k ? -1 : 1), y, m);
+    if (!m.text || before) continue;
     // two close together: the upper one's value above it, the lower one's under it
     const other = p.marks.find((q) => q !== m && q.text && Math.abs(s.x(q.x) - x) < 34 * k && Math.abs(s.y(q.y) - y) < 44 * k);
     let ty = other && s.y(other.y) > y ? y - 15 * k : y + 29 * k;

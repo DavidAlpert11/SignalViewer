@@ -3,11 +3,12 @@
    sentence, every cut of the calculation in it (with a x where it can be taken back), what is not as it should be, and
    *Details*. Looking at what is not counted is the plot's (PlotShow.tsx). The server says it all (/api/sweep/strip). */
 import { setSaid } from "../../sweeps/conclusion";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { said as saidBy } from "../../sweeps/conclusion";
 import { fmtInt, useT } from "../../i18n";
-import { pickPaths, useApp } from "../../store";
+import { pickPaths, useApp, type MenuItem } from "../../store";
 import { Icon } from "../../icons";
-import { askAgain, canTick, changeTable, count, fromRecordings, isLast, type Asked, type useStrip } from "../../sweeps/strip";
+import { askAgain, canTick, changeTable, count, cutsOf, fromRecordings, isLast, type Asked, type useStrip } from "../../sweeps/strip";
 import { addReady, joinAll, takeOut, togetherOf } from "../../sweeps/readyTables";
 import { assumptionsOf, useSweeps, type Study } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
@@ -29,7 +30,7 @@ const menuAt = (e: React.MouseEvent, items: Parameters<typeof openMenu>[1]) => {
   openMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault() {}, stopPropagation() {} } as React.MouseEvent, items);
 };
 
-export default function Strip({ study, place, got }: { study: Study; place: "data" | "results"; got: ReturnType<typeof useStrip> }) {
+export default function Strip({ study, place, got, lacking }: { study: Study; place: "data" | "results"; got: ReturnType<typeof useStrip>; /** combinations that did not run in every scenario, with the way to complete them */ lacking?: ReactNode }) {
   const t = useT();
   const { s, busy, error } = got;
   const open = useStripDetails((x) => x.open), setOpen = (v: boolean) => useStripDetails.setState({ open: v });
@@ -42,32 +43,49 @@ export default function Strip({ study, place, got }: { study: Study; place: "dat
   // many: the rounds in one field, the tables beside it; more than six tables: the list with a search (Details)
   const manyTables = s.many && !field;
   const chips = field ? s.chips.filter((c) => c.table !== undefined) : manyTables ? [] : s.chips;
+  const inPlace = place === "results" ? { ...s, warnings: s.warnings.filter((w) => w.code !== "runs_missing") } : s;
+  const cuts = <Cuts s={s} study={study} />, more = (n: number) => <button className="linklike tp-more" onClick={() => setOpen(true)}>{t("rhMoreIn", { n })} ▾</button>;
   return (
     <section className="tp-strip" data-place={place} data-busy={busy ? "1" : "0"} data-kind={s.kind} aria-label={t("tpLabel")}>
+      {/* one line, never two: the pills, the worst of what is not as it should be, the rest in Details */}
       <div className="tp-chips">
         {field && <StripField s={s} rounds={rounds} study={study} onDetails={() => setOpen(true)} />}
         {manyTables && <button className="btn outline sm tp-many" onClick={() => setOpen(true)}>{t("tpManyTables", { n: s.chips.filter((c) => c.counted).length, of: s.chips.length })}</button>}
-        {chips.map((c) => <StripChip key={chipKey(c)} s={s} c={c} study={study} onAsk={(a) => setAsked([a])} />)}
+        {chips.map((c) => <StripChip key={chipKey(c)} s={s} c={c} study={study} lean={chips.length > 4} onAsk={(a) => setAsked([a])} />)}
         {!field && !s.all_counted && canTick(study, s) && <button className="btn outline sm tp-all" onClick={() => { void count(s, "all").catch(notifyError); }}>{t("tpAll")}</button>}
         {/* one of several tables is worked on by itself: the way back to all of them */}
         {s.kind === "tables" && !togetherOf(study) && study.tables.filter((x) => !x.merged).length > 1 && <button className="btn outline sm tp-all" onClick={() => { void joinAll().catch(notifyError); }}>{t("tpAll")}</button>}
         <AddTable study={study} rounds={s.kind === "study"} onAsk={setAsked} />
-      </div>
-      <div className="tp-said">
-        <Sentence s={s} study={study} many={field || s.many} onWhy={setWhy} />
         <button className="btn outline sm tp-details-btn" aria-expanded={open} onClick={() => setOpen(!open)}>{t("tpDetails")} {open ? "▴" : "▾"}</button>
+        {!open && <StripWarnings s={inPlace} study={study} onWhy={setWhy} cuts={cuts} lacking={lacking} first={more} />}
       </div>
-      <StripWarnings s={place === "results" ? { ...s, warnings: s.warnings.filter((w) => w.code !== "runs_missing") } : s} study={study} onWhy={setWhy} />
-      {s.chips.concat(s.one ?? []).filter((c) => c.as === "compare" && c.why === "compare").map((c) => <Beside key={chipKey(c)} c={c} />)}
       {why && <WhyRuns rounds={why} onClose={() => setWhy(null)} />}
       {asked.length > 0 && <StripTable key={asked[0].file + (asked[0].id ?? "")} asked={asked[0]} more={asked.length - 1} study={study} onDone={() => setAsked(asked.slice(1))} />}
-      {open && <StripDetails s={s} study={study} place={place} onAsk={(a) => setAsked([a])} />}
+      {open && <StripDetails s={s} study={study} place={place} onAsk={(a) => setAsked([a])} top={<>
+        <Sentence s={s} study={study} many={field || s.many} onWhy={setWhy} />
+        <StripWarnings s={inPlace} study={study} onWhy={setWhy} lacking={lacking} />
+        {s.chips.concat(s.one ?? []).filter((c) => c.as === "compare" && c.why === "compare").map((c) => <Beside key={chipKey(c)} c={c} />)}
+        {s.chips.filter((c) => c.reservations?.length).map((c) => <p key={chipKey(c)} className="tp-reserved"><b><bdi>{chipName(t, c)}</bdi></b>: {c.reservations!.map((x) => saidBy(t, x)).join(" ")}</p>)}</>} />}
     </section>
   );
 }
 
+/** What was left out by hand, in the one line: the first of it with its × (all of them: the sentence, in Details). */
+function Cuts({ s, study }: { s: StripAnswer; study: Study }) {
+  const t = useT(), cut = cutsOf(s, study), undo = undoCuts(study);
+  const c = cut[0];
+  if (!c) return <span className="tp-cut" data-cut="fixed">{t("tpFixed", { n: s.computed_on.fixed ?? 0 })}
+    <button className="iconbtn sm tp-x" aria-label={t("tpUndoFixed")} title={t("tpUndoFixed")} onClick={() => useSweeps.getState().editTable({ cells: undefined })}>×</button></span>;
+  return <span className="tp-cut" data-cut={c.code}>{cutText(t, c)}{undo[c.code] && <button className="iconbtn sm tp-x" aria-label={t("tpUndoCut")} title={t("tpUndoCut")} onClick={() => undo[c.code]!(c)}>×</button>}</span>;
+}
+const undoCuts = (study: Study): Partial<Record<Cut["code"], (c: Cut) => void>> => {
+  const st = useSweeps.getState();
+  return { excluded: () => st.setQuestion({ exclude: [] }), where: () => st.editTable({ rowFilter: undefined }),
+    values: (c) => { st.setQuestion({ holdValues: { ...study.question.holdValues, ...Object.fromEntries(Object.keys(c.columns ?? {}).map((k) => [k, []])) } }); st.refreshSummary(); } };
+};
+
 /** One round or ready table: the whole of it is one tick. */
-function StripChip({ s, c, study, onAsk }: { s: StripAnswer; c: Chip; study: Study; onAsk: (a: Asked) => void }) {
+function StripChip({ s, c, study, lean, onAsk }: { s: StripAnswer; c: Chip; study: Study; /** many of them: how many runs is in the tip */ lean?: boolean; onAsk: (a: Asked) => void }) {
   const t = useT();
   const lang = useApp((x) => x.lang);
   const name = chipName(t, c), state = chipState(t, c), last = isLast(s, c), can = canTick(study, s);
@@ -75,8 +93,9 @@ function StripChip({ s, c, study, onAsk }: { s: StripAnswer; c: Chip; study: Stu
   // C4: no set ran in every scenario - how many hold where they ran is the answer's own count per table
   const part = partOf(study)?.by_table?.find((x) => x.table === c.table);
   const holding = part?.holding ?? c.holding, limits = study.question.conditions.length > 0;
-  const said = [c.round !== undefined ? t("tpRuns", { n: fmtInt(c.runs, lang) }) : limits && c.as === undefined && (part || !c.part) ? t("tpHold", { n: fmtInt(holding, lang) }) : t("tpRows", { n: fmtInt(c.runs, lang) }),
-    c.star && c.best && !noStar(study) ? `★ ${bestNumber(c.best)}` : c.best && !c.part && bestOfNew(t, c) ? `${bestOfNew(t, c)} ${bestNumber(c.best)}` : c.best && !c.part ? t("tpBest", { v: bestNumber(c.best) }) : ""].filter(Boolean);
+  const size = c.round !== undefined ? t("tpRuns", { n: fmtInt(c.runs, lang) }) : limits && c.as === undefined && (part || !c.part) ? t("tpHold", { n: fmtInt(holding, lang) }) : t("tpRows", { n: fmtInt(c.runs, lang) });
+  const said = [lean ? "" : size, c.star && c.best && !noStar(study) ? `★ ${bestNumber(c.best)}` : c.best && !c.part && bestOfNew(t, c) ? `${bestOfNew(t, c)} ${bestNumber(c.best)}` : c.best && !c.part ? t("tpBest", { v: bestNumber(c.best) }) : ""].filter(Boolean);
+  const alone = tick && s.chips.filter((x) => x.can_count).length > 1 && !(last && c.counted);
   const click = () => {
     if (c.why === "match_columns") { askAgain(c, onAsk); return; }
     if (tick && !last) void count(s, c.counted ? "off" : "on", c).catch(notifyError);
@@ -84,28 +103,27 @@ function StripChip({ s, c, study, onAsk }: { s: StripAnswer; c: Chip; study: Stu
   return (
     <span className={`tp-chip${c.counted ? " on" : ""}${c.as === "compare" ? " beside" : ""}`} data-chip={chipKey(c)} data-counted={c.counted ? "1" : "0"} data-star={c.star ? "1" : undefined}>
       <button role={tick ? "checkbox" : undefined} aria-checked={tick ? c.counted : undefined} aria-disabled={(tick && last) || (!tick && c.why !== "match_columns") || undefined} className="tp-tick" onClick={click}
-        title={tick && last ? t("tpLast") : tick ? t("tpTick", { name: iso(name), state: state || t("tpCounted") }) : c.missing?.length ? c.missing.join(", ") : undefined}>
+        title={tick && last ? t("tpLast") : tick ? `${t("tpTick", { name: iso(name), state: state || t("tpCounted") })}${lean ? `\n${size}` : ""}${(c.reservations ?? []).map((x) => `\n${saidBy(t, x)}`).join("")}` : c.missing?.length ? c.missing.join(", ") : undefined}>
         {c.as !== "compare" && <span className="tp-box" aria-hidden="true">{c.counted ? "☑" : "☐"}</span>}
         <span><bdi>{name}</bdi>{[state, ...said].filter(Boolean).map((x) => <span key={x}> · {x}</span>)}</span>
       </button>
-      {tick && s.chips.filter((x) => x.can_count).length > 1 && !(last && c.counted) && (
-        <button className="linklike tp-only" title={t("tpOnlyTip", { name: iso(name) })} onClick={() => { void count(s, "only", c).catch(notifyError); }}>{t("tpOnly")}</button>)}
-      {c.table !== undefined && can && <button className="iconbtn sm tp-menu" aria-label={t("tpMenu", { name: iso(name) })} title={t("tpMenu", { name: iso(name) })} onClick={(e) => tableMenu(e, t, s, c, study, onAsk)}>⋯</button>}
+      {(alone || (c.table !== undefined && can)) && <button className="iconbtn sm tp-menu" aria-label={t("tpMenu", { name: iso(name) })} title={t("tpMenu", { name: iso(name) })} onClick={(e) => menuAt(e, [
+        ...(alone ? [{ label: t("tpOnly"), title: t("tpOnlyTip", { name: iso(name) }), cmd: "tp-only", run: () => { void count(s, "only", c).catch(notifyError); } }] : []),
+        ...(c.table !== undefined && can ? tableMenu(t, s, c, onAsk) : [])])}>⋯</button>}
     </span>
   );
 }
 
 /** N4: a table's menu - joined, only compared, taken out; the files never change. */
-function tableMenu(e: React.MouseEvent, t: ReturnType<typeof useT>, s: StripAnswer, c: Chip, study: Study, onAsk: (a: Asked) => void): void {
+function tableMenu(t: ReturnType<typeof useT>, s: StripAnswer, c: Chip, onAsk: (a: Asked) => void): MenuItem[] {
   const run = (f: () => Promise<void>) => () => { void f().catch(notifyError); };
-  if (s.kind === "tables") { menuAt(e, [{ label: t("tpTakeOut"), run: run(() => takeOut(c.table!)) }]); return; }
-  void study;
-  menuAt(e, [
+  if (s.kind === "tables") return [{ label: t("tpTakeOut"), run: run(() => takeOut(c.table!)) }];
+  return [
     { label: t("tpJoin"), checked: c.as === "join", run: run(() => changeTable(c, { as_: "join" }, onAsk)) },
     { label: t("tpCompare"), checked: c.as === "compare", run: run(() => changeTable(c, { as_: "compare" }, onAsk)) },
     { label: "", sep: true, run: () => {} },
     { label: t("tpTakeOut"), run: run(() => changeTable(c, { remove: true }, onAsk)) },
-  ]);
+  ];
 }
 
 /** *+ Table*: a file (several at once), or from the open recordings. Ready tables join at once; a study with rounds asks (N). */
@@ -143,10 +161,7 @@ function Sentence({ s, study, many, onWhy }: { s: StripAnswer; study: Study; man
   const lost = lostText(t, on);
   const whyOf = (rounds: number[]) => (useStudyPanel.getState().path ? <button className="linklike tp-why" onClick={() => onWhy(rounds)}>{t("tpWhyBtn")}</button> : null);
   const off = on.tables_not_counted ?? [], assumed = new Set(assumptionsOf(study));
-  const undo: Partial<Record<Cut["code"], (c: Cut) => void>> = {
-    excluded: () => st.setQuestion({ exclude: [] }), where: () => st.editTable({ rowFilter: undefined }),
-    values: (c) => { st.setQuestion({ holdValues: { ...study.question.holdValues, ...Object.fromEntries(Object.keys(c.columns ?? {}).map((k) => [k, []])) } }); st.refreshSummary(); },
-  };
+  const undo = undoCuts(study);
   return (
     <p className="tp-sentence" data-runs={on.runs}>
       <span>{t("tpOn", { what: onWhat(t, on, many) })}</span>{" "}

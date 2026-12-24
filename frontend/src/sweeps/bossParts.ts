@@ -14,6 +14,7 @@ import { recordingsOf } from "./record";
 import { wireQuestion, type Study } from "./state";
 import { stripApi, type BestTable, type StripAnswer } from "./stripApi";
 import { sentenceText, stem, valueText } from "./stripText";
+import { useStudyPanel } from "./studyStore";
 import type { Study as StudyFile } from "./studyTypes";
 import { activeColumns, activeParams, setColumns } from "./view";
 
@@ -37,6 +38,8 @@ export interface BossParts {
   each: Grid | null;
   /** who gives what at each value of what is assumed, or each table at each scenario (W: the table people looked for) */
   small: Small | null;
+  /** "over the limit", for a page with no colours */
+  over: string;
   /** only when it was asked for */
   how: { text: string[]; first: (Grid & { title: string }) | null } | null;
 }
@@ -101,12 +104,12 @@ export function bossParts(t: TFn, lang: "en" | "he", study: Study, c: Conclusion
       { title: t("bpChange"), warn: breaks, text: change.length ? change : c?.assumptions.length ? [t("bpNothingChanges")] : [] },
       { title: t("bpNext"), text: next },
     ].filter((x) => x.text.length > 0),
-    small: c ? (part ? tablesTable(t, c) : whoTable(t, c, label)) : null,
+    small: c ? (part ? tablesTable(t, c) : whoTable(t, c, label, undefined, true)) : null, over: t(a.conditions.length === 1 ? "rhWordOver1" : "rhWordOver"),
     svg: p ? (s) => drawPicture(p.picture, { ...s, ink: (x) => INK[x] ?? x, words: { limit: t("rvLimitLine"), lost: t("rvLost") } }) : null,
     caption: p?.picture.kind === "xy" ? (input && study.question.objectives.length < 2 ? t("bpCaption", { c: input }) : t(a.conditions.length ? "bpCaptionPlain" : "rvEach")) : "",
     each: part ? { head: [part.holds.join(" + "), ...(limits ? [t("tpDtHold")] : []), ...(part.goal ? [part.goal, ""] : [])], rows: part.each.map((x) => [scenarioText(x.at), ...(limits ? [`${x.holding} / ${x.sets}`] : []), ...(part.goal ? [x.best ? `★ ${valueText(x.best.goal)}` : "–", x.best ? withTable(x.best.params, study) : ""] : [])]) } : null,
     how: !o.how ? null : {
-      text: [sentenceText(t, on, f.strip.many), ...values, ...(hold.length ? [t("tpBossIn", { names: `\u2068${hold.join(", ")}\u2069` })] : []), ...(limits ? [t("tpBossLimits", { list: limits })] : []), ...(cmd >= 0 && f.best?.rows[0]?.[cmd] ? [`\u2066${f.best.rows[0][cmd]}\u2069`] : [])],
+      text: [sentenceText(t, on, f.strip.many), ...values, ...(hold.length && !part ? [t("tpBossIn", { names: `\u2068${hold.join(", ")}\u2069` })] : []), ...(limits ? [t("tpBossLimits", { list: limits })] : []), ...(cmd >= 0 && f.best?.rows[0]?.[cmd] ? [`\u2066${f.best.rows[0][cmd]}\u2069`] : [])],
       first: f.best?.rows.length ? { title: t("tpBossTen", { n: f.best.rows.length }), head: shown.map((x) => (x.group === "input" || x.group === "output" ? x.name : own[x.name] ?? x.name)),
         rows: f.best.rows.map((r) => shown.map((x) => { const v = r[x.i]; return typeof v === "number" ? valueText(v) : x.name === "scenarios" ? String(v ?? "").replace(" of ", " / ") : x.group === "source" ? stem(String(v ?? "")) : String(v ?? ""); })) } : null,
     },
@@ -147,10 +150,10 @@ const cell = (v: string): string => v.replace(/\|/g, "\\|").replace(/\n/g, " ");
 const mdGrid = (g: Grid): string => [g.head, g.head.map(() => "---"), ...g.rows].map((r) => `| ${r.map(cell).join(" | ")} |`).join("\n");
 /** The same as the report's text, for PDF and Word; `png`: the picture. */
 export function bossMarkdown(p: BossParts, png: string, how: string): string {
-  return [`# ${p.title}`, p.by, p.lead, p.mine, p.number ? `**${p.number.text}** ${p.number.what}${p.number.allowed ? ` ${p.number.allowed}` : ""}` : "", p.limits.map((x) => (x.near ? `**${x.text}**` : x.text)).join(" "), p.each ? mdGrid(p.each) : "",
-    // the sections side by side, as on the page: one table of one row, so that it stays one page
-    p.sections.length ? mdGrid({ head: p.sections.map((s) => s.title), rows: [p.sections.map((s) => s.text.join(" "))] }) : "",
-    p.small ? `**${p.small.title}**` : "", p.small ? mdGrid({ head: [p.small.corner, ...p.small.head.map((h) => [h.text, h.note && `(${h.note})`].filter(Boolean).join(" "))], rows: p.small.rows.map((r) => [[r.mark, r.name].filter(Boolean).join(" "), ...r.cells.map((q) => [q.ok === false ? `**${q.text}**` : q.text, q.note].filter(Boolean).join(" · "))]) }) : "", png ? `![${p.caption}](${png})` : "", png ? p.caption : "", ...(p.how ? [`## ${how}`, p.question, ...p.how.text, p.how.first ? `### ${p.how.first.title}` : "", p.how.first ? mdGrid(p.how.first) : ""] : [])].filter(Boolean).join("\n\n");
+  return [`# ${p.title}`, /[\u0590-\u05ff]/.test(p.title) ? p.by.replaceAll(" · ", "\u200f · \u200f") : p.by, p.lead, p.mine, p.number ? `**${p.number.text}** ${p.number.what}${p.number.allowed ? ` ${p.number.allowed}` : ""}` : "", p.limits.map((x) => (x.near ? `**${x.text}**` : x.text)).join(" "), p.each ? mdGrid(p.each) : "",
+    // (a paragraph each, its name in bold: side by side in a table they came out tiny)
+    ...p.sections.map((s) => `**${s.title}.** ${s.text.join(" ")}`),
+    p.small ? `**${p.small.title}**` : "", p.small ? mdGrid({ head: [p.small.corner, ...p.small.head.map((h) => [h.text, h.note && `(${h.note})`].filter(Boolean).join(" "))], rows: p.small.rows.map((r) => [[r.mark, r.name].filter(Boolean).join(" "), ...r.cells.map((q) => [q.ok === false ? `**${q.text} (${p.over})**` : q.text, q.note].filter(Boolean).join(" · "))]) }) : "", png ? `![${p.caption}](${png})` : "", png ? p.caption : "", ...(p.how ? [`## ${how}`, p.question, ...p.how.text, p.how.first ? `### ${p.how.first.title}` : "", p.how.first ? mdGrid(p.how.first) : ""] : [])].filter(Boolean).join("\n\n");
 }
 
 /** The picture alone, for the report. */
@@ -172,3 +175,7 @@ export async function pngOf(svg: string, w: number, h: number): Promise<string> 
   g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL("image/png");
 }
+
+/** What the page told, to know that a saved one is from before: the choice and its reason, the answer, the recordings. */
+export const pageKey = (s: Study, c: Conclusion | null): { key: string; recorded: number } => ({ key: JSON.stringify([c?.chosen?.set, c?.chosen?.why, s.answer?.counts.rows, s.answer?.counts.holding, c?.best?.values, wireQuestion(s).goal, wireQuestion(s).conditions]),
+  recorded: s.studyTable ? recordingsOf(useStudyPanel.getState().study).filter((x) => x.files?.length).length : 0 });

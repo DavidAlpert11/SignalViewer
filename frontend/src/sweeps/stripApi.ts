@@ -11,6 +11,8 @@ type Values = Record<string, string | number | null>;
 /** the best of one chip by itself, by what is asked now */
 export interface ChipBest { values: Values; goal: number | null; score?: number | null }
 export interface Chip {
+  /** a joined table: what is not certain about it, for as long as it is in the study */
+  reservations?: Concluded[];
   round?: number; table?: string; name?: string; as?: "join" | "compare";
   runs: number; sets: number; holding: number; best: ChipBest | null; star: boolean; counted: boolean; can_count: boolean;
   /** its best by itself, when another round's newer result of the same combination counts instead */

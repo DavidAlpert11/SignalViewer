@@ -1,0 +1,180 @@
+"""The top of Results and Data (docs/dev/reviews/sf/top_of_results.md): by its state, in English and Hebrew at 1440 x 900 - five rows at
+most above the picture, none of them wraps or is cut, the picture is whole, and what is wrong is in sight."""
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+from columns_ui import limit  # noqa: E402
+from test_features import env, goto_folder, pg  # noqa: E402,F401
+from test_sweeps_flow import _bar_menu, _close_studies, _idle, _open_table, _step, _to_sweeps  # noqa: E402
+
+ROWS = """() => {
+  const seen = (e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height > 0;
+  const rows = [...document.querySelectorAll('.fr-top, .tp-chips, .fr-answer, .fr-lead, .fr-note')].filter(seen);
+  // the lines of text in a row, by where its pieces are: a row that wraps has two
+  const lines = (e) => { const r = document.createRange(); r.selectNodeContents(e); const y = [...r.getClientRects()].filter((b) => b.width > 0 && b.height > 0).map((b) => (b.top + b.bottom) / 2).sort((a, b) => a - b);
+    return y.reduce((k, v, i) => k + (i && v - y[i - 1] > 11 ? 1 : 0), y.length ? 1 : 0); };
+  const op = document.querySelector('.fr-fig .op, .rv-body .op')?.getBoundingClientRect(), fr = document.querySelector('.fr').getBoundingClientRect();
+  return { rows: rows.map((e) => ({ of: e.className, lines: lines(e), cut: [...e.querySelectorAll('*'), e].some((x) => seen(x) && x.scrollWidth > x.clientWidth + 1 && x.clientWidth > 0 && getComputedStyle(x).display !== 'inline'),
+             out: e.getBoundingClientRect().left < fr.left - 1 || e.getBoundingClientRect().right > fr.right + 1, text: e.innerText })),
+    head: document.querySelector('.fr-head').getBoundingClientRect().height, picture: op && [op.height, op.bottom <= innerHeight], amber: document.querySelectorAll('.tp-chips .tp-warn').length, more: document.querySelectorAll('.tp-more').length };
+}"""
+
+
+def _see(pg, state=None, picture=True):
+    """Both languages, one after another; the texts of the English rows."""
+    said = ""
+    for lang in ("he", "en"):
+        pg.evaluate("(lang) => window.__sv.setState({ lang })", lang)
+        pg.wait_for_function("(d) => document.documentElement.dir === d", arg="rtl" if lang == "he" else "ltr")
+        _idle(pg)
+        pg.wait_for_timeout(300)
+        if state:
+            pg.wait_for_selector(f".rv-body[data-state={state}][data-busy='0']")
+        got = pg.evaluate(ROWS)
+        rows = got["rows"]
+        assert 2 <= len(rows) <= 5, (lang, rows)
+        assert all(r["lines"] == 1 and not r["cut"] and not r["out"] for r in rows), (lang, rows)
+        assert got["head"] <= 175, (lang, got)
+        if picture:
+            assert got["picture"] and got["picture"][0] >= 380 and got["picture"][1], (lang, got)
+        if lang == "he":                                                        # (the owner's words)
+            assert "עומד" not in " ".join(r["text"] for r in rows), rows
+        said = "\n".join(r["text"] for r in rows)
+    return "".join(c for c in said if c not in "\u2066\u2067\u2068\u2069")
+
+
+@pytest.fixture()
+def wide(pg):
+    pg.set_viewport_size({"width": 1440, "height": 900})
+    yield pg
+    pg.evaluate("window.__sv.setState({ lang: 'en' })")
+
+
+def _table(pg, folder, name, text, roles, ask):
+    (folder / name).write_text(text)
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _open_table(pg, folder, name)
+    _step(pg, "roles")
+    for c, r in roles.items():
+        if pg.locator(f"select[aria-label='Role of {c}']").get_attribute("data-role") != r:
+            pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
+    pg.evaluate("(q) => window.__svSweeps.ask(q)", ask)
+
+
+def _results(pg):
+    pg.locator(".sw-step-btn[data-flow=results]").click()
+    pg.wait_for_selector(".rv-body, .sw-open-whole")
+    if pg.locator(".sw-open-whole").count():
+        pg.locator(".sw-open-whole").click()
+    pg.wait_for_selector(".rv-body[data-busy='0']")
+    _idle(pg)
+
+
+def test_solid_sensitive_chosen_and_none(wide, tmp_path):
+    pg, rows = wide, []
+    for a in range(20, 141, 20):
+        for d in range(1000, 2251, 250):
+            for g in (1, 1.4, 1.8):
+                for load in (80, 100, 120):
+                    broad = 8 + abs(a - 65) * .28 + abs(d - 1800) / 70 + 9 * abs(g - 1.4) + (1.15 * (load - 100) if load > 100 else 0)
+                    lone = 9 + .6 * abs(a - 120) + abs(d - 1250) / 12 + 45 * abs(g - 1.8) + .1 * abs(load - 100)
+                    rows.append(f"{a},{d},{g},{load},{min(broad, lone):.3f}\n")
+    _table(pg, tmp_path, "two.csv", "azimuth,distance,gain,payload,miss\n" + "".join(rows), {"azimuth": "param", "distance": "param", "gain": "param", "payload": "assume", "miss": "output"},
+           {"goal": {"column": "miss", "direction": "min"}, "assumed": {"payload": 100}})
+    _results(pg)
+    assert "no limit is set" in _see(pg)                                        # never "solid" with nothing to be solid by
+    assert pg.locator(".tp-strip").count() == 0                                  # one table, nothing wrong: no second row
+    _step(pg, "roles")
+    limit(pg, "miss", "<=", 26)
+    _results(pg)
+    lead = _see(pg, "ok")
+    assert "Lowest miss: 9, but sensitive. Solid: " in lead and "beside it meet the limit" in lead and "if payload is 120: " in lead, lead
+    circled = pg.locator(".rv-both .fr-num").inner_text()
+    assert pg.locator(".op text", has_text=circled).count() >= 1                 # the second row's number is a mark in the picture
+    pg.locator("[data-act=choose]").click()
+    pg.locator(".cho-way").nth(1).click()
+    pg.fill(".cho-why input", "it stays good")
+    pg.locator(".cho-ok").click()
+    pg.wait_for_selector("[data-testid=sw-chosen]")
+    chosen = _see(pg)
+    assert 'Why: "it stays good"' in chosen and "★ is lower: 9" in chosen and "if payload is 120" in chosen, chosen
+    # a row ticked moves nothing above it (V5)
+    pg.locator("[data-act=all]").first.click()
+    top = "() => [...document.querySelectorAll('.fr-list .sw-every, .fr-list thead, .fr-list tbody tr')].slice(0, 5).map((e) => Math.round(e.getBoundingClientRect().top))"
+    was = pg.evaluate(top)
+    pg.locator(".sw-sets-table tbody input").nth(1).check()
+    pg.wait_for_selector(".sw-ticked-foot")
+    assert pg.evaluate(top) == was and "choose" in pg.locator(".sw-sets-table tbody input").nth(1).get_attribute("title")
+    pg.locator(".sw-step-btn[data-flow=data]").click()
+    assert "combinations meet the limit" in _see(pg, picture=False)
+    # setting a limit moves nothing on Columns
+    _step(pg, "roles")
+    col = "() => [...document.querySelectorAll('.sw-goal-table tr[data-col]')].map((e) => Math.round(e.getBoundingClientRect().top))"
+    was = pg.evaluate(col)
+    limit(pg, "miss", "<=", 5)
+    _idle(pg)
+    pg.wait_for_timeout(500)
+    assert pg.evaluate(col) == was
+    pg.evaluate("window.__svSweeps.ask({ goal: { column: 'miss', direction: 'min' }, assumed: { payload: 100 } })")
+    _results(pg)
+    pg.locator("[data-act=unchoose]").click()
+    if pg.locator(".fr-back").count():
+        pg.locator(".fr-back").first.click()
+    none = _see(pg, "none_holds")
+    assert "No combination meets the limit" in none and "The closest is " in none, none
+
+
+def test_may_be_luck(wide, tmp_path):
+    pg = wide
+    rows = [f"{a},{b},{10 + (a * 7919 + b * 104729 + 31 * a * b) % 97 / 5}\n" for a in range(1, 8) for b in range(1, 8)]
+    _table(pg, tmp_path, "noise.csv", "p,q,miss\n" + "".join(rows), {"p": "param", "q": "param", "miss": "output"}, {"goal": {"column": "miss", "direction": "min"}})
+    _results(pg)
+    said = _see(pg, "luck")
+    assert "luck" in said and "olid" not in said, said
+
+
+def test_runs_that_did_not_come_back(wide, tmp_path):
+    from test_sweeps_strip import _study
+    pg, folder = wide, tmp_path / "three"
+    folder.mkdir()
+    _study(folder, 3, [2])
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _bar_menu(pg, "Open", "Open a saved study")
+    goto_folder(pg, str(folder))
+    pg.locator(".dialog .fs-row", has_text="strip.svstudy.json").click()
+    pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_selector(".sw-steps")
+    _results(pg)
+    said = _see(pg, "missing")
+    assert "1 of 6 runs did not come back" in said and "○" in said and "★" not in said, said
+    assert pg.locator(".op [data-mark=star]").count() == 0
+
+
+def test_tables_of_one_scenario_each(wide, tmp_path):
+    pg = wide
+    for n, k in (("A", 30), ("B", 12)):
+        (tmp_path / f"design_{n}.csv").write_text("Kp,wind,over,fuel\n" + "".join(f"{1 + i / 10 + ord(n) / 1000:.3f},{i % 2 * 5},{i},{20 - i / 3 + (n == 'B')}\n" for i in range(k)))
+    _to_sweeps(pg)
+    _close_studies(pg)
+    pg.locator(".sw-welcome .sw-open-any").click()
+    goto_folder(pg, str(tmp_path))
+    for i, n in enumerate("AB"):
+        pg.locator(".dialog .fs-row", has_text=f"design_{n}.csv").click(modifiers=["Control"] if i else [])
+    pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_selector(".tp-chip >> nth=1")
+    pg.wait_for_function("window.__svSweeps.idle()")
+    _step(pg, "roles")
+    for c, r in (("Kp", "param"), ("wind", "hold"), ("over", "output"), ("fuel", "output")):
+        if pg.locator(f"select[aria-label='Role of {c}']").get_attribute("data-role") != r:
+            pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
+        pg.wait_for_function("window.__svSweeps.idle()")
+    pg.evaluate("window.__svSweeps.ask({ goal: { column: 'fuel', direction: 'min' } })")
+    limit(pg, "over", "<=", 9)
+    _results(pg)
+    said = _see(pg, "by_scenario", picture=False)
+    assert "Lowest fuel that meets the limits: " in said and " at wind 0, " in said and "where they were measured" in said and "design_A 30, design_B 12" in said, said
+    small = pg.locator("[data-testid=sw-small]")
+    assert small.locator(".fr-star").count() == 2                                # the best of each wind, in its own cell
+    assert pg.locator(".fr-fig .op").evaluate("e => e.getBoundingClientRect().bottom <= innerHeight")

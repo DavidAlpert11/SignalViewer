@@ -245,7 +245,7 @@ export const swEn = {
   swPerSetHint: "A line per combination: one choice of the parameters, all its scenarios together - each output as its mean (or as chosen above the combinations' table), the goal as Judge each combination by says, the conditions as their worst case.",
   swPerRunHint: "A line per run: one combination in one scenario - one row of the table, its values as they came.",
   swStepResults: "Results",
-  swStRawOf: "{k} of {rows} runs · {cols} columns",
+  swStRawOf: "{k} of {rows} runs in the answer · {cols} columns",
   swStRaw: "{rows} runs · {cols} columns",
   swStRawRec: "{rows} recordings · {cols} columns",
   swStRoles: "{h} scenarios · {p} parameters · {o} outputs",

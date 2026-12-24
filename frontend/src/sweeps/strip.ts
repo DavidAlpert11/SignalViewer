@@ -1,8 +1,8 @@
 /* Rule L: what the strip knows (the server's answer, asked again with every change of the question or of the counted) and
    what its presses do - each one Undo. The study's choices are the study's (studyStore.ts); ready tables' are the question's. */
 import { useEffect, useRef, useState } from "react";
-import { stripApi, type Answers, type Chip, type StripAnswer } from "./stripApi";
-import { useSweeps, wireQuestion, type Study } from "./state";
+import { stripApi, type Answers, type Chip, type Cut, type StripAnswer } from "./stripApi";
+import { assumptionsOf, useSweeps, wireQuestion, type Study } from "./state";
 import { useApp } from "../store";
 import { editStudy, roundChoice, useStudyPanel } from "./studyStore";
 import type { Study as StudyFile } from "./studyTypes";
@@ -85,3 +85,9 @@ export async function changeTable(c: Chip, what: { as_?: "join" | "compare"; rem
 
 /** M1: a table from the open recordings - defined in the Runs matrix (measures, parameters from the file names). */
 export const fromRecordings = (): void => useApp.setState({ area: "recordings", matrixOpen: true, panel: "investigate", matrixFolder: null });
+
+/** What is left out of the calculation by somebody's hand (an assumption's other values are out by what it is). */
+export const cutsOf = (s: StripAnswer, study: Study): Cut[] => {
+  const assumed = new Set(assumptionsOf(study));
+  return s.computed_on.cut.filter((x) => !(x.code === "values" && Object.keys(x.columns ?? {}).every((k) => assumed.has(k))) && !["older", "double", "again", "only", "other"].includes(x.code));
+};

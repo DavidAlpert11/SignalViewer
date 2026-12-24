@@ -44,14 +44,26 @@ def _open(pg, folder):
     pg.locator(".sw-step-btn[data-flow=results]").click()
     pg.locator(".sw-open-whole").click()
     _checked(pg)                                                                 # T2.7: a closed line while all is counted and back
-    pg.wait_for_selector(".tp-strip[data-kind=study] .tp-sentence")
+    pg.wait_for_selector(".tp-strip[data-kind=study]")
     _said(pg)
 
 
 def _said(pg):
     pg.wait_for_function("document.querySelector('.tp-strip')?.dataset.busy === '0'", timeout=20000)
     _idle(pg)
-    return "".join(c for c in pg.locator(".tp-sentence").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    shut = pg.locator(".tp-sentence").count() == 0                              # the whole sentence is in Details
+    if shut:
+        pg.locator(".tp-details-btn").click()
+    said = "".join(c for c in pg.locator(".tp-sentence").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    if shut:
+        pg.locator(".tp-details-btn").click()
+    return said
+
+
+def _only(pg, chip):
+    """*Only this*, in the pill's own menu."""
+    pg.locator(f".tp-chip[data-chip='{chip}'] .tp-menu").click()
+    pg.locator(".menu.ctx [data-cmd=tp-only]").click()
 
 
 def test_a_round_is_ticked_and_the_sentence_follows(pg, tmp_path):
@@ -63,7 +75,7 @@ def test_a_round_is_ticked_and_the_sentence_follows(pg, tmp_path):
     # C1: amber and no star until the user goes on without the run that failed; why is one click
     pg.wait_for_selector(".rv-body[data-state=missing]")                          # Results' own answer (T2.5), its two ways beside it
     assert pg.locator(".tp-chips").inner_text().count("★") == 0
-    pg.locator(".fr-note .tp-why").click()
+    pg.locator(".fr-say .tp-why").click()
     pg.wait_for_selector(".tp-why-runs tbody tr:has-text('azimuth = 43')")
     assert pg.locator(".tp-why-runs tbody tr").count() == 1
     pg.locator(".tp-go-on").click()
@@ -71,7 +83,7 @@ def test_a_round_is_ticked_and_the_sentence_follows(pg, tmp_path):
     # a tick, one Undo; the last one counted stays
     pg.locator(".tp-chip[data-chip=r2] .tp-tick").click()
     pg.wait_for_function(f"{COUNTED} === 'r1,r2,r3'")
-    pg.locator(".tp-chip[data-chip=r2] .tp-only").click()
+    _only(pg, "r2")
     pg.wait_for_function(f"{COUNTED} === 'r2'")
     assert _said(pg).startswith("Computed on round 2. 3 of 3 runs came back. Rounds 1, 3 are not counted.")
     pg.locator(".tp-chip[data-chip=r2] .tp-tick").click(force=True)              # (it is greyed: the press does nothing)
@@ -105,7 +117,9 @@ def test_a_table_from_outside_is_only_compared(pg, tmp_path):
     pg.locator(".tp-card .tp-compare").click()
     chip = ".tp-chip[data-chip='t:old_runs']"
     pg.wait_for_selector(f"{chip}:has-text('to compare')", timeout=20000)
+    pg.locator(".tp-details-btn").click()
     pg.wait_for_selector(".tp-beside:has-text('its best')")
+    pg.locator(".tp-details-btn").click()
     assert "old_runs" not in _said(pg)                                          # never in the calculation
     # joined instead: counted, and in the study's file at once; Undo takes it back
     pg.locator(f"{chip} .tp-menu").click()
@@ -158,7 +172,7 @@ def test_ready_tables_join_at_once_and_the_best_goes_out(pg, tmp_path):
     _optimize(pg, "fuel", "min")
     _step(pg, "results")
     pg.wait_for_selector(".tp-chip[data-chip='t:design_B.csv'][data-star='1']")
-    pg.locator(".tp-chip[data-chip='t:design_A.csv'] .tp-only").click()
+    _only(pg, "t:design_A.csv")
     pg.wait_for_function(f"{COUNTED} === 't:design_A.csv'")
     pg.wait_for_selector(".tp-warn[data-warn=uncounted_better] .tp-count-it")
     pg.locator(".tp-count-it").click()

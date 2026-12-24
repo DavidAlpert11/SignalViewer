@@ -53,12 +53,12 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     bare = "document.querySelector('.ec-page').textContent.replace(/[\u2066-\u2069]/g, '')"
     pg.wait_for_function(f"{bare}.includes('60 meet it where they were measured')")
     text = pg.evaluate(bare)
-    assert "each run at one wind of 3" in text and "60 of 90 combinations hold, each at the wind it was run at" in text.replace("\u00a0", " "), text[:600]
+    assert "each run at one wind of 3" in text and "60 of 90 combinations meet the limits, each at the wind it was run at" in text.replace("\u00a0", " "), text[:600]
     assert "program" not in text.lower() and "Values to run" not in text
     _step(pg, "results")
     card = pg.locator("[data-testid=sw-missed]")
     card.wait_for()
-    assert "90 of 90 Kp + Ki were not measured at every wind. 60 of 90 hold" in "".join(c for c in pg.locator(".sw-missed-line").first.inner_text() if c not in "\u2068\u2069")
+    assert "90 of 90 Kp + Ki were not measured at every wind. 60 of 90 meet the limits" in "".join(c for c in pg.locator(".sw-missed-line").first.inner_text() if c not in "\u2068\u2069")
     pg.locator(".fr-back").first.click()                                         # (the helper opens the list)
     pg.wait_for_selector("[data-testid=sw-small] tbody tr")
     for name, n in want.items():

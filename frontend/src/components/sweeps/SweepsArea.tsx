@@ -204,7 +204,6 @@ function StudyFlow() {
     <Words.Provider value={study?.recordings && !common ? RECORDING_WORDS : null}>
     <div className="sw-study-wrap sw-flow" data-flow={step}>
       <div className="notices sw-notices"><Toasts /></div>
-      <BackToStudy />
       <FlowNav />
       <DemoGuide area="sweeps" />
       <CaseChecklist />
