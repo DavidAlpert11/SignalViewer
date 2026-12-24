@@ -186,6 +186,16 @@ def test_a_round_that_is_not_whole(pg):
     pg.locator(".rx-leave-value").click()
     line.wait_for(state="detached")
     assert "140" not in pg.evaluate(f"{st}.study.search.params.azimuth.text").split(", ")
+    # another study is opened, and this one is taken back: what was left out is left out still, on Run as in Results
+    pg.locator(".sw-cases-open").click()
+    pg.locator(".sw-case-pick[data-case=one_at_a_time]").click()
+    pg.wait_for_selector(".sw-back-to")
+    pg.locator(".sw-back-to").first.click()
+    pg.wait_for_function(f"{st}.study?.search?.params?.azimuth && {st}.loopProgress?.points.length === 1")
+    pg.locator(".sw-step-btn[data-flow=next]").click()
+    pg.wait_for_selector(".rx-star")
+    pg.wait_for_timeout(1500)
+    assert pg.evaluate(f"{st}.study.gone_on_without") == [1] and pg.locator(".rx-missing").count() == 0
     pg.evaluate("document.activeElement?.blur()")
     pg.keyboard.press("Control+z")                                               # the value and the choice: one Undo
     line.wait_for()

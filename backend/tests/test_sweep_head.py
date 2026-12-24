@@ -911,5 +911,7 @@ def test_no_offer_over_cases_a_combination_was_not_run_in():
         # one number, one combination: the page has Results' numbers
         c = conclusion(prepare(df, q), answer(prepare(df, q), q), q)
         whole = transfer_spec(df, q, {"whole": True})
-        assert [(whole["grid"]["sets"][i], k) for i, k in sweep_decision.spec(whole, "en")["head"]["places"]] == [([y["values"]["a"], y["values"]["b"]], y["n"]) for y in c["places"] if not y["star"]], n
+        listed = sweep_decision.spec(whole, "en")["head"]["places"]
+        assert (listed is None) == (c["state"] != "ok" or not any(y["stands"] for y in c["places"])), n
+        assert listed is None or [(whole["grid"]["sets"][i], k) for i, k in listed] == [([y["values"]["a"], y["values"]["b"]], y["n"]) for y in c["places"] if not y["star"]], n
     assert seen == {"apart", "open", "none", "good"}, seen

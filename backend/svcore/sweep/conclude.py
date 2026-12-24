@@ -352,6 +352,11 @@ def enough(values: Sequence[Any]) -> int:
     return next((d for d in range(4, 10) if len({f"{x:.{d}g}" for x in v}) == len(v)), 10)
 
 
+def known(v: Any) -> bool:
+    """An input of another design choice has no value here (kp of an LQR): it is not named at all."""
+    return v is not None and v == v
+
+
 def exact(v: Any) -> str:
     return f"{v:.10g}" if isinstance(v, (float, np.floating)) else str(v)
 

@@ -1522,7 +1522,7 @@ def _print_tree(nodes: list, depth: int) -> None:
         b = x.get("best") or {}
         price = x.get("price")
         print("  " * depth + f"- {x['label']}: {x.get('holding', 0)} of {x.get('sets', 0)} combinations meet the limits"
-              + (f", best goal {b['goal']:.4g}" if b.get("goal") is not None else ", none meets the limits")
+              + (f", best goal {b['goal']:.4g}" if b.get("goal") is not None else ", with no value for the goal" if x.get("holding") else ", none meets the limits")
               + "".join(f", measured at {y['column']} {', '.join(map(str, y['at']))}" for y in b.get("left") or [] if y["at"])
               + (f" (+{price:.3g} vs the best sibling)" if isinstance(price, (int, float)) and price else ""))
         if x.get("children"):

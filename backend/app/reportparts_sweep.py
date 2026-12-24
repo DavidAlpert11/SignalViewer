@@ -332,6 +332,7 @@ def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, s
     def name(x: Dict[str, Any]) -> str:                    # (a table by its own name, not by the column that says which)
         return " / ".join(stem(v["value"]) if v["column"] == src else f"{v['column']}={v['value']}" for v in x["path"])
     leaves: List[Dict[str, Any]] = []
+    none = lambda x: S_["sv_opts_no_value"].format(g=r["goal"]["column"]) if x["holding"] else S_["sv_opts_none"]         # noqa: E731
 
     def flat(ns: List[Dict[str, Any]]) -> None:
         for x in ns:
@@ -342,7 +343,7 @@ def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, s
     flat(r.get("children") or [])
     if r.get("where"):                                    # (each measured in some scenarios only: the best in each, none over all)
         say = lambda v: fmt_column([v])[0] if isinstance(v, (int, float)) else str(v)
-        by = [[name(x), " · ".join(f"{k} {say(v)}" for k, v in e["at"].items()), " · ".join(f"{L.get(k, k)} {say(v)}" for k, v in (e["params"] or {}).items()) or S_["sv_opts_none"],
+        by = [[name(x), " · ".join(f"{k} {say(v)}" for k, v in e["at"].items()), " · ".join(f"{L.get(k, k)} {say(v)}" for k, v in (e["params"] or {}).items()) or none(e),
                ("★ " if e["star"] else "") + say(e["goal"]) if e["goal"] is not None else "—", f"{e['holding']} / {e['sets']}"] for x in leaves for e in x.get("each") or []]
         p.say("%s %s" % (h, S_["sv_opts_h"]))
         p.say(S_["sv_opts_lead_at"])
@@ -352,7 +353,7 @@ def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, s
     for x in leaves:
         b = x.get("best")
         if not b:
-            rows.append([name(x), S_["sv_opts_none"], "—", "—", "—"])
+            rows.append([name(x), none(x), "—", "—", "—"])
             continue
         sets = " · ".join("%s %s" % (L.get(k, k), fmt_column([v])[0] if isinstance(v, (int, float)) else v) for k, v in b["params"].items())
         at = " · ".join("%s %s" % (L.get(y["column"], y["column"]), ", ".join(fmt_column([v])[0] if isinstance(v, (int, float)) else v for v in y["at"])) for y in b["left"] if y["at"])

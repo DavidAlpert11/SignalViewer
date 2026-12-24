@@ -95,7 +95,7 @@ def _head(p: Part, c: Dict[str, Any], short: bool, mine: bool = False) -> bool:
     its reason, or that nothing was chosen and the best so far, or why there is no best yet. Then what it stands on. short: the
     head alone. mine: the person's own conclusion stands above (never beside it that there is none). Whether there is one the picture is of."""
     from app.report_words import WORDS
-    from svcore.sweep.conclude import exact, show, worded
+    from svcore.sweep.conclude import exact, known, show, worded
     W = WORDS.get(p.lang) or WORDS["en"]
     h, d, best = c["head"], c.get("chosen"), c.get("best")
 
@@ -105,7 +105,7 @@ def _head(p: Part, c: Dict[str, Any], short: bool, mine: bool = False) -> bool:
         return out[:1].upper() + out[1:] if text[:1] in "✓★○" else out
 
     def sets(v: Dict[str, Any]) -> str:
-        return ", ".join("%s %s" % (k, exact(x)) for k, x in v.items())
+        return ", ".join("%s %s" % (k, exact(x)) for k, x in v.items() if known(x))
     notes = [said(x) + "." for x in h["notes"]]
     now = d.get("now") if d else None
     if d:

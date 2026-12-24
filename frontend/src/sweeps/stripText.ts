@@ -27,7 +27,7 @@ export const chipKey = (c: Chip): string => (c.round !== undefined ? `r${c.round
 export const chipName = (t: TFn, c: Chip): string => (c.round !== undefined ? t("tpRound", { k: c.round }) : stem(c.name ?? c.table ?? ""));
 
 export const valueText = (v: unknown): string => (typeof v === "number" ? fmtValue(v) : String(v ?? "–"));
-export const setText = (v: Record<string, unknown>): string => ltr(Object.entries(v).map(([k, x]) => `${k} = ${valueText(x)}`).join(", "));
+export const setText = (v: Record<string, unknown>): string => ltr(Object.entries(v).filter(([, x]) => x !== null && x !== undefined).map(([k, x]) => `${k} = ${valueText(x)}`).join(", "));
 /** the number a best is known by: the weighted score where there is one */
 export const bestNumber = (b: ChipBest | null | undefined): string => (!b ? "–" : ltr(valueText(b.score ?? b.goal)));
 

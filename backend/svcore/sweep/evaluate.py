@@ -1028,7 +1028,7 @@ def _goal_blank(p: Prepared, q: Dict) -> np.ndarray:
     for c in dict.fromkeys([goal.get("column"), *[o.get("column") for o in objs]]):
         if c in p.df.columns and c not in p.set_cols:
             v = ~np.isfinite(pd.to_numeric(p.df[c], errors="coerce").to_numpy(dtype=float))
-            if q.get("options"):                         # SX3: an output only other branches have is not judged
+            if q.get("options") or q.get("_branch"):      # SX3: an output only other branches have is not judged
                 n = np.bincount(p.set_id, weights=(~v).astype(float), minlength=p.n_sets)
                 v &= n[p.set_id] > 0
             out |= v

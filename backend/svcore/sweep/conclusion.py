@@ -32,7 +32,7 @@ import pandas as pd
 
 from svcore.whole import no_star
 from svcore.sweep import conclude as told
-from svcore.sweep.conclude import Space, exact, said, show
+from svcore.sweep.conclude import Space, exact, known, said, show
 from svcore.sweep.evaluate import Prepared, _py, answer, blank_sets, filtered_rounds, grid_of, is_ready, measured_at, prepare, same_value, source_of
 from svcore.sweep.grid import Grid
 
@@ -247,7 +247,7 @@ def _closest(g: Grid, i: int) -> List[int]:
 
 
 def _set(values: Dict[str, Any]) -> str:
-    return ", ".join(f"{k} = {exact(v)}" for k, v in values.items())
+    return ", ".join(f"{k} = {exact(v)}" for k, v in values.items() if known(v))
 
 
 # ------------------------------------------------------------------ the parts
@@ -522,6 +522,13 @@ def _picture(r: _Read, shown: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
                                       if c.get("column") in objs and c.get("in") is None]}
     by = r.by
     if by is None or not by.stepped:
+        # no steps to go along (or design choices): the first input whose numbers the one it is about has - of another choice it has none
+        for x in shown:
+            c = next((c for c in r.inputs if isinstance(_py(r.values[c][x["set"]]), (int, float)) and known(_py(r.values[c][x["set"]])) and pd.Series(r.values[c]).nunique() > 1), None)
+            if x["star"]:
+                out["input"] = c
+            if x.get("chosen"):
+                out["chosen_input"] = c
         return out
     js = [j for j, c in enumerate(by.g.params) if by.g.numeric[j] and len(by.values[j]) > 1 and c in r.inputs]
     if not js:

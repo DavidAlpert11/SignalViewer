@@ -419,6 +419,7 @@ export const swHe: typeof swEn = {
   swOptionsTreeLeadFlat: "כל בחירה בצירוף הטוב ביותר שלה; ההפרש הוא מהטובה ביותר מבין הבחירות שלצידה.",
   swOptionsNoGoal: "בחרו מה למטב בעמודות ומטרה: כל בחירה מושווית לפי הצירוף הטוב ביותר שלה.",
   swOptionsBest: "הטוב ביותר",
+  swOptionsNoValue: "אין בה {g}",
   swOptionsAt: "נמדד ב-{at}", swLeftOutEach: "{c} לא נלקח בחשבון: כל בחירה נמדדה היכן שכתוב לידה.",
   swOptionsPrice: "‎+{p} מול {v}",
   swOptionsNoneHolds: "אף צירוף לא בתוך הגבולות",

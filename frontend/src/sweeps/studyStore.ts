@@ -908,7 +908,15 @@ export async function refreshLoop(): Promise<void> {
   if (!get().path || get().demo) return;
   const my = doc;
   if (!watching && get().study && fileStamp) watch();         // a study put back (Clear all's Undo): its file is followed again
-  try { const p = await studyApi.loopProgress(get().path); if (isDoc(my)) set({ loopProgress: p }); } catch { /* a study never run: nothing to show */ }
+  try {
+    const p = await studyApi.loopProgress(get().path);
+    if (!isDoc(my)) return;
+    // the file's own; what is not saved in it yet (a study back from waiting: gone on without a value) is said as it is here, as Results do
+    if (!p.running && isUnsaved() && get().study?.history?.length) {
+      const now = await studyApi.loopProgressNow(get().path, get().study!).catch(() => p);
+      if (isDoc(my) && !get().loopProgress?.running) set({ loopProgress: now });
+    } else set({ loopProgress: p });
+  } catch { /* a study never run: nothing to show */ }
 }
 /** MS-1: the study was edited (or an edit undone) while it has rounds - the loop's progress for the study as it is
  *  now, unsaved: the goal changed, a column added or renamed... is said on Next runs at once. Not while a round runs

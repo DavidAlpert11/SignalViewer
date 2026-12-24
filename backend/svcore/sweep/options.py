@@ -210,6 +210,7 @@ def _question_for_branch(q: Dict, tree: Dict, path: Sequence[Tuple[str, str]]) -
         roles[c] = "ignore"
     qb = {**q, "roles": roles}
     qb.pop("options", None)
+    qb["_branch"] = True                                 # (judged as in the whole answer: an output it has not is not held against it)
     qb["conditions"] = [c for c in q.get("conditions") or [] if roles.get(c.get("column")) != "ignore"
                         or c.get("column") not in opts | owned]
     return qb

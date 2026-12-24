@@ -18,7 +18,7 @@ import math
 import os
 from typing import Any, Dict, List, Optional
 
-from svcore.sweep.conclude import exact
+from svcore.sweep.conclude import exact, known
 from svcore.sweep.decision import Decision, DecisionError, check, decide, key
 from svcore.sweep.boss_page import ltr
 from svcore.sweep.boss_picture import number
@@ -594,7 +594,7 @@ def head_said(r: Dict[str, Any], lang: str) -> Optional[Dict[str, Any]]:
         return set_said({k: x for k, x in p.items() if k != src}) + (f" ({stem(p[src])})" if src in p else "")
     return {"title": (marks.get(str(h["mark"]), "") if h["title"]["code"] == "h_set" else "") + t.parts([h["title"]]), "lines": [line(x) for x in h["lines"]], "notes": [t.parts([x]) for x in h["notes"]],
             "final": v["final"], "star": at, "judged": v["judged"],
-            "places": [[place(x["values"]), x["n"]] for x in v["places"]],          # the numbers Results gives them: a number is one combination on every screen
+            "places": None if v["places"] is None else [[place(x["values"]), x["n"]] for x in v["places"]],          # the numbers Results gives them: a number is one combination on every screen
             "each": [{"values": x["at"], "at": set_said(x["at"]), "set": of(x["best"]["params"]) if x["best"] else "", "goal": x["best"]["goal"] if x["best"] else None, "holding": x["holding"], "sets": x["sets"]} for x in v["each"]] if v.get("each") else None}
 
 
@@ -794,10 +794,10 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
         return _fv(g["cases"][w]["value"])
 
     def set_name(i: int) -> str:
-        return ", ".join(f"{p} = {_fv(v)}" for p, v in zip(g["params"], g["sets"][i]))
+        return ", ".join(f"{p} = {_fv(v)}" for p, v in zip(g["params"], g["sets"][i]) if known(v))
 
     def set_short(i: int) -> str:            # R48-B6: with the parameters' names, as the page writes it
-        return " · ".join(f"{p} {_fv(v)}" for p, v in zip(g["params"], g["sets"][i]))
+        return " · ".join(f"{p} {_fv(v)}" for p, v in zip(g["params"], g["sets"][i]) if known(v))
 
     def broken(z: Dict[str, Any]) -> str:
         if z["past"] is None:

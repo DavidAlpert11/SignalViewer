@@ -45,9 +45,10 @@
   const CH = SPEC.chosen, mark = i => (CH != null ? (i === CH ? "✓" : "") : i != null && i === STAR ? "★" : ""), badge = i => (mark(i) ? `<span class="recb">${mark(i)} ${esc(t(CH == null ? "theBest" : "chosenOne"))}</span>` : "");
   const headHTML = () => (!HD || SPEC.inApp ? "" : `<div class="hd"><div class="big">${esc(HD.title)}</div>${HD.lines.concat(HD.notes).map(x => `<div>${esc(x)}</div>`).join("")}</div>`);
   if (HD && HD.each) document.body.classList.add("noone");              // no one best over all: what is about one has no place
-  const setName = i => iso(P.map((p, j) => `${p} = ${fmtV(G.sets[i][j])}`).join(", "));
+  const named = (i, say) => P.map((p, j) => (G.sets[i][j] == null ? "" : say(p, fmtV(G.sets[i][j])))).filter(Boolean);        // (an input of another design choice has no value: not named)
+  const setName = i => iso(named(i, (p, v) => `${p} = ${v}`).join(", "));
   // R48-B6: a set always with its parameters' names, compact ("kp 1.4 · kd 0.12 · filter_hz 60") - never bare values
-  const setShort = i => iso(P.map((p, j) => `${p} ${fmtV(G.sets[i][j])}`).join(" · "));
+  const setShort = i => iso(named(i, (p, v) => `${p} ${v}`).join(" · "));
   const setNamed = setShort;
   const condName = k => ltr(editable(k) ? `${ops[k].column} ${ops[k].op} ${lim0(S.limits[k])}` : condLabel(k));
   const condLabel = k => ltr((SPEC.conditionLabels && SPEC.conditionLabels[k]) || `${ops[k].column} ${ops[k].op || ""} ${lim0(ops[k].limit)}`);
@@ -414,8 +415,9 @@
     const L = A.cand.filter(i => A.ok(i, w)).sort((p, q) => A.cost(p, w) - A.cost(q, w) || A.cell(p, w).j - A.cell(q, w).j);
     const N = Math.max(3, Math.min(10, S.topN || 3)), top = S.pick != null ? S.pick : b;
     const tight = i => { const c = A.cell(i, w); return c.lim >= 0 ? `${ops[c.lim].column} ${pa(c.lm)}` : "–"; };
-    // a number is Results' own ("2", another good place): the others of the ranking have none, or "2" would be two combinations
-    const NO = new Map(HD ? HD.places || [] : []), others = L.filter(i => i !== b), rest = others.filter((i, r) => r < N || NO.has(i));
+    // a number is Results' own: "2" another good place - the others of the ranking have none, or "2" would be two combinations - or, with no
+    // places to tell, the ranking's
+    const NO = new Map(HD && HD.places ? HD.places : L.map((i, r) => [i, r + 1]).slice(0, N + 1)), others = L.filter(i => i !== b), rest = others.filter((i, r) => r < N || NO.has(i));
     const LA = SPEC.leftAt;                                                // what is not taken into account, and where each was measured
     const runners = rest.length ? `<table class="runners"><tr><th class="l">#</th><th class="l">${esc(t("set"))}</th>${LA ? LA.columns.map(c => `<th class="l">${esc(c)}</th>`).join("") : ""}<th>${esc(S.goal.column)}</th><th>${esc(t("givesUp"))}</th><th class="l">${esc(t("tightestCol"))}</th></tr>`
       + rest.map(i => `<tr class="clk ${top === i ? "pick" : ""}" data-act="pick" data-i="${i}"><td class="l">${i === STAR ? "★" : NO.has(i) ? NO.get(i) : "·"}</td><td class="l">${esc(setNamed(i))}</td>${LA ? LA.of[i].map(v => `<td class="l">${esc(iso(v) || "–")}</td>`).join("") : ""}<td>${fmt(A.cell(i, w).g)}</td><td class="warn">${esc(pa(A.rel(i, w)))}</td><td class="l">${esc(tight(i))}</td></tr>`).join("") + `</table>`

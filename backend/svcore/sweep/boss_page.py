@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.sweep.conclude import known
 from svcore.sweep.boss_picture import HE, Shown, number, open_star, picture, plain
 
 W, H = 788, 300                               # the picture, in the page's px
@@ -48,7 +49,7 @@ def own(v: Any) -> str:
 
 def set_said(v: Dict[str, Any]) -> str:
     """azimuth 60, distance 1750 - a name and its value never on two lines"""
-    return ltr(", ".join(f"{k}\u00a0{own(x)}" for k, x in v.items()))
+    return ltr(", ".join(f"{k}\u00a0{own(x)}" for k, x in v.items() if known(x)))
 
 
 class Words:
@@ -483,7 +484,7 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     trust = [] if gone else [_stands(t, its, c), back, _tried(t, c, False), *([] if apart else [t.said(x) for x in c.get("said") or []])]
     longer = [] if gone else [x for x in (t.said((its or {}).get("said")), _tried(t, c)) if x and x not in trust]
     why_not = (d or {}).get("why_not")
-    why = t.said({**why_not["said"], "args": {**why_not["said"]["args"], "set": ", ".join(f"{n} {own(v)}" for n, v in why_not["set"].items() if n != src)}}) if why_not else ""
+    why = t.said({**why_not["said"], "args": {**why_not["said"]["args"], "set": ", ".join(f"{n} {own(v)}" for n, v in why_not["set"].items() if n != src and known(v))}}) if why_not else ""
     if gone:
         change, breaks = [], False
     said_ = (my_conclusion(study) if mine is None else mine).strip()
@@ -506,7 +507,7 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     caption = "" if shown is None or shown.kind != "xy" else t("bpCaption", c=shown.input) if shown.input and len(q.get("objectives") or []) < 2 else t("bpCaptionPlain" if conds else "rvEach")
     each = None
     if part:
-        say = lambda v: ", ".join(f"{n} = {own(x)}" for n, x in v.items() if n != src) + (f" ({stem(v[src])})" if src in v else "")            # noqa: E731
+        say = lambda v: ", ".join(f"{n} = {own(x)}" for n, x in v.items() if n != src and known(x)) + (f" ({stem(v[src])})" if src in v else "")            # noqa: E731
         each = Grid([" + ".join(part["holds"]), *([t("tpDtHold")] if conds else []), *([part["goal"], ""] if part["goal"] else [])],
                     [[", ".join(f"{n} {own(v)}" for n, v in x["at"].items()), *([f"{x['holding']} / {x['sets']}"] if conds else []),
                       *([f"★ {number(x['best']['goal'])}" if x["best"] else "–", say(x["best"]["params"]) if x["best"] else ""] if part["goal"] else [])] for x in part["each"]])
