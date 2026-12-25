@@ -45,7 +45,7 @@ the data has none. The data it needs (17.4 MB, `make_basemap.py --land`):
 | `cover.webp`, `cover_red.webp` | 1.4 MB | trees, dryness, ice, how red a desert is, every 0.05° (Natural Earth I, land cover) |
 
 Every texture comes from the place's own coordinates, so a place looks the same every time, tiles meet without a seam, and from 300 km
-to a metre there is always something as fine as a pixel (tiles of 512 pixels down to zoom 20). A tile takes about 0.2 - 0.6 s of one core; the
+to a metre there is always something as fine as a pixel (tiles of 512 pixels down to zoom 20). A tile takes about 0.5 - 1.5 s of one core; the
 app draws on all cores but one, and keeps up to 300 MB of drawn tiles on the disk (the oldest go). It is shaded from the west, or from
 the east when the recording's own sun is there. Your own SRTM files (`~/.signalviewer/terrain`) give it real relief.
 
