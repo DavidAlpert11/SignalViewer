@@ -1,6 +1,7 @@
 /* The welcome screen with no file open: what the app is for, open files, the examples (A3: moved
    out of App.tsx with the examples' labels). SX11 (owner, 2026-12-13): examples in front - a gallery filtered by area
    takes the main column (FD-1: the ways into Sweeps are one line under it); where you left off is a compact list beside it. */
+import { unfold } from "../fewer";
 import { useEffect, useState } from "react";
 import { api, type ExampleId, type ExampleOpen, type Template } from "../api";
 import { useApp } from "../store";
@@ -233,7 +234,8 @@ export default function Welcome() {
                   <h2 id="wh-examples" className="examples-title eyebrow">{t("examplesTitle")}</h2>
                   {/* the gallery by area: the six to start with, all of them, or one area's */}
                   <div className="ex-filters" role="group" aria-label={t("exAreaLabel")}>
-                    {FILTERS.map((f) => {
+                    {/* H: the areas of the gallery come with *All* - six cards do not need seven filters */}
+                    {(filter === "featured" ? FILTERS.slice(0, 2) : FILTERS).map((f) => {
                       const n = galleryIds(f, have).length;
                       return n > 0 && (
                         <button key={f} className={`ex-filter${filter === f ? " on" : ""}`} data-area={f} aria-pressed={filter === f}
@@ -246,7 +248,7 @@ export default function Welcome() {
                   {shown.map((ex) => <ExampleCard key={ex.id} ex={ex} />)}
                 </div>
                 {filter === "sweeps" && <SweepCases />}
-                <p className="hint examples-more">{t("examplesMore")}</p>
+                {filter !== "featured" && <p className="hint examples-more">{t("examplesMore")}</p>}
               </section>
             )}
             {/* FD-1: the examples come first. Under them, one line into Sweeps (its own welcome has the three ways as
@@ -258,10 +260,13 @@ export default function Welcome() {
                   <button key={p.id} className="linklike sweeps-path" data-path={p.id} title={t(p.hint)} onClick={() => { void startSweeps(p.id, t); }}>{t(p.title)}</button>
                 ))}
               </div>
-              <button className="know-card know-naming" onClick={() => useApp.setState({ namingOpen: true })}>
-                <span className="know-ico" aria-hidden="true"><Icon.Table /></span>
-                <span className="know-text"><span className="know-head">{t("capNamingTitle")}</span><span className="know-desc">{t("capNamingDesc")}</span></span>
-              </button>
+              {/* H: the ways in that need no file - they left the rail and the top row for here (and File ▾, Ctrl+K) */}
+              <div className="welcome-sweeps welcome-live" role="group" aria-labelledby="wh-live">
+                <span id="wh-live" className="welcome-sweeps-lead">{t("whLiveTitle")}</span>
+                <button className="linklike live-path" title={t("whLiveLinkHint")} onClick={() => useApp.setState({ startOpen: false, liveMenuOpen: true })}>{t("whLiveLink")}</button>
+                <button className="linklike messages-path" title={t("whMessagesHint")} onClick={() => { unfold("messages"); useApp.setState({ startOpen: false, panel: "messages", panelChosen: true }); }}>{t("msgPanel")}</button>
+              </div>
+              <button className="linklike know-naming" title={t("capNamingDesc")} onClick={() => useApp.setState({ namingOpen: true })}>{t("capNamingTitle")}</button>
             </div>
           </div>
           <aside className="welcome-side">

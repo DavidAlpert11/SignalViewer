@@ -52,7 +52,8 @@ def test_fewer_buttons_and_clearer_words(pg):
     assert pg.locator(".menu.ctx button", has_text="Clear this tab's plots").count() == 0
     assert pg.locator(".menu.ctx button", has_text="Previous zoom (Backspace)").count() == 1
     pg.keyboard.press("Escape")
-    pg.locator(".topbar .clear-menu-btn").click()
+    from test_features import open_clear_menu
+    open_clear_menu(pg)
     assert pg.locator(".menu.ctx button", has_text="This tab's plots").count() == 1
 
 

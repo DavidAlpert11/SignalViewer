@@ -25,6 +25,7 @@ def _zoom(pg):
 
 def test_space_after_a_toolbar_click_is_the_plots_key(pg):
     _plot(pg)
+    pg.evaluate("window.__sv.state().commit((ws) => { const p = ws.tabs[0].plots[0]; ws.tabs[0].rows = 2; ws.tabs[0].plots.push({ ...structuredClone(p), id: 'px2' }); return ws; })")   # (two plots: a link to switch)
     linked = pg.evaluate(LINKED)
     pg.locator(".stage-bar .link-x").click()                                   # the button keeps the focus
     after = pg.evaluate(LINKED)

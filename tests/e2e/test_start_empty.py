@@ -78,10 +78,10 @@ def test_an_empty_start_is_the_welcome_alone(pg):
     pg.evaluate("window.__sv.setState({ recent: [], lastWork: null })")          # a first start: nothing to come back to
     pg.wait_for_function("!document.querySelector('.last-work, .recent')")
     assert pg.locator(".stage .stagebar, .stage .stage-bar").count() == 0 and pg.locator("aside.side").count() == 0
-    assert pg.locator("nav.rail button").count() >= 5
+    assert pg.locator("nav.rail button").count() == 1                # H: the tools that need a file come with one
     bottom = pg.evaluate("document.querySelectorAll('.ex-card')[5].getBoundingClientRect().bottom")
     status = pg.evaluate("document.querySelector('footer.status').getBoundingClientRect().top")
     assert bottom <= status + 1, (bottom, status)
     open_files(pg, "run_a.csv")
     pg.wait_for_selector("aside.side")
-    assert pg.locator(".stage-bar, .stagebar").count() >= 1
+    assert pg.locator(".stage-bar, .stagebar").count() >= 1 and pg.locator("nav.rail button").count() == 5

@@ -205,7 +205,7 @@ export const en = {
   tourSignalsTitle: "Click a signal to plot it",
   tourSignalsText: "Click to add it to the active plot; drag it onto another plot; Alt+click for a plot of its own.",
   tourCompareTitle: "Compare runs",
-  tourCompareText: "Two runs or more: the differences, signal by signal, against a tolerance.",
+  tourCompareText: "At the side once files are open. Two runs or more: the differences, signal by signal, against a tolerance.",
   tourNext: "Next",
   tourSkip: "Skip the tour",
   tourDone: "Done",

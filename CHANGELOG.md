@@ -153,6 +153,10 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **The file dialog has a tick box for each file** where several can be opened together.
 - **In Hebrew, the numbers of a colour scale stand beside the right colours** (Sweeps, the tracks' key, the 3D error scale, heat maps in reports).
 
+### Changed
+
+- **Fewer controls on the first screens.** A control stands there when it works on the data you have open, or is needed in the first minute; what is on stays in sight; nothing was removed. **Refresh**, **Clear** and **Live** are in *File ▾* (Refresh comes back to the top row, with the file's name, when a file changes on the disk; Live while it runs). At the side, the tools that need a file come with one, and *Messages* with a file that has messages (also on the start page). *Runs matrix* and *Cases* come with a second recording, *Step response* and *State lane* for a signal that calls for them, *Instruments* for a file with an attitude or a speed. *Find similar* is in *Analyse the span* ▸; 1/ΔT and Δ/ΔT are under *Frequency and slope between the cursors*. Every one of them is found in Ctrl+K by its name.
+
 ### Fixed
 
 - **A name does not keep the unit it had.** `fuel_flow_lb_per_h` shown in kg/h reads `fuel_flow [kg/h]` in the list, the legend and the report (its name in the file, and in your formulas, stays). When a signal is converted, the signals made from it are named: they are computed from the new unit from then on.

@@ -89,8 +89,9 @@ flight. Nothing is copied; each file keeps its own rate.
 
 - **Top:** one row - the work areas as one switch (*Recordings* - your files and plots, *Sweeps* - many
   runs of your program and which combination is best), Ctrl+K, then the area's own: **File ▾** (open files, a session, recent files; save the
-  session, *Replace the input files…*, export a recording, the live links), then once files are open **Refresh**,
-  **Clear ▾** and *Live*, undo / redo -
+  session, *Replace the input files…*, export a recording, the live links, and with files open **Refresh all files** (F5), **Live**: follow the files as they grow, and
+  **Clear** ▸), undo / redo. *Refresh* and *Live* stand in the row itself while a file on the disk is newer than what is shown, and
+  while Live runs -
   and ⚙ Settings and Help. The language and the theme are chosen in Settings (and Ctrl+K); its field at the top finds any setting by a word.
 - **Left:** the panels – *Data* (the open files and their signals), *Create signals*, *Compare runs*,
   *Investigate*, *Messages* and *Checks* (the verdict, structure and parameters of any file - section 10). The
@@ -165,7 +166,7 @@ flight. Nothing is copied; each file keeps its own rate.
   the data, save or copy the image, axis limits.
 - **Conditions** (rail → *Investigate*): the moments where something holds - `Speed > 30`,
   `abs(Vz) > 5 and Mode == "AUTO"` - in every open file that has those signals. Put both cursors
-  around something odd and right-click the plot (or its ⋯) -> **Find similar**: the condition is written
+  around something odd and right-click the plot (or its ⋯) -> *Analyse the span* -> **Find similar**: the condition is written
   for you, with the count as you change it. Click a condition's name (or press `]` / `[`) to step
   through its stretches; the one in focus is shaded, the others are thin strips along the top.
 - **The stretches of a condition** (click its name): a table of them under the list (sort, click to go
@@ -193,7 +194,7 @@ flight. Nothing is copied; each file keeps its own rate.
   numbers* (the line's overshoot, rise and settling times over the span, unfolded in the Inspector), *Zoom to the span*
   and, with two or more recordings open, *Compare the recordings here*. A signal's right-click menu in the list also has
   *Spectrum of this signal*.
-- **Runs matrix** (button under the conditions): every open run against every condition, with
+- **Runs matrix** (button under the conditions with two files open; Ctrl+K with one): every open run against every condition, with
   what tells the runs apart (a payload, a gain, the number in the file name). The odd run is marked; a
   click opens it at the stretch. *Open a folder of runs…* brings in a whole folder of runs (a Monte-Carlo set, say).
 - **The run at a glance**: the strip above the plots - *Findings* (what the app found in the data by itself: a
@@ -469,7 +470,7 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
 - **D** adds a second cursor: each line's chip shows how much it changed between the two (**Δ**,
   cursor 2 − cursor 1), and the Inspector shows the difference and the statistics between them (min,
   max, mean, RMS, std, peak-to-peak - of the active plot or, with *All plots*, of every plot, each under its title),
-  and **1/ΔT** in Hz beside ΔT. A typed T1 / T2 is brought into view. Min and max are links: a click puts the
+  and, under *Frequency and slope between the cursors*, **1/ΔT** in Hz and **Δ/ΔT** (closed until opened; it stays as you leave it). A typed T1 / T2 is brought into view. Min and max are links: a click puts the
   cursor where it happened. The ⧉ beside *All plots* copies the cursor table (T1 / T2 / Δ / slope per line), the one
   beside the statistics copies them with the times of the min and the max.
 - **Find ▸** on a line (right-click its chip): *Above* / *Below* the value at the cursor, *Its rises* / *Its falls*
@@ -669,7 +670,7 @@ in the Inspector's **ƒ Changes and made signals** section.
   lines on and off, values under the pointer). *Copy image* is a line of its own in the menu. The 3D view's **⋯** saves its image at
   the screen's size or at twice it, and removes the 3D view. A map whose object already draws the track
   shows no Lon / Lat pickers; **⋯ ▸ Lat / lon track** brings them back.
-- **Clear** (*Clear ▾* in the top row): this tab's plots, the other tabs, all
+- **Clear** (*File ▾ ▸ Clear*): this tab's plots, the other tabs, all
   tabs, or all the work on the data - tabs, notes, derived signals and edits - while the files stay
   open. Each is undone with **Undo** in the message or Ctrl+Z. *Everything* also closes the files
   (it asks first).
@@ -765,7 +766,7 @@ X8-B's battery drops on its last flight.
 
 ## 12. Live data
 
-**Live** (the top bar, beside undo, once a file is open; the links - MAVLink, a serial port, UDP / TCP - in *File ▾ → Live links and settings…*: one form - what the messages are (bytes, NMEA, MAVLink, a structure file) and the connection; a running link shows as a pill beside Live, with its recording's file and *Show in folder*) follows files that are still being written – a CSV growing, a MATLAB file saved
+**Live** (*File ▾ ▸ Live*; while it runs its button is in the top row; the links - MAVLink, a serial port, UDP / TCP - in *File ▾ → Live links and settings…*: one form - what the messages are (bytes, NMEA, MAVLink, a structure file) and the connection; a running link shows as a pill beside Live, with its recording's file and *Show in folder*) follows files that are still being written – a CSV growing, a MATLAB file saved
 again and again – and can connect to a MAVLink stream. From Python, `signalviewer_push.show(...)`
 sends arrays straight into the running app.
 
@@ -1061,7 +1062,7 @@ each with its shortcut.
 The top row's *File ▾* holds what is done with files (and, in Sweeps, with the study); Settings the choices made
 once (language, theme, text size, defaults). The plot bar keeps what you use with the plots: layout, link the time
 axes, zoom, the cursors, and the Inspector's switch at its end; rarer things (the previous zoom, link the value axes, restyle
-the lines) are in its ⋯ menu; clearing is *Clear ▾* in the top row. The Report's head: Write / Both / Preview, one save control: *Save as HTML*, every other format in
+the lines) are in its ⋯ menu; clearing is *File ▾ ▸ Clear*. The Report's head: Write / Both / Preview, one save control: *Save as HTML*, every other format in
 *PDF, Word… ▾* beside it, the report's options in its ⚙. *Create signals* starts with *Made from* - one list. The keyboard shortcuts are in Help and on
 the ? key, with a filter (type *note* to find N). Help → *Tour* shows the 30-second tour again.
 
@@ -1084,7 +1085,7 @@ values), *This line* (*Properties…*, *Display ▸* - state lane, right axis, X
 between the cursors, then *View ▸* (previous zoom, Show all, axis limits, legend, highlight), *Its lines ▸* (error, a
 recording's lines, *B instead of A*, *Remove all lines (keep the plot)*), *This plot ▸* (rename, caption, move, copy,
 add an empty plot, *Size in the grid*), *Save / export / share ▸* (*Copy image*, the report, Confluence, every export)
-and *Remove this plot*. The **span** (two cursors, right-click between them): *Note*, *Find similar*, *What changed?*,
+and *Remove this plot*. The **span** (two cursors, right-click between them): *Note*, *What changed?*, *Analyse the span* ▸ (*Find similar* first),
 *Analyse the span ▸* (spectrum, histogram, X-Y, step-response numbers, zoom, *Compare the recordings between the
 cursors*). A **file**: *Recording* (rename, tag, description), *Time and order ▸* (time axis, align, who is A), what was
 found in it, *Quality and work*, *Remove*. A **signal row**: *Plot*, *Compare*, *Change*, *Add to a group ▸*, *Read between samples as ▸*; rows

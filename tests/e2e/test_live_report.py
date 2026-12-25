@@ -191,7 +191,8 @@ def test_instruments_follow_a_live_file(pg):
     pg.evaluate("window.__sv.state().commit((ws) => { ws.instruments = ['Oil.Temp|Engine.Temp', 'Nope']; return ws; })")
     _open_instruments(pg)
     pg.wait_for_function("(document.querySelector(\"aside.log-panel .ins-tile[data-name='Nope']\") || {}).innerText?.includes('Not in this file')")   # said, not hidden (once its answer is in)
-    pg.click(".live-btn")
+    from test_features import file_menu
+    file_menu(pg, "Live: follow")
     pg.wait_for_function("window.__sv.state().streaming === true")
     assert pg.locator("aside.log-panel .instruments[data-live='1']").count() == 1
     with open(src, "a") as fh:

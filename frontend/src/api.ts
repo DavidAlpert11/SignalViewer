@@ -836,6 +836,7 @@ export const api = {
     call<{ stats: Record<string, Stats> }>("/api/stats", { signals, t0, t1,
       ...(where ? { state: where.state, stateValues: where.values, stateOffset: where.offset ?? 0 } : {}) }),
   /** M1: overshoot / peak / rise / settling of one signal in a window (the Inspector's Step response) */
+  hasStep: (signals: string[]) => call<{ steps: Record<string, boolean> }>("/api/has_step", { signals }),
   stepInfo: (body: { signal: string; t0: number | null; t1: number | null; stepAt?: number | null; command?: string | null; target?: number | null; bandPct?: number }) =>
     call<StepInfo>("/api/stepinfo", body),
   limits: (items: { id: string; lo: number | null; hi: number | null; scale: number; offset: number; tOffset: number }[], t0: number | null, t1: number | null) =>

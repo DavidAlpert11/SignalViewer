@@ -202,7 +202,7 @@ export const he: typeof en = {
   tourSignalsTitle: "לחיצה על סיגנל משרטטת אותו",
   tourSignalsText: "לחיצה מוסיפה לגרף הפעיל; גרירה לגרף אחר; Alt+לחיצה לגרף משלו.",
   tourCompareTitle: "השוואת ריצות",
-  tourCompareText: "שתי ריצות או יותר: ההבדלים, סיגנל אחר סיגנל, מול סבולת.",
+  tourCompareText: "בצד, כשיש קבצים פתוחים. שתי ריצות או יותר: ההבדלים, סיגנל אחר סיגנל, מול סבולת.",
   tourNext: "הבא",
   tourSkip: "דילוג על הסיור",
   tourDone: "סיום",

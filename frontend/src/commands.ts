@@ -25,13 +25,14 @@ export { menuSub, type SubCmd };
 import { acrossRecordings, quickLabels, quickOpItems, twoLabel, TWO_OPS } from "./quickOps";
 import { listRecordings, recordingOf, recordingsOf } from "./recordings";
 import { errorsOf, twoLines } from "./errors";
-import { findSimilar } from "./spanActions";
+import { findSimilar, stepNumbers } from "./spanActions";
 import { openWhatChanged } from "./investigation";
 import { openWhereTheyParted } from "./compareRuns";
 import { checkAllCases, showCases } from "./cases";
 import { createSignalItem } from "./createSignalMenu";
 import { selectionOps } from "./pairs";
-import { clearFileItem } from "./clearing";
+import { clearFileItem, clearMenuItems } from "./clearing";
+import { unfold } from "./fewer";
 import { prompt } from "./components/Overlays";
 import { DATA_EXTS } from "./values";
 import { stepEvent } from "./events";
@@ -195,6 +196,7 @@ export const COMMANDS: Command[] = [
   { id: "mrj-join", labelKey: "mrjCmd", group: "files", icon: "Folder", needs: "twofiles", run: () => joinCommand() },
   // IV4: the files Link plots / Link operations act on
   { id: "link-set", labelKey: "lsTitle", group: "files", icon: "Link", needs: "twofiles", run: () => chooseLinkSet() },
+  { id: "clear", labelKey: "clearMenu", group: "files", icon: "Trash", needs: "file", run: () => {}, sub: () => menuSub("clear", clearMenuItems()) },
   { id: "live", labelKey: "stream", group: "files", icon: "Live", needs: "file", run: () => toggleLive() },
   { id: "refreshall", labelKey: "refreshAll", group: "files", icon: "Reload", keys: "F5", needs: "file", run: () => { refreshAll(); } },
   /* ---------------------------------------------------------------- the file of the active plot (its right-click) */
@@ -216,7 +218,7 @@ export const COMMANDS: Command[] = [
   { id: "evNext", labelKey: "evNext", group: "logEvents", keys: "]", run: () => { void stepEvent(1); } },
   { id: "evPrev", labelKey: "evPrev", group: "logEvents", keys: "[", run: () => { void stepEvent(-1); } },
   { id: "compare", labelKey: "compare", group: "compare", icon: "Compare", run: set({ panel: "compare" }) },
-  { id: "messages", labelKey: "msgPanel", group: "msgPanel", icon: "Messages", run: set({ panel: "messages" }) },
+  { id: "messages", labelKey: "msgPanel", group: "msgPanel", icon: "Messages", run: () => { unfold("messages"); useApp.setState({ panel: "messages", panelChosen: true }); } },
   { id: "report", labelKey: "report", group: "report", icon: "Report", everywhere: true, run: () => actions.openReport() },
   // KB-1 item 7: the empty plot's *Automatic report* chip by its name in Ctrl+K (it answered "No commands match")
   { id: "auto-report", labelKey: "chipAutoReport", group: "report", icon: "Report", needs: "file", run: () => { void import("./reportReady").then((m) => m.openAutoReport("auto")); } },
@@ -252,6 +254,8 @@ export const COMMANDS: Command[] = [
   { id: "runs-parted", labelKey: "cmd_runs-parted", group: "investigate", icon: "Search", needs: "twofiles", run: () => { openWhereTheyParted(); } },
   // IV6: the cases (the Investigate panel's list) and My investigations (the cases kept as templates)
   { id: "cases", labelKey: "cmd_cases", group: "investigate", icon: "Search", run: () => showCases() },
+  { id: "matrix", labelKey: "mxTitle", group: "investigate", icon: "Search", needs: "file", run: () => { unfold("matrix"); useApp.setState({ panel: "investigate", panelChosen: true, matrixOpen: true }); } },
+  { id: "instruments", labelKey: "insTab", group: "chkTitle", icon: "Log", needs: "file", run: () => { unfold("instruments"); unfold("instrumentsNow"); useApp.setState({ panel: "log", panelChosen: true }); } },
   { id: "case-templates", labelKey: "cmd_case-templates", group: "investigate", icon: "Search", run: () => showCases(true) },
   { id: "cases-check", labelKey: "cmd_cases-check", group: "investigate", icon: "Search", run: () => { showCases(); void checkAllCases(); } },
   { id: "analysis", labelKey: "analysis", group: "analysis", icon: "Analysis", run: set({ panel: "analysis" }) },
@@ -279,6 +283,7 @@ export const COMMANDS: Command[] = [
   { id: "line-states", labelKey: "cmd_line-states", group: "cmdGLine", needs: "line",
     label: (tr, c) => tr(lineSig(c)?.state ? "cmd_line-states-off" : "cmd_line-states"),
     run: (c) => actions.updateSignal(c.line!.plotId, c.line!.sig, { state: !lineSig(c)?.state }) },
+  { id: "line-step", labelKey: "siTitle", group: "cmdGLine", needs: "line", run: (c) => stepNumbers(c.line!.plotId, c.line!.sig) },
   { id: "line-axis", labelKey: "cmd_line-axis", group: "cmdGLine", needs: "line",
     label: (tr, c) => tr(lineSig(c)?.axis === "right" ? "cmd_line-axis-off" : "cmd_line-axis"),
     run: (c) => actions.updateSignal(c.line!.plotId, c.line!.sig, { axis: lineSig(c)?.axis === "right" ? undefined : "right" }) },
@@ -323,6 +328,7 @@ export const COMMANDS: Command[] = [
   // LY1: the active plot out of its tab (its menu's *Remove this plot*)
   { id: "ly-remove-plot", labelKey: "lyRemovePlot", group: "plot", icon: "Layout", needs: "plot", run: (c) => actions.removePlot(c.plot!.id) },
   // TB6: the active plot as a histogram / as contours (its signals stay; the plot's type menu is the other way)
+  { id: "mode-step", labelKey: "cmd_mode-step", group: "plot", icon: "Analysis", needs: "plot", run: (c) => { unfold("step"); if (c.plot) actions.setPlotMode(c.plot.id, "step"); } },
   { id: "mode-hist", labelKey: "palPlotHist", group: "plot", icon: "Analysis", needs: "plot", run: (c) => plotType(c, "hist") },
   { id: "mode-contour", labelKey: "palPlotContour", group: "plot", icon: "Analysis", needs: "plot", run: (c) => plotType(c, "contour") },
   { id: "reset", labelKey: "resetZoom", group: "plot", icon: "Reset", keys: "Space · R", run: () => actions.fitView() },
@@ -347,6 +353,11 @@ export const COMMANDS: Command[] = [
   { id: "span-similar", labelKey: "cmd_span-similar", group: "cursor", needs: "span",
     run: (c) => { if (c.plot) void findSimilar(c.plot.id); } },
   { id: "span-changed", labelKey: "cmd_span-changed", group: "cursor", needs: "span", run: (c) => openWhatChanged(c.span!) },
+  { id: "cursor-rates", labelKey: "anaRates", group: "cursor", icon: "Dual", run: () => {
+    const c = st().cursor;
+    if (!c.on || !c.dual) actions.toggleDual();
+    useApp.setState({ inspectorOpen: true }); unfold("rates");
+  } },
   { id: "cursor", labelKey: "cursor", group: "cursor", icon: "Cursor", keys: "C", run: () => actions.toggleCursor() },
   { id: "dual", labelKey: "dualCursor", group: "cursor", icon: "Dual", keys: "D", run: () => actions.toggleDual() },
   /* ---------------------------------------------------------------- tabs */

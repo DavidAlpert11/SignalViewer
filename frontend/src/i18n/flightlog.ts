@@ -292,7 +292,7 @@ export const en = {
   bsSaveModel: "Make one to fill in",
   bsPut: "{file} is beside the recording now.", bsSaved: "Saved beside the recording: {file}.", bsKept: "{n} more from the file that was there stay in it.",
   bsLeft: "{n} places that are not part of a site were left out.",
-  bsFill: "{file} was made beside the recording. Fill in its numbers in a text editor, then read the recording again (Refresh).", bsFilled: "{n} of them came from the recording.",
+  bsFill: "{file} was made beside the recording. Fill in its numbers in a text editor, then read the recording again (F5).", bsFilled: "{n} of them came from the recording.",
   bsReplace: "Replace the file?", bsReplaceText: "{file} is beside the recording already.", bsReplaceOk: "Replace",
   chkNm: "What the names told", chkNmPairs: "{n} commanded / measured pairs - checked as loops (Checks, the chain, the report), the command drawn dashed",
   chkNmNone: "No commanded / measured pair found by the names - add one if a command and its response are here under other names.",

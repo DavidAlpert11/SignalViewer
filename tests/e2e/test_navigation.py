@@ -12,17 +12,12 @@ from test_template_tabs import open_ardupilot_example, pg  # noqa: E402,F401
 
 def test_areas_rail_and_views_menu(pg):
     assert pg.locator(".areas .area-btn").all_inner_texts() == ["Recordings", "Sweeps", "Report"]   # TR5: the Report beside the areas
-    log = pg.locator("nav.rail .rail-log")
-    assert log.get_attribute("aria-disabled") == "true" and "Open a file to check it" in log.get_attribute("title")   # D7
-    assert not log.evaluate("e => e.disabled")                    # R48-F4: focusable, and pressing it says why
-    log.focus()
-    assert pg.evaluate("document.activeElement.getAttribute('aria-label')") == "Checks"
-    log.click(force=True)                                         # (Playwright treats aria-disabled as not enabled)
-    pg.wait_for_selector(".toast:has-text('Open a file to check it')")
-    assert pg.evaluate("window.__sv.state().panel") != "log"
+    # H (2026-12-25): the tools that need a file come with it - with none open the rail is the file list alone
+    assert pg.locator("nav.rail button").count() == 1 and pg.locator("nav.rail .rail-log").count() == 0
     # UR5: an empty start has no plots' bar; with a file, the views menu with nothing left out: new tab, open a template
     assert pg.locator(".more-tabs").count() == 0
     open_ardupilot_example(pg)
+    assert pg.locator("nav.rail button").evaluate_all("e => e.map(b => b.getAttribute('aria-label'))") == ["Data", "Create signals", "Compare runs", "Investigate", "Messages", "Checks"]
     pg.evaluate("window.__sv.setState({ ws: { ...window.__sv.state().ws, moreTabs: [] } })")   # nothing left out
     pg.locator(".more-tabs").click()
     items = pg.locator(".menu.ctx button").all_inner_texts()

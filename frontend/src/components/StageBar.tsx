@@ -126,6 +126,7 @@ export default function StageBar() {
   const spaceFits = useApp((s) => s.spaceDoes) === "fit";          // KB-1: the tooltips name the key Space has now
   const spanCells = gridCells(tab).cells.length;        // LY4: plots that span cells - the grid holds fewer plots
   const linkTabs = useApp((s) => s.linkXTabs);
+  const showLink = tab.plots.length > 1 || linkTabs || !tab.linkX;
 
   return (
     <div className="stage-bar">
@@ -145,15 +146,15 @@ export default function StageBar() {
           solo={solo} onSolo={tab.plots.length > 1 ? () => { useApp.setState({ soloPlot: !solo }); setPicker(false); } : undefined}
           drops={(r, c) => layoutDrops(tab, r, c)} />}
       </span>
-      <span className="sep" />
       {/* review 2026-11-16: a word, not "X" (it read like a close button) */}
-      <button className="btn link-x" aria-pressed={tab.linkX} onClick={actions.toggleLinkX} title={`${t("linkX")} (L)`}><Icon.Link /><span>{t("linkXShort")}</span></button>
+      {/* H: one plot has nothing to be linked with - the two are in ⋯ then; a link switched off, or on every tab, shows */}
+      {showLink && <><span className="sep" /><button className="btn link-x" aria-pressed={tab.linkX} onClick={actions.toggleLinkX} title={`${t("linkX")} (L)`}><Icon.Link /><span>{t("linkXShort")}</span></button>
       {/* ANB F10: Link X ▾ - also every tab: a tab switched to opens on the same time window */}
       <button className="iconbtn link-x-more" aria-haspopup="menu" aria-pressed={linkTabs || undefined} aria-label={t("anbLinkXMenu")} title={t("anbLinkXMenu")}
         onClick={(e) => openMenu(e, [
           { label: t("anbLinkXTab"), run: actions.toggleLinkX, checked: tab.linkX, cmd: "link" },
           { label: t("anbLinkXTabs"), run: actions.toggleLinkXTabs, checked: linkTabs, cmd: "link-tabs" },
-        ])}><Icon.Chevron width={12} height={12} /></button>
+        ])}><Icon.Chevron width={12} height={12} /></button></>}
       {/* W16: linking the value axes is rare - in the More menu (and the palette); shown here while it is on */}
       {tab.linkY && <button className="btn" aria-pressed onClick={actions.toggleLinkY} title={t("linkY")}><Icon.Link /><span className="hide-narrow">{t("linkYShort")}</span></button>}
       <span className="sep" />
@@ -168,6 +169,8 @@ export default function StageBar() {
         onClick={(e) => openMenu(e, [
           { label: `${t("zoomBack")} (Backspace)`, run: actions.zoomBack, disabled: !canBack, cmd: "zoomback" },
           { label: t("linkY"), run: actions.toggleLinkY, checked: !!tab.linkY, cmd: "linky" },
+          ...(showLink ? [] : [{ label: t("anbLinkXTab"), run: actions.toggleLinkX, checked: tab.linkX, cmd: "link" },
+            { label: t("anbLinkXTabs"), run: actions.toggleLinkXTabs, checked: linkTabs, cmd: "link-tabs" }]),
           { label: t("setLinesApply"), run: () => { actions.applyLineDefaults(); }, cmd: "restyle-lines" },     // UR14 (was in Settings)
           // MRp: the tab's states strip is found here too (its own + shows only once it has a row) - the same picker
           { label: t("mrsCmdTab"), run: () => useApp.setState({ stripPick: "tab" }), disabled: !hasRuns, cmd: "mrs-tab" },

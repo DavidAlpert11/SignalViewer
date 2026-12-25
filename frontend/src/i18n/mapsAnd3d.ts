@@ -192,7 +192,7 @@ export const en = {
   objAddOne: "Add",
   objByHand: "Add one by hand…",
   objAdvanced: "Advanced…",
-  objWhy: "Why?",
+  objWhyEach: "See why each…", objWhy: "Why?",
   objAdded: "added",
   objCls_truth: "truth", objCls_navigation: "navigation", objCls_receiver: "receiver", objCls_other: "other",
   objNamingTitle: "How to name your signals",

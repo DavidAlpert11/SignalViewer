@@ -114,6 +114,22 @@ describe("DS1 (palette): what a user types finds the command", () => {
       expect(bad).toEqual([]);
     });
   }
+  // H (2026-12-25): what left the first screens is found by the word a person types
+  const MOVED: [string, string, string][] = [
+    ["refresh", "רענון", "refreshall"], ["reload", "קריאה מחדש", "refreshall"], ["clear", "ניקוי", "clear"], ["live", "חי", "live"],
+    ["messages", "הודעות", "messages"], ["runs matrix", "מטריצת ריצות", "matrix"], ["cases", "תיקים", "cases"],
+    ["find similar", "חיפוש דומים", "span-similar"], ["state lane", "רצועת מצבים", "line-states"], ["step response", "תגובת מדרגה", "line-step"],
+    ["instruments", "מכשירים", "instruments"], ["slope", "שיפוע", "cursor-rates"], ["frequency", "תדירות", "cursor-rates"], ["1/ΔT", "1/ΔT", "cursor-rates"],
+    ["link time", "קישור זמן", "link"],
+  ];
+  for (const lang of ["en", "he"] as const) {
+    it(`H: what was folded, with the app in ${lang}`, () => {
+      const bad: string[] = [];
+      for (const [e, h, id] of MOVED)
+        for (const q of [e, h]) { const got = top3(lang, q); if (!got.includes(id)) bad.push(`${q} -> ${got.join(", ")} (want ${id})`); }
+      expect(bad).toEqual([]);
+    });
+  }
   // the sceptical pass of round IV: what a first-time user typed and found nothing (or not this)
   const IV: [string, string, string][] = [
     ["why differ", "למה שונות", "runs-parted"], ["where did they part", "היכן נפרדו", "runs-parted"],

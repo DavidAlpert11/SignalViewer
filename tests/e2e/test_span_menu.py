@@ -98,7 +98,7 @@ WIN2 = "window.__sv.state().ranges[window.__sv.state().ws.tabs[1].id]"
 
 def test_every_tab_keeps_the_window_and_the_cursors_when_on(pg):
     _two_tabs(pg)
-    pg.locator(".link-x-more").click()
+    pg.locator(".link-x-more, .stage-more").first.click()                      # H: one plot a tab - in ⋯
     menu_item(pg, "…and every tab")
     pg.wait_for_function("window.__sv.state().linkXTabs === true")
     pg.keyboard.press("Control+PageDown")

@@ -11,6 +11,7 @@
    - an answer to a question a case already holds (opened again, or the same span asked again) writes NOTHING: no Undo
      step, nothing unsaved. Its answer is compared with the snapshot (`snapshotDiff`), and the difference is shown;
      *Keep this answer* replaces the snapshot (one Undo step) - the snapshot never changes by itself. */
+import { unfold } from "./fewer";
 import { api, type RunInfo } from "./api";
 import { translate, type Lang, type TKey } from "./i18n";
 import { kindOf, type CaseKind, type CaseTemplate, type RefBy } from "./investigationKinds";
@@ -380,6 +381,7 @@ export async function templatesMenu(): Promise<MenuItem[]> {
 
 /** Ctrl+K: the Investigate panel at its cases; `mine`: and My investigations' menu open at its button. */
 export function showCases(mine = false) {
+  unfold("cases");
   useApp.setState({ panel: "investigate", panelChosen: true });
   window.setTimeout(() => {
     const el = document.querySelector<HTMLElement>(".cs-list");
