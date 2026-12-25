@@ -62,7 +62,7 @@ that input's row. The table and the charts keep the short name. The app says whe
 the file.
 
 **A parameters file per run.** Take a real one (XML or JSON), put `{{Kp}}` in place of each value, save it beside the study and set
-`params_template_file`. The command then gets `{{params_file}}`.
+`params_template_file`. The command then gets `{{params_file}}`. In JSON write it with no quotes, `"wind": {{wind}}`: a number is written as a number, a word gets its quotes. Inside a longer text the quotes are yours: `"out": "{{results_dir}}/a.csv"`.
 
 **A program started by its number** (`Program.exe -sweep 7`): write the command as usual, then *Run ▸ More ▸ Advanced ▸ Start each run by its number*.
 Before each round the app writes `permutations/permutations.json` where the program starts, `{"7": "-o ../stat/round_1 -per 7 …"}`, and your program

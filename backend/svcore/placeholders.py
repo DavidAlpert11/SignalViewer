@@ -4,8 +4,8 @@ No Jinja, no new dependency: a placeholder is `{{ name }}` (spaces allowed); the
 Values are escaped for the file format the template is written in:
 
 * ``xml``  - & < > " ' as entities (a value is safe inside an element or an attribute);
-* ``json`` - a number as a JSON number, a text as the inside of a JSON string (the template writes the
-  quotes: ``"name": "{{name}}"``; a number: ``"Kp": {{Kp}}``);
+* ``json`` - a whole JSON value, a text with its quotes: ``"Kp": {{Kp}}``, ``"wind": {{wind}}``; inside quotes the template has
+  (``"out": "{{round_dir}}/{{run_id}}.csv"``, and ``"wind": "{{wind}}"`` of a study saved before): the inside of that string;
 * ``raw``  - as it is (INI, plain text);
 * ``arg``  - one argument of a command line (`render_args`): as raw, but a number written as the number it is - an
   integral one as an integer (`30`, not the `30.0` of the study's floats), any other repr-exact (it reads back to the
@@ -106,7 +106,7 @@ def render(template: str, values: Mapping[str, Any], fmt: str = "raw", where: st
 
 def _render_json(template: str, values: Mapping[str, Any]) -> str:
     """JSON as a JSON writer writes it, whatever the value is: a place of its own gets the value whole ("PID" with its quotes, 4, true, null), one inside
-    a string - `"run_{{run_id}}"` - the value's text."""
+    a string - `"run_{{run_id}}"`, or the `"wind": "{{wind}}"` of a study saved before - what it always gave: the value's text."""
     out: List[str] = []
     at, inside = 0, False
     for m in PLACEHOLDER.finditer(template):
@@ -116,7 +116,7 @@ def _render_json(template: str, values: Mapping[str, Any]) -> str:
         v = values[_name(m)]
         if hasattr(v, "item"):
             v = v.item()
-        out.append(json.dumps(_text(v), ensure_ascii=False)[1:-1] if inside else _escape(v, fmt="json") if not isinstance(v, str) else json.dumps(v, ensure_ascii=False))
+        out.append(json.dumps(v, ensure_ascii=False) if isinstance(v, str) and not inside else _escape(v, fmt="json"))
         at = m.end()
     return "".join([*out, template[at:]])
 

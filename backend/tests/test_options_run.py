@@ -154,3 +154,27 @@ def test_the_parameters_file_is_json_whatever_the_values_are():
     text = study_edit._template(d)["launcher"]["params_template"]
     got = json.loads(placeholders.render(text, {**{c: "1" for c in placeholders.names(text)}, **values, "results_dir": "C:\\out"}, "json"))
     assert {c: got[c] for c in values} == values and got["out_dir"] == "C:\\out"
+
+
+@pytest.mark.parametrize("value, quoted, bare", [("calm", '"calm"', '"calm"'), (5, '"5"', "5"), (0.1, '"0.1"', "0.1"), (True, '"true"', "true"),
+                                                 ('a "b" \\ ג', '"a \\"b\\" \\\\ ג"', '"a \\"b\\" \\\\ ג"'), (None, '"null"', "null")])
+def test_a_template_saved_with_quotes_writes_what_it_always_wrote(value, quoted, bare):
+    """The app writes `"wind": {{wind}}`; a study saved before has `"wind": "{{wind}}"` for a column of words: both are JSON, and the old one gives the same file."""
+    from svcore import placeholders
+    for template, want in (('{"wind": "{{wind}}"}', quoted), ('{"wind": {{wind}}}', bare)):
+        text = placeholders.render(template, {"wind": value}, "json")
+        assert text == '{"wind": %s}' % want
+        json.loads(text)
+
+
+def test_the_old_quoted_template_runs(tmp_path):
+    """The whole way: a study saved in the quoted form, a word and a number in it, reaches the program."""
+    from option_study import starts, study
+    path = study(tmp_path, "text", file=True)
+    d = json.loads(open(path).read())
+    d["launcher"]["params_template"] = '{"run_id": "{{run_id}}", "mode": "{{mode}}", "gain": "{{gain}}", "wind": "{{wind}}", "out_dir": "{{results_dir}}"}\n'
+    d["launcher"].pop("template_auto", None)
+    with open(path, "w") as f:
+        json.dump(d, f)
+    loop.run_round(S.load(path), manual={"sets": [{"mode": "soft", "gain": 3}]})
+    assert sorted(starts(tmp_path)) == ["soft 3.0 0.0", "soft 3.0 10.0"] and S.load(path).launcher.params_template == d["launcher"]["params_template"]

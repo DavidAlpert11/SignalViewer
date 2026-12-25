@@ -52,7 +52,7 @@ _OPTIONS = {
     "start.pick": {"how": "spread", "n": 4},
     "launcher.submit": ["{{study_cli}}", "wrap", "{{study_dir}}/controller_run.py", "{{params_file}}"],
     "launcher.local_workers": 4,
-    "launcher.params_template": ("{\"run_id\": \"{{run_id}}\", \"controller\": \"{{controller}}\", \"filter_type\": \"{{filter_type}}\", "
+    "launcher.params_template": ("{\"run_id\": \"{{run_id}}\", \"controller\": {{controller}}, \"filter_type\": {{filter_type}}, "
                                  "\"kp\": {{kp}}, \"kd\": {{kd}}, \"fa\": {{fa}}, \"fb\": {{fb}}, \"q\": {{q}}, \"r\": {{r}}, "
                                  "\"wind\": {{wind}}, \"out\": \"{{results_file}}\"}\n"),
     "launcher.results": {"dir": "{{round_dir}}/results", "pattern": "*.csv", "clean": "always"},
