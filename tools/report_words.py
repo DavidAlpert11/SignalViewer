@@ -27,7 +27,7 @@ REPORT = ("rpTitleAuto", "rpTitleRuns", "rpIntro", "rdSummaryHint", "rpHReq", "r
           "rpIntroCombined", "rpHSweeps")
 CONCLUDE = re.compile(r'\b(cc_[a-z0-9_]+):\s*"((?:[^"\\]|\\.)*)"')       # what a Sweeps table says (svcore/sweep/conclude.py)
 # ... and how the page for the boss opens, the report's [[sweep]] the same (sweepsResults.ts)
-RESULT = ("bpChose", "bpNotYet", "bpNotYetWhy", "bpNotYetNone", "bpMineBest", "bpNextGoal", "bpIf", "bpThen", "bpHow", "rvNothingBeside", "bpCaption", "bpCaptionPlain")
+RESULT = ("bpChose", "bpNotYet", "bpNotYetWhy", "bpNotYetNone", "bpMineBest", "bpNextGoal", "bpIf", "bpThen", "bpHow", "rvNothingBeside", "rvBlank", "bpCaption", "bpCaptionPlain")
 # the page for the boss, whole (svcore/sweep/boss_page.py): wherever in the page's strings each one is
 BOSS = ("bpBy", "bpAllowed", "bpNoSteps", "bpNothingChanges", "bpTrust", "bpKnown", "bpMind", "bpChange", "bpNext", "bpNextChoose", "bpNextRecorded", "bpNextRecord", "bpNextCloser",
         "bpBack", "bpBackSome", "bpWorstOf", "bpOver", "bpWith", "rvEach", "rvLimitLine", "rvLost", "rvAxisJudged", "rvAtMost", "rvAtLeast", "rvAllTried", "rvTried", "rvTriedN",
