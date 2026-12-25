@@ -10,7 +10,7 @@ import { openMenu } from "./Overlays";
 import { intersect, saveCondition, union } from "../conditions";
 import { inkOn, stateColor } from "../values";
 import { glanceLabel } from "../templates";
-import { gapsSaid, qualityCauses, settleCursors, userPair } from "../quality";
+import { flagEvents, gapsSaid, qualityCauses, settleCursors, userPair } from "../quality";
 import { packSegs, segIndexAt, type Seg } from "../stripSegs";
 import { useSize } from "./chartUtil";
 import { SIGNAL_MIME } from "./PlotView";
@@ -172,14 +172,14 @@ export default function OverviewStrip() {
   }, [rid, dataVersion, hidden, glanceKey]);
   // OR-N1 / OR-D6: counted even with the strip folded away - the Checks button's mark (shell/panels Rail) reads them
   const checks = useCheckCounts(rid, !!run?.log, false);
-  const nFlags = ov?.flags.length ?? 0;
+  const nFlags = flagEvents(ov?.flags).length;
   // US-1: findings = what the app found by itself, counted once - data quality by cause, the log's own check, the
   // automatic flags (a gap flag that a data-quality cause already says is that finding, not a second one)
   const quality = useApp((s) => (rid ? s.quality[rid] : undefined));
   const nFound = useMemo(() => {
     if (!checks) return 0;
-    return checks.warn + nFlags - gapsSaid(qualityCauses(quality, lang), ov?.flags, run?.timeOffset ?? 0).size;
-  }, [checks, nFlags, quality, ov, lang, run?.timeOffset]);
+    return checks.warn + flagEvents(ov?.flags, gapsSaid(qualityCauses(quality, lang), ov?.flags, run?.timeOffset ?? 0)).length;
+  }, [checks, quality, ov, lang, run?.timeOffset]);
   useEffect(() => {
     // the rail's mark, the pill and the panel's verdict say one number
     const mark = checks && (checks.bad || nFound) ? { bad: checks.bad, warn: nFound } : null;
@@ -448,7 +448,7 @@ export default function OverviewStrip() {
           const found = nFound ? [nFound === 1 ? t("findingsOne") : t("findingsN", { n: nFound })] : [];
           return (
           <button className={`chipbtn ov-checks ${checks.bad ? "bad" : "warn"}`} data-bad={checks.bad} data-warn={checks.warn} data-flags={nFlags} data-found={nFound}
-            title={t("ovChecksHint")} onClick={() => useApp.setState({ panel: "log", checksRun: rid ?? null })}>
+            title={`${t("ovChecksHint")}\n${t("chkCovers", { n: ov?.scanned ?? 0 })}`} onClick={() => useApp.setState({ panel: "log", checksRun: rid ?? null })}>
             {checks.bad || checks.checked
               ? t("ovChecksLine", { list: [checks.bad ? t("chkBad", { n: checks.bad }) : t("ovNoneFailed"), ...found].join(" · ") })
               : found[0]}</button>);

@@ -99,6 +99,8 @@ export const en = {
   ovShow: "The run at a glance",
   ovHide: "Hide the strip",
   ovFlag_stuck: "{signal} holds {v} from {a} to {b} s ({s} s) - a frozen sensor?",
+  ovFlag_froze: "{signal} stopped changing at {a} s and held {v} to the end ({s} s) - a frozen sensor?",
+  ovFlag_repeats: "{signal} repeats the same few values from {a} to {b} s ({s} s) - a frozen reading?",
   ovFlag_saturated: "{signal} flat at its limit {v} from {a} to {b} s ({s} s) - out of headroom?",
   ovFlag_gap: "No samples from {a} to {b} s ({s} s)",
   ovFlag_dip: "{signal} goes to {v} from {a} to {b} s ({s} s) and comes back",

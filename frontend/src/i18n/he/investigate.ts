@@ -100,6 +100,8 @@ export const he: typeof en = {
   ovShow: "הריצה במבט אחד",
   ovHide: "הסתרת הפס",
   ovFlag_stuck: "{signal} תקוע על {v} מ-{a} עד {b} ש׳ ({s} ש׳) - חיישן קפוא?",
+  ovFlag_froze: "{signal} הפסיק להשתנות ב-{a} ש׳ ונשאר על {v} עד הסוף ({s} ש׳) - חיישן קפוא?",
+  ovFlag_repeats: "{signal} חוזר על אותם ערכים מ-{a} עד {b} ש׳ ({s} ש׳) - קריאה קפואה?",
   ovFlag_saturated: "{signal} שטוח בגבול שלו {v} מ-{a} עד {b} ש׳ ({s} ש׳) - נגמר המרווח?",
   ovFlag_gap: "אין דגימות מ-{a} עד {b} ש׳ ({s} ש׳)",
   ovFlag_dip: "{signal} עובר ל-{v} מ-{a} עד {b} ש׳ ({s} ש׳) וחוזר",

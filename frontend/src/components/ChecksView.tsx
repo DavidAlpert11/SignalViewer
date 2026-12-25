@@ -9,7 +9,7 @@ import { fmtNum, useT, type Lang, type TFn } from "../i18n";
 import { Icon } from "../icons";
 import { runLabels } from "../names";
 import { isolateUnits } from "../bidi";
-import { causeNames, gapsSaid, goToFinding, qualityCauses } from "../quality";
+import { causeNames, flagEvents, gapsSaid, goToFinding, qualityCauses } from "../quality";
 import HealthRow from "./HealthRow";
 import { ChecksBeside } from "./ChecksBeside";
 import { ChecksNames } from "./ChecksNames";
@@ -63,7 +63,8 @@ export const checksFileCounts = (cf: ChecksFile | null) => ({
 
 /** An automatic flag (svcore/overview.py: stuck, saturated, gap, spike) in words - the strip's tooltip and the
  *  Checks list say it the same way. */
-export const flagText = (t: TFn, lang: Lang, f: RunOverview["flags"][0]) => t(`ovFlag_${f.kind}` as "ovFlag_stuck", {
+export const flagText = (t: TFn, lang: Lang, f: RunOverview["flags"][0]) => t((f.kind === "stuck" && f.period ? "ovFlag_repeats"
+  : f.kind === "stuck" && f.end ? "ovFlag_froze" : `ovFlag_${f.kind}`) as "ovFlag_stuck", {
   signal: f.signal, a: fmtTime(f.a, lang), b: fmtTime(f.b, lang), s: fmtNum(f.b - f.a, lang, 3), v: f.value !== undefined ? fmtNum(f.value, lang, 5) : "" });
 const FLAG_CARDS = 8;
 
@@ -83,6 +84,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   // review 2026-11-25 (C1): the automatic flags the strip shows (Motor3 flat at its limit) are findings too - a
   // verdict that left them out read "no problems" above a saturated motor
   const [flags, setFlags] = useState<RunOverview["flags"] | null>(null);
+  const [notes, setNotes] = useState<NonNullable<RunOverview["notes"]>>([]);
   // 1.50: the findings are judged by the thresholds in force - asked again when the Settings' thresholds change or
   // the recording's thresholds file is kept / removed
   const auto = useApp((s) => s.autoEvents);
@@ -110,7 +112,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   useEffect(() => {
     let gone = false;
     setFlags(null);
-    api.overview(runId).then((r) => { if (!gone) setFlags(r.flags); }).catch(() => { if (!gone) setFlags([]); });
+    api.overview(runId).then((r) => { if (!gone) { setFlags(r.flags); setNotes(r.notes ?? []); } }).catch(() => { if (!gone) setFlags([]); });
     return () => { gone = true; };
   }, [runId, runKey]);
 
@@ -133,7 +135,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   const tOff = useApp((s) => s.runs.find((r) => r.id === runId)?.timeOffset ?? 0);
   const qIssues = useMemo(() => qualityCauses(q, lang), [q, lang]);
   const said = useMemo(() => gapsSaid(qIssues, flags, tOff), [qIssues, flags, tOff]);
-  const shownFlags = useMemo(() => (flags ?? []).filter((_, k) => !said.has(k)), [flags, said]);
+  const shownFlags = useMemo(() => flagEvents(flags, said), [flags, said]);
   const hRep = health !== null && health !== "none" ? health : null;
   // TM8 (spec ★ A1 / A2): one vocabulary with the report and `check` - a Fail only against a declared criterion (a
   // limit set in the Inspector, a checks file, a rule of the user's own check profile); what the app finds by itself
@@ -168,10 +170,11 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   const flagCards = flagsLast ? 3 : FLAG_CARDS;
   // US-1: every finding card goes to its place - the name is the link (zoom and cursor there; the signal joins the
   // active plot when the tab does not show it)
-  const flagCardsEl = shownFlags.slice(0, flagCards).map((f, k) => (
+  const flagCardsEl = shownFlags.slice(0, flagCards).map(({ f, with: others }, k) => (
     <li key={`f${k}`} className="card warn" data-flag={f.kind} data-flag-signal={f.signal}>
       <p className="card-title"><button className="linklike chk-go" title={t("chkGoHint")}
         onClick={() => goToFinding(f.a, f.b, f.signal ? `${runId}/${f.signal}` : undefined)}>{flagText(t, lang, f)}</button></p>
+      {others.length > 0 && <p className="card-meta chk-with">{t("chkWith", { list: others.slice(0, 4).join(", ") + (others.length > 4 ? ` +${others.length - 4}` : "") })}</p>}
       <div className="card-next"><button className="pchange span" title={t("healthSpan")}
         onClick={() => actions.showSpan(f.a, f.b)}>
         <bdi dir="ltr">{f.b > f.a ? `${fmtTime(f.a, lang)}–${fmtTime(f.b, lang)}` : fmtTime(f.a, lang)}</bdi></button></div>
@@ -202,6 +205,13 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
             )}
             {fl && flagCardsEl}
             {fl && nFlags > flagCards && <li className="card-meta">{t("chkFlagsMore", { n: nFlags - flagCards })}</li>}
+            {/* NC-3: a number of findings is read as "all that is wrong": what it covers is said with it */}
+            {(qIssues.length > 0 || nFlags > 0) && which !== "flags" && <li className="card-meta chk-covers">{t("chkCovers", { n: q?.checked ?? 0 })}</li>}
+            {data && notes.length > 0 && <li className="chk-notes" data-notes={notes.length}><h4 className="eyebrow">{t("chkNotes")}</h4>
+              {notes.map((x, k) => <p key={k} className="card-meta" data-note={x.kind}>{x.kind === "units"
+                ? t("noteUnits", { a: x.signal, ua: x.unitA ?? "", b: x.other ?? "", ub: x.unitB ?? "" })
+                : <button className="linklike chk-note-go" title={t("chkGoHint")} onClick={() => goToFinding(x.a, null, `${runId}/${x.signal}`)}>
+                    {t("noteLevel", { a: x.signal, l: fmtNum(x.before ?? 0, lang, 4), v: fmtNum(x.after ?? 0, lang, 4), t: fmtTime(x.a ?? 0, lang) })}</button>}</p>)}</li>}
             {/* the whole table of every signal's data quality stays one click away */}
             {data && qIssues.length > 0 && qIssues.length <= QUALITY_CARDS && (
               <li><button className="linklike chk-dq-all" onClick={() => useApp.setState({ qualityFor: runId })}>{t("chkQualityAll")}</button></li>

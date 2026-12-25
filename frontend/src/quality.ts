@@ -7,7 +7,7 @@ import { momentText } from "./moment";
 import { actions, activeTab, fileLabel, useApp } from "./store";
 import { fmtNum, translate, type TKey } from "./i18n";
 
-const KINDS = ["missing", "gaps", "duplicates", "backwards", "rateChanges"] as const;
+const KINDS = ["missing", "gaps", "duplicates", "backwards", "rateChanges", "frozen"] as const;
 
 /** Check the files just opened; announce those with something to say. */
 export async function checkQuality(runIds: string[]) {
@@ -20,7 +20,8 @@ export async function checkQuality(runIds: string[]) {
       const q = await api.runQuality(id);
       if (!useApp.getState().runs.some((r) => r.id === id)) continue;         // closed meanwhile
       useApp.setState((s) => ({ quality: { ...s.quality, [id]: q } }));
-      if (q.withIssues) found.push(id);
+      // (a frozen sensor is in the line over the plots and in Checks: no note of its own over the first look)
+      if (q.withIssues && (!q.count?.frozen || q.signals.some((s) => s.issues.some((k) => k !== "frozen")))) found.push(id);
     } catch { /* not checkable (closed, a derived run) */ }
   }
   const st = useApp.getState();
@@ -65,6 +66,21 @@ export function signalLines(s: SignalQuality, lang: "en" | "he"): string[] {
   if (s.duplicates) out.push(t("dqDuplicates", { n: s.duplicates.toLocaleString() }));
   if (s.backwards) out.push(t("dqBackwards", { n: s.backwards.toLocaleString() }));
   for (const c of s.rateChanges) out.push(t("dqRate", { at: momentText(c.t, lang, 5), from: n(c.from), to: n(c.to) }));
+  for (const f of s.frozen ?? []) out.push(t(f.period ? "dqRepeats" : f.end ? "dqFrozeEnd" : "dqFroze", { at: momentText(f.a, lang, 5), to: momentText(f.b, lang, 5), v: n(f.value, 4) }));
+  return out;
+}
+
+/** NC-7: the automatic flags as events - several signals that do one thing at one moment are one finding to read, with
+ *  the strongest first (svcore/overview.py `together`). `skip`: flags said elsewhere (gapsSaid). */
+export interface FlagEvent { f: RunOverview["flags"][0]; with: string[] }
+export function flagEvents(flags: RunOverview["flags"] | null | undefined, skip?: Set<number>): FlagEvent[] {
+  const out: (FlagEvent & { id?: number })[] = [];
+  (flags ?? []).forEach((f, k) => {
+    if (skip?.has(k)) return;
+    const e = f.event === undefined ? undefined : out.find((x) => x.id === f.event);
+    if (e) e.with.push(f.signal);
+    else out.push({ f, with: [], id: f.event });
+  });
   return out;
 }
 
@@ -81,11 +97,12 @@ export function placeOf(s: SignalQuality): { at: number | null; end: number | nu
 export function qualityCauses(q: RunQuality | undefined, lang: "en" | "he"): Cause[] {
   const by = new Map<string, Cause>();
   for (const s of q?.signals ?? []) {
-    if (!s.issues.length) continue;
-    const lines = signalLines(s, lang), key = lines.join("\n");
+    const kinds = s.issues.filter((k) => k !== "frozen");             // (a flag of the recording: a card of its own)
+    if (!kinds.length) continue;
+    const lines = signalLines({ ...s, frozen: [] }, lang), key = lines.join("\n");
     const c = by.get(key);
     if (c) c.names.push(s.name);
-    else by.set(key, { lines, names: [s.name], kinds: s.issues, ...placeOf(s) });
+    else by.set(key, { lines, names: [s.name], kinds, ...placeOf(s) });
   }
   return [...by.values()];
 }

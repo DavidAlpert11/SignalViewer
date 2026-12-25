@@ -73,3 +73,28 @@ def test_a_commands_own_pulse_is_what_was_asked_for(tmp_path):
     cmd = np.where((T > 50) & (T < 51.5), 10.0, 0.0) + r.normal(0, 0.01, T.size)
     s, rid = _write(tmp_path, {"time": T, "roll_cmd": cmd, "roll": cmd + r.normal(0, 0.05, T.size), "z": r.normal(0, 1, T.size)})
     assert line(s, rid)["signal"] != "roll_cmd"
+
+
+def test_a_persons_pump_file_is_read_whole(tmp_path):
+    """NC-2 / NC-3 / NC-7: "2 findings" and "One more finding." hid that a sensor had frozen; the flow's dip was counted
+    apart from the pressure's; the speed's step and the temperature in F were said nowhere."""
+    r = np.random.default_rng(5)
+    n = 3600
+    t = 1793697300 + np.arange(n) * 0.5
+    p, q = 6.19 + r.normal(0, 0.03, n), 41 + r.normal(0, 0.5, n)
+    p[1979:1991] -= 1.9
+    q[1979:1991] -= 9
+    base = 38 + 3.4 * np.arange(n) / n
+    vib = np.round(0.8 + r.normal(0, 0.1, n), 3)
+    vib[2600:] = 0.821
+    cols = {"Time": [""] + [__import__("datetime").datetime.fromtimestamp(x, __import__("datetime").timezone.utc).strftime("%d/%m/%Y %H:%M:%S.%f")[:-5] for x in t]}
+    for name, unit, y in (("Pressure", "bar", p), ("Flow", "l/min", q), ("Temp in", "C", base + r.normal(0, 0.15, n)),
+                          ("Temp out", "F", (base - 0.4 + r.normal(0, 0.15, n)) * 1.8 + 32), ("Vibration", "g", vib), ("Speed", "rpm", np.where(np.arange(n) < 1800, 1450, 1750) + np.round(r.normal(0, 3, n)))):
+        cols[name] = [unit] + ["%.3f" % v for v in y]
+    s, rid = _write(tmp_path, cols)
+    a = {k: (v.replace("\u2068", "").replace("\u2069", "") if isinstance(v, str) else v) for k, v in line(s, rid).items()}
+    assert a["short"].endswith("for 6 s and came back, at 09:31:29, and Flow with it") and a["short"].startswith("Pressure went from 6.") and a["n"] == 2, a["short"]
+    assert "Vibration stopped changing at 09:36:40 and held 0.821 g to the end, 8 min 20 s" in a["brief"], a["brief"]
+    assert "Speed went from 1450 to 1750 rpm at 09:30:00 and stayed there" in a["brief"]
+    assert "Temp in (C) and Temp out (F) are one quantity in two units" in a["brief"]
+    assert "UTC" not in s.get(rid).load_report["clockStart"]

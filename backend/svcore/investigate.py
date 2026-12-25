@@ -324,7 +324,7 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
     """Investigation step 7: a run's phases (its mode / phase signal) and automatic flags - stuck and
     saturated signals, gaps in the recording, spikes. `r` is the file's Run; files with more than
     `wide` signals are scanned on their first `wide` only (said in the result)."""
-    from svcore import overview as ov
+    from svcore import overview as ov, units, worth_knowing as wk
     names = list(r.signals)
     run_end = float(r.end_time + (r.time_offset or 0))
     # the first candidate that reads as phases: one changing at every message is passed over (MAX_PHASES)
@@ -341,6 +341,9 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
         phases = ov.phases(t, y, {str(k): v for k, v in (r.signals[cand].labels or {}).items()}, run_end)
         break
     flags: List[dict] = []
+    notes: List[dict] = []                               # NC-3: what it holds that is no fault (svcore/worth_knowing.py)
+    held: list = []
+    own_units = getattr(r, "_flightlog", None) is None and not str(r.file_path or "").lower().endswith((".nmea", ".bin", ".tlog", ".ulg", ".mcap"))
     flags += ov.gaps(np.asarray(r.time) + float(r.time_offset or 0))
     scanned = 0
     for n in names[:wide]:
@@ -352,7 +355,24 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
         except (KeyError, ValueError):
             continue
         scanned += 1
-        flags += ov.scan(n, t, y, src.discrete(f"{run_id}/{n}"))
+        discrete = src.discrete(f"{run_id}/{n}")
+        got = ov.scan(n, t, y, discrete)
+        step = float(np.median(np.diff(t))) if got and len(t) > 1 else 0.0
+        flags += [{**f, "step": step} for f in got]
+        if not discrete:
+            ok = np.isfinite(y) & np.isfinite(t)
+            tt, yy = np.asarray(t, float)[ok], np.asarray(y, float)[ok]
+            lv = wk.level_change(tt, yy)
+            if lv:
+                notes.append({"kind": "level", "signal": n, "a": lv["t"], "b": lv["t"], "before": lv["before"], "after": lv["after"], "score": lv["score"]})
+            # a log or a protocol writes its own units by definition (rad/s in one message, deg/s in the next): no news there
+            if own_units:
+                unit = sg.unit or units.unit_of(n)
+                if unit:
+                    held.append((n, unit, tt, yy))
+    notes = sorted(notes, key=lambda x: -x["score"])[:5]
+    for p in wk.two_units(held):
+        notes.append({"kind": "units", "signal": p["a"], "other": p["b"], "unitA": p["unitA"], "unitB": p["unitB"], "a": None, "b": None})
     # rows the user put in the strip: each named state signal's stretches of one value
     row_out: Dict[str, List[dict]] = {}
     for n in rows or []:
@@ -364,7 +384,7 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
         except (KeyError, ValueError):
             continue
         row_out[n] = ov.phases(t, y, {str(k): v for k, v in (row_sig.labels or {}).items()}, run_end)[:5000]
-    return {"phaseSignal": ph_name, "phases": phases, "rows": row_out, "flags": ov.rank(flags),
+    return {"phaseSignal": ph_name, "phases": phases, "rows": row_out, "flags": ov.together(ov.rank(flags)), "notes": notes,
             "start": float(r.start_time + (r.time_offset or 0)), "end": run_end,
             "scanned": scanned, "partial": len(names) > wide}
 
