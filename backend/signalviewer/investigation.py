@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from app.reportparts_base import S
-from app.reportparts_investigate import between, look_first, none_said, nums, short_head, short_said, shift_number, shift_row, story_at, story_sentence, strength, tsec
+from app.reportparts_investigate import answer_sentence, between, look_first, none_said, nums, short_head, short_said, shift_number, shift_row, story_at, story_sentence, strength, tsec
 from app.store import Store
 from svcore import verdicts as vd
 from svcore.investigate_runs import ChangedRequest, PartedRequest, RequestError, what_changed, where_parted
@@ -103,6 +103,7 @@ def parted(a) -> Tuple[int, Dict[str, Any], List[str]]:
     if a.plot and os.path.splitext(a.plot)[1].lower() not in (".png", ".svg"):
         raise RequestError(f"--plot {a.plot}: the picture is a .png or an .svg.")
     res = where_parted(st._source(), req)
+    res["answer"]["text"] = answer_sentence(res, "en")
     picture = parted_plot(st, res, a.plot, max(1, a.plot_top)) if a.plot else None
     for key in ("ranked", "already", "same"):
         res[key] = [_quiet({k: v for k, v in x.items() if k not in ("idA", "idB")}) for x in res[key]]
@@ -238,7 +239,7 @@ def story_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
     ref = inv.get("reference", "A")
     lf = inv.get("lookFirst") or {}
     out = []
-    line = look_first(lf, ref, "en", rng=_span(inv), story=st)
+    line = look_first(lf, ref, "en", rng=_span(inv))
     if line:
         out.append(line)
     shown = st if full else [e for e in st if e.get("brief")]
@@ -264,10 +265,10 @@ def parted_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
     shift = f", A moved by {-inv['shift']:.6g} s" if inv.get("shift") else ""
     rng = {"whole": "the whole overlap", "span": "the span", "event": "up to the event"}.get(r["kind"], r["kind"])
     out = [f"Where {inv['a']['name']} (A) and {inv['b']['name']} (B) parted - {how}{shift}; {rng}: "
-           f"{tsec(r['t0'])} .. {tsec(r['t1'])} s (B's time)", CAVEAT, ""]
+           f"{tsec(r['t0'])} .. {tsec(r['t1'])} s (B's time)", answer_sentence(inv, "en"), CAVEAT, ""]
     few = inv.get("fewShared")
     if few:                                       # finding 22: probably not runs of one system - said first
-        out[2:2] = [S["en"]["pa_few1" if few["common"] == 1 else "pa_few"].format(n=few["common"], a=few["a"], b=few["b"], ta="A", tb="B")]
+        out[3:3] = [S["en"]["pa_few1" if few["common"] == 1 else "pa_few"].format(n=few["common"], a=few["a"], b=few["b"], ta="A", tb="B")]
     differs = inv["inputs"]
     out.append("What differs in the inputs (of every signal both have):")
     if differs:

@@ -1034,6 +1034,9 @@ def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Op
         xs = [by[n] for n in names if n in by]
         lines.append({"t": min((x["t"] for x in xs), default=g["t0"]), "kind": "parted", "signals": names, "group": gi,
                       "tUncertainty": max((x.get("tUncertainty") or 0.0) for x in xs) if xs else 0.0,
+                      # together: the window all of them left in (the answer's own: svcore/parted_answer.py)
+                      **({"between": [min(x["t"] - (x.get("tUncertainty") or 0.0) for x in xs), max(x["t"] + (x.get("tUncertainty") or 0.0) for x in xs)]}
+                         if len(xs) > 1 and any(x.get("tUncertainty") for x in xs) else {}),
                       "up": [bool(x.get("up")) for x in xs],
                       "artefact": [x["name"] for x in xs if x.get("artefact")],
                       **({"afterCascade": True} if xs and all(x.get("afterCascade") for x in xs) else {})})

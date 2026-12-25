@@ -113,6 +113,11 @@ export class Story {
     return groups.length + e.signals.filter((x) => !inside.has(x)).length;
   }
 
+  /** an event's time: the window several left in together, else its own */
+  at(e: PartedEvent, from = -Infinity, to = Infinity): string {
+    const w = (e as E).between as [number, number] | undefined;
+    return w ? this.when((w[0] + w[1]) / 2, (w[1] - w[0]) / 2, from, to) : this.when(e.t, e.tUncertainty, from, to);
+  }
   /** when: the time, or - uncertain - the range it lies in (within the range looked at: `from` .. `to`) */
   when(t: number, u?: unknown, from = -Infinity, to = Infinity): string {
     const un = typeof u === "number" ? u : 0;
@@ -269,22 +274,11 @@ export class Story {
       { names: this.names(x.signals), t: this.s(x.t) }));
   }
 
-  /** *Where to look first*: the first parting; the first thing the other run did that the reference never did. */
-  lookFirst(lf: { parted?: PartedEvent | null; event?: PartedEvent | null; shift?: PartedEvent } | undefined, from = -Infinity, to = Infinity,
-    story: PartedEvent[] = []): string[] {
-    if (lf?.shift) return [this.shift(lf.shift as E)];     // IV10: one shift in time explains every parting - that first
+  /** What stands beside the answer ("which came first" - the backend's sentence): one shift in time that explains every
+   *  parting, else the first thing the other run did that the reference never did. */
+  beside(lf: { event?: PartedEvent | null; shift?: PartedEvent } | undefined, from = -Infinity, to = Infinity): string[] {
+    if (lf?.shift) return [this.shift(lf.shift as E)];     // IV10: said by itself
     const out: string[] = [];
-    const p = lf?.parted;
-    if (p?.kind === "copy") out.push(this.tr((p.signals?.length ?? 0) > 1 ? "stLookCopyMany" : "stLookCopy",
-      { names: this.names(p.signals, 3), at: this.when(p.t, p.tUncertainty, from, to) }));
-    else if (p?.kind === "drift") out.push(this.tr("stLookDrift", { names: this.names(p.signals, 3), at: this.when(p.t, p.tUncertainty, from, to) }));
-    else if (p) {
-      // the account's own line says whether it switched (a named state) or parted (a number that stepped)
-      const full = story.find((e) => e.kind === p.kind && e.t === p.t && e.signals?.join("|") === p.signals?.join("|")) ?? p;
-      const sw = p.kind === "state" && !stepped(full), many = (p.signals?.length ?? 0) > 1;
-      out.push(this.tr(sw ? (many ? "stLookSwitchedMany" : "stLookSwitched") : many ? "stLookPartedMany" : "stLookParted",
-        { names: this.names(p.signals, 3), at: this.when(p.t, p.tUncertainty, from, to) }));
-    }
     const e = lf?.event;
     if (e) {
       const known = ["outside", "relation", "jump", "limit", "state", "runaway", "nodata", "ends", "singular", "cascade", "parted", "drift", "copy"];

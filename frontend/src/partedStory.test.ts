@@ -76,7 +76,7 @@ describe("every kind as a sentence", () => {
     expect(say(13)).toBe("B is A, 0.37 s later (3 signals agree): lined up that way nothing parts");
     expect(say(14)).toBe("speed, pos: the same in A as in B, 0.37 s later; the other 2 signals not shifted: lined up that way 3 of 4 "
       + "signals still part - the first then is x (40.01 s); it grows from 0.1 s to 0.6 s through the run (3 s to 57 s): clocks at different rates?");
-    expect(plain(st.lookFirst({ parted: EV[0], event: null, shift: EV[13] })[0])).toBe(say(13));
+    expect(plain(st.beside({ event: EV[2], shift: EV[13] })[0])).toBe(say(13));
     expect(plain(st.line({ ...EV[13], partedWithout: 40, checked: 16 }))).toMatch(/nothing parts \(judged again: the first 16 that parted\)$/);
   });
   it("IV10: the shift as a reader uses it, and as a row of what differs (the report's shift_number / shift_row)", () => {
@@ -106,11 +106,11 @@ describe("every kind as a sentence", () => {
     expect(plain(st.when(1, 2, 0))).toBe("between 0 and 3 s");
     expect(plain(st.when(8.02, 0))).toBe("8.02 s");
   });
-  it("where to look first: the first parting, and the first thing the other run did that the reference never did", () => {
-    const lf = st.lookFirst({ parted: EV[0], event: EV[2] }).map(plain);
-    expect(lf[0]).toBe("ctrl.elevator, nav.q parted first (8.02 s)");
-    expect(lf[1]).toBe("The first thing B did that A never did: two signals stopped tracking - nav.q, true.q, nav.speed and 1 more (8.02 s)");
-    expect(st.lookFirst(undefined)).toEqual([]);
+  it("beside the answer: the first thing the other run did that the reference never did", () => {
+    const lf = st.beside({ event: EV[2] }).map(plain);
+    expect(lf).toHaveLength(1);
+    expect(lf[0]).toBe("The first thing B did that A never did: two signals stopped tracking - nav.q, true.q, nav.speed and 1 more (8.02 s)");
+    expect(st.beside(undefined)).toEqual([]);
   });
   it("a line's signals for the plots: a relation's pairs, else its signals", () => {
     expect(lineSignals(EV[2])).toEqual(["nav.q [deg/s]", "true.q [deg/s]", "nav.speed [m/s]", "true.speed [m/s]"]);
@@ -138,13 +138,8 @@ describe("a number with few levels steps; a named state switches (the report's a
   it("a named state still switches", () => {
     expect(plain(st.line(named))).toBe("nav.status is DEGRADED in B from here, where A has OK - the first parting (A does not take this value then)");
   });
-  it("where to look first: a stepped number parted, a named state switched; plural in Hebrew", () => {
-    const lf = (p: PartedEvent) => plain(st.lookFirst({ parted: { t: p.t, kind: "state", signals: p.signals, run: "B" } }, 0, 40, [p])[0]);
-    expect(lf(torque)).toBe("motor.torque parted first (3 s)");
-    expect(lf(named)).toBe("nav.status switched first (14.34 s)");
+  it("every Hebrew line is filled", () => {
     const sh = new Story(fill(he as Record<string, string>), "he", "A");
-    const two = plain(sh.lookFirst({ parted: { t: 8.02, kind: "parted", signals: ["a", "b"] } })[0]);
-    expect(two).toContain("נפרדו ראשונים");
     for (const e of [torque, gain, flag]) expect(sh.line(e)).not.toMatch(/\{\w+\}/);
   });
 });
@@ -197,14 +192,12 @@ describe("the shift's sentences agree in number (Hebrew), as the report's do", (
   });
 });
 
-describe("two sums of noise drifting apart (M1): one quiet line, and where to look first only when nothing else parted", () => {
+describe("two sums of noise drifting apart (M1): one quiet line", () => {
   const dr: PartedEvent = { t: 0.4, kind: "drift", signals: ["BAT.CurrTot [Ah]", "BAT.EnrgTot [Wh]"], tUncertainty: 0 };
-  it("the line and where to look first, in English and Hebrew", () => {
+  it("the line, in English and Hebrew", () => {
     const se = new Story(fill(en as Record<string, string>), "en", "A"), sh = new Story(fill(he as Record<string, string>), "he", "A");
     expect(plain(se.line(dr))).toBe("BAT.CurrTot, BAT.EnrgTot: A and B drift apart as two sums of independent noise do - the difference grows like a random walk, with no event");
-    expect(plain(se.lookFirst({ parted: dr })[0])).toContain("Only BAT.CurrTot, BAT.EnrgTot parted (0.4 s)");
     expect(plain(sh.line(dr))).toContain("כמו הילוך מקרי");
-    expect(plain(sh.lookFirst({ parted: dr })[0])).toContain("רק ב-BAT.CurrTot, BAT.EnrgTot");
   });
 });
 
@@ -250,12 +243,10 @@ describe("copies until a moment, and differences of single samples (the report's
   const se = new Story(fill(en as Record<string, string>), "en", "A"), sh = new Story(fill(he as Record<string, string>), "he", "A");
   const one: PartedEvent = { t: 40.01, kind: "copy", signals: ["s0"], first: true };
   const many: PartedEvent = { ...one, signals: ["s0", "s1", "s2", "s3"] };
-  it("one line; where to look first: one recording until then", () => {
+  it("one line", () => {
     expect(plain(se.line(one))).toBe("s0: A and B are copies of each other until here - from here each has its own values");
     expect(plain(se.line(many))).toContain("4 signals (s0, s1, s2, s3): A and B are copies");
-    expect(plain(se.lookFirst({ parted: many })[0])).toContain("The runs are one recording until 40.01 s");
     expect(plain(sh.line(one))).toContain("העתקים זו של זו עד כאן");
-    expect(plain(sh.lookFirst({ parted: many })[0])).toContain("הריצות הן הקלטה אחת עד");
   });
   it("a single sample is a quiet note", () => {
     const tr = fill(en as Record<string, string>);

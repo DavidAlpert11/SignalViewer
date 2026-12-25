@@ -350,7 +350,9 @@ def test_the_cli_tells_the_story_as_the_route(capsys):
     assert main(["parted", a, b]) == 0
     out = capsys.readouterr().out.splitlines()
     head = next(i for i, ln in enumerate(out) if ln.startswith("What happened, in order (A is the reference"))
-    assert out[head - 1].startswith("Where to look first: ctrl.elevator, nav.q parted first")
+    answer = next(ln for ln in out if " came first" in ln)               # the one answer, on top
+    assert "ctrl.elevator" in answer and "nav.q" in answer and out.index(answer) < head
+    assert out[head - 1].startswith("Also worth a look: the first thing B did that A never did")
     assert head < next(i for i, ln in enumerate(out) if ln.startswith("Parted, earliest first"))
     lines = out[head + 1:]
     assert "parted first" in lines[0] and "nav.q" in lines[0]
@@ -698,15 +700,15 @@ def test_a_hole_in_one_runs_samples_is_told_as_no_data_with_where_it_is():
                                t1=60.0)["story"] if e["kind"] == "nodata"]      # a hole outside the range asked: nothing
 
 
-def test_two_runs_with_no_common_variation_are_said_so_beside_the_same():
+def test_two_noise_floors_are_compared_by_level_and_scatter_with_nothing_left_to_say():
     from signalviewer.investigation import parted_lines
     from tests.test_divergence_invariants import ask
     t = np.round(np.arange(0, 60, 0.01), 9)
     rng = np.random.default_rng(3)
     res = ask({"n": (t, rng.normal(0, 1, len(t)))}, {"n": (t, rng.normal(0, 1, len(t)))})
-    assert res["same"][0]["unrelated"]
+    assert res["same"][0]["onlyNoise"] and "unrelated" not in res["same"][0]
     text = "\n".join(parted_lines({**res, "a": {"name": "a", "file": "a"}, "b": {"name": "b", "file": "b"}}))
-    assert "of which A and B share no common variation - only their level and spread can be compared: n" in text
+    assert "No signal left its own noise." in text and "share no common" not in text
 
 
 def test_a_switch_is_told_at_one_moment_in_the_account_and_the_table():
@@ -762,7 +764,7 @@ def _copies(n):
 def test_copies_until_a_moment_are_said_as_that(n):
     """The core's `copy`: copies of each other until t, then each its own values - one line (with the count), a fair
     first parting ("one recording until 40 s"), never a level change or another event of theirs."""
-    from app.reportparts_investigate import look_first, story_sentence
+    from app.reportparts_investigate import answer_sentence, story_sentence
     r = _parted(*_copies(n))
     assert [x.get("copy") for x in r["ranked"]] == [True] * n
     lines = [e for e in r["story"] if e["brief"]]
@@ -771,8 +773,7 @@ def test_copies_until_a_moment_are_said_as_that(n):
     said = story_sentence(lines[0], "A")
     assert "A and B are copies of each other until here - from here each has its own values" in said
     assert ("%d signals (" % n in said) == (n > 1)
-    look = look_first(r["lookFirst"], "A")
-    assert ("the runs are one recording until 40.01 s" in look) == (n > 1)
+    assert answer_sentence(r).startswith("The runs are copies of each other until s0")
     assert "העתקים זו של זו" in story_sentence(lines[0], "A", "he")
 
 

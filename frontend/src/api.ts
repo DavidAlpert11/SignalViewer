@@ -1,6 +1,7 @@
 import type { ClockInfo, CounterInfo, TimingShape } from "./msgTiming";
 import type { Structure } from "./store/model";
 import { translate } from "./i18n";
+import type { NoiseVerdict } from "./noise";
 import { batcher } from "./dataBatch";
 import type { GlanceItem, GlanceStat, MapObject, PinnedSearch } from "./store";
 
@@ -253,10 +254,9 @@ export interface TolEntry { abs?: number; pct?: number; time?: number; outside_p
 export interface Tolerances { default: TolEntry; signals: Record<string, TolEntry> }
 export interface DiffTrace { t: number[]; d: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[]; out: [number, number][] }
 export interface CompareRow { id: string; valid: boolean; matchPct?: number; samples?: number; rmsDiff?: number; maxAbsDiff?: number; meanDiff?: number; rmsPct?: number; correlation?: number; withinPct?: number; pass?: boolean; outsidePct?: number; trace?: DiffTrace;
-  /** CC20: the RMS difference over the baseline's own sample-to-sample noise (none for a noiseless signal) */
-  noiseRatio?: number }
+  /** CC20: the RMS difference over the baseline's own sample-to-sample noise (none for a noiseless signal) */ }
 export interface CompareFileStats { run: string; mean: number | null; std: number | null; min: number | null; max: number | null; rms: number | null }
-export interface CompareDiff { run: string; rmsDiff: number; rmsPct: number; maxAbsDiff: number; meanDiff: number; stdDiff: number; correlation: number; withinPct?: number | null; pass?: boolean | null; outsidePct?: number | null }
+export interface CompareDiff { run: string; noise?: NoiseVerdict | null; rmsDiff: number; rmsPct: number; maxAbsDiff: number; meanDiff: number; stdDiff: number; correlation: number; withinPct?: number | null; pass?: boolean | null; outsidePct?: number | null }
 /** RE2: what the report's ready-made parts would find in the open files (backend/app/reportparts.py scan) */
 /** N16: one element of the chain (svcore/chain.py): a loop, a sensor, a model datum, a solution, a mixer output */
 export interface ChainElement {
@@ -328,6 +328,8 @@ export interface CompareAllRow {
   /** C13: the signal of each file in this row (run id -> name), when names differ by their unit */
   sigs?: Record<string, string>;
   meanSpread?: number | null; stdSpread?: number | null; worstRmsDiff?: number | null; worstRmsPct?: number | null;
+  /** against the signal's own noise: the verdict that speaks for the row (each file's: `diffs`) */
+  noise?: NoiseVerdict | null;
   worstMaxAbs?: number | null; minCorrelation?: number | null; pass?: boolean | null;
   matchPct?: number | null; profile?: (number | null)[] | null;
   /** 26.U5: the tolerance it is judged by, its own entry's key (null: every signal's), left out */
@@ -1191,13 +1193,21 @@ export interface PartedSignal {
    *  server made (the angle between the runs' attitudes: no ids, `of` its components) */
   thresholdAt?: number; artefact?: string; afterCascade?: boolean; drift?: "walk"; unrelated?: boolean;
   /** the runs were copies of each other until t; beyond the threshold for 1 - 2 samples (no parting) */
-  copy?: boolean; fromStart?: boolean; short?: { count: number; t: number; samples: number }; pseudo?: string; of?: string[];
+  copy?: boolean; fromStart?: boolean;
+  /** how far out, in times the noise it was found against ("digits": noise-free, times its last written digit); the
+   *  samples in common when too few to know the noise; a slow noise not told from a slow difference */
+  times?: number | null; timesOf?: "noise" | "digits"; few?: number; wanders?: boolean; onlyNoise?: boolean;
+  short?: { count: number; t: number; samples: number }; pseudo?: string; of?: string[];
 }
 /** IV9: one line of the story of a divergence (backend svcore/divergence_story.py; `kind` is an open word - a kind
  *  added later is said by its name). The fields each kind carries are in that module's docstring. */
 export interface PartedEvent { t: number; kind: string; signals: string[]; brief?: boolean; run?: "A" | "B"; tUncertainty?: number;
   [field: string]: unknown }
+/** Which signal parted first - one answer (backend svcore/parted_answer.py), and its sentence: the one the report and the
+ *  command line print too. Those that cannot be ordered are named together. */
+export interface PartedAnswer { kind: "first" | "shift" | "already" | "none"; text: { en: string; he: string }; signals?: string[]; t0?: number; t1?: number }
 export interface DivergenceResult {
+  answer: PartedAnswer;
   runsA: string[]; runsB: string[]; align: PartedAlign; shift: number; alignSignal?: string; state?: { name: string; value: number; text?: string };
   range: { kind: PartedRange; t0: number; t1: number; event: number | null; eventA: number | null };
   cols: number; settings: { k: number; floor: number; persist: number };

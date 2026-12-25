@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore import against_noise as an
 from svcore import reportparts as rp
 from svcore.verdicts import fmt_row
 from app.reportparts_base import (dist, fmt, KNOWN, NumberError, WordsError, _label, _name, options, PALETTE, Part, PartError, run_color, pct, _runs, run_label, run_tag, S,
@@ -24,6 +25,7 @@ from app import reportparts_verdicts as _rv
 from app.reportparts_fidelity import fidelity as _fidelity
 from app import reportparts_campaign as _campaign
 from app import reportparts_investigate as _investigate
+from app.reportparts_investigate import answer_sentence, noise_said
 
 # ------------------------------------------------------------------------------------------------ tracking
 
@@ -908,6 +910,18 @@ def _shift_note(p: Part, base: str, others: List[str], names: List[str], other_i
                                            when=p.S["diff_later" if later > 0 else "diff_earlier"]))
 
 
+def _parted(store, base: str, other: str) -> Tuple[Optional[Dict], Dict[str, Dict]]:
+    """(Where `other` parted from `base`, its judged signals by the base's name) on the times as recorded - the answer of
+    the app's *Where they parted*; (None, {}) when the two cannot be asked (no name in common, no common time)."""
+    from svcore.investigate_runs import PartedRequest, RequestError, where_parted
+    try:
+        res = where_parted(store._source(), PartedRequest(runsA=[base], runsB=[other], align="aligned", cols=1, spark=1))
+    except RequestError:
+        return None, {}
+    mine = {x["name"]: x["a"] for x in res.get("pairedAs") or []}
+    return res, {mine.get(x["name"], x["name"]): x for k in ("ranked", "already", "same") for x in res[k] if not x.get("pseudo")}
+
+
 def differences(p: Part, rids: List[str], arg: str, o: Dict):
     st, S_ = p.store, p.S
     if len(rids) < 2:
@@ -923,6 +937,8 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
                   | {st.get(r).name + ": " + n for r in others for k, n in onames[r].items() if k not in bnames})
     small = o.get("small", 0.02)
     large = max(o.get("large", 0.10), small)            # TR18: a tolerance above 10 % - nothing under it is "large"
+    limited = o.get("small") is not None or o.get("large") is not None     # a person's own limits: said beside, and they decide what is listed
+    parted = {r: _parted(st, base, r) for r in others}
     rows, skipped, apart = [], 0, []
     for k in common:
         name = bnames[k]
@@ -933,7 +949,7 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
         tb, yb = _sig(st, bid)
         state = st.is_state(bid)
         blab = st.labels(bid)
-        worst = None
+        worst, said, every = None, {}, {base: (tb, yb)}
         for r in others:
             oid = f"{r}/{onames[r][k]}"
             to, yo = _sig(st, oid)
@@ -946,6 +962,8 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
             d: Optional[Dict] = {"overall": 0.0, "peak": 0.0, "same": True}
             if not (len(tb) == len(to) and np.array_equal(tb, to) and np.allclose(yb, yo, equal_nan=True, rtol=0, atol=0)):
                 d = rp.difference((tb, yb), (to, yo), name, state)
+            every[r] = (to, yo)
+            said[r] = an.verdict((tb, yb), (to, yo), name, item=parted[r][1].get(name))
             if d is None:
                 continue
             d.update({"name": name, "rid": r, "oid": oid, "bid": bid, "state": state})
@@ -954,6 +972,8 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
             if worst is None or max(d["peak"], d["overall"]) > max(worst["peak"], worst["overall"]):
                 worst = d
         if worst is not None:
+            an.against_others(said, every, base)
+            r, worst["noise"] = min(said.items(), key=lambda x: x[1] is not an.worst(list(said.values())))
             rows.append(worst)
     if not rows and apart:
         r, (b0, b1), (o0, o1) = apart[0]
@@ -962,15 +982,22 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
     if not rows:
         p.say("*%s*" % S_["diff_same"])
         return
+    told = an.counts([d["noise"] for d in rows])
     lv = {"same": 0, "small": 0, "large": 0}
     for d in rows:
-        d["level"] = "same" if d.get("same") else rp.level(d, small, large)
+        if limited:
+            d["level"] = "same" if d.get("same") else rp.level(d, small, large)
+        else:                                             # no limit given: its own noise says whether it differs
+            d["level"] = "large" if d["noise"]["verdict"] in ("different", "usual") and not d.get("same") else "same"
         lv[d["level"]] += 1
     rows.sort(key=lambda d: -max(d["peak"], d["overall"]))
     base_name = st.get(base).name
     others_name = ", ".join(st.get(r).name for r in others)
-    p.say(S_["diff_intro"].format(others=others_name, base=base_name, n=len(rows), same=lv["same"], small=lv["small"], large=lv["large"],
-                           tol="%g %%" % round(small * 100, 3)))
+    p.say(S_["diff_intro"].format(others=others_name, base=base_name, n=len(rows), different=told["different"], same=told["same"],
+                                  unknown=S_["diff_unknown"].format(n=told["unknown"]) if told["unknown"] else "",
+                                  usual=S_["diff_usual"].format(n=told["usual"]) if told["usual"] else ""))
+    if limited:
+        p.say(S_["diff_limit"].format(tol="%g %%" % round(small * 100, 3), tol2="%g %%" % round(large * 100, 3), **lv))
     notes = []
     if only:
         notes.append(S_["diff_only"].format(list=", ".join(only[:12]) + (" …" if len(only) > 12 else "")))
@@ -978,10 +1005,18 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
         notes.append(S_["diff_skip"].format(n=skipped))
     if notes:
         p.say(" ".join(notes))
+    unsure = [d for d in rows if d["noise"]["verdict"] == "unknown"]
+    if unsure:
+        p.say(S_["diff_cannot"].format(list="; ".join("%s (%s)" % (d["name"], noise_said(d["noise"], p.lang)) for d in unsure[:12])
+                                       + (" …" if len(unsure) > 12 else "")))
     differ = [d for d in rows if d["level"] != "same"]
     if not differ:
         p.say("*%s*" % S_["diff_same"])
         return
+    # which came first: the one answer the app's *Where they parted* and `signalviewer-cli parted` give, per file
+    firsts = [(r, answer_sentence(parted[r][0], p.lang)) for r in others[:3] if parted[r][0] is not None and parted[r][0]["answer"]["kind"] == "first"]
+    for r, line in firsts:
+        p.say("**%s**" % line if len(others) == 1 else "**%s:** %s" % (st.get(r).name, line))
     _shift_note(p, base, others, [d["name"] for d in differ], lambda r, n: f"{r}/{onames[r][key(n)]}")
     # the top: one per family (IMU.AccX / AccY / AccZ is one row on top; all are in the table at the end)
     top, fams = [], set()
@@ -996,17 +1031,18 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
     reg = rp.region([d for d in top if d["level"] == "large"] or top)
     if reg:
         line = S_["diff_region"].format(a=secs(reg["a"]), b=secs(reg["b"]))
-        if reg.get("first") is not None:
-            line += S_["diff_first"].format(name=reg["firstName"], t=secs(reg["first"]))
-            p.hl("warn", 5.0, S_["diff_hl_region"].format(a=secs(reg["a"]), b=secs(reg["b"]), name=reg["firstName"], t=secs(reg["first"])))
-            p.highlights[-1]["diff"] = {"n": len(rows), **lv}     # RP-1: a pair's first page says what changed ([[bottomline]])
+        p.hl("warn", 5.0, S_["diff_hl_region"].format(a=secs(reg["a"]), b=secs(reg["b"]), first="; " + firsts[0][1].rstrip(".") if firsts else ""))
+        p.highlights[-1]["diff"] = {"n": len(rows), **lv, "limited": limited}     # RP-1: a pair's first page says what changed ([[bottomline]])
         p.say(line)
     p.say(S_["diff_how"])
 
+    def _left(d):                                         # when it left its noise - the answer's own time, never a second one
+        return secs(d["noise"]["t"]) if d["noise"].get("t") is not None else "—"
+
     def row(d):
-        return [d["name"], st.get(d["rid"]).name, pct(d["overall"]), pct(d["peak"]),
+        return [d["name"], st.get(d["rid"]).name, noise_said(d["noise"], p.lang), pct(d["overall"]), pct(d["peak"]),
                 "%s – %s" % (secs(d["region"][0]), secs(d["region"][1])) if d.get("region") else "—",
-                secs(d.get("first")), "—" if d.get("shape") is None else "%.2f" % d["shape"]]
+                _left(d), "—" if d.get("shape") is None else "%.2f" % d["shape"]]
     p.say(table(S_["diff_head"], [row(d) for d in top]))
     for d in top:
         if d["level"] == "large":

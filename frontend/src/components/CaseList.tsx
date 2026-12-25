@@ -124,6 +124,8 @@ function CaseRow({ c, open, unfolded, toggle }: { c: Case; open: boolean; unfold
   const kind = kindOf(c.kind);
   const missing = missingFiles(c, runs);
   const first = c.snapshot?.top[0];
+  // those that cannot be ordered are said together, as the answer says them (a snapshot from before has only the list)
+  const tie = (c.snapshot?.detail as { first?: { signals: string[]; t0: number; t1: number } } | undefined)?.first;
   const check = useApp((s) => s.caseDiff[c.id]);
   const mark = missing.length ? "gone" : check ? (check.error ? "failed" : check.diff ? "differs" : "same") : "";
   const menu = (e: React.MouseEvent) => {
@@ -153,7 +155,10 @@ function CaseRow({ c, open, unfolded, toggle }: { c: Case; open: boolean; unfold
         {t(({ gone: "csMarkGone", failed: "csMarkFailed", differs: "csMarkDiffers", same: "csMarkSame" } as const)[mark])}</button>}
       <div className="cs-sub muted">
         {kind ? t(kind.label) : c.kind} · <bdi>{kind ? kind.where(kind.settings(c.settings), lang) : ""}</bdi>
-        {c.snapshot && <> · <bdi>{first ? t("csFirst", { name: iso(first.name), t: fmtSec(first.t, lang, 6) }) : t("csNone")}</bdi></>}
+        {c.snapshot && <> · <bdi>{tie && tie.signals.length > 1
+          ? t("csFirstMany", { names: tie.signals.slice(0, 2).map(iso).join(", ") + (tie.signals.length > 2 ? ` +${tie.signals.length - 2}` : ""),
+            a: fmtSec(tie.t0, lang, 6), b: fmtSec(tie.t1, lang, 6) })
+          : first ? t("csFirst", { name: iso(first.name), t: fmtSec(first.t, lang, 6) }) : t("csNone")}</bdi></>}
       </div>
       {c.conclusion && !unfolded && <div className="cs-concl-line"><bdi>{c.conclusion}</bdi></div>}
       {unfolded && <CaseBody c={c} missing={missing.map((f) => f.name)} />}

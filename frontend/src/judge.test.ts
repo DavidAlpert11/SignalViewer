@@ -27,12 +27,13 @@ test("per file: the signals judged, those outside - worst first; unjudged are no
 
 test("M2: against a reference - the run that differs most first, with or without tolerances", () => {
   const rows = [
-    { name: "Pos", diffs: [{ run: "s1", pass: true, rmsPct: 1 }, { run: "s5", pass: false, outsidePct: 40, rmsPct: 30 }, { run: "s2", pass: true, rmsPct: 2 }] },
-    { name: "Rate", diffs: [{ run: "s1", pass: true, rmsPct: 3 }, { run: "s5", pass: false, outsidePct: 20, rmsPct: 50 }, { run: "s2", pass: true, rmsPct: 4 }] },
+    { name: "Pos", diffs: [{ run: "s1", pass: true, rmsPct: 1 }, { run: "s5", pass: false, outsidePct: 40, rmsPct: 30, noise: { verdict: "different", why: "noise" } }, { run: "s2", pass: true, rmsPct: 2 }] },
+    { name: "Rate", diffs: [{ run: "s1", pass: true, rmsPct: 3 }, { run: "s5", pass: false, outsidePct: 20, rmsPct: 50, noise: { verdict: "different", why: "noise" } }, { run: "s2", pass: true, rmsPct: 4 }] },
   ] as unknown as CompareAllRow[];
   expect(verdicts(rows, "sol", ["s1", "s2", "s5", "sol"]).map((v) => v.run)).toEqual(["s5", "s1", "s2"]);
   const d = runDistances(rows, "sol", ["s1", "s2", "s5", "sol"]);
   expect(d.map((x) => x.run)).toEqual(["s5", "s2", "s1"]);
   expect(d[0].rmsPct).toBeCloseTo(40);
   expect(d[0].worst).toBe("Rate");
+  expect(d.map((x) => [x.differ, x.signals])).toEqual([[2, 2], [0, 2], [0, 2]]);     // the others: nothing beyond their noise
 });

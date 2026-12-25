@@ -147,8 +147,8 @@ def _live(x: np.ndarray) -> List[np.ndarray]:
 
 
 def _noise(y: np.ndarray) -> float:
-    """A run's own white noise, from its k-th differences (k = 2 .. 6): the robust scale of each (as
-    `compare.sample_noise`, on the k-th difference), scaled to the noise of one sample (the k-th difference of white noise of std s has std sqrt(C(2k, k)) s;
+    """A run's own white noise, from its k-th differences (k = 2 .. 6): the robust scale of each (1.4826 x its median
+    absolute deviation), scaled to the noise of one sample (the k-th difference of white noise of std s has std sqrt(C(2k, k)) s;
     sample_noise divides by sqrt(2)), the SMALLEST of them. White noise reads the same at every k; a smooth signal's
     curve shrinks with each difference (by its step x its frequency), so a noise-free simulation reads ~0, not its own
     curvature. Read on `_stretches` of the run (cheap on millions of samples), on their `_live` pieces only."""
@@ -666,7 +666,7 @@ def threshold(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d:
 
 def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarray, d: np.ndarray,
                    period: Optional[float], coarse: Optional[Callable[[], Optional[Tuple[np.ndarray, float, float]]]] = None,
-                   timed: Optional[Callable[[], np.ndarray]] = None) -> Dict:
+                   timed: Optional[Callable[[], np.ndarray]] = None, u: Optional[np.ndarray] = None) -> Dict:
     """`threshold` without the user's k and floor (IV perf: the costly part, the same whatever the sensitivity - kept
     for a question asked again), in a COMPACT form: nothing per sample, so every pair of a large question stays in the
     memory cache (`expand` makes the per-sample form from it and the pair's own grid values). {range, regime, noise,
@@ -726,8 +726,7 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
     else:
         n = len(d)
         w0 = int(min(max(9, n // LEVEL_WINDOWS), max(9, n // 4)))
-        tau = _corr_time(e - running_median(e, w0))
-        w = int(min(max(w0, CORR_TIMES * tau), max(9, n // 4)))
+        w, tau, e, limit, unsure = _noise_window(np.arange(n, dtype=np.float64) if u is None else u, e, va, vb, w0, max(9, n // 4))
         lb = level_blocks(d, w)
         level = level_at(lb, np.arange(n))
         # the noise is read on d less a gain on shared noise; where a run has no data, none is read (NaN)
@@ -739,8 +738,12 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
         tau = _quiet_tau(x, sc, w, tau)
         r = min(1.0 / np.sqrt(2.0 * w / (1.0 + 1.44 * tau)), 0.3)   # a window scale's relative standard error
         usual = max(measured_noise(x, sc, w, r, moving), _quiet_white(e, w, wd))
+        if limit is not None:
+            usual = min(usual, max(limit, float(np.hypot(ra, rb))))
         # the level rule, on two rates, reads A - B where the slow run has samples (one rule for every rule on two
         # grids: a curve a slow run's samples cannot follow leaves its interpolation in d, a slow wave the median keeps)
+        if unsure:
+            out["wanders"] = True
         if _related(va, vb) < UNRELATED:
             out["unrelated"] = True
         src = d if timed is None else timed()
@@ -749,6 +752,106 @@ def threshold_base(ya: np.ndarray, yb: np.ndarray, va: np.ndarray, vb: np.ndarra
                    local=local_noise(x, sc, w, usual, few, both_grow(ra_, rb_, w, usual, r)), means=mean_scales(src, w, usual),
                    spread=spread(d, ra_, rb_, w, tau, level))
     return out
+
+
+NOISE_CLIP = 4.0        # the noise's correlation time is read on A - B clipped at this many of its robust scatter
+QUIET_LOUD = 3.0        # ... on its quiet windows when the loudest scatters more than this many times them
+COURSE_PARTS = 8
+ROOM = 4                # the correlation time is read about a running median over this many of the window it is asked for
+ONE_ALONE = 0.6         # the runs' own variances apart by over this share of A - B's: one run alone wanders (equal noises: 0;
+                        # one run's noise twice the other's: 0.6) - a difference, not the pair's noise
+
+
+def _noise_window(u: np.ndarray, e: np.ndarray, va: np.ndarray, vb: np.ndarray, w0: int,
+                  most: int) -> Tuple[int, int, np.ndarray, Optional[float], bool]:
+    """How the noise of A - B (`e`) is to be read: (the window it and the level are read over, from w0 up to `most`; its
+    correlation time in samples; the series it is read on; a limit on it; whether it could not be told).
+
+    The correlation time read about a running median of a short window is never much above it - the median follows
+    whatever is slower - so noise low-passed in a sensor read as nearly white, its window came out too short and its
+    noise 2 to 5 times too small (46 of 60 generated pairs with nothing different parted). It is read about a median
+    over ROOM times the window, and again over twice the window, until that is long enough.
+
+    Only what both runs do is their noise. What follows their common course is a gain (`_less_course`: taken out), what
+    moving one run in time takes away is a delay (`_a_delay`), and what one run does alone is its own: two noises of
+    about one size leave the runs' own variances alike, one run that swings puts them apart by all of A - B's. ONE_ALONE
+    of it, beyond the chance the common course makes: no longer window, and the noise is at most what the quieter run
+    has (the limit). When that chance is itself as large as A - B, whose wander it is cannot be told: "the same" then
+    says no more than "not told apart" (the last answer)."""
+    tau = _corr_time(e - running_median(e, w0))
+    w = int(min(max(w0, CORR_TIMES * tau), most))
+    x, unsure, asked = e, False, False
+    while True:
+        big = min(ROOM * w, most)
+        r = x - running_median(x, big)
+        fin = r[np.isfinite(r)]
+        lim = NOISE_CLIP * 1.4826 * float(_median(np.abs(fin))) if len(fin) else 0.0
+        if lim > 0:                                             # an edge or a short event is no wander of the noise
+            r = np.clip(r, -lim, lim)
+        t = _corr_time(r)
+        sc = window_scatters(r, big)
+        if len(sc) and float(np.nanmax(sc)) > QUIET_LOUD * _low(sc):      # a wander that begins somewhere
+            t = _quiet_tau(r, sc, big, t)
+        tau = max(tau, t)
+        if t < 2:
+            break
+        ra_, rb_ = _own_rest(va, big), _own_rest(vb, big)
+        vr, v1, v2 = (float(np.var(y[np.isfinite(y)])) for y in (r, ra_, rb_))
+        # what a common course puts between the two variances by chance: 2 x its covariance with either's wander
+        chance = 2.0 * np.sqrt(max(v1, v2) * vr * (1.0 + 1.44 * _corr_time(ra_)) / len(r))
+        if abs(v1 - v2) > ONE_ALONE * vr + 5.0 * chance:
+            return w, tau, x, float(np.sqrt(2.0 * min(v1, v2))), unsure
+        if CORR_TIMES * t <= w or w >= most:
+            break
+        if not asked:                                           # it seems to wander: is it a delay, or a gain
+            asked = True
+            if _a_delay(u, e, va, vb):
+                break
+            x = _less_course(e, va, vb, w)
+            if x is not e:
+                continue
+        unsure = unsure or abs(v1 - v2) + 3.0 * chance > vr      # one run alone would put them 1 x apart
+        w = int(min(CORR_TIMES * t, 2 * w, most))
+    return w, tau, x, None, unsure
+
+
+def _a_delay(u: np.ndarray, e: np.ndarray, va: np.ndarray, vb: np.ndarray) -> bool:
+    """Whether one run moved in time by some shift takes away most (3/4) of the variance of A - B: a delay between the runs.
+    Two noises that only wander alike never come that close at any shift."""
+    from svcore.compare import auto_shift
+    ok = np.isfinite(va) & np.isfinite(vb)
+    if ok.sum() < 32:
+        return False
+    t, a, b = u[ok], va[ok], vb[ok]
+    s = auto_shift((t, a), (t, b))
+    if s == 0.0:
+        return False
+    d = np.interp(t, t + s, b, left=np.nan, right=np.nan) - a
+    return float(np.nanvar(d)) <= 0.25 * float(np.nanvar(e))
+
+
+def _less_course(e: np.ndarray, va: np.ndarray, vb: np.ndarray, w: int) -> np.ndarray:
+    """`e` (A - B) less what follows the runs' common course m = (A + B) / 2 and its slope, when that explains most (3/4)
+    of it: a gain between the runs is a share of m, a small delay a share of its slope - differences, however smooth.
+    Two independent noises of one size leave A - B unrelated to m (the covariance of nA - nB with nA + nB is nil), so
+    `e` itself comes back. Fitted in up to COURSE_PARTS stretches (a gain that changed on the way), each long enough
+    (16 windows) that a chance likeness explains little."""
+    m = running_median(0.5 * (va + vb), w)
+    slope = np.gradient(m) if len(m) > 1 else np.zeros(len(m))
+    out = np.array(e, dtype=np.float64)
+    for part in np.array_split(np.arange(len(e)), int(min(max(len(e) // (16 * w), 1), COURSE_PARTS))):
+        ok = np.isfinite(e[part]) & np.isfinite(m[part])
+        if ok.sum() < 16:
+            continue
+        cols = [np.ones(len(part))]
+        for c in (m[part] - np.mean(m[part][ok]), slope[part]):
+            size = float(np.std(c[ok]))
+            if size > 0:
+                cols.append(c / size)
+        x = np.stack(cols, axis=1)
+        out[part] = e[part] - x @ np.linalg.lstsq(x[ok], e[part][ok], rcond=None)[0]
+    ok = np.isfinite(e) & np.isfinite(out)
+    return out if float(np.var(out[ok])) <= 0.25 * float(np.var(e[ok])) else e
 
 
 def _quiet_white(e: np.ndarray, w: int, wd: float) -> float:
@@ -807,7 +910,7 @@ def _related(va: np.ndarray, vb: np.ndarray) -> float:
     signals themselves - its "noise" is everything, the threshold may exceed the whole range, and "the same" would
     only say their levels and spreads agree. Such a pair is said to be unrelated (`unrelated` on the item)."""
     ok = np.isfinite(va) & np.isfinite(vb)
-    if not ok.any():
+    if not ok.any() or np.ptp(va[ok]) == 0 or np.ptp(vb[ok]) == 0:       # against a constant: a level and a scatter
         return 1.0
     a, b = va[ok] - va[ok].mean(), vb[ok] - vb[ok].mean()
     den = float(np.sqrt(np.dot(a, a) * np.dot(b, b)))
@@ -1013,6 +1116,7 @@ def threshold_at(base: Dict, k: float, floor: float) -> Dict:
     out["by"] = max(parts, key=lambda p: parts[p])
     thr = np.maximum(np.maximum(res, noise_u), parts["sensitivity"])
     out["thr"] = np.where(thr > 0, thr, 1e-300)                # exact zeros in both: any difference counts
+    out["digits"] = np.where(res > 0, res / RESOLUTION_SAFETY, 1e-300)
     return out
 
 
@@ -1460,7 +1564,7 @@ def prepare(a: Series, b: Series, name: str) -> Dict:
     dt_ = timed_difference(u, ta, ya, tb, yb, va, vb, d, period) if two else d
     base = threshold_base(ya[inA], yb[inB], va, vb, d, period,
                           (lambda: at_coarse(ta[inA], ya[inA], tb[inB], yb[inB], period, hole)) if two else None,
-                          (lambda: dt_) if two else None)
+                          (lambda: dt_) if two else None, u)
     dts = [float(_median(np.diff(x))) for x in (ta, tb)]
     rate = 1.0 / max(dts) if max(dts) > 0 else 0.0                 # the coarser of the two
     step = float(_median(np.diff(u))) if len(u) > 1 else 0.0
@@ -1567,6 +1671,54 @@ def heat_again(p: Dict, a: Series, b: Series, name: str, k: float, floor: float,
     return heat_row(u, ratio, *cols)
 
 
+def _times(th: Dict, dt_: np.ndarray, i0: int, i1: int, spike: np.ndarray, spread_: np.ndarray) -> Tuple[Optional[float], str]:
+    """How large the difference found is, in the noise it was found against: (how many times it, "noise"). By the rule
+    that found it: the level where it is largest, a raw excursion, the scatter in a vibration, or the mean of many
+    samples (that one may be under 1: a lasting offset smaller than the noise of one sample). A noise-free pair has no
+    noise to count in: times the smallest step its values are written with, "digits"."""
+    seg = slice(i0, i1)
+    with np.errstate(all="ignore"):
+        if th["regime"] != "measured":
+            r = np.abs(dt_[seg]) / th["digits"][seg]
+            r = r[np.isfinite(r)]
+            most = float(r.max()) if len(r) else np.inf
+            return (_r(most) if most < 1e6 else None), "digits"      # a signal of a few levels has no last digit to count in
+        n = np.maximum(th["local"][seg], 1e-300)
+        got = []
+        lv = np.abs(th["level"][seg]) / n
+        if (np.abs(th["level"][seg]) > th["thr"][seg]).any():
+            got.append(lv)
+        if spike[seg].any() and not got:                 # (a single sample also holds its own noise: the level is the size)
+            got.append(np.where(spike[seg], np.abs(dt_[seg]) / n, 0.0))
+        if spread_[seg].any():
+            d2 = dt_[seg][spread_[seg]] ** 2
+            got.append(np.array([np.sqrt(np.nanmean(d2)) / float(np.median(n[spread_[seg]]))]))
+        for mc in th.get("meanCurves", []):
+            if mc["over"][seg].any() and not got:
+                got.append(np.where(mc["over"][seg], np.abs(mc["m"][seg]) / n, 0.0))
+        best = [float(np.nanmax(x)) for x in got if len(x) and np.isfinite(x).any()]
+    return (_r(max(best)) if best else None), "noise"
+
+
+def only_noise(s: Series, lo: float, hi: float) -> bool:
+    """Whether a run is nothing but noise about one level in [lo, hi]: its beginning and its end are two samples of the
+    same thing, neither leaving the other by more than their noise. Two such runs share no course and need none; two
+    that move, each its own way, cannot be judged."""
+    t, y = _samples(s)
+    k = (t >= lo) & (t <= hi)
+    t, y = t[k], y[k]
+    m = int(0.62 * len(y))                                     # (not a half: a wave of whole periods would be its own copy)
+    if m < 8:
+        return False
+    a, b = (t[:m], y[:m]), (t[:m], y[-m:])
+    p = prepare(a, b, "")
+    p.get("base", {}).pop("unrelated", None)                   # that they share no course is what a noise is
+    return judge(p, a, b, "", -np.inf, np.inf, spark_n=0)["status"] == "same"
+
+
+LEAST = 40              # samples in common under which a pair's noise is not known: too few to tell noise from none
+
+
 def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, span0: Optional[float] = None,
           event: Optional[float] = None, k: float = 4.0, floor: float = 0.0, persist: int = 3,
           cols: Tuple[float, float, int] = (0.0, 1.0, 0), spark_n: int = 120) -> Dict:
@@ -1587,6 +1739,9 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
     out.update(status="same", threshold=float(thr_u.max()), thresholdFrom=th["by"], regime=th["regime"],
                noise=th["noise"], range=th["range"], rate=rate, overlap=[lo, hi], **({"period": period} if period else {}),
                **({"gaps": p["gaps"]} if "gaps" in p else {}))
+    n_common = min(int(np.count_nonzero((x >= lo) & (x <= hi))) for x in (ta, tb))
+    if n_common < LEAST:
+        out["few"] = n_common                 # "parted" and "the same" are both a guess here: said so, never ranked first
     i_end = int(np.searchsorted(u, r1, "right"))                  # samples up to the range's end
     i_beg = int(np.searchsorted(u, r0, "left"))
     if i_end <= i_beg:
@@ -1678,8 +1833,12 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
         # judged as copies (`agree`): the runs carried the very same samples while they moved, and stop here - said as
         # that (a log duplicated, then two recordings), not as a change of level
         out["copy"] = True
+    if out["status"] == "same" and th.get("wanders"):
+        out["wanders"] = True                 # a slow noise of both runs or a slow difference: not told apart
     if out["status"] == "same" and th.get("unrelated"):
-        out["unrelated"] = True               # what "the same" can mean here: their level and spread (a parting needs no such word)
+        # what "the same" can mean here: their level and spread (a parting needs no such word) - which is all there is to
+        # compare when each run is nothing but noise about one level
+        out["onlyNoise" if only_noise(a, lo, hi) and only_noise(b, lo, hi) else "unrelated"] = True
     # what `persist` passed over: differences beyond the threshold for fewer samples in a row (a parting needs `persist`
     # - a decision; a single-sample glitch is not one) - in the range, before the parting if there is one, so the
     # account can say "differs for single samples at ..."
@@ -1707,6 +1866,8 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
         out["peak"] = {"t": float(u[j]), "d": _r(float(dt_[j])), "ratio": _r(float(ratio[j])), "threshold": _r(float(thr_u[j]))}
         e = i_beg + int(np.flatnonzero(fin)[-1])
         out["atEnd"] = {"t": float(u[e]), "d": _r(float(d[e])), "ratio": _r(float(ratio[e])), "threshold": _r(float(thr_u[e]))}
+    if over[i_beg:i_end].any():
+        out["times"], out["timesOf"] = _times(th, dt_, i_beg, i_end, over_spike, over_spread)
     if event is not None and lo <= event <= hi:
         dv = float(np.interp(event, u, d))
         out["atEvent"] = {"d": _r(dv), "ratio": _r(float(np.interp(event, u, ratio)))}

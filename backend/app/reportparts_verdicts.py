@@ -62,6 +62,7 @@ W: Dict[str, Dict[str, Any]] = {
         # RP-1: what the parts below found that is not a row of the verdict model - the chain's elements off their bounds,
         # what changed between two files - said on page 1 too (each line links to its section)
         "top_chain": "**In the chain** (the elements off their bounds - observations):", "top_chain_more": "{n} more off or limited - [the chain's table](#{at}).",
+        "top_diff_noise": "**Between the files:** {large} of {n} signals differ beyond their own noise. {text}.",
         "top_diff": "**Between the files:** {large} of {n} signals differ a lot{small}. {text}.", "top_diff_small": ", {n} a little",
         "paper": "**Report** `{id}` rev {rev}, made {at}",
         "glance": "**At a glance:**",
@@ -162,6 +163,7 @@ W: Dict[str, Dict[str, Any]] = {
         "how_win": "נשפט בזמן {how} {t0} – {t1} ש'", "how_wins": "נשפט בזמן {how} - לכל אחת מ-{n} הריצות חלון משלה, בתוך {t0} – {t1} ש' (כיסוי)", "airborne": "באוויר", "armed": "חמוש",
         "top": "**מה בולט:**", "top_failed": "**נכשלו:**",
         "top_chain": "**בשרשרת** (הרכיבים שמחוץ לגבולות שלהם - תצפיות):", "top_chain_more": "עוד {n} חורגים או מוגבלים - [טבלת השרשרת](#{at}).",
+        "top_diff_noise": "**בין הקבצים:** {large} מתוך {n} סיגנלים שונים מעבר לרעש של עצמם. {text}.",
         "top_diff": "**בין הקבצים:** {large} מתוך {n} סיגנלים שונים מאוד{small}. {text}.", "top_diff_small": ", {n} מעט",
         "paper": "**דוח** `{id}` גרסה {rev}, הופק {at}",
         "glance": "**במבט אחד:**",
@@ -543,7 +545,7 @@ def _other_parts(p: Part, rids: Sequence[str], highlights: List[Dict]):
     d = next((h for h in highlights if h.get("part") == "differences" and h.get("diff")), None) if len(rids) == 2 else None
     if d:
         c = d["diff"]
-        p.say(w["top_diff"].format(large=c["large"], n=c["n"], small=w["top_diff_small"].format(n=c["small"]) if c["small"] else "",
+        p.say(w["top_diff" if c.get("limited") else "top_diff_noise"].format(large=c["large"], n=c["n"], small=w["top_diff_small"].format(n=c["small"]) if c["small"] else "",
                                    text=d["text"]) + (" [%s](#%s)" % (p.S["sum_go"], d["at"]) if d.get("at") else ""))
 
 
