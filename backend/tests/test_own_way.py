@@ -169,3 +169,14 @@ def test_keep_them_moves_nothing(tmp_path):
     assert {k: now.get(k) for k in had} == had and len(now) == len(had) + 4               # (a file a new run might write over is copied too: a copy, never a move)
     loop.run_round(S.load(path), clean=True)
     assert len(results(tmp_path)) == 4 and set(now.values()) <= {f.read_bytes() for f in tmp_path.rglob("G*.csv")}
+
+
+def test_a_written_round_does_not_take_the_result_of_a_sent_one(tmp_path):
+    """The walk: round 2 was only written; the same combination, ticked and run as round 3, was counted in both."""
+    path = study(tmp_path, values="1, 2, 3, 4", pick={"how": "first", "n": 1}, clean="never")
+    loop.run_round(S.load(path))
+    loop.write_next(S.load(path))                                                            # gains 2 and 3
+    loop.run_round(S.load(path), manual={"sets": [{"gain": 2}]}, clean=False)
+    web.post("/api/sweeps/launcher/merge", json={"study_path": path, "round": 2})
+    s = S.load(path)
+    assert [p.state for p in s.history[1].proposals] == ["pending"] * 4 and L.written_now(s)["there"] == 0

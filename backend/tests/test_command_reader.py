@@ -187,3 +187,10 @@ def test_an_option_named_as_a_table_names_it():
 def test_what_is_not_a_name_is_left(text):
     from svcore import placeholders as ph
     assert ph.names(text) == ["x"]
+
+
+def test_a_run_number_before_the_inputs_is_not_their_count():
+    r = cr.read("python p.py -n 7 gain 1 cross 0")
+    assert r["command"] == ["python", "p.py", "-n", "{{run_index}}", "{{param_pairs}}"] and [c["name"] for c in r["columns"]] == ["gain", "cross"]
+    r = cr.read("python p.py -n 2 gain 1 cross 0")                                    # as many as they are: their count
+    assert r["command"][3] == "{{param_count}}"

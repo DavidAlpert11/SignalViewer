@@ -39,4 +39,4 @@ def _no_pause_after_equal_failures(request, monkeypatch):
     # a program that writes no result at all is waited for 5 s: the tests of late results wait (test_late_results.py, the walk)
     if request.module.__name__.rpartition(".")[2] not in ("test_late_results", "test_run_walk"):
         from svcore import launcher
-        monkeypatch.setattr(launcher, "ARRIVE_S", .1)
+        monkeypatch.setattr(launcher, "ARRIVE_S", .1, raising=False)

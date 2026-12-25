@@ -171,3 +171,66 @@ def test_the_new_round_shown_is_sent_after_two_that_brought_nothing_back(tmp_pat
     loop.run_round(S.load(path))
     sent = [p.values["feed"] for p in S.load(path).history[-1].proposals]
     assert up["counts"]["runs"] == len(sent) == 4 and set(sent) == {2, 3}, (up["kind"], up["counts"], sent)
+
+
+def test_going_on_after_a_stop_sends_what_never_ran(tmp_path):
+    """The walk: a round stopped with 2 failed and 2 never started: "2 runs" on the button, and 4 were sent."""
+    path = _study(tmp_path, "5, 6")
+    p = tmp_path / "p.py"
+    p.write_text("import time\n" + p.read_text().replace("a = dict(", "time.sleep(0 if len(open('starts.log').read().splitlines()) > 3 else 1.2 if os.path.exists('slow') else 0)\na = dict(")
+                 .replace('open("starts.log", "a").write', 'n = open("starts.log", "a").write'))
+    (tmp_path / "starts.log").write_text("")
+    web.post("/api/sweeps/loop", json={"study_path": path, "action": "next"})
+    end = time.time() + 20
+    while time.time() < end and len((tmp_path / "starts.log").read_text().splitlines()) < 2:
+        time.sleep(.01)
+    web.post("/api/sweeps/loop", json={"study_path": path, "action": "stop_now"})
+    _quiet(path)
+    was = len((tmp_path / "starts.log").read_text().splitlines())
+    up = web.post("/api/sweeps/round", json={"study_path": path, "view": "next"}).json()
+    if up["kind"] != "resend" or up["counts"]["runs"] == 4:
+        pytest.skip("it ended before it was stopped")
+    web.post("/api/sweeps/loop", json={"study_path": path, "action": "next"})
+    _quiet(path)
+    assert len((tmp_path / "starts.log").read_text().splitlines()) - was == up["counts"]["runs"], up["counts"]
+
+
+def test_a_combination_unticked_is_not_counted(tmp_path):
+    """"8 combinations" with 7 ticked."""
+    path = _study(tmp_path, "1, 2, 3")
+    up = web.post("/api/sweeps/round", json={"study_path": path, "view": "next"}).json()
+    d = json.loads(open(path).read())
+    d["next"]["edited_runs"] = {"round": 1, "proposal": up["proposal"], "off": [x["n"] for x in up["rows"] if x["values"]["feed"] == 2]}
+    _edit(path, next=d["next"])
+    up = web.post("/api/sweeps/round", json={"study_path": path, "view": "next"}).json()
+    assert (up["counts"]["runs"], up["counts"]["sets"]) == (4, 2)
+
+
+# ---- studies with a design choice whose choices have different inputs, and with an input that is a word (option_study.py): the same buttons
+@pytest.mark.parametrize("kind, sets", [("branches", [{"controller": "PID", "gain": 3}, {"controller": "LQR", "q": 1}]), ("text", [{"mode": "hard", "gain": 3}, {"mode": "soft", "gain": 4}])])
+def test_every_button_of_a_study_with_a_choice_sends_what_it_says(tmp_path, kind, sets):
+    from option_study import starts, study
+    path = study(tmp_path, kind, n=1)
+
+    def sent(go):
+        was = len(starts(tmp_path))
+        go()
+        _quiet(path)
+        return [tuple(x.split()) for x in starts(tmp_path)[was:]]
+
+    ran = sent(lambda: web.post("/api/sweeps/loop", json={"study_path": path, "action": "next", "manual": {"sets": sets}}))
+    assert sorted({x[:2] for x in ran}) == sorted((x.get("controller") or x["mode"], str(float(x.get("gain", x.get("q"))))) for x in sets) and len(ran) == 4
+    for _ in range(2):
+        up = web.post("/api/sweeps/round", json={"study_path": path, "view": "next"}).json()
+        ran = sent(lambda: web.post("/api/sweeps/loop", json={"study_path": path, "action": "next"}))
+        assert up["counts"]["runs"] == len(ran) == len(set(ran)) > 0, (up["counts"], ran)
+    f = whole.failures(S.load(path))
+    if f and f["offer"]:
+        ran = sent(lambda: web.post("/api/sweeps/loop", json={"study_path": path, "action": "next", "manual": {"failed": {"rounds": [f["round"]]}}}))
+        assert len(ran) == f["offer"] and {x[1] for x in ran} == {"5.0"}
+    (tmp_path / "mended").write_text("")
+    w = _missing(path)
+    assert w and w["again"]
+    ran = sent(lambda: web.post("/api/sweeps/loop/again", json={"study_path": path, "rounds": w["rounds"]}))
+    assert len(ran) == w["again"] == len(set(ran)) and {x[1] for x in ran} == {"5.0"}
+    assert _missing(path) is None

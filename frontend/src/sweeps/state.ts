@@ -732,7 +732,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
         const tb = s.tables.find((x) => x.id === s.tableId);
         if (/no longer open/.test((e as Error).message) && tb && ("path" in tb.recipe || "merge" in tb.recipe) && !reopened.has(s.tableId)) {
           reopened.add(s.tableId);
-          sweepApi.reopen(s.tableId, tb.recipe, tb.name).then(() => { if (evalSeq.get(s.tableId) === my) { get().refreshSummary(); get().evaluate(); } })
+          sweepApi.reopen(s.tableId, tb.recipe as import("./api").TableRecipe, tb.name).then(() => { if (evalSeq.get(s.tableId) === my) { get().refreshSummary(); get().evaluate(); } })
             .catch((x) => onItsTable((y) => ({ ...y, evaluating: false, evalError: (x as Error).message }))).finally(() => window.setTimeout(() => reopened.delete(s.tableId), 5000));
           return;
         }

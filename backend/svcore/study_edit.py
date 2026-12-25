@@ -15,7 +15,7 @@ import json
 import re
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from svcore import formula, montecarlo, objective, run_pool, values_reader
+from svcore import formula, montecarlo, objective, placeholders, run_pool, values_reader
 from svcore import study as studies
 from svcore.sweep.options import tree_columns
 
@@ -259,7 +259,7 @@ def _template(d: Study) -> Study:
         n = r["name"]
         if r["role"] in ("param", "option") or n in rng or n in scen:            # (a word gets its quotes when the file is written: placeholders._render_json)
             p = own.get(n, n)
-            fields.append(f'{json.dumps(p, ensure_ascii=False)}: {{{{{p}}}}}')
+            fields.append(f'{json.dumps(p, ensure_ascii=False)}: {placeholders.ref(p)}')
     fields += ['"out": "{{results_file}}"', '"out_dir": "{{results_dir}}"']
     lch.update(params_template="{" + ", ".join(fields) + "}\n", template_auto=True)
     return d

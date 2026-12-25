@@ -269,7 +269,7 @@ class Walk:
     def check(self, what, label, started):
         def need(ok, why, *more):
             if not ok:
-                raise AssertionError("\n".join([why, *map(str, more), " -> ".join(self.pressed), str(self.tmp)]))
+                raise AssertionError("\n".join([why, *map(str, more), " -> ".join(self.pressed), str(self.tmp), f"late {L.LATE} cut {loop._CUT} now {time.time()}"]))
         # i (his own program run twice by himself writes over its own file: not the app's doing)
         now = self.files()
         there = set(now.values())

@@ -188,7 +188,6 @@ def _came_since(path: str) -> bool:
     try:
         s = studies.load(path)
         saved = sum(q.state == "done" for q in s.history[-1].proposals) if s.history else 0
-        now = interrupted(s)                                      # (looks at the files too: `back` is as they are)
         rec = L._read_record(L.round_dir(s, s.history[-1])) if s.history else {}
         if any(_landed(s, k) for k in _late(path)):               # it ended, and a run that ended well had no result yet
             _CUT[path] = time.time()
@@ -201,6 +200,7 @@ def _came_since(path: str) -> bool:
             _CUT.pop(path, None)
             return False
         _CUT[path] = time.time()
+        now = interrupted(s)                                      # (looks at the files too: `back` is as they are)
         if now is None:                                           # every run of it came
             _CUT.pop(path, None)
         return now is None and saved < len(s.history[-1].proposals) or now is not None and now["back"] > saved
@@ -648,13 +648,16 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
     rs = rs if rs is not None else round_edit.rows(up.study, up.runs, None)
     n = round_edit.counts(rs)
     apart = _held(up, rs)
+    # (the combinations of the runs that will be sent: 7 ticked of 8 are 7)
+    names, whole_ = start_names(up.study), len(rs) >= up.total
+    sets_on = len({tuple(studies.same_cell(r.values.get(c)) for c in names) for r in rs if not r.off}) if whole_ else up.sets - (apart["sets"] if apart else 0)
     bad = [r for r in rs if r.problem]
     tables = sorted({r.table for r in rs})
     return {**out, "kind": up.kind, "round": up.round, "proposal": up.proposal, "stale": stale, "offset": offset, "total": up.total + len(rs) - len(up.runs),
             "shown": len(rs), "last": max((r.n for r in rs if not r.added), default=0), "rows": _with_new(s, up, rs[offset:offset + limit]), "columns": round_edit.columns(up.study, up.runs),
             "tables": tables if len(tables) > 1 else [], "editable": up.kind != "resend" and up.total <= round_edit.EDIT_CAP,
             "problems": [{"n": r.n, "at": i, **(r.problem or {})} for i, r in enumerate(rs) if r.problem][:5], "problem_count": len(bad),
-            "counts": {"runs": up.total + n["added"] - n["off"] - (apart["runs"] if apart else 0), "sets": up.sets - (apart["sets"] if apart else 0), **n}, "held": apart, **_said_of(s, up),
+            "counts": {"runs": up.total + n["added"] - n["off"] - (apart["runs"] if apart else 0), "sets": sets_on, **n}, "held": apart, **_said_of(s, up),
             "estimate": night.estimate(s, up.total + n["added"] - n["off"] - (apart["runs"] if apart else 0)),         # U4: before the press
             "set_runs": _set_runs(up, rs, {id(r) for r in rs[offset:offset + limit]}),
             "complete": whole.offered(s, up) if up.kind == "new" else None,          # V3

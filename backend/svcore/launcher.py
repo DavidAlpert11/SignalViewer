@@ -1006,8 +1006,10 @@ def write_params(s: studies.Study, r: studies.Round, extra: Optional[Dict[str, A
     studies.assign_run_indices(s)                    # a study written before A2: its runs numbered now (saved by submit)
     out: Dict[str, List[Tuple[studies.Proposal, str]]] = {}
     more = added(s)
+    # (those that wait to be sent, when there are any: runs of it that failed are sent again only when that is what was asked - they are "pending" then)
+    send = ("pending",) if any(p.state == "pending" for p in r.proposals) else ("failed", "submitted")
     for t in s.tables:
-        mine = [p for p in r.proposals if p.table == t.id and p.state in ("pending", "failed", "submitted")]
+        mine = [p for p in r.proposals if p.table == t.id and p.state in send]
         if not mine:
             continue
         try:
@@ -2973,6 +2975,17 @@ class _Read:
     said: Dict[str, Any]                             # Judged.said
 
 
+def _of_sent(s: studies.Study, r: studies.Round, df: pd.DataFrame, table: str, tol: float) -> pd.Series:
+    """The rows that are a sent round's: of the inputs of a run of it, in a file made since it was sent."""
+    out = pd.Series(False, index=df.index)
+    made = df["__file"].map({f: _mtime(f) for f in df["__file"].unique()})
+    for x in s.history:
+        started = float(_read_record(round_dir(s, x)).get("started") or 0) if x.round != r.round else 0.0
+        if started:
+            out |= _by_inputs(df, [p for p in x.proposals if p.table == table], tol).notna() & (made >= started)
+    return out
+
+
 def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[Callable[[str, Optional[str]], bool]] = None,
                  fresh: Optional[Callable[[str], bool]] = None) -> _Read:
     """EV3: every file of the round's results folders (the pattern), each row given to its run (_match) and its inputs
@@ -3000,6 +3013,8 @@ def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[
         others = [] if per_round(s) else [p for x in s.history if x.round != r.round for p in x.proposals if p.table == props[0].table]
         if others:                                   # one folder for every round: rows of another round's inputs, and of none of this one's, are never
             theirs = _by_inputs(df, others, R["tol"]).notna() & _by_inputs(df, props, R["tol"]).isna()      # given to a run here by a number in the file's name
+            if only_written(s, r):                   # (nobody sent this one: a file made since another round was sent, of a run of it, is that round's)
+                theirs |= _of_sent(s, r, df, props[0].table, R["tol"])
             if theirs.any():
                 df = df[~theirs].reset_index(drop=True)
             if df.empty:

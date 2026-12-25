@@ -38,7 +38,7 @@ import { useNextTable, useSentRound, useSentTable, type View } from "../../sweep
 import { studyApi } from "../../sweeps/studyApi";
 import type { TryRun } from "../../sweeps/studyTypes";
 import { chooseWay } from "../../sweeps/nextWay";
-import { writeEdits } from "../../sweeps/runEdits";
+import { offOf, writeEdits } from "../../sweeps/runEdits";
 import { atTime, before, timeOf } from "../../sweeps/roundNow";
 import { loopAct } from "../../sweeps/loopAct";
 import { onPlaceRequest, placeAsked, takePlace } from "../../sweeps/studyOpen";
@@ -308,8 +308,10 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
   const waiting = running ? undefined : writtenRound(study), written = waiting && (p?.again || nx?.total === 0) ? waiting : undefined;
   const cut = running || written ? null : p?.interrupted ?? null, left = !written && (nx?.kind === "resend" || !!cut);
   const now = running ? p?.now ?? null : null, sent = useSentRound(), away = useStudyPanel((x) => !!x.away);
+  // (the ticks of this page as they are now: the server's count follows a second later)
+  const offNow = nx ? offOf(study, nx) : new Set<number>();
   const typed = !running && !left && (!first && !again || outdated) ? nx?.typed : null;
-  const runs = nx && nx.total > 0 && !running ? c!.runs : null, round = nx?.round || k;
+  const runs = nx && nx.total > 0 && !running ? c!.runs + (nx.rows.filter((r) => r.off).length - nx.rows.filter((r) => offNow.has(r.n)).length) : null, round = nx?.round || k;
   // nothing but a written round is left to run: it is this round, and its button is beside the line that says so
   const title = written ? t("rvTitleRuns", { k: written.round, n: fmtInt(written.proposals.length, lang) }) : away && running ? t("rvTitleAway") : running ? (p?.starting ? t("rvTitleStarting") : t("rvTitleNow", { k })) : miss.length ? t("rcMissingTitle", { k }) : left ? t(cut?.why === "closed" ? "rvTitleClosed" : cut?.why === "not_started" ? "rvTitleNotStarted" : cut?.why === "disk_full" ? "rvTitleDisk" : "rvTitleStopped", { k: cut?.round ?? round })
     : !runs ? t("rcRoundN", { k: round }) : runs === 1 ? t("rvTitleOne", { k: round }) : t("rvTitleRuns", { k: round, n: fmtInt(runs, lang) });

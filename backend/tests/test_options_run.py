@@ -143,3 +143,14 @@ def test_words_typed_for_an_input_make_it_a_choice(tmp_path):
     for bad in ("2O, 30", "fast", "10 to abc"):                                         # a slip of the finger is not a choice
         with pytest.raises(study_edit.EditError):
             study_edit.apply(d, [{"do": "values", "name": "gain", "values": bad}])
+
+
+def test_the_parameters_file_is_json_whatever_the_values_are():
+    """`"controller": PID` stood in it, with no quotes."""
+    from svcore import placeholders, study_edit
+    values = {"controller": "PID", 'gain "A" \\ [m/s]': 'a "b" \\ c', "הגבר": "רך", "on": True, "n": 4, "limits: {a}": 2, "x": 0.1, "none": None}
+    d = {"tables": [{"id": "T1", "roles": {}, "paths": []}], "shared": [{"name": c} for c in values],
+         "launcher": {"submit": ["p", "{{params_file}}"], "results": {"dir": "{{round_dir}}/results"}}}
+    text = study_edit._template(d)["launcher"]["params_template"]
+    got = json.loads(placeholders.render(text, {**{c: "1" for c in placeholders.names(text)}, **values, "results_dir": "C:\\out"}, "json"))
+    assert {c: got[c] for c in values} == values and got["out_dir"] == "C:\\out"
