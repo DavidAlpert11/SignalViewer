@@ -3,10 +3,10 @@ checks every file gets by itself: its health findings or the automatic ones (rep
 recording's own flags (svcore/overview.py). Nothing here is about one scenario: the kinds, their order and their words.
 The report's opening and the screen read the same line. A finding, never a verdict; and what was looked at is said."""
 import logging
-from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from svcore import reportparts as rp
+from svcore.time_axis import CLOCK, say_clock
 
 log = logging.getLogger(__name__)
 
@@ -26,7 +26,6 @@ W: Dict[str, Dict[str, str]] = {
            "in": ", בזמן {p}", "none": "שום דבר לא בולט", "else": "שום דבר אחר לא בולט", "more": "עוד {n} ממצאים.", "more1": "עוד ממצא אחד.",
            "looked": "נבדקו {k} מתוך {n} סיגנלים: פערים, קפיצות, צניחות קצרות, ערכים קפואים, תנודה ופקודות שלא בוצעו.",
            "not": " לא נבדקו: סחיפה איטית, יחידה או קנה מידה שגויים.", "at": "ב{t}", "s": "שנייה {t}", "clock": "־{t}", "d": "{d} שניות", "d1": "שנייה אחת"}}
-CLOCK = (946684800.0, 4102444800.0)
 
 
 def _num(v: float) -> str:
@@ -35,7 +34,7 @@ def _num(v: float) -> str:
 
 def _time(t: float, w: Dict[str, str]) -> str:
     if CLOCK[0] <= t < CLOCK[1]:
-        return w["clock"].format(t=datetime.fromtimestamp(t, timezone.utc).strftime("%H:%M:%S"))
+        return w["clock"].format(t=say_clock(t))
     return w["s"].format(t=("%.1f" % t).rstrip("0").rstrip("."))
 
 

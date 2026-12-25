@@ -92,3 +92,40 @@ def test_one_distance_in_the_chain_and_in_the_comparison():
         n, e = _local(lat, 35.0, np.array([lat + 0.001]), np.array([35.001]))
         d = _ecef_to_ned(lat, 35.0) @ (lla_to_ecef(lat + 0.001, 35.001, 0.0) - lla_to_ecef(lat, 35.0, 0.0))
         assert (n[0], e[0]) == (pytest.approx(d[0], rel=1e-4), pytest.approx(d[1], rel=1e-4))
+
+
+def _others(run_on, n=3, seed=5):
+    rng = np.random.default_rng(seed)
+    out = {}
+    for k in range(n):
+        y = 10 + rng.normal(0, 1, T.size)
+        if not run_on:
+            y[T >= 90] = y[T >= 90][0]
+        out["s%d" % k] = y
+    return out
+
+
+def _flags(tmp_path, cols):
+    import pandas as pd
+    from app.store import Store
+    p = tmp_path / "f.csv"
+    pd.DataFrame({"time": T, **cols}).to_csv(p, index=False)
+    st = Store()
+    st.open_file(str(p))
+    return st.overview(next(iter(st.runs)))["flags"]
+
+
+def test_a_sensor_frozen_to_the_end_is_found_and_a_machine_at_rest_is_not(tmp_path):
+    """A vibration sensor died eight minutes before the test ended and nobody said so."""
+    v = np.random.default_rng(1).normal(0.8, 0.1, T.size).round(3)
+    v[T >= 90] = 0.82
+    got = [f for f in _flags(tmp_path, {"vib": v, **_others(True)}) if f.get("end")]
+    assert [f["signal"] for f in got] == ["vib"] and got[0]["a"] == pytest.approx(90, abs=0.3) and got[0]["value"] == pytest.approx(0.82)
+    assert not [f for f in _flags(tmp_path, {"vib": v, **_others(False)}) if f.get("end")]
+
+
+def test_nothing_is_frozen_in_noise_walks_and_waves():
+    """Measured: 300 signals of each kind."""
+    rng = np.random.default_rng(2)
+    for make in (lambda: rng.normal(0, 1, T.size), lambda: np.cumsum(rng.normal(0, 1, T.size)), lambda: np.sin(T * rng.uniform(0.1, 3))):
+        assert not [1 for _ in range(300) if overview.frozen_end("x", T, make().round(3))]

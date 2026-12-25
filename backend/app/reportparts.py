@@ -16,6 +16,7 @@ import numpy as np
 
 from svcore import against_noise as an
 from svcore import reportparts as rp
+from svcore.time_axis import is_clock, say_clocks
 from svcore.verdicts import fmt_row
 from app.reportparts_base import (dist, fmt, KNOWN, NumberError, WordsError, _label, _name, options, PALETTE, Part, PartError, run_color, pct, _runs, run_label, run_tag, S,
                                   secs, _sig, sig_line, table, UNITS)
@@ -1552,8 +1553,17 @@ def expand_all(store, text: str, items: List[dict], lang: str, final: bool = Fal
     highlights). Returns the new text and the inline series the parts' plots draw."""
     extra: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
     _SHARED[id(extra)] = {}
+    clocked = any(is_clock(float(store.get(r).run.start_time) + float(store.get(r).run.time_offset or 0.0))
+                  for it in items if it.get("kind") == "part" for r in _runs(store, it.get("runs")))
+    n0 = len(items)
     try:
-        return _expand_all(store, text, items, lang, final, extra, foldable)
+        out, extra = _expand_all(store, text, items, lang, final, extra, foldable)
+        if clocked:                                      # a clock's time is read as one, wherever a part wrote it
+            out = say_clocks(out)
+            for it in items[n0:]:
+                for q in it.get("plots") or []:
+                    q["title"], q["caption"] = say_clocks(str(q.get("title") or "")), say_clocks(str(q.get("caption") or ""))
+        return out, extra
     finally:
         _SHARED.pop(id(extra), None)
 
