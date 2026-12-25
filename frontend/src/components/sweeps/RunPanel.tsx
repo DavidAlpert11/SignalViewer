@@ -21,6 +21,7 @@ import { FieldHelp, ReadLine } from "./FieldHelp";
 import { toRunField } from "../../sweeps/folds";
 import { Advanced, RunHow } from "./RunSettings";
 import { Opened } from "./Opened";
+import { writtenRound } from "../../sweeps/writtenRound";
 import { MoreMenu, type MoreState, type Panel, type Tab } from "./RunMore";
 import { CommandRow, TryAnswer } from "./CommandPreview";
 import { fixCheck } from "../../sweeps/fixCheck";
@@ -277,22 +278,24 @@ function OtherWays({ table }: { table: TableState }) {
   // W17 (C9: was *Send to launcher* above the ranking): the written round run with the study's command - once
   // per session the exact command is shown first
   const hasCmd = !!study.launcher?.submit?.length;
-  const written = !!study.history?.some((h) => h.proposals.some((x) => x.state === "pending"));
+  const written = writtenRound(study);
   const runThem = async () => {
     if (!path || isUnsaved()) { if (!(await saveStudyDialog(t, "run"))) return; }
+    const k = writtenRound(useSweeps.getState().common.study)?.round;          // that round, by its number: never another
+    if (k === undefined) return;
     try {
-      const cmd = await launcherCommand();
+      const cmd = await launcherCommand(k);
       // A1: what the app noticed in the command (a column named like a built-in placeholder), above the command - asked
       // again whenever there is one
       const warn = cmd.warnings?.length ? t("cpSendWarnings", { list: cmd.warnings.join(" ") }) : undefined;
       if (!confirmedThisSession || warn) {
-        if (!(await confirmAsk(t("cpSendTitle"), t("cpSendText", { cwd: cmd.cwd, out: cmd.results_dir || cmd.cwd, n: cmd.submitted, cmd: cmd.command_text ?? cmd.command.join(" ") }), t("cpSendOk"), false, warn))) return;
+        if (!(await confirmAsk(t("cpSendTitle", { k }), t("cpSendText", { cwd: cmd.cwd, out: cmd.results_dir || cmd.cwd, n: cmd.submitted, cmd: cmd.command_text ?? cmd.command.join(" ") }), t("cpSendOk"), false, warn))) return;
         confirmedThisSession = true;
       }
-      const clean = await askClean(t, false);
+      const clean = await askClean(t, false, k);
       if (clean === null) return;
       table.setView("sent");
-      await sendToLauncher(clean);
+      await sendToLauncher(clean, k);
       table.again();
     } catch (e) { notifyError(e); }
   };
@@ -336,7 +339,7 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
   const now = running ? p?.now ?? null : null, sent = useSentRound();
   const typed = !running && !left && (!first && !again || outdated) ? nx?.typed : null;
   const runs = nx && nx.total > 0 && !running ? c!.runs : null, round = nx?.round || k;
-  const title = running ? t("rvTitleNow", { k }) : miss.length ? t("rcMissingTitle", { k }) : left ? t(cut?.why === "closed" ? "rvTitleClosed" : cut?.why === "disk_full" ? "rvTitleDisk" : "rvTitleStopped", { k: cut?.round ?? round })
+  const title = running ? t("rvTitleNow", { k }) : miss.length ? t("rcMissingTitle", { k }) : left ? t(cut?.why === "closed" ? "rvTitleClosed" : cut?.why === "not_started" ? "rvTitleNotStarted" : cut?.why === "disk_full" ? "rvTitleDisk" : "rvTitleStopped", { k: cut?.round ?? round })
     : !runs ? t("rcRoundN", { k: round }) : runs === 1 ? t("rvTitleOne", { k: round }) : t("rvTitleRuns", { k: round, n: fmtInt(runs, lang) });
   const time = before(t, nx?.estimate);
   const back = cut ? { n: cut.back, of: cut.sent } : left && report?.round === round ? { n: report.back, of: report.sent } : null;
@@ -346,6 +349,7 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
         <div className="rn-said">
           <h1 className="rn-answer">{title}</h1>
           {running ? now && <NowLine now={now} />
+            : left && cut?.why === "not_started" ? <p className="rn-why rn-not-started" role="alert">{cut.said}</p>
             : left ? back && <p className="rn-why rn-came-back">{t("rvBack", { n: fmtInt(back.n, lang), of: fmtInt(back.of, lang) })}{cut?.why === "disk_full" ? `. ${t("rvMakeRoom")}` : time && ` · ${time}`}</p>
               : !setup.length && !!c?.runs && <RoundMath nx={nx!} all={!stopped && (first || goal) && !tryFirst ? first || !!nx!.start ? "start" : "left" : null} />}
         </div>

@@ -223,7 +223,7 @@ async function evaluate(): Promise<void> {
 /** `example`: opened from the app's own examples - it is put aside only when it was changed. */
 export async function openStudyFile(path: string, demo = false, example = false): Promise<void> {
   const waits = demo ? undefined : keptOf(useSweeps.getState().kept, path);
-  if (waits && example) forgetKept(waits.id);                       // an example is written fresh: its round 1 again
+  if (waits && example && !waits.unsaved) forgetKept(waits.id);                       // an example is written fresh: its round 1 again
   else if (waits && path !== get().path) { await backTo(waits.id); return; }     // it waits here with what was typed in it
   const my = begin({ demo, path, busy: true });
   try {
@@ -829,27 +829,27 @@ export async function suggestNext(shown?: string): Promise<NextRunsResult> {
 }
 
 /** W17: the exact command (nothing run), then - confirmed - the round sent; the runs' states polled. */
-export async function launcherCommand(): Promise<LauncherSubmitResult> {
-  const r = await studyApi.submit(get().path, false);
+export async function launcherCommand(round?: number): Promise<LauncherSubmitResult> {
+  const r = await studyApi.submit(get().path, false, undefined, round);
   set({ submit: r });
   return r;
 }
-export async function sendToLauncher(clean?: boolean): Promise<void> {
+export async function sendToLauncher(clean?: boolean, round?: number): Promise<void> {
   if (!landed) landed = cameBack(get().loopProgress);
-  const r = await studyApi.submit(get().path, true, clean);
+  const r = await studyApi.submit(get().path, true, clean, round);
   set({ submit: r });
   pollLoop();                                                    // followed to its end as a round of the loop is: its point, its table, Results
-  await pollStatus();
+  await pollStatus(round);
 }
 let polling = 0;
-async function pollStatus(): Promise<void> {
+async function pollStatus(round?: number): Promise<void> {
   window.clearTimeout(polling);
   const my = doc;
   try {
-    const st = await studyApi.status(get().path);
+    const st = await studyApi.status(get().path, true, round);
     if (!isDoc(my)) return;
     set({ status: st });
-    if (!st.finished && !st.timed_out) polling = window.setTimeout(() => { void pollStatus(); }, 1500);
+    if (!st.finished && !st.timed_out) polling = window.setTimeout(() => { void pollStatus(round); }, 1500);
     else void evaluate();
   } catch (e) { if (isDoc(my)) set({ error: (e as Error).message }); }
 }

@@ -175,6 +175,12 @@ class Start:
         return max(1, int(n))
 
 
+def no_nan(values: Dict[str, Any]) -> Dict[str, Any]:
+    """A run's values as they are written: an input another design choice has is empty (null), never NaN - no program and no JSON reads
+    that, and a round with one could not be started (B4)."""
+    return {k: None if isinstance(v, float) and v != v else v for k, v in values.items()} if isinstance(values, dict) else values
+
+
 @dataclass
 class Proposal:
     run_id: str = ""
@@ -183,6 +189,9 @@ class Proposal:
     reason: str = "refine"             # one of REASONS
     state: str = "pending"             # one of RUN_STATES
     extra: Dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self.values = no_nan(self.values)
 
 
 @dataclass
@@ -433,7 +442,7 @@ def defaults() -> Study:
 def parse(text: str, path: str = "") -> Dict[str, Any]:
     """A study file's text as plain JSON; what is wrong with it is said in words."""
     try:
-        d = json.loads(text)
+        d = json.loads(text, parse_constant=lambda c: None if c == "NaN" else float(c))      # (NaN: a file written before B4)
     except json.JSONDecodeError as e:    # RB-1: the file and where, not "Expecting property name enclosed in double quotes"
         name = os.path.basename(path) if path else "study"
         raise ValueError(f"The file {name} is not a valid study: it is cut off or damaged at line {e.lineno}, column {e.colno} "
