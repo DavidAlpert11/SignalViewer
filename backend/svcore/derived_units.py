@@ -144,14 +144,27 @@ def infer_unit(op: str, params: dict, source_units: Sequence[Optional[str]]) -> 
         return per_second(units[0]) if units[0] else None
     if op == "integral":
         return times_second(units[0]) if units[0] else None
+    if op == "frame":                                   # a position is computed in metres and degrees; a vector only turns
+        if params.get("qty") == "position":
+            return "deg" if params.get("dst") == "lla" and int(params.get("axis", 0) or 0) < 2 else "m"
+        return _same(units[:3])
+    if op == "vecsmooth":
+        k = int(params.get("axis", 0) or 0)
+        return units[k] if k < len(units) else None
     if op == "vector":                                  # ANC: svcore/vectors.py
         fn = str(params.get("fn", ""))
         if fn in ("angle", "attangle") or (fn in ("attconv", "attcompose", "atterror") and params.get("out", "euler") == "euler"):
             return "rad" if params.get("unit") == "rad" else "deg"
         if fn in ("diff", "diffmag", "proj", "perp", "across", "along"):
             return _same(units[:6])
-        if fn == "rotate":
+        if fn in ("rotate", "eulerrates", "bodyrates", "nogravity"):
             return _same(units[:3])
+        if fn == "attrates":
+            return "rad/s" if params.get("unit") == "rad" else "deg/s"
+        if fn == "course":                              # the speed as the velocity; the course and the path's angle are angles
+            return _same(units[:3]) if not int(params.get("axis", 0) or 0) else "rad" if params.get("unit") == "rad" else "deg"
+        if fn in ("dot", "cross", "unit"):
+            return None
         same = _same(units[:3])
         if fn == "deriv":
             return per_second(same) if same else None

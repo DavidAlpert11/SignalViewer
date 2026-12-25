@@ -1064,6 +1064,8 @@ class Store:
             params["hold"] = not legacy     # C2b: saved before 1.23 -> the old alignment, old numbers
         if op in SAMPLING_OPS and "sampling" not in params:
             params["sampling"] = "samples" if legacy else "time"   # 26.A3: likewise
+        if not legacy:
+            self._angles_of(op, sources, params)
         d = DerivedDef(name="", op=op, sources=list(sources), params=params)
         base = (name or "").strip()
         if not base:                       # CC20 (advocate N4): a long formula is not a name - cut, the whole formula
@@ -1098,18 +1100,50 @@ class Store:
                 self._naming.discard(final)
         return d
 
+    def _angles_of(self, op: str, sources: List[str], params: dict) -> None:
+        """A source that is an angle going through its wrap here (359 -> 1): written into a NEW recipe, so its derivative, its
+        filter and a difference of it have no jump of a turn - a saved recipe keeps its numbers (as `nan`, `hold`)."""
+        from svcore.analysis import ANGLE_OPS, MULTI
+        from svcore.reportparts import turns_over
+        if op not in ANGLE_OPS and op not in MULTI and op not in ("expr", "sub") or "angle" in params or op == "sub" and "wrap" in params:
+            return
+        per = [turns_over(s.partition("/")[2], self._unit_of_signal(s), self.signal(s)[1]) for s in sources[:8]]
+        if op == "sub":
+            if len(per) == 2 and any(per) and len({p for p in per if p}) == 1 and self._unit_of_signal(sources[0]) == self._unit_of_signal(sources[1]):
+                params["wrap"] = 360 if next(p for p in per if p) == 360.0 else "2pi"
+        elif any(per):
+            params["angle"] = per
+
     def _unit_of_signal(self, sig_id: str) -> Optional[str]:
         """A signal's unit: a unit set on it (a conversion), else the one written after its name."""
         spec = self.transforms.get(sig_id) or {}
         if spec.get("unit"):
             return str(spec["unit"])
-        own = unit_of(sig_id.partition("/")[2].replace("∕", "/"))
+        run_id, _, name = sig_id.partition("/")          # RL-H: the unit the reader found ("pitch_deg")
+        if run_id == DERIVED_ID:
+            return self._made_unit(name)
+        own = unit_of(name.replace("∕", "/"))
         if own:
             return own
-        run_id, _, name = sig_id.partition("/")          # RL-H: the unit the reader found ("pitch_deg")
         lr = self.runs.get(run_id)
         sg = lr.run.signals.get(name) if lr else None
         return getattr(sg, "unit", None) if sg is not None else None
+
+    def _made_unit(self, name: str, deep: int = 0) -> Optional[str]:
+        """The unit of a made signal: in square brackets after its name ("derivative(heading_deg)" has the name of a signal in round
+        ones), else what follows from its operation and its sources' units."""
+        m = re.search(r"\[([^\[\]]*[A-Za-z%°µΩ‰/][^\[\]]*)\]\s*$", name.replace("∕", "/"))
+        if m:
+            return m.group(1).strip()
+        d = self.derived.get(name)
+        if d is None or deep > 20:
+            return None
+        units = [(self.transforms.get(s) or {}).get("unit") or self._made_unit(s.partition("/")[2], deep + 1) if s.startswith(f"{DERIVED_ID}/")
+                 else self._unit_of_signal(s) for s in d.sources]
+        try:
+            return infer_unit(d.op, d.params, units)
+        except (TypeError, ValueError):
+            return None
 
     def remove_derived(self, name: str, edit: bool = False):
         """edit: its edit in place goes too (a delete); a recipe replaced under its name (restore, Edit how it is
@@ -1431,6 +1465,7 @@ class Store:
     def _describe_derived(self, items: List[Tuple[str, DerivedDef]]) -> dict:
         sigs = []
         for name, d in items:
+            unit = self._made_unit(name)
             try:
                 t, y = self.signal(f"{DERIVED_ID}/{name}")
                 ok, n = True, len(t)
@@ -1440,6 +1475,7 @@ class Store:
             sigs.append({"id": f"{DERIVED_ID}/{name}", "name": name, "discrete": False, "op": d.op,
                          "sources": d.sources, "params": d.params, "formula": d.formula(self.short_name),
                          "valid": ok, "samples": n, "finite": finite, "version": _vkey(self.version(f"{DERIVED_ID}/{name}")),
+                         **({"unit": unit} if unit else {}),
                          **({"transform": self.transforms[f"{DERIVED_ID}/{name}"]} if f"{DERIVED_ID}/{name}" in self.transforms else {}),
                          **({"quality": d.report} if ok and d.report else {})})
         return {"id": DERIVED_ID, "name": "Derived", "path": "", "format": "derived", "samples": 0,

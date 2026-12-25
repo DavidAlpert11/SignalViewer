@@ -349,6 +349,20 @@ def wrap_diff(d: np.ndarray, period: float) -> np.ndarray:
     return (np.asarray(d, dtype=np.float64) + h) % period - h
 
 
+ANGLE_OPS = {"derivative", "lowpass", "highpass", "smooth"}       # an angle that wraps is made continuous first (params.angle)
+
+
+def _turns(angle) -> List[Optional[float]]:
+    """params.angle: per source, the period of an angle that goes through its wrap in the recording (360, 2 pi), else None"""
+    return [float(x) if x else None for x in angle] if isinstance(angle, (list, tuple)) else []
+
+
+def wrap_like(y: np.ndarray, src: np.ndarray, period: float) -> np.ndarray:
+    """A continuous angle back in the range its source is written in: 0 .. period, or +- period / 2"""
+    lo = float(np.nanmin(src)) if np.isfinite(src).any() else 0.0
+    return (y + period / 2) % period - period / 2 if lo < -0.02 * period else y % period
+
+
 def compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict,
             states: Optional[Sequence[bool]] = None, report: Optional[Dict] = None) -> Tuple[np.ndarray, np.ndarray]:
     """signals: [(time, data), ...] in source order. Returns (time, data). states: per source, whether
@@ -378,7 +392,7 @@ def compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict,
                 return align_to(t, ts, ys, params.get("alignment", "linear"))
             return evaluate(str(params.get("expr", "")), signals, falign,
                             holds=[bool(x) for x in states] if states is not None and params.get("hold", True) is not False else None,
-                            nan=policy, report=rep)
+                            nan=policy, report=rep, turns=_turns(params.get("angle")))
         except FormulaError as e:
             # RV11: a syntax error said on the text as typed (the expression sent has its names rewritten)
             from svcore.formula import syntax_message_for
@@ -392,6 +406,10 @@ def compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict,
         t, y = _f64(signals[0][0]), _f64(signals[0][1])
         if len(t) < 2:
             raise OpError("The signal is too short.")
+        turn = (_turns(params.get("angle")) or [None])[0] if op in ANGLE_OPS else None
+        if turn:
+            y = _unwrap(y, turn)
+            rep["angle"] = "unwrapped"
         upd = _update_of(params, signals, t) if op in ("derivative", "integral") else None
         if upd is not None:
             hz, flag = upd
@@ -440,10 +458,14 @@ def compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict,
                 raise OpError(str(e)) from None
             if how.get("gaps") or how.get("resampled"):
                 rep["filter"] = how                          # what a trust badge can say (26.U6)
+        if turn and op in ("smooth", "lowpass"):
+            r = wrap_like(r, _f64(signals[0][1]), turn)
         return t, _f64(r)
 
+    if op in MULTI and any(_turns(params.get("angle"))):
+        rep["angle"] = "wrapped"                                 # a mean of 359 and 1 is 180: said, not done behind the back
     if op == "frame":
-        return _frame(signals, params)
+        return _frame(signals, params, rep)
 
     if op == "vecsmooth":
         return _vecsmooth(signals, params)
@@ -689,7 +711,7 @@ def _reference(params: Dict, ecef: np.ndarray, src: str, ref_sigs=None) -> Tuple
     return float(lat), float(lon), float(alt)
 
 
-def _frame_position(signals, params, t, how) -> np.ndarray:
+def _frame_position(signals, params, t, how, rep: Optional[Dict] = None) -> np.ndarray:
     src, dst = params.get("src"), params.get("dst")
     if "body" in (src, dst):
         raise OpError("Body axes are not a place. To convert a body offset, choose Vector.")
@@ -712,6 +734,8 @@ def _frame_position(signals, params, t, how) -> np.ndarray:
         ecef = None
     if src in local or dst in local:
         ref = _reference(params, ecef, src, signals[3:6])
+        if rep is not None:                                 # the origin that was used, as numbers: a height counted twice is seen
+            rep["origin"] = [round(ref[0], 7), round(ref[1], 7), round(ref[2], 3)]
         ref_ecef, R = lla_to_ecef(*ref), _ecef_to_ned(ref[0], ref[1])
         if ecef is None:                                    # NED (offset from ref) -> ECEF
             ecef = ref_ecef[:, None] + R.T @ v
@@ -746,6 +770,8 @@ def _frame_vector(signals, params, t, how) -> np.ndarray:
             full = 360.0 if unit != "rad" else 2 * np.pi
             a = np.vstack([align_to(t, ts, _unwrap(ys, full), how) for ts, ys in rows])
         R_nb = _rotation(att, a, unit)
+        if params.get("rev"):                               # given reference -> body (as the "vector" op's)
+            R_nb = np.transpose(R_nb, (1, 0, 2))
     if "ecef" in (src, dst):
         (tla, la), (tlo, lo) = [(_f64(ts), _f64(ys)) for ts, ys in rest[:2]]
         R_ne = _ecef_to_ned(align_to(t, tla, la, how), align_to(t, tlo, _unwrap(lo, 360.0), how))
@@ -769,7 +795,7 @@ def _frame_vector(signals, params, t, how) -> np.ndarray:
     return v
 
 
-def _frame(signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict) -> Tuple[np.ndarray, np.ndarray]:
+def _frame(signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict, rep: Optional[Dict] = None) -> Tuple[np.ndarray, np.ndarray]:
     qty = params.get("qty", "vector")
     if qty not in ("vector", "position"):
         raise OpError("Choose what to convert: a vector (velocity, acceleration...) or a position.")
@@ -791,7 +817,7 @@ def _frame(signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict) -> Tuple[
                       + (" and " + " and ".join(extra) if extra else "") + ".")
     t = _overlap(signals[:3] if qty == "position" else signals)   # a reference may be from another time
     how = params.get("alignment", "linear")
-    v = (_frame_position if qty == "position" else _frame_vector)(signals, params, t, how)
+    v = _frame_position(signals, params, t, how, rep) if qty == "position" else _frame_vector(signals, params, t, how)
     return t, v[axis]
 
 
@@ -819,11 +845,11 @@ def _vector(signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict, rep: Dic
     fn = str(params.get("fn"))
     # which sources are an attitude, and in what form: unwrap / continuity before reading between samples
     spans: List[Tuple[int, str]] = []
-    if fn == "rotate":
+    if fn in ("rotate", "eulerrates", "bodyrates") or (fn == "nogravity" and params.get("frame", "body") == "body"):
         spans = [(3, str(params.get("att") or "euler"))]
-    elif fn in ("attconv", "attcompose", "atterror", "attangle", "eulerdiff"):
+    elif fn in ("attconv", "attrates", "attcompose", "atterror", "attangle", "eulerdiff"):
         spans = [(0, str(params.get("att") or "euler"))]
-        if fn != "attconv":
+        if fn not in ("attconv", "attrates"):
             spans.append((vec.att_count(spans[0][1]), str(params.get("att_b") or params.get("att") or "euler")))
     full = 2 * np.pi if params.get("unit") == "rad" else 360.0
     for start, form in spans:
