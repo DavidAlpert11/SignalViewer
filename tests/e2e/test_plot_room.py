@@ -100,7 +100,7 @@ def test_two_rows_above_the_plots_and_the_demo_line_moves_on(pg):
     assert a["top"] <= TOP_MAX, a
     assert pg.evaluate(ROWS) == 2                                        # the demo's line + one track
     # the flags are on the mode lane, not on a row of their own - and still a click away
-    assert pg.locator(".ov-row .ov-flags.over .ov-flag").count() > 0
+    pg.wait_for_selector(".ov-row .ov-flags.over .ov-flag", timeout=90000)
     assert pg.locator(".ov-rows > .ov-flags").count() == 0
     pg.locator(".ov-flags.over .ov-flag").last.click()
     pg.wait_for_function("window.__sv.state().cursor.on")

@@ -140,6 +140,10 @@ def cards(store, rid: str, r: Dict[str, Any], d: Dict[str, Any], lang: str = "en
             card["foot"] = said.get("against") or ""
         elif stage == "sixdof":
             card["ok"] = w["ok_sixdof"] if els and els[0]["status"] == "ok" else ""
+        if card["rows"] and card["cols"][-1] == w["found"] and all(x["cells"][-1] == "—" for x in card["rows"]):      # a column of dashes says nothing
+            card["cols"] = card["cols"][:-1]
+            for x in card["rows"]:
+                x["cells"] = x["cells"][:-1]
         for x in card["rows"]:
             x["cells"] = [unit_off(c) for c in x["cells"]]
         card["ok"] = unit_off(card["ok"])
