@@ -295,7 +295,9 @@ export interface ChainResult {
 /** the angle of each moving part of the model, evenly from t0 to t1; several for one node are applied in this order */
 export interface MovingParts { t0: number; t1: number; parts: { node: string; axis: "x" | "y" | "z"; deg: number[]; signal: string }[] }
 /** `lead`: all of it (the report's); `brief`: without what was looked at, which `looked` says */
-export interface RunLine { head: string; /** the largest finding alone; "" when nothing was found */ short: string; lead: string; brief: string; n: number; /** what the recording holds that is no fault */ notes?: { text: string; t0: number | null; signal: string }[]; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null;
+/** where the first item of a recording's list is on a map, by its number there (backend/app/departure_marks.py) */
+export interface RunMark { n: number; t: number | null; lat: number; lon: number; alt: number | null; color: string; what: string }
+export interface RunLine { mark?: RunMark | null; head: string; /** the largest finding alone; "" when nothing was found */ short: string; lead: string; brief: string; n: number; /** what the recording holds that is no fault */ notes?: { text: string; t0: number | null; signal: string }[]; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null;
   nav?: Compared }
 /** what the navigation is compared with (backend/svcore/reference.py): the truth, a receiver, a person's choice, nothing -
  *  what else it could be, and the words (backend/app/run_nav.py) */
@@ -313,7 +315,7 @@ export interface RunAnswer extends Compared {
   why?: string | null;
   /** the report's first screen, in the server's words (backend/app/departures.py): how it ended, the heaviest departures (three
    *  at most), the first alone, what the navigation was compared with */
-  front?: { end: string; lines: string[]; more: number; short: string; against: string };
+  front?: { mark?: RunMark | null; end: string; lines: string[]; more: number; short: string; against: string };
 }
 
 export interface ReportScan {

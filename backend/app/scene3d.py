@@ -245,13 +245,15 @@ def scene_data(store, spec: Dict) -> Dict:
     if not sc.get("partsStill"):                          # (the map's Tools: the parts stand still)
         _moving(store, objs, want)
     seen: Dict = next((o for o in objs if o["name"] == sc.get("primary")), shown[0])
-    # WA-7 / the map's Tools: the curtain to the ground and the attitude along the track, each its own choice; `relief`: a run
-    # the app opened itself - both, unless one was turned off, and the picture framed from the track's side
-    curtain, along = (bool(sc.get(k) if sc.get(k) is not None else sc.get("relief")) for k in ("curtain", "attitudeTrack"))
-    relief = _relief(seen) if curtain or along else None
+    # WA-7 / the map's Tools: the curtain to the ground and the attitude along the track, each its own choice - as the app's
+    # map has them by itself (Globe3D.tsx): the outlines only when asked, the curtain only from the side unless asked or turned off;
+    # `relief`: a run the app opened itself - the picture framed from the track's side
+    curtain, along = sc.get("curtain"), bool(sc.get("attitudeTrack"))
+    relief = _relief(seen) if curtain or along or sc.get("relief") else None
     if relief:
-        relief = {"drops": relief["drops"] if curtain else [], "ground": relief["ground"] if curtain else [], "craft": relief["craft"] if along else [],
-                  "side": relief["side"] if sc.get("relief") else None}
+        falls = curtain is True or curtain is None and bool(sc.get("relief"))
+        relief = {"drops": relief["drops"] if falls else [], "ground": relief["ground"] if falls else [], "craft": relief["craft"] if along else [],
+                  "side": relief["side"] if sc.get("relief") else None, "curtain": curtain is True}
     base = str(geo.get("base") or "offline")
     base = base if base in mapimage.ATTRIB or mapimage._mine(base) else "offline"
     return {"title": spec.get("title") or "", "objects": objs, "profile": bool(sc.get("profile")), "origin": (lat0, lon0), "bounds": box,
@@ -260,7 +262,7 @@ def scene_data(store, spec: Dict) -> Dict:
             "step": basemap.step_at(lat0, lon0), "places": places, "size": scene_size(shown, places), "relief": relief, **mapimage.page_look(geo), **mapimage.page_trail(geo),
             "story": _story(objs, sc, geo),
             "sun": scene_sun(float(cur) if cur is not None else float(min(float(o["t"][0]) for o in objs)), lat0, lon0),
-            "follow": sc.get("follow"), "brief": sc.get("brief") if isinstance(sc.get("brief"), dict) else None, "primary": sc.get("primary"), "secondary": sc.get("secondary"),
+            "follow": sc.get("follow"), "eventNames": bool(sc.get("eventNames")), "brief": sc.get("brief") if isinstance(sc.get("brief"), dict) else None, "primary": sc.get("primary"), "secondary": sc.get("secondary"),
             "aspect": min(3.0, max(0.5, float(sc["aspect"]))) if isinstance(sc.get("aspect"), (int, float)) else None,
             "above": bool(sc.get("above", spec.get("mode") == "geo")),      # a map saved flat by an older version: seen from above
             "camera": sc.get("camera") if sc.get("camera") in ("free", "centre") else None}
@@ -576,7 +578,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
             ax.scatter([o["e"][a]], [o["n"][a]], [z[a]], s=40 * scale * scale, c=o["color"], edgecolors=paper, linewidths=1.2 * scale, zorder=5, depthshade=False)
     if rel:                                            # WA-9: the picture reads in space as the page does
         c0 = next((o["color"] for o in sd["objects"] if o["name"] == sd.get("primary")), sd["objects"][0]["color"])
-        for line, col, wid, al in [(x, c0, .7, .45) for x in rel["drops"]] + [(rel["ground"], c0, .9, .7)] + [(x, c0, .9, .85) for x in rel["craft"]]:
+        for line, col, wid, al in ([(x, c0, .7, .45) for x in rel["drops"]] + [(rel["ground"], c0, .9, .7)] if rel["curtain"] else []) + [(x, c0, .9, .85) for x in rel["craft"]]:
             if not len(line):
                 continue
             q = np.asarray(line, dtype=np.float64)
@@ -862,7 +864,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
     data = {
         "title": sd["title"], "extent": list(sd["extent"]), "origin": list(sd["origin"]), "grid": GRID,
         "heights": _r(sd["heights"].ravel(), 1), "textures": tex, "cursor": sd["cursor"], "dark": dark, "tail": sd.get("tail"), "tailGhost": bool(sd.get("tailGhost")),
-        "follow": sd.get("follow"), "brief": sd.get("brief"), "camera": sd.get("camera"), "pair": {"primary": sd.get("primary"), "secondary": sd.get("secondary")},
+        "follow": sd.get("follow"), "brief": sd.get("brief"), "eventNames": bool(sd.get("eventNames")), "camera": sd.get("camera"), "pair": {"primary": sd.get("primary"), "secondary": sd.get("secondary")},
         "models": {**{k: model(k) for k in kinds}, **{own[id(o)]: {"parts": o["own_model"]["parts"], "own": True} for o in sd["objects"] if id(o) in own}}, "ex": 1,
         "far": ({"extent": list(sd["far"]["extent"]), "heights": _r(sd["far"]["heights"].ravel(), 1), "textures": far_tex}
                 if sd.get("far") else None),
@@ -870,7 +872,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "places": [{"name": p["name"], "kind": p["kind"], "color": p.get("color") or "#d29922", "img": p.get("img"), **({"num": p["num"]} if p.get("num") else {}),
                     "e": _r(p["e"], 1), "n": _r(p["n"], 1), "u": _r(p["u"], 1), "g": _r(p["g"], 1),
                     "tris": _r(p["tris"].ravel(), 2) if p.get("tris") is not None else None} for p in sd.get("places") or []],
-        "relief": {k: [_r(x, 1) for x in v] if k != "side" else v for k, v in sd["relief"].items()} if sd.get("relief") else None,
+        "relief": {k: v if k in ("side", "curtain") else [_r(x, 1) for x in v] for k, v in sd["relief"].items()} if sd.get("relief") else None,
         "above": bool(sd.get("above")), "pole": pole_of(sd["size"]), "reachMost": reach_of(math.inf, sd["size"]) if sd["size"] > 0 else None,
         "attribution": mapimage.attribution_in(" · ".join(a for a in (mapimage.attribution(s) for s in sorted(used or {"offline"})) if a), lang),
         "S": {**STRINGS.get(lang, STRINGS["en"]), "units": sd.get("units", "metric")},

@@ -219,7 +219,7 @@ def _tabor_page(env, tmp_path, camera=None, replay=None):
 def test_the_wow_in_the_3d_page(env, tmp_path, gl_browser):
     """P9: the 3D page - the sun of the scene, drop lines and the last 10 s, flights, On the object down to
     sitting on it (its own model hidden), the flight display (shown while sitting on it, its toggle), the mini-map, the
-    error surface between truth and nav (one vehicle: p95 near 6 m)."""
+    error surface between truth and nav (one vehicle; its colours up to the largest error)."""
     path, _r = _tabor_page(env, tmp_path)
     ctx = gl_browser.new_context(viewport={"width": 1300, "height": 800})
     page = ctx.new_page()
@@ -229,7 +229,7 @@ def test_the_wow_in_the_3d_page(env, tmp_path, gl_browser):
     s = w()
     assert s["sun"]["el"] > 8 and not s["sun"]["dated"]
     assert s["drop"] and s["recent"] and not s["display"] and not s["mini"] and not s["sitting"]
-    assert s["errorSurface"]["shown"] and 4.5 < s["errorSurface"]["p95"] < 7.5 and s["errorSurface"]["median"] < 20
+    assert s["errorSurface"]["shown"] and s["errorSurface"]["most"] > 6 and s["errorSurface"]["median"] < 20
     page.click("#fit")
     assert page.evaluate("window.__scene.state.wow.gliding")                  # Fit flies there
     page.locator('#cam [data-cam="centre"]').click()

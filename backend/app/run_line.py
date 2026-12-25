@@ -108,6 +108,7 @@ def _notes(store, rid: str, ov: Dict[str, Any], w: Dict[str, str]) -> List[Dict[
 def _found(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     """{head, lead, t0, t1, signal, n (all the findings), looked, signals}: head None never - "nothing stands out" is said
     with what was looked at."""
+    from app.departure_marks import first as mark
     from app.departures import departures, short_of, text_of
     w = W.get(lang, W["en"])
     lr = store.get(rid)
@@ -118,7 +119,7 @@ def _found(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     notes = _notes(store, rid, ov, w)
     holds = w["holds"].format(list="; ".join(x["text"] for x in notes)) + " " if notes else ""
     out: Dict[str, Any] = {"n": len(kept), "notes": notes, "signals": n_num, "looked": looked, "t0": None, "t1": None, "signal": None,
-                           "navSaid": any(q["kind"] == "nav" for q in kept)}
+                           "navSaid": any(q["kind"] == "nav" for q in kept), "mark": mark(store, rid, kept)}
     # WA-10: the first item keeps following another, or another it: said with it - never in place of what the list opens with
     from app.run_gaps import run_gaps
     tied = run_gaps(store, rid, lang)

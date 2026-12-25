@@ -587,4 +587,5 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
     lines = [plain(text_of(q, lang)) for q in d["items"][:3]]
     first = d["items"][0] if d["items"] else None
     short = unchecked(short_of(first, lang) if first else "", d["navSaid"], lang)
-    return {"end": plain(d["end"]), "lines": lines, "more": max(0, len(d["items"]) - 3), "short": short, "against": d["against"]}
+    from app.departure_marks import first as mark
+    return {"mark": mark(store, rid, d["items"]), "end": plain(d["end"]), "lines": lines, "more": max(0, len(d["items"]) - 3), "short": short, "against": d["against"]}

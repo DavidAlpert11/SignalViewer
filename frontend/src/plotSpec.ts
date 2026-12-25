@@ -100,9 +100,9 @@ export function plotSpec(tab: Tab, saved: Plot, index: number, plotLabel: string
         ...(o.aimFrom ? { aimFrom: nameOf(o.aimFrom) ?? undefined } : {}), ...(o.id === modesFor ? { states: modes!.map((m) => [m.t, m.name]) } : {}) })), follow: nameOf(plot.followObject),
         camera: mapCamera(plot) === "object" ? "centre" : "free", ...(plot.mode === "geo" && !plot.followObject ? { above: true } : {}), ...pairNames(plot),
         // RP 6: the page draws what the map showed - its height profile, the log's events (shown unless turned off)
-        // (the curtain and the outlines as the map shows them in its free view: only when asked for; a clean picture has none)
-        ...(plot.relief ? { relief: true, curtain: !plot.clean && !!plot.curtain, attitudeTrack: !plot.clean && !!plot.attitudeTrack } : {
-          ...(plot.curtain && !plot.clean ? { curtain: true } : {}), ...(plot.attitudeTrack && !plot.clean ? { attitudeTrack: true } : {}) }),
+        // (the curtain and the outlines by the map's one rule, which scene3d.py has too: a choice not made is not sent; a clean picture has none)
+        ...(plot.relief ? { relief: true } : {}), ...(plot.clean ? { curtain: false } : plot.curtain !== undefined ? { curtain: plot.curtain } : {}),
+        ...(plot.attitudeTrack && !plot.clean ? { attitudeTrack: true } : {}), ...(plot.showEvents === true ? { eventNames: true } : {}),
         ...(plot.showProfile ? { profile: true } : {}), ...(plot.showEvents === false ? { events: false } : {}), ...(plot.partsStill ? { partsStill: true } : {}) } };
   }
   const runs = st.runs;
