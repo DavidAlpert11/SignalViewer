@@ -21,6 +21,7 @@ import numpy as np
 
 from svcore.compare import angle_period, loop_angle_period, _wrap
 from svcore.firstchange import lag
+from svcore import units as un
 from svcore.ops import compute_signal_stats
 
 Series = Tuple[np.ndarray, np.ndarray]
@@ -102,7 +103,6 @@ def units_of(rid: str) -> Dict[str, str]:
 def in_command_unit(sp_id: str, ms_id: str, ms: Series) -> Tuple[Series, Dict[str, Optional[str]]]:
     """OR-N6: a response brought to its command's unit when both name one of the same kind ("rad/s" against "deg/s");
     the match says what was done ("converted"), or why nothing was ("one": only one names a unit, "different")"""
-    from svcore import units as un
     rid = ms_id[:ms_id.find("/")]
     m = un.match(sp_id[sp_id.find("/") + 1:], ms_id[ms_id.find("/") + 1:], units_of(rid))
     if m["how"] == "converted":
@@ -580,13 +580,13 @@ def wraps(name: str, y) -> Optional[float]:
 def turns_over(name: str, unit: Optional[str], y) -> Optional[float]:
     """`wraps`, with the unit known apart from the name ("heading_deg", a made yaw in deg): the period (360, 2 pi) of an angle
     that goes through its wrap here, else None"""
-    if (unit or "").strip().lower() not in ("deg", "°", "degree", "degrees", "rad", "radian", "radians"):
+    full = un.turn(unit)
+    if full is None:
         return None
     y = _f(y)
     y = y[np.isfinite(y)]
     if len(y) < 3:
         return None
-    full = 360.0 if str(unit).strip().lower()[:1] in ("d", "°") else 2 * math.pi
     d = np.abs(np.diff(y))
     # a jump of nearly a whole turn, inside one turn's range: an angle written so, whatever its name
     if not (np.ptp(y) <= full * 1.01 and bool(np.any(d > 0.8 * full))):

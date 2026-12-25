@@ -10,6 +10,8 @@ import { translate, type TKey } from "./i18n";
 import { actions, useApp, type AttDef, type MenuItem } from "./store";
 import { angleUnit, createVectorGroup } from "./frames";
 import { announceMade } from "./derivedOps";
+import { around, known } from "./attState";
+import { homeRecording, listRecordings } from "./recordings";
 import { linkMade } from "./peers";
 import { signalName } from "./pairs";
 import { saveCondition } from "./conditions";
@@ -135,6 +137,43 @@ async function sure(s: VecSet, run: (s: VecSet) => Promise<unknown>) {
     const again = setsOf(s.ids, useApp.getState().runs, useApp.getState().ws.attDefs)?.[0];
     if (again) run({ ...again, unsure: false }).catch(fail);
   } } });
+}
+
+/** Two of these signals are the same number of two quaternions (q1 of one file against q1 of another): the two whole quaternions. A
+ *  difference number by number says nothing there: q and −q are one attitude. */
+export function quatPair(ids: string[]): [VecSet, VecSet] | null {
+  const sets = ids.map((id) => { const s = around(id, "quat"), k = s && known(s); return k && !k.unsure ? { k, at: k.ids.indexOf(id) } : null; });
+  for (let i = 0; i < sets.length; i++) for (let j = i + 1; j < sets.length; j++) {
+    const a = sets[i], b = sets[j];
+    if (a && b && !a.k.ids.includes(b.k.ids[0]) && place(a) === place(b)) return [a.k, b.k];
+  }
+  return null;
+}
+/** which of w, x, y, z a member is, wherever its scalar is written */
+const place = (s: { k: VecSet; at: number }) => (s.k.qlast ? (s.at + 1) % 4 : s.at);
+
+const pairName = (runs: RunInfo[], A: VecSet, B: VecSet): [string, string] => {
+  const of = (s: VecSet) => homeRecording(runs, s.ids[0]), a = setName(A, "A"), b = setName(B, "B"), recs = listRecordings(runs);
+  const tag = (s: VecSet) => { const x = recs.find((r) => r.id === of(s))?.tag; return x ? `·${x}` : ""; };
+  return of(A) !== of(B) ? [a + tag(A), b + tag(B)] : a === b ? [a, `${b}_2`] : [a, b];
+};
+
+/** The error angle of each pair, in one new plot. */
+export async function plotErrorAngles(pairs: [VecSet, VecSet][]) {
+  const made: string[] = [];
+  for (const [A, B] of pairs) {
+    const [a, b] = pairName(useApp.getState().runs, A, B);
+    made.push(await makeScalar([...A.ids, ...B.ids], { fn: "attangle", ...attSpec(A), ...attSpec(B, "_b"), unit: "deg" }, `∠err(${a}, ${b})`));
+  }
+  actions.addSignalsToOneNewPlot(made, "time");
+  announceMade(made);
+  await linkMade(made);
+}
+export function quatAngleItem(ids: string[]): MenuItem[] {
+  const p = quatPair(ids);
+  if (!p) return [];
+  const st = useApp.getState(), [a, b] = pairName(st.runs, ...p);
+  return [{ cmd: "sel-quat-angle", label: translate(st.lang, "ancQuatAngle", { a, b }), title: translate(st.lang, "ancQuatAngleWhy"), run: () => { plotErrorAngles([p]).catch(fail); } }];
 }
 
 /** The quick operations on vectors / attitudes for the selection (none when its names are not sets). */

@@ -88,6 +88,8 @@ export interface Plot {
   ownBand?: boolean;
   xyzEqual?: boolean;              // XYZ (plain 3D, T17c): the same scale on all three axes (default true - right for positions)
   xyzFlipZ?: boolean;              // XYZ: Z drawn pointing down (NED "down", depth)
+  /** the lines in their recordings' colours, a style by name, also when no signal is there from two of them */
+  byRecording?: boolean;
   /** where the signal names (and their values) are: auto (above while they fit in two rows, else a
    *  column beside the plot), above, beside, hidden. Absent = auto. */
   legend?: "auto" | "top" | "side" | "off";

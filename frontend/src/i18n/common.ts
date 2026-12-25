@@ -15,6 +15,7 @@ export const en = {
   allPlots: "All plots",
   binImportNote: "ArduPilot logs need no settings: every message type keeps its own time (TimeUS), sensors with several instances are split (IMU[0], IMU[1]) and units come from the log.",
   unchangedN: "{n} unchanged",
+  ftShort: "saved {time}",
   ftSaved: "File saved at {time} (the version shown)",
   ftRead: "Read by the app at {time}",
   ftNewer: "Saved again at {time} - a newer version is on the disk",

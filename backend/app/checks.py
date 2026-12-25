@@ -111,6 +111,7 @@ def template_checks(template_ref: str, path: str) -> List[dict]:
         st.open_file(os.path.abspath(path))
     runs = st.list()
     resolved = tplm.resolve(t, all_, tplm.auto_bind(e, runs), runs)
+    how = tplm.changes(t, all_)
     out, seen = [], set()
     for tab in resolved["tabs"]:
         for p in tab["plots"]:
@@ -123,6 +124,12 @@ def template_checks(template_ref: str, path: str) -> List[dict]:
                 if key in seen:                       # the same signal and limits in two plots
                     continue
                 seen.add(key)
+                tf = how.get(name) or {}
+                if tf.get("expr"):
+                    raise ChecksError(f'"{name}" was changed by a formula ({tf["expr"]}) when the template was saved and its limits are of the '
+                                      "changed signal: write them in a checks file, or judge the recording in the app.")
+                k = s.get("scale") if s.get("scale") is not None else 1      # limits of a converted signal (rpm) are not rad/s's
+                s = {**s, "scale": k * tf.get("scale", 1), "offset": k * tf.get("offset", 0) + (s.get("offset") or 0)}
                 out.append({"signal": name, "lo": lim.get("lo"), "hi": lim.get("hi"),
                             "scale": s.get("scale") if s.get("scale") is not None else 1, "offset": s.get("offset") or 0})
     if not out:

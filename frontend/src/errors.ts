@@ -8,6 +8,7 @@ import { translate } from "./i18n";
 import { findDerived } from "./peers";
 import { wrapFor } from "./similar";
 import { record } from "./investigation";
+import { quatAngles } from "./quickOps";
 import { activeTab, colorLines, newPlotSignal, signalName, uid, useApp, type Plot, type Tab } from "./store";
 
 /** The plot's two lines over time (states left out), or null when it has not exactly two. */
@@ -94,6 +95,8 @@ export async function errorsOf(plots: Plot[]) {
     const tt = seg[m.id]?.total;
     return `${signalName(runs, m.b)} − ${signalName(runs, m.a)}${tt?.rms !== undefined ? ` (RMS ${g(tt.rms)}, max ${g(tt.maxAbs ?? 0)} at ${g(tt.tMaxAbs ?? 0)} s)` : ""}`;
   }).join("; ") }), true, "error");
-  st.toast({ kind: "info", ms: 9000, text: translate(L, "pairErrDone", { n: made.length })
+  const angles = quatAngles(pairs);                       // the numbers of two quaternions: said, with what does compare them
+  st.toast({ kind: "info", ms: angles ? 15000 : 9000, ...(angles ? { action: { label: translate(L, "ancQuatAngleShow"), run: () => { void angles(); } } } : {}),
+    text: (angles ? `${translate(L, "ancQuatAngleWhy")} ` : "") + translate(L, "pairErrDone", { n: made.length })
     + (ranked.length > 1 ? ` ${translate(L, "pairErrWorst", { name: signalName(runs, ranked[0].m.b), rms: g(ranked[0].r!) })}` : "") });
 }

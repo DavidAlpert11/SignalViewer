@@ -350,3 +350,18 @@ export function valueAt(xs: ArrayLike<number>, ys: ArrayLike<number | null | und
   }
   return p + ((q - p) * (xs[i] - xs[a])) / (xs[b] - xs[a]);
 }
+
+const wraps = new WeakMap<object, boolean>();
+/** `full` when a drawn line is an angle that goes through its wrap - it stays inside one turn and jumps by nearly a whole one - else
+ *  0: a servo or a crank angle in degrees is read straight (the server's rule for the cursor: reportparts.py turns_over). */
+export function turnSeen(ys: ArrayLike<number | null | undefined>, full: number): number {
+  if (!full) return 0;
+  let w = wraps.get(ys as object);
+  if (w === undefined) {
+    let lo = Infinity, hi = -Infinity, jump = 0, was: number | null = null;
+    for (let i = 0; i < ys.length; i++) { const v = ys[i]; if (v === undefined || v === null || !Number.isFinite(v)) continue;
+      if (v < lo) lo = v; if (v > hi) hi = v; if (was !== null) jump = Math.max(jump, Math.abs(v - was)); was = v; }
+    wraps.set(ys as object, w = hi - lo <= full * 1.01 && jump > 0.8 * full);
+  }
+  return w ? full : 0;
+}

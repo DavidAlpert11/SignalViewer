@@ -172,6 +172,8 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     void offerDecodings(opened);
     // RG3: files that look like one recording (a simulation written one file per part) - offered, in the background
     if (opened.length) void offerGroups();
+    // NC2-D: loggers of one run that did not start together
+    if (opened.length) void import("./sync").then((m) => m.offerLineUp(opened));
     // IV4: with Link plots on, a file opened after the plots were built is offered their signals (Add / Always)
     if (!emptyStart && !opts.noStart) for (const id of opened) void offerNewFile(id);
     if (emptyStart && firstNew && !opts.noStart) started = offerStart(firstNew, opened.length, !!opts.autoView || openView() === "drawn", !opts.autoView && openView() === "drawn");   // in the background

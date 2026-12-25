@@ -5,7 +5,7 @@ import { api, type RunInfo } from "../api";
 import { fileMark, showFileTags, actions, activeTab, useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
-import { announceMade, deleteMadeSignals } from "../derivedOps";
+import { announceMade, deleteMadeSignals, deleteAllDerived } from "../derivedOps";
 import { canEditHowMade } from "../fxActions";
 import { defaultCutoff } from "../filterDefaults";
 import SignalPicker from "./SignalPicker";
@@ -15,7 +15,7 @@ import { keep, useKept } from "../kept";
 import FormulaInput from "./FormulaInput";
 import MultiSignalPicker from "./MultiSignalPicker";
 import { resolveFormula } from "../formulaRefs";
-import { clearAllEdits, deleteAllDerived, editInPlace, FX_ONE_OPS, opFormula, opToStep } from "../transforms";
+import { clearAllEdits, editInPlace, FX_ONE_OPS, opFormula, opToStep } from "../transforms";
 import { AXES, createFrameGroup, createSmoothGroup, frameGroupName, smoothGroupName, smoothLabels, suggestFrames, type Frame, type FrameSuggestion, type Qty } from "../frames";
 import { groupDerived, memberLabel } from "../signalGroups";
 import { rangeKey, type PreviewLine } from "../store";
@@ -28,6 +28,7 @@ import { announceLinked, findDerived, homeRun, linkNewDerived } from "../peers";
 import { canonX, displayX, sharedSignalOptions } from "../xRefs";
 import ExprInput from "./ExprInput";
 import { conventionLine } from "../conventions";
+import { signalUnit } from "../units";
 import { parenProblem, VAR_E, VAR_PI, VAR_T, VAR_X } from "../formulaHelp";
 
 // "Expression in x": the user's own f(x) on one signal or on each of several (x = that signal)
@@ -362,7 +363,7 @@ export default function AnalysisPanel() {
       return;
     }
     if (kind === "one" && output === "edit") {
-      const step = opToStep(op, { ...params, hz: update?.hz });
+      const step = opToStep(op, { ...params, hz: update?.hz, unit: signalUnit(runs, a) });
       const ids = batch ? many : [a];
       if (!step || !ids.length) return;
       setBusy(true);

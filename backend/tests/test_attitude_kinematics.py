@@ -189,3 +189,30 @@ def test_names_that_say_the_scalar_are_believed(tmp_path):
     named = {f"nav.q{a}": c[f"att_q{k + 1}"] for k, a in enumerate("wxyz")}
     q = quats.of_run(s, s.open_file(_csv(tmp_path / "w.csv", **named)).id)[0]
     assert q["scalarBy"] == "names" and q["qlast"] is False and q["names"] == ["nav.qw", "nav.qx", "nav.qy", "nav.qz"]
+
+
+def test_the_cursor_goes_the_short_way_over_a_wrap_and_only_of_an_angle_that_wraps(tmp_path):
+    """179 -> -179 was read as 0 halfway; a servo that jumps 200 degrees is still read straight. at() of the report as the cursor."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.store import store
+    from app.reportdoc import field_context
+    from svcore.docfields import evaluate_fields
+    t = np.arange(0, 40, 1.0)
+    p = tmp_path / "w.csv"
+    h = (175 + 4 * t + 180) % 360 - 180
+    cols = {"heading_deg": h, "course_deg": h % 360, "yaw_rad": np.radians(h), "servo_deg": np.where(t % 2, 100.0, -100.0) + 0.5 * t, "x_m": h}
+    np.savetxt(p, np.c_[t, np.vstack(list(cols.values())).T], delimiter=",", header="time," + ",".join(cols), comments="")
+    c = TestClient(app)
+    rid = store.open_file(str(p)).id
+    try:
+        got = c.post("/api/cursor", json={"signals": [f"{rid}/{n}" for n in cols], "t": 1.5}).json()["values"]
+        v = [got[f"{rid}/{n}"] for n in cols]
+        assert v[0] == pytest.approx(-179) and v[1] == pytest.approx(181) and v[2] == pytest.approx(np.radians(-179)) and v[3] == pytest.approx(0.75) and v[4] == pytest.approx(1.0)
+        d = store.add_derived("affine", [f"{rid}/heading_deg"], {"gain": 1, "bias": 0}, "copy [deg]")
+        assert c.post("/api/cursor", json={"signals": [f"derived/{d.name}"], "t": 1.5}).json()["values"][f"derived/{d.name}"] == pytest.approx(-179)
+        assert store.turn_of(f"{rid}/heading_deg") == 360.0 and store.turn_of(f"{rid}/servo_deg") is None
+        said = evaluate_fields([{"expr": "at(v0, 1.5)", "sources": [f"{rid}/heading_deg"]}], field_context(store))
+        assert said[0]["value"] == pytest.approx(-179)
+    finally:
+        store.remove(rid)

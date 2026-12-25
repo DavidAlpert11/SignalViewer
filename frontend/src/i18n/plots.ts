@@ -312,6 +312,7 @@ export const en = {
   mrcByName: "Coloured by signal: one recording in this plot again",
   mrcAutoColour: "Automatic",
   mrcAutoColourHint: "Back to the automatic colour: the signal name's colour, or its recording's when the plot shows several recordings",
+  mrcByRecItem: "Colour by recording",
   mrcHighlight: "Highlight one recording",
   mrcHighlightNone: "None - every recording in its colour",
   mrcEnvelope: "Envelope of the recordings",

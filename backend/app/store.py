@@ -21,7 +21,7 @@ from svcore import memory
 from svcore.palette import TRACE_COLORS
 from svcore.csv_loader import CSVImportSettings, load_csv
 from svcore.mat_loader import MatNeedsExtra, load_mat
-from svcore.derived_units import infer_unit, unit_of
+from svcore.derived_units import infer_unit, rate_time, unit_of
 from svcore.can_loader import CAN_EXTS, CanError, CanExtraMissing, load_can
 from svcore.readers import ReaderError
 from svcore.readers import read as user_read
@@ -33,6 +33,8 @@ from svcore.hdf5_loader import Hdf5Error, load_hdf5
 from svcore.parquet_loader import ParquetError, load_parquet
 from svcore.models import Run
 from svcore import time_axis
+from svcore import units as un
+from svcore.units import suffix_stem, suffix_unit
 from svcore import investigate as inv
 # A1: parts moved to their own modules - imported back, so `from app.store import ...` keeps working
 from app.filecheck import (LoadError, SUPPORTED_EXTS, TEXT_EXTS, _can_csv, _csv_failure, _display_names, _text_file,  # noqa: F401
@@ -180,6 +182,7 @@ class Store:
         # Applied every time the signal is read, so plots, cursor, stats, compare, reports and
         # exports all see the same values. The file's data is never modified.
         self.transforms: Dict[str, dict] = {}
+        self._turn: Dict[str, tuple] = {}         # turn_of: signal -> (its version and unit, the turn)
         self._discrete: Dict[str, Tuple[str, bool]] = {}     # signal id -> (version, discrete)
         # T46: every open data file has a colour and a short tag (A, B, C...) - kept by id, so a
         # reload / replace / live update keeps them; given when a file is first described
@@ -1066,6 +1069,12 @@ class Store:
             params["sampling"] = "samples" if legacy else "time"   # 26.A3: likewise
         if not legacy:
             self._angles_of(op, sources, params)
+        # NC2-F: the integral of a rate per hour counts in hours (lb/h -> lb) - where the unit follows from the sources; kept
+        # with the recipe, so a recipe saved before keeps its numbers
+        if op == "integral" and not legacy and "per" not in params and (unit == "auto" or (unit is None and not (name or "").strip())):
+            per = rate_time(self._unit_of_signal(sources[0])) if sources else None
+            if per:
+                params["per"] = per
         d = DerivedDef(name="", op=op, sources=list(sources), params=params)
         base = (name or "").strip()
         if not base:                       # CC20 (advocate N4): a long formula is not a name - cut, the whole formula
@@ -1104,15 +1113,26 @@ class Store:
         """A source that is an angle going through its wrap here (359 -> 1): written into a NEW recipe, so its derivative, its
         filter and a difference of it have no jump of a turn - a saved recipe keeps its numbers (as `nan`, `hold`)."""
         from svcore.analysis import ANGLE_OPS, MULTI
-        from svcore.reportparts import turns_over
         if op not in ANGLE_OPS and op not in MULTI and op not in ("expr", "sub") or "angle" in params or op == "sub" and "wrap" in params:
             return
-        per = [turns_over(s.partition("/")[2], self._unit_of_signal(s), self.signal(s)[1]) for s in sources[:8]]
+        per = [self.turn_of(s) for s in sources[:8]]
         if op == "sub":
             if len(per) == 2 and any(per) and len({p for p in per if p}) == 1 and self._unit_of_signal(sources[0]) == self._unit_of_signal(sources[1]):
                 params["wrap"] = 360 if next(p for p in per if p) == 360.0 else "2pi"
         elif any(per):
             params["angle"] = per
+
+    def turn_of(self, sig_id: str) -> Optional[float]:
+        """The full turn (360, 2 pi) of a signal that is an angle going through its wrap, else None; looked for once per
+        version of its data (the cursor asks at every move)."""
+        from svcore.reportparts import turns_over
+        unit = self._unit_of_signal(sig_id)
+        if un.turn(unit) is None:
+            return None
+        key, hit = (self.version(sig_id), unit), self._turn.get(sig_id)
+        if hit is None or hit[0] != key:
+            hit = self._turn[sig_id] = (key, turns_over(sig_id.partition("/")[2], unit, self.signal(sig_id)[1]))
+        return hit[1]
 
     def _unit_of_signal(self, sig_id: str) -> Optional[str]:
         """A signal's unit: a unit set on it (a conversion), else the one written after its name."""
@@ -1152,6 +1172,11 @@ class Store:
             self.derived.pop(name, None)
             if edit:
                 self.transforms.pop(f"{DERIVED_ID}/{name}", None)
+
+    def order_derived(self, order: List[str]) -> None:
+        """The made signals in the list as `order` says; those it does not name after them, as they are."""
+        with self._lock:
+            self.derived = {n: self.derived[n] for n in [*(x for x in order if x in self.derived), *(x for x in self.derived if x not in order)]}
 
     def rename_derived(self, old: str, new: str) -> str:
         """A derived signal's new name, in place (its place in the list kept): the signals made from
@@ -1428,6 +1453,7 @@ class Store:
                                                              if len(r.signals) <= WIDE and getattr(sg, "loaded", True) else None),
                          **({"labels": {str(k): v for k, v in sg.labels.items()}} if sg.labels else {}),
                          **({"unit": sg.unit} if getattr(sg, "unit", None) else {}),     # RL-H: "pitch_deg" is in deg
+                         **({"stem": suffix_stem(n)} if getattr(sg, "unit", None) and suffix_unit(n) == sg.unit else {}),   # NC2-E: its name without that ending
                          **({"transform": self.transforms[f"{lr.id}/{n}"]} if f"{lr.id}/{n}" in self.transforms else {})}
                         for n, sg in list(r.signals.items())],
             "report": lr.load_report,

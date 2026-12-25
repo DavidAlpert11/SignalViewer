@@ -129,10 +129,12 @@ flight. Nothing is copied; each file keeps its own rate.
   A chip with **ƒ** is a changed signal - hover it for the steps; its right-click edits the change (section 8).
 - **Colours:** with lines of **one recording** in a plot, a line is coloured **by the signal's name** - the first time
   a name is plotted it takes the next colour, and from then on it has that colour in every plot and tab, whichever
-  recording it comes from: run A's `Roll` and run B's `Roll` in two plots look the same. With lines of **two or more
-  recordings** in one plot, each line has **its recording's colour** and each signal **a line style** (solid, dotted,
+  recording it comes from: run A's `Roll` and run B's `Roll` in two plots look the same. When a signal is
+  there from **two or more recordings** (runs compared), each line has **its recording's colour** and each signal **a line style** (solid, dotted,
   dash-dot, long dash…, in the order the names came; dashed stays the setpoint's). The legend's swatch shows the
-  style. When a plot changes rule (a second recording's line joins it, or the last one leaves) its lines recolour at
+  style. Different signals of several files (the
+  loggers of one run) are not a comparison: each keeps its own colour, solid - the plot's ⋯ menu ▸ View ▸ **Colour by recording** gives them their files'
+  colours. When a plot changes rule its lines recolour at
   once and a notice says *Coloured by recording*, with Undo. A colour you set by hand always stays; *Automatic*
   beside the colour in the Inspector gives it back to the rule. Old sessions open with their colours.
 - **Many recordings in one plot:** the plot's ⋯ menu ▸ **Highlight one recording** draws one in its colour and wider,

@@ -107,6 +107,7 @@ export const MENU_COMMANDS: Command[] = [
   { id: "sel-difffrom", labelKey: "cmd_sel-difffrom", group: "cmdGSel", needs: "sel3", run: () => {},
     sub: (_tr, c) => menuSub("sel-difffrom", quick(c).find((x) => x.cmd === "sel-difffrom")?.items) },
   { id: "sel-diffrec", labelKey: "cmd_sel-diffrec", group: "cmdGSel", needs: "tworec", ok: (c) => has(quick(c), "sel-diffrec"), run: (c) => runIn(quick(c), "sel-diffrec") },
+  { id: "sel-quat-angle", labelKey: "cmd_sel-quat-angle", group: "cmdGVec", icon: "Analysis", needs: "sel2", ok: (c) => has(quick(c), "sel-quat-angle"), run: (c) => runIn(quick(c), "sel-quat-angle") },
   { id: "sel-delay", labelKey: "ancLagItem", group: "cmdGSel", needs: "sel2", run: (c) => runIn(quick(c), "sel-delay") },
   { id: "sel-frf", labelKey: "cmd_sel-frf", group: "cmdGSel", needs: "sel2", run: (c) => runIn(quick(c), "sel-frf") },
   ...VEC_KEYS.map((k): Command => ({ id: `vec-${k}`, labelKey: `cmd_vec-${k}` as TKey, group: "cmdGVec", icon: "Analysis", needs: "selvec", ok: vecOk(`vec-${k}`),

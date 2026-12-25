@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { apart, conventionLine } from "./conventions";
 import { derivedLabel } from "./derivedLabel";
-import { signalUnit } from "./units";
+import { angleConversion, signalUnit, turnIn } from "./units";
+import { opToStep } from "./transforms";
 import { setAround } from "./vectorSets";
-import { valueAt } from "./components/chartUtil";
+import { turnSeen, valueAt } from "./components/chartUtil";
 import type { RunInfo, SignalInfo } from "./api";
 
 const q = ["att_q1", "att_q2", "att_q3", "att_q4"];
@@ -62,5 +63,20 @@ describe("the hover reads one instant", () => {
     expect(valueAt([0, 1, 4], [358, undefined, 2], 1, false, 360)).toBe(359);
     expect(valueAt([0, 3, 4], [358, undefined, 2], 1, false, 360)).toBe(1);
     expect(valueAt([0, 3, 4], [-177, undefined, 179], 1, false, 360)).toBe(-180);
+  });
+});
+
+describe("an angle that wraps, and its units, are one rule and one table", () => {
+  it("only a line inside one turn that jumps by nearly a whole one goes the short way", () => {
+    expect(turnSeen([170, undefined, 179, -179, null, -170], turnIn("degrees"))).toBe(360);
+    expect(turnSeen([-100, 100, -100], 360)).toBe(0);                    // a servo
+    expect(turnSeen([0, 700, 10], 360)).toBe(0);                         // a crank angle over two turns
+    expect(turnIn("m")).toBe(0);
+  });
+  it("radians to degrees through the unit table: a rate into a rate", () => {
+    expect(angleConversion("todeg", "rad/s").to).toBe("deg/s");
+    expect(opToStep("torad", { unit: "dps" })).toEqual({ scale: angleConversion("torad").scale, unit: "rad/s" });
+    expect(opToStep("todeg", {})!.unit).toBe("deg");
+    expect(opToStep("todeg", {})!.scale).toBeCloseTo(180 / Math.PI, 10);
   });
 });

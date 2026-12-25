@@ -300,7 +300,7 @@ def field_context(store):
             return bool(store.is_state(sid))
         except Exception:                      # a closed signal is said by the read itself
             return False
-    return Context(store.signal, is_state, condition, derive, list(store.runs) if hasattr(store, "runs") else [])
+    return Context(store.signal, is_state, condition, derive, list(store.runs) if hasattr(store, "runs") else [], store.turn_of if hasattr(store, "turn_of") else lambda sid: None)
 
 
 # ------------------------------------------------------------------------------------------------ math

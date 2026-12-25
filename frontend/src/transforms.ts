@@ -1,9 +1,10 @@
-import { api, type SignalTransform } from "./api";
+import { api, type RunInfo, type SignalTransform } from "./api";
 import { useApp } from "./store";
 import { translate } from "./i18n";
 import { withEditPeers } from "./peers";
+import { signalUnit } from "./units";
 import { displayX } from "./xRefs";
-import { confirmAsk } from "./components/Overlays";
+import { angleConversion } from "./units";
 
 /** Human-readable form of a change made on a signal: "y = 2·abs(x) + 1, t + 0.5". */
 export function describeTransform(tf?: SignalTransform | null): string {
@@ -15,6 +16,11 @@ export function describeTransform(tf?: SignalTransform | null): string {
 }
 
 /** Apply (or clear with null) the same change on many signals; one toast offers Undo. */
+/** The made signals computed from one of `ids` whose unit shown is another one now. */
+function unitDependents(before: RunInfo[], after: RunInfo[], ids: string[]): string[] {
+  const turned = ids.filter((id) => (signalUnit(before, id) ?? "") !== (signalUnit(after, id) ?? ""));
+  return (after.find((r) => r.format === "derived")?.signals ?? []).filter((d) => d.sources?.some((x) => turned.includes(x))).map((d) => d.name);
+}
 export async function applyTransform(ids: string[], tf: SignalTransform | null) {
   ids = withEditPeers(ids);                                   // Link operations: the other files too
   const st = useApp.getState();
@@ -23,7 +29,10 @@ export async function applyTransform(ids: string[], tf: SignalTransform | null) 
   const bump = (runs: typeof r.runs) => useApp.setState({ runs, dataVersion: useApp.getState().dataVersion + 1 });
   bump(r.runs);
   st.toast({
-    kind: "info", text: translate(L, tf ? "tfApplied" : "tfRemoved", { n: ids.length }),
+    kind: "info", text: translate(L, tf ? "tfApplied" : "tfRemoved", { n: ids.length })
+      // NC2-A: what was made from it is computed again from the new unit, under the name (and the unit) it had
+      + ((made) => (made.length ? " " + translate(L, "tfMadeFollow", { list: made.slice(0, 4).join(", ") + (made.length > 4 ? "…" : "") }) : ""))(unitDependents(st.runs, r.runs, ids)),
+    ...(unitDependents(st.runs, r.runs, ids).length ? { ms: 15000 } : {}),
     action: { label: translate(L, "undo"), run: async () => bump((await api.setTransformSpecs(r.previous)).runs) },
   });
 }
@@ -37,7 +46,7 @@ interface Step { expr?: string; scale?: number; offset?: number; dt?: number; un
 
 /** Analysis operation -> an in-place step (every one-signal operation has one). */
 export function opToStep(op: string, p: { seconds?: number; cutoff?: number; gain?: number; bias?: number; expr?: string; hz?: number;
-  shift?: number; f1?: number; f2?: number; rad?: boolean }): Step | null {
+  shift?: number; f1?: number; f2?: number; rad?: boolean; unit?: string | null }): Step | null {
   const sec = p.seconds && p.seconds > 0 ? p.seconds : 0.1, fc = p.cutoff ?? 10;     // 26.A3: windows in seconds
   switch (op) {
     // hz: of the updates at that rate (a slower signal logged fast)
@@ -56,8 +65,7 @@ export function opToStep(op: string, p: { seconds?: number; cutoff?: number; gai
     case "shift": return p.shift ? { dt: p.shift } : null;
     case "wrap360": return { expr: p.rad ? "x - 2*pi*floor(x/(2*pi))" : "wrap360(x)" };
     case "wrap180": return { expr: p.rad ? "x - 2*pi*floor((x + pi)/(2*pi))" : "wrap180(x)" };
-    case "todeg": return { scale: 180 / Math.PI, unit: "deg" };
-    case "torad": return { scale: Math.PI / 180, unit: "rad" };
+    case "todeg": case "torad": { const c = angleConversion(op, p.unit); return { scale: c.scale, unit: c.to }; }
     case "unwrap": return { expr: p.rad ? "unwrap(x, 2*pi)" : "unwrap(x)" };
     case "demean": return { expr: "demean(x)" };
     case "detrend": return { expr: "detrend(x)" };
@@ -197,32 +205,3 @@ export async function clearAllEdits() {
   await setSpecs(Object.fromEntries(ids.map((id) => [id, null])), translate(st.lang, "tfRemoved", { n: ids.length }));
 }
 
-/** One action: every derived signal deleted. Undo recreates them from their formulas
- *  and puts them back in the plots. */
-export async function deleteAllDerived() {
-  const st = useApp.getState();
-  const d = st.runs.find((r) => r.format === "derived");
-  if (!d || !d.signals.length) return;
-  // one press took 41 signals away with no question (2026-12-25): what goes, by name and count
-  const some = d.signals.slice(0, 6).map((s) => s.name).join(", ") + (d.signals.length > 6 ? ", …" : "");
-  if (!(await confirmAsk(translate(st.lang, "dsDeleteTitle"), translate(st.lang, "dsDeleteAllAsk", { n: d.signals.length, names: some }), translate(st.lang, "dsDeleteN", { n: d.signals.length }), true))) return;
-  const items = d.signals.map((s) => ({ name: s.name, op: s.op!, sources: s.sources!, params: s.params }));
-  const edits = Object.fromEntries(d.signals.filter((s) => s.transform).map((s) => [s.id, s.transform!]));   // IV1
-  for (const s of d.signals) await api.deleteDerived(s.name).catch(() => {});
-  const wsBefore = st.ws;
-  st.commit((ws) => {
-    ws.tabs.forEach((tb) => tb.plots.forEach((p) => { p.signals = p.signals.filter((x) => !x.sig.startsWith("derived/")); }));
-    return ws;
-  });
-  useApp.setState({ runs: await api.listRuns() });
-  // F12: the Undo puts back the workspace as it was before the delete, so it is valid only until the
-  // next workspace change (undoesWs) - it once stayed and wiped later changes - and it is a commit
-  // (an undo step like any other), not a direct write
-  st.toast({ kind: "info", text: translate(st.lang, "derivedAllDeleted", { n: items.length }), undoesWs: true,
-    action: { label: translate(st.lang, "undo"), run: async () => {
-      let r = await api.restoreDerived(items);
-      if (Object.keys(edits).length) r = { ...r, runs: (await api.setTransformSpecs(edits)).runs };
-      useApp.setState({ runs: r.runs, dataVersion: useApp.getState().dataVersion + 1 });
-      useApp.getState().commit(() => structuredClone(wsBefore));
-    } } });
-}

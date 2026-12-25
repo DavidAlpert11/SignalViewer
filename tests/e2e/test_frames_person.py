@@ -208,3 +208,62 @@ def test_a_quaternion_written_the_other_way_turns_the_map_the_right_way_and_one_
     ask = pg.locator(".quat-ask", has_text="nothing else in the recording shows")
     ask.wait_for(timeout=20000)
     assert ask.locator(".qa-yes").count() == 0 and ask.locator(".qa-change").count() == 1
+
+
+def test_deleting_everything_made_and_undo_brings_everything_back(two):
+    """The question and the server's Undo together: what is made of a made one, an edit on it, the plots, their order; and again."""
+    pg = two
+    pg.evaluate("""async () => { const s = window.__sv.state(), h = s.runs.find(r => r.name === 'ap.csv').id, post = (u, b) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json());
+      await post('/api/derived', { op: 'abs', sources: [h + '/roll_deg'], params: {}, name: 'one' }); await post('/api/derived', { op: 'negate', sources: ['derived/one'], params: {}, name: 'two' });
+      const r = await post('/api/derived', { op: 'abs', sources: [h + '/pitch_deg'], params: {}, name: 'three' }); window.__sv.setState({ runs: r.runs, panel: 'analysis' });
+      window.__sv.state().commit((ws) => { ws.tabs[0].plots[0].signals = ['derived/one', 'derived/two'].map((sig) => ({ sig, color: '#aa3377', width: 1.5, scale: 1, offset: 0 })); return ws; }); }""")
+    sigs = "s.ws.tabs[0].plots[0].signals.map(x => x.sig)"
+    for how in ("message", "keys"):
+        pg.locator(".bulk-undo button", has_text="Delete all derived").click()
+        pg.locator(".dialog .btn", has_text="made signal").click()
+        pg.wait_for_function("!(window.__sv.state().runs.find(r => r.format === 'derived')?.signals ?? []).length")
+        assert S(pg, sigs) == []
+        if how == "message":
+            pg.locator(".toast", has_text="derived signal").locator("button", has_text="Undo").click()
+        else:
+            pg.locator(".plot").first.hover()
+            pg.keyboard.press("Control+z")
+        pg.wait_for_function("(window.__sv.state().runs.find(r => r.format === 'derived')?.signals ?? []).length === 3", timeout=15000)
+        assert [m["name"] for m in _made(pg)] == ["one", "two", "three"] and S(pg, sigs) == ["derived/one", "derived/two"]
+
+
+def test_two_quaternions_held_number_by_number_offer_the_angle_between_them(pg):
+    """The same attitude in two files, one with all its signs turned over: q4 - q4 is up to 2, the angle between them is 0."""
+    _files(pg.env["data"])
+    d = pg.env["data"]
+    rows = [ln.split(",") for ln in open(os.path.join(d, "sim.csv")).read().split("\n")[:-1]]
+    with open(os.path.join(d, "sim2.csv"), "w") as f:
+        f.write("\n".join(",".join([r[0], *(v if i == 0 else f"{-float(v):.9g}" for v in r[1:5]), *r[5:]]) for i, r in enumerate(rows)) + "\n")
+    open_files(pg, "sim.csv", "sim2.csv")
+    pg.evaluate("window.__sv.setState({ startOpen: false })")
+    pg.locator(".quat-ask .qa-yes").click()
+    pg.wait_for_timeout(2500)                                                     # (the vectors' chunk loads on idle)
+    ids = S(pg, "s.runs.filter(r => r.format !== 'derived').map(r => r.id + '/att_q4')")
+    line = "(sig, i) => ({ sig, color: i ? '#D55E00' : '#1F6FC5', width: 1.5, scale: 1, offset: 0 })"
+    pg.evaluate("ids => window.__sv.state().commit((ws) => { ws.tabs[0].plots[0].signals = ids.map(" + line + "); return ws; })", ids)
+    # the plot that holds both
+    pg.keyboard.press("Control+k")
+    pg.locator("[role=dialog] input").first.fill("angle between two quaternions")
+    pg.locator(".pal-item[data-cmd='sel-quat-angle']").wait_for()
+    pg.keyboard.press("Escape")
+    pg.locator(".plot .iconbtn[aria-haspopup], .plot-head .iconbtn").last.click()
+    menu = pg.locator(".menu")
+    if not menu.get_by_text("Angle between the attitudes").count():
+        menu.get_by_text("Lines", exact=False).first.hover()
+    pg.get_by_text("Angle between the attitudes").first.click()
+    pg.wait_for_function("(window.__sv.state().runs.find(r => r.format === 'derived')?.signals ?? []).length === 1", timeout=15000)
+    m = _made(pg)[0]
+    assert m["unit"] == "deg" and m["params"]["fn"] == "attangle" and "·A" in m["name"] and "·B" in m["name"], m
+    v = pg.evaluate("id => fetch('/api/cursor', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signals: [id], t: 7 }) }).then(r => r.json())", m["id"])["values"][m["id"]]
+    assert abs(v) < 1e-3
+    # Compare: the card of the signal chosen
+    pg.evaluate("window.__sv.setState({ panel: 'compare' })")
+    pg.locator(".sim-row", has_text="att_q4").first.click(timeout=30000)
+    pg.locator(".cmp-quat", has_text="same attitude").wait_for(timeout=15000)
+    pg.locator(".cmp-quat-angle").click()
+    pg.wait_for_function("(window.__sv.state().runs.find(r => r.format === 'derived')?.signals ?? []).filter(x => x.params?.fn === 'attangle').length === 2", timeout=15000)

@@ -286,6 +286,19 @@ def compare_shift(req: ShiftRequest):
 
 
 
+class LineUpRequest(BaseModel):
+    runs: List[str]                # the open files, the first keeps its time
+    new: List[str]                 # those just opened
+
+
+@router.post("/api/sync/line_up")
+async def sync_line_up(req: LineUpRequest):
+    """NC2-D: which of the files opened do not start together with the others, and by how much (svcore/sync.py line_up)."""
+    from svcore.sync import line_up
+    runs = [(i, store.runs[i].run) for i in req.runs[:12] if i in store.runs]
+    return await asyncio.to_thread(line_up, runs, req.new)
+
+
 class SyncRequest(BaseModel):
     ref: str                       # the reference file (its time stays)
     other: str                     # the file to move

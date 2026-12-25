@@ -312,6 +312,7 @@ export const he: typeof en = {
   mrcByName: "צבע לפי סיגנל: שוב הקלטה אחת בגרף",
   mrcAutoColour: "אוטומטי",
   mrcAutoColourHint: "חזרה לצבע האוטומטי: הצבע של שם הסיגנל, או של ההקלטה שלו כשהגרף מציג כמה הקלטות",
+  mrcByRecItem: "צביעה לפי הקלטה",
   mrcHighlight: "הדגשת הקלטה אחת",
   mrcHighlightNone: "בלי - כל הקלטה בצבע שלה",
   mrcEnvelope: "מעטפת ההקלטות",

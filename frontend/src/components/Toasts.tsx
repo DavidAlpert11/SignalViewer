@@ -21,9 +21,9 @@ export default function Toasts() {
     <div className="toasts" aria-live="polite">
       {shown.map((m, i) => {
         // C6 (student review): only the newest message is shown whole; the older ones still up fold to one line
-        // (hover or focus opens one) - three messages no longer cover half a plot. LK-1: an error is never folded -
+        // (on its button, the whole of it; "+N" opens them) - three messages no longer cover half a plot. LK-1: an error is never folded -
         // what went wrong and what to do was cut after "Check the p…"
-        const older = i < shown.length - 1 && !all && m.kind !== "error";
+        const older = i < shown.length - 1 && !all && m.kind !== "error" && (m.ms ?? 0) < 30000;       // (one that waits for an answer stays whole too)
         return (
         <div key={m.id} className={`toast ${m.kind}${m.cls ? ` ${m.cls}` : ""}${older ? " older" : ""}`} title={older ? (m.words ? t(m.words.key, m.words.vars) : m.text) : undefined}>
           <span className="toast-text">{m.words ? t(m.words.key, m.words.vars) : m.text}</span>
@@ -33,7 +33,7 @@ export default function Toasts() {
           {i === shown.length - 1 && hidden > 0 && (
             <button className="toast-more" onClick={() => setAll(true)} title={t("moreMessages", { n: hidden })}>+{hidden}</button>
           )}
-          <button className="iconbtn" onClick={() => dismiss(m.id)} aria-label={t("dismiss")} title={t("dismiss")}><Icon.X /></button>
+          <button className="iconbtn" onClick={() => dismiss(m.id)} aria-label={t("dismiss")} title={older ? `${t("dismiss")}: ${m.words ? t(m.words.key, m.words.vars) : m.text}` : t("dismiss")}><Icon.X /></button>
         </div>
         );
       })}

@@ -1,3 +1,4 @@
+import { quatAngles } from "../quickOps";
 import DiffChart from "./DiffChart";
 import { momentText } from "../moment";
 import { moveFile } from "../sync";
@@ -699,6 +700,11 @@ export default function ComparePanel() {
             {/* U5: where and why it fails - the difference over time with the tolerance band */}
             <DiffChart segment={!!segment} unit={detailUnit} traces={rows.filter((r) => r.trace).map((r) => ({ id: r.id, color: runColor(r.id.split("/")[0]),
               name: runName(r.id.split("/")[0]), trace: r.trace! }))} />
+            {(() => {
+              const go = segment || baseline === "mean" ? null : quatAngles(detailRuns.filter((r) => r !== baseline).map((r) => [sidIn(baseline, signal), sidIn(r, signal)]));
+              return go && <p className="hint cmp-quat">{t("ancQuatAngleWhy")}{" "}
+                <button className="btn outline sm cmp-quat-angle" onClick={() => { go().catch((e) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) })); }}>{t("ancQuatAngleShow")}</button></p>;
+            })()}
             <div className="arow wrap">
               {!segment && <button className="btn outline" disabled={busy} onClick={plotDiffs}>{t("plotDiffs")}</button>}
             </div>

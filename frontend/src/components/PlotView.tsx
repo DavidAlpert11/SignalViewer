@@ -22,7 +22,7 @@ import TimeChart from "./TimeChart";
 import { EmptyPlotSuggestions } from "./TemplateStrip";
 import SignalPicker from "./SignalPicker";
 import { fxTitle } from "../fxActions";
-import { gridNote, quickLabels } from "../quickOps";
+import { gridNote, quatAngleItem, quickLabels } from "../quickOps";
 import { errorsOf, plotsWithTwoLines, twoLines } from "../errors";
 import XYChart from "./XYChart";
 import { withLineTracks } from "../mapDefaults";
@@ -66,7 +66,7 @@ import { copyForConfluence, dragOutEnd, dragOutStart, sendToConfluence } from ".
 import { addToReport } from "../reportDoc";
 import { insteadItem } from "../instead";
 import { spanMenuItems } from "../spanActions";
-import { highlightItems, lineMenuItems, otherPlotsOf } from "../lineMenu";
+import { byRecordingItem, highlightItems, lineMenuItems, otherPlotsOf } from "../lineMenu";
 import { flatSub } from "../menuRows";
 import { plotHandles } from "../plotHandles";
 
@@ -241,6 +241,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
       SEP, heading(t("legend")), ...legendItems(),
       // MR3: two or more recordings in the plot - one of them in its colour, the rest thin grey (UI only); three or
       // more: their envelope (the existing env view) instead of a line each
+      ...((x) => (x.length ? [SEP, ...x] : []))(byRecordingItem(plot.id)),
       ...(hl.length ? [SEP, heading(t("mrcHighlight")), ...hl,
         ...(plotRecordings().length >= 3 ? [{ cmd: "plot-envelope", label: t("mrcEnvelope"), run: () => actions.setPlotMode(plot.id, "env") }] : [])] : []),
     ];
@@ -252,6 +253,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     const recs = plotRecordings();
     const instead = insteadItem([plot]);
     return [
+      ...((plot.mode ?? "time") === "time" ? quatAngleItem(plot.signals.map((s) => s.sig)) : []),
       ...(two && lab ? [{ cmd: "plot-error", label: t("pairErrOne", { b: lab.get(two[1])!, a: lab.get(two[0])! }), run: () => { void errorsOf([plot]); } }] : []),
       ...(all.length > 1 ? [{ cmd: "plot-error-all", label: t("pairErrAll", { n: all.length }), run: () => { void errorsOf(all); } }] : []),
       // U3: the tab shows its lanes once above the plots; this plot can show them again itself
