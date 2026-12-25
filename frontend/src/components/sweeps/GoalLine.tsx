@@ -16,7 +16,7 @@ export default function GoalLine({ study, link = true }: { study: Study; link?: 
   return (
     <div className="sw-answer sw-goal-count sw-best-line" aria-live="polite" data-testid="sw-best-line">
       {q.conditions.length
-        ? <span className="sw-answer-n">{heldOf(study).toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}{part && <>, {t("ecHoldWhere", { h: part.holds.join(" + ") })}</>}</span></span>
+        ? <span className="sw-answer-n">{heldOf(study).toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}{!!a.counts.unknown && <> · {t("swNotKnown", { k: a.counts.unknown.toLocaleString() })}</>}{part && <>, {t("ecHoldWhere", { h: part.holds.join(" + ") })}</>}</span></span>
         : <span className="sw-no-goal hint" data-testid="sw-no-goal" data-n={a.counts.sets}>{t("swNoGoalYet", { n: a.counts.sets.toLocaleString() })}</span>}
       {best >= 0 && g && q.goal && <span className="sw-best-val"> · {q.objectives.length > 1
         // several goals: the one ranked first by all of them, each with its number - "best energy" would be the first goal's, which is lower elsewhere

@@ -16,6 +16,7 @@ describe("SX3 option tree", () => {
   });
 
   it("takes a parameter out, an option out, and prunes missing columns", () => {
+    expect(treeText({ column: "_source", values: { "a.csv": {}, "b.csv": {} } }, (_c, v) => (v === undefined ? "table" : v.replace(".csv", "")))).toBe("table: a / b");       // (never the app's own column)
     expect(treeText(setOwned(tree, [["controller", "PID"]], "kp", false))).toBe("controller: PID (filter_type: A (fa) / B) / LQR (q)");
     expect(treeText(removeOption(tree, "filter_type"))).toBe("controller: PID (kp) / LQR (q)");
     expect(removeOption(tree, "controller")).toBeUndefined();

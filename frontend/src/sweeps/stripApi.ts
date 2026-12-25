@@ -11,7 +11,7 @@ type Values = Record<string, string | number | null>;
 /** the best of one chip by itself, by what is asked now */
 /** A round's goal as it was recorded (svcore/loop.goal_parts); over: how a combination is judged (null: not recorded) */
 export interface GoalParts { sense: string; expr: string; limits: string[]; over: string | null }
-export interface ChipBest { values: Values; goal: number | null; score?: number | null }
+export interface ChipBest { values: Values; goal: number | null; score?: number | null; /** several goals: each one's number */ goals?: { column: string; value: number | null }[] }
 export interface Chip {
   /** a joined table: what is not certain about it, for as long as it is in the study */
   reservations?: Concluded[];
@@ -43,7 +43,7 @@ export interface ComputedOn {
   rows?: number; no_result?: number;
 }
 export interface StripWarning { code: string; round?: number | null; was_round?: number; fix?: { code: string; args: { rounds: number[] } }; rounds?: number[]; used?: number | null; state?: string; runs?: number; sent?: number; back?: number; failed?: number; not_run?: number;
-  table?: string; name?: string; path?: string; values?: Values; score?: number; best?: number | null; text?: string }
+  table?: string; name?: string; path?: string; values?: Values; score?: number; goals?: ChipBest["goals"]; best?: number | null; text?: string }
 export interface StripAnswer { kind: "study" | "tables"; many: boolean; /** *Keep runs where* reads nothing but `round`: a tick changes it */ round_filter?: boolean; all_counted: boolean; one: Chip | null; chips: Chip[]; computed_on: ComputedOn; warnings: StripWarning[]; said: string[]; /** ready tables: what was looked for in their rows (R10) */ checked?: { double: number; empty: number; shared: number; said: Concluded[] } | null }
 
 export interface ReadRounds { typed: string; rounds: number[] | null; text: string | null; count: number | null; runs: number | null; of: number;

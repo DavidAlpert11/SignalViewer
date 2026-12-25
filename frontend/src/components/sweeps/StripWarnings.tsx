@@ -60,7 +60,7 @@ export default function StripWarnings({ s, study, onWhy, cuts, lacking, first, n
       if (w.code === "uncounted_better") {
         const c = s.chips.find((x) => (typeof w.round === "number" ? x.round === w.round : x.table === w.table));
         return <p key={`${w.code}${w.round ?? w.table}`} className="tp-warn" data-warn={w.code} role="status">
-          {t("tpBetter", { name: typeof w.round === "number" ? t("tpRound", { k: w.round }) : iso(stem(w.name ?? w.table ?? "")), best: `${bestNumber({ values: {}, goal: w.score ?? null })} (${setText(w.values ?? {})})` })}{" "}
+          {t("tpBetter", { name: typeof w.round === "number" ? t("tpRound", { k: w.round }) : iso(stem(w.name ?? w.table ?? "")), best: `${bestNumber({ values: {}, goal: w.score ?? null, goals: w.goals })} (${setText(w.values ?? {})})` })}{" "}
           {can && c && <button className="btn outline sm tp-count-it" onClick={() => { void count(s, "on", c).catch(notifyError); }}>{t("tpCountIt")}</button>}</p>;
       }
       if (w.code === "file_changed" || w.code === "file_gone" || w.code === "file") {

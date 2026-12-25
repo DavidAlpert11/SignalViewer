@@ -3,14 +3,19 @@
    shared. "Find in the table" asks the server for the tree the table holds by itself (svcore/sweep/options.py
    recognise) and shows it to accept. One editor for the question's `options` (a study file's table follows it). */
 import { useEffect, useReducer, useState } from "react";
-import { useT } from "../../i18n";
+import { useT, type TFn } from "../../i18n";
 import { sweepApi } from "../../sweeps/api";
 import { useSweeps, type Study } from "../../sweeps/state";
+import { SOURCE } from "../../sweeps/readyTables";
+import { stem } from "../../sweeps/stripText";
 import { notifyError } from "../../sweeps/notify";
 import { addOption, optionColumns, ownedColumns, removeOption, setOwned, treeText, type OptionNode, type OptionPath } from "../../sweeps/options";
 
 /** an option column has 2..this many values (more: a parameter to search, not a choice) */
 const MAX_VALUES = 12;
+
+/** a column and its values as a person says them: of several tables "table", each by its name */
+const saidOf = (t: TFn) => (c: string, v?: string): string => (c === SOURCE ? (v === undefined ? t("tpDtTable") : stem(v)) : v ?? c);
 
 interface TreeParam { name: string; values?: (string | number)[] }
 
@@ -42,7 +47,7 @@ export function OptionsFound({ study }: { study: Study }) {
   }, [id, has, roles, key]);
   if (has || refused.has(id) || found?.key !== key) return null;
   return (
-    <p className="sw-opt-found" role="status">{t("ecOptFound")} <code dir="ltr">{treeText(found.tree)}</code>
+    <p className="sw-opt-found" role="status">{t("ecOptFound")} <code dir="ltr">{treeText(found.tree, saidOf(t))}</code>
       <button className="btn outline sm" data-answer="yes" onClick={() => { asParams(study, found.tree); useSweeps.getState().setQuestion({ options: found.tree }); }}>{t("swOptionsUse")}</button>
       <button className="btn ghost sm" data-answer="no" onClick={() => { refused.add(id); redraw(); }}>{t("swOptionsNo")}</button></p>
   );
@@ -71,22 +76,22 @@ export function TreeEditor({ tree, params, onChange, find, onAccept }: { tree?: 
 
   const level = (node: OptionNode, path: OptionPath, depth: number, above: Set<string> = new Set()) => (
     <div className="sw-opt-level" data-option={node.column} style={{ paddingInlineStart: depth ? 14 : 0 }}>
-      <div className="sw-opt-head"><b>{node.column}</b>
+      <div className="sw-opt-head"><b>{saidOf(t)(node.column)}</b>
         <button className="linklike" onClick={() => set(removeOption(tree, node.column))}>{t("swOptionsRemove")}</button></div>
       {Object.entries(node.values).map(([v, sub]) => {
         const here: OptionPath = [...path, [node.column, v]];
         const mine = new Set(sub.params ?? []);
         return (
           <div key={v} className="sw-opt-value" data-value={v}>
-            <div className="sw-opt-name"><span className="sw-tag">{v}</span></div>
-            <div className="sw-row" role="group" aria-label={t("swOptionsAddParam", { v })}>
+            <div className="sw-opt-name"><span className="sw-tag">{saidOf(t)(node.column, v)}</span></div>
+            <div className="sw-row" role="group" aria-label={t("swOptionsAddParam", { v: saidOf(t)(node.column, v) })}>
               {plain.filter((p) => !above.has(p)).map((p) => (
                 <button key={p} className={`sw-pill${mine.has(p) ? " on" : ""}`} aria-pressed={mine.has(p)}
                   onClick={() => tree && set(setOwned(tree, here, p, !mine.has(p)))}>{p}</button>
               ))}
             </div>
             {!sub.options && canNest.length > 0 && (
-              <label className="sw-opt-nest">{t("swOptionsUnder", { v })}{" "}
+              <label className="sw-opt-nest">{t("swOptionsUnder", { v: saidOf(t)(node.column, v) })}{" "}
                 <select value="" onChange={(e) => {
                   const c = canNest.find((x) => x.name === e.target.value);
                   if (c && tree) set(addOption(tree, c.name, c.values ?? [], here));
@@ -111,7 +116,7 @@ export function TreeEditor({ tree, params, onChange, find, onAccept }: { tree?: 
       {found && (
         <div className="sw-opt-looked" role="status">
           <p>{t("swOptionsFound")}</p>
-          <code dir="ltr">{treeText(found)}</code>
+          <code dir="ltr">{treeText(found, saidOf(t))}</code>
           <div className="sw-row"><button className="btn primary" onClick={() => accept(found)}>{t("swOptionsUse")}</button>
             <button className="btn outline" onClick={() => setFound(undefined)}>{t("swOptionsNo")}</button></div>
         </div>

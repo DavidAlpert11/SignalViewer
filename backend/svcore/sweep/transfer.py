@@ -707,7 +707,7 @@ def _verdict(table: pd.DataFrame, q: Dict) -> Optional[Dict[str, Any]]:
         return {x: _py(a["data"][x][i]) for x in p.params}
     return {"head": head, "final": final, "star": whole(best["set"]) if head["state"] in ("ok", "luck") and best else None,
             # the numbers of Results' list: its places where a limit tells how each stands, else (None) the ranking's own
-            "places": [{"n": x["n"], "values": whole(x["set"])} for x in c["places"] if not x["star"]] if head["state"] == "ok" and any(x["stands"] for x in c["places"]) else None, "judged": int(a["counts"]["judged"]), "source": src,
+            "places": [{"n": x["n"], "values": whole(x["set"])} for x in c["places"] if not x["star"]] if head["state"] == "ok" and any(x["stands"] for x in c["places"]) else None, "unknown": int(a["counts"].get("unknown", 0)), "source": src,
             "each": (each or {}).get("each"), "left": c["left"]}
 
 

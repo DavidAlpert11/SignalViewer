@@ -167,8 +167,15 @@ def _table(p: Part, req: Dict[str, Any], o: Dict, h: str, c: Optional[Dict[str, 
             p.say("*%s*" % title); continue
         p.say("%s %s\n\n%s" % (hh, title, _picture(title, png)) if title else _picture("", png))
     if inc.get("table", True):
-        head, rows = sweep_report.table(a, [x for x in req.get("columns") or [] if x != "#holds" or a.get("conditions")], L, top, sweep_report.rows_of(a, req), merge=S_["sv_margin_f" if flat(a) or a["counts"]["rows"] <= a["counts"]["sets"] else "sv_worst_margin"])
+        ours = [x for x in req.get("columns") or [] if x != "#holds" or a.get("conditions")]
+        if "#goal" in ours:                              # (ranked by several goals: each one's column, whatever was chosen on screen)
+            k = ours.index("#goal") + 1
+            ours[k:k] = [m["name"] for m in a["columns"] if m["name"].startswith("#obj") and m["name"] not in ours]
+        order = sweep_report.rows_of(a, req)
+        head, rows = sweep_report.table(a, ours, L, top, order, merge=S_["sv_margin_f" if flat(a) or a["counts"]["rows"] <= a["counts"]["sets"] else "sv_worst_margin"])
         p.say("%s %s\n\n%s" % (hh, L.get("#best", ""), table(head, rows)) if rows else "%s %s\n\n*%s*" % (hh, L.get("#best", ""), S_["sweep_no_sets"]))
+        if len(rows) < len(order):
+            p.say("*%s*" % S_["sv_first_of"].format(n=len(rows), of=len(order)))
     if inc.get("provenance", True) and not only_table:
         p.say("%s %s\n\n%s" % (hh, L.get("#provenance", ""), "\n".join("- " + x for x in provenance(str(req.get("id"))))))
 
@@ -274,10 +281,9 @@ def plain(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], n: i
         lead = S_["sv_plain_none"]
     if not order:
         return
-    g = next((m for m in a["columns"] if m["name"] == "#goal"), None)
-    head = [S_["sv_plain_rank"]] + [L.get(k, k) for k in params]
-    if g:
-        head.append(goal_head(g, a, p))
+    # several goals: each one's number - by the first alone, the first of the list reads as worse than the second
+    goals = [m for m in a["columns"] if m["name"] == "#goal" or m["name"].startswith("#obj")]
+    head = [S_["sv_plain_rank"]] + [L.get(k, k) for k in params] + [goal_head(m, a, p) for m in goals]
     shown = [k for k, cd in enumerate(conds) if "∈" not in cd["label"]]
     if where:
         from app.report_words import WORDS
@@ -287,8 +293,7 @@ def plain(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], n: i
     rows = []
     for r_, i in enumerate(order, 1):
         row = [str(r_)] + _sets_text(a, i, params, L, order)
-        if g:
-            row.append(cell(a, "#goal", i, order))
+        row += [cell(a, m["name"], i, order) for m in goals]
         if where:
             x = (partly or {}).get(str(i))
             row.append(worded(x["code"], x["args"], WORDS.get(p.lang) or WORDS["en"], "cc_") if x else "")
@@ -298,8 +303,11 @@ def plain(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], n: i
             row.append("—" if not math.isfinite(m) else ("%+.3g" % m) + _pct(m, lim))
         rows.append(row)
     p.say("%s %s" % (h, S_[title].format(n=len(order))))
-    p.say(lead)
+    p.say(lead + (" " + S_["sv_plain_goals"].format(list=" + ".join(str(m["column"]) for m in goals)) if len(goals) > 1 else ""))
     p.say(table(head, rows))
+
+
+FRONT = 40                                   # rows of the Pareto front(s) in the report
 
 
 def pareto(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], h: str) -> None:
@@ -319,8 +327,10 @@ def pareto(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], h: 
     apart = next((m for m in a["columns"] if m["name"] == "#apart"), None)
     group = np.asarray(d["#apart"], dtype=float) if apart else np.zeros(len(front))
     idx.sort(key=lambda i: (group[i], rank[i] if np.isfinite(rank[i]) else np.inf))
-    of = [i for i in idx if sum(group[j] == group[i] for j in idx[:idx.index(i)]) < (20 if not apart else 8)]
-    idx = of[:40]
+    every = idx                                          # all of them while a page holds them; else the first of each front, and how many of how many
+    if len(every) > FRONT:
+        most = max(4, FRONT // len(set(group[every])))
+        idx = [i for i in every if sum(group[j] == group[i] for j in every[:every.index(i)]) < most]
     at = lambda i: "; ".join(f"{k} {', '.join(f'{x:g}' if isinstance(x, float) else str(x) for x in v)}" for k, v in apart["at"][int(group[i])].items()) if apart else ""               # noqa: E731
     params = [m["name"] for m in a["columns"] if m["group"] == "param" and not m.get("constant")]
     objs = [m for m in a["columns"] if m["name"] == "#goal" or m["name"].startswith("#obj")]
@@ -330,6 +340,8 @@ def pareto(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], h: 
     p.say(S_["sv_pareto_apart" if apart else "sv_pareto_lead" if int(front.sum()) != 1 else "sv_pareto_lead1"].format(n=int(front.sum()), h=" + ".join(apart["at"][0]) if apart else "")
           + (" " + S_["sv_pareto_star"] if any(first[i] for i in idx) else "") + (" " + S_["sv_pareto_knee"] if any(knee[i] and not first[i] for i in idx) else ""))
     p.say(table(head, rows))
+    if len(idx) < len(every):
+        p.say("*%s*" % " · ".join(S_["sv_first_of"].format(n=sum(group[i] == k for i in idx), of=sum(group[i] == k for i in every)) + (f" ({at(next(i for i in every if group[i] == k))})" if apart else "") for k in sorted(set(group[every]))))
 
 
 def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], h: str) -> None:
@@ -403,6 +415,8 @@ def counts_said(a: Dict[str, Any], state: str, S_: Dict[str, Any]) -> str:
         return "" if not h else S_["sv_nolimits_f" if flat(a) else "sv_nolimits"].format(h=h, n=n, c=combos)
     if not h:
         return ""
+    if c.get("unknown"):
+        return counts_said({**a, "counts": {**c, "unknown": 0}}, state, S_) + " " + S_["sv_unknown1" if c["unknown"] == 1 else "sv_unknown"].format(k=c["unknown"])
     if c.get("where"):
         return S_["sv_hold_w"].format(h=h, n=n, c=combos, k=min(h, int(((a["data"]["#holds"] == 1) & (a["data"]["#complete"] == 1)).sum())))
     return S_[("sv_hold1" if h == 1 else "sv_hold") + ("_f" if flat(a) else "")].format(h=h, n=n, c=combos)

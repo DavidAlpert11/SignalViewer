@@ -75,6 +75,12 @@ export const val = (v: unknown): string => (typeof v === "number" ? fmtValue(v) 
 /** (an input of another design choice has no value: it is not named) "azimuth 60, distance 1750" - in its own direction inside a Hebrew line */
 export const setSaid = (v: Record<string, unknown>): string => `\u2066${Object.entries(v).filter(([, x]) => x !== null && x !== undefined).map(([k, x]) => `${k} ${val(x)}`).join(", ")}\u2069`;
 
+/** A result with its column's name, of several goals each one's: "fuel 6, settle_time 4.72" - one bare number does not say whose it is. */
+export const goalsSaid = (t: TFn, name: string, v: number | null | undefined, goals?: Record<string, number | null> | { column: string; value: number | null }[] | null): string => {
+  const all = Array.isArray(goals) ? goals.map((x) => [x.column, x.value] as const) : Object.entries(goals ?? {});
+  return `\u2066${(all.length > 1 ? all : [[name, v] as const]).filter(([, x]) => x !== null && x !== undefined).map(([k, x]) => `${k === "#score" ? t("cc_score") : k} ${val(x)}`).join(", ")}\u2069`;
+};
+
 /** "0 and 5" */
 const amongSaid = (t: TFn, v: (string | number)[]): string => { const w = v.map((x) => iso(val(x))); return w.length > 1 ? t("cc_and", { a: w.slice(0, -1).join(", "), b: w[w.length - 1] }) : w.join(""); };
 
@@ -139,7 +145,7 @@ export function starUnder(t: TFn, c: Conclusion): string {
     const at = a.values.filter((v) => v.places[own]?.run && v.places[own].holds === false), v = at.find((x) => x.value === a.hurts) ?? at[0];
     if (v) return t("rvOver", { c: a.column, v: val(v.value) });
   }
-  return c.assumptions.map((a) => a.each?.find((x) => (x.args.n === "*" || x.args.n === "open") && x.code === "assume_worse")).filter((x) => !!x).map((x) => said(t, x)).join(" ");
+  return c.assumptions.map((a) => a.each?.find((x) => (x.args.n === "*" || x.args.n === "open") && x.code.startsWith("assume_worse"))).filter((x) => !!x).map((x) => said(t, x)).join(" ");
 }
 /** The chosen one when it is not the star (W1: each has its own mark, line and row). */
 export const chosenApart = (c: Conclusion | null) => (c?.chosen?.now && c.best && c.chosen.now.set !== c.best.set ? c.chosen.now : null);
@@ -147,6 +153,11 @@ export const chosenApart = (c: Conclusion | null) => (c?.chosen?.now && c.best &
 export const starOf = (c: Conclusion | null): string => (c?.head && (c.head.mark === "none" || ["missing", "unmatched", "incomplete", "never_sent", "so_far"].includes(c.head.state)) ? "○" : "★");
 /** What to call a combination: ★ the best (✓ too, once it is chosen), ✓ the chosen one, else its number. */
 export const markOf = (c: Conclusion | null, set: number, n: number): string => (c?.chosen?.now?.set === set ? (n === 1 ? `${starOf(c)}✓` : "✓") : n === 1 ? starOf(c) : String(n));
+
+/** The places are the list beside the picture (the best stands, and a limit tells how); else the list is the first few of the ranking. */
+export const placesListed = (c: Conclusion | null): boolean => c?.state === "ok" && c.places.some((p) => p.stands);
+/** Has a place a number a person can look up? One numbering: the list's - of the ranking, where the places are not the list. */
+export const numbered = (c: Conclusion, p: ConclusionPlace): boolean => p.n === 1 || placesListed(c) || p.rank === p.n;
 
 /** The shown place a sentence of the server's is about, by its `n`; undefined: the chosen one apart, or none. */
 export const placeOf = (c: Conclusion, x: Concluded): ConclusionPlace | undefined => c.places.find((p) => (p.n === 1 ? x.args.n === "*" || x.args.n === "open" : p.n === x.args.n));

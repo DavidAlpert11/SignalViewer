@@ -222,11 +222,17 @@ def fig_scatter(a: Dict, x: str, y: str, labels: Dict[str, str], st: Dict, color
         sc = ax.scatter(xs, ys, c=np.asarray(c, dtype=float), cmap=st["cmap"], s=size, alpha=alpha, lw=0)
         fig.colorbar(sc, ax=ax, fraction=0.05, pad=0.02).set_label(_bidi(labels.get(color_by or "", color_by or "")), fontsize=7)
     else:
-        h = np.asarray(d["#holds"]) == 1
+        h, open_ = np.asarray(d["#holds"]) == 1, np.asarray(d["#unknown"]) == 1 if "#unknown" in d else np.zeros(len(xs), bool)
+        judged = bool(a.get("conditions"))                    # (no limit: nothing is within one, and nothing past it - one colour, no legend)
+        h, open_ = (h, open_) if judged else (np.ones(len(xs), bool), np.zeros(len(xs), bool))
         # a thin white ring: two sets on almost the same spot are both seen
-        ax.scatter(xs[~h], ys[~h], s=size, alpha=alpha, lw=0.6, edgecolors="white", color=FAILS, label=_bidi(labels.get("#others", "the others")))
+        if judged:
+            ax.scatter(xs[~h & ~open_], ys[~h & ~open_], s=size, alpha=alpha, lw=0.6, edgecolors="white", color=FAILS, label=_bidi(labels.get("#others", "the others")))
+        if open_.any():
+            ax.scatter(xs[open_], ys[open_], s=size, alpha=alpha, lw=0.9, edgecolors=FAILS, color="none", label=_bidi(labels.get("#notKnown", "not known")))
         ax.scatter(xs[h], ys[h], s=size, alpha=alpha, lw=0.6, edgecolors="white", color=HOLDS, label=_bidi(labels.get("#holdsKey", "holds")))
-        ax.legend(fontsize=8, frameon=False, loc="lower left", bbox_to_anchor=(0, 1.01), ncol=2, borderaxespad=0)   # above the data
+        if judged:
+            ax.legend(fontsize=8, frameon=False, loc="lower left", bbox_to_anchor=(0, 1.01), ncol=3, borderaxespad=0)   # above the data
     ax.set_xlabel(_bidi(labels.get(x, x)), fontsize=9, color=INK2); ax.set_ylabel(_bidi(labels.get(y, y)), fontsize=9, color=INK2)
     if xcats:
         ax.set_xticks(range(len(xcats))); ax.set_xticklabels([_bidi(str(v)) for v in xcats], fontsize=8)
@@ -415,7 +421,9 @@ def figures(p, q: Dict, a: Dict, req: Dict) -> List[Tuple[str, str, bytes]]:
         if inc.get("map", True):
             for k, mp in enumerate(maps_of(p, req)):
                 m = sweep.map_for(p, a, q, mp["x"], mp["y"], mp.get("rest") or "all")
-                color = mp.get("color") or ("share" if (q.get("conditions") or not m.get("goal")) else "goal")
+                color = "goal" if m.get("goal") and not q.get("conditions") else mp.get("color") or "share"            # (no limit: no share within one)
+                if color == "share" and not q.get("conditions"):
+                    continue
                 at = ", ".join(f"{c} = {_fmt(v)}" for c, v in (m.get("fixed") or {}).items())
                 title = f"{labels.get('#mapTitle', '')}: {mp['x']} × {mp['y']}" + (f" ({labels.get('#mapAt', 'at')} {at})" if at else "")
                 out.append((f"map{k}", title, _live(_png(fig_map(m, color, labels, st)), lambda m=m, color=color: fig_map(m, color, labels, st))))

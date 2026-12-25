@@ -216,7 +216,7 @@ def sentence(p: Dict[str, Any]) -> str:
     last = hit or pts[-1]
     within = hit is not None
     head = (f"Found the full-grid optimum within {p['tolerance_pct']:g} %" if within
-            else f"The best found is {last['gap_pct']:.2f} % from the full-grid optimum")
+            else f"The best found is {last['gap_pct']:.2f} % from the full-grid optimum, both without the runs' noise ({p['optimum']['score'] + abs(p['optimum']['score']) * last['gap_pct'] / 100:.4g} against {p['optimum']['score']:.4g})")
     return (f"{head} after {last['runs']:,} runs - the full grid needs {p['full_grid']['values']:,} x "
             f"{p['full_grid']['runs'] // max(p['full_grid']['values'], 1)} = {p['full_grid']['runs']:,} runs "
             f"(≈ {p['saving']:.0f}× fewer).")

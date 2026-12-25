@@ -83,9 +83,8 @@ def test_what_is_said_is_of_the_study_in_hand(tmp_path, seed):
     for o in r["options"]:
         mine = {x for x in by if table[table.az == x]["kind"].iloc[0] == o["value"]}
         assert (o["sets"], o["holding"], o["open"]) == (len(mine), len(mine & holds), len(mine & open_)), (seed, o["value"])
-    # the report: each limit with every combination that breaks it, of those with every run back
-    whole = {x: v for x, v in by.items() if None not in v}
-    n = sum(any(y >= limit for y in v) for v in whole.values())
+    # the report: each limit with every combination that breaks it, also of those a run of which is missing (it is ✗ on every screen)
+    n = len(fails)
     assert breaking(now) == {"n": n, "limits": [[f"miss < {limit}", n]] if n else []}, seed
 
 

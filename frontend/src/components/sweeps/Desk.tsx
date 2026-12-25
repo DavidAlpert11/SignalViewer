@@ -47,7 +47,7 @@ export function deskOf(s: Study): { layout: 1 | 2 | 4; panes: DeskPane[]; perRow
   if (!d) return { layout: 2, perRow: 2, panes: first.slice(0, 2) };
   // an older desk: always four panes, `layout` of them on screen
   if (d.perRow === undefined) return { layout: d.layout, perRow: d.layout, panes: first.map((p, i) => d.panes[i] ?? p).slice(0, d.layout) };
-  return { layout: d.layout, perRow: d.perRow, panes: d.panes };
+  return { layout: d.layout, perRow: d.perRow, panes: s.question.objectives.length > 1 ? d.panes : d.panes.filter((p) => p.kind !== "pareto") };          // (a second goal taken back: no empty card in its place)
 }
 /** the first charts of a study: points, a histogram, (TB6) contours of the goal over the first two parameters, a box,
  *  a matrix - from its columns; *Add chart* takes the next of them */
@@ -115,7 +115,7 @@ export default function Desk({ study }: { study: Study }) {
   const addKind = (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     openMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault() {}, stopPropagation() {} } as React.MouseEvent,
-      PANE_KINDS.map((k) => ({ label: t(KIND_KEY[k]), run: () => set({ panes: [...desk.panes, kindDefaults(study, {}, k) as DeskPane] }) })));
+      PANE_KINDS.filter((k) => k !== "pareto" || study.question.objectives.length > 1).map((k) => ({ label: t(KIND_KEY[k]), run: () => set({ panes: [...desk.panes, kindDefaults(study, {}, k) as DeskPane] }) })));
   };
   const duplicate = (i: number) => set({ panes: [...desk.panes.slice(0, i + 1), { ...desk.panes[i] }, ...desk.panes.slice(i + 1)] });
   const remove = (i: number) => { setBig(null); set({ panes: desk.panes.filter((_, j) => j !== i) }); };
@@ -198,7 +198,7 @@ function Pane({ study, pane, onChange, big, onBig, onDuplicate, onRemove }: { st
       <div className="sw-pane-head">
         <div className="sw-pane-top">
           <select aria-label={t("swPaneKind")} value={pane.kind} onChange={(e) => kind(e.target.value as PaneKind)}>
-            {PANE_KINDS.map((k) => <option key={k} value={k}>{t(KIND_KEY[k])}</option>)}
+            {PANE_KINDS.filter((k) => k !== "pareto" || study.question.objectives.length > 1).map((k) => <option key={k} value={k}>{t(KIND_KEY[k])}</option>)}
           </select>
           <label className="acheck sw-in-report" title={t("swInReportHint")}><input type="checkbox" checked={pane.inReport !== false}
             onChange={(e) => onChange({ inReport: e.target.checked })} /> {t("swInReport")}</label>

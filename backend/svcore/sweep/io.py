@@ -552,6 +552,9 @@ def combine(parts, names, how: str = "concat", keys=None, source: str = "", dedu
     if out.empty:
         raise SweepError("The merged table is empty.")
     if source and how != "join":
+        said = [{**x, "table": n} for n, f in zip(names, frames) for x in f.attrs.get("not_numbers") or []] if len(names) == len(frames) else []
+        if said:
+            out.attrs["not_numbers"] = said
         out.attrs["source"] = source          # SF-1: which column says the table - whatever its name (describe, only_in)
     return out
 

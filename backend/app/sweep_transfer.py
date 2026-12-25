@@ -1394,7 +1394,7 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
         head = [T["value"], T["sets_"], *([T["holding"]] if r["conditions"] else []), T["best"].format(goal=_goal_names(r)), T["bestSet"]]
         from app.reportparts_base import fmt_column
         vv, bb = fmt_column([pv["value"] for pv in r["perValue"]]), fmt_column([pv["best"] for pv in r["perValue"]])
-        body = [[vv[i], str(pv["sets"]), *([str(pv["holding"])] if r["conditions"] else []), _goals_text(pv.get("goals")) or bb[i],
+        body = [[vv[i], str(pv["sets"]), *([str(pv["holding"]) + (f" · {T['optOpen'].format(k=pv['open'])}" if pv.get("open") else "")] if r["conditions"] else []), _goals_text(pv.get("goals")) or bb[i],
                  _params(pv["bestParams"]) if pv["bestParams"] else "–"] for i, pv in enumerate(r["perValue"])]
         return _table(head, body)
     raise ValueError(f"No part named {key!r} - {', '.join(PARTS)}")
@@ -1464,7 +1464,7 @@ def _options_part(r: Dict, T: Dict[str, str], figures: bool) -> str:
     head = [T["optOption"], *([T["place"]] if r["top"] > 1 else []), T["best"].format(goal=_goal_names(r)), *([T["optPrice"]] if one else []),
             T["optHolding" if r["conditions"] else "sets_"], T["optBestSet"], T["optLimiting"]]
     lacks = lambda o: f" · {T['optOpen'].format(k=o['open'])}" if o.get("open") else ""                                 # noqa: E731  (some run gave no result: neither meets nor fails)
-    count = lambda o: f"{o['holding']} / {o['sets'] - (o.get('open') or 0)}{lacks(o)}" if r["conditions"] else str(o["sets"])                        # noqa: E731  (no limit: nothing meets one)
+    count = lambda o: f"{o['holding']} / {o['sets']}{lacks(o)}" if r["conditions"] else str(o["sets"])                        # noqa: E731  (no limit: nothing meets one)
     body = []
     for o in r["options"]:
         name = f"{col} = {_fmt(o['value'])}"

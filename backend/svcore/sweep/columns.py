@@ -10,7 +10,9 @@ ROLES = ("param", "hold", "output", "id", "recording", "ignore", "mc_seed")    #
 SCALES = ("linear", "log", "category", "ordinal")
 PARALLEL_CELLS = 5_000_000            # from here the columns are described on several cores
 
-_HOLD_NAME = re.compile(r"scen|case|seed|weather|disturb|noise|wind|env(iron)?|condition|תרחיש|מקרה", re.I)
+_HOLD_NAME = re.compile(r"scen|case|seed|weather|disturb|noise|wind|env(iron)?|condition|תרחיש|מקרה|רוח|תנאי|הפרע", re.I)
+# ... and in words (light, heavy; dry, wet) what one flies with or over, and does not choose: a number of the same name may be swept
+_HOLD_TEXT = re.compile(r"(^|[\W_])(pay)?load|mission|terrain|surface|(^|[\W_])road|מטען|עומס|משימה|שטח|כביש", re.I)
 _PATH_NAME = re.compile(r"path|file|record|log|הקלטה|קובץ", re.I)
 _PATH_VALUE = re.compile(r"[\\/]|\.(?:csv|txt|tsv|bin|log|mat|ulg|parquet|pq|h5|hdf5|mcap|db3|tlog)$", re.I)
 # MC (owner, 2026-12-21): a column named exactly so is the Monte Carlo seed - its samples are judged together, not as
@@ -25,6 +27,19 @@ def seed_column(names: List[str], usable=lambda n: True) -> "str | None":
     by = {n.lower(): n for n in names if _SEED_NAME.match(n) and usable(n)}
     return next((by[k] for k in SEED_PRIORITY if k in by), None)
 _ID_NAME = re.compile(r"(^|_)(run|id|index|idx|row)(_|$)|run_?id|^#$", re.I)
+
+
+# ... and a name that says a run's number, a word in it with any separators (run #, Test-No., case id, מס' ריצה): an identifier when the
+# values count the rows, 1 to n, each once - never by its name alone (a "case" of 3 values is a scenario, a gain of 1 to 6 an input)
+_COUNT_WORD = {"run", "runs", "no", "nr", "num", "number", "id", "index", "idx", "ix", "row", "line", "case", "test", "trial", "exp", "experiment", "sample", "sim", "simulation",
+               "מס", "מספר", "ריצה", "שורה", "ניסוי", "מקרה", "בדיקה", "מזהה"}
+
+
+def _numbers_the_rows(c: Dict, rows: int) -> bool:
+    if not (_counting(c, rows) and not c["missing"] and c.get("min") in (0, 1)):
+        return False
+    words = [w for w in re.split(r"[\W_\d]+|(?<=[a-z])(?=[A-Z])", str(c["name"])) if w]
+    return "#" in c["name"] and all(w.lower() in _COUNT_WORD for w in words) or bool(words) and all(w.lower() in _COUNT_WORD for w in words)
 
 
 def _is_number(s: pd.Series) -> bool:
@@ -150,6 +165,8 @@ def guess(cols: List[Dict], rows: int, seeds: bool = True, source: str = SOURCE,
             put(i, "ignore", "app")
         elif c.get("paths") and (c["distinct"] > rows // 2 or _PATH_NAME.search(n)):
             put(i, "recording", "paths")
+        elif _numbers_the_rows(c, rows):
+            put(i, "id", "counts")
         elif c["distinct"] == rows and rows > 50 and (_ID_NAME.search(n) or c.get("integer") or c["kind"] == "text"):
             put(i, "id", "id")
         elif c["distinct"] == rows and rows >= 3 and (_ID_NAME.search(n) or n.lower() == "per"):
@@ -195,8 +212,8 @@ def guess(cols: List[Dict], rows: int, seeds: bool = True, source: str = SOURCE,
         # a scenario still ahead, before the results: what stands before it is an input
         ahead = any(i < j < by_name and grid[j] and _HOLD_NAME.search(cols[j]["name"]) and not _OUT_MAYBE.search(cols[j]["name"]) for j in plain)
         if not number[i]:                      # text (labels, notes) cannot be limited or optimized: a scenario
-            if hold or i >= min(by_data, by_name):
-                put(i, "hold", "nameHold" if hold else "text")
+            if hold or _HOLD_TEXT.search(n) or i >= min(by_data, by_name):
+                put(i, "hold", "nameHold" if hold or _HOLD_TEXT.search(n) else "text")
             else:
                 put(i, "param", "repeats", n=c["distinct"])
         elif i >= by_name:

@@ -193,7 +193,7 @@ export const en = {
   dmOptimum: 'full-grid optimum',
   dmFullGrid: 'the full grid: {n} runs',
   dmSentenceHit: 'Found the full-grid optimum within {tol} % after {runs} runs – the full grid needs {values} × {per} = {full} runs (≈ {x}× fewer).',
-  dmSentenceGap: 'The best found is {gap} % from the full-grid optimum after {runs} runs – the full grid needs {full} runs.',
+  dmSentenceGap: 'The best found is {gap} % from the full-grid optimum after {runs} runs, both without the runs\' noise ({own} against {ref}) – the full grid needs {full} runs.',
   dmNothing: "Press Run round 1: the first round runs a coarse grid of {n} runs on your PC's workers.",
   dmConverged: 'Converged: the best has not changed for two rounds.',
   dmAll: 'all',
@@ -203,7 +203,7 @@ export const en = {
   dmTrue: 'full-grid optimum',
   dmRoundOf: 'round',
   dmRunsAxis: 'runs executed (log)',
-  dmGap: "gap to the full grid",
+  dmGap: "gap to the full grid, without noise",
   lpTitle: "Run the loop",
   // SX3: the branches of the design choices in Next runs
   lpBranches: "The design choices, one by one",
