@@ -397,6 +397,71 @@ def _copy(s: studies.Study, how: Dict[str, Any], r: Run, k: int, folder: str) ->
     return c, rnd, p
 
 
+KEEP_ALL = 200_000_000                    # bytes of the study's result files copied aside whole; more: those a run sent again may write over
+
+
+class _Earlier:
+    """The study's own result files while runs are sent again: a program that names its files by itself (by its inputs, or in one folder of its own) writes
+    over the earlier run's. They are copied aside first (`old_<date-time>/`, there also if the power goes); what a run wrote in their folder goes to its own
+    folder, and the earlier file back in its place - the study's result is still the run of the round (L2)."""
+
+    def __init__(self, s: studies.Study, runs: Sequence[Run], numbers: Sequence[int], alone: bool) -> None:
+        self.s, self.lock, self.alone = s, threading.Lock(), alone
+        self.dirs = sorted({L.read_dir(s, t.id, r.round) for r in s.history for t in s.tables}) if L.results_settings(s)["dir"] else []
+        files = [(d, f) for d in self.dirs if os.path.isdir(d) for f in L._result_files(s, d)]
+        self.was = {f: L._stat(f) for _d, f in files}
+        if sum(x[0] for x in self.was.values()) > KEEP_ALL:
+            ran = {(x.of or {}).get("run_id") for x in runs}
+            mine = {os.path.abspath(_full(s, y["result"])) for r in s.history for y in L.status(s, r.round, collect=False, save=False)["runs"] if y["result"] and y["run_id"] in ran}
+            told = [re.compile(rf"(?<!\d)0*{k}(?!\d)") for k in numbers]
+            files = [(d, f) for d, f in files if os.path.abspath(f) in mine or any(p.search(os.path.basename(f)) for p in told)]
+        pairs = [p for d in self.dirs for p in L._aside([f for x, f in files if x == d], d)]
+        L._move_aside(pairs, copy=True)
+        self.copy = dict(pairs)
+
+    def take(self, at: str, r: Optional[Run] = None, but: Sequence[str] = ()) -> List[str]:
+        """What was written in the results' folders since, moved to `at` - of run r only: not a file whose own inputs are another's."""
+        out = []
+        with self.lock:
+            for d in self.dirs:
+                for f in L._result_files(self.s, d) if os.path.isdir(d) else []:
+                    if f in but or L._inside(at, d) or self.was.get(f) == L._stat(f) or r is not None and not self._of(f, r):
+                        continue
+                    to = os.path.join(at, os.path.basename(f))
+                    if f in self.was and f not in self.copy or os.path.exists(to):
+                        continue
+                    os.makedirs(at, exist_ok=True)
+                    shutil.move(f, to)
+                    if f in self.copy:
+                        shutil.copy2(self.copy[f], f)
+                        self.was[f] = L._stat(f)
+                    out.append(to)
+        return out
+
+    def _of(self, f: str, r: Run) -> bool:
+        try:
+            df = L.read_small_csvs([f]) if f.lower().endswith((".csv", ".txt", ".tsv")) else pd.DataFrame()
+        except (OSError, ValueError):
+            return False
+        said = [c for c in r.sent if c in df.columns]
+        if df.empty or not said:                     # (another run may be writing it now, or it says no input: whose it is is known only when one ran)
+            return self.alone and not df.empty
+        return all(bool(sweeps_common.same_value(df[c], r.sent[c]).all()) for c in said)
+
+    def close(self, folder: str) -> None:
+        self.take(folder)
+        if all(os.path.isfile(f) and L._stat(f)[0] == L._stat(to)[0] for f, to in self.copy.items()):       # every one is back: the copies have done their part
+            for to in self.copy.values():
+                _gone(to)
+            for top in sorted({os.path.dirname(to) for to in self.copy.values()}, key=len, reverse=True):
+                while os.path.basename(top) and "old_" in top:
+                    try:
+                        os.rmdir(top)
+                    except OSError:
+                        break
+                    top = os.path.dirname(top)
+
+
 def _all(s: studies.Study, runs: List[Run], job: Job, on_done: Optional[Callable[[Dict[str, Any]], None]]) -> None:
     how = refuse(s)
     folder = job.folder
@@ -423,15 +488,17 @@ def _all(s: studies.Study, runs: List[Run], job: Job, on_done: Optional[Callable
         L.write_numbers(numbers, num["format"], keep=True)
     # one name for every run's recording, in one folder: one at a time, each taken into its run's folder before the next
     shared = bool(how["pattern"]) and not _varies(how)
+    earlier = _Earlier(s, runs, [x["run"] for x in job.runs], shared or len(runs) == 1 or (L.workers(s) or 1) == 1)
     try:
         with cf.ThreadPoolExecutor(max_workers=1 if shared else L.workers(s) or 1) as ex:
-            futs = [ex.submit(_one, s, how, shared, cfg, job, *x) for x in todo]
+            futs = [ex.submit(_one, s, how, shared, cfg, job, earlier, *x) for x in todo]
             for f in cf.as_completed(futs):
                 got = f.result()
                 _keep(s, got)
                 if on_done is not None:
                     on_done(got)
     finally:
+        earlier.close(folder)
         for name, old in was.items():                # a round's own file is put back
             if old is None:
                 _gone(name)
@@ -460,7 +527,7 @@ def _varies(how: Dict[str, Any]) -> bool:
                 or set(ph.names(how["pattern"] + how["folder"])) - {"study_dir", "program_dir", "round", "table", "study"})
 
 
-def _one(s: studies.Study, how: Dict[str, Any], shared: bool, cfg: Dict[str, Any], job: Job, r: Run, x: Dict[str, Any], c: studies.Study, at: str,
+def _one(s: studies.Study, how: Dict[str, Any], shared: bool, cfg: Dict[str, Any], job: Job, earlier: _Earlier, r: Run, x: Dict[str, Any], c: studies.Study, at: str,
          one: Dict[str, Any]) -> Dict[str, Any]:
     k, key = x["run"], f"run_{x['run']}"
     home = [at] + ([os.path.join(job.folder, "work", key)] if cfg["per_run"] else [])
@@ -470,12 +537,14 @@ def _one(s: studies.Study, how: Dict[str, Any], shared: bool, cfg: Dict[str, Any
     x.update(state="running", started=time.time())
     code = L._attempts(one["command"], job.folder, os.path.join(at, "submit.log"), key, cfg, job.stop, one["cwd"])
     wrote = [f for d in home for f in _under(d) if before.get(f) != L._stat(f)]
-    result_file, now = _result(c, r, wrote)
+    found: List[str] = []
     if place:
         found = [f for f in _named(place, k) if old.get(f) != L._stat(f)]
         if shared:
             found = [shutil.move(f, os.path.join(at, os.path.basename(f))) for f in found]
-    else:
+    wrote += earlier.take(at, r, found)
+    result_file, now = _result(c, r, wrote)
+    if not place:
         found = [f for f in wrote if f != result_file]
     out: Dict[str, Any] = {"id": x["id"], "run": k, "folder": L._rel(s, at), **r.said(), "result": now,
                            "same_as_before": _same(r.before, now), "files": _files(s, found), "when": datetime.datetime.now().isoformat(timespec="seconds"),
