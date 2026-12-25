@@ -975,3 +975,17 @@ p.tp-boss-frame { padding: 18px; }
 [dir=rtl] .pl-cols .pl-new:placeholder-shown { direction: rtl; }
 .gw-cell .sw-limit-held { display: block; margin-top: var(--sp-0_5); }
 .tp-q .btn.on { border-color: var(--focus); background: var(--panel-2); font-weight: 600; }
+
+/* how the file is read (FileRead.tsx) */
+.dialog.frd { width: min(860px, 94vw); }
+.frd .dialog-body { padding: 8px 14px; display: flex; flex-direction: column; gap: var(--sp-3); }
+.frd .dialog-body p { margin: 0; }
+.frd-rows { overflow: auto; max-height: 46vh; border: 1px solid var(--line); }
+.frd-rows table { border-collapse: collapse; width: 100%; }
+.frd-rows tr { cursor: pointer; }
+.frd-rows th, .frd-rows td { padding: 4px 10px; text-align: start; white-space: nowrap; border-bottom: 1px solid var(--line); font-weight: 400; }
+.frd-rows th { color: var(--muted); font-variant-numeric: tabular-nums; }
+.frd-rows .names { background: var(--ok-soft); }
+.frd-rows .names td { font-weight: 600; color: var(--ink-strong); }
+.frd-rows .above td, .frd-rows .units td { color: var(--muted); }
+.frd-check { display: flex; gap: 8px; align-items: center; }

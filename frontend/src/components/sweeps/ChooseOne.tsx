@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { choose, goalsSaid, numbered, said, setSaid, val, type Conclusion, type ConclusionPlace, type SetValues } from "../../sweeps/conclusion";
 import { partOf } from "../../sweeps/coverage";
-import { ofTable } from "../../sweeps/naming";
+import { inOrder, nameValue, ofTable } from "../../sweeps/naming";
 import { setsExact } from "../../sweeps/exactSets";
 import { notifyError } from "../../sweeps/notify";
 import { setScreen, useScreen } from "../../sweeps/screen";
@@ -60,7 +60,7 @@ function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: s
   const by = partOf(study), goal = study.question.goal?.column ?? "";
   // every limit with its value, how it stands, and what an assumption does to it: each piece in its own direction
   const iso = (v: string) => `\u2068${v}\u2069`;
-  const placeSaid = (p: ConclusionPlace) => [p.goal !== null ? goalsSaid(t, goal, p.goal, p.goals) : "", ...(p.limits ?? []).filter((x) => x.column !== goal && !(x.column in (p.goals ?? {})) && x.value !== null).map((x) => `${x.column} ${val(x.value)}`),
+  const placeSaid = (p: ConclusionPlace) => [p.goal !== null ? goalsSaid(t, goal, p.goal, p.goals) : "", ...(p.limits ?? []).filter((x) => x.column !== goal && !(x.column in (p.goals ?? {})) && x.value !== null).map((x) => inOrder(nameValue(x.column, val(x.value)))),
     ...assumeWords(t, study, p), besideWords(t, study, p) || said(t, p.measured?.said)].filter(Boolean).map(iso).join(" · ");
   // what was asked for by its own button, ticked, open or shown by the open line comes first: it is what one looks at
   const all: Way[] = [

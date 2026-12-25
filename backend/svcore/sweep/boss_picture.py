@@ -273,7 +273,7 @@ def _scales(p: XY, w: int, h: int, k: float) -> _Scales:
     d = step[1] - step[0] if len(step) > 1 else yhi - ylo
     lo, hi = math.floor(ylo / d + 1e-9) * d, math.ceil(yhi / d - 1e-9) * d
     ticks = [float(f"{lo + i * d:.12g}") for i in range(int(round((hi - lo) / d)) + 1)]
-    left, right, top, bottom, pad = L * k, w - R * k, T * k, h - B * k, PAD * k
+    left, right, top, bottom, pad = max(L, 12 + 7.4 * max(len(number(float(v))) for v in [*ticks, *(float(c) for _, c in p.limits)])) * k, w - R * k, T * k, h - B * k, PAD * k
     return _Scales(lambda v: left + pad + ((v - xlo) / (xhi - xlo)) * (right - left - 2 * pad), lambda v: bottom - ((v - lo) / (hi - lo)) * (bottom - top), ticks, left, right, top, bottom)
 
 

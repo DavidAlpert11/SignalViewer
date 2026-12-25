@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useT, type TFn } from "../../i18n";
 import { fileOf, chosenApart, goalsSaid, markOf, numbered, placeOf, said, setSaid, val, whatIf, type Conclusion, type WhatIf } from "../../sweeps/conclusion";
-import type { ConclusionAssumption, ConclusionPreferred } from "../../sweeps/model";
+import type { Concluded, ConclusionAssumption, ConclusionPreferred } from "../../sweeps/model";
 import { notifyError } from "../../sweeps/notify";
 import { SOURCE } from "../../sweeps/readyTables";
 import { stem } from "../../sweeps/stripText";
@@ -23,6 +23,7 @@ function assumeText(t: TFn, c: Conclusion, a: ConclusionAssumption): string {
     const place = placeOf(c, x), n = x.args.n === "chosen" ? "✓" : place ? markOf(c, place.set, place.n) : "";
     if (x.code === "assume_unrun_at") return t("rvGivesNothing", { n });
     const over = x.code.startsWith("assume_breaks"), v = typeof x.args.now === "string" ? `\u2066${x.args.now}\u2069` : goalsSaid(t, String(x.args.goal), x.args.then as number | null);
+    if (over && Array.isArray(x.args.items)) return t("rvGivesBy", { n, items: (x.args.items as Concluded[]).map((y) => said(t, y)).join(", ") });
     return t(over ? "rvGivesOver" : "rvGives", { n, v }) + (!over && place && place.n !== 1 && place.stands === "single" ? t("rvNothingBeside") : "");
   }).join(". ") + ".";
 }

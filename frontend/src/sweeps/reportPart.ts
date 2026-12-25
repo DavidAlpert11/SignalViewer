@@ -20,7 +20,7 @@ import { heldOf, inAllText, judgeText, noScenario } from "./coverage";
 import { reopenLastStudies } from "./reopen";
 import { activeColumns, activeParams, colLabel, showKeyOf, showWord, mapAxes, mapList, mapSpec, scopeKey, scopeMask, setColumns, shownAxes, tableColumns, tableRows } from "./view";
 import { KINDS } from "./next";
-import { journalLine, reportJournal } from "./journal";
+import { journalLine, reportJournal, withoutFolder } from "./journal";
 import { splitColumn, splitRows } from "./split";
 import type { MapSpec } from "./model";
 import { goalName } from "../components/sweeps/GoalsStep";
@@ -155,7 +155,7 @@ function tablePart(study: Study, lang: Lang): Record<string, unknown> | null {
     ...(study.iterations.length > 1 ? [{ title: t("swRepIterations"), items: study.iterations.map((it) =>
       t("swRepIteration", { n: it.n, label: it.label, holding: it.holding, sets: it.sets, best: it.best === null ? "–" : fmtValue(it.best) })) }] : []),
     // the journal as chosen in Results' journal fold: the final story or everything, hidden lines out (S20)
-    ...(journal.length ? [{ title: t("swRepJournal"), items: journal.map((e) => journalLine(t, e)) }] : []),
+    ...(journal.length ? [{ title: t("swRepJournal"), items: journal.map((e) => journalLine(t, withoutFolder(e))) }] : []),
     ...(split && split.key === splitKey(study) && split.lang === lang ? [split.section] : []),
   ];
   const map = mapAxes(study);
@@ -311,7 +311,7 @@ export async function putInReport(): Promise<void> {
         if (ws.report?.doc && !ws.report.doc.own) ws.report.doc = docOf(ws, ws.report.doc.text, called);
         return ws;
       }
-      ws.report = { ...metaOf(ws, app.lang), doc: docOf(ws, placePiece((s && ownWords(s).trim() ? withoutEmptySummary : (x: string) => x)(defaultDocText(ws, app.lang)).replace(/^# .*$/m, () => `# ${called}`).replace(/^\[\[process\]\]\n+/m, ""), ref), called) };
+      ws.report = { ...metaOf(ws, app.lang), doc: docOf(ws, placePiece(withoutEmptySummary(defaultDocText(ws, app.lang)).replace(/^# .*$/m, () => `# ${called}`).replace(/^\[\[process\]\]\n+/m, ""), ref), called) };
       return ws;
     });
   }

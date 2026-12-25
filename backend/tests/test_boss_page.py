@@ -88,8 +88,8 @@ def test_it_is_about_the_chosen_one_and_nothing_of_the_users_runs(made):
     row = next(r for r in c["table"]["rows"] if r["who"] == "chosen")
     assert f'<b class="ok"><bdi>{b(now["goal"])}</bdi></b>' in page and f"★ is lower: {b(best['goal'])}" in text
     for cell in row["cells"]:
-        assert f"<bdi>{b(cell['goal'])}</bdi>" in page
-    assert f'class="bad"><bdi>{b(row["cells"][-1]["goal"])}' in page and "If payload is 120" in text
+        assert f">{b(cell['goal'])}</bdi>" in page
+    assert f'class="bad"><bdi class="n">{b(row["cells"][-1]["goal"])}' in page and "If payload is 120" in text
     assert text.count("We choose azimuth 60, distance 1750, gain 1") and 'data-mark="check"' in page and 'data-mark="star"' in page
     assert "<script" not in page and "&lt;script&gt;" in page and "<b>& co" not in page
     assert not re.search(r"(src|href)=|url\(|@import", page)                                 # one file, nothing fetched
@@ -289,7 +289,7 @@ def test_two_limits_on_one_column_are_said_once():
     p = prepare(d, q)
     a = answer(p, q)
     text = re.sub("[\u2066-\u2069]", "", boss_page.page(p, a, q, conclusion(p, a, q), boss_file.words("en"), title="t", how=True).html())
-    assert "at most 25, over at most 4, at least 1" in text and "at most 30" not in text and "30" not in text.split("The limits:")[1][:60]
+    assert "at most 25, over at most 4, fuel at least 1" in text and "at most 30" not in text and "30" not in text.split("The limits:")[1][:60]
 
 
 def test_the_best_at_each_wind_by_two_goals_says_both():

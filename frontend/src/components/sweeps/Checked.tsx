@@ -28,14 +28,15 @@ function lookedFor(t: TFn, s: Study, c: Conclusion | null): string {
   const q = s.question, objs = q.objectives.length ? q.objectives : q.goal ? [q.goal] : [];
   const goals = objs.map((o) => t(o.direction === "max" ? "rvLarge" : "rvSmall", { c: `\u2068${o.column === "#score" ? t("cc_score") : o.column}\u2069` }));
   const said_ = tightest(q.conditions, q.combine === "or");
-  const limits = (s.answer?.conditions ?? []).map((x, i) => ({ x, d: q.conditions[i] })).filter(({ d }) => !d || said_.includes(d)).map(({ x, d }) => {
-    return limitSaid(t, d, x.label, !!d && objs.length === 1 && d.column === objs[0].column);
-  });
-  const shown = limits.length > SHOWN_LIMITS ? [...limits.slice(0, SHOWN_LIMITS), t("rvMoreLimits", { n: limits.length - SHOWN_LIMITS })] : limits;
+  const asked = (s.answer?.conditions ?? []).map((x, i) => ({ x, d: q.conditions[i] })).filter(({ d }) => !d || said_.includes(d));
   const on = c?.judged_on, many = on?.scenarios.filter((x) => x.n > 1) ?? [], alone = partOf(s);
   const how = !on || !many.length || alone || !goals.length ? "" : on.judge === "worst" && many.length === 1 ? ` ${t("rhInWorst", { h: `\u2068${many[0].column}\u2069` })}` : ` ${t(`cc_judge_${on.judge}` as TKey)}`;
   const fixed = (on?.assumed ?? []).filter((x) => x.value !== null).map((x) => `${x.column} ${val(x.value)}`).join(", ");
-  return [...(goals.length ? [goals.join(", ") + how] : [t("rvNoGoal")]), ...(fixed ? [t("bpWith", { list: `\u2068${fixed}\u2069` })] : []), ...shown].join(", ");
+  const again = goals.length && on?.repeats ? [on.judge === "worst" ? t("rhRepeatsWorst", { n: on.repeats.n }) : t("rhRepeats", { n: on.repeats.n, how: t(`cc_judge_${on.judge}` as TKey) })] : [];
+  // (the goal's own limit is said without its name only where it comes first: after another's it would read as that one's)
+  const limits = asked.map(({ x, d }, i) => limitSaid(t, d, x.label, i === 0 && !fixed && !again.length && !!d && objs.length === 1 && d.column === objs[0].column));
+  const shown = limits.length > SHOWN_LIMITS ? [...limits.slice(0, SHOWN_LIMITS), t("rvMoreLimits", { n: limits.length - SHOWN_LIMITS })] : limits;
+  return [...(goals.length ? [goals.join(", ") + how, ...again] : [t("rvNoGoal")]), ...(fixed ? [t("bpWith", { list: `\u2068${fixed}\u2069` })] : []), ...shown].join(", ");
 }
 function tried(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip: StripAnswer | null): string {
   const on = strip?.computed_on, n = (v: number) => fmtInt(v, lang);

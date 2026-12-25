@@ -52,7 +52,9 @@ export function scalesOf(p: PictureXY, w: number, h: number, px = 13): Scales {
   const step = niceTicks(ylo, yhi, 5), d = step.length > 1 ? step[1] - step[0] : yhi - ylo;
   const lo = Math.floor(ylo / d + 1e-9) * d, hi = Math.ceil(yhi / d - 1e-9) * d, yTicks: number[] = [];
   for (let v = lo; v <= hi + d * 1e-6; v += d) yTicks.push(+v.toPrecision(12));
-  const left = L * k, right = w - R * k, top = T * k, bottom = h - B * k, pad = PAD * k;
+  // room for the widest number beside the axis ("2.00e-5"): it was cut at the edge
+  const wide = Math.max(...[...yTicks, ...p.limits.map((c) => c.value)].map((v) => fmtValue(v).replace(/[\u2060-\u2069\u200e]/g, "").length));
+  const left = Math.max(L, 12 + 7.4 * wide) * k, right = w - R * k, top = T * k, bottom = h - B * k, pad = PAD * k;
   return { x: (v) => left + pad + ((v - xlo) / (xhi - xlo)) * (right - left - 2 * pad), y: (v) => bottom - ((v - lo) / (hi - lo)) * (bottom - top), yTicks, left, right, top, bottom };
 }
 

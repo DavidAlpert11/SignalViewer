@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 import numpy as np
 import pandas as pd
 
-from svcore.sweep.evaluate import QuestionError, _py
+from svcore.sweep.evaluate import QuestionError, _py, source_of
 from svcore.sweep.missed import Together, several_goals
 from svcore.sweep.shape import left_at, unused_of
 from svcore.sweep.transfer import SEP, _f, _fmt_v, _key, _match, _Value, closest_index
@@ -250,6 +250,8 @@ def _leaf(table: pd.DataFrame, q: Dict, tree: Dict, path: List[Tuple[str, str]],
     lab = path_label(path)
     rows = table[m]
 
+    only_table = {c for c, _ in path} == {source_of(table)}          # (a joined table is no choice of a design: what it lacks is not known)
+
     def applies(c: Dict) -> bool:
         """A condition holds in a branch unless it names another branch (`branch`: a path's label or its start), or its
         column is empty on every run of this branch (an output only another branch has: not applicable)."""
@@ -257,7 +259,10 @@ def _leaf(table: pd.DataFrame, q: Dict, tree: Dict, path: List[Tuple[str, str]],
         if want and not (lab == want or lab.startswith(want + SEP)):
             return False
         col = c.get("column")
-        return not (col in rows.columns and _empty(rows[col]).all())
+        if col not in rows.columns or only_table:
+            return True
+        words = (table.attrs.get("words") or {}).get(col, [])                   # ("n/a", FAIL: it was asked for, and is not known)
+        return words is None or bool(rows.index.isin(words).any()) or not _empty(rows[col]).all()
     skipped = [c.get("column") for c in qb.get("conditions") or [] if not applies(c)]
     qb["conditions"] = [c for c in qb.get("conditions") or [] if applies(c)]
     base["notApplicable"] = skipped

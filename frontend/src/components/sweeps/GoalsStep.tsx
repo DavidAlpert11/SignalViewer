@@ -3,7 +3,6 @@
    counts - cells of the column's own row (`useGoalCells`, shown by RolesStep). Beside the table: the goals (Goal 1, 2...
    to try what happens when a limit moves), how a set is judged, and under "More options" the rest (conditions in some
    scenarios, expressions, robustness). Under it: what blocks, what ranks; the goals side by side are Results'. */
-import { called } from "../../sweeps/naming";
 import { goFlow } from "../../sweeps/goFlow";
 import { showPareto } from "../../sweeps/showPareto";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
@@ -12,7 +11,7 @@ import { sweepApi, type VariantResult } from "../../sweeps/api";
 import { JUDGES, MC_STATISTICS, condText, type GoalVariant, type Judge, type McStatistic } from "../../sweeps/model";
 import { fmtValue, roundOutward } from "../../sweeps/scales";
 import { goalsText, heldOf, judgeText, missedText, noScenario, partOf, scenarioText } from "../../sweeps/coverage";
-import { said } from "../../sweeps/conclusion";
+import { said, setSaid } from "../../sweeps/conclusion";
 import { blockers } from "../../sweeps/limits";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import ConditionRow from "./ConditionRow";
@@ -294,7 +293,7 @@ export function GoalsCompare({ study }: { study: Study }) {
                 <td className="sw-wrap">{goalSummary(t, g)}</td>
                 <td className="num">{r?.error ? <span className="sw-error">{r.error}</span> : r ? `${r.holding} / ${r.sets}` : "…"}</td>
                 <td className="num">{r?.each ? r.each.map((x) => <div key={scenarioText(x.at)}><bdi dir="ltr">{scenarioText(x.at)}: {goalsText(x.best)}</bdi></div>) : r?.best ? fmtValue(r.best.value) : "–"}{r?.best?.score != null && <span className="hint"> · {t("swScoreCol")} {fmtValue(r.best.score)}</span>}</td>
-                <td className="hint">{r?.each ? r.each.map((x) => <div key={scenarioText(x.at)}><bdi dir="ltr">{x.best ? called(x.best.params) : "–"}</bdi></div>) : r?.best ? <bdi dir="ltr">{called(r.best.params)}</bdi> : ""}</td>
+                <td className="hint">{r?.each ? r.each.map((x) => <div key={scenarioText(x.at)}><bdi>{x.best ? setSaid(x.best.params) : "–"}</bdi></div>) : r?.best ? <bdi>{setSaid(r.best.params)}</bdi> : ""}</td>
                 <td className="hint sw-wrap">{r?.each ? t("rvNoOneBest") : said(t, r?.stands_said) || "–"}</td>
                 <td onClick={(e) => e.stopPropagation()}><button className="iconbtn" aria-label={t("swGoalDeleteN", { n: goalName(t, g, i) })}
                   title={t("swGoalDeleteN", { n: goalName(t, g, i) })} onClick={() => st.removeGoal(i)}>×</button></td>

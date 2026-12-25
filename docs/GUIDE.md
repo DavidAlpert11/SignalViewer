@@ -896,6 +896,25 @@ For several, or before you chose, tick them in *All 84* and press *Run 2 with a 
 
 Before you press, it says how many combinations are new and how far the shared ones differ. "Differs by up to 12 %" is a reason to only compare.
 
+### Which tables can it read? { #tables-it-reads }
+
+A results table is one row of names and one row for each run. Tables from a lab or a supplier are rarely so clean. Whatever is not read simply as it stands is said
+with its row in the file, in *Columns and goal*, in *Results* and in the report; *How the file is read…*, beside it, lets you choose otherwise. The file is never changed.
+
+| The file has | What the app does |
+|---|---|
+| Commas, semicolons or tabs; Excel; Windows or Mac line ends; Hebrew names | Read by itself |
+| A title or blank lines above the names; a line of units under them | Read by itself, and said. Another row can be chosen as the names |
+| A total or a mean at the bottom; the names once more in the middle | Not counted as runs, and said |
+| Blank cells that mean "the same as above" | Filled when the pattern is clear, and said. When it is not clear they stay blank, and you are asked |
+| `54.6%`, `1,234.5`, `3,5` | Numbers. When `4,623` could be either, what was chosen is said, and you can change it |
+| `n/a`, `FAIL`, `<0.5` among numbers | Not known: that combination is never the best and never "meets the limits". The row is said |
+| A unit in every cell (`12 mm`) | Read as words, and said: write the unit beside the name instead |
+| A column that is mostly words | Stays words: no limit and no goal on it, and that is said |
+| No line of names | The columns are called column 1, column 2 …, no run is lost, and that is said |
+| Another table lower in the file, or more sheets in Excel | Only the first is read, and that is said. Put the other in a file of its own |
+| More values than names in a line; no rows; a chosen row past the end | Refused: the message says which line and what to do |
+
 ### How do I compare several tables?
 
 *I have results ▸ Open files or a folder…*: tick several, or take a folder. Each table gets a tick and its own best. *Details ▾* says how they go together: compared, as one table, or side by side on key columns. A folder with one file for each run becomes one table.

@@ -159,9 +159,10 @@ def _table(p: Part, req: Dict[str, Any], o: Dict, h: str, c: Optional[Dict[str, 
         plain(p, a, q, L, int(o.get("top") or 5), h, state, (c or {}).get("partly") or {})
     if len(q.get("objectives") or []) >= 2 and "#pareto" in a["data"]:
         pareto(p, a, q, L, h)
-    if q.get("options") and not only_table and not part:
+    goal = bool((q.get("goal") or {}).get("column"))      # (without one nothing is compared by its best)
+    if q.get("options") and goal and not only_table and not part:
         options_best(p, req, q, L, h)
-    if not only_table and _has_across(req):
+    if not only_table and goal and _has_across(req):
         p.say("%s %s" % (h, S_["sv_assume_h"]))
         _across(p, {**req, "across": req.get("across") or {}})
     hh = (h + "#")[:6]
@@ -191,7 +192,7 @@ def _table(p: Part, req: Dict[str, Any], o: Dict, h: str, c: Optional[Dict[str, 
         head, rows = sweep_report.table(a, ours, L, top, order, merge=S_["sv_margin_f" if flat(a) or a["counts"]["rows"] <= a["counts"]["sets"] else "sv_worst_margin"])
         p.say("%s %s\n\n%s" % (hh, L.get("#best", ""), table(head, rows)) if rows else "%s %s\n\n*%s*" % (hh, L.get("#best", ""), S_["sweep_no_sets"]))
         if len(rows) < len(order):
-            p.say("*%s*" % S_["sv_first_of"].format(n=len(rows), of=len(order)))
+            p.say("*%s*" % S_["sv_first_of" + "1" * (len(rows) == 1)].format(n=len(rows), of=len(order)))
     if inc.get("provenance", True) and not only_table:
         p.say("%s %s\n\n%s" % (hh, L.get("#provenance", ""), "\n".join("- " + x for x in provenance(str(req.get("id"))))))
 
@@ -318,7 +319,7 @@ def plain(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], n: i
             lim = q_conds[k].get("value") if k < len(q_conds) else None
             row.append("—" if not math.isfinite(m) else ("+" if m > 0 else "") + number(m) + _pct(m, lim))
         rows.append(row)
-    p.say("%s %s" % (h, S_[title].format(n=len(order))))
+    p.say("%s %s" % (h, S_[title + "1" * (len(order) == 1)].format(n=len(order))))
     p.say(lead + (" " + S_["sv_plain_goals"].format(list=" + ".join(str(m["column"]) for m in goals)) if len(goals) > 1 else ""))
     p.say(table(head, rows))
 
@@ -358,7 +359,7 @@ def pareto(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], h: 
     p.say(table(head, rows))
     if len(idx) < len(every):
         said = [(sum(group[i] == k for i in idx), sum(group[i] == k for i in every), at(next(i for i in every if group[i] == k)) if apart else "") for k in sorted(set(group[every]))]
-        p.say("*%s*" % " · ".join(S_["sv_first_at"].format(at=w, n=n, of=of) if apart else S_["sv_first_of"].format(n=n, of=of) for n, of, w in said))
+        p.say("*%s*" % " · ".join(S_["sv_first_at" + "1" * (n == 1)].format(at=w, n=n, of=of) if apart else S_["sv_first_of" + "1" * (n == 1)].format(n=n, of=of) for n, of, w in said))
 
 
 def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], h: str) -> None:
@@ -464,6 +465,9 @@ def _across(p: Part, req: Dict[str, Any]) -> None:
     from app.report import ReportNeedsExtra
     from app.routes.sweeps_report import across_answer             # (its rows counted as Results counts them)
     spec = req["across"]
+    if not ((req.get("question") or {}).get("goal") or {}).get("column"):
+        p.say("*%s*" % p.S["sweep_no_goal"])
+        return
     try:
         r = across_answer(str(req.get("id") or ""), {**(req.get("question") or {}), **(req.get("decision") or {})}, spec)
     except Exception as e:                               # a question it cannot answer: said in place
@@ -482,6 +486,9 @@ def _across_part(p: Part, req: Dict[str, Any], key: str) -> None:
     from app.report import ReportNeedsExtra
     from app.routes.sweeps_report import across_answer             # (its rows counted as Results counts them)
     spec = req.get("across") or {}
+    if _has_across(req) and not ((req.get("question") or {}).get("goal") or {}).get("column"):
+        p.say("*%s*" % p.S["sweep_no_goal"])
+        return
     if not _has_across(req):
         p.say("*%s*" % p.S["sweep_no_across"])
         return

@@ -44,7 +44,7 @@ def _round(pg, n):
     if pg.locator(".dialog-foot .btn.primary").count():                 # the rename is saved with it
         pg.locator(".dialog-foot .btn.primary").click()
     pg.wait_for_function(f"window.__svStudy.state().loopProgress?.points.length === {n} && !window.__svStudy.state().loopProgress.running", timeout=60000)
-    pg.wait_for_function("window.__svSweeps.idle()")
+    pg.wait_for_function(f"window.__svSweeps.idle() && Math.max(...(window.__svSweeps.col('round')?.values ?? [{n}])) === {n}")
     pg.wait_for_timeout(800)
 
 
@@ -78,6 +78,7 @@ def test_a_tick_and_a_name_stay_with_their_combination(pg, tmp_path):
     _step(pg, "results")
     assert "payload" in _plain(pg.locator(".fr").inner_text())
     _round(pg, 2)
+    pg.wait_for_function("window.__svSweeps.idle() && window.__svSweeps.state().studies[window.__svSweeps.state().active].answer?.counts.sets === 6", timeout=30000)
     now = pg.evaluate(VALUE, "payload")
     assert (now["params"], now["sets"], now["ticked"]) == (["payload"], 6, ticked), now
     # undone after a round: every row still has its input
@@ -152,3 +153,34 @@ def test_a_written_round_a_stop_and_a_start_over(pg, tmp_path):
         _step(pg, flow)
         shown = _plain(pg.locator(".app").inner_text())
         assert "no longer used" not in shown and "No column named" not in shown and "has no rows" not in shown, (flow, shown[:900])
+
+
+def test_the_screen_stays_where_the_person_went_while_a_round_comes_in(pg, tmp_path):
+    """A round's end opens Results once, at its end - never after the person moved: its table took 2 s to be read, and Run became Results under the hand."""
+    import time
+
+    from test_results_kept import _study
+
+    from svcore import loop
+    from svcore import study as S
+    path = _study(tmp_path, "{{round_dir}}/results", "never")
+    (tmp_path / "mended").write_text("")
+    loop.run_round(S.load(path))
+    _open(pg, path)
+    _step(pg, "next")
+
+    def late(route):
+        time.sleep(1.5)
+        route.continue_()
+    pg.route("**/api/sweeps/whole-table", late)
+    calls = []
+    pg.on("response", lambda r: calls.append(r.url) if "whole-table" in r.url else None)
+    pg.locator(".rn-go .rc-run:not([disabled])").first.click()
+    pg.wait_for_function("window.__svStudy.state().loopProgress?.points.length === 2 && !window.__svStudy.state().loopProgress.running", timeout=60000)
+    end = time.time() + 30
+    while not calls and time.time() < end:                                     # (the round's rows came: its table is read, and Results is about to open)
+        pg.wait_for_timeout(50)
+    pg.wait_for_timeout(500)
+    _step(pg, "next")
+    pg.wait_for_timeout(5000)
+    assert pg.locator(".sw-step-btn.on, .sw-step-btn[aria-current]").first.get_attribute("data-flow") == "next"

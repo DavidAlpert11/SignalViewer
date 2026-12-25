@@ -123,9 +123,9 @@ _HEBREW_WORD = re.compile(rb"[\xe0-\xfa]{2,}")
 
 
 def _legacy_encoding(head: bytes) -> str:
-    """Windows-1255 when every non-ASCII byte of the head is a Hebrew letter (0xE0-0xFA) with at least two in a row
-    (a word) and it decodes cleanly; else Windows-1252. One accented Latin letter ("tempé", 0xE9) stays Latin."""
-    high = re.sub(rb"[\xe0-\xfa]+|[\x00-\x7f]+", b"", head)         # what is left is not a Hebrew letter or ASCII
+    """Windows-1255 when every non-ASCII byte of the head is a Hebrew letter (0xE0-0xFA), or a sign the two have alike (µ ° ² ±), with at least
+    two letters in a row (a word) and it decodes cleanly; else Windows-1252. One accented Latin letter ("tempé", 0xE9) stays Latin."""
+    high = re.sub(rb"[\xe0-\xfa]+|[\x00-\x7f]+|[\xa0-\xbf]+", b"", head)         # what is left is not a Hebrew letter or ASCII
     if not high and _HEBREW_WORD.search(head):
         try:
             head.decode(HEBREW_ENCODING)

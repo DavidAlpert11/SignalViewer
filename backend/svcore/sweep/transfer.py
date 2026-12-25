@@ -49,6 +49,7 @@ import pandas as pd
 
 from svcore.sweep.evaluate import QuestionError, _condition, _enough, _py, answer, is_ready, lacks_at, not_known, prepare, weighed
 from svcore.sweep.missed import Together, same_value, several_goals
+from svcore.sweep.numbers import in_order
 
 SEP = " / "             # TR9: a combination's label - its columns' values in order
 MAX_COMBOS = 64          # TR9: the combinations studied (each a value: every pair of them is a cell)
@@ -504,7 +505,7 @@ def _left_each(V: "_Value") -> Optional[Dict[str, Any]]:
     for j, c in enumerate(names):
         d = pd.DataFrame({"s": V.p.set_id, "v": raw[c].loc[V.p.row_id].to_numpy()}).dropna().drop_duplicates()
         for i, g in d.groupby("s")["v"]:
-            v = sorted(g.tolist(), key=lambda x: (isinstance(x, str), x))
+            v = sorted(g.tolist(), key=in_order)
             of[int(i)][j] = ", ".join(_fmt_v(x) for x in v[:3]) + (" …" if len(v) > 3 else "")
     return {"columns": names, "of": of} if len({tuple(x) for x in of}) > 1 else None
 

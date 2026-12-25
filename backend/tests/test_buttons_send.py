@@ -90,9 +90,14 @@ def test_run_the_n_that_are_missing_sends_n(tmp_path, accepted):
     (tmp_path / "mended").write_text("")
     was = len((tmp_path / "starts.log").read_text().splitlines())
     n = web.post("/api/sweeps/loop/again", json={"study_path": path, "rounds": w["rounds"]}).json()["again"]
-    _quiet(path)
-    s = S.load(path)
-    back = [p for r in s.history for p in r.proposals if p.values["feed"] == 5 and p.state == "done"]
+    end = time.time() + 60
+    while time.time() < end:                                                          # (to its end: both came back)
+        _quiet(path)
+        s = S.load(path)
+        back = [p for r in s.history for p in r.proposals if p.values["feed"] == 5 and p.state == "done"]
+        if len(back) == 2:
+            break
+        time.sleep(.1)
     assert n == 2 and len(back) == 2
     assert len((tmp_path / "starts.log").read_text().splitlines()) - was == 2               # ... and the program was started twice, no more
     assert _missing(path) is None

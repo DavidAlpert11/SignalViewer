@@ -51,10 +51,17 @@ def picture_of(req: Dict[str, Any], c: Dict[str, Any], lang: str) -> Optional[Di
         return None
 
 
+def _worded(code: str, args: Dict[str, Any], W: Dict[str, str]) -> str:
+    """A sentence of the conclusion in these words; with names in Hebrew each beside its own number, whatever stands next to it."""
+    from svcore.sweep.boss_page import Words
+    from svcore.sweep.conclude import worded
+    from svcore.sweep.naming import HE
+    return Words(W, "he" if HE.search(W["cc_it"]) else "en").said({"code": code, "args": args}) if HE.search(str(args)) else worded(code, args, W, "cc_")
+
+
 def _line(x: Dict[str, Any], W: Dict[str, str]) -> str:
     """A line of the head as a sentence, its marks in words."""
-    from svcore.sweep.conclude import worded
-    text = _in_words(" · ".join(worded(y["code"], y["args"], W, "cc_").rstrip(". ") for y in x["parts"]), W)
+    text = _in_words(" · ".join(_worded(y["code"], y["args"], W).rstrip(". ") for y in x["parts"]), W)
     code = x["parts"][0]["code"]
     if code == "h_set" and x.get("mark") in ("star", "luck", "none"):
         text = "%s: %s" % (W["cc_the_first" if x["mark"] == "none" else "cc_the_best"], text)
@@ -96,19 +103,20 @@ def _head(p: Part, c: Dict[str, Any], short: bool, mine: bool = False) -> bool:
     its reason, or that nothing was chosen and the best so far, or why there is no best yet. Then what it stands on. short: the
     head alone. mine: the person's own conclusion stands above (never beside it that there is none). Whether there is one the picture is of."""
     from app.report_words import WORDS
-    from svcore.sweep.naming import called
-    from svcore.sweep.conclude import exact, show, worded
+    from svcore.sweep.naming import HE, called, set_in_order
+    from svcore.sweep.conclude import exact, show
     W = WORDS.get(p.lang) or WORDS["en"]
     h, d, best = c["head"], c.get("chosen"), c.get("best")
 
     def said(x: Optional[Dict[str, Any]]) -> str:
-        text = worded(x["code"], x["args"], W, "cc_") if x else ""
+        text = _worded(x["code"], x["args"], W) if x else ""
         out = _in_words(text, W)
         return out[:1].upper() + out[1:] if text[:1] in "✓★○" else out
 
     def sets(v: Dict[str, Any], of: Any = None) -> str:
         """of: the table it is from (the conclusion says it beside the values): "Kp 2.85, Ki 0.68 (design_A)", as every screen."""
-        return called(v, of)
+        text = called(v, of)
+        return set_in_order(text) if HE.search(text) else text
     notes = [said(x) + "." for x in h["notes"]]
     now = d.get("now") if d else None
     if d:
@@ -118,9 +126,9 @@ def _head(p: Part, c: Dict[str, Any], short: bool, mine: bool = False) -> bool:
             p.say("**%s**" % W["bpNotYet"])
         p.say(W["bpMineBest" if mine else "bpNotYetWhy"].format(set=sets(best["values"], best.get("table"))))
         if h["title"]["code"] != "h_set":                 # (the lowest is not solid: both, with their numbers)
-            p.say(" ".join([worded(h["title"]["code"], h["title"]["args"], W, "cc_") + ".", *(_line(x, W) for x in h["lines"])]))
+            p.say(" ".join([_worded(h["title"]["code"], h["title"]["args"], W) + ".", *(_line(x, W) for x in h["lines"])]))
     else:
-        p.say("**%s**" % worded(h["title"]["code"], h["title"]["args"], W, "cc_"))
+        p.say("**%s**" % _worded(h["title"]["code"], h["title"]["args"], W))
         text = " ".join([*(_line(x, W) for x in h["lines"]), *notes])
         if text:
             p.say(text)
@@ -136,7 +144,8 @@ def _head(p: Part, c: Dict[str, Any], short: bool, mine: bool = False) -> bool:
     if d or h["title"]["code"] == "h_set":              # several goals: each one's number, it was ranked by them all
         limited = {x["column"] for x in own["limits"]}
         others = [(n, v) for n, v in list((own.get("goals") or {}).items())[1:] if v is not None and n not in limited]
-        text_ += [" · ".join(worded("h_val", {"goal": n, "then": v}, W, "cc_") for n, v in others) + "."] if others else []
+        text_ += [said(c["judged_on"]["repeats"]["said"])] if (c.get("judged_on") or {}).get("repeats") else []
+        text_ += [" · ".join(_worded("h_val", {"goal": n, "then": v}, W) for n, v in others) + "."] if others else []
     text_ += [said(own["said"])] if d or h["title"]["code"] == "h_set" else []
     text_ += [said(x) for x in c["said"]] if not d or now and now["is"] == 1 else []
     if d and d["said"]["code"] != "chosen_stands":
@@ -159,7 +168,7 @@ def _head(p: Part, c: Dict[str, Any], short: bool, mine: bool = False) -> bool:
             if not here["run"] or here["holds"] is not False:
                 continue
             other = next((i for i, y in enumerate(v["places"]) if i != k and y["run"] and y["holds"]), None)
-            line = W["bpIf"].format(c=x["column"], v=exact(v["value"]), goal=goal, then=show(here["goal"]))
+            line = W["bpIfBy"].format(c=x["column"], v=exact(v["value"]), items=", ".join(map(said, here["by"]))) if here.get("by") else W["bpIf"].format(c=x["column"], v=exact(v["value"]), goal=goal, then=show(here["goal"]))
             if other is not None:
                 line += " " + W["bpThen"].format(set=sets(c["places"][other]["values"], c["places"][other].get("table")), v=show(v["places"][other]["goal"])) + (W["rvNothingBeside"] if c["places"][other]["stands"] == "single" else "") + "."
             change.append(line)

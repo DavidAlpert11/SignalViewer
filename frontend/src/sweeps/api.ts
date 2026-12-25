@@ -61,6 +61,8 @@ export interface SweepColumn {
   values?: (number | string)[]; role: Role; scale: Scale;
   /** a text column whose values are file names or paths (a recording) */
   paths?: boolean;
+  /** its unit, as the file says it: in a line under the names, or a sign on each number (54.6%); absent: none, or the name has it */
+  unit?: string;
   /** SF-1: why the role was guessed, as a code the page words (swWhy_*) */
   why?: { code: string; args: Record<string, string | number> };
 }
@@ -73,10 +75,14 @@ export interface SweepSummary {
   /** SF-1: the columns only some of the tables put together have */
   onlyIn?: { column: string; tables: string[] }[];
 }
+/** How a file is read, when a person says it: the row of the names (the first is 1), what a comma is, blanks as the value above them. */
+export interface HowRead { header?: number; decimal?: "," | "."; fill?: boolean }
+/** The first rows of a file, to choose from. */
+export interface FileRows { path: string; files: string[]; rows: string[][]; header: number; units: number | null; read: HowRead; found: { filled?: { columns: string[]; cells: number }; blanks?: { columns: string[]; cells: number }; commas?: { as: "," | "."; cell: string; column: string } } }
 /** How a table was made, to make it again (a saved study): a file (with what was merged into it in
  *  place, before 2026-11-02), or tables merged into a new one. */
 export type TableRecipe =
-  | { path: string; merged?: { path: string; keys?: string[]; prefer?: string }[] }
+  | { path: string; /** how the file is read, as chosen by hand (none: found by itself) */ read?: HowRead; merged?: { path: string; keys?: string[]; prefer?: string }[] }
   | { merge: MergeSpec & { parts: TableRecipe[] } };
 /** A merge of the Data step: rows added (concat) or side by side on key columns (join). */
 export interface MergeSpec { names: string[]; how: "concat" | "join"; keys: string[]; source: string; dedupe: boolean;
@@ -86,6 +92,8 @@ export interface SweepOpened {
   id: string; path: string; name: string; rows: number; columns: SweepColumn[];
   head: (number | string | null)[][]; summary: SweepSummary; seconds: number;
   recipe?: TableRecipe;
+  /** what of the file is no run (a title, the units, a total) and what was read as meant: the server's sentences (absent: nothing) */
+  read?: Concluded[];
   /** B4: empty lines / rows of empty cells skipped while reading (absent: none) */
   skipped?: { rows: number; where: { file: string; lines: number[] }[] };
   /** RB-1: cells that are not numbers in a column of numbers, read as empty (absent: none) */
@@ -270,8 +278,8 @@ export const sweepApi = {
       const lang = useApp.getState().lang;
       const { useSweeps } = await import("./state");
       useApp.getState().toast({ kind: "info", key: `sw-empty:${r.path}`, ms: 12000,
-        text: translate(lang, "swEmptyCols", { name: label, n: empty.length, list: namesShort(empty) }),
-        action: { label: translate(lang, "swEmptyHide"), run: () => useSweeps.getState().setEmptyHidden(r.id, true) } });
+        text: translate(lang, empty.length === 1 ? "swEmptyCols1" : "swEmptyCols", { name: label, n: empty.length, list: namesShort(empty) }),
+        action: { label: translate(lang, empty.length === 1 ? "swEmptyHide1" : "swEmptyHide"), run: () => useSweeps.getState().setEmptyHidden(r.id, true) } });
     }
     return r;
   },
@@ -351,6 +359,9 @@ export const sweepApi = {
   exportRows: (id: string, question: WireQuestion, sel: { sets?: number[]; rows?: number[]; select?: RunSelection; values?: SetColumns }, path: string) =>
     call<{ path: string; rows: number }>("/api/sweep/export-rows", { id, question, ...sel, path }),
   reload: (id: string) => call<SweepOpened>("/api/sweep/reload", { path: id }).then(opened),
+  /** the file's first rows and how it is read now; nothing changes */
+  fileRows: (id: string, path = "") => call<FileRows>("/api/sweep/read-as", { id, path, look: true }),
+  readAs: (id: string, path: string, read: HowRead) => call<SweepOpened>("/api/sweep/read-as", { id, path, ...read }).then(opened),
   changed: (id: string) => call<{ changed: boolean; missing?: boolean }>(`/api/sweep/changed?id=${encodeURIComponent(id)}`),
   templates: () => call<{ templates: SweepTemplate[]; folder: string }>("/api/sweep/templates"),
   saveTemplate: (name: string, template: Omit<SweepTemplate, "name">) => call<{ templates: SweepTemplate[] }>("/api/sweep/templates/save", { name, template }),

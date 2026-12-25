@@ -16,11 +16,13 @@ export interface AxisScale {
 
 /** In a right-to-left page a minus alone before a number is drawn after it ("20-"): a left-to-right mark keeps it in front. */
 export const signed = (s: string): string => (s.startsWith("-") && typeof document !== "undefined" && document.documentElement.dir === "rtl" ? `\u200e${s}` : s);
+/** 4.22e-6 is one number: in a Hebrew line its "e-6" would carry the next name and number off to the left with it, and it may not break after the minus. */
+const whole = (s: string): string => (typeof document !== "undefined" && document.documentElement.dir === "rtl" ? `\u2066${s.replace("e-", "e-\u2060")}\u2069` : s);
 /** 4 significant digits, and never fewer than its whole part (28583, not 28580) - as the server writes it: svcore/sweep/numbers.py. */
 export function fmtValue(v: number, digits = 4): string {
   if (!Number.isFinite(v)) return "–";
   const a = Math.abs(v);
-  if (a !== 0 && (a >= 1e9 || a < 1e-3)) return signed(v.toExponential(2));
+  if (a !== 0 && (a >= 1e9 || a < 1e-3)) return whole(v.toExponential(2));
   return signed(String(+v.toPrecision(Math.max(digits, Math.floor(Math.log10(a || 1)) + 1))));
 }
 

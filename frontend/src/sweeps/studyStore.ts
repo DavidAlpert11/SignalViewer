@@ -5,7 +5,7 @@
    is asked with the copy as it is now (unsaved edits included), relative paths read against the saved file's
    folder. */
 import { changes, chosenEntry, withEntry } from "./journal";
-import { emptyCommon, recipeFiles, registerCounts, registerInHand, registerSetupHistory, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
+import { studyTables, emptyCommon, recipeFiles, registerCounts, registerInHand, registerSetupHistory, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
 import { isOwn, keptOf, onStudy, putKept, studyLabel, type KeptStudy } from "./keptStudies";
 import { registerStudyInHand } from "./api";
 import { studyApi } from "./studyApi";
@@ -429,29 +429,38 @@ const inHandNow = (): Study | undefined => (isUnsaved() && get().study ? get().s
 /** the names an open table's columns have, while a rename is on its way to it */
 const namedAs = new Map<string, Record<string, string>>();
 let renaming: Promise<unknown> = Promise.resolve();
+studyTables.reload = (t) => (t.studyTable && taken.has(t.tableId) && specOf(get().study, t.studyTable) && get().path && !get().demo ? readInTurn(t.tableId, t.studyTable, true) : null);
 /** A rename, and its Undo, reach the open table at once: its rows written again under the study's names, saved or not - Data and Results said
  *  the old name until the next round, and an Undone rename left the table with a name nothing asked for (its input vanished). */
-function followRename(tableId: string, id: string): void {
+function followRename(tableId: string, id: string): void { void readInTurn(tableId, id, false).catch(notifyError); }
+/** The open table of the study read again - ONE way, one at a time: written under the names the study has now, read, and taken with the names that
+ *  changed since. Two readers at once (a rename followed, and a round's rows coming in) each put their own names over the other's: the ticks were lost,
+ *  or the old name came back. again: also when no name changed (a round came back). */
+function readInTurn(tableId: string, id: string, again: boolean): Promise<void> {
   const my = doc;
-  renaming = renaming.then(async () => {
-    const study = get().study, was = namedAs.get(tableId);
-    if (!isDoc(my) || !study || !was || !get().path) return;
-    const now = specOf(study, id)?.rename ?? {}, to = changedNames(was, now);
-    if (Object.keys(to).length) {
+  const turn = renaming.catch(() => undefined).then(async () => {
+    const study = get().study;
+    if (!isDoc(my) || !study || !get().path) return;
+    const now = specOf(study, id)?.rename ?? {}, was = namedAs.get(tableId) ?? (again ? now : null);
+    if (!was) return;
+    const to = changedNames(was, now);
+    if (again || Object.keys(to).length) {
       await studyApi.wholeTable(get().path, id, study);
       const r = await sweepApi.reload(tableId);
       if (!isDoc(my)) return;
       applying = true;
       try { useSweeps.setState((x) => ({ studies: x.studies.map((y) => (y.tableId === tableId ? renamed(y, r, to) : y)) })); } finally { applying = false; }
+      if (renameOf(study, id) !== renameOf(get().study, id)) { namedAs.set(tableId, now); return; }          // (renamed again meanwhile: that one follows)
     }
-    namedAs.set(tableId, now);
     const i = useSweeps.getState().studies.findIndex((x) => x.tableId === tableId);
-    if (i < 0 || renameOf(get().study, id) !== JSON.stringify(now)) return;          // (renamed again meanwhile: that one follows)
+    if (i < 0) return;
     namedAs.delete(tableId);
     writeTable(i, id);
     stale.add(tableId);
     answerStale();
-  }).catch(notifyError);
+  });
+  renaming = turn;
+  return turn;
 }
 /** The decision, a line of the journal too: what was chosen and why - or that it was taken back. */
 const chosenKey = (s: Study | null): string => JSON.stringify((s as { chosen?: { set?: unknown; why?: string } } | null)?.chosen ?? null, (k, v) => (["when", "best", "goal"].includes(k) ? undefined : v));
@@ -532,7 +541,7 @@ async function laterResultsIn(running: boolean, asked: number, came: boolean): P
   const show = async () => { await showStudyTable(s.study!.tables[0].id); goFlow("results"); };
   const waiting = (stepNow() === "next" || stepNow() === "results") && onStudy(useSweeps.getState()) && !typing();
   if (!running && one && waiting && flowAsked().n === asked) {         // a step clicked since the round came back wins
-    await show();
+    goFlow("results");                                                   // (at once: the table was read with this round already - a jump after a wait took a person who had gone on to Run back)
     notify(translate(lang, "lpRoundInShown", { k: n }));
   } else if (one) {
     useApp.getState().toast({ kind: "info", text: translate(lang, "lpRoundIn", { k: n }), key: "sv-round-in", ms: ROUND_IN_MS,

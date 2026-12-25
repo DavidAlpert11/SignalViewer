@@ -74,6 +74,7 @@
 .pl-card h2 { padding: 0 20px 6px; }
 .pl-table { width: 100%; border-collapse: collapse; }
 .pl-table th { font-weight: 400; color: var(--muted); text-align: end; padding: 2px 0 6px; border-bottom: 1px solid var(--line); }
+.pl-table td.num { white-space: nowrap; }
 .pl-table td { text-align: end; height: 26px; padding: 0; font-variant-numeric: tabular-nums; }
 .pl-table td + td, .pl-table th + th { padding-inline-start: 10px; }
 .pl-table td:first-child, .pl-table th:first-child { width: 40px; text-align: start; padding-inline-start: 20px; color: var(--muted); }

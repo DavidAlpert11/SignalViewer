@@ -7,13 +7,13 @@
    now, then folding parts - each condition's values, the new columns, the goal's rarer options. */
 import { useEffect, useState } from "react";
 import { onStudy } from "../../sweeps/keptStudies";
-import { pickPath, useApp, type MenuItem } from "../../store";
+import { useApp, type MenuItem } from "../../store";
+import { FileReadNote } from "./FileRead";
 import NotNumbersNote from "./NotNumbersNote";
-import { useT, type TFn, type TKey } from "../../i18n";
+import { useT, type TKey } from "../../i18n";
 import { Icon } from "../../icons";
 import { sweepApi, type Role } from "../../sweeps/api";
 import { assumptionsOf, useSweeps, type Study, type StudyColumn } from "../../sweeps/state";
-import { templateSummary } from "../../sweeps/templates";
 import { colLabel, newHoldColumns } from "../../sweeps/view";
 import { SOURCE } from "../../sweeps/readyTables";
 import { roundsIn, stem } from "../../sweeps/stripText";
@@ -23,7 +23,7 @@ import MonteCarloSection, { McWarnings } from "./MonteCarloSection";
 import { optionColumns, removeOption } from "../../sweeps/options";
 import { asOption, baseOf, type RoleChoice } from "../../sweeps/columnRoles";
 import { fmtValue, signed } from "../../sweeps/scales";
-import { notify, notifyError } from "../../sweeps/notify";
+import { notify } from "../../sweeps/notify";
 import type { Derived } from "../../sweeps/model";
 import { editStudy } from "../../sweeps/studyStore";
 import { planColumns, planRole, setEnvelope, setPlanRole } from "../../sweeps/setup";
@@ -187,28 +187,6 @@ function NothingBox({ study }: { study: Study }) {
   );
 }
 
-/** Save: the template as a JSON file to share (and kept in the templates); Load: one from a file. */
-async function saveTemplateFile(t: TFn, study: Study) {
-  const p = await pickPath({ mode: "save", title: t("swSaveTemplate"), exts: [".json"], defaultName: study.name.replace(/\.[^.]+$/, "") + "_template.json" });
-  if (!p) return;
-  const name = (p.split(/[\\/]/).pop() ?? "template").replace(/\.json$/i, "");
-  try {
-    await useSweeps.getState().saveTemplate(name);
-    const r = await sweepApi.exportTemplate(name, p);
-    notify(t("swSaved", { path: r.path }));
-  } catch (e) { notifyError(e); }
-}
-async function loadTemplateFile(t: TFn) {
-  const p = await pickPath({ mode: "open", title: t("swLoadTemplate"), exts: [".json"] });
-  if (!p) return;
-  try {
-    const st = useSweeps.getState();
-    const name = await st.importTemplate(p);
-    const r = st.applyTemplate(name);
-    if (r) notify(templateSummary(t, r), r.skippedFormulas.length || r.newColumns.length ? "info" : "info", 12000);
-  } catch (e) { notifyError(e); }
-}
-
 export function RolesCenter({ study }: { study: Study }) {
   const t = useT();
   const st = useSweeps.getState();
@@ -272,7 +250,7 @@ export function RolesCenter({ study }: { study: Study }) {
     { id: "goal", group: "goal", title: t("pgMore"), used: g.judge && g.judge !== "worst" ? t("ecUseJudge", { v: t(`swJudge_${g.judge}`) }) : q.robust && Object.keys(q.robust).length ? t("ecUseGoal") : "", body: () => <GoalPart study={study} /> },
     goalsPart(t, study),
     { id: "options", group: "inputs", title: t("swOptions"), used: tree ? t("ecUseOptions", { v: `\u2068${optionColumns(tree).map((c) => colLabel(t, study, c)).join(", ")}\u2069` }) : "", body: () => <OptionsEditor study={study} /> },
-    { id: "mc", group: "inputs", title: t("mcTitle"), tool: !mcCol, used: mcCol ? `${t("mcTitle")}: \u2068${mcCol.name}\u2069` : "", body: () => <MonteCarloSection table={study} /> },
+    { id: "mc", group: "inputs", title: t("mcTitle"), tool: !mcCol && !program, used: mcCol ? `${t("mcTitle")}: \u2068${mcCol.name}\u2069` : "", body: () => <MonteCarloSection table={study} /> },
     ...tableParts(t, study),
   ];
   const kindSaid = (c: StudyColumn, ch: RoleChoice) => { const v = q.assumed?.[c.name], p = q.prefer?.[c.name];
@@ -297,10 +275,9 @@ export function RolesCenter({ study }: { study: Study }) {
           {sm.missing > 0 && !part && <span className="sw-warn-txt"> · {t("ecNotMeasured", { n: sm.missing.toLocaleString() })}</span>}{noRes > 0 && <span className="sw-warn-txt" data-n={noRes}> · {t(noRes === 1 ? "ecNoResult1" : "ecNoResult", { n: noRes.toLocaleString() })}</span>}{out && <span className="sw-warn-txt" data-out="1"> · {out}</span>}</>}
         good={<>{goalSaid(t, g) && <p className="pg-now ec-good" data-goal="1" role="status">{t("ecGoodSay", { g: goalSaid(t, g) })}</p>}<GoalLine study={study} link={false} /></>}
         primary={<button className="btn primary ec-next" onClick={() => goFlow("results")}>{flowTitle(t, "results")} {lang === "he" ? "←" : "→"}</button>} parts={parts}
-        more={[...(changed ? [{ group: "table" as const, item: { label: t("swResetGuessed"), run: st.resetRoles } }] : []),
-          { group: "table", item: { label: `${t("swTemplate")}: ${t("swSaveTemplateFile")}`, run: () => { void saveTemplateFile(t, study); } } },
-          { group: "table", item: { label: `${t("swTemplate")}: ${t("swLoadTemplate")}`, run: () => { void loadTemplateFile(t); } } }]} />
+        more={[...(changed ? [{ group: "table" as const, item: { label: t("swResetGuessed"), run: st.resetRoles } }] : [])]} />
       <NotNumbersNote study={study} />
+      <FileReadNote study={study} />
       {sm.duplicates > 0 && <p className="sw-warn">{t("swDuplicates", { n: sm.duplicates })}</p>}
       {(sm.onlyIn ?? []).length > 0 && <p className="hint sw-only-in">{sm.onlyIn!.map((x) => t("swOnlyInTables", { c: x.column, list: x.tables.map(stem).join(", ") })).join(" · ")}</p>}
       {check.size > 0 && <p className="hint sw-check-note">{t("swToCheck", { n: check.size })}</p>}
@@ -328,7 +305,7 @@ export function RolesCenter({ study }: { study: Study }) {
                 <td className="hint sw-range-cell" title={c.kind === "number" ? t("swKindNumber") : t("swKindText")}>{goal.dist(c.name)}
                   <span>{c.values && c.values.length <= 6 ? c.values.map((v) => (c.name === SOURCE ? stem(String(v)) : typeof v === "number" ? signed(String(v)) : v)).join(", ")
                     : c.min !== undefined && c.max !== undefined ? `${fmtValue(c.min)} – ${fmtValue(c.max)}` : t("swDistinct", { n: c.distinct })}</span>
-                  {tellsNothing(c) ? <span className="sw-warn-txt"> · {t(c.distinct === 0 ? "swIsEmpty" : "swTellsNothing")}</span> : null}
+                  {tellsNothing(c) ? <span className="sw-warn-txt"> · {t(c.distinct === 0 ? "swIsEmpty" : c.constant ? "swTellsNothing" : "swMostlyEmpty")}</span> : null}
                   {ch === "assume" && values(c).length > 1 && q.assumed?.[c.name] === undefined && <AssumeAsk values={values(c)} onPick={(v) => assumeAt(c.name, v)} />}</td>
                 {plan && <td className="pl-envelope" data-col={c.name}>{envelope(c, ch)}</td>}
                 <td className="num pl-count">{baseOf(ch) === "param" || baseOf(ch) === "hold" ? c.distinct.toLocaleString() : ""}</td>

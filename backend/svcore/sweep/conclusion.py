@@ -35,6 +35,7 @@ from svcore.sweep import conclude as told
 from svcore.sweep.conclude import Space, exact, known, said, show
 from svcore.sweep.evaluate import Prepared, _py, answer, blank_sets, filtered_rounds, grid_of, is_ready, measured_at, prepare, same_value, source_of
 from svcore.sweep.grid import Grid
+from svcore.sweep.numbers import in_order
 
 PLACES, NEAREST = 3, 5
 NEAR = .05                                    # of a limit: what is left is little
@@ -268,13 +269,26 @@ def _judged_on(r: _Read, assumes: Dict[str, Any], every: Prepared) -> Dict[str, 
         if c in assumes and assumes[c] is not None:
             continue
         v = pd.unique(r.p.df[c].dropna())
-        scen.append({"column": c, "values": sorted((_py(x) for x in v), key=lambda x: (isinstance(x, str), x)) if len(v) <= 200 else None, "n": int(len(v))})
-    return {"judge": goal.get("judge") or "worst", "scenarios": scen, "combos": int(r.p.n_combos),
+        scen.append({"column": c, "values": sorted((_py(x) for x in v), key=in_order) if len(v) <= 200 else None, "n": int(len(v))})
+    return {"judge": goal.get("judge") or "worst", "scenarios": scen, "combos": int(r.p.n_combos), "repeats": _repeats(r, str(goal.get("judge") or "worst")),
             "assumed": [{"column": c, "value": _py(v), "values": _values(every, c)} for c, v in assumes.items()]}
 
 
+def _repeats(r: _Read, judge: str) -> Optional[Dict[str, Any]]:
+    """Several runs of one combination in the same scenario (repeats, or runs that differ only by a column that is not used): how many, and which of
+    them counts - {n, said}. None: one each, or the samples of a Monte Carlo, which are told as such."""
+    p = r.p
+    if not len(p.df) or p.mc is not None and not p.mc.silent:
+        return None
+    n = np.unique(p.set_id * max(p.n_combos, 1) + p.combo_id, return_counts=True)[1]
+    k = int(n.max())
+    if k < 2:
+        return None
+    return {"n": k, "said": said("repeats" if n.min() == k and judge == "worst" else "repeats_upto" if judge == "worst" else "repeats_by", k=k, **({} if judge == "worst" else {"judge": judge}))}
+
+
 def _values(p: Prepared, c: str) -> List[Any]:
-    return sorted((_py(x) for x in pd.unique(p.df[c].dropna())), key=lambda x: (isinstance(x, str), x))
+    return sorted((_py(x) for x in pd.unique(p.df[c].dropna())), key=in_order)
 
 
 def _judged(r: _Read, on: Dict[str, Any], i: int) -> Dict[str, Any]:
@@ -383,6 +397,7 @@ def _under(every: Prepared, q: Dict[str, Any], sets: List[Dict[str, Any]], fixed
     enough = p.covered >= combos if not (every.counting is not None and every.counting.partial_ok) else p.covered > 0
     blank = blank_sets(p, ask)
     out = []
+    over = [(c, d[f"#c{n}.worst"], d[f"#c{n}.margin"], label) for n, (c, label) in enumerate(zip(ask.get("conditions") or [], (x["label"] for x in a["conditions"])))]
     for s_ in at:
         k = of.get(s_) if s_ is not None else None
         if k is None or not enough[k] or blank[k]:       # (no result, or one without the value: neither holds nor breaks)
@@ -391,7 +406,25 @@ def _under(every: Prepared, q: Dict[str, Any], sets: List[Dict[str, Any]], fixed
         goals = {str((q.get("goal") or {}).get("column")): _py(d["#goal"][k])}
         goals.update({str(o["column"]): _py(d[f"#obj{n}"][k]) for n, o in enumerate(q.get("objectives") or []) if n and f"#obj{n}" in d})
         out.append({"run": True, "goal": _py(d["#goal"][k]), "holds": bool(d["#holds"][k] == 1) if q.get("conditions") else None, "goals": goals})
+        if out[-1]["holds"] is False:
+            broken = [{"column": c.get("column"), "op": c.get("op"), "limit": c.get("value"), "value": _py(w[k])} for c, w, m, _ in over if m[k] < 0]
+            out[-1]["broken"] = broken or [{"label": x[3]} for x in over if x[0].get("mode") in ("atLeast", "share")]
+            out[-1]["by"] = (out_of(str((q.get("goal") or {}).get("column")), len(q.get("objectives") or []) > 1, out[-1]["broken"]) or {}).get("items")
     return out
+
+
+def out_of(goal: str, several: bool, broken: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """What to say of the limits that are broken where it is not the goal's own "at most": {items: each result, its value and its limit, once -
+    the worst there}. None: the goal's number, "over the limit", says it all."""
+    worst: Dict[Any, Dict[str, Any]] = {}
+    for x in broken:
+        k = (x.get("column"), x.get("op"), x.get("limit"), x.get("label"))
+        if k not in worst or "value" in x and (x["value"] - worst[k]["value"]) * (-1 if str(x["op"]).startswith(">") else 1) > 0:
+            worst[k] = x
+    if not worst or not several and all(c == goal and str(op).startswith("<") for c, op, *_ in worst):
+        return None
+    return {"items": [said("out_other", label=x["label"]) if "label" in x else said("out_least" if str(x["op"]).startswith(">") else "out_most", column=x["column"], then=x["value"], limit=x["limit"])
+                      for x in worst.values()]}
 
 
 def _name(x: Dict[str, Any]) -> Any:
@@ -468,7 +501,11 @@ def _nums(goals: Dict[str, Any]) -> str:
 
 
 def _at_value(r: _Read, code: str, g: Dict[str, Any], **args: Any) -> Dict[str, Any]:
-    """What one gives at another value of a column: its goal - of several goals each one's number."""
+    """What one gives at another value of a column: its goal - of several goals each one's number; where a limit is broken, by what."""
+    if code == "assume_breaks" and g.get("by"):
+        told_ = {x["args"].get("column") for x in g["by"]}
+        rest = [said("h_val", goal=c, then=v) for c, v in g["goals"].items() if v is not None and c not in told_] if r.others else []
+        return said("assume_breaks_by", goal=r.goal, then=g["goal"], items=[*g["by"], *rest], **args)
     return said(code + "_many", now=_nums(g["goals"]), **args) if r.others else said(code, goal=r.goal, then=g["goal"], **args)
 
 
@@ -714,6 +751,8 @@ def _own(r: _Read, a: Dict[str, Any], x: Dict[str, Any], cells: List[Tuple[Any, 
     bad = [(v, g) for v, g in ran if g["holds"] is False]
     of = bad or ran
     y = [g["goal"] for _, g in of if g["goal"] is not None]
+    if bad and (by := out_of(r.goal, bool(r.others), [b for _, g in bad for b in g.get("broken") or []])):
+        return said("own_breaks_by", **at, among=[v for v, _ in bad], then=max(y, key=lambda v: v * r.sign) if y else None, **by)
     return said("own_breaks" if bad else "own_holds" if r.limits else "own_gives", **at, among=[v for v, _ in of], then=max(y, key=lambda v: v * r.sign) if y else None)
 
 
@@ -753,9 +792,10 @@ def _why_not(r: _Read, star: Dict[str, Any], mine: Dict[str, Any], prefer: Dict[
         if c in r.inputs and same_value(pd.Series([mine["values"][c]]), v)[0] and not same_value(pd.Series([star["values"][c]]), v)[0]:
             why.append(said("why_prefer", column=c, value=star["values"][c], want=v))
     for a in assumptions:
-        bad = [v["value"] for v in a["values"] if v["places"][0]["run"] and v["places"][0]["holds"] is False and v["chosen"] and v["chosen"]["holds"]]
+        bad = [v for v in a["values"] if v["places"][0]["run"] and v["places"][0]["holds"] is False and v["chosen"] and v["chosen"]["holds"]]
         if bad:
-            why.append(said("why_breaks", column=a["column"], among=bad))
+            by = out_of(r.goal, bool(r.others), [b for v in bad for b in v["places"][0].get("broken") or []])
+            why.append(said("why_breaks_by" if by else "why_breaks", column=a["column"], among=[v["value"] for v in bad], **(by or {})))
     if not why:
         return None
     return {"set": star["values"], "goal": star["goal"], "reasons": why, "said": said("why_not", n="*", set=r.named(star["set"], ", ".join(f"{k} {exact(v)}" for k, v in star["values"].items())), goal=r.goal, then=star["goal"], reasons=why)}
@@ -764,7 +804,7 @@ def _why_not(r: _Read, star: Dict[str, Any], mine: Dict[str, Any], prefer: Dict[
 def _table(r: _Read, shown: List[Dict[str, Any]], a: Dict[str, Any]) -> Dict[str, Any]:
     """Finding 11: who (the chosen one, the best, the second) x the assumption's values, the assumed one among them."""
     at = [(v["value"], v) for v in a["values"]] + ([(a["assumed"], None)] if a["assumed"] is not None else [])
-    at.sort(key=lambda v: (isinstance(v[0], str), v[0]))
+    at.sort(key=lambda v: in_order(v[0]))
     rows = []
     for k, x in sorted(enumerate(shown), key=lambda y: not y[1].get("chosen")):
         cells = [{"run": True, "goal": x["goal"], "holds": x["holds"], "goals": x["goals"]} if v is None else v["chosen"] if x.get("chosen") else v["places"][k] for _, v in at]
@@ -787,7 +827,7 @@ def _by_table(r: _Read) -> Optional[Dict[str, Any]]:
     df = p.df
     y = pd.to_numeric(df[r.goal], errors="coerce").to_numpy(float) * r.sign if r.goal in df.columns else np.full(len(df), np.nan)
     first = pd.Series(np.arange(len(df))).groupby(p.combo_id).first()
-    order = sorted(first.index, key=lambda k: tuple((isinstance(v, str), v) for v in (_py(df[h].iloc[int(first[k])]) for h in p.holds)))
+    order = sorted(first.index, key=lambda k: tuple(in_order(v) for v in (_py(df[h].iloc[int(first[k])]) for h in p.holds)))
     names = df[src].astype(str).to_numpy() if src else np.full(len(df), "")
     tog = together(p, r.q)
     key = np.where((True if ok is None else ok) & np.isfinite(y), y, np.inf)
@@ -1098,7 +1138,7 @@ def lines_of(c: Dict[str, Any]) -> List[str]:
         out += ["  " + d["why_not"]["said"]["text"]] if d["why_not"] else []
     for x in c["places"]:
         head = f"{'★' if x['star'] and c['state'] == 'ok' else 'o' if x['star'] else x['n']} {_set(x['values'])}: "
-        text = c["best"]["judged"]["text"] if x["star"] else f"{next(iter(x['goals']))} is {show(x['goal'])}."
+        text = " ".join([c["best"]["judged"]["text"], *([c["judged_on"]["repeats"]["said"]["text"]] if c["judged_on"]["repeats"] else [])]) if x["star"] else f"{next(iter(x['goals']))} is {show(x['goal'])}."
         out.append(head + text + (" " + x["said"]["text"] if x["said"] else "") + (" Not known whether it joins the first." if x["separate"] == "unknown" else ""))
         out += ["  " + y["text"] for y in x["assume"]]    # (each one's own: never a sentence of one under another, T1)
     out += [" ".join(s["text"] for s in (x["said"], x["cost_said"]) if s) for x in c["preferred"]]
