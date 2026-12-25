@@ -92,6 +92,30 @@ def test_after_a_stopped_round_the_loop_sends_what_did_not_run_then_goes_on(tmp_
     assert out["round"] == 2 and out["runs"] == 3 and not out.get("again")
 
 
+def test_a_stop_pressed_before_the_round_is_sent_stops_that_round(tmp_path, monkeypatch):
+    """Found walking the app (2026-12-24): Stop right after Run ended the round before, which had ended, and the new one ran to its end."""
+    s = _study(tmp_path, cli=False, n=2)
+    os.remove(tmp_path / "slow")
+    loop.run_round(s)
+    s = S.load(s.path)
+    (tmp_path / "slow").write_text("")
+    s.next.extra["pick"] = {"how": "first", "n": 12}
+    S.save(s)
+    submit = L.submit
+    monkeypatch.setattr(loop, "busy", lambda st: True)
+
+    def late(st, *a, **k):
+        loop.stop(S.load(s.path), now=True)                            # while the round is being written
+        return submit(st, *a, **k)
+    monkeypatch.setattr(L, "submit", late)
+    t0 = time.time()
+    loop.run_round(S.load(s.path))
+    assert time.time() - t0 < 12                                       # 12 runs of 3 s, two at a time: 18 s
+    s = S.load(s.path)
+    assert loop.interrupted(s)["left"] > 0
+    assert not L._read_record(L.round_dir(s, s.history[-2])).get("stopped_at")
+
+
 def test_the_samples_decision_reads_the_rounds_as_they_are(tmp_path, monkeypatch):
     """MC adaptive: the last point is of an earlier round (a round run and merged by hand has none): the decision is
     made now - its stale `mc_open` does not ask for samples the leaders already have (which ended the loop with

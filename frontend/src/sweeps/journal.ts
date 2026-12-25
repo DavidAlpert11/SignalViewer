@@ -33,6 +33,10 @@ function goalText(g: GoalVariant): string {
   return [conds, opt].filter(Boolean).join(" · ");
 }
 
+/** The decision as a line: what was chosen and why; "-": taken back. */
+export const chosenEntry = (c: { set: Record<string, unknown>; why?: string } | null | undefined): LogEntry =>
+  entry("choose", { key: "choose", list: c ? Object.entries(c.set).map(([k, v]) => `${k} ${v}`).join(", ") : "-", why: c?.why ?? "" });
+
 /** What changed between two states of a study, as journal lines. */
 export function changes(a: Study, b: Study): LogEntry[] {
   const out: LogEntry[] = [];
@@ -55,6 +59,7 @@ export function changes(a: Study, b: Study): LogEntry[] {
       const g = qb.goals[qb.active];
       if (g) out.push(entry("goal", { key: `goal:${qb.active}`, name: g.name, goal: qb.active + 1, text: goalText(g) || "-" }));
     }
+    if (JSON.stringify(qa.chosen?.set) !== JSON.stringify(qb.chosen?.set) || qa.chosen?.why !== qb.chosen?.why) out.push(chosenEntry(qb.chosen));
     if (qa.robust !== qb.robust) {
       const list = Object.entries(qb.robust ?? {}).map(([c, t]) => `${c} ± ${t.value}${t.mode === "pct" ? "%" : t.mode === "steps" ? " steps" : ""}`).join(", ");
       out.push(entry("robust", { key: "robust", list: list || "-" }));
@@ -86,7 +91,7 @@ const KEY: Record<LogKind, TKey> = {
   open: "swLogOpen", merge: "swLogMerge", unmerge: "swLogUnmerge", template: "swLogTemplate", reset: "swLogReset",
   roles: "swLogRoles", clean: "swLogClean", scenarios: "swLogScenarios", derived: "swLogDerived", goalAdd: "swLogGoalAdd",
   goalRemove: "swLogGoalRemove", goal: "swLogGoal", robust: "swLogRobust", excludeRuns: "swLogExcludeRuns", keep: "swLogKeep",
-  exclude: "swLogExclude", scopeBack: "swLogScopeBack", suggest: "swLogSuggest", export: "swLogExport", report: "swLogReport",
+  exclude: "swLogExclude", scopeBack: "swLogScopeBack", suggest: "swLogSuggest", export: "swLogExport", report: "swLogReport", choose: "swLogChoose",
 };
 const two = (n: number) => String(n).padStart(2, "0");
 
@@ -102,6 +107,7 @@ const roleSaid = (t: TFn, r: string): string => { const x = roleList("table").fi
 /** A journal line as read: its local time and what was done. */
 export function journalLine(t: TFn, e: LogEntry): string {
   const when = whenText(e.at);
+  if (e.kind === "choose" && e.args.list === "-") return `${when} · ${t("swLogUnchoose")}`;
   const args = { ...e.args };
   if (args.goal !== undefined) {                               // as the goals' tabs name it (goalName)
     const n = String(args.name ?? "");

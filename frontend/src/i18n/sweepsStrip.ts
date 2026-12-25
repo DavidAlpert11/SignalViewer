@@ -135,6 +135,7 @@ export const en = {
   tpDtAdded: "added {list}",
   tpDtRemoved: "removed {list}",
   tpDtGoal: "the goal: {was} to {now}",
+  tpGoalMin: "smallest {c}", tpGoalMax: "largest {c}", tpGoalSet: "the goal is {now}", tpGoalGone: "no goal any more", tpLimitAdded: "limit added: {list}", tpLimitGone: "limit removed: {list}", tpJudged: "judged by: {how}", tpGoalOther: "how the goal is judged",
   tpDtMerge: "Read the results now",
   tpDtMergeTip: "Read this round's result files again and make its table anew",
   tpDtRerun: "Re-run failed",

@@ -179,6 +179,30 @@ describe("a round that is over before the page asked (rule G)", () => {
   });
 });
 
+describe("a round gone on with (U7)", () => {
+  it("has no new point and new results all the same: they are brought in", async () => {
+    server.file = study({ history: [run(1)] });
+    await S.openStudyFile("/x/s2.svstudy.json");
+    const at = (runs: number, running = false) => ({ points: [{ round: 1, runs }], running, runner: null, round: 1 });
+    server.answers["/api/sweeps/loop/progress"] = () => at(9);
+    await S.refreshLoop();
+    server.answers["/api/sweeps/loop"] = () => at(9, true);
+    server.answers["/api/sweeps/loop/progress"] = () => at(24);
+    server.asked = [];
+    await S.loopAction("next");
+    await vi.waitFor(() => expect(server.asked).toContain("/api/sweeps/common"), { timeout: 3000 });
+  });
+  it("and a round sent by hand is followed to its end as the loop's are", async () => {
+    server.file = study({ history: [run(1), run(2)] });
+    await S.openStudyFile("/x/s3.svstudy.json");
+    server.answers["/api/sweeps/launcher/submit"] = () => ({ submitted: 1 });
+    server.answers["/api/sweeps/launcher/status"] = () => ({ finished: true });
+    server.answers["/api/sweeps/loop/progress"] = () => ({ points: [{ round: 1, runs: 1 }, { round: 2, runs: 2 }], running: false, runner: null, round: 2 });
+    await S.sendToLauncher();
+    await vi.waitFor(() => expect(now().loopProgress?.points.length).toBe(2), { timeout: 3000 });
+  });
+});
+
 describe("an answer missed while a round runs", () => {
   it("is asked for again: the round's end is seen", async () => {
     server.file = study({ history: [] });

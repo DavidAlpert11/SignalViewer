@@ -191,12 +191,12 @@ export default function PlanColumns() {
   const varied = cols.filter((c) => isInput(c.role) && c.text), counts = varied.map(countOf);
   // "9 azimuth × 2 wind": said only where the product is the whole story (no links, no conditions)
   const product = counts.reduce<number>((a, n) => a * (n ?? 0), 1), times = mc && pool?.runs ? pool.runs / product : 1;
-  const why = varied.length > (mc ? 0 : 1) && pool && !pool.estimated && pool.runs !== null && Number.isInteger(times) && (times === 1 || times === mc?.count)
+  const why = varied.length > (mc ? 0 : 1) && pool && !pool.estimated && pool.runs !== null && Number.isInteger(times) && (times === 1 || times === mc?.count) && product * times === pool.runs
     ? `\u2066${[...varied.map((c, i) => `${fmtInt(counts[i]!, lang)} ${c.name}`), ...(times > 1 ? [`${fmtInt(times, lang)} ${mc!.column}`] : [])].join(" × ")}\u2069` : "";
   const stepless = r.noValues.params.filter((n) => cols.find((c) => c.name === n)?.text?.trim());       // (typed, and a range with no step: 50-70)
-  const bare = r.noValues.params.filter((n) => !stepless.includes(n)).join(", "), total = pool ? pool.runs : r.fullRuns;
+  const bare = r.noValues.params.filter((n) => !stepless.includes(n)).join(", "), total = pool ? pool.runs : r.fullRuns, reading = !pool && !poolError && r.fullRuns === 0;          // (design choices: how many is the server's to say)
   const answer = r.missing.includes("params") ? t("ecAnsNothing") : r.missing.includes("range") ? (stepless.length ? t("ecAnsNoStep", { c: `\u2068${stepless.join(", ")}\u2069` }) : t("ecAnsNoValues")) : total === null ? t("ecAnsOpen")
-    : <><span className="pl-in-envelope">{about(total)}</span> {t(total === 1 ? "ecAnsRun" : "ecAnsRuns")}</>;
+    : <><span className="pl-in-envelope">{reading ? "…" : about(total)}</span> {t(total === 1 ? "ecAnsRun" : "ecAnsRuns")}</>;
   const lead = r.missing.includes("range") && bare ? t("ecAnsType", { list: `\u2068${bare}\u2069` })
     : !r.missing.includes("params") && total === null ? t("ecAnsOpenWhy", { list: `\u2068${varied.filter((_, i) => counts[i] === null).map((c) => c.name).join(", ")}\u2069` })
       : <><span className="pl-runs-of">{why}</span>{left !== null && total !== null && left < total && <>{why && " · "}<span className="pl-not-run">{t("ecNotRun", { n: about(left) })}</span></>}</>;

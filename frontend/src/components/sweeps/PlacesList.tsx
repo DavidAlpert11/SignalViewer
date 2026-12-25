@@ -10,7 +10,7 @@ import { tableOf, togetherOf } from "../../sweeps/readyTables";
 import { labelOf } from "../../sweeps/scales";
 import { setScreen } from "../../sweeps/screen";
 import { useSweeps, type Study } from "../../sweeps/state";
-import { setColumns, tableRows } from "../../sweeps/view";
+import { firstFew, setColumns } from "../../sweeps/view";
 
 const FEW = 5, WIDE = 4, FIRST = 3;               // rows of "the first few"; more inputs than this: a combination is one cell
 
@@ -21,7 +21,7 @@ export default function PlacesList({ study, c, closer }: { study: Study; c: Conc
   const params = a.sets.filter((x) => x.group === "param"), wide = params.length > WIDE;
   // places say something only where a limit judges them; else the first few
   const places = (c?.state === "ok" || c?.state === "luck") && c.places.some((p) => p.stands) && c.state === "ok" ? c.places : null;
-  const rows = places ? places.map((p) => p.set) : tableRows({ ...study, view: { ...study.view, show: "all", tableSort: null } }, true).slice(0, FEW);
+  const rows = places ? places.map((p) => p.set) : firstFew(study, c?.state === "none_holds", FEW);
   const mine = c && !rows.includes(chosenApart(c)?.set ?? -1) ? chosenApart(c) : null;           // chosen, and none of these: its own row, first
   const [all, setAll] = useState(false), cut = places && places.length > FIRST && !all ? places.length - FIRST : 0;
   const open = (i: number) => useSweeps.getState().setView({ pinned: i });

@@ -2,7 +2,7 @@
 import { dictionaries, type TFn, type TKey } from "../i18n";
 import { fmtValue } from "./scales";
 import type { Said } from "./helpApi";
-import type { Chip, ChipBest, ComputedOn, Cut } from "./stripApi";
+import type { Chip, ChipBest, ComputedOn, Cut, GoalParts } from "./stripApi";
 
 /** A name, a value or a list inside a sentence: it keeps its own order in a Hebrew line. */
 export const iso = (v: unknown): string => `\u2068${v ?? ""}\u2069`;
@@ -79,3 +79,12 @@ export const lostText = (t: TFn, on: ComputedOn): string[] => ([["failed", "tpFa
   .filter(([k]) => on[k]).map(([k, key]) => (on[k] === 1 ? t(`${key}1`) : t(key, { n: on[k]!.toLocaleString() })));
 /** How a round's sets were chosen (its record; none: near the best). */
 export const howText = (t: TFn, how?: string): string => (how === "typed" ? t("rxTyped") : has(`nrBy_${how || "near"}`) ? t(`nrBy_${how || "near"}` as TKey) : how ?? "");
+
+/** What changed in the goal between two rounds: only that, in the page's words (it was the engine's own line, twice). */
+export function goalChange(t: TFn, was: GoalParts, now: GoalParts): string {
+  const limit = (x: string) => iso(x.replace(/\s*(<=|>=|==|!=|<|>)\s*/, " $1 ")), aim = (g: GoalParts) => t(g.sense === "max" ? "tpGoalMax" : "tpGoalMin", { c: iso(g.expr) });
+  const added = now.limits.filter((x) => !was.limits.includes(x)), gone = was.limits.filter((x) => !now.limits.includes(x));
+  return [was.sense !== now.sense || was.expr !== now.expr ? (was.expr && now.expr ? t("tpDtGoal", { was: aim(was), now: aim(now) }) : now.expr ? t("tpGoalSet", { now: aim(now) }) : t("tpGoalGone")) : "",
+    added.length ? t("tpLimitAdded", { list: added.map(limit).join(", ") }) : "", gone.length ? t("tpLimitGone", { list: gone.map(limit).join(", ") }) : "",
+    was.over && now.over && was.over !== now.over ? t("tpJudged", { how: t(`swJudgeIn_${now.over}` as TKey) }) : ""].filter(Boolean).join("; ") || t("tpGoalOther");
+}

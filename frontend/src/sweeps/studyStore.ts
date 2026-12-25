@@ -4,6 +4,7 @@
    on it for the panels. The study is the file: editing changes the copy, Save writes the file; the backend
    is asked with the copy as it is now (unsaved edits included), relative paths read against the saved file's
    folder. */
+import { changes, chosenEntry, withEntry } from "./journal";
 import { emptyCommon, recipeFiles, registerCounts, registerInHand, registerSetupHistory, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
 import { isOwn, keptOf, onStudy, putKept, studyLabel, type KeptStudy } from "./keptStudies";
 import { registerStudyInHand } from "./api";
@@ -184,7 +185,7 @@ function begin(p: Partial<StudyPanelState>, { keep = "", aside = true, close = t
   const was = get(), again = !!p.path && p.path === was.path;
   if (aside && (!again || isUnsaved(was))) keepInHand(keep);
   fileStamp = "";
-  doc++; seq++; progressAsk++; landed = -1;
+  doc++; seq++; progressAsk++; landed = "";
   for (const x of [loopPoll, polling, demoPoll, watching]) window.clearTimeout(x);
   watching = 0;
   if (!again && close) for (;;) {
@@ -387,7 +388,10 @@ function writeTable(index: number, tableId: string): boolean {
   const changed = question !== t.question || columns.some((c, i) => c !== t.columns[i]);
   if (!changed && t.studyTable === tableId) return false;
   applying = true;
-  try { useSweeps.setState({ studies: useSweeps.getState().studies.map((x, i) => (i === index ? { ...x, columns: changed ? columns : x.columns, question, studyTable: tableId } : x)) }); }
+  // (what was changed in the study is a line of the journal as what is changed on the table; the first time it is only read)
+  const alike = Object.fromEntries(Object.entries(question).map(([k, v]) => { const was = t.question[k as keyof typeof question]; return [k, JSON.stringify(was) === JSON.stringify(v) ? was : v]; })) as unknown as typeof question;
+  const log = (x: typeof t) => (last ? changes(x, { ...x, columns: changed ? columns : x.columns, question: alike }).reduce(withEntry, x.log) : x.log);
+  try { useSweeps.setState({ studies: useSweeps.getState().studies.map((x, i) => (i === index ? { ...x, log: log(x), columns: changed ? columns : x.columns, question, studyTable: tableId } : x)) }); }
   finally { applying = false; }
   return changed;
 }
@@ -399,6 +403,7 @@ function followStudyEdits(st: ReturnType<typeof useSweeps.getState>, prev: Retur
   if (st.active !== prev.active || st.part !== prev.part) answerStale();
   if (applying || !st.common.study) return;
   const edited = st.common.study !== prev.common.study;
+  if (edited && st.common.path === prev.common.path && chosenKey(prev.common.study) !== chosenKey(st.common.study) && prev.common.study) sayChoice(st.common.study);
   const recount = edited && countsKey(st.common.study) !== countsKey(prev.common.study);
   const names = (t: { columns: { name: string }[] }) => t.columns.map((c) => c.name).join("\u0000");
   st.studies.forEach((t, i) => {
@@ -409,6 +414,14 @@ function followStudyEdits(st: ReturnType<typeof useSweeps.getState>, prev: Retur
     if (writeTable(i, t.studyTable) || recount) stale.add(t.tableId);
   });
   answerStale();
+}
+/** The decision, a line of the journal too: what was chosen and why - or that it was taken back. */
+const chosenKey = (s: Study | null): string => JSON.stringify((s as { chosen?: { set?: unknown; why?: string } } | null)?.chosen ?? null, (k, v) => (["when", "best", "goal"].includes(k) ? undefined : v));
+function sayChoice(s: Study): void {
+  const e = chosenEntry((s as { chosen?: { set: Record<string, string | number>; why?: string } }).chosen);
+  applying = true;
+  try { useSweeps.setState((x) => ({ studies: x.studies.map((y) => (y.studyTable && taken.has(y.tableId) ? { ...y, log: withEntry(y.log, e) } : y)) })); }
+  finally { applying = false; }
 }
 function answerStale(): void {
   const st = useSweeps.getState(), t = st.studies[st.active];
@@ -822,8 +835,10 @@ export async function launcherCommand(): Promise<LauncherSubmitResult> {
   return r;
 }
 export async function sendToLauncher(clean?: boolean): Promise<void> {
+  if (!landed) landed = cameBack(get().loopProgress);
   const r = await studyApi.submit(get().path, true, clean);
   set({ submit: r });
+  pollLoop();                                                    // followed to its end as a round of the loop is: its point, its table, Results
   await pollStatus();
 }
 let polling = 0;
@@ -867,13 +882,16 @@ let loopPoll = 0;
 /** The rounds with results that are on the screen already, while a run is followed (-1: none is). Counted from before the
  *  round was sent: the file's own watch or an edit asks for the progress too, and a quick round is over by the first
  *  answer - compared with the progress last seen, its results were never brought in. */
-let landed = -1;
+let landed = "";
+/** What came back so far, as one word: the rounds with a point and the runs that are done - a round gone on with has no new point
+ *  and new results all the same (U7). */
+const cameBack = (p: LoopProgress | null | undefined): string => `${p?.points.length ?? 0}/${p?.points.at(-1)?.runs ?? 0}`;
 export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | "go_on" | "reset", clean?: boolean, more?: LoopMore): Promise<void> {
   set({ error: "" });
   const my = doc;
   try {
     if ((action === "next" || action === "run") && (isUnsaved() || !get().path)) throw new Error("save");
-    if (landed < 0 && (action === "next" || action === "run")) landed = get().loopProgress?.points.length ?? 0;
+    if (!landed && (action === "next" || action === "run")) landed = cameBack(get().loopProgress);
     const p = await studyApi.loop(get().path, action, clean, more);
     if (!isDoc(my)) return;
     set({ loopProgress: p });
@@ -881,7 +899,7 @@ export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | 
   } catch (e) {
     if ((e as Error).message === "save") throw e;
     if (!isDoc(my)) return;
-    landed = -1;
+    landed = "";
     // E2: refused because another program runs it - who and which round, and its rounds followed here
     await refreshLoop();
     const by = get().loopProgress?.runner;
@@ -937,7 +955,7 @@ let missed = 0, missedSaid = "";
 const MISSES_SAID = 3;
 function pollLoop(): void {
   window.clearTimeout(loopPoll);
-  if (landed < 0) landed = get().loopProgress?.points.length ?? 0;
+  if (!landed) landed = cameBack(get().loopProgress);
   const my = doc;
   loopPoll = window.setTimeout(async () => {
     try {
@@ -945,20 +963,21 @@ function pollLoop(): void {
       const p = await studyApi.loopProgress(get().path);
       if (!isDoc(my)) return;
       const before = landed;
-      landed = p.running ? p.points.length : -1;
+      landed = p.running ? cameBack(p) : "";
+      const more = cameBack(p) !== before;
       set({ loopProgress: p });
       // U5: the table was made again with what came so far: the one open here follows it
-      if (p.running && p.points.length === before && p.so_far && p.so_far.at !== soFar) void followWholeTables().catch(() => { /* it stays as shown */ });
+      if (p.running && !more && p.so_far && p.so_far.at !== soFar) void followWholeTables().catch(() => { /* it stays as shown */ });
       // (a round just sent is in the file and not here yet: its command, its folder and its runs are asked by the study)
       const behind = p.round > (get().study?.history?.at(-1)?.round ?? 0);
-      if (p.points.length !== before || !p.running || behind) {
+      if (more || !p.running || behind) {
         // a round finished: its results are in the ranking now. What was typed while it ran stays (takeFile); a round
         // nothing came back from adds no point, but it was sent
         const asked = flowAsked().n;
         const { study, stamp } = await studyApi.open(get().path);
         if (!isDoc(my)) return;
         takeFile(study, stamp);
-        if (p.points.length !== before) {
+        if (more) {
           void evaluate();
           // its first table opens in Results; with another table open already, it comes in as a later round's does
           if (!useSweeps.getState().studies.length) void firstResultsIn().catch(notifyError);
@@ -981,7 +1000,7 @@ function pollLoop(): void {
 }
 
 export function closePanel(): void {
-  doc++; seq++; landed = -1;
+  doc++; seq++; landed = "";
   for (const x of [loopPoll, polling, demoPoll, watching]) window.clearTimeout(x);
   watching = 0;
   if (useSweeps.getState().active < 0) useSweeps.setState({ active: 0 });

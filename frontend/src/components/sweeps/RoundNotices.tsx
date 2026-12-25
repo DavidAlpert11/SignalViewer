@@ -2,6 +2,7 @@
    runs of the last round with what can be done (rule V); a round whose rows came back with other inputs than were sent (B7:
    one example, *Count by number* / *Leave out*); values that came back a little different (B4). The numbers are the server's
    (loop.progress, launcher.status). */
+import { said as concludedSaid } from "../../sweeps/conclusion";
 import { useState } from "react";
 import { fmtInt, fmtNum, useT } from "../../i18n";
 import { useApp } from "../../store";
@@ -24,6 +25,8 @@ export default function RoundNotices({ table, report, unmatched }: { table: Tabl
   const p = useStudyPanel((s) => s.loopProgress);
   const n = study.history?.length ?? 0;
   if (!n && !p?.points.length && !p?.error) return null;
+  // the last round, written by *Only write the files* and never sent: only it can still be run
+  const written = p?.running || !n ? undefined : [study.history!.at(-1)!].find((r) => r.proposals.length > 0 && r.proposals.every((x) => x.state === "pending"));
   const miss = p?.running ? undefined : p?.warnings?.find((w) => w.code === "runs_missing");
   const m = p?.running ? undefined : report?.match;
   const f = p?.running || unmatched ? null : p?.failed_round;
@@ -31,8 +34,9 @@ export default function RoundNotices({ table, report, unmatched }: { table: Tabl
   return (
     <>
       <div className="rc-sofar" data-rounds={n}>
-        {p && <StarLine p={p} rounds={n} />}
+        {p && <StarLine p={p} rounds={n - (written ? 1 : 0)} />}
       </div>
+      {written && <p className="card-meta rc-written" role="note">{concludedSaid(t, { code: "h_written", args: { now: written.round, k: written.proposals.length }, text: "" })}. {t("rcWrittenWhere")}</p>}
       {failed && <FailedRuns f={failed} table={table} all={!!p?.again} />}
       {miss && !(failed && miss.rounds?.every((k) => k === failed.round)) && <MissingRuns w={miss} p={p!} table={table} />}
       {unmatched && report && <Unmatched r={report} onLeft={() => table.setView("next")} />}
@@ -54,7 +58,7 @@ function useBest(b: LoopProgress["best"]): { value: string; set: string } {
   const say = (n: string, v: number) => `${n} ${fmtNum(v, "en", 4)}`.trim();
   const own = Object.entries(b.results ?? {});
   return { value: own.length ? own.map(([n, v]) => say(n, v)).join(", ") : termsOf(o).length ? say(t("swScoreOne"), 1 - b.score) : say(o?.expr ?? "", b.score),
-    set: Object.entries(b.values).map(([k, v]) => `${k} ${typeof v === "number" ? Number(v.toPrecision(6)) : v}`).join(", ") };
+    set: Object.entries(b.values).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => `${k} ${typeof v === "number" ? Number(v.toPrecision(6)) : v}`).join(", ") };
 }
 
 const list = (vs: Record<string, (number | string)[]>): string => Object.entries(vs).map(([c, v]) => `${c} ${v.join(", ")}`).join("; ");

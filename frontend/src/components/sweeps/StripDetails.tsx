@@ -13,7 +13,7 @@ import { studyApi } from "../../sweeps/studyApi";
 import { lookAt } from "../../sweeps/looking";
 import { notify, notifyError } from "../../sweeps/notify";
 import { goalsText, noStar, partOf, scenarioText } from "../../sweeps/coverage";
-import { bestNumber, bestOfNew, noneNew, chipKey, chipName, chipState, howText, iso, matchText, stem } from "../../sweeps/stripText";
+import { goalChange, bestNumber, bestOfNew, noneNew, chipKey, chipName, chipState, howText, iso, matchText, stem } from "../../sweeps/stripText";
 import { stripApi, type Chip, type Doubles, type Show, type StripAnswer } from "../../sweeps/stripApi";
 import { said } from "../../sweeps/conclusion";
 import ConvergenceChart from "./ConvergenceChart";
@@ -62,7 +62,7 @@ export default function StripDetails({ s, study, place, onAsk, top }: { s: Strip
     if (bad) setLog({ k, text: `${bad.run_id}\n${(await studyApi.runLog(path, bad.run_id, k)).text}` });
   });
   const changed = (c: Chip) => [c.changed?.added && t("tpDtAdded", { list: iso(c.changed.added.join(", ")) }), c.changed?.removed && t("tpDtRemoved", { list: iso(c.changed.removed.join(", ")) }),
-    c.changed?.goal && t("tpDtGoal", { was: iso(c.changed.goal.was), now: iso(c.changed.goal.now) })].filter(Boolean).join("; ");
+    c.changed?.goal && goalChange(t, c.changed.goal.was, c.changed.goal.now)].filter(Boolean).join("; ");
   return (
     <div className="tp-panel tp-details" data-place={place}>
       {top}

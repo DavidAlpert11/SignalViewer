@@ -9,6 +9,8 @@ import type { Study } from "./studyTypes";
 
 type Values = Record<string, string | number | null>;
 /** the best of one chip by itself, by what is asked now */
+/** A round's goal as it was recorded (svcore/loop.goal_parts); over: how a combination is judged (null: not recorded) */
+export interface GoalParts { sense: string; expr: string; limits: string[]; over: string | null }
 export interface ChipBest { values: Values; goal: number | null; score?: number | null }
 export interface Chip {
   /** a joined table: what is not certain about it, for as long as it is in the study */
@@ -25,7 +27,7 @@ export interface Chip {
   all_ran?: boolean;
   missing?: string[]; only?: string[]; part?: boolean; no_result?: number;
   back?: number; failed?: number; not_run?: number; unmatched?: number; waiting?: number;
-  when?: string; how?: string; changed?: { added?: string[]; removed?: string[]; goal?: { was: string; now: string } } | null;
+  when?: string; how?: string; changed?: { added?: string[]; removed?: string[]; goal?: { was: GoalParts; now: GoalParts } } | null;
   /** a table only compared: its best and the study's over the scenarios both have; a row per scenario when they differ */
   not_checked?: string[];
   beside?: { scenarios: number; of: number; best: ChipBest | null; each?: { at: Values; best: ChipBest | null; study: ChipBest | null }[] } | null;

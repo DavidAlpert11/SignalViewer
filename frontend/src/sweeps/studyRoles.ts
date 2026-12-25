@@ -213,7 +213,9 @@ export function studyToGoal(t: Pick<StudyTable, "constraints" | "objective" | "a
   const rows = new Set(formula.values());
   const unsaid = (c: string) => sets.has(c) || (!rows.has(c) && !IDENT.test(c));          // the study has no words for it
   const own = g.conditions.filter((c) => c.mode !== "all" || c.in || (c.where && Object.keys(c.where).length) || unsaid(c.column));
-  const optimize = terms.length ? terms.map(asObjective) : goalCol ? [{ column: goalCol, direction: sense, weight: 1 }, ...g.optimize.slice(1)] : g.optimize.length && unsaid(g.optimize[0].column) ? g.optimize : g.optimize.slice(1);
+  // a further goal the study could have written and did not was taken back there (U3): only what it has no words for stays the table's own
+  const rest = g.optimize.slice(1).filter((o) => unsaid(o.column));
+  const optimize = terms.length ? terms.map(asObjective) : goalCol ? [{ column: goalCol, direction: sense, weight: 1 }, ...rest] : g.optimize.length && unsaid(g.optimize[0].column) ? [g.optimize[0], ...rest] : rest;
   const goals = q.goals.slice();
   // SX5: the study's aggregate is the goal's judge (worst: none written - as before)
   const judge = t.aggregate && t.aggregate !== "worst" ? t.aggregate : undefined;

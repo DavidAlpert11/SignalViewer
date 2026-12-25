@@ -1017,10 +1017,10 @@ function Words({ t, lang, texts, onChange }: { t: T; lang: string; texts: Record
       {base && <div className="sw-across-words-grid" key={JSON.stringify(texts)}>
         {Object.entries(base).map(([k, d]) => (
           <label key={k} className="sw-across-word" data-key={k}>
-            <span className="mono">{k}</span>
+            <span>{d}</span>
             {d.length > 70
-              ? <textarea rows={2} defaultValue={texts[k] ?? ""} placeholder={d} aria-label={k} onBlur={(e) => put(k, e.target.value)} />
-              : <input defaultValue={texts[k] ?? ""} placeholder={d} aria-label={k} onBlur={(e) => put(k, e.target.value)} />}
+              ? <textarea rows={2} defaultValue={texts[k] ?? ""} placeholder={t("swAcWordsYours")} aria-label={d} onBlur={(e) => put(k, e.target.value)} />
+              : <input defaultValue={texts[k] ?? ""} placeholder={t("swAcWordsYours")} aria-label={d} onBlur={(e) => put(k, e.target.value)} />}
           </label>
         ))}
       </div>}
