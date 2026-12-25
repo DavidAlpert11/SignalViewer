@@ -1129,11 +1129,25 @@ def _not_whole(p: Prepared, complete: np.ndarray) -> Dict[str, int]:
 
 
 def _never_ran(p: Prepared) -> np.ndarray:
-    """The sets none of whose runs started (the round was stopped before them): nothing went wrong with them."""
+    """The sets none of whose runs was started and ended by itself (the round was stopped before them): nothing went wrong with them, and they were not
+    tried. One whose program failed, or ended and wrote nothing, was - in whatever round."""
     if p.rows is None or p.back is None or p.back.all():
         return np.zeros(p.n_sets, bool)
     other = np.bincount(p.set_id, weights=(np.asarray(p.rows.none).astype(str) != "not_run").astype(float), minlength=p.n_sets)
+    c, raw = p.counting, p.raw
+    if c is not None and c.runs is not None and raw is not None and "run_id" in raw.columns and all(x in raw.columns for x in p.params) and (other == 0).any():
+        ran = {str(x.run_id) for x in c.runs if x.ran and x.round not in c.skipped}
+        mine = raw.loc[raw["run_id"].astype(str).isin(ran), p.params]
+        if len(mine):
+            k = counted._ids(pd.concat([p.df[p.params].iloc[p.first_row], mine.drop_duplicates()], ignore_index=True), p.params)
+            other = np.where(np.isin(k[:p.n_sets], k[p.n_sets:]), 1.0, other)
     return other == 0
+
+
+def tried_sets(d: Dict[str, Any]) -> np.ndarray:
+    """The sets of an answer's data that were run, whatever came of it: what "N combinations tried" counts."""
+    n = len(np.asarray(d["#covered"]))
+    return np.asarray(d["#neverRan"], float) == 0 if "#neverRan" in d else np.ones(n, bool)
 
 
 def not_known(p: Prepared, q: Dict, holds: np.ndarray, complete: np.ndarray) -> np.ndarray:

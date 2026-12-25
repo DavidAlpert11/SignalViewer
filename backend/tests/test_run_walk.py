@@ -9,6 +9,7 @@ In the suite: three walks. More, on seeds never used here: SV_WALK=<first>:<coun
 import json
 import os
 import random
+import re
 import shutil
 import signal
 import subprocess
@@ -44,6 +45,13 @@ def _same(a, b):
         return a == "" or a == b
 
 
+def _texts(x):
+    """Every sentence of an answer (a `text` beside a `code`)."""
+    if isinstance(x, dict):
+        return ([str(x["text"])] if "code" in x and isinstance(x.get("text"), str) else []) + [y for v in x.values() for y in _texts(v)]
+    return [y for v in x for y in _texts(v)] if isinstance(x, list) else []
+
+
 loop.LOOK_AGAIN_S = .3
 
 
@@ -54,6 +62,7 @@ class Walk:
         own, by_inputs, folder = KINDS[self.kind]
         self.clean = self.rnd.choice(["ask", "never", "always"])
         self.of, self.late = self.rnd.choice(STUDIES), self.rnd.choice([0, 0, 1, 3])
+        L.LOOK_S = self.rnd.choice([0, 0, 1e9])
         L.ARRIVE_S = self.rnd.choice([.5, 4])                                       # (results land inside the time a round waits for them, and after it)
         self.pressed, self.had, self.back = [f"seed {seed} {self.kind} clean={self.clean} {self.of} late={self.late} waits={L.ARRIVE_S}"], {}, None
         self.cut = False
@@ -293,10 +302,11 @@ class Walk:
             need(started == label, f"iv: the label says {label}, {started} were started")
         # ii, iii: every result there is, once, at its own run
         s = self.study()
-        want = json.loads(subprocess.run([sys.executable, "-I", os.path.join(HERE, "walk_oracle.py"), self.path], capture_output=True, text=True, check=True).stdout)
+        only = {r.round for r in s.history if L.only_written(s, r)}
+        judged = json.loads(subprocess.run([sys.executable, "-I", os.path.join(HERE, "walk_oracle.py"), self.path, json.dumps(sorted(only))], capture_output=True, text=True, check=True).stdout)
+        want = judged["runs"]
         need(not [k for k, v in want.items() if v and "wrong" in v], "ii: a program got other inputs than its run")
         t = self.table()
-        only = {r.round for r in s.history if L.only_written(s, r)}
         got = {}
         for _, x in (t.iterrows() if t is not None else ()):
             key = f"{x['round']}/{x['run_index']}"
@@ -326,6 +336,62 @@ class Walk:
             if per:
                 need(per[r.round]["back"] == len(disk) and per[r.round]["sent"] == len(r.proposals), "v: the count of the answer", per[r.round], len(disk))
 
+        self.counts(judged["counts"], need)
+
+    def counts(self, want, need):
+        """vi: every count a screen shows - Run, Columns, Results, the page for the boss, the command line - is the journal's."""
+        from svcore import counted, run_pool
+        s = self.study()
+        if want["sent"]:
+            got = self.computed()
+            on, warn = got["computed_on"], {w["code"]: w for w in got["warnings"]}
+            if on:
+                lost = on["failed"] + on["not_run"] + on["unmatched"] + on["waiting"]
+                need((on["sent"], on["back"], on["have"], lost) == (want["sent"], want["back"], want["back"], want["missing"]), "vi: the counts of the answer", on, want)
+                miss = warn.get("runs_missing")
+                need((miss["sent"] - miss["back"] if miss else 0) + on["waiting"] == want["missing"], "vi: did not come back", miss, want)
+            p = web.get("/api/sweeps/loop/progress", params={"study_path": self.path}).json()
+            if p["computed_on"]:
+                need((p["computed_on"]["sent"], p["computed_on"]["back"]) == (want["sent"], want["back"]), "vi: Run's counts", p["computed_on"], want)
+            pool = run_pool.summary(s)
+            need(pool["not_run_runs"] == want["not_run"], "vi: Columns: not run yet", pool["not_run_runs"], want)
+            for where, text in self.sentences(counted.said(got)).items():
+                self.read_counts(where, text, want, need)
+
+    def sentences(self, cli):
+        out = {"the command line": " ".join(cli)}
+        f = L.whole_path(self.study(), "T1")
+        if not os.path.isfile(f):
+            return out
+        t = web.post("/api/sweep/open", json={"path": f}).json()
+        q = {"roles": {x["name"]: x["role"] for x in t["columns"]}, "study": {"path": self.path, "table": "T1"}, "goal": {"column": "miss", "direction": "min"},
+             "conditions": [{"column": "miss", "op": "<=", "value": 90}]}
+        for c in (x.name for x in self.study().shared):
+            own = {v: k for k, v in self.study().tables[0].rename.items()}.get(c, c)
+            if own in q["roles"]:
+                q["roles"][own] = "param"
+        q["roles"].update({"wind": "hold", "miss": "output", "flow": "output", "stamp": "ignore"})
+        for url, where in (("conclusion", "Results"), ("boss", "the page for the boss")):
+            r = web.post(f"/api/sweep/{url}", json={"id": t["id"], "question": q, "how": True} if url == "boss" else {"id": t["id"], "question": q})
+            if r.status_code == 200:
+                out[where] = " ".join(_texts(r.json())) if url == "conclusion" else re.sub(r"<[^>]+>", " ", re.sub(r"<style.*?</style>", " ", r.json()["html"], flags=re.S))
+                self.shown = getattr(self, "shown", 0) + 1
+        web.post("/api/sweep/drop", json={"path": t["id"]})
+        return out
+
+    def read_counts(self, where, text, want, need):
+        for n, of, what in re.findall(r"(\d+) of (?:the )?(\d+) runs?(?: of [^.]*?)? (came back|did not come back|have)", text):
+            if what == "did not come back":
+                need(int(n) <= want["missing"] and int(of) == want["sent"], f"vi: {where} says {n} of {of} did not come back", want)
+            else:
+                need((int(n), int(of)) == (want["back"], want["sent"]), f"vi: {where} says {n} of {of} came back", want)
+        for n in re.findall(r"[Aa]ll (\d+) runs came back", text):
+            need(int(n) == want["back"] == want["sent"], f"vi: {where} says all {n} came back", want)
+        for n in re.findall(r"(\d+) combinations were tried", text) + re.findall(r"(\d+) combinations tried:", text):
+            need(int(n) == want["tried"], f"vi: {where} says {n} combinations tried", want)
+        for n, of in re.findall(r"(\d+) of (\d+) combinations tried", text):
+            need(int(n) == want["tried"] or int(of) * 2 != want["typed"], f"vi: {where} says {n} of {of} combinations tried", want)
+
     def go(self):
         for _ in range(STEPS):
             b = self.buttons()
@@ -351,4 +417,34 @@ class Walk:
 def test_any_order_of_the_buttons(tmp_path, seed):
     w = Walk(tmp_path, seed)
     w.go()
-    assert w.starts() > 3
+    assert w.starts() > 3 and w.shown > 3
+
+
+def test_a_run_sent_again_is_one_run_on_every_screen(tmp_path, monkeypatch):
+    """The fifth signer's steps, by the same oracle: 8 runs, some fail and one writes nothing; the failed sent again, one comes back; a value added (Columns)."""
+    monkeypatch.setattr(L, "ARRIVE_S", .1)
+    w = Walk(tmp_path, 1)
+    L.ARRIVE_S, L.LOOK_S, w.late, w.clean = .1, 0, 0, "never"
+    d = w.raw()
+    name = d["shared"][0]["name"]
+    d["launcher"]["results"]["clean"] = "never"
+    d["search"]["params"][name]["text"] = "8:1:11"
+    d["start"]["pick"] = {"how": "first", "n": 4}
+    w.put(d)
+    (tmp_path / "bin" / "how.json").write_text(json.dumps({**json.loads((tmp_path / "bin" / "how.json").read_text()), "late": 0}))
+
+    def did(what):
+        w.pressed.append(what)
+        w.emptied, was = False, w.starts()
+        try:
+            label = w.press(what)
+        except L.LauncherError:
+            label = None
+        w.quiet()
+        w.check(what, label, w.starts() - was)
+    did("run")
+    did("missing")                                                                  # ... and they fail alike again
+    w.press("mend")
+    did("missing")
+    did("run")
+    assert w.shown

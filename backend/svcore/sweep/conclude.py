@@ -27,7 +27,7 @@ from scipy.special import gammaincc
 
 from svcore.formula import column_of, readable
 from svcore.whole import no_star
-from svcore.sweep.evaluate import Prepared, _py
+from svcore.sweep.evaluate import Prepared, _py, tried_sets
 from svcore.sweep.grid import Grid
 from svcore.sweep.numbers import number
 
@@ -868,7 +868,7 @@ def conclude(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], space: Optional[
     d = a["data"]
     if p.n_sets > MOST_SETS:
         return _silent("too_many")
-    holds, covered = d["#holds"] == 1, np.asarray(d["#covered"]) > 0
+    holds, covered = d["#holds"] == 1, tried_sets(d)
     own = p.params
     if q.get("options") or p.df[own].iloc[p.first_row].isna().any(axis=None):
         f = facts(covered, holds, bool(q.get("conditions")), space)                   # (how many were tried is known all the same)
@@ -900,6 +900,13 @@ def conclude(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], space: Optional[
     return out
 
 
+def _tried_of(study: Any, r: Dict[str, Any]) -> np.ndarray:
+    """Per row of a study's ranking: run, whatever came of it (as evaluate.tried_sets)."""
+    from svcore import run_pool
+    ran = run_pool.taken_sets(study, r["shared"], sorted(studies.round_choice(study, "not_counted")), ran=True)
+    return np.array([any(t["covered"] for t in x["tables"]) or tuple(run_pool._k(x["values"].get(c)) for c in r["shared"]) in ran for x in r["rows"]], bool)
+
+
 def of_rank(study: Any, r: Dict[str, Any]) -> Dict[str, Any]:
     """The same of a study's ranking (svcore/sweeps_common.rank): its rows as sets, their score as the goal."""
     rows = r["rows"]
@@ -907,11 +914,11 @@ def of_rank(study: Any, r: Dict[str, Any]) -> Dict[str, Any]:
     if not len(rows) or len(rows) > MOST_SETS or not r["shared"]:
         return _silent("too_many" if rows else "no_goal")
     if r.get("options") or values.isna().any(axis=None) or any(t["local"] for x in rows for t in x["tables"]):
-        tried = np.array([any(t["covered"] for t in x["tables"]) for x in rows])
+        tried = _tried_of(study, r)
         return _silent("options", facts(tried, np.zeros(len(rows), bool), False, space_of(study, values[tried])))
     g = Grid(None, values)
     holds = np.array([bool(x["feasible"]) for x in rows])
-    tried = np.array([any(t["covered"] for t in x["tables"]) for x in rows])
+    tried = _tried_of(study, r)
     best = next((i for i, x in enumerate(rows) if x["rank"] == 1), None)
     limits = any(t.constraints for t in study.tables)
     f = facts(tried, holds, limits, space_of(study, values[tried]))

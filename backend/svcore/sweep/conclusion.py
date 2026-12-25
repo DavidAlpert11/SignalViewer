@@ -33,7 +33,7 @@ import pandas as pd
 from svcore.whole import no_star
 from svcore.sweep import conclude as told
 from svcore.sweep.conclude import Space, exact, known, said, show
-from svcore.sweep.evaluate import Prepared, _py, answer, blank_sets, filtered_rounds, grid_of, is_ready, measured_at, prepare, same_value, source_of
+from svcore.sweep.evaluate import Prepared, _py, answer, blank_sets, filtered_rounds, grid_of, is_ready, measured_at, prepare, same_value, source_of, tried_sets
 from svcore.sweep.grid import Grid
 from svcore.sweep.numbers import in_order
 
@@ -923,7 +923,7 @@ class _Asked:
 
     def __init__(self, p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any, table: Any):
         d = a["data"]
-        covered = np.asarray(d["#covered"]) > 0
+        covered = tried_sets(d)
         names, self.prefer, said_at, self.decision = _asked(q, study, table, p)
         self.space = told.space_of(study, pd.DataFrame({c: d[c][covered] for c in p.params})) if study is not None and p.n_sets <= told.MOST_SETS else None
         self.r = _Read(p, a, q, self.space)
@@ -946,7 +946,7 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
     its assumptions, preferred values and decision, where the question says none)."""
     x = _Asked(p, a, q, study, table)
     r, best = x.r, x.best
-    n = int((np.asarray(a["data"]["#covered"]) > 0).sum())
+    n = int(tried_sets(a["data"]).sum())
     sp = x.space if x.space is not None and x.space.sets and x.space.inside else None
     out: Dict[str, Any] = {**told.conclude(p, a, q, x.space), "best": None, "places": [], "assumptions": [], "preferred": [], "picture": None, "closest": None, "head": None, "beside_column": None,
                            "judged_on": _judged_on(r, x.at, x.every), "table": None, "tables": [], "by_table": _by_table(r), "lead": None,

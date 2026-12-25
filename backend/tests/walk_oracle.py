@@ -49,5 +49,47 @@ def expected(study):
     return out
 
 
+def counts(study, written):
+    """What every screen must say, by the journal and the files alone. A run is one combination in one scenario: sent again it is the same run, and it came back
+    when any of its sends did. {sent, back, missing, sets, tried: combinations a program ended for, not_run: of the values typed, those no program ended for}."""
+    s = json.load(open(study))
+    since = datetime.datetime.fromisoformat(s["history"][0]["date"]).timestamp() * 1e9 if s.get("history") else 0
+    want, key = expected(study), {}
+    for r in s.get("history") or []:
+        for p in r["proposals"]:
+            if r["round"] not in written:
+                key[f"{r['round']}/{p['run_index']}"] = tuple(sorted((c, str(v)) for c, v in p["values"].items() if v is not None))
+    back = {key[k] for k in key if want[k]}
+    ends = {}
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(study)), "bin", "ends.log")) as f:
+            for x in map(json.loads, f):
+                if not x["rec"] and x["at"] >= since:
+                    ends.setdefault(x["number"], []).append(x["end"])
+    except OSError:
+        pass
+    ran = {key[k] for k in key if ends.get(k.split("/")[1])}
+    bare = lambda k: tuple(x for x in k if x[0] != "wind")                                 # noqa: E731
+    typed = set()
+    first, step, last = (int(x) for x in next(p["text"] for c, p in s["search"]["params"].items() if ":" in str(p.get("text"))).split(":"))
+    shared = [x["name"] for x in s["shared"]]
+    own = {v: k for t in s["tables"] for k, v in (t.get("rename") or {}).items()}
+    gain, opts = own.get(shared[0], shared[0]), s.get("options")
+    for g in range(first, last + 1, step):
+        for v in (opts["values"] if opts else [None]):
+            for w in (0, 4):
+                run = {"wind": w} if v is None else {"wind": w, opts["column"]: v}
+                run["q" if v == "LQR" else gain] = g
+                typed.add(frozenset((c, str(float(x)) if isinstance(x, int) else x) for c, x in run.items()))
+    same = lambda k: frozenset((c, str(float(x)) if x.replace(".", "").replace("-", "").isdigit() else x) for c, x in k)          # noqa: E731
+    lqr = [int(x) for x in s["search"]["params"]["q"]["text"].split(":")] if opts and "q" in s["search"]["params"] else None
+    if lqr:                                                                          # (the other choice has values of its own)
+        typed = {t for t in typed if not any(c == "q" for c, _ in t)} | {frozenset({("wind", str(float(w))), (opts["column"], "LQR"), ("q", str(float(g)))})
+                                                                          for g in range(lqr[0], lqr[2] + 1, lqr[1]) for w in (0, 4)}
+    did = {same(k) for k in ran | back}
+    return {"sent": len(set(key.values())), "back": len(back), "missing": len(set(key.values())) - len(back), "sets": len({bare(k) for k in key.values()}),
+            "tried": len({bare(k) for k in ran | back}), "not_run": len(typed - did), "typed": len(typed)}
+
+
 if __name__ == "__main__":
-    print(json.dumps(expected(sys.argv[1])))
+    print(json.dumps({"runs": expected(sys.argv[1]), "counts": counts(sys.argv[1], json.loads(sys.argv[2]))}))

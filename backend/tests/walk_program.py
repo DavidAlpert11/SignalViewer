@@ -17,8 +17,21 @@ g, wind, rec = float(given["q"] if kind == "LQR" else given["gain"]), float(give
 stamp = f"{'R' if rec else ''}{number}@{time.time_ns()}"
 with open(os.path.join(here, "starts.log"), "a") as f:
     f.write(json.dumps({"stamp": stamp, "kind": kind, "gain": g, "wind": wind}) + "\n")
+
+
+def ended(how_):
+    """The journal's other half: what became of this start (a run that was stopped has no such line)."""
+    with open(os.path.join(here, "ends.log"), "a") as f:
+        f.write(json.dumps({"number": number, "at": time.time_ns(), "rec": rec, "kind": kind, "gain": g, "wind": wind, "end": how_}) + "\n")
+
+
 time.sleep(how["sleep"])
-if g % 5 == 0 and not os.path.exists(os.path.join(here, "mended")):
+mended = os.path.exists(os.path.join(here, "mended"))
+if g == 9 and not mended:                            # a good end, and no result written
+    ended("nothing")
+    sys.exit(0)
+if g % 5 == 0 and not mended:
+    ended("failed")
     sys.exit("gain out of range")
 out = os.path.join(here, "..", "out", "ship") if how["own"] else where
 os.makedirs(out, exist_ok=True)
@@ -38,6 +51,7 @@ with open(base + ".tmp", "w", newline="") as f:
     w.writerow([*(c for c, _v in mine), "miss", "flow", "stamp"])
     w.writerow([*(v for _c, v in mine), miss, g * 2, stamp])
 os.replace(base + ".tmp", base + ".csv")
+ended("ok")
 if rec:
     with open(base + "_rec.csv", "w") as f:
         f.write("time,y\n" + "".join("%g,%g\n" % (t / 10, t * g) for t in range(20)))

@@ -328,8 +328,9 @@ def axis_of(name: str, p: studies.SearchParam) -> Axis:
     raise PoolError(f"{name} has no values to run yet: type them in Columns (e.g. 1:0.5:10, or 1, 2, 5).")
 
 
-def taken_sets(s: studies.Study, names: Sequence[str], but: Sequence[int] = ()) -> Set[Tuple]:
-    """Every set proposed in any round (the table's own names mapped back to the shared ones); but: not in these."""
+def taken_sets(s: studies.Study, names: Sequence[str], but: Sequence[int] = (), ran: bool = False) -> Set[Tuple]:
+    """Every set proposed in any round (the table's own names mapped back to the shared ones); but: not in these; ran: only what a program ended for."""
+    from svcore import launcher
     from svcore.sweeps_common import table_fill, table_only
     out: Set[Tuple] = set()
     own = {t.id: {c: o for o, c in t.rename.items()} for t in s.tables}
@@ -341,7 +342,10 @@ def taken_sets(s: studies.Study, names: Sequence[str], but: Sequence[int] = ()) 
     for r in s.history:
         if r.round in out_of or r.round in but:
             continue
+        did = launcher.ran_to_its_end(s, r) if ran else None
         for p in r.proposals:
+            if did is not None and p.run_id not in did:
+                continue
             m = own.get(p.table, {})
             if any(p.values.get(m.get(c, c)) is not None and _k(p.values[m.get(c, c)]) != _k(v) for c, v in only.get(p.table, {}).items()):
                 continue
@@ -455,9 +459,9 @@ def _summary(s: studies.Study, preview: int = 0, pick: Optional[Dict[str, Any]] 
         count["not_run_runs"] = pool.count()["remaining_runs"]
         pool.taken = all_
     if count["not_run_runs"] is not None:               # ... and those of a round that was stopped before they ran
-        key = lambda p: (p.table, tuple(sorted((c, _k(v)) for c, v in p.values.items())))                      # noqa: E731
-        ran = {key(p) for r in s.history for p in r.proposals if p.state not in ("pending", "submitted")}
-        count["not_run_runs"] += len({key(p) for r in s.history if r.round not in waiting for p in r.proposals if p.state in ("pending", "submitted")} - ran)
+        ended = {r.round: launcher.ran_to_its_end(s, r) for r in s.history}                      # (one that ended and wrote nothing did run)
+        ran = {studies.same_run(p) for r in s.history for p in r.proposals if p.run_id in ended[r.round]}
+        count["not_run_runs"] += len({studies.same_run(p) for r in s.history if r.round not in waiting for p in r.proposals if p.run_id not in ended[r.round]} - ran)
     out: Dict[str, Any] = {
         **count, "combos": pool.combos, "continuous": pool.continuous,
         "params": [{"name": a.name, "count": a.count, "link": a.link or None,

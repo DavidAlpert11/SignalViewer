@@ -53,11 +53,11 @@ def table_of(s):
 
 
 def adds_up(on):
-    assert on["back"] + sum(t["rows"] for t in on.get("tables", [])) == on["runs"] + sum(c["n"] for c in on["cut"])
+    assert on["back"] + sum(t["rows"] for t in on.get("tables", [])) == on["runs"] + sum(c["n"] for c in on["cut"] if c["code"] != "again")
     assert on["sent"] == on["back"] + on["failed"] + on["not_run"] + on["unmatched"] + on["waiting"]
     for r in on["per_round"]:
         assert r["sent"] == sum(r[k] for k in ("back", "failed", "not_run", "unmatched", "waiting"))
-    assert on["sent"] == sum(r["sent"] for r in on["per_round"] if r["counted"])
+    assert on["sent"] <= sum(r["sent"] for r in on["per_round"] if r["counted"])          # (a run sent again is one)
 
 
 def test_a_chip_per_round_and_a_sentence_that_adds_up(tmp_path):

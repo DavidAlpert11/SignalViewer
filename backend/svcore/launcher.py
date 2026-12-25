@@ -146,6 +146,24 @@ def _theirs(s: studies.Study, r: studies.Round) -> int:
         return 0
 
 
+def ran_to_its_end(s: studies.Study, r: studies.Round) -> Set[str]:
+    """The runs of a round whose program was started and ended by itself, whatever came of it - failed and wrote nothing included. Not those Stop, or the
+    end of the app, cut off or never let start: those are "not run yet"."""
+    done = {p.run_id for p in r.proposals if p.state not in ("pending", "submitted")}
+    if len(done) == len(r.proposals) or only_written(s, r):
+        return done
+    try:
+        rdir = round_dir(s, r)
+    except LauncherError:
+        return done
+    rec = _read_record(rdir)
+    codes = {**{k: x["code"] for k, x in night.read(rdir)["runs"].items() if x.get("code") is not None}, **(rec.get("exit_codes") or {})}
+    done |= {k for k, c in codes.items() if c is not None and c != STOPPED}
+    if (rec.get("ended") or {}).get("reason") not in (None, "stopped") and not codes:        # (a launcher of the user's own: the round ended, and that is all that is known)
+        done |= {p.run_id for p in r.proposals}
+    return done
+
+
 def only_written(s: studies.Study, r: studies.Round) -> bool:
     return bool(r.proposals) and all(p.state == "pending" for p in r.proposals) and not r.extra.get("sent") and not _read_record(round_dir(s, r))
 
