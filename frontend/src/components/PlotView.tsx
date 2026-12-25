@@ -26,6 +26,7 @@ import { gridNote, quickLabels } from "../quickOps";
 import { errorsOf, plotsWithTwoLines, twoLines } from "../errors";
 import XYChart from "./XYChart";
 import { withLineTracks } from "../mapDefaults";
+import { beforeAfter } from "../beforeAfter";
 import { runLineOn } from "../runAnswer";
 import { hasWebGL } from "../webgl";
 import { isMapPlot, mapObjectsFor } from "../mapObjects";
@@ -395,12 +396,9 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         const c = useApp.getState().cursor;
         useApp.setState({ cursor: { ...c, on: true, dual: true, t1: c.t1 ?? at, t2: at, active: 2 } });
       } },
-      // (with a span its own Note is above - one note item, not two)
-      ...(hasSpan ? [] : [{ cmd: "note", label: t("ctxNoteHere"), run: () => {
-        const c = useApp.getState().cursor;
-        useApp.setState({ cursor: { ...c, on: true, t1: c.active === 2 && c.dual ? c.t1 : at, t2: c.active === 2 && c.dual ? at : c.t2 } });
-        actions.addNoteAtCursor();
-      } }]),
+      // NC-5: a note at this moment, whatever the cursors are around (the span's own note is above, by its own name)
+      { cmd: "before-after", label: t("baHere"), run: () => beforeAfter({ a: at, b: at }) },
+      { cmd: "note", label: t("ctxNoteHere"), run: () => { void actions.addNoteAtCursor(at); } },
       SEP,
     ] : [];
     // a right-click on a state lane: that lane's menu (where it is shown, remove it), named by its signal
@@ -609,7 +607,9 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                 {(() => { const tf = run?.signals.find((x) => x.id === s.sig)?.transform;      // MR9; IV1: a made signal's steps too
                   return tf && <span className="tf-badge chip-fx" title={fxTitle(tf)}>ƒ</span>; })()}
                 {mark && <span className="file-tag" style={tagStyle(mark.color)} title={run?.name}>{mark.tag}</span>}
-                <span className="nm">{s.label || signalName(runs, s.sig, !mark)}</span>
+                {/* NC-7: with values, a delta or the window's statistics beside it the name keeps up to 14 letters - which line
+                    it is comes before a number about it ("Fl…", "Temp o…", and with the statistics on no name at all) */}
+                {(() => { const nm = s.label || signalName(runs, s.sig, !mark); return <span className="nm" style={side ? undefined : { minWidth: `${(Math.min(nm.length, 14) * 0.5).toFixed(1)}em` }}>{nm}</span>; })()}
                 {fileShort && <bdi className="chip-file" dir="ltr">{fileShort}</bdi>}
                 {run?.format === "derived" && <TrustBadge compact q={run.signals.find((x) => x.id === s.sig)?.quality} />}
                 {s.state && mode === "time" && <span className="tag">{t("stateTag")}</span>}

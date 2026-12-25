@@ -1,6 +1,6 @@
 // FI 12: a plot's scale / offset change the unit drawn on its axis - a known conversion gives its unit
 import { expect, test } from "vitest";
-import { plotSignalUnit, scaledUnit } from "./units";
+import { conversionsFrom, plotSignalUnit, scaledUnit } from "./units";
 
 test("a scaled signal is drawn in its new unit", () => {
   expect(scaledUnit("kn", 1.852, 0)).toBe("km/h");
@@ -17,4 +17,12 @@ test("a label with its own unit is taken as it is", () => {
   expect(plotSignalUnit(runs, { sig: "a/GPS.Spd [kn]", scale: 1.852 })).toBe("km/h");
   expect(plotSignalUnit(runs, { sig: "a/GPS.Spd [kn]", scale: 1.852, label: "Speed [km/h]" })).toBe("km/h");
   expect(plotSignalUnit(runs, { sig: "a/GPS.Spd [kn]", scale: 1 })).toBe("kn");
+});
+
+test("NC-6: a unit the file gives in a row of its own offers the conversions of its kind only", () => {
+  expect(conversionsFrom("F").map((c) => c.to)).toEqual(["°C"]);
+  expect(new Set(conversionsFrom("bar").map((c) => c.group))).toEqual(new Set(["pressure"]));
+  const runs = [{ id: "a", signals: [{ id: "a/Temp out", name: "Temp out", unit: "F" }] }];
+  expect(plotSignalUnit(runs, { sig: "a/Temp out" })).toBe("F");
+  expect(plotSignalUnit([{ id: "a", signals: [{ ...runs[0].signals[0], transform: { unit: "°C" } }] }], { sig: "a/Temp out" })).toBe("°C");
 });

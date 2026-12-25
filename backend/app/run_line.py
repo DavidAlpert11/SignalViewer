@@ -89,9 +89,9 @@ def line(store, rid: str, lang: str = "en") -> Dict[str, Any]:
 SAID = 3                     # findings after the first that are said in words
 
 
-def _of_flag(lr, f: Dict[str, Any], w: Dict[str, str]) -> str:
-    sg = lr.run.signals.get(f["signal"])
-    unit = " %s" % sg.unit if sg is not None and sg.unit else ""
+def _of_flag(store, rid: str, f: Dict[str, Any], w: Dict[str, str]) -> str:
+    shown = store.unit_shown("%s/%s" % (rid, f["signal"]))
+    unit = " %s" % shown if shown else ""
     kind = "repeats" if f.get("period") else "froze" if f["kind"] == "stuck" and f.get("end") else f["kind"]
     out = w[kind].format(sig=_iso(f["signal"]), l=_num(f.get("level") or 0.0), v=_num(f.get("value") or 0.0), u=unit, d=_lasted(f["b"] - f["a"], w), t=_time(f["a"], w))
     return out + _with(f.get("with") or [], w)
@@ -104,7 +104,7 @@ def _with(more: List[str], w: Dict[str, str]) -> str:
     return w["with1" if len(more) == 1 else "with2" if len(more) == 2 else "withN"].format(b=_iso(more[0]), c=_iso(more[1]) if len(more) > 1 else "", n=len(more) - 1)
 
 
-def _said(lr, ov: Dict[str, Any], it: Dict[str, Any], lang: str, phase: bool = True) -> str:
+def _said(store, rid: str, ov: Dict[str, Any], it: Dict[str, Any], lang: str, phase: bool = True) -> str:
     """One finding as a sentence, with when and - when asked - in which phase of the recording."""
     from app.reportparts_health import sentence
     w = W.get(lang, W["en"])
@@ -112,7 +112,7 @@ def _said(lr, ov: Dict[str, Any], it: Dict[str, Any], lang: str, phase: bool = T
     if "said" in it:
         head = it["said"]
     elif "flag" in it:
-        head = _of_flag(lr, it["flag"], w)
+        head = _of_flag(store, rid, it["flag"], w)
     else:
         head = sentence(it["found"], lang)
         if at is not None:
@@ -122,12 +122,12 @@ def _said(lr, ov: Dict[str, Any], it: Dict[str, Any], lang: str, phase: bool = T
     return head + (w["in"].format(p=_iso(str(during))) if during else "")
 
 
-def _notes(lr, ov: Dict[str, Any], w: Dict[str, str]) -> List[Dict[str, Any]]:
+def _notes(store, rid: str, ov: Dict[str, Any], w: Dict[str, str]) -> List[Dict[str, Any]]:
     """NC-3: what the recording holds that is no fault: [{text, t0, signal}] - changes of level at one moment together."""
     out: List[Dict[str, Any]] = []
     for x in ov.get("notes") or []:
-        sg = lr.run.signals.get(x["signal"])
-        unit = " %s" % sg.unit if sg is not None and sg.unit else ""
+        shown = store.unit_shown("%s/%s" % (rid, x["signal"]))
+        unit = " %s" % shown if shown else ""
         if x["kind"] == "units":
             out.append({"text": w["units"].format(sig=_iso(x["signal"]), b=_iso(x["other"]), ua=x["unitA"], ub=x["unitB"]), "t0": None, "signal": x["signal"], "kind": "units"})
             continue
@@ -189,7 +189,7 @@ def _found(store, rid: str, lang: str = "en") -> Dict[str, Any]:
             kept.append(it)
     n_num = sum(1 for s in lr.run.signals.values() if not s.labels)
     looked = w["looked"].format(k=min(ov["scanned"], n_num), n=n_num) + w["not"]
-    notes = _notes(lr, ov, w)
+    notes = _notes(store, rid, ov, w)
     holds = w["holds"].format(list="; ".join(x["text"] for x in notes)) if notes else ""
     out: Dict[str, Any] = {"n": len(kept), "notes": notes, "signals": n_num, "looked": looked, "t0": None, "t1": None, "signal": None}
     # WA-10: one gap that keeps following another says more than the largest one alone - it leads the line
@@ -211,9 +211,9 @@ def _found(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     if not kept:
         return {**out, "head": w["none"] + ".", "lead": said + (holds + " " if notes else "") + looked, "brief": (said + holds).strip(), "short": ""}
     top = kept[0]
-    head = _said(lr, ov, top, lang)
+    head = _said(store, rid, ov, top, lang)
     # NC-3: the others are said, not counted: "One more finding." told nobody that a sensor had frozen
-    others = [_said(lr, ov, it, lang, phase=False).split("; ")[0].rstrip(".") for it in kept[1:1 + SAID]]
+    others = [_said(store, rid, ov, it, lang, phase=False).split("; ")[0].rstrip(".") for it in kept[1:1 + SAID]]
     rest = len(kept) - 1
     lead = w["also"].format(list="; ".join(others) + (w["and_more"].format(n=rest - SAID) if rest > SAID else "")) + " " if rest else ""
     if notes:

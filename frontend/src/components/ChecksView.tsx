@@ -9,6 +9,7 @@ import { fmtNum, useT, type Lang, type TFn } from "../i18n";
 import { Icon } from "../icons";
 import { runLabels } from "../names";
 import { isolateUnits } from "../bidi";
+import { beforeAfter } from "../beforeAfter";
 import { causeNames, flagEvents, gapsSaid, goToFinding, qualityCauses } from "../quality";
 import HealthRow from "./HealthRow";
 import { ChecksBeside } from "./ChecksBeside";
@@ -177,7 +178,8 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
       {others.length > 0 && <p className="card-meta chk-with">{t("chkWith", { list: others.slice(0, 4).join(", ") + (others.length > 4 ? ` +${others.length - 4}` : "") })}</p>}
       <div className="card-next"><button className="pchange span" title={t("healthSpan")}
         onClick={() => actions.showSpan(f.a, f.b)}>
-        <bdi dir="ltr">{f.b > f.a ? `${fmtTime(f.a, lang)}–${fmtTime(f.b, lang)}` : fmtTime(f.a, lang)}</bdi></button></div>
+        <bdi dir="ltr">{f.b > f.a ? `${fmtTime(f.a, lang)}–${fmtTime(f.b, lang)}` : fmtTime(f.a, lang)}</bdi></button>
+        {f.signal && <button className="pchange chk-ba" title={t("baHint")} onClick={() => { goToFinding(f.a, f.b, `${runId}/${f.signal}`); beforeAfter({ a: f.a, b: f.b }); }}>{t("baShort")}</button>}</div>
     </li>
   ));
   const causeCardsEl = qIssues.slice(0, QUALITY_CARDS).map((c) => (

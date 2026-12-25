@@ -24,6 +24,7 @@ class Source:
     unknown) - a condition on states only that still holds at their last change lasts to it; `span(run_id)` its first
     and last time as shown (None: not open, or no samples) - two recordings lined up (svcore/investigate_runs.py);
     `version(id)` changes whenever the signal's values do (None: unknown - what is read from it is not kept);
+    `unit(id)` the unit it is shown in, when known;
     `parts(run_id)` a joined recording's files ([] for a file) - its signals link to theirs; `clock(run_id)` the name of
     the column read as its time (None: the file's own clock - a log's - or the row number)."""
     signal: Callable[[str], Tuple[np.ndarray, np.ndarray]]
@@ -35,6 +36,7 @@ class Source:
     end: Callable[[str], Optional[float]] = lambda _rid: None
     span: Callable[[str], Optional[Tuple[float, float]]] = lambda _rid: None
     version: Callable[[str], Hashable] = lambda _sid: None
+    unit: Callable[[str], Optional[str]] = lambda _sid: None
     parts: Callable[[str], List[str]] = lambda _rid: []
     clock: Callable[[str], Optional[str]] = lambda _rid: None
 
@@ -367,7 +369,7 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
                 notes.append({"kind": "level", "signal": n, "a": lv["t"], "b": lv["t"], "before": lv["before"], "after": lv["after"], "score": lv["score"]})
             # a log or a protocol writes its own units by definition (rad/s in one message, deg/s in the next): no news there
             if own_units:
-                unit = sg.unit or units.unit_of(n)
+                unit = src.unit(f"{run_id}/{n}") or units.unit_of(n)
                 if unit:
                     held.append((n, unit, tt, yy))
     notes = sorted(notes, key=lambda x: -x["score"])[:5]

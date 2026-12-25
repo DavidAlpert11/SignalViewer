@@ -35,6 +35,7 @@ describe("a drag zooms by its direction", () => {
     expect(dragAxes(10, 200)).toBe("y");
     expect(dragAxes(70, 250)).toBe("y");
     expect(dragAxes(300, 200)).toBe("xy");
+    expect(dragAxes(50, 130)).toBe("xy");       // a box as a person drew it (NC-7): it zoomed the values alone
     expect(dragAxes(150, 150)).toBe("xy");
     expect(dragAxes(8, 5)).toBe("x");           // tiny: the longer side
   });

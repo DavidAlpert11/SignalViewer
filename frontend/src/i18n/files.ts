@@ -350,6 +350,7 @@ export const en = {
   tfConvertFrom: "From {unit} to…",
   tfConvertPick: "Choose a conversion…",
   tfUnitShown: "Unit shown",
+  tfConvertHow: "A conversion fills in the scale, the offset and the unit; Apply makes the change.",
   tfConverted: "Converted {from} → {to}: scale and offset are updated, Apply makes the change.",
   storage: "Disk space used by the app",
   storageHint: "Copies the app makes for speed. Your own files are never touched, and nothing an open file needs is removed.",

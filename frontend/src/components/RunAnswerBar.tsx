@@ -125,12 +125,12 @@ function LookLine({ tab, runId, version }: { tab: Tab; runId: string; version: s
   const lang = useApp((s) => s.lang);
   const [line, setLine] = useState<RunLine | null>(null);
   const against = useApp((s) => s.runs.find((r) => r.id === runId)?.names?.reference);
-  const site = useApp((s) => s.siteModelsKey);
+  const site = useApp((s) => s.siteModelsKey), data = useApp((s) => s.dataVersion);      // (a unit converted, a file read again)
   useEffect(() => {
     let gone = false;
     api.runLine(runId, lang).then((l) => { if (!gone) setLine(l); }).catch(() => { if (!gone) setLine(null); });
     return () => { gone = true; };
-  }, [runId, version, lang, against, site]);
+  }, [runId, version, lang, against, site, data]);
   if (!line) return null;
   return (
     <Line tab={tab} step="look" short={line.short} head={line.head} more={line.n - 1 + (line.notes?.length ?? 0)}

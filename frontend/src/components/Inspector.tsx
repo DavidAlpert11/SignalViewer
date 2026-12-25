@@ -17,6 +17,8 @@ import { unitOf } from "../units";
 import { copyText } from "../errorReport";
 import { openMenu } from "./Overlays";
 import { glanceLabel } from "../templates";
+import { beforeAfter } from "../beforeAfter";
+import BeforeAfter from "./BeforeAfter";
 import MomentInput from "./MomentInput";
 import StepInfo from "./StepInfo";
 import FxSection from "./FxSection";
@@ -186,6 +188,7 @@ export default function Inspector() {
   const [lazyDiscrete, setLazyDiscrete] = useState<Record<string, boolean>>({});
 
   const tab = activeTab(ws);
+  const split = useApp((s) => s.statsSplit);
   const tDec = cursorDecimals(runs);        // RW-1.9: the same text as the plot's flag, the timeline and the status bar
   // UAT2: a spectrum / frequency response is not read at a time - its values are on the plot under the mouse; the
   // time cursors' values and the time statistics are not shown for it
@@ -403,10 +406,12 @@ export default function Inspector() {
 
       <div className="section">
         <h3><span className="eyebrow">{t("statistics")}</span><span style={{ marginInlineStart: "auto", color: "var(--faint)", fontWeight: 400 }}>
-          {dual ? t("statsRegion") : t("statsVisible")}</span>
+          {split ? "" : dual ? t("statsRegion") : t("statsVisible")}</span>
+          {!split && <button className="iconbtn sm ba-open" title={t("baHint")} aria-label={t("baMenu")} onClick={() => beforeAfter()}><Icon.Compare /></button>}
           <button className="iconbtn sm ana-copy-stats" title={t("copyStats")} aria-label={t("copyStats")} disabled={!statSigs.length} onClick={copyStats}><Icon.Copy /></button></h3>
         {hiddenNote}
-        {whereOptions.length > 0 && (
+        {split && !freqActive && <BeforeAfter lines={statPlots.flatMap((p) => p.signals)} visible={visible} />}
+        {!split && whereOptions.length > 0 && (
           <label className="afield stats-where"><span>{t("statsWhere")}</span>
             <select value={where ? `${where.sig}|${where.value}` : ""} onChange={(e) => {
               const v = e.target.value;
@@ -418,10 +423,10 @@ export default function Inspector() {
               {whereOptions.map((o) => <option key={`${o.sig}|${o.value}`} value={`${o.sig}|${o.value}`}>{o.label}</option>)}
             </select></label>
         )}
-        {where && Object.values(stats)[0]?.segments !== undefined && (
+        {!split && where && Object.values(stats)[0]?.segments !== undefined && (
           <p className="hint stats-where-note">{t("statsWhereNote", { n: Object.values(stats)[0]!.segments!, s: fmtNum(Object.values(stats)[0]!.duration, lang, 4) })}</p>
         )}
-        {freqActive ? <p className="hint insp-freq">{t("inspFreqStats")}</p> : !statSigs.length ? <p className="hint">{t("emptyPlot")}</p> : (
+        {freqActive ? <p className="hint insp-freq">{t("inspFreqStats")}</p> : split ? null : !statSigs.length ? <p className="hint">{t("emptyPlot")}</p> : (
           // ANA B6: std and peak-to-peak as columns (two rows of three keep it readable in the Inspector's width);
           // F5: min and max are links to when they happened
           // LK-1: each number carries its name in its cell (data-l, drawn by index.css) - two rows of headers over two rows

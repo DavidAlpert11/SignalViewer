@@ -89,6 +89,13 @@
    is what says which line it is (it was squeezed to "…" while the delta kept its whole room) */
 .chip .dlt { flex: 0 10 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chip .nm { flex: 0 1 auto; min-width: 0; }
+.chip .wstat { flex: 0 10 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chip:has(.wstat) { max-width: 420px; }
+.chip .tag { white-space: nowrap; flex: none; }
+.chk-notes .linklike { text-align: start; }
+.chk-notes p { margin: 4px 0; }
+.ba-head { display: flex; align-items: center; gap: var(--sp-1); margin: 0 0 6px; }
+.ba-head b { flex: 1; font-weight: 600; }
 
 /* WA-6: the bottom line of a run - the largest text on the screen, its reason under it, one black button */
 .run-answer { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-2) var(--sp-3) var(--sp-3); }

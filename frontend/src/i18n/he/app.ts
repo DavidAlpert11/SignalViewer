@@ -19,7 +19,7 @@ export const he: typeof en = {
   cancel: "ביטול",
   pickAll: "הכול ({n})", pickNone: "אף אחד",
   notes: "הערות",
-  noteAdd: "הוספת הערה בסמן",
+  noteAdd: "הוספת הערה בסמן", noteAddSpan: "הוספת הערה על הזמן שבין הסמנים", noteNeedsSpan: "שימו את שני הסמנים (D) סביב הזמן שההערה עליו.",
   noteEdit: "עריכת הערה",
   noteAt: "ב־{t} שניות",
   noteFromTo: "מ־{a} עד {b} שניות",

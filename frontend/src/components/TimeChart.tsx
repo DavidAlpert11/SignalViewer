@@ -297,6 +297,8 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     if (!cur || cur[0] !== lo || cur[1] !== hi) useApp.setState({ yExtents: { ...st.yExtents, [plot.id]: [lo, hi] } });
   }, [aligned, range?.[0], range?.[1], plot.id]);
 
+  // NC-6: the axis is built with its unit: a conversion (F to C) kept the numbers of one beside the name of the other
+  const unitsKey = plot.signals.map((s) => plotSignalUnit(runs, s) ?? "").join("|");
   /* ----------------------------- create uPlot ----------------------------- */
   useEffect(() => {
     const host = wrapRef.current;
@@ -827,7 +829,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       uRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [structKey, theme, scale, size.w > 0 && size.h > 0, plot.ylim?.[0], plot.ylim?.[1], linkY, yUnion, stateKey, labelsKey, gutter[0], gutter[1]]);
+  }, [structKey, unitsKey, theme, scale, size.w > 0 && size.h > 0, plot.ylim?.[0], plot.ylim?.[1], linkY, yUnion, stateKey, labelsKey, gutter[0], gutter[1]]);
 
   /* new data for the same series: into the existing plot (no rebuild) */
   useEffect(() => {

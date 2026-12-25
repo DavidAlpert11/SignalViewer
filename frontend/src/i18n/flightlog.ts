@@ -229,7 +229,7 @@ export const en = {
   hRemoveSignal: "Remove the selected signal",
   hTextSize: "Text size",
   hTextReset: "Text size 100%",
-  hHomeEnd: "The cursor to the start / end of the recording", hNote: "A note at the cursor (or on the span between two cursors)",
+  hHomeEnd: "The cursor to the start / end of the recording", hNote: "A note at the cursor (Shift+N: on the time between two cursors)",
   hEscape: "Close / clear selection",
   hDragY: "Shift + drag on a plot",
   hDragYDo: "Zoom the values only, whatever the direction",

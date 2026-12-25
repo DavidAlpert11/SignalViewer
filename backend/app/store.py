@@ -542,7 +542,7 @@ class Store:
             return float(lr.run.time[0]) + off, float(lr.run.time[-1]) + off
         return inv.Source(signal=self.signal, signals=signals, discrete=self.is_discrete, derived=list(self.derived),
                           runs=list(self.order), derived_run=DERIVED_ID, end=end, span=span,
-                          version=self.version,
+                          version=self.version, unit=self.unit_shown,
                           parts=lambda rid: list(self.groups[rid]["members"]) if rid in self.groups else [],
                           clock=lambda rid: getattr(self.runs[rid].run, "time_source", None) if rid in self.runs else None)
 
@@ -814,6 +814,14 @@ class Store:
             yield
         finally:
             self._vmemo.memo = None
+
+    def unit_shown(self, sig_id: str) -> Optional[str]:
+        """The unit a signal is shown in: a conversion's, else the file's own (a row of units, a name's ending) - None when
+        its name says it in brackets, or nothing does."""
+        spec = self.transforms.get(sig_id)
+        rid, _, name = sig_id.partition("/")
+        sg = self.runs[rid].run.signals.get(name) if rid in self.runs else None
+        return (spec or {}).get("unit") or getattr(sg, "unit", None) or None
 
     def signal(self, sig_id: str) -> Tuple[np.ndarray, np.ndarray]:
         """Time (with run offset) and data for "<run_id>/<name>" or "derived/<name>"."""

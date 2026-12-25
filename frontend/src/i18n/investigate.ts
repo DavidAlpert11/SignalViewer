@@ -152,7 +152,7 @@ export const en = {
   condNever: "Never holds - {ranges}.",
   wcChain: "Who leads whom",
   // IV2: the panel's one What changed? - greyed with what to do first
-  wcAsk: "What changed?",
+  wcAsk: "What changed?", wcAskSpan: "What changed, {a} – {b} s?", wcAskFinding: "Or around the finding in view, {a} – {b} s",
   wcAskHint: "What changed between the cursors ({a} – {b} s): every signal that left its usual range there, the likeliest first. Or open a second run to see where the two parted.",
   wcWhyNoFiles: "Open a data file first.",
   wcWhyNotTime: "The cursors are times: show a tab with a time plot to place them around the moment.",
@@ -199,7 +199,7 @@ export const en = {
   wcLeadsEvent: "The event's signal follows it by {ms} ms.",
   wcIsEvent: "The event's own signal.",
   jCluster: "Changes together at {t} s ({n} signals): {list}",
-  wcTitle: "What changed?",
+  wcTitle: "What changed?", wcTitleSpan: "What changed between {a} and {b} s?",
   wcTabName: "What changed",
   wcSpan: "Around {a} – {b} s. The times below count from the span's start.", wcSpanShort: "{a} – {b} s",
   wcBase: "Usual level read from {a} – {b} s; changes are looked for from its end (what leads to an event often starts before it).",

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useRef } from "react";
 import { momentText } from "../moment";
-import { actions, activeTab, fileLabel, useApp, type Condition, type CondResult, type MenuItem } from "../store";
+import type { RunOverview } from "../api";
+import { actions, activeTab, rangeKey, fileLabel, useApp, type Condition, type CondResult, type MenuItem } from "../store";
 import { fmtNum, useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
 import { openMenu } from "./Overlays";
@@ -16,6 +17,28 @@ import { api } from "../api";
 import { myConditionsMenu, saveToMine } from "../myConditions";
 import { copyText } from "../errorReport";
 import PanelFrame from "../shell/PanelFrame";
+
+/** NC-4: with no stretch between two cursors, the finding on the screen: the automatic flag of the recording the active
+ *  plot shows, inside what it shows - the largest first. A moment is given a little room on each side. */
+function useFindingInView(ask: boolean): { a: number; b: number } | null {
+  const tab = useApp((s) => activeTab(s.ws));
+  const ranges = useApp((s) => s.ranges);
+  const plot = tab.plots[tab.active] ?? tab.plots[0];
+  const rid = plot?.signals.map((s) => s.sig).find((x) => !x.startsWith("derived/"))?.split("/")[0];
+  const [ov, setOv] = useState<RunOverview | null>(null);
+  useEffect(() => {
+    if (!ask || !rid) { setOv(null); return; }
+    let gone = false;
+    api.overview(rid, []).then((r) => { if (!gone) setOv(r); }).catch(() => { if (!gone) setOv(null); });
+    return () => { gone = true; };
+  }, [ask, rid]);
+  if (!ask || !ov || !plot) return null;
+  const [lo, hi] = ranges[rangeKey(tab, plot)] ?? [ov.start, ov.end];
+  const f = ov.flags.filter((x) => x.b >= lo && x.a <= hi).sort((x, y) => (x.event ?? 0) - (y.event ?? 0) || Number(!!x.end) - Number(!!y.end))[0];
+  if (!f) return null;
+  const room = Math.max(0, 0.002 * (ov.end - ov.start) - (f.b - f.a) / 2);
+  return { a: Math.max(ov.start, f.a - room), b: Math.min(ov.end, f.b + room) };
+}
 
 /** Investigation spec, step 2: the session's named conditions - shown or hidden, stepped through,
  *  edited in place with a live count, combined, deleted (one undo). */
@@ -38,6 +61,7 @@ export default function InvestigatePanel() {
   const ws = useApp((s) => s.ws);
   const ready = askReady({ cursor, whatChanged, ws, runs, parted });
   const shown = !!whatChanged || !!parted;
+  const near = useFindingInView(!shown && "why" in ready && ready.why === "wcWhyCursors");
 
   const count = (id: string) => {
     const r = results[id] ?? {};
@@ -71,7 +95,8 @@ export default function InvestigatePanel() {
       title={"span" in ready ? t("wcAskHint", { a: momentText(ready.span.a, lang), b: momentText(ready.span.b, lang) }) : "parted" in ready ? t("pvModeParted") : why}
       onClick={() => ("span" in ready ? openWhatChanged(ready.span) : "parted" in ready ? openWhereTheyParted()
         : useApp.getState().toast({ kind: "info", key: "inv-wc-why", text: why }))}>
-      {t("wcAsk")}</button>
+      {/* NC-4: the question says its stretch - two cursors left from an hour ago were used without a word */}
+      {"span" in ready ? t("wcAskSpan", { a: momentText(ready.span.a, lang), b: momentText(ready.span.b, lang) }) : t("wcAsk")}</button>
   );
   const main = <>
     {/* IV6: each opening starts the answer again (a case opened again runs again) */}
@@ -79,6 +104,8 @@ export default function InvestigatePanel() {
     {parted && <WhereParted key={`pv${ask}`} />}
     {/* how to start: what to do first, in words, while no answer is shown */}
     {!shown && why && <p className="hint inv-wc-why" id="inv-wc-why">{why}</p>}
+    {!shown && near && <button className="btn outline sm inv-wc-near" onClick={() => openWhatChanged(near)}>
+      {t("wcAskFinding", { a: momentText(near.a, lang), b: momentText(near.b, lang) })}</button>}
   </>;
   const index = <>
     <CaseList />

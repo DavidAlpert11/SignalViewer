@@ -18,7 +18,7 @@ export const en = {
   cancel: "Cancel",
   pickAll: "All ({n})", pickNone: "None",
   notes: "Notes",
-  noteAdd: "Add a note at the cursor",
+  noteAdd: "Add a note at the cursor", noteAddSpan: "Add a note on the time between the cursors", noteNeedsSpan: "Put the two cursors (D) around the time the note is about.",
   noteEdit: "Edit note",
   noteAt: "At {t} s",
   noteFromTo: "From {a} to {b} s",

@@ -153,7 +153,7 @@ export const he: typeof en = {
   condNever: "אף פעם לא מתקיים - {ranges}.",
   wcChain: "מי מקדים את מי",
   // IV2: the panel's one What changed? - greyed with what to do first
-  wcAsk: "מה השתנה?",
+  wcAsk: "מה השתנה?", wcAskSpan: "מה השתנה, {a} – {b} שנ׳?", wcAskFinding: "או סביב הממצא שמוצג, {a} – {b} שנ׳",
   wcAskHint: "מה השתנה בין הסמנים ({a} – {b} ש׳): כל סיגנל שיצא שם מהטווח הרגיל שלו, הסביר ביותר ראשון. או פתחו ריצה שנייה כדי לראות איפה השתיים נפרדו.",
   wcWhyNoFiles: "קודם פתחו קובץ נתונים.",
   wcWhyNotTime: "הסמנים הם זמנים: הציגו לשונית עם גרף זמן כדי להציב אותם סביב הרגע.",
@@ -200,7 +200,7 @@ export const he: typeof en = {
   wcLeadsEvent: "הסיגנל של האירוע בא אחריו ב-{ms} ms.",
   wcIsEvent: "הסיגנל של האירוע עצמו.",
   jCluster: "שינויים יחד ב-{t} ש׳ ({n} סיגנלים): {list}",
-  wcTitle: "מה השתנה?",
+  wcTitle: "מה השתנה?", wcTitleSpan: "מה השתנה בין {a} ל-{b} שנ׳?",
   wcTabName: "מה השתנה",
   wcSpan: "סביב {a} – {b} ש׳. הזמנים למטה נמדדים מתחילת הטווח.", wcSpanShort: "{a} – {b} ש׳",
   wcBase: "הרמה הרגילה נמדדה ב-{a} – {b} ש׳; שינויים מחופשים מסופה (מה שמוביל לאירוע מתחיל לעיתים לפניו).",

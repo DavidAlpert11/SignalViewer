@@ -354,7 +354,7 @@ export default function WhatChanged() {
   return (
     <section className="wc-section">
       <div className="wc-head">
-        <h3>{t("wcTitle")}</h3>
+        <h3>{t("wcTitleSpan", { a: momentText(span.a, lang), b: momentText(span.b, lang) })}</h3>
         {/* IV2: on the whole stage the plots and their cursors are hidden - back to them, the answer kept beside */}
         {place === "stage" && <button className="btn outline sm wc-back" title={t("wcBackHint")} onClick={showPlotsBeside}>{t("wcBackToPlots")}</button>}
         <button className="iconbtn wc-close" aria-label={t("close")} onClick={close}><Icon.X /></button>

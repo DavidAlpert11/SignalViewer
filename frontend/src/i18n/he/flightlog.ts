@@ -228,7 +228,7 @@ export const he: typeof en = {
   hRemoveSignal: "הסרת הסיגנל הנבחר",
   hTextSize: "גודל טקסט",
   hTextReset: "גודל טקסט 100%",
-  hHomeEnd: "הסמן לתחילת / סוף ההקלטה", hNote: "הערה בסמן (או על הקטע שבין שני סמנים)",
+  hHomeEnd: "הסמן לתחילת / סוף ההקלטה", hNote: "הערה בסמן (Shift+N: על הזמן שבין שני סמנים)",
   hEscape: "סגירה / ביטול בחירה",
   hDragY: "Shift + גרירה על גרף",
   hDragYDo: "זום על הערכים בלבד, בכל כיוון",
