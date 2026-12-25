@@ -2,7 +2,7 @@
 warmer after it. Found in the same recording alone: the stretch against every other stretch of it as long. A signal is named only where, in those seconds, it stood at a
 level - or changed by an amount - TIMES farther from its usual than in any other stretch: a turn, a climb, a step the recording has more than once is none. It
 is a fact of time, never a cause. Measured: tests/test_alongside.py (random stretches of healthy recordings name nothing in 97 of 100 or more)."""
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 import numpy as np
 
@@ -18,7 +18,7 @@ def _turns(y: np.ndarray) -> bool:
     return len(d) > 0 and any(p * 0.9 < float(np.ptp(y)) <= p * 1.01 and bool(np.any(d > 0.8 * p)) for p in (360.0, 2 * np.pi))
 
 
-def beside(t: np.ndarray, y: np.ndarray, a: float, b: float) -> Optional[Dict[str, float]]:
+def beside(t: np.ndarray, y: np.ndarray, a: float, b: float) -> Optional[Dict[str, Any]]:
     """{how: "stood" | "changed", v: the level it stood at or the change, usual: its usual level, times} of one signal in [a, b]; None: as usual, or
     there is no telling (too short a recording beside the stretch, too few samples)."""
     ok = np.isfinite(t) & np.isfinite(y)
@@ -46,7 +46,7 @@ def beside(t: np.ndarray, y: np.ndarray, a: float, b: float) -> Optional[Dict[st
     rest = whole & (np.abs(k - at) >= PARTS + PARTS // 2)                       # none that has a part of it, or its edge
     if rest.sum() < PARTS * OTHERS:
         return None
-    out = None
+    out: Optional[Dict[str, Any]] = None
     for how, v, q in (("stood", float(level[at]), level[rest]), ("changed", float(change[at]), change[rest])):
         mid = float(np.median(q))
         far = max(float(np.max(np.abs(q - mid))), 0.02 * float(np.percentile(y, 99) - np.percentile(y, 1)), 1e-12)
