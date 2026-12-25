@@ -257,10 +257,14 @@ def resolve(store, req: Dict, progress=None, for_html: bool = True) -> Tuple[Lis
     if any(it.get("kind") == "part" for it in items):
         # RE2: the ready-made parts write their Markdown in place of their marker, then it is parsed with the rest
         from app.reportparts import WithExtra, expand_all
-        # the app's preview keeps the editing hints (`| top N for more`); every delivered file leaves them out
-        text, extra = expand_all(store, text, items, req.get("lang", "en"), final=not req.get("preview"), foldable=for_html)
+        # the preview is the page that will be sent: an author's hint (`| ref NAME`) is not in it either (the ? help lists the options)
+        text, extra = expand_all(store, text, items, req.get("lang", "en"), final=True, foldable=for_html)
         store = WithExtra(store, extra)
     blocks = parse(text)
+    if not for_html:                             # a row's name is the page's anchor: a printed table has no use for it
+        for b in blocks:
+            for r in b["rows"] if b["t"] == "table" else ():
+                r[0] = _ROW_ID.sub("", r[0]) if r else ""
     values = [(k, it) for k, it in enumerate(items) if it.get("kind") == "value"]
     if values:
         for (k, it), res in zip(values, evaluate_fields([it for _, it in values], field_context(store))):
@@ -429,7 +433,9 @@ details.sec>summary:hover h2{text-decoration:underline;text-underline-offset:3px
 @media print{.sec-ctl,.sec-gist,details.sec>summary::before{display:none}details.sec{border:0}}.st{display:inline-block;width:10px;height:10px;border-radius:50%;font-size:0;vertical-align:middle;margin-inline-end:3px;position:relative;top:-1px}
 .st-ok{background:#2E9E5B}.st-limit{background:linear-gradient(90deg,#D08A00 50%,transparent 50%);box-shadow:inset 0 0 0 1.5px #D08A00}
 .st-error{background:#D64545}
-.doc p,.doc li{overflow-wrap:anywhere}
+.doc p,.doc li{overflow-wrap:break-word}
+.doc.front>p:first-of-type{font-size:12.5px;color:var(--muted);margin-bottom:.5em}.doc.front>.sec-ctl{float:inline-end}
+.doc.front>ol:first-of-type{font-size:17px;line-height:1.45;padding-inline-start:1.4em}.doc.front>ol:first-of-type>li{margin-bottom:.45em;max-width:70ch}.doc.front>ol:first-of-type a{font-size:13px}
 .doc iframe.sv-dec:not([style*="fixed"]){width:100%!important}
 .doc p:has(> .pic-live),.doc p:has(> img.pic){max-width:none}.doc .pic-live{display:block}
 .doc h1,.doc h2,.doc h3,.doc h4{color:var(--ink-strong);line-height:1.25;margin:1.4em 0 .5em}
@@ -446,7 +452,7 @@ details.sec>summary:hover h2{text-decoration:underline;text-underline-offset:3px
 .doc a{color:#2f6fd0;text-underline-offset:2px}[data-theme=dark] .doc a{color:#7fb0ff}
 .doc details.more{margin:-.2em 0 1em}.doc details.more>summary{cursor:pointer;font-style:italic;color:var(--muted);max-width:75ch}
 .doc details.more[open]>summary{margin-bottom:.4em}
-.doc .md-wrap{max-width:100%;overflow-x:auto}@media print{.doc .md-wrap{overflow:visible}}.doc table.md{width:auto;min-width:40%;margin:4px 0 14px}.doc table.md td,.doc table.md th{white-space:normal;text-align:start;direction:inherit;overflow-wrap:anywhere}.doc table.md th{overflow-wrap:break-word}
+.doc .md-wrap{max-width:100%;overflow-x:auto}@media print{.doc .md-wrap{overflow:visible}}.doc table.md{width:auto;min-width:40%;margin:4px 0 14px}.doc table.md td,.doc table.md th{white-space:normal;text-align:start;direction:inherit;overflow-wrap:break-word}.doc table.md td:first-child{white-space:nowrap}.doc table.md tr:target{background:rgba(240,160,32,.18);outline:2px solid var(--amber)}
 .doc table.md td:not(:first-child){direction:inherit;text-align:start}
 .doc table.md td.num{direction:ltr;unicode-bidi:isolate}[dir=rtl] .doc table.md td.num{text-align:right}
 .doc hr{border:0;border-top:1px solid var(--line);margin:22px 0}
@@ -467,6 +473,7 @@ details.sec>summary:hover h2{text-decoration:underline;text-underline-offset:3px
 """
 
 
+_ROW_ID = re.compile(r"^\{#([\w-]+)\}")
 _NUM_CELL = re.compile(r"^(?=.*\d)[\s\d.,:%+\-−–()/·×e]*$")
 
 
@@ -585,7 +592,10 @@ def blocks_html(blocks: List[dict], items: List[dict], S: Dict, theme: str, plot
                 num = ' class="num"' if tag == "td" and _NUM_CELL.match(c) else ""
                 return '<%s dir="auto"%s%s>%s</%s>' % (tag, num, ' style="text-align:%s"' % a if a else "", inline_html(parse_inline(c), items, base), tag)
             head = "".join(cell("th", c, j) for j, c in enumerate(b["head"]))
-            rows = "".join("<tr>%s</tr>" % "".join(cell("td", c, j) for j, c in enumerate(r)) for r in b["rows"])
+            def row(r):                                  # {#name} before a row's first words: a link on the page lands on that row
+                m = _ROW_ID.match(r[0]) if r else None
+                return ('<tr id="%s">' % m.group(1), [r[0][m.end():]] + list(r[1:])) if m else ("<tr>", r)
+            rows = "".join("%s%s</tr>" % (row(r)[0], "".join(cell("td", c, j) for j, c in enumerate(row(r)[1]))) for r in b["rows"])
             # a wide table (26 combinations as columns) scrolls on its own, the page keeps its width
             out.append('<div class="md-wrap"><table class="md"><thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>' % (head, rows))
         elif t == "quote":
@@ -735,7 +745,8 @@ def build_doc_html(store, req: Dict, progress=None) -> str:
     payload = {"lang": lang, "strings": {"toggle": S["toggle"], "link": S["link"], "unlink": S["unlink"], **({k: S[k] for k in ("rpPlay", "rpPause", "rpStory", "rpStoryHint", "rpStoryPrev", "rpStoryNext", "rpStoryStay")} if replay else {})},
                "tabs": payload_tabs, **({"replay": replay} if replay else {})}
     return R.fill_page({**req, "title": title}, S, payload, replay, intro="", nav="",
-                       panes='<div class="tabpane doc">%s</div>' % _with_hint(body, S, replay), summary="", css=DOC_CSS, hint=False)
+                       # the first screen of a report that opens with its bottom line: what it is, small; the answer, the largest thing on it
+                       panes='<div class="tabpane doc%s">%s</div>' % (" front" if any(it.get("part") == "bottomline" for it in req.get("items") or []) else "", _with_hint(body, S, replay)), summary="", css=DOC_CSS, hint=False)
 
 
 _TAG = re.compile(r"<[^>]+>")

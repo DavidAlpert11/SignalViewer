@@ -17,6 +17,14 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 R_EARTH = 6378137.0
+
+
+def metres(dlat, dlon, lat0: float):
+    """(north, east) in metres of a difference in latitude / longitude (degrees) near `lat0`, by the Earth's own radii there
+    (svcore/site._radii) - one conversion for every distance the app says: on a sphere one error was 25.9 m and 25.8."""
+    from svcore.site import _radii
+    ns, ew = _radii(float(lat0))
+    return np.radians(dlat) * ns, np.radians(dlon) * ew * np.cos(np.radians(lat0))
 G = 9.80665
 Series = Tuple[np.ndarray, np.ndarray]
 CHECKS = ("posvel", "velimu", "gyroatt")
@@ -114,8 +122,7 @@ def residual(check: str, signals: Sequence[Series], params: Optional[Dict] = Non
     if check == "posvel":
         lat, lon, alt, vn, ve, vd = (_on(g, s) for s in signals)
         lat0 = float(np.nanmedian(lat))
-        north = np.radians(lat - lat0) * R_EARTH
-        east = np.radians(lon - float(np.nanmedian(lon))) * R_EARTH * np.cos(np.radians(lat0))
+        north, east = metres(lat - lat0, lon - float(np.nanmedian(lon)), lat0)
         parts = {"n": sm(_deriv(g, north)) - sm(vn), "e": sm(_deriv(g, east)) - sm(ve), "d": sm(_deriv(g, -alt)) - sm(vd)}
         parts["h"] = np.hypot(parts["n"], parts["e"])
         parts["v"] = np.abs(parts["d"])

@@ -411,7 +411,7 @@ if (!webgl()) {
   };
   /* P9: the error, drawn - when the pair is the same vehicle (median distance under 20 m: truth and a
      navigation solution), a see-through ribbon between the two tracks coloured by the distance (green, amber,
-     red at its 95th percentile) shows where along the flight the solution left the truth */
+     red at its largest: the scale covers the data) shows where along the flight the solution left the truth */
   function buildErr() {
     const key = rel.el ? `${rel.pair.p}-${rel.pair.s}-${ex}` : "";
     if (key === errKey) return;
@@ -431,11 +431,11 @@ if (!webgl()) {
       rows.push({ a: [P.e[i], P.u[i], -P.n[i]], b: [q[0], q[2], -q[1]], d });
     }
     if (rows.length < 3) return;
-    const ds = rows.map((r) => r.d).sort((x, y) => x - y), median = ds[ds.length >> 1], p95 = ds[Math.floor(ds.length * 0.95)];
+    const ds = rows.map((r) => r.d).sort((x, y) => x - y), median = ds[ds.length >> 1], most = ds[ds.length - 1];
     if (!(median < 20)) return;                         // two vehicles, not one: the relation box says it all
-    errInfo = { p95, median, n: rows.length };
+    errInfo = { most, median, n: rows.length };
     const pos = [], col = [], idx = [];
-    rows.forEach((r, i) => { pos.push(r.a[0], r.a[1] * ex, r.a[2], r.b[0], r.b[1] * ex, r.b[2]); const c = errCol(p95 > 0 ? r.d / p95 : 0); col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+    rows.forEach((r, i) => { pos.push(r.a[0], r.a[1] * ex, r.a[2], r.b[0], r.b[1] * ex, r.b[2]); const c = errCol(most > 0 ? r.d / most : 0); col.push(c.r, c.g, c.b, c.r, c.g, c.b);
       if (i) { const k = 2 * i; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } });
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new T.Float32BufferAttribute(col, 3)); g.setIndex(idx);
@@ -564,7 +564,7 @@ if (!webgl()) {
     labels.textContent = ""; taken.length = 0;
     const put = (cls, x, y, text) => { const d = document.createElement("div"); d.className = cls; d.style.left = x + "px"; d.style.top = y + "px"; if (text) d.textContent = text; labels.append(d); return d; };
     for (const q of places) { const p = q.p, k = Math.floor(p.e.length / 2), s = toScreen(p.e[k], p.u[k] * ex + (p.kind === "point" ? POLE : 0), -p.n[k]);
-      if (s[2] < 1) svPlaceTag(labels, s[0], s[1], p); }
+      if (s[2] < 1) { const dy = free(s[0], s[1] - 16, p.name), tag = svPlaceTag(labels, s[0], s[1], dy === null ? { ...p, name: "" } : p); tag.title = p.name; if (dy) tag.lastChild.style.transform = `translateY(${dy}px)`; } }
     const scr = objs.map((ob) => toScreen(ob.at.x, ob.at.y, ob.at.z)), sitOn = sitting(), spots = [];
     objs.forEach((ob, i) => {
       const d = camera.position.distanceTo(ob.body.position);
@@ -597,7 +597,7 @@ if (!webgl()) {
     if (errMesh) errMesh.visible = errOn && !!showRel;
     $("errs").hidden = !errInfo; $("errs").setAttribute("aria-pressed", String(errOn));
     $("errscale").hidden = !(errInfo && errOn && showRel);
-    if (errInfo) $("errscale").innerHTML = `${S.errs} <span dir="ltr">0<i></i>${svDist(errInfo.p95, S.units)}</span> (p95)`;
+    if (errInfo) $("errscale").innerHTML = `${S.errs} <span dir="ltr">0<i></i>${svDist(errInfo.most, S.units)}</span>`;
     renderer.render(scene, camera);
     if (!dispSet) { dispOn = !!sitOn; showDisplay(); }      // by default shown while sitting on the object
     if (dispOn) adi(objs[cam.st.obj]);

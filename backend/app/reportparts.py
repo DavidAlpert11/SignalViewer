@@ -31,6 +31,13 @@ from app.reportparts_investigate import answer_sentence, noise_said
 
 # ------------------------------------------------------------------------------------------------ tracking
 
+def _named(st, sid: str) -> str:
+    """A signal's name in a table, with the unit the file gives beside it (its numbers are in it)."""
+    from app.report import _unit_beside
+    name, unit = rp.bare(sid.split("/", 1)[1]), _unit_beside(st, sid)
+    return "%s [%s]" % (name, unit) if unit else name
+
+
 def tracking(p: Part, rids: List[str], arg: str, o: Dict):
     st, S_ = p.store, p.S
     ids = [f"{rid}/{n}" for rid in rids for n in st.get(rid).run.signals]
@@ -68,7 +75,7 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
         sett = r.get("settling")
         settle = S_["not_settled"].format(n=r["unsettled"]) if r.get("steps") and sett is None else secs(sett) if r.get("steps") else "—"
         row = ([_name(st, q["measured"].split("/")[0])] if len(rids) > 1 else []) + [
-            rp.bare(q["setpoint"].split("/", 1)[1]), rp.bare(q["measured"].split("/", 1)[1]), *fmt_row([r["rms"], r["max"]]), secs(r["tmax"]),
+            rp.bare(q["setpoint"].split("/", 1)[1]), _named(st, q["measured"]), *fmt_row([r["rms"], r["max"]]), secs(r["tmax"]),
             fmt_row([r["bias"], r["rms"], r["max"]])[0], secs(r.get("delay")), str(r.get("steps") or 0),
             ("%.0f %%" % r["overshoot"]) if r.get("steps") else "—", settle]
         if tol:
@@ -105,7 +112,7 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
         p.plot(S_["trk_plot"].format(m=_label(st, q["measured"], rids)),
                [sig_line(msl, _label(st, q["measured"], rids), 0),
                 sig_line(q["setpoint"], _label(st, q["setpoint"], rids), 1, style="dash"),
-                sig_line(e, S_["error"], 3, axis="right", width=1)], caption=cap)
+                sig_line(e, S_["error"], 3, axis="right", width=1)] + _gaps.mode_line(p, q["measured"].split("/")[0]), caption=cap)
         del r["e"]
 
 
@@ -202,7 +209,7 @@ def navigation(p: Part, rids: List[str], arg: str, o: Dict):
             # the noisiest underneath, the smooth ones on top - a receiver's noise must not hide an estimate's error
             lines = sorted(lines, key=lambda x: -float(np.nanstd(np.diff(np.asarray(x[1][1], dtype=np.float64)))) if len(x[1][1]) > 2 else 0.0)
             p.plot(S_["nav_axis"].format(c=c, q=S_["qty"][q], u=UNITS[q], ref=" / ".join(dict.fromkeys(refs))),
-                   [sig_line(p.series("%s %s" % (lab, c), *ts), lab, k) for k, (lab, ts) in enumerate(lines)])
+                   [sig_line(p.series("%s %s" % (lab, c), *ts), lab, k) for k, (lab, ts) in enumerate(lines)] + (_gaps.mode_line(p, rids[0]) if len(rids) == 1 else []))
 
 
 def _navigation(p: Part, objs: List[dict], ref: dict, why: str, o: Dict, file: str, acc: Dict[Tuple[str, str], List]):
@@ -475,7 +482,8 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
         used.add(col)
         ob: Dict[str, Any] = {"name": ("%s: %s" % (_name(st, rid), c["name"])) if prefix else c["name"], "color": col, **vehicle_drawn(st, rid, pk["lat"]["id"]),
                               "lat": pk["lat"]["id"], "lon": pk["lon"]["id"], "alt": pk["alt"]["id"] if "alt" in pk else None,
-                              "cls": c.get("cls") or "", "track": "points" if c.get("cls") == "receiver" else None}
+                              # seen from where the whole track is seen: the vehicle small, what follows it smaller - they stand on one spot
+                              "size": 16 if c is ref else 9, "cls": c.get("cls") or "", "track": "points" if c.get("cls") == "receiver" else None}
         for a in ("roll", "pitch", "yaw"):
             if a in pk:
                 ob[a] = pk[a]["id"]
@@ -500,9 +508,59 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
     who = ", ".join(names[:4]) + ((" " + S_["tr_3d_more"].format(n=len(names) - 4)) if len(names) > 4 else "")
     cap = S_["tr_3d_cap"].format(o=ref["name"], s=sname, n=len(states)) if states else S_["tr_3d_cap0"]
     from app.sites import solids_of
-    solids = solids_of(st, rid)                              # INS-L: flown at a site - the structure is in the scene
-    p.map(S_["tr_3d"].format(objs=who), scene, caption=cap, scene={"relief": True, **({"primary": first, "secondary": nav} if first and nav else {})},
-          places=solids, min_span=40.0 if solids else 200.0)
+    aims, at = _marks(p, rid, scene, tr)
+    if at is not None:
+        cap += S_["tr_3d_at"].format(what=at[1], t=secs(at[0]))
+    solids = solids_of(st, rid) + aims                              # INS-L: flown at a site - the structure is in the scene
+    p.map(S_["tr_3d"].format(objs=who), scene, caption=cap, scene={"relief": True, **({"primary": first, "secondary": nav} if first and nav else {}), **({"cursor": at[0]} if at else {})},
+          places=solids, min_span=40.0 if len(solids) > len(aims) else 200.0)
+
+
+def _marks(p: Part, rid: str, scene: List[dict], tr: Optional[dict]) -> Tuple[List[dict], Optional[Tuple[float, str]]]:
+    """What the run was judged by, in its scene: the points it was sent to (a missed one red, with how far), the target, and
+    where the report's first departures happened, by the numbers they have on its first page. And the moment the scene opens
+    on: the heaviest departure's."""
+    from app.reportparts_verdicts import doc_departures
+    try:
+        dep = doc_departures(p, rid)["items"]
+    except Exception:
+        return [], None
+    out: List[dict] = []
+    RED, AIM = "#d64545", "#7c5cff"
+
+    def put(name: str, lat, lon, alt, color: str) -> None:
+        if lat is not None and lon is not None and np.isfinite(lat) and np.isfinite(lon):
+            out.append({"id": "aim%d" % len(out), "kind": "point", "name": name, "lat": float(lat), "lon": float(lon), "color": color,
+                        **({"alt": float(alt)} if alt is not None and np.isfinite(alt) else {})})
+    S_ = p.S
+    try:
+        from app.reportparts_chain import doc_chain
+        r = doc_chain(p, rid, p.lang)
+        el = next((e for e in (r["stages"].get("guidance") or {}).get("elements") or [] if e.get("element") == "waypoints"), None)
+        legs = ((el or {}).get("numbers") or {}).get("legs") or []
+        missed = {q.get("k") for q in dep if q["kind"] == "aim"}
+        for lg in legs if len(legs) <= 40 else [x for x in legs if x["k"] in missed]:      # a survey's hundred points: only what was missed
+            alt = lg.get("altPlan") if lg.get("altPlan") is not None else lg.get("alt")
+            put(S_["tr_wp"].format(k=lg["k"]) + (" - " + S_["tr_wp_missed"].format(d=dist(lg["pass"], p.lang)) if lg["k"] in missed else ""), lg.get("lat"), lg.get("lon"), alt, RED if lg["k"] in missed else AIM)
+        for o in ((r.get("_plan") or {}).get("targets") or [])[:3]:
+            pk = o.get("picks") or {}
+            if "lat" not in pk or "lon" not in pk:
+                continue
+            vals = [_sig(p.store, pk[k]["id"])[1] if k in pk else None for k in ("lat", "lon", "alt")]
+            last = [None if v is None or not np.isfinite(v).any() else float(np.asarray(v)[np.isfinite(v)][-1]) for v in vals]
+            if any(np.ptp(np.asarray(v)[np.isfinite(v)]) * 111e3 > 50 for v in vals[:2] if v is not None and np.isfinite(v).any()):
+                continue                                 # it moves: a point would be a place it was for a moment
+            put(S_["tr_target"], *last, AIM)
+    except Exception:                                    # a recording the chain was not written for has no aims to draw
+        pass
+    lead = next((q for q in dep if q["at"] is not None and q["t0"] is not None), None)
+    if tr is not None:
+        for q in dep[:3]:
+            if q["at"] is None or q["kind"] == "aim" or not tr["t"][0] <= q["at"] <= tr["t"][-1]:
+                continue
+            la, lo = (float(np.interp(q["at"], tr["t"], tr[k])) for k in ("lat", "lon"))
+            put(str(q["n"]), la, lo, float(np.interp(q["at"], tr["t"], tr["alt"])) if tr.get("alt") is not None else None, "#c77700")
+    return out, (float(lead["at"]), lead["what"]) if lead else None
 
 
 class _Series:
@@ -698,11 +756,63 @@ def _overview_tables(p: Part, slots: List[Tuple[int, str, List[List[str]], int]]
 FLAG_WEIGHT = {"dip": 3.5, "saturated": 3.0, "stuck": 2.5, "gap": 2.0, "spike": 1.5}
 
 
+def _run_moments(p: Part, rids: List[str], o: Dict):
+    """`| run`: what happened, in time order - where the mode changed, each departure's beginning and (a long one's) end, a
+    position that jumped, leaving the ground and coming back. The sizes are the departures' table's: said once, there."""
+    from app.reportparts_verdicts import doc_departures
+    st, S_, M = p.store, p.S, p.S["mo"]
+    said = False
+    for rid in rids:
+        rows: List[Tuple[float, str, str]] = []
+        ov = st.overview(rid)
+        for s_ in (ov.get("phases") or [])[1:]:
+            rows.append((s_["a"], M["phase"].format(s=s_["label"]), ""))
+        crowded = len(rows) > 40                             # a mode that changes all the time: its table is in the reference
+        rows = [] if crowded else rows
+        run = st.get(rid).run
+        end = float(run.end_time) + float(run.time_offset or 0.0)
+        got = doc_departures(p, rid)
+        for q in got["items"][:12]:
+            if q["t0"] is None or q["t1"] - q["t0"] >= 0.999 * (end - float(run.start_time) - float(run.time_offset or 0.0)):
+                continue                                     # all along: no moment of it
+            long = q["t1"] - q["t0"] >= 1.0
+            rows.append((q["t0"], q["what"] + (" - " + S_["mo_begins"] if long else ""), ""))
+            if long and q["t1"] < end - 0.05:
+                rows.append((q["t1"], q["what"] + " - " + S_["mo_ends"], ""))
+        try:
+            from app.reportparts_chain import doc_chain
+            nav = (doc_chain(p, rid, p.lang)["stages"].get("navigation") or {}).get("elements") or []
+        except Exception:                                    # a recording the chain was not written for has no solutions either
+            nav = []
+        for el in nav:
+            v = next((v for c, v in el.get("why") or [] if c == "navJumps"), None)
+            if v:
+                rows.append((v["t"], S_["mo_jump"].format(o=el["element"], v=fmt(v["v"])), S_["mo_jump_det"]))
+        from app.validity import active_window
+        win = active_window(st, rid)
+        if win and win["how"] == "airborne" and rows:
+            rows.append((win["t0"], M["takeoff"], ""))
+            if win["t1"] < end - 1.0:
+                rows.append((win["t1"], M["landing"], ""))
+        if len(rows) < 2:                                    # one line is the departures' table's
+            continue
+        said = True
+        rows.sort(key=lambda r: r[0])
+        p.say(S_["mo_run"].format(f=_name(st, rid), n=len(rows)))
+        head = S_["mo_head"] if any(r[2] for r in rows) else S_["mo_head"][:2]
+        p.say(table(head, [[secs(r[0]), r[1], r[2]][:len(head)] for r in rows[:o.get("top", 60)]]))
+    if not said and not o.get("quiet"):
+        p.say("*%s*" % S_["mo_none"])
+
+
 def moments(p: Part, rids: List[str], arg: str, o: Dict):
     """The moments of each file worth a look, as one time line: the scenario's phases, every change of another
     state (a receiver LOST and back), leaving and returning to the ground, the highest and the farthest points, the
     largest tracking errors, and the recording's own flags (a stuck or saturated signal, a gap, a spike -
     svcore/overview.py, the overview strip's)."""
+    if o.get("run"):
+        _run_moments(p, rids, o)
+        return
     st, S_ = p.store, p.S
     M, D = S_["mo"], S_["mo_det"]
     any_found = False

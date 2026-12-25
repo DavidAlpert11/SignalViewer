@@ -51,8 +51,8 @@ S: Dict[str, Dict[str, Any]] = {
         "none_nav": "Fewer than two map objects with a position in the open files - nothing to compare.",
         "nav_intro": "**Navigation errors against {ref}** ({why}); {n} objects compared on every sample, in north / east / down.",
         "nav_intro_from": "**Differences from {ref}** ({why}); {n} objects compared on every sample, in north / east / down.",
-        "nav_guess": "the reference was guessed: {cls}{h}", "nav_chosen": "the chosen reference",
-        "nav_cls": {"truth": "truth", "gnss": "the GNSS in the recording - it has an error of its own", "precise": "the more precise receiver", "chosen": "kept with the recording"},
+        "nav_guess": "{cls}{h}", "nav_chosen": "the chosen reference",
+        "nav_cls": {"truth": "the truth in the recording", "gnss": "the GNSS in the recording - it has an error of its own", "precise": "the more precise receiver", "chosen": "kept with the recording"},
         "nav_alone": "no truth and no receiver to compare with: these are differences between the solutions, not errors",
         "qty": {"position": "Position", "velocity": "Velocity", "attitude": "Attitude"},
         "nav_head": ["Object", "Error", "RMS", "Mean", "95 %", "Max", "at (s)"],
@@ -69,7 +69,8 @@ S: Dict[str, Dict[str, Any]] = {
         "st_most": "Most time in **{s}** ({p} %). Changes: {list}.", "st_more": "and {n} more", "st_hl": "{name}: {n} changes, most time in {s} ({p} %)",
         "none_tr": "No map object with a latitude and a longitude in the open files.", "no_of": "No open recording is named {name} - `| of NAME` takes a recording's name as Recordings shows it.",
         "tr_head": ["", "Value", "at (s)"], "tr_dur": "Duration", "tr_trav": "Distance travelled", "tr_far": "Farthest from the start",
-        "tr_high": "Highest", "tr_low": "Lowest", "tr_above": "{v} from the start", "tr_speed": "Fastest (from the positions)", "tr_plot": "Track of {o}", "tr_map": "The tracks on the map", "tr_3d": "The trajectory in 3D - {objs}", "tr_3d_cap": "Each object at its own position and attitude; the dots on {o}'s track: where {s} changed ({n}).", "tr_3d_cap0": "Each object at its own position and attitude.", "tr_3d_more": "and {n} more",
+        "tr_high": "Highest", "tr_low": "Lowest", "tr_above": "{v} from the start", "tr_speed": "Fastest (from the positions)", "tr_plot": "Track of {o}", "tr_map": "The tracks on the map", "tr_3d": "The trajectory in 3D - {objs}", "tr_3d_cap": "Each object at its own position and attitude; the dots on {o}'s track: where {s} changed ({n}).", "tr_3d_at": " It opens at the heaviest departure: {what}, at {t} s; the orange numbers are the departures of the list above.", "tr_wp": "Waypoint {k}", "tr_wp_missed": "missed by {d}", "tr_target": "Target",
+        "tr_3d_cap0": "Each object at its own position and attitude.", "tr_3d_more": "and {n} more",
         "tr_intro": "**{o}** in {f}, from {t0} s to {t1} s.",
         "tr_hl": "{o}: {d} travelled, {far} from the start at most",
         "none_diff": "One file is open - open two or more to compare them.",
@@ -96,7 +97,7 @@ S: Dict[str, Dict[str, Any]] = {
         "diff_apart": "**Nothing compared: the files have no common time.** {base} covers {b0} – {b1} s, {other} {o0} – {o1} s. "
                       "Align their time first (a file's menu ▸ *Align time with another file…*), then make the report again.", "param": "Parameter",
         "mo_head": ["Time (s)", "Moment", "Detail"], "mo_intro": "**{f}** - {n} moments worth a look, in time order.", "mo_intro1": "**{f}** - one moment worth a look.",
-        "mo_none": "Nothing special found in the open files.",
+        "mo_none": "Nothing special found in the open files.", "mo_begins": "begins", "mo_ends": "is over", "mo_jump": "{o} jumps by {v} m", "mo_jump_det": "a step its motion does not explain", "mo_run": "**{f}** - {n} moments, in time order: where the mode changed, what departed and when it was over, a position that jumped.",
         "mo": {"phase": "{s} begins", "state": "{name}: {a} → {b}", "takeoff": "Leaves the ground", "landing": "Back on the ground",
                "highest": "Highest", "farthest": "Farthest from the start", "stuck": "{sig} stuck", "saturated": "{sig} at its {edge}",
                "gap": "No samples", "dip": "{sig} gone and back", "spike": "{sig} spike", "error": "Largest {m} error", "burst": "{n} signals spike together"},
@@ -292,7 +293,7 @@ S: Dict[str, Dict[str, Any]] = {
         "why_not_number": "The column \"{c}\" holds no numbers.",
         "sweep_why_usage": "[[sweep why COLUMN]] or [[sweep why COLUMN > 3]]: name the result column.",
         # 1.50: [[health]] - the automatic check of each file (the Checks panel's findings)
-        "hp_finding": "Finding", "hp_when": "At (s)", "hp_none": "No file is open.", "hp_run": "Run",
+        "hp_finding": "Finding", "hp_when": "At (s)", "hp_said": "**{f}** - the automatic checks (the *Checks* panel's): {v}", "hp_none": "No file is open.", "hp_run": "Run",
         "hp_runs": "**{k} of {n} runs** have something outside the app's own bounds ({c} findings); in the others nothing is outside.",
         "hp_runs_none": "Nothing outside the app's own bounds in the {n} runs ({c} checks looked at).",
         "str_usage": "Write the condition, and after a semicolon the signals to draw: [[stretches {Speed} > 12; MotorTemp]].",
@@ -529,8 +530,8 @@ S: Dict[str, Dict[str, Any]] = {
         "none_nav": "פחות משני אובייקטים עם מיקום בקבצים הפתוחים - אין מה להשוות.",
         "nav_intro": "**שגיאות ניווט מול {ref}** ({why}); {n} אובייקטים מושווים על כל הדגימות, בצפון / מזרח / מטה.",
         "nav_intro_from": "**הפרשים מ־{ref}** ({why}); {n} אובייקטים מושווים על כל הדגימות, בצפון / מזרח / מטה.",
-        "nav_guess": "הייחוס נוחש: {cls}{h}", "nav_chosen": "הייחוס שנבחר",
-        "nav_cls": {"truth": "truth", "gnss": "ה־GNSS שבהקלטה - יש לו שגיאה משלו", "precise": "המקלט המדויק יותר", "chosen": "נשמר עם ההקלטה"},
+        "nav_guess": "{cls}{h}", "nav_chosen": "הייחוס שנבחר",
+        "nav_cls": {"truth": "האמת שבהקלטה", "gnss": "ה־GNSS שבהקלטה - יש לו שגיאה משלו", "precise": "המקלט המדויק יותר", "chosen": "נשמר עם ההקלטה"},
         "nav_alone": "אין אמת ואין מקלט להשוות אליהם: אלה הפרשים בין הפתרונות, לא שגיאות",
         "qty": {"position": "מיקום", "velocity": "מהירות", "attitude": "זוויות"},
         "nav_head": ["אובייקט", "שגיאה", "RMS", "ממוצע", "95 %", "מרבית", "בזמן (ש')"],
@@ -547,7 +548,8 @@ S: Dict[str, Dict[str, Any]] = {
         "st_most": "רוב הזמן ב-**{s}** ({p} %). מעברים: {list}.", "st_more": "ועוד {n}", "st_hl": "{name}: {n} מעברים, רוב הזמן ב-{s} ({p} %)",
         "none_tr": "אין בקבצים הפתוחים אובייקט עם קו רוחב וקו אורך.", "no_of": "אין הקלטה פתוחה בשם {name} - ‏`| of NAME` מקבל את שם ההקלטה כפי שהוא מופיע בהקלטות.",
         "tr_head": ["", "ערך", "בזמן (ש')"], "tr_dur": "משך", "tr_trav": "מרחק שעבר", "tr_far": "הכי רחוק מההתחלה",
-        "tr_high": "הגובה הרב ביותר", "tr_low": "הגובה הנמוך ביותר", "tr_above": "{v} ביחס להתחלה", "tr_speed": "המהירות הגבוהה ביותר (מחושבת מהמיקומים)", "tr_plot": "המסלול של {o}", "tr_map": "המסלולים על המפה", "tr_3d": "המסלול בתלת-ממד - {objs}", "tr_3d_cap": "כל אובייקט במיקום ובוויסות שלו; הנקודות על המסלול של {o}: היכן {s} השתנה ({n}).", "tr_3d_cap0": "כל אובייקט במיקום ובוויסות שלו.", "tr_3d_more": "ועוד {n}",
+        "tr_high": "הגובה הרב ביותר", "tr_low": "הגובה הנמוך ביותר", "tr_above": "{v} ביחס להתחלה", "tr_speed": "המהירות הגבוהה ביותר (מחושבת מהמיקומים)", "tr_plot": "המסלול של {o}", "tr_map": "המסלולים על המפה", "tr_3d": "המסלול בתלת-ממד - {objs}", "tr_3d_cap": "כל אובייקט במיקום ובוויסות שלו; הנקודות על המסלול של {o}: היכן {s} השתנה ({n}).", "tr_3d_at": " נפתח בחריגה הכבדה ביותר: {what}, בשנייה {t}; המספרים הכתומים הם החריגות שברשימה למעלה.", "tr_wp": "נקודת ציון {k}", "tr_wp_missed": "הוחמצה ב־{d}", "tr_target": "המטרה",
+        "tr_3d_cap0": "כל אובייקט במיקום ובוויסות שלו.", "tr_3d_more": "ועוד {n}",
         "tr_intro": "**{o}** ב-{f}, מ-{t0} ש' עד {t1} ש'.",
         "tr_hl": "{o}: עבר {d}, התרחק עד {far} מההתחלה",
         "none_diff": "פתוח קובץ אחד - פתח שניים או יותר כדי להשוות.",
@@ -574,6 +576,7 @@ S: Dict[str, Dict[str, Any]] = {
                       "יש ליישר קודם את הזמן שלהם (התפריט של קובץ ▸ *יישור זמן מול קובץ אחר…*), ואז להפיק את הדוח שוב.", "param": "פרמטר",
         "mo_head": ["זמן (ש')", "רגע", "פירוט"], "mo_intro": "**{f}** - {n} רגעים ששווה להסתכל עליהם, לפי סדר הזמן.", "mo_intro1": "**{f}** - רגע אחד ששווה להסתכל עליו.",
         "mo_none": "לא נמצא שום דבר מיוחד בקבצים הפתוחים.",
+        "mo_begins": "מתחיל", "mo_ends": "נגמר", "mo_jump": "{o} קופץ ב־{v} מ'", "mo_jump_det": "צעד שהתנועה שלו לא מסבירה", "mo_run": "**{f}** - {n} רגעים לפי סדר הזמן: היכן המוד השתנה, מה חרג ומתי נגמר, מיקום שקפץ.",
         "mo": {"phase": "{s} מתחיל", "state": "{name}: \u2066{a} → {b}\u2069", "takeoff": "עוזב את הקרקע", "landing": "חוזר לקרקע",
                "highest": "הגובה הרב ביותר", "farthest": "הכי רחוק מההתחלה", "stuck": "{sig} תקוע", "saturated": "{sig} ב{edge} שלו",
                "gap": "אין דגימות", "dip": "{sig} עבר לערך אחר וחזר", "spike": "קפיצה ב-{sig}", "error": "השגיאה הגדולה ביותר של {m}", "burst": "קפיצות ב-{n} סיגנלים יחד"},
@@ -763,7 +766,7 @@ S: Dict[str, Dict[str, Any]] = {
         "why_no_column": "בטבלה אין עמודה \"{c}\" (העמודות: {known}).",
         "why_not_number": "בעמודה \"{c}\" אין מספרים.",
         "sweep_why_usage": "[[sweep why COLUMN]] או [[sweep why COLUMN > 3]]: כתבו את שם עמודת התוצאה.",
-        "hp_finding": "ממצא", "hp_when": "בזמן (ש')", "hp_none": "אין קובץ פתוח.", "hp_run": "ריצה",
+        "hp_finding": "ממצא", "hp_when": "בזמן (ש')", "hp_said": "**{f}** - הבדיקות האוטומטיות (של חלונית *הבדיקות*): {v}", "hp_none": "אין קובץ פתוח.", "hp_run": "ריצה",
         "hp_runs": "**ב-{k} מתוך {n} ריצות** יש משהו מחוץ לגבולות של האפליקציה עצמה ({c} ממצאים); באחרות אין חריגה.",
         "hp_runs_none": "אין חריגה מהגבולות של האפליקציה עצמה ב-{n} הריצות ({c} בדיקות נבדקו).",
         "str_usage": "כתבו את התנאי, ואחרי נקודה-פסיק את הסיגנלים לציור: [[stretches {Speed} > 12; MotorTemp]].",
@@ -976,7 +979,7 @@ S: Dict[str, Dict[str, Any]] = {
     },
 }
 KNOWN = {"requirements": "top N, table, failures, plots", "stretches": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
-         "states": "min Xs, table", "trajectory": "3d, map, table", "gaps": "top N, table, quiet", "moments": "top N, quiet, flags", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "bottomline": "", "verdicts": "all, observations", "coverage": "", "quality": "quiet", "method": "", "fidelity": "ref NAME, align SIGNAL, top N", "campaign": "[[campaign cpk]]: the capability index (30 runs or more)", "comparison": "base NAME, top N", "regression": "FILE (an earlier report's .results.json), top N", "profile": "KIND: generic | aircraft | uav | drone | missile | ship | vehicle | your profile's name", "health": "quiet, table", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table, no quality",
+         "states": "min Xs, table", "trajectory": "3d, map, table", "gaps": "top N, table, quiet", "moments": "top N, quiet, flags, run", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "bottomline": "", "verdicts": "all, observations", "coverage": "", "quality": "quiet", "method": "", "fidelity": "ref NAME, align SIGNAL, top N", "campaign": "[[campaign cpk]]: the capability index (30 runs or more)", "comparison": "base NAME, top N", "regression": "FILE (an earlier report's .results.json), top N", "profile": "KIND: generic | aircraft | uav | drone | missile | ship | vehicle | your profile's name", "health": "quiet, table", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table, no quality",
          "messages": "header AA55, length N, type N, checksum NAME, stuffing slip|hdlc|cobs, table",
          "chain": "top N, table, recorded, of NAME; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table | response | imu | scenarios]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]",
          "parted": "[[parted A B]]; align start | aligned | auto [SIGNAL] | state SIGNAL, from T0, to T1, event T, signals NAME; NAME, ignore X%, reference A | B, story brief | full | off, top N, table",
@@ -1161,6 +1164,8 @@ def options(part: str, opts: Sequence[str]) -> Dict:
             out["recorded"] = True                       # TM: only the stages this recording lets the app judge
         elif lo == "observations" and part == "verdicts":
             out["observations"] = True                   # RP-1: only what was seen outside and is not [[health]]'s (a suggested profile's limits)
+        elif lo == "run" and part == "moments":
+            out["run"] = True                            # what happened, in time order: modes, departures, resets, take-off and landing
         elif lo == "flags" and part == "moments":
             out["flags"] = True                          # RP-1: only what the recording flags (spikes, stuck, gaps) - not the states' changes
         elif lo == "all" and part == "verdicts":
@@ -1276,7 +1281,7 @@ class Part:
         3D scene (app/scene3d.py) - live in the page, its picture in PDF / Word - on the map layer the app shows (only the
         tiles it has kept are used; else the offline world map)."""
         sp: Dict[str, Any] = {"title": title, "caption": caption, "mode": "3d", "signals": [],
-              "geo": {"objects": objects, "base": self.base or "offline", "cursor": None, "places": list(places or []), "names": True, "trackWidth": 2.5,
+              "geo": {"objects": objects, "base": self.base or "offline", "cursor": (scene or {}).get("cursor"), "places": list(places or []), "names": True, "trackWidth": 2.5,
                       "minSpan": min_span}}
         if scene:                                        # what the scene opens with: the pair compared, the relief
             sp["scene"] = scene

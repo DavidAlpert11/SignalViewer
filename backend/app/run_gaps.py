@@ -116,7 +116,8 @@ def _missing(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
         if not bad.any() or bad.mean() > 1 / 3 or len(t) < 20:
             continue
         edge = np.flatnonzero(np.diff(np.r_[0, bad.astype(int), 0]))
-        runs = tuple((round(float(t[a]), 3), round(float(t[min(b, len(t) - 1)]), 3)) for a, b in zip(edge[::2], edge[1::2]) if b - a >= 3)
+        runs = tuple((round(float(t[max(0, a - 1)]), 3),      # from the last sample there was to the next one
+                       round(float(t[min(b, len(t) - 1)]), 3)) for a, b in zip(edge[::2], edge[1::2]) if b - a >= 3)
         if runs and len(edge) // 2 <= 12:
             by.setdefault(runs, []).append(n)
     out = []
@@ -330,7 +331,7 @@ def largest(store, rid: str, lang: str = "en", whole: bool = False) -> List[Dict
                     "why": a and {**{k: a[k] for k in ("state", "share", "lag", "learnt", "leads", "asked")}, "signal": a["by"]["signal"], "text": why_words(a, w)},
                     "during": d and {**{k: v for k, v in d.items() if k != "words"}, "text": during_words(d, w, len(c["episodes"]))}})
         if whole:                                        # (the report draws it)
-            out[-1]["channel"] = c
+            out[-1]["channel"] = {**c, "with": d}
     return sorted(out, key=lambda q: -q["peak"] / (q["level"] or 1.0))
 
 

@@ -165,7 +165,8 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
     streams = bool(scan.get("streams"))
     tol = n == 2 and bool(scan.get("tolerances"))        # TM6: a simulation and a test with declared tolerances
     out = ["# %s%s" % (W[{"auto": "rpTitleAuto", "compare": "rpTitleCompare", "runs": "rpTitleRuns"}[kind]], " - " + files if files else ""),
-           "*%s*" % W[{"auto": "rpQAuto", "compare": "rpQCompare", "runs": "rpQRuns"}[kind]]]   # skeleton B1: the question
+           ] + ([] if kind == "auto" and not crit else ["*%s*" % W[{"auto": "rpQAuto", "compare": "rpQCompare", "runs": "rpQRuns"}[kind]]])
+    # (skeleton B1: the question - of the automatic report only where something was declared: with no criteria nobody can answer it)
     if not for_file:
         out.append(W["rpIntro"])
     out += ["[[bottomline]]"]
@@ -200,39 +201,47 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
             if pair and choice.get("runs"):               # two runs of one set-up (the page's looksLikeRuns): where they parted
                 out += ["## " + W["rpHParted"], "[[parted | top 10]]"]     # ten rows: the table and its heat map stay a page
         out += against + results + quality
+    ref_part: List[str] = []                             # what a reader looks up, not what they are told: folded at the end
     if rid == "auto" and not campaign:
-        obs = ["## " + W["rpHGaps"], "[[gaps | quiet]]", "## " + W["rpHObservations"], "[[health | quiet]]"]
-        if not crit:                                     # no Results table: what a suggested profile's limits saw is said here
-            obs.append("[[verdicts | observations]]")
+        obs = ["## " + W["rpHGaps"], "[[gaps | quiet]]", "## " + W["rpHMoments"], "[[moments | run, quiet]]"]
         if streams:
             obs += ["## " + W["rpHMessages"], "[[messages]]"]
-        if scan.get("chain"):
-            obs += ["## " + W["rpHChainTable"], W["rpChainGlance"], "[[chain table | recorded]]"]
-        elif scan.get("site"):                           # no chain, yet something to keep away from or to inspect: judged on the way flown
+        if not scan.get("chain") and scan.get("site"):   # no chain, yet something to keep away from or to inspect: judged on the way flown
             obs += ["## " + W["gncStage_mission"], "[[chain mission]]"]
         if scan["pairs"]:
             obs += ["## " + W["rpHTracking"], "[[tracking]]"]
+        out += obs
+        # REP (2026-12-25, a manager who read it: "what is written because it can be"): nothing is thrown away, it is moved behind
+        if scan.get("chain"):
+            ref_part += ["### " + W["rpHChainTable"], W["rpChainGlance"], "[[chain table | recorded]]"]
+        ref_part += ["### " + W["rpHObservations"], "[[health | quiet]]"]
+        if not crit:                                     # no Results table: what a suggested profile's limits saw is said here
+            ref_part.append("[[verdicts | observations]]")
         if two_in_one(scan) or (ref_chosen and len(scan["objects"]) >= 2):
-            obs += ["## " + W["rpHNav"], "[[navigation%s]]" % ref]
-        if scan["tracks"] > 0 or (scan["states"] and n == 1):   # the track, and the states along it (not in the appendix)
-            obs.append("## " + W["rpHScenario"])
+            ref_part += ["### " + W["rpHNav"], "[[navigation%s]]" % ref]
+        if scan["tracks"] > 0 or (scan["states"] and n == 1):   # the track, and the states along it
+            ref_part.append("### " + W["rpHScenario"])
         if scan["tracks"] > 0:                           # two files: their tracks on one map (the numbers are At a glance's)
-            obs.append("[[trajectory | table]]")         # its picture is at the top
+            ref_part.append("[[trajectory | table]]")    # its picture is at the top
         if scan["states"] and n == 1:                    # two files: where their states differ is Differences'
-            obs.append("[[states]]")
-        obs += ["## " + W["rpHMoments"], "[[moments | flags, quiet]]"]
-        out += obs + ["## " + W["rpHAppendix"], "[[overview | table]]"]
+            ref_part.append("[[states]]")
+        ref_part += ["### " + W["rpHAppendix"], "[[overview | table]]"]
     if notes:
         out += ["## " + W["rpHNotes"], "[[notes]]"]
     if not for_file:
         out += ["## " + W["rpHConclusion"], W["rdSummaryHint"]]
     # the paperwork, last: what was judged, by what, how to make it again, who signs
+    h = "### " if ref_part else "## "
+    paper: List[str] = []
     if crit:
-        out += ["## " + W["rpHCoverage"], "[[coverage]]"]
+        paper += [h + W["rpHCoverage"], "[[coverage]]"]
     if rid != "compare" and scan.get("checks"):   # TM0: what Verification had - the same verdict again outside the app (CI)
-        out += ["## " + W["rpHReproduce"], W["rpReproduce"], "```\nsignalviewer-cli check " + check_args(scan["files"]) + "\n```"]
+        paper += [h + W["rpHReproduce"], W["rpReproduce"], "```\nsignalviewer-cli check " + check_args(scan["files"]) + "\n```"]
     prof = choice.get("profile") or ""
-    out += ["## " + W["rpHMethod"]] + (["[[profile%s]]" % (" " + prof if prof else "")] if prof or scan.get("profile") else []) + ["[[method]]"]
+    paper += [h + W["rpHMethod"]] + (["[[profile%s]]" % (" " + prof if prof else "")] if prof or scan.get("profile") else []) + ["[[method]]"]
+    if ref_part:
+        out += ["## " + W["rpHReference"]] + ref_part
+    out += paper
     return "\n\n".join(out) + "\n"
 
 
@@ -243,7 +252,7 @@ def _debrief_text(scan: Dict[str, Any], W: Dict[str, str], notes: bool, for_file
     out = ["# %s - %s" % (W["rpTitleDebrief"], names), "*%s*" % W["rpQDebrief"], "[[bottomline]]"]
     if scan["tracks"]:
         out.append("[[trajectory | map]]")
-    out += ["## " + W["rpHGaps"], "[[gaps]]", "## " + W["rpHObservations"], "[[health | quiet]]", "## " + W["rpHMoments"], "[[moments | flags, quiet]]"]
+    out += ["## " + W["rpHGaps"], "[[gaps]]", "## " + W["rpHObservations"], "[[health | quiet]]", "## " + W["rpHMoments"], "[[moments | run, quiet]]"]
     if notes:
         out += ["## " + W["rpHNotes"], "[[notes]]"]
     if not for_file:

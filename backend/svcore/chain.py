@@ -36,7 +36,6 @@ import numpy as np
 
 from svcore import navcheck as nc
 from svcore import reportparts as rp
-from svcore.site import _radii
 from svcore import site as st_
 from svcore.autoevents import nav_error
 from svcore.compare import _wrap
@@ -93,6 +92,7 @@ def own_limit(o: Dict[str, float], key: str) -> Optional[float]:
 
 
 # a sensor quantity's bias bound among the options
+BIAS_UNIT = {"alt": "m", "heading": "deg", "speed": "m/s", "range": "m", "position": "m"}
 BIAS_OF = {"alt": "biasAlt", "heading": "biasHeading", "speed": "biasSpeed", "range": "biasRange", "position": "biasPos"}
 
 
@@ -296,8 +296,7 @@ def nav_consistency(truth: Sequence[Series], nav: Sequence[Series], std: Series)
     on = lambda s: np.interp(g, _f(s[0]), _f(s[1]), left=np.nan, right=np.nan)       # noqa: E731
     lat_t, lon_t = _f(truth[0][1]), _f(truth[1][1])
     lat0 = float(np.nanmedian(lat_t))
-    dn = np.radians(on(nav[0]) - lat_t) * nc.R_EARTH
-    de = np.radians(on(nav[1]) - lon_t) * nc.R_EARTH * np.cos(np.radians(lat0))
+    dn, de = nc.metres(on(nav[0]) - lat_t, on(nav[1]) - lon_t, lat0)
     dd = (on(nav[2]) - _f(truth[2][1])) if len(truth) > 2 and len(nav) > 2 else np.zeros(len(g))
     d = np.sqrt(dn ** 2 + de ** 2 + np.nan_to_num(dd) ** 2)
     sg = on(std)
@@ -623,8 +622,7 @@ def speed_weight(read: Reader, sid: str, modes) -> Dict:
 # ------------------------------------------------------------------------------------------------ the path
 
 def _local(lat0: float, lon0: float, lat, lon) -> Tuple[np.ndarray, np.ndarray]:
-    ns, ew = _radii(float(lat0))                         # the Earth's own radii: one distance everywhere (svcore/analysis.py's) - a sphere said 25.9 m beside the report's 25.8
-    return np.radians(_f(lat) - lat0) * ns, np.radians(_f(lon) - lon0) * ew * math.cos(math.radians(lat0))
+    return nc.metres(_f(lat) - lat0, _f(lon) - lon0, lat0)
 
 
 def held_points(lat: Series, lon: Series, alt: Optional[Series] = None) -> List[Dict]:
@@ -1191,7 +1189,7 @@ def sensor_status(q: str, n: Dict, o: Optional[Dict] = None) -> Tuple[str, List[
     lim = o[BIAS_OF[q]] if q in BIAS_OF else None
     if n.get("bias") is not None and lim is not None and abs(n["bias"]) > lim:
         st = "error"
-        why.append(("bias", {"v": n["bias"], "lim": lim}))
+        why.append(("bias", {"v": n["bias"], "lim": lim, "u": BIAS_UNIT.get(q, "")}))
     if n.get("longest") and n["longest"] > o["sensorGap"]:
         st = worst([st, "limit"])
         why.append(("gap", {"v": n["longest"], "t": n.get("at"), "n": n.get("gaps")}))
@@ -1718,7 +1716,8 @@ def _left_truth(el: Dict[str, Any], code: str, ref: Sequence[Series], mine: Sequ
         got = cn.left_usual(t, cn.wrap(e, period) if period else e)
         if got["spans"]:
             top = max(got["spans"], key=lambda q: q["peak"])
-            left.append({"axis": name, "max": top["peak"], "t0": got["spans"][0]["t0"], "n": got["usual"], "k": top["peak"] / got["usual"], "spans": got["spans"]})
+            w_ = (t >= top["t0"]) & (t <= top["t1"]) & np.isfinite(e)      # the largest there is, as the comparison's table - not the smoothed one it was found by
+            left.append({"axis": name, "max": float(np.max(np.abs(cn.wrap(e, period) if period else e)[w_])) if w_.any() else top["peak"], "t0": got["spans"][0]["t0"], "n": got["usual"], "k": top["peak"] / got["usual"], "spans": got["spans"]})
         if got["offset"] is not None:
             steady.append({"axis": name, "v": got["offset"], "k": got["offsetTimes"]})
     if left:

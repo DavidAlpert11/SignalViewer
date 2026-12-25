@@ -27,10 +27,10 @@ W: Dict[str, Dict[str, str]] = {
         "bias": "{s} was off by {v} all along", "bias_lim": "more than {lim}", "bias_what": "{s} off all along",
         "bound": "{s} reached {v}", "bound_lim": "outside {lim}", "bound_what": "{s} out of its bounds",
         "at": "at {t} s", "for": "for {d} s", "span": "{a} – {b} s", "to_end": "to the end", "with": "At the same time: {list}.",
-        "end_closing": "The recording ends {d} m from the target, still closing.", "end_passed": "The nearest to the target was {d} m, at {t} s.",
+        "end_closing": "**The recording ends {d} m from the target**, still closing.", "end_passed": "**The nearest to the target was {d} m**, at {t} s.",
         "none": "Nothing stands out.", "not": "a slow drift, a wrong unit or scale",
         "dip_what": "{s} out of its level", "gap_what": "samples missing", "stuck_what": "{s} frozen", "spike_what": "{s} jumping", "saturated_what": "{s} flat at its end value",
-        "deg": "°"},
+        },
     "he": {
         "wp": "נקודת ציון {k} נחלפה במרחק {d} מ׳", "wp_others": "האחרות בתוך {m} מ׳", "wp_skip": "נקודת ציון {k} דולגה: {d} מ׳ בקרוב ביותר",
         "wp_believed": "ההנחיה עצמה הקליטה באותו רגע {b} מ׳ אליה", "wp_what": "נקודת ציון {k} הוחמצה",
@@ -42,10 +42,10 @@ W: Dict[str, Dict[str, str]] = {
         "bias": "{s} הוסט ב־{v} לאורך כל ההקלטה", "bias_lim": "יותר מ־{lim}", "bias_what": "{s} מוסט לאורך ההקלטה",
         "bound": "{s} הגיע ל־{v}", "bound_lim": "מחוץ ל־{lim}", "bound_what": "{s} מחוץ לתחום שלו",
         "at": "בשנייה {t}", "for": "במשך {d} שניות", "span": "{a} – {b}", "to_end": "עד הסוף", "with": "באותו זמן: {list}.",
-        "end_closing": "ההקלטה נגמרת {d} מ׳ מהמטרה, עדיין מתקרב.", "end_passed": "הקרוב ביותר למטרה היה {d} מ׳, בשנייה {t}.",
+        "end_closing": "**ההקלטה נגמרת {d} מ׳ מהמטרה**, עדיין מתקרב.", "end_passed": "**הקרוב ביותר למטרה היה {d} מ׳**, בשנייה {t}.",
         "none": "שום דבר לא בולט.", "not": "סחיפה איטית, יחידה או קנה מידה שגויים",
         "dip_what": "{s} מחוץ לרמה שלו", "gap_what": "דגימות חסרות", "stuck_what": "{s} קפוא", "spike_what": "{s} קופץ", "saturated_what": "{s} שטוח בערך הקצה שלו",
-        "deg": "°"}}
+        }}
 # how a loop answers (slower than its command's steps, closing at its own rate) and a command that is held: not departures
 RESPONSE = ("closing", "brief", "ratelimit", "follows", "inactive", "cmdLimit", "orbitOk", "sensor_ok")
 CAP = 10.0                  # times over its usual: past this more is not worse, it is a quieter usual
@@ -59,7 +59,8 @@ def iso(s: str) -> str:
 def num(v: float) -> str:
     """A size as it is worth reading: 150, 25.9, 8.01"""
     a = abs(v)
-    return "%.0f" % v if a >= 100 else "%.1f" % v if a >= 10 else "%.2f" % v if a >= 1 else "%.2g" % v
+    out = "%.0f" % v if a >= 100 else "%.1f" % v if a >= 10 else "%.2f" % v if a >= 1 else "%.2g" % v
+    return out.rstrip("0").rstrip(".") if "." in out and "e" not in out else out
 
 
 def _secs(v: float) -> str:
@@ -107,7 +108,7 @@ class _Maker:
         part = share if share is not None else (t1 - t0) / self.long if t0 is not None and t1 is not None else 0.0
         weight = max(0.1, min(CAP, float(times))) * math.sqrt(min(1.0, max(LEAST, part)))
         self.items.append({"id": id, "kind": kind, "head": head, "more": [x for x in more if x], "what": what, "times": float(times), "weight": weight, "aim": aim,
-                           "t0": t0, "t1": t1 if t1 is not None else t0, "at": at if at is not None else t0, "size": size, "signals": list(signals), "stage": stage, "came": came, **kw})
+                           "t0": t0, "t1": t1 if t1 is not None else t0, "at": at if at is not None else t0, "size": size, "signals": list(signals), "stage": stage, "came": came, "usual": "; ".join(x for x in list(more)[1:] if x), **kw})
 
 
 def _capital(s: str) -> str:
@@ -219,7 +220,7 @@ def _standing(m: _Maker, chain: Dict) -> None:
         times = len(f["spans"])
         m.add("stand:" + f["name"], "stand", head,
               [w["for"].format(d=_dur(total)) + ", " + w["share"].format(p="%.0f" % (100 * share)) + " (%s)" % (w["span"] if times == 1 else w["longest"].format(s=w["span"])).format(a=_secs(a), b=_secs(b))],
-              w["stand_what"].format(list=names), share / lim, a, b, a, ", ".join(val), [x["name"] for x in both], stage=f["stage"], share=share)
+              w["stand_what"].format(list=names), share / lim, a, b, a, ", ".join(val), [x["name"] for x in both], stage=f["stage"], share=share, usual=w["share"].format(p="%.0f" % (100 * share)))
 
 
 def _arrives(y: np.ndarray, starts: Sequence[int]) -> bool:
@@ -256,7 +257,7 @@ def _elements(m: _Maker, chain: Dict) -> None:
             if c == "bias":
                 u = v.get("u") or ""
                 m.add("bias:" + el["element"], "bias", w["bias"].format(s=label, v=_with(num(abs(v["v"])), u)), [w["bias_lim"].format(lim=_with(num(v["lim"]), u))], w["bias_what"].format(s=label),
-                      abs(v["v"]) / (v["lim"] or 1.0), m.t0, m.t1, None, _with(num(abs(v["v"])), u), ids, stage=stage, share=1.0)
+                      abs(v["v"]) / (v["lim"] or 1.0), m.t0, m.t1, None, _with(num(abs(v["v"])), u), ids, stage=stage, share=1.0, usual=w["bias_lim"].format(lim=_with(num(v["lim"]), u)))
                 continue
             if c == "gap":                               # samples missing: the recording's own holes say it (_holes)
                 continue
@@ -300,7 +301,7 @@ def _bound(m: _Maker, el: Dict, kind: str, o: Dict) -> None:
         a -= 1
     while b < len(y) - 1 and out[b + 1]:
         b += 1
-    u = unit_in(m.store, m.rid, name) or ("" if kind == "nz" else "°")
+    u = unit_in(m.store, m.rid, name) or ("" if kind == "nz" else "deg")
     m.add("bound:" + name, "bound", w["bound"].format(s=iso(_bare(name)), v=_with(num(y[i]), u)),
           [m.when(float(t[a]), float(t[b]), float(t[i])), w["bound_lim"].format(lim="%s … %s" % (num(low), _with(num(top), u)))], w["bound_what"].format(s=iso(_bare(name))),
           abs(y[i] / (top if y[i] > 0 else low or 1.0)), float(t[a]), float(t[b]), float(t[i]), _with(num(y[i]), u), [name], stage="sixdof")
@@ -429,13 +430,16 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
         except Exception:                                # one source that cannot read this recording does not silence the others
             log.warning("departures: %s", step.__name__, exc_info=True)
     m.items.sort(key=lambda q: (not q["aim"], -q["times"] if q["aim"] else -q["weight"]))
+    items = _moment(m.items)
+    for i, q in enumerate(items):
+        q["n"] = i + 1
     end = ""
     e = ((chain or {}).get("answer") or {}).get("end")
     if e:
-        end = m.w["end_closing" if e["closing"] else "end_passed"].format(d=num(e["d"]), t=_secs(e["t"]))
+        end = m.w["end_closing" if e["closing"] else "end_passed"].format(d="%.0f" % e["d"] if e["d"] >= 10 else num(e["d"]), t=_secs(e["t"]))
     from app.run_nav import navigation
     try:
         nav = navigation(store, rid, m.lang)
     except Exception:
         nav = None
-    return {"items": _moment(m.items), "end": end, "against": nav["said"]["against"] if nav else "", "navSaid": nav["said"] if nav else None}
+    return {"items": items, "end": end, "against": nav["said"]["against"] if nav else "", "navSaid": nav["said"] if nav else None}

@@ -384,8 +384,8 @@ export const withoutEmptySummary = (text: string): string => (["en", "he"] as co
 const PROMPT_KEYS = ["rdSummaryHint", "rpIntro", "rpIntroFull", "rpIntroSweeps", "rpIntroCombined"] as const;
 const reportPrompts = (): string[] => (["en", "he"] as const).flatMap((l) => PROMPT_KEYS.map((k) => translate(l, k)));
 
-/** The text with every [[...]] / {{...}} replaced by a marker, and what each stands for. `preview`: a prompt the
- *  writer did not replace stays, dim (R48-C2); in what is saved it is left out. */
+/** The text with every [[...]] / {{...}} replaced by a marker, and what each stands for. A prompt the
+ *  writer did not replace is not printed, in the preview neither: it shows the page that will be sent. */
 export async function prepareDoc(ws: Workspace, text: string, lang: Lang, preview = false): Promise<Prepared> {
   const meta = metaOf(ws, lang);
   const items: DocItem[] = [];
@@ -396,7 +396,7 @@ export async function prepareDoc(ws: Workspace, text: string, lang: Lang, previe
   await sweepsForReport(text);
   // the study has a conclusion of its own, which its part says: nobody is asked to write one (K6)
   if (/\[\[\s*sweep\b/i.test(text) && sweepSource?.concluded()) text = withoutEmptySummary(text);
-  { const c1 = codeRanges(text); text = dropPrompts(text, reportPrompts(), (i) => c1.some(([a, b]) => i >= a && i < b), preview && !isLatexDoc(text)); }
+  { const c1 = codeRanges(text); text = dropPrompts(text, reportPrompts(), (i) => c1.some(([a, b]) => i >= a && i < b)); }
   const code = codeRanges(text);
   const inCode = (i: number) => code.some(([a, b]) => i >= a && i < b);
   const specials: { k: number; name: string; opts: string[] }[] = [];

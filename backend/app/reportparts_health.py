@@ -143,10 +143,12 @@ def health(p: Part, rids: List[str], arg: str, o: Dict):
         name = _name(p.store, rid)
         got = got_all[rid]
         found = got["findings"]
+        by_table = [f for f in found if f["level"] == "ok" and f.get("code") in _BY_TRACKING] if "tracking" in p.doc_parts else []
+        found = [f for f in found if not any(f is x for x in by_table)]      # its error and its steps are Commanded vs actual's: said once
         e, w = sum(f["level"] == "error" for f in found), sum(f["level"] == "warning" for f in found)
         verdict = W["healthNone"] if not found else W["healthSummary"].replace("{e}", _count(W, "healthProblems", e)).replace("{w}", _count(W, "healthWarnings", w)) if e + w else W["healthAllOk"]
         if not one_table:
-            p.say("**%s** - %s" % (name, verdict))
+            p.say(S_["hp_said"].format(f=name, v=verdict))
         for line in got["thresholdsWords"].get(p.lang, got["thresholdsWords"]["en"]) if found and not (one_table and rid != rids[0]) else ():
             p.say("*%s*" % line)
         if found and not one_table:
