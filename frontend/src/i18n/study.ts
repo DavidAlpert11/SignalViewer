@@ -533,6 +533,8 @@ export const en = {
   rcMissCommand: "the command",
   rcWrite: "Only write the files",
   rcWriteHint: "The next runs' files are written to the round's own folder, for a program of yours that starts them. Nothing runs.",
+  rcReadThere: "Read its {n} results", rcReadThereDone: "The {n} results of round {k} were read. Nothing was run.",
+  rcThere: "{n} of its {of} results are there: your own program ran them.",
   rcRunWritten: "Run round {k}: {n} runs",
   // --- SF1: the loop's goal, asked for in Next runs
   glNeed: "The next rounds are aimed by the results: say what is good first.",

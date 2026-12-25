@@ -1942,10 +1942,7 @@ def _ran_outside(s: studies.Study) -> bool:
     """The last round was only written here, and its results are there: a program of the user's own started its runs. Only looked at."""
     if not s.history or not L.only_written(s, s.history[-1]):
         return False
-    try:
-        return L.status(copy.deepcopy(s), s.history[-1].round, collect=False, save=False)["counts"]["done"] > 0
-    except L.LauncherError:
-        return False
+    return bool((L.written_now(s) or {}).get("there"))
 
 
 def outdated(s: studies.Study) -> bool:
@@ -2627,6 +2624,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "converged": (reason == "converged" or (said is None and done)) and not changed,
             "exhausted": bool(last and last.get("exhausted")), "state": reason,
             "error": ERRORS.get(_key(s), ""),
+            "written": None if running_now else L.written_now(s),       # a round nobody sent, and how many of its results are there all the same
             "again": nothing_back(s),            # the next press sends the last round again (none of it came back)
             "outdated": not running_now and outdated(s),             # ... made anew: its columns are not the study's any more
             "runs": live_counts(s, round_now),
