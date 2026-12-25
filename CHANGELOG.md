@@ -43,6 +43,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **A combination with a run that did not come back is not known** - not one that breaks a limit: in *Broken conditions*, the map (a "?"), *Decide*, the design choices and the report.
 - **Results plans the next round from the study as you have it,** saved or not: the runs it names are those Run sends. With design choices, how many were tried is said of all there are to run.
 - **A combination of a design choice can be chosen, and asked about at another wind,** with an input that choice has not.
+- **A column may have any name** - `miss distance [m]`, `miss #2`, a name in Hebrew: a limit, the goal, *What if…?*, *Decide* and the report read it as it is, also after a rename in Columns. Written by hand in a formula it is `col("miss distance [m]")`.
 - **The full report is about its own study,** also when another was reported before and nobody wrote in it.
 - **With no limit set, nothing "meets the limits".** *Decide*, the design choices and the report leave those counts out. A column with too many values to compare is said in your language, with what to do.
 - **Titles say what the picture shows:** "fuel by Kp", not "when only Kp changes", and a table is called *table* and by its name on every screen. Several tables together are named by their names. The journal names roles in your language, and a list ranked by several goals shows the score it is ranked by.

@@ -14,7 +14,7 @@ import copy
 import re
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from svcore import montecarlo, objective, run_pool, values_reader
+from svcore import formula, montecarlo, objective, run_pool, values_reader
 from svcore import study as studies
 from svcore.sweep.options import tree_columns
 
@@ -29,8 +29,12 @@ UNANSWERED = "unanswered"
 RESULTS = {"dir": "{{round_dir}}/results", "pattern": "*.csv", "clean": "ask", "format": "csv_row"}
 PARAMS_NAME = "params/{{table}}/{{run_id}}.json"
 START_COUNT = 4
-_LIMIT = re.compile(r"\s*([^\W\d]\w*)\s*(>=|<=)\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*")
-_WORD = re.compile(r"[^\W\d]\w*")
+
+
+def _limit(c: Any) -> Optional[Tuple[str, str, float]]:
+    """(column, >= | <=, number) of at least / at most on one column, whatever its name; None: another condition."""
+    m = formula.limit_of(str(c))
+    return m if m and m[1] in (">=", "<=") else None
 
 TEXTS = {
     "no_column": "There is no column '{name}' (there are: {known}).",
@@ -218,9 +222,9 @@ def limits_of(d: Study) -> Tuple[Dict[str, Dict[str, float]], List[str]]:
     limits: Dict[str, Dict[str, float]] = {}
     other: List[str] = []
     for c in _table(d).get("constraints") or []:
-        m = _LIMIT.fullmatch(str(c))
-        if m and m[2] not in limits.get(m[1], {}):
-            limits.setdefault(m[1], {})[m[2]] = values_reader.plain(float(m[3]))
+        m = _limit(c)
+        if m and m[1] not in limits.get(m[0], {}):
+            limits.setdefault(m[0], {})[m[1]] = values_reader.plain(float(m[2]))
         else:
             other.append(str(c))
     return limits, other
@@ -236,7 +240,8 @@ def goal_terms(d: Study) -> List[Dict[str, Any]]:
     many = objective.terms(o)
     if many:
         return [dict(t) for t in many]
-    return [{"column": o.expr, "direction": o.sense, "weight": 1}] if _WORD.fullmatch(o.expr) else []
+    name = formula.column_of(o.expr) if o.expr else None
+    return [{"column": name, "direction": o.sense, "weight": 1}] if name is not None else []
 
 
 # ------------------------------------------------------------------ the small writes
@@ -650,22 +655,19 @@ def set_limits(d: Study, name: str, at_least: Any = _KEEP, at_most: Any = _KEEP)
         x = _number(v)
         kept = []
         for c in t.get("constraints") or []:
-            m = _LIMIT.fullmatch(str(c))
-            if not (m and m[1] == name and m[2] == op):
+            m = _limit(c)
+            if not (m and m[0] == name and m[1] == op):
                 kept.append(c)
-        t["constraints"] = kept if x is None else [*kept, f"{name} {op} {values_reader.number_text(x)}"]
+        t["constraints"] = kept if x is None else [*kept, f"{formula.ref(name)} {op} {values_reader.number_text(x)}"]
     return d
 
 
 def names_in(expr: str) -> List[str]:
-    """The names an expression uses (not its functions); EditError when it cannot be read."""
-    import ast
+    """The columns an expression uses; EditError when it cannot be read."""
     try:
-        tree = ast.parse(expr.strip(), mode="eval")
-    except (SyntaxError, ValueError) as e:
-        raise EditError("bad_expression", expr=expr, why=getattr(e, "msg", None) or str(e)) from None
-    called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
-    return list(dict.fromkeys(n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and id(n) not in called))
+        return list(dict.fromkeys(formula.row_names(expr)))
+    except formula.FormulaError as e:
+        raise EditError("bad_expression", expr=expr, why=str(e)) from None
 
 
 def set_conditions(d: Study, lines: Sequence[str], on: str = "results") -> Study:
@@ -679,7 +681,7 @@ def set_conditions(d: Study, lines: Sequence[str], on: str = "results") -> Study
         d.setdefault("search", {"params": {}})["constraints"] = clean
         return d
     t = _table(d)
-    t["constraints"] = [c for c in t.get("constraints") or [] if _LIMIT.fullmatch(str(c))] + clean
+    t["constraints"] = [c for c in t.get("constraints") or [] if _limit(c)] + clean
     return d
 
 
@@ -707,7 +709,7 @@ def set_goal(d: Study, terms: Any) -> Study:
         keep = {k: v for k, v in was.get(n, {}).items() if k in ("lo", "hi", "expr")}
         out.append({"column": n, "direction": sense, "weight": 1 if w is None else values_reader.plain(max(0.0, w)), **keep})
     if len(out) < 2:
-        t["objective"] = {"expr": re.sub(r"^\((.*)\)$", r"\1", out[0].get("expr") or "") or out[0]["column"], "sense": out[0]["direction"]} if out \
+        t["objective"] = {"expr": re.sub(r"^\((.*)\)$", r"\1", out[0].get("expr") or "") or formula.ref(out[0]["column"]), "sense": out[0]["direction"]} if out \
             else {"expr": "", "sense": "min"}
     else:
         made = objective.expression(out)
@@ -724,7 +726,7 @@ def set_judge(d: Study, judge: str) -> Study:
 
 
 def rename_words(expr: str, old: str, new: str) -> str:
-    return re.sub(rf"(?<!\w){re.escape(old)}(?!\w)", lambda _: new, expr)
+    return formula.rename_names(expr, {old: new})
 
 
 def rename_column(d: Study, old: str, new: str) -> Study:

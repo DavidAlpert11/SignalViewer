@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 from scipy.special import gammaincc
 
+from svcore.formula import column_of, readable
 from svcore.whole import no_star
 from svcore.sweep.evaluate import Prepared, _py
 from svcore.sweep.grid import Grid
@@ -807,6 +808,6 @@ def of_rank(study: Any, r: Dict[str, Any]) -> Dict[str, Any]:
         return {**out, "silent": "pareto"}
     from svcore.objective import terms
     y = np.array([np.nan if x["score"] is None else x["score"] for x in rows], float) * (1 if obj.sense == "min" else -1)
-    name = "#score" if terms(obj) else obj.expr.strip()
+    name = "#score" if terms(obj) else column_of(obj.expr) or readable(obj.expr.strip())
     out["said"] = read(values, y, holds, name, bool(r.get("monteCarlo")), (), g)
     return out

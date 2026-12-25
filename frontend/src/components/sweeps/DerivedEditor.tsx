@@ -9,6 +9,7 @@ import { sweepApi } from "../../sweeps/api";
 import { SET_OPS, type Derived, type SetOp } from "../../sweeps/model";
 import { fmtValue } from "../../sweeps/scales";
 import { useSweeps, type Study } from "../../sweeps/state";
+import { plainName, ref } from "../../sweeps/colRef";
 import { groupLabel } from "../../sweeps/view";
 import { Example } from "./Example";
 
@@ -26,7 +27,6 @@ const FUNCS: { name: string; key: TKey }[] = [
   { name: "wrappi", key: "swFnWrappi" }, { name: "hypot", key: "swFnHypot" }, { name: "mean", key: "swFnMean" },
   { name: "sum", key: "swFnSum" }, { name: "pow", key: "swFnPow" },
 ];
-const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const MAX_SUGG = 8;
 
 interface Sugg { insert: string; label: string; detail: string; fn: boolean }
@@ -58,7 +58,7 @@ export default function DerivedEditor({ study, edit, preset, onDone }: { study: 
     const before = expr.slice(0, caret);
     const c = /col\(\s*"([^"]*)$/.exec(before);                   // inside col("...): any name
     if (c) return { text: c[1], start: c.index, inCol: true };
-    const m = /[A-Za-z_][A-Za-z0-9_]*$/.exec(before);
+    const m = /[\p{L}_][\p{L}\p{N}_]*$/u.exec(before);
     return m ? { text: m[0], start: m.index, inCol: false } : null;
   }, [expr, caret]);
   const suggs = useMemo<Sugg[]>(() => {
@@ -68,7 +68,7 @@ export default function DerivedEditor({ study, edit, preset, onDone }: { study: 
     const cols: Sugg[] = named.filter((c) => c.toLowerCase().includes(w) && c !== word.text).map((c) => {
       const col = role.get(c);
       const detail = col ? `${groupLabel(t, col.role)} · ${col.kind === "number" ? t("swKindNumber") : t("swKindText")}` : `ƒ ${t("swNewColumns")}`;
-      return { insert: IDENT.test(c) ? c : `col("${c}")`, label: c, detail, fn: false };
+      return { insert: ref(c), label: c, detail, fn: false };
     });
     // a column whose name starts with what was typed first
     cols.sort((a, b) => Number(!a.label.toLowerCase().startsWith(w)) - Number(!b.label.toLowerCase().startsWith(w)));
@@ -77,7 +77,7 @@ export default function DerivedEditor({ study, edit, preset, onDone }: { study: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [word, study.columns, named.join("\u241f"), t]);
   // the example of the formula, of this table's own numbers
-  const nums = study.columns.filter((c) => c.kind === "number" && (c.role === "output" || c.role === "param") && IDENT.test(c.name)).map((c) => c.name);
+  const nums = study.columns.filter((c) => c.kind === "number" && (c.role === "output" || c.role === "param") && plainName(c.name)).map((c) => c.name);
   const ownFormula = nums.length > 1 ? `${nums[nums.length - 1]} / ${nums[0]}` : "range_m / payload_kg";
   const take = (s: Sugg) => {
     if (!word) return;

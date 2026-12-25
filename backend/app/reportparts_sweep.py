@@ -11,6 +11,7 @@ import os
 from typing import Any, Dict, List, Optional
 
 from app.reportparts_base import Part, fmt_column, table
+from svcore.formula import readable
 from svcore.objective import describe as goal_parts
 from svcore.sweep import SOURCE
 
@@ -518,7 +519,7 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
 
     def goal_said(o_: Any) -> str:                        # "smallest energy", in the report's language - never the file's "min energy"
         from svcore.objective import terms
-        ts = terms(o_) or ([{"column": o_.expr, "direction": o_.sense, "weight": 1}] if o_.expr else [])
+        ts = terms(o_) or ([{"column": readable(o_.expr), "direction": o_.sense, "weight": 1}] if o_.expr else [])
         return " + ".join(S_["sv_goal_max" if t.get("direction") == "max" else "sv_goal_min"].format(c=t["column"]) + (f" ×{t.get('weight', 1):g}" if len(ts) > 1 else "") for t in ts)
 
     def setup() -> None:
@@ -543,9 +544,9 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
                                  said if at is None else S_["sv_study_judged"].format(v=said, at=e(at))])
         p.say("%s %s\n\n%s" % (h, lab("setup"), table(["", "", S_["sv_study_values"]], rows) if rows else ""))
         if s.search.constraints:
-            p.say("%s: `%s`" % (lab("constraints"), "; ".join(s.search.constraints)))
+            p.say("%s: `%s`" % (lab("constraints"), "; ".join(map(readable, s.search.constraints))))
         goals = [[t.id, t.name or t.id, goal_said(t.objective),
-                  "; ".join(t.constraints), W.get(f"cc_judge_{t.aggregate or 'worst'}", e(t.aggregate))] for t in s.tables]
+                  "; ".join(map(readable, t.constraints)), W.get(f"cc_judge_{t.aggregate or 'worst'}", e(t.aggregate))] for t in s.tables]
         if goals:
             p.say("%s %s\n\n%s" % (h, lab("tables") if one is None else lab("goal"), table(["", lab("table"), lab("goal"), lab("limits"), lab("over")], goals)))
         for t in s.tables:                                    # SM-E18: the weighted goal for a reader - shares and scales

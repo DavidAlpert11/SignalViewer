@@ -101,9 +101,9 @@ describe("the Goal step writes the study (C3)", () => {
       outputAgg: "median", exclude: [3],
     });
     const w = goalToStudy(q);
-    expect(w.patch.constraints).toEqual(["err < 3", "(motor / 100) < 0.9"]);
-    expect(w.written).toEqual([0, 2]);
-    expect(w.tableOnly).toEqual(["atLeast", "name", "exclude"]);
+    expect(w.patch.constraints).toEqual(["err < 3", "(motor / 100) < 0.9", 'col("worst err") < 1']);
+    expect(w.written).toEqual([0, 2, 3]);
+    expect(w.tableOnly).toEqual(["atLeast", "exclude"]);
     const back = studyToGoal({ ...w.patch, constraints: ["err < 2", ...w.patch.constraints!.slice(1)] }, q).question;
     expect(back.conditions.find((c) => c.mode === "atLeast")?.k).toBe(2);     // the table's own kept
     expect(back.conditions[0]).toEqual({ column: "err", op: "<", value: 2, mode: "all" });

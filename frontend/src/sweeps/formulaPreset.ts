@@ -1,14 +1,13 @@
 /* SX4: a new column from a formula, asked from another place than Table tools (a column's axis menu): the formula
    to start from is left here and Table tools takes it when it opens - one editor (DerivedEditor), two entry points. */
+import { ref } from "./colRef";
+
 export interface FormulaPreset { name: string; expr: string }
 
 let pending: FormulaPreset | null = null;
 export const leavePreset = (p: FormulaPreset) => { pending = p; };
 export const takePreset = (): FormulaPreset | null => { const p = pending; pending = null; return p; };
 
-const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
-/** a column as a formula names it (col("a b") when it is not a plain name) */
-const ref = (c: string) => (IDENT.test(c) ? c : `col("${c}")`);
 const base = (c: string) => c.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || "col";
 
 /** The one-click transforms of a column: each makes a new column (the raw one is never overwritten). */
