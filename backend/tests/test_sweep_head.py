@@ -826,6 +826,7 @@ def test_no_screen_speaks_of_a_scenario_that_is_not_used():
         p = prepare(df, q)
         c = conclusion(p, answer(p, q), q)
         r = transfer_spec(df, q, {"whole": True})
+        assert not re.search(r"(\(design_\w\)) \1", json.dumps(c["head"], default=str)), (n, c["head"]["text"])          # (its table, once)
         best, one = c["best"], not df.duplicated([x for x in q["roles"] if q["roles"][x] == "param"]).any()
         mine = (c["chosen"] or {}).get("now")
         about = mine["set"] if mine and mine["is"] != 1 else best["set"] if best else None
@@ -837,9 +838,11 @@ def test_no_screen_speaks_of_a_scenario_that_is_not_used():
             seen.add("no limit")
         for lang in ("en", "he"):
             said_ = BARE(sweep_decision.part(r, lang, figures=False))
+            assert not re.search(r"Three offers|other cases|every (?:solvable )?case|\b1 of 1\b|if (?:all )?its runs?|שלוש הצעות|במקרים האחרים|בכל מקרה|1 מתוך 1|אם (?:כל )?הריצ", said_), (n, lang, said_)      # (one offer: there is no other case)
             s = sweep_decision.spec(r, lang)
             words = [v for k, v in s["words"].items() if k not in (*sweep_decision.UNSEEN, "t2Hard", "hardTitle")]      # (the last two: of several cases)
             for text in (said_, *map(BARE, words), *(BARE(x) for y in s["left"] for x in y.values())):
+                text = re.sub(r"the worst of them gives|הגרוע שבהם נותן", "", text)          # (the worst of the combinations one step away, which were run)
                 assert not re.search(SCENARIOS[lang], text), (n, lang, text)
                 assert not one or not re.search(r"\bworst\b(?! goal)|הגרוע(?! ביותר)", text), (n, lang, text)
             told = " ".join(y["now"] for y in s["left"])

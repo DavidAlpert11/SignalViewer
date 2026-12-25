@@ -902,7 +902,8 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
         live_figure.register_html(png, lambda: _live_block(r, lang, opts, PW, b64))
         out.append("![%s](data:image/png;base64,%s)" % (PW["reco"], b64))
     # TR23: the three offers - the best result, the compromise (★), the safest - one row per setting
-    if d.plan is not None and d.proposals and not (head and head["each"]):          # (measured apart: the best at each, below, and no offer over them)
+    # (no scenario in use: one offer - the headline's own - and no other case to set it beside, as on the page)
+    if not whole and d.plan is not None and d.proposals and not (head and head["each"]):          # (measured apart: the best at each, below, and no offer over them)
         cn = case_name(d.plan)
         rows_ = []
         for p_ in d.proposals:
@@ -937,6 +938,9 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
         pass
     elif rec is None:
         out.append(f"**{PW['reco']}: {W['noSettingAny']}.**")
+    elif whole:                                               # (nothing was concluded to say it: the best of the one ranking there is)
+        x = d.cell(rec["set"], d.W[0])
+        out.append(f"**{PW['reco']}: {set_name(rec['set'])}.** {_fmt(x and x['g'])} {g['goal']['column']}")
     else:
         what = (W["recSafe"].format(every=every)
                 if rec["kind"] == "safe" else opt_label(rec))
@@ -962,6 +966,10 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
                 lines.append(f"- {W['ifCase'].format(c=case_name(w))}{tag}: **{_fmt(x and x['g'])}** "
                              f"{g['goal']['column']}, {status(rec['set'], w)}.")
         out.append("\n".join(lines))
+    if whole and not (head and head["each"]) and d.best[d.W[0]] >= 0:
+        at = [(i, d.cell(i, d.W[0])) for i in dict.fromkeys([d.best[d.W[0]], *([mine] if mine is not None else [])])]
+        out.append("\n".join([f"| {_esc(W['set'])} | {_esc(g['goal']['column'])} |", "|---|---|",
+                              *(f"| {'✓ ' if i == mine else '★ ' if i == best else ''}{_esc(set_short(i))} | {_fmt(x and x['g'])} |" for i, x in at)]))
     out += [x["now"] for x in left_words(r, lang)]
     items = []
     for n, it in enumerate(d.decision, 1):
@@ -985,10 +993,16 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
             items.append(W["dUnsolvable"].format(c=case_name(it["case"]), x=alone(it.get("alone"))))
     if mine is not None:                         # somebody chose: nothing is needed any more
         out.append(f"**{W['decisionMade']}:** ✓ {set_short(mine)}")
+    elif whole:                                               # one combination is the answer, or none is: then what it would take
+        w = d.W[0]
+        needs = [", ".join(W["loosenTo"].format(c=f"{ops[y['k']]['column']} {ops[y['k']]['op']} {exact(d.lims[y['k']])}", b=_fmt(y["nice"]), p=_pct(y["stretch"])) for y in it["needs"]) + f" \u2192 {set_short(it['set'])}"
+                 for it in d.decision if it["kind"] == "loosen"] or [alone(a) for a in d.alone[w] if not a.get("none")][:1] if sure and d.best[w] < 0 else []
+        if needs:
+            out.append(f"**{W['needsTitle']}**\n\n" + "\n".join(f"- {x}" for x in needs))
     elif items and sure:
         out.append(f"**{PW['decision']}**\n\n" + "\n".join(f"{n}. {x}" for n, x in enumerate(items, 1)))
     tr = d.trade                                 # TR22: the best trade, in words (the page draws it)
-    if tr:
+    if tr and not whole:
         tpts: Dict[int, Dict[str, Any]] = {p["set"]: p for p in tr["points"]}
         gp, kp = tpts.get(tr["greedy"]), tpts.get(tr["knee"]) if tr["knee"] is not None else None
         if not tr["front"] or kp is None:      # a front always has its knee: kp None only without one
@@ -1000,6 +1014,8 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
             say = W["tradeKnee"].format(n=tr["kneeRank"], c=case_name(tr["plan"]), x=f"**{_pa(kp['x'])}**", y=f"**{_pa(kp['y'])}**",
                                         g=gw, s=f"**{set_short(kp['set'])}**")
         out.append(f"**{W['tradeTitle']}**\n\n{say}")
+    if whole:
+        return "\n\n".join(out)
     heads = [W["option"], *[W["ifCase"].format(c=case_short(w)) for w in d.W], W["worksIn"]]
     rows = []
     for o in d.options:
