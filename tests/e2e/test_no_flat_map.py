@@ -24,6 +24,11 @@ LABELS = """(() => { const { widget: w, Cesium: C } = window.__svGlobe, out = []
   for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
     if (p instanceof C.LabelCollection) for (let k = 0; k < p.length; k++) if (p.get(k).show) out.push(p.get(k).text); } return out; })()"""
 _pg = getattr(pg, "__wrapped__", None) or pg.__pytest_wrapped__.obj          # the fixture's own function, for another browser
+# the distances on the map's lines, seen or not: one that would lie on two objects at one point is not drawn over them (the
+# relation box says it) - its line is
+LINKS = """(() => { const { widget: w, Cesium: C } = window.__svGlobe, out = [];
+  for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
+    if (p instanceof C.LabelCollection) for (let k = 0; k < p.length; k++) if (String(p.get(k).id ?? '').startsWith('distance ')) out.push([p.get(k).id.split(' ').pop(), p.get(k).show]); } return out; })()"""
 DOWN = "window.__svGlobe && window.__svGlobe.widget.camera.positionCartographic.height < 1e5 && window.__svGlobe.widget.camera.pitch < -1.56 && !!document.querySelector('.map-scale')"
 SLANT = "window.__svGlobe.widget.camera.pitch > -1.2 && !document.querySelector('.map-scale')"
 
@@ -136,12 +141,14 @@ def test_the_lines_choice_and_the_errors_colours_are_obeyed_in_3d(gl):
     _pair_file(gl)
     _objects(gl, "pair", THREE, primaryObject="true", relatedObjects=["nav"])
     dist = lambda: [x for x in gl.evaluate(LABELS) if x.endswith((" m", " km"))]
-    gl.wait_for_function(f"({LABELS}).filter((x) => / k?m$/.test(x)).length === 1", timeout=60000)
+    gl.wait_for_function(f"({LINKS}).length === 1", timeout=60000)               # the pair: 0 - 7 m apart, one point at this scale
+    gl.wait_for_function(f"({LINKS}).every(([id, on]) => id === 'nav' && !on)", timeout=20000)
+    assert dist() == []
     gl.locator(".rel-lines").select_option("all")
-    gl.wait_for_function(f"({LABELS}).filter((x) => / k?m$/.test(x)).length === 2", timeout=20000)
+    gl.wait_for_function(f"({LINKS}).length === 2 && ({LABELS}).filter((x) => / k?m$/.test(x)).length === 1", timeout=20000)
     assert any(x.endswith("km") for x in dist())                                 # to the far one too
     gl.locator(".rel-lines").select_option("off")
-    gl.wait_for_function(f"({LABELS}).filter((x) => / k?m$/.test(x)).length === 0", timeout=20000)
+    gl.wait_for_function(f"({LINKS}).length === 0 && ({LABELS}).filter((x) => / k?m$/.test(x)).length === 0", timeout=20000)
     # software drawing here is the light mode: the key of the colours stands by the map, and goes with the box's tick
     gl.wait_for_selector(".track-keys", timeout=20000)
     if os.environ.get("SV_SHOTS"):

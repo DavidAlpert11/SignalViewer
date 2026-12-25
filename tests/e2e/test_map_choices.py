@@ -211,11 +211,11 @@ EVENTS = "(() => { const { widget: w, Cesium: C } = window.__svGlobe, out = []; 
 
 @pytest.fixture()
 def quad(pg):
-    """A person's own quadrotor: four motors, a mode with names, a target, an object with no class - on a map he makes."""
+    """A person's own quadrotor: four motor outputs, a mode with names, a target, an object with no class - on a map he makes."""
     with open(os.path.join(pg.env["data"], "quad.csv"), "w") as f:
-        f.write("Time,mode,A.lat,A.lon,A.alt,A.roll,A.pitch,A.yaw,B.lat,B.lon,B.alt,v.x,v.y,motor1,motor2,motor3,motor4,T.lat,T.lon\n")
+        f.write("Time,mode,A.lat,A.lon,A.alt,A.roll,A.pitch,A.yaw,B.lat,B.lon,B.alt,v.x,v.y,RCOU.C1,RCOU.C2,RCOU.C3,RCOU.C4,T.lat,T.lon\n")
         for i in range(300):
-            f.write(f"{i * 0.5},{'CLIMB' if i < 100 else 'SURVEY' if i < 220 else 'RETURN'},{32.75 + i * 5e-5:.7f},35.4,{300 + min(i, 100)},2,3,0,{32.75 + i * 5e-5:.7f},35.402,400,11.1,0,60,61,62,63,32.77,35.41\n")
+            f.write(f"{i * 0.5},{'CLIMB' if i < 100 else 'SURVEY' if i < 220 else 'RETURN'},{32.75 + i * 5e-5:.7f},35.4,{300 + min(i, 100)},2,3,0,{32.75 + i * 5e-5:.7f},35.402,400,11.1,0,1500,1510,1520,{1500 + i % 50},32.77,35.41\n")
     open_files(pg, "quad.csv")
     pg.evaluate("""(() => { const s = window.__sv.state(), r = s.runs.find((x) => x.name === 'quad.csv').id, ws = structuredClone(s.ws), p = ws.tabs[0].plots[0];
       const o = (n, c, k) => ({ id: n, name: n, kind: 'aircraft', color: c, lat: r + '/' + n + '.lat', lon: r + '/' + n + '.lon', alt: r + '/' + n + '.alt', ...k });

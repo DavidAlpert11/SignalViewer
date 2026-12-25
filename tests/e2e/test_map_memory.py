@@ -84,7 +84,6 @@ def test_opening_and_closing_a_map_keeps_memory_flat(env, gl_browser, full):
         assert after["widgets"] == 0 and after["gl"] == 0, after    # no context left alive once the map is closed
     # the JS heap flat after the first opening. What still rises (2 - 6 MB, falling off) is compiled code and the browser's
     # record of the page's requests: fourteen openings of one map keep no model, texture, picture or track
-    print("HEAPS", [round(x, 1) for x in heaps])
     assert heaps[-1] - heaps[1] < 8, heaps                          # the JS heap flat after the first opening
     assert not errors, errors
     ctx.close()
