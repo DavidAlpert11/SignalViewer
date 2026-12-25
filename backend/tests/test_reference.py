@@ -77,7 +77,7 @@ def test_the_order_truth_then_the_precise_receiver_then_the_gnss_then_nothing(tm
         out = line(s, rid)                                # and the report's opening reads this one
         assert q["against"] in plain(out["lead"]) and (q["head"] in plain(out["head"] + out["lead"]) or re.split(r" (?:by )?up to", q["head"])[0] in plain(out["head"]))
         assert "Nothing stands out" not in out["head"]
-    assert "האמת" in said(*store_of(tmp_path, {**truth, **ins}, "he.csv"), "he")["against"]
+    assert "האמיתי" in said(*store_of(tmp_path, {**truth, **ins}, "he.csv"), "he")["against"]
 
 
 def test_a_receivers_noise_and_a_glitch_are_not_the_navigations_error(tmp_path):

@@ -260,12 +260,15 @@ async function endToEnd(run: RunInfo) {
   // AF2: the kind the map's objects were set to judges the chain, as a report's [[profile X]] does
   try { ch = await chainAsked(run.id, api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs)))); } catch { ch = null; }
   const mapTab = await drawRunMap(run, ch);
-  await navigationCheck(run, ch);
+  // a person who went to another recording meanwhile is not brought back: its tabs are made, and stand
+  let away: string | null = null;
+  const look = () => { const now = useApp.getState(), at = activeTab(now.ws), of = tabRun(at, now.runs); if (mapTab && of && of !== run.id) away = at.id; };
+  await navigationCheck(run, ch, look);
   if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res: ch! } } }));
   const tabs = ch ? chainTabs(ch, (k) => { const w = `chkIs_${k}`, s = translate(L, w as TKey); return s === w ? "" : s; }) : [];
-  if (ch && tabs.length) { await turnsDrawn(tabs, ch); actions.plotTabs(tabs); }
+  if (ch && tabs.length) { await turnsDrawn(tabs, ch); if (!away) look(); actions.plotTabs(tabs); }
   else endToEndByNames(run);
-  if (mapTab) actions.switchTab(mapTab);
+  if (away ?? mapTab) actions.switchTab((away ?? mapTab)!);
   // IN1: the site the mission is judged against - its bodies and points to inspect on every map
   if (ch?.site?.places.length) actions.addPlaces(ch.site.places, "session", true);
   if (ch?.site?.error) useApp.getState().toast({ kind: "error", text: translate(L, "gncSiteError", { e: ch.site.error }) });
@@ -392,7 +395,7 @@ async function turnsDrawn(tabs: ReturnType<typeof chainTabs>, ch: ChainResult): 
 /** N7: the navigation's consistency checks as signals - each residual's size over time (op "navcheck") in a plot of its
  *  own with its threshold (Settings ▸ Events found by themselves) as the plot's limit, in a new tab; the stretches over it
  *  are in the events too. */
-async function navigationCheck(run: RunInfo, ch: ChainResult | null = null): Promise<string[]> {
+async function navigationCheck(run: RunInfo, ch: ChainResult | null = null, before?: () => void): Promise<string[]> {
   const nav = navInputs(run);
   const st = useApp.getState();
   const off = ch ? await positionError(run, ch) : null;      // first how far it was from what it is compared with, then its own soundness
@@ -416,6 +419,7 @@ async function navigationCheck(run: RunInfo, ch: ChainResult | null = null): Pro
   const model = !!ch && !ch.plan.stages.includes("navigation");
   // (its mark, as every other stage's tab has one: without it the navigation read as passed)
   const mark = ch ? `${stageMark(ch, model ? "sixdof" : "navigation")} ` : "";
+  before?.();
   actions.plotTabs([{ name: mark + translate(st.lang, model ? "fndModelTab" : "fndNavTab"), check: model ? "sixdof" : "navigation", cols: 1, ...(off && made.length > 1 ? { fold: 1 } : {}), plots: [
     ...(off ? errors(off) : []),
     ...made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] }))] }]);

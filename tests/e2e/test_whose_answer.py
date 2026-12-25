@@ -41,6 +41,18 @@ SEEN = """() => { const s = window.__sv.state(), line = document.querySelector('
     tabs: [...document.querySelectorAll('.tabs .tab')].map((e, i) => [e.innerText.replace(/\\s+/g, ' ').trim(), s.ws.tabs[i].check ?? null, of(s.ws.tabs[i])]) }; }"""
 
 
+def _add(pg, name):
+    """Open one more file. The map of the one before may still be asking for its ground: on a loaded machine the folder's list waits."""
+    for left in (2, 1, 0):
+        try:
+            return open_files(pg, name, clear=False)
+        except Exception:
+            if not left or pg.evaluate("(n) => window.__sv.state().runs.some(r => r.name === n)", name):
+                raise
+            pg.keyboard.press("Escape")
+            pg.wait_for_timeout(10000)
+
+
 def _brought(pg, name, n):
     """`name` is open, and its answer is on the screen; `n`: how many recordings are."""
     pg.wait_for_function("(a) => { const s = window.__sv.state(); const id = s.runs.find(r => r.name === a[0])?.id; return id && s.chainOf[id] && (document.querySelector('.run-answer')?.innerText || '').includes(a[1]); }",
@@ -69,7 +81,7 @@ def test_a_file_that_is_opened_brings_its_own_answer_and_nothing_mixes(pg, three
         shutil.copy(three / n, os.path.join(pg.env["data"], n))
     _drawn(pg, "short")
     for k, n in enumerate(order):
-        open_files(pg, n, clear=False)
+        _add(pg, n)
         _brought(pg, n, k + 1)
         assert not pg.locator(".toast.rg-ask").count()                            # unrelated files are no parts of one recording
     # back and forth by the strip's list of files: its answer comes with it
@@ -96,7 +108,7 @@ def test_a_file_beside_plots_of_ones_own_says_its_answer_and_leaves_them(pg, thr
     for n in ("bench.csv", "sortie.csv"):
         shutil.copy(three / n, os.path.join(pg.env["data"], n))
     _drawn(pg, "short")
-    open_files(pg, "bench.csv", clear=False)
+    _add(pg, "bench.csv")
     _brought(pg, "bench.csv", 1)
     pg.evaluate("(() => { const s = window.__sv.state(); s.commit(ws => { ws.tabs.push({ id: 'mine', name: 'Mine', rows: 1, cols: 1, active: 0, linkX: true, plots: [{ ...structuredClone(ws.tabs[0].plots[0]), id: 'pm', title: 'Mine' }] }); ws.activeTab = 'mine'; return ws; }); })()")
     open_files(pg, "sortie.csv", clear=False)

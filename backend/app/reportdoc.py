@@ -792,6 +792,9 @@ def _fold(blocks: List[dict], level: int, render) -> str:
         # the worst status only: a count would repeat one finding said in a table, a caption and the text
         st = "✖" if "✖" in text else "◐" if ("◐" in text or "⚠" in text) else "✔" if "✔" in text else ""
         lead = part[:next((j for j, b in enumerate(part) if b["t"] == "heading"), len(part))]   # its own text, not a subsection's
+        own = next((b["text"] for b in lead if b["t"] == "para" and b.get("text", "").startswith("\u2063")), "")
+        if own:                                          # a stage's answer that says it is sound; twice: words about the marks, no mark
+            st = "" if own.startswith("\u2063\u2063") else "✔"
         gist = ""
         for para in (b for b in lead if b["t"] == "para"):      # the first paragraph with words (not only a picture)
             one_html = render([para])

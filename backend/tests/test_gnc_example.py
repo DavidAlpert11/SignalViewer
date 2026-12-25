@@ -153,4 +153,4 @@ def test_the_chain_in_one_line_links_each_stage():
     md, _ = expand_all(st, out, items, "en")
     line = next(ln for ln in md.splitlines() if ln.startswith("**The chain:**"))
     assert line.index("Physics model") < line.index("Navigation") < line.index("Control") < line.index("Mixer")
-    assert "✖ [Navigation](#h-navigation)" in line and "✖ [Control](#h-control)" in line and "◐ [Actuators (servos)]" in line
+    assert "✖ [Navigation](#h-navigation)" in line and "✖ [Control](#h-control)" in line and "✔ [Actuators (servos)]" in line and "◐ [Mixer]" in line       # a mark follows the one list

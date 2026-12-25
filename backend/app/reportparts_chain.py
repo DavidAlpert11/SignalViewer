@@ -887,7 +887,10 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         return
     if want == "method":
         from app.reportparts_method import method
+        n = len(p.md)
         method(p, files, L)
+        if len(p.md) > n and p.md[n][:1] not in "|-#[!<":
+            p.md[n] = SOUND * 2 + p.md[n]                # what the marks mean is no mark of this section
         return
     if want == "identify":
         from app.reportparts_identify import identify
@@ -951,6 +954,9 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         _mission_runs(p, results, L)
 
 
+SOUND = "\u2063"             # before a stage's answer that says nothing is off: seen by nobody, read by the page's folding
+
+
 def _answer(p: Part, r: Dict, s: str, many: bool) -> None:
     """GEN 8: a stage opens with its one answer and the small table that proves it (app/stage_cards.py) - the page's own words;
     everything else of the stage follows, closed in a page that folds."""
@@ -970,7 +976,7 @@ def _answer(p: Part, r: Dict, s: str, many: bool) -> None:
     own = stage_head(d, s, p.lang)
     head = own[1] + "." if own else card["ok"]
     if head:
-        p.say("**%s**" % head)
+        p.say(("" if own else SOUND) + "**%s**" % head)      # (its section's mark follows this sentence, not its table: reportdoc._fold)
     if card["rows"]:
         p.say(table(card["cols"], [["**%s**" % c if x["off"] and not i else c for i, c in enumerate(x["cells"])] for x in card["rows"]]))
     if card["foot"]:
@@ -1700,9 +1706,13 @@ def _strip(p: Part, files: List[str], L: str):
             if ch.RANK.get(row["status"], 0) > ch.RANK.get(worst.get(row["stage"], "none"), 0):
                 worst[row["stage"]] = row["status"]
         cells = []
+        from app.reportparts_verdicts import doc_departures
+        off = {x["stage"] for q in doc_departures(p, rid)["items"] for x in [q, *q["with"]]}
         for s in ch.STAGES:
             if s not in r["stages"] or s not in worst:
                 continue
+            if s not in off and s not in ("model", "mission"):          # a mark follows the one list, as the tabs' do
+                worst[s] = "ok"
             name = STAGE[L][s]
             cells.append("%s %s" % (_MARK.get(worst[s], "–"), "[%s](#%s)" % (name, at[s]) if at.get(s) else name))
         if cells:

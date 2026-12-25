@@ -38,3 +38,15 @@ it("the plain ground's squares are round numbers of metres, about eight across",
   const at = (m: number) => stepOf({ a: { lat: Float64Array.from([0, m / 111000]), lon: Float64Array.from([0, 0]) } as never });
   expect([at(1300), at(90), at(20000)]).toEqual([200, 10, 2000]);
 });
+
+describe("going to a finding", () => {
+  it("shows no time before the recording or after it, and the height fits the place again", async () => {
+    const { actions, activeTab, rangeKey, useApp, yRangeKey } = await import("./store");
+    useApp.setState({ runs: [{ id: "r", name: "f.csv", format: "csv", start: 0, end: 230, signals: [] } as never] });
+    const tab = activeTab(useApp.getState().ws), p = tab.plots[0];
+    useApp.setState({ yRanges: { [yRangeKey(tab, p)]: [3.6, 6] } });
+    actions.showSpan(116, 230);
+    expect(useApp.getState().ranges[rangeKey(tab, p)]).toEqual([59, 230]);
+    expect(useApp.getState().yRanges[yRangeKey(tab, p)]).toBeUndefined();
+  });
+});

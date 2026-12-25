@@ -62,3 +62,16 @@ def test_two_open_and_a_report_of_one_of_them(matrix):
     assert heads[1].split(" ")[0] in one and heads[0].split(" ")[0] not in one, one[:900]
     both = _text(s, [a, b], "auto").split("\n## ")[0]
     assert all(h.split(" ")[0] in both for h in heads) and not CLEAR.search(both), both[:1500]
+
+
+def test_a_sound_flights_report_has_no_mark_of_doubt(matrix):
+    """"Every actuator moved as it was told" stood under a half-moon: a mark follows its sentence, in the strip and on the sections"""
+    from app.reportdoc import build_doc
+    s = Store()
+    rid = s.open_file(matrix["02_"]).id
+    body, items, _ = prepare(s, ready_text("chain", scan(s, [rid]), "en", {}, for_file=True), [rid], "en")
+    page = build_doc(s, {"text": body, "items": items, "lang": "en", "theme": "light", "title": "t", "notes": [], "assets": {}, "deck": "short", "path": "x.html"}, "html", "x.html")
+    marks = [m for m in re.findall(r'<summary>.*?</summary>', page, re.S) if "which-part-is-off" not in m]      # (that table's marks are its rows' own)
+    assert len(marks) > 5 and not [m for m in marks if re.search(r'sec-st">[^✔]*(?:limit|error|◐|✖)', m)], marks
+    strip = page[page.index("The chain:"):][:3000].split("</p>")[0]
+    assert "limit" not in strip and "error" not in strip, strip
