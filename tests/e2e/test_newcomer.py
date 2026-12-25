@@ -54,7 +54,7 @@ def test_the_line_and_the_checks_say_all_of_it_in_clock_time(pump):
     pg = pump
     said = plain(pg.locator(".run-answer").inner_text())
     assert "Vibration held 0.821 g and never moved again" in said and "09:36:40 – 09:44:59.5" in said, said
-    assert "for 6 s and came back, at 09:31:29, and Flow with it" in said, said
+    assert "for 6 s and came back, at 09:31:29. At the same time: Flow out of its level" in said, said
     no_raw_clock(said)
     assert "Speed went from 1450 to 1750 rpm at 09:30:00" in said and "Temp in (C) and Temp out (F) are one quantity in two units" in said
     assert "Looked at 6 of 6 signals" in said and "Not looked for: a slow drift" in said

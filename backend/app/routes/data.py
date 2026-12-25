@@ -119,7 +119,7 @@ def cursor_values(req: CursorRequest):
                 vals[sid] = None
                 continue
             # states, text values and other discrete signals: the value in force, never interpolated
-            v = hold_at(t, y, req.t - off) if store.is_state(sid) else interp_at(t, y, req.t - off)
+            v = hold_at(t, y, req.t - off) if store.is_state(sid) else interp_at(t, y, req.t - off, store.turn_of(sid))
             vals[sid] = None if v is None or not np.isfinite(v) else float(v)
         except KeyError:
             vals[sid] = None

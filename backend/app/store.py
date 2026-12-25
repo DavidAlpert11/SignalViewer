@@ -33,6 +33,7 @@ from svcore.hdf5_loader import Hdf5Error, load_hdf5
 from svcore.parquet_loader import ParquetError, load_parquet
 from svcore.models import Run
 from svcore import time_axis
+from svcore import units as un
 from svcore.units import suffix_stem, suffix_unit
 from svcore import investigate as inv
 # A1: parts moved to their own modules - imported back, so `from app.store import ...` keeps working
@@ -182,6 +183,7 @@ class Store:
         # Applied every time the signal is read, so plots, cursor, stats, compare, reports and
         # exports all see the same values. The file's data is never modified.
         self.transforms: Dict[str, dict] = {}
+        self._turn: Dict[str, tuple] = {}         # turn_of: signal -> (its version and unit, the turn)
         self._discrete: Dict[str, Tuple[str, bool]] = {}     # signal id -> (version, discrete)
         # T46: every open data file has a colour and a short tag (A, B, C...) - kept by id, so a
         # reload / replace / live update keeps them; given when a file is first described
@@ -1077,6 +1079,8 @@ class Store:
             params["hold"] = not legacy     # C2b: saved before 1.23 -> the old alignment, old numbers
         if op in SAMPLING_OPS and "sampling" not in params:
             params["sampling"] = "samples" if legacy else "time"   # 26.A3: likewise
+        if not legacy:
+            self._angles_of(op, sources, params)
         # NC2-F: the integral of a rate per hour counts in hours (lb/h -> lb) - where the unit follows from the sources; kept
         # with the recipe, so a recipe saved before keeps its numbers
         if op == "integral" and not legacy and "per" not in params and (unit == "auto" or (unit is None and not (name or "").strip())):
@@ -1117,18 +1121,61 @@ class Store:
                 self._naming.discard(final)
         return d
 
+    def _angles_of(self, op: str, sources: List[str], params: dict) -> None:
+        """A source that is an angle going through its wrap here (359 -> 1): written into a NEW recipe, so its derivative, its
+        filter and a difference of it have no jump of a turn - a saved recipe keeps its numbers (as `nan`, `hold`)."""
+        from svcore.analysis import ANGLE_OPS, MULTI
+        if op not in ANGLE_OPS and op not in MULTI and op not in ("expr", "sub") or "angle" in params or op == "sub" and "wrap" in params:
+            return
+        per = [self.turn_of(s) for s in sources[:8]]
+        if op == "sub":
+            if len(per) == 2 and any(per) and len({p for p in per if p}) == 1 and self._unit_of_signal(sources[0]) == self._unit_of_signal(sources[1]):
+                params["wrap"] = 360 if next(p for p in per if p) == 360.0 else "2pi"
+        elif any(per):
+            params["angle"] = per
+
+    def turn_of(self, sig_id: str) -> Optional[float]:
+        """The full turn (360, 2 pi) of a signal that is an angle going through its wrap, else None; looked for once per
+        version of its data (the cursor asks at every move)."""
+        from svcore.reportparts import turns_over
+        unit = self._unit_of_signal(sig_id)
+        if un.turn(unit) is None:
+            return None
+        key, hit = (self.version(sig_id), unit), self._turn.get(sig_id)
+        if hit is None or hit[0] != key:
+            hit = self._turn[sig_id] = (key, turns_over(sig_id.partition("/")[2], unit, self.signal(sig_id)[1]))
+        return hit[1]
+
     def _unit_of_signal(self, sig_id: str) -> Optional[str]:
         """A signal's unit: a unit set on it (a conversion), else the one written after its name."""
         spec = self.transforms.get(sig_id) or {}
         if spec.get("unit"):
             return str(spec["unit"])
-        own = unit_of(sig_id.partition("/")[2].replace("∕", "/"))
+        run_id, _, name = sig_id.partition("/")          # RL-H: the unit the reader found ("pitch_deg")
+        if run_id == DERIVED_ID:
+            return self._made_unit(name)
+        own = unit_of(name.replace("∕", "/"))
         if own:
             return own
-        run_id, _, name = sig_id.partition("/")          # RL-H: the unit the reader found ("pitch_deg")
         lr = self.runs.get(run_id)
         sg = lr.run.signals.get(name) if lr else None
         return getattr(sg, "unit", None) if sg is not None else None
+
+    def _made_unit(self, name: str, deep: int = 0) -> Optional[str]:
+        """The unit of a made signal: in square brackets after its name ("derivative(heading_deg)" has the name of a signal in round
+        ones), else what follows from its operation and its sources' units."""
+        m = re.search(r"\[([^\[\]]*[A-Za-z%°µΩ‰/][^\[\]]*)\]\s*$", name.replace("∕", "/"))
+        if m:
+            return m.group(1).strip()
+        d = self.derived.get(name)
+        if d is None or deep > 20:
+            return None
+        units = [(self.transforms.get(s) or {}).get("unit") or self._made_unit(s.partition("/")[2], deep + 1) if s.startswith(f"{DERIVED_ID}/")
+                 else self._unit_of_signal(s) for s in d.sources]
+        try:
+            return infer_unit(d.op, d.params, units)
+        except (TypeError, ValueError):
+            return None
 
     def remove_derived(self, name: str, edit: bool = False):
         """edit: its edit in place goes too (a delete); a recipe replaced under its name (restore, Edit how it is
@@ -1456,6 +1503,7 @@ class Store:
     def _describe_derived(self, items: List[Tuple[str, DerivedDef]]) -> dict:
         sigs = []
         for name, d in items:
+            unit = self._made_unit(name)
             try:
                 t, y = self.signal(f"{DERIVED_ID}/{name}")
                 ok, n = True, len(t)
@@ -1465,6 +1513,7 @@ class Store:
             sigs.append({"id": f"{DERIVED_ID}/{name}", "name": name, "discrete": False, "op": d.op,
                          "sources": d.sources, "params": d.params, "formula": d.formula(self.short_name),
                          "valid": ok, "samples": n, "finite": finite, "version": _vkey(self.version(f"{DERIVED_ID}/{name}")),
+                         **({"unit": unit} if unit else {}),
                          **({"transform": self.transforms[f"{DERIVED_ID}/{name}"]} if f"{DERIVED_ID}/{name}" in self.transforms else {}),
                          **({"quality": d.report} if ok and d.report else {})})
         return {"id": DERIVED_ID, "name": "Derived", "path": "", "format": "derived", "samples": 0,

@@ -22,7 +22,7 @@ import TimeChart from "./TimeChart";
 import { EmptyPlotSuggestions } from "./TemplateStrip";
 import SignalPicker from "./SignalPicker";
 import { fxTitle } from "../fxActions";
-import { gridNote, quickLabels } from "../quickOps";
+import { gridNote, quatAngleItem, quickLabels } from "../quickOps";
 import { errorsOf, plotsWithTwoLines, twoLines } from "../errors";
 import XYChart from "./XYChart";
 import { withLineTracks } from "../mapDefaults";
@@ -253,6 +253,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     const recs = plotRecordings();
     const instead = insteadItem([plot]);
     return [
+      ...((plot.mode ?? "time") === "time" ? quatAngleItem(plot.signals.map((s) => s.sig)) : []),
       ...(two && lab ? [{ cmd: "plot-error", label: t("pairErrOne", { b: lab.get(two[1])!, a: lab.get(two[0])! }), run: () => { void errorsOf([plot]); } }] : []),
       ...(all.length > 1 ? [{ cmd: "plot-error-all", label: t("pairErrAll", { n: all.length }), run: () => { void errorsOf(all); } }] : []),
       // U3: the tab shows its lanes once above the plots; this plot can show them again itself
@@ -610,7 +611,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                 {mark && <span className="file-tag" style={tagStyle(mark.color)} title={run?.name}>{mark.tag}</span>}
                 {/* NC-7: with values, a delta or the window's statistics beside it the name keeps up to 14 letters - which line
                     it is comes before a number about it ("Fl…", "Temp o…", and with the statistics on no name at all) */}
-                {(() => { const nm = s.label || signalName(runs, s.sig, !mark); return <span className="nm" style={side ? undefined : nm.length <= 14 ? { flex: "none" } : { minWidth: "7.5em" }}>{nm}</span>; })()}
+                {(() => { const nm = s.label || signalName(runs, s.sig, !mark); return <span className="nm" style={side ? undefined : nm.length <= 14 ? { flex: "none" } : { minWidth: "7.5em" }}><Named name={nm} /></span>; })()}
                 {fileShort && <bdi className="chip-file" dir="ltr">{fileShort}</bdi>}
                 {run?.format === "derived" && <TrustBadge compact q={run.signals.find((x) => x.id === s.sig)?.quality} />}
                 {s.state && mode === "time" && <span className="tag">{t("stateTag")}</span>}
@@ -982,4 +983,12 @@ function AllFilesObjects({ plot }: { plot: Plot }) {
 function shortFileName(name: string): string {
   const stem = name.replace(/\.[A-Za-z0-9]{1,5}$/, "");
   return stem.length > 14 ? `${stem.slice(0, 13)}…` : stem;
+}
+
+/** A long made name keeps its end - the component and what tells it from another ("… · yaw (reference → body)"): cut at the end, the
+ *  pitch and the yaw of one attitude read alike. */
+function Named({ name }: { name: string }) {
+  const k = name.indexOf(" · "), tail = k > 0 ? name.slice(k) : "";
+  if (!tail || name.length < 22 || tail.length > 44) return <>{name}</>;
+  return <><span className="nm-head" dir="auto" style={{ maxWidth: `max(2.5em, calc(100% - ${(tail.length * 0.56).toFixed(1)}em))` }}>{name.slice(0, k)}</span>{tail}</>;
 }

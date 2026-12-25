@@ -69,13 +69,16 @@ export function announceMade(ids: string[]) {
     action: { label: tr("undo"), run: () => { void deleteMadeSignals(made.map((s) => s.id)); } } });
 }
 
-export async function deleteMadeSignals(ids: string[]) {
+/** Every made signal deleted: asked, by name and count (one press took 41 away, 2026-12-25); its Undo as of any other delete. */
+export const deleteAllDerived = () => deleteMadeSignals(madeSignals().map((s) => s.id), true);
+
+export async function deleteMadeSignals(ids: string[], all = false) {
   const st = useApp.getState();
   const { made: doomed, stepsOn } = dependentsOf(st.runs, ids);
   if (!doomed.length) return;
   const extra = doomed.filter((d) => !ids.includes(d.id));
   const names = (xs: Sig[]) => xs.slice(0, 6).map((d) => d.name).join(", ") + (xs.length > 6 ? "…" : "");
-  const ask = [...(extra.length ? [tr("dsDeleteAlso", { n: extra.length, names: names(extra) })] : []),
+  const ask = [...(all ? [tr("dsDeleteAllAsk", { n: doomed.length, names: names(doomed) })] : []), ...(extra.length ? [tr("dsDeleteAlso", { n: extra.length, names: names(extra) })] : []),
     ...(stepsOn.length ? [tr("dsStepsAlso", { n: stepsOn.length, names: names(stepsOn) })] : [])];
   if (ask.length && !(await confirmAsk(tr("dsDeleteTitle"), ask.join("\n"), tr("dsDeleteN", { n: doomed.length }), true))) return;
   const gone = new Set(doomed.map((d) => d.id));
@@ -111,7 +114,7 @@ export async function deleteMadeSignals(ids: string[]) {
   useApp.setState({ listSel: useApp.getState().listSel.filter((id) => !gone.has(id)) });
   await inTurn(remove);
   st.toast({ kind: "info", undoesWs: true,
-    text: doomed.length === 1 ? tr("dsDeletedOne", { name: doomed[0].name }) : tr("dsDeletedN", { n: doomed.length }),
+    text: all ? tr("derivedAllDeleted", { n: doomed.length }) : doomed.length === 1 ? tr("dsDeletedOne", { name: doomed[0].name }) : tr("dsDeletedN", { n: doomed.length }),
     action: { label: tr("undo"), run: async () => { useApp.getState().undo(); await madeSettled(); } } });
 }
 

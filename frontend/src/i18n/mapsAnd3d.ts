@@ -48,6 +48,8 @@ export const en = {
   g3Data: "Data",
   g3DataHint: "The data box: the object's position, height, speed and angles at the cursor's time",
   g3Hdg: "Hdg",
+  // conversions a person can trust: what was assumed, asked once and said (2026-12-25)
+  g3FromMotion: "From its way:",
   g3Pitch: "Pitch",
   g3Roll: "Roll",
   g3Gs: "Speed",
@@ -332,7 +334,7 @@ export const en = {
   frameBody: "Body (forward, right, down)",
   frameVector: "Vector components",
   frameAttitude: "Attitude (body to NED, as flight logs record it)",
-  frameHint: "Creates three signals, one per axis of the target frame, kept together as one group (name.N, name.E, name.D). They update with their source files like any derived signal.",
+  frameHint: "Creates three signals, one per axis of the target frame, kept together as one group ({list}). They update with their source files like any derived signal.",
   modeXyz: "3D (XYZ)",
   xyzNeedsThree: "Add three signals: X, Y and Z, in that order (any units - nothing to do with the map). Each further three is another track.",
   xyzLeftover: "{n} signal(s) left over - add signals in threes: X, Y, Z.",

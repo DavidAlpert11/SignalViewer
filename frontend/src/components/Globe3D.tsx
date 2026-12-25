@@ -1791,7 +1791,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             <span><bdi dir="ltr" className="num">{fmtNum(readout.primary.lat, lang, 7)}°, {fmtNum(readout.primary.lon, lang, 7)}°</bdi></span>
             <span><span className="mi-k">{t("globeAlt")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.alt, "height", lang)}</bdi>
               {readout.primary.agl !== null && <> · <span className="mi-k">{t("globeAgl")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.agl, "height", lang)}</bdi></>}</span>
-            {readout.primary.hdg !== null && <span><span className="mi-k">{t("g3Hdg")}</span> <bdi dir="ltr" className="num">{fmtHud((readout.primary.hdg + 360) % 360, "angle", lang)}</bdi>
+            {/* with no angles of its own the heading and the pitch are the way's, not measured: said where they are read */}
+            {readout.primary.hdg !== null && <span>{(() => { const o = objects.find((x) => x.id === readout.primary.id); return o && derivedAttitude(o, allObjs) ? <span className="mi-k hud-motion" title={t("objAttFromMotion")}>{t("g3FromMotion")} </span> : null; })()}<span className="mi-k">{t("g3Hdg")}</span> <bdi dir="ltr" className="num">{fmtHud((readout.primary.hdg + 360) % 360, "angle", lang)}</bdi>
               {readout.primary.pitch !== null && <> · <span className="mi-k">{t("g3Pitch")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.pitch, "angle", lang)}</bdi></>}
               {readout.primary.roll !== null && <> · <span className="mi-k">{t("g3Roll")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.roll, "angle", lang)}</bdi></>}</span>}
             {(readout.primary.gs !== null || readout.primary.vs !== null) && <span>

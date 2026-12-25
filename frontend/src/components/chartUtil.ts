@@ -326,3 +326,42 @@ export function attachBoxZoom(u: uPlot, z: BoxZoom, opts: { both?: boolean; logY
   u.over.addEventListener("dblclick", onDbl);
   return () => { root.removeEventListener("wheel", onWheel); u.over.removeEventListener("dblclick", onDbl); };
 }
+
+/** A line's value at sample `i` of the joined time axis - ONE instant for every line, as the cursor reads it: where the line has no
+ *  sample there (undefined: another line's), between its own two neighbours; a state holds the one before. The nearest samples of two
+ *  signals at different rates read as a difference that was not there (2026-12-25: 2.3 for 2.0 degrees). `turn`: a full turn of an angle's
+ *  unit - from 179 to −179 it goes the short way, as the angle did. Null: a gap, or outside. */
+export function valueAt(xs: ArrayLike<number>, ys: ArrayLike<number | null | undefined>, i: number, holds = false, turn = 0): number | null {
+  const v = ys[i];
+  if (v !== undefined) return v;
+  let a = i - 1, b = i + 1;
+  while (a >= 0 && ys[a] === undefined) a--;
+  if (a < 0 || ys[a] === null) return null;
+  if (holds) return ys[a] as number;
+  while (b < xs.length && ys[b] === undefined) b++;
+  if (b >= xs.length || ys[b] === null) return null;
+  const p = ys[a] as number;
+  let q = ys[b] as number;
+  if (turn && Math.abs(q - p) > turn / 2) {
+    q += q < p ? turn : -turn;
+    const v0 = p + ((q - p) * (xs[i] - xs[a])) / (xs[b] - xs[a]);
+    const from = Math.min(p, ys[b] as number) < 0 ? -turn / 2 : 0;       // written -180..180, or 0..360
+    return ((((v0 - from) % turn) + turn) % turn) + from;
+  }
+  return p + ((q - p) * (xs[i] - xs[a])) / (xs[b] - xs[a]);
+}
+
+const wraps = new WeakMap<object, boolean>();
+/** `full` when a drawn line is an angle that goes through its wrap - it stays inside one turn and jumps by nearly a whole one - else
+ *  0: a servo or a crank angle in degrees is read straight (the server's rule for the cursor: reportparts.py turns_over). */
+export function turnSeen(ys: ArrayLike<number | null | undefined>, full: number): number {
+  if (!full) return 0;
+  let w = wraps.get(ys as object);
+  if (w === undefined) {
+    let lo = Infinity, hi = -Infinity, jump = 0, was: number | null = null;
+    for (let i = 0; i < ys.length; i++) { const v = ys[i]; if (v === undefined || v === null || !Number.isFinite(v)) continue;
+      if (v < lo) lo = v; if (v > hi) hi = v; if (was !== null) jump = Math.max(jump, Math.abs(v - was)); was = v; }
+    wraps.set(ys as object, w = hi - lo <= full * 1.01 && jump > 0.8 * full);
+  }
+  return w ? full : 0;
+}

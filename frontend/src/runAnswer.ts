@@ -44,10 +44,9 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
     if (f && (f.lines.length || f.none !== undefined)) {     // the same sentences the report opens with, how it ended before them
       const found = f.stage as CheckStep | undefined;        // the step the first of them is of, else his order
       const next = step !== "map" ? after(step) : found && found !== "map" && have.includes(found) && !(navFirst(ch) && have.includes("navigation")) ? found : navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");
-      const aim = (ch.stages.mission?.elements ?? []).filter((e) => e.status === "error").map((e) => `${e.text.split("; ")[0]}.`)[0];
       const nav = f.lines.length ? "" : [a.said?.head, a.said?.lead].filter(Boolean).join(" ");
-      return { head: [aim, f.end, f.lines[0] ?? f.none].filter(Boolean).join(" "), lead: [...f.lines.slice(1), nav, f.note, f.absent, f.against].filter(Boolean).join(" "),
-        short: (aim ?? f.short).replace(/\.$/, ""), next, ...(step === "map" ? {} : { card: f.cards?.[step] }) };
+      return { head: [f.end, f.lines[0] ?? f.none].filter(Boolean).join(" "), lead: [...f.lines.slice(1), nav, f.note, f.absent, f.against].filter(Boolean).join(" "),
+        short: f.short.replace(/\.$/, ""), next, ...(step === "map" ? {} : { card: f.cards?.[step] }) };
     }
     if (a.end) head.push(t(a.end.closing ? "raEndClosing" : "raEndPassed", { d: metres(a.end.d, lang), t: momentText(Math.round(a.end.t * 10) / 10, lang) }));
     // the navigation: how far, from WHAT, or that nothing was there to compare it with - the server's words (app/run_nav.py),
@@ -68,7 +67,7 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
     const next = navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");
     // the short line: the site first, the navigation where it stands out, a waypoint, then the first element off its bounds
     const worst = ORDER.flatMap((s) => (s === "map" || s === "look" ? [] : ch.stages[s]?.elements ?? [])).find((e) => e.status === "error");
-    const short = site[0]?.text.split("; ")[0] || a.said?.short || missed || (worst ? `${iso(worst.label)}: ${worst.text.split("; ")[0]}` : "");
+    const short = f ? f.short : site[0]?.text.split("; ")[0] || a.said?.short || missed || (worst ? `${iso(worst.label)}: ${worst.text.split("; ")[0]}` : "");
     return { head: head.join(" "), lead: lead.join(" "), short: short.replace(/\.$/, ""), next };
   }
   // a step's own part of the one list of departures (app/departures.py): the first line of a step and of the map agree

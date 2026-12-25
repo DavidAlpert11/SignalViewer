@@ -73,3 +73,16 @@ def test_the_integral_of_a_rate_per_hour_is_in_its_own_unit(tmp_path):
     assert s.add_derived("integral", [f"{rid}/v_mps"], {}, "way", unit="auto").name == "way [m]"
     old = s.add_derived("integral", [f"{rid}/flow_lb_per_h"], {}, "saved before", legacy=True)
     assert s.signal(f"derived/{old.name}")[1][-1] == pytest.approx(36000.0)                            # as it was saved
+
+
+def test_degrees_and_radians_are_this_table_too(tmp_path):
+    """The operation *Radians -> degrees* (page: units.ts angleConversion), deg() / rad() of a formula and what is a full turn: a
+    rate turns into a rate, whatever way the unit is spelled."""
+    from svcore.derived_units import infer_unit
+    page = dict(_page())
+    for fam, a, b in (("angle", "rad", "deg"), ("rate", "rad/s", "deg/s")):
+        k = {u: s for u, s, _ in page[fam]}
+        assert un.conversion(a, b)[0] == pytest.approx(k[a] / k[b], rel=1e-12) == pytest.approx(180 / np.pi, rel=1e-12)
+    assert [infer_unit("expr", {"expr": "deg(v0)"}, [u]) for u in ("rad", "rad/s", "radians", None)] == ["deg", "deg/s", "deg", "deg"]
+    assert infer_unit("expr", {"expr": "rad(v0)"}, ["dps"]) == "rad/s"
+    assert [un.turn(u) for u in ("deg", "°", "degrees", "rad", "deg/s", "m", None)] == [360.0, 360.0, 360.0, 2 * np.pi, None, None, None]

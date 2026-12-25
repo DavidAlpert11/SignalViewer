@@ -39,7 +39,7 @@ def test_the_gap_in_metres_in_seconds_of_flight_and_against_the_gnss():
     assert n["max"] == pytest.approx(29.7, abs=0.2) and n["t"] == pytest.approx(69.9, abs=0.05)
     assert n["seconds"] == pytest.approx(1.5, abs=0.05)
     assert a["gnss"]["lag"] == pytest.approx(0.5, abs=0.06)               # the delay is no noise: it stood 10 m behind
-    assert a["gnss"]["m"] == pytest.approx(2 * 2.448, rel=0.1)            # 95 % of a 2-D Gaussian of 2 m
+    assert a["gnss"]["m"] == pytest.approx(2 * 1.177, rel=0.1)            # the median of a 2-D Gaussian of 2 m
     assert n["times"] == pytest.approx(n["max"] / a["gnss"]["m"])
 
 

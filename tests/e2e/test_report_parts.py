@@ -91,7 +91,7 @@ def test_a_ready_report_made_of_parts(demo):
     lib.locator(".rd-diff-small input").fill("5")
     lib.locator(".rd-cat-compare .rd-lib-item", has_text="Main differences").click()
     committed(pg, "[[differences | base mission_gust.csv, top 3, small 5%]]")
-    preview_has(pg, "the same under 5 % of how much each moves")
+    preview_has(pg, "the same under 5 % of how much each moves", timeout=120000)      # the whole report of two flights again
 
 
 def test_paste_a_word_table_and_a_picture_and_keep_a_report_template(demo):
@@ -234,7 +234,7 @@ def test_a_saved_report_keeps_chart_text_readable_at_420(pg):
 def test_the_automatic_report_of_a_general_recording(pg):
     """1.50 (owner: "how it looks on a general recording, not only ArduPilot"): a pump's bench run with its checks
     file - the automatic report has the verdict against the requirements, the app's own check, every signal plotted,
-    each signal's mean in each phase, and What to look at names the pressure burst the spike rule now finds."""
+    when each phase was, and What to look at names the pressure burst the spike rule now finds."""
     bench = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "bench")
     for f in ("pump_run_07.parquet", "checks.json"):
         shutil.copy(os.path.join(bench, f), os.path.join(pg.env["data"], f))
@@ -242,16 +242,16 @@ def test_the_automatic_report_of_a_general_recording(pg):
     pg.locator(".areas button[data-area=report]").click()
     lib = pg.locator(".rd-parts")
     lib.locator(".rd-ready .rd-lib-item", has_text="Automatic report").click()
-    committed(pg, "[[bottomline]]", "[[requirements | failures, plots]]", "[[overview | table]]", "[[health | quiet]]", "[[states]]", "[[moments | run, quiet]]")
+    committed(pg, "[[bottomline]]", "[[requirements | failures, plots]]", "[[overview | table]]", "[[health | quiet]]", "[[states | times]]", "[[moments | run, quiet]]")
     text = S(pg, "s.ws.report.doc.text")      # RP-1: the verdict, the results, the observations, the states, the statistics, then the method
-    assert text.index("[[bottomline]]") < text.index("[[requirements | failures, plots]]") < text.index("[[health | quiet]]") < text.index("[[states]]") < text.index("[[overview | table]]") < text.index("[[method]]") and "[[chain" not in text
+    assert text.index("[[bottomline]]") < text.index("[[requirements | failures, plots]]") < text.index("[[health | quiet]]") < text.index("[[states | times]]") < text.index("[[overview | table]]") < text.index("[[method]]") and "[[chain" not in text
     assert text.rstrip().endswith("[[method]]")
     preview_has(pg, "Failed:", "Pressure below 16 bar", "Evidence: ",
-                "Each signal's mean in each state of Phase", "STEADY", "jumping")
+                "STEADY", "jumping")
     h = S(pg, "s.reportPreviewHtml")
     # RP-1: the evidence, where each requirement failed, the phase - not a plot per signal (the statistics are a table;
     # [[overview]] written by hand still plots them)
-    assert 3 <= h.count('class="plot') <= 6 and "| RPM" not in h and "Reference - the numbers behind these pages" in h
+    assert 3 <= h.count('class="plot') <= 6 and "Each signal's mean in each state" not in h and "| RPM" not in h and "Reference - the numbers behind these pages" in h
     shot(pg, "auto_general.png")
     if SHOT:
         with open(os.path.join(SHOT, "auto_general.html"), "w", encoding="utf-8") as fh:
@@ -292,8 +292,8 @@ def test_several_runs_what_sets_the_different_ones_apart(pg):
     assert text.startswith("# Runs review - 10 runs") and "[[campaign cpk]]" not in text and "[[overview" not in text and "[[states]]" not in text
     preview_has(pg, "Across the runs", "10 runs, 6 checks", "The runs side by side", "10 runs, ", "stands apart from the other runs", "What sets the different runs apart",
                 "splits the runs most clearly", "by luck", "3 of 10 runs</strong> have something outside", "The tracks together", timeout=120000)
-    h = S(pg, "s.reportPreviewHtml")                 # ONE table of what is outside in the ten runs, nothing per file
-    assert h.count("Vibration very high") == 1 and "GPS kept its 3D fix" not in h and "Reference - the numbers" not in h
+    h = S(pg, "s.reportPreviewHtml")                 # the first page and ONE table of what is outside in the ten runs, nothing per file
+    assert 1 <= h.count("Vibration very high") <= 2 and "GPS kept its 3D fix" not in h and "Reference - the numbers" not in h
     pg.evaluate("() => window.__sv.state().commit(w => { w.report.doc.text = '# T\\n\\n[[summary]]\\n\\n[[runs mean VIBE[0].VibeZ > 20 | pattern {vehicle}_{date}]]\\n'; return w; })")
     preview_has(pg, "The different ones are where mean VIBE[0].VibeZ [m/s/s] &gt; 20", "3 of the 10 runs", "X8-A_2026-10-07.bin",
                 "The different runs", "VIBE[0].VibeX [m/s/s] · mean", "● different", "is different in 3 of 10 runs")

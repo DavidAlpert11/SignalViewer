@@ -143,6 +143,17 @@ def kind(u: Optional[str]) -> Optional[str]:
     return k[0] if k else None
 
 
+def angle_unit(u: Optional[str]) -> Optional[str]:
+    """ "deg" / "rad" for an angle written in one of them (however it is spelled), "deg/s" / "rad/s" for a rate; else None"""
+    k = _known(u)
+    return next((n for n in ("deg", "rad", "deg/s", "rad/s") if k and k == _TABLE[n]), None)
+
+
+def turn(u: Optional[str]) -> Optional[float]:
+    """A full turn in an angle's unit: 360 (deg), 2 pi (rad); None for anything that is no angle"""
+    return {"deg": 360.0, "rad": 2 * float(np.pi)}.get(angle_unit(u) or "")
+
+
 def conversion(src: Optional[str], dst: Optional[str]) -> Optional[Tuple[float, float]]:
     """(scale, offset) with dst = src * scale + offset; None when either is unknown or they measure different things.
     (1, 0) for two names of one unit."""

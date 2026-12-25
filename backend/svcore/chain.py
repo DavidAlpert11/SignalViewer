@@ -47,7 +47,7 @@ Series = Tuple[np.ndarray, np.ndarray]
 Reader = Callable[[str], Series]
 WORDS: Dict[str, Any] = json.load(open(os.path.join(os.path.dirname(__file__), "chain_names.json"), encoding="utf-8"))
 STAGES = ("sixdof", "model", "sensors", "navigation", "guidance", "control", "actuators", "mixer", "mission")
-RANK = {"error": 4, "doubt": 3, "limit": 2, "ok": 1, "inactive": 1, "none": 0}
+RANK = {"error": 4, "doubt": 3, "limit": 2, "ok": 1, "inactive": 1, "partial": 1, "none": 0}
 
 # the defaults of every bound (the request's opts override; the app's Settings ▸ Events found by themselves)
 DEFAULTS: Dict[str, float] = {
@@ -83,8 +83,8 @@ DEFAULTS: Dict[str, float] = {
     "modelSigns": 1.0,
 }
 # the navigation's bounds: left as they are, no number decides - what is a gap is read from the recording (metres and seconds
-# of flight against the usual error of the vehicle's GNSS, or against the solution's own quietest part: svcore/reference.py,
-# chain_nav.left_usual); another number is a person's own limit and is judged as it always was
+# of flight against the usual error of the vehicle's GNSS, or the uncertainty the filter logs of itself: svcore/nav_judge.py);
+# another number is a person's own limit: it beats that rule, and is named
 BY_ITSELF = ("navErr", "navVelErr", "navAttErr", "navJump")
 
 
@@ -291,23 +291,40 @@ def plan(ids: Sequence[str], objects: Optional[Sequence[Dict]] = None, states: S
     return out
 
 
-# IN6: a navigation solution's own position uncertainty (one sigma, metres) - `ins.pos_std`, `hAcc`, `eph`...
-_STD_LEAF = re.compile(r"^(pos_?(std|sigma|acc|err_?est)|std_?pos|sigma_?pos|h_?acc|eph)$")
-
-
-def _with_std(nav: Dict, ids: Sequence[str], names: Dict[str, str]) -> Dict:
-    """the navigation object with `std`: the id of its own uncertainty signal, in its group, when it has one"""
-    lat = (nav.get("picks") or {}).get("lat")
-    if not lat:
-        return nav
-    rid = lat["id"][:lat["id"].find("/")]
-    group = split(names.get(lat["id"], lat["id"].split("/", 1)[-1]))[0]
+def stated(obj: Optional[Dict], ids: Sequence[str], kind: str, names: Optional[Dict[str, str]] = None) -> Optional[str]:
+    """IN6: the id of the uncertainty (one sigma) an object logs of itself - of its `kind` (chain_names.json
+    stated_accuracy: pos, ground, height, vel, att, heading) - beside its own signals; None: it logs none."""
+    pick = next((x for r in ("lat", "vn", "yaw", "roll", "px") for x in [((obj or {}).get("picks") or {}).get(r)] if x), None)
+    if not pick:
+        return None
+    names = names or {}
+    rid = pick["id"][:pick["id"].find("/")]
+    group = split(names.get(pick["id"], pick["id"].split("/", 1)[-1]))[0]
+    rx = re.compile(r"^(?:%s)$" % WORDS["stated_accuracy"][kind])
     for i in ids:
         if i.startswith(rid + "/"):
             g, leaf = split(names.get(i, i.split("/", 1)[-1]))
-            if g == group and _STD_LEAF.match(leaf.replace("-", "_")):
-                return {**nav, "std": i}
-    return nav
+            if g == group[:len(g)] and g and rx.match(leaf.replace("-", "_")):
+                return i
+    return None
+
+
+def sigma_at(t: np.ndarray, i: Optional[str], read: Reader) -> Optional[np.ndarray]:
+    """What `stated` found, at times t (NaN where it says nothing)."""
+    if i is None:
+        return None
+    ts, y = (_f(x) for x in read(i))
+    ok = np.isfinite(y) & (y > 0)
+    if ok.sum() < 2:
+        return None
+    y = np.interp(t, ts[ok], y[ok], left=np.nan, right=np.nan)
+    return np.sqrt(y) if re.search(r"var|cov", split(i.split("/", 1)[-1])[1]) else y
+
+
+def _with_std(nav: Dict, ids: Sequence[str], names: Dict[str, str]) -> Dict:
+    """the navigation object with `std`: the id of its own uncertainty of the place, when it logs one"""
+    i = stated(nav, ids, "pos", names) or stated(nav, ids, "ground", names)
+    return {**nav, "std": i} if i else nav
 
 
 def nav_consistency(truth: Sequence[Series], nav: Sequence[Series], std: Series) -> Optional[Dict]:
@@ -1671,22 +1688,10 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
             el["numbers"]["horiz"] = cn.stats(le["t"], le["horiz"])
             if le["height"] is not None:
                 el["numbers"]["height"] = cn.stats(le["t"], le["height"])
-            if nav.get("std"):                         # IN6: its own uncertainty against its real error
-                c = nav_consistency(tpos, pos, read(nav["std"]))
-                if c:
-                    el["numbers"]["std"] = c
-                    if c["verdict"] == "over":
-                        el["status"] = worst([el["status"], "doubt"])
-                        el["why"].append(("navStdOver", c))
-                    elif c["verdict"] == "under":
-                        el["why"].append(("navStdUnder", c))
-            if mine is None:                           # no limit of a person's: far for this recording
-                for off in _off_truth(le, tpos, _position(rcv, read) if rcv else None, ans.get("gnss")):
-                    el["status"] = worst([el["status"], "error" if off["of"] == "gnss" else "doubt"])     # worse than a receiver; or only than itself
-                    el["spans"] += [{**s, "what": "height" if off["what"] else "truth"} for s in off["spans"]]
-                    el["numbers"].setdefault("limits", {})[off["what"]] = off["limit"]
-                    el["why"].append(("nav%sOff%s" % (off["what"], "Gnss" if off["of"] == "gnss" else "Own"), {k: v for k, v in off.items() if k not in ("spans", "what", "of")}))
-            elif d["spans"]:
+            row = next((r for r in ans.get("nav") or [] if r["name"] == nav["name"]), None)
+            if mine is None and row and row.get("judge"):      # no limit of a person's: the one rule (svcore/nav_judge.py)
+                _judged(el, row, ans, _judged_height(nav, le, tpos, _position(rcv, read) if rcv else None, ans, ids, read), nav, tpos, pos, read)
+            if mine is not None and d["spans"]:
                 el["status"] = "error"
                 el["spans"] += [{**s, "what": "truth"} for s in d["spans"]]
                 el["why"].append(("navErr", {"n": len(d["spans"]), "max": d["max"], "t0": d["spans"][0]["t0"], "lim": o["navErr"]}))
@@ -1698,7 +1703,7 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
                 el["numbers"]["truthVelDerived"] = tvel_derived
                 worst_v = max((x["rms"] or 0.0) for x in ve)
                 if own_limit(o, "navVelErr") is None:
-                    _left_truth(el, "navVel", tvel, vel, ("N", "E", "D"), None)
+                    _against_truth(el, "vel", nav, truth, tvel, vel, ("N", "E", "D"), _velocity(rcv, read, None)[0] if rcv else None, ans, ids, read)
                 elif worst_v > o["navVelErr"]:
                     el["status"] = "error"
                     el["why"].append(("navVelErr", {"v": worst_v, "lim": o["navVelErr"], "axis": "NED"[[x["rms"] or 0.0 for x in ve].index(worst_v)]}))
@@ -1709,7 +1714,7 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
                 el["numbers"]["attRms"] = [x["rms"] for x in ae]
                 worst_a = max((x["rms"] or 0.0) for x in ae)
                 if own_limit(o, "navAttErr") is None:
-                    _left_truth(el, "navAtt", tatt, att, ("roll", "pitch", "heading"), 360.0)
+                    _against_truth(el, "att", nav, truth, tatt, att, ("roll", "pitch", "heading"), None, ans, ids, read)
                 elif worst_a > o["navAttErr"]:
                     el["status"] = "error"
                     names = ("roll", "pitch", "heading")
@@ -1741,7 +1746,9 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
             rs = cn.resets(t0_, n_, e_, own_limit(o, "navJump"), rf.step_of(la_))
             if rs:
                 el["numbers"]["resets"] = rs
-                el["status"] = worst([el["status"], "doubt"])
+                # against a reference the jump itself is a fact (a filter that comes back jumps): how far off it was is judged above
+                if own_limit(o, "navJump") is not None or tpos is None:
+                    el["status"] = worst([el["status"], "doubt"])
                 el["why"].append(("navReset", {"n": len(rs), "t": rs[0]["t"], "v": max(x["jump"] for x in rs),
                                                  **({"lim": o["navJump"]} if own_limit(o, "navJump") is not None else {})}))
                 if own_limit(o, "navJump") is None:
@@ -1776,16 +1783,20 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
                 el["numbers"]["ins"] = imu_track(read, imu, att_ids, rcv, nav)
                 ins_ = el["numbers"]["ins"]
                 mine_ = own_limit(o, "navErr")
-                theirs = (ans.get("gnss") or {}).get("m") or ans.get("noise")          # the GNSS this track is aided by: its usual error
-                if ins_.get("max") is not None and ins_["max"] > (2 * mine_ if mine_ is not None else max(3.0 * (theirs or 0.0), 5.0 * ins_["quiet"])):
+                far = ins_["max"] is not None and ins_["max"] > 2 * mine_ if mine_ is not None else _track_far(ins_.pop("_d"), ans)
+                ins_.pop("_d", None)
+                if far:
                     el["status"] = worst([el["status"], "doubt"])
                     el["why"].append(("insFar", {"max": ins_["max"], "t": ins_.get("t")}))
             except Exception as e:
                 el["numbers"]["ins"] = {"error": str(e)}
         elif not imu:
             el["why"].append(("noImu", {}))
-        if tpos is not None and el["status"] == "ok" and all(c == "noImu" for c, _v in el["why"]) and el["why"]:
+        el["why"].sort(key=lambda w: w[0] in _NOTES)      # what is judged first, then the facts and the notes
+        if tpos is not None and el["status"] == "ok" and all(c in _NOTES for c, _v in el["why"]) and el["why"]:
             el["why"].insert(0, ("navTruth", {"rms": el["numbers"].get("posRms"), "max": el["numbers"].get("posMax")}))
+        if el.pop("_unjudged", False) and el["status"] == "ok":        # its error is a number with nothing to judge it by
+            el["status"] = "partial" if any("rms" in c for c in cons) else "none"
         if not el["why"]:
             el["why"].append(("nav_ok", {"rms": el["numbers"].get("posRms")}))
         if tpos is None and not against and ans.get("ref") != nav["name"]:   # said last: what was found stands before what was not looked at
@@ -1839,62 +1850,118 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
     return out
 
 
-def _off_truth(le: Dict[str, Any], tpos: List[Series], rpos: Optional[List[Series]], gnss: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Where a solution is far from the truth for THIS recording (`reference.far_from_truth`), along the ground and in
-    height, each against its own yardstick: [{what: "" | "Height", spans, max, t0, lim, n (the yardstick, m), k (times
-    it), s (seconds of flight, None: not known), name, limit, of}]. A second at least."""
-    from svcore import chain_nav as cn
-    from svcore import reference as rf
-    out = []
-    usual_h = None
-    if rpos is not None:                                 # the empty cells of a slower receiver are no samples of it
-        rpos = [(lambda t, y: (t[np.isfinite(y)], y[np.isfinite(y)]))(_f(t), _f(y)) for t, y in rpos]
-        rpos = rpos if all(len(q[0]) for q in rpos) else None
-    if rpos is not None and gnss and len(rpos) > 2 and len(tpos) > 2:
-        late = [(_f(t) - gnss["lag"], y) for t, y in rpos]
-        rh = cn.lla_errors(tpos, late)["height"]
-        rh = rh[np.isfinite(rh)] if rh is not None else []
-        usual_h = float(np.percentile(np.abs(rh), 95)) if len(rh) > 20 else None
-    step, step_h = rf.step_of(tpos[0][1]), rf.step_of(tpos[2][1], 1.0) if len(tpos) > 2 else 0.0
-    track = [_f(tpos[0][0]), _f(tpos[0][1]), np.interp(_f(tpos[0][0]), _f(tpos[1][0]), _f(tpos[1][1]))]
-    for what, d, unit, st in (("", le["horiz"], gnss["m"] if gnss else None, step), ("Height", le["height"], usual_h, step_h)):
-        if d is None or not np.isfinite(d).any():
-            continue
-        f = rf.far_from_truth(le["t"], d, unit, st)
-        spans = nc.stretches(le["t"], d, f["limit"], 1.0) if f["limit"] > 0 else []
-        if not spans:
-            continue
-        top = max(spans, key=lambda q: q["peak"])
-        v = rf._speed(track, top["tPeak"]) if not what else None
-        out.append({"what": what, "spans": spans, "max": top["peak"], "t0": spans[0]["t0"], "limit": f["limit"], "n": f["unit"], "k": top["peak"] / f["unit"],
-                    "s": top["peak"] / v if v and v > 1.0 else None, "name": gnss["name"] if gnss else "", "of": f["of"]})
-    return out
+_NOTES = ("navLost", "navLate", "navVelSteady", "navAttSteady", "navMost", "navJumps", "navStdOver", "navStdUnder", "noImu")
 
 
-def _left_truth(el: Dict[str, Any], code: str, ref: Sequence[Series], mine: Sequence[Series], axes: Sequence[str], period: Optional[float]) -> None:
-    """A solution's velocity or attitude against the truth's with no limit of a person's: it left what is usual for it in
-    this recording, or it stands off by a steady offset beyond its scatter (chain_nav.left_usual) - the axis farthest out
-    is said."""
-    from svcore import chain_nav as cn
-    left, steady = [], []
-    for name, r, m in zip(axes, ref, mine):
+def _judged(el: Dict[str, Any], row: Dict[str, Any], ans: Dict[str, Any], height: Optional[Dict[str, Any]], nav: Dict, tpos: List[Series],
+            pos: List[Series], read: Reader) -> None:
+    """What `reference.compare` judged of a solution's place (and here of its height) into its element: a doubt with what it
+    is measured by, the facts of each loss of the GNSS, a note of its delay; its own uncertainty against its error."""
+    gnss = ans.get("gnss") or {}
+    for what, j in (("", row["judge"]), ("Height", height)):
+        if not j:
+            continue
+        if j["verdict"] == "doubt":
+            el["status"] = worst([el["status"], "doubt"])
+            el["spans"] += [{**s, "what": "height" if what else "truth"} for s in j["spans"]]
+            v = {"max": j["maxIn"], "t0": j["spans"][0]["t0"], "k": j["k"]}
+            if j["by"] == "gnss":
+                el["numbers"].setdefault("limits", {})[what] = j["limit"]
+                el["why"].append(("nav%sOffGnss" % what, {**v, "n": j["base"], "name": gnss.get("name", ""), "s": row["seconds"] if not what else None}))
+            elif j["by"] == "others":
+                el["why"].append(("navOffOthers", {**v, "n": j["base"]}))
+            else:
+                el["why"].append(("nav%sOffSigma" % what, v))
+            if not what and any(x["back"] is False for x in j["lost"]):
+                el["why"].append(("navNotBack", {"t": next(x["t1"] for x in j["lost"] if x["back"] is False)}))
+        elif j["verdict"] is None and not what and j["max"] is not None:
+            el["_unjudged"] = True
+            el["why"].append(("navNumber", {"max": j["max"], "t": j["tMax"]}))
+    if row["judge"]["lost"]:
+        el["numbers"]["lost"] = row["judge"]["lost"]
+        el["why"].append(("navLost", {"lost": row["judge"]["lost"]}))
+    if row.get("lag", 0.0) >= 0.1:
+        el["why"].append(("navLate", {"v": row["lag"]}))
+    if nav.get("std"):                                   # IN6: its own uncertainty against its real error, over the whole recording
+        ts = _f(read(nav["std"])[0])
+        sig = sigma_at(ts, nav["std"], read)
+        c = nav_consistency(tpos, pos, (ts, sig)) if sig is not None else None
+        if c:
+            el["numbers"]["std"] = c
+            if c["verdict"] != "ok":
+                el["why"].append(("navStdOver" if c["verdict"] == "over" else "navStdUnder", c))
+
+
+def _judged_height(nav: Dict, le: Dict[str, Any], tpos: List[Series], rpos: Optional[List[Series]], ans: Dict[str, Any], ids: Sequence[str],
+                   read: Reader) -> Optional[Dict[str, Any]]:
+    """The height's own judgement: against the median error of the GNSS's height, or the uncertainty logged for it."""
+    from svcore import chain_nav as cn, nav_judge as nj, reference as rf
+    if le["height"] is None:
+        return None
+    gnss, base = ans.get("gnss"), None
+    if gnss and rpos is not None and len(rpos) > 2:
+        late = [(t[np.isfinite(y)] - gnss["lag"], y[np.isfinite(y)]) for t, y in ((_f(t), _f(y)) for t, y in rpos)]        # (the empty cells of a slower receiver are no samples of it)
+        if not all(len(q[0]) for q in late):
+            late = None
+        rh = cn.lla_errors(tpos, late)["height"] if late else None
+        if rh is not None:
+            fix = np.isfinite(rh) & ~nj._within(le["t"], ans.get("lost") or [])
+            base = float(np.median(np.abs(rh[fix]))) if fix.sum() >= 20 else None
+    sig = sigma_at(le["t"], stated(nav, ids, "height") or stated(nav, ids, "pos"), read)
+    if base is None and sig is None:
+        return None
+    return {**nj.judge(le["t"], le["height"], base, ans.get("lost") or [], sig, rf.step_of(tpos[2][1], 1.0)), "base": base}
+
+
+def _against_truth(el: Dict[str, Any], what: str, nav: Dict, truth: Optional[Dict], ref: Sequence[Series], mine: Sequence[Series], axes: Sequence[str],
+                   rcv: Optional[Sequence[Series]], ans: Dict[str, Any], ids: Sequence[str], read: Reader) -> None:
+    """A solution's velocity or attitude against the truth's: judged as its place is (svcore/nav_judge.py) - against the
+    receiver's own velocity, or the uncertainty logged for it - and with neither, its size alone. An offset that stands all
+    along is a note, unless the reference states an accuracy and it is larger."""
+    from svcore import chain_nav as cn, nav_judge as nj
+    code, period = ("navVel", None) if what == "vel" else ("navAtt", 360.0)
+    lost = ans.get("lost") or []
+    err, most, notes = {}, None, []
+    for k, (name, r, m) in enumerate(zip(axes, ref, mine)):
         t = _f(r[0])
         e = cn.on(t, m) - _f(r[1])
-        got = cn.left_usual(t, cn.wrap(e, period) if period else e)
-        if got["spans"]:
-            top = max(got["spans"], key=lambda q: q["peak"])
-            w_ = (t >= top["t0"]) & (t <= top["t1"]) & np.isfinite(e)      # the largest there is, as the comparison's table - not the smoothed one it was found by
-            left.append({"axis": name, "max": float(np.max(np.abs(cn.wrap(e, period) if period else e)[w_])) if w_.any() else top["peak"], "t0": got["spans"][0]["t0"], "n": got["usual"], "k": top["peak"] / got["usual"], "spans": got["spans"]})
-        if got["offset"] is not None:
-            steady.append({"axis": name, "v": got["offset"], "k": got["offsetTimes"]})
-    if left:
-        w = max(left, key=lambda x: x["k"])
+        err[name] = (t, cn.wrap(e, period) if period else e)
+        off = nj.steady(*err[name])
+        if off is not None:
+            notes.append({"axis": name, "v": off, "far": False})
+            own = sigma_at(t, stated(truth, ids, "vel" if what == "vel" else "heading" if name == "heading" else "att") or
+                           (stated(truth, ids, "att") if what == "att" else None), read)
+            notes[-1]["far"] = own is not None and off > float(np.nanmedian(own))
+        base = None
+        if rcv is not None and k < len(rcv):
+            re_ = cn.on(t, rcv[k]) - _f(r[1])
+            fix = np.isfinite(re_) & ~nj._within(t, lost)
+            base = float(np.median(np.abs(re_[fix]))) if fix.sum() >= 20 else None
+        sig = sigma_at(t, stated(nav, ids, what if what == "vel" or name != "heading" else "heading") or (stated(nav, ids, "att") if what == "att" else None), read)
+        j = nj.judge(t, err[name][1] - (np.sign(np.nanmedian(err[name][1])) * off if off is not None else 0.0), base, lost, sig)
+        if j["max"] is None:
+            continue
+        x = {"axis": name, "max": j["maxIn"] if j["verdict"] == "doubt" else j["max"], "t0": j["spans"][0]["t0"] if j["spans"] else j["tMax"], "j": j, "k": j["k"]}
+        if most is None or (j["verdict"] == "doubt", x["max"]) > (most["j"]["verdict"] == "doubt", most["max"]):
+            most = x
+    if most is not None and most["j"]["verdict"] == "doubt":
         el["status"] = worst([el["status"], "doubt"])
-        el["spans"] += [{**s, "what": code} for s in w.pop("spans")]
-        el["why"].append((code + "Off", w))
-    elif steady:
-        el["status"] = worst([el["status"], "doubt"])
-        el["why"].append((code + "Steady", max(steady, key=lambda x: x["k"] or np.inf)))
+        el["spans"] += [{**s, "what": code} for s in most["j"]["spans"]]
+        el["why"].append((code + ("OffGnss" if most["j"]["by"] == "gnss" else "OffSigma"), {"axis": most["axis"], "max": most["max"], "t0": most["t0"], "k": most["k"]}))
+    elif most is not None:
+        el["numbers"][what + "Most"] = {"axis": most["axis"], "max": most["max"], "t": most["t0"]}
+    if notes:
+        n = max(notes, key=lambda x: (x["far"], x["v"]))
+        if n["far"]:
+            el["status"] = worst([el["status"], "doubt"])
+        el["why"].append((code + ("SteadyFar" if n["far"] else "Steady"), {"axis": n["axis"], "v": n["v"]}))
+
+
+def _track_far(d: Tuple[np.ndarray, np.ndarray], ans: Dict[str, Any]) -> bool:
+    """Whether the IMU + GPS track left the solution: by the same rule, against the GNSS that aids it."""
+    from svcore import nav_judge as nj
+    base = (ans.get("gnss") or {}).get("m")
+    return base is not None and nj.judge(*d, base, ans.get("lost") or [])["verdict"] == "doubt"
 
 
 def innovations_check(ids: Sequence[str], read: Reader, o: Dict) -> List[Dict]:
@@ -1954,8 +2021,7 @@ def imu_track(read: Reader, imu: Dict, att: Sequence[str], rcv: Dict, nav: Dict)
     d = np.hypot(n - pn[0], e - pn[1])
     ok = np.isfinite(d)
     k = int(np.argmax(np.where(ok, d, -1)))
-    from svcore.reference import quietest
-    return {"rms": float(np.sqrt(np.mean(d[ok] ** 2))), "max": float(d[k]), "t": float(t[k]), "quiet": quietest(t, d)}
+    return {"rms": float(np.sqrt(np.mean(d[ok] ** 2))), "max": float(d[k]), "t": float(t[k]), "_d": (t, d)}
 
 
 def _ins_alone_why(al: Dict) -> Tuple[str, Dict]:

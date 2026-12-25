@@ -30,6 +30,13 @@ export const loadVectorOps = (): Promise<void> => import("./vectorOps").then((m)
   if (w.requestIdleCallback) w.requestIdleCallback(go, { timeout: 3000 }); else setTimeout(go, 1500);
 }
 
+/** The error angle where two quaternions are held against each other number by number (vectorOps.ts) */
+export const quatAngleItem = (ids: string[]): MenuItem[] => vectorOps?.quatAngleItem(ids) ?? [];
+export const quatAngles = (pairs: [string, string][]): (() => Promise<void>) | null => {
+  const ops = vectorOps, sets = ops ? pairs.map((p) => ops.quatPair(p)).filter((x) => x !== null) : [];
+  return ops && sets.length ? () => ops.plotErrorAngles(sets) : null;
+};
+
 export function twoLabel(op: string, a: string, b: string, swap = false): string {
   const [x, y] = swap ? [b, a] : [a, b];
   return op === "absdiff" ? `|${x} − ${y}|` : `${x} ${SYM[op]} ${y}`;
@@ -128,6 +135,7 @@ export function quickOpItems(sel: string[], plotId?: string, room?: number): Men
   }
   if (ids.length === 2) {
     const [a, b] = ids, la = lab.get(a)!, lb = lab.get(b)!;
+    out.push(...quatAngleItem(ids));
     for (const [op, swap] of TWO_OPS) {
       const text = twoLabel(op, la, lb, swap);
       out.push({ cmd: `sel-${op}${swap ? "-ba" : ""}`, label: text, run: go(() => makeOne(op, swap ? [b, a] : [a, b], fix(text), plotId)) });

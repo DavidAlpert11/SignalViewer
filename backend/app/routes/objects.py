@@ -10,7 +10,7 @@ import numpy as np
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from app.common import fail
+from app.common import fail, heavy
 from app.store import store
 from svcore.decimate import path_thin
 
@@ -200,3 +200,13 @@ def objects_similar(req: SimilarRequest):
         fail(404, f"No open file with id {req.run!r}.")
     run = store.get(req.run).run
     return {"families": families([(f"{req.run}/{n}", n) for n in run.signals], req.loose)}
+
+
+@router.get("/api/runs/{run_id}/quaternions")
+async def run_quaternions(run_id: str):
+    """The recording's sets of four signals that are a quaternion, how they are written and which way they turn, with what in the
+    recording shows it (svcore/quats.py) - the page asks about them once"""
+    from svcore import quats
+    if run_id not in store.runs:
+        fail(404, "This file is not open any more.")
+    return {"quaternions": await heavy(quats.of_run, store, run_id)}

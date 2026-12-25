@@ -5,7 +5,7 @@
 import type { ChainResult, ChainElement } from "./api";
 import type { LineStyle } from "./store/model";
 
-export const CHAIN_MARK: Record<string, string> = { ok: "✔", limit: "◐", doubt: "?", error: "✖", inactive: "–", none: "?" };
+export const CHAIN_MARK: Record<string, string> = { ok: "✔", partial: "◐", limit: "◐", doubt: "?", error: "✖", inactive: "–", none: "?" };
 const leaf = (id: string) => id.slice(id.indexOf("/") + 1).replace(/ \[[^\]]*\]$/, "");
 const last = (id: string) => leaf(id).split(/[./]/).pop()!.toLowerCase();
 

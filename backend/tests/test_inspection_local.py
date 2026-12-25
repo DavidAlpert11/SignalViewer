@@ -205,5 +205,5 @@ def test_the_automatic_report_opens_with_the_scene_of_a_run_in_metres():
     mission = [{"kind": "part", "part": "chain", "arg": "mission", "opts": [], "runs": rids}]
     expand_all(s, "⟦0⟧", mission, "en")
     assert next(p for i in mission for p in i.get("plots", []) if p.get("mode") == "3d")["geo"]["objects"][0]["reach"] == 0.3
-    assert [q["name"] for q in geo["places"]] == ["Bridge", "1", "2"]       # the structure, and where the first two departures were
+    assert [q["name"] for q in geo["places"]] == ["Bridge", "1"]       # the structure, and where it was hit
     assert [o["name"] for o in objs] == ["true", "nav", "target"] and all((o["kind"], o["reach"]) == ("drone", 0.3) for o in objs)

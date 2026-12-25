@@ -166,6 +166,7 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     // F20: several files at once get a suggestion for several files (Compare), not for the first one
     // 26.U7: each file's data quality, checked in the background (a note when there is something to say)
     void checkQuality(res.opened.filter((o) => o?.id).map((o) => o.id as string));
+    void import("./quatDefs").then((m) => m.askQuaternions(res.opened.filter((o) => o?.id).map((o) => o.id as string)));
     opened = res.opened.filter((o) => o?.id).map((o) => o.id as string);
     // 1.40: a file a decoding template fits - said once, Decode in the toast (in the background)
     void offerDecodings(opened);

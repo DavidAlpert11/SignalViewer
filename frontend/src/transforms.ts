@@ -4,6 +4,7 @@ import { translate } from "./i18n";
 import { withEditPeers } from "./peers";
 import { signalUnit } from "./units";
 import { displayX } from "./xRefs";
+import { angleConversion } from "./units";
 
 /** Human-readable form of a change made on a signal: "y = 2·abs(x) + 1, t + 0.5". */
 export function describeTransform(tf?: SignalTransform | null): string {
@@ -45,7 +46,7 @@ interface Step { expr?: string; scale?: number; offset?: number; dt?: number; un
 
 /** Analysis operation -> an in-place step (every one-signal operation has one). */
 export function opToStep(op: string, p: { seconds?: number; cutoff?: number; gain?: number; bias?: number; expr?: string; hz?: number;
-  shift?: number; f1?: number; f2?: number; rad?: boolean }): Step | null {
+  shift?: number; f1?: number; f2?: number; rad?: boolean; unit?: string | null }): Step | null {
   const sec = p.seconds && p.seconds > 0 ? p.seconds : 0.1, fc = p.cutoff ?? 10;     // 26.A3: windows in seconds
   switch (op) {
     // hz: of the updates at that rate (a slower signal logged fast)
@@ -62,6 +63,9 @@ export function opToStep(op: string, p: { seconds?: number; cutoff?: number; gai
     case "exprx": return p.expr?.trim() ? { expr: p.expr.trim() } : null;     // the user's own f(x), e.g. x*8, sin(x)
     // ANC C2: the formula functions most used on one signal (svcore/sigfuncs.py); a time shift is the change's own dt
     case "shift": return p.shift ? { dt: p.shift } : null;
+    case "wrap360": return { expr: p.rad ? "x - 2*pi*floor(x/(2*pi))" : "wrap360(x)" };
+    case "wrap180": return { expr: p.rad ? "x - 2*pi*floor((x + pi)/(2*pi))" : "wrap180(x)" };
+    case "todeg": case "torad": { const c = angleConversion(op, p.unit); return { scale: c.scale, unit: c.to }; }
     case "unwrap": return { expr: p.rad ? "unwrap(x, 2*pi)" : "unwrap(x)" };
     case "demean": return { expr: "demean(x)" };
     case "detrend": return { expr: "detrend(x)" };
@@ -74,9 +78,10 @@ export function opToStep(op: string, p: { seconds?: number; cutoff?: number; gai
 
 /** ANC C2: the One-signal operations that are formula functions - a NEW signal of them is the formula in x
  *  (shift: shift(x, s), the values moved later on the same samples). */
-export const FX_ONE_OPS = new Set(["shift", "unwrap", "demean", "detrend", "envelope", "bandpass", "movstd"]);
+export const FX_ONE_OPS = new Set(["shift", "unwrap", "demean", "detrend", "envelope", "bandpass", "movstd", "wrap360", "wrap180", "todeg", "torad"]);
 export function opFormula(op: string, p: Parameters<typeof opToStep>[1]): string | null {
   if (op === "shift") return p.shift ? `shift(x, ${p.shift})` : null;
+  if (op === "todeg" || op === "torad") return op === "todeg" ? "deg(x)" : "rad(x)";
   return FX_ONE_OPS.has(op) ? opToStep(op, p)?.expr ?? null : null;
 }
 
@@ -200,29 +205,3 @@ export async function clearAllEdits() {
   await setSpecs(Object.fromEntries(ids.map((id) => [id, null])), translate(st.lang, "tfRemoved", { n: ids.length }));
 }
 
-/** One action: every derived signal deleted. Undo recreates them from their formulas
- *  and puts them back in the plots. */
-export async function deleteAllDerived() {
-  const st = useApp.getState();
-  const d = st.runs.find((r) => r.format === "derived");
-  if (!d || !d.signals.length) return;
-  const items = d.signals.map((s) => ({ name: s.name, op: s.op!, sources: s.sources!, params: s.params }));
-  const edits = Object.fromEntries(d.signals.filter((s) => s.transform).map((s) => [s.id, s.transform!]));   // IV1
-  for (const s of d.signals) await api.deleteDerived(s.name).catch(() => {});
-  const wsBefore = st.ws;
-  st.commit((ws) => {
-    ws.tabs.forEach((tb) => tb.plots.forEach((p) => { p.signals = p.signals.filter((x) => !x.sig.startsWith("derived/")); }));
-    return ws;
-  });
-  useApp.setState({ runs: await api.listRuns() });
-  // F12: the Undo puts back the workspace as it was before the delete, so it is valid only until the
-  // next workspace change (undoesWs) - it once stayed and wiped later changes - and it is a commit
-  // (an undo step like any other), not a direct write
-  st.toast({ kind: "info", text: translate(st.lang, "derivedAllDeleted", { n: items.length }), undoesWs: true,
-    action: { label: translate(st.lang, "undo"), run: async () => {
-      let r = await api.restoreDerived(items);
-      if (Object.keys(edits).length) r = { ...r, runs: (await api.setTransformSpecs(edits)).runs };
-      useApp.setState({ runs: r.runs, dataVersion: useApp.getState().dataVersion + 1 });
-      useApp.getState().commit(() => structuredClone(wsBefore));
-    } } });
-}

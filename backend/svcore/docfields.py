@@ -38,8 +38,9 @@ class Context:
     condition's stretches in a file."""
     def __init__(self, signal: Callable[[str], Signal], is_state: Callable[[str], bool],
                  condition: Callable[[dict, str], dict], derive: Callable[[str, List[Signal], List[bool]], Signal],
-                 runs: List[str]):
+                 runs: List[str], turn: Callable[[str], Optional[float]] = lambda sid: None):
         self.signal, self.is_state, self.condition, self.derive, self.runs = signal, is_state, condition, derive, runs
+        self.turn = turn                       # the full turn of an angle that wraps (Store.turn_of), else None
 
 
 def _vars_in(node: ast.AST) -> List[int]:
@@ -258,7 +259,8 @@ def _evaluate_one(f: dict, ctx: Context, env: Dict[str, float]):
                 (t, y), sid = series(node.args[0])
                 from svcore.decimate import hold_at, interp_at
                 tt, yy, when = np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64), _number(ev(node.args[1]))
-                v = hold_at(tt, yy, when) if (isinstance(node.args[0], ast.Name) and ctx.is_state(sid)) else interp_at(tt, yy, when)
+                v = hold_at(tt, yy, when) if (isinstance(node.args[0], ast.Name) and ctx.is_state(sid)) else \
+                    interp_at(tt, yy, when, ctx.turn(sid) if isinstance(node.args[0], ast.Name) else None)
                 if v is None or not np.isfinite(v):
                     raise FieldError("No value at %s s (outside the signal's samples)." % format_value(when))
                 return float(v)

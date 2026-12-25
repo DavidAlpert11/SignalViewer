@@ -45,7 +45,9 @@ def test_every_count_is_the_lists(matrix, name):
     # a mark is an item's, or a short event's with a name of its own: a healthy run has no item's mark
     flags = s.overview(rid)["flags"]
     assert set(got["flags"]) <= set(range(len(flags))) and (got["n"] or not got["flags"])
-    assert got["n"] == (0 if name == "02_" else got["n"]) and (name == "02_" or got["n"] >= 1)
+    assert (got["n"] == 0) == (name in ("02_", "14_"))          # healthy; and a height with nothing to judge it by: its size is said, no verdict
+    if name == "14_":
+        assert "The height of" in f["note"] and "nothing here says how much is much" in f["note"]
     if name in ("02_", "04_", "12_", "15_"):                                         # the report's table counts the same
         md = expand_all(s, "⟦0⟧", [{"kind": "part", "part": "gaps", "arg": "", "opts": [], "runs": [rid]}], "en")[0]
         k = re.search(r"- (\d+) departures", md)

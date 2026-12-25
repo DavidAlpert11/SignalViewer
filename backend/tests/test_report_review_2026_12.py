@@ -119,7 +119,7 @@ def test_two_runs_with_nothing_declared_have_no_heading_over_nothing(pair):
     for md in (en, he):
         assert "--profile" not in md.split("```")[0] and "[[profile" not in md      # no command line / markup for a reader
     # 9: ONE line says nothing was declared; no Results line and no Coverage table about verdicts that do not exist
-    assert en.count("**No limit was given**") == 1 and "no limit was given (a checks file or a profile)" in en
+    assert en.count("**No limit was given**") == 1 and "acceptable or not (no limit was given)" in en
     assert "## Results" not in en and "## Coverage" not in en and "| 0 | 0 | 0 | 0 |" not in en
     assert "No verdict was affected" not in en and "**Verdicts.**" not in en and "**Data quality gate.**" not in en
     # RP-1: both recordings usable - no Data quality table of two "usable" rows (the method's line says it)

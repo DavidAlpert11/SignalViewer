@@ -113,7 +113,7 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
         w = win or {"t0": -np.inf, "t1": np.inf}
         seen = np.abs(err[(tm >= w["t0"]) & (tm <= w["t1"]) & np.isfinite(err)])
         out.append({"id": m, "kind": "loop", "words": {"m": _iso(m)}, "rests": rests, "often": often, "most": float(seen.max()) if len(seen) else None, "e": e, "level": level, "episodes": eps, "order": order_of(m), "signals": [c, m],
-                    "signed": _hold(g, tm, err)})
+                    "signed": _hold(g, tm, err), "sampled": gaps.sampled(g, tm, err)})
     out += _navigation(store, rid, g)
     out += _missing(store, rid, g)
     judged = {c["signals"][1] for c in out if c["kind"] == "loop"}      # a signal with a command is said against it, once
@@ -251,7 +251,7 @@ def _navigation(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
         level, eps = gaps.episodes(g, e, floor=1.0)
         out.append({"id": "nav:" + c["name"], "kind": "nav", "words": {"o": _iso(c["name"]), "r": _iso(ref["name"])}, "e": e, "level": level, "episodes": eps,
                     "order": 0 if c.get("cls") == "receiver" else 1, "signals": [i.split("/", 1)[1] for i in (c.get("local") or [b["latId"], b["lonId"]])],
-                    "north": _hold(g, b["t"], north), "east": _hold(g, b["t"], east)})
+                    "sampled": gaps.sampled(g, b["t"], np.hypot(north, east)), "north": _hold(g, b["t"], north), "east": _hold(g, b["t"], east)})
     return out
 
 

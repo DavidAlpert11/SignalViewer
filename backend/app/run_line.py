@@ -10,7 +10,7 @@ log = logging.getLogger(__name__)
 
 W: Dict[str, Dict[str, str]] = {
     "en": {"dip": "{sig} went from {l} to {v}{u} for {d} and came back, at {t}", "gap": "No samples for {d}, from {t}", "stuck": "{sig} held {v}{u} for {d}, from {t}",
-           "spike": "{sig} jumped to {v}{u} and back, at {t}", "saturated": "{sig} stood flat at {v}{u}, the end of its own range, for {d}, from {t}",
+           "spike": "{sig} jumped to {v}{u} and back, at {t}", "saturated": "{sig} stood flat at {v}{u}, its {edge} recorded value, for {d}, from {t}",
            "repeats": "{sig} repeats the same few values again and again for {d}, from {t}", "also": "Also: {list}.", "and_more": "; {n} more",
            "holds": "It also holds: {list}.", "level": "{sig} went from {l} to {v}{u} at {t} and stayed there", "units": "{sig} ({ua}) and {b} ({ub}) are one quantity in two units",
            "with1": ", and {b} with it", "with2": ", and {b} and {c} with it", "withN": ", and {b} and {n} more signals with it",
@@ -18,7 +18,7 @@ W: Dict[str, Dict[str, str]] = {
            "looked": "Looked at {k} of {n} signals for gaps, spikes, short drops, frozen values, a level that changed and stayed, oscillation, one quantity in two units and commands not followed.",
            "not": " Not looked for: a slow drift, a wrong scale, a smooth line that stops.", "at": "at {t}", "s": "{t} s", "clock": "{t}", "d": "{d} s", "d1": "1 s"},
     "he": {"dip": "{sig} עבר מ־{l} ל־{v}{u} למשך {d} וחזר, ב{t}", "gap": "אין דגימות במשך {d}, מ{t}", "stuck": "{sig} נשאר על {v}{u} במשך {d}, מ{t}",
-           "spike": "{sig} קפץ ל־{v}{u} וחזר, ב{t}", "saturated": "{sig} עמד שטוח על {v}{u}, קצה התחום של עצמו, במשך {d}, מ{t}",
+           "spike": "{sig} קפץ ל־{v}{u} וחזר, ב{t}", "saturated": "{sig} עמד שטוח על {v}{u}, הערך {edge} שהוקלט לו, במשך {d}, מ{t}",
            "repeats": "{sig} חוזר שוב ושוב על אותם ערכים במשך {d}, מ{t}", "also": "ועוד: {list}.", "and_more": "; ועוד {n}",
            "holds": "יש בו גם: {list}.", "level": "{sig} עבר מ־{l} ל־{v}{u} ב{t} ונשאר שם", "units": "{sig} ({ua}) ו־{b} ({ub}) הם אותו גודל בשתי יחידות",
            "with1": ", ויחד איתו {b}", "with2": ", ויחד איתו {b} ו־{c}", "withN": ", ויחד איתו {b} ועוד {n} סיגנלים",
@@ -47,12 +47,14 @@ def _iso(s: str) -> str:
 
 
 def line(store, rid: str, lang: str = "en") -> Dict[str, Any]:
-    """The line of `_found` with the navigation in it, where the recording has one: what it was compared with is always said,
-    and a gap that stands out - or nothing to compare it with, where nothing else stands out - is the first word. `nav`:
-    {ref, kind, choices, against, said} for the page's *Compared with*. `short`: the largest finding alone, "" when nothing
-    was found - what a person who wants one short line reads."""
+    """The first item of the recording's list (app/departures.py: the report's first sentence, the line over the map), what else
+    is in it, and what the navigation was compared with - or that it was not checked, in the short line too. `nav`: {ref,
+    kind, choices, against, said} for the page's *Compared with*. `short`: the first item alone, "" when nothing was found
+    and the navigation was checked - what a person who wants one short line reads."""
     from app import run_nav
+    from app.departures import unchecked
     out = _found(store, rid, lang)
+    said_ = out.pop("navSaid")
     try:
         a = run_nav.navigation(store, rid, lang)
     except Exception:                                    # the line stands without it
@@ -63,18 +65,15 @@ def line(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     q = a["said"]
     w = W.get(lang, W["en"])
     out["nav"] = {k: a[k] for k in ("ref", "kind", "choices")} | {"said": q}
-    top = (out["list"]["items"] or [None])[0]             # one order for the line, the strip and the report: it leads where it leads the list
-    leads = q["leads"] and (top is None or top["kind"] == "nav")
-    if q["head"] and (leads or not out["n"] and not out.get("tied")):
-        rest = "" if not out["n"] and not out.get("tied") else out["head"] + " "
+    if q["head"] and not out["n"]:                       # nothing stands out: how near the navigation stayed to what it was compared with
         more = out["lead"][:-len(out["looked"])].strip() if out["lead"].endswith(out["looked"]) else ""
-        brief = " ".join(x for x in (q["lead"], q["against"], rest.strip(), more) if x)
+        brief = " ".join(x for x in (q["lead"], q["against"], more) if x)
         top = (a.get("nav") or [a.get("together")])[0] if a["nav"] or a.get("together") else a.get("jump")
         at = top["t"] if top else None
-        return {**out, "head": q["head"], "brief": brief, "lead": brief + " " + (w["else"] + ". " if not rest else "") + out["looked"], "short": q["short"] or out["short"],
+        return {**out, "head": q["head"], "brief": brief, "lead": brief + " " + w["else"] + ". " + out["looked"], "short": unchecked(q["short"], q, lang),
                 "t0": at, "t1": at, "signal": None}
-    said = " ".join(x for x in (q["head"], q["lead"], q["against"]) if x)
-    return {**out, "brief": (out["brief"] + " " + said).strip(), "lead": (out["lead"][:-len(out["looked"])] + said + " " + out["looked"]).strip()}
+    said = " ".join(x for x in ((q["against"],) if said_ else (q["head"], q["lead"], q["against"])) if x)
+    return {**out, "short": unchecked(out["short"], q, lang), "brief": (out["brief"] + " " + said).strip(), "lead": (out["lead"][:-len(out["looked"])] + said + " " + out["looked"]).strip()}
 
 
 SAID = 3                     # departures after the first that are said in words
@@ -109,21 +108,22 @@ def _notes(store, rid: str, ov: Dict[str, Any], w: Dict[str, str]) -> List[Dict[
 def _found(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     """{head, lead, t0, t1, signal, n (all the findings), looked, signals}: head None never - "nothing stands out" is said
     with what was looked at."""
-    from app.departures import departures, listed, short_of, text_of
+    from app.departures import departures, leads_with, listed, short_of, text_of
     w = W.get(lang, W["en"])
     lr = store.get(rid)
     ov = store.overview(rid)
     d = departures(store, rid, lang)
-    kept = [q for q in d["items"] if q["kind"] != "nav"]        # (the navigation's own sentence: `line`)
+    kept = d["items"]
     n_num = sum(1 for s in lr.run.signals.values() if not s.labels)
     looked = w["looked"].format(k=min(ov["scanned"], n_num), n=n_num) + w["not"]
     notes = _notes(store, rid, ov, w)
     holds = w["holds"].format(list="; ".join(x["text"] for x in notes)) + " " if notes else ""
     from app.run_gaps import run_gaps
     tied = run_gaps(store, rid, lang)
-    out: Dict[str, Any] = {"n": len(d["items"]), "list": listed(store, rid, d, lang, tied), "notes": notes, "signals": n_num, "looked": looked, "t0": None, "t1": None, "signal": None}
-    # WA-10: one gap that keeps following another says more than the largest one alone - it leads the line
-    if tied["head"]:
+    out: Dict[str, Any] = {"n": len(d["items"]), "list": listed(store, rid, d, lang, tied), "notes": notes, "signals": n_num, "looked": looked, "t0": None, "t1": None, "signal": None,
+                           "navSaid": any(q["kind"] == "nav" for q in kept)}
+    # WA-10: the first item keeps following another, or another it: said with it - never in place of what the list opens with
+    if kept and leads_with(tied, kept[0]):
         first = tied["links"][0] if not tied["chain"] else next(q for q in tied["links"] if q["a"] == tied["chain"][0] and q["b"] == tied["chain"][1])
         src = next(c for c in tied["gaps"] if c["id"] == first["a"])
         e = next((x for x in reversed(src["episodes"]) if x["t0"] <= first["t"][0] + 1e-6), src["episodes"][0])

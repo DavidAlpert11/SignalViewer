@@ -1,10 +1,9 @@
-"""What went wrong in a recording, in order of weight - ANY recording, in plain sentences (owner, 2026-12-24: "the wow is
+"""What went wrong in a recording, in one order - ANY recording, in plain sentences (owner, 2026-12-24: "the wow is
 focusing on the main thing and not on the trivial"). One list, made once: the report's first screen says its first three, its
 table all of them in time order, its scene opens on the first, and the line over the app's map reads the same sentences.
 
-The weight is one rule, no list of kinds: what the run was sent to do comes first (a waypoint, a target: its aims are the
-recording's own); everything else by how many times over its usual it was - usual in THIS recording, or the bound the app
-judged it by where the recording has no usual - and by how much of the recording it lasted. A departure is measured, its cause
+The order (app/tiers.py) is by tier: an aim missed, the navigation, what did not follow its command or left its level, a limit
+reached and samples missing; inside a tier by the peak against the signal's own usual outside it. A departure is measured, its cause
 is not known: nothing here says why."""
 import logging
 import math
@@ -13,6 +12,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from app.tiers import BROKE
 from svcore.time_axis import unit_off
 
 log = logging.getLogger(__name__)
@@ -23,54 +23,58 @@ W: Dict[str, Dict[str, str]] = {
         "wp_believed": "guidance itself recorded {b} m to it at that moment", "wp_what": "waypoint {k} missed", "runs": "in {k} of {n} runs, the worst {run}", "runs1": "in 1 of {n} runs: {run}",
         "loop": "{m} was up to {d} away from its command", "loop_usual": "usually within {u}", "loop_step": "more ({m}) only while it was answering a step of its command", "loop_what": "{m} away from its command",
         "nav_usual": "usual for {g} here: {n} m, its delay taken out", "nav_own": "usual between them: {n} m", "nav_what": "{o} away from {r}",
-        "stand1": "{list} stood at its {edge} value, {v}", "stand": "{list} stood at the end of their range", "max": "highest", "min": "lowest",
-        "stand_what": "{list} at the end of its range", "share": "{p} % of the recording", "longest": "the longest {s}",
+        "stand1": "{list} held its {edge} recorded value, {v}", "stand": "{list} held their largest recorded values", "max": "largest", "min": "smallest",
+        "end1": "{list} stood at the end of its range, {v}", "end": "{list} stood at the end of their range",
+        "stand_what": "{list} at its {edge} recorded value for {d} s", "stand_whats": "{list} at their largest recorded values for {d} s",
+        "end_what": "{list} at the end of its range for {d} s", "end_whats": "{list} at the end of their range for {d} s", "share": "{p} % of the recording", "longest": "the longest {s}",
         "missing": "{s} has no samples", "missing_what": "{s} without samples", "frozen": "{s} held {v} and never moved again", "frozen_what": "{s} frozen",
         "bias": "{s} was off by {v} all along", "bias_lim": "more than {lim}", "bias_what": "{s} off all along",
         "bound": "{s} reached {v}", "bound_lim": "outside {lim}", "bound_what": "{s} out of its bounds",
         "at": "at {t} s", "for": "for {d} s", "span": "{a} – {b} s", "to_end": "to the end", "from_end": "from {t} s to the end", "with": "At the same time: {list}.", "in": ", in {p}",
         "end_closing": "**The recording ends {d} m from the target**, still closing.", "end_passed": "**The nearest to the target was {d} m**, at {t} s.",
-        "none": "Nothing stands out.", "not": "a slow drift, a wrong scale, a smooth line that stops",
+        "none": "Nothing stands out.", "unchecked": "Its navigation was not checked: nothing to compare it with", "not": "slow drift; wrong scale; a smooth line that stops",
         "stopped": "{s} stopped moving and stood at {v}", "stopped_more": "its command went up to {d} away from there", "stopped_what": "{s} not moving",
         "lost": "{s} gave nothing", "lost_more": "while {c} was commanded", "lost_what": "{s} at 0",
         "held": "{s} stood still at {v}", "held_more": "while the way to the waypoint turned by {d}°; before that it never stood for more than {u}", "held_what": "{s} standing still",
         "slowed": "{s} moved no faster than {v}/s", "slowed_more": "before that it moved at up to {b}/s", "slowed_what": "{s} held back",
-        "height": "The height of {s} was off by up to {d} m", "height_own": "usual for it here: {n} m", "height_what": "the height of {s} off",
+        "height": "The height of {s} was off by up to {d} m", "height_own": "{k} × the uncertainty it logged of itself", "height_what": "the height of {s} off",
         "odd": "{s} left the other {n} of its kind", "odd_more": "{v} against {o}", "odd_what": "{s} away from the others of its kind",
         "late": "{s} is {v} s late", "late_more": "it stands {d} m behind along the way for it; {r} m are left once that is taken out", "late_what": "{s} late",
         "target": "{s} was missed by {d} m", "target_what": "{s} missed", "off_way": "The way to waypoint {k} went {d} m off its line", "off_way_others": "the other ways up to {m} m", "off_way_what": "the way to waypoint {k} off its line",
         "posvel": "The position of {s} did not move as its own velocity says", "posvel_more": "up to {d} m/s between them", "posvel_what": "{s}: position against velocity",
         "high_home": "Its heights, read as above the sea, would put it {d} m under the ground: they are drawn as above the place where it began.", "high_ground": "Its heights, read as above the sea, would put it {d} m under the ground: it is drawn on the ground.",
-        "unplaced": "The positions are in metres ({list}) and nothing says where they start, so there is no map: the distances are right.", "ahead": "It ended {d} m before waypoint {k}.", "air": "The recording ends in the air, {h} m above where it began.", "absent": "Not in the recording: {list}.",
+        "unplaced": "The positions are in metres ({list}) and nothing says where they start, so there is no map: the distances are right.", "ahead": "It ended {d} m before waypoint {k}.", "air": "The recording ends in the air, {h} m above where it began.", "above": "The recording ends {h} m above where it began.", "height_only": "The height of {s} was off by up to {d} m, at {t} s; nothing here says how much is much.", "absent": "Not in the recording: {list}.",
         "stage_navigation": "a navigation solution", "stage_guidance": "guidance", "stage_control": "control loops", "stage_actuators": "actuators",
-        "dip_what": "{s} out of its level", "gap_what": "samples missing", "stuck_what": "{s} frozen", "spike_what": "{s} jumping", "saturated_what": "{s} flat at its end value",
+        "dip_what": "{s} out of its level", "gap_what": "samples missing", "stuck_what": "{s} frozen", "spike_what": "{s} jumping", "saturated_what": "{s} flat at its {edge} recorded value",
         },
     "he": {
         "wp": "נקודת ציון {k} נחלפה במרחק {d} מ׳", "wp_others": "האחרות בתוך {m} מ׳", "wp_skip": "נקודת ציון {k} דולגה: {d} מ׳ בקרוב ביותר",
         "wp_believed": "ההנחיה עצמה הקליטה באותו רגע {b} מ׳ אליה", "wp_what": "נקודת ציון {k} הוחמצה", "runs": "ב־{k} מתוך {n} ריצות, הגרועה {run}", "runs1": "ב־1 מתוך {n} ריצות: {run}",
         "loop": "{m} התרחק עד {d} מהפקודה שלו", "loop_usual": "בדרך כלל בתוך {u}", "loop_step": "יותר ({m}) רק כשענה למדרגה בפקודה שלו", "loop_what": "{m} רחוק מהפקודה שלו",
         "nav_usual": "הרגיל כאן ל־{g}: {n} מ׳, בלי ההשהיה שלו", "nav_own": "הרגיל ביניהם: {n} מ׳", "nav_what": "{o} רחוק מ־{r}",
-        "stand1": "{list} עמד בערך {edge} שלו, {v}", "stand": "{list} עמדו בקצה התחום שלהם", "max": "הגבוה ביותר", "min": "הנמוך ביותר",
-        "stand_what": "{list} בקצה התחום", "share": "{p} % מההקלטה", "longest": "הארוך ביותר {s}",
+        "stand1": "{list} נשאר על הערך {edge} שהוקלט לו, {v}", "stand": "{list} נשארו על הערכים הקיצוניים שהוקלטו להם", "max": "הגדול ביותר", "min": "הקטן ביותר",
+        "end1": "{list} עמד בקצה התחום שלו, {v}", "end": "{list} עמדו בקצה התחום שלהם",
+        "stand_what": "{list} על הערך {edge} שהוקלט לו במשך {d} שניות", "stand_whats": "{list} על הערכים הקיצוניים שהוקלטו להם במשך {d} שניות",
+        "end_what": "{list} בקצה התחום שלו במשך {d} שניות", "end_whats": "{list} בקצה התחום שלהם במשך {d} שניות", "share": "{p} % מההקלטה", "longest": "הארוך ביותר {s}",
         "missing": "ל־{s} אין דגימות", "missing_what": "{s} בלי דגימות", "frozen": "{s} נעצר על {v} ולא זז יותר", "frozen_what": "{s} קפוא",
         "bias": "{s} הוסט ב־{v} לאורך כל ההקלטה", "bias_lim": "יותר מ־{lim}", "bias_what": "{s} מוסט לאורך ההקלטה",
         "bound": "{s} הגיע ל־{v}", "bound_lim": "מחוץ ל־{lim}", "bound_what": "{s} מחוץ לתחום שלו",
         "at": "בשנייה {t}", "for": "במשך {d} שניות", "span": "{a} – {b}", "to_end": "עד הסוף", "from_end": "משנייה {t} ועד הסוף", "with": "באותו זמן: {list}.", "in": ", בזמן {p}",
         "end_closing": "**ההקלטה נגמרת {d} מ׳ מהמטרה**, עדיין מתקרב.", "end_passed": "**הקרוב ביותר למטרה היה {d} מ׳**, בשנייה {t}.",
-        "none": "שום דבר לא בולט.", "not": "סחיפה איטית, קנה מידה שגוי, קו חלק שנעצר",
+        "none": "שום דבר לא בולט.", "unchecked": "הניווט לא נבדק: אין למה להשוות אותו", "not": "סחיפה איטית; קנה מידה שגוי; קו חלק שנעצר",
         "stopped": "{s} הפסיק לזוז ונשאר על {v}", "stopped_more": "הפקודה שלו התרחקה משם עד {d}", "stopped_what": "{s} לא זז",
         "lost": "{s} ירד לאפס", "lost_more": "בזמן ש־{c} קיבל פקודה", "lost_what": "{s} על 0",
         "held": "{s} עמד במקום על {v}", "held_more": "בזמן שהכיוון לנקודת הציון הסתובב ב־{d}°; לפני כן הוא לא עמד יותר מ־{u}", "held_what": "{s} עומד במקום",
         "slowed": "{s} לא זז מהר יותר מ־{v} לשנייה", "slowed_more": "לפני כן הוא זז עד {b} לשנייה", "slowed_what": "{s} מעוכב",
-        "height": "הגובה של {s} סטה עד {d} מ׳", "height_own": "הרגיל שלו כאן: {n} מ׳", "height_what": "הגובה של {s} סטה",
+        "height": "הגובה של {s} סטה עד {d} מ׳", "height_own": "פי {k} מאי הוודאות שהוא עצמו רשם", "height_what": "הגובה של {s} סטה",
         "odd": "{s} נפרד מ־{n} האחרים מסוגו", "odd_more": "{v} מול {o}", "odd_what": "{s} רחוק מהאחרים מסוגו",
         "late": "{s} מאחר ב־{v} שניות", "late_more": "בגלל זה הוא עומד {d} מ׳ מאחור לאורך הדרך; {r} מ׳ נשארים אחרי שמוציאים את האיחור", "late_what": "{s} מאחר",
         "target": "{s} הוחטאה ב־{d} מ׳", "target_what": "{s} הוחטאה", "off_way": "הדרך לנקודת ציון {k} סטתה {d} מ׳ מהקו שלה", "off_way_others": "הדרכים האחרות עד {m} מ׳", "off_way_what": "הדרך לנקודת ציון {k} מחוץ לקו",
         "posvel": "המיקום של {s} לא זז כמו שהמהירות שלו עצמו אומרת", "posvel_more": "עד {d} מ׳/ש׳ ביניהם", "posvel_what": "{s}: מיקום מול מהירות",
         "high_home": "הגבהים שלו, אם הם מעל הים, היו שמים אותו {d} מ׳ מתחת לקרקע: הם מצוירים מעל המקום שבו התחיל.", "high_ground": "הגבהים שלו, אם הם מעל הים, היו שמים אותו {d} מ׳ מתחת לקרקע: הוא מצויר על הקרקע.",
-        "unplaced": "המיקומים במטרים ({list}) ושום דבר לא אומר איפה הם מתחילים, לכן אין מפה: המרחקים נכונים.", "ahead": "היא נגמרה {d} מ׳ לפני נקודת ציון {k}.", "air": "ההקלטה נגמרת באוויר, {h} מ׳ מעל המקום שבו התחילה.", "absent": "לא בהקלטה: {list}.",
+        "unplaced": "המיקומים במטרים ({list}) ושום דבר לא אומר איפה הם מתחילים, לכן אין מפה: המרחקים נכונים.", "ahead": "היא נגמרה {d} מ׳ לפני נקודת ציון {k}.", "air": "ההקלטה נגמרת באוויר, {h} מ׳ מעל המקום שבו התחילה.", "above": "ההקלטה נגמרת {h} מ׳ מעל המקום שבו התחילה.", "height_only": "הגובה של {s} סטה עד {d} מ׳, בשנייה {t}; שום דבר כאן לא אומר כמה זה הרבה.", "absent": "לא בהקלטה: {list}.",
         "stage_navigation": "פתרון ניווט", "stage_guidance": "הנחיה", "stage_control": "חוגי בקרה", "stage_actuators": "מפעילים",
-        "dip_what": "{s} מחוץ לרמה שלו", "gap_what": "דגימות חסרות", "stuck_what": "{s} קפוא", "spike_what": "{s} קופץ", "saturated_what": "{s} שטוח בערך הקצה שלו",
+        "dip_what": "{s} מחוץ לרמה שלו", "gap_what": "דגימות חסרות", "stuck_what": "{s} קפוא", "spike_what": "{s} קופץ", "saturated_what": "{s} שטוח על הערך {edge} שהוקלט לו",
         }}
 # how a loop answers (slower than its command's steps, closing at its own rate) and a command that is held: not departures
 RESPONSE = ("closing", "brief", "ratelimit", "follows", "inactive", "cmdLimit", "orbitOk", "sensor_ok", "overshoot", "wpAhead", "cut")
@@ -118,6 +122,7 @@ class _Maker:
         off = float(run.time_offset or 0.0)
         self.t0, self.t1 = float(run.start_time) + off, float(run.end_time) + off
         self.long = max(1e-9, self.t1 - self.t0)
+        self.nav: Dict[str, Any] = {}                    # the navigation's answer (_gaps), for what stood beside a lost receiver
         self.items: List[Dict[str, Any]] = []
         self.phases = store.overview(rid)["phases"]
         self.swept: List[Tuple[str, float, float]] = []  # (a command, from, to): a frequency sweep
@@ -141,9 +146,7 @@ class _Maker:
 
     def add(self, id: str, kind: str, head: str, more: Sequence[str], what: str, times: float, t0=None, t1=None, at=None, size: str = "",
             signals: Sequence[str] = (), aim: bool = False, stage: str = "", came: str = "", share: Optional[float] = None, **kw) -> None:
-        part = share if share is not None else (t1 - t0) / self.long if t0 is not None and t1 is not None else 0.0
-        weight = max(0.1, min(CAP, float(times))) * math.sqrt(min(1.0, max(LEAST, part)))
-        self.items.append({"id": id, "kind": kind, "head": head, "more": [x for x in more if x], "what": what, "times": float(times), "weight": weight, "aim": aim,
+        self.items.append({"id": id, "kind": kind, "head": head, "more": [x for x in more if x], "what": what, "times": float(times), "aim": aim,
                            "t0": t0, "t1": t1 if t1 is not None else t0, "mode": self.mode(at if at is not None else t0) if share != 1.0 else "", "at": at if at is not None else t0, "size": size, "signals": list(signals), "stage": stage, "came": came, "usual": "; ".join(x for x in list(more)[1:] if x), **kw})
 
 
@@ -314,14 +317,16 @@ def _kinds(m: _Maker) -> None:
 
 def _gaps(m: _Maker) -> None:
     """Every loop away from its command and every navigation solution away from its reference (app/run_gaps.py)."""
-    from app.run_gaps import largest
+    from app.run_gaps import largest, run_gaps
     from app.run_nav import navigation
     w = m.w
+    tied = run_gaps(m.store, m.rid, m.lang)["chain"]     # one that keeps following something else is no way of working
     try:
         nav: Dict[str, Any] = navigation(m.store, m.rid, m.lang) or {}
     except Exception:
         log.warning("the navigation of the recording could not be read", exc_info=True)
         nav = {}
+    m.nav = nav
     for q in largest(m.store, m.rid, m.lang, whole=True):
         c = q["channel"]
         came = (q["why"] or {}).get("text") or (q["during"] or {}).get("text") or ""
@@ -330,7 +335,7 @@ def _gaps(m: _Maker) -> None:
         usual = c.get("rests") or (float(np.percentile(rest, 95)) if len(rest) else 0.0)
         if c["kind"] == "loop":
             sig = c["signals"][-1]
-            if c.get("often") or any(sig in it["signals"] for it in m.items):      # how it works; or it stopped answering: said so already
+            if c.get("often") and c["id"] not in tied or any(sig in it["signals"] for it in m.items):      # how it works; or it stopped answering: said so already
                 continue
             if any(c["signals"][0] == s and a - 1.0 <= q["at"] <= b + 2.0 for s, a, b in m.swept):
                 continue                                 # swept past what it can follow, on purpose: judged by its response (the chain's sweep)
@@ -350,6 +355,9 @@ def _gaps(m: _Maker) -> None:
             from app.run_nav import W as NW
             head = NW[m.lang]["off" if nav["kind"] == "truth" else "from"].format(name=iso(name), d=num(n["max"]), t="{t}", ref=iso(nav["ref"])).split(", ")[0]
             use = (w["nav_usual"].format(g=iso(nav["gnss"]["name"]), n=num(nav["gnss"]["m"])) if nav.get("gnss") else w["nav_own"].format(n=num(nav["noise"])) if nav.get("noise") else "")
+            j = n.get("judge") or {}
+            if j.get("by") in ("sigma", "own"):          # what it was judged by, where that is not the GNSS
+                use = NW[m.lang][j["by"]].format(k=num(j["k"]) if j["k"] else "", m=num(j["limit"]) if j["limit"] else "")
             mm = "m" if m.lang == "en" else "מ׳"
             ep = _around(m, c, n["t"])
             others = [x for x in nav["nav"] if x["name"] != name]
@@ -369,12 +377,11 @@ def _heights(m: _Maker, chain: Dict) -> None:
     for el in (chain["stages"].get("navigation") or {}).get("elements") or []:
         v = next((v for c, v in el.get("why") or [] if c.startswith("navHeightOff")), None)
         sp = [s for s in el.get("spans") or [] if s.get("what") == "height"]
-        # (against its own quietest stretch alone a height wanders to several times it by itself)
-        if v is None or not sp or (not v.get("name") and v["k"] < 1.5 * CAP):
+        if v is None or not sp:
             continue
         top = max(sp, key=lambda s: s["peak"])
         s = iso(str(el["element"]))
-        usual = (w["nav_usual"].format(g=iso(v["name"]), n=num(v["n"])) if v.get("name") else w["height_own"].format(n=num(v["n"])))
+        usual = (w["nav_usual"].format(g=iso(v["name"]), n=num(v["n"])) if v.get("name") else w["height_own"].format(k=num(v["k"])))
         m.add("height:" + str(el["element"]), "height", w["height"].format(s=s, d=num(v["max"])), [m.when(top["t0"], top["t1"], top.get("tPeak")), usual], w["height_what"].format(s=s), v["k"], top["t0"], top["t1"], top.get("tPeak"),
               _metres(m, v["max"]), [i.split("/", 1)[1].split("|")[0] for i in (el.get("ids") or [])[-1:]], stage="navigation", height=el["element"])
 
@@ -464,13 +471,36 @@ def _standing(m: _Maker, chain: Dict) -> None:
         u = unit_in(m.store, m.rid, f["name"])
         names = " · ".join(iso(_bare(x["name"])) for x in both)
         val = [_with(num(x["v"]), unit_in(m.store, m.rid, x["name"])) for x in both]
-        head = (w["stand1"].format(list=names, edge=w[f["edge"]], v=_with(num(f["v"]), u)) if len(both) == 1
-                else w["stand"].format(list=", ".join("%s (\u2066%s\u2069)" % (iso(_bare(x["name"])), v) for x, v in zip(both, val))))
+        end = all(_declared(m, x["name"], x["v"]) for x in both)
+        head = (w["end1" if end else "stand1"].format(list=names, edge=w[f["edge"]], v=_with(num(f["v"]), u)) if len(both) == 1
+                else w["end" if end else "stand"].format(list=", ".join("%s (\u2066%s\u2069)" % (iso(_bare(x["name"])), v) for x, v in zip(both, val))))
         share = total / m.long
         times = len(f["spans"])
         m.add("stand:" + f["name"], "stand", head,
               [w["for"].format(d=_dur(total)) + ", " + w["share"].format(p="%.0f" % (100 * share)) + " (%s)" % (w["span"] if times == 1 else w["longest"].format(s=w["span"])).format(a=_secs(a), b=_secs(b))],
-              w["stand_what"].format(list=names), share / lim, a, b, a, ", ".join(val), [x["name"] for x in both], stage=f["stage"], share=share, usual=w["share"].format(p="%.0f" % (100 * share)))
+              w[("end_what" if end else "stand_what") + ("s" if len(both) > 1 else "")].format(list=names, d=_dur(total), edge=w[f["edge"]]), share / lim, a, b, a, ", ".join(val), [x["name"] for x in both], stage=f["stage"], share=share, spans=f["spans"], usual=w["share"].format(p="%.0f" % (100 * share)))
+
+
+def _declared(m: _Maker, name: str, v: float) -> bool:
+    """Is a value the end of a range somebody DECLARED - the checks file beside the recording, or a limit the recording itself
+    holds (`fin1_max`, `fin1_limit`)? The largest value a signal took is only that."""
+    near = lambda lim: abs(abs(v) - abs(lim)) <= 0.01 * abs(lim) + 1e-9                               # noqa: E731
+    run = m.store.get(m.rid).run
+    base = re.sub(r"\s*\[.*", "", name).lower()
+    base = re.sub(r"[_.](cmd|command|sp|setpoint|out|pos)$", "", base)
+    for n in run.signals:
+        if re.fullmatch(re.escape(base) + r"[_.]?(max|min|lim|limit|upper|lower)([_.]?(max|min))?", re.sub(r"\s*\[.*", "", n).lower()):
+            y = np.asarray(m.store.signal(f"{m.rid}/{n}")[1], dtype=np.float64)
+            y = y[np.isfinite(y)]
+            if len(y) and near(float(np.median(y))):
+                return True
+    from app.checks import ChecksError, checks_file_for, load_checks
+    path = checks_file_for(str(getattr(run, "file_path", "") or ""))
+    try:
+        items = load_checks(path) if path else []
+    except ChecksError:                                  # (the requirements' own part says what is wrong with it)
+        return False
+    return any(isinstance(c, dict) and c.get("signal") == name and any(isinstance(c.get(k), (int, float)) and near(float(c[k])) for k in ("lo", "hi")) for c in items)
 
 
 def _arrives(y: np.ndarray, starts: Sequence[int]) -> bool:
@@ -579,11 +609,12 @@ def _bound(m: _Maker, el: Dict, kind: str, o: Dict) -> None:
 def _holes(m: _Maker) -> None:
     from app.run_gaps import _missing
     from svcore import gaps
+    from app.run_nav import meanwhile
     w = m.w
     for c in _missing(m.store, m.rid, gaps.clock(m.t0, m.t1)):
         ep = max(c["episodes"], key=lambda q: q["t1"] - q["t0"])
         d = ep["t1"] - ep["t0"]
-        m.add(c["id"], "missing", w["missing"].format(s=c["words"]["s"]), [m.when(ep["t0"], ep["t1"])], w["missing_what"].format(s=c["words"]["s"]),
+        m.add(c["id"], "missing", w["missing"].format(s=c["words"]["s"]), [m.when(ep["t0"], ep["t1"]), *meanwhile(m.nav, ep["t0"], ep["t1"], m.lang)], w["missing_what"].format(s=c["words"]["s"]),
               min(2.0, d / max(2.0, 0.01 * m.long)), ep["t0"], ep["t1"], ep["t0"], "%s %s" % (_dur(d), "s" if m.lang == "en" else "ש׳"), c["signals"], stage="sensors")
 
 
@@ -623,13 +654,13 @@ def _flags(m: _Maker) -> None:
         if kind == "stuck" and f.get("end") and not f.get("period"):
             head, more = w["frozen"].format(s=iso(_bare(sig)), v=_with(_num(f["value"]), u)), [m.when(f["a"], f["b"])]
         else:
-            text = lw["repeats" if f.get("period") else kind].format(sig=iso(_bare(sig)), l=_num(f.get("level") or 0.0), v=_num(f.get("value") or 0.0), u=" " + u if u else "", d=_lasted(d, lw), t=_time(f["a"], lw))
+            text = lw["repeats" if f.get("period") else kind].format(sig=iso(_bare(sig)), l=_num(f.get("level") or 0.0), v=_num(f.get("value") or 0.0), u=" " + u if u else "", d=_lasted(d, lw), t=_time(f["a"], lw), edge=w[f.get("edge") or "max"])
             head, _sep, tail = text.rpartition(", ")
             more = [tail]
             if not head:
                 head, more = text, []
         size = _with(_num(f.get("value") or 0.0), u) if kind != "gap" else "%s %s" % (_dur(d), "s" if m.lang == "en" else "ש׳")
-        m.add("%s:%s" % (kind, sig), kind, head, more, w[kind + "_what"].format(s=iso(_bare(sig))), times, f["a"], f["b"], f["a"], size, [sig] if sig else [], stage="recording")
+        m.add("%s:%s" % (kind, sig), kind, head, more, w[kind + "_what"].format(s=iso(_bare(sig)), edge=w[f.get("edge") or "max"]), times, f["a"], f["b"], f["a"], size, [sig] if sig else [], stage="recording")
 
 
 def _turned(m: _Maker, f: Dict[str, Any]) -> bool:
@@ -704,19 +735,26 @@ def _checks(m: _Maker) -> None:
         text = sentence(f, m.lang)
         m.add("check:%s:%s" % (f["code"], ",".join(sigs)), "check", text, [m.when(None, None, t) if t is not None else ""], text, times, a, b, t, "" if size is None else num(size), sigs, stage="recording",
               # a swing that goes on all along is how the signal is, not a departure from it: said last
-              share=LEAST if f["code"] == "oscillation" else 0.1 if f["level"] == "error" and not sp else None)
+              share=0.0, level="info" if f["code"] == "oscillation" else f["level"])
 
 
-BROKE = ("stopped", "lost", "slowed", "odd", "held")
+RETURN = 10.0               # s after the samples came back: the filter's own jump onto them is part of the same loss
 
 
-def _led(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """What stopped answering stands before the loops that left their commands while it did, with the weight of the heaviest
-    of them: the order in which they began, not a cause that was proved."""
+def _lost_and_back(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """What a solution's own consistency shows while its receiver was gone and as it came back (the drift, the jump onto the first
+    fix) is that loss, said with it - not a departure before it."""
+    holes = [q for q in items if q["kind"] == "missing" and len(q["more"]) > 1 and q["t0"] is not None]
+    if not holes:
+        return items
+    out = []
     for q in items:
-        if q["kind"] in BROKE:
-            q["weight"] = 1e-6 * (q["t1"] - q["t0"]) + max([q["weight"]] + [it["weight"] for it in items if (it["kind"] == "loop" or it["kind"] == "way" and q["kind"] == "held") and q["t0"] - 1.0 <= it["t0"] <= q["t1"] + 1.0])
-    return items
+        host = next((h for h in holes if q["kind"] == "element" and q["stage"] == "navigation" and q["t0"] is not None and q["t0"] >= h["t0"] - 1.0 and q["t1"] <= h["t1"] + RETURN), None)
+        if host is not None:
+            host["with"].append(q)
+        else:
+            out.append(q)
+    return out
 
 
 def _moment(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -757,10 +795,16 @@ def _moment(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return out
 
 
+def _big(q: Dict[str, Any]) -> float:
+    """Of one departure in several runs, how large each was: by its own size - what it says - else by its weight."""
+    got = re.match(r"-?\d+(\.\d+)?", q["size"] or "")
+    return abs(float(got[0])) if got else q["weight"]
+
+
 def across(lists: Sequence[Tuple[str, List[Dict[str, Any]]]]) -> List[Dict[str, Any]]:
     """The departures of several runs as ONE list: the same thing in many of them is one item - its worst run's, with `runs`
-    (how many it was in, also where another led that moment) and `run` (the worst). The same order of weight as for one run:
-    an aim missed first, then the weights added over the runs - what is heavy in one can lead what is slight in all."""
+    (how many it was in, also where another led that moment) and `run` (the worst). The same tiers as for one run; inside a tier an
+    aim missed in the most runs, then the weights added over the runs - what is heavy in one can lead what is slight in all."""
     seen: Dict[str, set] = {}
     total: Dict[str, float] = {}
     best: Dict[str, Tuple[str, Dict[str, Any]]] = {}
@@ -769,10 +813,10 @@ def across(lists: Sequence[Tuple[str, List[Dict[str, Any]]]]) -> List[Dict[str, 
             for x in [q] + q["with"]:
                 seen.setdefault(x["id"], set()).add(run)
                 total[x["id"]] = total.get(x["id"], 0.0) + x["weight"]
-            if q["id"] not in best or q["weight"] > best[q["id"]][1]["weight"]:
+            if q["id"] not in best or _big(q) > _big(best[q["id"]][1]):
                 best[q["id"]] = (run, q)
     out = [{**q, "run": run, "runs": len(seen[k]), "of": len(lists), "weight": total[k]} for k, (run, q) in best.items()]
-    return sorted(out, key=lambda q: (not q["aim"], -q["runs"] if q["aim"] else 0, -q["weight"]))
+    return sorted(out, key=lambda q: (q["tier"], -q["runs"] if q["aim"] else 0, -q["weight"]))
 
 
 def text_of(it: Dict[str, Any], lang: str = "en", bold: bool = True, more: bool = True) -> str:
@@ -801,8 +845,20 @@ def short_of(it: Dict[str, Any], lang: str = "en") -> str:
                     + (w["in"].format(p=iso(it["mode"])) if it.get("mode") and it["more"] else ""))
 
 
+def leads_with(tied: Dict[str, Any], first: Dict[str, Any]) -> bool:
+    """Does the "one keeps following the other" sentence (run_gaps) speak of the list's first item?"""
+    return bool(tied["head"]) and first["id"] in (tied["chain"] or [tied["links"][0]["a"], tied["links"][0]["b"]])
+
+
+def unchecked(short: str, said: Optional[Dict[str, Any]], lang: str = "en") -> str:
+    """The short line of a recording whose position had nothing to be compared with says so: it reads as checked otherwise."""
+    if not said or said["checked"]:
+        return short
+    return (short + ". " if short else "") + W.get(lang, W["en"])["unchecked"]
+
+
 def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Dict[str, Any]:
-    """{items: every departure of the recording, the heaviest first (each with what was off `with` it), end: how near the target
+    """{items: every departure of the recording, in order (each with what was off `with` it), end: how near the target
     the run came, a sentence or "", against: what the navigation was compared with, or that its error was not checked}."""
     m = _Maker(store, rid, lang)
     if chain is None:
@@ -824,9 +880,8 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
             step(m, arg) if arg is not None else step(m)    
         except Exception:                                # one source that cannot read this recording does not silence the others
             log.warning("departures: %s", step.__name__, exc_info=True)
-    _led(m.items)
-    m.items.sort(key=lambda q: (not q["aim"], -q["times"] if q["aim"] else -q["weight"]))
-    items = _moment(m.items)
+    from app.tiers import order
+    items = _lost_and_back(order(m, m.items, _moment))
     for i, q in enumerate(items):
         q["n"] = i + 1
     end = ""
@@ -850,7 +905,16 @@ def _note(m: _Maker, chain: Optional[Dict]) -> str:
     if h and h["ref"] in ("home", "ground") and not h.get("chosen"):
         out.append(m.w["high_" + h["ref"]].format(d="%.0f" % h["under"]))
     if end and not ((chain or {}).get("plan") or {}).get("objects", {}).get("targets"):          # (one sent to a target ends at it: `end` and the miss say how)
-        out.append(m.w["air"].format(h=num((end.get("numbers") or {}).get("height") or 0.0)))
+        from app.validity import _flies
+        flies = _flies(m.store, m.rid)                   # (a car on a hill does not end in the air)
+        if flies is not False:
+            out.append(m.w["air" if flies else "above"].format(h=num((end.get("numbers") or {}).get("height") or 0.0)))
+    for el in ((chain or {}).get("stages") or {}).get("navigation", {}).get("elements") or []:
+        # a height with no receiver and no uncertainty to judge it by: its size alone, where it is the larger of the two
+        n = el.get("numbers") or {}
+        hh, only = n.get("height") or {}, next((v for c, v in el.get("why") or [] if c == "navNumber"), None)
+        if only and hh.get("max") and hh["max"] > max(1.0, 2.0 * only["max"]) and not any(c.startswith("navHeightOff") for c, _v in el.get("why") or []):
+            out.append(m.w["height_only"].format(s=iso(str(el["element"])), d=num(hh["max"]), t=_secs(hh["tMax"])))
     un = ((chain or {}).get("plan") or {}).get("unplacedLocal") or []
     if un:
         out.append(m.w["unplaced"].format(list=", ".join(iso(x) for x in un)))
@@ -899,11 +963,11 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
     plain = lambda s: unit_off(s.replace("**", ""))                                                   # noqa: E731
     lines = [plain(text_of(q, lang)) for q in d["items"][:3]]
     first = d["items"][0] if d["items"] else None
-    short = short_of(first, lang) if first else ""
+    short = unchecked(short_of(first, lang) if first else "", d["navSaid"], lang)
     from app.run_gaps import run_gaps
     every = run_gaps(store, rid, lang)
-    tied = every if not first or not first["aim"] else {"head": None}
-    if tied["head"]:                                     # WA-10: a departure that keeps following another, three times or more, says more than the largest one alone
+    tied = every if first and leads_with(every, first) else {"head": None}
+    if tied["head"]:                                     # WA-10: the first of them keeps following another, or another it, three times or more
         lines, short = ["%s %s" % (tied["head"], tied["lead"] or ""), *lines[:2]], tied["head"].rstrip(".")
         lines = [x.strip() for x in lines]
     stages: Dict[str, Dict[str, Any]] = {}

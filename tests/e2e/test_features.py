@@ -1745,6 +1745,7 @@ def test_edit_original_steps_and_undo_all(pg):
     pg.click(".bulk-undo .btn:has-text('Remove all edits')")
     pg.wait_for_function("window.__sv.state().runs[0].signals.every(x => !x.transform)")
     pg.click(".bulk-undo .btn:has-text('Delete all derived')")
+    pg.click(".dialog .btn:has-text('made signal')")                       # (asked, by name and count)
     pg.wait_for_function("document.querySelectorAll('.dsig').length === 0")
     pg.locator(".toast", has_text="derived signal").locator("button:has-text('Undo')").click()
     pg.wait_for_function("document.querySelectorAll('.dsig').length === 2")
@@ -1764,11 +1765,13 @@ def test_delete_all_derived_undo_never_overwrites_later_changes(pg):
     in_plots = "window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.signals.some(s => s.sig.startsWith('derived/'))))"
     # 1) Undo right away: the derived signal is back in its plot, and Ctrl+Z takes that back
     pg.click(".bulk-undo .btn:has-text('Delete all derived')")
+    pg.click(".dialog .btn:has-text('made signal')")                       # (asked, by name and count)
     pg.wait_for_function(f"!({in_plots})")
     pg.locator(".toast", has_text="derived signal").locator("button:has-text('Undo')").click()
     pg.wait_for_function(in_plots)
     # 2) a change after the delete: the Undo is gone, the change stays
     pg.click(".bulk-undo .btn:has-text('Delete all derived')")
+    pg.click(".dialog .btn:has-text('made signal')")                       # (asked, by name and count)
     pg.wait_for_function(f"!({in_plots})")
     pg.wait_for_function("window.__sv.state().toasts.some(t => t.text.includes('derived signal'))")
     # the change and the check in ONE call: toasts also go by themselves after a few seconds

@@ -254,7 +254,8 @@ def test_one_document_runs_the_chain_once(e2e, monkeypatch):
     lines = set(re.sub(r"⟦\d+⟧", "", out).splitlines())
     for a, one in zip(stages, alone):
         if a != "strip":                                 # the strip links to where each stage's section is in the document
-            assert set(re.sub(r"⟦\d+⟧", "", one).splitlines()) <= lines, a
+            bare = lambda xs: {re.sub(r"^#+ ", "", x) for x in xs}                       # noqa: E731 - (a heading's level is the document's)
+            assert bare(re.sub(r"⟦\d+⟧", "", one).splitlines()) <= bare(lines), a
 
 
 def test_the_report_part_and_the_library(e2e):

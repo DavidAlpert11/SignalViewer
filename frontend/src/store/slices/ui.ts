@@ -141,7 +141,10 @@ export interface UiSlice {
   /** N4: Style lines dialog - a group's signals (the scope picks the lines) or the legend selection (`lines`) */
   styleDialog: { name: string; sigs: string[]; lines?: { plotId: string; sig: string }[] } | null;
   /** ANC C3a: define a group of signals as a quaternion / rotation matrix (AttDefineDialog); `then` runs after Save */
-  attDefine: { ids: string[]; kind: "quat" | "dcm"; then?: () => void } | null;
+  attDefine: { ids: string[]; kind: "quat" | "dcm"; as?: { qlast: boolean; rev: boolean }; then?: () => void } | null;
+  /** the quaternions found in the open files (svcore/quats.py), and the ones not answered for yet (QuatAsk) */
+  quatFound: Record<string, import("../../api").QuatFound[]>;
+  quatAsk: { runId: string; q: import("../../api").QuatFound }[];
   exportRecOpen: boolean;                  // E1: the Export recording… dialog
   timeAxisFor: string | null;              // the Time axis dialog of this file (column, unit, offset)
   /** Named conditions: their stretches per file (computed, never saved), the one in focus (shaded
@@ -267,6 +270,8 @@ export interface UiSlice {
   analysisEdit: string | null;
   /** DS2: Ctrl+K's formula function - Create signals opens on Formula with this written in */
   analysisFormula: string | null;
+  /** Create opens on this operation of *Vectors and attitudes* (Ctrl+K: "euler rate", "course") */
+  analysisVector: string | null;
   // W5 (MR5 / MR6)
   /** MR5: the picker of a strip is open - several states ticked at once, a row for each (one Undo). UI only. */
   stripPick: "overview" | "tab" | null;
@@ -395,6 +400,8 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   pickFiles: null,
   styleDialog: null,
   attDefine: null,
+  quatFound: {},
+  quatAsk: [],
   exportRecOpen: false,
   timeAxisFor: null,
   condResults: {},
@@ -462,6 +469,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   whichRecLast: null,
   analysisEdit: null,
   analysisFormula: null,
+  analysisVector: null,
   // W5 (MR5 / MR6)
   stripPick: null,
   ovHidden: null,

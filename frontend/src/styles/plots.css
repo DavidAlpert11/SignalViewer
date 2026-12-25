@@ -123,3 +123,12 @@
 .grid-fold { flex: 1; min-height: 0; display: flex; flex-direction: column; } .grid-fold > .grid { flex: 1; min-height: 0; }
 .fold-more { align-self: flex-start; margin: 0 var(--sp-3) var(--sp-1); }
 .ra-against { margin-inline-start: var(--sp-2); font-size: var(--fs-m); vertical-align: middle; max-width: 16em; }
+
+/* a quaternion found in a file just opened: one line that asks once (QuatAsk) */
+.quat-ask { display: flex; align-items: flex-start; gap: var(--sp-4); margin: var(--sp-1) var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-l); background: var(--raised); }
+.qa-text { min-width: 0; flex: 1; line-height: 1.45; }
+.qa-act { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); }
+.dsig-conv { white-space: normal; }
+.hud-motion { font-style: italic; }
+.nm .nm-head { display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.anc-vector .check, .analysis .check { display: flex; align-items: flex-start; gap: var(--sp-1_5); margin: var(--sp-1) 0; }

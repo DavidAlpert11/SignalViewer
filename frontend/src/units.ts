@@ -9,6 +9,8 @@ export function unitOf(name: string): string | null {
   return m ? m[1].trim() : null;
 }
 
+const squareUnit = (name: string): string | null => (/\]\s*$/.test(name) ? unitOf(name) : null);
+
 /** The name without the unit written after it: "ATT.Roll [deg]" -> "ATT.Roll" ("imu[1]" is left alone). */
 export function withoutUnit(name: string): string {
   return UNIT.test(name) ? name.replace(UNIT, "") : name;
@@ -108,6 +110,15 @@ const USUAL: [ConvGroup, string, string][] = [
   ["coord", "deg·1e7", "deg"],
 ] as [ConvGroup, string, string][];
 
+/** *Radians → degrees* and back as an operation: of a rate when the signal is one (rad/s → deg/s), of an angle else. */
+export function angleConversion(op: "todeg" | "torad", unit?: string | null): UnitConversion {
+  const c = canonUnit(unit), [from, to] = op === "todeg" ? ["rad", "deg"] : ["deg", "rad"];
+  return c && familyOf(c) === "rate" ? between("rate", `${from}/s`, `${to}/s`) : between("angle", from, to);
+}
+
+/** A full turn in an angle's unit (360, 2π), 0 for anything that is no angle. */
+export const turnIn = (unit: string | null | undefined): number => { const c = canonUnit(unit); return c === "deg" ? 360 : c === "rad" ? 2 * Math.PI : 0; };
+
 /** The conversions that start from `unit`: every other unit of its family; the usual ones of all when it is not known. */
 export function conversionsFrom(unit: string | null | undefined): UnitConversion[] {
   const c = canonUnit(unit), g = c && familyOf(c);
@@ -127,6 +138,8 @@ export function signalUnit(runs: { id: string; signals: { id: string; name: stri
   sigId: string, label?: string | null): string | null {
   const rid = sigId.slice(0, sigId.indexOf("/"));
   const s = runs.find((r) => r.id === rid)?.signals.find((x) => x.id === sigId);
+  // a made signal's name ends with a name in round brackets ("derivative(heading_deg)"): that is no unit
+  if (rid === "derived") return s?.transform?.unit || (label ? squareUnit(label) : null) || squareUnit(s?.name ?? sigId) || s?.unit || null;
   return s?.transform?.unit || (label ? unitOf(label) : null) || unitOf(s?.name ?? sigId.slice(sigId.indexOf("/") + 1)) || s?.unit || null;
 }
 

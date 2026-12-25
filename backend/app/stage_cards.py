@@ -11,15 +11,15 @@ from app.departures import _bare, _secs, _with, iso, num, short_of, unit_in, uni
 W = {
     "en": {"wp": "Waypoint {k}", "aim": "To", "near": "Nearest", "at": "At (s)", "how": "Reached", "yes": "yes", "no": "missed", "skip": "skipped", "ahead": "not before the recording ended", "within": "Reached: within {r} m.",
            "loop": "Loop", "delay": "Delay", "over": "Overshoot", "steady": "Steady error", "limit": "At its limit", "usual": "{v} (usual {u})",
-           "act": "Actuator", "rate": "Fastest", "found": "What stands out", "sensor": "Sensor", "sol": "Solution", "most": "Farthest from {r}", "usualcol": "Usual",
-           "ok_guidance": "Every waypoint was reached ({n}), the farthest pass at {d} m.", "ok_guidance1": "The waypoint was reached, passed at {d} m.", "ok_ahead": "Every waypoint it got to was reached ({n}), the farthest pass at {d} m.", "ok_target": "{s} was reached: {d} m, at {t}.",
+           "act": "Actuator", "rate": "Fastest", "found": "What stands out", "sensor": "Sensor", "sol": "Solution", "most": "Farthest from {r}", "judged": "Judged", "doubt": "in doubt: more than {d} m", "doubt_": "in doubt", "doubt_sigma": "in doubt: {k} × its own uncertainty", "fine": "nothing off", "unjudged": "not judged: nothing to measure it by",
+           "ok_guidance": "Every waypoint was reached ({n}), the farthest pass at {d} m.", "ok_guidance1": "The waypoint was reached, passed at {d} m.", "ok_ahead": "Every waypoint it got to was reached ({n}), the farthest pass at {d} m.", "ok_target": "{s} was reached: {d} m, at {t} s.",
            "ok_loops": "Every loop followed its command ({n}).", "ok_loops1": "{s} followed its command.",
            "ok_sensors": "Nothing is off in the sensors ({n}).", "ok_sensors1": "Nothing is off in {s}.", "ok_actuators": "Every actuator moved as it was told ({n}).", "ok_actuators1": "{s} moved as it was told.", "ok_sixdof": "The model agrees with itself.",
            "well": "Nothing off in: {list}.", "share": "% of the time"},
     "he": {"wp": "נקודת ציון {k}", "aim": "אל", "near": "הכי קרוב", "at": "בשנייה", "how": "הושג", "yes": "כן", "no": "הוחטא", "skip": "דולג", "ahead": "לא לפני שההקלטה נגמרה", "within": "הושג: עד {r} מ׳.",
            "loop": "חוג", "delay": "השהיה", "over": "תגובת יתר", "steady": "שגיאה מתמדת", "limit": "בגבול שלו", "usual": "{v} (רגיל {u})",
-           "act": "מפעיל", "rate": "הכי מהר", "found": "מה בולט", "sensor": "חיישן", "sol": "פתרון", "most": "הכי רחוק מ־{r}", "usualcol": "רגיל",
-           "ok_guidance": "כל נקודות הציון הושגו ({n}), המעבר הרחוק ביותר ב־{d} מ׳.", "ok_guidance1": "נקודת הציון הושגה, מעבר ב־{d} מ׳.", "ok_ahead": "כל נקודת ציון שהגיע אליה הושגה ({n}), המעבר הרחוק ביותר ב־{d} מ׳.", "ok_target": "{s} הושגה: {d} מ׳, ב־{t}.",
+           "act": "מפעיל", "rate": "הכי מהר", "found": "מה בולט", "sensor": "חיישן", "sol": "פתרון", "most": "הכי רחוק מ־{r}", "judged": "נשפט", "doubt": "בספק: יותר מ־{d} מ׳", "doubt_": "בספק", "doubt_sigma": "בספק: פי {k} מאי הוודאות שלו", "fine": "שום דבר לא חריג", "unjudged": "לא נשפט: אין לפי מה למדוד",
+           "ok_guidance": "כל נקודות הציון הושגו ({n}), המעבר הרחוק ביותר ב־{d} מ׳.", "ok_guidance1": "נקודת הציון הושגה, מעבר ב־{d} מ׳.", "ok_ahead": "כל נקודת ציון שהגיע אליה הושגה ({n}), המעבר הרחוק ביותר ב־{d} מ׳.", "ok_target": "{s} הושגה: {d} מ׳, בשנייה {t}.",
            "ok_loops": "כל חוג עקב אחרי הפקודה שלו ({n}).", "ok_loops1": "{s} עקב אחרי הפקודה שלו.",
            "ok_sensors": "שום דבר לא חריג בחיישנים ({n}).", "ok_sensors1": "שום דבר לא חריג ב־{s}.", "ok_actuators": "כל מפעיל זז כמו שנאמר לו ({n}).", "ok_actuators1": "{s} זז כמו שנאמר לו.", "ok_sixdof": "המודל מסכים עם עצמו.",
            "well": "שום דבר לא חריג ב: {list}.", "share": "% מהזמן"},
@@ -58,6 +58,12 @@ def cards(store, rid: str, r: Dict[str, Any], d: Dict[str, Any], lang: str = "en
         if not isinstance(v, (int, float)):
             return "—"
         return w["usual"].format(v=how(v), u=how(u)) if isinstance(u, (int, float)) and how(u) != how(v) else how(v)
+
+    def judged(j: Dict[str, Any]) -> str:
+        """What svcore/nav_judge.py decided of a solution, in a word; nothing here judges it again."""
+        if j.get("verdict") == "doubt":
+            return w["doubt_sigma"].format(k=num(j["k"])) if j.get("by") == "sigma" else w["doubt"].format(d=num(j["limit"])) if j.get("limit") else w["doubt_"]
+        return w["fine"] if j.get("verdict") == "ok" else w["unjudged"]
 
     def share(v: Any) -> str:
         return "—" if not isinstance(v, (int, float)) else "0" if v < 0.0005 else "%s %%" % num(100 * v)
@@ -133,11 +139,11 @@ def cards(store, rid: str, r: Dict[str, Any], d: Dict[str, Any], lang: str = "en
         elif stage == "navigation":
             a = r.get("answer") or {}
             if len(a.get("nav") or []) > 1 and a.get("ref"):
-                card["cols"] = [w["sol"], w["most"].format(r=iso(a["ref"])), w["at"], w["usualcol"]]
-                card["rows"] = [{"cells": [iso(x["name"]), num(x["max"]) + mm, _secs(x["t"]), num(x["usual"]) + mm], "off": any(q["kind"] == "nav" and iso(x["name"]) in q["head"] for q in every), "ids": [], "t": x["t"]} for x in a["nav"]]
+                card["cols"] = [w["sol"], w["most"].format(r=iso(a["ref"])), w["at"], w["judged"]]
+                card["rows"] = [{"cells": [iso(x["name"]), num(x["max"]) + mm, _secs(x["t"]), judged(x.get("judge") or {})], "off": (x.get("judge") or {}).get("verdict") == "doubt", "ids": [], "t": x["t"]} for x in a["nav"]]
             said = a.get("said") or {}
             card["ok"] = said.get("head") or ""
-            card["foot"] = said.get("against") or ""
+            card["foot"] = " ".join(x for x in (said.get("lead"), said.get("against")) if x)
         elif stage == "sixdof":
             card["ok"] = w["ok_sixdof"] if els and els[0]["status"] == "ok" else ""
         if card["rows"] and card["cols"][-1] == w["found"] and all(x["cells"][-1] == "—" for x in card["rows"]):      # a column of dashes says nothing

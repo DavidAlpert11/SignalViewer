@@ -11,7 +11,7 @@ _CACHE: Dict[tuple, Optional[Dict]] = {}
 
 
 def active_window(store, rid: str) -> Optional[Dict]:
-    """{t0, t1, how: "airborne" | "armed"} of one open run, or None (judged whole)."""
+    """{t0, t1, how: "airborne" | "armed" | "working"} of one open run, or None (judged whole)."""
     lr = store.get(rid)
     key = (id(store), rid, getattr(lr, "version", None))
     if key not in _CACHE:
@@ -22,7 +22,27 @@ def active_window(store, rid: str) -> Optional[Dict]:
     return _CACHE[key]
 
 
+GROUND = ("vehicle", "ship", "car", "rover")
+
+
+def _flies(store, rid: str) -> Optional[bool]:
+    """Is this a vehicle that flies? By the kind a person chose, the site file's, or what the names say (a rotor, a fin); None: nothing
+    says - it may be a car on a hill, and no word of a flight is said of it."""
+    from app.sites import vehicle_drawn
+    from svcore.profiles import guess
+    run = store.get(rid).run
+    kind = vehicle_drawn(store, rid)["kind"]
+    if kind in GROUND:
+        return False
+    return True if kind != "aircraft" or guess(list(run.signals)) or any(o.get("run") == rid and o.get("kind") for o in getattr(store, "drawn", None) or []) else None
+
+
 def _airborne(store, rid: str) -> Optional[Dict]:
+    """While its height is well above where it began: airborne, for one that flies; `working` where nothing says what it is.
+    A car's height is the road's: it is no rule for it."""
+    flies = _flies(store, rid)
+    if flies is False:
+        return None
     from app.reportparts import detect_objects
     from svcore.story import _crossings
     for c in detect_objects(store, [rid]):
@@ -46,7 +66,7 @@ def _airborne(store, rid: str) -> Optional[Dict]:
             return None
         t0 = ups[0]
         t1 = max([d for d in downs if d > t0], default=float(t[-1]))
-        return {"t0": float(t0), "t1": float(t1), "how": "airborne"}
+        return {"t0": float(t0), "t1": float(t1), "how": "airborne" if flies else "working"}
     return None
 
 

@@ -42,6 +42,11 @@ export interface SignalInfo {
   quality?: DerivedQuality;             // C3: what was done about missing / infinite values (only when something was)
   version?: string;                     // F34: changes whenever the derived signal's data does
 }
+/** Four signals of a recording that are a quaternion (backend/svcore/quats.py): names as written; the scalar last?; given reference ->
+ *  body (`rev`; null: nothing in the recording shows it); `by`: what showed it; `forward` / `other`: the velocity in body axes in
+ *  this sense and in the other; `flips`: how often all four turn their sign over (the same attitude). */
+export interface QuatFound { names: string[]; stem: string; scalarBy: "names" | "data" | null; qlast: boolean | null; rev: boolean | null;
+  by: "gyro" | "velocity" | null; fit?: number; forward?: number[]; other?: number[]; flips: number }
 /** C3: a derived signal's missing-data report - samples where a missing input was left out ("skip"),
  *  an integral's gaps bridged ("skip") or where it became unknown ("propagate"), infinite values. */
 export interface DerivedQuality {
@@ -52,6 +57,10 @@ export interface DerivedQuality {
   interpolated?: { method: string; sources: number[] };
   /** ANC C3d: an attitude's health - a quaternion off unit length, a matrix off a rotation (largest and where; both
    *  corrected before use), the stretches near gimbal lock of Euler angles made */
+  /** an angle that goes through its wrap: made continuous before a derivative or a filter, or only told of (a mean of 359 and 1) */
+  angle?: "unwrapped" | "wrapped";
+  /** the origin (lat, lon, height) a local position was counted from */
+  origin?: [number, number, number];
   attitude?: { quat?: { max: number; at: number }; dcm?: { max: number; at: number }; gimbal?: [number, number][] };
 }
 /** LINK1: a byte link (serial / UDP / TCP) recorded to `path` (.svraw, its structure beside it), followed live. */
@@ -650,6 +659,7 @@ export const api = {
   asideFinding: (id: string, f: { code: string; signals: string[]; name?: string | null; here: boolean; remove?: boolean }) =>
     call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/aside`, f, "POST"),
   /** REV-S3: an object kept in the recording's names file (or taken back) */
+  quaternions: (id: string) => call<{ quaternions: QuatFound[] }>(`/api/runs/${encodeURIComponent(id)}/quaternions`),
   keepNamedObject: (id: string, object: Partial<NamedObject> & { name: string }, remove = false) =>
     call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/object`, { object, remove }, "POST"),
   /** what this recording's navigation is compared with - kept in its names file; null: the usual choice again */

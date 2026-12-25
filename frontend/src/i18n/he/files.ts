@@ -131,6 +131,11 @@ export const he: typeof en = {
   qInfiniteShort: "אינסוף ← חסר",
   objGuessHead: "≈ ההקלטה לא אומרת את זה; האפליקציה הסיקה:",
   trustHead: "איך זה חושב:",
+  // conversions a person can trust: what was assumed, asked once and said (2026-12-25)
+  qAngleShort: "רציפה",
+  qAngle: "הזווית עוברת את הקיפול שלה (359 ← 1): היא נעשתה רציפה לפני החישוב, ולכן אין בתוצאה קפיצה של סיבוב.",
+  qAngleWrappedShort: "זווית שמתקפלת",
+  qAngleWrapped: "אחד הקלטים הוא זווית שעוברת את הקיפול שלה: ממוצע, סכום או מקסימום רגיל של 359 ו־1 אינם כיוון. כדאי להפוך אותם לרציפים קודם.",
   dqNote: "{name}: בנתונים עצמם יש {what} - ב־{n} מתוך {of} סיגנלים.",
   dqNoteOne: "{name}: בנתונים עצמם יש {what} - בסיגנל אחד מתוך {of}.",
   dqNoteFiles: "ב־{n} קבצים יש חורים או זמנים שגויים בנתונים ({names}) - שמותיהם מסומנים ברשימת הקבצים.",

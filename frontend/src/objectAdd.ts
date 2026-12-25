@@ -4,6 +4,7 @@ import { newObjectLook } from "./mapDefaults";
 import { TRACE_COLORS, uid, useApp, type MapObject, type Plot } from "./store";
 import { createFrameGroup, frameGroupName } from "./frames";
 import { trackOfClass } from "./mapObjects";
+import { withDefinedAttitude } from "./quatDefs";
 import { ATT_ROLES, QUAT, VEC_ROLES, type Candidate, type DetRole } from "./objectDetect";
 import { api, type SignalInfo } from "./api";
 
@@ -115,7 +116,7 @@ export async function candidateObject(c: Candidate, color: string, name = c.name
       : await createFrameGroup([...vec, ...c.origin!.ids!], { qty: "position", src: c.pos, dst: "lla", ref: "signals" }, frameGroupName(c.pos, "lla", "position"));
     [lat, lon, alt] = [f[0], f[1], f[2] ?? null];
   }
-  return {
+  return withDefinedAttitude({
     // P8: the icon (and size) a new object of its class gets - Settings > Map and objects
     id: uid("o"), name, ...newObjectLook(c.cls), color, lat: lat!, lon: lon!, alt,
     yaw: id("yaw"), pitch: id("pitch"), roll: id("roll"), qw: id("qw"), qx: id("qx"), qy: id("qy"), qz: id("qz"),
@@ -124,7 +125,7 @@ export async function candidateObject(c: Candidate, color: string, name = c.name
     ...(trackOfClass(c.cls) ? { track: trackOfClass(c.cls) } : {}),
     // N5 (owner's decision 3): no angles of its own - drawn by its motion until another source is chosen
     ...(c.attitude === "none" ? { attitudeSource: "motion" as const } : {}),
-  };
+  }, c.prefix || c.name);
 }
 
 /** N5: the objects of a found list with their attitude sources: a row borrowing from another row

@@ -1,5 +1,6 @@
 """What a run's navigation is compared with (svcore/reference.py): the truth - else a precise GNSS that rode along - else the
 vehicle's own GNSS - else nothing, and then it is said. A receiver's own noise is never said to be the navigation's error."""
+import re
 import json
 import os
 import sys
@@ -74,7 +75,7 @@ def test_the_order_truth_then_the_precise_receiver_then_the_gnss_then_nothing(tm
         ch = run_chain(s, rid)["answer"]                  # the map says the same as the line over any recording
         assert {k: plain(v) if isinstance(v, str) else v for k, v in ch["said"].items()} == q and ch["ref"] == ref
         out = line(s, rid)                                # and the report's opening reads this one
-        assert q["against"] in plain(out["lead"]) and q["head"] in plain(out["head"] + out["lead"])
+        assert q["against"] in plain(out["lead"]) and (q["head"] in plain(out["head"] + out["lead"]) or re.split(r" (?:by )?up to", q["head"])[0] in plain(out["head"]))
         assert "Nothing stands out" not in out["head"]
     assert "האמת" in said(*store_of(tmp_path, {**truth, **ins}, "he.csv"), "he")["against"]
 
@@ -216,9 +217,9 @@ def _nav_element(tmp_path, cols, name, opts=None):
     return el, [c for c, _v in el["why"]]
 
 
-def test_no_fixed_distance_decides_a_navigation_gap(tmp_path):
-    """The same 12 m from the truth: far beside a receiver good to 1 m, nothing beside one good to 8 m. A number of a
-    person's own is still the limit it was."""
+def test_a_doubt_is_a_lasting_error_beyond_the_vehicles_own_gnss(tmp_path):
+    """The same 12 m from the truth: in doubt beside a receiver good to 1 m, nothing beside one good to 8 m. A number of a
+    person's own beats the rule, and is named in the line over the map too."""
     r = np.random.default_rng(4)
     away = np.where((T > 80) & (T < 120), 12 * np.sin(np.pi * (T - 80) / 40), 0.0)
     n, e = way(T)
@@ -226,19 +227,87 @@ def test_no_fixed_distance_decides_a_navigation_gap(tmp_path):
     good = {**truth, **gps(r, sigma=1.0), **nav("nav", away)}
     poor = {**truth, **gps(r, sigma=8.0), **nav("nav", away)}
     el, codes = _nav_element(tmp_path, good, "good.csv")
-    assert "navOffGnss" in codes and el["status"] == "error"
+    assert "navOffGnss" in codes and el["status"] == "doubt"
     why = dict(el["why"])["navOffGnss"]
     assert why["max"] == pytest.approx(12, abs=0.6) and why["k"] > 3 and why["s"] == pytest.approx(12 / 15, rel=0.3)      # seconds of flight at that speed
+    assert why["n"] == pytest.approx(1.18, rel=0.15)                  # the median of a 1 m receiver, its delay out
     assert "navOffGnss" not in _nav_element(tmp_path, poor, "poor.csv")[1]
     assert "navErr" in _nav_element(tmp_path, poor, "poor5.csv", {"navErr": 5})[1]
     assert not {"navErr", "navOffGnss"} & set(_nav_element(tmp_path, good, "good50.csv", {"navErr": 50})[1])
+    s, rid = store_of(tmp_path, poor, "mine.csv")
+    (tmp_path / "mine.thresholds.json").write_text(json.dumps({"thresholds": {"navErr": 5}}), encoding="utf-8")
+    assert "over your own limit of 5 m" in said(s, rid)["lead"] and said(s, rid)["leads"]
 
 
-def test_with_no_receiver_a_solution_is_judged_by_its_own_quietest_part(tmp_path):
+def test_with_nothing_to_judge_by_the_number_is_said_and_no_verdict(tmp_path):
     n, e = way(T)
     el, codes = _nav_element(tmp_path, {**pos("truth", n, e), **nav("nav", drift(40))}, "drift.csv")
-    assert "navOffOwn" in codes and el["status"] == "doubt"              # no receiver to say how bad that is
-    assert "navOffOwn" not in _nav_element(tmp_path, {**pos("truth", n, e), **nav("nav")}, "quiet.csv")[1]
+    assert codes[0] == "navNumber" and el["status"] == "none" and dict(el["why"])["navNumber"]["max"] == pytest.approx(40, abs=1)
+
+
+def lost_gps(r, a, b, **kw):
+    g = gps(r, **kw)
+    for k in g:
+        g[k] = np.where((T >= a) & (T < b), np.nan, g[k])
+    return g
+
+
+def test_what_it_does_without_a_gnss_is_a_fact_and_not_coming_back_a_doubt(tmp_path):
+    r = np.random.default_rng(6)
+    n, e = way(T)
+    grow = np.where((T >= 60) & (T < 100), 8 * (T - 60) / 40, 0.0)
+    back = grow + np.where(T >= 100, 8 * np.exp(-(T - 100) / 3), 0.0)
+    stuck = grow + np.where(T >= 100, 8.0, 0.0)
+    base = {**pos("truth", n, e), **lost_gps(r, 60, 100, sigma=0.8)}
+    el, codes = _nav_element(tmp_path, {**base, **nav("nav", back)}, "back.csv")
+    assert el["status"] == "ok" and "navLost" in codes and "navOffGnss" not in codes
+    s, rid = store_of(tmp_path, {**base, **nav("nav", back)}, "back2.csv")
+    assert "The GNSS was lost for 40 s; the error reached 8" in said(s, rid)["lead"] and "came back" in said(s, rid)["lead"] and not said(s, rid)["leads"]
+    el, codes = _nav_element(tmp_path, {**base, **nav("nav", stuck)}, "stuck.csv")
+    assert el["status"] == "doubt" and codes[:2] == ["navOffGnss", "navNotBack"]
+
+
+def test_satellites_alone_say_the_gnss_was_lost_and_a_logged_uncertainty_judges(tmp_path):
+    """No receiver's positions, only its satellites and the filter's own sigma: 3 sigma is the measure, in the loss too."""
+    n, e = way(T)
+    grow = np.where((T >= 60) & (T < 100), 8 * (T - 60) / 40, 0.0)
+    base = {**pos("truth", n, e), **nav("nav", grow), "gps.sats": np.where((T >= 60) & (T < 100), 2.0, 12.0)}
+    honest = {**base, "nav.pos_std": 0.3 + grow / 2}
+    el, codes = _nav_element(tmp_path, honest, "honest.csv")
+    assert el["status"] == "ok" and "navLost" in codes
+    el, codes = _nav_element(tmp_path, {**base, "nav.pos_var": np.full(len(T), 0.25)}, "sure.csv")          # a variance: 0.5 m
+    assert el["status"] == "doubt" and codes[0] == "navOffSigma"
+
+
+def test_a_steady_offset_is_a_note(tmp_path):
+    n, e = way(T)
+    att = lambda name, off: {f"{name}.att.roll": 3 * np.sin(T / 3), f"{name}.att.pitch": 2 * np.sin(T / 5), f"{name}.att.yaw": 40 * np.sin(T / 30) + off}      # noqa: E731
+    r = np.random.default_rng(2)
+    el, codes = _nav_element(tmp_path, {**pos("truth", n, e), **att("truth", 0.0), **gps(r), **nav("nav"), **att("nav", 0.5)}, "offset.csv")
+    assert el["status"] == "ok" and "navAttSteady" in codes and dict(el["why"])["navAttSteady"]["v"] == pytest.approx(0.5, abs=0.01)
+
+
+def test_several_runs_say_what_they_share_once_and_mark_only_the_unlike(tmp_path):
+    n, e = way(T)
+    s = Store()
+
+    def run(k, peak, stays=0.0):
+        r = np.random.default_rng(k)
+        away = np.where((T >= 60) & (T < 100), peak * (T - 60) / 40, np.where(T >= 100, stays, 0.0))
+        cols = {"time": T, **pos("truth", n, e), **lost_gps(r, 60, 100, sigma=0.8), **nav("nav", away)}
+        p = tmp_path / f"run_{k}.csv"
+        p.write_text(",".join(cols) + "\n" + "\n".join(",".join("%.8f" % v for v in row) for row in zip(*cols.values())) + "\n", encoding="utf-8")
+        return s.open_file(str(p)).id
+    alike = [run(k, 4 + k) for k in range(4)]
+    g = run_nav.group(s, alike)
+    assert g["marked"] == [] and plain(g["line"]).startswith("The GNSS was lost in 4 of 4 runs; the error reached 4") and "None is unlike the others" in g["line"]
+    odd = run(9, 7, stays=7.0)
+    g = run_nav.group(s, alike + [odd])
+    assert g["marked"] == [odd] and "In doubt, unlike the others: run_9" in plain(g["line"])
+    stuck = [run(20 + k, 7, stays=7.0 + 0.1 * k) for k in range(4)]                       # a fault all share marks none, and is said
+    g = run_nav.group(s, stuck)
+    assert g["marked"] == [] and "in doubt in 4 of 4 runs" in g["line"] and "did not come back in 4" in g["line"]
+    assert "בספק ב־4 מתוך 4" in run_nav.group(s, stuck, "he")["line"] and run_nav.group(s, alike[:2]) is None
 
 
 def test_a_jump_is_more_than_the_way_flown_and_its_usual_scatter():

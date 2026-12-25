@@ -20,9 +20,9 @@ export default function AttDefineDialog() {
   const bareName = (id: string) => nameOf(id).replace(/\s*\[(?!\d+\])[^\]]*\]\s*$/, "").trim();
   const now = setsOf(d.ids, runs, useApp.getState().ws.attDefs)?.[0];
   const [order, setOrder] = useState<string[]>(now?.ids ?? d.ids);
-  const [qlast, setQlast] = useState(!!now?.qlast);
+  const [qlast, setQlast] = useState(d.as?.qlast ?? !!now?.qlast);
   const [cols, setCols] = useState(false);                 // a matrix written column by column
-  const [r2b, setR2b] = useState(!!now?.rev);              // given reference -> body (passive)
+  const [r2b, setR2b] = useState(d.as?.rev ?? !!now?.rev);              // given reference -> body (passive)
   const quat = d.kind === "quat";
   const save = () => {
     const key = defKey(d.ids, nameOf);
@@ -32,6 +32,7 @@ export default function AttDefineDialog() {
       return ws;
     });
     const then = d.then;
+    void import("../quatDefs").then((m) => m.answered(key, d.ids[0].slice(0, d.ids[0].indexOf("/"))));
     close();
     then?.();
   };

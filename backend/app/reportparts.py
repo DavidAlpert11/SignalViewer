@@ -335,7 +335,7 @@ def states(p: Part, rids: List[str], arg: str, o: Dict):
         p.fact("mode", "%s (%.0f %%)" % (most, tot[most] / whole * 100), 60)
         if not o.get("table"):
             p.plot(name, [sig_line(sid, name, 0, state=True)])
-        if rid not in meaned and 2 <= len(tot) <= 12:
+        if rid not in meaned and not o.get("times") and 2 <= len(tot) <= 12:
             meaned.add(rid)
             _state_means(p, rid, sid, name, tl, tot)
     if same:
@@ -534,16 +534,16 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
         p.md.append("\u27e6%d\u27e7" % (len(p.items) - 1))
         return
     if at is not None:
-        cap += S_["tr_3d_at"].format(what=at[1], t=secs(at[0]))
+        cap = S_["tr_3d_at"].format(what=at[1], t=secs(at[0]))
     solids = solids_of(st, rid) + aims                              # INS-L: flown at a site - the structure is in the scene
-    p.map(S_["tr_3d"].format(objs=who), scene, caption=cap, scene={"relief": True, **({"primary": first, "secondary": nav} if first and nav else {}), **({"cursor": at[0]} if at else {})},
+    p.map(S_["tr_3d"].format(objs=who), scene, caption=cap, scene={"relief": True, "brief": {"t": at[0], "what": at[1]} if at else {}, **({"primary": first, "secondary": nav} if first and nav else {}), **({"cursor": at[0]} if at else {})},
           places=solids, min_span=40.0 if len(solids) > len(aims) else 200.0)
 
 
 def _marks(p: Part, rid: str, scene: List[dict], tr: Optional[dict]) -> Tuple[List[dict], Optional[Tuple[float, str]]]:
     """What the run was judged by, in its scene: the points it was sent to (a missed one red, with how far), the target, and
     where the report's first departures happened, by the numbers they have on its first page. And the moment the scene opens
-    on: the heaviest departure's."""
+    on: the first departure's."""
     from app.reportparts_verdicts import doc_departures
     try:
         dep = doc_departures(p, rid)["items"]
@@ -552,9 +552,9 @@ def _marks(p: Part, rid: str, scene: List[dict], tr: Optional[dict]) -> Tuple[Li
     out: List[dict] = []
     RED, AIM = "#d64545", "#7c5cff"
 
-    def put(name: str, lat, lon, alt, color: str) -> None:
+    def put(name: str, lat, lon, alt, color: str, num: int = 0) -> None:
         if lat is not None and lon is not None and np.isfinite(lat) and np.isfinite(lon):
-            out.append({"id": "%s%d" % (color == "#c77700" and "mark" or "aim", len(out)), "kind": "point", "name": name, "lat": float(lat), "lon": float(lon), "color": color,
+            out.append({"id": "%s%d" % (color == "#c77700" and "mark" or "aim", len(out)), "kind": "point", "name": name, "lat": float(lat), "lon": float(lon), "color": color, **({"num": num} if num else {}),
                         **({"alt": float(alt)} if alt is not None and np.isfinite(alt) else {})})
     S_ = p.S
     try:
@@ -562,10 +562,12 @@ def _marks(p: Part, rid: str, scene: List[dict], tr: Optional[dict]) -> Tuple[Li
         r = doc_chain(p, rid, p.lang) if _chain_files(p.store, [rid]) else {"stages": {}}
         el = next((e for e in (r["stages"].get("guidance") or {}).get("elements") or [] if e.get("element") == "waypoints"), None)
         legs = ((el or {}).get("numbers") or {}).get("legs") or []
-        missed = {q.get("k") for q in dep if q["kind"] == "aim"}
+        numbers = {q.get("k"): q["n"] for q in dep if q["kind"] == "aim"}      # its number on the first page
+        missed = set(numbers)
         for lg in legs if len(legs) <= 40 else [x for x in legs if x["k"] in missed]:      # a survey's hundred points: only what was missed
             alt = lg.get("altPlan") if lg.get("altPlan") is not None else lg.get("alt")
-            put(S_["tr_wp"].format(k=lg["k"]) + (" - " + S_["tr_wp_missed"].format(d=dist(lg["pass"], p.lang)) if lg["k"] in missed else ""), lg.get("lat"), lg.get("lon"), alt, RED if lg["k"] in missed else AIM)
+            put(("%d · " % numbers[lg["k"]] if numbers.get(lg["k"], 9) <= 3 else "") + S_["tr_wp"].format(k=lg["k"]) + (" - " + S_["tr_wp_missed"].format(d=dist(lg["pass"], p.lang)) if lg["k"] in missed else ""), lg.get("lat"), lg.get("lon"), alt, RED if lg["k"] in missed else AIM,
+                numbers.get(lg["k"], 0) if numbers.get(lg["k"], 9) <= 3 else 0)
         # (a "target" the vehicle began at is its home, or moves with it: svcore/chain_answer._end)
         for o in ((r.get("_plan") or {}).get("targets") or [])[:3] if (r.get("answer") or {}).get("end") else []:
             pk = o.get("picks") or {}
@@ -584,7 +586,7 @@ def _marks(p: Part, rid: str, scene: List[dict], tr: Optional[dict]) -> Tuple[Li
             if q["at"] is None or q["kind"] == "aim" or not tr["t"][0] <= q["at"] <= tr["t"][-1]:
                 continue
             la, lo = (float(np.interp(q["at"], tr["t"], tr[k])) for k in ("lat", "lon"))
-            put(str(q["n"]), la, lo, float(np.interp(q["at"], tr["t"], tr["alt"])) if tr.get("alt") is not None else None, "#c77700")
+            put(str(q["n"]), la, lo, float(np.interp(q["at"], tr["t"], tr["alt"])) if tr.get("alt") is not None else None, "#c77700", q["n"])
     return out, (float(lead["at"]), lead["what"]) if lead else None
 
 

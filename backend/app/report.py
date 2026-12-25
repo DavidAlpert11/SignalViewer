@@ -788,10 +788,14 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
     from app import report_brand                 # TR20: the report's signature (off by default: today's header)
     b = None if clip else report_brand.brand(req)
     foot = '<p class="sv-brand-foot">%s</p>' % html.escape(b["footer"]) if b and b.get("footer") else ""
-    return TEMPLATE.format(brand=report_brand.html_header(b), author=" · " + html.escape(b["author"]) if b and b.get("author") else "",
+    made = "%s %s" % (S["generated"], datetime.now().strftime("%Y-%m-%d %H:%M"))
+    from app.reportparts_verdicts import STAMP
+    panes, once = re.subn(r"(<p\b[^>]*><em>(?:%s)</em>(?:(?!</p>).)*)</p>" % "|".join(STAMP), lambda m: "%s · %s</p>" % (m[1], made), panes, count=1, flags=re.S)
+    if once:                                     # an automatic report: one line says what it is about, of when, and when it was made
+        made = ""
+    return TEMPLATE.format(brand=report_brand.html_header(b), author=("" if once else " · ") + html.escape(b["author"]) if b and b.get("author") else "",
         lang=lang, dir="rtl" if lang == "he" else "ltr", theme="dark" if req.get("theme") == "dark" else "light",
-        title=title, uplot_css=_asset("uPlot.min.css"), css=_fonts_css() + CSS + (REPLAY_CSS if replay else "") + (CLIP_CSS if clip else "") + css + (report_brand.BRAND_CSS if b else ""), generated=S["generated"],
-        date=datetime.now().strftime("%Y-%m-%d %H:%M"), theme_label=S["theme"], intro=intro,
+        title=title, uplot_css=_asset("uPlot.min.css"), css=_fonts_css() + CSS + (REPLAY_CSS if replay else "") + (CLIP_CSS if clip else "") + css + (report_brand.BRAND_CSS if b else ""), made=made, theme_label=S["theme"], intro=intro,
         # one zoom for the tab's time plots (a replay page has its own: one time for the page)
         link_btn="" if replay else '<button id="link" aria-pressed="true" title="%s" hidden>&#128279;</button>' % html.escape(S["link"]), hint=hint_html(S, replay) if hint else "",
         nav=nav, panes=panes, summary=summary, data=data_json, body_class=(' class="replay"' if replay["compact"] else ' class="live"') if replay else "",
@@ -986,7 +990,7 @@ TEMPLATE = """<!doctype html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><style>{uplot_css}</style><style>{css}</style></head>
 <body{body_class}><main>
-<header><div style="flex:1">{brand}<h1>{title}</h1><div class="meta">{generated} {date}{author}</div></div>
+<header><div style="flex:1">{brand}<h1>{title}</h1><div class="meta">{made}{author}</div></div>
 {link_btn}<button id="theme" title="{theme_label}" aria-label="{theme_label}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:-2px"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></header>
 {intro}
 {hint}

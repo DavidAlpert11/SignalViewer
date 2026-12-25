@@ -159,34 +159,6 @@ def resets(t: np.ndarray, n: np.ndarray, e: np.ndarray, thr: Optional[float] = N
     return out[:50]
 
 
-def left_usual(t: np.ndarray, e: np.ndarray, smooth_s: float = 1.0) -> Dict[str, Any]:
-    """An error against the truth with no limit from outside: {usual (its size in its quietest part), spans (where it is
-    LEFT times that, a second or more), offset / offsetTimes (a steady offset: on one side of the truth nearly all the
-    time, beyond seven times its own scatter), else None}. Read over a second: a logged value's noise is no gap."""
-    from svcore import navcheck as nc
-    from svcore.reference import LEFT, _quiet, quietest
-    ok = np.isfinite(e) & np.isfinite(t)
-    t, e = t[ok], e[ok]
-    out: Dict[str, Any] = {"usual": 0.0, "spans": [], "offset": None, "offsetTimes": None}
-    if len(t) < 20:
-        return out
-    step = float(np.median(np.diff(t)))
-    k = max(1, int(round(smooth_s / step))) if step > 0 else 1
-    c = np.r_[0.0, np.cumsum(e)]
-    i = np.arange(len(e))
-    lo, hi = np.maximum(i - k // 2, 0), np.minimum(i + k // 2 + 1, len(e))
-    s = (c[hi] - c[lo]) / (hi - lo)
-    # one of the quieter parts, not the quietest: an angle's error wanders, and its best moment is not what is usual
-    out["usual"] = usual = max(quietest(t, s), min(_quiet(t, np.abs(s)), float(np.median(np.abs(s))) * 2))
-    if usual > 1e-9 * max(1.0, float(np.max(np.abs(e)))):
-        out["spans"] = nc.stretches(t, s, LEFT * usual, 1.0)
-    mid = float(np.median(e))
-    scatter = 1.4826 * float(np.median(np.abs(e - mid)))
-    if abs(mid) > 7.0 * scatter and float(np.mean(np.sign(e) == np.sign(mid))) > 0.99 and abs(mid) > 0:
-        out["offset"], out["offsetTimes"] = abs(mid), abs(mid) / scatter if scatter > 0 else None
-    return out
-
-
 def sensor_fit(s: Series, ref: Series, lag: float = 0.0, period: Optional[float] = None) -> Dict[str, Optional[float]]:
     """a sensor against its reference (the delay taken out first): sensor = scale · reference + bias, the noise the
     spread of what is left; the scale only when the reference moves enough to tell it (its spread over 5 % of its
