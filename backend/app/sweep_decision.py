@@ -95,7 +95,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "question": "Choose {params} ({n} combinations) to {goal} ({stat} over the scenarios), so that {conds} in every "
                     "scenario ({scen}), not knowing {assume}: {order} (most likely first).",
         "noLimits": "no limits", "noScenarios": "no scenario columns", "changed": "changed from the study",
-        "editQuestion": "Edit the question", "done": "Done",
+        "tryQuestion": "What if…?", "editQuestion": "Edit the question", "done": "Done",
         "youChoose": "You choose: the parameters", "mustHold": "Must hold in every scenario",
         "youDontKnow": "You don't know: the working assumptions", "theGoal": "The goal",
         "candidates": "{n} of {of} combinations are candidates (click a value to leave it out).",
@@ -270,7 +270,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "question": "לבחור {params} ({n} צירופים) כדי {goal} ({stat} על פני המצבים), כך ש-{conds} בכל מצב "
                     "({scen}), בלי לדעת את {assume}: {order} (הסביר ביותר ראשון).",
         "noLimits": "אין מגבלות", "noScenarios": "אין עמודות מצב", "changed": "שונה מהמחקר",
-        "editQuestion": "עריכת השאלה", "done": "סיום",
+        "tryQuestion": "מה אם…?", "editQuestion": "עריכת השאלה", "done": "סיום",
         "youChoose": "אתה בוחר: הפרמטרים", "mustHold": "חייב לעמוד בכל מצב",
         "youDontKnow": "אינך יודע: הנחות העבודה", "theGoal": "המטרה",
         "candidates": "{n} מתוך {of} צירופים מועמדים (לחיצה על ערך מוציאה אותו).",

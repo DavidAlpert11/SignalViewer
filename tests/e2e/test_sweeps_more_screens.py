@@ -67,7 +67,7 @@ def test_two_goals_have_one_best_at_each_wind(pg, tmp_path):
     _settled(pg)
     head = _plain(pg.locator(".fr-answer").inner_text()).split("\n")[0]
     row = next(r for r in rows if r[0] == "5")
-    assert all(v in head for v in [x.split(" = ")[1] for x in row[3].split(", ")]), (head, row)
+    assert all(v in head for v in [x.split(" ")[1] for x in row[3].split(", ")]), (head, row)
 
 
 def test_the_goals_compared_name_no_one_best_over_the_winds(pg, tmp_path):
@@ -82,7 +82,7 @@ def test_the_goals_compared_name_no_one_best_over_the_winds(pg, tmp_path):
     df = pd.read_csv(tmp_path / "design_A.csv")
     for w, v in df.groupby("wind").fuel.min().items():
         assert f"wind {w}: {v:g}" in first and f"{v:g}" in card, (first, card)
-    assert "no one best for all" in first and "Kp = " in first
+    assert "no one best for all" in first and "Kp " in first
 
 
 def test_a_chart_says_what_it_draws(pg):

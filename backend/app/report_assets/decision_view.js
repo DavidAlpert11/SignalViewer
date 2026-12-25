@@ -323,8 +323,7 @@
       order: ltr(A.W.length > 8 ? `${esc(caseShort(A.W[0]))} → … → ${esc(caseShort(A.W[A.W.length - 1]))} (${A.W.length})` : A.W.map(w => esc(caseShort(w))).join(" → "))
     }) + (SPEC.left || []).map(x => `<div class="sm" data-left>${esc(changed ? x.plain : x.now)}</div>`).join("") + (changed ? ` <span class="pill warn">${esc(t("changed"))}</span>` : "");
     $("edit").hidden = !S.edit;
-    $("editBtn").hidden = !!SPEC.embedded;          // (in a report it is told, not asked again)
-    $("editBtn").textContent = t(S.edit ? "done" : "editQuestion");
+    $("editBtn").textContent = t(S.edit ? "done" : SPEC.embedded ? "tryQuestion" : "editQuestion");     // (a reader of a saved report tries values: the report stays as it is)
     $("dParams").innerHTML = P.map(p => `<div class="row"><span class="b lab">${esc(p)}</span>${levelsOf(p).map(v => `<button class="chip ${(S.offLevels[p] || []).includes(K(v)) ? "off" : "on"}" data-act="lev" data-p="${esc(p)}" data-v="${esc(K(v))}">${esc(fmtV(v))}</button>`).join("")}</div>`).join("")
       + `<div class="mut sm">${esc(t("candidates", { n: A.cand.length, of: NS }))}</div>`;
     $("dScen").closest(".card").hidden = !SC.length;
