@@ -50,36 +50,57 @@ def sweep_reload(req: OpenReq):
 class ReadAsReq(BaseModel):
     id: str
     path: str = ""                       # which of a merged table's files (missing: the first)
-    header: Optional[int] = None         # the row that has the names, as a spreadsheet counts (missing: found by itself)
-    decimal: Optional[str] = None        # "," or "." (missing: by itself)
-    fill: Optional[bool] = None          # blanks as the value above them (missing: by itself)
+    table: str = ""                      # ... or by the name its table has there
+    read: Dict[str, Any] = {}            # how it is read, by hand: `sweep.read_table`'s own words (header, decimal, fill, keep, drop, join ...); {}: as the app finds it
+    add: bool = False                    # one answer beside what was chosen before, not in its place
     look: bool = False                   # nothing is read again: the file's first rows, and how it is read now
 
 
-def _files_of(recipe: Dict[str, Any]) -> List[Dict[str, Any]]:
-    return [x for r in recipe["merge"]["parts"] for x in _files_of(r)] if "merge" in recipe else [recipe] if recipe.get("path") else []
+def _files_of(recipe: Dict[str, Any], name: str = "") -> List[Dict[str, Any]]:
+    if "merge" not in recipe:
+        return [recipe] if recipe.get("path") else []
+    m = recipe["merge"]
+    parts = list(zip(m.get("names") or [], m["parts"]))
+    if name and name in dict(parts):
+        return _files_of(dict(parts)[name])
+    return [x for r in m["parts"] for x in _files_of(r)]
+
+
+_READ_KINDS: Dict[str, Any] = {"header": int, "decimal": str, "fill": bool, "keep": list, "drop": list, "join": bool, "similar": bool, "missing": list, "blocks": bool, "units": dict, "cells": dict}
+
+
+def _read_of(x: Dict[str, Any]) -> Dict[str, Any]:
+    """What was chosen by hand, as far as it can be meant."""
+    out = {k: v for k, v in x.items() if v is not None}
+    for k, v in out.items():
+        if k not in _READ_KINDS or not isinstance(v, _READ_KINDS[k]):
+            fail(400, f"How a file is read: {k} is not understood.")
+    if out.get("decimal") not in (None, ",", "."):
+        fail(400, "decimal: a comma or a point.")
+    return out
 
 
 @router.post("/api/sweep/read-as")
 def sweep_read_as(req: ReadAsReq):
-    """How a table's file is read, chosen by hand: the row of its names, what a comma is, blanks that mean "as above" - kept in the table's recipe,
-    so it is read so again. Nothing changes when it cannot be read so: the reason is the answer."""
+    """How a table's file is read, chosen by hand - kept in the table's recipe, so it is read so again. Nothing changes when it cannot be read so: the
+    reason is the answer."""
     import copy
     t = _get(req.id)
     recipe = copy.deepcopy(_recipe(t))
-    files = _files_of(recipe)
+    files = _files_of(recipe, req.table)
     of = next((x for x in files if not req.path or x["path"] == req.path), None)
     if of is None or os.path.isdir(of["path"]):
         fail(400, "This table did not come from a file whose rows can be chosen.")
     if req.look:
         try:
-            return {**sweep.first_rows(of["path"], of.get("read")), "path": of["path"], "files": [x["path"] for x in files], "read": of.get("read") or {},
-                    "found": {k: v for k, v in (sweep.read_table(of["path"], use_cache=False, **(of.get("read") or {})).attrs.get("layout") or {}).items() if k in ("filled", "blanks", "commas")}}
+            df = sweep.read_table(of["path"], use_cache=False, **(of.get("read") or {}))
+            laid = df.attrs.get("layout") or {}
+            return {**sweep.first_rows(of["path"], of.get("read")), "path": of["path"], "files": [x["path"] for x in _files_of(recipe)], "read": of.get("read") or {},
+                    "columns": [str(c) for c in df.columns], "units_of": df.attrs.get("units") or {}, "decimal": "," if laid.get("comma") else ".",
+                    "found": {k: v for k, v in laid.items() if k in ("filled", "blanks", "left", "joined", "missing", "undressed", "blocks", "words", "as_words")}}
         except (sweep.SweepError, OSError) as e:
             fail(400, str(e))
-    if req.decimal not in (None, ",", "."):
-        fail(400, "decimal: a comma or a point.")
-    read = {k: v for k, v in (("header", req.header), ("decimal", req.decimal), ("fill", req.fill)) if v is not None}
+    read = _read_of({**(of.get("read") or {}), **req.read} if req.add else req.read)
     of.pop("read", None)
     if read:
         of["read"] = read

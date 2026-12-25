@@ -228,7 +228,8 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, **chos
     "as above" are read so - df.attrs["layout"] says each, with its row, and `asks` where it can be read in two ways (svcore/sweep/readings.py).
     chosen, by hand (CHOSEN): header - the row of the names (the first row is 1); decimal - "," or "."; fill - whether blanks are read as the value above
     them; keep / drop - rows of the file that are runs, or are none, whatever they look like; join - labels that differ by spaces and case are one (similar:
-    and by - or _); missing - the numbers that stand for "not measured"; blocks - the lines above the blocks as a column; units - {column: its unit}."""
+    and by - or _); missing - the numbers that stand for "not measured"; blocks - the lines above the blocks as a column; units - {column: its unit};
+    cells - {column: "numbers" ("12 mm" is 12) or "words" (left as they are)}."""
     if not os.path.isfile(path):
         raise SweepError(f"File not found: {path}")
     if unknown := [k for k in chosen if k not in CHOSEN]:
@@ -258,7 +259,7 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, **chos
         first = next((i for i, c in enumerate(cells) if any(x.strip() for x in c)), 0)
         shown = _percents(path, at + 1 - nameless + (units is not None), df)
         lines = np.array([i for i in range(at + 1 - nameless, at + 1 - nameless + len(df) + (units is not None)) if i != units]) + 1
-        return _as_meant(df, path, lines, {**_laid(df, at, units, cells[units] if units is not None else [], first, header), **({"nameless": True} if nameless else {}), **({"percent": shown} if shown else {}), **({"sheets": {"n": len(sheets), "name": str(sheets[0])}} if len(sheets) > 1 else {})}, empty_ok, chosen, names=names)
+        return _as_meant(df, path, lines, {**_laid(df, at, units, cells[units] if units is not None else [], first, header), **({"nameless": True} if nameless else {}), **({"percent": shown} if shown else {}), **({"sheets": {"n": len(sheets), "name": str(sheets[0])}} if len(sheets) > 1 else {})}, empty_ok, chosen, names=names, own=[c.strip() for c in cells[at]] if at < len(cells) else [])
     big = use_cache and HAVE_ARROW and os.path.getsize(path) >= CACHE_MIN_BYTES
     if big:
         cp = _cache_path(path, sorted(chosen.items(), key=str))
@@ -285,12 +286,12 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, **chos
         its, empty = line_kinds(data if form.encoding != "utf-16" else data.decode("utf-16", "replace").encode(), form.delim == "\t")
         its = its[(its > form.header + 1) & (its != (form.units or -1) + 1)]
         lines, blank = its if len(its) == len(df) else lines, [int(x) for x in empty if x > form.header + 1]
-    now, ask = readings.marks(df, form.decimal == ",", form.quoted, bool(decimal))
+    now, ask = readings.marks(df, form.decimal == ",", form.quoted, bool(decimal), form.names)
     if now:                                               # (the cells say another mark than the first lines did: read so)
         form = _Form(path, header, now)
         df = _read_csv_loose(path, form)
     df = _as_meant(df, path, lines, {**_laid(df, form.header + form.nameless, form.units, form.unit_cells, form.first, header), **({"nameless": True} if form.nameless else {}),
-                                     **({"comma": True} if form.decimal == "," else {}), **({"asks": [ask]} if ask else {})}, empty_ok, chosen, blank, form.decimal == ",", form.names)
+                                     **({"comma": True} if form.decimal == "," else {}), **({"asks": [ask]} if ask else {})}, empty_ok, chosen, blank, form.decimal == ",", form.names, [c.strip() for c in form.cells[form.header]] if 0 <= form.header < len(form.cells) and not form.nameless else [])
     if big:
         # the Parquet copy is for the next time: written beside the work, not before the table opens (owner,
         # 2026-12-06: an 800 MB file took long - the copy was a third of it); the table is read only, never changed
@@ -341,9 +342,9 @@ def _plain_again(df: pd.DataFrame, commas: bool) -> pd.DataFrame:
     return df
 
 
-def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, Any], empty_ok: bool, chosen: Dict[str, Any], blank: Any = (), commas: bool = False, names: Sequence[str] = ()) -> pd.DataFrame:
+def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, Any], empty_ok: bool, chosen: Dict[str, Any], blank: Any = (), commas: bool = False, names: Sequence[str] = (), own: Sequence[str] = ()) -> pd.DataFrame:
     """The rows as read, as the person who made them means them; what was noticed, by the rows of the file as a spreadsheet counts them.
-    lines: the file's row of each; blank: the empty lines under the names; commas: a comma is the decimal mark; names: the file's own, as `layout.names_of` has them."""
+    lines: the file's row of each; blank: the empty lines under the names; commas: a comma is the decimal mark; names: the columns', as `layout.names_of` has them, own: as they stand in their line."""
     df.attrs = {}
     asks: List[Dict[str, Any]] = laid.pop("asks", [])
     was = {}
@@ -355,13 +356,14 @@ def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, An
             was = {a: b for a, b in zip(old, new) if a != b}
         if (laid.get("units") or {}).get("of"):
             laid["units"]["of"] = {was.get(str(k), str(k)): v for k, v in laid["units"]["of"].items()}
-    again, other = layout.named_again(df) if len(df) > 2 else (np.zeros(0, np.int64), None)
+    again, other = layout.named_again(df, own) if len(df) > 2 else (np.zeros(0, np.int64), None)
     if other is not None or len(again):
         laid = {**laid, **({"second": {"row": int(lines[other])}} if other is not None else {}), **({"names_again": {"n": int(len(again)), "row": int(lines[again[0]])}} if len(again) else {})}
         keep = np.setdiff1d(np.arange(len(df) if other is None else other), again)
         df, lines = _plain_again(df.iloc[keep].reset_index(drop=True), commas), lines[keep]
     out = {r: k for r, k in layout.left_out(df, lambda c: numbers_of(_undress(c)[0], commas)).items() if int(lines[r]) not in (chosen.get("keep") or [])}
     out.update({r: "chosen" for r in np.flatnonzero(np.isin(lines, chosen.get("drop") or [])).tolist()})
+    over: List[Optional[str]] = []
     if out:
         rows = sorted(out)
         first = {r: next((str(x).strip()[:40] for x in df.iloc[r] if pd.notna(x) and str(x).strip()), "") for r in rows}
@@ -372,12 +374,9 @@ def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, An
             above.append(heads.get(r, above[-1] if above else None))
         kept = np.setdiff1d(np.arange(len(df)), rows)
         df, lines = _plain_again(df.iloc[kept].reset_index(drop=True), commas), lines[kept]
-        df, more, made = readings.blocks(df, [above[r] for r in kept], chosen.get("blocks"))
-        asks = [*asks, *more]
-        if made:
-            laid = {**laid, "blocks": {"column": str(df.columns[0])}}
+        over = [above[r] for r in kept]
     raw = len(df)
-    df, dropped = tidy(df, commas)
+    df, dropped = tidy(df, commas, chosen.get("cells"))
     notes, signs, words = df.attrs.get("not_numbers"), df.attrs.pop("signs", None), dict(df.attrs.get("words") or {})
     if df.attrs.get("kept_words"):
         laid = {**laid, "words": df.attrs["kept_words"]}
@@ -402,6 +401,11 @@ def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, An
         asks = [*asks, {"code": "q_blanks", "args": {"columns": maybe, "k": laid["blanks"]["cells"]}, "options": [{"fill": True}, {"fill": False}], "now": 1}]
     if same:
         laid = {**laid, "filled": layout.fill(df, same)}
+    if over and (not maybe or chosen.get("blocks") is not None):      # (first what the blanks mean: the combinations hang on it)
+        df, more, made = readings.blocks(df, [x for i, x in enumerate(over) if i not in set(dropped.tolist())], chosen.get("blocks"))
+        asks = [*asks, *more]
+        if made:
+            laid = {**laid, "blocks": {"column": str(df.columns[0])}}
     joined, more = readings.join_labels(df, chosen.get("join"))
     joined += readings.join_similar(df) if chosen.get("similar") else []
     asks = [*asks, *more, *(readings.grid(df, chosen.get("similar")) if not more else [])]
@@ -423,8 +427,12 @@ def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, An
         df.attrs["units"] = units
     if was:
         df.attrs["was"] = was
+    if as_words := [c for c, x in (chosen.get("cells") or {}).items() if x == "words" and c in df.columns]:
+        laid = {**laid, "as_words": as_words}
     if laid:
         df.attrs["layout"] = laid
+    if chosen.get("join") is False:
+        df.attrs["apart"] = True
     _twice(df, kept)
     return df
 
@@ -531,7 +539,7 @@ def _twice(df: pd.DataFrame, rows: np.ndarray) -> None:
     df.attrs["twice"] = {"n": int(again.sum()), "row": int(rows[at]), "of": int(rows[of])}
 
 
-def tidy(df: pd.DataFrame, commas: bool = False):
+def tidy(df: pd.DataFrame, commas: bool = False, by_hand: Optional[Dict[str, str]] = None):
     """B4: a cell of only spaces is empty (NaN); a text column whose every filled cell is then a number becomes
     numbers; the rows whose every cell is empty are dropped. Column by column, no Python step per row.
     A column whose every number has one unit sign ("54.6%") is numbers, and df.attrs["signs"] = {column: "%"} keeps the sign.
@@ -547,6 +555,10 @@ def tidy(df: pd.DataFrame, commas: bool = False):
     commas = commas or any(decimal_commas(_texts(df.iloc[:, i])) for i in range(df.shape[1]) if _is_text(df.iloc[:, i]))
     for i in range(df.shape[1]):                     # by position: a name may appear twice
         col = df.iloc[:, i]
+        own = (by_hand or {}).get(str(df.columns[i]))
+        if own == "words":
+            df.isetitem(i, col.where(col.isna(), col.astype(str)).astype(object))
+            continue
         if isinstance(col.dtype, pd.CategoricalDtype):
             cats = col.cat.categories
             if _dressed(cats) and undressed(cats, layout.is_unit, _no_result, layout.is_number)[0]:
@@ -567,7 +579,7 @@ def tidy(df: pd.DataFrame, commas: bool = False):
         if blank.any():
             col = col.mask(blank)
         bare_, how = _undress(col) if _dressed(_texts(col)) else (col, {})
-        if how and (how["kind"] != "unit" or (n_ := _texts(col).size) >= max(4, .5 * int(col.notna().sum())) and n_ > 3):         # (12 mm, 14 mm again and again: the labels of an input)
+        if how and (own or how["kind"] != "unit" or (n_ := _texts(col).size) >= max(4, .5 * int(col.notna().sum())) and n_ > 3):         # (12 mm, 14 mm again and again: the labels of an input)
             col = bare_
             undone.append({"column": str(df.columns[i]), **how})
         num = numbers_of(col, commas)                  # ("71,959" of a spreadsheet is a number too)
@@ -606,6 +618,7 @@ def tidy(df: pd.DataFrame, commas: bool = False):
 
 
 WORDS_KEPT = 2000
+SOURCE_ = "_source"
 
 
 def _where(words: Dict[str, Any], kept: np.ndarray) -> Dict[str, Optional[List[int]]]:
@@ -835,7 +848,7 @@ def _whole_tables(files: List[str]) -> bool:
     return True
 
 
-CHOSEN = ("header", "decimal", "fill", "keep", "drop", "join", "similar", "missing", "blocks", "units")              # how a file is read, when a person says it (a recipe's `read`)
+CHOSEN = ("header", "decimal", "fill", "keep", "drop", "join", "similar", "missing", "blocks", "units", "cells")              # how a file is read, when a person says it (a recipe's `read`)
 
 
 def read_any(path: str, read: Optional[Dict[str, Any]] = None) -> pd.DataFrame:
@@ -927,6 +940,7 @@ def combine(parts, names, how: str = "concat", keys=None, source: str = "", dedu
                 q[source] = n
             frames.append(q)
         out = pd.concat(frames, ignore_index=True, sort=False)
+        joined = [] if any(p.attrs.get("apart") for p in parts) else readings.join_labels(out, None, [source, SOURCE_])[0]       # ("PID" here, "pid" there)
         if doubles is not None:
             out = _double_rows(parts, names, out, source, dedupe, doubles)[0]
             dedupe = False
@@ -939,6 +953,8 @@ def combine(parts, names, how: str = "concat", keys=None, source: str = "", dedu
         raise SweepError("The merged table is empty.")
     if len(names) == len(parts):
         _carry(out, parts, names)
+    if how != "join" and joined:
+        out.attrs["layouts"] = [*(out.attrs.get("layouts") or []), {"joined": joined}]
     if how != "join" and (words := _words_of(parts)):
         out.attrs["words"] = _where(words, kept)
     if source and how != "join":

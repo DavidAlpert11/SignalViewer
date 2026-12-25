@@ -33,8 +33,7 @@ import AskLines from "./AskLines";
 import { headOf } from "./resultsHead";
 import SmallTable from "./SmallTable";
 import { tablesTable, whoTable } from "../../sweeps/smallTable";
-import { canChoose } from "../../sweeps/fileRead";
-import { FileReadLink } from "./FileRead";
+import { ReadAsLine, ReadAsks } from "./FileRead";
 import BossPage from "./BossPage";
 import { pageKey } from "../../sweeps/bossPage";
 import { CheckedBody, CheckedLine } from "./Checked";
@@ -159,6 +158,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   return (
     <AnswerFrame step="results" testId={state === "none_holds" ? "sw-best-none" : c?.best && !lacks ? "sw-best" : undefined} above={<CheckedLine {...checked} />} below={<CheckedBody {...checked} notes={head.notes} told={TOLD[head.state]} />} mark={head.mark} tone={head.tone} title={head.title}
       lead={why ? <>{one} {why}</> : one} acts={acts} more={more} tools={() => further().all.map((x) => x.item)} notes={[decided ? <Decision key="chosen" t={t} study={study} c={c!} beside={two} uncounted={uncounted} /> : two, lacks && lost && whyOpen && <WhyRuns key="why" rounds={lost.rounds ?? []} onClose={() => setWhy(false)} />]}>
+      <ReadAsks study={study} />
       <div className="rv-body" data-state={state} data-panel={whole ? center : panel} data-busy={busy || study.evaluating ? 1 : 0}>
         {whole ? <section className="rv-whole"><div className="fr-bar"><span className="fr-gap" /><button className="btn ghost sm fr-back" data-act="picture" onClick={() => st.setView({ center: "lines" })}>{t("rvBackToPicture")}</button></div>
           {center === "charts" ? <><LinePer study={study} points /><Desk study={study} /></> : <AcrossView study={study} />}</section>
@@ -178,7 +178,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
                 {state === "by_scenario" ? <MissedCard study={study} whole={(c?.by_table?.rows.length ?? 0) > 1} /> : !c && !error ? null : <PlacesList study={study} c={c} closer={apart ? closerOf(closerWay(c?.next), "★", "linklike") : null} />}
                 {a.monteCarlo && <div className="fr-card"><McVerdict study={study} /></div>}
                 <AskLines study={study} c={c} asked={asked} setAsked={setAsked} />
-                {worth.length > 0 && <div className="fr-card fr-worth" data-testid="sw-worth"><h2>{t("rhWorth")}</h2>{worth.map((x, i) => <p key={i}>{x}</p>)}{(study.tables[study.use]?.opened.read ?? []).length > 0 && canChoose(study) && <p><FileReadLink /></p>}</div>}
+                {(worth.length > 0 || !study.studyTable) && <div className="fr-card fr-worth" data-testid="sw-worth"><h2>{t("rhWorth")}</h2>{worth.map((x, i) => <p key={i}>{x}</p>)}<ReadAsLine study={study} /></div>}
               </aside>
             </div>
           )}

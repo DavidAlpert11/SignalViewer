@@ -3,7 +3,7 @@ said on Columns with its row, and a person may choose otherwise, and take it bac
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, pg  # noqa: E402,F401
+from test_features import env, pg, set_language  # noqa: E402,F401
 from test_sweeps_flow import _idle, _to_sweeps  # noqa: E402
 from test_sweeps_ready_tables import _close_studies, _open_table, _step  # noqa: E402
 
@@ -22,24 +22,81 @@ def test_the_reading_is_said_and_may_be_chosen(pg, tmp_path):
     _close_studies(pg)
     _open_table(pg, tmp_path, "lab.csv")
     _step(pg, "roles")
-    note = pg.locator("[data-testid=sw-file-read]")
+    line, note = pg.locator("[data-testid=sw-read-as]"), pg.locator("[data-testid=sw-file-read]")
+    assert "18 runs" in _plain(line.inner_text()) and "names in row 3" in _plain(line.inner_text()) and "decimal comma" in _plain(line.inner_text())
+    line.locator("[data-act=file-read-all]").click()
     assert "The names of the columns are in row 3 of the file" in _plain(note.inner_text()) and "Row 4 of the file has the units" in _plain(note.inner_text())
     assert pg.evaluate("window.__svSweeps.doc().columns.map((c) => c.name)") == ["Sample", "Primer", "Cure", "Repeat", "Peel"]
     assert pg.locator("tr[data-col='Peel']").inner_text().startswith("Peel [N/mm]")
     pg.locator(".ec-more").click()                                               # the tools that put a table right are in front
     assert "Table tools" in [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()]
     pg.keyboard.press("Escape")
-    note.locator("[data-act=file-read]").click()
+    line.locator("[data-act=file-read]").click()
     rows = pg.locator(".frd-rows tr")
     assert rows.nth(0).inner_text().split()[1:3] == ["Test", "report"] and pg.locator(".frd-rows tr.names").get_attribute("data-row") == "3"
     lead = pg.locator(".ec-lead").inner_text()
-    pg.locator(".frd-check input").uncheck()
+    pg.locator("[data-act=frd-fill]").uncheck()
     pg.locator("[data-act=frd-take]").click()
     pg.wait_for_selector(".frd", state="detached")
     _idle(pg)
     pg.wait_for_function("() => window.__svSweeps.doc().tables[0].recipe.read?.fill === false")
     pg.wait_for_function("(was) => document.querySelector('.ec-lead').innerText !== was", arg=lead)         # (blank is one more Primer)
-    note.locator("[data-act=file-read]").click()
+    line.locator("[data-act=file-read]").click()
     pg.locator("[data-act=frd-auto]").click()
     pg.wait_for_function("(was) => document.querySelector('.ec-lead').innerText === was", arg=lead)
     assert not pg.evaluate("window.__svSweeps.doc().tables[0].recipe.read")
+
+
+def _press():
+    out = "Druck;Zeit;Temp;Kraft;Leck\n"
+    for p in (40, 80, 100):
+        for z in ("1,5", "2,5"):
+            for w in (20, 60):
+                v = 1450 - abs(p - 80) * 9 - (w - 20) * 4 + p % 7 - (90 if z == "1,5" else 0)
+                out += f"{p};{z};{w};{f'{v:,}'.replace(',', '.')};{f'{p / 32:.2f}'.replace('.', ',')}\n"
+    return out
+
+
+def test_what_can_be_read_in_two_ways_is_asked_and_answered_with_a_click(pg, tmp_path):
+    (tmp_path / "press.csv").write_text(_press(), encoding="utf-8")
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _open_table(pg, tmp_path, "press.csv")
+    _step(pg, "roles")
+    ask = pg.locator("[data-testid=sw-asks]")
+    assert "What do the numbers of Kraft mean" in _plain(ask.inner_text()) and ask.locator("button").count() == 2
+    assert "(now)" in ask.locator("[data-now='1']").inner_text() and "." not in _plain(ask.locator("[data-now='1']").inner_text())
+    kraft = "() => { const s = window.__svSweeps.state(); return s.studies[s.active].columns.find((c) => c.name === 'Kraft').max; }"
+    assert pg.evaluate(kraft) > 1000
+    _step(pg, "results")                                                        # ... on Results too: a best that hangs on it is not shown alone
+    pg.wait_for_selector("[data-testid=sw-asks]")
+    assert "12 runs" in _plain(pg.locator("[data-testid=sw-worth] [data-testid=sw-read-as]").inner_text())
+    ask.locator("[data-now='0']").click()
+    pg.wait_for_selector("[data-testid=sw-asks]", state="detached")
+    _idle(pg)
+    assert pg.evaluate(kraft) < 1000 and pg.evaluate("window.__svSweeps.doc().tables[0].recipe.read.decimal") == "."
+    # taken back in the dialog; there a row is left out, a unit is written
+    pg.locator("[data-testid=sw-read-as] [data-act=file-read]").click()
+    pg.locator("[data-act=frd-mark]").select_option(",")
+    pg.locator("[data-act=frd-drop]").fill("12-13")
+    pg.locator(".frd-way select").last.select_option("Kraft")
+    pg.locator("[data-act=frd-unit]").fill("N")
+    pg.locator("[data-act=frd-take]").click()
+    pg.wait_for_selector(".frd", state="detached")
+    _idle(pg)
+    pg.wait_for_function("() => { const s = window.__svSweeps.state(); return s.studies[s.active].rows === 10; }")
+    assert pg.evaluate(kraft) > 1000 and "2" in _plain(pg.locator("[data-testid=sw-read-as]").inner_text())
+    _step(pg, "roles")
+    assert pg.locator("tr[data-col='Kraft']").inner_text().startswith("Kraft [N]")
+
+
+def test_a_file_that_is_no_table_is_refused_in_the_language_of_the_page(pg, tmp_path):
+    (tmp_path / "page.xls").write_text("<html><table><tr><td>Kp</td></tr></table></html>")
+    _to_sweeps(pg)
+    _close_studies(pg)
+    set_language(pg, "he")
+    try:
+        pg.evaluate("(p) => { void window.__svSweeps.state().open(p); }", str(tmp_path / "page.xls"))
+        pg.wait_for_function("() => window.__sv.state().toasts.some((x) => x.text.includes('אינו טבלה') && x.text.includes('דף אינטרנט'))")
+    finally:
+        set_language(pg, "en")

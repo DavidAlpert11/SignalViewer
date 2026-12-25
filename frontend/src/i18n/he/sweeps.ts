@@ -151,10 +151,10 @@ export const swHe: typeof swEn = {
   swPerSetHintFlat: "קו לכל צירוף: בחירה אחת של הפרמטרים, כל הריצות שלה יחד.",
   swBestMarginsHintFlat: "כמה כל גבול נמצא בפנים (חיובי) או מעבר (שלילי) עבור הצירוף הזה.",
   swGoalTableHintFlat: "גבול הוא סינון של העמודה שלו. שדה ריק = בלי גבול.",
-  swOnlyInTables: "{c} קיימת רק ב-{list}",
+  swOnlyInTables: "{c} קיימת רק ב-{list}", swOnlyInMany: "{n} עמודות קיימות רק ב-{list}: {c}…",
   // SF-1: why a column's role was guessed (svcore/sweep/columns.py - one code per reason)
   swWhyRole: "ניחוש: {why}",
-  swWhy_date: "זה תאריך", swWhy_repeat: "היא סופרת כמה פעמים נמדד אותו דבר", swWhy_tested: "כל צירוף נבדק בכל אחד מהערכים שלה: תנאי, לא בחירה", swWhy_empty: "העמודה ריקה", swWhy_constant: "אותו ערך בכל הריצות", swWhy_source: "אומרת מאיזו טבלה הגיעה כל ריצה: הטבלאות מושוות",
+  swWhy_verdict: "אומר עבר או נכשל: מה שיצא, לא בחירה", swWhy_mixed: "בתאים יש מספרים ועוד משהו", swWhy_date: "זה תאריך", swWhy_repeat: "היא סופרת כמה פעמים נמדד אותו דבר", swWhy_tested: "כל צירוף נבדק בכל אחד מהערכים שלה: תנאי, לא בחירה", swWhy_empty: "העמודה ריקה", swWhy_constant: "אותו ערך בכל הריצות", swWhy_source: "אומרת מאיזו טבלה הגיעה כל ריצה: הטבלאות מושוות",
   swWhy_seed: "השם הוא של מספר אקראי (seed)", swWhy_seed2: "כבר יש עמודת seed אחרת בשימוש", swWhy_round: "זה מספר הסבב",
   swWhy_app: "רישום של האפליקציה על הריצה", swWhy_paths: "הערכים הם קבצים", swWhy_id: "ערך אחר בכל ריצה, כמו מספר של ריצה",
   swWhy_repeats: "מעט ערכים שחוזרים ({n})", swWhy_nameHold: "השם הוא של תנאי, לא של בחירה", swWhy_text: "מילים אחרי התוצאות: תנאי",

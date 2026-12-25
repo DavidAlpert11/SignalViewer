@@ -74,7 +74,7 @@ def test_a_point_between_thousands_where_the_comma_is_the_decimal_mark(tmp_path)
 
 def test_the_signature_under_the_table_sums_nothing_up(tmp_path):
     said = [x["text"] for x in layout_said(_read(tmp_path, _press()).attrs)]
-    assert not any("sum" in x for x in said) and any("2 lines of text" in x and "row 28" in x for x in said), said
+    assert not any("sum" in x for x in said) and any("Rows 28-29" in x and "lines of text" in x for x in said), said
 
 
 SUM = f",,,{sum(r[3] for r in BASE):.2f},{sum(r[4] for r in BASE):.2f}\n"
@@ -101,7 +101,7 @@ def test_the_means_of_every_block_without_a_word(tmp_path):
     parts = [BASE[k * 6:k * 6 + 6] for k in range(3)]
     df = _read(tmp_path, NAMES + "\n" + "".join(_text(p).split("\n", 1)[1] + f",,,{sum(r[3] for r in p) / 6:.2f},\n" for p in parts))
     _is_clean(df)
-    assert "3 rows left out" in _line(df)
+    assert "rows 8, 15, 22 left out (means)" in _line(df)
 
 
 def test_a_run_is_never_taken_for_a_summary(tmp_path):
@@ -170,9 +170,9 @@ def test_two_columns_of_one_name_and_two_lines_of_names(tmp_path):
     from svcore.sweep.evaluate import prepare as _prepare
     df = _read(tmp_path, _text(BASE, "Kp,Ki,wind,force,force"))
     assert list(df.columns)[3:] == ["force (column 4)", "force (column 5)"]
-    old = {"roles": {"Kp": "param", "Ki": "param", "wind": "hold", "force": "output", "force.1": "output"}, "goal": {"column": "force.1", "direction": "min"}, "conditions": []}      # a study kept before
+    old = {"roles": {"Kp": "param", "Ki": "param", "wind": "hold", "force": "output", "force.1": "output"}, "goal": {"column": "force.1", "direction": "min"}, "conditions": [], "derived": [{"name": "d", "role": "output", "expr": 'col("force.1") * 2'}]}      # a study kept before
     p = _prepare(df, old)
-    assert answer(p, old)["counts"]["sets"] == 6 and p.outputs == ["force (column 4)", "force (column 5)"]
+    assert answer(p, old)["counts"]["sets"] == 6 and p.outputs[:2] == ["force (column 4)", "force (column 5)"] and old["derived"][0]["expr"] == 'col("force (column 5)") * 2'
     _is_clean(_read(tmp_path, "Gains,,Env,Results,\n" + _text(BASE)))
     df = _read(tmp_path, "Gains,,Env,Force,\n" + _text(BASE, "Kp,Ki,wind,left,right"))
     assert list(df.columns) == ["Kp", "Ki", "wind", "left", "right"]

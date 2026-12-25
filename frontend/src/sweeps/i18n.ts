@@ -151,10 +151,10 @@ export const swEn = {
   swPerSetHintFlat: "A line per combination: one choice of the parameters, all its runs together.",
   swBestMarginsHintFlat: "How far each limit is inside (positive) or past (negative) for this combination.",
   swGoalTableHintFlat: "A limit is a filter on its column. Leave a field empty for no limit.",
-  swOnlyInTables: "{c} is only in {list}",
+  swOnlyInTables: "{c} is only in {list}", swOnlyInMany: "{n} columns are only in {list}: {c}…",
   // SF-1: why a column's role was guessed (svcore/sweep/columns.py - one code per reason)
   swWhyRole: "Guessed: {why}",
-  swWhy_date: "it is a date", swWhy_repeat: "it counts the times the same was measured", swWhy_tested: "each combination was tested at each of its values: a condition, not a choice", swWhy_empty: "the column is empty", swWhy_constant: "the same value in every run", swWhy_source: "it says which table each run came from: the tables are compared",
+  swWhy_date: "it is a date", swWhy_verdict: "it says passed or failed: what came out, not a choice", swWhy_mixed: "its cells are numbers with something else in them", swWhy_repeat: "it counts the times the same was measured", swWhy_tested: "each combination was tested at each of its values: a condition, not a choice", swWhy_empty: "the column is empty", swWhy_constant: "the same value in every run", swWhy_source: "it says which table each run came from: the tables are compared",
   swWhy_seed: "its name is a random seed's", swWhy_seed2: "another seed column is already used", swWhy_round: "it is the round's number",
   swWhy_app: "the app's own note on the run", swWhy_paths: "its values are files", swWhy_id: "a different value in every run, like a number of a run",
   swWhy_repeats: "a few values that repeat ({n})", swWhy_nameHold: "its name is a condition's, not a choice", swWhy_text: "words after the results: a condition",

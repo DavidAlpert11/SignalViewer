@@ -75,6 +75,6 @@ describe("the table worked on", () => {
 
 it("every reason of the role guess has its words", () => {
   for (const code of ["empty", "constant", "source", "seed", "seed2", "round", "app", "paths", "id", "repeats", "nameHold", "text", "counts", "nameOut",
-    "after", "measured", "nameIn", "before"]) expect(swEn).toHaveProperty(`swWhy_${code}`);
+    "after", "measured", "nameIn", "before", "verdict", "mixed"]) expect(swEn).toHaveProperty(`swWhy_${code}`);
   expect(useSweeps).toBeTruthy();
 });

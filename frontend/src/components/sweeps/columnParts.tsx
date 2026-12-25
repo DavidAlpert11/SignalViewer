@@ -14,7 +14,7 @@ export function goalsPart(t: TFn, study: Study): PagePart {
 }
 
 /** The reading found a row that may be no run (a title, units, a total) or cells that are no numbers: the tools that put a table right are in front. */
-export const suspicious = (study: Study): boolean => (study.summary.notNumbers ?? []).length > 0 || (study.tables[study.use]?.opened.read ?? []).length > 0;
+export const suspicious = (study: Study): boolean => (study.summary.notNumbers ?? []).length > 0 || (study.tables[study.use]?.opened.read ?? []).length > 0 || (study.summary.asks ?? []).length > 0;
 
 /** What a table has beside its columns' kinds: which scenario values count, its new columns, its tools. `mark`: a study's
  *  own table - what only the results use is marked. */

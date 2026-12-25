@@ -89,11 +89,12 @@ def _found(df: pd.DataFrame, roles: Mapping[str, str], row: Any, run: Mapping[st
 def named_now(table: pd.DataFrame, q: Dict[str, Any]) -> Dict[str, Any]:
     """A question kept when the second column of one name was called "force.1": by the name it has now ("force (column 7)"); in place:
     the answer, the conclusion and the report read the same question."""
+    from svcore.formula import rename_names
     to = {a: b for a, b in (table.attrs.get("was") or {}).items() if a in (q.get("roles") or {}) and a not in table.columns}
 
     def now(x: Any) -> Any:
         if isinstance(x, dict):
-            return {to.get(k, k): now(v) for k, v in x.items()}
+            return {to.get(k, k): rename_names(v, to) if k in ("expr", "rowFilter") and isinstance(v, str) else now(v) for k, v in x.items()}
         return [now(v) for v in x] if isinstance(x, list) else to.get(x, x) if isinstance(x, str) else x
     if to:
         q.update(now(q))

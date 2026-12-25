@@ -8,11 +8,13 @@ import pandas as pd
 
 from svcore.sweep.layout import is_unit
 
+_VERDICTS = {"yes", "no", "y", "n", "true", "false", "ok", "nok", "not ok", "pass", "fail", "passed", "failed", "good", "bad", "ja", "nein", "oui", "non", "\u05db\u05df", "\u05dc\u05d0", "\u05e2\u05d1\u05e8", "\u05e0\u05db\u05e9\u05dc", "\u05ea\u05e7\u05d9\u05df", "\u05dc\u05d0 \u05ea\u05e7\u05d9\u05df"}
+_MEASURED = re.compile(r"[-+\u2212~<>(]?\s*\d+[.,]\d+")
 ROLES = ("param", "hold", "output", "id", "recording", "ignore", "mc_seed")    # mc_seed: the Monte Carlo seed (MC)
 SCALES = ("linear", "log", "category", "ordinal")
 PARALLEL_CELLS = 5_000_000            # from here the columns are described on several cores
 
-_HOLD_NAME = re.compile(r"scen|case|seed|weather|disturb|noise|wind|env(iron)?|condition|תרחיש|מקרה|רוח|תנאי|הפרע", re.I)
+_HOLD_NAME = re.compile(r"scen|case|seed|weather|disturb|noise|wind(?!ow)|env(iron)?|condition|תרחיש|מקרה|רוח|תנאי|הפרע", re.I)
 # ... and in words (light, heavy; dry, wet) what one flies with or over, and does not choose: a number of the same name may be swept
 _HOLD_TEXT = re.compile(r"(^|[\W_])(pay)?load|mission|terrain|surface|(^|[\W_])road|מטען|עומס|משימה|שטח|כביש", re.I)
 # ... what a thing is tested at, when the data says that each combination was (never by the name alone: a payload may be swept)
@@ -85,6 +87,9 @@ def describe_column(s: pd.Series, rows: int) -> Dict:
     if info["kind"] == "text" and nunique > 1:
         info["paths"] = _looks_like_paths(s)
         info["dates"] = _are_dates(s)
+        words = [str(x).strip().lower() for x in uniq[:200]]
+        info["verdict"] = nunique <= 4 and all(w in _VERDICTS for w in words)
+        info["mixed"] = rows >= 6 and nunique > .5 * rows and sum(bool(_MEASURED.match(w)) for w in words) >= .6 * len(words)
     if info["kind"] == "number" and nunique:
         uf = np.asarray(uniq, dtype=float)                 # min, max, whole numbers: from the distinct values only
         info["min"] = float(uf.min())
@@ -241,7 +246,9 @@ def guess(cols: List[Dict], rows: int, seeds: bool = True, source: str = SOURCE,
         # a scenario still ahead, before the results: what stands before it is an input
         ahead = any(i < j < by_name and grid[j] and _HOLD_NAME.search(cols[j]["name"]) and not _OUT_MAYBE.search(cols[j]["name"]) for j in plain)
         if not number[i]:                      # text (labels, notes) cannot be limited or optimized: a scenario
-            if hold or _HOLD_TEXT.search(n) or i >= min(by_data, by_name):
+            if c.get("mixed") or c.get("verdict") and results:
+                put(i, "ignore", "mixed" if c.get("mixed") else "verdict")          # (a result that could not be read is no input; passed / failed is what came out)
+            elif hold or _HOLD_TEXT.search(n) or i >= min(by_data, by_name):
                 put(i, "hold", "nameHold" if hold or _HOLD_TEXT.search(n) else "text")
             else:
                 put(i, "param", "repeats", n=c["distinct"])
@@ -346,6 +353,23 @@ def _tested(df: pd.DataFrame) -> Callable[[List[str], str], bool]:
     return f
 
 
+def _beside_a_grid(df: pd.DataFrame, cols: List[Dict], said: List[Dict]) -> List[int]:
+    """The columns taken for inputs though hardly two runs have the same value, while the other inputs are a full grid without them: whole-number results
+    (cycles, grams) of a small table - as inputs every run would be a combination of its own."""
+    rows = len(df)
+    if not 6 <= rows <= 200_000:
+        return []
+    ins = [i for i, g in enumerate(said) if g["role"] in ("param", "hold")]
+    alone = [i for i in ins if said[i]["role"] == "param" and cols[i]["kind"] == "number" and cols[i]["distinct"] > 5 and cols[i]["distinct"] >= .8 * (rows - cols[i]["missing"])]
+    rest = [i for i in ins if i not in alone and not cols[i].get("verdict")]
+    if not alone or not rest or any(_IN_NAME.search(cols[i]["name"]) for i in alone):
+        return []
+    full = 1
+    for i in rest:
+        full *= cols[i]["distinct"]
+    return alone if full >= 4 and len(df.iloc[:, rest].drop_duplicates()) == full else []
+
+
 def describe(df: pd.DataFrame, seeds: bool = True, source: str = "") -> List[Dict]:
     """Every column described, with its guessed role, the reason (`why`) and scale. `source`: the name a merge gave its
     column of tables, when it is not `_source`."""
@@ -358,7 +382,13 @@ def describe(df: pd.DataFrame, seeds: bool = True, source: str = "") -> List[Dic
             cols = list(ex.map(lambda c: describe_column(df[c], rows), df.columns))
     else:
         cols = [describe_column(df[c], rows) for c in df.columns]
-    for c, g in zip(cols, guess(cols, rows, seeds, source or df.attrs.get("source") or SOURCE, _rank_corr(df), _crossed(df), _tested(df))):
+    said = guess(cols, rows, seeds, source or df.attrs.get("source") or SOURCE, _rank_corr(df), _crossed(df), _tested(df))
+    for i in _beside_a_grid(df, cols, said):
+        said[i] = {"role": "output", "why": {"code": "measured", "args": {"n": cols[i]["distinct"]}}}
+        for j in range(i + 1, len(cols)):                 # (passed / failed after it is what came out)
+            if cols[j].get("verdict") and said[j]["role"] in ("param", "hold"):
+                said[j] = {"role": "ignore", "why": {"code": "verdict", "args": {}}}
+    for c, g in zip(cols, said):
         c["role"], c["why"] = g["role"], g["why"]
         c["scale"] = guess_scale(c)
         unit = str((df.attrs.get("units") or {}).get(c["name"]) or "").strip("[](){} ")       # from the file: under the name, or a sign on each number

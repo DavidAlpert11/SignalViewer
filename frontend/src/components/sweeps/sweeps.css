@@ -989,3 +989,12 @@ p.tp-boss-frame { padding: 18px; }
 .frd-rows .names td { font-weight: 600; color: var(--ink-strong); }
 .frd-rows .above td, .frd-rows .units td { color: var(--muted); }
 .frd-check { display: flex; gap: 8px; align-items: center; }
+.frd-ways { display: flex; flex-direction: column; gap: 8px; }
+.frd-way { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.frd-way > span { min-width: 230px; }
+.frd-way .su-in { width: auto; flex: 0 1 260px; }
+.frd-way .frd-unit { flex-basis: 90px; }
+.sw-asks { display: flex; flex-direction: column; gap: 8px; }
+.sw-ask { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; }
+.sw-ask-ways { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.sw-ask-ways [data-now="1"] { border-color: var(--ink-strong); }

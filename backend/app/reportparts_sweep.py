@@ -148,6 +148,8 @@ def _table(p: Part, req: Dict[str, Any], o: Dict, h: str, c: Optional[Dict[str, 
         _summary(p, L, c["head"])
         from app.report_words import WORDS
         from svcore.sweep.conclude import worded
+        if c.get("readAs"):                              # what the file was taken for, always
+            p.say(worded("n_line", {"items": c["readAs"]}, WORDS.get(p.lang) or WORDS["en"], "cc_") + ".")
         for x in c["noticed"]:                          # what the reading found: a word among numbers, a row that is there twice
             p.say(worded(x["code"], x["args"], WORDS.get(p.lang) or WORDS["en"], "cc_") + ".")
     # RG10 (owner, 2026-12-16: "much simpler"): by the question's shape - plainly the best N (the user sets N) with each

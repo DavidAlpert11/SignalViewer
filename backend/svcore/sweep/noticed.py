@@ -25,15 +25,27 @@ def layout_said(at: Any, off: Any = (), roles: Optional[Dict[str, Any]] = None) 
         by: Dict[str, List[Dict[str, Any]]] = {}
         for y in x.get("left") or []:
             by.setdefault({"min": "stat", "max": "stat", "median": "stat", "std": "stat"}.get(y["kind"], y["kind"]), []).append(y)
-        out += [said(f"n_{kind}", k=len(ys), row=ys[0]["row"], first=ys[0]["first"], **w) for kind, ys in by.items()]
+        out += [said(f"n_{kind}", k=len(ys), row=ys[0]["row"], first=ys[0]["first"], rows=_rows_said([y["row"] for y in ys]), **w) for kind, ys in by.items()]
         out += [said("n_blocks", column=x["blocks"]["column"], **w)] if x.get("blocks") else []
         out += [said({"pm": "n_pm", "paren": "n_paren", "unit": "n_unit_off"}[y["kind"]], column=y["column"], cell=y["cell"], read=y["read"], **w) for y in x.get("undressed") or [] if _used(roles, y["column"])]
+        out += [said("n_as_words", column=c, **w) for c in x.get("as_words") or [] if _used(roles, c)]
         out += [said("n_missing", k=y["n"], column=y["column"], code_=f"{y['value']:.12g}", row=y["row"], **w) for y in x.get("missing") or [] if _used(roles, y["column"])]
         out += [said("n_joined", n=y["n"], column=y["column"], to=y["to"], was=y["was"], **w) for y in x.get("joined") or [] if _used(roles, y["column"])]
         out += [said("n_unit_cells", column=y["column"], cell=y["cell"], **w) if y.get("cell") else said("n_words_all", column=y["column"], of=y["of"], **w) if not y["n"] else said("n_words", column=y["column"], n=y["n"], of=y["of"], **w) for y in x.get("words") or []]
         out += [said("n_filled", k=x["filled"]["cells"], columns=x["filled"]["columns"], **w)] if x.get("filled") else []
         out += [said("n_asked", reasons=[q["ask"]], items=[q["options"][q["now"]]["say"]]) for q in questions({"layout": x}, roles)]
     return out
+
+
+def _rows_said(rows: List[int], most: int = 6) -> str:
+    """12, 20-22, 40; the first of many."""
+    out: List[List[int]] = []
+    for r in rows:
+        if out and r == out[-1][1] + 1:
+            out[-1][1] = r
+        else:
+            out.append([r, r])
+    return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in out[:most]) + (" \u2026" if len(out) > most else "")
 
 
 def _used(roles: Optional[Dict[str, Any]], column: str) -> bool:
@@ -53,7 +65,7 @@ def questions(at: Any, roles: Optional[Dict[str, Any]] = None, off: Any = ()) ->
                 continue
             if q["code"] == "q_mark":
                 ask = said("q_mark", column=a["column"], cells=a["cells"])
-                says = [said("o_values", among=a["thousands" if o["decimal"] != a["mark"] else "decimals"]) for o in q["options"]]
+                says = [said("o_values", cells=a["thousands" if o["decimal"] != a["mark"] else "decimals"]) for o in q["options"]]
             else:
                 ask = said(q["code"], **{**a, **({"value": f"{a['value']:.12g}"} if "value" in a else {})})
                 says = [said(c) for c in _OPTIONS[q["code"]]]
@@ -61,37 +73,37 @@ def questions(at: Any, roles: Optional[Dict[str, Any]] = None, off: Any = ()) ->
     return out
 
 
-SHAPE_ROWS = 1_000_000
 _LEFT = {"total": "r_left_sum", "sum": "r_left_sum", "mean": "r_left_mean", "limit": "r_left_limit", "heading": "r_left_text", "note": "r_left_text"}
 
 
-def read_as(df: Any, roles: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """The one line that is always there: what the app took the file for - so many runs of so many combinations at so many cases - and each thing it did to read it so."""
-    n = int(len(df))
-    params = [c for c in df.columns if roles.get(c) == "param"]
-    holds = [c for c in df.columns if roles.get(c) == "hold" and df[c].nunique(dropna=False) > 1]
-    out = []
-    if not params or n > SHAPE_ROWS:
-        out.append(said("r_runs", n=n))
+def read_as(df: Any, roles: Dict[str, Any], counts: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """The one line that is always there: what the app took the file for - so many runs of so many combinations at so many cases - and each thing it did to
+    read it so. counts: `summary`'s own, when they are at hand."""
+    from svcore.sweep.shape import _counts
+    c = counts or _counts(df, roles)
+    n, sets, cases = c["rows"], c["sets"], c["combos"]
+    holds = [h for h in c["holds"] if df[h].nunique(dropna=False) > 1]
+    name = holds[0] if len(holds) == 1 else ", ".join(holds)
+    rep = n // (sets * cases) if sets and n % (sets * cases) == 0 else 0
+    if not sets or n < 2:
+        out = [said("r_runs", n=n)]
+    elif c["missing"]:
+        out = [said("r_part", n=n, sets=sets, column=name)]
+    elif cases > 1 and rep == 1:
+        out = [said("r_shape", n=n, sets=sets, k=cases, column=name) if len(holds) == 1 else said("r_cases", n=n, sets=sets, k=cases)]
+    elif rep > 1 and (cases == 1 or len(holds) == 1):
+        out = [said("r_times", n=n, sets=sets, k=cases, column=name, rep=rep) if cases > 1 else said("r_repeats", n=n, sets=sets, rep=rep)]
     else:
-        sets = len(df[params].drop_duplicates())
-        cases = len(df[holds].drop_duplicates()) if holds else 1
-        pairs = len(df[[*params, *holds]].drop_duplicates())
-        if not holds:
-            out.append(said("r_sets", n=n, sets=sets) if n > 1 else said("r_runs", n=n))
-        elif pairs < sets * cases:
-            out.append(said("r_part", n=n, sets=sets, column=holds[0] if len(holds) == 1 else ", ".join(holds)))
-        elif n > pairs:
-            out.append(said("r_sets", n=n, sets=sets))
-        else:
-            out.append(said("r_shape", n=n, sets=sets, k=cases, column=holds[0]) if len(holds) == 1 else said("r_cases", n=n, sets=sets, k=cases))
+        out = [said("r_sets", n=n, sets=sets)]
     at = df.attrs
     for x in at.get("layouts") or ([at["layout"]] if at.get("layout") else []):
         out += [said("r_names", row=x["header"]["row"])] if x.get("header") else []
         out += [said("r_units", row=x["units"]["row"])] if x.get("units") else []
         out += [said("r_comma")] if x.get("comma") else []
-        left = x.get("left") or []
-        out += [said("r_lefts", n=x.get("left_n") or len(left))] if len(left) > 2 else [said(_LEFT.get(y["kind"], "r_left"), row=y["row"]) for y in left]
+        groups: Dict[str, List[int]] = {}
+        for y in x.get("left") or []:
+            groups.setdefault(_LEFT.get(y["kind"], "r_left"), []).append(y["row"])
+        out += [said(code, k=len(rows), rows=_rows_said(rows)) for code, rows in groups.items()]
         out += [said("r_filled", columns=x["filled"]["columns"])] if x.get("filled") else []
         out += [said("r_joined", column=y["column"]) for y in (x.get("joined") or [])[:2]]
         out += [said("r_missing", code_=v) for v in dict.fromkeys(f"{y['value']:.12g}" for y in x.get("missing") or [])]

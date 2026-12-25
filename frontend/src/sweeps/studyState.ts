@@ -293,7 +293,7 @@ export interface SweepsState {
   // the file
   reload: () => Promise<void>;
   /** how a file of the study is read, chosen by hand; throws what is wrong with the choice */
-  readAs: (path: string, read: HowRead) => Promise<void>;
+  readAs: (path: string, read: HowRead, table?: string, add?: boolean) => Promise<void>;
   checkChanged: () => Promise<void>;
   // templates
   templates: SweepTemplate[];

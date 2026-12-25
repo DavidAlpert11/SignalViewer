@@ -20,24 +20,39 @@ _THOUSANDS = re.compile(rf"{_SIGN}[1-9]\d{{0,2}}(?:\.\d{{3}})+")            # 1.
 _POINT = re.compile(rf"{_SIGN}(?:\d*\.(?:\d{{1,2}}|\d{{4,}})|0*\.\d+|\d*\.\d+[eE][-+]?\d+)")                       # a decimal point, whatever stands beside it
 
 
+_ALONE = re.compile(rf"\(?\s*({_SIGN}\d(?:[\d.,{_GAP}]*\d)?(?:[eE][-+]?\d+)?)\s*(?:\)|(?:\u00b1|\+\s*/\s*[-\u2212]).*|[^\d\s.,+\-\u2212][^\d]*)?")
+
+
 def bare(cells: pd.Series) -> pd.Series:
-    """The filled cells as text, without a sign of the unit at the end."""
-    return cells.dropna().astype(str).astype(object).str.strip().str.rstrip("%\u2030").str.rstrip()
+    """The filled cells as text, each number without what stands about it: a unit, a tolerance, parentheses."""
+    return cells.dropna().astype(str).astype(object).str.strip().map(lambda x: m[1] if (m := _ALONE.fullmatch(x)) else x)
+
+
+def ungrouped(t: pd.Series, groups: int) -> bool:
+    """5448 stands in the column as it is, at least as often as cells like 4.629: whoever wrote it puts no mark between thousands."""
+    return int(t.str.fullmatch(r"[-+\u2212]?[1-9]\d{3,}").sum()) >= groups
+
+
+def _sure_of(cells: pd.Series, pattern: "re.Pattern[str]") -> bool:
+    text = cells.dropna().astype(str)
+    more = [m[1] for x in text[text.str.contains("\u00b1|/", regex=True)].head(50) if (m := re.search(r"(?:\u00b1|\+\s*/\s*[-\u2212])\s*([\d.,]+)", x))]          # (the tolerance says it too: 8,966 \u00b1 0,2)
+    return bool(bare(cells).astype(object).str.fullmatch(pattern).any()) or any(pattern.fullmatch(x) for x in more)
 
 
 def point_thousands(cells: pd.Series) -> bool:
     """In a file with decimal commas: a point here can only separate thousands (978 beside 1.157) - no cell of the column has a decimal point."""
-    t = bare(cells)
-    return bool(t.str.fullmatch(_THOUSANDS).any()) and not bool(t.str.fullmatch(_POINT).any())
+    t = bare(cells).astype(object)
+    n = int(t.str.fullmatch(_THOUSANDS).sum())
+    return n > 0 and not ungrouped(t, n) and not _sure_of(cells, _POINT)
 
 
 def decimal_points(cells: pd.Series) -> bool:
-    return bool(bare(cells).str.fullmatch(_POINT).any())
+    return _sure_of(cells, _POINT)
 
 
 def decimal_commas(cells: pd.Series) -> bool:
     """Some cell can only be a number with a decimal comma (6,40; 0,125)."""
-    return bool(cells.dropna().astype(str).astype(object).str.strip().str.rstrip("%\u2030").str.rstrip().str.fullmatch(_SURE).any())
+    return _sure_of(cells, _SURE)
 
 
 _SIGNED = re.compile(f"({_SIGN}\\d[\\d.,{_GAP}]*(?:[eE][-+]?\\d+)?)\\s*(%|\u2030|\u00b0[CF]?|\u2103)")
@@ -51,7 +66,8 @@ def sign_of(cells: pd.Series) -> str:
         return ""
     signs = text.str.extract(f"^{_SIGNED.pattern}$", expand=True)[1]
     seen = set(signs.dropna())
-    return next(iter(seen)) if len(seen) == 1 and not pd.to_numeric(text[signs.isna()], errors="coerce").notna().any() else ""
+    plain = text[signs.isna() & ~text.str.fullmatch(r"-?9{3,}")]          # (-999: nothing was measured there)
+    return next(iter(seen)) if len(seen) == 1 and not pd.to_numeric(plain, errors="coerce").notna().any() else ""
 
 
 def numbers_of(cells: pd.Series, comma_decimals: bool = False) -> pd.Series:
@@ -61,6 +77,10 @@ def numbers_of(cells: pd.Series, comma_decimals: bool = False) -> pd.Series:
         bare = text[text.str.endswith(sign)].str.removesuffix(sign).str.rstrip()
         cells = cells.astype(object).copy()
         cells.loc[bare.index] = bare
+    if (long := cells.dropna().astype(str).astype(object).str.strip().str.startswith("\u2212")).any():        # (the typographic minus)
+        cells = cells.astype(object).copy()
+        at = long[long].index
+        cells.loc[at] = cells.loc[at].astype(str).str.strip().str.replace("\u2212", "-", regex=False)
     num = pd.to_numeric(cells, errors="coerce")
     if comma_decimals and point_thousands(cells):         # (1.357 is no number with three decimals where the comma is the decimal mark)
         num = num.mask(cells.astype(str).astype(object).str.strip().str.fullmatch(_THOUSANDS).astype(bool))
@@ -72,13 +92,15 @@ def numbers_of(cells: pd.Series, comma_decimals: bool = False) -> pd.Series:
     way = max(ways, key=lambda w: int(hit[w].sum()))
     if not hit[way].any():
         return num
-    _, group, mark = way
-    s = left[hit[way]].str.replace("\u2212", "-", regex=False)
-    if group:
-        s = s.str.replace(f"[{re.escape(group)}]", "", regex=True)
-    got = pd.to_numeric(s.str.replace(mark, ".", regex=False), errors="coerce")
-    out = num.astype(float)
-    out.loc[got.index] = got
+    out, done = num.astype(float), pd.Series(False, index=left.index)
+    for w in [way, *(w for w in ways if w is not way and w[2] == way[2])]:          # (1.347,5 and 476,8 beside it: the same decimal mark)
+        _, group, mark = w
+        s = left[hit[w] & ~done]
+        done |= hit[w]
+        if group:
+            s = s.str.replace(f"[{re.escape(group)}]", "", regex=True)
+        got = pd.to_numeric(s.str.replace(mark, ".", regex=False), errors="coerce")
+        out.loc[got.index] = got
     return out
 
 
@@ -93,7 +115,7 @@ def undressed(cells: Sequence[Any], is_unit: Callable[[str], bool], word: Callab
     "11.62 \u00b1 0.2" is 11.62; "(0.4)" beside plain numbers is -0.4, as accountants write; "3.2 bar" is 3.2, where every cell has that unit or none.
     Nothing where one cell is anything else (word: a cell that says a result is missing)."""
     out: Dict[Any, str] = {}
-    kind, unit, simple = "", "", 0
+    kind, unit, simple, words = "", "", 0, 0
     for c in cells:
         t = str(c).strip()
         if not t or word(t):
@@ -105,13 +127,16 @@ def undressed(cells: Sequence[Any], is_unit: Callable[[str], bool], word: Callab
             if m := pattern.fullmatch(t):
                 break
         else:
-            return {}, {}
+            words += 1
+            if re.search(r"\d", t):                      # ("304L": a name, not a number)
+                return {}, {}
+            continue
         own = (m[2] or "").strip() if k != "paren" else ""
         if kind not in ("", k) or own and unit not in ("", own) or k == "unit" and not is_unit(own):
             return {}, {}
         kind, unit = k, own or unit
         out[c] = ("-" if k == "paren" else "") + m[1].strip()
-    if not out or kind == "paren" and not simple:         # ((1), (2) alone: names, perhaps)
+    if len(out) + simple < 2 * words or not out or kind == "paren" and not simple and not any(re.search(r"\d[.,]\d", x) for x in out.values()):         # ((1), (2) alone: names, perhaps)
         return {}, {}
     cell = next(iter(out))
     return out, {"kind": kind, "n": len(out), "cell": str(cell).strip()[:24], "read": out[cell], **({"unit": unit} if unit and is_unit(unit) else {})}

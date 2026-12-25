@@ -53,17 +53,24 @@ def names_at(rows: Sequence[Sequence[str]], forced: Optional[int] = None) -> Tup
 
     def numbers_under(i: int, skip: int = 0) -> List[int]:
         return [j for j, c in enumerate(lines[i]) if c and (x := below(i, j, skip)) is not None and is_number(x)]
+
+    def begins(i: int) -> bool:
+        """The runs begin under line i: at once, under one more line (the units), or under two (a second line of names and the units)."""
+        if numbers_under(i) or numbers_under(i, 1):
+            return True
+        after = [k for k in range(i + 1, len(lines)) if filled[k]][:3]
+        return len(after) == 3 and all(words(k) for k in after[:2]) and filled[i] >= NARROW * filled[after[0]] and _more_names(lines, i, after[0]) and any(is_number(c) for c in lines[after[2]] if c)
     if forced is None:
         for i in range(first, len(lines)):
             if not words(i):
                 continue
             if i == first:
-                if numbers_under(i) or numbers_under(i, 1):
+                if begins(i):
                     break
                 continue
             above = [k for k in range(first, i) if filled[k]]
             width = len([c for c in lines[i] if c])
-            if all(filled[k] < NARROW * width or _long(lines[k]) < _long(lines[i]) for k in above) and (numbers_under(i) or numbers_under(i, 1)):
+            if all(filled[k] < NARROW * width or _long(lines[k]) < _long(lines[i]) for k in above) and begins(i):
                 at = i
                 break
     if at >= len(lines):
@@ -101,11 +108,11 @@ def names_of(rows: Sequence[Sequence[str]], at: int, over: bool = True) -> List[
         top += [""] * (len(names) - len(top))
         if sum(map(bool, top)) >= 2 and not any(is_number(c) for c in top if c):
             twice = Counter(n for n in names if n)
-            whole = sum(map(bool, top[:len(names)])) >= sum(map(bool, names)) and all(top[j] for j, n in enumerate(names) if not n)
-            now = ""
-            for j, n in enumerate(names):
-                now = top[j] or now
-                if now and now != n and (whole or not n or twice[n] > 1):
+            whole = sum(map(bool, top[:len(names)])) >= sum(map(bool, names)) and all(top[j] for j, n in enumerate(names) if n)
+            over_ = [next((top[i] for i in range(j, -1, -1) if top[i]), "") for j in range(len(names))]
+            pairs = Counter(zip(over_, names))
+            for j, (now, n) in enumerate(zip(over_, list(names))):
+                if now and now != n and (whole or not n or twice[n] > 1 and pairs[now, n] == 1):
                     names[j] = f"{now} / {n}" if n else top[j]
     twice = Counter(names)
     return [f"{n} (column {j + 1})" if n and twice[n] > 1 else n for j, n in enumerate(names)]
@@ -134,11 +141,11 @@ def _long(r: Sequence[str]) -> int:
 _NO_RESULT = re.compile(r"\s*(?:[<>\u2264\u2265].*|n/?a|none|null|nan|-+|fail(?:ed)?|err(?:or)?|time[- ]?out|crash(?:ed)?|inf|x+|\?+)\s*", re.I)
 
 
-def named_again(df: pd.DataFrame) -> Tuple[np.ndarray, Optional[int]]:
+def named_again(df: pd.DataFrame, own: Sequence[str] = ()) -> Tuple[np.ndarray, Optional[int]]:
     """(the rows that are the line of the names once more - files put one after another -, the row where another table begins below this one: None): words
-    in every column that has numbers, no two alike, none a word for a result that is missing."""
+    in every column that has numbers, no two alike, none a word for a result that is missing. own: the line of the names as it is in the file."""
     none = np.zeros(0, np.int64)
-    names = [str(c).strip() for c in df.columns]
+    names = [*own, *[""] * df.shape[1]][:df.shape[1]] if own else [str(c).strip() for c in df.columns]
     cols, words = [], []
     for i in text_columns(df):
         col = df.iloc[:, i]
@@ -153,7 +160,7 @@ def named_again(df: pd.DataFrame) -> Tuple[np.ndarray, Optional[int]]:
     hit = np.flatnonzero(np.logical_and.reduce(words))
     # (every column of numbers is among them: one that kept its numbers there says the row is a run)
     rows = [int(r) for r in hit if r > 0 and not any(pd.api.types.is_numeric_dtype(df.dtypes.iloc[j]) and pd.notna(df.iat[r, j]) for j in range(df.shape[1]))
-            and len({str(df.iat[r, j]).strip() for j in cols}) == len(cols)]
+            and (all(str(df.iat[r, j]).strip() == names[j] for j in cols) or len({str(df.iat[r, j]).strip() for j in cols}) == len(cols))]
     same = [r for r in rows if all(str(df.iat[r, j]).strip() == names[j] for j in cols)]
     other = next((r for r in rows if r not in same and r + 1 < len(df)), None)
     return np.asarray([r for r in same if other is None or r < other], np.int64), other
@@ -163,7 +170,7 @@ def text_columns(df: pd.DataFrame) -> List[int]:
     return [i for i in range(df.shape[1]) if isinstance(df.dtypes.iloc[i], pd.CategoricalDtype) or df.dtypes.iloc[i] == object or pd.api.types.is_string_dtype(df.dtypes.iloc[i])]
 
 
-_LIMIT = re.compile(r"\s*(?:(?:upper|lower|spec(?:ification)?|design|customer|req(?:uired)?)[ .-]*)?(?:limits?|spec(?:s|ification)?|targets?|tolerances?|requirements?|required|nominal|lsl|usl|threshold|acceptance|max(?:imum)? allowed|min(?:imum)? allowed|"
+_LIMIT = re.compile(r"\s*(?:(?:upper|lower|spec(?:ification)?|design|customer|req(?:uired)?)[ .-]*)?(?:limits?|spec(?:s|ification)?|targets?|tolerances?|requirements?|required|nominal|lsl|usl|threshold|acceptance|max(?:imum|\.)? allowed|min(?:imum|\.)? allowed|"
                     r"grenzwerte?|soll(?:wert)?|vorgabe|toleranz|\u05d2\u05d1\u05d5\u05dc|\u05d2\u05d1\u05d5\u05dc\u05d5\u05ea|\u05d3\u05e8\u05d9\u05e9\u05d4|\u05de\u05e4\u05e8\u05d8|\u05d9\u05e2\u05d3|\u05e1\u05e3|\u05e1\u05d8\u05d9\u05d9\u05d4 \u05de\u05d5\u05ea\u05e8\u05ea)(?![\w\"]).{0,40}", re.I)
 FULL = .6                    # a column this much filled is one every run has (every third row may be a mean of its block)
 STATS = (("sum", np.sum), ("mean", np.mean), ("min", np.min), ("max", np.max), ("median", np.median), ("std", lambda v: np.std(v, ddof=1)), ("std", np.std))
@@ -212,17 +219,23 @@ def left_out(df: pd.DataFrame, numbers: Callable[[pd.Series], pd.Series]) -> Dic
         spaces = [c for c in cells if isinstance(c, str) and not c.strip()]
         if spaces:
             blank[:, i] |= col.isin(spaces).to_numpy()
-        for kind, words in (("total", _TOTAL), ("limit", _LIMIT)):
+        for kind, words in (("limit", _LIMIT), ("total", _TOTAL)):
             hit = [c for c in (cells if len(cells) <= 200_000 else pd.unique(col.iloc[-5:].dropna())) if isinstance(c, str) and c[:1].strip() and words.fullmatch(c)]
             if hit:
                 for r in np.flatnonzero(col.isin(hit).to_numpy())[:int(.34 * n) + 1]:
                     if blank[r, :i].all():
                         said.setdefault(int(r), kind)
-    full = (~blank).mean(axis=0) >= FULL
+    alone = np.flatnonzero((~blank).sum(axis=1) == 1)[:int(.5 * n)]      # one cell in the whole row, a word: no run, whatever it is
+    sure = {*said, *(int(r) for r in alone if isinstance(x := df.iat[r, int(np.argmin(blank[r]))], str) and not is_number(x))} if wide > 2 else set(said)
+    others = np.setdiff1d(np.arange(n), sorted(sure))
+    if len(others) < 2:
+        return {}
+    full = (~blank[others]).mean(axis=0) >= FULL
     gaps = np.flatnonzero((blank & full).any(axis=1) & ~blank.all(axis=1))
     ends = [r for r in range(max(4, n - 3), n) if not blank[r].all()]
-    if len(gaps) > .34 * n:
-        gaps = np.asarray([r for r in gaps if r in said or r >= n - 3], np.int64)
+    if len(np.setdiff1d(gaps, sorted(sure))) > .34 * len(others):
+        few = (~blank).sum(axis=1) <= .7 * np.median((~blank[others]).sum(axis=1))          # (results are missing all over: the rows that have the least)
+        gaps = np.asarray([r for r in gaps if r in sure or r >= n - 3 or few[r]], np.int64)
     look = sorted({*map(int, gaps), *said, *ends})
     if not look:
         return {}
@@ -238,16 +251,20 @@ def left_out(df: pd.DataFrame, numbers: Callable[[pd.Series], pd.Series]) -> Dic
     if rest.sum() < 2:
         return {}
     filled = (~blank[rest]).sum(axis=0)
-    is_num = np.isfinite(num[rest]).sum(axis=0) >= np.maximum(1, .5 * filled)      # (a column of numbers, some of whose cells may be words)
+    said_none = np.zeros(wide)                            # (n/a, FAIL: a result that is not there)
+    for i in texts:
+        none = [c for c in pd.unique(df.iloc[:, i].dropna().astype(object)) if isinstance(c, str) and _NO_RESULT.fullmatch(c)] if n <= 200_000 else []
+        said_none[i] = df.iloc[:, i].isin(none).to_numpy()[rest].sum() if none else 0
+    is_num = np.isfinite(num[rest]).sum(axis=0) >= np.maximum(1, .5 * (filled - said_none))      # (a column of numbers, some of whose cells may be words)
     kinds = [len(set(num[rest, j][np.isfinite(num[rest, j])])) if is_num[j] else 0 for j in range(wide)]
-    results = np.array([is_num[j] and (kinds[j] >= max(3, .5 * filled[j]) or not np.all(np.mod(num[rest, j][np.isfinite(num[rest, j])] * 10, 1) == 0) and kinds[j] > 2) and not _counts(num[rest, j], not j) for j in range(wide)])
+    results = np.array([is_num[j] and (kinds[j] >= max(3, .5 * filled[j]) or not np.all(np.mod(num[rest, j][np.isfinite(num[rest, j])] * 10, 1) == 0) and kinds[j] > 1) and not _counts(num[rest, j], not j) for j in range(wide)])
     inputs = full & ~results
     if not inputs.any():
         inputs[np.flatnonzero(full)[:1]] = True
 
-    def legit(r: int, but: int = -1) -> bool:
-        """Some input has a value of its kind here."""
-        return any(j != but and not blank[r, j] and (not is_num[j] or np.isfinite(num[r, j])) for j in np.flatnonzero(inputs))
+    def legit(r: int, but: int = -1) -> int:
+        """How many inputs have a value of their kind here."""
+        return sum(j != but and not blank[r, j] and (not is_num[j] or np.isfinite(num[r, j])) for j in np.flatnonzero(inputs))
     out: Dict[int, str] = {}
     before = -1
     for r in look:
@@ -262,10 +279,10 @@ def left_out(df: pd.DataFrame, numbers: Callable[[pd.Series], pd.Series]) -> Dic
         kind = ""
         if r in said and is_word and (lacks or among):
             kind = said[r]
-        elif is_word and lacks and not _NO_RESULT.fullmatch(first) and not legit(r, has[0]) and (among or len(has) <= max(2, wide // 3) and len(has) < wide - 1):
+        elif is_word and lacks and not _NO_RESULT.fullmatch(first) and (not legit(r, has[0]) or len(has) == 2 < wide - 2 and not nums and re.search(r"[:*]", first)) and (among or len(has) <= max(2, wide // 3) and len(has) < wide - 1):
             if nums and _summed(num, r, nums, blocks):
                 kind = "total"
-            elif not nums and len(has) == 1 and r + 1 < n and legit(r + 1):
+            elif not nums and len(has) == 1 and r + 1 < n and legit(r + 1) >= .5 * inputs.sum():
                 kind = "heading"
             elif among and nums or not nums and len(has) <= 2 and (among or re.search(r"\s|[:*]", first)):
                 kind = "note"
@@ -280,7 +297,10 @@ def left_out(df: pd.DataFrame, numbers: Callable[[pd.Series], pd.Series]) -> Dic
             before = r
     if sum(k == "noinputs" for k in out.values()) > max(3, .1 * n):      # (so many: it is how the table is)
         out = {r: k for r, k in out.items() if k != "noinputs"}
-    return out if len(out) <= .4 * n else {}
+    unsure = [r for r, k in out.items() if k in ("noinputs", *dict(STATS))]
+    if len(unsure) > .5 * (n - len(out) + len(unsure)) or len(out) >= n:
+        out = {r: k for r, k in out.items() if r not in unsure} if len(out) - len(unsure) < n else {}
+    return out
 
 
 def _counts(v: np.ndarray, first: bool) -> bool:

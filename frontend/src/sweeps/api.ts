@@ -74,11 +74,19 @@ export interface SweepSummary {
   rowsAll?: number;
   /** SF-1: the columns only some of the tables put together have */
   onlyIn?: { column: string; tables: string[] }[];
+  /** what the file was taken for, in one line, and what of it is asked */
+  readAs?: Concluded[];
+  asks?: FileAsk[];
 }
 /** How a file is read, when a person says it: the row of the names (the first is 1), what a comma is, blanks as the value above them. */
-export interface HowRead { header?: number; decimal?: "," | "."; fill?: boolean }
+export interface HowRead { header?: number; decimal?: "," | "."; fill?: boolean; /** rows of the file that are runs, or none, whatever they look like */ keep?: number[]; drop?: number[];
+  /** labels that differ by spaces and case are one; similar: by - and _ too */ join?: boolean; similar?: boolean; /** numbers that say nothing was measured */ missing?: number[]; /** the lines above the blocks as a column */ blocks?: boolean;
+  units?: Record<string, string>; cells?: Record<string, "numbers" | "words"> }
+/** Where the file can be read in two ways: the question, each way and which is taken until it is answered. */
+export interface FileAsk { ask: Concluded; now: number; options: { say: Concluded; read: HowRead }[]; table?: string }
 /** The first rows of a file, to choose from. */
-export interface FileRows { path: string; files: string[]; rows: string[][]; header: number; units: number | null; read: HowRead; found: { filled?: { columns: string[]; cells: number }; blanks?: { columns: string[]; cells: number }; commas?: { as: "," | "."; cell: string; column: string } } }
+export interface FileRows { path: string; files: string[]; rows: string[][]; header: number; units: number | null; read: HowRead; found: { filled?: { columns: string[]; cells: number }; blanks?: { columns: string[]; cells: number }; left?: { row: number; kind: string; first: string }[]; joined?: { column: string; to: string; was: string }[]; missing?: { column: string; value: number }[]; undressed?: { column: string; cell: string }[]; words?: { column: string; cell?: string }[]; as_words?: string[]; blocks?: { column: string } };
+  columns: string[]; units_of: Record<string, string>; /** the decimal mark it is read with */ decimal: string }
 /** How a table was made, to make it again (a saved study): a file (with what was merged into it in
  *  place, before 2026-11-02), or tables merged into a new one. */
 export type TableRecipe =
@@ -103,6 +111,7 @@ export interface SweepOpened {
 }
 
 import type { WireCol } from "./decode";
+import { FILE_NOTICE, refusedText } from "./refused";
 import type { Doubles, Show, StripWarning } from "./stripApi";
 import type { RunSelection, WireFilter } from "./selection";
 import type { AcrossSpec, CellFix, RunValues, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, Chosen, Conclusion, ConclusionAssumption, ConclusionPreferred, Concluded, Beside, Stands, LeftOut, Missed, MissedBest } from "./model";
@@ -265,14 +274,15 @@ export const sweepApi = {
   open: async (path: string): Promise<SweepOpened> => {
     const [{ api }, { followJob }, { useApp }, { translate }] = await Promise.all([import("../api"), import("../files"), import("../store"), import("../i18n")]);
     const label = path.split(/[\\/]/).pop() || path;
-    const r = await followJob<SweepOpened>(await api.startJob("sweepOpen", { path }, label), label, 400);
+    useApp.setState((s) => ({ toasts: s.toasts.filter((x) => x.key !== FILE_NOTICE) }));
+    const r = await followJob<SweepOpened>(await api.startJob("sweepOpen", { path }, label), label, 400).catch((e: Error) => { throw new Error(refusedText(useApp.getState().lang, e.message)); });
     if (!r) throw new Error(translate(useApp.getState().lang, "swOpenStopped", { name: label }));
     noteRows(r.id, r.rows);
     if (r.skipped?.rows) {           // B4: said where every message goes (the notices), with where they were
       const lang = useApp.getState().lang;
       // (MS-1: an Excel or Parquet file has no line numbers - the file alone)
       const where = r.skipped.where.map((w) => translate(lang, w.lines.length ? "swRowsSkippedAt" : "swRowsSkippedIn", { file: w.file.split(/[\\/]/).pop() ?? w.file, lines: w.lines.join(", ") })).join("; ");
-      useApp.getState().toast({ kind: "info", text: translate(lang, "swRowsSkipped", { name: label, n: r.skipped.rows, where }), ms: 9000 });
+      useApp.getState().toast({ kind: "info", key: FILE_NOTICE, text: translate(lang, "swRowsSkipped", { name: label, n: r.skipped.rows, where }), ms: 9000 });
     }
     // MS-1: the columns with no value in any run - said once, with one click to hide them in Data (shown again there)
     const empty = emptyColumns(r.columns);
@@ -363,7 +373,7 @@ export const sweepApi = {
   reload: (id: string) => call<SweepOpened>("/api/sweep/reload", { path: id }).then(opened),
   /** the file's first rows and how it is read now; nothing changes */
   fileRows: (id: string, path = "") => call<FileRows>("/api/sweep/read-as", { id, path, look: true }),
-  readAs: (id: string, path: string, read: HowRead) => call<SweepOpened>("/api/sweep/read-as", { id, path, ...read }).then(opened),
+  readAs: (id: string, path: string, read: HowRead, table = "", add = false) => call<SweepOpened>("/api/sweep/read-as", { id, path, read, table, add }).then(opened),
   changed: (id: string) => call<{ changed: boolean; missing?: boolean }>(`/api/sweep/changed?id=${encodeURIComponent(id)}`),
   templates: () => call<{ templates: SweepTemplate[]; folder: string }>("/api/sweep/templates"),
   saveTemplate: (name: string, template: Omit<SweepTemplate, "name">) => call<{ templates: SweepTemplate[] }>("/api/sweep/templates/save", { name, template }),

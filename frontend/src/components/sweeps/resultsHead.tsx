@@ -62,5 +62,5 @@ export function headOf(t: TFn, s: Study, c: Conclusion | null, error: string): H
   };
   return { state: h.state, mark: h.title.code === "h_set" && h.mark ? MARKS[h.mark] : null, tone: h.tone ?? undefined, main: h.main, title: <>{h.title.code !== "h_set" ? partsSaid(t, [h.title], true) : <bdi>{partsSaid(t, [h.title])}</bdi>}{from && <span className="fr-from"> <bdi>{from}</bdi></span>}</>, lines: h.lines.map(line),
     notes: h.notes.filter((x) => !IN_STRIP.test(x.code)).map((x) => partsSaid(t, [x], true)),
-    more: [...(c.noticed ?? []).filter((x) => !x.code.startsWith("n_text") || !asksOfText(s)).map((x) => said(t, x)), ...c.said.filter((x) => !told.has(x.text)).map((x) => said(t, x)), ...(c.other_tables ?? []).map((x) => (x.said ? said(t, x.said) : "")).filter(Boolean), ...leftOutText(t, s)] };
+    more: [...(c.noticed ?? []).filter((x) => x.code !== "n_asked" && (!x.code.startsWith("n_text") || !asksOfText(s))).map((x) => said(t, x)), ...c.said.filter((x) => !told.has(x.text)).map((x) => said(t, x)), ...(c.other_tables ?? []).map((x) => (x.said ? said(t, x.said) : "")).filter(Boolean), ...leftOutText(t, s)] };
 }

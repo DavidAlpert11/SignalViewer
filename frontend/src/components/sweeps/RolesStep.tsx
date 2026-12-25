@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { onStudy } from "../../sweeps/keptStudies";
 import { useApp, type MenuItem } from "../../store";
 import { FileReadNote } from "./FileRead";
+import { onlyInSaid } from "../../sweeps/onlyIn";
 import NotNumbersNote from "./NotNumbersNote";
 import { useT, type TKey } from "../../i18n";
 import { Icon } from "../../icons";
@@ -279,7 +280,7 @@ export function RolesCenter({ study }: { study: Study }) {
       <NotNumbersNote study={study} />
       <FileReadNote study={study} />
       {sm.duplicates > 0 && <p className="sw-warn">{t("swDuplicates", { n: sm.duplicates })}</p>}
-      {(sm.onlyIn ?? []).length > 0 && <p className="hint sw-only-in">{sm.onlyIn!.map((x) => t("swOnlyInTables", { c: x.column, list: x.tables.map(stem).join(", ") })).join(" · ")}</p>}
+      {(sm.onlyIn ?? []).length > 0 && <p className="hint sw-only-in">{onlyInSaid(t, sm.onlyIn!)}</p>}
       {check.size > 0 && <p className="hint sw-check-note">{t("swToCheck", { n: check.size })}</p>}
       <OptionsFound study={study} />
       <NothingBox study={study} />

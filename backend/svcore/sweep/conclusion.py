@@ -987,8 +987,10 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
     told.with_limits(out, len(q.get("conditions") or []))
     from svcore.sweep.headline import head_of, partly
     from svcore.sweep.shape import left_of
-    from svcore.sweep.noticed import noticed
+    from svcore.sweep.noticed import noticed, read_as
     out["partly"], out["noticed"] = partly(p, a), noticed(p, q)
+    if p.counting is None:                                # (of a file somebody made: what the app ran itself was never read as anything)
+        out["readAs"] = read_as(p.asked[0] if p.asked else p.df, q.get("roles") or {})
     own = (out["chosen"] or {}).get("now")                # what is not used, and where the one this is about was measured: the chosen one, unless it is the best
     apart = own["set"] if own and own["is"] != 1 else None
     out["left"] = {"items": left_of(p, a["data"], apart), "chosen": apart is not None}

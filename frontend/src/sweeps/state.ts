@@ -12,7 +12,7 @@ import { freeColor, freeze, fromBrush, groupMask, setIds, upgradeGroups, type Gr
 import { create } from "zustand";
 import { getPrefValue } from "../prefs";
 import { sweepApi, type Role, type Scale, type SweepOpened } from "./api";
-import { notifyError } from "./notify";
+import { notify } from "./notify";
 import { translate } from "../i18n";
 import { useApp } from "../store";
 import { decodeCol, whereMeasured } from "./decode";
@@ -22,6 +22,7 @@ import { changes, entry, withEntry, withIteration } from "./journal";
 import { isOwn, onStudy, putKept, type KeptStudy } from "./keptStudies";
 import { AXES_OFF_KEPT, ORDER_DEPTH, SETUP_KEY, UNDO_DEPTH, UNDO_MERGE_MS, UNDO_SAME_ACTION_MS, applySnap, changedKind, drawOf, emptyCommon, emptyHistory, fits, formulaColumns, memoryKey, onTable, recipeFiles, remember, savedHere, savedOf, setupHistory, snapOf, tableKey, wireQuestion, nextAxes } from "./studyState";
 import { savedNow } from "./renamed";
+import { FILE_NOTICE } from "./refused";
 import type { Part, SavedStudy, Study, StudyColumn, SweepsState, TemplateResult } from "./studyState";
 export * from "./studyState";
 
@@ -207,7 +208,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       // a table opened from the New study choice or Set up is shown (C6)
       // (J1: or while the study in hand is on a part of its own - Run, together: the tab is this table's)
       try { await openOne(path, saved, studyTable); if (get().part === "new" || PLAN_PARTS.includes(get().part) || (get().part && !onStudy(get()))) set({ part: get().common.open ? "table" : "" }); }
-      catch (e) { set({ busy: false, error: (e as Error).message }); notifyError(e); }   // seen wherever the user is, not only on the welcome card
+      catch (e) { set({ busy: false, error: (e as Error).message }); notify((e as Error).message, "error", undefined, FILE_NOTICE); }   // seen wherever the user is, not only on the welcome card
     },
     templatesOpen: false,
     readAsOpen: false,
@@ -395,12 +396,14 @@ export const useSweeps = create<SweepsState>((set, get) => {
         get().evaluate();
       } catch (e) { set({ error: (e as Error).message }); }
     },
-    readAs: async (path, read) => {
+    readAs: async (file, read, table = "", add = false) => {
       const s = get().studies[get().active];
       if (!s) return;
+      const own = s.tables[s.use].recipe, part = "merge" in own && table ? own.merge.parts[own.merge.names.indexOf(table)] : own;
+      const path = file || (part ? recipeFiles(part)[0] : "");
       // every table of the study this file is in: by itself, and joined with others
       const mine = s.tables.filter((tb) => recipeFiles(tb.recipe).includes(path)), now = new Map<string, SweepOpened>();
-      for (const tb of mine) now.set(tb.id, await sweepApi.readAs(tb.id, path, read));
+      for (const tb of mine) now.set(tb.id, await sweepApi.readAs(tb.id, path, read, "", add));
       const r = now.get(s.tableId);
       // (other names: other columns - each guessed anew where it is new)
       const byName = new Map(s.columns.map((c) => [c.name, c]));
