@@ -715,7 +715,7 @@ def _led(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     of them: the order in which they began, not a cause that was proved."""
     for q in items:
         if q["kind"] in BROKE:
-            q["weight"] = 1e-6 * (q["t1"] - q["t0"]) + max([q["weight"]] + [it["weight"] for it in items if it["kind"] == "loop" and q["t0"] - 1.0 <= it["t0"] <= q["t1"] + 1.0])
+            q["weight"] = 1e-6 * (q["t1"] - q["t0"]) + max([q["weight"]] + [it["weight"] for it in items if (it["kind"] == "loop" or it["kind"] == "way" and q["kind"] == "held") and q["t0"] - 1.0 <= it["t0"] <= q["t1"] + 1.0])
     return items
 
 
@@ -724,8 +724,14 @@ def _moment(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     pitch and rates in one shake). An aim of the run is always its own."""
     out: List[Dict[str, Any]] = []
     lead = [q for q in items if q["kind"] in BROKE]
+    helds = [q for q in items if q["kind"] == "held"]
     for it in items:
         mate = None
+        if it["kind"] == "way" and helds:                # the way that went off its line while its course was no longer worked out
+            top = next((q for q in out if q["kind"] == "held" and q["t0"] <= it["t1"] and it["t0"] <= q["t1"]), None)
+            if top is not None:
+                top["with"].append(it)
+                continue
         if it["kind"] == "loop" and lead:                # a loop that left its command while something under it had stopped answering: said with it
             top = next((q for q in out if q["kind"] in BROKE and q["t0"] - 1.0 <= it["t0"] <= q["t1"] + 1.0), None)
             if top is not None:

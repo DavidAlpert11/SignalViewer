@@ -206,7 +206,7 @@ def odd_one(t: np.ndarray, Y: np.ndarray) -> Optional[Dict[str, Any]]:
         if not runs:
             continue
         a, b = max(runs, key=lambda x: x[1] - x[0])
-        if t[b - 1] - t[a] > 0.15 * (t[-1] - t[0]) or b == n and t[b - 1] - t[a] > max(3.0, 0.05 * (t[-1] - t[0])) and far[a:b].max() > 20.0 * usual:      # (to the very end: it had no time to stay)
+        if t[b - 1] - t[a] > 0.15 * (t[-1] - t[0]) or t[b - 1] - t[a] > max(3.0, 0.05 * (t[-1] - t[0])) and far[a:b].max() > 20.0 * usual:      # (far beyond: it had no time to stay)
             found.append({"k": q, "t0": float(t[a]), "t1": float(t[b - 1]), "v": float(np.median(S[q][a:b])), "others": float(np.median(o[a:b])), "times": float(far[a:b].max() / usual)})
     if alike < m - 1:
         return None                                      # they do not move together: channels that share a name

@@ -87,13 +87,13 @@ function Line({ tab, step, short, head, lead, next, go, own, card, more = 0 }: {
   );
 }
 
-const ROWS = 6;
+const ROWS = 7;
 /** GEN 8: what proves a stage's answer - a row per aim, per loop, per actuator; the ones that are off marked, and pressed to go there. */
 function StageTable({ card }: { card: StageCard }) {
   const t = useT();
   const [all, setAll] = useState(false);
   // more than fit: the ones that are off first, in the order they stand
-  const rows = all || card.rows.length <= ROWS ? card.rows : [...card.rows].sort((a, b) => Number(b.off) - Number(a.off)).slice(0, ROWS);
+  const rows = all || card.rows.length <= ROWS + 1 ? card.rows : [...card.rows].sort((a, b) => Number(b.off) - Number(a.off)).slice(0, ROWS);
   const go = (r: StageCard["rows"][0]) => goToFinding(r.t, r.t, r.ids[r.ids.length - 1]);
   return (
     <div className="ra-card">
@@ -105,7 +105,7 @@ function StageTable({ card }: { card: StageCard }) {
               : <th key={k} scope="row">{r.off && r.t !== null ? <button className="linklike" title={t("chkGoHint")} onClick={() => go(r)}>{c}</button> : c}</th>))}
           </tr>))}</tbody>
       </table>
-      {card.rows.length > ROWS && <button className="linkbtn ra-rows" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t("raLess") : t("raRows", { n: card.rows.length - ROWS })}</button>}
+      {card.rows.length > ROWS + 1 && <button className="linkbtn ra-rows" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t("raLess") : t("raRows", { n: card.rows.length - ROWS })}</button>}
     </div>
   );
 }

@@ -96,9 +96,9 @@ def test_one_finding_per_cause_one_door_and_a_card_goes_to_the_place(pg):
     assert cards.count() == 2, cards.all_inner_texts()
     hole = panel.locator(".card[data-quality]")
     assert hole.count() == 1 and hole.get_attribute("data-quality-n") == "3" and "all 3 signals" in hole.inner_text()
-    assert panel.locator(".card[data-flag=gap]").count() == 0 and panel.locator(".card[data-flag=stuck]").count() == 0
+    assert panel.locator(".card[data-flag=gap]").count() == 1 and panel.locator(".card[data-flag=stuck]").count() == 0       # the hole's own card
     spike = panel.locator(".card[data-flag=spike][data-flag-signal=Pressure]")
-    assert spike.count() == 1 and "jumps to" in spike.inner_text()
+    assert spike.count() == 1 and "jumped to 3.5 and back" in spike.inner_text()
     # the spike's name goes there: Pressure joins the active plot, the plots zoom to 30 s, the two cursors stay
     spike.locator(".chk-go").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.some(x => x.sig.endsWith('/Pressure'))")
