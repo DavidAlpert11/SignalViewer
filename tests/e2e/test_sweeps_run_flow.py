@@ -255,3 +255,38 @@ def test_open_all_does_not_take_the_person_back(pg, tmp_path):
     _step(pg, "next")
     pg.wait_for_timeout(6000)
     assert pg.locator(".sw-step-btn.on, .sw-step-btn[aria-current]").first.get_attribute("data-flow") == "next"
+
+
+def test_a_round_over_before_the_page_asked_opens_results(pg, tmp_path):
+    """Rule G: the page's first question about the round is answered when the round is over and its results are in the study: they open all the same."""
+    import time
+
+    from test_results_kept import _study
+
+    from svcore import study as S
+    path = _study(tmp_path, "{{round_dir}}/results", "never")
+    (tmp_path / "mended").write_text("")
+    _to_sweeps(pg)
+    pg.evaluate("p => window.__svRequestStudy(p)", path)
+    pg.wait_for_function("window.__svStudy.state().study")
+    _step(pg, "next")
+    pg.wait_for_selector(".rn-go .rc-run:not([disabled])")
+    seen = []
+
+    def over():
+        h = S.load(path).history
+        return bool(h) and all(p.state == "done" for p in h[-1].proposals)
+
+    def hold(route):                                             # (the answer is asked for only when the round is over)
+        end = time.time() + 60
+        while not over() and time.time() < end:
+            time.sleep(.05)
+        time.sleep(1)                                            # (its point, a moment after its results)
+        seen.append(over())
+        route.continue_()
+    pg.route("**/api/sweeps/loop/progress*", hold)
+    pg.locator(".rn-go .rc-run").first.click()
+    pg.wait_for_selector(".fr", timeout=60000)
+    pg.unroute("**/api/sweeps/loop/progress*")
+    pg.wait_for_function("window.__svSweeps.state().studies[window.__svSweeps.state().active].answer?.counts.sets === 3")
+    assert seen and seen[0]

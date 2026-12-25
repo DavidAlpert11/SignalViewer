@@ -532,9 +532,9 @@ const typing = (): boolean => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeEl
 /** Every round ends in Results by itself (SF, the owner, 2026-12-23; SR11 before it): a round came back and no more are
  *  coming - who waits on Run or Results sees every round's runs in Results at once. Who went to another step meanwhile,
  *  or is typing the next round's values, gets a notice with *Show in Results*; so does everyone while more rounds come. */
-async function laterResultsIn(running: boolean, asked: number, came: boolean): Promise<void> {
+async function laterResultsIn(running: boolean, asked: number, came: boolean, gained: boolean): Promise<void> {
   const s = get(), last = s.loopProgress?.last;
-  if (!last?.back || !came || !s.study || !useSweeps.getState().studies.length) return;
+  if (!last || !(last.back || gained) || !came || !s.study || !useSweeps.getState().studies.length) return;
   const one = s.study.tables.length === 1;
   const show = async () => { const go = goFlowAfter("results"); await showStudyTable(s.study!.tables[0].id); go(); };
   const waiting = (stepNow() === "next" || stepNow() === "results") && onStudy(useSweeps.getState()) && !typing();
@@ -556,9 +556,13 @@ function sayRound(shown: boolean, show?: () => void): void {
   else useApp.getState().toast({ kind: "info", text, key: "sv-round-in", ms: ROUND_IN_MS, action: { label: translate(lang, "lpShowResults"), run: () => show?.() } });
 }
 
+/** How many runs of the study have their result, of every round. */
+const resultsOf = (s: Study | null | undefined): number => (s?.history ?? []).reduce((n, r) => n + r.proposals.filter((x) => x.state === "done").length, 0);
+
 /** SF1: round 1 sent from Run - when it finishes with no table open, its table opens, in Results. */
 async function firstResultsIn(): Promise<void> {
-  if (useSweeps.getState().studies.length || !get().loopProgress?.points.length || !get().loopProgress?.last?.back) return;
+  // (nothing came back from any round: nothing to open. The last one alone says nothing of those before it)
+  if (useSweeps.getState().studies.length || !get().loopProgress?.points.length || (get().loopProgress?.last?.back === 0 && !resultsOf(get().study))) return;
   const r = await studyApi.tables(get().path);
   for (const ft of r.tables) for (const rd of ft.rounds) {
     const f = rd.files.find((x) => x.rows);
@@ -1043,13 +1047,15 @@ function pollLoop(pause = 0): void {
         const asked = flowAsked().n;
         const { study, stamp } = await studyApi.open(get().path);
         if (!isDoc(my)) return;
+        const had = resultsOf(get().study);
         takeFile(study, stamp);
+        const gained = resultsOf(get().study) > had;                       // (of a round before the last, too: several were over before this was asked)
         if (more || ended || (late && (doneNow(p) !== doneWas || !p.arriving))) {      // (nor looked for any more: what did not come back is said now)
           void evaluate();
           // its first table opens in Results; with another table open already, it comes in as a later round's does
           if (!useSweeps.getState().studies.length) void firstResultsIn().catch(notifyError);
           else void followWholeTables().catch(() => { /* the table stays as shown; Refresh reads it */ })
-            .then(() => (isDoc(my) ? laterResultsIn(p.running || late, asked, came || (late && doneNow(p) > doneWas)) : undefined)).catch(notifyError);
+            .then(() => (isDoc(my) ? laterResultsIn(p.running || late, asked, came || (late && doneNow(p) > doneWas), gained) : undefined)).catch(notifyError);
         }
         if (!p.running && isUnsaved()) void progressOfEdit();
       }

@@ -177,6 +177,32 @@ describe("a round that is over before the page asked (rule G)", () => {
     server.asked = [];
     await vi.waitFor(() => expect(server.asked).toContain("/api/sweeps/study/tables"), { timeout: 3000 });
   });
+  /** The rounds are over before the page asked; what each brought back, by its runs' states. */
+  const overWith = async (states: ("done" | "failed")[]) => {
+    server.file = study({ history: [] });
+    await S.openStudyFile("/x/new.svstudy.json");
+    const back = states.at(-1) === "done" ? 1 : 0;
+    server.answers["/api/sweeps/loop"] = () => {
+      server.file = study({ history: states.map((state, i) => ({ ...run(i + 1), proposals: [{ ...run(i + 1).proposals[0], state }] })) });
+      server.stamp++;
+      const over = { points: states.map((_, i) => ({ round: i + 1, runs: i + 1 })), running: false, runner: null, round: states.length, last: { round: states.length, sent: 1, back, stopped: false } };
+      server.answers["/api/sweeps/loop/progress"] = () => over;
+      return over;
+    };
+    await S.loopAction("next");
+    server.asked = [];
+  };
+  it("as the server says it (last), and also when only the last of them brought nothing", async () => {
+    for (const states of [["done"], ["done", "done", "failed"]] as const) {
+      await overWith([...states]);
+      await vi.waitFor(() => expect(server.asked).toContain("/api/sweeps/study/tables"), { timeout: 3000 });
+    }
+  });
+  it("and nothing is opened when no round brought anything", async () => {
+    await overWith(["failed"]);
+    await vi.waitFor(() => expect(server.asked).toContain("/api/sweeps/common"), { timeout: 3000 });
+    expect(server.asked).not.toContain("/api/sweeps/study/tables");
+  });
 });
 
 describe("a round gone on with (U7)", () => {
