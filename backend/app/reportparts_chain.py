@@ -31,12 +31,12 @@ STAGE = {"en": {"sixdof": "6-DOF on its own", "model": "Model data", "sensors": 
          "he": {"sixdof": "ה-6DOF לבדו", "model": "נתוני המודל", "sensors": "חיישנים", "navigation": "ניווט", "guidance": "הנחיה",
                 "control": "בקרה", "actuators": "מפעילים (סרווים)", "mixer": "מיקסר", "mission": "משימה"}}
 KIND = {"en": {"accel": "acceleration", "altitude": "altitude", "climb": "climb", "speed": "speed", "course": "course", "path": "path",
-               "attitude": "attitude", "rate": "rate", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
+               "attitude": "attitude", "rate": "rate", "alt": "alt", "velocity": "velocity", "mass": "mass", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
                "speedweight": "speed weight", "coverage": "coverage", "clearance": "clearance", "belief": "believed",
                "modes": "modes", "spread": "solutions", "innovations": "innovations", "ctrlmodes": "control modes", "pid": "PID", "coupling": "coupling",
                "roundtrip": "round trip", "mixmodel": "model", "mixsigns": "signs", "giveup": "saturation", "units": "units", "sweep": "sweep", "insalone": "IMU alone"},
         "he": {"accel": "תאוצה", "altitude": "גובה", "climb": "טיפוס", "speed": "מהירות", "course": "כיוון", "path": "מסלול",
-               "attitude": "זווית", "rate": "קצב", "throttle": "מצערת", "actuator": "סרוו", "other": "חוג", "target": "מטרה",
+               "attitude": "זווית", "rate": "קצב", "alt": "גובה", "velocity": "מהירות", "mass": "מסה", "throttle": "מצערת", "actuator": "סרוו", "other": "חוג", "target": "מטרה",
                "speedweight": "משקל מהירות", "coverage": "כיסוי", "clearance": "מרחק בטיחות", "belief": "מה שהכלי מאמין",
                "modes": "מודים", "spread": "פתרונות", "innovations": "חידושים", "ctrlmodes": "מודי בקרה", "pid": "PID", "coupling": "צימוד",
                "roundtrip": "הלוך-חזור", "mixmodel": "מודל", "mixsigns": "סימנים", "giveup": "רוויה", "units": "יחידות", "sweep": "סריקה", "insalone": "IMU לבדו"}}

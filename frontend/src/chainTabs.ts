@@ -7,7 +7,7 @@ import type { LineStyle } from "./store/model";
 
 export const CHAIN_MARK: Record<string, string> = { ok: "✔", limit: "◐", doubt: "?", error: "✖", inactive: "–", none: "–" };
 const leaf = (id: string) => id.slice(id.indexOf("/") + 1).replace(/ \[[^\]]*\]$/, "");
-const last = (id: string) => leaf(id).split(".").pop()!.toLowerCase();
+const last = (id: string) => leaf(id).split(/[./]/).pop()!.toLowerCase();
 
 /** WA-5 (owner, 2026-12-24: how he checks a run): the map and the navigation come first (found.ts endToEnd), then what the
  *  sensors said, whether guidance's and control's commands were closed, and the model's own soundness last. */
@@ -46,7 +46,7 @@ export function chainTabs(ch: ChainResult): ChainTab[] {
       const ids = (s.elements[0]?.ids ?? []).filter((id) => !/^(lat|lon|latitude|longitude)$/.test(last(id)));
       for (const [g, rx] of SIXDOF_GROUPS) {
         const xs = ids.filter((id) => rx.test(last(id)));
-        if (xs.length) plots.push({ title: `${s.elements[0].label} · ${g}`, ids: xs });
+        if (xs.length) plots.push({ title: `${s.elements[0].label} · ${K[g] ?? g}`, ids: xs });
       }
     } else if (stage === "sensors") {
       for (const e of s.elements) {
@@ -70,8 +70,19 @@ export function chainTabs(ch: ChainResult): ChainTab[] {
     } else {
       // loops: each command / response pair, the command dashed; an output with no feedback alone; the speed weight
       const byKind = [...s.elements].sort((a, b) => (a.kind ?? "").localeCompare(b.kind ?? ""));
+      const answered = new Set(s.elements.filter((e) => e.ids.length === 2).map((e) => e.ids[0]));
       for (const e of byKind) {
         if (!e.ids.length) continue;
+        // an acceleration command against the acceleration achieved: with its answer recorded that plot stands already; without
+        // one, beside the IMU's axis that felt it - a command alone shows nothing achieved
+        if (e.kind === "accel" && e.ids.length === 1) {
+          const ax = /[xyz]$/.exec(((e.numbers ?? {}) as { axis?: string }).axis ?? "")?.[0];
+          const felt = (ch.stages.sensors?.elements ?? []).flatMap((q) => (q.sensor === "imu" ? q.ids : [])).find((id) => ax && new RegExp(`(acc.*${ax}|^a${ax}|^f_${ax})$`).test(last(id)));
+          if (answered.has(e.ids[0]) || !felt) continue;
+          look[e.ids[0]] = { lineStyle: "dash" };
+          plots.push({ title: title(e, K), ids: [felt, e.ids[0]] });
+          continue;
+        }
         if (e.ids.length === 2 && e.kind !== "speedweight") {
           const [sp, ms] = e.ids;
           look[sp] = { lineStyle: "dash" };

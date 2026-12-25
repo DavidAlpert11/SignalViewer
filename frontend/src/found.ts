@@ -13,7 +13,7 @@ import { addable, asAim, candidateObject, byPosition, heldAims, resolveFrames, c
 import { setpointPairs } from "./desired";
 import { classOfSegment, detectObjects, parseName, QUAT, type Candidate } from "./objectDetect";
 import { api, type ChainElement, type ChainResult } from "./api";
-import { CHAIN_MARK, chainCounts, chainTabs } from "./chainTabs";
+import { CHAIN_MARK, chainTabs } from "./chainTabs";
 import { chainOpts } from "./autoSettings";
 import { mapKinds, mapProfile } from "./mapProfile";
 import { freeGroup } from "./frames";
@@ -239,10 +239,10 @@ async function endToEnd(run: RunInfo) {
   // AF2: the kind the map's objects were set to judges the chain, as a report's [[profile X]] does
   try { ch = await api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs))); } catch { ch = null; }
   const mapTab = await drawRunMap(run, ch);
-  if (navInputs(run)) await navigationCheck(run);
+  await navigationCheck(run, ch);
   if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res: ch! } } }));
   const tabs = ch ? chainTabs(ch) : [];
-  if (tabs.length) actions.plotTabs(tabs);
+  if (ch && tabs.length) { await turnsDrawn(tabs, ch); actions.plotTabs(tabs); }
   else endToEndByNames(run);
   if (mapTab) actions.switchTab(mapTab);
   // IN1: the site the mission is judged against - its bodies and points to inspect on every map
@@ -269,8 +269,8 @@ async function endToEnd(run: RunInfo) {
     const warn = evs.filter((e) => e.level === "warning").length;
     const now = useApp.getState();
     if (!ch) { now.toast({ kind: "info", text: translate(L, "gncDone", { n: evs.length, w: warn }) }); return; }
-    const c = chainCounts(ch);
-    now.toast({ kind: c.e ? "error" : "info", text: translate(L, "gncChainDone", { e: c.e, l: c.l, d: c.d, n: evs.length }),
+    // what was found is said over the tabs, from one list; counts of another kind here would say something else
+    now.toast({ kind: "info", text: translate(L, "gncChainDone"),
       action: { label: translate(L, "gncChainReport"), run: () => { void import("./reportReady").then((m) => m.openAutoReport("chain")); } } });
   });
 }
@@ -324,23 +324,61 @@ function endToEndByNames(run: RunInfo) {
   if (tabs.length) actions.plotTabs(tabs);
 }
 
+/** GEN 8: how far the solution that went farthest was from what it is compared with, over time (m, on the ground, by the Earth's
+ *  own radii there) - the first question about a navigation is not whether it agrees with itself. null: nothing to compare with. */
+async function positionError(run: RunInfo, ch: ChainResult): Promise<{ id: string; name: string; ref: string } | null> {
+  const c = detectObjects(run).candidates, of = (n?: string | null) => c.find((x) => n && x.name === n && x.pos === "lla" && x.picks.lat && x.picks.lon);
+  const ref = of(ch.answer?.ref), nav = of(ch.answer?.nav[0]?.name);
+  if (!ref || !nav || ref === nav) return null;
+  const e2 = "(1 - 0.00669438 * sin(deg2rad(v0)) * sin(deg2rad(v0)))";
+  const expr = `hypot(deg2rad(v2 - v0) * 6335439.327 / ${e2} ** 1.5, deg2rad(v3 - v1) * 6378137 / sqrt(${e2}) * cos(deg2rad(v0)))`;
+  const grp = freeGroup(`${nav.name} check`.replace(/\//g, "∕"), useApp.getState().runs, ["position"]);
+  try {
+    const r = await api.createDerived("expr", [ref.picks.lat!.id, ref.picks.lon!.id, nav.picks.lat!.id, nav.picks.lon!.id], { expr, text: `${nav.name} − ${ref.name}`, group: grp }, `${grp}.position`, "m");
+    useApp.setState({ runs: r.runs });
+    return { id: r.id, name: nav.name, ref: ref.name };
+  } catch { return null; }                                                      // the tab stands with its other plots
+}
+
+/** GEN 8: a course or a heading that passes north is drawn as it turns, not from 0 to 360 and back: its command made continuous,
+ *  and the response at its nearest turn to it. */
+async function turnsDrawn(tabs: ReturnType<typeof chainTabs>, ch: ChainResult): Promise<void> {
+  for (const e of Object.values(ch.stages).flatMap((s) => s?.elements ?? [])) {
+    const n = (e.numbers ?? {}) as { turn?: number };
+    if (!n.turn || e.ids.length !== 2) continue;
+    const plot = tabs.flatMap((x) => x.plots.map((p) => ({ x, p }))).find(({ p }) => p.ids.length === 2 && e.ids.every((i) => p.ids.includes(i)));
+    if (!plot) continue;
+    const [sp, ms] = e.ids, half = n.turn / 2, grp = freeGroup(`${e.element} turned`.replace(/[./]/g, "∕"), useApp.getState().runs, ["command", "answer"]);
+    try {
+      const a = await api.createDerived("expr", [sp], { expr: `unwrap(v0, ${n.turn})`, text: `unwrap({${leaf(sp)}})`, group: grp }, `${grp}.command`);
+      const b = await api.createDerived("expr", [ms, sp], { expr: `unwrap(v1, ${n.turn}) + (v0 - v1 + ${half}) - ${n.turn} * floor((v0 - v1 + ${half}) / ${n.turn}) - ${half}`, text: `{${leaf(ms)}}`, group: grp }, `${grp}.answer`);
+      useApp.setState({ runs: b.runs });
+      plot.p.ids = [b.id, a.id];
+      plot.x.look = { ...plot.x.look, [a.id]: { lineStyle: "dash" } };
+    } catch { /* drawn as it is recorded */ }
+  }
+}
+
 /** N7: the navigation's consistency checks as signals - each residual's size over time (op "navcheck") in a plot of its
  *  own with its threshold (Settings ▸ Events found by themselves) as the plot's limit, in a new tab; the stretches over it
  *  are in the events too. */
-async function navigationCheck(run: RunInfo): Promise<string[]> {
+async function navigationCheck(run: RunInfo, ch: ChainResult | null = null): Promise<string[]> {
   const nav = navInputs(run);
   const st = useApp.getState();
-  if (!nav) return [];
+  const off = ch ? await positionError(run, ch) : null;      // first how far it was from what it is compared with, then its own soundness
+  if (!nav && !off) return [];
   const o = st.autoEvents;
-  const grp = freeGroup(`${nav.name} check`.replace(/\//g, "∕"), st.runs, nav.checks.map((c) => c.check));
+  const grp = freeGroup(`${nav?.name ?? off!.name} check`.replace(/\//g, "∕"), st.runs, (nav?.checks ?? []).map((c) => c.check));
   const made: { id: string; check: "posvel" | "velimu" | "gyroatt" }[] = [];
-  for (const c of nav.checks) {
+  for (const c of nav?.checks ?? []) {
     const r = await api.createDerived("navcheck", c.ids, { ...c.params, check: c.check, part: "mag", group: grp }, `${grp}.${c.check}`);
     useApp.setState({ runs: r.runs });
     made.push({ id: r.id, check: c.check });
   }
-  if (!made.length) return [];
-  actions.plotTabs([{ name: translate(st.lang, "fndNavTab"), check: "navigation", cols: 1, plots: made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] })) }]);
+  if (!made.length && !off) return [];
+  actions.plotTabs([{ name: translate(st.lang, "fndNavTab"), check: "navigation", cols: 1, plots: [
+    ...(off ? [{ title: translate(st.lang, "navTitle_off", { name: off.name, ref: off.ref }), ids: [off.id] }] : []),
+    ...made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] }))] }]);
   // each residual's threshold as its limit: drawn, and its stretches among the events
   useApp.getState().commit((ws) => {
     for (const tb of ws.tabs) for (const p of tb.plots) for (const s of p.signals) {

@@ -182,7 +182,7 @@ def _judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float],
     low_b = float(np.percentile(act, 20)) if act else b
     if b > 3.0 * low_b and (b > MOST_B or low_b < 0.1):  # two ways of answering: it did answer well in a good part of the recording, and that is its usual
         b = max(0.1, 1.5 * low_b)
-    off = a > (0.1 if own == span else 3.0) * span or bool(act) and float(np.percentile(act, 25)) > 0.5                  # away from its command all along, or no answer to it at all
+    off = a > (0.1 if own == span else 3.0) * span or own == span and bool(act) and float(np.percentile(act, 25)) > 0.5                  # away from its command all along, or no answer to it at all
     follows = not off and b <= MOST_B
     b = float(np.clip(b, 0.1 if steps or 0 < len(act) < 6 else 0.004, MOST_B))          # an answer to a step is never the model's exactly
     if follows and act:                                  # some of its steps are harder than others: up to the hardest of what comes again

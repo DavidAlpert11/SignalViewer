@@ -413,7 +413,7 @@ export default function OverviewStrip() {
           <select className="ov-file" value={rid} onChange={(e) => { setChosen(e.target.value); useApp.setState({ stripSel: null }); }} aria-label={t("ovFile")} title={t("ovFileWhich")}>
             {files.map((f) => <option key={f.id} value={f.id}>{fileLabel(runs, f.id)}</option>)}
           </select>
-        ) : <span className="ov-name">{fileLabel(runs, rid!)}</span>}
+        ) : <bdi className="ov-name">{fileLabel(runs, rid!)}</bdi>}
         {/* N6 (student review): with several files the length is this file's, not the time bar's (a 10 s CSV beside a
             246 s log read as "the" length) - said so */}
         {ov && <span className="muted ov-sum">{t(files.length > 1 ? "ovSummaryFile" : "ovSummary2", { d: fmtNum(ov.end - ov.start, lang, 4), f: ov.flags.length })}

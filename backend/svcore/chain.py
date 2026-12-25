@@ -614,6 +614,8 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
         why.append(("overshoot", {"v": over, "t": max(kept, key=lambda s_: s_["overshoot"])["t"]}))
     nums = {k: tr.get(k) for k in ("rms", "max", "tmax", "bias", "delay", "rise", "settling", "score", "span")}
     nums.update(steps=len(kept), overshoot=over)
+    if per and any(bool(np.any(np.abs(np.diff(v[np.isfinite(v)])) > per / 2)) for v in (ys, ym)):
+        nums["turn"] = per                               # it passes north: drawn as it turns, not from 0 to 360 and back
     if usual is not None and usual["a"] is not None:
         nums["usual"] = {"a": usual["a"], "b": usual["b"], "follows": usual["follows"], "off": usual["off"]}
     out: Dict[str, Any] = {**_el(lp, status), "numbers": nums, "spans": spans, "modes": pt.get("modes", []), "threshold": pt.get("threshold")}
@@ -2418,7 +2420,8 @@ def end_of_recording(track: Dict, read: Reader, o: Dict, model: Dict[str, Any], 
             lin = 0.0                                    # the fit is a help: the fall is still predicted without it
     r = bl.fly(st0, air["ground"], bc, lin=lin)
     imp = r["impact"]
-    return {"element": "end of the recording", "kind": "end", "status": "doubt", "ids": ids + (vel if len(vel) == 3 else []),
+    # how it ended, not a fault of the model or the navigation (GEN 8: a run that was stopped in the air is sound all the same)
+    return {"element": "end of the recording", "kind": "end", "status": "none", "ids": ids + (vel if len(vel) == 3 else []),
             "numbers": {**imp, "from": st0["t"], "height": air["height"], "ground": air["ground"], "bc": bc, "lin": lin, "speed0": float(math.hypot(st0["vn"], st0["ve"]))},
             "why": [("cut", {"t": st0["t"], "h": air["height"], "fall": imp["fall"], "d": imp["distance"], "v": imp["speed"],
                              "drag": "bc" if bc else "lin" if lin else "none", "bc": bc, "lin": lin})]}

@@ -344,7 +344,8 @@ def _heights(m: _Maker, chain: Dict) -> None:
     for el in (chain["stages"].get("navigation") or {}).get("elements") or []:
         v = next((v for c, v in el.get("why") or [] if c.startswith("navHeightOff")), None)
         sp = [s for s in el.get("spans") or [] if s.get("what") == "height"]
-        if v is None or not sp:
+        # (against its own quietest stretch alone a height wanders to several times it by itself)
+        if v is None or not sp or (not v.get("name") and v["k"] < CAP):
             continue
         top = max(sp, key=lambda s: s["peak"])
         s = iso(str(el["element"]))
