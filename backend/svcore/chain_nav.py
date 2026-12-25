@@ -164,7 +164,7 @@ def left_usual(t: np.ndarray, e: np.ndarray, smooth_s: float = 1.0) -> Dict[str,
     LEFT times that, a second or more), offset / offsetTimes (a steady offset: on one side of the truth nearly all the
     time, beyond seven times its own scatter), else None}. Read over a second: a logged value's noise is no gap."""
     from svcore import navcheck as nc
-    from svcore.reference import LEFT, quietest
+    from svcore.reference import LEFT, _quiet, quietest
     ok = np.isfinite(e) & np.isfinite(t)
     t, e = t[ok], e[ok]
     out: Dict[str, Any] = {"usual": 0.0, "spans": [], "offset": None, "offsetTimes": None}
@@ -176,7 +176,8 @@ def left_usual(t: np.ndarray, e: np.ndarray, smooth_s: float = 1.0) -> Dict[str,
     i = np.arange(len(e))
     lo, hi = np.maximum(i - k // 2, 0), np.minimum(i + k // 2 + 1, len(e))
     s = (c[hi] - c[lo]) / (hi - lo)
-    out["usual"] = usual = quietest(t, s)
+    # one of the quieter parts, not the quietest: an angle's error wanders, and its best moment is not what is usual
+    out["usual"] = usual = max(quietest(t, s), min(_quiet(t, np.abs(s)), float(np.median(np.abs(s))) * 2))
     if usual > 1e-9 * max(1.0, float(np.max(np.abs(e)))):
         out["spans"] = nc.stretches(t, s, LEFT * usual, 1.0)
     mid = float(np.median(e))

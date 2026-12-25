@@ -352,10 +352,15 @@ def found_stages(p: Dict) -> List[str]:
 
 
 def is_chain(p: Dict) -> bool:
-    """FI 6: a recording is offered as a chain (End to end, the chain's report) only with real evidence of one - a
-    guidance stage, or a truth with a navigation solution to check against it; two command / response pairs and an
-    output (a pump's speed and current, a bench's valves) are loops, not a guidance-navigation-control chain."""
-    return "guidance" in p["stages"] or (p.get("truth") is not None and bool(p.get("navigation")))
+    """FI 6: a recording is checked as a run (End to end, the chain's report, its stages' tabs) when it has evidence of a
+    vehicle - every stage it has is judged by itself, a stage it has not is said (owner, 2026-12-25: 'recordings with parts
+    missing too'): a guidance stage; a truth with a motion of its own; a navigation solution with something beside it; loops
+    that hold an attitude or a body rate. Two command / response pairs and an output (a pump's speed and current, a
+    bench's valves) are loops, not a guidance-navigation-control chain."""
+    t = p.get("truth")
+    return ("guidance" in p["stages"] or t is not None and (bool(p.get("navigation")) or any((t.get("picks") or {}).get(k) for k in ("vn", "ve", "roll")))
+            or len(p.get("navigation") or []) > 1 or bool(p.get("navigation")) and bool(p.get("receivers"))
+            or any(lp["kind"] in ("attitude", "rate") and lp["layer"] == "control" for lp in p["loops"]))
 
 
 # ------------------------------------------------------------------------------------------------ small measures
@@ -501,6 +506,18 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
     c = rp.command_at(ts, ys, tm - float(pt.get("delay") or 0.0), st)
     per = rp.loop_angle_period(name, [ys, ym])
     e = _wrap(ym - c, per) if per else ym - c
+    # a loop answers late, every time: with no limit of the person's, a stretch is a departure only where the loop did
+    # something it does not usually do in this recording (svcore/loop_usual.py)
+    usual = None
+    if all(own_limit(o, k) is None for k in ("trkFrac", "trkMin", "trkErr", "trkDelay")):
+        from svcore import loop_usual as lu
+        given = rp.command_at(ts, ys, tm, st)
+        usual = lu.judge(tm, given, ym, per)
+        if not usual["off"]:
+            spans = [s for s in spans if s["status"] == "inactive"] + \
+                    [{"t0": q["t0"], "t1": q["t1"], "peak": q["err"], "tPeak": q["at"], "times": q["times"], "status": "error"} for q in usual["episodes"]
+                     if not any(s["status"] == "inactive" and s["t0"] <= q["at"] <= s["t1"] for s in spans)]
+            spans.sort(key=lambda s: s["t0"])
     # an actuator moving at its top rate through a stretch is held back by its rate limit, not failing
     top_rate = None
     if lp["layer"] == "actuators":
@@ -509,7 +526,7 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
             rr = np.abs(np.gradient(ym[okm], tm[okm]))
             top_rate = (tm[okm], rr, float(np.percentile(rr, 99.5)))
     for s in spans:
-        if s["status"] != "error":
+        if s["status"] != "error" or "times" in s:
             continue
         if top_rate is not None and top_rate[2] > 0:
             tr_, rr, top = top_rate
@@ -571,6 +588,8 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
         why.append(("overshoot", {"v": over, "t": max(kept, key=lambda s_: s_["overshoot"])["t"]}))
     nums = {k: tr.get(k) for k in ("rms", "max", "tmax", "bias", "delay", "rise", "settling", "score", "span")}
     nums.update(steps=len(kept), overshoot=over)
+    if usual is not None and usual["a"] is not None:
+        nums["usual"] = {"a": usual["a"], "b": usual["b"], "follows": usual["follows"], "off": usual["off"]}
     out: Dict[str, Any] = {**_el(lp, status), "numbers": nums, "spans": spans, "modes": pt.get("modes", []), "threshold": pt.get("threshold")}
     if lp["layer"] == "actuators":
         sat = saturation(*ms)
@@ -661,6 +680,7 @@ def path_check(track: Sequence[Series], wps: Sequence[Dict], targets: Sequence[D
     tt, la = _f(track[0][0]), _f(track[0][1])
     lo = np.interp(tt, _f(track[1][0]), _f(track[1][1]))
     has_alt = len(track) > 2
+    end = float(tt[-1]) if len(tt) else 0.0
     al = np.interp(tt, _f(track[2][0]), _f(track[2][1])) if has_alt else np.zeros(len(tt))
     alt0 = float(al[np.isfinite(al)][0]) if has_alt and np.isfinite(al).any() else 0.0
     lat0, lon0 = float(np.nanmedian(la)), float(np.nanmedian(lo))
@@ -724,6 +744,13 @@ def path_check(track: Sequence[Series], wps: Sequence[Dict], targets: Sequence[D
             leg = {"k": len(legs) + 1, "t0": w["t0"], "t1": w["t1"], "lat": w["lat"], "lon": w["lon"], "pass": float(d[i]),
                    "tPass": float(tt[m][i]), "reached": bool(d[i] <= o["wpRadius"]), "status": "ok" if d[i] <= o["wpRadius"] else "error",
                    "alt": float(al[m][i]) if has_alt else None, "altPlan": w.get("alt")}
+            if not leg["reached"] and w["t1"] >= end - 1.0 and leg["tPass"] >= end - max(2.0, 0.02 * (end - float(tt[0]))):
+                leg.update(unfinished=True, status="ok")          # the recording ended on the way there: not a waypoint missed
+            upto = i + 1 if leg["reached"] else len(d)       # how far it flew away from the point it was sent to, before it came to it
+            grew = d[:upto] - np.minimum.accumulate(d[:upto])
+            j = int(np.argmax(grew))
+            q0 = int(np.argmin(d[:j + 1]))
+            leg["away"] = {"d": float(grew[j]), "t0": float(tt[m][q0]), "t1": float(tt[m][j])}
             mm = (tt >= w["t0"]) & (tt <= w["t1"])
             a_ = np.array(_local(lat0, lon0, prev_w["lat"], prev_w["lon"])) if prev_w is not None else np.array([wn, we])
             if prev_w is not None or mm.sum() > 4:
@@ -825,7 +852,7 @@ def sixdof(truth: Dict, extra: Dict[str, str], read: Reader, thrust: Optional[st
         if r in data:
             t, y = data[r]
             a = np.abs(np.diff(y)) / np.where(np.diff(t) > 0, np.diff(t), np.nan)
-            k = np.flatnonzero(a > 20 * nc.G)
+            k = np.flatnonzero(_alone(a, 20 * nc.G))
             if len(k):
                 events.append({"what": "jump", "sig": names[r], "t0": float(t[k[0] + 1]), "t1": float(t[k[-1] + 1]), "v": float(np.nanmax(a[k])), "n": int(len(k))})
     checked.append("jumps")
@@ -868,7 +895,7 @@ def sixdof(truth: Dict, extra: Dict[str, str], read: Reader, thrust: Optional[st
                     if ref > 0.5 and mine > 0:
                         rad = mine / ref < 0.1
             bound(r, np.abs(_deg(names[r], y, 10.0, rad)), t, None, o["rateMax"], "rate")
-    if all(k in data for k in ("vn", "ve")):
+    if all(k in data for k in ("vn", "ve")) and own_limit(o, "speedMax") is not None:      # how fast it may fly is its own: a person's, or its kind's
         t, vn = data["vn"]
         sp = np.sqrt(vn ** 2 + np.interp(t, *data["ve"]) ** 2 + (np.interp(t, *data["vd"]) ** 2 if "vd" in data else 0))
         bound("vn", sp, t, None, o["speedMax"], "speed")
@@ -959,6 +986,16 @@ def sixdof(truth: Dict, extra: Dict[str, str], read: Reader, thrust: Optional[st
             "checked": checked, "missing": missing, "ids": list(sig.values())}
 
 
+def _alone(a: np.ndarray, least: float, times: float = 5.0, beside: int = 10) -> np.ndarray:
+    """Where a rate is over `least` and over `times` what it is beside it: a jump - not an acceleration that lasts (a rocket's)."""
+    out = np.zeros(len(a), bool)
+    for i in np.flatnonzero(a > least).tolist():
+        near = np.r_[a[max(0, i - beside):max(0, i - 1)], a[i + 2:i + beside + 1]]
+        near = near[np.isfinite(near)]
+        out[i] = not len(near) or a[i] > times * float(np.percentile(near, 75))
+    return out
+
+
 def _att_rad(data: Dict[str, Series]) -> bool:
     """whether a recording's roll / pitch / yaw are in radians: the yaw against the course its velocity flies (whichever
     unit agrees), else by their sizes (a roll past π, a pitch past π/2 or a yaw past 2π is in degrees)"""
@@ -981,7 +1018,7 @@ def _att_rad(data: Dict[str, Series]) -> bool:
 
 SIXDOF_EXTRA = {"alpha": ["alpha", "aoa", "alfa"], "beta": ["beta", "aos", "sideslip"], "nz": ["nz", "n_z", "load_factor", "gload", "an"],
                 "p": ["p", "rollrate", "roll_rate", "wx"], "q": ["q", "pitchrate", "pitch_rate", "wy"], "r": ["r", "yawrate", "yaw_rate", "wz"],
-                "mass": ["mass", "m", "weight"],
+                "mass": ["mass", "m", "weight"], "airspeed": ["airspeed", "tas", "va", "v_air", "vair"],
                 # N16b (owner, 2026-12-09): the mass properties over time - thrust, inertia, the centre of gravity
                 "thrust": ["thrust", "thrust_n", "fx_thrust", "t_thrust"], "Ixx": ["ixx", "jxx"], "Iyy": ["iyy", "jyy"],
                 "Izz": ["izz", "jzz"], "Ixz": ["ixz", "jxz"], "cg_x": ["cg_x", "xcg", "x_cg", "cgx"]}
@@ -1208,6 +1245,7 @@ def sensor_status(q: str, n: Dict, o: Optional[Dict] = None) -> Tuple[str, List[
     return st, why
 
 
+WIND = 15.0                                              # m/s: an airspeed this far from the ground speed is no wind any more
 TRUTH_OF = {"alt": "alt", "heading": "yaw", "speed": "speed", "range": "alt"}
 
 
@@ -1322,6 +1360,36 @@ def mag_against_truth(axes: Sequence[Dict], truth: Optional[Dict], read: Reader,
     return el
 
 
+def _late(ref: Sequence[Series], mine: Sequence[Series], least: float) -> Optional[Dict[str, float]]:
+    """A receiver behind the truth by a steady time: {lag (s), d (how far off it reads for it, m RMS), rest (what is left once
+    the lag is taken out, m RMS)}. Only when the lag explains it: moved by it, less than half of the distance is left - in
+    each half of the recording by itself, so an error that grew and went is not read as a clock."""
+    from svcore import reference as rf
+    a, b = ([_f(s[0][0]), _f(s[0][1]), np.interp(_f(s[0][0]), _f(s[1][0]), _f(s[1][1]))] for s in (ref, mine))
+    ok = np.isfinite(b[1]) & np.isfinite(b[2])
+    b = rf.fixes([x[ok] for x in b])
+    if len(b[0]) < 40:
+        return None
+
+    def at(tr: List[np.ndarray]) -> Tuple[float, float, float]:
+        k = max(1, len(tr[0]) // 1500)
+        some = [x[::k] for x in tr]
+        rms = lambda lag: float(np.sqrt(np.median(rf.apart(a, some, float(lag))[1] ** 2)))      # noqa: E731
+        lags = np.arange(0.0, 5.01, 0.1)
+        got = [rms(x) for x in lags]
+        i = int(np.argmin(got))
+        fine = np.arange(max(0.0, lags[i] - 0.1), lags[i] + 0.101, 0.02)
+        g2 = [rms(x) for x in fine]
+        j = int(np.argmin(g2))
+        return float(fine[j]), got[0], g2[j]
+    half = len(b[0]) // 2
+    parts = [at([x[w] for x in b]) for w in (slice(0, half), slice(half, None), slice(None))]
+    lag, d, rest = parts[2]
+    if lag < least or any(q[2] > 0.5 * q[1] or abs(q[0] - lag) > max(0.1, 0.2 * lag) for q in parts):
+        return None
+    return {"lag": round(lag, 2), "d": d, "rest": rest}
+
+
 def check_sensors(p: Dict, read: Reader, o: Optional[Dict] = None, ids: Sequence[str] = ()) -> List[Dict]:
     o = o or DEFAULTS
     out: List[Dict] = []
@@ -1371,7 +1439,13 @@ def check_sensors(p: Dict, read: Reader, o: Optional[Dict] = None, ids: Sequence
                 d = nav_error(tr, [read(i) for i in ids])
                 n = {"bias": d["rms"], "noise": None, "lag": None, "rms": d["rms"], "max": d["max"], **g}
                 st, why = sensor_status("position", {**n, "bias": None}, o)
-                if d["rms"] is not None and d["rms"] > o["biasPos"]:
+                late = _late(tr, [read(i) for i in ids], o["sensorLag"])
+                if late:                                 # behind along its own way: a clock, not an error of the place
+                    n.update(lag=late["lag"], rest=late["rest"])
+                    st = "error"
+                    why = [w for w in why if w[0] not in ("sensor_ok", "lag")]
+                    why.insert(0, ("posLate", {"v": late["lag"], "d": late["d"], "rest": late["rest"]}))
+                elif d["rms"] is not None and d["rms"] > o["biasPos"]:
                     st = "error"
                     why.insert(0, ("posErr", {"v": d["rms"], "max": d["max"], "lim": o["biasPos"]}))
                     why = [w for w in why if w[0] != "sensor_ok"]
@@ -1393,6 +1467,9 @@ def check_sensors(p: Dict, read: Reader, o: Optional[Dict] = None, ids: Sequence
         el["ids"] = [s["id"]]
         series = read(s["id"])
         ref = _truth_series(truth, q, read) if truth else None
+        air = sixdof_extra(truth, ids).get("airspeed") if truth and q == "speed" and s["sensor"] == "airspeed" else None
+        if air:
+            ref = read(air)
         if ref is None:
             g = gaps(*series)
             el.update(status="none", why=[("noTruth", {})], numbers=g)
@@ -1402,11 +1479,13 @@ def check_sensors(p: Dict, read: Reader, o: Optional[Dict] = None, ids: Sequence
             # magnetic to true: the declination added to the sensor's heading before it is compared
             series = (series[0], _f(series[1]) + o["magDecl"])
         n = sensor_numbers(series, ref, 360.0 if q == "heading" else None)
+        if q == "speed" and s["sensor"] == "airspeed" and not air:
+            n = {**n, "bias": None if abs(n.get("bias") or 0.0) < WIND else n["bias"], "lag": None}
         if q != "heading":                               # GN2: its scale factor, the delay taken out first
             from svcore import chain_nav as cn
             sc = cn.sensor_fit(series, ref, n.get("lag") or 0.0).get("scale")
-            if sc is not None:
-                n["scale"] = sc
+            if sc is not None and (air or not (q == "speed" and s["sensor"] == "airspeed")):
+                n["scale"] = sc                          # (against the ground speed the wind sets it, not the sensor)
         st, why = sensor_status(q, n, o)
         if n.get("scale") is not None:
             uf = unit_factor(n["scale"])
@@ -1435,6 +1514,23 @@ def _imu(p: Dict) -> Optional[Dict]:
         return None
     return {"acc": [s["id"] for s in acc[:3]], "gyro": [s["id"] for s in gyr[:3]] if len(gyr) >= 3 else None,
             "accUnit": "g" if re.search(r"\[g\]", acc[0]["name"]) else "mps2"}
+
+
+def gyro_in_degrees(gyro: Sequence[Series], att: Sequence[Series], att_deg: bool) -> bool:
+    """Whether the gyros are written in deg/s, by the rates of the attitude they turn with - their names seldom say, and
+    57 times is not a fault of the navigation. False (rad/s, the usual) where the vehicle hardly turned."""
+    size = []
+    for t, y in att:
+        t, y = _f(t), _f(y)
+        ok = np.isfinite(t) & np.isfinite(y)
+        t, y = t[ok], np.unwrap(np.radians(y[ok]) if att_deg else y[ok])
+        if len(t) < 20:
+            return False
+        k = max(1, int(round(0.5 / max(1e-9, float(np.median(np.diff(t)))))))
+        size.append(np.percentile(np.abs((y[k:] - y[:-k]) / np.maximum(t[k:] - t[:-k], 1e-9)), 95) if len(y) > 2 * k else 0.0)
+    want = float(max(size))
+    have = float(max(np.nanpercentile(np.abs(_f(y)), 95) for _t, y in gyro))
+    return want > 0.01 and have > 8.0 * want
 
 
 def _position(obj: Dict, read: Reader) -> Optional[List[Series]]:
@@ -1492,6 +1588,14 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
     ans = p.get("navAnswer") or {}
     truth = p.get("truth") if ans.get("kind", "truth") == "truth" else None
     imu = _imu(p)
+    if imu and imu.get("gyro"):
+        with_att = next((q for q in [truth, *p["navigation"]] if q and all((q.get("picks") or {}).get(r) for r in ("roll", "pitch", "yaw"))), None)
+        if with_att:
+            pk_ = with_att["picks"]
+            att_ = [read(pk_[r]["id"]) for r in ("roll", "pitch", "yaw")]
+            if gyro_in_degrees([read(i) for i in imu["gyro"]], att_, not _att_rad({r: (_f(x[0]), _f(x[1])) for r, x in zip(("roll", "pitch", "yaw"), att_)})):
+                as_written, gyros = read, set(imu["gyro"])
+                read = lambda i: (lambda q: (q[0], np.radians(_f(q[1]))))(as_written(i)) if i in gyros else as_written(i)      # noqa: E731
     rcv = p["receivers"][0] if p["receivers"] else None
     tpos = _position(truth, read) if truth else None
     tvel, tvel_derived = _velocity(truth, read, tpos) if truth else (None, False)
@@ -1596,7 +1700,7 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
         if len(vel_ids) == 3 and len(pos) == 3:
             checks.append(("posvel", [*pos, *[read(i) for i in vel_ids]], {}))
         if len(vel_ids) == 3 and len(att_ids) == 3 and imu:
-            unit = "rad" if np.nanmax(np.abs(_f(read(att_ids[0])[1]))) <= 3.3 else "deg"
+            unit = "rad" if _att_rad({r: (lambda q: (_f(q[0]), _f(q[1])))(read(pk[r]["id"])) for r in ("roll", "pitch", "yaw")}) else "deg"
             checks.append(("velimu", [read(i) for i in [*vel_ids, *att_ids, *imu["acc"]]], {"att": "euler", "angleUnit": unit, "accUnit": imu["accUnit"]}))
             if imu.get("gyro"):
                 checks.append(("gyroatt", [read(i) for i in [*att_ids, *imu["gyro"]]], {"att": "euler", "angleUnit": unit, "gyroUnit": "rad"}))
@@ -2471,7 +2575,9 @@ def path_element(path: Dict, o: Dict, ids: Sequence[str], source: str) -> Dict:
     why: List[Tuple[str, Dict]] = []
     for lg in legs:
         k = lg["k"]
-        if not lg["reached"]:
+        if lg.get("unfinished"):
+            why.append(("wpAhead", {"k": k, "d": lg["pass"]}))
+        elif not lg["reached"]:
             code = "wpSkipped" if path["shape"] == "list" else "wpMissed"
             why.append((code, {"k": k, "d": lg["pass"], "t": lg["tPass"], "lim": o["wpRadius"]}))
         if lg.get("early") is not None:
@@ -2678,7 +2784,9 @@ def guidance_modes(p: Dict, els: List[Dict], read: Reader, modes, o: Dict, ids: 
             r_ = cg.accel_achieved(cmd, a_s, sg["t0"], sg["t1"])
             if r_ and r_["span"] > 0:
                 per.append({"mode": sg["mode"], "t0": sg["t0"], "t1": sg["t1"], **r_})
-        bad = [x for x in per if x["rms"] > o["accErr"] / 100 * max(x["span"], 1e-9) and x["span"] > 0.1]
+        # against how much the command moves in the whole recording: in a mode where it hardly moves its noise is no error
+        whole = max((x["span"] for x in per), default=0.0) if own_limit(o, "accErr") is None else 0.0
+        bad = [x for x in per if x["rms"] > o["accErr"] / 100 * max(x["span"], whole, 1e-9) and x["span"] > 0.1]
         why = [("accBad", {"n": len(bad), "mode": bad[0]["mode"] or "—", "rms": bad[0]["rms"], "lim": o["accErr"], "src": src})] if bad else \
               [("accOk", {"n": len(per), "rms": max((x["rms"] for x in per), default=None), "src": src})]
         out.append({"element": name + " (achieved)", "kind": "accel", "status": "limit" if bad else "ok", "ids": [cid],
@@ -2899,6 +3007,9 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
                 geo = moving_target(p, tg["name"], track, read)     # GN3: a target that moves - its geometry
                 if geo:
                     tg["geometry"] = geo
+                    # where it was at that moment - not its last recorded place
+                    tg.update(miss=geo["miss"], t=geo["t"], status="ok" if geo["miss"] <= o["miss"] else "error")
+                    why_t = [("miss", {"d": tg["miss"], "t": tg["t"], "lim": o["miss"]})]
                     why_t.append(("targetGeo", {"r0": geo["range0"], "v": geo["closing"], "los": geo["losMax"], "miss": geo["miss"], "t": geo["t"]}))
                 g.append({"element": tg["name"] or "target", "kind": "target", "status": tg["status"], "numbers": tg,
                           "why": why_t, "ids": []})

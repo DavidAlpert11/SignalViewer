@@ -189,7 +189,7 @@ def usual_error(ref: Track, gnss: Track, both: bool = False) -> Optional[Dict[st
     best = None
     k = max(1, len(gnss[0]) // 4000)                     # (the delay is found on this many; nothing is drawn or counted from it)
     some = [x[::k] for x in gnss]
-    for lag in np.arange(-1.0 if both else 0.0, 1.01, 0.05):
+    for lag in np.arange(-3.0 if both else 0.0, 3.01, 0.05):
         t, d = apart(ref, some, float(lag))
         if len(d) < 20:
             return None
@@ -293,7 +293,10 @@ def together(navs: Sequence[Tuple[Dict, Track]]) -> Optional[Dict[str, Any]]:
     k = int(np.argmax(far))
     names = [o["name"] for o, _t in own]
     usual = _quiet(t, far)
-    out: Dict[str, Any] = {"n": n, "names": names, "max": float(far[k]), "t": float(t[k]), "usual": usual, "stands": bool(far[k] > STANDS * max(usual, 1 / STANDS)),
+    over = np.flatnonzero(far <= max(STANDS * max(usual, 1 / STANDS), 0.2 * float(far[k])))          # how long they were apart around it
+    i0, i1 = np.searchsorted(over, k) - 1, np.searchsorted(over, k)
+    span = (float(t[over[i0] + 1] if i0 >= 0 else t[0]), float(t[over[i1] - 1] if i1 < len(over) else t[-1]))
+    out: Dict[str, Any] = {"span": span, "n": n, "names": names, "max": float(far[k]), "t": float(t[k]), "usual": usual, "stands": bool(far[k] > STANDS * max(usual, 1 / STANDS)),
                            "odd": None, "rest": None}
     if n >= 3 and far[k] > 0:
         left = [float(max(D[i, j, k] for i in range(n) for j in range(n) if i != q and j != q)) for q in range(n)]

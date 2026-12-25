@@ -1,0 +1,225 @@
+"""What a loop usually does in THIS recording, and where it did something else (owner, 2026-12-24: no limit from outside).
+
+A response is late after every step of its command: that is how a loop works, not a fault. So its own answer is learnt first -
+delay, speed, damping, the rate it cannot pass: a second-order answer with a rate limit, the one of a grid that fits best -
+and what is left (`r`, measured minus that answer) is judged against what is usually left: `a` where the command rests, in
+the recording's quieter part, and `b` of the command's own movement where it moves. A departure is a stretch over `TIMES` of it.
+`follows` False: too loose a loop to be judged so; `off`: away from its command all along - the caller's own limits say it."""
+import hashlib
+from collections import OrderedDict
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+
+TIMES = 5.0                 # over its usual
+PARTS = 40                  # the recording's parts a usual is read from
+SMALL = 0.05                # of the command's span: less is not worth a word
+TAIL = 0.3                  # the end of an answer (an integrator's): this much of a step is still in it, for three settling times more
+MOST_B = 0.35               # an answer that leaves more than this of its command's step is not the loop's usual
+GRID = 12000
+FIT = 1200
+
+
+def _run(dt: float, cc: np.ndarray, yy: np.ndarray, ok: np.ndarray, W, Z, R, lags: np.ndarray) -> np.ndarray:
+    """How far the answers of a grid of loops, worked out at once, stayed from the response."""
+    pos, vel, cost = np.full(len(W), yy[0]), np.zeros(len(W)), np.zeros(len(W))
+    size = max(1e-12, 0.3 * float(np.percentile(np.abs(yy[ok] - np.median(yy[ok])), 90)))
+    a, b = dt * W * W, 1.0 / (1.0 + 2 * Z * W * dt + dt * dt * W * W)
+    fast = W * dt >= 5.0                                 # quicker than its samples: the command itself
+    kinds = np.unique(lags)
+    given = cc[np.maximum(0, np.arange(len(cc))[:, None] - kinds[None, :])]
+    which = np.searchsorted(kinds, lags)
+    fresh = (~ok | np.r_[True, ~ok[:-1]]).tolist()
+    for i, begin in enumerate(fresh):
+        if begin:
+            pos, vel = np.full(len(W), yy[i]), np.zeros(len(W))
+            continue
+        u = given[i][which]
+        vel = np.minimum(np.maximum((vel + a * (u - pos)) * b, -R), R)
+        pos = np.where(fast, u, pos + dt * vel)
+        cost += np.minimum(np.abs(yy[i] - pos), size)    # a fault does not bend the answer to itself
+    return cost
+
+
+def _one(dt: float, cc: np.ndarray, yy: np.ndarray, ok: np.ndarray, how: Dict[str, float]) -> np.ndarray:
+    """The answer of one loop, at every sample."""
+    w, z, r, lag = how["w"], how["zeta"], how["rate"], int(round(how["delay"] / dt))
+    u_ = np.r_[np.full(min(lag, len(cc)), cc[0]), cc[:max(0, len(cc) - lag)]]
+    if w * dt >= 5.0:
+        return np.where(ok, u_, yy)
+    a, b = dt * w * w, 1.0 / (1.0 + 2 * z * w * dt + dt * dt * w * w)
+    fresh = (~ok | np.r_[True, ~ok[:-1]]).tolist()
+    us, ys = u_.tolist(), yy.tolist()
+    pos, vel, out = ys[0], 0.0, []
+    for i, begin in enumerate(fresh):
+        if begin:
+            pos, vel = ys[i], 0.0
+        else:
+            vel = (vel + a * (us[i] - pos)) * b
+            vel = r if vel > r else -r if vel < -r else vel
+            pos += dt * vel
+        out.append(pos)
+    return np.array(out)
+
+
+def _best(dt: float, c: np.ndarray, y: np.ndarray, ok: np.ndarray, top: float) -> Dict[str, float]:
+    rates = [np.inf] + [q * top for q in (1.05, 0.7, 0.5, 0.35)] if top > 0 else [np.inf]
+    lags = sorted({0, 1, 2, int(round(0.2 / dt)), int(round(0.5 / dt)), int(round(1.0 / dt))})
+    lags = [x for x in lags if x * dt <= 1.5 or x <= 1]
+    W, Z, R, K = (x.ravel() for x in np.meshgrid(np.r_[np.geomspace(0.15, max(0.3, 1.5 / dt), 11), 5.0 / dt], [0.5, 0.75, 1.1, 2.0], rates, lags, indexing="ij"))
+    cost = _run(dt, c, y, ok, W, Z, R, K.astype(int))
+    k = int(np.argmin(cost))
+    return {"w": float(W[k]), "zeta": float(Z[k]), "rate": float(R[k]), "delay": float(K[k] * dt)}
+
+
+def answer(g: np.ndarray, c: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, Dict[str, float]]:
+    """The loop's own answer to its command on a regular clock: (the answer, {w, zeta, rate, delay}). Where either is not a
+    number the answer starts again from what is measured. Looked for on a coarse clock of the whole recording, and for a
+    loop quicker than that clock on the stretches where its command moves most, at every sample."""
+    dt = float(g[1] - g[0])
+    ok = np.isfinite(c) & np.isfinite(y)
+    cc, yy = np.where(ok, c, 0.0), np.where(ok, y, 0.0)
+    v = np.abs(np.diff(yy))[ok[1:] & ok[:-1]] / dt
+    top = float(np.percentile(v, 99.8)) if len(v) else 0.0
+    q = max(1, len(g) // FIT)
+    how = _best(dt * q, cc[::q], yy[::q], ok[::q], top)
+    if q > 1 and how["w"] * dt * q > 0.6:
+        n = FIT // 6
+        at: List[int] = []                               # of each sixth of the recording the liveliest stretch: a fault takes one of them
+        for part in np.array_split(np.arange(0, len(g) - n, max(1, n // 2)), 6):
+            live = [(float(np.ptp(cc[i:i + n])), int(i)) for i in part if ok[i:i + n].all()]
+            if live and max(live)[0] > 0:
+                at.append(max(live)[1])
+        if at:
+            pick = [np.arange(i, i + n) for i in sorted(at)]
+            cs, ys, oks = (np.concatenate([np.r_[f(x), last] for x in pick]) for f, last in ((lambda x: cc[x], 0.0), (lambda x: yy[x], 0.0), (lambda x: ok[x], False)))
+            how = _best(dt, cs, ys, oks.astype(bool), top)
+    return np.where(ok, _one(dt, cc, yy, ok, how), np.nan), how
+
+
+def moved(c: np.ndarray, back: int) -> np.ndarray:
+    """How much the command moved in the last `back` steps of the clock."""
+    x = np.where(np.isfinite(c), c, np.nan)
+    ok = np.isfinite(x)
+    if not ok.any():
+        return np.zeros(len(c))
+    x = np.interp(np.arange(len(x)), np.flatnonzero(ok), x[ok])
+    hi, lo, k = x.copy(), x.copy(), 1
+    while k < back:                                      # doubling: the largest of the last k, then of the last 2k
+        s = min(k, back - k)
+        hi[s:] = np.maximum(hi[s:], hi[:-s])
+        lo[s:] = np.minimum(lo[s:], lo[:-s])
+        k += s
+    return hi - lo
+
+
+_DONE: "OrderedDict[bytes, Dict[str, Any]]" = OrderedDict()              # the check, the list and the page ask for the same loops
+
+
+def judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float] = None, floor: float = 0.0, min_s: float = 0.5) -> Dict[str, Any]:
+    """{follows, off, a, b, span, how, episodes: [{t0, t1, at, times, err, off}]}: the stretches where the response was over TIMES of its
+    usual away from its own answer. `c`, `y` on the same times; `period`: an angle's turn; `floor`: nothing smaller is one."""
+    h = hashlib.blake2b(repr((period, floor, min_s)).encode(), digest_size=16)
+    for x in (t, c, y):
+        h.update(np.ascontiguousarray(x, dtype=np.float64).tobytes())
+    k = h.digest()
+    got = _DONE.get(k)
+    if got is None:
+        got = _DONE[k] = _judge(t, c, y, period, floor, min_s)
+        while len(_DONE) > 200:
+            _DONE.popitem(last=False)
+    return got
+
+
+def _judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float], floor: float, min_s: float) -> Dict[str, Any]:
+    ok = np.isfinite(t)
+    t, c, y = t[ok], c[ok], y[ok]
+    none: Dict[str, Any] = {"follows": False, "off": False, "a": None, "b": None, "episodes": []}
+    both = np.isfinite(c) & np.isfinite(y)
+    if both.sum() < 50:
+        return none
+    if period:
+        e = (y - c + period / 2) % period - period / 2   # the nearest turn of the response to its command
+        c = np.where(both, _unwrap(np.where(both, c, np.nan), period), np.nan)
+        y = c + e
+    g = np.linspace(t[0], t[-1], min(GRID, len(t)))
+    dt = float(g[1] - g[0])
+    if not dt > 0:
+        return none
+    k = np.clip(np.searchsorted(t, g, "right") - 1, 0, len(t) - 1)
+    gc, gy = c[k].copy(), y[k].copy()
+    span = float(np.ptp(np.percentile(gc[np.isfinite(gc)], [0.5, 99.5]))) if np.isfinite(gc).any() else 0.0
+    own = span
+    if not period:                                       # a command that is held: against its own size
+        span = max(span, 0.1 * abs(float(np.nanmedian(gc))))
+    if not span > 0:
+        return none
+    ans, how = answer(g, gc, gy)
+    r = np.abs(gy - ans)
+    r = np.where(np.isfinite(r), r, 0.0)
+    if len(t) > len(g):                                  # every sample counts: the largest of each step of the clock
+        near = np.interp(t, g, np.where(np.isfinite(ans), ans, 0.0))
+        e = np.where(both & np.isfinite(ans[np.clip(np.searchsorted(g, t), 0, len(g) - 1)]), np.abs(y - near), 0.0)
+        np.maximum.at(r, np.clip(np.searchsorted(g, t, "right") - 1, 0, len(g) - 1), e)
+    settle = 5.0 / how["w"] + how["delay"] + (span / how["rate"] if np.isfinite(how["rate"]) and how["rate"] > 0 else 0.0)
+    back = int(np.clip(round(settle / dt), 12, len(g) // 4))
+    m = np.maximum(moved(gc, back), TAIL * moved(gc, min(len(g) // 2, 4 * back)))
+    parts = np.array_split(np.arange(len(g)), PARTS)
+    top = [(float(np.max(_calm(r[p]))), float(np.max(m[p]))) for p in parts]
+    low = [float(np.percentile(r[p], 90)) for p, (_x, y_) in zip(parts, top) if y_ <= 0.15 * span] or [float(np.percentile(r[p], 90)) for p in parts]
+    rest = [x for x, y_ in top if y_ <= 0.15 * span]
+    a = max(0.003 * span, float(np.percentile(low, 40 if len(rest) >= 5 else 20)))
+    act = [max(0.0, x - a) / y_ for x, y_ in top if y_ > 0.15 * span]
+    b = float(np.percentile(act, 60)) if act else 0.02
+    j_ = np.abs(np.diff(gc))
+    steps = bool(np.sum(j_ > 0.1 * span) >= 1)           # it jumps, somewhere: a command that is stepped, not drawn
+    if b > MOST_B and np.percentile(act, 25) <= 0.15:    # it did answer, and well, in a good part of the recording: that is its usual
+        b = float(np.percentile(act, 25))
+    off = a > (0.1 if own == span else 3.0) * span or b > 0.8                  # away from its command all along, or no answer to it at all
+    follows = not off and b <= MOST_B
+    b = float(np.clip(b, 0.1 if steps or 0 < len(act) < 6 else 0.004, MOST_B))          # an answer to a step is never the model's exactly
+    if follows and act:                                  # some of its steps are harder than others: up to the hardest of what comes again
+        b = min(max(b, float(np.percentile(act, 85))), 3.0 * b)
+    usual = a + b * m
+    over = (r > TIMES * usual) & (r > max(SMALL * span, floor))
+    eps: List[Dict[str, float]] = []
+    if follows and over.any():
+        edge = np.flatnonzero(np.diff(np.r_[0, over.astype(int), 0]))
+        runs = [[int(i), int(j)] for i, j in zip(edge[::2], edge[1::2])]
+        join = max(2, back // 2)
+        out = [runs[0]]
+        for i, j in runs[1:]:
+            if i - out[-1][1] <= join:
+                out[-1][1] = j
+            else:
+                out.append([i, j])
+        first = max(0.01 * (g[-1] - g[0]), min(0.05 * (g[-1] - g[0]), back * dt))
+        still = _calm(r) > 1.5 * usual           # it began and ended where it was well away already, not where it was farthest
+        for k_, (i, j) in enumerate(out):
+            if over[i:j].sum() * dt < min_s or j - i < 3 or g[i] <= g[0] + first:          # a moment; settling at the start
+                continue
+            before, after = out[k_ - 1][1] if k_ else 0, out[k_ + 1][0] if k_ + 1 < len(out) else len(g)
+            while i > before and still[i - 1]:
+                i -= 1
+            while j < after and still[j]:
+                j += 1
+            q = i + int(np.argmax(np.where(over[i:j], r[i:j], 0.0)))
+            if eps and g[i] <= eps[-1]["t1"]:            # grown into the one before it
+                i, old = int(np.searchsorted(g, eps[-1]["t0"])), eps.pop()
+                q = q if r[q] >= old["off"] else int(np.searchsorted(g, old["at"]))
+            eps.append({"t0": float(g[i]), "t1": float(g[j - 1]), "at": float(g[q]), "times": float(r[q] / usual[q]), "err": float(abs(gy[q] - gc[q])), "off": float(r[q])})
+    if len(eps) >= 4 and eps[-1]["t0"] - eps[0]["t0"] > 0.4 * (g[-1] - g[0]) and max(q["off"] for q in eps) < 2.0 * float(np.median([q["off"] for q in eps])):
+        eps = []                                         # again and again through the recording, alike: how it works
+    return {"follows": follows, "off": off, "a": a, "b": b, "span": span, "how": how, "episodes": eps}
+
+
+def _calm(x: np.ndarray) -> np.ndarray:
+    """Without what is there for one sample."""
+    return np.median(np.lib.stride_tricks.sliding_window_view(np.r_[x[0], x, x[-1]], 3), axis=1)
+
+
+def _unwrap(y: np.ndarray, period: float) -> np.ndarray:
+    ok = np.isfinite(y)
+    out = y.copy()
+    out[ok] = np.unwrap(y[ok], period=period)
+    return out

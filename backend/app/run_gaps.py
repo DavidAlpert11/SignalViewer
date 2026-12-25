@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from svcore import gaps, reportparts as rp
+from svcore.loop_usual import judge
 from svcore.objects import classify
 
 # where a signal stands in the chain (its first word): what comes later is never asked to lead what comes before
@@ -67,6 +68,12 @@ def _answering(g: np.ndarray, cmd: np.ndarray, err: np.ndarray, level: float, ep
     return out
 
 
+def _period(m: str, c: str, yc: np.ndarray, ym: np.ndarray, turn: float) -> Optional[float]:
+    """An angle's turn, by one rule for a command and its answer (rp.loop_angle_period); degrees where the names say a heading."""
+    per = rp.loop_angle_period(rp.bare(m), [yc, ym])
+    return per or (360.0 if 300 < turn <= 361 and re.search(r"course|heading|yaw|bearing|psi|azim|track", m.lower()) else None)
+
+
 def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
     lr = store.get(rid)
     off = float(lr.run.time_offset or 0.0)
@@ -92,7 +99,13 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
             err = (err + 180.0) % 360.0 - 180.0
         e = gaps.on_clock(g, tm, err)
         level, eps = gaps.episodes(g, e, floor=0.05 * float(np.ptp(yc[ok])))
-        eps = _answering(g, gaps.on_clock(g, tc[ok], yc[ok] - yc[ok].min()), e, level, eps)
+        # against what this loop usually does (svcore/loop_usual.py): a late answer to a step is none; away all along is the old measure's
+        given = rp.command_at(tc, yc, tm, store.is_state(p["setpoint"]))
+        own = judge(tm, given, ym, _period(m, c, given, ym, turn))
+        if own["a"] is not None and not own["off"]:
+            eps = [{"t0": q["t0"], "t1": q["t1"], "peak": q["err"], "at": q["at"], "times": q["times"]} for q in own["episodes"]]
+        else:
+            eps = _answering(g, gaps.on_clock(g, tc[ok], yc[ok] - yc[ok].min()), e, level, eps)
         w = win or {"t0": -np.inf, "t1": np.inf}
         seen = np.abs(err[(tm >= w["t0"]) & (tm <= w["t1"]) & np.isfinite(err)])
         out.append({"id": m, "kind": "loop", "words": {"m": _iso(m)}, "most": float(seen.max()) if len(seen) else None, "e": e, "level": level, "episodes": eps, "order": order_of(m), "signals": [c, m],
@@ -335,15 +348,15 @@ def largest(store, rid: str, lang: str = "en", whole: bool = False) -> List[Dict
         eps = [q for q in c["episodes"] if q["t0"] > g[0] + 0.01 * (g[-1] - g[0])]      # settling at the start is no gap
         if not eps:
             continue
-        ep = max(eps, key=lambda q: q["peak"])
+        ep = max(eps, key=lambda q: q.get("times", 0.0) * np.sqrt(q["t1"] - q["t0"]) or q["peak"])
         a = why(store, rid, g, ch, c, ep)
         d = during(g, ch, c, ep) if not a or a["state"] != "yes" else None
-        out.append({"id": c["id"], "kind": c["kind"], "text": w[c["kind"]].format(**c["words"]), "t0": ep["t0"], "t1": ep["t1"], "at": ep["at"], "peak": ep["peak"], "level": c["level"],
+        out.append({"id": c["id"], "kind": c["kind"], "text": w[c["kind"]].format(**c["words"]), "t0": ep["t0"], "t1": ep["t1"], "at": ep["at"], "peak": ep["peak"], "level": c["level"], **({"times": ep["times"]} if "times" in ep else {}),
                     "why": a and {**{k: a[k] for k in ("state", "share", "lag", "learnt", "leads", "asked")}, "signal": a["by"]["signal"], "text": why_words(a, w)},
                     "during": d and {**{k: v for k, v in d.items() if k != "words"}, "text": during_words(d, w, len(c["episodes"]))}})
         if whole:                                        # (the report draws it)
             out[-1]["channel"] = {**c, "with": d}
-    return sorted(out, key=lambda q: -q["peak"] / (q["level"] or 1.0))
+    return sorted(out, key=lambda q: -(q.get("times") or q["peak"] / (q["level"] or 1.0)))
 
 
 def run_gaps(store, rid: str, lang: str = "en") -> Dict[str, Any]:
