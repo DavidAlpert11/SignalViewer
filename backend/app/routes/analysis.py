@@ -453,13 +453,8 @@ class ObjectTrackRequest(BaseModel):
     # minSpeed (m/s) the last valid heading / pitch is held, so a hovering object does not spin on noise
     attitude: Optional[str] = None
     minSpeed: float = 1.0
+    angleUnit: Optional[str] = None      # "deg" / "rad" as the person set it; else found (angle_units)
 
-
-
-def _unit_guess(v: np.ndarray) -> str:
-    """Angles in degrees or radians, from their range."""
-    f = v[np.isfinite(v)]
-    return "rad" if len(f) and np.nanmax(np.abs(f)) <= 2 * np.pi + 0.05 else "deg"
 
 
 from svcore.objcompare import angle_units  # noqa: E402  L12: one place for the Automatic angle-unit rule
@@ -563,19 +558,18 @@ def track_of(store, req: ObjectTrackRequest):
     t, lat = t[keep], lat[keep]
     if len(t) < 2:
         fail(400, "The latitude signal has no samples.")
-    def onto(tt, vv, angle=False):
+    def onto(tt, vv, per=0.0):
         tt = np.asarray(tt, dtype=np.float64)
         vv = np.asarray(vv, dtype=np.float64)
         ok = np.isfinite(tt) & np.isfinite(vv)
         tt, vv = tt[ok], vv[ok]
         if len(tt) < 2:
             return np.full(len(t), np.nan)
-        if angle:                                   # the short way round: unwrap, interpolate, wrap
-            per = 2 * np.pi if _unit_guess(vv) == "rad" else 360.0
+        if per:                                     # an angle, the short way round: unwrap, interpolate, wrap
             vv = np.unwrap(vv, period=per)
         out = np.interp(t, tt, vv)
         out[(t < tt[0]) | (t > tt[-1])] = np.nan
-        if angle:
+        if per:
             out = np.mod(out + per / 2, per) - per / 2
         return out
 
@@ -624,7 +618,8 @@ def track_of(store, req: ObjectTrackRequest):
     guess = angle_units({r: v for r, v in raw.items() if r != "alt"})
     out["unitWhy"] = {}
     for role, (sid, ts, vs) in raw.items():
-        v = onto(ts, vs, angle=role != "alt")
+        # (a turn in the unit it is read in: a pitch of -6 degrees all the way is not -6 radians)
+        v = onto(ts, vs, 0.0 if role == "alt" else 2 * np.pi if (req.angleUnit if req.angleUnit in ("deg", "rad") else guess[role][0]) == "rad" else 360.0)
         if role != "alt":
             out["units"][role], out["unitWhy"][role] = guess[role]
         else:
