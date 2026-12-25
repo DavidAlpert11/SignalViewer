@@ -84,6 +84,7 @@ export const en = {
   tplDelete: "Delete",
   tplDeleteAsk: "Delete the template \"{name}\"? Its file is removed.",
   tplUsedBy: "It is included in: {list}.",
+  tplNothingShared: "This view has nothing to show on these files: they have no signal of the same name.",
   tplNothing2: "Nothing to open: the chosen files have none of the template's signals ({names}).",
   tplOpened: "{name}: {tabs}, {plots} opened.",
   tplCondsAdded: "{n} conditions added (Investigate).",

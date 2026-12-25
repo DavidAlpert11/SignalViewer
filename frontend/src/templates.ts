@@ -165,6 +165,7 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
     linkX: tab.linkX, linkY: tab.linkY, ...(tab.runLine ? { runLine: tab.runLine } : {}),
     ...(tab.sharedStates?.length ? { lanes: tab.sharedStates.filter(keep).map((id) => ({ name: nameOf(id), slot: slotOf.get(runOf(id)) })) } : {}),
     plots: tab.plots.map((p, k): TplPlot => (coveredCells(tab).has(k) ? { title: "", signals: [], cover: true } : {   // LY4: a cell under a span
+      ...(!p.signals.length && !p.objects?.length && !p.xSignal ? { empty: true } : {}),
       title: p.title, mode: p.mode, ...((x): Pick<TplPlot, "xSignal" | "xSlot" | "xMade"> => {
         if (!x) return { xSignal: null };
         if (runOf(x) !== "derived") return { xSignal: nameOf(x), xSlot: slotOf.get(runOf(x)) };
@@ -736,10 +737,16 @@ export function openedCounts(name: string, res: { tabs: number; plots: number },
 }
 
 /** The message after a template opened (or why nothing did); `undo` adds an Undo button. */
-export function announceOpened(t: Template, res: ApplyResult, undo = false) {
+export function announceOpened(t: Template, res: ApplyResult, undo = false, asked = true) {
   const st = useApp.getState();
   const L = st.lang;
-  if (!res.tabs) { st.toast({ kind: "error", text: translate(L, "tplNothing2", { names: res.missing.slice(0, 5).join(", ") }), ms: 12000 }); return; }
+  if (!res.tabs) {
+    // NC2-C: three files opened, nothing in common to compare: "Nothing to open: ... signals ()" over files that opened.
+    // A view nobody asked for that has nothing to show says nothing; one that was asked for says why
+    if (res.missing.length) st.toast({ kind: "error", text: translate(L, "tplNothing2", { names: res.missing.slice(0, 5).join(", ") }), ms: 12000 });
+    else if (asked) st.toast({ kind: "info", text: translate(L, "tplNothingShared"), ms: 9000 });
+    return;
+  }
   const few = (xs: string[]) => xs.slice(0, 4).join(", ") + (xs.length > 4 ? "…" : "");
   const b = res.brought;
   // NC2-A: numbers that may not be what they were are a message of their own, and it stays until it is closed

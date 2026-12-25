@@ -36,6 +36,7 @@ export interface SignalInfo {
   labels?: Record<string, string>;      // text values: code -> text (states, flight modes)
   transform?: SignalTransform;          // a change made on the signal itself
   unit?: string;                        // RL-H: the unit its name's ending says ("pitch_deg": deg) - the name has none in brackets
+  stem?: string;                        // NC2-E: its name without that ending ("pitch")
   // derived signals only
   op?: string; sources?: string[]; params?: Record<string, unknown>; formula?: string; valid?: boolean; samples?: number; finite?: number;   // finite: samples that are numbers (0: all missing)
   quality?: DerivedQuality;             // C3: what was done about missing / infinite values (only when something was)
@@ -378,6 +379,8 @@ export interface TplPlot extends TplMapLook { title: string; mode?: string; xSig
   tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
   /** FI 3: the plot's own settings; the order marks' speed signal by name and slot */
   histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
+  /** NC2-A: a cell left empty on purpose: stays when the template opens */
+  empty?: boolean;
   legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { name: string; slot?: string; unit: "rpm" | "hz"; blades?: number };
   /** LY4: the plot's span in the grid; `cover`: a cell under another plot's span (kept so the cells stay in place) */
   rowSpan?: number; colSpan?: number; cover?: boolean; refs?: TplRefs;
@@ -621,6 +624,7 @@ export const api = {
     opts: { feature?: { kind: string; levelPct?: number; occurrence?: number }; maxLag?: number | null } = {}) =>
     call<{ candidates: SyncCandidate[] }>("/api/sync/suggest", { ref, other, refSignal: refSignal ?? null, otherSignal: otherSignal ?? null,
       feature: opts.feature ?? null, maxLag: opts.maxLag ?? null }),
+  lineUp: (runs: string[], fresh: string[]) => call<{ moves: { id: string; onto: string; by: number; offset: number; pair: [string, string] }[]; unmatched: string[] }>("/api/sync/line_up", { runs, new: fresh }),
   /** null = nothing to judge in this file (the route answers an empty report, not an error) */
   runHealth: (id: string) => call<HealthReport>(`/api/runs/${encodeURIComponent(id)}/health`).then((r) => (r.findings.length || r.setAside?.length ? r : null)),
   runThresholds: (id: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`),
@@ -1184,6 +1188,8 @@ export interface SyncCandidate {
   at?: [number, number]; sameNames?: boolean; offset: number; current: number; quality: "high" | "medium" | "low";
   agrees?: boolean; spread?: number; pairs?: number; overlap?: number; reboots?: number; matched?: number; examples?: string[];
   corr?: number; pair?: [string, string]; scale?: number;
+  /** NC2-D: two different quantities - alike in shape, valid only if both move together; oneThing: found by unit, reads the same */
+  shape?: boolean; oneThing?: boolean;
   /** boot / events: how well a pair of one quantity changes together at this offset, and which pair */
   confirm?: number; confirmPair?: [string, string];
   /** why the candidate was lowered to "low": different vehicle types, or the pair does not move together */

@@ -85,6 +85,7 @@ export const he: typeof en = {
   tplDelete: "מחיקה",
   tplDeleteAsk: "למחוק את התבנית \"{name}\"? הקובץ שלה יימחק.",
   tplUsedBy: "היא כלולה ב: {list}.",
+  tplNothingShared: "אין לתצוגה הזאת מה להציג על הקבצים האלה: אין בהם סיגנל באותו שם.",
   tplNothing2: "אין מה לפתוח: בקבצים שנבחרו אין אף אחד מהסיגנלים של התבנית ({names}).",
   tplOpened: "{name}: נפתחו {tabs}, {plots}.",
   tplCondsAdded: "נוספו {n} תנאים (חקירה).",

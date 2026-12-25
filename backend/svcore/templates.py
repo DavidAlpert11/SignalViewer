@@ -276,7 +276,7 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
     for tt in tabs:
         plots: List[dict] = []
         dropped_here = False
-        blank = 0
+        blank, closed = 0, False
         for tp in tt.get("plots", []):
             if tp.get("cover"):                  # LY4: a cell under another plot's span - kept empty, so the cells stay put
                 plots.append({"title": "", "mode": "time", "signals": [], "ylim": None, "cover": True})
@@ -361,17 +361,20 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                 p["refs"] = got_refs
             keep = any(not x.get("state") for x in p["signals"]) or (p["mode"] == "geo" and p.get("xSignal") and p["signals"]) \
                 or p.get("objects")
-            # NC2-A: a cell left empty when it was saved has nothing to leave out - it stays an empty cell
+            # NC2-A: a cell left empty when it was saved has nothing to leave out - never named as such. It stays an empty
+            # cell where the template says so (`empty`); one of an older version closes up, as it did
             empty = not any(tp.get(k) for k in ("signals", "made", "objects", "xSignal", "xMade"))
-            if keep or empty:
+            if keep or (empty and tp.get("empty")):
                 plots.append(p)
                 blank += empty
+            elif empty:
+                closed = True
             else:
                 dropped_here = True
                 res["dropped"].append(f"{tt.get('name', '')} › {tp.get('title', '')}")
-        if dropped_here:                         # LY4: the plots close up - the spans and their empty cells go
+        if dropped_here or closed:               # LY4: the plots close up - the spans and their empty cells go
             plots = [{k: v for k, v in p.items() if k not in ("rowSpan", "colSpan")} for p in plots if not p.get("cover") and (p["signals"] or p.get("objects"))]
-        if sum(not p.get("cover") for p in plots) <= (0 if dropped_here else blank):
+        if sum(not p.get("cover") for p in plots) <= (0 if dropped_here or closed else blank):
             continue
         lanes = [i for ln in tt.get("lanes") or [] for i in ids(ln["name"], ln.get("slot"))[:2]]
         rows = max(1, -(-len(plots) // tt.get("cols", 1))) if len(plots) < len(tt.get("plots", [])) else tt.get("rows", 1)

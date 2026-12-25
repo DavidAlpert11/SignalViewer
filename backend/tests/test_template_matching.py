@@ -136,11 +136,13 @@ def test_an_empty_cell_is_not_left_out_and_a_limit_is_of_the_converted_signal(tm
     from app import batch, checks
     from svcore import templates as tplm
     t = {"version": 2, "id": "t", "name": "T", "slots": [{"id": "main", "name": "F"}], "inputs": [{"name": "Shaft [rad/s]", "transform": {"scale": 9.549297, "unit": "rpm"}}],
-         "tabs": [{"name": "A", "rows": 1, "cols": 2, "plots": [{"title": "s", "signals": [{"name": "Shaft [rad/s]", "limits": {"hi": 1000}}]}, {"title": "", "signals": []}]}]}
+         "tabs": [{"name": "A", "rows": 1, "cols": 2, "plots": [{"title": "s", "signals": [{"name": "Shaft [rad/s]", "limits": {"hi": 1000}}]}, {"title": "", "signals": [], "empty": True}]}]}
     runs = [{"id": "a", "name": "a.csv", "path": "a.csv", "format": "csv", "signals": [{"id": "a/Shaft [rad/s]", "name": "Shaft [rad/s]"}]}]
     r = tplm.resolve(t, [t], {"main": "a"}, runs)
     assert r["dropped"] == [] and len(r["tabs"][0]["plots"]) == 2 and r["tabs"][0]["cols"] == 2
     assert tplm.resolve({**t, "tabs": [{**t["tabs"][0], "plots": t["tabs"][0]["plots"][1:]}]}, [], {"main": "a"}, runs)["tabs"] == []
+    old = tplm.resolve({**t, "tabs": [{**t["tabs"][0], "plots": [t["tabs"][0]["plots"][0], {"title": "", "signals": []}]}]}, [], {"main": "a"}, runs)
+    assert len(old["tabs"][0]["plots"]) == 1 and old["dropped"] == []                   # one of 1.62 opens as it did
     p = tmp_path / "a.csv"
     p.write_text("time,Shaft [rad/s]\n" + "".join("%g,%g\n" % (i / 10, 100 + i) for i in range(20)), encoding="utf-8")
     monkeypatch.setattr(batch, "all_templates", lambda: [t])
