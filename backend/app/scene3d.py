@@ -665,7 +665,7 @@ def _lit(ax, true: np.ndarray, drawn: np.ndarray, colours: List[str], zorder: fl
 
 def _draw_own(ax, o: Dict, a: int, z: float, least: float) -> None:
     """A person's own model in the still picture, turned as the vehicle is at that moment; at least `least` metres to its edge."""
-    from matplotlib.colors import to_rgb
+    from matplotlib.colors import to_hex, to_rgb
     tris, cols = o["own_model"]["still"]
     yaw, pitch, roll = (math.radians(float(o[k][a])) if np.isfinite(o[k][a]) else 0.0 for k in ("yaw", "pitch", "roll"))
     k = max(1.0, least / max(float(np.linalg.norm(tris.reshape(-1, 3), axis=1).max()), 1e-9))
@@ -677,7 +677,8 @@ def _draw_own(ax, o: Dict, a: int, z: float, least: float) -> None:
     px = 2 * max(math.dist(p0, _on_page(ax, *(c0 + d))) for d in np.eye(3) * r) * 96 / ax.figure.dpi
     own = np.array(to_rgb(o["color"]))
     far = whole_tint(px)
-    _lit(ax, t, t, [own if not c else (1 - far) * np.array(to_rgb(c)) + far * own * (0.45 + 0.55 * max(to_rgb(c))) for c in cols], 5)
+    mixed = {c: to_hex((1 - far) * np.array(to_rgb(c)) + far * own * (0.45 + 0.55 * max(to_rgb(c)))) for c in set(cols) if c}
+    _lit(ax, t, t, [mixed[c] if c else o["color"] for c in cols], 5)
 
 
 def _on_page(ax, x: float, y: float, z: float) -> Tuple[float, float]:
