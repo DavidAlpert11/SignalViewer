@@ -211,7 +211,10 @@ def _stops(m: _Maker) -> None:
     from svcore.chain import kind_of, split, split_plain
     leaf = lambda i: split(i.split("/", 1)[1])                                              # noqa: E731
     # what is moved directly - a servo, a shaft, a valve; a speed, a height, an angle that is flown stands still in balance as well
-    moved = lambda i: m.layer.get(i.split("/", 1)[1]) == "actuators" or (kind_of(leaf(i)[1], leaf(i)[0]) or kind_of(*reversed(split_plain(i.split("/", 1)[1])))) in (None, "actuator", "throttle")      # noqa: E731
+    def moved(i: str) -> bool:
+        n = i.split("/", 1)[1]
+        g, lf = split_plain(n)
+        return m.layer.get(n) == "actuators" or (kind_of(leaf(i)[1], leaf(i)[0]) or kind_of(lf, g)) in (None, "actuator", "throttle")
     made = {x for q in pairs for x in q}
     drives = next((y for c, y in pairs if kind_of(leaf(y)[1]) == "throttle"), None)
     if drives:
