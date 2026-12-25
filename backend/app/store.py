@@ -21,7 +21,7 @@ from svcore import memory
 from svcore.palette import TRACE_COLORS
 from svcore.csv_loader import CSVImportSettings, load_csv
 from svcore.mat_loader import MatNeedsExtra, load_mat
-from svcore.derived_units import infer_unit, unit_of
+from svcore.derived_units import infer_unit, rate_time, unit_of
 from svcore.can_loader import CAN_EXTS, CanError, CanExtraMissing, load_can
 from svcore.readers import ReaderError
 from svcore.readers import read as user_read
@@ -33,6 +33,7 @@ from svcore.hdf5_loader import Hdf5Error, load_hdf5
 from svcore.parquet_loader import ParquetError, load_parquet
 from svcore.models import Run
 from svcore import time_axis
+from svcore.units import suffix_stem, suffix_unit
 from svcore import investigate as inv
 # A1: parts moved to their own modules - imported back, so `from app.store import ...` keeps working
 from app.filecheck import (LoadError, SUPPORTED_EXTS, TEXT_EXTS, _can_csv, _csv_failure, _display_names, _text_file,  # noqa: F401
@@ -1064,6 +1065,12 @@ class Store:
             params["hold"] = not legacy     # C2b: saved before 1.23 -> the old alignment, old numbers
         if op in SAMPLING_OPS and "sampling" not in params:
             params["sampling"] = "samples" if legacy else "time"   # 26.A3: likewise
+        # NC2-F: the integral of a rate per hour counts in hours (lb/h -> lb) - where the unit follows from the sources; kept
+        # with the recipe, so a recipe saved before keeps its numbers
+        if op == "integral" and not legacy and "per" not in params and (unit == "auto" or (unit is None and not (name or "").strip())):
+            per = rate_time(self._unit_of_signal(sources[0])) if sources else None
+            if per:
+                params["per"] = per
         d = DerivedDef(name="", op=op, sources=list(sources), params=params)
         base = (name or "").strip()
         if not base:                       # CC20 (advocate N4): a long formula is not a name - cut, the whole formula
@@ -1399,6 +1406,7 @@ class Store:
                                                              if len(r.signals) <= WIDE and getattr(sg, "loaded", True) else None),
                          **({"labels": {str(k): v for k, v in sg.labels.items()}} if sg.labels else {}),
                          **({"unit": sg.unit} if getattr(sg, "unit", None) else {}),     # RL-H: "pitch_deg" is in deg
+                         **({"stem": suffix_stem(n)} if getattr(sg, "unit", None) and suffix_unit(n) == sg.unit else {}),   # NC2-E: its name without that ending
                          **({"transform": self.transforms[f"{lr.id}/{n}"]} if f"{lr.id}/{n}" in self.transforms else {})}
                         for n, sg in list(r.signals.items())],
             "report": lr.load_report,

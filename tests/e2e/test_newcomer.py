@@ -114,7 +114,7 @@ def test_a_unit_of_its_own_row_is_converted_and_the_axis_says_it(pump):
     pg.evaluate(f"window.__sv.setState({{ transformTargets: ['{rid}/Temp out'] }})")
     pg.wait_for_selector(".tf-dialog")
     opts = pg.locator(".tf-units select option").all_inner_texts()
-    assert opts == ["From F to…", "°F → °C"], opts
+    assert opts == ["From F to…", "°F → °C", "°F → K"], opts
     at = pg.locator(".tf-dialog .btn.primary").bounding_box()["y"]
     pg.locator(".tf-units select").select_option(index=1)
     assert "Converted" in pg.locator(".tf-conv").inner_text() and pg.locator(".tf-dialog .btn.primary").bounding_box()["y"] == at

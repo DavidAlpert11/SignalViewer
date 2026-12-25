@@ -24,6 +24,7 @@ from svcore.ops import (FilterError, apply_filter, compute_fft, compute_welch, c
 NAN_OPS = {"sum", "mean", "min", "max", "norm", "rmsof", "integral", "expr"}
 NAN_POLICIES = ("propagate", "skip", "legacy", "bridge")
 
+PER = {"h": 3600.0, "min": 60.0}       # NC2-F: an integral of a rate per hour / minute (its param "per"): lb/h -> lb
 UNARY = {"derivative", "integral", "abs", "negate", "normalize", "smooth", "rms", "lowpass", "highpass", "affine"}
 FORMULA = {"expr"}
 BINARY = {"add", "sub", "mul", "div", "absdiff"}
@@ -87,7 +88,7 @@ class DerivedDef:
         p = self.params
         return {
             "derivative": lambda: f"derivative({n[0]}{_upd_name(n, p)})",
-            "integral": lambda: f"∫ {n[0]}{_upd_name(n, p)} dt",
+            "integral": lambda: f"∫ {n[0]}{_upd_name(n, p)} dt" + ({"h": " (h)", "min": " (min)"}.get(str(p.get("per")), "")),
             "abs": lambda: f"|{n[0]}|",
             "negate": lambda: f"−{n[0]}",
             "normalize": lambda: f"norm01({n[0]})",
@@ -396,7 +397,7 @@ def compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict,
         if upd is not None:
             hz, flag = upd
             try:
-                return t, on_updates(t, y, op, hz, flag)
+                return t, on_updates(t, y, op, hz, flag) / (PER.get(str(params.get("per")), 1.0) if op == "integral" else 1.0)
             except ValueError as e:
                 raise OpError(str(e)) from None
         if op == "derivative":
@@ -404,7 +405,7 @@ def compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict,
                 r = np.gradient(y, t)
             r[~np.isfinite(r)] = np.nan
         elif op == "integral":
-            r = cumulative_trapezoid(t, y, policy, rep)
+            r = cumulative_trapezoid(t, y, policy, rep) / PER.get(str(params.get("per")), 1.0)
             if rep.get("missing") or rep.get("bridged"):
                 rep["nan"] = policy
         elif op == "abs":

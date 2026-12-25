@@ -7,7 +7,7 @@ import { readAsItem } from "../readAs";
 import { laneMenuForSignal } from "../lanes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GROUP_MIN, HEURISTIC_SEPS, LOG_FORMATS, groupByPrefix, groupDerived, memberLabel, nameTree, subGroups, type TreeEntry } from "../signalGroups";
-import { unitOf, withoutUnit } from "../units";
+import { nameShown, unitOf, withoutUnit } from "../units";
 import { sparkPath, sparkVersion, useSpark } from "../sparks";
 import type { RunInfo, SignalInfo, SignalQuality } from "../api";
 import { fileMark, showFileTags, actions, activeTab, fileLabel, isHiddenRec, useApp } from "../store";
@@ -657,7 +657,7 @@ export default function DataPanel() {
             return newer
               ? <button className="run-ftime newer" dir="ltr" title={`${tip}\n${t("ftClick")}`} aria-label={`${tip}. ${t("ftClick")}`}
                   onClick={(e) => { e.stopPropagation(); reloadRun(run.id); }}>↻ {shortClock(run.fileTime!, lang)}</button>
-              : <span className="run-ftime" dir="ltr" title={tip} aria-label={tip}>{shortClock(run.fileTime!, lang)}</span>;
+              : <span className="run-ftime" title={tip} aria-label={tip}>{t("ftShort", { time: shortClock(run.fileTime!, lang) })}</span>;
           })()}
           <span className="run-meta" title={t("nSignals", { n: fmtInt(run.signals.length, lang) })}>{fmtInt(run.signals.length, lang)}</span>
           {run.format !== "derived" && <span className="run-acts">
@@ -798,7 +798,7 @@ export default function DataPanel() {
         title={`${s.formula ?? s.name}${rateLine(s, lang)}${gridNote(s.id, runs, lang) ? `\n${gridNote(s.id, runs, lang)}` : ""}\n${t("listSelHint")}`} aria-label={s.name}>
         <span className="dot" style={color ? { background: color } : undefined} />
         <span className="nm">{(() => {
-          const label = nameOnly(row.label ?? (row.group ? memberLabel(s.name, row.group) : s.name));
+          const label = nameOnly(row.label ?? (row.group ? memberLabel(s.name, row.group) : nameShown(s)));
           // W9: a flight log's row outside its group (a search lists them flat) - its message part dimmed
           const dot = label.lastIndexOf(".");
           const fromLog = !row.group && row.label === undefined && dot > 0 && FLIGHT_FORMATS.has(runs.find((r) => r.id === s.id.split("/")[0])?.format ?? "");

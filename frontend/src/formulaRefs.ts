@@ -1,6 +1,7 @@
 import type { RunInfo } from "./api";
 import { fileLabel, useApp } from "./store";
 import { fuzzySort } from "./fuzzy";
+import { nameShown, signalUnit } from "./units";
 
 import { FUNC_NAMES } from "./formulaHelp";
 
@@ -93,6 +94,14 @@ export function resolveFormula(textIn: string, runs: RunInfo[], lang: (k: string
     if (!hits.length) hits = candidates.filter(({ s }) => s.name.toLowerCase() === name.toLowerCase());
     if (!hits.length && opts.unitless) hits = candidates.filter(({ s }) => withoutUnit(s.name) === name);
     if (!hits.length && opts.unitless) hits = candidates.filter(({ s }) => withoutUnit(s.name).toLowerCase() === name.toLowerCase());
+    // NC2-F: the name as the list shows it ("Speed setpoint", its unit beside it), and as a changed signal reads now
+    // ("Shaft [rpm]") - when it means one signal
+    if (!hits.length && !opts.unitless) {
+      const q = name.toLowerCase(), bare = withoutUnit(name).toLowerCase();
+      hits = candidates.filter(({ s }) => nameShown(s).toLowerCase() === q);
+      if (!hits.length) hits = candidates.filter(({ s }) => withoutUnit(s.name).toLowerCase() === q || s.stem?.toLowerCase() === q);
+      if (!hits.length && bare !== q) hits = candidates.filter(({ s }) => s.name.toLowerCase() === bare);
+    }
     if (!hits.length) {
       const guess = fuzzySort(all, ({ s }) => s.name, name)[0];
       // a name with spaces or a unit is only read whole in braces: suggest it the way it can be typed
@@ -102,7 +111,9 @@ export function resolveFormula(textIn: string, runs: RunInfo[], lang: (k: string
     }
     if (hits.length > 1) {
       const files = hits.map(({ r }) => (r.format === "derived" ? "ƒ" : fileLabel(runs, r.id)));
-      error = lang("fxAmbiguous", { name, example: `{${files[1]}:${name}}`, files: files.join(", ") });
+      const other = new Set(hits.map(({ s }) => s.name)).size > 1;      // "Speed" for "Speed [rpm]" and "Speed [km/h]"
+      error = other ? lang("fxAmbiguousNames", { name, names: hits.slice(0, 4).map(({ s }) => refFor(runs, s.id)).join(", ") })
+        : lang("fxAmbiguous", { name, example: `{${files[1]}:${name}}`, files: files.join(", ") });
       return whole;
     }
     const id = hits[0].s.id;
@@ -132,3 +143,27 @@ export function refFor(runs: RunInfo[], id: string): string {
   const run = runs.find((r) => r.id === rid);
   return `{${run && run.format !== "derived" ? fileLabel(runs, rid) : "ƒ"}:${name}}`;
 }
+
+/** NC2-F: a rate per hour (or per minute) under integ(): the integral runs in seconds - what to divide by, and the unit
+ *  it then has ("lb/h" -> 3600, "lb"). */
+export function perTime(unit: string | null | undefined): { by: number; unit: string } | null {
+  const m = /^(.+)\/(h|hr|min)$/.exec((unit ?? "").trim());
+  return m && !m[1].includes("/") ? { by: m[2] === "min" ? 60 : 3600, unit: m[1] } : null;
+}
+/** `integ(...)` calls of the text not divided yet, each written with its division: integ(Flow) -> integ(Flow)/3600 */
+export function dividedInteg(text: string, by: number): string {
+  let out = "", i = 0;
+  for (let k = text.indexOf("integ(", i); k >= 0; k = text.indexOf("integ(", i)) {
+    let depth = 0, j = k + 5;
+    for (; j < text.length; j++) { if (text[j] === "(") depth++; else if (text[j] === ")" && !--depth) break; }
+    if (j >= text.length) break;
+    out += text.slice(i, j + 1) + (/^\s*\//.test(text.slice(j + 1)) ? "" : `/${by}`);
+    i = j + 1;
+  }
+  return out + text.slice(i);
+}
+/** The inputs of a formula as it reads them: each signal's name and the unit it is shown in - what the formula takes. */
+export const inputUnits = (runs: RunInfo[], ids: string[]) => ids.map((id) => {
+  const s = runs.flatMap((r) => r.signals).find((x) => x.id === id);
+  return { id, name: s ? s.name : id, unit: signalUnit(runs, id), changed: !!s?.transform };
+});
