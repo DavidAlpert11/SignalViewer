@@ -625,6 +625,13 @@ def _local(lat0: float, lon0: float, lat, lon) -> Tuple[np.ndarray, np.ndarray]:
     return nc.metres(_f(lat) - lat0, _f(lon) - lon0, lat0)
 
 
+def _sphere(lat0: float, lon0: float, lat, lon) -> Tuple[np.ndarray, np.ndarray]:
+    """As `_local`, on a sphere - for what a position is checked AGAINST ITSELF with (its own velocity, its IMU integrated): most
+    simulations move on one, and 0.3 % of a long way flown would read as a drift. A distance that is said is `_local`'s."""
+    n = np.radians(_f(lat) - lat0) * nc.R_EARTH
+    return n, np.radians(_f(lon) - lon0) * nc.R_EARTH * math.cos(math.radians(lat0))
+
+
 def held_points(lat: Series, lon: Series, alt: Optional[Series] = None) -> List[Dict]:
     """a waypoint signal as its points: each value held, from when to when"""
     t, la = _f(lat[0]), _f(lat[1])
@@ -793,7 +800,7 @@ def sixdof(truth: Dict, extra: Dict[str, str], read: Reader, thrust: Optional[st
     if all(k in data for k in ("lat", "lon")):
         t, la = data["lat"]
         lo = np.interp(t, *data["lon"])
-        n, e = _local(float(np.nanmedian(la)), float(np.nanmedian(lo)), la, lo)
+        n, e = _sphere(float(np.nanmedian(la)), float(np.nanmedian(lo)), la, lo)
         dt = np.diff(t)
         v = np.hypot(np.diff(n), np.diff(e)) / np.where(dt > 0, dt, np.nan)
         vmax = o["speedMax"]
@@ -1456,7 +1463,7 @@ def _velocity(obj: Dict, read: Reader, pos: Optional[List[Series]]) -> Tuple[Opt
     if len(t) < 5:
         return None, False
     lat0 = float(np.nanmedian(_f(pos[0][1])))
-    n, e = _local(lat0, float(np.nanmedian(_f(pos[1][1]))), pos[0][1], np.interp(t, _f(pos[1][0]), _f(pos[1][1])))
+    n, e = _sphere(lat0, float(np.nanmedian(_f(pos[1][1]))), pos[0][1], np.interp(t, _f(pos[1][0]), _f(pos[1][1])))
     d = -np.interp(t, _f(pos[2][0]), _f(pos[2][1]))
     return [(t, np.gradient(n, t)), (t, np.gradient(e, t)), (t, np.gradient(d, t))], True
 
@@ -1783,7 +1790,7 @@ def imu_track(read: Reader, imu: Dict, att: Sequence[str], rcv: Dict, nav: Dict)
     to, yo = read(pk["lon"]["id"])
     la = np.interp(t, _f(ta), _f(ya))
     lo = np.interp(t, _f(to), _f(yo))
-    n, e = _local(ref[0], ref[1], la, lo)
+    n, e = _sphere(ref[0], ref[1], la, lo)
     d = np.hypot(n - pn[0], e - pn[1])
     ok = np.isfinite(d)
     k = int(np.argmax(np.where(ok, d, -1)))
@@ -1822,7 +1829,7 @@ def imu_alone(read: Reader, imu: Dict, att: Sequence[str], pos: List[Series], ve
             params["v0"] = v0
     sol = ins_mod.solve(acc + [read(i) for i in att], params)
     t, pn = _f(sol["t"]), sol["p"]
-    n, e = _local(lat0, lon0, np.interp(t, tl, yl), np.interp(t, to, yo))
+    n, e = _sphere(lat0, lon0, np.interp(t, tl, yl), np.interp(t, to, yo))
     d = -(np.interp(t, _f(pos[2][0]), _f(pos[2][1])) - alt0) if len(pos) > 2 else np.full_like(t, np.nan)
     dn, de, dd = pn[0] - n, pn[1] - e, pn[2] - d
     dv = [sol["v"][k] - np.interp(t, _f(vel[k][0]), _f(vel[k][1])) for k in range(3)] if vel is not None else None

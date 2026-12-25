@@ -122,7 +122,8 @@ def residual(check: str, signals: Sequence[Series], params: Optional[Dict] = Non
     if check == "posvel":
         lat, lon, alt, vn, ve, vd = (_on(g, s) for s in signals)
         lat0 = float(np.nanmedian(lat))
-        north, east = metres(lat - lat0, lon - float(np.nanmedian(lon)), lat0)
+        north = np.radians(lat - lat0) * R_EARTH          # (a check of a track against itself: svcore/chain._sphere says why)
+        east = np.radians(lon - float(np.nanmedian(lon))) * R_EARTH * np.cos(np.radians(lat0))
         parts = {"n": sm(_deriv(g, north)) - sm(vn), "e": sm(_deriv(g, east)) - sm(ve), "d": sm(_deriv(g, -alt)) - sm(vd)}
         parts["h"] = np.hypot(parts["n"], parts["e"])
         parts["v"] = np.abs(parts["d"])

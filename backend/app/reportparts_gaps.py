@@ -85,7 +85,8 @@ def gaps_part(p: Part, rids: List[str], arg: str, o: Dict) -> None:
             if q["with"]:
                 came.append(w["same"].format(list=", ".join(x["what"] + (" (%s)" % x["size"] if x["size"] else "") for x in q["with"][:6]) + (" …" if len(q["with"]) > 6 else "")))
             rows.append(["{#dep-%d-%d}%s" % (r + 1, q["n"], when), q["what"], q["size"] or "—", q["usual"] or "—", "; ".join(came) or "—"])
-        p.say(table(w["head"], rows))
+        keep = [k for k in range(len(w["head"])) if k < 3 or any(r_[k] != "—" for r_ in rows)]      # a column of dashes says nothing
+        p.say(table([w["head"][k] for k in keep], [[r_[k] for k in keep] for r_ in rows]))
         if any(q["size"] and q["kind"] in ("loop", "stand") and " " not in q["size"].split(", ")[0] for q in top):
             p.say("*%s*" % w["unit"])
         if len(got) > len(top):

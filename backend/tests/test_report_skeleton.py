@@ -61,7 +61,7 @@ def test_findings_alone_are_observations_never_a_fail(tmp_path):
     md = _md(tmp_path, [os.path.join(EX, "copter_flight.bin")])
     top = _opening(md)
     assert top.count("No limit was given") == 1 and "✖" not in top
-    assert "airborne 29.6 – 231.6 s" in top and "judged while airborne" in md.split("## Method")[1]
+    assert "airborne 29.6 – 231.6 s" in top.replace("\u00a0", " ") and "judged while airborne" in md.split("## Method")[1]
     said = [ln.replace("\u2068", "").replace("\u2069", "") for ln in top.splitlines() if ln[:3] in ("1. ", "2. ", "3. ", "4. ")]
     # REP: at most three sentences, the heaviest first; what came in the same stretch is named with it, no event's code
     assert 1 <= len(said) <= 3 and said[0].startswith("1. **ATT.Roll was up to 5.65 deg away from its command**, at 140.0 s, for 5.9 s (137.4 – 143.3 s), in AUTO")
@@ -105,6 +105,6 @@ def test_page_one_items_are_in_results_json(tmp_path):
             assert o["kind"] == "failed" and o["rows"] == e["rows"] and (o["t0"], o["t1"]) == (round(e["t0"], 3), round(e["t1"], 3))
         rows = {r["id"] for r in res["rows"]}
         for ln, o in zip(said, res["opening"][len(failed):]):
-            assert o["kind"] == "departure" and set(o["rows"]) <= rows and o["t0"] <= o["t1"] and "m/s/s" not in ln
+            assert o["kind"] == "observation" and set(o["rows"]) <= rows and o["t0"] <= o["t1"] and "m/s/s" not in ln
             assert "%.1f" % o["t0"] in ln or "at %.1f" % o["t0"] in ln
 

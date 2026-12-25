@@ -175,8 +175,13 @@ def _gaps(m: _Maker) -> None:
             head = NW[m.lang]["off" if nav["kind"] == "truth" else "from"].format(name=iso(name), d=num(n["max"]), t="{t}", ref=iso(nav["ref"])).split(", ")[0]
             use = (w["nav_usual"].format(g=iso(nav["gnss"]["name"]), n=num(nav["gnss"]["m"])) if nav.get("gnss") else w["nav_own"].format(n=num(nav["noise"])) if nav.get("noise") else "")
             mm = "m" if m.lang == "en" else "מ׳"
-            m.add(q["id"], "nav", head, [m.when(q["t0"], q["t1"], n["t"]), use], w["nav_what"].format(o=iso(name), r=iso(nav["ref"])), n["times"] or q["peak"] / (c["level"] or 1.0),
-                  q["t0"], q["t1"], n["t"], "%s %s" % (num(n["max"]), mm), c["signals"], stage="navigation", came=came, channel=c, against=nav["said"]["against"], object=name)
+            # how long: the stretch the farthest moment lies in (the channel's own largest may be another one)
+            ep = next((e_ for e_ in c["episodes"] if e_["t0"] - 0.5 <= n["t"] <= e_["t1"] + 0.5), {"t0": n["t"], "t1": n["t"]})
+            others = [x for x in nav["nav"] if x["name"] != name]
+            rest_ = (NW[m.lang]["other" if len(others) == 1 else "others"].format(list=", ".join(NW[m.lang]["upto"].format(name=iso(x["name"]), d=num(x["max"])) for x in others[:4])
+                                                                                  + (" …" if len(others) > 4 else "")).rstrip(".")) if others else ""
+            m.add(q["id"], "nav", head, [m.when(ep["t0"], ep["t1"], n["t"]), use, rest_[:1].lower() + rest_[1:]], w["nav_what"].format(o=iso(name), r=iso(nav["ref"])), n["times"] or q["peak"] / (c["level"] or 1.0),
+                  ep["t0"], ep["t1"], n["t"], "%s %s" % (num(n["max"]), mm), c["signals"], stage="navigation", came=came, channel=c, against=nav["said"]["against"], object=name)
 
 
 def _bare(sig: str) -> str:
@@ -250,11 +255,14 @@ def _elements(m: _Maker, chain: Dict) -> None:
     w = m.w
     said = {s for it in m.items for s in it["signals"]} | {it.get("object") for it in m.items}
     for stage, st in chain["stages"].items():
+        if stage == "model":                             # coefficients of a file, not something the recording did: the chain's table
+            continue
         for el in st.get("elements") or []:
             ids = [i.split("/", 1)[1] for i in el.get("ids") or [] if "/" in i]
             if el["status"] not in ("error", "limit") or el["element"] in said or set(ids[-1:]) & said or el["element"] == "waypoints":
                 continue
-            why = [(c, v) for c, v in el.get("why") or [] if c not in RESPONSE and c != "saturated"]
+            why = [(c, v) for c, v in el.get("why") or [] if c not in RESPONSE and c != "saturated"
+                   and not (c.startswith("navOff") and any(it["kind"] == "nav" for it in m.items))]        # said beside the solution that went farthest
             if not why:
                 continue
             c, v = why[0]
@@ -375,11 +383,15 @@ SKIP = ("nonFinite", "tracking", "stepNoSettle", "stepResponse", "noRelation", "
 
 def _checks(m: _Maker) -> None:
     from app.reportparts_health import findings, sentence
+    from svcore import reportparts as rp
     said = {s for it in m.items for s in it["signals"]}
+    loops = {p[k][2:] for p in rp.setpoint_pairs([f"r/{n}" for n in m.store.get(m.rid).run.signals], {}) for k in ("setpoint", "measured")}
     for f in findings(m.store, m.rid)["findings"]:
         if f["level"] not in ("error", "warning") or f["code"] in SKIP:
             continue
         sigs = [s for s in f.get("signals") or [] if s]
+        if f["code"] == "oscillation" and set(sigs) <= loops:      # a swing that was commanded, and its answer: judged against each other
+            continue
         if sigs and set(sigs) & said and f["level"] != "error":
             continue
         v = f.get("vals") or {}

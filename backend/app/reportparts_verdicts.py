@@ -559,7 +559,7 @@ def _leading(p: Part, rids: Sequence[str], out: Dict[str, Dict[str, Any]], room:
     by name, how near the target it came, and what was not checked."""
     from app.departures import W as DW, iso, text_of
     w, dw = _w(p), DW.get(p.lang, DW["en"])
-    at = next((h["at"] for h in highlights if h.get("part") == "gaps" and h.get("at")), "")
+    at = next((h["at"] for h in highlights if h.get("part") == "gaps" and h.get("at")), "") if p.foldable else ""      # (a printed page has no links)
     # a declared criterion that failed on the same signal at the same time has said it already
     failed = [(e["run"], e["t0"], e["t1"], {x["signal"] for x in judged(p, rids)["rows"] if x["id"] in e["rows"]}) for e in allev if e["normative"]]
     told = lambda r, q: any(run == p.store.get(r).name and set(q["signals"]) & sg and q["t0"] is not None and q["t0"] <= b + 1 and q["t1"] >= a - 1 for run, a, b, sg in failed)      # noqa: E731
@@ -569,7 +569,7 @@ def _leading(p: Part, rids: Sequence[str], out: Dict[str, Dict[str, Any]], room:
         name = "%s: " % iso(p.store.get(r).name) if len(rids) > 1 else ""
         lines.append("%s%s%s" % (name, text_of(q, p.lang), " [%s](#%s)" % (p.S["sum_go"], "dep-%d-%d" % (list(rids).index(r) + 1, q["n"])) if at else ""))
         rows = [e for e in allev if not e["normative"] and q["t0"] is not None and e["t0"] <= q["t1"] + vd.EVENT_GAP and e["t1"] >= q["t0"] - vd.EVENT_GAP]
-        _shown({"id": q["id"], "kind": "departure", "t0": None if q["t0"] is None else round(q["t0"], 3), "t1": None if q["t1"] is None else round(q["t1"], 3),
+        _shown({"id": q["id"], "kind": "observation", "t0": None if q["t0"] is None else round(q["t0"], 3), "t1": None if q["t1"] is None else round(q["t1"], 3),
                 "merged": 1 + len(q["with"]), "rows": [i for e in rows for i in e["rows"]]})
     if lines:
         p.say((w["top_also"] + "\n\n" if after else "") + "\n".join("%d. %s" % (i + 1, x) for i, x in enumerate(lines)))
