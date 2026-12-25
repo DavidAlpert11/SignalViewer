@@ -481,6 +481,12 @@ def _moment(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return out
 
 
+def _big(q: Dict[str, Any]) -> float:
+    """Of one departure in several runs, how large each was: by its own size - what it says - else by its weight."""
+    got = re.match(r"-?\d+(\.\d+)?", q["size"] or "")
+    return abs(float(got[0])) if got else q["weight"]
+
+
 def across(lists: Sequence[Tuple[str, List[Dict[str, Any]]]]) -> List[Dict[str, Any]]:
     """The departures of several runs as ONE list: the same thing in many of them is one item - its worst run's, with `runs`
     (how many it was in, also where another led that moment) and `run` (the worst). The same tiers as for one run; inside a tier an
@@ -493,7 +499,7 @@ def across(lists: Sequence[Tuple[str, List[Dict[str, Any]]]]) -> List[Dict[str, 
             for x in [q] + q["with"]:
                 seen.setdefault(x["id"], set()).add(run)
                 total[x["id"]] = total.get(x["id"], 0.0) + x["weight"]
-            if q["id"] not in best or q["weight"] > best[q["id"]][1]["weight"]:
+            if q["id"] not in best or _big(q) > _big(best[q["id"]][1]):
                 best[q["id"]] = (run, q)
     out = [{**q, "run": run, "runs": len(seen[k]), "of": len(lists), "weight": total[k]} for k, (run, q) in best.items()]
     return sorted(out, key=lambda q: (q["tier"], -q["runs"] if q["aim"] else 0, -q["weight"]))
