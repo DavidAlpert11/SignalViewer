@@ -260,8 +260,8 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
     else:
         rgb = rgb * (1 - 0.92 * wood[..., None]) + canopy * 0.92 * wood[..., None]
     if built.any():                                      # a town: its general tone, and from near made-up roofs in blocks
-        tone = _mix(full((150, 143, 131)), (120, 118, 98), _step(fine * 0.5 + mid * 0.5, 0.45, 0.7) * 0.6)
-        g = fade(px, 24, 6)
+        tone = _mix(full((139, 132, 121)), (111, 109, 91), _step(fine * 0.5 + mid * 0.5, 0.45, 0.7) * 0.6)
+        g = fade(px, 60, 12)
         if px < 40:
             tone = tone * (1 + 0.2 * (rough(X, Y, 70, 57, px, 3) - 0.5))[..., None]
         rgb = _mix(rgb, tone, built * 0.86 * (1 - _step(lift, 0.2, 1.2)))
@@ -298,7 +298,7 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
     rgb = rgb * (0.92 + 0.16 * (fine * (1 - 0.7 * smooth) + 0.35 * smooth))[..., None]
     # the light, from the sun's side of the sky: the ground's own relief (stronger from afar), and what stands on it with its shadow
     far = 1 if z >= 11 else 2 ** ((11 - z) * 0.42)
-    relief = (ground - made * smooth) * far + lift * (0.25 + 0.75 * fade(px, 5, 1.5)) + (fine - 0.5) * 1.6 * fade(px, 40, 12) * (1 - smooth)
+    relief = (ground - made * smooth) * far + lift * (0.16 + 0.84 * fade(px, 5, 1.5)) + (fine - 0.5) * 1.6 * fade(px, 40, 12) * (1 - smooth)
     gy, gx = np.gradient(relief, px * k)
     side = -0.62 if east else 0.62
     lit = (side * gx + 0.45 * gy + 0.95) / np.sqrt(1 + gx * gx + gy * gy)      # rows go south: +gy faces north
