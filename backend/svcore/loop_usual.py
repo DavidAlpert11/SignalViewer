@@ -244,6 +244,7 @@ def _judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float],
                 i, old = int(np.searchsorted(g, eps[-1]["t0"])), eps.pop()
                 q = q if r[q] >= old["off"] else int(np.searchsorted(g, old["at"]))
             eps.append({"t0": float(g[i]), "t1": float(g[j - 1]), "at": float(g[q]), "times": float(r[q] / usual[q]), "err": float(abs(gy[q] - gc[q])), "off": float(r[q])})
+    eps = _stayed(eps, g, gy - ans, back)
     # it answers, and from one moment stands off its command to the end (a bias): with more than half of the recording behind it the
     # offset is what the usual was learnt from, so it is asked by itself - did the middle of the difference move, once, and stay?
     st = stood_off(gy - ans if not off else gy - gc)
@@ -264,6 +265,37 @@ def _judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float],
     if not steady and len(eps) >= 4 and eps[-1]["t0"] - eps[0]["t0"] > 0.4 * (g[-1] - g[0]) and max(q["off"] for q in eps) < 2.0 * float(np.median([q["off"] for q in eps])):
         eps = []                                         # again and again through the recording, alike: how it works
     return {"follows": follows, "often": bool(often), "off": off, "a": a, "b": b, "span": span, "how": how, "episodes": eps}
+
+
+def _stayed(eps: List[Dict[str, float]], g: np.ndarray, d: np.ndarray, back: int) -> List[Dict[str, float]]:
+    """A stretch begins and ends where the loop left its own answer and came back to it - not where a step of the command, or a turn,
+    hid for a moment that it was still as far off, to the same side. `d`: the response less its answer. Stretches that meet are one."""
+    half, dt = max(2, back // 2), float(g[1] - g[0])
+    if not eps or len(d) < 4 * half:
+        return eps
+    x = np.where(np.isfinite(d), d, 0.0)
+    n = max(1, half // 4)
+    at = np.arange(0, len(x), n)
+    run = np.array([np.median(x[max(0, k - half):k + half + 1]) for k in at])
+    out: List[Dict[str, float]] = []
+    for q in eps:
+        i, j = np.searchsorted(at, np.searchsorted(g, [q["t0"], q["t1"]]))
+        mine = run[i:j + 1]
+        if (q["t1"] - q["t0"]) >= 3 * back * dt and len(mine) >= 4 and min(np.mean(mine > 0), np.mean(mine < 0)) < 0.1:       # to one side all along: a stand-off, no swing
+            off = float(np.median(mine))
+            same = run * np.sign(off) >= 0.5 * abs(off)
+            a, b = int(i), int(min(j, len(at) - 1))
+            while a > 0 and same[a - 1]:
+                a -= 1
+            while b + 1 < len(at) and same[b + 1]:
+                b += 1
+            q = {**q, "t0": min(q["t0"], float(g[at[a]])), "t1": max(q["t1"], float(g[-1] if b == len(at) - 1 else g[at[b]]))}
+        if out and q["t0"] <= out[-1]["t1"]:
+            big, old = (q, out[-1]) if q["off"] >= out[-1]["off"] else (out[-1], q)
+            out[-1] = {**big, "t0": min(q["t0"], old["t0"], big["t0"]), "t1": max(q["t1"], old["t1"], big["t1"])}
+        else:
+            out.append(q)
+    return out
 
 
 def mostly_said(eps: List[Dict[str, float]], g: np.ndarray, st: Dict[str, Any]) -> bool:

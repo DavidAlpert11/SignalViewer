@@ -439,7 +439,8 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
             return
         facts = [f for f in facts if f["key"] in SHARED]       # (a length, a distance: one recording's, and nobody said whose)
     elif p.among:
-        facts, highlights = ([x for x in xs if x.get("rids") == list(rids)] for xs in (facts, highlights))
+        facts = [x for x in facts if x.get("rids") == list(rids)]
+        highlights = [x for x in highlights if set(rids) <= set(x.get("rids") or rids)]
     head = _state_line(w, s, rows)
     per_run = len(rids) > 1 and not any(r["kind"] == "fidelity" for r in rows if r["normative"])   # a pair's check is not per run
     if per_run and s["state"] in (vd.FAIL, vd.PASS):     # A1: several runs - criteria first, the cells labelled
