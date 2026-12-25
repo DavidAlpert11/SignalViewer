@@ -77,7 +77,7 @@ class Words:
         return f"{int(v):,}"
 
     def among(self, v: Sequence[Any]) -> str:
-        w = [iso(own(x)) for x in v]
+        w = [iso(self.num(own(x))) for x in v]
         return self("cc_and", a=", ".join(w[:-1]), b=w[-1]) if len(w) > 1 else "".join(w)
 
     def said(self, c: Optional[Dict[str, Any]]) -> str:
@@ -226,7 +226,7 @@ class Page:
 
 def _escaped(v: str) -> str:
     """4.22e-6 is one number: never "4.22e-" at the end of a line and 6 on the next."""
-    return re.sub(r"(?<![\w.])(\d(?:\.\d+)?e-\d+)", r'<span style="white-space:nowrap">\1</span>', _html.escape(v))
+    return re.sub(r"(?<![\w.])(\d(?:\.\d+)?e-\d+)", r'<bdi class="n">\1</bdi>', _html.escape(v))
 
 
 def _whole(v: str) -> str:

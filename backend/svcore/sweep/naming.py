@@ -26,7 +26,8 @@ def own_order(text: str) -> str:
 
 def name_value(k: str, v: str, gap: str = " ") -> str:
     """With Hebrew in either, each in a piece of its own: the number stays the name's, not the next one's."""
-    return f"\u2068{k}\u2069{gap}\u2068{v}\u2069" if HE.search(k + v) else f"{k}{gap}{v}"
+    first = "\u2066" if re.fullmatch(r"-?[\d.,]+(?:e[-+]?\d+)?", v) else "\u2068"          # (-10: with no letter in it, a piece of its own takes the line's direction)
+    return f"\u2068{k}\u2069{gap}{first}{v}\u2069" if HE.search(k + v) else f"{k}{gap}{v}"
 
 
 def set_in_order(text: str, gap: str = " ") -> str:
