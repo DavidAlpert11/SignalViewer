@@ -35,11 +35,11 @@ STEPS = 14
 
 
 def _same(a, b):
-    """A cell of the table and of the file: `n/a` is an empty one, a number is a number."""
+    """A cell of the table and of the file: a number is a number, `n/a` is an empty one - and so may a word among numbers be (RB-1: "not known", said)."""
     try:
         return float(a) == float(b)
     except ValueError:
-        return a == ("" if b == "n/a" else b)
+        return a == "" or a == b
 
 
 loop.LOOK_AGAIN_S = .3

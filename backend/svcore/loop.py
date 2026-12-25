@@ -220,7 +220,7 @@ def _settle_rounds(s: studies.Study) -> studies.Study:
         rdir = L.round_dir(s, r)
         rec = L._read_record(rdir)
         # (ended, and the app was gone before its results were in the table: they are read now)
-        unread = bool(rec.get("ended")) and float(rec.get("collected_at") or 0) < float(rec["ended"]["at"]) and any(p.state == "submitted" for p in r.proposals)
+        unread = bool(rec.get("ended")) and float(rec.get("collected_at") or 0) < float(rec["ended"].get("at") or 0) and any(p.state == "submitted" for p in r.proposals)
         if not rec or rec.get("ended") and not rec.get("interrupted") and not unread or not night._gone(s, rdir, rec) and not rec.get("interrupted") and not unread:
             continue
         L.status(s, r.round)
