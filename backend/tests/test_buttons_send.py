@@ -234,3 +234,22 @@ def test_every_button_of_a_study_with_a_choice_sends_what_it_says(tmp_path, kind
     ran = sent(lambda: web.post("/api/sweeps/loop/again", json={"study_path": path, "rounds": w["rounds"]}))
     assert len(ran) == w["again"] == len(set(ran)) and {x[1] for x in ran} == {"5.0"}
     assert _missing(path) is None
+
+
+def test_the_missing_are_sent_whatever_a_written_round_holds(tmp_path):
+    """The walk: *Run the 16 that are missing* sent 14: two of them stood in a round that was only written, which nobody sends."""
+    path = _study(tmp_path, "3, 5, 6")
+    d = json.loads(open(path).read())
+    _edit(path, start={**d["start"], "pick": {"how": "first", "n": 1}}, next={**d["next"], "pick": {"how": "first", "n": 2}})
+    loop.run_round(S.load(path))                                                              # 3
+    loop.write_next(S.load(path))                                                             # 5, 6: only written
+    for feed in (6, 5):
+        with pytest.raises(L.LauncherError):
+            loop.run_round(S.load(path), manual={"sets": [{"feed": feed}]}, clean=False)
+    w = _missing(path)
+    assert w["again"] == 4 and len(w["rounds"]) == 2
+    (tmp_path / "mended").write_text("")
+    was = len((tmp_path / "starts.log").read_text().splitlines())
+    assert web.post("/api/sweeps/loop/again", json={"study_path": path, "rounds": w["rounds"]}).status_code == 200
+    _quiet(path)
+    assert len((tmp_path / "starts.log").read_text().splitlines()) - was == 4 and _missing(path) is None
