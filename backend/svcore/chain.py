@@ -36,6 +36,7 @@ import numpy as np
 
 from svcore import navcheck as nc
 from svcore import reportparts as rp
+from svcore.site import _radii
 from svcore import site as st_
 from svcore.autoevents import nav_error
 from svcore.compare import _wrap
@@ -498,7 +499,7 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
             s.update(status="inactive", why="spdweight")
     # the error over time (as poor_tracking: the steady delay taken out, angles wrapped) - to see how a stretch behaves
     ts, ys, tm, ym = _f(sp[0]), _f(sp[1]), _f(ms[0]), _f(ms[1])
-    c = rp.on_grid(ts, ys, tm - float(pt.get("delay") or 0.0), st)
+    c = rp.command_at(ts, ys, tm - float(pt.get("delay") or 0.0), st)
     per = rp.loop_angle_period(name, [ys, ym])
     e = _wrap(ym - c, per) if per else ym - c
     # an actuator moving at its top rate through a stretch is held back by its rate limit, not failing
@@ -559,7 +560,7 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
     off = _mode_spans(modes, inactive_modes)
     lo_, hi_ = max(ts[0], tm[0]), min(ts[-1], tm[-1])
     kk = (tm >= lo_) & (tm <= hi_)
-    steps = rp.steps(tm[kk], rp.on_grid(ts, ys, tm[kk], st), ym[kk], tr.get("span") or rp.span(c)) if kk.sum() > 3 else []
+    steps = rp.steps(tm[kk], rp.command_at(ts, ys, tm[kk], st), ym[kk], tr.get("span") or rp.span(c)) if kk.sum() > 3 else []
     kept = []
     for j, s_ in enumerate(steps):
         end = steps[j + 1]["t"] if j + 1 < len(steps) else float(tm[-1])
@@ -622,9 +623,8 @@ def speed_weight(read: Reader, sid: str, modes) -> Dict:
 # ------------------------------------------------------------------------------------------------ the path
 
 def _local(lat0: float, lon0: float, lat, lon) -> Tuple[np.ndarray, np.ndarray]:
-    n = np.radians(_f(lat) - lat0) * nc.R_EARTH
-    e = np.radians(_f(lon) - lon0) * nc.R_EARTH * math.cos(math.radians(lat0))
-    return n, e
+    ns, ew = _radii(float(lat0))                         # the Earth's own radii: one distance everywhere (svcore/analysis.py's) - a sphere said 25.9 m beside the report's 25.8
+    return np.radians(_f(lat) - lat0) * ns, np.radians(_f(lon) - lon0) * ew * math.cos(math.radians(lat0))
 
 
 def held_points(lat: Series, lon: Series, alt: Optional[Series] = None) -> List[Dict]:

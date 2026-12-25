@@ -77,6 +77,7 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
             continue
         ref = yc[ok][np.clip(np.searchsorted(tc[ok], tm, "right") - 1, 0, int(ok.sum()) - 1)]
         err = ym - ref
+        err[rp.not_given(tc, yc, tm)] = 0.0               # nobody gave a command there (MANUAL): nothing is away from it
         turn = max(float(np.nanmax(ym, initial=0) - np.nanmin(ym, initial=0)), float(np.ptp(yc[ok])))
         if rp.wraps(m, ym) or rp.wraps(c, yc[ok]) or (300 < turn <= 361 and re.search(r"course|heading|yaw|bearing|psi|azim|track", m.lower())):
             err = (err + 180.0) % 360.0 - 180.0
@@ -105,8 +106,10 @@ def _missing(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
     """A source that went silent: its signals not numbers together, from .. to (a multi-rate file's empty cells, coming and
     going all the time, are not this)."""
     by: Dict[Tuple[Tuple[float, float], ...], List[str]] = {}
+    from svcore.off_state import off_in
+    off = off_in(store.get(rid).run)                     # its source is off in that mode: how the machine works, not lost samples
     for n, sg in store.get(rid).run.signals.items():
-        if sg.labels or not getattr(sg, "loaded", True):
+        if sg.labels or n in off or not getattr(sg, "loaded", True):
             continue
         t, y = store.signal(f"{rid}/{n}")
         bad = ~np.isfinite(np.asarray(y, dtype=np.float64))
@@ -189,8 +192,10 @@ def _navigation(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
         b = _track_of_obj(Placed, c)
         if a is None or b is None or len(a["t"]) < 20 or len(b["t"]) < 20:
             continue
-        north = (b["lat"] - np.interp(b["t"], a["t"], a["lat"])) * 111320.0
-        east = (b["lon"] - np.interp(b["t"], a["t"], a["lon"])) * 111320.0 * np.cos(np.radians(b["lat"]))
+        from svcore.chain import _local
+        lat0, lon0 = float(np.nanmedian(a["lat"])), float(np.nanmedian(a["lon"]))
+        (bn, be), (an_, ae) = _local(lat0, lon0, b["lat"], b["lon"]), _local(lat0, lon0, a["lat"], a["lon"])
+        north, east = bn - np.interp(b["t"], a["t"], an_), be - np.interp(b["t"], a["t"], ae)
         e = gaps.on_clock(g, b["t"], np.hypot(north, east))
         level, eps = gaps.episodes(g, e, floor=1.0)
         out.append({"id": "nav:" + c["name"], "kind": "nav", "words": {"o": _iso(c["name"]), "r": _iso(ref["name"])}, "e": e, "level": level, "episodes": eps,

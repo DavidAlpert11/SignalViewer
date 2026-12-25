@@ -577,6 +577,12 @@ def overview(p: Part, rids: List[str], arg: str, o: Dict):
             p.say(S_["ov_samples"].format(n="{:,}".format(read)))
         q = {"signals": [], "count": {}} if o.get("noQuality") else run_quality(
             (n, sg.time if sg.time is not None else run.time, sg.data, st.is_state(f"{rid}/{n}")) for n, sg in ((n, run.signals[n]) for n in names))
+        from svcore.off_state import off_in
+        off = off_in(run) if any("missing" in r["issues"] for r in q["signals"]) else {}
+        for r in q["signals"]:                            # not recorded while a mode has it off: said with the modes, not a fault
+            if r["name"] in off and "missing" in r["issues"]:
+                r["issues"] = [k for k in r["issues"] if k != "missing"]
+                q["count"]["missing"] -= 1
         bad = [r for r in q["signals"] if r["issues"]]
         if bad:
             kinds = ", ".join("%s %d" % (S_["ov_kind"].get(k, k), c) for k, c in q["count"].items() if c)

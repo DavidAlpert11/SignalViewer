@@ -296,6 +296,9 @@ def data_quality(store, rid: str) -> Dict[str, Any]:
     length = float(run.end_time - run.start_time) if run.end_time > run.start_time else 0.0
     # a signal written only when it changes (an event or mode channel: a handful of samples) has pauses, not gaps
     lost = max((float(r.get("gapTime") or 0.0) for r in rows if not r.get("event") and int(r.get("n") or 0) >= 20), default=0.0)
+    from svcore.off_state import off_in
+    off = off_in(run)                                    # empty exactly while a mode has no command: not values that are missing
+    rows = [{**r, "missing": 0, "missingPct": 0.0} if r["name"] in off else r for r in rows]
     missing = sum(int(r.get("missing") or 0) for r in rows)
     total = sum(int(r.get("n") or 0) for r in rows if not r.get("event"))
     share = missing / total if total else 0.0
