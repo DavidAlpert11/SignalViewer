@@ -106,3 +106,27 @@ def test_template_keeps_a_plots_own_settings():
     old = {**tpl, "tabs": [{"name": "A", "rows": 1, "cols": 1, "plots": [{"title": "", "mode": "fft", "signals": [{"name": "vib"}]}]}]}
     q = T.resolve(old, [old], {"main": "r"}, runs)["tabs"][0]["plots"][0]
     assert not {"fftOrders", "histBins", "xlim", "legend", *look} & set(q) and "lineStyle" not in q["signals"][0]
+
+
+def test_a_template_keeps_what_was_set_between_the_objects_of_a_map():
+    """The pair compared, the object followed, what a point is aimed from, a velocity, the arrows and a borrowed attitude: by the
+    objects' keys in the plot; what is not in this recording goes, with every reference to it."""
+    ref = lambda n: {"name": n, "slot": "main"}      # noqa: E731
+    ob = lambda k, p, **more: {"name": "Craft", "kind": "aircraft", "key": k, "roles": {"lat": ref(p + ".lat"), "lon": ref(p + ".lon")}, **more}      # noqa: E731
+    model = {"file": "/cad/quad.obj", "scale": 0.001}
+    tpl = {"id": "t", "name": "t", "version": 2, "slots": [{"id": "main", "name": "f"}], "tabs": [{"name": "A", "rows": 1, "cols": 1, "plots": [
+        {"title": "", "mode": "3d", "signals": [], "refs": {"primary": "o2", "related": ["o1", "o3"], "follow": "o3", "camera": "chase"}, "objects": [
+            ob("o1", "t", model=model), ob("o2", "n", attitudeSource="motion", attitudeFrom="o1", vel=[ref("vn"), ref("ve"), None], vecN=ref("wn"), vecE=ref("we")),
+            ob("o3", "w", aim="waypoint", aimFrom="o1", hidden=True)]}]}]}
+    def plot(names):
+        runs = [{"id": "r", "name": "f.csv", "format": "csv", "signals": [{"name": n} for n in names]}]
+        return T.resolve(tpl, [tpl], {"main": "r"}, runs)["tabs"][0]["plots"][0]
+    names = [f"{p}.{k}" for p in "tnw" for k in ("lat", "lon")] + ["vn", "ve", "wn", "we"]
+    p = plot(names)
+    assert p["refs"] == {"primary": "o2", "related": ["o1", "o3"], "follow": "o3", "camera": "chase"}
+    a, b, c = p["objects"]
+    assert a["model"] == model and b["attitudeFrom"] == "o1" and b["vel"] == ["r/vn", "r/ve", None] and (b["vecN"], b["vecE"]) == ("r/wn", "r/we")
+    assert c["aimFrom"] == "o1" and c["hidden"] is True
+    p = plot([n for n in names if n[0] != "t" and n != "ve" and n != "we"])              # no truth in this recording, half a velocity
+    assert p["refs"] == {"primary": "o2", "related": ["o3"], "follow": "o3", "camera": "chase"}
+    assert not {"attitudeFrom", "vel", "vecN"} & set(p["objects"][0]) and "aimFrom" not in p["objects"][1]
