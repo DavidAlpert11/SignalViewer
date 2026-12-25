@@ -194,8 +194,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Checks no longer says "follows" of the seconds the headline accuses** - *"follows its command, except from 64.0 to 67.5 s"* - nor calls a loop that was told to swing an oscillation.
 - **Events lists a command's step where the plot shows it**, not up to half a second before.
 - **Lines of two files on one plot are drawn whole.** They came out in dashes and dots that looked like lost samples.
-- **The report says only what the recording has:** nothing of aims, modes or jumps where there were none; the command's own step is not "the largest error"; two unrelated files are not "2 runs".
-- **Another ready report takes the place of the one that is there** (Undo brings it back), and the page says that it is being made instead of showing the old one. When a recording is closed, a report nobody wrote in is made again without it.
+- **The report says only what the recording has:** nothing of aims, modes or jumps where there were none; the command's own step is not "the largest error".
 - **Closing a file takes with it what was made of it** - its derived signals and the tabs the app opened for it; Undo brings all of it back. The menu says *Close this file*.
 - The map shows the receiver when it is the one that is wrong. The *Found in* box speaks of the recording on the screen. In a report's page the wheel scrolls; Ctrl+wheel zooms a plot.
 - **Going to a finding shows it whole:** the time axis no longer runs past the recording, and a height zoomed for another place does not stay.
