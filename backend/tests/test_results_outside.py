@@ -119,6 +119,6 @@ def test_the_round_sent_again_is_the_one_asked_about(s, tmp_path):
 
 def test_a_file_that_cannot_be_deleted_is_said(s, tmp_path, monkeypatch):
     loop.run_round(s)
-    monkeypatch.setattr(L.os, "remove", lambda f: (_ for _ in ()).throw(PermissionError(13, "in use")))
-    with pytest.raises(L.LauncherError, match="could not be deleted"):
+    monkeypatch.setattr(L.os, "replace", lambda f, to: (_ for _ in ()).throw(PermissionError(13, "in use")))
+    with pytest.raises(L.LauncherError, match="could not be moved aside"):
         L.empty_results(S.load(s.path), 1)

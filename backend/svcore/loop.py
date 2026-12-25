@@ -265,22 +265,24 @@ def send(s: studies.Study, start: Callable[[], Dict[str, Any]]) -> Dict[str, Any
     here have ended."""
     lock = runner(s)
     lock.__enter__()
+    k: Optional[int] = None
     try:
         out = start()
+        k = out.get("round") if isinstance(out, dict) else None
     except BaseException:
         lock.__exit__(None, None, None)
         raise
 
     def end() -> None:
         try:
-            while L.running(s):
+            while L.running(s, k):
                 time.sleep(0.2)
-            _point_of_sent(s)
+            _point_of_sent(s, k)
         finally:
             _SENDING.discard(_key(s))
             lock.__exit__(None, None, None)
     _SENDING.add(_key(s))
-    if L.running(s):
+    if L.running(s, k):
         threading.Thread(target=end, daemon=True, name="sweep-runner").start()
     else:
         end()
@@ -290,21 +292,34 @@ def send(s: studies.Study, start: Callable[[], Dict[str, Any]]) -> Dict[str, Any
 _SENDING: Set[str] = set()                  # studies whose round was handed over and is not read to its end yet (progress says running)
 
 
-def _point_of_sent(s: studies.Study) -> None:
+def _point_of_sent(s: studies.Study, sent: Optional[int] = None) -> None:
     """A round handed over by hand has ended here: read as the loop reads its own, with its point - the best after it and the goal
     it was judged by. Nothing of it back, or it cannot be ranked: no point, as in the loop."""
     try:
         now = studies.load(s.path)
         if not now.history:
             return
-        k = now.history[-1].round
+        last = now.history[-1].round
+        k = last if sent is None else sent
         L.status(now, k)
         now = studies.load(s.path)
+        if k != last:                                # an earlier round, written then and run now: its own point, and the last one's again
+            _point_between(now, k)
+            k = last
         had = next((p for p in points(now) if p["round"] == k), None)
         if any(q.state == "done" for q in now.history[-1].proposals) and (had is None or goal_same(had.get("goal"), goal_of(now), now)):
             append_point(now, measure(now))
     except (OSError, ValueError, L.LauncherError, sweeps_common.StudyError):
         return
+
+
+def _point_between(s: studies.Study, k: int) -> None:
+    """The point of a round run after later ones: the best of the rounds up to it."""
+    r = next((x for x in s.history if x.round == k), None)
+    if r is None or not any(q.state == "done" for q in r.proposals):
+        return
+    append_point(s, {**measure(replace(s, history=[x for x in s.history if x.round <= k], extra={
+        **s.extra, "not_counted": sorted(studies.round_choice(s, "not_counted") | {x.round for x in s.history if x.round > k})})), "round": k})
 
 
 def busy(s: studies.Study) -> bool:
@@ -1738,7 +1753,7 @@ def _send(s: studies.Study, p: Dict[str, Any], on_poll: Any, measure_fn: Optiona
     mine |= typed_left.done(s)
     if typed_values.keep(s) or mine:
         studies.save(s)
-    L.submit(s, clean=clean, rerun=rerun)
+    L.submit(s, s.history[-1].round, clean=clean, rerun=rerun)
     if _key(s) in _STOP_NEXT:
         _STOP_NEXT.discard(_key(s))
         L.stop_now(s)
@@ -1926,6 +1941,8 @@ def _move_all(pairs: Sequence[Tuple[str, str]], what: str) -> None:
     for src, to in pairs:
         try:
             os.makedirs(os.path.dirname(to), exist_ok=True)
+            if os.path.lexists(to):
+                raise FileExistsError(17, "something of that name is kept there already")
             os.replace(src, to)
             done.append((src, to))
         except OSError as e:
@@ -1940,7 +1957,7 @@ def forget_last(s: studies.Study) -> studies.Study:
     back from it, and its number is used again."""
     last = s.history[-1]
     rdir = L.round_dir(s, last)
-    name = "old_" + datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    name = L.old_name()
     pairs = L.set_aside(s, [last.round], name)
     if os.path.isdir(rdir):
         pairs = pairs + [(rdir, os.path.join(os.path.dirname(rdir), name, os.path.basename(rdir)))]
@@ -2055,6 +2072,7 @@ def _stamp(f: str) -> Any:
 
 def append_point(s: studies.Study, point: Dict[str, Any]) -> None:
     pts = [p for p in points(s) if p["round"] != point["round"]] + [{**point, **({"study": os.path.basename(s.path)} if s.path else {})}]
+    pts.sort(key=lambda p: p["round"])
     atomic_write(progress_path(s), json.dumps(pts))      # whole: the page reads it while the loop writes
 
 
@@ -2279,9 +2297,9 @@ def start_over(s: studies.Study) -> Dict[str, Any]:
         dirs |= {os.path.join(base, d) for d in os.listdir(base) if fnmatch.fnmatch(d, pattern) and os.path.isdir(os.path.join(base, d))}
     whole = [L.whole_path(s, t.id) for t in s.tables]
     moving = sorted(d for d in dirs if os.path.isdir(d)) + [f for f in whole if os.path.isfile(f)]
-    name = "old_" + datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    name = L.old_name()
     old = os.path.join(base, name) if moving else ""
-    pairs = L.set_aside(s, [r.round for r in s.history], name) + [(src, os.path.join(old, os.path.basename(src))) for src in moving]
+    pairs = L.set_aside(s, [r.round for r in s.history], name) + L.shared_results(s, name) + [(src, os.path.join(old, os.path.basename(src))) for src in moving]
     _move_all(pairs, "Start over")                   # a file open in Excel: all of it back, nothing forgotten
     progress = progress_path(s)
     s.history.clear()

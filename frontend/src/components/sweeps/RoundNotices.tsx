@@ -2,6 +2,7 @@
    runs of the last round with what can be done (rule V); a round whose rows came back with other inputs than were sent (B7:
    one example, *Count by number* / *Leave out*); values that came back a little different (B4). The numbers are the server's
    (loop.progress, launcher.status). */
+import { writtenRound } from "../../sweeps/writtenRound";
 import { said as concludedSaid } from "../../sweeps/conclusion";
 import { useState } from "react";
 import { fmtInt, fmtNum, useT } from "../../i18n";
@@ -25,8 +26,7 @@ export default function RoundNotices({ table, report, unmatched }: { table: Tabl
   const p = useStudyPanel((s) => s.loopProgress);
   const n = study.history?.length ?? 0;
   if (!n && !p?.points.length && !p?.error) return null;
-  // the last round, written by *Only write the files* and never sent: only it can still be run
-  const written = p?.running || !n ? undefined : [study.history!.at(-1)!].find((r) => r.proposals.length > 0 && r.proposals.every((x) => x.state === "pending"));
+  const written = p?.running ? undefined : writtenRound(study);
   const miss = p?.running ? undefined : p?.warnings?.find((w) => w.code === "runs_missing");
   const m = p?.running ? undefined : report?.match;
   const f = p?.running || unmatched ? null : p?.failed_round;

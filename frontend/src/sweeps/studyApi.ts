@@ -70,8 +70,8 @@ export const studyApi = {
   roundImport: (req: StudyReq, path: string) => call<{ edits: EditedRuns }>("/api/sweeps/round/import", { ...req, path }),
   /** EV1: the envelope's counts, and what a round would take from it */
   pool: (req: StudyReq, pick?: RoundPick | null, preview = 0) => call<PoolSummary>("/api/sweeps/pool", { ...req, pick: pick ?? null, preview }),
-  submit: (study_path: string, confirmed: boolean, clean?: boolean) =>
-    call<LauncherSubmitResult>("/api/sweeps/launcher/submit", { study_path, confirmed, ...(clean !== undefined ? { clean } : {}) }),
+  submit: (study_path: string, confirmed: boolean, clean?: boolean, round?: number) =>
+    call<LauncherSubmitResult>("/api/sweeps/launcher/submit", { study_path, confirmed, ...(round !== undefined ? { round } : {}), ...(clean !== undefined ? { clean } : {}) }),
   /** SM-E3: the whole command of a few real runs (the study as it is now; nothing written or started) */
   commands: (req: StudyReq & { round?: number; view?: "next" | "sent"; run?: number }) => call<CommandPreview>("/api/sweeps/launcher/commands", req),
   /** SM-E4: one run started now, apart from every round (the saved study) */
@@ -92,7 +92,7 @@ export const studyApi = {
   rerunFailed: (study_path: string, round?: number) => call<LauncherSubmitResult & { again: number }>("/api/sweeps/launcher/rerun-failed", { study_path, ...(round ? { round } : {}) }),
   runLog: (study_path: string, run_id: string, round?: number) =>
     call<{ path: string; text: string }>(`/api/sweeps/launcher/log?study_path=${encodeURIComponent(study_path)}&run_id=${encodeURIComponent(run_id)}${round ? `&round=${round}` : ""}`),
-  cleanPreview: (study_path: string, next: boolean) => call<CleanPreview>("/api/sweeps/launcher/clean-preview", { study_path, next }),
+  cleanPreview: (study_path: string, next: boolean, round?: number) => call<CleanPreview>("/api/sweeps/launcher/clean-preview", { study_path, next, ...(round !== undefined ? { round } : {}) }),
   loopProgress: (study_path: string) => call<LoopProgress>(`/api/sweeps/loop/progress?study_path=${encodeURIComponent(study_path)}`),
   /** MS-1: the progress of the study as it is in the panel now (its unsaved edits) - what a change does to the earlier rounds */
   loopProgressNow: (study_path: string, study: Study) => call<LoopProgress>("/api/sweeps/loop/progress", { study_path, study }),

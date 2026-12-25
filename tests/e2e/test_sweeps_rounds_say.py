@@ -1,6 +1,8 @@
 """Studies run from the app in rounds, as a checker walked them (2026-12-24): what Run, Data, Results and Columns say of the rounds is so -
 one goal is one goal again after the second was taken back, a round run by hand is a round like the others, counts are whole numbers,
 and no raw word is shown."""
+import os
+
 import pytest
 
 pytest.importorskip("playwright.sync_api")
@@ -154,3 +156,35 @@ def test_a_round_gone_on_with_is_whole_on_every_screen(pg):
     other = pg.evaluate(f"""() => {{ const p = {STUDY}.loopProgress, b = p.best.values, x = p.tried.find((y) => y.round !== p.tried.find((z) => Object.keys(b).every((k) => z.values[k] === b[k])).round);
         window.__svStudy.edit((s) => ({{ ...s, chosen: {{ set: x.values, why: 'calmer', when: '2026-12-24T10:00:00+00:00', goal: 1 }} }})); return x.round; }}""")
     pg.wait_for_function("(k) => { const x = document.querySelector('[data-testid=sw-best-run]')?.innerText || ''; return x.includes('✓') && x.includes(`found in round ${k}`); }", arg=other)
+
+
+def test_run_the_written_files_runs_that_round_and_no_file_of_another_is_lost(pg):
+    """L1: written (round 2), another run (round 3), *Run the written files*: it emptied round 3."""
+    _open_case(pg, "next_near")
+    _round(pg, 1)
+    folder = os.path.dirname(pg.evaluate(f"{STUDY}.path"))
+    _flow(pg, "next")
+    pg.locator(".rm-more").click()
+    pg.locator(".menu.ctx button", has_text="Advanced").click()
+    pg.locator(".rc-write").click()
+    pg.wait_for_function(f"{STUDY}.study.history.length === 2")
+    pg.wait_for_selector(".rc-run:enabled")
+    pg.locator(".rc-run:enabled").click()
+    pg.wait_for_function(f"!{STUDY}.loopProgress?.running && {STUDY}.loopProgress?.points.some((x) => x.round === 3)", timeout=120000)
+    _settled(pg)
+    three = os.path.join(folder, "next", "round_3", "results")
+    had = {f: open(os.path.join(three, f), "rb").read() for f in os.listdir(three)}
+    assert len(had) > 12
+    _flow(pg, "next")
+    if not pg.locator(".rc-send").count():
+        pg.locator(".rm-more").click()
+        pg.locator(".menu.ctx button", has_text="Advanced").click()
+    assert "Round 2 is written, not sent" in _plain(pg.locator(".rc-written").inner_text())
+    pg.locator(".rc-send").click()
+    pg.locator(".dialog .confirm-text").wait_for()
+    assert "round 2" in pg.locator(".dialog").inner_text() and "round_2" in pg.locator(".dialog .confirm-text").inner_text()
+    pg.locator(".dialog-foot .btn.primary").click()
+    pg.wait_for_function(f"!{STUDY}.loopProgress?.running && {STUDY}.loopProgress?.points.length === 3", timeout=120000)
+    assert {f: open(os.path.join(three, f), "rb").read() for f in os.listdir(three)} == had
+    pg.wait_for_function(f"{STUDY}.study.history[1].proposals.every((x) => x.state === 'done')")
+    pg.wait_for_selector(".rc-written", state="detached")
