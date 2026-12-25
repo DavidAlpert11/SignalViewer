@@ -1251,6 +1251,7 @@ class Part:
         self.highlights: List[Dict] = []
         self.facts: List[Dict] = []                      # AR 1: the key numbers [[answer]] puts at a glance
         self.base = ""                                   # the app's map layer (the part item's "mapBase")
+        self.app_maps: Dict[str, Dict[str, Any]] = {}    # the app's own map of a recording, by its id (the part item's "appMaps")
         self.anchors: Dict[str, str] = {}               # [[chain strip]]: a stage's section anchor (expand_all)
         self.level = 1                                   # AR 4: the heading level the part sits under (its own go under it)
         self.doc_parts: set = set()                      # AR 2: the parts the document has ([[overview]] leaves the map's to it)

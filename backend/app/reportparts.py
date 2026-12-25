@@ -509,6 +509,18 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
     cap = S_["tr_3d_cap"].format(o=ref["name"], s=sname, n=len(states)) if states else S_["tr_3d_cap0"]
     from app.sites import solids_of
     aims, at = _marks(p, rid, scene, tr)
+    own = p.app_maps.get(rid)
+    if isinstance(own, dict) and (own.get("scene") or {}).get("objects"):
+        # the map the person made in the app: theirs whole - its layer, camera, Tools and objects; the report adds only the aims
+        # the map does not show by itself, and the time it opens on where the app's cursor is off
+        geo = dict(own.get("geo") or {})
+        shows_aims = any(o.get("aim") for o in own["scene"]["objects"])
+        geo["places"] = list(geo.get("places") or []) + [q for q in aims if not (shows_aims and str(q["id"]).startswith("aim"))]
+        if geo.get("cursor") is None and at is not None:
+            geo["cursor"] = at[0]
+        p.items.append({"kind": "plots", "plots": [{**own, "title": S_["tr_3d"].format(objs=who), "caption": own.get("caption") or cap, "geo": geo}], "table": "none", "tab": "", "auto": True})
+        p.md.append("\u27e6%d\u27e7" % (len(p.items) - 1))
+        return
     if at is not None:
         cap += S_["tr_3d_at"].format(what=at[1], t=secs(at[0]))
     solids = solids_of(st, rid) + aims                              # INS-L: flown at a site - the structure is in the scene
@@ -530,19 +542,20 @@ def _marks(p: Part, rid: str, scene: List[dict], tr: Optional[dict]) -> Tuple[Li
 
     def put(name: str, lat, lon, alt, color: str) -> None:
         if lat is not None and lon is not None and np.isfinite(lat) and np.isfinite(lon):
-            out.append({"id": "aim%d" % len(out), "kind": "point", "name": name, "lat": float(lat), "lon": float(lon), "color": color,
+            out.append({"id": "%s%d" % (color == "#c77700" and "mark" or "aim", len(out)), "kind": "point", "name": name, "lat": float(lat), "lon": float(lon), "color": color,
                         **({"alt": float(alt)} if alt is not None and np.isfinite(alt) else {})})
     S_ = p.S
     try:
         from app.reportparts_chain import doc_chain
-        r = doc_chain(p, rid, p.lang)
+        r = doc_chain(p, rid, p.lang) if _chain_files(p.store, [rid]) else {"stages": {}}
         el = next((e for e in (r["stages"].get("guidance") or {}).get("elements") or [] if e.get("element") == "waypoints"), None)
         legs = ((el or {}).get("numbers") or {}).get("legs") or []
         missed = {q.get("k") for q in dep if q["kind"] == "aim"}
         for lg in legs if len(legs) <= 40 else [x for x in legs if x["k"] in missed]:      # a survey's hundred points: only what was missed
             alt = lg.get("altPlan") if lg.get("altPlan") is not None else lg.get("alt")
             put(S_["tr_wp"].format(k=lg["k"]) + (" - " + S_["tr_wp_missed"].format(d=dist(lg["pass"], p.lang)) if lg["k"] in missed else ""), lg.get("lat"), lg.get("lon"), alt, RED if lg["k"] in missed else AIM)
-        for o in ((r.get("_plan") or {}).get("targets") or [])[:3]:
+        # (a "target" the vehicle began at is its home, or moves with it: svcore/chain_answer._end)
+        for o in ((r.get("_plan") or {}).get("targets") or [])[:3] if (r.get("answer") or {}).get("end") else []:
             pk = o.get("picks") or {}
             if "lat" not in pk or "lon" not in pk:
                 continue
@@ -781,7 +794,7 @@ def _run_moments(p: Part, rids: List[str], o: Dict):
                 rows.append((q["t1"], q["what"] + " - " + S_["mo_ends"], ""))
         try:
             from app.reportparts_chain import doc_chain
-            nav = (doc_chain(p, rid, p.lang)["stages"].get("navigation") or {}).get("elements") or []
+            nav = (doc_chain(p, rid, p.lang)["stages"].get("navigation") or {}).get("elements") or [] if _chain_files(st, [rid]) else []
         except Exception:                                    # a recording the chain was not written for has no solutions either
             nav = []
         for el in nav:
@@ -1851,6 +1864,7 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
     p = Part(store, items, extra, lang, final)
     p.foldable = foldable            # an HTML page unfolds "and N more" in place; a PDF / Word / slides cannot
     p.base = str(it.get("mapBase") or "")
+    p.app_maps = it.get("appMaps") if isinstance(it.get("appMaps"), dict) else {}
     p.anchors = it.get("_anchors") or {}                 # [[chain strip]]: the stages' sections
     p.doc_parts = set(it.get("_parts") or [])
     p.level = int(it.get("_level") or 1)

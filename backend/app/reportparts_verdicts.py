@@ -44,14 +44,14 @@ W: Dict[str, Dict[str, Any]] = {
         "obs_src": {"auto": "{n} by the app's automatic check", "profile": "{n} by the suggested profile's limits", "other": "{n} other"},
         "id_files_many": "**Files:** {n} runs ({first} … {last}; each with its hash in How it was checked)",
         "id_filedate": "file dated {d}", "id_nodate": "date not recorded", "id_len": "{s} s long",
-        "id_phase": "{how}\u00a0{t0}\u00a0–\u00a0{t1}\u00a0s", "id_profile": "**profile** {id} v{v}, {how}", "id_chosen": "chosen",
+        "id_phase": "{how} {t0} – {t1} s", "id_profile": "**profile** {id} v{v}, {how}", "id_chosen": "chosen",
         "id_suggested": "suggested (observations)", "id_report": "**report** `{id}` rev {rev}, made {at}",
         "id_config": "**configuration** `{hash}`", "id_stamp": "*Automatic - not reviewed*",
         "how_time": "time base: the recording's own clock, s (a step's metrics from its step)",
         "how_rate": "sampled at {r} Hz (a time is good to ±{dt} s)",
         "how_gate_ok": "data quality: usable", "how_gate_hit": "data quality: {n} passes made inconclusive (Data quality)", "q_hit": "◐ {n} verdicts affected", "how_gate_doubt": "data quality: in doubt - see Data quality",
         "how_ne": "not evaluated: {n} (see Coverage)", "how_ne_none": "not evaluated: none",
-        "ev_many": "{first} and {n} more criteria", "ev_one": "{first} and 1 more criterion", "ev_merged": " · {n} findings merged", "margin_w": "margin",
+        "ev_many": "{first} and {n} more criteria", "ev_one": "{first} and 1 more criterion", "ev_merged": " · {n} findings merged", "margin_w": "margin", "ev_was": "it was {m}",
         "gate_gap": "{s} has a gap of {g} s at {t} s - more than the 1 s tolerated: the pass cannot be relied on",
         "gate_missing": "{s} misses {p} % of its values - more than the 1 % tolerated: the pass cannot be relied on",
         "q_affected": "Verdicts the data quality made inconclusive:", "q_none_affected": "No verdict was affected by the data quality (a gap up to 1 s and up to 1 % of a signal's values missing are tolerated).",
@@ -150,14 +150,14 @@ W: Dict[str, Dict[str, Any]] = {
         "obs_src": {"auto": "{n} בבדיקה האוטומטית של האפליקציה", "profile": "{n} בגבולות הפרופיל המוצע", "other": "{n} אחרות"},
         "id_files_many": "**קבצים:** {n} ריצות ({first} … {last}; כל אחת עם ה-hash שלה ב'איך נבדק')",
         "id_filedate": "תאריך הקובץ {d}", "id_nodate": "התאריך לא הוקלט", "id_len": "באורך {s} ש'",
-        "id_phase": "{how}\u00a0{t0}\u00a0–\u00a0{t1}\u00a0ש'", "id_profile": "**פרופיל** {id} v{v}, {how}", "id_chosen": "נבחר",
+        "id_phase": "{how} {t0} – {t1} ש'", "id_profile": "**פרופיל** {id} v{v}, {how}", "id_chosen": "נבחר",
         "id_suggested": "מוצע (תצפיות)", "id_report": "**דוח** `{id}` גרסה {rev}, הופק {at}",
         "id_config": "**תצורה** `{hash}`", "id_stamp": "*אוטומטי - לא נסקר*",
         "how_time": "בסיס הזמן: השעון של ההקלטה עצמה, בשניות (מדדי מדרגה - מהמדרגה)",
         "how_rate": "דגימה ב-{r} Hz (זמן מדויק עד ±{dt} ש')",
         "how_gate_ok": "איכות הנתונים: שמיש", "how_gate_hit": "איכות הנתונים: {n} מעברים הפכו ללא חד-משמעיים (איכות הנתונים)", "q_hit": "◐ {n} הכרעות הושפעו", "how_gate_doubt": "איכות הנתונים: בספק - ראו איכות הנתונים",
         "how_ne": "לא הוערכו: {n} (ראו כיסוי)", "how_ne_none": "לא הוערכו: אין",
-        "ev_many": "{first} ועוד {n} קריטריונים", "ev_one": "{first} ועוד קריטריון אחד", "ev_merged": " · {n} ממצאים אוחדו", "margin_w": "מרווח",
+        "ev_many": "{first} ועוד {n} קריטריונים", "ev_one": "{first} ועוד קריטריון אחד", "ev_merged": " · {n} ממצאים אוחדו", "margin_w": "מרווח", "ev_was": "נמדד {m}",
         "gate_gap": "ב-{s} יש פער של {g} ש' ב-{t} ש' - יותר מ-1 ש' שמותר: אי אפשר לסמוך על המעבר",
         "gate_missing": "ל-{s} חסרים {p} % מהערכים - יותר מ-1 % שמותר: אי אפשר לסמוך על המעבר",
         "q_affected": "הכרעות שאיכות הנתונים הפכה ללא חד-משמעיות:", "q_none_affected": "איכות הנתונים לא השפיעה על אף הכרעה (פער עד 1 ש' ועד 1 % ערכים חסרים בסיגנל מותרים).",
@@ -339,7 +339,8 @@ def gate_rows(rows: List[Dict[str, Any]], quality: Dict[str, Dict[str, Any]], la
 
 def _counts(w: Dict[str, Any], s: Dict[str, Any]) -> str:
     c = s["counts"]
-    out = w["counts"].format(**{k: c[k] for k in ("pass", "fail", "inconclusive", "not_evaluated")})
+    out = " · ".join(x for x, k in zip(w["counts"].split(" · "), ("pass", "fail", "inconclusive", "not_evaluated")) if c[k]).format(
+        **{k: c[k] for k in ("pass", "fail", "inconclusive", "not_evaluated")})      # (a kind there is none of is not counted)
     if s["partial"]:
         out += w["partial"].format(n=s["partial"])
     if c[vd.WAIVED]:
@@ -434,7 +435,7 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
     p.say(head)
     if s["state"] != "findings_only":
         p.say(_counts(w, s) + (w["cells"] if per_run else "") + (" · " + _obs_line(w, s, rows)
-                               if s["observations"] else ""))
+                               if s["observations"] and not few else ""))
     from app.reportparts import _SHARED
     against = ((_SHARED.get(id(p.extra)) or {}).get("against") or {}).get("file")
     if against:                                          # skeleton B: the change against the baseline, on page 1
@@ -483,7 +484,7 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         d = _dec(r["measured"])
         nums = ""
         if r["measured"] is not None:
-            nums = " - %s" % _fixed(r["measured"], d, u) + (" (%s %s)" % (w["margin_w"], _fixed(r["margin"], d, u)) if r["margin"] is not None else "")
+            nums = " - " + w["ev_was"].format(m=_fixed(r["measured"], d, u))
             if e["t1"] - e["t0"] >= 0.005 and r["at"] is not None:
                 nums += " " + w["at_t"].format(t=vd.fmt(round(r["at"], 2)))
         more = w["ev_merged"].format(n=e["merged"]) if e["merged"] > max(len(mine), 1) else ""
@@ -518,7 +519,7 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         c = s["counts"]
         seen["req"] = {**seen["req"], "value": w["gl_met"].format(p=c[vd.PASS], n=s["total"] - c[vd.WAIVED]) +
                        (w["gl_inc"].format(n=c[vd.INCONCLUSIVE]) if c[vd.INCONCLUSIVE] else "")}
-    if "dur" in seen and len(seen) > 1 and len(rids) == 1:                 # the line over it says how long the recording is
+    if "dur" in seen and len(rids) == 1:                 # the line over it says how long the recording is
         del seen["dur"]
         most = GLANCE - 1
     else:
@@ -541,7 +542,8 @@ def doc_departures(p: Part, rid: str) -> Dict[str, Any]:
     if memo is not None and key in memo:
         return memo[key]
     try:
-        chain: Optional[Dict[str, Any]] = doc_chain(p, rid, p.lang)
+        from app.reportparts import _chain_files
+        chain: Optional[Dict[str, Any]] = doc_chain(p, rid, p.lang) if _chain_files(p.store, [rid]) else {}
     except Exception:                                    # a recording the chain was not written for: the rest still says what it found
         chain = None
     out = departures(p.store, rid, p.lang, chain)
@@ -556,7 +558,10 @@ def _leading(p: Part, rids: Sequence[str], out: Dict[str, Dict[str, Any]], room:
     from app.departures import W as DW, iso, text_of
     w, dw = _w(p), DW.get(p.lang, DW["en"])
     at = next((h["at"] for h in highlights if h.get("part") == "gaps" and h.get("at")), "")
-    every = sorted(((r, q) for r in rids for q in out[r]["items"]), key=lambda x: (not x[1]["aim"], -x[1]["weight"]))
+    # a declared criterion that failed on the same signal at the same time has said it already
+    failed = [(e["run"], e["t0"], e["t1"], {x["signal"] for x in judged(p, rids)["rows"] if x["id"] in e["rows"]}) for e in allev if e["normative"]]
+    told = lambda r, q: any(run == p.store.get(r).name and set(q["signals"]) & sg and q["t0"] is not None and q["t0"] <= b + 1 and q["t1"] >= a - 1 for run, a, b, sg in failed)      # noqa: E731
+    every = sorted(((r, q) for r in rids for q in out[r]["items"] if not told(r, q)), key=lambda x: (not x[1]["aim"], -x[1]["weight"]))
     lines = []
     for r, q in every[:room]:
         name = "%s: " % iso(p.store.get(r).name) if len(rids) > 1 else ""
@@ -570,7 +575,13 @@ def _leading(p: Part, rids: Sequence[str], out: Dict[str, Dict[str, Any]], room:
     if rest:
         say = ", ".join(q["what"] for _r, q in rest[:4]) + (" …" if len(rest) > 4 else "")
         line = w["top_more1" if len(rest) == 1 and room == 1 else "top_more"].format(n=len(rest), list=say, at=at)
+        line = line.replace("….", "…")
         p.say(line if at else re.sub(r" \[[^\]]*\]\(#\)\.$", "", line))
+    from app.run_gaps import run_gaps
+    for r in rids:                                       # WA-10: one departure that kept following another, three times or more
+        tied = run_gaps(p.store, r, p.lang)
+        if tied["head"]:
+            p.say("%s**%s** %s" % ("%s: " % iso(p.store.get(r).name) if len(rids) > 1 else "", tied["head"], tied["lead"]))
     for r in rids:
         if out[r]["end"]:
             p.say(out[r]["end"])

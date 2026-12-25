@@ -101,7 +101,7 @@ def test_a_pairs_tracking_is_found_once_in_a_document_and_never_kept_after_it(tm
     autoreport.make(store, [rid], str(out), doc="# T\n\n[[tracking]]\n\n## Moments\n\n[[moments]]\n")
     html = out.read_text(encoding="utf-8")
     assert len(calls) == 1 and "Largest pos error" in html and "1 commanded / measured pair</" in html
-    calls.clear()                    # the automatic report: its moments are the recording's flags - the pair is read once
+    calls.clear()                    # the automatic report: its moments are the recording's departures - the pair is read once
     autoreport.make(store, [rid], str(out))
     assert len(calls) == 1 and "Largest pos error" not in out.read_text(encoding="utf-8")
     assert parts._SHARED == {}

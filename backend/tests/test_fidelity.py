@@ -42,7 +42,7 @@ def test_without_tolerances_nothing_fails(tmp_path):
     out = tmp_path / "r.md"
     assert main(["report", "--doc", str(doc), *[str(tmp_path / os.path.basename(f)) for f in FILES], "--out", str(out)]) == 0
     md = out.read_text(encoding="utf-8")
-    assert "No declared criteria - observations only" in md and "No tolerances file beside the recordings" in md
+    assert "**No limit was given**" in md and "No tolerances file beside the recordings" in md
     assert "| ✖ |" not in md
 
 

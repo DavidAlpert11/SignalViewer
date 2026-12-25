@@ -129,3 +129,15 @@ def test_nothing_is_frozen_in_noise_walks_and_waves():
     rng = np.random.default_rng(2)
     for make in (lambda: rng.normal(0, 1, T.size), lambda: np.cumsum(rng.normal(0, 1, T.size)), lambda: np.sin(T * rng.uniform(0.1, 3))):
         assert not [1 for _ in range(300) if overview.frozen_end("x", T, make().round(3))]
+
+
+def test_a_clocks_axis_is_the_apps(tmp_path):
+    """chartUtil.test.ts holds the page's script to the app's own; the PDF's and Word's pictures are this."""
+    from svcore.time_axis import clock_splits, clock_ticks, say_clock, say_clocks
+    t = 1793698260.0
+    assert clock_ticks([t, t + 5, t + 10, t + 15]) == ["2026-11-03 09:31:00", "", "09:31:10", "09:31:15"]
+    assert clock_ticks([t, t + 0.5]) == ["2026-11-03 09:31:00.0", ""] and clock_ticks([0, 20, 40]) is None
+    assert clock_splits(t + 1, t + 41)[:3] == [t + 5, t + 10, t + 15] and len(clock_splits(t, t + 3600)) <= 9
+    assert say_clock(t + 29.5, 1) == "09:31:29.5"
+    md = "From 1793698289.5 to 1793698295.5 s it was 6.2\n\n| At (s) | V |\n|---|---|\n| 1793698289.5 | 3 |\n"
+    assert say_clocks(md) == "From 09:31:29.5 to 09:31:35.5 it was 6.2\n\n| At (UTC) | V |\n|---|---|\n| 09:31:29.5 | 3 |\n"

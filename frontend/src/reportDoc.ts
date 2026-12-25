@@ -21,6 +21,7 @@ import { investigationSections } from "./investigation";
 import { replayInfo } from "./replay";
 import { usedAssets } from "./reportPaste";
 import { effectiveBase } from "./mapBase";
+import { isMapPlot, recordingOf as runOfId } from "./mapObjects";
 
 type Lang = "en" | "he";
 const REPORT_DEFAULT: ReportMeta = { title: "", intro: "", summary: "", lang: "he", theme: "light", scope: "tab" };
@@ -245,6 +246,7 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
     // the map layer the app shows: a part's map is drawn on it (from the tiles kept), as a plot's map is
     return { kind: "part", part: head, arg: name.slice(head.length).trim(), opts: raw2, runs, src: raw,
       mapBase: effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced),
+      ...(head === "trajectory" ? { appMaps: mapsShown(ws, runs, lang) } : {}),
       ...(head === "messages" && ws.messageStreams?.length ? { streams: ws.messageStreams } : {}),
       ...(head === "sweep" ? sweepItem(name.slice(head.length).trim(), lang) : {}) };
   }
@@ -384,9 +386,24 @@ export const withoutEmptySummary = (text: string): string => (["en", "he"] as co
 const PROMPT_KEYS = ["rdSummaryHint", "rpIntro", "rpIntroFull", "rpIntroSweeps", "rpIntroCombined"] as const;
 const reportPrompts = (): string[] => (["en", "he"] as const).flatMap((l) => PROMPT_KEYS.map((k) => translate(l, k)));
 
+/** The app's own map of each recording a part is about - what the person sees and chose there (its layer, camera, Tools, the
+ *  objects and their models): the part draws that one, and its own only where the app has none. The active tab's first. */
+function mapsShown(ws: Workspace, runs: string[], lang: Lang): Record<string, ReturnType<typeof plotSpec>> {
+  const out: Record<string, ReturnType<typeof plotSpec>> = {};
+  const all = useApp.getState().runs, tabs = [...ws.tabs].sort((a, b) => Number(b.id === ws.activeTab) - Number(a.id === ws.activeTab));
+  for (const tab of tabs) tab.plots.forEach((p, i) => {
+    if (!isMapPlot(p) || !p.objects?.length) return;
+    const of = new Set(p.objects.map((o) => runOfId(o.lat, all)).filter(Boolean));
+    if (of.size !== 1) return;                           // several recordings on one map: not the map of one of them
+    const rid = [...of][0]!;
+    if (runs.includes(rid) && !out[rid]) out[rid] = plotSpec(tab, p, i, translate(lang, "plotTitle", { n: "{n}" }), lang);
+  });
+  return out;
+}
+
 /** The text with every [[...]] / {{...}} replaced by a marker, and what each stands for. A prompt the
  *  writer did not replace is not printed, in the preview neither: it shows the page that will be sent. */
-export async function prepareDoc(ws: Workspace, text: string, lang: Lang, preview = false): Promise<Prepared> {
+export async function prepareDoc(ws: Workspace, text: string, lang: Lang): Promise<Prepared> {
   const meta = metaOf(ws, lang);
   const items: DocItem[] = [];
   const problems: string[] = [];
@@ -441,11 +458,11 @@ export async function prepareDoc(ws: Workspace, text: string, lang: Lang, previe
 }
 
 /** The body the server takes (preview, the job of a file). */
-export async function docBody(format: "html" | "pdf" | "docx" | "tex" | "texpdf" | "deck" | "pptx" | "md", path: string, typed?: string, preview = false) {
+export async function docBody(format: "html" | "pdf" | "docx" | "tex" | "texpdf" | "deck" | "pptx" | "md", path: string, typed?: string) {
   const st = useApp.getState();
   const meta = metaOf(st.ws, st.lang);
   const text = typed ?? docText(st.ws, st.lang);     // the preview: the text being typed, before it is committed
-  const p = await prepareDoc(st.ws, text, meta.lang, preview);
+  const p = await prepareDoc(st.ws, text, meta.lang);
   const tr = (k: TKey) => translate(meta.lang, k);
   const title = /^#\s+(.+)$/m.exec(text)?.[1]?.trim() || meta.title;
   return {

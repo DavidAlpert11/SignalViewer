@@ -184,9 +184,21 @@ def open_page(req: OpenRequest):
     import webbrowser
     from pathlib import Path
     path = os.path.abspath(os.path.expanduser(req.path or ""))
-    if not path.lower().endswith((".html", ".htm")) or not os.path.isfile(path):
-        fail(400, "Only an HTML file the app saved can be opened here.")
+    if not path.lower().endswith((".html", ".htm", ".pdf")) or not os.path.isfile(path):
+        fail(400, "Only an HTML or PDF file the app saved can be opened here.")
     return {"opened": bool(webbrowser.open(Path(path).as_uri(), new=2))}
+
+
+@router.post("/api/export/reveal")
+def reveal_export(req: OpenRequest):
+    """The folder of a report the app just wrote (Word, slides, LaTeX, Markdown: files another program opens)."""
+    from app.common import reveal_folder
+    path = os.path.abspath(os.path.expanduser(req.path or ""))
+    if not path.lower().endswith((".docx", ".pptx", ".zip", ".md", ".pdf", ".html")) or not os.path.isfile(path):
+        fail(400, "Only a report the app saved can be shown here.")
+    folder = os.path.dirname(path)
+    reveal_folder(folder)
+    return {"folder": folder}
 
 
 class PartsRequest(BaseModel):

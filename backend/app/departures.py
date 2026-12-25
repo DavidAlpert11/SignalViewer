@@ -26,7 +26,7 @@ W: Dict[str, Dict[str, str]] = {
         "missing": "{s} has no samples", "missing_what": "{s} without samples", "frozen": "{s} held {v} and never moved again", "frozen_what": "{s} frozen",
         "bias": "{s} was off by {v} all along", "bias_lim": "more than {lim}", "bias_what": "{s} off all along",
         "bound": "{s} reached {v}", "bound_lim": "outside {lim}", "bound_what": "{s} out of its bounds",
-        "at": "at {t} s", "for": "for {d} s", "span": "{a} – {b} s", "to_end": "to the end", "with": "At the same time: {list}.",
+        "at": "at {t} s", "for": "for {d} s", "span": "{a} – {b} s", "to_end": "to the end", "with": "At the same time: {list}.", "in": ", in {p}",
         "end_closing": "**The recording ends {d} m from the target**, still closing.", "end_passed": "**The nearest to the target was {d} m**, at {t} s.",
         "none": "Nothing stands out.", "not": "a slow drift, a wrong unit or scale",
         "dip_what": "{s} out of its level", "gap_what": "samples missing", "stuck_what": "{s} frozen", "spike_what": "{s} jumping", "saturated_what": "{s} flat at its end value",
@@ -41,7 +41,7 @@ W: Dict[str, Dict[str, str]] = {
         "missing": "ל־{s} אין דגימות", "missing_what": "{s} בלי דגימות", "frozen": "{s} נעצר על {v} ולא זז יותר", "frozen_what": "{s} קפוא",
         "bias": "{s} הוסט ב־{v} לאורך כל ההקלטה", "bias_lim": "יותר מ־{lim}", "bias_what": "{s} מוסט לאורך ההקלטה",
         "bound": "{s} הגיע ל־{v}", "bound_lim": "מחוץ ל־{lim}", "bound_what": "{s} מחוץ לתחום שלו",
-        "at": "בשנייה {t}", "for": "במשך {d} שניות", "span": "{a} – {b}", "to_end": "עד הסוף", "with": "באותו זמן: {list}.",
+        "at": "בשנייה {t}", "for": "במשך {d} שניות", "span": "{a} – {b}", "to_end": "עד הסוף", "with": "באותו זמן: {list}.", "in": ", בזמן {p}",
         "end_closing": "**ההקלטה נגמרת {d} מ׳ מהמטרה**, עדיין מתקרב.", "end_passed": "**הקרוב ביותר למטרה היה {d} מ׳**, בשנייה {t}.",
         "none": "שום דבר לא בולט.", "not": "סחיפה איטית, יחידה או קנה מידה שגויים",
         "dip_what": "{s} מחוץ לרמה שלו", "gap_what": "דגימות חסרות", "stuck_what": "{s} קפוא", "spike_what": "{s} קופץ", "saturated_what": "{s} שטוח בערך הקצה שלו",
@@ -92,6 +92,13 @@ class _Maker:
         self.t0, self.t1 = float(run.start_time) + off, float(run.end_time) + off
         self.long = max(1e-9, self.t1 - self.t0)
         self.items: List[Dict[str, Any]] = []
+        self.phases = store.overview(rid)["phases"]
+
+    def mode(self, at: Optional[float]) -> str:
+        """The mode in force at a moment, where the recording has more than one."""
+        if at is None or len(self.phases) < 2:
+            return ""
+        return next((str(p.get("label") or p.get("name") or "") for p in self.phases if p["a"] <= at < p["b"]), "")
 
     def when(self, a: Optional[float], b: Optional[float] = None, at: Optional[float] = None) -> str:
         """"at 199.9 s, for 13 s (186.7 – 200.0 s)": how long it lasted is said as a time it lasted, never as a distance flown."""
@@ -108,7 +115,7 @@ class _Maker:
         part = share if share is not None else (t1 - t0) / self.long if t0 is not None and t1 is not None else 0.0
         weight = max(0.1, min(CAP, float(times))) * math.sqrt(min(1.0, max(LEAST, part)))
         self.items.append({"id": id, "kind": kind, "head": head, "more": [x for x in more if x], "what": what, "times": float(times), "weight": weight, "aim": aim,
-                           "t0": t0, "t1": t1 if t1 is not None else t0, "at": at if at is not None else t0, "size": size, "signals": list(signals), "stage": stage, "came": came, "usual": "; ".join(x for x in list(more)[1:] if x), **kw})
+                           "t0": t0, "t1": t1 if t1 is not None else t0, "mode": self.mode(at if at is not None else t0) if share != 1.0 else "", "at": at if at is not None else t0, "size": size, "signals": list(signals), "stage": stage, "came": came, "usual": "; ".join(x for x in list(more)[1:] if x), **kw})
 
 
 def _capital(s: str) -> str:
@@ -271,7 +278,7 @@ def _elements(m: _Maker, chain: Dict) -> None:
             times = v["k"] if isinstance(v.get("k"), (int, float)) and c.startswith("nav") else abs(size / ref) if size is not None and ref else 1.0
             t1 = float(v["t1"]) if isinstance(v.get("t1"), (int, float)) else None
             m.add("el:%s:%s" % (stage, el["element"]), "element", "%s: %s" % (label, why_text(c, v, m.lang)), [], label, times, float(v["t0"]) if t1 is not None and "t0" in v else t, t1, t,
-                  "" if size is None else num(size), ids, stage=stage)
+                  "" if size is None else num(size), ids, stage=stage, aim=stage == "mission")      # the site's own points and distances: what it was sent to do
 
 
 BOUNDS = {"alpha": ("alphaMin", "alphaMax"), "beta": (None, "betaMax"), "nz": ("nzMin", "nzMax"), "roll": (None, "rollMax"), "pitch": (None, "pitchMax")}
@@ -315,7 +322,7 @@ def _holes(m: _Maker) -> None:
         ep = max(c["episodes"], key=lambda q: q["t1"] - q["t0"])
         d = ep["t1"] - ep["t0"]
         m.add(c["id"], "missing", w["missing"].format(s=c["words"]["s"]), [m.when(ep["t0"], ep["t1"])], w["missing_what"].format(s=c["words"]["s"]),
-              d / max(2.0, 0.01 * m.long), ep["t0"], ep["t1"], ep["t0"], "%s %s" % (_dur(d), "s" if m.lang == "en" else "ש׳"), c["signals"], stage="sensors")
+              min(2.0, d / max(2.0, 0.01 * m.long)), ep["t0"], ep["t1"], ep["t0"], "%s %s" % (_dur(d), "s" if m.lang == "en" else "ש׳"), c["signals"], stage="sensors")
 
 
 def _flags(m: _Maker) -> None:
@@ -334,6 +341,10 @@ def _flags(m: _Maker) -> None:
             continue                                     # a command's own pulse is what was asked for; a glitch before it worked is none
         per.setdefault((f["kind"], f["signal"]), []).append(f)
     for (kind, sig), fs in per.items():
+        if kind == "spike":                              # one that stays inside what the signal does all the time around it is its own noise
+            fs = [f for f in fs if _stands_out(*m.store.signal(f"{m.rid}/{sig}"), f, 0.05 * m.long)]
+            if not fs:
+                continue
         f = max(fs, key=lambda q: q.get("score") or 0.0)
         u = unit_in(m.store, m.rid, sig) if sig else ""
         d = f["b"] - f["a"]
@@ -348,6 +359,16 @@ def _flags(m: _Maker) -> None:
                 head, more = text, []
         size = _with(_num(f.get("value") or 0.0), u) if kind != "gap" else "%s %s" % (_dur(d), "s" if m.lang == "en" else "ש׳")
         m.add("%s:%s" % (kind, sig), kind, head, more, w[kind + "_what"].format(s=iso(_bare(sig))), times, f["a"], f["b"], f["a"], size, [sig] if sig else [], stage="recording")
+
+
+def _stands_out(t: np.ndarray, y: np.ndarray, f: Dict[str, Any], near: float) -> bool:
+    """Is a spike's value beyond what the signal takes around it, itself left out? (On a vibration every sample is a jump.)"""
+    t, y = np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
+    beside = np.isfinite(y) & (np.abs(t - f["a"]) <= near) & ~((t >= f["a"] - 1e-9) & (t <= f["b"] + 1e-9))
+    if beside.sum() < 20 or f.get("value") is None:
+        return True
+    lo, hi = np.percentile(y[beside], [0.5, 99.5])
+    return bool(f["value"] > hi + 0.25 * (hi - lo) or f["value"] < lo - 0.25 * (hi - lo))
 
 
 # said by another item, or not a departure at all
@@ -381,9 +402,10 @@ def _moment(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     for it in items:
         mate = None
-        if not it["aim"] and it["t0"] is not None:
+        # (samples missing are not a departure's size: what they came with says so itself - run_gaps.during)
+        if not it["aim"] and it["t0"] is not None and it["kind"] != "missing":
             for q in out:
-                if q["aim"] or q["t0"] is None:
+                if q["aim"] or q["t0"] is None or q["kind"] == "missing":
                     continue
                 both = min(it["t1"], q["t1"]) - max(it["t0"], q["t0"])
                 least = min(it["t1"] - it["t0"], q["t1"] - q["t0"])
@@ -405,12 +427,18 @@ def text_of(it: Dict[str, Any], lang: str = "en", bold: bool = True, more: bool 
     out = "**%s**" % head if bold else head
     rest = [x for x in it["more"] if x]
     if rest and more:
-        out += ", " + rest[0] + ("; " + "; ".join(rest[1:]) if len(rest) > 1 else "")
+        out += ", " + rest[0] + (w["in"].format(p=iso(it["mode"])) if it.get("mode") else "") + ("; " + "; ".join(rest[1:]) if len(rest) > 1 else "")
     out += "."
     if more and it.get("with"):
         names = [q["what"] for q in it["with"]]
         out += " " + w["with"].format(list=", ".join(names[:4]) + (" …" if len(names) > 4 else ""))
-    return out
+    return out.replace("….", "…")
+
+
+def short_of(it: Dict[str, Any], lang: str = "en") -> str:
+    """One departure as one short line: what, how far, when, in which mode; no full stop."""
+    w = W.get(lang, W["en"])
+    return _capital(it["head"]) + (", " + it["more"][0].split(", ")[0] + (w["in"].format(p=iso(it["mode"])) if it.get("mode") else "") if it["more"] else "")
 
 
 def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Dict[str, Any]:
@@ -418,9 +446,10 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
     the run came, a sentence or "", against: what the navigation was compared with, or that its error was not checked}."""
     m = _Maker(store, rid, lang)
     if chain is None:
+        from app.reportparts import _chain_files
         from app.reportparts_chain import run_chain
         try:
-            chain = run_chain(store, rid, None, m.lang)
+            chain = run_chain(store, rid, None, m.lang) if _chain_files(store, [rid]) else None      # a bench of two signals has none: not read twice
         except Exception:
             log.warning("the chain of the recording could not be read", exc_info=True)
     steps = ([(_aims, chain)] if chain else []) + [(_gaps, None)] + ([(_standing, chain)] if chain else []) + [(_holes, None)] + ([(_elements, chain)] if chain else []) + [(_flags, None), (_checks, None)]
@@ -443,3 +472,14 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
     except Exception:
         nav = None
     return {"items": items, "end": end, "against": nav["said"]["against"] if nav else "", "navSaid": nav["said"] if nav else None}
+
+
+def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Dict[str, Any]:
+    """The first screen's sentences as plain text, for the line over the app's map: {end, lines (three at most, the heaviest
+    first), short (the first alone, "" when nothing stands out), against} - the same list the report opens with."""
+    d = departures(store, rid, lang, chain)
+    plain = lambda s: s.replace("**", "")                                                   # noqa: E731
+    lines = [plain(text_of(q, lang)) for q in d["items"][:3]]
+    first = d["items"][0] if d["items"] else None
+    short = short_of(first, lang) if first else ""
+    return {"end": plain(d["end"]), "lines": lines, "more": max(0, len(d["items"]) - 3), "short": short, "against": d["against"]}
