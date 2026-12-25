@@ -1,6 +1,6 @@
 import { setpointPairs } from "./desired";
 import { preloadMap } from "./mapPreload";
-import { api, type RunInfo, type Template, type TplMade, type TplObject, type TplObjectRole, type TplPlot, type TplSlot, type TplTab } from "./api";
+import { api, type RunInfo, type Template, type TplMade, type TplObject, type TplObjectRole, type TplPlot, type TplRefs, type TplSlot, type TplTab } from "./api";
 import { findDerived } from "./peers";
 import { docOf } from "./reportDoc";
 import { activeTab, colorAllocator, colorLines, coveredCells, fileLabel, fileMark, keepsColour, newPlotSignal, TRACE_COLORS, uid, useApp, type Condition, type GlanceItem, type MapObject, type MoreTabs, type ObjectKind, type Plot, type PlotSignal, type Tab } from "./store";
@@ -30,6 +30,21 @@ const OWN = ["histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legen
 type Own = Pick<Plot, (typeof OWN)[number]>;
 function ownSettings(p: Partial<Record<(typeof OWN)[number], unknown>>): Own {
   return Object.fromEntries(OWN.filter((k) => p[k] !== undefined && p[k] !== null).map((k) => [k, p[k]])) as Own;
+}
+
+/** An object of a map in its template is known by its key in the plot ("o1", "o2"...): ids are of the session, two names may be one. */
+const keyIn = (p: Plot, id?: string | null): string | undefined => { const k = (p.objects ?? []).findIndex((o) => o.id === id); return k < 0 ? undefined : `o${k + 1}`; };
+function linksOf(p: Plot, o: MapObject): Pick<TplObject, "key" | "aimFrom" | "attitudeFrom"> {
+  const aimFrom = keyIn(p, o.aimFrom), attitudeFrom = o.attitudeSource && typeof o.attitudeSource === "object" ? keyIn(p, o.attitudeSource.object) : undefined;
+  return { key: keyIn(p, o.id), ...(aimFrom ? { aimFrom } : {}), ...(attitudeFrom ? { attitudeFrom } : {}) };
+}
+/** What the map compares and follows, by those keys. */
+function refsOf(p: Plot): { refs?: TplRefs } {
+  const primary = keyIn(p, p.primaryObject), follow = keyIn(p, p.followObject);
+  const related = (p.relatedObjects ?? []).map((id) => keyIn(p, id)).filter((k): k is string => !!k);
+  const refs: TplRefs = { ...(primary ? { primary } : {}), ...(related.length ? { related } : {}), ...(follow ? { follow } : {}),
+    ...(p.objects?.length && p.camera ? { camera: p.camera } : {}), ...(p.relPlace ? { place: p.relPlace } : {}) };
+  return Object.keys(refs).length ? { refs } : {};
 }
 
 export const ALL = "*all";                  // slot binding: every open file that has the signal
@@ -107,7 +122,7 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
   };
   tabs.forEach((t) => t.plots.forEach((p) => {
     p.signals.forEach((s) => note(s.sig)); if (p.xSignal && runOf(p.xSignal) !== "derived") note(p.xSignal);
-    (p.objects ?? []).forEach((o) => OBJ_ROLES.forEach((k) => { if (o[k]) note(o[k]!); }));
+    (p.objects ?? []).forEach((o) => [...OBJ_ROLES.map((k) => o[k]), ...(o.vel ?? []), o.vecN, o.vecE, o.trackColor && o.trackColor !== "object" ? o.colorSig : null].forEach((s) => { if (s) note(s); }));
   }));
   tabs.forEach((t) => (t.sharedStates ?? []).forEach(note));
   const slotOf = new Map<string, string>();
@@ -162,12 +177,17 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
       signals: p.signals.filter((s) => runOf(s.sig) !== "derived").map((s) => ({ name: nameOf(s.sig), slot: slotOf.get(runOf(s.sig)), color: s.color,
         width: s.width, scale: s.scale, offset: s.offset, state: s.state, tOffset: s.tOffset, label: s.label,
         ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}), ...(s.lineStyle ? { lineStyle: s.lineStyle } : {}) })),
+      ...refsOf(p),
       ...(p.objects?.length ? { objects: p.objects.map((o): TplObject => ({
         name: o.name, kind: o.kind, color: o.color, angleUnit: o.angleUnit, altRef: o.altRef, trail: o.trail, size: o.size,
         ...(o.cls ? { cls: o.cls } : {}), ...(o.track ? { track: o.track } : {}), ...(o.aim ? { aim: o.aim } : {}), ...(o.kindSet ? { kindSet: true } : {}),
         ...((o.trackColor === "state" || o.trackColor === "value") && o.colorSig && keep(o.colorSig)
           ? { trackColor: o.trackColor, colorSig: { name: nameOf(o.colorSig), slot: slotOf.get(runOf(o.colorSig)) } } : {}),
-        // a borrowed attitude names an object of this session: the template keeps "from motion" instead
+        ...(o.hidden ? { hidden: true } : {}), ...(o.model ? { model: o.model } : {}),
+        ...(o.vel?.[0] && o.vel[1] && keep(o.vel[0]) && keep(o.vel[1]) ? { vel: o.vel.map((s) => (s && runOf(s) !== "derived" ? { name: nameOf(s), slot: slotOf.get(runOf(s)) } : null)) } : {}),
+        ...(o.vecN && o.vecE && keep(o.vecN) && keep(o.vecE) ? { vecN: { name: nameOf(o.vecN), slot: slotOf.get(runOf(o.vecN)) }, vecE: { name: nameOf(o.vecE), slot: slotOf.get(runOf(o.vecE)) } } : {}),
+        ...linksOf(p, o),
+        // a borrowed attitude: whose, by its key (an app before 1.63 reads "from motion")
         ...(o.attitudeSource && o.attitudeSource !== "own" ? { attitudeSource: "motion" as const, ...(o.minSpeed !== undefined ? { minSpeed: o.minSpeed } : {}) } : {}),
         roles: Object.fromEntries(OBJ_ROLES.filter((k) => o[k] && keep(o[k]!)).map((k) => [k, { name: nameOf(o[k]!), slot: slotOf.get(runOf(o[k]!)) }])),
       })) } : {}),
@@ -514,6 +534,7 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
     ...(madeLeft.size ? { madeLeft: [...madeLeft] } : {}) };
   let firstNew: string | null = null;
   st.commit((ws) => {
+    const made: Plot[] = [];
     const objColor = colorAllocator(ws);   // map objects are outside the lines' colour rule (contracts §2)
     // the workspace is just the empty starting tab: the template's tabs replace it
     const emptyStart = ws.tabs.length === 1 && ws.tabs[0].plots.every((p) => !p.signals.length && !p.objects?.length);
@@ -529,6 +550,8 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
           const objs = (rp.objects ?? []).filter((o) => keep(o.lat));
           if (!sigs.length && !objs.length && (rp.signals.length || rp.objects?.length)) return null;
           const xSignal = rp.xSignal ? (keep(rp.xSignal) ? rp.xSignal : nameIn(rp.xSignal) ?? rp.xSignal) : null;
+          const idOf = new Map(objs.map((o) => [o.key ?? "", uid("o")])), known = (k?: string) => (k ? idOf.get(k) : undefined);
+          const rf = rp.refs, related = (rf?.related ?? []).map(known).filter((x): x is string => !!x);
           const plot: Plot = {
             // a built-in template's plot titles in the app's language ("Map" -> מפה); a user's own stay as typed
             id: uid("p"), title: t.builtin ? tx(rp.title) : rp.title, mode: (rp.mode as Plot["mode"]) ?? "time", xyAlign: rp.xyAlign as Plot["xyAlign"],
@@ -536,6 +559,8 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
             caption: rp.caption, ylim: rp.ylim ?? null, ...(xSignal ? { xSignal } : {}),
             ...(rp.tail !== undefined ? { tail: rp.tail } : {}), ...(rp.tailGhost ? { tailGhost: true } : {}),
             ...(rp.attAz !== undefined ? { attAz: rp.attAz } : {}), ...(rp.attEl !== undefined ? { attEl: rp.attEl } : {}), ...(rp.attRelative ? { attRelative: true } : {}),
+            ...(known(rf?.primary) ? { primaryObject: known(rf?.primary) } : {}), ...(related.length ? { relatedObjects: related } : {}),
+            ...(known(rf?.follow) ? { followObject: known(rf?.follow) } : {}), ...(rf?.camera ? { camera: rf.camera as Plot["camera"] } : {}), ...(rf?.place ? { relPlace: rf.place } : {}),
             ...ownSettings(rp), ...(rp.fftOrders ? { fftOrders: rp.fftOrders } : {}),
             // MR1 / MR2: a colour the template gives is kept when no automatic palette gives it (one chosen by hand when it
             // was saved - a template saves every line's colour); the others come from the one colour rule below
@@ -543,7 +568,8 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
               offset: s.offset ?? 0, state: s.state ?? undefined, tOffset: s.tOffset ?? undefined, label: s.label ?? undefined,
               colorSet: !!s.color && keepsColour({ sig: s.sig, color: s.color } as PlotSignal, st.runs),
               ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}), ...(s.lineStyle ? { lineStyle: s.lineStyle } : {}) })),
-            ...(objs.length ? { objects: objs.map((o): MapObject => ({ ...o, id: uid("o"), kind: (o.kind as ObjectKind) ?? "aircraft",
+            ...(objs.length ? { objects: objs.map(({ key, aimFrom, attitudeFrom, ...o }): MapObject => ({ ...o, id: known(key) ?? uid("o"),
+              ...(known(aimFrom) ? { aimFrom: known(aimFrom) } : {}), ...(known(attitudeFrom) ? { attitudeSource: { object: known(attitudeFrom)! } } : {}), kind: (o.kind as ObjectKind) ?? "aircraft",
               color: o.color ?? objColor(), angleUnit: o.angleUnit as MapObject["angleUnit"], altRef: o.altRef as MapObject["altRef"] })) } : {}),
           };
           // the one colour rule (contracts §2): one recording - by name; two or more - by recording, a style per name
@@ -557,6 +583,7 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
           ...(lanes.length ? { sharedStates: lanes } : {}) };
         if (plots.length < rt.plots.length && tab.rows * tab.cols > plots.length && tab.cols === 1) tab.rows = plots.length;
         ws.tabs.push(tab);
+        made.push(...plots);
         firstNew ??= tab.id;
         res.tabs++; res.plots += plots.length;
       }
@@ -594,6 +621,9 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
     const have = new Set((ws.places ?? []).map(key));
     const addP = (t.places ?? []).filter((p) => !have.has(key(p))).map((p) => ({ ...p, id: uid("pl") }));
     if (addP.length) ws.places = [...(ws.places ?? []), ...addP];
+    // a map compared with a place: the place as it is called here; one of "My places" keeps its id
+    const placeOf = new Map((t.places ?? []).map((p) => [p.id, ws.places?.find((x) => key(x) === key(p))?.id]));
+    for (const p of made) if (p.relPlace && placeOf.get(p.relPlace)) p.relPlace = placeOf.get(p.relPlace);
     // U1: one "+N more" per template - opening it again replaces what was left the time before
     const more = (ws.moreTabs ?? []).filter((m) => m.tpl !== t.id);
     if (rest.length) more.push({ tpl: t.id, name: t.name, ...(t.builtin ? { builtin: true } : {}), bind: { ...bind }, tabs: rest, ...(on ? { on: { ...on } } : {}) });

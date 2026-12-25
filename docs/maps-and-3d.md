@@ -89,6 +89,30 @@ engines, a drone's lid and arms, a hull, a car's paint); the rest keeps its own.
 seen from above (`tools/make_map_icons.py`). Their moving
 parts (surfaces, rotors, wheels) are turned by the recording's own signals, found by their names
 (`backend/svcore/moving.py`): positive is the trailing edge down, a rotor turns slower than it really does.
+
+### Your own model for what flies, drives or sails { #own-model }
+
+In the object's window (its chip over the map, or *+ Add an object ▸ Advanced…*), under the kinds: **My own model… (OBJ, STL, glTF)**.
+Choose the file, then:
+
+- **Scale** - 1 for a file in metres, 0.001 for millimetres; the window says how long, wide and high the vehicle comes out.
+- **Up axis** and **Forward axis** - which axes of the file point up and to the front. The picture shows the model with an arrow at its front.
+- **The place** - the file's point (0, 0, 0) is the vehicle's position. When that point is far outside the model, the model's middle is used, and the window says so.
+- **Colour** - the file keeps its own colours and the track has the object's. A material named `accent` takes the object's colour; so does
+  a file with no colours at all.
+- **Parts that turn** - only in a glTF (`.gltf`, `.glb`) whose nodes have these names: `rotor_1` … `rotor_4`, `prop`, `aileron_l`,
+  `aileron_r`, `elevator_l`, `elevator_r`, `rudder`, `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`. Each turns about its node's origin, by the
+  recording's own signals, as the app's own models do. The window lists the ones it found; any other file is drawn whole.
+
+The kind chosen above it stays: it says what the recording is judged as and which signals turn the parts, and its model is drawn when
+the file cannot be read (a message says why). The model is drawn at its own size, and never smaller than can be seen. The report draws
+it too - live in the page, and in the picture of a PDF or a Word file - and so does the automatic report, as it does a kind you chose.
+
+The session keeps the file's path, and also where the file is relative to the session: a folder copied whole to another computer opens with its models.
+A file that is not at its path is also looked for beside the recording. A template keeps the model as well. A model of up to 400,000 triangles
+is read; on the map it is drawn with at most 120,000 of them, in a report with 20,000 (nearby points are joined, so no part goes missing).
+STEP and IGES are not read.
+
 Graphics: with a graphics card Cesium draws at the display's frame rate; drawn in software (virtual
 machines, remote desktop) it is slow - the app then uses one sample per pixel and less terrain
 detail (about 3x faster) and shows a note.

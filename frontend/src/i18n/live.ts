@@ -89,6 +89,7 @@ export const en = {
   rdExportHint: "The report as an HTML page, PDF, Word, through LaTeX, or sent to a Confluence page",
   rdEmpty: "Empty - start from a blank page",
   rdAdded: "Added to the report: {ref}",
+  rdLeaveOut: "Leave out of the tab in the report", rdLeaveOutHint: "A report that shows the whole tab shows it without this plot. The plot can still be added by itself.",
   rdAddToReport: "Add to report",
   rdLibrary: "Insert",
   rdLibPlots: "Tabs and plots",

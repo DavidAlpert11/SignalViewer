@@ -70,6 +70,13 @@
 .obj-kinds { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--sp-1_5); margin-bottom: 12px; }
 .obj-kind { display: flex; flex-direction: column; align-items: center; gap: var(--sp-0_5); padding: 6px 2px; border: 1px solid var(--line); border-radius: var(--r-l); background: none; color: var(--ink); cursor: pointer; font: inherit; font-size: var(--fs-s); }
 .obj-kind.on { border-color: var(--select); box-shadow: var(--select-ring); }
+/* a person's own 3D file as the vehicle's model */
+.obj-own-add { align-self: flex-start; }
+.obj-own { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--sp-3); align-items: center; border: 1px solid var(--line); border-radius: var(--r-l); margin-bottom: var(--sp-2); }
+.obj-own-fields .seg { align-self: flex-start; }
+.obj-own-preview { color: var(--ink); margin-inline-end: var(--sp-2); }
+.obj-own-facts { grid-column: 1 / -1; margin: 0; padding: 0 var(--sp-4) var(--sp-2); }
+@media (max-width: 620px) { .obj-own { grid-template-columns: minmax(0, 1fr); } }
 .obj-row { display: flex; gap: var(--sp-3); align-items: end; flex-wrap: wrap; margin: 8px 0; }
 .obj-row label, .obj-main { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-s); }
 .obj-row label.check { flex-direction: row; align-items: center; gap: var(--sp-1_5); }

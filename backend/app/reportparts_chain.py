@@ -1238,9 +1238,9 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
         all_ = (site.get("places") or []) + (st_.places(st_.with_models(None, site["placed"]), "placed") if site.get("placed") else [])
         places = [({**q, "color": "#d55e00"} if seen.get(q["name"]) is False else {**q, "name": " "}) if q["kind"] == "point" and not q.get("model") else q
                   for q in ({**x, "hidden": False} for x in all_)]
-        from app.reportparts import vehicle_drawn
-        drawn = vehicle_drawn(p.store, r["runId"])                                  # the 3D scene's model
-        if drawn["kind"] == "aircraft" and (r["plan"].get("mixer") or {}).get("inputs", {}).get("thrust"):
+        from app.sites import vehicle_drawn
+        drawn = vehicle_drawn(p.store, r["runId"], ids[0])                                  # the 3D scene's model
+        if drawn["kind"] == "aircraft" and not any(o["run"] == r["runId"] for o in getattr(p.store, "drawn", None) or []) and (r["plan"].get("mixer") or {}).get("inputs", {}).get("thrust"):
             drawn["kind"] = "drone"
         objs = [{"name": track or "track", "color": "#0072b2", **drawn, "lat": ids[0], "lon": ids[1], "alt": ids[2] if len(ids) > 2 else None, "track": None}]
         bel = next((e for e in els if e.get("kind") == "belief"), None)

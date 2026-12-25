@@ -329,10 +329,26 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                     **{k: role(k) for k in ("alt", "yaw", "pitch", "roll", "qw", "qx", "qy", "qz")},
                     **{k: to.get(k) for k in ("angleUnit", "altRef", "trail", "size")},
                     # N5: the class, the track's look and a motion attitude, when the template has them
-                    **{k: to[k] for k in ("cls", "track", "attitudeSource", "minSpeed", "aim", "kindSet") if to.get(k) is not None},   # N10: aim
+                    **{k: to[k] for k in ("cls", "track", "attitudeSource", "minSpeed", "aim", "kindSet", "hidden", "model",
+                                          "key", "aimFrom", "attitudeFrom") if to.get(k) is not None},   # N10: aim
+                    # its velocity and the two signals drawn as arrows, by name as its position (one not here: without it)
+                    **((lambda v: {"vel": v} if v[0] and v[1] else {})([role_of(r) for r in [*to["vel"], None][:3]]) if isinstance(to.get("vel"), list) and len(to["vel"]) >= 2 else {}),
+                    **((lambda n, e: {"vecN": n, "vecE": e} if n and e else {})(role_of(to["vecN"]), role_of(to["vecE"])) if to.get("vecN") and to.get("vecE") else {}),
                     # UR2: the track coloured by a signal (a flight mode, a speed): {"trackColor": "state", "colorSig": {"name": ...}}
                     **({"trackColor": to["trackColor"], "colorSig": role_of(to["colorSig"])}
                        if to.get("trackColor") in ("state", "value") and isinstance(to.get("colorSig"), dict) and role_of(to["colorSig"]) else {})})
+            # which of the objects the map compares, follows, aims from: by the objects' keys in this plot - only those that are here
+            here = {o.get("key") for o in p.get("objects") or [] if o.get("key")}
+            for o in p.get("objects") or []:
+                for k in ("aimFrom", "attitudeFrom"):
+                    if k in o and o[k] not in here:
+                        del o[k]
+            refs = tp.get("refs") if isinstance(tp.get("refs"), dict) else {}
+            got_refs = {**{k: refs[k] for k in ("primary", "follow") if refs.get(k) in here},
+                        **({"related": rel} if (rel := [k for k in refs.get("related") or [] if k in here]) else {}),
+                        **{k: refs[k] for k in ("camera", "place") if refs.get(k)}}
+            if got_refs and here:
+                p["refs"] = got_refs
             keep = any(not x.get("state") for x in p["signals"]) or (p["mode"] == "geo" and p.get("xSignal") and p["signals"]) \
                 or p.get("objects")
             if keep:

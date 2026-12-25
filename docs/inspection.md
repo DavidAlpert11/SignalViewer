@@ -91,6 +91,17 @@ The same file is a map layer: **End to end** adds its bodies and points to every
 *Places → Import…* reads it as it reads KML or GeoJSON. A place of kind *area* with a **top height** is drawn as a
 body on the 3D map (a building, a deck); Places lets you draw one by hand.
 
+**From the map to a site file, without writing one.** *Checks ▸ Files kept beside the recording ▸ Site*:
+
+- **Save the map's places** writes `<recording>.site.json` from this session's places. An area with a top height becomes a structure. A 3D
+  model becomes a model (one that is only drawn when *A structure to keep away from* is not ticked). A point with the camera's mark becomes a point to inspect.
+  Other places are left out, and the app says how many. If there is a site file already, its sensor, limits, vehicle and origin
+  stay, and so does everything in it that is not on the map.
+- **Use a file…** takes a site file from anywhere, checks it, and puts a copy beside the recording under the recording's name. It asks before it replaces one.
+
+The sensor, the limits and the side a point faces have no fields in the app yet: a new file has the default sensor (15 m, 60°) and limits (3 m, 0.5 m, 90 %). Write
+your own in the file, as above.
+
 ## The Mission stage
 
 *Found in this file ▸ End to end* (or `[[chain mission]]` in a report) writes, for each recording with a site file:

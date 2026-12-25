@@ -456,7 +456,8 @@ export function currentState() {
     })),
     ui: { theme: st.theme, lang: st.lang, uiScale: st.uiScale, linkRuns: st.linkRuns, linkEdits: st.linkEdits,
       liveAutoStop: st.liveAutoStop, liveNewFiles: st.liveNewFiles, geoBase: st.geoBase, geoBorders: st.geoBorders,
-      playMode: st.playMode, playSpeed: st.playSpeed, windowSec: st.windowSec, timelineOpen: st.timelineOpen },
+      playMode: st.playMode, playSpeed: st.playSpeed, windowSec: st.windowSec, timelineOpen: st.timelineOpen,
+      ...(st.findingMarksOn ? {} : { findingMarksOn: false }) },
     transforms: Object.fromEntries(st.runs.flatMap((r) => r.signals.filter((x) => x.transform).map((x) => [x.id, x.transform]))),
     journal: st.journal,                  // investigation step 6
     view: { ranges: st.ranges, cursor: st.cursor },   // zoom and cursors (optional: older sessions have none)
@@ -493,6 +494,7 @@ export async function applyState(state: any, opts: { announce?: boolean; resume?
     if (typeof state.ui?.playSpeed === "number" && state.ui.playSpeed > 0 && state.ui.playSpeed <= 1000) useApp.setState({ playSpeed: state.ui.playSpeed });
     if (typeof state.ui?.windowSec === "number" && state.ui.windowSec > 0) useApp.setState({ windowSec: state.ui.windowSec });
     if (typeof state.ui?.timelineOpen === "boolean") useApp.setState({ timelineOpen: state.ui.timelineOpen });
+    useApp.setState({ findingMarksOn: state.ui?.findingMarksOn !== false });
     if (state.ui && "liveAutoStop" in state.ui && (state.ui.liveAutoStop === null || typeof state.ui.liveAutoStop === "number") && !hasSetting("liveAutoStop")) useApp.setState({ liveAutoStop: state.ui.liveAutoStop });
     if (["ask", "auto", "ignore"].includes(state.ui?.liveNewFiles) && !hasSetting("liveNewFiles")) useApp.setState({ liveNewFiles: state.ui.liveNewFiles });
     if (knownBase(state.ui?.geoBase)) useApp.setState({ geoBase: state.ui.geoBase });

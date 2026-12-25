@@ -109,6 +109,9 @@
 .set-brand-logo img { max-height: 36px; max-width: 160px; object-fit: contain; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 2px; }
 
 /* 1.50: the Checks panel - the thresholds in force (a list of what the recording's file sets differently) */
+.chk-beside > summary { cursor: pointer; }
+.chk-beside-acts { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); }
+.chk-marks { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-s); }
 .chk-thr-list { margin: var(--sp-1) 0; padding-inline-start: var(--sp-4); color: var(--muted); font-size: var(--fs-sm, 12px); }
 .chk-thr-actions { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
 /* OR-N5: the history of a kind of recording */

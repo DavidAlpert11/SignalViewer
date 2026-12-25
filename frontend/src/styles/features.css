@@ -613,6 +613,7 @@
 .place-icon.on { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 .place-color input { width: 34px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-s); background: none; }
 .place-where { align-self: flex-start; }
+.place-form .seg-label { padding-inline: var(--sp-1); }
 .place-where .seg-label { color: var(--muted); font-size: var(--fs-xs); margin-inline-end: var(--sp-1); }
 .hint.warn { color: var(--danger); }
 /* P8: Settings > Map and objects */

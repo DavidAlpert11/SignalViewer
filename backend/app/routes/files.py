@@ -699,6 +699,44 @@ async def run_checks_file(run_id: str, lang: Optional[str] = None):
 
 
 
+class BesideBody(BaseModel):
+    kind: str
+    path: str = ""                       # a file to copy beside the recording; "" - write one from what was set in the window
+    replace: bool = False
+    limits: List[dict] = []              # checks: [{signal, lo, hi, scale, offset}]
+    places: List[dict] = []              # site: the map's places
+
+
+@router.get("/api/runs/{run_id}/beside")
+def beside_files(run_id: str):
+    """The files beside a recording that it is judged by (app/beside.py): {checks, site, model: {file, error?}, stem}."""
+    from app import beside
+    if run_id not in store.runs:
+        fail(404, "This file is no longer open.")
+    return beside.state(store.get(run_id).run)
+
+
+@router.post("/api/runs/{run_id}/beside")
+async def put_beside(run_id: str, body: BesideBody):
+    """Copy a checks / site / model file beside a recording, or write one there from what was set in the window. The answer
+    carries the recording as it is described now (a site file says where its local metres start)."""
+    from app import beside
+    if run_id not in store.runs or body.kind not in beside.KINDS:
+        fail(404, "This file is no longer open.")
+    lr = store.get(run_id)
+
+    def work():
+        if body.path:
+            return beside.use(lr.run, body.kind, body.path, body.replace)
+        return beside.save_checks(lr.run, body.limits) if body.kind == "checks" else beside.save_site(lr.run, body.places) if body.kind == "site" \
+            else beside.save_model(lr.run, store, run_id)
+    try:
+        got = await asyncio.to_thread(work)
+    except beside.BesideError as e:
+        fail(400, str(e))
+    return {**got, "run": store.describe(lr)}
+
+
 @router.get("/api/runs/{run_id}/quality")
 async def run_quality_route(run_id: str):
     """26.U7: the data-quality summary of a file's signals (missing values, gaps, repeated or backwards

@@ -1,13 +1,13 @@
 /* 3D models at a place (OBJ / STL / glTF): the model fields with their defaults, the cache of the meshes the backend
    builds (/api/mesh) and a hook that re-renders the map when one arrives. Pure helpers first: they are what the tests check. */
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { api, type MeshData } from "./api";
 import { pickPath, useApp, type Place, type PlaceModel } from "./store";
 import { translate } from "./i18n";
 import { mapLook } from "./globeBridge";
 import { recordingOf } from "./mapObjects";
 
-export const MODEL_EXTS = [".obj", ".stl", ".gltf", ".glb"];
+const MODEL_EXTS = [".obj", ".stl", ".gltf", ".glb"];
 
 /** The up axis when none is chosen: glTF is y up by its standard, OBJ / STL z up (svcore/mesh.default_up). */
 const defaultUp = (file: string): "y" | "z" => (/\.(gltf|glb)$/i.test(file) ? "y" : "z");
@@ -50,12 +50,27 @@ export function originOnMap(plotId?: string): { at: [number, number, number]; vi
 /** The app's file browser, then the place's dialog: at the origin of the map's recordings when they are in local metres, else
  *  in the middle of the view. */
 export async function addModelPlace(plotId: string): Promise<void> {
-  const file = await pickPath({ mode: "open", title: translate(useApp.getState().lang, "plModelPick"), exts: MODEL_EXTS });
+  const file = await pickModelFile();
   if (!file) return;
   const o = originOnMap(plotId), at = o ? { lat: o.at[0], lon: o.at[1], alt: o.at[2] } : mapLook.get(plotId)?.() ?? {};
   useApp.setState({ placeEdit: { plotId, place: { kind: "point", name: modelDefaultName(file), model: { file }, ...at } } });
 }
 
+/** The file as the backend reads it, at scale 1 and turned by `heading`; or why it cannot be read. */
+export function useModelFile(file: string, up: "y" | "z", heading = 0): MeshData | { error: string } | null {
+  const [got, setGot] = useState<MeshData | { error: string } | null>(null);
+  useEffect(() => {
+    if (!file) return;
+    let live = true;
+    api.mesh({ file, heading, scale: 1, up }, 0, 0, 0).then((m) => { if (live) setGot(m); }, (e: unknown) => { if (live) setGot({ error: String((e as Error).message ?? e) }); });
+    return () => { live = false; };
+  }, [file, up, heading]);
+  return got;
+}
+/** metres to the east, north and up at scale 1 */
+export const sizeOf = (m: MeshData): number[] => m.bounds.max.map((v, k) => v - m.bounds.min[k]);
+/** The app's file browser for a 3D file. */
+export const pickModelFile = () => pickPath({ mode: "open", title: translate(useApp.getState().lang, "plModelPick"), exts: MODEL_EXTS });
 /** How far to stand from a model to see it whole. */
 export const modelRange = (m: MeshData): number => Math.max(5, 1.6 * Math.hypot(...m.bounds.max.map((v, k) => v - m.bounds.min[k])));
 

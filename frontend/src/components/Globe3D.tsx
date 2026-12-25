@@ -12,7 +12,7 @@ import { runsDataKey } from "../values";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css";
 import { api, type MovingParts } from "../api";
-import { requestMesh, useMeshVersion } from "../placeModel";
+import { modelFields, requestMesh, useMeshVersion } from "../placeModel";
 import { actions, activeTab, mapGhost, mapSpan, pickPath, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
 import { sunMoment } from "../sun";
 import { isPhotoBase, useMapBase, isOwnBase, tileSrc } from "../mapBase";
@@ -39,6 +39,7 @@ import MiniMap from "./MiniMap";
 import { errorAlong, errorColor } from "../relation";
 import { loadRunModes } from "../runModes";
 import { anglesAt, movingRun, shownKind, statedReach } from "../movingParts";
+import { ownGlb } from "../ownVehicle";
 import { poleOf, reachOf, sceneOf } from "../sceneSize";
 import { depthOf, reliefLines, sideOf, sideRange } from "../relief";
 import { bodyTint, cesiumLoaded, fitRange, FLY_MS, heightAt, loadCesium, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, softwareWebGL, spanOf, TERRAIN_SIZE, turnParts, TRACK_POINTS, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
@@ -132,7 +133,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
      for every change of the plot (time of its own, camera, primary object...), which gives a new
      objects array each time and made the models vanish while they loaded again */
   const kindKey = objects.map((o) => `${o.kind}${o.kindSet ? "!" : ""}`).join("|");
-  const objLook = objects.map((o) => [o.id, o.kind, o.kindSet ? 1 : 0, o.color, o.name, o.size, o.trail, o.altRef, angleUnitOf(o, allObjs), o.track, derivedAttitude(o, allObjs)].join(":")).join("|");
+  const objLook = objects.map((o) => [o.id, o.kind, o.kindSet ? 1 : 0, o.color, o.name, o.size, o.trail, o.altRef, angleUnitOf(o, allObjs), o.track, derivedAttitude(o, allObjs), o.model ? JSON.stringify(modelFields(o.model)) : ""].join(":")).join("|");
   const [tracks, setTracks] = useState<Record<string, Track3>>({});
   const moving = useRef<Map<string, MovingParts>>(new Map());
   // INS-L: how large the scene is - the poles and the models follow it (sceneSize.ts)
@@ -141,6 +142,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const pole = poleOf(scene.size);
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
+  const ownModels = useRef(new WeakMap<object, string[]>());   // the models of a person's own file: the parts of it that can turn
   const ownReach = useRef(new WeakMap<object, number>());   // a model's half size as its file has it
   const reaches = useRef(new Map<string, number>());        // each object's half size as drawn (m)
   /** the camera sits on an object from here: 15 m, down to 4 for a small one - it is to be looked at from close by */
@@ -616,9 +618,11 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       for (const o of objects) {
         if (o.aim) continue;                              // N10: a point aimed at has no model - a mark (update)
         try {
+          const own = o.model ? await ownGlb(o) : null;      // a person's own file; it cannot be read: said once, the kind's model
+          if (!alive || w.isDestroyed()) return;
           const m = await cz.Model.fromGltfAsync({
             id: o.id,                                       // N7: a click on it picks it (scene.pick)
-            url: `/models/${shownKind(o, useApp.getState().runs)}.glb`, minimumPixelSize: Math.round((o.size ?? 26) * MODEL_PX), maximumScale: 50000,
+            url: own?.url ?? `/models/${shownKind(o, useApp.getState().runs)}.glb`, minimumPixelSize: Math.round((o.size ?? 26) * MODEL_PX), maximumScale: 50000,
             forwardAxis: cz.Axis.X,
             shadows: lightMode ? cz.ShadowMode.DISABLED : cz.ShadowMode.ENABLED,                 // P9
             // N5: an attitude not its own (from motion, borrowed) - see-through, with an outline in its colour
@@ -629,6 +633,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           });
           if (!alive || w.isDestroyed()) return;
           m.show = false;
+          if (own) { ownModels.current.set(m, own.parts); m.readyEvent.addEventListener(() => URL.revokeObjectURL(own.url)); }
           w.scene.primitives.add(m);
           S.models.set(o.id, m);
         } catch { /* model file missing: the object shows as its track and name */ }
@@ -1184,7 +1189,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         if (m.ready && !ownReach.current.has(m)) ownReach.current.set(m, m.boundingSphere.radius);     // (still at scale 1)
         const mine = ownReach.current.get(m);
         if (mine) {
-          const reach = reachOf(mine, sceneRef.current.size, statedReach(o, st.runs));
+          const reach = ownModels.current.has(m) ? mine : reachOf(mine, sceneRef.current.size, statedReach(o, st.runs));
           reaches.current.set(o.id, reach);
           if (m.scale !== reach / mine) m.scale = reach / mine;
         }
@@ -1638,7 +1643,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           extras={<>
           <button className={`g3-toggle map-along${along ? " on" : ""}`} aria-pressed={along} title={t("mapAlongHint")} onClick={() => actions.updatePlot(plot.id, { attitudeTrack: !along })}>{t("mapAlong")}</button>
           <button className={`g3-toggle map-curtain${curtain ? " on" : ""}`} aria-pressed={curtain} title={t("mapCurtainHint")} onClick={() => actions.updatePlot(plot.id, { curtain: !curtain })}>{t("mapCurtain")}</button>
-          {(moving.current.size > 0 || plot.partsStill) && <button className={`g3-toggle map-parts${plot.partsStill ? "" : " on"}`} aria-pressed={!plot.partsStill} title={t("mapPartsHint")}
+          {([...moving.current].some(([id, mv]) => { const m = scene3.current.models.get(id), has = m && ownModels.current.get(m); return !has || mv.parts.some((q) => has.includes(q.node)); }) || plot.partsStill) && <button className={`g3-toggle map-parts${plot.partsStill ? "" : " on"}`} aria-pressed={!plot.partsStill} title={t("mapPartsHint")}
             onClick={() => actions.updatePlot(plot.id, { partsStill: plot.partsStill ? undefined : true })}>{t("mapParts")}</button>}
           {objects.length > 2 && (() => {
             // a third object: a second dashed line from the reference (the compared one is chosen in the picker)

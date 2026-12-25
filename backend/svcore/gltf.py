@@ -155,8 +155,9 @@ def _faces(mode: int, idx: np.ndarray) -> np.ndarray:
     return np.zeros((0, 3), dtype=np.int64)
 
 
-def read(path: str) -> Tuple[np.ndarray, np.ndarray, List[str]]:
-    """(vertices (N, 3), faces (M, 3), a colour "#rrggbb" per face) of a .gltf / .glb file"""
+def pieces(path: str) -> List[Dict[str, Any]]:
+    """The meshes of a .gltf / .glb file, one entry a primitive: `v` (N, 3) in the file's own axes (the node tree applied), `f`
+    (M, 3), `colour` "#rrggbb", `material` (its name) and `nodes`: [(name, matrix)] from its own node up to the root."""
     try:
         d = _Doc(path)
     except (KeyError, IndexError, ValueError, struct.error) as e:
@@ -164,17 +165,14 @@ def read(path: str) -> Tuple[np.ndarray, np.ndarray, List[str]]:
             raise
         raise GltfError(f"the glTF file could not be read ({e}) - export it again (glTF 2.0, .glb)") from None
     j = d.j
-    verts: List[np.ndarray] = []
-    faces: List[np.ndarray] = []
-    cols: List[str] = []
-    base = 0
+    out: List[Dict[str, Any]] = []
 
-    def walk(k: int, parent: np.ndarray, depth: int):
-        nonlocal base
-        if depth > 64:
+    def walk(k: int, parent: np.ndarray, above: List[Tuple[str, np.ndarray]]):
+        if len(above) > 64:
             raise GltfError("the glTF model's node tree loops - export it again")
         node = j["nodes"][k]
         m = parent @ _matrix(node)
+        chain = [(str(node.get("name") or ""), m), *above]
         if "mesh" in node:
             for prim in j["meshes"][node["mesh"]].get("primitives") or []:
                 if "POSITION" not in prim.get("attributes", {}):
@@ -184,21 +182,28 @@ def read(path: str) -> Tuple[np.ndarray, np.ndarray, List[str]]:
                 f = _faces(int(prim.get("mode", 4)), idx)
                 if not len(f):
                     continue
-                verts.append(p @ m[:3, :3].T + m[:3, 3])
-                faces.append(f + base)
-                cols.extend([d.colour(prim.get("material"))] * len(f))
-                base += len(p)
+                mat = prim.get("material")
+                out.append({"v": p @ m[:3, :3].T + m[:3, 3], "f": f, "colour": d.colour(mat), "nodes": chain,
+                            "material": str(j["materials"][mat].get("name") or "") if mat is not None else ""})
         for c in node.get("children") or []:
-            walk(c, m, depth + 1)
+            walk(c, m, chain)
 
     try:
         scenes = j.get("scenes") or [{"nodes": list(range(len(j.get("nodes") or [])))}]
         for k in scenes[int(j.get("scene", 0))].get("nodes") or []:
-            walk(k, np.eye(4), 0)
+            walk(k, np.eye(4), [])
     except (KeyError, IndexError, ValueError, struct.error) as e:
         if isinstance(e, GltfError):
             raise
         raise GltfError(f"the glTF file could not be read ({e}) - export it again (glTF 2.0, .glb)") from None
-    if not faces:
+    return out
+
+
+def read(path: str) -> Tuple[np.ndarray, np.ndarray, List[str]]:
+    """(vertices (N, 3), faces (M, 3), a colour "#rrggbb" per face) of a .gltf / .glb file"""
+    got = pieces(path)
+    if not got:
         return np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64), []
-    return np.concatenate(verts), np.concatenate(faces), cols
+    base = np.cumsum([0] + [len(q["v"]) for q in got])
+    return (np.concatenate([q["v"] for q in got]), np.concatenate([q["f"] + b for q, b in zip(got, base)]),
+            [q["colour"] for q in got for _ in range(len(q["f"]))])

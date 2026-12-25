@@ -372,7 +372,7 @@ export interface TplPlot extends TplMapLook { title: string; mode?: string; xSig
   histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
   legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { name: string; slot?: string; unit: "rpm" | "hz"; blades?: number };
   /** LY4: the plot's span in the grid; `cover`: a cell under another plot's span (kept so the cells stay in place) */
-  rowSpan?: number; colSpan?: number; cover?: boolean;
+  rowSpan?: number; colSpan?: number; cover?: boolean; refs?: TplRefs;
   /** US-1: the plot's lines of MADE signals (the template's `made` recipes, by name) and where each stood among the
    *  lines - drawn when the recipe could be made again on the files the template is opened on */
   made?: (Omit<TplSignal, "slot"> & { at?: number })[] }
@@ -389,7 +389,13 @@ export interface TplObject { name: string; kind: string; color?: string; roles: 
   /** UR2: the track coloured by a signal (a mode lane, a speed) - named like a role */
   trackColor?: "state" | "value"; colorSig?: { name: string; slot?: string };
   /** N10: a point aimed at, drawn as points */
-  aim?: "target" | "impact" | "waypoint" | "command"; kindSet?: boolean }
+  aim?: "target" | "impact" | "waypoint" | "command"; kindSet?: boolean; hidden?: boolean; model?: MapObject["model"];
+  /** its velocity (north, east, down) and the two signals drawn as arrows - named like a role */
+  vel?: ({ name: string; slot?: string } | null)[]; vecN?: { name: string; slot?: string }; vecE?: { name: string; slot?: string };
+  /** the object's key in its plot, and the other object of the plot it is aimed from / borrows its attitude from */
+  key?: string; aimFrom?: string; attitudeFrom?: string }
+/** Which objects of the plot (their keys) the map compares and follows; its camera; the place it is compared with (its id in the template). */
+export interface TplRefs { primary?: string; related?: string[]; follow?: string; camera?: string; place?: string }
 export interface TplTab { name: string; rows: number; cols: number; rowSizes?: number[]; colSizes?: number[]; linkX?: boolean;
   linkY?: boolean; runLine?: "hidden" | "shown"; lanes?: { name: string; slot?: string }[]; plots: TplPlot[] }
 /** A file the template takes. file / path: the file it was saved from (to find the same file again when opened). */
@@ -400,6 +406,7 @@ interface ResolvedTab {
   sharedStates?: string[] | null;
   plots: (TplMapLook & { title: string; mode?: string; xSignal?: string | null; xyAlign?: string; fftWindow?: string; fftMethod?: string; fftLog?: boolean; fftFilters?: boolean;
     specN?: number; caption?: string; ylim?: [number, number] | null; tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
+    refs?: TplRefs;
     histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
     legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { sig: string; unit: "rpm" | "hz"; blades?: number };
     signals: { sig: string; color: string | null; width?: number; scale?: number; offset?: number; state?: boolean | null; tOffset?: number | null;
@@ -407,7 +414,8 @@ interface ResolvedTab {
     objects?: { name: string; kind?: string; kindSet?: boolean; color?: string | null; lat: string; lon: string; alt?: string | null; yaw?: string | null; pitch?: string | null;
       roll?: string | null; qw?: string | null; qx?: string | null; qy?: string | null; qz?: string | null; angleUnit?: string; altRef?: string;
       trail?: boolean; size?: number; cls?: MapObject["cls"]; track?: MapObject["track"]; attitudeSource?: "motion"; minSpeed?: number;
-      trackColor?: MapObject["trackColor"]; colorSig?: string | null; aim?: MapObject["aim"] }[] })[];
+      trackColor?: MapObject["trackColor"]; colorSig?: string | null; aim?: MapObject["aim"]; hidden?: boolean; model?: MapObject["model"];
+      vel?: MapObject["vel"]; vecN?: string; vecE?: string; key?: string; aimFrom?: string; attitudeFrom?: string }[] })[];
 }
 /** A condition kept in a template (by signal NAME, so it holds in any file that has the names). */
 export interface TplCondition { id: string; name: string; color: string; text: string; exit?: string; minDur?: number; mergeGap?: number;
@@ -526,6 +534,8 @@ export interface MeshData {
   bounds: { min: [number, number, number]; max: [number, number, number] };
   base: number; top: number;
 }
+/** What the object's window says of a person's own file: metres [length along its front, width, height], the parts that can turn */
+export interface VehicleModel { size: [number, number, number]; triangles: number; drawn: number; parts: string[]; accent: boolean; centred: boolean }
 export function meshQuery(m: import("./store").PlaceModel, lat: number, lon: number, alt?: number): string {
   const q = new URLSearchParams({ path: m.file, lat: String(lat), lon: String(lon), heading: String(m.heading ?? 0), scale: String(m.scale ?? 1), up: m.up ?? (/\.(gltf|glb)$/i.test(m.file) ? "y" : "z") });
   if (alt !== undefined) q.set("alt", String(alt));
@@ -613,6 +623,8 @@ export const api = {
   /** what this recording's navigation is compared with - kept in its names file; null: the usual choice again */
   keepReference: (id: string, reference: string | null) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/reference`, { reference }, "POST"),
   removeNames: (id: string) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, undefined, "DELETE"),
+  besideFiles: (id: string) => call<BesideFiles>(`/api/runs/${encodeURIComponent(id)}/beside`),
+  putBeside: (id: string, body: { kind: BesideKind; path?: string; replace?: boolean; limits?: object[]; places?: object[] }) => call<BesidePut>(`/api/runs/${encodeURIComponent(id)}/beside`, body),
   runChecksFile: (id: string, lang?: string) => call<ChecksFile>(`/api/runs/${encodeURIComponent(id)}/checks-file${lang ? `?lang=${lang}` : ""}`),   // FI 13: names per language
   spectrogram: (signal: string, x0: number | null, x1: number | null, nfft: number, width: number, height: number, fmax: number | null) =>
     call<SpecData>("/api/spectrogram", { signal, x0, x1, nfft, width, height, fmax }),
@@ -900,6 +912,13 @@ export const api = {
   /** A 3D model file (OBJ / STL) as triangles in local east-north-up metres about the origin (routes/places.py) */
   mesh: (m: import("./store").PlaceModel, lat: number, lon: number, alt?: number) =>
     call<MeshData>(`/api/mesh?${meshQuery(m, lat, lon, alt)}`),
+  /** a person's own 3D file as a vehicle's model (backend/svcore/vehicle_model.py); `run`: the recording it may be beside */
+  vehicleModel: (m: import("./store").PlaceModel, run?: string | null) => call<VehicleModel>(`/api/mesh/vehicle?${meshQuery(m, 0, 0)}${run ? `&run=${encodeURIComponent(run)}` : ""}`),
+  vehicleGlb: async (m: import("./store").PlaceModel, run?: string | null) =>
+    (await send(`/api/mesh/vehicle.glb?${meshQuery(m, 0, 0)}${run ? `&run=${encodeURIComponent(run)}` : ""}`, undefined, "GET")).arrayBuffer(),
+  /** the kind and the 3D file chosen for the maps' objects (siteModels.ts): the automatic report draws the same */
+  objectsDrawn: (objects: { run: string; lat: string; kind?: string; model?: import("./store").PlaceModel }[]) =>
+    call<{ objects: number }>("/api/objects/drawn", { objects }, "PUT"),
   /** P1: the objects (and places) as one KML file for Google Earth */
   exportKml: (path: string, title: string, objects: object[], rate = 10, places: object[] = []) =>
     call<FlightExport>("/api/export/kml", { path, title, objects, rate, places }),
@@ -1114,6 +1133,10 @@ export interface ChecksFileResult { name: string; status: "pass" | "fail" | "err
   window?: string; violations?: number; first?: number; worstT?: number; message?: string;
   /** CC11: a requirement of another kind (settle, overshoot, rise, sserror, rate, track, order) - its measured value */
   kind?: string; value?: number | null; limit?: number }
+/** The files beside a recording that it is judged by (backend/app/beside.py); no `stem`: it has no file of its own */
+export type BesideKind = "checks" | "site" | "model";
+export type BesideFiles = Record<BesideKind, { file: string | null; error?: string }> & { stem?: string };
+export interface BesidePut { file?: string; exists?: string; saved?: number; kept?: number; left?: number; filled?: number; used?: string[]; places?: import("./store").Place[]; run?: RunInfo }
 export interface ChecksFile { file: string | null; error?: string; results: ChecksFileResult[] }
 /** T25: the error A − B over some time. */
 interface ErrStat { n: number; rms?: number; mean?: number; maxAbs?: number; tMaxAbs?: number }

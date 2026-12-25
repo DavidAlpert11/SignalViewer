@@ -162,7 +162,7 @@ def scene_data(store, spec: Dict) -> Dict:
     from app.routes.export import acmi_objects
     sc = spec.get("scene") or {}
     geo = spec.get("geo") or {}
-    want = sc.get("objects") or geo.get("objects") or []
+    want = [_as_drawn(store, o) for o in sc.get("objects") or geo.get("objects") or []]
     try:
         raw = acmi_objects([o for o in want if o.get("lat") and o.get("lon")], store)
     except (HTTPException, KeyError) as err:
@@ -171,6 +171,7 @@ def scene_data(store, spec: Dict) -> Dict:
     reaches = {o.get("name"): o.get("reach") for o in want}        # INS-L: the vehicle's half size (m), where it is known
     hidden = {o.get("name") for o in want if o.get("hidden")}      # P6
     looks = {o.get("name"): o.get("track") for o in want}
+    models: Dict[str, Tuple[Dict, Optional[str]]] = {str(o.get("name")): (o["model"], o.get("run")) for o in want if o.get("model") and not o.get("aim")}
     objs: List[Dict] = []
     for o in raw:
         t, lat, lon, alt = (np.asarray(o[k], dtype=np.float64) for k in ("t", "lat", "lon", "alt"))
@@ -185,7 +186,8 @@ def scene_data(store, spec: Dict) -> Dict:
         objs.append({"name": o["name"], "color": o["color"] or "#3d8bfd", "kind": o["kind"] if o["kind"] in KINDS else "aircraft",
                      "size": float(sizes.get(o["name"]) or 26), "reach": reaches.get(o["name"]) or None,
                      "track": looks.get(o["name"]) if looks.get(o["name"]) in ("dash", "points") else None, "t": d[0], "lat": d[1], "lon": d[2], "alt": d[3],
-                     "roll": d[4], "pitch": d[5], "yaw": d[6], "own": o["yaw"] is not None, "hidden": o["name"] in hidden})
+                     "roll": d[4], "pitch": d[5], "yaw": d[6], "own": o["yaw"] is not None, "hidden": o["name"] in hidden,
+                     "own_model": _own_model(store, *models[o["name"]]) if o["name"] in models else None})
     if not objs:
         raise ValueError("The 3D view has no object with a position to draw.")
     shown = [o for o in objs if not o["hidden"]] or objs       # P6: the box (Fit) leaves hidden objects out
@@ -263,6 +265,47 @@ def scene_data(store, spec: Dict) -> Dict:
             "camera": sc.get("camera") if sc.get("camera") in ("free", "centre") else None}
 
 
+def _as_drawn(store, o: Dict) -> Dict:
+    """An object with the kind nobody chose for it ("aircraft" by default, or none): as the app's map draws it - one rule
+    (sites.vehicle_drawn). The app sends what it shows."""
+    rid = str(o.get("run") or str(o.get("lat") or "").split("/", 1)[0])
+    if o.get("kind") not in (None, "", "aircraft") or o.get("kindSet") or not rid:
+        return o
+    from app.sites import vehicle_drawn
+    try:
+        d = vehicle_drawn(store, rid, str(o.get("lat") or ""))
+    except (KeyError, AttributeError):                    # a made signal's object, a store of a test
+        return o
+    return {**o, "kind": d["kind"], "run": rid, **({"model": d["model"]} if d.get("model") and not o.get("model") else {}),
+            **({"reach": d["reach"]} if d["reach"] and not o.get("reach") else {})}
+
+
+def _own_model(store, m: Dict, rid: Optional[str]) -> Optional[Dict]:
+    """The person's own 3D file of a vehicle (svcore/vehicle_model.py) unpacked for the page; None: it cannot be read - the
+    built-in model of its kind is drawn, and the app has said why."""
+    from svcore.vehicle_model import MOST_PAGE, made
+    try:
+        folders = store.folders_of(rid) if hasattr(store, "folders_of") else ()
+        got = made(m, folders, MOST_PAGE)
+        return {**_unpacked(got["glb"]), "size": got["size"], "nodes": got["parts"], "still": _triangles(_unpacked(made(m, folders, 4000)["glb"]))}
+    except (ValueError, OSError, TypeError, struct.error):
+        return None
+
+
+def _triangles(m: Dict) -> Tuple[np.ndarray, List[Optional[str]]]:
+    """A packed model as triangles (M, 3, 3) - its nose, up, right - and each one's colour (None: the object's)."""
+    tris, cols = [], []
+    for q in m["parts"]:
+        p = np.frombuffer(base64.b64decode(q["p"]), "<i2").reshape(-1, 3) * q["k"]
+        x, y, z, w = q["q"]
+        r = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                      [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+        t = (p @ r.T + np.asarray(q["at"]))[np.frombuffer(base64.b64decode(q["i"]), "<u2").reshape(-1, 3)]
+        tris.append(t)
+        cols += [None if q["tint"] else q["color"]] * len(t)
+    return np.concatenate(tris), cols
+
+
 def moving_of(store, rid: str, kind: str, t: np.ndarray) -> List[Dict]:
     """WA-14: the vehicle's moving parts at the times `t`, from this recording's own signals (svcore/moving.py)."""
     from svcore import moving
@@ -274,14 +317,14 @@ def moving_of(store, rid: str, kind: str, t: np.ndarray) -> List[Dict]:
 def _moving(store, objs: List[Dict], want: List[Dict]) -> None:
     """The recording's own vehicle: an object with an attitude, or the only one of its recording (a car's GPS)."""
     by_name = {str(w.get("name")): w for w in want}
-    runs = [str(w.get("lat") or "").split("/", 1)[0] for w in want if not w.get("aim")]
+    runs = [str(w.get("run") or str(w.get("lat") or "").split("/", 1)[0]) for w in want if not w.get("aim")]
     for o in objs:
         w = by_name.get(o["name"]) or {}
-        rid = str(w.get("lat") or "").split("/", 1)[0]
+        rid = str(w.get("run") or str(w.get("lat") or "").split("/", 1)[0])
         o["moving"] = []
         if rid and not w.get("aim") and (any(w.get(k) for k in ("roll", "pitch", "yaw", "qw")) or runs.count(rid) == 1):
             try:
-                o["moving"] = moving_of(store, rid, o["kind"], o["t"])
+                o["moving"] = [q for q in moving_of(store, rid, o["kind"], o["t"]) if not o.get("own_model") or q["node"] in o["own_model"]["nodes"]]
             except (KeyError, ValueError):                # the model then stands still: never the page's end
                 pass
 
@@ -347,6 +390,13 @@ def _layers(store, objs: List[Dict], want: List[Dict], sc: Dict, lat0: float, lo
             o["events"] += [{"t": float(a), "kind": "mode", "text": str(b)[:60]} for a, b in list(w.get("states") or []) if o["t"][0] <= float(a) <= o["t"][-1]]
 
 
+def _turned(yaw: float, pitch: float, roll: float, f, right, up):
+    """A vehicle's own axes (its nose, right, up; radians) as east, north, up: roll + = the right wing down, pitch + = the nose up."""
+    r1, u1 = right * math.cos(roll) + up * math.sin(roll), -right * math.sin(roll) + up * math.cos(roll)
+    f2, u2 = f * math.cos(pitch) - u1 * math.sin(pitch), f * math.sin(pitch) + u1 * math.cos(pitch)
+    return f2 * math.sin(yaw) + r1 * math.cos(yaw), f2 * math.cos(yaw) - r1 * math.sin(yaw), u2
+
+
 OUTLINE: List[List[Tuple[float, float, float]]] = [[(1, 0, 0), (-.8, .8, 0), (-.4, 0, 0), (-.8, -.8, 0), (1, 0, 0)], [(-.4, 0, 0), (-.9, 0, .45), (-.8, 0, 0)]]   # as the app's relief.ts
 
 
@@ -373,9 +423,8 @@ def _relief(o: Dict) -> Optional[Dict]:
             for part in OUTLINE:
                 pts = []
                 for f, right, up in part:
-                    r1, u1 = right * math.cos(r) + up * math.sin(r), -right * math.sin(r) + up * math.cos(r)      # roll right: the right wing down
-                    f2, u2 = f * math.cos(p) - u1 * math.sin(p), f * math.sin(p) + u1 * math.cos(p)                 # pitch up: the nose up
-                    pts.append([e[i] + size * (f2 * math.sin(y) + r1 * math.cos(y)), n[i] + size * (f2 * math.cos(y) - r1 * math.sin(y)), u[i] + size * u2])
+                    de, dn, du = _turned(y, p, r, f, right, up)
+                    pts.append([e[i] + size * de, n[i] + size * dn, u[i] + size * du])
                 craft.append(pts)
     # across its longest direction, from the south: the map keeps its north up there
     _val, vec = np.linalg.eigh(np.cov(np.vstack([e, n])))
@@ -520,7 +569,10 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
             ax.plot(o["e"][tr], o["n"][tr], z[tr], color=o["color"], lw=1.8 * lw, ls=(0, (4, 2.5)) if o["track"] == "dash" else "-",
                     zorder=3.1 if o["track"] == "dash" else 3, label=o["name"])
         ax.plot([o["e"][a], o["e"][a]], [o["n"][a], o["n"][a]], [o["g"][a] * ex, z[a]], color=o["color"], lw=0.8 * scale, alpha=0.6, zorder=3)
-        ax.scatter([o["e"][a]], [o["n"][a]], [z[a]], s=40 * scale * scale, c=o["color"], edgecolors=paper, linewidths=1.2 * scale, zorder=5, depthshade=False)
+        if o.get("own_model"):                         # the person's own model, at its size or as large as is seen
+            _draw_own(ax, o, a, z[a], max(E1 - E0, N1 - N0) * 0.05)
+        else:
+            ax.scatter([o["e"][a]], [o["n"][a]], [z[a]], s=40 * scale * scale, c=o["color"], edgecolors=paper, linewidths=1.2 * scale, zorder=5, depthshade=False)
     if rel:                                            # WA-9: the picture reads in space as the page does
         c0 = next((o["color"] for o in sd["objects"] if o["name"] == sd.get("primary")), sd["objects"][0]["color"])
         for line, col, wid, al in [(x, c0, .7, .45) for x in rel["drops"]] + [(rel["ground"], c0, .9, .7)] + [(x, c0, .9, .85) for x in rel["craft"]]:
@@ -539,17 +591,10 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
             continue                                    # outside the ground shown
         pc = p.get("color") or "#d29922"
         if p.get("tris") is not None:                   # IN9: a body / a 3D model - its faces, lit from the north-west
-            from matplotlib.colors import to_rgb
-            from mpl_toolkits.mplot3d.art3d import Poly3DCollection
             tr = p["tris"]
             if len(tr) > 4000:
                 tr = tr[:: int(math.ceil(len(tr) / 4000))]
-            nrm = np.cross(tr[:, 1] - tr[:, 0], tr[:, 2] - tr[:, 0])
-            nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-12)
-            lit = 0.55 + 0.45 * np.abs(nrm @ np.array([-0.4, 0.5, 0.77]))
-            rgb = np.array(to_rgb(p.get("color") or "#8b949e"))
-            pc3 = Poly3DCollection(tr * np.array([1.0, 1.0, ex]), facecolors=np.clip(lit[:, None] * rgb, 0, 1), edgecolors="none", zorder=2.2)
-            ax.add_collection3d(pc3)
+            _lit(ax, tr, tr * np.array([1.0, 1.0, ex]), [p.get("color") or "#8b949e"], 2.2)
             if p.get("name") and p["kind"] == "area":
                 names.append((float(np.mean(p["e"])), float(np.mean(p["n"])), float(tr[:, :, 2].max()) * ex + pole, p["name"]))
             continue
@@ -580,6 +625,13 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
         if not site:                                   # its square is cut at its own edges: larger than the page, so nothing is
             ax.set_position((-0.3, -0.36, 1.6, 1.6))
         ax.view_init(elev=24 if site or aside else 34, azim=math.degrees(math.atan2(rel["side"][1], rel["side"][0])) if rel and aside and not site else -62)
+        if not site:                                   # a small flight high over the ground is not cut at the page's edge: from further
+            way = [(o["e"][i], o["n"][i], o["u"][i] * ex) for o in sd["objects"] if not o.get("hidden") for i in np.linspace(0, len(o["t"]) - 1, 60).astype(int)]
+            for zoom in (1.0, 0.8, 0.65, 0.5, 0.4, 0.3):
+                ax.set_box_aspect((E1 - E0, N1 - N0, max(1.0, float(zs.max() - zs.min()))), zoom=zoom)
+                on = fig.transFigure.inverted().transform([_on_page(ax, *q) for q in way])
+                if on.min() > 0.03 and on.max() < 0.97:
+                    break
     _names(fig, ax, names, marks, ink, paper, scale)
     leg = fig.legend(*ax.get_legend_handles_labels(), loc="upper left", fontsize=8 * scale, framealpha=0.85, facecolor=paper, edgecolor="none")
     for txt in leg.get_texts():
@@ -598,6 +650,25 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     fig.savefig(buf, format=fmt, facecolor=paper)
     plt.close(fig)
     return buf.getvalue()
+
+
+def _lit(ax, true: np.ndarray, drawn: np.ndarray, colours: List[str], zorder: float) -> None:
+    """Triangles as a solid lit from the north-west (`true`: their shape with no exaggeration; a colour for all, or one each)."""
+    from matplotlib.colors import to_rgb
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+    nrm = np.cross(true[:, 1] - true[:, 0], true[:, 2] - true[:, 0])
+    nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-12)
+    lit = 0.55 + 0.45 * np.abs(nrm @ np.array([-0.4, 0.5, 0.77]))
+    ax.add_collection3d(Poly3DCollection(drawn, facecolors=np.clip(lit[:, None] * np.array([to_rgb(c) for c in colours]), 0, 1), edgecolors="none", zorder=zorder))
+
+
+def _draw_own(ax, o: Dict, a: int, z: float, least: float) -> None:
+    """A person's own model in the still picture, turned as the vehicle is at that moment; at least `least` metres to its edge."""
+    tris, cols = o["own_model"]["still"]
+    yaw, pitch, roll = (math.radians(float(o[k][a])) if np.isfinite(o[k][a]) else 0.0 for k in ("yaw", "pitch", "roll"))
+    k = max(1.0, least / max(float(np.linalg.norm(tris.reshape(-1, 3), axis=1).max()), 1e-9))
+    t = np.stack(_turned(yaw, pitch, roll, tris[..., 0] * k, tris[..., 2] * k, tris[..., 1] * k), axis=-1) + np.array([o["e"][a], o["n"][a], z])
+    _lit(ax, t, t, [c or o["color"] for c in cols], 5)
 
 
 def _on_page(ax, x: float, y: float, z: float) -> Tuple[float, float]:
@@ -682,38 +753,42 @@ def model(kind: str) -> Optional[Dict]:
     path = next((p for p in (os.path.join(d, f"{kind}.glb") for d in MODEL_DIRS) if os.path.exists(p)), "")
     try:
         with open(path, "rb") as f:
-            b = f.read()
-        jl = struct.unpack("<I", b[12:16])[0]
-        j = json.loads(b[20:20 + jl])
-        bin_ = b[20 + jl + 8:]
-        types = {5126: np.float32, 5123: np.uint16, 5125: np.uint32, 5121: np.uint8}
-        sizes = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
-
-        def acc(i):
-            a = j["accessors"][i]
-            v = j["bufferViews"][a["bufferView"]]
-            off = v.get("byteOffset", 0) + a.get("byteOffset", 0)
-            dt = types[a["componentType"]]
-            n = a["count"] * sizes[a["type"]]
-            return np.frombuffer(bin_, dtype=dt, count=n, offset=off)
-        parts = []
-        where = [(n, prim) for n in j["nodes"] if "mesh" in n for prim in j["meshes"][n["mesh"]]["primitives"]]
-        for node, prim in where:
-            mat = j.get("materials", [{}])[prim.get("material", 0)] if j.get("materials") else {}
-            pbr = mat.get("pbrMetallicRoughness") or {}
-            col = np.array((pbr.get("baseColorFactor") or [1, 1, 1, 1])[:3], dtype=np.float64)
-            col = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.power(col, 1 / 2.4) - 0.055)          # the file's colours are linear
-            at = prim["attributes"]
-            p, nn = acc(at["POSITION"]), acc(at["NORMAL"])
-            shade = acc(at["COLOR_0"])[::4] if "COLOR_0" in at else np.zeros(0, np.uint8)
-            k = float(np.abs(p).max()) / 32000 or 1.0
-            parts.append({"node": node.get("name") or "", "at": node.get("translation") or [0, 0, 0], "q": node.get("rotation") or [0, 0, 0, 1], "k": k,
-                          "p": _b64(np.round(p / k), "<i2"), "n": _b64(np.round(nn * 127), "i1"), "a": _b64(shade, "u1"), "i": _b64(acc(prim["indices"]), "<u2"),
-                          "tint": mat.get("name") == "accent", "color": "#%02x%02x%02x" % tuple(int(round(255 * c)) for c in np.clip(col, 0, 1)),
-                          "rough": pbr.get("roughnessFactor", 1), "metal": pbr.get("metallicFactor", 1)})
-        return {"parts": parts}
+            return _unpacked(f.read())
     except (OSError, KeyError, IndexError, ValueError, struct.error):
         return None                                   # a missing / unreadable model: the page draws a dart
+
+
+def _unpacked(b: bytes) -> Dict:
+    """A .glb of these conventions as `model` says."""
+    jl = struct.unpack("<I", b[12:16])[0]
+    j = json.loads(b[20:20 + jl])
+    bin_ = b[20 + jl + 8:]
+    types = {5126: np.float32, 5123: np.uint16, 5125: np.uint32, 5121: np.uint8}
+    sizes = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+
+    def acc(i):
+        a = j["accessors"][i]
+        v = j["bufferViews"][a["bufferView"]]
+        off = v.get("byteOffset", 0) + a.get("byteOffset", 0)
+        dt = types[a["componentType"]]
+        n = a["count"] * sizes[a["type"]]
+        return np.frombuffer(bin_, dtype=dt, count=n, offset=off)
+    parts = []
+    where = [(n, prim) for n in j["nodes"] if "mesh" in n for prim in j["meshes"][n["mesh"]]["primitives"]]
+    for node, prim in where:
+        mat = j.get("materials", [{}])[prim.get("material", 0)] if j.get("materials") else {}
+        pbr = mat.get("pbrMetallicRoughness") or {}
+        col = np.array((pbr.get("baseColorFactor") or [1, 1, 1, 1])[:3], dtype=np.float64)
+        col = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.power(col, 1 / 2.4) - 0.055)          # the file's colours are linear
+        at = prim["attributes"]
+        p, nn = acc(at["POSITION"]), acc(at["NORMAL"])
+        shade = acc(at["COLOR_0"])[::4] if "COLOR_0" in at else np.zeros(0, np.uint8)
+        k = float(np.abs(p).max()) / 32000 or 1.0
+        parts.append({"node": node.get("name") or "", "at": node.get("translation") or [0, 0, 0], "q": node.get("rotation") or [0, 0, 0, 1], "k": k,
+                      "p": _b64(np.round(p / k), "<i2"), "n": _b64(np.round(nn * 127), "i1"), "a": _b64(shade, "u1"), "i": _b64(acc(prim["indices"]), "<u2"),
+                      "tint": mat.get("name") == "accent", "color": "#%02x%02x%02x" % tuple(int(round(255 * c)) for c in np.clip(col, 0, 1)),
+                      "rough": pbr.get("roughnessFactor", 1), "metal": pbr.get("metallicFactor", 1)})
+    return {"parts": parts}
 
 
 def _layer_data(o: Dict) -> Dict:
@@ -772,12 +847,13 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
             if img is not None:
                 far_tex[th] = _jpeg(img)
                 used |= u
-    kinds = sorted({o["kind"] for o in sd["objects"]})
+    kinds = sorted({o["kind"] for o in sd["objects"] if not o.get("own_model")})
+    own = {id(o): f"own{k}" for k, o in enumerate(sd["objects"]) if o.get("own_model")}
     data = {
         "title": sd["title"], "extent": list(sd["extent"]), "origin": list(sd["origin"]), "grid": GRID,
         "heights": _r(sd["heights"].ravel(), 1), "textures": tex, "cursor": sd["cursor"], "dark": dark, "tail": sd.get("tail"), "tailGhost": bool(sd.get("tailGhost")),
         "follow": sd.get("follow"), "camera": sd.get("camera"), "pair": {"primary": sd.get("primary"), "secondary": sd.get("secondary")},
-        "models": {k: model(k) for k in kinds}, "ex": 1,
+        "models": {**{k: model(k) for k in kinds}, **{own[id(o)]: {"parts": o["own_model"]["parts"], "own": True} for o in sd["objects"] if id(o) in own}}, "ex": 1,
         "far": ({"extent": list(sd["far"]["extent"]), "heights": _r(sd["far"]["heights"].ravel(), 1), "textures": far_tex}
                 if sd.get("far") else None),
         "step": sd.get("step"), "sun": sd.get("sun"), "story": sd.get("story") or [],
@@ -790,7 +866,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "S": {**STRINGS.get(lang, STRINGS["en"]), "units": sd.get("units", "metric")},
         "names": sd.get("names", True), "trackWidth": sd.get("trackWidth", 2.5),
         "fallback": "data:image/png;base64," + base64.b64encode(fallback_png if fallback_png is not None else render(sd, "png", theme, 1.4)).decode(),
-        "objects": [{"name": o["name"], "color": o["color"], "kind": o["kind"], "size": o["size"], **({"reach": o["reach"]} if o["reach"] else {}), "track": o["track"], "hidden": bool(o.get("hidden")), "t": _r(o["t"], 3),
+        "objects": [{"name": o["name"], "color": o["color"], "kind": o["kind"], "size": o["size"], **({"model": own[id(o)]} if id(o) in own else {"reach": o["reach"]} if o["reach"] else {}), "track": o["track"], "hidden": bool(o.get("hidden")), "t": _r(o["t"], 3),
                      "e": _r(o["e"], 2), "n": _r(o["n"], 2), "u": _r(o["u"], 2), "g": _r(o["g"], 1),
                      "roll": _nan_none(o["roll"], 2), "pitch": _nan_none(o["pitch"], 2), "yaw": _nan_none(o["yaw"], 2),
                      **_layer_data(o)} for o in sd["objects"]],
@@ -803,7 +879,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
     S = data["S"]
     shown = S["embedded3d"].format(tex=", ".join(S[k] for k in tex) or S["none"], grid=GRID,
                                    step=S["gridOf"].format(w=_grid_words(step)) if step else "", n=len(data["objects"]), pts=POINTS,
-                                   kinds=", ".join(S["kinds"].get(k, k) for k in kinds))
+                                   kinds=", ".join([S["kinds"].get(k, k) for k in kinds] + ([S["ownModel"]] if own else [])))
     with open(os.path.join(ASSETS, "scene3d.html"), encoding="utf-8") as f:
         page = f.read()
     with open(os.path.join(ASSETS, "three.min.js"), encoding="utf-8") as f:

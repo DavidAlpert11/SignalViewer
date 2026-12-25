@@ -96,7 +96,7 @@ export function plotSpec(tab: Tab, saved: Plot, index: number, plotLabel: string
     const modes = plot.showEvents === false ? undefined : (plot.relief ? st.chainOf[refRun]?.res.answer?.modes : undefined) ?? (plot.showEvents ? st.runModes[refRun]?.at : undefined);
     const modesFor = modes?.length ? refObj?.id : undefined;
     return { title: plot.title || plotLabel.replace("{n}", String(index + 1)), caption: plot.caption || "", mode: "3d", signals: [], geo: geoSpec(plot),
-      scene: { objects: objs.map((o) => ({ ...trackRequest(o, objs), kind: shownKind(o, st.runs), reach: statedReach(o, st.runs), ...(o.hidden ? { hidden: true } : {}),
+      scene: { objects: objs.map((o) => ({ ...trackRequest(o, objs), kind: shownKind(o, st.runs), kindSet: true, run: runOfId(o.lat, st.runs) ?? undefined, reach: statedReach(o, st.runs), ...(o.hidden ? { hidden: true } : {}),
         ...(o.aimFrom ? { aimFrom: nameOf(o.aimFrom) ?? undefined } : {}), ...(o.id === modesFor ? { states: modes!.map((m) => [m.t, m.name]) } : {}) })), follow: nameOf(plot.followObject),
         camera: mapCamera(plot) === "object" ? "centre" : "free", ...(plot.mode === "geo" && !plot.followObject ? { above: true } : {}), ...pairNames(plot),
         // RP 6: the page draws what the map showed - its height profile, the log's events (shown unless turned off)
