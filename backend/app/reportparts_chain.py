@@ -976,7 +976,7 @@ def _answer(p: Part, r: Dict, s: str, many: bool) -> None:
     if card["foot"]:
         p.say("*%s*" % card["foot"])
     if (head or card["rows"]) and not many and s in STAGE["en"]:
-        p.say("### %s" % {"en": "Every check of this stage", "he": "כל הבדיקות של השלב הזה"}[p.lang if p.lang == "he" else "en"])
+        p.say("#### %s" % {"en": "Every check of this stage", "he": "כל הבדיקות של השלב הזה"}[p.lang if p.lang == "he" else "en"])
 
 
 def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):

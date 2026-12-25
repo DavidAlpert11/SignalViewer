@@ -51,7 +51,11 @@ def _above_ground(store, rid: str) -> float:
         if c.get("pos") != "lla" or not all(p.get(k) for k in ("lat", "lon", "alt")):
             continue
         t, la = (np.asarray(v, float) for v in store.signal(p["lat"]["id"]))
-        lo, al = (np.interp(t, *(np.asarray(v, float)[np.isfinite(np.asarray(y, float))] for v in (x, y))) for x, y in (store.signal(p[k]["id"]) for k in ("lon", "alt")))
+        on = []
+        for k_ in ("lon", "alt"):
+            x, y = (np.asarray(v, float) for v in store.signal(p[k_]["id"]))
+            on.append(np.interp(t, x[np.isfinite(y)], y[np.isfinite(y)]) if np.isfinite(y).any() else np.full(len(t), np.nan))
+        lo, al = on
         ok = np.isfinite(la) & np.isfinite(lo) & np.isfinite(al)
         if ok.sum() < 20:
             continue
