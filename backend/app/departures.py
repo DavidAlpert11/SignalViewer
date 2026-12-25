@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 W: Dict[str, Dict[str, str]] = {
     "en": {
         "wp": "Waypoint {k} was passed {d} m away", "wp_others": "the others within {m} m", "wp_skip": "Waypoint {k} was skipped: {d} m at the nearest",
-        "wp_believed": "guidance itself recorded {b} m to it at that moment", "wp_what": "waypoint {k} missed",
+        "wp_believed": "guidance itself recorded {b} m to it at that moment", "wp_what": "waypoint {k} missed", "runs": "in {k} of {n} runs, the worst {run}", "runs1": "in 1 of {n} runs: {run}",
         "loop": "{m} was up to {d} away from its command", "loop_usual": "usually within {u}", "loop_step": "more ({m}) only while it was answering a step of its command", "loop_what": "{m} away from its command",
         "nav_usual": "usual for {g} here: {n} m, its delay taken out", "nav_own": "usual between them: {n} m", "nav_what": "{o} away from {r}",
         "stand1": "{list} stood at its {edge} value, {v}", "stand": "{list} stood at the end of their range", "max": "highest", "min": "lowest",
@@ -35,7 +35,7 @@ W: Dict[str, Dict[str, str]] = {
         },
     "he": {
         "wp": "נקודת ציון {k} נחלפה במרחק {d} מ׳", "wp_others": "האחרות בתוך {m} מ׳", "wp_skip": "נקודת ציון {k} דולגה: {d} מ׳ בקרוב ביותר",
-        "wp_believed": "ההנחיה עצמה הקליטה באותו רגע {b} מ׳ אליה", "wp_what": "נקודת ציון {k} הוחמצה",
+        "wp_believed": "ההנחיה עצמה הקליטה באותו רגע {b} מ׳ אליה", "wp_what": "נקודת ציון {k} הוחמצה", "runs": "ב־{k} מתוך {n} ריצות, הגרועה {run}", "runs1": "ב־1 מתוך {n} ריצות: {run}",
         "loop": "{m} התרחק עד {d} מהפקודה שלו", "loop_usual": "בדרך כלל בתוך {u}", "loop_step": "יותר ({m}) רק כשענה למדרגה בפקודה שלו", "loop_what": "{m} רחוק מהפקודה שלו",
         "nav_usual": "הרגיל כאן ל־{g}: {n} מ׳, בלי ההשהיה שלו", "nav_own": "הרגיל ביניהם: {n} מ׳", "nav_what": "{o} רחוק מ־{r}",
         "stand1": "{list} עמד בערך {edge} שלו, {v}", "stand": "{list} עמדו בקצה התחום שלהם", "max": "הגבוה ביותר", "min": "הנמוך ביותר",
@@ -459,11 +459,31 @@ def _moment(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return out
 
 
+def across(lists: Sequence[Tuple[str, List[Dict[str, Any]]]]) -> List[Dict[str, Any]]:
+    """The departures of several runs as ONE list: the same thing in many of them is one item - its worst run's, with `runs`
+    (how many it was in, also where another led that moment) and `run` (the worst). The same order of weight as for one run:
+    an aim missed first, then the weights added over the runs - what is heavy in one can lead what is slight in all."""
+    seen: Dict[str, set] = {}
+    total: Dict[str, float] = {}
+    best: Dict[str, Tuple[str, Dict[str, Any]]] = {}
+    for run, items in lists:
+        for q in items:
+            for x in [q] + q["with"]:
+                seen.setdefault(x["id"], set()).add(run)
+                total[x["id"]] = total.get(x["id"], 0.0) + x["weight"]
+            if q["id"] not in best or q["weight"] > best[q["id"]][1]["weight"]:
+                best[q["id"]] = (run, q)
+    out = [{**q, "run": run, "runs": len(seen[k]), "of": len(lists), "weight": total[k]} for k, (run, q) in best.items()]
+    return sorted(out, key=lambda q: (not q["aim"], -q["runs"] if q["aim"] else 0, -q["weight"]))
+
+
 def text_of(it: Dict[str, Any], lang: str = "en", bold: bool = True, more: bool = True) -> str:
     """One departure as a sentence: what, how far, when and for how long, against what."""
     w = W.get(lang, W["en"])
     head = it["head"]
     out = "**%s**" % head if bold else head
+    if it.get("of", 1) > 1:
+        out += ", " + w["runs" if it["runs"] > 1 else "runs1"].format(k=it["runs"], n=it["of"], run=iso(it["run"]))
     rest = [x for x in it["more"] if x]
     if rest and more:
         out += ", " + rest[0] + (w["in"].format(p=iso(it["mode"])) if it.get("mode") else "") + ("; " + "; ".join(rest[1:]) if len(rest) > 1 else "")
