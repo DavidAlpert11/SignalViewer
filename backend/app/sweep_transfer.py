@@ -286,7 +286,7 @@ def called(r: Dict, lang: str) -> Dict:
     src = (r.get("verdict") or {}).get("source")
     if not src or src != r.get("column") and src not in r.get("params", []):
         return r
-    from svcore.sweep.boss_page import stem
+    from svcore.sweep.naming import stem
 
     from app.sweep_decision import TABLE
     word = TABLE.get(lang, "table")

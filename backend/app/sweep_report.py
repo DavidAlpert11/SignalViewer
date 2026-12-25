@@ -67,7 +67,7 @@ def _value(a: Dict, name: str, i: int):
 
 def _shown(a: Dict, name: str, i: int):
     """... as a person reads it: a table by its own name, as everywhere (design_A)."""
-    from svcore.sweep.boss_page import stem
+    from svcore.sweep.naming import stem
     v = _value(a, name, i)
     return stem(v) if name == sweep.SOURCE and isinstance(v, str) else v
 

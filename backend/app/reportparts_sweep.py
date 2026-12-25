@@ -201,7 +201,7 @@ def missed_tables(p: Part, m: Dict[str, Any], L: Dict[str, str], h: str, limits:
     from app.reportparts_base import fmt
     S_ = p.S
     txt = lambda v: fmt(v) if isinstance(v, (int, float)) else str(v if v is not None else "")      # noqa: E731
-    from svcore.sweep.boss_page import stem
+    from svcore.sweep.naming import stem
     goals = [o["column"] for o in next((x["best"]["goals"] for x in m["each"] if x["best"] and x["best"].get("goals")), [])] or ([m["goal"]] if m.get("goal") else [])
     val = lambda c, v: stem(txt(v)) if c == SOURCE else txt(v)                                          # noqa: E731
 
@@ -348,7 +348,7 @@ def pareto(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], h: 
 def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], h: str) -> None:
     """design choices: each branch at its own best tuning (svcore/sweep/options.answer_tree)"""
     from app.reportparts_base import fmt_column
-    from svcore.sweep.boss_page import stem
+    from svcore.sweep.naming import stem
     from svcore.sweep.evaluate import source_of
     from svcore.sweep.options import answer_tree
     S_ = p.S

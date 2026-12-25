@@ -212,6 +212,7 @@ export const he: typeof en = {
   cc_h_program: "התוכנית השתנתה בין סבב {was} לסבב {now}: התוצאות הן של שתי תוכניות",
   cc_h_program_in: "התוכנית השתנתה באמצע סבב {now}: התוצאות שלו הן של שתי תוכניות",
   cc_h_no_result: "ל-{k} מתוך {of} שורות אין תוצאה",
+  cc_h_part_set: "ל-{set} אין תוצאה ב-{at}: הוא לא מושווה לטוב ביותר",
   cc_h_part: "{k} מתוך {of} צירופים לא נמדדו בכל {col}: הם לא מושווים לטוב ביותר",
   cc_h_pic: "{goal} לפי {input}",
   cc_h_pic_scenario: "{goal} לפי {input}, צבע לכל {col}",

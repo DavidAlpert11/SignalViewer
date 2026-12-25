@@ -96,7 +96,7 @@ def _head(p: Part, c: Dict[str, Any], short: bool, mine: bool = False) -> bool:
     its reason, or that nothing was chosen and the best so far, or why there is no best yet. Then what it stands on. short: the
     head alone. mine: the person's own conclusion stands above (never beside it that there is none). Whether there is one the picture is of."""
     from app.report_words import WORDS
-    from svcore.sweep.boss_page import stem
+    from svcore.sweep.naming import stem
     from svcore.sweep.conclude import exact, known, show, worded
     from svcore.sweep import SOURCE
     W = WORDS.get(p.lang) or WORDS["en"]

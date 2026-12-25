@@ -17,7 +17,8 @@ import numpy as np
 import pandas as pd
 
 from svcore.sweep.conclude import exact, known, said
-from svcore.sweep.evaluate import Prepared, _goal_blank, _py, _run_meets, answer, is_ready, prepare, said_of_tables, source_of
+from svcore.sweep.evaluate import Prepared, _goal_blank, _py, _run_meets, answer, is_ready, lacks_at, prepare, said_of_tables, source_of
+from svcore.sweep.naming import called
 
 ROWS = 500                                   # combinations told one by one where they were measured
 LIMITS = 2                                   # limits on other outputs told beside the goal
@@ -276,7 +277,7 @@ class _Head:
         if not np.isfinite(r).any():
             return _line([said("h_without_none", at=_at(gone), k=int((d["#complete"] == 1).sum()))]) if self.conds and not self.open_of(p, d) else _line([])
         i = int(np.argmin(r))
-        from svcore.sweep.boss_page import stem
+        from svcore.sweep.naming import stem
         src = source_of(p.df)
         code = ("h_without_max" if self.max else "h_without_min") + ("" if self.conds else "_all")
         return _line([said(code, at=_at(gone), goal=self.goal, then=_py(d["#goal"][i]), set=_set({k: _py(d[k][i]) for k in p.params if k != src}) + (f" ({stem(str(d[src][i]))})" if src in d else ""))], "none")
@@ -446,7 +447,12 @@ class _Head:
                 out.append(said("h_no_result", k=on["no_result"], of=on["rows"]))
             part = int((~self.complete).sum())
             if part and self.complete.any() and state in ("ok", "luck"):
-                out.append(said("h_part", k=part, of=self.p.n_sets, col=" + ".join(self.p.holds)))
+                i = int(np.flatnonzero(~self.complete)[0])
+                at = lacks_at(self.p, self.q, i) if part == 1 else []
+                if 0 < len(at) <= FEW:                     # one, and what it lacks is short to say: it is named
+                    out.append(said("h_part_set", set=called({c: _py(self.p.df[c].iloc[int(self.p.first_row[i])]) for c in self.p.params}), at="; ".join(_set(x) for x in at)))
+                else:
+                    out.append(said("h_part", k=part, of=self.p.n_sets, col=" + ".join(self.p.holds)))
         return out
 
     def titles(self, state: str, mark: Optional[str]) -> List[Dict[str, Any]]:

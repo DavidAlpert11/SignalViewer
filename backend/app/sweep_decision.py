@@ -609,7 +609,7 @@ def named(r: Dict[str, Any], lang: str) -> Dict[str, Any]:
     src = v.get("source")
     if not src or not g or src not in g["params"]:
         return r
-    from svcore.sweep.boss_page import stem
+    from svcore.sweep.naming import stem
     j = g["params"].index(src)
     own = {TABLE.get(lang, "table") if k == src else k: stem(x) if k == src else x for k, x in (r.get("decided") or {}).items()}
     return {**r, **({"decided": own} if own else {}), "grid": {**g, "params": [TABLE.get(lang, "table") if p == src else p for p in g["params"]],

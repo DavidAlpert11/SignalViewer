@@ -212,6 +212,7 @@ export const en = {
   cc_h_program: "The program changed between round {was} and round {now}: the results are of two programs",
   cc_h_program_in: "The program changed inside round {now}: its results are of two programs",
   cc_h_no_result: "{k} of {of} rows have no result",
+  cc_h_part_set: "{set} has no result at {at}: it is not compared with the best",
   cc_h_part: "{k} of {of} combinations were not measured at every {col}: they are not compared with the best",
   cc_h_pic: "{goal} by {input}",
   cc_h_pic_scenario: "{goal} by {input}, a colour for each {col}",
