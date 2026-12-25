@@ -360,7 +360,7 @@ def _beside_a_grid(df: pd.DataFrame, cols: List[Dict], said: List[Dict]) -> List
     if not 6 <= rows <= 200_000:
         return []
     ins = [i for i, g in enumerate(said) if g["role"] in ("param", "hold")]
-    alone = [i for i in ins if said[i]["role"] == "param" and cols[i]["kind"] == "number" and cols[i]["distinct"] > 5 and cols[i]["distinct"] >= .8 * (rows - cols[i]["missing"])]
+    alone = [i for i in ins if said[i]["role"] == "param" and cols[i]["kind"] == "number" and cols[i]["distinct"] > (2 if cols[i]["missing"] else 5) and cols[i]["distinct"] >= .8 * (rows - cols[i]["missing"])]
     rest = [i for i in ins if i not in alone and not cols[i].get("verdict")]
     if not alone or not rest or any(_IN_NAME.search(cols[i]["name"]) for i in alone):
         return []

@@ -71,7 +71,7 @@ def table_of(path, inputs, results):
         if not any(cells[:first]) or word.lower().startswith(SUMMARY) or word.lower().startswith(LIMIT) or cells == names:
             continue
         full = [c for c in cells if c]
-        if len(full) <= 2 and not any(cells[first:]) and (len(full) == 1 or re.search(r"[:*) ]", word)):
+        if len(full) <= 2 and not any(cells[first:]) and (len(full) == 1 and not NUMBER.fullmatch(word) or re.search(r"[:*) ]", word)):
             continue                                      # a heading, a signature
         if not any(re.search(r"\d", c) for c in cells):
             if out and len(full) > 1:

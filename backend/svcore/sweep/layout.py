@@ -65,7 +65,7 @@ def names_at(rows: Sequence[Sequence[str]], forced: Optional[int] = None) -> Tup
         """The runs begin under line i: at once, under one more line (the units), or under two (a second line of names and the units)."""
         if numbers_under(i) or numbers_under(i, 1):
             return True
-        after = [k for k in range(i + 1, len(lines)) if filled[k]][:3]
+        after = [k for k in range(i + 1, len(lines)) if filled[k] > 1][:3]              # (a heading above the first block is no line of names)
         return len(after) == 3 and all(words(k) for k in after[:2]) and filled[i] >= NARROW * filled[after[0]] and _more_names(lines, i, after[0]) and any(is_value(c) for c in lines[after[2]] if c)
     if forced is None:
         for i in range(first, len(lines)):

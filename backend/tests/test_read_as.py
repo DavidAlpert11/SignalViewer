@@ -202,6 +202,12 @@ def test_a_limit_of_1000_above_them_hides_no_thousands(tmp_path):
     assert df["y"].tolist() == [844, 1443, 709, 1056, 1458, 1120] and [q["ask"]["code"] for q in questions(df.attrs)] == ["q_mark"]
 
 
+def test_whole_number_results_that_partly_failed_are_results(tmp_path):
+    p, q = ["19560", "16250", "FAIL", "17100", "<0.5", "9125"], [">900", "26800", "16550", "FAIL", "9041", "FAIL"]
+    df = _read(tmp_path, "Set,Set,Measured,Measured\nmaker,load,p,q\n,kN,,\nConfig 4,,,\n" + "".join(f"{a},{b},{x},{y}\n" for (a, b), x, y in zip(itertools.product("AB", (10, 20, 30)), p, q)))
+    assert _roles(df) == {"Set / maker": "param", "Set / load": "param", "Measured / p": "output", "Measured / q": "output"} and len(df) == 6
+
+
 def _spelled(how):
     kinds = {1: "PID", 2: "LQR", 3: "MPC"}
     return _text([(how(kinds[r[0]], i), *r[1:]) for i, r in enumerate(BASE)], "ctrl,Ki,wind,overshoot,settle")
