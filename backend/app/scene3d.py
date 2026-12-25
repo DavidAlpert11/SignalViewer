@@ -233,7 +233,9 @@ def scene_data(store, spec: Dict) -> Dict:
     cur = geo.get("cursor", sc.get("cursor"))
     for o in objs:
         e, n = _enu(o["lat"], o["lon"], lat0, lon0)
-        g = np.asarray(basemap.ground_at(o["lat"], o["lon"]), dtype=np.float64)
+        got, steps = basemap.ground_and_step(o["lat"], o["lon"])
+        o["step"] = float(np.nanmax(steps)) if np.isfinite(steps).any() else None       # how far apart the heights under it are: what is read over them says so
+        g = np.asarray(got, dtype=np.float64)
         g = np.where(np.isfinite(g), g, float(np.median(H)))
         u = np.where(np.isfinite(o["alt"]), o["alt"], g + 2.0)
         if not np.isfinite(o["yaw"]).any():
@@ -271,10 +273,10 @@ def scene_data(store, spec: Dict) -> Dict:
     base = str(geo.get("base") or "offline")
     plain = base.replace("+photo", "")
     base = base if plain in mapimage.ATTRIB or mapimage._mine(plain) else "offline"
-    return {"title": spec.get("title") or "", "objects": objs, "profile": bool(sc.get("profile")), "origin": (lat0, lon0), "bounds": box,
+    return {"title": spec.get("title") or "", "lang": spec.get("lang") or "en", "objects": objs, "profile": bool(sc.get("profile")), "origin": (lat0, lon0), "bounds": box,
             "extent": (float(E0), float(E1), float(N0), float(N1)), "heights": H, "cursor": cur, "base": base,
             "far": {"bounds": far_box, "extent": (-far_side / 2, far_side / 2, -far_side / 2, far_side / 2), "heights": HF},
-            "step": basemap.step_at(lat0, lon0), "places": places, "size": scene_size(shown, places), "relief": relief, **mapimage.page_look(geo), **mapimage.page_trail(geo),
+            "step": max([o["step"] for o in shown if o["step"]], default=basemap.step_at(lat0, lon0)), "places": places, "size": scene_size(shown, places), "relief": relief, **mapimage.page_look(geo), **mapimage.page_trail(geo),
             "story": _story(objs, sc, geo),
             "sun": scene_sun(float(cur) if cur is not None else float(min(float(o["t"][0]) for o in objs)), lat0, lon0),
             "follow": sc.get("follow"), "eventNames": bool(sc.get("eventNames")), "brief": sc.get("brief") if isinstance(sc.get("brief"), dict) else None, "primary": sc.get("primary"), "secondary": sc.get("secondary"),
@@ -656,6 +658,9 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     att = "\n".join(textwrap.wrap(" · ".join(a for a in (mapimage.attribution(s) for s in sorted(used or {"offline"})) if a), int(size[0] * 11.5)))
     fig.text(0.995, 0.006, att, ha="right", va="bottom", fontsize=6 * scale, color=ink, bbox=behind)
     fig.text(0.008, 0.01, f"heights x{ex:g}" if ex > 1 else "", ha="left", va="bottom", fontsize=7 * scale, color=ink, bbox=behind)
+    if sd["base"].startswith("land"):                    # on the picture itself: it is copied without what is written round it
+        from app.report import _bidi
+        fig.text(0.5, 0.055, _bidi(str(STRINGS.get(sd.get("lang") or "en", STRINGS["en"])["drawnGround"])), ha="center", va="bottom", fontsize=8.5 * scale, color=ink, bbox=behind, zorder=20)
     _north(fig, ax, (E0, E1, N0, N1, float(zs.min())), ink, paper, scale)
     if above:
         _scale_bar(fig, (E1 - E0) / 1.04, ink, paper, scale)
@@ -876,13 +881,6 @@ def _nan_none(a, d):
 STRINGS = mapimage.PAGE_STRINGS
 
 
-def _grid_words(step: Optional[float]) -> str:
-    """'139 m' / '11 km' - the ground's grid step in words."""
-    if not step:
-        return ""
-    return f"{step / 1000:.0f} km" if step >= 1000 else f"{step:.0f} m"
-
-
 def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: Optional[bytes] = None) -> str:
     """The scene as one page that opens anywhere with no network (three.js and every picture embedded)."""
     dark = theme == "dark"
@@ -908,7 +906,8 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "models": {**{k: model(k) for k in kinds}, **{own[id(o)]: {"parts": o["own_model"]["parts"], "own": True} for o in sd["objects"] if id(o) in own}}, "ex": 1,
         "far": ({"extent": list(sd["far"]["extent"]), "heights": _r(sd["far"]["heights"].ravel(), 1), "textures": far_tex}
                 if sd.get("far") else None),
-        "step": sd.get("step"), "sun": sd.get("sun"), "story": sd.get("story") or [],
+        "step": sd.get("step"), "stepWords": basemap.step_words(sd.get("step")), "coarse": (sd.get("step") or 0) > basemap.COARSE_M,
+        "drawn": sd["base"].startswith("land"), "sun": sd.get("sun"), "story": sd.get("story") or [],
         "places": [{"name": p["name"], "kind": p["kind"], "color": p.get("color") or "#d29922", "img": p.get("img"), **({"num": p["num"]} if p.get("num") else {}),
                     "e": _r(p["e"], 1), "n": _r(p["n"], 1), "u": _r(p["u"], 1), "g": _r(p["g"], 1),
                     "tris": _r(p["tris"].ravel(), 2) if p.get("tris") is not None else None} for p in sd.get("places") or []],
@@ -919,18 +918,18 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "names": sd.get("names", True), "trackWidth": sd.get("trackWidth", 2.5),
         "fallback": _photo(fallback_png if fallback_png is not None else render(sd, "png", theme, 1.4)),
         "objects": [{"name": o["name"], "color": o["color"], "kind": o["kind"], "size": o["size"], **({"model": own[id(o)], **({"still": True} if o.get("still") else {})} if id(o) in own else {"reach": o["reach"]} if o["reach"] else {}), "track": o["track"], "hidden": bool(o.get("hidden")), "t": _r(o["t"], 3),
-                     "e": _r(o["e"], 2), "n": _r(o["n"], 2), "u": _r(o["u"], 2), "g": _r(o["g"], 1),
+                     "e": _r(o["e"], 2), "n": _r(o["n"], 2), "u": _r(o["u"], 2), "g": _r(o["g"], 1), "coarse": basemap.step_words(o["step"]) if (o.get("step") or 0) > basemap.COARSE_M else None,
                      "roll": _nan_none(o["roll"], 2), "pitch": _nan_none(o["pitch"], 2), "yaw": _nan_none(o["yaw"], 2),
                      **_layer_data(o)} for o in sd["objects"]],
         "profile": bool(sd.get("profile")), "tintPx": TINT_PX,
     }
     step = sd.get("step")
     note = (f"Embedded: three.js r159 (MIT), the ground picture ({', '.join(tex) or 'none'}), terrain {GRID} x {GRID}"
-            + (f" (a {_grid_words(step)} grid)" if step else "") + ", "
+            + (f" (read from a height every {basemap.step_words(step)})" if step else "") + ", "
             f"{len(data['objects'])} tracks of at most {POINTS} points, models: {', '.join(kinds)}.")
     S = data["S"]
     shown = S["embedded3d"].format(tex=", ".join(S[k] for k in tex) or S["none"], grid=GRID,
-                                   step=S["gridOf"].format(w=_grid_words(step)) if step else "", n=len(data["objects"]), pts=POINTS,
+                                   step=S["gridOf"].format(w=basemap.step_words(step)) if step else "", n=len(data["objects"]), pts=POINTS,
                                    kinds=", ".join([S["kinds"].get(k, k) for k in kinds] + ([S["ownModel"]] if own else [])))
     with open(os.path.join(ASSETS, "scene3d.html"), encoding="utf-8") as f:
         page = f.read()

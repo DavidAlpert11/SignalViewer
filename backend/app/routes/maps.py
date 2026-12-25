@@ -352,11 +352,12 @@ def parse_place(q: str = ""):
 
 @router.get("/api/ground")
 def ground(lat: float, lon: float):
-    """The ground height (m above sea level) at a point - a new place's height (null where none is known)."""
+    """The ground height (m above sea level) at a point (null where none is known), and how far apart (m) the heights it is read from are."""
     import math
 
     import numpy as np
 
     from app import basemap
-    g = float(basemap.ground_at(np.array([lat]), np.array([lon]), fetch=False)[0])
-    return {"ground": round(g, 1) if math.isfinite(g) else None}
+    h, s = basemap.ground_and_step(np.array([lat]), np.array([lon]), fetch=False)
+    g, step = float(h[0]), float(s[0])
+    return {"ground": round(g, 1) if math.isfinite(g) else None, "step": step if math.isfinite(step) else None}

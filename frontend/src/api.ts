@@ -831,12 +831,12 @@ export const api = {
     const { trackColor, colorSig, attitude, minSpeed, ...rest } = o;
     const colored = trackColor && trackColor !== "object" && colorSig;
     const r = await call<{ n: number; t: string; lat: string; lon: string; alt?: string; yaw?: string; pitch?: string; roll?: string;
-      course: string; ground?: string; color?: string; units: Record<string, "deg" | "rad">; derived?: "motion"; valid?: number }>("/api/object_track",
+      course: string; ground?: string; groundStep?: number | null; color?: string; units: Record<string, "deg" | "rad">; derived?: "motion"; valid?: number }>("/api/object_track",
       { ...rest, ...(colored ? { color: colorSig, colorStep: trackColor === "state" } : {}),
         ...(attitude === "motion" ? { attitude, ...(minSpeed !== undefined ? { minSpeed } : {}) } : {}) });
     const f = (s?: string) => (s ? decode(s, Float32Array) : null);
     return { n: r.n, t: decode(r.t, Float64Array), lat: decode(r.lat, Float64Array), lon: decode(r.lon, Float64Array),
-      alt: f(r.alt), yaw: f(r.yaw), pitch: f(r.pitch), roll: f(r.roll), course: decode(r.course, Float32Array), ground: f(r.ground), units: r.units,
+      alt: f(r.alt), yaw: f(r.yaw), pitch: f(r.pitch), roll: f(r.roll), course: decode(r.course, Float32Array), ground: f(r.ground), groundStep: r.groundStep ?? null, units: r.units,
       color: f(r.color), derived: r.derived ?? null, valid: r.valid ?? null };
   },
   states: (signals: string[], x0: number | null, x1: number | null, bins = 1500) =>
@@ -955,7 +955,7 @@ export const api = {
   importPlaces: (path: string) => call<{ places: import("./store").Place[]; skipped: number; site?: boolean }>("/api/places/import", { path }),
   exportPlaces: (path: string, places: import("./store").Place[], title = "") => call<{ path: string; places: number }>("/api/places/export", { path, places, title }),
   parsePlace: (q: string) => call<{ ok: boolean; lat?: number; lon?: number }>(`/api/places/parse?q=${encodeURIComponent(q)}`),
-  groundAt: (lat: number, lon: number) => call<{ ground: number | null }>(`/api/ground?lat=${lat}&lon=${lon}`),
+  groundAt: (lat: number, lon: number) => call<{ ground: number | null; step: number | null }>(`/api/ground?lat=${lat}&lon=${lon}`),
   /** P10: Story mode - the moments of a Map (its objects, the pair, places, the timeline's marks) */
   story: (body: { objects: object[]; places: object[]; primary: string | null; secondary: string | null; events: object[]; units: string; lang: string }) =>
     call<{ moments: StoryMoment[] }>("/api/story", body),

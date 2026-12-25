@@ -49,6 +49,13 @@ to a metre there is always something as fine as a pixel (tiles of 512 pixels dow
 app draws on all cores but one, and keeps up to 300 MB of drawn tiles on the disk (the oldest go). It is shaded from the west, or from
 the east when the recording's own sun is there. Your own SRTM files (`~/.signalviewer/terrain`) give it real relief.
 
+On every picture of it stands *Illustrated ground: houses, fields and trees are not real* - also in a clean one, a saved one and a report.
+
+**What a height above the ground rests on** (`basemap.ground_and_step`: the height, and how far apart the source's heights are): a pack or the
+bundled Israel grid (139 m; its surroundings 557 m), your own `.hgt` files (30 - 90 m), Terrain Tiles kept before, else the world's (3.7 km).
+Further apart than 1 km it is *coarse*, and whatever reads it says so (*above coarse terrain (3.7 km), approximate*); no takeoff, landing or
+place's height is worked out from it. The invented relief of *Landscape* is in its picture only, never in a height.
+
 **A real photo that is already on this computer** (`backend/app/photo.py`) lies over the drawn ground by itself where it covers the
 place, with soft edges: an MBTiles of jpg / webp pictures in *My maps*, else satellite tiles seen before. Nothing is fetched for it;
 *Map* ▸ *A real photo, where this computer has one* turns it off. Where there is none, the app offers one once, in a line that says that the

@@ -95,7 +95,7 @@ export function plotSpec(tab: Tab, saved: Plot, index: number, plotLabel: string
     const refObj = objs.find((o) => o.id === pairOf(plot).primary), refRun = runOfId(refObj?.lat, st.runs) ?? "";
     const modes = plot.showEvents === false ? undefined : (plot.relief ? st.chainOf[refRun]?.res.answer?.modes : undefined) ?? (plot.showEvents ? st.runModes[refRun]?.at : undefined);
     const modesFor = modes?.length ? refObj?.id : undefined;
-    return { title: plot.title || plotLabel.replace("{n}", String(index + 1)), caption: plot.caption || "", mode: "3d", signals: [], geo: geoSpec(plot),
+    return { title: plot.title || plotLabel.replace("{n}", String(index + 1)), caption: plot.caption || "", lang: lang ?? st.lang, mode: "3d", signals: [], geo: geoSpec(plot),
       scene: { objects: objs.map((o) => ({ ...trackRequest(o, objs), kind: shownKind(o, st.runs), kindSet: true, run: runOfId(o.lat, st.runs) ?? undefined, reach: statedReach(o, st.runs), ...(o.hidden ? { hidden: true } : {}),
         ...(o.aimFrom ? { aimFrom: nameOf(o.aimFrom) ?? undefined } : {}), ...(o.id === modesFor ? { states: modes!.map((m) => [m.t, m.name]) } : {}) })), follow: nameOf(plot.followObject),
         camera: mapCamera(plot) === "object" ? "centre" : "free", ...(plot.mode === "geo" && !plot.followObject ? { above: true } : {}), ...pairNames(plot),

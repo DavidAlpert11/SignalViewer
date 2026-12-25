@@ -8,6 +8,7 @@
 <style>/*__PAGE_CSS__*/
   #fallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--bg); }
   #coarse { position: absolute; bottom: 8px; inset-inline-start: 50%; transform: translateX(-50%); max-width: 34em; margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 12px; color: var(--muted, #5a6979); }
+  #drawn { position: absolute; bottom: 8px; inset-inline-end: 8px; max-width: 60%; margin: 0; background: var(--panel); border-radius: 4px; padding: 1px 6px; font-size: 12px; color: var(--ink, inherit); pointer-events: none; }
   .hint { font-size: 12px; color: var(--muted, #5a6979); margin-inline-start: 4px; }
   #wrap #mini { position: absolute; inset: auto; top: 40px; inset-inline-end: 8px; width: 150px; height: 150px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); cursor: crosshair; }
   #errscale { position: absolute; top: 8px; inset-inline-end: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 11px; }
@@ -44,7 +45,7 @@
   <button id="theme">◐</button>
 </header>
 <div id="wrap"><canvas id="gl"></canvas><canvas id="adi" aria-hidden="true" hidden></canvas><canvas id="mini" hidden></canvas><div id="errscale" hidden></div><div id="ckey" hidden></div><div id="labels"></div><div id="legend"></div><div id="tip" role="tooltip"></div><div id="help"></div>
-  <img id="fallback" alt="" hidden><p id="nogl" role="status" hidden></p><p id="coarse" role="status" hidden></p></div>
+  <img id="fallback" alt="" hidden><p id="nogl" role="status" hidden></p><p id="coarse" role="status" hidden></p><p id="drawn" role="note" hidden></p></div>
 <canvas id="prof" hidden></canvas>
 <div id="time"><span id="timeT"></span><input id="slider" type="range" min="0" max="1" step="any" dir="ltr"><span id="tval"></span></div>
 <div id="trailrow"><span id="trailT"></span><input id="trail" type="range" min="0" max="1000" step="1" dir="ltr"><span id="trailV"></span><label><input id="trailAll" type="checkbox"><span id="trailAllT"></span></label></div>
@@ -58,10 +59,11 @@ const S = D.S, $ = (id) => document.getElementById(id);
 $("title").textContent = D.title || "3D";
 if (window.parent !== window) { $("title").hidden = $("theme").hidden = true; document.body.classList.add("inside"); }     // a report has the title and light / dark itself
 $("att").textContent = D.attribution;
-// P5: say what the ground is - always its grid in the footer; a line when it is coarse (over 1 km)
-const gridWords = (m) => m >= 1000 ? Math.round(m / 1000) + " km" : Math.round(m) + " m";
-if (D.step) $("tgrid").textContent = S.terrain.replace("{grid}", gridWords(D.step));
-if (D.step > 1000) { $("coarse").textContent = S.coarse.replace("{grid}", gridWords(D.step)); $("coarse").hidden = false; }
+// P5: say what the ground is - always how far apart its known heights are (the source's, not the grid drawn here); a line when it is coarse
+if (D.step) $("tgrid").textContent = S.terrain.replace("{grid}", D.stepWords);
+if (D.coarse) { $("coarse").textContent = S.coarse.replace("{grid}", D.stepWords); $("coarse").hidden = false; }
+if (D.drawn) { $("drawn").textContent = S.drawnGround; $("drawn").hidden = false; $("coarse").style.bottom = "34px"; }      // on the picture: it stays when the page is photographed
+const overGround = (o) => (o.coarse ? S.aglCoarse.replace("{grid}", o.coarse) : S.agl), groundOf = (o) => (o.coarse ? S.groundCoarse.replace("{grid}", o.coarse) : S.ground);
 $("exT").textContent = S.ex;
 $("nothere").textContent = S.notHere;                        // RP 6: what only the app shows, said once
 let dark = D.dark || (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
@@ -548,7 +550,7 @@ if (!webgl()) {
     if (!best) { tip.style.display = "none"; return; }
     const { o, i } = best, [la0, lo0] = D.origin;
     const lat = la0 + o.n[i] / 6378137 / R, lon = lo0 + o.e[i] / (6378137 * Math.cos(la0 * R)) / R;
-    tip.textContent = `${o.name} · t ${sayT(o.t[i])} · ${lat.toFixed(6)}, ${lon.toFixed(6)} · ${svDist(o.u[i], S.units)} · ${svDist(o.u[i] - o.g[i], S.units)} ${S.agl}`;
+    tip.textContent = `${o.name} · t ${sayT(o.t[i])} · ${lat.toFixed(6)}, ${lon.toFixed(6)} · ${svDist(o.u[i], S.units)} · ${svDist(o.u[i] - o.g[i], S.units)} ${overGround(o)}`;
     tip.style.display = "block"; tip.style.left = (mx + 12) + "px"; tip.style.top = (my + 12) + "px";
   }
   canvas.addEventListener("pointerleave", () => { $("tip").style.display = "none"; });
@@ -702,7 +704,7 @@ if (!webgl()) {
     pc.textAlign = rtl ? "right" : "left"; pc.fillText(`${S.profile} · ${o.name}`, rtl ? W - 8 : 46, 12);
     pc.direction = "ltr"; pc.textAlign = "left";
     pc.fillText(svDist(hi, S.units), 2, Y(hi) + 4); pc.fillText(svDist(lo, S.units), 2, Y(lo) + 4);
-    pc.fillText(`${svDist(o.u[k], S.units)} · ${S.ground} ${svDist(o.g[k], S.units)}`, Math.min(x + 6, W - 150), 24);
+    pc.fillText(`${svDist(o.u[k], S.units)} · ${groundOf(o)} ${svDist(o.g[k], S.units)}`, Math.min(x + 6, W - (o.coarse ? 290 : 150)), 24);
     pc.textAlign = "end"; pc.fillText(svDist(D1, S.units), W - 8, H - 2);
   }
   // the attitude of the object the camera is on: a small artificial horizon with its heading
@@ -742,7 +744,7 @@ if (!webgl()) {
     const gs = dt > 0 ? Math.hypot(o.e[kb] - o.e[ka], o.n[kb] - o.n[ka]) / dt : 0;
     const imp = S.units === "imperial";
     tape(4, 52, imp ? gs * 1.943844 : gs, imp ? 10 : 5, imp ? "kt" : "m/s", S.gs, "");
-    tape(180, 52, imp ? o.u[k] / 0.3048 : o.u[k], imp ? 100 : 20, imp ? "ft" : "m", S.alt, `${S.agl}: ${svDist(o.u[k] - o.g[k], S.units)}`);
+    tape(180, 52, imp ? o.u[k] / 0.3048 : o.u[k], imp ? 100 : 20, imp ? "ft" : "m", S.alt, o.coarse ? "" : `${S.agl}: ${svDist(o.u[k] - o.g[k], S.units)}`);
     ac.save(); ac.beginPath(); ac.arc(cx, cy, R0, 0, 2 * Math.PI); ac.clip();
     ac.translate(cx, cy); ac.rotate(-roll * R); ac.translate(0, pitch * 1.6);
     ac.fillStyle = "#3a7bc8"; ac.fillRect(-120, -240, 240, 240);

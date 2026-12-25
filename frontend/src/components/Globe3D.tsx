@@ -46,7 +46,7 @@ import { poleOf, reachOf, ringSize, sceneOf, standsStill } from "../sceneSize";
 import { camHintSeen } from "../hints";
 import { gridProvider, stepOf } from "./mapGrid";
 import { depthOf, reliefLines, sideOf, sideRange } from "../relief";
-import { bodyTint, cesiumLoaded, fitRange, FLY_MS, heightAt, loadCesium, markHeight, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, softwareWebGL, spanOf, TERRAIN_SIZE, turnParts, TRACK_POINTS, wholeTint, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
+import { bodyTint, cesiumLoaded, fitRange, FLY_MS, heightAt, isCoarse, loadCesium, markHeight, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, softwareWebGL, spanOf, stepWords, TERRAIN_SIZE, turnParts, TRACK_POINTS, wholeTint, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
 
 /* The 3D view: the earth with the app's own terrain (bundled elevation) and map tiles (offline or
    online, as the map plot), the plot's objects as 3D models at the timeline's time - position,
@@ -81,6 +81,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const photoOn = useApp((s) => s.geoPhoto), [where, setWhere] = useState<{ lat: number; lon: number } | null>(null), photoAt = useMapPhoto(photoOn && !plain ? where : null);
   const [east, setEast] = useState(false);                // the sun is in the east: the landscape is lit from there too
   const photo = photoOn && !plain ? photoAt : null;
+  const drawnGround = base === "land" && !plain;            // said on the picture itself, whatever else is taken off it
   const layerDown = useLayerDown(base, !isOwnBase(base));
   const ownBorders = !plain && (borders && (isOwnBase(base) || isPhotoBase(base))) || layerDown;
   const onPhoto = isPhotoBase(base) && !layerDown;
@@ -119,8 +120,19 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   // P4: the mouse's position - lat / lon (decimals by the camera's height),
   // the ground there, and distance / bearing from the reference
   const refState = useRef<{ name: string; lat: number; lon: number } | null>(null);
-  const [mouseAt, setMouseAt] = useState<{ lat: number; lon: number; ground: number | null; prec: number; from: { name: string; d: number; brg: number } | null;
+  const [mouseAt, setMouseAt] = useState<{ lat: number; lon: number; prec: number; from: { name: string; d: number; brg: number } | null;
     place: { name: string; d: number } | null } | null>(null);
+  /* the ground under the mouse, as the server reads it: the globe's own answer is its drawn triangles - from far (or before the finer
+     ones came) they are chords hundreds of kilometres long, and it said "ground -2.65 km" */
+  const [groundSeen, setGroundSeen] = useState<{ ground: number; step: number | null } | null>(null);
+  const mouseLat = mouseAt?.lat, mouseLon = mouseAt?.lon;
+  useEffect(() => {
+    if (mouseLat === undefined || mouseLon === undefined) return;
+    let live = true;
+    const h = window.setTimeout(() => { void api.groundAt(mouseLat, mouseLon)
+      .then((r) => { if (live) setGroundSeen(r.ground === null ? null : { ground: r.ground, step: r.step }); }).catch(() => { if (live) setGroundSeen(null); }); }, 120);
+    return () => { live = false; window.clearTimeout(h); setGroundSeen(null); };
+  }, [mouseLat, mouseLon]);
   const offline = useApp((s) => s.offlineOnly || s.offlineForced);   // no fetching: nothing finer can arrive
   // P6: `objects` are the ones drawn (and fitted); `allObjs` every one, for lookups (a borrowed attitude)
   const allObjs: MapObject[] = useMemo(() => plot.objects ?? [], [plot.objects]);
@@ -487,7 +499,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         try {
           const r = await api.objectTrack(trackRequest(o, plot.objects ?? []));
           if (r.valid === 0) { empty.push(o.id); continue; }           // P2: no position - drawn as nothing, not in Fit
-          out[o.id] = { t: r.t, lat: r.lat, lon: r.lon, yaw: r.yaw, course: r.course, units: r.units, alt: r.alt, pitch: r.pitch, roll: r.roll, ground: r.ground, color: r.color };
+          out[o.id] = { t: r.t, lat: r.lat, lon: r.lon, yaw: r.yaw, course: r.course, units: r.units, alt: r.alt, pitch: r.pitch, roll: r.roll, ground: r.ground, groundStep: r.groundStep, color: r.color };
         } catch { /* a signal no longer open */ }
       }
       // WA-14: the recording's own surfaces, rotors and wheels; none found - the model stands as it is
@@ -1082,6 +1094,16 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     const ca = cz.Cartographic.fromCartesian(a), cb = cz.Cartographic.fromCartesian(b);
     return { ground: new cz.EllipsoidGeodesic(ca, cb).surfaceDistance, straight: cz.Cartesian3.distance(a, b), dh: cb.height - ca.height };
   }, [cz, measurePts]);
+  // points measured on ground whose heights are kilometres apart: the difference in height says so
+  const [measureCoarse, setMeasureCoarse] = useState<number | null>(null);
+  useEffect(() => {
+    if (!cz || measurePts.length < 2) return;
+    let live = true;
+    const deg = cz.Math.toDegrees;
+    void Promise.all(measurePts.map((p) => { const c = cz.Cartographic.fromCartesian(p); return api.groundAt(deg(c.latitude), deg(c.longitude)); }))
+      .then((r) => { const far = Math.max(...r.map((x) => x.step ?? 0)); if (live) setMeasureCoarse(isCoarse(far) ? far : null); }).catch(() => { /* no elevation here */ });
+    return () => { live = false; };
+  }, [cz, measurePts]);
   useEffect(() => {
     const w = widgetRef.current;
     const S = scene3.current;
@@ -1111,7 +1133,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     if (scale > 1) { w.resolutionScale = was * scale; w.resize(); }
     w.scene.requestRender();
     w.render();
-    const url = withSky(w.scene.canvas, horizonOf(w.camera, w.scene.canvas.clientHeight), theme === "dark").toDataURL("image/png");
+    const url = withSky(w.scene.canvas, horizonOf(w.camera, w.scene.canvas.clientHeight), theme === "dark", drawnGround ? t("drawnGround") : "").toDataURL("image/png");
     if (scale > 1) { w.resolutionScale = was; w.resize(); w.scene.requestRender(); }
     try {
       const r = await api.saveImage(path, url);
@@ -1324,7 +1346,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       const agl = Number.isFinite(g) ? h - g : null;
       if (d.label) { d.label.position = pos; d.named = namesOn; d.label.show = d.named && !d.joined; }
       const { gs, vs } = ratesAt(o, tr, tNow);
-      states.set(o.id, { id: o.id, name: o.name, color: o.color, pos, lat: p.lat, lon: p.lon, alt: h, agl, hdg: p.heading,
+      states.set(o.id, { id: o.id, name: o.name, color: o.color, pos, lat: p.lat, lon: p.lon, alt: h, agl, coarse: isCoarse(tr.groundStep) ? tr.groundStep : null, hdg: p.heading,
         pitch: tr.pitch ? cz.Math.toDegrees(pitch) : null, roll: tr.roll ? cz.Math.toDegrees(roll) : null, gs, vs });
       // P9: the drop line to the ground and the disc under it; the last 10 s
       if (d.drop && d.disc) {
@@ -1619,7 +1641,6 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       if (!p) { setMouseAt(null); return; }
       const c = cz.Cartographic.fromCartesian(p);
       const lat = cz.Math.toDegrees(c.latitude), lon = cz.Math.toDegrees(c.longitude);
-      const g = w.scene.globe.getHeight(c);
       const h = w.camera.positionCartographic?.height ?? 1000;
       const prec = Math.max(1, Math.min(8, Math.ceil(-Math.log10(Math.max(h, 1) / 1000 / 111_000))));
       const r = refState.current;
@@ -1630,8 +1651,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         from = { name: r.name, d: geo.surfaceDistance, brg: (cz.Math.toDegrees(geo.startHeading) + 360) % 360 };
       }
       const np = nearestPlace(lat, lon, placesRef.current);         // P7: "1.24 km from Runway 27"
-      setMouseAt({ lat, lon, ground: g === undefined ? null : g, prec, from, place: np ? { name: np.place.name, d: np.d } : null });
-      (window as unknown as { __svReadout?: object }).__svReadout = { lat, lon, ground: g ?? null };   // for tests
+      setMouseAt({ lat, lon, prec, from, place: np ? { name: np.place.name, d: np.d } : null });
+      (window as unknown as { __svReadout?: object }).__svReadout = { lat, lon };   // for tests
     };
     const move = (e: PointerEvent) => {
       const b = host.getBoundingClientRect();
@@ -1645,8 +1666,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       const ray = w.camera.getPickRay(xy);
       const p = (ray ? w.scene.globe.pick(ray, w.scene) : undefined) ?? w.camera.pickEllipsoid(xy);
       if (!p) return;
-      const c = cz.Cartographic.fromCartesian(p), g = w.scene.globe.tilesLoaded ? w.scene.globe.getHeight(c) : undefined;      // (a ground still coarse is no height to keep)
-      (e as MouseEvent & { svGeo?: unknown }).svGeo = { lat: cz.Math.toDegrees(c.latitude), lon: cz.Math.toDegrees(c.longitude), ground: g === undefined ? null : Math.round(g * 10) / 10 };
+      const c = cz.Cartographic.fromCartesian(p);
+      (e as MouseEvent & { svGeo?: unknown }).svGeo = { lat: cz.Math.toDegrees(c.latitude), lon: cz.Math.toDegrees(c.longitude) };
     };
     host.addEventListener("contextmenu", ctx);
     host.addEventListener("pointermove", move);
@@ -1749,7 +1770,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const close = mapCamera(plot) === "object";
   const dispOn = close && (plot.display ?? sitting);
   const dispSrc = plot.followObject ? lastStates.current.get(plot.followObject) : undefined;
-  const dispState = dispOn && dispSrc ? { name: dispSrc.name, roll: dispSrc.roll, pitch: dispSrc.pitch, hdg: dispSrc.hdg, gs: dispSrc.gs, alt: dispSrc.alt, agl: dispSrc.agl } : null;
+  const dispState = dispOn && dispSrc ? { name: dispSrc.name, roll: dispSrc.roll, pitch: dispSrc.pitch, hdg: dispSrc.hdg, gs: dispSrc.gs, alt: dispSrc.alt, agl: dispSrc.coarse === null ? dispSrc.agl : null } : null;
   const miniTracks = useMemo(() => objects.filter((o) => tracks[o.id]).map((o) => ({ color: o.color, lat: tracks[o.id].lat, lon: tracks[o.id].lon })), [objects, tracks]);
   const wc = widgetRef.current && !widgetRef.current.isDestroyed() ? widgetRef.current : null, cc = wc ? wc.camera.positionCartographic : null;
   const fovNow = wc ? ((wc.camera.frustum as import("cesium").PerspectiveFrustum).fov ?? 1) : 1;
@@ -1853,7 +1874,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         <div className="g3-measure" dir={lang === "he" ? "rtl" : "ltr"} role="status">
           {!measured ? t(measurePts.length ? "g3MeasureSecond" : "g3MeasureFirst") : <>
             {t("g3MeasureGround")} <bdi dir="ltr">{fmtDistance(measured.ground, lang)}</bdi> · {t("g3Slant")} <bdi dir="ltr">{fmtDistance(measured.straight, lang)}</bdi>
-            {" "}· Δh <bdi dir="ltr">{measured.dh >= 0 ? "+" : ""}{fmtDistance(measured.dh, lang)}</bdi></>}
+            {" "}· Δh {measureCoarse !== null && "≈ "}<bdi dir="ltr">{measured.dh >= 0 ? "+" : ""}{fmtDistance(measured.dh, lang)}</bdi>
+            {measureCoarse !== null && <> ({t("terrainCoarse", { d: stepWords(measureCoarse) })})</>}</>}
         </div>
       )}
       {detached && ownExt && (
@@ -1872,6 +1894,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           </select>
         </div>
       )}
+      {drawnGround && <div className="ground-note" role="note">{t("drawnGround")}</div>}
       {eventTip && <div className="ring-tip ev-tip" role="tooltip" style={{ left: eventTip.x + 14, top: eventTip.y + 14 }}><b>{eventTip.text}</b></div>}
       {ringTip && !clean && <div className="ring-tip" role="tooltip" style={{ left: ringTip.x + 14, top: ringTip.y + 14 }}>
         {ringTip.kind !== "None" && <PairIcon kind={ringTip.kind} />}<b>{ringTip.name}</b><span>{ringTip.aimed ? t("aimTip", { name: ringTip.name, from: ringTip.aimed }) : t(ringTip.kind === "None" ? "relRingTipNone" : `relRingTip_${ringTip.kind}`)}</span></div>}
@@ -1904,7 +1927,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             <b><i className="hud-dot" style={{ background: readout.primary.color }} />{readout.primary.name}</b>
             <span><bdi dir="ltr" className="num">{fmtNum(readout.primary.lat, lang, 7)}°, {fmtNum(readout.primary.lon, lang, 7)}°</bdi></span>
             <span><span className="mi-k">{t("globeAlt")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.alt, "height", lang)}</bdi>
-              {readout.primary.agl !== null && <> · <span className="mi-k">{t("globeAgl")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.agl, "height", lang)}</bdi></>}</span>
+              {readout.primary.agl !== null && <> · {readout.primary.coarse === null ? <span className="mi-k">{t("globeAgl")}</span> : "≈"} <bdi dir="ltr" className="num">{fmtHud(readout.primary.agl, "height", lang)}</bdi>
+                {readout.primary.coarse !== null && <> <span className="mi-k">{t("terrainOver", { d: stepWords(readout.primary.coarse) })}</span></>}</>}</span>
             {/* with no angles of its own the heading and the pitch are the way's, not measured: said where they are read */}
             {readout.primary.hdg !== null && <span>{(() => { const o = objects.find((x) => x.id === readout.primary.id); return o && derivedAttitude(o, allObjs) ? <span className="mi-k hud-motion" title={t("objAttFromMotion")}>{t("g3FromMotion")} </span> : null; })()}<span className="mi-k">{t("g3Hdg")}</span> <bdi dir="ltr" className="num">{fmtHud((readout.primary.hdg + 360) % 360, "angle", lang)}</bdi>
               {readout.primary.pitch !== null && <> · <span className="mi-k">{t("g3Pitch")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.pitch, "angle", lang)}</bdi></>}
@@ -1931,7 +1955,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         {mouseAt && !clean && !plain && (
           <div className="geo-readout g3-readout" role="status">
             {fmtCoord(mouseAt.lat, mouseAt.lon, mouseAt.prec)}
-            {mouseAt.ground !== null && <> · {t("mapReadoutGround")} {fmtDistance(mouseAt.ground, lang)}</>}
+            {groundSeen && <> · {t("mapReadoutGround")} {isCoarse(groundSeen.step) ? `≈ ${fmtDistance(groundSeen.ground, lang)} (${t("terrainCoarse", { d: stepWords(groundSeen.step) })})` : fmtDistance(groundSeen.ground, lang)}</>}
             {mouseAt.from && <> · {t("mapReadoutFrom", { name: mouseAt.from.name })} {fmtDistance(mouseAt.from.d, lang)} {Math.round(mouseAt.from.brg)}°</>}
             {mouseAt.place && <> · {t("plFrom", { d: fmtDistance(mouseAt.place.d, lang), name: mouseAt.place.name })}</>}
           </div>

@@ -4,6 +4,7 @@ import { call } from "../api";
 import { useApp, type MapObject } from "../store";
 import { useT } from "../i18n";
 import { fmtDistance } from "../mapObjects";
+import { isCoarse, stepWords } from "./globe3dParts";
 
 /* F5: the height profile - the chosen object's height and the ground under it along the distance it travelled, for
    any recording with positions (backend app/heightprofile.py). A strip under the map (LM-1: the map shrinks to make
@@ -67,7 +68,7 @@ export default function HeightProfile({ obj }: { obj: MapObject }) {
     const v = (a: (number | null)[] | null) => (a && a[i] !== null ? fmtDistance(a[i] as number, lang) : "–");
     return { d: fmtDistance(p.d[i], lang), alt: v(p.alt), ground: v(p.ground), agl: v(p.agl), t: momentText(p.t[i], lang) };
   };
-  const shown = hi ?? ci;
+  const shown = hi ?? ci, coarse = isCoarse(p.step_m);
   const r = shown !== null ? read(shown) : null;
   const pick = (clientX: number) => {
     const b = svgRef.current?.getBoundingClientRect();
@@ -84,8 +85,8 @@ export default function HeightProfile({ obj }: { obj: MapObject }) {
         <b>{t("hpTitle")}</b><span className="hprof-name" style={{ color: obj.color }}>{obj.name}</span>
         <bdi dir="ltr" className="num">{fmtDistance(p.length_m, lang)}</bdi>
         {r && <span className="hprof-read num">
-          <bdi dir="ltr">{r.d}</bdi> · {t("hpAlt")} <bdi dir="ltr">{r.alt}</bdi> · {t("hpGround")} <bdi dir="ltr">{r.ground}</bdi>
-          {p.agl && <> · {t("hpAgl")} <bdi dir="ltr">{r.agl}</bdi></>}</span>}
+          <bdi dir="ltr">{r.d}</bdi> · {t("hpAlt")} <bdi dir="ltr">{r.alt}</bdi> · {t("hpGround")} {coarse && "≈ "}<bdi dir="ltr">{r.ground}</bdi>
+          {p.agl && <> · {coarse ? <>≈ <bdi dir="ltr">{r.agl}</bdi> {t("terrainOver", { d: stepWords(p.step_m!) })}</> : <>{t("hpAgl")} <bdi dir="ltr">{r.agl}</bdi></>}</>}</span>}
       </div>
       {p.why && <div className="hprof-why" role="note" title={p.why}>{p.why}</div>}
       {!p.alt && <div className="hprof-why" role="note" title={t("hpNoAlt")}>{t("hpNoAlt")}</div>}
