@@ -24,13 +24,35 @@ terrain and imagery are the bundled ones (no Cesium ion), and there is no update
 
 ## Offline map data
 
-`backend/app/basemap_data/` (17 MB) is built by `python tools/make_basemap.py --all` on a machine
+`backend/app/basemap_data/` (35 MB) is built by `python tools/make_basemap.py --all` on a machine
 with internet (needs `pyshp` and `osmium` besides the app's libraries) and ships with the app:
-elevation grids (world ~11 km, Israel and surroundings ~500 m, Israel ~130 m) from the AWS
+elevation grids (world ~11 km and ~3.7 km, Israel and surroundings ~500 m, Israel ~130 m) from the AWS
 "Terrain Tiles" (Mapzen / Tilezen: SRTM, GMTED2010, ETOPO1), Natural Earth (public domain), and
 OpenStreetMap from Geofabrik extracts (© OpenStreetMap contributors, ODbL). The app draws map tiles
 from them (`backend/app/basemap.py`, cached in `~/.signalviewer/tiles`); the map shows the
 attribution. To refresh the data, run the tool again.
+
+**Landscape: a realistic ground from little data** (`backend/app/natural.py`, *Map* ▸ *Landscape*). What is real in it: the heights,
+the shore, lakes, rivers and main roads, where the towns and the glaciers are, and what covers the land. What is made up, by rules:
+everything finer - fields, trees, roofs, rock bands, dunes, small ridges between two known heights, waves. So it says *Drawn
+landscape, not a photo* on the map and under a report's picture, nothing measures from it, and a town or a road is never drawn where
+the data has none. The data it needs (17.4 MB, `make_basemap.py --land`):
+
+| File | Size | What |
+|---|---|---|
+| `dem_fine.bin` | 14.3 MB | the world's heights every 1/30° (~3.7 km), in 5° squares read one by one: at most 64 in memory (3 MB) |
+| `vectors_cover.json.gz` | 1.7 MB | outlines of towns and glaciers (Natural Earth) |
+| `cover.webp`, `cover_red.webp` | 1.4 MB | trees, dryness, ice, how red a desert is, every 0.05° (Natural Earth I, land cover) |
+
+Every texture comes from the place's own coordinates, so a place looks the same every time, tiles meet without a seam, and from 300 km
+to a metre there is always something as fine as a pixel (tiles of 512 pixels down to zoom 20). A tile takes about 0.2 - 0.6 s of one core; the
+app draws on all cores but one, and keeps up to 300 MB of drawn tiles on the disk (the oldest go). It is shaded from the west, or from
+the east when the recording's own sun is there. Your own SRTM files (`~/.signalviewer/terrain`) give it real relief.
+
+**A real photo that is already on this computer** (`backend/app/photo.py`) lies over the drawn ground by itself where it covers the
+place, with soft edges: an MBTiles of jpg / webp pictures in *My maps*, else satellite tiles seen before. Nothing is fetched for it;
+*Map* ▸ *A real photo, where this computer has one* turns it off. Where there is none, the app offers one once, in a line that says that the
+photo comes from the internet and tells a tile server where this is.
 
 **More detailed areas (packs).** Any area can get the same detail as Israel: elevation (~130 m),
 OpenStreetMap roads down to regional ones, places down to villages, airports and runways:
@@ -276,8 +298,8 @@ the setting at once, in the app and in the pages and pictures made after.
 
 ## The wow (P9, 1.26)
 
-- **Light**: the sun where it was - the recording's own time when its times are Unix dates, else 10:00 local
-  solar time at an equinox (`scene3d.sun_position`, NOAA's low-precision formulas, ~0.5°). The app: sky
+- **Light**: the sun where it was - the recording's own time when its times are Unix dates, else 14:00 local
+  solar time at an equinox (from the west, as the ground is shaded) (`scene3d.sun_position`, NOAA's low-precision formulas, ~0.5°). The app: sky
   atmosphere, lighting, fog; soft model shadows only while the camera is on an object.
 - **In space**: a drop line and a dark disc under each object; its last 10 s brighter over the whole track.
 - **Flights**: every camera change eases there over ~1.2 s (none with the system's *reduce motion*).
@@ -289,7 +311,9 @@ the setting at once, in the app and in the pages and pictures made after.
   see-through surface between the tracks, green → amber → red at the distance's 95th percentile, with its
   scale and a toggle in the relation box. The app draws it while the camera is within 3 km (from further it
   is under a pixel).
-- **Light mode** (software WebGL): sky, shadows, drop lines, the 10 s trail and the error surface are off (the compared track is coloured by the error instead);
+- **Light mode** (software WebGL; said only where the map's background is chosen): the sky is a gradient under the canvas that
+  follows the horizon (`sky.ts`, no cost), the ground is sampled more simply (+60 % frames a second), a model near the ground
+  has a plain shadow; drop lines, the 10 s trail and the error surface are off (the compared track is coloured by the error instead);
   the display, mini-map, cockpit and flights stay (no GPU cost).
 
 ## Story mode (P10, 1.26)

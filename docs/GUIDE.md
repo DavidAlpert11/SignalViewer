@@ -302,7 +302,7 @@ flight. Nothing is copied; each file keeps its own rate.
   a mini-map shows the whole flight while the camera is near an object (a click flies there). When the
   reference and the compared object are one vehicle (truth and a navigation solution), an **error
   surface** between their tracks shows where the solution left the truth (its scale and toggle are in the
-  relation box). On a computer without graphics acceleration the sky, shadows and surfaces stay off.
+  relation box). On a computer without graphics acceleration the error surface and the lines to the ground stay off; the sky and a plain shadow are there.
 - **▶ Story** (the Map's bar, and beside Play in a live HTML page): the flight tells itself - the time runs
   and stops at each moment that matters, the camera flies to the object, a card says what happened. ◀ ▶ step
   through the moments, Esc ends it, a click on the card stays there.
@@ -340,6 +340,9 @@ flight. Nothing is copied; each file keeps its own rate.
   marked ☁ (*Satellite*, *Satellite + roads*, the street and topographic maps; greyed out with the reason
   when *Settings → Never use the network* is on), *Borders* (country borders and names over the map, with
   no internet too) and **My maps**. Opening the picker downloads nothing.
+  *Landscape* draws the place as it might look, anywhere on earth, with no internet: the heights, shores, main roads and where towns, woods and
+  deserts are come from the app's data; each field, tree and roof is made up, and the map says so. A real photo you already have (your own
+  MBTiles, satellite pictures seen before) lies over it by itself.
   - **Add a map…** takes a raster **MBTiles** file (fully offline) or your organisation's tile server
     (XYZ / TMS, for example on the local network); it is used like any background, in exports too.
     *Never use the network* blocks a server on the internet, not one on this PC or a private address.
