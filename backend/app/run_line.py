@@ -119,10 +119,10 @@ def _found(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     looked = w["looked"].format(k=min(ov["scanned"], n_num), n=n_num) + w["not"]
     notes = _notes(store, rid, ov, w)
     holds = w["holds"].format(list="; ".join(x["text"] for x in notes)) + " " if notes else ""
-    out: Dict[str, Any] = {"n": len(d["items"]), "list": listed(store, rid, d, lang), "notes": notes, "signals": n_num, "looked": looked, "t0": None, "t1": None, "signal": None}
-    # WA-10: one gap that keeps following another says more than the largest one alone - it leads the line
     from app.run_gaps import run_gaps
     tied = run_gaps(store, rid, lang)
+    out: Dict[str, Any] = {"n": len(d["items"]), "list": listed(store, rid, d, lang, tied), "notes": notes, "signals": n_num, "looked": looked, "t0": None, "t1": None, "signal": None}
+    # WA-10: one gap that keeps following another says more than the largest one alone - it leads the line
     if tied["head"]:
         first = tied["links"][0] if not tied["chain"] else next(q for q in tied["links"] if q["a"] == tied["chain"][0] and q["b"] == tied["chain"][1])
         src = next(c for c in tied["gaps"] if c["id"] == first["a"])

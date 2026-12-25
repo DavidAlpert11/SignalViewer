@@ -5,7 +5,7 @@ import { useT, type TKey } from "../i18n";
 import { recordingOf } from "../mapObjects";
 import { goToFinding } from "../quality";
 import { answerOf, runLineOn, stepAfter } from "../runAnswer";
-import { lineOf, useLineKey } from "../standouts";
+import { chainAsked, lineOf, useLineKey } from "../standouts";
 import { actions, activeTab, useApp, type Tab } from "../store";
 import type { CheckStep } from "../store/model";
 
@@ -35,7 +35,7 @@ export default function RunAnswerBar() {
   useEffect(() => {
     if (!step || step === "look" || !run || fresh) return;
     let gone = false;
-    api.chain(run.id, lang, chainOpts(useApp.getState().autoEvents)).then((res) => {
+    chainAsked(run.id, api.chain(run.id, lang, chainOpts(useApp.getState().autoEvents))).then((res) => {
       if (!gone) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang, version: run.version ?? "", res } } }));
     }).catch(() => { /* the tab stands without its line */ });
     return () => { gone = true; };

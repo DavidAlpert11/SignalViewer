@@ -24,6 +24,15 @@ export async function lineOf(runId: string, lang: Lang, key: string, still: () =
   of.catch(() => { if (asking.get(runId)?.of === of) asking.delete(runId); });
   return of;
 }
+/** A chain's check that is on its way (found.ts endToEnd, the line over a stage): its answer has the list - nobody asks a second time. */
+const checking = new Map<string, Promise<unknown>>();
+export function chainAsked<T>(runId: string, of: Promise<T>): Promise<T> {
+  const mine: Promise<unknown> = of.catch(() => null).then(() => { if (checking.get(runId) === mine) checking.delete(runId); });
+  checking.set(runId, mine);
+  return of;
+}
+const soon = (ms: number) => new Promise((r) => { window.setTimeout(r, ms); });
+
 /** What the recording's line and list depend on. */
 export function useLineKey(runId: string | null | undefined): string {
   const lang = useApp((s) => s.lang), site = useApp((s) => s.siteModelsKey), data = useApp((s) => s.dataVersion);      // (a unit converted, a file read again)
@@ -43,7 +52,8 @@ export function useStandouts(runId: string | null | undefined, off = false): Sta
   useEffect(() => {
     if (!runId || off || mine) return;
     let gone = false;
-    lineOf(runId, lang, key, () => !gone).then((l) => { if (!gone && l) setLine({ key, id: runId, list: l.list ?? null }); }).catch(() => { if (!gone) setLine({ key, id: runId, list: null }); });
+    // a file that just opened may be on its way to the whole check: its answer is waited for
+    soon(600).then(() => checking.get(runId)).then(() => soon(50)).then(() => (gone ? null : lineOf(runId, lang, key, () => !gone))).then((l) => { if (!gone && l) setLine({ key, id: runId, list: l.list ?? null }); }).catch(() => { if (!gone) setLine({ key, id: runId, list: null }); });
     return () => { gone = true; };
   }, [runId, lang, key, off, !mine]);      // eslint-disable-line react-hooks/exhaustive-deps
   if (mine) return mine;

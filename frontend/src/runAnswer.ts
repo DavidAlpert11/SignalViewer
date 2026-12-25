@@ -47,7 +47,7 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
       const aim = (ch.stages.mission?.elements ?? []).filter((e) => e.status === "error").map((e) => `${e.text.split("; ")[0]}.`)[0];
       const nav = f.lines.length ? "" : [a.said?.head, a.said?.lead].filter(Boolean).join(" ");
       return { head: [aim, f.end, f.lines[0] ?? f.none].filter(Boolean).join(" "), lead: [...f.lines.slice(1), nav, f.note, f.absent, f.against].filter(Boolean).join(" "),
-        short: (aim ?? f.short).replace(/\.$/, ""), next };
+        short: (aim ?? f.short).replace(/\.$/, ""), next, ...(step === "map" ? {} : { card: f.cards?.[step] }) };
     }
     if (a.end) head.push(t(a.end.closing ? "raEndClosing" : "raEndPassed", { d: metres(a.end.d, lang), t: momentText(Math.round(a.end.t * 10) / 10, lang) }));
     // the navigation: how far, from WHAT, or that nothing was there to compare it with - the server's words (app/run_nav.py),

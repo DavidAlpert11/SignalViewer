@@ -76,7 +76,7 @@ def test_one_finding_per_cause_one_door_and_a_card_goes_to_the_place(pg):
     in six words through five doors; the spike was in no list; a card's name only plotted the signal."""
     _bench(pg.env["data"])
     open_files(pg, "bench.csv")
-    pg.wait_for_function("(window.__sv.state().toasts || []).some(t => t.text.includes('findings in'))", timeout=20000)
+    pg.wait_for_function("(window.__sv.state().toasts || []).some(t => t.text.includes('the data itself has'))", timeout=20000)
     # the pill, the rail's mark and the panel say one number in one word: the hole (once) and the spike
     pill = pg.locator(".ov-head .ov-checks")
     pill.wait_for(timeout=20000)

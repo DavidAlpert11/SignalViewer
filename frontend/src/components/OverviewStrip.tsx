@@ -221,7 +221,7 @@ export default function OverviewStrip() {
     const near = span * 22 / trackPx;                         // a marker (12 - 18 px) and air between
     type Mark = { a: number; b: number; text: string; id: string | null };
     const marks: Mark[] = [
-      ...(list?.items ?? []).flatMap((q) => q.spans.map(([a, b]) => ({ a, b, text: q.short, id: q.id }))),
+      ...(list?.items ?? []).flatMap((q) => q.spans.map(([a, b]) => ({ a, b, text: q.short + (q.also.length ? ` + ${q.also.join(", ")}` : ""), id: q.id }))),
       ...quiet.map(({ f, with: w }) => ({ a: f.a, b: f.b, text: flagWords(t, lang, f) + (w.length ? ` +${w.length}` : ""), id: null }))];
     const out: { a: number; b: number; items: Mark[]; n: number }[] = [];
     for (const f of marks.sort((x, y) => x.a - y.a)) {

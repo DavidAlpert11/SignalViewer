@@ -76,6 +76,16 @@ describe("WA-6: the bottom line of a run", () => {
     expect([plain(a.head), plain(a.lead), a.next]).toEqual(["ctrl.q: off its command for 9.8 s", "largest 8 at 161 s. One more is off: ctrl.roll.", "sixdof"]);
     expect(answerOf(c, "sixdof", HAVE, "en")).toEqual({ head: "Nothing is off in this step (1 check).", lead: "", short: "", next: null });
   });
+  it("GEN 8: a stage opens with its one answer, also where nothing departs, and the table that proves it", () => {
+    const card = (ok: string) => ({ ok, cols: ["To", "Nearest"], rows: [{ cells: ["Waypoint 1", "7.4 m"], off: false, ids: [], t: 3 }], foot: "Reached: within 50 m." });
+    const front = { end: "", lines: [], more: 0, short: "", against: "", none: "Nothing stands out.", stages: {}, cards: { guidance: card("Every waypoint was reached (6), the farthest pass at 7.4 m."), control: card("") } };
+    const c = ch({ front } as never, { guidance: { status: "ok", elements: [el("waypoints", "ok")] }, control: { status: "ok", elements: [el("ctrl.p", "ok")] } } as never);
+    const a = answerOf(c, "guidance", HAVE, "en")!;
+    expect([a.head, a.short, a.lead, a.card?.rows.length]).toEqual(["Every waypoint was reached (6), the farthest pass at 7.4 m.", "Every waypoint was reached (6), the farthest pass at 7.4 m", "Reached: within 50 m.", 1]);
+    expect(answerOf(c, "control", HAVE, "en")!.short).toBe("Nothing is off in this step (1 check)");
+    // a recording with no map: the run's own line over its first stage, and that stage's table under it
+    expect(answerOf(c, "guidance", ["guidance", "control"], "en")!.card?.cols).toEqual(["To", "Nearest"]);
+  });
   it("one short line: the largest finding alone, in the server's words; nothing found - nothing", () => {
     const wp = { k: 3, d: 150, t: 139.9, believed: 2.5 }, quiet = { ...said, leads: false, short: "" };
     const off = { control: { status: "error", elements: [el("ctrl.q", "error", "off its command for 9.8 s; largest 8 at 161 s")] } } as ChainResult["stages"];

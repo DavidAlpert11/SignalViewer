@@ -149,9 +149,9 @@ def test_no_green_verdict_when_nothing_was_judged(pg):
     panel.locator("[data-testid=aside-list] summary").click()
     panel.locator("[data-testid=aside-back]").click()
     panel.locator("[data-testid=aside-list]").wait_for(state="detached", timeout=15000)
-    flag = panel.locator(".card.warn[data-flag=saturated][data-flag-signal^='Motor3']")
-    assert flag.count() >= 1 and "flat at its limit" in flag.first.inner_text()
-    flag.first.locator(".pchange.span").click()                                   # to its moment
+    flag = panel.locator(".card[data-finding]", has_text="Motor3")       # Roll away from its command each time Motor3 stood at its limit: one finding, three places
+    assert flag.count() == 1 and "Roll" in flag.first.inner_text() and flag.locator(".pchange.span").count() == 3
+    flag.first.locator(".pchange.span").first.click()                                   # to its moment
     pg.wait_for_function("window.__sv.state().cursor.on && window.__sv.state().cursor.t1 > 1")
 
 

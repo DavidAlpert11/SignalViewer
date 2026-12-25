@@ -30,7 +30,9 @@ def _open(pg, runs, name):
     _drawn(pg, "short")
     open_files(pg, name, clear=False)
     pg.wait_for_selector(".ov-head .ov-checks", timeout=90000)
-    pg.locator(".run-answer").first.wait_for(timeout=60000)
+    # the check has opened: its first tab, the map, in front
+    pg.wait_for_function("(() => { const s = window.__sv.state(), t = s.ws.tabs.find(x => x.id === s.ws.activeTab); return t.check === 'map' && s.ws.tabs.some(x => x.check === 'control'); })()", timeout=90000)
+    pg.locator(".run-answer[data-step=map]").wait_for(timeout=60000)
     pg.evaluate("window.__sv.setState({ panel: 'log', panelChosen: true })")
     pg.wait_for_selector(".checks[data-checks-ready='1']", timeout=60000)
 

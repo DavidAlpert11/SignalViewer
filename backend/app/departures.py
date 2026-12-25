@@ -862,7 +862,7 @@ def _absent(m: _Maker, chain: Optional[Dict]) -> str:
     return m.w["absent"].format(list=", ".join(m.w["stage_" + k] for k in gone)) if gone else ""
 
 
-def listed(store, rid: str, d: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
+def listed(store, rid: str, d: Dict[str, Any], lang: str = "en", tied: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The list for every place that counts or marks it (the strip's pill and dots, the rail's badge, Checks): {n, items: [{id,
     kind, text, short, t0, t1, signals, also, stage}], flags: the recording's own flags (store.overview) that are said by one of
     them, by their place there}. `spans`: where it happened - one that kept coming after the same thing, each time. A flag that is not in `flags` is a short event the list does not call unusual."""
@@ -870,8 +870,9 @@ def listed(store, rid: str, d: Dict[str, Any], lang: str = "en") -> Dict[str, An
     items = [{"id": q["id"], "kind": q["kind"], "text": plain(text_of({**q, "with": []}, lang)), "short": short_of({**q, "with": []}, lang), "t0": q["t0"], "t1": q["t1"], "at": q["at"],
               "spans": [[q["t0"], q["t1"]]] if q["t0"] is not None else [], "signals": list(q["signals"]), "also": list(dict.fromkeys(_bare(x["signals"][-1]) for x in q["with"] if x["signals"])), "stage": q["stage"]} for q in d["items"]]
     every = [(set(x["signals"]), x["kind"], it["spans"]) for q, it in zip(d["items"], items) for x in [q, *q["with"]]]
-    from app.run_gaps import run_gaps
-    tied = run_gaps(store, rid, lang)
+    if tied is None:
+        from app.run_gaps import run_gaps
+        tied = run_gaps(store, rid, lang)
     links = [g for g in tied["gaps"] if g["id"] in tied["chain"]] if tied["head"] else []
     lead = next((it for it in items if any(set(it["signals"]) & set(g["signals"]) for g in links)), None)
     if lead:                                             # WA-10: the line says it came again and again: each time is this item's
@@ -894,7 +895,8 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
     first = d["items"][0] if d["items"] else None
     short = short_of(first, lang) if first else ""
     from app.run_gaps import run_gaps
-    tied = run_gaps(store, rid, lang) if not first or not first["aim"] else {"head": None}
+    every = run_gaps(store, rid, lang)
+    tied = every if not first or not first["aim"] else {"head": None}
     if tied["head"]:                                     # WA-10: a departure that keeps following another, three times or more, says more than the largest one alone
         lines, short = ["%s %s" % (tied["head"], tied["lead"] or ""), *lines[:2]], tied["head"].rstrip(".")
         lines = [x.strip() for x in lines]
@@ -910,4 +912,4 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
         log.warning("the stages' tables", exc_info=True)
         tables = {}
     return {"cards": tables, "end": plain(d["end"]), "lines": lines, "more": max(0, len(d["items"]) - 3), "short": short or ("" if d["end"] else W.get(lang, W["en"])["none"].rstrip(".")), "against": d["against"], "none": "" if lines or d["end"] else W.get(lang, W["en"])["none"],
-            "list": listed(store, rid, d, lang), "note": d["note"], "absent": d["absent"], "stage": first["stage"] if first else "", "stages": stages}
+            "list": listed(store, rid, d, lang, every), "note": d["note"], "absent": d["absent"], "stage": first["stage"] if first else "", "stages": stages}
