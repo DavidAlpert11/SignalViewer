@@ -193,7 +193,7 @@ export const he: typeof en = {
   objAddOne: "הוספה",
   objByHand: "הוספה ידנית…",
   objAdvanced: "מתקדם…",
-  objWhy: "למה?",
+  objWhyEach: "למה כל אחד…", objWhy: "למה?",
   objAdded: "נוסף",
   objCls_truth: "אמת", objCls_navigation: "ניווט", objCls_receiver: "מקלט", objCls_other: "אחר",
   objNamingTitle: "איך לתת שמות לסיגנלים",

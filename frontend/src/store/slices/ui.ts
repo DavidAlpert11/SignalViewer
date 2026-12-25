@@ -305,6 +305,11 @@ export interface UiSlice {
   // ANB (hand analysis): UI only
   /** *Link X ▾ → …and every tab*: switching tab carries the X window (switchTab) */
   linkXTabs: boolean;
+  /** H (fewer.ts): tools asked for by name in this session - shown though the data does not call for them */
+  unfolded: Record<string, boolean>;
+  /** H (shell/DataCalls.tsx): the plotted signals in which the server found a step; a byte stream in an open file */
+  steps: Record<string, boolean>;
+  msgFound: boolean;
   /** the span's *Step-response numbers*: the Inspector's step numbers start unfolded for this signal id */
   stepInfoFor: string | null;
   /** the span's *Compare the recordings here*: Compare opens over the span between the cursors */
@@ -488,6 +493,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   plotSel: [],
   // ANB
   linkXTabs: false,
+  unfolded: {}, steps: {}, msgFound: false,
   stepInfoFor: null,
   compareOverSpan: false,
 

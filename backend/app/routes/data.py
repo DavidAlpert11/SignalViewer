@@ -17,7 +17,7 @@ from svcore.limits import check_limits
 from svcore.ops import compute_signal_stats
 from svcore import reportparts as rp
 from svcore.requirements import RequirementError
-from svcore.stepinfo import command_jump, detect_onset, step_info
+from svcore.stepinfo import command_jump, detect_onset, has_step, step_info
 
 router = APIRouter()
 
@@ -553,6 +553,33 @@ def _step_command(sig_id: str, t0, t1, onset: float) -> Optional[str]:
         if best is None or jt > best[0]:
             best = (jt, cid)
     return best[1] if best else None
+
+
+class HasStepRequest(BaseModel):
+    signals: List[str]
+
+
+@router.post("/api/has_step")
+def has_step_route(req: HasStepRequest):
+    """H (fewer controls): which of the plotted signals make a step - the step-response tools are shown for those."""
+    out: Dict[str, bool] = {}
+    for sid in req.signals[:40]:
+        try:
+            t, y, off = store.signal_parts(sid)
+            out[sid] = has_step(t, y)
+            lr = store.runs.get(sid.partition("/")[0])
+            if not out[sid] and lr and len(t) > 1 and len(lr.run.signals) <= 60:
+                # a slow or ringing response holds no level: it is one when a command beside it jumps where it starts
+                y = np.asarray(y, dtype=np.float64)
+                k = max(1, len(y) // 20)
+                lo, hi = np.nanpercentile(y, [1, 99])
+                if abs(np.nanmean(y[-k:]) - np.nanmean(y[:k])) < 0.3 * (hi - lo):      # (it came back: a dip, noise)
+                    continue
+                a, b = float(t[0]) + off, float(t[-1]) + off
+                out[sid] = _step_command(sid, a, b, detect_onset(t, y) + off) is not None
+        except (KeyError, ValueError, RequirementError):
+            out[sid] = False
+    return {"steps": out}
 
 
 @router.post("/api/stepinfo")

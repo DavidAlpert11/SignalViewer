@@ -220,6 +220,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const SEP: MenuItem = { label: "", run: () => {}, sep: true };
   const heading = (label: string): MenuItem => ({ label, run: () => {}, heading: true });
   const cellName = (tb: Tab, k: number) => t("plotCell", { r: Math.floor(k / Math.max(1, tb.cols)) + 1, c: (k % Math.max(1, tb.cols)) + 1 });
+  const stepWanted = useApp((s) => plot.mode === "step" || !!s.unfolded.step || plot.signals.some((x) => s.steps[x.sig]));
   const legendPref = plot.legend ?? "auto";
   const winOn = useApp((s) => !!s.windowStats[plot.id]) && mode === "time";
   const legendItems = (): MenuItem[] => [
@@ -417,7 +418,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     ] : [];
     openMenu(e, [...spanItems, ...geoItems, ...laneItems, ...timeItems, ...plotItems(false)]);
   };
-  const modes: [PlotMode, string][] = [["time", t("modeTime")], ["xy", "X-Y"], ["xyz", t("modeXyz")], ["geo", t("modeGeo")], ["att", t("modeAtt")], ["fft", "FFT"], ["hist", t("modeHist")], ["contour", t("modeContour")], ["step", t("modeStep")], ["spec", t("modeSpec")], ["env", t("modeEnv")], ["video", t("modeVideo")],
+  // H: where a line of the plot makes a step (or it is asked for by name: Ctrl+K)
+  const modes: [PlotMode, string][] = [["time", t("modeTime")], ["xy", "X-Y"], ["xyz", t("modeXyz")], ["geo", t("modeGeo")], ["att", t("modeAtt")], ["fft", "FFT"], ["hist", t("modeHist")], ["contour", t("modeContour")], ...(stepWanted ? [["step", t("modeStep")] as [PlotMode, string]] : []), ["spec", t("modeSpec")], ["env", t("modeEnv")], ["video", t("modeVideo")],
     // occ is made from the Investigate panel (it needs a condition): listed only on such a plot
     ...(plot.occ ? [["occ", t("modeOcc")] as [PlotMode, string]] : [])];
   /* T49 item 9: the plot type is one button with its name (a menu of the types), not nine buttons on

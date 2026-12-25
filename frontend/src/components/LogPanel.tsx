@@ -1,3 +1,4 @@
+import { wantsInstruments } from "../fewer";
 import { collectEvents } from "../events";
 import { momentText } from "../moment";
 import { useEffect, useMemo, useState } from "react";
@@ -47,6 +48,10 @@ export default function LogPanel() {
   const [tab, setTab] = useState<"health" | "events" | "params" | "hw" | "file" | "instruments">("health");
 
   useEffect(() => { ensureLogs(); }, [runs]);
+  const instruments = useApp((s) => !!run && wantsInstruments(run, s));      // H: an attitude or a speed recognised, or live
+  const instAsked = useApp((s) => !!s.unfolded.instrumentsNow);              // (Ctrl+K: opened once, as the tab)
+  if (instAsked && tab !== "instruments") setTab("instruments");
+  useEffect(() => { if (instAsked) useApp.setState((s) => ({ unfolded: { ...s.unfolded, instrumentsNow: false } })); }, [instAsked]);
 
   if (!run) return <PanelFrame id="log" title={t("chkTitle")} className="log-panel" bodyClass="log-body"
     index={<p className="hint" style={{ padding: "0 14px" }}>{t("chkNone")}</p>} />;
@@ -85,8 +90,8 @@ export default function LogPanel() {
   const main = shownTab === "health" ? <Checks key={run.id} runId={run.id} isLog={isLog} runKey={runKey} />
     : shownTab === "file" || shownTab === "instruments" || shownTab === "hw" ? <>
         <FileView key={run.id} runId={run.id} runKey={runKey} />
-        <details className="file-sec" open={shownTab === "instruments"}><summary>{t("insTab")}</summary>
-          <Instruments key={`i${run.id}`} runId={run.id} runKey={runKey} /></details>
+        {instruments && <details className="file-sec" open={shownTab === "instruments"}><summary>{t("insTab")}</summary>
+          <Instruments key={`i${run.id}`} runId={run.id} runKey={runKey} /></details>}
         {isLog && info?.hardware && info.hardware.sections.length > 0 && (
           <details className="file-sec" open={shownTab === "hw"}><summary>{t("logHardware")}</summary><Hardware hw={info.hardware} /></details>)}
       </>

@@ -9,6 +9,7 @@ export const he: typeof en = {
   liveIdle: "אין נתונים חדשים",
   liveNoData: "אין נתונים חדשים מאז הפעלת המצב החי",
   liveIdleFor: "אין נתונים חדשים {s} שניות",
+  liveMenuStart: "חי: מעקב אחרי הקבצים הפתוחים כשהם גדלים", liveMenuStop: "הפסקת המעקב אחרי הקבצים (חי)",
   liveStartHint: "חי: רענון כל הקבצים, ואז מעקב אחרי הקבצים שממשיכים לגדול",
   liveStopHint: "עצירת המצב החי",
   liveStarting: "מרענן…",

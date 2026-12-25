@@ -36,6 +36,7 @@ import { useShortcuts } from "./shortcuts";
 import { PANEL_VIEW, Rail, usePanelPlace, usePlotsComeBack } from "./shell/panels";
 import Dialogs from "./shell/Dialogs";
 import { PlaceContext } from "./shell/PanelFrame";
+import DataCalls from "./shell/DataCalls";
 import CursorValues from "./shell/CursorValues";
 import {
   useConditions, useDocumentLook, useFileDrop, useGroundOnline, useLinksResume, useLiveFollow, useLivePoll, useLogData, useLogErrors,
@@ -169,6 +170,7 @@ export default function App() {
       {area === "sweeps" ? <Suspense fallback={<footer className="status" />}><SweepsStatus /></Suspense>
         : <StatusBar />}
       <CursorValues />
+      <DataCalls />
       {paletteOpen && <Suspense fallback={null}><CommandPalette /></Suspense>}
       <FileBrowser />
       <Dialogs />

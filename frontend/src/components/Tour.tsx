@@ -17,7 +17,10 @@ const STEPS: { anchor: string; title: TKey; text: TKey }[] = [
 
 const tour = { step: -1, listeners: new Set<() => void>() };
 const emit = () => { for (const f of tour.listeners) f(); };
-const shown = (i: number) => !!document.querySelector(`[data-tour="${STEPS[i]?.anchor}"]`);
+/** the step's place; H: Compare comes to the side with a file - before that the side itself, where it will stand */
+const placeOf = (i: number) => document.querySelector(`[data-tour="${STEPS[i]?.anchor}"]`)
+  ?? (STEPS[i]?.anchor === "compare" ? document.querySelector("nav.rail") : null);
+const shown = (i: number) => !!placeOf(i);
 /** the next step at or after i whose anchor is on screen (-1: none - the tour ends) */
 const nextFrom = (i: number) => { for (let k = i; k < STEPS.length; k++) if (shown(k)) return k; return -1; };
 
@@ -32,7 +35,7 @@ export default function Tour() {
   useEffect(() => { const f = () => setStep(tour.step); tour.listeners.add(f); return () => { tour.listeners.delete(f); }; }, []);
   useLayoutEffect(() => {
     if (step < 0) { setBox(null); return; }
-    const place = () => setBox(document.querySelector(`[data-tour="${STEPS[step].anchor}"]`)?.getBoundingClientRect() ?? null);
+    const place = () => setBox(placeOf(step)?.getBoundingClientRect() ?? null);
     place();
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);

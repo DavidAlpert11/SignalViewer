@@ -169,9 +169,10 @@ def file_menu(pg, item, sub=None):
 
 
 def open_clear_menu(pg):
-    """TB1: Clear ▾ is a button of its own in the top row (before: File ▾ → Clear ▸)."""
-    pg.locator(".topbar .clear-menu-btn").click()
-    pg.locator(".menu.ctx").wait_for()
+    """H (2026-12-25): File ▾ → Clear ▸ (TB1's button of its own left the top row)."""
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="Clear").first.hover()
+    pg.locator(".menu.ctx.sub").wait_for()
 
 
 def live_settings(pg):
@@ -272,8 +273,8 @@ def range_changed(pg, before, timeout=5000):
 
 
 def clear_plots(pg):
-    """The stage bar's eraser empties this tab's plots (the other scopes: the top bar's Clear)."""
-    pg.locator(".topbar .clear-menu-btn").click(); pg.locator(".menu.ctx button", has_text="This tab's plots").click()     # RW-1.11: Clear ▾ is its one place
+    """This tab's plots emptied: File ▾ → Clear ▸ is its one place (RW-1.11)."""
+    file_menu(pg, "Clear", "This tab's plots")
 
 
 def clear_everything(pg):
@@ -474,7 +475,7 @@ def test_D09_D10_live_mode_and_follow(pg):
     with open(p, "w") as f:
         f.write("Time,V\n" + "".join(f"{i * 0.1:.1f},{i}\n" for i in range(50)))
     open_files(pg, "live.csv")
-    pg.click(".area-tools .btn:has-text('Live')")
+    file_menu(pg, "Live: follow")
     pg.locator(".stage-bar select[aria-label='Follow']").select_option("10")
     with open(p, "a") as f:
         f.write("".join(f"{i * 0.1:.1f},{i}\n" for i in range(50, 300)))
@@ -847,6 +848,7 @@ def test_C01_C02_C03_cursor(pg):
     pg.locator(".ctime input").first.fill("10"); pg.keyboard.press("Enter")
     assert S(pg, "s.cursor.t1") == 10
     pg.keyboard.press("d")
+    pg.locator(".inspector .ana-rates").click()                              # H: 1/ΔT and Δ/ΔT behind their name
     pg.wait_for_selector("table.vals th:has-text('Δ/ΔT')")
     pg.locator(".inspector .seg button", has_text="All plots").click()
     assert S(pg, "s.inspectorScope") == "all"
@@ -1811,7 +1813,7 @@ def test_refresh_and_live_follow_the_file(pg):
     pg.locator(".run-head").first.hover(); pg.locator(".run-head [aria-label='Reload from disk']").click()
     pg.wait_for_selector(".toast:has-text('reloaded')")
     assert stat_max() == 5.0
-    pg.click(".area-tools .btn:has-text('Live')")
+    file_menu(pg, "Live: follow")
     with open(p, "a", newline="") as f:
         f.write("".join(f"{5 + i * 0.01:.2f},9.0\r\n" for i in range(30)))
     pg.wait_for_function("window.__sv.state().runs[0].samples === 430", timeout=8000)
@@ -1831,7 +1833,7 @@ def test_live_keeps_the_time_at_the_newest_data(pg):
     open_files(pg, "growing.csv")
     sig(pg, "A").click()
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, t1: 1.0 } })")                 # somewhere in the middle
-    pg.click(".area-tools .btn:has-text('Live')")
+    file_menu(pg, "Live: follow")
     pg.wait_for_function("window.__sv.state().streaming && Math.abs(window.__sv.state().cursor.t1 - 2.99) < 1e-6", timeout=8000)
     with open(p, "a", newline="") as f:
         f.write("".join(f"{3 + i * 0.01:.2f},2.0\r\n" for i in range(100)))
@@ -2162,7 +2164,7 @@ def test_live_follows_growing_text_column(pg):
     open_files(pg, "live_states.csv")
     sig(pg, "Mode").click()
     assert S(pg, "s.ws.tabs[0].plots[0].signals[0].state") is True          # a text signal starts as a lane
-    pg.click(".live-btn")
+    file_menu(pg, "Live: follow")                                             # H: started in File ▾, stopped on the row
     pg.wait_for_function("window.__sv.state().streaming === true")
     with open(src, "a") as fh:
         fh.write("2,ARMED\n3,FLYING\n")

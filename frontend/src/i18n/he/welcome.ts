@@ -41,6 +41,8 @@ export const he: typeof en = {
   exTaskManyRuns: "הרבה ריצות (מעטפות ריצה)",
   examplesMore: "כל הדוגמאות, לפי מה שהן מראות, נמצאות גם בעזרה ▸ דוגמאות.",
   // SX11: the welcome - the three ways into Sweeps, the gallery by area, the recent list
+  whLiveTitle: "נתונים שמגיעים עכשיו", whLiveLink: "קו תקשורת חי", whLiveLinkHint: "MAVLink, יציאה טורית, UDP או TCP: מוקלט לקובץ ונעקב בזמן אמת",
+  whMessagesHint: "בתים מקו טורי או מרשת: ההודעות שבהם נמצאות ונקראות כסיגנלים",
   whSweepsTitle: "הרבה ריצות - אזור מעטפות ריצה",
   whContinueHint: "לפתוח את המחקרים מהפעם הקודמת, או מחקר שמור.",
   whHaveHint: "טבלת ריצות, תיקייה עם קובץ לכל ריצה, או תיקיית הקלטות.",

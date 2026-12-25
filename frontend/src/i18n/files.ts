@@ -333,6 +333,7 @@ export const en = {
   openSession: "Open session",
   topFile: "File",
   topFileHint: "Open data files, a session or a recent file; save the session (these files and this work) or a template (the same view on other files), export a recording, listen to a link",
+  topRefreshOne: "{name} was saved again on the disk: read it again", topRefreshMany: "{n} files were saved again on the disk: read them again",
   topRefresh: "Refresh",
   selHistOne: "Histogram of this signal", selHistMany: "Histogram of these {n}", selContour3: "Contours: X {x} · Y {y} · colour {z}",
   topClearHint: "Clear - from this tab's plots to everything (all but the last keep the files open and undo with Ctrl+Z)",

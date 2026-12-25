@@ -79,13 +79,17 @@ def save_all(pg, name):
 
 
 def start_again(pg):
-    pg.reload()
+    """A new start with nothing open. (Not while the page still brings its last work back: it made the old made signals again
+    behind the deletes, over files that were gone, and their names were taken.)"""
+    wipe = """async () => { for (let k = 0; k < 40; k++) { const l = await fetch('/api/runs').then(r => r.json()); if (!l.length) return true;
+      for (const s of l.find(r => r.format === 'derived')?.signals ?? []) await fetch('/api/derived/' + encodeURIComponent(s.name), { method: 'DELETE' });
+      for (const r of l) if (r.format !== 'derived') await fetch('/api/runs/' + r.id, { method: 'DELETE' }); await new Promise(r => setTimeout(r, 150)); } return false; }"""
+    pg.goto("about:blank")
+    pg.goto(pg.env["url"] + "/api/diagnostics")                       # (the same address, without the app)
+    assert pg.evaluate(wipe)
+    pg.goto(pg.env["url"])
     pg.wait_for_selector(".app")
-    pg.evaluate("fetch('/api/runs').then(r => r.json()).then(async (l) => { for (const s of l.find(r => r.format === 'derived')?.signals ?? []) await fetch('/api/derived/' + encodeURIComponent(s.name), { method: 'DELETE' }); for (const r of l) if (r.format !== 'derived') await fetch('/api/runs/' + r.id, { method: 'DELETE' }); })")
-    pg.wait_for_timeout(500)
-    pg.reload()
-    pg.wait_for_selector(".app")
-    pg.wait_for_function("window.__sv.state().runs.filter(r => r.format !== 'derived').length === 0")
+    pg.wait_for_function("window.__sv && !window.__sv.state().restoring && window.__sv.state().runs.length === 0")
 
 
 def apply(pg, name, tabs=2):

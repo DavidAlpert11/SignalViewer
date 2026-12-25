@@ -326,6 +326,8 @@ export const en = {
   lyRemoveRecLines: "Remove the lines of",
   // ANA: measure and find by hand
   anaCopyCursor: "Copy the cursor values (a table)",
+  anaRates: "Frequency and slope between the cursors", anaRatesHint: "1/ΔT: the frequency of one period between the cursors; Δ/ΔT: how fast each line changes between them",
+  anaDtHint: "The time between the two cursors", anaDiffHint: "The difference: the value at T2 minus the value at T1", anaSlopeHint: "The slope: the difference divided by the time between the cursors",
   anaFreqHint: "The frequency of one period between the two cursors",
   anaGoMin: "Put the cursor where the minimum is",
   anaGoMax: "Put the cursor where the maximum is",
