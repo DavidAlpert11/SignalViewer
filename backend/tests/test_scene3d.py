@@ -169,8 +169,8 @@ def test_a_map_saved_flat_by_an_older_version_is_the_scene_from_above(rid):
 
 
 def test_the_attitude_along_the_track_and_the_curtain_are_choices_of_any_map(rid):
-    """The map's Tools: each asked for alone; a run the app opened itself (`relief`) has both, unless one was turned off, and
-    is framed from its side - a person's own map keeps its camera."""
+    """The map's Tools: each asked for alone; a run the app opened itself (`relief`) is framed
+    from its side and has, as the app's map, the curtain only in *From the side* and no outlines until asked - a person's own map keeps its camera."""
     def rel(**kw):
         sp = spec3d(rid)
         sp["scene"].update(kw)
@@ -179,8 +179,9 @@ def test_the_attitude_along_the_track_and_the_curtain_are_choices_of_any_map(rid
     a, c = rel(attitudeTrack=True), rel(curtain=True)
     assert a["craft"] and not a["drops"] and not a["ground"] and a["side"] is None
     assert c["drops"] and c["ground"] and not c["craft"] and c["side"] is None
-    both, off = rel(relief=True), rel(relief=True, attitudeTrack=False)
-    assert both["craft"] and both["drops"] and both["side"] and not off["craft"] and off["drops"]
+    own, off, asked = rel(relief=True), rel(relief=True, curtain=False), rel(relief=True, curtain=True, attitudeTrack=True)
+    assert own["drops"] and own["curtain"] is False and not own["craft"] and own["side"] and not off["drops"] and off["side"]
+    assert asked["craft"] and asked["drops"] and asked["curtain"] is True
     assert scene3d.render(scene3d.scene_data(store, {**spec3d(rid), "scene": {**spec3d(rid)["scene"], "attitudeTrack": True}}), "png", size=(4.0, 3.0))[:4] == b"\x89PNG"
 
 

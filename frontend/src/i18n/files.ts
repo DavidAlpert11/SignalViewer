@@ -610,7 +610,7 @@ export const en = {
   raAlso: "{n} more are off: {list}", raAlsoOne: "One more is off: {list}",
   raClose: "Take this line off", raCloseHint: "Take this line off this tab (the plot's ⋯ menu brings it back; for every file: Settings)",
   raMore: "More", raMoreN: "{n} more - and what was looked for", raLess: "Less", raMenu: "What stands out, over the plots",
-  raShow: "Show it",
+  raShow: "Show it", raMark: "Show {what} on the map: its mark there has this number",
   raNext: "Next: {step}",
   raStep_look: "the recording", raStep_map: "the map", raStep_navigation: "navigation", raStep_sensors: "sensors", raStep_guidance: "guidance", raStep_control: "control",
   raStep_actuators: "actuators", raStep_mixer: "the mixer", raStep_sixdof: "the model",

@@ -25,7 +25,7 @@
   #labels .aimn.on { opacity: 1; font-size: 13px; min-width: 20px; height: 20px; line-height: 20px; border-radius: 3px; border: 2px solid #fff; }
   /* in a report: the credits on one line, the rest of the footer when pointed at (its title) */
   /* one row of controls in a report: the rest behind More */
-  body.brief:not(.all) .more, body.brief:not(.all) header > label, body.brief:not(.all) #trailrow { display: none; }
+  body.brief:not(.all) .more, body.brief:not(.all) header > label, body.brief:not(.all) #flat, body.brief:not(.all) #trailrow { display: none; }
   body.inside header { padding-block: 4px; } body.inside footer { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #nogl { position: absolute; top: 8px; inset-inline-end: 8px; max-width: 26em; margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
 </style>
@@ -36,7 +36,7 @@
   <span class="seg" id="cam" role="radiogroup"><span id="camT"></span><button data-cam="free" role="radio"></button><button data-cam="centre" role="radio"></button></span>
   <label><span id="objT"></span><select id="obj"></select></label>
   <button id="disp" class="more" aria-pressed="false"></button><button id="errs" class="more" aria-pressed="true" hidden></button><button id="evs" class="more" aria-pressed="true" hidden></button><button id="arr" class="more" aria-pressed="true" hidden></button>
-  <button id="zin">+</button><button id="zout">−</button><button id="fit">⤢</button><button id="above" aria-pressed="false"></button>
+  <button id="zin">+</button><button id="zout">−</button><button id="fit">⤢</button><button id="above" aria-pressed="false"></button><button id="side" aria-pressed="false" hidden></button>
   <button id="zoomto" aria-pressed="false" hidden></button><button id="more" aria-expanded="false" hidden></button>
   <button id="rel" class="more" aria-pressed="true"></button>
   <label><span id="exT"></span><select id="ex"><option value="1">×1</option><option value="2">×2</option><option value="5">×5</option><option value="10">×10</option></select></label><span id="flat" class="hint" hidden></span>
@@ -97,7 +97,7 @@ if (D.relief && D.relief.side) { const f = document.querySelector(".svrel-fold")
 const startMode = followIdx < 0 || D.camera === "free" ? "free" : "centre";
 const cam = svToolbar(S, D.objects, { mode: startMode, obj: followIdx >= 0 ? followIdx : rel.pair.p }, (st, user) => onCam(st, user));
 $("help").textContent = S.help3d;
-$("above").textContent = S.above; $("above").title = S.aboveHint;
+$("above").textContent = S.above; $("above").title = S.aboveHint; $("side").textContent = S.side; $("side").title = S.sideHint;
 if (window.parent !== window) document.querySelector("footer").title = document.querySelector("footer").textContent;
 let state = () => ({ t: Number(slider.value), gl: false, objects: [] });
 window.__scene = { get t() { return Number(slider.value); }, get state() { return state(); } };   // for tests
@@ -108,7 +108,7 @@ let draw = () => { tval.textContent = sayT(Number(slider.value)); if (rel.el && 
 if (!webgl()) {
   // no WebGL (remote desktop, a virtual machine, a blocked driver): the picture made with the page
   const img = $("fallback"); img.src = D.fallback; img.hidden = false; $("nogl").textContent = S.noGl; $("nogl").hidden = false;
-  for (const id of ["cam", "zin", "zout", "fit", "above", "help", "adi"]) $(id).hidden = true;
+  for (const id of ["cam", "zin", "zout", "fit", "above", "side", "help", "adi"]) $(id).hidden = true;
   $("trail").parentElement.hidden = true;
   $("obj").parentElement.hidden = true; $("ex").parentElement.hidden = true;
 } else (function () {
@@ -360,11 +360,11 @@ if (!webgl()) {
   const RL = D.relief, rlG = [];
   if (RL) {
     const main = D.objects.find((o) => o.name === (D.pair || {}).primary) || D.objects[0];
-    const seg = (lines, color, opacity) => { const pts = []; for (const l of lines) for (let i = 1; i < l.length; i++) pts.push(l[i - 1], l[i]);
+    const seg = (lines, color, opacity, falls) => { const pts = []; for (const l of lines) for (let i = 1; i < l.length; i++) pts.push(l[i - 1], l[i]);
       if (!pts.length) return;
       const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(new Float32Array(pts.length * 3), 3));
-      const m = new T.LineSegments(g, new T.LineBasicMaterial({ color, transparent: opacity < 1, opacity })); m.frustumCulled = false; scene.add(m); rlG.push({ g, pts, m }); };
-    seg(RL.drops, main.color, 0.5); seg([RL.ground], main.color, 0.8); seg(RL.craft, main.color, 0.8);
+      const m = new T.LineSegments(g, new T.LineBasicMaterial({ color, transparent: opacity < 1, opacity })); m.frustumCulled = false; scene.add(m); rlG.push({ g, pts, m, falls }); };
+    seg(RL.drops, main.color, 0.5, true); seg([RL.ground], main.color, 0.8, true); seg(RL.craft, main.color, 0.8);
   }
   const setRelief = () => { for (const q of rlG) { q.pts.forEach((p, i) => q.g.attributes.position.setXYZ(i, p[0], p[2] * ex, -p[1])); q.g.attributes.position.needsUpdate = true; } };
   const setTracks = () => { setRelief(); setPlaces(); setSolids(); for (const ob of objs) { const o = ob.o, pts = o.t.map((_, i) => [o.e[i], o.u[i] * ex, -o.n[i]]); setLine(ob.line, pts); setLine(ob.recent, pts); } setArrows(); buildErr(); };
@@ -408,11 +408,11 @@ if (!webgl()) {
       const [se, sn] = RL.side; let wide = 0, deep = 0;
       for (const ob of objs) { const P = ob.line.attributes.position; for (let i = 0; i < P.count; i += 2) { const x = P.getX(i) - c.x, z = P.getZ(i) - c.z; wide = Math.max(wide, Math.abs(x * sn + z * se)); deep = Math.max(deep, Math.abs(x * se - z * sn)); } }
       const near = Math.max(wide / (half * asp), (s.y / 2 + deep * 0.4) / half) * 1.2 + deep * 0.9;
-      glideTo({ x: c.x, y: c.y - s.y * 0.15, z: c.z, r: Math.max(POLE < 30 ? 5 : 120, near), th: Math.atan2(se, -sn), ph: 1.16 }, fitted ? 1200 : 0);
+      glideTo({ x: c.x, y: c.y - s.y * 0.15, z: c.z, r: Math.max(POLE < 30 ? 5 : 120, near), th: Math.atan2(se, -sn), ph: level ? 1.45 : 1.16 }, fitted ? 1200 : 0);
     } else glideTo({ x: c.x, y: c.y, z: c.z, r: Math.max(POLE < 30 ? 5 : 200, r), th: -0.7, ph: 0.95 }, fitted ? 1200 : 0);
     fitted = true; fitAsp = W && H ? asp : 0;
   }
-  let fitted = false, fitAsp = 0, autoFit = true, above = !!D.above;      // above: Fit looks straight down, until the reader turns the view
+  let fitted = false, fitAsp = 0, autoFit = true, above = !!D.above, level = false;      // above: Fit looks straight down, until the reader turns the view
   onCam = (st, user) => {
     if (user) autoFit = false;
     followOff.set(0, 0, 0);
@@ -591,6 +591,7 @@ if (!webgl()) {
     });
     for (const q of spots) { const text = q.names.slice(0, 4).join(" · ") + (q.names.length > 4 ? ` +${q.names.length - 4}` : ""), dy = free(q.x + 6, q.y - 26, text);
       if (dy !== null) put("lab", q.x, q.y + dy, text).dir = "auto"; }
+    for (const q of rlG) if (q.falls) q.m.visible = RL.curtain || level;      // the curtain: the side view's, unless it was asked for (as the app's map)
     setColours();
     layers(put, scr);
     const pairOk = rel.el && !lg.hidden(rel.pair.p) && !lg.hidden(rel.pair.s), showRel = pairOk && rel.shown(), pairOn = pairOk && (showRel || !!D.brief);
@@ -617,6 +618,8 @@ if (!webgl()) {
     mini();
     svHash.write(slider.value, cam.st);
     if (!glide && sph.ph > 0.05) above = false;
+    if (!glide && sph.ph < 1.35) level = false;
+    $("side").setAttribute("aria-pressed", String(level));
     $("above").setAttribute("aria-pressed", String(above));
   }
   /* RP 6: over the scene - the log's events on the tracks (modes, warnings, errors; the app's colours), each point
@@ -646,8 +649,8 @@ if (!webgl()) {
         const s2 = toScreen(...posAt(o, ev.t));
         if (s2[2] >= 1) continue;
         const d = put("evm", s2[0], s2[1]); d.style.background = EVC[ev.kind]; d.title = `${sayT(ev.t)} · ${ev.text}`;
-        const said = ev.text.length > 40 ? ev.text.slice(0, 39) + "…" : ev.text, dy = free(s2[0], s2[1], said);
-        if (dy !== null) put("evt", s2[0], s2[1] + dy, said);
+        const said = ev.kind === "mode" && !D.eventNames ? "" : ev.text.length > 40 ? ev.text.slice(0, 39) + "…" : ev.text, dy = said ? free(s2[0], s2[1], said) : null;
+        if (dy !== null && said) put("evt", s2[0], s2[1] + dy, said);
         nEv++;
       }
       if (!o.aim) return;
@@ -794,7 +797,7 @@ if (!webgl()) {
   need = () => { if (!dirty) { dirty = true; requestAnimationFrame(frame); } };
   draw = need;
   state = () => ({ camObj: objs[cam.st.obj] ? objs[cam.st.obj].o.name : null, wow: { sun: D.sun || null, drop: objs.some((ob) => ob.drop.visible), recent: objs.some((ob) => ob.recentMesh.visible), gliding: !!glide,
-      sitting: !!sitting(), fov: camera.fov, display: dispOn && !$("adi").hidden, mini: !miniCv.hidden, errorSurface: errInfo ? { shown: !!(errMesh && errMesh.visible), p95: errInfo.p95, median: errInfo.median } : null },
+      sitting: !!sitting(), fov: camera.fov, display: dispOn && !$("adi").hidden, mini: !miniCv.hidden, errorSurface: errInfo ? { shown: !!(errMesh && errMesh.visible), most: errInfo.most, median: errInfo.median } : null },
     grounds: grounds.length, fog: !!scene.fog, ground: !!(groundMat.map && groundMat.map.image && groundMat.map.image.complete),   // the map picture is drawn (pictures wait for it)
    
     layers: { coloured: objs.filter((ob) => ob.mat.uniforms.useV.value > 0).map((ob) => ob.o.name), key: $("ckey").hidden ? "" : $("ckey").textContent,
@@ -802,7 +805,9 @@ if (!webgl()) {
       aims: [...labels.querySelectorAll(".aimn")].map((d) => d.textContent), profile: !profCv.hidden }, t: Number(slider.value), gl: true, trail: trail.sec, cam: cam.st.mode, camDist: sph.r, camPitch: sph.ph, camTurn: sph.th, labels: [...labels.querySelectorAll(".lab")].map((d) => d.textContent), outside: outside(), objects: objs.map((ob) => ({ name: ob.o.name, reach: ob.reach, drawn: ob.body.scale.x, body: ob.body.visible, x: ob.at.x, up: ob.at.y / ex, north: -ob.at.z, t: ob.at.t })) });
   $("ex").addEventListener("change", () => { ex = Number($("ex").value) || 1; setGround(); setFar(); setTracks(); need(); });
   $("fit").onclick = () => { cam.free(); fit(); };
-  $("above").onclick = () => { above = !(above && sph.ph < 0.05 && cam.st.mode === "free"); autoFit = false; cam.free(); fit(); };
+  $("side").hidden = !(RL && RL.side);
+  $("side").onclick = () => { level = !(level && cam.st.mode === "free"); above = autoFit = false; cam.free(); fit(); };
+  $("above").onclick = () => { level = false; above = !(above && sph.ph < 0.05 && cam.st.mode === "free"); autoFit = false; cam.free(); fit(); };
   addEventListener("resize", need);
   fit(); update();
   if (follows()) sph.r = 1500;

@@ -964,6 +964,24 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, placesKey, lightMode, meshVer, pole, clean]);
 
+  /* the first of what stands out, where it was: the item the line over the map says, by its number and colour in the report's scene
+     (backend/app/departure_marks.py) */
+  const markSaid = useApp((s) => s.runMark);
+  const mark = markSaid && !clean && objects.some((o) => o.lat.startsWith(`${markSaid.run}/`)) ? markSaid.mark : null;
+  useEffect(() => {
+    const w = widgetRef.current;
+    if (!cz || !w || !mark) return;
+    const own = w.scene.primitives.add(new cz.BillboardCollection()) as import("cesium").BillboardCollection;
+    const low = w.scene.globe.getHeight(cz.Cartographic.fromDegrees(mark.lon, mark.lat)) ?? 0, h = mark.alt ?? low;
+    // (a line down to the ground: over which point it is)
+    const pole = w.scene.primitives.add(new cz.PolylineCollection()) as import("cesium").PolylineCollection;
+    pole.add({ positions: cz.Cartesian3.fromDegreesArrayHeights([mark.lon, mark.lat, low, mark.lon, mark.lat, h]), width: 1.5, show: h - low > 1, material: cz.Material.fromType("Color", { color: cz.Color.fromCssColorString(mark.color) }) });
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44"><circle cx="22" cy="22" r="19" fill="${mark.color}" stroke="#fff" stroke-width="3"/><text x="22" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="23" font-weight="700" fill="#fff">${mark.n}</text></svg>`;
+    own.add({ id: `run-mark-${mark.n}`, position: cz.Cartesian3.fromDegrees(mark.lon, mark.lat, h), image: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`, width: 22, height: 22, disableDepthTestDistance: Number.POSITIVE_INFINITY });
+    w.scene.requestRender();
+    return () => { if (!w.isDestroyed()) { w.scene.primitives.remove(own); w.scene.primitives.remove(pole); w.scene.requestRender(); } };
+  }, [cz, mark]);
+
   /* P7 (P9.3 makes every camera change fly): the one camera flight of this view - to a place, a saved view,
      a typed position. A flight leaves On the object for Free (the user then looks around). */
   const flyTo = (to: FlyTarget) => {
