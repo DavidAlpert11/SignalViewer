@@ -691,6 +691,10 @@ in the Inspector's **ƒ Changes and made signals** section.
   *Add an instrument…* adds a tile, ✕ removes one (Undo works); a template brings its own.
 - **Hardware** (flight logs) – the board, firmware and sensors decoded from the log.
 
+**The limits you set, as a file.** *Checks ▸ Files kept beside the recording ▸ Requirements ▸ Save the limits set here* writes the limits of this
+recording's signals into `<name>.checks.json` beside it; requirements that were in the file in force stay. *Use a file…* puts a
+checks file of yours beside the recording. The same list has the [site file](inspection.md#the-site-file) and the [model's data](naming.md).
+
 **Requirements, not only limits.** A checks file beside the recording (`<name>.checks.json`, or `checks.json` in
 its folder) holds ranges and requirements of other kinds - `settle` (in a band by a time), `overshoot` (% of the
 step), `rise` (10 → 90 %), `sserror`, `rate`, `track` (within a tolerance of a reference signal) and `order` (one

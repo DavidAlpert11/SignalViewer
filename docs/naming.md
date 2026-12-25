@@ -30,6 +30,10 @@ model's parameters file `mission_run.model.json`): **Help → Examples → guida
 
 ![The end-to-end example: the Control tab with roll, altitude and speed against their commands, the stretches where a loop did not follow shaded, and the Events the app wrote by itself](images/61_gnc_end_to_end.png)
 
+**The model's data without starting from an empty page.** *Checks ▸ Files kept beside the recording ▸ Model data ▸ Make one to fill in* writes
+`<recording>.model.json` with every name of the template below. The numbers the recording itself carries (`aero.*`, `inertia.*`, `mass`…) are filled in; the
+others are `null`, and are not judged until you write them. *Use a file…* puts a `.json`, `.csv` or `.m` of yours beside the recording.
+
 **What the navigation is compared with**, in this order: the truth; else the more precise of the receivers - by its name (`rtk`, `ppk`, `ppp`,
 `dgps`, `novatel`, `septentrio`), by the accuracy both recorded (`hacc`, `eph`), or by a noise three times smaller; else the vehicle's own
 GNSS (`gps`, `gnss`...), which is said not to be the truth: its delay is taken out, and only a gap beyond what is usual between the two is

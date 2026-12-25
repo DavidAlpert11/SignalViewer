@@ -193,8 +193,8 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 * Compare's *≈ noise* (1.38) reads a signal's noise from one sample to the next: a signal smoothed or interpolated
   before it was recorded reads less noise than it has, so its differences read as more than noise.
 * The report's `[[requirements]]` plots the first four failures (`| top N` for more, `| table` for none); a checks file
-  is found beside each recording (`<name>.checks.json`, else `checks.json` in its folder) - it cannot be chosen from
-  elsewhere in the app (the command line takes `--checks FILE`).
+  is found beside each recording (`<name>.checks.json`, else `checks.json` in its folder); in the app a file from
+  elsewhere is copied there (*Checks ▸ Files kept beside the recording*), the command line takes `--checks FILE`.
 * Decoding templates (1.40) are matched by signal names in one file: a stream whose TX and RX were in two files is not
   saved as a template (define it again in each file).
 * The analyses run in worker processes since 1.40 (messages, channels, decoding): the first one after the app starts
