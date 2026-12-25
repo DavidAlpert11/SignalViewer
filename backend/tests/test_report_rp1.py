@@ -54,16 +54,17 @@ def test_a1_a_gps_in_each_of_two_files_is_no_navigation_section(tmp_path):
 
 def test_a2_the_first_page_says_what_went_wrong_most(tmp_path):
     """A waypoint missed by 150 m was the fourth warning, under two about samples that are not numbers. REP (2026-12-25): at
-    most three sentences in order of weight - what the run was sent to do first, then by how far over its usual and for how
-    long - each linked to its own row, how near the target it came, and what was not checked."""
+    most three sentences in tiers - what the run was sent to do, the navigation, the control, then limits and sensors - each linked to its own row, how near the target it came, and what was not checked."""
     plain = lambda t: t.replace("\u2068", "").replace("\u2066", "").replace("\u2069", "")                    # noqa: E731
     md = plain(_auto(tmp_path, [os.path.join(EX, "gnc_end_to_end", "mission_run.csv")]))
     top = md.split("\n## ")[0]
     said = [ln for ln in top.splitlines() if ln[:3] in ("1. ", "2. ", "3. ", "4. ")]
     assert len(said) == 3
     assert said[0].startswith("1. **Waypoint 3 was passed 150 m away**, at 139.9 s, in ATT_HOLD; the others within 1 m; guidance itself recorded 2.5 m to it")
-    assert "act.aileron_l_cmd (20), act.aileron_r_cmd (-20) stood at the end of their range" in said[1] and "25 % of the recording" in said[1]
-    assert "**ins was off by up to 25.8 m**, at 199.9 s, for 13 s (186.7 – 200.0 s), in TURN; usual for gps here: 2.98 m, its delay taken out" in said[2]
+    assert "At the same time: act.aileron_l_cmd · act.aileron_r_cmd at their largest recorded values for 60 s" in said[1] and "end of" not in top    # no range was declared
+    assert "**ins was off by up to 25.8 m**, at 199.9 s, for 13 s (186.7 – 200.0 s), in TURN; usual for gps here: 1.44 m, its delay taken out" in said[1]
+    assert said[2].startswith("3. **ekf: its attitude left the truth's in roll")          # the navigation before the control
+    assert top.index("ctrl.q away from its command") > top.index(said[2])
     assert "**The recording ends 12 m from the target**, still closing." in top and "**Not checked:**" in top
     for gone in ("not numbers", "NaN", "of flight", "gdn.acc_y"):                        # guidance is off in MANUAL: how it works, no finding
         assert gone not in top, gone
@@ -237,8 +238,7 @@ def test_many_runs_with_no_criteria_say_the_heaviest_across_them(tmp_path):
     assert lines[0].startswith("*Automatic - not reviewed* · **Files:** 10 runs") and lines[1].startswith("**No limit was given** - ")
     said = [ln for ln in lines if ln[:3] in ("1. ", "2. ", "3. ", "4. ")]
     assert len(said) == 3 and len({ln.split("**")[1] for ln in said}) == 3        # one list over the runs, no departure twice
-    assert said[0].startswith("1. **Vibration very high") and "in 1 of 10 runs: X8-A_2026-10-07.bin" in said[0]
-    assert said[1].startswith("2. **RATE.R was up to 66.2 deg/s away from its command**, in 10 of 10 runs, the worst X8-B_2026-10-17.bin")
+    assert said[0].startswith("1. **RATE.R was up to 66.2 deg/s away from its command**, in 10 of 10 runs, the worst X8-B_2026-10-17.bin")
     assert next(i for i, ln in enumerate(lines) if "Did every run meet" in ln) > lines.index(said[2])
     assert "![" in top                                                           # and the picture of the first
 
@@ -250,5 +250,5 @@ def test_two_runs_say_a_departure_of_both_once(tmp_path):
     assert [ln for ln in lines if ln.startswith("- ✖")] == [
         "- ✖ **Bank angle at most 25 deg** failed in 2 of 2 runs; the worst mission_gust.csv: 34.22 deg, at 148.8 s, outside 120.8 – 150.1 s"]
     said = [ln for ln in lines if ln[:3] in ("1. ", "2. ", "3. ")]
-    assert sum("**nav was off by up to 12.5 m**, in 1 of 2 runs: mission_gust.csv" in ln for ln in said) == 1
+    assert not any("nav was off" in ln for ln in lines)       # the GNSS was lost: a fact beside it, no departure of the navigation
     assert sum("ctrl.alt was up to" in ln for ln in lines) == 1 and "in 2 of 2 runs" in next(ln for ln in said if "ctrl.alt" in ln)

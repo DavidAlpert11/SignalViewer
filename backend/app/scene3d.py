@@ -260,7 +260,7 @@ def scene_data(store, spec: Dict) -> Dict:
             "step": basemap.step_at(lat0, lon0), "places": places, "size": scene_size(shown, places), "relief": relief, **mapimage.page_look(geo), **mapimage.page_trail(geo),
             "story": _story(objs, sc, geo),
             "sun": scene_sun(float(cur) if cur is not None else float(min(float(o["t"][0]) for o in objs)), lat0, lon0),
-            "follow": sc.get("follow"), "primary": sc.get("primary"), "secondary": sc.get("secondary"),
+            "follow": sc.get("follow"), "brief": sc.get("brief") if isinstance(sc.get("brief"), dict) else None, "primary": sc.get("primary"), "secondary": sc.get("secondary"),
             "aspect": min(3.0, max(0.5, float(sc["aspect"]))) if isinstance(sc.get("aspect"), (int, float)) else None,
             "above": bool(sc.get("above", spec.get("mode") == "geo")),      # a map saved flat by an older version: seen from above
             "camera": sc.get("camera") if sc.get("camera") in ("free", "centre") else None}
@@ -861,12 +861,12 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
     data = {
         "title": sd["title"], "extent": list(sd["extent"]), "origin": list(sd["origin"]), "grid": GRID,
         "heights": _r(sd["heights"].ravel(), 1), "textures": tex, "cursor": sd["cursor"], "dark": dark, "tail": sd.get("tail"), "tailGhost": bool(sd.get("tailGhost")),
-        "follow": sd.get("follow"), "camera": sd.get("camera"), "pair": {"primary": sd.get("primary"), "secondary": sd.get("secondary")},
+        "follow": sd.get("follow"), "brief": sd.get("brief"), "camera": sd.get("camera"), "pair": {"primary": sd.get("primary"), "secondary": sd.get("secondary")},
         "models": {**{k: model(k) for k in kinds}, **{own[id(o)]: {"parts": o["own_model"]["parts"], "own": True} for o in sd["objects"] if id(o) in own}}, "ex": 1,
         "far": ({"extent": list(sd["far"]["extent"]), "heights": _r(sd["far"]["heights"].ravel(), 1), "textures": far_tex}
                 if sd.get("far") else None),
         "step": sd.get("step"), "sun": sd.get("sun"), "story": sd.get("story") or [],
-        "places": [{"name": p["name"], "kind": p["kind"], "color": p.get("color") or "#d29922", "img": p.get("img"),
+        "places": [{"name": p["name"], "kind": p["kind"], "color": p.get("color") or "#d29922", "img": p.get("img"), **({"num": p["num"]} if p.get("num") else {}),
                     "e": _r(p["e"], 1), "n": _r(p["n"], 1), "u": _r(p["u"], 1), "g": _r(p["g"], 1),
                     "tris": _r(p["tris"].ravel(), 2) if p.get("tris") is not None else None} for p in sd.get("places") or []],
         "relief": {k: [_r(x, 1) for x in v] if k != "side" else v for k, v in sd["relief"].items()} if sd.get("relief") else None,

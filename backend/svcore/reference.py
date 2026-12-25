@@ -146,10 +146,6 @@ def _quiet(t: np.ndarray, d: np.ndarray, parts: int = 20) -> float:
     return float(np.percentile(p, 25)) if len(p) >= 4 else float(np.percentile(d, 95))
 
 
-LEFT = 5.0                                               # a solution left its own usual when it is this many times further than in its quietest part
-OVER_GNSS = 1.5                                          # ... or this much worse than the vehicle's own receiver usually is
-
-
 def step_of(y: np.ndarray, metres: float = np.radians(1.0) * 6378137.0) -> float:
     """The step a position is written with, in metres (a latitude in degrees; `metres`: of one unit of it - 1 for a height):
     nothing smaller than three of them is a gap."""
@@ -162,32 +158,76 @@ def step_of(y: np.ndarray, metres: float = np.radians(1.0) * 6378137.0) -> float
     return float(max(float(steps.max()) if len(steps) else 0.0, eps * float(np.abs(y).max())) * metres)
 
 
-def quietest(t: np.ndarray, d: np.ndarray, parts: int = 20) -> float:
-    """What a distance usually is at its best: 95 % of it in the quietest of the recording's parts - an error that grows
-    through the whole run has no other usual."""
-    ok = np.isfinite(d) & np.isfinite(t)
-    t, d = t[ok], np.abs(d[ok])
-    if not len(d):
-        return 0.0
-    edges = np.linspace(t[0], t[-1], parts + 1)
-    p = [float(np.percentile(d[w], 95)) for a, b in zip(edges[:-1], edges[1:]) for w in [(t >= a) & (t <= b)] if w.sum() >= 5]
-    return min(p) if len(p) >= 4 else float(np.percentile(d, 95))
+def lost_fixes(ids: Sequence[str], read: Reader, receivers: Sequence[Dict] = (), labels: Optional[Callable[[str], Optional[Dict[int, str]]]] = None,
+               t0: float = -np.inf, t1: float = np.inf) -> List[Tuple[float, float]]:
+    """When the vehicle had no GNSS fix: from what each receiver's group says of itself (chain_names.json gnss_health:
+    satellites, a fix type, a word) and from its own positions missing. With several receivers: when none had one."""
+    from svcore.chain import WORDS, split
+    from svcore.nav_judge import joined
+    from svcore.objects import classify
+    H = WORDS["gnss_health"]
+    word = re.compile(H["lost"], re.I)
+    own = {".".join(split(((o.get("picks") or {}).get("lat") or {}).get("id", "/").split("/", 1)[-1])[0]): o for o in receivers}
+    by: Dict[str, List[Tuple[float, float]]] = {}
+    for i in ids:
+        nm = i.split("/", 1)[-1]
+        g, leaf = split(nm)
+        key = ".".join(g)
+        if not g or not (key in own or classify(re.split(r"[./\[]", nm.lower())[0])["cls"] == "receiver"):
+            continue
+        lab = (labels(i) if labels else None) or None
+        if leaf not in H["sats"] and leaf not in H["fix"]:
+            continue
+        t, y = (np.asarray(v, dtype=np.float64) for v in read(i))
+        ok = np.isfinite(y)
+        t, y = t[ok], y[ok]
+        if len(t) < 5:
+            continue
+        if lab:
+            dead = [k for k, x in lab.items() if word.search(str(x))]
+            if not dead or len(dead) == len(lab):
+                continue
+            bad = np.isin(y, dead)
+        elif leaf in H["sats"]:
+            bad = y < 4
+        elif leaf in ("status", "state") and not 3 <= y.max() <= 8:       # a number that is no fix type
+            continue
+        else:
+            bad = y < 3 if y.max() >= 3 else y <= 0
+        by.setdefault(key, []).extend(_spans_of(t, bad))
+    for key, o in own.items():                           # positions that are not there
+        lat = o["picks"].get("lat") if o.get("picks") else None
+        if not lat:
+            continue
+        t, y = (np.asarray(v, dtype=np.float64) for v in read(lat["id"]))
+        there = t[np.isfinite(y) & (y != 0)]
+        if len(there) < 20:
+            continue
+        step = np.diff(there)
+        for k in np.flatnonzero(step > max(1.0, 5 * float(np.median(step)))):
+            by.setdefault(key, []).append((float(there[k]), float(there[k + 1])))
+        by.setdefault(key, [])
+    if not by:
+        return []
+    each = [joined([(max(a, t0), min(b, t1)) for a, b in v if b > t0 and a < t1]) for v in by.values()]
+    both = each[0]
+    for other in each[1:]:                               # lost only where every receiver was
+        both = [(max(a, c), min(b, d)) for a, b in both for c, d in other if min(b, d) > max(a, c)]
+    return joined(both)
 
 
-def far_from_truth(t: np.ndarray, d: np.ndarray, gnss: Optional[float], step: float = 0.0) -> Dict[str, Any]:
-    """From which distance a solution is far from the truth in THIS recording - no metres are given from outside: worse than
-    the vehicle's own receiver usually is (`gnss`, m), or with no receiver, than itself in its quietest part.
-    {limit (m), unit (what it is counted in, m), of: "gnss" | "own"}"""
-    unit = gnss if gnss else quietest(t, d)
-    return {"limit": max((OVER_GNSS if gnss else LEFT) * unit, 3.0 * step), "unit": max(unit, step), "of": "gnss" if gnss else "own"}
+def _spans_of(t: np.ndarray, bad: np.ndarray) -> List[Tuple[float, float]]:
+    edge = np.flatnonzero(np.diff(np.r_[0, bad.astype(np.int8), 0]))
+    return [(float(t[a]), float(t[min(b, len(t) - 1)])) for a, b in zip(edge[::2], edge[1::2])]
 
 
-def usual_error(ref: Track, gnss: Track, both: bool = False) -> Optional[Dict[str, float]]:
-    """How far a receiver usually is from `ref` (95 % of its samples within it) with its delay taken out: a receiver a
-    quarter of a second late stands metres behind along the track, which is no noise. {"m", "lag"}. `both`: `ref` is no
-    truth - it may be the late one (a lag below 0), and the usual is the quieter parts' (a solution that drifts)."""
+def usual_error(ref: Track, gnss: Track, both: bool = False, lost: Sequence[Tuple[float, float]] = ()) -> Optional[Dict[str, float]]:
+    """How far a receiver usually is from `ref`, with its delay taken out (a receiver a quarter of a second late stands metres
+    behind along the track, which is no noise) and while it had a fix: {"m": the median, "lag"}. `both`: `ref` is no truth - it
+    may be the late one (a lag below 0), and "m" is 95 % of the quieter parts (a solution that drifts)."""
+    from svcore.nav_judge import _within
     best = None
-    k = max(1, len(gnss[0]) // 4000)                     # (the delay is found on this many; nothing is drawn or counted from it)
+    k = max(1, len(gnss[0]) // 4000)                     # (the delay is found on this many; the error is then read on all)
     some = [x[::k] for x in gnss]
     for lag in np.arange(-1.0 if both else 0.0, 1.01, 0.05):
         t, d = apart(ref, some, float(lag))
@@ -196,29 +236,53 @@ def usual_error(ref: Track, gnss: Track, both: bool = False) -> Optional[Dict[st
         m = _quiet(t, d) if both else float(np.percentile(d, 95))
         if best is None or m < best["m"] - 1e-9:
             best = {"m": m, "lag": float(round(lag, 2))}
-    return best
+    if best is None or both:
+        return best
+    t, d = apart(ref, gnss, best["lag"])
+    d = d[~_within(t, lost)]
+    return {"m": float(np.median(d)), "lag": best["lag"]} if len(d) >= 20 else None
 
 
-def compare(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], receivers: Sequence[Tuple[Dict, Track]] = ()) -> Dict[str, Any]:
+def _own_delay(ref: Track, tr: Track) -> float:
+    """How late a solution is against the truth (s, 0 to 1): what the error's median is smallest at."""
+    k = max(1, len(tr[0]) // 4000)
+    some = [x[::k] for x in tr]
+    best, lag_ = np.inf, 0.0
+    for lag in np.arange(0.0, 1.01, 0.05):
+        _t, d = apart(ref, some, float(lag))
+        m = float(np.median(d)) if len(d) >= 20 else np.inf
+        if m < 0.8 * best:                               # clearly better, or it is not said to be late
+            best, lag_ = m, float(round(lag, 2))
+    return lag_
+
+
+def compare(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], receivers: Sequence[Tuple[Dict, Track]] = (), lost: Sequence[Tuple[float, float]] = (),
+            sigma: Optional[Callable[[Dict, np.ndarray], Optional[np.ndarray]]] = None, own: Optional[float] = None) -> Dict[str, Any]:
     """Each solution against the reference `choose` found: {nav: [{name, max, t, usual, end, seconds, times, stands}] the
-    farthest first, gnss: {name, m, lag} - the usual error of the vehicle's own receiver against a truth, noise: what is
-    usual between a receiver taken as the reference and the solutions}. `stands`: worth saying as a gap."""
-    out: Dict[str, Any] = {"nav": [], "gnss": None, "noise": None}
+    farthest first, gnss: {name, m, lag} - the usual (median) error of the vehicle's own receiver against a truth, noise: what is
+    usual between a receiver taken as the reference and the solutions}. `stands`: worth saying as a gap. Against a truth also
+    `lag` (its delay, taken out), `judge` (svcore/nav_judge.py) and `beyond`: in doubt. `lost`: when the vehicle had no fix;
+    `sigma(solution, t)`: the uncertainty it logged of itself; `own`: a person's own limit (m) - it decides alone."""
+    from svcore import nav_judge as nj
+    from svcore.navcheck import stretches
+    out: Dict[str, Any] = {"nav": [], "gnss": None, "noise": None, "lost": [tuple(x) for x in lost]}
     a, truth = ref["track"], ref["kind"] == "truth"
     if a is None:
         return out
     others = [(o, tr) for o, tr in receivers if o is not ref["obj"]]
     if others and ref["kind"] in ("truth", "precise"):
-        u = usual_error(a, fixes(others[0][1]))          # at its own fixes: a position held until the next one is no error of it
+        u = usual_error(a, fixes(others[0][1]), lost=lost)          # at its own fixes: a position held until the next one is no error of it
         if u:
             out["gnss"] = {"name": others[0][0]["name"], **u}
     rows = []
+    lags: Dict[str, float] = {}
     for o, tr in navs:
         if o is ref["obj"]:
             continue
         quiet: Optional[float] = None
         if truth:
-            t, d = apart(a, tr)
+            lags[o["name"]] = _own_delay(a, tr)
+            t, d = apart(a, tr, lags[o["name"]])
         else:                                            # at the receiver's own fixes: between two of them it says nothing
             at = fixes(a)
             got = usual_error(tr, at, both=True)
@@ -238,15 +302,25 @@ def compare(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], receivers: 
         v = _speed(a, float(t[i]))
         unit = out["gnss"]["m"] if out["gnss"] else out["noise"]
         stands = True
-        beyond: Optional[bool] = None
-        if truth:                                        # far for this recording, by the one rule ([[chain]] judges by it too)
-            beyond = bool(d[i] > far_from_truth(t, d, out["gnss"]["m"] if out["gnss"] else None, step_of(tr_step[o["name"]]))["limit"])
+        more: Dict[str, Any] = {}
+        if truth:                                        # the one rule ([[chain]] says the same)
+            base = out["gnss"]["m"] if out["gnss"] else None
+            if own is not None:
+                spans = stretches(t, d, own, 1.0)
+                j = {**nj.judge(t, d, None, lost), "verdict": "doubt" if spans else "ok", "by": "own", "spans": spans, "limit": own, "maxIn": max((q["peak"] for q in spans), default=None)}
+            else:
+                j = nj.judge(t, d, base, lost, sigma(o, t) if sigma else None, step_of(tr_step[o["name"]]))
+                rest = [float(x[2].max()) for x in rows if x[0] is not o]
+                if j["verdict"] is None and len(rest) >= 2:     # no GNSS, no uncertainty - but two other solutions of the same flight
+                    k = nj.judge(t, d, max(rest), (), None, step_of(tr_step[o["name"]]))
+                    if k["verdict"] == "doubt":          # lastingly 3 x farther than either of them ever was: it left them
+                        j = {**k, "by": "others", "lost": j["lost"], "n": max(rest)}
+            more = {"judge": {**j, "base": base if base is not None else j.pop("n", None)}, "beyond": j["verdict"] == "doubt", "lag": lags[o["name"]]}
         if not truth:                                    # what lasts is a gap: three fixes and more
             over = d > STANDS * max(out["noise"], 0.05)
             stands = bool(np.any(np.lib.stride_tricks.sliding_window_view(over, 3).all(axis=1)))
         out["nav"].append({"name": o["name"], "max": float(d[i]), "t": float(t[i]), "usual": float(np.median(d)), "end": float(d[-1]),
-                           "seconds": float(d[i] / v) if v and v > 1.0 else None, "times": float(d[i] / unit) if unit else None, "stands": stands,
-                           **({"beyond": beyond} if beyond is not None else {})})
+                           "seconds": float(d[i] / v) if v and v > 1.0 else None, "times": float(d[i] / unit) if unit else None, "stands": stands, **more})
     out["nav"].sort(key=lambda r: (-int(r["stands"]), -r["max"]))
     return out
 

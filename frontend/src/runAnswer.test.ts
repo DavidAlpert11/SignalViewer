@@ -28,6 +28,11 @@ describe("WA-6: the bottom line of a run", () => {
     expect(a.head).toBe("The recording ends 12 m from the target, still closing. Waypoint 3 was passed 150 m away, at 139.9 s.");
     expect(a.lead).toBe("ins was off by up to 25.8 m, at 199.9 s. Compared with 6dof, the truth.");
     expect([a.short, a.next]).toEqual(["Waypoint 3 was passed 150 m away, at 139.9 s", "navigation"]);
+    // a site beside the recording is in the list already: the page puts nothing of its own before the first item
+    const site = map(ch({ nav: [nav()], front }, { mission: { status: "error", elements: [el("mast", "error", "nearest 1.2 m; less than 3 m")] } }));
+    expect(site.short).toBe(a.short);
+    // nothing in the list: the server's short line, not the navigation's own
+    expect(map(ch({ nav: [nav()], front: { ...front, end: "", lines: [], more: 0, short: "" } })).short).toBe("");
   });
   it("a navigation within its GNSS's usual error: on to guidance; no GNSS known: against what is usual in the run", () => {
     const near = ch({ nav: [nav({ max: 1.5, times: 0.5, seconds: 0.08 })] });

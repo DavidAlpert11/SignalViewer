@@ -42,9 +42,8 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
     const f = a.front;
     if (f?.lines.length) {                               // the same sentences the report opens with, how it ended before them
       const next = navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");
-      const aim = (ch.stages.mission?.elements ?? []).filter((e) => e.status === "error").map((e) => `${e.text.split("; ")[0]}.`)[0];
-      return { head: [aim, f.end, f.lines[0]].filter(Boolean).join(" "), lead: [...f.lines.slice(1), f.against].filter(Boolean).join(" "),
-        short: (aim ?? f.short).replace(/\.$/, ""), next };
+      return { head: [f.end, f.lines[0]].filter(Boolean).join(" "), lead: [...f.lines.slice(1), f.against].filter(Boolean).join(" "),
+        short: f.short.replace(/\.$/, ""), next };
     }
     if (a.end) head.push(t(a.end.closing ? "raEndClosing" : "raEndPassed", { d: metres(a.end.d, lang), t: momentText(Math.round(a.end.t * 10) / 10, lang) }));
     // the navigation: how far, from WHAT, or that nothing was there to compare it with - the server's words (app/run_nav.py),
@@ -65,7 +64,7 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
     const next = navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");
     // the short line: the site first, the navigation where it stands out, a waypoint, then the first element off its bounds
     const worst = ORDER.flatMap((s) => (s === "map" || s === "look" ? [] : ch.stages[s]?.elements ?? [])).find((e) => e.status === "error");
-    const short = site[0]?.text.split("; ")[0] || a.said?.short || missed || (worst ? `${iso(worst.label)}: ${worst.text.split("; ")[0]}` : "");
+    const short = f ? f.short : site[0]?.text.split("; ")[0] || a.said?.short || missed || (worst ? `${iso(worst.label)}: ${worst.text.split("; ")[0]}` : "");
     return { head: head.join(" "), lead: lead.join(" "), short: short.replace(/\.$/, ""), next };
   }
   const els = ch.stages[step]?.elements ?? [];

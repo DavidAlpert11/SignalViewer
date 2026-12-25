@@ -57,12 +57,15 @@ def page_places(geo: Dict) -> List[Dict]:
     point keeping the icon the app drew (an SVG data URL, small) for the offline pages."""
     from svcore.places import clean_all
     raw = [p for p in (geo.get("places") or []) if isinstance(p, dict)]
-    imgs = {str(p.get("id")): p.get("img") for p in raw}
+    imgs, nums = ({str(p.get("id")): p.get(k) for p in raw} for k in ("img", "num"))
     out = [p for p in clean_all(raw) if p["kind"] != "view" and not p.get("hidden")]
     for p in out:
         im = imgs.get(p["id"])
         if isinstance(im, str) and im.startswith("data:image/svg+xml") and len(im) < 8000:
             p["img"] = im
+        n = nums.get(p["id"])
+        if isinstance(n, int):                           # a report's departure: its number stands in its mark
+            p["num"] = n
     return out
 
 
@@ -189,7 +192,7 @@ PAGE_STRINGS = {
            "trail": "Trail", "trailAll": "Whole track", "trailNone": "no trail", "trailStart": "from the start",
            "trailHint": "How much of each track is drawn behind its object: left - none, right - from the start; Whole track - all of it, what is still ahead too", "tcaGo": "Go to the closest moment",
            "camFreeHint": "Move the view yourself", "camCentreHint": "The camera stays on the chosen object: drag to turn around it, the wheel nearer or further - all the way to sitting on it",
-           "object": "Object", "zin": "Zoom in", "zout": "Zoom out", "fit": "Fit all tracks", "above": "From above", "aboveHint": "The whole track from straight above, north up - again: at an angle", "theme": "Light / dark",
+           "object": "Object", "zin": "Zoom in", "zout": "Zoom out", "fit": "Fit all tracks", "moreCtl": "More", "zoomTo": "Zoom to: {what}", "above": "From above", "aboveHint": "The whole track from straight above, north up - again: at an angle", "theme": "Light / dark",
            "relation": "Relation", "relationHint": "Show / hide the relation box (reference and compared object)",
            "legendHint": "Click: hide / show on the map · Alt+click: only this one (again: all)",
            "ref": "Reference", "cmp": "Compared with", "swap": "Swap reference and compared", "hide": "Hide the box",
@@ -216,7 +219,7 @@ PAGE_STRINGS = {
            "trail": "שובל", "trailAll": "כל המסלול", "trailNone": "בלי שובל", "trailStart": "מההתחלה",
            "trailHint": "כמה מכל מסלול מצויר מאחורי האובייקט: שמאלה - כלום, ימינה - מההתחלה; כל המסלול - כולו, גם מה שעוד לפניו", "tcaGo": "לעבור לרגע הכי קרוב",
            "camFreeHint": "להזיז את התצוגה בעצמכם", "camCentreHint": "המצלמה נשארת על האובייקט שנבחר: גרירה מסובבת סביבו, הגלגלת מקרבת ומרחיקה - עד ישיבה עליו",
-           "object": "אובייקט", "zin": "התקרבות", "zout": "התרחקות", "fit": "כל המסלולים", "above": "מלמעלה", "aboveHint": "כל המסלול ישר מלמעלה, הצפון למעלה - שוב: בזווית", "theme": "בהיר / כהה",
+           "object": "אובייקט", "zin": "התקרבות", "zout": "התרחקות", "fit": "כל המסלולים", "moreCtl": "עוד", "zoomTo": "התקרבות אל: {what}", "above": "מלמעלה", "aboveHint": "כל המסלול ישר מלמעלה, הצפון למעלה - שוב: בזווית", "theme": "בהיר / כהה",
            "relation": "יחס", "relationHint": "הצגה / הסתרה של תיבת היחס (בסיס ומושווה)",
            "legendHint": "לחיצה: הסתרה / הצגה במפה · Alt+לחיצה: רק את זה (שוב: את כולם)",
            "ref": "בסיס", "cmp": "מושווה", "swap": "החלפת הבסיס והמושווה", "hide": "הסתרת התיבה",

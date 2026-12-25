@@ -34,9 +34,9 @@ include a new part is changed there only (`tests/test_autoreport.py`). The comma
   *No limit was given*; three sentences at most from `app/departures.py`; the target; what was not checked) -> the scene -> results -> `[[gaps]]`
   (every departure, a row each, `{#dep-1-2}` the row's anchor) -> `[[moments | run, quiet]]` -> `[[tracking]]` -> Notes / Conclusion -> **`## Reference`**,
   one fold with `###` sections: the chain's table, `[[health]]`, navigation, scenario, statistics, coverage, how to reproduce, how it was checked.
-- **`app/departures.py` is the one list of what went wrong, in one order of weight** (aims first; then times over its usual x sqrt of the share of the
-  recording). The opening, the table, the scene's marks, `run_line.line` and the line over the app's map (`answer.front`) read it: a new finder adds an
-  item there, never a sentence of its own. `tests/test_departures.py` measures it, `tests/test_report_one_number.py` walks a built report: one
+- **`app/departures.py` is the one list of what went wrong, in one order** (`app/tiers.py`: aims, navigation, tracking, limits and
+  sensors; inside a tier the peak over the signal's own usual outside the event - never the length of the recording). The opening, the table, the scene's marks, `run_line.line` and the line over the app's map (`answer.front`) read it: a new finder adds an
+  item there, never a sentence of its own. `tests/test_departures.py` and `tests/test_departure_order.py` measure it, `tests/test_report_one_number.py` walks a built report: one
   quantity, one number.
 - A time is written with `secs()` (a clock's time becomes 09:31:29.5 by itself; `svcore/time_axis.say_moment`).
 - A section is written only when it applies - decide it in `ready_text` from `scan` / `choice`, or give the part a

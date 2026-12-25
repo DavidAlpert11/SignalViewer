@@ -61,4 +61,5 @@ footer { padding: 3px 10px; font-size: 11px; color: var(--muted); border-top: 1p
   white-space: nowrap; font-size: 11px; font-weight: 600; color: #fff; text-shadow: 0 0 3px #0b1118, 0 0 3px #0b1118; }
 #labels .place-tag img { width: 22px; height: 22px; }
 #labels .place-tag i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #fff; margin: 0 0 4px 6px; }
+#labels .place-tag i.num { width: 15px; height: 15px; margin: 0 0 1px 3px; font: 700 10px/15px system-ui; text-align: center; text-shadow: none; }
 #labels .place-tag.line, #labels .place-tag.area { transform: translate(-50%, -50%); }

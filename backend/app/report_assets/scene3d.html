@@ -24,6 +24,8 @@
   #labels .aimn { position: absolute; transform: translate(-50%, -50%); font: 600 10px system-ui; min-width: 14px; height: 14px; line-height: 14px; text-align: center; border-radius: 2px; color: #fff; opacity: .45; }
   #labels .aimn.on { opacity: 1; font-size: 13px; min-width: 20px; height: 20px; line-height: 20px; border-radius: 3px; border: 2px solid #fff; }
   /* in a report: the credits on one line, the rest of the footer when pointed at (its title) */
+  /* one row of controls in a report: the rest behind More */
+  body.brief:not(.all) .more, body.brief:not(.all) header > label, body.brief:not(.all) #trailrow { display: none; }
   body.inside header { padding-block: 4px; } body.inside footer { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #nogl { position: absolute; top: 8px; inset-inline-end: 8px; max-width: 26em; margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
 </style>
@@ -33,9 +35,10 @@
   <h1 id="title"></h1>
   <span class="seg" id="cam" role="radiogroup"><span id="camT"></span><button data-cam="free" role="radio"></button><button data-cam="centre" role="radio"></button></span>
   <label><span id="objT"></span><select id="obj"></select></label>
-  <button id="disp" aria-pressed="false"></button><button id="errs" aria-pressed="true" hidden></button><button id="evs" aria-pressed="true" hidden></button><button id="arr" aria-pressed="true" hidden></button>
+  <button id="disp" class="more" aria-pressed="false"></button><button id="errs" class="more" aria-pressed="true" hidden></button><button id="evs" class="more" aria-pressed="true" hidden></button><button id="arr" class="more" aria-pressed="true" hidden></button>
   <button id="zin">+</button><button id="zout">−</button><button id="fit">⤢</button><button id="above" aria-pressed="false"></button>
-  <button id="rel" aria-pressed="true"></button>
+  <button id="zoomto" aria-pressed="false" hidden></button><button id="more" aria-expanded="false" hidden></button>
+  <button id="rel" class="more" aria-pressed="true"></button>
   <label><span id="exT"></span><select id="ex"><option value="1">×1</option><option value="2">×2</option><option value="5">×5</option><option value="10">×10</option></select></label><span id="flat" class="hint" hidden></span>
   <button id="theme">◐</button>
 </header>
@@ -79,6 +82,13 @@ const trail = svTrail(S, D.tail, t1 - t0, () => need());
 if (!rel.el) $("rel").hidden = true;
 rel.onShow = (on) => { $("rel").setAttribute("aria-pressed", String(on)); need(); };
 $("rel").onclick = () => rel.show(!rel.shown());
+// the report's own scene: the whole run, one row of controls, nothing drawn over it that was not asked for
+if (D.brief) {
+  document.body.classList.add("brief");
+  if (rel.el) rel.show(false);
+  $("more").hidden = false; $("more").textContent = S.moreCtl;
+  $("more").onclick = () => { const on = document.body.classList.toggle("all"); $("more").setAttribute("aria-expanded", String(on)); need(); };
+}
 const followIdx = D.objects.findIndex((o) => o.name === D.follow);
 let onCam = () => {};
 const follows = () => cam.st.mode !== "free";
@@ -207,7 +217,7 @@ if (!webgl()) {
   };
   const mats = [];
   // P9: the error ribbon's state (made in buildErr, below - setTracks calls it)
-  let errMesh = null, errKey = "", errInfo = null, errOn = true;
+  let errMesh = null, errKey = "", errInfo = null, errOn = !D.brief;
   const errCol = (q) => { const g = new T.Color(0x2da44e), a = new T.Color(0xf2a93b), r = new T.Color(0xe5534b); return q < 0.5 ? g.lerp(a, q * 2) : a.lerp(r, Math.min(1, (q - 0.5) * 2)); };
   // ---- the objects: the track (a line, a navigation solution dashed, a receiver as points), the model
   const labels = $("labels");
@@ -583,7 +593,7 @@ if (!webgl()) {
       if (dy !== null) put("lab", q.x, q.y + dy, text).dir = "auto"; }
     setColours();
     layers(put, scr);
-    const showRel = rel.el && rel.shown() && !lg.hidden(rel.pair.p) && !lg.hidden(rel.pair.s);
+    const pairOk = rel.el && !lg.hidden(rel.pair.p) && !lg.hidden(rel.pair.s), showRel = pairOk && rel.shown(), pairOn = pairOk && (showRel || !!D.brief);
     link.visible = !!showRel;
     if (showRel) {
       const a = objs[rel.pair.p], b = objs[rel.pair.s];
@@ -597,9 +607,9 @@ if (!webgl()) {
       if (m !== null && sa[2] < 1 && sb[2] < 1 && Math.hypot(sa[0] - sb[0], sa[1] - sb[1]) > 40) put("link", (sa[0] + sb[0]) / 2, (sa[1] + sb[1]) / 2, svDist(m, S.units));
     }
     buildErr();
-    if (errMesh) errMesh.visible = errOn && !!showRel;
+    if (errMesh) errMesh.visible = errOn && !!pairOn;
     $("errs").hidden = !errInfo; $("errs").setAttribute("aria-pressed", String(errOn));
-    $("errscale").hidden = !(errInfo && errOn && showRel);
+    $("errscale").hidden = !(errInfo && errOn && pairOn);
     if (errInfo) $("errscale").innerHTML = `${S.errs} <span dir="ltr">0<i></i>${svDist(errInfo.most, S.units)}</span>`;
     renderer.render(scene, camera);
     if (!dispSet) { dispOn = !!sitOn; showDisplay(); }      // by default shown while sitting on the object
@@ -817,6 +827,20 @@ if (!webgl()) {
     }
     need();
   };
+  if (D.brief && D.brief.t !== undefined) {                      // one press to the first departure, one back to the whole run
+    const z = $("zoomto"), i = Math.max(0, objs.findIndex((ob) => ob.o.name === D.pair.primary));
+    z.hidden = false; z.textContent = S.zoomTo.replace("{what}", D.brief.what); z.title = z.textContent;
+    let in_ = false, whole = 0;
+    const say = (on) => { in_ = on; z.setAttribute("aria-pressed", String(on)); };
+    z.onclick = () => {
+      if (in_) { say(false); cam.free(); fit(); return; }
+      whole = whole || sph.r;
+      slider.value = Math.min(t1, Math.max(t0, D.brief.t)); draw();
+      followOff.set(0, 0, 0); cam.to("centre", i); say(true);
+      glideTo({ r: Math.max(POLE < 30 ? 5 : 70, Math.min(400, whole * 0.25)), ph: 1.0, free: false });
+    };
+    $("fit").addEventListener("click", () => say(false));
+  }
   need();
 })();
 $("theme").onclick = () => { dark = !dark; document.documentElement.classList.toggle("dark", dark); draw(); };
