@@ -133,6 +133,16 @@ def test_parentheses_are_a_minus_and_nothing_crashes(tmp_path):
     assert at_of(mixed, ["w"], mixed.index.to_numpy())[0]["at"] == [0, "gust"]
 
 
+def test_a_number_of_a_sheet_beside_words_with_decimal_commas_is_the_number_it_is(tmp_path):
+    from openpyxl import Workbook
+    book = Workbook()
+    book.active.append(["a", "y"])
+    for i, y in enumerate([1.771, 3.065, "-0,4597", 2.125, "-1,5"]):
+        book.active.append([i, y])
+    book.save(tmp_path / "m.xlsx")
+    assert sweep.read_table(str(tmp_path / "m.xlsx"))["y"].tolist() == [1.771, 3.065, -.4597, 2.125, -1.5]
+
+
 def _spelled(how):
     kinds = {1: "PID", 2: "LQR", 3: "MPC"}
     return _text([(how(kinds[r[0]], i), *r[1:]) for i, r in enumerate(BASE)], "ctrl,Ki,wind,overshoot,settle")

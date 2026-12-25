@@ -93,7 +93,7 @@ def comma_decimal(sep, cells):
 def numbers(cells, comma):
     """Text cells -> numbers; None: no number (a word, "<0.5", a blank)."""
     out = []
-    comma = comma or any(re.fullmatch(r"[1-9]\d\d", c) for c in cells) and any(re.fullmatch(r"[1-9]\.\d{3}", c) for c in cells) and not any(re.search(r"\.(\d{1,2}|\d{4,})$", c) for c in cells)
+    comma = comma or any(re.fullmatch(r"[1-9]\d\d", c) for c in cells) and any(re.fullmatch(r"[1-9]\.\d{3}", c) for c in cells) and not any(re.search(r"^[^<>]*\.(\d{1,2}|\d{4,})$", c) for c in cells)
     for c in cells:
         c = c.rstrip("%").strip().replace("\u2212", "-")
         c = re.sub(r"\s*\u00b1.*| bar$", "", c)

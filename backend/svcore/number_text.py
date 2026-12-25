@@ -41,6 +41,8 @@ def _sure_of(cells: pd.Series, pattern: "re.Pattern[str]") -> bool:
 
 def point_thousands(cells: pd.Series) -> bool:
     """In a file with decimal commas: a point here can only separate thousands (978 beside 1.157) - no cell of the column has a decimal point."""
+    if cells.dtype == object:                             # (a number of an Excel sheet is a number already, whatever marks its words have)
+        cells = cells[cells.map(lambda x: isinstance(x, str)).astype(bool)]
     t = bare(cells).astype(object)
     n = int(t.str.fullmatch(_THOUSANDS).sum())
     return n > 0 and not ungrouped(t, n) and not _sure_of(cells, _POINT)
@@ -83,7 +85,7 @@ def numbers_of(cells: pd.Series, comma_decimals: bool = False) -> pd.Series:
         cells.loc[at] = cells.loc[at].astype(str).str.strip().str.replace("\u2212", "-", regex=False)
     num = pd.to_numeric(cells, errors="coerce")
     if comma_decimals and point_thousands(cells):         # (1.357 is no number with three decimals where the comma is the decimal mark)
-        num = num.mask(cells.astype(str).astype(object).str.strip().str.fullmatch(_THOUSANDS).astype(bool))
+        num = num.mask(cells.map(lambda x: isinstance(x, str) and bool(_THOUSANDS.fullmatch(x.strip()))).astype(bool))
     left = cells[cells.notna() & num.isna()].astype(str).astype(object).str.strip()
     if left.empty:
         return num
