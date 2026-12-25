@@ -116,7 +116,7 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
             continue
         for a, b in _runs(at):
             ta, tb = float(t[a]), float(t[min(b, len(t) - 1)])
-            if b - a >= 10 and tb - ta >= 0.3 and inside(ta, tb):
+            if b - a >= 10 and tb - ta >= 0.3 and inside(ta, tb) and not _turning(y, a, b, float(edge)):
                 flags.append({"kind": "saturated", "signal": name, "a": ta, "b": tb, "value": float(edge), "edge": kind, "score": tb - ta})
     # spike: a few samples far from both sides (8x the usual sample-to-sample change), and back. 1.50: not only one
     # or two samples - a burst of up to a quarter of a second (16 samples at most) too: a pressure jumping for ten
@@ -179,6 +179,55 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
                           "score": float(size[k] / noise)})
         flags += _dips(name, tt, ys, noise, far, widest, dur, inside)
     return flags
+
+
+def frozen_end(name: str, t, y) -> Optional[dict]:
+    """A signal that moved from sample to sample and then holds one value to the very end (a vibration sensor that died eight
+    minutes before the test was over): {"kind": "stuck", ..., "end": True}. What stands because the machine came to rest looks
+    the same - `still_running` asks the other signals. At least 2 s and 2 % of the recording, not at its own end of range."""
+    t, y = np.asarray(t, float), np.asarray(y, float)
+    ok = np.isfinite(y)
+    if ok.sum() < 60 or not ok[-1]:
+        return None
+    t, y = t[ok], y[ok]
+    other = np.flatnonzero(y != y[-1])
+    if not len(other):
+        return None
+    a = int(other[-1]) + 1
+    dur = float(t[-1] - t[0])
+    if t[-1] - t[a] < max(2.0, 0.02 * dur) or a < 40 or len(y) - a < 10:
+        return None
+    was = y[:a]
+    if (np.diff(was) != 0).mean() < 0.8 or not np.min(was) < y[-1] < np.max(was) or abs(y[-1]) <= 1e-9 * float(np.max(np.abs(was))):
+        return None
+    # it stopped on a value it was moving about, in one step: a level it eased down to is where the machine came to rest
+    n = min(a, max(40, len(y) - a))
+    near = was[-n:]
+    if not np.percentile(near, 1) < y[-1] < np.percentile(near, 99) or np.ptp(near[-10:]) <= 0:
+        return None
+    return {"kind": "stuck", "signal": name, "a": float(t[a]), "b": float(t[-1]), "value": float(y[-1]), "score": float(t[-1] - t[a]), "end": True}
+
+
+def still_running(t, y, at: float) -> Optional[bool]:
+    """Does a signal that moved before `at` still move after it? None: it hardly moved before."""
+    t, y = np.asarray(t, float), np.asarray(y, float)
+    a, b = np.diff(y[t < at]), np.diff(y[t >= at])
+    if len(a) < 20 or len(b) < 10 or np.mean(a != 0) < 0.8:
+        return None
+    return bool(np.mean(b != 0) > 0.5)
+
+
+def _turning(y: np.ndarray, a: int, b: int, edge: float) -> bool:
+    """A flat top that is only the resolution of the numbers: a slow swing written to 0.001 stands still at its own peak for
+    two seconds, and no limit was reached. It leaves the top as a parabola does: over as many samples again as it stood
+    there it is a few of its own smallest steps away - a signal held by a stop comes to it at the speed it was moving."""
+    n = b - a
+    side = np.r_[y[max(0, a - n):a], y[b:b + n]]
+    side = side[np.isfinite(side)]
+    d = np.abs(np.diff(y[max(0, a - 2 * n):b + 2 * n]))
+    d = d[np.isfinite(d) & (d > 1e-9 * max(1.0, abs(edge)))]
+    # half the flat is where one step is lost: twice as wide a parabola is 8 steps down at the far side, 3 / 2 of it 9 x half a step
+    return bool(len(side) and len(d) and float(np.max(np.abs(side - edge))) <= 10.0 * float(np.min(d)))
 
 
 def _dips(name: str, t: np.ndarray, y: np.ndarray, noise: float, far: float, widest: int, dur: float, inside) -> List[dict]:

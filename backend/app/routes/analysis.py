@@ -1269,6 +1269,12 @@ async def chain_check(req: ChainRequest):
     if req.model and not os.path.isfile(req.model):
         fail(404, f"No parameters file {req.model!r} - choose the model's .json, .csv or .m file again.")
     try:
-        return await heavy(run_chain, store, req.runId, req.opts, req.lang, req.model, False, req.profile)
+        def work():
+            from app.departures import front
+            r = run_chain(store, req.runId, req.opts, req.lang, req.model, False, req.profile)
+            if r.get("answer"):                          # the line over the map and the report's first screen: one answer (app/departures.py)
+                r["answer"]["front"] = front(store, req.runId, req.lang, r)
+            return r
+        return await heavy(work)
     except (KeyError, LoadError) as e:
         fail(404, f"A signal of the file could not be read ({e}) - was the file closed?")

@@ -35,6 +35,13 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
     const a = ch.answer;
     if (!a) return null;
     const head: string[] = [], lead: string[] = [];
+    const f = a.front;
+    if (f?.lines.length) {                               // the same sentences the report opens with, how it ended before them
+      const next = navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");
+      const aim = (ch.stages.mission?.elements ?? []).filter((e) => e.status === "error").map((e) => `${e.text.split("; ")[0]}.`)[0];
+      return { head: [aim, f.end, f.lines[0]].filter(Boolean).join(" "), lead: [...f.lines.slice(1), f.against].filter(Boolean).join(" "),
+        short: (aim ?? f.short).replace(/\.$/, ""), next };
+    }
     if (a.end) head.push(t(a.end.closing ? "raEndClosing" : "raEndPassed", { d: metres(a.end.d, lang), t: fmtNum(Math.round(a.end.t * 10) / 10, lang, 6) }));
     // the navigation: how far, from WHAT, or that nothing was there to compare it with - the server's words (app/run_nav.py),
     // the same the report opens with

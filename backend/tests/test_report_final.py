@@ -84,11 +84,12 @@ def test_the_command_line_report_has_no_editing_hints(many, tmp_path):
     assert "more signals are not plotted here" in page          # the sentence stays, only its hint goes
 
 
-def test_only_the_preview_request_keeps_the_hints(many):
+def test_an_authors_hint_is_in_no_page_the_preview_neither(many):
+    """The preview shows the page that will be sent: a manager read "choose another with | ref NAME" in it."""
     from app.reportdoc import build_doc_html
     st, rids = many
     req = {"text": "# R\n\n⟦0⟧", "lang": "en", "items": [{"kind": "part", "part": "overview", "arg": "", "opts": ["top 10", "plots 2"], "runs": rids[:1]}]}
-    assert "| top N" in build_doc_html(st, {**req, "preview": True})
+    assert "| top N" not in build_doc_html(st, {**req, "preview": True})
     assert "| top N" not in build_doc_html(st, req)
 
 

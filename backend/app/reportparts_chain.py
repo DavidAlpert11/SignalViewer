@@ -22,7 +22,7 @@ from app.reportparts_base import Part, PartError, _name, secs, sig_line, table
 log = logging.getLogger("signalviewer")
 
 # TM (spec ★ A2): the chain's statuses are judged by the app's own bounds - observations, never ✔ / ✖ verdicts
-STATUS = {"en": {"ok": "○ sound", "limit": "◐ limitation", "doubt": "? doubtful", "error": "⚠ off", "inactive": "– not active", "none": "– not checked",
+STATUS = {"en": {"ok": "○ sound", "limit": "◐ limited", "doubt": "? doubtful", "error": "⚠ off", "inactive": "– not active", "none": "– not checked",
                  "partial": "◐ partly checked"},
           "he": {"ok": "○ תקין", "limit": "◐ מגבלה", "doubt": "? מפוקפק", "error": "⚠ חורג", "inactive": "– לא פעיל", "none": "– לא נבדק",
                  "partial": "◐ נבדק בחלקו"}}
@@ -71,7 +71,7 @@ EVENT = {"en": {"nan": "missing values", "gap": "time gaps", "jump": "jumps", "r
 WHY: Dict[str, Dict[str, str]] = {
     "en": {
         "unreadable": "could not be checked: {e}",
-        "poor": "off its command {n}× for {time} s in all - first {t0}–{t1} s, largest {peak} {u} at {tPeak} s",
+        "poor": "off its command {n}× for {time} s in all - first {t0}–{t1} s, up to {peak} {u} there, its delay taken out, at {tPeak} s",
         "closing": "closes on its command steadily ({rate}/s on average; {n}×, first {t0}–{t1} s): a slow response or its own rate limit, not a failure",
         "brief": "behind its command's steps for a moment ({n}×, at most {longest} s): slower than its steps",
         "rate": "held back by its rate limit",
@@ -89,7 +89,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "wpAlt": "at waypoint {k} the altitude was {d} m off the planned one at {t} s (more than {lim} m)",
         "orbitOff": "the circle on the leg to waypoint {k} keeps {rms} m RMS from its own circle (radius {r} m{dr}; more than {lim} m)",
         "orbitCentre": "the circle on the leg to waypoint {k} is centred {d} m from its waypoint (more than {lim} m)",
-        "orbitOk": "{n} circle(s) flown, each within {rms} m RMS of its own circle",
+        "orbitOk": "it flew round in a circle on {n} leg(s), within {rms} m RMS of that circle",
         "wpOther": "{n} non-navigation command(s) in the mission - listed, not judged",
         "wpEdits": "the mission was changed in flight: {n} item(s), first at {t} s",
         "wpSame": "the mission puts waypoints {j} and {k} at one place ({d} m apart)",
@@ -120,7 +120,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "thrust_thr": "the thrust rises with the throttle",
         "thrust_speed": "the thrust falls with speed (a propeller)",
         "thrust_neg": "negative thrust in the table",
-        "bias": "bias {v} (more than {lim})",
+        "bias": "bias {v} {u} (more than {lim} {u})",
         "gap": "no samples for {v} s at {t} s",
         "lag": "{v} s late",
         "sensor_ok": "bias {bias}, noise {noise}, {rate} Hz",
@@ -185,9 +185,9 @@ WHY: Dict[str, Dict[str, str]] = {
         "innovOver": "{n} test ratio(s) over the gate - {name} over 1 for {share} of the time (more than {lim} %), up to {max} at {t} s",
         "innovOk": "{n} innovations / test ratios recorded, none over the gate (largest ratio {max})",
         # no number from outside decides these: against the usual error of the vehicle's GNSS, or the solution's own usual
-        "navOffGnss": "up to {max} m from the truth, from {t0} s: {k} × the usual error of {name} ({n} m){s}",
+        "navOffGnss": "up to {max} m from the truth, from {t0} s: {k} × the usual error of {name} with its delay taken out ({n} m){s}",
         "navOffOwn": "up to {max} m from the truth, from {t0} s: {k} × what is usual for it in this recording ({n} m){s}",
-        "navHeightOffGnss": "its height up to {max} m from the truth's, from {t0} s: {k} × the usual error of {name} ({n} m)",
+        "navHeightOffGnss": "its height up to {max} m from the truth's, from {t0} s: {k} × the usual error of {name} with its delay taken out ({n} m)",
         "navHeightOffOwn": "its height up to {max} m from the truth's, from {t0} s: {k} × what is usual for it in this recording ({n} m)",
         "navVelOff": "its velocity left the truth's on {axis}, by up to {max} m/s, from {t0} s: {k} × what is usual for it here ({n} m/s)",
         "navAttOff": "its attitude left the truth's in {axis}, by up to {max}°, from {t0} s: {k} × what is usual for it here ({n}°)",
@@ -196,7 +196,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "navJumps": "jumps in position its motion does not explain: {n}×, first at {t} s, up to {v} m - a reset or a glitch taken in",
         "navApart": "the {n} solutions went up to {max} m apart, at {t} s - usual between them: {usual} m",
         "navErr": "off the truth by more than {lim} m: up to {max} m, from {t0} s",
-        "navcheck": "{check} disagrees {n}× from {t0} s (up to {max} {unit})",
+        "navcheck": "{check}: {n}×, from {t0} s, by up to {max} {unit}",
         "insFar": "the IMU + GPS track goes up to {max} m from it (at {t} s)",
         "noImu": "no IMU - its consistency with the IMU not checked",
         "insAlone": "the IMU integrated alone (no GPS) from this solution's start is {h} m off after {ht} s and beyond {lim} m after {within} s - as an accelerometer bias of {bias} m/s² would drift (an observation: dead reckoning always drifts)",
@@ -238,7 +238,7 @@ WHY: Dict[str, Dict[str, str]] = {
     },
     "he": {
         "unreadable": "לא ניתן לבדוק: {e}",
-        "poor": "סוטה מהפקודה {n} פעמים, {time} ש' בסך הכול - לראשונה {t0}–{t1} ש', הגדולה {peak} {u} ב-{tPeak} ש'",
+        "poor": "סוטה מהפקודה {n} פעמים, {time} ש' בסך הכול - לראשונה {t0}–{t1} ש', עד {peak} {u} שם, בלי ההשהיה שלו, ב-{tPeak} ש'",
         "closing": "נסגר על הפקודה בהתמדה ({rate}/ש' בממוצע; {n} פעמים, לראשונה {t0}–{t1} ש'): תגובה איטית או גבול הקצב שלו, לא כשל",
         "brief": "מפגר רגע אחרי מדרגות הפקודה ({n} פעמים, לכל היותר {longest} ש'): איטי מהמדרגות",
         "rate": "מוגבל בגבול הקצב שלו",
@@ -287,7 +287,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "thrust_thr": "הדחף עולה עם המצערת",
         "thrust_speed": "הדחף יורד עם המהירות (מדחף)",
         "thrust_neg": "דחף שלילי בטבלה",
-        "bias": "הטיה {v} (יותר מ-{lim})",
+        "bias": "הטיה {v} {u} (יותר מ-{lim} {u})",
         "gap": "אין דגימות {v} ש' ב-{t} ש'",
         "lag": "מאחר {v} ש'",
         "sensor_ok": "הטיה {bias}, רעש {noise}, {rate} Hz",
@@ -351,9 +351,9 @@ WHY: Dict[str, Dict[str, str]] = {
         "navActive": "הכלי טס לפי (הקרוב ל-{main}): {segs}",
         "innovOver": "{n} יחסי בדיקה מעל השער - {name} מעל 1 ב-{share} מהזמן (יותר מ-{lim} %), עד {max} ב-{t} ש'",
         "innovOk": "{n} חידושים / יחסי בדיקה הוקלטו, אף אחד לא מעל השער (היחס הגדול {max})",
-        "navOffGnss": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} מהשגיאה הרגילה של {name} ({n} מ'){s}",
+        "navOffGnss": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} מהשגיאה הרגילה של {name} בלי ההשהיה שלו ({n} מ'){s}",
         "navOffOwn": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} ממה שרגיל לו בהקלטה הזאת ({n} מ'){s}",
-        "navHeightOffGnss": "הגובה שלו עד {max} מ' מגובה האמת, מ-{t0} ש': פי {k} מהשגיאה הרגילה של {name} ({n} מ')",
+        "navHeightOffGnss": "הגובה שלו עד {max} מ' מגובה האמת, מ-{t0} ש': פי {k} מהשגיאה הרגילה של {name} בלי ההשהיה שלו ({n} מ')",
         "navHeightOffOwn": "הגובה שלו עד {max} מ' מגובה האמת, מ-{t0} ש': פי {k} ממה שרגיל לו בהקלטה הזאת ({n} מ')",
         "navVelOff": "המהירות שלו התרחקה ממהירות האמת בציר {axis}, עד {max} מ'/ש', מ-{t0} ש': פי {k} ממה שרגיל לו כאן ({n} מ'/ש')",
         "navAttOff": "הזוויות שלו התרחקו מזוויות האמת ב{axis}, עד {max}°, מ-{t0} ש': פי {k} ממה שרגיל לו כאן ({n}°)",
@@ -362,7 +362,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "navJumps": "קפיצות במיקום שהתנועה לא מסבירה: {n} פעמים, הראשונה ב-{t} ש', עד {v} מ' - איפוס או תקלה שנקלטה",
         "navApart": "{n} הפתרונות התרחקו עד {max} מ' זה מזה, ב-{t} ש' - רגיל ביניהם: {usual} מ'",
         "navErr": "רחוק מהאמת יותר מ-{lim} מ': עד {max} מ', מ-{t0} ש'",
-        "navcheck": "{check} אינו מתיישב {n} פעמים מ-{t0} ש' (עד {max} {unit})",
+        "navcheck": "{check}: {n} פעמים, מ-{t0} ש', עד {max} {unit}",
         "insFar": "מסלול ה-IMU + GPS מתרחק ממנו עד {max} מ' (ב-{t} ש')",
         "noImu": "אין IMU - העקביות מול ה-IMU לא נבדקה",
         "insAlone": "ה-IMU מוכלל לבדו (בלי GPS) מנקודת ההתחלה של הפתרון הזה רחוק {h} מ' אחרי {ht} ש', ויוצא מעבר ל-{lim} מ' אחרי {within} ש' - כמו שהטיה של {bias} מ'/ש'² במד התאוצה הייתה סוחפת (תצפית: ניווט עיוור תמיד נסחף)",
@@ -465,14 +465,17 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
             vals[k] = ", ".join("%s %s" % (tk.upper(), _v(tv)) for tk, tv in x.items())
         elif k == "modes" and code == "ctrlModes":
             vals[k] = "; ".join(ctrl_words(m, lang) for m in x)
-        elif k == "s" and code.startswith("navOff"):    # the gap in seconds of flight at that moment's speed
-            vals[k] = "" if x is None else (", {s} s of flight" if lang == "en" else ", {s} שניות טיסה").format(s="%.2g" % x)
+        elif k == "s" and code.startswith("navOff"):    # (it was "1.1 s of flight": read as how long it lasted)
+            vals[k] = "" if x is None else ""
         elif k == "k" and code.startswith("nav") and isinstance(x, (int, float)):
             vals[k] = "%.0f" % x if x >= 10 else "%.2g" % x
         elif k == "src":
             vals[k] = {"truth": "the truth" if lang == "en" else "האמת", "imu": "the IMU" if lang == "en" else "ה-IMU"}.get(str(x), str(x))
         elif k == "segs":                                # GN2: the solution flown on, stretch by stretch
             vals[k] = ", ".join("%s %s–%s s" % (sg["name"], secs(sg["t0"]), secs(sg["t1"])) for sg in x[:12])
+        elif k == "check" and code == "navcheck":           # which two of its own quantities do not agree - not the check's code
+            vals[k] = {"en": {"posvel": "its velocity does not agree with how its position moves", "velimu": "its velocity does not agree with the IMU's accelerations", "gyroatt": "its attitude does not agree with the gyros"},
+                       "he": {"posvel": "המהירות שלו לא מתיישבת עם תנועת המיקום שלו", "velimu": "המהירות שלו לא מתיישבת עם התאוצות של ה־IMU", "gyroatt": "הזווית שלו לא מתיישבת עם הג'ירו"}}.get(lang, {}).get(str(x), str(x))
         elif k == "axis" and lang == "he":
             vals[k] = {"roll": "גלגול", "pitch": "עלרוד", "heading": "כיוון"}.get(str(x), str(x))
         elif k == "dr":                                  # GN1: a circle's radius against the planned one, when there is one

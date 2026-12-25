@@ -343,6 +343,7 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
     flags: List[dict] = []
     flags += ov.gaps(np.asarray(r.time) + float(r.time_offset or 0))
     scanned = 0
+    ends: List[dict] = []
     for n in names[:wide]:
         sg = r.signals[n]
         if sg.labels or not getattr(sg, "loaded", True):
@@ -353,6 +354,14 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
             continue
         scanned += 1
         flags += ov.scan(n, t, y, src.discrete(f"{run_id}/{n}"))
+        end = None if src.discrete(f"{run_id}/{n}") else ov.frozen_end(n, t, y)
+        if end:
+            ends.append(end)
+    for f in ends:                                       # frozen to the end while most of the others go on: a sensor that died
+        says = [v for v in (ov.still_running(*src.signal(f"{run_id}/{n}"), f["a"]) for n in names[:wide]
+                            if n != f["signal"] and not r.signals[n].labels and getattr(r.signals[n], "loaded", True)) if v is not None]
+        if len(says) >= 2 and np.mean(says) > 0.5:
+            flags.append(f)
     # rows the user put in the strip: each named state signal's stretches of one value
     row_out: Dict[str, List[dict]] = {}
     for n in rows or []:

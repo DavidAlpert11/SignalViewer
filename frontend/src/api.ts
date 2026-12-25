@@ -298,6 +298,9 @@ export interface RunAnswer extends Compared {
   modes?: { t: number; name: string }[];
   /** WA-12: what came and went with the navigation's largest gap (backend/app/run_gaps.py), in the page's words */
   why?: string | null;
+  /** the report's first screen, in the server's words (backend/app/departures.py): how it ended, the heaviest departures (three
+   *  at most), the first alone, what the navigation was compared with */
+  front?: { end: string; lines: string[]; more: number; short: string; against: string };
 }
 
 export interface ReportScan {
@@ -801,6 +804,7 @@ export const api = {
   },
   cursor: (signals: string[], t: number) => call<{ values: Record<string, number | null> }>("/api/cursor", { signals, t }),
   /** R1: a page the app saved (a replay) in the user's browser - HTML only */
+  revealExport: (path: string) => call<{ folder: string }>("/api/export/reveal", { path }),
   openPage: (path: string) => call<{ opened: boolean }>("/api/export/open", { path }),
   sparks: (signals: string[], points = 40) => call<{ sparks: Record<string, { lo: (number | null)[]; hi: (number | null)[] } | null> }>("/api/sparks", { signals, points }),
   stats: (signals: string[], t0: number | null, t1: number | null, where?: { state: string; values: number[]; offset?: number } | null) =>

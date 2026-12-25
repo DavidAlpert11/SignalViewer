@@ -73,10 +73,11 @@ def test_write_a_report_with_a_plot_and_a_value(pg):
     preview_has(pg, "field-err", "Nope")
     pg.wait_for_selector(".rd-problems")
 
-    # the .html file is the page the preview showed; a ready report's prompt the writer left is only a dim prompt
-    # in the preview and is not in the file (R48-C2)
+    # the .html file is the page the preview showed; a ready report's prompt the writer left is in
+    # neither (2026-12-25: an engineer read "Write here what was tested and why" in what he was about to send)
     write(pg, "# Drive test\n\nTop speed {{ max(Speed) }}.\n\n[[Drive.Speed]]\n\n## Conclusion\n\nWrite the conclusion here.")
-    preview_has(pg, "<em>Write the conclusion here.</em>")
+    preview_has(pg, 'id="h-conclusion"')
+    assert "Write the conclusion here" not in S(pg, "s.reportPreviewHtml")
     pg.locator(".replay-make").click()
     save_as(pg, "drive.html")
     path = os.path.join(pg.env["out"], "drive.html")

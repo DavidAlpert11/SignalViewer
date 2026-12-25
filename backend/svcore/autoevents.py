@@ -72,8 +72,7 @@ def nav_error(truth: Sequence[Series], nav: Sequence[Series], thr_m: float = 10.
     on = lambda s: np.interp(g, _f(s[0]), _f(s[1]), left=np.nan, right=np.nan)       # noqa: E731
     lat_n, lon_n = on(nav[0]), on(nav[1])
     lat0 = float(np.nanmedian(lat_t))
-    dn = np.radians(lat_n - lat_t) * nc.R_EARTH
-    de = np.radians(lon_n - lon_t) * nc.R_EARTH * np.cos(np.radians(lat0))
+    dn, de = nc.metres(lat_n - lat_t, lon_n - lon_t, lat0)
     dd = (on(nav[2]) - _f(truth[2][1])) if len(truth) > 2 and len(nav) > 2 else np.zeros(len(g))
     d = np.sqrt(dn ** 2 + de ** 2 + np.nan_to_num(dd) ** 2)
     ok = d[np.isfinite(d)]

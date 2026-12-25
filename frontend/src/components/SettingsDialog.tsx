@@ -327,6 +327,7 @@ function BrandSection() {
   const on = useApp((s) => s.reportBrand);
   const org = useApp((s) => s.reportOrg), author = useApp((s) => s.reportAuthor), footer = useApp((s) => s.reportFooter);
   const own = useApp((s) => s.ws.report?.brand);
+  const made = useApp((s) => s.reportMadeLine);
   const [logo, setLogo] = useState<string | null>(null);
   const [user, setUser] = useState("");
   const [err, setErr] = useState("");
@@ -353,6 +354,11 @@ function BrandSection() {
       <input aria-label={t(label)} placeholder={ph} value={value} maxLength={200} onChange={(e) => useApp.setState({ [key]: e.target.value } as never)} /></label>
   );
   return (<>
+    <div className="set-row set-made"><span>{t("setMade")}<small>{t("setMadeHint")}</small></span>
+      <span className="seg" role="radiogroup" aria-label={t("setMade")}>
+        {([[true, t("setMadeShow")], [false, t("setMadeHide")]] as const).map(([v, l]) => (
+          <button key={String(v)} role="radio" aria-checked={v === made} className={v === made ? "on" : ""} onClick={() => useApp.setState({ reportMadeLine: v })}>{l}</button>))}
+      </span></div>
     <div className="set-row set-brand"><span>{t("setBrand")}<small>{t("setBrandHint")}</small></span>
       <span className="seg" role="radiogroup" aria-label={t("setBrand")}>
         {([["off", t("setBrandOff")], ["on", t("setBrandOn")]] as const).map(([v, l]) => (

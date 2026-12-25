@@ -15,7 +15,7 @@ HEALTH = re.compile(r'\b(h_[A-Za-z]+_(?:ok|warning|error)(?:_one)?|healthAllOk|h
 LABEL = re.compile(r'\b(setAuto_[A-Za-z0-9]+):\s*"((?:[^"\\]|\\.)*)"')
 # the automatic report's words (frontend/src/reportReady.ts readyText "auto" and "runs")
 REPORT = ("rpTitleAuto", "rpTitleRuns", "rpIntro", "rdSummaryHint", "rpHReq", "rpHRecording", "rpHResults", "rpHFidelity", "rpHAgainst", "rpQAuto", "rpQRuns", "rpQCompare", "rpHCampaign", "rpHComparison", "rpHCapability", "rpHObservations", "rpHCoverage", "rpHQuality", "rpHMethod", "rpHAppendix", "rpHHealth", "rpHScenario", "rpHMoments",
-          "rpHMessages", "rpHTracking", "rpHNav", "rpHChainTable", "rpChainGlance", "rpFilesMany", "rpHCompare", "rpHParted", "rpHRuns", "rpHRunsWhy", "rpHConclusion",
+          "rpHMessages", "rpHTracking", "rpHNav", "rpHChainTable", "rpHReference", "rpChainGlance", "rpFilesMany", "rpHCompare", "rpHParted", "rpHRuns", "rpHRunsWhy", "rpHConclusion",
           "rpTitleSweeps", "rpTitleCombined", "rpHTuning",
           # TM0: every ready report is built by the server (app/autoreport.py ready_text)
           "rpReadyAuto", "rpReadyAutoHint", "rpReadyChain", "rpReadyChainHint", "rpReadyDebrief", "rpReadyDebriefHint", "rpTitleDebrief", "rpQDebrief", "rpHGaps", "rpReadyCompare", "rpReadyCompareHint",

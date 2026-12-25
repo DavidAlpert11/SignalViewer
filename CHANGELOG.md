@@ -6,6 +6,11 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Added
 
+- **The automatic report answers in thirty seconds.** Its first screen is three sentences at most, the heaviest first - what departed, by how much, when, for how long, in which mode, against what - then how near the target the run came, what was not checked, and one picture. The order is one rule for any recording, a pump as much as a flight: a waypoint that was missed first, then how far over its usual a thing was and for how long. The line over the map and over your plots says the same sentences.
+- **The report's 3D scene shows what the run was judged by:** the waypoints and the target, a missed one in red with how far; it opens on the heaviest departure, the colours cover the whole error, and the vehicle is small enough to see the track. When you have your own map of that recording, the report draws that one - its layer, its camera, its objects.
+- **What is looked up is behind the answer:** *Reference*, closed at the end of the page (at the end in PDF and Word), has the chain's table, the automatic checks, the navigation in numbers, the scenario, the statistics and how it was checked.
+- **A sensor that dies before the end is found:** it holds one value to the last sample while the others go on.
+- **The modes are drawn over the report's plots,** a value axis says the unit the file gives, and a note on a plot is written whole.
 - **Every map is 3D, and every map can be seen from above:** *From above* on the map's bar (or T) shows the whole track from straight above, north up, with a scale and a north arrow; *Fit* stays there. In the report's live page too. **Your files open as they were:** a session, template or report of an older version with a flat map opens as the 3D map seen from above, nothing in the file is changed; the setting *Always flat* is gone and ignored in an old settings file. On the 3D map now, where only the flat map had them: a map of a longitude and a latitude signal with no object, *Lines* of the relation box (the reference to all, or off), the numbers of the waypoints and the distance to the one aimed at, and - without a graphics card - the compared track coloured by its error.
 - **Your own 3D file flies on the map:** in an object's window, under the kinds, *My own model…* takes an OBJ, STL or glTF file with its scale, its up axis and its forward axis - with a picture that shows the front, and the size in metres. It is drawn at its size, turned as the vehicle was, on the map and in the report (the page, PDF and Word). In a glTF, rotors, surfaces and wheels named as the window says turn with the recording. The session and a template keep it; when the file is gone, the app says so and draws its own model.
 - **The automatic report draws the vehicle you chose:** a kind or a 3D file set on the map is what its 3D scene shows, instead of the one the names suggest.
@@ -129,6 +134,11 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Fixed
 
+- **A mode with no command is no error and no lost data.** What the vehicle did in MANUAL was measured against a command nobody gave ("overshoot 188 %", an RMS error twice too large), and a guidance command that is off in MANUAL was reported as samples that are not numbers. A lost GPS is still said.
+- **One number for one thing in a report:** the navigation's error, a loop's error, its overshoot and the distances are the same wherever they are said.
+- **A recording with a clock's time shows the time of day in reports** - on the axes, in the text, in every table - instead of 1793698289.5.
+- **A slow swing's own peak is not called a limit,** noise above a small step is not an overshoot, and a vibration's own peaks are not jumps.
+- **Reports:** an unfilled prompt or an author's hint is not printed, in the preview neither; *Open* or *Show in folder* after saving a PDF or Word file; the product's line at the end is small and can be left out (Settings ▸ Reports).
 - **A small angle in degrees is drawn as it is:** a pitch or roll that stays within ±6° but passes 3.1° was turned as if it were in radians on the 3D map, in the report and in the exports for Tacview and Google Earth.
 - **A small flight high over the ground is whole in the report's picture** - its track was cut at the edge of the page.
 - **A vehicle on the 3D map is lit the same at any hour:** on a computer without graphics acceleration it was lit by the sun of the computer's own clock, and every model was black in the evening. A recording made at night is lit by a morning sun too.

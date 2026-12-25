@@ -48,12 +48,40 @@ def test_a_run_opens_on_the_map_and_its_stages_follow_the_check(drawn, model):
     # WA-6: the bottom line over the map - the largest text; the black button goes on by what was found
     pg.locator(".run-answer[data-step=map]").wait_for(timeout=30000)
     said = re.sub("[\u2066-\u2069]", "", pg.locator(".run-answer").inner_text())
-    assert "ends 12 m from the target, still closing" in said and "ins was off by up to 26 m, at 200 s" in said, said
-    assert "took waypoint 3 for reached (2.5 m) when it was 150 m away" in said, said
+    assert "ends 12 m from the target, still closing" in said and "Waypoint 3 was passed 150 m away, at 139.9 s" in said and "ins was off by up to 25.8 m, at 199.9 s" in said, said
+    assert "guidance itself recorded 2.5 m to it at that moment" in said, said
     assert pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.ra-head')).fontSize)") >= 23
     pg.locator(".ra-next", has_text="navigation").click()
     pg.locator(".run-answer[data-step=navigation]").wait_for()
     assert (by.get(plot.get("primaryObject")), by.get((plot.get("relatedObjects") or [None])[0])) == (model, "ins"), plot
+
+
+def test_the_reports_map_is_the_app_s_and_says_the_same_as_the_line_over_it(drawn):
+    """An engineer cleaned his map - from above, no events, a target hidden - and the report drew another one."""
+    pg = drawn
+    with open(EX, encoding="utf-8") as f, open(os.path.join(pg.env["data"], "own_map.csv"), "w", encoding="utf-8") as g:
+        g.write(f.read())
+    open_files(pg, "own_map.csv", clear=False)
+    pg.locator(".run-answer[data-step=map]").wait_for(timeout=60000)
+    head = re.sub("[\u2066-\u2069]", "", pg.locator(".ra-head").inner_text())
+    pg.evaluate("""(() => { const s = window.__sv.state(), ws = structuredClone(s.ws), p = ws.tabs[0].plots.find((x) => x.objects?.length);
+      p.showEvents = false; p.curtain = false; p.objects = p.objects.map((o) => o.name === 'target' ? { ...o, hidden: true } : { ...o, color: '#123456' });
+      window.__sv.setState({ ws }); })()""")
+    rid = S(pg, "s.runs.find((r) => r.name === 'own_map.csv').id")
+    seen = []
+    pg.on("request", lambda r: seen.append(r.post_data_json) if "/api/report/preview" in r.url and r.method == "POST" else None)
+    pg.get_by_role("tab", name="Report").or_(pg.get_by_role("button", name="Report", exact=True)).first.click()
+    pg.click(".rd-start-auto-go")
+    page = pg.frame_locator("iframe.rd-frame")
+    page.locator(".doc.front ol li").first.wait_for(timeout=90000)
+    first = re.sub("[\u2066-\u2069]", "", page.locator(".doc.front ol li").first.inner_text())
+    assert first.split(" details")[0].strip() in head, (first, head)            # one answer: the line over the map, the report's first sentence
+    item = next(i for b in reversed(seen) for i in b["items"] if i.get("part") == "trajectory")
+    own = item["appMaps"][rid]
+    assert own["scene"]["events"] is False and own["scene"]["curtain"] is False, own["scene"]
+    assert {o["name"]: o.get("hidden") for o in own["scene"]["objects"]}["target"] is True
+    scene = page.locator("iframe.mapframe").first.get_attribute("srcdoc")
+    assert "#123456" in scene and "Write here" not in page.locator("body").inner_text()
 
 
 def test_any_recording_says_what_stands_out_and_shows_it(drawn):
@@ -103,7 +131,7 @@ def test_what_the_navigation_is_compared_with_is_said_and_can_be_changed(drawn):
     bar = pg.locator(".run-answer[data-step=map]")
     bar.locator(".ra-head", has_text="ekf2").wait_for(timeout=60000)
     said = re.sub("[\u2066-\u2069]", "", bar.inner_text())
-    assert "from gps" in said and "not the truth: it has an error of its own" in said and "ekf1 up to" in said, said
+    assert "from gps" in said and "not the truth: it has an error of its own" in said and "the other solutions: " in said and "ekf1 up to" in said and "for 0.1 s" not in said, said
     pick = bar.locator(".ra-against")
     assert pick.input_value() == "gps" and pick.locator("option").all_inner_texts() == ["gps", "ekf1", "ekf2", "ins"]
     pair = "(() => { const p = s.ws.tabs[0].plots.find(p => p.objects?.length), by = Object.fromEntries(p.objects.map(o => [o.id, o.name])); return [by[p.primaryObject], by[p.relatedObjects?.[0]]]; })()"
