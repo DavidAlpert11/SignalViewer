@@ -395,7 +395,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       add(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${encodeURIComponent(tileSrc(base, dark))}/{z}/{x}/{y}`,
         maximumLevel: layerMaxZoom(base), tilingScheme: merc, ...(isMyMap(base) ? { credit: myMapAttribution(base) } : {}) }));
     // a real photo of this place that is on this computer already lies over the drawn ground, by itself (app/photo.py)
-    if (photo && isOwnBase(base)) add(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/photo/{z}/{x}/{y}?dark=${dark ? 1 : 0}`,
+    if (photo && base === "land") add(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/photo/{z}/{x}/{y}?dark=${dark ? 1 : 0}`,
       minimumLevel: 0, maximumLevel: 19, tilingScheme: merc, credit: photo.startsWith("my:") ? myMapAttribution(photo) : "Tiles © Esri — Esri, Maxar, Earthstar Geographics, GIS User Community" }));
     // while the first tiles come, the globe enlarges the whole world's: one pixel of a road or a border filled the screen in
     // orange or lilac. The map is shown once they are here (or when none came for 20 s; on a slow computer they come for longer - never past a minute)

@@ -14,7 +14,8 @@ import MyMapDialog from "./MyMapDialog";
    the network" is on, the Borders switch, My maps (M4) and Keep this area offline… (M3). The choice is the app's
    (remembered, and kept with a session, as before). */
 
-const BUILT_IN: GeoBase[] = ["auto", "land", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"];
+/** One choice first - Realistic (a photo this computer has, else the landscape) or Map (the drawing) - then every other background. */
+const KINDS: GeoBase[] = ["land", "auto"], MORE: GeoBase[] = ["osm", "esri", "light", "dark", "satellite", "satroads", "topo"];
 
 export default function MapLayers({ where, areaOf }: {
   /** the place on screen and its zoom (for the thumbnails); null when unknown */
@@ -76,7 +77,7 @@ export default function MapLayers({ where, areaOf }: {
     return (
       <div key={b} className={`ml-card${sel === b ? " on" : ""}${off ? " off" : ""}`} data-base={b}>
         <button className="ml-pick" role="radio" aria-checked={sel === b} disabled={off}
-          title={extra?.problem || (online && netOff ? t("geoLayerHintOff") : extra?.title ?? label)} onClick={() => choose(b)}>
+          title={extra?.problem || (online && netOff ? t("geoLayerHintOff") : extra?.title ?? label)} onClick={() => choose(b === "auto" ? "offline" : b)}>
           <span className="ml-thumb"><img src={thumb(b)} alt="" loading="lazy" onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; }} /></span>
           <span className="ml-name">{online && <span className="ml-cloud" aria-label={t("mlOnline")}>☁ </span>}{label}</span>
         </button>
@@ -102,8 +103,12 @@ export default function MapLayers({ where, areaOf }: {
             <span className={`ml-net ${netOff ? "warn" : "ok"}`}>{t(netOff ? (forced ? "mlNetForced" : "mlNetOff") : "mlNetOk")}</span>
           </div>
           {noLink && <p className="ml-note ml-down" role="status">{t("netOnlineDown")}. {t("netOnlineDownHint")}</p>}
-          <div className="ml-grid" role="radiogroup" aria-label={t("mlTitle")}>
-            {BUILT_IN.map((b) => card(b, t(`ml_${b}` as TKey), b === "land" ? { title: t("mlLandCredit") } : undefined))}
+          <div className="ml-grid ml-kinds" role="radiogroup" aria-label={t("mlTitle")}>
+            {KINDS.map((b) => card(b, t(`ml_${b}` as TKey), { title: t(b === "land" ? "mlLandCredit" : "mlDrawingHint") }))}
+          </div>
+          <span className="ml-more">{t("mlMore")}</span>
+          <div className="ml-grid" role="radiogroup" aria-label={t("mlMore")}>
+            {MORE.map((b) => card(b, t(`ml_${b}` as TKey)))}
             {mine.map((m) => card(m.src as GeoBase, m.name, {
               title: m.kind === "mbtiles" ? m.path : m.url, problem: m.ok ? "" : m.problem,
               remove: () => { if (sel === m.src) choose("auto"); void removeMyMap(m.src); } }))}
@@ -114,7 +119,7 @@ export default function MapLayers({ where, areaOf }: {
           )}
           {shown === "land" && <label className="acheck ml-lines">
             <input type="checkbox" checked={landLines} disabled={!borders} onChange={(e) => useApp.setState({ geoLandLines: e.target.checked })} />{t("geoBorders")}</label>}
-          {isOwnBase(shown) && <label className="acheck ml-photo" title={t("mlPhotoHint")}>
+          {shown === "land" && <label className="acheck ml-photo" title={t("mlPhotoHint")}>
             <input type="checkbox" checked={photoOn} onChange={(e) => useApp.setState({ geoPhoto: e.target.checked })} />{t("mlPhoto")}</label>}
           <p className="ml-note">{t(netOff ? "mlOffNote" : "mlOnlineNote")}</p>
           {softwareWebGL() && <p className="ml-note ml-light">{t("globeLightHint")}</p>}

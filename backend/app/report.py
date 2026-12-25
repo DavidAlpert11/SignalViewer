@@ -267,6 +267,9 @@ def _scene_data(store, spec: Dict, for_html: bool) -> Dict:
         sd = scene3d.scene_data(store, spec)
     except ValueError:
         return out
+    if sd["base"].startswith("land"):                  # said in the text too, at its size
+        said = str(scene3d.STRINGS["he" if spec.get("lang") == "he" else "en"]["drawnGround"])
+        out["caption"] = (out["caption"] + "\n" if out["caption"] else "") + said + "."
     png = scene3d.render(sd, "png", spec.get("theme") or "light", 1.6)
     out["geo_png"] = base64.b64encode(png).decode()
     if for_html:

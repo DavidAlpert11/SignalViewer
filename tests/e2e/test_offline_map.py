@@ -65,7 +65,7 @@ def _pick(pg, base):
     """M1: choose a map background in the picker (top-end of the map)."""
     pg.locator(".map-layers-btn").first.click()
     pg.locator(f".ml-card[data-base='{base}'] .ml-pick").first.click()
-    pg.wait_for_function(f"window.__sv.state().geoBase === '{base}'")
+    pg.wait_for_function(f"window.__sv.state().geoBase === '{'offline' if base == 'auto' else base}'")
     pg.keyboard.press("Escape")
 
 
@@ -97,7 +97,6 @@ def test_automatic_map_is_offline_and_online_layers_are_marked(pg):
     assert _wait_for_tiles(pg, asked, "/api/tiles/osm/")
     assert ground and ground[-1] is True
     _pick(pg, "auto")
-    pg.wait_for_function("window.__sv.state().geoBase === 'auto'")
     pg.wait_for_timeout(500)
     assert ground[-1] is False
 
