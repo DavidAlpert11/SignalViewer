@@ -63,7 +63,7 @@ async function bringMissing() {
   await refreshMade();
 }
 
-useApp.subscribe((s, p) => {
+useApp.subscribe?.((s, p) => {                    // (?.: a test may stand in for the store)
   if (s.runs === p.runs) return;
   for (const x of s.runs.find((r) => r.format === "derived")?.signals ?? []) if (x.op && x.sources?.length) known.set(x.id, x);
 });

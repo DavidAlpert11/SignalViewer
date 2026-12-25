@@ -411,6 +411,10 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
    actions keeps its text readable and the buttons go under it when they do not fit beside it. */
 .toasts { position: relative; z-index: 60; display: flex; flex-direction: column; gap: var(--sp-2); }
 .toast { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2_5); padding: 10px 12px; border-radius: var(--r-l); background: var(--raised); border: 1px solid var(--line-strong); box-shadow: var(--shadow-md); }
+/* NC2-G: a message lies over the plots; a click on it is meant for what is under it ("Made ..." took one: the next signal landed
+   in another plot). Its buttons take theirs; an error stays whole - its text is copied. */
+.toasts, .toast:not(.error) { pointer-events: none; }
+.toasts button, .toast.error { pointer-events: auto; }
 .toast.error { border-inline-start: 3px solid var(--danger); }
 /* UAT2: the close button keeps the first line's corner - when the buttons wrap it no longer stands alone below them */
 .toast:not(.older) { position: relative; padding-inline-end: 40px; }
@@ -810,7 +814,7 @@ table.preview th.time { color: var(--amber); }
 .notices { position: relative; flex: none; height: 0; pointer-events: none; }
 .notices-in { position: absolute; inset-inline-end: var(--sp-4); bottom: var(--sp-2); width: min(380px, calc(100% - 2 * var(--sp-4)));
   max-height: min(60vh, 520px); display: flex; flex-direction: column; justify-content: flex-end; gap: var(--sp-2); pointer-events: none; }
-.notices-in > * { pointer-events: auto; }
+.notices-in > *:not(.toasts) { pointer-events: auto; }
 /* over the plots the dock stands clear of the bottom plot's time axis (UR8: a message covered its numbers) */
 .stage:has(> .grid) .notices-in { bottom: calc(var(--sp-2) + 36px); }
 /* Q123: when the file on the row was saved; amber (a button) when a newer version is on the disk */
@@ -1278,8 +1282,8 @@ select:disabled { opacity: .55; cursor: default; }
 .toast.older .toast-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* UAT: a folded message with two buttons - the buttons keep their width (they shrank onto each other), the text gives way */
 .toast.older > .btn, .toast.older > .iconbtn, .toast.older > .toast-more { flex-shrink: 0; }
-.toast.older:hover, .toast.older:focus-within { flex-wrap: wrap; opacity: 1; }
-.toast.older:hover .toast-text, .toast.older:focus-within .toast-text { white-space: normal; }
+/* (opened by the pointer it moved its own button away from under it) */
+.toast.older:hover, .toast.older:focus-within { opacity: 1; }
 
 /* RL-G 3.14: the Found line names a file of several - a choice among them */
 .found-file { max-width: 16em; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 0 2px; }

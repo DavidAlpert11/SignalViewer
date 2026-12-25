@@ -3,7 +3,7 @@
    delete (with what was made from it, asked first; one Undo puts all of it back), rename (the
    plots and the signals made from it follow). Changing how one is made: Create signals, filled in (fxActions.ts). */
 import { api, type RunInfo } from "./api";
-import { useApp } from "./store";
+import { activeTab, plotNumber, useApp } from "./store";
 import { translate } from "./i18n";
 import { commitWithMade, inTurn, madeSettled, recipeOf, refreshMade } from "./madeHistory";
 import { confirmAsk, prompt } from "./components/Overlays";
@@ -55,11 +55,17 @@ function mapRefs(ws: Workspace, f: (id: string) => string | null): Workspace {
  *  lives on the server, so the workspace undo alone would leave it in the list). */
 const MADE_KEY = "made-signal";   // the "Made X" message: one at a time, gone once a made signal is deleted (its Undo would find nothing)
 
+/** NC2-G: " · in plot 6" - where the new signal went, when there are several plots it could have gone to */
+function whereDrawn(ids: string[]): string {
+  const tab = activeTab(useApp.getState().ws), plots = tab.plots, at = plots.filter((p) => p.signals.some((s) => ids.includes(s.sig))).map((p) => plotNumber(tab, p));
+  return plots.length > 1 && at.length === 1 ? ` · ${tr("dsInPlot", { n: at[0] })}` : "";
+}
+
 export function announceMade(ids: string[]) {
   const made = withDependents(ids);
   if (!made.length) return;
   useApp.getState().toast({ kind: "info", ms: 9000, key: MADE_KEY,
-    text: made.length === 1 ? tr("dsMade", { name: made[0].name }) : tr("dsMadeN", { n: made.length }),
+    text: (made.length === 1 ? tr("dsMade", { name: made[0].name }) : tr("dsMadeN", { n: made.length })) + whereDrawn(made.map((s) => s.id)),
     action: { label: tr("undo"), run: () => { void deleteMadeSignals(made.map((s) => s.id)); } } });
 }
 

@@ -95,12 +95,29 @@ class CursorRequest(BaseModel):
 
 
 
+def _after_end(sid: str, t: np.ndarray, q: float) -> bool:
+    """Is `q` after the signal ended (or before it began)? A state, or a value logged once or twice, holds to the end
+    of its file; a sampled signal a sample past its own."""
+    n = len(t)
+    if not n:
+        return False
+    first, last = float(t[0]), float(t[n - 1])
+    if store.is_state(sid) or n < 3:
+        lr = store.runs.get(sid.partition("/")[0])
+        return q > max(last, float(lr.run.end_time)) if lr else False
+    step = max(float(t[n - 1]) - float(t[n - 2]), float(t[1]) - first, (last - first) / (n - 1))
+    return q > last + step or q < first - step
+
+
 @router.post("/api/cursor")
 def cursor_values(req: CursorRequest):
     vals: Dict[str, Optional[float]] = {}
     for sid in req.signals:
         try:
             t, y, off = store.signal_parts(sid)
+            if _after_end(sid, t, req.t - off):               # NC2-G: "230.01" was read 5 s after its file had ended
+                vals[sid] = None
+                continue
             # states, text values and other discrete signals: the value in force, never interpolated
             v = hold_at(t, y, req.t - off) if store.is_state(sid) else interp_at(t, y, req.t - off)
             vals[sid] = None if v is None or not np.isfinite(v) else float(v)
