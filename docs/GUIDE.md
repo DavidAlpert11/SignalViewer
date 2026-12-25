@@ -909,6 +909,7 @@ with its row in the file, in *Columns and goal*, in *Results* and in the report;
 | Blank cells that mean "the same as above" | Filled when the pattern is clear, and said. When it is not clear they stay blank, and you are asked |
 | `54.6%`, `1,234.5`, `3,5` | Numbers. When `4,623` could be either, what was chosen is said, and you can change it |
 | `n/a`, `FAIL`, `<0.5` among numbers | Not known: that combination is never the best and never "meets the limits". The row is said |
+| A unit in every cell (`12 mm`) | Read as words, and said: write the unit beside the name instead |
 | A column that is mostly words | Stays words: no limit and no goal on it, and that is said |
 | No line of names | The columns are called column 1, column 2 …, no run is lost, and that is said |
 | Another table lower in the file, or more sheets in Excel | Only the first is read, and that is said. Put the other in a file of its own |

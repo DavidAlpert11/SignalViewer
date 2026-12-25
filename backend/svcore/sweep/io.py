@@ -95,11 +95,12 @@ class _Form:
         with open(path, "rb") as f:
             start = f.read(4)
         self.encoding = "utf-16" if start[:2] in (b"\xff\xfe", b"\xfe\xff") else _with_fallback_encoding(path, CSVImportSettings()).encoding
-        if self.encoding.startswith("utf-8") and os.path.getsize(path) <= LINES_SCAN_MAX:      # (its first lines are plain: a Hebrew word may stand at the bottom)
+        if self.encoding != "utf-16" and os.path.getsize(path) <= LINES_SCAN_MAX:      # (by all of it: its only Hebrew word may stand at the bottom)
             with open(path, "rb") as f:
                 data = f.read()
             try:
                 data.decode("utf-8")
+                self.encoding = "utf-8-sig"
             except UnicodeDecodeError:
                 self.encoding = _legacy_encoding(b"\n".join(x for x in data.split(b"\n") if not x.isascii())[:1 << 16])
         with open(path, encoding=self.encoding if self.encoding == "utf-16" else self.encoding.replace("utf-8", "utf-8-sig") if "sig" not in self.encoding else self.encoding, errors="replace", newline="") as f:
@@ -353,7 +354,7 @@ def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, An
     named = name_columns(df)
     names = {str(was): str(now) for was, now in zip(df.columns, named.columns)}
     df = unique_names(named)
-    same, maybe = layout.same_as_above(df, bool(fill)) if fill is not False else ([], [])
+    same, maybe = layout.same_as_above(df, bool(fill), [names.get(c, c) for c in words or {}]) if fill is not False else ([], [])
     if maybe:
         laid = {**laid, "blanks": {"columns": maybe, "cells": int(df[maybe].isna().sum().sum())}}
     if same:
@@ -459,6 +460,8 @@ def tidy(df: pd.DataFrame, commas: bool = False):
         if isinstance(col.dtype, pd.CategoricalDtype):
             cats = col.cat.categories
             if not any(isinstance(x, str) and (not x.strip() or x.strip().lower() in _NONE) for x in cats) and not numbers_of(pd.Series(cats, dtype=object), commas).notna().any():
+                if cell := _unit_in_cells(pd.Series(cats, dtype=object)):
+                    kept_words.append({"column": str(df.columns[i]), "cell": cell})
                 continue
             col = col.astype(object)
         elif not (col.dtype == object or pd.api.types.is_string_dtype(col.dtype)):
@@ -489,6 +492,8 @@ def tidy(df: pd.DataFrame, commas: bool = False):
         if good and num.nunique() >= .6 * good and (bool(col[num.notna()].astype(str).astype(object).str.contains(r"[.,%]", regex=True).any())
                                                       or bool(col[col.notna() & num.isna()].astype(str).astype(object).str.strip().str.fullmatch(_FAILED).any())):          # numbers with decimals, hardly two alike, in a column kept as words: said
             kept_words.append({"column": str(df.columns[i]), "n": good, "of": filled})
+        elif not good and (cell := _unit_in_cells(_texts(col))):
+            kept_words.append({"column": str(df.columns[i]), "cell": cell})
         if (none := col.str.strip().str.lower().isin(_NONE).fillna(False).astype(bool)).any() or blank.any():
             df.isetitem(i, col.mask(none))                 # (words: "n/a" says nothing; "None" may be one of them - no additive)
     empty = df.isna().all(axis=1).to_numpy() if df.shape[1] else np.zeros(len(df), dtype=bool)
@@ -511,6 +516,13 @@ def _where(words: Dict[str, Any], kept: np.ndarray) -> Dict[str, Optional[List[i
             at = np.searchsorted(kept, np.intersect1d(np.asarray(at, dtype=np.int64), kept))
         out[c] = None if at is None or len(at) > WORDS_KEPT else [int(x) for x in at]
     return out
+
+
+def _unit_in_cells(cells: pd.Series) -> str:
+    """"12 mm", "14 mm": a cell of a column whose every value is a number with one unit in letters; "" of any other."""
+    parts = [re.fullmatch(r"([-+]?\d[\d.,]*(?:[eE][-+]?\d+)?)\s*([^\d\s.,+-][^\d]*)", str(x).strip()) for x in cells.head(200)]
+    units = {m[2].strip() for m in parts if m}
+    return str(cells.iloc[0]).strip()[:20] if len(parts) > 1 and all(parts) and len(units) == 1 and layout.is_unit(next(iter(units))) else ""
 
 
 _NONE = ("n/a", "na", "null", "#n/a", "#na")      # in a column of words: no word

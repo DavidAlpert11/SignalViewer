@@ -18,7 +18,7 @@ _UNITS = set("""mm cm dm m km µm μm um nm in ft yd mil kg g mg µg t lb lbs oz
  s sec ms µs us min h hr hrs day days hz khz mhz ghz rpm °c c k °f f ° deg rad mrad % ‰ rh rel l ml µl gal db ohm kohm mohm ω kω mω j kj mj cal t gauss
  m/s km/h cycles cycle pcs pc ppm ppb lux cd n/a usd eur ils nis $ € ₪ מ"מ ס"מ מטר מ' ק"ג גרם שניות שנ' דקות מעלות אחוז אחוזים וולט אמפר ואט""".split())
 _PLACE = {"no", "no.", "nr", "nr.", "#", "unit", "units", "unit:", "units:", "-", "\u2013", "text", "name", "id", "יחידות", "יח'", "מס'"}
-_TOTAL = re.compile(r"\s*(?:(?:grand|sub)[ -]?)?(?:totals?|sum|mean|averages?|avg|median|min(?:imum)?|max(?:imum)?|st\.? ?d(?:ev)?\.?|std\.? ?dev(?:iation)?|std|count|summary|"
+_TOTAL = re.compile(r"\s*(?:(?:grand|sub)[ -]?)?(?:totals?|sum|mean|averages?|avg|median|mittelwert|durchschnitt|summe|gesamt|moyenne|somme|media|promedio|\u0438\u0442\u043e\u0433\u043e|\u0441\u0440\u0435\u0434\u043d\u0435\u0435|min(?:imum)?|max(?:imum)?|st\.? ?d(?:ev)?\.?|std\.? ?dev(?:iation)?|std|count|summary|"
                     r"\u05e1\u05d4[\"\u05f4\u2033]\u05db|\u05e1\u05da \u05d4\u05db\u05dc|\u05e1\u05da \u05d4\u05db\u05d5\u05dc|\u05de\u05de\u05d5\u05e6\u05e2|\u05e1\u05d9\u05db\u05d5\u05dd|\u05d7\u05e6\u05d9\u05d5\u05df|\u05de\u05d9\u05e0\u05d9\u05de\u05d5\u05dd|\u05de\u05e7\u05e1\u05d9\u05de\u05d5\u05dd)"
                     r"(?![\w\"]).{0,40}", re.I)
 
@@ -134,7 +134,7 @@ def text_columns(df: pd.DataFrame) -> List[int]:
 def totals(df: pd.DataFrame) -> np.ndarray:
     """The rows that sum the others up: the first filled cell says so (Mean, Total / mean, סה"כ 4498 בדיקות), in a column where hardly another row
     does, and a cell is blank that nearly every other row fills, or the others have a number where it stands."""
-    hit = np.zeros(len(df), bool)
+    hit, other = np.zeros(len(df), bool), np.zeros(len(df), bool)
     for i in text_columns(df):
         col = df.iloc[:, i]
         cells = col.cat.categories if isinstance(col.dtype, pd.CategoricalDtype) else pd.unique(col.dropna())
@@ -142,6 +142,15 @@ def totals(df: pd.DataFrame) -> np.ndarray:
             [c for c in pd.unique(col.iloc[-5:].dropna()) if isinstance(c, str) and _TOTAL.fullmatch(c)]
         if said:
             hit |= col.isin(said).to_numpy()
+    for r in range(max(1, len(df) - 3), len(df)):         # ... or, in any language: a word where the others have a number, and blanks where the others have none
+        row = df.iloc[r]
+        j = next((k for k, x in enumerate(row) if pd.notna(x) and str(x).strip()), None)
+        if j is not None and isinstance(row.iloc[j], str) and not re.search(r"\d", row.iloc[j]) and not _NO_RESULT.fullmatch(row.iloc[j]) and not hit[r]:
+            others = df.iloc[:max(1, len(df) - 3)]
+            col = others.iloc[:, j].dropna().astype(str)
+            gaps = sum(1 for k in range(j + 1, df.shape[1]) if (pd.isna(row.iloc[k]) or not str(row.iloc[k]).strip()) and others.iloc[:, k].notna().mean() > .95)
+            if len(col) > 2 and gaps >= max(1, min(2, df.shape[1] - 2)) and pd.to_numeric(col.iloc[-200:], errors="coerce").notna().all():
+                hit[r] = other[r] = True
     rows = np.flatnonzero(hit)
     if not len(rows) or len(rows) > max(5, .2 * len(df)):
         return np.zeros(0, np.int64)
@@ -157,7 +166,7 @@ def totals(df: pd.DataFrame) -> np.ndarray:
         b = blank[r] if blank is not None else row.isna().to_numpy()
         b = b | np.array([isinstance(x, str) and not x.strip() for x in row])
         j = int(np.argmin(b))
-        if isinstance(row.iloc[j], str) and _TOTAL.fullmatch(row.iloc[j]) and ((b & full).any() or among_numbers(j)):
+        if other[r] or isinstance(row.iloc[j], str) and _TOTAL.fullmatch(row.iloc[j]) and ((b & full).any() or among_numbers(j)):
             out.append(r)
     return np.asarray(out, np.int64)
 
@@ -165,12 +174,12 @@ def totals(df: pd.DataFrame) -> np.ndarray:
 _RESULT = re.compile(r"remark|note|comment|force|efficien|\u05d4\u05e2\u05e8", re.I)
 
 
-def same_as_above(df: pd.DataFrame, asked: bool = False) -> Tuple[List[str], List[str]]:
+def same_as_above(df: pd.DataFrame, asked: bool = False, words: Sequence[str] = ()) -> Tuple[List[str], List[str]]:
     """The columns whose blank cells mean "as above" (cells merged in a spreadsheet, written out): an input's value stands once, at the first row of its
     block. A result that is missing must never be filled, so all of this is asked for: no name of a result; blocks of one length (but for a few); values
     that are no measurement; no column of words that says which rows are blank (a design choice's own input); and a measurement to its right that
     stands in the blank rows too - where a run crashed there is none. The second list: those whose name alone speaks against it (a "Cure time" may be
-    chosen, a "settling time" is not) - they are asked about, and filled when the person said so (`asked`)."""
+    chosen, a "settling time" is not) - they are asked about, and filled when the person said so (`asked`). words: columns some of whose cells were words ("-", FAIL) and no blanks: results."""
     from svcore.sweep.columns import _OUT_MAYBE, _OUT_SURE, _TESTED_NAME, _launched
     n = len(df)
     names = [str(c) for c in df.columns]
@@ -183,7 +192,7 @@ def same_as_above(df: pd.DataFrame, asked: bool = False) -> Tuple[List[str], Lis
         return pd.api.types.is_numeric_dtype(s) and has[i].mean() >= .5 and s.nunique() >= max(4, .5 * has[i].sum())
     out: List[int] = []
     doubt = set()
-    words = [i for i in text_columns(df) if has[i].all() and 1 < df.iloc[:, i].nunique() <= min(12, n // 2)]
+    said = [i for i in text_columns(df) if has[i].all() and 1 < df.iloc[:, i].nunique() <= min(12, n // 2)]
     results = [i for i in range(df.shape[1]) if measured(i)]
     for i in range(df.shape[1]):
         h, s = has[i], df.iloc[:, i]
@@ -191,17 +200,18 @@ def same_as_above(df: pd.DataFrame, asked: bool = False) -> Tuple[List[str], Lis
             continue
         starts = np.flatnonzero(h)
         blank = ~h
-        if not h[0] or len(starts) > n / 2 or _RESULT.search(names[i]) or _OUT_SURE.search(names[i]):
+        if not h[0] or len(starts) > n / 2 or names[i] in words or _RESULT.search(names[i]) or _OUT_SURE.search(names[i]):
             continue
         gaps = np.diff(np.append(starts, n))
         if (gaps == Counter(gaps.tolist()).most_common(1)[0][0]).mean() < (.8 if len(gaps) > 2 else .5):
             continue
         if pd.api.types.is_float_dtype(s) and len(starts) >= 4 and s.nunique() == len(starts) and not np.all(np.mod(s.dropna(), 1) == 0):
             continue                                      # (each once, with decimals: weighed once a block, not chosen)
-        if not any(j > i and has[j][blank].mean() >= .5 for j in results) or any(_says(df.iloc[:, w], h) for w in words):
+        if not any(j > i and has[j][blank].mean() >= .5 for j in results) or any(_says(df.iloc[:, w], h) for w in said):
             continue
         out.append(i)
-        if _OUT_MAYBE.search(names[i]) and not _TESTED_NAME.search(names[i]) and not asked:
+        once = pd.api.types.is_float_dtype(s) and s.nunique() == len(starts) and not np.all(np.mod(s.dropna(), 1) == 0)          # (decimals, each once: it may as well be a result)
+        if (once or _OUT_MAYBE.search(names[i])) and not _TESTED_NAME.search(names[i]) and not asked:
             doubt.add(i)
     # the outer blocks begin where inner ones do: "A" once, "80" under it, "30" under that
     ok = [i for k, i in enumerate(out) if all(has[j][has[i]].all() for j in out[k + 1:])]

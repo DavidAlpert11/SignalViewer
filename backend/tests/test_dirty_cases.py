@@ -153,6 +153,8 @@ def test_a_missing_result_or_another_choices_input_is_never_filled_from_above(tm
     lines = [f"{a},{b},{a * 2 + b if b == 1 else ''},{a + b / 7:.3f}" for a in range(6) for b in (1, 2, 3)]
     for name in ("miss distance", "peak force", "overshoot"):                                 # a result measured once in three
         assert "filled" not in _read(tmp_path, f"a,b,{name},y\n" + "\n".join(lines) + "\n").attrs.get("layout", {}), name
+    few = _read(tmp_path, "maker,fill,mass,y\nA,12,4.2,1.5\nA,20,-,2.5\nB,12,-,3.5\nB,20,6.5,4.5\n")          # a dash is a result that is missing
+    assert few["mass"].isna().tolist() == [False, True, True, False] and "layout" not in few.attrs
     times = _read(tmp_path, "a,b,cure time,y\n" + "\n".join(lines) + "\n")                       # chosen, or a result? asked, and filled when told to
     assert times.attrs["layout"] == {"blanks": {"columns": ["cure time"], "cells": 12}} and times["cure time"].isna().sum() == 12
     assert _read(tmp_path, "a,b,cure time,y\n" + "\n".join(lines) + "\n", fill=True)["cure time"].notna().all()
@@ -257,3 +259,15 @@ def test_a_hebrew_word_only_at_the_bottom_of_a_windows_file(tmp_path):
     text = "a,b,y\n" + "".join(f"{i},{i % 3},{i * 1.5}\n" for i in range(1, 12)) + 'סה"כ,,99\n'
     df = _read(tmp_path, text.encode("cp1255"))
     assert len(df) == 11 and df.attrs["layout"]["totals"]["first"] == 'סה"כ'
+    df = _read(tmp_path, ("a,b,T (\u00b0C),y\n" + "".join(f"{i},{i % 3},20,{i * 1.5}\n" for i in range(1, 12)) + "\u05de\u05de\u05d5\u05e6\u05e2,,,9\n").encode("cp1255"), name="deg.csv")
+    assert len(df) == 11 and list(df.columns)[2] == "T (\u00b0C)" and df.attrs["layout"]["totals"]["first"] == "\u05de\u05de\u05d5\u05e6\u05e2"
+    # a word of any language where the others have a number, with blanks where they have none
+    df = _read(tmp_path, "a,b,T,y\n" + "".join(f"{i},{i % 3},20,{i * 1.5}\n" for i in range(1, 12)) + "\u00d8 \u00fcber alle,,,9\n", name="de.csv")
+    assert len(df) == 11 and df.attrs["layout"]["totals"]["row"] == 13
+    df = _read(tmp_path, "a,b,T,y\n" + "".join(f"{i},{i % 3},20,{i * 1.5}\n" for i in range(1, 12)) + "12b,1,20,\n", name="run.csv")       # a run by another name, its result missing
+    assert len(df) == 12 and "layout" not in df.attrs
+
+
+def test_a_unit_in_every_cell_is_said_and_a_name_with_a_number_is_not_one(tmp_path):
+    df = _read(tmp_path, "d,kind,y\n" + "".join(f"{i} mm,{i}A3,{i * 1.5}\n" for i in range(1, 6)))
+    assert df.attrs["layout"] == {"words": [{"column": "d", "cell": "1 mm"}]} and df["kind"].tolist()[0] == "1A3"

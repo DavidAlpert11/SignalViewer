@@ -242,6 +242,7 @@ export const he: typeof en = {
   cc_n_again_1: "שורה {row} של הקובץ{where} היא שוב השמות ולא ריצה",
   cc_n_nameless: "בקובץ{where} אין שורת שמות: העמודות נקראות column 1, column 2 וכן הלאה",
   cc_n_percent: "{column}{where} מוצגת באחוזים ב-Excel: מה ש-{shown} שם הוא המספר {read} כאן",
+  cc_n_unit_cells: "ב-{column}{where} היחידה כתובה בכל תא (\"{cell}\"), ולכן היא נקראת כמילים: בלי גבול ובלי מטרה. עדיף לכתוב את היחידה ליד השם",
   cc_n_twice: "{k} שורות בקובץ חוזרות על שורה קודמת: הראשונה היא שורה {row}, זהה לשורה {of}",
   cc_n_twice_1: "שורה {row} בקובץ זהה לשורה {of}",
   cc_n_twice_in: "{k} שורות ב-{table} חוזרות על שורה קודמת: הראשונה היא שורה {row}, זהה לשורה {of}",
