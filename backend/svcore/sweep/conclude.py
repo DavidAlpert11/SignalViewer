@@ -806,7 +806,8 @@ def conclude(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], space: Optional[
     holds, covered = d["#holds"] == 1, np.asarray(d["#covered"]) > 0
     own = p.params
     if q.get("options") or p.df[own].iloc[p.first_row].isna().any(axis=None):
-        return _silent("options")                         # a set of one design choice is no neighbour of another's
+        f = facts(covered, holds, bool(q.get("conditions")), space)                   # (how many were tried is known all the same)
+        return _silent("options", [x for x in f if x["code"] != "all_hold"])           # a set of one design choice is no neighbour of another's
     src = source_of(p.asked[0] if p.asked else p.df)
     unnamed = [src] if src else []
     g = grid_of(p)
@@ -841,7 +842,8 @@ def of_rank(study: Any, r: Dict[str, Any]) -> Dict[str, Any]:
     if not len(rows) or len(rows) > MOST_SETS or not r["shared"]:
         return _silent("too_many" if rows else "no_goal")
     if r.get("options") or values.isna().any(axis=None) or any(t["local"] for x in rows for t in x["tables"]):
-        return _silent("options")
+        tried = np.array([any(t["covered"] for t in x["tables"]) for x in rows])
+        return _silent("options", facts(tried, np.zeros(len(rows), bool), False, space_of(study, values[tried])))
     g = Grid(None, values)
     holds = np.array([bool(x["feasible"]) for x in rows])
     tried = np.array([any(t["covered"] for t in x["tables"]) for x in rows])

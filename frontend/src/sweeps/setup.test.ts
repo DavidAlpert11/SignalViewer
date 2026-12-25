@@ -82,7 +82,7 @@ describe("Set up (C6)", () => {
     s = setScenario(s, "wind", { name: "gusts", values: ["none", "strong"] });
     expect(scenarios(s)).toEqual([{ name: "gusts", values: ["none", "strong"] }]);
     expect(s.tables[0].roles).toEqual({ gusts: "scenario", err: "output" });
-    expect(s.launcher?.params_template).toContain('"gusts": "{{gusts}}"');
+    expect(s.launcher?.params_template).toContain('"gusts": {{gusts}}');
     const values = setParam(s, "kp", { name: "kp", min: null, max: null, step: null, scale: "values", values: [1, 2, 4], count: 9 });
     expect(params(values)[0]).toMatchObject({ scale: "values", values: [1, 2, 4], count: 3 });
   });

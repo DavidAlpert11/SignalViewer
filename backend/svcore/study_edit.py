@@ -11,6 +11,7 @@ kept as a parameter and named in the study's `unanswered` list until it is answe
 from __future__ import annotations
 
 import copy
+import json
 import re
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -256,12 +257,9 @@ def _template(d: Study) -> Study:
     fields = ['"run_id": "{{run_id}}"', '"table": "{{table}}"']
     for r in columns(d):
         n = r["name"]
-        if r["role"] in ("param", "option") or (n in rng and n not in scen):
-            fields.append(f'"{own.get(n, n)}": {{{{{own.get(n, n)}}}}}')
-        elif n in scen:
-            num = all(isinstance(v, (int, float)) for v in scen[n])
+        if r["role"] in ("param", "option") or n in rng or n in scen:            # (a word gets its quotes when the file is written: placeholders._render_json)
             p = own.get(n, n)
-            fields.append(f'"{p}": {{{{{p}}}}}' if num else f'"{p}": "{{{{{p}}}}}"')
+            fields.append(f'{json.dumps(p, ensure_ascii=False)}: {{{{{p}}}}}')
     fields += ['"out": "{{results_file}}"', '"out_dir": "{{results_dir}}"']
     lch.update(params_template="{" + ", ".join(fields) + "}\n", template_auto=True)
     return d

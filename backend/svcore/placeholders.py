@@ -86,7 +86,26 @@ def render(template: str, values: Mapping[str, Any], fmt: str = "raw", where: st
         known = ", ".join(sorted(values)) or "none"
         raise PlaceholderError(f"{where}: unknown placeholder {', '.join('{{' + u + '}}' for u in unknown)} "
                                f"(known here: {known}). Check the spelling against the table's column names.")
+    if fmt == "json":
+        return _render_json(template, values)
     return PLACEHOLDER.sub(lambda m: _escape(values[m.group(1).strip()], fmt), template)
+
+
+def _render_json(template: str, values: Mapping[str, Any]) -> str:
+    """JSON as a JSON writer writes it, whatever the value is: a place of its own gets the value whole ("PID" with its quotes, 4, true, null), one inside
+    a string - `"run_{{run_id}}"` - the value's text."""
+    out: List[str] = []
+    at, inside = 0, False
+    for m in PLACEHOLDER.finditer(template):
+        text = template[at:m.start()]
+        out.append(text)
+        inside ^= len(re.findall(r'(?<!\\)(?:\\\\)*"', text)) % 2 == 1
+        v = values[m.group(1).strip()]
+        if hasattr(v, "item"):
+            v = v.item()
+        out.append(json.dumps(_text(v), ensure_ascii=False)[1:-1] if inside else _escape(v, fmt="json") if not isinstance(v, str) else json.dumps(v, ensure_ascii=False))
+        at = m.end()
+    return "".join([*out, template[at:]])
 
 
 def render_args(args: Sequence[str], values: Mapping[str, Any], lists: Mapping[str, Sequence[str]] = {},

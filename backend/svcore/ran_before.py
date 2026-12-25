@@ -64,7 +64,7 @@ def said(runs: Sequence[studies.Proposal], names: Sequence[str], own: Dict[str, 
     """{runs, sets, rounds} of these; None: none. sets: combinations (names) of which every one is told by its values."""
     if not runs:
         return None
-    sets = {tuple(str(p.values.get(own.get(p.table, {}).get(n, n))) for n in names) for p in runs}
+    sets = {tuple(studies.same_cell(p.values.get(own.get(p.table, {}).get(n, n))) for n in names) for p in runs}
     return {"runs": len(runs), "sets": len(sets), "rounds": sorted({int(p.extra[MARK]) for p in runs})}
 
 

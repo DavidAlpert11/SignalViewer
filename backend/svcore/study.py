@@ -35,7 +35,9 @@ import json
 import os
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set, Type, TypeVar
+from typing import Any, Dict, List, Mapping, Optional, Set, Type, TypeVar
+
+import numpy as np
 
 from svcore import study_lock, study_merge
 from svcore.atomic import atomic_write, read_text
@@ -309,14 +311,27 @@ def run_index(p: Proposal) -> Optional[int]:
     return i if isinstance(i, int) and not isinstance(i, bool) and i >= 1 else None
 
 
+def same_cell(v: Any) -> str:
+    """A value as it is compared, wherever combinations are: a number as a number (4, 4.0 and "4" are one), else the word; nothing - a value an input does not
+    have, because another design choice has it - is nothing, however it is held (None, NaN, an empty cell)."""
+    if v is None or isinstance(v, str) and not v.strip() or isinstance(v, (float, np.floating)) and v != v:
+        return ""
+    if isinstance(v, (bool, np.bool_)):
+        return repr(bool(v))
+    try:
+        return repr(round(float(v), 9) + 0.0)
+    except (TypeError, ValueError):
+        return repr(str(v))
+
+
+def same_values(values: Mapping[str, Any]) -> Any:
+    """THE key of a combination, a run's values with it: an input that says nothing is not in it, said or not."""
+    return tuple(sorted((str(c), k) for c, v in values.items() if (k := same_cell(v))))
+
+
 def same_run(p: Proposal) -> Any:
-    """What makes two runs of a round one: the table and every value sent - set, scenario, seed - numbers as numbers."""
-    def canon(v: Any) -> Any:
-        try:
-            return repr(round(float(v), 9) + 0.0) if not isinstance(v, bool) else repr(v)
-        except (TypeError, ValueError):
-            return repr(v)
-    return p.table, tuple(sorted((str(c), canon(v)) for c, v in p.values.items()))
+    """What makes two runs of a round one: the table and every value sent - set, scenario, seed."""
+    return p.table, same_values(p.values)
 
 
 def once(r: Round) -> int:
