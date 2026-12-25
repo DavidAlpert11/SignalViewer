@@ -8,6 +8,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
+from svcore.number_text import bare
+
 LOOK = 60                    # lines looked at for the names
 NARROW = .6                  # a line above the names has fewer filled cells than this share of theirs, or fewer cells
 
@@ -150,7 +152,7 @@ def named_again(df: pd.DataFrame, own: Sequence[str] = ()) -> Tuple[np.ndarray, 
     for i in text_columns(df):
         col = df.iloc[:, i]
         kinds = pd.Series(col.cat.categories if isinstance(col.dtype, pd.CategoricalDtype) else pd.unique(col.dropna()), dtype=object).astype(str)
-        is_word = [x for x in kinds if x.strip() and not is_number(x) and not _NO_RESULT.fullmatch(x)] if len(kinds) <= 200_000 else []
+        is_word = [x for x, alone in zip(kinds, bare(kinds)) if x.strip() and not is_number(alone) and not _NO_RESULT.fullmatch(x)] if len(kinds) <= 200_000 else []
         w = col.isin(set(is_word)).to_numpy()
         if len(is_word) and w.any() and w.sum() <= .5 * col.notna().sum():
             cols.append(i)

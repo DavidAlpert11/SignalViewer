@@ -138,7 +138,7 @@ def undressed(cells: Sequence[Any], is_unit: Callable[[str], bool], word: Callab
             return {}, {}
         kind, unit = k, own or unit
         out[c] = ("-" if k == "paren" else "") + m[1].strip()
-    if len(out) + simple < 2 * words or not out or kind == "paren" and not simple and not any(re.search(r"\d[.,]\d", x) for x in out.values()):         # ((1), (2) alone: names, perhaps)
+    if len(out) + simple < words or not out or kind == "paren" and not simple and not any(re.search(r"\d[.,]\d", x) for x in out.values()):         # ((1), (2) alone: names, perhaps)
         return {}, {}
     cell = next(iter(out))
     return out, {"kind": kind, "n": len(out), "cell": str(cell).strip()[:24], "read": out[cell], **({"unit": unit} if unit and is_unit(unit) else {})}

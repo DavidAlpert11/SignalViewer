@@ -169,6 +169,12 @@ def test_words_of_a_sheet_that_can_be_read_two_ways_are_asked_about(tmp_path):
     assert sweep.read_table(str(tmp_path / "s2.xlsx"), decimal=",")["p"].iloc[0] == 6.575 and sweep.read_table(str(tmp_path / "s2.xlsx"), decimal=".")["p"].iloc[0] == 6575
 
 
+def test_a_run_whose_results_are_all_in_parentheses_is_no_other_table(tmp_path):
+    rows = [(a, b, f"({a}.{b}2)" if (a, b) == (2, 1) else f"{a}.{b}5", f"({b}.{a}1)" if (a, b) == (2, 1) else f"{b}.{a}7") for a in (1, 2, 3) for b in (1, 2)]
+    df = _read(tmp_path, "a,b,p,q\nLimit,,5,5\n" + _text(rows, "a,b,p,q").split("\n", 1)[1])
+    assert len(df) == 6 and df["p"].tolist()[2] == -2.12 and "second" not in df.attrs["layout"]
+
+
 def _spelled(how):
     kinds = {1: "PID", 2: "LQR", 3: "MPC"}
     return _text([(how(kinds[r[0]], i), *r[1:]) for i, r in enumerate(BASE)], "ctrl,Ki,wind,overshoot,settle")
