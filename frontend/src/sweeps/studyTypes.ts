@@ -239,6 +239,8 @@ export type MergeBy = "app" | "file" | "command";
 /** EV4: a run as the live table shows it */
 export type LiveState = "pending" | "queued" | "running" | "done" | "failed" | "timed_out" | "missing" | "submitted";
 /** EV4: the check of a round (round_<k>/round_report.json) */
+/** Start over: where the rounds went, and - when they were elsewhere - the result files */
+export interface StartedOver { moved_to: string; moved: number; results?: string[]; files?: number }
 export interface RoundReport {
   round: number; sent: number; back: number; missing: number; running: number; timed_out: number;
   failed: { run_id: string; code: number | null; timed_out: boolean; reason?: string }[];

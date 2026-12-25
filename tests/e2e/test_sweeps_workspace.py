@@ -212,6 +212,7 @@ def test_navigator_lists_the_tables_and_opens_one(pg):
     pg.wait_for_selector(".dm-strip")
     if pg.locator(".dm-reset").is_enabled():                     # a demo left by an earlier run: start again
         pg.locator(".dm-reset").click()
+        pg.locator(".dialog-foot .btn.primary").click()
         pg.wait_for_function("document.querySelector('.dm-strip').dataset.round === '0'")
     pg.locator(".dm-next").click()
     pg.wait_for_function("document.querySelector('.dm-chart').dataset.points === '1' && "
@@ -333,6 +334,7 @@ def test_a_study_round_reads_as_its_table_and_its_goal_undoes(pg):
     pg.wait_for_selector(".dm-strip")
     if pg.locator(".dm-reset").is_enabled():
         pg.locator(".dm-reset").click()
+        pg.locator(".dialog-foot .btn.primary").click()
         pg.wait_for_function("document.querySelector('.dm-strip').dataset.round === '0'")
     pg.locator(".dm-next").click()
     pg.wait_for_function("document.querySelector('.dm-chart').dataset.points === '1' && "

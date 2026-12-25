@@ -2317,7 +2317,8 @@ def start_over(s: studies.Study) -> Dict[str, Any]:
     moving = sorted(d for d in dirs if os.path.isdir(d)) + [f for f in whole if os.path.isfile(f)]
     name = L.old_name()
     old = os.path.join(base, name) if moving else ""
-    pairs = L.set_aside(s, [r.round for r in s.history], name) + L.shared_results(s, name) + [(src, os.path.join(old, os.path.basename(src))) for src in moving]
+    apart = L.set_aside(s, [r.round for r in s.history], name) + L.shared_results(s, name)            # (the results where they are not in the rounds' own folders)
+    pairs = apart + [(src, os.path.join(old, os.path.basename(src))) for src in moving]
     _move_all(pairs, "Start over")                   # a file open in Excel: all of it back, nothing forgotten
     progress = progress_path(s)
     s.history.clear()
@@ -2326,7 +2327,10 @@ def start_over(s: studies.Study) -> Dict[str, Any]:
     studies.save(s)
     reset(s, progress)
     _STOP.pop(_key(s), None)
-    return {"moved_to": old, "moved": len(pairs)}
+    # where each thing went: the result files are where a person looks for them, not where the rounds are (L3)
+    tops = {os.path.join(to[:to.rindex(os.sep + name + os.sep)], name) for _f, to in apart if os.sep + name + os.sep in to} - {old}
+    files = sum(len(L._pattern_files(d, os.path.join("**", L.results_settings(s)["pattern"]))) for d in tops)
+    return {"moved_to": old, "moved": len(pairs), "results": sorted(tops), "files": files}
 
 
 # ------------------------------------------------------------------ what the panel shows
