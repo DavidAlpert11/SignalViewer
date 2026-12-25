@@ -566,7 +566,7 @@ def cmd_example(a: argparse.Namespace) -> int:
     if a.name not in study_cases.CASES:
         return _err(f"No example '{a.name}'. The examples: {', '.join(study_cases.CASES)}.")
     if not a.out:
-        return _err("Give the folder to write the example to: --out <folder> (it is emptied first).")
+        return _err("Give the folder to write the example to: --out <folder> (what is in it is moved aside).")
     try:
         r = study_cases.make(a.name, os.path.join(_examples_dir(), "run_envelope"), a.out)
     except OSError as e:
@@ -755,7 +755,7 @@ def add_commands(sub, prefix: str = "") -> None:
     p.add_argument("--preview", type=int, default=10, help="sets to print of what would be taken (default 10)")
     p = add("example")
     p.add_argument("name", nargs="?", help="the example's name (without one: list them)")
-    p.add_argument("--out", help="the folder to write it to (emptied first)")
+    p.add_argument("--out", help="the folder to write it to (what is in it is moved aside, to <folder>_old_<date>)")
     p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
     from .study_agents import add_agent_commands       # SX10: set / show
     add_agent_commands(sub, prefix, COMMANDS)

@@ -47,7 +47,7 @@ def prepare(src_study: str, reset: bool = False) -> studies.Study:
     if reset and os.path.isdir(wd):
         if loop.busy(studies.load(target)) if os.path.isfile(target) else False:
             raise L.LauncherError("The demo is running; wait for the round to finish before Reset.")
-        shutil.rmtree(wd)
+        os.replace(wd, f"{wd}_{L.old_name()}")                # kept, as Start over does
     if not os.path.isfile(target):
         os.makedirs(wd, exist_ok=True)
         src_dir = os.path.dirname(os.path.abspath(src_study))

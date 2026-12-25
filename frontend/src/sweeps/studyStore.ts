@@ -223,7 +223,7 @@ async function evaluate(): Promise<void> {
 /** `example`: opened from the app's own examples - it is put aside only when it was changed. */
 export async function openStudyFile(path: string, demo = false, example = false): Promise<void> {
   const waits = demo ? undefined : keptOf(useSweeps.getState().kept, path);
-  if (waits && example) forgetKept(waits.id);                       // an example is written fresh: its round 1 again
+  if (waits && example && !waits.unsaved) forgetKept(waits.id);                       // an example is written fresh: its round 1 again
   else if (waits && path !== get().path) { await backTo(waits.id); return; }     // it waits here with what was typed in it
   const my = begin({ demo, path, busy: true });
   try {

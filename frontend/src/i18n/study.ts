@@ -13,6 +13,7 @@ export const en = {
   csT_parallel: "Runs in parallel",
   csD_parallel: "Four runs at once: the round takes a quarter of the time.",
   csTitle: "Example: {name}",
+  csKept: "The {n} rounds you ran in this example before are kept, in a copy of their own.", csKept1: "The round you ran in this example before is kept, in a copy of its own.", csKeptOpen: "Open them",
   csFold: "Hide the steps", csUnfold: "Show the steps", csAllDone: "all its steps are done",
   csPress: "Run round 1: the app writes each run's parameters file and starts the program once per run.",
   csSee_one_at_a_time: "You should see 8 combinations x 3 winds = 24 runs, one after another, then Results opens with the best.",

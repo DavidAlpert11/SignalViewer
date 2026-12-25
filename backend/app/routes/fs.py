@@ -226,7 +226,8 @@ def work_copy(ex: Dict[str, Any], root: str) -> str:
 @router.post("/api/examples/sweep-case/{case}")
 def sweep_case(case: str):
     """SX8: a guided example of *Run from the app* - the PID example with one choice changed (svcore/study_cases.py),
-    written fresh into ~/.signalviewer/examples_work/cases/<case> (round 1 again each time it is opened)."""
+    written fresh into ~/.signalviewer/examples_work/cases/<case>: at round 1 each time, beside a copy that was worked in
+    (`kept`: that one, when it has rounds)."""
     from svcore import study_cases
     if case not in study_cases.CASES:
         fail(404, f"No example '{case}'. The examples: {', '.join(study_cases.CASES)}.")
@@ -238,7 +239,8 @@ def sweep_case(case: str):
     src = os.path.join(root, "run_envelope")
     folder = os.path.join(prefs.APP_DIR, "examples_work", "cases", case)
     try:
-        return study_cases.make(case, src, folder)
+        folder, kept = study_cases.place(case, src, folder)
+        return {**study_cases.make(case, src, folder), **({"kept": kept} if kept else {})}
     except OSError as e:
         fail(500, f"Could not write the example to {folder}: {e}. Check that this folder can be written (disk space, permissions).")
 
