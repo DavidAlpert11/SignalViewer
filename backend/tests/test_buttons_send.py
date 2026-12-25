@@ -150,3 +150,19 @@ def test_values_typed_after_a_round_was_stopped_are_what_is_shown_and_sent(tmp_p
     _quiet(path)
     sent = {(p.values["feed"], p.values["wind"]) for p in S.load(path).history[-1].proposals}
     assert up["counts"]["runs"] == len(sent) == 4 and {f for f, _w in sent} == {2.5, 3.5}, (up["kind"], up["counts"], sent)
+
+
+def test_the_new_round_shown_is_sent_after_two_that_brought_nothing_back(tmp_path):
+    """The walk: "8 runs" of the values typed, and the 2 that had failed twice were sent again."""
+    path = _study(tmp_path, "1, 5")
+    loop.run_round(S.load(path))
+    for _ in range(2):                                                                 # feed 5 again, and again: nothing comes back
+        with pytest.raises(L.LauncherError):
+            loop.run_round(S.load(path), manual={"failed": True})
+    d = json.loads(open(path).read())
+    d["search"]["params"]["feed"]["text"] = "1, 2, 3"
+    _edit(path, search=d["search"])
+    up = web.post("/api/sweeps/round", json={"study_path": path, "view": "next"}).json()
+    loop.run_round(S.load(path))
+    sent = [p.values["feed"] for p in S.load(path).history[-1].proposals]
+    assert up["counts"]["runs"] == len(sent) == 4 and set(sent) == {2, 3}, (up["kind"], up["counts"], sent)

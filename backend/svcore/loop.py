@@ -1728,10 +1728,11 @@ def _run_round(s: studies.Study, on_poll: Any, measure_fn: Optional[Measure], cl
     s, by_hand = (s, None) if manual or strategy else _edited_round(s, shown)
     if by_hand is not None:
         return _send(s, by_hand, on_poll, measure_fn, clean)
-    if not manual and outdated(s):
+    anew = not manual and outdated(s)              # (a new round then, as `upcoming` shows it: never the round before it again, which brought nothing back either)
+    if anew:
         s = forget_last(s)                         # its number again, its runs made of the columns of now
-    resend = resend_stopped(s) if not manual or manual.get("adaptive") else None
-    again = nothing_back(s) and not manual and resend is None
+    resend = resend_stopped(s) if not anew and (not manual or manual.get("adaptive")) else None
+    again = nothing_back(s) and not manual and not anew and resend is None
     if resend is not None:
         p = resend
     elif again:
