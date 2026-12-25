@@ -209,3 +209,46 @@ def test_the_report_screen_saves_markdown(tmp_path):
         assert r.status_code == 400
     finally:
         store.remove(rid)
+
+
+# one rule for one run, two and many ---------------------------------------------------------------------------------
+
+def _top(md):
+    top = md.replace("\u2068", "").replace("\u2066", "").replace("\u2069", "").split("\n## ")[0]
+    return top, [ln for ln in top.split("\n") if ln.strip()][1:]
+
+
+def test_many_runs_open_with_what_they_are_the_verdict_and_which_failed_in_how_many(tmp_path):
+    """2026-12-25: a report of three runs or more opened with a question, and listed one criterion three times, a run each."""
+    top, lines = _top(_auto(tmp_path, [os.path.join(EX, "simulation", "montecarlo")]))
+    assert lines[0].startswith("*Automatic - not reviewed* · **Files:** 24 runs")
+    assert lines[1] == "✖ **FAIL** - 2 of 2 declared criteria failed in at least one run (12 of 24 runs)."
+    failed = [ln for ln in lines if ln.startswith("- ✖")]
+    assert len(failed) == 2                                                      # one line a criterion, the one that failed in most runs first
+    assert failed[0] == "- ✖ **Overshoot at most 20 %** failed in 8 of 24 runs; the worst mc_m1.3_f0.6_s3.csv: 26.12 %, at 1.57 s"      # farthest past its limit
+    assert failed[1].startswith("- ✖ **Settles within 2 % in 1.5 s** failed in 8 of 24 runs; the worst mc_m1.3_f0.6_s1.csv: 1.776 s")
+    assert lines.index(failed[1]) < next(i for i, ln in enumerate(lines) if ln.startswith("*Did every run meet the same criteria"))
+    assert "No limit was given" not in top and "not reviewed" not in top.replace(lines[0], "")
+
+
+def test_many_runs_with_no_criteria_say_the_heaviest_across_them(tmp_path):
+    md = _auto(tmp_path, [os.path.join(EX, "folder_of_flights")])
+    top, lines = _top(md)
+    assert lines[0].startswith("*Automatic - not reviewed* · **Files:** 10 runs") and lines[1].startswith("**No limit was given** - ")
+    said = [ln for ln in lines if ln[:3] in ("1. ", "2. ", "3. ", "4. ")]
+    assert len(said) == 3 and len({ln.split("**")[1] for ln in said}) == 3        # one list over the runs, no departure twice
+    assert said[0].startswith("1. **Vibration very high") and "in 1 of 10 runs: X8-A_2026-10-07.bin" in said[0]
+    assert said[1].startswith("2. **RATE.R was up to 66.2 deg/s away from its command**, in 10 of 10 runs, the worst X8-B_2026-10-17.bin")
+    assert next(i for i, ln in enumerate(lines) if "Did every run meet" in ln) > lines.index(said[2])
+    assert "![" in top                                                           # and the picture of the first
+
+
+def test_two_runs_say_a_departure_of_both_once(tmp_path):
+    d = os.path.join(EX, "report_demo")
+    top, lines = _top(_auto(tmp_path, [os.path.join(d, "mission_ref.csv"), os.path.join(d, "mission_gust.csv")]))
+    assert lines[0].startswith("*Automatic - not reviewed* · mission_ref.csv, mission_gust.csv")
+    assert [ln for ln in lines if ln.startswith("- ✖")] == [
+        "- ✖ **Bank angle at most 25 deg** failed in 2 of 2 runs; the worst mission_gust.csv: 34.22 deg, at 148.8 s, outside 120.8 – 150.1 s"]
+    said = [ln for ln in lines if ln[:3] in ("1. ", "2. ", "3. ")]
+    assert sum("**nav was off by up to 12.5 m**, in 1 of 2 runs: mission_gust.csv" in ln for ln in said) == 1
+    assert sum("ctrl.alt was up to" in ln for ln in lines) == 1 and "in 2 of 2 runs" in next(ln for ln in said if "ctrl.alt" in ln)

@@ -165,11 +165,12 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
     streams = bool(scan.get("streams"))
     tol = n == 2 and bool(scan.get("tolerances"))        # TM6: a simulation and a test with declared tolerances
     out = ["# %s%s" % (W[{"auto": "rpTitleAuto", "compare": "rpTitleCompare", "runs": "rpTitleRuns"}[kind]], " - " + files if files else ""),
-           ] + ([] if kind == "auto" else ["*%s*" % W[{"auto": "rpQAuto", "compare": "rpQCompare", "runs": "rpQRuns"}[kind]]])
-    # (skeleton B1: the question - the automatic report opens with the answer itself)
+           ]
     if not for_file:
         out.append(W["rpIntro"])
-    out += ["[[bottomline]]"]
+    out += ["[[bottomline]]"]                            # one rule for one run, two and many: the answer, then what was asked
+    if kind != "auto":
+        out.append("*%s*" % W[{"compare": "rpQCompare", "runs": "rpQRuns"}[kind]])
     top_map = rid == "auto" and not campaign and scan["tracks"] > 0
     if top_map:                                          # WA-9: who gets the report sees the run first - live, in 3D, not folded
         out += ["[[trajectory | map]]"]
