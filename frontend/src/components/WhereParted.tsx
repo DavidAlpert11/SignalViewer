@@ -736,6 +736,8 @@ function Rest({ t, lang, shown: res }: { t: T; lang: Lang; shown: ReturnType<typ
         <details className="pv-same">
           <summary>{t("pvSame", { n: res.same.length })}</summary>
           <p className="hint" dir="ltr" title={res.same.map((x) => x.name).join("\n")}>{shortNames(res.same.map((x) => x.name)).join(", ")}</p>
+          {res.same.some((x) => x.onlyNoise) && <p className="hint pv-note pv-only-noise">{t("pvNoteOnlyNoise")}: <bdi dir="ltr">
+            {shortNames(res.same.filter((x) => x.onlyNoise).map((x) => x.name)).join(", ")}</bdi></p>}
           {res.same.some((x) => x.unrelated) && <p className="hint pv-note">{t("pvNoteUnrelated")}: <bdi dir="ltr">
             {shortNames(res.same.filter((x) => x.unrelated).map((x) => x.name)).join(", ")}</bdi></p>}
           {res.same.filter((x) => x.short).map((x) =>
