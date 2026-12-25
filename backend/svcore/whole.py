@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 
@@ -212,6 +214,13 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None, round_: Opti
     out: Dict[str, Any] = {"round": r.round, "n": len(bad), "sent": len(r.proposals), "reason": reason,
                            "reasons": [{"reason": _reason(g[0]), "n": len(g)} for g in groups[:5]], "at": at, "at_values": tied, "again": None,
                            "outside": tied is None and len(groups) == 1 and len(bad) > 1 and bool(vary) and not _their_own(s, lost, good, reason) and _elsewhere(s, lost, good, reason), "twice": None, "offer": len(bad) - len(again)}
+    # no file of theirs was found: where it was looked for, and where the program did write (it is never said to have written none while they are there)
+    out["looked"] = out["elsewhere"] = None
+    if (groups[0][0].get("why") or {}).get("code") == "no_file":
+        at_ = L.read_dir(s, lost[0].table, r.round)
+        out["looked"] = L._rel(s, at_)
+        got = L.written_elsewhere(s, float(L._read_record(L.round_dir(s, r)).get("started") or time.time()))
+        out["elsewhere"] = got if got and os.path.normpath(os.path.join(s.folder, got["folder"])) != os.path.normpath(at_) else None
     if tied is not None:                                      # (nothing in them is left to chance: said before they are offered again)
         from svcore.sweep.conclude import said as sentence
         out["again"] = sentence("fail_again", column=tied["column"], among=tied["values"])

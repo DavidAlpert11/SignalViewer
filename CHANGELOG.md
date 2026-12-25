@@ -40,6 +40,8 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Names in quotes are read in a pasted command** (`"fin angle [deg]" 10 "peak load [kN]" 2`), with or without an option before them.
 - **A run sent again keeps the result of before,** also when your program names its files itself: with a recording the earlier file stays in its place, in a round it is kept in `old_…`.
 - **A written round that your own launcher ran is read, never run again:** its results stay where they are, and only the runs without one are sent.
+- **A program that chooses where to write is found there:** a folder you type is read as typed, *Try one* and a round say where they looked and where the files are, and *Read them there* reads them.
+- **An input may have any name,** also `"--feed rate [kg/s]" 2` in the command; a count typed before the inputs follows when a recording is added.
 - **A renamed column keeps what was chosen,** the recordings and the changes to the next round.
 - **Data says what separates the combinations that meet the limits**, with one plot and its table. Looking there does not change the answer.
 - **One headline says what state the answer is in,** the same on the page, its picture, the page for the boss, the report and the command line: runs missing, a wind nobody has yet, one wind each, may be luck, chosen. No ★ until the best is final.

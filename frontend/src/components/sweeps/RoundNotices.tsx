@@ -9,6 +9,7 @@ import { fmtInt, fmtNum, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { useStudyPanel, chooseUnmatched, editStudy, isUnsaved, roundChoice, saveStudyAs } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
+import { readThere } from "../../sweeps/mergeRound";
 import { termsOf } from "../../sweeps/objective";
 import { readable } from "../../sweeps/colRef";
 import { iso } from "../../sweeps/runWhy";
@@ -102,8 +103,11 @@ function FailedRuns({ f, table, all }: { f: FailedRound; table: TableState; all:
         : <>{dot(at ? t(at.n === 2 ? "rvFailedBoth" : "rvFailedAt", { n: fmtInt(at.n, lang), column: iso(at.column), value: iso(at.value), reason: said(at.reason) })
           : t("rvFailedOf", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang), reason: said(f.reason) }))}
           {twice && dot(t("rvTwice", { reason: said(twice.reason) }))}</>}
-      {f.outside && `${t("rvOutside")} `}
+      {f.outside && !f.looked && `${t("rvOutside")} `}
+      {f.looked && dot(t("rvLooked", { d: iso(f.looked) }))}
+      {f.elsewhere && dot(t("rvElsewhere", { n: fmtInt(f.elsewhere.n, lang), d: iso(f.elsewhere.folder) }))}
       <span className="rx-acts">
+        {f.elsewhere && <button className="btn primary sm rx-read-there" onClick={() => { void readThere(t, f.elsewhere!.dir, f.round); }}>{t("rvReadThere")}</button>}
         {fix && <button className="btn outline sm rx-leave-value" onClick={() => { void editBy(fix.edits, (s) => without(s, [fix.gone_on_without])); }}>{t("rvLeaveOut", { column: iso(at!.column), value: iso(at!.value) })}</button>}
         {again}
         {!fix && !all && <button className="btn outline sm rx-go-on" onClick={() => editStudy((s) => without(s, [f.round]))}>{t("rxGoOn")}</button>}

@@ -359,7 +359,10 @@ export interface FailedRound { round: number; n: number; sent: number; reason: s
     fix: { code: "leave_out"; args: { column: string; value: number | string }; edits: Record<string, unknown>[]; gone_on_without: number } | null } | null;
   /** every run at these values failed, and none elsewhere; again: they would fail again the same way */
   at_values?: { column: string; values: (number | string)[]; n: number } | null; again?: Concluded | null;
-  outside: boolean; twice: { n: number; reason: string; combinations: Values[] } | null; offer: number }
+  outside: boolean; twice: { n: number; reason: string; combinations: Values[] } | null; offer: number;
+  /** no result file was found: where it was looked for, and where the program wrote files all the same (launcher.written_elsewhere) */
+  looked?: string | null; elsewhere?: Elsewhere | null }
+export interface Elsewhere { folder: string; /** as the study says a folder */ dir: string; n: number; file: string }
 /** MS-1: what changed in the columns since the earlier rounds (svcore/loop.py changes()). */
 export interface MidStudy {
   added: { column: string; rounds: number[]; fill: number | string | null }[];
@@ -473,4 +476,5 @@ export interface TryRun {
   seconds: number; output: string; files: string[]; matched: number; rows: number; columns: string[]; sample: (string | null)[][]; missing_outputs: string[];
   /** program_changed with no round of its own: another build than the last round's */
   warnings?: { code: string; was_round?: number }[];
+  elsewhere?: Elsewhere | null;
 }

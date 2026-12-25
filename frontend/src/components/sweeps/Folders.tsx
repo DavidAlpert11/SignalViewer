@@ -80,7 +80,7 @@ export function ResultsRow({ k }: { k: number }) {
                 onDone={(v) => editStudy((x) => setResults(x, { dir: inProgram(v, sub.round) }))} /><Example say="folder" text="stat" /></label>}
             {choice === "other" && <label className="su-row" title={t("suResultsDirTip")}>{t("suResultsDir")}
               <Field num value={r.dir ?? ""} label={t("suResultsDir")} className="su-results-dir" ph={resultsRead(study)}
-                onDone={(v) => { setTyped(false); editStudy((x) => setResults(x, { dir: perRound(v) })); }} /></label>}
+                onDone={(v) => { setTyped(false); editStudy((x) => setResults(x, { dir: told ? perRound(v) : v })); }} /></label>}
             {!!r.dir && <label className="su-row">{t("suResultsFiles")}
               <Field num value={r.pattern ?? "*.csv"} label={t("suResultsFiles")} className="su-results-pattern"
                 onDone={(v) => editStudy((x) => setResults(x, { pattern: v }))} />

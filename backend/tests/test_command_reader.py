@@ -166,3 +166,24 @@ def test_names_in_quotes_are_names(line, want):
         s = cr.to_study(got, {n: {"role": "param", "values": f"{v}, {v + 1}"} for n, v in want.items()})
         words = " ".join(s["launcher"]["submit"])
         assert "{{param_pairs}}" in words or all("{{%s}}" % n in words for n in want), words
+
+
+@pytest.mark.parametrize("name", ["feed rate [kg/s]", "gate angle (deg)", "%flow", "זווית [°]", "loss, total", "2nd gain", "a=b"])
+def test_an_input_of_any_name_reaches_the_program(tmp_path, name):
+    """`"--feed rate [kg/s]" 2` was no input; named by hand: "The command does not send feed rate [kg/s]"."""
+    from svcore import placeholders as ph
+    hole = "{{" + name + "}}"
+    assert ph.names(f"--x {hole}") == [name] and ph.render(hole, {name: 2.5}) == "2.5"
+
+
+def test_an_option_named_as_a_table_names_it():
+    r = cr.read('python hopper.py --run 3 --out results "--feed rate [kg/s]" 2 "--gate angle [deg]" 30 "--wind [m/s]=5"')
+    assert [(c["name"], c["value"]) for c in r["columns"]] == [("feed rate [kg/s]", 2), ("gate angle [deg]", 30), ("wind [m/s]", 5)]
+    assert r["command"][2:] == ["--run", "{{run_index}}", "--out", "{{results_dir}}", "--feed rate [kg/s]", "{{feed rate [kg/s]}}",
+                                "--gate angle [deg]", "{{gate angle [deg]}}", "--wind [m/s]={{wind [m/s]}}"]
+
+
+@pytest.mark.parametrize("text", ['{"a": {{x}}, "b": {"c": 1}}', "f'{{0}} {{x}}'", "{{a: 1}} {{x}}"])
+def test_what_is_not_a_name_is_left(text):
+    from svcore import placeholders as ph
+    assert ph.names(text) == ["x"]

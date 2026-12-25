@@ -21,7 +21,8 @@ import re
 from typing import Any, Dict, List, Mapping, Sequence
 from xml.sax.saxutils import escape
 
-PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_.\-\[\] ]*?)\s*\}\}")
+# a column's name, whatever it holds (`feed rate [kg/s]`, `%flow`, a Hebrew one): a letter somewhere; not a piece of JSON or Python (quotes, `a: 1`)
+PLACEHOLDER = re.compile(r"\{\{\s*(?=[^{}\"\n]*[^\W\d])(?![^{}\n]*:\s)([^\s{}\"\n](?:[^{}\"\n]*?[^\s{}\"\n])?)\s*\}\}")
 
 
 class PlaceholderError(ValueError):

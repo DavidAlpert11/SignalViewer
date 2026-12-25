@@ -9,7 +9,7 @@ from own_way import results, study
 
 from app.main import app
 from svcore import launcher as L
-from svcore import loop, recorded
+from svcore import loop, recorded, whole
 from svcore import study as S
 
 web = TestClient(app)
@@ -64,3 +64,75 @@ def test_an_earlier_round_read_again_takes_no_row_of_a_later_one(tmp_path):
     r = web.post("/api/sweeps/launcher/merge", json={"study_path": path, "round": 1}).json()
     assert (r["back"], r["unmatched"], r["kept"]["n"]) == (6, 0, 6), r
     assert _table(path).equals(rows) and len(rows) == 10
+
+
+def _dir(path, d):
+    raw = json.loads(open(path).read())
+    raw["launcher"]["results"]["dir"] = d
+    with open(path, "w") as f:
+        json.dump(raw, f)
+
+
+def test_the_folder_typed_is_the_folder_read(tmp_path):
+    """4: `{{study_dir}}/out/glider_a` was typed and `…/glider_a/glider` read: a try's own output counted as files nobody marked, and the app's parameters
+    template - which this command does not send - as the program being told where to write."""
+    path = study(tmp_path, params_template='{"gain": {{gain}}, "out": "{{results_dir}}"}')
+    tried = loop.try_run(S.load(path))
+    assert tried["exit_code"] == 0 and tried["matched"] == 1 and tried["rows"] == 1 and "miss" in tried["columns"], tried
+    assert not [f for f in tried["files"] if f.startswith("params")], tried["files"]                   # 14: the app's own file is not one it wrote
+    loop.run_round(S.load(path))
+    s = S.load(path)
+    assert L.read_dir(s, "T1", 1) == str(tmp_path / "out" / "glider_a")
+    t = _table(path)
+    assert len(t) == 6 and (t.state == "done").all()
+
+
+def test_a_try_leaves_the_results_of_the_rounds(tmp_path):
+    path = study(tmp_path)
+    loop.run_round(S.load(path))
+    had = results(tmp_path)
+    r = S.load(path).history[0]
+    tried = loop.try_run(S.load(path), run_id=r.proposals[0].run_id, view="sent")
+    assert tried["matched"] == 1 and results(tmp_path) == had and not list(tmp_path.rglob("old_*"))
+
+
+def test_where_the_program_wrote_is_found_and_read(tmp_path):
+    """"36 of 36 failed: wrote no result file", with 36 good files on the disk: it says where it looked and where they are, and reads them there."""
+    path = study(tmp_path, folder="{{study_dir}}/stat/{{study}}/round_{{round}}")
+    tried = loop.try_run(S.load(path))
+    assert tried["matched"] == 0 and tried["elsewhere"]["dir"] == "{{study_dir}}/out/glider_a" and tried["elsewhere"]["n"] == 1, tried
+    with pytest.raises(L.LauncherError):
+        loop.run_round(S.load(path))
+    f = whole.failures(S.load(path))
+    assert f["n"] == 6 and f["elsewhere"]["dir"] == "{{study_dir}}/out/glider_a" and f["elsewhere"]["n"] == 6 and f["looked"].endswith("round_1"), f
+    _dir(path, f["elsewhere"]["dir"])                                                               # *Read them there*
+    r = web.post("/api/sweeps/launcher/merge", json={"study_path": path, "round": 1}).json()
+    assert r["back"] == 6 and whole.failures(S.load(path)) is None
+    t = _table(path)
+    assert len(t) == 6 and (t.state == "done").all()
+
+
+def test_no_file_anywhere_says_where_it_looked(tmp_path):
+    path = study(tmp_path, folder="{{study_dir}}/stat/x")
+    (tmp_path / "bin" / "glider.py").write_text("print('done')\n")
+    with pytest.raises(L.LauncherError):
+        loop.run_round(S.load(path))
+    f = whole.failures(S.load(path))
+    assert f["n"] == 6 and f["elsewhere"] is None and f["looked"] == os.path.join("stat", "x"), f
+
+
+def test_a_count_typed_as_a_number_follows_the_recording(tmp_path):
+    """8: `glider.py 3 {{param_pairs}}`: with `record 1` added the 3 stayed, the program read three pairs, nothing was recorded - and "1 recording" was said."""
+    path = study(tmp_path, count="3")
+    loop.run_round(S.load(path))
+    got = recorded.run(S.load(path), recorded.plan(S.load(path), sets=[{"gain": 2}], scenarios="all"))
+    assert len(got) == 2 and all(x["files"] for x in got), got
+
+
+def test_the_count_before_the_pairs_is_read_as_a_count():
+    from svcore import command_reader as cr
+    r = cr.read("python glider.py 3 gain 1 cross 0 ../model/config.xml:mass 10")
+    assert r["command"] == ["python", "glider.py", "{{param_count}}", "{{param_pairs}}"] and [c["name"] for c in r["columns"]] == ["gain", "cross", "mass"]
+    assert not [u for u in r["unsure"] if u["code"] == "positional"]
+    r = cr.read("python glider.py 7 gain 1 cross 0")                                  # not their number: it says something else
+    assert r["command"][2] == "7"

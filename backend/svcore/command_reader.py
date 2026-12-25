@@ -36,7 +36,9 @@ HOW_FLAGS = {"j", "jobs", "threads", "nthreads", "workers", "cores", "procs", "n
 SEED_FLAGS = {"seed", "randomseed", "rngseed"}
 _NUM = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 _INT = re.compile(r"\d+")
-_FLAG = re.compile(r"(--?|/)([A-Za-z_][\w.\-]*)(?:([=:])(.*))?", re.S)
+_FLAG_WORD = re.compile(r"(--?|/)([A-Za-z_][\w.\-]*)(?:([=:])(.*))?", re.S)
+# in quotes, named as a table names it: "--feed rate [kg/s]"
+_FLAG_NAME = re.compile(r"(--?)([^\W\d_][^={}\\]*[\s\[(][^={}\\]*)(?:(=)(.*))?", re.S)
 _FILE = re.compile(r"\.[A-Za-z][A-Za-z0-9]{1,5}$")
 _RUNS = re.compile(r"\.(exe|bat|cmd|com|py|sh|jar|m)$", re.I)
 _NAME = re.compile(r"[^\W\d][\w.\-]*")
@@ -187,13 +189,18 @@ class _Row:
         return [self.flag, put] if self.flag else [put]
 
 
+def _flag(w: str) -> Optional[re.Match]:
+    """An option: (its dashes, its name, = or :, its value) - also one whose name has spaces and a unit."""
+    return _FLAG_WORD.fullmatch(w) or _FLAG_NAME.fullmatch(w)
+
+
 def _is_name(w: str) -> bool:
     """A name a line gives a value to: a plain word, or - in quotes - one as a table has it: `fin angle [deg]`, `speed [m/s]`."""
     return bool(_NAME.fullmatch(w)) or bool(re.match(r"[^\W\d_]", w) and re.search(r"[\s\[(]", w) and not _HOLES.search(w) and not _FILE.search(w))
 
 
 def _is_value(w: str) -> bool:
-    return bool(_NUM.fullmatch(w)) or not _FLAG.fullmatch(w)
+    return bool(_NUM.fullmatch(w)) or not _flag(w)
 
 
 def _pairs_at(words: List[str], i: int, n: Optional[int]) -> List[Tuple[str, str]]:
@@ -201,7 +208,7 @@ def _pairs_at(words: List[str], i: int, n: Optional[int]) -> List[Tuple[str, str
     out: List[Tuple[str, str]] = []
     while i + 1 < len(words) and (n is None or len(out) < n):
         name, value = words[i], words[i + 1]
-        if _NUM.fullmatch(name) or _FLAG.fullmatch(name) or "=" in name or not (_NAME.fullmatch(_source(name)[1]) or _is_name(name)) or not _is_value(value):
+        if _NUM.fullmatch(name) or _flag(name) or "=" in name or not (_NAME.fullmatch(_source(name)[1]) or _is_name(name)) or not _is_value(value):
             break
         if n is None and not _NUM.fullmatch(value):          # with no count, only numbers make a pair
             break
@@ -213,7 +220,7 @@ def _pairs_at(words: List[str], i: int, n: Optional[int]) -> List[Tuple[str, str
 def _flagged(typed: List[str], flag: str, eq: str, name: str, value: str) -> _Row:
     """An option with its value: what it is by its name and by the value's shape."""
     f = _plain_flag(name)
-    row = _Row(typed, "input", flag, eq, value, re.sub(r"[.\-]", "_", name), can=["input", "fixed"])
+    row = _Row(typed, "input", flag, eq, value, re.sub(r"[.\-]", "_", name) if re.fullmatch(r"[\w.\-]+", name) else name, can=["input", "fixed"])
     if _HOLES.search(value):
         row.meaning, row.can = "app", []
         # rule R: the app's own folder pasted back, with or without more after it - and one that says only the round
@@ -244,7 +251,7 @@ def _rows(words: List[str]) -> List[_Row]:
             out.append(_Row(words[i:], "shell", unsure="shell"))
             break
         nxt = words[i + 1] if i + 1 < len(words) else None
-        m = None if _NUM.fullmatch(w) else _FLAG.fullmatch(w)
+        m = None if _NUM.fullmatch(w) else _flag(w)
         if m and m[1] == "/" and (re.search(r"/", m[2]) or _FILE.search(m[2])):
             m = None                                                       # a path, not a Windows option
         if m and m[3]:
@@ -292,6 +299,8 @@ def _rows(words: List[str]) -> List[_Row]:
             out.append(row)
         elif _HOLES.fullmatch(w):
             out.append(_Row([w], "app"))
+        elif _INT.fullmatch(w) and int(w) > 1 and len(_pairs_at(words, i + 1, None)) == int(w):      # `3 gain 1 cross 0 mass 10`: how many follow
+            out.append(_Row([w], "count", value=w))
         elif len(free := _pairs_at(words, i, None)) > 1:                     # `name value name value`, with no option before them
             for name, value in free:
                 f, own = _source(name) if _NAME.fullmatch(_source(name)[1]) else ("", name)
@@ -395,7 +404,7 @@ def read(text: str, folder: str = "", corrections: Sequence[Dict[str, Any]] = ()
     words, bad = _words(line)
     if bad:
         return failed("open_quote", part=bad)
-    if not words or not re.search(r"\w", words[0]) or (_FLAG.fullmatch(words[0]) and not re.search(r"/.*/|\.\w+$", words[0])) or _NUM.fullmatch(words[0]) or \
+    if not words or not re.search(r"\w", words[0]) or (_flag(words[0]) and not re.search(r"/.*/|\.\w+$", words[0])) or _NUM.fullmatch(words[0]) or \
             (_HOLES.match(words[0]) and not re.match(r"\{\{\s*(study_cli|study_dir|sim_exe)", words[0])):
         return failed("no_program")
     n = _program_words(words)

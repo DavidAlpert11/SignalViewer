@@ -392,8 +392,13 @@ def _copy(s: studies.Study, how: Dict[str, Any], r: Run, k: int, folder: str) ->
     rnd = studies.Round(round=1, date="", folder=at, proposals=[p], extra={})
     lch = s.launcher
     more = {"_recording": [(how["file"] + ":" if how["file"] else "") + how["name"], how["value"]]} if how["name"] else {}
+    # how many pairs follow, typed as a number (`glider.py 4 {{param_pairs}}`): one more follows now
+    submit, pairs = list(lch.submit or []), len(L.param_pairs(s, p)) // 2
+    for i, w in enumerate(submit[1:], 1):
+        if more and "param_pairs" in ph.names(w) and submit[i - 1].strip() == str(pairs):
+            submit[i - 1] = "{{param_count}}"
     res = replace(lch.results, extra={**lch.results.extra, "dir": at, "pattern": L.results_settings(s)["pattern"], "clean": "never"})
-    c = replace(s, history=[rnd], launcher=replace(lch, submit=[*lch.submit, *how["words"]], results=res, extra={**copy.deepcopy(lch.extra), **more}))
+    c = replace(s, history=[rnd], launcher=replace(lch, submit=[*submit, *how["words"]], results=res, extra={**copy.deepcopy(lch.extra), **more}))
     return c, rnd, p
 
 
@@ -405,13 +410,13 @@ class _Earlier:
     over the earlier run's. They are copied aside first (`old_<date-time>/`, there also if the power goes); what a run wrote in their folder goes to its own
     folder, and the earlier file back in its place - the study's result is still the run of the round (L2)."""
 
-    def __init__(self, s: studies.Study, runs: Sequence[Run], numbers: Sequence[int], alone: bool) -> None:
+    def __init__(self, s: studies.Study, runs: Sequence[Run], numbers: Sequence[int], alone: bool, dirs: Optional[Sequence[str]] = None) -> None:
         self.s, self.lock, self.alone = s, threading.Lock(), alone
-        self.dirs = sorted({L.read_dir(s, t.id, r.round) for r in s.history for t in s.tables}) if L.results_settings(s)["dir"] else []
+        self.dirs = list(dirs) if dirs is not None else sorted({L.read_dir(s, t.id, r.round) for r in s.history for t in s.tables}) if L.results_settings(s)["dir"] else []
         files = [(d, f) for d in self.dirs if os.path.isdir(d) for f in L._result_files(s, d)]
         self.was = {f: L._stat(f) for _d, f in files}
         if sum(x[0] for x in self.was.values()) > KEEP_ALL:
-            ran = {(x.of or {}).get("run_id") for x in runs}
+            ran = {(x.of or {}).get("run_id") for x in runs}             # (a try: `of` says the run it tries)
             mine = {os.path.abspath(_full(s, y["result"])) for r in s.history for y in L.status(s, r.round, collect=False, save=False)["runs"] if y["result"] and y["run_id"] in ran}
             told = [re.compile(rf"(?<!\d)0*{k}(?!\d)") for k in numbers]
             files = [(d, f) for d, f in files if os.path.abspath(f) in mine or any(p.search(os.path.basename(f)) for p in told)]

@@ -778,8 +778,11 @@ def rename_column(d: Study, old: str, new: str) -> Study:
         """Combinations, however they are held: the names are the keys, and what `around` leaves as it is a list of them."""
         return {(new if k == old else k): deep(v) for k, v in x.items()} if isinstance(x, dict) else [new if y == old else deep(y) for y in x] if isinstance(x, list) else x
     # what is kept by its values keeps them under the new name: the choice and its reason, the recordings, the next round as it was changed (L3)
-    for at in [d.get("chosen"), (d.get("chosen") or {}).get("best") if isinstance(d.get("chosen"), dict) else None, *(d.get("recordings") or [])]:
-        for k in ("set", "measured_at", "values", "scenario", "before", "result") if isinstance(at, dict) else ():
+    chosen = d.get("chosen") if isinstance(d.get("chosen"), dict) else {}
+    for at in [chosen, (chosen or {}).get("best"), *(d.get("recordings") or [])]:
+        if not isinstance(at, dict):
+            continue
+        for k in ("set", "measured_at", "values", "scenario", "before", "result"):
             if isinstance(at.get(k), (dict, list)):
                 at[k] = deep(at[k])
     nx = d.get("next") or {}

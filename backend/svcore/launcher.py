@@ -516,9 +516,11 @@ def results_told(s: studies.Study) -> bool:
     told by its runs' parameters files as any program: one whose template has the folder typed in it (the smart sweep
     demo) went on writing there, and a whole round came back as missing."""
     L = s.launcher
-    if L.params_template_file or any(t.params_template_file for t in s.tables):
+    if _needs_params_files(s) and (L.params_template_file or any(t.params_template_file for t in s.tables)):
         return True
-    text = " ".join([*(L.submit or []), L.params_template or "", *(t.params_template or "" for t in s.tables)])
+    # (a template the command does not send tells the program nothing: the app writes one for every study)
+    told = [L.params_template or "", *(t.params_template or "" for t in s.tables)] if _needs_params_files(s) else []
+    text = " ".join([*(L.submit or []), *told])
     return bool({"results_dir", "results_file", "envelope"} & set(ph.names(text)))
 
 
@@ -1440,6 +1442,10 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     changed = {"code": "program_changed", "round": None, "was_round": before.round} \
         if ran and before and before.extra["program"].get("sha256") != ran["sha256"] else None
     r = studies.Round(round=r.round, date=r.date, folder=TRY_FOLDER, proposals=[p], extra={})
+    # a program that is not told where to write writes where it always does: what it writes there is the try's, and what was there stays (rule T)
+    whole, own = copy.deepcopy(s), []
+    if not results_told(s) and results_settings(s)["dir"]:
+        own = [read_dir(s, p.table, r.round)]
     s.history = [r]
     p.state = "pending"
     rdir = round_dir(s, r)
@@ -1448,11 +1454,13 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     L.results.extra["dir"], L.results.extra["pattern"] = "{{round_dir}}/results", pattern
     out_dir = read_dir(s, p.table, r.round)
     os.makedirs(out_dir, exist_ok=True)
-    write_params(s, r)
+    sent = {os.path.normpath(f) for pairs in write_params(s, r).values() for _p, f in pairs if f}
     cmd = commands_of(s, r, [p])
     if cmd["problems"]:
         raise LauncherError(" ".join(cmd["problems"]))
     run = cmd["runs"][0]
+    from svcore import recorded
+    was_there = recorded._Earlier(whole, [recorded.Run(p.table, dict(p.values), {}, {}, {"run_id": p.run_id})], [], True, own)
     limit = run_settings(s)["timeout"] or TRY_TIMEOUT_S
     nums, was = run["numbers"], None
     if num and nums:                                 # the try's entry only while it runs: a round's own file is put back
@@ -1467,6 +1475,7 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     took = time.time() - t0
     if nums and was is not None:
         atomic_write(nums["file"], was)            # the bytes as they were (text mode doubled Windows' line ends)
+    was_there.close(out_dir)
     files = [f for f in _result_files(s, out_dir) if old.get(f) != _stat(f)]
     df = _plain_names(s, read_small_csvs(files)) if files else pd.DataFrame()
     t = next(x for x in s.tables if x.id == p.table)
@@ -1474,14 +1483,52 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     ours = {"submit.log", ENVELOPE_JSON}
     wrote = [os.path.relpath(os.path.join(b, f), rdir).replace(os.sep, "/") for b, _d, fs in os.walk(rdir) for f in fs]
     wrote = sorted(f for f in wrote if f not in ours and not f.startswith(("logs/", "params_files_"))
-                   and os.path.join(rdir, *f.split("/")) not in {os.path.normpath(a) for a in run["command"]})
+                   and os.path.normpath(os.path.join(rdir, *f.split("/"))) not in sent | {os.path.normpath(a) for a in run["command"]})
     return {"command_text": run["command_text"], "cwd": run["cwd"], "folder": rdir, "results_dir": out_dir, "pattern": pattern,
             "program": ran, "warnings": [changed] if changed else [],       # another build than the last round's
             "exit_code": code, "timed_out": code == TIMED_OUT, "limit_s": limit, "seconds": round(took, 2),
             "output": "\n".join(_tail(run_log(rdir, "try"), 40).splitlines()[1:]), "files": wrote[:20], "matched": len(files),
+            "elsewhere": None if files else written_elsewhere(whole, t0),
             "rows": len(df), "columns": [str(c) for c in df.columns],
             "sample": [[None if pd.isna(v) else str(v) for v in row] for row in df.head(3).itertuples(index=False)],
             "missing_outputs": [c for c in outputs if c not in df.columns] if len(df) else []}
+
+
+LOOK_AT = 30_000                          # files looked at for results written elsewhere
+
+
+def written_elsewhere(s: studies.Study, since: float) -> Optional[Dict[str, Any]]:
+    """Result files (the study's pattern) written since a moment in another folder than the one that is read - a program that chooses its own place:
+    {folder, dir (as the study says a folder), n, file}, the folder with most of them. Looked for in the study's folder, where the program starts and beside
+    it; not in the rounds' own folders, nor in what was kept aside. Only looked at."""
+    pattern = os.path.basename(results_settings(s)["pattern"].replace("\\", "/")) or "*.csv"
+    home = program_dir(s)
+    roots = [s.folder, *([home] if home else [])]
+    up = os.path.dirname(home) if home else ""
+    if up and up != os.path.expanduser("~") and up.count(os.sep) > 2 and not _inside(s.folder, up):
+        roots.append(up)
+    skip = {os.path.normpath(os.path.join(s.folder, _base_of(s.next.folder)[0] or "next"))}
+    seen, found = 0, {}                              # type: int, Dict[str, List[str]]
+    done: Set[str] = set()
+    for root in roots:
+        for b, dirs, fs in os.walk(root):
+            dirs[:] = [d for d in dirs if not d.startswith((".", "old_")) and d not in ("node_modules", "__pycache__") and (x := os.path.normpath(os.path.join(b, d))) not in skip and x not in done]
+            done.add(os.path.normpath(b))
+            seen += len(fs)
+            if seen > LOOK_AT:
+                break
+            for f in fs:
+                if fnmatch.fnmatch(f, pattern) and not f.startswith("collected_"):
+                    try:
+                        if os.stat(os.path.join(b, f)).st_mtime >= since - 0.05:       # (a file's time is the kernel's tick, a little behind)
+                            found.setdefault(os.path.normpath(b), []).append(f)
+                    except OSError:
+                        continue
+    if not found:
+        return None
+    folder = max(found, key=lambda d: (len(found[d]), d))
+    rel = "" if not _inside(folder, s.folder) else os.path.relpath(folder, s.folder).replace(os.sep, "/")
+    return {"folder": rel or folder, "dir": f"{{{{study_dir}}}}/{rel}" if rel and rel != "." else "{{study_dir}}" if rel else folder, "n": len(found[folder]), "file": sorted(found[folder])[0]}
 
 
 def _params_name(s: studies.Study, fmt: str) -> str:
@@ -3555,7 +3602,7 @@ def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studi
         elif x["state"] == "failed":
             x["why"], x["reason"] = {"code": "marker"}, "the run's failure file is there."
         elif code == 0:
-            x["why"], x["reason"] = {"code": "no_file"}, "the program ended and wrote no result file the app could give to this run."
+            x["why"], x["reason"] = {"code": "no_file"}, "the program ended, and no result file of this run was found."
         else:
             x["why"], x["reason"] = {"code": "not_back"}, "no result came back."
 
