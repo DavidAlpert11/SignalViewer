@@ -193,6 +193,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   /* ------------------------------------------------------------- the globe */
   useEffect(() => {
     let alive = true;
+    let late = 0;                                       // (the camera's wait for the ground, below - it holds the whole view)
     const mats = linkMats.current;                     // (the same map for the whole life of the view)
     if (!hasWebGL()) {                                  // no point loading CesiumJS: the still picture instead
       setFailed("WebGL is not available in this browser.");
@@ -284,7 +285,6 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         // INS-L, a ground that is under it: beside a small site the camera is lower than the coarse hill, and was lifted 200 m
         const cc = w.scene.screenSpaceCameraController;
         cc.enableCollisionDetection = false;
-        let late = 0;
         const solid = () => {
           if (w.isDestroyed() || cc.enableCollisionDetection) return;
           window.clearTimeout(late);
@@ -302,6 +302,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     }).catch((e) => { if (alive) { setFailed(String((e as Error).message || e)); onLoading(false); } });
     return () => {
       alive = false;
+      window.clearTimeout(late);                        // else a closed map - its scene, tiles and models - stayed in memory for 20 s more
       const w = widgetRef.current;
       widgetRef.current = null;
       if (handlerRef.current && !handlerRef.current.isDestroyed()) handlerRef.current.destroy();   // its listeners on the document

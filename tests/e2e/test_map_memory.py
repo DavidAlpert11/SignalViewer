@@ -82,8 +82,15 @@ def test_opening_and_closing_a_map_keeps_memory_flat(env, gl_browser, full):
         heaps.append(_heap_mb(cdp))
         after = pg.evaluate("window.__svProbe()")
         assert after["widgets"] == 0 and after["gl"] == 0, after    # no context left alive once the map is closed
-    # the JS heap flat after the first opening. What still rises (2 - 6 MB, falling off) is compiled code and the browser's
-    # record of the page's requests: fourteen openings of one map keep no model, texture, picture or track
+        # ... nor kept, though lost, by a cache or a timer (a grid's index buffers, the 20 s wait for the ground): the last
+        # one or two only - Cesium's own scratch objects, the browser
+        end = time.time() + 10
+        while pg.evaluate("window.__svProbe()")["glHeld"] > 2 and time.time() < end:
+            pg.wait_for_timeout(500)
+            _heap_mb(cdp)
+        assert pg.evaluate("window.__svProbe()")["glHeld"] <= 2, i
+    # the JS heap flat after the first opening. What still rises (1.5 - 3 MB, falling off) is compiled code and the browser's
+    # record of the page's requests; it was 4 - 15 while a closed map was held for 20 s by a timer
     assert heaps[-1] - heaps[1] < 8, heaps                          # the JS heap flat after the first opening
     assert not errors, errors
     ctx.close()

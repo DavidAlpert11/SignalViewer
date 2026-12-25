@@ -40,10 +40,10 @@ export function releaseWidget(Cz: C, w: import("cesium").CesiumWidget) {
   const id = (w.scene as unknown as { context?: { id?: string } }).context?.id;
   w.destroy();
   if (id !== undefined) {
-    const n = TERRAIN_SIZE;                      // the size of our terrain tiles: the only grid in the cache
     const T = Cz.TerrainProvider as unknown as Record<"getRegularGridIndices" | "getRegularGridIndicesAndEdgeIndices" |
       "getRegularGridAndSkirtIndicesAndEdgeIndices", (w: number, h: number) => object>;
-    for (const got of [T.getRegularGridIndices(n, n), T.getRegularGridIndicesAndEdgeIndices(n, n), T.getRegularGridAndSkirtIndicesAndEdgeIndices(n, n)]) {
+    // the grids in the cache: our terrain tiles', and the 9 x 9 Cesium fills a tile with until its own comes
+    for (const n of [TERRAIN_SIZE, 9]) for (const got of [T.getRegularGridIndices(n, n), T.getRegularGridIndicesAndEdgeIndices(n, n), T.getRegularGridAndSkirtIndicesAndEdgeIndices(n, n)]) {
       const ix = "indices" in got ? got.indices : got;
       const bufs = (ix as unknown as { indexBuffers?: Record<string, unknown> }).indexBuffers;
       if (bufs) delete bufs[id];
