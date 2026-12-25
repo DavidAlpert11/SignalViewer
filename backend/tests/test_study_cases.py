@@ -147,3 +147,38 @@ def test_a_round_that_brought_nothing_back_is_sent_again(tmp_path):
     s = studies.load(r["path"])
     assert out.get("again") and [h.round for h in s.history] == [1] and not loop.nothing_back(s)
     assert all(p.state == "done" for p in s.history[0].proposals)
+
+
+def test_an_example_never_replaces_work(tmp_path, monkeypatch):
+    """L2: the example opened again erased the three rounds run in it."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.routes import fs
+    monkeypatch.setattr(fs.prefs, "APP_DIR", str(tmp_path / "home"))
+    c = TestClient(app)
+
+    def ask():
+        return c.post("/api/examples/sweep-case/next_near").json()
+    first = ask()
+    assert ask()["path"] == first["path"] and "kept" not in ask()                      # nothing done in it: the same one, fresh
+    s = studies.load(first["path"])
+    loop.run_round(s)
+    files = {os.path.join(d, f): open(os.path.join(d, f), "rb").read() for d, _s, fs_ in os.walk(os.path.dirname(first["path"])) for f in fs_ if "__pycache__" not in d}
+    second = ask()
+    assert second["path"] != first["path"] and not studies.load(second["path"]).history
+    assert second["kept"] == {"path": first["path"], "rounds": 1}
+    assert all(open(f, "rb").read() == b for f, b in files.items())
+    # an edit saved in it is work too; an example with work in both copies opens a third
+    s = studies.load(second["path"])
+    s.name = "mine"
+    studies.save(s)
+    third = ask()
+    assert third["path"] not in (first["path"], second["path"]) and studies.load(second["path"]).name == "mine"
+    assert third["kept"] == {"path": first["path"], "rounds": 1}
+    # from the command line, into the same folder: what was there is moved aside whole
+    out = tmp_path / "mine"
+    out.mkdir()
+    (out / "thesis.csv").write_text("a,y\n1,2\n")
+    assert study_cli(["example", "parallel", "--out", str(out)]) == 0
+    kept = [os.path.join(d, f) for d, _s, fs_ in os.walk(tmp_path) for f in fs_ if f == "thesis.csv"]
+    assert len(kept) == 1 and open(kept[0]).read() == "a,y\n1,2\n"

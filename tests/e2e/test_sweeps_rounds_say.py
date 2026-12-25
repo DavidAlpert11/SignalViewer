@@ -188,3 +188,18 @@ def test_run_the_written_files_runs_that_round_and_no_file_of_another_is_lost(pg
     assert {f: open(os.path.join(three, f), "rb").read() for f in os.listdir(three)} == had
     pg.wait_for_function(f"{STUDY}.study.history[1].proposals.every((x) => x.state === 'done')")
     pg.wait_for_selector(".rc-written", state="detached")
+
+
+def test_an_example_opened_again_keeps_the_rounds_run_in_it(pg):
+    """L2: *Near the best* opened again erased its rounds."""
+    _open_case(pg, "next_near")
+    _round(pg, 1)
+    mine = pg.evaluate(f"{STUDY}.path")
+    three = os.path.join(os.path.dirname(mine), "next", "round_1", "results")
+    had = sorted(os.listdir(three))
+    _open_case(pg, "next_near", again=True)
+    pg.wait_for_function(f"{STUDY}.path !== {mine!r} && {STUDY}.study && !({STUDY}.study.history || []).length")
+    assert sorted(os.listdir(three)) == had
+    toast = pg.locator(".toast", has_text="you ran in this example before is kept")
+    toast.locator("button", has_text="Open").click()
+    pg.wait_for_function(f"{STUDY}.path === {mine!r} && {STUDY}.study.history.length === 1")
