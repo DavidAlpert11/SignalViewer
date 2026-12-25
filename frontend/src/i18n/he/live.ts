@@ -88,6 +88,7 @@ export const he: typeof en = {
   rdExportHint: "הדוח כדף HTML, ‏PDF, ‏Word, דרך LaTeX, או שליחה לדף Confluence",
   rdEmpty: "ריק - להתחיל מדף חלק",
   rdAdded: "נוסף לדוח: {ref}",
+  rdLeaveOut: "לא לכלול כשהלשונית בדוח", rdLeaveOutHint: "דוח שמציג את כל הלשונית יציג אותה בלי הגרף הזה. עדיין אפשר להוסיף את הגרף לבדו.",
   rdAddToReport: "הוספה לדוח",
   rdLibrary: "הוספה",
   rdLibPlots: "לשוניות וגרפים",

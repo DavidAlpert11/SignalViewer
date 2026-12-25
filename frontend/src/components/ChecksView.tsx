@@ -10,6 +10,7 @@ import { runLabels } from "../names";
 import { isolateUnits } from "../bidi";
 import { causeNames, gapsSaid, goToFinding, qualityCauses } from "../quality";
 import HealthRow from "./HealthRow";
+import { ChecksBeside } from "./ChecksBeside";
 import { ChecksNames } from "./ChecksNames";
 import { ChecksThresholds } from "./ChecksThresholds";
 import { ChecksHistory } from "./ChecksHistory";
@@ -85,6 +86,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   // the recording's thresholds file is kept / removed
   const auto = useApp((s) => s.autoEvents);
   const [thrKey, setThrKey] = useState(0);
+  const marks = useApp((s) => s.findingMarks[runId]?.length ?? 0), marksOn = useApp((s) => s.findingMarksOn);
 
   useEffect(() => {
     if (q) return;
@@ -111,7 +113,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
     return () => { gone = true; };
   }, [runId, runKey]);
 
-  const cfile = useChecksFile(runId, runKey);
+  const cfile = useChecksFile(runId, `${runKey}|${thrKey}`);
   const cf = checksFileCounts(cfile);
   const fileName = (p: string) => p.slice(Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1);
   const name = (id: string) => id.slice(id.indexOf("/") + 1);
@@ -302,6 +304,8 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
                   <ol className="health-list">{health.setAside!.map((f, i) => <HealthRow key={i} f={f} runId={runId} aside={f.aside} onAside={() => setThrKey((k) => k + 1)} />)}</ol>
                 </details>
               )}
+              {marks > 0 && <label className="check chk-marks" title={t("chkMarksHint")}><input type="checkbox" checked={marksOn}
+                onChange={(e) => useApp.setState({ findingMarksOn: e.target.checked })} />{t("chkMarks")}</label>}
               <p className="hint log-note" title={t(isLog ? "healthNote" : "healthNoteAny")}>
                 {t("chkProfiles", { list: (health.profiles ?? []).map((p) => p.id === "user" ? p.name ?? "" : t(`prof_${p.id}` as "prof_any")).join(", ") })}</p>
             </>
@@ -309,6 +313,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
         </section>
       )}
       {flagsLast && foundSec("flags")}
+      <ChecksBeside key={`bs${runId}`} runId={runId} runKey={runKey} limits={items} onChanged={() => setThrKey((k) => k + 1)} />
       <ChecksNames key={`nm${runId}`} runId={runId} runKey={runKey} onChanged={() => setThrKey((k) => k + 1)} />
       <ChecksThresholds runId={runId} runKey={runKey} onChanged={() => setThrKey((k) => k + 1)} />
       <ChecksHistory key={`hi${runId}`} runId={runId} runKey={`${runKey}|${thrKey}`} onChanged={() => setThrKey((k) => k + 1)} />

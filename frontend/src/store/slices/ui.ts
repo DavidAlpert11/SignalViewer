@@ -92,6 +92,10 @@ export interface UiSlice {
   /** WA-6: each checked recording's chain as the server answered it (its language, the file's version) - never saved */
   /** changes when the structures to keep away from did (siteModels.ts): what was judged against them is asked again */
   siteModelsKey: number;
+  /** Checks: the files beside the recording are open to view (ChecksBeside.tsx; UI only) */
+  besideOpen: boolean;
+  /** what the automatic checks found is marked on the timeline (saved with the session's view; absent there: marked) */
+  findingMarksOn: boolean;
   /** each recording's changes of mode for the map (runModes.ts), of this version of the file - never saved */
   runModes: Record<string, { version: string; at: import("../../runModes").ModeAt[] }>;
   chainOf: Record<string, { lang: string; version: string; res: import("../../api").ChainResult }>;
@@ -358,6 +362,8 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   runModes: {},
   chainOf: {},
   siteModelsKey: 0,
+  besideOpen: false,
+  findingMarksOn: true,
   namingOpen: false,
   capsOpen: false,
   capsTab: "abilities",

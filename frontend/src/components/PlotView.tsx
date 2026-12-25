@@ -312,6 +312,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const shareItems = (): MenuItem[] => [
     { cmd: "plot-copyimg", label: t("copyImage"), run: copyImage, disabled: !plot.signals.length },
     { cmd: "rdplot", label: t("rdAddToReport"), run: () => addToReport(tab, tab.plots.indexOf(plot)), disabled: !plotHasContent(plot) },   // RE1
+    { cmd: "rd-leave-out", label: t("rdLeaveOut"), title: t("rdLeaveOutHint"), checked: !!plot.excludeFromReport,
+      run: () => actions.updatePlot(plot.id, { excludeFromReport: plot.excludeFromReport ? undefined : true }) },
     // CP1: for a Confluence page (the HTML macro: interactive; pasted straight in: picture + table + notes)
     { cmd: "confluence", label: t("cfSendPlot"), run: () => { void sendToConfluence(tab, plot); }, disabled: !plotHasContent(plot) },   // CP4: straight to the page
     { cmd: "confluence", label: t("clipPlot"), run: () => { void copyForConfluence(tab, plot); }, disabled: !plotHasContent(plot) },

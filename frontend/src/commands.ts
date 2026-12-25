@@ -225,6 +225,9 @@ export const COMMANDS: Command[] = [
   { id: "replay", labelKey: "replayCmd", group: "report", icon: "Send", run: () => { makeReplay(); } },
   { id: "rdplot", labelKey: "rdAddToReport", group: "report", icon: "Report", label: (tr) => `${tr("rdAddToReport")}: ${tr("plotTitle", { n: "" }).trim()}`,
     run: () => { const tb = activeTab(st().ws); if (tb?.plots.length) addToReport(tb, tb.active ?? 0); } },
+  { id: "rd-leave-out", labelKey: "rdLeaveOut", group: "report", icon: "Report", needs: "plot",
+    run: (c) => { const p = c.plot; if (p) actions.updatePlot(p.id, { excludeFromReport: p.excludeFromReport ? undefined : true }); } },
+  { id: "files-beside", labelKey: "bsTitle", group: "files", needs: "file", run: () => useApp.setState({ panel: "log", besideOpen: true }) },
   { id: "rdtab", labelKey: "rdAddToReport", group: "report", icon: "Report", label: (tr) => `${tr("rdAddToReport")}: ${tr("tab")}`,
     run: () => { const tb = activeTab(st().ws); if (tb) addToReport(tb); } },
   // RP (1.58): the Inspector's numbers (between the cursors / at the cursor / over the window shown) as a table of the report

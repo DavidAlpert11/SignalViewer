@@ -56,8 +56,9 @@ export default function Timeline() {
   // marks along the track: errors / warnings of flight logs, and the user's notes
   // U2: the health check's findings, each a mark that plots its signals (as its "Plot" link)
   const findingMarks = useApp((s) => s.findingMarks);
-  const fmarks = useMemo(() => data.flatMap((r) => (findingMarks[r.id] ?? []).map((f) => ({ f, runId: r.id,
-    t: (f.t ?? f.spans[0]?.[0] ?? 0) + (logs[r.id]?.timeOffset || 0) }))), [data, findingMarks, logs]);
+  const marksOn = useApp((s) => s.findingMarksOn);
+  const fmarks = useMemo(() => !marksOn ? [] : data.flatMap((r) => (findingMarks[r.id] ?? []).map((f) => ({ f, runId: r.id,
+    t: (f.t ?? f.spans[0]?.[0] ?? 0) + (logs[r.id]?.timeOffset || 0) }))), [marksOn, data, findingMarks, logs]);
   const fclusters = useMemo(() => {
     const out: (typeof fmarks)[] = [];
     const sorted = [...fmarks].sort((a, b) => a.t - b.t);

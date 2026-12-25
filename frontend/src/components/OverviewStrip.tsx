@@ -35,7 +35,8 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean)
     return [...seen.values()];
   }, [tabs, runId]);
   const [lim, setLim] = useState<Record<string, LimitResult> | null>(null);
-  const cfile = useChecksFile(off ? undefined : runId, dataVersion);
+  const besideKey = useApp((s) => s.siteModelsKey);                 // a checks file put beside the recording
+  const cfile = useChecksFile(off ? undefined : runId, `${dataVersion}|${besideKey}`);
   const [health, setHealth] = useState<HealthReport | null | "none">(null);
   const [healthFailed, setHealthFailed] = useState(false);
   useEffect(() => {

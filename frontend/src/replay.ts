@@ -64,7 +64,7 @@ export function replayInfo(lang: Lang, compact: boolean) {
   const tr = (k: TKey, v?: Record<string, string | number>) => translate(lang, k, v);
   const files = st.runs.filter((r) => r.format !== "derived" && r.end > r.start);
   const logs = files.filter((r) => st.logs[r.id]).map((r) => ({ info: st.logs[r.id] }));
-  const findings = files.flatMap((r) => (st.findingMarks[r.id] ?? []).map((f) => ({
+  const findings = !st.findingMarksOn ? [] : files.flatMap((r) => (st.findingMarks[r.id] ?? []).map((f) => ({
     t: findingTime(f) + (st.logs[r.id]?.timeOffset || 0), text: findingText(tr, f), level: f.level })));
   const shown = Object.values(st.ranges)[0] ?? null;
   // N8: what the files gave by themselves (not following, navigation) - as warnings, once they were worked out
