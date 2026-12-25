@@ -273,3 +273,5 @@ def test_a_unit_in_every_cell_is_said_and_a_name_with_a_number_is_not_one(tmp_pa
     assert df.attrs["layout"] == {"words": [{"column": "d", "cell": "1 mm"}]} and df["kind"].tolist()[0] == "1A3"
     df = _read(tmp_path, "a,y,mix\n1,FAIL,VC\n2,timeout,None\n3,n/a,FEC\n4,FAIL,VC\n", name="none.csv")
     assert df.attrs["layout"] == {"words": [{"column": "y", "n": 0, "of": 4}]}
+    df = _read(tmp_path, "a,y,alloy\n1,16260,304\n2,20660,316\n3,25180,17-4PH\n4,grip slipped,304\n", name="few.csv")
+    assert df.attrs["layout"] == {"words": [{"column": "y", "n": 3, "of": 4}]}

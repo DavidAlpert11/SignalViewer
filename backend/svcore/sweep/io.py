@@ -492,7 +492,8 @@ def tidy(df: pd.DataFrame, commas: bool = False):
             df.isetitem(i, num)
             continue
         if good and num.nunique() >= .6 * good and (bool(col[num.notna()].astype(str).astype(object).str.contains(r"[.,%]", regex=True).any())
-                                                      or bool(col[col.notna() & num.isna()].astype(str).astype(object).str.strip().str.fullmatch(_FAILED).any())):          # numbers with decimals, hardly two alike, in a column kept as words: said
+                                                      or bool(col[col.notna() & num.isna()].astype(str).astype(object).str.strip().str.fullmatch(_FAILED).any())
+                                                      or good >= bad and not col[col.notna() & num.isna()].astype(str).astype(object).str.contains(r"\d", regex=True).any()):          # numbers with decimals, hardly two alike, in a column kept as words: said
             kept_words.append({"column": str(df.columns[i]), "n": good, "of": filled})
         elif not good and (cell := _unit_in_cells(_texts(col))):
             kept_words.append({"column": str(df.columns[i]), "cell": cell})
