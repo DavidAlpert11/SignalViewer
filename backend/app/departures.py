@@ -33,6 +33,7 @@ W: Dict[str, Dict[str, str]] = {
         "none": "Nothing stands out.", "not": "a slow drift, a wrong scale, a smooth line that stops",
         "stopped": "{s} stopped moving and stood at {v}", "stopped_more": "its command went up to {d} away from there", "stopped_what": "{s} not moving",
         "lost": "{s} gave nothing", "lost_more": "while {c} was commanded", "lost_what": "{s} at 0",
+        "held": "{s} stood still at {v}", "held_more": "while the way to the waypoint turned by {d}°; before that it never stood for more than {u}", "held_what": "{s} standing still",
         "slowed": "{s} moved no faster than {v}/s", "slowed_more": "before that it moved at up to {b}/s", "slowed_what": "{s} held back",
         "height": "The height of {s} was off by up to {d} m", "height_own": "usual for it here: {n} m", "height_what": "the height of {s} off",
         "odd": "{s} left the other {n} of its kind", "odd_more": "{v} against {o}", "odd_what": "{s} away from the others of its kind",
@@ -59,6 +60,7 @@ W: Dict[str, Dict[str, str]] = {
         "none": "שום דבר לא בולט.", "not": "סחיפה איטית, קנה מידה שגוי, קו חלק שנעצר",
         "stopped": "{s} הפסיק לזוז ונשאר על {v}", "stopped_more": "הפקודה שלו התרחקה משם עד {d}", "stopped_what": "{s} לא זז",
         "lost": "{s} ירד לאפס", "lost_more": "בזמן ש־{c} קיבל פקודה", "lost_what": "{s} על 0",
+        "held": "{s} עמד במקום על {v}", "held_more": "בזמן שהכיוון לנקודת הציון הסתובב ב־{d}°; לפני כן הוא לא עמד יותר מ־{u}", "held_what": "{s} עומד במקום",
         "slowed": "{s} לא זז מהר יותר מ־{v} לשנייה", "slowed_more": "לפני כן הוא זז עד {b} לשנייה", "slowed_what": "{s} מעוכב",
         "height": "הגובה של {s} סטה עד {d} מ׳", "height_own": "הרגיל שלו כאן: {n} מ׳", "height_what": "הגובה של {s} סטה",
         "odd": "{s} נפרד מ־{n} האחרים מסוגו", "odd_more": "{v} מול {o}", "odd_what": "{s} רחוק מהאחרים מסוגו",
@@ -182,6 +184,18 @@ def _targets(m: _Maker, chain: Dict) -> None:
 
 def _metres(m: _Maker, d: float) -> str:
     return "%s %s" % (num(d), "m" if m.lang == "en" else "מ׳")
+
+
+def _held(m: _Maker, chain: Dict) -> None:
+    """The command that was no longer worked out while its aim went on moving (svcore/stopped.py `held`)."""
+    q = next((q for el in (chain["stages"].get("guidance") or {}).get("elements") or [] for q in [(el.get("numbers") or {}).get("courseHeld")] if q), None)
+    if not q:
+        return
+    n = q["id"].split("/", 1)[1]
+    s, v = iso(_bare(n)), _with(num(q["v"]), unit_in(m.store, m.rid, n))
+    u = _dur(max(q["usual"], 0.1)) + (" s" if m.lang == "en" else " ש׳")
+    m.add("held:" + n, "held", m.w["held"].format(s=s, v=v), [m.when(q["t0"], q["t1"]), m.w["held_more"].format(d=num(q["moved"]), u=u)], m.w["held_what"].format(s=s),
+          max(3.0, q["moved"] / 2.0), q["t0"], q["t1"], q["t0"], v, [n], stage="guidance")
 
 
 def _off_way(m: _Maker, legs: Sequence[Dict[str, Any]], chain: Dict) -> None:
@@ -586,6 +600,9 @@ def _flags(m: _Maker) -> None:
     twins = _twins(m, orders | said, {f["signal"] for f in m.store.overview(m.rid)["flags"] if f["signal"]})
     win = active_window(m.store, m.rid)
     per: Dict[Tuple[str, str], List[Dict]] = {}
+    # a hole in every signal is one hole: not said again of the signals whose own rate showed it
+    whole = [f for f in m.store.overview(m.rid)["flags"] if f["kind"] == "gap" and not f["signal"]]
+    m.items[:] = [q for q in m.items if q["kind"] != "missing" or not any(min(f["b"], q["t1"]) - max(f["a"], q["t0"]) > 0.8 * (q["t1"] - q["t0"]) for f in whole)]
     for f in m.store.overview(m.rid)["flags"]:
         if f["signal"] in orders or f["signal"] in twins or (f["signal"] and f["signal"] in said) or (win and not (f["b"] >= win["t0"] and f["a"] <= win["t1"])):
             continue                                     # a command's own pulse is what was asked for; a glitch before it worked is none
@@ -690,7 +707,7 @@ def _checks(m: _Maker) -> None:
               share=LEAST if f["code"] == "oscillation" else 0.1 if f["level"] == "error" and not sp else None)
 
 
-BROKE = ("stopped", "lost", "slowed", "odd")
+BROKE = ("stopped", "lost", "slowed", "odd", "held")
 
 
 def _led(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -795,7 +812,7 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
         m.swept = [(el["ids"][0].split("/", 1)[1], el["numbers"]["t0"], el["numbers"]["t1"]) for st in chain["stages"].values() for el in st.get("elements") or []
                    if el.get("kind") == "sweep" and el.get("ids") and (el.get("numbers") or {}).get("t0") is not None]
         m.layer = {lp["measured"].split("/", 1)[1]: lp["layer"] for lp in (chain.get("plan") or {}).get("loops") or []}
-    steps: List[Tuple[Any, Any]] = ([(_aims, chain), (_targets, chain)] if chain else []) + [(_stops, None), (_kinds, None), (_gaps, None), (_apart, None)] + ([(_heights, chain)] if chain else []) + ([(_standing, chain)] if chain else []) + [(_holes, None)] + ([(_elements, chain)] if chain else []) + [(_flags, None), (_checks, None)]
+    steps: List[Tuple[Any, Any]] = ([(_aims, chain), (_targets, chain), (_held, chain)] if chain else []) + [(_stops, None), (_kinds, None), (_gaps, None), (_apart, None)] + ([(_heights, chain)] if chain else []) + ([(_standing, chain)] if chain else []) + [(_holes, None)] + ([(_elements, chain)] if chain else []) + [(_flags, None), (_checks, None)]
     for step, arg in steps:
         try:
             step(m, arg) if arg is not None else step(m)    
@@ -845,6 +862,29 @@ def _absent(m: _Maker, chain: Optional[Dict]) -> str:
     return m.w["absent"].format(list=", ".join(m.w["stage_" + k] for k in gone)) if gone else ""
 
 
+def listed(store, rid: str, d: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
+    """The list for every place that counts or marks it (the strip's pill and dots, the rail's badge, Checks): {n, items: [{id,
+    kind, text, short, t0, t1, signals, also, stage}], flags: the recording's own flags (store.overview) that are said by one of
+    them, by their place there}. `spans`: where it happened - one that kept coming after the same thing, each time. A flag that is not in `flags` is a short event the list does not call unusual."""
+    plain = lambda s: unit_off(s.replace("**", ""))                                                   # noqa: E731
+    items = [{"id": q["id"], "kind": q["kind"], "text": plain(text_of({**q, "with": []}, lang)), "short": short_of({**q, "with": []}, lang), "t0": q["t0"], "t1": q["t1"], "at": q["at"],
+              "spans": [[q["t0"], q["t1"]]] if q["t0"] is not None else [], "signals": list(q["signals"]), "also": list(dict.fromkeys(_bare(x["signals"][-1]) for x in q["with"] if x["signals"])), "stage": q["stage"]} for q in d["items"]]
+    every = [(set(x["signals"]), x["kind"], it["spans"]) for q, it in zip(d["items"], items) for x in [q, *q["with"]]]
+    from app.run_gaps import run_gaps
+    tied = run_gaps(store, rid, lang)
+    links = [g for g in tied["gaps"] if g["id"] in tied["chain"]] if tied["head"] else []
+    lead = next((it for it in items if any(set(it["signals"]) & set(g["signals"]) for g in links)), None)
+    if lead:                                             # WA-10: the line says it came again and again: each time is this item's
+        first = next(g for g in links if g["id"] == tied["chain"][0])
+        lead["spans"] = sorted([e["t0"], e["t1"]] for e in first["episodes"])
+        every.append(({s for g in links for s in g["signals"]}, "loop", lead["spans"]))
+
+    def said(f: Dict[str, Any]) -> bool:
+        return any((f["signal"] in sigs or (f["kind"] == "gap" and kind in ("gap", "missing"))) and (not spans or any(a <= f["b"] + 0.5 and b >= f["a"] - 0.5 for a, b in spans))
+                   for sigs, kind, spans in every)
+    return {"n": len(items), "items": items, "flags": [i for i, f in enumerate(store.overview(rid)["flags"]) if said(f)]}
+
+
 def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Dict[str, Any]:
     """The first screen's sentences as plain text, for the line over the app's map: {end, lines (three at most, the heaviest
     first), short (the first alone, "" when nothing stands out), against} - the same list the report opens with."""
@@ -863,5 +903,11 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
         st = stages.setdefault(q["stage"], {"head": plain(text_of({**q, "with": []}, lang)), "short": short_of(q, lang), "rest": []})
         if q["head"] not in st["head"]:
             st["rest"].append(q["what"])
-    return {"end": plain(d["end"]), "lines": lines, "more": max(0, len(d["items"]) - 3), "short": short or ("" if d["end"] else W.get(lang, W["en"])["none"].rstrip(".")), "against": d["against"], "none": "" if lines or d["end"] else W.get(lang, W["en"])["none"],
-            "note": d["note"], "absent": d["absent"], "stage": first["stage"] if first else "", "stages": stages}
+    from app.stage_cards import cards
+    try:
+        tables = cards(store, rid, chain, d, lang) if chain else {}
+    except Exception:                                    # the answers stand without their tables
+        log.warning("the stages' tables", exc_info=True)
+        tables = {}
+    return {"cards": tables, "end": plain(d["end"]), "lines": lines, "more": max(0, len(d["items"]) - 3), "short": short or ("" if d["end"] else W.get(lang, W["en"])["none"].rstrip(".")), "against": d["against"], "none": "" if lines or d["end"] else W.get(lang, W["en"])["none"],
+            "list": listed(store, rid, d, lang), "note": d["note"], "absent": d["absent"], "stage": first["stage"] if first else "", "stages": stages}

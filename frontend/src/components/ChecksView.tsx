@@ -3,14 +3,15 @@
    run's parameters for files that are not flight logs. Shown in the Log panel's place. */
 import { useEffect, useMemo, useState } from "react";
 import { momentText } from "../moment";
-import { api, type ChecksFile, type FileStructure, type HealthReport, type LimitResult, type ParamDiff, type RunOverview, type RunParam } from "../api";
+import { api, type ChecksFile, type FileStructure, type HealthReport, type LimitResult, type ParamDiff, type RunOverview, type RunParam, type Standouts } from "../api";
 import { actions, useApp, type Tab } from "../store";
 import { fmtNum, useT, type Lang, type TFn } from "../i18n";
 import { Icon } from "../icons";
 import { runLabels } from "../names";
 import { isolateUnits } from "../bidi";
 import { beforeAfter } from "../beforeAfter";
-import { causeNames, flagEvents, gapsSaid, goToFinding, qualityCauses } from "../quality";
+import { causeNames, gapsSaid, goToFinding, qualityCauses, type Cause, type FlagEvent } from "../quality";
+import { dataNotes, holeOf, quietEvents, useStandouts } from "../standouts";
 import HealthRow from "./HealthRow";
 import { ChecksBeside } from "./ChecksBeside";
 import { ChecksNames } from "./ChecksNames";
@@ -67,7 +68,6 @@ export const checksFileCounts = (cf: ChecksFile | null) => ({
 export const flagText = (t: TFn, lang: Lang, f: RunOverview["flags"][0]) => t((f.kind === "stuck" && f.period ? "ovFlag_repeats"
   : f.kind === "stuck" && f.end ? "ovFlag_froze" : `ovFlag_${f.kind}`) as "ovFlag_stuck", {
   signal: f.signal, a: fmtTime(f.a, lang), b: fmtTime(f.b, lang), s: fmtNum(f.b - f.a, lang, 3), v: f.value !== undefined ? fmtNum(f.value, lang, 5) : "" });
-const FLAG_CARDS = 8;
 
 /** The Checks tab: a verdict, then Limits · Data quality · Health check (logs only). */
 export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean; runKey: string }) {
@@ -136,7 +136,11 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   const tOff = useApp((s) => s.runs.find((r) => r.id === runId)?.timeOffset ?? 0);
   const qIssues = useMemo(() => qualityCauses(q, lang), [q, lang]);
   const said = useMemo(() => gapsSaid(qIssues, flags, tOff), [qIssues, flags, tOff]);
-  const shownFlags = useMemo(() => flagEvents(flags, said), [flags, said]);
+  const list = useStandouts(runId);
+  const quiet = useMemo(() => quietEvents(list, flags, said), [list, flags, said]);
+  const dataOwn = useMemo(() => dataNotes(list, qIssues, tOff), [list, qIssues, tOff]);
+  const run = useApp((s) => s.runs.find((r) => r.id === runId));
+  const names = useMemo(() => new Set((run?.signals ?? []).map((x) => x.name)), [run]);
   const hRep = health !== null && health !== "none" ? health : null;
   // TM8 (spec ★ A1 / A2): one vocabulary with the report and `check` - a Fail only against a declared criterion (a
   // limit set in the Inspector, a checks file, a rule of the user's own check profile); what the app finds by itself
@@ -144,19 +148,17 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   const rules = hRep ? hRep.findings.filter((f) => f.code === "rule") : [];
   const ruleBad = rules.filter((f) => f.level === "error").length;
   const bad = badLim + cf.bad + ruleBad;
+  const nFound = list?.n ?? 0;
   const declared = limRows.length + cf.bad + cf.ok + cf.ne + rules.length;
   const notEval = cf.ne;
-  const warn = qIssues.length + (hRep?.errors ?? 0) - ruleBad + (hRep?.warnings ?? 0) - rules.filter((f) => f.level === "warning").length;
-  const nFlags = shownFlags.length;
-  const ready = lim !== null && !!q && health !== null && cfile !== null && flags !== null;
+  const ready = lim !== null && !!q && health !== null && cfile !== null && flags !== null && list !== undefined;
   // green only means "checked and fine": with no declared criterion nothing was judged - the verdict says so (data
   // quality and the app's own findings alone are not a pass)
   const judged = declared > 0;
-  const tone = bad ? "error" : warn || nFlags || healthFailed ? "warning" : judged ? "ok" : "none";
-  // US-1: one word for what the app found by itself - findings (data quality, the log's own check, the automatic
-  // flags), counted together; "checks" are what the user declared. With nothing declared the line is "3 findings"
+  const tone = bad ? "error" : nFound || healthFailed ? "warning" : judged ? "ok" : "none";
+  // GEN: one list of what the app found by itself (standouts.ts) - the number the strip, the rail and the line say too;
+  // "checks" are what the user declared. With nothing declared the line is "3 findings"
   // (the tooltip says nothing was judged); beside a PASS / FAIL the findings are named as never a Fail
-  const nFound = warn + nFlags;
   const found = nFound === 1 ? t("findingsOne") : t("findingsN", { n: nFound });
   const obsOnly = !bad && !judged;
   const head = bad ? t("chkVFail", { n: bad, of: declared }) : judged ? t("chkVPass", { n: declared - notEval })
@@ -164,68 +166,74 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   const verdict = [head, ...(notEval ? [t("chkVNotEval", { n: notEval })] : []),
     ...(nFound && !obsOnly ? [t("chkVObs", { list: found })] : []), ...(healthFailed ? [t("healthFailed")] : [])].join(" · ");
 
-  // review R1 (round 2): where the file has a judge of its own (a log's health check, a checks file) its findings come
-  // first - the automatic flags (often a log's spikes, symptoms of what the health check found) after them, three
-  // shown; a file with neither keeps them where they are its only findings
-  const flagsLast = !!hRep || !!cfile?.file;
-  const flagCards = flagsLast ? 3 : FLAG_CARDS;
-  // US-1: every finding card goes to its place - the name is the link (zoom and cursor there; the signal joins the
-  // active plot when the tab does not show it)
-  const flagCardsEl = shownFlags.slice(0, flagCards).map(({ f, with: others }, k) => (
-    <li key={`f${k}`} className="card warn" data-flag={f.kind} data-flag-signal={f.signal}>
+  const flagCard = ({ f, with: others }: FlagEvent, k: number) => (
+    <li key={`f${k}`} className="card" data-flag={f.kind} data-flag-signal={f.signal}>
       <p className="card-title"><button className="linklike chk-go" title={t("chkGoHint")}
         onClick={() => goToFinding(f.a, f.b, f.signal ? `${runId}/${f.signal}` : undefined)}>{flagText(t, lang, f)}</button></p>
-      {others.length > 0 && <p className="card-meta chk-with">{t("chkWith", { list: others.slice(0, 4).join(", ") + (others.length > 4 ? ` +${others.length - 4}` : "") })}</p>}
-      <div className="card-next"><button className="pchange span" title={t("healthSpan")}
-        onClick={() => actions.showSpan(f.a, f.b)}>
-        <bdi dir="ltr">{f.b > f.a ? `${fmtTime(f.a, lang)}–${fmtTime(f.b, lang)}` : fmtTime(f.a, lang)}</bdi></button>
-        {f.signal && <button className="pchange chk-ba" title={t("baHint")} onClick={() => { goToFinding(f.a, f.b, `${runId}/${f.signal}`); beforeAfter({ a: f.a, b: f.b, whole: true }); }}>{t("baShort")}</button>}</div>
+      {also(others)}{places([[f.a, f.b]], f.signal)}
     </li>
-  ));
-  const causeCardsEl = qIssues.slice(0, QUALITY_CARDS).map((c) => (
-    <li key={c.names[0]} className="card warn" data-quality={c.names[0]} data-quality-n={c.names.length}>
+  );
+  const also = (names: string[]) => names.length > 0 && <p className="card-meta chk-with">{t("chkWith", { list: names.slice(0, 4).join(", ") + (names.length > 4 ? ` +${names.length - 4}` : "") })}</p>;
+  const places = (spans: [number, number][], signal?: string) => spans.length > 0 && (
+    <div className="card-next">{spans.slice(0, 4).map(([a, b], k) => <button key={k} className="pchange span" title={t("healthSpan")} onClick={() => actions.showSpan(a, b)}>
+      <bdi dir="ltr">{b > a ? `${fmtTime(a, lang)}–${fmtTime(b, lang)}` : fmtTime(a, lang)}</bdi></button>)}
+      {signal && <button className="pchange chk-ba" title={t("baHint")} onClick={() => { goToFinding(spans[0][0], spans[0][1], `${runId}/${signal}`); beforeAfter({ a: spans[0][0], b: spans[0][1], whole: true }); }}>{t("baShort")}</button>}</div>);
+  // an item of the one list: its sentence, what was off with it, where; a hole in the data says which signals it is in
+  const itemCard = (x: Standouts["items"][0]) => {
+    const hole = qIssues.find((c) => holeOf(list, c, tOff) === x), sig = x.signals.find((n) => names.has(n));
+    return (
+      <li key={x.id} className="card warn" data-finding={x.id} data-flag={x.kind} data-flag-signal={sig ?? ""} {...(hole ? { "data-quality": hole.names[0], "data-quality-n": hole.names.length } : {})}>
+        <p className="card-title"><button className="linklike chk-go" title={t("chkGoHint")}
+          onClick={() => goToFinding(x.t0, x.t1, sig ? `${runId}/${sig}` : hole ? `${runId}/${hole.names[0]}` : undefined)}>{x.text}</button></p>
+        {also(x.also)}
+        {hole && <p className="card-meta chk-who" title={hole.names.join(", ")}>{causeNames(hole, q?.checked ?? 0, lang)}</p>}
+        {places(x.spans, sig)}
+      </li>
+    );
+  };
+  const causeCard = (c: Cause) => (
+    <li key={c.names[0]} className="card" data-quality={c.names[0]} data-quality-n={c.names.length}>
       <p className="card-title"><button className="linklike chk-go" title={t(c.at === null ? "chkGoShowHint" : "chkGoHint")}
         onClick={() => goToFinding(c.at === null ? null : c.at + tOff, c.end === null ? null : c.end + tOff, `${runId}/${c.names[0]}`)}>{c.lines[0]}</button></p>
       {c.lines.slice(1).map((l, i) => <p key={i} className="card-meta">{l}</p>)}
       <p className="card-meta chk-who" title={c.names.join(", ")}>{causeNames(c, q?.checked ?? 0, lang)}</p>
     </li>
-  ));
-  // review R1 (round 2): the flags after a log's own check, three shown; the data's own findings stay first
-  const foundSec = (which: "data" | "flags" | "both") => {
-    const data = which !== "flags", fl = which !== "data" && nFlags > 0;
-    if (!data && !fl) return null;
-    return (
-      <section className="checks-sec" aria-label={t(which === "flags" ? "chkFlagsTitle" : "chkFindings")} data-found={which}>
-        <h3 className="eyebrow" title={t("chkFindingsHint")}>{t(which === "flags" ? "chkFlagsTitle" : "chkFindings")}</h3>
-        {data && !q ? <p className="hint">…</p> : (
-          <ul className="card-list">
-            {data && !qIssues.length && !fl && <li className="card chk-looked"><p className="hint">{t("chkQualityOk", { n: q!.checked })}</p></li>}
-            {data && causeCardsEl}
-            {data && qIssues.length > QUALITY_CARDS && (
-              <li><button className="linklike" onClick={() => useApp.setState({ qualityFor: runId })}>
-                {t("chkQualityMore", { n: qIssues.length - QUALITY_CARDS })}</button></li>
-            )}
-            {fl && flagCardsEl}
-            {fl && nFlags > flagCards && <li className="card-meta">{t("chkFlagsMore", { n: nFlags - flagCards })}</li>}
-            {/* NC-3: a number of findings is read as "all that is wrong": what it covers is said with it */}
-            {(qIssues.length > 0 || nFlags > 0) && which !== "flags" && <li className="card-meta chk-covers">{t("chkCovers", { n: q?.checked ?? 0 })}</li>}
-            {data && notes.length > 0 && <li className="chk-notes" data-notes={notes.length}><h4 className="eyebrow">{t("chkNotes")}</h4>
-              {notes.map((x, k) => <p key={k} className="card-meta" data-note={x.kind}>{x.kind === "units"
-                ? t("noteUnits", { a: x.signal, ua: x.unitA ?? "", b: x.other ?? "", ub: x.unitB ?? "" })
-                : <button className="linklike chk-note-go" title={t("chkGoHint")} onClick={() => goToFinding(x.a, null, `${runId}/${x.signal}`)}>
-                    {t("noteLevel", { a: x.signal, l: fmtNum(x.before ?? 0, lang, 4), v: fmtNum(x.after ?? 0, lang, 4), t: fmtTime(x.a ?? 0, lang) })}</button>}</p>)}</li>}
-            {/* the whole table of every signal's data quality stays one click away */}
-            {data && qIssues.length > 0 && qIssues.length <= QUALITY_CARDS && (
-              <li><button className="linklike chk-dq-all" onClick={() => useApp.setState({ qualityFor: runId })}>{t("chkQualityAll")}</button></li>
-            )}
-          </ul>
-        )}
-      </section>
-    );
-  };
+  );
+  // GEN: what stands out (the one list), then - each under a name of its own - notes on the data itself, what it holds that is no
+  // fault, and the short events that are not unusual here, folded
+  const foundSec = (
+    <section className="checks-sec" aria-label={t("chkFindings")} data-found="both">
+      <h3 className="eyebrow" title={t("chkFindingsHint")}>{t("chkFindings")}</h3>
+      {!ready ? <p className="hint">…</p> : (
+        <ul className="card-list">
+          {!nFound && <li className="card chk-looked"><p className="hint">{t("chkNothing")} {t(qIssues.length ? "chkCovers" : "chkQualityOk", { n: q!.checked })}</p></li>}
+          {(list?.items ?? []).map(itemCard)}
+          {/* NC-3: a number of findings is read as "all that is wrong": what it covers is said with it */}
+          {nFound > 0 && <li className="card-meta chk-covers">{t("chkCovers", { n: q?.checked ?? 0 })}</li>}
+          {dataOwn.length > 0 && <li className="chk-data" data-notes-data={dataOwn.length}><h4 className="eyebrow">{t("chkData")}</h4>
+            <ul className="card-list">{dataOwn.slice(0, QUALITY_CARDS).map(causeCard)}</ul></li>}
+          {dataOwn.length > QUALITY_CARDS && (
+            <li><button className="linklike" onClick={() => useApp.setState({ qualityFor: runId })}>
+              {t("chkQualityMore", { n: dataOwn.length - QUALITY_CARDS })}</button></li>
+          )}
+          {notes.length > 0 && <li className="chk-notes" data-notes={notes.length}><h4 className="eyebrow">{t("chkNotes")}</h4>
+            {notes.map((x, k) => <p key={k} className="card-meta" data-note={x.kind}>{x.kind === "units"
+              ? t("noteUnits", { a: x.signal, ua: x.unitA ?? "", b: x.other ?? "", ub: x.unitB ?? "" })
+              : <button className="linklike chk-note-go" title={t("chkGoHint")} onClick={() => goToFinding(x.a, null, `${runId}/${x.signal}`)}>
+                  {t("noteLevel", { a: x.signal, l: fmtNum(x.before ?? 0, lang, 4), v: fmtNum(x.after ?? 0, lang, 4), t: fmtTime(x.a ?? 0, lang) })}</button>}</p>)}</li>}
+          {quiet.length > 0 && <li><details className="chk-quiet" data-quiet={quiet.length}><summary className="hint" title={t("ovQuietPrefix")}>{t(quiet.length === 1 ? "quietOne" : "quietN", { n: quiet.length })}</summary>
+            <ul className="card-list">{quiet.map(flagCard)}</ul></details></li>}
+          {/* the whole table of every signal's data quality stays one click away */}
+          {qIssues.length > 0 && dataOwn.length <= QUALITY_CARDS && (
+            <li><button className="linklike chk-dq-all" onClick={() => useApp.setState({ qualityFor: runId })}>{t("chkQualityAll")}</button></li>
+          )}
+        </ul>
+      )}
+    </section>
+  );
 
   return (
-    <div className="checks" data-checks-ready={ready ? "1" : "0"} data-bad={bad} data-warn={warn} data-flags={nFlags} data-judged={judged ? "1" : "0"} data-flags-last={flagsLast ? "1" : "0"}>
+    <div className="checks" data-checks-ready={ready ? "1" : "0"} data-bad={bad} data-found-n={nFound} data-quiet={quiet.length} data-judged={judged ? "1" : "0"}>
       {ready && <p className={`health-sum ${tone}`} data-testid="checks-verdict" data-tone={tone}
         title={obsOnly && nFound ? t("chkVObsOnlyHint") : undefined}>{verdict}</p>}
 
@@ -258,7 +266,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
       )}
 
       {/* US-1: with nothing declared, what was found comes first (a first file read "No limits set" before its findings) */}
-      {!judged && foundSec(flagsLast ? "data" : "both")}
+      {!judged && foundSec}
 
       <section className="checks-sec" aria-label={t("chkLimits")}>
         <h3 className="eyebrow">{t("chkLimits")}</h3>
@@ -291,7 +299,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
         {ready && !cfile?.file && <p className="hint chk-file-none" title={t("chkFileNoneHow")}>{t("chkFileNone")}</p>}
       </section>
 
-      {judged && foundSec(flagsLast ? "data" : "both")}
+      {judged && foundSec}
 
       {/* CC12: the automatic research by profile - a log's health check, "any data" for every file, the user's own;
           a file where nothing was found says nothing here (calm: no empty section) */}
@@ -325,7 +333,6 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
           )}
         </section>
       )}
-      {flagsLast && foundSec("flags")}
       <ChecksBeside key={`bs${runId}`} runId={runId} runKey={runKey} limits={items} onChanged={() => setThrKey((k) => k + 1)} />
       <ChecksNames key={`nm${runId}`} runId={runId} runKey={runKey} onChanged={() => setThrKey((k) => k + 1)} />
       <ChecksThresholds runId={runId} runKey={runKey} onChanged={() => setThrKey((k) => k + 1)} />

@@ -130,7 +130,7 @@ def test_no_green_verdict_when_nothing_was_judged(pg):
         verdict = panel.locator("[data-testid=checks-verdict]").inner_text()
         assert "Nothing outside its limits" not in verdict
     # CC12: heavy.csv's DesRoll / Roll pair is judged by the "any data" profile (its tracking, 30 % of the range)
-    assert re.match(r"^\d+ findings$", verdict), verdict                     # US-1: one word for what the app found
+    assert re.match(r"^\d+ findings?$", verdict), verdict                     # US-1: one word for what the app found
     assert "any" in panel.locator("[data-profiles]").get_attribute("data-profiles")
     assert panel.locator(".health-list .hrow.warning", has_text="Roll stays away from DesRoll").count() == 1
     # OR-N7: the finding handed over - Markdown on the clipboard for a team's tracker
@@ -155,7 +155,7 @@ def test_no_green_verdict_when_nothing_was_judged(pg):
     pg.wait_for_function("window.__sv.state().cursor.on && window.__sv.state().cursor.t1 > 1")
 
 
-def test_a_logs_own_findings_come_before_the_automatic_flags(pg):
+def test_a_logs_own_findings_and_the_short_events_have_names_of_their_own(pg):
     """Review 2026-11-25 (R1, round 2): on the ArduPilot example 19 automatic-flag cards ("a glitch?") came before the
     health check's 3 findings. With a health check (or a checks file) the flags come after it, three shown and "+N
     more"; the strip's chip counts the same parts as the panel."""
@@ -164,20 +164,18 @@ def test_a_logs_own_findings_come_before_the_automatic_flags(pg):
     pg.locator(".rail button[aria-label='Checks']").click()
     pg.wait_for_selector("aside.log-panel .checks[data-checks-ready='1'], .page.log-panel .checks[data-checks-ready='1']", timeout=60000)
     checks = pg.locator(".checks[data-checks-ready='1']").first
-    assert checks.get_attribute("data-flags-last") == "1"
-    n = int(checks.get_attribute("data-flags"))
-    order = checks.locator("section.checks-sec").evaluate_all("xs => xs.map(x => x.getAttribute('aria-label'))")
-    assert order.index("Health check") < order.index("More findings - in single signals"), order
-    assert checks.locator(".card[data-flag]").count() == min(3, n)
-    if n > 3:
-        assert f"+{n - 3} more" in checks.inner_text()
+    # GEN: what stands out is one list; the short events (a log's many spikes) are folded under a name of their own
+    n, quiet = int(checks.get_attribute("data-found-n")), int(checks.get_attribute("data-quiet"))
+    assert n >= 1 and quiet > 3 and checks.locator(".card[data-finding]").count() == n
+    assert f"{quiet} short events, none unusual" in checks.inner_text() and not checks.locator(".chk-quiet .card").first.is_visible()
     verdict = pg.inner_text("[data-testid=checks-verdict]")
     pg.evaluate("window.__sv.setState({ demoGuide: null, panel: 'data' })")      # the strip's head, not the demo's line
     chip = pg.locator(".ov-head .ov-checks")
     chip.wait_for()
     # US-1: the pill, the verdict and the rail's mark say one number of findings
     found = chip.get_attribute("data-found")
-    assert int(found) >= n and f"{found} findings" in chip.inner_text() and f"{found} findings" in verdict
+    word = "1 finding" if n == 1 else f"{n} findings"
+    assert int(found) == n and word in chip.inner_text() and word in verdict
     assert pg.locator(".rail [data-testid=checks-mark]").inner_text() == (found if int(found) < 100 else "99+")
 
 

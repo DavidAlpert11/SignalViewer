@@ -1,14 +1,14 @@
 /* WA-6 (owner, 2026-12-24): the bottom line of a run over the tabs of its check - the map: how it ended and how far the
    navigation went; each stage: what is off in it - and the step to take next. Pure (runAnswer.test.ts); the numbers are
    the server's (svcore/chain_answer.py, svcore/chain.py). It never says why: an order of events is not a cause. */
-import type { ChainResult } from "./api";
+import type { ChainResult, StageCard } from "./api";
 import { momentText } from "./moment";
 import type { CheckStep, Tab } from "./store/model";
 import type { Lang, TKey } from "./i18n";
 import { fmtNum, translate } from "./i18n";
 
 /** `short`: the largest finding alone, "" when nothing was found (Settings: one short line) */
-export interface Answer { head: string; lead: string; short: string; next: CheckStep | null }
+export interface Answer { head: string; lead: string; short: string; next: CheckStep | null; /** a stage's small table: a row per aim, per loop, per actuator */ card?: StageCard }
 const ORDER: CheckStep[] = ["map", "navigation", "sensors", "guidance", "control", "actuators", "mixer", "sixdof"];
 const iso = (s: string) => `\u2068${s}\u2069`;
 
@@ -75,9 +75,14 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
   const mine = ch.answer?.front?.stages;
   if (mine) {
     const s = mine[step], n = (ch.stages[step]?.elements ?? []).filter((e) => e.status !== "none" && e.status !== "inactive").length;
-    if (!s) return !ch.stages[step]?.elements.length ? null : { head: n ? t("raAllOk", { n }) : t("raNotJudged"), lead: "", short: "", next: after(step) };
+    const card = ch.answer?.front?.cards?.[step];
+    // a stage opens with its one answer, also where nothing departs
+    if (!s) {
+      const ok = card?.ok || (n ? t("raAllOk", { n }) : t("raNotJudged"));
+      return !ch.stages[step]?.elements.length ? null : { head: ok, lead: card?.foot ?? "", short: ok.replace(/\.$/, ""), next: after(step), card };
+    }
     const more = s.rest.length ? t(s.rest.length === 1 ? "raAlsoOne" : "raAlso", { n: s.rest.length, list: s.rest.slice(0, 4).join(", ") + (s.rest.length > 4 ? " …" : "") }) : "";
-    return { head: s.head, short: s.short, lead: more && `${more}.`, next: after(step) };
+    return { head: s.head, short: s.short, lead: [more && `${more}.`, card?.foot].filter(Boolean).join(" "), next: after(step), card };
   }
   const els = ch.stages[step]?.elements ?? [];
   if (!els.length) return { head: t("raNotJudged"), lead: "", short: "", next: after(step) };

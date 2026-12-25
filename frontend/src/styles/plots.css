@@ -78,6 +78,7 @@
 .ov-gl .ov-gl-more { opacity: 0; transition: opacity var(--motion-fast); }
 .ov-gl:hover .ov-gl-more, .ov-gl:focus-within .ov-gl-more { opacity: 1; }
 /* UAT: a narrow stage (1024 px with both side panels) - the checks line shortens with "…", never runs over the Inspector */
+.ov-checks.quiet { border-color: transparent; background: none; color: var(--muted); }
 .ov-checks { display: block; line-height: 22px; margin-inline-start: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1; }
 
 /* W8 (MR9): the ƒ mark on a changed line's chip, beside its swatch; the Inspector's ƒ section */
@@ -112,4 +113,13 @@
 .ra-one { margin: 0; min-width: 0; font-size: var(--fs-readout); line-height: 1.25; font-weight: 600; color: var(--ink-strong); }
 .ra-short .ra-more { flex: none; } .ra-less { margin-inline-start: var(--sp-2); }
 .ra-start { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); flex: none; } .ra-start input { width: 17em; }
+/* GEN 8: the small table that proves a stage's answer; under it the plots that show it, the others a press away */
+.run-answer { flex-wrap: wrap; } .run-answer:not(.ra-short) .ra-text { flex: 1 1 0; }
+.ra-card { flex: 1 1 100%; font-size: var(--fs-m); max-height: 34vh; overflow: auto; }
+.ra-card table { border-collapse: collapse; } .ra-card th, .ra-card td { padding: 2px var(--sp-4) 2px 0; text-align: start; font-variant-numeric: tabular-nums; }
+[dir="rtl"] .ra-card th, [dir="rtl"] .ra-card td { padding: 2px 0 2px var(--sp-4); }
+.ra-card thead th { font-weight: 400; color: var(--muted); } .ra-card tbody th { font-weight: 500; }
+.ra-card tr.off > * { color: var(--danger); font-weight: 600; } .ra-card tr.off .linklike { color: inherit; }
+.grid-fold { flex: 1; min-height: 0; display: flex; flex-direction: column; } .grid-fold > .grid { flex: 1; min-height: 0; }
+.fold-more { align-self: flex-start; margin: 0 var(--sp-3) var(--sp-1); }
 .ra-against { margin-inline-start: var(--sp-2); font-size: var(--fs-m); vertical-align: middle; max-width: 16em; }

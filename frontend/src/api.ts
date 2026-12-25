@@ -286,7 +286,13 @@ export interface ChainResult {
 /** the angle of each moving part of the model, evenly from t0 to t1; several for one node are applied in this order */
 export interface MovingParts { t0: number; t1: number; parts: { node: string; axis: "x" | "y" | "z"; deg: number[]; signal: string }[] }
 /** `lead`: all of it (the report's); `brief`: without what was looked at, which `looked` says */
-export interface RunLine { head: string; /** the largest finding alone; "" when nothing was found */ short: string; lead: string; brief: string; n: number; /** what the recording holds that is no fault */ notes?: { text: string; t0: number | null; signal: string }[]; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null;
+/** What a stage of a run came to (backend/app/stage_cards.py): `ok` its answer where nothing departs, a small table that proves it */
+export interface StageCard { ok: string; cols: string[]; rows: { cells: string[]; off: boolean; ids: string[]; t: number | null }[]; foot: string }
+/** The one list of what stands out in a recording (backend/app/departures.py `listed`); `flags`: the recording's own flags
+ *  (RunOverview.flags, by place) one of its items says */
+export interface Standouts { n: number; flags: number[];
+  items: { id: string; kind: string; text: string; short: string; t0: number | null; t1: number | null; at: number | null; spans: [number, number][]; signals: string[]; also: string[]; stage: string }[] }
+export interface RunLine { list?: Standouts; head: string; /** the largest finding alone; "" when nothing was found */ short: string; lead: string; brief: string; n: number; /** what the recording holds that is no fault */ notes?: { text: string; t0: number | null; signal: string }[]; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null;
   nav?: Compared }
 /** what the navigation is compared with (backend/svcore/reference.py): the truth, a receiver, a person's choice, nothing -
  *  what else it could be, and the words (backend/app/run_nav.py) */
@@ -308,7 +314,7 @@ export interface RunAnswer extends Compared {
    *  at most), the first alone, what the navigation was compared with */
   front?: { end: string; lines: string[]; more: number; short: string; against: string;
     /** "Nothing stands out." where there is no departure; how the recording ended (in the air, before a waypoint); the stages it has nothing of */
-    none?: string; note?: string; absent?: string;
+    none?: string; note?: string; absent?: string; list?: Standouts; cards?: Record<string, StageCard>;
     /** each step's own part of the same list; `stage`: the first departure's step */
     stage?: string; stages?: Record<string, { head: string; short: string; rest: string[] }> };
 }

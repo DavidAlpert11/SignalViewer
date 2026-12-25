@@ -244,14 +244,59 @@ def _judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float],
                 i, old = int(np.searchsorted(g, eps[-1]["t0"])), eps.pop()
                 q = q if r[q] >= old["off"] else int(np.searchsorted(g, old["at"]))
             eps.append({"t0": float(g[i]), "t1": float(g[j - 1]), "at": float(g[q]), "times": float(r[q] / usual[q]), "err": float(abs(gy[q] - gc[q])), "off": float(r[q])})
+    # it answers, and from one moment stands off its command to the end (a bias): with more than half of the recording behind it the
+    # offset is what the usual was learnt from, so it is asked by itself - did the middle of the difference move, once, and stay?
+    st = stood_off(gy - ans if not off else gy - gc)
+    if st and not (len(eps) < 3 and mostly_said(eps, g, st)) and st["step"] > max(SMALL * span, floor) and own == span:
+        i, j = st["i"], st["j"]
+        d = np.abs(gy[i:j] - gc[i:j])
+        q = i + int(np.nanargmax(np.where(np.isfinite(d), np.minimum(d, 3.0 * st["step"]), 0.0)))
+        eps = [x for x in eps if x["t1"] < g[i] or x["t0"] > g[j - 1]]
+        eps.append({"t0": float(g[i]), "t1": float(g[j - 1]), "at": float(g[q]), "times": float(min(st["times"], 20.0) * TIMES / 4.0), "err": st["step"], "off": st["step"], "steady": True})
+        eps.sort(key=lambda x: x["t0"])
+        follows, off = True, False
     # three times and more, alike, short, through the recording: how it works - or what keeps following something else, which is
     # asked elsewhere (app/run_gaps.py): the stretches are given, and `often` says it
-    often = len(eps) >= 3 and sum(q["t1"] - q["t0"] for q in eps) < 0.1 * (g[-1] - g[0])
+    steady = any(q.get("steady") for q in eps)
+    often = not steady and len(eps) >= 3 and sum(q["t1"] - q["t0"] for q in eps) < 0.1 * (g[-1] - g[0])
     if often:
         often = eps[-1]["t0"] - eps[0]["t0"] > 0.4 * (g[-1] - g[0]) and max(q["off"] for q in eps) < 2.0 * float(np.median([q["off"] for q in eps]))
-    if len(eps) >= 4 and eps[-1]["t0"] - eps[0]["t0"] > 0.4 * (g[-1] - g[0]) and max(q["off"] for q in eps) < 2.0 * float(np.median([q["off"] for q in eps])):
+    if not steady and len(eps) >= 4 and eps[-1]["t0"] - eps[0]["t0"] > 0.4 * (g[-1] - g[0]) and max(q["off"] for q in eps) < 2.0 * float(np.median([q["off"] for q in eps])):
         eps = []                                         # again and again through the recording, alike: how it works
     return {"follows": follows, "often": bool(often), "off": off, "a": a, "b": b, "span": span, "how": how, "episodes": eps}
+
+
+def mostly_said(eps: List[Dict[str, float]], g: np.ndarray, st: Dict[str, Any]) -> bool:
+    """Is most of the stretch said by the ones found already?"""
+    a, b = float(g[st["i"]]), float(g[st["j"] - 1])
+    return sum(max(0.0, min(b, q["t1"]) - max(a, q["t0"])) for q in eps) > 0.6 * (b - a)
+
+
+APART = 2.7             # times what the parts of a side differ by among themselves
+
+
+def stood_off(e: np.ndarray) -> Optional[Dict[str, Any]]:
+    """The middle of a difference that moved once and stayed: {i, j (where it stands off: the side farther from zero), step, times}.
+    Read as the medians of PARTS parts: a transient does not move them, noise neither."""
+    parts = np.array_split(np.arange(len(e)), PARTS)
+    if len(e) < 10 * PARTS or any(np.isfinite(e[p]).sum() < 5 for p in parts):
+        return None
+    m = np.array([np.nanmedian(e[p]) for p in parts])
+    cost = [(np.abs(m[:s] - np.median(m[:s])).sum() + np.abs(m[s:] - np.median(m[s:])).sum(), s) for s in range(6, PARTS - 5)]
+    s = min(cost)[1]
+    a, b = float(np.median(m[:s])), float(np.median(m[s:]))
+    wide = max(float(np.percentile(np.abs(m[:s] - a), 80)), float(np.percentile(np.abs(m[s:] - b), 80)))
+    lo, hi = sorted((abs(a), abs(b)))
+    if abs(b - a) <= APART * wide or lo > 0.25 * hi:         # (the good side stands on its command)
+        return None
+    late = abs(b) > abs(a)
+    # the moment, inside the part it fell in: where the running middle passes half way
+    k = max(3, len(parts[0]) // 4)
+    c0, c1 = int(parts[s - 1][0]), int(parts[min(s, PARTS - 1)][-1]) + 1
+    run = np.array([np.nanmedian(e[max(0, x - k):x + k + 1]) if np.isfinite(e[max(0, x - k):x + k + 1]).any() else np.nan for x in range(c0, c1, max(1, k // 4))])
+    past = np.flatnonzero((np.abs(run - a) > 0.5 * abs(b - a)) & np.isfinite(run))
+    at = c0 + int(past[0]) * max(1, k // 4) if len(past) else int(parts[s][0])
+    return {"i": at if late else 0, "j": len(e) if late else at, "step": abs(b - a), "times": abs(b - a) / max(wide, 1e-9)}
 
 
 def _calm(x: np.ndarray) -> np.ndarray:

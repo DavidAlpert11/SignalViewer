@@ -145,6 +145,9 @@ export function settleCursors(keep: ReturnType<typeof userPair>) {
 export function goToFinding(a: number | null, b: number | null, sig?: string) {
   const st = useApp.getState();
   if (sig && !activeTab(st.ws).plots.some((p) => p.signals.some((x) => x.sig === sig))) actions.addSignalLinked(sig);
+  // in a plot of the step's fold (Tab.fold): the others are drawn too
+  const tab = activeTab(useApp.getState().ws);
+  if (sig && tab.fold && !tab.plots.slice(0, tab.fold).some((p) => p.signals.some((x) => x.sig === sig))) actions.setFold(tab.id, undefined);
   if (a === null) return;
   const keep = userPair();
   actions.showSpan(a, b !== null && b > a ? b : a);

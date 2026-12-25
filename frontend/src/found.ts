@@ -270,9 +270,8 @@ async function endToEnd(run: RunInfo) {
   // IN6: the mission's coverage and clearance as signals - last, so the maps above stay in the chain's own tabs
   if ((ch?.site?.file || ch?.site?.placed?.length) && ch.stages.mission) await missionSignals(run, ch.site, ch.stages.mission.elements);
   void import("./autoEvents").then((m) => m.autoEventsOf(run.id)).then((evs) => {
-    const warn = evs.filter((e) => e.level === "warning").length;
     const now = useApp.getState();
-    if (!ch) { now.toast({ kind: "info", text: translate(L, "gncDone", { n: evs.length, w: warn }) }); return; }
+    if (!ch) { now.toast({ kind: "info", text: translate(L, "gncDone", { n: evs.length }) }); return; }
     // what was found is said over the tabs, from one list; counts of another kind here would say something else
     now.toast({ kind: "info", text: translate(L, "gncChainDone"),
       action: { label: translate(L, "gncChainReport"), run: () => { void import("./reportReady").then((m) => m.openAutoReport("chain")); } } });
@@ -384,7 +383,7 @@ async function navigationCheck(run: RunInfo, ch: ChainResult | null = null): Pro
   const model = !!ch && !ch.plan.stages.includes("navigation");
   // (its mark, as every other stage's tab has one: without it the navigation read as passed)
   const mark = ch ? `${CHAIN_MARK[ch.stages[model ? "sixdof" : "navigation"]?.status ?? "none"] ?? "?"} ` : "";
-  actions.plotTabs([{ name: mark + translate(st.lang, model ? "fndModelTab" : "fndNavTab"), check: model ? "sixdof" : "navigation", cols: 1, plots: [
+  actions.plotTabs([{ name: mark + translate(st.lang, model ? "fndModelTab" : "fndNavTab"), check: model ? "sixdof" : "navigation", cols: 1, ...(off && made.length > 1 ? { fold: 1 } : {}), plots: [
     ...(off ? [{ title: translate(st.lang, "navTitle_off", { name: off.name, ref: off.ref }), ids: [off.id] }] : []),
     ...made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] }))] }]);
   // each residual's threshold as its limit: drawn, and its stretches among the events

@@ -294,7 +294,7 @@ S: Dict[str, Dict[str, Any]] = {
         "sweep_why_usage": "[[sweep why COLUMN]] or [[sweep why COLUMN > 3]]: name the result column.",
         # 1.50: [[health]] - the automatic check of each file (the Checks panel's findings)
         "hp_finding": "Finding", "hp_when": "At (s)", "hp_said": "**{f}** - the automatic checks (the *Checks* panel's): {v}", "hp_none": "No file is open.", "hp_run": "Run",
-        "hp_runs": "**{k} of {n} runs** have something outside the app's own bounds ({c} findings); in the others nothing is outside.",
+        "hp_runs": "**{k} of {n} runs** have something outside the app's own bounds ({c} remarks of the health check); in the others nothing is outside.",
         "hp_runs_none": "Nothing outside the app's own bounds in the {n} runs ({c} checks looked at).",
         "str_usage": "Write the condition, and after a semicolon the signals to draw: [[stretches {Speed} > 12; MotorTemp]].",
         "str_bad": "The condition {c} cannot be read: {e}",

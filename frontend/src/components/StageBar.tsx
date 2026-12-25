@@ -2,6 +2,7 @@ import { countRender } from "../perf";
 import { openMenu } from "./Overlays";
 import { useEffect, useRef, useState } from "react";
 import { actions, activeTab, gridCells, MAX_PLOTS, rangeKey, useApp } from "../store";
+import { foldedTab, isFolded } from "../foldedTab";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { InspectorToggle, PlotTabs } from "./TopBar";
@@ -112,7 +113,8 @@ function SelectionSegment() {
 export default function StageBar() {
   countRender("StageBar");
   const t = useT();
-  const tab = useApp((s) => activeTab(s.ws));
+  const whole = useApp((s) => activeTab(s.ws));
+  const tab = isFolded(whole) ? foldedTab(whole) : whole;          // as it is drawn
   // N6: only what the buttons show - the time itself changes every frame of playback
   const cursor = { on: useApp((s) => s.cursor.on), dual: useApp((s) => s.cursor.dual) };
   const streaming = useApp((s) => s.streaming);

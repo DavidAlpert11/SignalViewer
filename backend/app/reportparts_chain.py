@@ -925,6 +925,34 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         _mission_runs(p, results, L)
 
 
+def _answer(p: Part, r: Dict, s: str, many: bool) -> None:
+    """GEN 8: a stage opens with its one answer and the small table that proves it (app/stage_cards.py) - the page's own words;
+    everything else of the stage follows, closed in a page that folds."""
+    from app.departures import short_of
+    from app.reportparts_verdicts import doc_departures
+    from app.stage_cards import cards
+    d = doc_departures(p, r["runId"])
+    key = ("stageCards", r["runId"], p.lang)
+    from app.reportparts import _SHARED
+    memo = _SHARED.get(id(p.extra))
+    memo = {} if memo is None else memo
+    if key not in memo:
+        memo[key] = cards(p.store, r["runId"], r, d, p.lang)
+    card = memo[key].get(s)
+    if not card:
+        return
+    first = next((q for it in d["items"] for q in [it, *it["with"]] if q["stage"] == s), None)
+    head = short_of({**first, "with": []}, p.lang) + "." if first else card["ok"]
+    if head:
+        p.say("**%s**" % head)
+    if card["rows"]:
+        p.say(table(card["cols"], [["**%s**" % c if x["off"] and not i else c for i, c in enumerate(x["cells"])] for x in card["rows"]]))
+    if card["foot"]:
+        p.say("*%s*" % card["foot"])
+    if (head or card["rows"]) and not many and s in STAGE["en"]:
+        p.say("### %s" % {"en": "Every check of this stage", "he": "כל הבדיקות של השלב הזה"}[p.lang if p.lang == "he" else "en"])
+
+
 def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
     W = H[L]
     st = r["stages"].get(s)
@@ -935,6 +963,8 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
         return
     els = st["elements"]
     sw = r["statusWords"]
+    if not o.get("table"):
+        _answer(p, r, s, many)
     if s == "sixdof":
         e = els[0]
         p.say("**%s** - %s: %s" % (e["label"], sw[e["status"]], e["text"]))

@@ -608,7 +608,9 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
         status = worst([status, "limit"])
         why.append(("overshoot", {"v": over, "t": max(kept, key=lambda s_: s_["overshoot"])["t"]}))
     nums = {k: tr.get(k) for k in ("rms", "max", "tmax", "bias", "delay", "rise", "settling", "score", "span")}
-    nums.update(steps=len(kept), overshoot=over)
+    nums.update(steps=len(kept), overshoot=over, steady=steady_error(tm, c, e), atEnd=saturation(*sp)["share"])      # (atEnd: the command at its own end value)
+    if len(kept) >= 3:
+        nums["overshootUsual"] = float(np.median([s_["overshoot"] for s_ in kept]))
     if per and any(bool(np.any(np.abs(np.diff(v[np.isfinite(v)])) > per / 2)) for v in (ys, ym)):
         nums["turn"] = per                               # it passes north: drawn as it turns, not from 0 to 360 and back
     if usual is not None and usual["a"] is not None:
@@ -641,6 +643,24 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
         why.insert(int(bool(why) and why[0][0] == "cmdLimit"), ("follows", {"rms": tr.get("rms"), "delay": tr.get("delay"), "u": um.get("a") or um.get("b") or ""}))
     out["why"] = why
     return out
+
+
+def steady_error(t: np.ndarray, c: np.ndarray, e: np.ndarray) -> Optional[Dict[str, float]]:
+    """How far a response stands from its command while the command rests: the middle of each fortieth of the recording it rests in
+    - the farthest of them, when, and what is usual (their median)."""
+    ok = np.isfinite(t) & np.isfinite(c) & np.isfinite(e)
+    t, c, e = t[ok], c[ok], np.asarray(e)[ok]
+    if len(t) < 200 or not t[-1] > t[0]:
+        return None
+    k = max(1, int(round(1.0 / float(np.median(np.diff(t)) or 1.0))))
+    span = float(np.ptp(np.percentile(c, [0.5, 99.5])))
+    past = np.abs(c - c[np.maximum(np.arange(len(c)) - k, 0)])
+    rest = past <= 0.03 * span
+    got = [(abs(float(np.median(e[p][rest[p]]))), float(t[p[0]])) for p in np.array_split(np.arange(len(t)), 40) if rest[p].sum() >= max(5, 0.3 * len(p))]
+    if len(got) < 3:
+        return None
+    v, at = max(got)
+    return {"v": v, "t": at, "usual": float(np.median([x for x, _t in got]))}
 
 
 def _el(lp: Dict, status: str) -> Dict:
@@ -2604,6 +2624,33 @@ def check_mission(p: Dict, read: Reader, site: Dict, ids: Sequence[str]) -> Tupl
 
 
 
+def held_course(loops: Sequence[Dict], nav_obj: Dict, wps: Sequence[Dict], read: Reader) -> Optional[Dict[str, Any]]:
+    """The course that was commanded, held at one value while the way to the waypoint went on turning (stopped.held)."""
+    from svcore.stopped import held
+    tp = nav_obj.get("picks") or {}
+    if nav_obj.get("pos") != "lla" or not wps:
+        return None
+    (tt, la), (to, lo) = (tuple(_f(v) for v in read(tp[k]["id"])) for k in ("lat", "lon"))
+    lo = np.interp(tt, to, lo) if len(to) != len(tt) else lo
+    aim = np.full(len(tt), np.nan)
+    for w in wps:
+        k = (tt >= w["t0"]) & (tt <= w["t1"])
+        n, e = (-np.asarray(v, dtype=np.float64) for v in _local(w["lat"], w["lon"], la[k], lo[k]))
+        aim[k] = np.where(np.hypot(n, e) > 5.0, np.degrees(np.arctan2(e, n)), np.nan)      # (over the point itself it has no bearing)
+    ok = np.isfinite(aim)
+    if ok.sum() < 200:
+        return None
+    aim[ok] = np.degrees(np.unwrap(np.radians(aim[ok])))
+    for lp in loops:
+        if lp.get("kind") not in ("course", "heading") or lp.get("layer") != "guidance":
+            continue
+        t, c = (_f(v) for v in read(lp["setpoint"]))
+        got = held(t, c, np.interp(t, tt[ok], aim[ok])) if len(t) else None
+        if got:
+            return {**got, "id": lp["setpoint"]}
+    return None
+
+
 def path_element(path: Dict, o: Dict, ids: Sequence[str], source: str) -> Dict:
     """GN1: the path's element of the guidance stage - its status the worst of its waypoints and the mission's sanity,
     a reason per finding (each waypoint missed or skipped, out of order, off its altitude, off its line, a circle off its
@@ -3046,6 +3093,8 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
             if legs:
                 g.append(path_element(path, o, wp_ids, "truth" if track_obj is p.get("truth") else
                                       "navigation" if track_obj in p["navigation"] else "receiver"))
+                if not mission:
+                    g[-1]["numbers"]["courseHeld"] = held_course(p["loops"], (p["navigation"] or [track_obj])[0], wps, read)
             for tg in path["targets"]:
                 why_t: List[Tuple[str, Dict]] = [("miss", {"d": tg["miss"], "t": tg["t"], "lim": o["miss"]})]
                 geo = moving_target(p, tg["name"], track, read)     # GN3: a target that moves - its geometry

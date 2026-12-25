@@ -175,6 +175,9 @@ def odd_one(t: np.ndarray, Y: np.ndarray) -> Optional[Dict[str, Any]]:
     engine) the ONE that left the others and stayed away: {k, t0, t1, v (its level there), others (theirs), times}. Read over
     2 s or a fiftieth of the recording: what differs between them for a moment is how they steer. Two that left are none -
     fins and ailerons work in pairs."""
+    ok = np.isfinite(Y).all(axis=0)
+    if not ok.all() and ok.sum() >= 200:                 # all of them end (a recording whose numbers stop), or a row is blank
+        t, Y = t[ok], Y[:, ok]
     m, n = Y.shape
     if m < 4 or n < 200 or not np.isfinite(Y).all() or not t[-1] > t[0]:
         return None
@@ -203,8 +206,34 @@ def odd_one(t: np.ndarray, Y: np.ndarray) -> Optional[Dict[str, Any]]:
         if not runs:
             continue
         a, b = max(runs, key=lambda x: x[1] - x[0])
-        if t[b - 1] - t[a] > 0.15 * (t[-1] - t[0]):
+        if t[b - 1] - t[a] > 0.15 * (t[-1] - t[0]) or b == n and t[b - 1] - t[a] > max(3.0, 0.05 * (t[-1] - t[0])) and far[a:b].max() > 20.0 * usual:      # (to the very end: it had no time to stay)
             found.append({"k": q, "t0": float(t[a]), "t1": float(t[b - 1]), "v": float(np.median(S[q][a:b])), "others": float(np.median(o[a:b])), "times": float(far[a:b].max() / usual)})
     if alike < m - 1:
         return None                                      # they do not move together: channels that share a name
     return found[0] if len(found) == 1 and found[0]["times"] >= 10 else None
+
+
+def held(t: np.ndarray, c: np.ndarray, aim: np.ndarray) -> Optional[Dict[str, Any]]:
+    """A command that is worked out anew at every sample from an aim (a course to a waypoint) and from one moment holds one exact
+    value while the aim goes on moving: {t0, t1, v, usual (the longest it ever held before or after, s), moved (the aim's)}. `aim`: the
+    bearing to the point, in the command's unit, unwrapped. A command of a few levels - a course set by leg, an autopilot that
+    writes only what changed - holds all the time: it has other holds as long, and is none."""
+    ok = np.isfinite(t) & np.isfinite(c) & np.isfinite(aim)
+    t, c, aim = t[ok], c[ok], aim[ok]
+    if len(t) < 200 or not t[-1] > t[0]:
+        return None
+    d = np.diff(np.r_[False, np.diff(c) == 0, False].astype(np.int8))
+    a, b = np.flatnonzero(d == 1), np.flatnonzero(d == -1)
+    if not len(a):
+        return None
+    long = t[b] - t[a]
+    k = int(np.argmax(long))
+    rest = float(np.max(np.delete(long, k))) if len(long) > 1 else 0.0
+    dt = float(np.median(np.diff(t)))
+    i, j = int(a[k]), int(b[k])
+    if long[k] < max(3.0, 0.02 * (t[-1] - t[0]), 25 * dt) or long[k] < 5.0 * rest or np.mean(np.diff(c) != 0) < 0.4:
+        return None
+    moved = float(np.ptp(aim[i:j + 1]))
+    if moved < 0.5 or c[i] in (float(c.min()), float(c.max())) and long[k] < 0.05 * (t[-1] - t[0]):      # (deg) nothing it had to follow
+        return None
+    return {"t0": float(t[i]), "t1": float(t[j]), "v": float(c[i]), "usual": max(rest, dt), "moved": moved}
