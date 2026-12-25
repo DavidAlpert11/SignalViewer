@@ -40,62 +40,57 @@ def stopped(t: np.ndarray, c: np.ndarray, y: np.ndarray, usual: float = 0.0) -> 
     if tol > 0.1 * sy:
         return None                                      # its own noise is as large as its movement: nothing can be said
     away = np.abs(c - y) > max(0.1 * max(sc, sy), 3.0 * usual)
-    q_ = max(1, n // 60000)                              # a long recording: the largest and smallest of every few samples
+    if not away.any():
+        return None
+    k_ = max(1, n // 60000)                              # a long recording: the largest and smallest of every few samples
+    cut = np.arange(0, n, k_)
+    hi_, lo_ = np.maximum.reduceat(y, cut).tolist(), np.minimum.reduceat(y, cut).tolist()
+    runs: List[List[int]] = []                           # where it stayed within the tolerance of one place
+    a, top, bot = 0, hi_[0], lo_[0]
+    for k in range(1, len(cut)):
+        t2, b2 = hi_[k] if hi_[k] > top else top, lo_[k] if lo_[k] < bot else bot
+        if t2 - b2 > 2 * tol:
+            runs.append([a, k])
+            a, top, bot = k, hi_[k], lo_[k]
+        else:
+            top, bot = t2, b2
+    runs.append([a, len(cut)])
     dt = float(np.median(np.diff(t)))
-    d = np.diff(np.r_[0, away.astype(int), 0])
-    best: Optional[Dict[str, Any]] = None
+    least = max(0.4, 10 * dt)
+    gone = np.r_[0, np.cumsum(away)]
     lo, hi = float(np.percentile(y, 0.5)), float(np.percentile(y, 99.5))
     rows: List[Dict[str, Any]] = []
-    for i, j in zip(np.flatnonzero(d == 1).tolist(), np.flatnonzero(d == -1).tolist()):
-        # inside the stretch away from the command: the longest run within the tolerance of one place
-        a = i
-        k = i
-        top = bot = float(y[i])
-        while k < j:
-            some = y[k:min(j, k + q_)]
-            hi_, lo_ = (float(some[0]),) * 2 if q_ == 1 else (float(some.max()), float(some.min()))
-            t2, b2 = max(top, hi_), min(bot, lo_)
-            if t2 - b2 > 2 * tol:
-                rows.append({"i": a, "j": k})
-                a = k
-                top, bot = hi_, lo_
-            else:
-                top, bot = t2, b2
-            k += q_
-        rows.append({"i": a, "j": j})
-    for r in rows:
-        i, j = r["i"], r["j"]
-        if j - i < 5:
+    for a, b in runs:
+        i, j = int(cut[a]), int(cut[b]) if b < len(cut) else n
+        if t[j - 1] - t[i] < least or gone[j] - gone[i] < 3:
             continue
         v = float(np.median(y[i:j]))
-        a = i
-        while a > 0 and abs(y[a - 1] - v) <= tol:        # it stood already before its command had gone far enough
-            a -= 1
-        b = j
-        while b < n and abs(y[b] - v) <= tol:
-            b += 1
-        r.update(v=v, a=a, b=b, long=float(t[min(j, n - 1)] - t[i]))
-        out = c[i:j] - v
+        while i > 0 and abs(y[i - 1] - v) <= tol:
+            i -= 1
+        while j < n and abs(y[j] - v) <= tol:
+            j += 1
+        off = away[i:j]
+        out = (c[i:j] - v)[off]
         if (v >= hi - 2 * tol and np.all(out > 0)) or (v <= lo + 2 * tol and np.all(out < 0)):
-            r["edge"] = True                             # asked for more than it has
-    rows = [r for r in rows if "long" in r]
+            continue                                     # asked for more than it has
+        long = float(off.sum()) / (j - i) * float(t[j - 1] - t[i])                 # how long of it the command was elsewhere
+        first = i + int(np.argmax(off))
+        rows.append({"i": i, "j": j, "v": v, "long": long, "share": float(off.mean()), "from": first, "err": float(np.max(np.abs(out)))})
     if not rows:
         return None
     answer = _answers(t, c, y, sc)
-    rows = [r for r in rows if not r.get("edge") and np.max(np.abs(c[r["i"]:r["j"]] - r["v"])) > 0.2 * sc and r["long"] >= max(0.4, 10 * dt, 4.0 * answer)]
+    rows = [r for r in rows if r["err"] > 0.2 * sc and r["long"] >= max(least, 4.0 * answer) and r["share"] >= 0.25]
     if not rows:
         return None
     r = max(rows, key=lambda q: q["long"])
     # what stands still that way again and again is how it works (a brake, a dead band)
     if sum(q["long"] >= 0.5 * r["long"] for q in rows) > 3:
         return None
-    i, j = r["i"], r["j"]
-    best = {"t0": float(t[r["a"]]), "t1": float(t[min(r["b"], n - 1)]), "v": r["v"], "err": float(np.max(np.abs(c[i:j] - r["v"]))), "end": bool(r["b"] >= n - 1), "away": r["long"],
+    # it stood before its command moved: that is rest, not a stop. From when its command left it
+    t0 = float(t[r["from"]]) if t[r["from"]] - t[r["i"]] > 0.5 * r["long"] else float(t[r["i"]])
+    end = r["j"] >= n - 1
+    return {"t0": t0, "t1": float(t[-1] if end else t[r["j"]]), "v": r["v"], "err": r["err"], "end": end, "away": r["long"],
             "nothing": bool(abs(r["v"]) <= 0.01 * max(sy, float(np.percentile(np.abs(y), 99))))}
-    # it stood before its command moved: that is rest. From when its command left it
-    if t[i] - best["t0"] > 0.5 * r["long"]:
-        best["t0"] = float(t[i])
-    return best
 
 
 def _answers(t: np.ndarray, c: np.ndarray, y: np.ndarray, sc: float) -> float:
@@ -129,11 +124,8 @@ def slowed(t: np.ndarray, c: np.ndarray, y: np.ndarray) -> Optional[Dict[str, fl
     v = np.abs(np.diff(y)) / np.where(dt > 0, dt, np.nan)
     v = np.nan_to_num(v)
     noise = _noise(y) * np.sqrt(2.0) / float(np.median(dt))
-    want = np.abs(np.diff(c)) / np.where(dt > 0, dt, np.nan)
-    want = np.nan_to_num(want)
     parts = np.array_split(np.arange(len(v)), 40)
     top = np.array([np.sort(v[p])[-3:].min() for p in parts])
-    asks = np.array([np.sort(want[p])[-3:].min() for p in parts])
     behind = np.abs(c[1:] - y[1:]) > 0.02 * _span(c)
     # flat on top: many samples at the part's largest rate - a moving thing meets it for an instant only
     flat = np.array([float(np.sum((v[p] >= 0.93 * m) & behind[p])) if m > 0 else 0.0 for p, m in zip(parts, top)])
@@ -145,7 +137,7 @@ def slowed(t: np.ndarray, c: np.ndarray, y: np.ndarray) -> Optional[Dict[str, fl
         w = slice(int(parts[i][0]), None)
         level = np.sum((v[w] >= 0.93 * cap) & (v[w] <= 1.02 * cap) & behind[w])
         near = np.sum((v[w] >= 0.7 * cap) & (v[w] < 0.93 * cap))
-        if level >= 10 and level >= 2.0 * near and np.max(asks[i:]) >= 1.5 * cap:
+        if level >= 10 and level >= 2.0 * near and np.max(np.abs(c - y)[w]) > 0.1 * _span(c):
             best = (i, cap)
             break
     if best is None:
@@ -174,6 +166,10 @@ def by_rule(t: np.ndarray, c: np.ndarray, y: np.ndarray) -> Optional[np.ndarray]
     return np.where(ok, fits[2][0] * c + fits[2][1], np.nan)
 
 
+def _together(a: np.ndarray, b: np.ndarray) -> float:
+    return float(np.corrcoef(a, b)[0, 1]) if len(a) > 20 and np.std(a) > 0 and np.std(b) > 0 else 0.0
+
+
 def odd_one(t: np.ndarray, Y: np.ndarray) -> Optional[Dict[str, Any]]:
     """Of four or more of a kind that move together (the motors of a multirotor, the cells of a pack, the cylinders of an
     engine) the ONE that left the others and stayed away: {k, t0, t1, v (its level there), others (theirs), times}. Read over
@@ -189,18 +185,19 @@ def odd_one(t: np.ndarray, Y: np.ndarray) -> Optional[Dict[str, Any]]:
     lo, hi = np.maximum(i - k // 2, 0), np.minimum(i + k // 2 + 1, n)
     S = (c[:, hi] - c[:, lo]) / (hi - lo)
     span = _span(Y.ravel())
-    found = []
+    each = []
     for q in range(m):
         o = np.median(np.delete(S, q, 0), axis=0)
         d = S[q] - o
-        first = d[: n // 5]
-        far = np.abs(d - np.median(first))
-        parts = [float(np.max(far[p])) for p in np.array_split(i, 20)]
-        usual = max(float(np.percentile(parts, 30)), 1e-9 * max(1.0, span))
+        far = np.abs(d - np.median(d[: n // 5]))
+        each.append((o, far, float(np.percentile([np.max(far[p]) for p in np.array_split(i, 20)], 30))))
+    usual = max(float(np.median([u for _o, _f, u in each])), 1e-9 * max(1.0, span))       # what is usual between them: one that left does not set it
+    found, alike = [], 0
+    for q, (o, far, _u) in enumerate(each):
         over = far > max(5.0 * usual, 0.08 * span)
         near = ~over
-        if near.sum() < 100 or not np.std(S[q][near]) > 0 or not np.std(o[near]) > 0 or np.corrcoef(S[q][near], o[near])[0, 1] < 0.5:
-            return None                                  # they do not move together: channels that share a name
+        half = np.cumsum(near) <= near.sum() / 2
+        alike += bool(near.sum() >= 100 and all(_together(S[q][near & h], o[near & h]) >= 0.6 for h in (half, ~half)))      # (two slow walks are alike for a while, not twice)
         e = np.flatnonzero(np.diff(np.r_[0, over.astype(int), 0]))
         runs = list(zip(e[::2].tolist(), e[1::2].tolist()))
         if not runs:
@@ -208,4 +205,6 @@ def odd_one(t: np.ndarray, Y: np.ndarray) -> Optional[Dict[str, Any]]:
         a, b = max(runs, key=lambda x: x[1] - x[0])
         if t[b - 1] - t[a] > 0.15 * (t[-1] - t[0]):
             found.append({"k": q, "t0": float(t[a]), "t1": float(t[b - 1]), "v": float(np.median(S[q][a:b])), "others": float(np.median(o[a:b])), "times": float(far[a:b].max() / usual)})
+    if alike < m - 1:
+        return None                                      # they do not move together: channels that share a name
     return found[0] if len(found) == 1 and found[0]["times"] >= 10 else None

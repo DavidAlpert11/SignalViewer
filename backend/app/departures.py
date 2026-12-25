@@ -186,6 +186,8 @@ def _off_way(m: _Maker, legs: Sequence[Dict[str, Any]], chain: Dict) -> None:
     if len(got) < 3:
         return
     for d, lg in got:
+        if not lg.get("reached") and not lg.get("unfinished"):
+            continue                                     # it was missed: said as that
         rest = max(x for x, q in got if q is not lg)
         if d > 4.0 * max(rest, float(chain["options"].get("wpRadius") or 50.0)):
             a, b = lg.get("t0", lg["tXtrack"]), lg.get("tPass") or lg["tXtrack"]
@@ -203,8 +205,10 @@ def _stops(m: _Maker) -> None:
     pairs = [(p["setpoint"], p["measured"]) for p in rp.setpoint_pairs([f"{m.rid}/{n}" for n in names], {})]
     read = lambda i: [np.asarray(v, dtype=np.float64) for v in m.store.signal(i)]          # noqa: E731
     asked = [(c, y, False) for c, y in pairs[:60] if not m.store.is_state(y)]
-    from svcore.chain import kind_of, split
+    from svcore.chain import kind_of, split, split_plain
     leaf = lambda i: split(i.split("/", 1)[1])                                              # noqa: E731
+    # what is moved directly - a servo, a shaft, a valve; a speed, a height, an angle that is flown stands still in balance as well
+    moved = lambda i: m.layer.get(i.split("/", 1)[1]) == "actuators" or (kind_of(leaf(i)[1], leaf(i)[0]) or kind_of(*reversed(split_plain(i.split("/", 1)[1])))) in (None, "actuator", "throttle")      # noqa: E731
     made = {x for q in pairs for x in q}
     drives = next((y for c, y in pairs if kind_of(leaf(y)[1]) == "throttle"), None)
     if drives:
@@ -233,7 +237,7 @@ def _stops(m: _Maker) -> None:
         cname = cid.split("/", 1)[1]
         u = unit_in(m.store, m.rid, name)
         s = iso(_bare(name))
-        got = sp.stopped(t, on, y)
+        got = sp.stopped(t, on, y) if rule or moved(yid) else None
         stage = m.layer.get(name, "actuators")
         if got and not rule and stage != "actuators" and got["away"] < max(1.0, 0.01 * m.long):
             got = None                                   # a state that is flown stands still for a moment where it turns back
@@ -600,6 +604,8 @@ def _turned(m: _Maker, f: Dict[str, Any]) -> bool:
     from svcore import reportparts as rp
     y = np.asarray(m.store.signal(f"{m.rid}/{f['signal']}")[1], dtype=np.float64)
     per = rp.wraps(f["signal"], y) or rp.loop_angle_period(_bare(f["signal"]), [y])
+    if per is None and re.search(r"head|hdg|yaw|course|track|bearing|azim|psi", f["signal"].lower()):          # noise past the turn: written neither 0 … 360 nor ±180
+        per = 360.0 if float(np.nanmax(np.abs(y))) > 6.5 else 2 * math.pi
     return bool(per and abs(abs(float(f["value"]) - float(f.get("level") or 0.0)) - per) < 0.1 * per)
 
 

@@ -128,6 +128,11 @@ def split(name: str) -> Tuple[List[str], str]:
     return [_norm(s) for s in segs[:-1]], (segs[-1].lower() if segs else "")
 
 
+def _tail(name: str) -> str:
+    """The last segment of a name, "." or "/" between them."""
+    return re.split(r"[./]", name)[-1]
+
+
 def split_plain(name: str) -> Tuple[List[str], str]:
     """`split` of the name in plain words (svcore/plain_names.py) - asked where the name as written says nothing: attctl_roll,
     guidanceHeadingDeg, a German or a Hebrew name; a first word that is a stage or a sensor stands for a group."""
@@ -417,7 +422,7 @@ def saturation(t, y, min_s: float = 0.5) -> Dict:
     if full <= 0:
         return {"share": 0.0}
     tol = 0.002 * full
-    best: Dict = {"share": 0.0, "edges": {}}
+    best: Dict = {"share": 0.0, "longest": 0.0, "edges": {}}
     ext = {e: np.abs(y - v) <= tol for e, v in (("max", float(np.max(y))), ("min", float(np.min(y))))}
     # at rest: the stop the recording starts at, from the first sample, and the same stop back from the last one
     rest = next((m for m in ext.values() if m[0] and not m.all()), None)
@@ -437,7 +442,7 @@ def saturation(t, y, min_s: float = 0.5) -> Dict:
         if runs:
             best["edges"][edge] = {"value": v, "share": held / total}
         if held / total > best["share"]:
-            best.update(share=held / total, edge=edge, value=v, t0=float(t[runs[0][0]]) if runs else None, runs=len(runs))
+            best.update(longest=max((float(t[b - 1] - t[a]) for a, b in runs), default=0.0) / total, share=held / total, edge=edge, value=v, t0=float(t[runs[0][0]]) if runs else None, runs=len(runs))
     return best
 
 
@@ -481,7 +486,7 @@ def _loop_name(lp: Dict, sp: Series, ms: Series) -> str:
     name = lp["name"]
     if name.rstrip().endswith("]"):
         return name
-    leaf = name.rsplit(".", 1)[-1].lower()
+    leaf = _tail(name).lower()
     if lp["kind"] == "course" or any(w in leaf.split("_") for w in WRAPS):
         big = max((float(np.nanmax(np.abs(_f(v)))) for v in (sp[1], ms[1]) if np.isfinite(_f(v)).any()), default=0.0)
         return f"{name} [{'deg' if big > 6.4 else 'rad'}]"
@@ -618,7 +623,7 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
         if rated and not rl["share"]:
             rl["share"] = sum(s["t1"] - s["t0"] for s in rated) / (float(tm[-1] - tm[0]) or 1.0)
         out["numbers"].update(saturated=sat["share"], rateMax=rl.get("rate"), rateLimited=rl["share"])
-        if sat["share"] * 100 >= o["satShare"]:
+        if sat["share"] * 100 >= o["satShare"] and (own_limit(o, "satShare") is not None or sat["longest"] >= STAYS or bad):          # (as command_limit)
             out["status"] = worst([out["status"], "limit"])
             why.append(("saturated", {"share": sat["share"], "edge": sat["edge"], "v": sat["value"], "t": sat.get("t0")}))
         if (rl["share"] * 100 >= o["satShare"] / 2 or rated) and rl.get("rate"):
@@ -1357,10 +1362,10 @@ def mag_against_truth(axes: Sequence[Dict], truth: Optional[Dict], read: Reader,
     """GN2: a three-axis magnetometer as the heading it gives (levelled by the truth's roll and pitch, the declination
     added) against the truth's heading: bias, noise, delay; without a truth its rate and gaps only"""
     from svcore import chain_nav as cn
-    ax = {WORDS["mag_axes"][a["name"].rsplit(".", 1)[-1].lower()]: a for a in axes if a["name"].rsplit(".", 1)[-1].lower() in WORDS["mag_axes"]}
+    ax = {WORDS["mag_axes"][_tail(a["name"]).lower()]: a for a in axes if _tail(a["name"]).lower() in WORDS["mag_axes"]}
     if set(ax) != {"x", "y", "z"}:
         return None
-    grp = ax["x"]["name"].rsplit(".", 1)[0]
+    grp = re.sub(r"[./][^./]*$", "", ax["x"]["name"])
     ids = [ax[k]["id"] for k in "xyz"]
     el: Dict[str, Any] = {"element": grp + " (heading)", "sensor": "mag", "quantity": "heading", "ids": ids}
     att = _attitude_deg(truth, read) if truth else None
@@ -1417,7 +1422,7 @@ def check_sensors(p: Dict, read: Reader, o: Optional[Dict] = None, ids: Sequence
     imus: Dict[str, List[Dict]] = {}
     for s in p["sensors"]:
         if s["quantity"] in ("acc", "gyro"):
-            imus.setdefault(s["name"].rsplit(".", 1)[0] if "." in s["name"] else s["name"], []).append(s)
+            imus.setdefault(re.sub(r"[./][^./]*$", "", s["name"]), []).append(s)
     for grp, ss in imus.items():
         gs = [gaps(*read(x["id"])) for x in ss]
         g = max(gs, key=lambda x: x["longest"])
@@ -1812,6 +1817,9 @@ def _off_truth(le: Dict[str, Any], tpos: List[Series], rpos: Optional[List[Serie
     from svcore import reference as rf
     out = []
     usual_h = None
+    if rpos is not None:                                 # the empty cells of a slower receiver are no samples of it
+        rpos = [(lambda t, y: (t[np.isfinite(y)], y[np.isfinite(y)]))(_f(t), _f(y)) for t, y in rpos]
+        rpos = rpos if all(len(q[0]) for q in rpos) else None
     if rpos is not None and gnss and len(rpos) > 2 and len(tpos) > 2:
         late = [(_f(t) - gnss["lag"], y) for t, y in rpos]
         rh = cn.lla_errors(tpos, late)["height"]
@@ -2015,7 +2023,7 @@ def units_across(p: Dict, read: Reader, ids: Sequence[str], o: Dict) -> Dict[str
                 pairs.append((q, xs[0][1], i, stg))
     for lp in p.get("loops") or []:
         if lp.get("layer") in ("guidance", "control") and lp.get("kind") not in ("actuator", "path"):
-            q = same_quantity(rp.bare(lp["measured"].split("/", 1)[1]).rsplit(".", 1)[-1], "") or lp.get("kind") or ""
+            q = same_quantity(_tail(rp.bare(lp["measured"].split("/", 1)[1])), "") or lp.get("kind") or ""
             pairs.append((q, lp["setpoint"], lp["measured"], lp["layer"]))
     out: Dict[str, List[Dict]] = {}
     seen: Dict[str, int] = {}
@@ -2289,7 +2297,7 @@ def body_rates(p: Dict, ids: Sequence[str]) -> Dict[str, str]:
     out = {a: ex[k] for a, k in (("roll", "p"), ("pitch", "q"), ("yaw", "r")) if k in ex}
     for lp in p.get("loops") or []:
         if lp.get("kind") == "rate":
-            leaf = rp.bare(lp["measured"].split("/", 1)[1]).rsplit(".", 1)[-1].lower()
+            leaf = _tail(rp.bare(lp["measured"].split("/", 1)[1])).lower()
             a = {"p": "roll", "q": "pitch", "r": "yaw"}.get(leaf)
             if a and a not in out:
                 out[a] = lp["measured"]
@@ -2628,12 +2636,17 @@ def path_element(path: Dict, o: Dict, ids: Sequence[str], source: str) -> Dict:
                         "other": path.get("other") or [], "edits": path.get("edits") or [], "source": source, "track": path.get("track")}}
 
 
+STAYS = 0.1                                              # of the recording
+
+
 def command_limit(e: Dict, read: Reader, o: Dict) -> Optional[Tuple[str, Dict]]:
     """GN3: a command that sits at its own largest or smallest value `satShare` % of the time or more"""
     from svcore import chain_guid as cg
     t, y = read(e["ids"][0])
     lim = cg.at_limit(_f(t), _f(y))
-    if lim["share"] * 100 >= o["satShare"]:
+    # with no limit of the person's own: a while at its end while it turns is what the end is for (a bank held in a turn);
+    # one that stays there is a command that cannot ask for what it needs
+    if lim["share"] * 100 >= o["satShare"] and (own_limit(o, "satShare") is not None or lim["longest"] >= STAYS):
         e.setdefault("numbers", {})["cmdLimit"] = lim
         return ("cmdLimit", {"share": lim["share"], "edge": lim["edge"], "v": lim["value"], "t": lim["t0"]})
     return None
@@ -2645,7 +2658,7 @@ CMD_WORDS = ("cmd", "sp", "des", "dem", "ref", "setpoint", "target", "tgt", "com
 
 def _acc_axis(name: str) -> Optional[str]:
     """the body axis an acceleration command acts on, from its leaf's words (acc_y_cmd, lat_acc, nz_dem...)"""
-    toks = [x for x in re.split(r"[_.\s]+", rp.bare(name).rsplit(".", 1)[-1].lower()) if x]
+    toks = [x for x in re.split(r"[_.\s]+", _tail(rp.bare(name)).lower()) if x]
     for ax, ws in ACC_AXES.items():
         if any(tk in ws for tk in toks):
             return ax
@@ -3063,7 +3076,7 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
             continue
         sat = saturation(*read(i))
         # TM2 (spec ★ A4): only its saturation could be checked - partial, never "sound"
-        st = "limit" if sat["share"] * 100 >= o["satShare"] else "none"
+        st = "limit" if sat["share"] * 100 >= o["satShare"] and (own_limit(o, "satShare") is not None or sat["longest"] >= STAYS) else "none"
         why = [("saturated", {"share": sat["share"], "edge": sat.get("edge"), "v": sat.get("value"), "t": sat.get("t0")})] if st == "limit" else [("noFeedback", {})]
         a.append({"element": rp.bare(i.split("/", 1)[1]), "kind": "actuator", "layer": "actuators", "status": st, "why": why,
                   "numbers": {"saturated": sat["share"]}, "ids": [i]})

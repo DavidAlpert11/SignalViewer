@@ -10,6 +10,7 @@ import numpy as np
 from svcore import gaps, reportparts as rp
 from svcore.loop_usual import judge
 from svcore.objects import classify
+from svcore.plain_names import one_source
 
 # where a signal stands in the chain (its first word): what comes later is never asked to lead what comes before
 _ORDER = [(0, r"gps|gnss|imu|gyro|acc(el)?|baro|mag|airspeed|sensor|ubx|gga|rmc"), (1, r"xkf\d?"), (2, r"gdn|guid|guidance|tecs|wp|l1|path"),
@@ -107,7 +108,7 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
             rests = own["a"]
             eps = [{"t0": q["t0"], "t1": q["t1"], "peak": q["err"], "at": q["at"], "times": q["times"]} for q in own["episodes"]]
         else:
-            eps = _answering(g, gaps.on_clock(g, tc[ok], yc[ok] - yc[ok].min()), e, level, eps)
+            eps = [q for q in _answering(g, gaps.on_clock(g, tc[ok], yc[ok] - yc[ok].min()), e, level, eps) if not own["off"] or q["t1"] - q["t0"] >= 0.5]
         w = win or {"t0": -np.inf, "t1": np.inf}
         seen = np.abs(err[(tm >= w["t0"]) & (tm <= w["t1"]) & np.isfinite(err)])
         out.append({"id": m, "kind": "loop", "words": {"m": _iso(m)}, "rests": rests, "most": float(seen.max()) if len(seen) else None, "e": e, "level": level, "episodes": eps, "order": order_of(m), "signals": [c, m],
@@ -139,7 +140,7 @@ def _silent(t: np.ndarray, y: np.ndarray, t0: float, t1: float) -> Tuple[Tuple[f
     d = np.diff(x)
     own = float(np.median(d))
     usual = float(np.percentile(d, 95))                  # (a signal logged when it changes has no rate: its long steps are how it is)
-    hole = np.flatnonzero(d > max(8.0 * own, 3.0 * usual, 0.002 * (t1 - t0)))
+    hole = np.flatnonzero(d > max(8.0 * own, 3.0 * usual, 0.002 * (t1 - t0), 0.5))
     if not len(hole) or len(hole) > 12 or float(d[hole].sum()) > 0.5 * (t1 - t0):
         return ()
     if ok.all() and len(np.unique(y)) < 3:               # a state is written when it changes
@@ -153,16 +154,24 @@ def _missing(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
     by: Dict[Tuple[Tuple[float, float], ...], List[str]] = {}
     from svcore.off_state import off_in
     off = off_in(store.get(rid).run)                     # its source is off in that mode: how the machine works, not lost samples
+    orders = {p["setpoint"].split("/", 1)[1] for p in rp.setpoint_pairs([f"{rid}/{n}" for n in store.get(rid).run.signals], {})}      # a command nobody gave is not lost
+    asked = 0
     for n, sg in store.get(rid).run.signals.items():
         if sg.labels or n in off or not getattr(sg, "loaded", True):
             continue
+        if n in orders:
+            continue
+        asked += 1
         t, y = store.signal(f"{rid}/{n}")
         runs = _silent(np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64), float(g[0]), float(g[-1]))
         if runs:
             by.setdefault(runs, []).append(n)
     out = []
+    whole = one_source(list(store.get(rid).run.signals))
     for spans, names in by.items():
-        heads = {re.split(r"[./\[]", n)[0] for n in names}
+        if len(names) == asked > 1:                      # nothing at all was recorded then: the recording's own hole (its flags say it)
+            continue
+        heads = {re.split(r"[./\[]", whole.get(n, n))[0] for n in names}
         who = heads.pop() if len(heads) == 1 and len(names) > 1 else names[0]
         e = np.zeros(len(g))
         for a, b in spans:

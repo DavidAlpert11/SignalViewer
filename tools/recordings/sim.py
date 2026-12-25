@@ -115,9 +115,9 @@ def rover(wps, T=200.0, dt=0.01, seed=3, fault=None, log=2):
         v = max(0, v+a*dt); ps += yr*dt; n += v*math.cos(ps)*dt; e += v*math.sin(ps)*dt
     names = "t n e h vn ve vd roll pitch yaw p q r ax ay az v v_c yaw_c r_m r_c steer_c steer thr_c thr wp dist wpn wpe".split()
     return {k_: np.array(x) for k_, x in zip(names, zip(*out))}
-def missile(dt=0.002, seed=4, fault=("fin2", 6.0), log=5):
+def missile(dt=0.002, seed=4, fault=("fin2", 6.0), log=5, target=(7400.0, 1100.0, 1700.0)):
     """skid-to-turn, PN on a manoeuvring target; fault: fin 2 stops at 4 deg from t0 -> pitch acceleration lost, a miss"""
-    n = e = 0.0; h = 40.0; vn, ve, vh = 40.0, 0.0, 70.0; tn, te, th_ = 7400.0, 1100.0, 1700.0; tv = 190.0; tps = math.pi*.95; out = []; ay = az = 0.0; fins = [0.0]*4; Iy = 0.0; f0 = fault[1] if fault else 9e9; best = 9e9
+    n = e = 0.0; h = 40.0; vn, ve, vh = 40.0, 0.0, 70.0; tn, te, th_ = target; tv = 190.0; tps = math.pi*.95; out = []; ay = az = 0.0; fins = [0.0]*4; Iy = 0.0; f0 = fault[1] if fault else 9e9; best = 9e9
     for i in range(int(60/dt)):
         t = i*dt; V = math.sqrt(vn*vn+ve*ve+vh*vh); boost = t < 3.2
         rn, re, rh = tn-n, te-e, th_-h; Rr = math.sqrt(rn*rn+re*re+rh*rh); tvn, tve = tv*math.cos(tps), tv*math.sin(tps)

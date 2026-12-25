@@ -116,10 +116,10 @@ def at_limit(t: np.ndarray, y: np.ndarray, min_s: float = 0.5) -> Dict[str, Any]
     free = np.flatnonzero(~edge_[:-1] & ~edge_[1:])
     if len(free) < 5 or float(np.mean(np.diff(y)[free] != 0)) < 0.5:
         return {"share": 0.0, "held": True}
-    best: Dict[str, Any] = {"share": 0.0}
+    best: Dict[str, Any] = {"share": 0.0, "longest": 0.0}
     for edge, v in (("max", float(np.max(y))), ("min", float(np.min(y)))):
         on = np.abs(y - v) <= 1e-4 * float(np.ptp(y))
-        tot, first = 0.0, None
+        tot, first, long = 0.0, None, 0.0
         i = 0
         while i < len(t):
             if not on[i]:
@@ -130,10 +130,11 @@ def at_limit(t: np.ndarray, y: np.ndarray, min_s: float = 0.5) -> Dict[str, Any]
                 j += 1
             if t[j] - t[i] >= min_s:
                 tot += float(t[j] - t[i])
+                long = max(long, float(t[j] - t[i]))
                 first = first if first is not None else float(t[i])
             i = j + 1
         if tot / span > best["share"]:
-            best = {"share": tot / span, "edge": edge, "value": v, "t0": first}
+            best = {"share": tot / span, "edge": edge, "value": v, "t0": first, "longest": long / span}
     return best
 
 

@@ -23,7 +23,7 @@ FIT = 1200
 def _run(dt: float, cc: np.ndarray, yy: np.ndarray, ok: np.ndarray, W, Z, R, lags: np.ndarray) -> np.ndarray:
     """How far the answers of a grid of loops, worked out at once, stayed from the response."""
     pos, vel, cost = np.full(len(W), yy[0]), np.zeros(len(W)), np.zeros(len(W))
-    size = max(1e-12, 0.3 * float(np.percentile(np.abs(yy[ok] - np.median(yy[ok])), 90)))
+    size = max(1e-12, 0.1 * float(np.percentile(np.abs(yy[ok] - np.median(yy[ok])), 90)))
     a, b = dt * W * W, 1.0 / (1.0 + 2 * Z * W * dt + dt * dt * W * W)
     fast = W * dt >= 5.0                                 # quicker than its samples: the command itself
     kinds = np.unique(lags)
@@ -164,18 +164,24 @@ def _judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float],
     settle = 5.0 / how["w"] + how["delay"] + (span / how["rate"] if np.isfinite(how["rate"]) and how["rate"] > 0 else 0.0)
     back = int(np.clip(round(settle / dt), 12, len(g) // 4))
     m = np.maximum(moved(gc, back), TAIL * moved(gc, min(len(g) // 2, 4 * back)))
+    given = np.isfinite(gc) & np.isfinite(gy)
+    for i in np.flatnonzero(given & ~np.r_[False, given[:-1]])[:50].tolist():        # taken into control away from its command: a step as well
+        far = abs(gy[i] - gc[i])
+        m[i:i + back] = np.maximum(m[i:i + back], far)
+        m[i:i + 4 * back] = np.maximum(m[i:i + 4 * back], TAIL * far)
     parts = np.array_split(np.arange(len(g)), PARTS)
     top = [(float(np.max(_calm(r[p]))), float(np.max(m[p]))) for p in parts]
     low = [float(np.percentile(r[p], 90)) for p, (_x, y_) in zip(parts, top) if y_ <= 0.15 * span] or [float(np.percentile(r[p], 90)) for p in parts]
     rest = [x for x, y_ in top if y_ <= 0.15 * span]
     # (a command that is held all along: only what disturbs it moves the response, and that comes in gusts)
-    a = max(0.003 * span, float(np.percentile(low, 65 if own < span else 40 if len(rest) >= 5 else 20)))
+    a = max(0.003 * span, float(np.percentile(low, 65 if own < span else 25 if len(rest) >= 5 else 20)))
     act = [max(0.0, x - a) / y_ for x, y_ in top if y_ > 0.15 * span]
     b = float(np.percentile(act, 60)) if act else 0.02
     j_ = np.abs(np.diff(gc))
     steps = bool(np.sum(j_ > 0.1 * span) >= 1)           # it jumps, somewhere: a command that is stepped, not drawn
-    if b > MOST_B and np.percentile(act, 25) <= 0.15:    # it did answer, and well, in a good part of the recording: that is its usual
-        b = float(np.percentile(act, 25))
+    low_b = float(np.percentile(act, 20)) if act else b
+    if b > 3.0 * low_b and (b > MOST_B or low_b < 0.1):  # two ways of answering: it did answer well in a good part of the recording, and that is its usual
+        b = max(0.1, 1.5 * low_b)
     off = a > (0.1 if own == span else 3.0) * span or bool(act) and float(np.percentile(act, 25)) > 0.5                  # away from its command all along, or no answer to it at all
     follows = not off and b <= MOST_B
     b = float(np.clip(b, 0.1 if steps or 0 < len(act) < 6 else 0.004, MOST_B))          # an answer to a step is never the model's exactly

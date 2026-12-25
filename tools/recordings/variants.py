@@ -88,7 +88,7 @@ def healthy(k):
         return kind, quad_frame(sim.quad(pts, T=pts[-1][0] + 25, seed=k), k)
     if kind == "rover":
         return kind, rover_frame(sim.rover([(float(r.uniform(-150, 150)), float(r.uniform(-150, 150)), float(r.uniform(4, 9))) for _ in range(6)], seed=k), k)
-    return kind, missile_frame(sim.missile(seed=k, fault=None)[0], k)
+    return kind, missile_frame(sim.missile(seed=k, fault=None, target=(float(r.uniform(6900, 7900)), float(r.uniform(700, 1500)), float(r.uniform(1500, 1900))))[0], k)
 
 
 FAULTS = ("ail_stuck", "ele_rate", "engine", "roll_bias", "course_stuck", "nav", "gnss", "motor3", "steer_stuck", "clock", "fin2")
@@ -133,18 +133,18 @@ def faulty(k):
 
 if __name__ == "__main__":
     out = sys.argv[1]
-    want = {"healthy": 30, "faults": 33}
+    want = {"healthy": 30, "faults": 33, "from": 0}        # from: other seeds than the ones the rules were made on
     for i, a in enumerate(sys.argv[2:]):
         if a in want:
             want[a] = int(sys.argv[2:][i + 1])
     os.makedirs(out, exist_ok=True)
     said = {}
-    for k in range(want["healthy"]):
+    for k in range(want["from"], want["from"] + want["healthy"]):
         kind, df = healthy(k)
-        df.to_csv(os.path.join(out, "h%02d_%s.csv" % (k, kind)), index=False, float_format="%.7f")
-    for k in range(want["faults"]):
+        df.to_csv(os.path.join(out, "h%03d_%s.csv" % (k, kind)), index=False, float_format="%.7f")
+    for k in range(want["from"], want["from"] + want["faults"]):
         f, t0, t1, df, words = faulty(k)
-        n = "f%02d_%s.csv" % (k, f)
+        n = "f%03d_%s.csv" % (k, f)
         df.to_csv(os.path.join(out, n), index=False, float_format="%.7f")
         said[n] = {"fault": f, "t0": t0, "t1": t1, "words": words}
     json.dump(said, open(os.path.join(out, "FAULTS.json"), "w"), indent=1)
