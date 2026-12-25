@@ -1,0 +1,131 @@
+"""L1 (a signer, 2026-12-25): *Run the written files* after another round emptied that round's results - 12 files became 0. The class:
+whatever is pressed on the Run screen, in any order, every result file that was there is still there with the same bytes - in its place,
+or in an `old_<date-time>` folder beside it."""
+import json
+import os
+import random
+import sys
+import threading
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from svcore import launcher as L
+from svcore import loop
+from svcore import study as S
+
+web = TestClient(app)
+PROGRAM = r'''
+import json, os, sys, time
+p = json.load(open(sys.argv[1]))
+time.sleep(.05)
+os.makedirs(os.path.dirname(p["out"]), exist_ok=True)
+bad = p["a"] % 4 == 0 and not os.path.exists(os.path.join(p["study_dir"], "mended"))
+open(p["out"], "w").write(("no result %s" % time.time_ns()) if bad else "a,y,note,run_id\n%s,%s,%s,%s\n" % (p["a"], p["a"] * 2, time.time_ns(), p["run_id"]))
+sys.exit(1 if bad else 0)
+'''
+
+
+def _study(tmp, folder, clean, name="{{run_id}}"):
+    (tmp / "program.py").write_text(PROGRAM)
+    d = {"version": 1, "name": "kept", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "roles": {"y": "output"}, "objective": {"expr": "y", "sense": "min"}}],
+         "shared": [{"name": "a"}], "search": {"params": {"a": {"text": "1:1:60"}}}, "start": {"grid": 4, "scenarios": {"T1": {}}, "pick": {"how": "first", "n": 3}},
+         "next": {"strategy": "pool", "pick": {"how": "first", "n": 3}},
+         "launcher": {"submit": [sys.executable, str(tmp / "program.py"), "{{params_file}}"], "submit_mode": "run", "local_workers": 2, "params_name": "{{table}}/{{run_id}}.json",
+                      "params_template": '{"run_id": "{{run_id}}", "a": {{a}}, "study_dir": "{{study_dir}}", "out": "{{results_dir}}/stat_%s.csv"}' % name,
+                      "results": {"dir": folder, "pattern": "stat_*.csv", "clean": clean}}}
+    path = tmp / "kept.svstudy.json"
+    path.write_text(json.dumps(d))
+    return str(path)
+
+
+def _there(tmp):
+    return {open(os.path.join(d, f), "rb").read() for d, _s, fs in os.walk(tmp) for f in fs if f.startswith("stat_")}
+
+
+def _quiet(path):
+    end = time.time() + 60
+    while time.time() < end and loop.progress(S.load(path))["running"]:
+        time.sleep(.05)
+
+
+def _written(path):
+    """The round *Run the written files* starts (RunPanel): written, and never sent."""
+    r = L.written(S.load(path))
+    return r and r.round
+
+
+def test_the_written_round_is_the_one_that_is_sent(tmp_path):
+    path = _study(tmp_path, "{{round_dir}}/results", "always")
+    loop.run_round(S.load(path))
+    loop.write_next(S.load(path))                                                   # round 2: only written
+    loop.run_round(S.load(path))                                                    # round 3 runs
+    three = tmp_path / "next" / "round_3" / "results"
+    before = {f.name: f.read_bytes() for f in three.iterdir()}
+    assert len([f for f in before if f.startswith("stat_")]) == 3
+    assert _written(path) == 2
+    for confirmed in (False, True):                                                 # as the button sends it, with no round named too
+        r = web.post("/api/sweeps/launcher/submit", json={"study_path": path, "confirmed": confirmed}).json()
+        assert r["round"] == 2, r
+    _quiet(path)
+    s = S.load(path)
+    assert {f.name: f.read_bytes() for f in three.iterdir()} == before
+    assert len(list((tmp_path / "next" / "round_2" / "results").glob("stat_*"))) == 3
+    assert all(p.state != "pending" for p in s.history[1].proposals) and [p["round"] for p in loop.points(s)] == [1, 2, 3]
+    # nothing waits any more: refused, and nothing is touched
+    (tmp_path / "mended").write_text("")
+    for k in (3, 2, 1):
+        if any(p.state == "failed" for p in S.load(path).history[k - 1].proposals):
+            loop.send(S.load(path), lambda: L.rerun_failed(S.load(path), k))
+            _quiet(path)
+    before = {f.name: f.read_bytes() for f in three.iterdir()}
+    r = web.post("/api/sweeps/launcher/submit", json={"study_path": path, "confirmed": True, "clean": True})
+    assert r.status_code == 409 and "already ran" in r.text, r.text
+    assert {f.name: f.read_bytes() for f in three.iterdir()} == before
+
+
+@pytest.mark.parametrize("folder, clean, name", [("{{round_dir}}/results", "always", "{{run_id}}"), ("{{study_dir}}/results", "always", "{{run_index}}"),
+                                                 ("{{study_dir}}/results", "never", "{{run_index}}"), ("{{study_dir}}/stat/round_{{round}}", "ask", "{{run_index}}")])
+@pytest.mark.parametrize("seed", [1, 2])
+def test_no_order_of_the_buttons_loses_a_result(tmp_path, folder, clean, name, seed):
+    path, rnd, pressed = _study(tmp_path, folder, clean, name), random.Random(seed), []
+
+    def press(what):
+        s = S.load(path)
+        if what == "write":
+            loop.write_next(s)
+        elif what in ("run", "go_on"):
+            loop.run_round(s, clean=rnd.choice([True, False]) if clean == "ask" else None)
+        elif what == "stop":
+            th = threading.Thread(target=lambda: _try(lambda: loop.run_round(S.load(path))))
+            th.start()
+            time.sleep(rnd.random() * .3)
+            loop.stop(S.load(path), now=True)
+            th.join(60)
+        elif what == "written":
+            r = web.post("/api/sweeps/launcher/submit", json={"study_path": path, "confirmed": True, **({"round": k} if (k := _written(path)) else {})})
+            assert r.status_code in (200, 409), r.text
+        elif what == "again" and s.history:
+            loop.send(s, lambda: L.rerun_failed(s, rnd.choice(s.history).round))
+        elif what == "mend":
+            (tmp_path / "mended").write_text("")
+        elif what == "start_over":
+            loop.start_over(s)
+
+    def _try(f):
+        try:
+            f()
+        except (L.LauncherError, ValueError):                                     # refused: said, and nothing done
+            pass
+    had = set()
+    for _ in range(16):
+        what = rnd.choice(["write", "run", "run", "stop", "go_on", "written", "again", "again", "mend", "start_over"])
+        pressed.append(what)
+        _try(lambda: press(what))
+        _quiet(path)
+        now = _there(tmp_path)
+        assert not had - now, (pressed, len(had - now))
+        had |= now
+    assert len(had) > 6

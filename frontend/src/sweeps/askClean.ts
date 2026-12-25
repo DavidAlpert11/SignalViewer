@@ -6,11 +6,11 @@ import type { CleanWhen } from "./studyTypes";
 
 /** EV3: before a round is sent - when the study says *ask* and its results folder holds files from before, the
  *  user says whether to empty it. next: the round the loop proposes (else the last round, sent as it is). undefined: nothing to ask (the study's own setting holds); null: cancelled. */
-export async function askClean(t: TFn, next: boolean): Promise<boolean | null | undefined> {
+export async function askClean(t: TFn, next: boolean, round?: number): Promise<boolean | null | undefined> {
   const st = useStudyPanel.getState();
   const when: CleanWhen = st.study?.launcher?.results?.clean ?? "never";
   if (!st.path || !st.study?.launcher?.results?.dir || when !== "ask") return undefined;
-  const pv = await studyApi.cleanPreview(st.path, next);
+  const pv = await studyApi.cleanPreview(st.path, next, round);
   if (!pv.files) return undefined;
   // never emptied by the app, and files there: the user's to decide - with them, or not now
   const bad = pv.dirs.find((d) => !d.allowed && d.files);

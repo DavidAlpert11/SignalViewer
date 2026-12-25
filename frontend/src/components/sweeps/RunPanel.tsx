@@ -21,6 +21,7 @@ import { FieldHelp, ReadLine } from "./FieldHelp";
 import { toRunField } from "../../sweeps/folds";
 import { Advanced, RunHow } from "./RunSettings";
 import { Opened } from "./Opened";
+import { writtenRound } from "../../sweeps/writtenRound";
 import { MoreMenu, type MoreState, type Panel, type Tab } from "./RunMore";
 import { CommandRow, TryAnswer } from "./CommandPreview";
 import { fixCheck } from "../../sweeps/fixCheck";
@@ -277,22 +278,24 @@ function OtherWays({ table }: { table: TableState }) {
   // W17 (C9: was *Send to launcher* above the ranking): the written round run with the study's command - once
   // per session the exact command is shown first
   const hasCmd = !!study.launcher?.submit?.length;
-  const written = !!study.history?.some((h) => h.proposals.some((x) => x.state === "pending"));
+  const written = writtenRound(study);
   const runThem = async () => {
     if (!path || isUnsaved()) { if (!(await saveStudyDialog(t, "run"))) return; }
+    const k = writtenRound(useSweeps.getState().common.study)?.round;          // that round, by its number: never another
+    if (k === undefined) return;
     try {
-      const cmd = await launcherCommand();
+      const cmd = await launcherCommand(k);
       // A1: what the app noticed in the command (a column named like a built-in placeholder), above the command - asked
       // again whenever there is one
       const warn = cmd.warnings?.length ? t("cpSendWarnings", { list: cmd.warnings.join(" ") }) : undefined;
       if (!confirmedThisSession || warn) {
-        if (!(await confirmAsk(t("cpSendTitle"), t("cpSendText", { cwd: cmd.cwd, out: cmd.results_dir || cmd.cwd, n: cmd.submitted, cmd: cmd.command_text ?? cmd.command.join(" ") }), t("cpSendOk"), false, warn))) return;
+        if (!(await confirmAsk(t("cpSendTitle", { k }), t("cpSendText", { cwd: cmd.cwd, out: cmd.results_dir || cmd.cwd, n: cmd.submitted, cmd: cmd.command_text ?? cmd.command.join(" ") }), t("cpSendOk"), false, warn))) return;
         confirmedThisSession = true;
       }
-      const clean = await askClean(t, false);
+      const clean = await askClean(t, false, k);
       if (clean === null) return;
       table.setView("sent");
-      await sendToLauncher(clean);
+      await sendToLauncher(clean, k);
       table.again();
     } catch (e) { notifyError(e); }
   };

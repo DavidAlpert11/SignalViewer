@@ -76,7 +76,7 @@ import sys
 import threading
 import time
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 import pandas as pd
 
@@ -113,6 +113,21 @@ def get_round(s: studies.Study, k: Optional[int] = None) -> studies.Round:
         if r.round == k:
             return r
     raise LauncherError(f"The study has no round {k} (rounds: {', '.join(str(r.round) for r in s.history)}).")
+
+
+def written(s: studies.Study) -> Optional[studies.Round]:
+    """The last round that was written (*Only write the files*) and never sent - the one *Run the written files* runs; None: there is none."""
+    return next((r for r in reversed(s.history) if r.proposals and all(p.state == "pending" for p in r.proposals) and not r.extra.get("sent")
+                 and not _read_record(round_dir(s, r))), None)
+
+
+def _to_send(s: studies.Study, k: Optional[int]) -> studies.Round:
+    """The round a submit is of: the one named, else the one that was only written (L1: *Run the written files* took the last round,
+    which had run, and emptied its results), else the last. A round that ran whole is never sent again."""
+    r = (written(s) if k is None else None) or get_round(s, k)
+    if r.proposals and not any(p.state in ("pending", "failed", "submitted") for p in r.proposals):
+        raise LauncherError(f"Round {r.round} already ran: every run of it has its result, so nothing was sent and nothing was touched.")
+    return r
 
 
 def round_dir(s: studies.Study, r: studies.Round) -> str:
@@ -1713,7 +1728,7 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
     refuse_one_place(s)
     if not dry_run and (gone := program_file(s)) and gone["found"] is False:
         raise NoProgram(gone["path"])                # before a folder is made: not a tree of another PC's folders here
-    r = get_round(s, k)
+    r = _to_send(s, k)
     now, moved = claimed(s)                          # (the round's own folder is settled: its results may still move)
     if any(m["what"] == "results" for m in moved) or now.launcher is not s.launcher:
         s.launcher = now.launcher
@@ -1734,6 +1749,8 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
     if not L.submit:
         raise LauncherError("The launcher block has no submit command: set it to your launcher's command line, "
                             "e.g. [\"C:/Tools/launcher.exe\", \"--exe\", \"{{sim_exe}}\", \"--list\", \"{{params_files}}\"].")
+    # (a round of which something came back is gone on with: what it has stays)
+    rerun = rerun or any(p.state in ("done", "partly done") for p in r.proposals)
     emptied = 0
     if not dry_run and not rerun and (clean if clean is not None else results_settings(s)["clean"] == "always"):
         emptied = empty_results(s, r.round)
@@ -1792,6 +1809,7 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
         out["folders_moved"] = moved                 # E1: [{code: folder_taken, path, by, to}]
     if dry_run or not jobs:
         return out
+    _keep_old(s, r, {p.run_id for v in files.values() for p, _ in v}, rerun)
     for w in warnings:
         _note(rdir, w)
     if not rerun:                                    # runs sent again: the file keeps the whole round
@@ -2271,24 +2289,86 @@ def folders_of(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
 
 
 def empty_results(s: studies.Study, k: Optional[int] = None) -> int:
-    """Empty the round's results folders (the files their pattern finds - nothing else); refused with what to change
-    when a folder may not be emptied, or a file stays (open in Excel): the round would read it as its own. Returns how
-    many files were deleted."""
+    """Empty the round's results folders (the files their pattern finds - nothing else): moved into `old_<date-time>/` beside
+    the folder, never deleted (L1); refused with what to change when a folder may not be emptied, or a file stays (open in
+    Excel): the round would read it as its own. Returns how many files were moved."""
     pv = clean_preview(s, k)
     now = claimed(s)[0]
     bad = next((x for x in pv["dirs"] if not x["allowed"]), None)
     if bad:
         raise LauncherError(bad["reason"])
-    n = 0
-    for x in pv["dirs"]:
-        for f in _result_files(now, x["path"]):
-            try:
-                os.remove(f)
-                n += 1
-            except OSError as e:
-                raise LauncherError(f"{f} from before could not be deleted ({e.strerror or e}): close it if a program has it "
-                                    "open, then send the round again.") from None
-    return n
+    pairs = [p for x in pv["dirs"] for p in _aside(_result_files(now, x["path"]), x["path"])]
+    _move_aside(pairs)
+    return len(pairs)
+
+
+_OLD_NAMES: Set[str] = set()
+
+
+def old_name() -> str:
+    """`old_<date-time>`, a new one each time: twice in one second must not put one copy over the other."""
+    base = "old_" + time.strftime("%Y-%m-%d_%H%M%S")
+    name, n = base, 1
+    while name in _OLD_NAMES:
+        n += 1
+        name = f"{base}_{n}"
+    _OLD_NAMES.add(name)
+    return name
+
+
+def _aside(files: Sequence[str], d: str) -> List[Tuple[str, str]]:
+    """Where these result files of folder d are kept: (from, to) in a new `old_<date-time>/` beside the folder, under its name."""
+    top, name = os.path.dirname(os.path.abspath(d)), old_name()
+    return [(f, os.path.join(top, name, os.path.relpath(os.path.abspath(f), top))) for f in files]
+
+
+def _move_aside(pairs: Sequence[Tuple[str, str]], copy: bool = False) -> None:
+    """Result files kept before others take their place. One that cannot be moved (open in Excel): said, and nothing is sent."""
+    for f, to in pairs:
+        try:
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            if os.path.lexists(to):
+                raise FileExistsError(17, "a file of that name is kept there already")
+            if copy:
+                shutil.copy2(f, to)
+            else:
+                os.replace(f, to)
+        except OSError as e:
+            raise LauncherError(f"{f} from before could not be moved aside to {os.path.dirname(to)} ({e.strerror or e}): close it if a "
+                                "program has it open, then send the round again.") from None
+
+
+def _keep_old(s: studies.Study, r: studies.Round, ids: Set[str], rerun: bool) -> None:
+    """L1: a run about to start may write over a file that is there already (its own of the time before, or, in one folder for every
+    round, an older run's of the same number): that file is moved aside first. Runs sent again into a folder with files that say no run
+    (one table of the whole round): those are copied, the round still reads them."""
+    if not results_settings(s)["dir"]:
+        for tid in dict.fromkeys(p.table for p in r.proposals):
+            hits = [f for f in glob.glob(_result_glob(s, tid, "*")) if os.path.isfile(f) and any(i in os.path.basename(f) for i in ids)]
+            for d in sorted({os.path.dirname(f) for f in hits}):
+                _move_aside(_aside([f for f in hits if os.path.dirname(f) == d], d))
+        return
+    for d in sorted({read_dir(s, t.id, r.round) for t in s.tables}):
+        files = _result_files(s, d)
+        if not files:
+            continue
+        named, number = _name_owner(s, r, r.proposals, files), _index_owner(r.proposals, files, d)
+        _move_aside(_aside([f for f in files if named.get(f) in ids], d))
+        # (by a number in its name only: it may be the user's own, kept to be read - a copy of it is enough)
+        _move_aside(_aside([f for f in files if f not in named and (number.get(f) in ids or rerun and f not in number)], d), copy=True)
+
+
+def shared_results(s: studies.Study, name: str) -> List[Tuple[str, str]]:
+    """Start over with one results folder for every round: its files, moved into `<name>/` beside it (they are the forgotten rounds',
+    and the new ones begin at the same numbers). Not where the folder may not be emptied (others' files)."""
+    if not results_settings(s)["dir"] or per_round(s) or not s.history:
+        return []
+    out: List[Tuple[str, str]] = []
+    k = s.history[-1].round
+    for d in sorted({read_dir(s, t.id, k) for t in s.tables}):
+        if os.path.isdir(d) and not _clean_refused(s, d, _round_path(s, k)[1]):
+            out += [(f, os.path.join(os.path.dirname(d), name, os.path.relpath(f, os.path.dirname(d)))) for f in _result_files(s, d)]
+    return out
 
 
 def _name_owner(s: studies.Study, r: studies.Round, props: List[studies.Proposal], files: Sequence[str]) -> Dict[str, str]:

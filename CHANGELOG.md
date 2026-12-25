@@ -74,6 +74,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Fixed
 
+- **No result file is ever deleted or written over.** *Run the written files* runs the round that was written, never another. Emptying a results folder, running a run again and *Start over* move the files that were there into `old_<date>`, beside the folder.
 - **The first preview of a report with a map comes sooner** where the detailed offline map covers it (the ballistics lecture's map tiles take a bit over half the computing they took); the map is the same, pixel for pixel.
 
 **Sweeps: the runs**
