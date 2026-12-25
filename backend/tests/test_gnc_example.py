@@ -65,7 +65,7 @@ def test_the_chain_finds_them():
     for key in (("6-DOF on its own", "6dof"), ("Model data", "aero.Cnb"), ("Sensors", "mag.heading"), ("Navigation", "ins"),
                 ("Guidance", "waypoints"), ("Control", "ctrl.q")):
         assert "⚠ off" in rows[key], key                 # TM: the chain's statuses are observations, never ✖
-    assert "◐" in rows[("Control", "ctrl.roll")]
+    assert "○ sound" in rows[("Control", "ctrl.roll")]     # its steps answered as it always answers them (svcore/loop_usual.py)
     # GN8: every chain check something to find
     assert "2 different command chain" in rows[("Guidance", "modes")]
     assert "deg → rad" in rows[("Navigation", "6dof.att.roll ↔ ekf.att.roll")]

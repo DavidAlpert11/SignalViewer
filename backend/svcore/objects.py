@@ -19,6 +19,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.plain_names import as_written, one_source, plain
+
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "object_names.json"), encoding="utf-8") as _f:
     NAMES = json.load(_f)
 
@@ -46,6 +48,10 @@ AIM_OF: Dict[str, str] = {w: k for k, ws in AIM_WORDS.items() for w in ws}
 
 
 def aim_of(prefix: str) -> Optional[str]:
+    return _aim_of(prefix) or _aim_of(plain(prefix))
+
+
+def _aim_of(prefix: str) -> Optional[str]:
     """the aim kind of a prefix: the deepest whole segment (or two joined by _: cmd_pos) that is an aim word"""
     segs = [re.sub(r"\[[^\]]*\]$", "", x).lower() for x in re.split(r"[./]", prefix) if x]
     for seg in reversed(segs):
@@ -148,6 +154,22 @@ def _join(ps: Sequence[str], extra: Sequence[str]) -> str:
 
 
 def parse_name(name: str) -> Dict:
+    """What a name says (`_parse`) - and where it says nothing as it is written, what its plain words say (svcore/plain_names.py:
+    truthLat, a German or a Hebrew name); the object's name stays as it is written."""
+    got = _parse(name)
+    if "hit" in got or "bare" in got:
+        return got
+    p = plain(name)
+    if p == name:
+        return got
+    more = _parse(p)
+    for k in ("hit", "bare"):
+        if k in more:
+            return {**more, k: {**more[k], "prefix": as_written(name, more[k]["prefix"])}}
+    return got
+
+
+def _parse(name: str) -> Dict:
     """{"hit": {...}} (the role, its word, the object prefix, the sub-group, the unit, the frame / axis),
     {"miss": {...}} (a near miss: why it almost was a role), or {} (no role). `bare` beside them (INS-L3): what it is
     when the recording is known to be in local metres (truth_x, nav.x, truth.pos.x)."""
@@ -194,6 +216,8 @@ def parse_name(name: str) -> Dict:
         if not before and last and not top and (last in POS_SUB if is_pos else last in ATT_SUB):
             sub = parents[-1]
             parents = parents[:-1]
+        elif parents and len(before) == 1 and not top and before[0].lower() in (POS_SUB if is_pos else ATT_SUB):      # nav.att_yaw as nav.att.yaw
+            sub, before = before[0], []
         return {"hit": {"role": role, "word": word, "prefix": _join(parents, before), "sub": sub, "unit": unit}}
     # N10: lat / lon / alt followed by an aim word (lat_cmd, lon_wp, alt_target): a point of its own, "<prefix>.<word>"
     if len(low) >= 2:
@@ -257,8 +281,8 @@ def _metric_position(toks: List[str], parents: List[str], unit) -> Optional[Dict
         fw, aw, word, pre = last, prev, tk[-2], tk[:-2]
     elif len(lo) >= 2 and last in XYZ and prev in FRAMELESS:                 # MT3: posx / pos_x - no frame word
         return {"hit": {"role": XYZ[last], "word": tk[-1], "prefix": _join(ps, tk[:-2]), "unit": unit, "frame": "ned", "guess": True}}
-    elif len(lo) >= 2 and last in AXIS_WORDS and prev in POS_SUB:              # pos_east_m: as pos.east - the group says NED or ENU
-        return {"hit": {"role": "px", "word": tk[-1], "prefix": _join(ps, tk[:-2]), "unit": unit, "axis": AXIS_WORDS[last]}}
+    elif len(lo) >= 2 and (last in AXIS_WORDS or last in AXIS_LETTERS) and prev in POS_SUB:                # GEN: true_pos_n, est_pos_up - a flat pos.n
+        return {"hit": {"role": "px", "word": tk[-1], "prefix": _join(ps, tk[:-2]), "sub": tk[-2], "unit": unit, "axis": AXIS_WORDS.get(last) or AXIS_LETTERS[last]}}
     elif len(lo) == 1 and (is_axis(last) or last in AXIS_LETTERS):
         aw, word = last, tk[0]
         seg1 = ps[-1].lower() if ps else ""
@@ -323,7 +347,13 @@ def _near_miss(toks: List[str], low: List[str], parents: List[str]) -> Optional[
 
 
 def classify(prefix: str) -> Dict:
-    """The class of a prefix: the known group, else the deepest whole segment that is a class word."""
+    """The class of a prefix: the known group, else the deepest whole segment that is a class word - as written, else in plain
+    words."""
+    got = _classify(prefix)
+    return _classify(plain(prefix)) if got["cls"] == "other" else got
+
+
+def _classify(prefix: str) -> Dict:
     if base_of(prefix) in KNOWN_GROUPS:
         return {"cls": KNOWN_GROUPS[base_of(prefix)]["cls"], "known": base_of(prefix)}
     segs = [_INST.sub("", s).lower() for s in re.split(r"[./_]", prefix.lower().replace("six_dof", "sixdof")) if s]
@@ -356,8 +386,9 @@ def detect(signals: Sequence[Tuple[str, str]], run_id: str = "", run_name: str =
     def better(a, b):
         return a is None or score(b) < score(a) or (score(b) == score(a) and len(b["name"]) < len(a["name"]))
     misses: List[Dict] = []
+    whole = one_source([n for _i, n in signals])         # phys, phys_1, phys_2: one source in several frames
     for sid, name in signals:
-        res = parse_name(name)
+        res = parse_name(whole.get(name, name))
         if "bare" in res:
             b = res["bare"]
             get(b["prefix"]).setdefault("bare", {}).setdefault(b["role"], {
@@ -611,6 +642,15 @@ def find_objects(signals: Sequence[Tuple[str, str]], run_id: str, run_name: str,
     from svcore.site import origin_beside
     d = with_site(detect(signals, run_id, run_name), origin_beside(recording))
     return {**d, "candidates": resolve_frames(d["candidates"], sig)}
+
+
+ASSUMED = {"at": [0.0, 0.0, 0.0], "via": "", "rule": "assumed", "above": False}
+
+
+def for_distances(c: Dict) -> Dict:
+    """A position in local metres that nothing places on the Earth, put at latitude 0, longitude 0: every distance between two
+    such positions is right wherever they start (GEN 7) - for working out, never for a map."""
+    return {**c, "origin": ASSUMED} if c.get("pos") in ("ned", "enu") and not c.get("origin") and not c.get("badUnit") else c
 
 
 def as_lla(c: Dict, sig, origin: Optional[Sequence[float]] = None):

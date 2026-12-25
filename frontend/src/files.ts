@@ -215,6 +215,7 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
       // RB-1: rows of the wrong length are counted in droppedRows too, and said in their own words
       if (rep.badRows) parts.push(translate(lang, "badRows", { n: rep.badRows }));
       if ((rep.droppedRows ?? 0) - (rep.badRows ?? 0) > 0) parts.push(translate(lang, "droppedRows", { n: (rep.droppedRows ?? 0) - (rep.badRows ?? 0) }));
+      if (rep.lead?.length) parts.push(translate(lang, rep.lead.length === 1 ? "leadSkipped1" : "leadSkipped", { n: rep.lead.length, text: rep.lead[0].slice(0, 80) }));
       if (rep.sorted) parts.push(translate(lang, "sortedRows"));
       if (rep.timeUnit) parts.push(translate(lang, "timeUnitRead", { unit: rep.timeUnit }));
       if (rep.clockStart) parts.push(translate(lang, "clockTimeRead", { t: rep.clockStart }));

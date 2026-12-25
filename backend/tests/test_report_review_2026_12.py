@@ -218,7 +218,7 @@ def test_the_flights_chain_table_reads_without_bracketed_plurals(flight, tmp_pat
     assert "שרשרת פקודה אחת |" in full["he"] and "1 שרשראות" not in full["he"] and "1 מודי בקרה" not in full["he"]
     # RP-1: at a glance - the rows are what is off, limited or partly checked; the sound elements in one line
     glance = flight["en"].split("## Which part is off")[1].split("\n### ")[0]
-    assert "| ○ sound |" not in glance and "*Sound (8): " in glance and "Guidance · modes" in glance
+    assert "| ○ sound |" not in glance and "*Sound (10): " in glance and "Guidance · modes" in glance
     assert "| Control | RATE.R | ⚠ off |" in glance and "chain(s)" not in flight["en"]
 
 

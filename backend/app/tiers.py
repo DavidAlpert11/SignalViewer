@@ -15,7 +15,7 @@ FELT = 3.0                  # times its usual: the error of the loop while its a
 MOST = 10.0                 # of a size read off a text: past this it is a quieter usual, not a worse departure
 LIMIT = ("stand", "saturated")
 SENSOR = (*LIMIT, "missing", "gap", "stuck", "spike", "bias")
-BROKE = ("stopped", "lost", "slowed", "odd")     # what no longer answers its command: it leads the loops that left with it
+BROKE = ("stopped", "lost", "slowed", "odd", "held")     # what no longer answers its command: it leads the loops that left with it
 SHORT = 2.0                 # s: what a hole or a frozen value is counted in - it has no peak, its length is its size
 
 # which loops an actuator serves, by its name; one that says nothing serves them all

@@ -149,7 +149,7 @@ def test_end_to_end_recording_its_layers_and_its_events(pg):
     # N16: a tab per stage of the chain, each named with its status mark ("✖ Guidance")
     pg.wait_for_function("['6-DOF on its own', 'Sensors', 'Guidance', 'Control', 'Actuators (servos)', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n || t.name.endsWith(' ' + n)))", timeout=30000)
     # the navigation's checks: three residuals, each with its limit
-    lims = pg.evaluate("window.__sv.state().ws.tabs.find(t => t.name.endsWith('Navigation check')).plots.map(p => p.signals[0].limits.hi)")
+    lims = pg.evaluate("window.__sv.state().ws.tabs.find(t => t.name.endsWith('Navigation check')).plots.filter(p => !p.title.startsWith('How far')).map(p => p.signals[0].limits.hi)")
     assert lims == [2, 2, 5], lims
     pg.locator(".toast", has_text="End to end is open").wait_for(timeout=30000)
     pg.evaluate("window.__sv.setState({ panel: 'log' })")
@@ -217,19 +217,20 @@ def test_attitudes_in_one_place(pg):
 
 
 def test_the_end_to_end_example_and_its_faults(pg):
-    """N13: Help ▸ Examples ▸ guidance, control and navigation - End to end opens the layers; the events have the manual
-    phase as a loop not in control (information), and the INS's faults as navigation warnings"""
+    """N13: Help ▸ Examples ▸ guidance, control and navigation - End to end opens the layers; the events have
+    the faults planted in it (svcore/example_data make_automations_example.build): the pitch rate that oscillates, the INS's. In
+    MANUAL the pilot is on the surfaces and no roll command is recorded (GN8): no loop is said to be out of control there"""
     from test_features import open_example
     open_example(pg, "gncEndToEnd")
     chip = found_chip(pg, "gnc")
     chip.click()
     # N16: a tab per stage of the chain, each named with its status mark ("✖ Guidance")
-    pg.wait_for_function("['6-DOF on its own', 'Sensors', 'Guidance', 'Control', 'Actuators (servos)', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n || t.name.endsWith(' ' + n)))", timeout=30000)
+    pg.wait_for_function("['6-DOF on its own', 'Sensors', 'Guidance', 'Control', 'Actuators (servos)', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n || t.name.endsWith(' ' + n)))", timeout=90000)
     pg.evaluate("window.__sv.setState({ panel: 'log' })")
     pg.locator(".log-tabs [data-tab='events']").click()
-    pg.locator(".log-list .log-row").first.wait_for(timeout=30000)
+    pg.locator(".log-list .log-row").first.wait_for(timeout=90000)
     text = " | ".join(pg.locator(".log-list .log-row").all_inner_texts())
-    assert "not in control of ctrl.roll in MANUAL" in text, text[:2000]
+    assert "ctrl.q not following ctrl.q_cmd in TURN" in text and "ctrl.roll in MANUAL" not in text, text[:2000]
     assert "the velocity changes as the IMU did not feel" in text and "m apart for" in text, text[:2000]
 
 

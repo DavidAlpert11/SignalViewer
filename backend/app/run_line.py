@@ -70,7 +70,7 @@ def line(store, rid: str, lang: str = "en") -> Dict[str, Any]:
         brief = " ".join(x for x in (q["lead"], q["against"], more) if x)
         top = (a.get("nav") or [a.get("together")])[0] if a["nav"] or a.get("together") else a.get("jump")
         at = top["t"] if top else None
-        return {**out, "head": q["head"], "brief": brief, "lead": brief + " " + w["else"] + ". " + out["looked"], "n": int(q["leads"]), "short": unchecked(q["short"], q, lang),
+        return {**out, "head": q["head"], "brief": brief, "lead": brief + " " + w["else"] + ". " + out["looked"], "short": unchecked(q["short"], q, lang),
                 "t0": at, "t1": at, "signal": None}
     said = " ".join(x for x in ((q["against"],) if said_ else (q["head"], q["lead"], q["against"])) if x)
     return {**out, "short": unchecked(out["short"], q, lang), "brief": (out["brief"] + " " + said).strip(), "lead": (out["lead"][:-len(out["looked"])] + said + " " + out["looked"]).strip()}
@@ -109,25 +109,27 @@ def _found(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     """{head, lead, t0, t1, signal, n (all the findings), looked, signals}: head None never - "nothing stands out" is said
     with what was looked at."""
     from app.departure_marks import first as mark
-    from app.departures import departures, short_of, text_of
+    from app.departures import departures, leads_with, listed, short_of, text_of
     w = W.get(lang, W["en"])
     lr = store.get(rid)
     ov = store.overview(rid)
-    kept = departures(store, rid, lang)["items"]
+    d = departures(store, rid, lang)
+    kept = d["items"]
     n_num = sum(1 for s in lr.run.signals.values() if not s.labels)
     looked = w["looked"].format(k=min(ov["scanned"], n_num), n=n_num) + w["not"]
     notes = _notes(store, rid, ov, w)
     holds = w["holds"].format(list="; ".join(x["text"] for x in notes)) + " " if notes else ""
-    out: Dict[str, Any] = {"n": len(kept), "notes": notes, "signals": n_num, "looked": looked, "t0": None, "t1": None, "signal": None,
-                           "navSaid": any(q["kind"] == "nav" for q in kept), "mark": mark(store, rid, kept)}
-    # WA-10: the first item keeps following another, or another it: said with it - never in place of what the list opens with
     from app.run_gaps import run_gaps
     tied = run_gaps(store, rid, lang)
-    if tied["head"] and kept and kept[0]["id"] in (tied["chain"] or [tied["links"][0]["a"], tied["links"][0]["b"]]):
+    out: Dict[str, Any] = {"n": len(d["items"]), "list": listed(store, rid, d, lang, tied), "notes": notes, "signals": n_num, "looked": looked, "t0": None, "t1": None, "signal": None,
+                           "navSaid": any(q["kind"] == "nav" for q in kept), "mark": mark(store, rid, kept)}
+    # WA-10: the first item keeps following another, or another it: said with it - never in place of what the list opens with
+    if kept and leads_with(tied, kept[0]):
         first = tied["links"][0] if not tied["chain"] else next(q for q in tied["links"] if q["a"] == tied["chain"][0] and q["b"] == tied["chain"][1])
         src = next(c for c in tied["gaps"] if c["id"] == first["a"])
         e = next((x for x in reversed(src["episodes"]) if x["t0"] <= first["t"][0] + 1e-6), src["episodes"][0])
-        more = (w["more1"] if len(kept) == 1 else w["more"].format(n=len(kept))) + " " if kept else ""
+        others = sum(1 for q in kept if q["id"] not in (first["a"], first["b"]))         # (the two it speaks of are said already)
+        more = (w["more1"] if others == 1 else w["more"].format(n=others)) + " " if others else ""
         return {**out, "head": tied["head"], "lead": tied["lead"] + " " + more + looked, "brief": tied["lead"] + (" " + more).rstrip(), "t0": e["t0"], "t1": max(e["t1"], first["t"][0]),
                 "signal": (src["signals"] or [None])[-1], "tied": True, "short": tied["head"].rstrip(".")}
     from app.run_gaps import reason                      # WA-12: the largest gap, and what came and went with it

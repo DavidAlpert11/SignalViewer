@@ -782,7 +782,7 @@ def _fold(blocks: List[dict], level: int, render) -> str:
         inner = _fold(part, level + 1, render) if level < 3 else render(part)
         text = _TAG.sub("", _CODE.sub("", inner))
         for b in part:                                    # what the marks mean is no mark: a passed report's *How it was checked* was red
-            if b["t"] == "para" and b["text"].startswith(("**Verdicts.**", "**הכרעות.**")):
+            if b["t"] == "para" and b.get("text", "").startswith(("**Verdicts.**", "**הכרעות.**")):
                 text = text.replace(_TAG.sub("", render([b])), "")
         # the worst status only: a count would repeat one finding said in a table, a caption and the text
         st = "✖" if "✖" in text else "◐" if ("◐" in text or "⚠" in text) else "✔" if "✔" in text else ""

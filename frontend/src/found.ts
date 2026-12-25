@@ -13,14 +13,16 @@ import { addable, asAim, candidateObject, byPosition, heldAims, resolveFrames, c
 import { setpointPairs } from "./desired";
 import { classOfSegment, detectObjects, parseName, QUAT, type Candidate } from "./objectDetect";
 import { api, type ChainElement, type ChainResult } from "./api";
-import { CHAIN_MARK, chainCounts, chainTabs } from "./chainTabs";
+import { CHAIN_MARK, chainTabs } from "./chainTabs";
 import { chainOpts } from "./autoSettings";
+import { chainAsked } from "./standouts";
 import { mapKinds, mapProfile } from "./mapProfile";
 import { freeGroup } from "./frames";
 import { navInputs } from "./autoEvents";
 import { CHAIN_WORDS, GUIDANCE_WORDS } from "./naming";
 import { effortNames, ENVELOPE_MIN_RUNS, sharedNames } from "./templates";
 import { BYTE_COL } from "./messages";
+import { splitPlain } from "./plainNames";
 import { plotPairsAsked } from "./whichRecordings";
 
 export type FindId = "gnc" | "pairs" | "objects" | "truthnav" | "navcheck" | "angles" | "states" | "copies" | "effort" | "bytes" | "envelope";
@@ -129,7 +131,8 @@ const ANGLES = new Set<string>(["roll", "pitch", "yaw"]);
 /** N9: the guidance signals of a file - under a group with a guidance word (gdn., guidance., wp., mission....) */
 export function guidanceSignals(run: Pick<RunInfo, "signals">): string[] {
   const words = new Set(GUIDANCE_WORDS);
-  return data(run).filter((s) => s.name.split(/[./]/).slice(0, -1).some((seg) => words.has(seg.toLowerCase().replace(/\[[^\]]*\]$/, "").replace(/\d+$/, "")))).map((s) => s.id);
+  const is = (seg: string) => words.has(seg.toLowerCase().replace(/\[[^\]]*\]$/, "").replace(/_?\d+$/, ""));
+  return data(run).filter((s) => s.name.split(/[./]/).slice(0, -1).some(is) || splitPlain(s.name).group.some(is)).map((s) => s.id);
 }
 /** N9 / N16: which stages of the chain a file has, from its names (the server's plan is the same - chain_names.json):
  *  the 6-DOF (a truth object), sensors, navigation (a solution with a truth or an IMU to check it against), guidance,
@@ -157,37 +160,42 @@ function loopLayer(name: string): string {
   const segs = name.replace(/ \[[^\]]*\]$/, "").split(/[./]/).filter(Boolean);
   const norm = (g: string) => g.toLowerCase().replace(/\[[^\]]*\]$/, "").replace(/\d+$/, "").replace(/^_+|_+$/g, "") || g.toLowerCase();
   const group = segs.slice(0, -1).map(norm), leaf = (segs.at(-1) ?? "").toLowerCase();
-  for (const g of [...group].reverse())
+  const p = splitPlain(name), more = p.group.map(norm);                 // GEN: what the name says in plain words, where as written it says nothing
+  for (const gs of [group, more]) for (const g of [...gs].reverse())
     for (const [layer, ws] of Object.entries(CHAIN_WORDS.layers)) if ((ws as string[]).includes(g)) return layer === "mixer" ? "actuators" : layer;
-  const kinds = CHAIN_WORDS.kinds as Record<string, string[]>;
-  let kind: string | undefined;
-  if (group.some((g) => CHAIN_WORDS.rate_groups.includes(g))) kind = "rate";
-  else kind = Object.keys(kinds).find((k) => kinds[k].includes(leaf))
-    ?? leaf.split("_").filter((x) => x.length > 1).map((tok) => Object.keys(kinds).find((k) => kinds[k].includes(tok))).find(Boolean);
+  const kind = loopKind(group, leaf) ?? loopKind(more, p.leaf);
   if (kind && CHAIN_WORDS.guidance_kinds.includes(kind)) return "guidance";
   return kind === "actuator" ? "actuators" : "control";
 }
 
-/** FI 6: a file is offered *End to end* only with real evidence of a chain - a guidance stage, or a truth with a
- *  navigation solution to check against it (the server's chain.is_chain); two command / response loops and an output
- *  (a pump's speed and current) are loops, not a chain. */
-function isChain(run: RunInfo, layers = gncLayers(run)): boolean {
-  if (layers.includes("guidance")) return true;
-  const c = detectObjects(run).candidates.filter(addable);
-  return c.some((x) => x.cls === "truth") && c.some((x) => x.cls === "navigation");
+/** A loop's kind (attitude, rate, speed, a servo...) from its group and its leaf - the server's chain.kind_of. */
+function loopKind(group: string[], leaf: string): string | undefined {
+  const kinds = CHAIN_WORDS.kinds as Record<string, string[]>;
+  if (group.some((g) => CHAIN_WORDS.rate_groups.includes(g))) return "rate";
+  return Object.keys(kinds).find((k) => kinds[k].includes(leaf))
+    ?? leaf.split("_").filter((x) => x.length > 1).map((tok) => Object.keys(kinds).find((k) => kinds[k].includes(tok))).find(Boolean);
 }
 
-/** N16 (owner, 2026-12-08: "an end-to-end solution with automatic built-in plots - the user only sets up his recording"):
- *  the chain checked on the server (/api/chain), then a tab per stage it has (chainTabs.ts: each element a plot titled
- *  with its status, the command dashed, the mode as a lane), after the map (truth, solutions, waypoints, target) and
- *  the navigation's consistency checks; and the events. The toast says what was found and opens the report with the
- *  final table. Without the server's answer: the tabs from the names alone (N9). */
-async function endToEnd(run: RunInfo) {
-  const st = useApp.getState();
-  const L = st.lang;
-  let ch: ChainResult | null = null;
-  // AF2: the kind the map's objects were set to judges the chain, as a report's [[profile X]] does
-  try { ch = await api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs))); } catch { ch = null; }
+/** FI 6: a file is checked as a run, *End to end*, with the evidence of a vehicle - every stage it has is judged by itself,
+ *  a stage it has not is said (owner, 2026-12-25; the server's chain.is_chain): a guidance stage; a truth with a motion of its
+ *  own; a navigation solution with something beside it; loops that hold an attitude or a body rate. Two command / response
+ *  loops and an output (a pump's speed and current) are loops, not a chain. */
+function isChain(run: RunInfo): boolean {
+  if (guidanceSignals(run).length) return true;
+  const c = detectObjects(run).candidates.filter((x) => addable(x) && !x.aim), of = (k: string) => c.filter((x) => x.cls === k);
+  if (of("truth").some((x) => of("navigation").length || x.picks.vn || x.picks.ve || x.picks.roll)) return true;
+  if (of("navigation").length > 1 || of("navigation").length && of("receiver").length) return true;
+  return setpointPairs(data(run).map((s) => s.id)).some((p) => {
+    const n = p.measured.slice(p.measured.indexOf("/") + 1).replace(/ \[[^\]]*\]$/, ""), segs = n.toLowerCase().split(/[./]/), q = splitPlain(n);
+    const kind = loopKind(segs.slice(0, -1).map((g) => g.replace(/\d+$/, "")), segs.at(-1)!) ?? loopKind(q.group, q.leaf) ?? "", layer = loopLayer(n);
+    // a speed that is held is a pump's and a motor's as well: alone it says nothing of a vehicle
+    return layer === "control" ? ["attitude", "rate"].includes(kind) : layer === "guidance" && kind !== "speed";
+  });
+}
+
+/** The map of a run in a tab of its own (null: nothing in it has a place). */
+async function drawRunMap(run: RunInfo, ch: ChainResult | null): Promise<string | null> {
+  const L = useApp.getState().lang;
   // WA-5 (owner, 2026-12-24): the map first, on its own - the truth, the navigation solutions, the waypoints and the target;
   // a receiver's track (its noise hides the others) is one press away in the map's + Add an object. The truth is the
   // reference and the first navigation solution is measured against it. Then the navigation, then the other stages
@@ -205,12 +213,41 @@ async function endToEnd(run: RunInfo) {
     useApp.getState().commit((ws) => { const tb = ws.tabs.find((x) => x.id === mapTab); if (tb) tb.check = "map";
       // WA-7: read in space, and nothing over it but the vehicle and its modes - the boxes are a press away in its bar
       for (const p of tb?.plots ?? []) if (p.id === plotId) Object.assign(p, { relief: true, relHidden: true, showReadout: false });
+      // GEN 7: a track is never drawn under the ground - the server says what its heights are above, the object's window changes it
+      const high = ch?.answer?.heights?.ref;
+      if (high === "home" || high === "ground") for (const p of tb?.plots ?? []) if (p.id === plotId) for (const o of p.objects ?? [])
+        if (o.lat.startsWith(`${run.id}/`)) { if (high === "home") o.altRef = "home"; else o.alt = null; }
       return ws; });
   }
-  if (navInputs(run)) await navigationCheck(run, ch);
+  return mapTab;
+}
+
+/** GEN 7: a recording in local metres whose start was typed: its map, first among the tabs of its check. */
+export async function placeRun(runId: string): Promise<void> {
+  const st = useApp.getState(), run = st.runs.find((r) => r.id === runId);
+  if (!run) return;
+  const ch = await api.chain(runId, st.lang, chainOpts(st.autoEvents)).catch(() => null);
+  const tab = await drawRunMap(run, ch);
+  if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [runId]: { lang: st.lang, version: run.version ?? "", res: ch } } }));
+  if (tab) actions.switchTab(tab);
+}
+
+/** N16 (owner, 2026-12-08: "an end-to-end solution with automatic built-in plots - the user only sets up his recording"):
+ *  the chain checked on the server (/api/chain), then a tab per stage it has (chainTabs.ts: each element a plot titled
+ *  with its status, the command dashed, the mode as a lane), after the map (truth, solutions, waypoints, target) and
+ *  the navigation's consistency checks; and the events. The toast says what was found and opens the report with the
+ *  final table. Without the server's answer: the tabs from the names alone (N9). */
+async function endToEnd(run: RunInfo) {
+  const st = useApp.getState();
+  const L = st.lang;
+  let ch: ChainResult | null = null;
+  // AF2: the kind the map's objects were set to judges the chain, as a report's [[profile X]] does
+  try { ch = await chainAsked(run.id, api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs)))); } catch { ch = null; }
+  const mapTab = await drawRunMap(run, ch);
+  await navigationCheck(run, ch);
   if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res: ch! } } }));
   const tabs = ch ? chainTabs(ch, (k) => { const w = `chkIs_${k}`, s = translate(L, w as TKey); return s === w ? "" : s; }) : [];
-  if (tabs.length) actions.plotTabs(tabs);
+  if (ch && tabs.length) { await turnsDrawn(tabs, ch); actions.plotTabs(tabs); }
   else endToEndByNames(run);
   if (mapTab) actions.switchTab(mapTab);
   // IN1: the site the mission is judged against - its bodies and points to inspect on every map
@@ -234,11 +271,10 @@ async function endToEnd(run: RunInfo) {
   // IN6: the mission's coverage and clearance as signals - last, so the maps above stay in the chain's own tabs
   if ((ch?.site?.file || ch?.site?.placed?.length) && ch.stages.mission) await missionSignals(run, ch.site, ch.stages.mission.elements);
   void import("./autoEvents").then((m) => m.autoEventsOf(run.id)).then((evs) => {
-    const warn = evs.filter((e) => e.level === "warning").length;
     const now = useApp.getState();
-    if (!ch) { now.toast({ kind: "info", text: translate(L, "gncDone", { n: evs.length, w: warn }) }); return; }
-    const c = chainCounts(ch);
-    now.toast({ kind: c.e ? "error" : "info", text: translate(L, "gncChainDone", { e: c.e, l: c.l, d: c.d, n: evs.length }),
+    if (!ch) { now.toast({ kind: "info", text: translate(L, "gncDone", { n: evs.length }) }); return; }
+    // what was found is said over the tabs, from one list; counts of another kind here would say something else
+    now.toast({ kind: "info", text: translate(L, "gncChainDone"),
       action: { label: translate(L, "gncChainReport"), run: () => { void import("./reportReady").then((m) => m.openAutoReport("chain")); } } });
   });
 }
@@ -292,25 +328,65 @@ function endToEndByNames(run: RunInfo) {
   if (tabs.length) actions.plotTabs(tabs);
 }
 
+/** GEN 8: how far the solution that went farthest was from what it is compared with, over time (m, on the ground, by the Earth's
+ *  own radii there) - the first question about a navigation is not whether it agrees with itself. null: nothing to compare with. */
+async function positionError(run: RunInfo, ch: ChainResult): Promise<{ id: string; name: string; ref: string } | null> {
+  const c = detectObjects(run).candidates, of = (n?: string | null) => c.find((x) => n && x.name === n && x.pos === "lla" && x.picks.lat && x.picks.lon);
+  const ref = of(ch.answer?.ref), nav = of(ch.answer?.nav[0]?.name);
+  if (!ref || !nav || ref === nav) return null;
+  const e2 = "(1 - 0.00669438 * sin(rad(v0)) * sin(rad(v0)))";
+  const expr = `hypot(rad(v2 - v0) * 6335439.327 / ${e2} ** 1.5, rad(v3 - v1) * 6378137 / sqrt(${e2}) * cos(rad(v0)))`;
+  const grp = freeGroup(`${nav.name} check`.replace(/\//g, "∕"), useApp.getState().runs, ["position"]);
+  try {
+    const r = await api.createDerived("expr", [ref.picks.lat!.id, ref.picks.lon!.id, nav.picks.lat!.id, nav.picks.lon!.id], { expr, text: `${nav.name} − ${ref.name}`, group: grp }, `${grp}.position`, "m");
+    useApp.setState({ runs: r.runs });
+    return { id: r.id, name: nav.name, ref: ref.name };
+  } catch { return null; }                                                      // the tab stands with its other plots
+}
+
+/** GEN 8: a course or a heading that passes north is drawn as it turns, not from 0 to 360 and back: its command made continuous,
+ *  and the response at its nearest turn to it. */
+async function turnsDrawn(tabs: ReturnType<typeof chainTabs>, ch: ChainResult): Promise<void> {
+  for (const e of Object.values(ch.stages).flatMap((s) => s?.elements ?? [])) {
+    const n = (e.numbers ?? {}) as { turn?: number };
+    if (!n.turn || e.ids.length !== 2) continue;
+    const plot = tabs.flatMap((x) => x.plots.map((p) => ({ x, p }))).find(({ p }) => p.ids.length === 2 && e.ids.every((i) => p.ids.includes(i)));
+    if (!plot) continue;
+    const [sp, ms] = e.ids, half = n.turn / 2, grp = freeGroup(`${e.element} turned`.replace(/[./]/g, "∕"), useApp.getState().runs, ["command", "answer"]);
+    try {
+      const a = await api.createDerived("expr", [sp], { expr: `unwrap(v0, ${n.turn})`, text: `unwrap({${leaf(sp)}})`, group: grp }, `${grp}.command`);
+      const b = await api.createDerived("expr", [ms, sp], { expr: `unwrap(v1, ${n.turn}) + (v0 - v1 + ${half}) - ${n.turn} * floor((v0 - v1 + ${half}) / ${n.turn}) - ${half}`, text: `{${leaf(ms)}}`, group: grp }, `${grp}.answer`);
+      useApp.setState({ runs: b.runs });
+      plot.p.ids = [b.id, a.id];
+      plot.x.look = { ...plot.x.look, [a.id]: { lineStyle: "dash" } };
+    } catch { /* drawn as it is recorded */ }
+  }
+}
+
 /** N7: the navigation's consistency checks as signals - each residual's size over time (op "navcheck") in a plot of its
  *  own with its threshold (Settings ▸ Events found by themselves) as the plot's limit, in a new tab; the stretches over it
  *  are in the events too. */
-async function navigationCheck(run: RunInfo, ch?: ChainResult | null): Promise<string[]> {
+async function navigationCheck(run: RunInfo, ch: ChainResult | null = null): Promise<string[]> {
   const nav = navInputs(run);
   const st = useApp.getState();
-  if (!nav) return [];
+  const off = ch ? await positionError(run, ch) : null;      // first how far it was from what it is compared with, then its own soundness
+  if (!nav && !off) return [];
   const o = st.autoEvents;
-  const grp = freeGroup(`${nav.name} check`.replace(/\//g, "∕"), st.runs, nav.checks.map((c) => c.check));
+  const grp = freeGroup(`${nav?.name ?? off!.name} check`.replace(/\//g, "∕"), st.runs, (nav?.checks ?? []).map((c) => c.check));
   const made: { id: string; check: "posvel" | "velimu" | "gyroatt" }[] = [];
-  for (const c of nav.checks) {
+  for (const c of nav?.checks ?? []) {
     const r = await api.createDerived("navcheck", c.ids, { ...c.params, check: c.check, part: "mag", group: grp }, `${grp}.${c.check}`);
     useApp.setState({ runs: r.runs });
     made.push({ id: r.id, check: c.check });
   }
-  if (!made.length) return [];
+  if (!made.length && !off) return [];
+  // only the physics model is recorded: it is checked against itself, and no navigation is said to be there
+  const model = !!ch && !ch.plan.stages.includes("navigation");
   // (its mark, as every other stage's tab has one: without it the navigation read as passed)
-  const mark = ch ? `${CHAIN_MARK[ch.stages.navigation?.status ?? "none"] ?? "?"} ` : "";
-  actions.plotTabs([{ name: mark + translate(st.lang, "fndNavTab"), check: "navigation", cols: 1, plots: made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] })) }]);
+  const mark = ch ? `${CHAIN_MARK[ch.stages[model ? "sixdof" : "navigation"]?.status ?? "none"] ?? "?"} ` : "";
+  actions.plotTabs([{ name: mark + translate(st.lang, model ? "fndModelTab" : "fndNavTab"), check: model ? "sixdof" : "navigation", cols: 1, ...(off && made.length > 1 ? { fold: 1 } : {}), plots: [
+    ...(off ? [{ title: translate(st.lang, "navTitle_off", { name: off.name, ref: off.ref }), ids: [off.id] }] : []),
+    ...made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] }))] }]);
   // each residual's threshold as its limit: drawn, and its stretches among the events
   useApp.getState().commit((ws) => {
     for (const tb of ws.tabs) for (const p of tb.plots) for (const s of p.signals) {
@@ -388,12 +464,11 @@ const leaf = (id: string) => bare(id.slice(id.indexOf("/") + 1));
 export function findIn(run: RunInfo, runs: RunInfo[], onMap: (c: Candidate) => boolean = () => false): Find[] {
   const out: Find[] = [];
   const pairs = setpointPairs(data(run).map((s) => s.id));
-  // N9: end to end - two layers or more of guidance, control, actuators, navigation: one click opens them all
+  // N9: end to end - every layer it has of guidance, control, actuators, navigation: one click opens them all
   const layers = gncLayers(run);
-  // a truth and its navigation alone are *Truth vs navigation*; the chain needs a loop, a sensor or a mixer besides -
-  // and (FI 6) the evidence of a chain, never two generic loops
+  // (FI 6) with the evidence of a chain, never two generic loops
   // INS-L: with a site beside it to be judged against, a truth and a navigation are checked as a run too - the map first
-  if ((layers.length >= 2 && layers.some((l) => !["sixdof", "navigation"].includes(l)) || !!run.siteOrigin) && isChain(run, layers)) out.push({ id: "gnc", n: layers.length, why: layers });
+  if (isChain(run)) out.push({ id: "gnc", n: layers.length, why: layers });
   if (pairs.length) out.push({ id: "pairs", n: pairs.length, why: cut(pairs.map((p) => `${leaf(p.setpoint)} → ${leaf(p.measured)}`)) });
   const cands = detectObjects(run).candidates.filter(addable);
   const fresh = cands.filter((c) => !onMap(c));

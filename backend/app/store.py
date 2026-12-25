@@ -44,6 +44,7 @@ from app.livewatch import SETTLE_MAX, SETTLE_QUIET, TIME_SLACK, UPLOAD_DIR, Live
 from app import userreaders
 from svcore.analysis import HOLD_OPS, NAN_OPS, SAMPLING_OPS, DerivedDef, OpError, compute, is_discrete
 from svcore.memcache import CACHE as MEMCACHE, own_bytes
+import copy
 import json
 import re
 
@@ -201,6 +202,7 @@ class Store:
         # detected (is_discrete). Kept in the workspace (ws.readAs) and sent here (/api/read_as).
         self.read_as: Dict[str, str] = {}
         # IV perf: the versions of made signals worked out once per moment (`_one_moment`), per thread
+        self._overviews: Dict[str, Tuple[str, dict]] = {}        # `overview` of each recording, with what it was made from
         self._vmemo = threading.local()
         # RG1: recordings joined from several files - {group id: {"name", "members": [run ids], "labels": [part]}};
         # each is also a run (format "group") whose signals link to the members' (svcore/recgroup.py)
@@ -566,7 +568,17 @@ class Store:
         return inv.occurrence_differ(self._source(), runs, top)
 
     def overview(self, run_id: str, rows: Optional[List[str]] = None) -> dict:
-        return inv.overview(self._source(), self.get(run_id).run, run_id, rows, WIDE)
+        # read by every place that says what stands out (eight times for one line): kept while the recording's data, the way it is
+        # read and its edits stay as they are
+        run = self.get(run_id).run
+        if rows or run_id == DERIVED_ID:
+            return inv.overview(self._source(), run, run_id, rows, WIDE)
+        own = run_id + "/"
+        key = repr((self._raw_version(own), [(n, id(sg.data), len(sg.data), sg.unit) for n, sg in run.signals.items()], sorted((str(k), str(v)) for k, v in self.read_as.items()), sorted((k, json.dumps(v, sort_keys=True, default=str)) for k, v in self.transforms.items() if k.startswith(own))))
+        kept = self._overviews.get(run_id)
+        if kept is None or kept[0] != key:
+            kept = self._overviews[run_id] = (key, inv.overview(self._source(), run, run_id, rows, WIDE))
+        return copy.deepcopy(kept[1])
 
     def run_params(self, run_ids: Optional[List[str]] = None) -> Dict[str, Dict[str, float]]:
         return {rid: inv.run_params(self.runs[rid].run, WIDE) for rid in (run_ids or list(self.order))

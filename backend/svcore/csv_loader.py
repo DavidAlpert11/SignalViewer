@@ -166,6 +166,55 @@ def _read_head_lines(filepath: str, n: int, encoding: str = DEFAULT_ENCODING, sk
     return lines
 
 
+_COMMENT = ("#", "%", "//", "'", '"#')
+LEAD_MOST = 60                                           # lines above a header that are looked through
+
+
+def lead_lines(filepath: str, encoding: str = DEFAULT_ENCODING) -> Tuple[int, List[str]]:
+    """How many lines stand above the header, and what they say: comments (# % //), a title, a few words of the one who
+    recorded, blank lines (GEN 7: one `#` line above the header, and the file did not open). None when the first line is
+    the table's own: a commented header with numbers right under it (`# time, x, y`) is a header, and a line is above the
+    table only where a table begins after it - a line of as many cells as the ones after it, numbers among them."""
+    lines = _read_head_lines(filepath, LEAD_MOST, encoding)
+    best: Optional[Tuple[int, List[str]]] = None
+    for k, ln in enumerate(lines[:-2]):
+        if not ln.strip() or ln.lstrip().startswith(_COMMENT):
+            continue
+        after = [x for x in lines[k + 1:k + 6] if x.strip()]
+        for d in (",", ";", "\t", "|", None):
+            n = len(ln.split(d))
+            if n < 2 or not after or d is None and re.search(r"[,;\t|]", after[0]) or any(len(x.split(d)) != n for x in after[:3]):
+                continue
+            # the names first, or numbers from the first line on; a row of units may stand between
+            if any(sum(_is_number(c.strip().strip('"').replace(",", ".") if d != "," else c.strip().strip('"')) for c in x.split(d)) >= max(1, n // 3) for x in after[:2]):
+                best = (k, lines[:k])
+                break
+        if best:
+            break
+    if best is None or not best[0]:
+        return 0, []
+    k, above = best
+    last = next((x for x in reversed(above) if x.strip()), "")
+    if _numeric_line(_split_line(lines[k], ",")) or all(_is_number(c.strip()) for c in re.split(r"[,;\t|]", lines[k]) if c.strip()):
+        # numbers with no names over them: the last line above, where it has as many cells, is the names
+        d = next((q for q in (",", ";", "\t", "|") if q in lines[k]), None)
+        if last and len(last.split(d)) == len(lines[k].split(d)):
+            k = max(i for i in range(k) if lines[i] == last)
+            above = lines[:k]
+    return k, [x.strip() for x in above if x.strip()]
+
+
+def _past_lead(filepath: str, settings: CSVImportSettings) -> Tuple[CSVImportSettings, List[str]]:
+    """The settings with the lines above the header skipped, where nobody said where the header is."""
+    if settings.skip_rows or settings.header_row or not settings.has_header:
+        return settings, []
+    try:
+        k, said = lead_lines(filepath, settings.encoding)
+    except OSError:
+        return settings, []
+    return (replace(settings, skip_rows=k), said) if k else (settings, [])
+
+
 _COMMA_NOT_DECIMAL = re.compile(r",(?!\d)|(?<!\d),")
 
 
@@ -897,7 +946,7 @@ def preview_csv(
     max_rows: int = 20,
 ) -> Tuple[List[List[str]], List[str]]:
     """Preview CSV file without full loading (reads only the first lines)."""
-    settings = _with_fallback_encoding(filepath, settings or CSVImportSettings())
+    settings, _lead = _past_lead(filepath, _with_fallback_encoding(filepath, settings or CSVImportSettings()))
     delimiter = settings.delimiter or detect_delimiter(filepath, skip_rows=settings.skip_rows or 0)
     try:
         lines = [l for l in _read_head_lines(filepath, max_rows, settings.encoding,
@@ -935,6 +984,8 @@ def load_csv(
     if isinstance(settings, dict):
         settings = CSVImportSettings.from_dict(settings)
     settings = _with_fallback_encoding(filepath, settings or CSVImportSettings())
+    asked = settings
+    settings, lead = _past_lead(filepath, settings)
 
     try:
         st = os.stat(filepath)
@@ -1171,7 +1222,7 @@ def load_csv(
         for sg in run.signals.values():
             written = of.get(sg.name, "").strip("[]")
             sg.unit = written if written not in ("", "-") else suffix_unit(sg.name)
-        run.import_settings = settings.to_dict()
+        run.import_settings = asked.to_dict()
         run.time_source = None if time_is_index else columns[time_idx]
         run.time_is_index = time_is_index
         run.original_names = {n: o for n, o in zip(source_columns, columns) if n != o and n != "Time"}
@@ -1181,6 +1232,8 @@ def load_csv(
                                                                  if cached.get(k)},
                                                               **({"sorted": True} if cached.get("timeFalls") else {})}
         run.load_report["timeByName"] = bool(time_by_name)
+        if lead:
+            run.load_report["lead"] = lead[:20]          # what stood above the header: skipped, and said
         if not time_is_index and len(time_array) and float(time_array[0]) > 9e8 and _clock_no_zone(
                 filepath, settings.encoding, skip_lines, delimiter, time_idx):
             run.load_report["noZone"] = True

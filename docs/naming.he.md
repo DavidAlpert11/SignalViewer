@@ -182,9 +182,9 @@ time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,
 
 ### מה כל קבוצה (חלק שלם מהשם שלה)
 
-- **אמת / סימולציה**: `phys`, `physics`, `6dof`, `sixdof`, `six_dof`, `groundtruth`, `ground_truth`, `gt`, `truth`, `true`, `reference`, `sim`, `model`, `plant`, `dyn`
+- **אמת / סימולציה**: `phys`, `phy`, `physics`, `6dof`, `sixdof`, `six_dof`, `groundtruth`, `ground_truth`, `gt`, `truth`, `true`, `reference`, `sim`, `model`, `plant`, `dyn`
 - **פתרון ניווט**: `nav`, `navigation`, `ins`, `ekf`, `ahrs`, `est`, `kf`, `filter`, `fusion`
-- **מקלט**: `gps`, `gnss`, `rtk`, `rcv`, `rx`, `pvt`, `ublox`, `novatel`, `septentrio`, `ppk`, `dgps`
+- **מקלט**: `gps`, `gnss`, `gns`, `rtk`, `rcv`, `rx`, `pvt`, `ublox`, `novatel`, `septentrio`, `ppk`, `dgps`
 
 ### יחידות
 
@@ -193,6 +193,10 @@ time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,
 ### פקודה מול ביצוע
 
 אותו שם עם מילת פקודה לפניו או אחריו - אחרי `_` `-` `.` או ב־camel case - באותו קובץ: `commanded`, `reference`, `setpoint`, `command`, `desired`, `demand`, `target`, `des`, `dem`, `cmd`, `tgt`, `ref`, `set`, `sp`. למשל `roll_cmd` / `roll`, `cmd.roll` / `roll`, `DesRoll` / `Roll`, `RollCmd` / `Roll`, `alt.target` / `alt`. קבוצה של פקודות (`cmd.`, `ref.`, `setpoint.`, `desired.`...) מתאימה בין קבוצות לסיגנל היחיד שנקרא בשם הגזע שלה - `cmd.pos_cmd` / `plant.pos` (אפיקים של Simulink) - אף פעם לא כשיש שני סיגנלים בשם הזה; ה-`D` של ArduPilot מתאים בתוך ההודעה שלו: `CTUN.DAlt` / `CTUN.Alt`, `CTUN.DCRt` / `CTUN.CRt`. כל זוג הוא גרף (הפקודה מקווקוות); איפה שהתגובה לא עוקבת - אירוע.
+
+### שמות שנכתבו אחרת
+
+שם שלא אומר כלום כפי שנכתב נקרא במילים פשוטות, גם לאובייקטים, גם לזוגות וגם לשלבים: camelCase נחתך למילים (`truthLat`, `insVelN`, `guidanceHeadingCmdDeg` / `guidanceHeadingDeg`); תגובה יכולה לומר שהיא כזו (`actual`, `response`, `resp`, `measured`, `meas`, `feedback`, `fb`, `out`): `motor1_cmd` / `motor1_out`, `Position_Command` / `Position_Response`; מילים בשפות אחרות: `rollwinkel` roll, `nickwinkel` pitch, `gierwinkel` yaw, `rollrate` rollrate, `nickrate` pitchrate, `gierrate` yawrate, `querruder` aileron, `hoehenruder` elevator, `höhenruder` elevator, `seitenruder` rudder, `hoehe` alt, `höhe` alt, `geschwindigkeit` speed, `breitengrad` lat, `laengengrad` lon, `längengrad` lon, `kurs` course, `schub` thrust, `drehzahl` rpm, `beschleunigung` acc, `soll` setpoint, `sollwert` setpoint, `ist` actual, `istwert` actual, `wahrheit` truth, `regelung` ctrl, `ziel` target, `wegpunkt` waypoint, `roulis` roll, `tangage` pitch, `lacet` yaw, `vitesse` speed, `consigne` setpoint, `mesure` measured, `poussee` thrust, `poussée` thrust, `verite` truth, `vérité` truth, `alabeo` roll, `cabeceo` pitch, `guinada` yaw, `guiñada` yaw, `altura` alt, `velocidad` speed, `rumbo` course, `consigna` setpoint, `latitud` lat, `longitud` lon, `aleron` aileron, `alerón` aileron, `empuje` thrust, `verdad` truth, `קו_רוחב` lat, `קו_אורך` lon, `גובה` alt, `גלגול` roll, `עלרוד` pitch, `סבסוב` yaw, `כיוון` heading, `קצב_גלגול` rollrate, `קצב_עלרוד` pitchrate, `קצב_סבסוב` yawrate, `מהירות` speed, `תאוצה` acc, `פקודה` cmd, `רצוי` setpoint, `תגובה` response, `נמדד` measured, `אמת` truth, `ניווט` nav, `בקרה` ctrl, `הנחיה` guidance, `הגאים` servo, `מפעילים` actuators, `מאזנות` aileron, `הגה_גובה` elevator, `הגה_כיוון` rudder, `מצערת` throttle, `דחף` thrust, `מנוע` motor, `נקודת_ציון` waypoint, `מטרה` target, `מודל` model, `צפון` north, `מזרח` east. מקור שנשלח בכמה מסגרות (`phys`, `phys_1`, `phys_2` בקובץ CAN) הוא מקור אחד, כשאין שדה שמופיע בשתיים מהן. השמות על המסך נשארים כמו שכתבת.
 
 ### האם הניווט תקין? (IMU)
 

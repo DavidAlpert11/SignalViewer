@@ -1,14 +1,14 @@
 /* WA-6 (owner, 2026-12-24): the bottom line of a run over the tabs of its check - the map: how it ended and how far the
    navigation went; each stage: what is off in it - and the step to take next. Pure (runAnswer.test.ts); the numbers are
    the server's (svcore/chain_answer.py, svcore/chain.py). It never says why: an order of events is not a cause. */
-import type { ChainResult } from "./api";
+import type { ChainResult, StageCard } from "./api";
 import { momentText } from "./moment";
 import type { CheckStep, Tab } from "./store/model";
 import type { Lang, TKey } from "./i18n";
 import { fmtNum, translate } from "./i18n";
 
 /** `short`: the largest finding alone, "" when nothing was found (Settings: one short line) */
-export interface Answer { head: string; lead: string; short: string; next: CheckStep | null }
+export interface Answer { head: string; lead: string; short: string; next: CheckStep | null; /** a stage's small table: a row per aim, per loop, per actuator */ card?: StageCard }
 const ORDER: CheckStep[] = ["map", "navigation", "sensors", "guidance", "control", "actuators", "mixer", "sixdof"];
 const iso = (s: string) => `\u2068${s}\u2069`;
 
@@ -35,15 +35,18 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
   const after = (s: CheckStep) => stepAfter(s, have);
   if (step === "look") return null;                      // any recording: the server's own line (RunAnswerBar LookLine)
-  if (step === "map") {
+  // a recording with no place has no map: what the run came to stands over its first step
+  if (step === "map" || (!have.includes("map") && ch.answer?.front && step === ORDER.find((x) => have.includes(x)))) {
     const a = ch.answer;
     if (!a) return null;
     const head: string[] = [], lead: string[] = [];
     const f = a.front;
-    if (f?.lines.length) {                               // the same sentences the report opens with, how it ended before them
-      const next = navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");
-      return { head: [f.end, f.lines[0]].filter(Boolean).join(" "), lead: [...f.lines.slice(1), f.against].filter(Boolean).join(" "),
-        short: f.short.replace(/\.$/, ""), next };
+    if (f && (f.lines.length || f.none !== undefined)) {     // the same sentences the report opens with, how it ended before them
+      const found = f.stage as CheckStep | undefined;        // the step the first of them is of, else his order
+      const next = step !== "map" ? after(step) : found && found !== "map" && have.includes(found) && !(navFirst(ch) && have.includes("navigation")) ? found : navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");
+      const nav = f.lines.length ? "" : [a.said?.head, a.said?.lead].filter(Boolean).join(" ");
+      return { head: [f.end, f.lines[0] ?? f.none].filter(Boolean).join(" "), lead: [...f.lines.slice(1), nav, f.note, f.absent, f.against].filter(Boolean).join(" "),
+        short: f.short.replace(/\.$/, ""), next, ...(step === "map" ? {} : { card: f.cards?.[step] }) };
     }
     if (a.end) head.push(t(a.end.closing ? "raEndClosing" : "raEndPassed", { d: metres(a.end.d, lang), t: momentText(Math.round(a.end.t * 10) / 10, lang) }));
     // the navigation: how far, from WHAT, or that nothing was there to compare it with - the server's words (app/run_nav.py),
@@ -66,6 +69,19 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
     const worst = ORDER.flatMap((s) => (s === "map" || s === "look" ? [] : ch.stages[s]?.elements ?? [])).find((e) => e.status === "error");
     const short = f ? f.short : site[0]?.text.split("; ")[0] || a.said?.short || missed || (worst ? `${iso(worst.label)}: ${worst.text.split("; ")[0]}` : "");
     return { head: head.join(" "), lead: lead.join(" "), short: short.replace(/\.$/, ""), next };
+  }
+  // a step's own part of the one list of departures (app/departures.py): the first line of a step and of the map agree
+  const mine = ch.answer?.front?.stages;
+  if (mine) {
+    const s = mine[step], n = (ch.stages[step]?.elements ?? []).filter((e) => e.status !== "none" && e.status !== "inactive").length;
+    const card = ch.answer?.front?.cards?.[step];
+    // a stage opens with its one answer, also where nothing departs
+    if (!s) {
+      const ok = card?.ok || (n ? t("raAllOk", { n }) : t("raNotJudged"));
+      return !ch.stages[step]?.elements.length ? null : { head: ok, lead: card?.foot ?? "", short: ok.replace(/\.$/, ""), next: after(step), card };
+    }
+    const more = s.rest.length ? t(s.rest.length === 1 ? "raAlsoOne" : "raAlso", { n: s.rest.length, list: s.rest.slice(0, 4).join(", ") + (s.rest.length > 4 ? " …" : "") }) : "";
+    return { head: s.head, short: s.short, lead: [more && `${more}.`, card?.foot].filter(Boolean).join(" "), next: after(step), card };
   }
   const els = ch.stages[step]?.elements ?? [];
   if (!els.length) return { head: t("raNotJudged"), lead: "", short: "", next: after(step) };

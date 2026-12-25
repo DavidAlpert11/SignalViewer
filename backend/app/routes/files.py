@@ -498,7 +498,7 @@ def _names_answer(run_id: str) -> dict:
     own = nm.own_file(path) if path else None
     return {"file": n["file"], "error": n["error"], "note": n["note"], "pairs": [list(p) for p in n["pairs"]],
             "notPairs": [list(p) for p in n["notPairs"]], "ignore": list(n["ignore"]), "states": list(n["states"]),
-            "roles": dict(n.get("roles") or {}), "objects": list(n.get("objects") or []), "units": dict(n.get("units") or {}), "reference": n.get("reference") or None,
+            "roles": dict(n.get("roles") or {}), "objects": list(n.get("objects") or []), "units": dict(n.get("units") or {}), "reference": n.get("reference") or None, "origin": n.get("origin"),
             "found": found, "canKeep": bool(path),
             "own": bool(own and n["file"] and os.path.abspath(own) == os.path.abspath(n["file"])),
             "wouldWrite": n["file"] or own}
@@ -594,6 +594,18 @@ def run_names_object(run_id: str, body: NamedObject):
     return _names_answer(run_id)
 
 
+class OriginBody(BaseModel):
+    origin: Optional[List[float]] = None          # [lat, lon, alt]; None: taken back
+
+
+@router.post("/api/runs/{run_id}/names/origin")
+def run_names_origin(run_id: str, body: OriginBody):
+    """GEN 7: where a recording in local metres started, typed by a person - kept in its names file: the map, the navigation
+    and the report place it there from then on."""
+    from svcore import names as nm
+    return _keep_in_names(run_id, lambda target: nm.set_origin(target, body.origin))
+
+
 class ReferenceBody(BaseModel):
     reference: Optional[str] = None               # an object's name; None: the usual choice again
 
@@ -602,6 +614,12 @@ class ReferenceBody(BaseModel):
 def run_names_reference(run_id: str, body: ReferenceBody):
     """What the navigation of this recording is compared with (svcore/reference.py's choice corrected): kept in its names
     file, so the map, the checks, the report and the command line all compare with it."""
+    from svcore import names as nm
+    return _keep_in_names(run_id, lambda target: nm.set_reference(target, body.reference))
+
+
+def _keep_in_names(run_id: str, put):
+    """Something of a recording written into its names file (`put(path)`), and the names as they are then."""
     from app.thresholds import recording_of
     from svcore import names as nm
     if run_id not in store.runs:
@@ -611,7 +629,7 @@ def run_names_reference(run_id: str, body: ReferenceBody):
         fail(400, "This is not a recording on the disk (a derived file, a script's output, a live link) - there is no place to keep a names file beside it.")
     target = nm.file_for(path) or nm.own_file(path)
     try:
-        nm.set_reference(target, body.reference)
+        put(target)
     except nm.NamesError as e:
         fail(400, str(e))
     except OSError as e:

@@ -60,7 +60,7 @@ W: Dict[str, Dict[str, Any]] = {
         "ev_more": "{n} more failed events - see Results.", "at_t": "at {t} s", "out_span": "{at} (outside the limit {d} s in all, within {a} – {b})", "out_span0": "{at} (outside the limit within {a} – {b})",
         "how": "**Checked against:** {list}.",
         "how_req": "{f} ({n} criteria)", "how_auto": "the app's own checks (observations)",
-        "how_win": "judged while {how} {t0} – {t1} s", "how_wins": "judged while {how} - each of {n} runs its own window, within {t0} – {t1} s (Coverage)", "airborne": "airborne", "armed": "armed",
+        "how_win": "judged while {how} {t0} – {t1} s", "how_wins": "judged while {how} - each of {n} runs its own window, within {t0} – {t1} s (Coverage)", "airborne": "airborne", "armed": "armed", "working": "working",
         "top": "**What stands out:**", "top_also": "**What else stands out:**", "top_more": "{n} more: {list}. [All of them](#{at}).", "top_more1": "One more: {list}. [Both](#{at}).", 
         "not_checked": "**Not checked:** {list}.", "nc_limit": "acceptable or not (no limit was given)", "top_failed": "**Failed:**",
         # RP-1: what the parts below found that is not a row of the verdict model - the chain's elements off their bounds,
@@ -166,7 +166,7 @@ W: Dict[str, Dict[str, Any]] = {
         "ev_more": "עוד {n} אירועים שנכשלו - ראו תוצאות.", "at_t": "ב-⁨{t}⁩ ש'", "out_span": "{at} (מחוץ לגבול ⁨{d}⁩ ש' בסך הכול, בתוך ⁨{a} – {b}⁩)", "out_span0": "{at} (מחוץ לגבול בתוך ⁨{a} – {b}⁩)",
         "how": "**נבדק מול:** {list}.",
         "how_req": "{f} ({n} קריטריונים)", "how_auto": "הבדיקות של האפליקציה עצמה (תצפיות)",
-        "how_win": "נשפט בזמן {how} {t0} – {t1} ש'", "how_wins": "נשפט בזמן {how} - לכל אחת מ-{n} הריצות חלון משלה, בתוך {t0} – {t1} ש' (כיסוי)", "airborne": "באוויר", "armed": "חמוש",
+        "how_win": "נשפט בזמן {how} {t0} – {t1} ש'", "how_wins": "נשפט בזמן {how} - לכל אחת מ-{n} הריצות חלון משלה, בתוך {t0} – {t1} ש' (כיסוי)", "airborne": "באוויר", "armed": "חמוש", "working": "עובד",
         "top": "**מה בולט:**", "top_also": "**מה עוד בולט:**", "top_more": "ועוד {n}: {list}. [כולן](#{at}).", "top_more1": "ועוד אחת: {list}. [שתיהן](#{at}).", 
         "not_checked": "**לא נבדק:** {list}.", "nc_limit": "האם זה מתקבל על הדעת (לא ניתן גבול)", "top_failed": "**נכשלו:**",
         "top_chain": "**בשרשרת** (הרכיבים שמחוץ לגבולות שלהם - תצפיות):", "top_chain_more": "עוד {n} חורגים או מוגבלים - [טבלת השרשרת](#{at}).",
@@ -610,8 +610,9 @@ def _leading(p: Part, rids: Sequence[str], out: Dict[str, Dict[str, Any]], room:
         if tied["head"]:
             p.say("%s**%s** %s" % ("%s: " % iso(p.store.get(r).name) if len(rids) > 1 else "", tied["head"], tied["lead"]))
     for r in rids if len(rids) <= 2 else ():
-        if out[r]["end"]:
-            p.say(out[r]["end"])
+        said = " ".join(x for x in (out[r]["end"], out[r]["note"], out[r]["absent"]) if x)
+        if said:
+            p.say(said)
     # what a reader might take for checked and was not
     left = [] if after or any(e["normative"] for e in allev) or _declared(p, rids) else [w["nc_limit"]]
     left.append(dw["not"])

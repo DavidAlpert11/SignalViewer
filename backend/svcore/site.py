@@ -120,12 +120,45 @@ def _beside(recording: Optional[str]) -> Tuple[str, Dict[str, Any]]:
         return "", {}
 
 
+_ORIGIN = re.compile(r"origin\W*\s*([-+]?\d{1,2}(?:\.\d+)?)\s*(?:°|deg)?\s*([NS])?[\s,;/]+(?:lon\w*\W*)?([-+]?\d{1,3}(?:\.\d+)?)\s*(?:°|deg)?\s*([EW])?(?:[\s,;/]+(?:alt\w*\W*)?([-+]?\d+(?:\.\d+)?)\s*m\b)?", re.I)
+_NOTES: Dict[Tuple[str, float, int], Optional[List[float]]] = {}
+
+
+def _origin_said(recording: Optional[str]) -> Optional[Dict[str, Any]]:
+    """GEN 7: with no site file - the origin a person typed for this recording (its names file), else the one written above the
+    table by who recorded it ("origin 47.3921 N 9.6512 E 412 m")."""
+    from svcore import names as nm
+    if not recording or recording.startswith("python:") or not os.path.isfile(recording):
+        return None
+    n = nm.resolve(recording)
+    if n.get("origin"):
+        return {"at": n["origin"], "via": os.path.basename(n["file"]), "above": False}
+    if os.path.splitext(recording)[1].lower() not in (".csv", ".txt", ".dat", ".tsv"):
+        return None
+    st = os.stat(recording)
+    key = (recording, st.st_mtime, st.st_size)
+    if key not in _NOTES:
+        from svcore.csv_loader import lead_lines
+        if len(_NOTES) > 200:
+            _NOTES.clear()
+        got = None
+        try:
+            m = next((q for q in (_ORIGIN.search(x) for x in lead_lines(recording)[1]) if q), None)
+        except (OSError, UnicodeError):
+            m = None
+        if m and "." in m.group(1) and "." in m.group(3):                       # whole numbers are as well a grid's
+            lat, lon = float(m.group(1)) * (-1 if (m.group(2) or "").upper() == "S" else 1), float(m.group(3)) * (-1 if (m.group(4) or "").upper() == "W" else 1)
+            got = [lat, lon, float(m.group(5) or 0.0)] if abs(lat) <= 90 and abs(lon) <= 180 else None
+        _NOTES[key] = got
+    return {"at": _NOTES[key], "via": os.path.basename(recording), "above": False} if _NOTES[key] else None
+
+
 def origin_beside(recording: Optional[str]) -> Optional[Dict[str, Any]]:
     """INS-L3: where the local metres of a recording start, when the site file beside it says: {"at": [lat, lon, alt], "via":
     the file's name, "frame": "enu" / "ned" when it is written, "above": the site stands above its origin}."""
     via, s = _beside(recording)
     if not s.get("origin"):
-        return None
+        return _origin_said(recording)
     return {"at": s["origin"], "via": via, "above": s["above"], **({"frame": s["frame"]} if s["frame"] else {})}
 
 

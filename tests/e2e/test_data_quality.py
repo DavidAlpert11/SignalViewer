@@ -26,8 +26,8 @@ def _write(folder):
 def test_messy_file_is_summarised(pg):
     _write(pg.env["data"])
     open_files(pg, "messy.csv")
-    pg.wait_for_function("(window.__sv.state().toasts || []).some(t => t.text.includes('findings in'))", timeout=20000)
-    note = S(pg, "s.toasts.find(t => t.text.includes('findings in')).text")
+    pg.wait_for_function("(window.__sv.state().toasts || []).some(t => t.text.includes('the data itself has'))", timeout=20000)
+    note = S(pg, "s.toasts.find(t => t.text.includes('the data itself has')).text")
     assert "messy.csv" in note and "2 of 3 signals" in note and "missing values (1)" in note and "gaps (2)" in note and "rate changes (2)" in note
     badge = pg.locator(".run-head .dq-badge")
     assert badge.inner_text().strip() == "!"
@@ -76,7 +76,7 @@ def test_one_finding_per_cause_one_door_and_a_card_goes_to_the_place(pg):
     in six words through five doors; the spike was in no list; a card's name only plotted the signal."""
     _bench(pg.env["data"])
     open_files(pg, "bench.csv")
-    pg.wait_for_function("(window.__sv.state().toasts || []).some(t => t.text.includes('findings in'))", timeout=20000)
+    pg.wait_for_function("(window.__sv.state().toasts || []).some(t => t.text.includes('the data itself has'))", timeout=20000)
     # the pill, the rail's mark and the panel say one number in one word: the hole (once) and the spike
     pill = pg.locator(".ov-head .ov-checks")
     pill.wait_for(timeout=20000)
@@ -88,7 +88,7 @@ def test_one_finding_per_cause_one_door_and_a_card_goes_to_the_place(pg):
     pg.wait_for_selector(".plot .u-over")
     pg.evaluate("window.__sv.setState({ cursor: { on: true, dual: true, t1: 10, t2: 12, active: 1 } })")
     # the note's Show is the same door as the pill and the file's "!": the Checks panel on this file
-    pg.locator(".toast", has_text="findings in").locator("button", has_text="Show").click()
+    pg.locator(".toast", has_text="the data itself has").locator("button", has_text="Show").click()
     panel = pg.locator("aside.log-panel")
     pg.wait_for_selector("aside.log-panel .checks[data-checks-ready='1']", timeout=20000)
     assert panel.locator("[data-testid=checks-verdict]").inner_text() == "2 findings"
@@ -96,9 +96,9 @@ def test_one_finding_per_cause_one_door_and_a_card_goes_to_the_place(pg):
     assert cards.count() == 2, cards.all_inner_texts()
     hole = panel.locator(".card[data-quality]")
     assert hole.count() == 1 and hole.get_attribute("data-quality-n") == "3" and "all 3 signals" in hole.inner_text()
-    assert panel.locator(".card[data-flag=gap]").count() == 0 and panel.locator(".card[data-flag=stuck]").count() == 0
+    assert panel.locator(".card[data-flag=gap]").count() == 1 and panel.locator(".card[data-flag=stuck]").count() == 0       # the hole's own card
     spike = panel.locator(".card[data-flag=spike][data-flag-signal=Pressure]")
-    assert spike.count() == 1 and "jumps to" in spike.inner_text()
+    assert spike.count() == 1 and "jumped to 3.5 and back" in spike.inner_text()
     # the spike's name goes there: Pressure joins the active plot, the plots zoom to 30 s, the two cursors stay
     spike.locator(".chk-go").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.some(x => x.sig.endsWith('/Pressure'))")

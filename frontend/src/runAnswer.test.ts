@@ -34,6 +34,25 @@ describe("WA-6: the bottom line of a run", () => {
     // nothing in the list: the server's short line, not the navigation's own
     expect(map(ch({ nav: [nav()], front: { ...front, end: "", lines: [], more: 0, short: "" } })).short).toBe("");
   });
+  it("a healthy run: nothing stands out, how it ended, what it has nothing of - and each step reads the same list", () => {
+    const front = { end: "", lines: [], more: 0, short: "", against: "Compared with 6dof, the truth.", none: "Nothing stands out.", note: "The recording ends in the air, 30 m above where it began.", absent: "Not in the recording: guidance.", stage: "", stages: {} };
+    const quiet = { ...said, head: "ins was off by up to 1.5 m, at 200 s.", lead: "", leads: false, short: "" };
+    const c = ch({ nav: [nav({ max: 1.5, times: 0.5 })], said: quiet, front }, { control: { status: "ok", elements: [el("ctrl.p", "ok"), el("ctrl.q", "limit", "slow")] } });
+    const a = map(c);
+    expect(a.head).toBe("Nothing stands out.");
+    expect(a.lead).toBe("ins was off by up to 1.5 m, at 200 s. The recording ends in the air, 30 m above where it began. Not in the recording: guidance. Compared with 6dof, the truth.");
+    expect(a.short).toBe("");
+    expect(answerOf(c, "control", HAVE, "en")!.head).toBe("Nothing is off in this step (2 checks).");
+  });
+  it("no place in the recording, so no map: what it came to stands over its first step, and the next is where the first departure is", () => {
+    const s = { head: "act.fin2 stopped moving and stood at 4 deg, from 12.5 s to the end.", short: "act.fin2 stopped moving and stood at 4 deg, from 12.5 s to the end", rest: ["act.fin3 not moving"] };
+    const front = { end: "", lines: [s.head], more: 0, short: s.short, against: "", none: "", note: "", absent: "Not in the recording: a navigation solution, guidance.", stage: "actuators", stages: { actuators: s } };
+    const stages = { control: { status: "ok", elements: [el("ctrl.p", "ok")] }, actuators: { status: "error", elements: [el("act.fin2", "error", "off")] } } as ChainResult["stages"];
+    const c = ch({ ref: null, kind: "none", front }, stages), have: CheckStep[] = ["control", "actuators"];
+    expect(answerOf(c, "control", have, "en")).toEqual({ head: s.head, lead: "Not in the recording: a navigation solution, guidance.", short: s.short, next: "actuators" });
+    expect(answerOf(c, "actuators", have, "en")).toEqual({ head: s.head, lead: "One more is off: act.fin3 not moving.", short: s.short, next: null });
+    expect(answerOf(c, "map", ["map", "guidance", "control", "actuators"], "en")!.next).toBe("actuators");
+  });
   it("a navigation within its GNSS's usual error: on to guidance; no GNSS known: against what is usual in the run", () => {
     const near = ch({ nav: [nav({ max: 1.5, times: 0.5, seconds: 0.08 })] });
     expect(navFirst(near)).toBe(false);
@@ -61,6 +80,16 @@ describe("WA-6: the bottom line of a run", () => {
     const a = answerOf(c, "control", HAVE, "en")!;
     expect([plain(a.head), plain(a.lead), a.next]).toEqual(["ctrl.q: off its command for 9.8 s", "largest 8 at 161 s. One more is off: ctrl.roll.", "sixdof"]);
     expect(answerOf(c, "sixdof", HAVE, "en")).toEqual({ head: "Nothing is off in this step (1 check).", lead: "", short: "", next: null });
+  });
+  it("GEN 8: a stage opens with its one answer, also where nothing departs, and the table that proves it", () => {
+    const card = (ok: string) => ({ ok, cols: ["To", "Nearest"], rows: [{ cells: ["Waypoint 1", "7.4 m"], off: false, ids: [], t: 3 }], foot: "Reached: within 50 m." });
+    const front = { end: "", lines: [], more: 0, short: "", against: "", none: "Nothing stands out.", stages: {}, cards: { guidance: card("Every waypoint was reached (6), the farthest pass at 7.4 m."), control: card("") } };
+    const c = ch({ front } as never, { guidance: { status: "ok", elements: [el("waypoints", "ok")] }, control: { status: "ok", elements: [el("ctrl.p", "ok")] } } as never);
+    const a = answerOf(c, "guidance", HAVE, "en")!;
+    expect([a.head, a.short, a.lead, a.card?.rows.length]).toEqual(["Every waypoint was reached (6), the farthest pass at 7.4 m.", "Every waypoint was reached (6), the farthest pass at 7.4 m", "Reached: within 50 m.", 1]);
+    expect(answerOf(c, "control", HAVE, "en")!.short).toBe("Nothing is off in this step (1 check)");
+    // a recording with no map: the run's own line over its first stage, and that stage's table under it
+    expect(answerOf(c, "guidance", ["guidance", "control"], "en")!.card?.cols).toEqual(["To", "Nearest"]);
   });
   it("one short line: the largest finding alone, in the server's words; nothing found - nothing", () => {
     const wp = { k: 3, d: 150, t: 139.9, believed: 2.5 }, quiet = { ...said, leads: false, short: "" };

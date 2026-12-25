@@ -10,7 +10,8 @@ import { openMenu } from "./Overlays";
 import { intersect, saveCondition, union } from "../conditions";
 import { inkOn, stateColor } from "../values";
 import { glanceLabel } from "../templates";
-import { flagEvents, gapsSaid, qualityCauses, settleCursors, userPair } from "../quality";
+import { gapsSaid, qualityCauses, settleCursors, userPair } from "../quality";
+import { dataNotes, quietEvents, useStandouts } from "../standouts";
 import { packSegs, segIndexAt, type Seg } from "../stripSegs";
 import { useSize } from "./chartUtil";
 import { SIGNAL_MIME } from "./PlotView";
@@ -19,12 +20,11 @@ import { addStateRows, droppedIds, rowKey, setOverviewNow, stateChoices as rowCh
 const PHASE_COLORS = ["#7F77DD", "#1D9E75", "#D85A30", "#378ADD", "#BA7517", "#888780", "#D4537E", "#639922"];
 const hue = (label: string) => PHASE_COLORS[[...label].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % PHASE_COLORS.length];
 const SEL_COLOR = "#E5534B";
-/** D7 / D14: what the Checks view would say about a run, in two numbers - failed (declared criteria broken: limits,
- *  the checks file, the user's profile rules) and to look at (observations: quality issues, the log's findings) - as ChecksView's `Checks` counts them.
+/** D7 / D14: how many declared criteria failed (limits, the checks file, the user's profile rules), as ChecksView's `Checks`
+ *  counts them; what the app found by itself is one list (standouts.ts).
  *  null until every part has answered. */
-function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean): { bad: number; warn: number; checked: boolean } | null {
+function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean): { bad: number; checked: boolean } | null {
   const tabs = useApp((s) => s.ws.tabs);
-  const lang = useApp((s) => s.lang);
   const q = useApp((s) => (runId ? s.quality[runId] : undefined));
   const dataVersion = useApp((s) => s.dataVersion);
   const items = useMemo(() => {
@@ -39,7 +39,6 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean)
   const besideKey = useApp((s) => s.siteModelsKey);                 // a checks file put beside the recording
   const cfile = useChecksFile(off ? undefined : runId, `${dataVersion}|${besideKey}`);
   const [health, setHealth] = useState<HealthReport | null | "none">(null);
-  const [healthFailed, setHealthFailed] = useState(false);
   useEffect(() => {
     if (!runId || off || q || !useApp.getState().runs.some((r) => r.id === runId)) return;
     api.runQuality(runId).then((r) => useApp.setState((s) => ({ quality: { ...s.quality, [runId]: r } }))).catch(() => {});
@@ -54,23 +53,18 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean)
     let gone = false;
     if (!runId || off || !isLog) { setHealth("none"); return; }
     setHealth(null);
-    // OR-S3b: a health check that did not run counts as a point to look at (Checks says which) - never as "no findings"
-    api.runHealth(runId).then((r) => { if (!gone) { setHealth(r ?? "none"); setHealthFailed(false); } })
-      .catch(() => { if (!gone) { setHealth("none"); setHealthFailed(true); } });
+    // (a health check that did not run: Checks says so)
+    api.runHealth(runId).then((r) => { if (!gone) setHealth(r ?? "none"); }).catch(() => { if (!gone) setHealth("none"); });
     return () => { gone = true; };
   }, [runId, off, isLog, dataVersion]);
   if (!runId || off || lim === null || !q || health === null || cfile === null) return null;
   const h = health === "none" ? null : health;
   const cf = checksFileCounts(cfile);
   // RV2: "0 failed" only when something was checked - with no limits it says so (it read as a pass)
-  // TM8: failed = declared criteria only (limits, the checks file, the user's own profile rules); the log's findings
-  // and the data quality are observations - "to look at", never failed (as the Checks panel and the report count)
+  // TM8: failed = declared criteria only (limits, the checks file, the user's own profile rules)
   const rules = h ? h.findings.filter((f) => f.code === "rule") : [];
   const ruleBad = rules.filter((f) => f.level === "error").length;
   return { bad: Object.values(lim).filter((x) => !x.pass).length + ruleBad + cf.bad,
-    // US-1: a cause is one finding, whatever the number of signals that share it (as the Checks panel's cards)
-    warn: qualityCauses(q, lang).length + (h ? h.errors + h.warnings - rules.filter((f) => f.level !== "ok").length : 0)
-      + (healthFailed && isLog ? 1 : 0),
     checked: items.length > 0 || rules.length > 0 || cf.bad + cf.ok + cf.ne > 0 };
 }
 
@@ -172,16 +166,18 @@ export default function OverviewStrip() {
   }, [rid, dataVersion, hidden, glanceKey]);
   // OR-N1 / OR-D6: counted even with the strip folded away - the Checks button's mark (shell/panels Rail) reads them
   const checks = useCheckCounts(rid, !!run?.log, false);
-  const nFlags = flagEvents(ov?.flags).length;
-  // US-1: findings = what the app found by itself, counted once - data quality by cause, the log's own check, the
-  // automatic flags (a gap flag that a data-quality cause already says is that finding, not a second one)
+  // GEN: one list of what stands out (app/departures.py) is what is counted and marked, here and in every other place; what
+  // else was seen has its own name: short events that are not unusual, notes on the data itself
+  const list = useStandouts(rid);
   const quality = useApp((s) => (rid ? s.quality[rid] : undefined));
-  const nFound = useMemo(() => {
-    if (!checks) return 0;
-    return checks.warn + flagEvents(ov?.flags, gapsSaid(qualityCauses(quality, lang), ov?.flags, run?.timeOffset ?? 0)).length;
-  }, [checks, quality, ov, lang, run?.timeOffset]);
+  const nFound = list?.n ?? 0;
+  const { quiet, notes } = useMemo(() => {
+    const causes = qualityCauses(quality, lang), off = run?.timeOffset ?? 0;
+    return { quiet: list === undefined ? [] : quietEvents(list, ov?.flags, gapsSaid(causes, ov?.flags, off)), notes: list === undefined ? [] : dataNotes(list, causes, off) };
+  }, [quality, ov, lang, run?.timeOffset, list]);
+  const others = [quiet.length ? t(quiet.length === 1 ? "quietOne" : "quietN", { n: quiet.length }) : "", notes.length ? t(notes.length === 1 ? "dataNoteOne" : "dataNoteN", { n: notes.length }) : ""].filter(Boolean);
   useEffect(() => {
-    // the rail's mark, the pill and the panel's verdict say one number
+    // the rail's mark, the pill and the panel's verdict say one number - and what failed or was found is still being read: none yet
     const mark = checks && (checks.bad || nFound) ? { bad: checks.bad, warn: nFound } : null;
     const was = useApp.getState().checksMark;
     if ((was?.bad ?? 0) !== (mark?.bad ?? 0) || (was?.warn ?? 0) !== (mark?.warn ?? 0)) useApp.setState({ checksMark: mark });
@@ -223,14 +219,19 @@ export default function OverviewStrip() {
     const span = Math.max(ov.end - ov.start, 1e-9);
     const trackPx = Math.max(200, rowsW - 110);              // the rows less their labels' column
     const near = span * 22 / trackPx;                         // a marker (12 - 18 px) and air between
-    const out: { a: number; b: number; items: RunOverview["flags"] }[] = [];
-    for (const f of [...ov.flags].sort((x, y) => x.a - y.a)) {
+    type Mark = { a: number; b: number; text: string; id: string | null };
+    const marks: Mark[] = [
+      ...(list?.items ?? []).flatMap((q) => q.spans.map(([a, b]) => ({ a, b, text: q.short + (q.also.length ? ` + ${q.also.join(", ")}` : ""), id: q.id }))),
+      ...quiet.map(({ f, with: w }) => ({ a: f.a, b: f.b, text: flagWords(t, lang, f) + (w.length ? ` +${w.length}` : ""), id: null }))];
+    const out: { a: number; b: number; items: Mark[]; n: number }[] = [];
+    for (const f of marks.sort((x, y) => x.a - y.a)) {
       const last = out[out.length - 1];
       if (last && f.a - last.a < near) { last.items.push(f); last.b = Math.max(last.b, f.b); }
-      else out.push({ a: f.a, b: f.b, items: [f] });
+      else out.push({ a: f.a, b: f.b, items: [f], n: 0 });
     }
+    for (const c of out) c.n = new Set(c.items.flatMap((x) => (x.id ? [x.id] : []))).size;      // (the number on a mark is of the list's items)
     return out;
-  }, [ov, rowsW]);
+  }, [ov, rowsW, list, quiet, lang, t]);
   // US-1: the how-to line (click / Ctrl+click / double-click on a row's stretches) is the head's tooltip only - in
   // the stage bar it explained clicks on something a first file does not have
   // the selection's stretches: "or" within a row, "and" across rows
@@ -313,7 +314,6 @@ export default function OverviewStrip() {
   const pct = (x: number) => `${Math.max(0, Math.min(100, ((x - (ov?.start ?? 0)) / span) * 100))}%`;
   const width = (a: number, b: number) => `${Math.max(0.2, ((Math.min(b, ov!.end) - Math.max(a, ov!.start)) / span) * 100)}%`;
   const view = plot ? ranges[rangeKey(tab, plot)] : null;
-  const flagText = (f: RunOverview["flags"][0]) => flagWords(t, lang, f);
   const go = (a: number, b: number, keepPair = false) => {
     const pad = Math.max((b - a) * 0.5, 1);
     // US-1: a finding's marker zooms to its place; two cursors the user put (around something else) stay there
@@ -326,7 +326,6 @@ export default function OverviewStrip() {
     pick: (k, label, add) => { const r = rows.find((x) => keyOf(x) === k); if (r) { pick(r, label, add); } },
     go,
   };
-  const bad = (k: string) => k === "saturated" || k === "gap";
   const inRun = (x: number | null): x is number => x !== null && !!ov && x >= ov.start && x <= ov.end;
   const curLines = [
     ...(cursor.on && inRun(cursor.t1) ? [{ x: cursor.t1, cls: "c1" }] : []),
@@ -398,9 +397,11 @@ export default function OverviewStrip() {
       {view && ov && <div className="ov-view" style={{ left: pct(view[0]), width: width(view[0], view[1]) }} title={t("ovView")} />}
       {!flagsOver && curMarks}
       {clusters.map((c, i) => (
-        <button key={i} className={`ov-flag${c.items.some((f) => bad(f.kind)) ? " bad" : ""}${c.items.length > 9 ? " wide" : ""}`} style={{ left: pct(c.a) }}
-          title={`${t("ovFlagPrefix")}\n${c.items.map(flagText).join("\n")}`} aria-label={c.items.map(flagText).join("; ")} onClick={() => go(c.a, c.b, true)}>
-          {c.items.length > 1 ? c.items.length : ""}
+        <button key={i} className={`ov-flag${c.n ? " bad" : " quiet"}${c.n > 9 ? " wide" : ""}`} data-n={c.n} style={{ left: pct(c.a) }}
+          title={[...(c.n ? [t("ovFlagPrefix"), ...new Set(c.items.filter((x) => x.id).map((x) => x.text))] : []),
+            ...(c.items.some((x) => !x.id) ? [t("ovQuietPrefix"), ...c.items.filter((x) => !x.id).map((x) => x.text)] : [])].join("\n")}
+          aria-label={c.items.map((x) => x.text).join("; ")} onClick={() => go(c.a, c.b, true)}>
+          {c.n > 1 ? c.n : ""}
         </button>
       ))}
     </div>
@@ -414,7 +415,7 @@ export default function OverviewStrip() {
           <select className="ov-file" value={rid} onChange={(e) => { setChosen(e.target.value); useApp.setState({ stripSel: null }); }} aria-label={t("ovFile")} title={t("ovFileWhich")}>
             {files.map((f) => <option key={f.id} value={f.id}>{fileLabel(runs, f.id)}</option>)}
           </select>
-        ) : <span className="ov-name">{fileLabel(runs, rid!)}</span>}
+        ) : <bdi className="ov-name">{fileLabel(runs, rid!)}</bdi>}
         {/* N6 (student review): with several files the length is this file's, not the time bar's (a 10 s CSV beside a
             246 s log read as "the" length) - said so */}
         {ov && <span className="muted ov-sum">{t(files.length > 1 ? "ovSummaryFile" : "ovSummary2", { d: fmtNum(ov.end - ov.start, lang, 4), f: ov.flags.length })}
@@ -444,11 +445,11 @@ export default function OverviewStrip() {
         {/* review R2 (round 2): the same parts as the Checks panel's verdict - the automatic flags counted too */}
         {/* US-1: with nothing declared the pill is what was found ("2 findings"); "Checks:" only once something of the
             user's was judged - "no limits set" on a first file read as a fault */}
-        {checks && (checks.bad > 0 || nFound > 0) && (() => {
-          const found = nFound ? [nFound === 1 ? t("findingsOne") : t("findingsN", { n: nFound })] : [];
+        {checks && list !== undefined && (checks.bad > 0 || nFound > 0 || others.length > 0) && (() => {
+          const found = nFound ? [nFound === 1 ? t("findingsOne") : t("findingsN", { n: nFound })] : others.slice(0, 1);
           return (
-          <button className={`chipbtn ov-checks ${checks.bad ? "bad" : "warn"}`} data-bad={checks.bad} data-warn={checks.warn} data-flags={nFlags} data-found={nFound}
-            title={`${t("ovChecksHint")}\n${t("chkCovers", { n: ov?.scanned ?? 0 })}`} onClick={() => useApp.setState({ panel: "log", checksRun: rid ?? null })}>
+          <button className={`chipbtn ov-checks ${checks.bad ? "bad" : nFound ? "warn" : "quiet"}`} data-bad={checks.bad} data-found={nFound} data-quiet={quiet.length} data-notes={notes.length}
+            title={`${t("ovChecksHint")}${others.length ? `\n${t("alsoSeen", { list: others.join(" · ") })}` : ""}\n${t("chkCovers", { n: ov?.scanned ?? 0 })}`} onClick={() => useApp.setState({ panel: "log", checksRun: rid ?? null })}>
             {checks.bad || checks.checked
               ? t("ovChecksLine", { list: [checks.bad ? t("chkBad", { n: checks.bad }) : t("ovNoneFailed"), ...found].join(" · ") })
               : found[0]}</button>);
@@ -459,8 +460,8 @@ export default function OverviewStrip() {
       <div className="ov-rows" ref={rowsRef}
         style={align ? { gridTemplateColumns: `${align.lab}px 1fr`, paddingRight: align.end } : undefined}>
         {/* UR9: the flags' row only with flags, its name short enough for the label column (the hint says the rest) */}
-        {!flagsOver && nFlags > 0 && <span className="ov-label ov-flags-label muted" title={t("ovFlagsHint")}>{t("ovFlags")}</span>}
-        {!flagsOver && nFlags > 0 && flagsTrack}
+        {!flagsOver && clusters.length > 0 && <span className="ov-label ov-flags-label muted" title={t("ovFlagsHint")}>{t("ovFlags")}</span>}
+        {!flagsOver && clusters.length > 0 && flagsTrack}
         {rows.map((r, i) => {
           const cond = r.kind === "cond" ? conds.find((c) => c.id === r.id) : undefined;
           return [
