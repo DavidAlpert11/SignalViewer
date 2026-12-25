@@ -33,6 +33,12 @@ def times_second(u: str) -> str:
     return u[:-2] if u.endswith("/s") and len(u) > 2 else f"{u}·s"
 
 
+def rate_time(u: Optional[str]) -> Optional[str]:
+    """ "h" for lb/h, "min" for L/min: the time a rate counts in, when it is not the second"""
+    m = re.match(r"^[^/]+/(h|hr|min)$", (u or "").strip())
+    return m and {"hr": "h"}.get(m.group(1), m.group(1)) or None
+
+
 def _same(units: Sequence[Optional[str]]) -> Optional[str]:
     us = set(units)
     return units[0] if len(us) == 1 and units and units[0] else None
@@ -113,6 +119,8 @@ def _expr_unit(n: ast.AST, units: Dict[str, Optional[str]]) -> Optional[str]:
                 if v is None or v == 0:
                     return None
                 k = k / v if inv else k * v
+        if u.endswith("·s") and rate_time(u[:-2]) and math.isclose(k, 1 / {"h": 3600, "min": 60}[str(rate_time(u[:-2]))], rel_tol=1e-9):
+            return u[:-2].rpartition("/")[0]             # integ(Flow [lb/h]) / 3600: lb
         if u.lower() in _DEG and math.isclose(k, math.pi / 180, rel_tol=1e-4):
             return "rad"
         if u.lower() in _RAD and math.isclose(k, 180 / math.pi, rel_tol=1e-4):
@@ -143,6 +151,8 @@ def infer_unit(op: str, params: dict, source_units: Sequence[Optional[str]]) -> 
     if op == "derivative":
         return per_second(units[0]) if units[0] else None
     if op == "integral":
+        if units[0] and params.get("per") and params["per"] == rate_time(units[0]):
+            return units[0].rpartition("/")[0]
         return times_second(units[0]) if units[0] else None
     if op == "vector":                                  # ANC: svcore/vectors.py
         fn = str(params.get("fn", ""))

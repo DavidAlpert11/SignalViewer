@@ -1,4 +1,5 @@
 import DiffChart from "./DiffChart";
+import { momentText } from "../moment";
 import { moveFile } from "../sync";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type CompareAllRow, type CompareRow, type ParamDiff, type TolEntry, type Tolerances } from "../api";
@@ -208,7 +209,7 @@ export default function ComparePanel() {
     ? { title: `${segState} = ${valueText(segValue)} · ${occText(segOcc)}`,
         windows: Object.fromEntries(segWin.filter((w) => w.t0 !== undefined).map((w) => [w.run, [w.t0!, w.t1!] as [number, number]])) }
     : over === "cursors" && span
-      ? { title: t("anbOverSpanTitle", { a: fmtNum(span[0], lang, 4), b: fmtNum(span[1], lang, 4) }), span: true,
+      ? { title: t("anbOverSpanTitle", { a: momentText(span[0], lang, 4), b: momentText(span[1], lang, 4) }), span: true,
           windows: Object.fromEntries(chosen.map((rid) => [rid, span])) }
       : null;
   // in segment mode only the files where the segment was found take part
@@ -543,7 +544,7 @@ export default function ComparePanel() {
               <li key={w.run} className={w.t0 === undefined ? "missing" : ""}>
                 <span className="run-dot" style={{ background: runColor(w.run) }} /><span className="nm">{runName(w.run)}</span>
                 <span className="when">{w.t0 !== undefined
-                  ? t("segAt", { t0: fmtNum(w.t0, lang, 4), d: fmtNum(w.t1! - w.t0, lang, 3) })
+                  ? t("segAt", { t0: momentText(w.t0, lang, 4), d: fmtNum(w.t1! - w.t0, lang, 3) })
                   : w.missing === "signal" ? t("segNoSignal") : t("segNotFound", { n: w.count ?? 0 })}</span>
               </li>))}
           </ul>}

@@ -38,7 +38,7 @@
  },
  "src/components/MapStory.tsx": {
   "react(immutability)": 1,
-  "react(refs)": 14,
+  "react(refs)": 13,
   "react(set-state-in-effect)": 1
  },
  "src/components/MessagesPanel.tsx": {
@@ -88,7 +88,7 @@
   "react(set-state-in-effect)": 1
  },
  "src/components/Tour.tsx": {
-  "react(only-export-components)": 2,
+  "react(only-export-components)": 1,
   "react(set-state-in-effect)": 1
  },
  "src/components/TransformDialog.tsx": {

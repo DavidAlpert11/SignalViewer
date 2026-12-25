@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { momentText } from "../moment";
 import { api, type SignalInfo } from "../api";
 import SignalField from "./SignalField";
 import { wrapFor } from "../similar";
@@ -51,7 +52,7 @@ export default function ErrorSegments({ a, b, alignment }: { a: string; b: strin
             {res.rows.map((r, i) => (
               <tr key={i} className={r.rms === worst && res.rows.length > 1 ? "worst" : ""}>
                 <td><button className="linklike" onClick={() => zoom(r.t0, r.t1)} title={t("errZoom")}>{(r.label ?? fmtNum(r.value, lang, 4)) + (r.occurrence > 1 ? ` #${r.occurrence}` : "")}</button></td>
-                <td>{fmtNum(r.t0, lang, 5)} · {fmtNum(r.t1 - r.t0, lang, 3)} s</td>
+                <td>{momentText(r.t0, lang, 5)} · {fmtNum(r.t1 - r.t0, lang, 3)} s</td>
                 <td>{f(r.rms)}</td><td>{f(r.mean)}</td>
                 <td><button className="linklike" onClick={() => actions.goToTime(r.tMaxAbs!)} title={t("logGoTo")}>{f(r.maxAbs)}</button></td>
               </tr>

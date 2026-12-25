@@ -16,6 +16,8 @@ export const undoHooks = new WeakMap<Workspace, () => void>();
    of the workspace they restore. `savedRev` is the revision last saved to (or opened from) a session file:
    the work is unsaved while they differ - and saved again when Undo returns to that very workspace. */
 let lastRev = 0;
+/** NC2-B: told of each Undo / Redo - what a step changed on the server goes with it (madeHistory.ts) */
+export const wsSteps: { moved?: (from: Workspace, to: Workspace, undo: boolean) => void } = {};
 const revOf = new WeakMap<Workspace, number>();
 const rev = (ws: Workspace) => revOf.get(ws) ?? 0;
 
@@ -27,7 +29,7 @@ export interface WorkspaceSlice {
   wsRev: number;
   savedRev: number;
   /** join: part of the step just made (one Undo takes both back) - e.g. the condition a made signal brings along */
-  commit: (fn: (ws: Workspace) => Workspace, opts?: { join?: boolean }) => void;
+  commit: (fn: (ws: Workspace) => Workspace, opts?: { join?: boolean; /** a step also when the workspace is the same: something beside it changed (madeHistory.ts) */ force?: boolean }) => void;
   undo: () => void;
   redo: () => void;
   /** W10: the workspace as it is now is in a session file (saved, or just opened) */
@@ -44,7 +46,7 @@ export const workspaceSlice = (set: StoreApi<AppState>["setState"], get: StoreAp
   commit: (fn, opts) => {
     const prev = get().ws;
     const next = fn(clone(prev));
-    if (JSON.stringify(next) === JSON.stringify(prev)) return;
+    if (!opts?.force && JSON.stringify(next) === JSON.stringify(prev)) return;
     revOf.set(prev, get().wsRev);
     revOf.set(next, ++lastRev);
     const past = opts?.join && get().past.length ? get().past : [...get().past.slice(-99), prev];
@@ -59,12 +61,14 @@ export const workspaceSlice = (set: StoreApi<AppState>["setState"], get: StoreAp
     revOf.set(ws, get().wsRev);
     const back = past[past.length - 1];
     set({ ws: back, wsRev: rev(back), past: past.slice(0, -1), future: [ws, ...future], toasts: dropWsUndo(get().toasts) });
+    wsSteps.moved?.(ws, back, true);
   },
   redo: () => {
     const { past, ws, future } = get();
     if (!future.length) return;
     revOf.set(ws, get().wsRev);
     set({ ws: future[0], wsRev: rev(future[0]), future: future.slice(1), past: [...past, ws], toasts: dropWsUndo(get().toasts) });
+    wsSteps.moved?.(ws, future[0], false);
   },
   markSaved: () => set({ savedRev: get().wsRev }),
 });

@@ -1201,7 +1201,7 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
             at = clock_splits(float(lo), float(hi))
             ax.xaxis.set_major_locator(FixedLocator(at))
             ax.xaxis.set_major_formatter(FixedFormatter(clock_ticks(at) or []))
-        ax.set_xlabel(_bidi(("שעה [UTC]" if clock else "זמן [ש']") if he else "Time [UTC]" if clock else "Time [s]", he), color=th["axis"], fontsize=7)
+        ax.set_xlabel(_bidi(("שעה" if clock else "זמן [ש']") if he else "Time of day" if clock else "Time [s]", he), color=th["axis"], fontsize=7)
     if mode == "time":
         for c in pdata.get("conds") or []:                   # RP: the conditions shaded as in the app (a moment stays a line)
             for a, b in c.get("iv") or []:

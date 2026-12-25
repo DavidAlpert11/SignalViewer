@@ -40,7 +40,7 @@ export async function offerStart(runId: string, files = 1, auto = false, chain =
       if (cmp) {
         const card: StartCard = { runId, template: { id: cmp.id, name: cmp.name, fit: 1 }, health: null, files };
         useApp.setState({ startCard: card });
-        if (auto) await openSuggested(card);           // T48: an example opens ready to look at
+        if (auto) await openSuggested(card, false);           // T48: an example opens ready to look at
       }
     } catch { /* no suggestion */ }
     return;
@@ -86,7 +86,7 @@ export async function offerStart(runId: string, files = 1, auto = false, chain =
   const card: StartCard = { runId, template, health, golden };
   useApp.setState({ startCard: card, findingsOpen: false });
   if (auto && template && !golden) {
-    await openSuggested(card);      // T48: an example opens ready to look at
+    await openSuggested(card, false);      // T48: an example opens ready to look at
     // WA-8: what stands out in the recording is said over the view it opened with
     if (chain) useApp.getState().commit((w) => { const tb = w.tabs.find((x) => x.id === w.activeTab); if (tb && !tb.check) tb.check = "look"; return w; });
   }
@@ -96,7 +96,7 @@ export async function offerStart(runId: string, files = 1, auto = false, chain =
 export const isEmptyStart = () => !useApp.getState().ws.tabs.some(tabHasContent);
 
 /** "Open it": the suggested template on that file, as the library would open it. */
-export async function openSuggested(card: StartCard) {
+export async function openSuggested(card: StartCard, asked = true) {
   const st = useApp.getState();
   if (!card.template) return;
   try {
@@ -112,7 +112,7 @@ export async function openSuggested(card: StartCard) {
     const res = await applyTemplate(t, all, b.bind, defaultsOf(t, all), on ? { on } : {});     // U1: no question here
     // the view is open: the card keeps only the log's findings (each a click from its moment), if any
     useApp.setState({ startCard: card.health?.length ? { ...card, template: null } : null, findingsOpen: false });
-    announceOpened(t, res);
+    announceOpened(t, res, false, asked);
   } catch (e) {
     st.toast({ kind: "error", text: String((e as Error).message) });
   }

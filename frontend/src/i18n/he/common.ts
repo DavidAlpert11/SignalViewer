@@ -16,6 +16,7 @@ export const he: typeof en = {
   allPlots: "כל הגרפים",
   binImportNote: "לוג של ArduPilot לא צריך הגדרות: לכל סוג הודעה ציר זמן משלו (TimeUS), חיישנים מרובים מופרדים (IMU[0], IMU[1]) והיחידות נלקחות מהלוג.",
   unchangedN: "{n} ללא שינוי",
+  ftShort: "נשמר {time}",
   ftSaved: "הקובץ נשמר ב־{time} (הגרסה המוצגת)",
   ftRead: "נקרא לאפליקציה ב־{time}",
   ftNewer: "נשמר שוב ב־{time} - בדיסק יש גרסה חדשה יותר",

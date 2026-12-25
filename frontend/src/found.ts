@@ -245,7 +245,7 @@ async function endToEnd(run: RunInfo) {
   const mapTab = await drawRunMap(run, ch);
   await navigationCheck(run, ch);
   if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res: ch! } } }));
-  const tabs = ch ? chainTabs(ch) : [];
+  const tabs = ch ? chainTabs(ch, (k) => { const w = `chkIs_${k}`, s = translate(L, w as TKey); return s === w ? "" : s; }) : [];
   if (ch && tabs.length) { await turnsDrawn(tabs, ch); actions.plotTabs(tabs); }
   else endToEndByNames(run);
   if (mapTab) actions.switchTab(mapTab);
@@ -382,7 +382,9 @@ async function navigationCheck(run: RunInfo, ch: ChainResult | null = null): Pro
   if (!made.length && !off) return [];
   // only the physics model is recorded: it is checked against itself, and no navigation is said to be there
   const model = !!ch && !ch.plan.stages.includes("navigation");
-  actions.plotTabs([{ name: translate(st.lang, model ? "fndModelTab" : "fndNavTab"), check: model ? "sixdof" : "navigation", cols: 1, plots: [
+  // (its mark, as every other stage's tab has one: without it the navigation read as passed)
+  const mark = ch ? `${CHAIN_MARK[ch.stages[model ? "sixdof" : "navigation"]?.status ?? "none"] ?? "?"} ` : "";
+  actions.plotTabs([{ name: mark + translate(st.lang, model ? "fndModelTab" : "fndNavTab"), check: model ? "sixdof" : "navigation", cols: 1, plots: [
     ...(off ? [{ title: translate(st.lang, "navTitle_off", { name: off.name, ref: off.ref }), ids: [off.id] }] : []),
     ...made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] }))] }]);
   // each residual's threshold as its limit: drawn, and its stretches among the events
@@ -556,8 +558,14 @@ export const manyFiles = (cands: Candidate[]) => new Set(cands.map((c) => c.runI
 /** AU2: truth and navigation on a map (added when missing), the truth the reference, the navigation solution the
  *  compared one, and *Compare objects…* opened on them. */
 async function compareTruthNav(pair: { truth: Candidate; nav: Candidate }) {
-  const missing = [pair.truth, pair.nav].filter((c) => !isAdded(c, tabMap(), derivedSignals()));
-  const plotId = missing.length ? (await addFoundObjects(missing)).plotId : tabMap()?.id ?? null;
+  // the map that has them both already, wherever it is; else a tab of its own - never one more plot in the tab a person stands in
+  const both = (p: Plot) => [pair.truth, pair.nav].every((c) => isAdded(c, p, derivedSignals()));
+  const here = tabMap();
+  let plotId = (here && both(here) ? here : mapPlots().find(both))?.id ?? null;
+  if (!plotId) {
+    if (!here && !isEmptyStart()) { actions.addTab(); actions.renameTab(activeTab(useApp.getState().ws).id, translate(useApp.getState().lang, "fndTruthNav")); }
+    plotId = (await addFoundObjects([pair.truth, pair.nav].filter((c) => !isAdded(c, tabMap(), derivedSignals())))).plotId ?? tabMap()?.id ?? null;
+  }
   const plot = plotId ? useApp.getState().ws.tabs.flatMap((tb) => tb.plots).find((p) => p.id === plotId) : null;
   if (!plot) return;
   const idOf = (c: Candidate) => plot.objects?.find((o) => firstSource(o, derivedSignals()) === candidateSource(c))?.id;

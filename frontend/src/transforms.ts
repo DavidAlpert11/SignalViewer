@@ -1,7 +1,8 @@
-import { api, type SignalTransform } from "./api";
+import { api, type RunInfo, type SignalTransform } from "./api";
 import { useApp } from "./store";
 import { translate } from "./i18n";
 import { withEditPeers } from "./peers";
+import { signalUnit } from "./units";
 import { displayX } from "./xRefs";
 
 /** Human-readable form of a change made on a signal: "y = 2·abs(x) + 1, t + 0.5". */
@@ -14,6 +15,11 @@ export function describeTransform(tf?: SignalTransform | null): string {
 }
 
 /** Apply (or clear with null) the same change on many signals; one toast offers Undo. */
+/** The made signals computed from one of `ids` whose unit shown is another one now. */
+function unitDependents(before: RunInfo[], after: RunInfo[], ids: string[]): string[] {
+  const turned = ids.filter((id) => (signalUnit(before, id) ?? "") !== (signalUnit(after, id) ?? ""));
+  return (after.find((r) => r.format === "derived")?.signals ?? []).filter((d) => d.sources?.some((x) => turned.includes(x))).map((d) => d.name);
+}
 export async function applyTransform(ids: string[], tf: SignalTransform | null) {
   ids = withEditPeers(ids);                                   // Link operations: the other files too
   const st = useApp.getState();
@@ -22,7 +28,10 @@ export async function applyTransform(ids: string[], tf: SignalTransform | null) 
   const bump = (runs: typeof r.runs) => useApp.setState({ runs, dataVersion: useApp.getState().dataVersion + 1 });
   bump(r.runs);
   st.toast({
-    kind: "info", text: translate(L, tf ? "tfApplied" : "tfRemoved", { n: ids.length }),
+    kind: "info", text: translate(L, tf ? "tfApplied" : "tfRemoved", { n: ids.length })
+      // NC2-A: what was made from it is computed again from the new unit, under the name (and the unit) it had
+      + ((made) => (made.length ? " " + translate(L, "tfMadeFollow", { list: made.slice(0, 4).join(", ") + (made.length > 4 ? "…" : "") }) : ""))(unitDependents(st.runs, r.runs, ids)),
+    ...(unitDependents(st.runs, r.runs, ids).length ? { ms: 15000 } : {}),
     action: { label: translate(L, "undo"), run: async () => bump((await api.setTransformSpecs(r.previous)).runs) },
   });
 }

@@ -1,13 +1,14 @@
 import { clearAllTabs, clearReport, clearWork, closeOtherTabs } from "../clearing";
+import { momentFull } from "../moment";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { mavlinkDisconnect } from "../mavlink";
 import { actions, activeTab, recordingExtent, useApp } from "../store";
-import { clockText, isClock, parseTimeFor } from "../shownStats";
+import { parseTimeFor } from "../shownStats";
 import { pairOf } from "../relation";
 import { FIND_LABEL, findIn, onSomeMap, runFind } from "../found";
 import { isMapPlot } from "../mapObjects";
-import { mapAbove } from "../globeBridge";
-import { fmtNum, useT } from "../i18n";
+import { mapSeen } from "../globeBridge";
+import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { openPaths, recentToOpen, refreshRecent } from "../files";
 import { api, type FsPlaces } from "../api";
@@ -103,7 +104,7 @@ export default function CommandPalette() {
         const pl = isMap(act) ? act : tab?.plots.find(isMap);
         if (!pl) return [];
         return [
-          ...(mapAbove.has(pl.id) ? [row("camabove", t("cmdCamAbove"), t("objects"), () => mapAbove.get(pl.id)?.(), { icon: <Icon.Globe />, keys: "T" })] : []),
+          ...(mapSeen.has(pl.id) ? [row("camabove", t("cmdCamAbove"), t("objects"), () => mapSeen.get(pl.id)?.("above"), { icon: <Icon.Globe />, keys: "T" }), row("camside", t("cmdCamSide"), t("objects"), () => mapSeen.get(pl.id)?.("side"), { icon: <Icon.Globe /> })] : []),
           ...(pl.followObject ? [row("camfree", t("cmdCamFree"), t("objects"), () => actions.setMapCamera(pl.id, null), { icon: <Icon.Globe />, keys: "F" })] : []),
           ...pl.objects!.filter((o) => !o.hidden && o.id !== pl.followObject).map((o) => row(`camon-${o.id}`, t("cmdCamOn", { name: o.name }), t("objects"),
             () => actions.setMapCamera(pl.id, o.id), { icon: <Icon.Globe /> })),
@@ -181,7 +182,7 @@ export default function CommandPalette() {
   // ANA F12: a typed time (12.5, 12.5s, 1:02.5; a clock recording's 10:42:07) - first in the list
   const ext = recordingExtent(runs);
   const typedT = mode !== "open" && (!sub || sub.time) && useApp.getState().area === "recordings" && ext ? parseTimeFor(q, ext) : null;
-  const goT: Cmd[] = typedT === null ? [] : [{ id: "goto-t", label: t("anaGoToT", { t: isClock(ext) ? clockText(typedT) : `${fmtNum(typedT, useApp.getState().lang, 10)} s` }),
+  const goT: Cmd[] = typedT === null ? [] : [{ id: "goto-t", label: t("anaGoToT", { t: momentFull(typedT, useApp.getState().lang, 10) }),
     group: t("cursor"), icon: <Icon.Cursor />, run: () => actions.goToTime(typedT) }];
   const items0 = [...goT, ...ranked].slice(0, 60);
   // W8: nothing typed - the recent commands first, then every command under its group's header

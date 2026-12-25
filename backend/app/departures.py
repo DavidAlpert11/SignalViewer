@@ -13,12 +13,14 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.time_axis import unit_off
+
 log = logging.getLogger(__name__)
 
 W: Dict[str, Dict[str, str]] = {
     "en": {
         "wp": "Waypoint {k} was passed {d} m away", "wp_others": "the others within {m} m", "wp_skip": "Waypoint {k} was skipped: {d} m at the nearest",
-        "wp_believed": "guidance itself recorded {b} m to it at that moment", "wp_what": "waypoint {k} missed",
+        "wp_believed": "guidance itself recorded {b} m to it at that moment", "wp_what": "waypoint {k} missed", "runs": "in {k} of {n} runs, the worst {run}", "runs1": "in 1 of {n} runs: {run}",
         "loop": "{m} was up to {d} away from its command", "loop_usual": "usually within {u}", "loop_step": "more ({m}) only while it was answering a step of its command", "loop_what": "{m} away from its command",
         "nav_usual": "usual for {g} here: {n} m, its delay taken out", "nav_own": "usual between them: {n} m", "nav_what": "{o} away from {r}",
         "stand1": "{list} stood at its {edge} value, {v}", "stand": "{list} stood at the end of their range", "max": "highest", "min": "lowest",
@@ -28,7 +30,7 @@ W: Dict[str, Dict[str, str]] = {
         "bound": "{s} reached {v}", "bound_lim": "outside {lim}", "bound_what": "{s} out of its bounds",
         "at": "at {t} s", "for": "for {d} s", "span": "{a} – {b} s", "to_end": "to the end", "from_end": "from {t} s to the end", "with": "At the same time: {list}.", "in": ", in {p}",
         "end_closing": "**The recording ends {d} m from the target**, still closing.", "end_passed": "**The nearest to the target was {d} m**, at {t} s.",
-        "none": "Nothing stands out.", "not": "a slow drift, a wrong unit or scale",
+        "none": "Nothing stands out.", "not": "a slow drift, a wrong scale, a smooth line that stops",
         "stopped": "{s} stopped moving and stood at {v}", "stopped_more": "its command went up to {d} away from there", "stopped_what": "{s} not moving",
         "lost": "{s} gave nothing", "lost_more": "while {c} was commanded", "lost_what": "{s} at 0",
         "slowed": "{s} moved no faster than {v}/s", "slowed_more": "before that it moved at up to {b}/s", "slowed_what": "{s} held back",
@@ -44,7 +46,7 @@ W: Dict[str, Dict[str, str]] = {
         },
     "he": {
         "wp": "נקודת ציון {k} נחלפה במרחק {d} מ׳", "wp_others": "האחרות בתוך {m} מ׳", "wp_skip": "נקודת ציון {k} דולגה: {d} מ׳ בקרוב ביותר",
-        "wp_believed": "ההנחיה עצמה הקליטה באותו רגע {b} מ׳ אליה", "wp_what": "נקודת ציון {k} הוחמצה",
+        "wp_believed": "ההנחיה עצמה הקליטה באותו רגע {b} מ׳ אליה", "wp_what": "נקודת ציון {k} הוחמצה", "runs": "ב־{k} מתוך {n} ריצות, הגרועה {run}", "runs1": "ב־1 מתוך {n} ריצות: {run}",
         "loop": "{m} התרחק עד {d} מהפקודה שלו", "loop_usual": "בדרך כלל בתוך {u}", "loop_step": "יותר ({m}) רק כשענה למדרגה בפקודה שלו", "loop_what": "{m} רחוק מהפקודה שלו",
         "nav_usual": "הרגיל כאן ל־{g}: {n} מ׳, בלי ההשהיה שלו", "nav_own": "הרגיל ביניהם: {n} מ׳", "nav_what": "{o} רחוק מ־{r}",
         "stand1": "{list} עמד בערך {edge} שלו, {v}", "stand": "{list} עמדו בקצה התחום שלהם", "max": "הגבוה ביותר", "min": "הנמוך ביותר",
@@ -54,7 +56,7 @@ W: Dict[str, Dict[str, str]] = {
         "bound": "{s} הגיע ל־{v}", "bound_lim": "מחוץ ל־{lim}", "bound_what": "{s} מחוץ לתחום שלו",
         "at": "בשנייה {t}", "for": "במשך {d} שניות", "span": "{a} – {b}", "to_end": "עד הסוף", "from_end": "משנייה {t} ועד הסוף", "with": "באותו זמן: {list}.", "in": ", בזמן {p}",
         "end_closing": "**ההקלטה נגמרת {d} מ׳ מהמטרה**, עדיין מתקרב.", "end_passed": "**הקרוב ביותר למטרה היה {d} מ׳**, בשנייה {t}.",
-        "none": "שום דבר לא בולט.", "not": "סחיפה איטית, יחידה או קנה מידה שגויים",
+        "none": "שום דבר לא בולט.", "not": "סחיפה איטית, קנה מידה שגוי, קו חלק שנעצר",
         "stopped": "{s} הפסיק לזוז ונשאר על {v}", "stopped_more": "הפקודה שלו התרחקה משם עד {d}", "stopped_what": "{s} לא זז",
         "lost": "{s} ירד לאפס", "lost_more": "בזמן ש־{c} קיבל פקודה", "lost_what": "{s} על 0",
         "slowed": "{s} לא זז מהר יותר מ־{v} לשנייה", "slowed_more": "לפני כן הוא זז עד {b} לשנייה", "slowed_what": "{s} מעוכב",
@@ -98,7 +100,8 @@ def unit_in(store, rid: str, name: str) -> str:
     """The unit a signal has: in its name, else beside it in the file; "" when nothing says."""
     from svcore.derived_units import unit_of
     sg = store.get(rid).run.signals.get(name)
-    return unit_of(name) or str(getattr(sg, "unit", "") or "")
+    # (a conversion's unit first: the values are in it - F shown in °C)
+    return (store.transforms.get(f"{rid}/{name}") or {}).get("unit") or unit_of(name) or str(getattr(sg, "unit", "") or "")
 
 
 def _with(v: str, u: str) -> str:
@@ -513,9 +516,10 @@ def _elements(m: _Maker, chain: Dict) -> None:
             t = next((float(v[k]) for k in ("t", "tPeak", "t0") if isinstance(v.get(k), (int, float))), None)
             times = v["k"] if isinstance(v.get("k"), (int, float)) and c.startswith("nav") else abs(size / ref) if size is not None and ref else 1.0
             t1 = float(v["t1"]) if isinstance(v.get("t1"), (int, float)) else None
-            text = why_text(c, v, m.lang)
-            own = str(el.get("label") or el["element"])
-            m.add("el:%s:%s" % (stage, el["element"]), "element", text if text.startswith(own + ":") else "%s: %s" % (label, text), [], label, times, float(v["t0"]) if t1 is not None and "t0" in v else t, t1, t,
+            said_ = why_text(c, v, m.lang)
+            if not said_.startswith(str(el.get("label") or el["element"]) + ":"):
+                said_ = "%s: %s" % (label, said_)
+            m.add("el:%s:%s" % (stage, el["element"]), "element", said_, [], said_.split(" - ")[0].split("; ")[0], times, float(v["t0"]) if t1 is not None and "t0" in v else t, t1, t,
                   "" if size is None else num(size), ids, stage=stage, aim=stage == "mission")      # the site's own points and distances: what it was sent to do
 
 
@@ -599,10 +603,10 @@ def _flags(m: _Maker) -> None:
         u = unit_in(m.store, m.rid, sig) if sig else ""
         d = f["b"] - f["a"]
         times = d / (0.05 * m.long) if kind in ("stuck", "saturated") else d / max(2.0, 0.01 * m.long) if kind == "gap" else float(f.get("score") or 1.0) / 8.0
-        if kind == "stuck" and f.get("end"):
+        if kind == "stuck" and f.get("end") and not f.get("period"):
             head, more = w["frozen"].format(s=iso(_bare(sig)), v=_with(_num(f["value"]), u)), [m.when(f["a"], f["b"])]
         else:
-            text = lw[kind].format(sig=iso(_bare(sig)), l=_num(f.get("level") or 0.0), v=_num(f.get("value") or 0.0), u=" " + u if u else "", d=_lasted(d, lw), t=_time(f["a"], lw))
+            text = lw["repeats" if f.get("period") else kind].format(sig=iso(_bare(sig)), l=_num(f.get("level") or 0.0), v=_num(f.get("value") or 0.0), u=" " + u if u else "", d=_lasted(d, lw), t=_time(f["a"], lw))
             head, _sep, tail = text.rpartition(", ")
             more = [tail]
             if not head:
@@ -730,11 +734,31 @@ def _moment(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return out
 
 
+def across(lists: Sequence[Tuple[str, List[Dict[str, Any]]]]) -> List[Dict[str, Any]]:
+    """The departures of several runs as ONE list: the same thing in many of them is one item - its worst run's, with `runs`
+    (how many it was in, also where another led that moment) and `run` (the worst). The same order of weight as for one run:
+    an aim missed first, then the weights added over the runs - what is heavy in one can lead what is slight in all."""
+    seen: Dict[str, set] = {}
+    total: Dict[str, float] = {}
+    best: Dict[str, Tuple[str, Dict[str, Any]]] = {}
+    for run, items in lists:
+        for q in items:
+            for x in [q] + q["with"]:
+                seen.setdefault(x["id"], set()).add(run)
+                total[x["id"]] = total.get(x["id"], 0.0) + x["weight"]
+            if q["id"] not in best or q["weight"] > best[q["id"]][1]["weight"]:
+                best[q["id"]] = (run, q)
+    out = [{**q, "run": run, "runs": len(seen[k]), "of": len(lists), "weight": total[k]} for k, (run, q) in best.items()]
+    return sorted(out, key=lambda q: (not q["aim"], -q["runs"] if q["aim"] else 0, -q["weight"]))
+
+
 def text_of(it: Dict[str, Any], lang: str = "en", bold: bool = True, more: bool = True) -> str:
     """One departure as a sentence: what, how far, when and for how long, against what."""
     w = W.get(lang, W["en"])
     head = it["head"]
     out = "**%s**" % head if bold else head
+    if it.get("of", 1) > 1:
+        out += ", " + w["runs" if it["runs"] > 1 else "runs1"].format(k=it["runs"], n=it["of"], run=iso(it["run"]))
     rest = [x for x in it["more"] if x]
     if rest and more:
         out += ", " + rest[0] + (w["in"].format(p=iso(it["mode"])) if it.get("mode") else "") + ("; " + "; ".join(rest[1:]) if len(rest) > 1 else "")
@@ -742,13 +766,16 @@ def text_of(it: Dict[str, Any], lang: str = "en", bold: bool = True, more: bool 
     if more and it.get("with"):
         names = [q["what"] for q in it["with"]]
         out += " " + w["with"].format(list=", ".join(names[:4]) + (" …" if len(names) > 4 else ""))
-    return out.replace("….", "…")
+    return unit_off(out.replace("….", "…"))
 
 
 def short_of(it: Dict[str, Any], lang: str = "en") -> str:
     """One departure as one short line: what, how far, when, in which mode; no full stop."""
+    from app.run_line import W as LW, with_them
     w = W.get(lang, W["en"])
-    return it["head"] + (", " + it["more"][0].split(", ")[0] + (w["in"].format(p=iso(it["mode"])) if it.get("mode") else "") if it["more"] else "")
+    them = list(dict.fromkeys(_bare(q["signals"][-1]) for q in it.get("with") or [] if q["signals"]))
+    return unit_off(it["head"] + (", " + it["more"][0].split(", ")[0] if it["more"] else "") + with_them(them, LW.get(lang, LW["en"]))
+                    + (w["in"].format(p=iso(it["mode"])) if it.get("mode") and it["more"] else ""))
 
 
 def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Dict[str, Any]:
@@ -758,8 +785,9 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
     if chain is None:
         from app.reportparts import _chain_files
         from app.reportparts_chain import run_chain
+        from app.sites import has_site
         try:
-            from app.sites import has_site
+            # (a site beside it, or a structure placed on the map, is judged with one position and no other stage)
             chain = run_chain(store, rid, None, m.lang) if _chain_files(store, [rid]) or has_site(store, rid) else None      # a bench of two signals has none: not read twice
         except Exception:
             log.warning("the chain of the recording could not be read", exc_info=True)
@@ -821,7 +849,7 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
     """The first screen's sentences as plain text, for the line over the app's map: {end, lines (three at most, the heaviest
     first), short (the first alone, "" when nothing stands out), against} - the same list the report opens with."""
     d = departures(store, rid, lang, chain)
-    plain = lambda s: s.replace("**", "")                                                   # noqa: E731
+    plain = lambda s: unit_off(s.replace("**", ""))                                                   # noqa: E731
     lines = [plain(text_of(q, lang)) for q in d["items"][:3]]
     first = d["items"][0] if d["items"] else None
     short = short_of(first, lang) if first else ""

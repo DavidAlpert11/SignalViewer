@@ -435,7 +435,9 @@ details.sec>summary:hover h2{text-decoration:underline;text-underline-offset:3px
 .st-error{background:#D64545}
 .doc p,.doc li{overflow-wrap:break-word}
 .doc.front>p:first-of-type{font-size:12.5px;color:var(--muted);margin-bottom:.5em}.doc.front>.sec-ctl{float:inline-end}
-.doc.front>ol:first-of-type{font-size:17px;line-height:1.45;padding-inline-start:1.4em}.doc.front>ol:first-of-type>li{margin-bottom:.45em;max-width:70ch}.doc.front>ol:first-of-type a{font-size:13px}.doc.front>ul:first-of-type{font-size:16px;padding-inline-start:1.3em}
+.doc.front>ol:first-of-type{font-size:17px;line-height:1.45;padding-inline-start:1.4em}.doc.front>ol:first-of-type>li{margin-bottom:.45em;max-width:70ch}.doc.front>ol:first-of-type a{font-size:13px}
+.doc.front>p:nth-of-type(2){font-size:18px}.doc.front>ul:first-of-type{font-size:17px;line-height:1.45;padding-inline-start:1.3em;max-width:none}
+.doc.front>ul:first-of-type~ol:first-of-type{font-size:14.5px}
 .doc iframe.sv-dec:not([style*="fixed"]){width:100%!important}
 .doc p:has(> .pic-live),.doc p:has(> img.pic){max-width:none}.doc .pic-live{display:block}
 .doc h1,.doc h2,.doc h3,.doc h4{color:var(--ink-strong);line-height:1.25;margin:1.4em 0 .5em}
@@ -779,6 +781,9 @@ def _fold(blocks: List[dict], level: int, render) -> str:
         head = render([blocks[i]])
         inner = _fold(part, level + 1, render) if level < 3 else render(part)
         text = _TAG.sub("", _CODE.sub("", inner))
+        for b in part:                                    # what the marks mean is no mark: a passed report's *How it was checked* was red
+            if b["t"] == "para" and b["text"].startswith(("**Verdicts.**", "**הכרעות.**")):
+                text = text.replace(_TAG.sub("", render([b])), "")
         # the worst status only: a count would repeat one finding said in a table, a caption and the text
         st = "✖" if "✖" in text else "◐" if ("◐" in text or "⚠" in text) else "✔" if "✔" in text else ""
         lead = part[:next((j for j, b in enumerate(part) if b["t"] == "heading"), len(part))]   # its own text, not a subsection's

@@ -21,6 +21,8 @@ import App from "./App";
 import { openExample as openExampleHook } from "./components/Welcome";   // already in the main bundle (App)
 import { useApp } from "./store";
 import { installErrorReporting } from "./errorReport";
+import "./madeHistory";
+import { noteRecordings } from "./moment";
 import { setRunNames } from "./desired";
 import { watchSiteModels } from "./siteModels";
 import { loadPrefs, setPref } from "./prefs";
@@ -33,7 +35,6 @@ import { watchGroups } from "./recGroups";
 import { watchOrder } from "./recOrder";
 import { installClosePrompt } from "./unsaved";
 import { installNarrowFold } from "./narrowFold";
-import { maybeStartTour } from "./components/Tour";
 import { loadLang } from "./i18n";
 import { watchHints } from "./hints";
 // FINB: What's new's check is loaded after the start; its words (i18n/commandWords.ts) only when the dialog shows
@@ -41,7 +42,7 @@ const maybeShowWhatsNew = (force = false) => import("./whatsNew").then((m) => m.
 
 installErrorReporting();             // T38: UI errors into the local log
 // REV-S3: the page's pair finder reads each open run's names file, as the server's does
-useApp.subscribe((st, prev) => { if (st.runs !== prev.runs) setRunNames(st.runs); });
+useApp.subscribe((st, prev) => { if (st.runs !== prev.runs) { setRunNames(st.runs); noteRecordings(st.runs); } });       // (moment.ts: how a clock's time is said)
 watchSiteModels();
 installClosePrompt();                // W10: ask before closing with unsaved work
 installNarrowFold();                 // REV-S4: a narrow window holds a side panel or the Inspector, not both
@@ -78,7 +79,6 @@ loadPrefs().finally(async () => {
   await loadLang(useApp.getState().lang).catch(() => undefined);
   useApp.subscribe((st, prev) => { if (st.lang !== prev.lang) void loadLang(st.lang); });
   window.setTimeout(() => { void loadLang("he"); }, 4000);
-  maybeStartTour();                  // W13.8: once, for a new user
   void maybeShowWhatsNew();    // DS1: What's new, once after an update (never for a new user, never under automation)
   watchHints();                // DS1: a short tip the first time (two chips selected, two cursors...) - never under automation
   watchNewerOnDisk();          // Q123: a file saved again on the disk - its time turns amber, click to read it

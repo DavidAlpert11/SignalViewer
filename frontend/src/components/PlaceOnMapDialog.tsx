@@ -101,6 +101,7 @@ export default function PlaceOnMapDialog() {
             {roles.map((k, i) => (origin === "signals" ? (
               <div key={k} className="obj-role"><span>{t(k)}</span>
                 <SignalField value={ref[i] || null} ariaLabel={t(k)} placeholder={t("objChoose")}
+                  onNumber={{ say: (v) => t("objNumberUse", { v }), use: (v) => { setOrigin("manual"); setManual(manual.map((x, j) => (j === i ? String(v) : x))); } }}
                   onChange={(id) => setRef(ref.map((x, j) => (j === i ? id ?? "" : x)))} /></div>
             ) : (
               <label key={k} className="obj-role"><span>{t(k)}{i < 2 ? " (°)" : " (m)"}</span>

@@ -709,6 +709,7 @@ def test_two_noise_floors_are_compared_by_level_and_scatter_with_nothing_left_to
     assert res["same"][0]["onlyNoise"] and "unrelated" not in res["same"][0]
     text = "\n".join(parted_lines({**res, "a": {"name": "a", "file": "a"}, "b": {"name": "b", "file": "b"}}))
     assert "No signal left its own noise." in text and "share no common" not in text
+    assert "of which nothing but noise in both runs - only their level and scatter were compared: n" in text
 
 
 def test_a_switch_is_told_at_one_moment_in_the_account_and_the_table():

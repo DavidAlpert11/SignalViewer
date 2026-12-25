@@ -46,6 +46,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
+from svcore.units import suffix_unit
 from svcore.models import Run, Signal
 from svcore.naming import get_csv_display_name
 from svcore.time_axis import scale_of as time_scale_of
@@ -362,6 +363,20 @@ def _through_midnight(t: np.ndarray, filepath: str, encoding: str, skip_lines: i
 
 _DATE_NAME = re.compile(r"(?i)\s*(date|day|datum|תאריך)\s*(\[[^\]]*\])?\s*")
 _DMY = r"(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})"
+
+
+def _clock_no_zone(filepath: str, encoding: str, skip_lines: int, delimiter: str, time_idx: int) -> bool:
+    """Is the time written as a clock's (03/11/2026 09:15, 09:15:00) with no zone beside it (Z, UTC, +02:00)? A number of
+    seconds since 1970 is UTC by its meaning; a date that names no zone is shown as it is written and no zone is claimed."""
+    try:
+        for ln in _read_head_lines(filepath, 3, encoding, skip=skip_lines):
+            cut = re.split(delimiter, ln.strip()) if delimiter == r"\s+" else ln.rstrip("\r\n").split(delimiter)
+            cell = cut[time_idx].strip().strip('"').strip() if time_idx < len(cut) else ""
+            if ":" in cell:
+                return not re.search(r"(?i)(?:z|utc|gmt|[+-]\d{2}:?\d{2})$", cell)
+    except (OSError, IndexError, re.error):
+        pass
+    return False
 
 
 def _date_seconds(cells: pd.Series) -> Tuple[Optional[np.ndarray], str]:
@@ -1219,6 +1234,9 @@ def load_csv(
         run.load_report["timeByName"] = bool(time_by_name)
         if lead:
             run.load_report["lead"] = lead[:20]          # what stood above the header: skipped, and said
+        if not time_is_index and len(time_array) and float(time_array[0]) > 9e8 and _clock_no_zone(
+                filepath, settings.encoding, skip_lines, delimiter, time_idx):
+            run.load_report["noZone"] = True
         if units:                                   # the row of units is read, not a row lost
             run.load_report["unitsRow"] = True
             if cached is None and run.load_report.get("droppedRows") and not time_is_index:
@@ -1249,37 +1267,6 @@ def load_csv(
         import traceback
         traceback.print_exc()
         return None
-
-
-# RL-H (student review): a unit written as the name's ending ("pitch_deg", "alt_m", "speed_kmh"). Only endings that
-# say one unit and nothing else: no single letters but "m" ("pos_n" is north, "x_v" a velocity), no "ms" (milliseconds
-# or m/s?), no "s" (a plural).
-_SUFFIX_UNITS = {
-    "deg": "deg", "degs": "deg", "rad": "rad", "mrad": "mrad", "cdeg": "cdeg",
-    "dps": "deg/s", "degps": "deg/s", "deg_s": "deg/s", "rads": "rad/s", "radps": "rad/s", "rad_s": "rad/s", "rpm": "rpm",
-    "m": "m", "mm": "mm", "cm": "cm", "km": "km", "ft": "ft",
-    "mps": "m/s", "m_s": "m/s", "kmh": "km/h", "kph": "km/h", "kts": "kt", "knots": "kt", "mph": "mph", "fps": "ft/s",
-    "mps2": "m/s^2", "m_s2": "m/s^2",
-    "sec": "s", "msec": "ms", "usec": "us",
-    "hz": "Hz", "khz": "kHz", "pa": "Pa", "hpa": "hPa", "kpa": "kPa", "mbar": "mbar", "bar": "bar", "psi": "psi",
-    "degc": "°C", "degf": "°F", "kelvin": "K",
-    "volt": "V", "volts": "V", "mv": "mV", "ma": "mA", "kw": "kW", "kg": "kg", "lbf": "lbf",
-    "pct": "%", "percent": "%",
-}
-
-
-def suffix_unit(name: str) -> Optional[str]:
-    """The unit a name's ending says ("pitch_deg" -> "deg", "rate_deg_s" -> "deg/s"); None for a name with a [unit] /
-    (unit) after it, or no such ending"""
-    if "[" in name or name.rstrip().endswith(")"):
-        return None
-    parts = name.strip().split("_")
-    if len(parts) < 2 or not parts[0]:
-        return None
-    last = parts[-1].lower()
-    if last in ("s", "s2") and len(parts) >= 3 and parts[-3]:
-        return _SUFFIX_UNITS.get(f"{parts[-2].lower()}_{last}")
-    return _SUFFIX_UNITS.get(last)
 
 
 TAIL = 256      # bytes before the read position used to tell "appended" from "re-saved"

@@ -1,10 +1,11 @@
 import { api, type HealthFinding } from "../api";
+import { momentText } from "../moment";
 import { copyText } from "../errorReport";
 import { issueMarkdown } from "../issue";
 import { actions, useApp } from "../store";
-import { dictionaries, fmtNum, translate, useT, type TKey } from "../i18n";
+import { dictionaries, translate, useT, type TKey } from "../i18n";
 
-const fmtTime = (t: number, lang: "en" | "he") => fmtNum(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
+const fmtTime = (t: number, lang: "en" | "he") => momentText(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
 
 /** A finding's sentence ("Vibration above 30 m/s² - highest 49.3 (VibeZ)"). */
 export function findingText(t: (k: TKey, v?: Record<string, string | number>) => string, f: HealthFinding): string {
@@ -16,8 +17,8 @@ export function findingText(t: (k: TKey, v?: Record<string, string | number>) =>
   if (f.code === "rule" && r?.status === "fail" && r.worst != null && r.first != null && r.violations != null && vals.msg) {
     const w = Number(r.worst);
     vals.msg = vals.msg.split(": ", 1)[0] + ": " + t(r.violations === 1 ? "hRuleOutside_one" : "hRuleOutside", {
-      n: r.violations, first: Number(r.first).toFixed(3), w: Math.abs(w).toPrecision(4).replace(/\.?0+$/, ""),
-      side: t(w > 0 ? "hRuleAbove" : "hRuleBelow"), t: Number(r.worstT ?? r.first).toFixed(3) });
+      n: r.violations, first: fmtTime(Number(r.first), useApp.getState().lang), w: Math.abs(w).toPrecision(4).replace(/\.?0+$/, ""),
+      side: t(w > 0 ? "hRuleAbove" : "hRuleBelow"), t: fmtTime(Number(r.worstT ?? r.first), useApp.getState().lang) });
   }
   return t(healthKey(f, vals), vals);
 }

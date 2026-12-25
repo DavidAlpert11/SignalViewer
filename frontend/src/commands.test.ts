@@ -101,6 +101,19 @@ describe("DS1 (palette): what a user types finds the command", () => {
       expect(bad).toEqual([]);
     });
   }
+  // NC-7: what a test engineer typed for the averages of a step, and found the Change dialog or nothing
+  const NC: [string, string, string][] = [
+    ["average", "ממוצע לפני", "before-after"], ["before after", "לפני אחרי", "before-after"], ["average before", "ממוצע אחרי", "before-after"],
+    ["statistics between cursors", "סטטיסטיקה בין הסמנים", "inspector"], ["note on span", "הערה על הקטע", "span-note"],
+  ];
+  for (const lang of ["en", "he"] as const) {
+    it(`a person's words for the statistics, with the app in ${lang}`, () => {
+      const bad: string[] = [];
+      for (const [e, h, id] of NC)
+        for (const q of [e, h]) { const got = top3(lang, q); if (!got.includes(id)) bad.push(`${q} -> ${got.join(", ")} (want ${id})`); }
+      expect(bad).toEqual([]);
+    });
+  }
   // the sceptical pass of round IV: what a first-time user typed and found nothing (or not this)
   const IV: [string, string, string][] = [
     ["why differ", "למה שונות", "runs-parted"], ["where did they part", "היכן נפרדו", "runs-parted"],

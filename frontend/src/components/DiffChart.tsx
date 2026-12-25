@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { momentText, momentFull, stretchText } from "../moment";
 import type { DiffTrace } from "../api";
 import { actions, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
@@ -76,11 +77,11 @@ export default function DiffChart({ traces, segment, unit }: { traces: { id: str
         <text className="diff-tick" x={PADL - 4} y={Y(y1 - pad) + 3} textAnchor="end">{fmtNum(y1 - pad, lang, 3)}{unit ? ` ${unit}` : ""}</text>
         <text className="diff-tick" x={PADL - 4} y={Y(0) + 3} textAnchor="end">0</text>
         <text className="diff-tick" x={PADL - 4} y={Y(y0 + pad) + 3} textAnchor="end">{fmtNum(y0 + pad, lang, 3)}</text>
-        <text className="diff-tick" x={PADL} y={H - 4} textAnchor="start">{fmtNum(t0, lang, 5)}</text>
-        <text className="diff-tick" x={W - PADR} y={H - 4} textAnchor="end">{fmtNum(t1, lang, 5)} s</text>
+        <text className="diff-tick" x={PADL} y={H - 4} textAnchor="start">{momentText(t0, lang, 5)}</text>
+        <text className="diff-tick" x={W - PADR} y={H - 4} textAnchor="end">{momentFull(t1, lang, 5)}</text>
       </svg>
       {hx !== null && hx >= t0 && hx <= t1 && (
-        <div className="diff-readout" aria-live="off"><bdi dir="ltr">t = {fmtNum(hx, lang, 5)} s</bdi>
+        <div className="diff-readout" aria-live="off"><bdi dir="ltr">t = {momentFull(hx, lang, 5)}</bdi>
           {all.map((x) => { const v = x.trace.d[nearest(x.trace.t, hx)];
             return <span key={x.id}><span className="run-dot" style={{ background: x.color }} /> <bdi dir="ltr">{v === null || v === undefined || !Number.isFinite(v) ? "–" : (v >= 0 ? "+" : "") + fmtNum(v, lang, 4)}</bdi></span>; })}
         </div>
@@ -93,7 +94,7 @@ export default function DiffChart({ traces, segment, unit }: { traces: { id: str
               const span = Math.max(o[1] - o[0], 0.5);
               st.set({ cursor: { ...st.cursor, on: true, dual: o[1] > o[0], t1: o[0], t2: o[1] > o[0] ? o[1] : null, active: 1 } });
               actions.showSpan(o[0] - span, o[1] + span);
-            }}><span className="run-dot" style={{ background: color }} /> {name}: {fmtNum(o[0], lang, 5)} – {fmtNum(o[1], lang, 5)} s</button></li>
+            }}><span className="run-dot" style={{ background: color }} /> {name}: {stretchText(o[0], o[1], lang, 5)}</button></li>
           ))}
           {outs.length > 6 && <li className="muted">+{outs.length - 6}</li>}
         </ul>

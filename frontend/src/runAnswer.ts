@@ -2,6 +2,7 @@
    navigation went; each stage: what is off in it - and the step to take next. Pure (runAnswer.test.ts); the numbers are
    the server's (svcore/chain_answer.py, svcore/chain.py). It never says why: an order of events is not a cause. */
 import type { ChainResult } from "./api";
+import { momentText } from "./moment";
 import type { CheckStep, Tab } from "./store/model";
 import type { Lang, TKey } from "./i18n";
 import { fmtNum, translate } from "./i18n";
@@ -27,9 +28,12 @@ export function navFirst(ch: ChainResult): boolean {
   return n.times !== null ? n.times > 1.5 : n.max > 5 * Math.max(n.usual, 0.5);
 }
 
+/** The step after this one in his order, of those the recording has a tab for. */
+export const stepAfter = (s: CheckStep, have: CheckStep[]): CheckStep | null => ORDER.slice(ORDER.indexOf(s) + 1).find((x) => have.includes(x)) ?? null;
+
 export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], lang: Lang): Answer | null {
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
-  const after = (s: CheckStep) => ORDER.slice(ORDER.indexOf(s) + 1).find((x) => have.includes(x)) ?? null;
+  const after = (s: CheckStep) => stepAfter(s, have);
   if (step === "look") return null;                      // any recording: the server's own line (RunAnswerBar LookLine)
   // a recording with no place has no map: what the run came to stands over its first step
   if (step === "map" || (!have.includes("map") && ch.answer?.front && step === ORDER.find((x) => have.includes(x)))) {
@@ -45,7 +49,7 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
       return { head: [aim, f.end, f.lines[0] ?? f.none].filter(Boolean).join(" "), lead: [...f.lines.slice(1), nav, f.note, f.absent, f.against].filter(Boolean).join(" "),
         short: (aim ?? f.short).replace(/\.$/, ""), next };
     }
-    if (a.end) head.push(t(a.end.closing ? "raEndClosing" : "raEndPassed", { d: metres(a.end.d, lang), t: fmtNum(Math.round(a.end.t * 10) / 10, lang, 6) }));
+    if (a.end) head.push(t(a.end.closing ? "raEndClosing" : "raEndPassed", { d: metres(a.end.d, lang), t: momentText(Math.round(a.end.t * 10) / 10, lang) }));
     // the navigation: how far, from WHAT, or that nothing was there to compare it with - the server's words (app/run_nav.py),
     // the same the report opens with
     if (a.said) {
@@ -54,7 +58,7 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
       lead.push(...[a.said.lead, a.said.against].filter(Boolean));
     }
     const w = a.waypoint;
-    const missed = !w ? "" : w.believed !== null ? t("raWpBelieved", { k: w.k, d: metres(w.d, lang), b: metres(w.believed, lang) }) : t("raWpMissed", { k: w.k, d: metres(w.d, lang), t: fmtNum(Math.round(w.t), lang, 6) });
+    const missed = !w ? "" : w.believed !== null ? t("raWpBelieved", { k: w.k, d: metres(w.d, lang), b: metres(w.believed, lang) }) : t("raWpMissed", { k: w.k, d: metres(w.d, lang), t: momentText(Math.round(w.t), lang) });
     if (missed) lead.unshift(missed);
     // INS-L: judged against the site beside the recording - what it came too near to, what it missed, before the rest
     const site = (ch.stages.mission?.elements ?? []).filter((e) => e.status === "error" || e.status === "limit").sort((x, y) => Number(y.status === "error") - Number(x.status === "error"));
@@ -76,7 +80,7 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
     return { head: s.head, short: s.short, lead: more && `${more}.`, next: after(step) };
   }
   const els = ch.stages[step]?.elements ?? [];
-  if (!els.length) return null;
+  if (!els.length) return { head: t("raNotJudged"), lead: "", short: "", next: after(step) };
   const by = (st: string) => els.filter((e) => e.status === st);
   const off = [...by("error"), ...by("limit"), ...by("doubt")];
   // a check's reasons are joined by "; ": the first is the headline, the second its reason under it, the rest the report's

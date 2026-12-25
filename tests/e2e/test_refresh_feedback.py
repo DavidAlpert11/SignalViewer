@@ -35,7 +35,7 @@ def test_saved_time_newer_on_disk_and_the_refresh_message(pg):
     open_files(pg, "fresh.csv")
     rid = S(pg, "s.runs.find(r => r.name === 'fresh.csv').id")
     chip = pg.locator(".run-ftime")
-    assert chip.inner_text().strip() == "08:15"                     # the file's saved time, not when it was opened
+    assert chip.inner_text().strip() == "saved 08:15"                     # the file's saved time, not when it was opened
     tip = chip.get_attribute("title")
     assert "File saved at 08:15:00" in tip and "Read by the app at" in tip
 
@@ -46,7 +46,7 @@ def test_saved_time_newer_on_disk_and_the_refresh_message(pg):
     pg.click("button.run-ftime.newer")                             # read it
     pg.wait_for_function(f"Math.abs(window.__sv.state().runs.find(r => r.id === '{rid}').fileTime - {later}) < 1")
     pg.wait_for_selector("button.run-ftime.newer", state="detached")
-    assert pg.locator(".run-ftime").inner_text().strip() == "09:45"
+    assert pg.locator(".run-ftime").inner_text().strip() == "saved 09:45"
 
     pg.mouse.click(5, 300)
     pg.keyboard.press("F5")                                         # nothing new

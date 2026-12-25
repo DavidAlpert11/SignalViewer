@@ -156,6 +156,8 @@ export interface UiSlice {
    *  object, parted.ts); null: not. Shown in place of the span's answer: the two never at once. */
   parted: PartedCase | null;
   /** IV6: how many times an answer was opened (the answer's view starts again, so a case opened again runs again) */
+  /** NC-7: the averages before and after this moment / stretch, in place of the Inspector's statistics */
+  statsSplit: { a: number; b: number; whole?: boolean } | null;
   wcAsk: number;
   /** IV6: the case the answer shown belongs to (cases.ts) - its row open in the list; null: none yet */
   caseOpen: string | null;
@@ -400,6 +402,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   condEdit: null,
   whatChanged: null,
   parted: null,
+  statsSplit: null,
   wcAsk: 0,
   caseOpen: null,
   caseFresh: null,

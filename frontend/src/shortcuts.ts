@@ -118,7 +118,7 @@ export function handleKey(e: KeyboardEvent): void {
   else if (k === "l") actions.toggleLinkX();
   else if (k === "i") setInspectorByUser(!st.inspectorOpen);
   else if (k === "m") useApp.setState({ soloPlot: !st.soloPlot });   // one plot at a time (1-9 then flips through them)
-  else if (k === "n") { e.preventDefault(); actions.addNoteAtCursor(); }
+  else if (k === "n") { e.preventDefault(); void (e.shiftKey ? actions.addNoteOnSpan() : actions.addNoteAtCursor()); }
   else if ((k === "]" || k === "[") && st.condFocus) { e.preventDefault(); stepOccurrence(st.condFocus, k === "]" ? 1 : -1); }
   // 26.U8: the next / previous event of any kind (modes, log events, findings, conditions, limits)
   else if (k === "]" || k === "[") { e.preventDefault(); void stepEvent(k === "]" ? 1 : -1); }

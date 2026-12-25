@@ -19,6 +19,8 @@ describe("a difference against its own noise", () => {
     expect(say({ verdict: "unknown", why: "short" }, true)).toContain("too few samples");
     expect(say(null)).toBe("cannot tell");
   });
+  it("two runs of nothing but noise are not simply the same", () =>
+    expect(say({ verdict: "same", why: "level" })).toBe("only noise, at one level"));
   it("with several runs, how far the others are from each other", () => {
     expect(say({ verdict: "usual", why: "noise", times: 30, of: "noise", repeats: { times: 1.1, limit: 4.6, n: 5 } }, true))
       .toBe("30 × its noise · 1.1 × what the other 5 runs differ by among themselves");

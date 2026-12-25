@@ -20,7 +20,7 @@ LINES = """(() => { const { widget: w, Cesium: C } = window.__svGlobe; let n = 0
   if (p instanceof C.PolylineCollection) for (let k = 0; k < p.length; k++) if (p.get(k).show) n++; } return n; })()"""
 CAM = "(() => { const c = window.__svGlobe.widget.camera, d = 180 / Math.PI; return { h: ((c.heading * d) % 360 + 360) % 360, p: c.pitch * d }; })()"
 MID = """((name) => { const { widget: w, Cesium: C } = window.__svGlobe; for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
-  if (p instanceof C.LabelCollection) for (let k = 0; k < p.length; k++) if (p.get(k).text === name) { const s = C.SceneTransforms.worldToWindowCoordinates(w.scene, p.get(k).position), b = w.canvas.getBoundingClientRect();
+  if (p instanceof C.LabelCollection) for (let k = 0; k < p.length; k++) if (p.get(k).text.split(' · ')[0] === name) { const s = C.SceneTransforms.worldToWindowCoordinates(w.scene, p.get(k).position), b = w.canvas.getBoundingClientRect();
     return [s.x + b.left, s.y + b.top, s.x - b.width / 2, s.y - b.height / 2]; } } })"""
 
 

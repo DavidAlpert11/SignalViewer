@@ -74,6 +74,43 @@ export function drawCondsOn(u: uPlot, list: CondMark[], changes: ChangeMark[]): 
   }
 }
 
+/** NC-5: a note's own words are always on the picture - whole, on two or three lines, on the side of its marker that has
+ *  room, one under another where two meet; a note over a time that began before the view says them at the view's edge. */
+function noteWords(ctx: CanvasRenderingContext2D, marks: LogMark[], x0: number, x1: number, pos: (t: number) => number,
+  box: { left: number; top: number; width: number }, d: number, ink: string, bg: string) {
+  ctx.font = `600 ${Math.round(10.5 * d)}px "IBM Plex Sans", "IBM Plex Sans Hebrew", sans-serif`;
+  const put: { a: number; b: number; y: number; h: number }[] = [];
+  for (const m of marks) {
+    if (m.level !== "note" || (m.t2 ?? m.t) < x0 || m.t > x1) continue;
+    const maxW = Math.min(280 * d, box.width - 16 * d), lines = wrapText((s) => ctx.measureText(s).width, m.text, maxW, 3);
+    const w = Math.max(...lines.map((s) => ctx.measureText(s).width)) + 8 * d, h = (lines.length * 13 + 2) * d;
+    const at = Math.max(box.left, pos(m.t)), end = box.left + box.width;
+    const x = at + 4 * d + w <= end ? at + 4 * d : at - 4 * d - w >= box.left ? at - 4 * d - w : end - w;
+    let y = box.top + 3 * d;
+    for (const p of [...put].sort((p, q) => p.y - q.y)) if (x < p.b && x + w > p.a && y < p.y + p.h && y + h > p.y) y = p.y + p.h + 2 * d;
+    put.push({ a: x, b: x + w, y, h });
+    ctx.globalAlpha = 0.9; ctx.fillStyle = bg; ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = 1; ctx.fillStyle = ink;
+    lines.forEach((s, i) => ctx.fillText(s, x + 4 * d, y + (13 * i + 7.5) * d));
+  }
+}
+/** A text on at most `most` lines of `maxW`; what is left after them ends in "…". */
+export function wrapText(width: (s: string) => number, text: string, maxW: number, most: number): string[] {
+  const out: string[] = [];
+  let line = "";
+  for (const word of text.replace(/\s+/g, " ").trim().split(" ")) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && width(next) > maxW) { out.push(line); line = word; } else line = next;
+  }
+  out.push(line);
+  if (out.length > most) { out.length = most; out[most - 1] += " …"; }
+  return out.map((s) => {
+    if (width(s) <= maxW) return s;
+    while (s.length > 2 && width(`${s}…`) > maxW) s = s.slice(0, -1);
+    return `${s.replace(/ …$/, "")}…`;
+  });
+}
+
 export function drawLogMarksOn(u: uPlot, marks: LogMark[], theme: ThemeName, names = true): void {
   const pt = PLOT_THEME[theme];
   if (!marks.length) return;
@@ -104,7 +141,7 @@ export function drawLogMarksOn(u: uPlot, marks: LogMark[], theme: ThemeName, nam
       if (rank(m.level) > rank(prev.level)) prev.level = m.level;
     } else { vis.push({ ...m }); lastX = px; }
   }
-  if (!vis.length) return;
+  if (!vis.length && !marks.some((m) => m.level === "note" && (m.t2 ?? m.t) >= x0 && m.t <= x1)) return;
   ctx.save();
   ctx.beginPath(); ctx.rect(left, top, width, height); ctx.clip();
   ctx.font = `${Math.round(10.5 * d)}px "IBM Plex Sans", "IBM Plex Sans Hebrew", sans-serif`;
@@ -123,6 +160,7 @@ export function drawLogMarksOn(u: uPlot, marks: LogMark[], theme: ThemeName, nam
     ctx.setLineDash([]); ctx.globalAlpha = 1;
     ctx.fillStyle = col;
     ctx.beginPath(); ctx.moveTo(x - 5 * d, top); ctx.lineTo(x + 5 * d, top); ctx.lineTo(x, top + 7 * d); ctx.closePath(); ctx.fill();
+    if (m.level === "note") return;                       // (its words after all the markers, below: never left out)
     // the text, when there is room before the next marker (and in one plot of the tab only - OR-D2)
     if (!names) return;
     const room = (i + 1 < xs.length ? xs[i + 1] : left + width) - x - 10 * d;
@@ -139,6 +177,7 @@ export function drawLogMarksOn(u: uPlot, marks: LogMark[], theme: ThemeName, nam
     if (m.level === "note") ctx.font = `600 ${Math.round(10.5 * d)}px "IBM Plex Sans", "IBM Plex Sans Hebrew", sans-serif`;
     ctx.fillText(txt, x + 8 * d, top + 10 * d);
   });
+  if (names) noteWords(ctx, marks, x0, x1, (t) => u.valToPos(t, "x", true), { left, top, width }, d, noteCol, pt.bg);
   ctx.restore();
 }
 

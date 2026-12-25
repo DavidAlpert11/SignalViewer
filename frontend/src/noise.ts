@@ -22,7 +22,7 @@ export const rankOf = (v: NoiseVerdict | null | undefined): number => RANK[bucke
 export const timesText = (x: number, lang: Lang): string => fmtNum(x >= 10 ? Math.round(Number(x.toPrecision(2))) : Number(x.toPrecision(2)), lang, 6);
 
 const WHY: Record<string, TKey> = {
-  different_constant: "nzConstant", different_brief: "nzBrief", different_digits: "nzDigits", same_digits: "nzEqual", same_step: "nzStep", same_constant: "nzEqual",
+  different_constant: "nzConstant", different_brief: "nzBrief", different_digits: "nzDigits", same_digits: "nzEqual", same_step: "nzStep", same_level: "nzLevel", same_constant: "nzEqual",
   unknown_short: "nzShort", unknown_unrelated: "nzUnrelated", unknown_wanders: "nzWanders", unknown_clock: "nzClock", unknown_nodata: "nzNoData",
 };
 

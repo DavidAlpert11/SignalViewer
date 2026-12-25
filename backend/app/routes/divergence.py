@@ -119,7 +119,8 @@ Answer:
              afterCascade (true), pseudo ("attitudeAngle": the angle between the two runs' attitudes from a quaternion
              both have, `of` its four names; idA / idB null - no series of its own)
     ranked and same items may also carry: gaps [{run, t0, t1}] (holes in one run's samples - no data there, never
-             compared; the story tells them as nodata, cause "gap"); same items: unrelated (true: a measured pair whose
+             compared; the story tells them as nodata, cause "gap"); same items: onlyNoise (true: both
+             runs are nothing but noise about one level - only level and scatter were compared), unrelated (true: a measured pair whose
              runs share no common variation - the same only in level and spread); ranked / already items: copy (true:
              the runs carried the very same samples while they moved and stop being copies at t - not a level change);
              any item: times, timesOf (how far out, in times the noise it was found against; "digits": noise-free, times

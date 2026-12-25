@@ -129,10 +129,12 @@ flight. Nothing is copied; each file keeps its own rate.
   A chip with **ƒ** is a changed signal - hover it for the steps; its right-click edits the change (section 8).
 - **Colours:** with lines of **one recording** in a plot, a line is coloured **by the signal's name** - the first time
   a name is plotted it takes the next colour, and from then on it has that colour in every plot and tab, whichever
-  recording it comes from: run A's `Roll` and run B's `Roll` in two plots look the same. With lines of **two or more
-  recordings** in one plot, each line has **its recording's colour** and each signal **a line style** (solid, dotted,
+  recording it comes from: run A's `Roll` and run B's `Roll` in two plots look the same. When a signal is
+  there from **two or more recordings** (runs compared), each line has **its recording's colour** and each signal **a line style** (solid, dotted,
   dash-dot, long dash…, in the order the names came; dashed stays the setpoint's). The legend's swatch shows the
-  style. When a plot changes rule (a second recording's line joins it, or the last one leaves) its lines recolour at
+  style. Different signals of several files (the
+  loggers of one run) are not a comparison: each keeps its own colour, solid - the plot's ⋯ menu ▸ View ▸ **Colour by recording** gives them their files'
+  colours. When a plot changes rule its lines recolour at
   once and a notice says *Coloured by recording*, with Undo. A colour you set by hand always stays; *Automatic*
   beside the colour in the Inspector gives it back to the rule. Old sessions open with their colours.
 - **Many recordings in one plot:** the plot's ⋯ menu ▸ **Highlight one recording** draws one in its colour and wider,
@@ -288,7 +290,7 @@ flight. Nothing is copied; each file keeps its own rate.
   the search box also takes a position; *Save this view* keeps the camera by name. The mouse readout says
   how far the nearest place is, and the relation box can compare the reference with a place.
 - **The Map's camera** is *Free* (move it yourself), *From above* (the whole track from straight above, north up, with a
-  scale; a map saved by a version until 1.62 as a flat map opens so) or *On the object*: the camera stays on the object as the
+  scale; a map saved by a version until 1.62 as a flat map opens so), *From the side* (the whole track nearly level: its heights and the ground under it) or *On the object*: the camera stays on the object as the
   replay moves it; drag to turn around it, the wheel (or + / −) goes nearer or further - always towards the
   object itself, all the way in to sitting on it (its own model is hidden there) and looking where you turned.
   Every change flies there; a session saved with one of the earlier cameras (From above, Around it, Behind
@@ -331,7 +333,8 @@ flight. Nothing is copied; each file keeps its own rate.
   camera on the object, T looks from above, 0 fits everything (Shift+←/→ still step the cursor). *Settings → Camera following an object*: *Smooth* (default) eases after the object,
   so a noisy position does not shake the view; *Exact* stays right on it.
   On the object, **Track up** turns the map with its heading, and a drag with Shift moves off it (*Back to following* returns).
-  In **Tools**: the vehicle's attitude along the track, and a curtain from it to the ground - on any map of yours.
+  From above a drag moves the map also on the object; Ctrl+drag tilts it.
+  In **Tools**: **Clean picture** - one press for a picture to show others, with no names, rings, events, distances or boxes; the vehicle's attitude along the track, and a curtain from it to the ground - on any map of yours.
   A computer that cannot draw 3D shows the map as a still picture, at an angle or from above, and says why.
 - **The map's background:** the *Map* button in the corner of every map shows each background
   as a picture of the place on screen - *Offline* (the default, shipped with the app), the online maps
@@ -356,8 +359,8 @@ flight. Nothing is copied; each file keeps its own rate.
 - **The rings - the reference and the compared object:** with two objects or more on a map, one is the
   *reference* (a solid ring; also called the primary) and one is *compared with* it (a dashed ring; the
   secondary) - by default the truth and the first navigation solution. The relation box, the
-  comparisons and the errors are measured from the reference. Point at a ring to read this; the chips
-  above the map carry the same ring marks. **Choose them in the box's first line**: *Reference*,
+  comparisons and the errors are measured from the reference. The chips above the map carry these ring marks; on the map itself a thin ring is drawn only
+  around the object you pressed and the one the camera is on, and objects at one place share one label. **Choose them in the box's first line**: *Reference*,
   *Compared with*, and ⇄ to swap - the same in the 3D view. Shortcuts: click an object (Shift+click for
   the compared one), the chip's right-click menu, Q / Shift+Q and X while the map has the focus.
   The box in the map's corner shows, at the cursor: the **range** (straight line), the **horizontal**
@@ -475,8 +478,8 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
   to its first stretch and `]` / `[` step through the rest. *Largest* / *Smallest in view* put the cursor on the extreme.
 - **Go to a time:** type it in Ctrl+K (`12.5`, `12.5s`, `1:02.5`; on a recording with a clock's time, its time of day
   `10:42:07`) and choose *Go to t = …*.
-- Put the cursor on a moment and press **N** to write a note there; with two cursors the note covers
-  the time between them (shaded). Notes show on every time plot and in the report; `]` / `[` step through them with
+- Put the cursor on a moment and press **N** to write a note there, at that moment; **Shift+N** (or right-click between
+  two cursors ▸ *Note on this span*) writes one on the time between them (shaded). Notes show on every time plot and in the report; `]` / `[` step through them with
   the events, and a span note's time in the Inspector brings both cursors back.
 
 ## 7. Compare runs
@@ -974,7 +977,7 @@ More: [every placeholder and setting of a run](launcher.md) · [the same values 
     | C · D | The cursor on / off · two cursors |
     | ← → (Shift: ×10) | The cursor to the next / previous recorded sample |
     | P · Home / End | Play / pause · the start / end of the recording |
-    | N · ] / [ | A note at the cursor · the next / previous event |
+    | N · Shift+N · ] / [ | A note at the cursor · on the time between two cursors · the next / previous event |
     | 1 – 9 · PgDn / PgUp | Select a plot by number · the next / previous plot |
     | M · L | One plot at a time · link the time axes |
     | Ctrl+B · I | Show / hide the Data panel · the Inspector |

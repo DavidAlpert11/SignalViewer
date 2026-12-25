@@ -324,6 +324,9 @@ def parted_lines(inv: Dict[str, Any], full: bool = False) -> List[str]:
     out.append("")
     same = [x["name"] for x in inv["same"]]
     out.append(f"The same in the range ({len(same)}): {', '.join(same) if same else 'none'}")
+    noise = [x["name"] for x in inv["same"] if x.get("onlyNoise")]
+    if noise:
+        out.append(f"  of which nothing but noise in both runs - only their level and scatter were compared: {', '.join(noise)}")
     apart = [x["name"] for x in inv["same"] if x.get("unrelated")]
     if apart:
         out.append(f"  of which A and B share no common variation - only their level and spread can be compared: {', '.join(apart)}")

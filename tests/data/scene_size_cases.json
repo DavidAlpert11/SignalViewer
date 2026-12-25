@@ -226,5 +226,55 @@
     "reach": 8
    }
   }
+ ],
+ "still": [
+  {
+   "name": "a building on constant signals",
+   "lat": [
+    32.7993,
+    32.7993,
+    32.7993
+   ],
+   "lon": [
+    35.6011,
+    35.6011,
+    35.6011
+   ],
+   "alt": [
+    -215.9,
+    -215.9,
+    -215.9
+   ],
+   "expect": true
+  },
+  {
+   "name": "a vehicle that wanders five metres",
+   "lat": [
+    32.7993,
+    32.79935
+   ],
+   "lon": [
+    35.6011,
+    35.6011
+   ],
+   "alt": null,
+   "expect": false
+  },
+  {
+   "name": "a lift that only climbs",
+   "lat": [
+    32.7993,
+    32.7993
+   ],
+   "lon": [
+    35.6011,
+    35.6011
+   ],
+   "alt": [
+    0,
+    30
+   ],
+   "expect": false
+  }
  ]
 }

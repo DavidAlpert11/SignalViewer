@@ -104,7 +104,7 @@ def test_a_recordings_clock_is_read_as_one_everywhere_in_the_report(tmp_path):
     md = (tmp_path / "r.md").read_text(encoding="utf-8")
     assert "went from 6.2" in plain(md) and "bar for 3 s and came back, at 09:16:30" in plain(md)
     assert not re.search(r"(?<!\d)1793\d{6}|1\.79\d*e\+", md), re.findall(r".*1793\d{6}.*|.*1\.79\d*e\+.*", md)[:3]
-    assert "Max at (UTC)" in md
+    assert "Max at" in md and "09:15 UTC" not in md                # (the file names no zone)
     from app.report import plot_data
     d = plot_data(s, {"mode": "time", "signals": [{"id": f"{rid}/Pressure"}]}, for_html=True)
     assert d["yLabel"] == "Pressure [bar]"

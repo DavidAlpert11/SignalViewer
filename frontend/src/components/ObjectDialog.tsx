@@ -7,7 +7,8 @@ import { recordingOf, guessRoles, hasOwnAttitude, QUAT_ROLES, ROLES, suggestVect
 import { useEscape } from "./Overlays";
 import SignalField from "./SignalField";
 import { VehicleModelFields } from "./ModelFields";
-import { pickModelFile } from "../placeModel";
+import { pickModelFile, placeStart } from "../placeModel";
+import MovesOrStands from "./MovesOrStands";
 import { newVehicleModel } from "../ownVehicle";
 import { AXES, createFrameGroup, createSmoothGroup, frameGroupName } from "../frames";
 import { shownKind } from "../movingParts";
@@ -146,8 +147,10 @@ function FoundObjects({ plotId, cands: found, why, onForm }: { plotId: string; c
   return (
     <div className="scrim" onMouseDown={close}>
       <div className="dialog obj-found" role="dialog" aria-modal="true" aria-label={t("objFoundTitle")} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="dialog-head"><h2>{t("objFoundTitle")}</h2></div>
+        <div className="dialog-head"><h2>{t("objAdd")}</h2></div>
         <div className="dialog-body">
+          {onMap(plot) && <MovesOrStands on="moves" plotId={plotId} />}
+          {cands.length > 0 && <h3 className="obj-found-title">{t("objFoundTitle")}</h3>}
           {!cands.length && <p className="hint">{t("objFoundNone")}</p>}
           {cands.length > 0 && (
             <ul className="obj-found-list">
@@ -215,6 +218,8 @@ function FoundObjects({ plotId, cands: found, why, onForm }: { plotId: string; c
   );
 }
 
+const onMap = (p?: { mode?: string }) => p?.mode === "3d" || p?.mode === "geo";      // (the attitude view has no places)
+
 function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () => void }) {
   const t = useT();
   const req = useApp((s) => s.objectDialog);
@@ -276,6 +281,11 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
   const [keepInFile, setKeepInFile] = useState(false);       // REV-S3: kept in the recording's names file too
   const [busy, setBusy] = useState(false);
   if (!req || !plot) return null;
+
+  // a number typed where a signal is asked, or *One fixed point*: it stands still - the place's window, with what is filled in here
+  const typed = { ...(o.model ? { model: o.model } : {}), color: o.color, ...(OBJECT_KINDS.some((k) => o.name.startsWith(t(`obj_${k}` as TKey))) ? {} : { name: o.name }) };
+  const asPlace = (at: { lat?: number; lon?: number; alt?: number } = {}) =>
+    useApp.setState({ objectDialog: null, placeEdit: { plotId: plot.id, place: { kind: "point", ...(at.lat === undefined && at.lon === undefined ? placeStart(plot.id) : {}), ...at, ...typed } } });
 
   const fillFrom = (rid: string) => {
     setMainRun(rid);
@@ -358,6 +368,7 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
       <div key={role} className="obj-role">
         <span>{t(`objRole_${role}` as TKey)}{required ? " *" : ""}</span>
         <SignalField value={value || null} ariaLabel={t(`objRole_${role}` as TKey)} prefer={mainRun} suggest={roleWords(role)}
+          onNumber={isPos && !editing && onMap(plot) ? { say: (v) => t("objNumberStands", { v, what: t(`objRole_${role}` as TKey) }), use: (v) => asPlace({ [role]: v }) } : undefined}
           placeholder={required ? t("objChoose") : t("objNone")} noneLabel={required ? undefined : t("objNone")}
           onChange={(id) => (isPos ? setPos((c) => ({ ...c, [role]: id ?? (required ? "" : null) }))
             : setO((c) => ({ ...c, [role]: id ?? (required ? "" : null) })))} />
@@ -385,6 +396,7 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
           {(["objRole_lat", "objRole_lon", "objRole_alt"] as TKey[]).map((k, i) => (pos.refMode === "signals" ? (
             <div key={k} className="obj-role"><span>{t(k)}</span>
               <SignalField value={pos.refSigs[i] || null} ariaLabel={`${t("placeOrigin")} ${t(k)}`} placeholder={t("objChoose")} prefer={mainRun}
+                onNumber={{ say: (v) => t("objNumberUse", { v }), use: (v) => setPos((c) => ({ ...c, refMode: "manual", refLla: c.refLla.map((x, j) => (j === i ? String(v) : x)) })) }}
                 onChange={(id) => setPos((c) => ({ ...c, refSigs: c.refSigs.map((x, j) => (j === i ? id ?? "" : x)) }))} /></div>
           ) : (
             <label key={k} className="obj-role"><span>{t(k)}{i < 2 ? " (°)" : " (m)"}</span>
@@ -409,6 +421,7 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
       <div className="dialog obj-dialog" role="dialog" aria-modal="true" aria-label={editing ? t("objEdit") : t("objAdd")} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head"><h2>{editing ? t("objEdit") : t("objAdd")}</h2></div>
         <div className="dialog-body">
+          {!editing && onMap(plot) && <MovesOrStands on="moves" plotId={plot.id} carry={() => typed} />}
           <div className="obj-kinds" role="radiogroup" aria-label={t("objKind")}>
             {OBJECT_KINDS.map((k) => (
               <button key={k} role="radio" aria-checked={drawn === k} className={`obj-kind${drawn === k ? " on" : ""}`} onClick={() => setKind(k)}>
@@ -436,9 +449,10 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
           )}
           <div className="obj-row">
             <label><span>{t("objPosFrom")}</span>
-              <select className="obj-pos-frame" value={pos.frame} onChange={(e) => setPos({ ...pos, frame: e.target.value as PosFrame })}>
+              <select className="obj-pos-frame" value={pos.frame} onChange={(e) => (e.target.value === "fixed" ? asPlace() : setPos({ ...pos, frame: e.target.value as PosFrame }))}>
                 <option value="lla">{t("objPosLla")}</option><option value="ecef">{t("frameEcef")}</option>
                 <option value="ned">{t("frameNed")}</option><option value="enu">{t("frameEnu")}</option>
+                {!editing && onMap(plot) && <option value="fixed">{t("objPosFixed")}</option>}
               </select></label>
             <label title={t("objSmoothHint")}><span>{t("objSmooth")}</span>
               <input type="number" className="obj-smooth" min={0} step="any" value={smoothText} onChange={(e) => setSmoothText(e.target.value)} /></label>

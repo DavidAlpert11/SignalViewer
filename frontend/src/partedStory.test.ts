@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PartedEvent } from "./api";
 import { en } from "./i18n/investigate";
 import { he } from "./i18n/he/investigate";
-import type { TKey } from "./i18n";
+import { translate, type TKey } from "./i18n";
 import { apart, fmtSec, lineSignals, relabel, shiftNumber, shortName, shortNames, shortNote, Story } from "./partedStory";
 
 /* IV9: the sentences of the account - every kind the backend tells (svcore/divergence_story.py), in both languages, with
@@ -203,15 +203,16 @@ describe("two sums of noise drifting apart (M1): one quiet line", () => {
 
 describe("numbers a reader can use (U1, U2): the report's and the CLI's sec / nums", () => {
   const se = new Story(fill(en as Record<string, string>), "en", "A");
-  it("a moment on an epoch clock keeps its hundredths; small ones as before", () => {
-    expect(fmtSec(1702912345.25, "en")).toBe("1702912345.25");
+  it("a moment on a clock is the time of day; small ones as before", () => {
+    expect(fmtSec(1702912345.25, "en")).toBe("15:12:25.25");
     expect(fmtSec(8.02, "en")).toBe("8.02");
     // the header's "A moved by" (WhereParted): two epoch clocks apart, either sign, six digits as the CLI's
     expect(fmtSec(-1702912345.25, "en", 6)).toBe("-1702912345.25");
     expect(fmtSec(864000.5, "en", 6)).toBe("864000.5");          // ten days: fmtNum wrote 8.640e+5
     expect(fmtSec(0.3725, "en", 6)).toBe("0.3725");
-    expect(plain(se.when(1700000012.34, 0))).toBe("1700000012.34 s");
-    expect(plain(se.when(1700000012.34, 2.5))).toBe("between 1700000009.84 and 1700000014.84 s");
+    const said = new Story((k, v) => translate("en", k, v), "en", "A");               // (translate: a clock's time takes no unit)
+    expect(plain(said.when(1700000012.34, 0))).toBe("22:13:32.34");
+    expect(plain(said.when(1700000012.34, 2.5))).toBe("between 22:13:29.84 and 22:13:34.84");
     expect(plain(se.when(0.38, 0.38 - 6.384e-15))).toBe("between 0 and 0.76 s");
   });
   it("two different numbers never read the same", () => {

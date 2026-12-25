@@ -21,7 +21,7 @@ from svcore import memory
 from svcore.palette import TRACE_COLORS
 from svcore.csv_loader import CSVImportSettings, load_csv
 from svcore.mat_loader import MatNeedsExtra, load_mat
-from svcore.derived_units import infer_unit, unit_of
+from svcore.derived_units import infer_unit, rate_time, unit_of
 from svcore.can_loader import CAN_EXTS, CanError, CanExtraMissing, load_can
 from svcore.readers import ReaderError
 from svcore.readers import read as user_read
@@ -33,6 +33,7 @@ from svcore.hdf5_loader import Hdf5Error, load_hdf5
 from svcore.parquet_loader import ParquetError, load_parquet
 from svcore.models import Run
 from svcore import time_axis
+from svcore.units import suffix_stem, suffix_unit
 from svcore import investigate as inv
 # A1: parts moved to their own modules - imported back, so `from app.store import ...` keeps working
 from app.filecheck import (LoadError, SUPPORTED_EXTS, TEXT_EXTS, _can_csv, _csv_failure, _display_names, _text_file,  # noqa: F401
@@ -347,7 +348,7 @@ class Store:
                 if v != 1.0 or (k == "time_scale" and named != 1.0):   # "left as written" is a choice too
                     run.import_settings[k] = v
         report.update(getattr(run, "load_report", None) or {})
-        clock = time_axis.clock_start(run.time)
+        clock = time_axis.clock_start(run.time, zone=not report.get("noZone"))
         if clock:                                    # OR-S2: a time that is a date (1.7e9 s) is said as one
             report["clockStart"] = clock
         if report.get("segment"):                    # OR-S7c: one part of a file whose time starts again
@@ -542,7 +543,7 @@ class Store:
             return float(lr.run.time[0]) + off, float(lr.run.time[-1]) + off
         return inv.Source(signal=self.signal, signals=signals, discrete=self.is_discrete, derived=list(self.derived),
                           runs=list(self.order), derived_run=DERIVED_ID, end=end, span=span,
-                          version=self.version,
+                          version=self.version, unit=self.unit_shown,
                           parts=lambda rid: list(self.groups[rid]["members"]) if rid in self.groups else [],
                           clock=lambda rid: getattr(self.runs[rid].run, "time_source", None) if rid in self.runs else None)
 
@@ -815,6 +816,14 @@ class Store:
         finally:
             self._vmemo.memo = None
 
+    def unit_shown(self, sig_id: str) -> Optional[str]:
+        """The unit a signal is shown in: a conversion's, else the file's own (a row of units, a name's ending) - None when
+        its name says it in brackets, or nothing does."""
+        spec = self.transforms.get(sig_id)
+        rid, _, name = sig_id.partition("/")
+        sg = self.runs[rid].run.signals.get(name) if rid in self.runs else None
+        return (spec or {}).get("unit") or getattr(sg, "unit", None) or None
+
     def signal(self, sig_id: str) -> Tuple[np.ndarray, np.ndarray]:
         """Time (with run offset) and data for "<run_id>/<name>" or "derived/<name>"."""
         run_id, _, name = sig_id.partition("/")
@@ -1056,6 +1065,12 @@ class Store:
             params["hold"] = not legacy     # C2b: saved before 1.23 -> the old alignment, old numbers
         if op in SAMPLING_OPS and "sampling" not in params:
             params["sampling"] = "samples" if legacy else "time"   # 26.A3: likewise
+        # NC2-F: the integral of a rate per hour counts in hours (lb/h -> lb) - where the unit follows from the sources; kept
+        # with the recipe, so a recipe saved before keeps its numbers
+        if op == "integral" and not legacy and "per" not in params and (unit == "auto" or (unit is None and not (name or "").strip())):
+            per = rate_time(self._unit_of_signal(sources[0])) if sources else None
+            if per:
+                params["per"] = per
         d = DerivedDef(name="", op=op, sources=list(sources), params=params)
         base = (name or "").strip()
         if not base:                       # CC20 (advocate N4): a long formula is not a name - cut, the whole formula
@@ -1110,6 +1125,11 @@ class Store:
             self.derived.pop(name, None)
             if edit:
                 self.transforms.pop(f"{DERIVED_ID}/{name}", None)
+
+    def order_derived(self, order: List[str]) -> None:
+        """The made signals in the list as `order` says; those it does not name after them, as they are."""
+        with self._lock:
+            self.derived = {n: self.derived[n] for n in [*(x for x in order if x in self.derived), *(x for x in self.derived if x not in order)]}
 
     def rename_derived(self, old: str, new: str) -> str:
         """A derived signal's new name, in place (its place in the list kept): the signals made from
@@ -1386,6 +1406,7 @@ class Store:
                                                              if len(r.signals) <= WIDE and getattr(sg, "loaded", True) else None),
                          **({"labels": {str(k): v for k, v in sg.labels.items()}} if sg.labels else {}),
                          **({"unit": sg.unit} if getattr(sg, "unit", None) else {}),     # RL-H: "pitch_deg" is in deg
+                         **({"stem": suffix_stem(n)} if getattr(sg, "unit", None) and suffix_unit(n) == sg.unit else {}),   # NC2-E: its name without that ending
                          **({"transform": self.transforms[f"{lr.id}/{n}"]} if f"{lr.id}/{n}" in self.transforms else {})}
                         for n, sg in list(r.signals.items())],
             "report": lr.load_report,

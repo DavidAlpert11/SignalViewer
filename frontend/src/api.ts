@@ -36,6 +36,7 @@ export interface SignalInfo {
   labels?: Record<string, string>;      // text values: code -> text (states, flight modes)
   transform?: SignalTransform;          // a change made on the signal itself
   unit?: string;                        // RL-H: the unit its name's ending says ("pitch_deg": deg) - the name has none in brackets
+  stem?: string;                        // NC2-E: its name without that ending ("pitch")
   // derived signals only
   op?: string; sources?: string[]; params?: Record<string, unknown>; formula?: string; valid?: boolean; samples?: number; finite?: number;   // finite: samples that are numbers (0: all missing)
   quality?: DerivedQuality;             // C3: what was done about missing / infinite values (only when something was)
@@ -198,7 +199,10 @@ export interface FrfResult { status: "ok" | "short" | "nooverlap"; f?: number[];
 /** Investigation step 7: a run's phases and automatic flags (svcore/overview.py). */
 export interface RunOverview { phaseSignal: string | null; phases: { a: number; b: number; label: string; v?: number }[];
   rows?: Record<string, { a: number; b: number; label: string; v?: number }[]>;
-  flags: { kind: "stuck" | "saturated" | "gap" | "spike" | "dip"; signal: string; a: number; b: number; value?: number; edge?: "max" | "min" }[];
+  flags: { kind: "stuck" | "saturated" | "gap" | "spike" | "dip"; signal: string; a: number; b: number; value?: number; edge?: "max" | "min";
+    /** it lasts to the recording's end; the samples of a pattern that repeats; the event it is part of (several signals at one moment) */ end?: boolean; period?: number; event?: number }[];
+  /** NC-3: what it holds that is no fault: a level that changed and stayed, one quantity in two units */
+  notes?: { kind: "level" | "units"; signal: string; other?: string; unitA?: string; unitB?: string; a: number | null; b: number | null; before?: number; after?: number }[];
   start: number; end: number; scanned: number; partial: boolean }
 export interface TimeAxisInfo {
   canColumn: boolean; canScale: boolean;
@@ -244,8 +248,8 @@ export interface Stats { min: number; max: number; mean: number; std: number; rm
 /** 26.U7: a signal's data quality (svcore/quality.py) and a file's summary */
 export interface SignalQuality { name: string; n: number; rate: number | null; missing: number; missingPct: number; allMissing: boolean;
   gaps: number; gapTime: number; firstGap: number | null; duplicates: number; backwards: number;
-  rateChanges: { t: number; from: number; to: number }[]; issues: string[] }
-export interface RunQuality { signals: SignalQuality[]; count: Record<"missing" | "gaps" | "duplicates" | "backwards" | "rateChanges", number>;
+  rateChanges: { t: number; from: number; to: number }[]; frozen?: { a: number; b: number; value: number; end: boolean; period: number }[]; issues: string[] }
+export interface RunQuality { signals: SignalQuality[]; count: Record<"missing" | "gaps" | "duplicates" | "backwards" | "rateChanges", number> & { frozen?: number };
   checked: number; withIssues: number; sorted: boolean }
 /** 26.U5: a tolerance (signalviewer-cli compare's --tolerances file): abs in the signal's unit, pct of the
  *  baseline's value, time in seconds, outside_pct the share of samples allowed outside; `as` (the run's
@@ -282,7 +286,7 @@ export interface ChainResult {
 /** the angle of each moving part of the model, evenly from t0 to t1; several for one node are applied in this order */
 export interface MovingParts { t0: number; t1: number; parts: { node: string; axis: "x" | "y" | "z"; deg: number[]; signal: string }[] }
 /** `lead`: all of it (the report's); `brief`: without what was looked at, which `looked` says */
-export interface RunLine { head: string; /** the largest finding alone; "" when nothing was found */ short: string; lead: string; brief: string; n: number; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null;
+export interface RunLine { head: string; /** the largest finding alone; "" when nothing was found */ short: string; lead: string; brief: string; n: number; /** what the recording holds that is no fault */ notes?: { text: string; t0: number | null; signal: string }[]; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null;
   nav?: Compared }
 /** what the navigation is compared with (backend/svcore/reference.py): the truth, a receiver, a person's choice, nothing -
  *  what else it could be, and the words (backend/app/run_nav.py) */
@@ -375,21 +379,28 @@ export interface TplSignal { limits?: { lo?: number | null; hi?: number | null }
 /** what a map's Tools (and a plain 3D plot's bar) draw on it - kept as they are */
 export type TplMapLook = Pick<import("./store/model").Plot, "relief" | "curtain" | "attitudeTrack" | "partsStill" | "relLines" | "relHidden" | "relFolded" | "errorSurface" | "showProfile" | "showReadout"
   | "showEvents" | "display" | "mapUp" | "xyzEqual" | "xyzFlipZ" | "ownBand">;
-export interface TplPlot extends TplMapLook { title: string; mode?: string; xSignal?: string | null; xSlot?: string; xyAlign?: string; fftWindow?: string; fftMethod?: string;
+export interface TplPlot extends TplMapLook { title: string; mode?: string; xSignal?: string | null; xSlot?: string; /** the X signal when it is a made one: its recipe */ xMade?: string; xyAlign?: string; fftWindow?: string; fftMethod?: string;
   fftLog?: boolean; fftFilters?: boolean; specN?: number; caption?: string; ylim?: [number, number] | null; signals: TplSignal[]; objects?: TplObject[];
   /** MT1 / N5: the map's own trail; N11: the attitude view's camera */
   tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
   /** FI 3: the plot's own settings; the order marks' speed signal by name and slot */
-  histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
+  byRecording?: boolean; histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
+  /** NC2-A: a cell left empty on purpose: stays when the template opens */
+  empty?: boolean;
   legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { name: string; slot?: string; unit: "rpm" | "hz"; blades?: number };
   /** LY4: the plot's span in the grid; `cover`: a cell under another plot's span (kept so the cells stay in place) */
   rowSpan?: number; colSpan?: number; cover?: boolean; refs?: TplRefs;
   /** US-1: the plot's lines of MADE signals (the template's `made` recipes, by name) and where each stood among the
    *  lines - drawn when the recipe could be made again on the files the template is opened on */
   made?: (Omit<TplSignal, "slot"> & { at?: number })[] }
+/** NC2-A: a file's signal the template's numbers rest on, as it was when the template was saved: the change made on it in
+ *  place (a unit conversion; null - as the file has it) and the file's own unit. `{@<slot>:Name}` in its expression is a
+ *  signal of another slot's file. A made signal is never computed from an input in another state without a word. */
+export interface TplInput { name: string; slot?: string; unit?: string; transform: SignalTransform | null; read?: boolean }
 /** US-1: a made (derived) signal a template's plots show, as a recipe: the operation, its parameters and its inputs by
  *  NAME on a file slot (or another recipe of the template, `made`) - made again on the files the template opens on */
 export interface TplMade { name: string; op: string; params?: Record<string, unknown>; unit?: string;
+  /** NC2-A: the changes made on it in place after it was made (a unit conversion, a filter) */ transform?: SignalTransform;
   sources: { name: string; slot?: string; made?: boolean }[] }
 /** A map object in a template: each of its signals by name (alternatives "a|b" allowed) and file slot. */
 export type TplObjectRole = "lat" | "lon" | "alt" | "yaw" | "pitch" | "roll" | "qw" | "qx" | "qy" | "qz";
@@ -410,7 +421,8 @@ export interface TplRefs { primary?: string; related?: string[]; follow?: string
 export interface TplTab { name: string; rows: number; cols: number; rowSizes?: number[]; colSizes?: number[]; linkX?: boolean;
   linkY?: boolean; runLine?: "hidden" | "shown"; lanes?: { name: string; slot?: string }[]; plots: TplPlot[] }
 /** A file the template takes. file / path: the file it was saved from (to find the same file again when opened). */
-export interface TplSlot { id: string; name: string; formats?: string[]; file?: string; path?: string }
+export interface TplSlot { id: string; name: string; formats?: string[]; file?: string; path?: string;
+  /** NC2-A: the file's shift when the template was saved, and its own time (start, end) - the same recording gets it again */ shift?: number; span?: [number, number] }
 /** A template tab with real signal ids for the open files (/api/templates/resolve). */
 interface ResolvedTab {
   name: string; rows: number; cols: number; rowSizes?: number[] | null; colSizes?: number[] | null; linkX?: boolean; linkY?: boolean | null; runLine?: "hidden" | "shown" | null;
@@ -418,7 +430,7 @@ interface ResolvedTab {
   plots: (TplMapLook & { title: string; mode?: string; xSignal?: string | null; xyAlign?: string; fftWindow?: string; fftMethod?: string; fftLog?: boolean; fftFilters?: boolean;
     specN?: number; caption?: string; ylim?: [number, number] | null; tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
     refs?: TplRefs;
-    histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
+    byRecording?: boolean; histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
     legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { sig: string; unit: "rpm" | "hz"; blades?: number };
     signals: { sig: string; color: string | null; width?: number; scale?: number; offset?: number; state?: boolean | null; tOffset?: number | null;
       label?: string | null; limits?: { lo?: number | null; hi?: number | null }; axis?: "right"; lineStyle?: TplSignal["lineStyle"] }[];
@@ -442,6 +454,8 @@ export interface Template {
   conditions?: TplCondition[];       // the investigation's conditions: added (by name) when the template opens
   /** US-1: the made signals its plots show, as recipes in the order they are made (optional: older templates have none) */
   made?: TplMade[];
+  /** NC2-A: what the made signals (and the converted lines) rest on; absent: a template of 1.62 or before - it cannot say */
+  inputs?: TplInput[];
   /** FI 15: the session's message streams by signal names, each on a slot - decoded (and their recordings made) when
    *  the template opens on files that have those signals */
   decodings?: (DecodingTemplate & { slot?: string })[];
@@ -616,6 +630,7 @@ export const api = {
     opts: { feature?: { kind: string; levelPct?: number; occurrence?: number }; maxLag?: number | null } = {}) =>
     call<{ candidates: SyncCandidate[] }>("/api/sync/suggest", { ref, other, refSignal: refSignal ?? null, otherSignal: otherSignal ?? null,
       feature: opts.feature ?? null, maxLag: opts.maxLag ?? null }),
+  lineUp: (runs: string[], fresh: string[]) => call<{ moves: { id: string; onto: string; by: number; offset: number; pair: [string, string] }[]; unmatched: string[] }>("/api/sync/line_up", { runs, new: fresh }),
   /** null = nothing to judge in this file (the route answers an empty report, not an error) */
   runHealth: (id: string) => call<HealthReport>(`/api/runs/${encodeURIComponent(id)}/health`).then((r) => (r.findings.length || r.setAside?.length ? r : null)),
   runThresholds: (id: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`),
@@ -739,8 +754,8 @@ export const api = {
    *  name made by the server */
   createDerived: (op: string, sources: string[], params: Record<string, unknown>, name?: string, unit?: string) =>
     call<{ id: string; name: string; runs: RunInfo[] }>("/api/derived", { op, sources, params, name: name || null, ...(unit !== undefined ? { unit } : {}) }),
-  restoreDerived: (items: { op: string; sources: string[]; params?: unknown; name?: string }[]) =>
-    call<{ restored: string[]; failed: { name: string; message: string }[]; runs: RunInfo[] }>("/api/derived/restore", { items }),
+  restoreDerived: (items: { op: string; sources: string[]; params?: unknown; name?: string }[], order?: string[]) =>
+    call<{ restored: string[]; failed: { name: string; message: string }[]; runs: RunInfo[] }>("/api/derived/restore", { items, ...(order ? { order } : {}) }),
   renameDerived: (old: string, name: string) => call<{ id: string; name: string; runs: RunInfo[] }>("/api/derived/rename", { old, new: name }),
   deleteDerived: (name: string) => call<{ runs: RunInfo[] }>(`/api/derived/${encodeURIComponent(name)}`, undefined, "DELETE"),
   filters: async (signal: string, t0: number | null, t1: number | null, fs: number | null) => {
@@ -1181,6 +1196,8 @@ export interface SyncCandidate {
   at?: [number, number]; sameNames?: boolean; offset: number; current: number; quality: "high" | "medium" | "low";
   agrees?: boolean; spread?: number; pairs?: number; overlap?: number; reboots?: number; matched?: number; examples?: string[];
   corr?: number; pair?: [string, string]; scale?: number;
+  /** NC2-D: two different quantities - alike in shape, valid only if both move together; oneThing: found by unit, reads the same */
+  shape?: boolean; oneThing?: boolean;
   /** boot / events: how well a pair of one quantity changes together at this offset, and which pair */
   confirm?: number; confirmPair?: [string, string];
   /** why the candidate was lowered to "low": different vehicle types, or the pair does not move together */

@@ -28,6 +28,7 @@ import { FIND_LABEL, findIn, onSomeMap, runFind } from "./found";
 import { errorSignals } from "./relation";
 import { mapObjectAt } from "./globeBridge";
 import { isMapPlot } from "./mapObjects";
+import { beforeAfter } from "./beforeAfter";
 import { runLineOn } from "./runAnswer";
 import { FUNC_INFO } from "./formulaHelp";
 import { prompt } from "./components/Overlays";
@@ -153,6 +154,7 @@ export const MENU_COMMANDS: Command[] = [
   ...(["fft", "hist", "xy", "step", "zoom", "compare"] as const).map((k): Command => ({ id: `span-${k}`, labelKey: `cmd_span-${k}` as TKey, group: "cursor",
     needs: "span", run: (c) => { if (c.plot) runIn(spanAnalyseItems(c.plot.id), `span-${k}`); } })),
   { id: "span-more", labelKey: "mnSpanMore", group: "cursor", needs: "span", run: () => {}, sub: (_t, c) => menuSub("span-more", c.plot ? spanAnalyseItems(c.plot.id) : []) },
+  { id: "before-after", labelKey: "baMenu", group: "cursor", icon: "Split", run: () => beforeAfter() },
   { id: "note", labelKey: "cmd_note", group: "cursor", keys: "N", run: () => { void actions.addNoteAtCursor(); } },
   /* ---------------------------------------------------------------- the active plot (its menu's parts: plotHandles.ts) */
   { id: "plot-showall", labelKey: "ly4ShowAllPlot", group: "plot", needs: "plot", run: (c) => actions.resetPlotZoom(c.plot!.id) },
@@ -185,6 +187,7 @@ export const MENU_COMMANDS: Command[] = [
   { id: "run-line", labelKey: "raMenu", group: "plot", needs: "plot", when: (c) => !!c.plot && plotHasContent(c.plot),
     run: () => { const tb = activeTab(st().ws); actions.setRunLine(tb.id, runLineOn(tb, st().runLineAs) ? "hidden" : "shown"); } },
   { id: "map-along", labelKey: "mapAlong", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { attitudeTrack: !(p.attitudeTrack ?? !!p.relief) }); } },
+  { id: "map-clean", labelKey: "mapClean", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { clean: p.clean ? undefined : true }); } },
   { id: "map-curtain", labelKey: "mapCurtain", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { curtain: !(p.curtain ?? !!p.relief) }); } },
   { id: "map-parts", labelKey: "mapParts", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { partsStill: p.partsStill ? undefined : true }); } },
   { id: "g3-remove", labelKey: "g3Remove", group: "plot", needs: "plot", when: (c) => c.plot?.mode === "3d", run: (c) => actions.remove3d(c.plot!.id) },

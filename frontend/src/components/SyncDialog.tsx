@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { momentText, momentFull } from "../moment";
 import { api, type SyncCandidate } from "../api";
 import { fileLabel, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
@@ -41,6 +42,7 @@ export default function SyncDialog() {
     try {
       const r = await api.syncSuggest(ref, other, pair?.[0], pair?.[1], opts);
       setCands(r.candidates);
+      if (!pair && !r.candidates.length) setManual("signal");             // NC2-D: nothing by itself - the way that is left stands open
     } catch (e) { setErr(String((e as Error).message)); setCands([]); }
     finally { setBusy(false); }
   };
@@ -54,12 +56,13 @@ export default function SyncDialog() {
     if (c.method === "feature") {
       if (c.error) return t("syncFeatureMissing", { where: [!c.found?.[0] ? t("syncReferenceShort") : "", !c.found?.[1] ? t("syncThisShort") : ""].filter(Boolean).join(", ") });
       return t("syncFeatureDetail", { k: t(`syncK_${c.kind}` as "syncK_rise"), a: c.pair?.[0] ?? "", b: c.pair?.[1] ?? "",
-        ta: fmtNum(c.at?.[0] ?? 0, lang, 6), tb: fmtNum(c.at?.[1] ?? 0, lang, 6) });
+        ta: momentText(c.at?.[0] ?? 0, lang), tb: momentText(c.at?.[1] ?? 0, lang) });
     }
-    return (c.sameNames ? t("syncSameNames") + " " : "") + t("syncSignalDetail", { a: c.pair?.[0] ?? "", b: c.pair?.[1] ?? "", r: fmtNum(c.corr ?? 0, lang, 3) });
+    return (c.sameNames ? t("syncSameNames") + " " : c.oneThing ? t("syncOneThing") + " " : "") + t("syncSignalDetail", { a: c.pair?.[0] ?? "", b: c.pair?.[1] ?? "", r: fmtNum(c.corr ?? 0, lang, 3) });
   };
   /** Why a boot / events candidate is (or is not) taken as the same flight - shown under its detail. */
   const why = (c: SyncCandidate): { text: string; bad: boolean } | null => {
+    if (c.shape) return { text: t("syncShapeOnly"), bad: false };
     if (c.unconfirmed === "vehicle") return { text: t("syncUnconfirmedVehicle"), bad: true };
     if (c.confirm === undefined || !c.confirmPair) return null;
     const v = { a: c.confirmPair[0], b: c.confirmPair[1], r: fmtNum(c.confirm, lang, 2) };
@@ -96,7 +99,7 @@ export default function SyncDialog() {
             <div key={i} className={`sync-row q-${c.quality}`}>
               <div className="sync-main">
                 <div className="sync-name">{t(`syncM_${c.method}` as "syncM_boot")}
-                  <span className={`qbadge ${c.quality}`}>{t(`syncQ_${c.quality}` as "syncQ_high")}</span>
+                  <span className={`qbadge ${c.quality}`}>{t(c.shape ? "syncQ_shape" : `syncQ_${c.quality}` as "syncQ_high")}</span>
                   {i > 0 && c.agrees !== undefined && <span className={`agree ${c.agrees ? "yes" : "no"}`}>{c.agrees ? t("syncAgrees") : t("syncDisagrees")}</span>}
                 </div>
                 <div className="sync-detail">{describe(c)}</div>
@@ -157,7 +160,7 @@ export default function SyncDialog() {
                 <p className="hint">{t("syncCursorHint")}</p>
                 {cursor.on && cursor.dual && cursor.t1 !== null && cursor.t2 !== null ? (
                   <>
-                    <div className="sync-off" dir="ltr">T1 {fmtNum(cursor.t1, lang, 7)} s (ref) · T2 {fmtNum(cursor.t2, lang, 7)} s ({fileLabel(runs, me.id)}) → {(cursor.t1 - cursor.t2) >= 0 ? "+" : ""}{(cursor.t1 - cursor.t2).toFixed(4)} s</div>
+                    <div className="sync-off" dir="ltr">T1 {momentFull(cursor.t1, lang, 7)} (ref) · T2 {momentFull(cursor.t2, lang, 7)} ({fileLabel(runs, me.id)}) → {(cursor.t1 - cursor.t2) >= 0 ? "+" : ""}{(cursor.t1 - cursor.t2).toFixed(4)} s</div>
                     <button className="btn primary" onClick={async () => {
                       await applySyncOffset(me.id, (me.timeOffset ?? 0) + (cursor.t1! - cursor.t2!)); close();
                     }}>{t("syncCursorApply")}</button>

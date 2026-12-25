@@ -6,7 +6,8 @@ import { allPlaces, parsePlace, placeIconSvg, PLACE_COLOR } from "../places";
 import { mapFly } from "../globeBridge";
 import { useEscape } from "./Overlays";
 import { ModelFileFields } from "./ModelFields";
-import { atMetres, metresFrom, modelFields, modelRange, originOnMap, sizeOf, useModelFile } from "../placeModel";
+import MovesOrStands from "./MovesOrStands";
+import { atMetres, metresFrom, modelDefaultName, modelFields, modelRange, pickModelFile, originOnMap, sizeOf, useModelFile } from "../placeModel";
 
 /* P7: a new place (from a right-click on the Map - its position filled in -, from *Add a place…* typed, from
    *Mark this spot*) or an existing one: name, icon, colour, position (decimal degrees or
@@ -20,10 +21,11 @@ export default function PlaceDialog() {
   useEscape(close, true);
   const p0 = req.place;
   const fmt = (v?: number) => (v === undefined || v === null || !Number.isFinite(v) ? "" : String(Math.round(v * 1e7) / 1e7));
-  const [name, setName] = useState(p0.name ?? t("plDefaultName", { n: allPlaces().length + 1 }));
+  const [defaultName] = useState(() => t("plDefaultName", { n: allPlaces().length + 1 }));
+  const [name, setName] = useState(p0.name ?? defaultName);
   const [icon, setIcon] = useState<PlaceIcon>(p0.icon ?? "pin");
   const [color, setColor] = useState(p0.color ?? PLACE_COLOR);
-  const [pos, setPos] = useState(p0.lat !== undefined && p0.lon !== undefined ? `${fmt(p0.lat)}, ${fmt(p0.lon)}` : "");
+  const [pos, setPos] = useState(p0.lat !== undefined || p0.lon !== undefined ? `${fmt(p0.lat)}, ${fmt(p0.lon)}` : "");      // (one of the two came typed from the object's window)
   const [alt, setAlt] = useState(fmt(p0.alt));
   const [top, setTop] = useState(fmt(p0.top));
   // a 3D model (OBJ / STL) standing at the point: its file, heading, scale and up axis
@@ -32,6 +34,13 @@ export default function PlaceDialog() {
   const [heading, setHeading] = useState(String(mf.heading));
   const [scale, setScale] = useState(String(mf.scale));
   const [up, setUp] = useState<"z" | "y">(mf.up);
+  /** a 3D file is one of the kinds a place can be: chosen beside the icons, and an icon chosen again takes it off */
+  const chooseModel = async () => {
+    const file = await pickModelFile();
+    if (!file) return;
+    if (!modelFile && name === (p0.name ?? defaultName)) setName(modelDefaultName(file));
+    setModelFile(file); setUp(modelFields({ file }).up);
+  };
   // a structure to keep away from: judged as a site file's model. One that comes from a site file is judged by that file
   const fromFile = !!req.id?.startsWith("site-");
   const [solid, setSolid] = useState(!!p0.model?.site);
@@ -100,14 +109,17 @@ export default function PlaceDialog() {
       <div className="dialog place-dialog" role="dialog" aria-modal="true" aria-label={t(editing ? "plDialogEdit" : "plDialogNew")} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head"><h2>{t(editing ? "plDialogEdit" : "plDialogNew")}</h2></div>
         <div className="dialog-body place-form">
+          {!editing && point && req.plotId && <MovesOrStands on="stands" plotId={req.plotId} />}
           <label><span>{t("plName")}</span><input className="place-name" value={name} autoFocus onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && at) void save(); }} /></label>
           {point && (
             <div className="place-icons" role="radiogroup" aria-label={t("plIcon")}>
               {PLACE_ICONS.map((k) => (
-                <button key={k} role="radio" aria-checked={icon === k} className={`place-icon${icon === k ? " on" : ""}`} title={t(`plIcon_${k}` as TKey)}
-                  aria-label={t(`plIcon_${k}` as TKey)} onClick={() => setIcon(k)}><img src={placeIconSvg(k, color, 22)} alt="" width={22} height={22} /></button>
+                <button key={k} role="radio" aria-checked={!modelFile && icon === k} className={`place-icon${!modelFile && icon === k ? " on" : ""}`} title={t(`plIcon_${k}` as TKey)}
+                  aria-label={t(`plIcon_${k}` as TKey)} onClick={() => { setIcon(k); setModelFile(""); }}><img src={placeIconSvg(k, color, 22)} alt="" width={22} height={22} /></button>
               ))}
+              <button role="radio" aria-checked={!!modelFile} className={`btn sm outline place-kind-model${modelFile ? " on" : ""}`} title={t("plModelAddHint")}
+                onClick={() => { if (!modelFile) void chooseModel(); }}>{t("plModelAdd")}</button>
               <label className="place-color" title={t("plColor")}><input type="color" value={color} aria-label={t("plColor")} onChange={(e) => setColor(e.target.value)} /></label>
             </div>
           )}

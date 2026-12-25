@@ -71,7 +71,7 @@ def test_the_chain_finds_them():
     assert "deg → rad" in rows[("Navigation", "6dof.att.roll ↔ ekf.att.roll")]
     assert "closed loop, through its command" in rows[("Control", "sweep ctrl.p_cmd → ctrl.p")]
     assert "○ sound" in rows[("Mixer", "against the model")] and "◐" in rows[("Navigation", "solutions")] or "?" in rows[("Navigation", "solutions")]
-    assert "◐" in rows[("Actuators (servos)", "act.aileron_r")] and "○ sound" in rows[("Actuators (servos)", "act.aileron_l")]
+    assert "◐" in rows[("Actuators (servos)", "act.aileron_r")] and "at its maximum (20.0) 25" in rows[("Actuators (servos)", "act.aileron_l")]
     assert "◐" in rows[("Sensors", "gps")] and "ends in the air" in rows[("6-DOF on its own", "end of the recording")]
     assert "Observed: 7 off" in md                    # GN8: + the second solution (ekf)
 

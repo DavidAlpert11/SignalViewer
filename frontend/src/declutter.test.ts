@@ -1,6 +1,6 @@
 // W9 / OR-D1: the 3D view's labels placed by priority - a mode before the events, clear of the objects' markers
-import { describe, expect, test } from "vitest";
-import { placeLabels } from "./declutter";
+import { describe, expect, it, test } from "vitest";
+import { joinNames, placeLabels } from "./declutter";
 
 const one: [number, number][] = [[0, 0]];
 describe("placeLabels: one place each (W9)", () => {
@@ -25,5 +25,17 @@ describe("placeLabels (OR-D1)", () => {
     expect(placeLabels([a, b], [marker])).toEqual([2, 3]);          // the second takes left-above
     const c = { ...a, prio: 3 };
     expect(placeLabels([a, b, c], [marker])).toEqual([2, 3, -1]);  // nothing left: hidden
+  });
+});
+
+describe("names of objects at one place", () => {
+  const at = (x: number, y: number, name: string) => ({ x, y, name });
+  it("are one label on the first of them, in order, each name once", () => {
+    expect(joinNames([at(100, 100, "sixdof"), at(104, 98, "ekf"), at(300, 100, "target"), at(110, 110, "wp"), at(101, 100, "ekf")])).toEqual(["sixdof · ekf · wp", null, "target", null, null]);
+  });
+  it("a crowd says how many more; objects apart keep their own", () => {
+    expect(joinNames(["a", "b", "c", "d", "e", "f"].map((n) => at(5, 5, n)))[0]).toBe("a · b · c · d +2");
+    expect(joinNames([at(0, 0, "a"), at(60, 0, "b")])).toEqual(["a", "b"]);
+    expect(joinNames([at(0, 0, "GPS · one"), at(1, 0, "GPS · two")])[0]).toBe("GPS · one, GPS · two");
   });
 });
