@@ -7,7 +7,7 @@
    view only redraws. */
 import { heldOf } from "./coverage";
 import { PLAN_PARTS, flowStep, type FlowAt, type FlowStep } from "./flow";
-import { landed, named } from "./heldSets";
+import { columnsOf, landed, named } from "./heldSets";
 import { freeColor, freeze, fromBrush, groupMask, setIds, upgradeGroups, type Group } from "./groups";
 import { create } from "zustand";
 import { getPrefValue } from "../prefs";
@@ -167,11 +167,25 @@ export const useSweeps = create<SweepsState>((set, get) => {
         refreshSummary();
         get().evaluate();
       }
+      await keptByRun(saved);
       return;
     }
     const r = await sweepApi.open(path);
     add(r, saved, studyTable ? { studyTable } : undefined);      // (the study's own from its first moment on screen)
     for (const m of saved?.merged ?? []) await get().merge(m.path, m.prefer);
+    await keptByRun(saved);
+  };
+  /** An older file kept an edit of a single run by its row: from now on by the run that is there - and it is said (backend by_values.py). */
+  const keptByRun = async (saved?: SavedStudy) => {
+    const s = get().studies[get().active], q = s?.question;
+    if (!saved || !q) return;
+    const cells = (q.cells ?? []).filter((c) => !c.run), out = q.exclude.filter((r) => !q.excludeRuns?.[r]);
+    if (!cells.length && !out.length) return;
+    const { runs } = await sweepApi.runsAt(s.tableId, [...cells.map((c) => c.row), ...out]);
+    patch((x) => (x.tableId !== s.tableId ? x : { ...x, question: { ...x.question,
+      ...(cells.length ? { cells: (x.question.cells ?? []).map((c) => (!c.run && runs[c.row] ? { ...c, run: runs[c.row], old: true } : c)) } : {}),
+      ...(out.length ? { excludeRuns: { ...x.question.excludeRuns, ...Object.fromEntries(out.filter((r) => runs[r]).map((r) => [r, runs[r]])) }, excludeOld: true } : {}) } }), false);
+    get().evaluate();
   };
   return {
     studies: [],
@@ -723,7 +737,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       const s = get().studies[get().active];
       // the sets as All together, and those chosen for one value of the split condition
       const all = { ...s, view: { ...s.view, splitValue: null } };
-      return sweepApi.exportRerun(s.tableId, wireQuestion(all), s.view.rerun, s.view.onlyMissing, path,
+      return sweepApi.exportRerun(s.tableId, wireQuestion(all), s.view.rerun, columnsOf(s.answer, s.view.rerun), s.view.onlyMissing, path,
         (s.view.rerunSplit ?? []).map((r) => ({ params: r.params, holds: { [r.column]: r.value } })));
     },
   };

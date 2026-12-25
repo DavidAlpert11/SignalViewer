@@ -95,7 +95,7 @@ export interface SweepOpened {
 import type { WireCol } from "./decode";
 import type { Doubles, Show, StripWarning } from "./stripApi";
 import type { RunSelection, WireFilter } from "./selection";
-import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, Chosen, Conclusion, ConclusionAssumption, ConclusionPreferred, Concluded, Beside, Stands, LeftOut, Missed, MissedBest } from "./model";
+import type { AcrossSpec, CellFix, RunValues, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, Chosen, Conclusion, ConclusionAssumption, ConclusionPreferred, Concluded, Beside, Stands, LeftOut, Missed, MissedBest } from "./model";
 import type { OptionNode, OptionTreeAnswer } from "./options";
 
 /** The study a table belongs to and its choices of what is counted (backend svcore/counted.of_table). */
@@ -343,12 +343,12 @@ export const sweepApi = {
   merge: (id: string, path: string, keys: string[], prefer: "new" | "old" | "both") =>
     call<SweepOpened & { added: number; replaced: number; sources: string[] }>("/api/sweep/merge", { id, path, keys, prefer }).then(opened),
   unmerge: (id: string, path: string) => call<SweepOpened & { sources: string[] }>("/api/sweep/unmerge", { id, path }).then(opened),
-  exportSets: (id: string, question: WireQuestion, sets: number[], columns: string[], labels: Record<string, string>, path: string) =>
-    call<{ path: string; rows: number }>("/api/sweep/export-sets", { id, question, sets, columns, labels, path }),
+  exportSets: (id: string, question: WireQuestion, sets: number[], values: SetColumns, columns: string[], labels: Record<string, string>, path: string) =>
+    call<{ path: string; rows: number }>("/api/sweep/export-sets", { id, question, sets, values, columns, labels, path }),
   /** what the brush of All runs selects, on the whole table (sweeps/selection.ts) */
   select: (id: string, question: WireQuestion, sel: RunSelection) =>
     call<{ sets: number[]; runs: number; total: number }>("/api/sweep/select", { id, question, ...sel }),
-  exportRows: (id: string, question: WireQuestion, sel: { sets?: number[]; rows?: number[]; select?: RunSelection }, path: string) =>
+  exportRows: (id: string, question: WireQuestion, sel: { sets?: number[]; rows?: number[]; select?: RunSelection; values?: SetColumns }, path: string) =>
     call<{ path: string; rows: number }>("/api/sweep/export-rows", { id, question, ...sel, path }),
   reload: (id: string) => call<SweepOpened>("/api/sweep/reload", { path: id }).then(opened),
   changed: (id: string) => call<{ changed: boolean; missing?: boolean }>(`/api/sweep/changed?id=${encodeURIComponent(id)}`),
@@ -381,11 +381,16 @@ export const sweepApi = {
   loadText: (path: string) => call<{ path: string; text: string }>("/api/sweep/load-text", { path }),
   autosave: () => call<{ state: unknown; damaged?: string }>("/api/sweep/autosave"),
   autosaveSave: (state: unknown) => call<{ ok: boolean }>("/api/sweep/autosave", state),
+  /** the runs in these rows, by their values */
+  runsAt: (id: string, rows: number[]) => call<{ runs: Record<string, RunValues> }>("/api/sweep/runs-at", { id, rows }),
   /** extra: sets by their parameters, each for the combinations with these condition values (Split by) */
-  exportRerun: (id: string, question: WireQuestion, sets: number[], onlyMissing: boolean, path: string,
+  exportRerun: (id: string, question: WireQuestion, sets: number[], values: SetColumns, onlyMissing: boolean, path: string,
     extra: { params: Record<string, string | number | null>; holds: Record<string, string | number> }[] = []) =>
-    call<{ path: string; rows: number }>("/api/sweep/export", { id, question, sets, onlyMissing, path, extra }),
+    call<{ path: string; rows: number }>("/api/sweep/export", { id, question, sets, values, onlyMissing, path, extra }),
 };
+
+/** The inputs of some combinations, a list for each: what they are, whatever their numbers are by now. */
+export type SetColumns = Record<string, (string | number | null)[]>;
 
 /** MF09: the sets' shape (svcore/sweep/clusters.py analyse); rows in the order of `sets`. */
 export interface ClustersResult {

@@ -657,7 +657,8 @@ def transfer_spec(table: pd.DataFrame, q: Dict, spec: Dict, progress: Optional[A
         if progress:
             progress(1, 1)
         return hit[1]
-    r = _transfer_spec(table, q, spec, progress)
+    from svcore.sweep.by_values import settled
+    r = _transfer_spec(table, settled(table, q), spec, progress)          # (settled on the whole table: each value's answer sees its own rows only)
     if key:
         _MEMO[key] = (weakref.ref(table), r)
         while len(_MEMO) > MEMO_SIZE:

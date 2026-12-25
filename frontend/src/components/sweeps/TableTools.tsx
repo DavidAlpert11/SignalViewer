@@ -10,6 +10,7 @@ import { chooseMany } from "../Overlays";
 import { OF_SEVERAL, TRANSFORMS, ofSeveral, takePreset, transform, type FormulaPreset } from "../../sweeps/formulaPreset";
 import { useT } from "../../i18n";
 import { Icon } from "../../icons";
+import { sweepApi } from "../../sweeps/api";
 import type { CellFix } from "../../sweeps/model";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { Example } from "./Example";
@@ -48,12 +49,14 @@ export default function TableTools({ study }: { study: Study }) {
   const cells = q.cells ?? [];
   const n = (q.rowFilter ? 1 : 0) + named.length + cells.length + q.removed.length;
   const kind = study.columns.find((c) => c.name === cell.column)?.kind;
-  const addCell = () => {
+  const addCell = async () => {
     const row = Number(cell.row);
     if (!Number.isInteger(row) || row < 0 || !cell.column) return;
     const value: CellFix["value"] = cell.value.trim() === "" ? null : kind === "number" ? Number(cell.value) : cell.value;
     if (typeof value === "number" && !Number.isFinite(value)) return;
-    st.editTable({ cells: [...cells.filter((c) => !(c.row === row && c.column === cell.column)), { row, column: cell.column, value }] });
+    // (kept with the run it is of: found by its values when the table changes)
+    const run = await sweepApi.runsAt(study.tableId, [row]).then((r) => r.runs[row]).catch(() => undefined);
+    st.editTable({ cells: [...cells.filter((c) => !(c.row === row && c.column === cell.column)), { row, column: cell.column, value, ...(run ? { run } : {}) }] });
     setCell({ ...cell, row: "", value: "" });
   };
   return (
@@ -106,8 +109,8 @@ export default function TableTools({ study }: { study: Study }) {
           <input aria-label={t("swRunRow")} placeholder={t("swRunRow")} inputMode="numeric" size={5} value={cell.row} onChange={(e) => setCell({ ...cell, row: e.target.value })} />
           <select aria-label={t("swColumn")} value={cell.column} onChange={(e) => setCell({ ...cell, column: e.target.value })}>{names.map((c) => <option key={c} value={c}>{nameOf(c)}</option>)}</select>
           <input aria-label={t("swValue")} placeholder={t("swValue")} size={7} value={cell.value} onChange={(e) => setCell({ ...cell, value: e.target.value })}
-            onKeyDown={(e) => { if (e.key === "Enter") addCell(); }} />
-          <button className="btn" onClick={addCell}>{t("swApply")}</button>
+            onKeyDown={(e) => { if (e.key === "Enter") void addCell(); }} />
+          <button className="btn" onClick={() => { void addCell(); }}>{t("swApply")}</button>
         </div>
         {cells.map((c) => (
           <div key={`${c.row}/${c.column}`} className="sw-tt-item"><span className="sw-ellipsis">#{c.row} · {nameOf(c.column)} = <b>{c.value === null ? "–" : String(c.value)}</b></span>

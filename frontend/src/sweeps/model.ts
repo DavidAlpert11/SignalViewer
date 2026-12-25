@@ -68,6 +68,8 @@ export interface Question {
   objectives: Objective[];
   /** runs left out (rows of the table), e.g. suspicious ones */
   exclude: number[];
+  /** ... each by its values (backend/svcore/sweep/by_values.py), and whether only its row was known when the file was opened */
+  excludeRuns?: Record<string, RunValues>; excludeOld?: boolean;
   /** the goals; `active` is the one answered - goal, conditions, objectives and combine above are its */
   goals: GoalVariant[];
   active: number;
@@ -151,7 +153,9 @@ export type AcrossPart = (typeof ACROSS_PARTS)[number];
 
 export interface RecordingsPlace { folder: string; pattern: string }
 
-export interface CellFix { row: number; column: string; value: string | number | null }
+/** run: the values of the run it was made on - it is found by them, wherever its row is now; old: only its row was known (an older file) */
+export interface CellFix { row: number; column: string; value: string | number | null; run?: RunValues; old?: boolean }
+export type RunValues = Record<string, string | number | boolean | null>;
 
 /** How far a parameter may move: a percentage of its value, a value either way, or steps of the grid. */
 export interface Tolerance {

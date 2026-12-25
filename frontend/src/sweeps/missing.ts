@@ -9,6 +9,7 @@ import { useSweeps, wireQuestion, type Study } from "./state";
 import { askClean } from "./askClean";
 import { onStudy } from "./keptStudies";
 import { isUnsaved, loopAction, useStudyPanel } from "./studyStore";
+import { columnsOf } from "./heldSets";
 import { notify, notifyError } from "./notify";
 
 /** The sets (indices) that miss a scenario combination of the table. */
@@ -56,7 +57,7 @@ export async function runMissing(study: Study, t: TFn, saveFirst: () => Promise<
   const p = await pickPath({ mode: "save", title: t("scListMissing"), exts: [".csv"], defaultName: "missing_scenarios.csv" });
   if (!p) return;
   try {
-    const r = await sweepApi.exportRerun(study.tableId, wireQuestion(study), which, true, p, []);
+    const r = await sweepApi.exportRerun(study.tableId, wireQuestion(study), which, columnsOf(study.answer, which), true, p, []);
     useSweeps.getState().journal("export", { path: r.path, n: r.rows });
     notify(t("swExported", { n: r.rows, path: r.path }));
   } catch (e) { notifyError(e); }

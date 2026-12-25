@@ -2,6 +2,7 @@
 rows of the file as a spreadsheet counts them. Said by Results (at the side) and by the report, each once."""
 from typing import Any, Dict, List
 
+from svcore.sweep.by_values import said_of
 from svcore.sweep.conclude import said
 from svcore.sweep.evaluate import Prepared
 from svcore.sweep.naming import stem
@@ -20,4 +21,6 @@ def noticed(p: Prepared, q: Dict[str, Any]) -> List[Dict[str, Any]]:
     for x in twice:
         if x.get("table") not in off or not x.get("table"):
             out.append(said("n_twice_in", k=x["n"], row=x["row"], of=x["of"], table=stem(x["table"])) if x.get("table") else said("n_twice", k=x["n"], row=x["row"], of=x["of"]))
+    if p.asked:                                       # edits of single runs, kept by a row that may have moved
+        out += [said(code, **args) for code, args in said_of(*p.asked)]
     return out

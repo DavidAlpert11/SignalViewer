@@ -7,6 +7,7 @@ import { useState } from "react";
 import { onStudy } from "../../sweeps/keptStudies";
 import { pickPath } from "../../store";
 import { useT } from "../../i18n";
+import { columnsOf } from "../../sweeps/heldSets";
 import { sweepApi } from "../../sweeps/api";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import { notify, notifyError } from "../../sweeps/notify";
@@ -60,7 +61,8 @@ export default function ExportDialog({ study, onClose }: { /** the table shown; 
         if (tb) { const r = await writeTable(t, study, tb, at(`${stem}_table${ext}`)); if (r) done.push(r.path); }
       }
       if (study && pick.kept && can.kept) {
-        const r = await sweepApi.exportRows(study.tableId, wireQuestion(study), { select: runSelection(study) }, at(`${stem}_kept${ext}`));
+        const select = runSelection(study);
+        const r = await sweepApi.exportRows(study.tableId, wireQuestion(study), { select, values: columnsOf(study.answer, select.sets ?? []) }, at(`${stem}_kept${ext}`));
         done.push(r.path);
       }
       if (study && pick.answer && can.answer) {
