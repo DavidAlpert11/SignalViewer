@@ -135,3 +135,13 @@ def test_one_motor_that_left_the_others_just_before_the_numbers_stop():
     Y[2] = base + r.normal(0, 0.002, len(t))
     Y[:, t > 67] = np.nan
     assert odd_one(t, Y) is None
+
+
+def test_the_navigations_answer_is_how_far_it_was_and_a_sound_one_has_no_doubt(healthy, tmp_path_factory):
+    s, rid, c = healthy
+    nav = next(e for e in c["stages"]["navigation"]["elements"] if not e.get("kind"))
+    assert nav["status"] == "ok", nav["text"]                  # sound against the truth: the app's own IMU + GPS track, farther off, is no doubt of it
+    _f, t0, t1, df, _w = variants.faulty(6)                    # the GNSS is lost for a while
+    s, rid = _of(tmp_path_factory, "lost.csv", df)
+    f = front(s, rid, "en", run_chain(s, rid, None, "en"))
+    assert re.match(r"nav was off by up to [\d.]+ m", plain((f["stages"].get("navigation") or {}).get("short") or f["cards"]["navigation"]["ok"]))

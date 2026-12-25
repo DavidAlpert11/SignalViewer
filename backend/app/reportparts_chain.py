@@ -954,7 +954,7 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
 def _answer(p: Part, r: Dict, s: str, many: bool) -> None:
     """GEN 8: a stage opens with its one answer and the small table that proves it (app/stage_cards.py) - the page's own words;
     everything else of the stage follows, closed in a page that folds."""
-    from app.departures import short_of
+    from app.departures import stage_head
     from app.reportparts_verdicts import doc_departures
     from app.stage_cards import cards
     d = doc_departures(p, r["runId"])
@@ -967,8 +967,8 @@ def _answer(p: Part, r: Dict, s: str, many: bool) -> None:
     card = memo[key].get(s)
     if not card:
         return
-    first = next((q for it in d["items"] for q in [it, *it["with"]] if q["stage"] == s), None)
-    head = short_of({**first, "with": []}, p.lang) + "." if first else card["ok"]
+    own = stage_head(d, s, p.lang)
+    head = own[1] + "." if own else card["ok"]
     if head:
         p.say("**%s**" % head)
     if card["rows"]:

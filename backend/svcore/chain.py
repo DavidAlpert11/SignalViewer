@@ -1785,7 +1785,9 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
                 mine_ = own_limit(o, "navErr")
                 far = ins_["max"] is not None and ins_["max"] > 2 * mine_ if mine_ is not None else _track_far(ins_.pop("_d"), ans)
                 ins_.pop("_d", None)
-                if far:
+                # (judged against the truth and sound: then it is this track, made here of the IMU and a noisy GPS, that is the farther one)
+                sound = next((r["judge"]["verdict"] == "ok" for r in ans.get("nav") or [] if r["name"] == nav["name"] and r.get("judge")), False) and mine_ is None
+                if far and not sound:
                     el["status"] = worst([el["status"], "doubt"])
                     el["why"].append(("insFar", {"max": ins_["max"], "t": ins_.get("t")}))
             except Exception as e:
@@ -1902,7 +1904,7 @@ def _judged_height(nav: Dict, le: Dict[str, Any], tpos: List[Series], rpos: Opti
     if gnss and rpos is not None and len(rpos) > 2:
         late = [(t[np.isfinite(y)] - gnss["lag"], y[np.isfinite(y)]) for t, y in ((_f(t), _f(y)) for t, y in rpos)]        # (the empty cells of a slower receiver are no samples of it)
         if not all(len(q[0]) for q in late):
-            late = None
+            late = []
         rh = cn.lla_errors(tpos, late)["height"] if late else None
         if rh is not None:
             fix = np.isfinite(rh) & ~nj._within(le["t"], ans.get("lost") or [])

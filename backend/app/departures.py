@@ -932,6 +932,20 @@ def _absent(m: _Maker, chain: Optional[Dict]) -> str:
     return m.w["absent"].format(list=", ".join(m.w["stage_" + k] for k in gone)) if gone else ""
 
 
+def stage_head(d: Dict[str, Any], stage: str, lang: str = "en") -> Optional[Tuple[str, str, List[str]]]:
+    """A stage's own part of the list: (its sentence, the same short, what else is off in it); None: nothing is. The navigation's is how
+    far it was from what it is compared with (app/run_nav.py) - a check of it against itself stands after that."""
+    mine = [x for it in d["items"] for x in [it, *it["with"]] if x["stage"] == stage]
+    if not mine:
+        return None
+    plain = lambda s: unit_off(s.replace("**", ""))                                                   # noqa: E731
+    said = (d.get("navSaid") or {}).get("head") or ""
+    if stage == "navigation" and said and mine[0]["kind"] == "element":
+        return plain(said), plain(said).rstrip("."), [q["what"] for q in mine]
+    head = plain(text_of({**mine[0], "with": []}, lang))
+    return head, short_of({**mine[0], "with": []}, lang), [q["what"] for q in mine[1:] if q["head"] not in head]
+
+
 def listed(store, rid: str, d: Dict[str, Any], lang: str = "en", tied: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The list for every place that counts or marks it (the strip's pill and dots, the rail's badge, Checks): {n, items: [{id,
     kind, text, short, t0, t1, signals, also, stage}], flags: the recording's own flags (store.overview) that are said by one of
@@ -971,10 +985,10 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
         lines, short = ["%s %s" % (tied["head"], tied["lead"] or ""), *lines[:2]], tied["head"].rstrip(".")
         lines = [x.strip() for x in lines]
     stages: Dict[str, Dict[str, Any]] = {}
-    for q in [x for it in d["items"] for x in [it, *it["with"]]]:                           # each step's own line reads the same list
-        st = stages.setdefault(q["stage"], {"head": plain(text_of({**q, "with": []}, lang)), "short": short_of(q, lang), "rest": []})
-        if q["head"] not in st["head"]:
-            st["rest"].append(q["what"])
+    for s_ in dict.fromkeys(x["stage"] for it in d["items"] for x in [it, *it["with"]]):           # each step's own line reads the same list
+        own = stage_head(d, s_, lang)
+        if own:
+            stages[s_] = {"head": own[0], "short": own[1], "rest": own[2]}
     from app.stage_cards import cards
     try:
         tables = cards(store, rid, chain, d, lang) if chain else {}
