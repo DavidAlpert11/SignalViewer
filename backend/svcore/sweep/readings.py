@@ -97,11 +97,10 @@ def _sample(t: pd.Series) -> List[str]:
 
 def _jumps(v: np.ndarray) -> List[str]:
     """978, 1.157, 1.357: whole numbers of three digits beside small ones with three decimals, and nothing between - as they were written; [] of others."""
+    v = v[~np.isin(np.abs(v), _NINES)]                    # (-999 is no measure of the others)
     big = v[(np.mod(v, 1) == 0) & (np.abs(v) >= 100)]
     small = v[~((np.mod(v, 1) == 0) & (np.abs(v) >= 100))]
     if not len(big) or not len(small) or np.abs(big).max() > 999 or np.abs(small).min() < 1 or np.abs(small).max() >= 1000:
-        return []
-    if any(_CODE.fullmatch(f"{x:.0f}") for x in big):
         return []
     k = np.round(small * 1000)
     if not np.allclose(k, small * 1000, atol=1e-6) or (np.mod(k, 10) != 0).mean() < .5 or np.median(np.abs(small)) * 30 > np.median(np.abs(big)):

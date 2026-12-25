@@ -175,6 +175,12 @@ def test_a_run_whose_results_are_all_in_parentheses_is_no_other_table(tmp_path):
     assert len(df) == 6 and df["p"].tolist()[2] == -2.12 and "second" not in df.attrs["layout"]
 
 
+def test_999_among_them_hides_no_thousands(tmp_path):
+    ys = ["844", "1.443", "709", "999", "1.056", "1.458"]
+    df = _read(tmp_path, _text([(a, b, y) for (a, b), y in zip(itertools.product((1, 2, 3), (1, 2)), ys)], "a,b,y"))
+    assert df["y"].tolist() == [844, 1443, 709, 999, 1056, 1458] and [q["ask"]["code"] for q in questions(df.attrs)] == ["q_mark"]
+
+
 def _spelled(how):
     kinds = {1: "PID", 2: "LQR", 3: "MPC"}
     return _text([(how(kinds[r[0]], i), *r[1:]) for i, r in enumerate(BASE)], "ctrl,Ki,wind,overshoot,settle")
