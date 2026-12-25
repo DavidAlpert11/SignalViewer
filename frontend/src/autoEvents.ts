@@ -24,9 +24,9 @@ const LLA = (c: Candidate) => c.pos === "lla" && c.picks.lat && c.picks.lon && c
 
 /** N7: what a file's names give to check its navigation: the navigation solution (a navigation-class object with a
  *  velocity first), its attitude (its own, else the file's), the IMU's accelerometers and gyros (suggestIns) */
-export function navInputs(run: RunInfo): { name: string; checks: NavCheck[] } | null {
+export function navInputs(run: RunInfo, of?: string | null): { name: string; checks: NavCheck[] } | null {
   const cands = detectObjects(run).candidates.filter((c) => LLA(c) && c.picks.vn && c.picks.ve);
-  const c = cands.find((x) => x.cls === "navigation") ?? cands[0];
+  const c = cands.find((x) => of && x.name === of) ?? cands.find((x) => x.cls === "navigation") ?? cands[0];      // `of`: the solution an answer speaks of
   const ins = suggestIns(run);
   if (!c && !ins.acc) return null;
   const id = (r: keyof Candidate["picks"]) => c?.picks[r]?.id;

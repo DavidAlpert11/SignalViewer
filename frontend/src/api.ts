@@ -314,6 +314,8 @@ export interface RunAnswer extends Compared {
   end: { d: number; t: number; closing: boolean; rate: number } | null;
   nav: { name: string; max: number; t: number; usual: number; end: number; seconds: number | null; times: number | null; stands: boolean }[];
   gnss: { name: string; m: number; lag: number } | null;
+  /** the solutions against each other (backend/svcore/reference.py `together`) */
+  together?: { n: number; names: string[]; max: number; t: number; stands: boolean; odd: string | null; pair: [string, string] } | null;
   waypoint: { k: number; d: number; t: number; believed: number | null } | null;
   /** the mode's changes, the first where it began */
   modes?: { t: number; name: string }[];

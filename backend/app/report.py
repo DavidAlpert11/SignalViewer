@@ -892,7 +892,30 @@ def story_of(store, tab: Dict, replay: Dict, lang: str) -> List[Dict]:
     places = [p for p in (geo.get("places") or []) if isinstance(p, dict) and (p.get("kind") or "point") == "point"]
     sc = mp.get("scene") or {}
     pair = {"primary": sc.get("primary") or geo.get("primary"), "secondary": sc.get("secondary") or geo.get("secondary")}
-    return moments(objs, events, pair, places, "imperial" if geo.get("units") == "imperial" else "metric", lang)
+    out = moments(objs, events, pair, places, "imperial" if geo.get("units") == "imperial" else "metric", lang)
+    return _from_the_list(store, out, {str(o["name"]): str(o["lat"]).split("/", 1)[0] for o in want if o.get("name")}, lang)
+
+
+def _from_the_list(store, out: List[Dict], run_of: Dict[str, str], lang: str) -> List[Dict]:
+    """A solution's largest error is said with the numbers of the one list of what departed (app/departures.py): the line over the
+    map, the navigation's screen and the film do not give one event three sizes."""
+    from app.departures import short_of
+    from app.departures import departures
+    for m in out:
+        rid = run_of.get(str(m.get("object")))
+        if m["kind"] != "largest_error" or rid is None or rid not in store.runs:
+            continue
+        try:
+            it = next((i for i in departures(store, rid, lang)["items"] if i["stage"] == "navigation" and i.get("object") == m["object"]), None)
+        except Exception:                                # (the film is a bonus: it says what it measured itself)
+            return out
+        if it:
+            m.update(t=round(float(it["at"]), 3), title=STORY_FAR[lang if lang in STORY_FAR else "en"], text=short_of(it, lang) + ".")
+    out.sort(key=lambda m: m["t"])
+    return out
+
+
+STORY_FAR = {"en": "Where the navigation went farthest", "he": "כאן הניווט התרחק הכי הרבה"}
 
 
 STORY_WORDS = {"en": {"title": "The flight in {n} moments", "time": "Time", "what": "Moment", "said": "What happened"},

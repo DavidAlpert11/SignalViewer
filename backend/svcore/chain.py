@@ -1730,7 +1730,7 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
         odd = (ans.get("together") or {}) if tpos is None and not against else {}
         if odd.get("odd") == nav["name"]:                # nothing to compare it with but the other solutions: it left them
             el["status"] = "doubt"
-            el["why"].append(("navLeft", {"max": odd["max"], "t": odd["t"], "r": odd["rest"]}))
+            el["why"].append(("navLeft" if odd["all"] else "navLeftThen", {"max": odd["max"], "t": odd["t"], "r": odd["rest"]}))
         for other in p["navigation"]:
             op = positions.get(other["name"])
             if other is nav or op is None:
@@ -1804,7 +1804,7 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
         if tpos is None and not against and ans.get("ref") != nav["name"]:   # said last: what was found stands before what was not looked at
             if el["status"] == "ok" and not any("rms" in c for c in cons):
                 el["status"] = "none"
-            el["why"].append(("navNoTruth", {}))
+            el["why"].append(("navEach" if ans.get("together") else "navNoTruth", {}))
         out.append(el)
         # INS1: the IMU alone (no GPS) from this solution's start - how fast pure dead reckoning leaves it; an
         # observation (it always drifts: no criterion says how much is too much)
@@ -1836,14 +1836,15 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
             mine = own_limit(o, "navErr")
             if mine is None and tg.get("stands"):         # by their own usual distance from each other, as the line over the map
                 st = "doubt"
+            if mine is None and tg.get("stands") and not tg.get("odd"):
                 why.append(("navApart", {"n": len(sp["names"]), "max": tg["max"], "t": tg["t"], "usual": tg["usual"]}))
             elif mine is not None and (sp["max"] or 0.0) > mine:
                 st = "doubt"
                 why.append(("navSpread", {"n": len(sp["names"]), "max": sp["max"], "t": sp["tMax"], "rms": sp["rms"], "lim": o["navErr"]}))
-            else:
-                why.append(("navSpreadOk", {"n": len(sp["names"]), "max": sp["max"]}))
+            elif st == "ok":
+                why.append(("navSpreadOk", {"n": len(sp["names"]), "max": tg.get("max", sp["max"])}))
             if st == "doubt" and tg.get("odd"):
-                why.append(("navOdd", {"name": tg["odd"], "r": tg["rest"]}))
+                why.append(("navOdd" if tg["all"] else "navOddThen", {"name": tg["odd"], "max": tg["max"], "t": tg["t"], "r": tg["rest"]}))
             if act is not None:
                 why.append(("navActive", {"main": main, "segs": act["segments"]}))
             out.append({"element": "solutions", "kind": "spread", "status": st, "why": why, "ids": [],

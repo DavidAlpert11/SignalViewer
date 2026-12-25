@@ -98,3 +98,27 @@ def test_reports_have_the_flight_in_moments(tmp_path):
     pdf = str(tmp_path / "r.pdf")
     report_office.build_pdf(rec._store, {**req, "format": "pdf"}, pdf)
     assert os.path.getsize(pdf) > 50_000
+
+
+def test_the_film_says_the_lists_number(tmp_path):
+    """One event, one size (a navigation engineer read 41.6 in the line, 41.1 in the film and 29 beside the vehicle): a solution
+    that left is said in the film with the numbers, and against what, of the one list of what departed."""
+    from test_hebrew_whole import three_solutions
+    from app.departures import departures, short_of
+    from app.report import story_of
+    from app.store import Store
+    f = tmp_path / "nav.csv"
+    three_solutions().to_csv(f, index=False)
+    s = Store()
+    rid = s.open_file(str(f)).id
+    obj = lambda n: {"name": n, "lat": f"{rid}/{n}.lat", "lon": f"{rid}/{n}.lon", "alt": f"{rid}/{n}.alt"}        # noqa: E731
+    tab = {"plots": [{"mode": "3d", "scene": {"objects": [obj("ins1"), obj("ins2"), obj("ins3")], "primary": "ins1", "secondary": "ins2"}}]}
+    for lang in ("en", "he"):
+        it = next(i for i in departures(s, rid, lang)["items"] if i["stage"] == "navigation")
+        m = next(m for m in story_of(s, tab, {"events": []}, lang) if m["kind"] == "largest_error")
+        assert m["text"] == short_of(it, lang) + "." and m["t"] == round(it["at"], 3), m
+    assert "from the middle of them" in short_of(next(i for i in departures(s, rid, "en")["items"] if i["stage"] == "navigation"), "en")
+    # a pair the list does not speak of: over the ground, and it says so
+    tab["plots"][0]["scene"].update(objects=[obj("ins1"), obj("ins3")], secondary="ins3")
+    m = next(m for m in story_of(s, tab, {"events": []}, "en") if m["kind"] == "largest_error")
+    assert "over the ground" in m["text"] and m["text"].startswith("ins3 is ")
