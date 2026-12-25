@@ -82,7 +82,7 @@ function headOf(t: TFn, n: (v: number) => string, s: Study, c: Conclusion | null
   if (!a) return { title: t("dvNoRuns", { n: n(s.rows) }) };
   const of = a.counts.sets, held = heldOf(s), one = s.question.conditions.length === 1, part = !!partOf(s);
   if (!s.question.conditions.length) return { title: t("dvNoLimit", { n: n(of) }) };
-  const count = t(part ? (one ? "rhWhere1" : "rhWhere") : one ? "dvMeet1" : "dvMeet", { n: n(part ? of : held), k: n(held), of: n(of) }) + (a.counts.unknown ? ` · ${t("swNotKnown", { k: n(a.counts.unknown) })}` : "");
+  const count = t(part ? (one ? "rhWhere1" : "rhWhere") : onStudy(useSweeps.getState()) ? (one ? "dvMeetTried1" : "dvMeetTried") : one ? "dvMeet1" : "dvMeet", { n: n(part ? of : held), k: n(held), of: n(of) }) + (a.counts.unknown ? ` · ${t("swNotKnown", { k: n(a.counts.unknown) })}` : "");
   if (part || held === of || !held) return { title: count };
   const x = c?.split;
   if (!x || !x.code.startsWith("split")) return { title: count, lead: c?.one_value.map((y) => said(t, y)).join(" ") || undefined };

@@ -633,6 +633,7 @@ export const swEn = {
   swStNeedParam: "needs a parameter",
   swStNoGoal: "No limits yet · {of} combinations",
   swNoGoalCell: "No limit is set",
+  swOfTriedHold: "of the {n} combinations tried meet the limits",
   swOfSetsHold: "of {n} combinations meet the limits",
   swOnlyIn: "in every combination of…",
   swOnlyMissing: "only what is missing or failed",

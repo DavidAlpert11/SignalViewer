@@ -44,6 +44,10 @@ def table_of(path, wanted):
         first = next((c for c in cells if c), "")
         if not first or any(first.lower().startswith(w) for w in SUMMARY):
             continue                                      # an empty line; a line that sums the others up
+        if [c.strip('"') for c in cells] == names:
+            continue                                      # the names once more: two files one after the other
+        if out and sum(bool(c) for c in cells) > 1 and not any(re.search(r"\d", c) for c in cells):
+            break                                         # the names of another table: what follows is not this one's
         if not out and not any(re.search(r"\d", c) for c in cells):
             continue                                      # the units: no run has no digit at all
         out.append([*cells, reader.line_num])

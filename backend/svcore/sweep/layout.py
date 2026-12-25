@@ -79,8 +79,52 @@ def names_at(rows: Sequence[Sequence[str]], forced: Optional[int] = None) -> Tup
     return at, None
 
 
+def no_names(rows: Sequence[Sequence[str]], at: int) -> bool:
+    """The line that should have the names is a run already: every cell of it a number, and numbers under each."""
+    cells = [(j, str(c).strip()) for j, c in enumerate(rows[at])] if at < len(rows) else []
+    full = [(j, c) for j, c in cells if c]
+    under = next((r for r in rows[at + 1:] if any(str(c).strip() for c in r)), [])
+    return len(full) >= 2 and all(is_number(c) for _, c in full) and all(j < len(under) and is_number(str(under[j])) for j, _ in full) and not _a_scale([c for _, c in full])
+
+
+def _a_scale(cells: Sequence[str]) -> bool:
+    """2019, 2020, 2021: whole numbers one step apart are names; 1, 10, 11.5 are a run."""
+    if not all(re.fullmatch(r"-?\d+", c) for c in cells):
+        return False
+    steps = {int(b) - int(a) for a, b in zip(cells, cells[1:])}
+    return len(steps) == 1 and 0 not in steps
+
+
 def _long(r: Sequence[str]) -> int:
     return max((i + 1 for i, c in enumerate(r) if c), default=0)
+
+
+_NO_RESULT = re.compile(r"\s*(?:[<>\u2264\u2265].*|n/?a|none|null|nan|-+|fail(?:ed)?|err(?:or)?|time[- ]?out|crash(?:ed)?|inf|x+|\?+)\s*", re.I)
+
+
+def named_again(df: pd.DataFrame) -> Tuple[np.ndarray, Optional[int]]:
+    """(the rows that are the line of the names once more - files put one after another -, the row where another table begins below this one: None): words
+    in every column that has numbers, no two alike, none a word for a result that is missing."""
+    none = np.zeros(0, np.int64)
+    names = [str(c).strip() for c in df.columns]
+    cols, words = [], []
+    for i in text_columns(df):
+        col = df.iloc[:, i]
+        kinds = pd.Series(col.cat.categories if isinstance(col.dtype, pd.CategoricalDtype) else pd.unique(col.dropna()), dtype=object).astype(str)
+        is_word = [x for x in kinds if x.strip() and not is_number(x) and not _NO_RESULT.fullmatch(x)] if len(kinds) <= 200_000 else []
+        w = col.isin(set(is_word)).to_numpy()
+        if len(is_word) and w.any() and w.sum() <= .5 * col.notna().sum():
+            cols.append(i)
+            words.append(w)
+    if len(cols) < 2:
+        return none, None
+    hit = np.flatnonzero(np.logical_and.reduce(words))
+    # (every column of numbers is among them: one that kept its numbers there says the row is a run)
+    rows = [int(r) for r in hit if r > 0 and not any(pd.api.types.is_numeric_dtype(df.dtypes.iloc[j]) and pd.notna(df.iat[r, j]) for j in range(df.shape[1]))
+            and len({str(df.iat[r, j]).strip() for j in cols}) == len(cols)]
+    same = [r for r in rows if all(str(df.iat[r, j]).strip() == names[j] for j in cols)]
+    other = next((r for r in rows if r not in same and r + 1 < len(df)), None)
+    return np.asarray([r for r in same if other is None or r < other], np.int64), other
 
 
 def text_columns(df: pd.DataFrame) -> List[int]:

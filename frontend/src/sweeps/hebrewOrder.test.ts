@@ -1,0 +1,33 @@
+/* Hebrew names beside their own numbers, and what a report says of a file: its name, never its folder. */
+import { afterEach, describe, expect, it } from "vitest";
+import { withoutFolder } from "./journal";
+import { calledInOrder, setInOrder } from "./naming";
+import { fmtValue } from "./scales";
+
+const plain = (x: string) => x.replace(/[\u2060-\u2069]/g, "");
+describe("a list of names and values in its own direction", () => {
+  it("Hebrew names: from the right, each with its number in a piece of its own", () => {
+    const x = calledInOrder({ "עובי (µm)": 90, "לחץ (MPa)": 200, "תוסף": "FEC" });
+    expect(x.startsWith("\u2067") && x.endsWith("\u2069")).toBe(true);
+    expect(x).toContain("\u2068עובי (µm)\u2069 \u206890\u2069");
+    expect(plain(x)).toBe("עובי (µm) 90, לחץ (MPa) 200, תוסף FEC");
+    expect(setInOrder("עובי (µm) 90, לחץ (MPa) = 200 (sup_A)")).toBe("\u2067\u2068עובי (µm)\u2069 \u206890\u2069, \u2068לחץ (MPa)\u2069 \u2068200 (sup_A)\u2069\u2069");
+  });
+  it("Latin names stay as they were", () => {
+    expect(calledInOrder({ Kp: 2, Ki: 0.32 }, "design_A.csv")).toBe("\u2066Kp 2, Ki 0.32 (design_A)\u2069");
+    expect(setInOrder("a 1, b 2")).toBe("\u2066a 1, b 2\u2069");
+  });
+});
+describe("a small number in a Hebrew page", () => {
+  const was = globalThis.document;
+  afterEach(() => { Object.defineProperty(globalThis, "document", { value: was, configurable: true }); });
+  it("is one piece that never breaks inside", () => {
+    expect(fmtValue(4.22e-6)).toBe("4.22e-6");
+    Object.defineProperty(globalThis, "document", { value: { documentElement: { dir: "rtl" } }, configurable: true });
+    expect(fmtValue(4.22e-6)).toBe("\u20664.22e-\u20606\u2069");
+  });
+});
+it("a report's journal names a file without its folder", () => {
+  expect(withoutFolder({ at: "", kind: "report", args: { path: "/home/someone/out/rep1.html" } }).args.path).toBe("rep1.html");
+  expect(withoutFolder({ at: "", kind: "report", args: { path: "C:\\Users\\x\\rep2.html" } }).args.path).toBe("rep2.html");
+});

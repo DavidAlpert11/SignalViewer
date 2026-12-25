@@ -20,6 +20,7 @@ import shutil
 import sys
 import traceback
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -37,7 +38,7 @@ RESULTS = [("Leak", "A"), ("זליגה", "A"), ("Peel force", "N/mm"), ("קיב�
 TOTALS = ["Mean", "Total / mean", "Average", "Total", 'סה"כ', "ממוצע", "Sum"]
 
 
-DIRT = {"title": .3, "units": .3, "total": .35, "fill": .3, "bom": .3, "crlf": .4, "semi_end": .15, "blank": .2, "thousands": .4, "percent": .3, "path": .2, "date": .15, "id": .5, "two units": .15}
+DIRT = {"title": .3, "units": .3, "total": .35, "fill": .3, "bom": .3, "crlf": .4, "semi_end": .15, "blank": .2, "thousands": .4, "percent": .3, "path": .2, "date": .15, "id": .5, "two units": .15, "again": .08, "second": .08, "ansi": .06}
 
 
 class Made:
@@ -137,6 +138,9 @@ class Made:
         for i, line in enumerate(table):
             if d["blank"] and i == len(table) // 2:
                 lines.append([])
+            if d["again"] and i == len(table) // 3 and i:
+                self.off["again"] = len(lines) + 1
+                lines.append(names)
             self.at.append(len(lines) + 1)                # the row of the file, as a spreadsheet counts
             lines.append(line)
         if d["total"]:
@@ -149,13 +153,17 @@ class Made:
             if not k:
                 self.off.pop("total")
                 lines.pop()
+        if d["second"] and len(names) > 2:
+            lines += [[], ["Rig", "Operator", "Room", *["Shift", "Lamp", "Fan", "Door", "Desk", "Key", "Bell", "Cup", "Hat"]][:len(names)]]
+            self.off["second"] = len(lines)
+            lines += [[str(k), *[str(k * 7 + j) for j in range(len(names) - 1)]] for k in (1, 2, 3)]
         q = (lambda c: '"' + c.replace('"', '""') + '"' if self.sep in c or '"' in c else c)
         end = "\r\n" if d["crlf"] else "\n"
         text = end.join(self.sep.join(map(q, [*x, *[""] * ((len(names) - len(x)) if x or g.random() < .5 else 0)])) + (self.sep if d["semi_end"] and x else "") for x in lines) + end
         self.names = names
         path = os.path.join(folder, self.name)
         with open(path, "wb") as f:
-            f.write((b"\xef\xbb\xbf" if d["bom"] else b"") + text.encode("utf-8"))
+            f.write(text.encode("cp1255") if d["ansi"] and not d["bom"] and not self.excel else (b"\xef\xbb\xbf" if d["bom"] else b"") + text.encode("utf-8"))
         self.text = text
         if self.excel:                                    # the same as a sheet, numbers as numbers (the raw text stays beside it for the oracle)
             from openpyxl import Workbook
@@ -284,6 +292,10 @@ class Walk:
                 if (x == x) != (y is not None) or y is not None and abs(x - y) > 1e-9 * max(1, abs(y)):
                     self.no("iii", f"{n}, run {i + 1}: {x} is read, {y} is there")
                     return None
+        units = {c["name"]: c.get("unit") for c in r["columns"]}
+        for n, _ in t.outs:                               # 54.6% is 54.6 of something: the sign is kept with the column
+            if any(x["out"][n] is not None and t.num(n, x["out"][n]).endswith("%") for x in t.rows) and units[n] != "%" and "%" not in n:
+                self.no("iii", f"the % of {n} is lost")
         for n, *_ in [*t.params, *t.tested]:
             want = [r["in"].get(n, r["at"].get(n)) for r in t.rows]
             if [str(x).removesuffix(".0") for x in df[n]] != [str(x) for x in want]:
@@ -469,6 +481,54 @@ def failures(seeds, tmp, tame=False, whole=lambda s: True, tell=None):
 def test_a_table_as_a_supplier_sends_it(part, tmp_path):
     bad = failures(range(part * 6, part * 6 + 6), tmp_path, whole=lambda s: s % 3 == 0)
     assert not bad, "\n".join(f"[{k}] {t}" for k, t in bad)
+
+
+def _ranked_words(m):
+    """FAIL, n/a and "<0.5" taken for 0"""
+    from svcore import number_text
+    real = number_text.numbers_of
+    m.setattr("svcore.sweep.io.numbers_of", lambda cells, comma=False: (lambda n: n.where(n.notna() | cells.isna(), 0.) if n.notna().any() else n)(real(cells, comma)))
+
+
+def _stale(m):
+    """The table is not read again, only said to be: the rows of the file that was there before."""
+    from app.routes import sweep as routes
+    from svcore import sweep
+    kept, real, opened = {}, sweep.build, routes.open_table
+
+    def build(recipe):
+        if str(recipe) not in kept:
+            kept[str(recipe)] = real(recipe)
+        return kept[str(recipe)]
+
+    def first(path, progress=None):
+        out = opened(path, progress)
+        t = routes._get(out["id"])
+        kept[str(routes._recipe(t))] = t["df"]
+        return out
+    m.setattr(sweep, "build", build)
+    m.setattr(routes, "open_table", first)
+
+
+PLANTED = {
+    "a total is counted as a run": ("iii", lambda m: m.setattr("svcore.sweep.layout.totals", lambda df: np.zeros(0, np.int64))),
+    "a percent is read without its sign": ("iii", lambda m: m.setattr("svcore.sweep.io.sign_of", lambda cells: "")),
+    "a percent is read as words": ("iii", lambda m: m.setattr("svcore.number_text.sign_of", lambda cells: "")),
+    "a word among the results is ranked": ("iii", _ranked_words),
+    "a missing result is not looked at": ("ii", lambda m: (m.setattr("svcore.sweep.evaluate._goal_blank", lambda p, q: np.zeros(len(p.df), bool)), m.setattr("svcore.sweep.evaluate.breaks_one", lambda p, c: None))),
+    "the file of before is used again": ("vii", _stale),
+}
+
+
+@pytest.mark.parametrize("fault", PLANTED)
+def test_a_planted_fault_turns_the_walk_red(fault, tmp_path, monkeypatch):
+    """The walk could fail: each of these, put into the app, is caught - and by the invariant that is about it."""
+    inv, plant = PLANTED[fault]
+    plant(monkeypatch)
+    for s in range(40):
+        if any(k == inv for k, _ in failures([s], tmp_path, whole=lambda s: False)):
+            return
+    raise AssertionError(f"40 tables, and nobody saw that {fault}")
 
 
 if __name__ == "__main__":

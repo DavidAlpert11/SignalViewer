@@ -90,6 +90,7 @@ export const en = {
   rvLeftAll: "Run the {n} left ({cost})", rvRunLeftSome: "Run {n} more, spread over the {rest} left ({cost})", rvLeftRuns: "{n} runs",
   rvItsBest: "Its best is at {set}.",
   rvPartWhere: "{n} combinations did not run in every scenario: judged where they were measured.", rvPartWhere1: "1 combination did not run in every scenario: judged where it was measured.",
+  dvMeetTried: "{k} of the {of} combinations tried meet the limits", dvMeetTried1: "{k} of the {of} combinations tried meet the limit",
   dvMeet: "{k} of {of} combinations meet the limits", dvMeet1: "{k} of {of} combinations meet the limit",
   rvTickTip: "Tick: to choose it, to run it again or to export it", rhTenAt: "The best {n} (all at {h} {v})", rhPageOld: "The page saved at {time} is from before: {what}. Save it again.", rhPageChanged: "the answer or the choice changed since", rhPageRecorded: "a recording was added since",
   rvTickIt: "Tick it", rvUntickIt: "Untick it", rvExportThem: "Export them…", rvTicked1: "1 ticked", rvTriedMore: ", and {n} beside them", rvChosenMark: "chosen", rvChooseIt: "Choose this", rvChooseTicked: "ticked", rvAlongWhich: "along", rvAlongTip: "The input the picture goes along",

@@ -17,6 +17,10 @@ def layout_said(at: Any, off: Any = (), roles: Optional[Dict[str, Any]] = None) 
         w: Dict[str, Any] = {"where": f" ({stem(x['table'])})" if x.get("table") else ""}
         out += [said("n_names", row=x["header"]["row"], **w)] if x.get("header") else []
         out += [said("n_units", row=x["units"]["row"], **w)] if x.get("units") else []
+        out += [said("n_nameless", **w)] if x.get("nameless") else []
+        out += [said("n_sheets", n=x["sheets"]["n"], name=x["sheets"]["name"], **w)] if x.get("sheets") else []
+        out += [said("n_second", row=x["second"]["row"], **w)] if x.get("second") else []
+        out += [said("n_again", k=x["names_again"]["n"], row=x["names_again"]["row"], **w)] if x.get("names_again") else []
         out += [said("n_total", k=x["totals"]["n"], row=x["totals"]["row"], first=x["totals"]["first"], **w)] if x.get("totals") else []
         if x.get("commas") and (roles is None or roles.get(x["commas"]["column"]) not in (None, "ignore", "id")):
             out.append(said("n_commas_dec" if x["commas"]["as"] == "," else "n_commas_tho", cell=x["commas"]["cell"], columns=[x["commas"]["column"]], **w))

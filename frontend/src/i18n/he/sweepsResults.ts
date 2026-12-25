@@ -76,7 +76,7 @@ export const he: typeof en = {
   rvLeftAll: "להריץ את {n} שנשארו ({cost})", rvRunLeftSome: "להריץ עוד {n}, פרוסים על פני {rest} שנשארו ({cost})", rvLeftRuns: "{n} ריצות",
   rvItsBest: "הטוב ביותר שלה ב-{set}.",
   rvPartWhere: "{n} צירופים לא רצו בכל המצבים: הם נשפטים במקום שבו נמדדו.", rvPartWhere1: "צירוף אחד לא רץ בכל המצבים: הוא נשפט במקום שבו נמדד.",
-  dvMeet: "{k} מתוך {of} צירופים בתוך הגבולות", dvMeet1: "{k} מתוך {of} צירופים בתוך הגבול",
+  dvMeetTried: "{k} מתוך {of} הצירופים שנוסו בתוך הגבולות", dvMeetTried1: "{k} מתוך {of} הצירופים שנוסו בתוך הגבול", dvMeet: "{k} מתוך {of} צירופים בתוך הגבולות", dvMeet1: "{k} מתוך {of} צירופים בתוך הגבול",
   rvTickTip: "סימון: כדי לבחור אותו, להריץ אותו שוב או לייצא אותו", rhTenAt: "{n} הטובים ביותר (כולם ב-{h} {v})", rhPageOld: "הדף שנשמר ב-{time} הוא מלפני כן: {what}. כדאי לשמור אותו שוב.", rhPageChanged: "התשובה או הבחירה השתנו מאז", rhPageRecorded: "נוספה הקלטה מאז",
   rvTickIt: "לסמן", rvUntickIt: "להסיר את הסימון", rvExportThem: "לייצא אותם…", rvTicked1: "אחד מסומן", rvTriedMore: ", ועוד {n} לידם", rvChosenMark: "נבחר", rvChooseIt: "לבחור בזה", rvChooseTicked: "מסומן", rvAlongWhich: "לאורך", rvAlongTip: "הקלט שלאורכו התמונה",
   rvBestEachOf: "הטוב ביותר לכל {h}, {list} יחד", rvNoOneBest: "אין אחד שטוב לכולם",

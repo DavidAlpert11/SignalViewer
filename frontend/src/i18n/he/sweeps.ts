@@ -632,7 +632,7 @@ export const swHe: typeof swEn = {
   swStNeedParam: "דרושה עמודת פרמטר",
   swStNoGoal: "עדיין אין מגבלות · {of} צירופים",
   swNoGoalCell: "לא נקבע גבול",
-  swOfSetsHold: "מתוך {n} צירופים בתוך הגבולות",
+  swOfTriedHold: "מתוך {n} הצירופים שנוסו בתוך הגבולות", swOfSetsHold: "מתוך {n} צירופים בתוך הגבולות",
   swOnlyIn: "בכל המצבים של…",
   swOnlyMissing: "רק מה שחסר או נכשל",
   swOperation: "פעולה",

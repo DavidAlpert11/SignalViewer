@@ -210,3 +210,31 @@ def test_what_was_noticed_is_kept_with_the_copy_of_a_big_table(tmp_path, monkeyp
     io.wait_cache()
     again = _read(tmp_path, text)
     assert first.attrs["not_numbers"][0]["row"] == 14 and again.attrs == first.attrs and again.equals(first)
+
+
+def test_two_files_in_one_a_second_table_below_and_a_second_sheet(tmp_path):
+    one = "gain,load,force\n" + "".join(f"{i},{k},{i * 2 + k / 7:.2f}\n" for i in (1, 2, 3) for k in (10, 20))
+    df = _read(tmp_path, one + one)                                                          # cat a.csv b.csv
+    assert len(df) == 12 and df["force"].notna().all() and df.attrs["layout"] == {"names_again": {"n": 1, "row": 8}} and df.attrs["twice"]["row"] == 9
+    df = _read(tmp_path, one + "\nRig,Operator,Room\n1,7,12\n2,8,13\n")
+    assert len(df) == 6 and df.attrs["layout"]["second"] == {"row": 9} and pd.api.types.is_numeric_dtype(df["gain"])
+    # a run whose every result is a word is a run
+    df = _read(tmp_path, "gain,load,force,heat\n" + "".join(f"{i},{k},{'FAIL' if (i, k) == (2, 10) else i * 2.5},{'n/a' if (i, k) == (2, 10) else k * 1.5}\n" for i in (1, 2, 3) for k in (10, 20)))
+    assert len(df) == 6 and "layout" not in df.attrs and len(df.attrs["not_numbers"]) == 2
+    with pd.ExcelWriter(tmp_path / "b.xlsx") as x:
+        pd.DataFrame({"a": [1, 2, 3], "y": [1.5, 2.5, 3.5]}).to_excel(x, sheet_name="runs", index=False)
+        pd.DataFrame({"b": [1]}).to_excel(x, sheet_name="notes", index=False)
+    assert sweep.read_table(str(tmp_path / "b.xlsx")).attrs["layout"] == {"sheets": {"n": 2, "name": "runs"}}
+
+
+def test_a_file_with_no_names_loses_no_run_and_every_refusal_says_what_to_do(tmp_path):
+    rows = "".join(f"{i},{k},{i * 1.5 + k}\n" for i in (1, 2, 3) for k in (10, 20))
+    df = _read(tmp_path, rows)
+    assert len(df) == 6 and list(df.columns) == ["column 1", "column 2", "column 3"] and df.attrs["layout"] == {"nameless": True}
+    df = _read(tmp_path, rows.replace(",", ";").replace(".", ","), name="semi.csv")
+    assert len(df) == 6 and list(df.columns)[0] == "column 1", df
+    df = _read(tmp_path, "name,2019,2020\na,1.5,2.5\nb,3.5,4.5\n")                              # numbers as names beside a word: names
+    assert list(df.columns) == ["name", "2019", "2020"] and "layout" not in df.attrs
+    for text, says in (("", "Put the column names on the first line"), ("a,b\n", "Add one row per run"), ("a,b\n1,2\n1,2,3,4\n", "line 3 has 4 values for 2 column names")):
+        with pytest.raises(sweep.SweepError, match=says):
+            _read(tmp_path, text)

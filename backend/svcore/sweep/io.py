@@ -106,8 +106,11 @@ class _Form:
         self.header, self.units = layout.names_at(cells, None if header is None else header - 1)
         if header is not None and self.header >= len(cells):
             raise SweepError(f"Row {header} is past the end of the file.")
+        self.nameless = header is None and self.units is None and layout.no_names(cells, self.header)
         self.first = next((i for i, c in enumerate(cells) if any(x.strip() for x in c)), 0)
         self.unit_cells = [x.strip() for x in cells[self.units]] if self.units is not None else []
+        if self.nameless:                                 # (its first run stands where the names should)
+            self.header -= 1
         self.quoted = any(re.search(r'"[-+]?\d{1,3}(?:,\d{3})+"', x) for x in head)
         flat = [c.strip() for r in cells[self.header + 1:] for c in r]
         point = any(re.fullmatch(r"[-+]?\d*\.\d+(?:[eE][-+]?\d+)?\s*%?", c) for c in flat)
@@ -115,7 +118,7 @@ class _Form:
 
     @property
     def skip(self) -> List[int]:
-        return [*range(self.header), *([*range(self.header + 1, self.units + 1)] if self.units is not None else [])]
+        return [*range(self.header + self.nameless), *([*range(self.header + 1, self.units + 1)] if self.units is not None else [])]
 
 
 def first_rows(path: str, chosen: Optional[Dict[str, Any]] = None, n: int = 14) -> Dict[str, Any]:
@@ -158,12 +161,13 @@ def _read_csv(path: str, form: Optional["_Form"] = None) -> pd.DataFrame:
         return _read_csv_loose(path, f)
     table = pa_csv.read_csv(
         path,
-        read_options=pa_csv.ReadOptions(use_threads=True, block_size=8 << 20, skip_rows=f.header, skip_rows_after_names=0 if f.units is None else 1,
+        read_options=pa_csv.ReadOptions(use_threads=True, block_size=8 << 20, skip_rows=f.header + f.nameless, skip_rows_after_names=0 if f.units is None else 1, autogenerate_column_names=f.nameless,
                                         encoding="utf8" if f.encoding.startswith("utf-8") else f.encoding),
         parse_options=pa_csv.ParseOptions(delimiter=f.delim),
         convert_options=pa_csv.ConvertOptions(strings_can_be_null=True, null_values=_EMPTY, auto_dict_encode=True, auto_dict_max_cardinality=4096),
     )
-    return table.to_pandas(self_destruct=True)
+    df = table.to_pandas(self_destruct=True)
+    return df.set_axis([f"column {i + 1}" for i in range(df.shape[1])], axis=1) if f.nameless else df
 
 
 def unique_names(df: pd.DataFrame) -> pd.DataFrame:
@@ -229,10 +233,14 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, header
         if header is not None and at >= len(cells):
             raise SweepError(f"Row {header} is past the end of the table.")
         skip = [*range(at), *([units] if units is not None else [])]
-        df = pd.read_excel(path, skiprows=skip, keep_default_na=False, na_values=_EMPTY)
+        nameless = header is None and units is None and layout.no_names(cells, at)
+        df = pd.read_excel(path, skiprows=skip, keep_default_na=False, na_values=_EMPTY, **({"header": None} if nameless else {}))
+        if nameless:
+            df = df.set_axis([f"column {i + 1}" for i in range(df.shape[1])], axis=1)
+        sheets = pd.ExcelFile(path).sheet_names
         first = next((i for i, c in enumerate(cells) if any(x.strip() for x in c)), 0)
-        lines = np.array([i for i in range(at + 1, at + 1 + len(df) + (units is not None)) if i != units]) + 1
-        return _as_meant(df, path, lines, _laid(df, at, units, cells[units] if units is not None else [], first, header), empty_ok, fill=fill, commas=decimal == ",")
+        lines = np.array([i for i in range(at + 1 - nameless, at + 1 - nameless + len(df) + (units is not None)) if i != units]) + 1
+        return _as_meant(df, path, lines, {**_laid(df, at, units, cells[units] if units is not None else [], first, header), **({"nameless": True} if nameless else {}), **({"sheets": {"n": len(sheets), "name": str(sheets[0])}} if len(sheets) > 1 else {})}, empty_ok, fill=fill, commas=decimal == ",")
     big = use_cache and HAVE_ARROW and os.path.getsize(path) >= CACHE_MIN_BYTES
     if big:
         cp = _cache_path(path, (header, decimal, fill))
@@ -259,7 +267,7 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, header
         its, empty = line_kinds(data if form.encoding != "utf-16" else data.decode("utf-16", "replace").encode(), form.delim == "\t")
         its = its[(its > form.header + 1) & (its != (form.units or -1) + 1)]
         lines, blank = its if len(its) == len(df) else lines, [int(x) for x in empty if x > form.header + 1]
-    df = _as_meant(df, path, lines, _laid(df, form.header, form.units, form.unit_cells, form.first, header), empty_ok, blank, form.decimal == ",", fill, None if decimal or form.delim == "," else form.quoted)
+    df = _as_meant(df, path, lines, {**_laid(df, form.header + form.nameless, form.units, form.unit_cells, form.first, header), **({"nameless": True} if form.nameless else {})}, empty_ok, blank, form.decimal == ",", fill, None if decimal or form.delim == "," else form.quoted)
     if big:
         # the Parquet copy is for the next time: written beside the work, not before the table opens (owner,
         # 2026-12-06: an 800 MB file took long - the copy was a third of it); the table is read only, never changed
@@ -279,20 +287,29 @@ def _laid(df: pd.DataFrame, at: int, units: Optional[int], cells: List[str], fir
     return out
 
 
+def _plain_again(df: pd.DataFrame) -> pd.DataFrame:
+    """After a row that is no run was taken out: a column its word had made words is numbers again, when all the rest are."""
+    for i in layout.text_columns(df):
+        col = df.iloc[:, i].astype(object)
+        num = pd.to_numeric(col, errors="coerce")
+        df.isetitem(i, num if num.notna().sum() == col.notna().sum() else col)
+    return df
+
+
 def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, Any], empty_ok: bool, blank: Any = (), commas: bool = False, fill: Optional[bool] = None, quoted: Optional[bool] = None) -> pd.DataFrame:
     """The rows as read, as the person who made them means them; what was noticed, by the rows of the file as a spreadsheet counts them.
     lines: the file's row of each; blank: the empty lines under the names; commas: a comma is the decimal mark; quoted: not known so far whether it is,
     and whether the numbers stand in quotation marks."""
     df.attrs = {}
+    again, other = layout.named_again(df) if len(df) > 2 else (np.zeros(0, np.int64), None)
+    if other is not None or len(again):
+        laid = {**laid, **({"second": {"row": int(lines[other])}} if other is not None else {}), **({"names_again": {"n": int(len(again)), "row": int(lines[again[0]])}} if len(again) else {})}
+        keep = np.setdiff1d(np.arange(len(df) if other is None else other), again)
+        df, lines = _plain_again(df.iloc[keep].reset_index(drop=True)), lines[keep]
     if len(sums := layout.totals(df)):
         first = df.iloc[int(sums[0])]
         laid = {**laid, "totals": {"n": int(len(sums)), "row": int(lines[sums[0]]), "first": str(first[first.notna()].iloc[0]).strip()[:40]}}
-        there = df.iloc[sums].notna().any().to_numpy()
-        df, lines = df.drop(index=df.index[sums]).reset_index(drop=True), np.delete(lines, sums)
-        for i in (i for i in layout.text_columns(df) if there[i]):       # (its word made a column of plain numbers words)
-            col = df.iloc[:, i].astype(object)
-            num = pd.to_numeric(col, errors="coerce")
-            df.isetitem(i, num if num.notna().sum() == col.notna().sum() else col)
+        df, lines = _plain_again(df.drop(index=df.index[sums]).reset_index(drop=True)), np.delete(lines, sums)
     raw = len(df)
     if quoted is not None and not commas and (x := _either_way(df, quoted)):
         commas = x["as"] == ","
@@ -345,6 +362,9 @@ def _is_parse_error(e: Exception) -> bool:
 def _read_csv_loose(path: str, form: Optional["_Form"] = None) -> pd.DataFrame:
     """The slower reader that skips a line of spaces (pyarrow wants every line to have every column)."""
     f = form or _Form(path)
+    if f.nameless:
+        df = pd.read_csv(path, sep=f.delim, decimal=f.decimal, header=None, skiprows=f.skip or None, keep_default_na=False, na_values=_EMPTY, encoding=f.encoding.replace("utf-8-sig", "utf-8"))
+        return df.set_axis([f"column {i + 1}" for i in range(df.shape[1])], axis=1)
     return read_csv_rows(path, sep=f.delim, decimal=f.decimal, skip_blank_lines=True, keep_default_na=False, na_values=_EMPTY, encoding=f.encoding.replace("utf-8-sig", "utf-8"), **({"skiprows": f.skip} if f.skip else {}))
 
 
@@ -441,7 +461,8 @@ def tidy(df: pd.DataFrame, commas: bool = False):
             notes.append({"column": str(df.columns[i]), "n": bad, "first": str(col.iloc[at])[:40], "row": at + 2})
             df.isetitem(i, num)
             continue
-        if good and num.nunique() >= .6 * good and bool(col[num.notna()].astype(str).astype(object).str.contains(r"[.,%]", regex=True).any()):          # numbers with decimals, hardly two alike, in a column kept as words: said
+        if good and num.nunique() >= .6 * good and (bool(col[num.notna()].astype(str).astype(object).str.contains(r"[.,%]", regex=True).any())
+                                                      or bool(col[col.notna() & num.isna()].astype(str).astype(object).str.strip().str.fullmatch(_FAILED).any())):          # numbers with decimals, hardly two alike, in a column kept as words: said
             kept_words.append({"column": str(df.columns[i]), "n": good, "of": filled})
         if (none := col.str.strip().str.lower().isin(_NONE).fillna(False).astype(bool)).any() or blank.any():
             df.isetitem(i, col.mask(none))                 # (words: "n/a" says nothing; "None" may be one of them - no additive)
