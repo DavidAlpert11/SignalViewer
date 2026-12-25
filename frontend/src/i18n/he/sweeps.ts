@@ -154,7 +154,7 @@ export const swHe: typeof swEn = {
   swOnlyInTables: "{c} קיימת רק ב-{list}",
   // SF-1: why a column's role was guessed (svcore/sweep/columns.py - one code per reason)
   swWhyRole: "ניחוש: {why}",
-  swWhy_date: "זה תאריך", swWhy_tested: "כל צירוף נבדק בכל אחד מהערכים שלה: תנאי, לא בחירה", swWhy_empty: "העמודה ריקה", swWhy_constant: "אותו ערך בכל הריצות", swWhy_source: "אומרת מאיזו טבלה הגיעה כל ריצה: הטבלאות מושוות",
+  swWhy_date: "זה תאריך", swWhy_repeat: "היא סופרת כמה פעמים נמדד אותו דבר", swWhy_tested: "כל צירוף נבדק בכל אחד מהערכים שלה: תנאי, לא בחירה", swWhy_empty: "העמודה ריקה", swWhy_constant: "אותו ערך בכל הריצות", swWhy_source: "אומרת מאיזו טבלה הגיעה כל ריצה: הטבלאות מושוות",
   swWhy_seed: "השם הוא של מספר אקראי (seed)", swWhy_seed2: "כבר יש עמודת seed אחרת בשימוש", swWhy_round: "זה מספר הסבב",
   swWhy_app: "רישום של האפליקציה על הריצה", swWhy_paths: "הערכים הם קבצים", swWhy_id: "ערך אחר בכל ריצה, כמו מספר של ריצה",
   swWhy_repeats: "מעט ערכים שחוזרים ({n})", swWhy_nameHold: "השם הוא של תנאי, לא של בחירה", swWhy_text: "מילים אחרי התוצאות: תנאי",
@@ -234,7 +234,7 @@ export const swHe: typeof swEn = {
   swGoalParams: "פרמטרים",
   swGoalOthers: "עוד {n} תנאים מסוג אחר (בעוד על המטרה).",
   swNothingUnused: "סימון {n} אלה כלא בשימוש",
-  swTellsNothing: "זהה בכל ריצה",
+  swTellsNothing: "זהה בכל ריצה", swMostlyEmpty: "ריקה כמעט בכל ריצה",
   swUnmerge: "הוצאת {n} מהמחקר",
   swUnmerged: "{n} הוצאה מהמחקר.",
   swGoalDeleteN: "מחיקת {n}",
@@ -1095,6 +1095,7 @@ export const swHe: typeof swEn = {
   mcWarnInside: "עוד דגימות למובילים דורשות הרצה לכל זרע; כשהתוכנה שלכם מריצה את הדגימות, העלו במקום זה את מספר הדגימות לכל צירוף.",
   // MS-1: עמודות ריקות בטבלה שנטענה
   swEmptyN: "{n} עמודות ריקות ({list})",
+  swEmptyCols1: "{name}: עמודה ריקה אחת לא קיבלה תפקיד ({list}).", swEmptyHide1: "להסתיר אותה", swEmptyN1: "עמודה ריקה אחת ({list})", swEmptyHidden1: "עמודה ריקה אחת מוסתרת בנתונים.",
   swEmptyCols: "{name}: {n} עמודות ריקות לא קיבלו תפקיד ({list}).",
   swEmptyHide: "להסתיר אותן", swEmptyShow: "להציג אותן", swEmptyHidden: "{n} עמודות ריקות מוסתרות בנתונים.",
   swIsEmpty: "ריקה - אין ערך באף ריצה",

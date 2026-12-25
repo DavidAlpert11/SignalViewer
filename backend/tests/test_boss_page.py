@@ -289,7 +289,7 @@ def test_two_limits_on_one_column_are_said_once():
     p = prepare(d, q)
     a = answer(p, q)
     text = re.sub("[\u2066-\u2069]", "", boss_page.page(p, a, q, conclusion(p, a, q), boss_file.words("en"), title="t", how=True).html())
-    assert "at most 25, over at most 4, at least 1" in text and "at most 30" not in text and "30" not in text.split("The limits:")[1][:60]
+    assert "at most 25, over at most 4, fuel at least 1" in text and "at most 30" not in text and "30" not in text.split("The limits:")[1][:60]
 
 
 def test_the_best_at_each_wind_by_two_goals_says_both():

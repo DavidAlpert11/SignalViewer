@@ -28,6 +28,7 @@ import { startJob } from "../../files";
 import { SOURCE } from "../../sweeps/readyTables";
 import { stem } from "../../sweeps/stripText";
 import { setSaid } from "../../sweeps/conclusion";
+import { isHebrew, setInOrder } from "../../sweeps/naming";
 import { goFlow } from "../../sweeps/goFlow";
 import { showPareto } from "../../sweeps/showPareto";
 
@@ -44,7 +45,7 @@ const acrossColumns = (s: Study) => s.columns.filter((c) => (c.role === "hold" |
 
 const fmt = (v: number | string | null | undefined) => (v === null || v === undefined ? "–" : typeof v === "number" ? fmtValue(v) : String(v));
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? "–" : `${v >= 0 ? "+" : ""}${v.toFixed(1)} %`);
-const params = (p: Record<string, string | number | null>) => Object.entries(p).map(([k, v]) => `${k} = ${fmt(v)}`).join(", ");
+const params = (p: Record<string, string | number | null>) => { const text = Object.entries(p).map(([k, v]) => `${k} = ${fmt(v)}`).join(", "); return isHebrew(text) ? setInOrder(text) : text; };
 
 /** The answer with the tables as one names them: "table design_A", never the app's own column (as sweep_transfer.called). */
 function called(r: AcrossAnswer, word: string): AcrossAnswer {

@@ -53,7 +53,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         # TR23: three offers - the greedy one, the compromise (★), the safe one
         "prop_greedy": "Best result", "prop_greedySub": "the best if {c} - with a risk elsewhere",
         "prop_compromise": "Compromise", "prop_compromiseSub": "the best trade between the plan and the rest",
-        "prop_safe": "Safest", "prop_safeSub": "meets the limits in every case - at a price in performance",
+        "prop_safe": "Safest", "prop_safeSub": "meets the limits in {every} - at a price in performance",
         "propCompromise": "Compromise", "propCompromiseSub": "the best trade",
         "propNoSafe": "no combination meets the limits in every case - loosen the limits (What it would take) or accept a risk.",
         # ... and when some were not run in every case, that no combination does is not known
@@ -63,7 +63,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "tradeNoFrontRun": "None of the combinations run in every case meets every limit there: each point shows what it gives up and, in red, in how many cases "
                            "it breaks a limit - the way out is in Decision needed.",
         "propIfPlan": "if {c}", "propBest": "the best there", "propGivesUp": "gives up {p} there",
-        "propLosesUpTo": "loses up to {p} in the others", "propHoldsAll": "meets the limits in every case",
+        "propLosesUpTo": "loses up to {p} in the others", "propHoldsAll": "meets the limits in {every}",
         "propBreaksPlan": "breaks a limit if {c}",
         "caseByCase": "Case by case", "propSetting": "Combination", "propElsewhere": "In the other cases",
         "dGreedy": "Or take the best result if {c}, {s}, and accept: {x}.",
@@ -121,14 +121,14 @@ WORDS: Dict[str, Dict[str, str]] = {
         "worksEvery": "Works for every case", "balancedSub": "good in the most cases",
         "safest": "safest", "safestName": "Safest",
         "decisionNeeded": "Decision needed", "decisionMade": "Decided", "theBest": "the best", "eachBest": "The best at each {h}", "eachMeet": "meet the limits",
-        "dUse": "Use {s}: it meets the limits in every case in scope; it costs {p} if {c}.",
+        "dUse": "Use {s}: it meets the limits in {every}; it costs {p} if {c}.",
         "dAccept": "Go with {o}, and accept: {x}.", "dAcceptClean": "Go with {o}.",
         "dBreakIn": "{x} if {c}",
         "brokenInN": "{c} limit broken in {n} cases (up to {p}, if {w})",
         "incompleteInN": "not every scenario ran in {n} cases", "casesN": "every case in scope ({n})",
         "metInN": "Limits met in {n} of {of} cases ({b} of them the best possible).",
         "noSettingIn": "No combination meets the limits if {c}.",
-        "dSafest": "Or use {s}, which meets the limits in every case in scope: it costs {p} if {c}.",
+        "dSafest": "Or use {s}, which meets the limits in {every}: it costs {p} if {c}.",
         "dLoosen": "Or loosen the limits: {x}; then one combination ({s}) fits {c}.",
         "dLoosenLink": "Or loosen the limits just enough for one combination ({s}) to fit {c}: {w}.",
         "dUnsolvable": "And accept that no combination meets the limits if {c} (it would need {x}).",
@@ -177,9 +177,9 @@ WORDS: Dict[str, Dict[str, str]] = {
         "scopeAll": "count them as failures",
         "s4Title": "Best result, compromise or safest", "tolerance": "Good = within",
         "greedyHow": "the best combination if {c} is reality; no protection if it is not.",
-        "kneeHow": "meets the limits in every case, and gives up the least there and elsewhere together.",
+        "kneeHow": "meets the limits in {every}, and gives up the least there and elsewhere together.",
         "balancedHow": "meets the limits in the planned case, then good in the most cases; ties: the smaller largest loss.",
-        "safestHow": "meets the limits in every case in scope; among those, the smallest largest loss.",
+        "safestHow": "meets the limits in {every}; among those, the smallest largest loss.",
         "noneHere": "none under these limits", "sameAs": "the same combination as {x}",
         "underPlan": "if {c}", "goodUnder": "good (within {t}%) in", "ifWrong": "if the plan is wrong",
         "lossUpTo": "meets the limits; loses up to {p}",
@@ -227,7 +227,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "navTrade": "פשרה",
         "prop_greedy": "התוצאה הטובה ביותר", "prop_greedySub": "הטובה ביותר אם {c} - עם סיכון באחרים",
         "prop_compromise": "פשרה", "prop_compromiseSub": "האיזון הטוב ביותר בין התכנון לכל השאר",
-        "prop_safe": "הבטוחה ביותר", "prop_safeSub": "בתוך הגבולות בכל מקרה - במחיר של ביצועים",
+        "prop_safe": "הבטוחה ביותר", "prop_safeSub": "בתוך הגבולות ב{every} - במחיר של ביצועים",
         "propCompromise": "פשרה", "propCompromiseSub": "הפשרה הטובה ביותר",
         "propNoSafe": "אין צירוף שבתוך הגבולות בכל מקרה - להרחיב את המגבלות (מה זה דורש) או לקבל סיכון.",
         "propSafeApart": "לא ידוע: אף צירוף לא הורץ בכל המקרים.",
@@ -236,7 +236,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "tradeNoFrontRun": "אף צירוף שהורץ בכל המקרים לא בתוך כל הגבולות שם: כל נקודה מראה על מה הצירוף מוותר, ובאדום - בכמה מקרים הוא שובר מגבלה. "
                            "הדרך החוצה - בהחלטה הנדרשת.",
         "propIfPlan": "אם {c}", "propBest": "הטוב ביותר שם", "propGivesUp": "מוותר על {p} שם",
-        "propLosesUpTo": "מפסיד עד {p} באחרים", "propHoldsAll": "בתוך הגבולות בכל מקרה",
+        "propLosesUpTo": "מפסיד עד {p} באחרים", "propHoldsAll": "בתוך הגבולות ב{every}",
         "propBreaksPlan": "שובר מגבלה אם {c}",
         "caseByCase": "מקרה אחר מקרה", "propSetting": "צירוף", "propElsewhere": "במקרים האחרים",
         "dGreedy": "או לקחת את התוצאה הטובה ביותר אם {c}, ‏{s}, ולקבל: {x}.",
@@ -296,14 +296,14 @@ WORDS: Dict[str, Dict[str, str]] = {
         "worksEvery": "עובד בכל מקרה", "balancedSub": "טוב ברוב המקרים",
         "safest": "הבטוח ביותר", "safestName": "הבטוח ביותר",
         "decisionNeeded": "ההחלטה הנדרשת", "decisionMade": "הוחלט", "theBest": "הטוב ביותר", "eachBest": "הטוב ביותר בכל {h}", "eachMeet": "בתוך הגבולות",
-        "dUse": "להשתמש ב-{s}: המגבלות מתקיימות בכל מקרה בתחום; המחיר {p} אם {c}.",
+        "dUse": "להשתמש ב-{s}: הוא בתוך הגבולות ב{every}; המחיר {p} אם {c}.",
         "dAccept": "ללכת עם {o}, ולקבל: {x}.", "dAcceptClean": "ללכת עם {o}.",
         "dBreakIn": "{x} אם {c}",
         "brokenInN": "חריגה ממגבלת {c} ב-{n} מקרים (עד {p}, אם {w})",
         "incompleteInN": "לא כל המצבים רצו ב-{n} מקרים", "casesN": "כל מקרה בתחום ({n})",
         "metInN": "המגבלות מתקיימות ב-{n} מתוך {of} מקרים (ב-{b} מהם הטוב ביותר האפשרי).",
         "noSettingIn": "אף צירוף לא בתוך הגבולות אם {c}.",
-        "dSafest": "או להשתמש ב-{s}, שבתוך הגבולות בכל מקרה בתחום: המחיר {p} אם {c}.",
+        "dSafest": "או להשתמש ב-{s}, שבתוך הגבולות ב{every}: המחיר {p} אם {c}.",
         "dLoosen": "או להרחיב את המגבלות: {x}; אז צירוף אחד ({s}) מתאים ל-{c}.",
         "dLoosenLink": "או להרחיב את המגבלות בדיוק כדי שצירוף אחד ({s}) יתאים ל-{c}: {w}.",
         "dUnsolvable": "ולקבל שאף צירוף לא בתוך הגבולות אם {c} (היה צריך {x}).",
@@ -349,9 +349,9 @@ WORDS: Dict[str, Dict[str, str]] = {
         "scopeAll": "לספור אותם ככישלון",
         "s4Title": "התוצאה הטובה ביותר, פשרה או הבטוח ביותר", "tolerance": "טוב = בטווח",
         "greedyHow": "הצירוף הטוב ביותר אם {c} הוא המציאות; אין הגנה אם לא.",
-        "kneeHow": "בתוך הגבולות בכל מקרה, ומוותר הכי מעט שם ובאחרים יחד.",
+        "kneeHow": "בתוך הגבולות ב{every}, ומוותר הכי מעט שם ובאחרים יחד.",
         "balancedHow": "בתוך הגבולות במקרה המתוכנן, ואז טוב ברוב המקרים; בשוויון: ההפסד הגדול הקטן יותר.",
-        "safestHow": "בתוך הגבולות בכל מקרה בתחום; מביניהם, ההפסד הגדול הקטן ביותר.",
+        "safestHow": "בתוך הגבולות ב{every}; מביניהם, ההפסד הגדול הקטן ביותר.",
         "noneHere": "אין במגבלות האלה", "sameAs": "אותו צירוף כמו {x}",
         "underPlan": "אם {c}", "goodUnder": "טוב (בטווח {t}%) ב", "ifWrong": "אם התכנון שגוי",
         "lossUpTo": "המגבלות מתקיימות; הפסד עד {p}",
@@ -888,6 +888,7 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
 
     out: List[str] = []
     rec, mine, head = d.rec, chosen_in(r), head_said(r, lang)
+    every = W["everySolvable"] if len(d.solv) < len(d.W) else W["everyCase"]
     best = head["star"] if head else rec["set"] if rec else None          # (★ is the study's best, and nothing else)
     try:                                         # TR16: the picture (PDF, Word) whose live twin is the decision block
         from app import live_figure
@@ -918,7 +919,7 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
             fails = p_["fails"] - (0 if c_ is not None and c_["ok"] else 1)
             open_ = p_["open"] - (0 if d.judged(p_["set"], d.plan) else 1)
             fails -= open_
-            rest = (" · ".join([*([W["tradeGreedyBreaks"].format(n=fails)] if fails > 0 else []), *([W["openIn"].format(n=open_)] if open_ > 0 else [])]) if fails > 0 or open_ > 0 else W["propHoldsAll"]
+            rest = (" · ".join([*([W["tradeGreedyBreaks"].format(n=fails)] if fails > 0 else []), *([W["openIn"].format(n=open_)] if open_ > 0 else [])]) if fails > 0 or open_ > 0 else W["propHoldsAll"].format(every=every)
                     + ("" if p_["y"] is None else " · " + W["propLosesUpTo"].format(p=_pa(p_["y"]))))
             rows_.append([name, set_short(p_["set"]), inp, rest])
         out.append(f"**{W['pProps']}**\n\n" + "\n".join(["| " + " | ".join(_esc(x) for x in [W["option"], W["propSetting"],
@@ -937,7 +938,7 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
     elif rec is None:
         out.append(f"**{PW['reco']}: {W['noSettingAny']}.**")
     else:
-        what = (W["recSafe"].format(every=W["everySolvable"] if len(d.solv) < len(d.W) else W["everyCase"])
+        what = (W["recSafe"].format(every=every)
                 if rec["kind"] == "safe" else opt_label(rec))
         out.append(f"**{PW['reco']}: {what}: {set_name(rec['set'])}.**")
         lines = []
@@ -966,7 +967,7 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
     for n, it in enumerate(d.decision, 1):
         k = it["kind"]
         if k == "use":
-            items.append(W["dUse"].format(s=f"**{set_short(it['set'])}**", p=_pct(it["cost"]), c=case_name(d.plan)))
+            items.append(W["dUse"].format(every=every, s=f"**{set_short(it['set'])}**", p=_pct(it["cost"]), c=case_name(d.plan)))
         elif k == "accept":
             br = breaks_text(it["breaks"])
             items.append((W["dAccept"] if br else W["dAcceptClean"]).format(o=f"**{opt_label(rec)}**", x=br))
@@ -974,7 +975,7 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
             x = breaks_text(it["breaks"]) if it["breaks"] else W["propLosesUpTo"].format(p=_pa(it["loss"]))
             items.append(W["dGreedy"].format(c=case_name(d.plan), s=f"**{set_short(it['set'])}**", x=x))
         elif k == "safest":
-            items.append(W["dSafest"].format(s=f"**{set_short(it['set'])}**", p=_pct(it["cost"]), c=case_name(d.plan)))
+            items.append(W["dSafest"].format(every=every, s=f"**{set_short(it['set'])}**", p=_pct(it["cost"]), c=case_name(d.plan)))
         elif k == "loosen":
             x = ", ".join(W["loosenTo"].format(c=f"{ops[y['k']]['column']} {ops[y['k']]['op']} {exact(d.lims[y['k']])}",
                                                b=_fmt(y["nice"]), p=_pct(y["stretch"])) for y in it["needs"])

@@ -35,6 +35,7 @@ import { installNarrowFold } from "./narrowFold";
 import { maybeStartTour } from "./components/Tour";
 import { loadLang } from "./i18n";
 import { watchHints } from "./hints";
+import { watchDirection } from "./shell/effects";
 // FINB: What's new's check is loaded after the start; its words (i18n/commandWords.ts) only when the dialog shows
 const maybeShowWhatsNew = (force = false) => import("./whatsNew").then((m) => m.maybeShowWhatsNew(force));
 
@@ -84,6 +85,7 @@ loadPrefs().finally(async () => {
   watchOrder();                // LY4: the recordings' order (who is A) -> the backend
   watchReadAs();               // 26.A5: the user's "read as a state / a value" -> the backend
   void loadMyPlaces();         // P7: My places (the app's places.json)
+  watchDirection();            // Hebrew: the page's direction, before the first drawing in it
   loadMapPrefs();              // P8: Settings > Map and objects
   createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
   // AG10: started by `signalviewer-cli render` - make the session's file, headless

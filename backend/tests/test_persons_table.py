@@ -94,6 +94,7 @@ def test_no_table_of_the_examples_is_read_otherwise_than_before():
         seen += 1
         odd = [(c["name"], c["why"]["code"]) for c in cols if c["why"]["code"] in ("tested", "date")]
         assert not odd, (f, odd)
+        assert not df.attrs.get("layout") and not any(c.get("unit") for c in cols), (f, df.attrs)          # no title, units, total or blank read "as above" where there is none
     assert seen > 20
 
 

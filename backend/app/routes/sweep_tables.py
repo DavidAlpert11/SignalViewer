@@ -14,7 +14,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.common import SWEEP_AUTOSAVE, atomic_path, atomic_write, fail, read_autosave, write_autosave
-from app.routes.sweep import (_answer, _cap, _density, _domain_of, _drawn, _encode_part, _get, OpenReq, _prepared,
+from app.routes.sweep import (_answer, _cap, _density, _domain_of, _drawn, _encode_part, _get, how_read, OpenReq, _prepared,
                               placed_or_fail, QuestionReq, _recipe, _register, _stat, _TABLES)
 from svcore import counted, recorded, sweep
 
@@ -43,8 +43,52 @@ def sweep_reload(req: OpenReq):
         m["stat"] = _stat(m["path"])
     cols = sweep.describe(df)
     return {"id": req.path, "path": t.get("path", ""), "name": os.path.basename((t.get("path") or "").rstrip("/\\\\")), "rows": int(len(df)),
-            "columns": cols, "head": sweep.head(df), "summary": sweep.summary(df, {c["name"]: c["role"] for c in cols}),
+            "columns": cols, "head": sweep.head(df), "summary": sweep.summary(df, {c["name"]: c["role"] for c in cols}), "recipe": recipe, **how_read(df),
             "seconds": round(time.perf_counter() - t0, 3)}
+
+
+class ReadAsReq(BaseModel):
+    id: str
+    path: str = ""                       # which of a merged table's files (missing: the first)
+    header: Optional[int] = None         # the row that has the names, as a spreadsheet counts (missing: found by itself)
+    decimal: Optional[str] = None        # "," or "." (missing: by itself)
+    fill: Optional[bool] = None          # blanks as the value above them (missing: by itself)
+    look: bool = False                   # nothing is read again: the file's first rows, and how it is read now
+
+
+def _files_of(recipe: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return [x for r in recipe["merge"]["parts"] for x in _files_of(r)] if "merge" in recipe else [recipe] if recipe.get("path") else []
+
+
+@router.post("/api/sweep/read-as")
+def sweep_read_as(req: ReadAsReq):
+    """How a table's file is read, chosen by hand: the row of its names, what a comma is, blanks that mean "as above" - kept in the table's recipe,
+    so it is read so again. Nothing changes when it cannot be read so: the reason is the answer."""
+    import copy
+    t = _get(req.id)
+    recipe = copy.deepcopy(_recipe(t))
+    files = _files_of(recipe)
+    of = next((x for x in files if not req.path or x["path"] == req.path), None)
+    if of is None or os.path.isdir(of["path"]):
+        fail(400, "This table did not come from a file whose rows can be chosen.")
+    if req.look:
+        try:
+            return {**sweep.first_rows(of["path"], of.get("read")), "path": of["path"], "files": [x["path"] for x in files], "read": of.get("read") or {},
+                    "found": {k: v for k, v in (sweep.read_table(of["path"], use_cache=False, **(of.get("read") or {})).attrs.get("layout") or {}).items() if k in ("filled", "blanks", "commas")}}
+        except (sweep.SweepError, OSError) as e:
+            fail(400, str(e))
+    if req.decimal not in (None, ",", "."):
+        fail(400, "decimal: a comma or a point.")
+    read = {k: v for k, v in (("header", req.header), ("decimal", req.decimal), ("fill", req.fill)) if v is not None}
+    of.pop("read", None)
+    if read:
+        of["read"] = read
+    try:
+        sweep.build(recipe)
+    except Exception as e:                                 # (whatever the reader says of a row that has no names)
+        fail(400, f"Could not read the table so: {e}")
+    t["recipe"] = recipe
+    return sweep_reload(OpenReq(path=req.id))
 
 
 @router.get("/api/sweep/changed")

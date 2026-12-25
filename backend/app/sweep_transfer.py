@@ -111,6 +111,7 @@ S: Dict[str, Dict[str, str]] = {
         "noneKnown": "{c} = {v}: nothing to choose yet - {k} lack results, so it is not known whether they meet the limits.",
         "noRobustKnown": "None is known to meet the limits in every value of {c}: some lack results.",
         "lossLine": "the largest loss of {goal}: {loss} ({pct})",
+        "noLossRun": "the best where it was run",
         "noLoss": "the best at every value it meets the limits in",
         "limits": "closest to its limit: {list}",
         "noneHold": "{c} = {v}: no combination meets the limits - nothing to choose for this value.",
@@ -214,6 +215,7 @@ S: Dict[str, Dict[str, str]] = {
         "noneKnown": "{c} = {v}: עוד אין מה לבחור - ל-{k} חסרות תוצאות, ולכן לא ידוע אם הם בתוך הגבולות.",
         "noRobustKnown": "לא ידוע על אף צירוף שהוא בתוך הגבולות בכל הערכים של {c}: לחלקם חסרות תוצאות.",
         "lossLine": "ההפסד הגדול ביותר ב-{goal}: {loss} ({pct})",
+        "noLossRun": "הטוב ביותר היכן שהורץ",
         "noLoss": "הטוב ביותר בכל ערך שהוא בתוך הגבולות בו",
         "limits": "הכי קרוב לגבול: {list}",
         "noneHold": "{c} = {v}: אף צירוף לא בתוך הגבולות - אין מה לבחור לערך הזה.",
@@ -593,10 +595,10 @@ def fig_matrix(r: Dict, T: Dict[str, str]) -> bytes:
 def fig_margins(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
     """One small chart per chosen set (first place): each condition's margin (% of its limit) at each value."""
     conds = r["conditions"]
-    if not conds:
+    drawn = _drawn(r, T)
+    if not conds or not drawn:                            # (nothing is known to meet the limits at any value: none was chosen)
         return None
     plt = _pyplot()
-    drawn = _drawn(r, T)
     rows = [c for c, _ in drawn]
     vals = r["values"]
     n = len(rows)
@@ -1287,7 +1289,7 @@ def _verdict(r: Dict, c: Dict, T: Dict[str, str]) -> str:
         bits.append(T["lossLine"].format(goal=r["goal"]["column"], loss=_fmt(worst["loss"]), pct=_pct(worst.get("lossPct"))) +
                     " " + T["at"].format(c=col, v=_fmt(worst["value"])))
     else:
-        bits.append(T["noLoss"])
+        bits.append(T["noLossRun" if not_run and not r["conditions"] else "noLoss"])
     lim: Dict[str, List[str]] = {}
     for a in c["at"]:
         if a.get("ran") and a["holds"] and a.get("binding") is not None and r["conditions"]:
@@ -1338,7 +1340,7 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
             lines.append(f"- **{who}** ({_params(c['params'])}): {_verdict(r, c, T)}.")
         if not any(c["anchor"] == "*" for c in r["chosen"]) and any(a == "*" for a in r.get("anchorsAsked", ["*"])):
             n, of = r.get("everywhere"), r.get("sets")              # (known only of those that were run at every value)
-            lines.append("- " + (T["notEverywhere"].format(c=col) if n == 0 else T["noRobustKnown"].format(c=col) if any(pv.get("open") for pv in r["perValue"])
+            lines.append("- " + (T["notEverywhere"].format(c=col) if n == 0 else T["noRobustKnown"].format(c=col) if any(pv.get("open") for pv in r["perValue"]) and all(pv["best"] is not None or pv.get("open") for pv in r["perValue"])
                                  else T["notEverywhereSome"].format(c=col, n=n, k=of - n) if n is not None and n < of else T["noRobust"].format(c=col)))
         return "\n".join(lines)
     if key == "sensitivity":

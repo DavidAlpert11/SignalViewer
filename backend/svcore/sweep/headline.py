@@ -19,6 +19,7 @@ import pandas as pd
 from svcore.sweep.conclude import exact, known, said
 from svcore.sweep.evaluate import Prepared, _goal_blank, _py, _run_meets, answer, is_ready, lacks_at, prepare, said_of_tables, source_of
 from svcore.sweep.naming import called
+from svcore.sweep.numbers import in_order
 
 ROWS = 500                                   # combinations told one by one where they were measured
 LIMITS = 2                                   # limits on other outputs told beside the goal
@@ -94,7 +95,7 @@ class _Head:
         gone = [x for x, n in zip(at, had) if not n] + list(p.unseen)
         if not gone:
             return {}
-        levels = {h: sorted({x[h] for x in [*at, *p.unseen] if h in x}, key=lambda v: (isinstance(v, str), v)) for h in p.holds}
+        levels = {h: sorted({x[h] for x in [*at, *p.unseen] if h in x}, key=in_order) for h in p.holds}
         return whole.lacking_values(levels, gone)
 
     # ---- the parts of a line
@@ -132,6 +133,7 @@ class _Head:
         as_ = {"own_breaks": "h_over" if up else "h_out", "own_holds": "h_also", "own_gives": "h_gives"}
         out: List[Optional[Dict[str, Any]]] = [said(as_[s["code"]], **{k: s["args"][k] for k in ("column", "among", "goal", "then")})
                for s in x.get("assume") or [] if s["code"] in as_ and s["args"].get("then") is not None]
+        out[:0] = [said("h_out_by", **{k: s["args"][k] for k in ("column", "among", "items")}) for s in x.get("assume") or [] if s["code"] == "own_breaks_by"]
         beside = {(k["column"], k["op"], k["limit"]) for k in self.limits(x["set"])}          # (told beside the goal already)
         return out + [self.limit(k) for k in x["limits"] if k["near"] and (k["column"], k["op"], k["limit"]) not in beside]
 
@@ -571,7 +573,7 @@ def partly(p: Prepared, a: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         if len(first) > FEW:
             out[str(int(i))] = said("h_only_k", k=len(first), of=p.n_combos)
         elif len(differ) == 1:
-            out[str(int(i))] = said("h_only_at", at=_at({differ[0]: sorted((_py(v) for v in seen[differ[0]]), key=lambda v: (isinstance(v, str), v))}))
+            out[str(int(i))] = said("h_only_at", at=_at({differ[0]: sorted((_py(v) for v in seen[differ[0]]), key=in_order)}))
         else:
             out[str(int(i))] = said("h_only_at", at="; ".join(_set({h: _py(r[h]) for h in differ}) for _, r in seen.iterrows()))
     return out

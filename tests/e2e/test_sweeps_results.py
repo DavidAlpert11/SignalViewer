@@ -77,7 +77,7 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".sw-step-btn[data-flow=results]").click()
     _settled(pg)
     # 1. what did I check, and look for? one closed line; opened: the values, the assumption, the rounds
-    assert "Smallest miss in the worst wind, with payload 100, at most 25" in "".join(c for c in pg.locator(".ck-line").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    assert "Smallest miss in the worst wind, with payload 100, miss at most 25" in "".join(c for c in pg.locator(".ck-line").inner_text() if c not in "\u2066\u2067\u2068\u2069")
     assert pg.locator(".tp-strip").count() == 0
     _checked(pg)
     text = pg.locator(".ck-values").inner_text()

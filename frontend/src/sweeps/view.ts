@@ -86,7 +86,8 @@ const goalLabel = (t: TFn, s: Study, column: string, max: boolean, judge: Judge 
   return j ? t(max ? "swGoalLabelMax" : "swGoalLabelMin", { c: column, j }) : t(max ? "swGoalPlainMax" : "swGoalPlainMin", { c: column });
 };
 
-export function colLabel(t: TFn, s: Study, name: string): string {
+/** `bare`: without how an output was put together per combination (the column itself: *Columns*). */
+export function colLabel(t: TFn, s: Study, name: string, bare = false): string {
   if (s.columns.some((x) => x.name === name && x.why?.code === "source")) return t("tpDtTable");           // (of several tables: which one, not "_source")
   const c = s.answer?.sets.find((x) => x.name === name);
   if (name === "#goal") {
@@ -121,8 +122,9 @@ export function colLabel(t: TFn, s: Study, name: string): string {
     return g ? t("swRobustGoalCol", { c: g.column }) : t("swRobustGoalCol", { c: "" });
   }
   if (c?.group === "condition" && c.label) return `${c.label} · ${t(c.part === "worst" ? (noScenario(s) || oneRun(s) ? "swValueWord" : "swWorst") : c.part === "margin" ? "swMargin" : "swPassed")}`;
-  const shown = (s.question.labels?.[name] || name) + (s.question.units?.[name] ? ` [${s.question.units[name]}]` : "");
-  if (c?.group === "output" && c.agg && s.view.mode === "sets" && !oneRun(s)) return `${shown} · ${t(`swAgg_${c.agg}` as TKey)}`;
+  const unit = s.question.units?.[name] || s.columns.find((x) => x.name === name)?.unit;
+  const shown = (s.question.labels?.[name] || name) + (unit ? ` [${unit}]` : "");
+  if (!bare && c?.group === "output" && c.agg && s.view.mode === "sets" && !oneRun(s)) return `${shown} · ${t(`swAgg_${c.agg}` as TKey)}`;
   return shown;
 }
 

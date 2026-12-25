@@ -13,13 +13,13 @@ import { Icon } from "../../icons";
 
 /** answer: the largest text; lead: its reason; good: the goal in words, or that there is none; more: *More*'s own lines that
  *  are no part (a header pasted, a template). */
-export function PageHead({ answer, lead, good, primary, parts, more = [] }: { answer: ReactNode; lead?: ReactNode; good: ReactNode; primary: ReactNode; parts: PagePart[]; more?: { group: PagePart["group"]; item: MenuItem }[] }) {
+export function PageHead({ answer, lead, good, primary, parts, more = [] }: { answer: ReactNode; lead?: ReactNode; good: ReactNode; primary: ReactNode; parts: PagePart[]; more?: { group: PagePart["group"]; item: MenuItem; /** rarely needed: under *All tools…* */ tool?: boolean }[] }) {
   const t = useT();
   const line = (p: PagePart): MenuItem => ({ label: p.title, run: () => openPart(p.id) });
   const items = (): MenuItem[] => [...(["goal", "inputs", "table"] as const).flatMap((g) => {
-    const mine = [...more.filter((x) => x.group === g).map((x) => x.item), ...parts.filter((p) => p.group === g && !p.tool).map(line)];
+    const mine = [...more.filter((x) => x.group === g && !x.tool).map((x) => x.item), ...parts.filter((p) => p.group === g && !p.tool).map(line)];
     return mine.length ? [{ label: t(g === "goal" ? "ecMoreGoal" : g === "inputs" ? "ecMoreInputs" : "ecMoreTable"), heading: true, run: () => {} }, ...mine] : [];
-  }), ...allTools(t, parts.filter((p) => p.tool).map(line))];
+  }), ...allTools(t, [...parts.filter((p) => p.tool).map(line), ...more.filter((x) => x.tool).map((x) => x.item)])];
   const used = parts.filter((p) => p.used);
   return (
     <header className="ec-head">

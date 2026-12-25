@@ -132,8 +132,15 @@ def _register(df, path: str, name: str, t0: float, recipe: Optional[Dict] = None
     while len(_TABLES) > MAX_TABLES:
         _TABLES.popitem(last=False)
     roles = {c["name"]: c["role"] for c in cols}
-    return {"id": tid, "path": path, "name": name, "rows": int(len(df)), "columns": cols, "recipe": recipe,
+    return {"id": tid, "path": path, "name": name, "rows": int(len(df)), "columns": cols, "recipe": recipe, **how_read(df),
             "head": sweep.head(df), "summary": sweep.summary(df, roles), "seconds": round(time.perf_counter() - t0, 3)}
+
+
+def how_read(df) -> Dict[str, Any]:
+    """What the page says of how the file was read (a title, units, a total, blanks as above): the sentences, nothing when there is none."""
+    from svcore.sweep.noticed import layout_said
+    said = layout_said(df.attrs)
+    return {"read": said} if said else {}
 
 
 def _recipe(t: Dict) -> Dict:
@@ -141,7 +148,7 @@ def _recipe(t: Dict) -> Dict:
     r = t.get("recipe") or {}
     if "merge" in r:
         return r
-    return {"path": t.get("path") or "", "merged": [{"path": m["path"], "keys": m["keys"], "prefer": m["prefer"]} for m in t.get("merged", [])]}
+    return {"path": t.get("path") or "", **({"read": r["read"]} if r.get("read") else {}), "merged": [{"path": m["path"], "keys": m["keys"], "prefer": m["prefer"]} for m in t.get("merged", [])]}
 
 
 @router.post("/api/sweep/summary")

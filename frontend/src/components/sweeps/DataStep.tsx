@@ -101,8 +101,8 @@ function EmptyColumns({ tb }: { tb: StudyTable }) {
   const t = useT();
   const empty = useMemo(() => emptyColumns(tb.opened.columns), [tb.opened.columns]), hidden = useSweeps((s) => !!s.emptyHidden[tb.id]);
   if (!empty.length || hidden) return null;
-  return <span className="sw-empty-said" title={empty.join(", ")}>{t("swEmptyN", { n: empty.length, list: namesShort(empty) })}{" "}
-    <button className="linklike" onClick={() => useSweeps.getState().setEmptyHidden(tb.id, true)}>{t("swEmptyHide")}</button></span>;
+  return <span className="sw-empty-said" title={empty.join(", ")}>{t(empty.length === 1 ? "swEmptyN1" : "swEmptyN", { n: empty.length, list: namesShort(empty) })}{" "}
+    <button className="linklike" onClick={() => useSweeps.getState().setEmptyHidden(tb.id, true)}>{t(empty.length === 1 ? "swEmptyHide1" : "swEmptyHide")}</button></span>;
 }
 
 /** How a ready table's columns were read, with the way to put it right. */

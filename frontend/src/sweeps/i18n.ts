@@ -154,7 +154,7 @@ export const swEn = {
   swOnlyInTables: "{c} is only in {list}",
   // SF-1: why a column's role was guessed (svcore/sweep/columns.py - one code per reason)
   swWhyRole: "Guessed: {why}",
-  swWhy_date: "it is a date", swWhy_tested: "each combination was tested at each of its values: a condition, not a choice", swWhy_empty: "the column is empty", swWhy_constant: "the same value in every run", swWhy_source: "it says which table each run came from: the tables are compared",
+  swWhy_date: "it is a date", swWhy_repeat: "it counts the times the same was measured", swWhy_tested: "each combination was tested at each of its values: a condition, not a choice", swWhy_empty: "the column is empty", swWhy_constant: "the same value in every run", swWhy_source: "it says which table each run came from: the tables are compared",
   swWhy_seed: "its name is a random seed's", swWhy_seed2: "another seed column is already used", swWhy_round: "it is the round's number",
   swWhy_app: "the app's own note on the run", swWhy_paths: "its values are files", swWhy_id: "a different value in every run, like a number of a run",
   swWhy_repeats: "a few values that repeat ({n})", swWhy_nameHold: "its name is a condition's, not a choice", swWhy_text: "words after the results: a condition",
@@ -235,7 +235,7 @@ export const swEn = {
   swGoalParams: "Parameters",
   swGoalOthers: "{n} more conditions of other forms (in More on the goal).",
   swNothingUnused: "Mark these {n} as not used",
-  swTellsNothing: "the same in every run",
+  swTellsNothing: "the same in every run", swMostlyEmpty: "blank in nearly every run",
   swUnmerge: "Take {n} out of this study",
   swUnmerged: "{n} is out of the study.",
   swGoalDeleteN: "Delete {n}",
@@ -1100,6 +1100,7 @@ export const swEn = {
   mcWarnInside: "More samples for the leaders need one run per seed; when your program runs the samples, raise the samples per combination instead.",
   // MS-1: empty columns of a loaded table
   swEmptyN: "{n} empty columns ({list})",
+  swEmptyCols1: "{name}: an empty column was left out of the roles ({list}).", swEmptyHide1: "Hide it", swEmptyN1: "An empty column ({list})", swEmptyHidden1: "An empty column is hidden in Data.",
   swEmptyCols: "{name}: {n} empty columns were left out of the roles ({list}).",
   swEmptyHide: "Hide them", swEmptyShow: "Show them", swEmptyHidden: "{n} empty columns are hidden in Data.",
   swIsEmpty: "empty - no value in any run",

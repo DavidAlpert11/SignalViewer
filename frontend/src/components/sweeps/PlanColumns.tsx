@@ -21,8 +21,8 @@ import { helpApi, type Check } from "../../sweeps/helpApi";
 import { byColumn, goalSaid, goalWords } from "../../sweeps/goodWords";
 import { optionColumns } from "../../sweeps/options";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { studyApi } from "../../sweeps/studyApi";
-import { notify, notifyError } from "../../sweeps/notify";
+import { pasteHeader } from "../../sweeps/pasteHeader";
+import { notify } from "../../sweeps/notify";
 import type { Study } from "../../sweeps/studyTypes";
 import { isMany, pasteColumns } from "../../sweeps/pasteColumns";
 import { useSweeps } from "../../sweeps/state";
@@ -30,7 +30,7 @@ import { keyOf } from "../../keys";
 import { useCommands } from "../../sweeps/commands";
 import { goFlow } from "../../sweeps/goFlow";
 import { usePool } from "../../sweeps/pool";
-import { addColumns, addInput, answerKind, askedKinds, badLinks, columnNames, dropColumn, dropScales, headerNames, inColumnOrder, isOwnValues, linkGroups, mcOf, moveColumn, paramNames, parseValues, planColumns, planGoal, readiness, renameColumn, seedsText, setAggregate,
+import { addInput, answerKind, askedKinds, badLinks, columnNames, dropColumn, dropScales, inColumnOrder, isOwnValues, linkGroups, mcOf, moveColumn, paramNames, parseValues, planColumns, planGoal, readiness, renameColumn, seedsText, setAggregate,
   knowsOutputs, setAssumedValue, setEnvelope, setLink, setPrefer, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanTerm, type PlanRole } from "../../sweeps/setup";
 import MonteCarloSection, { McWarnings } from "./MonteCarloSection";
 import { baseOf } from "../../sweeps/columnRoles";
@@ -51,7 +51,7 @@ import { metOf } from "../../sweeps/coverage";
 import { simpleLimit } from "../../sweeps/limits";
 import { fmtValue } from "../../sweeps/scales";
 import type { Study as Table } from "../../sweeps/state";
-import { chooseMany, prompt } from "../Overlays";
+import { chooseMany } from "../Overlays";
 import { Field } from "./Field";
 import { SourceCell } from "./CommandPreview";
 import { TreeEditor } from "./OptionsEditor";
@@ -203,22 +203,13 @@ export default function PlanColumns() {
       : <><span className="pl-runs-of">{why}</span>{left !== null && total !== null && left < total && <>{why && " · "}<span className="pl-not-run">{t("ecNotRun", { n: about(left) })}</span></>}</>;
   const unread = cols.some((c) => c.role === "param" && !isOwnValues(c.text));       // said at its field
   const first = cols.find((c) => isInput(c.role) && !c.text) ?? cols.find((c) => isInput(c.role));
-  const paste = async () => {
-    const line = await prompt(t("plPasteTitle"), t("plPasteLabel"), "");
-    const header = line ? headerNames(line) : [];
-    if (!header.length) return;
-    try {
-      const { roles } = await studyApi.fromHeader(header);
-      editStudy((x) => addColumns(x, Object.fromEntries(header.map((n) => [n, ({ param: "param", hold: "hold", output: "output", mc_seed: "mc_seed" } as Record<string, PlanRole>)[roles[n]] ?? "ignore"]))));
-    } catch (e) { notifyError(e); }
-  };
   const parts: PagePart[] = [
     { id: "goal", group: "goal", title: t("pgMore"), used: study.tables[0]?.aggregate && study.tables[0].aggregate !== "worst" ? t("ecUseJudge", { v: t(`swJudge_${study.tables[0].aggregate}`) }) : own?.question.robust && Object.keys(own.question.robust).length ? t("ecUseGoal") : "",
       body: () => <PlanGoalPart own={own} /> },
     ...(own ? [goalsPart(t, own)] : []),
     ...planParts(t, study),
     ...(own ? tableParts(t, own, true) : []),
-    { id: "name", group: "table", title: t("suName"), body: () => <NamePart /> },
+    { id: "name", group: "table", title: t("suName"), tool: true, body: () => <NamePart /> },
   ];
   const seenIn = (n: string) => found.find((f) => f.name === n);
   const preferOf = async (c: { name: string; text: string }) => {
@@ -246,7 +237,7 @@ export default function PlanColumns() {
       <main className="sw-center sw-plan-center">
         <PageHead answer={answer} lead={lead} good={<><PlanGoalLine own={own} />{own && <GoalLine study={own} />}</>} parts={parts}
           primary={<button className="btn primary pl-to-next" onClick={() => goFlow("next")}>{t("pgToNext")} {lang === "he" ? "←" : "→"}</button>}
-          more={[{ group: "table", item: { label: `${t("plPaste")}…`, run: () => { void paste(); } } }]} />
+          more={[{ group: "table", tool: true, item: { label: `${t("plPaste")}…`, run: () => { void pasteHeader(t); } } }]} />
         {own && <GoalWarnings study={own} />}
         <McWarnings />
         <TableChanges />
@@ -424,7 +415,7 @@ function planParts(t: TFn, study: Study): PagePart[] {
     { id: "options", group: "inputs", title: t("swOptions"), used: study.options ? t("ecUseOptions", { v: `\u2068${optionColumns(study.options).join(", ")}\u2069` }) : "",
       body: () => <TreeEditor tree={study.options} params={planColumns(study).filter((c) => c.role === "param" || c.role === "option").map((c) => ({ name: c.name, values: parseValues(c.text) }))}
         onChange={(tree) => editStudy((x) => { const n = { ...x }; if (tree) n.options = tree; else delete n.options; return n; })} /> },
-    { id: "mc", group: "inputs", title: t("mcTitle"), tool: !mc, used: mc ? t("ecUseMc", { n: mc.count }) : "", body: () => <MonteCarloSection /> },
+    { id: "mc", group: "inputs", title: t("mcTitle"), tool: !mc && !study.launcher?.submit?.length, used: mc ? t("ecUseMc", { n: mc.count }) : "", body: () => <MonteCarloSection /> },
   ];
 }
 

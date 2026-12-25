@@ -6,6 +6,8 @@ from typing import Any, Callable, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
+from svcore.sweep.layout import is_unit
+
 ROLES = ("param", "hold", "output", "id", "recording", "ignore", "mc_seed")    # mc_seed: the Monte Carlo seed (MC)
 SCALES = ("linear", "log", "category", "ordinal")
 PARALLEL_CELLS = 5_000_000            # from here the columns are described on several cores
@@ -35,6 +37,9 @@ _ID_NAME = re.compile(r"(^|_)(run|id|index|idx|row)(_|$)|run_?id|^#$", re.I)
 # values count the rows, 1 to n, each once - never by its name alone (a "case" of 3 values is a scenario, a gain of 1 to 6 an input)
 _COUNT_WORD = {"run", "runs", "no", "nr", "num", "number", "id", "index", "idx", "ix", "row", "line", "case", "test", "trial", "exp", "experiment", "sample", "sim", "simulation",
                "מס", "מספר", "ריצה", "שורה", "ניסוי", "מקרה", "בדיקה", "מזהה"}
+
+
+_REPEAT = re.compile(r"\s*(?:repeats?|repetitions?|replicates?|rep|reps|\u05d7\u05d6\u05e8\u05d4|\u05d7\u05d6\u05e8\u05d5\u05ea)[\s_.#-]*(?:no|nr|num|number|id|index|\d)?[.\s]*", re.I)
 
 
 def _numbers_the_rows(c: Dict, rows: int) -> bool:
@@ -186,6 +191,8 @@ def guess(cols: List[Dict], rows: int, seeds: bool = True, source: str = SOURCE,
             put(i, "ignore", "date")
         elif c.get("paths") and (c["distinct"] > rows // 2 or _PATH_NAME.search(n)):
             put(i, "recording", "paths")
+        elif c.get("integer") and c.get("min") in (0, 1) and _REPEAT.fullmatch(str(n)):
+            put(i, "id", "repeat")             # (the same thing measured again: nobody chooses "the second time")
         elif _numbers_the_rows(c, rows):
             put(i, "id", "counts")
         elif c["distinct"] == rows and rows > 50 and (_ID_NAME.search(n) or c["kind"] == "text" or c.get("integer") and c["max"] - c["min"] <= 2 * rows):
@@ -354,6 +361,9 @@ def describe(df: pd.DataFrame, seeds: bool = True, source: str = "") -> List[Dic
     for c, g in zip(cols, guess(cols, rows, seeds, source or df.attrs.get("source") or SOURCE, _rank_corr(df), _crossed(df), _tested(df))):
         c["role"], c["why"] = g["role"], g["why"]
         c["scale"] = guess_scale(c)
+        unit = str((df.attrs.get("units") or {}).get(c["name"]) or "").strip("[](){} ")       # from the file: under the name, or a sign on each number
+        if unit and is_unit(unit) and unit.lower() not in str(c["name"]).lower():
+            c["unit"] = unit
     return cols
 
 

@@ -9,7 +9,7 @@ import { landed } from "./heldSets";
 import type { KeptStudy } from "./keptStudies";
 import { getPrefValue, setPref } from "../prefs";
 import { OUTPUT_AGGS } from "./model";
-import type { CountsBlock, MergeSpec, Role, Scale, SweepColumn, SweepOpened, SweepSummary, SweepTemplate, TableRecipe, WireQuestion } from "./api";
+import type { HowRead, CountsBlock, MergeSpec, Role, Scale, SweepColumn, SweepOpened, SweepSummary, SweepTemplate, TableRecipe, WireQuestion } from "./api";
 import { axesSpec, colourSpec, runSelection, type RunSelection } from "./selection";
 import { useApp } from "../store";
 import { namesIn } from "./colRef";
@@ -227,6 +227,8 @@ export interface SweepsState {
   open: (path: string, saved?: SavedStudy, /** the table of the study in hand it is */ studyTable?: string) => Promise<void>;
   /** the templates dialog is open */
   templatesOpen: boolean;
+  /** *How the file is read* is open (components/sweeps/FileRead.tsx) */
+  readAsOpen: boolean;
   /** *Paste a command* over the open study (PasteCommand.tsx) */
   pasteOpen: boolean;
   /** D6: *Try one run* asked for from Columns - the Run screen does it when it shows */
@@ -290,6 +292,8 @@ export interface SweepsState {
   hideJournalLine: (at: string, hidden: boolean) => void;
   // the file
   reload: () => Promise<void>;
+  /** how a file of the study is read, chosen by hand; throws what is wrong with the choice */
+  readAs: (path: string, read: HowRead) => Promise<void>;
   checkChanged: () => Promise<void>;
   // templates
   templates: SweepTemplate[];

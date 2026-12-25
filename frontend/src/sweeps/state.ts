@@ -206,6 +206,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       catch (e) { set({ busy: false, error: (e as Error).message }); notifyError(e); }   // seen wherever the user is, not only on the welcome card
     },
     templatesOpen: false,
+    readAsOpen: false,
     pasteOpen: false,
     tryAsked: false,
     exportOpen: false,
@@ -387,6 +388,20 @@ export const useSweeps = create<SweepsState>((set, get) => {
         refreshSummary();
         get().evaluate();
       } catch (e) { set({ error: (e as Error).message }); }
+    },
+    readAs: async (path, read) => {
+      const s = get().studies[get().active];
+      if (!s) return;
+      // every table of the study this file is in: by itself, and joined with others
+      const mine = s.tables.filter((tb) => recipeFiles(tb.recipe).includes(path)), now = new Map<string, SweepOpened>();
+      for (const tb of mine) now.set(tb.id, await sweepApi.readAs(tb.id, path, read));
+      const r = now.get(s.tableId);
+      // (other names: other columns - each guessed anew where it is new)
+      const byName = new Map(s.columns.map((c) => [c.name, c]));
+      patch((x) => (x.tableId !== s.tableId ? x : { ...x, tables: x.tables.map((tb) => { const y = now.get(tb.id); return y ? { ...tb, recipe: y.recipe ?? tb.recipe, opened: { ...tb.opened, ...y, name: tb.opened.name } } : tb; }),
+        ...(r ? { rows: r.rows, head: r.head, columns: r.columns.map((c) => { const old = byName.get(c.name); return { ...c, guessRole: c.role, guessScale: c.scale, ...(old && old.kind === c.kind ? { role: old.role, scale: old.scale } : {}) }; }) } : {}) }), false);
+      refreshSummary();
+      get().evaluate();
     },
     checkChanged: async () => {
       const s = get().studies[get().active];

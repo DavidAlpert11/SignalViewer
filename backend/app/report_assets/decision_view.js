@@ -235,6 +235,8 @@
   const needsText = (needs) => needs.map(y => t("loosenTo", { c: cexpr(y.k, S.limits[y.k]), b: fmt(y.nice), p: pct(y.stretch) })).join(", ");
   const aloneText = a => (a && !a.none ? t("needsAlone", { c: cexpr(a.k, a.nice), p: pct(a.stretch) }) : t("needsSeveral"));
   const optLabel = (A, o) => (o.kind === "case" ? t("tuneFor", { c: caseName(o.case) }) : o.kind === "safe" ? t(A.solv.length < A.W.length && S.scope === "solvable" ? "worksSolvable" : "worksEvery") : t("propCompromise"));
+  // "every case" only where every one can be solved: the others are out of the scope, and that is said
+  const everyOf = A => ({ every: t(A.solv.length < A.W.length && S.scope === "solvable" ? "everySolvable" : "everyCase") });
   const optSub = (A, o) => (o.kind === "case" ? likely(A.W.indexOf(o.case), A.W.length) : o.kind === "safe" ? t("safest") : o.kind === "knee" ? t("propCompromiseSub") : t("balancedSub"));
 
   // ---------- render
@@ -355,7 +357,7 @@
         const x = A.cell(ri, w), st = status(A, ri, w);
         return `<li>${esc(t("ifCase", { c: caseName(w) }))}${esc(tag)}: <b>${fmt(x && x.g)}</b> ${esc(S.goal.column)}, <span class="${st.cls}">${esc(st.t)}</span>.</li>`;
       }).join("");
-      const head = recO.kind === "safe" ? t("recSafe", { every: t(A.solv.length < A.W.length && S.scope === "solvable" ? "everySolvable" : "everyCase") }) : optLabel(A, recO);
+      const head = recO.kind === "safe" ? t("recSafe", everyOf(A)) : optLabel(A, recO);
       h = `<div class="rec ${fw.length ? "warn" : "ok"}"><div class="kicker">${esc(t("recommendation"))} ${mark(ri)}</div><div class="big">${esc(head)}: ${esc(setName(ri))}</div><details class="cases"><summary>${esc(t("caseByCase"))}</summary><ul>${lines}</ul></details></div>`;
     }
     if (WHOLE) { $("props").innerHTML = wholeHTML(A); $("mVerdict").innerHTML = ""; $("mDecide").innerHTML = ""; return; }
@@ -385,12 +387,12 @@
         : `<span class="bad">${esc(t("propBreaksPlan", { c: cn }))}</span>`;
       const open = p.open - (c && c.complete ? 0 : 1), fails = p.fails - (c && c.ok ? 0 : 1) - open;
       const rest = fails > 0 || open > 0 ? [fails > 0 ? `<span class="bad">${esc(t("tradeGreedyBreaks", { n: fails }))}</span>` : "", open > 0 ? `<span class="mut">${esc(t("openIn", { n: open }))}</span>` : ""].filter(Boolean).join(" · ")
-        : p.y == null ? esc(t("propHoldsAll")) : `${esc(t("propHoldsAll"))} · ${esc(t("propLosesUpTo", { p: pa(p.y) }))}`;
+        : p.y == null ? esc(t("propHoldsAll", everyOf(A))) : `${esc(t("propHoldsAll", everyOf(A)))} · ${esc(t("propLosesUpTo", { p: pa(p.y) }))}`;
       // R48-B3: one colour meaning - green holds every limit in scope, red breaks one, amber the recommended one that
       // breaks one (its risk taken knowingly); the recommendation is marked by the accent badge, not by a colour
       const tone = !p.fails ? "t-ok" : rec ? "t-warn" : "t-bad";
       return `<div class="prop ${tone}${rec ? " rec" : ""}${p.fails ? " risk" : ""}" data-kind="${p.kind}" data-set="${p.set}">`
-        + (rec || p.set === CH ? badge(p.set) : "") + `<div class="kicker">${title}</div>${kinds.length > 1 ? "" : `<div class="mut sm">${esc(t("prop_" + kinds[0] + "Sub", { c: cn }))}</div>`}`
+        + (rec || p.set === CH ? badge(p.set) : "") + `<div class="kicker">${title}</div>${kinds.length > 1 ? "" : `<div class="mut sm">${esc(t("prop_" + kinds[0] + "Sub", { c: cn, ...everyOf(A) }))}</div>`}`
         + `<div class="pset">${esc(setShort(p.set))}</div>`
         + `<div class="sm">${inPlan}</div><div class="sm">${rest}</div>`
         + `<button class="sm" data-act="pick" data-i="${p.set}" data-tune="${esc(keyOf(p.set))}">${esc(t("showIt"))}</button></div>`;
@@ -442,7 +444,7 @@
   function decisionHTML(A) {
     if (CH != null) return `<div class="decide made"><div class="kicker">${esc(t("decisionMade"))}</div><b>✓ ${esc(setShort(CH))}</b></div>`;
     const items = A.decision.map(d => {
-      if (d.kind === "use") return `<li>${t("dUse", { s: `<b>${esc(setShort(d.set))}</b>`, p: esc(d.cost == null ? "–" : pct(d.cost)), c: esc(caseName(A.plan)) })}</li>`;
+      if (d.kind === "use") return `<li>${t("dUse", { ...everyOf(A), s: `<b>${esc(setShort(d.set))}</b>`, p: esc(d.cost == null ? "–" : pct(d.cost)), c: esc(caseName(A.plan)) })}</li>`;
       if (d.kind === "accept") {
         const br = breaksText(d.breaks);
         return `<li>${t(br ? "dAccept" : "dAcceptClean", { o: `<b>${esc(optLabel(A, A.rec))}</b>`, x: esc(br) })}</li>`;
@@ -451,7 +453,7 @@
         const x = d.breaks.length ? breaksText(d.breaks) : t("propLosesUpTo", { p: pa(d.loss) });
         return `<li>${t("dGreedy", { c: esc(caseName(A.plan)), s: `<b>${esc(setShort(d.set))}</b>`, x: esc(x) })} <button data-act="pick" data-i="${d.set}" data-tune="${esc((A.options.find(o => o.set === d.set) || {}).key || "")}">${esc(t("showIt"))}</button></li>`;
       }
-      if (d.kind === "safest") return `<li>${t("dSafest", { s: `<b>${esc(setShort(d.set))}</b>`, p: esc(d.cost == null ? "–" : pct(d.cost)), c: esc(caseName(A.plan)) })} <button data-act="pick" data-i="${d.set}" data-tune="safe">${esc(t("showIt"))}</button></li>`;
+      if (d.kind === "safest") return `<li>${t("dSafest", { ...everyOf(A), s: `<b>${esc(setShort(d.set))}</b>`, p: esc(d.cost == null ? "–" : pct(d.cost)), c: esc(caseName(A.plan)) })} <button data-act="pick" data-i="${d.set}" data-tune="safe">${esc(t("showIt"))}</button></li>`;
       // R48-B5: said once - the limits' moves, their bars and Apply are in What it would take; here a link to it
       if (d.kind === "loosen") return `<li>${t("dLoosenLink", { s: `<b>${esc(setShort(d.set))}</b>`, c: esc(casesText(d.cases)), w: `<a href="#trade" data-act="nav" data-to="trade">${esc(t("needsTitle"))}</a>` })}</li>`;
       if (d.kind === "unsolvable") return `<li>${t("dUnsolvable", { c: esc(caseName(d.case)), x: esc(aloneText(d.alone)) })}</li>`;
@@ -631,7 +633,7 @@
           + `<div class="kv"><span class="mut">${esc(t("goodUnder", { t: Math.round(A.T * 100) }))}</span><span>${ltr(`${A.profile[i].good} / ${A.D.length}`)}</span></div>`
           + `<div class="kv"><span class="mut">${esc(t("ifWrong"))}</span><span>${!oth.length ? "–" : brk.length ? `<span class="bad">${esc(t("breaksIn", { n: brk.length, of: oth.length }))}</span>` : not.length ? `<span class="mut">${esc(t("openIn", { n: not.length }))}</span>` : `<span class="ok">${esc(t("lossUpTo", { p: pct(A.profile[i].maxRel) }))}</span>`}</span></div>`) + `</div>`;
     };
-    $("rules").innerHTML = !A.D.length ? `<p class="bad">${esc(t("noneSolvable"))}</p>` : `<div class="grid cards">${card(A.greedy, t("prop_greedy"), t("greedyHow", { c: A.plan == null ? "–" : caseName(A.plan) }))}${A.apart ? "" : card(A.compromise, t("propCompromise"), t(A.trade && A.trade.knee != null ? "kneeHow" : "balancedHow"))}${card(A.safest, t("safestName"), t("safestHow"), noSafe(A))}</div>` + expectTable(A, top);
+    $("rules").innerHTML = !A.D.length ? `<p class="bad">${esc(t("noneSolvable"))}</p>` : `<div class="grid cards">${card(A.greedy, t("prop_greedy"), t("greedyHow", { c: A.plan == null ? "–" : caseName(A.plan) }))}${A.apart ? "" : card(A.compromise, t("propCompromise"), t(A.trade && A.trade.knee != null ? "kneeHow" : "balancedHow", everyOf(A)))}${card(A.safest, t("safestName"), t("safestHow", everyOf(A)), noSafe(A))}</div>` + expectTable(A, top);
     $("hard").innerHTML = hardBox(A);
     $("relax").innerHTML = A.relax.length ? `<tr><th class="l">${esc(t("set"))}</th><th class="l">${esc(t("limitsNeeded"))}</th><th>${esc(t("largest"))}</th><th>${esc(t("worstGoal", { g: S.goal.column }))}</th><th></th></tr>`
       + A.relax.map(r => `<tr><td class="l">${esc(setShort(r.set))}</td><td class="l">${r.needs.length ? esc(needsText(r.needs)) : `<span class="ok">${esc(t("noChange"))}</span>`}</td><td class="${r.stretch > 0 ? "warn" : "ok"}">${r.stretch > 0 ? pct(r.stretch) : "0"}</td><td>${fmt(A.dirMin ? r.worst : -r.worst)}</td><td>${r.stretch > 0 ? `<button data-act="try" data-i="${r.set}">${esc(t("try"))}</button>` : ""}</td></tr>`).join("")

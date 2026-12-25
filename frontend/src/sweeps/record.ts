@@ -108,7 +108,7 @@ export function fullPath(p: string): string {
 }
 export const fileOf = (r: Recorded): RecordedFile | null => r.files?.find((f) => f.opens && !f.gone) ?? null;
 /** A recording's name in Recordings: its combination and the scenario it is of (V11). */
-export const nameOf = (...parts: Record<string, unknown>[]): string => setSaid(Object.assign({}, ...parts)).slice(1, -1);
+export const nameOf = (...parts: Record<string, unknown>[]): string => setSaid(Object.assign({}, ...parts)).replace(/[\u2066-\u2069]/g, "");
 /** Opened in Recordings, together; *Back to the study* waits there. */
 export const openRecorded = (rs: Recorded[]): void => {
   const there = rs.filter(fileOf);

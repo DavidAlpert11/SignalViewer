@@ -1,6 +1,6 @@
-"""What was noticed in a table when it was read, for as long as it is so: the cells that are no numbers and the rows that are there twice, by the
-rows of the file as a spreadsheet counts them. Said by Results (at the side) and by the report, each once."""
-from typing import Any, Dict, List
+"""What was noticed in a table when it was read, for as long as it is so: the cells that are no numbers, the rows that are there twice, the title,
+the units and the totals that are no runs, by the rows of the file as a spreadsheet counts them. Said by Results (at the side) and by the report, each once."""
+from typing import Any, Dict, List, Optional
 
 from svcore.sweep.by_values import said_of
 from svcore.sweep.conclude import said
@@ -8,10 +8,30 @@ from svcore.sweep.evaluate import Prepared
 from svcore.sweep.naming import stem
 
 
+def layout_said(at: Any, off: Any = (), roles: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """What of the file is no run, and what was read as a person means it (svcore/sweep/layout.py), each with its row."""
+    out: List[Dict[str, Any]] = []
+    for x in at.get("layouts") or ([at["layout"]] if at.get("layout") else []):
+        if x.get("table") in off:
+            continue
+        w: Dict[str, Any] = {"where": f" ({stem(x['table'])})" if x.get("table") else ""}
+        out += [said("n_names", row=x["header"]["row"], **w)] if x.get("header") else []
+        out += [said("n_units", row=x["units"]["row"], **w)] if x.get("units") else []
+        out += [said("n_total", k=x["totals"]["n"], row=x["totals"]["row"], first=x["totals"]["first"], **w)] if x.get("totals") else []
+        if x.get("commas") and (roles is None or roles.get(x["commas"]["column"]) not in (None, "ignore", "id")):
+            out.append(said("n_commas_dec" if x["commas"]["as"] == "," else "n_commas_tho", cell=x["commas"]["cell"], columns=[x["commas"]["column"]], **w))
+        out += [said("n_words", column=y["column"], n=y["n"], of=y["of"], **w) for y in x.get("words") or []]
+        if (x.get("blanks") or {}).get("columns"):
+            out.append(said("n_blanks", k=x["blanks"]["cells"], columns=x["blanks"]["columns"], **w))
+        out += [said("n_filled", k=x["filled"]["cells"], columns=x["filled"]["columns"], **w)] if x.get("filled") else []
+    return out
+
+
 def noticed(p: Prepared, q: Dict[str, Any]) -> List[Dict[str, Any]]:
     at = (p.asked[0] if p.asked else p.df).attrs
     roles, out = q.get("roles") or {}, []
-    off = set(q.get("sourcesNotCounted") or [])
+    off = {str(x) for x in q.get("sources_not_counted") or []}
+    out += layout_said(at, off, roles)
     for x in at.get("not_numbers") or []:
         if roles.get(x["column"]) in (None, "ignore", "id") or x.get("table") in off:
             continue

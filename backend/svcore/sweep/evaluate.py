@@ -49,6 +49,7 @@ from svcore import counted
 from svcore.formula import row_names
 from svcore.load_common import check_cancelled
 from svcore.sweep.derived import DerivedError, SET_OPS, hold_mask, is_text, row_formula, set_aggregate
+from svcore.sweep.numbers import in_order
 
 _OPS = {">=": np.greater_equal, "<=": np.less_equal, ">": np.greater, "<": np.less, "==": np.equal, "!=": np.not_equal}
 _LOWER_IS_WORSE = (">=", ">")
@@ -379,7 +380,7 @@ def weighed(p: Prepared) -> np.ndarray:
     pairs = pd.DataFrame({"s": p.set_id, "c": p.combo_id}).drop_duplicates().sort_values(["s", "c"])
     at = pairs.groupby("s")["c"].agg(tuple).reindex(range(p.n_sets))
     first = p.df[p.holds].iloc[np.unique(p.combo_id, return_index=True)[1]]
-    order = {c: k for k, c in enumerate(sorted(range(len(first)), key=lambda k: tuple((isinstance(v, str), v) for v in map(_py, first.iloc[k]))))}
+    order = {c: k for k, c in enumerate(sorted(range(len(first)), key=lambda k: tuple(in_order(v) for v in map(_py, first.iloc[k]))))}
     names = sorted(set(at), key=lambda x: (len(x), [order.get(c, c) for c in x]))
     return at.map({x: k for k, x in enumerate(names)}).to_numpy(np.int64)
 
@@ -391,7 +392,7 @@ def weighed_at(p: Prepared, group: np.ndarray) -> List[Dict[str, List[Any]]]:
     out = []
     for k in range(int(group.max()) + 1):
         rows = p.df[p.holds].iloc[np.flatnonzero(np.isin(p.set_id, np.flatnonzero(group == k)))]
-        out.append({h: sorted((_py(v) for v in pd.unique(rows[h].dropna())), key=lambda v: (isinstance(v, str), v)) for h in p.holds if p.df[h].nunique() > 1})
+        out.append({h: sorted((_py(v) for v in pd.unique(rows[h].dropna())), key=in_order) for h in p.holds if p.df[h].nunique() > 1})
     return out
 
 
@@ -702,12 +703,16 @@ def _condition_in(p: Prepared, col: Any, values: Any) -> Dict:
 
 def off_branch(p: Prepared, q: Dict, col: Any) -> np.ndarray:
     """SX3: per set - its design choice never gives this result (an output only another choice has): no run of that choice has a number of it.
-    One run with "n/a" where its neighbours have numbers is a missing result, whatever is a design choice. A table joined to others is no
+    A word there ("n/a", FAIL) is a result that is missing, and so is a blank where its neighbours have numbers. A table joined to others is no
     choice of a design: what it did not measure is not known."""
     out = np.zeros(p.n_sets, bool)
     if col in p.set_cols or col not in p.df.columns or not (q.get("options") or q.get("_branch")):
         return out
-    has = np.bincount(p.set_id, weights=np.isfinite(pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float)).astype(float), minlength=p.n_sets) > 0
+    words = (p.asked[0] if p.asked else p.df).attrs.get("words") or {}
+    if col in words and words[col] is None:
+        return out
+    asked = np.isin(p.row_id, words.get(col) or []) if len(p.row_id) == len(p.df) else np.zeros(len(p.df), bool)      # ("n/a", FAIL: it was asked for)
+    has = np.bincount(p.set_id, weights=asked | np.isfinite(pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float)), minlength=p.n_sets) > 0
     if q.get("_branch"):                                   # (the rows of one choice)
         return out if has.any() else ~out
     from svcore.sweep.options import leaves

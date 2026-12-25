@@ -100,7 +100,7 @@ export function RawTable({ study, tb, question, select, looked }: { study: Study
         <ColumnPicker options={rawOptions(t, study, tb, data.columns)} value={shownNames} onChange={setPicked}
           presets={presetChoices(t, study, data.columns, PRESET_KEY, ["params-goal"])} />
         {emptyCols.length > 0 && <span className="hint sw-empty-cols" data-hidden={hideEmpty ? "1" : "0"} title={emptyCols.join(", ")}>
-          {hideEmpty ? t("swEmptyHidden", { n: emptyCols.length }) : t("swEmptyN", { n: emptyCols.length, list: namesShort(emptyCols) })}{" "}
+          {hideEmpty ? t(emptyCols.length === 1 ? "swEmptyHidden1" : "swEmptyHidden", { n: emptyCols.length }) : t(emptyCols.length === 1 ? "swEmptyN1" : "swEmptyN", { n: emptyCols.length, list: namesShort(emptyCols) })}{" "}
           <button className="linklike sw-empty-toggle" onClick={() => useSweeps.getState().setEmptyHidden(tb.id, !hideEmpty)}>{t(hideEmpty ? "swEmptyShow" : "swEmptyHide")}</button></span>}
         {/* UR11: a muted line until rows are ticked (a grey button looked like one that does not work), then the button */}
         {recCol >= 0 && (ticked.size ? <>

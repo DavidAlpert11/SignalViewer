@@ -49,8 +49,9 @@ def test_more_has_what_people_need_and_all_tools_the_rest(pg):
     _palette(pg, "Decide, in full", ".rv-body[data-panel=across]")
     _palette(pg, "Table tools", ".ec-part[data-part=tools]")
     _palette(pg, "Monte Carlo", ".ec-part[data-part=mc]")
+    _palette(pg, "Scenario values that count", ".ec-part[data-part=scenarios]")
     front, rest = _menu(pg, ".ec-more")
-    assert rest == ["Monte Carlo", "Table tools"] and not set(rest) & set(front)
+    assert rest == ["Monte Carlo", "Scenario values that count", "Table tools"] and not set(rest) & set(front)
     part(pg, "tools")
     # no scenario, no assumption, no table to decide by: *Decide* is one of the rest
     pg.evaluate("() => { const s = window.__svSweeps, h = s.doc().columns.filter((c) => c.role === 'hold').map((c) => c.name); s.ask({ removed: h }); }")
@@ -59,6 +60,15 @@ def test_more_has_what_people_need_and_all_tools_the_rest(pg):
     pg.wait_for_selector(".rv-body[data-busy='0']:not([data-state=wait])")
     front, rest = _menu(pg, ".fr-more")
     assert "Decide, in full" not in front and rest[0] == "Decide, in full", (front, rest)
+
+
+def test_a_study_that_runs_a_program_has_monte_carlo_in_front(pg):
+    _open_case(pg, "next_near")
+    _flow(pg, "columns")
+    front, rest = _menu(pg, ".ec-more")
+    assert "Monte Carlo" in front and {"The study's name", "Scenario values that count", "Paste a header line…"} & set(rest) and "The study's name" in rest, (front, rest)
+    assert not [x for x in front + rest if x.startswith("Template")]                 # (both are where *Save* is)
+    _palette(pg, "The study's name", ".ec-part[data-part=name]")
 
 
 def test_run_has_its_rounds_in_front_once_there_are_any(pg):

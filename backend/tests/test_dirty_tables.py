@@ -1,0 +1,493 @@
+"""Tables as people and suppliers send them, made at random with the truth known beside each: a title above the header, units under it, a total at
+the bottom, blanks that mean "as above", every separator, words where a number should be, repeats, names in Hebrew, several tables joined. Each is
+opened and asked a random question through the app's own requests, and what every screen and the report say is held against the truth, by invariant:
+  i    nothing crashes: every screen's answer, the page for the boss and the report are made
+  ii   a combination whose needed result is no number is never the best, never "meets", and breaks a limit only by a number that breaks it
+  iii  a title, a units line or a total is never a run, and never a name
+  iv   a count is the same in the headline, Columns, Data, Decide, Design choices, the goals side by side and the report
+  v    what was skipped or could not be read is said, by its row in the file, and in the report too
+  vi   a sentence that says a limit is broken names that limit's own result and the right side of it
+  vii  the file replaced by another of the same name: the numbers are the new file's
+What is right is told by dirty_oracle.py, a script of its own over the raw file. A table that is refused in plain words, and a cell or a column that is
+said to be unread, pass; a wrong number shown as right never does.
+The suite walks a few of them; `python tests/test_dirty_tables.py 3000 50000` the long way (how many, the first seed: use seeds nobody developed on)."""
+import collections
+import itertools
+import os
+import random
+import re
+import shutil
+import sys
+import traceback
+
+import pandas as pd
+import pytest
+
+sys.path[:0] = [x for x in (os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."), os.path.dirname(os.path.abspath(__file__))) if x not in sys.path]
+
+import dirty_oracle as oracle  # noqa: E402
+
+INVARIANTS = ("i", "ii", "iii", "iv", "v", "vi", "vii")
+WORDS = ["n/a", "FAIL", "<0.5", "None", "grip slipped", "timeout", "-", ">900", "NA"]
+# (a name, its unit): inputs, then what a thing is tested at, then results
+INPUTS = [("Gain", ""), ("Cure time", "min"), ("עובי אלקטרודה", "µm"), ("Plate (top)", "mm"), ("Fill %", ""), ("Bolt #", ""), ("לחץ כבישה", "MPa"), ("speed", "rpm")]
+TEXTS_ = [("Primer", ["P-10", "P-20", "P-30"]), ("תוסף", ["VC", "FEC"]), ("Impeller", ["A3", "C7", "B1"]), ("maker", ["A", "B"])]
+TESTED = [("Humidity", "% RH", [30, 85]), ("Temperature", "°C", [-20, 25, 60]), ("טמפרטורה", "°C", [-10, 45]), ("Load [kN]", "", [10, 20, 30])]
+RESULTS = [("Leak", "A"), ("זליגה", "A"), ("Peel force", "N/mm"), ("קיבולת (mAh)", ""), ("Efficiency", "%"), ("Mass (kg)", ""), ("NPSH_m", ""), ("Pressure_bar", ""), ("דעיכה %", "")]
+TOTALS = ["Mean", "Total / mean", "Average", "Total", 'סה"כ', "ממוצע", "Sum"]
+
+
+DIRT = {"title": .3, "units": .3, "total": .35, "fill": .3, "bom": .3, "crlf": .4, "semi_end": .15, "blank": .2, "thousands": .4, "percent": .3, "path": .2, "date": .15, "id": .5, "two units": .15}
+
+
+class Made:
+    """One supplier's table: the lines of the file, and the truth of them."""
+
+    def __init__(self, g, name, cols=None, rows=None, dirt=None):
+        self.g, self.name = g, name
+        if cols is None:
+            self.draw()
+        else:
+            self.__dict__.update(cols)
+        self.dirt = dirt or {k: g.random() < p for k, p in DIRT.items()}
+        self.sep = g.choice([",", ";", "\t"])
+        self.comma = self.sep != "," and g.random() < .4
+        self.excel = g.random() < .12
+        if self.excel:
+            self.dirt["percent"] = False
+        if rows is None:
+            self.fill_rows()
+
+    def draw(self):
+        g = self.g
+        self.params = [(n, u, sorted(g.sample([1, 2, 3, 5, 8, 12, 20], g.choice([2, 3])))) for n, u in g.sample(INPUTS, g.choice([1, 2]))]
+        if g.random() < .6 or len(self.params) == 1:
+            n, vs = g.choice(TEXTS_)
+            self.params.insert(0, (n, "", vs))
+        self.tested = [(n, u, v if g.random() < .8 else v[:1]) for n, u, v in g.sample(TESTED, g.choice([0, 1, 1, 2]))]
+        self.repeats = g.choice([1, 1, 2, 3])
+        self.outs = g.sample(RESULTS, g.choice([2, 3]))
+        self.scale = {n: g.choice([1, 1, 10, 3000, 1e-5]) for n, _ in self.outs}
+        self.bad = g.choice([0, .03, .1, .25])
+        self.style = {n: g.random() for n, _ in self.outs}
+
+    def fill_rows(self):
+        """rows: [{inputs, tested, rep, outs: {name: number or None}, words: {name: the word written}}] in the file's order."""
+        g, self.rows = self.g, []
+        for vs in itertools.product(*[v for *_, v in self.params]):
+            for ts in itertools.product(*[v for *_, v in self.tested]):
+                for k in range(self.repeats):
+                    r = {"in": dict(zip([n for n, *_ in self.params], vs)), "at": dict(zip([n for n, *_ in self.tested], ts)), "rep": k + 1, "out": {}, "word": {}}
+                    for n, _ in self.outs:
+                        y = float(f"{(2 + g.random() * 7) * self.scale[n]:.4g}")
+                        if g.random() < self.bad:
+                            y, r["word"][n] = None, g.choice([*WORDS, ""])
+                        r["out"][n] = y
+                    self.rows.append(r)
+
+    # ---- as it is written
+    def num(self, n, y):
+        s = f"{y:.4g}" if abs(y) < 1e-3 else f"{y:.10g}"
+        if self.dirt["thousands"] and abs(y) >= 1000:
+            s = f"{y:,.1f}"
+            s = s.replace(",", "\0").replace(".", ",").replace("\0", ".") if self.comma else s
+        elif self.comma:
+            s = s.replace(".", ",")
+        return s + ("%" if self.dirt["percent"] and self.style[n] < .5 and abs(y) >= .01 else "")
+
+    def write(self, folder):
+        g, d = self.g, self.dirt
+        names = ["Run" if g.random() < .5 else "#"] if d["id"] else []
+        keys = [*[("in", n) for n, *_ in self.params], *[("at", n) for n, *_ in self.tested], *([("rep", "Repeat")] if self.repeats > 1 else [])]
+        units = ["No."] if d["id"] else []
+        for k, n in keys:
+            names.append(n)
+            units.append(next((u for m, u, _ in [*self.params, *self.tested] if m == n), ""))
+        for n, u in self.outs:
+            names.append(n)
+            units.append(u)
+        two = self.outs[0][0] if d["two units"] else None
+        for on, n in ((two, f"{two} (psi)"), (d["path"], "Report file"), (d["date"], "Test date")):
+            if on:
+                names.append(n)
+                units.append("")
+        table, was = [], None
+        for i, r in enumerate(self.rows):
+            line = [str(i + 1)] if d["id"] else []
+            now = [r["rep"] if k == "rep" else r[k][n] for k, n in keys]
+            for j, v in enumerate(now):
+                same = d["fill"] and self.repeats > 1 and was is not None and keys[j][0] != "rep" and now[:j + 1] == was[:j + 1]
+                line.append("" if same else str(v))
+            was = now
+            line += [r["word"].get(n, "") if r["out"][n] is None else self.num(n, r["out"][n]) for n, _ in self.outs]
+            if two:
+                line.append("" if r["out"][two] is None else f"{r['out'][two] * 14.504:.4g}".replace(".", "," if self.comma else "."))
+            line += [rf"\\srv\rigs\run_{i + 1:03d}.pdf"] if d["path"] else []
+            line += [f"{i % 27 + 1:02d}/11/2026"] if d["date"] else []
+            table.append(line)
+        lines, self.at, self.off = [], [], {}
+        if d["title"]:
+            lines += [["Report 2281 - acceptance, series K"], *([[]] if g.random() < .6 else [])]
+        if d["title"]:
+            self.off["title"] = len(lines) + 1            # (said by where the names are)
+        lines.append(names)
+        if d["units"] and any(units[1 if d["id"] else 0:]):
+            self.off["units"] = len(lines) + 1
+            lines.append(units)
+        for i, line in enumerate(table):
+            if d["blank"] and i == len(table) // 2:
+                lines.append([])
+            self.at.append(len(lines) + 1)                # the row of the file, as a spreadsheet counts
+            lines.append(line)
+        if d["total"]:
+            if g.random() < .4:
+                lines.append([])
+            self.off["total"] = len(lines) + 1
+            k = len(names) - len(self.outs) - sum(bool(x) for x in (two, d["path"], d["date"]))
+            mean = [self.num(n, float(f"{sum(v) / len(v):.4g}")) if (v := [r["out"][n] for r in self.rows if r["out"][n] is not None]) else "" for n, _ in self.outs]
+            lines.append([g.choice(TOTALS), *[""] * (k - 1), *mean] if k else ["", *mean])
+            if not k:
+                self.off.pop("total")
+                lines.pop()
+        q = (lambda c: '"' + c.replace('"', '""') + '"' if self.sep in c or '"' in c else c)
+        end = "\r\n" if d["crlf"] else "\n"
+        text = end.join(self.sep.join(map(q, [*x, *[""] * ((len(names) - len(x)) if x or g.random() < .5 else 0)])) + (self.sep if d["semi_end"] and x else "") for x in lines) + end
+        self.names = names
+        path = os.path.join(folder, self.name)
+        with open(path, "wb") as f:
+            f.write((b"\xef\xbb\xbf" if d["bom"] else b"") + text.encode("utf-8"))
+        self.text = text
+        if self.excel:                                    # the same as a sheet, numbers as numbers (the raw text stays beside it for the oracle)
+            from openpyxl import Workbook
+            book = Workbook()
+            for i, x in enumerate(lines, 1):
+                for j, c in enumerate(x, 1):
+                    v = c.replace(".", "").replace(",", ".") if self.comma and "," in c else c.replace(",", "") if not self.comma else c
+                    book.active.cell(i, j, None if c == "" else float(v) if i in self.at and re.fullmatch(r"-?\d+(\.\d+)?(e[-+]?\d+)?", v) else c)
+            self.sheet = path[:-4] + ".xlsx"
+            book.save(self.sheet)
+        return path
+
+
+def ask(g, tables, roles):
+    """A random question of these tables, in the words the page sends."""
+    outs = [n for n, _ in tables[0].outs]
+    both = [(n, [r["out"][n] for t in tables for r in t.rows if r["out"][n] is not None]) for n in outs]
+    both = [(n, v) for n, v in both if len(v) > 3]
+    if not both:
+        return None
+    goal = g.choice(both)[0]
+    conds = []
+    for n, v in g.sample(both, min(len(both), g.choice([0, 1, 1, 2]))):
+        op = g.choice(["<=", ">="])
+        conds.append({"column": n, "op": op, "value": float(f"{sorted(v)[int(len(v) * (g.choice([.5, .75, .9]) if op == '<=' else g.choice([.1, .25, .5])))]:.4g}")})
+    q = {"roles": roles, "goal": {"column": goal, "direction": g.choice(["min", "max"])}, "conditions": conds}
+    other = [n for n, _ in both if n != goal]
+    if other and g.random() < .25:
+        q["objectives"] = [{"column": goal, "direction": q["goal"]["direction"], "weight": 1}, {"column": g.choice(other), "direction": g.choice(["min", "max"]), "weight": 1}]
+    return q
+
+
+class Walk:
+    def __init__(self, seed, folder, tame=False, whole=True):
+        self.seed, self.g, self.folder, self.bad, self.tame = seed, random.Random(seed), str(folder), [], tame
+        self.whole = whole                                # the pages and the report too (most of the time goes there)
+        self.refused = ""                                 # the app's own words, where it would not read the file
+
+    def no(self, inv, text, *what):
+        self.bad.append((inv, f"seed {self.seed}: {text}" + (f" {what!r}"[:400] if what else "")))
+
+    def do(self, what, f, *a, **k):
+        try:
+            return f(*a, **k)
+        except Exception as e:                            # (whatever a person would see as an error)
+            at = traceback.extract_tb(e.__traceback__)[-1]
+            self.no("i", f"{what}: {type(e).__name__} {getattr(e, 'detail', e)} ({os.path.basename(at.filename)}:{at.lineno})")
+            return None
+
+    def run(self):
+        from app.routes.sweep import _get, open_table
+        from app.routes.sweep_tables import CombineReq, sweep_combine
+        g = self.g
+        tame = {k: False for k in DIRT} if self.tame else None
+        first = Made(g, "sup_A.csv", dirt=tame)
+        self.tables = [first]
+        if g.random() < .25:                              # the same rig at another supplier: the same columns, results of its own, dirt of its own
+            keep = {k: getattr(first, k) for k in ("params", "tested", "repeats", "outs", "scale", "bad", "style")}
+            self.tables.append(Made(g, "sup_B.csv", keep, dirt=tame))
+        ids, self.files = [], {}
+        for t in self.tables:
+            path = self.files[t.name] = t.write(self.folder)
+            r = self.do("open", open_table, t.sheet if t.excel else path)
+            if r is None:
+                if "Could not read the table" not in self.bad[-1][1] and "SweepError" in self.bad[-1][1]:
+                    self.refused = self.bad.pop()[1]
+                return self.bad
+            ids.append(r)
+            if self.opened(t, r, _get(r["id"])["df"]) == "asked":
+                self.refused = "asked, or said to be unread"
+                return self.bad
+        if any(b[0] == "iii" for b in self.bad):          # (read wrongly: what follows would count the same fault again)
+            return self.bad
+        self.id = ids[0]["id"]
+        self.joined = len(ids) > 1
+        if self.joined:
+            r = self.do("join", sweep_combine, CombineReq(ids=[x["id"] for x in ids], names=[t.name for t in self.tables], source="_source"))
+            if r is None:
+                return self.bad
+            self.id = r["id"]
+        t = first
+        have = set(_get(self.id)["df"].columns)
+        self.used = {n for n, *_ in t.tested if g.random() < .8}
+        roles = {c: "ignore" for c in have}
+        roles.update({n: "param" for n, *_ in t.params}, **{n: "hold" for n in self.used if n in have}, **{n: "output" for n, _ in t.outs}, **({"_source": "param"} if self.joined else {}))
+        q = ask(g, self.tables, roles)
+        if q is None:
+            return self.bad
+        self.answers(q)
+        self.replaced(q)
+        return self.bad
+
+    def replaced(self, q):
+        """The files written again with other results - a new delivery under the old names - and the table read again."""
+        from app.routes.sweep import OpenReq, QuestionReq, sweep_evaluate
+        from app.routes.sweep_tables import sweep_reload
+        for t in self.tables:
+            for r in t.rows:
+                r["out"] = {n: None if y is None else float(f"{y * self.g.uniform(.5, 1.6):.4g}") for n, y in r["out"].items()}
+            self.files[t.name] = t.write(self.folder)
+        if self.do("read again", sweep_reload, OpenReq(path=self.id)) is None:
+            return
+        a = self.do("evaluate the new file", sweep_evaluate, QuestionReq(id=self.id, question=q))
+        if a is None:
+            return
+        want = oracle.answer(self.files, q)
+        got = (a["counts"]["holding"], a["counts"]["sets"], [x.get("broken") for x in a["conditions"]])
+        if got != (oracle.summary(want, q["goal"]["direction"])[0], len(want), [sum(w[3][k] for w in want.values()) for k in range(len(q["conditions"]))]):
+            self.no("vii", "after the file was replaced", got, oracle.summary(want, q["goal"]["direction"]))
+
+    # ---- how the file was read
+    def opened(self, t, r, df):
+        if len(df) != len(t.rows):
+            return self.no("iii", f"{len(df)} runs are read, {len(t.rows)} are there; dirt {[k for k, v in t.dirt.items() if v]}")
+        got = [c for c in df.columns if not str(c).startswith("column ")]
+        if got != t.names:
+            return self.no("iii", "the names are", got, t.names)
+        for n, _ in t.outs:
+            v = pd.to_numeric(df[n], errors="coerce") if not pd.api.types.is_numeric_dtype(df[n]) else df[n]
+            if not pd.api.types.is_numeric_dtype(df[n]):
+                if n in [x["column"] for x in (df.attrs.get("layout") or {}).get("words", [])]:
+                    return "asked"
+                self.no("iii", f"{n} is read as words", df[n].dropna().iloc[:3].tolist())
+                return None
+            for i, (x, y) in enumerate(zip(v, [r["out"][n] for r in t.rows])):
+                if (x == x) != (y is not None) or y is not None and abs(x - y) > 1e-9 * max(1, abs(y)):
+                    self.no("iii", f"{n}, run {i + 1}: {x} is read, {y} is there")
+                    return None
+        for n, *_ in [*t.params, *t.tested]:
+            want = [r["in"].get(n, r["at"].get(n)) for r in t.rows]
+            if [str(x).removesuffix(".0") for x in df[n]] != [str(x) for x in want]:
+                if n in ((df.attrs.get("layout") or {}).get("blanks") or {}).get("columns", []):
+                    return "asked"                        # (it is said, with what to do: nothing further is right or wrong)
+                self.no("iii", f"{n} is read as", df[n].tolist()[:8], want[:8])
+        return None
+
+    # ---- every screen
+    def answers(self, q):
+        from app import boss_file  # noqa: F401
+        from app.report_words import WORDS as SAID
+        from app.routes.sweep import OptionsReq, QuestionReq, sweep_evaluate, sweep_options
+        from app.routes.sweep_boss import BossReq, sweep_boss
+        from app.routes.sweep_conclusion import ConclusionReq, WhatIfReq, sweep_conclusion, sweep_what_if
+        from app.routes.sweep_strip import StripReq, sweep_strip
+        from app.routes.sweep_tables import VariantsReq, sweep_variants
+        from app.routes.sweeps_report import AcrossReq, sweep_across
+        want = oracle.answer(self.files, q)
+        count = collections.Counter(s for s, *_ in want.values())
+        if self.joined and self.g.random() < .7:
+            q["options"] = {"column": "_source", "values": {t.name: {"params": []} for t in self.tables}}
+        def key(values, table=None):
+            t = table or values.get("_source") or self.tables[0].name
+            return (str(t), *(int(v) if isinstance(v, float) and v.is_integer() else v for k, v in sorted(values.items()) if k != "_source"))
+        goal = q["goal"]["column"]
+        # Results
+        a = self.do("evaluate", sweep_evaluate, QuestionReq(id=self.id, question=q))
+        c = self.do("conclusion", sweep_conclusion, ConclusionReq(id=self.id, question=q))
+        if a is None or c is None:
+            return
+        n = a["counts"]
+        if (n["sets"], n["holding"], n.get("unknown", 0)) != (len(want), count["holds"], count["open"]):
+            self.no("ii" if n["holding"] > count["holds"] else "iv", "Results counts", {k: n.get(k) for k in ("sets", "holding", "unknown")}, dict(count))
+        for k, x in enumerate(a["conditions"]):
+            if x.get("broken") != sum(w[3][k] for w in want.values()):
+                self.no("iv", f"{x['label']} is broken by {x.get('broken')}", sum(w[3][k] for w in want.values()))
+        self.best("Results", c.get("best"), want, q, key)
+        for x in c["places"]:
+            if (s := want.get(key(x["values"], x["table"]), ("?",))[0]) != "holds":
+                self.no("ii", f"a place on Results is {s}", x["values"])
+        self.said(c, want, q)
+        texts = " ".join(re.findall(r"'text': '([^']*)'|\"text\": \"([^\"]*)\"", str(c)) and [x for y in re.findall(r"'text': '([^']*)'|\"text\": \"([^\"]*)\"", str(c)) for x in y])
+        for k, of in re.findall(r"(\d+) of (\d+) combinations meets? ", texts):
+            if (int(k), int(of)) != (count["holds"], len(want)):
+                self.no("iv", f"a sentence counts {k} of {of}", dict(count))
+        # Data, the goals side by side
+        s = self.do("strip", sweep_strip, StripReq(id=self.id, question=q))
+        for x in (s or {}).get("chips") or []:
+            if x.get("holding") is not None and x.get("table") and x["holding"] != sum(w[0] == "holds" for k, w in want.items() if k[0] == x["table"]):
+                self.no("iv", f"the chip of {x['table']} counts {x['holding']}")
+        v = self.do("goals side by side", sweep_variants, VariantsReq(id=self.id, question=q, variants=[{k: q.get(k) for k in ("goal", "conditions", "objectives")}]))
+        if v and v["variants"][0].get("holding") != count["holds"]:
+            self.no("iv", "the goals side by side count", v["variants"][0], dict(count))
+        # Design choices
+        col = "_source" if self.joined else next((m for m, _, vs in self.tables[0].params if isinstance(vs[0], str)), None)
+        if col:
+            vals = [t.name for t in self.tables] if self.joined else next(vs for m, _, vs in self.tables[0].params if m == col)
+            tree = {"column": col, "values": {str(x): {"params": []} for x in vals}}
+            o = self.do("design choices", sweep_options, OptionsReq(id=self.id, question={**q, "options": tree}))
+            if o:
+                if sum(x["holding"] for x in o["children"]) != count["holds"] or sum(x.get("open") or 0 for x in o["children"]) != count["open"]:
+                    self.no("ii" if sum(x["holding"] for x in o["children"]) > count["holds"] else "iv", "Design choices count", [(x["value"], x["holding"], x.get("open")) for x in o["children"]], dict(count))
+                for x in o["children"]:
+                    if x.get("best"):
+                        full = {m: x["value"] if m == col else x["best"]["params"].get(m) for m, *_ in self.tables[0].params}
+                        if (st := want.get(key(full, x["value"] if self.joined else None), ("?",))[0]) != "holds":
+                            self.no("ii", f"the best of {x['value']} in Design choices is {st}", full)
+        # What if, Decide
+        for m in [x for x, _, vs in self.tables[0].tested if x in self.used and len(vs) > 1]:
+            vs = next(v_ for x, _, v_ in self.tables[0].tested if x == m)
+            per = {x: oracle.answer(self.files, q, {m: x}) for x in vs}
+            if c.get("best"):
+                for x in vs:
+                    w = self.do("what if", sweep_what_if, WhatIfReq(id=self.id, question=q, column=m, value=x))
+                    if w:
+                        self.said(w, per[x], q, m)
+            if self.joined:
+                continue
+            d = self.do("Decide", sweep_across, AcrossReq(id=self.id, question=q, across={"column": m}))
+            for y in (d or {}).get("perValue") or []:
+                mine = per[int(y["value"])]
+                got = (y.get("holding"), y.get("open"))
+                if got != (sum(s[0] == "holds" for s in mine.values()), sum(s[0] == "open" for s in mine.values())):
+                    self.no("iv", f"Decide at {m} {y['value']} counts", got, dict(collections.Counter(s[0] for s in mine.values())))
+            for lang in ("en", "he") if self.whole else ():
+                p = self.do(f"Decide's page ({lang})", sweep_across, AcrossReq(id=self.id, question=q, across={"column": m}, format="html", path=os.path.join(self.folder, "d.html"), lang=lang))
+                if p:
+                    self.clean(open(p["path"], encoding="utf-8").read(), "Decide's page", lang)
+        # the page for the boss, the report
+        for lang in ("en", "he") if self.whole else ():
+            b = self.do(f"boss ({lang})", sweep_boss, BossReq(id=self.id, question=q, lang=lang))
+            if b:
+                self.clean(b["html"], "the page for the boss", lang)
+            r = self.do(f"report ({lang})", self.report, q, lang)
+            if r is None:
+                continue
+            self.clean(r, "the report", lang)
+            for x in c["noticed"]:
+                if SAID[lang]["cc_" + x["code"]].split("{")[0][:12] not in r:
+                    self.no("v", f"the report ({lang}) does not say", x["text"])
+            if lang == "en":
+                for k, of in re.findall(r"(\d+) of (\d+) combinations meets? every limit", r.replace("*", "")):
+                    if (int(k), int(of)) != (count["holds"], len(want)):
+                        self.no("iv", f"the report counts {k} of {of}", dict(count))
+        # what was not read is said, with its row in the file
+        text = " ".join(x["text"] for x in c["noticed"])
+        used = {goal, *[x["column"] for x in q["conditions"]]}
+        for t in self.tables:
+            for name in used:
+                rows = oracle.words_at(self.files[t.name], name, [n for n, *_ in t.params])
+                if rows and not re.search(rf"row {rows[0]}\b", text):
+                    self.no("v", f"{name} of {t.name}: row {rows[0]} is not said", text)
+            for what, row in t.off.items():
+                if not re.search(rf"\b{row}\b", text):
+                    self.no("v", f"the {what} at row {row} of {t.name} is not said", text)
+
+    def best(self, where, b, want, q, key):
+        good = {k: w for k, w in want.items() if w[0] == "holds"}
+        if b is None:
+            if good:
+                self.no("ii", f"{where}: no best, though {len(good)} hold")
+            return
+        k = key(b["values"], b.get("table"))
+        if k not in good:
+            self.no("ii", f"{where}: ★ is {want.get(k, ('no combination',))[0]}", k)
+        elif not q.get("objectives"):
+            top = (min if q["goal"]["direction"] == "min" else max)(w[1] for w in good.values())
+            if abs(good[k][1] - top) > 1e-9 * max(1, abs(top)):
+                self.no("ii", f"{where}: ★ gives {good[k][1]}, the best is {top}")
+
+    def said(self, c, want, q, at=None):
+        """vi: each sentence that says a limit is broken names a result, and there that result breaks its limit."""
+        cols = {x["column"] for x in q["conditions"]}
+        def walk(x):
+            if isinstance(x, dict):
+                if isinstance(x.get("text"), str) and "code" in x:
+                    t = x["text"]
+                    if re.search(r"\bIf .* breaks|outside the limit|over the limit if|breaks the limits? if", t) and not any(m in t.split(" is ", 1)[-1] or f"({m}" in t or f": {m}" in t for m in cols):
+                        self.no("vi", "names no limit that is broken", t)
+                    for m, v, side, lim in re.findall(r"(\S+) is (\S+): (over|under) the limit of (\S+) by", t):
+                        if (float(v) > float(lim)) != (side == "over"):
+                            self.no("vi", "the wrong side", t)
+                for y in x.values():
+                    walk(y)
+            elif isinstance(x, list):
+                for y in x:
+                    walk(y)
+        walk(c)
+
+    def clean(self, text, what, lang):
+        body = re.sub(r"<(script|style)\b.*?</\1>", " ", text, flags=re.S)
+        body = re.sub(r"data:[^\"')]+", " ", body)
+        body = re.sub(r"<[^>]+>", " ", body)
+        if self.folder in text:
+            self.no("v", f"{what} ({lang}) tells the folder it was made in")
+        if m := re.search(r"⚠[^\n]{0,80}|\bundefined\b|\bNaN\b|\{\w+\}|\[your name\]|\[השם שלך\]", body):
+            self.no("i", f"{what} ({lang}) prints", body[max(0, m.start() - 60): m.end() + 20])
+
+    def report(self, q, lang):
+        from test_report_sweep_part import _expand
+        params = [n for n, *_ in self.tables[0].params]
+        held = next((x for x, _, vs in self.tables[0].tested if x in self.used and len(vs) > 1), None)
+        return _expand({"table": {"id": self.id, "question": q, "title": "t", "sections": [], "summary": [], "ready": True, "labels": {}, "columns": ["#rank", *params, "#goal", "#holds"], "axes": params[:1],
+                                  "decision": {}, **({"across": {"column": held}} if held else {}), "include": {"plot": False, "map": False, "points": False, "contour": False, "table": True, "provenance": False}}}, ["top 4"], lang)[0]
+
+
+def failures(seeds, tmp, tame=False, whole=lambda s: True, tell=None):
+    out = []
+    for s in seeds:
+        d = os.path.join(str(tmp), str(s))
+        os.makedirs(d, exist_ok=True)
+        w = Walk(s, d, tame, whole(s))
+        found = w.run()
+        out += found
+        if tell:
+            tell(s, found, w.refused)
+        shutil.rmtree(d, ignore_errors=True)
+    return out
+
+
+@pytest.mark.parametrize("part", range(4))
+def test_a_table_as_a_supplier_sends_it(part, tmp_path):
+    bad = failures(range(part * 6, part * 6 + 6), tmp_path, whole=lambda s: s % 3 == 0)
+    assert not bad, "\n".join(f"[{k}] {t}" for k, t in bad)
+
+
+if __name__ == "__main__":
+    import tempfile
+    import warnings
+    warnings.simplefilter("ignore")
+    many, at = int(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 1000
+    count, tables_, refused_ = collections.Counter(), collections.defaultdict(set), []
+
+    def told(s, found, refused):
+        for k, t in found:
+            count[k] += 1
+            tables_[k].add(s)
+            print(f"[{k}] {t}", flush=True)
+        if refused:
+            refused_.append(refused)
+            print("refused:", refused, flush=True)
+        if (s - at) % 100 == 99:
+            print(f"... {s - at + 1} tables, {sum(count.values())} failures, {len(refused_)} refused", flush=True)
+    with tempfile.TemporaryDirectory() as tmp_:
+        failures(range(at, at + many), tmp_, "tame" in sys.argv, lambda s: s % 3 == 0, told)
+    print({k: f"{count[k]} in {len(tables_[k])} tables" for k in INVARIANTS}, "refused:", len(refused_))

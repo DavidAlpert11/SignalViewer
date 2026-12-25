@@ -105,6 +105,9 @@ export function whenText(at: string): string {
 /** A role as the page names it, never by its code ("ignore", "hold"). */
 const roleSaid = (t: TFn, r: string): string => { const x = roleList("table").find((y) => y.r === (r === "id" || r === "recording" ? "ident" : r)); return x ? t(x.one) : r; };
 
+/** ... for a report, which goes to others: a file by its name - its folder says who, and where. */
+export const withoutFolder = (e: LogEntry): LogEntry => (typeof e.args.path === "string" ? { ...e, args: { ...e.args, path: e.args.path.split(/[\\/]/).pop() || e.args.path } } : e);
+
 /** A journal line as read: its local time and what was done. */
 export function journalLine(t: TFn, e: LogEntry): string {
   const when = whenText(e.at);

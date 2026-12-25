@@ -259,7 +259,10 @@ def _leaf(table: pd.DataFrame, q: Dict, tree: Dict, path: List[Tuple[str, str]],
         if want and not (lab == want or lab.startswith(want + SEP)):
             return False
         col = c.get("column")
-        return not (col in rows.columns and not only_table and _empty(rows[col]).all())
+        if col not in rows.columns or only_table:
+            return True
+        words = (table.attrs.get("words") or {}).get(col, [])                   # ("n/a", FAIL: it was asked for, and is not known)
+        return words is None or bool(rows.index.isin(words).any()) or not _empty(rows[col]).all()
     skipped = [c.get("column") for c in qb.get("conditions") or [] if not applies(c)]
     qb["conditions"] = [c for c in qb.get("conditions") or [] if applies(c)]
     base["notApplicable"] = skipped

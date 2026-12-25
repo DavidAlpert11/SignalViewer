@@ -28,6 +28,7 @@ const among = (x: Concluded): string => { const v = x.args.among; return Array.i
 /** what it is when an assumption turns out otherwise: "over the limit if payload is 120 (36.59)", or that it stays within */
 export const assumeWords = (t: TFn, s: Study, p: Own): string[] => (p.assume ?? []).map((x) => {
   const v = { c: iso(String(x.args.column)), v: iso(among(x)), then: iso(val(x.args.then)) };
+  if (x.code === "own_breaks_by") return t("rhOverBy", { ...v, items: (x.args.items as Concluded[]).map((y) => said(t, y)).join(", ") });
   return x.code === "own_breaks" ? t("rhOver", { ...v, over: overWord(t, s) }) : x.code === "own_holds" ? t("rhAlso", v) : x.code === "own_gives" ? t("rhGives", v) : "";
 }).filter(Boolean);
 /** "3 of 5 beside it meet the limit" - of what was run there */

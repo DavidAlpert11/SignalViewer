@@ -33,6 +33,8 @@ import AskLines from "./AskLines";
 import { headOf } from "./resultsHead";
 import SmallTable from "./SmallTable";
 import { tablesTable, whoTable } from "../../sweeps/smallTable";
+import { canChoose } from "../../sweeps/fileRead";
+import { FileReadLink } from "./FileRead";
 import BossPage from "./BossPage";
 import { pageKey } from "../../sweeps/bossPage";
 import { CheckedBody, CheckedLine } from "./Checked";
@@ -174,7 +176,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
                 {state === "by_scenario" ? <MissedCard study={study} whole={(c?.by_table?.rows.length ?? 0) > 1} /> : !c && !error ? null : <PlacesList study={study} c={c} closer={apart ? closerOf(closerWay(c?.next), "★", "linklike") : null} />}
                 {a.monteCarlo && <div className="fr-card"><McVerdict study={study} /></div>}
                 <AskLines study={study} c={c} asked={asked} setAsked={setAsked} />
-                {worth.length > 0 && <div className="fr-card fr-worth" data-testid="sw-worth"><h2>{t("rhWorth")}</h2>{worth.map((x, i) => <p key={i}>{x}</p>)}</div>}
+                {worth.length > 0 && <div className="fr-card fr-worth" data-testid="sw-worth"><h2>{t("rhWorth")}</h2>{worth.map((x, i) => <p key={i}>{x}</p>)}{(study.tables[study.use]?.opened.read ?? []).length > 0 && canChoose(study) && <p><FileReadLink /></p>}</div>}
               </aside>
             </div>
           )}

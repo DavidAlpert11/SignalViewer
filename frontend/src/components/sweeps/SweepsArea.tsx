@@ -65,6 +65,9 @@ import { readiness } from "../../sweeps/setup";
 import BestRun from "./BestRun";
 import { chooseNewStudy, closeStudy, openStudyFile, redoStudy, noRunsYet, showReadyTable, showStudyTab, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { openPart } from "../../sweeps/columnsPage";
+import { pasteHeader } from "../../sweeps/pasteHeader";
+import { canChoose } from "../../sweeps/fileRead";
+import FileReadDialog from "./FileRead";
 import { resultsTools } from "../../sweeps/resultsMore";
 import { onPlaceRequest, onStudyRequest, placeAsked, requestPlace, takePlace, takeStudy } from "../../sweeps/studyOpen";
 import { onAreaExample, takeAreaExample } from "../../areaExample";
@@ -118,7 +121,9 @@ registerArea("sweeps", {
     // *All tools…* of each step, and what Results' *More* has, by name
     const tool = (id: string, label: string, run: () => void) => ({ id: `sw-tool-${id}`, label, group: g, run });
     const part = (id: ColumnsPart) => () => { goFlow("columns"); openPart(id); };
-    const plan = on || (!!study && !study.recordings) ? [tool("mc", t("mcTitle"), part("mc")), ...(study ? [tool("table", t("swTableTools"), part("tools"))] : [])] : [];
+    const plan = on || (!!study && !study.recordings) ? [tool("mc", t("mcTitle"), part("mc")), ...(study ? [tool("table", t("swTableTools"), part("tools")), tool("scenario-values", t("ecScenarioValues"), part("scenarios"))] : []),
+      ...(on ? [tool("study-name", t("suName"), part("name")), tool("paste-header", `${t("plPaste")}…`, () => { goFlow("columns"); void pasteHeader(t); })] : []),
+      ...(study && canChoose(study) ? [tool("file-read", t("frdTitle"), () => useSweeps.setState({ readAsOpen: true }))] : [])] : [];
     const map = on ? [tool("map", t("nrTabMap"), () => { requestPlace("map"); goFlow("next"); })] : [];
     if (!study) return [...both, ...plan, ...map];
     const res = resultsTools(t, study);
@@ -275,7 +280,7 @@ function SweepsDialogs() {
   const active = useSweeps((s) => s.active);
   const study = studies[active];
   useEffect(() => { useSweeps.getState().loadTemplates(); }, []);
-  const templatesOpen = useSweeps((s) => s.templatesOpen);
+  const templatesOpen = useSweeps((s) => s.templatesOpen), readAsOpen = useSweeps((s) => s.readAsOpen);
   const exportOpen = useSweeps((s) => s.exportOpen);
   const pasteOpen = useSweeps((s) => s.pasteOpen);
   const whole = useSweeps((s) => onStudy(s) && !!s.common.study && !s.common.demo);
@@ -283,6 +288,7 @@ function SweepsDialogs() {
     {/* a study run from the app takes a set-up by its parts; a table opened alone, its own kind of templates */}
     {templatesOpen && whole && <SetupDialog onClose={() => useSweeps.setState({ templatesOpen: false })} />}
     {pasteOpen && whole && <PasteCommand onClose={() => useSweeps.setState({ pasteOpen: false })} />}
+    {readAsOpen && study && <FileReadDialog study={study} onClose={() => useSweeps.setState({ readAsOpen: false })} />}
     {templatesOpen && study && !whole && <TemplatesDialog study={study} onClose={() => useSweeps.setState({ templatesOpen: false })} />}
     {exportOpen && (study || whole) && <ExportDialog study={study} onClose={() => useSweeps.setState({ exportOpen: false })} />}
   </>;
