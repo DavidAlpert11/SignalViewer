@@ -187,3 +187,36 @@ def test_the_screen_stays_where_the_person_went_while_a_round_comes_in(pg, tmp_p
     _step(pg, "next")
     pg.wait_for_timeout(5000)
     assert pg.locator(".sw-step-btn.on, .sw-step-btn[aria-current]").first.get_attribute("data-flow") == "next"
+
+
+def test_a_result_that_lands_late_is_read_by_itself(pg, tmp_path):
+    """The program ends, a child of it writes the result 8 s later: the page asks again by itself, and what it said meanwhile is gone."""
+    from test_late_results import _late
+    path = _late(tmp_path, 8)
+    _to_sweeps(pg)
+    pg.evaluate("p => window.__svRequestStudy(p)", path)
+    pg.wait_for_function("window.__svStudy.state().study")
+    _step(pg, "next")
+    pg.locator(".rn-go .rc-run:not([disabled])").first.click()
+    pg.wait_for_function("window.__svStudy.state().loopProgress?.arriving && !window.__svStudy.state().loopProgress.running", timeout=60000)
+    pg.wait_for_function("window.__svStudy.state().loopProgress?.last?.back === 6", timeout=60000)
+    pg.wait_for_selector(".fr", timeout=20000)
+    pg.wait_for_function("window.__svSweeps.state().studies[window.__svSweeps.state().active].answer?.counts.missing === 0")
+    assert pg.evaluate("window.__svStudy.state().error") == ""
+    assert "did not come back" not in _plain(pg.locator(".fr").inner_text())
+
+
+def test_a_page_whose_app_was_started_again_goes_on(pg, tmp_path):
+    """Its table is not in the app any more: it is made again under the open page."""
+    from test_results_kept import _study
+
+    from svcore import loop
+    from svcore import study as S
+    path = _study(tmp_path, "{{round_dir}}/results", "never")
+    (tmp_path / "mended").write_text("")
+    loop.run_round(S.load(path))
+    _open(pg, path)
+    pg.evaluate("() => { const g = window.__svSweeps.state(); return fetch('/api/sweep/drop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: g.studies[g.active].tableId }) }).then((r) => r.status); }")
+    _round(pg, 2)
+    pg.wait_for_function("window.__svSweeps.idle() && window.__svSweeps.state().studies[window.__svSweeps.state().active].answer?.counts.sets === 6", timeout=30000)
+    assert not pg.evaluate("window.__svSweeps.state().studies[window.__svSweeps.state().active].evalError")

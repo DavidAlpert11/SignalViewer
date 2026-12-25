@@ -15,6 +15,9 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Run says it on top:** how many of all the combinations this round is, how long it takes, and one button. *Run all* or *Run all that are left* is one press. The table shows what is new in each run: change a value, untick, export with the whole command, import back.
 - **What would make a round fail is said before it**, at its field, with a button that fixes it: a number or a folder that is the same in every run, a column the command does not send, a program that is not there.
 - **A long night is safe.** One line says how many are done and when it ends; the PC does not go to sleep. After *Stop*, a closed app, a power cut or a full disk, *Go on with the missing* runs exactly the rest. A round whose first five runs fail alike waits for you.
+- **A program that ends before its result is written** (a cluster submit, a child process): the round waits a few seconds, and what lands later is read by itself - no screen says "did not come back" of a run that has.
+- **The app was started again under an open page:** the page goes on, with its table and the runs that ended meanwhile; while the app is away it says so.
+- **Words typed for an input you choose** (`soft, hard`) make it a design choice by themselves.
 - **Runs that failed are said in your program's own words.** Run them again, continue with the best of those that came back, or leave out the value they share. There is no best until then.
 - **A scenario value added later** is completed by the next round, the best combinations first.
 
@@ -72,6 +75,10 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
   marked only where the weights favour one goal, by its name. What a choice costs is not told between two winds nobody took into account, on any screen.
 - **A combination with a run that did not come back is not known** - not one that breaks a limit: in *Broken conditions*, the map (a "?"), *Decide*, the design choices and the report.
 - **Results plans the next round from the study as you have it,** saved or not: the runs it names are those Run sends. With design choices, how many were tried is said of all there are to run.
+- **A study with design choices of different inputs** (PID: a gain, LQR: a q) runs what you tick, completes what is missing and says how many are left, by the same rule everywhere; the page for the boss and the report know the neighbours that ran.
+- **Going on after a stop sends what the button says:** runs that never started, not again those that had failed.
+- **The parameters file is proper JSON** for any value and any column name, words, quotes and Hebrew included.
+- **A notice of a round that ended says how many of its runs came back,** and nothing when none did.
 - **A combination of a design choice can be chosen, and asked about at another wind,** with an input that choice has not.
 - **A column may have any name** - `miss distance [m]`, `miss #2`, a name in Hebrew: a limit, the goal, *What if…?*, *Decide* and the report read it as it is, also after a rename in Columns. Written by hand in a formula it is `col("miss distance [m]")`.
 - **The full report is about its own study,** also when another was reported before and nobody wrote in it.

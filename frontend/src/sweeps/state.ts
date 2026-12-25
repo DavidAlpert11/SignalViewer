@@ -11,7 +11,7 @@ import { columnsOf, landed, named } from "./heldSets";
 import { freeColor, freeze, fromBrush, groupMask, setIds, upgradeGroups, type Group } from "./groups";
 import { create } from "zustand";
 import { getPrefValue } from "../prefs";
-import { sweepApi, type Role, type Scale, type SweepOpened } from "./api";
+import { sweepApi, type Role, type Scale, type SweepOpened, type TableRecipe } from "./api";
 import { notifyError } from "./notify";
 import { translate } from "../i18n";
 import { useApp } from "../store";
@@ -31,9 +31,24 @@ let timer = 0;
 const evalSeq = new Map<string, number>();
 let seq = 0;
 let runsSeq = 0;           // the last refreshRuns asked for (an older answer is dropped)
+const reopened = new Set<string>();
+const isLost = (e: unknown) => /no longer open/.test((e as Error).message);
+/** The app was started again under the open page: the table made again under its id, of what it was opened of. why: what is said when it cannot be. */
+async function reopen(id: string, why: unknown): Promise<void> {
+  const tb = useSweeps.getState().studies.flatMap((s) => s.tables).find((x) => x.id === id);
+  if (!tb || !("path" in tb.recipe || "merge" in tb.recipe)) throw why;
+  await sweepApi.reopen(id, tb.recipe as TableRecipe, tb.name);
+}
+/** A table read again from its files, also after the app was started again. */
+export async function reread(id: string): Promise<SweepOpened> {
+  try { return await sweepApi.reload(id); } catch (e) {
+    if (!isLost(e)) throw e;
+    await reopen(id, e);
+    return sweepApi.reload(id);
+  }
+}
 /** How the open table of the study in hand is read again (studyStore.ts readInTurn); null: a table by itself. */
 export const studyTables: { reload: (t: Study) => Promise<void> | null } = { reload: () => null };
-const reopened = new Set<string>();
 let runsPending = false;   // ... and still on its way (the e2e tests wait for it: __svSweeps.idle)
 let tabSeq = 0, tabPending = false;   // the same for refreshRunsTab (FT9)
 let askPending = false;      // W11: an evaluate asked for, still in its debounce
@@ -382,7 +397,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       try {
         const own = studyTables.reload(s);           // a study's: under the names the study has now, in its turn
         if (own) { await own; return; }
-        const r = await sweepApi.reload(s.tableId);
+        const r = await reread(s.tableId);
         // the roles stay the user's; new columns get their guess
         const byName = new Map(s.columns.map((c) => [c.name, c]));
         const columns: StudyColumn[] = r.columns.map((c) => {
@@ -729,10 +744,9 @@ export const useSweeps = create<SweepsState>((set, get) => {
       }).catch((e) => {
         if (evalSeq.get(s.tableId) !== my) return;
         // (the app was started again under this page: its table is made again, once, and asked again)
-        const tb = s.tables.find((x) => x.id === s.tableId);
-        if (/no longer open/.test((e as Error).message) && tb && ("path" in tb.recipe || "merge" in tb.recipe) && !reopened.has(s.tableId)) {
+        if (isLost(e) && !reopened.has(s.tableId)) {
           reopened.add(s.tableId);
-          sweepApi.reopen(s.tableId, tb.recipe as import("./api").TableRecipe, tb.name).then(() => { if (evalSeq.get(s.tableId) === my) { get().refreshSummary(); get().evaluate(); } })
+          reopen(s.tableId, e).then(() => { if (evalSeq.get(s.tableId) === my) { get().refreshSummary(); get().evaluate(); } })
             .catch((x) => onItsTable((y) => ({ ...y, evaluating: false, evalError: (x as Error).message }))).finally(() => window.setTimeout(() => reopened.delete(s.tableId), 5000));
           return;
         }

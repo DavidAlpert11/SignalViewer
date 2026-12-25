@@ -5,11 +5,10 @@
    is asked with the copy as it is now (unsaved edits included), relative paths read against the saved file's
    folder. */
 import { changes, chosenEntry, withEntry } from "./journal";
-import { studyTables, emptyCommon, recipeFiles, registerCounts, registerInHand, registerSetupHistory, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
+import { studyTables, emptyCommon, recipeFiles, reread, registerCounts, registerInHand, registerSetupHistory, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
 import { isOwn, keptOf, onStudy, putKept, studyLabel, type KeptStudy } from "./keptStudies";
 import { registerStudyInHand } from "./api";
 import { studyApi } from "./studyApi";
-import { sweepApi } from "./api";
 import { changedNames, renamed } from "./renamed";
 import { goalToStudy, studyToGoal } from "./studyRoles";
 import { ownNames, studyTableRoles } from "./tableRoles";
@@ -446,7 +445,7 @@ function readInTurn(tableId: string, id: string, again: boolean): Promise<void> 
     const to = changedNames(was, now);
     if (again || Object.keys(to).length) {
       await studyApi.wholeTable(get().path, id, study);
-      const r = await sweepApi.reload(tableId);
+      const r = await reread(tableId);
       if (!isDoc(my)) return;
       applying = true;
       try { useSweeps.setState((x) => ({ studies: x.studies.map((y) => (y.tableId === tableId ? renamed(y, r, to) : y)) })); } finally { applying = false; }
