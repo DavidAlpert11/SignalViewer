@@ -20,7 +20,8 @@ R_EARTH = 6378137.0
 G = 9.80665
 Series = Tuple[np.ndarray, np.ndarray]
 CHECKS = ("posvel", "velimu", "gyroatt")
-# the default thresholds of a stretch: m/s, m/s², deg/s - and how long it must last (s)
+# what the Settings show for a stretch's limit: m/s, m/s², deg/s. Left as they are, no number decides: the limit is the
+# check's own usual level in this recording (`own_limit`); another number is a person's own limit
 THRESHOLDS = {"posvel": 2.0, "velimu": 2.0, "gyroatt": 5.0}
 # a jump of the velocity is a short spike of its rate (the smoothing's width): the IMU check counts shorter stretches
 MIN_S = {"posvel": 1.0, "velimu": 0.5, "gyroatt": 1.0}
@@ -62,6 +63,16 @@ def _deriv(g: np.ndarray, y: np.ndarray) -> np.ndarray:
     return np.gradient(y, g)
 
 
+def _size(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> np.ndarray:
+    return np.sqrt(a ** 2 + b ** 2 + c ** 2)
+
+
+def _timing(g: np.ndarray, side: Sequence[np.ndarray]) -> np.ndarray:
+    """What one step of the grid moves a side by: two logged signals are not lined up closer than that, so a difference
+    of twice it (one step for each of the two) is their timing, not a disagreement."""
+    return 2.0 * float(g[1] - g[0]) * _size(*(np.gradient(x, g) for x in side)) if len(g) > 2 else np.zeros(len(g))
+
+
 def _rot(roll: np.ndarray, pitch: np.ndarray, yaw: np.ndarray):
     """the body-to-NED rotation (aerospace z-y-x), as nine arrays"""
     cr, sr, cp, sp, cy, sy = np.cos(roll), np.sin(roll), np.cos(pitch), np.sin(pitch), np.cos(yaw), np.sin(yaw)
@@ -86,7 +97,7 @@ def _angles(g: np.ndarray, att: Sequence[Series], kind: str, unit: str):
 
 def residual(check: str, signals: Sequence[Series], params: Optional[Dict] = None) -> Tuple[np.ndarray, Dict[str, np.ndarray]]:
     """The grid and the residual's parts of one check ("n", "e", "d", "h" horizontal, "v", "mag"; gyroatt: "p", "q", "r",
-    "mag"). signals in order: posvel - lat, lon, alt, vn, ve, vd; velimu - vn, ve, vd, the attitude (roll, pitch, yaw or
+    "mag"), "size": how large what is compared is, "timing": what a step of the grid moves it by. signals in order: posvel - lat, lon, alt, vn, ve, vd; velimu - vn, ve, vd, the attitude (roll, pitch, yaw or
     qw, qx, qy, qz), ax, ay, az; gyroatt - the attitude, gx, gy, gz. params: att "euler" / "quat", angleUnit "deg" /
     "rad", accUnit "mps2" / "g", gyroUnit "rad" / "deg", smooth_s (1)."""
     p = params or {}
@@ -109,6 +120,8 @@ def residual(check: str, signals: Sequence[Series], params: Optional[Dict] = Non
         parts["h"] = np.hypot(parts["n"], parts["e"])
         parts["v"] = np.abs(parts["d"])
         parts["mag"] = np.sqrt(parts["n"] ** 2 + parts["e"] ** 2 + parts["d"] ** 2)
+        parts["size"] = np.fmax(_size(sm(vn), sm(ve), sm(vd)), _size(sm(_deriv(g, north)), sm(_deriv(g, east)), sm(_deriv(g, alt))))
+        parts["timing"] = _timing(g, [sm(v) for v in (vn, ve, vd)])
         return g, parts
     att = signals[3:3 + att_n] if check == "velimu" else signals[:att_n]
     roll, pitch, yaw = _angles(g, att, p.get("att", "euler"), p.get("angleUnit", "deg"))
@@ -122,6 +135,8 @@ def residual(check: str, signals: Sequence[Series], params: Optional[Dict] = Non
         parts["h"] = np.hypot(parts["n"], parts["e"])
         parts["v"] = np.abs(parts["d"])
         parts["mag"] = np.sqrt(parts["n"] ** 2 + parts["e"] ** 2 + parts["d"] ** 2)
+        parts["size"] = np.maximum(_size(*(sm(_deriv(g, v)) for v in (vn, ve, vd))), G)      # gravity is always felt
+        parts["timing"] = _timing(g, [sm(a) for a in a_imu])
         return g, parts
     gx, gy, gz = (_on(g, s) * (np.pi / 180 if p.get("gyroUnit") == "deg" else 1.0) for s in signals[att_n:])
     dr, dp, dy = (sm(_deriv(g, a)) for a in (roll, pitch, yaw))
@@ -130,6 +145,8 @@ def residual(check: str, signals: Sequence[Series], params: Optional[Dict] = Non
     rb = -dp * np.sin(roll) + dy * np.cos(pitch) * np.cos(roll)
     parts = {k: np.degrees(b - sm(w)) for k, b, w in zip(("p", "q", "r"), (pb, qb, rb), (gx, gy, gz))}
     parts["mag"] = np.sqrt(parts["p"] ** 2 + parts["q"] ** 2 + parts["r"] ** 2)
+    parts["size"] = np.degrees(np.fmax(_size(pb, qb, rb), _size(*(sm(w) for w in (gx, gy, gz)))))
+    parts["timing"] = np.degrees(_timing(g, [sm(w) for w in (gx, gy, gz)]))
     return g, parts
 
 
@@ -154,13 +171,42 @@ def stretches(t: np.ndarray, y: np.ndarray, thr: float, min_s: float = 1.0, gap_
     return out
 
 
+STEADY = 0.75
+
+
+def own_limit(m: np.ndarray, size: np.ndarray, floor: float) -> float:
+    """What counts as a disagreement in THIS recording: beyond the residual's own usual level - its middle and seven times
+    its usual spread, as every gap of a recording is found (svcore/gaps.episodes) - and never under `floor`, the check's
+    noise at rest. Two sides that never agree (an axis swapped, a wrong unit) have a usual level that is itself the
+    disagreement: when the residual's middle is nearly as large as what is compared (`size`, the larger of the two sides: STEADY of its 95th percentile -
+    two independent noises come to 0.55 of it), half of that middle is the limit instead."""
+    ok = m[np.isfinite(m)]
+    if not len(ok):
+        return floor
+    mid = float(np.median(ok))
+    spread = 1.4826 * float(np.median(np.abs(ok - mid)))
+    s = size[np.isfinite(size)]
+    if len(s) and mid > STEADY * float(np.percentile(s, 95)):
+        return max(floor, 0.5 * mid)
+    return max(mid + 7.0 * spread, floor)
+
+
 def check(check_id: str, signals: Sequence[Series], params: Optional[Dict] = None, thr: Optional[float] = None,
           min_s: Optional[float] = None) -> Dict:
     """One check's summary: rms / p95 / max of the residual's magnitude, its threshold and the stretches over it."""
     g, parts = residual(check_id, signals, params)
     m = parts["mag"]
     ok = m[np.isfinite(m)]
-    th = THRESHOLDS[check_id] if thr is None else float(thr)
-    return {"check": check_id, "unit": {"posvel": "m/s", "velimu": "m/s²", "gyroatt": "deg/s"}[check_id], "threshold": th,
+    if len(g) > 2:                                           # at its two ends the smoothing has half its samples: nothing is judged there
+        edge = float((params or {}).get("smooth_s", 1.0)) / 2
+        m = np.where((g < g[0] + edge) | (g > g[-1] - edge), np.nan, m)
+    own = thr is None or float(thr) == THRESHOLDS[check_id]
+    judged = np.maximum(m - parts["timing"], 0.0) if own else m
+    th = own_limit(m, parts["size"], 1e-6) if own else float(thr)               # type: ignore[arg-type]
+    spans = stretches(g, judged, th, MIN_S[check_id] if min_s is None else min_s)
+    size = parts["size"][np.isfinite(parts["size"])]
+    return {"check": check_id, "unit": {"posvel": "m/s", "velimu": "m/s²", "gyroatt": "deg/s"}[check_id], "threshold": th, "own": not own,
             "rms": float(np.sqrt(np.mean(ok ** 2))) if len(ok) else None, "p95": float(np.percentile(ok, 95)) if len(ok) else None,
-            "max": float(ok.max()) if len(ok) else None, "spans": stretches(g, m, th, MIN_S[check_id] if min_s is None else min_s)}
+            "max": float(ok.max()) if len(ok) else None, "spans": spans,
+            # as large as half of what is compared: the two contradict each other, not only differ more than usual
+            "contradicts": bool(spans and len(size) and max(q["peak"] for q in spans) > 0.5 * float(np.percentile(size, 95)))}

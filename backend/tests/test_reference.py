@@ -207,3 +207,46 @@ def test_a_truth_is_judged_the_same_whatever_its_word(tmp_path, word):
         assert "model" not in r["stages"]
         rows.append([(t["stage"], t["element"].replace(w + ".", "X.") if t["element"] != w else "X", t["status"]) for t in r["table"]])
     assert rows[0] == rows[1]
+
+
+def _nav_element(tmp_path, cols, name, opts=None):
+    s, rid = store_of(tmp_path, cols, name)
+    r = run_chain(s, rid, opts=opts)
+    el = next(x for x in r["stages"]["navigation"]["elements"] if x["element"] == "nav")
+    return el, [c for c, _v in el["why"]]
+
+
+def test_no_fixed_distance_decides_a_navigation_gap(tmp_path):
+    """The same 12 m from the truth: far beside a receiver good to 1 m, nothing beside one good to 8 m. A number of a
+    person's own is still the limit it was."""
+    r = np.random.default_rng(4)
+    away = np.where((T > 80) & (T < 120), 12 * np.sin(np.pi * (T - 80) / 40), 0.0)
+    n, e = way(T)
+    truth = pos("truth", n, e)
+    good = {**truth, **gps(r, sigma=1.0), **nav("nav", away)}
+    poor = {**truth, **gps(r, sigma=8.0), **nav("nav", away)}
+    el, codes = _nav_element(tmp_path, good, "good.csv")
+    assert "navOffGnss" in codes and el["status"] == "error"
+    why = dict(el["why"])["navOffGnss"]
+    assert why["max"] == pytest.approx(12, abs=0.6) and why["k"] > 3 and why["s"] == pytest.approx(12 / 15, rel=0.3)      # seconds of flight at that speed
+    assert "navOffGnss" not in _nav_element(tmp_path, poor, "poor.csv")[1]
+    assert "navErr" in _nav_element(tmp_path, poor, "poor5.csv", {"navErr": 5})[1]
+    assert not {"navErr", "navOffGnss"} & set(_nav_element(tmp_path, good, "good50.csv", {"navErr": 50})[1])
+
+
+def test_with_no_receiver_a_solution_is_judged_by_its_own_quietest_part(tmp_path):
+    n, e = way(T)
+    el, codes = _nav_element(tmp_path, {**pos("truth", n, e), **nav("nav", drift(40))}, "drift.csv")
+    assert "navOffOwn" in codes and el["status"] == "doubt"              # no receiver to say how bad that is
+    assert "navOffOwn" not in _nav_element(tmp_path, {**pos("truth", n, e), **nav("nav")}, "quiet.csv")[1]
+
+
+def test_a_jump_is_more_than_the_way_flown_and_its_usual_scatter():
+    from svcore import chain_nav as cn
+    r = np.random.default_rng(1)
+    for speed, noise in ((0.0, 0.5), (5.0, 0.2), (80.0, 2.0)):
+        n, e = speed * T + r.normal(0, noise, len(T)), r.normal(0, noise, len(T))
+        assert not cn.resets(T, n, e), (speed, noise)
+        size = 3 * speed * 0.1 + 15 * noise
+        got = cn.resets(T, n + size * (T >= 100), e)
+        assert len(got) == 1 and got[0]["t"] == pytest.approx(100, abs=0.11), (speed, noise, size)

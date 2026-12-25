@@ -81,3 +81,21 @@ def test_auto_events_collect():
     assert len(r["states"][0]["changes"]) == 2 and len(r["commands"][0]["steps"]) == 1
     ne = r["naverr"][0]["spans"]
     assert len(ne) == 1 and 69.5 < ne[0]["t0"] < 70.5 and ne[0]["peak"] > 30
+
+
+def test_a_check_is_judged_by_what_is_usual_in_the_recording():
+    """No number from outside: a disagreement far under the 2 m/s of before is found where the two sides usually agree;
+    two sides that never agree (swapped axes) are found though nothing is unusual; a limit of one's own decides alone."""
+    t = np.arange(0, 100, 0.05)
+    r = np.random.default_rng(2)
+    n, e = 10 * np.sin(t / 9) * 9, 10 * -np.cos(t / 9) * 9
+    lla = [(t, 32 + np.degrees(n / nc.R_EARTH)), (t, 35 + np.degrees(e / nc.R_EARTH / np.cos(np.radians(32)))), (t, 0 * t + 50.0)]
+    vn, ve, vd = 10 * np.cos(t / 9) + r.normal(0, 0.05, len(t)), 10 * np.sin(t / 9) + r.normal(0, 0.05, len(t)), r.normal(0, 0.05, len(t))
+    vel = lambda a, b: [(t, a), (t, b), (t, vd)]                                                     # noqa: E731
+    assert nc.check("posvel", lla + vel(vn, ve))["spans"] == []
+    off = vn + 0.8 * ((t > 40) & (t < 50))
+    got = nc.check("posvel", lla + vel(off, ve))
+    assert len(got["spans"]) == 1 and abs(got["spans"][0]["t0"] - 40) < 1 and not got["contradicts"] and not got["own"]
+    assert nc.check("posvel", lla + vel(ve, vn))["contradicts"]
+    mine = nc.check("posvel", lla + vel(off, ve), thr=1.5)
+    assert mine["own"] and mine["spans"] == []
