@@ -63,7 +63,7 @@ def test_a_place_that_a_note_gave_is_said_and_can_be_changed(pg, files):
     assert "The height of" in line and "Nothing stands out" not in line
     assert "Placed by the note in the file" in line and "47.39 N 9.65 E" in line and "Not in this recording" in line, line
     m = pg.evaluate(MAP)
-    assert m["ground"] is None and set(m["refs"]) == {"home"} and all(x == [47.3921, 9.6512, 0] for x in m["at"]), m      # above the ground there, never under it
+    assert m["ground"] is None and set(m["refs"]) == {"msl"} and all(x == [47.3921, 9.6512, 412] for x in m["at"]), m   # the note's own height: 2 m over the ground there (by the coarse heights, before, 200 m under it)
     # what is wrong has its tab, and the height's error is the first plot in it
     first = pg.evaluate("() => { const t = window.__sv.state().ws.tabs.find(t => t.check === 'navigation'); return t && [t.plots[0].title, t.plots[0].signals.map(s => s.sig)]; }")
     assert first and "Height of est" in first[0] and ".height" in first[1][0], first
