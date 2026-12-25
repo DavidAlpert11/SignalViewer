@@ -169,7 +169,8 @@ class _Read:
     def named(self, i: int, text: str) -> str:
         """A combination said in a sentence, of several tables with the one it is from: "Kp 2, Ki 0.06 (design_A)"."""
         from svcore.sweep.naming import stem
-        return f"{text} ({stem(str(self.table(i)))})" if self.source in self.values else text
+        of = f" ({stem(str(self.table(i)))})" if self.source in self.values else ""
+        return text if text.endswith(of) else text + of
 
     def goals(self, i: int) -> Dict[str, Any]:
         return {self.goal: _py(self.y[i]), **{c: _py(self.a["data"][k][i]) for c, k in self.others}}
