@@ -32,7 +32,8 @@ export default function MomentInput({ value, onCommit, label, className = "num",
     <span className="moment-in">
       <input className={className} aria-label={label} aria-invalid={err ? true : undefined} dir="ltr" inputMode="text" value={txt} placeholder={placeholder}
         onChange={(e) => { setTxt(e.target.value); if (err) setErr(""); }} onFocus={(e) => e.target.select()}
-        onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") commit(); else if (e.key === "Escape") { setTxt(shown); setErr(""); } }} />
+        onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur();   // (the keys go back to the plots: Backspace is the zoom before)
+          else if (e.key === "Escape") { setTxt(shown); setErr(""); } }} />
       {err && <span className="moment-err" role="alert">{err}</span>}
     </span>
   );

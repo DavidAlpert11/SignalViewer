@@ -64,7 +64,7 @@ export default function BeforeAfter({ lines, visible }: { lines: PlotSignal[]; v
         <tbody>{rows.map((r) => (
           <tr key={r.s.sig}><td title={r.name}><span className="sw" style={{ background: r.s.color }} />{r.name}</td>
             <td className="num" title={tip(r.x)}>{num(r.x?.mean)}</td>{b > a && <td className="num" title={tip(r.d)}>{num(r.d?.mean)}</td>}
-            <td className="num" title={tip(r.y)}>{num(r.y?.mean)}</td><td className="num">{num(r.diff)}</td></tr>))}</tbody></table>
+            <td className="num" title={tip(r.y)}>{num(r.y?.mean)}</td><td className="num">{got ? fmtNum(r.diff, lang, 3) : "…"}</td></tr>))}</tbody></table>
       <p className="hint">{t("baOver", { x: stretchText(lo, a, lang), y: stretchText(b, hi, lang) })}</p>
     </div>
   );
