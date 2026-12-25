@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore.sweep.conclude import known
+from svcore.sweep.naming import stem
 from svcore.sweep.boss_picture import HE, Shown, number, open_star, picture, plain
 
 W, H = 788, 300                               # the picture, in the page's px
@@ -26,7 +27,6 @@ MONTHS = {"en": "January February March April May June July August September Oct
           "he": "ינואר פברואר מרץ אפריל מאי יוני יולי אוגוסט ספטמבר אוקטובר נובמבר דצמבר".split()}
 _ONE = {"en": {"runs": "run", "combinations": "combination", "rows": "row"}, "he": {"ריצות": "ריצה אחת", "צירופים": "צירוף אחד", "שורות": "שורה אחת"}}
 _BIDI = re.compile("[\u2066-\u2069]")
-_FILE = re.compile(r"\.(csv|tsv|txt|xlsx?|parquet|mat|json|h5|hdf5)$", re.I)
 
 
 def iso(v: Any) -> str:
@@ -36,10 +36,6 @@ def iso(v: Any) -> str:
 
 def ltr(v: str) -> str:
     return f"\u2066{v}\u2069"
-
-
-def stem(v: Any) -> str:
-    return _FILE.sub("", str(v or ""))
 
 
 def own(v: Any) -> str:
