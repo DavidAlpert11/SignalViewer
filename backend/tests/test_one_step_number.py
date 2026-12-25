@@ -151,3 +151,10 @@ def test_the_largest_error_is_the_commands_own_step():
     assert r["maxIsStep"] and r["steps"] == 1 and r["overshoot"] == pytest.approx(0, abs=1e-6)
     pos[(t > 14) & (t < 15)] -= 60
     assert not rp.tracking((t, cmd), (t, pos), "Arm")["maxIsStep"]
+
+
+def test_a_log_message_belongs_to_what_it_came_with():
+    s = Store()
+    rid = s.open_file(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "copter_flight.bin")).id
+    f = next(f for f in checked(s, rid)["findings"] if f["code"] == "logWarnings")
+    assert not f.get("calm") and kept(s, rid)["items"][0]["t0"] <= f["spans"][0][0] <= kept(s, rid)["items"][0]["t1"] + 5

@@ -98,6 +98,8 @@ def checked(store, run_id: str) -> Dict[str, Any]:
             f = {**f, "level": "warning", "t": at["t0"], "spans": [[at["t0"], at["t1"]]]}
             if f["code"] == "tracking":
                 f.update(code="trackingExcept", vals={**f["vals"], "from": "%.1f" % at["t0"], "to": "%.1f" % at["t1"]})
+        elif not sigs and any(q["t0"] is not None and any(q["t0"] - 1.0 <= x[1] and x[0] <= q["t1"] + 1.0 for x in f.get("spans") or []) for q in every):
+            pass                                         # (a message of the log names no signal: it is of an item when it came with it)
         elif f["level"] == "warning" and f["code"] != "rule" and not mine and not any(_bare(s) in {_bare(x) for q in every for x in q["signals"]} for s in sigs):
             f = {**f, "calm": True}
         out.append(f)
