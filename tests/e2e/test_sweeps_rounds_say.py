@@ -146,7 +146,7 @@ def test_a_round_gone_on_with_is_whole_on_every_screen(pg):
     pg.wait_for_function(f"!{STUDY}.loopProgress?.running && !{STUDY}.loopProgress?.interrupted && {STUDY}.loopProgress?.points.at(-1).runs === {sent}", timeout=120000)
     _flow(pg, "results")
     _settled(pg)
-    pg.wait_for_function("!document.querySelector('.ck-line').innerText.includes('came back')", timeout=15000)
+    pg.wait_for_function("!document.querySelector('.ck-line').innerText.includes('have their result')", timeout=15000)
     holding = pg.evaluate("window.__svSweeps.col('#holds').values.filter((x) => x === 1).length")
     total = pg.evaluate("window.__svSweeps.col('#holds').values.length")
     _flow(pg, "next")

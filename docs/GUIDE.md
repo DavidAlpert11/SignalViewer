@@ -827,7 +827,7 @@ While it runs, one line says how many are done and when it ends. *Stop* is safe,
 
 One line says how many and why, in your program's own words. *Why?* lists each run with its values. Then choose:
 
-- **Run the 4 again**, after you fixed the cause.
+- **Run the 4 again** (in Results: *Run the 4 that are missing*), after you fixed the cause.
 - **Continue: the best of those that came back.** Until you press it, there is no ★.
 - **Leave azimuth 180 out from now on**, on *Run*, when all the failures are at one value.
 
