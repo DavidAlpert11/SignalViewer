@@ -549,5 +549,5 @@ if __name__ == "__main__":
         if (s - at) % 100 == 99:
             print(f"... {s - at + 1} tables, {sum(count.values())} failures, {len(refused_)} refused", flush=True)
     with tempfile.TemporaryDirectory() as tmp_:
-        failures(range(at, at + many), tmp_, "tame" in sys.argv, lambda s: s % 3 == 0, told)
+        failures(range(at, at + many), tmp_, "tame" in sys.argv, lambda s: s % 10 == 0, told)         # (a page and a report each tenth: most of the time goes there)
     print({k: f"{count[k]} in {len(tables_[k])} tables" for k in INVARIANTS}, "refused:", len(refused_))
