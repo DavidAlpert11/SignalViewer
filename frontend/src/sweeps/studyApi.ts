@@ -3,7 +3,7 @@
 import { call } from "../api";
 import type { FromTable } from "./setup";
 import type { ConclusionHead } from "./model";
-import type { CleanPreview, CommandPreview, EditedRuns, RoundTable, SentTable, TryRun, LoopMore, RoundReport, CommonResult, DemoProgress, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
+import type { CleanPreview, CommandPreview, EditedRuns, RoundTable, SentTable, TryRun, LoopMore, RoundReport, CommonResult, DemoProgress, StartedOver, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
 
 /** C2: each table's files by round, and the history's rounds (the navigator's Tables). */
 export interface StudyTables {
@@ -25,7 +25,8 @@ export const studyApi = {
   fromHeader: (names: string[]) => call<{ roles: Record<string, string> }>("/api/sweeps/setup/from-header", { names }),
   tables: (study_path: string, since?: number | null) =>
     call<StudyTables>(`/api/sweeps/study/tables?study_path=${encodeURIComponent(study_path)}${since ? `&since=${since}` : ""}`),
-  wholeTable: (study_path: string, table: string) => call<{ path: string }>("/api/sweeps/whole-table", { study_path, table }),
+  /** study: the one in hand, when it is not saved as it is (its names are the table's) */
+  wholeTable: (study_path: string, table: string, study?: Study) => call<{ path: string }>("/api/sweeps/whole-table", { study_path, table, ...(study ? { study } : {}) }),
   open: (study_path: string) => call<{ path: string; study: Study; stamp?: string }>("/api/sweeps/study/open", { study_path }),
   /** E2: `base` - the study as this page read it: what another program wrote since is kept. A setting changed on both
    *  sides: nothing is written and `conflicts` names it, until `prefer` says whose */
@@ -81,10 +82,10 @@ export const studyApi = {
   unmatched: (study_path: string, round: number, choice: "by_number" | "left_out" | null) => call<LauncherStatusResult>("/api/sweeps/launcher/unmatched", { study_path, round, choice }),
   status: (study_path: string, collect = true, round?: number) =>
     call<LauncherStatusResult>(`/api/sweeps/launcher/status?study_path=${encodeURIComponent(study_path)}${collect ? "" : "&collect=false"}${round ? `&round=${round}` : ""}`),
-  demoStep: (study_path: string, action: "next" | "run" | "reset" | "stop") => call<DemoProgress>("/api/sweeps/demo/step", { study_path, action }),
+  demoStep: (study_path: string, action: "next" | "run" | "reset" | "stop") => call<DemoProgress & { started_over?: { moved_to: string } }>("/api/sweeps/demo/step", { study_path, action }),
   /** EV3 clean: empty the results folder before each round (undefined: as the study says) */
   loop: (study_path: string, action: "next" | "run" | "stop" | "stop_now" | "go_on" | "reset" | "start_over", clean?: boolean, more?: LoopMore) =>
-    call<LoopProgress & { started_over?: { moved_to: string; moved: number } }>("/api/sweeps/loop", { study_path, action, ...(clean !== undefined ? { clean } : {}), ...(more ?? {}) }),
+    call<LoopProgress & { started_over?: StartedOver }>("/api/sweeps/loop", { study_path, action, ...(clean !== undefined ? { clean } : {}), ...(more ?? {}) }),
   /** EV3: what emptying the results folder before the round would delete (nothing is deleted) */
   /** EV4: Merge again / Re-run failed / one run's log */
   /** (`round`: an older one, from the strip's Details; none: the last) */

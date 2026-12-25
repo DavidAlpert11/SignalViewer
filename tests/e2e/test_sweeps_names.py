@@ -57,10 +57,10 @@ def test_a_renamed_result_keeps_its_limit_and_goal(pg):
     pg.wait_for_selector(".sw-open-whole, .fr")
     if pg.locator(".sw-open-whole").count():
         pg.locator(".sw-open-whole").click()
-    # the runs' own table keeps its file's names (as any rename in the middle of a study): the limit and the goal are read back under them
-    pg.wait_for_function("(document.querySelector('.fr')?.innerText || '').replace(/[\\u2066-\\u2069]/g, '').includes('miss 25')")
+    # the runs' table has the study's names of now, before any other round: the limit and the goal are under them
+    pg.wait_for_function("(document.querySelector('.fr')?.innerText || '').replace(/[\\u2066-\\u2069]/g, '').includes('miss distance #2 [m] 25')")
     text = _plain(pg.locator(".fr").inner_text())
-    assert "az 40" in text and "miss < 40" in text and "col(" not in text, text
+    assert "azimuth (deg) 40" in text and "miss distance #2 [m] < 40" in text and "col(" not in text, text
     assert not bad, bad
 
 

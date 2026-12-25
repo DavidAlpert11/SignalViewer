@@ -81,10 +81,10 @@ describe("one Undo for the area (C4)", () => {
   it("the study file's state is a view on the one store (old tests read __svStudy)", () => {
     editStudy((s) => ({ ...s, name: "s1" }));
     expect(useSweeps.getState().common.study?.name).toBe("s1");
-    useStudyPanel.setState({ pinned: 3 });
-    expect(useSweeps.getState().common.pinned).toBe(3);
-    const view = (window as unknown as { __svStudy: { state: () => { pinned: number } } }).__svStudy;
-    expect(view.state().pinned).toBe(3);
+    useStudyPanel.setState({ pinned: "3" });
+    expect(useSweeps.getState().common.pinned).toBe("3");
+    const view = (window as unknown as { __svStudy: { state: () => { pinned: string } } }).__svStudy;
+    expect(view.state().pinned).toBe("3");
   });
 });
 

@@ -126,19 +126,86 @@ def test_no_order_of_the_buttons_loses_a_result(tmp_path, folder, clean, name, s
             (tmp_path / "mended").write_text("")
         elif what == "start_over":
             loop.start_over(s)
+        elif what == "read" and s.history:                                          # Data > Details: *Read the results now*, of any round
+            r = web.post("/api/sweeps/launcher/merge", json={"study_path": path, "round": rnd.choice(s.history).round})
+            assert r.status_code == 200, r.text
 
     def _try(f):
         try:
             f()
         except (L.LauncherError, ValueError):                                     # refused: said, and nothing done
             pass
-    had = set()
-    for _ in range(16):
-        what = rnd.choice(["write", "run", "run", "stop", "go_on", "written", "again", "again", "mend", "start_over"])
+    had, read = set(), {}
+    for _ in range(18):
+        what = rnd.choice(["write", "run", "run", "stop", "go_on", "written", "again", "again", "mend", "start_over", "read", "read"])
         pressed.append(what)
         _try(lambda: press(what))
         _quiet(path)
         now = _there(tmp_path)
         assert not had - now, (pressed, len(had - now))
         had |= now
+        rows = {} if what == "start_over" else read                                 # (it asks: nothing of before is counted any more)
+        assert not set(rows) - set(_rows(path)), (pressed, sorted(set(rows) - set(_rows(path))))
+        read = _rows(path)
     assert len(had) > 6
+
+
+# ------------------------------------------------------------------ the rows: what was read stays read (2026-12-25, a second signer)
+
+def _rows(path):
+    """(round, run) -> its result, of every row of the study's own table that has one."""
+    import pandas as pd
+    s = S.load(path)
+    f = L.whole_path(s, "T1")
+    if not s.history or not os.path.isfile(f):
+        return {}
+    t = pd.read_csv(f)
+    t = t[t["state"].isin(["done"]) & t["y"].notna()] if "y" in t.columns else t[:0]
+    return {(int(r), i): y for r, i, y in zip(t["round"], t["run_id"], t["y"])}
+
+
+@pytest.mark.parametrize("name", ["{{run_id}}", "{{run_index}}"])
+def test_reading_an_earlier_round_again_keeps_what_was_read(tmp_path, name):
+    """*Empty it* before round 2 moved round 1's files aside; *Read the results now* on round 1: "0 of 24 runs are in", and its 24 rows left the table."""
+    path = _study(tmp_path, "{{study_dir}}/results", "always", name)
+    (tmp_path / "mended").write_text("")
+    loop.run_round(S.load(path))
+    loop.run_round(S.load(path))
+    had = _rows(path)
+    assert len(had) == 6
+    r = web.post("/api/sweeps/launcher/merge", json={"study_path": path, "round": 1}).json()
+    assert _rows(path) == had and (r["back"], r["missing"], len(r["failed"])) == (3, 0, 0), r
+    assert r["kept"]["n"] == 3 and "old_" in r["kept"]["where"] and os.path.isdir(tmp_path / r["kept"]["where"]), r
+    st = web.get("/api/sweeps/launcher/status", params={"study_path": path, "round": 1}).json()
+    assert st["counts"] == {"submitted": 0, "done": 3, "failed": 0, "missing": 0}
+    assert all(p.state == "done" for p in S.load(path).history[0].proposals)
+
+
+def test_start_over_says_where_each_thing_went(tmp_path):
+    """L3: "the earlier rounds are in next/old_…" - the result files were in work/results/old_…, not said."""
+    path = _study(tmp_path, "{{study_dir}}/work/results/round_{{round}}", "never")
+    (tmp_path / "mended").write_text("")
+    loop.run_round(S.load(path))
+    loop.run_round(S.load(path))
+    r = web.post("/api/sweeps/loop", json={"study_path": path, "action": "start_over"}).json()["started_over"]
+    assert os.path.isdir(os.path.join(r["moved_to"], "round_1")) and len(r["results"]) == 1, r
+    assert r["results"][0] != r["moved_to"] and r["files"] == 6 == sum(f.startswith("stat_") for _d, _s, fs in os.walk(r["results"][0]) for f in fs)
+    # in the round's own folder: one place, said once
+    (tmp_path / "b").mkdir()
+    path = _study(tmp_path / "b", "{{round_dir}}/results", "never")
+    loop.run_round(S.load(path))
+    assert web.post("/api/sweeps/loop", json={"study_path": path, "action": "start_over"}).json()["started_over"]["results"] == []
+
+
+def test_the_demos_reset_says_where_its_rounds_went(tmp_path, monkeypatch):
+    """L2: 1,559 files were moved aside, and nothing said so."""
+    from svcore import demo
+    monkeypatch.setattr(demo, "workdir", lambda src: str(tmp_path / "work"))
+    src = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "smart_sweep_demo", "demo.svstudy.json"))
+    monkeypatch.setattr(demo, "progress", lambda s: {"points": []})
+    step = lambda a: web.post("/api/sweeps/demo/step", json={"study_path": src, "action": a}).json()                          # noqa: E731
+    demo.prepare(src)
+    (tmp_path / "work" / "next" / "round_1").mkdir(parents=True)
+    (tmp_path / "work" / "next" / "round_1" / "a.csv").write_text("1")
+    to = step("reset")["started_over"]["moved_to"]
+    assert os.path.isfile(os.path.join(to, "next", "round_1", "a.csv")) and "old_" in os.path.basename(to)

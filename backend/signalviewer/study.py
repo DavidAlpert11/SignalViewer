@@ -509,7 +509,9 @@ def cmd_demo(a: argparse.Namespace) -> int:
     from svcore import demo
     from svcore.launcher import LauncherError
     try:
-        s = demo.prepare(a.study, reset=True)
+        s, kept = demo.reset(a.study)
+        if kept:
+            print(f"The runs of before are kept in {kept}.", flush=True)
         ref = demo.reference(s)
         print(f"The full grid: {ref['values_count']:,} values x their runs = {ref['runs']:,} runs; its optimum "
               f"{ref['score']:.4f} at {_fmt_values(ref['values'])} ({ref['seconds']:.2f} s in-process)", flush=True)
@@ -666,6 +668,8 @@ def cmd_merge(a: argparse.Namespace) -> int:
             print("Partial: the round has not ended - merged on what is there now; its own merge runs when it ends.")
         elif rep.get("ended"):
             print(f"The round ended: {END_WORDS.get(rep['ended']['reason'], rep['ended']['reason'])}.")
+        if rep.get("kept"):
+            print(f"Read before, their files have moved aside since: {rep['kept']['n']}" + (f" (kept in {rep['kept']['where']})" if rep["kept"]["where"] else "") + ".")
         if rep.get("no_result_count"):
             more = rep["no_result_count"] - len(rep["no_result"])
             print(f"Runs without a result ({rep['no_result_count']}): " + ", ".join(rep["no_result"]) + (f" and {more} more" if more > 0 else ""))

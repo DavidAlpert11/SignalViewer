@@ -508,7 +508,7 @@ function DemoControls() {
         <button className={`btn ${p?.converged ? "outline" : "primary"} sm dm-next`} disabled={running || !p || p.exhausted} onClick={() => { void demoAction("next"); }}>{t("rcRun", { k: (p?.round ?? 0) + 1 })}</button>
         <button className="btn outline sm dm-run" disabled={running || !p || p.exhausted || p.converged} onClick={() => { void demoAction("run"); }}>{t("dmRun")}</button>
         {running ? <button className="btn outline sm" onClick={() => { void demoAction("stop"); }}>{t("dmStop")}</button>
-          : <button className="btn ghost sm dm-reset" disabled={!p?.round} onClick={() => { void demoAction("reset"); }}><Icon.Reset /> {t("dmReset")}</button>}
+          : <button className="btn ghost sm dm-reset" disabled={!p?.round} onClick={() => { void confirmAsk(t("dmResetTitle"), t("dmResetText", { n: p?.round ?? 0 }), t("dmResetYes")).then((yes) => { if (yes) void demoAction("reset"); }); }}><Icon.Reset /> {t("dmReset")}</button>}
       </div>
       {p && (
         <div className={`dm-strip${running ? " busy" : ""}`} role="status" data-done={p.runs.done} data-round={p.round}>

@@ -239,6 +239,8 @@ export type MergeBy = "app" | "file" | "command";
 /** EV4: a run as the live table shows it */
 export type LiveState = "pending" | "queued" | "running" | "done" | "failed" | "timed_out" | "missing" | "submitted";
 /** EV4: the check of a round (round_<k>/round_report.json) */
+/** Start over: where the rounds went, and - when they were elsewhere - the result files */
+export interface StartedOver { moved_to: string; moved: number; results?: string[]; files?: number }
 export interface RoundReport {
   round: number; sent: number; back: number; missing: number; running: number; timed_out: number;
   failed: { run_id: string; code: number | null; timed_out: boolean; reason?: string }[];
@@ -251,6 +253,8 @@ export interface RoundReport {
   partial?: boolean;
   /** B2: the runs without a result (the first ones; no_result_count says how many) */
   no_result?: string[]; no_result_count?: number;
+  /** results read before whose files have moved aside since (the folder emptied): they stay; where: the folders they are in */
+  kept?: { n: number; where: string };
   /** B4: the empty lines / rows of empty cells the results files had (skipped), by file and line */
   skipped?: SkippedRows;
   /** B3 - B7: the rows against the inputs their runs were sent */

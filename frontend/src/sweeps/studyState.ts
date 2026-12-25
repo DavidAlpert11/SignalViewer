@@ -5,6 +5,7 @@ import { recipeFiles } from "./recipe";
 import { asOption } from "./columnRoles";
 import { removeOption } from "./options";
 import type { Group } from "./groups";
+import { landed } from "./heldSets";
 import type { KeptStudy } from "./keptStudies";
 import { getPrefValue, setPref } from "../prefs";
 import { OUTPUT_AGGS } from "./model";
@@ -32,7 +33,7 @@ export interface StudyPanelState {
   status: LauncherStatusResult | null;
   demoProgress: DemoProgress | null;
   loopProgress: LoopProgress | null;
-  pinned: number | null;              // the ranked row opened
+  pinned: string | null;              // the ranked row opened, by its values (a new round moves the rows)
   busy: boolean;
   error: string;
   /** C6 *I have results*: what the backend guessed from the table (the values seen, for Set up) */
@@ -155,7 +156,7 @@ export function formulaColumns(expr: string): string[] {
 
 /** What undo brings back: the columns' roles and scales (by name), the question, and the parts of
  *  the view that change what is shown. Not where one is (step, tab, open set, map axes, follow). */
-const UNDO_VIEW = ["mode", "axes", "colorBy", "filters", "filterTab", "reversed", "scales", "hideConstant", "hideFlat", "rerun", "rerunSplit", "onlyMissing", "scope",
+const UNDO_VIEW = ["mode", "axes", "colorBy", "filters", "filterTab", "reversed", "scales", "hideConstant", "hideFlat", "rerun", "rerunIds", "rerunSplit", "onlyMissing", "scope",
   "onlyHolding", "show", "tableColumns", "tableSort", "maps", "scatters", "groups", "desk"] as const;
 type UndoView = Pick<View, (typeof UNDO_VIEW)[number]>;
 interface Snap { roles: Record<string, { role: Role; scale: Scale }>; question: Question; view: UndoView }
@@ -186,7 +187,7 @@ export function changedKind(a: Study, b: Study): string {
 /** A study with a snapshot put back. */
 export function applySnap(s: Study, snap: Snap): Study {
   return { ...s, columns: s.columns.map((c) => (snap.roles[c.name] ? { ...c, ...snap.roles[c.name] } : c)),
-    question: snap.question, view: { ...s.view, ...snap.view } };
+    question: snap.question, view: s.answer ? landed({ ...s.view, ...snap.view }, null, s.answer) : { ...s.view, ...snap.view } };
 }
 
 /** A study as saved (.svsweep): which table, the columns' roles and scales, the question and the view. */
@@ -195,7 +196,7 @@ export interface SavedStudy {
   path: string;
   columns: { name: string; role: Role; scale: Scale }[];
   question: Question;
-  view: Omit<View, "pinned">;
+  view: Omit<View, "pinned" | "pinnedId">;
   merged?: { path: string; prefer: "new" | "old" | "both" }[];
   log?: LogEntry[];
   iterations?: Iteration[];
@@ -489,8 +490,8 @@ export function nextAxes(axes: string[], prev: Answer | null, a: Answer, q: Ques
 
 /** A study as a .svsweep document (also what autosave keeps). */
 export function savedOf(s: Study): SavedStudy {
-  const { pinned: _p, ...view } = s.view;
-  void _p;
+  const { pinned: _p, pinnedId: _i, ...view } = s.view;
+  void _p; void _i;
   // the tables that can be made again (rows handed over cannot)
   const kept = s.tables.filter((x) => recipeFiles(x.recipe).length);
   const use = Math.max(0, kept.indexOf(s.tables[s.use]));

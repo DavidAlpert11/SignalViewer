@@ -298,6 +298,8 @@ def of_table(path: str, study: Any = None) -> Optional[Counting]:
             c = None
     if not said:
         return c
+    if c is not None and isinstance(said.get("rename"), dict):    # a rename not saved yet: the table has the names of now
+        c = replace(c, twins={str(a): str(b) for a, b in said["rename"].items()})
     return with_choices(c if c is not None else Counting(), said)
 
 

@@ -99,7 +99,7 @@ import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer,
 import type { OptionNode, OptionTreeAnswer } from "./options";
 
 /** The study a table belongs to and its choices of what is counted (backend svcore/counted.of_table). */
-export interface CountsBlock { path: string; table: string; not_counted: number[]; left_out: number[]; gone_on_without: number[]; tables_not_counted: string[] }
+export interface CountsBlock { path: string; table: string; not_counted: number[]; left_out: number[]; gone_on_without: number[]; tables_not_counted: string[]; /** the names of now, saved or not: the program's -> the study's */ rename?: Record<string, string> }
 
 /** What the server is asked: the roles of the columns and the question. */
 export interface WireQuestion {

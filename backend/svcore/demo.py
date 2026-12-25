@@ -22,7 +22,7 @@ import json
 import os
 import shutil
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -38,6 +38,15 @@ def workdir(src_study: str) -> str:
     """Where a demo study runs: the app folder, one folder per demo study."""
     key = hashlib.sha1(os.path.abspath(src_study).encode("utf-8")).hexdigest()[:8]
     return os.path.join(os.path.expanduser("~"), ".signalviewer", "smart_sweep_demo", key)
+
+
+def reset(src_study: str) -> Tuple[studies.Study, str]:
+    """Start the demo again from nothing: (its new work copy, where the one before is kept - "": there was none)."""
+    top, name = os.path.split(workdir(src_study))
+    was = {d for d in (os.listdir(top) if os.path.isdir(top) else []) if d.startswith(name + "_old_")}
+    s = prepare(src_study, reset=True)
+    new = sorted({d for d in os.listdir(top) if d.startswith(name + "_old_")} - was)
+    return s, os.path.join(top, new[-1]) if new else ""
 
 
 def prepare(src_study: str, reset: bool = False) -> studies.Study:
