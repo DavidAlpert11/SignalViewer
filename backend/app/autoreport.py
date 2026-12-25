@@ -349,9 +349,9 @@ def _chain_text(scan: Dict[str, Any], W: Dict[str, str], notes: bool, for_file: 
     who = _flight_line(scan, W, flights)
     if who:
         out.append(who)
-    if not for_file:
-        out.append(W["rpIntroChain"])
     out += ["[[answer]]"] + ([] if many else ["[[chain strip%s]]" % one]) + ["[[summary]]"]
+    if not for_file:                  # what a person adds stands under what was found, never in place of it
+        out.append(W["rpIntroChain"])
     if not many:
         out += _flight_body(scan, W, one, "##", "")
     else:

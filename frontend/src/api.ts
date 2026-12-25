@@ -296,7 +296,7 @@ export interface ChainResult {
 export interface MovingParts { t0: number; t1: number; parts: { node: string; axis: "x" | "y" | "z"; deg: number[]; signal: string }[] }
 /** `lead`: all of it (the report's); `brief`: without what was looked at, which `looked` says */
 /** where the first item of a recording's list is on a map, by its number there (backend/app/departure_marks.py) */
-export interface RunMark { n: number; t: number | null; lat: number; lon: number; alt: number | null; color: string; what: string }
+export interface RunMark { /** the place itself, not where the vehicle was */ aim?: boolean; n: number; t: number | null; lat: number; lon: number; alt: number | null; color: string; what: string }
 /** What a stage of a run came to (backend/app/stage_cards.py): `ok` its answer where nothing departs, a small table that proves it */
 export interface StageCard { ok: string; cols: string[]; rows: { cells: string[]; off: boolean; ids: string[]; t: number | null }[]; foot: string }
 /** The one list of what stands out in a recording (backend/app/departures.py `listed`); `flags`: the recording's own flags
@@ -320,7 +320,7 @@ export interface RunAnswer extends Compared {
   /** WA-12: what came and went with the navigation's largest gap (backend/app/run_gaps.py), in the page's words */
   why?: string | null;
   /** what the heights are read as above (backend/app/heightprofile.py): the sea, the place it began, or on the ground */
-  heights?: { ref: "msl" | "home" | "agl" | "ground"; under: number } | null;
+  heights?: { ref: "msl" | "home" | "agl" | "ground"; under: number; /** local metres: the altitude of the corner they are counted from */ corner?: number } | null;
   /** the report's first screen, in the server's words (backend/app/departures.py): how it ended, the heaviest departures (three
    *  at most), the first alone, what the navigation was compared with */
   front?: { mark?: RunMark | null; end: string; lines: string[]; more: number; short: string; against: string;

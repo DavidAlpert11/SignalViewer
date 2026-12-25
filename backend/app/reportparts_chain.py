@@ -26,9 +26,9 @@ STATUS = {"en": {"ok": "○ sound", "limit": "◐ limited", "doubt": "? doubtful
                  "partial": "◐ partly checked"},
           "he": {"ok": "○ תקין", "limit": "◐ מגבלה", "doubt": "? מפוקפק", "error": "⚠ חורג", "inactive": "– לא פעיל", "none": "– לא נבדק",
                  "partial": "◐ נבדק בחלקו"}}
-STAGE = {"en": {"sixdof": "6-DOF on its own", "model": "Model data", "sensors": "Sensors", "navigation": "Navigation", "guidance": "Guidance",
+STAGE = {"en": {"sixdof": "Physics model", "model": "Model data", "sensors": "Sensors", "navigation": "Navigation", "guidance": "Guidance",
                 "control": "Control", "actuators": "Actuators (servos)", "mixer": "Mixer", "mission": "Mission"},
-         "he": {"sixdof": "ה-6DOF לבדו", "model": "נתוני המודל", "sensors": "חיישנים", "navigation": "ניווט", "guidance": "הנחיה",
+         "he": {"sixdof": "המודל הפיזיקלי", "model": "נתוני המודל", "sensors": "חיישנים", "navigation": "ניווט", "guidance": "הנחיה",
                 "control": "בקרה", "actuators": "מפעילים (סרווים)", "mixer": "מיקסר", "mission": "משימה"}}
 KIND = {"en": {"accel": "acceleration", "altitude": "altitude", "climb": "climb", "speed": "speed", "course": "course", "path": "path",
                "attitude": "attitude", "rate": "rate", "alt": "alt", "velocity": "velocity", "mass": "mass", "thrust": "thrust", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
@@ -71,7 +71,7 @@ EVENT = {"en": {"nan": "missing values", "gap": "time gaps", "jump": "jumps", "r
 WHY: Dict[str, Dict[str, str]] = {
     "en": {
         "unreadable": "could not be checked: {e}",
-        "poor": "off its command {n}× for {time} s in all - first {t0}–{t1} s, up to {peak} {u} there, its delay taken out, at {tPeak} s",
+        "poor": "off its command by up to {peak} {u}, at {tPeak} s; {n}× for {time} s in all, the first at {t0}–{t1} s",
         "closing": "closes on its command steadily ({rate}/s on average; {n}×, first {t0}–{t1} s): a slow response or its own rate limit, not a failure",
         "brief": "behind its command's steps for a moment ({n}×, at most {longest} s): slower than its steps",
         "rate": "held back by its rate limit",
@@ -187,16 +187,16 @@ WHY: Dict[str, Dict[str, str]] = {
         "innovOver": "{n} test ratio(s) over the gate - {name} over 1 for {share} of the time (more than {lim} %), up to {max} at {t} s",
         "innovOk": "{n} innovations / test ratios recorded, none over the gate (largest ratio {max})",
         # the rule is svcore/nav_judge.py's: against the vehicle's GNSS, or the uncertainty the filter logged of itself
-        "navOffGnss": "up to {max} m from the truth, from {t0} s: {k} × the usual error of {name} with its delay taken out ({n} m){s}",
+        "navOffGnss": "up to {max} m from the truth, from {t0} s: {k} × what {name} itself is usually off by ({n} m){s}",
         "navOffSigma": "up to {max} m from the truth, from {t0} s: {k} × the uncertainty it logged of itself",
         "navOffOthers": "up to {max} m from the truth, from {t0} s: {k} × the farthest any other solution went ({n} m)",
-        "navHeightOffGnss": "its height up to {max} m from the truth's, from {t0} s: {k} × the usual error of {name} ({n} m)",
+        "navHeightOffGnss": "its height up to {max} m from the truth's, from {t0} s: {k} × what {name} itself is usually off by ({n} m)",
         "navHeightOffSigma": "its height up to {max} m from the truth's, from {t0} s: {k} × the uncertainty it logged of itself",
         "navNotBack": "it did not come back after the GNSS did, at {t} s",
         "navNumber": "up to {max} m from the truth, at {t} s (no GNSS and no logged uncertainty to judge it by)",
         "navLost": "{lost}",
         "navLate": "{v} s late, taken out before it was judged",
-        "navVelOffGnss": "its velocity up to {max} m/s from the truth's on {axis}, from {t0} s: {k} × the usual error of the GNSS's own velocity",
+        "navVelOffGnss": "its velocity up to {max} m/s from the truth's on {axis}, from {t0} s: {k} × what the GNSS's own velocity is usually off by",
         "navVelOffSigma": "its velocity up to {max} m/s from the truth's on {axis}, from {t0} s: {k} × the uncertainty it logged of itself",
         "navAttOffSigma": "its attitude up to {max}° from the truth's in {axis}, from {t0} s: {k} × the uncertainty it logged of itself",
         "navVelSteady": "a velocity offset of {v} m/s on {axis} throughout",
@@ -248,7 +248,7 @@ WHY: Dict[str, Dict[str, str]] = {
     },
     "he": {
         "unreadable": "לא ניתן לבדוק: {e}",
-        "poor": "סוטה מהפקודה {n} פעמים, {time} ש' בסך הכול - לראשונה {t0}–{t1} ש', עד {peak} {u} שם, בלי ההשהיה שלו, ב-{tPeak} ש'",
+        "poor": "סוטה מהפקודה עד {peak} {u}, ב-{tPeak} ש'; {n} פעמים, {time} ש' בסך הכול, לראשונה ב-{t0}–{t1} ש'",
         "closing": "נסגר על הפקודה בהתמדה ({rate}/ש' בממוצע; {n} פעמים, לראשונה {t0}–{t1} ש'): תגובה איטית או גבול הקצב שלו, לא כשל",
         "brief": "מפגר רגע אחרי מדרגות הפקודה ({n} פעמים, לכל היותר {longest} ש'): איטי מהמדרגות",
         "rate": "מוגבל בגבול הקצב שלו",
@@ -363,7 +363,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "navActive": "הכלי טס לפי (הקרוב ל-{main}): {segs}",
         "innovOver": "{n} יחסי בדיקה מעל השער - {name} מעל 1 ב-{share} מהזמן (יותר מ-{lim} %), עד {max} ב-{t} ש'",
         "innovOk": "{n} חידושים / יחסי בדיקה הוקלטו, אף אחד לא מעל השער (היחס הגדול {max})",
-        "navOffGnss": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} מהשגיאה הרגילה של {name} בלי ההשהיה שלו ({n} מ'){s}",
+        "navOffGnss": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} ממה ש-{name} עצמו סוטה בדרך כלל ({n} מ'){s}",
         "navOffSigma": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} מאי הוודאות שהוא עצמו רשם",
         "navOffOthers": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} מהרחוק ביותר שפתרון אחר הגיע אליו ({n} מ')",
         "navHeightOffGnss": "הגובה שלו עד {max} מ' מגובה האמת, מ-{t0} ש': פי {k} מהשגיאה הרגילה של {name} ({n} מ')",
@@ -716,9 +716,9 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
             from app.run_gaps import reason
             r["answer"]["why"] = (reason(store, rid, lang, "nav") or {}).get("said")
         r["answer"]["said"] = run_nav.words(r["answer"], lang)
-        from app.sites import heights_drawn
+        from app.sites import heights_drawn, heights_of_local
         flown = next((o for o in [p.get("truth"), *p["navigation"], *p["receivers"]] if o), None) if not unplaced else None
-        r["answer"]["heights"] = heights_drawn(store, rid, flown["picks"]) if flown and flown.get("pos") == "lla" and not flown.get("local") else None
+        r["answer"]["heights"] = heights_drawn(store, rid, flown["picks"]) if flown and flown.get("pos") == "lla" and not flown.get("local") else heights_of_local(store, rid, flown) if flown else None
     except Exception:                                    # the stages stand without it
         log.warning("the run's answer could not be made", exc_info=True)
         r["answer"] = None
@@ -887,7 +887,10 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         return
     if want == "method":
         from app.reportparts_method import method
+        n = len(p.md)
         method(p, files, L)
+        if len(p.md) > n and p.md[n][:1] not in "|-#[!<":
+            p.md[n] = SOUND * 2 + p.md[n]                # what the marks mean is no mark of this section
         return
     if want == "identify":
         from app.reportparts_identify import identify
@@ -951,6 +954,9 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         _mission_runs(p, results, L)
 
 
+SOUND = "\u2063"             # before a stage's answer that says nothing is off: seen by nobody, read by the page's folding
+
+
 def _answer(p: Part, r: Dict, s: str, many: bool) -> None:
     """GEN 8: a stage opens with its one answer and the small table that proves it (app/stage_cards.py) - the page's own words;
     everything else of the stage follows, closed in a page that folds."""
@@ -970,7 +976,7 @@ def _answer(p: Part, r: Dict, s: str, many: bool) -> None:
     own = stage_head(d, s, p.lang)
     head = own[1] + "." if own else card["ok"]
     if head:
-        p.say("**%s**" % head)
+        p.say(("" if own else SOUND) + "**%s**" % head)      # (its section's mark follows this sentence, not its table: reportdoc._fold)
     if card["rows"]:
         p.say(table(card["cols"], [["**%s**" % c if x["off"] and not i else c for i, c in enumerate(x["cells"])] for x in card["rows"]]))
     if card["foot"]:
@@ -1700,9 +1706,13 @@ def _strip(p: Part, files: List[str], L: str):
             if ch.RANK.get(row["status"], 0) > ch.RANK.get(worst.get(row["stage"], "none"), 0):
                 worst[row["stage"]] = row["status"]
         cells = []
+        from app.reportparts_verdicts import doc_departures
+        off = {x["stage"] for q in doc_departures(p, rid)["items"] for x in [q, *q["with"]]}
         for s in ch.STAGES:
             if s not in r["stages"] or s not in worst:
                 continue
+            if s not in off and s not in ("model", "mission"):          # a mark follows the one list, as the tabs' do
+                worst[s] = "ok"
             name = STAGE[L][s]
             cells.append("%s %s" % (_MARK.get(worst[s], "–"), "[%s](#%s)" % (name, at[s]) if at.get(s) else name))
         if cells:

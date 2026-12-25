@@ -13,7 +13,8 @@ import { addable, asAim, candidateObject, byPosition, heldAims, resolveFrames, c
 import { setpointPairs } from "./desired";
 import { classOfSegment, detectObjects, parseName, QUAT, type Candidate } from "./objectDetect";
 import { api, type ChainElement, type ChainResult } from "./api";
-import { CHAIN_MARK, chainTabs } from "./chainTabs";
+import { CHAIN_MARK, chainTabs, stageMark } from "./chainTabs";
+import { tabRun } from "./tabRun";
 import { chainOpts } from "./autoSettings";
 import { chainAsked } from "./standouts";
 import { mapKinds, mapProfile } from "./mapProfile";
@@ -200,6 +201,12 @@ async function drawRunMap(run: RunInfo, ch: ChainResult | null): Promise<string 
   // a receiver's track (its noise hides the others) is one press away in the map's + Add an object. The truth is the
   // reference and the first navigation solution is measured against it. Then the navigation, then the other stages
   const cands = detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c));
+  const high = ch?.answer?.heights;
+  // local metres that nothing places: on a plain ground, in metres; and those whose corner's altitude does not fit the ground there stand
+  // on it as they are written, above their own corner
+  const nowhere = !cands.length && !!ch?.plan.unplacedLocal?.length;
+  if (nowhere) cands.push(...detectObjects(run).candidates.filter((c) => (c.pos === "ned" || c.pos === "enu") && !c.origin && !c.badUnit && !onSomeMap(c)).map((c) => ({ ...c, origin: { at: [0, 0, 0] as [number, number, number], via: "", rule: "site" as const } })));
+  else if (high?.ref === "home" && high.corner !== undefined) for (const [i, c] of cands.entries()) if (c.origin?.at) cands[i] = { ...c, origin: { ...c.origin, at: [c.origin.at[0], c.origin.at[1], 0] } };
   const flown = cands.some((c) => c.cls === "truth" || c.cls === "navigation");
   // ... except the receiver the navigation is compared with where there is no truth: what is said over the map is on it
   const ref = ch?.answer?.said ? ch.answer.ref : null;
@@ -214,9 +221,9 @@ async function drawRunMap(run: RunInfo, ch: ChainResult | null): Promise<string 
       // WA-7: read in space, and nothing over it but the vehicle and its modes - the boxes are a press away in its bar
       for (const p of tb?.plots ?? []) if (p.id === plotId) Object.assign(p, { relief: true, relHidden: true, showReadout: false });
       // GEN 7: a track is never drawn under the ground - the server says what its heights are above, the object's window changes it
-      const high = ch?.answer?.heights?.ref;
-      if (high === "home" || high === "ground") for (const p of tb?.plots ?? []) if (p.id === plotId) for (const o of p.objects ?? [])
-        if (o.lat.startsWith(`${run.id}/`)) { if (high === "home") o.altRef = "home"; else o.alt = null; }
+      if (nowhere) for (const p of tb?.plots ?? []) if (p.id === plotId) p.ground = "grid";
+      if (high?.ref === "home" || high?.ref === "ground") for (const p of tb?.plots ?? []) if (p.id === plotId) for (const o of p.objects ?? [])
+        if (o.lat.startsWith(`${run.id}/`) || high.corner !== undefined) { if (high.ref === "home") o.altRef = "home"; else o.alt = null; }
       return ws; });
   }
   return mapTab;
@@ -227,7 +234,16 @@ export async function placeRun(runId: string): Promise<void> {
   const st = useApp.getState(), run = st.runs.find((r) => r.id === runId);
   if (!run) return;
   const ch = await api.chain(runId, st.lang, chainOpts(st.autoEvents)).catch(() => null);
+  // it was drawn somewhere else (or on no place at all): that map goes, and the new one stands where it stood
+  const was = st.ws.tabs.findIndex((x) => x.check === "map" && tabRun(x, st.runs) === runId), old = st.ws.tabs[was];
+  const made = [...new Set((old?.plots ?? []).flatMap((p) => p.objects ?? []).flatMap((o) => [o.lat, o.lon, o.alt ?? ""]))].filter((i) => i.startsWith("derived/"));
+  if (old) useApp.getState().commit((ws) => { const x = ws.tabs.find((q) => q.id === old.id); if (x) for (const p of x.plots) p.objects = []; return ws; });
   const tab = await drawRunMap(run, ch);
+  if (old && tab) {
+    actions.closeTab(old.id);
+    for (const i of made) await api.deleteDerived(i.slice("derived/".length)).then((r) => useApp.setState({ runs: r.runs })).catch(() => { /* another plot has it */ });
+  }
+  if (tab) actions.moveTab(tab, Math.max(0, was));
   if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [runId]: { lang: st.lang, version: run.version ?? "", res: ch } } }));
   if (tab) actions.switchTab(tab);
 }
@@ -244,17 +260,21 @@ async function endToEnd(run: RunInfo) {
   // AF2: the kind the map's objects were set to judges the chain, as a report's [[profile X]] does
   try { ch = await chainAsked(run.id, api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs)))); } catch { ch = null; }
   const mapTab = await drawRunMap(run, ch);
-  await navigationCheck(run, ch);
+  // a person who went to another recording meanwhile is not brought back: its tabs are made, and stand
+  let away: string | null = null;
+  const look = () => { const now = useApp.getState(), at = activeTab(now.ws), of = tabRun(at, now.runs); if (mapTab && of && of !== run.id) away = at.id; };
+  await navigationCheck(run, ch, look);
   if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res: ch! } } }));
   const tabs = ch ? chainTabs(ch, (k) => { const w = `chkIs_${k}`, s = translate(L, w as TKey); return s === w ? "" : s; }) : [];
-  if (ch && tabs.length) { await turnsDrawn(tabs, ch); actions.plotTabs(tabs); }
+  if (ch && tabs.length) { await turnsDrawn(tabs, ch); if (!away) look(); actions.plotTabs(tabs); }
   else endToEndByNames(run);
-  if (mapTab) actions.switchTab(mapTab);
+  if (away ?? mapTab) actions.switchTab((away ?? mapTab)!);
   // IN1: the site the mission is judged against - its bodies and points to inspect on every map
   if (ch?.site?.places.length) actions.addPlaces(ch.site.places, "session", true);
   if (ch?.site?.error) useApp.getState().toast({ kind: "error", text: translate(L, "gncSiteError", { e: ch.site.error }) });
   // N16b: a recording that ends in the air - the fall to the ground beside its track on the map
-  const end = ch ? Object.values(ch.stages).flatMap((s) => s?.elements ?? []).find((e) => e.kind === "end") : undefined;
+  // - only where something stands out: a flight in which nothing did ended there because its recording did (Tools draws the fall when asked)
+  const end = ch && (ch.answer?.front?.list?.n ?? 1) > 0 ? Object.values(ch.stages).flatMap((s) => s?.elements ?? []).find((e) => e.kind === "end") : undefined;
   if (end) {
     const plot = mapPlots().find((p) => p.objects?.some((o) => o.lat === end.ids[0]));
     const o = plot?.objects?.find((x) => x.lat === end.ids[0]);
@@ -330,17 +350,26 @@ function endToEndByNames(run: RunInfo) {
 
 /** GEN 8: how far the solution that went farthest was from what it is compared with, over time (m, on the ground, by the Earth's
  *  own radii there) - the first question about a navigation is not whether it agrees with itself. null: nothing to compare with. */
-async function positionError(run: RunInfo, ch: ChainResult): Promise<{ id: string; name: string; ref: string } | null> {
-  const c = detectObjects(run).candidates, of = (n?: string | null) => c.find((x) => n && x.name === n && x.pos === "lla" && x.picks.lat && x.picks.lon);
+async function positionError(run: RunInfo, ch: ChainResult): Promise<{ id: string; up?: string; name: string; ref: string } | null> {
+  const c = detectObjects(run).candidates, of = (n?: string | null) => c.find((x) => n && x.name === n && ((x.pos === "lla" && x.picks.lat && x.picks.lon) || (x.pos === "ned" || x.pos === "enu") && x.picks.px && x.picks.py));
   const ref = of(ch.answer?.ref), nav = of(ch.answer?.nav[0]?.name);
-  if (!ref || !nav || ref === nav) return null;
-  const e2 = "(1 - 0.00669438 * sin(rad(v0)) * sin(rad(v0)))";
-  const expr = `hypot(rad(v2 - v0) * 6335439.327 / ${e2} ** 1.5, rad(v3 - v1) * 6378137 / sqrt(${e2}) * cos(rad(v0)))`;
-  const grp = freeGroup(`${nav.name} check`.replace(/\//g, "∕"), useApp.getState().runs, ["position"]);
-  try {
-    const r = await api.createDerived("expr", [ref.picks.lat!.id, ref.picks.lon!.id, nav.picks.lat!.id, nav.picks.lon!.id], { expr, text: `${nav.name} − ${ref.name}`, group: grp }, `${grp}.position`, "m");
+  if (!ref || !nav || ref === nav || ref.pos !== nav.pos) return null;
+  const local = ref.pos !== "lla", [y, x, z] = local ? (["px", "py", "pz"] as const) : (["lat", "lon", "alt"] as const);
+  // the error is a signal of its own: over the ground, and its height with its sign
+  const up = async (grp: string) => {
+    const a = ref.picks[z]?.id, b = nav.picks[z]?.id;
+    if (!a || !b) return undefined;
+    const r = await api.createDerived("expr", [a, b], { expr: ref.pos === "ned" ? "v0 - v1" : "v1 - v0", text: `${nav.name} − ${ref.name}`, group: grp }, `${grp}.height`, "m");
     useApp.setState({ runs: r.runs });
-    return { id: r.id, name: nav.name, ref: ref.name };
+    return r.id;
+  };
+  const e2 = "(1 - 0.00669438 * sin(rad(v0)) * sin(rad(v0)))";
+  const expr = local ? "hypot(v2 - v0, v3 - v1)" : `hypot(rad(v2 - v0) * 6335439.327 / ${e2} ** 1.5, rad(v3 - v1) * 6378137 / sqrt(${e2}) * cos(rad(v0)))`;
+  const grp = freeGroup(`${nav.name} check`.replace(/\//g, "∕"), useApp.getState().runs, ["position", "height"]);
+  try {
+    const r = await api.createDerived("expr", [ref.picks[y]!.id, ref.picks[x]!.id, nav.picks[y]!.id, nav.picks[x]!.id], { expr, text: `${nav.name} − ${ref.name}`, group: grp }, `${grp}.position`, "m");
+    useApp.setState({ runs: r.runs });
+    return { id: r.id, up: await up(grp).catch(() => undefined), name: nav.name, ref: ref.name };
   } catch { return null; }                                                      // the tab stands with its other plots
 }
 
@@ -366,7 +395,7 @@ async function turnsDrawn(tabs: ReturnType<typeof chainTabs>, ch: ChainResult): 
 /** N7: the navigation's consistency checks as signals - each residual's size over time (op "navcheck") in a plot of its
  *  own with its threshold (Settings ▸ Events found by themselves) as the plot's limit, in a new tab; the stretches over it
  *  are in the events too. */
-async function navigationCheck(run: RunInfo, ch: ChainResult | null = null): Promise<string[]> {
+async function navigationCheck(run: RunInfo, ch: ChainResult | null = null, before?: () => void): Promise<string[]> {
   const nav = navInputs(run);
   const st = useApp.getState();
   const off = ch ? await positionError(run, ch) : null;      // first how far it was from what it is compared with, then its own soundness
@@ -380,12 +409,19 @@ async function navigationCheck(run: RunInfo, ch: ChainResult | null = null): Pro
     made.push({ id: r.id, check: c.check });
   }
   if (!made.length && !off) return [];
+  // what the answer speaks of is the first plot: the height's error where the height is what left
+  const high = ch?.answer?.front?.list?.items.find((q) => q.stage === "navigation")?.id.match(/^(left:up|height):/);
+  const errors = (e: NonNullable<typeof off>) => {
+    const own = [{ title: translate(st.lang, "navTitle_off", { name: e.name, ref: e.ref }), ids: [e.id] }, ...(e.up ? [{ title: translate(st.lang, "navTitle_high", { name: e.name, ref: e.ref }), ids: [e.up] }] : [])];
+    return high && own[1] ? [own[1], own[0]] : own;
+  };
   // only the physics model is recorded: it is checked against itself, and no navigation is said to be there
   const model = !!ch && !ch.plan.stages.includes("navigation");
   // (its mark, as every other stage's tab has one: without it the navigation read as passed)
-  const mark = ch ? `${CHAIN_MARK[ch.stages[model ? "sixdof" : "navigation"]?.status ?? "none"] ?? "?"} ` : "";
+  const mark = ch ? `${stageMark(ch, model ? "sixdof" : "navigation")} ` : "";
+  before?.();
   actions.plotTabs([{ name: mark + translate(st.lang, model ? "fndModelTab" : "fndNavTab"), check: model ? "sixdof" : "navigation", cols: 1, ...(off && made.length > 1 ? { fold: 1 } : {}), plots: [
-    ...(off ? [{ title: translate(st.lang, "navTitle_off", { name: off.name, ref: off.ref }), ids: [off.id] }] : []),
+    ...(off ? errors(off) : []),
     ...made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] }))] }]);
   // each residual's threshold as its limit: drawn, and its stretches among the events
   useApp.getState().commit((ws) => {
@@ -509,6 +545,7 @@ export const FIND_LABEL: Record<FindId, TKey> = {
   pairs: "fndPairs", objects: "fndObjects", truthnav: "fndTruthNav", navcheck: "fndNavCheck", angles: "fndAngles", states: "fndStates", copies: "fndCopies",
   effort: "fndEffort", bytes: "fndBytes", envelope: "fndEnvelope",
 };
+export const findLabel = (t: (k: TKey, p?: Record<string, string | number>) => string, f: Pick<Find, "id" | "n">) => (f.id === "gnc" && f.n === 1 ? t("fndGncOne") : t(FIND_LABEL[f.id], { n: f.n }));
 
 const derivedSignals = () => useApp.getState().runs.find((r) => r.format === "derived")?.signals ?? [];
 /** Every map / 3D plot of every tab. */

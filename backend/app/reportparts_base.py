@@ -223,9 +223,10 @@ S: Dict[str, Dict[str, Any]] = {
         "ans_fail1": "**The answer:** one problem to look at - {top}{warn}.",
         "ans_fail": "**The answer:** {n} problems to look at - the largest: {top}{warn}.",
         "ans_warn_tail1": "; and one warning", "ans_warn_tail": "; and {n} warnings",
-        "ans_warn1": "**The answer:** no problem found; one point to check - {top}.",
-        "ans_warn": "**The answer:** no problem found; {n} points to check - the largest: {top}.",
+        "ans_warn1": "**The answer:** nothing stands out. One point worth knowing: {top}.",
+        "ans_warn": "**The answer:** nothing stands out. {n} points worth knowing, the largest: {top}.",
         "ans_ok": "**The answer:** nothing out of the ordinary was found - no problem and no warning in what the parts below checked.",
+        "ans_found": "**The answer:** {top}.", "ans_found_too": "**What stands out in the recording:** {top}.", "ans_found_rest": "Also: {list}.",
         "ans_glance": "**At a glance:**",
         "facts": {"lag": "Test after reference", "files": "Files", "dur": "Duration", "trav": "Travelled", "far": "Farthest from the start", "high": "Highest above the start",
                   "speed": "Fastest", "mode": "Most of the time", "req": "Requirements met", "pairs": "Commanded / measured pairs",
@@ -699,9 +700,10 @@ S: Dict[str, Dict[str, Any]] = {
         "ans_fail1": "**התשובה:** בעיה אחת לבדיקה - {top}{warn}.",
         "ans_fail": "**התשובה:** {n} בעיות לבדיקה - הגדולה שבהן: {top}{warn}.",
         "ans_warn_tail1": "; ועוד אזהרה אחת", "ans_warn_tail": "; ועוד {n} אזהרות",
-        "ans_warn1": "**התשובה:** לא נמצאה בעיה; נקודה אחת לבדיקה - {top}.",
-        "ans_warn": "**התשובה:** לא נמצאה בעיה; {n} נקודות לבדיקה - הגדולה שבהן: {top}.",
+        "ans_warn1": "**התשובה:** שום דבר לא בולט. נקודה אחת שכדאי להכיר: {top}.",
+        "ans_warn": "**התשובה:** שום דבר לא בולט. {n} נקודות שכדאי להכיר, הגדולה שבהן: {top}.",
         "ans_ok": "**התשובה:** לא נמצא דבר חריג - אין בעיה ואין אזהרה במה שהחלקים שלהלן בדקו.",
+        "ans_found": "**התשובה:** {top}.", "ans_found_too": "**מה בולט בהקלטה:** {top}.", "ans_found_rest": "ועוד: {list}.",
         "ans_glance": "**במבט אחד:**",
         "facts": {"lag": "הניסוי אחרי הייחוס", "files": "קבצים", "dur": "משך", "trav": "מרחק שעבר", "far": "הכי רחוק מההתחלה", "high": "הגובה המרבי מעל ההתחלה",
                   "speed": "המהירות הרבה ביותר", "mode": "רוב הזמן", "req": "דרישות שעמדו", "pairs": "זוגות פקודה / מדידה",
@@ -1258,6 +1260,7 @@ class Part:
         self.app_maps: Dict[str, Dict[str, Any]] = {}    # the app's own map of a recording, by its id (the part item's "appMaps")
         self.anchors: Dict[str, str] = {}               # [[chain strip]]: a stage's section anchor (expand_all)
         self.level = 1                                   # AR 4: the heading level the part sits under (its own go under it)
+        self.only: set = set()                           # the recordings a report of some of the open ones is about, by name (expand_all)
         self.doc_parts: set = set()                      # AR 2: the parts the document has ([[overview]] leaves the map's to it)
 
     def say(self, text: str):

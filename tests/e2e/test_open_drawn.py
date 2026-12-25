@@ -37,10 +37,10 @@ def test_a_run_opens_on_the_map_and_its_stages_follow_the_check(drawn, model):
     with open(os.path.join(pg.env["data"], f"run_{model}.csv"), "w", encoding="utf-8") as f:
         f.write(head.replace("6dof.", model + ".") + "\n" + rest)
     open_files(pg, f"run_{model}.csv", clear=False)
-    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name.includes('6-DOF on its own'))", timeout=150000)
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name.includes('Physics model'))", timeout=150000)
     pg.wait_for_function("(() => { const s = window.__sv.state(); return s.ws.tabs.find(t => t.id === s.ws.activeTab).name === 'Map'; })()", timeout=150000)
     names = [n.lstrip("✔✖◐?– ") for n in S(pg, "s.ws.tabs.map(t => t.name)")]
-    assert names[:5] == ["Map", "Navigation check", "Sensors", "Guidance", "Control"] and names[-1] == "6-DOF on its own", names
+    assert names[:5] == ["Map", "Navigation check", "Sensors", "Guidance", "Control"] and names[-1] == "Physics model", names
     objs = S(pg, "s.ws.tabs[0].plots.flatMap(p => (p.objects || []).map(o => o.name))")
     assert {model, "ins", "ekf", "wp", "target"} <= set(objs) and "gps" not in objs, objs
     plot = S(pg, "s.ws.tabs[0].plots.find(p => p.objects?.length)")

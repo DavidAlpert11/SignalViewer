@@ -34,7 +34,7 @@ def test_each_stage_is_one_answer_its_table_and_two_plots(pg, runs):
         assert got["big"] == "ra-one" and pg.locator(".grid > .plot").count() <= 2, (step, got)
         assert got["controls"] <= CONTROLS and got["words"] <= WORDS, (step, got)
         said[step] = pg.locator(".ra-one").inner_text()
-    assert "waypoint" in said["guidance"].lower() and said["control"] == "Every loop followed its command (4)" and said["sixdof"] == "The model agrees with itself"
+    assert "waypoint" in said["guidance"].lower() and said["control"] == "Every loop followed its command (4)" and said["sixdof"].startswith("The physics model holds together")
     _go(pg, "guidance")
     assert pg.locator(".ra-card tbody tr").count() >= 4 and pg.locator(".ra-card thead").inner_text().split() == ["To", "Nearest", "At", "(s)", "Reached"]
     # nothing is deleted: the others are drawn with one press, and Undo folds them again

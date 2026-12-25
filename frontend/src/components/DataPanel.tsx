@@ -20,7 +20,7 @@ import { fileTimeLines, shortClock } from "../fileTimes";
 import TemplateStrip from "./TemplateStrip";
 import { tx } from "../templates";
 import FoundBar from "./FoundBar";
-import { FIND_LABEL, findIn, onSomeMap, runFind } from "../found";
+import { findLabel, findIn, onSomeMap, runFind } from "../found";
 import { applySyncOffset } from "../sync";
 import { openMenu, prompt } from "./Overlays";
 import { pickPath } from "../store";
@@ -189,7 +189,7 @@ export default function DataPanel() {
       // AU1: what the app can do by itself with this file (the same finds as the panel's *Found in this file* line)
       { cmd: "file-found", label: t("fndMenu"), run: () => {}, items: (() => {
         const fs = findIn(run, runs, onSomeMap);
-        return [...(fs.length ? fs.map((f) => ({ cmd: "file-found", label: t(FIND_LABEL[f.id], { n: f.n }), run: () => { void runFind(f.id, run); } }))
+        return [...(fs.length ? fs.map((f) => ({ cmd: "file-found", label: findLabel(t, f), run: () => { void runFind(f.id, run); } }))
           : [{ cmd: "file-found", label: t("fndNone"), run: () => {}, disabled: true }]),
           // MT4: what the app finds by itself, and a recording made that way to try it
           { label: "", run: () => {}, sep: true }, { cmd: "naming", label: t("nmBuildLink"), run: () => useApp.setState({ namingOpen: true }) }];

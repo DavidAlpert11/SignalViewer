@@ -44,8 +44,9 @@ import { anglesAt, movingRun, shownKind, statedReach } from "../movingParts";
 import { ownGlb } from "../ownVehicle";
 import { poleOf, reachOf, ringSize, sceneOf, standsStill } from "../sceneSize";
 import { camHintSeen } from "../hints";
+import { gridProvider, stepOf } from "./mapGrid";
 import { depthOf, reliefLines, sideOf, sideRange } from "../relief";
-import { bodyTint, cesiumLoaded, fitRange, FLY_MS, heightAt, loadCesium, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, softwareWebGL, spanOf, TERRAIN_SIZE, turnParts, TRACK_POINTS, wholeTint, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
+import { bodyTint, cesiumLoaded, fitRange, FLY_MS, heightAt, loadCesium, markHeight, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, softwareWebGL, spanOf, TERRAIN_SIZE, turnParts, TRACK_POINTS, wholeTint, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
 
 /* The 3D view: the earth with the app's own terrain (bundled elevation) and map tiles (offline or
    online, as the map plot), the plot's objects as 3D models at the timeline's time - position,
@@ -72,14 +73,16 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const lang = useApp((s) => s.lang);
   const theme = useApp((s) => s.theme);
   const base = useMapBase();
+  // a recording whose place is not known is on no map: a plain ground, squared in metres (mapGrid.ts)
+  const plain = plot.ground === "grid";
   // FI 5b: borders and names over the offline map and the photos (the Borders switch of the background picker),
   // and whenever the offline map stands in for an online layer that does not answer
   const borders = useApp((s) => s.geoBorders);
-  const photoOn = useApp((s) => s.geoPhoto), [where, setWhere] = useState<{ lat: number; lon: number } | null>(null), photoAt = useMapPhoto(photoOn ? where : null);
+  const photoOn = useApp((s) => s.geoPhoto), [where, setWhere] = useState<{ lat: number; lon: number } | null>(null), photoAt = useMapPhoto(photoOn && !plain ? where : null);
   const [east, setEast] = useState(false);                // the sun is in the east: the landscape is lit from there too
-  const photo = photoOn ? photoAt : null;
+  const photo = photoOn && !plain ? photoAt : null;
   const layerDown = useLayerDown(base, !isOwnBase(base));
-  const ownBorders = (borders && (isOwnBase(base) || isPhotoBase(base))) || layerDown;
+  const ownBorders = !plain && (borders && (isOwnBase(base) || isPhotoBase(base))) || layerDown;
   const onPhoto = isPhotoBase(base) && !layerDown;
   const bordersInMap = ownBorders && !onPhoto;              // drawn into the offline map's tiles (globeBorders.ts)
   const [countries, setCountries] = useState<Country[] | null>(null);
@@ -346,6 +349,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   // seen from near, the landscape's coarse tiles (far hills, and the first to come) have no border in them: one pixel of the line,
   // enlarged, painted whole hills yellow
   const [high, setHigh] = useState(false), linesFrom = base === "land" && !high ? 9 : 0;
+  const gridStep = useMemo(() => (plain && Object.keys(tracks).length ? stepOf(tracks) : 0), [plain, tracks]);
   /* map tiles on the ground: the offline map always underneath (it fills in where online tiles fail) */
   useEffect(() => {
     const w = widgetRef.current;
@@ -355,7 +359,13 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // the sky is under the canvas (sky.ts), or the atmosphere; the globe under the tiles a neutral land
     w.scene.backgroundColor = new cz.Color(0, 0, 0, 0);
     const land = getComputedStyle(document.documentElement).getPropertyValue("--map-land").trim();
-    w.scene.globe.baseColor = cz.Color.fromCssColorString(base === "land" ? (dark ? "#1c2630" : "#8fa2a6") : land || (dark ? "#232c2b" : "#dfe4da"));     // (what is seen until the map's own tiles come)
+    w.scene.globe.baseColor = cz.Color.fromCssColorString(base === "land" && !plain ? (dark ? "#1c2630" : "#8fa2a6") : land || (dark ? "#232c2b" : "#dfe4da"));     // (what is seen until the map's own tiles come)
+    if (plain) {
+      w.imageryLayers.addImageryProvider(gridProvider(cz, gridStep, dark));
+      mapIn.current = true;
+      w.scene.requestRender();
+      return;
+    }
     const merc = new cz.WebMercatorTilingScheme();
     const off = dark ? "offline_topo_dark" : "offline_topo";
     const offCredit = "Natural Earth · Terrain Tiles (Mapzen: SRTM, GMTED2010, ETOPO1) · © OpenStreetMap contributors";
@@ -388,7 +398,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     }
     w.scene.requestRender();
     return () => { off2(); window.clearTimeout(late); };
-  }, [cz, base, theme, bordersInMap, countries, lightMode, t, photo, east, linesFrom]);
+  }, [cz, base, theme, bordersInMap, countries, lightMode, t, photo, east, linesFrom, plain, gridStep]);
   const mapIn = useRef(false);                          // the map's own tiles have been here once
   const tracksRead = useRef(false), framed = useRef(false);  // the tracks were read; the camera stands where it begins (on them, or there is nothing to fit)
   /* until then the camera saw the whole earth from far: a white pane with the names of countries on nothing. The canvas is
@@ -1002,12 +1012,13 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   /* the first of what stands out, where it was: the item the line over the map says, by its number and colour in the report's scene
      (backend/app/departure_marks.py) */
   const markSaid = useApp((s) => s.runMark);
-  const mark = markSaid && !clean && objects.some((o) => o.lat.startsWith(`${markSaid.run}/`)) ? markSaid.mark : null;
+  const mark = markSaid && !clean && objects.some((o) => recordingOf(o.lat, allRuns) === markSaid.run) ? markSaid.mark : null;
+  const markAlt = mark ? markHeight(mark.alt, mark.t, objects.filter((o) => recordingOf(o.lat, allRuns) === markSaid!.run), tracks, !!mark.aim) : null;
   useEffect(() => {
     const w = widgetRef.current;
     if (!cz || !w || !mark) return;
     const own = w.scene.primitives.add(new cz.BillboardCollection()) as import("cesium").BillboardCollection;
-    const low = w.scene.globe.getHeight(cz.Cartographic.fromDegrees(mark.lon, mark.lat)) ?? 0, h = mark.alt ?? low;
+    const low = w.scene.globe.getHeight(cz.Cartographic.fromDegrees(mark.lon, mark.lat)) ?? 0, h = markAlt ?? low;
     // (a line down to the ground: over which point it is)
     const pole = w.scene.primitives.add(new cz.PolylineCollection()) as import("cesium").PolylineCollection;
     pole.add({ positions: cz.Cartesian3.fromDegreesArrayHeights([mark.lon, mark.lat, low, mark.lon, mark.lat, h]), width: 1.5, show: h - low > 1, material: cz.Material.fromType("Color", { color: cz.Color.fromCssColorString(mark.color) }) });
@@ -1015,7 +1026,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     own.add({ id: `run-mark-${mark.n}`, position: cz.Cartesian3.fromDegrees(mark.lon, mark.lat, h), image: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`, width: 22, height: 22, disableDepthTestDistance: Number.POSITIVE_INFINITY });
     w.scene.requestRender();
     return () => { if (!w.isDestroyed()) { w.scene.primitives.remove(own); w.scene.primitives.remove(pole); w.scene.requestRender(); } };
-  }, [cz, mark]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cz, mark, markAlt === null ? null : Math.round(markAlt)]);
 
   /* P7 (P9.3 makes every camera change fly): the one camera flight of this view - to a place, a saved view,
      a typed position. A flight leaves On the object for Free (the user then looks around). */
@@ -1915,7 +1927,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         {cz && arrived && widgetRef.current && <MapScale cz={cz} widget={widgetRef.current} onAbove={(down, flat) => { setAbove(down); setLevel(flat); }} />}
       </div>
       <div className={`map-dock map-dock-end${small ? " small" : ""}`}>
-        {mouseAt && !clean && (
+        {plain && gridStep > 0 && !clean && <div className="geo-readout grid-note" role="note">{t("mapPlain", { d: fmtDistance(gridStep, lang) })}</div>}
+        {mouseAt && !clean && !plain && (
           <div className="geo-readout g3-readout" role="status">
             {fmtCoord(mouseAt.lat, mouseAt.lon, mouseAt.prec)}
             {mouseAt.ground !== null && <> · {t("mapReadoutGround")} {fmtDistance(mouseAt.ground, lang)}</>}

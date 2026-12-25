@@ -147,9 +147,9 @@ def test_end_to_end_recording_its_layers_and_its_events(pg):
     chip = found_chip(pg, "gnc")
     chip.click()
     # N16: a tab per stage of the chain, each named with its status mark ("✖ Guidance")
-    pg.wait_for_function("['6-DOF on its own', 'Sensors', 'Guidance', 'Control', 'Actuators (servos)', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n || t.name.endsWith(' ' + n)))", timeout=30000)
+    pg.wait_for_function("['Physics model', 'Sensors', 'Guidance', 'Control', 'Actuators (servos)', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n || t.name.endsWith(' ' + n)))", timeout=30000)
     # the navigation's checks: three residuals, each with its limit
-    lims = pg.evaluate("window.__sv.state().ws.tabs.find(t => t.name.endsWith('Navigation check')).plots.filter(p => !p.title.startsWith('How far')).map(p => p.signals[0].limits.hi)")
+    lims = pg.evaluate("window.__sv.state().ws.tabs.find(t => t.name.endsWith('Navigation check')).plots.filter(p => !/^(How far|Height of)/.test(p.title)).map(p => p.signals[0].limits.hi)")
     assert lims == [2, 2, 5], lims
     pg.locator(".toast", has_text="End to end is open").wait_for(timeout=30000)
     pg.evaluate("window.__sv.setState({ panel: 'log' })")
@@ -225,7 +225,7 @@ def test_the_end_to_end_example_and_its_faults(pg):
     chip = found_chip(pg, "gnc")
     chip.click()
     # N16: a tab per stage of the chain, each named with its status mark ("✖ Guidance")
-    pg.wait_for_function("['6-DOF on its own', 'Sensors', 'Guidance', 'Control', 'Actuators (servos)', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n || t.name.endsWith(' ' + n)))", timeout=90000)
+    pg.wait_for_function("['Physics model', 'Sensors', 'Guidance', 'Control', 'Actuators (servos)', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n || t.name.endsWith(' ' + n)))", timeout=90000)
     pg.evaluate("window.__sv.setState({ panel: 'log' })")
     pg.locator(".log-tabs [data-tab='events']").click()
     pg.locator(".log-list .log-row").first.wait_for(timeout=90000)

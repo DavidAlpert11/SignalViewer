@@ -48,15 +48,18 @@ export default function RunAnswerBar() {
   return (
     <Line key={tab.id} tab={tab} step={step} run={run.id} mark={step === "map" ? got.res.answer?.front?.mark : null} before={step === "map" ? got.res.answer?.front?.end : ""} short={a.short} head={a.head}
       lead={a.lead && <>{a.lead}{step === "map" && got.res.answer && <Against runId={run.id} of={got.res.answer} />}</>}
-      own={!!got.res.plan?.unplacedLocal?.length && !run.siteOrigin && !have.includes("map") && step === have[0] && <StartPlace runId={run.id} />}
+      absent={a.absent} own={step === have[0] && (run.siteOrigin && got.res.answer?.heights?.corner !== undefined ? <PlacedBy runId={run.id} at={run.siteOrigin} file={run.name} /> : !!got.res.plan?.unplacedLocal?.length && !run.siteOrigin && <StartPlace runId={run.id} />)}
       go={to(a.next)} card={step !== "map" && a.card?.rows.length ? <StageTable card={a.card} /> : null} />
   );
 }
 
+/** (the short line has no full stop: that alone is nothing more to read) */
+const bare = (x: string) => x.replace(/[\u2066-\u2069]/g, "").trim().replace(/\.$/, "");
+
 /** The line itself: whole, or only the largest finding with the rest a press away (nothing at all when nothing was found and there is
  *  no step to go on to); `go`, the next step, stands at one place on every tab, whether the line is whole or short; `more`: how many
  *  findings are behind the press. × takes it off this tab - the plot's ⋯ menu brings it back. */
-function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, own, card, more = 0 }: { card?: ReactNode; own?: ReactNode; run: string; mark?: RunMark | null; /** said in `head` before the first item: how it ended */ before?: string; more?: number; tab: Tab; step: string; short: string; head: string; lead: ReactNode; next?: ReactNode; go?: ReactNode }) {
+function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, own, absent, card, more = 0 }: { absent?: string; card?: ReactNode; own?: ReactNode; run: string; mark?: RunMark | null; /** said in `head` before the first item: how it ended */ before?: string; more?: number; tab: Tab; step: string; short: string; head: string; lead: ReactNode; next?: ReactNode; go?: ReactNode }) {
   const t = useT();
   const as = useApp((s) => s.runLineAs);
   const [open, setOpen] = useState(false);
@@ -77,8 +80,8 @@ function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, 
   if (!whole) return (
     <section className="run-answer ra-short" aria-label={t("raLabel")} data-step={step}>
       {file}{badge}<p className="ra-one">{short || head}</p>
-      {(!!lead || !!next || !!short && short !== head) && <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{more > 0 ? t("raMoreN", { n: more }) : t("raMore")}</button>}{own}{end}
-      {card}
+      {(!!lead || !!next || !!short && bare(short) !== bare(head)) && <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{more > 0 ? t("raMoreN", { n: more }) : t("raMore")}</button>}{end}
+      {(absent || own) && <div className="ra-under">{absent && <p className="ra-absent">{absent}</p>}{own}</div>}{card}
     </section>
   );
   return (
@@ -87,7 +90,7 @@ function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, 
         {file}
         <h2 className="ra-head">{badge && before && head.startsWith(before) ? <>{before} {badge}{head.slice(before.length).trimStart()}</> : <>{badge}{head}</>}</h2>
         {lead && <p className="ra-lead">{lead}{open && as !== "full" && <button className="linkbtn ra-less" aria-expanded onClick={() => setOpen(false)}>{t("raLess")}</button>}</p>}
-        {own}
+        {(absent || own) && <div className="ra-under">{absent && <p className="ra-absent">{absent}</p>}{own}</div>}
       </div>
       {next}{end}{card}
     </section>
@@ -123,10 +126,19 @@ function StageTable({ card }: { card: StageCard }) {
   );
 }
 
-/** GEN 7: local metres that start nowhere known: where they start, typed here - kept beside the recording, and the map drawn. */
-function StartPlace({ runId }: { runId: string }) {
+/** Local metres have the place somebody wrote: whose word it is, where, and one press to change it. */
+function PlacedBy({ runId, at, file }: { runId: string; at: { at: number[]; via: string }; file: string }) {
   const t = useT();
-  const [text, setText] = useState(""), [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [la, lo] = at.at, pos = `${Math.abs(la).toFixed(2)} ${la < 0 ? "S" : "N"} ${Math.abs(lo).toFixed(2)} ${lo < 0 ? "W" : "E"}`;
+  return open ? <StartPlace runId={runId} at={at.at} done={() => setOpen(false)} />
+    : <p className="ra-placed">{t(at.via === file ? "raPlacedNote" : "raPlacedBy", { file: at.via })} <bdi dir="ltr">{pos}</bdi>. <button className="linkbtn" onClick={() => setOpen(true)}>{t("raWhere")}</button></p>;
+}
+
+/** GEN 7: local metres that start nowhere known: where they start, typed here - kept beside the recording, and the map drawn. */
+function StartPlace({ runId, at, done }: { runId: string; at?: number[]; done?: () => void }) {
+  const t = useT();
+  const [text, setText] = useState(at?.join(", ") ?? ""), [busy, setBusy] = useState(false);
   const v = text.split(/[\s,;]+/).filter(Boolean).map(Number);
   const ok = (v.length === 2 || v.length === 3) && v.every(Number.isFinite) && Math.abs(v[0]) <= 90 && Math.abs(v[1]) <= 180;
   const put = async () => {
@@ -136,6 +148,7 @@ function StartPlace({ runId }: { runId: string }) {
       const runs = await api.listRuns();
       useApp.setState({ runs });
       await (await import("../found")).placeRun(runId);
+      done?.();
     } catch (e) { useApp.getState().toast({ kind: "error", text: (e as Error).message }); }
     setBusy(false);
   };

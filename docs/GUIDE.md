@@ -73,7 +73,7 @@ flight. Nothing is copied; each file keeps its own rate.
   ([Two runs: why do they differ?](two-runs.md)). The likelier answer comes first.
 - **By hand:** select two files or more in the file list (Ctrl+click their rows), right-click → **These are one
   recording (join)**. The same is in Ctrl+K, and in a file's menu (*Join into one recording…*).
-- **Join?** - when the offer was closed, a small *Join?* chip stays on those files' rows. A click joins them.
+- **One recording?** - when the offer was closed, a small *One recording?* chip stays on those files' rows. A click joins them.
 - A joined recording lists its files under it, folded (*Its files (n)*); they stay open and unchanged. Its menu has
   **Split into its files** and *Add a file to the recording…*; a file's menu, *Remove this file from the recording*.
   Undo takes a join back, and a session keeps it.

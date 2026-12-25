@@ -145,7 +145,7 @@ def missile(dt=0.002, seed=4, fault=("fin2", 6.0), log=5, target=(7400.0, 1100.0
         if h < 0 or (Rr > best+60 and t > 3): break
     names = "t n e h vn ve vd pitch yaw ax ay az v ay_c az_c ay_m az_m f1_c f2_c f3_c f4_c f1 f2 f3 f4 tn te th range vc mass thrust mach".split()
     return {k_: np.array(x) for k_, x in zip(names, zip(*out))}, best
-def nav(s, seed, sig=.35, tau=40., drift=None):
+def nav(s, seed, sig=.35, tau=40., drift=None, left=None):
     """a navigation solution: truth plus slowly varying error; drift (t0, t1, metres, bearing rad): a ramp up, then taken back in 6 s"""
     rng = np.random.default_rng(seed); t = s["t"]; dt = t[1]-t[0]; N = len(t); o = {}
     def ou(sg, ta):
@@ -155,6 +155,11 @@ def nav(s, seed, sig=.35, tau=40., drift=None):
     en, ee, eh = ou(sig, tau), ou(sig, tau), ou(sig*1.4, tau); rv = np.zeros((2, N))
     if drift:
         t0, t1, D, br = drift; x = np.clip((t-t0)/(t1-t0), 0, 1)**2*np.where(t > t1, np.clip(1-(t-t1)/6, 0, 1), 1)*D; en += x*math.cos(br); ee += x*math.sin(br)
+    if left:                                                   # (axis, t0, t1, metres): over there, slowly, and it stays
+        ax, t0, t1, D = left; x = np.clip((t-t0)/(t1-t0), 0, 1)*D
+        if ax == "n": en = en+x
+        elif ax == "e": ee = ee+x
+        else: eh = eh+x
     o["n"], o["e"], o["h"] = s["n"]+en, s["e"]+ee, s["h"]+eh
     for k, x in (("vn", en), ("ve", ee), ("vd", -eh)): o[k] = s[k]+np.gradient(x, dt)+ou(.02, 5)
     for k, g in (("roll", .3), ("pitch", .3), ("yaw", .7)):

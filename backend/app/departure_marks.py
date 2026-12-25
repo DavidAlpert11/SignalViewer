@@ -20,7 +20,7 @@ def place(q: Dict[str, Any], tr: Optional[Dict[str, Any]]) -> Optional[Dict[str,
         alt, color = np.interp(q["at"], tr["t"], tr["alt"]) if tr.get("alt") is not None else None, OFF
     if lat is None or lon is None or not (np.isfinite(lat) and np.isfinite(lon)):
         return None
-    return {"n": q["n"], "t": None if q["at"] is None else float(q["at"]), "lat": float(lat), "lon": float(lon), "alt": float(alt) if alt is not None and np.isfinite(alt) else None,
+    return {"n": q["n"], "aim": q["kind"] == "aim", "t": None if q["at"] is None else float(q["at"]), "lat": float(lat), "lon": float(lon), "alt": float(alt) if alt is not None and np.isfinite(alt) else None,
             "color": color, "what": q["what"]}
 
 
@@ -31,5 +31,15 @@ def first(store, rid: str, items: List[Dict[str, Any]]) -> Optional[Dict[str, An
         return None
     if items[0]["kind"] == "aim":
         return place(items[0], None)
-    c = flown_object([o for o in detect_objects(store, [rid]) if o.get("pos") == "lla" and not o.get("aim")])
-    return place(items[0], _track_of_obj(store, c)) if c else None
+    objs = [o for o in detect_objects(store, [rid]) if not o.get("aim")]
+    c = flown_object([o for o in objs if o.get("pos") == "lla"])
+    if c:
+        return place(items[0], _track_of_obj(store, c))
+    from svcore.objects import as_lla                    # local metres with a place of their own: where they were put on the map
+    made = [q for q in (as_lla(o, store.signal) for o in objs) if q]
+    c = flown_object([q[0] for q in made])
+    read = next((q[1] for q in made if q[0] is c), None)
+    if c is None or read is None:
+        return None
+    (t, la), (_a, lo), (_b, al) = (read(c["picks"][k]["id"]) for k in ("lat", "lon", "alt"))
+    return place(items[0], {"t": t, "lat": la, "lon": lo, "alt": al})

@@ -40,7 +40,8 @@ describe("WA-6: the bottom line of a run", () => {
     const c = ch({ nav: [nav({ max: 1.5, times: 0.5 })], said: quiet, front }, { control: { status: "ok", elements: [el("ctrl.p", "ok"), el("ctrl.q", "limit", "slow")] } });
     const a = map(c);
     expect(a.head).toBe("Nothing stands out.");
-    expect(a.lead).toBe("ins was off by up to 1.5 m, at 200 s. The recording ends in the air, 30 m above where it began. Not in the recording: guidance. Compared with 6dof, the truth.");
+    expect(a.lead).toBe("ins was off by up to 1.5 m, at 200 s. The recording ends in the air, 30 m above where it began. Compared with 6dof, the truth.");
+    expect(a.absent).toBe("Not in the recording: guidance.");
     expect(a.short).toBe("");
     expect(answerOf(c, "control", HAVE, "en")!.head).toBe("Nothing is off in this step (2 checks).");
   });
@@ -49,7 +50,7 @@ describe("WA-6: the bottom line of a run", () => {
     const front = { end: "", lines: [s.head], more: 0, short: s.short, against: "", none: "", note: "", absent: "Not in the recording: a navigation solution, guidance.", stage: "actuators", stages: { actuators: s } };
     const stages = { control: { status: "ok", elements: [el("ctrl.p", "ok")] }, actuators: { status: "error", elements: [el("act.fin2", "error", "off")] } } as ChainResult["stages"];
     const c = ch({ ref: null, kind: "none", front }, stages), have: CheckStep[] = ["control", "actuators"];
-    expect(answerOf(c, "control", have, "en")).toEqual({ head: s.head, lead: "Not in the recording: a navigation solution, guidance.", short: s.short, next: "actuators" });
+    expect(answerOf(c, "control", have, "en")).toMatchObject({ head: s.head, lead: "", absent: "Not in the recording: a navigation solution, guidance.", short: s.short, next: "actuators" });
     expect(answerOf(c, "actuators", have, "en")).toEqual({ head: s.head, lead: "One more is off: act.fin3 not moving.", short: s.short, next: null });
     expect(answerOf(c, "map", ["map", "guidance", "control", "actuators"], "en")!.next).toBe("actuators");
   });

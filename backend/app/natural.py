@@ -314,6 +314,8 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
             up[m // 2:, a] = lift[:lift.shape[0] - m // 2, b_]
             dark_ = np.maximum(dark_, _step(up - q * 3.2 * 0.85 - lift, 0.0, 1.2))
         shade = shade * (1 - 0.42 * dark_ * fade(px, 4, 2))
+    if built.any():                                      # (small roofs are half shade: a town seen from far is as bright as from near)
+        shade = shade * (1 + 0.14 * built * fade(px, 15, 10) * (1 - fade(px, 4, 1.5)))
     rgb = rgb * shade[..., None] * np.array((1.02, 1.0, 0.97), dtype=np.float32)
     if dark:
         rgb = rgb * np.array((0.34, 0.40, 0.50), dtype=np.float32)

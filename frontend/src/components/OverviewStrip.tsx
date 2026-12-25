@@ -318,10 +318,9 @@ export default function OverviewStrip() {
   const width = (a: number, b: number) => `${Math.max(0.2, ((Math.min(b, ov!.end) - Math.max(a, ov!.start)) / span) * 100)}%`;
   const view = plot ? ranges[rangeKey(tab, plot)] : null;
   const go = (a: number, b: number, keepPair = false) => {
-    const pad = Math.max((b - a) * 0.5, 1);
     // US-1: a finding's marker zooms to its place; two cursors the user put (around something else) stay there
     const keep = keepPair ? userPair() : null;
-    actions.showSpan(a - pad, b + pad);
+    actions.showSpan(a, b);
     useApp.setState({ cursor: { ...useApp.getState().cursor, on: true, dual: b > a, t1: a, t2: b > a ? b : null, active: 1 } });
     if (keepPair) settleCursors(keep);
   };
@@ -449,13 +448,13 @@ export default function OverviewStrip() {
         {/* US-1: with nothing declared the pill is what was found ("2 findings"); "Checks:" only once something of the
             user's was judged - "no limits set" on a first file read as a fault */}
         {checks && list !== undefined && (checks.bad > 0 || nFound > 0 || others.length > 0) && (() => {
-          const found = nFound ? [nFound === 1 ? t("findingsOne") : t("findingsN", { n: nFound })] : others.slice(0, 1);
+          const found = [...(nFound ? [nFound === 1 ? t("findingsOne") : t("findingsN", { n: nFound })] : []), ...others.slice(0, 1)];      // what the small grey ticks are, too
           return (
           <button className={`chipbtn ov-checks ${checks.bad ? "bad" : nFound ? "warn" : "quiet"}`} data-bad={checks.bad} data-found={nFound} data-quiet={quiet.length} data-notes={notes.length}
             title={`${t("ovChecksHint")}${others.length ? `\n${t("alsoSeen", { list: others.join(" · ") })}` : ""}\n${t("chkCovers", { n: ov?.scanned ?? 0 })}`} onClick={() => useApp.setState({ panel: "log", checksRun: rid ?? null })}>
             {checks.bad || checks.checked
               ? t("ovChecksLine", { list: [checks.bad ? t("chkBad", { n: checks.bad }) : t("ovNoneFailed"), ...found].join(" · ") })
-              : found[0]}</button>);
+              : found.join(" · ")}</button>);
         })()}
         <button className="iconbtn sm ov-add" aria-label={t("ovAdd")} title={t("ovAdd")} onClick={addMenu}>+</button>
         <button className="iconbtn sm ov-hide" aria-label={t("ovHide")} title={t("ovHide")} onClick={() => setHidden(true)}>×</button>

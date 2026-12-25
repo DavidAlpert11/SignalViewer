@@ -35,7 +35,7 @@ W: Dict[str, Dict[str, Any]] = {
         # no criteria declared: ONE line says what was and was not checked (the tables of verdicts that do not exist are left out)
         "state_obs": "what departed, in this order: aims, navigation, control, limits and sensors.",
         "state_obs_many": "no checks file and no profile: {k} observations outside of {n} looked at{src}.",
-        "state_obs_none": "nothing in this recording departs from its own usual.",
+        "state_obs_none": "nothing stands out in this recording.",
         "state_obs0": "nothing here can pass or fail.",
         "win_of": "{run}: {win}",
         "counts": "✔ {pass} passed · ✖ {fail} failed · ? {inconclusive} inconclusive · – {not_evaluated} not evaluated",
@@ -141,7 +141,7 @@ W: Dict[str, Dict[str, Any]] = {
         "state_pass_doubt": "כל הקריטריונים המוצהרים עברו ({of}), אך איכות הנתונים מוטלת בספק - ראו איכות הנתונים.",
         "state_obs": "מה חרג, בסדר הזה: יעדים, ניווט, בקרה, גבולות וחיישנים.",
         "state_obs_many": "אין קובץ בדיקות ואין פרופיל: {k} תצפיות מחוץ לגבול מתוך {n} שנבדקו{src}.",
-        "state_obs_none": "שום דבר בהקלטה לא חורג מהרגיל שלה.",
+        "state_obs_none": "שום דבר לא בולט בהקלטה הזאת.",
         "state_obs0": "אין כאן מה שיכול לעבור או להיכשל.",
         "win_of": "{run}: {win}",
         "counts": "✔ {pass} עברו · ✖ {fail} נכשלו · ? {inconclusive} לא חד-משמעיים · – {not_evaluated} לא הוערכו",

@@ -223,7 +223,7 @@ def _navigation(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
     from svcore.objects import as_lla, for_distances
     made: Dict[str, Any] = {}
     objs = []
-    for c in detect_objects(store, [rid]):
+    for c in detect_objects(store, [rid], nowhere=True):
         got = as_lla(for_distances(c), store.signal)
         if got:
             objs.append(got[0])
@@ -251,8 +251,13 @@ def _navigation(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
         level, eps = gaps.episodes(g, e, floor=1.0)
         out.append({"id": "nav:" + c["name"], "kind": "nav", "words": {"o": _iso(c["name"]), "r": _iso(ref["name"])}, "e": e, "level": level, "episodes": eps,
                     "order": 0 if c.get("cls") == "receiver" else 1, "signals": [i.split("/", 1)[1] for i in (c.get("local") or [b["latId"], b["lonId"]])],
-                    "sampled": gaps.sampled(g, b["t"], np.hypot(north, east)), "north": _hold(g, b["t"], north), "east": _hold(g, b["t"], east)})
+                    "sampled": gaps.sampled(g, b["t"], np.hypot(north, east)), "north": _hold(g, b["t"], north), "east": _hold(g, b["t"], east),
+                    "up": _hold(g, b["t"], b["alt"] - np.interp(b["t"], a["t"][np.isfinite(a["alt"])], a["alt"][np.isfinite(a["alt"])])) if _heights(a, b) else None, "altSignal": (c.get("local") or [None] * 3)[2] or (c["picks"].get("alt") or {}).get("id")})
     return out
+
+
+def _heights(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+    return all(q.get("alt") is not None and np.isfinite(np.asarray(q["alt"], dtype=np.float64)).sum() > 20 for q in (a, b))
 
 
 def _hold(g: np.ndarray, t: np.ndarray, y: np.ndarray) -> np.ndarray:

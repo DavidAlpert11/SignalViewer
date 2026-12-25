@@ -131,6 +131,18 @@ def faulty(k):
     return f, t0, float(m["t"][-1]), missile_frame(m, k), ("fin2", "target")
 
 
+def slow_drift(k, planted=True):
+    """A plane whose navigation has no receiver and logs no uncertainty, and (planted) leaves the truth slowly in one direction and
+    stays: (axis, t0, t1, metres, frame)."""
+    r = np.random.default_rng(13000 + k)
+    T = float(r.uniform(150, 260))
+    ax, t0 = "neh"[int(r.integers(0, 3))], float(r.uniform(0.25, 0.65)) * T
+    t1, size = t0 + float(r.uniform(5, 40)), float(r.choice([-1, 1]) * r.uniform(4, 20))
+    s = plane(k, np.random.default_rng(13500 + k), T=T)
+    df = make.full_fw(s, nav(s, k + 1, left=(ax, t0, t1, size) if planted else None), gnss(s, k + 2), make.dots)
+    return ax, t0, t1, size, df[[c for c in df.columns if not c.startswith(("gnss.", "baro.", "mag."))]]
+
+
 if __name__ == "__main__":
     out = sys.argv[1]
     want = {"healthy": 30, "faults": 33, "from": 0}        # from: other seeds than the ones the rules were made on

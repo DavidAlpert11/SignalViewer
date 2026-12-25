@@ -10,6 +10,9 @@ import { sweepForReport } from "../reportDoc";
 import { mapKinds } from "../mapProfile";
 import { PROFILE_KINDS, deleteMyPart, mapProfile, reportScan, deleteMyReport, myParts, myReports, onMyReports, saveMyPart, type MyPart, partCategories, readyReports, type Choice, type MyReport, type ReadyReport } from "../reportReady";
 
+const chosen: { files: string; choice: Choice } = { files: "", choice: {} };
+const remember = (files: string, choice: Choice) => { Object.assign(chosen, { files, choice }); };
+
 export default function ReportParts({ block, ready, selected, own_ }: { block: (s: string) => void; ready: (s: string) => void;
   /** the text selected in the editor now ("" when none) - what *Save as my part* keeps */
   selected: () => string;
@@ -22,7 +25,10 @@ export default function ReportParts({ block, ready, selected, own_ }: { block: (
   const version = useApp((s) => s.runs.map((r) => r.id + ":" + (r.version ?? "")).join(","));
   const notes = useApp((s) => (s.ws.notes ?? []).length > 0);
   const [scan, setScan] = useState<ReportScan | null>(null);
-  const [choice, setChoice] = useState<Choice>({});
+  // a flight whose tick was taken off stays off: the library is made anew each time it is shown, its choices hold for the files that are open
+  const files = useApp((s) => s.runs.filter((r) => r.format !== "derived").map((r) => r.id).join(","));
+  const [choice, choose] = useState<Choice>(() => (chosen.files === files ? chosen.choice : {}));
+  const setChoice = (c: Choice) => { remember(files, c); choose(c); };
   const diffTop = useApp((s) => s.diffTop);
   const diffSmall = useApp((s) => s.diffSmall);
   const [mine, setMine] = useState<MyReport[]>(myReports);

@@ -118,8 +118,9 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
 
 # ------------------------------------------------------------------------------------------------ objects
 
-def detect_objects(store, rids: Sequence[str]) -> List[dict]:
-    """The addable map objects of these files, best first ("file:name" where two files share a name)."""
+def detect_objects(store, rids: Sequence[str], nowhere: bool = False) -> List[dict]:
+    """The addable map objects of these files, best first ("file:name" where two files share a name). `nowhere`: also positions in local
+    metres that nothing places on the Earth - for the distances between them (svcore/objects.for_distances), never for a map."""
     from svcore.objects import addable, apply_names, find_objects, held_point
     cands = []
     read = lambda sid: _sig(store, sid)                                    # noqa: E731
@@ -129,7 +130,7 @@ def detect_objects(store, rids: Sequence[str]) -> List[dict]:
         d = find_objects([(f"{rid}/{n}", n) for n in lr.run.signals], rid, lr.name, read, lr.run.beside or lr.run.file_path)
         d = apply_names(d, rp.NAMES_OF(rid) if rp.NAMES_OF else None, rid, list(lr.run.signals))   # REV-S3
         # N10: a waypoint / target that holds its position is not a track
-        cands += [dict(c) for c in d["candidates"] if addable(c) and not held_point(c, read)]
+        cands += [dict(c) for c in d["candidates"] if (addable(c) or nowhere and c.get("pos") in ("ned", "enu") and not c.get("badUnit")) and not held_point(c, read)]
     names = [c["name"] for c in cands]
     for c in cands:
         if len(rids) > 1 and names.count(c["name"]) > 1:
@@ -1357,7 +1358,23 @@ def _gist(text: str, most: int = 170) -> str:
     return t if len(t) <= most else t[:most].rsplit(" ", 1)[0] + " …"
 
 
-def answer(p: Part, highlights: List[Dict], facts: List[Dict], o: Dict):
+def standing_out(p: Part, rids: Sequence[str]) -> List[Dict]:
+    """What stands out in the recordings of this document (app/departures.py: the one list - the line over the map, the strip and
+    Checks read it too), as findings: every report's answer opens with it, whatever parts it has. Nothing of a document of
+    Sweeps' tables alone: it is not about a recording."""
+    about = p.doc_parts - {"answer", "summary", "toc", "sweep"}
+    rids = [r for r in rids if not p.only or p.store.get(r).name in p.only]
+    if not rids or ("sweep" in p.doc_parts and not about):
+        return []
+    from app.departures import across, text_of
+    from app.reportparts_verdicts import doc_departures
+    lists = [(p.store.get(r).name, doc_departures(p, r)["items"]) for r in rids]
+    items = across(lists) if len(lists) > 1 else lists[0][1]
+    return [{"level": "warn", "score": 1000.0 - i, "text": text_of(q, p.lang, bold=False), "short": q["what"], "signals": q["signals"], "at": p.anchors.get(q["stage"]), "key": "gap:" + q["id"], "weak": False}
+            for i, q in enumerate(items)]
+
+
+def answer(p: Part, highlights: List[Dict], facts: List[Dict], o: Dict, rids: Sequence[str] = ()):
     """AR 1: the report's answer, computed - one sentence from what the parts found (the problems, else the warnings,
     with the largest quoted and linked to where it was found) and *At a glance*: the key numbers the parts gave."""
     S_ = p.S
@@ -1371,6 +1388,7 @@ def answer(p: Part, highlights: List[Dict], facts: List[Dict], o: Dict):
 
     iso = (lambda v: v) if p.lang == "en" else (lambda v: "\u2068%s\u2069" % v)      # a number with its unit stays whole in RTL
 
+    mine = standing_out(p, rids)
     lead = next((h for h in highlights if h.get("lead")), None)     # AR 4: a part that has the answer itself (Sweeps' best set)
     if lead is not None and not fails:
         rest = (S_["ans_lead_rest1"].format(top=top(warns[0])) if len(warns) == 1 else
@@ -1379,10 +1397,18 @@ def answer(p: Part, highlights: List[Dict], facts: List[Dict], o: Dict):
     elif fails:
         tail = (S_["ans_warn_tail1"] if len(warns) == 1 else S_["ans_warn_tail"].format(n=len(warns))) if warns else ""
         p.say((S_["ans_fail1"] if len(fails) == 1 else S_["ans_fail"]).format(n=len(fails), top=top(fails[0]), warn=tail))
+    elif mine:
+        pass
     elif warns:
         p.say((S_["ans_warn1"] if len(warns) == 1 else S_["ans_warn"]).format(n=len(warns), top=top(warns[0])))
     else:
         p.say(S_["ans_ok"])
+    if mine:
+        go = " ([%s](#%s))" % (S_["sum_go"], mine[0]["at"]) if mine[0]["at"] else ""
+        first = mine[0]["text"].rstrip(".")
+        rest = [h["short"] for h in mine[1:4]]
+        p.say((S_["ans_found_too"] if lead is not None or fails else S_["ans_found"]).format(top=first + go) +
+              (" " + S_["ans_found_rest"].format(list="; ".join(rest) + (" …" if len(mine) > 4 else "")) if rest else ""))
     seen: Dict[str, Dict] = {}
     for f in facts:
         seen.setdefault(f["key"], f)
@@ -1391,8 +1417,13 @@ def answer(p: Part, highlights: List[Dict], facts: List[Dict], o: Dict):
                                                     for f in sorted(seen.values(), key=lambda f: f["order"]))))
 
 
-def summary(p: Part, highlights: List[Dict], o: Dict):
+def summary(p: Part, highlights: List[Dict], o: Dict, rids: Sequence[str] = ()):
     S_ = p.S
+    if not p.doc_parts & {"gaps", "moments"}:             # (those parts say them themselves)
+        mine = standing_out(p, rids)
+        named = {s for h in mine for s in h["signals"]} | {rp.bare(s) for h in mine for s in h["signals"]}
+        # a stage's own sentence about the same signal: said already
+        highlights = [h for h in highlights if h.get("stage") is None or not any(re.search(r"(?<![\w.])%s(?![\w.])" % re.escape(n), h["text"]) for n in named)] + mine
     if not highlights:
         p.say("*%s*" % S_["sum_none"])
         return
@@ -1732,6 +1763,9 @@ def _expand_all(store, text: str, items: List[dict], lang: str, final: bool, ext
         it["_level"] = _level_of(out, "\u27e6%d\u27e7" % k)    # AR 4: a part's own headings go one level under it
         if it.get("part") == "chain":
             it["_anchors"] = {a: h for (f, a), h in stage_at.items() if a and h and f == _of(it)}
+        if it.get("part") in ("summary", "answer"):
+            it["_only"] = sorted({n for q in items if q.get("kind") == "part" and q.get("part") == "chain" for n in _of(q).split("|") if n})
+            it["_anchors"] = {a: h for (f, a), h in reversed(list(stage_at.items())) if a and h}
         if it.get("part") in ("summary", "toc", "answer", "bottomline"):
             later.append(k)
             continue
@@ -1880,6 +1914,7 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
     p.base = str(it.get("mapBase") or "")
     maps = it.get("appMaps")
     p.app_maps = maps if isinstance(maps, dict) else {}
+    p.only = set(it.get("_only") or [])                  # [[answer]] of a report about some of the open recordings
     p.anchors = it.get("_anchors") or {}                 # [[chain strip]]: the stages' sections
     p.doc_parts = set(it.get("_parts") or [])
     p.level = int(it.get("_level") or 1)
@@ -1893,9 +1928,9 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
                 raise PartError(p.S["no_of"].format(name=", ".join(o["of"])))
             rids.sort(key=lambda r: o["of"].index(store.get(r).name))       # in the order written: the baseline first
         if part == "summary":
-            summary(p, highlights, o)
+            summary(p, highlights, o, rids)
         elif part == "answer":
-            answer(p, highlights, facts if facts is not None else [], o)
+            answer(p, highlights, facts if facts is not None else [], o, rids)
         elif part == "bottomline":                       # TM3: the opening, from the verdicts and the others' events
             from app.reportparts_verdicts import bottomline
             bottomline(p, rids, highlights, facts if facts is not None else [], o)

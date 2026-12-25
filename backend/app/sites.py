@@ -46,6 +46,22 @@ def vehicle_drawn(store, rid: str, lat: str = "") -> Dict[str, Any]:
             **({"model": own["model"]} if own.get("model") else {})}
 
 
+def heights_of_local(store, rid: str, obj: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The same for a position in local metres that has a place: `corner` - the origin's altitude, in every altitude made from it. Where
+    those do not fit the ground its heights are drawn as they are written, above the ground at its corner ("home")."""
+    from app.heightprofile import heights_read
+    from svcore.objects import as_lla
+    try:
+        got = as_lla(obj, store.signal)
+        if not got or not got[0].get("local") or not (obj.get("origin") or {}).get("at"):
+            return None
+        (t, la), (_t, lo), (_u, al) = (got[1](got[0]["picks"][k]["id"]) for k in ("lat", "lon", "alt"))
+        at = obj["origin"]["at"]
+        return {**heights_read(t, la, lo, al, vehicle_drawn(store, rid, got[0]["local"][0])["kind"]), "corner": float(at[2]) if len(at) > 2 else 0.0}
+    except Exception:                                    # no ground here: as they are written
+        return None
+
+
 def heights_drawn(store, rid: str, picks: Dict[str, Any]) -> Dict[str, Any]:
     """What this object's heights are read as above (app/heightprofile.heights_read), as every scene of the recording draws them:
     a person's choice on the map first."""
