@@ -37,9 +37,10 @@ const loadImage = (url: string) => new Promise<HTMLImageElement>((ok, fail) => {
 /** The offline map's tiles with the borders drawn into them. A tile no border crosses is the map's own picture,
  *  untouched. Past the map's last level (`mapMax`) only the tiles a border crosses are made - the map's last tile
  *  enlarged, the line drawn thin over it; the others are left to the globe, which enlarges the last tile itself
- *  (as it did before) - so near the ground the line stays a line and nothing else costs anything. */
+ *  (as it did before) - so near the ground the line stays a line and nothing else costs anything.
+ *  `from`: no line in the tiles below this level. */
 export function mapWithBorders(cz: C, url: (z: number, x: number, y: number) => string, mapMax: number, credit: string,
-  countries: Country[], ink: MapInk, thin = 1): import("cesium").ImageryProvider {
+  countries: Country[], ink: MapInk, thin = 1, from = 0): import("cesium").ImageryProvider {
   const tilingScheme = new cz.WebMercatorTilingScheme();
   const rings = mapMax > 16 ? landBorders(countries) : borderRings(countries);     // (the landscape has its own shore)
   const SKIP = document.createElement("canvas");               // "no tile of ours here": the globe uses the level above
@@ -62,7 +63,7 @@ export function mapWithBorders(cz: C, url: (z: number, x: number, y: number) => 
     requestImage: async (x: number, y: number, level: number) => {
       const n = 2 ** level, scale = BORDER_TILE * n;
       // (from near the ground the line - good to some kilometres - would be a band across a field: not on a map drawn that close)
-      const crossed = !(mapMax > 16 && level > 15) && borderRuns(rings, x / n, y / n, scale, BORDER_TILE, BORDER_TILE, borderWidth(level) + 4).length > 0;
+      const crossed = level >= from && !(mapMax > 16 && level > 15) && borderRuns(rings, x / n, y / n, scale, BORDER_TILE, BORDER_TILE, borderWidth(level) + 4).length > 0;
       borderTileStats.drawn++;
       if (!crossed) { borderTileStats.empty++; return level > mapMax ? SKIP : loadImage(url(level, x, y)); }
       const up = Math.max(0, level - mapMax), f = 2 ** up;

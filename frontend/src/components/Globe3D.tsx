@@ -343,6 +343,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // seen from near, the landscape's coarse tiles (far hills, and the first to come) have no border in them: one pixel of the line,
+  // enlarged, painted whole hills yellow
+  const [high, setHigh] = useState(false), linesFrom = base === "land" && !high ? 9 : 0;
   /* map tiles on the ground: the offline map always underneath (it fills in where online tiles fail) */
   useEffect(() => {
     const w = widgetRef.current;
@@ -361,7 +364,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // with no graphics card the ground is sampled more simply: 60 % more frames a second, a little softer far away
     const add = (p: import("cesium").ImageryProvider) => w.imageryLayers.add(new cz.ImageryLayer(p, lightMode ? { maximumAnisotropy: 2 } : {}));
     const own = (src: string, last: number, credit: string, q: string, onDark: boolean) => add(bordersInMap && countries
-      ? mapWithBorders(cz, (z, x, y) => `/api/tiles/${src}/${z}/${x}/${y}?hd=1${q}`, last, credit, countries, mapInk(onDark), lightMode ? 0.7 : 0.85)
+      ? mapWithBorders(cz, (z, x, y) => `/api/tiles/${src}/${z}/${x}/${y}?hd=1${q}`, last, credit, countries, mapInk(onDark), lightMode ? 0.7 : 0.85, linesFrom)
       : new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${src}/{z}/{x}/{y}?hd=1${q}`, maximumLevel: last, tilingScheme: merc, credit }));
     if (base === "land") own(tileSrc(base, dark), layerMaxZoom(base), t("mlLandCredit"), east ? "&sun=e" : "", true);
     else own(off, 14, offCredit, "", false);
@@ -385,7 +388,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     }
     w.scene.requestRender();
     return () => { off2(); window.clearTimeout(late); };
-  }, [cz, base, theme, bordersInMap, countries, lightMode, t, photo, east]);
+  }, [cz, base, theme, bordersInMap, countries, lightMode, t, photo, east, linesFrom]);
   const mapIn = useRef(false);                          // the map's own tiles have been here once
   const tracksRead = useRef(false), framed = useRef(false);  // the tracks were read; the camera stands where it begins (on them, or there is nothing to fit)
   /* until then the camera saw the whole earth from far: a white pane with the names of countries on nothing. The canvas is
@@ -398,6 +401,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     let last = NaN;
     return w.scene.preRender.addEventListener(() => {
       const y = Math.round(Math.max(-600, Math.min(4000, horizonOf(w.camera, host.clientHeight))));
+      if (framed.current) { const up = w.camera.positionCartographic.height; setHigh((was) => up > (was ? 1e5 : 1.5e5)); }
       if (y !== last) { last = y; host.style.setProperty("--horizon", `${y}px`); }
     });
   }, [cz]);
