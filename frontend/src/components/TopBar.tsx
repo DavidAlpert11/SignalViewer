@@ -4,7 +4,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { refreshAll, toggleLive } from "../live";
 import LiveLinks, { LinkPills } from "./LiveLinks";
 import { api } from "../api";
-import { actions, setInspectorByUser, useApp } from "../store";
+import { actions, fileLabel, setInspectorByUser, useApp } from "../store";
+import { tabOwner } from "../tabRun";
 import { PLOT_ID_MIME } from "../store/actions/layout";
 import { shownTabName } from "../store/selectors";
 import { AREAS, areaDef } from "../areas";
@@ -47,6 +48,9 @@ function checkHint(tab: { name: string; check?: string }, t: ReturnType<typeof u
   const st = ({ "✔": "ok", "◐": "limit", "✖": "error", "?": "doubt" } as const)[tab.name[0] as "✔"], page = /\((\d+)\)$/.exec(tab.name)?.[1];
   return [st && t(`chkMark_${st}`), page && t("chkPage", { n: page })].filter(Boolean).join("\n") || undefined;
 }
+
+/** A file's name on a tab: without its ending, its middle left out when long. */
+const shortFile = (s: string) => { const b = s.replace(/\.[A-Za-z0-9]{1,8}$/, ""); return b.length > 18 ? `${b.slice(0, 10)}…${b.slice(-6)}` : b; };
 
 export default function TopBar() {
   const t = useT();
@@ -327,7 +331,7 @@ export function PlotTabs() {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const rtl = document.documentElement.dir === "rtl";
     openMenu({ clientX: rtl ? Math.max(8, r.right - 240) : r.left, clientY: r.bottom + 4, preventDefault() {}, stopPropagation() {} } as React.MouseEvent,
-      ws.tabs.map((tab, i) => ({ label: `${tab.id === ws.activeTab ? "✓ " : "\u2003"}${shownTabName(tab, i, lang)}`,
+      ws.tabs.map((tab, i) => ({ label: `${tab.id === ws.activeTab ? "✓ " : "\u2003"}${shownTabName(tab, i, lang)}${tabOwner(tab, runs) ? ` · ${shortFile(fileLabel(runs, tabOwner(tab, runs)!.id))}` : ""}`,
         run: () => actions.switchTab(tab.id) })));
   };
   // U1: the tabs a template left out, a click away - one button per template, its files still open
@@ -356,7 +360,7 @@ export function PlotTabs() {
     <nav className="tabs-wrap">
       <div className="tabs" role="tablist" ref={strip} onWheel={onStripWheel}>
         {ws.tabs.map((tab, i) => {
-          const name = shownTabName(tab, i, lang);
+          const name = shownTabName(tab, i, lang), owner = tabOwner(tab, runs);      // (a check's tab says whose it is when more than one recording is open)
           return (
             <div key={tab.id} role="tab" aria-selected={tab.id === ws.activeTab} tabIndex={0} draggable
               onDragStart={(e) => { e.dataTransfer.setData("application/x-sv-tab", tab.id); e.dataTransfer.effectAllowed = "copyMove"; dragOutStart(e, tab, undefined, name); }}
@@ -398,7 +402,7 @@ export function PlotTabs() {
                 <input autoFocus defaultValue={tab.name} placeholder={name} onClick={(e) => e.stopPropagation()}
                   onBlur={(e) => { actions.renameTab(tab.id, e.target.value.trim()); setEditing(null); }}
                   onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setEditing(null); }} />
-              ) : <span title={checkHint(tab, t)}>{name}</span>}
+              ) : <span title={[checkHint(tab, t), owner && fileLabel(runs, owner.id)].filter(Boolean).join("\n") || undefined}>{name}{owner && <bdi className="tab-file">{shortFile(fileLabel(runs, owner.id))}</bdi>}</span>}
               <span className="x" role="button" aria-label={t("closeTab")} title={t("closeTab")}
                 onClick={(e) => { e.stopPropagation(); actions.closeTab(tab.id); }}><Icon.X width={12} height={12} /></span>
             </div>

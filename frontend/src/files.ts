@@ -176,6 +176,8 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     if (opened.length) void import("./sync").then((m) => m.offerLineUp(opened));
     // IV4: with Link plots on, a file opened after the plots were built is offered their signals (Add / Always)
     if (!emptyStart && !opts.noStart) for (const id of opened) void offerNewFile(id);
+    // a file beside others brings its own answer: nothing of the one before stands for it (showRecording.ts)
+    if (!emptyStart && opened.length === 1 && !opts.noStart && !opts.autoView) void import("./showRecording").then((m) => m.bringAnswer(opened[0]));
     if (emptyStart && firstNew && !opts.noStart) started = offerStart(firstNew, opened.length, !!opts.autoView || openView() === "drawn", !opts.autoView && openView() === "drawn");   // in the background
     refreshRecent();
     for (const err of res.errors) {

@@ -3,19 +3,12 @@ import { api, type Compared, type RunLine, type RunMark, type StageCard } from "
 import { chainOpts } from "../autoSettings";
 import { useT, type TKey } from "../i18n";
 import { mapFly } from "../globeBridge";
-import { recordingOf } from "../mapObjects";
 import { goToFinding } from "../quality";
 import { answerOf, runLineOn, stepAfter } from "../runAnswer";
 import { chainAsked, lineOf, useLineKey } from "../standouts";
-import { actions, activeTab, useApp, type Tab } from "../store";
+import { actions, activeTab, fileLabel, useApp, type Tab } from "../store";
 import type { CheckStep } from "../store/model";
-
-/** the recording a tab of the check is about: its first line's, or its first object's */
-const runOf = (tab: Tab): string | null => {
-  const ids = tab.plots.flatMap((p) => [...(p.objects ?? []).map((o) => o.lat), ...p.signals.map((s) => s.sig)]).filter((x): x is string => !!x);
-  const own = ids.find((x) => !x.startsWith("derived/"));
-  return recordingOf(own ?? ids[0], useApp.getState().runs);
-};
+import { openRecordings, stepsOf, tabRun } from "../tabRun";
 
 /** WA-6: the bottom line of the run over the tab of its check, and the next step. Nothing on any other tab. */
 export default function RunAnswerBar() {
@@ -28,9 +21,10 @@ export default function RunAnswerBar() {
   const on = tab ? runLineOn(tab, as) : false;
   // asked for on a map a person made: any recording's own line
   const step = on ? tab?.check ?? (tab?.runLine === "shown" ? "look" as const : undefined) : undefined;
-  // the navigation's own signals are made by the app: the recording is the other tabs' of the check
-  const rid = step ? runOf(tab) ?? tabs.filter((x) => x.check).map(runOf).find(Boolean) ?? null : null;
-  const run = useApp((s) => s.runs.find((r) => r.id === rid));
+  // the tab's own recording and no other: a line under another one's name is untrue (tabRun.ts)
+  const runs = useApp((s) => s.runs);
+  const rid = step ? tabRun(tab, runs) : null;
+  const run = runs.find((r) => r.id === rid);
   const got = useApp((s) => (rid ? s.chainOf[rid] : undefined));
   const fresh = !!got && !!run && got.lang === lang && got.version === (run.version ?? "");
   useEffect(() => {
@@ -45,10 +39,10 @@ export default function RunAnswerBar() {
   }, [step, run?.id, run?.version, lang, fresh]);
   if (step === "look" && run) return <LookLine key={run.id} tab={tab} runId={run.id} />;
   if (!step || !run || !got) return null;
-  const have = tabs.map((x) => x.check).filter((x): x is CheckStep => !!x);
+  const steps = stepsOf(tabs, runs, run.id), have = [...steps.keys()];
   const a = answerOf(got.res, step, have, lang);
   // a run whose end and navigation cannot be told (a flight log with one GNSS): what stands out in it, as any recording's
-  const to = (s: CheckStep | null) => { const go = s && tabs.find((x) => x.check === s);
+  const to = (s: CheckStep | null) => { const go = s && steps.get(s);
     return go ? <button className="btn primary ra-next" onClick={() => actions.switchTab(go.id)}>{t("raNext", { step: t(`raStep_${s}` as TKey) })}</button> : undefined; };
   if (!a) return step === "map" ? <LookLine key={run.id} tab={tab} runId={run.id} go={to(stepAfter("map", have))} /> : null;
   return (
@@ -76,12 +70,13 @@ function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, 
     return () => useApp.setState((s) => (s.runMark === mine ? { runMark: null } : {}));
   }, [seen, run, mark]);
   if (!whole && !short && !go && tab.runLine !== "shown") return null;
+  const file = <OfFile runId={run} />;
   const badge = seen && mark && map && <button className="ra-mark" style={{ background: mark.color }} aria-label={t("raMark", { what: mark.what })} title={t("raMark", { what: mark.what })}
     onClick={() => { if (mark.t !== null) goToFinding(mark.t, null); mapFly.get(map.id)?.({ lat: mark.lat, lon: mark.lon, alt: mark.alt ?? undefined }); }}>{mark.n}</button>;
   const end = <span className="ra-end">{go}<button className="iconbtn sm ra-close" aria-label={t("raClose")} title={t("raCloseHint")} onClick={() => actions.setRunLine(tab.id, "hidden")}>×</button></span>;
   if (!whole) return (
     <section className="run-answer ra-short" aria-label={t("raLabel")} data-step={step}>
-      {badge}<p className="ra-one">{short || head}</p>
+      {file}{badge}<p className="ra-one">{short || head}</p>
       {(!!lead || !!next || !!short && short !== head) && <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{more > 0 ? t("raMoreN", { n: more }) : t("raMore")}</button>}{own}{end}
       {card}
     </section>
@@ -89,6 +84,7 @@ function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, 
   return (
     <section className="run-answer" aria-label={t("raLabel")} data-step={step}>
       <div className="ra-text">
+        {file}
         <h2 className="ra-head">{badge && before && head.startsWith(before) ? <>{before} {badge}{head.slice(before.length).trimStart()}</> : <>{badge}{head}</>}</h2>
         {lead && <p className="ra-lead">{lead}{open && as !== "full" && <button className="linkbtn ra-less" aria-expanded onClick={() => setOpen(false)}>{t("raLess")}</button>}</p>}
         {own}
@@ -96,6 +92,12 @@ function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, 
       {next}{end}{card}
     </section>
   );
+}
+
+/** Whose answer it is, where more than one recording is open. */
+function OfFile({ runId }: { runId: string }) {
+  const runs = useApp((s) => s.runs);
+  return openRecordings(runs).length > 1 ? <bdi className="ra-file">{fileLabel(runs, runId)}</bdi> : null;
 }
 
 const ROWS = 7;

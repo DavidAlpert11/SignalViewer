@@ -4,7 +4,8 @@ import { momentText } from "../moment";
 import { useEffect, useMemo, useState } from "react";
 import { api, type LogEvent, type LogInfo, type LogParam } from "../api";
 import { ensureLogs } from "../logs";
-import { actions, pickPath, useApp } from "../store";
+import { actions, activeTab, pickPath, useApp } from "../store";
+import { tabRun } from "../tabRun";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { runLabels } from "../names";
@@ -42,7 +43,10 @@ export default function LogPanel() {
   const [rid, setRid] = useState<string | null>(null);
   const asked = useApp((s) => s.checksRun);          // the strip's Checks chip: open on its run, not the first log
   useEffect(() => { if (asked) { setRid(asked); useApp.setState({ checksRun: null }); } }, [asked]);
-  const run = files.find((r) => r.id === rid) ?? logRuns[0] ?? files[0];
+  // unless another was asked for: of the recording the tab in front is of (tabRun.ts)
+  const front = useApp((s) => { const tb = activeTab(s.ws); return tb.check ? tabRun(tb, s.runs) : null; });
+  useEffect(() => { setRid(null); }, [front]);
+  const run = files.find((r) => r.id === rid) ?? files.find((r) => r.id === front) ?? logRuns[0] ?? files[0];
   const info = run?.log ? logs[run.id] : undefined;
   const place = usePlace();
   const [tab, setTab] = useState<"health" | "events" | "params" | "hw" | "file" | "instruments">("health");
