@@ -50,7 +50,7 @@ const FAMILY: Record<ConvGroup, [unit: string, scale: number, zero?: number][]> 
   current: [["A", 1], ["mA", 0.001]],
   frequency: [["Hz", 1], ["kHz", 1000]],
   time: [["s", 1], ["ms", 0.001], ["µs", 0.000001], ["min", 60], ["h", 3600]],
-  coord: [["deg·1e7", 1.7453292519943296e-9], ["deg", 0.017453292519943295]],
+  coord: [["deg·1e7", 1.7453292519943295e-9], ["deg", 0.017453292519943295]],
 };
 const GROUPS = Object.keys(FAMILY) as ConvGroup[];
 /** from one unit to another of its family; exact where the numbers are (100, not 100.00000000000001) */

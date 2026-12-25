@@ -229,7 +229,7 @@ export const en = {
   fxNoIf: "There is no if / else: write where(condition, a, b).",
   fxAmbiguousNames: "{name} can be any of: {names}. Write the whole name.",
   fxInputs: "It takes, as shown:", fxNoUnit: "(no unit)", fxAsChanged: "changed by you",
-  fxPerTime: "integ() counts in seconds and this is in {unit}: divided by {by} it is in {to}.",
+  fxPerTime: "`integ()` counts in seconds and this is in {unit}: divided by {by} it is in {to}.",
   fxAmbiguous: "{name} is in several files ({files}). Write for example {example}.",
   fxNoSignal: "Use at least one signal in the formula.",
   opAffine: "Gain and offset (k·x + c)",

@@ -228,7 +228,7 @@ export const he: typeof en = {
   fxNoIf: "אין if / else: כתבו where(תנאי, a, b).",
   fxAmbiguousNames: "{name} יכול להיות כל אחד מאלה: {names}. כתבו את השם המלא.",
   fxInputs: "הנוסחה לוקחת, כפי שמוצג:", fxNoUnit: "(בלי יחידה)", fxAsChanged: "שיניתם אותו",
-  fxPerTime: "integ() סופר בשניות והסיגנל ב-{unit}: אחרי חלוקה ב-{by} הוא ב-{to}.",
+  fxPerTime: "`integ()` סופר בשניות והסיגנל ב-{unit}: אחרי חלוקה ב-{by} הוא ב-{to}.",
   fxAmbiguous: "{name} קיים בכמה קבצים ({files}). כתבו למשל {example}.",
   fxNoSignal: "השתמשו בלפחות סיגנל אחד בנוסחה.",
   opAffine: "הגבר והיסט (k·x + c)",

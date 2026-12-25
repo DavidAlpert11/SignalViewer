@@ -80,7 +80,7 @@ export default function FormulaInput({ value, onChange, runs, error }: {
       </div>
       {inputs.length > 0 && <p className="hint fx-inputs">{t("fxInputs")} {inputs.map((x, i) => <span key={x.id}>{i > 0 && " · "}<bdi dir="ltr">{x.name}</bdi>{" "}
         {x.unit ? <b><bdi dir="ltr">{x.unit}</bdi></b> : t("fxNoUnit")}{x.changed && <> ({t("fxAsChanged")})</>}</span>)}</p>}
-      {rate && divided !== value && <p className="hint fx-rate">{t("fxPerTime", { unit: inputs[0].unit!, by: rate.by, to: rate.unit })}{" "}
+      {rate && divided !== value && <p className="hint fx-rate">{withCode(t("fxPerTime", { unit: inputs[0].unit!, by: rate.by, to: rate.unit }))}{" "}
         <button type="button" className="btn outline sm" onClick={() => onChange(divided)} dir="ltr">÷ {rate.by}</button></p>}
       {error ? <p className="hint err fx-err">{error}</p> : paren ? <p className="hint err fx-err">{t(paren)}</p> : <p className="hint fx-help">{withCode(t("fxHelp"))}</p>}
     </div>
