@@ -184,15 +184,23 @@ WHY: Dict[str, Dict[str, str]] = {
         "navActive": "flown on (nearest to {main}): {segs}",
         "innovOver": "{n} test ratio(s) over the gate - {name} over 1 for {share} of the time (more than {lim} %), up to {max} at {t} s",
         "innovOk": "{n} innovations / test ratios recorded, none over the gate (largest ratio {max})",
-        # no number from outside decides these: against the usual error of the vehicle's GNSS, or the solution's own usual
+        # the rule is svcore/nav_judge.py's: against the vehicle's GNSS, or the uncertainty the filter logged of itself
         "navOffGnss": "up to {max} m from the truth, from {t0} s: {k} × the usual error of {name} with its delay taken out ({n} m){s}",
-        "navOffOwn": "up to {max} m from the truth, from {t0} s: {k} × what is usual for it in this recording ({n} m){s}",
-        "navHeightOffGnss": "its height up to {max} m from the truth's, from {t0} s: {k} × the usual error of {name} with its delay taken out ({n} m)",
-        "navHeightOffOwn": "its height up to {max} m from the truth's, from {t0} s: {k} × what is usual for it in this recording ({n} m)",
-        "navVelOff": "its velocity left the truth's on {axis}, by up to {max} m/s, from {t0} s: {k} × what is usual for it here ({n} m/s)",
-        "navAttOff": "its attitude left the truth's in {axis}, by up to {max}°, from {t0} s: {k} × what is usual for it here ({n}°)",
-        "navVelSteady": "its velocity stands off the truth's on {axis} all along, by {v} m/s",
-        "navAttSteady": "its attitude stands off the truth's in {axis} all along, by {v}°",
+        "navOffSigma": "up to {max} m from the truth, from {t0} s: {k} × the uncertainty it logged of itself",
+        "navOffOthers": "up to {max} m from the truth, from {t0} s: {k} × the farthest any other solution went ({n} m)",
+        "navHeightOffGnss": "its height up to {max} m from the truth's, from {t0} s: {k} × the usual error of {name} ({n} m)",
+        "navHeightOffSigma": "its height up to {max} m from the truth's, from {t0} s: {k} × the uncertainty it logged of itself",
+        "navNotBack": "it did not come back after the GNSS did, at {t} s",
+        "navNumber": "up to {max} m from the truth, at {t} s (no GNSS and no logged uncertainty to judge it by)",
+        "navLost": "{lost}",
+        "navLate": "{v} s late, taken out before it was judged",
+        "navVelOffGnss": "its velocity up to {max} m/s from the truth's on {axis}, from {t0} s: {k} × the usual error of the GNSS's own velocity",
+        "navVelOffSigma": "its velocity up to {max} m/s from the truth's on {axis}, from {t0} s: {k} × the uncertainty it logged of itself",
+        "navAttOffSigma": "its attitude up to {max}° from the truth's in {axis}, from {t0} s: {k} × the uncertainty it logged of itself",
+        "navVelSteady": "a velocity offset of {v} m/s on {axis} throughout",
+        "navAttSteady": "an offset of {v}° in {axis} throughout",
+        "navVelSteadyFar": "a velocity offset of {v} m/s on {axis} throughout, more than the accuracy the reference states",
+        "navAttSteadyFar": "an offset of {v}° in {axis} throughout, more than the accuracy the reference states",
         "navJumps": "jumps in position its motion does not explain: {n}×, first at {t} s, up to {v} m - a reset or a glitch taken in",
         "navApart": "the {n} solutions went up to {max} m apart, at {t} s - usual between them: {usual} m",
         "navErr": "off the truth by more than {lim} m: up to {max} m, from {t0} s",
@@ -352,13 +360,21 @@ WHY: Dict[str, Dict[str, str]] = {
         "innovOver": "{n} יחסי בדיקה מעל השער - {name} מעל 1 ב-{share} מהזמן (יותר מ-{lim} %), עד {max} ב-{t} ש'",
         "innovOk": "{n} חידושים / יחסי בדיקה הוקלטו, אף אחד לא מעל השער (היחס הגדול {max})",
         "navOffGnss": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} מהשגיאה הרגילה של {name} בלי ההשהיה שלו ({n} מ'){s}",
-        "navOffOwn": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} ממה שרגיל לו בהקלטה הזאת ({n} מ'){s}",
-        "navHeightOffGnss": "הגובה שלו עד {max} מ' מגובה האמת, מ-{t0} ש': פי {k} מהשגיאה הרגילה של {name} בלי ההשהיה שלו ({n} מ')",
-        "navHeightOffOwn": "הגובה שלו עד {max} מ' מגובה האמת, מ-{t0} ש': פי {k} ממה שרגיל לו בהקלטה הזאת ({n} מ')",
-        "navVelOff": "המהירות שלו התרחקה ממהירות האמת בציר {axis}, עד {max} מ'/ש', מ-{t0} ש': פי {k} ממה שרגיל לו כאן ({n} מ'/ש')",
-        "navAttOff": "הזוויות שלו התרחקו מזוויות האמת ב{axis}, עד {max}°, מ-{t0} ש': פי {k} ממה שרגיל לו כאן ({n}°)",
-        "navVelSteady": "המהירות שלו רחוקה ממהירות האמת בציר {axis} לכל האורך, ב-{v} מ'/ש'",
-        "navAttSteady": "הזוויות שלו רחוקות מזוויות האמת ב{axis} לכל האורך, ב-{v}°",
+        "navOffSigma": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} מאי הוודאות שהוא עצמו רשם",
+        "navOffOthers": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} מהרחוק ביותר שפתרון אחר הגיע אליו ({n} מ')",
+        "navHeightOffGnss": "הגובה שלו עד {max} מ' מגובה האמת, מ-{t0} ש': פי {k} מהשגיאה הרגילה של {name} ({n} מ')",
+        "navHeightOffSigma": "הגובה שלו עד {max} מ' מגובה האמת, מ-{t0} ש': פי {k} מאי הוודאות שהוא עצמו רשם",
+        "navNotBack": "הוא לא חזר אחרי שה-GNSS חזר, ב-{t} ש'",
+        "navNumber": "עד {max} מ' מהאמת, ב-{t} ש' (אין GNSS ואין אי ודאות רשומה לשפוט לפיהם)",
+        "navLost": "{lost}",
+        "navLate": "מאחר ב-{v} ש', שהוצאו לפני שנשפט",
+        "navVelOffGnss": "המהירות שלו עד {max} מ'/ש' ממהירות האמת בציר {axis}, מ-{t0} ש': פי {k} מהשגיאה הרגילה של המהירות של ה-GNSS",
+        "navVelOffSigma": "המהירות שלו עד {max} מ'/ש' ממהירות האמת בציר {axis}, מ-{t0} ש': פי {k} מאי הוודאות שהוא עצמו רשם",
+        "navAttOffSigma": "הזוויות שלו עד {max}° מזוויות האמת ב{axis}, מ-{t0} ש': פי {k} מאי הוודאות שהוא עצמו רשם",
+        "navVelSteady": "היסט מהירות של {v} מ'/ש' בציר {axis} לכל האורך",
+        "navAttSteady": "היסט של {v}° ב{axis} לכל האורך",
+        "navVelSteadyFar": "היסט מהירות של {v} מ'/ש' בציר {axis} לכל האורך, יותר מהדיוק שהייחוס מצהיר עליו",
+        "navAttSteadyFar": "היסט של {v}° ב{axis} לכל האורך, יותר מהדיוק שהייחוס מצהיר עליו",
         "navJumps": "קפיצות במיקום שהתנועה לא מסבירה: {n} פעמים, הראשונה ב-{t} ש', עד {v} מ' - איפוס או תקלה שנקלטה",
         "navApart": "{n} הפתרונות התרחקו עד {max} מ' זה מזה, ב-{t} ש' - רגיל ביניהם: {usual} מ'",
         "navErr": "רחוק מהאמת יותר מ-{lim} מ': עד {max} מ', מ-{t0} ש'",
@@ -467,6 +483,9 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
             vals[k] = "; ".join(ctrl_words(m, lang) for m in x)
         elif k == "s" and code.startswith("navOff"):    # (it was "1.1 s of flight": read as how long it lasted)
             vals[k] = "" if x is None else ""
+        elif k == "lost":                                # what it did while the vehicle had no GNSS: the words of the line over the map
+            from app.run_nav import lost_said
+            vals[k] = lost_said(x, lang).rstrip(".").replace("The GNSS", "the GNSS", 1)      # inside a list of reasons
         elif k == "k" and code.startswith("nav") and isinstance(x, (int, float)):
             vals[k] = "%.0f" % x if x >= 10 else "%.2g" % x
         elif k == "src":
@@ -664,6 +683,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         read_ = lambda i: made[i](i) if i in made else read(i)          # noqa: E731
     try:                                                 # what the navigation is compared with: the same for the check, the map and the report
         q_["reference"] = reference.choose([o for o in [q_.get("truth"), *q_["receivers"], *q_["navigation"]] if o], read_, ids, run_nav.reference_of(store, rid))
+        q_.update(labels=store.labels, own=ch.own_limit(ch.options(lim["values"]), "navErr"))
         q_["navAnswer"] = p["navAnswer"] = chain_answer.navigation(q_, read_, ids)
     except Exception:                                    # the stages stand without it
         log.warning("the navigation's reference could not be found", exc_info=True)
@@ -860,6 +880,8 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         _imu_part(p, files, L)
         return
     results = []
+    # several runs of one mission: what they share is said once, and only a run unlike the others is one to look at
+    siblings = run_nav.group(p.store, files, L) if want in ("", "navigation", "table") and len(files) > 2 else None
     for rid in files:
         r = doc_chain(p, rid, L, series=True)
         results.append(r)
@@ -892,12 +914,16 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         for row in r["table"]:                           # what to look at: the stages this part writes
             if want and want != "table" and row["stage"] != want:
                 continue
+            if siblings and row["stage"] == "navigation" and row["status"] == "doubt" and rid not in siblings["marked"]:
+                continue
             if row["status"] in ("error", "limit", "doubt"):
                 # an observation (spec ★ A2): ⚠, never ✖ - an element off its bound still ranks first
                 wv = next((v for _, v in row.get("why") or [] if isinstance(v, dict) and v.get("t0") is not None), None)
                 p.hl("warn", 20 if row["status"] == "error" else 5, ("%s · " % f if len(files) > 1 else "") + W["hl"].format(s=STAGE[L][row["stage"]], e=row["label"], w=row["text"]),
                      t=(float(wv["t0"]), float(wv.get("t1") or wv["t0"])) if wv else None, run=rid)
                 p.highlights[-1]["stage"] = row["stage"]         # RP-1: the opening ranks what flew before what describes the model
+    if want in ("", "navigation", "table") and siblings:
+        p.say("**%s** - %s" % (STAGE[L]["navigation"], siblings["line"]))
     if want in ("", "mission") and sum(1 for r in results if r["stages"].get("mission")) > 1:
         _mission_runs(p, results, L)
 

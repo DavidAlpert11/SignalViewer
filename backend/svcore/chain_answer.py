@@ -11,7 +11,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore import reference as rf
-from svcore.chain import _local, _position, held_points
+from svcore.chain import _local, _position, held_points, sigma_at, stated
 
 Series = Tuple[np.ndarray, np.ndarray]
 Reader = Callable[[str], Series]
@@ -80,10 +80,14 @@ def navigation(p: Dict, read: Reader, ids: Sequence[str] = ()) -> Dict[str, Any]
     ref = p.get("reference") or rf.choose(objs, read, ids, p.get("wantRef"))
     navs = [(o, tr) for o, tr in ((o, rf.track(o, read)) for o in p.get("navigation") or []) if tr]
     rcv = [(o, tr) for o, tr in ((o, rf.track(o, read)) for o in p.get("receivers") or []) if tr]
+    # when the vehicle had no fix, and what each solution logs of its own uncertainty: what its error is judged by (nav_judge)
+    span = [tr[0] for _o, tr in navs + rcv]
+    lost = rf.lost_fixes(ids, read, p.get("receivers") or [], p.get("labels"), min((float(t[0]) for t in span), default=-np.inf), max((float(t[-1]) for t in span), default=np.inf)) if ids else []
+    sigma = lambda o, t: sigma_at(t, stated(o, ids, "pos") or stated(o, ids, "ground"), read)          # noqa: E731
     alone = not ref["obj"]                               # only then: what its own track says is all there is
     jumps = sorted(({"name": o["name"], **j} for o, j in ((o, rf.jump(tr)) for o, tr in navs) if j), key=lambda q: -q["m"]) if alone else []
     return {"ref": ref["obj"]["name"] if ref["obj"] else None, "kind": ref["kind"], "refWhy": ref["why"], "truth": ref["kind"] == "truth", "choices": ref["choices"],
-            "solutions": [o["name"] for o, _t in navs], "jump": jumps[0] if jumps else None, **rf.compare(ref, navs, rcv), "together": rf.together([x for x in navs if x[0] is not ref["obj"]] or navs)}
+            "solutions": [o["name"] for o, _t in navs], "jump": jumps[0] if jumps else None, **rf.compare(ref, navs, rcv, lost, sigma, p.get("own")), "together": rf.together([x for x in navs if x[0] is not ref["obj"]] or navs)}
 
 
 def answer(p: Dict, read: Reader, ids: Sequence[str], stages: Dict[str, Dict], wp_radius: float = 50.0,

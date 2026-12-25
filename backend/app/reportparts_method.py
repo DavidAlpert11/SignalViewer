@@ -8,7 +8,7 @@ from typing import Any, Dict, List
 
 from app.reportparts_base import Part, table
 from svcore import chain as ch
-from svcore.reference import LEFT, OVER_GNSS
+from svcore import nav_judge as nj
 
 W: Dict[str, Dict[str, Any]] = {
     "en": {
@@ -65,7 +65,7 @@ W: Dict[str, Dict[str, Any]] = {
             "signs1": "the signs and sizes usual for a stable airframe", "signs0": "signs not judged (an airframe unstable by design)",
             "sensors": "bias: altitude {biasAlt} m, heading {biasHeading}°, speed {biasSpeed} m/s, range {biasRange} m, position {biasPos} m; "
                        "delay {sensorLag} s; gap {sensorGap} s; IMU bias: gyro {biasGyro}, accelerometer {biasAcc} m/s²; scale factor within {scaleErr} %",
-            "navigation": "error against the truth for 1 s or more ≤ {overGnss} × what the vehicle's GNSS usually is off (95 % of its fixes), or with no GNSS ≤ {left} × the solution's own in its quietest part; velocity and attitude ≤ {left} × their own in their quietest part, and no steady offset; a jump ≤ the way flown in that step, or 7 × its usual scatter; position, velocity, IMU and gyros against each other by what is usual in the recording{own}; a test ratio over its gate ≤ {innovShare} % of the time",
+            "navigation": "in doubt when the median of the position's error over {win} s, its delay taken out, is over {times} × the median error of the vehicle's GNSS while it had a fix, over {sig} × the uncertainty the filter logs of itself, or did not come back {ret} s after a lost GNSS did (or as long as it was lost); while it is lost the error is told, not judged; velocity, height and attitude the same way where the GNSS or the filter gives a measure, with none the number alone; measured: {measured}; a jump against the way flown in that step and 7 × its usual scatter; position, velocity, IMU and gyros against each other by what is usual in the recording{own}; a test ratio over its gate ≤ {innovShare} % of the time",
             "guidance": "not following: off by more than {trkFrac} % of the command's range for {trkMin} s or more (an error from {trkErr} s; a steady delay up to {trkDelay} s is taken out first); overshoot ≤ {overshoot} %; "
                         "waypoint within {wpRadius} m, in order; altitude at it within {wpAltErr} m; cross-track ≤ {xtrack} m; a circle within {orbitErr} m of its own; "
                         "a turn the vehicle can fly at {rollMax}° of roll; miss ≤ {miss} m; an acceleration command within {accErr} % of its span of the acceleration achieved; "
@@ -122,7 +122,7 @@ W: Dict[str, Dict[str, Any]] = {
             "signs1": "הסימנים והגדלים הרגילים לכלי יציב", "signs0": "הסימנים אינם נשפטים (כלי לא יציב בתכנון)",
             "sensors": "הטיה: גובה {biasAlt} מ', כיוון {biasHeading}°, מהירות {biasSpeed} מ'/ש', טווח {biasRange} מ', מיקום {biasPos} מ'; "
                        "השהיה {sensorLag} ש'; פער {sensorGap} ש'; הטיית IMU: ג'ירו {biasGyro}, מד תאוצה {biasAcc} מ'/ש'²; קנה מידה בתוך {scaleErr} %",
-            "navigation": "שגיאה מול האמת במשך שנייה או יותר ≤ פי {overGnss} מהשגיאה הרגילה של ה-GNSS של הכלי (95 % מהמדידות שלו), ובלי GNSS ≤ פי {left} מזו של הפתרון עצמו בקטע השקט ביותר שלו; מהירות וזוויות ≤ פי {left} משלהן בקטע השקט ביותר, ובלי היסט קבוע; קפיצה ≤ הדרך שעברה באותו צעד, או פי 7 מהפיזור הרגיל שלה; מיקום, מהירות, IMU וג'ירו זה מול זה לפי מה שרגיל בהקלטה{own}; יחס בדיקה מעל השער ≤ {innovShare} % מהזמן",
+            "navigation": "בספק כשהחציון של שגיאת המיקום על פני {win} ש', בלי ההשהיה, גדול מפי {times} מהשגיאה החציונית של ה-GNSS של הכלי כשהיה לו מיקום, מפי {sig} מאי הוודאות שהמסנן רושם על עצמו, או כשלא חזר {ret} ש' אחרי ש-GNSS שאבד חזר (או כמשך האובדן); בזמן האובדן השגיאה נאמרת ולא נשפטת; מהירות, גובה וזוויות באותה דרך כשה-GNSS או המסנן נותנים מידה, ובלעדיהם המספר לבדו; נמדד: {measured}; קפיצה מול הדרך שעברה באותו צעד ופי 7 מהפיזור הרגיל שלה; מיקום, מהירות, IMU וג'ירו זה מול זה לפי מה שרגיל בהקלטה{own}; יחס בדיקה מעל השער ≤ {innovShare} % מהזמן",
             "guidance": "לא עוקב: סטייה של יותר מ-{trkFrac} % מטווח הפקודה למשך {trkMin} ש' ומעלה (שגיאה מ-{trkErr} ש'; השהיה קבועה עד {trkDelay} ש' מנוכה קודם); חריגה ≤ {overshoot} %; "
                         "נקודת ציון בתוך {wpRadius} מ', לפי הסדר; הגובה בה בתוך {wpAltErr} מ'; סטייה מהקו ≤ {xtrack} מ'; הקפה בתוך {orbitErr} מ' מהמעגל שלה; "
                         "פנייה שהכלי יכול לטוס בגלגול של {rollMax}°; החטאה ≤ {miss} מ'; פקודת תאוצה בתוך {accErr} % מהטווח שלה מהתאוצה שהושגה; "
@@ -138,6 +138,11 @@ W: Dict[str, Dict[str, Any]] = {
 
 def _n(x: Any) -> str:
     return "%g" % x if isinstance(x, (int, float)) else str(x)
+
+
+# what the rule was measured at (backend/tests/test_nav_judge.py makes the numbers again)
+MEASURED = {"en": "of 600 healthy receivers judged by their own other half 1.7 % in doubt; an error of 3 × that median lasting a minute found 98 times in 100, of 3.5 × always; one shorter than 2 s never",
+            "he": "מ-600 מקלטים תקינים שנשפטו לפי החצי השני של עצמם 1.7 % בספק; שגיאה של פי 3 מאותו חציון במשך דקה נמצאה 98 פעמים מ-100, של פי 3.5 תמיד; קצרה מ-2 ש' אף פעם"}
 
 
 def _own_nav(o: Dict[str, Any], lang: str) -> str:
@@ -169,7 +174,7 @@ def method(p: Part, files: List[str], L: str):
             judge = V["judge"]["mission"].format(**{k: _n(v) for k, v in site["limits"].items()}) if site else V["judge"]["mission0"]
         else:
             judge = V["judge"][s].format(**{**o, "own": _own_nav(runs[0]["options"], L),
-                                              "overGnss": _n(OVER_GNSS), "left": _n(LEFT)})
+                                              "win": _n(nj.WINDOW), "times": _n(nj.TIMES), "sig": _n(nj.SIGMAS), "ret": _n(nj.RETURN), "measured": MEASURED[L]})
         rows.append([STAGE[L][s], got, V["how"][s], judge, "" if have and len(have) == len(runs) else record_words(ch.RECORD[s], L)])
     p.say(table(V["head"], rows))
     p.say(V["status"])

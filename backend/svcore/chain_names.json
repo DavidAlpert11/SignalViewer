@@ -427,6 +427,21 @@
       "r"
     ]
   },
+  "gnss_health": {
+    "_about": "Whether a receiver has a fix, by the leaves in its group (gps.sats, GPS[0].Status, vehicle_gps_position.fix_type): satellites used (under 4: none), a fix type (under 3: none of position and height), or a word (`lost`)",
+    "sats": ["sats", "nsats", "numsats", "num_sats", "satellites", "satellites_used", "satellites_visible", "n_sats", "sat_count", "sv_used"],
+    "fix": ["fix_type", "fixtype", "fix", "gps_fix", "fix_status", "fix_quality", "status", "state"],
+    "lost": "lost|no[ _-]?(fix|gps|gnss|signal)|none|invalid|denied|outage|unavailable"
+  },
+  "stated_accuracy": {
+    "_about": "A one-sigma uncertainty a solution logs of itself, by its leaf in its own group: ins.pos_std, vehicle_local_position.eph, nav.yaw_std. A variance (`var`, `cov`) is taken by its root. `pos` is of the place and the height; `ground` of the place alone; `height` of the height alone",
+    "pos": "pos(ition)?_?(std|sigma|acc|err_?est|unc|uncertainty|var|cov|variance|covariance)|(std|sigma|var|cov)_?pos(ition)?",
+    "ground": "h_?acc|eph|(hor|horizontal)_?(std|sigma|acc|accuracy)",
+    "height": "v_?acc|epv|(alt|height|vert|vertical)_?(std|sigma|acc|accuracy|var)|(std|sigma|var)_?(alt|height)",
+    "vel": "(vel|velocity|speed)_?(std|sigma|acc|unc|var|cov)|(std|sigma|var|cov)_?(vel|velocity)|s_?acc|evh",
+    "att": "(att|attitude|angle)_?(std|sigma|acc|unc|var|cov)|(std|sigma|var|cov)_?(att|attitude)",
+    "heading": "(yaw|heading|hdg|psi)_?(std|sigma|acc|unc|var)|(std|sigma|var)_?(yaw|heading|hdg|psi)|head_?acc"
+  },
   "nav_health": {
     "_about": "GN2: a filter's own record - innovations and test ratios (1 = the gate) - found by their leaves in a group whose name starts with one of these (XKF3[0].IVN, XKF4[0].SV, estimator_innovations.vel...)",
     "groups": [

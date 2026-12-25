@@ -333,6 +333,10 @@ def _side_by_side(p: Part, rids: List[str], labels: List[str], columns: Dict[str
         p.say("*%s*" % S_["rn_more_runs"].format(n=len(rids) - most))
     if not sigs:
         p.say("*%s*" % S_["rn_same"])
+    from app.run_nav import group
+    nav = group(st, rids, p.lang)                        # their navigation: what they share, and which is unlike the others
+    if nav:
+        p.say(nav["line"])
     for i, ss in sorted(far.items(), key=lambda kv: -len(kv[1])):
         p.say(S_["rn_far"].format(run=labels[i], list=", ".join(ss)))
         p.hl("warn", 1.8 + 0.2 * min(len(ss), 5), S_["rn_far"].format(run=labels[i], list=", ".join(ss)))

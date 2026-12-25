@@ -94,6 +94,7 @@ class _Maker:
         off = float(run.time_offset or 0.0)
         self.t0, self.t1 = float(run.start_time) + off, float(run.end_time) + off
         self.long = max(1e-9, self.t1 - self.t0)
+        self.nav: Dict[str, Any] = {}                    # the navigation's answer (_gaps), for what stood beside a lost receiver
         self.items: List[Dict[str, Any]] = []
         self.phases = store.overview(rid)["phases"]
 
@@ -153,6 +154,7 @@ def _gaps(m: _Maker) -> None:
     except Exception:
         log.warning("the navigation of the recording could not be read", exc_info=True)
         nav = {}
+    m.nav = nav
     for q in largest(m.store, m.rid, m.lang, whole=True):
         c = q["channel"]
         came = (q["why"] or {}).get("text") or (q["during"] or {}).get("text") or ""
@@ -177,6 +179,9 @@ def _gaps(m: _Maker) -> None:
             from app.run_nav import W as NW
             head = NW[m.lang]["off" if nav["kind"] == "truth" else "from"].format(name=iso(name), d=num(n["max"]), t="{t}", ref=iso(nav["ref"])).split(", ")[0]
             use = (w["nav_usual"].format(g=iso(nav["gnss"]["name"]), n=num(nav["gnss"]["m"])) if nav.get("gnss") else w["nav_own"].format(n=num(nav["noise"])) if nav.get("noise") else "")
+            j = n.get("judge") or {}
+            if j.get("by") in ("sigma", "own"):          # what it was judged by, where that is not the GNSS
+                use = NW[m.lang][j["by"]].format(k=num(j["k"]) if j["k"] else "", m=num(j["limit"]) if j["limit"] else "")
             mm = "m" if m.lang == "en" else "מ׳"
             ep = _around(m, c, n["t"])
             others = [x for x in nav["nav"] if x["name"] != name]
@@ -350,11 +355,12 @@ def _bound(m: _Maker, el: Dict, kind: str, o: Dict) -> None:
 def _holes(m: _Maker) -> None:
     from app.run_gaps import _missing
     from svcore import gaps
+    from app.run_nav import meanwhile
     w = m.w
     for c in _missing(m.store, m.rid, gaps.clock(m.t0, m.t1)):
         ep = max(c["episodes"], key=lambda q: q["t1"] - q["t0"])
         d = ep["t1"] - ep["t0"]
-        m.add(c["id"], "missing", w["missing"].format(s=c["words"]["s"]), [m.when(ep["t0"], ep["t1"])], w["missing_what"].format(s=c["words"]["s"]),
+        m.add(c["id"], "missing", w["missing"].format(s=c["words"]["s"]), [m.when(ep["t0"], ep["t1"]), *meanwhile(m.nav, ep["t0"], ep["t1"], m.lang)], w["missing_what"].format(s=c["words"]["s"]),
               min(2.0, d / max(2.0, 0.01 * m.long)), ep["t0"], ep["t1"], ep["t0"], "%s %s" % (_dur(d), "s" if m.lang == "en" else "ש׳"), c["signals"], stage="sensors")
 
 

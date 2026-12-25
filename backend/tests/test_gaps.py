@@ -187,11 +187,11 @@ def test_the_debrief_part_and_its_ready_report(tmp_path):
     from app import autoreport
     from app.reportparts import expand_all, scan
     s, rid = _mission(tmp_path)
-    for lang, words in (("en", "after gps without samples"), ("he", "gps בלי דגימות")):
+    for lang, words in (("en", "gps without samples"), ("he", "gps בלי דגימות")):
         it = [{"kind": "part", "part": "gaps", "arg": "", "opts": [], "runs": [rid]}]
         text = expand_all(s, "⟦0⟧", it, lang)
         text = (text if isinstance(text, str) else text[0]).replace("\u2068", "").replace("\u2069", "")
-        assert words in text and " m |" in text.replace(" מ׳ |", " m |"), text
+        assert words in text and ("reached" in text or "הגיעה" in text), text          # what the navigation did meanwhile: a fact
         plots = [q for x in it if x.get("kind") == "plots" for q in x["plots"]]
         assert any(q["range"][0] < 80 < 100 < q["range"][1] and len(q["signals"]) >= 3 for q in plots), plots      # what came with it is in the picture
     sc = scan(s, [rid])

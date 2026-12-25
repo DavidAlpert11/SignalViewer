@@ -19,7 +19,12 @@ W: Dict[str, Dict[str, Any]] = {
            "odd": "{name} left the other solutions, by up to {d} m, at {t}.", "odd_rest": "The others stayed within {r} m of each other.",
            "apart": "{list} were up to {d} m apart, at {t}.", "which": "Which of them is right cannot be told from this recording.",
            "within": "Its {n} solutions stayed within {d} m of each other.", "jump": "The position of {name} jumps by {d} m at {t}, more than its motion explains.",
-           "at": "{t} s", "and": " and "},
+           "lost1": "The GNSS was lost for {d} s; the error reached {g} m{back}.", "lost": "The GNSS was lost {n} times, {d} s in all; the error reached {g} m{back}.",
+           "lost0": "The GNSS was lost for {d} s; the error stayed within {g} m.", "back": " and came back", "back_n": " and came back each time", "not_back": " and did not come back when the GNSS did",
+           "sigma": "{k} × the uncertainty it logged of itself", "own": "over your own limit of {m} m",
+           "meanwhile": "meanwhile the error of {o} reached {g} m{back}", "grp_lost": "The GNSS was lost in {n} of {m} runs; the error reached {a} – {b} m{back}.", "grp_back": " and came back in every one", "grp_not": ", and did not come back in {k}: {list}",
+           "grp_doubt": "The navigation is in doubt in {n} of {m} runs - what they share, not what sets one apart.", "grp_few": "In doubt, unlike the others: {list}.", "grp_far": "Farther out than the others: {list}.",
+           "grp_same": "None is unlike the others.", "grp_num": "The error reached {a} – {b} m over {m} runs.", "at": "{t} s", "and": " and "},
     "he": {"off": "{name} סטה עד {d} מ׳, ב{t}.", "from": "{name} התרחק עד {d} מ׳ מ־{ref}, ב{t}.",
            "stayed": "הניווט נשאר עם {ref}: אין פער מעבר למה שרגיל ביניהם ({n} מ׳).",
            "small": "שגיאה קטנה מזה אי אפשר לראות מול {ref}.",
@@ -35,7 +40,12 @@ W: Dict[str, Dict[str, Any]] = {
            "odd": "{name} התרחק משאר הפתרונות, עד {d} מ׳, ב{t}.", "odd_rest": "האחרים נשארו בטווח של {r} מ׳ זה מזה.",
            "apart": "{list} התרחקו עד {d} מ׳ זה מזה, ב{t}.", "which": "אי אפשר לדעת מההקלטה הזאת מי מהם צודק.",
            "within": "{n} הפתרונות שלו נשארו בטווח של {d} מ׳ זה מזה.", "jump": "המיקום של {name} קופץ ב־{d} מ׳ ב{t}, יותר ממה שהתנועה שלו מסבירה.",
-           "at": "שנייה {t}", "and": " ו־"}}
+           "lost1": "ה־GNSS אבד ל־{d} שניות; השגיאה הגיעה ל־{g} מ׳{back}.", "lost": "ה־GNSS אבד {n} פעמים, {d} שניות בסך הכול; השגיאה הגיעה ל־{g} מ׳{back}.",
+           "lost0": "ה־GNSS אבד ל־{d} שניות; השגיאה נשארה בתוך {g} מ׳.", "back": " וחזרה", "back_n": " וחזרה בכל פעם", "not_back": " ולא חזרה כשה־GNSS חזר",
+           "sigma": "פי {k} מאי הוודאות שהוא עצמו רשם", "own": "מעבר לגבול שלך, {m} מ׳",
+           "meanwhile": "בינתיים השגיאה של {o} הגיעה ל־{g} מ׳{back}", "grp_lost": "ה־GNSS אבד ב־{n} מתוך {m} ריצות; השגיאה הגיעה ל־{a} עד {b} מ׳{back}.", "grp_back": " וחזרה בכולן", "grp_not": ", ולא חזרה ב־{k}: {list}",
+           "grp_doubt": "הניווט בספק ב־{n} מתוך {m} ריצות - זה מה שמשותף להן, לא מה שמבדיל אחת.", "grp_few": "בספק, שלא כמו האחרות: {list}.", "grp_far": "רחוקות יותר מהאחרות: {list}.",
+           "grp_same": "אף אחת לא שונה מהאחרות.", "grp_num": "השגיאה הגיעה ל־{a} עד {b} מ׳ ב־{m} ריצות.", "at": "שנייה {t}", "and": " ו־"}}
 
 
 def _iso(s: str) -> str:
@@ -57,8 +67,8 @@ def _at(t: float, lang: str) -> str:
 
 
 def leads(a: Dict[str, Any]) -> bool:
-    """Is the navigation's gap worth the first word? Against a truth: far for this recording (svcore/reference.far_from_truth:
-    worse than the vehicle's GNSS usually is, or than itself at its quietest); against a receiver: when it stands out of what
+    """Is the navigation's gap worth the first word? Against a truth: in doubt by the one rule (svcore/nav_judge.py: more than
+    the vehicle's GNSS, or the uncertainty the solution logged, allows for); against a receiver: when it stands out of what
     is usual between them."""
     n = (a.get("nav") or [None])[0]
     if not n:
@@ -99,10 +109,17 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
     if a["kind"] == "truth" or n["stands"]:
         head.append(w["off" if a["kind"] == "truth" else "from"].format(name=_iso(n["name"]), d=_m(n["max"]), t=_at(n["t"], lang), ref=ref))
         as_ = [w["s"].format(s="%.2g" % n["seconds"])] if n["seconds"] is not None and n["seconds"] >= 0.05 else []
-        if n["times"] is not None:
+        by = (n.get("judge") or {}).get("by")
+        if by == "own":
+            as_.append(w["own"].format(m=_m(n["judge"]["limit"])))
+        elif by == "sigma":
+            as_.append(w["sigma"].format(k=_k(n["judge"]["k"])))
+        elif n["times"] is not None:
             as_.append(w["gnss"].format(k=_k(n["times"]), ref=_iso(a["gnss"]["name"])) if a["gnss"] else w["usual"].format(k=_k(n["times"]), n=_m(a["noise"])))
         if as_:
             lead.append(w["is"].format(name=_iso(n["name"]), as_=", ".join(as_)))
+        if (n.get("judge") or {}).get("lost"):
+            lead.append(lost_said(n["judge"]["lost"], lang))
         rest = a["nav"][1:]
         if rest:
             lead.append(w["other" if len(rest) == 1 else "others"].format(list=", ".join(w["upto"].format(name=_iso(x["name"]), d=_m(x["max"])) for x in rest[:4]) + (" …" if len(rest) > 4 else "")))
@@ -117,10 +134,90 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
     return {"head": " ".join(head), "lead": " ".join(lead), "against": against, "leads": leads(a), "short": head[0].rstrip(".") if leads(a) else ""}
 
 
+def lost_said(lost: List[Dict[str, Any]], lang: str = "en") -> str:
+    """What the solution did while the vehicle had no GNSS - a fact, whatever is judged of it: how long, how far, and whether
+    it came back."""
+    w = W.get(lang, W["en"])
+    g, d = max(x["grew"] for x in lost), sum(x["dur"] for x in lost)
+    known = [x["back"] for x in lost if x["back"] is not None]
+    back = "" if not known else w["not_back"] if not all(known) else w["back" if len(lost) == 1 else "back_n"] if len(known) == len(lost) else w["back"]
+    if len(lost) == 1 and g <= 2 * lost[0]["from"] and all(known):
+        return w["lost0"].format(d="%.0f" % d, g=_m(g))
+    return w["lost1" if len(lost) == 1 else "lost"].format(n=len(lost), d="%.0f" % d, g=_m(g), back=back)
+
+
+def meanwhile(a: Optional[Dict[str, Any]], t0: float, t1: float, lang: str = "en") -> List[str]:
+    """What each solution did in the loss of the GNSS that [t0, t1] is - the fact beside "gps without samples"."""
+    w = W.get(lang, W["en"])
+    out = []
+    for n in (a or {}).get("nav") or []:
+        x = next((x for x in (n.get("judge") or {}).get("lost") or [] if x["t0"] < t1 and x["t1"] > t0), None)
+        if x:
+            back = "" if x["back"] is None else w["back" if x["back"] else "not_back"]
+            out.append(w["meanwhile"].format(o=_iso(n["name"]), g=_m(x["grew"]), back=back))
+    return out
+
+
+def group(store, rids: List[str], lang: str = "en", found: Optional[Dict[str, Optional[Dict[str, Any]]]] = None) -> Optional[Dict[str, Any]]:
+    """Several runs of one mission (a Monte Carlo, a folder): {line, marked: [rid] - the runs unlike the others, the ones to
+    open -, n}. What most of them share is said once, in the line, and marks none of them; it is never left unsaid. None: under
+    three runs whose navigation was compared with a truth. `found`: their `navigation` answers, when known."""
+    from svcore.nav_judge import unlike
+    w = W.get(lang, W["en"])
+    rows = []
+    for rid in rids:
+        a = found.get(rid) if found is not None else navigation(store, rid, lang)
+        n = next((x for x in (a or {}).get("nav") or [] if x.get("judge")), None)
+        if n:
+            rows.append((rid, n))
+    if len(rows) < 3:
+        return None
+    m = len(rows)
+    size = [n["max"] for _r, n in rows]
+    doubt = [None if n["judge"]["verdict"] is None else bool(n["beyond"]) for _r, n in rows]
+    mark = unlike(size, doubt)
+    label = lambda i: "%s (%s m)" % (_iso(_short(store, rows[i][0])), _m(size[i])) if lang != "he" else "%s (%s מ׳)" % (_iso(_short(store, rows[i][0])), _m(size[i]))      # noqa: E731
+    names = lambda ks: ", ".join(label(i) for i in ks[:6]) + (" +%d" % (len(ks) - 6) if len(ks) > 6 else "")              # noqa: E731
+    out: List[str] = []
+    lost = [i for i, (_r, n) in enumerate(rows) if n["judge"]["lost"]]
+    if lost:
+        grew = [max(x["grew"] for x in rows[i][1]["judge"]["lost"]) for i in lost]
+        stuck = [i for i in lost if any(x["back"] is False for x in rows[i][1]["judge"]["lost"])]
+        known = all(any(x["back"] is not None for x in rows[i][1]["judge"]["lost"]) for i in lost)
+        back = w["grp_not"].format(k=len(stuck), list=names(stuck)) if stuck else w["grp_back"] if known else ""
+        out.append(w["grp_lost"].format(n=len(lost), m=m, a=_m(min(grew)), b=_m(max(grew)), back=back))
+    else:
+        out.append(w["grp_num"].format(a=_m(min(size)), b=_m(max(size)), m=m))
+    nd = sum(1 for d in doubt if d)
+    if 2 * nd > m:
+        out.append(w["grp_doubt"].format(n=nd, m=m))
+    few = [i for i in range(m) if mark[i] and doubt[i]]
+    far = [i for i in range(m) if mark[i] and not doubt[i]]
+    if few:
+        out.append(w["grp_few"].format(list=names(few)))
+    if far:
+        out.append(w["grp_far"].format(list=names(far)))
+    if not few and not far:
+        out.append(w["grp_same"])
+    return {"line": " ".join(out), "marked": [rows[i][0] for i in range(m) if mark[i]], "n": m}
+
+
+def _short(store, rid: str) -> str:
+    import os
+    return os.path.splitext(store.get(rid).name)[0]
+
+
 def reference_of(store, rid: str) -> Optional[str]:
     """What the person chose to compare the navigation of this recording with (its names file's "reference")."""
     from app.names import names_of
     return names_of(store, rid).get("reference") or None
+
+
+def own_limit(store, rid: str) -> Optional[float]:
+    """The distance from the reference (m) a person set for this recording (Settings, its thresholds file); None: none was."""
+    from app import thresholds
+    from svcore.chain import own_limit as own, options
+    return own(options(thresholds.for_run(store, rid)["values"]), "navErr")
 
 
 def navigation(store, rid: str, lang: str = "en") -> Optional[Dict[str, Any]]:
@@ -142,7 +239,8 @@ def navigation(store, rid: str, lang: str = "en") -> Optional[Dict[str, Any]]:
     read = lambda i: made[i](i) if i in made else store.signal(i)                                   # noqa: E731
     by = lambda c: [o for o in objs if o.get("cls") == c]                                           # noqa: E731
     ids = [f"{rid}/{n}" for n in store.get(rid).run.signals]
-    a = chain_answer.navigation({"truth": (by("truth") or [None])[0], "receivers": by("receiver"), "navigation": by("navigation"), "wantRef": reference_of(store, rid)}, read, ids)
+    a = chain_answer.navigation({"truth": (by("truth") or [None])[0], "receivers": by("receiver"), "navigation": by("navigation"), "wantRef": reference_of(store, rid),
+                                 "labels": store.labels, "own": own_limit(store, rid)}, read, ids)
     said = words(a, lang)
     if said:
         return {**a, "said": said}

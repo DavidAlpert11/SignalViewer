@@ -63,7 +63,7 @@ def test_a2_the_first_page_says_what_went_wrong_most(tmp_path):
     assert len(said) == 3
     assert said[0].startswith("1. **Waypoint 3 was passed 150 m away**, at 139.9 s, in ATT_HOLD; the others within 1 m; guidance itself recorded 2.5 m to it")
     assert "act.aileron_l_cmd (20), act.aileron_r_cmd (-20) stood at the end of their range" in said[1] and "25 % of the recording" in said[1]
-    assert "**ins was off by up to 25.8 m**, at 199.9 s, for 13 s (186.7 – 200.0 s), in TURN; usual for gps here: 2.98 m, its delay taken out" in said[2]
+    assert "**ins was off by up to 25.8 m**, at 199.9 s, for 13 s (186.7 – 200.0 s), in TURN; usual for gps here: 1.44 m, its delay taken out" in said[2]
     assert "**The recording ends 12 m from the target**, still closing." in top and "**Not checked:**" in top
     for gone in ("not numbers", "NaN", "of flight", "gdn.acc_y"):                        # guidance is off in MANUAL: how it works, no finding
         assert gone not in top, gone
@@ -250,5 +250,5 @@ def test_two_runs_say_a_departure_of_both_once(tmp_path):
     assert [ln for ln in lines if ln.startswith("- ✖")] == [
         "- ✖ **Bank angle at most 25 deg** failed in 2 of 2 runs; the worst mission_gust.csv: 34.22 deg, at 148.8 s, outside 120.8 – 150.1 s"]
     said = [ln for ln in lines if ln[:3] in ("1. ", "2. ", "3. ")]
-    assert sum("**nav was off by up to 12.5 m**, in 1 of 2 runs: mission_gust.csv" in ln for ln in said) == 1
+    assert not any("nav was off" in ln for ln in lines)       # the GNSS was lost: a fact beside it, no departure of the navigation
     assert sum("ctrl.alt was up to" in ln for ln in lines) == 1 and "in 2 of 2 runs" in next(ln for ln in said if "ctrl.alt" in ln)
