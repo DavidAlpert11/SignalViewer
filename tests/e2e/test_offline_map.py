@@ -78,16 +78,16 @@ def _wait_for_tiles(pg, asked, prefix, tries=40):
 
 
 def test_automatic_map_is_offline_and_online_layers_are_marked(pg):
-    """O1: a new user's map (Automatic) asks only for the offline map's tiles and shows no online sign;
+    """O1: a new user's map (Realistic, drawn from the app's own data) asks only for the offline map's tiles and shows no online sign;
     choosing an online layer shows the sign beside the layer menu."""
     asked, ground = [], []
     pg.on("request", lambda r: asked.append(r.url) if "/api/tiles/" in r.url else None)
     # LM-1: the page tells the server whether the background is online - only then are ground heights fetched
     pg.on("request", lambda r: ground.append(r.post_data_json["on"]) if r.url.endswith("/api/terrain/online") else None)
-    assert pg.evaluate("window.__sv.state().geoBase") == "auto"
+    assert pg.evaluate("window.__sv.state().geoBase") == "land"
     _map(pg)
     assert True not in ground
-    assert _wait_for_tiles(pg, asked, "/api/tiles/offline_topo")
+    assert _wait_for_tiles(pg, asked, "/api/tiles/offline_land")
     online = ("/api/tiles/osm/", "/api/tiles/esri/", "/api/tiles/light", "/api/tiles/dark", "/api/tiles/satellite/", "/api/tiles/topo/")
     assert not any(o in u for u in asked for o in online)
     assert pg.locator(".map-layers-btn .ml-cloud").count() == 0
@@ -115,7 +115,7 @@ def test_the_picker_shows_every_background_in_a_small_pane(pg):
         pg.wait_for_selector(".map-layers-pop .ml-card[data-base=topo]")
         pop = pg.locator(".map-layers-pop").bounding_box()
         assert pop["x"] >= 0 and pop["y"] >= 0 and pop["x"] + pop["width"] <= 1280 and pop["y"] + pop["height"] <= 800, (lang, pop)
-        for b in ("auto", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"):
+        for b in ("land", "auto", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"):
             c = pg.locator(f".ml-card[data-base={b}]").bounding_box()
             assert c["y"] >= pop["y"] and c["y"] + c["height"] <= pop["y"] + pop["height"] + 1, (lang, b, c, pop)
             name = pg.locator(f".ml-card[data-base={b}] .ml-name")
@@ -171,7 +171,7 @@ def test_the_background_picker_is_one_place_and_downloads_nothing(pg):
     pg.on("request", lambda r: asked.append(r.url) if "/api/tiles/" in r.url else None)
     _map(pg)
     pg.locator(".map-layers-btn").first.click()
-    pg.wait_for_selector(".map-layers-pop .ml-card[data-base=auto].on")
+    pg.wait_for_selector(".map-layers-pop .ml-card[data-base=land].on")
     for b in ("auto", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"):
         assert pg.locator(f".ml-card[data-base={b}]").count() == 1, b
     _wait_for_tiles(pg, asked, "cached=1")

@@ -504,7 +504,8 @@ export async function applyState(state: any, opts: { announce?: boolean; resume?
     useApp.setState({ findingMarksOn: state.ui?.findingMarksOn !== false });
     if (state.ui && "liveAutoStop" in state.ui && (state.ui.liveAutoStop === null || typeof state.ui.liveAutoStop === "number") && !hasSetting("liveAutoStop")) useApp.setState({ liveAutoStop: state.ui.liveAutoStop });
     if (["ask", "auto", "ignore"].includes(state.ui?.liveNewFiles) && !hasSetting("liveNewFiles")) useApp.setState({ liveNewFiles: state.ui.liveNewFiles });
-    if (knownBase(state.ui?.geoBase)) useApp.setState({ geoBase: state.ui.geoBase });
+    // (a session from before the realistic ground, or with no choice in it, keeps the drawing it was made on)
+    useApp.setState({ geoBase: knownBase(state.ui?.geoBase) ? state.ui.geoBase : "auto" });
     if (typeof state.ui?.geoLandLines === "boolean") useApp.setState({ geoLandLines: state.ui.geoLandLines });
     if (typeof state.ui?.geoPhoto === "boolean") useApp.setState({ geoPhoto: state.ui.geoPhoto });
     if (typeof state.ui?.geoBorders === "boolean") useApp.setState({ geoBorders: state.ui.geoBorders });

@@ -62,7 +62,7 @@ export const viewSlice = (): ViewSlice => ({
   windowSec: 10,
   timelineOpen: true,
   logMarkers: "important",
-  geoBase: "auto",
+  geoBase: "land",                 // a new session: the realistic ground (a saved one keeps its own - files.ts)
   geoPhoto: true,
   geoLandLines: false,
   geoBorders: true,

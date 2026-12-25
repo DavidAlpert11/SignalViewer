@@ -82,8 +82,11 @@ def test_a_photo_already_on_this_computer_is_used_by_itself(flown, tmp_path):
     _mbtiles(p, 32.755, 35.255)
     pg.evaluate("(p) => fetch('/api/mymaps', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'mbtiles', path: p }) })", p)
     pg.wait_for_timeout(5200)                                                        # (what there is, is read again every few seconds)
-    pg.evaluate("window.__sv.setState({ geoBase: 'auto' })")
-    pg.evaluate("window.__sv.setState({ geoBase: 'land' })")
+    pg.locator(".map-layers-btn").click()
+    pg.locator(".ml-kinds .ml-card[data-base=auto] .ml-pick").click()                 # Map: the drawing, no photo over it, no caption
+    pg.wait_for_function("window.__sv.state().geoBase === 'offline' && !document.querySelector('.ground-note')")
+    pg.locator(".ml-kinds .ml-card[data-base=land] .ml-pick").click()                 # Realistic
+    pg.keyboard.press("Escape")
     pg.wait_for_function(f"{layers} === 2", timeout=20000)
     pg.locator(".g3-cam-above").click()
     pg.wait_for_timeout(1500)
