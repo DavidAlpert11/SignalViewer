@@ -191,6 +191,17 @@ def test_a_mean_among_runs_most_of_which_failed(tmp_path):
     assert len(df) == 6 and [x["row"] for x in df.attrs["layout"]["left"]] == [4, 7]
 
 
+def test_two_lines_of_names_over_results_with_their_tolerance(tmp_path):
+    df = _read(tmp_path, "Report 7,,,\n,,,\nSet,Set,Measured,Measured\nmaker,p,bar_in,mass\nA,3,7.179 \u00b1 0.2,6.547 bar\nA,8,8.526 \u00b1 0.2,3.117 bar\nB,3,2.238 \u00b1 0.2,4.337 bar\nB,8,5.11 \u00b1 0.2,8.943 bar\n")
+    assert list(df.columns) == ["Set / maker", "Set / p", "Measured / bar_in", "Measured / mass"] and len(df) == 4 and df["Measured / mass"].iloc[0] == 6.547
+
+
+def test_a_limit_of_1000_above_them_hides_no_thousands(tmp_path):
+    ys = ["844", "1.443", "709", "1.056", "1.458", "1.120"]
+    df = _read(tmp_path, "a,b,y\nTarget,,1000\n" + "".join(f"{a},{b},{y}\n" for (a, b), y in zip(itertools.product((1, 2, 3), (1, 2)), ys)))
+    assert df["y"].tolist() == [844, 1443, 709, 1056, 1458, 1120] and [q["ask"]["code"] for q in questions(df.attrs)] == ["q_mark"]
+
+
 def _spelled(how):
     kinds = {1: "PID", 2: "LQR", 3: "MPC"}
     return _text([(how(kinds[r[0]], i), *r[1:]) for i, r in enumerate(BASE)], "ctrl,Ki,wind,overshoot,settle")

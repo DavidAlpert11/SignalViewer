@@ -157,3 +157,9 @@ def undressed(cells: Sequence[Any], is_unit: Callable[[str], bool], word: Callab
         return {}, {}
     cell = next(iter(out))
     return out, {"kind": kind, "n": len(out), "cell": str(cell).strip()[:24], "read": out[cell], **({"unit": unit} if unit and is_unit(unit) else {})}
+
+
+def has_a_number(cell: str, is_unit: Callable[[str], bool]) -> bool:
+    """One cell that is a number with something about it: 7.18 \u00b1 0.2, (0.4), 3.2 bar."""
+    m = _WITH_UNIT.fullmatch(cell)
+    return bool(_PLUS_MINUS.fullmatch(cell) or _IN_PARENTHESES.fullmatch(cell) or m and is_unit(m[2].strip()))

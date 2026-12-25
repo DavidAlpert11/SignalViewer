@@ -102,6 +102,7 @@ class Made:
         g, d = self.g, self.dirt
         self.dressed = {n: g.choice(["pm", "paren", "minus", "unit"]) if d["dressed"] and g.random() < .6 and not (d["percent"] and self.style[n] < .5) else "" for n, _ in self.outs}
         whole = [n for n, _ in self.outs if self.scale[n] in (1, 10) and not self.dressed[n]]
+        # (a column whose every number is over a thousand, 1.120, 1.319, in a file where nothing else has a mark, is left out: nobody can tell, and nothing is asked)
         self.dots = g.choice(whole) if d["dots"] and whole and self.sep != "," and not self.dirt["percent"] else ""
 
     def fill_rows(self):
@@ -115,7 +116,7 @@ class Made:
                     for n, _ in self.outs:
                         y = float(f"{(2 + g.random() * 7 - (5.5 if self.dressed[n] in ('paren', 'minus') else 0)) * self.scale[n]:.4g}")
                         if n == self.dots:                 # 780 and 1.340: the same press
-                            y = float(round(700 + g.random() * 900))
+                            y = float(round(700 + g.random() * (900 if len(self.rows) else 250)))
                         if set(f"{abs(y):.10g}") == {"9"}:     # (a result that happens to be 9999 is nobody's sign for nothing)
                             y += 1
                         if g.random() < self.bad:
@@ -365,6 +366,7 @@ class Walk:
         for t in self.tables:
             for r in t.rows:
                 r["out"] = {n: None if y is None else float(f"{y * self.g.uniform(.5, 1.6):.4g}") for n, y in r["out"].items()}
+                r["out"] = {n: y + 1 if y is not None and set(f"{abs(y):.10g}") == {"9"} else y for n, y in r["out"].items()}
             self.files[t.name] = t.write(self.folder)
         if self.do("read again", sweep_reload, OpenReq(path=self.id)) is None:
             return

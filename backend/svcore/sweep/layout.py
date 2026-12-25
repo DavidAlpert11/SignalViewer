@@ -8,7 +8,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
-from svcore.number_text import bare
+from svcore.number_text import bare, has_a_number
 
 LOOK = 60                    # lines looked at for the names
 NARROW = .6                  # a line above the names has fewer filled cells than this share of theirs, or fewer cells
@@ -38,6 +38,11 @@ def is_unit(c: str) -> bool:
     return t in _UNITS or bool(parts) and all(x in _UNITS or not x for x in parts) and any(parts)
 
 
+def is_value(c: str) -> bool:
+    """A number, or one with its tolerance, its unit or its parentheses."""
+    return is_number(c) or has_a_number(c.strip(), is_unit)
+
+
 def names_at(rows: Sequence[Sequence[str]], forced: Optional[int] = None) -> Tuple[int, Optional[int]]:
     """(which line has the names, which has the units: None) of a table's first lines, each as its cells. The first line that is not empty has the
     names, as ever - unless it and all down to a later line are narrower than that line, and that one is all words with numbers beginning under it."""
@@ -47,21 +52,21 @@ def names_at(rows: Sequence[Sequence[str]], forced: Optional[int] = None) -> Tup
     at = first if forced is None else forced
 
     def words(i: int) -> bool:
-        return filled[i] >= 2 and not any(is_number(c) for c in lines[i] if c)
+        return filled[i] >= 2 and not any(is_value(c) for c in lines[i] if c)
 
     def below(i: int, j: int, skip: int = 0) -> Optional[str]:
         """the first filled cell under line i in column j"""
         return next((r[j] for r in lines[i + 1 + skip:] if j < len(r) and r[j]), None)
 
     def numbers_under(i: int, skip: int = 0) -> List[int]:
-        return [j for j, c in enumerate(lines[i]) if c and (x := below(i, j, skip)) is not None and is_number(x)]
+        return [j for j, c in enumerate(lines[i]) if c and (x := below(i, j, skip)) is not None and is_value(x)]
 
     def begins(i: int) -> bool:
         """The runs begin under line i: at once, under one more line (the units), or under two (a second line of names and the units)."""
         if numbers_under(i) or numbers_under(i, 1):
             return True
         after = [k for k in range(i + 1, len(lines)) if filled[k]][:3]
-        return len(after) == 3 and all(words(k) for k in after[:2]) and filled[i] >= NARROW * filled[after[0]] and _more_names(lines, i, after[0]) and any(is_number(c) for c in lines[after[2]] if c)
+        return len(after) == 3 and all(words(k) for k in after[:2]) and filled[i] >= NARROW * filled[after[0]] and _more_names(lines, i, after[0]) and any(is_value(c) for c in lines[after[2]] if c)
     if forced is None:
         for i in range(first, len(lines)):
             if not words(i):
@@ -78,11 +83,11 @@ def names_at(rows: Sequence[Sequence[str]], forced: Optional[int] = None) -> Tup
     if at >= len(lines):
         return at, None
     under = next((i for i in range(at + 1, len(lines)) if filled[i]), None)
-    if under is None or any(is_number(c) for c in lines[under] if c):
+    if under is None or any(is_value(c) for c in lines[under] if c):
         return at, None
     if forced is None and _more_names(lines, at, under):
         return names_at(rows, under)
-    num = [j for j in range(len(lines[at])) if any(j < len(r) and r[j] and is_number(r[j]) for r in lines[under + 1:])]       # (its first result may be "n/a")
+    num = [j for j in range(len(lines[at])) if any(j < len(r) and r[j] and is_value(r[j]) for r in lines[under + 1:])]       # (its first result may be "n/a")
     cells = [lines[under][j] if j < len(lines[under]) else "" for j in num]
     others = [c for j, c in enumerate(lines[under]) if c and j not in num]
     if any(is_unit(c) for c in cells) and all(not c or is_unit(c) or c.lower() in _PLACE for c in cells) and sum(is_unit(c) or c.lower() in _PLACE for c in others) * 2 >= len(others):
@@ -92,8 +97,8 @@ def names_at(rows: Sequence[Sequence[str]], forced: Optional[int] = None) -> Tup
 
 def _more_names(lines: Sequence[Sequence[str]], at: int, under: int) -> bool:
     """The names take two lines (Pressure over bar_in, bar_out): under every one of them that has numbers stands a word that is no unit, before the numbers begin."""
-    cols = [j for j in range(len(lines[at])) if any(j < len(r) and is_number(r[j]) for r in lines[under + 1:] if r) and
-            sum(1 for r in lines[under + 1:] if j < len(r) and r[j]) <= 2 * sum(1 for r in lines[under + 1:] if j < len(r) and is_number(r[j]))]
+    cols = [j for j in range(len(lines[at])) if any(j < len(r) and is_value(r[j]) for r in lines[under + 1:] if r) and
+            sum(1 for r in lines[under + 1:] if j < len(r) and r[j]) <= 2 * sum(1 for r in lines[under + 1:] if j < len(r) and is_value(r[j]))]
     cells = [lines[under][j] if j < len(lines[under]) else "" for j in cols]
     words = [c for c in cells if c]
     return len(cols) >= 2 and len(words) >= max(2, .5 * len(cols)) and not any(_NO_RESULT.fullmatch(c) for c in words) and not all(is_unit(c) or c.lower() in _PLACE for c in words) \
