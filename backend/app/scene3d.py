@@ -71,12 +71,13 @@ def sun_position(epoch_s: float, lat: float, lon: float) -> Tuple[float, float]:
 
 def scene_sun(t0: float, lat: float, lon: float) -> Dict:
     """P9: the light of a scene - where the sun was when the recording has real dates (Unix seconds, as
-    write_acmi tests them: > 1e9), else a fixed mid-morning sun (10:00 local solar time at an equinox)."""
+    write_acmi tests them: > 1e9), else a fixed early-afternoon sun (14:00 local solar time at an
+    equinox: from the west, as the ground is shaded)."""
     dated = math.isfinite(t0) and t0 > 1e9
     if not dated:
         import datetime as _dt
         noon = _dt.datetime(2026, 3, 20, 12, tzinfo=_dt.timezone.utc).timestamp()
-        t0 = noon - 2 * 3600 - lon / 15 * 3600
+        t0 = noon + 2 * 3600 - lon / 15 * 3600
     az, el = sun_position(t0, lat, lon)
     return {"az": round(az, 2), "el": round(el, 2), "dated": dated}
 
@@ -136,7 +137,7 @@ def _ground_image(bounds, base: str, dark: bool, width: int = TEX_PX) -> Tuple[O
             if img.shape[:2] != (T, T):
                 continue
             canvas[(ty - ty0) * T:(ty - ty0 + 1) * T, (tx - tx0) * T:(tx - tx0 + 1) * T] = img
-            used.add(src)
+            used.update(src.split("+"))
             got = True
     if not got:
         return None, set()
@@ -154,6 +155,19 @@ def _jpeg(img: np.ndarray, side: int = TEX_PX) -> str:
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=82)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def _photo(png: bytes) -> str:
+    """The still picture inside a page (seen where 3D cannot be drawn), as a JPEG: the ground is like a photo, a third of its PNG."""
+    from PIL import Image
+    try:
+        buf = io.BytesIO()
+        Image.open(io.BytesIO(png)).convert("RGB").save(buf, "JPEG", quality=86)
+        if buf.tell() < len(png):
+            return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+    except OSError:
+        pass
+    return "data:image/png;base64," + base64.b64encode(png).decode()
 
 
 def scene_data(store, spec: Dict) -> Dict:
@@ -255,7 +269,8 @@ def scene_data(store, spec: Dict) -> Dict:
         relief = {"drops": relief["drops"] if falls else [], "ground": relief["ground"] if falls else [], "craft": relief["craft"] if along else [],
                   "side": relief["side"] if sc.get("relief") else None, "curtain": curtain is True}
     base = str(geo.get("base") or "offline")
-    base = base if base in mapimage.ATTRIB or mapimage._mine(base) else "offline"
+    plain = base.replace("+photo", "")
+    base = base if plain in mapimage.ATTRIB or mapimage._mine(plain) else "offline"
     return {"title": spec.get("title") or "", "objects": objs, "profile": bool(sc.get("profile")), "origin": (lat0, lon0), "bounds": box,
             "extent": (float(E0), float(E1), float(N0), float(N1)), "heights": H, "cursor": cur, "base": base,
             "far": {"bounds": far_box, "extent": (-far_side / 2, far_side / 2, -far_side / 2, far_side / 2), "heights": HF},
@@ -535,13 +550,9 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     EE, NN = np.meshgrid(Es, Ns)
     s_, w_, n_, e_ = sd["bounds"]
     box = (n_ - ri1 * (n_ - s_), w_ + ci0 * (e_ - w_), n_ - ri0 * (n_ - s_), w_ + ci1 * (e_ - w_))
-    img, used = _ground_image(box, sd["base"], dark, 1024)
-    if img is not None:
-        from PIL import Image
-        fc = np.asarray(Image.fromarray(img).resize((k, k), Image.Resampling.BOX)) / 255.0       # (a thin road is blended, not broken)
-    else:
-        fc = np.broadcast_to(np.array([0.55, 0.62, 0.5] if not dark else [0.2, 0.24, 0.22]), (k, k, 3))
-    ax.plot_surface(EE, NN, Hs * ex, facecolors=fc, rstride=1, cstride=1, linewidth=0, antialiased=False, shade=False, zorder=0)
+    img, used = _ground_image(box, sd["base"], dark, 1024 if fmt == "svg" else 1500)
+    if img is None:
+        img = np.broadcast_to(np.array([140, 158, 128] if not dark else [51, 61, 56], dtype=np.uint8), (8, 8, 3))
     marks: List[Tuple[float, float, float, str]] = []
     names: List[Tuple[float, float, float, str]] = []
     for o in sd["objects"]:
@@ -635,6 +646,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
                 on = fig.transFigure.inverted().transform([_on_page(ax, *q) for q in way])
                 if on.min() > 0.03 and on.max() < 0.97:
                     break
+    _drape(fig, ax, img, (E0, E1, N0, N1), Hs * ex)
     _names(fig, ax, names, marks, ink, paper, scale)
     leg = fig.legend(*ax.get_legend_handles_labels(), loc="upper left", fontsize=8 * scale, framealpha=0.85, facecolor=paper, edgecolor="none")
     for txt in leg.get_texts():
@@ -653,6 +665,34 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     fig.savefig(buf, format=fmt, facecolor=paper)
     plt.close(fig)
     return buf.getvalue()
+
+
+def _drape(fig, ax, img: np.ndarray, box: Tuple[float, float, float, float], H: np.ndarray) -> None:
+    """The ground under the scene: the map's picture laid over the heights `H` (rows from the north), point by point from the farthest
+    to the nearest - as sharp as the picture is (matplotlib's own surface was a mosaic of a hundred cells across)."""
+    from scipy.ndimage import map_coordinates
+    from mpl_toolkits.mplot3d import proj3d
+    e0, e1, n0, n1 = box
+    ax.apply_aspect()                                              # (its box as it will be drawn)
+    W, Hh = int(round(fig.bbox.width)), int(round(fig.bbox.height))
+    m = int(min(2200, max(600, 1.5 * W)))
+    u = (np.arange(m) + 0.5) / m
+    r, c = np.meshgrid(u, u, indexing="ij")
+    z = map_coordinates(H, (r * (H.shape[0] - 1), c * (H.shape[1] - 1)), order=1, mode="nearest", output=np.float32)
+    col = img[np.minimum((r * img.shape[0]).astype(int), img.shape[0] - 1), np.minimum((c * img.shape[1]).astype(int), img.shape[1] - 1)]
+    x, y, d = proj3d.proj_transform((e0 + c * (e1 - e0)).ravel(), (n1 - r * (n1 - n0)).ravel(), z.ravel(), ax.get_proj())
+    pts = ax.transData.transform(np.column_stack([x, y]))
+    px, py = np.floor(pts[:, 0]).astype(int), np.floor(pts[:, 1]).astype(int)
+    ok = (px >= 0) & (px < W - 1) & (py >= 0) & (py < Hh - 1)
+    order = np.flatnonzero(ok)[np.argsort(d[ok])[::-1]]
+    out = np.zeros((Hh, W, 4), dtype=np.uint8)
+    q = np.concatenate([col.reshape(-1, 3), np.full((m * m, 1), 255, dtype=np.uint8)], axis=1)[order]
+    for a, b in ((1, 1), (1, 0), (0, 1), (0, 0)):                  # (a point fills the pixel beside it too: no holes on a near slope)
+        out[py[order] + a, px[order] + b] = q
+    under = fig.add_axes((0, 0, 1, 1), zorder=-1)
+    under.imshow(out, origin="lower", extent=(0, W, 0, Hh), aspect="auto", interpolation="nearest")
+    under.set_axis_off()
+    ax.patch.set_alpha(0)
 
 
 def _lit(ax, true: np.ndarray, drawn: np.ndarray, colours: List[str], zorder: float) -> None:
@@ -877,7 +917,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "attribution": mapimage.attribution_in(" · ".join(a for a in (mapimage.attribution(s) for s in sorted(used or {"offline"})) if a), lang),
         "S": {**STRINGS.get(lang, STRINGS["en"]), "units": sd.get("units", "metric")},
         "names": sd.get("names", True), "trackWidth": sd.get("trackWidth", 2.5),
-        "fallback": "data:image/png;base64," + base64.b64encode(fallback_png if fallback_png is not None else render(sd, "png", theme, 1.4)).decode(),
+        "fallback": _photo(fallback_png if fallback_png is not None else render(sd, "png", theme, 1.4)),
         "objects": [{"name": o["name"], "color": o["color"], "kind": o["kind"], "size": o["size"], **({"model": own[id(o)], **({"still": True} if o.get("still") else {})} if id(o) in own else {"reach": o["reach"]} if o["reach"] else {}), "track": o["track"], "hidden": bool(o.get("hidden")), "t": _r(o["t"], 3),
                      "e": _r(o["e"], 2), "n": _r(o["n"], 2), "u": _r(o["u"], 2), "g": _r(o["g"], 1),
                      "roll": _nan_none(o["roll"], 2), "pitch": _nan_none(o["pitch"], 2), "yaw": _nan_none(o["yaw"], 2),

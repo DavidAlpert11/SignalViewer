@@ -110,7 +110,7 @@ def test_a_failed_render_falls_back_to_light_then_the_picture(env, gl_browser):
     pg.evaluate(BREAK_RENDER)
     pg.wait_for_function("() => { const g = window.__svGlobe; return !!g && !g.widget.isDestroyed() && !g.widget.scene.globe.enableLighting; }",
                          timeout=DRAW_BUDGET_S * 1000)
-    pg.wait_for_selector(".globe3d-light")
+    pg.wait_for_selector(".globe3d.light-mode")
     assert pg.locator(".cesium-widget-errorPanel").count() == 0
     assert pg.evaluate("window.__svProbe()")["widgets"] == 1
     pg.evaluate(BREAK_RENDER)

@@ -3,6 +3,7 @@ Build the offline basemap that ships with Signal Viewer (run once, on a machine 
 
     python tools/make_basemap.py --dem      # elevation grids: world, region, Israel
     python tools/make_basemap.py --ne       # Natural Earth: land, lakes, rivers, roads, places, airports
+    python tools/make_basemap.py --land     # the landscape's ground: finer world heights, land cover, towns, glaciers
     python tools/make_basemap.py --osm      # OpenStreetMap, Israel and surroundings: roads, places, airports
     python tools/make_basemap.py --all
 
@@ -153,7 +154,10 @@ def _q(pts):
 
 def _shapes(name, kind):
     import shapefile
-    raw = fetch(f"https://naciscdn.org/naturalearth/10m/{kind}/{name}.zip")
+    try:
+        raw = fetch(f"https://naciscdn.org/naturalearth/10m/{kind}/{name}.zip")
+    except OSError:                                              # the same files, Natural Earth's own bucket
+        raw = fetch(f"https://naturalearth.s3.amazonaws.com/10m_{kind}/{name}.zip")
     z = zipfile.ZipFile(io.BytesIO(raw))
     base = name
     r = shapefile.Reader(shp=io.BytesIO(z.read(base + ".shp")), dbf=io.BytesIO(z.read(base + ".dbf")),
@@ -206,6 +210,113 @@ def build_ne():
         out["airports"].append({"x": round(lon, 5), "y": round(lat, 5), "n": rec.get("name") or "",
                                 "c": rec.get("iata_code") or ""})
     _write("vectors_world.json.gz", out)
+
+
+# ------------------------------------------------------------------ the landscape's ground (app/natural.py)
+FINE = (1 / 30, 5, 6)                    # the finer world heights: step (degrees, ~3.7 km), a chunk's side (degrees), tile zoom
+
+
+def build_fine():
+    """The whole world's heights every 1/30 degree, in chunks read one by one (backend/app/basemap.py Chunks) - never all in memory.
+    Kept to 2 m on low ground, 5 m in mountains, 20 m under the sea (its shallows colour the water)."""
+    from scipy.ndimage import gaussian_filter
+    step, _side, z = FINE
+    N = 2 ** z
+    M = np.zeros((N * 256, N * 256), np.float32)
+    with cf.ThreadPoolExecutor(16) as ex:
+        for (x, y), a in zip(((x, y) for y in range(N) for x in range(N)), ex.map(lambda k: _terrarium(z, k % N, k // N), range(N * N))):
+            M[y * 256:y * 256 + 256, x * 256:x * 256 + 256] = a
+    M = gaussian_filter(M, step / (360 / (N * 256)) * 0.42, mode=("nearest", "wrap"))
+    write_fine(M, os.path.join(OUT, "dem_fine.bin"))
+
+
+def write_fine(M, path):
+    import lzma
+    step, side, _z = FINE
+    N = M.shape[0]
+    lats, lons = 85 - np.arange(int(round(170 / step)) + 1) * step, -180 + np.arange(int(round(360 / step)) + 1) * step
+    px = np.clip((lons + 180) / 360 * N - 0.5, 0, N - 1.001)
+    py = np.clip((1 - np.arcsinh(np.tan(np.radians(lats))) / np.pi) / 2 * N - 0.5, 0, N - 1.001)
+    ix, iy = px.astype(int), py.astype(int)
+    fx, fy = (px - ix)[None, :], (py - iy)[:, None]
+    h = (M[np.ix_(iy, ix)] * (1 - fx) * (1 - fy) + M[np.ix_(iy, ix + 1)] * fx * (1 - fy) + M[np.ix_(iy + 1, ix)] * (1 - fx) * fy + M[np.ix_(iy + 1, ix + 1)] * fx * fy)
+    h = np.clip(h, -500, 9000)
+    k = int(round(side / step))
+    blob, index = [], []
+    at = 0
+    for r in range(0, h.shape[0] - 1, k):
+        for c in range(0, h.shape[1] - 1, k):
+            b = h[r:r + k + 1, c:c + k + 1]
+            q = 20 if b.max() <= 0 else 5 if np.ptp(np.maximum(b, 0)) > 1200 else 2
+            v = np.round(b / q).astype(np.int16)
+            d = np.diff(v, axis=1, prepend=np.int16(0))
+            d[1:] -= d[:-1].copy()
+            u = d.astype("<u2")
+            z = lzma.compress(np.concatenate([(u & 255).astype(np.uint8).ravel(), (u >> 8).astype(np.uint8).ravel()]).tobytes(), preset=9)
+            index.append([at, len(z), q, b.shape[0], b.shape[1]])
+            blob.append(z)
+            at += len(z)
+    head = json.dumps({"step": step, "chunk": k, "bounds": [-85, -180, 85, 180], "shape": list(h.shape), "index": index}, separators=(",", ":")).encode()
+    with open(path, "wb") as f:
+        f.write(len(head).to_bytes(4, "little") + head)
+        f.writelines(blob)
+    print(f"  -> {path}: {os.path.getsize(path) / 1e6:.1f} MB")
+
+
+# Natural Earth I's colours of the land's cover, and what each says: (trees, dry, ice)
+_COVER = [((240, 240, 193), (0, 0, 0)), ((231, 231, 190), (0, 0, 0)), ((165, 199, 174), (1, 0, 0)), ((190, 210, 180), (.55, 0, 0)), ((250, 238, 218), (0, 1, 0)),
+          ((245, 243, 222), (0, 1, 0)), ((232, 212, 200), (0, 1, 0)), ((222, 200, 186), (0, 1, 0)), ((238, 244, 250), (0, 0, 1)), ((228, 226, 224), (0, .5, 0)), ((210, 206, 200), (0, .5, 0))]
+
+
+def build_cover(tif=None):
+    """What grows where, every 0.05 degree, from Natural Earth I (land cover, public domain): cover.webp - red: trees, green: how
+    dry, blue: ice; cover_red.webp: how red a desert is. And the towns' and the glaciers' outlines (vectors_cover.json.gz)."""
+    from PIL import Image, ImageDraw
+    from scipy.ndimage import binary_dilation, distance_transform_edt, gaussian_filter
+    Image.MAX_IMAGE_PIXELS = None
+    if tif is None:
+        z = zipfile.ZipFile(io.BytesIO(fetch("https://naturalearth.s3.amazonaws.com/10m_raster/NE1_LR_LC.zip")))
+        tif = io.BytesIO(z.read(next(n for n in z.namelist() if n.endswith(".tif"))))
+    a = np.asarray(Image.open(tif).convert("RGB"))
+    lat = 90 - (np.arange(a.shape[0]) + 0.5) * 180 / a.shape[0]
+    white = a.min(axis=2) >= 254
+    # the shore's own pixels are half white paper: not ice - left out where there is no ice about
+    sea = np.where((np.abs(lat) < 58)[:, None], binary_dilation(white, iterations=2), white)
+    size = (7200, 3600)
+    box = lambda v: np.asarray(Image.fromarray(v.astype(np.float32)).resize(size, Image.Resampling.BOX))      # noqa: E731
+    w = box(~sea)
+    ok = w > 0.05
+    c = np.stack([np.where(ok, box(np.where(sea, 0, a[..., k])) / np.maximum(w, 1e-3), 0) for k in range(3)], -1)
+    far, i = distance_transform_edt(~ok, return_indices=True)
+    c = c[tuple(i)]                                              # under the sea the coast's own goes on: no edge of white
+    P = np.array([p for p, _v in _COVER], float)
+    d = np.stack([((c - p) ** 2).sum(-1) for p in P], -1)
+    s = np.exp(-(d - d.min(-1, keepdims=True)) / (2 * 9.0 ** 2))
+    s /= s.sum(-1, keepdims=True)
+    out = s @ np.array([v for _p, v in _COVER], float)
+    out[far > 24] = 0
+    # a town's grey says nothing of what grows there (half dry anywhere): it takes what is round it - Las Vegas a desert, Paris none
+    img = Image.new("L", size, 0)
+    pen = ImageDraw.Draw(img)
+    for shp, _rec in _shapes("ne_10m_urban_areas", "cultural"):
+        for p in _parts(shp):
+            pen.polygon([((x + 180) * 20, (90 - y) * 20) for x, y in p], fill=1, outline=1)
+    town = binary_dilation(np.asarray(img) > 0)
+    _far, i = distance_transform_edt(town, return_indices=True)
+    out = np.where(town[..., None], np.stack([gaussian_filter(out[..., k][tuple(i)], 1.5) for k in range(3)], -1), out)
+    q = lambda v: np.clip(np.round(v * 255), 0, 255).astype(np.uint8)       # noqa: E731
+    Image.fromarray(q(out)).save(os.path.join(OUT, "cover.webp"), quality=50, method=6)
+    red = np.where(far > 24, 0, np.clip((c[..., 0] - c[..., 1]) / 22, 0, 1))
+    Image.fromarray(q(red)).resize((3600, 1800), Image.Resampling.BOX).save(os.path.join(OUT, "cover_red.webp"), quality=40, method=6)
+    vec = {"towns": [], "glaciers": []}
+    for name, kind, key, eps in (("ne_10m_urban_areas", "cultural", "towns", 0.004), ("ne_10m_glaciated_areas", "physical", "glaciers", 0.008)):
+        for shp, _rec in _shapes(name, kind):
+            for p in _parts(shp):
+                p = rdp(p, eps)
+                if len(p) >= 4:
+                    vec[key].append(_q(p))
+    _write("vectors_cover.json.gz", vec)
+    print(", ".join(f"{f}: {os.path.getsize(os.path.join(OUT, f)) / 1e6:.2f} MB" for f in ("cover.webp", "cover_red.webp")))
 
 
 COUNTRIES = ["asia/israel-and-palestine", "asia/jordan", "asia/lebanon", "asia/syria", "africa/egypt"]
@@ -369,6 +480,7 @@ def main():
     ap.add_argument("--dem", action="store_true")
     ap.add_argument("--grid", choices=list(GRIDS), help="only this elevation grid")
     ap.add_argument("--ne", action="store_true")
+    ap.add_argument("--land", action="store_true")
     ap.add_argument("--osm", action="store_true")
     ap.add_argument("--country", help="only download / read this extract (e.g. jordan); --osm then merges all")
     ap.add_argument("--pack", help="build a detailed area pack with this name (with --bbox and --countries)")
@@ -383,6 +495,9 @@ def main():
             build_grid(g)
     if a.ne or a.all:
         build_ne()
+    if a.land or a.all:
+        build_fine()
+        build_cover()
     if a.pack:
         if not a.bbox or not a.countries:
             ap.error("--pack needs --bbox and --countries")

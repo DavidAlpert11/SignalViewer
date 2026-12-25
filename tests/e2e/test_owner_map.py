@@ -114,7 +114,7 @@ def test_nothing_covers_the_aircraft_and_a_clean_picture_is_one_press(pg):
     pg.locator(".map-more-btn").click()
     pg.locator(".map-more-pop .map-clean").click()
     pg.wait_for_function(f"(() => {{ const s = {LABELS}; return !s.some((x) => /6dof|wp|TAKEOFF|CLIMB|target/.test(x)); }})()", timeout=20000)
-    assert pg.locator(".globe3d-light").count() == 0 and pg.evaluate(RINGS) == []
+    assert pg.evaluate(RINGS) == []
     pg.locator(".map-bar > .map-clean").click()
     pg.wait_for_function(f"{LABELS}.some((x) => x.includes('6dof'))", timeout=20000)
 

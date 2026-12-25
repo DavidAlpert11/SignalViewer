@@ -34,6 +34,7 @@ export interface ViewSlice {
   timelineOpen: boolean;           // the timeline bar shown in full (or as a thin strip)
   logMarkers: LogMarkers;          // log events drawn on time plots: none, warnings + errors, or all
   geoBase: GeoBase;   // map layer (mapBase.ts: one list of the layers)
+  geoPhoto: boolean;              // a real photo already on this computer lies over the drawn ground where it covers it (app/photo.py)
   geoBorders: boolean;            // country borders and names over the offline map and the satellite photos
   linkRuns: boolean;               // D-12: a signal clicked in one file is added from every file
   linkEdits: boolean;              // Q87: an edit or a new signal made on one file is made on the others
@@ -61,6 +62,7 @@ export const viewSlice = (): ViewSlice => ({
   timelineOpen: true,
   logMarkers: "important",
   geoBase: "auto",
+  geoPhoto: true,
   geoBorders: true,
   linkRuns: false,
   linkEdits: false,
