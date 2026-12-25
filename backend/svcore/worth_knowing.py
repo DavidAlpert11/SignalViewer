@@ -7,7 +7,7 @@ the values alone, each measured (backend/tests/test_worth_knowing.py):
   units   two signals that hold the same quantity in two units (a temperature in C and one in F): their units are of one
           kind and differ, and once converted they stand and move together.
 They are said apart from the findings: nothing is wrong with either."""
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
@@ -60,7 +60,7 @@ def two_units(sigs: Sequence[Tuple[str, Optional[str], np.ndarray, np.ndarray]])
     """[(name, unit, time, values)] -> [{a, b, unitA, unitB, apart (in a's unit)}]: b is a's quantity in another unit."""
     out: List[Dict[str, Any]] = []
     have = [(n, u, t, y) for n, u, t, y in sigs if u and units.kind(u) and len(y) >= 50 and np.ptp(y) > 0]
-    used = set()
+    used: Set[str] = set()
     for i, (na, ua, ta, ya) in enumerate(have):
         for nb, ub, tb, yb in have[i + 1:]:
             c = units.conversion(ub, ua)
