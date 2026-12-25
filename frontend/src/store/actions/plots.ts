@@ -840,7 +840,9 @@ export const plotActions = {
      *  gives it the object's colour in every plot - absent: the signal's own name, colours in order */
     look?: Record<string, Partial<Pick<PlotSignal, "label" | "color" | "lineStyle">>>;
     /** WA-6: the step of a run's check the tab shows */
-    check?: Tab["check"] }[]): number {
+    check?: Tab["check"];
+    /** the first plots alone are drawn until the others are asked for */
+    fold?: number }[]): number {
     const PLOT_SIGNALS = 10;
     const left: string[] = [];
     let made = 0;
@@ -866,7 +868,7 @@ export const plotActions = {
             return p;
           });
           const tab: Tab = { id: uid("t"), name: k ? `${tb.name} (${k + 1})` : tb.name, rows: Math.ceil(ps.length / cols), cols, plots: ps, active: 0, linkX: true,
-            ...(tb.lanes?.length ? { sharedStates: tb.lanes } : {}), ...(tb.check ? { check: tb.check } : {}) };
+            ...(tb.lanes?.length ? { sharedStates: tb.lanes } : {}), ...(tb.check ? { check: tb.check } : {}), ...(tb.fold && !k && tb.fold < ps.length ? { fold: tb.fold } : {}) };
           ws.tabs.push(tab);
           first ??= tab.id;
           made++;

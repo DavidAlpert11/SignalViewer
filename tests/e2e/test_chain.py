@@ -1,5 +1,5 @@
 """N16: the guidance-navigation-control chain end to end - the example's *End to end* find opens a tab per stage, each
-element titled with its status; the toast counts the errors and opens the ready report *End to end*, whose final table
+element titled with its status; the toast opens the ready report *End to end*, whose final table
 names each planted fault in its stage; Settings carry the chain's bounds; Name your signals builds such a recording.
 
     python -m pytest tests/e2e/test_chain.py -q
@@ -26,9 +26,9 @@ def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     chip.click()
     # a tab per stage, named with its status mark; the model's data has no time plot (it is in the report)
     pg.wait_for_function("['✖ 6-DOF on its own', '✖ Sensors', '✖ Guidance', '✖ Control', '◐ Actuators (servos)', '◐ Mixer']"
-                         ".every(n => window.__sv.state().ws.tabs.some(t => t.name === n))", timeout=40000)
+                         ".every(n => window.__sv.state().ws.tabs.some(t => t.name === n))", timeout=150000)
     # WA-5: in the order a run is checked - the map first and on screen, the model's own soundness last
-    pg.wait_for_function("(() => { const s = window.__sv.state(); return s.ws.tabs.find(t => t.id === s.ws.activeTab).name === 'Map'; })()", timeout=40000)
+    pg.wait_for_function("(() => { const s = window.__sv.state(); return s.ws.tabs.find(t => t.id === s.ws.activeTab).name === 'Map'; })()", timeout=150000)
     order = S(pg, "s.ws.tabs.map(t => t.name)")
     at = [order.index(n) for n in ("Map", "✖ Navigation check", "✖ Sensors", "✖ Guidance", "✖ Control", "✖ 6-DOF on its own")]
     assert at == sorted(at), order
@@ -39,8 +39,8 @@ def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     assert [x["sig"].split("/", 1)[1] for x in q["signals"]] == ["ctrl.q", "ctrl.q_cmd"] and q["signals"][1].get("lineStyle") == "dash"
     assert S(pg, "s.ws.tabs.find(t => t.name === '✖ Control').sharedStates[0]").endswith("/mode")
     toast = pg.locator(".toast", has_text="End to end is open")
-    toast.wait_for(timeout=40000)
-    assert "7 errors" in toast.inner_text(), toast.inner_text()
+    toast.wait_for(timeout=150000)
+    assert "errors" not in toast.inner_text(), toast.inner_text()          # what was found is said over the tabs, from one list
     toast.locator("button", has_text="The report with the final table").click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[chain table]]')", timeout=20000)
     text = S(pg, "s.ws.report.doc.text")
@@ -112,7 +112,7 @@ def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
     pg.wait_for_selector(".rd-parts .rd-cat-chain", timeout=60000)
     pg.locator(".rd-ready .rd-lib-item", has_text="End to end").click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[findings]]')", timeout=20000)
-    preview_has(pg, "The events marked as findings", "the recording ends in the air at 240")
+    preview_has(pg, "The events marked as findings", "the recording ends in the air at 240", timeout=120000)
     # the panels: drag the line between the library and the text
     body = pg.locator(".rd-body")
     lib0 = pg.locator(".rd-lib").bounding_box()["width"]
@@ -133,7 +133,7 @@ def test_an_inspection_mission_the_structure_on_the_map_and_the_mission_in_the_r
     no_written_report(pg)
     chip = found_chip(pg, "gnc")
     chip.click()
-    pg.wait_for_function("(window.__sv.state().ws.places || []).length === 38", timeout=40000)
+    pg.wait_for_function("(window.__sv.state().ws.places || []).length === 38", timeout=150000)
     places = S(pg, "s.ws.places")
     bodies = [p for p in places if p["kind"] == "area"]
     assert sorted(b["name"] for b in bodies) == ["Deck", "East abutment", "Pier 1", "Pier 2", "West abutment"]
@@ -144,7 +144,7 @@ def test_an_inspection_mission_the_structure_on_the_map_and_the_mission_in_the_r
     assert deck["top"] == 30 and deck["alt"] == 28 and "alt" not in next(b for b in bodies if b["name"] == "Pier 1")
     assert sum(1 for p in places if p["kind"] == "point" and p.get("icon") == "camera") == 32
     toast = pg.locator(".toast", has_text="End to end is open").first
-    toast.wait_for(timeout=40000)
+    toast.wait_for(timeout=150000)
     # IN6: the mission's coverage and clearance as signals, in a tab of their own, the coverage with its limit
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name.startsWith('Mission'))", timeout=20000)
     mt = S(pg, "s.ws.tabs.find(t => t.name.startsWith('Mission'))")

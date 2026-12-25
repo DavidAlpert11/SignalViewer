@@ -1,5 +1,6 @@
 /* CC4: what to do with the span between the two cursors - a note, Find similar, What changed? - in one place:
    the plot's ⋯ menu and its right-click menu (the same lines). It was a bar of its own in the plot's head. */
+import { unfold } from "./fewer";
 import { api } from "./api";
 import { actions, activeTab, onTimeAxis, rangeKey, useApp, type MenuItem, type Range } from "./store";
 import { translate } from "./i18n";
@@ -58,7 +59,8 @@ export function zoomToSpan(a: number, b: number) {
 }
 
 /** ANB F8: the line's step numbers (stepinfo) in the Inspector, unfolded, over the span. */
-function stepNumbers(plotId: string, sig: string) {
+export function stepNumbers(plotId: string, sig: string) {
+  unfold("step");
   useApp.setState({ selected: { plotId, sig }, multi: [], inspectorOpen: true, stepInfoFor: sig });
 }
 
@@ -72,6 +74,7 @@ export function spanAnalyseItems(plotId: string): MenuItem[] {
   const { lines, two, one } = plotLines(plotId);
   const recs = listRecordings(useApp.getState().runs).length;
   return [
+    { cmd: "span-similar", label: `⌕ ${tr("selFindSimilar")}`, run: () => { void findSimilar(plotId); } },      // H: rare - here, not in the first rows
     { cmd: "span-fft", label: tr("anbSpanFft"), run: () => actions.addSignalsToOneNewPlot(lines, "fft"), disabled: !lines.length },
     { cmd: "span-hist", label: tr("anbSpanHist"), run: () => actions.addSignalsToOneNewPlot(lines, "hist"), disabled: !lines.length },
     { cmd: "span-xy", label: tr("anbSpanXy"), run: () => { if (two) actions.addSignalsToOneNewPlot(two, "xy"); }, disabled: !two, why: two ? undefined : tr("mnSpanXyWhy") },
@@ -95,7 +98,6 @@ export function spanMenuItems(plotId: string): MenuItem[] {
   return [
     { label: tr("mnSpanHead", { a: n(span.a), b: n(span.b) }), run: () => {}, heading: true },
     { cmd: "span-note", label: `✎ ${tr("selNote")}`, run: () => actions.addNoteOnSpan() },
-    { cmd: "span-similar", label: `⌕ ${tr("selFindSimilar")}`, run: () => { void findSimilar(plotId); } },
     { cmd: "span-changed", label: `? ${tr("selWhatChanged")}`, run: () => openWhatChanged(span) },
     { cmd: "span-more", label: tr("mnSpanMore"), run: () => {}, items: spanAnalyseItems(plotId) },
     { label: "", run: () => {}, sep: true },

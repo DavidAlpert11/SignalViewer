@@ -88,10 +88,12 @@ def test_the_gallery_by_area(pg):
     example from any filter."""
     pg.wait_for_selector(".ex-filter[data-area='featured'][aria-pressed='true']")
     assert pg.locator(".examples-line .ex-card").count() == 6
-    areas = pg.locator(".ex-filter").evaluate_all("els => els.map((e) => e.dataset.area)")
-    assert areas == ["featured", "all", "signals", "flight", "messages", "sweeps", "reports"], areas
+    names = "els => els.map((e) => e.dataset.area)"
+    assert pg.locator(".ex-filter").evaluate_all(names) == ["featured", "all"]                  # H: six cards need no seven filters
     pg.click(".ex-filter[data-area='all']")
     pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length === 22")
+    areas = pg.locator(".ex-filter").evaluate_all(names)
+    assert areas == ["featured", "all", "signals", "flight", "messages", "sweeps", "reports"], areas
     cards = pg.locator(".examples-line .ex-card").evaluate_all("els => els.map((c) => c.dataset.example)")
     assert cards[:6] == CARDS and len(set(cards)) == 22
     pg.click(".ex-filter[data-area='messages']")
@@ -118,7 +120,7 @@ def test_the_three_ways_into_sweeps(pg):
       return y('.welcome-sweeps') > y('.examples-line') && y('.welcome-main .know-naming') > y('.examples-line'); })()""")
     assert below                                                       # the examples come first
     assert pg.locator(".welcome-side .know-naming").count() == 0 and pg.locator(".welcome-side .know-caps").count() == 1
-    assert pg.locator(".ex-filter").evaluate_all("els => els.map((e) => e.dataset.area)")[:4] == ["featured", "all", "signals", "flight"]
+    assert pg.locator(".ex-filter").evaluate_all("els => els.map((e) => e.dataset.area)") == ["featured", "all"]
     pg.click(".sweeps-path[data-path='run']")
     pg.wait_for_function("window.__sv.state().area === 'sweeps'")
     pg.wait_for_selector(".sw-welcome .ss-line")                       # H1: where a line that works is pasted
@@ -191,6 +193,7 @@ def test_every_area_has_its_demo(pg):
     assert titles == ["a pump on a test bench", "a flight log, start to finish", "a model against its flight",
                       "a fault in one of three flights", "a report and its template", "a tuning and its working assumptions"], titles
     assert pg.locator(".examples-group").count() == 0                     # one level: no groups to read
+    pg.click(".ex-filter[data-area='all']")
     assert "Help ▸ Examples" in pg.locator(".examples-more").inner_text()
     groups = [(h, xs) for h, xs in _examples_menu(pg)]
     assert groups == MENU, groups
@@ -684,10 +687,10 @@ def test_a_short_window_shows_both_rows_and_the_hint(pg, lang, theme):
     pg.evaluate(f"window.__sv.setState({{ theme: '{theme}', lang: '{lang}' }})")
     pg.wait_for_selector(".ex-card.pic img")
     assert _cols(pg) == 3
-    pg.wait_for_function("document.querySelector('.examples-more').getBoundingClientRect().bottom > 0")
+    pg.wait_for_function("document.querySelector('.examples-line').getBoundingClientRect().bottom > 0")
     r = pg.evaluate("""() => { const q = (s) => document.querySelector(s).getBoundingClientRect(); const cards = [...document.querySelectorAll('.ex-card')];
       const fold = document.querySelector('.status')?.getBoundingClientRect().top ?? innerHeight;
-      return { cards: cards.length, block: q('.examples-more').bottom - q('.examples-title').top, hint: q('.examples-more').bottom, fold,
+      return { cards: cards.length, block: q('.examples-line').bottom - q('.examples-title').top, hint: q('.examples-line').bottom, fold,
                recents: document.querySelectorAll('.recent, .last-work').length }; }""")
     assert r["cards"] == 6 and r["block"] <= 450, r              # the examples' own block: two rows and the line
     if not r["recents"]:                                         # a first start (no recent files above them): all of it fits
@@ -697,6 +700,7 @@ def test_a_short_window_shows_both_rows_and_the_hint(pg, lang, theme):
 def test_the_sweeps_filter_offers_the_guided_cases(pg):
     """SX8 / SX11: under the gallery's Sweeps filter, the guided cases of Run from the app by group; a click opens the
     case fresh in Sweeps with its checklist."""
+    pg.click(".ex-filter[data-area='all']")
     pg.wait_for_selector(".ex-filter[data-area='sweeps']")
     assert pg.locator(".ex-cases").count() == 0                       # only with the Sweeps filter
     pg.click(".ex-filter[data-area='sweeps']")

@@ -58,16 +58,17 @@ describe("findIn (AU1)", () => {
   it("each find from its names: pairs, objects, modes, copies, actuators, byte columns", () => {
     const r = run(["time", "ctrl.roll_cmd", "ctrl.roll", "mode", ...obj("uav"), "imu[0].ax", "imu[1].ax", "act.throttle", "byte_0", "byte_1"], { labels: ["mode"] });
     const f = findIn(r, [r]);
-    // FI 6: a control loop and an actuator are no chain - End to end is not offered without its evidence
-    expect(f.map((x) => x.id)).toEqual(["pairs", "objects", "states", "copies", "effort", "bytes"]);
+    // a loop that holds an attitude is a vehicle's: what it has of a run is checked, however little (owner, 2026-12-25)
+    expect(f.map((x) => x.id)).toEqual(["gnc", "pairs", "objects", "states", "copies", "effort", "bytes"]);
     expect(f.find((x) => x.id === "pairs")!.why).toEqual(["ctrl.roll_cmd → ctrl.roll"]);
     expect(f.find((x) => x.id === "states")!.why).toEqual(["mode"]);
   });
-  it("End to end needs the evidence of a chain: a guidance stage or a truth with its navigation (FI 6)", () => {
+  it("End to end needs the evidence of a vehicle: a stage of guidance or navigation, a loop that holds an attitude (FI 6)", () => {
     const pump = run(["Phase", "RPM", "Flow [l/min]", "Pressure [bar]", "Current [A]", "MotorTemp [°C]", "Vibration [g]"], { labels: ["Phase"] });
     expect(ids(pump)).not.toContain("gnc");
     const heavy = run(["Mode", "Alt", "DesRoll", "Roll", "Pitch", "Motor1", "Motor2", "Motor3", "Motor4", "Vibe_Z", "Wind"]);
-    expect(ids(heavy)).not.toContain("gnc");
+    expect(ids(heavy)).toContain("gnc");                  // its attitude loop and its motors: the parts it has are checked
+    expect(ids(run(["speed_ref", "speed", "current"]))).not.toContain("gnc");
     // ArduPilot: the altitude loop (CTUN.DAlt / CTUN.Alt) is guidance, beside the attitude loops and the outputs
     const ardu = run(["ATT.DesRoll", "ATT.Roll", "CTUN.DAlt [m]", "CTUN.Alt [m]", "RCOU.C1", "RCOU.C2"]);
     expect(findIn(ardu, [ardu]).find((x) => x.id === "gnc")?.why).toEqual(expect.arrayContaining(["guidance", "control"]));
@@ -95,7 +96,7 @@ describe("findIn (AU1)", () => {
 describe("MT4: a recording built part by part", () => {
   it("posx / posy / posz with an origin are objects too, and truth vs navigation still pairs", () => {
     const r = run(namingHeader(["objects", "truthnav"], "xyz").split(","));
-    expect(ids(r)).toEqual(["objects", "truthnav"]);
+    expect(ids(r)).toEqual(["gnc", "objects", "truthnav"]);
     expect(detectObjects(r).candidates.map((c) => [c.prefix, c.pos, !!c.frameGuess])).toEqual([["6dof", "ned", true], ["ins", "ned", true]]);
   });
   it("only what was ticked", () => {

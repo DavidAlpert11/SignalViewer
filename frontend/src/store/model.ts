@@ -170,6 +170,9 @@ export interface Tab {
   check?: CheckStep;
   /** the line over the tab (RunAnswerBar): taken off or asked for here, whatever Settings says; absent = as Settings says */
   runLine?: "hidden" | "shown";
+  /** GEN 8: a step of a run's check opens with the plots that prove its answer: only the first `fold` are drawn until the others are
+   *  asked for (one press; the plots are all in the tab). Absent: every plot */
+  fold?: number;
 }
 /** "look": any recording as it opened - the line over it is what stands out in it (WA-8); the others: a run's check */
 export type CheckStep = "look" | "map" | "navigation" | "sensors" | "guidance" | "control" | "actuators" | "mixer" | "sixdof";

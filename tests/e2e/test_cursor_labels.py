@@ -97,6 +97,7 @@ def test_ana_max_link_typed_t1_and_backspace_after_a_jump(pg):
     pg.wait_for_function(f"(window.__sv.state().ranges['{key}'] || [0])[0] === 24")
     # F6: 1/ΔT beside ΔT
     pg.evaluate("window.__sv.setState({ cursor: { on: true, dual: true, t1: 10, t2: 10.25, active: 1 } })")
+    pg.locator(".inspector .ana-rates").click()                              # H: behind their name
     pg.wait_for_selector(".inspector .ana-freq")
     assert "4" in pg.locator(".inspector .ana-freq .num").inner_text() and "Hz" in pg.locator(".inspector .ana-freq").inner_text()
     pg.click(".inspector .ana-copy-cursor")

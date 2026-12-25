@@ -326,6 +326,8 @@ export const he: typeof en = {
   lyRemoveRecLines: "הסרת הקווים של",
   // ANA: measure and find by hand
   anaCopyCursor: "העתקת ערכי הסמנים (טבלה)",
+  anaRates: "תדירות ושיפוע בין הסמנים", anaRatesHint: "1/ΔT: התדירות של מחזור אחד בין הסמנים; Δ/ΔT: כמה מהר כל קו משתנה ביניהם",
+  anaDtHint: "הזמן בין שני הסמנים", anaDiffHint: "ההפרש: הערך ב-T2 פחות הערך ב-T1", anaSlopeHint: "השיפוע: ההפרש חלקי הזמן בין הסמנים",
   anaFreqHint: "התדירות של מחזור אחד בין שני הסמנים",
   anaGoMin: "הצבת הסמן במקום המינימום",
   anaGoMax: "הצבת הסמן במקום המקסימום",

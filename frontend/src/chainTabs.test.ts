@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chainCounts, chainTabs } from "./chainTabs";
+import { chainCounts, chainTabs, proof } from "./chainTabs";
 import type { ChainElement, ChainResult } from "./api";
 
 const el = (e: Partial<ChainElement> & Pick<ChainElement, "element" | "status" | "ids">): ChainElement => ({ label: e.element, text: "", why: [], ...e });
@@ -27,6 +27,43 @@ const CH: ChainResult = {
   table: [{ stage: "control", element: "ctrl.q", label: "ctrl.q", status: "error", text: "" }, { stage: "mixer", element: "act.motor", label: "act.motor", status: "limit", text: "" },
     { stage: "sensors", element: "gps", label: "gps", status: "limit", text: "" }, { stage: "model", element: "aero.Cnb", label: "aero.Cnb", status: "error", text: "" }],
 };
+
+/** GEN 8 (owner, 2026-12-25): the right points - and what a plot is called is what it draws */
+describe("the plots that prove a stage's answer", () => {
+  const P = ["a", "b", "c", "d"].map((x) => ({ title: x, ids: [`r/${x}`, `r/${x}_cmd`] }));
+  const of = (items: object[], rows: string[] = []) => proof({ answer: { front: { list: { items }, cards: { control: { rows: rows.map((x) => ({ ids: [`r/${x}`] })) } } } } } as never, "control", P);
+  const names = (x: { plots: { title: string }[] }) => x.plots.map((p) => p.title).join("");
+  it("what departs in it first, the heaviest first; the others stay in the tab, behind a press", () => {
+    const got = of([{ stage: "guidance", signals: ["a"] }, { stage: "control", signals: ["c_cmd", "c"] }, { stage: "control", signals: ["b"] }]);
+    expect([names(got), got.fold]).toEqual(["cbad", 2]);
+    expect([names(of([{ stage: "control", signals: ["d"] }])), of([{ stage: "control", signals: ["d"] }]).fold]).toEqual(["dabc", 1]);
+  });
+  it("nothing departs: as its table stands, two of them; one that would be left alone is drawn as well", () => {
+    expect([names(of([], ["d", "a"])), of([]).fold]).toEqual(["dabc", 2]);
+    expect(proof({ answer: { front: { list: { items: [] }, cards: {} } } } as never, "control", P.slice(0, 3)).fold).toBeUndefined();
+  });
+  it("the model's symbols stay, and the legend says what each is", () => {
+    const el = { element: "x", label: "truth", status: "ok", text: "", why: [], ids: ["r/truth.alpha", "r/truth.nz", "r/truth.p"] };
+    const t = chainTabs({ mode: null, stageWords: {}, kindWords: {}, table: [], stages: { sixdof: { status: "ok", elements: [el] } } } as never, (k) => ({ sym_alpha: "angle of attack", sym_nz: "load factor (g)", sym_p: "roll rate" })[k] ?? "")[0];
+    expect(Object.values(t.look!).map((x) => x.label)).toEqual(["truth.alpha - angle of attack", "truth.nz - load factor (g)", "truth.p - roll rate"]);
+  });
+});
+
+describe("a stage's plots", () => {
+  const base = { mode: null, stageWords: { guidance: "Guidance", sixdof: "6-DOF" }, kindWords: { accel: "acceleration", attitude: "זווית" }, table: [] };
+  const el = (over: object) => ({ element: "x", label: "x", status: "ok", text: "", why: [], ids: [], ...over });
+  it("an acceleration command alone is no plot of what was achieved: its answer's plot stands, or the IMU's axis beside it", () => {
+    const cmd = "r/gdn.acc_y_cmd", ach = el({ label: "gdn.acc_y (achieved)", kind: "accel", ids: [cmd], numbers: { axis: "path y" } });
+    const of = (guidance: object[], sensors: object[] = []) => chainTabs({ ...base, stages: { guidance: { status: "ok", elements: guidance }, ...(sensors.length ? { sensors: { status: "ok", elements: sensors } } : {}) } } as never).find((t) => t.check === "guidance")?.plots.map((p) => p.ids);
+    expect(of([el({ label: "gdn.acc_y", kind: "accel", ids: [cmd, "r/gdn.acc_y"] }), ach])).toEqual([["r/gdn.acc_y", cmd]]);
+    expect(of([ach], [el({ sensor: "imu", ids: ["r/imu.acc_x", "r/imu.acc_y", "r/imu.gyro_y"] })])).toEqual([["r/imu.acc_y", cmd]]);
+    expect(of([ach])).toBeUndefined();
+  });
+  it("the model's plots: its thrust too, a slash between the words as well, the group's word in the page's language", () => {
+    const t = chainTabs({ ...base, stages: { sixdof: { status: "ok", elements: [el({ label: "phys", ids: ["r/phys/att/roll", "r/phys/thrust", "r/phys/lat"] })] } } } as never)[0];
+    expect(t.plots).toEqual([{ title: "phys · זווית", ids: ["r/phys/att/roll"] }, { title: "phys · thrust", ids: ["r/phys/thrust"] }]);
+  });
+});
 
 describe("N16: the chain's tabs", () => {
   it("a tab per stage with plots, in the order a run is checked, the status in each title, the mode a lane", () => {

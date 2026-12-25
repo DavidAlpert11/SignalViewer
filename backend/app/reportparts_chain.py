@@ -31,12 +31,12 @@ STAGE = {"en": {"sixdof": "6-DOF on its own", "model": "Model data", "sensors": 
          "he": {"sixdof": "ה-6DOF לבדו", "model": "נתוני המודל", "sensors": "חיישנים", "navigation": "ניווט", "guidance": "הנחיה",
                 "control": "בקרה", "actuators": "מפעילים (סרווים)", "mixer": "מיקסר", "mission": "משימה"}}
 KIND = {"en": {"accel": "acceleration", "altitude": "altitude", "climb": "climb", "speed": "speed", "course": "course", "path": "path",
-               "attitude": "attitude", "rate": "rate", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
+               "attitude": "attitude", "rate": "rate", "alt": "alt", "velocity": "velocity", "mass": "mass", "thrust": "thrust", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
                "speedweight": "speed weight", "coverage": "coverage", "clearance": "clearance", "belief": "believed",
                "modes": "modes", "spread": "solutions", "innovations": "innovations", "ctrlmodes": "control modes", "pid": "PID", "coupling": "coupling",
                "roundtrip": "round trip", "mixmodel": "model", "mixsigns": "signs", "giveup": "saturation", "units": "units", "sweep": "sweep", "insalone": "IMU alone"},
         "he": {"accel": "תאוצה", "altitude": "גובה", "climb": "טיפוס", "speed": "מהירות", "course": "כיוון", "path": "מסלול",
-               "attitude": "זווית", "rate": "קצב", "throttle": "מצערת", "actuator": "סרוו", "other": "חוג", "target": "מטרה",
+               "attitude": "זווית", "rate": "קצב", "alt": "גובה", "velocity": "מהירות", "mass": "מסה", "thrust": "דחף", "throttle": "מצערת", "actuator": "סרוו", "other": "חוג", "target": "מטרה",
                "speedweight": "משקל מהירות", "coverage": "כיסוי", "clearance": "מרחק בטיחות", "belief": "מה שהכלי מאמין",
                "modes": "מודים", "spread": "פתרונות", "innovations": "חידושים", "ctrlmodes": "מודי בקרה", "pid": "PID", "coupling": "צימוד",
                "roundtrip": "הלוך-חזור", "mixmodel": "מודל", "mixsigns": "סימנים", "giveup": "רוויה", "units": "יחידות", "sweep": "סריקה", "insalone": "IMU לבדו"}}
@@ -82,6 +82,8 @@ WHY: Dict[str, Dict[str, str]] = {
         "follows": "follows its command: RMS {rms} {u}, delay {delay} s",
         "spdweight": "{modes}",
         "wpMissed": "waypoint {k} passed {d} m away at {t} s (more than {lim} m)",
+        "wpAhead": "waypoint {k} was not reached before the recording ended ({d} m to go)",
+        "posLate": "{v} s late: it stands {d} m behind along the way for it; {rest} m are left once the delay is taken out",
         "xtrack": "the leg to waypoint {k} is {d} m off its line at {t} s (more than {lim} m)",
         "wpOk": "{n} waypoints, each passed within {max} m",
         "wpSkipped": "waypoint {k} skipped: the nearest after the one before it was {d} m at {t} s (more than {lim} m)",
@@ -257,6 +259,8 @@ WHY: Dict[str, Dict[str, str]] = {
         "follows": "עוקב אחרי הפקודה: RMS {rms} {u}, השהיה {delay} ש'",
         "spdweight": "{modes}",
         "wpMissed": "נקודת ציון {k} נחלפה במרחק {d} מ' ב-{t} ש' (יותר מ-{lim} מ')",
+        "wpAhead": "ההקלטה נגמרה לפני נקודת ציון {k} (נשארו {d} מ')",
+        "posLate": "מאחר {v} ש': בגלל זה הוא עומד {d} מ' מאחור לאורך הדרך; {rest} מ' נשארים אחרי שמוציאים את ההשהיה",
         "xtrack": "הרגל לנקודה {k} סוטה {d} מ' מהקו ב-{t} ש' (יותר מ-{lim} מ')",
         "wpOk": "{n} נקודות ציון, כל אחת נחלפה בתוך {max} מ'",
         "wpSkipped": "נקודת ציון {k} דולגה: הקרבה הגדולה ביותר אחרי הקודמת לה הייתה {d} מ' ב-{t} ש' (יותר מ-{lim} מ')",
@@ -670,6 +674,23 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     from app.validity import active_window
     w = active_window(store, rid)
     q_, read_ = p, read
+    unplaced = [o["name"] for o in [p.get("truth"), *p["navigation"], *p["receivers"]] if o and o.get("pos") in ("ned", "enu") and not o.get("origin")]
+    # GEN 7: local metres that start nowhere known - the distances are worked out all the same (not beside a site: its bodies
+    # stand somewhere, and against them only a track with a place of its own is judged)
+    if unplaced and not site:
+        from svcore.objects import as_lla, for_distances
+        away: Dict[str, Any] = {}
+
+        def lla(o):
+            got = as_lla(for_distances(o), read) if o else None
+            if got and got[0].get("local"):
+                away.update({got[0]["picks"][k]["id"]: got[1] for k in ("lat", "lon", "alt")})
+                return {**got[0], "origin": None}
+            return o
+        p = {**p, "truth": lla(p.get("truth")), **{k: [lla(o) for o in p[k]] for k in ("navigation", "receivers", "waypoints", "targets")}}
+        as_read = read
+        read = lambda i: away[i](i) if i in away else as_read(i)         # noqa: E731
+        q_, read_ = p, read
     if site and site.get("origin"):                      # INS-L: tracks in local metres, placed where the site says
         from svcore.objects import as_lla
         made: Dict[str, Any] = {}
@@ -695,6 +716,9 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
             from app.run_gaps import reason
             r["answer"]["why"] = (reason(store, rid, lang, "nav") or {}).get("said")
         r["answer"]["said"] = run_nav.words(r["answer"], lang)
+        from app.sites import heights_drawn
+        flown = next((o for o in [p.get("truth"), *p["navigation"], *p["receivers"]] if o), None) if not unplaced else None
+        r["answer"]["heights"] = heights_drawn(store, rid, flown["picks"]) if flown and flown.get("pos") == "lla" and not flown.get("local") else None
     except Exception:                                    # the stages stand without it
         log.warning("the run's answer could not be made", exc_info=True)
         r["answer"] = None
@@ -730,7 +754,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
             "runId": rid, "file": lr.name, "stages": r["stages"], "table": r["table"], "options": r["options"],
             "thresholds": r["thresholds"], "thresholdsWords": r["thresholdsWords"],
             "thresholdsWordsFinal": r["thresholdsWordsFinal"], "window": r["window"], "answer": r["answer"],
-            "plan": {"stages": p["stages"], "loops": p["loops"], "outputs": p["outputs"], "mixer": p["mixer"], "speedWeight": p["speedWeight"],
+            "plan": {"stages": p["stages"], "unplacedLocal": unplaced, "loops": p["loops"], "outputs": p["outputs"], "mixer": p["mixer"], "speedWeight": p["speedWeight"],
                      "sensors": [{k: v for k, v in s.items()} for s in p["sensors"]],
                      "objects": {k: [o["name"] for o in p[k]] for k in ("navigation", "receivers", "waypoints", "targets")},
                      "reference": (p.get("navAnswer") or {}).get("ref"),
@@ -785,7 +809,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "pid_head": ["Controller", "Status", "P", "I", "D", "FF", "At a stop", "Wind-up", "Reset at a mode change"],
             "wp_head": ["#", "Planned (lat, lon, alt)", "Reached", "Nearest (m)", "At (s)", "Altitude at it (m)", "Cross-track max / RMS (m)", "Circle (radius; off its circle, RMS)"],
             "wp_lead": "**The path against its {n} waypoints** ({shape}; judged on {src} `{track}`{frame}).",
-            "wp_list": "the mission's list", "wp_held": "the waypoint in force", "wp_yes": "yes", "wp_no": "skipped", "wp_miss": "missed",
+            "wp_list": "the mission's list", "wp_held": "the waypoint in force", "wp_yes": "yes", "wp_no": "skipped", "wp_miss": "missed", "wp_ahead": "the recording ended before it",
             "wp_src": {"truth": "the truth", "navigation": "the navigation", "receiver": "the GPS"},
             "wp_frame": {"start": "; planned altitudes above the start", "msl": "; planned altitudes above sea level"},
             "wp_other": "Non-navigation commands (listed, not judged): {items}.", "wp_cmd": "command {c} at {t} s",
@@ -818,7 +842,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "pid_head": ["בקר", "מצב", "P", "I", "D", "FF", "בקצה", "צבירה", "איפוס במעבר מוד"],
             "wp_head": ["#", "מתוכנן (קו רוחב, אורך, גובה)", "הושגה", "הקרוב ביותר (מ')", "ב- (ש')", "הגובה בה (מ')", "סטייה מהקו מקס' / RMS (מ')", "הקפה (רדיוס; מחוץ למעגל, RMS)"],
             "wp_lead": "**המסלול מול {n} נקודות הציון** ({shape}; נשפט לפי {src} `{track}`{frame}).",
-            "wp_list": "רשימת המשימה", "wp_held": "נקודת הציון בתוקף", "wp_yes": "כן", "wp_no": "דולגה", "wp_miss": "הוחמצה",
+            "wp_list": "רשימת המשימה", "wp_held": "נקודת הציון בתוקף", "wp_yes": "כן", "wp_no": "דולגה", "wp_miss": "הוחמצה", "wp_ahead": "ההקלטה נגמרה לפניה",
             "wp_src": {"truth": "האמת", "navigation": "הניווט", "receiver": "ה-GPS"},
             "wp_frame": {"start": "; גבהים מתוכננים מעל נקודת ההתחלה", "msl": "; גבהים מתוכננים מעל פני הים"},
             "wp_other": "פקודות שאינן ניווט (מפורטות, לא נשפטות): {items}.", "wp_cmd": "פקודה {c} ב-{t} ש'",
@@ -826,7 +850,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
 
 
 def chain_files(store, rids: Sequence[str]) -> List[str]:
-    """the open files with at least two stages of the chain and the evidence of one (ch.is_chain): the library offers
+    """the open files with the evidence of a run (ch.is_chain): the library offers
     the part, the ready report, for them"""
     from svcore.objects import detect, with_site
     from svcore.site import origin_beside
@@ -836,8 +860,7 @@ def chain_files(store, rids: Sequence[str]) -> List[str]:
         ids = [f"{rid}/{n}" for n in lr.run.signals]
         objs = with_site(detect([(i, i.split("/", 1)[1]) for i in ids], rid, lr.name), origin_beside(lr.run.beside or lr.run.file_path))["candidates"]
         p = ch.plan(ids, objs, [i for i in ids if store.labels(i)])
-        n = len(p["stages"]) + (1 if "model" not in p["stages"] and ch.find_model_file(lr.run.beside or lr.run.file_path) else 0)
-        if n >= 2 and ch.is_chain(p):
+        if ch.is_chain(p):
             out.append(rid)
     return out
 
@@ -928,6 +951,34 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         _mission_runs(p, results, L)
 
 
+def _answer(p: Part, r: Dict, s: str, many: bool) -> None:
+    """GEN 8: a stage opens with its one answer and the small table that proves it (app/stage_cards.py) - the page's own words;
+    everything else of the stage follows, closed in a page that folds."""
+    from app.departures import stage_head
+    from app.reportparts_verdicts import doc_departures
+    from app.stage_cards import cards
+    d = doc_departures(p, r["runId"])
+    key = ("stageCards", r["runId"], p.lang)
+    from app.reportparts import _SHARED
+    memo = _SHARED.get(id(p.extra))
+    memo = {} if memo is None else memo
+    if key not in memo:
+        memo[key] = cards(p.store, r["runId"], r, d, p.lang)
+    card = memo[key].get(s)
+    if not card:
+        return
+    own = stage_head(d, s, p.lang)
+    head = own[1] + "." if own else card["ok"]
+    if head:
+        p.say("**%s**" % head)
+    if card["rows"]:
+        p.say(table(card["cols"], [["**%s**" % c if x["off"] and not i else c for i, c in enumerate(x["cells"])] for x in card["rows"]]))
+    if card["foot"]:
+        p.say("*%s*" % card["foot"])
+    if (head or card["rows"]) and not many and s in STAGE["en"]:
+        p.say("#### %s" % {"en": "Every check of this stage", "he": "כל הבדיקות של השלב הזה"}[p.lang if p.lang == "he" else "en"])
+
+
 def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
     W = H[L]
     st = r["stages"].get(s)
@@ -938,6 +989,8 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
         return
     els = st["elements"]
     sw = r["statusWords"]
+    if not o.get("table"):
+        _answer(p, r, s, many)
     if s == "sixdof":
         e = els[0]
         p.say("**%s** - %s: %s" % (e["label"], sw[e["status"]], e["text"]))
@@ -1115,7 +1168,7 @@ def _waypoints(p: Part, n: Dict, W: Dict, sw: Dict):
     rows = []
     for lg in legs:
         plan = "%.6f, %.6f%s" % (lg["lat"], lg["lon"], "" if lg.get("altPlan") is None else ", %s" % _v(lg["altPlan"]))
-        got = W["wp_yes"] if lg["reached"] else (W["wp_no"] if n.get("shape") == "list" else W["wp_miss"])
+        got = W["wp_yes"] if lg["reached"] else W["wp_ahead"] if lg.get("unfinished") else (W["wp_no"] if n.get("shape") == "list" else W["wp_miss"])
         alt = "—" if lg.get("alt") is None else _v(lg["alt"]) + ("" if lg.get("altErr") is None else " (%+.1f)" % lg["altErr"])
         xt = "—" if lg.get("xtrack") is None else "%s / %s" % (_v(lg["xtrack"]), _v(lg.get("xtrackRms")))
         orb = lg.get("orbit")

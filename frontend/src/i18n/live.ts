@@ -8,6 +8,7 @@ export const en = {
   liveIdle: "No new data",
   liveNoData: "No new data since live mode started",
   liveIdleFor: "No new data for {s} s",
+  liveMenuStart: "Live: follow the open files as they grow", liveMenuStop: "Stop following the files (Live)",
   liveStartHint: "Live: refresh every file, then follow the files that keep growing",
   liveStopHint: "Stop live mode",
   liveStarting: "Refreshing…",

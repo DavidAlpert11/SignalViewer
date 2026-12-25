@@ -5,10 +5,11 @@
 import { translate, type TKey } from "./i18n";
 import { getPrefValue, setPref } from "./prefs";
 import { useApp, type AppState } from "./store";
+import { wantsInstruments, wantsMatrix } from "./fewer";
 import { quickOpItems } from "./quickOps";
 
 const SEEN = "hintsSeen", OFF = "hintsOff";
-export type HintId = "chips2" | "span" | "made" | "twofiles" | "photo";
+export type HintId = "chips2" | "span" | "made" | "twofiles" | "mvTop" | "mvSpan" | "mvRuns" | "mvLine" | "mvInst" | "photo";
 
 // (also a page made headless by `signalviewer-cli render`)
 const automated = () => (typeof navigator !== "undefined" && !!(navigator as { webdriver?: boolean }).webdriver)
@@ -52,9 +53,24 @@ function showOps() {
   useApp.setState({ menu: { x: r.left, y: r.bottom + 4, items } });
 }
 
+/** H (2026-12-25): what left its place says once where it went, when a person stands where it was - to one who had seen it
+ *  there (tips shown or the tour taken before this start), not to a new user. */
+function watchMoved(): () => void {
+  if (!getPrefValue("tourDone") && !seen().length) return () => {};
+  const moved = (s: AppState, p: AppState) => {
+    if (filesOf(s) > 0 && filesOf(p) === 0) hintOnce("mvTop", "mvTop");
+    else if (s.menu && s.menu !== p.menu && s.menu.items.some((x) => x.cmd === "span-more")) hintOnce("mvSpan", "mvSpan");
+    else if (s.panel === "investigate" && p.panel !== "investigate" && s.runs.length && !wantsMatrix(s)) hintOnce("mvRuns", "mvRuns");
+    else if (s.panel === "log" && p.panel !== "log" && s.runs.length && !s.runs.some((r) => r.format !== "derived" && wantsInstruments(r, s))) hintOnce("mvInst", "mvInst");
+    else if (s.inspectorOpen && s.selected && s.selected !== p.selected) hintOnce("mvLine", "mvLine");
+  };
+  return useApp.subscribe((s, p) => { if (s.area === "recordings") moved(s, p); });
+}
+
 /** The triggers: the first time each thing happens in this app (not each session). */
 export function watchHints(): () => void {
-  return useApp.subscribe((s, p) => {
+  const offMoved = watchMoved();
+  const off = useApp.subscribe((s, p) => {
     if (s.area !== "recordings") return;
     if (chipsOf(s) >= 2 && chipsOf(p) < 2) hintOnce("chips2", "hintChips2", { labelKey: "hintShowMe", run: showOps });
     else if (spanOf(s) && !spanOf(p)) hintOnce("span", "hintSpan", { labelKey: "hintShowMe",
@@ -62,6 +78,7 @@ export function watchHints(): () => void {
     else if (madeOf(s) > 0 && madeOf(p) === 0) hintOnce("made", "hintMade");
     else if (filesOf(s) >= 2 && filesOf(p) === 1) hintOnce("twofiles", "hintTwoFiles", { labelKey: "hintCompare", run: () => useApp.setState({ panel: "compare" }) });
   });
+  return () => { off(); offMoved(); };
 }
 
 /** What a drag does on the map, said once for each camera (pointing at the map's bar says it again): true when it was said before

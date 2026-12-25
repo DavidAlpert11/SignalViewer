@@ -7,6 +7,7 @@ import DataPanel from "../components/DataPanel";
 import { RAIL, canFill, isFull, setFull, shownPanel, showPlotsBeside } from "../components/rail";
 import { Icon } from "../icons";
 import { useT } from "../i18n";
+import { wantsMessages } from "../fewer";
 import { activeTab, useApp, type PanelId } from "../store";
 
 const AnalysisPanel = lazyPreload(() => import("../components/AnalysisPanel"));
@@ -63,29 +64,28 @@ export function FillButton({ id }: { id: PanelId }) {
   );
 }
 
-/** The tool rail: a button per panel; a second click closes it. */
+/** The tool rail: a button per panel; a second click closes it. H (2026-12-25): the tools that need a file come with it
+ *  (no file: the file list alone), Messages with a file that has messages or a link (fewer.ts). */
 export function Rail({ hasFiles, logErrors }: { hasFiles: boolean; logErrors: number | null }) {
   const t = useT();
   const panel = useApp((s) => shownPanel(s, hasFiles));
   // OR-N1: what Checks would say about the active file (failed + to look at, as the overview strip counts them; a
   // log's errors are in it) - a count on the Checks button, red with a failure, amber with points to look at only;
   // it used to mark a log's errors only
+  const messages = useApp(wantsMessages);              // H: with a file that has messages, or a link
   const found = useApp((s) => s.checksMark);
   const nMark = found ? found.bad + found.warn : logErrors ?? 0;
   // TM8: red only for a declared criterion failed; a log's own errors are observations (amber)
   const markLevel = found?.bad ? "error" : "warning";
   return (
     <nav className="rail" aria-label={t("railPanels")}>
-      {RAIL.filter((r) => !r.hidden).map((r) => {
+      {RAIL.filter((r) => !r.hidden && (r.id === "data" || panel === r.id || (r.id === "messages" ? messages : hasFiles))).map((r) => {
         const I = Icon[r.icon];
-        // U9: the Log tool stays in its place, disabled while no file is open (it used to vanish)
-        const off = r.id === "log" && !hasFiles;     // D7: Checks for any open file
         return (
-          <button key={r.id} className={`${panel === r.id ? "on" : ""}${r.id === "log" ? " rail-log" : ""}`} title={off ? t("chkNone") : t(r.key)}
+          <button key={r.id} className={`${panel === r.id ? "on" : ""}${r.id === "log" ? " rail-log" : ""}`} title={t(r.key)}
             data-tour={r.id === "compare" ? "compare" : undefined}
             aria-label={t(r.key)} aria-pressed={panel === r.id}
-            aria-disabled={off || undefined}   // R48-F4: not `disabled`: it stays in the Tab order and says why when pressed
-            onClick={() => off ? useApp.getState().toast({ kind: "info", text: t("chkNone") }) : useApp.setState({ panel: panel === r.id ? null : r.id, panelChosen: true })}><I /><span className="rail-label" aria-hidden="true">{t(r.short)}</span>
+            onClick={() => useApp.setState({ panel: panel === r.id ? null : r.id, panelChosen: true })}><I /><span className="rail-label" aria-hidden="true">{t(r.short)}</span>
             {r.id === "log" && nMark > 0 && <span className={`rail-badge ${markLevel}`} data-testid="checks-mark"
               aria-label={logErrors && !found ? t("logErrorsN", { n: logErrors }) : nMark === 1 ? t("findingsOne") : t("findingsN", { n: nMark })}>{nMark > 99 ? "99+" : nMark}</span>}
           </button>

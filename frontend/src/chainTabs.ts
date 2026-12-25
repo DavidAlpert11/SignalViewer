@@ -7,27 +7,33 @@ import type { LineStyle } from "./store/model";
 
 export const CHAIN_MARK: Record<string, string> = { ok: "✔", partial: "◐", limit: "◐", doubt: "?", error: "✖", inactive: "–", none: "?" };
 const leaf = (id: string) => id.slice(id.indexOf("/") + 1).replace(/ \[[^\]]*\]$/, "");
-const last = (id: string) => leaf(id).split(".").pop()!.toLowerCase();
+const last = (id: string) => leaf(id).split(/[./]/).pop()!.toLowerCase();
 
 /** WA-5 (owner, 2026-12-24: how he checks a run): the map and the navigation come first (found.ts endToEnd), then what the
  *  sensors said, whether guidance's and control's commands were closed, and the model's own soundness last. */
 const TAB_ORDER = ["sensors", "guidance", "control", "actuators", "mixer", "sixdof"] as const;
 
 type ChainPlot = { title: string; ids: string[]; extra?: { hint: string } };
+type Look = Record<string, { lineStyle?: LineStyle; label?: string }>;
 interface ChainTab {
   name: string;
   check: (typeof TAB_ORDER)[number];
   plots: ChainPlot[];
   lanes?: string[];
-  look?: Record<string, { lineStyle: LineStyle }>;
+  look?: Look;
+  /** GEN 8: the first plots, that prove the stage's answer; the others are a press away */
+  fold?: number;
 }
 
 /** the 6-DOF's own signals in plots of a kind each (the position goes on the map) */
 const SIXDOF_GROUPS: [string, RegExp][] = [
   ["alt", /^(alt|altitude|h|height)$/], ["attitude", /^(roll|pitch|yaw|phi|theta|psi)$/], ["velocity", /^(n|e|d|vn|ve|vd|vel_n|vel_e|vel_d)$/],
   ["alpha / beta", /^(alpha|aoa|alfa|beta|aos|sideslip)$/], ["nz", /^(nz|n_z|load_factor|gload|an)$/], ["p / q / r", /^(p|q|r|rollrate|pitchrate|yawrate|wx|wy|wz)$/],
-  ["mass", /^(mass|m|weight)$/],
+  ["thrust", /^(thrust|thrust_n)$/], ["mass", /^(mass|m|weight)$/],
 ];
+
+/** The model's symbols, as every engineer writes them: they stay, and the legend says what each is */
+const SYMBOLS: [string, RegExp][] = [["alpha", /^(alpha|aoa|alfa)$/], ["beta", /^(beta|aos|sideslip)$/], ["nz", /^(nz|n_z)$/], ["p", /^p$/], ["q", /^q$/], ["r", /^r$/]];
 
 const title = (e: ChainElement, kinds: Record<string, string>) =>
   `${CHAIN_MARK[e.status] ?? ""} ${e.label}${e.kind && kinds[e.kind] ? ` · ${kinds[e.kind]}` : ""}`.trim();
@@ -38,6 +44,19 @@ const said = (e: ChainElement, is?: (kind: string) => string): { extra?: { hint:
   return hint ? { extra: { hint } } : {};
 };
 
+const PROOF = 2;
+/** The plots in the order they prove the stage's answer: of what departs in it, the heaviest first, then as its table stands; `fold`:
+ *  how many are drawn at once - the others below them (one that would be left alone is drawn as well). */
+export function proof(ch: ChainResult, stage: string, plots: ChainPlot[]): { plots: ChainPlot[]; fold?: number } {
+  const f = ch.answer?.front, mine = (f?.list?.items ?? []).flatMap((q) => (q.stage === stage ? q.signals : []));
+  const table = (f?.cards?.[stage]?.rows ?? []).flatMap((r) => r.ids.map((i) => i.slice(i.indexOf("/") + 1)));
+  const at = (xs: string[], p: ChainPlot) => { const k = p.ids.map((i) => xs.indexOf(i.slice(i.indexOf("/") + 1))).filter((x) => x >= 0); return k.length ? Math.min(...k) : Infinity; };
+  const by = plots.slice(0, 12).map((p, i) => ({ p, i, a: at(mine, p), b: at(table, p) }));
+  by.sort((x, y) => (x.a === y.a ? 0 : x.a - y.a) || (x.b === y.b ? 0 : x.b - y.b) || x.i - y.i);
+  const off = by.filter((x) => x.a !== Infinity).length, fold = off ? Math.min(off, PROOF) : PROOF;
+  return { plots: by.map((x) => x.p), ...(f?.cards && by.length > fold + 1 ? { fold } : {}) };
+}
+
 /** The tabs of one file's chain, in the order a run is checked. */
 export function chainTabs(ch: ChainResult, is?: (kind: string) => string): ChainTab[] {
   const out: ChainTab[] = [];
@@ -47,13 +66,17 @@ export function chainTabs(ch: ChainResult, is?: (kind: string) => string): Chain
     const s = ch.stages[stage];
     if (!s) continue;
     const name = `${CHAIN_MARK[s.status] ?? ""} ${W[stage]}`.trim();
-    const look: Record<string, { lineStyle: LineStyle }> = {};
+    const look: Look = {};
     const plots: ChainPlot[] = [];
     if (stage === "sixdof") {
       const ids = (s.elements[0]?.ids ?? []).filter((id) => !/^(lat|lon|latitude|longitude)$/.test(last(id)));
       for (const [g, rx] of SIXDOF_GROUPS) {
         const xs = ids.filter((id) => rx.test(last(id)));
-        if (xs.length) plots.push({ title: `${s.elements[0].label} · ${g}`, ids: xs });
+        for (const id of xs) {
+          const k = SYMBOLS.find(([, q]) => q.test(last(id)))?.[0], w = k && is?.(`sym_${k}`);
+          if (w) look[id] = { label: `${leaf(id)} - ${w}` };
+        }
+        if (xs.length) plots.push({ title: `${s.elements[0].label} · ${K[g] ?? g}`, ids: xs });
       }
     } else if (stage === "sensors") {
       for (const e of s.elements) {
@@ -77,11 +100,19 @@ export function chainTabs(ch: ChainResult, is?: (kind: string) => string): Chain
     } else {
       // loops: each command / response pair, the command dashed; an output with no feedback alone; the speed weight
       const byKind = [...s.elements].sort((a, b) => (a.kind ?? "").localeCompare(b.kind ?? ""));
+      const answered = new Set(s.elements.filter((e) => e.ids.length === 2).map((e) => e.ids[0]));
       for (const e of byKind) {
         if (!e.ids.length) continue;
-        // a command against the acceleration achieved, and that one is no signal of the recording: its judgement is in the
-        // report - a plot of the command alone, named "achieved", said the response was missing
-        if (e.kind === "accel" && e.ids.length < 2) continue;
+        // an acceleration command against the acceleration achieved: with its answer recorded that plot stands already; without
+        // one, beside the IMU's axis that felt it - a command alone shows nothing achieved
+        if (e.kind === "accel" && e.ids.length === 1) {
+          const ax = /[xyz]$/.exec(((e.numbers ?? {}) as { axis?: string }).axis ?? "")?.[0];
+          const felt = (ch.stages.sensors?.elements ?? []).flatMap((q) => (q.sensor === "imu" ? q.ids : [])).find((id) => ax && new RegExp(`(acc.*${ax}|^a${ax}|^f_${ax})$`).test(last(id)));
+          if (answered.has(e.ids[0]) || !felt) continue;
+          look[e.ids[0]] = { lineStyle: "dash" };
+          plots.push({ title: title(e, K), ids: [felt, e.ids[0]] });
+          continue;
+        }
         if (e.ids.length === 2 && e.kind !== "speedweight") {
           const [sp, ms] = e.ids;
           look[sp] = { lineStyle: "dash" };
@@ -89,7 +120,7 @@ export function chainTabs(ch: ChainResult, is?: (kind: string) => string): Chain
         } else if (e.kind !== "path") plots.push({ title: title(e, K), ids: e.ids, ...said(e, is) });
       }
     }
-    if (plots.length) out.push({ name, check: stage, plots: plots.slice(0, 12), lanes, look });
+    if (plots.length) out.push({ name, check: stage, ...proof(ch, stage, plots), lanes, look });
   }
   return out;
 }

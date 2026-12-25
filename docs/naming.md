@@ -188,9 +188,9 @@ The model's parameters file (the template - per radian, metres, kg, kg·m²):
 
 ### What each group is (a whole part of its name)
 
-- **Truth / simulation**: `phys`, `physics`, `6dof`, `sixdof`, `six_dof`, `groundtruth`, `ground_truth`, `gt`, `truth`, `true`, `reference`, `sim`, `model`, `plant`, `dyn`
+- **Truth / simulation**: `phys`, `phy`, `physics`, `6dof`, `sixdof`, `six_dof`, `groundtruth`, `ground_truth`, `gt`, `truth`, `true`, `reference`, `sim`, `model`, `plant`, `dyn`
 - **Navigation solution**: `nav`, `navigation`, `ins`, `ekf`, `ahrs`, `est`, `kf`, `filter`, `fusion`
-- **Receiver**: `gps`, `gnss`, `rtk`, `rcv`, `rx`, `pvt`, `ublox`, `novatel`, `septentrio`, `ppk`, `dgps`
+- **Receiver**: `gps`, `gnss`, `gns`, `rtk`, `rcv`, `rx`, `pvt`, `ublox`, `novatel`, `septentrio`, `ppk`, `dgps`
 
 ### Units
 
@@ -199,6 +199,10 @@ In brackets at the end (`alt [m]`, `roll (deg)`) or as the last word: `deg`, `de
 ### Command and response
 
 The same name with a command word before or after it - after `_` `-` `.` or in camel case - in the same file: `commanded`, `reference`, `setpoint`, `command`, `desired`, `demand`, `target`, `des`, `dem`, `cmd`, `tgt`, `ref`, `set`, `sp`. For example `roll_cmd` / `roll`, `cmd.roll` / `roll`, `DesRoll` / `Roll`, `RollCmd` / `Roll`, `alt.target` / `alt`. A group of commands (`cmd.`, `ref.`, `setpoint.`, `desired.`...) pairs across groups with the one signal named as its stem - `cmd.pos_cmd` / `plant.pos` (Simulink's buses) - never when two signals have that name; ArduPilot's bare `D` pairs in its own message: `CTUN.DAlt` / `CTUN.Alt`, `CTUN.DCRt` / `CTUN.CRt`. Each pair is a plot (the command dashed); where the response does not follow, an event.
+
+### Names written another way
+
+A name that says nothing as it is written is read in plain words, for the objects, the pairs and the stages alike: camel case is cut into words (`truthLat`, `insVelN`, `guidanceHeadingCmdDeg` / `guidanceHeadingDeg`); a response may say so (`actual`, `response`, `resp`, `measured`, `meas`, `feedback`, `fb`, `out`): `motor1_cmd` / `motor1_out`, `Position_Command` / `Position_Response`; words of other languages: `rollwinkel` roll, `nickwinkel` pitch, `gierwinkel` yaw, `rollrate` rollrate, `nickrate` pitchrate, `gierrate` yawrate, `querruder` aileron, `hoehenruder` elevator, `höhenruder` elevator, `seitenruder` rudder, `hoehe` alt, `höhe` alt, `geschwindigkeit` speed, `breitengrad` lat, `laengengrad` lon, `längengrad` lon, `kurs` course, `schub` thrust, `drehzahl` rpm, `beschleunigung` acc, `soll` setpoint, `sollwert` setpoint, `ist` actual, `istwert` actual, `wahrheit` truth, `regelung` ctrl, `ziel` target, `wegpunkt` waypoint, `roulis` roll, `tangage` pitch, `lacet` yaw, `vitesse` speed, `consigne` setpoint, `mesure` measured, `poussee` thrust, `poussée` thrust, `verite` truth, `vérité` truth, `alabeo` roll, `cabeceo` pitch, `guinada` yaw, `guiñada` yaw, `altura` alt, `velocidad` speed, `rumbo` course, `consigna` setpoint, `latitud` lat, `longitud` lon, `aleron` aileron, `alerón` aileron, `empuje` thrust, `verdad` truth, `קו_רוחב` lat, `קו_אורך` lon, `גובה` alt, `גלגול` roll, `עלרוד` pitch, `סבסוב` yaw, `כיוון` heading, `קצב_גלגול` rollrate, `קצב_עלרוד` pitchrate, `קצב_סבסוב` yawrate, `מהירות` speed, `תאוצה` acc, `פקודה` cmd, `רצוי` setpoint, `תגובה` response, `נמדד` measured, `אמת` truth, `ניווט` nav, `בקרה` ctrl, `הנחיה` guidance, `הגאים` servo, `מפעילים` actuators, `מאזנות` aileron, `הגה_גובה` elevator, `הגה_כיוון` rudder, `מצערת` throttle, `דחף` thrust, `מנוע` motor, `נקודת_ציון` waypoint, `מטרה` target, `מודל` model, `צפון` north, `מזרח` east. A source sent in several frames (`phys`, `phys_1`, `phys_2` of a CAN file) is one source when no field is in two of them. The names on the screen stay as you wrote them.
 
 ### Is the navigation right? (IMU)
 

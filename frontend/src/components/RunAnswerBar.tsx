@@ -1,20 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, type Compared, type RunLine, type RunMark } from "../api";
+import { api, type Compared, type RunLine, type RunMark, type StageCard } from "../api";
 import { chainOpts } from "../autoSettings";
 import { useT, type TKey } from "../i18n";
 import { mapFly } from "../globeBridge";
-import { recordingOf } from "../mapObjects";
 import { goToFinding } from "../quality";
 import { answerOf, runLineOn, stepAfter } from "../runAnswer";
-import { actions, activeTab, useApp, type Tab } from "../store";
+import { chainAsked, lineOf, useLineKey } from "../standouts";
+import { actions, activeTab, fileLabel, useApp, type Tab } from "../store";
 import type { CheckStep } from "../store/model";
-
-/** the recording a tab of the check is about: its first line's, or its first object's */
-const runOf = (tab: Tab): string | null => {
-  const ids = tab.plots.flatMap((p) => [...(p.objects ?? []).map((o) => o.lat), ...p.signals.map((s) => s.sig)]).filter((x): x is string => !!x);
-  const own = ids.find((x) => !x.startsWith("derived/"));
-  return recordingOf(own ?? ids[0], useApp.getState().runs);
-};
+import { openRecordings, stepsOf, tabRun } from "../tabRun";
 
 /** WA-6: the bottom line of the run over the tab of its check, and the next step. Nothing on any other tab. */
 export default function RunAnswerBar() {
@@ -27,40 +21,42 @@ export default function RunAnswerBar() {
   const on = tab ? runLineOn(tab, as) : false;
   // asked for on a map a person made: any recording's own line
   const step = on ? tab?.check ?? (tab?.runLine === "shown" ? "look" as const : undefined) : undefined;
-  // the navigation's own signals are made by the app: the recording is the other tabs' of the check
-  const rid = step ? runOf(tab) ?? tabs.filter((x) => x.check).map(runOf).find(Boolean) ?? null : null;
-  const run = useApp((s) => s.runs.find((r) => r.id === rid));
+  // the tab's own recording and no other: a line under another one's name is untrue (tabRun.ts)
+  const runs = useApp((s) => s.runs);
+  const rid = step ? tabRun(tab, runs) : null;
+  const run = runs.find((r) => r.id === rid);
   const got = useApp((s) => (rid ? s.chainOf[rid] : undefined));
   const fresh = !!got && !!run && got.lang === lang && got.version === (run.version ?? "");
   useEffect(() => {
     if (!step || step === "look" || !run || fresh) return;
     let gone = false;
-    api.chain(run.id, lang, chainOpts(useApp.getState().autoEvents)).then((res) => {
+    chainAsked(run.id, api.chain(run.id, lang, chainOpts(useApp.getState().autoEvents))).then((res) => {
       if (!gone) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang, version: run.version ?? "", res } } }));
     }).catch(() => { /* the tab stands without its line */ });
     return () => { gone = true; };
     // the run object is made anew at every refresh of the list: its id and version say when to ask again
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, run?.id, run?.version, lang, fresh]);
-  if (step === "look" && run) return <LookLine key={run.id} tab={tab} runId={run.id} version={run.version ?? ""} />;
+  if (step === "look" && run) return <LookLine key={run.id} tab={tab} runId={run.id} />;
   if (!step || !run || !got) return null;
-  const have = tabs.map((x) => x.check).filter((x): x is CheckStep => !!x);
+  const steps = stepsOf(tabs, runs, run.id), have = [...steps.keys()];
   const a = answerOf(got.res, step, have, lang);
   // a run whose end and navigation cannot be told (a flight log with one GNSS): what stands out in it, as any recording's
-  const to = (s: CheckStep | null) => { const go = s && tabs.find((x) => x.check === s);
+  const to = (s: CheckStep | null) => { const go = s && steps.get(s);
     return go ? <button className="btn primary ra-next" onClick={() => actions.switchTab(go.id)}>{t("raNext", { step: t(`raStep_${s}` as TKey) })}</button> : undefined; };
-  if (!a) return step === "map" ? <LookLine key={run.id} tab={tab} runId={run.id} version={run.version ?? ""} go={to(stepAfter("map", have))} /> : null;
+  if (!a) return step === "map" ? <LookLine key={run.id} tab={tab} runId={run.id} go={to(stepAfter("map", have))} /> : null;
   return (
     <Line key={tab.id} tab={tab} step={step} run={run.id} mark={step === "map" ? got.res.answer?.front?.mark : null} before={step === "map" ? got.res.answer?.front?.end : ""} short={a.short} head={a.head}
       lead={a.lead && <>{a.lead}{step === "map" && got.res.answer && <Against runId={run.id} of={got.res.answer} />}</>}
-      go={to(a.next)} />
+      own={!!got.res.plan?.unplacedLocal?.length && !run.siteOrigin && !have.includes("map") && step === have[0] && <StartPlace runId={run.id} />}
+      go={to(a.next)} card={step !== "map" && a.card?.rows.length ? <StageTable card={a.card} /> : null} />
   );
 }
 
 /** The line itself: whole, or only the largest finding with the rest a press away (nothing at all when nothing was found and there is
  *  no step to go on to); `go`, the next step, stands at one place on every tab, whether the line is whole or short; `more`: how many
  *  findings are behind the press. × takes it off this tab - the plot's ⋯ menu brings it back. */
-function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, more = 0 }: { run: string; mark?: RunMark | null; /** said in `head` before the first item: how it ended */ before?: string; more?: number; tab: Tab; step: string; short: string; head: string; lead: ReactNode; next?: ReactNode; go?: ReactNode }) {
+function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, own, card, more = 0 }: { card?: ReactNode; own?: ReactNode; run: string; mark?: RunMark | null; /** said in `head` before the first item: how it ended */ before?: string; more?: number; tab: Tab; step: string; short: string; head: string; lead: ReactNode; next?: ReactNode; go?: ReactNode }) {
   const t = useT();
   const as = useApp((s) => s.runLineAs);
   const [open, setOpen] = useState(false);
@@ -74,23 +70,80 @@ function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, 
     return () => useApp.setState((s) => (s.runMark === mine ? { runMark: null } : {}));
   }, [seen, run, mark]);
   if (!whole && !short && !go && tab.runLine !== "shown") return null;
+  const file = <OfFile runId={run} />;
   const badge = seen && mark && map && <button className="ra-mark" style={{ background: mark.color }} aria-label={t("raMark", { what: mark.what })} title={t("raMark", { what: mark.what })}
     onClick={() => { if (mark.t !== null) goToFinding(mark.t, null); mapFly.get(map.id)?.({ lat: mark.lat, lon: mark.lon, alt: mark.alt ?? undefined }); }}>{mark.n}</button>;
   const end = <span className="ra-end">{go}<button className="iconbtn sm ra-close" aria-label={t("raClose")} title={t("raCloseHint")} onClick={() => actions.setRunLine(tab.id, "hidden")}>×</button></span>;
   if (!whole) return (
     <section className="run-answer ra-short" aria-label={t("raLabel")} data-step={step}>
-      {badge}<p className="ra-one">{short || head}</p>
-      {(!!lead || !!next || !!short && short !== head) && <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{more > 0 ? t("raMoreN", { n: more }) : t("raMore")}</button>}{end}
+      {file}{badge}<p className="ra-one">{short || head}</p>
+      {(!!lead || !!next || !!short && short !== head) && <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{more > 0 ? t("raMoreN", { n: more }) : t("raMore")}</button>}{own}{end}
+      {card}
     </section>
   );
   return (
     <section className="run-answer" aria-label={t("raLabel")} data-step={step}>
       <div className="ra-text">
+        {file}
         <h2 className="ra-head">{badge && before && head.startsWith(before) ? <>{before} {badge}{head.slice(before.length).trimStart()}</> : <>{badge}{head}</>}</h2>
         {lead && <p className="ra-lead">{lead}{open && as !== "full" && <button className="linkbtn ra-less" aria-expanded onClick={() => setOpen(false)}>{t("raLess")}</button>}</p>}
+        {own}
       </div>
-      {next}{end}
+      {next}{end}{card}
     </section>
+  );
+}
+
+/** Whose answer it is, where more than one recording is open. */
+function OfFile({ runId }: { runId: string }) {
+  const runs = useApp((s) => s.runs);
+  return openRecordings(runs).length > 1 ? <bdi className="ra-file">{fileLabel(runs, runId)}</bdi> : null;
+}
+
+const ROWS = 7;
+/** GEN 8: what proves a stage's answer - a row per aim, per loop, per actuator; the ones that are off marked, and pressed to go there. */
+function StageTable({ card }: { card: StageCard }) {
+  const t = useT();
+  const [all, setAll] = useState(false);
+  // more than fit: the ones that are off first, in the order they stand
+  const rows = all || card.rows.length <= ROWS + 1 ? card.rows : [...card.rows].sort((a, b) => Number(b.off) - Number(a.off)).slice(0, ROWS);
+  const go = (r: StageCard["rows"][0]) => goToFinding(r.t, r.t, r.ids[r.ids.length - 1]);
+  return (
+    <div className="ra-card">
+      <table>
+        <thead><tr>{card.cols.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
+        <tbody>{rows.map((r, i) => (
+          <tr key={i} className={r.off ? "off" : ""} data-off={r.off ? "1" : "0"}>
+            {r.cells.map((c, k) => (k ? <td key={k}><bdi>{c}</bdi></td>
+              : <th key={k} scope="row">{r.off && r.t !== null ? <button className="linklike" title={t("chkGoHint")} onClick={() => go(r)}>{c}</button> : c}</th>))}
+          </tr>))}</tbody>
+      </table>
+      {card.rows.length > ROWS + 1 && <button className="linkbtn ra-rows" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t("raLess") : t("raRows", { n: card.rows.length - ROWS })}</button>}
+    </div>
+  );
+}
+
+/** GEN 7: local metres that start nowhere known: where they start, typed here - kept beside the recording, and the map drawn. */
+function StartPlace({ runId }: { runId: string }) {
+  const t = useT();
+  const [text, setText] = useState(""), [busy, setBusy] = useState(false);
+  const v = text.split(/[\s,;]+/).filter(Boolean).map(Number);
+  const ok = (v.length === 2 || v.length === 3) && v.every(Number.isFinite) && Math.abs(v[0]) <= 90 && Math.abs(v[1]) <= 180;
+  const put = async () => {
+    setBusy(true);
+    try {
+      await api.keepOrigin(runId, [v[0], v[1], v[2] ?? 0]);
+      const runs = await api.listRuns();
+      useApp.setState({ runs });
+      await (await import("../found")).placeRun(runId);
+    } catch (e) { useApp.getState().toast({ kind: "error", text: (e as Error).message }); }
+    setBusy(false);
+  };
+  return (
+    <form className="ra-start" onSubmit={(e) => { e.preventDefault(); if (ok && !busy) void put(); }}>
+      <label>{t("raStart")} <input dir="ltr" value={text} placeholder="47.3921, 9.6512, 412" title={t("raStartTip")} onChange={(e) => setText(e.target.value)} /></label>
+      <button className="btn" type="submit" disabled={!ok || busy}>{t("raStartGo")}</button>
+    </form>
   );
 }
 
@@ -133,20 +186,19 @@ function show(line: RunLine, runId: string) {
 }
 
 /** WA-8: any recording, as it opened: what stands out in it most, and *Show it* - the place, on the plots. */
-function LookLine({ tab, runId, version, go }: { tab: Tab; runId: string; version: string; go?: ReactNode }) {
+function LookLine({ tab, runId, go }: { tab: Tab; runId: string; go?: ReactNode }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const [line, setLine] = useState<RunLine | null>(null);
-  const against = useApp((s) => s.runs.find((r) => r.id === runId)?.names?.reference);
-  const site = useApp((s) => s.siteModelsKey), data = useApp((s) => s.dataVersion);      // (a unit converted, a file read again)
+  const key = useLineKey(runId);
   useEffect(() => {
     let gone = false;
-    api.runLine(runId, lang).then((l) => { if (!gone) setLine(l); }).catch(() => { if (!gone) setLine(null); });
+    lineOf(runId, lang, key, () => !gone).then((l) => { if (!gone) setLine(l); }).catch(() => { if (!gone) setLine(null); });
     return () => { gone = true; };
-  }, [runId, version, lang, against, site, data]);
+  }, [runId, lang, key]);
   if (!line) return null;
   return (
-    <Line tab={tab} step="look" run={runId} mark={line.mark} go={go} short={line.short} head={line.head} more={line.n - 1 + (line.notes?.length ?? 0)}
+    <Line tab={tab} step="look" run={runId} mark={line.mark} go={go} short={line.short} head={line.head} more={line.n - 1}
       lead={<><span>{line.brief}</span> <span className="ra-looked">{line.looked}</span>{line.nav && <Against runId={runId} of={line.nav} />}</>}
       next={line.t0 !== null && <button className="btn primary ra-next" onClick={() => show(line, runId)}>{t("raShow")}</button>} />
   );

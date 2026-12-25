@@ -13,6 +13,7 @@ guesses only the rest:
      "roles":    {"SIM": "truth", "EKF2": "navigation"},  # an object found by its names: its class
      "objects":  [{"name": "Truck", "lat": "gps_lat", "lon": "gps_lon", "alt": "gps_alt", "yaw": "hdg",
                    "cls": "truth"}],                     # an object the names do not tell (Objects ▸ Advanced…)
+     "origin": [47.39, 9.65, 412],                       # where a recording in local metres started (lat, lon, alt)
      "reference": "rtk",                                 # what the navigation is compared with, when not the usual choice
      "setAside": [{"code": "flatline", "signals": ["Spare"]},              # OR-N2: a finding that is never a problem
                   {"code": "gap", "signals": ["GPS.Lat"], "file": "run_013.bin"}],   # ... or not in that recording
@@ -118,19 +119,39 @@ def set_object(path: str, obj: Dict[str, Any], remove: bool = False) -> None:
     write_text(path, json.dumps(d, indent=2, ensure_ascii=False) + "\n")
 
 
+def _origin(v: Any, path: str) -> Optional[List[float]]:
+    """[lat, lon, alt] of where a recording in local metres started; NamesError when it is no place on the Earth"""
+    if v is None:
+        return None
+    ok = isinstance(v, (list, tuple)) and len(v) in (2, 3) and all(isinstance(x, (int, float)) and not isinstance(x, bool) and x == x for x in v)
+    if not ok or abs(v[0]) > 90 or abs(v[1]) > 180:
+        raise NamesError(f"{path}: \"origin\" must be [latitude, longitude, altitude] - degrees within ±90 and ±180, metres.")
+    return [float(v[0]), float(v[1]), float(v[2]) if len(v) > 2 else 0.0]
+
+
+def set_origin(path: str, origin: Optional[Sequence[float]]) -> None:
+    """keep (or take back: None) where a recording in local metres started (GEN 7)"""
+    _set_one(path, "origin", _origin(list(origin), path) if origin is not None else None)
+
+
 def set_reference(path: str, name: Optional[str]) -> None:
-    """keep (or take back: None) what the navigation of a recording is compared with - everything else in the file kept"""
+    """keep (or take back: None) what the navigation of a recording is compared with"""
+    _set_one(path, "reference", name)
+
+
+def _set_one(path: str, key: str, value: Any) -> None:
+    """one field of the names file, everything else in it kept"""
     d: Dict[str, Any] = {"kind": KIND, "version": 1, "pairs": [], "notPairs": []}
     if os.path.isfile(path):
         load(path)                                        # a broken file is said, never overwritten
         with open(path, encoding="utf-8") as f:
             d = json.load(f)
-    elif not name:
+    elif not value:
         return
-    if name:
-        d["reference"] = name
+    if value:
+        d[key] = value
     else:
-        d.pop("reference", None)
+        d.pop(key, None)
         if not any(v for k, v in d.items() if k not in ("kind", "version")):      # nothing else in it: no empty file is left behind
             os.remove(path)
             return
@@ -195,6 +216,7 @@ def load(path: str) -> Dict[str, Any]:
             "ignore": _names(d.get("ignore"), "ignore", path), "states": _names(d.get("states"), "states", path),
             "units": _units(d.get("units"), path), "setAside": _aside(d.get("setAside"), path),
             "roles": _roles(d.get("roles"), path), "objects": _objects(d.get("objects"), path),
+            "origin": _origin(d.get("origin"), path),
             "reference": d["reference"] if isinstance(d.get("reference"), str) else "",
             "note": d.get("note") if isinstance(d.get("note"), str) else ""}
 
@@ -229,7 +251,7 @@ def resolve(recording: Optional[str], explicit: Optional[str] = None) -> Dict[st
     """the corrections that hold for a recording: {"file", "pairs", "notPairs", "error"} (no file: empty lists).
     Read again only when the file changed."""
     path = explicit or file_for(recording)
-    empty: Dict[str, Any] = {"file": None, "pairs": [], "notPairs": [], "ignore": [], "states": [], "units": {}, "setAside": [], "roles": {}, "objects": [], "reference": "", "note": "", "error": None}
+    empty: Dict[str, Any] = {"file": None, "pairs": [], "notPairs": [], "ignore": [], "states": [], "units": {}, "setAside": [], "roles": {}, "objects": [], "origin": None, "reference": "", "note": "", "error": None}
     if not path:
         return empty
     try:

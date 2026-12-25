@@ -253,6 +253,9 @@ def suggest(files: Sequence[Dict], overlap: float = 0.8, shared_max: float = 0.3
             completes = bool(sa ^ sb) and bool(sa or sb)
             if not stem and not completes:
                 continue
+            # neither a name in common nor a signal both have, or one of them much longer: nothing says they are one recording
+            if not stem and (_shared(a, b) == 0 or _span_overlap(a, b) * min(a["end"] - a["start"], b["end"] - b["start"]) < 0.9 * max(a["end"] - a["start"], b["end"] - b["start"])):
+                continue
             r = (["names"] if stem else []) + ["time"] + (["stages"] if completes else [])
             edges.setdefault(a["id"], set()).add(b["id"])
             edges.setdefault(b["id"], set()).add(a["id"])

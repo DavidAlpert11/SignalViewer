@@ -11,7 +11,7 @@ _CACHE: Dict[tuple, Optional[Dict]] = {}
 
 
 def active_window(store, rid: str) -> Optional[Dict]:
-    """{t0, t1, how: "airborne" | "armed"} of one open run, or None (judged whole)."""
+    """{t0, t1, how: "airborne" | "armed" | "working"} of one open run, or None (judged whole)."""
     lr = store.get(rid)
     key = (id(store), rid, getattr(lr, "version", None))
     if key not in _CACHE:
@@ -22,7 +22,55 @@ def active_window(store, rid: str) -> Optional[Dict]:
     return _CACHE[key]
 
 
+GROUND = ("vehicle", "ship", "car", "rover")
+
+
+def _flies(store, rid: str) -> Optional[bool]:
+    """Is this a vehicle that flies? By the kind a person chose, the site file's, or what the names say (a rotor, a fin); None: nothing
+    says - it may be a car on a hill, and no word of a flight is said of it."""
+    from app.sites import vehicle_drawn
+    from svcore.profiles import guess
+    run = store.get(rid).run
+    kind = vehicle_drawn(store, rid)["kind"]
+    if kind in GROUND:
+        return False
+    if kind != "aircraft" or guess(list(run.signals)) or any(o.get("run") == rid and o.get("kind") for o in getattr(store, "drawn", None) or []):
+        return True
+    return True if _above_ground(store, rid) > ABOVE else None
+
+
+ABOVE = 60.0                # m over the ground under it, more than where it began: past what the offline elevation can be wrong by on a road
+
+
+def _above_ground(store, rid: str) -> float:
+    """How far a track rose over the ground below it (the elevation that comes with the app), against where it began."""
+    from app import basemap
+    from app.reportparts import detect_objects
+    for c in detect_objects(store, [rid]):
+        p = c.get("picks") or {}
+        if c.get("pos") != "lla" or not all(p.get(k) for k in ("lat", "lon", "alt")):
+            continue
+        t, la = (np.asarray(v, float) for v in store.signal(p["lat"]["id"]))
+        on = []
+        for k_ in ("lon", "alt"):
+            x, y = (np.asarray(v, float) for v in store.signal(p[k_]["id"]))
+            on.append(np.interp(t, x[np.isfinite(y)], y[np.isfinite(y)]) if np.isfinite(y).any() else np.full(len(t), np.nan))
+        lo, al = on
+        ok = np.isfinite(la) & np.isfinite(lo) & np.isfinite(al)
+        if ok.sum() < 20:
+            continue
+        k = np.flatnonzero(ok)[:: max(1, int(ok.sum() // 2000))]
+        over = al[k] - np.asarray(basemap.ground_at(la[k], lo[k]), float)
+        return float(np.nanmax(over) - np.nanmedian(over[:5])) if np.isfinite(over).any() else 0.0
+    return 0.0
+
+
 def _airborne(store, rid: str) -> Optional[Dict]:
+    """While its height is well above where it began: airborne, for one that flies; `working` where nothing says what it is.
+    A car's height is the road's: it is no rule for it."""
+    flies = _flies(store, rid)
+    if flies is False:
+        return None
     from app.reportparts import detect_objects
     from svcore.story import _crossings
     for c in detect_objects(store, [rid]):
@@ -46,7 +94,7 @@ def _airborne(store, rid: str) -> Optional[Dict]:
             return None
         t0 = ups[0]
         t1 = max([d for d in downs if d > t0], default=float(t[-1]))
-        return {"t0": float(t0), "t1": float(t1), "how": "airborne"}
+        return {"t0": float(t0), "t1": float(t1), "how": "airborne" if flies else "working"}
     return None
 
 

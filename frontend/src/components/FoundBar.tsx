@@ -92,7 +92,6 @@ export default function FoundBar() {
             {allFresh.length > cands.length && <button className="linklike obj-suggest-all-files"
               onClick={() => void addFoundObjects(allFresh, mapOf()?.id)}>{t("objAddAllFiles", { n: allFresh.length, f: new Set(allFresh.map((c) => c.runId)).size })}</button>}
             <button className="linklike obj-suggest-choose" onClick={() => openObjects(false)}>{t("objSuggestChoose")}</button>
-            <button className="linklike obj-suggest-why" onClick={() => openObjects(true)}>{t("objWhy")}</button>
           </span>
         )}
         {offerNode}
@@ -116,6 +115,7 @@ export default function FoundBar() {
           {finds.map((f) => (
             <div key={f.id} className={`found-why-row found-why-${f.id}`}>
               <b>{t(FIND_LABEL[f.id], { n: f.n })}</b> <span dir="ltr">{f.why.join(" · ")}</span>
+              {f.id === "objects" && <> <button className="linklike obj-suggest-why" onClick={() => openObjects(true)}>{t("objWhyEach")}</button></>}
             </div>
           ))}
           <button className="linklike found-names" onClick={() => useApp.setState({ namingOpen: true })}>{t("fndNames")}</button>

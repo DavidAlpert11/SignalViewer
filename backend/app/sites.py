@@ -46,6 +46,25 @@ def vehicle_drawn(store, rid: str, lat: str = "") -> Dict[str, Any]:
             **({"model": own["model"]} if own.get("model") else {})}
 
 
+def heights_drawn(store, rid: str, picks: Dict[str, Any]) -> Dict[str, Any]:
+    """What this object's heights are read as above (app/heightprofile.heights_read), as every scene of the recording draws them:
+    a person's choice on the map first."""
+    from app.heightprofile import heights_read
+    if not all(picks.get(k) for k in ("lat", "lon", "alt")):
+        return {"ref": "msl", "under": 0.0, "base": 0.0}
+    read = lambda k: store.signal(picks[k]["id"])                                           # noqa: E731
+    try:
+        (t, la), lo, al = read("lat"), read("lon"), read("alt")
+        import numpy as np
+        ok = np.isfinite(np.asarray(la, dtype=np.float64))
+        on = lambda q: np.interp(np.asarray(t)[ok], np.asarray(q[0])[np.isfinite(q[1])], np.asarray(q[1])[np.isfinite(q[1])])      # noqa: E731
+        got = heights_read(np.asarray(t)[ok], np.asarray(la)[ok], on(lo), on(al), vehicle_drawn(store, rid, picks["lat"]["id"])["kind"])
+    except Exception:                                    # no ground here, a signal that cannot be read: as they are written
+        return {"ref": "msl", "under": 0.0, "base": 0.0}
+    own = next((o.get("altRef") for o in getattr(store, "drawn", None) or [] if o.get("run") == rid and o.get("lat") == picks["lat"]["id"]), None)
+    return {**got, "ref": own, "chosen": True} if own in ("home", "agl") and own != got["ref"] else got
+
+
 def solids_of(store, rid: str) -> List[Dict[str, Any]]:
     """What stands where a recording was made, as places to draw: the site file's structure and the placed ones."""
     run = store.get(rid).run

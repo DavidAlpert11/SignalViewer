@@ -31,7 +31,7 @@ the same *What changed?* answers where they parted: [Two runs: why do they diffe
 ## 2. Name it
 
 3. Press `d` (two cursors) and put them around the first bump (about 38.4 – 39.3 s).
-4. Right-click the plot (or open its ⋯): **Find similar**, first in the menu. The Investigate panel opens with a condition
+4. Right-click the plot (or open its ⋯) ▸ *Analyse the span* ▸ **Find similar**. The Investigate panel opens with a condition
    already written from your selection, on the signal most unusual inside it (whichever plot is
    active): `Roll > 9.86` or so. Write it plainly instead: `abs(Roll - DesRoll) > 5`, name it *Roll error*. The count shows while you type:
    **3 stretches** (all in the heavy run - hover the count: 0 in the light one).

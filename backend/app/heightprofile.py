@@ -73,6 +73,31 @@ def profile(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Optional[np.nd
             "step_m": step, "why": why}
 
 
+UNDER = 15.0                                             # m: the offline ground is coarse; nearer than this says nothing
+
+
+def heights_read(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: np.ndarray, kind: str = "") -> Dict:
+    """What a recording's heights are heights above, where nothing says (GEN 7: a track is never drawn under the ground): above
+    the sea - unless that puts most of its way under the ground; then above the place it began ("home"), and a vehicle that
+    drives is on the ground ("ground"). {ref, under (m: how deep the sea level's reading would put it), base (the ground where it
+    began, m)}. The heights kept on this computer only: nothing is fetched for a guess."""
+    out: Dict = {"ref": "msl", "under": 0.0, "base": 0.0}
+    t, lat, lon, alt = (np.asarray(v, dtype=np.float64) for v in (t, lat, lon, alt))
+    ok = np.isfinite(t) & np.isfinite(lat) & np.isfinite(lon) & np.isfinite(alt) & (np.abs(lat) <= 90) & (np.abs(lon) <= 180) & ~((lat == 0) & (lon == 0))
+    if ok.sum() < 20 or not basemap.available():
+        return out
+    k = np.unique(np.linspace(0, int(ok.sum()) - 1, 200).astype(int))              # (places along the way asked for their ground)
+    la, lo, a = lat[ok][k], lon[ok][k], alt[ok][k]
+    g = np.asarray(basemap.ground_at(la, lo, fetch=False), dtype=np.float64)
+    see = np.isfinite(g)
+    if see.sum() < 20:
+        return out
+    over = (a - g)[see]
+    if float(np.median(over)) > -UNDER or float(np.mean(over < 0)) < 0.5:
+        return out
+    return {"ref": "ground" if kind == "vehicle" else "home", "under": float(-np.median(over)), "base": float(g[see][0])}
+
+
 def vectors_along(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, vn: np.ndarray, ve: np.ndarray,
                   alt: Optional[np.ndarray] = None, n: int = 40, radians: bool = False, alt_ref: str = "msl") -> Dict:
     """F6: any two signals (north, east components - a wind, a velocity, a force) as arrows along the track: n

@@ -176,6 +176,8 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     if (opened.length) void import("./sync").then((m) => m.offerLineUp(opened));
     // IV4: with Link plots on, a file opened after the plots were built is offered their signals (Add / Always)
     if (!emptyStart && !opts.noStart) for (const id of opened) void offerNewFile(id);
+    // a file beside others brings its own answer: nothing of the one before stands for it (showRecording.ts)
+    if (!emptyStart && opened.length === 1 && !opts.noStart && !opts.autoView) void import("./showRecording").then((m) => m.bringAnswer(opened[0]));
     if (emptyStart && firstNew && !opts.noStart) started = offerStart(firstNew, opened.length, !!opts.autoView || openView() === "drawn", !opts.autoView && openView() === "drawn");   // in the background
     refreshRecent();
     for (const err of res.errors) {
@@ -215,6 +217,7 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
       // RB-1: rows of the wrong length are counted in droppedRows too, and said in their own words
       if (rep.badRows) parts.push(translate(lang, "badRows", { n: rep.badRows }));
       if ((rep.droppedRows ?? 0) - (rep.badRows ?? 0) > 0) parts.push(translate(lang, "droppedRows", { n: (rep.droppedRows ?? 0) - (rep.badRows ?? 0) }));
+      if (rep.lead?.length) parts.push(translate(lang, rep.lead.length === 1 ? "leadSkipped1" : "leadSkipped", { n: rep.lead.length, text: rep.lead[0].slice(0, 80) }));
       if (rep.sorted) parts.push(translate(lang, "sortedRows"));
       if (rep.timeUnit) parts.push(translate(lang, "timeUnitRead", { unit: rep.timeUnit }));
       if (rep.clockStart) parts.push(translate(lang, "clockTimeRead", { t: rep.clockStart }));

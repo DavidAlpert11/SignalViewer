@@ -78,6 +78,7 @@
 .ov-gl .ov-gl-more { opacity: 0; transition: opacity var(--motion-fast); }
 .ov-gl:hover .ov-gl-more, .ov-gl:focus-within .ov-gl-more { opacity: 1; }
 /* UAT: a narrow stage (1024 px with both side panels) - the checks line shortens with "…", never runs over the Inspector */
+.ov-checks.quiet { border-color: transparent; background: none; color: var(--muted); }
 .ov-checks { display: block; line-height: 22px; margin-inline-start: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1; }
 
 /* W8 (MR9): the ƒ mark on a changed line's chip, beside its swatch; the Inspector's ƒ section */
@@ -92,7 +93,7 @@
 .chip .wstat { flex: 0 10 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chip:has(.wstat) { max-width: 420px; }
 .chip .tag { white-space: nowrap; flex: none; }
-.chk-notes .linklike { text-align: start; }
+.chk-notes button { text-align: start; }
 .chk-notes p { margin: 4px 0; }
 .ba-head { display: flex; align-items: center; gap: var(--sp-1); margin: 0 0 6px; }
 .ba-head b { flex: 1; font-weight: 600; }
@@ -109,10 +110,22 @@
 .ra-close { flex: none; }
 /* one short line (Settings: What stands out): the largest finding alone, the plots keep their room */
 .ra-short { align-items: center; justify-content: flex-start; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); }
-.ra-one { margin: 0; min-width: 0; font-size: var(--fs-xl); font-weight: 600; color: var(--ink-strong); }
+.ra-one { margin: 0; min-width: 0; font-size: var(--fs-readout); line-height: 1.25; font-weight: 600; color: var(--ink-strong); }
 /* the first item's number, as its mark on the map */
 .ra-mark { flex: none; width: 22px; height: 22px; padding: 0; border: 1.5px solid #fff; border-radius: 50%; color: #fff; font-size: var(--fs-sm); font-weight: 700; line-height: 1; cursor: pointer; } .ra-head .ra-mark { margin-inline-end: var(--sp-2); vertical-align: 3px; }
 .ra-short .ra-more { flex: none; } .ra-less { margin-inline-start: var(--sp-2); }
+.ra-start { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); flex: none; } .ra-start input { width: 17em; }
+/* GEN 8: the small table that proves a stage's answer; under it the plots that show it, the others a press away */
+.run-answer { flex-wrap: wrap; } .run-answer:not(.ra-short) .ra-text { flex: 1 1 0; }
+.ra-card { flex: 1 1 100%; font-size: var(--fs-m); max-height: 34vh; overflow: auto; }
+.ra-card table { border-collapse: collapse; } .ra-card th, .ra-card td { padding: 2px var(--sp-4) 2px 0; text-align: start; font-variant-numeric: tabular-nums; }
+[dir="rtl"] .ra-card th, [dir="rtl"] .ra-card td { padding: 2px 0 2px var(--sp-4); }
+.ra-card thead th { font-weight: 400; color: var(--muted); } .ra-card tbody th { font-weight: 500; }
+.ra-card tr.off > * { color: var(--danger); font-weight: 600; } .ra-card tr.off button { color: inherit; }
+.grid-fold { flex: 1; min-height: 0; display: flex; flex-direction: column; } .grid-fold > .grid { flex: 1; min-height: 0; }
+.fold-more { align-self: flex-start; margin: 0 var(--sp-3) var(--sp-1); }
+/* whose answer it is, when more than one recording is open */
+.ra-file { flex: 1 1 100%; display: block; font-size: var(--fs-m); color: var(--muted); } .tab-file { margin-inline-start: 6px; font-size: var(--fs-sm); color: var(--muted); }
 .ra-against { margin-inline-start: var(--sp-2); font-size: var(--fs-m); vertical-align: middle; max-width: 16em; }
 
 /* a quaternion found in a file just opened: one line that asks once (QuatAsk) */

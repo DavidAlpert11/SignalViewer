@@ -1,5 +1,6 @@
 import type { RunInfo } from "./api";
 import type { Role } from "./mapObjects";
+import { asWritten, oneSource, otherwise, plain } from "./plainNames";
 import { pathCuts } from "./signalGroups";
 // L12: the tables live in ONE file, read here at build time and by Python (backend/svcore/objects.py)
 import NAMES from "../../backend/svcore/object_names.json";
@@ -98,7 +99,8 @@ const AIM_WORDS = NAMES.aim_words as Record<AimKind, string[]>;
 const AIM_OF = new Map<string, AimKind>();
 for (const [k, ws] of Object.entries(AIM_WORDS)) for (const w of ws) AIM_OF.set(w, k as AimKind);
 /** N10: the aim kind of a prefix - the deepest whole segment (or two joined by _: cmd_pos) that is an aim word */
-function aimOf(prefix: string): { kind: AimKind; word: string } | undefined {
+const aimOf = (prefix: string) => aimAsWritten(prefix) ?? aimAsWritten(plain(prefix));
+function aimAsWritten(prefix: string): { kind: AimKind; word: string } | undefined {
   const segs = prefix.split(/[./]/).map((s) => s.replace(/\[[^\]]*\]$/, "").toLowerCase()).filter(Boolean);
   for (let i = segs.length - 1; i >= 0; i--) {
     const whole = segs[i].replace(/\d+$/, "");
@@ -183,6 +185,18 @@ type Miss = Omit<NearMiss, "id" | "name"> & { prefix: string };
 /** The role of a name and the object prefix it belongs to (null when it is no role), or a near miss. `bare` (INS-L3): what
  *  it is when the recording is known to be in local metres (truth_x, nav.x, truth.pos.x). */
 export function parseName(name: string): { hit?: Parsed; miss?: Miss; bare?: Parsed } {
+  const got = parse(name);
+  if (got.hit || got.bare || !otherwise(name)) return got;
+  // GEN: where the name as it is written says nothing, what its plain words say (truthLat, a German or a Hebrew name); the
+  // object's name stays as it is written
+  const p = plain(name);
+  if (p === name) return got;
+  const more = parse(p);
+  if (more.hit) return { ...more, hit: { ...more.hit, prefix: asWritten(name, more.hit.prefix) } };
+  if (more.bare) return { ...more, bare: { ...more.bare, prefix: asWritten(name, more.bare.prefix) } };
+  return got;
+}
+function parse(name: string): { hit?: Parsed; miss?: Miss; bare?: Parsed } {
   let br = BRACKET_UNIT.exec(name);
   if (br && /^\d*$/.test(br[1].trim())) br = null;              // "q[0]" is an index, not a unit
   const base = br ? name.slice(0, br.index) : name;
@@ -221,6 +235,7 @@ export function parseName(name: string): { hit?: Parsed; miss?: Miss; bare?: Par
     const isPos = role === "lat" || role === "lon" || role === "alt";
     const top = parents.length === 1 && (baseOf(parents[0]) in KNOWN_GROUPS || ATT_GROUPS.has(baseOf(parents[0])));   // "ATT.Roll": the log's group
     if (!before.length && last && !top && (isPos ? POS_SUB.has(last) : ATT_SUB.has(last))) { sub = parents[parents.length - 1]; parents = parents.slice(0, -1); }
+    else if (parents.length && before.length === 1 && !top && (isPos ? POS_SUB : ATT_SUB).has(before[0].toLowerCase())) sub = before.pop();      // nav.att_yaw as nav.att.yaw
     return { hit: { role, word, prefix: join(parents, before), sub, unit } };
   }
   // N10: lat / lon / alt followed by an aim word (lat_cmd, lon_wp, alt_target): a point of its own, "<prefix>.<word>"
@@ -287,8 +302,8 @@ function metricPosition(toks: string[], parents: string[], join: (ps: string[], 
   else if (lo.length >= 2 && last in XYZ && FRAMELESS.has(prev)) {          // MT3: posx / pos_x - no frame word
     return { hit: { role: XYZ[last], word: tk[tk.length - 1], prefix: join(ps, tk.slice(0, -2)), unit, frame: "ned", guess: true } };
   }
-  else if (lo.length >= 2 && last in AXIS_WORDS && POS_SUB.has(prev)) {     // pos_east_m: as pos.east - the group says NED or ENU
-    return { hit: { role: "px", word: tk[tk.length - 1], prefix: join(ps, tk.slice(0, -2)), unit, axis: AXIS_WORDS[last] } };
+  else if (lo.length >= 2 && (last in AXIS_WORDS || last in AXIS_LETTERS) && POS_SUB.has(prev)) {          // GEN: true_pos_n, est_pos_up - a flat pos.n
+    return { hit: { role: "px", word: tk[tk.length - 1], prefix: join(ps, tk.slice(0, -2)), sub: tk[tk.length - 2], unit, axis: AXIS_WORDS[last] ?? AXIS_LETTERS[last] } };
   }
   else if (lo.length === 1 && (isAxis(last) || last in AXIS_LETTERS)) {
     aw = last; word = tk[0];
@@ -342,6 +357,10 @@ function edit1(a: string, b: string): boolean {
 
 /** The class of a prefix: the known group, else the deepest whole segment that is a class word. */
 export function classify(prefix: string): { cls: ObjClass; word?: string; known?: string } {
+  const got = classOf(prefix);
+  return got.cls === "other" ? classOf(plain(prefix)) : got;            // as written, else in plain words
+}
+function classOf(prefix: string): { cls: ObjClass; word?: string; known?: string } {
   const k = KNOWN_GROUPS[baseOf(prefix)];
   if (k) return { cls: k.cls, known: baseOf(prefix) };
   const segs = prefix.toLowerCase().replace("six_dof", "sixdof").split(/[./_]/).map((s) => s.replace(/\[[^\]]*\]$/, "").toLowerCase()).filter(Boolean);
@@ -415,8 +434,9 @@ function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
   const score = (x: RolePick) => (x.exact ? 0 : 2) + (x.rule === "prefix" ? 0 : 1);
   const better = (a: RolePick | undefined, b: RolePick) => !a || score(b) < score(a) || (score(b) === score(a) && b.name.length < a.name.length);
   const misses: (NearMiss & { prefix: string })[] = [];
+  const whole = oneSource(run.signals.map((s) => s.name));               // phys, phys_1, phys_2: one source in several frames
   for (const s of run.signals) {
-    const { hit, miss, bare } = parseName(s.name);
+    const { hit, miss, bare } = parseName(whole.get(s.name) ?? s.name);
     if (bare) (get(bare.prefix).bare ??= {})[bare.role] ??= { role: bare.role, id: s.id, name: s.name, rule: bare.sub ? "subgroup" : "prefix", word: bare.word,
       exact: false, ...(bare.sub ? { via: bare.sub } : {}), ...(bare.unit ? { unit: bare.unit } : {}) };
     if (miss) { misses.push({ id: s.id, name: s.name, role: miss.role, why: miss.why, detail: miss.detail, prefix: miss.prefix }); continue; }

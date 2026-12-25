@@ -531,8 +531,13 @@ def inline_html(nodes: Inline, items: List[dict], base: str = "") -> str:
         elif k == "br":
             out.append("<br>")
         elif k == "link":
-            url = nd[2] if re.match(r"^(https?:|mailto:|#)", nd[2]) else "#"
-            out.append('<a href="%s">%s</a>' % (html.escape(url, quote=True), inline_html(nd[1], items, base)))
+            # a place in the report, or an address outside it (its own tab: never in the report's place); anything else - a path, a
+            # script - would load whatever the page is shown in: its words alone
+            url, inner = html.escape(nd[2], quote=True), inline_html(nd[1], items, base)
+            if re.match(r"(https?://|mailto:)[^\s]", nd[2], re.I):
+                out.append('<a href="%s" target="_blank" rel="noopener">%s</a>' % (url, inner))
+            else:
+                out.append('<a href="%s">%s</a>' % (url, inner) if len(nd[2]) > 1 and nd[2][0] == "#" else inner)
         elif k == "img":
             src = _img_src(nd[2], base)
             live = live_html(src) if src else None           # TR12: a report figure the page shows live (hover, zoom)
@@ -782,7 +787,7 @@ def _fold(blocks: List[dict], level: int, render) -> str:
         inner = _fold(part, level + 1, render) if level < 3 else render(part)
         text = _TAG.sub("", _CODE.sub("", inner))
         for b in part:                                    # what the marks mean is no mark: a passed report's *How it was checked* was red
-            if b["t"] == "para" and b["text"].startswith(("**Verdicts.**", "**הכרעות.**")):
+            if b["t"] == "para" and b.get("text", "").startswith(("**Verdicts.**", "**הכרעות.**")):
                 text = text.replace(_TAG.sub("", render([b])), "")
         # the worst status only: a count would repeat one finding said in a table, a caption and the text
         st = "✖" if "✖" in text else "◐" if ("◐" in text or "⚠" in text) else "✔" if "✔" in text else ""

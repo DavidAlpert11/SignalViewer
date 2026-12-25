@@ -7,6 +7,7 @@ import { Icon } from "../icons";
 import { openMenu } from "./Overlays";
 import ExprInput, { type SigOption } from "./ExprInput";
 import WhatChanged from "./WhatChanged";
+import { wantsCases, wantsMatrix } from "../fewer";
 import WhereParted from "./WhereParted";
 import { askReady, openWhatChanged, record, restoreView } from "../investigation";
 import { openWhereTheyParted } from "../compareRuns";
@@ -99,6 +100,8 @@ export default function InvestigatePanel() {
       {/* NC-4: the question says its stretch - two cursors left from an hour ago were used without a word */}
       {"span" in ready ? t("wcAskSpan", { a: momentText(ready.span.a, lang), b: momentText(ready.span.b, lang) }) : t("wcAsk")}</button>
   );
+  // H: both ask about several runs - with one, they are in Ctrl+K
+  const cases = useApp(wantsCases), matrix = useApp(wantsMatrix);
   const main = <>
     {/* IV6: each opening starts the answer again (a case opened again runs again) */}
     {whatChanged && <WhatChanged key={`wc${ask}`} />}
@@ -109,7 +112,7 @@ export default function InvestigatePanel() {
       {t("wcAskFinding", { a: momentText(near.a, lang), b: momentText(near.b, lang) })}</button>}
   </>;
   const index = <>
-    <CaseList />
+    {cases && <CaseList />}
     <div className="cond-head">
       <h3 className="eyebrow">{t("conditions")}</h3>
       <button className="btn outline sm cond-new" onClick={() => useApp.setState({ condEdit: { id: "new" } })} disabled={!files.length}>
@@ -144,7 +147,7 @@ export default function InvestigatePanel() {
       })}
     </ul>
     {conds.length > 0 && <p className="hint">{t("condKeysHint")}</p>}
-    {files.length > 0 && <button className="btn outline sm cond-matrix" onClick={() => useApp.setState({ matrixOpen: true })}>{t("mxOpen", { n: files.length })}</button>}
+    {matrix && files.length > 0 && <button className="btn outline sm cond-matrix" onClick={() => useApp.setState({ matrixOpen: true })}>{t("mxOpen", { n: files.length })}</button>}
     {focus && conds.some((c) => c.id === focus) && <OccSection key={focus} cond={conds.find((c) => c.id === focus)!} />}
     <Journal />
   </>;

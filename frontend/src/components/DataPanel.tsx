@@ -326,6 +326,11 @@ export default function DataPanel() {
   };
 
   const dataFiles = runs.filter((r) => r.format !== "derived").length;
+  const sharesNames = useMemo(() => {
+    const seen = new Set<string>();
+    for (const r of runs) if (r.format !== "derived" && r.format !== "group") { if (r.signals.some((x) => seen.has(withoutUnit(x.name)))) return true; r.signals.forEach((x) => seen.add(withoutUnit(x.name))); }
+    return false;
+  }, [runs]);
   const fileOfSig = (id: string) => {
     const rid = id.slice(0, id.indexOf("/"));
     if (rid === "derived") return "ƒ";
@@ -839,7 +844,8 @@ export default function DataPanel() {
         {/* UR13: "Files 73" did not say what 73 counts - the word stays; a narrow panel keeps "73 signals" and drops
             "Data" (the rail's pressed Data names the panel; TB1: "Data", not "Files" - one "File" only, the top row's menu) */}
         <h2><span className={nSignals > 0 ? "ph-title" : ""}>{t("railData")}</span>{nSignals > 0 && <> <span className="ph-count" title={t("signalsOpenN", { n: nSignals })}>{nSignals.toLocaleString(lang === "he" ? "he-IL" : "en-US")}<span className="ph-word"> {t("signalsWord")}</span></span></>}</h2>
-        {runs.filter((r) => r.format !== "derived").length > 1 && (
+        {(linkRuns || linkEdits || sharesNames) && runs.filter((r) => r.format !== "derived").length > 1 && (
+          // H: with no signal name in two files there is nothing to link
           // T50: an icon (pressed when on) - its label did not fit beside "Open files" with two files open
           // Q87: two links, each on its own - plots (add / remove) and operations (edits, new signals)
           // RW-1.7: each its own picture (two plots joined; ƒ) - both were the chain the stage bar's Link time also uses.

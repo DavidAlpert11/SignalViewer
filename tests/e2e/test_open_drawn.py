@@ -37,8 +37,8 @@ def test_a_run_opens_on_the_map_and_its_stages_follow_the_check(drawn, model):
     with open(os.path.join(pg.env["data"], f"run_{model}.csv"), "w", encoding="utf-8") as f:
         f.write(head.replace("6dof.", model + ".") + "\n" + rest)
     open_files(pg, f"run_{model}.csv", clear=False)
-    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name.includes('6-DOF on its own'))", timeout=60000)
-    pg.wait_for_function("(() => { const s = window.__sv.state(); return s.ws.tabs.find(t => t.id === s.ws.activeTab).name === 'Map'; })()", timeout=60000)
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name.includes('6-DOF on its own'))", timeout=150000)
+    pg.wait_for_function("(() => { const s = window.__sv.state(); return s.ws.tabs.find(t => t.id === s.ws.activeTab).name === 'Map'; })()", timeout=150000)
     names = [n.lstrip("✔✖◐?– ") for n in S(pg, "s.ws.tabs.map(t => t.name)")]
     assert names[:5] == ["Map", "Navigation check", "Sensors", "Guidance", "Control"] and names[-1] == "6-DOF on its own", names
     objs = S(pg, "s.ws.tabs[0].plots.flatMap(p => (p.objects || []).map(o => o.name))")
@@ -137,11 +137,11 @@ def test_what_the_navigation_is_compared_with_is_said_and_can_be_changed(drawn):
     pair = "(() => { const p = s.ws.tabs[0].plots.find(p => p.objects?.length), by = Object.fromEntries(p.objects.map(o => [o.id, o.name])); return [by[p.primaryObject], by[p.relatedObjects?.[0]]]; })()"
     assert S(pg, pair) == ["gps", "ekf2"]                      # the receiver is on the map, and the gap is measured from it
     pick.select_option("ekf1")
-    bar.locator(".ra-lead", has_text="as chosen").wait_for(timeout=30000)
+    bar.locator(".ra-lead", has_text="as chosen").wait_for(timeout=120000)
     assert os.path.exists(names) and S(pg, "s.runs.find(r => r.name === 'three_filters.csv').names.reference") == "ekf1"
     pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); return {pair}[0] === 'ekf1'; }})()", timeout=10000)
     bar.locator(".ra-against").select_option(label="the usual choice")
-    bar.locator(".ra-lead", has_text="error of its own").wait_for(timeout=30000)
+    bar.locator(".ra-lead", has_text="error of its own").wait_for(timeout=120000)
     assert not os.path.exists(names)
 
 

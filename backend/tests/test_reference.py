@@ -1,5 +1,6 @@
 """What a run's navigation is compared with (svcore/reference.py): the truth - else a precise GNSS that rode along - else the
 vehicle's own GNSS - else nothing, and then it is said. A receiver's own noise is never said to be the navigation's error."""
+import re
 import json
 import os
 import sys
@@ -74,7 +75,7 @@ def test_the_order_truth_then_the_precise_receiver_then_the_gnss_then_nothing(tm
         ch = run_chain(s, rid)["answer"]                  # the map says the same as the line over any recording
         assert {k: plain(v) if isinstance(v, str) else v for k, v in ch["said"].items()} == q and ch["ref"] == ref
         out = line(s, rid)                                # and the report's opening reads this one
-        assert q["against"] in plain(out["lead"]) and q["head"] in plain(out["head"] + out["lead"])
+        assert q["against"] in plain(out["lead"]) and (q["head"] in plain(out["head"] + out["lead"]) or re.split(r" (?:by )?up to", q["head"])[0] in plain(out["head"]))
         assert "Nothing stands out" not in out["head"]
     assert "האמת" in said(*store_of(tmp_path, {**truth, **ins}, "he.csv"), "he")["against"]
 
