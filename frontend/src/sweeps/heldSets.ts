@@ -1,10 +1,17 @@
 /* What a person picked - ticked, open, kept or left out of the picture - is a combination: its values, never its place in an
    answer. The view holds places (every plot reads them), so each choice is written down by its values as it is made, and
    the places are found again in every new answer (a round came back: the 5th combination is another one). */
+import type { SetColumns } from "./api";
 import { setIds } from "./groups";
 import type { Answer, View } from "./model";
 
 const idsAt = (a: Answer, at: number[]): string[] => { const ids = setIds(a); return at.filter((i) => i < ids.length).map((i) => ids[i]); };
+
+/** What these combinations are, by each input's values: sent beside their numbers, so that a request never means another one's. */
+export function columnsOf(a: Answer | null | undefined, sets: number[]): SetColumns {
+  return Object.fromEntries((a?.sets ?? []).filter((c) => c.group === "param").map((c) => [c.name,
+    sets.map((i) => (c.kind === "cat" ? c.labels?.[c.values[i]] ?? null : Number.isFinite(c.values[i]) ? c.values[i] : null))]));
+}
 
 /** The view after a change made on answer `a`: what changed in it, by its values too. */
 export function named(v: View, was: View, a: Answer | null): View {

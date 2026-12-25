@@ -22,7 +22,7 @@ import OptionsEditor, { OptionsFound } from "./OptionsEditor";
 import MonteCarloSection, { McWarnings } from "./MonteCarloSection";
 import { optionColumns, removeOption } from "../../sweeps/options";
 import { asOption, baseOf, type RoleChoice } from "../../sweeps/columnRoles";
-import { fmtValue } from "../../sweeps/scales";
+import { fmtValue, signed } from "../../sweeps/scales";
 import { notify, notifyError } from "../../sweeps/notify";
 import type { Derived } from "../../sweeps/model";
 import { editStudy } from "../../sweeps/studyStore";
@@ -326,7 +326,7 @@ export function RolesCenter({ study }: { study: Study }) {
                     </select>
                   )}</td>
                 <td className="hint sw-range-cell" title={c.kind === "number" ? t("swKindNumber") : t("swKindText")}>{goal.dist(c.name)}
-                  <span>{c.values && c.values.length <= 6 ? c.values.map((v) => (c.name === SOURCE ? stem(String(v)) : v)).join(", ")
+                  <span>{c.values && c.values.length <= 6 ? c.values.map((v) => (c.name === SOURCE ? stem(String(v)) : typeof v === "number" ? signed(String(v)) : v)).join(", ")
                     : c.min !== undefined && c.max !== undefined ? `${fmtValue(c.min)} – ${fmtValue(c.max)}` : t("swDistinct", { n: c.distinct })}</span>
                   {tellsNothing(c) ? <span className="sw-warn-txt"> · {t(c.distinct === 0 ? "swIsEmpty" : "swTellsNothing")}</span> : null}
                   {ch === "assume" && values(c).length > 1 && q.assumed?.[c.name] === undefined && <AssumeAsk values={values(c)} onPick={(v) => assumeAt(c.name, v)} />}</td>

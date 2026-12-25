@@ -75,6 +75,7 @@ class ExportReq(BaseModel):
     id: str
     question: Dict[str, Any]
     sets: List[int]
+    values: Optional[Dict[str, List[Any]]] = None      # each input's, one per set: a selection is by its values (by_values.placed)
     onlyMissing: bool = False
     path: str
     extra: List[Dict[str, Any]] = []     # [{params, holds}]: a set for some condition values only (Split by)
@@ -192,7 +193,7 @@ def _prepared(tid: str, q: Dict):
     same (a new goal or condition does not read the table again)."""
     t = _get(tid)
     q = counting_of(t, q)
-    key = json.dumps([q.get("roles"), q.get("holdValues"), q.get("derived"), q.get("exclude"), q.get("cells"), q.get("rowFilter"),
+    key = json.dumps([q.get("roles"), q.get("holdValues"), q.get("derived"), q.get("exclude"), q.get("excludeRuns"), q.get("excludeOld"), q.get("cells"), q.get("rowFilter"),
                       q.get("counting"), q.get("options"), q.get("monteCarlo"), q.get("sources_not_counted"), q.get("assumed")], sort_keys=True, default=str)
     if t.get("prepKey") != key:
         try:
@@ -643,10 +644,30 @@ def sweep_set(req: SetReq):
     return out
 
 
+def placed_or_fail(p, sets: List[int], values: Optional[Dict[str, List[Any]]]) -> List[int]:
+    from svcore.sweep.by_values import placed
+    try:
+        return placed(p, sets, values)
+    except sweep.QuestionError as e:
+        fail(400, str(e))
+
+
+class RunsAtReq(BaseModel):
+    id: str
+    rows: List[int]
+
+
+@router.post("/api/sweep/runs-at")
+def sweep_runs_at(req: RunsAtReq):
+    """The runs in these rows, by their values: what an edit of a single run is kept with."""
+    from svcore.sweep.by_values import runs_at
+    return {"runs": _jsonable(runs_at(_get(req.id)["df"], req.rows))}
+
+
 @router.post("/api/sweep/export")
 def sweep_export(req: ExportReq):
     p = _prepared(req.id, req.question)
-    rows = sweep.rerun_rows(p, req.sets, req.onlyMissing) if req.sets else []
+    rows = sweep.rerun_rows(p, placed_or_fail(p, req.sets, req.values), req.onlyMissing) if req.sets else []
     # Split by: sets chosen for one value of a condition - their parameters x the combinations with it
     for x in req.extra:
         rows += sweep.rerun_rows_for(p, x.get("params") or {}, x.get("holds") or {})

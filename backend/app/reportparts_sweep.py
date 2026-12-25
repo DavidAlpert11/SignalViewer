@@ -15,6 +15,7 @@ from app.reportparts_base import Part, fmt_column, table
 from svcore.formula import readable
 from svcore.objective import describe as goal_parts
 from svcore.sweep import SOURCE
+from svcore.sweep.numbers import number
 
 
 def _picture(title: str, png: bytes) -> str:
@@ -22,7 +23,17 @@ def _picture(title: str, png: bytes) -> str:
     return "![%s](data:image/png;base64,%s)" % (alt, base64.b64encode(png).decode("ascii"))
 
 
+_ALONE = re.compile(r"(?<![\w.\u200e\u2066)\]/-])-(?=\d)")
+
+
 def sweep(p: Part, data: Optional[Dict[str, Any]], o: Dict, arg: str = "") -> None:
+    n = len(p.md)
+    _sweep(p, data, o, arg)
+    if p.lang == "he":                                   # a minus alone before a number is drawn after it in a right-to-left line ("20-")
+        p.md[n:] = [_ALONE.sub("\u200e-", x) for x in p.md[n:]]
+
+
+def _sweep(p: Part, data: Optional[Dict[str, Any]], o: Dict, arg: str = "") -> None:
     S_ = p.S
     if not data or not (data.get("table") or data.get("study") or data.get("file")):
         p.say("*%s*" % S_["sweep_none"])
@@ -135,6 +146,10 @@ def _table(p: Part, req: Dict[str, Any], o: Dict, h: str, c: Optional[Dict[str, 
         p.say(first)
     if c:
         _summary(p, L, c["head"])
+        from app.report_words import WORDS
+        from svcore.sweep.conclude import worded
+        for x in c["noticed"]:                          # what the reading found: a word among numbers, a row that is there twice
+            p.say(worded(x["code"], x["args"], WORDS.get(p.lang) or WORDS["en"], "cc_") + ".")
     # RG10 (owner, 2026-12-16: "much simpler"): by the question's shape - plainly the best N (the user sets N) with each
     # one's distance from every limit; several objectives: their Pareto front; design choices: the best of each;
     # working assumptions: what another one would give. The long details after them, folded under one heading.
@@ -301,7 +316,7 @@ def plain(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], n: i
         for k in shown:
             m = float(d["#c%d.margin" % k][i])
             lim = q_conds[k].get("value") if k < len(q_conds) else None
-            row.append("—" if not math.isfinite(m) else ("%+.3g" % m) + _pct(m, lim))
+            row.append("—" if not math.isfinite(m) else ("+" if m > 0 else "") + number(m) + _pct(m, lim))
         rows.append(row)
     p.say("%s %s" % (h, S_[title].format(n=len(order))))
     p.say(lead + (" " + S_["sv_plain_goals"].format(list=" + ".join(str(m["column"]) for m in goals)) if len(goals) > 1 else ""))
@@ -493,7 +508,10 @@ def _across_part(p: Part, req: Dict[str, Any], key: str) -> None:
 def _has_across(req: Dict[str, Any]) -> bool:
     """TR9: Across is set up - a column, or working assumptions (the question's `assume`)."""
     from svcore.sweep.transfer import spec_columns
-    return bool(spec_columns(req.get("question") or {}, req.get("across") or {}))
+    q = req.get("question") or {}
+    roles, out = q.get("roles") or {}, set(q.get("removed") or [])
+    # (of the study as it is now: a column that is not used any more is decided by no longer)
+    return bool([c for c in spec_columns(q, req.get("across") or {}) if roles.get(c, "hold") in ("param", "hold") and c not in out])
 
 
 def _table_df(tid: str):

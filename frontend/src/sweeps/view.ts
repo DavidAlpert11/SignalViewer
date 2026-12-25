@@ -443,3 +443,6 @@ export function columnChoices(s: Study, roles: Role[], derived = true): ColumnCh
 
 // the e2e tests read the axes on screen (the parallel plot is a canvas)
 (window as unknown as { __svAxes: unknown }).__svAxes = () => { const st = useSweeps.getState(); const s = st.studies[st.active]; return s ? shownAxes(s) : []; };
+
+/** Cells that are no numbers wait for an answer (components/sweeps/NotNumbersNote.tsx); answered, they are said at the side as long as they are there. */
+export const asksOfText = (s: Study): boolean => { const cells = s.summary.notNumbers ?? []; return cells.length > 0 && s.view.notNumbersOk !== JSON.stringify(cells); };

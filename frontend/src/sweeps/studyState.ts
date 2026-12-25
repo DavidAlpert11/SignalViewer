@@ -391,7 +391,7 @@ export function wireQuestion(s: Study): WireQuestion {
   const holdValues = split ? { ...q.holdValues, [split]: [sv as string | number] } : q.holdValues;
   return { roles, combine: q.combine, holdValues, goal: q.goal, conditions: q.conditions, derived: q.derived,
     // SX5: one op for the other outputs; a study's old per-column object (studyRoles before SX5) reads as the mean
-    outputAgg: Object.fromEntries(outputs.map((o) => [o, OUTPUT_AGGS.includes(q.outputAgg) ? q.outputAgg : "mean"])), objectives: q.objectives, exclude: q.exclude,
+    outputAgg: Object.fromEntries(outputs.map((o) => [o, OUTPUT_AGGS.includes(q.outputAgg) ? q.outputAgg : "mean"])), objectives: q.objectives, exclude: q.exclude, ...(q.exclude.length && q.excludeRuns ? { excludeRuns: q.excludeRuns, ...(q.excludeOld ? { excludeOld: true } : {}) } : {}),
     // SM-E17: a study's table is scored as the study's loop scores it, so the best here is the best the next round goes by
     ...(s.studyTable && q.objectives.length >= 2 ? { scoreRuns: true } : {}),
     ...(q.robust && Object.keys(q.robust).length ? { robust: q.robust } : {}),

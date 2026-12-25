@@ -19,7 +19,7 @@ def test_a_few_text_cells_in_a_number_column_are_empty_and_said(tmp_path):
     df = sweep.read_any(_table(tmp_path, cells))
     assert pd.api.types.is_numeric_dtype(df["margin"]) and int(df["margin"].isna().sum()) == 2
     assert np.isclose(df["margin"].iloc[3], 1.5)
-    assert df.attrs["not_numbers"] == [{"column": "margin", "n": 2, "first": "ERR", "row": 17}]
+    assert df.attrs["not_numbers"] == [{"column": "margin", "n": 2, "first": "ERR", "row": 18}]
     cols = {c["name"]: c for c in sweep.describe(df)}
     assert cols["margin"]["kind"] == "number" and cols["margin"]["role"] == "output"
     assert cols["label"]["kind"] == "text"                      # a real text column stays text, with no note
@@ -35,7 +35,7 @@ def test_the_route_s_answer_carries_the_note(tmp_path):
     cells = [str(i) for i in range(12)]
     cells[3] = "ERR"
     out = route.open_table(_table(tmp_path, cells))
-    assert out["notNumbers"] == [{"column": "margin", "n": 1, "first": "ERR", "row": 4}]
+    assert out["notNumbers"] == [{"column": "margin", "n": 1, "first": "ERR", "row": 5}]
     assert next(c for c in out["columns"] if c["name"] == "margin")["kind"] == "number"
 
 

@@ -769,7 +769,7 @@ def _table(r: _Read, shown: List[Dict[str, Any]], a: Dict[str, Any]) -> Dict[str
     for k, x in sorted(enumerate(shown), key=lambda y: not y[1].get("chosen")):
         cells = [{"run": True, "goal": x["goal"], "holds": x["holds"], "goals": x["goals"]} if v is None else v["chosen"] if x.get("chosen") else v["places"][k] for _, v in at]
         rows.append({"who": "chosen" if x.get("chosen") else "best" if x["star"] else {2: "second", 3: "third"}.get(x["n"], "solid"), "n": x["n"], "star": x["star"],
-                     "values": x["values"], "cells": cells})
+                     "values": x["values"], "table": x.get("table"), "cells": cells})
     return {"kind": "assumption", "column": a["column"], "assumed": a["assumed"], "values": [v for v, _ in at], "goal": r.goal, "rows": rows}
 
 
@@ -947,7 +947,8 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
     told.with_limits(out, len(q.get("conditions") or []))
     from svcore.sweep.headline import head_of, partly
     from svcore.sweep.shape import left_of
-    out["partly"] = partly(p, a)
+    from svcore.sweep.noticed import noticed
+    out["partly"], out["noticed"] = partly(p, a), noticed(p, q)
     own = (out["chosen"] or {}).get("now")                # what is not used, and where the one this is about was measured: the chosen one, unless it is the best
     apart = own["set"] if own and own["is"] != 1 else None
     out["left"] = {"items": left_of(p, a["data"], apart), "chosen": apart is not None}

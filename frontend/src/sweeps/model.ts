@@ -68,6 +68,8 @@ export interface Question {
   objectives: Objective[];
   /** runs left out (rows of the table), e.g. suspicious ones */
   exclude: number[];
+  /** ... each by its values (backend/svcore/sweep/by_values.py), and whether only its row was known when the file was opened */
+  excludeRuns?: Record<string, RunValues>; excludeOld?: boolean;
   /** the goals; `active` is the one answered - goal, conditions, objectives and combine above are its */
   goals: GoalVariant[];
   active: number;
@@ -151,7 +153,9 @@ export type AcrossPart = (typeof ACROSS_PARTS)[number];
 
 export interface RecordingsPlace { folder: string; pattern: string }
 
-export interface CellFix { row: number; column: string; value: string | number | null }
+/** run: the values of the run it was made on - it is found by them, wherever its row is now; old: only its row was known (an older file) */
+export interface CellFix { row: number; column: string; value: string | number | null; run?: RunValues; old?: boolean }
+export type RunValues = Record<string, string | number | boolean | null>;
 
 /** How far a parameter may move: a percentage of its value, a value either way, or steps of the grid. */
 export interface Tolerance {
@@ -491,6 +495,8 @@ export interface Conclusion {
   head: ConclusionHead | null;
   /** per combination that has no result in every scenario: where it has ("only wind 0"), by its number */
   partly?: Record<string, Concluded>;
+  /** what the reading of the table found: cells that are no numbers, rows that are there twice */
+  noticed?: Concluded[];
   /** T3.2: per combination, how many one step away meet the limits, were run, there are; null: no steps, or no limit */
   beside_column?: { hold: number[]; run: number[]; all: number[] } | null;
   judged_on: { judge: string; combos: number; scenarios: { column: string; n: number; values: (string | number)[] | null }[]; assumed: { column: string; value: string | number | null; values: (string | number)[] }[] };

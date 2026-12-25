@@ -179,3 +179,32 @@ def test_the_table_worked_on_names_the_report_and_the_reopened_study(pg, tmp_pat
     pg.wait_for_selector(".sw-steps")
     pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.replace(/\\s+/g, ' ').includes('three · design_B.csv')")
     assert "design_B.csv" in pg.locator("footer.status").inner_text() and "design_A" not in pg.locator("footer.status").inner_text()
+
+
+def test_a_study_of_before_says_which_edits_it_knows_by_row_only(pg, tmp_path):
+    """A value fixed by hand was kept by its row: the study opens, uses it, and says so; from then on it is kept with its run - and one whose run is
+    gone is not used, and named."""
+    _write(tmp_path)
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _open_table(pg, tmp_path, "design_A.csv")
+    _limits(pg)
+    doc = pg.evaluate("window.__svSweeps.doc()")
+    _close_studies(pg)
+    doc["question"]["cells"] = [{"row": 2, "column": "fuel", "value": 1}]
+    side = "[data-testid=sw-worth]"
+    pg.evaluate("d => window.__svSweeps.state().open(d.path, d)", doc)
+    pg.wait_for_function("window.__svSweeps.doc()?.question.cells?.[0].run?.Kp > 0")
+    _step(pg, "results")
+    pg.wait_for_selector(f"{side}:has-text('kept by its row number only')")
+    doc = pg.evaluate("window.__svSweeps.doc()")
+    assert doc["question"]["cells"][0]["old"] is True
+    _close_studies(pg)
+    f = tmp_path / "design_A.csv"
+    rows = f.read_text().splitlines()
+    f.write_text("\n".join([*rows[:3], *rows[4:]]) + "\n")                       # that run is gone
+    pg.evaluate("d => window.__svSweeps.state().open(d.path, d)", doc)
+    pg.wait_for_selector(".sw-steps")
+    _step(pg, "results")
+    pg.wait_for_selector(f"{side}:has-text('its run is not in the table any more')")
+    assert "Kp 1.26" in pg.locator(side).inner_text()

@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 from app.common import SWEEP_AUTOSAVE, atomic_path, atomic_write, fail, read_autosave, write_autosave
 from app.routes.sweep import (_answer, _cap, _density, _domain_of, _drawn, _encode_part, _get, OpenReq, _prepared,
-                              QuestionReq, _recipe, _register, _stat, _TABLES)
+                              placed_or_fail, QuestionReq, _recipe, _register, _stat, _TABLES)
 from svcore import counted, recorded, sweep
 
 router = APIRouter()
@@ -96,6 +96,7 @@ class ExportRowsReq(BaseModel):
     id: str
     question: Dict[str, Any]
     sets: Optional[List[int]] = None     # every run of these parameter sets
+    values: Optional[Dict[str, List[Any]]] = None      # ... or of the selection's, as ExportReq's
     rows: Optional[List[int]] = None     # or these runs (rows of the table)
     select: Optional[Dict[str, Any]] = None   # or the runs a selection selects ({filters, sets}: /api/sweep/select)
     path: str
@@ -108,12 +109,13 @@ def sweep_export_rows(req: ExportRowsReq):
     if req.select is not None:
         from svcore.sweep.select import selection
         p = _prepared(req.id, req.question)
-        rows = sorted(selection(p, req.select.get("filters") or {}, req.select.get("sets"))["rows"])
+        own = req.select.get("sets")
+        rows = sorted(selection(p, req.select.get("filters") or {}, own if own is None else placed_or_fail(p, own, req.values))["rows"])
     elif req.rows is not None:
         rows = sorted(set(req.rows))
     else:
         p = _prepared(req.id, req.question)
-        keep = set(req.sets or [])
+        keep = set(placed_or_fail(p, req.sets or [], req.values))
         rows = sorted(int(r) for r in p.row_id[np.isin(p.set_id, list(keep))])
     path = os.path.abspath(os.path.expanduser(req.path))
     found = counted.study_and_table(t.get("path") or "", req.question.get("study"))
@@ -137,6 +139,7 @@ class ExportSetsReq(BaseModel):
     question: Dict[str, Any]
     sets: List[int]                      # in the order of the table on screen
     columns: List[str]                   # the answer's columns, in order
+    values: Optional[Dict[str, List[Any]]] = None      # as ExportReq's
     labels: Dict[str, str] = {}          # a column's name on screen
     path: str
 
@@ -154,7 +157,8 @@ def sweep_export_sets(req: ExportSetsReq):
         from svcore.sweep.conclusion import neighbours
         near = neighbours(p, a, req.question, *(found or (None, None)))
     cols = [c for c in req.columns if c in a["data"] or c == "#beside" and near]
-    bad = [s for s in req.sets if not 0 <= s < n]
+    sets = placed_or_fail(p, req.sets, req.values)
+    bad = [s for s in sets if not 0 <= s < n]
     if bad:
         fail(400, f"No combination {bad[0]} in this answer (it has {n}); the table changed - export again.")
     path = os.path.abspath(os.path.expanduser(req.path))
@@ -171,7 +175,7 @@ def sweep_export_sets(req: ExportSetsReq):
     # C4: a set measured in some scenarios only is no use without them, whichever columns are on screen
     first = [c for c in a["data"] if c.startswith("#at:") and c not in cols]
     names = [*(c[4:] for c in first), *(req.labels.get(c, c[4:] if c.startswith("#at:") else c) for c in cols)]
-    write_table(path, file_columns(names), [[cell(c, i) for c in [*first, *cols]] for i in req.sets], about_of(p, a, req.question, os.path.basename(_get(req.id).get("path") or ""), s=found[0] if found else None))
+    write_table(path, file_columns(names), [[cell(c, i) for c in [*first, *cols]] for i in sets], about_of(p, a, req.question, os.path.basename(_get(req.id).get("path") or ""), s=found[0] if found else None))
     return {"path": path, "rows": len(req.sets)}
 
 

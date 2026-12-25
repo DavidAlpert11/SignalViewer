@@ -17,11 +17,12 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore.sweep.conclude import known
-from svcore.sweep.naming import stem
+from svcore.sweep.naming import called as combination, stem
 from svcore.sweep.boss_picture import HE, Shown, number, open_star, picture, plain
 
 W, H = 788, 300                               # the picture, in the page's px
 FIRST = 10
+WIDE = 4                                      # columns of numbers that fit beside the names
 LINES = 3                                     # what a card says at most; the rest is under how it was done
 MONTHS = {"en": "January February March April May June July August September October November December".split(),
           "he": "ינואר פברואר מרץ אפריל מאי יוני יולי אוגוסט ספטמבר אוקטובר נובמבר דצמבר".split()}
@@ -43,9 +44,9 @@ def own(v: Any) -> str:
     return plain(float(v)) if isinstance(v, (int, float, np.integer, np.floating)) and not isinstance(v, bool) else "–" if v is None else str(v)
 
 
-def set_said(v: Dict[str, Any]) -> str:
+def set_said(v: Dict[str, Any], table: Any = None) -> str:
     """azimuth 60, distance 1750 - a name and its value never on two lines"""
-    return ltr(", ".join(f"{k}\u00a0{own(x)}" for k, x in v.items() if known(x)))
+    return ltr(combination(v, table, "\u00a0"))
 
 
 COUNTS = ("k", "n", "of", "of2", "all", "run", "hold", "yes", "yes2", "more", "others", "count")          # (as the page: conclusion.ts COUNT_ARGS)
@@ -125,6 +126,11 @@ class Small:
     corner: str
     head: List[Tuple[str, str]]                              # (value, its note)
     rows: List[Tuple[str, List[Tuple[str, str, Optional[bool]]]]]     # (who, [(text, note, within the limits)])
+
+    def __post_init__(self) -> None:
+        # more columns than a page is wide: turned, a row for each value - a column that runs off the paper is lost
+        if len(self.head) > WIDE and len(self.rows) <= WIDE:
+            self.head, self.rows = [(who, "") for who, _ in self.rows], [(f"{x} ({y})" if y else x, [cells[k] for _, cells in self.rows]) for k, (x, y) in enumerate(self.head)]
 
 
 @dataclass
@@ -227,7 +233,7 @@ h1{font-size:24px;line-height:1.25;font-weight:600;color:#0f1822;margin:10px 0 0
 figure{margin:22px 0 0;direction:ltr}figure svg{display:block;width:100%;height:auto}figcaption{color:#5a6979;margin-top:4px}
 details{margin-top:14px}summary{cursor:pointer;color:#0f1822}details p{margin:6px 0}
 .why{margin:0 0 6px}.lim{margin:0 0 6px;padding:0;list-style:none}.lim .near{color:#855d00;font-weight:600}
-.small{margin-top:18px}.small table{width:auto;margin:4px 0 0}.small td,.small th{padding-inline-end:36px}.small tbody th{color:#0f1822;font-weight:400}.small small{color:#5a6979;margin-inline-start:6px;white-space:nowrap}.small .bad{color:#a3271f;font-weight:600}
+.small{margin-top:18px}.small table{width:auto;max-width:100%;margin:4px 0 0}.small td,.small th{padding-inline-end:24px;vertical-align:top}.small tbody th{color:#0f1822;font-weight:400}.small small{color:#5a6979;display:block}th,td{overflow-wrap:break-word}.small .bad{color:#a3271f;font-weight:600}
 table{border-collapse:collapse;margin:10px 0;width:100%}th,td{text-align:start;padding:5px 10px 5px 0;border-bottom:1px solid #dde3ea}th{color:#5a6979;font-weight:500}td{font-variant-numeric:tabular-nums}
 @media(max-width:700px){main{padding:20px}.three{grid-template-columns:1fr}}@page{size:A4;margin:12mm 14mm}@media print{html{background:#fff}body{font-size:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}main{border:0;padding:0;width:auto;min-height:0}h1{font-size:21px}.num{margin:12px 0}.num b{font-size:40px}.three{margin-top:12px;gap:20px}figure{margin-top:14px;break-inside:avoid}figure svg{max-height:80mm}.small{margin-top:12px}tr{break-inside:avoid}}"""
 
@@ -316,7 +322,7 @@ def _change(t: Words, c: Dict[str, Any], k: int, goal: str) -> Tuple[List[str], 
                 if not here["run"] or here["holds"] is not False:
                     continue
                 other = next((i for i, y in enumerate(v["places"]) if i != k and y["run"] and y["holds"]), None)
-                then = "" if other is None else f" {t('bpThen', set=set_said(c['places'][other]['values']), v=number(v['places'][other]['goal']))}" \
+                then = "" if other is None else f" {t('bpThen', set=set_said(c['places'][other]['values'], c['places'][other].get('table')), v=number(v['places'][other]['goal']))}" \
                     f"{t('rvNothingBeside') if c['places'][other]['stands'] == 'single' else ''}."
                 out.append(t("bpIf", c=x["column"], v=own(v["value"]), goal=goal, then=number(here["goal"])) + then)
     if d and d["said"]["code"] == "chosen_fails":           # (said once, beside the number)
@@ -335,7 +341,7 @@ def _who(t: Words, c: Dict[str, Any], goal: str) -> Optional[Small]:
     best, mine = (c.get("best") or {}).get("set"), ((c.get("chosen") or {}).get("now") or {}).get("set")
     star = "○" if open_star(c) else "★"                           # (the mark of the head: what is missing may still change it)
     return Small(t("rvTitleAssume", goal=goal, c=x["column"]), x["column"], [(own(v), t("rvAssumedAt") if v == x["assumed"] else "") for v in x["values"]],
-                 [(f"{(star + '✓' if mine == best else '✓') if r['who'] == 'chosen' else star if r['star'] else r['n']} {t('rvWhoSoFar' if r['star'] and star == '○' and r['who'] == 'best' else 'rvWho_' + r['who'])}: {set_said(r['values'])}",
+                 [(f"{(star + '✓' if mine == best else '✓') if r['who'] == 'chosen' else star if r['star'] else r['n']} {t('rvWhoSoFar' if r['star'] and star == '○' and r['who'] == 'best' else 'rvWho_' + r['who'])}: {set_said(r['values'], r.get('table'))}",
                    [(number(q["goal"]), "", q["holds"]) if q["run"] and q["goal"] is not None else ("–", "", None) for q in r["cells"]]) for r in x["rows"]])
 
 
@@ -532,12 +538,11 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     each = None
     objs_ = q.get("objectives") or []                     # (several goals: the best of them together, each with its value - as the card beside the picture)
     if part:
-        say = lambda v: ", ".join(f"{n} = {own(x)}" for n, x in v.items() if n != src and known(x)) + (f" ({stem(v[src])})" if src in v else "")            # noqa: E731
         each = Grid([" + ".join(part["holds"]), *([t("tpDtHold")] if conds else []), *([" + ".join(o["column"] for o in objs_) if len(objs_) > 1 else part["goal"], ""] if part["goal"] else [])],
                     [[", ".join(f"{n} {own(v)}" for n, v in x["at"].items()), *([f"{x['holding']} / {x['sets']}"] if conds else []),
-                      *(["★ " + _goals(x["best"]) if x["best"] else "–", say(x["best"]["params"]) if x["best"] else ""] if part["goal"] else [])] for x in part["each"]])
+                      *(["★ " + _goals(x["best"]) if x["best"] else "–", combination(x["best"]["params"]) if x["best"] else ""] if part["goal"] else [])] for x in part["each"]])
     return Page(lang, " · ".join(iso(x) for x in (title, _date(lang, when), name.strip() or t("bpBy")) if x),
-                t("bpChose", set=set_said({n: v for n, v in d["set"].items() if n != src}) + of((now or {}).get("set"))) if d else t("tpBossMine" if own_ else "bpNotYet"), d is not None, own_, lead, said_, number_, lim,
+                t("bpChose", set=set_said(d["set"], d.get("table") or (now or {}).get("table"))) if d else t("tpBossMine" if own_ else "bpNotYet"), d is not None, own_, lead, said_, number_, lim,
                 why, [(x, y[:LINES], w) for x, y, w in cards if y], each, _tables(t, c) if part else _who(t, c, label),
                 t("rhWordOver1" if len(conds) == 1 else "rhWordOver"), shown, caption,
                 _how(t, p, a, q, c, on, bool(part), src, limits, (study, table) if study is not None and table is not None else None, left) if how else None)

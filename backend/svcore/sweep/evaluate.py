@@ -160,6 +160,8 @@ def source_of(df: pd.DataFrame) -> Optional[str]:
 
 
 def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
+    from svcore.sweep.by_values import settled
+    q = settled(table, q)
     roles: Dict[str, str] = q.get("roles") or {}
     params = [c for c in table.columns if roles.get(c) == "param"]
     holds = [c for c in table.columns if roles.get(c) == "hold"]
@@ -572,6 +574,8 @@ def _row_filter(df: pd.DataFrame, expr: Optional[str]) -> pd.DataFrame:
 def kept_runs(table: pd.DataFrame, q: Dict) -> pd.DataFrame:
     """The runs the study keeps, with its per-run new columns: fixed values, runs left out, the new
     columns, the keep-runs condition (S2) - the table's own index kept."""
+    from svcore.sweep.by_values import settled
+    q = settled(table, q)
     df = with_cells(table, q.get("cells"))
     if q.get("exclude"):
         df = df[~df.index.isin(q["exclude"])]
@@ -1002,8 +1006,8 @@ def answer(p: Prepared, q: Dict) -> Dict:
         cnt = replace(p.counting, not_counted=p.counting.not_counted | away) if by_round and away else p.counting
         said = counted.computed_on([counted.Part(p.raw, p.rows, cnt, judged_cols, p.trail or counted.Trail(p.raw), p.doubles, p.cut_args)],
                                    _goal_said(q), [c["label"] for c in conds])
-        if q.get("cells"):
-            said["computed_on"]["fixed"] = len(q["cells"])
+        if fixed := (p.asked[1] if p.asked else q).get("cells"):
+            said["computed_on"]["fixed"] = len(fixed)
         out = {**out, **said}
         never = _never_sent(p, q, results, g, maximize, score, rank, str((goal or {}).get("judge") or "worst"))
         out["warnings"] = said["warnings"] + ([never] if never else []) + _uncounted_better(p, q, out)
@@ -1051,8 +1055,8 @@ def said_of_tables(p: Prepared, q: Dict, limits: List[str], name: str = "") -> D
     trail = p.trail or counted.Trail(p.df)
     said = counted.on_tables(trail, source_of(trail.raw), [str(x) for x in q.get("sources_not_counted") or []],
                              [str(c) for c in _judged_columns(q)], _goal_said(q), limits, name, p.cut_args)
-    if q.get("cells"):
-        said["computed_on"]["fixed"] = len(q["cells"])
+    if fixed := (p.asked[1] if p.asked else q).get("cells"):
+        said["computed_on"]["fixed"] = len(fixed)
     return said
 
 

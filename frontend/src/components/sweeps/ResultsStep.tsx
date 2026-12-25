@@ -8,7 +8,7 @@ import { bestIndex, runLeft, runNear, showInData } from "../../sweeps/best";
 import { fileOf, besideRun, canRun, choose, chosenApart, judgeSaid, said, useConclusion, val, type Conclusion, type SetValues, type WhatIf } from "../../sweeps/conclusion";
 import { TOLD } from "../../sweeps/coverage";
 import { closerWay, leftWords } from "../../sweeps/around";
-import { lacking, runMissing } from "../../sweeps/missing";
+import { lacking, missingWords, runMissing } from "../../sweeps/missing";
 import { goFlow } from "../../sweeps/goFlow";
 import { openPart } from "../../sweeps/columnsPage";
 import { askClean } from "../../sweeps/askClean";
@@ -115,7 +115,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const lostBtn = runs && lostN > 0 && act("run_again", runAgain, lostN === 1 ? t("rvRunMissing1") : t("rvRunMissing", { n: fmtInt(lostN, lang) }), { id: "run-lost", title: failed?.again ? said(t, failed.again) : undefined });
   // the scenarios that are missing: those that decide the best first; a table alone gets the list of its runs
   const completes = runs && (never?.next ?? 0) > 0 ? act("complete", complete, t("rvCompleteN", { n: fmtInt(never!.next, lang) }))
-    : lacking(a.counts) > 0 && act("complete", () => { void runMissing(study, t, () => saveStudyDialog(t)); }, t("scRunMissing"), { title: t("scRunMissingHint") });
+    : lacking(a.counts) > 0 && act("complete", () => { void runMissing(study, t, () => saveStudyDialog(t)); }, missingWords(t), { title: t("scRunMissingHint") });
   const values = act("scenarios", () => { goFlow("columns"); openPart("scenarios"); }, t("rhScenarios"));
   const limit = act("limit", () => goFlow("columns"), t("rvChangeLimit"));
   const gone = chosen && !chosen.now ? uncountedOf(strip.s, chosen.out) : [];

@@ -17,7 +17,7 @@ export const he: typeof en = {
   rvBetween: "להריץ ביניהם", rvChangeLimit: "לשנות את הגבול", rvRunMissing: "להריץ את {n} החסרות", rvRunMissing1: "להריץ אותה שוב",
   rvFurther: "להעמיק", rvShowBest: "להראות את {b} בנתונים", rvOpenBest: "כל הריצות של {b}", rvTheSoFar: "הטוב ביותר עד עכשיו",
   rvWhyOthers: "למה {n} לא בתוך הגבולות", rvGoals: "המטרות זו מול זו", rvChoices: "בחירות התכן זו מול זו", rvSplit: "כל {c} בנפרד", rvTradeOff: "הפשרה בין המטרות",
-  rvCharts: "גרפים ומפות", rvDecide: "החלטה, המסך המלא", rvTogether: "המערכות יחד", rvJournal: "יומן", rvBackToPicture: "חזרה לתמונה", rvAxisJudged: "{c}, {judge}", rvLimitLine: "הגבול", rvLost: "לא חזרו", rvAlong: "{c} (לאורך כל קו רק {c} משתנה)", rvStSolid: "יציב: {hold} מתוך {all} שכנים בתוך הגבולות", rvStSingle: "על ערך בודד: 0 מתוך {all} בתוך הגבולות", rvStEdge: "רגיש: {hold} מתוך {run} שכנים בתוך הגבולות", rvStUnknown: "הורצו {run} מתוך {all} שכנים, {hold} בתוך הגבולות",
+  rvCharts: "גרפים ומפות", rvDecide: "החלטה, המסך המלא", rvTogether: "המערכות יחד", rvJournal: "יומן", rvBackToPicture: "חזרה לתמונה", rvAxisJudged: "{c}, {judge}", rvLimitLine: "הגבול", rvBlank: "אין תוצאה", rvLost: "לא חזרו", rvAlong: "{c} (לאורך כל קו רק {c} משתנה)", rvStSolid: "יציב: {hold} מתוך {all} שכנים בתוך הגבולות", rvStSingle: "על ערך בודד: 0 מתוך {all} בתוך הגבולות", rvStEdge: "רגיש: {hold} מתוך {run} שכנים בתוך הגבולות", rvStUnknown: "הורצו {run} מתוך {all} שכנים, {hold} בתוך הגבולות",
   rvEach: "כל נקודה היא צירוף.", rvDense: "כהה יותר: יותר צירופים. צירוף בודד הוא נקודה.",
   rvScoreTip: "1: הטוב ביותר בכל המטרות; הרשימה לפי הסדר הזה", rvTitlePlain: "{goal} לפי {c}", rvTitleTwoNote: "הקו מחבר את אלה שאין טוב מהם.", 
   rvTitleAssume: "{goal} אם {c} יהיה אחר", 

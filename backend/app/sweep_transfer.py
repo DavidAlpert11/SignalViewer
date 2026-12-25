@@ -29,6 +29,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from app import live_figure
 from app.report import _bidi as _visual_bidi, _pyplot
+from svcore.sweep.numbers import number
 
 
 def _bidi(text: str) -> str:
@@ -339,10 +340,7 @@ def texts_of(lang: str, opts: Optional[Dict] = None, r: Optional[Dict] = None) -
 def _fmt(v: Any) -> str:
     if v is None:
         return "–"
-    if isinstance(v, float):
-        a = abs(v)
-        return f"{v:.3g}" if a and (a >= 1e6 or a < 1e-3) else f"{v:.4g}"
-    return str(v)
+    return number(v) if isinstance(v, float) else str(v)
 
 
 def _pct(v: Optional[float]) -> str:

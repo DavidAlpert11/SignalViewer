@@ -21,7 +21,7 @@ export default function OnePicture({ picture, label, height, tip, onPick }: { pi
     o.observe(el); read();
     return () => o.disconnect();
   }, [height]);
-  const svg = useMemo(() => (size.w > 40 && size.h > 40 ? drawPicture(picture, { ...size, ink, words: { limit: t("rvLimitLine"), lost: t("rvLost") } }) : ""), [picture, size, t]);
+  const svg = useMemo(() => (size.w > 40 && size.h > 40 ? drawPicture(picture, { ...size, ink, words: { limit: t("rvLimitLine"), lost: t(picture.kind === "xy" && picture.blank ? "rvBlank" : "rvLost") } }) : ""), [picture, size, t]);
   const find = (e: React.MouseEvent) => {
     if (picture.kind !== "xy" || !box.current) return -1;
     const r = box.current.getBoundingClientRect();

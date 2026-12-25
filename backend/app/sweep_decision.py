@@ -95,7 +95,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "question": "Choose {params} ({n} combinations) to {goal} ({stat} over the scenarios), so that {conds} in every "
                     "scenario ({scen}), not knowing {assume}: {order} (most likely first).",
         "noLimits": "no limits", "noScenarios": "no scenario columns", "changed": "changed from the study",
-        "editQuestion": "Edit the question", "done": "Done",
+        "tryQuestion": "What if…?", "editQuestion": "Edit the question", "done": "Done",
         "youChoose": "You choose: the parameters", "mustHold": "Must hold in every scenario",
         "youDontKnow": "You don't know: the working assumptions", "theGoal": "The goal",
         "candidates": "{n} of {of} combinations are candidates (click a value to leave it out).",
@@ -270,7 +270,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "question": "לבחור {params} ({n} צירופים) כדי {goal} ({stat} על פני המצבים), כך ש-{conds} בכל מצב "
                     "({scen}), בלי לדעת את {assume}: {order} (הסביר ביותר ראשון).",
         "noLimits": "אין מגבלות", "noScenarios": "אין עמודות מצב", "changed": "שונה מהמחקר",
-        "editQuestion": "עריכת השאלה", "done": "סיום",
+        "tryQuestion": "מה אם…?", "editQuestion": "עריכת השאלה", "done": "סיום",
         "youChoose": "אתה בוחר: הפרמטרים", "mustHold": "חייב לעמוד בכל מצב",
         "youDontKnow": "אינך יודע: הנחות העבודה", "theGoal": "המטרה",
         "candidates": "{n} מתוך {of} צירופים מועמדים (לחיצה על ערך מוציאה אותו).",
@@ -639,7 +639,7 @@ def head_said(r: Dict[str, Any], lang: str) -> Optional[Dict[str, Any]]:
     at = place(v["star"]) if v.get("star") else None
 
     def of(p: Dict[str, Any]) -> str:
-        return set_said({k: x for k, x in p.items() if k != src}) + (f" ({stem(p[src])})" if src in p else "")
+        return set_said({k: x for k, x in p.items() if k != src}, p.get(src))
     return {"title": (marks.get(str(h["mark"]), "") if h["title"]["code"] == "h_set" else "") + t.parts([h["title"]]), "lines": [line(x) for x in h["lines"]], "notes": [t.parts([x]) for x in h["notes"]],
             "final": v["final"], "star": at, "unknown": v["unknown"],
             "places": None if v["places"] is None else [[place(x["values"]), x["n"]] for x in v["places"]],          # the numbers Results gives them: a number is one combination on every screen

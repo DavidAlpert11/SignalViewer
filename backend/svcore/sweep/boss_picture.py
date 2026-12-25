@@ -8,11 +8,12 @@ import html
 import math
 import re
 from dataclasses import dataclass, field
-from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
+
+from svcore.sweep.numbers import number, plain
 
 EACH_DOT = 2000
 CELL = 3                                      # px: the cell a dense picture counts in
@@ -22,31 +23,6 @@ FONT = "IBM Plex Sans, IBM Plex Sans Hebrew, system-ui, sans-serif"
 # the page's own inks: light, whatever the screen's theme
 INK = {"ok": "#1a7a43", "ok-soft": "rgba(31,138,76,.10)", "muted": "#5a6979", "line": "#dde3ea", "panel": "#ffffff", "ink": "#1d2a37",
        "ink-strong": "#0f1822", "warn": "#855d00", "warn-soft": "rgba(191,135,0,.10)"}
-
-
-def number(v: Any) -> str:
-    """A value as every screen shows it: 4 significant digits, no trailing zeros; a whole count whole."""
-    if v is None or isinstance(v, bool) or not isinstance(v, (int, float, np.integer, np.floating)):
-        return "–" if v is None else str(v)
-    if isinstance(v, (int, np.integer)):
-        return str(int(v))
-    x = float(v)
-    if not math.isfinite(x):
-        return "–"
-    if x == 0:
-        return "0"
-    if abs(x) >= 1e6 or abs(x) < 1e-3:
-        m, e = f"{x:.2e}".split("e")
-        return f"{m}e{int(e):+d}"
-    d = Decimal(x)
-    return plain(float(d.quantize(Decimal(1).scaleb(d.adjusted() - 3), rounding=ROUND_HALF_UP)))
-
-
-def plain(x: float) -> str:
-    """12.5, 0.001, 100000 - a number with every digit it has."""
-    if float(x).is_integer() and abs(x) < 1e15:
-        return str(int(x))
-    return f"{x:.10g}"
 
 
 def n1(v: float) -> str:
@@ -96,6 +72,7 @@ class XY:
     limits: List[Tuple[str, float]] = field(default_factory=list)
     x_limits: List[Tuple[str, float]] = field(default_factory=list)
     lost: List[float] = field(default_factory=list)
+    blank: bool = False                          # a table with no program: its value has no result - nothing was sent that could come back
 
 
 @dataclass
@@ -222,7 +199,7 @@ def picture(a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], t: Callable
     # a value that was asked and has no result at all: "did not come back", not a gap nobody sees
     has = np.unique(x[np.isfinite(y)])
     lost = [float(v) for v in np.unique(x[np.isfinite(x)]) if v not in has]
-    p = XY(along, ytext, _ticks(x, labels), x, y, ok, lines, marks, limits_of(q, goal), [], lost)
+    p = XY(along, ytext, _ticks(x, labels), x, y, ok, lines, marks, limits_of(q, goal), [], lost, blank=(a.get("computed_on") or {}).get("sent") is None)
     follows = any(sum(v is not None for _, v in z.pts) > 1 for z in lines)
     return Shown(lambda w, h: draw_xy(p, w, h, t), "xy", along if follows else "")
 
@@ -323,7 +300,7 @@ def draw_xy(p: XY, w: int, h: int, t: Callable[..., str]) -> str:
         x, m = s.x(v), (s.top + s.bottom) / 2
         e.out.append(f'<rect data-lost="{plain(v)}" x="{n1(x - 13 * k)}" y="{n1(s.top)}" width="{n1(26 * k)}" height="{n1(s.bottom - s.top)}" fill="{INK["warn-soft"]}" stroke="{INK["warn"]}" stroke-dasharray="3 3"/>')
         e.out.append(f'<g transform="rotate(-90 {n1(x + 4 * k)} {n1(m)})">')
-        e.text(x + 4 * k, m, t("rvLost"), "middle", "ink")
+        e.text(x + 4 * k, m, t("rvBlank" if p.blank else "rvLost"), "middle", "ink")
         e.out.append("</g>")
     points, dense = _dots(p, s, e)
     for _, v in p.x_limits:

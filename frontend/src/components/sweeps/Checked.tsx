@@ -8,7 +8,7 @@ import { limitSaid, said, val, type Conclusion } from "../../sweeps/conclusion";
 import { heldOf, leftOutText, missedText, noScenario, partOf } from "../../sweeps/coverage";
 import { tightest } from "../../sweeps/limits";
 import { goFlow } from "../../sweeps/goFlow";
-import { lacking, runMissing, runsFromApp } from "../../sweeps/missing";
+import { lacking, runMissing, missingWords, runsFromApp } from "../../sweeps/missing";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { togetherOf } from "../../sweeps/readyTables";
@@ -88,7 +88,7 @@ export function CheckedBody(on: On) {
         </div>
       )}
       <NotNumbersNote study={study} />
-      {(all || pills || amber || chosen === "strip") && <div className="ck-strip"><Strip study={study} place={place} got={strip} notes={notes} told={told} lacking={told.includes("lacking") ? null : <Lacking study={study} />} /></div>}
+      {(all || pills || amber || chosen === "strip") && <div className="ck-strip"><Strip study={study} place={place} got={strip} notes={notes} told={told} lacking={told.includes("lacking") ? null : <Lacking study={study} named={said(t, c?.head?.notes.find((x) => x.code === "h_part_set"))} />} /></div>}
     </div>
   );
 }
@@ -116,9 +116,9 @@ function Values({ study, c }: { study: Study; c: Conclusion | null }) {
 }
 
 /** Combinations that ran in some of the scenarios only: they are not judged - said on the page, with the way to complete them. */
-export function Lacking({ study }: { study: Study }) {
+export function Lacking({ study, named }: { study: Study; /** the only one that lacks a scenario, and which: the head's words */ named?: string }) {
   const t = useT(), n = study.answer ? lacking(study.answer.counts) : 0;
   if (!n || partOf(study)) return null;
-  return <span className="hint sw-incomplete">{t(study.answer!.counts.where ? (n === 1 ? "rvPartWhere1" : "rvPartWhere") : n === 1 ? "swIncompleteOne" : "swIncomplete", { n: n.toLocaleString() })}{" "}
-    <button className="linklike sw-run-missing" title={t("scRunMissingHint")} onClick={() => { void runMissing(study, t, () => saveStudyDialog(t)); }}>{t("scRunMissing")}</button></span>;
+  return <span className="hint sw-incomplete">{named ? `${named}.` : t(study.answer!.counts.where ? (n === 1 ? "rvPartWhere1" : "rvPartWhere") : n === 1 ? "swIncompleteOne" : "swIncomplete", { n: n.toLocaleString() })}{" "}
+    <button className="linklike sw-run-missing" title={t("scRunMissingHint")} onClick={() => { void runMissing(study, t, () => saveStudyDialog(t)); }}>{missingWords(t)}</button></span>;
 }

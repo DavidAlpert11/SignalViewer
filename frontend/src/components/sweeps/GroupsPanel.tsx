@@ -9,6 +9,7 @@
 import { useMemo, useState } from "react";
 import { getPref, setPref } from "../../prefs";
 import { pickPath } from "../../store";
+import { columnsOf } from "../../sweeps/heldSets";
 import { sweepApi } from "../../sweeps/api";
 import { wireQuestion } from "../../sweeps/state";
 import { colLabel, scopeKey } from "../../sweeps/view";
@@ -84,7 +85,7 @@ export default function GroupsPanel({ study }: { study: Study }) {
     const p = await pickPath({ mode: "save", title: t("swExportSetRuns"), exts: [".csv"], defaultName: `${study.name.replace(/\.[^.]+$/, "")}_${nameOf(key).replace(/[^\w-]+/g, "_")}.csv` });
     if (!p) return;
     try {
-      const r = await sweepApi.exportRows(study.tableId, wireQuestion(study), { sets }, p);
+      const r = await sweepApi.exportRows(study.tableId, wireQuestion(study), { sets, values: columnsOf(study.answer, sets) }, p);
       notify(t("swExported", { n: r.rows, path: r.path }));
       st.journal("export", { path: r.path, n: r.rows });
     } catch (e) { notifyError(e); }

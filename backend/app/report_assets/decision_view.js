@@ -15,8 +15,8 @@
   const ltr = s => (RTL ? "\u2066" + s + "\u2069" : s);       // a condition always reads left to right ("a <= 5", never "5 => a"), whatever its words
   const t = (k, o) => String(Wd[k] == null ? k : Wd[k]).replace(/\{(\w+)\}/g, (m, n) => (o && o[n] != null ? iso(o[n]) : m));
   const K = C.key, LW = C.LOWER_WORSE;
-  // a value as every screen shows it: 4 significant digits (svcore/sweep/boss_picture.py number) - and a limit whole: it is what was asked
-  const fmt0 = x => { if (x == null || !isFinite(x)) return "–"; if (!x) return "0"; const a = Math.abs(x); if (Number.isInteger(x) && a < 1e6) return String(x); if (a >= 1e6 || a < 1e-3) { const [m, e] = x.toExponential(2).split("e"); return m + "e" + e; } return String(+x.toPrecision(4)); };
+  // a value as every screen shows it: 4 significant digits (svcore/sweep/numbers.py: never fewer than its whole part) - and a limit whole: it is what was asked
+  const fmt0 = x => { if (x == null || !isFinite(x)) return "–"; if (!x) return "0"; const a = Math.abs(x); if (Number.isInteger(x) && a < 1e9) return String(x); if (a >= 1e9 || a < 1e-3) { const [m, e] = x.toExponential(2).split("e"); return m + "e" + e; } return String(+x.toPrecision(Math.max(4, Math.floor(Math.log10(a)) + 1))); };
   const lim0 = x => (x == null || !isFinite(x) ? "–" : String(+(+x).toPrecision(10)));
   const fmt = x => iso(fmt0(x));
   const pct = x => (x == null || !isFinite(x) ? "–" : iso((x >= 0 ? "+" : "−") + (Math.round(Math.abs(x) * 1000) / 10) + "%"));
@@ -38,7 +38,7 @@
   const caseRaw = w => (WHOLE ? t("allRuns") : AS.length === 1 ? `${AS[0]} = ${fmtV(caseVal(w))}` : `${AS.join(" / ")} = ${caseVal(w)}`);
   const caseName = w => (WHOLE ? t("allRuns") : AS.length === 1 ? iso(caseRaw(w)) : caseShort(w));    // several: the question names the columns
   const caseLabel = w => (AS.length === 1 ? caseName(w) : caseShort(w));     // under a chart: short when several
-  const fmtV = v => (typeof v === "number" ? String(+v) : String(v));
+  const fmtV = v => (typeof v === "number" ? (RTL && v < 0 ? "\u200e" : "") + String(+v) : String(v));          // (or a minus alone is drawn after its number)
   // ★ is what is recommended while nobody chose; once somebody did, ✓ marks the chosen one and nothing else is called the one to take
   // (★ is the study's own best, by its conclusion, and only while it is final: this page recommends nothing of its own)
   const HD = SPEC.head, SURE = !HD || HD.final, STAR = HD ? HD.star : null;
@@ -323,7 +323,7 @@
       order: ltr(A.W.length > 8 ? `${esc(caseShort(A.W[0]))} → … → ${esc(caseShort(A.W[A.W.length - 1]))} (${A.W.length})` : A.W.map(w => esc(caseShort(w))).join(" → "))
     }) + (SPEC.left || []).map(x => `<div class="sm" data-left>${esc(changed ? x.plain : x.now)}</div>`).join("") + (changed ? ` <span class="pill warn">${esc(t("changed"))}</span>` : "");
     $("edit").hidden = !S.edit;
-    $("editBtn").textContent = t(S.edit ? "done" : "editQuestion");
+    $("editBtn").textContent = t(S.edit ? "done" : SPEC.embedded ? "tryQuestion" : "editQuestion");     // (a reader of a saved report tries values: the report stays as it is)
     $("dParams").innerHTML = P.map(p => `<div class="row"><span class="b lab">${esc(p)}</span>${levelsOf(p).map(v => `<button class="chip ${(S.offLevels[p] || []).includes(K(v)) ? "off" : "on"}" data-act="lev" data-p="${esc(p)}" data-v="${esc(K(v))}">${esc(fmtV(v))}</button>`).join("")}</div>`).join("")
       + `<div class="mut sm">${esc(t("candidates", { n: A.cand.length, of: NS }))}</div>`;
     $("dScen").closest(".card").hidden = !SC.length;

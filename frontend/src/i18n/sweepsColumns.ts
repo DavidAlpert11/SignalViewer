@@ -45,6 +45,7 @@ export const en = {
   ecAnsType: "Type them for {list}.",
   ecNotRun: "{n} not run yet",
   ecSamples: "{n} samples",
+  ecTextResult: "No limit or goal: its cells are words, not numbers (\"{v}\")",
   ecMore: "More",
   ecMoreGoal: "The goal",
   ecMoreInputs: "Inputs",

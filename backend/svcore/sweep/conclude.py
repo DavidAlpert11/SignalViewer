@@ -29,6 +29,7 @@ from svcore.formula import column_of, readable
 from svcore.whole import no_star
 from svcore.sweep.evaluate import Prepared, _py
 from svcore.sweep.grid import Grid
+from svcore.sweep.numbers import number
 
 MOST_SETS = 200_000                          # above it nothing is looked for: an answer may not wait for it
 SHOWN = 3
@@ -237,6 +238,20 @@ TEXTS = {
     "h_program_in": "The program changed inside round {now}: its results are of two programs",
     "h_no_result": "{k} of {of} rows have no result",
     "h_part_set": "{set} has no result at {at}: it is not compared with the best",
+    "n_text": "{k} cells of {column} are not numbers: the first, \"{first}\", is in row {row} of the file. They are read as empty",
+    "n_text_1": "A cell of {column} is not a number: \"{first}\", in row {row} of the file. It is read as empty",
+    "n_twice": "{k} rows of the file repeat an earlier one: the first is row {row}, the same as row {of}",
+    "n_twice_1": "Row {row} of the file is the same as row {of}",
+    "n_twice_in": "{k} rows of {table} repeat an earlier one: the first is row {row}, the same as row {of}",
+    "n_twice_in_1": "Row {row} of {table} is the same as row {of}",
+    "n_fixed_lost": "{k} values fixed by hand are not used: their runs are not in the table any more (the first: {set})",
+    "n_fixed_lost_1": "A value fixed by hand is not used: its run is not in the table any more ({set})",
+    "n_out_lost": "{k} runs that were left out are not in the table any more (the first: {set})",
+    "n_out_lost_1": "A run that was left out is not in the table any more ({set})",
+    "n_fixed_old": "{k} values fixed by hand were kept by row number only: if the table changed since, they may be of other runs (the first is now of {set}). Check them in Table tools",
+    "n_fixed_old_1": "A value fixed by hand was kept by its row number only: if the table changed since, it may be of another run (it is now of {set}). Check it in Table tools",
+    "n_out_old": "{k} runs are left out by row number only: if the table changed since, they may be other runs (the first is now {set})",
+    "n_out_old_1": "A run is left out by its row number only: if the table changed since, it may be another run (it is now {set})",
     "h_part": "{k} of {of} combinations were not measured at every {col}: they are not compared with the best",
     "h_pic": "{goal} by {input}",
     "h_pic_scenario": "{goal} by {input}, a colour for each {col}",
@@ -342,14 +357,14 @@ class Space:
 
 # the count that has words of its own when it is one: <code>_1
 ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside solid single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "prefer_none_open change_unrun_beside prefer_none combinations tried"),
-                            ("k", "judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
+                            ("k", "n_fixed_lost n_out_lost n_fixed_old n_out_old n_text n_twice n_twice_in judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
                                   "h_all_at h_no_result h_meet h_meet_where")) for c in codes.split()}
 ALONE = ("unknown_blank_1", "beside_blank_1", "change_blank_beside_1", "h_unknown_blank_1")          # ... of one there is: "the only one", not "one of the 1"
 INPUT = ("value", "want", "limit", "lo", "hi", "a1", "b1", "a2", "b2")             # arguments that are an input's value: shown whole
 
 
 def show(v: Any, digits: int = 4) -> str:
-    return f"{v:.{digits}g}" if isinstance(v, (float, np.floating)) else str(v)
+    return number(v, digits) if isinstance(v, (float, np.floating)) else str(v)
 
 
 GOALS = ("then", "then2", "now", "worst", "limit", "low", "high")

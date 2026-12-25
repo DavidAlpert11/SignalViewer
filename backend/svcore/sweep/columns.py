@@ -13,6 +13,8 @@ PARALLEL_CELLS = 5_000_000            # from here the columns are described on s
 _HOLD_NAME = re.compile(r"scen|case|seed|weather|disturb|noise|wind|env(iron)?|condition|תרחיש|מקרה|רוח|תנאי|הפרע", re.I)
 # ... and in words (light, heavy; dry, wet) what one flies with or over, and does not choose: a number of the same name may be swept
 _HOLD_TEXT = re.compile(r"(^|[\W_])(pay)?load|mission|terrain|surface|(^|[\W_])road|מטען|עומס|משימה|שטח|כביש", re.I)
+# ... what a thing is tested at, when the data says that each combination was (never by the name alone: a payload may be swept)
+_TESTED_NAME = re.compile(r"(^|[\W_])(pay)?load|temp(erature)?([\W_]|$)|ambient|humidity|altitude|slope|friction|(^|[\W_])mu([\W_]|$)|עומס|טמפ|מטען|לחות|גובה|שיפוע|חיכוך", re.I)
 _PATH_NAME = re.compile(r"path|file|record|log|הקלטה|קובץ", re.I)
 _PATH_VALUE = re.compile(r"[\\/]|\.(?:csv|txt|tsv|bin|log|mat|ulg|parquet|pq|h5|hdf5|mcap|db3|tlog)$", re.I)
 # MC (owner, 2026-12-21): a column named exactly so is the Monte Carlo seed - its samples are judged together, not as
@@ -36,7 +38,8 @@ _COUNT_WORD = {"run", "runs", "no", "nr", "num", "number", "id", "index", "idx",
 
 
 def _numbers_the_rows(c: Dict, rows: int) -> bool:
-    if not (_counting(c, rows) and not c["missing"] and c.get("min") in (0, 1)):
+    # (a row written down twice is no reason to take the number of a run for an input: nine in ten are there once)
+    if not (c.get("integer") and rows >= 3 and not c["missing"] and c.get("min") in (0, 1) and c["max"] - c["min"] == c["distinct"] - 1 and c["distinct"] >= 0.9 * rows):
         return False
     words = [w for w in re.split(r"[\W_\d]+|(?<=[a-z])(?=[A-Z])", str(c["name"])) if w]
     return "#" in c["name"] and all(w.lower() in _COUNT_WORD for w in words) or bool(words) and all(w.lower() in _COUNT_WORD for w in words)
@@ -46,9 +49,21 @@ def _is_number(s: pd.Series) -> bool:
     return pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s)
 
 
+# a date, with or without a clock: 02/09/2026, 2026-09-02 14:05, 2.9.2026 - the year in full, or 2-3-4 would be one
+_DATE = re.compile(r"\s*(?:\d{1,2}([./-])\d{1,2}\1(?:19|20)\d\d|(?:19|20)\d\d([./-])\d{1,2}\2\d{1,2})(?:[ T,]+\d{1,2}:\d{2}.*)?\s*")
+
+
+def _are_dates(s: pd.Series) -> bool:
+    """When each run was made: no input, no recording."""
+    vals = s.dropna().head(200)
+    return len(vals) > 0 and (pd.api.types.is_datetime64_any_dtype(s) or float(vals.astype(str).astype(object).str.fullmatch(_DATE).mean()) >= 0.9)
+
+
 def _looks_like_paths(s: pd.Series) -> bool:
     """A text column whose values are file names or paths: where each run's recording is."""
     vals = s.dropna().astype(str).head(200)
+    if _are_dates(vals):
+        return False
     return len(vals) > 0 and float(vals.str.contains(_PATH_VALUE).mean()) >= 0.8
 
 
@@ -64,6 +79,7 @@ def describe_column(s: pd.Series, rows: int) -> Dict:
                   "constant": nunique <= 1, "empty": n_missing > 0.9 * rows}
     if info["kind"] == "text" and nunique > 1:
         info["paths"] = _looks_like_paths(s)
+        info["dates"] = _are_dates(s)
     if info["kind"] == "number" and nunique:
         uf = np.asarray(uniq, dtype=float)                 # min, max, whole numbers: from the distinct values only
         info["min"] = float(uf.min())
@@ -127,7 +143,8 @@ def _launched(names: set) -> bool:
 
 def guess(cols: List[Dict], rows: int, seeds: bool = True, source: str = SOURCE,
           moves_with: Optional[Callable[[str, str], float]] = None,
-          crossed: Optional[Callable[[List[str], str], bool]] = None) -> List[Dict]:
+          crossed: Optional[Callable[[List[str], str], bool]] = None,
+          tested: Optional[Callable[[List[str], str], bool]] = None) -> List[Dict]:
     """SF-1: the ONE guess of the columns' roles - the page, the command line and a study made from a table - from the
     names and the data together, each with its reason: {role, why: {code, args}} (the page says it by the code).
 
@@ -138,6 +155,8 @@ def guess(cols: List[Dict], rows: int, seeds: bool = True, source: str = SOURCE,
     many-valued column that follows a parameter - a result with an unknown name.
     `crossed`: every value of a column was run with every combination of those before it, equally often - only an input
     is (a `delay` of 7 values over a full grid was taken for a result by its name).
+    `tested`: every value of a column was run with (nearly) every combination of the other inputs: a load or a temperature by its name is
+    then what each was tested at, not what one chooses.
     seeds=False: the guess before Monte Carlo (a seed column is a scenario) - a study saved before it keeps its ranking."""
     names = {c["name"] for c in cols}
     app = _launched(names)
@@ -163,11 +182,14 @@ def guess(cols: List[Dict], rows: int, seeds: bool = True, source: str = SOURCE,
             put(i, "id", "round")
         elif app and (n in ("state", "matched") or (n.endswith("_returned") and n[:-len("_returned")] in names)):
             put(i, "ignore", "app")
+        elif c.get("dates"):
+            put(i, "ignore", "date")
         elif c.get("paths") and (c["distinct"] > rows // 2 or _PATH_NAME.search(n)):
             put(i, "recording", "paths")
         elif _numbers_the_rows(c, rows):
             put(i, "id", "counts")
-        elif c["distinct"] == rows and rows > 50 and (_ID_NAME.search(n) or c.get("integer") or c["kind"] == "text"):
+        elif c["distinct"] == rows and rows > 50 and (_ID_NAME.search(n) or c["kind"] == "text" or c.get("integer") and c["max"] - c["min"] <= 2 * rows):
+            # (whole numbers far apart, all different, are a measurement: cycles to failure)
             put(i, "id", "id")
         elif c["distinct"] == rows and rows >= 3 and (_ID_NAME.search(n) or n.lower() == "per"):
             put(i, "id", "id")
@@ -238,6 +260,14 @@ def guess(cols: List[Dict], rows: int, seeds: bool = True, source: str = SOURCE,
             results = True
         if out[i]["role"] == "param" and number[i]:
             chosen.append(n)
+    # (a table that names its conditions - wind, scenario_... - has said which they are: a payload beside them is what one chooses)
+    if tested is not None and not any(x["why"]["code"] == "nameHold" for x in out if x):
+        inputs = [cols[i]["name"] for i in plain if out[i]["role"] in ("param", "hold")]
+        for i in plain:
+            n = cols[i]["name"]
+            if out[i]["role"] == "param" and number[i] and _TESTED_NAME.search(n) and any(out[j]["role"] == "param" and not _TESTED_NAME.search(cols[j]["name"]) for j in plain) \
+                    and tested([x for x in inputs if x != n], n):
+                put(i, "hold", "tested")
     return out
 
 
@@ -298,6 +328,17 @@ def _crossed(df: pd.DataFrame) -> Callable[[List[str], str], bool]:
     return f
 
 
+TESTED = 0.9             # this much of the combinations x values is there (a run or two may be missing)
+
+
+def _tested(df: pd.DataFrame) -> Callable[[List[str], str], bool]:
+    def f(others: List[str], name: str) -> bool:
+        d = df[[*others, name]].drop_duplicates()
+        k, sets = df[name].nunique(), len(d[others].drop_duplicates()) if others else 0
+        return k >= 2 and sets >= 2 and len(d) >= TESTED * k * sets
+    return f
+
+
 def describe(df: pd.DataFrame, seeds: bool = True, source: str = "") -> List[Dict]:
     """Every column described, with its guessed role, the reason (`why`) and scale. `source`: the name a merge gave its
     column of tables, when it is not `_source`."""
@@ -310,7 +351,7 @@ def describe(df: pd.DataFrame, seeds: bool = True, source: str = "") -> List[Dic
             cols = list(ex.map(lambda c: describe_column(df[c], rows), df.columns))
     else:
         cols = [describe_column(df[c], rows) for c in df.columns]
-    for c, g in zip(cols, guess(cols, rows, seeds, source or df.attrs.get("source") or SOURCE, _rank_corr(df), _crossed(df))):
+    for c, g in zip(cols, guess(cols, rows, seeds, source or df.attrs.get("source") or SOURCE, _rank_corr(df), _crossed(df), _tested(df))):
         c["role"], c["why"] = g["role"], g["why"]
         c["scale"] = guess_scale(c)
     return cols
