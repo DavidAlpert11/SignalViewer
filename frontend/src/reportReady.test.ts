@@ -3,7 +3,8 @@
 import { expect, test, vi } from "vitest";
 import "./store";                  // the store first (its modules import each other)
 import type { ReportScan } from "./api";
-import { fileBase, mapProfile, partCategories, readyInsert, readyReports, twoInOne } from "./reportReady";
+import { docOf, madeAs } from "./reportDoc";
+import { fileBase, mapProfile, partCategories, putReady, readyReports, twoInOne } from "./reportReady";
 import { resolveRef } from "./reportDoc";
 import { translate } from "./i18n";
 import { useApp } from "./store";
@@ -100,9 +101,18 @@ test("RP-1 backward compatibility: everything the library used to insert still r
   }
 });
 
-test("a ready report replaces an untouched report, else goes in without its title", () => {
-  expect(readyInsert("# T\n\n[[summary]]\n", true)).toEqual({ replace: true, text: "# T\n\n[[summary]]\n" });
-  expect(readyInsert("# T\n\n[[summary]]\n", false)).toEqual({ replace: false, text: "[[summary]]\n" });
+test("a ready report takes the place of the one that is there, one Undo; it is the app's until somebody writes in it", () => {
+  useApp.setState({ runs: [{ id: "r1", name: "a.csv", path: "/a.csv", format: "csv", start: 0, end: 1, signals: [] }, { id: "r2", name: "b.csv", path: "/b.csv", format: "csv", start: 0, end: 1, signals: [] }] as never, toasts: [] });
+  const doc = () => useApp.getState().ws.report?.doc;
+  putReady("# One\n", "en", "auto");
+  expect([doc()?.text, madeAs(useApp.getState().ws), doc()?.about?.length, useApp.getState().toasts.length]).toEqual(["# One\n", "auto", 2, 0]);
+  putReady("# Two\n", "en", "compare", [useApp.getState().runs[1]]);
+  expect([doc()?.text, madeAs(useApp.getState().ws), doc()?.about?.map((x) => x.name)]).toEqual(["# Two\n", "compare", ["b.csv"]]);
+  expect(useApp.getState().toasts.at(-1)?.action).toBeTruthy();
+  useApp.getState().undo();
+  expect(doc()?.text).toBe("# One\n");
+  useApp.getState().commit((w) => { w.report!.doc = docOf(w, "# One, by me\n"); return w; });
+  expect(madeAs(useApp.getState().ws)).toBeNull();
 });
 
 test("tables pasted from a spreadsheet; pipes escaped; only the pictures the text uses are kept", () => {

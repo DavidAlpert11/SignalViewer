@@ -25,7 +25,7 @@ DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "basemap_data")
 MAX_ZOOM = 14
 DEEP_ZOOM = 18          # A4: a map exported in a report is drawn this deep - the data is no finer than at 14, but a
                         # 200 m flight's runway and roads come out as sharp lines, not a zoom-14 tile stretched 16 times
-LAND_ZOOM = 17
+LAND_ZOOM = 20
 STYLES = ("offline_topo", "offline_topo_dark", "offline_land", "offline_land_dark")      # land: app/natural.py
 REGION = (27.5, 31.5, 35.5, 39.0)                 # the built-in pack (Israel and around): s, w, n, e
 PACKS = "packs"                                    # more detailed areas: basemap_data/packs/<name>/ (tools/make_basemap.py --pack)
@@ -59,6 +59,58 @@ def data_version() -> str:
 
 
 # ------------------------------------------------------------------ loading
+class Chunks:
+    """The world's finer heights (tools/make_basemap.py write_fine), read from the disk a 5 degree square at a time: the
+    whole would be 110 MB in memory, the last KEEP squares are 3. Cut like an array: cut(r0, r1, c0, c1)."""
+    KEEP = 64
+
+    def __init__(self, path: str):
+        self.path = path
+        with open(path, "rb") as f:
+            n = int.from_bytes(f.read(4), "little")
+            self.head = json.loads(f.read(n))
+        self.at0, self.k = 4 + n, int(self.head["chunk"])
+        self.shape = tuple(self.head["shape"])
+        self.cols = -(-(self.shape[1] - 1) // self.k)
+        self.mem: Dict[int, np.ndarray] = {}
+        self.lock = threading.Lock()
+
+    def _chunk(self, i: int) -> np.ndarray:
+        with self.lock:
+            got = self.mem.pop(i, None)
+            if got is None:
+                import lzma
+                at, size, q, h, w = self.head["index"][i]
+                with open(self.path, "rb") as f:
+                    f.seek(self.at0 + at)
+                    raw = np.frombuffer(lzma.decompress(f.read(size)), dtype=np.uint8)
+                d = (raw[:h * w].astype(np.uint16) | (raw[h * w:].astype(np.uint16) << 8)).astype(np.int16).reshape(h, w)
+                got = (np.cumsum(np.cumsum(d, axis=0, dtype=np.int32), axis=1) * q).astype(np.int16)
+                while len(self.mem) >= self.KEEP:
+                    self.mem.pop(next(iter(self.mem)))
+            self.mem[i] = got                                      # (the last used at the end)
+            return got
+
+    def cut(self, r0: int, r1: int, c0: int, c1: int) -> np.ndarray:
+        out = np.zeros((r1 - r0, c1 - c0), dtype=np.int16)
+        k = self.k
+        for a in range(r0 // k, min((r1 - 1) // k, (self.shape[0] - 2) // k) + 1):
+            for b in range(c0 // k, min((c1 - 1) // k, self.cols - 1) + 1):
+                g = self._chunk(a * self.cols + b)
+                ra, rb, ca, cb = max(r0, a * k), min(r1, a * k + g.shape[0]), max(c0, b * k), min(c1, b * k + g.shape[1])
+                if ra < rb and ca < cb:
+                    out[ra - r0:rb - r0, ca - c0:cb - c0] = g[ra - a * k:rb - a * k, ca - b * k:cb - b * k]
+        return out
+
+
+def _cells(h, r0: np.ndarray, c0: np.ndarray):
+    """(the part of the grid `h` that holds the cells r0 / c0, where it begins)"""
+    ra, ca = int(r0.min()), int(c0.min())
+    if isinstance(h, Chunks):
+        return h.cut(ra, int(r0.max()) + 2, ca, int(c0.max()) + 2), ra, ca
+    return h, 0, 0
+
+
 def _packs() -> List[dict]:
     """The detailed areas: the built-in one (Israel and around, files at the top of the data folder)
     and every folder under packs/ with a pack.json {name, bounds: [s, w, n, e]}, dem_*.npz and
@@ -108,6 +160,11 @@ def _load():
             z = np.load(f)
             grids.append({"name": name, "h": z["h"], "b": tuple(float(v) for v in z["bounds"]),   # int16: half the memory
                           "step": float(z["step"])})
+        p = os.path.join(DATA, "dem_fine.bin")
+        if os.path.isfile(p):
+            c = Chunks(p)
+            s_, w_, n_, e_ = c.head["bounds"]
+            grids.append({"name": "world_fine", "h": c, "b": (float(s_), float(w_), float(n_), float(e_)), "step": float(c.head["step"])})
         grids.sort(key=lambda g: -g["step"])                       # coarse to fine (the finest wins where it has data)
         layers: Dict[str, object] = {}
         p = os.path.join(DATA, "vectors_world.json.gz")
@@ -116,6 +173,11 @@ def _load():
                 d = json.load(f)
             for k, items in d.items():
                 layers["ne_" + k] = items if k in ("places", "airports") else _layer(items)
+        p = os.path.join(DATA, "vectors_cover.json.gz")
+        if os.path.isfile(p):
+            with gzip.open(p, "rt", encoding="utf-8") as f:
+                for k, items in json.load(f).items():
+                    layers["ne_" + k] = _layer(items)
         # the packs' OpenStreetMap layers, together
         osm: Dict[str, list] = {}
         boxes = []
@@ -146,6 +208,17 @@ def _to_px(xy: np.ndarray, z: int, x: int, y: int, size: int) -> np.ndarray:
     px = ((xy[:, 0] + 180) / 360 * n - x) * size
     py = ((1 - np.arcsinh(np.tan(np.radians(lat))) / math.pi) / 2 * n - y) * size
     return np.stack([px, py], axis=1)
+
+
+def _soft(v: np.ndarray, sigma: float) -> np.ndarray:
+    """A Gaussian blur; a wide one as three running means - the same to the eye, at a cost that does not grow with it."""
+    from scipy.ndimage import gaussian_filter, uniform_filter
+    if sigma < 5:
+        return gaussian_filter(v, sigma, mode="nearest")
+    w = int(round(math.sqrt(4 * sigma * sigma + 1))) | 1
+    for _ in range(3):
+        v = uniform_filter(v, w, mode="nearest")
+    return v
 
 
 def _heights(z: int, x: int, y: int, size: int, pad: int = 0) -> Tuple[np.ndarray, np.ndarray]:
@@ -183,7 +256,8 @@ def _sample_grid(lat: np.ndarray, lon: np.ndarray, px_deg: float) -> Tuple[np.nd
         c0 = np.clip(np.floor(ci).astype(int), 0, g["h"].shape[1] - 2)
         r0 = np.clip(np.floor(ri).astype(int), 0, g["h"].shape[0] - 2)
         fc, fr = np.clip(ci - c0, 0, 1)[None, :], np.clip(ri - r0, 0, 1)[:, None]
-        h = g["h"]
+        h, r_, c_ = _cells(g["h"], r0, c0)
+        r0, c0 = r0 - r_, c0 - c_
         a, b = h[np.ix_(r0, c0)].astype(np.float32), h[np.ix_(r0, c0 + 1)].astype(np.float32)
         c, d = h[np.ix_(r0 + 1, c0)].astype(np.float32), h[np.ix_(r0 + 1, c0 + 1)].astype(np.float32)
         v = a * (1 - fc) * (1 - fr) + b * fc * (1 - fr) + c * (1 - fc) * fr + d * fc * fr
@@ -193,10 +267,9 @@ def _sample_grid(lat: np.ndarray, lon: np.ndarray, px_deg: float) -> Tuple[np.nd
         # smoothing in proportion to the magnification: a bilinear surface shaded shows its grid cells
         mag = g["step"] / px_deg
         if mag > 2.5:
-            from scipy.ndimage import gaussian_filter
-            v = gaussian_filter(v, sigma=min(24.0, mag * 0.45), mode="nearest")
+            v = _soft(v, min(24.0, mag * 0.45))
         H[m] = v[m]
-        G[m] = 0 if g["name"] == "world" else 1
+        G[m] = 0 if g["name"].startswith("world") else 1
         filled |= m
     return H, G
 
@@ -211,6 +284,7 @@ _RIFT = (29.6, 35.15, 33.2, 35.85)                               # s, w, n, e
 # contrast, water a cool tint of the same, roads muted in their order (main ones warm). The tracks and objects,
 # drawn by the map on top, carry the colour. LOOK is in the tile cache's path: a new look draws new tiles.
 LOOK = "m5"
+LOOK_LAND = "r5"                                    # the landscape's own (app/natural.py)
 _STOPS_LIGHT = [(-500, (214, 224, 210)), (0, (222, 230, 216)), (200, (230, 234, 220)), (500, (236, 233, 218)),
                 (900, (232, 224, 206)), (1400, (224, 212, 194)), (2000, (214, 204, 192)), (3000, (206, 202, 198)),
                 (4500, (236, 236, 236)), (6500, (250, 250, 250))]
@@ -262,9 +336,7 @@ def _visible(name, b, pad, keep=None):
     return [(xy[off[i]:off[i + 1]].astype(np.float64), int(L["k"][i]), int(L["r"][i])) for i in np.flatnonzero(m)]
 
 
-_ROADS_LAND = {   # on the landscape: asphalt, quieter the smaller the road
-    False: {1: ((104, 102, 100), (206, 198, 178)), 2: ((116, 112, 108), (190, 182, 160)), 3: ((132, 127, 118), (172, 164, 140)), 4: ((150, 144, 130), None)},
-    True: {1: ((92, 94, 98), (44, 46, 50)), 2: ((80, 82, 86), (40, 42, 46)), 3: ((68, 70, 74), None), 4: ((58, 60, 64), None)}}
+_ROADS_LAND = {1: (104, 102, 100), 2: (112, 109, 104), 3: (122, 118, 110), 4: (134, 129, 118)}      # on the landscape: asphalt
 
 
 def _streets(b, z: int, x: int, y: int, S: int, P: int) -> Optional[np.ndarray]:
@@ -290,7 +362,216 @@ def _streets(b, z: int, x: int, y: int, S: int, P: int) -> Optional[np.ndarray]:
     return np.clip((map_coordinates(a, np.meshgrid(c, c, indexing="ij"), order=1, mode="nearest") - 0.045) / 0.05, 0, 1).astype(np.float32)
 
 
-def render_tile(style: str, z: int, x: int, y: int, deep: bool = False) -> Optional[bytes]:
+_cover: Dict[str, np.ndarray] = {}
+
+
+def cover_at(lat: np.ndarray, lon: np.ndarray, px: float, X: np.ndarray, Y: np.ndarray) -> Dict[str, np.ndarray]:
+    """What covers the land (trees, dry, ice, red: 0..1) and how rough it is (metres between the heights round it), at each pixel of
+    the grid: the data has a value every 5 km - its cells are bent by noise, so no cell's edge is seen."""
+    from app.natural import rough
+    with _lock:
+        if not _cover:
+            from PIL import Image
+            for name, keys in (("cover", ("trees", "dry", "ice")), ("cover_red", ("red",))):
+                p = os.path.join(DATA, name + ".webp")
+                if os.path.isfile(p):
+                    im = np.asarray(Image.open(p).convert("RGB"))
+                    _cover.update({k: im[..., i].copy() for i, k in enumerate(keys)})
+            w = next((g for g in (_grids or []) if g["name"] == "world"), None)
+            if w is not None:                                      # from the coarse grid: the highest less the lowest of 3 x 3
+                from scipy.ndimage import maximum_filter, minimum_filter
+                h = np.maximum(w["h"], 0)
+                _cover["rough"] = np.clip((maximum_filter(h, 3) - minimum_filter(h, 3)) // 12, 0, 255).astype(np.uint8)
+    LA, LO = np.broadcast_to(lat[:, None], X.shape), np.broadcast_to(lon[None, :], X.shape)
+    if px < 1500:
+        bend = 0.045
+        LA = LA + bend * (rough(X, Y, 7000, 401, px, 4) - 0.5) * 2
+        LO = LO + bend * (rough(X, Y, 7000, 411, px, 4) - 0.5) * 2 / max(0.2, math.cos(math.radians(float(lat.mean()))))
+    out = {}
+    for k, v in _cover.items():
+        top = 85.0 if k == "rough" else 90.0                       # (one is values at points from 85 N, the others cells from 90)
+        rows, cols = v.shape
+        r = (top - LA) / 0.1 if k == "rough" else (90 - LA) / 180 * rows - 0.5
+        c = (LO + 180) / 0.1 if k == "rough" else (LO + 180) / 360 * cols - 0.5
+        r = np.clip(r, 0, rows - 1.001)
+        r0, c0 = np.floor(r).astype(int), np.floor(c).astype(int)
+        fr, fc = (r - r0).astype(np.float32), (c - c0).astype(np.float32)
+        a, b = c0 % cols, (c0 + 1) % cols
+        got = ((v[r0, a] * (1 - fc) + v[r0, b] * fc) * (1 - fr) + (v[r0 + 1, a] * (1 - fc) + v[r0 + 1, b] * fc) * fr)
+        out[k] = (got * 12 if k == "rough" else got / 255).astype(np.float32)
+    return out
+
+
+def _filled(name: str, b, z: int, x: int, y: int, n: int, off: int, keep=None) -> np.ndarray:
+    """A layer's polygons filled, 0 / 1, on n x n pixels (the tile's own begin `off` pixels in)."""
+    from PIL import Image, ImageDraw
+    im = Image.new("L", (n, n), 0)
+    d = ImageDraw.Draw(im)
+    for xy, _k, rank in _visible(name, b, (b[3] - b[1]) * 0.25):
+        if keep is None or keep(rank):
+            p = _to_px(xy, z, x, y, n - 2 * off) + off
+            if len(p) >= 3:
+                d.polygon([tuple(v) for v in p], fill=1)
+    return np.asarray(im, dtype=bool)
+
+
+def _winding(xy: np.ndarray) -> np.ndarray:
+    """A river between its known points (some 500 m apart, joined by straight lines): bent from side to side, the same every time."""
+    p = xy
+    for _ in range(3):
+        a, b = p[:-1], p[1:]
+        h = np.modf(np.abs(np.sin(a[:, 0] * 127.1 + a[:, 1] * 311.7 + b[:, 0] * 74.7) * 43758.5453))[0] - 0.5
+        d = b - a
+        mid = (a + b) / 2 + np.stack([-d[:, 1], d[:, 0]], axis=1) * h[:, None] * 0.36
+        out = np.empty((len(p) + len(mid), 2))
+        out[0::2], out[1::2] = p, mid
+        p = out
+    for _ in range(2):                                             # no river has corners
+        a, b = p[:-1], p[1:]
+        out = np.empty((2 * len(a) + 2, 2))
+        out[0], out[-1], out[1:-1:2], out[2:-1:2] = p[0], p[-1], a * 0.75 + b * 0.25, a * 0.25 + b * 0.75
+        p = out
+    return p
+
+
+# the widths things have on the ground (m): roads by class, a runway; rivers by their rank
+_WIDE = {1: 26.0, 2: 14.0, 3: 9.0, 4: 6.0}
+
+
+def render_land(z: int, x: int, y: int, dark: bool, size: int, east: bool = False) -> bytes:
+    """A tile of the landscape (app/natural.py) at `size` pixels: the ground, the water by its depth, and what the data really has on
+    it - towns, rivers and roads - at the width they have on the ground."""
+    from PIL import Image, ImageDraw
+    from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+    from app import natural
+    S, P = size, 56 if z < 19 else 120                                  # P: round the tile, so that nothing shows where two meet
+    n2 = 2 ** z
+    b = _tile_bounds(z, x, y)
+    cols = (np.arange(-P, S + P) + 0.5) / S
+    lon, lat = (x + cols) / n2 * 360 - 180, np.degrees(np.arctan(np.sinh(math.pi * (1 - 2 * np.clip(y + cols, 0, n2) / n2))))
+    px = natural.EARTH / (n2 * S)
+    m = px * max(0.05, math.cos(math.radians((b[0] + b[2]) / 2)))
+    # what changes over kilometres is worked out every 8th pixel and drawn out between: the same nodes in the next tile
+    F = 8
+    full = S + 2 * P
+    c8 = (np.arange(-P, S + P + F, F) + 0.5) / S
+    lon8, lat8 = (x + c8) / n2 * 360 - 180, np.degrees(np.arctan(np.sinh(math.pi * (1 - 2 * np.clip(y + c8, 0, n2) / n2))))
+    H, G = _heights(z, x, y, S, P)
+    known = (G > 0).astype(np.float32)
+    if not known.all() and m < 1500 and elevation_files():                           # the person's own heights (SRTM): real relief under made-up colour
+        LA, LO = np.meshgrid(lat, lon, indexing="ij")
+        q = G == 0
+        v = np.full(H.shape, np.nan, dtype=np.float32)
+        v[q] = _hgt_heights(LA[q], LO[q])
+        if np.isfinite(v).any():
+            H, known = np.where(np.isfinite(v), v, H), np.maximum(known, np.isfinite(v))
+    # the water: lakes, and the sea by the coast's outline (where the heights are fine, by them - as render_tile)
+    lake = _filled("ne_lakes", b, z, x, y, S + 2 * P, P, lambda r: r <= z + 3)
+    dry_land = _land_of(H, G, lat, lon, lake, lambda: _filled("ne_land", b, z, x, y, S + 2 * P, P))
+    whole = dry_land & ~lake
+    if m < 700 and not whole.all() and whole.any():
+        # the outline is known to some 400 m and drawn with straight lines: between its points the shore bends as shores do
+        bend = min(170.0, P * m * 0.4)
+        gx_, gy_ = np.meshgrid((x + cols) / n2 * natural.EARTH, (y + cols) / n2 * natural.EARTH)
+        away = (distance_transform_edt(whole) - distance_transform_edt(~whole)).astype(np.float32) * m
+        by_line = G == 0                                           # (not a shore known by its heights - but a lake's is a line everywhere)
+        if lake.any() and not by_line.all():
+            by_line = by_line | (distance_transform_edt(~lake) * m < 1.5 * bend)
+        whole = away + (natural.rough(gx_, gy_, 900, 501, px, 6) - 0.5) * 2.6 * bend * by_line > 0
+        dry_land, lake = np.where(lake & ~whole, dry_land, whole), lake & ~whole
+    to_sea = distance_transform_edt(whole) * m if not whole.all() else None
+    town = _streets(b, z, x, y, S, P)
+    if m < 2500:
+        polys = _filled("ne_towns", b, z, x, y, S + 2 * P, P)
+        if polys.any():
+            soft = _soft(polys.astype(np.float32), min(18.0, 250.0 / m))
+            town = soft if town is None else np.maximum(town, soft * (G == 0))
+    X8, Y8 = np.meshgrid((x + c8) / n2 * natural.EARTH, (y + c8) / n2 * natural.EARTH)
+    cover = {k: natural.grow(v, F, full) for k, v in cover_at(lat8, lon8, px, X8, Y8).items()}
+    ice = _filled("ne_glaciers", b, z, x, y, S + 2 * P, P)
+    if ice.any():
+        soft = gaussian_filter(ice.astype(np.float32), min(12.0, 200.0 / m))
+        gx_, gy_ = np.meshgrid((x + cols) / n2 * natural.EARTH, (y + cols) / n2 * natural.EARTH)
+        r_, c_ = np.indices(H.shape, dtype=np.float32)                # an outline of few points: its straight edges are bent
+        far = 2 * min(22.0, 450.0 / m)
+        cover["ice"] = np.maximum(cover.get("ice", np.zeros(H.shape, np.float32)), map_coordinates(soft, (
+            r_ + (natural.rough(gx_, gy_, 1300, 511, px, 6) - 0.5) * far, c_ + (natural.rough(gx_, gy_, 1300, 521, px, 6) - 0.5) * far), order=1, mode="nearest"))
+    # lines on a layer of their own, at twice the size: smooth, and as faint as a pixel's share of them
+    big = 2 * full                                                 # (with the margin: a road beside the tile keeps its roofs off too)
+    layer = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    tone = (lambda c: tuple(int(v * q) for v, q in zip(c, (.34, .42, .55)))) if dark else (lambda c: c)
+
+    def lines(items, colour, wide, edge=None):
+        w = 2 * wide / m
+        a = int(255 * min(1.0, 0.25 + 0.75 * w / 2.2))
+        for xy, *_r in items:
+            p = [tuple(v) for v in _to_px(xy, z, x, y, S * 2) + 2 * P]
+            if len(p) > 1:
+                if edge and w > 4:
+                    d.line(p, fill=tone(edge) + (a,), width=int(round(w * 1.35)), joint="curve")
+                d.line(p, fill=tone(colour) + (a,), width=max(1, int(round(w))), joint="curve")
+    pad = (b[3] - b[1]) * 0.2
+    streams = Image.new("L", (big, big), 0)                        # the rivers: water, where there is land for them to run in
+    r = ImageDraw.Draw(streams)
+    for xy, _k, rank in _visible("ne_rivers", b, pad, lambda kk, rr, bx: rr <= z + 1):
+        p = [tuple(v) for v in _to_px(_winding(xy) if m < 400 else xy, z, x, y, S * 2) + 2 * P]
+        w = 2 * max(28.0, 420.0 / max(1, rank) ** 0.9) / m
+        if len(p) > 1:
+            r.line(p, fill=int(255 * min(1.0, 0.25 + 0.75 * w / 2.2)), width=max(1, int(round(w))), joint="curve")
+    stream = np.asarray(streams.resize((full, full), Image.Resampling.BOX), dtype=np.float32) / 255 * whole if streams.getbbox() else None
+
+    def outside(kk, rr, bx):
+        cx, cy = (bx[:, 0] + bx[:, 2]) / 2, (bx[:, 1] + bx[:, 3]) / 2
+        out = np.ones(len(bx), dtype=bool)
+        for s_, w_, n_, e_ in _pack_boxes:
+            out &= ~((w_ <= cx) & (cx <= e_) & (s_ <= cy) & (cy <= n_))
+        return out
+    roads = _visible("osm_roads", b, pad) + _visible("ne_roads", b, pad, outside)
+    for cls in (4, 3, 2, 1):
+        if z >= {1: 7, 2: 9, 3: 11, 4: 12}[cls]:
+            lines([it for it in roads if it[1] == cls], _ROADS_LAND[cls], _WIDE[cls], (150, 142, 122) if cls < 4 else None)
+    if z >= 11:
+        lines(_visible("osm_runways", b, pad), (96, 98, 102), 45.0)
+    line_px = layer.resize((full, full), Image.Resampling.BOX) if layer.getbbox() else None
+    clear = None
+    if m < 9 and (line_px is not None or stream is not None):
+        way = np.zeros((full, full), np.float32) if line_px is None else np.asarray(line_px)[..., 3].astype(np.float32) / 255
+        clear = np.clip(gaussian_filter(way if stream is None else np.maximum(way, stream), min(12.0, 1.5 / m)) * 3, 0, 1)
+    rgb = natural.land(H, z, x, y, S, P, dark, town, cover, None if to_sea is None else np.where(dry_land, to_sea, 0), east, known, clear)[P:-P, P:-P]
+    cut = (slice(P, P + S), slice(P, P + S))
+    if to_sea is not None:
+        shore = distance_transform_edt(~whole)[cut] * m if whole.any() else np.full((S, S), 1e5)
+        seas = (~lake)[cut].astype(np.float32)
+        wet = natural.water(shore, z, x, y, S, dark, -H[cut], seas, P * m)
+        w = gaussian_filter(whole.astype(np.float32), 0.7)[cut][..., None]
+        rgb = rgb * w + wet * (1 - w)
+    if stream is not None:
+        w = stream[cut][..., None]
+        rgb = rgb * (1 - w) + np.array(tone((44, 76, 88)), dtype=np.float32) * w
+    img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
+    if line_px is not None:
+        img = Image.alpha_composite(img.convert("RGBA"), line_px.crop((P, P, P + S, P + S))).convert("RGB")
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=84)
+    return buf.getvalue()
+
+
+def _land_of(H: np.ndarray, G: np.ndarray, lat: np.ndarray, lon: np.ndarray, lake: np.ndarray, outline) -> np.ndarray:
+    """Where the land is: by the coast's outline (~1 km), and where the heights are fine (Israel and around) by them (~130 m) - the
+    sea is below 0 m there, except in the Jordan rift, and is not a speck."""
+    land = outline() if not (G > 0).all() else np.ones(H.shape, dtype=bool)
+    if (G > 0).any():
+        from scipy.ndimage import binary_opening
+        rift = ((lat >= _RIFT[0]) & (lat <= _RIFT[2]))[:, None] & ((lon >= _RIFT[1]) & (lon <= _RIFT[3]))[None, :]
+        sea = binary_opening((H < -1.5) & ~rift, iterations=3)
+        sea[:4], sea[-4:], sea[:, :4], sea[:, -4:] = sea[4], sea[-5], sea[:, 4:5], sea[:, -5:-4]      # the opening eats a rim
+        land = np.where(G > 0, ~sea & ~lake, land)
+    return land
+
+
+def render_tile(style: str, z: int, x: int, y: int, deep: bool = False, size: int = 256, east: bool = False) -> Optional[bytes]:
+    """`size`: 256 pixels, or 512 (the app's map: as sharp from near as the screen is); `east`: the landscape lit from the east."""
     if style not in STYLES or not (0 <= z <= (DEEP_ZOOM if deep else top_zoom(style))) or not (0 <= x < 2 ** z) or not (0 <= y < 2 ** z):
         return None
     if not available():
@@ -298,7 +579,8 @@ def render_tile(style: str, z: int, x: int, y: int, deep: bool = False) -> Optio
     from PIL import Image, ImageDraw
     _load()
     dark = style.endswith("dark")
-    scenic = style.startswith("offline_land")
+    if style.startswith("offline_land"):
+        return render_land(z, x, y, dark, size, east)
     S = 512                                                       # drawn at 2x, then scaled down (smooth lines)
     P = 48                                                        # margin around the tile (no seams)
     b = _tile_bounds(z, x, y)
@@ -306,63 +588,21 @@ def render_tile(style: str, z: int, x: int, y: int, deep: bool = False) -> Optio
     Hp, Gp = _heights(z, x, y, S, P)
     sh = _shade(Hp, z, lat_mid, S)[P:-P, P:-P]
     H, G = Hp[P:-P, P:-P], Gp[P:-P, P:-P]
-    if scenic:
-        from app import natural
-        # the ground at the tile's own size (256): only the lines gain from being drawn at twice it - four times quicker
-        s2, p2 = S // 2, 4
-        rgb = natural.land(_heights(z, x, y, s2, p2)[0], z, x, y, s2, p2, dark, _streets(b, z, x, y, s2, p2))[p2:-p2, p2:-p2]
-        rgb = np.repeat(np.repeat(rgb, 2, axis=0), 2, axis=1)
-    else:
-        rgb = _tint(H, _STOPS_DARK if dark else _STOPS_LIGHT)
-        rgb *= (0.72 + 0.36 * sh)[..., None] if not dark else (0.7 + 0.42 * sh)[..., None]       # M5: relief, quieter
+    rgb = _tint(H, _STOPS_DARK if dark else _STOPS_LIGHT)
+    rgb *= (0.72 + 0.36 * sh)[..., None] if not dark else (0.7 + 0.42 * sh)[..., None]       # M5: relief, quieter
     img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
 
     water = _WATER[dark]
     pad = (b[3] - b[1]) * 0.05
-    # land: everything else is water. The landscape needs the shore round the tile too (its colour by the distance from
-    # it, tiles meeting without a seam): Q pixels more on each side, cut off again below
-    Q = P if scenic else 0
-    if Q:
-        H, G = Hp, Gp
-    mask = Image.new("L", (S + 2 * Q, S + 2 * Q), 0)
-    md = ImageDraw.Draw(mask)
-    # (its outline is a continent's, a third of a tile's time: not drawn where the detailed grid says every pixel below;
-    # the landscape keeps it - its padded shore is read from this mask)
-    for xy, _k, _r in ([] if not Q and (G > 0).all() else _visible("ne_land", b, pad)):
-        p = _to_px(xy, z, x, y, S) + Q
-        if len(p) >= 3:
-            md.polygon([tuple(v) for v in p], fill=255)
-    lake_mask = Image.new("L", mask.size, 0)
-    ld = ImageDraw.Draw(lake_mask)
-    for xy, _k, rank in _visible("ne_lakes", b, pad):
-        if rank <= z + 3:
-            p = _to_px(xy, z, x, y, S) + Q
-            if len(p) >= 3:
-                md.polygon([tuple(v) for v in p], fill=0)
-                ld.polygon([tuple(v) for v in p], fill=255)
-    # where the detailed grids are (Israel and around), the coast comes from the heights (~130-500 m)
-    # rather than from the world land shapes (~1 km): sea is below 0 m, except in the Jordan rift
-    land = np.asarray(mask) > 127
-    if (G > 0).any():
-        n2 = 2 ** z
-        cols = (np.arange(-Q, S + Q) + 0.5) / S
-        lon = ((x + cols) / n2) * 360 - 180
-        lat = np.degrees(np.arctan(np.sinh(math.pi * (1 - 2 * (y + cols) / n2))))
-        rift = ((lat >= _RIFT[0]) & (lat <= _RIFT[2]))[:, None] & ((lon >= _RIFT[1]) & (lon <= _RIFT[3]))[None, :]
-        lake = np.asarray(lake_mask) > 127
-        # sea: clearly below 0 m, and not a speck (low ground by the coast reads a little below 0)
-        from scipy.ndimage import binary_opening
-        sea = binary_opening((H < -1.5) & ~rift, iterations=3)
-        if Q:                                            # the opening eats a rim: said by its neighbours, not "land"
-            sea[:4], sea[-4:], sea[:, :4], sea[:, -4:] = sea[4], sea[-5], sea[:, 4:5], sea[:, -5:-4]
-        land = np.where(G > 0, ~sea & ~lake, land)
-    whole, land = land, land[Q:Q + S, Q:Q + S]
+    # land: everything else is water
+    # (its outline is a continent's, a third of a tile's time: not drawn where the detailed grid says every pixel)
+    lake = _filled("ne_lakes", b, z, x, y, S, 0, lambda r: r <= z + 3)
+    n2 = 2 ** z
+    cols = (np.arange(S) + 0.5) / S
+    lon, lat = ((x + cols) / n2) * 360 - 180, np.degrees(np.arctan(np.sinh(math.pi * (1 - 2 * (y + cols) / n2))))
+    land = _land_of(H, G, lat, lon, lake, lambda: _filled("ne_land", b, z, x, y, S, 0)) & ~lake
     mask = Image.fromarray((land * 255).astype(np.uint8), "L")
     sea_img = Image.new("RGB", (S, S), water)
-    if scenic and not land.all():
-        from scipy.ndimage import distance_transform_edt
-        shore = np.minimum(distance_transform_edt(~whole) if whole.any() else np.full(whole.shape, float(P)), P)[Q:Q + S, Q:Q + S]
-        sea_img = Image.fromarray(np.clip(natural.water(shore[::2, ::2], z, x, y, S // 2, dark), 0, 255).astype(np.uint8), "RGB").resize((S, S), Image.Resampling.BILINEAR)
     img = Image.composite(img, sea_img, mask)
     d = ImageDraw.Draw(img)
     k = S / 256
@@ -387,7 +627,7 @@ def render_tile(style: str, z: int, x: int, y: int, deep: bool = False) -> Optio
         return out
     ne_roads = _visible("ne_roads", b, pad, outside)
     osm_roads = _visible("osm_roads", b, pad)
-    pal = _ROADS_LAND[dark] if scenic else _ROADS[dark]
+    pal = _ROADS[dark]
     min_zoom = {1: 5, 2: 7, 3: 10, 4: 11}
     for cls in (4, 3, 2, 1):                                     # main roads on top
         if z < min_zoom[cls]:
@@ -401,7 +641,8 @@ def render_tile(style: str, z: int, x: int, y: int, deep: bool = False) -> Optio
     if z >= 10:
         lines(_visible("osm_runways", b, pad), _RUNWAY[dark], k * (2 + (z - 10) * 2.2))
 
-    img = img.resize((256, 256), Image.Resampling.LANCZOS)
+    if size != S:
+        img = img.resize((size, size), Image.Resampling.LANCZOS)
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=88, optimize=True)
     return buf.getvalue()
@@ -457,9 +698,14 @@ def terrain_tile(z: int, x: int, y: int) -> Optional[bytes]:
         return None
     d = 180 / 2 ** z
     w, n = -180 + x * d, 90 - y * d
-    lon = np.linspace(w, w + d, TERRAIN_SIZE)
-    lat = np.clip(np.linspace(n, n - d, TERRAIN_SIZE), -85, 85)
-    H, G = _sample_grid(lat, lon, d / (TERRAIN_SIZE - 1))
+    # with a margin: from near the known heights are smoothed between, and a tile smoothed by itself alone ended a metre off the
+    # next - the sky was seen through the crack
+    st, m = d / (TERRAIN_SIZE - 1), 72 if d / (TERRAIN_SIZE - 1) < 0.02 else 0
+    k = np.arange(-m, TERRAIN_SIZE + m)
+    H, G = _sample_grid(np.clip(n - k * st, -85, 85), w + k * st, st)
+    cut = slice(m, m + TERRAIN_SIZE)
+    H, G = H[cut, cut], G[cut, cut]
+    lon, lat = (w + k * st)[cut], np.clip(n - k * st, -85, 85)[cut]
     step_m = d / (TERRAIN_SIZE - 1) * 111_320
     if step_m < 5_000 and (G == 0).any():                # P5: where only the world grid had it, finer sources
         LA, LO = np.meshgrid(lat, lon, indexing="ij")
@@ -480,7 +726,7 @@ def ground_at(lat: np.ndarray, lon: np.ndarray, step_m: Optional[float] = None, 
     _load()
     out = np.full(len(lat), np.nan, dtype=np.float32)
     for g in reversed(_grids or []):
-        if g["name"] == "world":
+        if g["name"].startswith("world"):                          # (a person's own files before either of the world's grids)
             todo = np.isnan(out)
             if todo.any():
                 out[todo] = _extra_heights(lat[todo], lon[todo], step_m, fetch)
@@ -493,7 +739,9 @@ def ground_at(lat: np.ndarray, lon: np.ndarray, step_m: Optional[float] = None, 
         h = g["h"]
         c0 = np.clip(np.floor(ci).astype(int), 0, h.shape[1] - 2)
         r0 = np.clip(np.floor(ri).astype(int), 0, h.shape[0] - 2)
-        fc, fr = np.clip(ci - c0, 0, 1), np.clip(ri - r0, 0, 1)
+        h, r_, c_ = _cells(h, r0, c0)
+        r0, c0 = r0 - r_, c0 - c_
+        fc, fr = np.clip(ci - c0 - c_, 0, 1), np.clip(ri - r0 - r_, 0, 1)
         v = (h[r0, c0] * (1 - fc) * (1 - fr) + h[r0, c0 + 1] * fc * (1 - fr)
              + h[r0 + 1, c0] * (1 - fc) * fr + h[r0 + 1, c0 + 1] * fc * fr)
         out[todo] = v
@@ -563,6 +811,13 @@ def elevation_files() -> List[dict]:
         if side:
             out.append({"name": n, "lat": key[0], "lon": key[1], "step": round(111_320 / (side - 1), 1)})
     return out
+
+
+def own_heights() -> str:
+    """Changes with the person's own elevation files: a landscape drawn over them is another picture. "" with none."""
+    import hashlib
+    f = [(q["name"], q["step"]) for q in elevation_files()]
+    return "-" + hashlib.md5(repr(f).encode()).hexdigest()[:6] if f else ""
 
 
 def _hgt_key(name: str) -> Optional[Tuple[int, int]]:
@@ -738,7 +993,7 @@ def step_at(lat: float, lon: float) -> float:
     Never fetches."""
     _load()
     for g in reversed(_grids or []):
-        if g["name"] == "world":
+        if g["name"].startswith("world"):
             continue
         s, w, n, e = g["b"]
         if s <= lat <= n and w <= lon <= e:
@@ -752,5 +1007,5 @@ def step_at(lat: float, lon: float) -> float:
     y = int((1 - math.asinh(math.tan(math.radians(max(-85.0, min(85.0, lat))))) / math.pi) / 2 * nz)
     if os.path.isfile(_tr_path(TERRARIUM_Z, x, y)):
         return float(round(156_543.0 * math.cos(math.radians(lat)) / nz))
-    world = next((g for g in (_grids or []) if g["name"] == "world"), None)
+    world = next((g for g in reversed(_grids or []) if g["name"].startswith("world")), None)
     return float(round((world["step"] if world else 0.1) * 111_320))

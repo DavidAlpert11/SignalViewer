@@ -24,6 +24,7 @@ export default function ReportParts({ block, ready, selected, own_ }: { block: (
   const allConditions = useApp((s) => s.ws.conditions);
   const version = useApp((s) => s.runs.map((r) => r.id + ":" + (r.version ?? "")).join(","));
   const notes = useApp((s) => (s.ws.notes ?? []).length > 0);
+  const aboutKey = useApp((s) => JSON.stringify(s.ws.report?.doc?.about ?? null));          // the recordings the report is about: what is offered is theirs
   const [scan, setScan] = useState<ReportScan | null>(null);
   // a flight whose tick was taken off stays off: the library is made anew each time it is shown, its choices hold for the files that are open
   const files = useApp((s) => s.runs.filter((r) => r.format !== "derived").map((r) => r.id).join(","));
@@ -42,7 +43,7 @@ export default function ReportParts({ block, ready, selected, own_ }: { block: (
     let gone = false;
     reportScan().then((r) => { if (!gone) setScan(r); }).catch(() => { if (!gone) setScan(null); });
     return () => { gone = true; };
-  }, [version, streamsKey]);
+  }, [version, streamsKey, aboutKey]);
   // TM0: the ready reports and their texts come from the server (one builder with the command line)
   const [readyList, setReady] = useState<ReadyReport[]>([]);
   // TM4: the kinds the map's objects were set to choose the ready report's profile

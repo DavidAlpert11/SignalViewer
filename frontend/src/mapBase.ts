@@ -27,6 +27,9 @@ export function effectiveBase(chosen: GeoBase, networkOff: boolean): Exclude<Geo
   return chosen;
 }
 
+/** What a picture or a page is drawn on: the drawn ground says "+photo" when a real photo on this computer may lie over it. */
+export const withPhoto = (b: string, on: boolean): string => (on && isOwnBase(b) ? `${b}+photo` : b);
+
 /** A saved layer value this version knows (sessions, the UI's settings). */
 export const knownBase = (b: unknown): b is GeoBase => typeof b === "string" && ((GEO_BASES as string[]).includes(b) || /^my:[\w-]+$/.test(b));
 

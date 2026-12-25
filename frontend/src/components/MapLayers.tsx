@@ -4,6 +4,7 @@ import { useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { effectiveBase, isOnlineBase, isPhotoBase, type GeoBase, isOwnBase, tileSrc } from "../mapBase";
 import { removeMyMap, tileAt, useLayerDown, useMyMaps } from "../mapLayers";
+import { softwareWebGL } from "./globe3dParts";
 import KeepAreaDialog, { type AreaOf } from "./KeepAreaDialog";
 import MyMapDialog from "./MyMapDialog";
 
@@ -25,7 +26,7 @@ export default function MapLayers({ where, areaOf }: {
   const netOff = useApp((s) => s.offlineOnly || s.offlineForced);
   const forced = useApp((s) => s.offlineForced);
   const dark = useApp((s) => s.theme) === "dark";
-  const borders = useApp((s) => s.geoBorders);
+  const borders = useApp((s) => s.geoBorders), photoOn = useApp((s) => s.geoPhoto);
   const mine = useMyMaps();
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<"keep" | "add" | null>(null);
@@ -111,7 +112,10 @@ export default function MapLayers({ where, areaOf }: {
             <label className="acheck ml-borders" title={t("geoBordersHint")}>
               <input type="checkbox" checked={borders} onChange={(e) => useApp.setState({ geoBorders: e.target.checked })} />{t("geoBorders")}</label>
           )}
+          {isOwnBase(shown) && <label className="acheck ml-photo" title={t("mlPhotoHint")}>
+            <input type="checkbox" checked={photoOn} onChange={(e) => useApp.setState({ geoPhoto: e.target.checked })} />{t("mlPhoto")}</label>}
           <p className="ml-note">{t(netOff ? "mlOffNote" : "mlOnlineNote")}</p>
+          {softwareWebGL() && <p className="ml-note ml-light">{t("globeLightHint")}</p>}
           <div className="ml-actions">
             <button className="btn sm" onClick={() => { setOpen(false); setDialog("keep"); }}>{t("mlKeep")}</button>
             <button className="btn sm ghost" onClick={() => { setOpen(false); setDialog("add"); }}>{t("mlAdd")}</button>

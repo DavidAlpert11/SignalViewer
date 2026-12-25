@@ -168,7 +168,7 @@ def test_a_coarse_ground_says_so(tmp_path):
     try:
         assert sd["step"] > 1000
         page = scene3d.build_html(sd, fallback_png=b"x")
-        assert "Only coarse heights here" in page and '"step":11132' in page
+        assert "Only coarse heights here" in page and '"step":3711' in page
     finally:
         client.delete(f"/api/runs/{run}")
 

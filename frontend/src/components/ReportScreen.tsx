@@ -17,11 +17,10 @@ import { refFor, wordAt } from "../formulaRefs";
 import { fuzzySort } from "../fuzzy";
 import { duplicateLines, indentLines, moveLines, newHistory, pastedFromPowerPoint, record, redo, toggleComment, undo, type History, type Snap } from "../editText";
 import { sendReportToConfluence } from "../clip";
-import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docOf, docText, isLatexDoc, metaOf, plotRef, aboutOf, reportRuns, reportSaver, sweepForReport, tabRef } from "../reportDoc";
+import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docOf, docText, isLatexDoc, metaOf, plotRef, aboutOf, madeAs, reportRuns, reportSaver, sweepForReport, tabRef } from "../reportDoc";
 import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
-import { exportLibrary, fileBase, importLibrary, mapProfile, readyDoc, readyInsert, readyReports, remakeReady, reportScan, saveMineAsk } from "../reportReady";
-import { mapKinds } from "../mapProfile";
+import { exportLibrary, fileBase, importLibrary, putReady, saveMineAsk, wasOpen, writeReady } from "../reportReady";
 import DemoGuide from "./DemoGuide";
 
 type View = "write" | "both" | "show";
@@ -44,11 +43,10 @@ export async function markdownToLatex(md: string, lang: "en" | "he", title: stri
 const FUNCS = [...DOC_STATS, "at", "stretches", "holds"];
 
 /** Commit the text (one undo step per pause in typing, or when the editor is left). */
-/** `ready`: the text is this ready report, whole - it is about the recordings that are open now. */
-function commitText(text: string, ready?: string) {
+function commitText(text: string) {
   const st = useApp.getState();
-  if (docText(st.ws, st.lang) === text && st.ws.report?.doc && (!ready || st.ws.report.doc.ready?.id === ready)) return;
-  st.commit((w) => { w.report = { ...metaOf(w, st.lang), doc: ready ? readyDoc(w, text, ready) : docOf(w, text) }; return w; });
+  if (docText(st.ws, st.lang) === text && st.ws.report?.doc) return;
+  st.commit((w) => { w.report = { ...metaOf(w, st.lang), doc: docOf(w, text) }; return w; });
 }
 
 /** Put text at the editor's caret (the library, the value form, a toolbar button) - or at the end. */
@@ -83,6 +81,8 @@ const SCROLL_JS = "<script>(function(){var out=function(e){var a=e.target.closes
 
 /** An address in a report, pressed in its preview: the user's own browser, a tab of its own - only a web page or a mail. */
 const openOutside = (url: unknown) => { if (typeof url === "string" && /^(https?:\/\/|mailto:)\S/i.test(url)) window.open(url, "_blank", "noopener"); };
+
+const failed = (e: unknown) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
 
 export default function ReportScreen() {
   const t = useT();
@@ -159,13 +159,13 @@ export default function ReportScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [updating, setUpdating] = useState(false);
-  const [cover, setCover] = useState(false);                     // another report took this one's place: the old one is not to be read as the new
   const [caret, setCaret] = useState(0);
   const [help, setHelp] = useState(false);
   const ed = useRef<HTMLTextAreaElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const scrollY = useRef(0);
   const typing = useRef(false);
+  const writing = useApp((s) => s.reportWriting);
   const latex = isLatexDoc(text);
   useEffect(() => { api.reportTexStatus().then(setTex).catch(() => {}); }, []);
 
@@ -197,12 +197,11 @@ export default function ReportScreen() {
         } else {
           setPdf(null); setTexErr(null);
           setHtml(r.html ?? "");
-          setCover(false);
           useApp.setState({ reportPreviewHtml: r.html ?? "" });
         }
       } catch (e) {
-        if (!gone) { setProblems([String((e as Error).message)]); setCover(false); }
-      } finally { if (!gone) setUpdating(false); }
+        if (!gone) setProblems([String((e as Error).message)]);
+      } finally { if (!gone) { setUpdating(false); if (useApp.getState().ws.report?.doc?.text === text) useApp.setState({ reportWriting: false }); } }
     }, isLatexDoc(text) ? 1500 : 500);
     return () => { gone = true; clearTimeout(id); };
   }, [text, view, meta.lang, meta.theme, version, ws.tabs, ws.notes, ws.conditions]);
@@ -230,21 +229,18 @@ export default function ReportScreen() {
     put(p);
   };
 
-  // RE2: a ready report replaces a report nobody wrote yet, else goes in at the caret (without its title)
-  // one of the app's own (`id`) takes the place of one already there - two reports in one page were nobody's wish (one Undo brings back what was written)
+  // RE2: a ready report takes the place of the one that is there (one Undo): two reports one over the other are nobody's
+  const followed = () => { typing.current = false; };        // the text comes from outside now: the editor shows what is stored
   const ready = (doc: string, id?: string) => {
     if (latex) {                                     // RE3: a ready report into a LaTeX report - as LaTeX
       void markdownToLatex(doc, meta.lang, "", true).then((x) => block(x)).catch((e) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) }));
       return;
     }
     const untouched = !ws.report?.doc || text.trim() === defaultDocText({ ...ws, report: { ...meta, doc: undefined } }, lang).trim() || !text.trim();
-    const old = ws.report?.doc?.ready, r = readyInsert(doc, untouched || (!!id && (!!old || /\[\[(answer|bottomline)/.test(text))));
-    if (r.replace) {
-      typing.current = false; setText(r.text); commitText(r.text, id);
-      if (r.text.trim() !== text.trim()) setCover(true);
-      if (!untouched && old?.text.trim() !== text.trim()) useApp.getState().toast({ kind: "info", text: t("rdReplaced"), undoesWs: true, action: { label: t("undo"), run: () => useApp.getState().undo() } });
-    }
-    else block(r.text.trim());
+    if (!untouched) commitText(text);                // what was typed a moment ago is what Undo brings back
+    followed();
+    setText(doc);
+    putReady(doc, meta.lang, id, undefined, !untouched);
   };
   // R48-C8: opened from Sweeps with a table or study open, on the report nobody wrote yet - the Sweeps report is the
   // first thing offered, one click (ready(): one Undo); a report already written is never replaced
@@ -253,12 +249,7 @@ export default function ReportScreen() {
   const sweepNames = reportFrom === "sweeps" ? sweepForReport()?.names() ?? [] : [];
   const untouchedNow = !latex && (!ws.report?.doc || !text.trim() || text.trim() === defaultDocText({ ...ws, report: { ...meta, doc: undefined } }, lang).trim());
   const offerSweeps = !startGone && sweepNames.length > 0 && untouchedNow;
-  const startSweeps = async () => {
-    const scan = await reportScan();
-    const list = await readyReports(scan, meta.lang, { sweeps: sweepNames }, (ws.notes ?? []).length > 0);
-    const r = list.find((x) => x.id === "sweeps");
-    if (r) ready(r.text, r.id);
-  };
+  const startSweeps = () => writeReady("sweeps", undefined, false).catch(failed);
   // RP-1 (owner, 2026-12-22): a report nobody wrote yet offers the automatic report itself - the most useful click was
   // a grey row of the library. One card, as Sweeps' above; *Start empty* leaves a blank page (Undo brings the default back)
   const real = runs.filter((r) => r.format !== "derived");
@@ -267,27 +258,29 @@ export default function ReportScreen() {
   // WA-4: the report stays about the recordings it was written about; the others open now are said, and taken in by a press
   const mine = reportRuns(ws, runs);
   const names = (xs: string[]) => xs.slice(0, 4).map((x) => `\u2068${x}\u2069`).join(", ") + (xs.length > 4 ? " …" : "");
-  // a recording of it was closed, and nobody wrote in it: made again of those that are open, with its title and its parts
-  const gone = mine.missing.length > 0 && mine.runs.length > 0 && !mine.others.some((r) => mine.runs.includes(r)) ? mine.missing.join("|") : "", readyNow = ws.report?.doc?.ready;
-  useEffect(() => {
-    if (!gone || !readyNow || typing.current || readyNow.text.trim() !== text.trim()) return;
-    let left = false;
-    void remakeReady(readyNow.id, meta.lang).then((x) => { if (!left && x) { setText(x); setCover(true); } });
-    return () => { left = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gone, readyNow?.id]);
   const takeIn = () => { commitText(text); useApp.getState().commit((w) => { if (w.report?.doc) w.report.doc.about = aboutOf(useApp.getState().runs); return w; }); };
-  const autoName = real.length === 1 ? real[0].name : t("rdStartAutoFiles", { n: real.length });
-  const startAuto = async () => {
-    const st = useApp.getState();
-    try {
-      const scan = await reportScan();
-      const list = await readyReports(scan, meta.lang, { sweeps: sweepForReport()?.names() ?? [], top: st.diffTop, small: st.diffSmall,
-        profile: mapProfile(mapKinds(ws.tabs)) }, (ws.notes ?? []).length > 0);
-      const r = list.find((x) => x.id === "auto") ?? list[0];
-      if (r) ready(r.text, r.id);
-    } catch (e) { st.toast({ kind: "error", text: String((e as Error).message) }); }
+  // which of the open recordings: all, or one - a person with two files open wants a report of one of them (a report not written yet: `pick`)
+  const [pick, setPick] = useState("");
+  const about = fresh ? real.filter((r) => !pick || r.id === pick) : mine.runs;
+  const which = about.length === real.length ? "" : about.length === 1 ? about[0].id : "some";
+  const autoName = about.length === 1 ? about[0].name : t("rdStartAutoFiles", { n: about.length });
+  const startAuto = () => writeReady("auto", about.length ? about : real, false).catch(failed);
+  const choose = (id: string) => {
+    const of = real.filter((r) => !id || r.id === id);
+    if (fresh) { setPick(id); return; }
+    commitText(text);
+    const as = madeAs(useApp.getState().ws);
+    if (as) { followed(); void writeReady(as, of).catch(failed); return; }      // still the app's own: written again for them
+    useApp.getState().commit((w) => { if (w.report?.doc) w.report.doc.about = aboutOf(of); return w; });
   };
+  // one of its recordings was closed: a report nobody wrote in is written again without it - its name, and what compared it, stood there in red
+  const names_ = mine.missing.join("|"), restoring = useApp((s) => s.restoring);
+  useEffect(() => {
+    const st = useApp.getState(), as = madeAs(st.ws);
+    if (names_ && !restoring && as && text === st.ws.report?.doc?.text && names_.split("|").every((n) => wasOpen.has(n))) void writeReady(as, reportRuns(st.ws, st.runs).runs, true).catch(failed);
+    for (const r of st.runs) wasOpen.add(r.name);
+  }, [names_, restoring, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const again = () => { commitText(text); const as = madeAs(useApp.getState().ws); if (as) void writeReady(as, mine.runs).catch(failed); };
   const startEmpty = () => { ready(""); setStartGone(true); };          // an untouched report is replaced - by a blank page
   // RE2: a picture kept in the session (downscaled), written ![name](asset:<id>) where the cursor is
   const addPictures = async (files: File[]) => {
@@ -491,6 +484,14 @@ export default function ReportScreen() {
         {/* RP-1 (owner, 2026-12-22): the report's language beside the export (it is what the file will be written in, not
             a setting of the screen); ONE save control - the page (Markdown) or the PDF (LaTeX) as its main half, every
             other format under its ▾ (no format twice; "PDF (LaTeX)" only for a LaTeX report) */}
+        {real.length > 1 && !latex && (
+          <label className="rd-which" title={t("rdWhichHint")}><span className="hint">{t("rdWhich")}</span>
+            <select value={which} aria-label={t("rdWhich")} onChange={(e) => choose(e.target.value)}>
+              <option value="">{t("rdWhichAll", { n: real.length })}</option>
+              {which === "some" && <option value="some">{t("rdWhichSome", { n: about.length })}</option>}
+              {real.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select></label>
+        )}
         <select className="rd-lang" title={t("rdReportLangHint")} aria-label={t("reportLang")} value={meta.lang}
           onChange={(e) => setMeta({ lang: e.target.value as "en" | "he" })}>
           <option value="en">English</option><option value="he">עברית</option>
@@ -556,7 +557,7 @@ export default function ReportScreen() {
       {(mine.others.length > 0 || mine.missing.length > 0) && (
         <p className="rd-about hint" role="status">
           {t("rdAbout", { list: names(mine.runs.map((r) => r.name)) })}
-          {mine.missing.length > 0 && <> {t("rdAboutMissing", { list: names(mine.missing) })}</>}
+          {mine.missing.length > 0 && <> {t("rdAboutMissing", { list: names(mine.missing) })}{madeAs(ws) && <>{" "}<button className="linklike rd-about-again" onClick={again}>{t("rdAboutAgain")}</button></>}</>}
           {mine.others.length > 0 && <> {t(mine.others.length === 1 ? "rdAboutOther" : "rdAboutOthers", { n: mine.others.length, list: names(mine.others.map((r) => r.name)) })}{" "}
             <button className="linklike rd-about-add" onClick={takeIn}>{t("rdAboutAdd")}</button></>}
         </p>
@@ -663,8 +664,8 @@ export default function ReportScreen() {
         )}
         {view !== "write" && !latex && (
           <section className="rd-preview">
-            {html && cover && <div className="rd-stale" role="status"><span>{t("rdStale")}</span></div>}
-            {html ? <iframe ref={frame} title={t("reportPreview")} sandbox="allow-scripts" className="rd-frame"
+            {updating && !writing && html && <p className="rd-old" role="status">{t("rdOld")}</p>}
+            {writing ? <p className="empty-state rd-writing" role="status">{t("rdWriting", { name: autoName })}</p> : html ? <iframe ref={frame} title={t("reportPreview")} sandbox="allow-scripts" className="rd-frame"
               srcDoc={html.replace("</body>", SCROLL_JS + "</body>")}
               onLoad={() => frame.current?.contentWindow?.postMessage({ svDocScrollTo: scrollY.current }, "*")} />
               : <p className="empty-state">{t("rdUpdating")}</p>}

@@ -70,15 +70,29 @@ def tiles_reach(src: str):
     return {"down": tiles.down(src)}
 
 
+@router.get("/api/photo/here")
+def photo_here(lat: float, lon: float):
+    """Is there a real photo of this place on this computer already? Its name, or null. Asks nobody."""
+    from app import mymaps, photo
+    src = photo.covers(lat, lon)
+    m = mymaps.get(src) if src and mymaps.is_mine(src) else None
+    return {"src": src, "name": m["name"] if m else ""}
+
+
 @router.get("/api/tiles/{src}/{z}/{x}/{y}")
-async def map_tile(src: str, z: int, x: int, y: int, cached: int = 0):
+async def map_tile(src: str, z: int, x: int, y: int, cached: int = 0, hd: int = 0, sun: str = "", dark: int = 0):
     """A map tile (cached on disk). 204 (no content, nothing in the browser's console) when it could exist but is
     offline and not cached: the map then draws its offline state (R48-E5); 404 for an unknown source or a tile off
     the grid / beyond the source's zoom - a real mistake. `cached=1` (M1: the background picker's thumbnails): an online layer's tile only if
-    it is on the disk already - opening the picker never downloads anything."""
+    it is on the disk already - opening the picker never downloads anything. Drawn tiles: `hd` twice as sharp, `sun=e` the
+    landscape lit from the east."""
     from fastapi.responses import Response
 
     from app.tiles import tile
+    if src == "photo":                                    # a real photo already on this computer (app/photo.py): soft edges, never fetched
+        from app import photo
+        got = await asyncio.to_thread(photo.png, z, x, y, bool(dark))
+        return Response(content=got, media_type="image/webp", headers={"Cache-Control": "max-age=300"}) if got else Response(status_code=204)
     if cached and (src in tiles_sources() or src.startswith("my:")):
         from app import mapimage
         data = await asyncio.to_thread(mapimage._cached_online, src, z, x, y)
@@ -86,7 +100,7 @@ async def map_tile(src: str, z: int, x: int, y: int, cached: int = 0):
             return Response(status_code=404)
         media = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
         return Response(content=data, media_type=media, headers={"Cache-Control": "no-store"})
-    r = await asyncio.to_thread(tile, src, z, x, y)
+    r = await asyncio.to_thread(tile, src, z, x, y, False, 512 if hd else 256, sun == "e")
     if r is None:
         from app.tiles import addressable
         return Response(status_code=204 if addressable(src, z, x, y) else 404)

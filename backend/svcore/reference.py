@@ -376,5 +376,5 @@ def together(navs: Sequence[Tuple[Dict, Track]]) -> Optional[Dict[str, Any]]:
         left = [float(max(D[i, j, k] for i in range(n) for j in range(n) if i != q and j != q)) for q in range(n)]
         q = int(np.argmin(left))
         if left[q] * 3 <= far[k]:
-            out.update(odd=names[q], rest=left[q])
+            out.update(odd=names[q], rest=left[q], **{"from": names[int(np.argmax(D[q, :, k]))]})
     return out

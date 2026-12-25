@@ -4,7 +4,7 @@ import { recordingOf } from "./recordings";
 import { laneInPlot, laneName } from "./stripRows";
 import { translate, type Lang } from "./i18n";
 import { lineLook, setpointsIn } from "./desired";
-import { effectiveBase } from "./mapBase";
+import { effectiveBase, withPhoto } from "./mapBase";
 import { withLineTracks } from "./mapDefaults";
 import { trackRequest, isMapPlot, mapCamera, recordingOf as runOfId } from "./mapObjects";
 import { shownKind, statedReach } from "./movingParts";
@@ -38,7 +38,7 @@ function geoSpec(plot: Plot) {
       ...(o.aim ? { aim: o.aim } : {}),
       ...(o.hidden ? { hidden: true } : {}) })),   // P6: pictures skip it, the pages start with it hidden
     ...pairNames(plot),
-    base: effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced),
+    base: withPhoto(effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced), st.geoPhoto),
     cursor: st.cursor.on && st.cursor.t1 !== null ? st.cursor.t1 : null,
     places: placesSpec(),
     // P8: how the pages and pictures draw it - names, the track's width, distances in metres or feet / NM

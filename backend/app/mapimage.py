@@ -109,6 +109,7 @@ def attribution_in(text: str, lang: str) -> str:
 
 
 def attribution(src: str) -> str:
+    src = src.replace("+photo", "")
     if src.startswith("my:"):
         from app import mymaps
         return mymaps.attribution(src)
@@ -116,6 +117,7 @@ def attribution(src: str) -> str:
 
 
 def max_zoom(base: str) -> int:
+    base = base.replace("+photo", "")
     if base in ("offline", "land"):
         return basemap.DEEP_ZOOM                  # A4: drawn sharp past its data's last level (tile_bytes)
     if base.startswith("my:"):
@@ -147,7 +149,15 @@ def _cached_online(src: str, z: int, x: int, y: int) -> Optional[bytes]:
 
 
 def tile_bytes(base: str, dark: bool, z: int, x: int, y: int) -> Tuple[Optional[bytes], str]:
-    """(image bytes, the layer it came from): the chosen online layer from the cache, else the offline map."""
+    """(image bytes, the layer it came from): the chosen online layer from the cache, else the offline map. "land+photo": the
+    drawn ground with the real photo that is on this computer over it (app/photo.py) - both said: "land+satellite"."""
+    if base.endswith("+photo"):
+        from app import photo
+        data, src = tile_bytes(base[:-6], dark, z, x, y)
+        if data:
+            data, own = photo.over(data, z, x, y, dark)
+            src += f"+{own}" if own else ""
+        return data, src
     if base == "land":
         got = tiles.tile("offline_land_dark" if dark else "offline_land", z, x, y, deep=True)
         return (got[0] if got else None), "land"

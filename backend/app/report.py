@@ -783,7 +783,8 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
     viewer.js, the theme button, the replay bar when there is one. `hint` False: the page places the zoom hint
     itself, beside its first live plot (R48-C7) - or has none."""
     lang = req.get("lang", "en")
-    title = html.escape(req.get("title") or "Signal Viewer report")
+    from app.reportdoc import names_ltr
+    title = html.escape(names_ltr(req.get("title") or "Signal Viewer report"))
     data_json = json.dumps(shared_times(payload), separators=(",", ":")).replace("</", "<\\/")
     from app import report_brand                 # TR20: the report's signature (off by default: today's header)
     b = None if clip else report_brand.brand(req)

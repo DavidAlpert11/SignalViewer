@@ -20,7 +20,7 @@ import { processSection } from "./reportProcess";
 import { investigationSections } from "./investigation";
 import { replayInfo } from "./replay";
 import { usedAssets } from "./reportPaste";
-import { effectiveBase } from "./mapBase";
+import { effectiveBase, withPhoto } from "./mapBase";
 import { isMapPlot, recordingOf as runOfId } from "./mapObjects";
 
 type Lang = "en" | "he";
@@ -136,8 +136,17 @@ export function docOf(ws: Workspace, text: string, own = ws.report?.doc?.own): R
   const mine = own && [sweepTitle(text), own].find((x) => x && headingOf(x).test(text));
   const doc = ws.report?.doc;
   const about = doc?.text.trim() && doc.about ? doc.about : aboutOf(useApp.getState().runs);
-  return { v: 1, text, ...(about.length && text.trim() ? { about } : {}), ...(mine ? { own: mine } : {}), ...(doc?.ready && text.trim() === doc.ready.text.trim() ? { ready: doc.ready } : {}) };
+  const made = doc?.made && doc.made.key === textKey(text) ? { made: doc.made } : {};
+  return { v: 1, text, ...(about.length && text.trim() ? { about } : {}), ...(mine ? { own: mine } : {}), ...made };
 }
+/** A short mark of a text: is it still the one the app wrote? */
+export function textKey(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return `${text.length}.${h.toString(36)}`;
+}
+/** The ready report a report still is, word for word (null: it was written in, or by hand). */
+export const madeAs = (ws: Workspace): string | null => { const d = ws.report?.doc; return d?.made && d.made.key === textKey(d.text) ? d.made.id : null; };
 
 /** WA-4: the recordings a report's parts read: those it was written about (by path, else by name) that are open - every
  *  open recording for a report that names none, or when none of its own is open (`missing`: those of its own not open;
@@ -245,7 +254,7 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
     const runs = reportRuns(ws, st.runs).runs.map((r) => r.id);
     // the map layer the app shows: a part's map is drawn on it (from the tiles kept), as a plot's map is
     return { kind: "part", part: head, arg: name.slice(head.length).trim(), opts: raw2, runs, src: raw,
-      mapBase: effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced),
+      mapBase: withPhoto(effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced), st.geoPhoto),
       ...(head === "trajectory" ? { appMaps: mapsShown(ws, runs, lang) } : {}),
       ...(head === "messages" && ws.messageStreams?.length ? { streams: ws.messageStreams } : {}),
       ...(head === "sweep" ? sweepItem(name.slice(head.length).trim(), lang) : {}) };

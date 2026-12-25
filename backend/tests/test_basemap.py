@@ -10,6 +10,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from fastapi.testclient import TestClient  # noqa: E402
 
+import numpy as np  # noqa: E402
 from app import basemap  # noqa: E402
 from app.main import app  # noqa: E402
 
@@ -126,3 +127,12 @@ def test_the_world_outline_is_not_drawn_where_the_detailed_grid_covers_the_tile(
         return "ne_land" in asked
     assert not drawn(12, 32.7, 34.9) and not drawn(12, 32.7, 34.45)          # Israel: land and sea
     assert drawn(7, 41.4, 2.2) and drawn(4, 32.7, 34.9)                      # Barcelona; a tile wider than the detailed grid
+
+
+def test_the_grounds_tiles_meet_without_a_crack():
+    """From near, two tiles of the 3D ground ended up to a metre apart at their common edge: the sky was seen between them."""
+    for lat, lon, z in ((32.785, 35.647, 16), (32.785, 35.647, 19), (47.4, 8.5, 14), (45.95, 7.6, 11), (0.0, 25.0, 9)):
+        n = 2 ** z
+        x, y = int((lon + 180) / 180 * n), int((90 - lat) / 180 * n)
+        a, b, c = (np.frombuffer(basemap.terrain_tile(z, *q), dtype=np.float32).reshape(65, 65) for q in ((x, y), (x + 1, y), (x, y + 1)))
+        assert np.abs(a[:, -1] - b[:, 0]).max() < 0.02 and np.abs(a[-1] - c[0]).max() < 0.02, z

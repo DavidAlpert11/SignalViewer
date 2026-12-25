@@ -65,7 +65,7 @@ def test_findings_alone_are_observations_never_a_fail(tmp_path):
     said = [ln.replace("\u2068", "").replace("\u2066", "").replace("\u2069", "") for ln in top.splitlines() if ln[:3] in ("1. ", "2. ", "3. ", "4. ")]
     # REP: at most three sentences, the heaviest first; what came in the same stretch is named with it, no event's code
     assert 1 <= len(said) <= 3 and said[0].startswith("1. **RATE.R was up to 73.5 deg/s away from its command**, at 139.9 s, for 5.9 s (137.4 – 143.3 s), in AUTO")
-    assert "At the same time: " in said[0] and "ATT.Pitch away from its command" in said[0] and "RATE.P away from its command" in said[0] and "E7bcee675" not in top
+    assert "At the same time: " in said[0] and "VIBE[0].VibeY out of its level" in said[0] and "RATE.P away from its command" in said[0] and "E7bcee675" not in top
     assert "| ⚠ | Vibration above 30" in md                                              # [[verdicts | all]]: the observations
 
 

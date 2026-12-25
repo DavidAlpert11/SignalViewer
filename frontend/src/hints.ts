@@ -9,7 +9,7 @@ import { wantsInstruments, wantsMatrix } from "./fewer";
 import { quickOpItems } from "./quickOps";
 
 const SEEN = "hintsSeen", OFF = "hintsOff";
-export type HintId = "chips2" | "span" | "made" | "twofiles" | "mvTop" | "mvSpan" | "mvRuns" | "mvLine" | "mvInst";
+export type HintId = "chips2" | "span" | "made" | "twofiles" | "mvTop" | "mvSpan" | "mvRuns" | "mvLine" | "mvInst" | "photo";
 
 // (also a page made headless by `signalviewer-cli render`)
 const automated = () => (typeof navigator !== "undefined" && !!(navigator as { webdriver?: boolean }).webdriver)

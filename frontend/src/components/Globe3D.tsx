@@ -14,7 +14,9 @@ import "cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css";
 import { api, type MovingParts } from "../api";
 import { cornerNormals, modelFields, requestMesh, useMeshVersion } from "../placeModel";
 import { actions, activeTab, mapGhost, mapSpan, pickPath, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
-import { sunMoment } from "../sun";
+import { sunInEast, sunMoment } from "../sun";
+import { horizonOf, withSky } from "../sky";
+import { useMapPhoto } from "../mapPhoto";
 import { isPhotoBase, useMapBase, isOwnBase, tileSrc } from "../mapBase";
 import { globeImage, mapSeen, mapCameraNow, mapFly, mapLook, mapObjectAt, type FlyTarget, mapTool } from "../globeBridge";
 import { nearestPlace, placeIconSvg, placesBounds, shownPlaces } from "../places";
@@ -76,6 +78,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   // FI 5b: borders and names over the offline map and the photos (the Borders switch of the background picker),
   // and whenever the offline map stands in for an online layer that does not answer
   const borders = useApp((s) => s.geoBorders);
+  const photoOn = useApp((s) => s.geoPhoto), [where, setWhere] = useState<{ lat: number; lon: number } | null>(null), photoAt = useMapPhoto(photoOn && !plain ? where : null);
+  const [east, setEast] = useState(false);                // the sun is in the east: the landscape is lit from there too
+  const photo = photoOn && !plain ? photoAt : null;
   const layerDown = useLayerDown(base, !isOwnBase(base));
   const ownBorders = !plain && (borders && (isOwnBase(base) || isPhotoBase(base))) || layerDown;
   const onPhoto = isPhotoBase(base) && !layerDown;
@@ -231,6 +236,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           baseLayer: false, terrainProvider: terrain, skyBox: false, skyAtmosphere: false, scene3DOnly: true,
           requestRenderMode: true, maximumRenderTimeChange: Infinity, creditContainer: creditRef.current ?? undefined,
           useBrowserRecommendedResolution: true, shadows: false,
+          contextOptions: { webgl: { alpha: true } },         // the sky lies under the canvas (sky.ts)
           // the faint whole track is the only see-through thing: no order-independent translucency
           // (its shader variants were rebuilt every frame while the shown part of a track changed)
           orderIndependentTranslucency: false,
@@ -258,11 +264,20 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           w.scene.shadowMap.maximumDistance = 20000;
           w.scene.globe.shadows = Cz.ShadowMode.RECEIVE_ONLY;
         }
+        if (light) {                                      // a vehicle near the ground stands on it by its shadow (near only: update)
+          w.scene.shadowMap.enabled = false;
+          w.scene.shadowMap.softShadows = false;
+          w.scene.shadowMap.darkness = 0.5;
+          w.scene.shadowMap.size = 1024;
+          w.scene.shadowMap.maximumDistance = 3000;
+          w.scene.globe.shadows = Cz.ShadowMode.RECEIVE_ONLY;
+        }
         if (w.scene.sun) w.scene.sun.show = false;          // (their textures are not shipped)
         if (w.scene.moon) w.scene.moon.show = false;
         w.scene.globe.depthTestAgainstTerrain = true;
+        w.scene.globe.preloadAncestors = false;             // (tiles nobody sees yet are not drawn for)
         w.scene.globe.showGroundAtmosphere = !light;
-        w.scene.fog.enabled = !light;
+        w.scene.fog.enabled = true;                         // the haze of distance - and what it hides is not loaded
         widgetRef.current = w;
         const S0 = scene3.current;
         S0.measure = w.scene.primitives.add(new Cz.PolylineCollection());
@@ -331,6 +346,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // seen from near, the landscape's coarse tiles (far hills, and the first to come) have no border in them: one pixel of the line,
+  // enlarged, painted whole hills yellow
+  const [high, setHigh] = useState(false), linesFrom = base === "land" && !high ? 9 : 0;
   const gridStep = useMemo(() => (plain && Object.keys(tracks).length ? stepOf(tracks) : 0), [plain, tracks]);
   /* map tiles on the ground: the offline map always underneath (it fills in where online tiles fail) */
   useEffect(() => {
@@ -338,11 +356,10 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     if (!cz || !w) return;
     const dark = theme === "dark";
     w.imageryLayers.removeAll();
-    // M5: the sky is the plot's own background (a token); the globe under the tiles a neutral land
-    const plotBg = getComputedStyle(document.documentElement).getPropertyValue("--plot-bg").trim();
-    w.scene.backgroundColor = cz.Color.fromCssColorString(plotBg || (dark ? "#0b1016" : "#ffffff"));
+    // the sky is under the canvas (sky.ts), or the atmosphere; the globe under the tiles a neutral land
+    w.scene.backgroundColor = new cz.Color(0, 0, 0, 0);
     const land = getComputedStyle(document.documentElement).getPropertyValue("--map-land").trim();
-    w.scene.globe.baseColor = cz.Color.fromCssColorString(land || (dark ? "#232c2b" : "#dfe4da"));     // (what is seen until the map's own tiles come)
+    w.scene.globe.baseColor = cz.Color.fromCssColorString(base === "land" && !plain ? (dark ? "#1c2630" : "#8fa2a6") : land || (dark ? "#232c2b" : "#dfe4da"));     // (what is seen until the map's own tiles come)
     if (plain) {
       w.imageryLayers.addImageryProvider(gridProvider(cz, gridStep, dark));
       mapIn.current = true;
@@ -353,18 +370,25 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     const off = dark ? "offline_topo_dark" : "offline_topo";
     const offCredit = "Natural Earth · Terrain Tiles (Mapzen: SRTM, GMTED2010, ETOPO1) · © OpenStreetMap contributors";
     // FI 5b: with Borders on, the offline map's tiles carry the borders (drawn into them here - no layer more)
-    w.imageryLayers.addImageryProvider(bordersInMap && countries
-      ? mapWithBorders(cz, (z, x, y) => `/api/tiles/${off}/${z}/${x}/${y}`, 14, offCredit, countries, mapInk(false), lightMode ? 0.7 : 0.85)
-      : new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${off}/{z}/{x}/{y}`, maximumLevel: 14, tilingScheme: merc, credit: offCredit }));
-    const online = base;                                        // O1: "offline" unless an online layer is chosen
-    if (online !== "offline") {                                // M4: My maps too ("my:<id>", their own last zoom and credit)
-      w.imageryLayers.addImageryProvider(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${encodeURIComponent(tileSrc(online, dark))}/{z}/{x}/{y}`,
-        maximumLevel: layerMaxZoom(online), tilingScheme: merc, ...(isMyMap(online) ? { credit: myMapAttribution(online) } : online === "land" ? { credit: t("mlLandCredit") } : {}) }));
-    }
+    // (hd: a tile twice as sharp, for no more tiles; the landscape covers it all - nothing under it)
+    // with no graphics card the ground is sampled more simply: 60 % more frames a second, a little softer far away
+    const add = (p: import("cesium").ImageryProvider) => w.imageryLayers.add(new cz.ImageryLayer(p, lightMode ? { maximumAnisotropy: 2 } : {}));
+    const own = (src: string, last: number, credit: string, q: string, onDark: boolean) => add(bordersInMap && countries
+      ? mapWithBorders(cz, (z, x, y) => `/api/tiles/${src}/${z}/${x}/${y}?hd=1${q}`, last, credit, countries, mapInk(onDark), lightMode ? 0.7 : 0.85, linesFrom)
+      : new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${src}/{z}/{x}/{y}?hd=1${q}`, maximumLevel: last, tilingScheme: merc, credit }));
+    if (base === "land") own(tileSrc(base, dark), layerMaxZoom(base), t("mlLandCredit"), east ? "&sun=e" : "", true);
+    else own(off, 14, offCredit, "", false);
+    if (!isOwnBase(base))                                       // O1: an online layer chosen by hand; M4: My maps too ("my:<id>", their own last zoom and credit)
+      add(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${encodeURIComponent(tileSrc(base, dark))}/{z}/{x}/{y}`,
+        maximumLevel: layerMaxZoom(base), tilingScheme: merc, ...(isMyMap(base) ? { credit: myMapAttribution(base) } : {}) }));
+    // a real photo of this place that is on this computer already lies over the drawn ground, by itself (app/photo.py)
+    if (photo && isOwnBase(base)) add(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/photo/{z}/{x}/{y}?dark=${dark ? 1 : 0}`,
+      minimumLevel: 0, maximumLevel: 19, tilingScheme: merc, credit: photo.startsWith("my:") ? myMapAttribution(photo) : "Tiles © Esri — Esri, Maxar, Earthstar Geographics, GIS User Community" }));
     // while the first tiles come, the globe enlarges the whole world's: one pixel of a road or a border filled the screen in
     // orange or lilac. The map is shown once they are here (or when none came for 20 s; on a slow computer they come for longer - never past a minute)
     const show = () => { for (let i = 0; i < w.imageryLayers.length; i++) w.imageryLayers.get(i).alpha = 1; mapIn.current = true; w.scene.requestRender(); };
     let late = 0, off2 = () => {};
+    if (base === "land") show();                            // (a coarse tile of the landscape is soft ground: it fills in as it comes)
     if (!mapIn.current) {
       for (let i = 0; i < w.imageryLayers.length; i++) w.imageryLayers.get(i).alpha = 0;
       const done = () => { off2(); window.clearTimeout(late); if (!w.isDestroyed()) show(); };
@@ -374,12 +398,23 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     }
     w.scene.requestRender();
     return () => { off2(); window.clearTimeout(late); };
-  }, [cz, base, theme, bordersInMap, countries, lightMode, t, plain, gridStep]);
+  }, [cz, base, theme, bordersInMap, countries, lightMode, t, photo, east, linesFrom, plain, gridStep]);
   const mapIn = useRef(false);                          // the map's own tiles have been here once
   const tracksRead = useRef(false), framed = useRef(false);  // the tracks were read; the camera stands where it begins (on them, or there is nothing to fit)
   /* until then the camera saw the whole earth from far: a white pane with the names of countries on nothing. The canvas is
      seen from the first frame that has ground in it (or after 20 s, whatever has come) */
   const [arrived, setArrived] = useState(false);
+  // the sky under the canvas follows the horizon (sky.ts); with a graphics card the atmosphere is drawn over it
+  useEffect(() => {
+    const w = widgetRef.current, host = hostRef.current;
+    if (!cz || !w || !host) return;
+    let last = NaN;
+    return w.scene.preRender.addEventListener(() => {
+      const y = Math.round(Math.max(-600, Math.min(4000, horizonOf(w.camera, host.clientHeight))));
+      if (framed.current) { const up = w.camera.positionCartographic.height; setHigh((was) => up > (was ? 1e5 : 1.5e5)); }
+      if (y !== last) { last = y; host.style.setProperty("--horizon", `${y}px`); }
+    });
+  }, [cz]);
   useEffect(() => {
     const w = widgetRef.current;
     if (!cz || !w || arrived) return;
@@ -400,7 +435,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     const hook = window as unknown as { __svGlobeBorders?: { layer: boolean; how: string; names: string[]; zoom: number; passMs: number; tiles: typeof borderTileStats } };
     hook.__svGlobeBorders = { layer: false, how: "", names: [], zoom: NaN, passMs: 0, tiles: borderTileStats };      // for tests
     if (!cz || !w || !ownBorders || !countries) return;
-    const ink = mapInk(onPhoto);
+    const ink = mapInk(onPhoto || base === "land");
     const layer = onPhoto ? w.imageryLayers.addImageryProvider(borderProvider(cz, countries, ink, lightMode ? 0.7 : 0.85)) : null;
     hook.__svGlobeBorders.layer = true;
     hook.__svGlobeBorders.how = layer ? "over" : "in the map";
@@ -649,7 +684,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             id: o.id,                                       // N7: a click on it picks it (scene.pick)
             url: own?.url ?? `/models/${shownKind(o, useApp.getState().runs)}.glb`, minimumPixelSize: Math.round((o.size ?? 26) * MODEL_PX), maximumScale: 50000,
             forwardAxis: cz.Axis.X,
-            shadows: lightMode ? cz.ShadowMode.DISABLED : cz.ShadowMode.ENABLED,                 // P9
+            shadows: cz.ShadowMode.ENABLED,                 // P9
             // N5: an attitude not its own (from motion, borrowed) - see-through, with an outline in its colour
             // (a car or a ship goes where it points: its course is its heading, nothing to doubt)
             ...(derivedAttitude(o, allObjs) && !["vehicle", "ship"].includes(shownKind(o, useApp.getState().runs))
@@ -1076,7 +1111,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     if (scale > 1) { w.resolutionScale = was * scale; w.resize(); }
     w.scene.requestRender();
     w.render();
-    const url = w.scene.canvas.toDataURL("image/png");
+    const url = withSky(w.scene.canvas, horizonOf(w.camera, w.scene.canvas.clientHeight), theme === "dark").toDataURL("image/png");
     if (scale > 1) { w.resolutionScale = was; w.resize(); w.scene.requestRender(); }
     try {
       const r = await api.saveImage(path, url);
@@ -1360,7 +1395,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     }
     // P9: the models' shadows only while the camera is on an object: from far they are a pixel, and the shadow
     // pass is the effects' largest cost
-    const nearCam = !lightMode && !!fs;
+    const nearCam = !!fs;
     if (w.scene.shadowMap.enabled !== nearCam) w.scene.shadowMap.enabled = nearCam;
     const fr = cam.frustum as import("cesium").PerspectiveFrustum;
     const fov = cz.Math.toRadians(60);
@@ -1373,7 +1408,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       if (any && tr0) {
         const tt = trackTime(tr0, cur.on ? cur.t1 : null, st.streaming && own === null);
         const ms = sunMoment(tt, any.lat, any.lon);
-        if (!(Math.abs(ms - sunMs.current) <= 20_000)) { sunMs.current = ms; w.clock.currentTime = cz.JulianDate.fromDate(new Date(ms)); }
+        if (!(Math.abs(ms - sunMs.current) <= 20_000)) { sunMs.current = ms; w.clock.currentTime = cz.JulianDate.fromDate(new Date(ms)); setEast(sunInEast(ms, any.lon)); }
+        setWhere((p) => (p && Math.abs(p.lat - any.lat) < 0.05 && Math.abs(p.lon - any.lon) < 0.05 ? p : { lat: any.lat, lon: any.lon }));
       }
     }
     // the primary object, and the related ones: a dashed line from it to each, with the distance on it
@@ -1750,7 +1786,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   useEffect(() => { if (failed) onFailed?.(failed); }, [failed]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (failed) return null;
   return (
-    <div ref={rootRef} className={`globe3d${detached ? " own-time" : ""}`} onDoubleClick={() => { const id = dblObj.current; dblObj.current = null;
+    <div ref={rootRef} className={`globe3d${detached ? " own-time" : ""}${lightMode ? " light-mode" : ""}`} onDoubleClick={() => { const id = dblObj.current; dblObj.current = null;
         if (id && objects.some((o) => o.id === id)) actions.setMapCamera(plot.id, id); else fitFree(); }} tabIndex={-1} onKeyDown={onKey}
       onPointerDownCapture={(e) => { if (!(e.target as HTMLElement).closest("button, select, input, a")) rootRef.current?.focus({ preventScroll: true }); }}>
       <div ref={hostRef} className={`globe3d-host${arrived ? "" : " arriving"}`} />
@@ -1889,7 +1925,6 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           </div>
         </DockCard>)}
         {cz && arrived && widgetRef.current && <MapScale cz={cz} widget={widgetRef.current} onAbove={(down, flat) => { setAbove(down); setLevel(flat); }} />}
-        {lightMode && !clean && <div className="globe3d-light" title={t("globeLightHint")}>{t("globeLight")}</div>}
       </div>
       <div className={`map-dock map-dock-end${small ? " small" : ""}`}>
         {plain && gridStep > 0 && !clean && <div className="geo-readout grid-note" role="note">{t("mapPlain", { d: fmtDistance(gridStep, lang) })}</div>}

@@ -200,9 +200,12 @@ def _cpk(p: Part, w: Dict[str, Any], c: Dict[str, Any]):
 
 def comparison(p: Part, rids: List[str], arg: str, o: Dict):
     w = _w(p)
-    if len(rids) < 2:                                    # the other recording was closed: there is nothing to compare, and nothing to say in a file
-        if not p.final:
-            p.say("*%s*" % w["need2"])
+    if len(rids) < 2:
+        if not p.final and not said_above(p):            # a recording was closed since it was written: nothing to compare, no error
+            p.say("*%s*" % p.S["none_diff"])
+        return
+    from app.report_kinds import kinds
+    if len(kinds(p.store, rids)) > 1:                    # (not runs of one system: [[differences]] says so)
         return
     rows = _rows(p, rids)
     names = [p.store.get(r).name for r in rids]

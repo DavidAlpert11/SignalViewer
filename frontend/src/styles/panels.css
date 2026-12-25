@@ -147,7 +147,9 @@ table.data.cmp2 th { overflow: hidden; text-overflow: ellipsis; }
 .rd-preview { min-width: 0; min-height: 0; display: flex; background: var(--bg); }
 .rd-frame { flex: 1; border: 0; width: 100%; height: 100%; background: var(--bg); }
 .rd-preview .empty-state { margin: auto; }
-.rd-preview { position: relative; } .rd-stale { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; background: var(--bg); color: var(--muted); font-size: var(--fs-xl); }
+.rd-preview { position: relative; } .rd-old { position: absolute; inset-inline: 0; top: 0; z-index: 2; margin: 0; padding: var(--sp-1) var(--sp-3); background: var(--raised); border-bottom: 1px solid var(--line-strong); color: var(--ink); animation: rd-old 0s 1.2s both; }
+@keyframes rd-old { from { visibility: hidden; } to { visibility: visible; } }
+.rd-which { display: inline-flex; align-items: center; gap: var(--sp-1); } .rd-which select { max-width: 16em; }
 @media (max-width: 1100px) {
   .rd-body, .rd-body.rd-write, .rd-body.rd-both { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .rd-body > .rd-split { display: none; }      /* stacked: nothing to drag sideways */

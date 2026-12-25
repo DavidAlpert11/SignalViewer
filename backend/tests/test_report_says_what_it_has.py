@@ -58,8 +58,8 @@ def test_two_files_that_have_nothing_in_common_are_not_two_runs(files):
     s = Store()
     rids = [s.open_file(str(files / n)).id for n in ("bench.csv", "flight.csv")]
     text = _text(s, rids)
-    assert " of 2 runs" not in text and "[[comparison" not in text and "At a glance" not in text
-    assert "bench.csv: **Arm_Response_deg" in text and "flight.csv: **" in text
+    assert " of 2 runs" not in text and "[[comparison" not in text
+    assert "**bench.csv** - One departure: Arm_Response_deg" in text and "**flight.csv** - " in text and "At a glance" not in text.split("\n## ")[0]          # (whose distance?)
 
 
 def test_two_runs_of_one_bench_are(files):
@@ -71,7 +71,7 @@ def test_two_runs_of_one_bench_are(files):
 def test_a_comparison_with_nothing_to_compare_says_nothing_in_a_file(files):
     s = Store()
     rid = s.open_file(str(files / "bench.csv")).id
-    for final, want in ((True, ""), (False, "open at least two")):
+    for final, want in ((True, ""), (False, "open two or more")):
         items = [{"kind": "part", "part": "comparison", "arg": "", "opts": [], "runs": [rid]}]
         md, _ = expand_all(s, "⟦0⟧", items, "en", final=final)
         assert items[0]["kind"] != "error" and (want in md if want else not md.strip())

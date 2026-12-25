@@ -10,6 +10,10 @@ export const en = {
   rdAboutAdd: "Take all the open recordings in",
   rdStartAutoGo: "Make the automatic report of {name}",
   rdStartAutoFiles: "the {n} open files",
+  rdWhich: "About", rdWhichHint: "Which of the open recordings the report is about. A report nobody has written in is written again for them; one of yours keeps its text, and its parts read them",
+  rdWhichAll: "All {n} recordings", rdWhichSome: "{n} of the recordings",
+  rdWriting: "Writing the report of {name}…", rdOld: "Updating… this is the page as it was before the last change.",
+  rdReplaced: "The new report took the place of the one that was there", rdAboutAgain: "Write it again without",
   rdStartEmpty: "Start empty",
   // one export button
   rdSaveAs: "Save as…",

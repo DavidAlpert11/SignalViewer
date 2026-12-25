@@ -932,7 +932,7 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
             for line in words:
                 p.say("*%s*" % line)
         if not want or want == "table":
-            _table(p, r, L, f, heading=not want, recorded=bool(o.get("recorded")))
+            _table(p, r, L, f, heading=not want, recorded=bool(o.get("recorded")), rid=rid)
         for row in r["table"]:                           # what to look at: the stages this part writes
             if want and want != "table" and row["stage"] != want:
                 continue
@@ -1183,7 +1183,25 @@ def _waypoints(p: Part, n: Dict, W: Dict, sw: Dict):
         p.say(W["wp_edits"].format(items=", ".join(W["wp_edit"].format(k=x["seq"], t=secs(x["t"])) for x in n["edits"][:30])))
 
 
-def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = False):
+def _by_the_list(p: Part, rid: str, items: List[Dict], L: str) -> Tuple[List[Dict], int]:
+    """(the table's elements as the ONE list of departures has them, how many departures it has): an element it names is off, with the list's
+    own size and times - its own check measures the same event by another rule, and one event had three sizes. What another element
+    says of the same moment (three solutions apart, one of them named) is left out."""
+    from app.departures import text_of
+    from app.reportparts_verdicts import doc_departures
+    dep = [x for q in doc_departures(p, rid)["items"] for x in [q, *q["with"]]]
+    bare = lambda s: re.sub(r"[\u2066-\u2069]", "", str(s or ""))                                  # noqa: E731
+    out = []
+    for x in items:
+        ids = {i.split("/", 1)[-1] for i in x.get("ids") or []}
+        q = next((q for q in dep if set(q["signals"][-1:]) & ids or bare(x["label"]) and bare(x["label"]) in (bare(q.get("object")), *map(bare, q["signals"]))), None)
+        if q is None and x["status"] in ("error", "limit", "doubt") and any(d["stage"] == x["stage"] and d["stage"] == "navigation" and not d["signals"] for d in dep):
+            continue                                     # the solutions apart: the one that left is a row already
+        out.append({**x, "status": "error", "text": text_of({**q, "with": []}, L, bold=False).rstrip(".")} if q and x["status"] != "none" else x)
+    return out, len(dep)
+
+
+def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = False, rid: str = ""):
     """`recorded` (the automatic report): only what this recording lets the app judge - a copter is not asked for a
     6-DOF, a model or a mixer (spec ★ A4); what is left out is named in one line. An IMU said sound only by a
     navigation check that did not run is partly checked, never sound."""
@@ -1198,6 +1216,7 @@ def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = Fal
         if x["status"] == "ok" and not nav and any(k == "imu_ok" for k, _ in x.get("why") or []):
             x = {**x, "status": "partial", "text": W["imu_partial"].format(text=x["text"])}
         items.append(x)
+    items, listed = _by_the_list(p, rid, items, L) if recorded and rid else (items, 0)
     # RP-1: at a glance (`recorded`) the table is what is off, limited or only partly checked; the sound elements are
     # named in one line under it (their reasons are the stages' own sections, in the End to end report)
     shown = [x for x in items if not (recorded and x["status"] in ("none", "ok"))]
@@ -1215,6 +1234,8 @@ def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = Fal
                               for x in items if recorded and x["status"] == "none" and x["stage"] in there))
     if left:
         p.say(W["unasked"].format(list=", ".join(left)))
+    if listed:                                           # what is off is counted once, by the list the report opens with
+        return
     bad = [x for x in r["table"] if x["status"] == "error"]
     lim = [x for x in r["table"] if x["status"] == "limit"]
     dbt = [x for x in r["table"] if x["status"] == "doubt"]
