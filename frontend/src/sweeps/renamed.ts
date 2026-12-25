@@ -2,7 +2,7 @@
    looked at, under the new name. The rows are the same ones: nothing is guessed anew, no role is asked for again. */
 import { renameNames } from "./colRef";
 import type { SweepOpened } from "./api";
-import type { Study, StudyColumn } from "./state";
+import type { SavedStudy, Study, StudyColumn } from "./state";
 
 type Names = Record<string, string>;
 /** What the program calls a column -> what it is called now, before and after: the names that changed. */
@@ -18,6 +18,15 @@ function walk<T>(x: T, to: Names): T {
   if (Array.isArray(x)) return (typeof x[0] === "number" ? x : x.map((y) => walk(y, to))) as T;
   if (x && typeof x === "object" && !ArrayBuffer.isView(x)) return Object.fromEntries(Object.entries(x).map(([k, v]) => [to[k] ?? k, walk(v, to)])) as T;
   return x;
+}
+
+/** A study saved when the second column of one name was "force.1": under the names the file's columns have now ("force (column 7)"). */
+export function savedNow(saved: SavedStudy, r: SweepOpened): SavedStudy {
+  const have = new Set(r.columns.map((c) => c.name)), was = new Set(saved.columns.map((c) => c.name));
+  const to = Object.fromEntries(Object.entries(r.was ?? {}).filter(([a, b]) => was.has(a) && !have.has(a) && have.has(b)));
+  if (!Object.keys(to).length) return saved;
+  const q = saved.question, say = (x: string) => renameNames(x, to);
+  return { ...saved, columns: walk(saved.columns, to), view: walk(saved.view, to), question: { ...walk(q, to), ...(q.derived ? { derived: q.derived.map((d) => ("expr" in d ? { ...d, expr: say(d.expr) } : walk(d, to))) } : {}), ...(q.rowFilter ? { rowFilter: say(q.rowFilter) } : {}) } };
 }
 
 /** The table read again, with its columns' new names. */

@@ -135,7 +135,7 @@ def test_a_table_that_cannot_open_says_what_to_do(tmp_path):
     dup = tmp_path / "dup.csv"
     dup.write_text("kp,kp,wind,err,err\n1,2,0,0.1,0.2\n2,3,5,0.2,0.3\n")
     df = sweep.read_table(str(dup))
-    assert list(df.columns) == ["kp", "kp.1", "wind", "err", "err.1"]
+    assert list(df.columns) == ["kp (column 1)", "kp (column 2)", "wind", "err (column 4)", "err (column 5)"]
     assert [c["name"] for c in sweep.describe(df)] == list(df.columns)
     head = tmp_path / "head.csv"
     head.write_text("kp,err\n")

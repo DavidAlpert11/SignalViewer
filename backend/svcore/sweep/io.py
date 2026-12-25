@@ -3,13 +3,13 @@ import hashlib
 import os
 import re
 import threading
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
 
-from svcore.number_text import decimal_commas, numbers_of, sign_of
-from svcore.sweep import layout
+from svcore.number_text import decimal_commas, decimal_points, numbers_of, point_thousands, sign_of, undressed
+from svcore.sweep import layout, readings
 
 try:
     import pyarrow as pa
@@ -27,7 +27,7 @@ class SweepError(ValueError):
     pass
 
 
-READ = 2                      # how a table is read: a copy kept by an older way is not used
+READ = 3                      # how a table is read: a copy kept by an older way is not used
 
 
 def _cache_path(path: str, chosen: Any = None) -> str:
@@ -112,6 +112,7 @@ class _Form:
         cells = [next(csv.reader([x], delimiter=self.delim), []) if len(self.delim) == 1 else _split_line(x, self.delim) for x in head]
         self.cells = cells
         self.header, self.units = layout.names_at(cells, None if header is None else header - 1)
+        self.names = layout.names_of(cells, self.header, header is None)
         if header is not None and self.header >= len(cells):
             raise SweepError(f"Row {header} is past the end of the file.")
         self.nameless = header is None and self.units is None and layout.no_names(cells, self.header)
@@ -121,8 +122,8 @@ class _Form:
             self.header -= 1
         self.quoted = any(re.search(r'"[-+]?\d{1,3}(?:,\d{3})+"', x) for x in head)
         flat = [c.strip() for r in cells[self.header + 1:] for c in r]
-        point = any(re.fullmatch(r"[-+]?\d*\.\d+(?:[eE][-+]?\d+)?\s*%?", c) for c in flat)
-        self.decimal = decimal or ("," if self.delim != "," and not point and decimal_commas(pd.Series(flat, dtype=object)) else ".")
+        cells_ = pd.Series([c for c in flat if c[:1].isdigit() or c[:1] in "-+.("], dtype=object)       # (1.357 says nothing: a decimal point, or a thousand)
+        self.decimal = decimal or ("," if self.delim != "," and decimal_commas(cells_) and not decimal_points(cells_) else ".")
 
     @property
     def skip(self) -> List[int]:
@@ -218,20 +219,27 @@ def name_columns(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, header: Optional[int] = None, decimal: Optional[str] = None, fill: Optional[bool] = None) -> pd.DataFrame:
+def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, **chosen: Any) -> pd.DataFrame:
     """The whole table. Big CSVs go through (and later come from) a Parquet copy in the cache.
     B4: tolerant - empty lines, lines of spaces and rows whose every cell is empty are skipped, a cell of spaces is
     empty (a missing value); what was skipped is in df.attrs["skipped"] ({rows, where}). empty_ok: a file with a
     header and no rows gives a table of no rows (a folder's file), not an error.
     A table a person made (svcore/sweep/layout.py): a title above the names, a line of units, a total at the bottom are no runs, and blanks that mean
-    "as above" are read so - df.attrs["layout"] says each, with its row. As chosen by hand: header - the row of the names (the first
-    row is 1), decimal - "," or ".", fill - whether blanks are read as the value above them."""
+    "as above" are read so - df.attrs["layout"] says each, with its row, and `asks` where it can be read in two ways (svcore/sweep/readings.py).
+    chosen, by hand (CHOSEN): header - the row of the names (the first row is 1); decimal - "," or "."; fill - whether blanks are read as the value above
+    them; keep / drop - rows of the file that are runs, or are none, whatever they look like; join - labels that differ by spaces and case are one (similar:
+    and by - or _); missing - the numbers that stand for "not measured"; blocks - the lines above the blocks as a column; units - {column: its unit}."""
     if not os.path.isfile(path):
         raise SweepError(f"File not found: {path}")
+    if unknown := [k for k in chosen if k not in CHOSEN]:
+        raise SweepError(f"How a file is read: no {unknown[0]!r} is known - {', '.join(CHOSEN)}.")
+    chosen = {k: v for k, v in chosen.items() if v is not None}
+    header, decimal = chosen.get("header"), chosen.get("decimal")
+    not_a_table(path)
     ext = os.path.splitext(path)[1].lower()
     if ext in (".parquet", ".pq"):
         df = pd.read_parquet(path)
-        return _as_meant(df, path, np.arange(2, len(df) + 2), {}, empty_ok, fill=fill)
+        return _as_meant(df, path, np.arange(2, len(df) + 2), {}, empty_ok, chosen)
     if ext in (".xlsx", ".xls"):
         # MS-1: as a CSV - the rows whose every cell is empty skipped (and said), a cell of spaces empty, a column
         # with no header named by its place
@@ -240,6 +248,7 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, header
         at, units = layout.names_at(cells, None if header is None else header - 1)
         if header is not None and at >= len(cells):
             raise SweepError(f"Row {header} is past the end of the table.")
+        names = layout.names_of(cells, at, header is None)
         skip = [*range(at), *([units] if units is not None else [])]
         nameless = header is None and units is None and layout.no_names(cells, at)
         df = pd.read_excel(path, skiprows=skip, keep_default_na=False, na_values=_EMPTY, **({"header": None} if nameless else {}))
@@ -249,10 +258,10 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, header
         first = next((i for i, c in enumerate(cells) if any(x.strip() for x in c)), 0)
         shown = _percents(path, at + 1 - nameless + (units is not None), df)
         lines = np.array([i for i in range(at + 1 - nameless, at + 1 - nameless + len(df) + (units is not None)) if i != units]) + 1
-        return _as_meant(df, path, lines, {**_laid(df, at, units, cells[units] if units is not None else [], first, header), **({"nameless": True} if nameless else {}), **({"percent": shown} if shown else {}), **({"sheets": {"n": len(sheets), "name": str(sheets[0])}} if len(sheets) > 1 else {})}, empty_ok, fill=fill, commas=decimal == ",")
+        return _as_meant(df, path, lines, {**_laid(df, at, units, cells[units] if units is not None else [], first, header), **({"nameless": True} if nameless else {}), **({"percent": shown} if shown else {}), **({"sheets": {"n": len(sheets), "name": str(sheets[0])}} if len(sheets) > 1 else {})}, empty_ok, chosen, names=names)
     big = use_cache and HAVE_ARROW and os.path.getsize(path) >= CACHE_MIN_BYTES
     if big:
-        cp = _cache_path(path, (header, decimal, fill))
+        cp = _cache_path(path, sorted(chosen.items(), key=str))
         if os.path.isfile(cp):
             try:
                 return unique_names(name_columns(pd.read_parquet(cp)))       # (what was noticed is kept in it: pandas writes attrs)
@@ -276,11 +285,16 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, header
         its, empty = line_kinds(data if form.encoding != "utf-16" else data.decode("utf-16", "replace").encode(), form.delim == "\t")
         its = its[(its > form.header + 1) & (its != (form.units or -1) + 1)]
         lines, blank = its if len(its) == len(df) else lines, [int(x) for x in empty if x > form.header + 1]
-    df = _as_meant(df, path, lines, {**_laid(df, form.header + form.nameless, form.units, form.unit_cells, form.first, header), **({"nameless": True} if form.nameless else {})}, empty_ok, blank, form.decimal == ",", fill, None if decimal or form.delim == "," else form.quoted)
+    now, ask = readings.marks(df, form.decimal == ",", form.quoted, bool(decimal))
+    if now:                                               # (the cells say another mark than the first lines did: read so)
+        form = _Form(path, header, now)
+        df = _read_csv_loose(path, form)
+    df = _as_meant(df, path, lines, {**_laid(df, form.header + form.nameless, form.units, form.unit_cells, form.first, header), **({"nameless": True} if form.nameless else {}),
+                                     **({"comma": True} if form.decimal == "," else {}), **({"asks": [ask]} if ask else {})}, empty_ok, chosen, blank, form.decimal == ",", form.names)
     if big:
         # the Parquet copy is for the next time: written beside the work, not before the table opens (owner,
         # 2026-12-06: an 800 MB file took long - the copy was a third of it); the table is read only, never changed
-        th = threading.Thread(target=_write_cache, args=(df, _cache_path(path, (header, decimal, fill))), daemon=True, name="sweep-cache")
+        th = threading.Thread(target=_write_cache, args=(df, _cache_path(path, sorted(chosen.items(), key=str))), daemon=True, name="sweep-cache")
         th.start()
         _WRITING[:] = [x for x in _WRITING if x.is_alive()] + [th]
     return df
@@ -316,63 +330,159 @@ def _laid(df: pd.DataFrame, at: int, units: Optional[int], cells: List[str], fir
     return out
 
 
-def _plain_again(df: pd.DataFrame) -> pd.DataFrame:
+def _plain_again(df: pd.DataFrame, commas: bool) -> pd.DataFrame:
     """After a row that is no run was taken out: a column its word had made words is numbers again, when all the rest are."""
     for i in layout.text_columns(df):
         col = df.iloc[:, i].astype(object)
         num = pd.to_numeric(col, errors="coerce")
+        if commas and point_thousands(_texts(col)):       # (1.357 is a thousand and more)
+            continue
         df.isetitem(i, num if num.notna().sum() == col.notna().sum() else col)
     return df
 
 
-def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, Any], empty_ok: bool, blank: Any = (), commas: bool = False, fill: Optional[bool] = None, quoted: Optional[bool] = None) -> pd.DataFrame:
+def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, Any], empty_ok: bool, chosen: Dict[str, Any], blank: Any = (), commas: bool = False, names: Sequence[str] = ()) -> pd.DataFrame:
     """The rows as read, as the person who made them means them; what was noticed, by the rows of the file as a spreadsheet counts them.
-    lines: the file's row of each; blank: the empty lines under the names; commas: a comma is the decimal mark; quoted: not known so far whether it is,
-    and whether the numbers stand in quotation marks."""
+    lines: the file's row of each; blank: the empty lines under the names; commas: a comma is the decimal mark; names: the file's own, as `layout.names_of` has them."""
     df.attrs = {}
+    asks: List[Dict[str, Any]] = laid.pop("asks", [])
+    was = {}
+    if names and not laid.get("nameless"):
+        old = [str(c) for c in unique_names(name_columns(df)).columns]
+        new = [n or f"column {i + 1}" for i, n in enumerate([*names, *[""] * (len(old) - len(names))][:len(old)])]
+        if len(set(new)) == len(new) and new != [str(c) for c in df.columns]:
+            df.columns = new
+            was = {a: b for a, b in zip(old, new) if a != b}
+        if (laid.get("units") or {}).get("of"):
+            laid["units"]["of"] = {was.get(str(k), str(k)): v for k, v in laid["units"]["of"].items()}
     again, other = layout.named_again(df) if len(df) > 2 else (np.zeros(0, np.int64), None)
     if other is not None or len(again):
         laid = {**laid, **({"second": {"row": int(lines[other])}} if other is not None else {}), **({"names_again": {"n": int(len(again)), "row": int(lines[again[0]])}} if len(again) else {})}
         keep = np.setdiff1d(np.arange(len(df) if other is None else other), again)
-        df, lines = _plain_again(df.iloc[keep].reset_index(drop=True)), lines[keep]
-    if len(sums := layout.totals(df)):
-        first = df.iloc[int(sums[0])]
-        laid = {**laid, "totals": {"n": int(len(sums)), "row": int(lines[sums[0]]), "first": str(first[first.notna()].iloc[0]).strip()[:40]}}
-        df, lines = _plain_again(df.drop(index=df.index[sums]).reset_index(drop=True)), np.delete(lines, sums)
+        df, lines = _plain_again(df.iloc[keep].reset_index(drop=True), commas), lines[keep]
+    out = {r: k for r, k in layout.left_out(df, lambda c: numbers_of(_undress(c)[0], commas)).items() if int(lines[r]) not in (chosen.get("keep") or [])}
+    out.update({r: "chosen" for r in np.flatnonzero(np.isin(lines, chosen.get("drop") or [])).tolist()})
+    if out:
+        rows = sorted(out)
+        first = {r: next((str(x).strip()[:40] for x in df.iloc[r] if pd.notna(x) and str(x).strip()), "") for r in rows}
+        laid = {**laid, "left": [{"row": int(lines[r]), "kind": out[r], "first": first[r]} for r in rows[:LEFT_SHOWN]], **({"left_n": len(rows)} if len(rows) > LEFT_SHOWN else {})}
+        heads = {r: first[r] for r in rows if out[r] == "heading"}
+        above: List[Optional[str]] = []
+        for r in range(len(df)):
+            above.append(heads.get(r, above[-1] if above else None))
+        kept = np.setdiff1d(np.arange(len(df)), rows)
+        df, lines = _plain_again(df.iloc[kept].reset_index(drop=True), commas), lines[kept]
+        df, more, made = readings.blocks(df, [above[r] for r in kept], chosen.get("blocks"))
+        asks = [*asks, *more]
+        if made:
+            laid = {**laid, "blocks": {"column": str(df.columns[0])}}
     raw = len(df)
-    if quoted is not None and not commas and (x := _either_way(df, quoted)):
-        commas = x["as"] == ","
-        laid = {**laid, "commas": x}
     df, dropped = tidy(df, commas)
-    notes, signs, words = df.attrs.get("not_numbers"), df.attrs.pop("signs", None), df.attrs.get("words")
+    notes, signs, words = df.attrs.get("not_numbers"), df.attrs.pop("signs", None), dict(df.attrs.get("words") or {})
     if df.attrs.get("kept_words"):
         laid = {**laid, "words": df.attrs["kept_words"]}
+    if df.attrs.get("undressed"):
+        laid = {**laid, "undressed": df.attrs["undressed"]}
     kept = np.delete(lines, dropped) if len(dropped) else lines
     if df.shape[0] == 0 and not empty_ok:
-        raise SweepError("The table has column names but every row is empty. Add one row per run and open it again." if raw else
+        raise SweepError("The table has column names but every row is empty. Add one row per run and open it again." if raw or out else
                          "The table has a header line but no rows. Add one row per run and open it again.")
     named = name_columns(df)
-    names = {str(was): str(now) for was, now in zip(df.columns, named.columns)}
+    to = {str(a): str(b) for a, b in zip(df.columns, named.columns)}
     df = unique_names(named)
-    same, maybe = layout.same_as_above(df, bool(fill), [names.get(c, c) for c in words or {}]) if fill is not False else ([], [])
+    none, more, at = readings.codes(df, chosen.get("missing"))
+    asks = [*asks, *more]
+    if none:
+        laid = {**laid, "missing": [{**x, "row": int(kept[x.pop("at")])} for x in none]}
+        words.update({c: sorted({*(words.get(c) or []), *map(int, v)}) if c not in words or words[c] is not None else None for c, v in at.items()})
+    fill = chosen.get("fill")
+    same, maybe = layout.same_as_above(df, bool(fill), [to.get(c, c) for c in words]) if fill is not False else ([], [])
     if maybe:
         laid = {**laid, "blanks": {"columns": maybe, "cells": int(df[maybe].isna().sum().sum())}}
+        asks = [*asks, {"code": "q_blanks", "args": {"columns": maybe, "k": laid["blanks"]["cells"]}, "options": [{"fill": True}, {"fill": False}], "now": 1}]
     if same:
         laid = {**laid, "filled": layout.fill(df, same)}
+    joined, more = readings.join_labels(df, chosen.get("join"))
+    joined += readings.join_similar(df) if chosen.get("similar") else []
+    asks = [*asks, *more, *(readings.grid(df, chosen.get("similar")) if not more else [])]
+    if joined:
+        laid = {**laid, "joined": joined}
+    if asks:
+        laid = {**laid, "asks": asks}
     where = sorted({int(x) for x in blank if not len(kept) or x < kept[-1]} | {int(lines[i]) for i in dropped if not len(kept) or lines[i] < kept[-1]}) if blank or len(dropped) else []
     text = os.path.splitext(path)[1].lower() in (".csv", ".tsv", ".txt") and os.path.getsize(path) <= LINES_SCAN_MAX
     n = len(where) if text else len(dropped)
     df.attrs = {"skipped": {"rows": n, "where": [{"file": os.path.basename(path), "lines": where[:SKIPPED_LINES_SHOWN] if text else []}] if n else []}}
     if notes:
-        df.attrs["not_numbers"] = [{**x, "column": names.get(x["column"], x["column"]), "row": int(lines[x["row"] - 2])} for x in notes]
+        df.attrs["not_numbers"] = [{**x, "column": to.get(x["column"], x["column"]), "row": int(lines[x["row"] - 2])} for x in notes]
     if words:
-        df.attrs["words"] = {names.get(c, c): at for c, at in words.items()}
-    if signs or laid.get("units"):
-        df.attrs["units"] = {**{names.get(c, c): u for c, u in (laid.get("units") or {}).get("of", {}).items()}, **(signs or {})}
+        df.attrs["words"] = {to.get(c, c): at for c, at in words.items()}
+    units = {**{to.get(c, c): u for c, u in (laid.get("units") or {}).get("of", {}).items()}, **(signs or {}), **{x["column"]: x["unit"] for x in laid.get("undressed") or [] if x.get("unit")},
+             **{str(k): str(v) for k, v in (chosen.get("units") or {}).items()}}
+    if units:
+        df.attrs["units"] = units
+    if was:
+        df.attrs["was"] = was
     if laid:
         df.attrs["layout"] = laid
     _twice(df, kept)
     return df
+
+
+LEFT_SHOWN = 20
+
+
+def _no_result(t: str) -> bool:
+    return bool(_FAILED.fullmatch(t)) or t.lower() in _NONE
+
+
+def _dressed(cells: Any) -> bool:
+    """Is it worth a look: a cell with a digit and a sign, a bracket or a letter."""
+    return any(isinstance(x, str) and re.search(r"\d.*[^\d\s.,eE%+-]|\(", x) for x in cells[:50])
+
+
+def _undress(col: pd.Series) -> Tuple[pd.Series, Dict[str, Any]]:
+    """A column of text whose cells are numbers with something about them ("11.62 \u00b1 0.2", "(0.4)", "3.2 bar"), as the numbers alone."""
+    to, how = undressed(_texts(col).tolist(), layout.is_unit, _no_result, layout.is_number)
+    return (col.astype(object).map(lambda x: to.get(x, x)), how) if to else (col, {})
+
+
+# what a file begins with that is no table, whatever it is called
+_OTHER_FILES = ((b"%PDF", "a PDF document"), (b"\x89PNG", "a picture"), (b"\xff\xd8\xff", "a picture"), (b"GIF8", "a picture"), (b"{\\rtf", "a text document"), (b"MZ", "a program"), (b"\x7fELF", "a program"))
+
+
+def not_a_table(path: str) -> None:
+    """A file that is no table whatever its name says - a letter, a web page saved as .xls, a PDF - is refused in plain words."""
+    ext = os.path.splitext(path)[1].lower()
+    if ext not in (".csv", ".tsv", ".txt", ".xlsx", ".xls"):
+        return
+    with open(path, "rb") as f:
+        head = f.read(1 << 16)
+    kind = next((k for b, k in _OTHER_FILES if head.startswith(b)), "")
+    start = head[:3000].lstrip(b"\xef\xbb\xbf \t\r\n").lower()
+    if not kind and (start.startswith((b"<!doctype", b"<html", b"<table", b"<head", b"<body", b"<?xml", b"<meta")) or b"<html" in start and b"<" == start[:1]):
+        kind = "a web page"
+    if not kind and ext in (".csv", ".tsv", ".txt") and head.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0")):
+        kind = "an Excel or a Word file with another name"
+    if not kind and ext in (".xlsx", ".xls") and head and not head.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0")):
+        kind = "text with an Excel name"
+    if not kind and ext in (".csv", ".tsv", ".txt") and not head.startswith((b"\xff\xfe", b"\xfe\xff")):
+        kind = "a program's own file" if b"\x00" in head else "a text" if _is_prose(head, os.path.getsize(path) > len(head)) else ""
+    if kind:
+        raise SweepError(f"This file is not a table: it is {kind}. Open a CSV or an Excel file with the names of the columns in one row and a run in each row under it.")
+
+
+def _is_prose(head: bytes, more: bool) -> bool:
+    """Sentences: no line of it has two numbers in it, and most have several words."""
+    text = head.decode("utf-8", "replace").splitlines()
+    text = [x.strip() for x in (text[:-1] if more else text) if x.strip()][:200]
+    if len(text) < 2:
+        return bool(text) and len(text[0].split()) > 6 and not re.search(r"[,;\t]", text[0])
+    cells = [re.split(r"[,;\t]", x) for x in text]
+    if any(sum(layout.is_number(c) for c in r if c.strip()) >= 2 for r in cells) or sum(bool(r[1:]) and any(layout.is_number(c) for c in r if c.strip()) for r in cells) > 1:
+        return False
+    numbers = sum(layout.is_number(x) for x in text)
+    return numbers < .5 * (len(text) - 1) and sum(len(x.split()) >= 3 for x in text) >= max(1, .3 * len(text)) and len({len(r) for r in cells}) > 1
 
 
 # ------------------------------------------------------------------ B4: tolerant reading
@@ -391,6 +501,9 @@ def _read_csv_loose(path: str, form: Optional["_Form"] = None) -> pd.DataFrame:
     if f.nameless:
         df = pd.read_csv(path, sep=f.delim, decimal=f.decimal, header=None, skiprows=f.skip or None, keep_default_na=False, na_values=_EMPTY, encoding=f.encoding.replace("utf-8-sig", "utf-8"))
         return df.set_axis([f"column {i + 1}" for i in range(df.shape[1])], axis=1)
+    if f.decimal == "," == f.delim:                       # (1.357 is a thousand and more, in a file of commas: its cells as they are written)
+        df = read_csv_rows(path, sep=",", dtype=str, skip_blank_lines=True, keep_default_na=False, na_values=_EMPTY, encoding=f.encoding.replace("utf-8-sig", "utf-8"), **({"skiprows": f.skip} if f.skip else {}))
+        return _plain_again(df, True)
     return read_csv_rows(path, sep=f.delim, decimal=f.decimal, skip_blank_lines=True, keep_default_na=False, na_values=_EMPTY, encoding=f.encoding.replace("utf-8-sig", "utf-8"), **({"skiprows": f.skip} if f.skip else {}))
 
 
@@ -407,30 +520,6 @@ def _texts(col: pd.Series) -> pd.Series:
 
 
 TWICE_MAX = 5_000_000          # cells looked through for a row that is there twice
-
-
-_ONE_GROUP = re.compile(r"[-+]?\d{1,3},\d{3}\s*%?")
-
-
-def _either_way(df: pd.DataFrame, quoted: bool) -> Optional[Dict[str, Any]]:
-    """A file whose cells are not separated by commas and whose every number with a comma is like "4,623": four thousand, or four and a bit? None:
-    nothing to ask (another number says it). Thousands when a program put them in quotation marks (as Excel does), or plain whole numbers of three
-    digits stand beside them (940, 71,959); else the comma is the decimal mark - and it is said, with the column: {as, cell, column}."""
-    seen = None
-    for i in range(df.shape[1]):
-        col = df.iloc[:, i]
-        if not _is_text(col):
-            if pd.api.types.is_float_dtype(col) and bool((np.mod(col.dropna(), 1) != 0).any()):
-                return None                               # (3.14 stands in it: its commas are between thousands)
-            continue
-        cells = _texts(col).astype(str).astype(object).str.strip()
-        if decimal_commas(cells) or cells.str.fullmatch(r"[-+]?\d*\.\d+(?:[eE][-+]?\d+)?\s*%?").any() or cells.str.fullmatch(r"[-+]?\d{1,3}(?:,\d{3}){2,}").any():
-            return None
-        one = cells[cells.str.fullmatch(_ONE_GROUP)]
-        if len(one) and seen is None:
-            plain_ = pd.to_numeric(cells.str.rstrip("% "), errors="coerce")
-            seen = {"as": "." if quoted or bool(((plain_ >= 100) & (plain_ < 1000)).any()) else ",", "cell": str(one.iloc[0])[:20], "column": str(df.columns[i])}
-    return seen
 
 
 def _twice(df: pd.DataFrame, rows: np.ndarray) -> None:
@@ -454,11 +543,14 @@ def tidy(df: pd.DataFrame, commas: bool = False):
     signs: Dict[str, str] = dict(df.attrs.get("signs") or {})
     words: Dict[str, np.ndarray] = {}
     kept_words: List[Dict[str, Any]] = []
+    undone: List[Dict[str, Any]] = []
     commas = commas or any(decimal_commas(_texts(df.iloc[:, i])) for i in range(df.shape[1]) if _is_text(df.iloc[:, i]))
     for i in range(df.shape[1]):                     # by position: a name may appear twice
         col = df.iloc[:, i]
         if isinstance(col.dtype, pd.CategoricalDtype):
             cats = col.cat.categories
+            if _dressed(cats) and undressed(cats, layout.is_unit, _no_result, layout.is_number)[0]:
+                cats = pd.Index(["0"])                    # (its cells are numbers under what stands about them)
             if not any(isinstance(x, str) and (not x.strip() or x.strip().lower() in _NONE) for x in cats) and not numbers_of(pd.Series(cats, dtype=object), commas).notna().any():
                 if cell := _unit_in_cells(pd.Series(cats, dtype=object)):
                     kept_words.append({"column": str(df.columns[i]), "cell": cell})
@@ -474,6 +566,10 @@ def tidy(df: pd.DataFrame, commas: bool = False):
             continue
         if blank.any():
             col = col.mask(blank)
+        bare_, how = _undress(col) if _dressed(_texts(col)) else (col, {})
+        if how and (how["kind"] != "unit" or (n_ := _texts(col).size) >= max(4, .5 * int(col.notna().sum())) and n_ > 3):         # (12 mm, 14 mm again and again: the labels of an input)
+            col = bare_
+            undone.append({"column": str(df.columns[i]), **how})
         num = numbers_of(col, commas)                  # ("71,959" of a spreadsheet is a number too)
         if sign := sign_of(_texts(col)):
             signs[str(df.columns[i])] = sign
@@ -482,7 +578,7 @@ def tidy(df: pd.DataFrame, commas: bool = False):
         if bad == 0:
             # nothing in it at all (every run of the round failed): empty numbers, not text - beside another round's
             # numbers it made the whole column text, and nothing could be ranked any more
-            if blank.any() or not filled or not pd.to_numeric(col, errors="coerce").notna().sum() == filled:
+            if how or blank.any() or not filled or commas and point_thousands(_texts(col)) or not pd.to_numeric(col, errors="coerce").notna().sum() == filled:
                 df.isetitem(i, num)
             continue
         if good >= NOT_NUMBER_MIN * filled or (bad == 1 and good >= 4) or _measured(col, num, good, bad):
@@ -505,7 +601,7 @@ def tidy(df: pd.DataFrame, commas: bool = False):
     dropped = np.flatnonzero(empty)
     if len(dropped):
         df = df[~empty].reset_index(drop=True)
-    df.attrs.update({**({"not_numbers": notes} if notes else {}), **({"signs": signs} if signs else {}), **({"kept_words": kept_words} if kept_words else {}), **({"words": _where(words, np.flatnonzero(~empty))} if words else {})})
+    df.attrs.update({**({"not_numbers": notes} if notes else {}), **({"signs": signs} if signs else {}), **({"kept_words": kept_words} if kept_words else {}), **({"undressed": undone} if undone else {}), **({"words": _where(words, np.flatnonzero(~empty))} if words else {})})
     return df, dropped
 
 
@@ -739,7 +835,7 @@ def _whole_tables(files: List[str]) -> bool:
     return True
 
 
-CHOSEN = ("header", "decimal", "fill")              # how a file is read, when a person says it (a recipe's `read`)
+CHOSEN = ("header", "decimal", "fill", "keep", "drop", "join", "similar", "missing", "blocks", "units")              # how a file is read, when a person says it (a recipe's `read`)
 
 
 def read_any(path: str, read: Optional[Dict[str, Any]] = None) -> pd.DataFrame:
@@ -857,6 +953,8 @@ def _carry(out: pd.DataFrame, parts, names) -> None:
         if said:
             out.attrs[to] = said
     units: Dict[str, str] = {}
+    if was := {k: v for f in parts for k, v in (f.attrs.get("was") or {}).items() if k not in out.columns}:
+        out.attrs["was"] = was
     for f in reversed(parts):
         units.update(f.attrs.get("units") or {})
     if units:

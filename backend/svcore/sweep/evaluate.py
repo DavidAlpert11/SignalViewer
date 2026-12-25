@@ -161,8 +161,8 @@ def source_of(df: pd.DataFrame) -> Optional[str]:
 
 
 def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
-    from svcore.sweep.by_values import settled
-    q = settled(table, q)
+    from svcore.sweep.by_values import named_now, settled
+    q = settled(table, named_now(table, q))
     roles: Dict[str, str] = q.get("roles") or {}
     params = [c for c in table.columns if roles.get(c) == "param"]
     holds = [c for c in table.columns if roles.get(c) == "hold"]
@@ -577,8 +577,8 @@ def _row_filter(df: pd.DataFrame, expr: Optional[str]) -> pd.DataFrame:
 def kept_runs(table: pd.DataFrame, q: Dict) -> pd.DataFrame:
     """The runs the study keeps, with its per-run new columns: fixed values, runs left out, the new
     columns, the keep-runs condition (S2) - the table's own index kept."""
-    from svcore.sweep.by_values import settled
-    q = settled(table, q)
+    from svcore.sweep.by_values import named_now, settled
+    q = settled(table, named_now(table, q))
     df = with_cells(table, q.get("cells"))
     if q.get("exclude"):
         df = df[~df.index.isin(q["exclude"])]

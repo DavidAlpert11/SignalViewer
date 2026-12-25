@@ -1,0 +1,304 @@
+"""Where a table can be read in two ways: the one taken, and the other - asked, never chosen in silence. A question is
+{code, args, options: [{...a recipe's `read`}, ...], now: which of them is taken until somebody answers}; an answer is kept with the table (its recipe's
+`read`), and then nothing is asked. What is certain is no question: it is said with the rest of how the file was read (svcore/sweep/noticed.py)."""
+import re
+import unicodedata
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+import pandas as pd
+
+from svcore.number_text import bare, decimal_commas, decimal_points
+from svcore.sweep.layout import text_columns
+
+SAMPLE = 3
+LABELS_MAX = 400             # more different words than this are names, not labels
+ROWS_MAX = 200_000           # the questions about a whole table are for tables a person made
+_CODE = re.compile(r"-?9{3,}")
+
+
+# ------------------------------------------------------------------ 1.357 and 1,357
+
+_ONE_POINT = re.compile(r"[-+\u2212]?[1-9]\d{0,2}\.\d{3}")
+_ONE_COMMA = re.compile(r"[-+\u2212]?[1-9]\d{0,2},\d{3}")
+_GROUPS = {".": re.compile(r"[-+\u2212]?[1-9]\d{0,2}(?:(?:\.\d{3})+,\d+|(?:\.\d{3}){2,})"), ",": re.compile(r"[-+\u2212]?[1-9]\d{0,2}(?:(?:,\d{3})+\.\d+|(?:,\d{3}){2,})")}
+
+
+def _texts(col: pd.Series) -> pd.Series:
+    return pd.Series(col.cat.categories, dtype=object) if isinstance(col.dtype, pd.CategoricalDtype) else pd.Series(col.dropna().unique(), dtype=object)
+
+
+def _two_ways(cells: Sequence[str], mark: str, ask: str) -> Dict[str, Any]:
+    """A column's own cells read with `mark` as the decimal mark, and with it between thousands."""
+    hit = [c for c in cells if mark in c][:SAMPLE - 1]
+    show = [*[c for c in cells if mark not in c][:1], *hit]
+    return {"cells": show, "thousands": [c.replace(mark, "") for c in show], "decimals": [c.replace(mark, ".") for c in show], "mark": ask}
+
+
+def marks(df: pd.DataFrame, comma: bool, quoted: bool, asked: bool) -> Tuple[Optional[str], Dict[str, Any]]:
+    """(the decimal mark, when the cells say another than was thought; the question about it). comma: the file is read with decimal commas so far.
+    Thousands and a fraction cannot be told apart in "1.357" alone; another cell of the file (1.234,5) settles it, the other mark elsewhere, or a plain
+    978 beside it, only points one way. A column with thousands on one side and with a unit's fractions on the other jumps by 1000."""
+    if asked:
+        return None, {}
+    point: Dict[str, List[str]] = {}
+    commas: Dict[str, List[str]] = {}
+    sure_comma = sure_point = False
+    whole: Dict[str, bool] = {}
+    for i in range(df.shape[1]):
+        col = df.iloc[:, i]
+        name = str(df.columns[i])
+        if i not in _text_at(df):
+            if pd.api.types.is_float_dtype(col):
+                v = col.to_numpy(dtype=float, na_value=np.nan)
+                v = v[np.isfinite(v)]
+                if len(v) and bool((np.mod(v, 1) != 0).any()):
+                    if comma or not (x := _jumps(v)):
+                        sure_point = True
+                    else:
+                        point[name] = x
+                        whole[name] = True
+            continue
+        t = bare(_texts(col))
+        if t.empty:
+            continue
+        if any(t.str.fullmatch(p).any() for p in _GROUPS.values()):
+            return None, {}                               # (1.234,5 or 1,234.5: which is which is written)
+        a, b = t[t.str.fullmatch(_ONE_POINT)], t[t.str.fullmatch(_ONE_COMMA)]
+        sure_comma |= decimal_commas(t)
+        sure_point |= decimal_points(t)
+        near = bool(t.str.fullmatch(r"[1-9]\d\d").any())
+        if len(a) and not decimal_points(t):
+            point[name], whole[name] = _sample(t), near
+        if len(b) and not decimal_commas(t):
+            commas[name], whole[name] = _sample(t), near
+    if point and (sure_comma or any(whole[c] for c in point)):
+        c = next((x for x in point if whole[x]), next(iter(point)))
+        return (None if comma else ","), {"code": "q_mark", "args": {"column": c, **_two_ways(point[c], ".", ".")}, "options": [{"decimal": ","}, {"decimal": "."}], "now": 0}
+    if commas:
+        c = next((x for x in commas if whole[x]), next(iter(commas)))
+        tho = not sure_comma and (quoted or sure_point or whole[c])
+        return ("." if tho else ",") if comma is tho else None, {"code": "q_mark", "args": {"column": c, **_two_ways(commas[c], ",", ",")}, "options": [{"decimal": "."}, {"decimal": ","}], "now": 0 if tho else 1}
+    return None, {}
+
+
+def _text_at(df: pd.DataFrame) -> List[int]:
+    return text_columns(df)
+
+
+def _sample(t: pd.Series) -> List[str]:
+    return [str(x) for x in [*t[t.str.fullmatch(r"\d+")].head(1), *t[t.str.contains(r"[.,]", regex=True)].head(SAMPLE - 1)]]
+
+
+def _jumps(v: np.ndarray) -> List[str]:
+    """978, 1.157, 1.357: whole numbers of three digits beside small ones with three decimals, and nothing between - as they were written; [] of others."""
+    big = v[(np.mod(v, 1) == 0) & (np.abs(v) >= 100)]
+    small = v[~((np.mod(v, 1) == 0) & (np.abs(v) >= 100))]
+    if not len(big) or not len(small) or np.abs(big).max() > 999 or np.abs(small).min() < 1 or np.abs(small).max() >= 1000:
+        return []
+    k = np.round(small * 1000)
+    if not np.allclose(k, small * 1000, atol=1e-6) or (np.mod(k, 10) != 0).mean() < .5 or np.median(np.abs(small)) * 30 > np.median(np.abs(big)):
+        return []
+    return [f"{big[0]:.0f}", *[f"{x:.3f}" for x in small[:SAMPLE - 1]]]
+
+
+# ------------------------------------------------------------------ PID, "PID ", pid
+
+def _plain(x: str) -> str:
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", x)).strip()
+
+
+def _key(x: str) -> str:
+    return _plain(x).rstrip(". ").casefold()
+
+
+def _shown(x: str) -> str:
+    """With its spaces seen."""
+    return x.replace(" ", "\u2423") if x != x.strip() else x
+
+
+def join_labels(df: pd.DataFrame, join: Optional[bool]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Words that differ only by spaces at the ends, by case or by a dot after them are one label, written as most of its cells are (in place): ([{column,
+    n: spellings, to, was}], the questions). Spaces are nobody's meaning; "a" and "A", each run with everything the other was, may be two things: asked."""
+    from svcore.sweep.columns import _looks_like_paths
+    done: List[Dict[str, Any]] = []
+    asks: List[Dict[str, Any]] = []
+    if join is False or not len(df):
+        return done, asks
+    for i in text_columns(df):
+        col = df.iloc[:, i]
+        kinds = [x for x in _texts(col) if isinstance(x, str) and x.strip()]
+        if not 1 < len(kinds) <= LABELS_MAX or len({_key(x) for x in kinds}) == len(kinds) or _looks_like_paths(pd.Series(kinds)):
+            continue
+        n = col.value_counts()
+        groups: Dict[str, List[str]] = {}
+        for x in kinds:
+            groups.setdefault(_key(x), []).append(x)
+        to: Dict[str, str] = {}
+        said: List[Tuple[str, str]] = []
+        for xs in groups.values():
+            if len(xs) < 2:
+                continue
+            best = _plain(max(xs, key=lambda x: (int(n[x]), x == _plain(x), x)))
+            two = [x for x in xs if _plain(x) != best]
+            if two and join is None and _each_with_all(df, i, xs):
+                asks.append({"code": "q_labels", "args": {"column": str(df.columns[i]), "a": best, "b": _plain(two[0])}, "options": [{"join": True}, {"join": False}], "now": 1})
+                xs = [x for x in xs if _plain(x) == best]
+            to.update({x: best for x in xs if x != best})
+            said += [(best, x) for x in xs if x != best]
+        if to:
+            df.isetitem(i, col.astype(object).map(lambda x, t=to: t.get(x, x) if isinstance(x, str) else x))
+            done.append({"column": str(df.columns[i]), "n": len(said) + 1, "to": said[0][0], "was": _shown(said[0][1])})
+    return done, asks
+
+
+def _each_with_all(df: pd.DataFrame, i: int, xs: List[str]) -> bool:
+    """Every spelling was run with the same values of the other inputs: as two choices are."""
+    others = _inputs(df, {i})
+    if not others:
+        return False
+    by: Dict[str, List[Any]] = {}
+    plain = df.iloc[:, i].map(lambda x: _plain(x) if isinstance(x, str) else x)
+    for x in {_plain(x) for x in xs}:
+        by[x] = sorted(df.iloc[(plain == x).to_numpy(), others].astype(str).agg("\u241f".join, axis=1))
+    first = next(iter(by.values()))
+    return len(by) > 1 and len(set(first)) > 1 and all(v == first for v in by.values())
+
+
+def _inputs(df: pd.DataFrame, but: Any = ()) -> List[int]:
+    """The columns that sit on a few values which repeat, by the data alone."""
+    n, out = len(df), []
+    for i in range(df.shape[1]):
+        s = df.iloc[:, i]
+        if i in but or s.isna().mean() > .1:
+            continue
+        k = s.nunique()
+        if 1 < k <= max(2, n // 2) and not (pd.api.types.is_float_dtype(s) and k > .34 * n and not np.all(np.mod(s.dropna() * 10, 1) == 0)):
+            out.append(i)
+    return out
+
+
+# ------------------------------------------------------------------ -999
+
+def codes(df: pd.DataFrame, missing: Optional[Sequence[float]]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, np.ndarray]]:
+    """A number that stands for "not measured": the same one more than once, far from all the others of a column of results (-999, 9999; 1e6). Those of nines
+    are read as empty (in place), any other as the number it is, and both are asked: ([{column, value, n, row}], the questions, {column: the rows})."""
+    done: List[Dict[str, Any]] = []
+    asks: List[Dict[str, Any]] = []
+    rows: Dict[str, np.ndarray] = {}
+    if missing is None and len(df) > ROWS_MAX:
+        return done, asks, rows
+    told = None if missing is None else {float(x) for x in missing}
+    found: List[Tuple[int, float, bool]] = []
+    for i in range(df.shape[1]):
+        s = df.iloc[:, i]
+        if not pd.api.types.is_numeric_dtype(s) or pd.api.types.is_bool_dtype(s):
+            continue
+        v = s.to_numpy(dtype=float, na_value=np.nan)
+        if told is not None:
+            found += [(i, x, True) for x in told if (v == x).any()]
+            continue
+        ok = v[np.isfinite(v)]
+        kinds, n = np.unique(ok, return_counts=True)
+        if len(kinds) < 5:
+            continue
+        for x in (kinds[0], kinds[-1]):
+            k, rest = int(n[kinds == x][0]), kinds[kinds != x]
+            nines = bool(_CODE.fullmatch(f"{x:.12g}"))
+            away = rest.min() - x if x < rest.min() else x - rest.max()
+            if (k >= 2 or nines) and k <= .4 * len(ok) and away > 10 * (rest.max() - rest.min()) and away > 5 * np.abs(rest).max() and len(rest) >= .5 * (len(ok) - k):
+                found.append((i, float(x), nines))
+    values = sorted({x for _, x, _ in found})
+    for i, x, nines in found:
+        c = str(df.columns[i])
+        hit = df.iloc[:, i].to_numpy(dtype=float, na_value=np.nan) == x
+        if told is None:
+            others = [y for y in values if y != x and any(z == y and w for _, z, w in found)]
+            asks.append({"code": "q_code", "args": {"column": c, "value": x, "k": int(hit.sum())}, "options": [{"missing": sorted({x, *others})}, {"missing": others}], "now": 0 if nines else 1})
+        if nines:
+            df.isetitem(i, df.iloc[:, i].astype(float).mask(hit))
+            rows[c] = np.flatnonzero(hit)
+            done.append({"column": c, "value": x, "n": int(hit.sum()), "at": int(rows[c][0])})
+    return done, list({a["args"]["value"]: a for a in reversed(asks)}.values())[::-1], rows
+
+
+# ------------------------------------------------------------------ Config 1 above its rows
+
+BLOCK = "Block"
+
+
+def blocks(df: pd.DataFrame, labels: Sequence[Optional[str]], chosen: Optional[bool]) -> Tuple[pd.DataFrame, List[Dict[str, Any]], bool]:
+    """A line alone above each block of rows says what they are of: when every block has the same combinations, without it they would be repeats of one another -
+    a column of its own then, and asked. labels: of each row (None: above the first)."""
+    kinds = [x for x in dict.fromkeys(labels) if x]
+    if chosen is False or len(kinds) < 2:
+        return df, [], False
+    s = pd.Series(labels, dtype=object)
+    if chosen is None:
+        ins = _inputs(df)
+        same = {k: tuple(sorted(df.iloc[(s == k).to_numpy(), ins].astype(str).agg("\u241f".join, axis=1))) for k in kinds} if ins else {}
+        if not same or len(set(same.values())) > 1:
+            return df, [], False
+    name = BLOCK
+    while name in df.columns:
+        name += "_"
+    out = df.copy()
+    out.insert(0, name, s.to_numpy())
+    out.attrs = df.attrs
+    return out, [] if chosen else [{"code": "q_blocks", "args": {"column": name, "first": kinds[0], "k": len(kinds)}, "options": [{"blocks": True}, {"blocks": False}], "now": 0}], True
+
+
+# ------------------------------------------------------------------ the grid
+
+def _similar(x: str) -> str:
+    return re.sub(r"[\W_]+", "", _key(x)) or x
+
+
+def grid(df: pd.DataFrame, join: Optional[bool]) -> List[Dict[str, Any]]:
+    """The tables people test are mostly full: every value of an input with every value of the others. One that is not, and would be if two spellings were one
+    label (P-10, P10), is asked about."""
+    if join is not None or not 4 <= len(df) <= ROWS_MAX:
+        return []
+    ins = _inputs(df)
+    texts = [i for i in ins if i in text_columns(df)]
+    if len(ins) < 2 or not texts or _is_full(d := df.iloc[:, ins].astype(str)):
+        return []
+    for i in texts:
+        c, j = df.columns[i], ins.index(i)
+        kinds = [x for x in _texts(df.iloc[:, i]) if isinstance(x, str)]
+        by: Dict[str, List[str]] = {}
+        for x in kinds:
+            by.setdefault(_similar(x), []).append(x)
+        two = next((v for v in by.values() if len(v) > 1), None)
+        if not two:
+            continue
+        e = d.copy()
+        e.isetitem(j, d.iloc[:, j].map(_similar))
+        if _is_full(e):
+            n = df.iloc[:, i].value_counts()
+            two.sort(key=lambda x: -int(n[x]))
+            return [{"code": "q_similar", "args": {"column": str(c), "a": two[0], "b": two[1]}, "options": [{"join": True, "similar": True}, {"join": True, "similar": False}], "now": 1}]
+    return []
+
+
+def join_similar(df: pd.DataFrame) -> List[Dict[str, Any]]:
+    """... told that they are one."""
+    done = []
+    for i in [i for i in _inputs(df) if i in text_columns(df)]:
+        n = df.iloc[:, i].value_counts()
+        by: Dict[str, List[str]] = {}
+        for x in n.index:
+            by.setdefault(_similar(str(x)), []).append(x)
+        to = {x: v[0] for v in by.values() for x in v[1:]}
+        if to:
+            df.isetitem(i, df.iloc[:, i].astype(object).map(lambda x, t=to: t.get(x, x)))
+            a = next(iter(to))
+            done.append({"column": str(df.columns[i]), "n": len(to) + 1, "to": to[a], "was": a})
+    return done
+
+
+def _is_full(d: pd.DataFrame) -> bool:
+    k = 1
+    for j in range(d.shape[1]):
+        k *= d.iloc[:, j].nunique()
+    return k > 1 and len(d.drop_duplicates()) == k

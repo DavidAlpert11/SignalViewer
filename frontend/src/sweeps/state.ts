@@ -21,6 +21,7 @@ import { emptyQuestion, emptyView, materialize, newGoal, normCenter, upgradeQues
 import { changes, entry, withEntry, withIteration } from "./journal";
 import { isOwn, onStudy, putKept, type KeptStudy } from "./keptStudies";
 import { AXES_OFF_KEPT, ORDER_DEPTH, SETUP_KEY, UNDO_DEPTH, UNDO_MERGE_MS, UNDO_SAME_ACTION_MS, applySnap, changedKind, drawOf, emptyCommon, emptyHistory, fits, formulaColumns, memoryKey, onTable, recipeFiles, remember, savedHere, savedOf, setupHistory, snapOf, tableKey, wireQuestion, nextAxes } from "./studyState";
+import { savedNow } from "./renamed";
 import type { Part, SavedStudy, Study, StudyColumn, SweepsState, TemplateResult } from "./studyState";
 export * from "./studyState";
 
@@ -119,7 +120,8 @@ export const useSweeps = create<SweepsState>((set, get) => {
       .catch((e) => set({ error: (e as Error).message }));
   };
   /** a table the server opened, as a new study: the user's remembered roles, or a saved study's */
-  const add = (r: SweepOpened, saved?: SavedStudy, extra?: Partial<Study>) => {
+  const add = (r: SweepOpened, kept?: SavedStudy, extra?: Partial<Study>) => {
+    const saved = kept && savedNow(kept, r);
     const mem = getPrefValue<Record<string, { role: Role; scale: Scale }>>(memoryKey(r.columns)) ?? {};
     const from = saved ? Object.fromEntries(saved.columns.map((c) => [c.name, c])) : mem;
     const columns: StudyColumn[] = r.columns.map((c) => ({ ...c, guessRole: c.role, guessScale: c.scale,

@@ -1,0 +1,261 @@
+"""A table is read in one of the ways it can be, never in silence: what a checker's tables were read as (2026-12-25, the seventh), each fault as it was found,
+and the questions - none of a table that has one reading."""
+import itertools
+import os
+
+import pandas as pd
+import pytest
+
+from svcore import sweep
+from svcore.sweep.conclusion import conclusion
+from svcore.sweep.evaluate import answer, prepare
+from svcore.sweep.noticed import layout_said, questions, read_as
+
+BASE = [(kp, ki, w, round(20 - 3 * kp + 2.17 * ki + .31 * w + (kp * ki * 7 + w) % 5 / 9, 2), round(16.4 - 1.3 * kp + (ki * w) % 7 / 3, 2)) for kp in (1, 2, 3) for ki in (1, 2) for w in (0, 5, 10)]
+NAMES = "Kp,Ki,wind,overshoot,settle"
+
+
+def _text(rows, names=NAMES):
+    return names + "\n" + "".join(",".join(map(str, r)) + "\n" for r in rows)
+
+
+def _read(tmp_path, text, name="t.csv", **chosen):
+    f = tmp_path / name
+    f.write_bytes(text.encode("utf-8") if isinstance(text, str) else text)
+    return sweep.read_table(str(f), use_cache=False, **chosen)
+
+
+def _roles(df):
+    return {c["name"]: c["role"] for c in sweep.describe(df)}
+
+
+def _line(df):
+    return " · ".join(x["text"] for x in read_as(df, _roles(df)))
+
+
+def _best(df, goal, direction="min", *limits):
+    q = {"roles": _roles(df), "goal": {"column": goal, "direction": direction}, "conditions": [{"column": c, "op": op, "value": v} for c, op, v in limits]}
+    p = prepare(df, q)
+    a = answer(p, q)
+    return a["counts"], conclusion(p, a, q)
+
+
+def _is_clean(df):
+    assert len(df) == 18 and [tuple(r) for r in df.itertuples(index=False, name=None)] == [tuple(map(float, r)) for r in BASE], df
+    assert _roles(df) == {"Kp": "param", "Ki": "param", "wind": "hold", "overshoot": "output", "settle": "output"}
+
+
+# ------------------------------------------------------------------ what was silently wrong
+
+PRESS = [(p, t, T, 1500 - abs(p - 80) * 9 - round(abs(t - 2.5) * 170) - (T - 20) * 4 + (p * 7 + T) % 13, .00021 + p * 1e-6) for p in (40, 60, 80, 100) for t in (1.5, 2.5, 3.5) for T in (20, 60)]
+
+
+def _press():
+    rows = [f"{p};{str(t).replace('.', ',')};{T};{f'{f:,}'.replace(',', '.')};{f'{x:.2E}'.replace('.', ',')}" for p, t, T, f, x in PRESS]
+    return "\r\n".join(["Pressdruck;Haltezeit;Temperatur;Haltekraft;Leckrate", "bar;s;\u00b0C;N;mbar", *rows, "", "* gemessen auf Pr\u00fcfstand 3", "Freigabe: Hr. Maier; 12.03.2026"]).encode("cp1252") + b"\r\n"
+
+
+def test_a_point_between_thousands_where_the_comma_is_the_decimal_mark(tmp_path):
+    """978 beside 1.157: 1.357 was read as one and a third, and the weakest press was the best."""
+    df = _read(tmp_path, _press())
+    assert df["Haltekraft"].tolist() == [r[3] for r in PRESS] and df["Leckrate"].iloc[0] == pytest.approx(PRESS[0][4]) and len(df) == 24
+    n, c = _best(df, "Haltekraft", "max", ("Haltekraft", ">=", 1100))
+    want = {(p, t): min(r[3] for r in PRESS if r[:2] == (p, t)) for p, t, *_ in PRESS}
+    assert n["holding"] == sum(v >= 1100 for v in want.values()) > 0 and c["best"]["goal"] == max(want.values())
+    q = questions(df.attrs)
+    assert len(q) == 1 and [o["read"] for o in q[0]["options"]] == [{"decimal": ","}, {"decimal": "."}] and q[0]["now"] == 0
+    assert "Haltekraft" in q[0]["ask"]["text"] and "1157" not in q[0]["options"][1]["say"]["text"], q
+    assert "decimal comma" in _line(df) and "1 question" in _line(df)
+    # answered: nothing is asked any more, and the other way is really the other way
+    assert not questions(_read(tmp_path, _press(), decimal=",").attrs)
+    other = _read(tmp_path, _press(), decimal=".")
+    assert other["Haltekraft"].max() < 1000 and not questions(other.attrs)
+
+
+def test_the_signature_under_the_table_sums_nothing_up(tmp_path):
+    said = [x["text"] for x in layout_said(_read(tmp_path, _press()).attrs)]
+    assert not any("sum" in x for x in said) and any("2 lines of text" in x and "row 28" in x for x in said), said
+
+
+SUM = f",,,{sum(r[3] for r in BASE):.2f},{sum(r[4] for r in BASE):.2f}\n"
+MEAN = f",,,{sum(r[3] for r in BASE) / 18:.2f},{sum(r[4] for r in BASE) / 18:.2f}\n"
+MEAN_ALL = f"{sum(r[0] for r in BASE) / 18:.2f},{sum(r[1] for r in BASE) / 18:.2f},{sum(r[2] for r in BASE) / 18:.2f}{MEAN[2:]}"
+BLOCKS = NAMES + "\n" + "".join(f"Config {k + 1},,,,\n" + _text(BASE[k * 6:k * 6 + 6]).split("\n", 1)[1] for k in range(3))
+
+
+@pytest.mark.parametrize("text, code, row", [
+    (_text(BASE) + SUM, "n_sum_1", 20), (_text(BASE) + MEAN, "n_mean_1", 20), (_text(BASE) + MEAN_ALL, "n_mean_1", 20), (_text(BASE) + "\nTotal" + SUM, "n_total_1", 21),
+    (NAMES + "\nLimit,,,12,18\n" + _text(BASE).split("\n", 1)[1], "n_limit_1", 2), (NAMES + "\nSpec,,,12,\nTarget,,,8,10\n" + _text(BASE).split("\n", 1)[1], "n_limit", 2),
+    (BLOCKS, "n_heading", 2), (_text(BASE) + "\nchecked by: Dan,,,,\n", "n_note_1", 21), (_text(BASE) + ",,,55.5,1.25\n", "n_noinputs_1", 20)])
+def test_a_row_that_is_no_run_with_or_without_a_word(tmp_path, text, code, row):
+    df = _read(tmp_path, text)
+    _is_clean(df)
+    said = [x for x in layout_said(df.attrs) if x["code"] == code]
+    assert said and said[0]["args"]["row"] == row, layout_said(df.attrs)
+    if code not in ("n_heading", "n_note_1"):                   # ... unless a person says it is one (a line of words has nothing to be a run of)
+        assert len(_read(tmp_path, text, keep=[row])) == 19
+    assert len(_read(tmp_path, _text(BASE), drop=[3, 4])) == 16
+
+
+def test_the_means_of_every_block_without_a_word(tmp_path):
+    parts = [BASE[k * 6:k * 6 + 6] for k in range(3)]
+    df = _read(tmp_path, NAMES + "\n" + "".join(_text(p).split("\n", 1)[1] + f",,,{sum(r[3] for r in p) / 6:.2f},\n" for p in parts))
+    _is_clean(df)
+    assert "3 rows left out" in _line(df)
+
+
+def test_a_run_is_never_taken_for_a_summary(tmp_path):
+    centre = [*BASE, (2, 1.5, 5, 14.9, 13.3)]                                                # the middle of a design, not the mean of its results
+    assert len(_read(tmp_path, _text(centre))) == 19
+    failed = [*BASE[:-1], (3, 2, 10, "", "")]
+    assert len(_read(tmp_path, _text(failed))) == 18
+    few = "a,b,y\n1,2,3\n2,1,4\n3,,5\n"                                                       # an input that is missing in one run
+    assert len(_read(tmp_path, few)) == 3
+
+
+def test_parentheses_are_a_minus_and_nothing_crashes(tmp_path):
+    from openpyxl import Workbook
+    from svcore.sweep.missed import missed
+    from svcore.sweep.shape import at_of
+    book = Workbook()
+    book.active.append([*NAMES.split(","), "drift"])
+    for i, r in enumerate(BASE):
+        book.active.append([*r, f"({i / 10})" if i % 2 else i / 10])
+    book.save(tmp_path / "p.xlsx")
+    df = sweep.read_table(str(tmp_path / "p.xlsx"))
+    assert df["drift"].tolist() == [-i / 10 if i % 2 else i / 10 for i in range(18)] and _roles(df)["drift"] == "output"
+    assert any(x["code"] == "n_paren" for x in layout_said(df.attrs))
+    # a case of numbers and words is sorted, whatever it is made of
+    mixed = pd.DataFrame({"a": [1, 1, 2], "w": pd.Series([0, "gust", 0], dtype=object), "y": [1., 2, 3]})
+    q = {"roles": {"a": "param", "w": "hold", "y": "output"}, "goal": {"column": "y", "direction": "min"}, "conditions": [{"column": "y", "op": "<=", "value": 2}]}
+    p = prepare(mixed, q)
+    assert missed(p, q, answer(p, q)["data"]["#holds"])["whole"] == 1
+    assert at_of(mixed, ["w"], mixed.index.to_numpy())[0]["at"] == [0, "gust"]
+
+
+def _spelled(how):
+    kinds = {1: "PID", 2: "LQR", 3: "MPC"}
+    return _text([(how(kinds[r[0]], i), *r[1:]) for i, r in enumerate(BASE)], "ctrl,Ki,wind,overshoot,settle")
+
+
+@pytest.mark.parametrize("how", [lambda x, i: x + " " * (i % 2), lambda x, i: x.lower() if i % 3 == 1 else x, lambda x, i: x + "." * (i % 4 == 0)])
+def test_one_label_in_two_spellings_is_one_combination(tmp_path, how):
+    clean, df = _read(tmp_path, _spelled(lambda x, i: x)), _read(tmp_path, _spelled(how))
+    assert df["ctrl"].tolist() == clean["ctrl"].tolist() and "joined" not in clean.attrs.get("layout", {})
+    assert _best(df, "overshoot", "min", ("overshoot", "<=", 15))[0]["sets"] == 6
+    assert any(x["code"] == "n_joined" for x in layout_said(df.attrs)) and not questions(df.attrs)
+    assert df["ctrl"].nunique() < _read(tmp_path, _spelled(how), join=False)["ctrl"].nunique()
+
+
+def test_two_things_that_differ_by_a_capital_are_asked_about(tmp_path):
+    rows = [(m, k, w, round(k * 1.7 + w / 9 + (m == "A") * .33, 2)) for m in ("a", "A") for k in (1, 2, 3) for w in (0, 5)]
+    text = _text(rows, "mix,k,wind,y")
+    df = _read(tmp_path, text)
+    q = questions(df.attrs)
+    assert df["mix"].nunique() == 2 and [x["ask"]["code"] for x in q] == ["q_labels"]
+    assert _read(tmp_path, text, join=True)["mix"].nunique() == 1 and not questions(_read(tmp_path, text, join=False).attrs)
+
+
+def test_a_result_with_its_tolerance_stays_a_result(tmp_path):
+    df = _read(tmp_path, _text([(*r[:3], f"{r[3]} \u00b1 0.2", r[4]) for r in BASE]))
+    _is_clean(df)
+    assert any(x["code"] == "n_pm" for x in layout_said(df.attrs))
+    df = _read(tmp_path, _text([(*r[:3], f"{r[3]} bar", r[4]) for r in BASE]))
+    _is_clean(df)
+    assert df.attrs["units"] == {"overshoot": "bar"}
+    _is_clean(_read(tmp_path, _text([(*r[:3], str(r[3]).replace("-", "\u2212"), r[4]) for r in BASE])))
+
+
+def test_two_columns_of_one_name_and_two_lines_of_names(tmp_path):
+    from svcore.sweep.evaluate import prepare as _prepare
+    df = _read(tmp_path, _text(BASE, "Kp,Ki,wind,force,force"))
+    assert list(df.columns)[3:] == ["force (column 4)", "force (column 5)"]
+    old = {"roles": {"Kp": "param", "Ki": "param", "wind": "hold", "force": "output", "force.1": "output"}, "goal": {"column": "force.1", "direction": "min"}, "conditions": []}      # a study kept before
+    p = _prepare(df, old)
+    assert answer(p, old)["counts"]["sets"] == 6 and p.outputs == ["force (column 4)", "force (column 5)"]
+    _is_clean(_read(tmp_path, "Gains,,Env,Results,\n" + _text(BASE)))
+    df = _read(tmp_path, "Gains,,Env,Force,\n" + _text(BASE, "Kp,Ki,wind,left,right"))
+    assert list(df.columns) == ["Kp", "Ki", "wind", "left", "right"]
+    df = _read(tmp_path, "Pressure,,Force,\n" + "in,out,in,out\n" + "".join(f"{a},{b},{a * 1.5 + b},{b * 2.5}\n" for a, b in itertools.product((1, 2, 3), (1, 2))))
+    assert list(df.columns) == ["Pressure / in", "Pressure / out", "Force / in", "Force / out"] and len(df) == 6
+    df = _read(tmp_path, "Speed,Load,Force,Heat\nset,set,measured,measured\n" + "".join(f"{a},{b},{a * 1.5 + b},{b * 2.5 + a}\n" for a, b in itertools.product((1, 2, 3), (1, 2))))
+    assert list(df.columns) == ["Speed / set", "Load / set", "Force / measured", "Heat / measured"] and len(df) == 6
+    pd.DataFrame([["a", None, "y"], *[[i, i * 2, i * 1.5] for i in range(5)]]).to_excel(tmp_path / "u.xlsx", index=False, header=False)
+    assert list(sweep.read_table(str(tmp_path / "u.xlsx")).columns) == ["a", "column 2", "y"]
+
+
+# ------------------------------------------------------------------ what can only be asked
+
+def test_a_code_for_nothing_measured_is_asked(tmp_path):
+    text = _text([(*r[:3], -999 if i in (4, 13) else r[3], r[4]) for i, r in enumerate(BASE)])
+    df = _read(tmp_path, text)
+    assert df["overshoot"].isna().sum() == 2 and [x["ask"]["code"] for x in questions(df.attrs)] == ["q_code"]
+    n, c = _best(df, "overshoot")
+    assert n["unknown"] == 2 and c["best"]["goal"] > 0
+    real = _read(tmp_path, text, missing=[])
+    assert real["overshoot"].min() == -999 and not questions(real.attrs) and not questions(_read(tmp_path, text, missing=[-999]).attrs)
+    big = _read(tmp_path, text.replace("-999", "1000000"))                                     # a penalty, or nothing? kept as it is, and asked
+    assert big["overshoot"].max() == 1e6 and questions(big.attrs)[0]["now"] == 1
+
+
+def test_a_thousand_in_a_file_with_decimal_points(tmp_path):
+    rows = [(a, b, 978 if (a, b) == (1, 1) else 1000 + a * 157 + b, a * .25 + b) for a in (1, 2, 3) for b in (1, 2, 3)]
+    for sep, cell in ((";", lambda v: f"{v:,}"), (",", lambda v: f'"{v:,}"' if v > 999 else str(v)), (",", lambda v: f"{v:,}".replace(",", "."))):
+        df = _read(tmp_path, f"a{sep}b{sep}force{sep}x\n" + "".join(sep.join([str(a), str(b), cell(f), str(x)]) + "\n" for a, b, f, x in rows))
+        assert df["force"].tolist() == [r[2] for r in rows] and [q["ask"]["code"] for q in questions(df.attrs)] == ["q_mark"], df
+    df = _read(tmp_path, "a;b;force\n" + "".join(f"{a};{b};{f + .5:,}\n" for a, b, f, _ in rows))          # 1,157.5: written, not asked
+    assert df["force"].tolist() == [r[2] + .5 for r in rows] and not questions(df.attrs)
+
+
+def test_a_grid_that_is_full_when_two_spellings_are_one(tmp_path):
+    text = _text([(("P10" if i == 7 else "P-10") if r[0] == 1 else "P-20" if r[0] == 2 else ("P30" if i == 16 else "P-30"), *r[1:]) for i, r in enumerate(BASE)], "add,Ki,wind,overshoot,settle")
+    text = text.replace("P-10,1,5", "P10,1,5")
+    df = _read(tmp_path, text)
+    assert [x["ask"]["code"] for x in questions(df.attrs)] == ["q_similar"]
+    assert _read(tmp_path, text, join=True, similar=True)["add"].nunique() == 3 and not questions(_read(tmp_path, text, join=True, similar=False).attrs)
+
+
+def test_blocks_of_the_same_combinations_under_headings(tmp_path):
+    body = [_text([(*r[:4], round(r[4] + k, 2)) for r in BASE]).split("\n", 1)[1] for k in range(2)]
+    text = NAMES + "\nRig A,,,,\n" + body[0] + "Rig B,,,,\n" + body[1]
+    df = _read(tmp_path, text)
+    assert df["Block"].tolist() == ["Rig A"] * 18 + ["Rig B"] * 18 and [x["ask"]["code"] for x in questions(df.attrs)] == ["q_blocks"]
+    assert "Block" not in _read(tmp_path, text, blocks=False).columns
+
+
+# ------------------------------------------------------------------ no table at all
+
+@pytest.mark.parametrize("name, data, kind", [
+    ("letter.txt", b"Dear Yael,\nPlease find attached the results.\nRegards, Dan\n", "a text"), ("page.xls", b"<html><table><tr><td>Kp</td></tr></table></html>", "a web page"),
+    ("page.csv", b"<!DOCTYPE html>\n<html><body>1,2,3</body></html>", "a web page"), ("doc.csv", b"%PDF-1.4\n%\xe2\xe3\n1 0 obj\n<< /Type /Catalog >>\nendobj\n", "a PDF document"),
+    ("sheet.csv", b"PK\x03\x04" + b"\x00" * 40, "an Excel or a Word file"), ("blob.csv", b"\x01\x00\x02a,b\x00\n", "a program's own file"), ("text.xlsx", b"a,b\n1,2\n", "text with an Excel name")])
+def test_what_is_no_table_is_refused_in_plain_words(tmp_path, name, data, kind):
+    with pytest.raises(sweep.SweepError, match="not a table") as e:
+        _read(tmp_path, data, name)
+    assert kind in str(e.value)
+
+
+# ------------------------------------------------------------------ nothing is asked of a table that has one reading
+
+def test_a_clean_table_is_asked_nothing_and_its_line_is_there(tmp_path):
+    df = _read(tmp_path, _text(BASE))
+    _is_clean(df)
+    assert _line(df) == "18 runs = 6 combinations \u00d7 3 values of wind" and not questions(df.attrs) and "layout" not in df.attrs
+
+
+def test_no_table_of_the_repository_is_asked_anything():
+    here = os.path.join(os.path.dirname(__file__), "..", "..")
+    asked, n = {}, 0
+    for top in ("examples", "backend/tests"):
+        for folder, _, files in os.walk(os.path.join(here, top)):
+            for f in files:
+                path = os.path.join(folder, f)
+                if f.lower().endswith((".csv", ".tsv", ".xlsx", ".parquet")) and os.path.getsize(path) < 5 << 20:
+                    try:
+                        df = sweep.read_table(path, use_cache=False)
+                    except Exception:                      # noqa: BLE001 - a file of another kind
+                        continue
+                    n += 1
+                    if x := questions(df.attrs):
+                        asked[path] = [q["ask"]["text"] for q in x]
+    assert n > 40 and not asked, asked

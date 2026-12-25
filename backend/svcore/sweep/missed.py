@@ -8,6 +8,7 @@ import pandas as pd
 
 from svcore.sweep.derived import hold_mask
 from svcore.sweep.evaluate import _OPS, Prepared, QuestionError, _condition_in, _goal_blank, answer, is_ready, off_branch, prepare
+from svcore.sweep.numbers import in_order
 
 MOST = 50                                    # scenarios listed (the count is whole)
 
@@ -149,7 +150,7 @@ def missed(p: Prepared, q: Dict, holds: np.ndarray, source: str = "", always: bo
     order = pd.DataFrame({"k": p.combo_id, "s": p.set_id})
     groups = list(order.groupby("k", sort=False).indices.items())
     if all(p.df[h].notna().all() for h in p.holds):          # in the order of their values
-        groups.sort(key=lambda g: tuple(v if isinstance(v, (int, float)) else str(v) for v in (_py(p.df[h].iloc[int(g[1][0])]) for h in p.holds)))
+        groups.sort(key=lambda g: tuple(in_order(_py(p.df[h].iloc[int(g[1][0])])) for h in p.holds))
     for _k, idx in groups[:MOST]:
         idx = np.asarray(idx)
         sets, inv = np.unique(p.set_id[idx], return_inverse=True)

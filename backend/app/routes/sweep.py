@@ -132,7 +132,7 @@ def _register(df, path: str, name: str, t0: float, recipe: Optional[Dict] = None
     while len(_TABLES) > MAX_TABLES:
         _TABLES.popitem(last=False)
     roles = {c["name"]: c["role"] for c in cols}
-    return {"id": tid, "path": path, "name": name, "rows": int(len(df)), "columns": cols, "recipe": recipe, **how_read(df),
+    return {"id": tid, "path": path, "name": name, "rows": int(len(df)), "columns": cols, "recipe": recipe, **how_read(df), **({"was": df.attrs["was"]} if df.attrs.get("was") else {}),
             "head": sweep.head(df), "summary": sweep.summary(df, roles), "seconds": round(time.perf_counter() - t0, 3)}
 
 

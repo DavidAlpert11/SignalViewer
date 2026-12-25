@@ -6,6 +6,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
+from svcore.sweep.numbers import in_order
+
 
 def summary(df: pd.DataFrame, roles: Dict[str, str], need: Optional[Sequence[str]] = None) -> Dict:
     """How many parameter sets, how many combinations of the hold-across columns, which sets miss a combination, and
@@ -117,7 +119,7 @@ def at_of(df: pd.DataFrame, names: Sequence[str], rows: np.ndarray) -> List[Dict
     out = []
     for c in names:
         at = [v.item() if hasattr(v, "item") else v for v in pd.unique(df[c].loc[rows].dropna())]
-        out.append({"column": str(c), "values": int(df[c].nunique()), "at": sorted(at)[:6]})
+        out.append({"column": str(c), "values": int(df[c].nunique()), "at": sorted(at, key=in_order)[:6]})
     return out
 
 

@@ -156,7 +156,7 @@ def test_a_missing_result_or_another_choices_input_is_never_filled_from_above(tm
     few = _read(tmp_path, "maker,fill,mass,y\nA,12,4.2,1.5\nA,20,-,2.5\nB,12,-,3.5\nB,20,6.5,4.5\n")          # a dash is a result that is missing
     assert few["mass"].isna().tolist() == [False, True, True, False] and "layout" not in few.attrs
     times = _read(tmp_path, "a,b,cure time,y\n" + "\n".join(lines) + "\n")                       # chosen, or a result? asked, and filled when told to
-    assert times.attrs["layout"] == {"blanks": {"columns": ["cure time"], "cells": 12}} and times["cure time"].isna().sum() == 12
+    assert times.attrs["layout"]["blanks"] == {"columns": ["cure time"], "cells": 12} and times.attrs["layout"]["asks"][0]["options"] == [{"fill": True}, {"fill": False}] and times["cure time"].isna().sum() == 12
     assert _read(tmp_path, "a,b,cure time,y\n" + "\n".join(lines) + "\n", fill=True)["cure time"].notna().all()
     crashed = "a,b,x,y\n" + "".join(f"{a},{b},{5 if b == 1 else ''},{a + .25 if b == 1 else ''}\n" for a in range(6) for b in (1, 2, 3))
     assert "layout" not in _read(tmp_path, crashed).attrs                                    # nothing stands in the blank rows: they crashed
@@ -172,7 +172,7 @@ def test_a_title_the_units_and_the_total_are_no_runs_and_a_person_may_choose_the
         at = title.count("\n") + 1
         assert list(df.columns) == ["Sample", "Primer", "Cure temp", "Peel"] and len(df) == 8 and df["Sample"].tolist() == list(range(1, 9)), title
         laid = df.attrs["layout"]
-        assert laid.get("header", {}).get("row") == (at if title else None) and laid["units"]["row"] == at + 1 and laid["totals"]["row"] == at + 10
+        assert laid.get("header", {}).get("row") == (at if title else None) and laid["units"]["row"] == at + 1 and [(x["kind"], x["row"]) for x in laid["left"]] == [("total", at + 10)]
         assert df.attrs["units"] == {"Sample": "No.", "Cure temp": "\u00b0C", "Peel": "N/mm"}
         assert {c["name"]: c.get("unit") for c in sweep.describe(df)} == {"Sample": None, "Primer": None, "Cure temp": "\u00b0C", "Peel": "N/mm"}
         by_hand = _read(tmp_path, title + body + "\n", header=at + 1)                         # (a wrong choice is the person's to make, and to undo)
@@ -186,7 +186,7 @@ def test_an_excel_sheet_and_a_hebrew_windows_file_the_same(tmp_path):
     pd.DataFrame(rows).to_excel(tmp_path / "t.xlsx", index=False, header=False)
     df = sweep.read_table(str(tmp_path / "t.xlsx"))
     assert list(df.columns) == ["Plate", "Load", "Stress"] and len(df) == 6 and pd.api.types.is_numeric_dtype(df["Plate"])
-    assert (df.attrs["layout"]["header"]["row"], df.attrs["layout"]["units"]["row"], df.attrs["layout"]["totals"]["row"]) == (3, 4, 11)
+    assert (df.attrs["layout"]["header"]["row"], df.attrs["layout"]["units"]["row"], df.attrs["layout"]["left"][0]["row"]) == (3, 4, 11)
     text = "\u05dc\u05d7\u05e5,\u05d6\u05dc\u05d9\u05d2\u05d4\n" + "".join(f"{i},{i * 1.5}\n" for i in range(1, 6)) + "\u05de\u05de\u05d5\u05e6\u05e2,4.5\n"
     for enc in ("cp1255", "utf-16"):
         df = _read(tmp_path, text.replace(",", "\t" if enc == "utf-16" else ",").encode(enc), name=f"{enc}.txt")
@@ -258,19 +258,21 @@ def test_a_percent_of_excel_is_the_number_under_it_and_that_is_said(tmp_path):
 def test_a_hebrew_word_only_at_the_bottom_of_a_windows_file(tmp_path):
     text = "a,b,y\n" + "".join(f"{i},{i % 3},{i * 1.5}\n" for i in range(1, 12)) + 'סה"כ,,99\n'
     df = _read(tmp_path, text.encode("cp1255"))
-    assert len(df) == 11 and df.attrs["layout"]["totals"]["first"] == 'סה"כ'
+    assert len(df) == 11 and df.attrs["layout"]["left"][0]["first"] == 'סה"כ'
     df = _read(tmp_path, ("a,b,T (\u00b0C),y\n" + "".join(f"{i},{i % 3},20,{i * 1.5}\n" for i in range(1, 12)) + "\u05de\u05de\u05d5\u05e6\u05e2,,,9\n").encode("cp1255"), name="deg.csv")
-    assert len(df) == 11 and list(df.columns)[2] == "T (\u00b0C)" and df.attrs["layout"]["totals"]["first"] == "\u05de\u05de\u05d5\u05e6\u05e2"
+    assert len(df) == 11 and list(df.columns)[2] == "T (\u00b0C)" and df.attrs["layout"]["left"][0]["first"] == "\u05de\u05de\u05d5\u05e6\u05e2"
     # a word of any language where the others have a number, with blanks where they have none
     df = _read(tmp_path, "a,b,T,y\n" + "".join(f"{i},{i % 3},20,{i * 1.5}\n" for i in range(1, 12)) + "\u00d8 \u00fcber alle,,,9\n", name="de.csv")
-    assert len(df) == 11 and df.attrs["layout"]["totals"]["row"] == 13
+    assert len(df) == 11 and df.attrs["layout"]["left"][0]["row"] == 13
     df = _read(tmp_path, "a,b,T,y\n" + "".join(f"{i},{i % 3},20,{i * 1.5}\n" for i in range(1, 12)) + "12b,1,20,\n", name="run.csv")       # a run by another name, its result missing
     assert len(df) == 12 and "layout" not in df.attrs
 
 
 def test_a_unit_in_every_cell_is_said_and_a_name_with_a_number_is_not_one(tmp_path):
     df = _read(tmp_path, "d,kind,y\n" + "".join(f"{i} mm,{i}A3,{i * 1.5}\n" for i in range(1, 6)))
-    assert df.attrs["layout"] == {"words": [{"column": "d", "cell": "1 mm"}]} and df["kind"].tolist()[0] == "1A3"
+    assert df["d"].tolist() == [1, 2, 3, 4, 5] and df.attrs["units"] == {"d": "mm"} and df.attrs["layout"]["undressed"][0]["cell"] == "1 mm" and df["kind"].tolist()[0] == "1A3"
+    df = _read(tmp_path, "d,kind,y\n" + "".join(f"{i % 2 + 1} mm,A,{i * 1.5}\n" for i in range(1, 9)), name="labels.csv")        # an input's few values stay the labels they are
+    assert df.attrs["layout"] == {"words": [{"column": "d", "cell": "2 mm"}]}
     df = _read(tmp_path, "a,y,mix\n1,FAIL,VC\n2,timeout,None\n3,n/a,FEC\n4,FAIL,VC\n", name="none.csv")
     assert df.attrs["layout"] == {"words": [{"column": "y", "n": 0, "of": 4}]}
     df = _read(tmp_path, "a,y,alloy\n1,16260,304\n2,20660,316\n3,25180,17-4PH\n4,grip slipped,304\n", name="few.csv")
