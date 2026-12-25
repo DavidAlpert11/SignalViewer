@@ -201,7 +201,7 @@ def _cpk(p: Part, w: Dict[str, Any], c: Dict[str, Any]):
 def comparison(p: Part, rids: List[str], arg: str, o: Dict):
     w = _w(p)
     if len(rids) < 2:
-        if not said_above(p):                            # a recording was closed since it was written: nothing to compare, no error
+        if not p.final and not said_above(p):            # a recording was closed since it was written: nothing to compare, no error
             p.say("*%s*" % p.S["none_diff"])
         return
     from app.report_kinds import kinds

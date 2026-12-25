@@ -200,12 +200,17 @@ export function deleteMyReport(name: string): MyReport[] {
   return list;
 }
 
+/** The recordings that were open while a report was written or read here, by name: one of them that is not open any more was closed
+ *  (a session that is being opened has files still to come). */
+export const wasOpen = new Set<string>();
+
 /** A whole report takes the place of the one that is there - never a second one over it: one Undo, offered where something was
  *  replaced. `runs`: the recordings it is about (else those the report was about); `id`: which ready report it is (absent: a template). */
 export function putReady(text: string, lang: Lang, id?: string, runs?: RunInfo[], had = !!useApp.getState().ws.report?.doc?.text.trim()): void {
   const st = useApp.getState();
   if (st.ws.report?.doc?.text === text && !runs) { useApp.setState({ reportWriting: false }); return; }
   useApp.setState({ reportWriting: true, reportPreviewHtml: null });
+  for (const r of st.runs) wasOpen.add(r.name);
   st.commit((w) => {
     const doc = docOf(w, text);
     w.report = { title: "", intro: "", summary: "", lang, theme: "light", scope: "tab", ...(w.report ?? {}),

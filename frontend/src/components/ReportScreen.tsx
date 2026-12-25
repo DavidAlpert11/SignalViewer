@@ -20,7 +20,7 @@ import { sendReportToConfluence } from "../clip";
 import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docOf, docText, isLatexDoc, metaOf, plotRef, aboutOf, madeAs, reportRuns, reportSaver, sweepForReport, tabRef } from "../reportDoc";
 import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
-import { exportLibrary, fileBase, importLibrary, putReady, saveMineAsk, writeReady } from "../reportReady";
+import { exportLibrary, fileBase, importLibrary, putReady, saveMineAsk, wasOpen, writeReady } from "../reportReady";
 import DemoGuide from "./DemoGuide";
 
 type View = "write" | "both" | "show";
@@ -275,11 +275,10 @@ export default function ReportScreen() {
   };
   // one of its recordings was closed: a report nobody wrote in is written again without it - its name, and what compared it, stood there in red
   const names_ = mine.missing.join("|"), restoring = useApp((s) => s.restoring);
-  const wasOpen = useRef(new Set<string>());
   useEffect(() => {
     const st = useApp.getState(), as = madeAs(st.ws);
-    if (names_ && !restoring && as && text === st.ws.report?.doc?.text && names_.split("|").every((n) => wasOpen.current.has(n))) void writeReady(as, reportRuns(st.ws, st.runs).runs, true).catch(failed);
-    for (const r of st.runs) wasOpen.current.add(r.name);
+    if (names_ && !restoring && as && text === st.ws.report?.doc?.text && names_.split("|").every((n) => wasOpen.has(n))) void writeReady(as, reportRuns(st.ws, st.runs).runs, true).catch(failed);
+    for (const r of st.runs) wasOpen.add(r.name);
   }, [names_, restoring, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const again = () => { commitText(text); const as = madeAs(useApp.getState().ws); if (as) void writeReady(as, mine.runs).catch(failed); };
   const startEmpty = () => { ready(""); setStartGone(true); };          // an untouched report is replaced - by a blank page
