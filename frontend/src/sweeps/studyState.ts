@@ -11,6 +11,7 @@ import { OUTPUT_AGGS } from "./model";
 import type { CountsBlock, MergeSpec, Role, Scale, SweepColumn, SweepOpened, SweepSummary, SweepTemplate, TableRecipe, WireQuestion } from "./api";
 import { axesSpec, colourSpec, runSelection, type RunSelection } from "./selection";
 import { useApp } from "../store";
+import { namesIn } from "./colRef";
 import type { AcrossSpec, Answer, Condition, Derived, Filter, GoalVariant, Iteration, LogEntry, LogKind, Question, Tolerance, View } from "./model";
 import type { CommonResult, DemoProgress, LauncherStatusResult, LauncherSubmitResult, LoopProgress, NextRunsResult, Study as StudyFile } from "./studyTypes";
 export { recipeFiles };
@@ -147,17 +148,9 @@ export interface TemplateResult {
   splitSkipped?: string;
 }
 
-const FORMULA_WORDS = new Set(["abs", "sqrt", "exp", "log", "log10", "sin", "cos", "tan", "atan2", "sign", "floor", "ceil", "round",
-  "min", "max", "clip", "where", "isnan", "col", "pi", "e", "nan", "inf", "and", "or", "not",
-  "deg2rad", "rad2deg", "hypot", "wrap180", "wrappi", "mean", "sum", "pow"]);
 /** The columns a formula reads (names and col("...")), as far as a quick look can tell. */
 export function formulaColumns(expr: string): string[] {
-  const out = new Set<string>();
-  for (const m of expr.matchAll(/col\(\s*"([^"]*)"\s*\)|col\(\s*'([^']*)'\s*\)|"[^"]*"|'[^']*'|([A-Za-z_][A-Za-z0-9_]*)/g)) {
-    const name = m[1] ?? m[2] ?? m[3];
-    if (name !== undefined && !(m[3] !== undefined && FORMULA_WORDS.has(name))) out.add(name);
-  }
-  return [...out];
+  return namesIn(expr);
 }
 
 /** What undo brings back: the columns' roles and scales (by name), the question, and the parts of

@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
 import SCHEMA from "../../../docs/dev/study.schema.json";
 import { mcQuestion, mcSamples, mcWarnings, mcWriteBack, round1Parts } from "./setup";
+import { renameNames } from "./colRef";
 import { defaultWorkers, farmKeys, mcOf, readSeeds, seedsText, setFarmOptions, setMonteCarlo, planColumns, setPlanRole, setEnvelope } from "./setup";
 import { perRound, atEdge, setByNumber, numberColumns, setSource, setSources, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
-  dropColumn, goalUnder, hasRuns, renameColumn, renameWords, retarget, setFill, setOnly, setPlanTerm, hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
+  dropColumn, goalUnder, hasRuns, renameColumn, retarget, setFill, setOnly, setPlanTerm, hasGoal, planGoal, scenarios, scenariosText, setGoal, setPlanLimit, setPlanObjective, setPlanOther, setOutputs, setParam, setRun, setScenario, setupDone, setupFromResults, splitCommand, pickOf, setPick, setRunOptions, type FromTable } from "./setup";
 import type { Study } from "./studyTypes";
 
 /** SF1: Send runs - two parameters, one scenario column, the command (no output, no goal). */
@@ -636,7 +637,7 @@ describe("a column and its goal are one row (SM-E17)", () => {
     const own = goalUnder(g, { E: "energy", P: "Kp", W: "wind" });
     expect(own).toEqual({ constraints: ["energy < 4 and Kp > 1"], objective: { expr: "energy + Pmax", sense: "min" }, drop: { wind: [5] } });
     expect(goalUnder(own, { energy: "E", Kp: "P", wind: "W" })).toEqual(g);
-    expect(renameWords("a + b * ab", { a: "b", b: "a" })).toBe("b + a * ab");     // all at once, whole words
+    expect(renameNames("a + b * ab", { a: "b", b: "a" })).toBe("b + a * ab");     // all at once, whole words
   });
   it("MS-1: fill, only and the target's goal", () => {
     let s = setFill(start(), "kf", 0);

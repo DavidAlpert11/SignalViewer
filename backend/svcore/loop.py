@@ -1513,10 +1513,14 @@ def _own_names(goal: str, s: Optional[studies.Study]) -> str:
     if s is None:
         return goal
     import re
+
+    from svcore.formula import ref
     for t in s.tables:
         for own, name in t.rename.items():
             if name and name != own:
-                goal = re.sub(rf"(?<![\w.]){re.escape(name)}(?![\w.])", lambda _m, o=own: o, goal)   # type: ignore[misc]
+                # (the names as an expression has them, and the goal string without its spaces)
+                a, b = (ref(x).replace(" ", "") for x in (name, own))
+                goal = goal.replace(a, b) if a != name else re.sub(rf"(?<![\w.]){re.escape(a)}(?![\w.])", lambda _m, o=b: o, goal)   # type: ignore[misc]
     return goal
 
 

@@ -8,6 +8,7 @@ import { perPointLocal } from "./scenarioChoice";
 import { asOption, baseOf, type RoleChoice } from "./columnRoles";
 import { optionColumns, ownedColumns, prune, removeOption, type OptionNode } from "./options";
 import { MC_STATISTICS, type Judge, type McStatistic } from "./model";
+import { columnOf, limitOf, ref, renameNames } from "./colRef";
 import { objectiveOf, termsOf, type Term } from "./objective";
 import type { CleanWhen, GeneticSettings, MergeBy, RoundPick, StopRules, Strategy, SearchParam, SetAside, StartBlock, Study, StudyTable } from "./studyTypes";
 
@@ -999,21 +1000,21 @@ interface PlanGoal { limits: Record<string, { ">="?: number; "<="?: number }>; o
   /** SM-E17: what to optimise, output by output; [] with an expression of its own (`expr`) */
   terms: Term[] }
 
-const LIMIT = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(>=|<=)\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*$/;
+/** at least / at most on one column (colRef.ts) */
+const limit = (c: string) => { const m = limitOf(c); return m && (m.op === ">=" || m.op === "<=") ? m : null; };
 
 export function planGoal(s: Study): PlanGoal {
   const t = firstTable(s);
   const limits: PlanGoal["limits"] = {};
   const other: string[] = [];
   for (const c of t?.constraints ?? []) {
-    const m = LIMIT.exec(c);
-    const op = m?.[2] as ">=" | "<=" | undefined;
-    if (m && op && limits[m[1]]?.[op] === undefined) (limits[m[1]] ??= {})[op] = Number(m[3]);
+    const m = limit(c), op = m?.op as ">=" | "<=" | undefined;
+    if (m && op && limits[m.column]?.[op] === undefined) (limits[m.column] ??= {})[op] = m.value;
     else other.push(c);
   }
   const expr = t?.objective?.expr ?? "", sense = t?.objective?.sense ?? "min";
   const many = termsOf(t?.objective);
-  const terms: Term[] = many.length ? many : /^[\p{L}_][\p{L}\p{N}_]*$/u.test(expr) ? [{ column: expr, direction: sense, weight: 1 }] : [];
+  const terms: Term[] = many.length ? many : columnOf(expr) !== null ? [{ column: columnOf(expr)!, direction: sense, weight: 1 }] : [];
   return { limits, other, expr: many.length ? "" : expr, sense, terms };
 }
 
@@ -1021,8 +1022,8 @@ export function planGoal(s: Study): PlanGoal {
 export function setPlanLimit(s: Study, col: string, op: ">=" | "<=", value: number | null): Study {
   const t = firstTable(s);
   if (!t) return s;
-  const kept = (t.constraints ?? []).filter((c) => { const m = LIMIT.exec(c); return !(m && m[1] === col && m[2] === op); });
-  const constraints = value === null ? kept : [...kept, `${col} ${op} ${value}`];
+  const kept = (t.constraints ?? []).filter((c) => { const m = limit(c); return !(m && m.column === col && m.op === op); });
+  const constraints = value === null ? kept : [...kept, `${ref(col)} ${op} ${value}`];
   s.tables = [{ ...t, constraints }, ...s.tables.slice(1)];
   return s;
 }
@@ -1032,7 +1033,7 @@ export function setPlanOther(s: Study, lines: string[]): Study {
   const t = firstTable(s);
   if (!t) return s;
   const g = planGoal(s);
-  const limits = Object.entries(g.limits).flatMap(([c, l]) => (Object.entries(l) as [string, number][]).map(([op, v]) => `${c} ${op} ${v}`));
+  const limits = Object.entries(g.limits).flatMap(([c, l]) => (Object.entries(l) as [string, number][]).map(([op, v]) => `${ref(c)} ${op} ${v}`));
   s.tables = [{ ...t, constraints: [...limits, ...lines.map((c) => c.trim()).filter(Boolean)] }, ...s.tables.slice(1)];
   return s;
 }
@@ -1074,25 +1075,17 @@ export function dropScales(s: Study): Study {
 /** A study that has runs to keep: rounds, or a table of results it was made from (not the plan's own round files). */
 export const hasRuns = (s: Study): boolean => !!s.history?.length || s.tables.some((t) => t.paths.some((x) => !/round_/.test(x)));
 
-/** Names in an expression under other names: whole words only, all at once (a -> b, b -> a swaps). */
-export function renameWords(expr: string, names: Record<string, string>): string {
-  const keys = Object.keys(names).filter((k) => names[k] !== k);
-  if (!keys.length) return expr;
-  const alt = keys.sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  return expr.replace(new RegExp(`(?<![\\p{L}\\p{N}_])(?:${alt})(?![\\p{L}\\p{N}_])`, "gu"), (m) => names[m] ?? m);
-}
-
 /** MS-1: a study table's goal under other column names (`names`: from -> to) - the study names a column by its common
  *  name, the opened table by its own (`rename`), and the goal goes both ways. */
 export function goalUnder<T extends Pick<StudyTable, "constraints" | "objective" | "drop">>(g: T, names: Record<string, string>): T {
   if (!Object.keys(names).length) return g;
   const out = { ...g };
-  if (g.constraints) out.constraints = g.constraints.map((c) => renameWords(c, names));
+  if (g.constraints) out.constraints = g.constraints.map((c) => renameNames(c, names));
   if (g.drop) out.drop = Object.fromEntries(Object.entries(g.drop).map(([k, v]) => [names[k] ?? k, v]));
   if (g.objective) {
     const ts = termsOf(g.objective);
-    out.objective = ts.length ? objectiveOf(ts.map((x) => ({ ...x, column: names[x.column] ?? x.column, ...(x.expr ? { expr: renameWords(x.expr, names) } : {}) })))
-      : { ...g.objective, expr: renameWords(g.objective.expr, names) };
+    out.objective = ts.length ? objectiveOf(ts.map((x) => ({ ...x, column: names[x.column] ?? x.column, ...(x.expr ? { expr: renameNames(x.expr, names) } : {}) })))
+      : { ...g.objective, expr: renameNames(g.objective.expr, names) };
   }
   return out;
 }
@@ -1135,7 +1128,7 @@ export function renameColumn(s: Study, from: string, to: string): Study {
   const n = to.trim();
   if (!n || n === from || planRole(s, from) === null || planRole(s, n) !== null) return s;
   const key = <T>(o: Record<string, T> | undefined) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k === from ? n : k, v])) : o);
-  const say = (x: string) => renameWords(x, { [from]: n });
+  const say = (x: string) => renameNames(x, { [from]: n });
   // MS-1: a study that has runs (rounds, or a table of results) - the name changes in the study only. The files and
   // the program keep theirs: each table's `rename` says which of its columns the study's name is, so the earlier
   // rounds follow (no "P = null" sets, nothing "not run" again), and the command's {{Kp}} still reaches the program.

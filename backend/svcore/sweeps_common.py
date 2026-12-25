@@ -486,7 +486,7 @@ def input_limits(s: studies.Study, names: Optional[Sequence[str]] = None) -> Lis
 def no_value(expr: str, df: pd.DataFrame, row: Any) -> str:
     """Which of an expression's columns are empty in one run (label `row`): "noise", else the expression itself."""
     lack = [c for c in columns_in(expr, df) if pd.isna(df.at[row, c])]
-    return ", ".join(lack) or expr
+    return ", ".join(lack) or formula.readable(expr)
 
 
 # ------------------------------------------------------------------ the answer per table
@@ -685,7 +685,7 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
             if bg in first_bad.index:
                 r = first_bad.loc[bg]
                 k = int(r["__first"])
-                failed = {"scenario": combo_rows[int(r["__cid"])], "constraint": chk.parts[k] if 0 <= k < len(chk.parts) else "",
+                failed = {"scenario": combo_rows[int(r["__cid"])], "constraint": formula.readable(chk.parts[k]) if 0 <= k < len(chk.parts) else "",
                           "by": None if not np.isfinite(r["__by"]) else round(float(r["__by"]), 6)}
                 if k == NO_RESULT:                          # A1: no result in any round that counts
                     why = str(sub.at[r["__label"], "__state"])
@@ -911,7 +911,7 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
     return {
         "study": s.name, "mode": mode, "shared": S,
         "tables": [{"id": td.spec.id, "name": td.spec.name or td.spec.id, "files": td.files, "rows": int(len(td.df)),
-                    "objective": td.spec.objective.expr, "sense": td.spec.objective.sense,
+                    "objective": formula.readable(td.spec.objective.expr), "sense": td.spec.objective.sense,
                     **({"goal": goals.label(td.spec.objective)} if goals.terms(td.spec.objective) else {})} for td in tds],
         "mapping": mapping,
         "rows": rows,
@@ -955,7 +955,7 @@ def computed_on(tds: List[TableData]) -> Dict[str, Any]:
         return {}
     name = [("" if len(tds) == 1 else f"{td.spec.name or td.spec.id}: ") for td in tds]
     said = [n + goals.label(td.spec.objective) for n, td in zip(name, tds) if goals.label(td.spec.objective)]
-    return counted.computed_on(kept, "; ".join(said), [n + c for n, td in zip(name, tds) for c in td.spec.constraints])
+    return counted.computed_on(kept, "; ".join(said), [n + formula.readable(c) for n, td in zip(name, tds) for c in td.spec.constraints])
 
 
 def _monte_carlo(s: studies.Study, tds: List[TableData], rows: List[Dict[str, Any]], samples: List[Dict[str, Any]],
@@ -1122,14 +1122,14 @@ def report_html(s: studies.Study, result: Optional[Dict[str, Any]], labels: Dict
                    f"<td>{e(sp.step if sp else None)}</td></tr>")
     out.append("</table>")
     if s.search.constraints:
-        out.append(f"<p>{L('constraints')}: <code>{e('; '.join(s.search.constraints))}</code></p>")
+        out.append(f"<p>{L('constraints')}: <code>{e('; '.join(map(formula.readable, s.search.constraints)))}</code></p>")
     # each table: its goal
     out.append(f"<h2>{L('tables')}</h2><table><tr><th></th><th>{L('table')}</th><th>{L('goal')}</th><th>{L('limits')}</th>"
                f"<th>{L('over')}</th></tr>")
     for t in s.tables:
         goal = goals.label(t.objective)
         out.append(f"<tr><td>{e(t.id)}</td><td>{e(t.name or t.id)}</td><td><code>{e(goal)}</code></td>"
-                   f"<td><code>{e('; '.join(t.constraints))}</code></td><td>{e(t.aggregate)}</td></tr>")
+                   f"<td><code>{e('; '.join(map(formula.readable, t.constraints)))}</code></td><td>{e(t.aggregate)}</td></tr>")
     out.append("</table>")
     # the shared answer
     out.append(f"<h2>{L('answer')}</h2>")
