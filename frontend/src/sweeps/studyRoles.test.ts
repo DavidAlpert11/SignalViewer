@@ -133,8 +133,12 @@ describe("a second goal taken back (U3)", () => {
     const one = { objective: { expr: "energy", sense: "min" as const }, constraints: [], aggregate: "worst" as const, drop: {} };
     expect(studyToGoal(one, two).question.objectives).toEqual([]);
     expect(studyToGoal(one, two).question.goal).toEqual({ column: "energy", direction: "min" });
-    const own = upgradeQuestion({ ...emptyQuestion(), goals: [{ name: "1", combine: "and", conditions: [], optimize: [{ column: "energy", direction: "min", weight: 1 }, { column: "settling time", direction: "min", weight: 1 }] }] });
-    expect(studyToGoal(one, own).question.objectives.map((o) => o.column)).toEqual(["energy", "settling time"]);
+    // a column of any name can be written now (colRef.ts); what the study still has no words for is a per-set column
+    const spread = { name: "spread", kind: "set" as const, op: "max" as const, column: "settling" };
+    const own = upgradeQuestion({ ...emptyQuestion(), derived: [spread], goals: [{ name: "1", combine: "and", conditions: [], optimize: [{ column: "energy", direction: "min", weight: 1 }, { column: "spread", direction: "min", weight: 1 }] }] });
+    expect(studyToGoal(one, own).question.objectives.map((o) => o.column)).toEqual(["energy", "spread"]);
+    const spaced = upgradeQuestion({ ...emptyQuestion(), goals: [{ name: "1", combine: "and", conditions: [], optimize: [{ column: "energy", direction: "min", weight: 1 }, { column: "settling time", direction: "min", weight: 1 }] }] });
+    expect(studyToGoal(one, spaced).question.objectives).toEqual([]);
   });
 });
 
