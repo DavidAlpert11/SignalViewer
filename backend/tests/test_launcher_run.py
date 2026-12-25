@@ -99,8 +99,8 @@ def test_retries_then_go_on_or_stop_the_round(tmp_path):
     t2.mkdir()
     s2 = _study(t2, workers=1, fail_times=5, on_fail={"retries": 1, "then": "stop"})
     L.submit(s2, wait=True)
-    L.status(S.load(s2.path))
-    assert _states(s2) == {1.0: "done", 2.0: "failed", 3.0: "failed", 4.0: "failed"}
+    st = L.status(S.load(s2.path))
+    assert [x["live"] for x in st["runs"]] == ["done", "failed", "not_started", "not_started"] and st["counts"]["failed"] == 1
     rec = json.load(open(os.path.join(L.round_dir(s2, s2.history[-1]), "submit.json")))
     assert len(rec["stopped"]) == 2
 
@@ -131,9 +131,8 @@ def test_stop_now_ends_the_running_and_starts_nothing_more(tmp_path):
     assert L.stop_now(S.load(s.path))["stopped"] == 1
     th.join(15)
     assert not th.is_alive() and time.time() - t0 < 15
-    L.status(S.load(s.path))
-    st = _states(s)
-    assert st[3.0] == "failed" and list(st.values()).count("done") == 0
+    st = L.status(S.load(s.path))
+    assert [x["live"] for x in st["runs"]] == ["stopped"] + ["not_started"] * 4 and st["counts"]["done"] == st["counts"]["failed"] == 0
     rec = json.load(open(os.path.join(rdir, "submit.json")))
     assert len(rec["stopped"]) == 5                                   # the one ended, the four never started
 
