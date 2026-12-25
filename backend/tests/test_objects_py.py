@@ -55,6 +55,13 @@ def test_every_truth_word_names_the_truth_of_a_recording(tmp_path, word, sep):
     assert flown_object(objs)["name"] == word
 
 
+def test_a_flat_triple_in_metres_is_a_position_and_a_velocity_of_the_same_words_is_not():
+    """pos_east_m / pos_north_m / pos_up_m, as pos.east is (2026-12-25)."""
+    c = run(["roll_deg", "pos_east_m", "pos_north_m", "pos_up_m"])["candidates"][0]
+    assert [c["pos"], *(c["picks"][k].split("|")[0] for k in ("px", "py", "pz"))] == ["enu", "pos_east_m", "pos_north_m", "pos_up_m"]
+    assert run(["vel_east", "vel_north", "vel_up"])["candidates"] == []
+
+
 def test_an_rtk_receiver_is_a_receiver_and_the_reference_when_there_is_no_truth():
     from app.reportparts import flown_object
     from svcore.reference import choose

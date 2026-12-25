@@ -257,6 +257,8 @@ def _metric_position(toks: List[str], parents: List[str], unit) -> Optional[Dict
         fw, aw, word, pre = last, prev, tk[-2], tk[:-2]
     elif len(lo) >= 2 and last in XYZ and prev in FRAMELESS:                 # MT3: posx / pos_x - no frame word
         return {"hit": {"role": XYZ[last], "word": tk[-1], "prefix": _join(ps, tk[:-2]), "unit": unit, "frame": "ned", "guess": True}}
+    elif len(lo) >= 2 and last in AXIS_WORDS and prev in POS_SUB:              # pos_east_m: as pos.east - the group says NED or ENU
+        return {"hit": {"role": "px", "word": tk[-1], "prefix": _join(ps, tk[:-2]), "unit": unit, "axis": AXIS_WORDS[last]}}
     elif len(lo) == 1 and (is_axis(last) or last in AXIS_LETTERS):
         aw, word = last, tk[0]
         seg1 = ps[-1].lower() if ps else ""

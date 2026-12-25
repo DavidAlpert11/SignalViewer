@@ -288,3 +288,14 @@ describe("INS-L3: plain x / y / z beside a site file (as backend/tests/test_insp
       expect(detectObjects(run(xyz(p))).candidates, p).toEqual([]);
   });
 });
+
+describe("a flat triple in metres (2026-12-25)", () => {
+  const cand = (...names: string[]) => detectObjects({ id: "r", name: "autopilot.csv", signals: names.map((n) => ({ id: `r/${n}`, name: n })) } as never).candidates[0];
+  it("pos_east_m / pos_north_m / pos_up_m is a position, as pos.east is; a velocity of the same words is not", () => {
+    const c = cand("roll_deg", "pitch_deg", "heading_deg", "pos_east_m", "pos_north_m", "pos_up_m");
+    expect([c.pos, c.picks.px?.id, c.picks.py?.id, c.picks.pz?.id]).toEqual(["enu", "r/pos_east_m", "r/pos_north_m", "r/pos_up_m"]);
+    expect(cand("pos_north", "pos_east", "pos_down").pos).toBe("ned");
+    expect(cand("vel_east", "vel_north", "vel_up")).toBeUndefined();
+    expect(cand("wind_east_m", "wind_north_m", "wind_up_m")).toBeUndefined();
+  });
+});
