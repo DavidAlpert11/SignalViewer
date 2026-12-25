@@ -316,3 +316,17 @@ def test_a_run_that_ended_after_the_app_was_killed_is_read(tmp_path, monkeypatch
     while time.time() < end and back() < 2:
         time.sleep(.3)
     assert back() == 2 and len(_rows(path)) == 2                                    # (two ran at a time; the third never started)
+
+
+def test_a_round_that_ended_as_the_app_was_killed_is_read(tmp_path, monkeypatch):
+    """The walk (one of 60): killed after the round's end was written and before its results were in the table - they were in no table, and nothing said so."""
+    path = _study(tmp_path, "{{round_dir}}/results", "never")
+    (tmp_path / "mended").write_text("")
+    with monkeypatch.context() as m:
+        m.setattr(L, "_collect", lambda *a, **k: (_ for _ in ()).throw(KeyboardInterrupt()))                 # (the process is gone here)
+        with pytest.raises(KeyboardInterrupt):
+            loop.run_round(S.load(path))
+    assert not _rows(path) and L._read_record(L.round_dir(S.load(path), S.load(path).history[0])).get("ended")
+    loop._LOOKED.clear()
+    p = web.get("/api/sweeps/loop/progress", params={"study_path": path}).json()
+    assert len(_rows(path)) == 3 and [x["round"] for x in p["points"]] == [1]

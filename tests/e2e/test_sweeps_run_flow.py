@@ -26,7 +26,10 @@ def _open(pg, path):
     _step(pg, "results")
     pg.wait_for_selector(".sw-open-whole, .fr")
     if pg.locator(".sw-open-whole").count():
-        pg.locator(".sw-open-whole").click()
+        try:
+            pg.locator(".sw-open-whole").click(timeout=5000)
+        except Exception:                                                # (it opened by itself meanwhile, and the button is gone)
+            pass
     pg.wait_for_selector(".fr")
     pg.wait_for_function("window.__svSweeps.idle()")
 
