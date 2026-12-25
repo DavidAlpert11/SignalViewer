@@ -28,6 +28,11 @@ describe("WA-7: the reference's track in space", () => {
     const r = nose(track(100, { roll: new Float32Array(100).fill(30) }));
     expect(r.right[2]).toBeLessThan(150); expect(r.left[2]).toBeGreaterThan(150);
   });
+  it("no outline from the course: only where a heading was recorded", () => {
+    expect(of(track(100, { yaw: null }), "craft")).toEqual([]);
+    expect(of(track(100, { yaw: new Float32Array(100).fill(NaN) }), "craft")).toEqual([]);
+    expect(of(track(100, { yaw: null }), "drop").length).toBeGreaterThan(40);
+  });
   it("seen from its side: a track to the north-east from the south-east, looking north-west", () => {
     const k = Float64Array.from({ length: 50 }, (_, i) => i * 1e-3), bearing = (lat: Float64Array, lon: Float64Array) => ((sideOf({ lat, lon })! * 180) / Math.PI + 360) % 360;
     expect(bearing(k, k)).toBeCloseTo(315, 1);

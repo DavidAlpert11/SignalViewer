@@ -74,9 +74,9 @@ def test_object_position_and_heading_at_the_time(pg):
 
 def test_follow_and_remove_with_its_file(pg):
     _map_with_objects(pg)
-    pg.locator(".obj-chip").first.locator("button[aria-label^='Keep it in the middle']").click()
+    pg.locator(".obj-chip").first.click(button="right"); pg.locator(".menu button", has_text="Keep it in the middle").click()
     assert S(pg, "s.ws.tabs[0].plots[0].followObject") is not None
-    pg.locator(".obj-chip").first.locator("button[aria-label^='Keep it in the middle']").click()
+    pg.locator(".obj-chip").first.click(button="right"); pg.locator(".menu button", has_text="Keep it in the middle").click()
     assert S(pg, "s.ws.tabs[0].plots[0].followObject") is None
     # closing the ship's file (the file panel's menu) removes the ship - its position is gone - and
     # keeps the aircraft

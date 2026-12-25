@@ -321,3 +321,9 @@ export function recordingOf(sig: string | null | undefined, runs: { id: string; 
   for (let k = 0; k < 8 && id.startsWith("derived/"); k++) id = runs.find((r) => r.id === "derived")?.signals.find((s) => s.id === id)?.sources?.[0] ?? "";
   return id.includes("/") ? id.slice(0, id.indexOf("/")) : null;
 }
+
+/** The shape of a point aimed at - on the map, on its chip, and in the report (mapimage.AIM_MARK). */
+export const AIM_MARK: Record<NonNullable<MapObject["aim"]>, string> = { target: "✚", impact: "✕", waypoint: "◆", command: "■" };
+
+/** The predicted fall of a run that ended at its target: kept hidden, and off the row of objects until it is asked for (Tools). */
+export const isFoldedFall = (o: MapObject) => !!o.hidden && o.id.includes("-fall-");

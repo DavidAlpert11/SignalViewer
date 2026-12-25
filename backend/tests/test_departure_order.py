@@ -147,3 +147,15 @@ def test_the_reports_scene_opens_on_the_whole_run_with_the_first_departure_marke
     from app.scene3d import build_html, scene_data
     page = build_html(scene_data(s, sp), "light", "en", b"x")
     assert '"brief":{"t":139.' in page and '"num":1' in page and "Zoom to: {what}" in page
+
+
+@pytest.mark.parametrize("path,colour", [("gnc_end_to_end/mission_run.csv", "#d64545"), ("copter_flight.bin", "#c77700")])
+def test_the_apps_map_and_the_reports_scene_mark_one_place(path, colour):
+    from app.reportparts import expand_all
+    s, rid = _store(os.path.join(EX, path))
+    m = line(s, rid)["mark"]
+    assert m["n"] == 1 and m["color"] == colour and front(s, rid)["mark"] == m
+    items = [{"kind": "part", "part": "trajectory", "arg": "", "opts": ["3d"], "runs": [rid]}]
+    expand_all(s, "\u27e60\u27e7", items, "en")
+    q = next(q for it in items if it["kind"] == "plots" for sp in it["plots"] for q in sp["geo"]["places"] if q.get("num") == 1)
+    assert (q["lat"], q["lon"], q["color"]) == (pytest.approx(m["lat"], abs=1e-7), pytest.approx(m["lon"], abs=1e-7), m["color"])

@@ -51,7 +51,13 @@ def own(pg):
 def _tools(page, sel):
     if not page.locator(".map-more-pop").count():
         page.locator(".map-more-btn").click()
-    page.locator(sel).click()
+    page.locator(f".map-more-pop {sel}").click()
+    page.keyboard.press("Escape")
+
+
+def _events(page, how):
+    page.locator(".map-more-btn").click()
+    page.locator(".g3-events").select_option(how)
     page.keyboard.press("Escape")
 
 
@@ -121,10 +127,10 @@ def test_a_ring_says_what_it_means_and_the_second_cursor_is_marked(own):
     x, y = pg.evaluate(f"{MID}('A')")[:2]
     pg.mouse.move(x + 1, y); pg.mouse.move(x, y)
     pg.wait_for_selector(".ring-tip", timeout=10000)
-    assert "Solid ring" in pg.locator(".ring-tip").inner_text()
+    assert "Full flag" in pg.locator(".ring-tip").inner_text()
     x, y = pg.evaluate(f"{MID}('B')")[:2]
     pg.mouse.move(x, y)
-    pg.locator(".ring-tip", has_text="Dashed ring").wait_for(timeout=10000)
+    pg.locator(".ring-tip", has_text="Empty flag").wait_for(timeout=10000)
     pg.mouse.move(5, 5)
     pg.wait_for_selector(".ring-tip", state="detached")
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, dual: true, t2: 120 } })")
@@ -231,13 +237,13 @@ def test_the_modes_and_the_moving_parts_are_on_any_map(quad):
     the parts that turn stand still when asked."""
     pg = quad
     assert "SURVEY" not in pg.evaluate(EVENTS)
-    _tools(pg, ".g3-events")
+    _events(pg, "names")
     pg.wait_for_function(f"['CLIMB', 'SURVEY', 'RETURN'].every((m) => {EVENTS}.includes(m))", timeout=20000)
     _shot(pg, "own_map_modes.png")
     pg.locator(".map-more-btn").click()
-    assert pg.locator(".g3-events").get_attribute("aria-pressed") == "true" and pg.locator(".map-parts").get_attribute("aria-pressed") == "true"
+    assert pg.locator(".g3-events").input_value() == "names" and pg.locator(".map-parts").get_attribute("aria-pressed") == "true"
     pg.keyboard.press("Escape")
-    _tools(pg, ".g3-events")
+    _events(pg, "off")
     pg.wait_for_function(f"!{EVENTS}.includes('SURVEY')")
     assert S(pg, f"{PLOT}.showEvents") is False
     _tools(pg, ".map-parts")
@@ -281,7 +287,7 @@ def test_an_objects_kind_its_aim_and_its_velocity_are_chosen_by_hand(quad):
 def test_the_line_over_plots_and_a_saved_template_of_ones_own(quad):
     """The line of what stands out over a person's own plots, and his own template brings the map back as he drew it."""
     pg = quad
-    _tools(pg, ".map-curtain"); _tools(pg, ".g3-events")
+    _tools(pg, ".map-curtain"); _events(pg, "names")
     save_as_template(pg)
     pg.wait_for_selector(".tpl-editor")
     pg.locator(".tpl-editor input").first.fill("My map")

@@ -396,7 +396,7 @@ def test_own_time_is_independent_of_the_timeline(g3move):
     at_lat(pg, 32.0)
     assert abs(pg.evaluate(MODEL_LAT) - 32.0) < 2e-6
     # shared again: back on the timeline's time
-    more(pg, ".globe3d-bar"); pg.locator(".globe3d-bar button", has_text="Shared").click()
+    more(pg, ".globe3d-bar"); pg.locator(".globe3d-bar button", has_text="Own time").click()                       # pressed again: the time line's
     pg.wait_for_selector(".g3-own", state="detached")
     at_lat(pg, 32.0 + 80 * 1e-4)
     assert abs(pg.evaluate(MODEL_LAT) - (32.0 + 80 * 1e-4)) < 2e-6
@@ -452,12 +452,14 @@ def test_log_events_on_the_track_and_image(g3multi):
     pg.evaluate(f"""window.__sv.setState({{ logs: {{ ...window.__sv.state().logs, '{rid}': {{ timeOffset: 0, params: [], events: [
         {{ t: 10, kind: 'error', text: 'GPS glitch', level: 'error' }}, {{ t: 30, kind: 'mode', text: 'LOITER', level: 'info' }},
         {{ t: 40, kind: 'msg', text: 'just info', level: 'info' }}] }} }} }})""")
-    more(pg, ".globe3d-bar"); pg.locator(".globe3d-bar button", has_text="Events").wait_for()
+    more(pg, ".globe3d-bar"); pg.locator(".globe3d-bar .g3-events").wait_for()
     count = """(() => { const { widget: w, Cesium: C } = window.__svGlobe; let n = 0;
       for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i); if (p instanceof C.LabelCollection)
         for (let k = 0; k < p.length; k++) if (['GPS glitch', 'LOITER'].includes(p.get(k).text)) n++; } return n; })()"""
-    pg.wait_for_function(count + " === 2")                        # the error and the mode change; not the plain message
-    more(pg, ".globe3d-bar"); pg.locator(".globe3d-bar button", has_text="Events").click()
+    pg.wait_for_function(count + " === 1")                        # the error by its text, the mode change as a dot (its name on a hover)
+    more(pg, ".globe3d-bar"); pg.locator(".globe3d-bar .g3-events").select_option("names")
+    pg.wait_for_function(count + " === 2")                        # both; not the plain message
+    more(pg, ".globe3d-bar"); pg.locator(".globe3d-bar .g3-events").select_option("off")
     pg.wait_for_function(count + " === 0")
     # the view as a PNG file
     # F36: a folder of its own, given as a full path in the name box (the dialog takes a full path

@@ -5,7 +5,7 @@ import { signalUnit } from "../units";
 import { api } from "../api";
 import { fmtNum, translate, useT, type TKey } from "../i18n";
 import { copyText } from "../errorReport";
-import { RingIcon } from "./RelationPanel";
+import { PairIcon } from "./RelationPanel";
 import { comparable, compareObjects, errorSignals, makeComparison, overlayObjects, pairOf, plotRelation, statsCsv,
   type CmpQty, type CmpShow, type CmpStat, type CompareFrame } from "../relation";
 
@@ -68,7 +68,7 @@ export default function CompareObjectsDialog() {
               onClick={() => { if (frame !== "track") void run(() => overlayObjects(ref, objects, frame)); }}>{t("relOverlay")}</button>
           </div>
           <div className="cmpobj-grid">
-            <label className="cmpobj-label" htmlFor="cmpobj-ref"><RingIcon kind="primary" /> {t("relPrimary")}</label>
+            <label className="cmpobj-label" htmlFor="cmpobj-ref"><PairIcon kind="primary" /> {t("relPrimary")}</label>
             <select id="cmpobj-ref" className="cmpobj-ref" value={ref.id}
               onChange={(e) => { const x = e.target.value; actions.setObjectPair(plot.id, x, x === pair.secondary ? pair.primary : pair.secondary); setStats(null); }}>
               {objects.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}

@@ -13,3 +13,5 @@ export const mapCameraNow = new Map<string, () => FlyTarget | null>();
 /** INS-L: the ground in the middle of the view - where a new 3D model is put (the camera itself stands far from it). */
 export const mapLook = new Map<string, () => { lat: number; lon: number } | null>();
 export const mapObjectAt = new Map<string, (objectId: string) => { lat: number; lon: number; alt: number | null } | null>();
+/** The map's tools that live in the view alone: a clock of its own, measuring (Ctrl+K). */
+export const mapTool = new Map<string, { ownTime: () => void; measure: () => void }>();

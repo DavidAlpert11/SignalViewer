@@ -34,7 +34,31 @@ def _flies(store, rid: str) -> Optional[bool]:
     kind = vehicle_drawn(store, rid)["kind"]
     if kind in GROUND:
         return False
-    return True if kind != "aircraft" or guess(list(run.signals)) or any(o.get("run") == rid and o.get("kind") for o in getattr(store, "drawn", None) or []) else None
+    if kind != "aircraft" or guess(list(run.signals)) or any(o.get("run") == rid and o.get("kind") for o in getattr(store, "drawn", None) or []):
+        return True
+    return True if _above_ground(store, rid) > ABOVE else None
+
+
+ABOVE = 60.0                # m over the ground under it, more than where it began: past what the offline elevation can be wrong by on a road
+
+
+def _above_ground(store, rid: str) -> float:
+    """How far a track rose over the ground below it (the elevation that comes with the app), against where it began."""
+    from app import basemap
+    from app.reportparts import detect_objects
+    for c in detect_objects(store, [rid]):
+        p = c.get("picks") or {}
+        if c.get("pos") != "lla" or not all(p.get(k) for k in ("lat", "lon", "alt")):
+            continue
+        t, la = (np.asarray(v, float) for v in store.signal(p["lat"]["id"]))
+        lo, al = (np.interp(t, *(np.asarray(v, float)[np.isfinite(np.asarray(y, float))] for v in (x, y))) for x, y in (store.signal(p[k]["id"]) for k in ("lon", "alt")))
+        ok = np.isfinite(la) & np.isfinite(lo) & np.isfinite(al)
+        if ok.sum() < 20:
+            continue
+        k = np.flatnonzero(ok)[:: max(1, int(ok.sum() // 2000))]
+        over = al[k] - np.asarray(basemap.ground_at(la[k], lo[k]), float)
+        return float(np.nanmax(over) - np.nanmedian(over[:5])) if np.isfinite(over).any() else 0.0
+    return 0.0
 
 
 def _airborne(store, rid: str) -> Optional[Dict]:

@@ -16,17 +16,17 @@ import { cornerNormals, modelFields, requestMesh, useMeshVersion } from "../plac
 import { actions, activeTab, mapGhost, mapSpan, pickPath, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
 import { sunMoment } from "../sun";
 import { isPhotoBase, useMapBase, isOwnBase, tileSrc } from "../mapBase";
-import { globeImage, mapSeen, mapCameraNow, mapFly, mapLook, mapObjectAt, type FlyTarget } from "../globeBridge";
+import { globeImage, mapSeen, mapCameraNow, mapFly, mapLook, mapObjectAt, type FlyTarget, mapTool } from "../globeBridge";
 import { nearestPlace, placeIconSvg, placesBounds, shownPlaces } from "../places";
 import { fmtCoord, fmtHud } from "../mapDefaults";
 import { fmtNum, useT } from "../i18n";
 import { indexSpan } from "./chartUtil";
 import { keyOf, registerFit } from "../keys";
 import { pairOf, relation, type At } from "../relation";
-import RelationPanel, { RingIcon } from "./RelationPanel";
+import RelationPanel, { PairIcon } from "./RelationPanel";
 import MapScale from "./MapScale";
 import MapBar from "./MapBar";
-import { altAt, angleUnitOf, bearing, colorRuns, derivedAttitude, fmtDistance, groundDistance, objectAt, trackColors, trackKey, trackRequest, trackTime, visualOrder, type TrackColors, shownObjects, mapCamera, positionOpen, recordingOf } from "../mapObjects";
+import { altAt, angleUnitOf, bearing, colorRuns, derivedAttitude, fmtDistance, groundDistance, objectAt, trackColors, trackKey, trackRequest, trackTime, visualOrder, type TrackColors, shownObjects, mapCamera, positionOpen, recordingOf, hasOwnAttitude, isFoldedFall, AIM_MARK } from "../mapObjects";
 import { labelsOf, stateColor } from "../values";
 import TrackKeys from "./TrackKeys";
 import { DockCard } from "./MapDock";
@@ -41,8 +41,9 @@ import { loadRunModes } from "../runModes";
 import { anglesAt, movingRun, shownKind, statedReach } from "../movingParts";
 import { ownGlb } from "../ownVehicle";
 import { poleOf, reachOf, ringSize, sceneOf, standsStill } from "../sceneSize";
+import { camHintSeen } from "../hints";
 import { depthOf, reliefLines, sideOf, sideRange } from "../relief";
-import { bodyTint, cesiumLoaded, fitRange, FLY_MS, heightAt, loadCesium, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, softwareWebGL, spanOf, TERRAIN_SIZE, turnParts, TRACK_POINTS, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
+import { bodyTint, cesiumLoaded, fitRange, FLY_MS, heightAt, loadCesium, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, softwareWebGL, spanOf, TERRAIN_SIZE, turnParts, TRACK_POINTS, wholeTint, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
 
 /* The 3D view: the earth with the app's own terrain (bundled elevation) and map tiles (offline or
    online, as the map plot), the plot's objects as 3D models at the timeline's time - position,
@@ -157,7 +158,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   interface Drawn { idx: number[]; pos: import("cesium").Cartesian3[]; full: import("cesium").Polyline | null; part: import("cesium").Polyline | null;
     fullMat: import("cesium").Material | null; label: import("cesium").Label | null;
     /** its name is asked for now (one of a few at one place is written with the others: joinNames) */
-    named?: boolean; name?: string; joined?: boolean;
+    named?: boolean; name?: string; joined?: boolean; mark?: import("cesium").Label;
     recent?: import("cesium").Polyline | null; drop?: import("cesium").Polyline | null; disc?: import("cesium").PointPrimitive | null;
     /** a coloured track: one line per stretch of one colour (a, b: its points in pos), each with its faint whole copy */
     runs?: { a: number; b: number; line: import("cesium").Polyline; faint: import("cesium").Polyline }[] }
@@ -721,6 +722,10 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           fillColor: cz.Color.WHITE, showBackground: true, backgroundColor: col.withAlpha(0.75), backgroundPadding: new cz.Cartesian2(4, 2),
           pixelOffset: new cz.Cartesian2(0, 16), horizontalOrigin: cz.HorizontalOrigin.CENTER, verticalOrigin: cz.VerticalOrigin.CENTER, disableDepthTestDistance: Number.POSITIVE_INFINITY }));
       }
+      // by its shape, as in the report (mapimage.AIM_MARK): a ring is what is chosen, nothing else
+      if (o.aim) d.mark = S.labels.add({ position: pos[0] ?? cz.Cartesian3.ZERO, text: AIM_MARK[o.aim], show: false,
+        font: `600 20px ${getComputedStyle(document.body).fontFamily}`, fillColor: col, outlineColor: cz.Color.WHITE, outlineWidth: 4, style: cz.LabelStyle.FILL_AND_OUTLINE,
+        horizontalOrigin: cz.HorizontalOrigin.CENTER, verticalOrigin: cz.VerticalOrigin.CENTER, disableDepthTestDistance: Number.POSITIVE_INFINITY });
       d.label = S.labels.add({ position: pos[0] ?? cz.Cartesian3.ZERO, text: visualOrder(o.name) || " ", font, fillColor: cz.Color.WHITE, show: false,
         outlineColor: cz.Color.fromCssColorString("#0b1118"), outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE,
         pixelOffset: new cz.Cartesian2(22, -22), disableDepthTestDistance: Number.POSITIVE_INFINITY });
@@ -731,41 +736,68 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, tracks, objKey, objLook, objColors, tw, lightMode]);
 
-  /* WA-7: the reference's track in space: the curtain to the ground, the attitude along it - each a choice in Tools (a run
-     the app opened itself, `relief`, has both) */
-  const curtain = plot.curtain ?? !!plot.relief, along = plot.attitudeTrack ?? !!plot.relief;
+  const [level, setLevel] = useState(false);              // ... or level, from the side
+  /* WA-7: the reference's track in space: the curtain to the ground - on by itself only from the side, where the height is the
+     question - and its attitude along the way, when asked; each a choice in Tools. A clean picture has neither */
+  const curtain = !clean && (plot.curtain ?? level), along = !clean && !!plot.attitudeTrack;
   // (compared with a receiver, which has no attitude: the solution beside it is drawn)
   const flown = pairOf(plot), held = (id: string | null | undefined) => !!objects.find((x) => x.id === id && (x.roll || x.pitch || x.qw));
   const refId = !held(flown.primary) && held(flown.secondary) ? flown.secondary : flown.primary;
+  // only an attitude that was recorded: not one worked out from the way it went, nor another object's
+  const refObj = objects.find((x) => x.id === refId) ?? objects.find((x) => !x.aim), canAlong = !!refObj && !refObj.aim && hasOwnAttitude(refObj);
   useEffect(() => {
     const w = widgetRef.current;
     const S = scene3.current;
     if (!cz || !w) return;
     if (S.relief) w.scene.primitives.remove(S.relief);
     S.relief = null;
-    const o = curtain || along ? objects.find((x) => x.id === refId) ?? objects.find((x) => !x.aim) : undefined, tr = o && tracks[o.id];
+    const o = curtain || (along && canAlong) ? refObj : undefined, tr = o && tracks[o.id];
     if (!o || !tr) { w.scene.requestRender(); return; }
+    const feet: { line: import("cesium").Polyline; at: import("cesium").Cartographic; low: number; tall: number }[] = [], under: import("cesium").Polyline[] = [];
     const lines = S.relief = w.scene.primitives.add(new cz.PolylineCollection()) as import("cesium").PolylineCollection;
+    (lines as unknown as { svRelief: boolean }).svRelief = true;                                   // (for tests)
     const col = cz.Color.fromCssColorString(o.color);
     for (const line of reliefLines(o, tr, angleUnitOf(o, allObjs))) {
-      if (!(line.kind === "craft" ? along : curtain)) continue;
-      lines.add({ positions: line.points.map((p) => cz.Cartesian3.fromDegrees(p[0], p[1], p[2])), width: line.kind === "craft" ? 1.5 : line.kind === "ground" ? 2 : 1,
+      if (!(line.kind === "craft" ? along && canAlong : curtain)) continue;
+      const drawn = lines.add({ positions: line.points.map((p) => cz.Cartesian3.fromDegrees(p[0], p[1], p[2])), width: line.kind === "craft" ? 1.5 : line.kind === "ground" ? 2 : 1,
         material: cz.Material.fromType("Color", { color: col.withAlpha(line.kind === "craft" ? 0.85 : line.kind === "ground" ? 0.55 : 0.35) }),
         // the outlines are for the whole way seen at once: near one, it would hide the model itself (WA-14)
         ...(line.kind === "craft" ? { distanceDisplayCondition: new cz.DistanceDisplayCondition(18 * spanOf(line.points), Number.MAX_VALUE) } : {}) });
+      const [top, foot] = line.points;
+      if (line.kind === "drop") feet.push({ line: drawn, at: cz.Cartographic.fromDegrees(foot[0], foot[1]), low: foot[2], tall: top[2] - foot[2] });
+      else if (line.kind === "ground") under.push(drawn);
     }
+    /* A line of the curtain stands on the ground DRAWN there, or it is not drawn: while the map arrives (and from very far) the
+       ground is the world's coarse one, tens of metres off, and the lines ended in mid-air - a false height */
+    const stand = () => {
+      let off = 0, changed = false;
+      for (const f of feet) {
+        const g = w.scene.globe.getHeight(f.at), ok = g === undefined || Math.abs(g - f.low) <= Math.max(5, 0.05 * f.tall);
+        if (!ok) off++;
+        if (f.line.show !== ok) { f.line.show = ok; changed = true; }
+      }
+      for (const l of under) { const ok = off <= feet.length / 4; if (l.show !== ok) { l.show = ok; changed = true; } }
+      if (changed) w.scene.requestRender();
+    };
+    let seenAt = 0;
+    const offStand = feet.length ? w.scene.postRender.addEventListener(() => { const now = performance.now(); if (now - seenAt > 200 || w.scene.globe.tilesLoaded) { seenAt = now; stand(); } }) : () => {};
+    stand();
     w.scene.requestRender();
+    return () => { if (!w.isDestroyed()) offStand(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, tracks, objKey, objLook, curtain, along, refId]);
+  }, [cz, tracks, objKey, objLook, curtain, along, canAlong, refId]);
   // WA-7: a recording that is no flight log has its modes from the run's check (chain_answer.py `modes`)
   const refRun = recordingOf(objects.find((x) => x.id === refId)?.lat, useApp.getState().runs) ?? "";
   const chainModes = useApp((s) => (plot.relief ? s.chainOf[refRun]?.res.answer?.modes : undefined));
   // ... and on a map a person made, once its Events are asked for, from its phase signal (runModes.ts)
   const ownModes = useApp((s) => s.runModes[refRun]), refInfo = useApp((s) => s.runs.find((r) => r.id === refRun));
-  const wantModes = plot.showEvents === true && !logs[refRun] && !!refInfo, refVersion = refInfo?.version ?? "";
+  const askedEvents = plot.showEvents === true || plot.showEvents === "dots";
+  const wantModes = askedEvents && !logs[refRun] && !!refInfo, refVersion = refInfo?.version ?? "";
   useEffect(() => { if (wantModes) void loadRunModes(refRun, refVersion); }, [wantModes, refRun, refVersion]);
   const checkModes = chainModes?.length ? chainModes : wantModes && ownModes?.version === refVersion ? ownModes.at : undefined;
 
+  const eventsAt = useRef<{ pos: import("cesium").Cartesian3; text: string }[]>([]);
+  const [eventTip, setEventTip] = useState<{ text: string; x: number; y: number } | null>(null);
   /* the log's events on the tracks: a mark where the object was at each event (errors red, warnings
      amber, mode changes blue), with its text */
   useEffect(() => {
@@ -777,6 +809,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     const pts = new cz.PointPrimitiveCollection(), labs = new cz.LabelCollection();
     S.events = w.scene.primitives.add(pts);
     S.eventLabels = w.scene.primitives.add(labs);
+    eventsAt.current = [];
     if (plot.showEvents === false || clean) { w.scene.requestRender(); return; }
     const font = `500 11px ${getComputedStyle(document.body).fontFamily}`;
     const col = { error: "#e5534b", warning: "#f2a93b", mode: "#4f8cff" } as Record<string, string>;
@@ -796,8 +829,11 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         const hh = heightAt(o, tr, i);
         if (!Number.isFinite(hh)) continue;
         const pos = cz.Cartesian3.fromDegrees(p.lon, p.lat, hh);
-        pts.add({ position: pos, pixelSize: 9, color: cz.Color.fromCssColorString(col[kind]), outlineColor: cz.Color.WHITE, outlineWidth: 1.5,
+        eventsAt.current.push({ pos, text: ev.text });
+        pts.add({ id: `event-${eventsAt.current.length - 1}`, position: pos, pixelSize: 9, color: cz.Color.fromCssColorString(col[kind]), outlineColor: cz.Color.WHITE, outlineWidth: 1.5,
           disableDepthTestDistance: Number.POSITIVE_INFINITY });
+        // the modes' names are on the strip over the map: here their dots, the name on a hover (Events: Names writes them)
+        if (plot.showEvents === "dots" || (kind === "mode" && plot.showEvents !== true)) continue;
         const lab = labs.add({ position: pos, text: visualOrder(ev.text.length > 40 ? ev.text.slice(0, 39) + "…" : ev.text), font, fillColor: cz.Color.WHITE,
           outlineColor: cz.Color.fromCssColorString("#0b1118"), outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new cz.Cartesian2(8, 10),
           verticalOrigin: cz.VerticalOrigin.CENTER, showBackground: true, backgroundColor: cz.Color.fromCssColorString("#0b1118").withAlpha(0.45),
@@ -809,7 +845,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, tracks, objKey, objLook, logs, plot.showEvents, checkModes, refId, clean]);
   const hasEvents = objects.some((o) => (logs[o.lat.slice(0, o.lat.indexOf("/"))]?.events.length ?? 0) > 0);
-  const eventsOn = plot.showEvents ?? (hasEvents || !!chainModes?.length);
+  const eventsShown = plot.showEvents === false ? "off" : plot.showEvents === true ? "names" : plot.showEvents === "dots" || hasEvents || !!chainModes?.length ? "dots" : "off";
   const canEvents = hasEvents || !!chainModes?.length || !!refInfo?.signals.some((s) => s.labels);      // (a state with names: its changes)
 
   /* P7: the places - a point is its icon on a thin pole from the ground, with its name; a line / an area is
@@ -927,6 +963,24 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     w.scene.requestRender();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, placesKey, lightMode, meshVer, pole, clean]);
+
+  /* the first of what stands out, where it was: the item the line over the map says, by its number and colour in the report's scene
+     (backend/app/departure_marks.py) */
+  const markSaid = useApp((s) => s.runMark);
+  const mark = markSaid && !clean && objects.some((o) => o.lat.startsWith(`${markSaid.run}/`)) ? markSaid.mark : null;
+  useEffect(() => {
+    const w = widgetRef.current;
+    if (!cz || !w || !mark) return;
+    const own = w.scene.primitives.add(new cz.BillboardCollection()) as import("cesium").BillboardCollection;
+    const low = w.scene.globe.getHeight(cz.Cartographic.fromDegrees(mark.lon, mark.lat)) ?? 0, h = mark.alt ?? low;
+    // (a line down to the ground: over which point it is)
+    const pole = w.scene.primitives.add(new cz.PolylineCollection()) as import("cesium").PolylineCollection;
+    pole.add({ positions: cz.Cartesian3.fromDegreesArrayHeights([mark.lon, mark.lat, low, mark.lon, mark.lat, h]), width: 1.5, show: h - low > 1, material: cz.Material.fromType("Color", { color: cz.Color.fromCssColorString(mark.color) }) });
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44"><circle cx="22" cy="22" r="19" fill="${mark.color}" stroke="#fff" stroke-width="3"/><text x="22" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="23" font-weight="700" fill="#fff">${mark.n}</text></svg>`;
+    own.add({ id: `run-mark-${mark.n}`, position: cz.Cartesian3.fromDegrees(mark.lon, mark.lat, h), image: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`, width: 22, height: 22, disableDepthTestDistance: Number.POSITIVE_INFINITY });
+    w.scene.requestRender();
+    return () => { if (!w.isDestroyed()) { w.scene.primitives.remove(own); w.scene.primitives.remove(pole); w.scene.requestRender(); } };
+  }, [cz, mark]);
 
   /* P7 (P9.3 makes every camera change fly): the one camera flight of this view - to a place, a saved view,
      a typed position. A flight leaves On the object for Free (the user then looks around). */
@@ -1067,7 +1121,6 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
 
   const viewRef = useRef<"angle" | "above" | "side">(plot.mode === "geo" ? "above" : "angle");      // how the next Fit looks at the tracks
   const [above, setAbove] = useState(false);              // the camera looks straight down now (MapScale)
-  const [level, setLevel] = useState(false);              // ... or level, from the side
   // a track is never cut by the ground it lies on: from above nothing is behind the terrain, and a track with no height of its
   // own is drawn on it (2 m over heights finer than the ground's own triangles: pieces of it went under)
   const onGround = objects.length > 0 && !objects.some((o) => o.alt);
@@ -1181,7 +1234,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       const m = S.models.get(o.id);
       // FI 17: no place at this time (before / after the track, a gap in it) - the glow of the last 10 s, the drop
       // line and its disc go too, or they stay where the last place drew them (pieces of trail left behind)
-      const hideNow = () => { if (m) m.show = false; d.named = false; for (const x of [d.label, d.recent, d.drop, d.disc]) if (x) x.show = false; };
+      const hideNow = () => { if (m) m.show = false; d.named = false; for (const x of [d.label, d.mark, d.recent, d.drop, d.disc]) if (x) x.show = false; };
       if (!p) { hideNow(); continue; }
       // values at the time, by the nearest samples (altitude / attitude)
       let lo = 0, hi = tr.t.length - 1;
@@ -1190,11 +1243,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       const lerp = (a: number, b: number) => (Number.isFinite(a) && Number.isFinite(b) ? a + (b - a) * f : Number.isFinite(a) ? a : b);
       const h = lerp(heightAt(o, tr, lo), heightAt(o, tr, hi));
       if (!Number.isFinite(h)) { hideNow(); continue; }
-      if (o.aim && S.ghosts) {                            // N10: the point aimed at, marked where it is now
-        const c = cz.Color.fromCssColorString(o.color);
-        S.ghosts.add({ position: cz.Cartesian3.fromDegrees(p.lon, p.lat, h), pixelSize: 15, color: c.withAlpha(0.3), outlineColor: c,
-          outlineWidth: 3, disableDepthTestDistance: Number.POSITIVE_INFINITY });
-      }
+      if (d.mark) { d.mark.position = cz.Cartesian3.fromDegrees(p.lon, p.lat, h); d.mark.show = true; }      // N10: the point aimed at, where it is now
       const rad = (arr: Float32Array | null, key: string) => {
         if (!arr) return 0;
         const v = lerp(arr[lo], arr[hi]);
@@ -1233,7 +1282,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       // P9: the drop line to the ground and the disc under it; the last 10 s
       if (d.drop && d.disc) {
         const gp = cz.Cartesian3.fromDegrees(p.lon, p.lat, Number.isFinite(g) ? g : 0);
-        const up = agl === null || agl > 3;
+        const up = !clean && (agl === null || agl > 3);
         d.drop.positions = [pos, gp]; d.drop.show = up; d.disc.position = gp; d.disc.show = up;
       }
       if (d.recent) {
@@ -1241,7 +1290,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         while (a < b && tr.t[d.idx[a]] < tNow - 10) a++;
         while (b > a && tr.t[d.idx[b - 1]] > tNow) b--;
         const seg = [...d.pos.slice(a, b), pos];
-        d.recent.show = seg.length > 1 && !((drawn.tail ?? 0) < 0);      // N5: no trail - no glow behind it either
+        d.recent.show = !clean && seg.length > 1 && !((drawn.tail ?? 0) < 0);      // N5: no trail - no glow behind it either
         if (seg.length > 1) d.recent.positions = seg;
       }
     }
@@ -1375,15 +1424,15 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     }
     // P9: the error surface is metres wide - drawn while the camera is within 3 km of the reference (from
     // further it is under a pixel, and a see-through surface is not free on a slow graphics card)
-    if (errPrim.current) errPrim.current.show = !!primary && cz.Cartesian3.distance(cam.positionWC, primary.pos) < 3000;
+    if (errPrim.current) errPrim.current.show = !clean && !!primary && cz.Cartesian3.distance(cam.positionWC, primary.pos) < 3000;
     setReadout(primary ? { primary, rel } : null);
-    // a thin ring around the object chosen on the map (dashed lines tell the compared one) and the one the camera is on - none at rest:
+    // a thin ring around the object chosen on the map and the one the camera is on, and only that is a ring - none at rest:
     // around every first object it covered the vehicle a person came to look at
     S.rings?.removeAll();
     const amber = cz.Color.fromCssColorString(getComputedStyle(document.documentElement).getPropertyValue("--amber").trim() || "#d29922");
     for (const id of clean || plot.showRings === false ? [] : new Set([follow, ...chosen])) {
       const q = id ? states.get(id) : undefined;
-      if (q) S.rings?.add({ id: `ring-${id}`, position: q.pos, show: false, color: cz.Color.TRANSPARENT, outlineColor: id === pair.secondary && id !== follow ? amber.withAlpha(0.6) : amber, outlineWidth: 1.5,
+      if (q) S.rings?.add({ id: `ring-${id}`, position: q.pos, show: false, color: cz.Color.TRANSPARENT, outlineColor: amber, outlineWidth: 1.5,
         disableDepthTestDistance: Number.POSITIVE_INFINITY });
     }
     sizeRings.current(w);
@@ -1409,6 +1458,12 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   sizeRings.current = (w) => {
     const rings = scene3.current.rings, c = w.camera, tan = Math.tan(((c.frustum as import("cesium").PerspectiveFrustum).fovy ?? 0.7) / 2), H = w.canvas.clientHeight, side = Math.min(H, w.canvas.clientWidth);
     let changed = false;
+    for (const [id, m] of scene3.current.models) {
+      if (!cz || !m.ready || !m.show || !m.customShader) continue;
+      const px = 2 * m.boundingSphere.radius * (H / Math.max(1e-6, 2 * cz.Cartesian3.distance(c.positionWC, m.boundingSphere.center) * tan)), k = wholeTint(still.current.has(id) ? px : Math.max(px, m.minimumPixelSize));
+      const now = m.customShader.uniforms.u_all.value as number;
+      if (Math.abs(now - k) > 0.01 || (k !== now && (k === 0 || k === 1))) { m.customShader.setUniform("u_all", k); changed = true; }
+    }
     for (let i = 0; cz && rings && i < rings.length; i++) {
       const r = rings.get(i), id = String(r.id).slice(5), m = scene3.current.models.get(id);
       const px = ringSize(m ? reaches.current.get(id) ?? 0 : 0, m?.minimumPixelSize ?? 0, H / Math.max(1e-6, 2 * cz.Cartesian3.distance(c.positionWC, r.position) * tan), side);
@@ -1505,7 +1560,11 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       // L7: what the ring of the object under the pointer means
       let near: ObjState | null = null, dmin = 26;
       for (const q of lastStates.current.values()) { const s = cz.SceneTransforms.worldToWindowCoordinates(w.scene, q.pos), d = s ? Math.hypot(s.x - last.x, s.y - last.y) : Infinity; if (d < dmin) { dmin = d; near = q; } }
-      ringRef.current(near, last.x, last.y);
+      let ev: string | null = null, emin = 11;
+      for (const e of eventsAt.current) { const s = cz.SceneTransforms.worldToWindowCoordinates(w.scene, e.pos), d = s ? Math.hypot(s.x - last.x, s.y - last.y) : Infinity; if (d < emin) { emin = d; ev = e.text; } }
+      const at = last;
+      setEventTip((was) => (ev === null ? null : was?.text === ev ? was : { text: ev, x: at.x, y: at.y }));
+      ringRef.current(ev === null ? near : null, last.x, last.y);
       const ray = w.camera.getPickRay(new cz.Cartesian2(last.x, last.y));
       // the terrain under the mouse; where its tiles are not drawn yet, the ellipsoid
       const p = (ray ? w.scene.globe.pick(ray, w.scene) : undefined) ?? w.camera.pickEllipsoid(new cz.Cartesian2(last.x, last.y));
@@ -1531,7 +1590,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       last = { x: e.clientX - b.left, y: e.clientY - b.top };
       if (!raf) raf = requestAnimationFrame(pick);                       // one update a frame
     };
-    const leave = () => { last = null; setMouseAt(null); ringRef.current(null, 0, 0); };
+    const leave = () => { last = null; setMouseAt(null); setEventTip(null); ringRef.current(null, 0, 0); };
     // P7: a right-click on the ground: its position rides on the event to the plot's menu (Add a place here…)
     const ctx = (e: MouseEvent) => {
       const b = host.getBoundingClientRect(), xy = new cz.Cartesian2(e.clientX - b.left, e.clientY - b.top);
@@ -1631,6 +1690,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     actions.updatePlot(plot.id, { ownTime: t0 });
   };
   const attach = () => { setOwnPlaying(false); actions.updatePlot(plot.id, { ownTime: null }); };
+  // what lives in this view alone, for Ctrl+K
+  useEffect(() => { mapTool.set(plot.id, { ownTime: () => (detached ? attach() : detach()), measure: () => { setMeasuring(!measuring); setMeasurePts([]); } }); return () => { mapTool.delete(plot.id); }; });
   const keepOwn = (v: number) => actions.updatePlot(plot.id, { ownTime: v });
 
   const primaryId = pairOf(plot).primary ?? "";
@@ -1692,6 +1753,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             {(trackUp || centred || above) && <button className={`g3-toggle geo-up${trackUp ? " on" : ""}`} aria-pressed={trackUp} title={t(trackUp ? "mapTrackUpOnHint" : "mapTrackUpHint")}
               aria-label={t("mapTrackUp")} onClick={() => actions.updatePlot(plot.id, { mapUp: trackUp ? undefined : "track" })}>↑<span className="cam-txt"> {t("mapTrackUp")}</span></button>}
             {clean && <button className="g3-toggle map-clean on" aria-pressed title={t("mapCleanOffHint")} onClick={() => actions.updatePlot(plot.id, { clean: undefined })}>{t("mapClean")} ×</button>}
+            {along && canAlong && <button className="g3-toggle map-along on" aria-pressed title={t("mapAlongHint")} onClick={() => actions.updatePlot(plot.id, { attitudeTrack: undefined })}>{t("mapAlong")} ×</button>}
+            {curtain && !level && <button className="g3-toggle map-curtain on" aria-pressed title={t("mapCurtainHint")} onClick={() => actions.updatePlot(plot.id, { curtain: undefined })}>{t("mapCurtain")} ×</button>}
+            {measuring && <button className="g3-toggle map-measure on" aria-pressed title={t("g3MeasureHint")} onClick={() => { setMeasuring(false); setMeasurePts([]); }}>{t("g3Measure")} ×</button>}
             {dragged && centred && <button className="g3-toggle geo-back" onClick={backToFollow}>{t("mapBackToFollow")}</button>}
           </>}
           extras={<>
@@ -1699,11 +1763,11 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           <button className={`g3-toggle map-names${namesOn ? " on" : ""}`} aria-pressed={namesOn} disabled={clean} title={t("mapNamesHint")} onClick={() => actions.updatePlot(plot.id, { showNames: !namesOn })}>{t("mapNames")}</button>
           <button className={`g3-toggle map-rings${!clean && plot.showRings !== false ? " on" : ""}`} aria-pressed={!clean && plot.showRings !== false} disabled={clean} title={t("mapRingsHint")}
             onClick={() => actions.updatePlot(plot.id, { showRings: plot.showRings === false ? undefined : false })}>{t("mapRings")}</button>
-          <button className={`g3-toggle map-along${along ? " on" : ""}`} aria-pressed={along} title={t("mapAlongHint")} onClick={() => actions.updatePlot(plot.id, { attitudeTrack: !along })}>{t("mapAlong")}</button>
-          <button className={`g3-toggle map-curtain${curtain ? " on" : ""}`} aria-pressed={curtain} title={t("mapCurtainHint")} onClick={() => actions.updatePlot(plot.id, { curtain: !curtain })}>{t("mapCurtain")}</button>
+          <button className={`g3-toggle map-along${along && canAlong ? " on" : ""}`} aria-pressed={along && canAlong} disabled={clean || !canAlong} title={t(canAlong ? "mapAlongHint" : "mapAlongNone")} onClick={() => actions.updatePlot(plot.id, { attitudeTrack: along ? undefined : true })}>{t("mapAlong")}</button>
+          <button className={`g3-toggle map-curtain${curtain ? " on" : ""}`} aria-pressed={curtain} disabled={clean} title={t("mapCurtainHint")} onClick={() => actions.updatePlot(plot.id, { curtain: !curtain === level ? undefined : !curtain })}>{t("mapCurtain")}</button>
           {([...moving.current].some(([id, mv]) => { const m = scene3.current.models.get(id), has = m && ownModels.current.get(m); return !has || mv.parts.some((q) => has.includes(q.node)); }) || plot.partsStill) && <button className={`g3-toggle map-parts${plot.partsStill ? "" : " on"}`} aria-pressed={!plot.partsStill} title={t("mapPartsHint")}
             onClick={() => actions.updatePlot(plot.id, { partsStill: plot.partsStill ? undefined : true })}>{t("mapParts")}</button>}
-          {objects.length > 2 && (() => {
+          {objects.filter((o) => !o.aim).length > 2 && (() => {
             // a third object: a second dashed line from the reference (the compared one is chosen in the picker)
             const sec = pairOf(plot).secondary;
             return (
@@ -1719,21 +1783,22 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           {/* P9: the flight display of the object the camera is on */}
           {centred && <button className={`g3-toggle g3-display${dispOn ? " on" : ""}`} aria-pressed={dispOn} title={t("g3DisplayHint")}
             onClick={() => actions.updatePlot(plot.id, { display: !dispOn })}>{t("g3Display")}</button>}
-          {canEvents && <button className={`g3-toggle g3-events${eventsOn ? " on" : ""}`} aria-pressed={eventsOn}
-            onClick={() => actions.updatePlot(plot.id, { showEvents: !eventsOn })} title={t("g3EventsHint")}>{t("g3Events")}</button>}
+          {canEvents && <label title={t("g3EventsHint")}><span>{t("g3Events")}</span>
+            <select className="g3-events" value={clean ? "off" : eventsShown} disabled={clean} aria-label={t("g3Events")}
+              onChange={(e) => actions.updatePlot(plot.id, { showEvents: e.target.value === "names" ? true : e.target.value === "dots" ? "dots" : false })}>
+              <option value="off">{t("g3EventsOff")}</option><option value="dots">{t("g3EventsDots")}</option><option value="names">{t("g3EventsNames")}</option>
+            </select></label>}
           <button className={`g3-toggle${measuring ? " on" : ""}`} aria-pressed={measuring} title={t("g3MeasureHint")}
             onClick={() => { setMeasuring(!measuring); setMeasurePts([]); }}>{t("g3Measure")}</button>
-          <span className="g3-seg" role="radiogroup" aria-label={t("g3Time")}>
-            <span className="g3-seg-label">{t("g3Time")}</span>
-            <button role="radio" aria-checked={!detached} className={!detached ? "on" : ""} onClick={attach} title={t("g3TimeSharedHint")}>{t("g3TimeShared")}</button>
-            <button role="radio" aria-checked={detached} className={detached ? "on" : ""} onClick={() => { if (!detached) detach(); }} title={t("g3TimeOwnHint")}>{t("g3TimeOwn")}</button>
-          </span>
+          <button className={`g3-toggle map-owntime${detached ? " on" : ""}`} aria-pressed={detached} title={t(detached ? "g3TimeSharedHint" : "g3TimeOwnHint")} onClick={() => (detached ? attach() : detach())}>{t("g3TimeOwn")}</button>
+          {/* the fall a check worked out waits here, off the map's row of objects, until it is asked for */}
+          {(plot.objects ?? []).filter(isFoldedFall).map((o) => <button key={o.id} className="g3-toggle map-fall" aria-pressed={false} title={t("fallTip")} onClick={() => actions.toggleObjectHidden(plot.id, o.id, false)}>{t("mapFall", { name: o.name })}</button>)}
           </>} />
       )}
       {cz && objects.length > 0 && !measuring && !detached && !clean && (
         (() => {   /* keyed by its text: a camera change shows it again (it fades after a few seconds - map.css) */
           const hint = t(centred ? (above ? "g3HintObjectAbove" : "g3HintObject") : "g3HintFree");      // (what a drag does as the camera is now)
-          return <div key={hint} className="g3-cam-hint" role="note">{hint}</div>;
+          return <div key={hint} className={`g3-cam-hint${camHintSeen(hint) ? " seen" : ""}`} role="note">{hint}</div>;
         })()
       )}
       {measuring && (
@@ -1759,8 +1824,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           </select>
         </div>
       )}
+      {eventTip && <div className="ring-tip ev-tip" role="tooltip" style={{ left: eventTip.x + 14, top: eventTip.y + 14 }}><b>{eventTip.text}</b></div>}
       {ringTip && !clean && <div className="ring-tip" role="tooltip" style={{ left: ringTip.x + 14, top: ringTip.y + 14 }}>
-        {ringTip.kind !== "None" && <RingIcon kind={ringTip.kind} />}<b>{ringTip.name}</b><span>{ringTip.aimed ? t("aimTip", { name: ringTip.name, from: ringTip.aimed }) : t(ringTip.kind === "None" ? "relRingTipNone" : `relRingTip_${ringTip.kind}`)}</span></div>}
+        {ringTip.kind !== "None" && <PairIcon kind={ringTip.kind} />}<b>{ringTip.name}</b><span>{ringTip.aimed ? t("aimTip", { name: ringTip.name, from: ringTip.aimed }) : t(ringTip.kind === "None" ? "relRingTipNone" : `relRingTip_${ringTip.kind}`)}</span></div>}
       {close && !clean && miniTracks.length > 0 && <div className="g3-mini"><MiniMap tracks={miniTracks} camera={camNow}
         focus={dispSrc ? { lat: dispSrc.lat, lon: dispSrc.lon, hdg: dispSrc.hdg, color: dispSrc.color } : null}
         onPick={(lat, lon) => flyTo({ lat, lon, range: 1500, pitch: -40 })} /></div>}

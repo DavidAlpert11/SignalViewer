@@ -39,13 +39,13 @@ def test_the_trajectory_in_3d_has_every_object_and_the_states(tmp_path):
     assert names[:2] == [[0.0, "TAKEOFF"], [pytest.approx(20.0), "CLIMB"]]
     # REP: the aims the run was judged by are in it, the missed one said; and it opens at the heaviest departure
     aims = [q["name"] for q in geo["places"]]
-    assert "Waypoint 3 - missed by 150 m" in aims and "Waypoint 1" in aims and "Target" in aims and geo["cursor"] == pytest.approx(139.9, abs=0.2)
-    assert "where mode changed (%d)" % len(names) in plots[0]["caption"]
+    assert "1 · Waypoint 3 - missed by 150 m" in aims and [q["num"] for q in geo["places"] if q.get("num")][:1] == [1] and "Waypoint 1" in aims and "Target" in aims and geo["cursor"] == pytest.approx(139.9, abs=0.2)
+    assert plots[0]["caption"].startswith("The whole run, the vehicle at the first departure: waypoint 3 missed, at 139.9 s")
     assert plots[0]["scene"]["primary"] == objs["truth"]["name"] and plots[0]["scene"]["secondary"] == geo["objects"][2]["name"]     # the navigation, not the GPS
     sd = scene3d.scene_data(st, plots[0])                            # the scene reads them (the page and the picture)
     assert len(sd["objects"]) == 4 and [e["text"] for e in sd["objects"][0]["events"]] == [x[1] for x in names]
     rel = sd["relief"]
-    assert len(rel["craft"]) >= 8 and all(a[2] > b[2] and a[:2] == b[:2] for a, b in rel["drops"]) and rel["side"][1] <= 0
+    assert not rel["craft"] and rel["curtain"] is False and len(rel["drops"]) > 8 and all(a[2] > b[2] and a[:2] == b[:2] for a, b in rel["drops"]) and rel["side"][1] <= 0
     assert scene3d.render(sd, "png", size=(4.0, 3.0))[:4] == b"\x89PNG"
     flat = [{"kind": "part", "part": "trajectory", "arg": "", "opts": [], "runs": ["g"]}]
     expand_all(st, "⟦0⟧", flat, "en")

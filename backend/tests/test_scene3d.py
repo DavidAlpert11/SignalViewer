@@ -169,8 +169,8 @@ def test_a_map_saved_flat_by_an_older_version_is_the_scene_from_above(rid):
 
 
 def test_the_attitude_along_the_track_and_the_curtain_are_choices_of_any_map(rid):
-    """The map's Tools: each asked for alone; a run the app opened itself (`relief`) has both, unless one was turned off, and
-    is framed from its side - a person's own map keeps its camera."""
+    """The map's Tools: each asked for alone; a run the app opened itself (`relief`) is framed
+    from its side and has, as the app's map, the curtain only in *From the side* and no outlines until asked - a person's own map keeps its camera."""
     def rel(**kw):
         sp = spec3d(rid)
         sp["scene"].update(kw)
@@ -179,8 +179,9 @@ def test_the_attitude_along_the_track_and_the_curtain_are_choices_of_any_map(rid
     a, c = rel(attitudeTrack=True), rel(curtain=True)
     assert a["craft"] and not a["drops"] and not a["ground"] and a["side"] is None
     assert c["drops"] and c["ground"] and not c["craft"] and c["side"] is None
-    both, off = rel(relief=True), rel(relief=True, attitudeTrack=False)
-    assert both["craft"] and both["drops"] and both["side"] and not off["craft"] and off["drops"]
+    own, off, asked = rel(relief=True), rel(relief=True, curtain=False), rel(relief=True, curtain=True, attitudeTrack=True)
+    assert own["drops"] and own["curtain"] is False and not own["craft"] and own["side"] and not off["drops"] and off["side"]
+    assert asked["craft"] and asked["drops"] and asked["curtain"] is True
     assert scene3d.render(scene3d.scene_data(store, {**spec3d(rid), "scene": {**spec3d(rid)["scene"], "attitudeTrack": True}}), "png", size=(4.0, 3.0))[:4] == b"\x89PNG"
 
 
@@ -268,3 +269,15 @@ def test_rp6_the_page_in_hebrew_says_what_only_the_app_shows(layered):
     page = scene3d.build_html(scene3d.scene_data(store, layered_spec(layered)), "light", "he")
     data = json.loads(re.search(r"const D = (\{.*?\});\n", page, re.S).group(1))
     assert "הווידאו" in data["S"]["notHere"] and data["profile"] is False
+
+
+def test_the_colour_from_far_is_one_rule_in_the_app_and_the_report(rid):
+    """All of the body under about 40 px of it (110 across its sphere), its accents alone near, and no jump between."""
+    from svcore.scenesize import TINT_PX, whole_tint
+    ts = open(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "src", "components", "globe3dParts.ts"), encoding="utf-8").read()
+    body = ts[ts.index("export function wholeTint"):][:260]
+    assert [float(x) for x in re.search(r"\((\d+) - px\) / \(\1 - (\d+)\)", body).groups()] == [TINT_PX[1], TINT_PX[0]] and "k * k * (3 - 2 * k)" in body
+    v = [whole_tint(x) for x in range(20, 400, 4)]
+    assert v[0] == 1 and v[-1] == 0 and v == sorted(v, reverse=True) and max(a - b for a, b in zip(v, v[1:])) < 0.05
+    html = scene3d.build_html(scene3d.scene_data(store, spec3d(rid)), "light", "en", fallback_png=b"x")
+    assert '"tintPx":[110.0,260.0]' in html and "ob.tinted" in html

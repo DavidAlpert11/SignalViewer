@@ -4,7 +4,7 @@
    active plot, the selection, the file of the active plot), never a copy of a menu's code. */
 import type { Command, Ctx } from "./commands";
 import { translate, type TKey } from "./i18n";
-import { actions, activeTab, onTimeAxis, plotHasContent, tabBandLanes, useApp, type MenuItem } from "./store";
+import { actions, activeTab, onTimeAxis, plotHasContent, tabBandLanes, useApp, type MenuItem, type Plot } from "./store";
 import { menuSub, flatSub, type SubCmd } from "./menuRows";
 import { displayItems, moveItems, sameFromItem } from "./lineMenu";
 import { quickOpItems } from "./quickOps";
@@ -26,8 +26,8 @@ import { applySyncOffset } from "./sync";
 import { chooseFilesFor, groupOf, leaveRecording, splitGroup } from "./recGroups";
 import { FIND_LABEL, findIn, onSomeMap, runFind } from "./found";
 import { errorSignals } from "./relation";
-import { mapObjectAt } from "./globeBridge";
-import { isMapPlot } from "./mapObjects";
+import { mapObjectAt, mapTool } from "./globeBridge";
+import { isFoldedFall, isMapPlot } from "./mapObjects";
 import { beforeAfter } from "./beforeAfter";
 import { runLineOn } from "./runAnswer";
 import { FUNC_INFO } from "./formulaHelp";
@@ -187,12 +187,27 @@ export const MENU_COMMANDS: Command[] = [
     run: (c) => useApp.setState((s) => { const w = { ...s.windowStats }; if (w[c.plot!.id]) delete w[c.plot!.id]; else w[c.plot!.id] = true; return { windowStats: w }; }) },
   { id: "run-line", labelKey: "raMenu", group: "plot", needs: "plot", when: (c) => !!c.plot && plotHasContent(c.plot),
     run: () => { const tb = activeTab(st().ws); actions.setRunLine(tb.id, runLineOn(tb, st().runLineAs) ? "hidden" : "shown"); } },
-  { id: "map-along", labelKey: "mapAlong", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { attitudeTrack: !(p.attitudeTrack ?? !!p.relief) }); } },
+  { id: "map-along", labelKey: "mapAlong", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { attitudeTrack: p.attitudeTrack ? undefined : true }); } },
   // Create ▸ Vectors and attitudes, open on the conversion looked for
   ...(["attconv", "eulerrates", "bodyrates", "attrates", "course", "nogravity"] as const).map((fn): Command => ({ id: `make-${fn}`, labelKey: `ancFn_${fn}` as TKey, group: "analysis", icon: "Analysis", needs: "file",
     run: () => useApp.setState({ panel: "analysis", analysisVector: fn }) })),
   { id: "map-clean", labelKey: "mapClean", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { clean: p.clean ? undefined : true }); } },
-  { id: "map-curtain", labelKey: "mapCurtain", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { curtain: !(p.curtain ?? !!p.relief) }); } },
+  { id: "map-curtain", labelKey: "mapCurtain", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { curtain: p.curtain ? undefined : true }); } },
+  ...(([["names", "mapNames", (p) => ({ showNames: p.showNames === false ? undefined : false })], ["rings", "mapRings", (p) => ({ showRings: p.showRings === false ? undefined : false })],
+    ["relation", "relPanel", (p) => ({ relHidden: p.relHidden ? undefined : true })], ["data", "cmd_map-data", (p) => ({ showReadout: p.showReadout === false })],
+    ["profile", "cmd_map-profile", (p) => ({ showProfile: !p.showProfile })]]) as [string, TKey, (p: Plot) => Partial<Plot>][]).map(([k, labelKey, next]): Command => (
+    { id: `map-${k}`, labelKey, group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, next(p)); } })),
+  { id: "map-events", labelKey: "cmd_map-events", group: "objects", needs: "map", run: () => {}, sub: (t, c) => ([["off", "g3EventsOff", false], ["dots", "g3EventsDots", "dots"], ["names", "g3EventsNames", true]] as const)
+    .map(([k, key, v]) => ({ id: `map-events-${k}`, label: t(key), run: () => actions.updatePlot(mapPlot(c)!.id, { showEvents: v }) })) },
+  { id: "map-third", labelKey: "cmd_map-third", group: "objects", needs: "map", ok: (c) => (mapPlot(c)?.objects?.length ?? 0) > 2, run: () => {}, sub: (t, c) => {
+    const p = mapPlot(c)!, { primary, secondary } = pairOf(p);
+    return [{ id: "map-third-none", label: t("g3ThirdNone"), run: () => actions.updatePlot(p.id, { relatedObjects: secondary ? [secondary] : [] }) },
+      ...(p.objects ?? []).filter((o) => o.id !== primary && o.id !== secondary && !isFoldedFall(o)).map((o) => ({ id: `map-third-${o.id}`, label: o.name, run: () => actions.updatePlot(p.id, { relatedObjects: [secondary, o.id].filter((x): x is string => !!x) }) }))];
+  } },
+  { id: "map-owntime", labelKey: "g3TimeOwn", group: "objects", needs: "map", run: (c) => mapTool.get(mapPlot(c)!.id)?.ownTime() },
+  { id: "map-measure", labelKey: "cmd_map-measure", group: "objects", needs: "map", run: (c) => mapTool.get(mapPlot(c)!.id)?.measure() },
+  { id: "map-fall", labelKey: "cmd_map-fall", group: "objects", needs: "map", ok: (c) => !!mapPlot(c)?.objects?.some((o) => o.id.includes("-fall-")),
+    run: (c) => { const p = mapPlot(c)!; for (const o of p.objects ?? []) if (o.id.includes("-fall-")) actions.toggleObjectHidden(p.id, o.id, false); } },
   { id: "map-parts", labelKey: "mapParts", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { partsStill: p.partsStill ? undefined : true }); } },
   { id: "g3-remove", labelKey: "g3Remove", group: "plot", needs: "plot", when: (c) => c.plot?.mode === "3d", run: (c) => actions.remove3d(c.plot!.id) },
   { id: "geo-track", labelKey: "geoTrackShow", group: "plot", needs: "plot", when: (c) => !!handle(c)?.geoTrack, run: (c) => handle(c)?.geoTrack?.() },
@@ -224,6 +239,8 @@ export const MENU_COMMANDS: Command[] = [
   { id: "obj-errors", labelKey: "relErrors", group: "objects", needs: "map", ok: (c) => { const p = mapPlot(c); return !!p && !!pairOf(p).primary && !!pairOf(p).secondary; },
     run: (c) => { const p = mapPlot(c)!, o = p.objects ?? [], pr = pairOf(p); const P = o.find((x) => x.id === pr.primary), S = o.find((x) => x.id === pr.secondary);
       if (P && S) errorSignals(P, S, o).catch(fail); } },
+  { id: "obj-follow", labelKey: "objFollow", group: "objects", needs: "map", run: () => {}, sub: (_t, c) => { const p = mapPlot(c)!;
+    return (p.objects ?? []).filter((o) => !isFoldedFall(o)).map((o) => ({ id: `obj-follow-${o.id}`, label: o.name, run: () => actions.setMapCamera(p.id, o.id) })); } },
   { id: "obj-edit", labelKey: "cmd_obj-edit", group: "objects", needs: "map", run: () => {}, sub: (_t, c) => {
     const p = mapPlot(c)!;
     return (p.objects ?? []).map((o) => ({ id: `obj-edit-${o.id}`, label: o.name, run: () => useApp.setState({ objectDialog: { plotId: p.id, objectId: o.id } }) }));

@@ -98,6 +98,8 @@ export interface UiSlice {
   findingMarksOn: boolean;
   /** each recording's changes of mode for the map (runModes.ts), of this version of the file - never saved */
   runModes: Record<string, { version: string; at: import("../../runModes").ModeAt[] }>;
+  /** the first item of the list the line over the active map says, marked on that map (RunAnswerBar.tsx) - never saved */
+  runMark: { run: string; mark: import("../../api").RunMark } | null;
   chainOf: Record<string, { lang: string; version: string; res: import("../../api").ChainResult }>;
   /** AU4: Help -> Name your signals */
   namingOpen: boolean;
@@ -368,6 +370,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   objSuggestHidden: [],
   foundDone: [],
   runModes: {},
+  runMark: null,
   chainOf: {},
   siteModelsKey: 0,
   besideOpen: false,

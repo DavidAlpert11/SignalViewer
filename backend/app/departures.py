@@ -989,11 +989,12 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
         own = stage_head(d, s_, lang)
         if own:
             stages[s_] = {"head": own[0], "short": own[1], "rest": own[2]}
+    from app.departure_marks import first as mark
     from app.stage_cards import cards
     try:
         tables = cards(store, rid, chain, d, lang) if chain else {}
     except Exception:                                    # the answers stand without their tables
         log.warning("the stages' tables", exc_info=True)
         tables = {}
-    return {"cards": tables, "end": plain(d["end"]), "lines": lines, "more": max(0, len(d["items"]) - 3), "short": short or ("" if d["end"] else W.get(lang, W["en"])["none"].rstrip(".")), "against": d["against"], "none": "" if lines or d["end"] else W.get(lang, W["en"])["none"],
+    return {"mark": mark(store, rid, d["items"]), "cards": tables, "end": plain(d["end"]), "lines": lines, "more": max(0, len(d["items"]) - 3), "short": short or ("" if d["end"] else W.get(lang, W["en"])["none"].rstrip(".")), "against": d["against"], "none": "" if lines or d["end"] else W.get(lang, W["en"])["none"],
             "list": listed(store, rid, d, lang, every), "note": d["note"], "absent": d["absent"], "stage": first["stage"] if first else "", "stages": stages}

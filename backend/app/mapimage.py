@@ -30,7 +30,7 @@ ATTRIB = {
 
 
 # N10: the mark of a point aimed at in a picture - target ⊕ (P), impact ✕ (X), waypoint ◆ (D), command ◎ (o)
-AIM_MARK = {"target": "P", "impact": "X", "waypoint": "D", "command": "o"}
+AIM_MARK = {"target": "P", "impact": "X", "waypoint": "D", "command": "s"}      # shapes: a ring is what is chosen (as the app's map, Globe3D)
 
 
 def mx(lon):
@@ -192,7 +192,7 @@ PAGE_STRINGS = {
            "trail": "Trail", "trailAll": "Whole track", "trailNone": "no trail", "trailStart": "from the start",
            "trailHint": "How much of each track is drawn behind its object: left - none, right - from the start; Whole track - all of it, what is still ahead too", "tcaGo": "Go to the closest moment",
            "camFreeHint": "Move the view yourself", "camCentreHint": "The camera stays on the chosen object: drag to turn around it, the wheel nearer or further - all the way to sitting on it",
-           "object": "Object", "zin": "Zoom in", "zout": "Zoom out", "fit": "Fit all tracks", "moreCtl": "More", "zoomTo": "Zoom to: {what}", "above": "From above", "aboveHint": "The whole track from straight above, north up - again: at an angle", "theme": "Light / dark",
+           "object": "Object", "zin": "Zoom in", "zout": "Zoom out", "fit": "Fit all tracks", "moreCtl": "More", "zoomTo": "Zoom to: {what}", "above": "From above", "side": "From the side", "sideHint": "The whole track seen from its side, nearly level: its heights and the ground under it", "aboveHint": "The whole track from straight above, north up - again: at an angle", "theme": "Light / dark",
            "relation": "Relation", "relationHint": "Show / hide the relation box (reference and compared object)",
            "legendHint": "Click: hide / show on the map · Alt+click: only this one (again: all)",
            "ref": "Reference", "cmp": "Compared with", "swap": "Swap reference and compared", "hide": "Hide the box",
@@ -219,7 +219,7 @@ PAGE_STRINGS = {
            "trail": "שובל", "trailAll": "כל המסלול", "trailNone": "בלי שובל", "trailStart": "מההתחלה",
            "trailHint": "כמה מכל מסלול מצויר מאחורי האובייקט: שמאלה - כלום, ימינה - מההתחלה; כל המסלול - כולו, גם מה שעוד לפניו", "tcaGo": "לעבור לרגע הכי קרוב",
            "camFreeHint": "להזיז את התצוגה בעצמכם", "camCentreHint": "המצלמה נשארת על האובייקט שנבחר: גרירה מסובבת סביבו, הגלגלת מקרבת ומרחיקה - עד ישיבה עליו",
-           "object": "אובייקט", "zin": "התקרבות", "zout": "התרחקות", "fit": "כל המסלולים", "moreCtl": "עוד", "zoomTo": "התקרבות אל: {what}", "above": "מלמעלה", "aboveHint": "כל המסלול ישר מלמעלה, הצפון למעלה - שוב: בזווית", "theme": "בהיר / כהה",
+           "object": "אובייקט", "zin": "התקרבות", "zout": "התרחקות", "fit": "כל המסלולים", "moreCtl": "עוד", "zoomTo": "התקרבות אל: {what}", "above": "מלמעלה", "side": "מהצד", "sideHint": "כל המסלול מהצד שלו, כמעט בגובה העיניים: הגבהים שלו והקרקע שמתחתיו", "aboveHint": "כל המסלול ישר מלמעלה, הצפון למעלה - שוב: בזווית", "theme": "בהיר / כהה",
            "relation": "יחס", "relationHint": "הצגה / הסתרה של תיבת היחס (בסיס ומושווה)",
            "legendHint": "לחיצה: הסתרה / הצגה במפה · Alt+לחיצה: רק את זה (שוב: את כולם)",
            "ref": "בסיס", "cmp": "מושווה", "swap": "החלפת הבסיס והמושווה", "hide": "הסתרת התיבה",

@@ -544,17 +544,18 @@ def _marks(p: Part, rid: str, scene: List[dict], tr: Optional[dict]) -> Tuple[Li
     """What the run was judged by, in its scene: the points it was sent to (a missed one red, with how far), the target, and
     where the report's first departures happened, by the numbers they have on its first page. And the moment the scene opens
     on: the first departure's."""
+    from app.departure_marks import MISSED, OFF, place
     from app.reportparts_verdicts import doc_departures
     try:
         dep = doc_departures(p, rid)["items"]
     except Exception:
         return [], None
     out: List[dict] = []
-    RED, AIM = "#d64545", "#7c5cff"
+    AIM = "#7c5cff"
 
     def put(name: str, lat, lon, alt, color: str, num: int = 0) -> None:
         if lat is not None and lon is not None and np.isfinite(lat) and np.isfinite(lon):
-            out.append({"id": "%s%d" % (color == "#c77700" and "mark" or "aim", len(out)), "kind": "point", "name": name, "lat": float(lat), "lon": float(lon), "color": color, **({"num": num} if num else {}),
+            out.append({"id": "%s%d" % (color == OFF and "mark" or "aim", len(out)), "kind": "point", "name": name, "lat": float(lat), "lon": float(lon), "color": color, **({"num": num} if num else {}),
                         **({"alt": float(alt)} if alt is not None and np.isfinite(alt) else {})})
     S_ = p.S
     try:
@@ -566,7 +567,7 @@ def _marks(p: Part, rid: str, scene: List[dict], tr: Optional[dict]) -> Tuple[Li
         missed = set(numbers)
         for lg in legs if len(legs) <= 40 else [x for x in legs if x["k"] in missed]:      # a survey's hundred points: only what was missed
             alt = lg.get("altPlan") if lg.get("altPlan") is not None else lg.get("alt")
-            put(("%d · " % numbers[lg["k"]] if numbers.get(lg["k"], 9) <= 3 else "") + S_["tr_wp"].format(k=lg["k"]) + (" - " + S_["tr_wp_missed"].format(d=dist(lg["pass"], p.lang)) if lg["k"] in missed else ""), lg.get("lat"), lg.get("lon"), alt, RED if lg["k"] in missed else AIM,
+            put(("%d · " % numbers[lg["k"]] if numbers.get(lg["k"], 9) <= 3 else "") + S_["tr_wp"].format(k=lg["k"]) + (" - " + S_["tr_wp_missed"].format(d=dist(lg["pass"], p.lang)) if lg["k"] in missed else ""), lg.get("lat"), lg.get("lon"), alt, MISSED if lg["k"] in missed else AIM,
                 numbers.get(lg["k"], 0) if numbers.get(lg["k"], 9) <= 3 else 0)
         # (a "target" the vehicle began at is its home, or moves with it: svcore/chain_answer._end)
         for o in ((r.get("_plan") or {}).get("targets") or [])[:3] if (r.get("answer") or {}).get("end") else []:
@@ -583,10 +584,9 @@ def _marks(p: Part, rid: str, scene: List[dict], tr: Optional[dict]) -> Tuple[Li
     lead = next((q for q in dep if q["at"] is not None and q["t0"] is not None), None)
     if tr is not None:
         for q in dep[:3]:
-            if q["at"] is None or q["kind"] == "aim" or not tr["t"][0] <= q["at"] <= tr["t"][-1]:
-                continue
-            la, lo = (float(np.interp(q["at"], tr["t"], tr[k])) for k in ("lat", "lon"))
-            put(str(q["n"]), la, lo, float(np.interp(q["at"], tr["t"], tr["alt"])) if tr.get("alt") is not None else None, "#c77700", q["n"])
+            m = place(q, tr) if q["kind"] != "aim" else None
+            if m:
+                put(str(m["n"]), m["lat"], m["lon"], m["alt"], m["color"], m["n"])
     return out, (float(lead["at"]), lead["what"]) if lead else None
 
 

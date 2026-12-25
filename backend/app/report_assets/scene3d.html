@@ -21,11 +21,11 @@
   #prof { position: static; inset: auto; cursor: default; display: block; width: 100%; height: 96px; flex: none; border-top: 1px solid var(--line); background: var(--panel); }
   #labels .evm { position: absolute; transform: translate(-50%, -50%); width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #fff; pointer-events: auto; }
   #labels .evt { position: absolute; transform: translate(8px, 2px); font-size: 10.5px; white-space: nowrap; color: #fff; text-shadow: 0 0 3px #0b1118, 0 0 3px #0b1118; pointer-events: none; }
-  #labels .aimn { position: absolute; transform: translate(-50%, -50%); font: 600 10px system-ui; min-width: 14px; height: 14px; line-height: 14px; text-align: center; border-radius: 7px; color: #fff; opacity: .45; }
-  #labels .aimn.on { opacity: 1; font-size: 13px; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; border: 2px solid #fff; }
+  #labels .aimn { position: absolute; transform: translate(-50%, -50%); font: 600 10px system-ui; min-width: 14px; height: 14px; line-height: 14px; text-align: center; border-radius: 2px; color: #fff; opacity: .45; }
+  #labels .aimn.on { opacity: 1; font-size: 13px; min-width: 20px; height: 20px; line-height: 20px; border-radius: 3px; border: 2px solid #fff; }
   /* in a report: the credits on one line, the rest of the footer when pointed at (its title) */
   /* one row of controls in a report: the rest behind More */
-  body.brief:not(.all) .more, body.brief:not(.all) header > label, body.brief:not(.all) #trailrow { display: none; }
+  body.brief:not(.all) .more, body.brief:not(.all) header > label, body.brief:not(.all) #flat, body.brief:not(.all) #trailrow { display: none; }
   body.inside header { padding-block: 4px; } body.inside footer { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #nogl { position: absolute; top: 8px; inset-inline-end: 8px; max-width: 26em; margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
 </style>
@@ -36,7 +36,7 @@
   <span class="seg" id="cam" role="radiogroup"><span id="camT"></span><button data-cam="free" role="radio"></button><button data-cam="centre" role="radio"></button></span>
   <label><span id="objT"></span><select id="obj"></select></label>
   <button id="disp" class="more" aria-pressed="false"></button><button id="errs" class="more" aria-pressed="true" hidden></button><button id="evs" class="more" aria-pressed="true" hidden></button><button id="arr" class="more" aria-pressed="true" hidden></button>
-  <button id="zin">+</button><button id="zout">−</button><button id="fit">⤢</button><button id="above" aria-pressed="false"></button>
+  <button id="zin">+</button><button id="zout">−</button><button id="fit">⤢</button><button id="above" aria-pressed="false"></button><button id="side" aria-pressed="false" hidden></button>
   <button id="zoomto" aria-pressed="false" hidden></button><button id="more" aria-expanded="false" hidden></button>
   <button id="rel" class="more" aria-pressed="true"></button>
   <label><span id="exT"></span><select id="ex"><option value="1">×1</option><option value="2">×2</option><option value="5">×5</option><option value="10">×10</option></select></label><span id="flat" class="hint" hidden></span>
@@ -97,7 +97,7 @@ if (D.relief && D.relief.side) { const f = document.querySelector(".svrel-fold")
 const startMode = followIdx < 0 || D.camera === "free" ? "free" : "centre";
 const cam = svToolbar(S, D.objects, { mode: startMode, obj: followIdx >= 0 ? followIdx : rel.pair.p }, (st, user) => onCam(st, user));
 $("help").textContent = S.help3d;
-$("above").textContent = S.above; $("above").title = S.aboveHint;
+$("above").textContent = S.above; $("above").title = S.aboveHint; $("side").textContent = S.side; $("side").title = S.sideHint;
 if (window.parent !== window) document.querySelector("footer").title = document.querySelector("footer").textContent;
 let state = () => ({ t: Number(slider.value), gl: false, objects: [] });
 window.__scene = { get t() { return Number(slider.value); }, get state() { return state(); } };   // for tests
@@ -108,7 +108,7 @@ let draw = () => { tval.textContent = sayT(Number(slider.value)); if (rel.el && 
 if (!webgl()) {
   // no WebGL (remote desktop, a virtual machine, a blocked driver): the picture made with the page
   const img = $("fallback"); img.src = D.fallback; img.hidden = false; $("nogl").textContent = S.noGl; $("nogl").hidden = false;
-  for (const id of ["cam", "zin", "zout", "fit", "above", "help", "adi"]) $(id).hidden = true;
+  for (const id of ["cam", "zin", "zout", "fit", "above", "side", "help", "adi"]) $(id).hidden = true;
   $("trail").parentElement.hidden = true;
   $("obj").parentElement.hidden = true; $("ex").parentElement.hidden = true;
 } else (function () {
@@ -247,12 +247,13 @@ if (!webgl()) {
     let ghost = null;                                 // with a trail: the rest of the track faint, when the app had it so (the same points, whole)
     if (D.tailGhost) { const g = new T.BufferGeometry(); for (const [k, a] of Object.entries(line.attributes)) g.setAttribute(k, a); g.setIndex(line.index);
       const gm = lineMat(o.color, tw * 0.6, 0, 0, 0.3); mats.push(gm); ghost = new T.Mesh(g, gm); ghost.frustumCulled = false; scene.add(ghost); }
-    const body = new T.Group(), inner = new T.Group(), nodes = {};
+    const body = new T.Group(), inner = new T.Group(), nodes = {}, tinted = [];
     const m = o.aim ? null : models[o.model || o.kind];  // (`model`: the person's own file, at its own size) RP 6: a point aimed at has no model - its mark (frame)
     if (o.aim) { /* nothing: the mark is drawn over the scene */ }
     else if (m) {
       for (const p of m.parts) {                        // WA-14: a part that moves is a group at its hinge
         const x = new T.Mesh(p.g, new T.MeshStandardMaterial({ color: p.tint ? col : new T.Color(p.color), vertexColors: !!p.a, roughness: p.rough, metalness: Math.min(p.metal, 0.35), side: T.DoubleSide }));   // no sky to mirror here: metal is held back
+        if (!p.tint) { const c = new T.Color(p.color), k = 0.45 + 0.55 * Math.max(c.r, c.g, c.b); tinted.push({ m: x.material, near: c, far: col.clone().multiplyScalar(k) }); }
         const n = p.node || "base";
         if (!nodes[n]) { nodes[n] = new T.Group(); nodes[n].position.set(...p.at); nodes[n].userData.q = new T.Quaternion(...p.q); nodes[n].quaternion.copy(nodes[n].userData.q); inner.add(nodes[n]); }
         nodes[n].add(x);
@@ -281,7 +282,7 @@ if (!webgl()) {
       aimGeo = lineGeo(2); const am = lineMat(o.color, 1.6, 8, 6); mats.push(am);
       aimMesh = new T.Mesh(aimGeo, am); aimMesh.frustumCulled = false; aimMesh.renderOrder = 2; am.depthTest = false; scene.add(aimMesh);
     }
-    return { o, nodes, line, mesh, ghost, mat, body, size: o.size || 26, reach: o.model && m ? m.r : o.reach || Math.min(m ? m.r : 5, D.reachMost || Infinity), at: { x: 0, y: 0, z: 0, yaw: 0, g: 0 }, visible: true, dropGeo, drop, disc, recent, recentMesh, held, aimGeo, aimMesh, arrows: [] };
+    return { o, nodes, tinted, line, mesh, ghost, mat, body, size: o.size || 26, reach: o.model && m ? m.r : o.reach || Math.min(m ? m.r : 5, D.reachMost || Infinity), at: { x: 0, y: 0, z: 0, yaw: 0, g: 0 }, visible: true, dropGeo, drop, disc, recent, recentMesh, held, aimGeo, aimMesh, arrows: [] };
   });
   /* RP 6: a track coloured by a state (a colour per value, the app's state colours: the plots' bands agree) or by a
      value (viridis, low to high) - as the app's map draws it, with its key */
@@ -359,11 +360,11 @@ if (!webgl()) {
   const RL = D.relief, rlG = [];
   if (RL) {
     const main = D.objects.find((o) => o.name === (D.pair || {}).primary) || D.objects[0];
-    const seg = (lines, color, opacity) => { const pts = []; for (const l of lines) for (let i = 1; i < l.length; i++) pts.push(l[i - 1], l[i]);
+    const seg = (lines, color, opacity, falls) => { const pts = []; for (const l of lines) for (let i = 1; i < l.length; i++) pts.push(l[i - 1], l[i]);
       if (!pts.length) return;
       const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(new Float32Array(pts.length * 3), 3));
-      const m = new T.LineSegments(g, new T.LineBasicMaterial({ color, transparent: opacity < 1, opacity })); m.frustumCulled = false; scene.add(m); rlG.push({ g, pts, m }); };
-    seg(RL.drops, main.color, 0.5); seg([RL.ground], main.color, 0.8); seg(RL.craft, main.color, 0.8);
+      const m = new T.LineSegments(g, new T.LineBasicMaterial({ color, transparent: opacity < 1, opacity })); m.frustumCulled = false; scene.add(m); rlG.push({ g, pts, m, falls }); };
+    seg(RL.drops, main.color, 0.5, true); seg([RL.ground], main.color, 0.8, true); seg(RL.craft, main.color, 0.8);
   }
   const setRelief = () => { for (const q of rlG) { q.pts.forEach((p, i) => q.g.attributes.position.setXYZ(i, p[0], p[2] * ex, -p[1])); q.g.attributes.position.needsUpdate = true; } };
   const setTracks = () => { setRelief(); setPlaces(); setSolids(); for (const ob of objs) { const o = ob.o, pts = o.t.map((_, i) => [o.e[i], o.u[i] * ex, -o.n[i]]); setLine(ob.line, pts); setLine(ob.recent, pts); } setArrows(); buildErr(); };
@@ -407,11 +408,11 @@ if (!webgl()) {
       const [se, sn] = RL.side; let wide = 0, deep = 0;
       for (const ob of objs) { const P = ob.line.attributes.position; for (let i = 0; i < P.count; i += 2) { const x = P.getX(i) - c.x, z = P.getZ(i) - c.z; wide = Math.max(wide, Math.abs(x * sn + z * se)); deep = Math.max(deep, Math.abs(x * se - z * sn)); } }
       const near = Math.max(wide / (half * asp), (s.y / 2 + deep * 0.4) / half) * 1.2 + deep * 0.9;
-      glideTo({ x: c.x, y: c.y - s.y * 0.15, z: c.z, r: Math.max(POLE < 30 ? 5 : 120, near), th: Math.atan2(se, -sn), ph: 1.16 }, fitted ? 1200 : 0);
+      glideTo({ x: c.x, y: c.y - s.y * 0.15, z: c.z, r: Math.max(POLE < 30 ? 5 : 120, near), th: Math.atan2(se, -sn), ph: level ? 1.45 : 1.16 }, fitted ? 1200 : 0);
     } else glideTo({ x: c.x, y: c.y, z: c.z, r: Math.max(POLE < 30 ? 5 : 200, r), th: -0.7, ph: 0.95 }, fitted ? 1200 : 0);
     fitted = true; fitAsp = W && H ? asp : 0;
   }
-  let fitted = false, fitAsp = 0, autoFit = true, above = !!D.above;      // above: Fit looks straight down, until the reader turns the view
+  let fitted = false, fitAsp = 0, autoFit = true, above = !!D.above, level = false;      // above: Fit looks straight down, until the reader turns the view
   onCam = (st, user) => {
     if (user) autoFit = false;
     followOff.set(0, 0, 0);
@@ -579,6 +580,8 @@ if (!webgl()) {
     objs.forEach((ob, i) => {
       const d = camera.position.distanceTo(ob.body.position);
       ob.body.scale.setScalar(ob.o.still ? ob.reach : Math.max(ob.reach, ob.size * (follows() ? 3 : 1.1) * px * d));     // INS-L: a model at its size, never too small to see; with the camera on it, large enough to see what moves (WA-14)
+      { const across = 2 * ob.body.scale.x / (px * d), q = Math.min(1, Math.max(0, (D.tintPx[1] - across) / (D.tintPx[1] - D.tintPx[0]))), far = q * q * (3 - 2 * q);      // from far the whole body in its colour (scenesize.whole_tint)
+        if (ob.far !== far) { ob.far = far; for (const k of ob.tinted) k.m.color.copy(k.near).lerp(k.far, far); } }
       ob.disc.scale.setScalar(Math.max(ob.reach * 0.6, ob.size * 0.6 * px * camera.position.distanceTo(ob.disc.position)));
       const mine = sitOn === ob;                                         // sitting on it: no name on yourself
       if (ob.visible && scr[i][2] < 1 && D.names !== false && !mine && d > 1) {
@@ -588,6 +591,7 @@ if (!webgl()) {
     });
     for (const q of spots) { const text = q.names.slice(0, 4).join(" · ") + (q.names.length > 4 ? ` +${q.names.length - 4}` : ""), dy = free(q.x + 6, q.y - 26, text);
       if (dy !== null) put("lab", q.x, q.y + dy, text).dir = "auto"; }
+    for (const q of rlG) if (q.falls) q.m.visible = RL.curtain || level;      // the curtain: the side view's, unless it was asked for (as the app's map)
     setColours();
     layers(put, scr);
     const pairOk = rel.el && !lg.hidden(rel.pair.p) && !lg.hidden(rel.pair.s), showRel = pairOk && rel.shown(), pairOn = pairOk && (showRel || !!D.brief);
@@ -614,6 +618,8 @@ if (!webgl()) {
     mini();
     svHash.write(slider.value, cam.st);
     if (!glide && sph.ph > 0.05) above = false;
+    if (!glide && sph.ph < 1.35) level = false;
+    $("side").setAttribute("aria-pressed", String(level));
     $("above").setAttribute("aria-pressed", String(above));
   }
   /* RP 6: over the scene - the log's events on the tracks (modes, warnings, errors; the app's colours), each point
@@ -643,8 +649,8 @@ if (!webgl()) {
         const s2 = toScreen(...posAt(o, ev.t));
         if (s2[2] >= 1) continue;
         const d = put("evm", s2[0], s2[1]); d.style.background = EVC[ev.kind]; d.title = `${sayT(ev.t)} · ${ev.text}`;
-        const said = ev.text.length > 40 ? ev.text.slice(0, 39) + "…" : ev.text, dy = free(s2[0], s2[1], said);
-        if (dy !== null) put("evt", s2[0], s2[1] + dy, said);
+        const said = ev.kind === "mode" && !D.eventNames ? "" : ev.text.length > 40 ? ev.text.slice(0, 39) + "…" : ev.text, dy = said ? free(s2[0], s2[1], said) : null;
+        if (dy !== null && said) put("evt", s2[0], s2[1] + dy, said);
         nEv++;
       }
       if (!o.aim) return;
@@ -791,7 +797,7 @@ if (!webgl()) {
   need = () => { if (!dirty) { dirty = true; requestAnimationFrame(frame); } };
   draw = need;
   state = () => ({ camObj: objs[cam.st.obj] ? objs[cam.st.obj].o.name : null, wow: { sun: D.sun || null, drop: objs.some((ob) => ob.drop.visible), recent: objs.some((ob) => ob.recentMesh.visible), gliding: !!glide,
-      sitting: !!sitting(), fov: camera.fov, display: dispOn && !$("adi").hidden, mini: !miniCv.hidden, errorSurface: errInfo ? { shown: !!(errMesh && errMesh.visible), p95: errInfo.p95, median: errInfo.median } : null },
+      sitting: !!sitting(), fov: camera.fov, display: dispOn && !$("adi").hidden, mini: !miniCv.hidden, errorSurface: errInfo ? { shown: !!(errMesh && errMesh.visible), most: errInfo.most, median: errInfo.median } : null },
     grounds: grounds.length, fog: !!scene.fog, ground: !!(groundMat.map && groundMat.map.image && groundMat.map.image.complete),   // the map picture is drawn (pictures wait for it)
    
     layers: { coloured: objs.filter((ob) => ob.mat.uniforms.useV.value > 0).map((ob) => ob.o.name), key: $("ckey").hidden ? "" : $("ckey").textContent,
@@ -799,7 +805,9 @@ if (!webgl()) {
       aims: [...labels.querySelectorAll(".aimn")].map((d) => d.textContent), profile: !profCv.hidden }, t: Number(slider.value), gl: true, trail: trail.sec, cam: cam.st.mode, camDist: sph.r, camPitch: sph.ph, camTurn: sph.th, labels: [...labels.querySelectorAll(".lab")].map((d) => d.textContent), outside: outside(), objects: objs.map((ob) => ({ name: ob.o.name, reach: ob.reach, drawn: ob.body.scale.x, body: ob.body.visible, x: ob.at.x, up: ob.at.y / ex, north: -ob.at.z, t: ob.at.t })) });
   $("ex").addEventListener("change", () => { ex = Number($("ex").value) || 1; setGround(); setFar(); setTracks(); need(); });
   $("fit").onclick = () => { cam.free(); fit(); };
-  $("above").onclick = () => { above = !(above && sph.ph < 0.05 && cam.st.mode === "free"); autoFit = false; cam.free(); fit(); };
+  $("side").hidden = !(RL && RL.side);
+  $("side").onclick = () => { level = !(level && cam.st.mode === "free"); above = autoFit = false; cam.free(); fit(); };
+  $("above").onclick = () => { level = false; above = !(above && sph.ph < 0.05 && cam.st.mode === "free"); autoFit = false; cam.free(); fit(); };
   addEventListener("resize", need);
   fit(); update();
   if (follows()) sph.r = 1500;

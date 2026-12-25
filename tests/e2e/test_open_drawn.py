@@ -143,3 +143,32 @@ def test_what_the_navigation_is_compared_with_is_said_and_can_be_changed(drawn):
     bar.locator(".ra-against").select_option(label="the usual choice")
     bar.locator(".ra-lead", has_text="error of its own").wait_for(timeout=120000)
     assert not os.path.exists(names)
+
+
+def test_the_first_departure_is_marked_on_the_map_and_one_press_goes_to_it(drawn):
+    """The short line says waypoint 3 and the map had it as every other: the mark is the report's (app/departure_marks.py)."""
+    pg = drawn
+    with open(EX, encoding="utf-8") as f, open(os.path.join(pg.env["data"], "marked.csv"), "w", encoding="utf-8") as g:
+        g.write(f.read())
+    open_files(pg, "marked.csv", clear=False)
+    badge = pg.locator(".run-answer[data-step=map] .ra-mark")
+    badge.wait_for(timeout=60000)
+    marks = """(() => { const { widget: w, Cesium: C } = window.__svGlobe ?? {}, out = []; if (!w) return out; for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
+      if (p instanceof C.BillboardCollection) for (let k = 0; k < p.length; k++) if (String(p.get(k).id).startsWith('run-mark-')) out.push(p.get(k).id); } return out; })()"""
+    pg.wait_for_function(f"{marks}.length === 1", timeout=60000)
+    assert badge.inner_text() == "1" and pg.evaluate(marks) == ["run-mark-1"] and "waypoint 3" in re.sub("[\u2066-\u2069]", "", badge.get_attribute("title"))
+    if os.environ.get("SV_SHOT"):
+        pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=60000)
+        pg.wait_for_timeout(9000)
+    if os.environ.get("SV_SHOT"):
+        pg.screenshot(path=os.path.join(os.environ["SV_SHOT"], "map_mark.png"))
+    badge.click()
+    pg.wait_for_function("window.__svFly && Math.abs(window.__sv.state().cursor.t1 - 139.9) < 0.3", timeout=20000)
+    m = S(pg, "s.runMark.mark")
+    assert pg.evaluate("[window.__svFly.lat, window.__svFly.lon]") == [m["lat"], m["lon"]]
+    if os.environ.get("SV_SHOT"):
+        pg.wait_for_timeout(9000)
+    if os.environ.get("SV_SHOT"):
+        pg.screenshot(path=os.path.join(os.environ["SV_SHOT"], "map_mark_near.png"))
+    pg.locator(".run-answer .ra-close").click()                                  # the line taken off this tab: its mark too
+    pg.wait_for_function(f"{marks}.length === 0", timeout=20000)

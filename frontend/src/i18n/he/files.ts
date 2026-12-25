@@ -610,7 +610,7 @@ export const he: typeof en = {
   raStart: "המקום שבו התחיל:", raStartTip: "קו רוחב, קו אורך, גובה (מעלות, מטרים) - נשמר ליד ההקלטה", raStartGo: "להציג על המפה",
   raClose: "להוריד את השורה", raCloseHint: "להוריד את השורה מהלשונית הזאת (תפריט ⋯ של הגרף מחזיר אותה; לכל הקבצים: הגדרות)",
   raMore: "עוד", raRows: "עוד {n} שורות", foldMore: "שאר הגרפים של השלב הזה ({n})", raMoreN: "עוד {n} - ומה נבדק", raLess: "פחות", raMenu: "מה בולט, מעל הגרפים",
-  raShow: "להראות",
+  raShow: "להראות", raMark: "להראות על המפה: {what}. לסימון שם יש אותו מספר",
   raNext: "הלאה: {step}",
   raStep_look: "ההקלטה", raStep_map: "מפה", raStep_navigation: "ניווט", raStep_sensors: "חיישנים", raStep_guidance: "הנחיה", raStep_control: "בקרה",
   raStep_actuators: "מפעילים", raStep_mixer: "מיקסר", raStep_sixdof: "המודל",
