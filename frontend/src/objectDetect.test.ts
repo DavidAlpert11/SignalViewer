@@ -104,7 +104,7 @@ describe("detectObjects (N5)", () => {
     const d = detectObjects(run(["nav.lat", "nav.lon", "nav.yaw_cmd", "nav.lattitude", "nav.posLat", "nav2.latitude_deg", "nav2.lon"]));
     const nav = d.candidates.find((c) => c.prefix === "nav")!;
     expect(nav.nearMisses.map((m) => [m.name, m.why, m.role])).toEqual([
-      ["nav.yaw_cmd", "suffix", "yaw"], ["nav.lattitude", "spelling", "lat"], ["nav.posLat", "glued", "lat"]]);
+      ["nav.yaw_cmd", "suffix", "yaw"], ["nav.lattitude", "spelling", "lat"]]);                // (nav.posLat is read as it is meant: plainNames.ts)
     expect(nav.nearMisses[0].detail).toBe("_cmd");
     expect(d.candidates.find((c) => c.prefix === "nav2")).toBeTruthy();   // a unit suffix is accepted
     expect(parseName("tgt.pos.x").miss).toMatchObject({ why: "noframe" });

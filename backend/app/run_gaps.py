@@ -101,14 +101,16 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
         level, eps = gaps.episodes(g, e, floor=0.05 * float(np.ptp(yc[ok])))
         # against what this loop usually does (svcore/loop_usual.py): a late answer to a step is none; away all along is the old measure's
         given = rp.command_at(tc, yc, tm, store.is_state(p["setpoint"]))
+        rests = None                                     # its usual error where its command rests
         own = judge(tm, given, ym, _period(m, c, given, ym, turn))
         if own["a"] is not None and not own["off"]:
+            rests = own["a"]
             eps = [{"t0": q["t0"], "t1": q["t1"], "peak": q["err"], "at": q["at"], "times": q["times"]} for q in own["episodes"]]
         else:
             eps = _answering(g, gaps.on_clock(g, tc[ok], yc[ok] - yc[ok].min()), e, level, eps)
         w = win or {"t0": -np.inf, "t1": np.inf}
         seen = np.abs(err[(tm >= w["t0"]) & (tm <= w["t1"]) & np.isfinite(err)])
-        out.append({"id": m, "kind": "loop", "words": {"m": _iso(m)}, "most": float(seen.max()) if len(seen) else None, "e": e, "level": level, "episodes": eps, "order": order_of(m), "signals": [c, m],
+        out.append({"id": m, "kind": "loop", "words": {"m": _iso(m)}, "rests": rests, "most": float(seen.max()) if len(seen) else None, "e": e, "level": level, "episodes": eps, "order": order_of(m), "signals": [c, m],
                     "signed": _hold(g, tm, err)})
     out += _navigation(store, rid, g)
     out += _missing(store, rid, g)
@@ -126,6 +128,25 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
     return g, out[:MOST]
 
 
+def _silent(t: np.ndarray, y: np.ndarray, t0: float, t1: float) -> Tuple[Tuple[float, float], ...]:
+    """The stretches a signal has no samples in, against its own rate - one rule for every kind of file: the empty cells of a
+    slower signal in a shared table are not samples, as they are not there in a log of messages. From the last sample there
+    was to the next one: longer than eight of its own steps, and than the cells of three rows."""
+    ok = np.isfinite(y) & np.isfinite(t)
+    x = t[ok]
+    if len(x) < 20 or len(t) < 20:
+        return ()
+    d = np.diff(x)
+    own = float(np.median(d))
+    usual = float(np.percentile(d, 95))                  # (a signal logged when it changes has no rate: its long steps are how it is)
+    hole = np.flatnonzero(d > max(8.0 * own, 3.0 * usual, 0.002 * (t1 - t0)))
+    if not len(hole) or len(hole) > 12 or float(d[hole].sum()) > 0.5 * (t1 - t0):
+        return ()
+    if ok.all() and len(np.unique(y)) < 3:               # a state is written when it changes
+        return ()
+    return tuple((round(float(x[i]), 3), round(float(x[i + 1]), 3)) for i in hole)
+
+
 def _missing(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
     """A source that went silent: its signals not numbers together, from .. to (a multi-rate file's empty cells, coming and
     going all the time, are not this)."""
@@ -136,13 +157,8 @@ def _missing(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
         if sg.labels or n in off or not getattr(sg, "loaded", True):
             continue
         t, y = store.signal(f"{rid}/{n}")
-        bad = ~np.isfinite(np.asarray(y, dtype=np.float64))
-        if not bad.any() or bad.mean() > 1 / 3 or len(t) < 20:
-            continue
-        edge = np.flatnonzero(np.diff(np.r_[0, bad.astype(int), 0]))
-        runs = tuple((round(float(t[max(0, a - 1)]), 3),      # from the last sample there was to the next one
-                       round(float(t[min(b, len(t) - 1)]), 3)) for a, b in zip(edge[::2], edge[1::2]) if b - a >= 3)
-        if runs and len(edge) // 2 <= 12:
+        runs = _silent(np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64), float(g[0]), float(g[-1]))
+        if runs:
             by.setdefault(runs, []).append(n)
     out = []
     for spans, names in by.items():

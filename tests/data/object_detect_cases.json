@@ -709,6 +709,28 @@
    "expect": {
     "candidates": [
      {
+      "prefix": "uav.nav",
+      "name": "uav.nav",
+      "cls": "navigation",
+      "pos": "lla",
+      "attitude": "none",
+      "full": false,
+      "missing": [
+       "alt",
+       "roll",
+       "pitch",
+       "yaw"
+      ],
+      "picks": {
+       "lat": "uav.navLat|prefix",
+       "lon": "uav.navLon|prefix"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": []
+     },
+     {
       "prefix": "tgt.cmd",
       "name": "tgt.cmd",
       "cls": "other",
@@ -736,8 +758,6 @@
      "x"
     ],
     "nearMisses": [
-     "uav.navLat|lat|glued",
-     "uav.navLon|lon|glued",
      "sys.lattitude|lat|spelling",
      "y.pos.x|px|noframe",
      "y.pos.y|px|noframe",

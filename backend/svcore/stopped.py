@@ -172,3 +172,40 @@ def by_rule(t: np.ndarray, c: np.ndarray, y: np.ndarray) -> Optional[np.ndarray]
     if abs(np.corrcoef(x, z)[0, 1]) < 0.85 or fits[2][0] == 0 or any(not 0.6 < f[0] / fits[2][0] < 1.6 for f in fits[:2]):
         return None
     return np.where(ok, fits[2][0] * c + fits[2][1], np.nan)
+
+
+def odd_one(t: np.ndarray, Y: np.ndarray) -> Optional[Dict[str, Any]]:
+    """Of four or more of a kind that move together (the motors of a multirotor, the cells of a pack, the cylinders of an
+    engine) the ONE that left the others and stayed away: {k, t0, t1, v (its level there), others (theirs), times}. Read over
+    2 s or a fiftieth of the recording: what differs between them for a moment is how they steer. Two that left are none -
+    fins and ailerons work in pairs."""
+    m, n = Y.shape
+    if m < 4 or n < 200 or not np.isfinite(Y).all() or not t[-1] > t[0]:
+        return None
+    dt = float(np.median(np.diff(t)))
+    k = max(1, int(round(max(2.0, 0.02 * (t[-1] - t[0])) / dt)))
+    c = np.cumsum(np.pad(Y, ((0, 0), (1, 0))), axis=1)
+    i = np.arange(n)
+    lo, hi = np.maximum(i - k // 2, 0), np.minimum(i + k // 2 + 1, n)
+    S = (c[:, hi] - c[:, lo]) / (hi - lo)
+    span = _span(Y.ravel())
+    found = []
+    for q in range(m):
+        o = np.median(np.delete(S, q, 0), axis=0)
+        d = S[q] - o
+        first = d[: n // 5]
+        far = np.abs(d - np.median(first))
+        parts = [float(np.max(far[p])) for p in np.array_split(i, 20)]
+        usual = max(float(np.percentile(parts, 30)), 1e-9 * max(1.0, span))
+        over = far > max(5.0 * usual, 0.08 * span)
+        near = ~over
+        if near.sum() < 100 or not np.std(S[q][near]) > 0 or not np.std(o[near]) > 0 or np.corrcoef(S[q][near], o[near])[0, 1] < 0.5:
+            return None                                  # they do not move together: channels that share a name
+        e = np.flatnonzero(np.diff(np.r_[0, over.astype(int), 0]))
+        runs = list(zip(e[::2].tolist(), e[1::2].tolist()))
+        if not runs:
+            continue
+        a, b = max(runs, key=lambda x: x[1] - x[0])
+        if t[b - 1] - t[a] > 0.15 * (t[-1] - t[0]):
+            found.append({"k": q, "t0": float(t[a]), "t1": float(t[b - 1]), "v": float(np.median(S[q][a:b])), "others": float(np.median(o[a:b])), "times": float(far[a:b].max() / usual)})
+    return found[0] if len(found) == 1 and found[0]["times"] >= 10 else None

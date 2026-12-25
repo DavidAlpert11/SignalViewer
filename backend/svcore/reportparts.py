@@ -154,7 +154,17 @@ def _guessed_pairs(ids: Sequence[str]) -> List[Dict[str, str]]:
                     break
         if m:
             out.append({"setpoint": i, "measured": m})
-    return out
+    # GEN: a pair written another way (steerAngleCmdDeg, Rollwinkel_Soll_deg, motor1_cmd / motor1_out): svcore/plain_names.py
+    from svcore.plain_names import more_pairs
+    order = {i: k for k, i in enumerate(ids)}
+    used = {x for q in out for x in q.values()}
+    for f in dict.fromkeys(file(i) for i in ids):
+        names = [i[len(f) + 1:] for i in ids if file(i) == f]
+        heads = was.get(f) or ()
+        free = [n for n in names if not (heads and bare(n).startswith(heads))]
+        for c, a in more_pairs(free, [x[len(f) + 1:] for x in used if file(x) == f]):
+            out.append({"setpoint": f + "/" + c, "measured": f + "/" + a})
+    return sorted(out, key=lambda q: order[q["setpoint"]])
 
 
 # ------------------------------------------------------------------------------------------------ helpers

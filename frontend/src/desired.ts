@@ -2,6 +2,7 @@
    (and RATE.RDes / RATE.R), PX4's roll_sp / roll and <topic>_setpoint.x / <topic>.x, roll_cmd, AltTarget... - the setpoint is
    drawn dashed and a little faded by itself, so the eye reads "wanted vs got". A style set by hand
    (PlotSignal.dash true / false) wins. */
+import { morePairs } from "./plainNames";
 import type { LineStyle, PlotSignal } from "./store";
 
 /** A signal id without its file and unit: "a1b2/ATT.DesRoll [deg]" -> "ATT.DesRoll". */
@@ -115,7 +116,16 @@ function guessedPairs(ids: string[]): { setpoint: string; measured: string }[] {
     }
     if (measured) out.push({ setpoint: id, measured });
   }
-  return out;
+  // GEN: a pair written another way (steerAngleCmdDeg, Rollwinkel_Soll_deg, motor1_cmd / motor1_out): plainNames.ts
+  const files = [...new Set(ids.map(file))], used = new Set(out.flatMap((p) => [p.setpoint, p.measured]));
+  const more = files.flatMap((f) => {
+    const mine = ids.filter((i) => file(i) === f), cut = f.length + 1;
+    return morePairs(mine.filter((i) => !was.some((h) => i.startsWith(h))).map((i) => i.slice(cut)), new Set(mine.filter((i) => used.has(i)).map((i) => i.slice(cut))))
+      .map(([c, a]) => ({ setpoint: `${f}/${c}`, measured: `${f}/${a}` }));
+  });
+  if (!more.length) return out;
+  const at = new Map(ids.map((id, k) => [id, k]));
+  return [...out, ...more].sort((a, b) => at.get(a.setpoint)! - at.get(b.setpoint)!);
 }
 
 /** The setpoints among a plot's signals: those whose measured partner (same file) is in it too. */

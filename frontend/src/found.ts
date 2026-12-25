@@ -21,6 +21,7 @@ import { navInputs } from "./autoEvents";
 import { CHAIN_WORDS, GUIDANCE_WORDS } from "./naming";
 import { effortNames, ENVELOPE_MIN_RUNS, sharedNames } from "./templates";
 import { BYTE_COL } from "./messages";
+import { splitPlain } from "./plainNames";
 import { plotPairsAsked } from "./whichRecordings";
 
 export type FindId = "gnc" | "pairs" | "objects" | "truthnav" | "navcheck" | "angles" | "states" | "copies" | "effort" | "bytes" | "envelope";
@@ -129,7 +130,8 @@ const ANGLES = new Set<string>(["roll", "pitch", "yaw"]);
 /** N9: the guidance signals of a file - under a group with a guidance word (gdn., guidance., wp., mission....) */
 export function guidanceSignals(run: Pick<RunInfo, "signals">): string[] {
   const words = new Set(GUIDANCE_WORDS);
-  return data(run).filter((s) => s.name.split(/[./]/).slice(0, -1).some((seg) => words.has(seg.toLowerCase().replace(/\[[^\]]*\]$/, "").replace(/\d+$/, "")))).map((s) => s.id);
+  const is = (seg: string) => words.has(seg.toLowerCase().replace(/\[[^\]]*\]$/, "").replace(/_?\d+$/, ""));
+  return data(run).filter((s) => s.name.split(/[./]/).slice(0, -1).some(is) || splitPlain(s.name).group.some(is)).map((s) => s.id);
 }
 /** N9 / N16: which stages of the chain a file has, from its names (the server's plan is the same - chain_names.json):
  *  the 6-DOF (a truth object), sensors, navigation (a solution with a truth or an IMU to check it against), guidance,
@@ -157,24 +159,37 @@ function loopLayer(name: string): string {
   const segs = name.replace(/ \[[^\]]*\]$/, "").split(/[./]/).filter(Boolean);
   const norm = (g: string) => g.toLowerCase().replace(/\[[^\]]*\]$/, "").replace(/\d+$/, "").replace(/^_+|_+$/g, "") || g.toLowerCase();
   const group = segs.slice(0, -1).map(norm), leaf = (segs.at(-1) ?? "").toLowerCase();
-  for (const g of [...group].reverse())
+  const p = splitPlain(name), more = p.group.map(norm);                 // GEN: what the name says in plain words, where as written it says nothing
+  for (const gs of [group, more]) for (const g of [...gs].reverse())
     for (const [layer, ws] of Object.entries(CHAIN_WORDS.layers)) if ((ws as string[]).includes(g)) return layer === "mixer" ? "actuators" : layer;
-  const kinds = CHAIN_WORDS.kinds as Record<string, string[]>;
-  let kind: string | undefined;
-  if (group.some((g) => CHAIN_WORDS.rate_groups.includes(g))) kind = "rate";
-  else kind = Object.keys(kinds).find((k) => kinds[k].includes(leaf))
-    ?? leaf.split("_").filter((x) => x.length > 1).map((tok) => Object.keys(kinds).find((k) => kinds[k].includes(tok))).find(Boolean);
+  const kind = loopKind(group, leaf) ?? loopKind(more, p.leaf);
   if (kind && CHAIN_WORDS.guidance_kinds.includes(kind)) return "guidance";
   return kind === "actuator" ? "actuators" : "control";
 }
 
-/** FI 6: a file is offered *End to end* only with real evidence of a chain - a guidance stage, or a truth with a
- *  navigation solution to check against it (the server's chain.is_chain); two command / response loops and an output
- *  (a pump's speed and current) are loops, not a chain. */
-function isChain(run: RunInfo, layers = gncLayers(run)): boolean {
-  if (layers.includes("guidance")) return true;
-  const c = detectObjects(run).candidates.filter(addable);
-  return c.some((x) => x.cls === "truth") && c.some((x) => x.cls === "navigation");
+/** A loop's kind (attitude, rate, speed, a servo...) from its group and its leaf - the server's chain.kind_of. */
+function loopKind(group: string[], leaf: string): string | undefined {
+  const kinds = CHAIN_WORDS.kinds as Record<string, string[]>;
+  if (group.some((g) => CHAIN_WORDS.rate_groups.includes(g))) return "rate";
+  return Object.keys(kinds).find((k) => kinds[k].includes(leaf))
+    ?? leaf.split("_").filter((x) => x.length > 1).map((tok) => Object.keys(kinds).find((k) => kinds[k].includes(tok))).find(Boolean);
+}
+
+/** FI 6: a file is checked as a run, *End to end*, with the evidence of a vehicle - every stage it has is judged by itself,
+ *  a stage it has not is said (owner, 2026-12-25; the server's chain.is_chain): a guidance stage; a truth with a motion of its
+ *  own; a navigation solution with something beside it; loops that hold an attitude or a body rate. Two command / response
+ *  loops and an output (a pump's speed and current) are loops, not a chain. */
+function isChain(run: RunInfo): boolean {
+  if (guidanceSignals(run).length) return true;
+  const c = detectObjects(run).candidates.filter((x) => addable(x) && !x.aim), of = (k: string) => c.filter((x) => x.cls === k);
+  if (of("truth").some((x) => of("navigation").length || x.picks.vn || x.picks.ve || x.picks.roll)) return true;
+  if (of("navigation").length > 1 || of("navigation").length && of("receiver").length) return true;
+  return setpointPairs(data(run).map((s) => s.id)).some((p) => {
+    const n = p.measured.slice(p.measured.indexOf("/") + 1).replace(/ \[[^\]]*\]$/, ""), segs = n.toLowerCase().split(/[./]/), q = splitPlain(n);
+    const kind = loopKind(segs.slice(0, -1).map((g) => g.replace(/\d+$/, "")), segs.at(-1)!) ?? loopKind(q.group, q.leaf) ?? "", layer = loopLayer(n);
+    // a speed that is held is a pump's and a motor's as well: alone it says nothing of a vehicle
+    return layer === "control" ? ["attitude", "rate"].includes(kind) : layer === "guidance" && kind !== "speed";
+  });
 }
 
 /** N16 (owner, 2026-12-08: "an end-to-end solution with automatic built-in plots - the user only sets up his recording"):
@@ -386,12 +401,11 @@ const leaf = (id: string) => bare(id.slice(id.indexOf("/") + 1));
 export function findIn(run: RunInfo, runs: RunInfo[], onMap: (c: Candidate) => boolean = () => false): Find[] {
   const out: Find[] = [];
   const pairs = setpointPairs(data(run).map((s) => s.id));
-  // N9: end to end - two layers or more of guidance, control, actuators, navigation: one click opens them all
+  // N9: end to end - every layer it has of guidance, control, actuators, navigation: one click opens them all
   const layers = gncLayers(run);
-  // a truth and its navigation alone are *Truth vs navigation*; the chain needs a loop, a sensor or a mixer besides -
-  // and (FI 6) the evidence of a chain, never two generic loops
+  // (FI 6) with the evidence of a chain, never two generic loops
   // INS-L: with a site beside it to be judged against, a truth and a navigation are checked as a run too - the map first
-  if ((layers.length >= 2 && layers.some((l) => !["sixdof", "navigation"].includes(l)) || !!run.siteOrigin) && isChain(run, layers)) out.push({ id: "gnc", n: layers.length, why: layers });
+  if (isChain(run)) out.push({ id: "gnc", n: layers.length, why: layers });
   if (pairs.length) out.push({ id: "pairs", n: pairs.length, why: cut(pairs.map((p) => `${leaf(p.setpoint)} → ${leaf(p.measured)}`)) });
   const cands = detectObjects(run).candidates.filter(addable);
   const fresh = cands.filter((c) => !onMap(c));

@@ -154,6 +154,7 @@
  "class_words": {
   "truth": [
    "phys",
+   "phy",
    "physics",
    "6dof",
    "sixdof",
@@ -183,6 +184,7 @@
   "receiver": [
    "gps",
    "gnss",
+   "gns",
    "rtk",
    "rcv",
    "rx",
@@ -196,6 +198,20 @@
  },
  "_precise_about": "A receiver whose name says it is more precise than an ordinary one: of two receivers, the one the navigation is compared with when there is no truth (svcore/reference.py).",
  "precise_words": ["rtk", "ppk", "ppp", "dgps", "novatel", "septentrio"],
+ "_plain_about": "GEN (owner, 2026-12-25): a name written another way, read as the plain one - camel case cut into words (truthLat), words of other languages (Rollwinkel_Soll, a Hebrew name), a response's own word (_out, _Response, _Ist). Asked only where the name as it is written says nothing: svcore/plain_names.py and frontend/src/plainNames.ts, one table, shared vectors in tests/data/plain_name_cases.json.",
+ "plain_words": {
+  "rollwinkel": "roll", "nickwinkel": "pitch", "gierwinkel": "yaw", "rollrate": "rollrate", "nickrate": "pitchrate", "gierrate": "yawrate", "querruder": "aileron", "hoehenruder": "elevator", "höhenruder": "elevator",
+  "seitenruder": "rudder", "hoehe": "alt", "höhe": "alt", "geschwindigkeit": "speed", "breitengrad": "lat", "laengengrad": "lon", "längengrad": "lon", "kurs": "course", "schub": "thrust", "drehzahl": "rpm",
+  "beschleunigung": "acc", "soll": "setpoint", "sollwert": "setpoint", "ist": "actual", "istwert": "actual", "wahrheit": "truth", "regelung": "ctrl", "ziel": "target", "wegpunkt": "waypoint",
+  "roulis": "roll", "tangage": "pitch", "lacet": "yaw", "vitesse": "speed", "consigne": "setpoint", "mesure": "measured", "poussee": "thrust", "poussée": "thrust", "verite": "truth", "vérité": "truth",
+  "alabeo": "roll", "cabeceo": "pitch", "guinada": "yaw", "guiñada": "yaw", "altura": "alt", "velocidad": "speed", "rumbo": "course", "consigna": "setpoint", "latitud": "lat", "longitud": "lon", "aleron": "aileron", "alerón": "aileron", "empuje": "thrust", "verdad": "truth",
+  "קו_רוחב": "lat", "קו_אורך": "lon", "גובה": "alt", "גלגול": "roll", "עלרוד": "pitch", "סבסוב": "yaw", "כיוון": "heading", "קצב_גלגול": "rollrate", "קצב_עלרוד": "pitchrate", "קצב_סבסוב": "yawrate", "מהירות": "speed", "תאוצה": "acc",
+  "פקודה": "cmd", "רצוי": "setpoint", "תגובה": "response", "נמדד": "measured", "אמת": "truth", "ניווט": "nav", "בקרה": "ctrl", "הנחיה": "guidance", "הגאים": "servo", "מפעילים": "actuators", "מאזנות": "aileron", "הגה_גובה": "elevator", "הגה_כיוון": "rudder",
+  "מצערת": "throttle", "דחף": "thrust", "מנוע": "motor", "נקודת_ציון": "waypoint", "מטרה": "target", "מודל": "model", "צפון": "north", "מזרח": "east"
+ },
+ "response_words": ["actual", "response", "resp", "measured", "meas", "feedback", "fb", "out"],
+ "command_words": ["commanded", "setpoint", "command", "desired", "demand", "cmd", "sp", "des", "dem", "ref", "reference"],
+ "flat_groups": ["guidance", "guid", "gdn", "ctrl", "control", "attctl", "ratectl", "fcs", "autopilot", "imu", "gyro", "baro", "barometer", "pitot", "airdata", "compass", "magnetometer", "radalt", "lidar"],
  "known_groups": {
   "POS": {
    "cls": "navigation",

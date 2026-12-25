@@ -40,6 +40,7 @@ from svcore import site as st_
 from svcore.autoevents import nav_error
 from svcore.compare import _wrap
 from svcore.firstchange import lag as find_lag
+from svcore.plain_names import FLAT_GROUPS, one_source, plain
 
 Series = Tuple[np.ndarray, np.ndarray]
 Reader = Callable[[str], Series]
@@ -127,6 +128,16 @@ def split(name: str) -> Tuple[List[str], str]:
     return [_norm(s) for s in segs[:-1]], (segs[-1].lower() if segs else "")
 
 
+def split_plain(name: str) -> Tuple[List[str], str]:
+    """`split` of the name in plain words (svcore/plain_names.py) - asked where the name as written says nothing: attctl_roll,
+    guidanceHeadingDeg, a German or a Hebrew name; a first word that is a stage or a sensor stands for a group."""
+    g, leaf = split(plain(rp.bare(name)))
+    tk = leaf.split("_")
+    if not g and len(tk) > 1 and tk[0] in FLAT_GROUPS:
+        return [_norm(tk[0])], "_".join(tk[1:])
+    return g, leaf
+
+
 def _word_in(words: Sequence[str], group: Sequence[str]) -> bool:
     return any(g in words for g in group)
 
@@ -202,13 +213,17 @@ def plan(ids: Sequence[str], objects: Optional[Sequence[Dict]] = None, states: S
             ids = [i for i in ids if i not in gone]
             st |= {f"{rid}/{x}" for x in n.get("states") or []}
     names = {i: i.split("/", 1)[1] for i in ids}
+    whole = one_source(list(names.values()))
+    names = {i: whole.get(n, n) for i, n in names.items()}      # one source in several frames (CAN): one group
     pairs = [q for q in rp.setpoint_pairs([i for i in ids if i not in st]) if q["measured"] not in st]
     in_pairs = {x for q in pairs for x in (q["setpoint"], q["measured"])}
     loops = []
     for q in pairs:
         g, leaf = split(names[q["measured"]])
-        k = kind_of(leaf, g) or "other"
-        layer = layer_of(g, k)
+        k0, (g2, leaf2) = kind_of(leaf, g), split_plain(names[q["measured"]])
+        k = k0 or kind_of(leaf2, g2) or "other"
+        known = any(x in ws for x in g for ws in WORDS["layers"].values())
+        layer = layer_of(g if known else g2, k)
         if layer == "actuators" and k != "throttle":
             k = "actuator"                              # under act. / servo.: a surface, whatever its leaf says
         loops.append({"setpoint": q["setpoint"], "measured": q["measured"], "kind": k, "layer": layer,
@@ -242,6 +257,9 @@ def plan(ids: Sequence[str], objects: Optional[Sequence[Dict]] = None, states: S
         if i in in_pairs:
             continue
         s = sensor_of(g)
+        if not s:
+            g, leaf = split_plain(names[i])
+            s = sensor_of(g)
         if s and s != "gps":
             # GN2: a three-axis magnetometer (its x / y / z) is one heading, levelled by the attitude
             q_ = "magvec" if s == "mag" and leaf.lower() in WORDS["mag_axes"] else quantity_of(leaf)
@@ -358,7 +376,10 @@ def is_chain(p: Dict) -> bool:
     that hold an attitude or a body rate. Two command / response pairs and an output (a pump's speed and current, a
     bench's valves) are loops, not a guidance-navigation-control chain."""
     t = p.get("truth")
-    return ("guidance" in p["stages"] or t is not None and (bool(p.get("navigation")) or any((t.get("picks") or {}).get(k) for k in ("vn", "ve", "roll")))
+    # a speed that is held is a pump's and a motor's as well: alone it says nothing of a vehicle
+    guided = bool(p.get("waypoints") or p.get("targets") or p.get("missions") or p.get("speedWeight")) \
+        or any(lp["layer"] == "guidance" and (lp["kind"] != "speed" or _word_in(WORDS["layers"]["guidance"], split_plain(lp["name"])[0])) for lp in p["loops"])
+    return (guided or t is not None and (bool(p.get("navigation")) or any((t.get("picks") or {}).get(k) for k in ("vn", "ve", "roll")))
             or len(p.get("navigation") or []) > 1 or bool(p.get("navigation")) and bool(p.get("receivers"))
             or any(lp["kind"] in ("attitude", "rate") and lp["layer"] == "control" for lp in p["loops"]))
 
@@ -746,11 +767,6 @@ def path_check(track: Sequence[Series], wps: Sequence[Dict], targets: Sequence[D
                    "alt": float(al[m][i]) if has_alt else None, "altPlan": w.get("alt")}
             if not leg["reached"] and w["t1"] >= end - 1.0 and leg["tPass"] >= end - max(2.0, 0.02 * (end - float(tt[0]))):
                 leg.update(unfinished=True, status="ok")          # the recording ended on the way there: not a waypoint missed
-            upto = i + 1 if leg["reached"] else len(d)       # how far it flew away from the point it was sent to, before it came to it
-            grew = d[:upto] - np.minimum.accumulate(d[:upto])
-            j = int(np.argmax(grew))
-            q0 = int(np.argmin(d[:j + 1]))
-            leg["away"] = {"d": float(grew[j]), "t0": float(tt[m][q0]), "t1": float(tt[m][j])}
             mm = (tt >= w["t0"]) & (tt <= w["t1"])
             a_ = np.array(_local(lat0, lon0, prev_w["lat"], prev_w["lon"])) if prev_w is not None else np.array([wn, we])
             if prev_w is not None or mm.sum() > 4:
@@ -1027,13 +1043,15 @@ SIXDOF_EXTRA = {"alpha": ["alpha", "aoa", "alfa"], "beta": ["beta", "aos", "side
 def sixdof_extra(truth: Dict, ids: Sequence[str]) -> Dict[str, str]:
     """the truth's optional signals beside its position and attitude: alpha, beta, nz, p / q / r, mass - any name under
     the truth's group whose leaf says so"""
-    pre = truth.get("prefix", "")
+    pre = plain(truth.get("prefix", "")).lower()
+    whole = one_source([i.split("/", 1)[1] for i in ids])
     out: Dict[str, str] = {}
     for i in ids:
-        n = rp.bare(i.split("/", 1)[1])
-        if pre and not n.lower().startswith(pre.lower() + "."):
+        n = i.split("/", 1)[1]
+        n = plain(rp.bare(whole.get(n, n))).lower()
+        if pre and not n.startswith((pre + ".", pre + "_")):
             continue
-        leaf = n.rsplit(".", 1)[-1].lower()
+        leaf = n[len(pre) + 1:].rsplit(".", 1)[-1] if pre else n.rsplit(".", 1)[-1]
         for r, ws in SIXDOF_EXTRA.items():
             if leaf in ws and r not in out:
                 out[r] = i

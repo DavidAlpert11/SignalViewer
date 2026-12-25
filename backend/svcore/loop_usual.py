@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-TIMES = 5.0                 # over its usual
+TIMES = 6.0                 # over its usual
 PARTS = 40                  # the recording's parts a usual is read from
 SMALL = 0.05                # of the command's span: less is not worth a word
 TAIL = 0.3                  # the end of an answer (an integrator's): this much of a step is still in it, for three settling times more
@@ -168,14 +168,15 @@ def _judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float],
     top = [(float(np.max(_calm(r[p]))), float(np.max(m[p]))) for p in parts]
     low = [float(np.percentile(r[p], 90)) for p, (_x, y_) in zip(parts, top) if y_ <= 0.15 * span] or [float(np.percentile(r[p], 90)) for p in parts]
     rest = [x for x, y_ in top if y_ <= 0.15 * span]
-    a = max(0.003 * span, float(np.percentile(low, 40 if len(rest) >= 5 else 20)))
+    # (a command that is held all along: only what disturbs it moves the response, and that comes in gusts)
+    a = max(0.003 * span, float(np.percentile(low, 65 if own < span else 40 if len(rest) >= 5 else 20)))
     act = [max(0.0, x - a) / y_ for x, y_ in top if y_ > 0.15 * span]
     b = float(np.percentile(act, 60)) if act else 0.02
     j_ = np.abs(np.diff(gc))
     steps = bool(np.sum(j_ > 0.1 * span) >= 1)           # it jumps, somewhere: a command that is stepped, not drawn
     if b > MOST_B and np.percentile(act, 25) <= 0.15:    # it did answer, and well, in a good part of the recording: that is its usual
         b = float(np.percentile(act, 25))
-    off = a > (0.1 if own == span else 3.0) * span or b > 0.8                  # away from its command all along, or no answer to it at all
+    off = a > (0.1 if own == span else 3.0) * span or bool(act) and float(np.percentile(act, 25)) > 0.5                  # away from its command all along, or no answer to it at all
     follows = not off and b <= MOST_B
     b = float(np.clip(b, 0.1 if steps or 0 < len(act) < 6 else 0.004, MOST_B))          # an answer to a step is never the model's exactly
     if follows and act:                                  # some of its steps are harder than others: up to the hardest of what comes again
