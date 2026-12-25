@@ -7,6 +7,7 @@ import { useT } from "../../i18n";
 import type { MenuItem } from "../../store";
 import { useSweeps } from "../../sweeps/state";
 import { openPart, type PagePart } from "../../sweeps/columnsPage";
+import { allTools } from "../../sweeps/more";
 import { openUnder } from "./exportMenus";
 import { Icon } from "../../icons";
 
@@ -14,10 +15,11 @@ import { Icon } from "../../icons";
  *  are no part (a header pasted, a template). */
 export function PageHead({ answer, lead, good, primary, parts, more = [] }: { answer: ReactNode; lead?: ReactNode; good: ReactNode; primary: ReactNode; parts: PagePart[]; more?: { group: PagePart["group"]; item: MenuItem }[] }) {
   const t = useT();
-  const items = (): MenuItem[] => (["goal", "inputs", "table"] as const).flatMap((g) => {
-    const mine = [...more.filter((x) => x.group === g).map((x) => x.item), ...parts.filter((p) => p.group === g).map((p) => ({ label: p.title, run: () => openPart(p.id) }))];
+  const line = (p: PagePart): MenuItem => ({ label: p.title, run: () => openPart(p.id) });
+  const items = (): MenuItem[] => [...(["goal", "inputs", "table"] as const).flatMap((g) => {
+    const mine = [...more.filter((x) => x.group === g).map((x) => x.item), ...parts.filter((p) => p.group === g && !p.tool).map(line)];
     return mine.length ? [{ label: t(g === "goal" ? "ecMoreGoal" : g === "inputs" ? "ecMoreInputs" : "ecMoreTable"), heading: true, run: () => {} }, ...mine] : [];
-  });
+  }), ...allTools(t, parts.filter((p) => p.tool).map(line))];
   const used = parts.filter((p) => p.used);
   return (
     <header className="ec-head">

@@ -919,7 +919,7 @@ changed. How to connect it: [AI agents](agents.md). By hand: [Command line](comm
 
 ### More, when you need it
 
-**The steps** are *Columns and goal*, *Run*, *Data* and *Results* (Alt+1 to Alt+4). What is rarely needed is under *More* in each.
+**The steps** are *Columns and goal*, *Run*, *Data* and *Results* (Alt+1 to Alt+4). What is needed less often is under *More* in each, and what is rarely needed under *More ▸ All tools…*: a plain list. Ctrl+K finds each of them by its name.
 
 **Data** says what separates the combinations that meet the limit ("azimuth 60 always meets the limit: 12 of 12"), and draws a line for each one. Drag along an axis to keep a range. This is only for looking: the answer does not change. *More* has the plot's tools and groups. Every run is in the picture, also in a very big table.
 

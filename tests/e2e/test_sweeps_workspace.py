@@ -10,7 +10,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from columns_ui import limit, optimize  # noqa: E402
 from test_features import env, goto_folder, pg, open_example  # noqa: E402,F401
-from test_sweeps_flow import _checked, _panel  # noqa: E402
+from test_sweeps_flow import _checked, _panel, menu_item  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 EXAMPLES = os.path.join(ROOT, "examples", "sweeps")
@@ -46,7 +46,7 @@ def _flow(pg, step):
 def _more(pg, line):
     """T2: a line of the Run screen's *More* pressed (its English words, or a part of them)."""
     pg.locator(".sw-run .rm-more").click()
-    pg.locator(".menu.ctx button", has_text=line).click()
+    menu_item(pg, line)
     pg.wait_for_selector(".menu.ctx", state="detached")
 
 

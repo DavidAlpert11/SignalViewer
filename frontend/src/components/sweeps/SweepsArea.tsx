@@ -36,7 +36,7 @@ import { normCenter, normStep } from "../../sweeps/model";
 import { stepsNow } from "../../sweeps/goFlow";
 import FlowNav, { flowTitle, goFlow, useFlowStep } from "./FlowNav";
 import { Icon } from "../../icons";
-import { lastRun, useCanRedo, useCanUndo, useSweeps, useStudy, type Study } from "../../sweeps/state";
+import { lastRun, useCanRedo, useCanUndo, useSweeps, useStudy, type ColumnsPart, type Study } from "../../sweeps/state";
 import { notify, notifyError } from "../../sweeps/notify";
 import { activeParams } from "../../sweeps/view";
 import { exportAnswer, putInReport } from "../../sweeps/reportPart";
@@ -64,7 +64,9 @@ import { onStudy } from "../../sweeps/keptStudies";
 import { readiness } from "../../sweeps/setup";
 import BestRun from "./BestRun";
 import { chooseNewStudy, closeStudy, openStudyFile, redoStudy, noRunsYet, showReadyTable, showStudyTab, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { onPlaceRequest, onStudyRequest, placeAsked, takePlace, takeStudy } from "../../sweeps/studyOpen";
+import { openPart } from "../../sweeps/columnsPage";
+import { resultsTools } from "../../sweeps/resultsMore";
+import { onPlaceRequest, onStudyRequest, placeAsked, requestPlace, takePlace, takeStudy } from "../../sweeps/studyOpen";
 import { onAreaExample, takeAreaExample } from "../../areaExample";
 import { fromFolder } from "../../folderSummary";
 import { fromRecordings } from "../../sweeps/strip";
@@ -113,9 +115,15 @@ registerArea("sweeps", {
       ...(common ? [{ id: "sw-close-study", label: t("cpClose"), group: g, run: closeStudy }] : []),
       ...(on ? [{ id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } }] : []),
     ];
-    if (!study) return both;
+    // *All tools…* of each step, and what Results' *More* has, by name
+    const tool = (id: string, label: string, run: () => void) => ({ id: `sw-tool-${id}`, label, group: g, run });
+    const part = (id: ColumnsPart) => () => { goFlow("columns"); openPart(id); };
+    const plan = on || (!!study && !study.recordings) ? [tool("mc", t("mcTitle"), part("mc")), ...(study ? [tool("table", t("swTableTools"), part("tools"))] : [])] : [];
+    const map = on ? [tool("map", t("nrTabMap"), () => { requestPlace("map"); goFlow("next"); })] : [];
+    if (!study) return [...both, ...plan, ...map];
+    const res = resultsTools(t, study);
     return [
-      ...both,
+      ...both, ...[...res.front, ...res.all].map((x) => tool(x.id, x.item.label, () => { goFlow("results"); x.item.run(); })), ...plan, ...map,
       ...(on ? [] : [{ id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } },
         { id: "sw-export-answer", label: t("swExportAnswer"), group: g, run: () => { void exportAnswer(); } }]),
       { id: "sw-export", label: t("swExportMenu"), group: g, run: () => useSweeps.setState({ exportOpen: true }) },

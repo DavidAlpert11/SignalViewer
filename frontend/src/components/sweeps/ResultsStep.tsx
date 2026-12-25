@@ -2,12 +2,11 @@
    or not, the one picture with the lines that switch it, the choice and its reason. Everything else is one press away: all the
    combinations under the picture's place, the rest in *More*. The conclusion is the server's (sweeps/conclusion.ts). */
 import { useMemo, useState } from "react";
-import { onStudy } from "../../sweeps/keptStudies";
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { bestIndex, runLeft, runNear, showInData } from "../../sweeps/best";
 import { fileOf, besideRun, canRun, choose, chosenApart, judgeSaid, said, useConclusion, val, type Conclusion, type SetValues, type WhatIf } from "../../sweeps/conclusion";
-import { heldOf, partOf, TOLD } from "../../sweeps/coverage";
+import { TOLD } from "../../sweeps/coverage";
 import { closerWay, leftWords } from "../../sweeps/around";
 import { lacking, runMissing } from "../../sweeps/missing";
 import { goFlow } from "../../sweeps/goFlow";
@@ -21,7 +20,7 @@ import { recordRuns } from "../../sweeps/record";
 import { useRunsOnScreen } from "../../sweeps/runsOnScreen";
 import { labelOf } from "../../sweeps/scales";
 import { setScreen, useScreen } from "../../sweeps/screen";
-import { showPareto } from "../../sweeps/showPareto";
+import { resultsTools } from "../../sweeps/resultsMore";
 import { rerunCount } from "../../sweeps/split";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { chipName } from "../../sweeps/stripText";
@@ -137,29 +136,15 @@ export default function ResultsCenter({ study }: { study: Study }) {
     <ExportBest study={study} c={c} onBoss={() => setBoss(true)} />
   </>;
 
-  const fails = q.conditions.length ? (a.counts.judged ?? a.counts.sets) - heldOf(study) : 0;
   // ★ only while the headline has one: with runs missing it is the best so far
   const star = ["missing", "unmatched", "incomplete", "never_sent", "so_far"].includes(state ?? "") ? t("rvTheSoFar") : "★";
-  const to = (p: typeof panel) => () => { if (whole) st.setView({ center: "lines" }); setScreen(study.tableId, { panel: p }); };
-  const split = !!q.split && study.columns.some((x) => x.name === q.split && x.role === "hold");
-  const systems = useStudyPanel.getState().study?.tables.length ?? 0, common = onStudy(useSweeps.getState()) && !useStudyPanel.getState().demo;
-  const more = (): MoreGroup[] => [
-    { items: [
-      runs ? { label: t("sfPlanRound", { n: fmtInt((useStudyPanel.getState().study?.history?.length ?? 0) + 1, lang) }), cmd: "sw-plan", run: () => goFlow("next") }
-        : null,
+  const split = !!q.split && study.columns.some((x) => x.name === q.split && x.role === "hold"), further = () => resultsTools(t, study);
+  const more = (): MoreGroup[] => { const { front } = further(); const of = (...ids: string[]) => front.filter((x) => ids.includes(x.id)).map((x) => x.item); return [
+    { items: [...of("choices", "why"), bestRow >= 0 && { label: t("rvOpenBest", { b: star }), run: () => open(bestRow) }, ...of("goals")] },
+    { title: t("rvFurther"), items: [...front.filter((x) => !x.first).map((x) => x.item),
       bestRow >= 0 && { label: t("rvShowBest", { b: star }), run: () => showInData(study, bestRow) },
-      bestRow >= 0 && { label: t("rvOpenBest", { b: star }), run: () => open(bestRow) }] },
-    { title: t("rvFurther"), items: [
-      fails > 0 && !partOf(study) && { label: t("rvWhyOthers", { n: fmtInt(fails, lang) }), run: to("why") },
-      q.goals.length > 1 && { label: t("rvGoals"), run: to("goals") },
-      q.objectives.length > 1 && { label: t("rvTradeOff"), run: () => showPareto(study) },
-      split ? { label: t("rvSplit", { c: q.split! }), run: to("split") } : null,
-      !!q.options && { label: t("rvChoices"), run: to("choices") },
-      { label: t("rvCharts"), run: () => st.setView({ center: "charts" }) },
-      { label: t("rvDecide"), run: () => st.setView({ center: "across" }) },
-      common && systems > 1 && { label: t("rvTogether"), run: () => useSweeps.setState({ part: "together" }) },
-      { label: t("rvJournal"), run: to("journal") }] },
-  ];
+      runs && { label: t("sfPlanRound", { n: fmtInt((useStudyPanel.getState().study?.history?.length ?? 0) + 1, lang) }), cmd: "sw-plan", run: () => goFlow("next") }] },
+  ]; };
 
   const lacks = state === "missing" || state === "incomplete";
   const why = lacks && lost && !whyOpen && <button className="linklike tp-why" onClick={() => setWhy(true)}>{t("tpWhyBtn")}</button>;
@@ -169,7 +154,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const [one, two] = head.lines, worth = [...(old ? [t("rhPageOld", { time: page!.time, what: old })] : []), ...head.more, ...(splitOn ? [splitOn] : [])];
   return (
     <AnswerFrame step="results" testId={state === "none_holds" ? "sw-best-none" : c?.best && !lacks ? "sw-best" : undefined} above={<CheckedLine {...checked} />} below={<CheckedBody {...checked} notes={head.notes} told={TOLD[head.state]} />} mark={head.mark} tone={head.tone} title={head.title}
-      lead={why ? <>{one} {why}</> : one} acts={acts} more={more} notes={[decided ? <Decision key="chosen" t={t} study={study} c={c!} beside={two} uncounted={uncounted} /> : two, lacks && lost && whyOpen && <WhyRuns key="why" rounds={lost.rounds ?? []} onClose={() => setWhy(false)} />]}>
+      lead={why ? <>{one} {why}</> : one} acts={acts} more={more} tools={() => further().all.map((x) => x.item)} notes={[decided ? <Decision key="chosen" t={t} study={study} c={c!} beside={two} uncounted={uncounted} /> : two, lacks && lost && whyOpen && <WhyRuns key="why" rounds={lost.rounds ?? []} onClose={() => setWhy(false)} />]}>
       <div className="rv-body" data-state={state} data-panel={whole ? center : panel} data-busy={busy || study.evaluating ? 1 : 0}>
         {whole ? <section className="rv-whole"><div className="fr-bar"><span className="fr-gap" /><button className="btn ghost sm fr-back" data-act="picture" onClick={() => st.setView({ center: "lines" })}>{t("rvBackToPicture")}</button></div>
           {center === "charts" ? <><LinePer study={study} points /><Desk study={study} /></> : <AcrossView study={study} />}</section>

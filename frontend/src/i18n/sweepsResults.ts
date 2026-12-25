@@ -1,7 +1,7 @@
 /* Results, Data, the recordings and the page for the boss as the owner approved them (rules T - T3). The server's own sentences
    are in sweepsConclude.ts (cc_...); the strip's in sweepsStrip.ts (tp...). */
 export const en = {
-  frMore: "More", frRounds: "{k} rounds",
+  frAllTools: "All tools…", frMore: "More", frRounds: "{k} rounds",
   // what was checked: one closed line
   rvSmall: "smallest {c}", rvLarge: "largest {c}", rvAtMost: "at most {v}", rvAtLeast: "at least {v}", rvMoreLimits: "{n} more limits", rvNoGoal: "no goal yet",
   rvAllTried: "all {n} combinations tried", rvTried: "{n} of {of} combinations tried", rvTriedN: "{n} combinations tried", rvRead: "{n} rows read",

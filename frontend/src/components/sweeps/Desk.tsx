@@ -72,7 +72,7 @@ function newPane(s: Study, have: DeskPane[]): DeskPane {
 
 /** A chart's columns when it becomes kind `k` (a new chart of that kind, or a pane's kind changed): what it had where
  *  it fits, else that kind's own defaults. */
-function kindDefaults(study: Study, pane: Partial<DeskPane>, k: PaneKind): Partial<DeskPane> {
+export function kindDefaults(study: Study, pane: Partial<DeskPane>, k: PaneKind): Partial<DeskPane> {
   const choices = axisChoices(study);
   const p: Partial<DeskPane> = { kind: k };
   if ((k === "scatter" || k === "bubble") && !pane.y) p.y = choices[1] ?? choices[0];

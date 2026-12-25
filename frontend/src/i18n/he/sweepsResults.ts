@@ -1,6 +1,6 @@
 import type { en } from "../sweepsResults";
 export const he: typeof en = {
-  frMore: "עוד", frRounds: "{k} סבבים",
+  frAllTools: "כל הכלים…", frMore: "עוד", frRounds: "{k} סבבים",
   rvSmall: "{c} הכי קטן", rvLarge: "{c} הכי גדול", rvAtMost: "לכל היותר {v}", rvAtLeast: "לפחות {v}", rvMoreLimits: "עוד {n} גבולות", rvNoGoal: "עוד אין מטרה",
   rvAllTried: "כל {n} הצירופים נוסו", rvTried: "נוסו {n} מתוך {of} צירופים", rvTriedN: "נוסו {n} צירופים", rvRead: "נקראו {n} שורות",
   rvBackOf: "ל-{n} מתוך {of} ריצות יש תוצאה",

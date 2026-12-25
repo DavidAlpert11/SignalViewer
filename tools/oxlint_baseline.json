@@ -108,7 +108,7 @@
   "react(only-export-components)": 2
  },
  "src/components/sweeps/Desk.tsx": {
-  "react(only-export-components)": 1,
+  "react(only-export-components)": 2,
   "react(use-memo)": 1
  },
  "src/components/sweeps/FlowNav.tsx": {

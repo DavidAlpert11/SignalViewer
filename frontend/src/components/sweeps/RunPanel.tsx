@@ -41,7 +41,7 @@ import { chooseWay } from "../../sweeps/nextWay";
 import { writeEdits } from "../../sweeps/runEdits";
 import { atTime, before, timeOf } from "../../sweeps/roundNow";
 import { loopAct } from "../../sweeps/loopAct";
-import { onPlaceRequest, placeAsked } from "../../sweeps/studyOpen";
+import { onPlaceRequest, placeAsked, takePlace } from "../../sweeps/studyOpen";
 import type { TableState } from "./RunTable";
 import { askClean } from "../../sweeps/askClean";
 import { goFlow } from "../../sweeps/goFlow";
@@ -113,7 +113,7 @@ function OwnRounds() {
   const more: MoreState = { tab, setTab, open, show };
   // Ctrl+K "Scenarios for each proposed point" is in Advanced: opened for it (ScenarioChoice takes the request)
   useEffect(() => {
-    const go = () => { if (placeAsked() === "scenarios") setOpen((x) => new Set(x).add("advanced")); };
+    const go = () => { if (takePlace("map")) setTab("map"); if (placeAsked() === "scenarios") setOpen((x) => new Set(x).add("advanced")); };
     go();
     return onPlaceRequest(go);
   }, []);

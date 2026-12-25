@@ -424,7 +424,7 @@ function planParts(t: TFn, study: Study): PagePart[] {
     { id: "options", group: "inputs", title: t("swOptions"), used: study.options ? t("ecUseOptions", { v: `\u2068${optionColumns(study.options).join(", ")}\u2069` }) : "",
       body: () => <TreeEditor tree={study.options} params={planColumns(study).filter((c) => c.role === "param" || c.role === "option").map((c) => ({ name: c.name, values: parseValues(c.text) }))}
         onChange={(tree) => editStudy((x) => { const n = { ...x }; if (tree) n.options = tree; else delete n.options; return n; })} /> },
-    { id: "mc", group: "inputs", title: t("mcTitle"), used: mc ? t("ecUseMc", { n: mc.count }) : "", body: () => <MonteCarloSection /> },
+    { id: "mc", group: "inputs", title: t("mcTitle"), tool: !mc, used: mc ? t("ecUseMc", { n: mc.count }) : "", body: () => <MonteCarloSection /> },
   ];
 }
 

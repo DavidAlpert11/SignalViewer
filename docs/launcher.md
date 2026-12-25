@@ -88,8 +88,8 @@ runs that run now and starts no more; *More ▸ Stop after this round* lets the 
 main button is **Go on with the missing 12**: it runs exactly those. When the first five runs fail the same way the round waits for *Go on anyway* or *Stop*, and a
 run that takes far longer than the others is marked.
 
-***More*** holds the rest, one press each: *Run until a stop condition*, *Rounds so far*, *Map and suggested combinations*, the runs of the last round, *Show each run*, *Add a
-run*, *Advanced* and *Start over*. **Advanced** has which scenarios each combination runs in (in round 1 also how the rounds after it are chosen), *Other ways to run*, where it runs, how each
+***More*** holds the rest, one press each: *Run until a stop condition*, *Rounds so far* (once there are any), the runs of the last round, *Show each run*, *Add a
+run*, *Advanced* and *Start over*. *All tools…* has the map and suggested combinations. **Advanced** has which scenarios each combination runs in (in round 1 also how the rounds after it are chosen), *Other ways to run*, where it runs, how each
 run is started, how the results are read, and where the study file is; its line says what differs from the usual.
 
 ### The runs about to be sent
@@ -225,7 +225,7 @@ ended. When it fails the round says what happened, and *Read the results again* 
 
 ## Monte Carlo on the command line
 
-With *Columns and goal ▸ More ▸ Monte Carlo* on ([what it does](common-gains.md#monte-carlo)), the seed is not in `{{param_pairs}}`; it goes by `{{seed}}`:
+With *Columns and goal ▸ More ▸ All tools… ▸ Monte Carlo* on ([what it does](common-gains.md#monte-carlo)), the seed is not in `{{param_pairs}}`; it goes by `{{seed}}`:
 
 | placeholder | *One run per seed* | *My program runs them* |
 |---|---|---|

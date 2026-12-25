@@ -41,7 +41,7 @@ not, and where some tables miss a value that others ran. How to run: [Run your p
 
 When each run draws random values (noise, gusts, sensor errors), one run says little. A combination is then judged over **samples**: the same values run with several seeds.
 
-*Columns and goal ▸ More ▸ Monte Carlo* turns it on:
+*Columns and goal ▸ More ▸ All tools… ▸ Monte Carlo* turns it on:
 
 - **Samples per combination** and **Seeds** (empty: 1 to the number of samples). Every combination gets the same seeds, so two of them are compared on the same draws and a small difference shows with
   few samples.

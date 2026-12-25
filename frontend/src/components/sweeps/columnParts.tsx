@@ -22,6 +22,6 @@ export function tableParts(t: TFn, study: Study, mark = false): PagePart[] {
   return [
     { id: "scenarios", group: "table", title: t("ecScenarioValues"), used: some.length ? t("ecUseScenarios", { v: some.join("; ") }) : "", body: () => <Conditions study={study} /> },
     { id: "new", group: "table", title: t("swNewColumns"), used: q.derived.length ? t("ecUseNew", { v: `\u2068${q.derived.map((d) => d.name).join(", ")}\u2069` }) : "", body: () => <NewColumns study={study} mark={mark} /> },
-    { id: "tools", group: "table", title: t("swTableTools"), used: tools ? t("ecUseTools", { n: tools }) : "", mark: mark && <ResultsOnly />, body: () => <TableTools study={study} /> },
+    { id: "tools", group: "table", title: t("swTableTools"), tool: true, used: tools ? t("ecUseTools", { n: tools }) : "", mark: mark && <ResultsOnly />, body: () => <TableTools study={study} /> },
   ];
 }

@@ -80,6 +80,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **No result file is ever deleted or written over.** *Run the written files* runs the round that was written, never another. Emptying a results folder, running a run again and *Start over* move the files that were there into `old_<date>`, beside the folder.
 - **An example opened again keeps the rounds you ran in it:** it opens in a copy beside them, with the way back to them.
 - **Naming an input after typing its values keeps the values.**
+- **A calmer *More*.** In Results, Run and Columns, *More* has only what people used; the rest is one press further, under *All tools…*, its last line: the journal, principal components, the self-organising map, the map with suggested combinations, Monte Carlo while it is not used, the table tools. Nothing was removed, Ctrl+K finds each by its name, and what cannot apply (the rounds before there are any, the goals compared with one goal) is not shown.
 - **A round that was only written is said to be that**, whatever ran after it: in Rounds so far, the Journal, Results and the count of runs not run yet.
 - **A stopped round says which runs never started.** They are not failures: no red mark, no "failed", and *Run the 27 that are missing* sends them.
 - **Run says "Starting the runs…"** until the new round is there, not the round before it; the message that a round came back names the right round, and only when results came.
