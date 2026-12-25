@@ -21,17 +21,16 @@ import glob
 import json
 import os
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 
 from svcore import off_state, requirements as req
 from svcore.compare import loop_angle_period
-from svcore.reportparts import not_given, setpoint_pairs, span
+from svcore.reportparts import not_given, setpoint_pairs, span, tracking
 
 MAX_OSC = 5
 MAX_PAIRS = 8
-STEPS_PER_PAIR = 3
 # what makes a finding a warning (the app's Settings ▸ Events found by themselves, a recording's thresholds file):
 # the share of a signal's movement at one frequency (%), a pair's RMS error and lasting offset (% of its range),
 # a step's overshoot (%)
@@ -146,20 +145,20 @@ def oscillation(name: str, t: np.ndarray, y: np.ndarray, o: Dict[str, float] = D
                    float(t[0]), [[float(t[0]), float(t[-1])]], [name])
 
 
-def _steps(tc: np.ndarray, yc: np.ndarray, hold: float = 0.5) -> List[int]:
-    """The command's steps: a jump of 20 % of its span in one sample, then held (within 2 % of the span) for `hold` s
-    at least - a set point changed, not a pilot's stick or a noisy command."""
-    sp = span(yc)
-    d = np.abs(np.diff(yc))
-    out = []
-    for i in np.flatnonzero(d > 0.2 * sp):
-        k = int(i) + 1
-        j = np.searchsorted(tc, tc[k] + hold)
-        if j >= len(tc) or j - k < 5:
-            continue
-        if np.max(np.abs(yc[k:j] - yc[k])) <= 0.02 * sp:
-            out.append(k)
-    return out
+def commanded(t: np.ndarray, y: np.ndarray, hz: float) -> bool:
+    """Does this command itself repeat at `hz` (a square wave of steps, a sine)? What answers it swings so because it was told to: that is
+    no oscillation. Read as `oscillation` reads a signal, held values and all."""
+    ok = np.isfinite(y) & np.isfinite(t)
+    t, y = t[ok], y[ok]
+    if len(t) < 16 or not t[-1] > t[0]:
+        return False
+    n = int(min(1 << 16, max(256, len(t))))
+    g = np.linspace(t[0], t[-1], n)
+    v = y[np.clip(np.searchsorted(t, g, "right") - 1, 0, len(y) - 1)]
+    p = np.abs(np.fft.rfft((v - np.mean(v)) * np.hanning(n))) ** 2
+    p[0] = 0
+    k, total = int(round(hz * (t[-1] - t[0]) * n / (n - 1))), float(p.sum())
+    return total > 0 and k > 0 and float(p[max(0, k - 2):k + 3].sum()) > 0.25 * total
 
 
 def _held(yc: np.ndarray) -> bool:
@@ -219,7 +218,9 @@ SURE = 4.5              # standard errors: unrelated noise passes it about once 
 
 
 def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, np.ndarray],
-         o: Dict[str, float] = DEFAULTS) -> List[Dict[str, Any]]:
+         o: Dict[str, float] = DEFAULTS, tracked: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """`tracked`: how the response followed, as the report says it (reportparts.tracking over the same stretch): its error and its
+    steps are said here in the same numbers. None: worked out here, a command that holds its value read as held."""
     (nc, tc, yc), (nm, tm, ym) = cmd, meas
     okc, okm = np.isfinite(yc) & np.isfinite(tc), np.isfinite(ym) & np.isfinite(tm)
     tc, yc, tm, ym = tc[okc], yc[okc], tm[okm], ym[okm]
@@ -233,13 +234,18 @@ def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, n
     ref = yc[i]
     sp = span(np.r_[yc, ym])
     e = _wrap(nm, ym - ref, [yc, ym])
-    worst = int(np.argmax(np.abs(e)))
-    top = float(abs(e[worst])) or 1.0                      # scaled before squaring: 1e200 squared is not a number
-    rms = top * float(np.sqrt(np.mean((e / top) ** 2)))
+    tr = tracked if tracked is not None else tracking(cmd[1:], meas[1:], nm, None, _held(yc))
+    if tr.get("error"):
+        return []
+    rms, most, at_worst = tr["rms"], tr["max"], tr["tmax"]
+    if rms is None:                                      # 1e200 squared is not a number: scaled first
+        k = int(np.argmax(np.abs(e)))
+        most, at_worst = float(abs(e[k])), float(tm[k])
+        rms = most * float(np.sqrt(np.mean((e / (most or 1.0)) ** 2)))
     tail = tm >= tm[-1] - 0.1 * (tm[-1] - tm[0])
     bias = float(np.mean(e[tail]))
     level = "warning" if rms > o["anyTrkRms"] / 100 * sp or abs(bias) > o["anyTrkBias"] / 100 * sp else "ok"
-    st = _steps(tc, yc)
+    st = tr.get("steps") or 0
     # lecturer review 3.2: a command made of held steps is judged by its steps (overshoot, settling - below); its RMS
     # error is mostly the transient after each jump, so plain tracking says it but does not warn
     if st and _held(yc):
@@ -249,47 +255,19 @@ def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, n
         rel = related(tm, ref, ym)
         if rel is not None and rel < SURE:
             return [_result("noRelation", "warning", {"meas": nm, "cmd": nc}, None, [], [nm, nc])]
-    out = [_result("tracking", level, {"meas": nm, "cmd": nc, "rms": _r(rms), "max": _r(abs(e[worst])), "bias": _r(bias),
-                                         "pct": round(100 * rms / sp), "u": _unit_words(nm)}, float(tm[worst]), [], [nm, nc])]
-    # the first steps: overshoot and settling (5 % of the step) until the next step
-    res = []
-    sp = span(yc)
-    for k in st[:STEPS_PER_PAIR]:
-        a = tc[k]
-        # until the command moves again (the next step, a ramp): what follows answers another command
-        moved = np.flatnonzero(np.abs(yc[k:] - yc[k]) > 0.02 * sp)
-        b = tc[k + moved[0]] if len(moved) else tc[-1]
-        w = (tm >= a) & (tm < b)
-        if w.sum() < 10:
-            continue
-        target = float(yc[k])
-        y0 = float(yc[k - 1])                                   # the step is the command's: from its last value
-        if abs(target - y0) < 0.2 * sp:
-            continue
-        tw, yw = tm[w], ym[w]
-        if abs(float(yw[0]) - y0) > 0.1 * abs(target - y0):   # still on its way from the step before: not a step
-            continue                                             # response that can be read
-        # the measured value's own noise sets the smallest band that can be settled in (a noisy sensor is not a loop
-        # that never settles): 5 % of the step, or three times the noise in the window's last quarter
-        q = yw[tw >= tw[0] + 0.75 * (tw[-1] - tw[0])]
-        noise = float(np.std(np.diff(q))) / np.sqrt(2) if len(q) > 3 else 0.0
-        try:
-            os_ = req.overshoot(np.r_[tw[0], tw], np.r_[y0, yw], target, 1e9, y0)
-            band = max(abs(target - y0) * 0.05, 3 * noise)
-            se = req.settle(tw, yw, target, band, 1e9)
-        except req.RequirementError:
-            continue
-        res.append((float(a), os_["value"] or 0.0, se["value"], os_["at"], 100 * band / abs(target - y0)))
-    if res:
-        a, osv, sev, at, _b = max(res, key=lambda r: (r[1], r[2] if r[2] is not None else np.inf))
-        never = any(r[2] is None for r in res)
-        level = "warning" if osv > o["anyOvershoot"] or never else "ok"
-        # lecturer review 3.1: the band (5 % of the step, wider on a noisy signal) and the start (the step) are said
-        vals = {"meas": nm, "n": len(res), "os": _r(osv), "band": _r(max(r[4] for r in res)), "at": _r(a)}
+    out = [_result("tracking", level, {"meas": nm, "cmd": nc, "rms": _r(rms), "max": _r(most), "bias": _r(bias),
+                                         "pct": round(100 * rms / sp), "u": _unit_words(nm)}, at_worst, [], [nm, nc])]
+    if tr.get("read"):                                   # its steps: overshoot and settling (5 % of the step, wider on a noisy signal), each to the next step
+        never = bool(tr["unsettled"])
+        level = "warning" if tr["overshoot"] > o["anyOvershoot"] and not tr["noisy"] or never else "ok"
+        # lecturer review 3.1: the band and the start (the step) are said
+        vals = {"meas": nm, "n": tr["steps"], "os": _r(tr["overshoot"]), "band": _r(tr["band"]), "at": _r(tr["tOvershoot"])}
         if not never:
-            vals["settle"] = _r(max(r[2] for r in res))
+            vals.update(settle=_r(tr["settling"]), usual=_r(tr["settlingUsual"]), when=_r(tr["tSettling"], 5))
         # a step it never settles after (within 5 % or its own noise) is said as such - its own sentence
-        out.append(_result("stepNoSettle" if never else "stepResponse", level, vals, at if at is not None else a, [[a, a]], [nm, nc]))
+        far = not never and tr["settling"] > 2.0 * tr["settlingUsual"] and tr["read"] > 2      # one took much longer than the others: which
+        at = tr["tSettling"] if never or far else tr["tOvershoot"]
+        out.append(_result("stepNoSettle" if never else "stepSlow" if far else "stepResponse", level, vals, at, [[at, at]], [nm, nc]))
     return out
 
 
@@ -344,8 +322,8 @@ def matches(profile: Dict[str, Any], names: List[str]) -> bool:
 
 
 def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None,
-         names: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
-    """The "Any data" profile on one run. pairs=False: no commanded / measured analysis - a flight log's own profile
+         names: Optional[Dict[str, Any]] = None, tracked: Optional[Callable[[str, str], Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """`tracked` (command, response) -> how it followed, as the report says it (app/loops.py). The "Any data" profile on one run. pairs=False: no commanded / measured analysis - a flight log's own profile
     judges its loops by the vehicle's rules (a pilot's stick is not a step to settle after)."""
     o = {**DEFAULTS, **{k: float(v) for k, v in (limits or {}).items() if k in DEFAULTS}}
     sigs = _numeric(run)
@@ -372,6 +350,9 @@ def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None,
         for modes_, sigs_ in groups.items():
             found.append(_result(code, "ok", {"modes": ", ".join(modes_), "list": ", ".join(sigs_[:5]) + (" …" if len(sigs_) > 5 else "")}, signals=sigs_))
     osc = [r for r in (_judge(failed, [n], oscillation, n, t, _f64(y), o) for n, t, y in sigs) if r]
+    # a loop told to swing answers so: no oscillation of it (the command's own swing is still said, where the command is one that moves all the time)
+    to = {m: c for c, m in answer.items()}
+    osc = [r for r in osc if not (r["vals"]["sig"] in to and commanded(by[to[r["vals"]["sig"]]][1], _f64(by[to[r["vals"]["sig"]]][2]), r["vals"]["hz"]))]
     osc.sort(key=lambda r: -r["vals"]["pct"])
     found += osc[:MAX_OSC]
     if len(osc) > MAX_OSC:                                  # the rest in one finding: how many, and which first
@@ -380,5 +361,5 @@ def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None,
     for p in made[:MAX_PAIRS]:
         c, m = p["setpoint"][2:], p["measured"][2:]
         cmd, meas = ((by[k][0], by[k][1], _f64(by[k][2])) for k in (c, m))
-        found += _judge(failed, [m, c], pair, cmd, meas, o) or []
+        found += _judge(failed, [m, c], pair, cmd, meas, o, tracked(c, m) if tracked else None) or []
     return found + failed

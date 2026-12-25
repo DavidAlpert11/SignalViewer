@@ -1,5 +1,5 @@
 /* OR-N5 / OR-N3: the history of this kind of recording (the same signals: one rig, one test) - every checked recording
-   as a row (its problems and warnings), which finding began when, and *Mark as a good run*: the good runs of a kind are
+   as a row (how many things stood out in it), which finding began when, and *Mark as a good run*: the good runs of a kind are
    its baseline ("outside what your good runs did", a finding of the automatic check). The table is the app's own
    (svcore/history.py, in the app's folder); nothing here is workspace, so nothing goes through Undo - the mark is
    taken back by the same button. */
@@ -45,12 +45,12 @@ export function ChecksHistory({ runId, runKey, onChanged }: { runId: string; run
         <span className="muted">{have >= need ? t("histBaseline", { n: have }) : t("histBaselineNeed", { n: have, need })}</span>
       </p>
       <table className="chk-hist-table">
-        <thead><tr><th>{t("histFile")}</th><th>{t("histWhen")}</th><th>{t("histProblems")}</th><th>{t("histWarnings")}</th><th /></tr></thead>
+        <thead><tr><th>{t("histFile")}</th><th>{t("histWhen")}</th><th>{t("histProblems")}</th><th /></tr></thead>
         <tbody>
           {shown.map((r) => (
             <tr key={r.path} className={r.name === runName ? "me" : ""}>
               <td><bdi>{r.name}</bdi></td><td>{when(r.mtime)}</td>
-              <td className={r.errors ? "bad" : ""}>{r.errors ?? "—"}</td><td className={r.warnings ? "warn" : ""}>{r.warnings ?? "—"}</td>
+              <td className={r.found ?? r.errors ? "warn" : ""}>{r.found ?? r.errors ?? "—"}</td>
               <td>{r.good ? <span title={t("histGoodOn")}>✓</span> : null}</td>
             </tr>
           ))}

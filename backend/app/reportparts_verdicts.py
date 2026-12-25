@@ -33,7 +33,7 @@ W: Dict[str, Dict[str, Any]] = {
         "cells": " - counted per criterion × run",
         "state_pass_doubt": "Every declared criterion passed ({of}), but the data quality is in doubt - see Data quality.",
         # no criteria declared: ONE line says what was and was not checked (the tables of verdicts that do not exist are left out)
-        "state_obs": "what departed, in this order: aims, navigation, control, limits and sensors.",
+        "state_obs": "what stands out:",
         "state_obs_many": "no checks file and no profile: {k} observations outside of {n} looked at{src}.",
         "state_obs_none": "nothing stands out in this recording.",
         "state_obs0": "nothing here can pass or fail.",
@@ -145,7 +145,7 @@ W: Dict[str, Dict[str, Any]] = {
         "state_runs_pass": "כל קריטריון מוצהר עבר בכל ריצה ({m} קריטריונים, {R} ריצות).",
         "cells": " - נספר לפי קריטריון × ריצה",
         "state_pass_doubt": "כל הקריטריונים המוצהרים עברו ({of}), אך איכות הנתונים מוטלת בספק - ראו איכות הנתונים.",
-        "state_obs": "מה חרג, בסדר הזה: יעדים, ניווט, בקרה, גבולות וחיישנים.",
+        "state_obs": "מה בולט:",
         "state_obs_many": "אין קובץ בדיקות ואין פרופיל: {k} תצפיות מחוץ לגבול מתוך {n} שנבדקו{src}.",
         "state_obs_none": "שום דבר לא בולט בהקלטה הזאת.",
         "state_obs0": "אין כאן מה שיכול לעבור או להיכשל.",
@@ -526,7 +526,9 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         if len(evs) > TOP_EVENTS:
             p.say("*%s*" % w["ev_more"].format(n=len(evs) - TOP_EVENTS))
     first = _leading(p, rids, out, max(0, TOP_EVENTS - n_failed), bool(evs), allev, highlights)
-    if len(rids) >= 2:                                   # TM7: several runs - the change across them, on page 1
+    from app.departures import alike
+    one_kind = alike(p.store, rids)
+    if len(rids) >= 2 and one_kind:                      # TM7: several runs - the change across them, on page 1
         from app.reportparts_campaign import opening
         across = opening(p, list(rids))
         if across:
@@ -552,7 +554,7 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         most = GLANCE - 1
     else:
         most = GLANCE
-    if seen:
+    if seen and one_kind:                                # (a distance and a duration of files that have nothing in common: whose?)
         iso = (lambda v: v) if p.lang == "en" else (lambda v: "⁨%s⁩" % v)
         p.say("%s %s" % (w["glance"], " · ".join("%s **%s**" % (f["label"], iso(f["value"])) for f in
                                                   sorted(seen.values(), key=lambda f: f["order"])[:most])))
@@ -656,7 +658,7 @@ def doc_departures(p: Part, rid: str) -> Dict[str, Any]:
 def _leading(p: Part, rids: Sequence[str], out: Dict[str, Dict[str, Any]], room: int, after: bool, allev: List[Dict[str, Any]], highlights: List[Dict]) -> Optional[tuple]:
     """Says the leading departures; returns the heaviest as (its run, it) for the picture, None when nothing departs. The first screen (a manager had thirty seconds, 2026-12-25): at most three plain sentences in order of weight, the rest
     by name, how near the target it came, and what was not checked."""
-    from app.departures import W as DW, across, iso, text_of
+    from app.departures import W as DW, across, alike, iso, text_of
     from app.reportparts_gaps import anchor
     w, dw = _w(p), DW.get(p.lang, DW["en"])
     at = next((h["at"] for h in highlights if h.get("part") == "gaps" and h.get("at")), "") if p.foldable else ""      # (a printed page has no links)
@@ -665,7 +667,8 @@ def _leading(p: Part, rids: Sequence[str], out: Dict[str, Dict[str, Any]], room:
     told = lambda r, q: any(run == p.store.get(r).name and set(q["signals"]) & sg and q["t0"] is not None and q["t0"] <= b + 1 and q["t1"] >= a - 1 for run, a, b, sg in failed)      # noqa: E731
     kept = [(r, [q for q in out[r]["items"] if not told(r, q)]) for r in rids]
     # one list, one run or many: what several runs have is one item, with how many of them (app/departures.across)
-    every = [(q["run"], {**q, "run": p.store.get(q["run"]).name}) for q in across(kept)] if len(rids) > 1 else [(rids[0], q) for q in kept[0][1]]
+    one_kind = alike(p.store, rids)
+    every = [(q["run"], {**q, "run": p.store.get(q["run"]).name, **({} if one_kind else {"file": p.store.get(q["run"]).name})}) for q in across(kept, one_kind)] if len(rids) > 1 else [(rids[0], q) for q in kept[0][1]]
     lines = []
     for r, q in every[:room]:
         lines.append("%s%s" % (text_of(q, p.lang), " [%s](#%s)" % (p.S["sum_go"], anchor(r, q)) if at else ""))
@@ -674,6 +677,8 @@ def _leading(p: Part, rids: Sequence[str], out: Dict[str, Dict[str, Any]], room:
                 "merged": 1 + len(q["with"]), "rows": [i for e in rows for i in e["rows"]]})
     if lines:
         p.say((w["top_also"] + "\n\n" if after else "") + "\n".join("%d. %s" % (i + 1, x) for i, x in enumerate(lines)))
+    if len(rids) == 1 and lines and out[rids[0]].get("meanwhile"):
+        p.say(out[rids[0]]["meanwhile"])
     rest = every[room:]
     if rest:
         say = ", ".join(list(dict.fromkeys(q["what"] for _r, q in rest))[:4]) + (" …" if len(rest) > 4 else "")

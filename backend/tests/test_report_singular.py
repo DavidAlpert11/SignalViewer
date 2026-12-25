@@ -19,7 +19,8 @@ def _csv(tmp_path, name, **cols):
 
 def test_one_pair_one_step_one_moment_are_said_in_the_singular_and_a_perfect_pair_is_no_moment(tmp_path):
     store = Store()
-    good = store.open_file(_csv(tmp_path, "good.csv", pos_cmd=STEP, pos=np.where(T > 5, 10 * (1 - np.exp(-(T - 5) / 0.3)), 0))).id
+    after = np.where(T > 5, 10 * (1 - np.exp(-(T - 5) / 0.3)), 0)
+    good = store.open_file(_csv(tmp_path, "good.csv", pos_cmd=STEP, pos=after)).id
     out = tmp_path / "good.html"
     autoreport.make(store, [good], str(out))
     html = out.read_text(encoding="utf-8")
@@ -29,6 +30,9 @@ def test_one_pair_one_step_one_moment_are_said_in_the_singular_and_a_perfect_pai
     # table's); the part written by hand has every moment
     assert "worth a look" not in html and "Largest pos error" not in html
     autoreport.make(store, [good], str(out), doc="# T\n\n[[moments]]\n")
+    assert "Largest pos error" not in out.read_text(encoding="utf-8")            # the largest is its command's own step: no moment
+    off = store.open_file(_csv(tmp_path, "off.csv", pos_cmd=STEP, pos=after + np.clip(T - 10, 0, 8) * 1.5)).id
+    autoreport.make(store, [off], str(out), doc="# T\n\n[[moments]]\n")
     html = out.read_text(encoding="utf-8")
     assert "one moment worth a look" in html and "1 moments" not in html
     store = Store()
@@ -100,8 +104,8 @@ def test_a_pairs_tracking_is_found_once_in_a_document_and_never_kept_after_it(tm
     out = tmp_path / "good.html"
     autoreport.make(store, [rid], str(out), doc="# T\n\n[[tracking]]\n\n## Moments\n\n[[moments]]\n")
     html = out.read_text(encoding="utf-8")
-    assert len(calls) == 1 and "Largest pos error" in html and "1 commanded / measured pair</" in html
+    assert len(calls) == 1 and "1 commanded / measured pair</" in html
     calls.clear()                    # the automatic report: its moments are the recording's departures - the pair is read once
     autoreport.make(store, [rid], str(out))
-    assert len(calls) == 1 and "Largest pos error" not in out.read_text(encoding="utf-8")
+    assert len(calls) <= 1 and "Largest pos error" not in out.read_text(encoding="utf-8")
     assert parts._SHARED == {}

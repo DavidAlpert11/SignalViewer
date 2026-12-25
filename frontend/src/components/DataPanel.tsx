@@ -205,7 +205,7 @@ export default function DataPanel() {
       } },
       // (Reload: the ↻ next to the file, or F5 / the panel's ↻ for every file - T49 item 4)
       { label: "", run: () => {}, sep: true },
-      { cmd: "file-remove", label: t("remove"), run: () => { void closeRun(run.id); }, danger: true },     // LY4: says what went, Undo
+      { cmd: "file-remove", label: t("closeFile"), run: () => { void closeRun(run.id); }, danger: true },     // LY4: says what went, Undo
     ]);
   };
   // several selected signals, one into each plot of the tab (X beside X, Y beside Y...)

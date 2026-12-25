@@ -8,7 +8,7 @@ import type { Lang, TKey } from "./i18n";
 import { fmtNum, translate } from "./i18n";
 
 /** `short`: the largest finding alone, "" when nothing was found (Settings: one short line) */
-export interface Answer { head: string; lead: string; short: string; next: CheckStep | null; /** the stages it was not judged by: what is not in the recording - in front, not behind a press */ absent?: string; /** a stage's small table: a row per aim, per loop, per actuator */ card?: StageCard }
+export interface Answer { head: string; lead: string; short: string; next: CheckStep | null; /** the stages it was not judged by: what is not in the recording - in front, not behind a press */ absent?: string; /** what else was not as usual in the same seconds: a fact, under the headline */ meanwhile?: string; /** a stage's small table: a row per aim, per loop, per actuator */ card?: StageCard }
 const ORDER: CheckStep[] = ["map", "navigation", "sensors", "guidance", "control", "actuators", "mixer", "sixdof"];
 const iso = (s: string) => `\u2068${s}\u2069`;
 
@@ -46,7 +46,7 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
       const next = step !== "map" ? after(step) : found && found !== "map" && have.includes(found) && !(navFirst(ch) && have.includes("navigation")) ? found : navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");
       const nav = f.lines.length ? "" : [a.said?.head, a.said?.lead].filter(Boolean).join(" ");
       return { head: [f.end, f.lines[0] ?? f.none].filter(Boolean).join(" "), lead: [...f.lines.slice(1), nav, f.note, f.against].filter(Boolean).join(" "),
-        short: f.short.replace(/\.$/, ""), next, absent: f.absent || undefined, ...(step === "map" ? {} : { card: f.cards?.[step] }) };
+        short: f.short.replace(/\.$/, ""), next, absent: f.absent || undefined, meanwhile: f.meanwhile || undefined, ...(step === "map" ? {} : { card: f.cards?.[step] }) };
     }
     if (a.end) head.push(t(a.end.closing ? "raEndClosing" : "raEndPassed", { d: metres(a.end.d, lang), t: momentText(Math.round(a.end.t * 10) / 10, lang) }));
     // the navigation: how far, from WHAT, or that nothing was there to compare it with - the server's words (app/run_nav.py),

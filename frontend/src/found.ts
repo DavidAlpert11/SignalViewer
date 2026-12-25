@@ -210,7 +210,9 @@ async function drawRunMap(run: RunInfo, ch: ChainResult | null): Promise<string 
   const flown = cands.some((c) => c.cls === "truth" || c.cls === "navigation");
   // ... except the receiver the navigation is compared with where there is no truth: what is said over the map is on it
   const ref = ch?.answer?.said ? ch.answer.ref : null;
-  const objs = cands.filter((c) => !(flown && c.cls === "receiver") || c.name === ref);
+  // ... and one that the list accuses: a map that says "gnss is late" shows the gnss
+  const named = new Set((ch?.answer?.front?.list?.items ?? []).flatMap((q) => q.signals.map((n) => `${run.id}/${n}`)));
+  const objs = cands.filter((c) => !(flown && c.cls === "receiver") || c.name === ref || [c.picks.lat, c.picks.px].some((p) => p && named.has(p.id)));
   let mapTab: string | null = null;
   if (objs.length) {
     if (!isEmptyStart()) actions.addTab();

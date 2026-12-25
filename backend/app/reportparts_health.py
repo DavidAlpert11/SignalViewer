@@ -8,7 +8,8 @@ from app.report_words import WORDS
 from app.reportparts_base import Part, _name, table
 
 # a pair's tracking and steps are said by [[tracking]] with its numbers: not repeated in What to look at
-_BY_TRACKING = ("tracking", "noRelation", "stepResponse", "stepNoSettle")
+STEPS = ("stepResponse", "stepSlow", "stepNoSettle")
+_BY_TRACKING = ("tracking", "trackingExcept", "noRelation", *STEPS)
 _MARK = {"error": "✖", "warning": "⚠", "ok": "✓"}
 
 
@@ -18,6 +19,7 @@ def findings(store, run_id: str) -> Dict[str, Any]:
     from app import thresholds
     from app.names import names_of
     from app.checks import run_checks
+    from app.loops import numbers
     from svcore import autocheck
     from svcore.health import health as log_health
     lr = store.runs.get(run_id)
@@ -33,7 +35,8 @@ def findings(store, run_id: str) -> Dict[str, Any]:
     if res is not None:
         found += res["findings"]
         profiles.append({"id": "flightlog"})
-    found += autocheck.scan(lr.run, pairs=res is None, limits=lim["values"], names=names_of(store, run_id))
+    found += autocheck.scan(lr.run, pairs=res is None, limits=lim["values"], names=names_of(store, run_id),
+                            tracked=lambda c, m: numbers(store, f"{run_id}/{c}", f"{run_id}/{m}"))
     profiles.append({"id": "any"})
     names = list(lr.run.signals.keys())
     for p in autocheck.user_profiles():
@@ -67,11 +70,41 @@ def findings(store, run_id: str) -> Dict[str, Any]:
             if hit:
                 found.remove(f)
                 aside.append({**f, "aside": "here" if hit.get("file") else "always"})
-    ah.keep(row, found)                                      # OR-N5: the rig's history - one row per recording checked
     return {"findings": found, "setAside": aside, "errors": sum(r["level"] == "error" for r in found),
             "warnings": sum(r["level"] == "warning" for r in found), "profiles": profiles,
             "thresholds": thresholds.public(lim), "thresholdsWords": {L: thresholds.words(lim, L) for L in ("en", "he")}}
     # (times already include the file's time offset, as on the plots)
+
+
+def checked(store, run_id: str) -> Dict[str, Any]:
+    """`findings` beside the one list of what stands out (app/departures.py), as Checks, the report and the command line say them: never "fine" of a
+    stretch the list accuses - a loop follows its command, except there - and a warning about a signal the list does not name is worth knowing, no
+    more (`calm`). `found`: how many things stand out. Kept in the rig's history (OR-N5)."""
+    from app import history as ah
+    from app.departures import _bare, kept
+    got = findings(store, run_id)
+    run = store.get(run_id).run
+    whole = 0.999 * float(run.end_time - run.start_time)
+    items = kept(store, run_id)["items"]
+    every = [x for q in items for x in [q, *q["with"]]]
+    out: List[Dict[str, Any]] = []
+    for f in got["findings"]:
+        sigs = set(f.get("signals") or []) if f["code"] not in _BY_TRACKING else set((f.get("signals") or [])[:1])     # (of a pair: the response)
+        mine = [q for q in every if sigs & (set(q["signals"][-1:]) if f["code"] in _BY_TRACKING else set(q["signals"]))]
+        if f["level"] == "ok" and mine and f["code"] in _BY_TRACKING:
+            at = next((q for q in mine if q["t0"] is not None and q["t1"] - q["t0"] < whole), None)
+            if at is None:
+                continue                                 # all along: the list says what is wrong with it
+            f = {**f, "level": "warning", "t": at["t0"], "spans": [[at["t0"], at["t1"]]]}
+            if f["code"] == "tracking":
+                f.update(code="trackingExcept", vals={**f["vals"], "from": "%.1f" % at["t0"], "to": "%.1f" % at["t1"]})
+        elif f["level"] == "warning" and f["code"] != "rule" and not mine and not any(_bare(s) in {_bare(x) for q in every for x in q["signals"]} for s in sigs):
+            f = {**f, "calm": True}
+        out.append(f)
+    rank = {"error": 0, "warning": 1, "ok": 3}
+    out.sort(key=lambda f: 2 if f.get("calm") else rank[f["level"]])
+    ah.keep(ah.row_of(store, run_id), got["findings"], len(items))
+    return {**got, "findings": out, "found": len(items), "warnings": sum(f["level"] == "warning" and not f.get("calm") for f in out)}
 
 
 def _val(v: Any) -> str:
@@ -92,7 +125,7 @@ def sentence(f: Dict[str, Any], lang: str) -> str:
         from app.reportparts import _req_msg                 # RC4 (lecturer 3.6): a profile's limit in Hebrew too
         from app.reportparts_base import S
         vals = {**vals, "msg": _req_msg(S.get(lang, S["en"]), f["req"])}
-    if f.get("code") in ("stepResponse", "stepNoSettle") and "band" not in vals:   # a finding kept from before 3.1
+    if f.get("code") in STEPS and "band" not in vals:   # a finding kept from before 3.1
         vals = {**vals, "band": 5}
     if f.get("code") in ("tracking", "oscillation") and "u" not in vals:                         # a finding kept from before its unit
         vals = {**vals, "u": ""}
@@ -104,11 +137,6 @@ def sentence(f: Dict[str, Any], lang: str) -> str:
     for k, v in vals.items():
         text = text.replace("{%s}" % k, _val(v))
     return text
-
-
-def _count(W: Dict[str, str], key: str, n: int) -> str:
-    """"1 problem" / "3 problems": the Checks panel's own words for a count of one."""
-    return (W[key + "_one"] if n == 1 else W[key]).replace("{e}", str(n)).replace("{w}", str(n))
 
 
 def _when(f: Dict[str, Any]) -> str:
@@ -139,13 +167,13 @@ def health(p: Part, rids: List[str], arg: str, o: Dict):
     if not rids:
         p.say("*%s*" % S_["hp_none"])
         return
-    got_all = {rid: findings(p.store, rid) for rid in rids}
+    got_all = {rid: checked(p.store, rid) for rid in rids}
     if o.get("quiet") and not any(g["findings"] for g in got_all.values()):
         return                                           # nothing to check in these files: no section (ready reports)
     one_table = bool(o.get("table")) and len(rids) > 1
     if one_table:
         # RP-1: several runs - ONE table of what is outside (run, finding, when), not a block per run with what was fine
-        out = [(rid, f) for rid in rids for f in got_all[rid]["findings"] if f["level"] != "ok"]
+        out = [(rid, f) for rid in rids for f in got_all[rid]["findings"] if f["level"] != "ok" and not f.get("calm")]
         looked = sum(len(g["findings"]) for g in got_all.values())
         if not out:
             p.say("*%s*" % S_["hp_runs_none"].format(n=len(rids), c=looked))
@@ -159,24 +187,24 @@ def health(p: Part, rids: List[str], arg: str, o: Dict):
         found = got["findings"]
         by_table = [f for f in found if f["level"] == "ok" and f.get("code") in _BY_TRACKING] if "tracking" in p.doc_parts else []
         found = [f for f in found if not any(f is x for x in by_table)]      # its error and its steps are Commanded vs actual's: said once
-        # a departure is said by the one list, with its size: here only what the list does not say, and no count of its own
+        # a departure is said by the one list, with its size: here only what the list does not say; and one number, of that list
         found, known = _beside(p, rid, found) if "gaps" in p.doc_parts and not one_table else (found, False)
+        n = got["found"]
         if known:
             p.say(S_["hp_more" if any(f["level"] != "ok" for f in found) else "hp_known"].format(f=name))
-        e, w = sum(f["level"] == "error" for f in found), sum(f["level"] == "warning" for f in found)
-        verdict = W["healthNone"] if not found else W["healthSummary"].replace("{e}", _count(W, "healthProblems", e)).replace("{w}", _count(W, "healthWarnings", w)) if e + w else W["healthAllOk"]
+        verdict = W["healthNone"] if not found and not n else W["healthAllOk"] if not n else W["findingsOne"] if n == 1 else W["findingsN"].replace("{n}", str(n))
         if not one_table and not known:
             p.say(S_["hp_said"].format(f=name, v=verdict))
         for line in got["thresholdsWords"].get(p.lang, got["thresholdsWords"]["en"]) if found and not (one_table and rid != rids[0]) else ():
             p.say("*%s*" % line)
         if found and not one_table:
-            p.say(table(["", S_["hp_finding"], S_["hp_when"]], [[_MARK[f["level"]], sentence(f, p.lang), _when(f)] for f in found]))
+            p.say(table(["", S_["hp_finding"], S_["hp_when"]], [["·" if f.get("calm") else _MARK[f["level"]], sentence(f, p.lang), _when(f)] for f in found]))
         if got.get("setAside"):                          # OR-N2: what was set aside is counted, never hidden
             p.say(("*%s: %%s*" % name if one_table else "*%s*") % S_["hp_aside1" if len(got["setAside"]) == 1 else "hp_aside"].format(
                 n=len(got["setAside"]), list="; ".join(sentence(f, p.lang) for f in got["setAside"][:6])
                 + (" …" if len(got["setAside"]) > 6 else "")))
         for f in found:
-            if f["level"] == "ok" or f.get("code") in _BY_TRACKING:
+            if f["level"] == "ok" or f.get("calm") or f.get("code") in _BY_TRACKING:
                 continue
             # TM2: the event it belongs to is where it peaked (a warning that lasts the whole flight would swallow the rest)
             sp = [s for s in (f.get("spans") or []) if len(s) == 2]

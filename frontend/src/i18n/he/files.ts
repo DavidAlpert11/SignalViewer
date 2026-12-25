@@ -610,6 +610,7 @@ export const he: typeof en = {
   raAlso: "עוד {n} חורגים: {list}", raAlsoOne: "עוד אחד חורג: {list}",
   raPlacedNote: "מוקם לפי ההערה שבקובץ:", raPlacedBy: "מוקם לפי {file}:", raWhere: "איפה המקום הזה?",
   navTitle_high: "הגובה של {name} פחות הגובה של {ref} (מ׳)",
+  raComing: "{file} פתוח - התשובה שלו מגיעה עוד רגע",
   raStart: "איפה המקום הזה?", raStartTip: "קו רוחב, קו אורך, גובה (מעלות, מטרים) - נשמר ליד ההקלטה", raStartGo: "להציג על המפה",
   raClose: "להוריד את השורה", raCloseHint: "להוריד את השורה מהלשונית הזאת (תפריט ⋯ של הגרף מחזיר אותה; לכל הקבצים: הגדרות)",
   raMore: "עוד", raRows: "עוד {n} שורות", foldMore: "שאר הגרפים של השלב הזה ({n})", raMoreN: "עוד {n} - ומה נבדק", raLess: "פחות", raMenu: "מה בולט, מעל הגרפים",

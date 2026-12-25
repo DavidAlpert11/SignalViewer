@@ -201,7 +201,7 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         pair = n == 2
         if pair and tol and rid == "auto":               # a model and its test: [[fidelity]] judges the pair, on the aligned clock
             out += ["## " + W["rpHFidelity"], "[[fidelity]]"]
-        elif rid == "compare" or (pair and not streams):  # what changed first: a pair is read for it
+        elif rid == "compare" or (pair and not streams and scan.get("alike", True)):  # what changed first: a pair is read for it
             out += ["## " + W["rpHCompare"], "[[differences%s]]" % base, "## " + W["rpHComparison"], "[[comparison%s]]" % _base_only(base)]
             if pair and choice.get("runs"):               # two runs of one set-up (the page's looksLikeRuns): where they parted
                 out += ["## " + W["rpHParted"], "[[parted | top 10]]"]     # ten rows: the table and its heat map stay a page

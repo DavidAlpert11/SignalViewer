@@ -375,9 +375,9 @@ def run_health(run_id: str):
     numbers, oscillation, commanded / measured pairs and their steps - svcore/autocheck.py), and the user's own
     profiles (JSON files in the profiles folder whose signals match). {findings, errors, warnings, profiles}; a file with nothing to judge answers
     an empty `findings` (not an error: only a run that is not open is a 404)."""
-    from app.reportparts_health import findings
+    from app.reportparts_health import checked
     try:
-        return findings(store, run_id)
+        return checked(store, run_id)
     except KeyError:
         fail(404, "This file is no longer open.")
 

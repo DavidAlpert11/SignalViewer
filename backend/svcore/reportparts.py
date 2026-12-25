@@ -240,14 +240,24 @@ def _num(v) -> Optional[float]:
 
 # ------------------------------------------------------------------------------------------------ tracking
 
-def steps(t: np.ndarray, sp: np.ndarray, y: np.ndarray, size: float, min_hold: float = 1.0) -> List[Dict]:
-    """The steps of a command (a jump of more than 10 % of its span between two samples, then held at least
-    `min_hold` s) and how the measured value followed each: overshoot (% of the step), rise 10-90 % (s), settling
-    into 5 % of the step (s; None: not settled before the next step)."""
+STEP_JUMP = 0.1             # of the command's span, between two samples
+STEP_HOLD = 0.5             # s it is held at its new value
+STEP_BAND = 5.0             # % of the step it settles into
+
+
+def steps(t: np.ndarray, sp: np.ndarray, y: np.ndarray, size: float, min_hold: float = STEP_HOLD) -> List[Dict]:
+    """THE steps of a command and how the measured value answered each: Checks, the stages' tables, the report and its parts all
+    say these numbers (a step's overshoot stood as 2.6 % on one screen and 9.11 % on another). A step: a jump of more than
+    STEP_JUMP of the command's span between two samples, then held `min_hold` s at least (a ramp, a stick, a controller's output is none).
+    Each: t (the first sample at the new value), from, to, `read` (False: the answer was still on its way from the step before, or the
+    step is no larger than the noise - it has no numbers), overshoot (% of the step: the peak past the new value - as the checks file's "overshoot"), noisy (what stands above
+    it is the samples' own noise: no overshoot is meant), tPeak, rise (10 -> 90 %, s), settling (s from the step, until it stays within
+    `band` % of it: STEP_BAND, or its noise where that is wider; None: it had not when the next step came)."""
+    from svcore import requirements as req
     out: List[Dict] = []
     if len(t) < 4:
         return out
-    jump = np.flatnonzero(np.abs(np.diff(sp)) > 0.1 * size) + 1
+    jump = np.flatnonzero(np.abs(np.diff(sp)) > STEP_JUMP * size) + 1
     if len(jump) > 200:                                  # a noisy command, not steps
         return out
     ends = list(jump[1:]) + [len(t)]
@@ -260,40 +270,60 @@ def steps(t: np.ndarray, sp: np.ndarray, y: np.ndarray, size: float, min_hold: f
         moved = np.flatnonzero(~(np.abs(sp[i:j] - after) <= 0.05 * abs(d)))      # it moved on, or no command was given any more
         if len(moved):
             j = i + int(moved[0])
-        if j - i < 3 or t[j - 1] - t[i] < min_hold:
+        if j - i < 5 or t[j - 1] - t[i] < min_hold:
             continue
-        tw, yw = t[i:j], y[i:j]
-        ok = np.isfinite(yw)
-        if ok.sum() < 3:
+        one: Dict[str, Any] = {"t": float(t[i]), "end": float(t[j - 1]), "from": before, "to": after, "read": False, "overshoot": None, "noisy": False, "tPeak": None, "rise": None, "settling": None, "band": STEP_BAND}
+        out.append(one)
+        ok = np.isfinite(y[i:j])
+        tw, yw = t[i:j][ok], y[i:j][ok]
+        if len(tw) < 5:
             continue
-        tw, yw = tw[ok], yw[ok]
-        # OR-S5: a step smaller than three times the measured value's own noise cannot be read - its "overshoot" is the
-        # noise over the step ("up to 712 %" on a rate loop). The noise: sample to sample, in the step's last quarter.
+        # OR-S5: the measured value's own noise, in the step's last quarter: a step smaller than three times it cannot be read
         q = yw[tw >= tw[0] + 0.75 * (tw[-1] - tw[0])]
         noise = float(np.std(np.diff(q))) / math.sqrt(2) if len(q) > 3 else 0.0
-        if abs(d) < 3.0 * noise:
+        if abs(d) < 3.0 * noise or not abs(float(y[i - 1]) - before) <= max(0.1 * abs(d), 4.0 * noise):
             continue
-        rel = (yw - before) / d                         # 0 at the old value, 1 at the new one
-        # what stands above the new value by the signal's own noise alone is no overshoot (a 2 m/s step on a noisy speed read "16 %")
-        over = max(0.0, float(np.max(rel) - 1.0) - 3.0 * noise / abs(d)) * 100.0
-        r10, r90 = np.flatnonzero(rel >= 0.1), np.flatnonzero(rel >= 0.9)
-        rise = float(tw[r90[0]] - tw[r10[0]]) if len(r10) and len(r90) else None
-        # settling on a 5-sample running mean: one noisy sample is not "out of the band again"
-        sm = np.convolve(rel, np.ones(5) / 5, "valid") if len(rel) >= 9 else rel
-        off = (len(rel) - len(sm)) // 2
-        out_band = np.flatnonzero(np.abs(sm - 1.0) > 0.05)
-        if not len(out_band):
-            settle: Optional[float] = 0.0
-        elif out_band[-1] >= len(sm) - 1:
-            settle = None
-        else:
-            settle = float(tw[min(len(tw) - 1, out_band[-1] + 1 + off)] - t[i])
-        out.append({"t": float(t[i]), "from": before, "to": after, "overshoot": over, "rise": rise, "settling": settle})
+        floor = noise * (math.sqrt(2.0 * math.log(len(yw))) + 1.0)
+        over = req.overshoot(tw, yw, after, math.inf, before)
+        band = max(STEP_BAND / 100.0 * abs(d), floor)
+        one.update(read=True, overshoot=over["value"], tPeak=over["at"], noisy=over["value"] / 100.0 * abs(d) <= floor,
+                   rise=req.rise(tw, yw, after, math.inf, before)["value"], settling=req.settle(tw, yw, after, band, math.inf)["value"], band=100.0 * band / abs(d))
     return out
 
 
-def tracking(sp: Series, ms: Series, name: str = "", tol: Optional[float] = None, sp_state: bool = False) -> Dict:
-    """How a measured value followed its command, on the measured value's own samples (the command taken in force
+def step_summary(ss: Sequence[Dict]) -> Dict[str, Any]:
+    """The numbers of a loop's steps, as every place says them: steps (all of them), read (those with numbers), overshoot (the largest, one that is no
+    more than noise only where there is no other), tOvershoot, noisy, rise (their middle), settling (the longest; None: one never
+    did), tSettling, settlingUsual (their middle), unsettled (how many never did), band (the widest)."""
+    got = [s for s in ss if s["read"]]
+    out: Dict[str, Any] = {"steps": len(ss), "read": len(got)}
+    if not got:
+        return out
+    top = max(got, key=lambda s: (not s["noisy"], s["overshoot"]))
+    rises = [s["rise"] for s in got if s["rise"] is not None]
+    sett = [s["settling"] for s in got if s["settling"] is not None]
+    late = [s for s in got if s["settling"] is None]
+    last = late[0] if late else max(got, key=lambda s: s["settling"])
+    out.update(overshoot=top["overshoot"], tOvershoot=top["t"], noisy=top["noisy"], rise=float(np.median(rises)) if rises else None,
+               settling=None if late else last["settling"], tSettling=last["t"], settlingUsual=float(np.median(sett)) if sett else None, unsettled=len(late), band=max(s["band"] for s in got))
+    return out
+
+
+def out_of_control(modes, labels: Sequence[str]) -> List[Tuple[float, float]]:
+    """The stretches of time in these modes (times, labels): those where a loop is not in control."""
+    if modes is None or not len(modes[0]) or not labels:
+        return []
+    mt, ml = _f(modes[0]), list(modes[1])
+    return [(float(mt[k]), float(mt[k + 1]) if k + 1 < len(mt) else math.inf) for k, lab in enumerate(ml) if lab in labels]
+
+
+def in_control(ss: Sequence[Dict], off: Sequence[Tuple[float, float]]) -> List[Dict]:
+    """The steps the loop was in control for, to their end: what the vehicle did in another mode is no answer of it."""
+    return [s for s in ss if not any(a < s["end"] and b > s["t"] for a, b in off)]
+
+
+def tracking(sp: Series, ms: Series, name: str = "", tol: Optional[float] = None, sp_state: bool = False, off: Sequence[Tuple[float, float]] = ()) -> Dict:
+    """`off`: the stretches the loop was not in control for (out_of_control): their steps do not count. How a measured value followed its command, on the measured value's own samples (the command taken in force
     at each - a held state - or between its samples). error = measured - command (angles wrapped)."""
     ts, ys = _f(sp[0]), _f(sp[1])
     tm, ym = _f(ms[0]), _f(ms[1])
@@ -319,16 +349,11 @@ def tracking(sp: Series, ms: Series, name: str = "", tol: Optional[float] = None
     L = lag(ts, ys, tm, ym, float(lo), float(hi), max_lag=min(5.0, (hi - lo) / 10))
     lg = L.get("lag")
     res["delay"] = float(lg) if isinstance(lg, (int, float)) and L.get("status") == "ok" and not L.get("weak") and not L.get("ambiguous") else None
-    ss = steps(t, c, y, size)
-    res["steps"] = len(ss)
-    if ss:
-        res["overshoot"] = max(s["overshoot"] for s in ss)
-        res["tOvershoot"] = max(ss, key=lambda s: s["overshoot"])["t"]
-        rises = [s["rise"] for s in ss if s["rise"] is not None]
-        res["rise"] = float(np.median(rises)) if rises else None
-        sett = [s["settling"] for s in ss]
-        res["settling"] = None if any(s is None for s in sett) else max(sett)     # None: a step never settled
-        res["unsettled"] = sum(1 for s in sett if s is None)
+    ss = in_control(steps(t, c, y, size), off)
+    res.update(step_summary(ss))
+    # is the largest error the command's own jump? (every step of a loop starts with it: no departure)
+    res["maxIsStep"] = res["tmax"] is not None and any(x["t"] - 1e-9 <= res["tmax"] <= x["t"] + max(x["rise"] or 0.0, 1e-3) and x["read"] for x in ss)
+    res["at"] = ss
     if tol is not None and tol > 0:
         out = np.abs(e) > tol
         dt = np.diff(t, append=t[-1])

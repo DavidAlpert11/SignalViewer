@@ -46,7 +46,7 @@ S: Dict[str, Dict[str, Any]] = {
         "trk_units_diff": "{m} is in {b} and its command {s} in {a}, units that do not convert into each other: compared as they are.",
         "error": "error (right axis)", "not_settled": "not settled ({n})",
         "trk_legend": "not settled (n): n of the pair's steps had not settled when the next command came or the recording ended.",
-        "trk_cap": "Largest error {max} at {t} s; RMS {rms}.", "trk_cap_steps": " {n} steps, overshoot up to {o} % (at {to} s).", "trk_cap_steps1": " 1 step, overshoot {o} % (at {to} s).",
+        "trk_cap": "Largest error {max} at {t} s; RMS {rms}.", "trk_cap_jump": "RMS error {rms}; the largest, {max}, is the command's own step at {t} s.", "trk_cap_steps": " {n} steps, overshoot up to {o} (at {to} s).", "trk_cap_steps1": " 1 step, overshoot {o} (at {to} s).",
         "trk_hl": "{m} followed {s} with RMS error {rms} (max {max} at {t} s)", "trk_hl_fail": "{m} outside ±{tol} for {out} % of the time",
         "none_nav": "Fewer than two map objects with a position in the open files - nothing to compare.",
         "nav_intro": "**Navigation errors against {ref}** ({why}); {n} objects compared on every sample, in north / east / down.",
@@ -101,7 +101,7 @@ S: Dict[str, Dict[str, Any]] = {
         "diff_apart": "**Nothing compared: the files have no common time.** {base} covers {b0} – {b1} s, {other} {o0} – {o1} s. "
                       "Align their time first (a file's menu ▸ *Align time with another file…*), then make the report again.", "param": "Parameter",
         "mo_head": ["Time (s)", "Moment", "Detail"], "mo_intro": "**{f}** - {n} moments worth a look, in time order.", "mo_intro1": "**{f}** - one moment worth a look.",
-        "mo_none": "Nothing special found in the open files.", "mo_begins": "begins", "mo_ends": "is over", "mo_jump": "{o} jumps by {v} m", "mo_jump_det": "a step its motion does not explain", "mo_run": "**{f}** - {n} moments, in time order: where the mode changed, what departed and when it was over, a position that jumped.",
+        "mo_none": "Nothing special found in the open files.", "mo_begins": "begins", "mo_ends": "is over", "mo_jump": "{o} jumps by {v} m", "mo_jump_det": "a step its motion does not explain", "mo_run": "**{f}** - {n} moments, in time order: {what}.", "mo_what": {"phase": "where the mode changed", "left": "what stood out and when it was over", "jump": "a position that jumped", "air": "leaving the ground and coming back"},
         "mo": {"phase": "{s} begins", "state": "{name}: {a} → {b}", "takeoff": "Leaves the ground", "landing": "Back on the ground",
                "highest": "Highest", "farthest": "Farthest from the start", "stuck": "{sig} stuck", "saturated": "{sig} at its {edge}",
                "gap": "No samples", "dip": "{sig} gone and back", "spike": "{sig} spike", "error": "Largest {m} error", "burst": "{n} signals spike together"},
@@ -531,7 +531,7 @@ S: Dict[str, Dict[str, Any]] = {
         "trk_units_diff": "{m} ביחידות {b} והפקודה שלו {s} ב-{a}, יחידות שאינן ממירות זו לזו: הושוו כמו שהם.",
         "error": "שגיאה (ציר ימני)", "not_settled": "לא התייצב ({n})",
         "trk_legend": "לא התייצב (n): n מהצעדים של הזוג לא התייצבו עד שהגיעה הפקודה הבאה או עד סוף ההקלטה.",
-        "trk_cap": "השגיאה הגדולה ביותר {max} בזמן {t} ש'; RMS {rms}.", "trk_cap_steps": " {n} צעדים, overshoot עד {o} % (בזמן {to} ש').", "trk_cap_steps1": " צעד אחד, overshoot {o} % (בזמן {to} ש').",
+        "trk_cap": "השגיאה הגדולה ביותר {max} בזמן {t} ש'; RMS {rms}.", "trk_cap_jump": "שגיאת RMS {rms}; הגדולה ביותר, {max}, היא המדרגה של הפקודה עצמה בשנייה {t}.", "trk_cap_steps": " {n} צעדים, overshoot עד {o} (בזמן {to} ש').", "trk_cap_steps1": " צעד אחד, overshoot {o} (בזמן {to} ש').",
         "trk_hl": "{m} עקב אחרי {s} בשגיאת RMS {rms} (מרבית {max} בזמן {t} ש')", "trk_hl_fail": "{m} מחוץ ל-±{tol} ב-{out} % מהזמן",
         "none_nav": "פחות משני אובייקטים עם מיקום בקבצים הפתוחים - אין מה להשוות.",
         "nav_intro": "**שגיאות ניווט מול {ref}** ({why}); {n} אובייקטים מושווים על כל הדגימות, בצפון / מזרח / מטה.",
@@ -587,7 +587,7 @@ S: Dict[str, Dict[str, Any]] = {
                       "יש ליישר קודם את הזמן שלהם (התפריט של קובץ ▸ *יישור זמן מול קובץ אחר…*), ואז להפיק את הדוח שוב.", "param": "פרמטר",
         "mo_head": ["זמן (ש')", "רגע", "פירוט"], "mo_intro": "**{f}** - {n} רגעים ששווה להסתכל עליהם, לפי סדר הזמן.", "mo_intro1": "**{f}** - רגע אחד ששווה להסתכל עליו.",
         "mo_none": "לא נמצא שום דבר מיוחד בקבצים הפתוחים.",
-        "mo_begins": "מתחיל", "mo_ends": "נגמר", "mo_jump": "{o} קופץ ב־{v} מ'", "mo_jump_det": "צעד שהתנועה שלו לא מסבירה", "mo_run": "**{f}** - {n} רגעים לפי סדר הזמן: היכן המוד השתנה, מה חרג ומתי נגמר, מיקום שקפץ.",
+        "mo_begins": "מתחיל", "mo_ends": "נגמר", "mo_jump": "{o} קופץ ב־{v} מ'", "mo_jump_det": "צעד שהתנועה שלו לא מסבירה", "mo_run": "**{f}** - {n} רגעים לפי סדר הזמן: {what}.", "mo_what": {"phase": "היכן המוד השתנה", "left": "מה בלט ומתי נגמר", "jump": "מיקום שקפץ", "air": "ההמראה והנחיתה"},
         "mo": {"phase": "{s} מתחיל", "state": "{name}: \u2066{a} → {b}\u2069", "takeoff": "עוזב את הקרקע", "landing": "חוזר לקרקע",
                "highest": "הגובה הרב ביותר", "farthest": "הכי רחוק מההתחלה", "stuck": "{sig} תקוע", "saturated": "{sig} ב{edge} שלו",
                "gap": "אין דגימות", "dip": "{sig} עבר לערך אחר וחזר", "spike": "קפיצה ב-{sig}", "error": "השגיאה הגדולה ביותר של {m}", "burst": "קפיצות ב-{n} סיגנלים יחד"},
@@ -1361,6 +1361,13 @@ def _runs(store, ids: Optional[Sequence[str]]) -> List[str]:
 
 def _name(store, rid: str) -> str:
     return store.get(rid).name
+
+
+def over_text(r: Dict[str, Any], lang: str = "en") -> str:
+    """The overshoot of a loop's steps as every table says it (svcore/reportparts.step_summary); a dash: no step of it could be read."""
+    if r.get("overshoot") is None:
+        return "—"
+    return "%.3g %%" % r["overshoot"] + ((" (its noise)" if lang == "en" else " (הרעש שלו)") if r.get("noisy") and r["overshoot"] >= 1.0 else "")
 
 
 def _sig(store, sid: str):

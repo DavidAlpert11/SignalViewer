@@ -615,6 +615,7 @@ export const en = {
   raAlso: "{n} more are off: {list}", raAlsoOne: "One more is off: {list}",
   raPlacedNote: "Placed by the note in the file:", raPlacedBy: "Placed by {file}:", raWhere: "Where is this place?",
   navTitle_high: "Height of {name} less that of {ref} (m)",
+  raComing: "{file} is open - its own answer comes in a moment",
   raStart: "Where is this place?", raStartTip: "Latitude, longitude, altitude (degrees, metres) - kept beside the recording", raStartGo: "Show on the map",
   raClose: "Take this line off", raCloseHint: "Take this line off this tab (the plot's ⋯ menu brings it back; for every file: Settings)",
   raMore: "More", raRows: "{n} more rows", foldMore: "The other plots of this step ({n})", raMoreN: "{n} more - and what was looked for", raLess: "Less", raMenu: "What stands out, over the plots",

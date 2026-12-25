@@ -66,7 +66,9 @@ def test_a_closed_file_leaves_a_report_nobody_wrote_in(pg):
     _two(pg)
     pg.click(".rd-start-auto-go")
     _page(pg, "2 recordings that hold different things")
+    pg.locator(".areas button[data-area=recordings]").click()                    # closed while the report was not on the screen
     pg.evaluate("(async () => { const s = window.__sv.state(), r = s.runs.find((x) => x.name === 'motor_q.csv'); await fetch('/api/runs/' + r.id, { method: 'DELETE' }); const runs = (await (await fetch('/api/runs')).json()); window.__sv.setState({ runs: (runs.runs ?? runs) }); })()")
+    pg.locator(".areas button[data-area=report]").click()
     pg.wait_for_function("!window.__sv.state().ws.report.doc.text.includes('motor_q')", timeout=60000)
     h = _page(pg, "Pressure went from")
     assert "motor_q" not in h and 'class="field-err' not in h
