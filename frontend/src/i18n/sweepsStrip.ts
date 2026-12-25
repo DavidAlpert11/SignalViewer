@@ -126,6 +126,7 @@ export const en = {
   tpDtHow: "Chosen",
   tpDtSent: "Sent",
   tpDtBack: "Back",
+  tpDtKept: "{n} of them were read before: their files are kept in {where}.", tpDtKeptGone: "{n} of them were read before; their files are not there any more.",
   tpDtFailed: "No result",
   tpDtBest: "Best",
   tpDtHold: "In limits",

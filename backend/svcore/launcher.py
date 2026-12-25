@@ -3274,6 +3274,9 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
                     if ready(f, name[i:i + n]):
                         hits_of.setdefault(name[i:i + n], []).append(f)
                     break
+    # L1: a run whose result was read keeps it when its file has moved aside (the folder emptied before another round, a hand):
+    # only sending the run again (its state is not "done" then) puts something else in its place
+    kept = _read_before(s, r, rdir, {p.run_id for p in r.proposals if p.state == "done"} - in_rows - set(far_runs) - set(hits_of))
     runs = []
     run_limit = run_settings(s)["timeout"]
     files_of: Dict[str, List[Tuple[studies.Proposal, str]]] = {}
@@ -3284,7 +3287,9 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             s.launcher.status.failed_glob, {"run_id": p.run_id, "table": p.table}, "raw", "status.failed_glob")))
         # a run's exit code - its own (run mode), else its table's command's (round mode: one command per table)
         code = codes.get(p.run_id, codes.get(p.table) if rec.get("mode") == "round" else None)
-        if p.run_id in bad_runs and p.run_id not in in_rows:
+        if p.run_id in kept and not hits:
+            state, res = "done", None
+        elif p.run_id in bad_runs and p.run_id not in in_rows:
             state, res = "failed", None
         elif p.run_id in far_runs and p.run_id not in in_rows:
             state, res = "missing", None                 # it came back, with other inputs than it was sent: not its result
@@ -3321,7 +3326,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             runs[-1]["reason"] = (f"ran longer than {run_limit:g} s (the run's time limit) and was stopped. Raise the limit in "
                                   "Run > Advanced, or see the run's log for where it hung.")
             runs[-1]["why"] = {"code": "time_limit", "limit_s": run_limit}
-        if state == "failed" or (state == "done" and (not in_dir or p.run_id in in_rows)):
+        if state == "failed" or (state == "done" and (not in_dir or p.run_id in in_rows or p.run_id in kept)):
             p.state = state                      # (a result seen only by its name waits for the merged table)
         elif state == "missing" and p.run_id in far_runs:
             p.state = "submitted"                # (counted before, when the user's choice about the round was another)
@@ -3380,6 +3385,8 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     write = collect and (snapshot or not rec or (ended is not None and (
         float(rec.get("collected_at") or 0) < float(ended["at"]) or (str(rec.get("choice") or "") != choice and bool(len(rows) or len(far))))))
     if write:
+        if kept:
+            rows = pd.concat([rows, *kept.values()], ignore_index=True, sort=False)
         tbl = {tid: g for tid, g in rows[rows["__run"].isin({x["run_id"] for x in runs if x["state"] == "done"})].groupby(
             rows["__run"].map(tab_of), sort=False)} if len(rows) else {}
         _collect(s, r, rdir, tbl, tables, lost, far, _no_result(runs, rec, far))
@@ -3403,6 +3410,8 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         report["rows_by_number"] = by_number             # rows given to their run by the run's number in the file's name
     if said:
         report["match"] = said
+    if kept:
+        report["kept"] = {"n": len(kept), "where": _where_kept(s, r)}
     odd = [x["run_index"] for x in runs if x.get("note")]
     if odd:                                          # kept, and said: the program ended with an error after writing
         report["exit_with_result"] = {"runs": odd[:NO_RESULT_SHOWN], "count": len(odd)}
@@ -3420,6 +3429,29 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
                 now_rec["choice"] = choice
                 _write_record(rdir, now_rec)
     return out
+
+
+def _read_before(s: studies.Study, r: studies.Round, rdir: str, want: Set[str]) -> Dict[str, pd.DataFrame]:
+    """The rows the round's own table has of these runs' results: run_id -> its rows, as `_collect` takes them."""
+    out: Dict[str, pd.DataFrame] = {}
+    for tid in dict.fromkeys(p.table for p in r.proposals if p.run_id in want):
+        try:
+            df = pd.read_csv(os.path.join(rdir, f"collected_{tid}.csv"), dtype={"run_id": str}, low_memory=False)
+        except (OSError, ValueError):
+            continue
+        if "run_id" not in df.columns or "state" not in df.columns:
+            continue
+        # (the app's word of a run without a result; a program's own `state` is any other)
+        df = df[df["run_id"].isin(want) & ~df["state"].isin(["failed", "not_run", "foreign", "far", "unmatched"])]
+        for rid, g in df.groupby("run_id", sort=False):
+            out[str(rid)] = g.drop(columns=[c for c in ("run_id", "round", "state", "matched") if c in g.columns]).assign(__run=str(rid))
+    return out
+
+
+def _where_kept(s: studies.Study, r: studies.Round) -> str:
+    """The `old_<date-time>` folders beside the round's results folder that hold files moved aside, from the study's folder; "": none."""
+    top = {os.path.dirname(os.path.abspath(read_dir(s, t.id, r.round))) for t in s.tables}
+    return ", ".join(_rel(s, d) for x in sorted(top) for d in sorted(glob.glob(os.path.join(glob.escape(x), "old_*"))) if os.path.isdir(d) and any(fs for _d, _s, fs in os.walk(d)))
 
 
 def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studies.Proposal], far: pd.DataFrame, rdir: str) -> None:

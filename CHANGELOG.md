@@ -30,6 +30,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **The report says what the screen says.** Of several tables each combination is named with the one it is from; a list ranked by several goals shows each goal's number; a list that is cut says of how many; a chart speaks of limits only where there are any.
 - **A combination with a missing result is "not known" everywhere,** never ✗, and every screen gives the same counts. Rows with no result are counted once, and a cell that is not a number is told until you answer.
 - **A column that numbers the runs** (`run #`, `Test No.`, 1 to n) is an identifier by itself, not an input to choose.
+- **A result that was read stays read.** Reading a round again keeps the results whose files have moved aside since (the folder emptied before a later round), and says where the files are.
 - **Data says what separates the combinations that meet the limits**, with one plot and its table. Looking there does not change the answer.
 - **One headline says what state the answer is in,** the same on the page, its picture, the page for the boss, the report and the command line: runs missing, a wind nobody has yet, one wind each, may be luck, chosen. No ★ until the best is final.
 - **Neighbours within the limit** is a column of the ranking, to sort by (*Every column*). It replaces *neighbours hold (%)* and *tolerance (steps)*, which could disagree.

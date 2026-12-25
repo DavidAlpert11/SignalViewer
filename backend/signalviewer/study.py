@@ -666,6 +666,8 @@ def cmd_merge(a: argparse.Namespace) -> int:
             print("Partial: the round has not ended - merged on what is there now; its own merge runs when it ends.")
         elif rep.get("ended"):
             print(f"The round ended: {END_WORDS.get(rep['ended']['reason'], rep['ended']['reason'])}.")
+        if rep.get("kept"):
+            print(f"Read before, their files have moved aside since: {rep['kept']['n']}" + (f" (kept in {rep['kept']['where']})" if rep["kept"]["where"] else "") + ".")
         if rep.get("no_result_count"):
             more = rep["no_result_count"] - len(rep["no_result"])
             print(f"Runs without a result ({rep['no_result_count']}): " + ", ".join(rep["no_result"]) + (f" and {more} more" if more > 0 else ""))
