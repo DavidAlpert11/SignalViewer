@@ -774,9 +774,21 @@ def rename_column(d: Study, old: str, new: str) -> Study:
     for own in (d.get("set_aside") or {}).values():
         if isinstance(own.get("options"), dict):
             own["options"] = _tree(own["options"], say_name)
-    if isinstance(d.get("chosen"), dict):
-        d["chosen"] = {**d["chosen"], "set": key(d["chosen"].get("set") or {}),
-                       **({"best": {**d["chosen"]["best"], "set": key(d["chosen"]["best"].get("set") or {})}} if isinstance(d["chosen"].get("best"), dict) else {})}
+    def deep(x: Any) -> Any:
+        """Combinations, however they are held: the names are the keys, and what `around` leaves as it is a list of them."""
+        return {(new if k == old else k): deep(v) for k, v in x.items()} if isinstance(x, dict) else [new if y == old else deep(y) for y in x] if isinstance(x, list) else x
+    # what is kept by its values keeps them under the new name: the choice and its reason, the recordings, the next round as it was changed (L3)
+    for at in [d.get("chosen"), (d.get("chosen") or {}).get("best") if isinstance(d.get("chosen"), dict) else None, *(d.get("recordings") or [])]:
+        for k in ("set", "measured_at", "values", "scenario", "before", "result") if isinstance(at, dict) else ():
+            if isinstance(at.get(k), (dict, list)):
+                at[k] = deep(at[k])
+    nx = d.get("next") or {}
+    for k in ("around", "edited_runs"):
+        if isinstance(nx.get(k), dict):
+            nx[k] = deep(nx[k])
+    for k, what in (("scenarios", "chosen"), ("manual", "envelope"), ("not_typed", "values")):
+        if isinstance(nx.get(k), dict) and isinstance(nx[k].get(what), dict):
+            nx[k] = {**nx[k], what: deep(nx[k][what])}
     for t in d.get("tables") or []:
         for k in ("roles", "drop") + (("fill", "only") if kept else ()):
             if k in t:

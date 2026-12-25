@@ -58,3 +58,21 @@ def test_a_rename_and_its_undo_reach_every_round(tmp_path, kept):
     assert t["a"].nunique() == 9                                                            # nothing was run twice for the study had "forgotten" it
     _rename(path, "a", "load")                                                              # another name again
     _truth(path, "load")
+
+
+def test_a_rename_keeps_the_choice_and_everything_kept_by_its_values(tmp_path):
+    """L3: "chosen before these inputs were there: angle", and the ✓ was gone."""
+    from svcore import study_edit
+    from svcore.sweep.from_study import conclusion_of_study
+    path = _study(tmp_path, "{{round_dir}}/results", "never")
+    (tmp_path / "mended").write_text("")
+    loop.run_round(S.load(path))
+    d = json.loads(open(path).read())
+    d["chosen"] = {"set": {"a": 2}, "why": "calm", "when": "2026-12-25T08:00:00+00:00", "goal": 4, "best": {"set": {"a": 1}, "goal": 2}}
+    d["recordings"] = [{"id": "1/1", "run": 1, "table": "T1", "values": {"a": 2}, "scenario": {}, "before": {"y": 4}, "result": {"y": 4}, "files": []}]
+    d["next"].update(around={"of": {"a": 2}, "not": ["a"]}, edited_runs={"round": 2, "set": {"4": {"a": 9}}, "add": [{"values": {"a": 7}}]}, manual={"envelope": {"a": "1:3"}})
+    r = study_edit.rename_column(d, "a", "tilt [deg]")
+    assert '"a"' not in json.dumps({k: r[k] for k in ("chosen", "recordings", "next", "shared", "search")}), r
+    assert (r["chosen"]["set"], r["next"]["around"], r["recordings"][0]["values"]) == ({"tilt [deg]": 2}, {"of": {"tilt [deg]": 2}, "not": ["tilt [deg]"]}, {"tilt [deg]": 2})
+    c = conclusion_of_study(S.loads(json.dumps(r), path))
+    assert c["chosen"]["now"] and c["chosen"]["set"] == {"tilt [deg]": 2} and c["head"]["mark"] == "chosen", c["chosen"]

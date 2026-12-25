@@ -38,6 +38,9 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **A round that was only written has its button on Run,** and an earlier round whose failed runs are sent again is the one said to run.
 - **Start over leaves nothing of the forgotten rounds on any screen,** and a round stopped at once asks for no missing column.
 - **Names in quotes are read in a pasted command** (`"fin angle [deg]" 10 "peak load [kN]" 2`), with or without an option before them.
+- **A run sent again keeps the result of before,** also when your program names its files itself: with a recording the earlier file stays in its place, in a round it is kept in `old_…`.
+- **A written round that your own launcher ran is read, never run again:** its results stay where they are, and only the runs without one are sent.
+- **A renamed column keeps what was chosen,** the recordings and the changes to the next round.
 - **Data says what separates the combinations that meet the limits**, with one plot and its table. Looking there does not change the answer.
 - **One headline says what state the answer is in,** the same on the page, its picture, the page for the boss, the report and the command line: runs missing, a wind nobody has yet, one wind each, may be luck, chosen. No ★ until the best is final.
 - **Neighbours within the limit** is a column of the ranking, to sort by (*Every column*). It replaces *neighbours hold (%)* and *tolerance (steps)*, which could disagree.

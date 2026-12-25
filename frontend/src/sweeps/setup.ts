@@ -1148,10 +1148,17 @@ export function renameColumn(s: Study, from: string, to: string): Study {
   const maps = <T,>(o: Record<string, T> | undefined) => (kept && o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k === from ? n : k, v])) : o);
   const tree = (o: OptionNode): OptionNode => ({ ...o, column: o.column === from ? n : o.column,
     values: Object.fromEntries(Object.entries(o.values).map(([v, sub]) => [v, { ...sub, params: (sub.params ?? []).map((p) => (p === from ? n : p)), ...(sub.options ? { options: tree(sub.options) } : {}) }])) });
+  // what is kept by its values keeps them under the new name (as svcore/study_edit.rename_column): the choice and its reason, the recordings, the next round as it was changed
+  const deep = <T,>(x: T): T => (Array.isArray(x) ? x.map((y) => (y === from ? n : deep(y))) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k === from ? n : k, deep(v)])) : x) as T;
+  const kept_ = <T,>(x: T): T => (x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ["set", "measured_at", "values", "scenario", "before", "result"].includes(k) ? deep(v) : v])) as T : x);
+  const more = s as Study & { chosen?: { best?: unknown } | null; recordings?: unknown[] };
+  const nx = s.next as (Record<string, unknown> & Study["next"]) | undefined, part = (k: string, what: string) => { const v = nx?.[k] as Record<string, unknown> | undefined; return v?.[what] ? { [k]: { ...v, [what]: deep(v[what]) } } : {}; };
   const l = s.launcher;
   const start = s.start as (Record<string, unknown> & Study["start"]) | undefined;
   return {
     ...s,
+    ...(more.chosen ? { chosen: { ...kept_(more.chosen), ...(more.chosen.best ? { best: kept_(more.chosen.best) } : {}) } } : {}), ...(more.recordings ? { recordings: more.recordings.map(kept_) } : {}),
+    ...(nx ? { next: { ...nx, ...(nx.around ? { around: deep(nx.around) } : {}), ...(nx.edited_runs ? { edited_runs: deep(nx.edited_runs) } : {}), ...part("scenarios", "chosen"), ...part("manual", "envelope"), ...part("not_typed", "values") } } : {}),
     ...(s.prefer ? { prefer: key(s.prefer) } : {}), ...(s.assumed ? { assumed: key(s.assumed) } : {}),
     ...(s.set_aside ? { set_aside: Object.fromEntries(Object.entries(s.set_aside).map(([k, v]) => [k === from ? n : k, v.options ? { ...v, options: tree(v.options) } : v])) } : {}),
     ...(s.unanswered ? { unanswered: s.unanswered.map((c) => (c === from ? n : c)) } : {}),
