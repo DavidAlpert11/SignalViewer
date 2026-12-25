@@ -72,6 +72,35 @@ export function useModelFile(file: string, up: "y" | "z", heading = 0): MeshData
   }, [file, up, heading]);
   return got;
 }
+/** A mesh with a normal for each corner of each triangle: faces that meet at less than `crease` degrees share it (a round tank looks
+ *  round), at more they keep their own (a building has walls and a roof). By shared points alone a box was lit as a pillow. The way a
+ *  file winds its faces is not relied on. */
+export function creased(vertices: ArrayLike<number>, indices: ArrayLike<number>, crease = 40): { positions: Float64Array; normals: Float32Array } {
+  const n = indices.length, face = new Float64Array(n), at = new Map<string, number[]>(), key = (i: number) => `${vertices[3 * i]},${vertices[3 * i + 1]},${vertices[3 * i + 2]}`;
+  const positions = new Float64Array(3 * n), normals = new Float32Array(3 * n), cos = Math.cos((crease * Math.PI) / 180);
+  for (let t = 0; t + 2 < n; t += 3) {
+    const [a, b, c] = [indices[t], indices[t + 1], indices[t + 2]].map((i) => [vertices[3 * i], vertices[3 * i + 1], vertices[3 * i + 2]]);
+    const u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]);
+    const m = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];      // (as long as twice its area: a large face counts for more)
+    face.set(m, t);
+    for (let k = 0; k < 3; k++) { const q = key(indices[t + k]), l = at.get(q); if (l) l.push(t); else at.set(q, [t]); }
+  }
+  const len = (t: number) => Math.hypot(face[t], face[t + 1], face[t + 2]);
+  for (let t = 0; t + 2 < n; t += 3) for (let k = 0; k < 3; k++) {
+    const i = indices[t + k], mine = len(t) || 1, sum = [0, 0, 0];
+    for (const o of at.get(key(i))!) {
+      const d = (face[t] * face[o] + face[t + 1] * face[o + 1] + face[t + 2] * face[o + 2]) / (mine * (len(o) || 1));
+      if (Math.abs(d) >= cos) for (let j = 0; j < 3; j++) sum[j] += Math.sign(d) * face[o + j];
+    }
+    const l = Math.hypot(...sum) || 1;
+    for (let j = 0; j < 3; j++) { positions[3 * (t + k) + j] = vertices[3 * i + j]; normals[3 * (t + k) + j] = sum[j] / l || (j === 2 && l === 1 && !sum[0] && !sum[1] ? 1 : 0); }
+  }
+  return { positions, normals };
+}
+const MOST_CREASED = 200_000;                      // triangles: a larger file is lit by its shared points
+/** ... or null for a file too large for it. */
+export const cornerNormals = (m: MeshData, start: number, count: number) => (m.indices.length / 3 > MOST_CREASED ? null : creased(m.vertices, m.indices.slice(start, start + count)));
+
 /** metres to the east, north and up at scale 1 */
 export const sizeOf = (m: MeshData): number[] => m.bounds.max.map((v, k) => v - m.bounds.min[k]);
 /** The app's file browser for a 3D file. */

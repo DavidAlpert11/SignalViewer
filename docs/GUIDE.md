@@ -288,7 +288,7 @@ flight. Nothing is copied; each file keeps its own rate.
   the search box also takes a position; *Save this view* keeps the camera by name. The mouse readout says
   how far the nearest place is, and the relation box can compare the reference with a place.
 - **The Map's camera** is *Free* (move it yourself), *From above* (the whole track from straight above, north up, with a
-  scale; a map saved by a version until 1.62 as a flat map opens so) or *On the object*: the camera stays on the object as the
+  scale; a map saved by a version until 1.62 as a flat map opens so), *From the side* (the whole track nearly level: its heights and the ground under it) or *On the object*: the camera stays on the object as the
   replay moves it; drag to turn around it, the wheel (or + / −) goes nearer or further - always towards the
   object itself, all the way in to sitting on it (its own model is hidden there) and looking where you turned.
   Every change flies there; a session saved with one of the earlier cameras (From above, Around it, Behind
@@ -331,7 +331,8 @@ flight. Nothing is copied; each file keeps its own rate.
   camera on the object, T looks from above, 0 fits everything (Shift+←/→ still step the cursor). *Settings → Camera following an object*: *Smooth* (default) eases after the object,
   so a noisy position does not shake the view; *Exact* stays right on it.
   On the object, **Track up** turns the map with its heading, and a drag with Shift moves off it (*Back to following* returns).
-  In **Tools**: the vehicle's attitude along the track, and a curtain from it to the ground - on any map of yours.
+  From above a drag moves the map also on the object; Ctrl+drag tilts it.
+  In **Tools**: **Clean picture** - one press for a picture to show others, with no names, rings, events, distances or boxes; the vehicle's attitude along the track, and a curtain from it to the ground - on any map of yours.
   A computer that cannot draw 3D shows the map as a still picture, at an angle or from above, and says why.
 - **The map's background:** the *Map* button in the corner of every map shows each background
   as a picture of the place on screen - *Offline* (the default, shipped with the app), the online maps
@@ -356,8 +357,8 @@ flight. Nothing is copied; each file keeps its own rate.
 - **The rings - the reference and the compared object:** with two objects or more on a map, one is the
   *reference* (a solid ring; also called the primary) and one is *compared with* it (a dashed ring; the
   secondary) - by default the truth and the first navigation solution. The relation box, the
-  comparisons and the errors are measured from the reference. Point at a ring to read this; the chips
-  above the map carry the same ring marks. **Choose them in the box's first line**: *Reference*,
+  comparisons and the errors are measured from the reference. The chips above the map carry these ring marks; on the map itself a thin ring is drawn only
+  around the object you pressed and the one the camera is on, and objects at one place share one label. **Choose them in the box's first line**: *Reference*,
   *Compared with*, and ⇄ to swap - the same in the 3D view. Shortcuts: click an object (Shift+click for
   the compared one), the chip's right-click menu, Q / Shift+Q and X while the map has the focus.
   The box in the map's corner shows, at the cursor: the **range** (straight line), the **horizontal**

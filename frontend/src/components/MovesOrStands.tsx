@@ -20,7 +20,7 @@ export default function MovesOrStands({ on, plotId, carry }: { on: "moves" | "st
       {card("moves", () => useApp.setState({ placeEdit: null, objectDialog: { plotId } }))}
       <div className="mos-side">
         {card("stands", place)}
-        {on === "moves" && <button type="button" className="btn sm mos-model" title={t("plModelAddHint")} onClick={model}>{t("plModelAdd")}</button>}
+        {on === "moves" && <button type="button" className="btn sm outline mos-model" title={t("plModelAddHint")} onClick={model}>{t("plModelAdd")}</button>}
       </div>
     </div>
   );

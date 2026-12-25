@@ -118,7 +118,7 @@ export default function PlaceDialog() {
                 <button key={k} role="radio" aria-checked={!modelFile && icon === k} className={`place-icon${!modelFile && icon === k ? " on" : ""}`} title={t(`plIcon_${k}` as TKey)}
                   aria-label={t(`plIcon_${k}` as TKey)} onClick={() => { setIcon(k); setModelFile(""); }}><img src={placeIconSvg(k, color, 22)} alt="" width={22} height={22} /></button>
               ))}
-              <button role="radio" aria-checked={!!modelFile} className={`btn sm place-kind-model${modelFile ? " on" : ""}`} title={t("plModelAddHint")}
+              <button role="radio" aria-checked={!!modelFile} className={`btn sm outline place-kind-model${modelFile ? " on" : ""}`} title={t("plModelAddHint")}
                 onClick={() => { if (!modelFile) void chooseModel(); }}>{t("plModelAdd")}</button>
               <label className="place-color" title={t("plColor")}><input type="color" value={color} aria-label={t("plColor")} onChange={(e) => setColor(e.target.value)} /></label>
             </div>

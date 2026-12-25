@@ -376,8 +376,8 @@ def gaps(t: np.ndarray, y: Optional[np.ndarray] = None) -> Dict:
             "at": float(t[k]) if k is not None else None, "step": med}
 
 
-def saturation(t, y, min_s: float = 0.5) -> Dict:
-    """how long a signal is pinned at its largest or smallest value (within 0.2 % of its span), in runs of `min_s` s or
+def saturation(t, y, min_s: float = 0.5, near: float = 0.002) -> Dict:
+    """how long a signal is pinned at its largest or smallest value (within `near`, 0.2 % of its span), in runs of `min_s` s or
     longer: the share of the time, the edge and its value - an actuator at its stop. A stop held from the recording's
     first sample or to its last is the actuator at rest (disarmed, before its first movement, after landing - OR-S4b:
     "RCOU.C1 at its minimum 9.9 % of the time" was the motors before take-off): neither counted nor in the time the
@@ -390,7 +390,7 @@ def saturation(t, y, min_s: float = 0.5) -> Dict:
     full = float(np.max(y) - np.min(y))
     if full <= 0:
         return {"share": 0.0}
-    tol = 0.002 * full
+    tol = near * full
     best: Dict = {"share": 0.0, "edges": {}}
     ext = {e: np.abs(y - v) <= tol for e, v in (("max", float(np.max(y))), ("min", float(np.min(y))))}
     # at rest: the stop the recording starts at, from the first sample, and the same stop back from the last one
@@ -582,7 +582,11 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
             out["status"] = worst([out["status"], "limit"])
             why.append(("saturated", {"share": sat["share"], "edge": sat["edge"], "v": sat["value"], "t": sat.get("t0")}))
         else:                                             # its position is measured with noise and never stands still: its command does
-            held = command_limit(out, lambda _sid: sp, o)
+            # - also one that rests at zero between its deflections, which at_limit takes for a held setpoint; a command of a few
+            # levels (a valve open or shut, a step test) is at its largest because that is what was asked
+            held, top = command_limit(out, lambda _sid: sp, o), saturation(*sp, near=1e-4)          # (a clip, not the crest of a wave)
+            if not held and top["share"] * 100 >= o["satShare"] and len(np.unique(ys[np.isfinite(ys)])) > 20:
+                held = ("cmdLimit", {"share": top["share"], "edge": top["edge"], "v": top["value"], "t": top.get("t0")})
             if held:
                 out["status"] = worst([out["status"], "limit"])
                 why.append(held)

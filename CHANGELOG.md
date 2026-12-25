@@ -6,6 +6,12 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Added
 
+- **Your building is one press from *+ Add an object*:** the window first asks *something that moves* (from signals) or *something that stands still* (a place, or a 3D model from a file - OBJ, STL, glTF), side by side; a place's window has the 3D file as one of its kinds; and a number typed where a signal is asked is taken as a number.
+- **What stands still is drawn at its true size,** at every distance: a model of your own on a point that does not move is never enlarged and never hidden from near (a 20 m hangar was drawn 450 m long, and gone when close). A building has flat walls and a roof, not the shading of a pillow.
+- **Nothing covers the vehicle on the map:** a thin ring only around the object you pressed or the camera is on, never at rest; objects at one place have one label (*sixdof · ekf · wp*). Both can be turned off in *Tools*.
+- **From the side,** beside *From above*: the whole track nearly level, its heights and the ground under it.
+- **Clean picture** (*Tools* on the map, or Ctrl+K): no names, rings, events, distances or boxes; one press brings them back.
+- **Every stage of a run's check has its mark,** navigation too (*?* when it was not judged), with what the mark means when you point at it; the titles of its plots say what the check is and what was found. The step to the next stage stands at one place on every tab, without *More*.
 - **Every map is 3D, and every map can be seen from above:** *From above* on the map's bar (or T) shows the whole track from straight above, north up, with a scale and a north arrow; *Fit* stays there. In the report's live page too. **Your files open as they were:** a session, template or report of an older version with a flat map opens as the 3D map seen from above, nothing in the file is changed; the setting *Always flat* is gone and ignored in an old settings file. On the 3D map now, where only the flat map had them: a map of a longitude and a latitude signal with no object, *Lines* of the relation box (the reference to all, or off), the numbers of the waypoints and the distance to the one aimed at, and - without a graphics card - the compared track coloured by its error.
 - **Your own 3D file flies on the map:** in an object's window, under the kinds, *My own model…* takes an OBJ, STL or glTF file with its scale, its up axis and its forward axis - with a picture that shows the front, and the size in metres. It is drawn at its size, turned as the vehicle was, on the map and in the report (the page, PDF and Word). In a glTF, rotors, surfaces and wheels named as the window says turn with the recording. The session and a template keep it; when the file is gone, the app says so and draws its own model.
 - **The automatic report draws the vehicle you chose:** a kind or a 3D file set on the map is what its 3D scene shows, instead of the one the names suggest.
@@ -129,6 +135,12 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Fixed
 
+- **The map's hint says what a drag does now:** on the object from above, a drag moves the map; Ctrl+drag tilts it - there was no way down from there.
+- **The distance to a waypoint or a target says what it is:** *90 m straight to wp* - guidance's own distance may be along its path.
+- **A servo whose command sits at its limit is never marked sound**, also when its measured position is noisy; the crest of a slow wave is no longer said to be *at its limit*; *once* and *2 times*, not *1×*.
+- **A plot named *achieved* always shows the achieved acceleration** beside its command (the accelerometer), or is not made.
+- ***Truth vs navigation: errors* leaves the tab you are in as it is;** what else was found in a file is said as *6 more*, not a bare number.
+- **ƒ beside a signal's field says it changes the signal itself, everywhere,** and warns when the change would make it one fixed value.
 - **A small angle in degrees is drawn as it is:** a pitch or roll that stays within ±6° but passes 3.1° was turned as if it were in radians on the 3D map, in the report and in the exports for Tacview and Google Earth.
 - **A small flight high over the ground is whole in the report's picture** - its track was cut at the edge of the page.
 - **A vehicle on the 3D map is lit the same at any hour:** on a computer without graphics acceleration it was lit by the sun of the computer's own clock, and every model was black in the evening. A recording made at night is lit by a morning sun too.

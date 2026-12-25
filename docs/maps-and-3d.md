@@ -90,6 +90,12 @@ seen from above (`tools/make_map_icons.py`). Their moving
 parts (surfaces, rotors, wheels) are turned by the recording's own signals, found by their names
 (`backend/svcore/moving.py`): positive is the trailing edge down, a rotor turns slower than it really does.
 
+### A building, a tower: what stands still { #stands-still }
+
+*+ Add an object* on a map asks first: **something that moves** (its position comes from signals) or **something that stands still** - a
+place, or **3D model from a file… (OBJ, STL, glTF)**: choose the file, type its position (`32.7993, 35.6011`), its heading, and *Save*. It is
+drawn at its true size at every distance. (Only what moves has a least size on the screen, to be seen from far.)
+
 ### Your own model for what flies, drives or sails { #own-model }
 
 In the object's window (its chip over the map, or *+ Add an object ▸ Advanced…*), under the kinds: **My own model… (OBJ, STL, glTF)**.

@@ -12,7 +12,7 @@ import { runsDataKey } from "../values";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css";
 import { api, type MovingParts } from "../api";
-import { modelFields, requestMesh, useMeshVersion } from "../placeModel";
+import { cornerNormals, modelFields, requestMesh, useMeshVersion } from "../placeModel";
 import { actions, activeTab, mapGhost, mapSpan, pickPath, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
 import { sunMoment } from "../sun";
 import { isPhotoBase, useMapBase, isOwnBase, tileSrc } from "../mapBase";
@@ -845,8 +845,14 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             const sphere = cz.BoundingSphere.fromVertices(mesh.vertices);
             // IN6: a model with colours (its materials) - a geometry instance per colour; else one in the place's colour
             const parts = mesh.parts?.length ? mesh.parts : [{ color: "", start: 0, count: mesh.indices.length }];
+            const corners = (pt: (typeof parts)[number]) => {
+              const c = cornerNormals(mesh, pt.start, pt.count);
+              return c && new cz.Geometry({ attributes: { position: new cz.GeometryAttribute({ componentDatatype: cz.ComponentDatatype.DOUBLE, componentsPerAttribute: 3, values: c.positions }),
+                normal: new cz.GeometryAttribute({ componentDatatype: cz.ComponentDatatype.FLOAT, componentsPerAttribute: 3, values: c.normals }) } as unknown as import("cesium").GeometryAttributes,
+                indices: Uint32Array.from({ length: pt.count }, (_, i) => i), primitiveType: cz.PrimitiveType.TRIANGLES, boundingSphere: sphere });
+            };
             const instances = parts.map((pt) => new cz.GeometryInstance({
-              geometry: cz.GeometryPipeline.computeNormal(new cz.Geometry({
+              geometry: corners(pt) ?? cz.GeometryPipeline.computeNormal(new cz.Geometry({
                 attributes: { position: new cz.GeometryAttribute({ componentDatatype: cz.ComponentDatatype.DOUBLE, componentsPerAttribute: 3, values: pos }) } as unknown as import("cesium").GeometryAttributes,
                 indices: new Uint32Array(mesh.indices.slice(pt.start, pt.start + pt.count)), primitiveType: cz.PrimitiveType.TRIANGLES, boundingSphere: sphere })),
               attributes: { color: cz.ColorGeometryInstanceAttribute.fromColor(pt.color ? cz.Color.fromCssColorString(pt.color) : col) } }));

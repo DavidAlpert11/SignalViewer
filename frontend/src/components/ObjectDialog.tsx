@@ -147,9 +147,10 @@ function FoundObjects({ plotId, cands: found, why, onForm }: { plotId: string; c
   return (
     <div className="scrim" onMouseDown={close}>
       <div className="dialog obj-found" role="dialog" aria-modal="true" aria-label={t("objFoundTitle")} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="dialog-head"><h2>{t("objFoundTitle")}</h2></div>
+        <div className="dialog-head"><h2>{t("objAdd")}</h2></div>
         <div className="dialog-body">
           {onMap(plot) && <MovesOrStands on="moves" plotId={plotId} />}
+          {cands.length > 0 && <h3 className="obj-found-title">{t("objFoundTitle")}</h3>}
           {!cands.length && <p className="hint">{t("objFoundNone")}</p>}
           {cands.length > 0 && (
             <ul className="obj-found-list">

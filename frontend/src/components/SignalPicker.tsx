@@ -53,7 +53,7 @@ export default function SignalPicker({ value, options, onChange, placeholder, ar
   useEffect(() => { listRef.current?.querySelector(".pick-item.on")?.scrollIntoView({ block: "nearest" }); }, [sel]);
 
   const number = onNumber && q.trim() && Number.isFinite(Number(q)) ? Number(q) : null;
-  const useNumber = () => { if (number !== null) { setOpen(false); setQ(""); onNumber!.use(number); } };
+  const takeNumber = () => { if (number !== null) { setOpen(false); setQ(""); onNumber!.use(number); } };
   const choose = (id: string) => { onChange(id); setOpen(false); setQ(""); };
 
   return (
@@ -76,12 +76,12 @@ export default function SignalPicker({ value, options, onChange, placeholder, ar
               if (e.key === "Escape") { setOpen(false); e.stopPropagation(); }
               else if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(shown.length - 1, s + 1)); }
               else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
-              else if (e.key === "Enter" && number !== null && !shown.length) { e.preventDefault(); useNumber(); }
+              else if (e.key === "Enter" && number !== null && !shown.length) { e.preventDefault(); takeNumber(); }
               else if (e.key === "Enter" && shown[sel]) { e.preventDefault(); choose(shown[sel].id); }
             }} />
           <div className="picker-list" role="listbox" ref={listRef}>
             {!q.trim() && suggested.size > 0 && <p className="hint pick-suggested">{t("pickSuggested")}</p>}
-            {number !== null && <button type="button" className="pick-item pick-number" onClick={useNumber}>{onNumber!.say(number)}</button>}
+            {number !== null && <button type="button" className="pick-item pick-number" onClick={takeNumber}>{onNumber!.say(number)}</button>}
             {shown.map((o, i) => (
               <button key={o.id} type="button" role="option" aria-selected={o.id === value}
                 className={`pick-item${i === sel ? " on" : ""}${o.id === value ? " cur" : ""}${!q.trim() && suggested.has(o.id) ? " sug" : ""}`}

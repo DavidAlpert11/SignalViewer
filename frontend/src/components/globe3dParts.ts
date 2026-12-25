@@ -111,7 +111,7 @@ export function fitRange(radius: number, w: number, h: number): number {
 
 /** A model's least size on the screen, times the object's size setting: over the whole track - and with the camera on it, where
  *  its surfaces, rotors and wheels are to be seen moving. */
-export const MODEL_PX = 2.3, MODEL_PX_NEAR = 6;
+export const MODEL_PX = 3.2, MODEL_PX_NEAR = 6;
 
 /** How long a line of [longitude, latitude, height] is from end to farthest, in metres. */
 export function spanOf(points: [number, number, number][]): number {

@@ -106,6 +106,13 @@ def test_a_servo_whose_command_is_at_its_limit_is_never_plain_sound():
     free = 15 * np.sin(2 * np.pi * T / 20)                 # the crest of a wave is no limit
     r = ch.check_loop(_loop("act.ail", "actuator", "actuators"), reader({"r/act.ail_cmd": (T, free), "r/act.ail": (T, free + y - cmd)}), lambda s: False, None, ch.DEFAULTS)
     assert r["status"] == "ok"
+    # his own recording: at rest, a deflection held at the stop for a turn, at rest again
+    turn = np.where((T > 20) & (T < 40), 20.0, 0.0) - np.where(T >= 40, 40 * np.exp(-(T - 40)), 0.0).clip(max=20) * (T >= 40)
+    r = ch.check_loop(_loop("act.ail", "actuator", "actuators"), reader({"r/act.ail_cmd": (T, turn), "r/act.ail": (T, turn + y - cmd)}), lambda s: False, None, ch.DEFAULTS)
+    assert "cmdLimit" in [w[0] for w in r["why"]] and r["status"] == "limit"
+    valve = np.where((T > 20) & (T < 40), 1.0, 0.0)         # open because it was asked to be
+    r = ch.check_loop(_loop("act.valve", "actuator", "actuators"), reader({"r/act.ail_cmd": (T, valve), "r/act.ail": (T, valve), "r/act.valve_cmd": (T, valve), "r/act.valve": (T, valve + 0.02 * (y - cmd))}), lambda s: False, None, ch.DEFAULTS)
+    assert "cmdLimit" not in [w[0] for w in r["why"]]
 
 
 # ------------------------------------------------------------------------------------------------ the mixer
