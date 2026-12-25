@@ -726,6 +726,7 @@ export const he: typeof en = {
   rtTitle: "הריצות שעומדות לרוץ",
   rtTitleResend: "הריצות שנשארו",
   rtWhich: "איזה סבב הטבלה מציגה",
+  rtWritten: "סבב {k} - נכתב", nrReportWritten: "סבב {k}: {sent} הרצות נכתבו ולא נשלחו",
   rtSent: "סבב {k} - נשלח",
   rtNext: "סבב {k} - הבא",
   rtAgain: "סבב {k} - יישלח שוב",

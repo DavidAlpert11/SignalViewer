@@ -457,7 +457,7 @@ export interface RoundTable {
   /** the round is (again) the first one: no round before it counts; way: how it is chosen (a strategy, typed, start) */
   start?: boolean; way?: string;
   /** W4: the round is around ★ */
-  around?: Around | null; /** exhausted, and its last round was only written */ unsent?: { round: number; runs: number } | null;
+  around?: Around | null; /** exhausted, but some did not run in every scenario */ short?: Concluded | null; /** exhausted, and its last round was only written */ unsent?: { round: number; runs: number } | null;
   /** K7: the runs of it that came back in rounds not counted and are not ticked; sets: combinations of which nothing is sent */
   held?: { runs: number; sets: number; rounds: number[] } | null;
   /** T3: *All that are left* (svcore/typed_left.py) - what it sends now, all: that is all of them, else the next spread of `rest`;
@@ -466,7 +466,7 @@ export interface RoundTable {
   /** kind none: why, in a word the page has its own text for */
   code?: "none_counted";
 }
-export interface SentTable extends Pick<RoundTable, "round" | "total" | "shown" | "offset" | "rows" | "columns" | "tables"> {
+export interface SentTable extends Pick<RoundTable, "round" | "total" | "shown" | "offset" | "rows" | "columns" | "tables"> { /** its files are there, nobody sent it */ written?: boolean;
   view: "sent"; kind: "sent"; all: number; live: boolean; again: number; status: Omit<LauncherStatusResult, "runs">;
   edited?: { changed: number; added: number; off: number } | null }
 

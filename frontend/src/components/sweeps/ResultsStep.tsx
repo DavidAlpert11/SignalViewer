@@ -113,7 +113,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const leftBtn = rest && act("left", () => runLeft(), leftWords(t, lang, rest));
   const never = a.warnings?.find((w): w is typeof w & NeverSent => w.code === "never_sent"), nomatch = strip.s?.warnings.find((w) => w.code === "round_not_matched")?.round ?? lost?.rounds?.[0];
   const matched = (how: "by_number" | "left_out") => go(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; if (nomatch) await chooseUnmatched(nomatch, how); });
-  const goOn = lost && strip.s && canTick(study, strip.s) && act("go_on", () => goOnWithout(lost), t("tpGoOn"), { className: "tp-go-on" });
+  const goOn = lost && !!strip.s?.computed_on.back && strip.s && canTick(study, strip.s) && act("go_on", () => goOnWithout(lost), t("tpGoOn"), { className: "tp-go-on" });
   const lostBtn = runs && sendN > 0 && act("run_again", runAgain, sendN === 1 ? t("rvRunMissing1") : t("rvRunMissing", { n: fmtInt(sendN, lang) }), { id: "run-lost", title: failed?.again ? said(t, failed.again) : undefined });
   // the scenarios that are missing: those that decide the best first; a table alone gets the list of its runs
   const completes = runs && (never?.next ?? 0) > 0 ? act("complete", complete, t("rvCompleteN", { n: fmtInt(never!.next, lang) }))

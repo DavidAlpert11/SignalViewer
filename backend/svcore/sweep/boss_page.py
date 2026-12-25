@@ -304,7 +304,7 @@ def _tried(t: Words, c: Dict[str, Any], more: bool = True) -> str:
         return ""
     text = t("rvAllTried", n=t.n(x["n"])) if x["of"] == x["n"] else t("rvTried", n=t.n(x["n"]), of=t.n(x["of"]))
     text += t("rvTriedMore", n=t.n(x["more"])) if x.get("more") and more else ""
-    return text[:1].upper() + text[1:] + "."
+    return text[:1].upper() + text[1:] + "." + (f" {t.said(x['short'])}" if x.get("short") else "")
 
 
 def _change(t: Words, c: Dict[str, Any], k: int, goal: str) -> Tuple[List[str], bool]:

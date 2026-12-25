@@ -31,6 +31,7 @@ export const en = {
   sfShowInData: "Show in Data", sfPlanRound: "Plan round {n}",
   sfRunMore: "Run more from the app…", sfRunMoreTip: "Suggested runs, a list to run elsewhere, or your program run from here: adds the Run step",
   sfWhyOthers: "Why the others do not meet the limits ({n})",
+  sfWhyUnknownSome: "{n} have no result in some of the scenarios, so it is not known whether they meet the limits",
   sfWhyUnknown: "{n} have no result, so it is not known whether they meet the limits",
   sfWhyBroken: "{n} of {of} break it", sfWhyAlone: "{n} more would meet the limits without it", sfWhySee: "Show them in Data",
   sfTradeOff: "The trade-off between the results you optimize",

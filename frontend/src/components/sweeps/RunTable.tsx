@@ -4,6 +4,8 @@
    this round's only (`next.edited_runs`, sweeps/runEdits.ts) - the values in Columns stay. D3: a row per set - its runs
    (every scenario, table, seed) go together, one tick for all of them - and under it, opened, each run by itself. While
    it runs and after: a row per run says how it is doing, with its log (EV4). The command of the row selected is above. */
+import { said as said_ } from "../../sweeps/conclusion";
+import { loopAct } from "../../sweeps/loopAct";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { fmtInt, fmtNum, useT, type TKey } from "../../i18n";
 import { pickPath, useApp } from "../../store";
@@ -65,7 +67,7 @@ export default function RunTable({ s, how, onLimit }: { s: TableState; how: Reac
   // the two rounds side by side only while the one sent is shown (*More ▸ The runs of round k*)
   const which = sentRound > 0 && s.view === "sent" && !running ? (
     <div className="seg rt-view" role="group" aria-label={t("rtWhich")}>
-      <button data-view="sent" className="on" aria-pressed={true} onClick={() => s.setView("sent")}>{t("rtSent", { k: sentRound })}</button>
+      <button data-view="sent" className="on" aria-pressed={true} onClick={() => s.setView("sent")}>{t(s.sent.t?.written ? "rtWritten" : "rtSent", { k: sentRound })}</button>
       <button data-view="next" aria-pressed={false} onClick={() => s.setView("next")}>
         {t(nx?.kind === "again" || nx?.kind === "resend" ? "rtAgain" : "rtNext", { k: nx?.round ?? sentRound + 1 })}</button>
     </div>) : null;
@@ -145,7 +147,8 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
       <button className="btn outline sm rt-ask-go" disabled={asking} onClick={() => { void askNow(); }}>{t(asking ? "rtAsking" : "rtAskGo")}</button></div></>);
   if (tb.kind === "running") return <>{bar}<p className="empty-note rt-none">{t("rtRunning")}</p></>;
   if (tb.kind === "exhausted") return (
-    <>{bar}{completing}<div className="rt-none rt-ask rt-exhausted"><p className="card-meta">{tb.unsent ? t("rtUnsent", { k: tb.unsent.round, n: tb.unsent.runs }) : aroundSaid(t, tb.around) || t("rtExhausted")}</p>
+    <>{bar}{completing}<div className="rt-none rt-ask rt-exhausted"><p className="card-meta">{tb.unsent ? t("rtUnsent", { k: tb.unsent.round, n: tb.unsent.runs }) : aroundSaid(t, tb.around) || t("rtExhausted")}{!tb.unsent && !aroundSaid(t, tb.around) && tb.short && ` ${said_(t, tb.short)}`}</p>
+      {!tb.unsent && !aroundSaid(t, tb.around) && tb.short && <button className="btn primary sm rt-missing" onClick={() => { void loopAct(t, "next", undefined, { missing: true }); }}>{t("scRunMissing")}</button>}
       {!tb.unsent && !aroundSaid(t, tb.around) && <button className="btn outline sm" onClick={() => goFlow("columns")}>{t("rxFiner")}</button>}</div></>);
   if (tb.kind === "none") return <>{bar}<p className="empty-note rt-none"><bdi>{tb.code === "none_counted" ? t("rvNoneCounted") : tb.error}</bdi></p></>;
   const edit = (f: (x: Parameters<typeof setCell>[0]) => Parameters<typeof setCell>[0]) => editStudy(f);
@@ -316,7 +319,7 @@ function Sent({ s, which, onLimit }: { s: TableState; which: React.ReactNode; on
     <div className="nr-runs" data-round={tb.round} data-live={live ? "1" : "0"}>
       <div className="rt-head">
         {which}
-        {live && !trouble ? null : rep ? <p className="card-meta nr-report" role="status">{t("nrReport", { k: rep.round, sent: rep.sent, back: rep.back, failed: rep.failed.length, timed: rep.timed_out, stopped: rep.stopped ?? 0, missing: rep.missing - (rep.stopped ?? 0), running: rep.running - (rep.running ? waiting : 0) })}
+        {live && !trouble ? null : rep ? <p className="card-meta nr-report" role="status">{t(rep.back + rep.failed.length || !s.sent.t?.written ? "nrReport" : "nrReportWritten", { k: rep.round, sent: rep.sent, back: rep.back, failed: rep.failed.length, timed: rep.timed_out, stopped: rep.stopped ?? 0, missing: rep.missing - (rep.stopped ?? 0), running: rep.running - (rep.running ? waiting : 0) })}
           {!!rep.unmatched && <> · {t("nrUnmatched", { n: rep.unmatched })}</>}
           {!!rep.duplicates && <> · {t("nrDuplicates", { n: rep.duplicates })}</>}
           {!live && rep.outputs_missing.length > 0 && <> · <span className="sw-error">{t("nrOutputsMissing", { list: rep.outputs_missing.join(", ") })}</span></>}

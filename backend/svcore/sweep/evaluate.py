@@ -330,6 +330,8 @@ def _never_sent(p: Prepared, q: Dict, by: List[Dict], g: Optional[np.ndarray], m
     pairs = np.unique(p.set_id.astype(np.int64) * p.n_combos + p.combo_id)
     had = np.bincount(pairs // p.n_combos, minlength=p.n_sets)
     short = had < p.n_combos
+    if p.back is not None:
+        short &= ~counted.given_up(p.df, p.back, p.set_id, p.n_sets, p.counting)
     if not short.any():
         return None
     ok = short & _judgeable(p, q, False)
@@ -352,7 +354,7 @@ def _never_sent(p: Prepared, q: Dict, by: List[Dict], g: Optional[np.ndarray], m
     levels = {h: list({str(v): v for v in [*(_py(x) for x in p.df[h].drop_duplicates().tolist()), *(x[h] for x in p.unseen if h in x)]}.values()) for h in p.holds}
     simple = all((c.get("mode") or "all") in ("all", "only") for c in q.get("conditions") or [])
     proves = judge == "worst" and simple and (q.get("combine") or "and") != "or" and not (key is None and g is not None)
-    return whole.never_sent(whole.lacking_values(levels, gone), int(short.sum()), int((~short).sum()), ahead, int(ok.sum()), best is not None, proves)
+    return whole.never_sent(whole.lacking_values(levels, gone), int(short.sum()), int((p.covered == p.n_combos).sum()), ahead, int(ok.sum()), best is not None, proves)
 
 
 def is_ready(p: Prepared) -> bool:

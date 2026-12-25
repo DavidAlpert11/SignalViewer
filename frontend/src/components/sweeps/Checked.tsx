@@ -44,8 +44,9 @@ function tried(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip:
   if (on?.sent !== undefined && have !== undefined && have < on.sent) return t("rvBackOf", { n: n(have), of: n(on.sent) });
   const k = c?.tried.n ?? s.answer?.counts.sets ?? 0, of = c?.tried.of;
   // (what was tried beside the values typed is counted too: the list has them all)
-  if ((c?.tried.more ?? 0) > 0 && c?.tried.said) return said(t, c.tried.said).replace(/[.\s]+$/, "");
-  return of && of > k ? t("rhTriedOf", { n: n(k), of: n(of) }) : of === k ? t("rhTriedAll", { n: n(k) }) : t("rhTriedN", { n: n(k) });
+  const short = c?.tried.short ? `; ${said(t, c.tried.short).replace(/[.\s]+$/, "")}` : "";
+  if ((c?.tried.more ?? 0) > 0 && c?.tried.said) return said(t, c.tried.said).replace(/[.\s]+$/, "") + short;
+  return (of && of > k ? t("rhTriedOf", { n: n(k), of: n(of) }) : of === k ? t("rhTriedAll", { n: n(k) }) : t("rhTriedN", { n: n(k) })) + short;
 }
 
 interface On { study: Study; c: Conclusion | null; strip: ReturnType<typeof useStrip>; place: "data" | "results"; /** what may not be missed and the strip does not know (the head's) */ notes?: string[]; /** the warnings the headline tells by itself */ told?: string[] }

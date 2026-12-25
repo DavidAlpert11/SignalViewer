@@ -19,6 +19,7 @@ import copy
 import datetime
 import json
 import os
+import re
 import threading
 import time
 from contextlib import contextmanager
@@ -309,7 +310,7 @@ def _point_of_sent(s: studies.Study, sent: Optional[int] = None) -> None:
             _point_between(now, k)
             k = last
         had = next((p for p in points(now) if p["round"] == k), None)
-        if any(q.state == "done" for q in now.history[-1].proposals) and (had is None or goal_same(had.get("goal"), goal_of(now), now)):
+        if any(q.state == "done" for q in now.history[-1].proposals) and (had is None or goal_same(_goal_at(had), goal_of(now), now)):
             append_point(now, measure(now))
     except (OSError, ValueError, L.LauncherError, sweeps_common.StudyError):
         return
@@ -566,7 +567,7 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
     stale = _changes_of(b) if b and not round_edit.fits(s, up.round, up.proposal) else 0
     if up.kind == "exhausted":
         return {**out, "kind": "exhausted", "round": up.round, "stale": stale, "complete": whole.offered(s), "around": around.look(s) if s.history and around.asked(s) else None,
-                "left": typed_left.left(s) if s.history else None, "way": next_settings(s)["strategy"], "unsent": _unsent(s)}
+                "left": typed_left.left(s) if s.history else None, "way": next_settings(s)["strategy"], "unsent": _unsent(s), "short": whole.short_said(s)}
     rs = rs if rs is not None else round_edit.rows(up.study, up.runs, None)
     n = round_edit.counts(rs)
     apart = _held(up, rs)
@@ -661,7 +662,7 @@ def _sent_table(s: studies.Study, offset: int, limit: int, only: str) -> Dict[st
             "rows": [{**d, "run": y} for d, (_, y) in zip(round_edit.as_json([x for x, _ in pairs[offset:offset + limit]]), pairs[offset:offset + limit])],
             "live": busy(s) or L.running(s) or (not st["finished"] and any(q["state"] == "submitted" for q in st["runs"])),
             "status": {k: v for k, v in st.items() if k != "runs"},
-            "again": sum(1 for y in st["runs"] if y["state"] in ("failed", "missing")), "edited": r.extra.get("edited")}
+            "written": L.only_written(s, r), "again": sum(1 for y in st["runs"] if y["state"] in ("failed", "missing")), "edited": r.extra.get("edited")}
 
 
 def round_file(s: studies.Study, text: Optional[str] = None) -> Any:
@@ -1566,6 +1567,19 @@ def _own_names(goal: str, s: Optional[studies.Study]) -> str:
     return goal
 
 
+def _goal_at(p: Dict[str, Any]) -> Optional[str]:
+    """A round's goal as it is compared: by the files' own names - a column renamed since, and the rename undone, is the same goal."""
+    return p.get("goal_own") or p.get("goal")
+
+
+def _by_shares(base: str, more: str) -> str:
+    """The first part of a goal, a weighted table's expression left out: it is made of the results' shares (in the second part) and their scales, and is written
+    a little differently by whoever made it last."""
+    for tid in re.findall(r"(?:^|; )([^:;]+): over=[^;]*? weights=", more):
+        base = re.sub(rf"(?:(?<=; )|^){re.escape(tid)}: \w+ [^|]*\|", f"{tid}: |", base)
+    return base
+
+
 def goal_same(a: Optional[str], b: Optional[str], s: Optional[studies.Study] = None) -> bool:
     """Two recorded goals are one goal. A point written before goals were kept has none: the same. One written before
     MS-1 says only the objective and the limits (no GOAL_MORE part): compared by those - it is not "another goal"
@@ -1574,7 +1588,7 @@ def goal_same(a: Optional[str], b: Optional[str], s: Optional[studies.Study] = N
         return True
     a, b = _own_names(a, s), _own_names(b, s)
     (a0, am, a1), (b0, bm, b1) = a.partition(GOAL_MORE), b.partition(GOAL_MORE)
-    return a0 == b0 and (not am or not bm or a1 == b1)
+    return (a0 == b0 or bool(am and bm) and _by_shares(a0, a1) == _by_shares(b0, b1)) and (not am or not bm or a1 == b1)
 
 
 def goal_words(goal: Optional[str], s: Optional[studies.Study] = None) -> str:
@@ -1612,7 +1626,7 @@ def goal_since(s: studies.Study, pts: Sequence[Dict[str, Any]]) -> Tuple[Optiona
     """(the round after which the goal of now came, the goal before it in words); (None, None): the goal is the one it always
     was, or the first there is."""
     now = goal_of(s)
-    same = [goal_same(p.get("goal"), now, s) for p in pts]
+    same = [goal_same(_goal_at(p), now, s) for p in pts]
     first = next((i for i in range(len(pts)) if all(same[i:])), len(pts))
     if not first or no_goal(pts[first - 1].get("goal")):
         return None, None
@@ -1658,7 +1672,7 @@ def measure(s: studies.Study) -> Dict[str, Any]:
     best = next((x for x in rk["rows"] if x["feasible"]), None)
     out = {"round": s.history[-1].round if s.history else 0, "runs": done,
            "best": None if best is None else float(best["score"]), "values": None if best is None else best["values"],
-           "gap_pct": None, "at": time.time(), "goal": goal_of(s)}
+           "gap_pct": None, "at": time.time(), "goal": goal_of(s), "goal_own": _own_names(goal_of(s), s)}
     if rk.get("monteCarlo") is not None:
         # MC: a round of more samples only is not a round the best "stayed" (convergence skips it); while the leaders
         # can still be told apart by more samples the loop has not converged
@@ -2106,7 +2120,7 @@ def counted_points(s: studies.Study) -> List[Dict[str, Any]]:
     res = []
     for p in pts:
         k = p["round"]
-        if k >= min(skip) and goal_same(p.get("goal"), now, s):
+        if k >= min(skip) and goal_same(_goal_at(p), now, s):
             if k not in best:
                 then = replace(s, extra={**s.extra, "not_counted": sorted(out_ | {x for x in rounds if x > k})})
                 try:
@@ -2146,9 +2160,9 @@ def same_goal(pts: List[Dict[str, Any]], s: Optional[studies.Study] = None) -> L
     since."""
     if not pts:
         return pts
-    g = pts[-1].get("goal")
+    g = _goal_at(pts[-1])
     i = len(pts)
-    while i > 0 and goal_same(pts[i - 1].get("goal"), g, s):
+    while i > 0 and goal_same(_goal_at(pts[i - 1]), g, s):
         i -= 1
     return pts[i:]
 
@@ -2198,7 +2212,7 @@ def stop_reason(s: studies.Study, pts: List[Dict[str, Any]], rounds: int, t0: fl
     if mx and last and last["runs"] >= mx:
         return "max_runs"
     tgt = target_of(s)[0]              # MS-1: None when it was typed for another goal (the page says so)
-    if tgt is not None and last and last["best"] is not None and goal_same(last.get("goal"), goal_of(s), s):
+    if tgt is not None and last and last["best"] is not None and goal_same(_goal_at(last), goal_of(s), s):
         sense = s.tables[0].objective.sense if s.tables else "min"
         if (last["best"] <= tgt) if sense != "max" else (last["best"] >= tgt):
             return "target"
@@ -2621,7 +2635,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     if starting:
         round_now = None
     ranked: Dict[str, Any] = {}
-    current = [goal_same(p.get("goal"), now, s) for p in pts]
+    current = [goal_same(_goal_at(p), now, s) for p in pts]
     unaimed = bool(pts) and not current[-1] and no_goal(pts[-1].get("goal"))       # the last round had no goal: the first one is set now
     changed = bool(pts) and not current[-1] and not unaimed
     since, goal_was = goal_since(s, pts)                                         # the goal changed after this round
@@ -2657,7 +2671,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "estimate": None if running_now else night.estimate(s, 0), "slept": SLEPT.get(_key(s)),    # what one run takes, by the last round or the test run
             "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct"), "goal": p.get("goal"),
                         # MS-1: judged by the goal of now; the first round of another goal than the round before
-                        "current": current[i], "new_goal": i > 0 and not no_goal(pts[i - 1].get("goal")) and not goal_same(pts[i - 1].get("goal"), p.get("goal"), s),
+                        "current": current[i], "new_goal": i > 0 and not no_goal(pts[i - 1].get("goal")) and not goal_same(_goal_at(pts[i - 1]), _goal_at(p), s),
                         **({k: p[k] for k in ("samples", "mc_open", "mc_verdict", "counted") if k in p})} for i, p in enumerate(pts)],   # MC: said per round
             # (SX3: the best has no value of another branch's parameters)
             "best": None if best is None or last is None else {"values": {k: v for k, v in best.items() if v is not None}, "score": score,

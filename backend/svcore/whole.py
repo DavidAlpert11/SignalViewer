@@ -91,6 +91,19 @@ def todo(s: studies.Study, all_: bool = False) -> List[Dict[str, Any]]:
     return [x["values"] for x in rows[:None if all_ else w["next"]]]
 
 
+def short_said(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """Every combination was run, but some not in every scenario: how many, and where they were not (10: "Nothing is left to run", with 6 never sent at
+    wind 8). None: nothing is missing."""
+    from svcore import sweeps_common
+    from svcore.sweep.conclude import said as sentence
+    from svcore.sweep.headline import _at
+    try:
+        w = next((x for x in sweeps_common.rank(s)["warnings"] if x["code"] == "never_sent"), None) if s.history else None
+    except sweeps_common.StudyError:
+        return None
+    return None if w is None else sentence("tried_short", k=w["combinations"], at=_at(w["values"]))
+
+
 def is_on(s: studies.Study) -> bool:
     """Ticked as usual; unticked for the round after this one (`next.complete`)."""
     v = s.next.extra.get(KEY)

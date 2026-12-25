@@ -732,6 +732,7 @@ export const en = {
   rtTitle: "The runs about to be sent",
   rtTitleResend: "The runs that are left",
   rtWhich: "Which round the table shows",
+  rtWritten: "Round {k} - written", nrReportWritten: "Round {k}: {sent} runs written, not sent",
   rtSent: "Round {k} - sent",
   rtNext: "Round {k} - next",
   rtAgain: "Round {k} - to be sent again",

@@ -537,6 +537,9 @@ def head_of(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any]
     mark = made.get("mark")
     for x in [*c["places"], *([c["chosen"]["now"]] if c["chosen"] and c["chosen"]["now"] else [])]:
         x["short"] = h.beside(x)                          # beside its row in a list: the same as in the headline
+    never = h.warn.get("never_sent")
+    if never is not None and c.get("tried"):                   # (tried, but not everywhere)
+        c["tried"]["short"] = said("tried_short", k=never["combinations"], at=_at(never["values"]))
     told_with(c, len(h.conds))
     if state in NOT_FINAL:
         _open(c)

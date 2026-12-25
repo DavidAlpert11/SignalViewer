@@ -7,6 +7,7 @@ export const en = {
   rxRoundCommand: "The round's command",
   rxEdit: "Edit the command",
   rxEditDone: "Done",
+  rxWasWritten: "written, not sent",
   rxWasSent: "as it was sent",
   rxNotTicked: "not ticked, will not run",
   rxNames: "What the app puts in place of each {{…}} in this run:",

@@ -262,3 +262,30 @@ def test_run_the_written_round_reads_what_his_own_launcher_ran(tmp_path, some, c
     assert (r["there"], r["submitted"]) == (n, 3 - n) and len(_rows(path)) == 3
     s = S.load(path)
     assert all(p.state == "done" for p in s.history[0].proposals) and [p["round"] for p in loop.points(s)] == [1]
+
+
+def test_two_readers_at_once_never_write_a_round_twice(tmp_path, monkeypatch):
+    """The walk: the page's poll and the loop's own thread both added round 2 to the study's table - every run of it was counted twice."""
+    import shutil
+    path = _study(tmp_path, "{{round_dir}}/results", "never")
+    (tmp_path / "mended").write_text("")
+    loop.run_round(S.load(path))
+    was = L.whole_table
+    monkeypatch.setattr(L, "whole_table", lambda *a: "")
+    loop.run_round(S.load(path))
+    monkeypatch.setattr(L, "whole_table", was)
+    copy, seen = shutil.copyfile, []
+
+    def slow(a, b):
+        if not seen and str(a).endswith("collected_T1.csv"):
+            seen.append(a)
+            th = threading.Thread(target=lambda: was(S.load(path), "T1"))                      # the other reader, while this one is on it
+            th.start()
+            th.join(1.5)
+        return copy(a, b)
+    monkeypatch.setattr(shutil, "copyfile", slow)
+    was(S.load(path), "T1")
+    time.sleep(.5)
+    import pandas as pd
+    t = pd.read_csv(L.whole_path(S.load(path), "T1"))
+    assert seen and len(t) == 6 and t["run_id"].is_unique, len(t)

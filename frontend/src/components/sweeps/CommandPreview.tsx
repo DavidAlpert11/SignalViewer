@@ -18,6 +18,7 @@ import { editBy, useCheck } from "../../sweeps/useHelp";
 import { fixCheck } from "../../sweeps/fixCheck";
 import type { View } from "../../sweeps/roundTable";
 import { goFlow } from "../../sweeps/goFlow";
+import { onlyWritten } from "../../sweeps/writtenRound";
 import { Field } from "./Field";
 import { FieldHelp, ReadLine } from "./FieldHelp";
 import { CommandField } from "./CommandField";
@@ -56,6 +57,7 @@ export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: Vie
   const [wanted, setWanted] = useState(false);
   const editing = wanted || !typed;                    // nothing after the program yet: the field is what is needed
   const run = p?.runs[0];
+  const written = !!study.history?.some((r) => r.round === k && onlyWritten(r));
   const copy = async (text: string) => { if (await copyText(text)) notify(t("suCmdCopied")); };
   const word = (x: Part) => (x.column && x.name !== "seed" ? t("suPart_column", { n: x.name }) : WORDS.has(x.name) ? t(`suPart_${x.name}` as TKey) : "");
   const table = (list: Part[]) => (
@@ -68,7 +70,7 @@ export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: Vie
   return (
     <div className="rn-row rn-command su-cmds" data-runs={p?.runs.length ?? 0} data-run={run?.run_index ?? ""} data-view={view} role="group" aria-label={t("rnCmdTitle")}>
       <span className="rn-label">{label} <FieldHelp field="command" onPut={(v) => { editStudy((x) => wholeCommand(x, v)); setWanted(true); }} />
-        {there && (view === "sent" || off) && <span className="card-meta">{t(view === "sent" ? "rxWasSent" : "rxNotTicked")}</span>}</span>
+        {there && (view === "sent" || off) && <span className="card-meta">{t(view === "sent" ? (written ? "rxWasWritten" : "rxWasSent") : "rxNotTicked")}</span>}</span>
       <div className="rn-value">
         {!hasCmd ? <p className="card-meta su-cmd-none">{t("rnCmdNone")} <button className="btn outline sm su-paste" onClick={() => useSweeps.setState({ pasteOpen: true })}>{t("rxPasteLine")}</button></p>
           : say ? <p className="card-meta su-cmd-none">{say}</p>

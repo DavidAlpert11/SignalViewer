@@ -3901,7 +3901,20 @@ def whole_path(s: studies.Study, tid: str) -> str:
     return os.path.abspath(os.path.join(s.folder, base or ".", f"collected_{tid}.csv"))
 
 
+_WHOLE_LOCK = threading.RLock()
+
+
+class _Changed(Exception):
+    """The study's table is not what its list of parts says any more."""
+
+
 def whole_table(s: studies.Study, tid: str) -> str:
+    """`_whole_table`, one reader at a time: the page's poll and the loop's own thread both added a round's rows to it, and its runs counted twice."""
+    with _WHOLE_LOCK:
+        return _whole_table(s, tid)
+
+
+def _whole_table(s: studies.Study, tid: str) -> str:
     """EV0f (owner, 2026-12-12: "rounds are not tables of their own"): a system's files (its `paths`: every round's
     collected file, the seed table ...) as ONE table with a `round` column - a file without the column gets its round
     from its folder (`round_<k>`), else none. The study reads the same files; this is the table the Sweeps area opens
@@ -3946,13 +3959,18 @@ def whole_table(s: studies.Study, tid: str) -> str:
             return out
         new = [_round_part(read_any(f), k, plan, index) for f, k in zip(files[n:], rounds[n:])]
         if all(set(map(str, d.columns)) <= set(held["columns"]) for d in new):
-            with atomic_path(out) as tmp:
-                shutil.copyfile(out, tmp)
-                with open(tmp, "a", encoding="utf-8", newline="") as fh:
-                    for d in new:
-                        d.reindex(columns=held["columns"]).to_csv(fh, header=False, index=False, lineterminator="\n")
-            _write_parts(side, out, files, stats, held["columns"], plan)
-            return out
+            try:
+                with atomic_path(out) as tmp:
+                    shutil.copyfile(out, tmp)
+                    if os.path.getsize(tmp) != held["table"][0]:
+                        raise _Changed()
+                    with open(tmp, "a", encoding="utf-8", newline="") as fh:
+                        for d in new:
+                            d.reindex(columns=held["columns"]).to_csv(fh, header=False, index=False, lineterminator="\n")
+                _write_parts(side, out, files, stats, held["columns"], plan)
+                return out
+            except _Changed:                                       # another program wrote it since it was looked at: made again whole
+                pass
     own = [_round_part(read_any(f), k, plan, index) for f, k in zip(files, rounds) if f not in ready]
     known = [*plan["inputs"], *plan["outputs"], *(str(c) for d in own for c in d.columns)]
     parts = [ready_tables.rows_of(ready[f], s.folder, known, known) for f in files if f in ready] + own

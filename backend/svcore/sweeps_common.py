@@ -581,6 +581,7 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
     place = np.flatnonzero(active)
     frame["__row"] = np.concatenate([td.at, np.full(len(td.none), -1)])[place] if td.at is not None else place
     frame["__none"] = none
+    frame["__round"] = counted.round_numbers(sub)
     frame["__first"] = chk.first
     frame["__by"] = chk.by
     frame["__empty"] = chk.empty
@@ -660,6 +661,8 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
         fw = frame.groupby("__g")["__n"].min()
         mc_fewest[fw.index.to_numpy(dtype=int)] = fw.to_numpy(dtype=int)
         mc_cid, mc_seed, mc_j = full["__cid"].to_numpy(), full["__seed"].to_numpy(), full["__jraw"].to_numpy(dtype=float)
+    # one that never worked, and that the user went on without, is not asked for at the other scenarios
+    off = counted.given_up(every.rename(columns={"__round": "round"}), ~every["__none"].to_numpy(dtype=bool), every["__s"].to_numpy(), len(asked), td.counting)
     by_s: Dict[tuple, Dict[str, Any]] = {}
     combo_rows = [{c: _py(v) for c, v in zip(E, r)} for r in combos[E].itertuples(index=False, name=None)] if E else [None]
     for sid, bg in best_g.items():
@@ -670,7 +673,7 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
         cover = {"covered": int(n_full[bg]), "combos": int(n_combo),
                  "missing": [combo_rows[i] for i in np.flatnonzero(~present[bg] & ~sent[int(sid)])[:MISSING_LISTED]] if E and n_full[bg] < n_combo else [],
                  "failed_in": [combo_rows[i] for i in np.flatnonzero(~present[bg] & sent[int(sid)])[:MISSING_LISTED]] if E and n_full[bg] < n_combo else []}
-        never = np.flatnonzero(asked[int(sid)] == 0) if E else np.zeros(0, int)
+        never = np.flatnonzero(asked[int(sid)] == 0) if E and not off[int(sid)] else np.zeros(0, int)
         if len(never):                          # rule V: judged so far on the scenarios it was sent in
             cover["never"] = [combo_rows[i] for i in never[:MISSING_LISTED]]
             if n[bg] and n_ok[bg] == n[bg] and np.isfinite(score[bg]):
@@ -851,7 +854,7 @@ def _never_sent(s: studies.Study, tds: List[TableData], rows: List[Dict[str, Any
             seen = [_py(v) for v in td.df[c].drop_duplicates().tolist()] + [x[c] for x in td.asked if c in x]
             levels[c] = list({str(v if not isinstance(v, (int, float)) else float(v)): v for v in [*levels.get(c, []), *seen]}.values())
     never = [x for r in short for p in r["tables"] for x in p.get("never") or []]
-    return whole.never_sent(whole.lacking_values(levels, never), len(short), len(rows) - len(short), ahead, len(held), best is not None, proves)
+    return whole.never_sent(whole.lacking_values(levels, never), len(short), sum(all(p["covered"] == p["combos"] for p in r["tables"]) for r in rows), ahead, len(held), best is not None, proves)
 
 
 def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Sequence[Any] = (), asked: bool = True) -> Dict[str, Any]:

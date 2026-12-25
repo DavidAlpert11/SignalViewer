@@ -78,7 +78,7 @@ export default function ScenarioChoice({ first }: { first: boolean }) {
             onDone={(v) => { const n = Math.round(Number(v)); if (Number.isFinite(n) && n >= 1) editStudy((x) => setScenarios(x, { draws: n })); }} /></label>
       </div>}
       <p className="card-meta sc-cost" data-runs={points !== null ? points * per : ""}>
-        {points !== null ? t("scCost", { points: fmtInt(points, lang), per: fmtInt(per, lang), runs: fmtInt(points * per, lang) })
+        {points ? t("scCost", { points: fmtInt(points, lang), per: fmtInt(per, lang), runs: fmtInt(points * per, lang) })
           : t("scPerPoint", { per: fmtInt(per, lang) })}</p>
       {mode === "all" && !info.affordable && <p className="sw-warn sc-many">{t("scMany", { n: fmtInt(info.cross, lang) })}</p>}
       {!!maxRuns && maxRuns > 0 && <p className="hint sc-budget">{t("scBudget", { runs: fmtInt(maxRuns, lang), points: fmtInt(pointsFor(maxRuns, per), lang), per: fmtInt(per, lang) })}</p>}

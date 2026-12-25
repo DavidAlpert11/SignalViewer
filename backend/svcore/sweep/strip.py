@@ -112,6 +112,12 @@ def _counts_as(p: Prepared, a: Dict, cnt: Optional[counted.Counting], chips: Dic
     return out
 
 
+def star_best(p: Prepared, a: Dict) -> Dict[str, Any]:
+    d, i = a["data"], int(first_whole(a["data"]) or 0)
+    return {"values": {c: _py(d[c][i]) for c in p.params}, "goal": _py(d["#goal"][i]) if "#goal" in d else None, "goals": goals_of(a, i),
+            **({"score": _py(d["#score"][i])} if "#score" in d else {})}
+
+
 def star_of(p: Prepared, a: Dict, cnt: Optional[counted.Counting]) -> Optional[str]:
     """The chip the best is in: the newest of its runs."""
     i = first_whole(a["data"])
@@ -267,6 +273,10 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
         e = each.get(key) or {}
         chips.append({**head, "sets": e.get("sets", 0), "holding": e.get("holding", 0), "best": e.get("best"), "part": bool(e.get("part")), "star": key == star,
                       **{k: e[k] for k in ("own_best", "why_not") if k in e}})
+        if key == star:                                    # (the star's number is the star's: a round that only completed it had another best of its own)
+            chips[-1]["best"], chips[-1]["part"] = star_best(p, a), False
+            chips[-1].pop("why_not", None)
+            chips[-1].pop("own_best", None)
     if cnt is not None:
         on = {"computed_on": a["computed_on"], "warnings": a["warnings"]}
         mine = of_row(p.df, _source(p.df, cnt), True)

@@ -9,6 +9,7 @@ export const he: typeof en = {
   rxRoundCommand: "הפקודה של הסבב",
   rxEdit: "לערוך את הפקודה",
   rxEditDone: "סיום",
+  rxWasWritten: "נכתבה, לא נשלחה",
   rxWasSent: "כמו שנשלחה",
   rxNotTicked: "לא מסומנת, לא תרוץ",
   rxNames: "מה האפליקציה שמה במקום כל {{…}} בריצה הזו:",
