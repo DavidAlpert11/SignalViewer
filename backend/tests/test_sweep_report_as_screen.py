@@ -102,7 +102,7 @@ def test_a_list_that_is_cut_says_of_how_many(n):
     part = text.split("The Pareto front")[1]
     part = part.split("\n#")[0]
     rows = [x for x in part.splitlines() if x.startswith("|")][2:]
-    told = [tuple(map(int, m)) for m in re.findall(r"The first (\d+) of (\d+)", part)]
+    told = [tuple(map(int, m)) for m in re.findall(r"[Tt]he first (\d+) of (\d+)", part)]
     assert len(rows) == front and not told or sum(x for x, _ in told) == len(rows) and sum(of for _, of in told) == front, (len(rows), front, told)
 
 

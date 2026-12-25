@@ -341,7 +341,8 @@ def pareto(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], h: 
           + (" " + S_["sv_pareto_star"] if any(first[i] for i in idx) else "") + (" " + S_["sv_pareto_knee"] if any(knee[i] and not first[i] for i in idx) else ""))
     p.say(table(head, rows))
     if len(idx) < len(every):
-        p.say("*%s*" % " · ".join(S_["sv_first_of"].format(n=sum(group[i] == k for i in idx), of=sum(group[i] == k for i in every)) + (f" ({at(next(i for i in every if group[i] == k))})" if apart else "") for k in sorted(set(group[every]))))
+        said = [(sum(group[i] == k for i in idx), sum(group[i] == k for i in every), at(next(i for i in every if group[i] == k)) if apart else "") for k in sorted(set(group[every]))]
+        p.say("*%s*" % " · ".join(S_["sv_first_at"].format(at=w, n=n, of=of) if apart else S_["sv_first_of"].format(n=n, of=of) for n, of, w in said))
 
 
 def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], h: str) -> None:

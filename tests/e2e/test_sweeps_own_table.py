@@ -69,3 +69,14 @@ def test_a_second_goal_taken_back_leaves_no_empty_chart(pg, tmp_path):
     ask("settling")
     pg.wait_for_function("() => ![...document.querySelectorAll('.sw-pane select')].some((x) => x.value === 'pareto')")
     assert "Pareto needs" not in pg.locator(".app").inner_text()
+
+
+def test_results_shows_the_answer_not_the_combination_opened_over_it(pg, tmp_path):
+    _table(tmp_path)
+    _to_sweeps(pg); _close_studies(pg); _open_table(pg, str(tmp_path), "supplier.csv"); _idle(pg)
+    pg.evaluate("window.__svSweeps.ask({goal: {column: 'settling', direction: 'min'}})"); _idle(pg)
+    _step(pg, "results")
+    pg.locator("[data-testid=sw-places] tbody").first.click()
+    pg.wait_for_selector("[data-act=choose-this]")
+    pg.locator(".sw-step-btn[data-flow=results]").click()
+    pg.wait_for_selector("[data-act=choose-this]", state="detached")
