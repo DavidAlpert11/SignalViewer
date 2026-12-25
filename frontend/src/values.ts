@@ -1,4 +1,5 @@
 import type { RunInfo } from "./api";
+import { clockOf, isClockTime } from "./moment";
 
 /** File types the app opens (file dialogs, "choose the original", "locate"...). */
 export const DATA_EXTS = [".csv", ".txt", ".tsv", ".dat", ".mat", ".bin", ".tlog", ".ulg", ".mcap", ".h5", ".hdf5", ".parquet", ".pq", ".asc", ".log", ".blf", ".mf4", ".nmea", ".svraw", ".pcap", ".pcapng", ".cap", ".raw", ".dump"];
@@ -111,11 +112,6 @@ export const cursorTime = (t: number, dec: number): number => Number(t.toFixed(d
  *  width while the time runs (the timeline's clock). */
 export function cursorTimeText(t: number | null | undefined, dec: number, fixed = false): string {
   if (t === null || t === undefined || !Number.isFinite(t)) return "—";
-  // WA-1: a clock's time (seconds since 1970, 2000 .. 2100) as its axis writes it - "09:22:35.5", not 1797844955.5
-  if (t >= 946684800 && t < 4102444800) {
-    const s = new Date(Math.round(t * 1000)).toISOString().slice(11, 23);
-    const cut = dec > 0 ? s.slice(0, 9 + Math.min(3, dec)) : s.slice(0, 8);
-    return fixed ? cut : cut.includes(".") ? cut.replace(/\.?0+$/, "") : cut;
-  }
+  if (isClockTime(t)) return clockOf(t, dec, fixed);          // WA-1: a clock's time as its axis writes it (moment.ts)
   return fixed ? t.toFixed(dec) : String(cursorTime(t, dec));
 }

@@ -4,6 +4,7 @@
    attitude indicator shows the object the map draws for this file (objectDetect: one rule for "is this a
    position / an attitude"). Tiles: the session's own list, else the template's at-a-glance names. */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { momentText } from "../moment";
 import { api, type InstrumentObject, type InstrumentState, type InstrumentValue } from "../api";
 import { actions, useApp } from "../store";
 import type { MapObject } from "../store";
@@ -81,7 +82,7 @@ export default function Instruments({ runId, runKey }: { runId: string; runKey: 
   return (
     <div className="instruments" data-tiles={names.length} data-live={streaming ? "1" : "0"}>
       <p className="card-meta ins-when">
-        {time === null ? t("insNoTime") : streaming ? <><span className="live-dot on" /> {t("insLive")}</> : t("insAtTime", { t: fmtNum(time, lang, 7) })}
+        {time === null ? t("insNoTime") : streaming ? <><span className="live-dot on" /> {t("insLive")}</> : t("insAtTime", { t: momentText(time, lang, 7) })}
       </p>
       {hasAtt && obj && (
         <div className="ins-att" title={t("insAttitudeWhy", { name: obj.name })} data-roll={att!.roll ?? ""} data-yaw={att!.yaw ?? ""}>

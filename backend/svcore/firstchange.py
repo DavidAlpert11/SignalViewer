@@ -107,6 +107,17 @@ def first_change(t, y, a: float, b: float, base: Tuple[float, float], k: float =
             span = float(np.nanmax(np.abs(ys - level))) if len(ys) else 0.0
             noise = step / (k + 1) if step > 0 else max(span * 1e-3, 1e-12)
         dev = (ys - usual) / noise
+        # NC-4: a slow drift under noise (a tank warming up) leaves any level in the end, and led the answer "what changed
+        # here?" - nothing did: when the baseline surely drifts and the window goes on along that very line, within what
+        # the line can foretell, it did not change
+        if (np.abs(dev) > k).any() and np.ndim(usual) and len(yb) >= 20 and np.ptp(tb) > 0:
+            sxx = float(np.sum((tb - tm) ** 2))
+            spread = max(rnoise, 1e-12)
+            if abs(slope) * np.sqrt(sxx) > 6 * spread:
+                far = spread * np.sqrt(1 + 1 / len(yb) + (ts - tm) ** 2 / sxx)
+                on_line = (ys - (icpt + slope * (ts - tm))) / far
+                if np.mean(np.abs(on_line) > k) < 0.02 and abs(float(np.median(on_line[-max(5, len(on_line) // 5):]))) < k / 2:
+                    dev = np.clip(dev, -k, k)
     over = np.abs(dev) > k
     out["status"] = "same"
     out["strength"] = float(np.nanmax(np.abs(dev))) if len(dev) else 0.0

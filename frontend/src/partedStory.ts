@@ -5,21 +5,14 @@
    Names and numbers are isolated (U+2068 / U+2066 ... U+2069) so a Hebrew sentence keeps them whole. */
 import type { PartedEvent } from "./api";
 import { fmtNum, type Lang, type TKey } from "./i18n";
+import { momentText } from "./moment";
 
 export type Tr = (k: TKey, p?: Record<string, string | number>) => string;
 type E = PartedEvent & Record<string, unknown>;
 
-/** U1: a moment, whatever its magnitude - `sig` significant digits (as fmtNum), but never fewer decimals than a
- *  moment of 10^(sig-1) s gets: a clock in epoch seconds keeps its hundredths ("1702912345.25", never "1.7e+9"); the
- *  report's and the CLI's `sec` (app/reportparts_investigate.py), the same rule. */
-export function fmtSec(t: number, lang: Lang, sig = 4): string {
-  // below a thousandth of a second: `sig - 1` decimals, never an exponent ("3.000e-4" - a moment below 1 ms at 4
-  // digits is 0, never "-0": the CLI's and the report's `sec`)
-  if (Number.isFinite(t) && t !== 0 && Math.abs(t) < 1e-3)
-    return (Number(t.toFixed(sig - 1)) || 0).toLocaleString(lang === "he" ? "he-IL" : "en-US", { maximumFractionDigits: sig - 1 });
-  if (!Number.isFinite(t) || Math.abs(t) < 10 ** (sig - 1)) return fmtNum(t, lang, sig);
-  return t.toLocaleString(lang === "he" ? "he-IL" : "en-US", { maximumFractionDigits: Math.floor(sig / 2), useGrouping: false });
-}
+/** U1: a moment, whatever its magnitude: a clock's as the time of day, seconds never in an exponent (moment.ts - the one
+ *  way a moment is said). A length of time or a shift is `secondsText`. */
+export const fmtSec = (t: number, lang: Lang, sig = 4): string => momentText(t, lang, sig);
 
 /** U2: numbers said together (a value and the range it left, a jump's two ends) - each with `sig` digits, and those
  *  that read like a different one with more, until two different numbers never read the same ("35.64 .. 35.64"); the

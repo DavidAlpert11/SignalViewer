@@ -738,8 +738,9 @@ def _identity(p: Part, rids: Sequence[str], j: Dict[str, Any], what: str = "all"
              w["id_files_many"].format(n=len(ins), first=ins[0]["name"], last=ins[-1]["name"]))
     runs = [p.store.get(r).run for r in rids]
     t0 = min(float(r.start_time) for r in runs)
-    if t0 > 1e9:                                         # epoch seconds: the recording's own date, UTC
-        date = datetime.datetime.fromtimestamp(t0, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    if t0 > 1e9:                                         # the recording's own date; its zone only where the file states one
+        zone = "" if all((p.store.get(r).load_report or {}).get("noZone") for r in rids) else " UTC"
+        date = datetime.datetime.fromtimestamp(t0, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M") + zone
     else:
         paths = [r.file_path for r in runs if r.file_path and os.path.isfile(r.file_path)]
         ds = sorted({datetime.datetime.fromtimestamp(os.path.getmtime(x)).strftime("%Y-%m-%d") for x in paths})

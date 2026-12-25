@@ -24,6 +24,7 @@ class Source:
     unknown) - a condition on states only that still holds at their last change lasts to it; `span(run_id)` its first
     and last time as shown (None: not open, or no samples) - two recordings lined up (svcore/investigate_runs.py);
     `version(id)` changes whenever the signal's values do (None: unknown - what is read from it is not kept);
+    `unit(id)` the unit it is shown in, when known;
     `parts(run_id)` a joined recording's files ([] for a file) - its signals link to theirs; `clock(run_id)` the name of
     the column read as its time (None: the file's own clock - a log's - or the row number)."""
     signal: Callable[[str], Tuple[np.ndarray, np.ndarray]]
@@ -35,6 +36,7 @@ class Source:
     end: Callable[[str], Optional[float]] = lambda _rid: None
     span: Callable[[str], Optional[Tuple[float, float]]] = lambda _rid: None
     version: Callable[[str], Hashable] = lambda _sid: None
+    unit: Callable[[str], Optional[str]] = lambda _sid: None
     parts: Callable[[str], List[str]] = lambda _rid: []
     clock: Callable[[str], Optional[str]] = lambda _rid: None
 
@@ -324,7 +326,7 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
     """Investigation step 7: a run's phases (its mode / phase signal) and automatic flags - stuck and
     saturated signals, gaps in the recording, spikes. `r` is the file's Run; files with more than
     `wide` signals are scanned on their first `wide` only (said in the result)."""
-    from svcore import overview as ov
+    from svcore import overview as ov, units, worth_knowing as wk
     names = list(r.signals)
     run_end = float(r.end_time + (r.time_offset or 0))
     # the first candidate that reads as phases: one changing at every message is passed over (MAX_PHASES)
@@ -341,9 +343,18 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
         phases = ov.phases(t, y, {str(k): v for k, v in (r.signals[cand].labels or {}).items()}, run_end)
         break
     flags: List[dict] = []
+    notes: List[dict] = []                               # NC-3: what it holds that is no fault (svcore/worth_knowing.py)
+    held: list = []
+    own_units = getattr(r, "_flightlog", None) is None and not str(r.file_path or "").lower().endswith((".nmea", ".bin", ".tlog", ".ulg", ".mcap"))
     flags += ov.gaps(np.asarray(r.time) + float(r.time_offset or 0))
     scanned = 0
-    ends: List[dict] = []
+
+    def went_on(name: str, at: float) -> bool:
+        """A value held to the very end is a sensor that died only while the others go on: where most of them stopped too, the
+        machine came to rest. With nobody to ask, what the signal itself shows decides (svcore/frozen.py)."""
+        says = [v for v in (ov.still_running(*src.signal(f"{run_id}/{o}"), at) for o in names[:wide]
+                            if o != name and not r.signals[o].labels and getattr(r.signals[o], "loaded", True)) if v is not None]
+        return not says or float(np.mean(says)) > 0.5
     for n in names[:wide]:
         sg = r.signals[n]
         if sg.labels or not getattr(sg, "loaded", True):
@@ -353,15 +364,26 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
         except (KeyError, ValueError):
             continue
         scanned += 1
-        flags += ov.scan(n, t, y, src.discrete(f"{run_id}/{n}"))
-        end = None if src.discrete(f"{run_id}/{n}") else ov.frozen_end(n, t, y)
-        if end:
-            ends.append(end)
-    for f in ends:                                       # frozen to the end while most of the others go on: a sensor that died
-        says = [v for v in (ov.still_running(*src.signal(f"{run_id}/{n}"), f["a"]) for n in names[:wide]
-                            if n != f["signal"] and not r.signals[n].labels and getattr(r.signals[n], "loaded", True)) if v is not None]
-        if len(says) >= 2 and np.mean(says) > 0.5:
-            flags.append(f)
+        discrete = src.discrete(f"{run_id}/{n}")
+        got = ov.scan(n, t, y, discrete)
+        if any(f.get("end") for f in got) and not went_on(n, next(f["a"] for f in got if f.get("end"))):
+            got = [f for f in got if not f.get("end")]
+        step = float(np.median(np.diff(t))) if got and len(t) > 1 else 0.0
+        flags += [{**f, "step": step} for f in got]
+        if not discrete:
+            ok = np.isfinite(y) & np.isfinite(t)
+            tt, yy = np.asarray(t, float)[ok], np.asarray(y, float)[ok]
+            lv = wk.level_change(tt, yy)
+            if lv:
+                notes.append({"kind": "level", "signal": n, "a": lv["t"], "b": lv["t"], "before": lv["before"], "after": lv["after"], "score": lv["score"]})
+            # a log or a protocol writes its own units by definition (rad/s in one message, deg/s in the next): no news there
+            if own_units:
+                unit = src.unit(f"{run_id}/{n}") or units.unit_of(n)
+                if unit:
+                    held.append((n, unit, tt, yy))
+    notes = sorted(notes, key=lambda x: -x["score"])[:5]
+    for p in wk.two_units(held):
+        notes.append({"kind": "units", "signal": p["a"], "other": p["b"], "unitA": p["unitA"], "unitB": p["unitB"], "a": None, "b": None})
     # rows the user put in the strip: each named state signal's stretches of one value
     row_out: Dict[str, List[dict]] = {}
     for n in rows or []:
@@ -373,7 +395,7 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
         except (KeyError, ValueError):
             continue
         row_out[n] = ov.phases(t, y, {str(k): v for k, v in (row_sig.labels or {}).items()}, run_end)[:5000]
-    return {"phaseSignal": ph_name, "phases": phases, "rows": row_out, "flags": ov.rank(flags),
+    return {"phaseSignal": ph_name, "phases": phases, "rows": row_out, "flags": ov.together(ov.rank(flags)), "notes": notes,
             "start": float(r.start_time + (r.time_offset or 0)), "end": run_end,
             "scanned": scanned, "partial": len(names) > wide}
 

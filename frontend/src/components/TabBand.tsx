@@ -1,4 +1,5 @@
 import { countRender } from "../perf";
+import { stretchText } from "../moment";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, latest } from "../api";
@@ -149,7 +150,7 @@ function Band() {
                 return (
                   <button key={k} className={`band-seg${s.v === null ? " many" : ""}${hit ? " at" : ""}`}
                     style={{ left: pct(s.a), width: `calc(${pct(s.b)} - ${pct(s.a)})`, background: bg, color: bg ? inkOn(bg) : undefined }}
-                    title={`${name}: ${txt} · ${fmtNum(s.a, lang, 5)} – ${fmtNum(s.b, lang, 5)} s\n${t("bandSegHint")}`}
+                    title={`${name}: ${txt} · ${stretchText(s.a, s.b, lang)}\n${t("bandSegHint")}`}
                     onClick={(e) => pick(e, s)}><span>{txt}</span></button>
                 );
               })}

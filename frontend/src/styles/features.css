@@ -194,6 +194,7 @@
 .sigfield-edit { font-style: italic; font-weight: 600; min-width: 22px; }
 .sigfield-edit.on { color: var(--amber); background: var(--amber-soft); }
 .sigfield-missing { color: var(--danger); font-weight: 700; }
+.tf-conv { min-height: 2.8em; }
 .tf-units .afield small { font-weight: 400; }
 
 /* Time axis dialog (another time column, its unit, its offset) */

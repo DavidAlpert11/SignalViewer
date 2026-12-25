@@ -2,7 +2,8 @@
    the plot's ⋯ menu and its right-click menu (the same lines). It was a bar of its own in the plot's head. */
 import { api } from "./api";
 import { actions, activeTab, onTimeAxis, rangeKey, useApp, type MenuItem, type Range } from "./store";
-import { fmtNum, translate } from "./i18n";
+import { translate } from "./i18n";
+import { momentText } from "./moment";
 import { openWhatChanged } from "./investigation";
 import { listRecordings } from "./recordings";
 
@@ -90,10 +91,10 @@ export function spanMenuItems(plotId: string): MenuItem[] {
   const lang = useApp.getState().lang;
   const tr = (k: Parameters<typeof translate>[1], p?: Record<string, string | number>) => translate(lang, k, p);
   if (!span) return [{ cmd: "dual", label: tr("mnSpanTeach"), why: tr("mnSpanTeachWhy"), disabled: true, run: () => {} }, { label: "", run: () => {}, sep: true }];
-  const n = (v: number) => fmtNum(v, lang, 4);
+  const n = (v: number) => momentText(v, lang);
   return [
     { label: tr("mnSpanHead", { a: n(span.a), b: n(span.b) }), run: () => {}, heading: true },
-    { cmd: "span-note", label: `✎ ${tr("selNote")}`, run: () => actions.addNoteAtCursor() },
+    { cmd: "span-note", label: `✎ ${tr("selNote")}`, run: () => actions.addNoteOnSpan() },
     { cmd: "span-similar", label: `⌕ ${tr("selFindSimilar")}`, run: () => { void findSimilar(plotId); } },
     { cmd: "span-changed", label: `? ${tr("selWhatChanged")}`, run: () => openWhatChanged(span) },
     { cmd: "span-more", label: tr("mnSpanMore"), run: () => {}, items: spanAnalyseItems(plotId) },

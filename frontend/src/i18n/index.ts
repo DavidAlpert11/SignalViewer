@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext } from "react";
+import { CLOCK_TEXT, SECONDS_UNIT } from "../clock";
 import { useApp } from "../store";
 import { swEn } from "../sweeps/i18n";
 import * as templates from "./templates";
@@ -116,6 +117,8 @@ export function translate(lang: Lang, key: TKey, vars?: Record<string, string | 
     // left-to-right run, so "Roll ← Pitch" read backwards (a frequency response's input and output swapped)
     const arrow = lang === "he" && new RegExp(`\\{${k}\\}\\s*[←→]\\s*\\{|\\}\\s*[←→]\\s*\\{${k}\\}`).test(tpl);   // (a name and a Hebrew word read right as they are)
     const text = lang === "he" && (k === "path" || k === "folder") && v !== "" ? `\u2066${v}\u2069` : arrow && v !== "" ? `\u2068${v}\u2069` : String(v);
+    // a clock's time ("09:31:29.5", moment.ts) takes no unit: the "s" written for seconds after it goes
+    if (typeof v === "string" && CLOCK_TEXT.test(v)) s = s.replace(new RegExp(`\\{${k}\\}${SECONDS_UNIT}`, "g"), () => text);
     s = s.replaceAll(`{${k}}`, () => text);
   }
   return s;

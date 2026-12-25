@@ -1,4 +1,5 @@
 import { countRender } from "../perf";
+import { stretchText } from "../moment";
 import { tagStyle } from "../tagInk";
 import { goToFinding, kindsText, placeOf, signalLines } from "../quality";
 import { DATA_EXTS } from "../values";
@@ -593,7 +594,7 @@ export default function DataPanel() {
             e.preventDefault();
             void moveRecording(from, recIds.indexOf(run.id));         // takes the place of the row it was dropped on
           }}
-          title={run.format === "derived" ? "" : `${run.path}\n${fmtInt(run.samples, lang)} · ${fmtNum(run.start, lang)} – ${fmtNum(run.end, lang)}${
+          title={run.format === "derived" ? "" : `${run.path}\n${fmtInt(run.samples, lang)} · ${stretchText(run.start, run.end, lang)}${
             fileTimeLines(run, lang, newerOnDisk[run.id]).map((x) => "\n" + x).join("")}${run.description ? "\n\n" + run.description : ""}${
             plainFiles.length > 1 && run.format !== "group" ? "\n\n" + t("mrjNeedTwo") : ""}`}>
           <Icon.Chevron className="chev" />

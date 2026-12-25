@@ -5,6 +5,8 @@
   duplicates   samples at the same time as the one before (a repeated time stamp)
   backwards    a time stamp earlier than the one before (the file was out of order; the CSV reader sorts
                it, and says so - counted here only when it is still so)
+  frozen       a sensor that froze: it moved as a measurement does and then held one exact value, or one short pattern
+               (svcore/frozen.py) - "nothing to say" over a sensor dead for the last eight minutes misled an engineer
   rate changes the logging rate changing for a while (100 Hz, then 10 Hz) - a block median of the step,
                so jitter and single gaps are not changes
 
@@ -14,6 +16,8 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
 
 import numpy as np
 
+from svcore.analysis import is_discrete
+from svcore.frozen import frozen
 from svcore.ops import isolated_gaps
 
 RATE_JUMP = 1.8            # a block's step this many times longer / shorter than the previous one
@@ -78,7 +82,23 @@ def signal_quality(t: np.ndarray, y: np.ndarray, time_q: Optional[Dict[str, Any]
 def issues(q: Dict[str, Any]) -> List[str]:
     """The kinds of problem a signal's summary shows (empty: nothing to say)."""
     return [k for k, bad in (("missing", q.get("missing")), ("gaps", q.get("gaps")), ("duplicates", q.get("duplicates")),
-                             ("backwards", q.get("backwards")), ("rateChanges", q.get("rateChanges"))) if bad]
+                             ("backwards", q.get("backwards")), ("rateChanges", q.get("rateChanges")), ("frozen", q.get("frozen"))) if bad]
+
+
+def _frozen(t: np.ndarray, y: np.ndarray, name: str = "") -> List[Dict[str, Any]]:
+    """Where a signal froze, in its own time: [{a, b, value, end, period}]."""
+    y = np.asarray(y)
+    if y.dtype.kind not in "fiu" or len(y) != len(t) or len(y) < 125 or is_discrete(y, name=name):
+        return []
+    ty, yy = np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
+    ok = np.isfinite(ty) & np.isfinite(yy)
+    ty, yy = ty[ok], yy[ok]
+    d = np.diff(ty)
+    pos = d[d > 0]
+    if not len(pos) or (d < 0).any():
+        return []
+    hole = np.r_[False, d > max(20 * float(np.median(pos)), 0.5)]
+    return [{k: g[k] for k in ("a", "b", "value", "end", "period")} for g in frozen(ty, yy, hole)]
 
 
 def run_quality(signals: Iterable[Tuple[str, np.ndarray, np.ndarray, Union[bool, str]]], progress=None, total: int = 0) -> Dict[str, Any]:
@@ -88,7 +108,7 @@ def run_quality(signals: Iterable[Tuple[str, np.ndarray, np.ndarray, Union[bool,
     "stream": a byte stream (bytestream.is_byte_stream) - its bursts and its empty cells too."""
     seen: Dict[int, Tuple[np.ndarray, Dict[str, Any]]] = {}
     rows: List[dict] = []
-    count = {k: 0 for k in ("missing", "gaps", "duplicates", "backwards", "rateChanges")}
+    count = {k: 0 for k in ("missing", "gaps", "duplicates", "backwards", "rateChanges", "frozen")}
     for i, (name, t, y, state) in enumerate(signals):
         stream = state == "stream"                  # CH13: a byte stream - bursts and empty cells are what it is
         if state:
@@ -103,6 +123,8 @@ def run_quality(signals: Iterable[Tuple[str, np.ndarray, np.ndarray, Union[bool,
         q = signal_quality(t, y, tq)
         if stream:
             q.update(missing=0, missingPct=0.0, stream=True)
+        if not state:
+            q["frozen"] = _frozen(t, y, name)
         q["issues"] = issues(q)
         for k in q["issues"]:
             count[k] += 1

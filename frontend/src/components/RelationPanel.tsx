@@ -1,4 +1,5 @@
 import ColourRamp from "./ColourRamp";
+import { momentFull } from "../moment";
 import { actions, useApp, type MapObject, type Plot } from "../store";
 import { fmtNum, useT, type TKey } from "../i18n";
 import { altAt, angleUnitOf, fmtDistance, objectAt, trackTime, type ObjTrack } from "../mapObjects";
@@ -107,7 +108,7 @@ export default function RelationPanel({ plot, objects, tracks }: { plot: Plot; o
             <button className="rel-row rel-tca" title={t("relTcaGo")} onClick={() => {
               const c = useApp.getState().cursor, base = trackTime(tracks[P.id], c.on ? c.t1 : null, streaming);
               useApp.setState({ cursor: { ...c, on: true, t1: base + r.tca!, active: 1 } });
-            }}><span>{t("relTca")}</span><bdi dir="ltr">{fmtNum(r.tca, lang, 4)} s</bdi></button>
+            }}><span>{t("relTca")}</span><bdi dir="ltr">{momentFull(r.tca, lang, 4)}</bdi></button>
           )}
           {r.hdgDiff !== null && row("relHdgDiff", deg(r.hdgDiff))}
           {r.aspect !== null && row("relAspect", `${deg(r.aspect)}${r.aspectSide ? ` ${r.aspectSide}` : ""}`)}

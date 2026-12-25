@@ -30,6 +30,7 @@ export const HOW_TOS: HowTo[] = [
   { id: "rename-plot", cmd: "plot-rename" },
   { id: "add-plot", cmd: "plot-add-beside" },
   { id: "change-layout" },
+  { id: "before-after", cmd: "before-after" },
   { id: "note-span", cmd: "span-note" },
   { id: "find-similar", cmd: "span-similar" },
   { id: "what-changed", cmd: "span-changed" },

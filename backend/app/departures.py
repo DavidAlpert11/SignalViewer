@@ -13,6 +13,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.time_axis import unit_off
+
 log = logging.getLogger(__name__)
 
 W: Dict[str, Dict[str, str]] = {
@@ -28,7 +30,7 @@ W: Dict[str, Dict[str, str]] = {
         "bound": "{s} reached {v}", "bound_lim": "outside {lim}", "bound_what": "{s} out of its bounds",
         "at": "at {t} s", "for": "for {d} s", "span": "{a} – {b} s", "to_end": "to the end", "with": "At the same time: {list}.", "in": ", in {p}",
         "end_closing": "**The recording ends {d} m from the target**, still closing.", "end_passed": "**The nearest to the target was {d} m**, at {t} s.",
-        "none": "Nothing stands out.", "not": "a slow drift, a wrong unit or scale",
+        "none": "Nothing stands out.", "not": "a slow drift, a wrong scale, a smooth line that stops",
         "dip_what": "{s} out of its level", "gap_what": "samples missing", "stuck_what": "{s} frozen", "spike_what": "{s} jumping", "saturated_what": "{s} flat at its end value",
         },
     "he": {
@@ -43,7 +45,7 @@ W: Dict[str, Dict[str, str]] = {
         "bound": "{s} הגיע ל־{v}", "bound_lim": "מחוץ ל־{lim}", "bound_what": "{s} מחוץ לתחום שלו",
         "at": "בשנייה {t}", "for": "במשך {d} שניות", "span": "{a} – {b}", "to_end": "עד הסוף", "with": "באותו זמן: {list}.", "in": ", בזמן {p}",
         "end_closing": "**ההקלטה נגמרת {d} מ׳ מהמטרה**, עדיין מתקרב.", "end_passed": "**הקרוב ביותר למטרה היה {d} מ׳**, בשנייה {t}.",
-        "none": "שום דבר לא בולט.", "not": "סחיפה איטית, יחידה או קנה מידה שגויים",
+        "none": "שום דבר לא בולט.", "not": "סחיפה איטית, קנה מידה שגוי, קו חלק שנעצר",
         "dip_what": "{s} מחוץ לרמה שלו", "gap_what": "דגימות חסרות", "stuck_what": "{s} קפוא", "spike_what": "{s} קופץ", "saturated_what": "{s} שטוח בערך הקצה שלו",
         }}
 # how a loop answers (slower than its command's steps, closing at its own rate) and a command that is held: not departures
@@ -76,7 +78,8 @@ def unit_in(store, rid: str, name: str) -> str:
     """The unit a signal has: in its name, else beside it in the file; "" when nothing says."""
     from svcore.derived_units import unit_of
     sg = store.get(rid).run.signals.get(name)
-    return unit_of(name) or str(getattr(sg, "unit", "") or "")
+    # (a conversion's unit first: the values are in it - F shown in °C)
+    return (store.transforms.get(f"{rid}/{name}") or {}).get("unit") or unit_of(name) or str(getattr(sg, "unit", "") or "")
 
 
 def _with(v: str, u: str) -> str:
@@ -378,10 +381,10 @@ def _flags(m: _Maker) -> None:
         u = unit_in(m.store, m.rid, sig) if sig else ""
         d = f["b"] - f["a"]
         times = d / (0.05 * m.long) if kind in ("stuck", "saturated") else d / max(2.0, 0.01 * m.long) if kind == "gap" else float(f.get("score") or 1.0) / 8.0
-        if kind == "stuck" and f.get("end"):
+        if kind == "stuck" and f.get("end") and not f.get("period"):
             head, more = w["frozen"].format(s=iso(_bare(sig)), v=_with(_num(f["value"]), u)), [m.when(f["a"], f["b"])]
         else:
-            text = lw[kind].format(sig=iso(_bare(sig)), l=_num(f.get("level") or 0.0), v=_num(f.get("value") or 0.0), u=" " + u if u else "", d=_lasted(d, lw), t=_time(f["a"], lw))
+            text = lw["repeats" if f.get("period") else kind].format(sig=iso(_bare(sig)), l=_num(f.get("level") or 0.0), v=_num(f.get("value") or 0.0), u=" " + u if u else "", d=_lasted(d, lw), t=_time(f["a"], lw))
             head, _sep, tail = text.rpartition(", ")
             more = [tail]
             if not head:
@@ -467,13 +470,16 @@ def text_of(it: Dict[str, Any], lang: str = "en", bold: bool = True, more: bool 
     if more and it.get("with"):
         names = [q["what"] for q in it["with"]]
         out += " " + w["with"].format(list=", ".join(names[:4]) + (" …" if len(names) > 4 else ""))
-    return out.replace("….", "…")
+    return unit_off(out.replace("….", "…"))
 
 
 def short_of(it: Dict[str, Any], lang: str = "en") -> str:
     """One departure as one short line: what, how far, when, in which mode; no full stop."""
+    from app.run_line import W as LW, with_them
     w = W.get(lang, W["en"])
-    return it["head"] + (", " + it["more"][0].split(", ")[0] + (w["in"].format(p=iso(it["mode"])) if it.get("mode") else "") if it["more"] else "")
+    them = list(dict.fromkeys(_bare(q["signals"][-1]) for q in it.get("with") or [] if q["signals"]))
+    return unit_off(it["head"] + (", " + it["more"][0].split(", ")[0] if it["more"] else "") + with_them(them, LW.get(lang, LW["en"]))
+                    + (w["in"].format(p=iso(it["mode"])) if it.get("mode") and it["more"] else ""))
 
 
 def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Dict[str, Any]:
@@ -483,8 +489,10 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
     if chain is None:
         from app.reportparts import _chain_files
         from app.reportparts_chain import run_chain
+        from app.sites import has_site
         try:
-            chain = run_chain(store, rid, None, m.lang) if _chain_files(store, [rid]) else None      # a bench of two signals has none: not read twice
+            # (a site beside it, or a structure placed on the map, is judged with one position and no other stage)
+            chain = run_chain(store, rid, None, m.lang) if _chain_files(store, [rid]) or has_site(store, rid) else None      # a bench of two signals has none: not read twice
         except Exception:
             log.warning("the chain of the recording could not be read", exc_info=True)
     steps: List[Tuple[Any, Any]] = ([(_aims, chain)] if chain else []) + [(_gaps, None)] + ([(_standing, chain)] if chain else []) + [(_holes, None)] + ([(_elements, chain)] if chain else []) + [(_flags, None), (_checks, None)]
@@ -513,7 +521,7 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
     """The first screen's sentences as plain text, for the line over the app's map: {end, lines (three at most, the heaviest
     first), short (the first alone, "" when nothing stands out), against} - the same list the report opens with."""
     d = departures(store, rid, lang, chain)
-    plain = lambda s: s.replace("**", "")                                                   # noqa: E731
+    plain = lambda s: unit_off(s.replace("**", ""))                                                   # noqa: E731
     lines = [plain(text_of(q, lang)) for q in d["items"][:3]]
     first = d["items"][0] if d["items"] else None
     short = short_of(first, lang) if first else ""

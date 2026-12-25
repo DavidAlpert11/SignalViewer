@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { momentText, momentFull } from "../moment";
 import { api, type StepInfo as SI } from "../api";
 import { signalName, useApp, type PlotSignal } from "../store";
+import MomentInput from "./MomentInput";
 import { fmtNum, useT } from "../i18n";
 import { unitOf } from "../units";
 import { copyText } from "../errorReport";
@@ -25,7 +27,7 @@ export default function StepInfo({ ps, region, startOpen = false }: { ps: PlotSi
   }, [startOpen]);
   const [band, setBand] = useState(2);
   const [target, setTarget] = useState("");
-  const [stepAt, setStepAt] = useState("");
+  const [stepAt, setStepAt] = useState<number | null>(null);
   const [res, setRes] = useState<SI | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const off = ps.tOffset ?? 0;
@@ -34,7 +36,7 @@ export default function StepInfo({ ps, region, startOpen = false }: { ps: PlotSi
   const num = (s: string) => (s.trim() === "" || !Number.isFinite(Number(s)) ? null : Number(s));
   // a target / values shown are on the plot's scale; the backend measures the raw signal
   const rawTarget = num(target) === null ? null : (num(target)! - ps.offset) / k;
-  const rawStep = num(stepAt) === null ? null : num(stepAt)! - off;
+  const rawStep = stepAt === null ? null : stepAt - off;
 
   useEffect(() => {
     if (!open) return;
@@ -53,10 +55,10 @@ export default function StepInfo({ ps, region, startOpen = false }: { ps: PlotSi
   const src = res ? (res.stepSource === "command" && res.command
     ? t("siSrc_command", { name: signalName(runs, res.command, false) }) : t(`siSrc_${res.stepSource}` as "siSrc_given")) : "";
   const rows: [string, string, string][] = res ? [
-    ["stepAt", t("siStepAt"), `${fmtNum(res.stepAt + off, lang, 4)} s · ${src}`],
+    ["stepAt", t("siStepAt"), `${momentFull(res.stepAt + off, lang, 4)} · ${src}`],
     ["range", t("siInitialFinal"), `${v(res.initial)} → ${v(res.final)}`],
     ["overshoot", t("siOvershoot"), `${fmtNum(res.overshootPct ?? 0, lang, 3)} %`],
-    ["peak", t("siPeak"), t("siPeakAt", { v: v(res.peak), t: fmtNum(res.peakTime, lang, 3) })],
+    ["peak", t("siPeak"), t("siPeakAt", { v: v(res.peak), t: momentText(res.peakTime, lang, 3) })],
     ["rise", t("siRise"), sec(res.riseTime)],
     ["settling", t("siSettling", { b: fmtNum(res.bandPct, lang) }), sec(res.settlingTime)],
     ...(res.ssError !== null ? [["sserror", t("siSsError"), fmtNum(res.ssError * Math.abs(k), lang, 4) + (unit ? ` ${unit}` : "")] as [string, string, string]] : []),
@@ -76,7 +78,7 @@ export default function StepInfo({ ps, region, startOpen = false }: { ps: PlotSi
           <label className="afield"><span>{t("siTarget")}</span>
             <input className="si-target" inputMode="decimal" value={target} placeholder={t("siTargetAuto")} onChange={(e) => setTarget(e.target.value)} /></label>
           <label className="afield"><span>{t("siStepAt")}</span>
-            <input className="si-step" inputMode="decimal" value={stepAt} placeholder={t("siStepAuto")} onChange={(e) => setStepAt(e.target.value)} /></label>
+            <MomentInput className="si-step" label={t("siStepAt")} value={stepAt} placeholder={t("siStepAuto")} onCommit={setStepAt} /></label>
         </div>
         {err && <p className="hint si-error">{err}</p>}
         {res && <table className="vals si-table">

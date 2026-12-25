@@ -7,7 +7,8 @@
    A kind added here gets the case, saving, the list, templates and the report part by itself (investigationKinds.test.ts
    adds one). What changed and Where they parted are the first two. */
 import { api, type CompareAlign, type FirstChange, type RunInfo } from "./api";
-import { fmtNum, translate, type Lang, type TKey } from "./i18n";
+import { momentText } from "./moment";
+import { translate, type Lang, type TKey } from "./i18n";
 import { activeTab, onTimeAxis, useApp, type Case, type CaseSnapshot, type CaseTop, type Workspace } from "./store";
 import { openParted, openWhatChanged } from "./investigation";
 import { partedRequest, partedSnapshot, partedSummary, scopeNames, targetOf, type DivergenceSettings, type PartedScope } from "./parted";
@@ -125,8 +126,8 @@ export const whatChangedKind: CaseKind<WcSettings> = {
   settings: (x) => ({ scope: "file", rec: [], a: 0, b: 0, ...(x as Partial<WcSettings>) }) as WcSettings,
   key: (s) => stableKey(["whatChanged", s]),
   runIds: (s) => [...s.rec, ...(s.cmp ?? [])],
-  title: (s, runs, lang) => translate(lang, "csTitleChanged", { rec: named(runs, s.rec, "?"), a: fmtNum(s.a, lang, 6), b: fmtNum(s.b, lang, 6) }),
-  where: (s, lang) => translate(lang, "wcSpanShort", { a: fmtNum(s.a, lang, 6), b: fmtNum(s.b, lang, 6) }),
+  title: (s, runs, lang) => translate(lang, "csTitleChanged", { rec: named(runs, s.rec, "?"), a: momentText(s.a, lang), b: momentText(s.b, lang) }),
+  where: (s, lang) => translate(lang, "wcSpanShort", { a: momentText(s.a, lang), b: momentText(s.b, lang) }),
   open: (s, caseId) => openWhatChanged({ a: s.a, b: s.b }, { init: s, ...(caseId ? { caseId } : {}) }),
   place: (s) => ({ t1: s.a, t2: s.b }),
   roles: (s) => [s.rec, ...(s.cmp?.length ? [s.cmp] : [])],
@@ -163,8 +164,8 @@ export const divergenceKind: CaseKind<DivergenceSettings> = {
   key: (s) => stableKey(["divergence", s]),
   runIds: (s) => [...s.a, ...s.b],
   title: (s, runs, lang) => translate(lang, "csTitleParted", { a: named(runs, s.a, "A"), b: named(runs, s.b, "B") }),
-  where: (s, lang) => (s.range === "span" && s.t0 !== undefined && s.t1 !== undefined ? translate(lang, "wcSpanShort", { a: fmtNum(s.t0, lang, 6), b: fmtNum(s.t1, lang, 6) })
-    : s.range === "event" && s.event !== undefined ? translate(lang, "csWhereEvent", { t: fmtNum(s.event, lang, 6) }) : translate(lang, RANGE_WORD[s.range] ?? "pvRangeWhole")),
+  where: (s, lang) => (s.range === "span" && s.t0 !== undefined && s.t1 !== undefined ? translate(lang, "wcSpanShort", { a: momentText(s.t0, lang), b: momentText(s.t1, lang) })
+    : s.range === "event" && s.event !== undefined ? translate(lang, "csWhereEvent", { t: momentText(s.event, lang) }) : translate(lang, RANGE_WORD[s.range] ?? "pvRangeWhole")),
   open: (s, caseId) => openParted({ settings: s }, caseId),
   place: (s, c) => {
     if (s.range === "span" && s.t0 !== undefined && s.t1 !== undefined) return { t1: s.t0, t2: s.t1 };

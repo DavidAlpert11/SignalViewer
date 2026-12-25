@@ -340,7 +340,7 @@ export const COMMANDS: Command[] = [
     keys: `Ctrl+Shift+${{ left: "←", right: "→", up: "↑", down: "↓" }[d]}`, run: () => { actions.moveActivePlot(d); } })),
   { id: "soloplot", labelKey: "soloPlot", group: "plot", icon: "Layout", keys: "M", run: () => useApp.setState({ soloPlot: !st().soloPlot }) },
   /* ---------------------------------------------------------------- the span between the two cursors */
-  { id: "span-note", labelKey: "cmd_span-note", group: "cursor", needs: "span", keys: "N", run: () => { void actions.addNoteAtCursor(); } },
+  { id: "span-note", labelKey: "cmd_span-note", group: "cursor", needs: "span", keys: "Shift+N", run: () => { void actions.addNoteOnSpan(); } },
   { id: "span-similar", labelKey: "cmd_span-similar", group: "cursor", needs: "span",
     run: (c) => { if (c.plot) void findSimilar(c.plot.id); } },
   { id: "span-changed", labelKey: "cmd_span-changed", group: "cursor", needs: "span", run: (c) => openWhatChanged(c.span!) },

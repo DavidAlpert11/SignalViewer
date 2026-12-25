@@ -57,7 +57,7 @@ export default function RunAnswerBar() {
 
 /** The line itself: whole, or only the largest finding with the rest a press away (nothing at all when nothing was found);
  *  × takes it off this tab - the plot's ⋯ menu brings it back. */
-function Line({ tab, step, short, head, lead, next }: { tab: Tab; step: string; short: string; head: string; lead: ReactNode; next?: ReactNode }) {
+function Line({ tab, step, short, head, lead, next, more = 0 }: { more?: number; tab: Tab; step: string; short: string; head: string; lead: ReactNode; next?: ReactNode }) {
   const t = useT();
   const as = useApp((s) => s.runLineAs);
   const [open, setOpen] = useState(false);
@@ -67,7 +67,7 @@ function Line({ tab, step, short, head, lead, next }: { tab: Tab; step: string; 
   if (!whole) return (
     <section className="run-answer ra-short" aria-label={t("raLabel")} data-step={step}>
       <p className="ra-one">{short || head}</p>
-      <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{t("raMore")}</button>{close}
+      <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{more > 0 ? t("raMoreN", { n: more }) : t("raMore")}</button>{close}
     </section>
   );
   return (
@@ -125,15 +125,16 @@ function LookLine({ tab, runId, version }: { tab: Tab; runId: string; version: s
   const lang = useApp((s) => s.lang);
   const [line, setLine] = useState<RunLine | null>(null);
   const against = useApp((s) => s.runs.find((r) => r.id === runId)?.names?.reference);
-  const site = useApp((s) => s.siteModelsKey);
+  const site = useApp((s) => s.siteModelsKey), data = useApp((s) => s.dataVersion);      // (a unit converted, a file read again)
   useEffect(() => {
     let gone = false;
     api.runLine(runId, lang).then((l) => { if (!gone) setLine(l); }).catch(() => { if (!gone) setLine(null); });
     return () => { gone = true; };
-  }, [runId, version, lang, against, site]);
+  }, [runId, version, lang, against, site, data]);
   if (!line) return null;
   return (
-    <Line tab={tab} step="look" short={line.short} head={line.head} lead={<><span title={line.looked}>{line.brief || line.looked}</span>{line.nav && <Against runId={runId} of={line.nav} />}</>}
+    <Line tab={tab} step="look" short={line.short} head={line.head} more={line.n - 1 + (line.notes?.length ?? 0)}
+      lead={<><span>{line.brief}</span> <span className="ra-looked">{line.looked}</span>{line.nav && <Against runId={runId} of={line.nav} />}</>}
       next={line.t0 !== null && <button className="btn primary ra-next" onClick={() => show(line, runId)}>{t("raShow")}</button>} />
   );
 }

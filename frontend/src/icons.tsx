@@ -8,6 +8,7 @@ export const Icon = {
   Replace: (p: P) => <svg {...base} {...p}><path d="M3 7h13l-3-3M21 17H8l3 3" /></svg>,
   Data: mk(<><ellipse cx="12" cy="5" rx="7" ry="2.5" /><path d="M5 5v14c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5" /><path d="M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" /></>),
   Analysis: mk(<><path d="M4 19h16" /><path d="M5 15l4-6 4 4 6-8" /></>),
+  Split: mk(<><path d="M3 16h7" /><path d="M14 8h7" /><path d="M12 4v16" strokeDasharray="2 3" /></>),       // a level before a moment and the one after it
   Compare: mk(<><path d="M3 16c3-8 6-8 9 0s6 8 9 0" /><path d="M3 12c3-6 6-6 9 0s6 6 9 0" opacity=".5" /></>),
   Report: mk(<><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /><path d="M10 13h6M10 17h6" /></>),
   // MSG3: a framed packet - its header, then the payload
