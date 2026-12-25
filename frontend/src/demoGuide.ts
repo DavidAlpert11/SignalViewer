@@ -547,8 +547,9 @@ async function smartSweep(action: "next" | "run") {
 }
 
 /** The envelope example's loop: a round (its results folder emptied - the example's own), or rounds until the stop. */
-/** The rounds of the open study that came back (none while one runs). */
-const envRounds = (s: SweepsState) => (s.common.loopProgress?.running ? 0 : s.common.study?.history?.length ?? 0);
+/** The rounds of the open study that came back (none while one runs) - by their points: a round just sent is in the study's file
+ *  before the progress says that it runs, and the guide said it was done. */
+const envRounds = (s: SweepsState) => (s.common.loopProgress?.running ? 0 : s.common.loopProgress?.points.length ?? 0);
 
 async function envelopeLoop(action: "next" | "run") {
   const { loopAction, useStudyPanel } = await import("./sweeps/studyStore");
