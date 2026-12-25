@@ -10,6 +10,7 @@ import { useApp } from "../../store";
 import { useStudyPanel, chooseUnmatched, editStudy, isUnsaved, roundChoice, saveStudyAs } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
 import { termsOf } from "../../sweeps/objective";
+import { readable } from "../../sweeps/colRef";
 import { iso } from "../../sweeps/runWhy";
 import { unproven } from "../../sweeps/coverage";
 import { loopAct } from "../../sweeps/loopAct";
@@ -57,7 +58,7 @@ function useBest(b: LoopProgress["best"]): { value: string; set: string } {
   if (!b) return { value: "", set: "" };
   const say = (n: string, v: number) => `${n} ${fmtNum(v, "en", 4)}`.trim();
   const own = Object.entries(b.results ?? {});
-  return { value: own.length ? own.map(([n, v]) => say(n, v)).join(", ") : termsOf(o).length ? say(t("swScoreOne"), 1 - b.score) : say(o?.expr ?? "", b.score),
+  return { value: own.length ? own.map(([n, v]) => say(n, v)).join(", ") : termsOf(o).length ? say(t("swScoreOne"), 1 - b.score) : say(readable(o?.expr ?? ""), b.score),
     set: Object.entries(b.values).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => `${k} ${typeof v === "number" ? Number(v.toPrecision(6)) : v}`).join(", ") };
 }
 

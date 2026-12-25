@@ -5,7 +5,7 @@ export const en = {
   // what was checked: one closed line
   rvSmall: "smallest {c}", rvLarge: "largest {c}", rvAtMost: "at most {v}", rvAtLeast: "at least {v}", rvMoreLimits: "{n} more limits", rvNoGoal: "no goal yet",
   rvAllTried: "all {n} combinations tried", rvTried: "{n} of {of} combinations tried", rvTriedN: "{n} combinations tried", rvRead: "{n} rows read",
-  rvBackOf: "{n} of {of} runs came back",
+  rvBackOf: "{n} of {of} runs have their result",
   rvCheckedTip: "What was checked: the values, the limits, and what it is computed on",
   rvYouChose: "You chose", rvEveryOne: "Must hold in every one", rvAssumed: "Assumed", rvLimits: "Limits",
   rvValues: "{lo} … {hi} ({n})", rvGoalWhich: "Goal", rvGoalEdit: "Change the goal…",
@@ -18,7 +18,7 @@ export const en = {
   // the buttons
   rvChoose: "Choose one…", rvChooseWhy: "Why, in one sentence", rvChooseThis: "This is the one", rvChooseOpen: "the one that is open", rvChooseLine: "the one on this line", rvCloserN: "Look closer around {mark} ({n} runs)", rvCloserTip: "The next round, near the best: set on Run, nothing is sent yet",
   rvRecordAgain: "Run it again with a recording", rvAgainBeside: "Run it and those beside it again", rvAgainSent: "{n} combinations sent again",
-  rvBetween: "Run between them", rvChangeLimit: "Change the limit", rvRunMissing: "Run the {n} again", rvRunMissing1: "Run it again",
+  rvBetween: "Run between them", rvChangeLimit: "Change the limit", rvRunMissing: "Run the {n} that are missing", rvRunMissing1: "Run it again",
   // More
   rvFurther: "Look further", rvShowBest: "Show {b} in Data", rvOpenBest: "Every run of {b}", rvTheSoFar: "the best so far",
   rvWhyOthers: "Why {n} do not meet the limits", rvGoals: "The goals, compared", rvChoices: "The design choices, compared", rvSplit: "Each {c} by itself", rvTradeOff: "The trade-off between the goals",
@@ -78,6 +78,7 @@ export const en = {
   // the top of Results (docs/dev/reviews/sf/top_of_results.md)
   rhOver: "{over} if {c} is {v} ({then})", rhWordOver: "over a limit", rhWordOver1: "over the limit", rhWordOut: "outside a limit", rhWordOut1: "outside the limit", rhAlso: "also at {c} {v}: at worst {then}", rhGives: "at {c} {v}: {then}",
   rhBeside: "{hold} of {run} beside it meet the limits", rhBeside1: "{hold} of {run} beside it meet the limit", rhNotKnown: "not known if solid: {run} of {all} beside it were run, {hold} of them meet the limits", rhNotKnown1: "not known if solid: {run} of {all} beside it were run, {hold} of them meet the limit",
+  rhNotKnownOne: "not known if solid: 1 of {all} beside it was run, and it meets the limits", rhNotKnownOne1: "not known if solid: 1 of {all} beside it was run, and it meets the limit",
   rhNotKnownAll: "not known if solid: {run} of {all} beside it were run, all {hold} meet the limits", rhNotKnownAll1: "not known if solid: {run} of {all} beside it were run, all {hold} meet the limit",
   rhBesideTip: "Beside it: the combinations one step away", 
   rhWhere: "{k} of {n} meet the limits where they were measured", rhWhere1: "{k} of {n} meet the limit where they were measured",

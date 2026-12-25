@@ -3426,6 +3426,8 @@ def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studi
     """C3: a run without a result says why, short - `why` {code, ...} for the page, `reason` in words - with the values it
     was sent; one that ended with an error and still wrote a good result carries a `note`."""
     logs = 0
+    got = set(night.read(rdir)["runs"])
+    began = got if got & {p.run_id for p in props} or os.path.isfile(os.path.join(rdir, night.JOURNAL)) else None      # (None: not kept - a farm, a round of before)
     first = far.drop_duplicates("__run").set_index("__run") if len(far) else far
     for p, x in zip(props, runs):
         code = x["code"]
@@ -3444,6 +3446,8 @@ def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studi
             x["why"] = {"code": x["live"], **({"column": c, "sent": sent, "back": back} if sent is not None else {})}
             x["reason"] = (f"it came back with {c} = {back}, and was sent {sent}." if sent is not None else
                            "most rows of the round came back with other inputs than their runs were sent.")
+        elif code == STOPPED and began is not None and p.run_id not in began:
+            x["why"], x["reason"] = {"code": "not_started"}, "the round was stopped before this run started."
         elif code == STOPPED:
             x["why"], x["reason"] = {"code": "stopped"}, "stopped before it ended."
         elif code not in (None, 0):

@@ -38,3 +38,12 @@ def test_a_round_only_written_stays_so_when_another_runs(tmp_path):
     on = sweeps_common.rank(S.load(path))
     assert "written" not in on["computed_on"] and [w["rounds"] for w in on["warnings"] if w["code"] == "runs_missing"] == [[2]]
     assert L.written(S.load(path)) is None
+
+
+def test_what_was_only_written_is_among_the_runs_not_run_yet(tmp_path):
+    from svcore import run_pool
+    path = _study(tmp_path)
+    loop.run_round(S.load(path))
+    loop.write_next(S.load(path))
+    got = run_pool.summary(S.load(path))
+    assert got["remaining_runs"] == 24 and got["not_run_runs"] == 27, got       # (30 typed: 3 ran, 3 only written - and are not chosen again)

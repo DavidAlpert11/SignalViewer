@@ -452,6 +452,16 @@ def parse(text: str, path: str = "") -> Dict[str, Any]:
     return d
 
 
+def _quote_names(s: Study) -> None:
+    """A goal that is a column's bare name, with a space or a unit ("miss [m]"), as a file of before has it: written as the formulas
+    read it. (A limit on such a name is read as it is: formula.parse_rows.)"""
+    from svcore.formula import ref
+    for t in s.tables:
+        name = str(t.objective.expr or "").strip()
+        if name in {*t.roles, *t.rename.values(), *(p.name for p in s.shared)} and ref(name) != name:
+            t.objective.expr = ref(name)
+
+
 def loads(text: str, path: str = "") -> Study:
     d = parse(text, path)
     v = d.get("version", STUDY_VERSION)
@@ -459,6 +469,7 @@ def loads(text: str, path: str = "") -> Study:
         raise ValueError(f"This study file is version {v}; this Signal Viewer reads version {STUDY_VERSION}. "
                          "Update Signal Viewer to open it.")
     s = from_dict(Study, d)
+    _quote_names(s)
     s.version = STUDY_VERSION
     s.path = path
     for r in s.history:                              # sent twice before add_round: counted once everywhere

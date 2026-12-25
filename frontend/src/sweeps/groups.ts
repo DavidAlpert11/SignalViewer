@@ -26,7 +26,7 @@ export interface Group {
 }
 
 /** A set's status in the table (MF00). */
-type SetStatus = "holds" | "fails" | "error" | "virtual";
+type SetStatus = "holds" | "fails" | "error" | "virtual" | "not_run";
 
 const fmt = (v: number, c: Col): string => {
   if (!Number.isFinite(v)) return "";
@@ -61,8 +61,9 @@ const flag = (a: Answer, name: string, dflt: boolean): Uint8Array => {
 export function autoMasks(a: Answer, suggested: string[] = [], ids = setIds(a)): Record<AutoGroup, Uint8Array> {
   const n = ids.length;
   const holds = flag(a, "#holds", false), complete = flag(a, "#complete", true);
+  const never = flag(a, "#neverRan", false);                 // (stopped before any run of it started: nothing went wrong)
   const error = new Uint8Array(n), fails = new Uint8Array(n);
-  for (let i = 0; i < n; i++) { error[i] = complete[i] ? 0 : 1; fails[i] = complete[i] && !holds[i] ? 1 : 0; }
+  for (let i = 0; i < n; i++) { error[i] = complete[i] || never[i] ? 0 : 1; fails[i] = complete[i] && !holds[i] ? 1 : 0; }
   return { all: new Uint8Array(n).fill(1), holds, pareto: flag(a, "#pareto", false), fails, error, suggested: idsMask(ids, suggested) };
 }
 
@@ -100,8 +101,8 @@ export function fromBrush(filters: Record<string, Filter>, a: Answer, name: stri
 
 /** Each set's status: error (an output missing), fails, holds - virtual sets come from a surrogate. */
 export function statuses(a: Answer, virtual: string[] = [], ids = setIds(a)): SetStatus[] {
-  const m = autoMasks(a, [], ids), v = new Set(virtual);
-  return ids.map((x, i) => (v.has(x) ? "virtual" : m.error[i] ? "error" : m.fails[i] ? "fails" : "holds"));
+  const m = autoMasks(a, [], ids), v = new Set(virtual), never = flag(a, "#neverRan", false);
+  return ids.map((x, i) => (v.has(x) ? "virtual" : never[i] ? "not_run" : m.error[i] ? "error" : m.fails[i] ? "fails" : "holds"));
 }
 
 /** Which conditions a set fails, and in how many of its combinations: "fails in k of n" (n: the

@@ -3,6 +3,7 @@
 import { useT } from "../../i18n";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { fileOf } from "../../sweeps/conclusion";
+import { onlyWritten } from "../../sweeps/writtenRound";
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { journalLine, reportJournal, whenText } from "../../sweeps/journal";
 import { fmtValue } from "../../sweeps/scales";
@@ -34,7 +35,7 @@ function Rounds({ study }: { study: Study }) {
   return (
     <div className="sw-hide-box sw-journal sw-journal-rounds">
       <h3>{t("swJournalRounds")}</h3>
-      <ul>{rounds.map((r) => <li key={r.round}>{whenText(r.date)} · {t("swJournalRound", { k: r.round, n: r.proposals.length })}</li>)}</ul>
+      <ul>{rounds.map((r) => <li key={r.round}>{whenText(r.date)} · {t(onlyWritten(r) ? "swJournalWritten" : "swJournalRound", { k: r.round, n: r.proposals.length })}</li>)}</ul>
     </div>
   );
 }

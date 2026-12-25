@@ -58,6 +58,7 @@ export default function SetsTable({ study: of, c, ranking = false, title, end }:
   const why = (i: number) => {
     if (unjudged) return t("swNoGoalCell");
     if (status[i] === "holds") return t("swStatusHolds");
+    if (status[i] === "not_run") return t("swStatusNotRun");
     if (status[i] === "error") return t("swStatusError");
     if (status[i] === "virtual") return t("swStatusVirtual");
     const f = failedConditions(a, i);
@@ -113,7 +114,7 @@ export default function SetsTable({ study: of, c, ranking = false, title, end }:
                     onChange={() => useSweeps.getState().toggleRerun(i)} />
                 </td>
                 <td className="st st-1 num" title={i === mine ? t("rvChosenMark") : undefined}>{labelOf(cols.get("#rank")!, cols.get("#rank")!.values[i])}</td>
-                <td className={`st st-2 ${unjudged || (part && holds[i] !== 1) ? "muted" : holds[i] === 1 ? "ok" : "bad"}`} title={why(i)}>{status[i] === "virtual" ? "≈" : unjudged || (part && holds[i] !== 1) ? "–" : holds[i] === 1 ? "✓" : "✗"}</td>
+                <td className={`st st-2 ${unjudged || status[i] === "not_run" || (part && holds[i] !== 1) ? "muted" : holds[i] === 1 ? "ok" : "bad"}`} title={why(i)}>{status[i] === "virtual" ? "≈" : unjudged || status[i] === "not_run" || (part && holds[i] !== 1) ? "–" : holds[i] === 1 ? "✓" : "✗"}</td>
                 {groups.length > 0 && <td className="sw-chips">{groups.map((g, k) => masks[k][i]
                   ? <span key={g.id} className="sw-chip" style={{ background: category(g.color) }} title={g.name}>{g.name}</span> : null)}</td>}
                 {show.map((c) => {

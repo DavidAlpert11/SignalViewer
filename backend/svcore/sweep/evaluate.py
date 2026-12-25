@@ -977,6 +977,9 @@ def answer(p: Prepared, q: Dict) -> Dict:
     unknown = not_known(p, q, holds.astype(bool), able)  # a run gave no result and nothing that came back breaks a limit: neither holds nor fails (U4)
     if unknown.any():
         add("#unknown", unknown.astype(float), "result")
+    unstarted = _never_ran(p)
+    if unstarted.any():
+        add("#neverRan", unstarted.astype(float), "result")
     add("#rank", rank, "result")
     add("#runs", np.bincount(p.set_id, minlength=p.n_sets).astype(float), "result")
     where = is_ready(p) and bool(late.any())             # C4: some were measured in some scenarios only - in which, said beside each
@@ -1087,6 +1090,14 @@ def _not_whole(p: Prepared, complete: np.ndarray) -> Dict[str, int]:
     lack = ~complete & (p.covered < p.n_combos)
     sent = p.covered if p.sent is None else p.sent
     return {"missing": int((lack & (sent < p.n_combos)).sum()), "failed": int((lack & (sent >= p.n_combos)).sum())}
+
+
+def _never_ran(p: Prepared) -> np.ndarray:
+    """The sets none of whose runs started (the round was stopped before them): nothing went wrong with them."""
+    if p.rows is None or p.back is None or p.back.all():
+        return np.zeros(p.n_sets, bool)
+    other = np.bincount(p.set_id, weights=(np.asarray(p.rows.none).astype(str) != "not_run").astype(float), minlength=p.n_sets)
+    return other == 0
 
 
 def not_known(p: Prepared, q: Dict, holds: np.ndarray, complete: np.ndarray) -> np.ndarray:

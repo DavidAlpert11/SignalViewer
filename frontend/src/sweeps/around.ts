@@ -25,7 +25,7 @@ export function tickInput(s: Study, column: string, on: boolean, off: string[] =
   return put(s, { ...rest, not: on ? left : [...left, column] });
 }
 /** "azimuth 60, distance 1750" */
-export const setWords = (v: Record<string, unknown>): string => Object.entries(v).map(([k, x]) => `${k} ${x}`).join(", ");
+export const setWords = (v: Record<string, unknown>): string => Object.entries(v).filter(([, x]) => x !== null && x !== undefined).map(([k, x]) => `${k} ${x}`).join(", ");
 export const isAround = (s: Study | null | undefined): boolean => !!s?.next?.around?.of && (s.next.strategy ?? "near") === "near";
 /** Why a round around it would send nothing ("": it would). */
 export function aroundSaid(t: TFn, a: Around | null | undefined): string {

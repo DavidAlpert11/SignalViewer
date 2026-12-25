@@ -13,6 +13,7 @@
    SF-3 (owner, 2026-12-23): the same screen before round 1 and after any round (an input was added after round 2 and the
    screen for it was another one). With the study's own table open it also has what that table adds: the columns the
    program wrote that nobody named, its new columns, how many sets meet a limit, and what only the results use. */
+import { onlyWritten } from "../../sweeps/writtenRound";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp, type MenuItem } from "../../store";
@@ -156,9 +157,9 @@ export default function PlanColumns() {
     const v = Number(text.replace(/,/g, ""));
     if (!text || Number.isFinite(v)) editStudy((x) => setPlanLimit(x, col, op, text ? v : null));
   };
-  const sent = (study.history ?? []).reduce((a, h) => a + (h.proposals?.length ?? 0), 0) * r.combos;
+  const sent = (study.history ?? []).filter((h) => !onlyWritten(h)).reduce((a, h) => a + (h.proposals?.length ?? 0), 0) * r.combos;
   const about = (n: number) => (pool?.estimated ? t("plAbout", { n: fmtInt(n, lang) }) : fmtInt(n, lang));
-  const left = pool ? (pool.remaining_runs !== undefined && pool.runs !== null ? pool.remaining_runs : null)
+  const left = pool ? (pool.not_run_runs !== undefined && pool.runs !== null ? pool.not_run_runs : null)
     : r.fullRuns !== null ? Math.max(0, r.fullRuns - sent) : null;
   const countOf = (c: { name: string; count: number | null }) => c.count ?? pool?.params.find((x) => x.name === c.name)?.count ?? null;   // (the server answers a moment later)
   const seen = Object.fromEntries([...(guess?.params ?? []), ...(guess?.scenarios ?? [])].map((x) => [x.name, x.values]));

@@ -1555,7 +1555,8 @@ def goal_same(a: Optional[str], b: Optional[str], s: Optional[studies.Study] = N
 def goal_words(goal: Optional[str], s: Optional[studies.Study] = None) -> str:
     """A recorded goal for a reader: the objective and the limits (`min energy | overshoot<4`), the table's id only
     when the study has several."""
-    base = (goal or "").partition(GOAL_MORE)[0]
+    import re
+    base = re.sub(r'\bcol\("((?:[^"\\]|\\.)*)"\)', r"\1", (goal or "").partition(GOAL_MORE)[0])       # (a name as a person reads it)
     if s is not None and len(s.tables) == 1 and base.startswith(f"{s.tables[0].id}: "):
         base = base[len(s.tables[0].id) + 2:]
     return base.strip().rstrip("|").strip()
@@ -2571,6 +2572,11 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     # is another goal's number - not "the best", not "the answer"; the next round judges by the new one
     now = goal_of(s)
     round_now = _now_or_none(s) if running_now else None
+    # pressed, and the round is still being made: what is there is the one before it, which has ended (its point is there)
+    starting = running_now and busy(s) and not L.running(s) and bool(s.history) and (
+        L.only_written(s, s.history[-1]) or any(p.get("round") == s.history[-1].round for p in points(s)))
+    if starting:
+        round_now = None
     ranked: Dict[str, Any] = {}
     current = [goal_same(p.get("goal"), now, s) for p in pts]
     unaimed = bool(pts) and not current[-1] and no_goal(pts[-1].get("goal"))       # the last round had no goal: the first one is set now
@@ -2595,7 +2601,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
         best, score = top["values"], top["score"]
     if best is not None and "rows" in ranked:
         best, score = (top["values"], top["score"]) if top is not None else (None, None)
-    return {"study": s.name, "round": s.history[-1].round if s.history else 0, "running": running_now, "runner": other,
+    return {"study": s.name, "round": s.history[-1].round if s.history else 0, "running": running_now, "runner": other, "starting": starting,
             "converged": (reason == "converged" or (said is None and done)) and not changed,
             "exhausted": bool(last and last.get("exhausted")), "state": reason,
             "error": ERRORS.get(_key(s), ""),

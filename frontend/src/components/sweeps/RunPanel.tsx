@@ -339,7 +339,7 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
   const now = running ? p?.now ?? null : null, sent = useSentRound();
   const typed = !running && !left && (!first && !again || outdated) ? nx?.typed : null;
   const runs = nx && nx.total > 0 && !running ? c!.runs : null, round = nx?.round || k;
-  const title = running ? t("rvTitleNow", { k }) : miss.length ? t("rcMissingTitle", { k }) : left ? t(cut?.why === "closed" ? "rvTitleClosed" : cut?.why === "not_started" ? "rvTitleNotStarted" : cut?.why === "disk_full" ? "rvTitleDisk" : "rvTitleStopped", { k: cut?.round ?? round })
+  const title = running ? (p?.starting ? t("rvTitleStarting") : t("rvTitleNow", { k })) : miss.length ? t("rcMissingTitle", { k }) : left ? t(cut?.why === "closed" ? "rvTitleClosed" : cut?.why === "not_started" ? "rvTitleNotStarted" : cut?.why === "disk_full" ? "rvTitleDisk" : "rvTitleStopped", { k: cut?.round ?? round })
     : !runs ? t("rcRoundN", { k: round }) : runs === 1 ? t("rvTitleOne", { k: round }) : t("rvTitleRuns", { k: round, n: fmtInt(runs, lang) });
   const time = before(t, nx?.estimate);
   const back = cut ? { n: cut.back, of: cut.sent } : left && report?.round === round ? { n: report.back, of: report.sent } : null;

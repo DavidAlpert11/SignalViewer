@@ -6,6 +6,7 @@ export const en = {
   tpRuns: "{n} runs",
   tpRows: "{n} rows",
   tpBest: "best {v}",
+  tpBestScore: "best score {v}", tpStarScore: "score {v}",
   tpAllRan: "all its rows ran in the rounds too", tpNoneIn: "none of its rows is in the calculation",
   tpBestNew: "best of its {n} new rows",
   tpHold: "{n} meet the limits",

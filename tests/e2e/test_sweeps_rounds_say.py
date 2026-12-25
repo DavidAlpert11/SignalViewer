@@ -1,7 +1,9 @@
 """Studies run from the app in rounds, as a checker walked them (2026-12-24): what Run, Data, Results and Columns say of the rounds is so -
 one goal is one goal again after the second was taken back, a round run by hand is a round like the others, counts are whole numbers,
 and no raw word is shown."""
+import json
 import os
+import sys
 
 import pytest
 
@@ -203,3 +205,56 @@ def test_an_example_opened_again_keeps_the_rounds_run_in_it(pg):
     toast = pg.locator(".toast", has_text="you ran in this example before is kept")
     toast.locator("button", has_text="Open").click()
     pg.wait_for_function(f"{STUDY}.path === {mine!r} && {STUDY}.study.history.length === 1")
+
+
+def test_names_with_a_space_and_a_unit_in_a_study_run_from_the_app(pg, tmp_path):
+    """B5: an input "peak load" and a result "miss [m]" - sent, read back, limited, aimed at, and a next round around the best."""
+    (tmp_path / "prog.py").write_text(
+        "import csv, os, sys\na = sys.argv[1:]\nout, p = a[0], dict(zip(a[1::2], map(float, a[2::2])))\nos.makedirs(os.path.dirname(out), exist_ok=True)\n"
+        "with open(out, 'w', newline='') as f:\n    w = csv.writer(f); w.writerow([*p, 'miss [m]', 'top speed']); w.writerow([*p.values(), abs(p['peak load'] - 30) + p['wind'], p['peak load'] * 2])\n")
+    study = {"version": 1, "name": "names", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "roles": {"miss [m]": "output", "top speed": "output", "wind": "scenario"},
+                                                        "constraints": ['col("top speed") < 90'], "objective": {"expr": 'col("miss [m]")', "sense": "min"}}],
+             "shared": [{"name": "peak load"}], "search": {"params": {"peak load": {"text": "10:10:60"}}}, "start": {"scenarios": {"T1": {"wind": [0, 5]}}, "pick": {"how": "all"}},
+             "launcher": {"submit": [sys.executable, "{{study_dir}}/prog.py", "{{results_dir}}/stat_{{run_id}}.csv", "{{param_pairs}}"], "submit_mode": "run", "local_workers": 2,
+                          "results": {"dir": "{{round_dir}}/results", "pattern": "stat_*.csv"}}}
+    f = tmp_path / "names.svstudy.json"
+    f.write_text(json.dumps(study))
+    bad = []
+    pg.on("response", lambda r: bad.append((r.status, r.url, r.text()[:200])) if r.status >= 400 and "/api/sweep" in r.url else None)
+    pg.locator(".areas .area-btn", has_text="Sweeps").click()
+    pg.evaluate("p => window.__svRequestStudy(p)", str(f))
+    pg.wait_for_function(f"{STUDY}.study?.name === 'names'")
+    _flow(pg, "next")
+    _round(pg, 1)
+    head = _plain(pg.locator(".fr-say").inner_text())
+    assert "peak load 30" in head and "miss [m] 5" in head and "top speed" in head, head
+    assert "at most 90" in head or "below 90" in head or "under 90" in head or "< 90" in _plain(pg.locator(".ck-line").inner_text()), head
+    _flow(pg, "next")
+    _round(pg, 2)
+    assert pg.evaluate(f"{STUDY}.study.history[1].proposals.every((p) => p.state === 'done')")
+    assert pg.evaluate("window.__svSweeps.col('peak load').values.length") > 6
+    _flow(pg, "data")
+    _idle(pg)
+    text = _plain(pg.locator(".sw-study-wrap").inner_text())
+    assert "empty column" not in text and not bad, (bad, text[:600])
+
+
+def test_a_round_after_one_that_was_only_written(pg):
+    """B6, 8, 9, 14, 15: round 2 written, round 3 run - each screen says so, and nothing "did not come back"."""
+    _open_case(pg, "next_near")
+    _round(pg, 1)
+    _flow(pg, "next")
+    pg.locator(".rm-more").click()
+    pg.locator(".menu.ctx button", has_text="Advanced").click()
+    pg.locator(".rc-write").click()
+    pg.wait_for_selector(".rc-written")
+    pg.locator(".rc-run:enabled").click()
+    pg.wait_for_selector(".rn-answer:has-text('Starting the runs'), .rn-answer:has-text('Round 3 is running')")
+    pg.wait_for_function(f"!{STUDY}.loopProgress?.running && {STUDY}.study.history.length === 3 && {STUDY}.loopProgress?.points.at(-1)?.round === 3", timeout=120000)
+    _settled(pg)
+    head = _plain(pg.locator(".sw-study-wrap").inner_text())
+    assert "did not come back" not in head and "Round 2 is written, not sent" in head, head[:900]
+    pg.wait_for_function("(window.__sv.state().toasts ?? []).some((x) => /^Round 3 came back/.test(x.text))")
+    _flow(pg, "next")
+    _run_tab(pg, "rounds")
+    assert "24 written, not sent" in _plain(pg.locator(".lp-rounds tr[data-round='2']").inner_text())

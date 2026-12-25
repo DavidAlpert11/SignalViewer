@@ -423,7 +423,7 @@ def _summary_branches(s: studies.Study, preview: int, pick: Optional[Dict[str, A
     if not parts:
         return _summary(s, preview, pick)
     add = lambda k: (None if any(p.get(k) is None for _, p in parts) else sum(p[k] for _, p in parts))   # noqa: E731
-    out: Dict[str, Any] = {k: add(k) for k in ("sets", "runs", "remaining", "remaining_runs", "raw") if k in parts[0][1]}
+    out: Dict[str, Any] = {k: add(k) for k in ("sets", "runs", "remaining", "remaining_runs", "not_run_runs", "raw") if k in parts[0][1]}
     out.update({"estimated": any(p.get("estimated") for _, p in parts), "combos": parts[0][1]["combos"],
                 "continuous": any(p["continuous"] for _, p in parts), "taken": sum(p["taken"] for _, p in parts),
                 "scenarios": parts[0][1].get("scenarios")})
@@ -445,9 +445,17 @@ def _summary_branches(s: studies.Study, preview: int, pick: Optional[Dict[str, A
 
 
 def _summary(s: studies.Study, preview: int = 0, pick: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    from svcore import launcher
     pool = of_study(s)
+    count = pool.count()
+    count["not_run_runs"] = count.get("remaining_runs")
+    waiting = [r.round for r in s.history if launcher.only_written(s, r)]
+    if waiting and count["not_run_runs"] is not None:   # only written, nobody sent them: not chosen again, and not run either
+        all_, pool.taken = pool.taken, taken_sets(s, pool.names, waiting)
+        count["not_run_runs"] = pool.count()["remaining_runs"]
+        pool.taken = all_
     out: Dict[str, Any] = {
-        **pool.count(), "combos": pool.combos, "continuous": pool.continuous,
+        **count, "combos": pool.combos, "continuous": pool.continuous,
         "params": [{"name": a.name, "count": a.count, "link": a.link or None,
                     **({"min": a.lo, "max": a.hi} if a.values is None else {})} for a in pool.axes],
         "taken": len(pool.taken),

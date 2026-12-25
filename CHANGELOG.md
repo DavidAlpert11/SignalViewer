@@ -77,6 +77,12 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **No result file is ever deleted or written over.** *Run the written files* runs the round that was written, never another. Emptying a results folder, running a run again and *Start over* move the files that were there into `old_<date>`, beside the folder.
 - **An example opened again keeps the rounds you ran in it:** it opens in a copy beside them, with the way back to them.
 - **Naming an input after typing its values keeps the values.**
+- **A round that was only written is said to be that**, whatever ran after it: in Rounds so far, the Journal, Results and the count of runs not run yet.
+- **A stopped round says which runs never started.** They are not failures: no red mark, no "failed", and *Run the 27 that are missing* sends them.
+- **Run says "Starting the runs…"** until the new round is there, not the round before it; the message that a round came back names the right round, and only when results came.
+- **Rounds so far** names the round of the very combination it stars when several give the same, and its column says *best up to then*.
+- **Goals on names with a space or a unit** ("miss [m]") in studies of before are read, and shown by their name.
+- A weighted score is called a score on the rounds; small changes are written without powers of ten.
 - **Design choices: *Look closer around ★* runs.** An input that the other choice has is empty in the round, never NaN; a study stopped by it opens and goes on. A round that could not be started says why, not "the app was closed".
 - **The first preview of a report with a map comes sooner** where the detailed offline map covers it (the ballistics lecture's map tiles take a bit over half the computing they took); the map is the same, pixel for pixel.
 

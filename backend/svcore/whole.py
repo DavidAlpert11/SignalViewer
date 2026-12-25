@@ -189,7 +189,7 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None, round_: Opti
         return None
     of = {p.run_id: p for p in r.proposals}
     bad = [x for x in st["runs"] if x["state"] in ("failed", "missing") and x["live"] not in ("far", "unmatched")
-           and (x.get("why") or {}).get("code") != "stopped" and x["run_id"] in of
+           and (x.get("why") or {}).get("code") not in ("stopped", "not_started") and x["run_id"] in of
            and of[x["run_id"]].state != "done"]          # (its rows are in the table; only its files are gone)
     if not bad:
         return None

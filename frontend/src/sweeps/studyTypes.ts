@@ -160,7 +160,7 @@ export interface StudyReq { study_path?: string; study?: Study; folder?: string;
 /** EV1 /api/sweeps/pool: the envelope as a pool (svcore/run_pool.py) - never listed, counted. `sets` null: a continuous
  *  range (no step) - no count; `estimated`: the conditions checked on a sample only (a pool over 5 M sets). */
 export interface PoolSummary {
-  sets: number | null; runs: number | null; remaining: number | null; remaining_runs?: number; estimated: boolean; raw: number | null;
+  sets: number | null; runs: number | null; remaining: number | null; remaining_runs?: number; /** with those only written: chosen already, not run */ not_run_runs?: number | null; estimated: boolean; raw: number | null;
   combos: number; continuous: string[]; taken: number;
   params: { name: string; count: number | null; link: string | null; min?: number; max?: number }[];
   pick?: { sets: number; runs: number; checked: number; capped: boolean; preview: Values[] };
@@ -274,7 +274,7 @@ export interface LauncherStatusResult {
     /** RB-1: why a run failed when its exit code does not say (its result file is no result, its time limit) - the server's sentence */
     reason?: string;
     /** C3: the same as a code */
-    why?: { code: "exit" | "stopped" | "marker" | "no_file" | "not_back" | "far" | "unmatched"; exit?: number; said?: string; column?: string; sent?: number | string | null; back?: number | string | null } }[];
+    why?: { code: "exit" | "stopped" | "not_started" | "marker" | "no_file" | "not_back" | "far" | "unmatched"; exit?: number; said?: string; column?: string; sent?: number | string | null; back?: number | string | null } }[];
   duplicates: number; timed_out: boolean; finished: boolean;
   /** EV3: rows in the results folder that match no run (kept in the table, matched = 0) */
   unmatched?: number;
@@ -289,6 +289,7 @@ export interface Estimate { basis: "test_run" | "rounds" | "this_round"; per_run
 export interface BestSoFar { values: Values; score: number; results?: Record<string, number> | null }
 export type RoundNow = NonNullable<LoopProgress["now"]>;
 export interface LoopProgress {
+  /** Run was pressed and the round is still being made: what is there is the one before it */ starting?: boolean;
   study: string; round: number; running: boolean; converged: boolean; exhausted: boolean;
   state: "" | "running" | "converged" | "exhausted" | "stopped" | "error" | "target" | "max_rounds" | "max_runs" | "time"; error: string;
   /** U4: the round that runs now - waiting is not running. known false: a farm's or a wrapper's runs, only `running` is told */

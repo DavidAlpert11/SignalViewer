@@ -486,9 +486,10 @@ const typing = (): boolean => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeEl
 /** Every round ends in Results by itself (SF, the owner, 2026-12-23; SR11 before it): a round came back and no more are
  *  coming - who waits on Run or Results sees every round's runs in Results at once. Who went to another step meanwhile,
  *  or is typing the next round's values, gets a notice with *Show in Results*; so does everyone while more rounds come. */
-async function laterResultsIn(running: boolean, asked: number): Promise<void> {
-  const s = get(), n = s.loopProgress?.points.length ?? 0;
-  if (!n || !s.study || !useSweeps.getState().studies.length) return;
+async function laterResultsIn(running: boolean, asked: number, came: boolean): Promise<void> {
+  // the round by its number (one that was written and not sent, or gave nothing, has no point); nothing new came: nothing is said to have
+  const s = get(), n = s.loopProgress?.points.at(-1)?.round ?? 0;
+  if (!n || !came || !s.study || !useSweeps.getState().studies.length) return;
   const lang = useApp.getState().lang, one = s.study.tables.length === 1;
   const show = async () => { await showStudyTable(s.study!.tables[0].id); goFlow("results"); };
   const waiting = (stepNow() === "next" || stepNow() === "results") && onStudy(useSweeps.getState()) && !typing();
@@ -886,6 +887,7 @@ let landed = "";
 /** What came back so far, as one word: the rounds with a point and the runs that are done - a round gone on with has no new point
  *  and new results all the same (U7). */
 const cameBack = (p: LoopProgress | null | undefined): string => `${p?.points.length ?? 0}/${p?.points.at(-1)?.runs ?? 0}`;
+const doneOf = (x: string): number => Number(x.split("/")[1] ?? 0);
 export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | "go_on" | "reset", clean?: boolean, more?: LoopMore): Promise<void> {
   set({ error: "" });
   const my = doc;
@@ -982,7 +984,7 @@ function pollLoop(): void {
           // its first table opens in Results; with another table open already, it comes in as a later round's does
           if (!useSweeps.getState().studies.length) void firstResultsIn().catch(notifyError);
           else void followWholeTables().catch(() => { /* the table stays as shown; Refresh reads it */ })
-            .then(() => (isDoc(my) ? laterResultsIn(p.running, asked) : undefined)).catch(notifyError);
+            .then(() => (isDoc(my) ? laterResultsIn(p.running, asked, doneOf(cameBack(p)) > doneOf(before)) : undefined)).catch(notifyError);
         }
         if (!p.running && isUnsaved()) void progressOfEdit();
       }

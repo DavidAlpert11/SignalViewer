@@ -34,7 +34,7 @@ export function besideWords(t: TFn, s: Study, p: Own): string {
   const b = p.beside;
   if (!p.stands || !b || !b.all) return "";
   const v = { hold: b.hold, run: b.run, all: b.all };
-  return p.stands === "unknown" ? t(b.run && b.hold === b.run ? (one(s) ? "rhNotKnownAll1" : "rhNotKnownAll") : one(s) ? "rhNotKnown1" : "rhNotKnown", v) : t(one(s) ? "rhBeside1" : "rhBeside", v);
+  return p.stands === "unknown" ? t(b.run === 1 && b.hold === 1 ? (one(s) ? "rhNotKnownOne1" : "rhNotKnownOne") : b.run && b.hold === b.run ? (one(s) ? "rhNotKnownAll1" : "rhNotKnownAll") : one(s) ? "rhNotKnown1" : "rhNotKnown", v) : t(one(s) ? "rhBeside1" : "rhBeside", v);
 }
 
 const MARKS: Record<NonNullable<ConclusionHead["mark"]>, Mark> = { star: "ok", none: "circle", luck: "luck", chosen: "check" };

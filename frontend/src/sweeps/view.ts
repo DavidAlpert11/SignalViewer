@@ -149,7 +149,7 @@ export function axisChoices(s: Study): string[] {
   const { cols } = modeColumns(s);
   const out: string[] = [];
   for (const c of cols.values()) {
-    if (c.name === "#set" || c.name === "#row" || c.name === "#group" || c.name === "#apart" || c.name === "#first" || c.name === "#unknown") continue;
+    if (c.name === "#set" || c.name === "#row" || c.name === "#group" || c.name === "#apart" || c.name === "#first" || c.name === "#unknown" || c.name === "#neverRan") continue;
     const meta = s.answer?.sets.find((x) => x.name === c.name);
     if (s.view.hideConstant && meta?.constant) continue;
     if (s.view.hideFlat && meta?.flat) continue;
@@ -296,7 +296,7 @@ export function presetChoices(t: TFn, s: Study, available: string[], keys: Recor
 
 /** always in the table, kept in view when it scrolls (SetsTable draws them itself) */
 export const TABLE_FIXED = ["#rank", "#holds"];
-const NOT_IN_TABLE = new Set(["#set", "#row", "#judged", "#apart", "#first", "#unknown", ...TABLE_FIXED]);
+const NOT_IN_TABLE = new Set(["#set", "#row", "#judged", "#apart", "#first", "#unknown", "#neverRan", ...TABLE_FIXED]);
 /** The columns a table starts with: the parameters, the goal, each condition's worst case and
  *  margin, the scores there are, and how many combinations ran. */
 function defaultTableColumns(s: Study): string[] {

@@ -28,6 +28,8 @@ export const chipName = (t: TFn, c: Chip): string => (c.round !== undefined ? t(
 
 export const valueText = (v: unknown): string => (typeof v === "number" ? fmtValue(v) : String(v ?? "–"));
 export const setText = (v: Record<string, unknown>): string => ltr(Object.entries(v).filter(([, x]) => x !== null && x !== undefined).map(([k, x]) => `${k} = ${valueText(x)}`).join(", "));
+/** its number is a weighted score, not a value of the goal */
+export const scored = (b: ChipBest | null | undefined): boolean => b?.score !== null && b?.score !== undefined;
 /** the number a best is known by: the weighted score where there is one */
 export const bestNumber = (b: ChipBest | null | undefined): string => (!b ? "–" : ltr(valueText(b.score ?? b.goal)));
 

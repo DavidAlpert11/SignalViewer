@@ -57,7 +57,9 @@ def study_head(req: StudyReq):
     """W9: the head of the study's conclusion (svcore/sweep/headline.py) - what the card of the best run prints while no table is open."""
     from svcore.sweep.from_study import conclusion_of_study
     try:
-        return {"head": conclusion_of_study(study_of(req))["head"]}
+        c = conclusion_of_study(study_of(req))
+        # best: the combination the head stars - of several that give the same, the ranking's first may be another one
+        return {"head": c["head"], "best": (c.get("best") or {}).get("values")}
     except (sweeps_common.StudyError, ValueError) as e:
         fail(400, str(e))
 
