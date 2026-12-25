@@ -168,21 +168,39 @@ def go_on_anyway(s: studies.Study) -> bool:
 _LOOKED: Dict[str, float] = {}
 _CUT: Dict[str, float] = {}                 # studies whose round the app left in the middle: looked at again, a few seconds apart
 LOOK_AGAIN_S = 3.0
+LATE_FOR_S = 900.0                          # how long a round that ended is looked at again for results that come late
+
+
+def _late(path: str) -> List[int]:
+    return [k for k, since in (L.LATE.get(path) or {}).items() if time.time() - since < LATE_FOR_S]
+
+
+def _landed(s: studies.Study, k: int) -> bool:
+    """More of a round's results are there than the study has."""
+    r = next((x for x in s.history if x.round == k), None)
+    return r is not None and L.status(copy.deepcopy(s), k, collect=False, save=False)["counts"]["done"] > sum(p.state == "done" for p in r.proposals)
 
 
 def _came_since(path: str) -> bool:
     """A round the app was closed in: a run it had started may go on without it, and its result be there only now. Only looked at."""
-    if time.time() - _CUT.get(path, float("inf")) < LOOK_AGAIN_S:
+    if time.time() - _CUT.get(path, 0.0) < LOOK_AGAIN_S:
         return False
     try:
         s = studies.load(path)
         saved = sum(q.state == "done" for q in s.history[-1].proposals) if s.history else 0
-        now = interrupted(s)                                      # (looks at the files too: `back` is as they are)
         rec = L._read_record(L.round_dir(s, s.history[-1])) if s.history else {}
+        if any(_landed(s, k) for k in _late(path)):               # it ended, and a run that ended well had no result yet
+            _CUT[path] = time.time()
+            return True
+        if _late(path):
+            _CUT[path] = time.time()
+            if (rec.get("interrupted") or {}).get("why") != "closed":
+                return False
         if (rec.get("interrupted") or {}).get("why") != "closed":
             _CUT.pop(path, None)
             return False
         _CUT[path] = time.time()
+        now = interrupted(s)                                      # (looks at the files too: `back` is as they are)
         if now is None:                                           # every run of it came
             _CUT.pop(path, None)
         return now is None and saved < len(s.history[-1].proposals) or now is not None and now["back"] > saved
@@ -197,7 +215,7 @@ def settle(path: str) -> None:
     path = os.path.abspath(path)
     lock = study_lock.lock_file(path)
     if study_lock.held(path) or study_lock.runner(path) is not None or (
-            path in _LOOKED and not os.path.exists(lock) and not (path in _CUT and _came_since(path))):
+            path in _LOOKED and not os.path.exists(lock) and not ((path in _CUT or path in L.LATE) and _came_since(path))):
         return
     try:
         s = studies.load(path)
@@ -205,6 +223,10 @@ def settle(path: str) -> None:
         if s.demo is not None or not s.history or busy(s):
             return
         with study_lock.running(path):                           # nobody starts it meanwhile; a dead lock is taken over, and released
+            for k in _late(path):
+                if _landed(s, k):
+                    read_round(s, k)
+                    s = studies.load(path)
             s = _settle_rounds(s)
         # (by what the study has: a result that lands between that look and this one is one to come back for too)
         last = s.history[-1]
@@ -212,6 +234,32 @@ def settle(path: str) -> None:
             _CUT[path] = time.time()
     except (OSError, ValueError, study_lock.StudyBusy, L.LauncherError, sweeps_common.StudyError):
         return
+
+
+def read_round(s: studies.Study, k: int) -> Dict[str, Any]:
+    """A round's results read again (*Read the results again*, or by itself when they came late): its table, its point - so its best is said beside the others' -
+    and what was said of a round that gave nothing is no longer said. The round's report."""
+    rep = L.merge(s, k)
+    s = studies.load(s.path) if s.path else s
+    r = L.get_round(s, k)
+    if any(p.state == "done" for p in r.proposals):
+        at = replace(s, history=[x for x in s.history if x.round <= k])
+        try:
+            append_point(s, measure(at))
+        except (sweeps_common.StudyError, ValueError):       # no goal yet, or a table that cannot be ranked: the round is read all the same
+            pass
+        if r is s.history[-1]:
+            ERRORS.pop(_key(s), None)
+    return rep
+
+
+def last_said(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """The last round that was sent, as it is now: {round, sent, back, stopped} - what every notice of a round's end is made of."""
+    r = next((x for x in reversed(s.history) if not L.only_written(s, x)), None)
+    if r is None:
+        return None
+    states = [p.state for p in r.proposals]
+    return {"round": r.round, "sent": len(states), "back": states.count("done"), "stopped": bool(L._read_record(L.round_dir(s, r)).get("stopped_at"))}
 
 
 def _settle_rounds(s: studies.Study) -> studies.Study:
@@ -534,7 +582,7 @@ def upcoming(s: studies.Study, ask: bool = False) -> Upcoming:
         runs = [q for q in last.proposals if not left or q.run_id in left]
         names = start_names(c)                  # a combination is the chosen values: its scenarios are not others of it
         own = {t.id: {o: n for o, n in t.rename.items()} for t in c.tables}
-        n = len({tuple(str({own.get(q.table, {}).get(x, x): v for x, v in q.values.items()}.get(y)) for y in names) for q in runs})
+        n = len({tuple(studies.same_cell({own.get(q.table, {}).get(x, x): v for x, v in q.values.items()}.get(y)) for y in names) for q in runs})
         return Upcoming(c, last.round, "resend" if left else "again", runs, len(runs), n, round_edit.fingerprint(last.round, runs, len(runs)))
     c = replace(_scaled(s), history=list(s.history[:-1] if outdated(s) else s.history))
     k = max((r.round for r in c.history), default=0) + 1
@@ -600,13 +648,16 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
     rs = rs if rs is not None else round_edit.rows(up.study, up.runs, None)
     n = round_edit.counts(rs)
     apart = _held(up, rs)
+    # (the combinations of the runs that will be sent: 7 ticked of 8 are 7)
+    names, whole_ = start_names(up.study), len(rs) >= up.total
+    sets_on = len({tuple(studies.same_cell(r.values.get(c)) for c in names) for r in rs if not r.off}) if whole_ else up.sets - (apart["sets"] if apart else 0)
     bad = [r for r in rs if r.problem]
     tables = sorted({r.table for r in rs})
     return {**out, "kind": up.kind, "round": up.round, "proposal": up.proposal, "stale": stale, "offset": offset, "total": up.total + len(rs) - len(up.runs),
             "shown": len(rs), "last": max((r.n for r in rs if not r.added), default=0), "rows": _with_new(s, up, rs[offset:offset + limit]), "columns": round_edit.columns(up.study, up.runs),
             "tables": tables if len(tables) > 1 else [], "editable": up.kind != "resend" and up.total <= round_edit.EDIT_CAP,
             "problems": [{"n": r.n, "at": i, **(r.problem or {})} for i, r in enumerate(rs) if r.problem][:5], "problem_count": len(bad),
-            "counts": {"runs": up.total + n["added"] - n["off"] - (apart["runs"] if apart else 0), "sets": up.sets - (apart["sets"] if apart else 0), **n}, "held": apart, **_said_of(s, up),
+            "counts": {"runs": up.total + n["added"] - n["off"] - (apart["runs"] if apart else 0), "sets": sets_on, **n}, "held": apart, **_said_of(s, up),
             "estimate": night.estimate(s, up.total + n["added"] - n["off"] - (apart["runs"] if apart else 0)),         # U4: before the press
             "set_runs": _set_runs(up, rs, {id(r) for r in rs[offset:offset + limit]}),
             "complete": whole.offered(s, up) if up.kind == "new" else None,          # V3
@@ -632,7 +683,7 @@ def _held(up: Upcoming, rs: List[round_edit.Row]) -> Optional[Dict[str, Any]]:
     of: Dict[Any, List[bool]] = {}
     for r in rs:
         if not r.added:
-            of.setdefault(tuple(str({**r.values, **r.was}.get(n)) for n in names), []).append(r.n in gone)
+            of.setdefault(tuple(studies.same_cell({**r.values, **r.was}.get(n)) for n in names), []).append(r.n in gone)
     return {"runs": len(gone), "sets": sum(1 for x in of.values() if all(x)), "rounds": sorted({int(r.ran) for r in rs if r.n in gone and r.ran is not None})}
 
 
@@ -667,7 +718,7 @@ def _set_runs(up: Upcoming, rs: List[round_edit.Row], page: set) -> List[List[in
     shown: Dict[Any, None] = {}
     for r in rs:
         v = {**r.values, **r.was}
-        key = ("added", r.n) if r.added else tuple(str(v.get(n)) for n in names)
+        key = ("added", r.n) if r.added else tuple(studies.same_cell(v.get(n)) for n in names)
         by.setdefault(key, []).append(r.n)
         if id(r) in page:
             shown[key] = None
@@ -782,7 +833,9 @@ def _write_next(s: studies.Study, shown: Optional[str]) -> Dict[str, Any]:
     up = upcoming(s)
     _as_shown(up, shown, "written")
     one = bool(s.history) and around.asked(s) is not None          # W4: around one combination - nothing left there is said, not another round
-    if up.kind != "new" and not (one and up.kind == "exhausted"):
+    if up.kind in ("again", "resend"):               # it is there already: its files are the ones to run
+        if branches.tree(s) is not None or any(isinstance(v, str) for p in s.history[-1].proposals for v in p.values.values()):
+            raise L.LauncherError(f"Round {up.round} is not done: its runs that gave no result are next, and its files are in {s.history[-1].folder}. Nothing new was written.")
         return next_sets.next_runs(s, write=True)
     if up.kind != "new":
         return {"study": s.name, "round": up.round, "written": False, "folder": "", "files": [], "candidates": [], "runs": [],
@@ -831,7 +884,7 @@ def _add_round(s: studies.Study, k: int, rs: List[round_edit.Row], extra: Dict[s
                                                folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=extra))
     studies.save(s)
     names = start_names(s)
-    return {"round": k, "candidates": len({tuple(str(r.values.get(n)) for n in names) for r in rs if not r.off}), "runs": len(runs) - twice,
+    return {"round": k, "candidates": len({tuple(studies.same_cell(r.values.get(n)) for n in names) for r in rs if not r.off}), "runs": len(runs) - twice,
             "exhausted": False}
 
 
@@ -1030,10 +1083,10 @@ def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]]
     except sweeps_common.StudyError as e:
         raise L.LauncherError(str(e)) from None
     def same(tid: str, vals: Dict[str, Any]) -> Any:
-        return tid, tuple(sorted((n, repr(round(float(v), 9)) if isinstance(v, (int, float)) and not isinstance(v, bool)
-                                          else repr(v)) for n, v in vals.items()))
+        return tid, studies.same_values(vals)
     # a run already waiting is not asked for twice - in a round that is written, or runs (one that was stopped keeps "pending" on what never ran)
-    waits = [r for r in s.history if L.only_written(s, r) or L.running(s, r.round)]
+    # - unless these rounds' lost runs were asked for by their number: a round that is only written sends nothing by itself, and the button counted them
+    waits = [r for r in s.history if L.only_written(s, r) and not (again and rounds) or L.running(s, r.round)]
     pend = {same(p.table, p.values) for r in waits for p in r.proposals if p.state in ("pending", "submitted")}
     runs = []
     for tid, vals in todo:
@@ -1050,7 +1103,7 @@ def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]]
                 except (L.LauncherError, OSError, ValueError):
                     continue
     raw = {shared: col for t in s.tables for col, shared in t.rename.items()}
-    sets = {tuple(str(p.values.get(raw.get(n, n))) for n in start_names(s)) for p in runs}
+    sets = {tuple(studies.same_cell(p.values.get(raw.get(n, n))) for n in start_names(s)) for p in runs}
     twice = studies.add_round(s, studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
                                                folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs,
                                                extra={"strategy": "again" if again else "missing", "runs": len(runs)}))
@@ -1064,7 +1117,7 @@ def _set_key(s: studies.Study, vals: Dict[str, Any]) -> tuple:
     out = []
     for n in start_names(s):
         v = vals.get(n) if vals.get(n) is not None else vals.get(raw.get(n, n))
-        out.append(round(float(v), 9) if isinstance(v, (int, float, np.number)) and not isinstance(v, bool) else str(v))
+        out.append(studies.same_cell(v))
     return tuple(out)
 
 
@@ -1193,7 +1246,7 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
     gone = ran_before.take_out(r)
     if gone:
         names, own = start_names(now), {t.id: {c: o for o, c in t.rename.items()} for t in now.tables}
-        every = {tuple(str(q.values.get(own.get(q.table, {}).get(n, n))) for n in names) for q in r.proposals}
+        every = {tuple(studies.same_cell(q.values.get(own.get(q.table, {}).get(n, n))) for n in names) for q in r.proposals}
         apart = ran_before.said(gone, names, own)
         if not r.proposals:
             now.history.pop()
@@ -1333,9 +1386,9 @@ def _engine(s: studies.Study, how: str, manual: Optional[Dict[str, Any]], k: int
         if how == "near":
             r = next_sets.next_runs(s, write=False, round_no=k, held=True)
             seen, rows = set(), []
-            for run in r.get("runs") or []:
-                row = [run["values"].get(n) for n in names]
-                key = tuple(str(x) for x in row)
+            for one in r.get("candidates") or []:             # (by the study's names: a run says a renamed input by the program's - and it was sent without it)
+                row = [one["values"].get(n) for n in names]
+                key = tuple(studies.same_cell(x) for x in row)
                 if key not in seen:
                     seen.add(key)
                     rows.append(row)
@@ -1378,7 +1431,7 @@ def _given_sets(s: studies.Study, names: List[str], given: List[Any]) -> Any:
             raise L.LauncherError(f"Set {i + 1} of the round gives no value for {', '.join(miss)} - every set needs one "
                                   f"for each parameter the study varies ({', '.join(names)}).")
         row = [g[n] for n in names]
-        key = tuple(str(x) for x in row)
+        key = tuple(studies.same_cell(x) for x in row)
         if key not in seen:                          # the same set twice runs once
             seen.add(key)
             rows.append(row)
@@ -1396,11 +1449,21 @@ def _propose_branches(s: studies.Study, how: str, manual: Optional[Dict[str, Any
     if not paths:
         raise L.LauncherError("Every branch of the design choices is stopped: start one again in Run > Advanced (Branches of the design choices).")
     per, counts, notes = [], {}, {}
+    given = manual["sets"] if how == "manual" and manual and isinstance(manual.get("sets"), list) else None
+    if given is not None:                            # exactly these, each to its own choice - also one that was stopped: a person asked for it
+        paths = [p for p in branches.all_branches(s) if any(branches.matches(branches.named(s, g), p) for g in given)]
+        lost = [g for g in given if not any(branches.matches(branches.named(s, g), p) for p in paths)]
+        if lost:
+            cols = ", ".join(sorted(branches.tree_columns(branches.tree(s))[0]))
+            raise L.LauncherError(f"{len(lost)} of the {len(given)} combinations given do not say which design choice they are of ({cols}), so nothing was sent. "
+                                  f"The first: {', '.join(f'{c} {v}' for c, v in lost[0].items() if v is not None) or 'an empty one'}.")
     for path in paths:
         b = branches.view(s, path)
         lab = path_label(path)
         try:
-            if not any(r.proposals for r in b.history) and _branch_empty(b):
+            if given is not None:
+                names, sets, _ = _given_sets(b, start_names(b), [g for g in given if branches.matches(branches.named(s, g), path)])
+            elif not any(r.proposals for r in b.history) and _branch_empty(b):
                 names, sets, _ = start_sets(b)
             else:
                 m = manual
@@ -1409,6 +1472,8 @@ def _propose_branches(s: studies.Study, how: str, manual: Optional[Dict[str, Any
                     m = {**manual, "envelope": {n: t for n, t in manual["envelope"].items() if keep(n)}}
                 names, sets, _ = _engine(b, how, m, k)
         except (L.LauncherError, sweeps_common.StudyError) as e:
+            if given is not None:                    # all of what was ticked, or nothing
+                raise
             notes[lab] = str(e)
             continue
         rows = [list(x) for x in (sets.to_numpy() if hasattr(sets, "to_numpy") else sets)]
@@ -2691,7 +2756,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     return {"study": s.name, "round": round_now["round"] if round_now else s.history[-1].round if s.history else 0, "running": running_now, "runner": other, "starting": starting,
             "converged": (reason == "converged" or (said is None and done)) and not changed,
             "exhausted": bool(last and last.get("exhausted")), "state": reason,
-            "error": ERRORS.get(_key(s), ""),
+            "last": last_said(s), "error": ERRORS.get(_key(s), ""), "arriving": bool(s.path) and any(time.time() - x < 120 for x in (L.LATE.get(os.path.abspath(s.path)) or {}).values()),      # the page looks again by itself
             "written": None if running_now else L.written_now(s),       # a round nobody sent, and how many of its results are there all the same
             "again": nothing_back(s),            # the next press sends the last round again (none of it came back)
             "outdated": not running_now and outdated(s),             # ... made anew: its columns are not the study's any more

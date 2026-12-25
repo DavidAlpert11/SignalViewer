@@ -370,6 +370,8 @@ export const sweepApi = {
     call<{ sets: number[]; runs: number; total: number }>("/api/sweep/select", { id, question, ...sel }),
   exportRows: (id: string, question: WireQuestion, sel: { sets?: number[]; rows?: number[]; select?: RunSelection; values?: SetColumns }, path: string) =>
     call<{ path: string; rows: number }>("/api/sweep/export-rows", { id, question, ...sel, path }),
+  /** the app was started again under the open page: the table made again under its id */
+  reopen: (id: string, recipe: TableRecipe, name: string) => call<{ id: string; rows: number }>("/api/sweep/reopen", { id, recipe, name }),
   reload: (id: string) => call<SweepOpened>("/api/sweep/reload", { path: id }).then(opened),
   /** the file's first rows and how it is read now; nothing changes */
   fileRows: (id: string, path = "") => call<FileRows>("/api/sweep/read-as", { id, path, look: true }),

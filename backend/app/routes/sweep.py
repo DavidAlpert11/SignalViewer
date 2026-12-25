@@ -123,9 +123,9 @@ def open_table(path: str, progress=None) -> Dict:
     return out
 
 
-def _register(df, path: str, name: str, t0: float, recipe: Optional[Dict] = None):
+def _register(df, path: str, name: str, t0: float, recipe: Optional[Dict] = None, tid: str = ""):
     cols = sweep.describe(df)
-    tid = uuid.uuid4().hex[:12]
+    tid = tid or uuid.uuid4().hex[:12]
     recipe = recipe if recipe is not None else ({"path": path} if path else {})
     _TABLES[tid] = {"df": df, "path": path, "stat": _stat(path) if path else None, "recipe": recipe,
                     "stats": {f: _stat(f) for f in sweep.recipe_files(recipe)}}

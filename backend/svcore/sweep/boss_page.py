@@ -323,6 +323,8 @@ def _tried(t: Words, c: Dict[str, Any], more: bool = True) -> str:
     x = c.get("tried") or {}
     if not x.get("of"):
         return ""
+    if x.get("more") and x.get("said"):              # beside the values typed too: both counts, named - never "all 6 tried" of 11
+        return t.said(x["said"]) + (f" {t.said(x['short'])}" if x.get("short") else "")
     text = t("rvAllTried", n=t.n(x["n"])) if x["of"] == x["n"] else t("rvTried", n=t.n(x["n"]), of=t.n(x["of"]))
     text += t("rvTriedMore", n=t.n(x["more"])) if x.get("more") and more else ""
     return text[:1].upper() + text[1:] + "." + (f" {t.said(x['short'])}" if x.get("short") else "")

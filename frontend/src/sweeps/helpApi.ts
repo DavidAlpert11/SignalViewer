@@ -7,7 +7,7 @@ import type { Study } from "./studyTypes";
 /** something said: a code, what it is about, its English */
 export interface Said { code: string; args?: Record<string, unknown>; text?: string }
 
-export interface ReadValues {
+export interface ReadValues { /** words alone, for an input that takes numbers: it is a choice among them */ choice?: string;
   typed: string; text: string | null; kind: "range" | "list" | "open" | "text" | null; whole: boolean | null;
   values: (number | string)[]; count: number | null; last: number | string | null;
   ask: (Said & { choices: { text: string; step?: number; count: number }[] }) | null;

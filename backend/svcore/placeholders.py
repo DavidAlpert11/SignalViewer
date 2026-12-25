@@ -29,6 +29,19 @@ class PlaceholderError(ValueError):
     pass
 
 
+def ref(name: str) -> str:
+    """The placeholder of a column: its name as it is, and one the braces cannot hold (a quote, a brace, `: `) with those characters as \\uXXXX."""
+    plain = "{{" + name + "}}"
+    m = PLACEHOLDER.fullmatch(plain)
+    if m and m.group(1) == name and "\\" not in name:
+        return plain
+    return "{{" + "".join(c if c.isalpha() else f"\\u{ord(c):04x}" for c in name) + "}}"
+
+
+def _name(m: "re.Match[str]") -> str:
+    return re.sub(r"\\u([0-9a-f]{4})", lambda x: chr(int(x[1], 16)), m.group(1).strip())
+
+
 def fmt_for(path: str) -> str:
     """The escaping a template file's name asks for: .xml -> xml, .json -> json, else raw."""
     ext = os.path.splitext(path)[1].lower()
@@ -76,7 +89,7 @@ def _escape(v: Any, fmt: str) -> str:
 
 def names(template: str) -> List[str]:
     """The placeholders a template uses, each once, in order."""
-    return list(dict.fromkeys(m.group(1).strip() for m in PLACEHOLDER.finditer(template)))
+    return list(dict.fromkeys(_name(m) for m in PLACEHOLDER.finditer(template)))
 
 
 def render(template: str, values: Mapping[str, Any], fmt: str = "raw", where: str = "the template") -> str:
@@ -86,7 +99,26 @@ def render(template: str, values: Mapping[str, Any], fmt: str = "raw", where: st
         known = ", ".join(sorted(values)) or "none"
         raise PlaceholderError(f"{where}: unknown placeholder {', '.join('{{' + u + '}}' for u in unknown)} "
                                f"(known here: {known}). Check the spelling against the table's column names.")
-    return PLACEHOLDER.sub(lambda m: _escape(values[m.group(1).strip()], fmt), template)
+    if fmt == "json":
+        return _render_json(template, values)
+    return PLACEHOLDER.sub(lambda m: _escape(values[_name(m)], fmt), template)
+
+
+def _render_json(template: str, values: Mapping[str, Any]) -> str:
+    """JSON as a JSON writer writes it, whatever the value is: a place of its own gets the value whole ("PID" with its quotes, 4, true, null), one inside
+    a string - `"run_{{run_id}}"` - the value's text."""
+    out: List[str] = []
+    at, inside = 0, False
+    for m in PLACEHOLDER.finditer(template):
+        text = template[at:m.start()]
+        out.append(text)
+        inside ^= len(re.findall(r'(?<!\\)(?:\\\\)*"', text)) % 2 == 1
+        v = values[_name(m)]
+        if hasattr(v, "item"):
+            v = v.item()
+        out.append(json.dumps(_text(v), ensure_ascii=False)[1:-1] if inside else _escape(v, fmt="json") if not isinstance(v, str) else json.dumps(v, ensure_ascii=False))
+        at = m.end()
+    return "".join([*out, template[at:]])
 
 
 def render_args(args: Sequence[str], values: Mapping[str, Any], lists: Mapping[str, Sequence[str]] = {},

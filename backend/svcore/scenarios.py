@@ -94,9 +94,7 @@ class TablePlan:
 
 
 def _key(v: Any) -> Any:
-    if isinstance(v, (int, float, np.integer, np.floating)) and not isinstance(v, bool):
-        return round(float(v), 9)
-    return str(v)
+    return studies.same_cell(v)
 
 
 def _py(v: Any) -> Any:

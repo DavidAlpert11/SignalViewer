@@ -12,21 +12,31 @@ a = sys.argv[1:]
 where, number = a[0], a[1]
 n = int(a[2])
 given = {a[3 + 2 * i].rpartition(":")[2]: a[4 + 2 * i] for i in range(n)}
-g, wind, rec = float(given["gain"]), float(given["wind"]), str(given.get("record")) == "1"
+kind = given.get("controller") or given.get("mode") or ""
+g, wind, rec = float(given["q"] if kind == "LQR" else given["gain"]), float(given["wind"]), str(given.get("record")) == "1"
 stamp = f"{'R' if rec else ''}{number}@{time.time_ns()}"
 with open(os.path.join(here, "starts.log"), "a") as f:
-    f.write(json.dumps({"stamp": stamp, "gain": g, "wind": wind}) + "\n")
+    f.write(json.dumps({"stamp": stamp, "kind": kind, "gain": g, "wind": wind}) + "\n")
 time.sleep(how["sleep"])
 if g % 5 == 0 and not os.path.exists(os.path.join(here, "mended")):
     sys.exit("gain out of range")
 out = os.path.join(here, "..", "out", "ship") if how["own"] else where
 os.makedirs(out, exist_ok=True)
-base = os.path.join(out, ("G%g_W%g" % (g, wind)) if how["by_inputs"] else "r_%s" % number)
+base = os.path.join(out, ("G%g_W%g%s" % (g, wind, "_" + kind if kind else "")) if how["by_inputs"] else "r_%s" % number)
 miss = "n/a" if g % 7 == 3 else "jam" if g % 7 == 4 else (g - 6) ** 2 + wind
+if how["late"]:                                      # the program is over, and a child of it writes the result - up to so many seconds later
+    import random
+    if os.fork():
+        os._exit(0)
+    os.setsid()
+    for fd in (0, 1, 2):
+        os.dup2(os.open(os.devnull, os.O_RDWR), fd)
+    time.sleep(random.random() * how["late"])
+mine = [(c, v) for c, v in given.items() if c != "record"]
 with open(base + ".tmp", "w", newline="") as f:
     w = csv.writer(f)
-    w.writerow(["gain", "wind", "miss", "flow", "stamp"])
-    w.writerow([g, wind, miss, g * 2, stamp])
+    w.writerow([*(c for c, _v in mine), "miss", "flow", "stamp"])
+    w.writerow([*(v for _c, v in mine), miss, g * 2, stamp])
 os.replace(base + ".tmp", base + ".csv")
 if rec:
     with open(base + "_rec.csv", "w") as f:

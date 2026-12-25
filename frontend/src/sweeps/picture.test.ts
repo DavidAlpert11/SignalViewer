@@ -32,4 +32,10 @@ describe("the one picture", () => {
     expect(y(low)).toBeGreaterThan(y(high));
     expect(high).toContain('data-lost="39"');
   });
+  it("says once, with a count, that many did not come back", () => {
+    const many = drawPicture(pic(80, { lost: Array.from({ length: 70 }, (_, i) => i) }), draw);
+    expect(many.match(/did not come back/g)).toHaveLength(1);
+    expect(many).toContain("70 did not come back");
+    expect(many.match(/data-lost=/g)).toHaveLength(70);
+  });
 });

@@ -33,7 +33,7 @@ import { keyOf } from "../../keys";
 import { sweepsKey } from "../../sweeps/keys";
 import Toasts from "../Toasts";
 import { normCenter, normStep } from "../../sweeps/model";
-import { stepsNow } from "../../sweeps/goFlow";
+import { goFlowAfter, stepsNow } from "../../sweeps/goFlow";
 import FlowNav, { flowTitle, goFlow, useFlowStep } from "./FlowNav";
 import { Icon } from "../../icons";
 import { lastRun, useCanRedo, useCanUndo, useSweeps, useStudy, type ColumnsPart, type Study } from "../../sweeps/state";
@@ -249,9 +249,9 @@ function NoRuns({ step }: { step: "data" | "results" }) {
       <p className="hint">{t(there.length ? "flReadyHint" : rounds ? "flNoneOpenHint" : ready ? "flNoRunsReady" : "flNoRunsHint")}</p>
       <div className="card-next">
         {rounds > 0 && cs?.tables[0] && <button className="btn primary sw-open-whole" onClick={() => {
-          void showStudyTable(cs.tables[0].id).then(() => goFlow(step)).catch(notifyError); }}>{t("brOpenAll")}</button>}
+          void showStudyTable(cs.tables[0].id).then(goFlowAfter(step)).catch(notifyError); }}>{t("brOpenAll")}</button>}
         {there.map((x, i) => <button key={x.id} className={`btn ${i ? "outline" : "primary"} sw-open-ready`} data-table={x.id} onClick={() => {
-          void showReadyTable(x.id).then(() => goFlow(step)).catch(notifyError); }}>{x.name || x.id}</button>)}
+          void showReadyTable(x.id).then(goFlowAfter(step)).catch(notifyError); }}>{x.name || x.id}</button>)}
         {!rounds && !ready && !there.length && <button className="btn primary sw-to-columns" onClick={() => goFlow("columns")}>{t("swStepColumns")}</button>}
         <button className={`btn ${!rounds && ready && !there.length ? "primary" : "outline"} sw-to-next`} onClick={() => goFlow("next")}>{t("swCenterNext")}</button>
         {step === "data" && !rounds && <button className="btn ghost sw-nav-add" onClick={() => openTable(t("swAddTable"))}>{t("swAddTable")}</button>}

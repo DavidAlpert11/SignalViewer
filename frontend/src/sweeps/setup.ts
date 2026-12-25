@@ -602,6 +602,12 @@ export const resultsRead = (s: Study): string => {
 
 /** The parameters file one run gets (JSON), made from the Set up while the user has not given their own: every
  *  parameter and scenario, the run's id and where to write its result row. */
+/** The placeholder of a column (svcore/placeholders.ref): a name the braces cannot hold - a quote, a brace, `: ` - has those characters as \\uXXXX. */
+export function placeholderRef(n: string): string {
+  if (/\p{L}|_/u.test(n) && !/["{}\n\\]|:\s/.test(n) && n === n.trim()) return `{{${n}}}`;
+  return `{{${n.replace(/[^\p{L}]/gu, (c) => [...Array(c.length).keys()].map((i) => `\\u${c.charCodeAt(i).toString(16).padStart(4, "0")}`).join(""))}}}`;
+}
+
 export function autoTemplate(s: Study): string {
   const t = firstTable(s)?.id ?? "";
   const scen = s.start?.scenarios?.[t] ?? {};
@@ -609,9 +615,8 @@ export function autoTemplate(s: Study): string {
   const first = Object.fromEntries(Object.entries(firstTable(s)?.rename ?? {}).map(([o, c]) => [c, o]));
   const own = (n: string) => first[n] ?? n;
   const fields = [`"run_id": "{{run_id}}"`, `"table": "{{table}}"`,
-    ...paramNames(s).map((n) => `"${own(n)}": {{${own(n)}}}`),
-    ...Object.entries(scen).map(([n, vs]) => (vs.every((v) => typeof v === "number") ? `"${own(n)}": {{${own(n)}}}` : `"${own(n)}": "{{${own(n)}}}"`)),
-    ...Object.keys(s.start?.ranges?.[t] ?? {}).filter((n) => !(n in scen)).map((n) => `"${own(n)}": {{${own(n)}}}`),
+    // (a word gets its quotes when the file is written, as every JSON writer does: svcore/placeholders.py)
+    ...[...paramNames(s), ...Object.keys(scen), ...Object.keys(s.start?.ranges?.[t] ?? {}).filter((n) => !(n in scen))].map((n) => `${JSON.stringify(own(n))}: ${placeholderRef(own(n))}`),
     // EV2: the exact file the run writes, and its folder (the launcher renders both from the study's results glob)
     `"out": "{{results_file}}"`, `"out_dir": "{{results_dir}}"`];
   return `{${fields.join(", ")}}\n`;

@@ -67,25 +67,26 @@ class _Beside:
                 self.values.append(np.zeros(0)); self.main.append(np.zeros(0, bool))
                 continue
             listed = np.unique(np.asarray((space.values.get(c) if space else None) or [], float))
-            v = np.unique(np.concatenate([lv.astype(float), listed]))
+            here = ~np.isnan(lv.astype(float))[g.idx[:, j]]                # an input another design choice has: no place on its line
+            v = np.unique(np.concatenate([lv.astype(float)[~np.isnan(lv.astype(float))], listed]))
             if len(listed):
                 main = np.isin(v, listed)
             else:
-                many = np.bincount(g.idx[:, j], minlength=len(lv))
+                many = np.bincount(g.idx[:, j], minlength=len(lv))[: len(v)]          # (nothing, when there is any, is the last level)
                 main = many >= MANY * many.max()
             self.values.append(v); self.main.append(main)
-            pos = np.searchsorted(v, lv.astype(float))[g.idx[:, j]]
+            pos = np.minimum(np.searchsorted(v, lv.astype(float)), max(len(v) - 1, 0))[g.idx[:, j]]
             upto = np.concatenate([[0], np.cumsum(main)])                  # of the list, below each place
             order, line = lines.along(j)
             a, b = order[:-1], order[1:]
-            ok = (line[1:] == line[:-1]) & (upto[pos[b]] - upto[pos[a] + 1] == 0)         # nothing of the list between them
+            ok = (line[1:] == line[:-1]) & here[a] & here[b] & (upto[pos[b]] - upto[pos[a] + 1] == 0)         # nothing of the list between them
             a, b = a[ok], b[ok]
             pairs.append(np.column_stack([a, b]))
             for side, at, to, more in ((1, a, b, upto[-1] - upto[pos + 1] > 0), (-1, b, a, upto[pos] > 0)):
                 nxt = np.full(n, -1, np.int64)
                 nxt[at] = to
                 self.next[j, side] = nxt
-                there = self.there[j, side] = (nxt >= 0) | more
+                there = self.there[j, side] = ((nxt >= 0) | more) & here
                 got = (nxt >= 0) & measured[nxt]
                 self.all += there
                 self.run += got
@@ -154,6 +155,8 @@ class _Read:
         # sets of one design choice and of another are no neighbours, and an empty input has no place on a line
         self.flat = p.n_sets <= told.MOST_SETS and not q.get("options") and not p.df[p.params].iloc[p.first_row].isna().any(axis=None)
         self.by: Optional[_Beside] = _Beside(grid_of(p), self.measured, self.holds, space, blank_sets(p, q)) if self.flat else None
+        # ... but what is one step away inside its own choice is known: the choice itself the same, the inputs it has moved one at a time
+        self.near = self.by if self.flat or not q.get("options") or p.n_sets > told.MOST_SETS else _Beside(grid_of(p), self.measured, self.holds, space, blank_sets(p, q))
         self.values = {c: d[c] for c in p.params}
         self.others = [(str(o["column"]), f"#obj{i}") for i, o in enumerate(q.get("objectives") or []) if i and f"#obj{i}" in d]
 
@@ -176,7 +179,7 @@ class _Read:
 
     def stands(self, i: int) -> Dict[str, Any]:
         """{stands, beside {how, hold, run, all, worst}, unrun, ends, text...}: what was found around set i."""
-        by = self.by
+        by = self.near
         none: Dict[str, Any] = {"stands": None, "beside": {"how": "none", "hold": 0, "run": 0, "all": 0, "worst": None}, "unrun": [], "ends": []}
         if by is None or not self.measured[i]:            # (what is beside it was measured at another wind, or it was: no comparison)
             return {**none, "said": None}
@@ -200,7 +203,7 @@ class _Read:
         if blank:
             b["blank"] = blank
         ends = [{"input": by.g.params[j], "side": "high" if side == 1 else "low", "value": _py(self.values[by.g.params[j]][i])}
-                for (j, side), there in by.there.items() if not there[i] and len(by.values[j]) > 1]
+                for (j, side), there in by.there.items() if not there[i] and len(by.values[j]) > 1 and known(_py(self.values[by.g.params[j]][i]))]
         out = {"beside": b, "unrun": unrun, "ends": ends}
         if not k["all"]:
             return {**out, "stands": None, "said": said("alone")}
@@ -247,9 +250,11 @@ def _closest(g: Grid, i: int) -> List[int]:
     for j, c in enumerate(g.params):
         if g.numeric[j]:
             v = g.levels[j].astype(float)
-            span = float(v[-1] - v[0])
+            full = v[~np.isnan(v)]
+            span = float(full[-1] - full[0]) if len(full) else 0.0
+            step = v[g.idx[:, j]] - v[g.idx[i, j]]
             if span > 0:
-                far += ((v[g.idx[:, j]] - v[g.idx[i, j]]) / span) ** 2
+                far += np.where(g.idx[:, j] == g.idx[i, j], 0.0, np.where(np.isnan(step), np.inf, step / span)) ** 2      # (nothing beside nothing is the same place)
         else:
             far[g.idx[:, j] != g.idx[i, j]] = np.inf
     far[i] = np.inf
@@ -723,8 +728,8 @@ def _changes(r: _Read, x: Dict[str, Any], assumptions: List[Dict[str, Any]]) -> 
         if lost:
             open_.append(said("change_unrun_at", at=", ".join(lost)))
     b = x["beside"]
-    if b["how"] == "steps" and b["all"] and r.by is not None:
-        bad = [f"{s['input']} = {exact(s['value'])}" for s in r.by.around(x["set"]) if s["set"] is not None and not r.holds[s["set"]]]
+    if b["how"] == "steps" and b["all"] and r.near is not None:
+        bad = [f"{s['input']} = {exact(s['value'])}" for s in r.near.around(x["set"]) if s["set"] is not None and not r.holds[s["set"]]]
         if bad:
             breaks.append(said("change_beside", at=", ".join(bad)))
         away = b.get("blank", 0)

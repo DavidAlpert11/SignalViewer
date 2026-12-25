@@ -42,3 +42,9 @@ export function goFlow(to: FlowStep): void {
   if (go.view && Object.keys(go.view).length) useSweeps.getState().setView(go.view);
   useSweeps.setState({ part: go.part });
 }
+
+/** For after a wait (a table is read, and its opening moves the page): there, or to the step the person chose since this was asked - a click is never undone. */
+export function goFlowAfter(to: FlowStep): () => void {
+  const was = asked.n;
+  return () => goFlow(asked.n !== was && asked.to ? asked.to : to);
+}

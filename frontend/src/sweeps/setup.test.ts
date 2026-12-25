@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./studyFile";
 import SCHEMA from "../../../docs/dev/study.schema.json";
-import { mcQuestion, mcSamples, mcWarnings, mcWriteBack, round1Parts } from "./setup";
+import { mcQuestion, mcSamples, mcWarnings, mcWriteBack, round1Parts, placeholderRef } from "./setup";
 import { renameNames } from "./colRef";
 import { defaultWorkers, farmKeys, mcOf, readSeeds, seedsText, setFarmOptions, setMonteCarlo, planColumns, setPlanRole, setEnvelope } from "./setup";
 import { perRound, atEdge, setByNumber, numberColumns, setSource, setSources, applyParamsText, applyScenariosText, autoTemplate, newSetupStudy, params, paramsText, parseValues, readiness, removeParam, resultsRead, runWhere, setMerge, setNext, setResults, beyondSpace, widenSpace, handStudy,
@@ -82,7 +82,7 @@ describe("Set up (C6)", () => {
     s = setScenario(s, "wind", { name: "gusts", values: ["none", "strong"] });
     expect(scenarios(s)).toEqual([{ name: "gusts", values: ["none", "strong"] }]);
     expect(s.tables[0].roles).toEqual({ gusts: "scenario", err: "output" });
-    expect(s.launcher?.params_template).toContain('"gusts": "{{gusts}}"');
+    expect(s.launcher?.params_template).toContain('"gusts": {{gusts}}');
     const values = setParam(s, "kp", { name: "kp", min: null, max: null, step: null, scale: "values", values: [1, 2, 4], count: 9 });
     expect(params(values)[0]).toMatchObject({ scale: "values", values: [1, 2, 4], count: 3 });
   });
@@ -653,5 +653,8 @@ describe("a column and its goal are one row (SM-E17)", () => {
   });
   it("takes a deleted column's limit and part of the goal with it", () => {
     expect(planGoal(dropColumn(start(), "err"))).toMatchObject({ limits: {}, terms: [{ column: "err2", direction: "max" }], expr: "err2" });
+  });
+  it("a placeholder for a name the braces cannot hold (as svcore/placeholders.ref)", () => {
+    expect([placeholderRef("Kp [m/s]"), placeholderRef("הגבר"), placeholderRef('a "b"')]).toEqual(["{{Kp [m/s]}}", "{{הגבר}}", "{{a\\u0020\\u0022b\\u0022}}"]);
   });
 });

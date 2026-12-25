@@ -185,7 +185,10 @@ def same_value(col: pd.Series, v: Any) -> np.ndarray:
             return np.isclose(col.to_numpy(dtype=float), float(v), rtol=1e-9, atol=1e-12)
         except (TypeError, ValueError):
             return np.zeros(len(col), bool)
-    return (col.astype(str) == str(v)).to_numpy()
+    codes, seen = pd.factorize(col)                    # (as everywhere: studies.same_cell - each different cell looked at once)
+    want = studies.same_cell(v)
+    hit = np.array([studies.same_cell(x) == want for x in seen] + [False], bool)          # (the last: an empty cell)
+    return hit[codes]
 
 
 def mid_study(df: pd.DataFrame, t: studies.TableSpec, s: studies.Study) -> pd.DataFrame:

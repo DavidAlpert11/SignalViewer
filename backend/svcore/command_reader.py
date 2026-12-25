@@ -263,7 +263,15 @@ def _rows(words: List[str]) -> List[_Row]:
             n = int(nxt) if nxt is not None and _INT.fullmatch(nxt) else None
             pairs = _pairs_at(words, i + 2, None if n is None else max(n, 1)) if n else []
             free = _pairs_at(words, i + 1, None) if not n else []
-            if n and pairs and (len(pairs) == n or len(pairs) > 1):
+            # (`-n 7` before two pairs is the run's number, not how many they are)
+            number = n is not None and len(pairs) != n and _plain_flag(m[2]) in {*NUMBER_FLAGS, "n"}
+            if number and pairs:
+                row = _flagged([w, nxt or ""], w, "", m[2], nxt or "")
+                row.meaning, row.can, row.unsure = "run_number", ["run_number", "input", "fixed"], ""
+                out.append(row)
+                i += 2
+                continue
+            if n and pairs and not number and (len(pairs) == n or len(pairs) > 1):
                 more = _pairs_at(words, i + 2 + 2 * len(pairs), None) if len(pairs) == n else []       # more than it says
                 pairs += more
                 head = _Row([w, nxt or ""], "count", w, "", nxt or "", unsure="count_mismatch" if len(pairs) != n else "", said=n, found=len(pairs))

@@ -313,6 +313,9 @@ export interface LoopProgress {
   slept?: { from: number; to: number } | null;
   /** E2: another program that runs the study now (null: none) */
   runner?: { by: "app" | "cli"; pid: number; host: string; since: string; round: number | null; file: string } | null;
+  /** the last round that was sent, as it is now: what a notice of its end is made of */
+  last?: { round: number; sent: number; back: number; stopped: boolean } | null;
+  /** it ended, and a run that ended well has no result yet: looked at again for a while */ arriving?: boolean;
   /** the last round brought nothing back: the next press sends it again (optional: older servers) */
   again?: boolean;
   /** a round nobody sent, and how many of its results are there all the same (his own program ran them) */

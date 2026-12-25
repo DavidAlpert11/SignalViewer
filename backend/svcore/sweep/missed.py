@@ -113,12 +113,8 @@ def first_in(p: Prepared, key: Optional[np.ndarray], y: Optional[np.ndarray], id
 
 
 def same_value(s: pd.Series, v: Any) -> np.ndarray:
-    if pd.api.types.is_numeric_dtype(s):
-        try:
-            return s.to_numpy(dtype=float) == float(v)
-        except (TypeError, ValueError):
-            return np.zeros(len(s), bool)
-    return (s.astype(str) == str(v)).to_numpy()
+    from svcore.sweeps_common import same_value as same
+    return same(s, v)
 
 
 def together(p: Prepared, q: Dict) -> Optional[Together]:

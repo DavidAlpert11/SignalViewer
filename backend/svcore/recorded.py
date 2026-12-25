@@ -443,6 +443,9 @@ class _Earlier:
                     out.append(to)
         return out
 
+    def landed(self, at: str, r: Run) -> bool:
+        return any(self.was.get(f) != L._stat(f) and self._of(f, r) for d in self.dirs if os.path.isdir(d) and not L._inside(at, d) for f in L._result_files(self.s, d))
+
     def _of(self, f: str, r: Run) -> bool:
         try:
             df = L.read_small_csvs([f]) if f.lower().endswith((".csv", ".txt", ".tsv")) else pd.DataFrame()
@@ -541,6 +544,11 @@ def _one(s: studies.Study, how: Dict[str, Any], shared: bool, cfg: Dict[str, Any
     old = {f: L._stat(f) for f in _named(place, k)} if place else {}
     x.update(state="running", started=time.time())
     code = L._attempts(one["command"], job.folder, os.path.join(at, "submit.log"), key, cfg, job.stop, one["cwd"])
+    # its result may land after it has exited (a child of it writes it): waited for as a round's is - what comes later than that would be taken for the round's
+    end = time.time() + L.ARRIVE_S
+    while code == 0 and time.time() < end and not job.stop.is_set() and not (
+            earlier.landed(at, r) or any(before.get(f) != L._stat(f) for d in home for f in _under(d))):
+        time.sleep(.2)
     wrote = [f for d in home for f in _under(d) if before.get(f) != L._stat(f)]
     found: List[str] = []
     if place:

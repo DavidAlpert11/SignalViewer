@@ -2,6 +2,7 @@
    the table of all rounds. Keys: ec*. */
 export const en = {
   ecKindWhich: "which?",
+  ecWordsOption: "{c} is an Option now: its values are words, so each is answered at its own best and compared.",
   ecKindAsk: "Do you choose one value, or must the answer hold in all?",
   ecKindParam: "I choose it",
   ecKindHold: "Must hold in all",

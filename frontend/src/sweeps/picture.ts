@@ -114,11 +114,15 @@ function drawXY(p: PictureXY, d: Draw): string {
   let last = -Infinity;
   for (const q of p.ticks) { const x = s.x(q.v), half = (q.label.length * 3.4 + 4) * k; if (x - half < last) continue; last = x + half; text(x, s.bottom + 18 * k, q.label, { anchor: "middle", ink: p.lost.includes(q.v) ? "warn" : "muted" }); }
   text(0, 14 * k, p.y); text(s.right, d.h - 5 * k, p.x, { anchor: "end" });
+  // (the words fit beside each other or they are said once, with how many: 70 of them over each other said nothing)
+  const lostAt = p.lost.map((v) => s.x(v)).sort((a, b) => a - b), crowded = lostAt.some((x, i) => i > 0 && x - lostAt[i - 1] < 16 * k);
   for (const v of p.lost) {
     const x = s.x(v), m = (s.top + s.bottom) / 2;
-    out.push(`<rect data-lost="${v}" x="${n1(x - 13 * k)}" y="${n1(s.top)}" width="${n1(26 * k)}" height="${n1(s.bottom - s.top)}" fill="${d.ink("warn-soft")}" stroke="${d.ink("warn")}" stroke-dasharray="3 3"/>`,
-      `<g transform="rotate(-90 ${n1(x + 4 * k)} ${n1(m)})">`); text(x + 4 * k, m, d.words.lost, { anchor: "middle", ink: "ink" }); out.push("</g>");
+    out.push(`<rect data-lost="${v}" x="${n1(x - 13 * k)}" y="${n1(s.top)}" width="${n1(26 * k)}" height="${n1(s.bottom - s.top)}" fill="${d.ink("warn-soft")}" stroke="${d.ink("warn")}" stroke-dasharray="3 3"/>`);
+    if (crowded) continue;
+    out.push(`<g transform="rotate(-90 ${n1(x + 4 * k)} ${n1(m)})">`); text(x + 4 * k, m, d.words.lost, { anchor: "middle", ink: "ink" }); out.push("</g>");
   }
+  if (crowded) text((lostAt[0] + lostAt[lostAt.length - 1]) / 2, s.top + 14 * k, `${p.lost.length} ${d.words.lost}`, { anchor: "middle", ink: "ink" });
   // the points: each a circle, or - when they are many - how many fall in a cell, a lone one a dot
   const ink = (ok: number, c: number) => (c >= 0 ? category(c) : d.ink(ok === 1 ? "ok" : "muted"));
   let count = 0;
