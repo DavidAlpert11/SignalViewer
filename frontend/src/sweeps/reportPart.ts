@@ -24,7 +24,7 @@ import { journalLine, reportJournal } from "./journal";
 import { splitColumn, splitRows } from "./split";
 import type { MapSpec } from "./model";
 import { goalName } from "../components/sweeps/GoalsStep";
-import { deskOf } from "../components/sweeps/Desk";
+import { deskOf } from "./desk";
 import { contourReport } from "./contour";
 import { conclusionQuestion, ownWords } from "./conclusion";
 import { countedOf, leftOutTables, namedOf } from "./readyTables";
