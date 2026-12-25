@@ -97,6 +97,7 @@ def set_transforms(req: TransformRequest):
 
 class DerivedBatch(BaseModel):
     items: List[DerivedRequest]
+    order: Optional[List[str]] = None         # NC2-B: the whole list as it was (a delete taken back): each in its place
 
 
 
@@ -105,22 +106,40 @@ async def restore_derived(req: DerivedBatch):
     """Recreate derived signals from saved formulas (autosave / sessions). Idempotent: a formula
     whose name already exists REPLACES it (no "name (2)" duplicates, and "derived/<name>"
     references in the layout stay valid) - e.g. when the same work is re-opened with new files."""
-    ok, failed = [], []
-    for it in req.items:
+    ok: List[str] = []
+    failed: List[dict] = []
+    # NC2-B: an input may stand after what is made from it (its recipe was edited since): those that found none try again
+    waiting, left = list(req.items), len(req.items) + 1
+    while waiting and len(waiting) < left:
+        left, failed = len(waiting), []
+        waiting = await _restore_some(waiting, ok, failed)
+    if req.order:
+        store.order_derived(req.order)
+    return {"restored": ok, "failed": failed, "runs": store.list()}
+
+
+async def _restore_some(items, ok: List[str], failed: List[dict]) -> list:
+    """One pass: made -> `ok`; not made -> `failed`, and given back to be tried once more."""
+    again = []
+    for it in items:
         try:      # IV1: a recipe that would read itself is refused BEFORE the one there is goes
             if it.name:
                 store.check_recipe(it.name, it.sources)
         except OpError as e:
             failed.append({"name": it.name, "message": str(e)})
+            again.append(it)
             continue
+        order = list(store.derived)
         if it.name and it.name in store.derived:
             store.remove_derived(it.name)
         try:
             d = await asyncio.to_thread(store.add_derived, it.op, it.sources, it.params or {}, it.name, True)
             ok.append(d.name)
+            store.order_derived(order)            # an edited signal keeps its place in the list
         except Exception as e:
             failed.append({"name": it.name, "message": str(e)})
-    return {"restored": ok, "failed": failed, "runs": store.list()}
+            again.append(it)
+    return again
 
 
 

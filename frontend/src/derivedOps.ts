@@ -5,14 +5,13 @@
 import { api, type RunInfo } from "./api";
 import { useApp } from "./store";
 import { translate } from "./i18n";
+import { commitWithMade, inTurn, madeSettled, recipeOf, refreshMade } from "./madeHistory";
 import { confirmAsk, prompt } from "./components/Overlays";
 import type { Workspace } from "./store/model";
 
 type Sig = RunInfo["signals"][number];
 const tr = (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate(useApp.getState().lang, k, v);
 const madeSignals = (): Sig[] => useApp.getState().runs.find((r) => r.format === "derived")?.signals ?? [];
-const refresh = async (runs?: RunInfo[]) =>
-  useApp.setState({ runs: runs ?? await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
 
 /** IV1: the signals a step on `s` names - {Name}: of its own file (on a made signal: another made signal),
  *  {@<run id>:Name}: of that file (as the backend reads them, app/store.py _ref_id). */
@@ -75,35 +74,39 @@ export async function deleteMadeSignals(ids: string[]) {
   if (ask.length && !(await confirmAsk(tr("dsDeleteTitle"), ask.join("\n"), tr("dsDeleteN", { n: doomed.length }), true))) return;
   const gone = new Set(doomed.map((d) => d.id));
   useApp.setState((x) => ({ toasts: x.toasts.filter((t) => t.key !== MADE_KEY) }));
-  const items = doomed.map((s) => ({ name: s.name, op: s.op!, sources: s.sources!, params: s.params }));
+  const items = doomed.map(recipeOf), order = madeSignals().map((s) => s.name);
   // IV1: back with them - their own steps, and the steps on a file's signals that name them (removed below)
   const edits = Object.fromEntries([...doomed, ...stepsOn].filter((s) => s.transform).map((s) => [s.id, s.transform!]));
-  const wsBefore: Workspace = structuredClone(st.ws);
-  st.commit((ws) => {
+  const remove = async () => {
+    if (stepsOn.length) await api.setTransformSpecs(Object.fromEntries(stepsOn.map((s) => [s.id, null]))).catch(() => {});
+    for (const s of [...doomed].reverse()) await api.deleteDerived(s.name).catch(() => {});   // the last made first
+    await refreshMade();
+  };
+  const back = async () => {
+    await api.restoreDerived(items, order);
+    if (Object.keys(edits).length) await api.setTransformSpecs(edits);
+    await refreshMade();
+  };
+  commitWithMade((ws) => {
     for (const t of ws.tabs) {
       t.sharedStates = (t.sharedStates ?? []).filter((id) => !gone.has(id));
       for (const p of t.plots) {
         p.signals = p.signals.filter((s) => !gone.has(s.sig));
         if (p.xSignal && gone.has(p.xSignal)) p.xSignal = null;
-        p.objects = (p.objects ?? []).filter((o) => !gone.has(o.lat) && !gone.has(o.lon));
+        // (an object keeps its place without the angle that went: a name left behind would bring the signal back)
+        p.objects = (p.objects ?? []).filter((o) => !gone.has(o.lat) && !gone.has(o.lon))
+          .map((o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "string" && gone.has(v) ? null : v])) as unknown as typeof o);
       }
     }
     ws.globalStates = (ws.globalStates ?? []).filter((id) => !gone.has(id));
     ws.sigGroups = (ws.sigGroups ?? []).map((g) => ({ ...g, sigs: g.sigs.filter((id) => !gone.has(id)) }));
     return ws;
-  });
-  if (stepsOn.length) await api.setTransformSpecs(Object.fromEntries(stepsOn.map((s) => [s.id, null]))).catch(() => {});
-  for (const s of [...doomed].reverse()) await api.deleteDerived(s.name).catch(() => {});   // the last made first
+  }, { back, again: remove });
   useApp.setState({ listSel: useApp.getState().listSel.filter((id) => !gone.has(id)) });
-  await refresh();
+  await inTurn(remove);
   st.toast({ kind: "info", undoesWs: true,
     text: doomed.length === 1 ? tr("dsDeletedOne", { name: doomed[0].name }) : tr("dsDeletedN", { n: doomed.length }),
-    action: { label: tr("undo"), run: async () => {
-      await api.restoreDerived(items);
-      if (Object.keys(edits).length) await api.setTransformSpecs(edits);
-      await refresh();
-      useApp.getState().commit(() => structuredClone(wsBefore));
-    } } });
+    action: { label: tr("undo"), run: async () => { useApp.getState().undo(); await madeSettled(); } } });
 }
 
 export async function renameMadeSignal(id: string) {
@@ -113,10 +116,11 @@ export async function renameMadeSignal(id: string) {
   if (v === null || !v.trim() || v.trim() === s.name) return;
   try {
     const r = await api.renameDerived(s.name, v.trim());
-    const st = useApp.getState();
-    st.commit((ws) => mapRefs(ws, (x) => (x === id ? r.id : null)));
+    const st = useApp.getState(), name = r.id.slice("derived/".length);
+    commitWithMade((ws) => mapRefs(ws, (x) => (x === id ? r.id : null)), {
+      back: async () => refreshMade((await api.renameDerived(name, s.name)).runs), again: async () => refreshMade((await api.renameDerived(s.name, name)).runs) });
     useApp.setState({ listSel: st.listSel.map((x) => (x === id ? r.id : x)) });
-    await refresh(r.runs);
+    await refreshMade(r.runs);
   } catch (e) { useApp.getState().toast({ kind: "error", text: (e as Error).message }); }
 }
 

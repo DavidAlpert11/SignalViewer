@@ -21,6 +21,7 @@ import App from "./App";
 import { openExample as openExampleHook } from "./components/Welcome";   // already in the main bundle (App)
 import { useApp } from "./store";
 import { installErrorReporting } from "./errorReport";
+import "./madeHistory";
 import { noteRecordings } from "./moment";
 import { setRunNames } from "./desired";
 import { watchSiteModels } from "./siteModels";
