@@ -228,3 +228,37 @@ def test_a_written_round_that_the_users_own_program_ran_is_read_and_not_run_agai
     assert {f.name: f.read_bytes() for f in res.iterdir()} == had
     assert [r.round for r in s.history] == [1, 2] and all(p.state == "done" for r in s.history for p in r.proposals)
     assert len(_rows(path)) == 6 and [p["round"] for p in loop.points(s)] == [1, 2]
+
+
+def _by_own_launcher(path, some=None):
+    """The user's own launcher runs the written round's files (all, or the first `some`): one result per run, by its id."""
+    s = S.load(path)
+    r = L.written(s)
+    if r is None:
+        return 0
+    d = L.read_dir(s, "T1", r.round)
+    os.makedirs(d, exist_ok=True)
+    for p in r.proposals[:some]:
+        with open(os.path.join(d, f"stat_{p.run_id}.csv"), "w") as f:
+            f.write(f"a,y,note,run_id\n{p.values['a']},{p.values['a'] * 2},mine {time.time_ns()},{p.run_id}\n")
+    return len(r.proposals[:some])
+
+
+@pytest.mark.parametrize("some, clean", [(None, False), (None, True), (2, False)])
+def test_run_the_written_round_reads_what_his_own_launcher_ran(tmp_path, some, clean):
+    """L1: "Empty before round 1?" - Keep them -, and every result was moved to `old_…` and every run done again. One way of sending a round, whichever button."""
+    path = _study(tmp_path, "{{round_dir}}/results", "ask")
+    (tmp_path / "mended").write_text("")
+    loop.write_next(S.load(path))
+    n = _by_own_launcher(path, some)
+    res = tmp_path / "next" / "round_1" / "results"
+    had = {f.name: f.read_bytes() for f in res.iterdir()}
+    ask = web.post("/api/sweeps/launcher/submit", json={"study_path": path, "round": 1}).json()             # what the button asks first
+    assert ask["there"] == n and ask["submitted"] == 3 - n, ask
+    r = web.post("/api/sweeps/launcher/submit", json={"study_path": path, "round": 1, "confirmed": True, "clean": clean}).json()
+    _quiet(path)
+    now = {f.name: f.read_bytes() for f in res.iterdir() if f.name.startswith("stat_")}
+    assert {k: now.get(k) for k in had} == had and len(now) == 3 and not list(tmp_path.rglob("old_*")), (r, sorted(now))
+    assert (r["there"], r["submitted"]) == (n, 3 - n) and len(_rows(path)) == 3
+    s = S.load(path)
+    assert all(p.state == "done" for p in s.history[0].proposals) and [p["round"] for p in loop.points(s)] == [1]

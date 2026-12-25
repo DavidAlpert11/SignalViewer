@@ -66,6 +66,7 @@ import concurrent.futures as cf
 import fnmatch
 import glob
 import io
+import copy
 import json
 import multiprocessing
 import os
@@ -118,6 +119,30 @@ def get_round(s: studies.Study, k: Optional[int] = None) -> studies.Round:
 def written(s: studies.Study) -> Optional[studies.Round]:
     """The last round that was written (*Only write the files*) and never sent - the one *Run the written files* runs; None: there is none."""
     return next((r for r in reversed(s.history) if only_written(s, r)), None)
+
+
+def written_now(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """{round, runs, there}: the round `written`, and how many of its runs have their result already - his own program ran them. Only looked at."""
+    r = written(s)
+    if r is None:
+        return None
+    return {"round": r.round, "runs": len(r.proposals), "there": _theirs(s, r)}
+
+
+def _theirs(s: studies.Study, r: studies.Round) -> int:
+    """Of a round only written: how many of its runs have their result, by the run's id or its inputs - or by the number in a file's name when
+    the file has a result the study reads (a `notes_1.csv` left in the folder is nobody's result). Only looked at."""
+    s = copy.deepcopy(s)
+    try:
+        st = status(s, r.round, collect=False, save=False)
+        if st["counts"]["done"] and st["report"].get("rows_by_number"):
+            t = {c for x in s.tables for c in [*(c for c, role in (x.roles or {}).items() if role == "output"), *_asked_names(x)]}
+            own = {o for x in s.tables for o, c in x.rename.items() if c in t}
+            if t and not (t | own) & set(map(str, _dir_results(s, get_round(s, r.round), round_dir(s, r)).rows.columns)):
+                return 0
+        return int(st["counts"]["done"])
+    except (LauncherError, OSError, ValueError):
+        return 0
 
 
 def only_written(s: studies.Study, r: studies.Round) -> bool:
@@ -1720,9 +1745,23 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
 def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra: Optional[Dict[str, Any]] = None,
            dry_run: bool = False, on_done: Optional[Callable[[], None]] = None, clean: Optional[bool] = None,
            rerun: bool = False) -> Dict[str, Any]:
-    """`_submit`, known as being sent until its pool is up (night.settle: a round nobody runs is ended for its runner)."""
+    """`_submit`, known as being sent until its pool is up (night.settle: a round nobody runs is ended for its runner).
+    A round that was only written and that the user's own program ran (L1): its results are read first, where they are, and only the runs
+    that have none are sent - whichever button sends it. `there`: how many had theirs."""
     try:
-        return _submit(s, k, wait, extra, dry_run, on_done, clean, rerun)
+        r = _to_send(s, k)
+        there = 0
+        if only_written(s, r) and _theirs(s, r):
+            if dry_run:                              # (looked at only: nothing is read into the study yet)
+                s = copy.deepcopy(s)
+                r = get_round(s, r.round)
+            status(s, r.round, collect=not dry_run, save=not dry_run)
+            there = sum(p.state == "done" for p in r.proposals)
+            if there == len(r.proposals):
+                return {"study": s.name, "round": r.round, "mode": s.launcher.submit_mode, "command": [], "command_text": "", "cwd": "", "results_dir": "", "params_files": [], "submitted": 0,
+                        "log": "", "exit_code": None, "needs_confirm": False, "warnings": [], "there": there}
+        out = _submit(s, r.round, wait, extra, dry_run, on_done, clean, rerun)
+        return {**out, "there": there} if there else out
     finally:
         me = threading.get_ident()
         for key in [d for d, t in list(night.SENDING.items()) if t == me]:
@@ -2367,6 +2406,21 @@ def _keep_old(s: studies.Study, r: studies.Round, ids: Set[str], rerun: bool) ->
         _move_aside(_aside([f for f in files if named.get(f) in ids], d))
         # (by a number in its name only: it may be the user's own, kept to be read - a copy of it is enough)
         _move_aside(_aside([f for f in files if f not in named and (number.get(f) in ids or rerun and f not in number)], d), copy=True)
+        # (named by its inputs, a program's own way: the same combination ran before, in whatever round, and this run writes that name again)
+        same = [] if rerun else _of_inputs(s, r, [f for f in files if f not in named and f not in number], ids)
+        _move_aside(_aside(same, d), copy=True)
+
+
+def _of_inputs(s: studies.Study, r: studies.Round, files: Sequence[str], ids: Set[str]) -> List[str]:
+    """The result files whose rows are of the same inputs as these runs."""
+    if not files:
+        return []
+    try:
+        df = _rows_of(s, round_dir(s, r), files)
+        run = _by_inputs(df, [p for p in r.proposals if p.run_id in ids], results_settings(s)["tol"]) if not df.empty else None
+    except (LauncherError, OSError, ValueError):
+        return []
+    return [] if run is None else sorted({str(f) for f in df.loc[run.notna(), "__file"]})
 
 
 def shared_results(s: studies.Study, name: str) -> List[Tuple[str, str]]:
@@ -3080,7 +3134,7 @@ def rerun_failed(s: studies.Study, k: Optional[int] = None, wait: bool = False) 
     r = get_round(s, k)
     st = status(s, r.round)
     never = only_written(s, r)      # (it was only written: nothing of it ran, all of it is sent)
-    again = {x["run_id"] for x in st["runs"] if x["state"] in ("failed", "missing") or never}
+    again = {x["run_id"] for x in st["runs"] if x["state"] in ("failed", "missing", "pending") or never}
     if not again:
         raise LauncherError(f"Round {r.round} has no failed run to send again.")
     if running(s, r.round):
@@ -3397,7 +3451,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         float(rec.get("collected_at") or 0) < float(ended["at"]) or (str(rec.get("choice") or "") != choice and bool(len(rows) or len(far))))))
     if write:
         if kept:
-            rows = pd.concat([rows, *kept.values()], ignore_index=True, sort=False)
+            rows = pd.concat([*([rows] if len(rows) else []), *kept.values()], ignore_index=True, sort=False)      # (an empty one would make whole numbers of 19 digits floats)
         tbl = {tid: g for tid, g in rows[rows["__run"].isin({x["run_id"] for x in runs if x["state"] == "done"})].groupby(
             rows["__run"].map(tab_of), sort=False)} if len(rows) else {}
         _collect(s, r, rdir, tbl, tables, lost, far, _no_result(runs, rec, far))
@@ -3536,10 +3590,21 @@ def _fresh(s: studies.Study, rec: Dict[str, Any]) -> Callable[[str], bool]:
     or time - `before` of the round's record). By what was there and not by the clock: a file system that keeps times to
     two seconds, or a server whose clock is behind, would lose good files. A round sent before this was kept: every file."""
     old = rec.get("before")
-    if not isinstance(old, dict) or not old:
-        return lambda f: True
+    # one folder for every round: a file written since a later round was sent is that round's - never this one's, read again (its values
+    # taken for the earlier run's, its rows for "rows of no run")
+    later = [] if per_round(s) or not rec.get("started") else [
+        x["before"] for r in s.history if isinstance((x := _read_record(round_dir(s, r))).get("before"), dict) and float(x.get("started") or 0) > float(rec["started"])]
 
     def new(f: str) -> bool:
+        if later:
+            try:
+                now = _stat(f)
+            except OSError:
+                return False
+            if any(list(b.get(_rel(s, f)) or []) != now for b in later):
+                return False
+        if not isinstance(old, dict) or not old:
+            return True
         was = old.get(_rel(s, f))
         if was is None:
             return True
