@@ -23,7 +23,7 @@ def _loop(r, lag=0.0):
 
 
 def plain(s):
-    return s.replace("\u2068", "").replace("\u2069", "").replace("**", "")
+    return s.replace("\u2068", "").replace("\u2066", "").replace("\u2069", "").replace("**", "")
 
 
 def test_nothing_is_said_of_noise_walks_waves_and_loops_that_follow(tmp_path):

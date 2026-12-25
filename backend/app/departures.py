@@ -175,13 +175,36 @@ def _gaps(m: _Maker) -> None:
             head = NW[m.lang]["off" if nav["kind"] == "truth" else "from"].format(name=iso(name), d=num(n["max"]), t="{t}", ref=iso(nav["ref"])).split(", ")[0]
             use = (w["nav_usual"].format(g=iso(nav["gnss"]["name"]), n=num(nav["gnss"]["m"])) if nav.get("gnss") else w["nav_own"].format(n=num(nav["noise"])) if nav.get("noise") else "")
             mm = "m" if m.lang == "en" else "מ׳"
-            # how long: the stretch the farthest moment lies in (the channel's own largest may be another one)
-            ep = next((e_ for e_ in c["episodes"] if e_["t0"] - 0.5 <= n["t"] <= e_["t1"] + 0.5), {"t0": n["t"], "t1": n["t"]})
+            ep = _around(m, c, n["t"])
             others = [x for x in nav["nav"] if x["name"] != name]
             rest_ = (NW[m.lang]["other" if len(others) == 1 else "others"].format(list=", ".join(NW[m.lang]["upto"].format(name=iso(x["name"]), d=num(x["max"])) for x in others[:4])
                                                                                   + (" …" if len(others) > 4 else "")).rstrip(".")) if others else ""
             m.add(q["id"], "nav", head, [m.when(ep["t0"], ep["t1"], n["t"]), use, rest_[:1].lower() + rest_[1:]], w["nav_what"].format(o=iso(name), r=iso(nav["ref"])), n["times"] or q["peak"] / (c["level"] or 1.0),
                   ep["t0"], ep["t1"], n["t"], "%s %s" % (num(n["max"]), mm), c["signals"], stage="navigation", came=came, channel=c, against=nav["said"]["against"], object=name)
+
+
+def _around(m: _Maker, c: Dict[str, Any], at: float) -> Dict[str, float]:
+    """How long a solution was away around its farthest moment: over its usual level, or over half of that distance where the
+    level itself is higher (an error that grew all the way has no quiet level: "for 0.1 s" of a drift of a minute)."""
+    from svcore import gaps
+    g, e = gaps.clock(m.t0, m.t1), c["e"]
+    k = int(np.clip(np.searchsorted(g, at), 0, len(g) - 1))
+    k = max(0, k - 3) + int(np.argmax(e[max(0, k - 3):k + 4]))
+    over = e > min(c["level"], 0.5 * float(e[k]))
+    slack = max(2, int(0.004 * len(g)))                   # a noisy sample back inside does not end it (svcore/gaps.episodes)
+    a = b = last = k
+    for i in range(k, -1, -1):
+        if over[i]:
+            a = last = i
+        elif last - i > slack:
+            break
+    last = k
+    for i in range(k, len(g)):
+        if over[i]:
+            b = last = i
+        elif i - last > slack:
+            break
+    return {"t0": float(g[a]), "t1": float(g[b])}
 
 
 def _bare(sig: str) -> str:
@@ -225,7 +248,7 @@ def _standing(m: _Maker, chain: Dict) -> None:
         names = " · ".join(iso(_bare(x["name"])) for x in both)
         val = [_with(num(x["v"]), unit_in(m.store, m.rid, x["name"])) for x in both]
         head = (w["stand1"].format(list=names, edge=w[f["edge"]], v=_with(num(f["v"]), u)) if len(both) == 1
-                else w["stand"].format(list=", ".join("%s (%s)" % (iso(_bare(x["name"])), v) for x, v in zip(both, val))))
+                else w["stand"].format(list=", ".join("%s (\u2066%s\u2069)" % (iso(_bare(x["name"])), v) for x, v in zip(both, val))))
         share = total / m.long
         times = len(f["spans"])
         m.add("stand:" + f["name"], "stand", head,

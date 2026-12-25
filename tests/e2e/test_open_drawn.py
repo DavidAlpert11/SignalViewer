@@ -131,7 +131,7 @@ def test_what_the_navigation_is_compared_with_is_said_and_can_be_changed(drawn):
     bar = pg.locator(".run-answer[data-step=map]")
     bar.locator(".ra-head", has_text="ekf2").wait_for(timeout=60000)
     said = re.sub("[\u2066-\u2069]", "", bar.inner_text())
-    assert "from gps" in said and "not the truth: it has an error of its own" in said and "the other solutions: ekf1 up to" in said, said
+    assert "from gps" in said and "not the truth: it has an error of its own" in said and "the other solutions: " in said and "ekf1 up to" in said and "for 0.1 s" not in said, said
     pick = bar.locator(".ra-against")
     assert pick.input_value() == "gps" and pick.locator("option").all_inner_texts() == ["gps", "ekf1", "ekf2", "ins"]
     pair = "(() => { const p = s.ws.tabs[0].plots.find(p => p.objects?.length), by = Object.fromEntries(p.objects.map(o => [o.id, o.name])); return [by[p.primaryObject], by[p.relatedObjects?.[0]]]; })()"

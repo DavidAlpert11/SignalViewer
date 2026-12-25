@@ -56,7 +56,7 @@ def test_a2_the_first_page_says_what_went_wrong_most(tmp_path):
     """A waypoint missed by 150 m was the fourth warning, under two about samples that are not numbers. REP (2026-12-25): at
     most three sentences in order of weight - what the run was sent to do first, then by how far over its usual and for how
     long - each linked to its own row, how near the target it came, and what was not checked."""
-    plain = lambda t: t.replace("\u2068", "").replace("\u2069", "")                    # noqa: E731
+    plain = lambda t: t.replace("\u2068", "").replace("\u2066", "").replace("\u2069", "")                    # noqa: E731
     md = plain(_auto(tmp_path, [os.path.join(EX, "gnc_end_to_end", "mission_run.csv")]))
     top = md.split("\n## ")[0]
     said = [ln for ln in top.splitlines() if ln[:3] in ("1. ", "2. ", "3. ", "4. ")]

@@ -51,7 +51,7 @@ W: Dict[str, Dict[str, Any]] = {
         "how_rate": "sampled at {r} Hz (a time is good to ±{dt} s)",
         "how_gate_ok": "data quality: usable", "how_gate_hit": "data quality: {n} passes made inconclusive (Data quality)", "q_hit": "◐ {n} verdicts affected", "how_gate_doubt": "data quality: in doubt - see Data quality",
         "how_ne": "not evaluated: {n} (see Coverage)", "how_ne_none": "not evaluated: none",
-        "ev_many": "{first} and {n} more criteria", "ev_one": "{first} and 1 more criterion", "ev_merged": " · {n} findings merged", "margin_w": "margin", "ev_was": "it was {m}",
+        "ev_many": "{first} and {n} more criteria", "ev_one": "{first} and 1 more criterion", "ev_merged": " · {n} findings merged", "margin_w": "margin", "ev_was": "it was {m}", "ev_out": "outside {a} s",
         "gate_gap": "{s} has a gap of {g} s at {t} s - more than the 1 s tolerated: the pass cannot be relied on",
         "gate_missing": "{s} misses {p} % of its values - more than the 1 % tolerated: the pass cannot be relied on",
         "q_affected": "Verdicts the data quality made inconclusive:", "q_none_affected": "No verdict was affected by the data quality (a gap up to 1 s and up to 1 % of a signal's values missing are tolerated).",
@@ -157,7 +157,7 @@ W: Dict[str, Dict[str, Any]] = {
         "how_rate": "דגימה ב-{r} Hz (זמן מדויק עד ±{dt} ש')",
         "how_gate_ok": "איכות הנתונים: שמיש", "how_gate_hit": "איכות הנתונים: {n} מעברים הפכו ללא חד-משמעיים (איכות הנתונים)", "q_hit": "◐ {n} הכרעות הושפעו", "how_gate_doubt": "איכות הנתונים: בספק - ראו איכות הנתונים",
         "how_ne": "לא הוערכו: {n} (ראו כיסוי)", "how_ne_none": "לא הוערכו: אין",
-        "ev_many": "{first} ועוד {n} קריטריונים", "ev_one": "{first} ועוד קריטריון אחד", "ev_merged": " · {n} ממצאים אוחדו", "margin_w": "מרווח", "ev_was": "נמדד {m}",
+        "ev_many": "{first} ועוד {n} קריטריונים", "ev_one": "{first} ועוד קריטריון אחד", "ev_merged": " · {n} ממצאים אוחדו", "margin_w": "מרווח", "ev_was": "נמדד {m}", "ev_out": "מחוץ לגבול {a} ש'",
         "gate_gap": "ב-{s} יש פער של {g} ש' ב-{t} ש' - יותר מ-1 ש' שמותר: אי אפשר לסמוך על המעבר",
         "gate_missing": "ל-{s} חסרים {p} % מהערכים - יותר מ-1 % שמותר: אי אפשר לסמוך על המעבר",
         "q_affected": "הכרעות שאיכות הנתונים הפכה ללא חד-משמעיות:", "q_none_affected": "איכות הנתונים לא השפיעה על אף הכרעה (פער עד 1 ש' ועד 1 % ערכים חסרים בסיגנל מותרים).",
@@ -490,7 +490,8 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         more = w["ev_merged"].format(n=e["merged"]) if e["merged"] > max(len(mine), 1) else ""
         _shown({"id": e["id"], "kind": "failed" if e["normative"] else "observation", "t0": round(e["t0"], 3),
                 "t1": round(e["t1"], 3), "merged": e["merged"], "rows": e["rows"]})
-        return "- %s %s%s%s · %s %s%s%s" % (mark, ("%s · " % e["run"]) if len(rids) > 1 else "", what, nums, span, w["sec"], more if not mine else "", go(e))
+        return "- %s %s%s%s · %s %s%s%s" % (mark, ("%s · " % e["run"]) if len(rids) > 1 else "", what, nums, span, w["sec"], more if not mine else "", go(e)) if e["t1"] - e["t0"] < 0.005 or not mine else "- %s %s%s%s · %s%s" % (
+            mark, ("%s · " % e["run"]) if len(rids) > 1 else "", what, nums, w["ev_out"].format(a=span), go(e))
     if evs:             # A3 / A7: the failed criteria as events - one line per moment, its rows merged, the worst numbers
         # (an empty line before the list: the page's Markdown reads a list right under a line as that line's words)
         p.say(w["top_failed"] + "\n\n" + "\n".join(ev_line(e, "✖") for e in evs[:TOP_EVENTS]))
@@ -749,7 +750,7 @@ def _identity(p: Part, rids: Sequence[str], j: Dict[str, Any], what: str = "all"
     if len(rids) == 1:
         win = active_window(p.store, rids[0])
         if win:
-            parts.append(w["id_phase"].format(how=w.get(win["how"], win["how"]), t0=vd.fmt(round(win["t0"], 1)), t1=vd.fmt(round(win["t1"], 1))).replace(" ", "\u00a0"))
+            parts.append(w["id_phase"].format(how=w.get(win["how"], win["how"]), t0=vd.fmt(round(win["t0"], 1)), t1=vd.fmt(round(win["t1"], 1))).replace(" ", "\u00a0").replace("–", "–\u2060"))
     if what == "what":                                   # RP-1: what the recording is; the paperwork is [[method]]'s
         return " · ".join(parts)
     if pick:

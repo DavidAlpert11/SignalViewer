@@ -26,8 +26,8 @@ def quantities(md):
     out = {}
 
     def put(sig, words, num):
-        out.setdefault((sig.replace("\u2068", "").replace("\u2069", ""), words), set()).add(num)
-    text = md.replace("\u2068", "").replace("\u2069", "").replace("**", "")
+        out.setdefault((sig.replace("\u2068", "").replace("\u2066", "").replace("\u2069", ""), words), set()).add(num)
+    text = md.replace("\u2068", "").replace("\u2066", "").replace("\u2069", "").replace("**", "")
     lines = text.split("\n")
     section = ""
     for i, ln in enumerate(lines):
