@@ -1099,5 +1099,7 @@ export const swHe: typeof swEn = {
   swIsEmpty: "ריקה - אין ערך באף ריצה",
   swRowsSkippedIn: "{file}",
   swNotNumbers: "{n} תאים בעמודה {column} אינם מספרים (הראשון: '{first}', שורה {row}) - נקראו כריקים.",
+  swNotNumbers1: "תא אחד בעמודה {column} אינו מספר ('{first}', שורה {row}) - נקרא כריק.",
+  swNotNumbersOk: "להשאיר ריק",
   swNotNumbersMore: "ועוד {n} עמודות.",
 };

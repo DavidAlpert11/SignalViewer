@@ -204,7 +204,7 @@ def test_an_example_opened_again_keeps_the_rounds_run_in_it(pg):
     assert sorted(os.listdir(three)) == had
     toast = pg.locator(".toast", has_text="you ran in this example before is kept")
     toast.locator("button", has_text="Open").click()
-    pg.wait_for_function(f"{STUDY}.path === {mine!r} && {STUDY}.study.history.length === 1")
+    pg.wait_for_function(f"{STUDY}.path === {mine!r} && {STUDY}.study?.history.length === 1")
 
 
 def test_names_with_a_space_and_a_unit_in_a_study_run_from_the_app(pg, tmp_path):

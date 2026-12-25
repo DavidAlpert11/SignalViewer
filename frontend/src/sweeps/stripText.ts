@@ -28,10 +28,11 @@ export const chipName = (t: TFn, c: Chip): string => (c.round !== undefined ? t(
 
 export const valueText = (v: unknown): string => (typeof v === "number" ? fmtValue(v) : String(v ?? "–"));
 export const setText = (v: Record<string, unknown>): string => ltr(Object.entries(v).filter(([, x]) => x !== null && x !== undefined).map(([k, x]) => `${k} = ${valueText(x)}`).join(", "));
-/** its number is a weighted score, not a value of the goal */
-export const scored = (b: ChipBest | null | undefined): boolean => b?.score !== null && b?.score !== undefined;
-/** the number a best is known by: the weighted score where there is one */
-export const bestNumber = (b: ChipBest | null | undefined): string => (!b ? "–" : ltr(valueText(b.score ?? b.goal)));
+const several = (b: ChipBest): boolean => (b.goals?.length ?? 0) > 1;
+/** its number is a weighted score, not a value of the goal (nor each goal's own value) */
+export const scored = (b: ChipBest | null | undefined): boolean => !!b && !several(b) && b.score !== null && b.score !== undefined;
+/** the number a best is known by; of several goals each one's with its name: a weighted score alone tells nobody anything */
+export const bestNumber = (b: ChipBest | null | undefined): string => (!b ? "–" : several(b) ? ltr(b.goals!.map((x) => `${x.column} ${valueText(x.value)}`).join(", ")) : ltr(valueText(b.score ?? b.goal)));
 
 /** ... of a joined table some of whose combinations the rounds ran again: the best of the rest. "" - nothing to say. */
 export const bestOfNew = (t: TFn, c: Chip): string => (c.new !== undefined && c.new > 0 && c.new < c.runs ? t("tpBestNew", { n: c.new }) : "");

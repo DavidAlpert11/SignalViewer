@@ -365,6 +365,16 @@ export function firstFew(s: Study, closest: boolean, n: number): number[] {
   return (closest || !ranked.length ? rows : ranked).slice(0, n);
 }
 
+/** The combinations measured only in part (`partly`: where each was, the server's words), for the end of a list of ranked ones: they ran, and
+ *  why they have no rank is said beside them. over: what did come back breaks a limit already. Those nothing came back from are not among them. */
+export function inPart(s: Study, partly: Record<string, { code: string }> | undefined, listed: number[], n: number): { set: number; over: boolean }[] {
+  const cols = setColumns(s), rank = cols.get("#rank")?.values, open = cols.get("#unknown")?.values;
+  if (!partly || !rank || !listed.some((i) => Number.isFinite(rank[i]))) return [];                   // (nothing is ranked: they are the list)
+  return tableRows({ ...s, view: { ...s.view, show: "all", tableSort: null } }, true)
+    .filter((i) => partly[i] && partly[i].code !== "h_only_none" && !Number.isFinite(rank[i]) && !listed.includes(i))
+    .map((i) => ({ set: i, over: open?.[i] !== 1 })).sort((a, b) => Number(a.over) - Number(b.over)).slice(0, n);
+}
+
 export function tableRows(s: Study, ranking = false): number[] {
   const a = s.answer;
   const cols = setColumns(s);

@@ -2,7 +2,7 @@
    The field starts empty: the app never writes the reason. Kept with the study; one Undo. */
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
-import { choose, said, setSaid, val, type Conclusion, type ConclusionPlace, type SetValues } from "../../sweeps/conclusion";
+import { choose, goalsSaid, numbered, said, setSaid, val, type Conclusion, type ConclusionPlace, type SetValues } from "../../sweeps/conclusion";
 import { partOf } from "../../sweeps/coverage";
 import { setsExact } from "../../sweeps/exactSets";
 import { notifyError } from "../../sweeps/notify";
@@ -62,8 +62,8 @@ function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: s
   }, [ticks, study.answer?.sets]);
   const by = partOf(study), goal = study.question.goal?.column ?? "";
   // every limit with its value, how it stands, and what an assumption does to it: each piece in its own direction
-  const iso = (v: string) => `\u2068${v}\u2069`, name = goal === "#score" ? t("cc_score") : goal;
-  const placeSaid = (p: ConclusionPlace) => [p.goal !== null ? `${name} ${val(p.goal)}` : "", ...(p.limits ?? []).filter((x) => x.column !== goal && x.value !== null).map((x) => `${x.column} ${val(x.value)}`),
+  const iso = (v: string) => `\u2068${v}\u2069`;
+  const placeSaid = (p: ConclusionPlace) => [p.goal !== null ? goalsSaid(t, goal, p.goal, p.goals) : "", ...(p.limits ?? []).filter((x) => x.column !== goal && !(x.column in (p.goals ?? {})) && x.value !== null).map((x) => `${x.column} ${val(x.value)}`),
     ...assumeWords(t, study, p), besideWords(t, study, p) || said(t, p.measured?.said)].filter(Boolean).map(iso).join(" · ");
   // what was asked for by its own button, ticked, open or shown by the open line comes first: it is what one looks at
   const all: Way[] = [
@@ -72,13 +72,13 @@ function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: s
     ...ticked.map((values, i) => ({ key: `t${i}`, mark: "", values, note: t("rvChooseTicked"), mine: true })),
     ...(row ? [{ key: "row", mark: "", values: row, note: t("rvChooseOpen"), mine: true }] : []),
     ...(line ? [{ key: "line", mark: "", values: line, note: t("rvChooseLine"), mine: true }] : []),
-    ...(c?.places ?? []).map((p) => ({ key: `p${p.n}`, mark: p.n === 1 ? "★" : String(p.n), values: p.values as SetValues, note: placeSaid(p) })),
+    ...(c?.places ?? []).map((p) => ({ key: `p${p.n}`, mark: p.n === 1 ? "★" : numbered(c!, p) ? String(p.n) : "", values: p.values as SetValues, note: placeSaid(p) })),
     // (each value that is preferred for other reasons: the answer the page shows for it, by its name)
-    ...(c?.preferred ?? []).filter((p) => p.values && p.goal !== null).map((p) => ({ key: `f:${p.column}`, mark: "", values: p.values as SetValues, note: p.place ? placeSaid(p.place) : `${goal} ${val(p.goal)}` })),
-    ...(by ? by.each.flatMap((x, i) => (x.best ? [{ key: `s${i}`, mark: "★", values: x.best.params as SetValues, note: [x.best.goal !== null ? `${goal} ${val(x.best.goal)}` : "", Object.entries(x.at).map(([k, v]) => `${k} ${v}`).join(", ")].filter(Boolean).map(iso).join(" · ") }] : [])) : []),
+    ...(c?.preferred ?? []).filter((p) => p.values && p.goal !== null).map((p) => ({ key: `f:${p.column}`, mark: "", values: p.values as SetValues, note: p.place ? placeSaid(p.place) : goalsSaid(t, goal, p.goal, p.goals) })),
+    ...(by ? by.each.flatMap((x, i) => (x.best ? [{ key: `s${i}`, mark: "★", values: x.best.params as SetValues, note: [x.best.goal !== null ? goalsSaid(t, goal, x.best.goal, x.best.goals) : "", Object.entries(x.at).map(([k, v]) => `${k} ${v}`).join(", ")].filter(Boolean).map(iso).join(" · ") }] : [])) : []),
   ];
   // each once, with the mark it has among the good places
-  const id = (v: SetValues) => JSON.stringify(Object.entries(v).sort()), marks = new Map((c?.places ?? []).map((p) => [id(p.values as SetValues), p.n === 1 ? "★" : String(p.n)]));
+  const id = (v: SetValues) => JSON.stringify(Object.entries(v).sort()), marks = new Map((c?.places ?? []).map((p) => [id(p.values as SetValues), p.n === 1 ? "★" : numbered(c!, p) ? String(p.n) : ""]));
   const seen = new Set<string>(), ways = all.filter((w) => { const k = id(w.values); if (seen.has(k)) return false; seen.add(k); return true; }).map((w) => ({ ...w, mark: w.mark || marks.get(id(w.values)) || "" }));
   // ★ alone is taken for granted only while it is solid, or nothing else is
   const at = ways.find((w) => w.key === key && !w.gone) ?? (!ways[0]?.gone && (ways[0]?.mine || (c?.best && !c.lead)) ? ways[0] : undefined);

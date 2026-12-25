@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { onStudy } from "../../sweeps/keptStudies";
 import { pickPath, useApp, type MenuItem } from "../../store";
+import NotNumbersNote from "./NotNumbersNote";
 import { useT, type TFn, type TKey } from "../../i18n";
 import { Icon } from "../../icons";
 import { sweepApi, type Role } from "../../sweeps/api";
@@ -15,7 +16,7 @@ import { assumptionsOf, useSweeps, type Study, type StudyColumn } from "../../sw
 import { templateSummary } from "../../sweeps/templates";
 import { colLabel, newHoldColumns } from "../../sweeps/view";
 import { SOURCE } from "../../sweeps/readyTables";
-import { stem } from "../../sweeps/stripText";
+import { roundsIn, stem } from "../../sweeps/stripText";
 import DerivedEditor from "./DerivedEditor";
 import OptionsEditor, { OptionsFound } from "./OptionsEditor";
 import MonteCarloSection, { McWarnings } from "./MonteCarloSection";
@@ -260,6 +261,11 @@ export function RolesCenter({ study }: { study: Study }) {
   };
   const part = partOf(study), once = !!part && part.each.length === part.scenarios && part.each.reduce((n, x) => n + x.sets, 0) === part.sets;
   const all = sm.rowsAll ?? sm.rows, q = study.question, g = q.goals[q.active], ps = sm.params.map((c) => colLabel(t, study, c)).join(" + ");
+  // one count of rows with no result on every screen: the answer's, once there is one; and what was unticked is said here too
+  const on = study.answer?.computed_on, noRes = on?.no_result ?? sm.failedRuns, off = on?.not_counted ?? [], offT = on?.tables_not_counted ?? [];
+  const out = [off.length ? t(off.length === 1 ? "ecOutRound" : "ecOutRounds", { list: roundsIn(off) }) : "", offT.length ? t("ecOut", { list: offT.map((x) => `\u2068${stem(x.name)}\u2069`).join(", ") }) : ""].filter(Boolean).join(" · ");
+  // (what is not counted is in none of the numbers under this line: here neither)
+  const rows = out && on ? Math.min(sm.rows, on.runs) : sm.rows, sets = out ? study.answer!.counts.sets : sm.sets;
   const values = (c: StudyColumn) => c.values ?? [];
   const mcCol = cols.find((c) => c.role === "mc_seed" && !removed.has(c.name));
   const parts: PagePart[] = [
@@ -286,14 +292,15 @@ export function RolesCenter({ study }: { study: Study }) {
   };
   return (
     <>
-      <PageHead answer={<><span className="ec-runs" data-n={sm.rows}>{sm.rowsAll !== undefined && sm.rowsAll !== sm.rows ? t("swNOfM", { n: sm.rows.toLocaleString(), of: all.toLocaleString() }) : sm.rows.toLocaleString()}</span> {t(sm.rows === 1 ? "ecAnsRun" : "ecAnsRuns")}</>}
-        lead={!ps ? t("ecNoInput") : <>{t("ecCombos", { n: sm.sets.toLocaleString(), p: `\u2066${ps}\u2069` })}{sm.combos > 1 && <>, {!part ? t("ecEachIn", { n: sm.combos.toLocaleString() }) : t(once ? "ecEachOne" : "ecEachSome", { n: part.scenarios.toLocaleString(), h: part.holds.join(" + ") })}</>}
-          {sm.missing > 0 && !part && <span className="sw-warn-txt"> · {t("ecNotMeasured", { n: sm.missing.toLocaleString() })}</span>}{sm.failedRuns > 0 && <span className="sw-warn-txt"> · {t("ecRunsFailed", { n: sm.failedRuns.toLocaleString() })}</span>}</>}
+      <PageHead answer={<><span className="ec-runs" data-n={rows}>{all !== rows ? t("swNOfM", { n: rows.toLocaleString(), of: all.toLocaleString() }) : rows.toLocaleString()}</span> {t(rows === 1 ? "ecAnsRun" : "ecAnsRuns")}</>}
+        lead={!ps ? t("ecNoInput") : <>{t("ecCombos", { n: sets.toLocaleString(), p: `\u2066${ps}\u2069` })}{sm.combos > 1 && <>, {!part ? t("ecEachIn", { n: sm.combos.toLocaleString() }) : t(once ? "ecEachOne" : "ecEachSome", { n: part.scenarios.toLocaleString(), h: part.holds.join(" + ") })}</>}
+          {sm.missing > 0 && !part && <span className="sw-warn-txt"> · {t("ecNotMeasured", { n: sm.missing.toLocaleString() })}</span>}{noRes > 0 && <span className="sw-warn-txt" data-n={noRes}> · {t(noRes === 1 ? "ecNoResult1" : "ecNoResult", { n: noRes.toLocaleString() })}</span>}{out && <span className="sw-warn-txt" data-out="1"> · {out}</span>}</>}
         good={<>{goalSaid(t, g) && <p className="pg-now ec-good" data-goal="1" role="status">{t("ecGoodSay", { g: goalSaid(t, g) })}</p>}<GoalLine study={study} link={false} /></>}
         primary={<button className="btn primary ec-next" onClick={() => goFlow("results")}>{flowTitle(t, "results")} {lang === "he" ? "←" : "→"}</button>} parts={parts}
         more={[...(changed ? [{ group: "table" as const, item: { label: t("swResetGuessed"), run: st.resetRoles } }] : []),
           { group: "table", item: { label: `${t("swTemplate")}: ${t("swSaveTemplateFile")}`, run: () => { void saveTemplateFile(t, study); } } },
           { group: "table", item: { label: `${t("swTemplate")}: ${t("swLoadTemplate")}`, run: () => { void loadTemplateFile(t); } } }]} />
+      <NotNumbersNote study={study} />
       {sm.duplicates > 0 && <p className="sw-warn">{t("swDuplicates", { n: sm.duplicates })}</p>}
       {(sm.onlyIn ?? []).length > 0 && <p className="hint sw-only-in">{sm.onlyIn!.map((x) => t("swOnlyInTables", { c: x.column, list: x.tables.map(stem).join(", ") })).join(" · ")}</p>}
       {check.size > 0 && <p className="hint sw-check-note">{t("swToCheck", { n: check.size })}</p>}

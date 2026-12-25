@@ -35,7 +35,7 @@
   // ---------- names
   const caseVal = w => G.cases[w].value;
   const caseShort = w => (WHOLE ? t("allRuns") : ltr(String(AS.length === 1 ? fmtV(caseVal(w)) : caseVal(w))));
-  const caseRaw = w => (AS.length === 1 ? `${AS[0]} = ${fmtV(caseVal(w))}` : `${AS.join(" / ")} = ${caseVal(w)}`);
+  const caseRaw = w => (WHOLE ? t("allRuns") : AS.length === 1 ? `${AS[0]} = ${fmtV(caseVal(w))}` : `${AS.join(" / ")} = ${caseVal(w)}`);
   const caseName = w => (WHOLE ? t("allRuns") : AS.length === 1 ? iso(caseRaw(w)) : caseShort(w));    // several: the question names the columns
   const caseLabel = w => (AS.length === 1 ? caseName(w) : caseShort(w));     // under a chart: short when several
   const fmtV = v => (typeof v === "number" ? String(+v) : String(v));
@@ -427,7 +427,7 @@
       + `<div class="pset" data-mark="${sign}">${esc(setNamed(b))}</div><div><b>${fmt(x.g)}</b> ${esc(S.goal.column)}${!SPEC.one ? ` <span class="mut sm">(${esc(t("stat_" + (S.goal.stat || "worst")))})</span>` : ""}</div>`
       + (marg ? `<div class="sm mut">${esc(t("wholeMargins"))}</div><ul class="marg">${marg}</ul>` : "")
       + (top !== b ? `<button class="sm" data-act="pick" data-i="${b}">${esc(t("showIt"))}</button>` : "") + `</div>`
-      + `<div class="prop runbox"><div class="kicker">${esc(t("wholeRunners"))}</div><div class="mut sm">${esc(t("wholeHold", { n: A.holding[w], of: HD ? HD.judged : A.cand.length }))}</div>${runners}</div>`;
+      + `<div class="prop runbox"><div class="kicker">${esc(t("wholeRunners"))}</div><div class="mut sm">${esc(t("wholeHold", { n: A.holding[w], of: A.cand.length }))}${HD && HD.unknown && ops.length ? " " + esc(t("wholeUnknown", { n: HD.unknown })) : ""}</div>${runners}</div>`;
   }
 
   function manyLines(A, ri) {

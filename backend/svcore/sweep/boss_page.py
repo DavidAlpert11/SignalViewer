@@ -52,6 +52,9 @@ def set_said(v: Dict[str, Any]) -> str:
     return ltr(", ".join(f"{k}\u00a0{own(x)}" for k, x in v.items() if known(x)))
 
 
+COUNTS = ("k", "n", "of", "of2", "all", "run", "hold", "yes", "yes2", "more", "others", "count")          # (as the page: conclusion.ts COUNT_ARGS)
+
+
 class Words:
     def __init__(self, words: Dict[str, str], lang: str) -> None:
         self.w, self.lang = words, lang
@@ -98,8 +101,10 @@ class Words:
             if isinstance(v, list):
                 return iso(", ".join(x if isinstance(x, str) else self.said(x) if "code" in x else f"{x['input']} = {own(x['value'])}" if "input" in x else f"{stem(x['table'])} {x['n']}" for x in v))
             if k == "set" and isinstance(v, str):
-                return ltr(re.sub(r" (?:= )?(?=[^\s,=]+(?:,|$))", "\u00a0", v))
+                return ltr(re.sub(r" (?:= )?(?=[^\s,=(]+(?:,| \(|$))", "\u00a0", v))
             if isinstance(v, (int, float)) and not isinstance(v, bool):
+                if k in COUNTS and float(v).is_integer():       # a count is whole: 12,832, never 12830
+                    return self.n(int(v))
                 return own(v) if k in INPUT else show(float(v), digits) if digits and k in GOALS else number(v)
             return iso(stem(v) if k == "table" else re.sub(r"\.(csv|tsv|txt|xlsx?|parquet|mat|json|h5)(?= |,|$)", "", str(v), flags=re.I) if k == "list" else v)
         text = self(f"cc_{c['code']}", **{k: word(k, v) for k, v in {"lim": "many", **c["args"]}.items()})

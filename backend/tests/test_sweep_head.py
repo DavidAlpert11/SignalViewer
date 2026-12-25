@@ -556,7 +556,7 @@ def check_report(c, r, out, study, params):
             if g is not None and re.fullmatch(r"[-\d.]+", cells[g]):
                 assert float(cells[g]) == pytest.approx(r.worst(s), rel=.02, abs=.06), (line, r.back[s])
             if "#holds" in head:
-                assert {"✓": s in r.good, "✗": s not in r.good and (s in r.whole or not r.strict), "–": s not in r.good}[cells[head.index("#holds")]], (line, r.back[s])
+                assert {"✓": s in r.good, "✗": s not in r.good and s not in r.open, "–": s in r.open}[cells[head.index("#holds")]], (line, r.back[s])
             if "fails" in cells:
                 assert s not in r.good and s not in r.open and r.back[s]
 
@@ -1049,7 +1049,7 @@ def test_the_whole_report_is_made_in_every_state():
         q = {"roles": {"_source": "param", "a": "param", "b": "param", "wind": role, "miss": "output", "over": "output", "time": "output"}, "goal": obj[0],
              "objectives": obj if goals > 1 else [], "conditions": [] if limit is None else [{"column": "over", "op": "<=", "value": limit}]}
         r = df.iloc[g.randrange(len(df))]
-        chosen = {"chosen": {"values": {"_source": r["_source"], "a": int(r.a), "b": int(r.b)}, "why": "calm"}} if choose else {}
+        chosen = {"chosen": {"set": {"_source": r["_source"], "a": int(r.a), "b": int(r.b)}, "why": "calm"}} if choose else {}
         for lang in ("en", "he"):
             out = BARE(_expand({"table": {"id": _register(df, "", "t", 0)["id"], "question": q, "title": "t", "sections": [], "summary": [], "ready": True, "labels": {}, "mine": mine,
                                           "columns": ["#rank", "a", "b", "#goal", "#holds"], "axes": ["a"], "decision": chosen, "across": {"columns": ["_source"]},

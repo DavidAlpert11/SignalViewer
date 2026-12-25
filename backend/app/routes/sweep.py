@@ -150,6 +150,8 @@ def sweep_summary(req: SummaryReq):
         fail(400, f"Unknown role: {bad[0]}")
     df = _get(req.id)["df"]
     total = int(len(df))
+    # cells that were read as empty: said for as long as the column is used and nobody answered it, not once at the opening
+    bad_cells = [x for x in df.attrs.get("not_numbers") or [] if req.roles.get(x["column"]) not in (None, "ignore", "id")]
     if req.cells or req.rowFilter:                       # S2: the table as the study edits it ("812 of 840")
         try:
             df = sweep.kept_runs(df, {"cells": req.cells, "rowFilter": req.rowFilter, "derived": req.derived})
@@ -161,7 +163,7 @@ def sweep_summary(req: SummaryReq):
         keep = hold_mask(df, holds)
         if keep is not None:
             df = df[keep]
-    return {**sweep.summary(df, req.roles, req.need), "rowsAll": total}
+    return {**sweep.summary(df, req.roles, req.need), "rowsAll": total, **({"notNumbers": bad_cells} if bad_cells else {})}
 
 
 @router.get("/api/sweep/folder-kind")

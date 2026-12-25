@@ -12,7 +12,7 @@ import pandas as pd
 from svcore import counted, ready_tables
 from svcore import study as studies
 from svcore.sweep.derived import DerivedError
-from svcore.sweep.evaluate import Prepared, QuestionError, _judged_columns, _py, answer, filtered_rounds, prepare, said_of_tables, source_of
+from svcore.sweep.evaluate import Prepared, QuestionError, _judged_columns, _py, answer, filtered_rounds, goals_of, prepare, said_of_tables, source_of
 
 CHIP = "#chip"
 SCENARIOS = 30                               # ... of a compared table told one by one
@@ -71,7 +71,7 @@ def _each(table: pd.DataFrame, q: Dict, cnt: Optional[counted.Counting]) -> Dict
         if np.isfinite(r).any():
             i = int(at[np.nanargmin(r)])
             part = cnt is None and d["#complete"][i] != 1              # (as the headline: the first ran in some scenarios only - no best over all)
-            best = {"values": {x: _py(d[x][i]) for x in p.params if x != CHIP}, "goal": _py(d["#goal"][i]) if "#goal" in d else None,
+            best = {"values": {x: _py(d[x][i]) for x in p.params if x != CHIP}, "goal": _py(d["#goal"][i]) if "#goal" in d else None, "goals": goals_of(a, i),
                     **({"score": _py(d["#score"][i])} if "#score" in d else {})}
         out[str(c)] = {"sets": int(len(at)), "holding": int(holds[at].sum()), "best": best,
                        # its sets ran only some of the scenarios (a round of the missing ones): no best by itself
@@ -99,7 +99,7 @@ def _counts_as(p: Prepared, a: Dict, cnt: Optional[counted.Counting], chips: Dic
             continue                                 # it counts (or a tie of it does)
         r = np.where(np.isfinite(rank[sets]), rank[sets], np.nan)
         i = int(sets[np.nanargmin(r)]) if np.isfinite(r).any() else None
-        best = None if i is None else {"values": {c: _py(d[c][i]) for c in p.params}, "goal": _py(d["#goal"][i]) if "#goal" in d else None,
+        best = None if i is None else {"values": {c: _py(d[c][i]) for c in p.params}, "goal": _py(d["#goal"][i]) if "#goal" in d else None, "goals": goals_of(a, i),
                                        **({"score": _py(d["#score"][i])} if "#score" in d else {})}
         from svcore.sweep.conclude import exact, said
         where = ", ".join(f"{c} {exact(v)}" for c, v in own["values"].items())

@@ -23,7 +23,7 @@ function demoSentence(t: TFn, p: DemoProgress, lang: "en" | "he"): string {
   return hit
     ? t("dmSentenceHit", { tol: fmtNum(p.tolerance_pct, lang), runs: fmtInt(at.runs, lang), values: fmtInt(p.full_grid.values, lang), per,
       full: fmtInt(p.full_grid.runs, lang), x: fmtInt(Math.round(p.full_grid.runs / at.runs), lang) })
-    : t("dmSentenceGap", { gap: fmtNum(at.gap_pct, lang, 3), runs: fmtInt(at.runs, lang), full: fmtInt(p.full_grid.runs, lang) });
+    : t("dmSentenceGap", { gap: fmtNum(at.gap_pct, lang, 3), own: fmtNum(p.optimum.score + (Math.abs(p.optimum.score) * (at.gap_pct as number)) / 100, lang, 4), ref: fmtNum(p.optimum.score, lang, 4), runs: fmtInt(at.runs, lang), full: fmtInt(p.full_grid.runs, lang) });
 }
 
 export default function DemoView() {

@@ -293,6 +293,8 @@ def test_a_best_that_is_not_final_has_no_star(wide, tmp_path, state):
     assert pg.locator(".tp-warn .btn").count() == 0                              # the headline's own buttons, once
     if state == "never_sent":                                                    # beside each: where it has a result
         assert "wind" in pg.locator("[data-testid=sw-places] .pl-say").first.inner_text()
+        part = pg.locator("[data-testid=sw-places] tbody[data-place=part]")      # after the ranked one, with no number and why
+        assert part.count() == 2 and all("no rank" in x and "–" in x for x in part.all_inner_texts()), part.all_inner_texts()
     assert pg.locator(".fr .btn.primary").count() == 1, pg.locator(".fr-acts").inner_text()
     # the study's own card, beside its rounds in Run, prints the same head
     from test_sweeps_workspace import _flow, _run_tab

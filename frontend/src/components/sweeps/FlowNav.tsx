@@ -23,6 +23,9 @@ export function useFlowStep(): FlowStep {
   return flowStep({ part, table: step ? { step, center: center ?? "lines" } : null, common, systems });
 }
 
+/** Results asked for by its own button: the answer - not the combination that was opened over it. */
+const closeOpen = () => { const st = useSweeps.getState(); if (st.studies[st.active]?.view.pinned !== null && st.studies[st.active]) st.setView({ pinned: null }); };
+
 export default function FlowNav() {
   const t = useT();
   const cur = useFlowStep();
@@ -32,7 +35,7 @@ export default function FlowNav() {
     <nav className="sw-steps page-head" aria-label={t("swSteps")}>
       {steps.map((s, i) => (
         <button key={s} data-step={s === "data" ? "raw" : s === "columns" ? "roles" : s} data-flow={s}
-          className={`sw-step-btn${s === cur ? " on" : ""}`} aria-current={s === cur ? "step" : undefined} onClick={() => goFlow(s)}>
+          className={`sw-step-btn${s === cur ? " on" : ""}`} aria-current={s === cur ? "step" : undefined} onClick={() => { if (s === "results") closeOpen(); goFlow(s); }}>
           <span className="sw-step-n">{i + 1}</span><b className="sw-step-name" data-name={flowTitle(t, s)}>{flowTitle(t, s)}</b></button>
       ))}
       <BackToStudy />

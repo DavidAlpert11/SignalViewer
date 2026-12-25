@@ -55,6 +55,7 @@ export default function SetsTable({ study: of, c, ranking = false, title, end }:
   // SX7: the active group's sets marked (a click on a group shows them)
   const activeM = useMemo(() => (v.activeGroup && v.activeGroup !== "all" ? maskOfKey(a, groups, v.activeGroup, v.rerun, [], ids) : null),
     [a, groups, ids, v.activeGroup, v.rerun]);
+  const unknown = (i: number) => status[i] === "error" || status[i] === "not_run";          // (no result to judge: neither meets nor fails)
   const why = (i: number) => {
     if (unjudged) return t("swNoGoalCell");
     if (status[i] === "holds") return t("swStatusHolds");
@@ -114,7 +115,7 @@ export default function SetsTable({ study: of, c, ranking = false, title, end }:
                     onChange={() => useSweeps.getState().toggleRerun(i)} />
                 </td>
                 <td className="st st-1 num" title={i === mine ? t("rvChosenMark") : undefined}>{labelOf(cols.get("#rank")!, cols.get("#rank")!.values[i])}</td>
-                <td className={`st st-2 ${unjudged || status[i] === "not_run" || (part && holds[i] !== 1) ? "muted" : holds[i] === 1 ? "ok" : "bad"}`} title={why(i)}>{status[i] === "virtual" ? "≈" : unjudged || status[i] === "not_run" || (part && holds[i] !== 1) ? "–" : holds[i] === 1 ? "✓" : "✗"}</td>
+                <td className={`st st-2 ${unjudged || unknown(i) || (part && holds[i] !== 1) ? "muted" : holds[i] === 1 ? "ok" : "bad"}`} title={why(i)}>{status[i] === "virtual" ? "≈" : unjudged || unknown(i) || (part && holds[i] !== 1) ? "–" : holds[i] === 1 ? "✓" : "✗"}</td>
                 {groups.length > 0 && <td className="sw-chips">{groups.map((g, k) => masks[k][i]
                   ? <span key={g.id} className="sw-chip" style={{ background: category(g.color) }} title={g.name}>{g.name}</span> : null)}</td>}
                 {show.map((c) => {

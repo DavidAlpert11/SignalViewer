@@ -1104,6 +1104,8 @@ export const swEn = {
   swIsEmpty: "empty - no value in any run",
   swRowsSkippedIn: "{file}",
   swNotNumbers: "{n} cells of column {column} are not numbers (first: '{first}', row {row}) - read as empty.",
+  swNotNumbers1: "One cell of column {column} is not a number ('{first}', row {row}) - read as empty.",
+  swNotNumbersOk: "Keep them empty",
   swNotNumbersMore: "And {n} more columns.",
 };
 

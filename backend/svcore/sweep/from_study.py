@@ -142,7 +142,7 @@ def conclusion_of_study(s: Any, ranking: Optional[Dict[str, Any]] = None) -> Dic
 
 def breaking(s: Any) -> Optional[Dict[str, Any]]:
     """{n: how many break a limit, limits: [[the limit, how many break it]]} of a study with one table: one that breaks two is counted at
-    both; only what has every result - the rest is not known. None: several tables, or nothing to read."""
+    both, and one a run of which is missing counts when what came back breaks it (it fails; the rest is not known). None: several tables, or nothing to read."""
     from svcore.sweep.evaluate import QuestionError, answer, prepare
     if len(s.tables) != 1:
         return None

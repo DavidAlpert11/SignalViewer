@@ -93,7 +93,12 @@ export const useSweeps = create<SweepsState>((set, get) => {
     get().evaluate();
   };
   const ask = () => { window.clearTimeout(timer); askPending = true; timer = window.setTimeout(() => { askPending = false; get().evaluate(); }, 200); };
-  const patchQ = (f: (q: Question) => Question) => { patch((s) => ({ ...s, question: f(s.question) })); ask(); };
+  const readBy = (s?: Study) => (s ? [...s.question.conditions.map((c) => c.column), ...s.question.objectives.map((o) => o.column), s.question.goal?.column ?? ""].join("\n") : "");
+  const patchQ = (f: (q: Question) => Question) => {
+    const was = readBy(get().studies[get().active]);
+    patch((s) => ({ ...s, question: f(s.question) })); ask();
+    if (readBy(get().studies[get().active]) !== was) refreshSummary();       // (which rows have no result is by the columns that are read)
+  };
   /** change the active goal; the question's goal, conditions and objectives follow it */
   const patchG = (f: (g: GoalVariant) => GoalVariant) => patchQ((q) => {
     const goals = q.goals.map((g, i) => (i === q.active ? f(g) : g));
@@ -105,7 +110,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
     if (!s) return;
     const w = wireQuestion(s);
     // SF-1: a run has no result when an output the goal or a limit reads is empty - not any column of the table
-    const need = [...new Set([...s.question.conditions.map((c) => c.column), ...s.question.goals.flatMap((g) => g.optimize.map((o) => o.column))])];
+    const need = [...new Set([...s.question.conditions.map((c) => c.column), ...s.question.objectives.map((o) => o.column), ...(s.question.goal ? [s.question.goal.column] : [])])];
     sweepApi.summary(s.tableId, w.roles, s.question.holdValues, { need, ...(w.cells || w.rowFilter ? { cells: w.cells, rowFilter: w.rowFilter, derived: w.derived } : {}) })
       .then((summary) => patch((x) => (x.tableId === s.tableId ? { ...x, summary } : x), false))
       .catch((e) => set({ error: (e as Error).message }));
@@ -674,7 +679,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       const draw = s.view.mode === "runs" ? drawOf(s) : undefined, wire = wireQuestion(s);
       sweepApi.evaluate(s.tableId, wire, s.view.mode === "runs", draw, "answer").then((w) => {
         if (evalSeq.get(s.tableId) !== my) return;
-        const answer: Answer = { asked: s.question, wire: JSON.stringify(wire), counts: w.counts, conditions: w.conditions, seconds: w.seconds, newHolds: w.newHolds, dist: w.dist, monteCarlo: w.monteCarlo, missed: w.missed, leftOut: w.leftOut, warnings: w.warnings,
+        const answer: Answer = { asked: s.question, wire: JSON.stringify(wire), counts: w.counts, conditions: w.conditions, seconds: w.seconds, newHolds: w.newHolds, dist: w.dist, monteCarlo: w.monteCarlo, missed: w.missed, leftOut: w.leftOut, warnings: w.warnings, computed_on: w.computed_on,
           sets: whereMeasured(w.sets.map((c) => decodeCol(c)), !!w.counts.where),
           runs: w.runs && { ...w.runs, columns: w.runs.columns.map((c) => decodeCol(c, "run")), selKey: draw?.key } };
         // the iteration (the tables merged so far) with this answer: how many hold, the best goal

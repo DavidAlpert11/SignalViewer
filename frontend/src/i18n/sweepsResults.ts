@@ -34,6 +34,7 @@ export const en = {
   rvPlaceOther1: "1 good place", rvPlaceOther: "{n} good places", rvPlaceMore1: "1 more place", rvPlaceMore: "{n} more places",
   rvJoinUnknown: "Not known whether they join: combinations between them were not run.", rvArea: "{n} meet the limits around ★",
   rvFirst: "The first {n}", rvClosest: "The closest {n}", rvAll: "All {n}", rvAllTitle: "All {n} combinations",
+  rvNoRank: "Not ranked", rvPartOpen: "{at} came back: no rank until the rest does", rvPartOver: "{at} came back, and breaks a limit: not ranked",
   rvEveryColumn: "Every column",
   // the lines
   rvIf: "If {c} is {v}, not {now}?", rvIfPlain: "If {c} is {v}?", rvIfOk: "Does {c} matter?", rvIfMore1: "One more assumption: {list}", rvIfMore: "{n} more assumptions: {list}",

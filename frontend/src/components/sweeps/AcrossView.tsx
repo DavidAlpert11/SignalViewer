@@ -57,8 +57,8 @@ function called(r: AcrossAnswer, word: string): AcrossAnswer {
     chosen: r.chosen.map((c) => ({ ...c, anchor: val(c.anchor), params: pars(c.params), at: c.at.map((a) => ({ ...a, value: val(a.value) })) })),
     options: r.options?.map((o) => ({ ...o, value: val(o.value), top: o.top.map((s) => ({ ...s, params: pars(s.params) })), ...(o.each ? { each: o.each.map((e) => ({ ...e, params: e.params ? pars(e.params as Record<string, string | number | null>) : e.params })) } : {}), closest: o.closest && { ...o.closest, params: pars(o.closest.params) } })) };
 }
-/** "7 / 12 · 5 not known": a run that gave no result is neither within a limit nor past it. */
-const heldText = (t: T, o: AcrossOption) => <><bdi dir="ltr">{o.holding} / {o.sets - (o.open ?? 0)}</bdi>{!!o.open && <> · {t("swNotKnown", { k: o.open })}</>}</>;
+/** "7 / 17 · 5 not known": a run that gave no result is neither within a limit nor past it. */
+const heldText = (t: T, o: AcrossOption) => <><bdi dir="ltr">{o.holding} / {o.sets}</bdi>{!!o.open && <> · {t("swNotKnown", { k: o.open })}</>}</>;
 /** Several goals: ranked by all of them together, so each one's number is shown - and no chart or price of the first alone. */
 const manyOf = (r: AcrossAnswer): boolean => (r.goals?.length ?? 0) > 1;
 const goalNames = (r: AcrossAnswer): string => (manyOf(r) ? r.goals!.join(" + ") : r.goal.column);

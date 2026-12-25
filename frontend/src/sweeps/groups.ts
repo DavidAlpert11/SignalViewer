@@ -60,7 +60,7 @@ const flag = (a: Answer, name: string, dflt: boolean): Uint8Array => {
 /** The automatic groups' masks: error = an output missing, fails = complete and not holding. */
 export function autoMasks(a: Answer, suggested: string[] = [], ids = setIds(a)): Record<AutoGroup, Uint8Array> {
   const n = ids.length;
-  const holds = flag(a, "#holds", false), complete = flag(a, "#complete", true);
+  const holds = flag(a, "#holds", false), complete = flag(a, a.sets.some((x) => x.name === "#judged") ? "#judged" : "#complete", true);       // (as the server: groups.py)
   const never = flag(a, "#neverRan", false);                 // (stopped before any run of it started: nothing went wrong)
   const error = new Uint8Array(n), fails = new Uint8Array(n);
   for (let i = 0; i < n; i++) { error[i] = complete[i] || never[i] ? 0 : 1; fails[i] = complete[i] && !holds[i] ? 1 : 0; }

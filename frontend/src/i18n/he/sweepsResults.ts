@@ -26,6 +26,7 @@ export const he: typeof en = {
   rvPlaceOther1: "מקום טוב אחד", rvPlaceOther: "{n} מקומות טובים", rvPlaceMore1: "עוד מקום אחד", rvPlaceMore: "עוד {n} מקומות",
   rvJoinUnknown: "לא ידוע אם הם מחוברים: צירופים שביניהם לא הורצו.", rvArea: "{n} בתוך הגבולות סביב ★",
   rvFirst: "{n} הראשונים", rvClosest: "{n} הקרובים ביותר", rvAll: "כל ה-{n}", rvAllTitle: "כל {n} הצירופים",
+  rvNoRank: "לא מדורג", rvPartOpen: "חזר {at}: אין דירוג עד שיחזור השאר", rvPartOver: "חזר {at}, וכבר חורג מגבול: לא מדורג",
   rvEveryColumn: "כל העמודות",
   rvIf: "ואם {c} יהיה {v} ולא {now}?", rvIfPlain: "ואם {c} יהיה {v}?", rvIfOk: "האם {c} משנה?", rvIfMore1: "עוד הנחה אחת: {list}", rvIfMore: "עוד {n} הנחות: {list}",
   rvGives: "{n} נותן {v}", rvGivesOver: "{n} נותן {v}, מעל הגבול", rvGivesNothing: "{n} לא הורץ שם", rvNothingBeside: ", אבל שום דבר לידו לא בתוך הגבולות",

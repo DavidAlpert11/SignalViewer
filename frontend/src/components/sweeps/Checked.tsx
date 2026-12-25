@@ -16,6 +16,7 @@ import type { useStrip } from "../../sweeps/strip";
 import type { StripAnswer } from "../../sweeps/stripApi";
 import { activeColumns, setColumns } from "../../sweeps/view";
 import { goalName } from "./GoalsStep";
+import NotNumbersNote from "./NotNumbersNote";
 import Strip from "./Strip";
 import { cutsOf } from "../../sweeps/strip";
 import { saveStudyDialog } from "./StudyPanel";
@@ -74,7 +75,7 @@ export function CheckedBody(on: On) {
       {all && a && <Values study={study} c={c} />}
       {all && a && (
         <div className="sw-answer" aria-live="polite">
-          {study.question.conditions.length ? <span className="sw-answer-n">{heldOf(study).toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}</span></span>
+          {study.question.conditions.length ? <span className="sw-answer-n">{heldOf(study).toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}{!!a.counts.unknown && <> · {t("swNotKnown", { k: a.counts.unknown.toLocaleString() })}</>}</span></span>
             : <span className="sw-no-goal hint" data-testid="sw-no-goal" data-n={a.counts.sets}>{t("swNoGoalYet", { n: a.counts.sets.toLocaleString() })}</span>}
           {c?.tried.said && <span className="hint">{said(t, c.tried.said)}</span>}
           {partOf(study) ? <span className="hint sw-missed-line">{missedText(t, study)}</span> : !noScenario(study) && <span className="hint">{t("swCombosEach", { n: a.counts.combos })}</span>}
@@ -86,6 +87,7 @@ export function CheckedBody(on: On) {
           <button className="linklike sw-goal-edit" onClick={() => goFlow("columns")}>{t("rvGoalEdit")}</button>
         </div>
       )}
+      <NotNumbersNote study={study} />
       {(all || pills || amber || chosen === "strip") && <div className="ck-strip"><Strip study={study} place={place} got={strip} notes={notes} told={told} lacking={told.includes("lacking") ? null : <Lacking study={study} />} /></div>}
     </div>
   );
