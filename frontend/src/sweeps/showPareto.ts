@@ -1,4 +1,4 @@
-import { deskOf, kindDefaults } from "../components/sweeps/Desk";
+import { deskOf, kindDefaults } from "./desk";
 import type { DeskPane, PaneKind } from "./model";
 import { useSweeps, type Study } from "./state";
 
