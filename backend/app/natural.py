@@ -320,9 +320,11 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
     return rgb
 
 
-def water(shore: np.ndarray, z: int, x: int, y: int, size: int, dark: bool, depth: Optional[np.ndarray] = None, sea: Optional[np.ndarray] = None) -> np.ndarray:
+def water(shore: np.ndarray, z: int, x: int, y: int, size: int, dark: bool, depth: Optional[np.ndarray] = None, sea: Optional[np.ndarray] = None,
+          sees: float = 1e5) -> np.ndarray:
     """The water's colours: by its depth (`depth`, metres; the known heights go on under the sea) - turquoise over warm shallows, green-grey
-    over cold ones, dark blue where it is deep; a light swell, white at the shore (`shore`: metres from land). `sea`: 1 the sea, 0 a lake."""
+    over cold ones, dark blue where it is deep; a light swell, white at the shore (`shore`: metres from land). `sea`: 1 the sea, 0 a lake;
+    `sees`: how far from the tile (m) a shore is known - further off the shore counts for nothing, so that two tiles agree."""
     n = 2 ** z
     c = (np.arange(size) + 0.5) / size
     X, Y = np.meshgrid((x + c) / n * EARTH, (y + c) / n * EARTH)
@@ -330,7 +332,7 @@ def water(shore: np.ndarray, z: int, x: int, y: int, size: int, dark: bool, dept
     al = np.abs(np.degrees(np.arctan(np.sinh(math.pi * (1 - 2 * np.clip(y + c, 0, n) / n)))))[:, None]
     shape3 = shore.shape + (3,)
     d = np.full(shore.shape, 60.0, dtype=np.float32) if depth is None else np.maximum(depth, 0).astype(np.float32)
-    d = np.minimum(d, 2 + shore * 0.25) if px < 60 else d      # (the known depths are kilometres apart: at the very shore it is shallow)
+    d = d + (np.minimum(d, 2 + shore * 0.25) - d) * (1 - _step(shore, 0.3 * sees, 0.95 * sees)) if px < 60 else d      # (the known depths are kilometres apart: at the very shore it is shallow)
     warm = 1 - _step(np.broadcast_to(al, shore.shape), 24, 40)
     shoal = _mix(np.broadcast_to(np.array((72, 108, 108), dtype=np.float32), shape3), (78, 150, 150), warm)
     rgb = _mix(shoal, (30, 66, 92), _step(np.sqrt(d), 1.0, 5.5))

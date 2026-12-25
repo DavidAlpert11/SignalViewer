@@ -30,7 +30,7 @@ def test_tiles_meet_without_a_seam(lat, lon, z):
         assert side.mean() < 2.0 * inside.mean() + 3, (side.mean(), inside.mean())
 
 
-@pytest.mark.parametrize("lat, lon, z", [(47.4, 8.5, 13), (45.95, 7.6, 11), (26.5, 8.0, 12), (30.9, 31.1, 12), (22.0, 90.0, 10), (36.4, 25.43, 15), (-3.2, -60.2, 15), (64.4, -17.3, 9)])
+@pytest.mark.parametrize("lat, lon, z", [(47.4, 8.5, 13), (45.95, 7.6, 11), (26.5, 8.0, 12), (30.9, 31.1, 12), (22.0, 90.0, 10), (36.4, 25.43, 15), (36.41, 25.52, 12), (-3.2, -60.2, 15), (64.4, -17.3, 9)])
 def test_no_seam_anywhere_on_earth_at_the_maps_own_sharpness(lat, lon, z):
     x, y = _at(lat, lon, z)
     a, b = _tile(z, x, y, size=512), _tile(z, x + 1, y, size=512)

@@ -8,7 +8,7 @@
    (borderProvider): the photo's tiles come and fail by themselves. */
 import type { Country } from "../worldCountries";
 import { visualOrder } from "../mapObjects";
-import { BORDER_TILE, borderRings, borderRuns, borderTile, borderTileStats, borderWidth, countryShown, strokeBorders, placeMaxRank, placeShown, type MapInk, type Place } from "./geoMap";
+import { BORDER_TILE, borderRings, borderRuns, landBorders, borderTile, borderTileStats, borderWidth, countryShown, strokeBorders, placeMaxRank, placeShown, type MapInk, type Place } from "./geoMap";
 import type { C } from "./globe3dParts";
 
 type Widget = import("cesium").CesiumWidget;
@@ -41,7 +41,7 @@ const loadImage = (url: string) => new Promise<HTMLImageElement>((ok, fail) => {
 export function mapWithBorders(cz: C, url: (z: number, x: number, y: number) => string, mapMax: number, credit: string,
   countries: Country[], ink: MapInk, thin = 1): import("cesium").ImageryProvider {
   const tilingScheme = new cz.WebMercatorTilingScheme();
-  const rings = borderRings(countries);
+  const rings = mapMax > 16 ? landBorders(countries) : borderRings(countries);     // (the landscape has its own shore)
   const SKIP = document.createElement("canvas");               // "no tile of ours here": the globe uses the level above
   const parents = new Map<string, Promise<HTMLImageElement>>();   // the last-level tiles being enlarged (a few are shared by many)
   const parent = (z: number, x: number, y: number) => {

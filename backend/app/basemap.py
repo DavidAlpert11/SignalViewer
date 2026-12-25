@@ -284,7 +284,7 @@ _RIFT = (29.6, 35.15, 33.2, 35.85)                               # s, w, n, e
 # contrast, water a cool tint of the same, roads muted in their order (main ones warm). The tracks and objects,
 # drawn by the map on top, carry the colour. LOOK is in the tile cache's path: a new look draws new tiles.
 LOOK = "m5"
-LOOK_LAND = "r2"                                    # the landscape's own (app/natural.py)
+LOOK_LAND = "r3"                                    # the landscape's own (app/natural.py)
 _STOPS_LIGHT = [(-500, (214, 224, 210)), (0, (222, 230, 216)), (200, (230, 234, 220)), (500, (236, 233, 218)),
                 (900, (232, 224, 206)), (1400, (224, 212, 194)), (2000, (214, 204, 192)), (3000, (206, 202, 198)),
                 (4500, (236, 236, 236)), (6500, (250, 250, 250))]
@@ -541,9 +541,9 @@ def render_land(z: int, x: int, y: int, dark: bool, size: int, east: bool = Fals
     rgb = natural.land(H, z, x, y, S, P, dark, town, cover, None if to_sea is None else np.where(dry_land, to_sea, 0), east, known, clear)[P:-P, P:-P]
     cut = (slice(P, P + S), slice(P, P + S))
     if to_sea is not None:
-        shore = np.minimum(distance_transform_edt(~whole), P)[cut] * m if whole.any() else np.full((S, S), 1e5)
+        shore = distance_transform_edt(~whole)[cut] * m if whole.any() else np.full((S, S), 1e5)
         seas = (~lake)[cut].astype(np.float32)
-        wet = natural.water(shore, z, x, y, S, dark, -H[cut], seas)
+        wet = natural.water(shore, z, x, y, S, dark, -H[cut], seas, P * m)
         w = gaussian_filter(whole.astype(np.float32), 0.7)[cut][..., None]
         rgb = rgb * w + wet * (1 - w)
     if stream is not None:
