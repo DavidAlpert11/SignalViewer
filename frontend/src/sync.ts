@@ -137,3 +137,29 @@ export async function detectSameFlight() {
     });
   }
 }
+
+/** NC2-D: three loggers of one run, one of them started 2.4 s later, and nothing said so. Files opened that do not start
+ *  together with the others - one signal of both reads the same once shifted - are said in one line, and lined up in a click. */
+export async function offerLineUp(opened: string[]) {
+  const runs = useApp.getState().runs.filter((r) => r.format !== "derived");
+  if (!opened.length || runs.length < 2 || runs.length > 12) return;
+  // (an autopilot's log and its telemetry: detectSameFlight, by the boot clock)
+  if (runs.every((r) => LOG_FORMATS.has(r.format))) return;
+  let r: Awaited<ReturnType<typeof api.lineUp>>;
+  try { r = await api.lineUp(runs.map((x) => x.id), opened); } catch { return; }
+  const now = useApp.getState(), L = now.lang, name = (id: string) => now.runs.find((x) => x.id === id)?.name ?? id;
+  if (!r.moves.length || r.moves.some((m) => !now.runs.some((x) => x.id === m.id && (x.timeOffset ?? 0) === (runs.find((y) => y.id === m.id)?.timeOffset ?? 0)))) return;   // closed or moved meanwhile
+  const sec = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(3)}`;
+  now.toast({
+    kind: "info", key: "line-up", ms: 60000,
+    text: translate(L, "syncApart", { list: r.moves.map((m) => translate(L, "syncApartOne", { name: name(m.id), s: sec(m.by), a: m.pair[1], b: m.pair[0] })).join("; ") })
+      + (r.unmatched.length ? " " + translate(L, "syncApartNone", { list: r.unmatched.map(name).join(", ") }) : ""),
+    action: { label: translate(L, "syncLineUp"), run: async () => {
+      const undo: (() => Promise<void>)[] = [];
+      for (const m of r.moves) { const u = await moveFile(m.id, m.offset); if (u) undo.unshift(u); }
+      useApp.getState().toast({ kind: "info", ms: 12000, text: translate(L, "syncLinedUp", { list: r.moves.map((m) => `${name(m.id)} ${sec(m.by)} ${translate(L, "seconds")}`).join(", ") }),
+        action: { label: translate(L, "undo"), run: async () => { for (const u of undo) await u(); } } });
+    } },
+    ...(r.unmatched.length ? { action2: { label: translate(L, "syncByTwo"), run: () => useApp.setState({ syncFor: r.unmatched[0] }) } } : {}),
+  });
+}
