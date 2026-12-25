@@ -124,3 +124,29 @@ def test_a_text_among_the_results_does_not_stop_the_rounds(tmp_path):
     r = sweeps_common.rank(S.load(path))
     assert r["rows"][0]["values"] == {"feed": 3} and r["rows"][0]["score"] == 10
     assert loop.run_round(S.load(path), manual={"sets": [{"feed": 4}]})["runs"] == 2
+
+
+def test_values_typed_after_a_round_was_stopped_are_what_is_shown_and_sent(tmp_path):
+    """The walk: a round stopped before anything came back, then other values typed: "4 runs" on the button, and 8 were sent."""
+    path = _study(tmp_path, "1, 2, 3")
+    p = tmp_path / "p.py"
+    p.write_text("import time\n" + p.read_text().replace("a = dict(", "time.sleep(0 if os.path.exists('quick') else 3)\na = dict("))
+    def typed(text):
+        d = json.loads(open(path).read())
+        d["search"]["params"]["feed"]["text"] = text
+        _edit(path, search=d["search"])
+    (tmp_path / "quick").write_text("")
+    loop.run_round(S.load(path))
+    (tmp_path / "quick").unlink()
+    typed("1, 2, 3, 4")
+    web.post("/api/sweeps/loop", json={"study_path": path, "action": "next"})
+    time.sleep(1)
+    web.post("/api/sweeps/loop", json={"study_path": path, "action": "stop_now"})
+    _quiet(path)
+    (tmp_path / "quick").write_text("")
+    typed("1, 2, 3, 2.5, 3.5")
+    up = web.post("/api/sweeps/round", json={"study_path": path, "view": "next"}).json()
+    web.post("/api/sweeps/loop", json={"study_path": path, "action": "next", "shown": up["proposal"]})
+    _quiet(path)
+    sent = {(p.values["feed"], p.values["wind"]) for p in S.load(path).history[-1].proposals}
+    assert up["counts"]["runs"] == len(sent) == 4 and {f for f, _w in sent} == {2.5, 3.5}, (up["kind"], up["counts"], sent)

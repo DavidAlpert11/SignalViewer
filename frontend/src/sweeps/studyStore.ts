@@ -205,10 +205,10 @@ function begin(p: Partial<StudyPanelState>, { keep = "", aside = true, close = t
 }
 
 /** The ranked answer for the study as it is now (a second ask drops the first's answer). */
-/** A study run from the app before its first round: its tables are its own rounds' files and there is no round yet -
+/** A study run from the app before its first result: its tables are its own rounds' files and none of them has a run yet -
  *  nothing to rank (asking the server only gave a 400 on every edit of a new study: the student's review, N4). */
 export const noRunsYet = (st: Study): boolean =>
-  !st.history?.length && st.tables.every((t) => t.paths.length > 0 && t.paths.every((x) => /round_/.test(x)));
+  !st.history?.some((r) => r.proposals.some((p) => p.state !== "pending" && p.state !== "submitted")) && !st.ready_tables?.length && st.tables.every((t) => t.paths.length > 0 && t.paths.every((x) => /round_/.test(x)));
 
 async function evaluate(): Promise<void> {
   const s = get();

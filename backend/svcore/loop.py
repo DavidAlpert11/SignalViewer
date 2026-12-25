@@ -499,7 +499,7 @@ def upcoming(s: studies.Study, ask: bool = False) -> Upcoming:
     is the optimizer's and was not asked yet raises NotAsked."""
     left = _left_of_stopped(s)
     last = s.history[-1] if s.history else None
-    if last is not None and (left or (nothing_back(s) and not outdated(s))):
+    if last is not None and not outdated(s) and (left or nothing_back(s)):          # (as _run_round decides: "4 runs" was said, and 8 of the values typed since were sent)
         c = replace(s, history=list(s.history))
         studies.assign_run_indices(c)
         runs = [q for q in last.proposals if not left or q.run_id in left]

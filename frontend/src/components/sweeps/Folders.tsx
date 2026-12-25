@@ -31,6 +31,7 @@ export function ResultsRow({ k }: { k: number }) {
   const { p } = useCommands(true, k);
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState(false);            // *Other* chosen while the folder is still one of the ready two
+  const came = useStudyPanel((x) => (x.loopProgress?.runs.done ?? 0) > 0);          // (results were read there: that is where it writes)
   if (!study) return null;
   const L = study.launcher ?? {};
   const r = L.results ?? {};
@@ -39,7 +40,6 @@ export function ResultsRow({ k }: { k: number }) {
   const choice: ResultsChoice = typed ? "other" : resultsChoice(r.dir);
   const sub = programSub(r.dir);
   const told = resultsTold(study), hasCmd = !!L.submit?.length;
-  const came = useStudyPanel((x) => (x.loopProgress?.runs.done ?? 0) > 0);          // (results were read there: that is where it writes)
   const clean = r.clean ?? "never";
   const choose = (c: ResultsChoice) => {
     setTyped(c === "other");
