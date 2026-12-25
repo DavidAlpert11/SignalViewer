@@ -198,11 +198,14 @@ class _Value:
         self.limits = [_f(c.get("value")) for c in qv.get("conditions") or []]
         self.goal = d.get("#goal")
         self.rank = d["#rank"]
-        self.holds = d["#holds"] == 1
-        self.complete = _enough(self.p, self.p.covered, self.p.n_combos)          # may be judged (a ready table: where it was measured)
+        # a ready table is judged where it was measured - but beside combinations measured in every scenario of this value, one that lacks some
+        # is not known here: it was "the best at 60 degrees" of a load it never ran at
+        apart = weighed(self.p) < 0
+        self.holds = (d["#holds"] == 1) & ~apart
+        self.complete = _enough(self.p, self.p.covered, self.p.n_combos) & ~apart          # may be judged (a ready table: where it was measured)
         self.open = not_known(self.p, qv, self.holds, self.complete)               # (not judged, and not failing either)
         self.asked = qv
-        ranked = [i for i in np.argsort(self.rank, kind="stable") if np.isfinite(self.rank[i])]
+        ranked = [i for i in np.argsort(self.rank, kind="stable") if np.isfinite(self.rank[i]) and not apart[i]]
         self.ranked = [int(i) for i in ranked]
         self.picks = list(zip(cols, self.combo))
         self.score: Dict[int, float] = {}                      # several goals: its sets on the scale of all the choices (rank_together)
@@ -848,7 +851,7 @@ def _grid(per: List[_Value], q: Dict, column: Any, params: List[str], maximize: 
     return {"params": params, "sets": sets, "columns": cols, "conditions": cmeta, "cases": cases,
             "goal": {"column": V0.goal_col, "direction": "max" if maximize else "min",
                      "judge": (q.get("goal") or {}).get("judge") or "worst"},
-            "scenarioColumns": list(V0.p.holds), "outputs": list(V0.p.outputs), "runs": total,
+            "ready": is_ready(V0.p), "scenarioColumns": list(V0.p.holds), "outputs": list(V0.p.outputs), "runs": total,
             "carriesRuns": carry_runs, "cells": cells, "unsupported": unsupported}
 
 

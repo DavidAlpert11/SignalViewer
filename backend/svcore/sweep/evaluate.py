@@ -864,8 +864,9 @@ def answer(p: Prepared, q: Dict) -> Dict:
     holds = able & met
     unknown = not_known(p, q, holds.astype(bool), able)  # a run gave no result and nothing that came back breaks a limit: neither holds nor fails (U4)
     for d, r, x in zip(conds, results, q.get("conditions") or []):          # (one whose missing result alone is wanting breaks no limit: it is not known)
-        alone = breaks_one(p, x) if not any_of and not able.all() and (p.mc is None or p.mc.silent) else None
-        d["broken"] = int(((able & ~r["ok"]) | (~able & alone if alone is not None else False)).sum())
+        # ... nor does one whose value is no number (a text in a cell, an empty one): counted by the runs that do break it
+        alone = breaks_one(p, x) if not any_of and (p.mc is None or p.mc.silent) and (not able.all() or _blank(p, x)) else None
+        d["broken"] = int((able & ~r["ok"] if alone is None else alone).sum())
     if conds and not any_of:
         _blockers(conds, results, q.get("conditions") or [], able)
     goal = q.get("goal") or None
@@ -1111,6 +1112,11 @@ def not_known(p: Prepared, q: Dict, holds: np.ndarray, complete: np.ndarray) -> 
         x = breaks_one(p, c)
         broken |= complete & ~holds if x is None else x      # (a limit on a share, or on what is not of one run: judged whole only)
     return ~holds & ~broken
+
+
+def _blank(p: Prepared, c: Dict) -> bool:
+    """Some run has no number under this limit."""
+    return c.get("column") in p.df.columns and not bool(np.isfinite(pd.to_numeric(p.df[c["column"]], errors="coerce").to_numpy(dtype=float)).all())
 
 
 def breaks_one(p: Prepared, c: Dict) -> Optional[np.ndarray]:

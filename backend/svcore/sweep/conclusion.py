@@ -164,7 +164,7 @@ class _Read:
 
     def named(self, i: int, text: str) -> str:
         """A combination said in a sentence, of several tables with the one it is from: "Kp 2, Ki 0.06 (design_A)"."""
-        from svcore.sweep.boss_page import stem
+        from svcore.sweep.naming import stem
         return f"{text} ({stem(str(self.table(i)))})" if self.source in self.values else text
 
     def goals(self, i: int) -> Dict[str, Any]:
@@ -477,7 +477,7 @@ def _preferred(r: _Read, best: int, c: str, v: Any, pic: Optional[int] = None) -
     base: Dict[str, Any] = {"column": c, "value": _py(v), "values": None, "goal": None, "holds": None, "stands": None, "price": None, "pct": None, "line": None, "cost_said": None, "place": None, "apart": None}
     if c not in r.inputs and c != r.source:               # (of several tables: the best of one of them)
         return {**base, "said": said("prefer_not_input", column=c)}
-    from svcore.sweep.boss_page import stem
+    from svcore.sweep.naming import stem
     from svcore.sweep.shape import left_at, unused_in
     name, v_ = ("table", stem(v)) if c == r.source else (c, v)
     have = same_value(pd.Series(r.values[c]), v) & r.measured

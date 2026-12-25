@@ -402,6 +402,9 @@ def check(c, r):
             assert (a["k"], a["of"]) == (len(r.good), len(r.at)) and r.limit is not None
         elif code == "h_part":
             assert (a["k"], a["of"]) == (len(r.at) - len(r.whole), len(r.at))
+        elif code == "h_part_set":                       # the one that lacks a scenario, and which
+            left = set(r.at) - r.whole
+            assert len(left) == 1 and _parse(a["set"]) == next(iter(left)), (a, left)
         elif code == "h_nothing_of":
             assert not any(r.back.values())
         else:
