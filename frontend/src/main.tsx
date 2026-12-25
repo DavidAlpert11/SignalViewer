@@ -34,7 +34,6 @@ import { watchGroups } from "./recGroups";
 import { watchOrder } from "./recOrder";
 import { installClosePrompt } from "./unsaved";
 import { installNarrowFold } from "./narrowFold";
-import { maybeStartTour } from "./components/Tour";
 import { loadLang } from "./i18n";
 import { watchHints } from "./hints";
 // FINB: What's new's check is loaded after the start; its words (i18n/commandWords.ts) only when the dialog shows
@@ -79,7 +78,6 @@ loadPrefs().finally(async () => {
   await loadLang(useApp.getState().lang).catch(() => undefined);
   useApp.subscribe((st, prev) => { if (st.lang !== prev.lang) void loadLang(st.lang); });
   window.setTimeout(() => { void loadLang("he"); }, 4000);
-  maybeStartTour();                  // W13.8: once, for a new user
   void maybeShowWhatsNew();    // DS1: What's new, once after an update (never for a new user, never under automation)
   watchHints();                // DS1: a short tip the first time (two chips selected, two cursors...) - never under automation
   watchNewerOnDisk();          // Q123: a file saved again on the disk - its time turns amber, click to read it
