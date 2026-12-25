@@ -620,7 +620,7 @@ def cmd_show(a: argparse.Namespace) -> int:
           + "".join(f"; round {x['round']} is written, not sent (runs: {x['runs']})" for x in d['rounds'] if x.get('written')))
     cut = d.get("interrupted")
     if cut:
-        why = {"closed": "the app was closed", "disk_full": "the disk was full"}.get(cut["why"], "it was stopped")
+        why = {"closed": "the app was closed", "disk_full": "the disk was full", "not_started": f"it could not be started ({cut.get('said', '')})"}.get(cut["why"], "it was stopped")
         print(f"  round {cut['round']} is not whole ({why}): {cut['back']} of {cut['sent']} came back; "
               f"study-loop --yes goes on with the missing {cut['left']}")
     m = d.get("monte_carlo")

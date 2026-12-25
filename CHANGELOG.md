@@ -77,6 +77,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **No result file is ever deleted or written over.** *Run the written files* runs the round that was written, never another. Emptying a results folder, running a run again and *Start over* move the files that were there into `old_<date>`, beside the folder.
 - **An example opened again keeps the rounds you ran in it:** it opens in a copy beside them, with the way back to them.
 - **Naming an input after typing its values keeps the values.**
+- **Design choices: *Look closer around ★* runs.** An input that the other choice has is empty in the round, never NaN; a study stopped by it opens and goes on. A round that could not be started says why, not "the app was closed".
 - **The first preview of a report with a map comes sooner** where the detailed offline map covers it (the ballistics lecture's map tiles take a bit over half the computing they took); the map is the same, pixel for pixel.
 
 **Sweeps: the runs**

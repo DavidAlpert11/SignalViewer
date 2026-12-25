@@ -299,7 +299,7 @@ export interface LoopProgress {
   /** U5: the best while the round runs - no star */
   so_far?: { round: number; back: number; sent: number; best: BestSoFar | null; held: number; of: number; at: number } | null;
   /** U1: the last round was stopped with runs that never ran - the next press runs exactly those */
-  interrupted?: { round: number; sent: number; back: number; failed: number; left: number; why: "closed" | "disk_full" | "stopped"; at: number | null } | null;
+  interrupted?: { round: number; sent: number; back: number; failed: number; left: number; why: "closed" | "disk_full" | "stopped" | "not_started"; /** not_started: why it could not be */ said?: string; at: number | null } | null;
   /** what one run takes (left_s 0): the last round's, or the test run's */
   estimate?: Estimate | null;
   /** U3: the PC slept while a round ran here */

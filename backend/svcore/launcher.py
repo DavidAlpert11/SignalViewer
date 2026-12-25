@@ -117,8 +117,11 @@ def get_round(s: studies.Study, k: Optional[int] = None) -> studies.Round:
 
 def written(s: studies.Study) -> Optional[studies.Round]:
     """The last round that was written (*Only write the files*) and never sent - the one *Run the written files* runs; None: there is none."""
-    return next((r for r in reversed(s.history) if r.proposals and all(p.state == "pending" for p in r.proposals) and not r.extra.get("sent")
-                 and not _read_record(round_dir(s, r))), None)
+    return next((r for r in reversed(s.history) if only_written(s, r)), None)
+
+
+def only_written(s: studies.Study, r: studies.Round) -> bool:
+    return bool(r.proposals) and all(p.state == "pending" for p in r.proposals) and not r.extra.get("sent") and not _read_record(round_dir(s, r))
 
 
 def _to_send(s: studies.Study, k: Optional[int]) -> studies.Round:
@@ -3067,7 +3070,8 @@ def rerun_failed(s: studies.Study, k: Optional[int] = None, wait: bool = False) 
     """*Re-run failed*: the round's failed runs (and those that gave no result) sent again, the rest kept."""
     r = get_round(s, k)
     st = status(s, r.round)
-    again = {x["run_id"] for x in st["runs"] if x["state"] in ("failed", "missing")}
+    never = only_written(s, r)      # (it was only written: nothing of it ran, all of it is sent)
+    again = {x["run_id"] for x in st["runs"] if x["state"] in ("failed", "missing") or never}
     if not again:
         raise LauncherError(f"Round {r.round} has no failed run to send again.")
     if running(s, r.round):
@@ -3078,7 +3082,8 @@ def rerun_failed(s: studies.Study, k: Optional[int] = None, wait: bool = False) 
     if tried:
         r.extra["tried_again"] = tried
     from svcore import whole
-    whole.remember(s, r, st)                         # V5: why each failed, to know the same reason again
+    if not never:
+        whole.remember(s, r, st)                     # V5: why each failed, to know the same reason again
     for p in r.proposals:
         if p.run_id in again:
             p.state = "pending"
