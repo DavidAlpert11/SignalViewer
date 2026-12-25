@@ -171,7 +171,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
                 : state === "by_scenario" ? <ScenarioPicture study={study} onPick={open} chosen={chosen?.now?.set} title={c?.head ? c.head.picture_title : undefined} table={c && tablesTable(t, c)} />
                 : <section className="fr-card fr-fig" data-testid="sw-picture" data-line={line}>
                   {shown ? <><div className="fr-figbar"><h2>{shown.title}</h2>{inputs.length > 1 && <label title={t("rvAlongTip")}>{t("rvAlongWhich")}<select data-act="along" value={shown.along} onChange={(e) => setScreen(study.tableId, { along: e.target.value })}>{inputs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>}</div>{shown.note && <p className="fr-small">{shown.note}</p>}
-                    <OnePicture picture={shown.picture} label={shown.title} onPick={open} tip={(i) => tipOf(study, c!, t, i)} />{small && <SmallTable table={small} title={false} />}</>
+                    <OnePicture waiting={state === "so_far"} picture={shown.picture} label={shown.title} onPick={open} tip={(i) => tipOf(study, c!, t, i)} />{small && <SmallTable table={small} title={false} />}</>
                     : <p className="empty-note">{c || error ? t(q.goal ? "swNoAxes" : "rhPictureGoal") : t("rvWait")}</p>}
                 </section>}
               <aside className="fr-side">

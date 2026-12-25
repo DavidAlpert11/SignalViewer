@@ -40,3 +40,4 @@ def _no_pause_after_equal_failures(request, monkeypatch):
     if request.module.__name__.rpartition(".")[2] not in ("test_late_results", "test_run_walk"):
         from svcore import launcher
         monkeypatch.setattr(launcher, "ARRIVE_S", .1, raising=False)
+        monkeypatch.setattr(launcher, "LOOK_S", 0, raising=False)

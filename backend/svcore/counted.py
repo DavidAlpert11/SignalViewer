@@ -147,7 +147,7 @@ class Counting:
 
 def of_study(s: studies.Study, t: studies.TableSpec, own_names: bool = False) -> Counting:
     """own_names: the columns as the table's file names them (Results), else the study's common names."""
-    from svcore import montecarlo, scenarios
+    from svcore import launcher, montecarlo, scenarios
     from svcore.sweeps_common import table_fill, table_only
     back = {c: o for o, c in t.rename.items()}
 
@@ -156,8 +156,9 @@ def of_study(s: studies.Study, t: studies.TableSpec, own_names: bool = False) ->
     sent: Dict[str, None] = {}
     runs: List[Run] = []
     last, only = max((r.round for r in s.history), default=0), written(s)
+    look = launcher.looking(s)                          # (ended, and its results may still land: those runs are waited for)
     for r in s.history:
-        over = (r.round < last or _ended(s, r)) and r.round not in only
+        over = (r.round < last or _ended(s, r)) and r.round not in only and r.round not in look
         for p in r.proposals:
             if p.table != t.id:
                 continue

@@ -2062,6 +2062,13 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
 
 ARRIVE_S = 5.0                       # after a round's last run has ended: how long a result of a run that ended well may still be on its way
 LATE: Dict[str, Dict[int, float]] = {}          # study -> its rounds that ended with such runs, since when: looked at again (loop.settle)
+LOOK_S = 60.0                        # for so long the page asks again by itself, and says "still looking" - nobody is told that a run did not come back
+
+
+def looking(s: studies.Study) -> Dict[int, float]:
+    """The rounds whose last results are still looked for: {round: seconds since it ended}."""
+    now = time.time()
+    return {k: now - since for k, since in (LATE.get(os.path.abspath(s.path)) or {}).items() if now - since < LOOK_S} if s.path else {}
 
 
 def _arrive(s: studies.Study, k: int, rdir: str) -> None:
@@ -3553,8 +3560,10 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             return status(s, k, collect, save, snapshot)
         ended = rec.get("ended")
     _say_why(s, runs, r.proposals, far, rdir, stopped)
-    if s.path and ended is not None:
-        path = os.path.abspath(s.path)
+    path = os.path.abspath(s.path) if s.path else ""
+    if path and ended is None and r.round in LATE.get(path, {}):      # (sent again: its results are looked for anew when it ends)
+        LATE[path].pop(r.round)
+    if path and ended is not None:
         if any(isinstance(w := x.get("why"), dict) and w.get("code") == "no_file" for x in runs):
             LATE.setdefault(path, {}).setdefault(r.round, time.time())
         elif collect and path in LATE:               # (a look alone says nothing of what the study has)

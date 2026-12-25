@@ -307,13 +307,13 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
   const known = !!nx && !table.next.busy && nx.total > 0;
   const waiting = running ? undefined : writtenRound(study), written = waiting && (p?.again || nx?.total === 0) ? waiting : undefined;
   const cut = running || written ? null : p?.interrupted ?? null, left = !written && (nx?.kind === "resend" || !!cut);
-  const now = running ? p?.now ?? null : null, sent = useSentRound(), away = useStudyPanel((x) => !!x.away);
+  const now = running ? p?.now ?? null : null, sent = useSentRound(), away = useStudyPanel((x) => !!x.away), look = running ? null : p?.looking ?? null;
   // (the ticks of this page as they are now: the server's count follows a second later)
   const offNow = nx ? offOf(study, nx) : new Set<number>();
   const typed = !running && !left && (!first && !again || outdated) ? nx?.typed : null;
   const runs = nx && nx.total > 0 && !running ? c!.runs + (nx.rows.filter((r) => r.off).length - nx.rows.filter((r) => offNow.has(r.n)).length) : null, round = nx?.round || k;
   // nothing but a written round is left to run: it is this round, and its button is beside the line that says so
-  const title = written ? t("rvTitleRuns", { k: written.round, n: fmtInt(written.proposals.length, lang) }) : away && running ? t("rvTitleAway") : running ? (p?.starting ? t("rvTitleStarting") : t("rvTitleNow", { k })) : miss.length ? t("rcMissingTitle", { k }) : left ? t(cut?.why === "closed" ? "rvTitleClosed" : cut?.why === "not_started" ? "rvTitleNotStarted" : cut?.why === "disk_full" ? "rvTitleDisk" : "rvTitleStopped", { k: cut?.round ?? round })
+  const title = written ? t("rvTitleRuns", { k: written.round, n: fmtInt(written.proposals.length, lang) }) : away && running ? t("rvTitleAway") : running ? (p?.starting ? t("rvTitleStarting") : t("rvTitleNow", { k })) : look ? t(look.back ? "rvLookingPart" : "rvLooking", { k: look.round, n: fmtInt(look.back, lang), of: fmtInt(look.sent, lang), s: look.seconds }) : miss.length ? t("rcMissingTitle", { k }) : left ? t(cut?.why === "closed" ? "rvTitleClosed" : cut?.why === "not_started" ? "rvTitleNotStarted" : cut?.why === "disk_full" ? "rvTitleDisk" : "rvTitleStopped", { k: cut?.round ?? round })
     : !runs ? t("rcRoundN", { k: round }) : runs === 1 ? t("rvTitleOne", { k: round }) : t("rvTitleRuns", { k: round, n: fmtInt(runs, lang) });
   const time = before(t, nx?.estimate);
   const back = cut ? { n: cut.back, of: cut.sent } : left && report?.round === round ? { n: report.back, of: report.sent } : null;
@@ -322,19 +322,19 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
       <div className="rn-top">
         <div className="rn-said">
           <h1 className="rn-answer">{title}</h1>
-          {running ? now && <NowLine now={now} />
+          {look ? null : running ? now && <NowLine now={now} />
             : left && cut?.why === "not_started" ? <p className="rn-why rn-not-started" role="alert">{cut.said}</p>
             : left ? back && <p className="rn-why rn-came-back">{t("rvBack", { n: fmtInt(back.n, lang), of: fmtInt(back.of, lang) })}{cut?.why === "disk_full" ? `. ${t("rvMakeRoom")}` : time && ` · ${time}`}</p>
               : !setup.length && !!c?.runs && <RoundMath nx={nx!} all={!stopped && (first || goal) && !tryFirst ? first || !!nx!.start ? "start" : "left" : null} />}
         </div>
-        <RunButtons k={round} none={!!written} first={first} stopped={stopped} runs={runs} left={left} shown={known ? nx.proposal : undefined} quiet={tryFirst || goalFirst || toAdd}
+        <RunButtons k={round} none={!!written || !!look} first={first} stopped={stopped} runs={runs} left={left} shown={known ? nx.proposal : undefined} quiet={tryFirst || goalFirst || toAdd}
           tryOne={<TryOne table={table} missing={miss.length > 0} main={tryFirst} onTried={onTried} />}
-          more={<MoreMenu s={more} table={table} running={running} sent={sent} any={!!study.history?.length || !!p?.points.length || !!p?.error} />} />
+          more={<MoreMenu s={more} table={table} running={running || !!look} sent={sent} any={!!study.history?.length || !!p?.points.length || !!p?.error} />} />
       </div>
       <RoundNotices table={table} report={report} unmatched={unmatched} />
       {!!p?.slept && <p className="card-meta rc-slept" role="note">{t("rvSlept", { a: atTime(p.slept.from, lang), b: atTime(p.slept.to, lang) })}</p>}
       {now?.paused && <Paused now={now} onGoOn={() => { void loopAct(t, "go_on"); }} onStop={() => { void loopAct(t, "stop_now"); }} />}
-      {again && !written && !left && !miss.length && !unmatched && (outdated || !p?.failed_round) && <p className="card-meta rc-again" data-outdated={outdated ? "1" : "0"}>{t(outdated ? "rcOutdated" : "rcAgain", { k })}</p>}
+      {again && !written && !left && !look && !miss.length && !unmatched && (outdated || !p?.failed_round) && <p className="card-meta rc-again" data-outdated={outdated ? "1" : "0"}>{t(outdated ? "rcOutdated" : "rcAgain", { k })}</p>}
       {miss.length > 0 && <p className="card-meta rc-missing">{t("rcMissingList")}{" "}
         {setup.length > 0 && <button className="linklike rc-setup" onClick={() => goFlow("columns")}>{setup.map((m) => (m === "params" ? t("rcMissParams") : t("rcMissRange", { list: r.noValues.params.join(", ") }))).join(", ")}</button>}
         {setup.length > 0 && miss.includes("command") && ", "}

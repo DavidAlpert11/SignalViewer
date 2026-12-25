@@ -316,6 +316,7 @@ export interface LoopProgress {
   /** the last round that was sent, as it is now: what a notice of its end is made of */
   last?: { round: number; sent: number; back: number; stopped: boolean } | null;
   /** it ended, and a run that ended well has no result yet: looked at again for a while */ arriving?: boolean;
+  /** the last round, while its results are still looked for: nothing is said to have failed, and it is not offered again */ looking?: { round: number; sent: number; back: number; seconds: number } | null;
   /** the last round brought nothing back: the next press sends it again (optional: older servers) */
   again?: boolean;
   /** a round nobody sent, and how many of its results are there all the same (his own program ran them) */

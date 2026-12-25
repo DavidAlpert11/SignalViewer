@@ -262,6 +262,13 @@ def last_said(s: studies.Study) -> Optional[Dict[str, Any]]:
     return {"round": r.round, "sent": len(states), "back": states.count("done"), "stopped": bool(L._read_record(L.round_dir(s, r)).get("stopped_at"))}
 
 
+def _looking(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """The last round, while results of it may still land: {round, sent, back, seconds}. Until then nothing is said to have given no result."""
+    last = last_said(s)
+    at = L.looking(s).get(last["round"]) if last else None
+    return {"round": last["round"], "sent": last["sent"], "back": last["back"], "seconds": int(at)} if last and at is not None else None
+
+
 def _settle_rounds(s: studies.Study) -> studies.Study:
     """Each round with no end written that has no runner: ended (launcher.status does it), and the last one's point."""
     for r in list(s.history):
@@ -737,12 +744,13 @@ def _sent_table(s: studies.Study, offset: int, limit: int, only: str) -> Dict[st
     rs = round_edit.rows(c, r.proposals, None)
     pairs = [(x, y) for x, y in zip(rs, st["runs"]) if only != "failed" or y["state"] in ("failed", "missing")]
     tables = sorted({x.table for x in rs})
+    look = r.round in L.looking(s)                   # (its files may still land: awaited, and not offered again)
     return {"view": "sent", "kind": "sent", "round": r.round, "total": len(pairs), "shown": len(pairs), "offset": offset, "all": len(rs),
             "columns": round_edit.columns(c, r.proposals), "tables": tables if len(tables) > 1 else [],
             "rows": [{**d, "run": y} for d, (_, y) in zip(round_edit.as_json([x for x, _ in pairs[offset:offset + limit]]), pairs[offset:offset + limit])],
-            "live": busy(s) or L.running(s) or (not st["finished"] and any(q["state"] == "submitted" for q in st["runs"])),
+            "live": busy(s) or L.running(s) or (not st["finished"] and any(q["state"] == "submitted" for q in st["runs"])) or look,
             "status": {k: v for k, v in st.items() if k != "runs"},
-            "written": L.only_written(s, r), "again": sum(1 for y in st["runs"] if y["state"] in ("failed", "missing")), "edited": r.extra.get("edited")}
+            "written": L.only_written(s, r), "again": 0 if look else sum(1 for y in st["runs"] if y["state"] in ("failed", "missing")), "edited": r.extra.get("edited")}
 
 
 def round_file(s: studies.Study, text: Optional[str] = None) -> Any:
@@ -2738,8 +2746,9 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     if changed and said in ("converged", "target"):
         said = None
     done = converged(pts, s) and not changed
+    look = None if running_now else _looking(s)
     reason = ("running" if running_now else said if said else "exhausted" if last and last.get("exhausted")
-              else "converged" if done else "error" if _key(s) in ERRORS else "stopped" if pts else "")
+              else "converged" if done else "error" if _key(s) in ERRORS and not look else "stopped" if pts else "")
     target_was = target_of(s)[1]
     # the columns varied changed since the last round's best was found: that set is not a set of the study now
     best = None if not last or last["values"] is None or changed else named_values(last["values"], s)
@@ -2756,7 +2765,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     return {"study": s.name, "round": round_now["round"] if round_now else s.history[-1].round if s.history else 0, "running": running_now, "runner": other, "starting": starting,
             "converged": (reason == "converged" or (said is None and done)) and not changed,
             "exhausted": bool(last and last.get("exhausted")), "state": reason,
-            "last": last_said(s), "error": ERRORS.get(_key(s), ""), "arriving": bool(s.path) and any(time.time() - x < 120 for x in (L.LATE.get(os.path.abspath(s.path)) or {}).values()),      # the page looks again by itself
+            "last": last_said(s), "error": "" if look else ERRORS.get(_key(s), ""), "arriving": bool(L.looking(s)), "looking": look,      # the page looks again by itself, and says so
             "written": None if running_now else L.written_now(s),       # a round nobody sent, and how many of its results are there all the same
             "again": nothing_back(s),            # the next press sends the last round again (none of it came back)
             "outdated": not running_now and outdated(s),             # ... made anew: its columns are not the study's any more
@@ -2778,7 +2787,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             # (not while a round runs: the page shows it between rounds, and the poll stays light)
             "changes": None if running_now else _changes_or_none(s),
             "table_changes": [] if running_now else _table_changes_or_none(s),
-            "failed_round": None if running_now else _failed_round(s),        # V2, V5: the last round's failed runs, for its one line
+            "failed_round": None if running_now or look else _failed_round(s),        # V2, V5: the last round's failed runs, for its one line
             "tried": tried_, "warnings": ranked.get("warnings", []), "computed_on": ranked.get("computed_on"),     # C1: what the best was computed on
             "axes": [p.name for p in s.shared], "strategy": next_settings(s)["strategy"],
             "launcher": {"command": list(s.launcher.submit), "mode": "run" if s.launcher.local_workers else s.launcher.submit_mode,

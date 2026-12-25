@@ -199,7 +199,7 @@ def picture(a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], t: Callable
     # a value that was asked and has no result at all: "did not come back", not a gap nobody sees
     has = np.unique(x[np.isfinite(y)])
     lost = [float(v) for v in np.unique(x[np.isfinite(x)]) if v not in has]
-    p = XY(along, ytext, _ticks(x, labels), x, y, ok, lines, marks, limits_of(q, goal), [], lost, blank=(a.get("computed_on") or {}).get("sent") is None)
+    p = XY(along, ytext, _ticks(x, labels), x, y, ok, lines, marks, limits_of(q, goal), [], lost, blank=(a.get("computed_on") or {}).get("sent") is None or bool((a.get("computed_on") or {}).get("waiting")))      # (nor "yet": more are to come)
     follows = any(sum(v is not None for _, v in z.pts) > 1 for z in lines)
     return Shown(lambda w, h: draw_xy(p, w, h, t), "xy", along if follows else "")
 

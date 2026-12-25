@@ -302,7 +302,7 @@ function Sent({ s, which, onLimit }: { s: TableState; which: React.ReactNode; on
   if (!tb) return <>{which}<p className="empty-note rt-none nr-none">{error || t("swReading")}</p></>;
   const rep = tb.status.report, live = tb.live;
   // while it runs the line on top says how it goes: this one only when something is wrong
-  const trouble = !!rep && (rep.failed.length > 0 || rep.timed_out > 0 || rep.missing > 0 || !!rep.unmatched || !!rep.duplicates || !!rep.merge_error);
+  const trouble = !!rep && (rep.failed.length > 0 || rep.timed_out > 0 || (rep.missing > 0 && !live) || !!rep.unmatched || !!rep.duplicates || !!rep.merge_error);
   const act = async (what: "rerun" | "merge") => {
     if (what === "rerun" && isUnsaved() && !(await saveStudyDialog(t))) return;     // the server sends the saved command: the one on screen
     setBusy(true);

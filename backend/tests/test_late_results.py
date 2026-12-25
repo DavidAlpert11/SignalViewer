@@ -51,7 +51,12 @@ def test_a_result_later_than_that_is_read_by_itself(tmp_path, monkeypatch):
     web.post("/api/sweeps/loop", json={"study_path": path, "action": "next"})
     _quiet(path)
     p = web.get("/api/sweeps/loop/progress", params={"study_path": path}).json()
-    assert p["arriving"] and p["error"]                                              # nothing yet, and it looks again
+    # nothing yet, and it looks again: said so, and nothing of "gave no result" anywhere
+    assert p["arriving"] and p["error"] == "" and p["state"] != "error" and p["failed_round"] is None and p["looking"]["back"] == 0 and p["looking"]["sent"] == 6
+    monkeypatch.setattr(L, "LOOK_S", .1)                                             # (looked for long enough: now it is said)
+    p = web.get("/api/sweeps/loop/progress", params={"study_path": path}).json()
+    assert p["looking"] is None and not p["arriving"] and "No run of round 1 gave a result" in p["error"] and p["failed_round"]["n"] == 6
+    monkeypatch.setattr(L, "LOOK_S", 60)
     end = time.time() + 15
     while time.time() < end and _said(path)[0] < 6:
         time.sleep(.3)
@@ -80,3 +85,19 @@ def test_a_round_read_late_has_its_best(tmp_path, monkeypatch):
     time.sleep(3)
     web.post("/api/sweeps/launcher/merge", json={"study_path": path, "round": 1})
     assert json.loads(open(loop.progress_path(S.load(path))).read())[0]["best"] is not None
+
+
+def test_while_some_are_looked_for_no_screen_says_they_did_not_come_back(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "ARRIVE_S", .1)
+    path = _study(tmp_path, "1, 2, 3")
+    p = tmp_path / "p.py"
+    p.write_text(p.read_text().replace('if feed >= 5', 'if feed == 3: sys.exit(0)\nif feed >= 5'))                # (feed 3: a good end, and no file)
+    loop.run_round(S.load(path))
+    now = web.get("/api/sweeps/loop/progress", params={"study_path": path}).json()
+    codes = {w["code"] for w in sweeps_common.computed_on(sweeps_common.load_tables(S.load(path)))["warnings"]}
+    assert (now["looking"]["back"], now["looking"]["sent"]) == (4, 6) and "so_far" in codes and "runs_missing" not in codes
+    sent = web.post("/api/sweeps/round", json={"study_path": path, "view": "sent", "round": 1}).json()
+    assert sent["live"] and sent["again"] == 0
+    monkeypatch.setattr(L, "LOOK_S", .1)
+    codes = {w["code"] for w in sweeps_common.computed_on(sweeps_common.load_tables(S.load(path)))["warnings"]}
+    assert "runs_missing" in codes and "so_far" not in codes

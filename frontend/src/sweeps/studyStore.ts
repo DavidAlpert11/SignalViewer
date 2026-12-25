@@ -539,6 +539,8 @@ async function laterResultsIn(running: boolean, asked: number, came: boolean): P
   const show = async () => { const go = goFlowAfter("results"); await showStudyTable(s.study!.tables[0].id); go(); };
   const waiting = (stepNow() === "next" || stepNow() === "results") && onStudy(useSweeps.getState()) && !typing();
   if (!running && one && waiting && flowAsked().n === asked) {         // a step clicked since the round came back wins
+    // (another table is open and none of the study's is: its own is opened first - Results stood empty under "shown in Results")
+    if (useSweeps.getState().active < 0) { await show(); if (stepNow() === "results") sayRound(true); return; }
     goFlow("results");                                                   // (at once: the table was read with this round already - a jump after a wait took a person who had gone on to Run back)
     sayRound(true);
   } else if (one) sayRound(false, () => { void show().catch(notifyError); });
@@ -1042,7 +1044,7 @@ function pollLoop(pause = 0): void {
         const { study, stamp } = await studyApi.open(get().path);
         if (!isDoc(my)) return;
         takeFile(study, stamp);
-        if (more || ended || (late && doneNow(p) !== doneWas)) {
+        if (more || ended || (late && (doneNow(p) !== doneWas || !p.arriving))) {      // (nor looked for any more: what did not come back is said now)
           void evaluate();
           // its first table opens in Results; with another table open already, it comes in as a later round's does
           if (!useSweeps.getState().studies.length) void firstResultsIn().catch(notifyError);

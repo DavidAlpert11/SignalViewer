@@ -15,7 +15,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Run says it on top:** how many of all the combinations this round is, how long it takes, and one button. *Run all* or *Run all that are left* is one press. The table shows what is new in each run: change a value, untick, export with the whole command, import back.
 - **What would make a round fail is said before it**, at its field, with a button that fixes it: a number or a folder that is the same in every run, a column the command does not send, a program that is not there.
 - **A long night is safe.** One line says how many are done and when it ends; the PC does not go to sleep. After *Stop*, a closed app, a power cut or a full disk, *Go on with the missing* runs exactly the rest. A round whose first five runs fail alike waits for you.
-- **A program that ends before its result is written** (a cluster submit, a child process): the round waits a few seconds, and what lands later is read by itself - no screen says "did not come back" of a run that has.
+- **A program that ends before its result is written** (a cluster submit, a child process): the round waits a few seconds, and what lands later is read by itself - Run says "still looking" meanwhile, and only after a minute that they did not come back.
 - **The app was started again under an open page:** the page goes on, with its table and the runs that ended meanwhile; while the app is away it says so.
 - **Words typed for an input you choose** (`soft, hard`) make it a design choice by themselves.
 - **Runs that failed are said in your program's own words.** Run them again, continue with the best of those that came back, or leave out the value they share. There is no best until then.

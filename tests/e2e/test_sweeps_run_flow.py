@@ -201,6 +201,9 @@ def test_a_result_that_lands_late_is_read_by_itself(pg, tmp_path):
     _step(pg, "next")
     pg.locator(".rn-go .rc-run:not([disabled])").first.click()
     pg.wait_for_function("window.__svStudy.state().loopProgress?.arriving && !window.__svStudy.state().loopProgress.running", timeout=60000)
+    pg.wait_for_selector(".rn-answer:has-text('nothing came back yet - still looking')")
+    said = pg.locator(".sw-study-wrap").inner_text()
+    assert "No run of round" not in said and "did not come back" not in said and pg.locator(".rn-go .rc-run, .nr-rerun, .rc-send").count() == 0, said
     pg.wait_for_function("window.__svStudy.state().loopProgress?.last?.back === 6", timeout=60000)
     pg.wait_for_selector(".fr", timeout=20000)
     pg.wait_for_function("window.__svSweeps.state().studies[window.__svSweeps.state().active].answer?.counts.missing === 0")
