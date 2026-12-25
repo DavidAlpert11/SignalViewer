@@ -36,5 +36,6 @@ describe("names of objects at one place", () => {
   it("a crowd says how many more; objects apart keep their own", () => {
     expect(joinNames(["a", "b", "c", "d", "e", "f"].map((n) => at(5, 5, n)))[0]).toBe("a · b · c · d +2");
     expect(joinNames([at(0, 0, "a"), at(60, 0, "b")])).toEqual(["a", "b"]);
+    expect(joinNames([at(0, 0, "GPS · one"), at(1, 0, "GPS · two")])[0]).toBe("GPS · one, GPS · two");
   });
 });

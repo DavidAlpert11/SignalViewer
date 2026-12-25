@@ -33,7 +33,8 @@ export function joinNames(at: { x: number; y: number; name: string }[]): (string
   });
   for (const g of groups) {
     const names = [...new Set(g.map((i) => at[i].name).filter(Boolean))];
-    out[g[0]] = names.slice(0, MOST).join(" · ") + (names.length > MOST ? ` +${names.length - MOST}` : "");
+    const between = names.some((n) => n.includes(" · ")) ? ", " : " · ";        // (named with its file: "GPS · flight_b")
+    out[g[0]] = names.slice(0, MOST).join(between) + (names.length > MOST ? ` +${names.length - MOST}` : "");
   }
   return out;
 }
