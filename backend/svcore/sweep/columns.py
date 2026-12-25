@@ -16,7 +16,7 @@ _HOLD_NAME = re.compile(r"scen|case|seed|weather|disturb|noise|wind|env(iron)?|c
 # ... and in words (light, heavy; dry, wet) what one flies with or over, and does not choose: a number of the same name may be swept
 _HOLD_TEXT = re.compile(r"(^|[\W_])(pay)?load|mission|terrain|surface|(^|[\W_])road|מטען|עומס|משימה|שטח|כביש", re.I)
 # ... what a thing is tested at, when the data says that each combination was (never by the name alone: a payload may be swept)
-_TESTED_NAME = re.compile(r"(^|[\W_])(pay)?load|temp(erature)?([\W_]|$)|ambient|humidity|altitude|slope|friction|(^|[\W_])mu([\W_]|$)|עומס|טמפ|מטען|לחות|גובה|שיפוע|חיכוך", re.I)
+_TESTED_NAME = re.compile(r"(^|[\W_])(pay)?load|temp(erature?)?([\W_]|$)|ambient|humidity|altitude|slope|friction|(^|[\W_])mu([\W_]|$)|עומס|טמפ|מטען|לחות|גובה|שיפוע|חיכוך", re.I)
 _PATH_NAME = re.compile(r"path|file|record|log|הקלטה|קובץ", re.I)
 _PATH_VALUE = re.compile(r"[\\/]|\.(?:csv|txt|tsv|bin|log|mat|ulg|parquet|pq|h5|hdf5|mcap|db3|tlog)$", re.I)
 # MC (owner, 2026-12-21): a column named exactly so is the Monte Carlo seed - its samples are judged together, not as

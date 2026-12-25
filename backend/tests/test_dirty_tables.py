@@ -513,7 +513,7 @@ def _stale(m):
 
 
 PLANTED = {
-    "a total is counted as a run": ("iii", lambda m: m.setattr("svcore.sweep.layout.totals", lambda df: np.zeros(0, np.int64))),
+    "a total is counted as a run": ("iii", lambda m: m.setattr("svcore.sweep.layout.left_out", lambda df, numbers: {})),
     "a percent is read without its sign": ("iii", lambda m: m.setattr("svcore.sweep.io.sign_of", lambda cells: "")),
     "a percent is read as words": ("iii", lambda m: m.setattr("svcore.number_text.sign_of", lambda cells: "")),
     "a word among the results is ranked": ("iii", _ranked_words),

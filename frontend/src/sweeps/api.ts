@@ -94,6 +94,8 @@ export interface SweepOpened {
   recipe?: TableRecipe;
   /** what of the file is no run (a title, the units, a total) and what was read as meant: the server's sentences (absent: nothing) */
   read?: Concluded[];
+  /** the names a table's columns had before, where that changed ("force.1" -> "force (column 7)"): what a saved study calls them */
+  was?: Record<string, string>;
   /** B4: empty lines / rows of empty cells skipped while reading (absent: none) */
   skipped?: { rows: number; where: { file: string; lines: number[] }[] };
   /** RB-1: cells that are not numbers in a column of numbers, read as empty (absent: none) */
