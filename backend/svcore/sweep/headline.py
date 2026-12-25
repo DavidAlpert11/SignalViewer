@@ -276,9 +276,10 @@ class _Head:
         if not np.isfinite(r).any():
             return _line([said("h_without_none", at=_at(gone), k=int((d["#complete"] == 1).sum()))]) if self.conds and not self.open_of(p, d) else _line([])
         i = int(np.argmin(r))
+        from svcore.sweep.boss_page import stem
         src = source_of(p.df)
         code = ("h_without_max" if self.max else "h_without_min") + ("" if self.conds else "_all")
-        return _line([said(code, at=_at(gone), goal=self.goal, then=_py(d["#goal"][i]), set=_set({k: _py(d[k][i]) for k in p.params if k != src}))], "none")
+        return _line([said(code, at=_at(gone), goal=self.goal, then=_py(d["#goal"][i]), set=_set({k: _py(d[k][i]) for k in p.params if k != src}) + (f" ({stem(str(d[src][i]))})" if src in d else ""))], "none")
 
     def open_of(self, p: Prepared, d: Dict[str, Any]) -> bool:
         return bool((d["#complete"] != 1).any())

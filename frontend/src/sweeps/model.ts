@@ -275,6 +275,8 @@ export interface View {
   /** a scale for a column that is not a table column (a goal, a condition's worst case...) */
   scales: Record<string, Scale>;
   hideConstant: boolean;
+  /** the notice of cells that are not numbers was answered: which cells it told of (others are told again) */
+  notNumbersOk?: string;
   hideFlat: boolean;
   /** the parameter set open on the right */
   pinned: number | null;
@@ -404,7 +406,7 @@ export interface Answer {
   asked?: Question;
   /** ... as it was sent (roles and split too) */
   wire?: string;
-  counts: { sets: number; holding: number; held?: number; /** the set index of ★; null: none was measured in every scenario */ star?: number | null; /** "holds" is where it was measured (C4) */ where?: boolean; complete: number; /** those with results enough to be judged */ judged?: number; combos: number; rows: number; missing?: number; failed?: number };
+  counts: { sets: number; holding: number; held?: number; /** the set index of ★; null: none was measured in every scenario */ star?: number | null; /** "holds" is where it was measured (C4) */ where?: boolean; complete: number; /** those whose verdict is known: they hold, or something that came back breaks a limit */ judged?: number; /** the others: a run gave no result */ unknown?: number; combos: number; rows: number; missing?: number; failed?: number };
   conditions: { label: string; column: string; met: number; /** of those that can be judged */ broken?: number; needed?: number;
     /** R48-A3 (limits together): sets that would hold were this the only limit dropped; the value it would have to
      *  move to for the first of them to hold (null: none would, or not a plain comparison) */
@@ -425,6 +427,7 @@ export interface Answer {
   missed?: Missed;
   /** C1, A4: what is not as it should be in what was counted (svcore/counted.computed_on) */
   warnings?: import("./stripApi").StripWarning[];
+  computed_on?: import("./stripApi").ComputedOn;
   /** SF-1 (C4): inputs that vary and are not used, and their values in the best set's runs */
   leftOut?: LeftOut[];
 }
@@ -467,7 +470,7 @@ export interface ConclusionTable { kind: "assumption"; column: string; assumed: 
 interface Measured { n: number; holding: number | null; pct: number | null; best: { set: number; values: Values; goal: number; /** several goals */ goals?: { column: string; value: number | null }[] } | null; /** the best of that scenario, of whichever table */ star?: boolean }
 /** ready tables: each one x each scenario, counted where it was measured */
 export interface ByTable { kind: "tables"; columns: string[]; values: Record<string, string | number>[]; goal: string | null; rows: { table: string | null; n: number; holding: number | null; pct: number | null; cells: Measured[] }[] }
-export interface ConclusionPreferred { column: string; value: string | number; values: Values | null; set?: number; goal: number | null; holds: boolean | null; stands: Stands | null; beside?: Beside;
+export interface ConclusionPreferred { column: string; value: string | number; values: Values | null; set?: number; goal: number | null; goals?: Record<string, number | null>; holds: boolean | null; stands: Stands | null; beside?: Beside;
   /** measured at something else than the best, by what is not taken into account */ apart?: { at: string; best: string } | null;
   stands_said?: Concluded | null; price: number | null; pct: number | null; line: LinePoint[] | null; said: Concluded; cost_said: Concluded | null; /** the whole of it, as a place */ place?: ConclusionPlace | null }
 /** The decision as it is kept: the study file's `chosen`, a table's own `question.chosen`. */

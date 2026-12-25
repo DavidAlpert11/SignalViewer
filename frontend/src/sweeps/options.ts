@@ -86,13 +86,13 @@ export const pathLabel = (p: { column: string; value: string }[] | OptionPath) =
   p.map((x) => (Array.isArray(x) ? `${x[0]}=${x[1]}` : `${x.column}=${x.value}`)).join(" / ");
 
 /** The tree in one line: `controller: PID (kp, filter_type: A (fa) / B (fb)) / LQR (q)`. */
-export function treeText(tree?: OptionNode | null): string {
+export function treeText(tree?: OptionNode | null, said: (column: string, value?: string) => string = (c, v) => v ?? c): string {
   if (!tree) return "";
   const vals = Object.entries(tree.values).map(([v, sub]) => {
-    const inner = [...(sub.params ?? []), ...(sub.options ? [treeText(sub.options)] : [])];
-    return inner.length ? `${v} (${inner.join(", ")})` : v;
+    const inner = [...(sub.params ?? []), ...(sub.options ? [treeText(sub.options, said)] : [])];
+    return inner.length ? `${said(tree.column, v)} (${inner.join(", ")})` : said(tree.column, v);
   });
-  return `${tree.column}: ${vals.join(" / ")}`;
+  return `${said(tree.column)}: ${vals.join(" / ")}`;
 }
 
 /** The tree with only the columns a table has (a renamed or dropped column leaves it; an option without its column

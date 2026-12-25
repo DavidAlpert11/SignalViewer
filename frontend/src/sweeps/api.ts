@@ -64,9 +64,10 @@ export interface SweepColumn {
   /** SF-1: why the role was guessed, as a code the page words (swWhy_*) */
   why?: { code: string; args: Record<string, string | number> };
 }
+export interface NotNumbers { column: string; n: number; first: string; row: number; /** of several tables: which */ table?: string }
 export interface SweepSummary {
   rows: number; params: string[]; holds: string[]; outputs: string[];
-  combos: number; sets: number; complete: number; missing: number; duplicates: number; failedRuns: number;
+  combos: number; sets: number; complete: number; missing: number; duplicates: number; failedRuns: number; /** RB-1: cells that are not numbers in a column of numbers, read as empty (absent: none) */ notNumbers?: NotNumbers[];
   /** every run of the table, when the conditions' values keep only some (`rows` is then those) */
   rowsAll?: number;
   /** SF-1: the columns only some of the tables put together have */
@@ -88,7 +89,7 @@ export interface SweepOpened {
   /** B4: empty lines / rows of empty cells skipped while reading (absent: none) */
   skipped?: { rows: number; where: { file: string; lines: number[] }[] };
   /** RB-1: cells that are not numbers in a column of numbers, read as empty (absent: none) */
-  notNumbers?: { column: string; n: number; first: string; row: number }[];
+  notNumbers?: NotNumbers[];
 }
 
 import type { WireCol } from "./decode";
@@ -144,7 +145,7 @@ interface WireAnswer {
   monteCarlo?: McAnswer;
   missed?: Missed; leftOut?: LeftOut[];
   /** C1, A4: what is not as it should be in what was counted (the strip words it) */
-  warnings?: StripWarning[];
+  warnings?: StripWarning[]; computed_on?: import("./stripApi").ComputedOn;
 }
 export interface SetDetail {
   /** how it stands: what was found one step from it - the conclusion's own count (T3.2) */
@@ -262,12 +263,6 @@ export const sweepApi = {
       // (MS-1: an Excel or Parquet file has no line numbers - the file alone)
       const where = r.skipped.where.map((w) => translate(lang, w.lines.length ? "swRowsSkippedAt" : "swRowsSkippedIn", { file: w.file.split(/[\\/]/).pop() ?? w.file, lines: w.lines.join(", ") })).join("; ");
       useApp.getState().toast({ kind: "info", text: translate(lang, "swRowsSkipped", { name: label, n: r.skipped.rows, where }), ms: 9000 });
-    }
-    if (r.notNumbers?.length) {      // RB-1: one "ERR" in an output used to make the column a text Scenario, silently
-      const lang = useApp.getState().lang;
-      const text = r.notNumbers.slice(0, 4).map((c) => translate(lang, "swNotNumbers", { n: c.n, column: c.column, first: c.first, row: c.row })).join(" ")
-        + (r.notNumbers.length > 4 ? " " + translate(lang, "swNotNumbersMore", { n: r.notNumbers.length - 4 }) : "");
-      useApp.getState().toast({ kind: "info", key: `sw-notnum:${r.path}`, text: `${label}: ${text}`, ms: 12000 });
     }
     // MS-1: the columns with no value in any run - said once, with one click to hide them in Data (shown again there)
     const empty = emptyColumns(r.columns);

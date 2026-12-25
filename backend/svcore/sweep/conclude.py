@@ -69,6 +69,9 @@ TEXTS = {
     "assume_breaks": "If {column} is {value}, {n} breaks {lim}: {goal} is {then}.",
     "assume_worse": "If {column} is {value}, {n} gives {goal} {then}, still within {lim}.",
     "assume_plain": "If {column} is {value}, {n} gives {goal} {then}.",
+    "assume_breaks_many": "If {column} is {value}, {n} breaks {lim}: {now}.",
+    "assume_worse_many": "If {column} is {value}, {n} gives {now}, still within {lim}.",
+    "assume_plain_many": "If {column} is {value}, {n} gives {now}.",
     "assume_unrun_at": "{n} has no result at {column} = {value}.",
     "assume_fine": "No other value of {column} that was run makes any of them worse.",
     "assume_unrun": "None of them has a result at another {column}.",
@@ -83,7 +86,9 @@ TEXTS = {
     "prefer_apart": "It was measured at {at}, the best at {was}: no price can be told between them.",
     "prefer_goals": "It gives {now}; the best gives {was}.",
     "prefer_free": "It costs nothing in {goal}.",
-    "prefer_none": "None of the {n} combinations with {column} = {value} meets {lim}.",
+    "prefer_none": "None of the {n} combinations that were run with {column} = {value} meets {lim}.",
+    "prefer_none_open": "None of the {n} combinations that came back with {column} = {value} meets {lim}; {k} more gave no result.",
+    "prefer_no_result": "What was run with {column} = {value} gave no result: not known.",
     "prefer_unrun": "No combination with {column} = {value} was run.",
     "prefer_not_input": "{column} is not an input that is chosen here.",
     "closest": "The closest is {set}: it breaks {limits}.",
@@ -255,7 +260,8 @@ TEXTS = {
     "beside_worst_1": "1 of the {all} one step away was run, and gives {worst}.",
     "beside_none_1": "The only one a step away was not run.",
     "change_unrun_beside_1": "1 of the {all} one step away from ✓ was not run.",
-    "prefer_none_1": "The only combination with {column} = {value} does not meet {lim}.",
+    "prefer_none_1": "The only combination that was run with {column} = {value} does not meet {lim}.",
+    "prefer_none_open_1": "The only combination that came back with {column} = {value} does not meet {lim}; {k} more gave no result.",
     "combinations_1": "1 combination was tried.",
     "h_none_of_1": "The only combination with every run back does not meet {lim}",
     "h_not_known_1": "1 more lacks a result, so it is not known whether it meets {lim}",
@@ -334,7 +340,7 @@ class Space:
 
 
 # the count that has words of its own when it is one: <code>_1
-ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside solid single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "change_unrun_beside prefer_none combinations tried"),
+ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside solid single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "prefer_none_open change_unrun_beside prefer_none combinations tried"),
                             ("k", "judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
                                   "h_all_at h_no_result h_meet h_meet_where")) for c in codes.split()}
 ALONE = ("unknown_blank_1", "beside_blank_1", "change_blank_beside_1", "h_unknown_blank_1")          # ... of one there is: "the only one", not "one of the 1"

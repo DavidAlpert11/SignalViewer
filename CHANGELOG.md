@@ -27,6 +27,9 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Page for the boss:** what you chose and why, what would change it, one picture; HTML, PDF or Word. The study's part of the Report opens the same way. It is the same page on the screen, in every file and from the command line (`study-report`, `sweep --page`). *My conclusion* is kept with the study. The report says which rounds and tables it was computed on.
 - **Run it again with a recording,** one combination or several. Say once what makes your program record, pasted as in your line; the recording opens under the combination's name, with *Back to the study*.
 - **Export the best,** the best 10 or all that meet the limits, as CSV or Excel, each with its command and what it was computed on.
+- **The report says what the screen says.** Of several tables each combination is named with the one it is from; a list ranked by several goals shows each goal's number; a list that is cut says of how many; a chart speaks of limits only where there are any.
+- **A combination with a missing result is "not known" everywhere,** never ✗, and every screen gives the same counts. Rows with no result are counted once, and a cell that is not a number is told until you answer.
+- **A column that numbers the runs** (`run #`, `Test No.`, 1 to n) is an identifier by itself, not an input to choose.
 - **Data says what separates the combinations that meet the limits**, with one plot and its table. Looking there does not change the answer.
 - **One headline says what state the answer is in,** the same on the page, its picture, the page for the boss, the report and the command line: runs missing, a wind nobody has yet, one wind each, may be luck, chosen. No ★ until the best is final.
 - **Neighbours within the limit** is a column of the ranking, to sort by (*Every column*). It replaces *neighbours hold (%)* and *tolerance (steps)*, which could disagree.

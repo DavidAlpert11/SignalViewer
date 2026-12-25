@@ -40,7 +40,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "questionWhole": "Choose {params} ({n} combinations) to {goal} ({stat} over the scenarios), so that {conds} in every "
                          "scenario ({scen}).",
         "allRuns": "every scenario", "wholeBest": "The best combination", "wholeBestSub": "meets every limit in every scenario - the best {g}",
-        "wholeHold": "{n} of {of} combinations meet every limit.", "wholeMargins": "Margin to each limit",
+        "wholeHold": "{n} of {of} combinations meet every limit.", "wholeUnknown": "{n} not known: a run gave no result.", "wholeMargins": "Margin to each limit",
         "wholeMargin": "worst {x} · {p} margin", "wholePast": "worst {x} · past by {p}",
         "wholeRunners": "Runners-up: what each gives up", "wholeNoRunners": "No other combination meets every limit.",
         "givesUp": "Gives up", "tightestCol": "Tightest limit",
@@ -215,7 +215,7 @@ WORDS: Dict[str, Dict[str, str]] = {
         "headerLineWhole": "המטרה: {goal} ({stat} על פני המצבים) · {sets} צירופים · {runs} ריצות",
         "questionWhole": "לבחור {params} ({n} צירופים) כדי {goal} ({stat} על פני המצבים), כך ש-{conds} בכל מצב ({scen}).",
         "allRuns": "כל המצבים", "wholeBest": "הצירוף הטוב ביותר", "wholeBestSub": "בתוך כל הגבולות בכל מצב - ה-{g} הטוב ביותר",
-        "wholeHold": "{n} מתוך {of} צירופים בתוך כל הגבולות.", "wholeMargins": "המרווח מכל מגבלה",
+        "wholeHold": "{n} מתוך {of} צירופים בתוך כל הגבולות.", "wholeUnknown": "{n} לא ידועים: לריצה אין תוצאה.", "wholeMargins": "המרווח מכל מגבלה",
         "wholeMargin": "הגרוע {x} · מרווח {p}", "wholePast": "הגרוע {x} · חורג ב-{p}",
         "wholeRunners": "הבאים אחריו: מה כל אחד מוותר", "wholeNoRunners": "אין צירוף אחר שבתוך כל הגבולות.",
         "givesUp": "מוותר", "tightestCol": "המגבלה הצמודה ביותר",
@@ -641,7 +641,7 @@ def head_said(r: Dict[str, Any], lang: str) -> Optional[Dict[str, Any]]:
     def of(p: Dict[str, Any]) -> str:
         return set_said({k: x for k, x in p.items() if k != src}) + (f" ({stem(p[src])})" if src in p else "")
     return {"title": (marks.get(str(h["mark"]), "") if h["title"]["code"] == "h_set" else "") + t.parts([h["title"]]), "lines": [line(x) for x in h["lines"]], "notes": [t.parts([x]) for x in h["notes"]],
-            "final": v["final"], "star": at, "judged": v["judged"],
+            "final": v["final"], "star": at, "unknown": v["unknown"],
             "places": None if v["places"] is None else [[place(x["values"]), x["n"]] for x in v["places"]],          # the numbers Results gives them: a number is one combination on every screen
             "each": [{"values": x["at"], "at": set_said(x["at"]), "set": of(x["best"]["params"]) if x["best"] else "", "goal": x["best"]["goal"] if x["best"] else None, "holding": x["holding"], "sets": x["sets"]} for x in v["each"]] if v.get("each") else None}
 
@@ -813,9 +813,11 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
     cols = r.get("columns") or [r["column"]]
     ops = g["conditions"]
 
+    whole = r.get("kind") == "whole"                     # (one case, all the runs: it has no column and no value)
+
     def case_name(w: int) -> str:
         v = g["cases"][w]["value"]
-        return f"{cols[0]} = {_fv(v)}" if len(cols) == 1 else str(v)     # several: the question names the columns
+        return W["allRuns"] if whole else f"{cols[0]} = {_fv(v)}" if len(cols) == 1 else str(v)     # several: the question names the columns
 
     def breaks_text(br: List[Dict[str, Any]]) -> str:
         if len(br) <= 3:
@@ -839,7 +841,7 @@ def part(r: Dict[str, Any], lang: str = "en", opts: Optional[Dict] = None, figur
         return "; ".join(out)
 
     def case_short(w: int) -> str:
-        return _fv(g["cases"][w]["value"])
+        return W["allRuns"] if whole else _fv(g["cases"][w]["value"])
 
     def set_name(i: int) -> str:
         return ", ".join(f"{p} = {_fv(v)}" for p, v in zip(g["params"], g["sets"][i]) if known(v))

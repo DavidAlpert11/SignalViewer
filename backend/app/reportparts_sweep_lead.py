@@ -107,17 +107,18 @@ def _head(p: Part, c: Dict[str, Any], short: bool, mine: bool = False) -> bool:
         out = _in_words(text, W)
         return out[:1].upper() + out[1:] if text[:1] in "✓★○" else out
 
-    def sets(v: Dict[str, Any]) -> str:
-        table = next((stem(str(x)) for k, x in v.items() if k == SOURCE), "")          # (as the headline: "Kp 2.85, Ki 0.68 (design_A)")
+    def sets(v: Dict[str, Any], of: Any = None) -> str:
+        """of: the table it is from (the conclusion says it beside the values): "Kp 2.85, Ki 0.68 (design_A)", as every screen."""
+        table = stem(str(of)) if of else next((stem(str(x)) for k, x in v.items() if k == SOURCE), "")
         return ", ".join("%s %s" % (k, exact(x)) for k, x in v.items() if known(x) and k != SOURCE) + (" (%s)" % table if table else "")
     notes = [said(x) + "." for x in h["notes"]]
     now = d.get("now") if d else None
     if d:
-        p.say("**%s**%s" % (W["bpChose"].format(set=sets(d["set"])), " - " + d["why"] if d["why"] else ""))
+        p.say("**%s**%s" % (W["bpChose"].format(set=sets(d["set"], d.get("table") or (now or {}).get("table"))), " - " + d["why"] if d["why"] else ""))
     elif best and h["mark"] in ("star", "luck"):
         if not mine:
             p.say("**%s**" % W["bpNotYet"])
-        p.say(W["bpMineBest" if mine else "bpNotYetWhy"].format(set=sets(best["values"])))
+        p.say(W["bpMineBest" if mine else "bpNotYetWhy"].format(set=sets(best["values"], best.get("table"))))
         if h["title"]["code"] != "h_set":                 # (the lowest is not solid: both, with their numbers)
             p.say(" ".join([worded(h["title"]["code"], h["title"]["args"], W, "cc_") + ".", *(_line(x, W) for x in h["lines"])]))
     else:
@@ -134,16 +135,16 @@ def _head(p: Part, c: Dict[str, Any], short: bool, mine: bool = False) -> bool:
     k = next((i for i, x in enumerate(c["places"]) if all(x["values"].get(n) == v for n, v in own_set.items())), -1)
     own: Dict[str, Any] = (now or {}) if d else c["places"][0]                    # where it was measured, when not everywhere; every limit with what is left to it
     text_ = [said(own["judged"] if d else (best or {})["judged"])] if d or h["title"]["code"] == "h_set" else []
+    if d or h["title"]["code"] == "h_set":              # several goals: each one's number, it was ranked by them all
+        limited = {x["column"] for x in own["limits"]}
+        others = [(n, v) for n, v in list((own.get("goals") or {}).items())[1:] if v is not None and n not in limited]
+        text_ += [" · ".join(worded("h_val", {"goal": n, "then": v}, W, "cc_") for n, v in others) + "."] if others else []
     text_ += [said(own["said"])] if d or h["title"]["code"] == "h_set" else []
     text_ += [said(x) for x in c["said"]] if not d or now and now["is"] == 1 else []
     if d and d["said"]["code"] != "chosen_stands":
         text_.append(said(d["said"]))
     # (each limit, but those the head's lines, printed above, told already)
     told = {y["args"].get("column") for x in h["lines"] for y in x["parts"] if not d and h["title"]["code"] != "h_set" and x["set"] == own["set"]}
-    if d or h["title"]["code"] == "h_set":              # several goals: each one's number, it was ranked by them all
-        limited = {x["column"] for x in own["limits"]}
-        others = [(n, v) for n, v in list((own.get("goals") or {}).items())[1:] if v is not None and n not in limited]
-        text_ += [" · ".join(worded("h_val", {"goal": n, "then": v}, W, "cc_") for n, v in others) + "."] if others else []
     text_ += [said(own["measured"]["said"]), *(said(x["said"]) for x in own["limits"] if x["column"] not in told and (x["column"] != goal or x["near"]))]
     if d and len(h["lines"]) > 1 and not (d.get("why_not") and h["lines"][1]["mark"]) and h["lines"][1]["set"] != own["set"] and h["lines"][1]["parts"][0]["code"] != (own["said"] or {}).get("code"):
         text_.append(_line(h["lines"][1], W))             # what the best is beside it, or why there is none yet
@@ -162,7 +163,7 @@ def _head(p: Part, c: Dict[str, Any], short: bool, mine: bool = False) -> bool:
             other = next((i for i, y in enumerate(v["places"]) if i != k and y["run"] and y["holds"]), None)
             line = W["bpIf"].format(c=x["column"], v=exact(v["value"]), goal=goal, then=show(here["goal"]))
             if other is not None:
-                line += " " + W["bpThen"].format(set=sets(c["places"][other]["values"]), v=show(v["places"][other]["goal"])) + (W["rvNothingBeside"] if c["places"][other]["stands"] == "single" else "") + "."
+                line += " " + W["bpThen"].format(set=sets(c["places"][other]["values"], c["places"][other].get("table")), v=show(v["places"][other]["goal"])) + (W["rvNothingBeside"] if c["places"][other]["stands"] == "single" else "") + "."
             change.append(line)
     if change:
         p.say(" ".join(change))
