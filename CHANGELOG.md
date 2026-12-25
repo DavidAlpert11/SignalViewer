@@ -29,6 +29,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Export the best,** the best 10 or all that meet the limits, as CSV or Excel, each with its command and what it was computed on.
 - **The report says what the screen says.** Of several tables each combination is named with the one it is from; a list ranked by several goals shows each goal's number; a list that is cut says of how many; a chart speaks of limits only where there are any.
 - **A combination with a missing result is "not known" everywhere,** never ✗, and every screen gives the same counts. Rows with no result are counted once, and a cell that is not a number is told until you answer.
+- **A result that is no number is never the best,** also where a column is a design choice (tables joined are one by themselves): a cell with "n/a" was taken as a limit that does not apply.
 - **A column that numbers the runs** (`run #`, `Test No.`, 1 to n) is an identifier by itself, not an input to choose.
 - **A result that was read stays read.** Reading a round again keeps the results whose files have moved aside since (the folder emptied before a later round), and says where the files are.
 - **Start over and the demo's *Reset* ask first and say where everything went,** the result files too when they are in a folder of their own.
