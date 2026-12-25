@@ -302,6 +302,9 @@ function metricPosition(toks: string[], parents: string[], join: (ps: string[], 
   else if (lo.length >= 2 && last in XYZ && FRAMELESS.has(prev)) {          // MT3: posx / pos_x - no frame word
     return { hit: { role: XYZ[last], word: tk[tk.length - 1], prefix: join(ps, tk.slice(0, -2)), unit, frame: "ned", guess: true } };
   }
+  else if (lo.length >= 2 && (last in AXIS_WORDS || last in AXIS_LETTERS) && POS_SUB.has(prev)) {          // GEN: true_pos_n, est_pos_up - a flat pos.n
+    return { hit: { role: "px", word: tk[tk.length - 1], prefix: join(ps, tk.slice(0, -2)), sub: tk[tk.length - 2], unit, axis: AXIS_WORDS[last] ?? AXIS_LETTERS[last] } };
+  }
   else if (lo.length === 1 && (isAxis(last) || last in AXIS_LETTERS)) {
     aw = last; word = tk[0];
     const seg = (i: number) => ps[ps.length - i]?.toLowerCase() ?? "";

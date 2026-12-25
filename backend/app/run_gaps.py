@@ -210,11 +210,11 @@ def during(g: np.ndarray, ch: List[Dict[str, Any]], c: Dict[str, Any], ep: Dict[
 
 def _navigation(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
     from app.reportparts import _track_of_obj, detect_objects, reference_among
-    from svcore.objects import as_lla
+    from svcore.objects import as_lla, for_distances
     made: Dict[str, Any] = {}
     objs = []
     for c in detect_objects(store, [rid]):
-        got = as_lla(c, store.signal)
+        got = as_lla(for_distances(c), store.signal)
         if got:
             objs.append(got[0])
             if got[0].get("local"):

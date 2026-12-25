@@ -586,8 +586,9 @@ def _leading(p: Part, rids: Sequence[str], out: Dict[str, Dict[str, Any]], room:
         if tied["head"]:
             p.say("%s**%s** %s" % ("%s: " % iso(p.store.get(r).name) if len(rids) > 1 else "", tied["head"], tied["lead"]))
     for r in rids:
-        if out[r]["end"]:
-            p.say(out[r]["end"])
+        said = " ".join(x for x in (out[r]["end"], out[r]["note"], out[r]["absent"]) if x)
+        if said:
+            p.say(said)
     # what a reader might take for checked and was not
     left = [] if after or any(e["normative"] for e in allev) or _declared(p, rids) else [w["nc_limit"]]
     left.append(dw["not"])

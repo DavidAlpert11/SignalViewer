@@ -1648,7 +1648,7 @@ def check_navigation(p: Dict, read: Reader, o: Dict, ids: Sequence[str] = ()) ->
             if mine is None:                           # no limit of a person's: far for this recording
                 for off in _off_truth(le, tpos, _position(rcv, read) if rcv else None, ans.get("gnss")):
                     el["status"] = worst([el["status"], "error" if off["of"] == "gnss" else "doubt"])     # worse than a receiver; or only than itself
-                    el["spans"] += [{**s, "what": "truth"} for s in off["spans"]]
+                    el["spans"] += [{**s, "what": "height" if off["what"] else "truth"} for s in off["spans"]]
                     el["numbers"].setdefault("limits", {})[off["what"]] = off["limit"]
                     el["why"].append(("nav%sOff%s" % (off["what"], "Gnss" if off["of"] == "gnss" else "Own"), {k: v for k, v in off.items() if k not in ("spans", "what", "of")}))
             elif d["spans"]:

@@ -128,11 +128,11 @@ def navigation(store, rid: str, lang: str = "en") -> Optional[Dict[str, Any]]:
     numbers with `said`. One position alone: `single` (there is nothing to compare it with). None: nothing with a position."""
     from app.reportparts import detect_objects
     from svcore import chain_answer
-    from svcore.objects import as_lla
+    from svcore.objects import as_lla, for_distances
     made: Dict[str, Any] = {}
     objs = []
     for c in detect_objects(store, [rid]):
-        got = as_lla(c, store.signal)
+        got = as_lla(for_distances(c), store.signal)
         if got and not got[0].get("aim"):
             objs.append(got[0])
             if got[0].get("local"):

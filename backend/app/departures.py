@@ -32,11 +32,12 @@ W: Dict[str, Dict[str, str]] = {
         "stopped": "{s} stopped moving and stood at {v}", "stopped_more": "its command went up to {d} away from there", "stopped_what": "{s} not moving",
         "lost": "{s} gave nothing", "lost_more": "while {c} was commanded", "lost_what": "{s} at 0",
         "slowed": "{s} moved no faster than {v}/s", "slowed_more": "before that it moved at up to {b}/s", "slowed_what": "{s} held back",
+        "height": "The height of {s} was off by up to {d} m", "height_own": "usual for it here: {n} m", "height_what": "the height of {s} off",
         "odd": "{s} left the other {n} of its kind", "odd_more": "{v} against {o}", "odd_what": "{s} away from the others of its kind",
         "late": "{s} is {v} s late", "late_more": "it stands {d} m behind along the way for it; {r} m are left once that is taken out", "late_what": "{s} late",
         "target": "{s} was missed by {d} m", "target_what": "{s} missed", "off_way": "The way to waypoint {k} went {d} m off its line", "off_way_others": "the other ways up to {m} m", "off_way_what": "the way to waypoint {k} off its line",
         "posvel": "The position of {s} did not move as its own velocity says", "posvel_more": "up to {d} m/s between them", "posvel_what": "{s}: position against velocity",
-        "ahead": "It ended {d} m before waypoint {k}.", "air": "The recording ends in the air, {h} m above where it began.", "absent": "Not in the recording: {list}.",
+        "unplaced": "{list} is in metres and nothing says where they start, so there is no map: the distances are right.", "ahead": "It ended {d} m before waypoint {k}.", "air": "The recording ends in the air, {h} m above where it began.", "absent": "Not in the recording: {list}.",
         "stage_navigation": "a navigation solution", "stage_guidance": "guidance", "stage_control": "control loops", "stage_actuators": "actuators",
         "dip_what": "{s} out of its level", "gap_what": "samples missing", "stuck_what": "{s} frozen", "spike_what": "{s} jumping", "saturated_what": "{s} flat at its end value",
         },
@@ -56,11 +57,12 @@ W: Dict[str, Dict[str, str]] = {
         "stopped": "{s} הפסיק לזוז ונשאר על {v}", "stopped_more": "הפקודה שלו התרחקה משם עד {d}", "stopped_what": "{s} לא זז",
         "lost": "{s} ירד לאפס", "lost_more": "בזמן ש־{c} קיבל פקודה", "lost_what": "{s} על 0",
         "slowed": "{s} לא זז מהר יותר מ־{v} לשנייה", "slowed_more": "לפני כן הוא זז עד {b} לשנייה", "slowed_what": "{s} מעוכב",
+        "height": "הגובה של {s} סטה עד {d} מ׳", "height_own": "הרגיל שלו כאן: {n} מ׳", "height_what": "הגובה של {s} סטה",
         "odd": "{s} נפרד מ־{n} האחרים מסוגו", "odd_more": "{v} מול {o}", "odd_what": "{s} רחוק מהאחרים מסוגו",
         "late": "{s} מאחר ב־{v} שניות", "late_more": "בגלל זה הוא עומד {d} מ׳ מאחור לאורך הדרך; {r} מ׳ נשארים אחרי שמוציאים את האיחור", "late_what": "{s} מאחר",
         "target": "{s} הוחטאה ב־{d} מ׳", "target_what": "{s} הוחטאה", "off_way": "הדרך לנקודת ציון {k} סטתה {d} מ׳ מהקו שלה", "off_way_others": "הדרכים האחרות עד {m} מ׳", "off_way_what": "הדרך לנקודת ציון {k} מחוץ לקו",
         "posvel": "המיקום של {s} לא זז כמו שהמהירות שלו עצמו אומרת", "posvel_more": "עד {d} מ׳/ש׳ ביניהם", "posvel_what": "{s}: מיקום מול מהירות",
-        "ahead": "היא נגמרה {d} מ׳ לפני נקודת ציון {k}.", "air": "ההקלטה נגמרת באוויר, {h} מ׳ מעל המקום שבו התחילה.", "absent": "לא בהקלטה: {list}.",
+        "unplaced": "{list} כתוב במטרים ושום דבר לא אומר איפה הם מתחילים, לכן אין מפה: המרחקים נכונים.", "ahead": "היא נגמרה {d} מ׳ לפני נקודת ציון {k}.", "air": "ההקלטה נגמרת באוויר, {h} מ׳ מעל המקום שבו התחילה.", "absent": "לא בהקלטה: {list}.",
         "stage_navigation": "פתרון ניווט", "stage_guidance": "הנחיה", "stage_control": "חוגי בקרה", "stage_actuators": "מפעילים",
         "dip_what": "{s} מחוץ לרמה שלו", "gap_what": "דגימות חסרות", "stuck_what": "{s} קפוא", "spike_what": "{s} קופץ", "saturated_what": "{s} שטוח בערך הקצה שלו",
         }}
@@ -332,6 +334,21 @@ def _low(s: str) -> str:
     return s[:1].lower() + s[1:]
 
 
+def _heights(m: _Maker, chain: Dict) -> None:
+    """A solution whose height left the truth's: said beside its place on the ground, or by itself."""
+    w = m.w
+    for el in (chain["stages"].get("navigation") or {}).get("elements") or []:
+        v = next((v for c, v in el.get("why") or [] if c.startswith("navHeightOff")), None)
+        sp = [s for s in el.get("spans") or [] if s.get("what") == "height"]
+        if v is None or not sp:
+            continue
+        top = max(sp, key=lambda s: s["peak"])
+        s = iso(str(el["element"]))
+        usual = (w["nav_usual"].format(g=iso(v["name"]), n=num(v["n"])) if v.get("name") else w["height_own"].format(n=num(v["n"])))
+        m.add("height:" + str(el["element"]), "height", w["height"].format(s=s, d=num(v["max"])), [m.when(top["t0"], top["t1"], top.get("tPeak")), usual], w["height_what"].format(s=s), v["k"], top["t0"], top["t1"], top.get("tPeak"),
+              _metres(m, v["max"]), [i.split("/", 1)[1].split("|")[0] for i in (el.get("ids") or [])[-1:]], stage="navigation", height=el["element"])
+
+
 def _apart(m: _Maker) -> None:
     """Several solutions and nothing to compare them with: the one that left the others."""
     from app.run_nav import W as NW, navigation
@@ -458,7 +475,7 @@ def _elements(m: _Maker, chain: Dict) -> None:
             if (el.get("ids") or [None])[0] in loops and (len(el["ids"]) == 1 or not ((el.get("numbers") or {}).get("usual") or {"off": True})["off"]):
                 continue                                 # judged against its own command already (_gaps) - and its command against the motion says it twice
             why = [(c, v) for c, v in el.get("why") or [] if c not in RESPONSE and c != "saturated"
-                   and not (c.startswith("navOff") and any(it["kind"] == "nav" for it in m.items))]        # said beside the solution that went farthest
+                   and not c.startswith("navHeightOff") and not (c.startswith("navOff") and any(it["kind"] == "nav" for it in m.items))]        # said beside the solution that went farthest
             if not why:
                 continue
             c, v = why[0]
@@ -730,7 +747,7 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
             log.warning("the chain of the recording could not be read", exc_info=True)
     if chain:
         m.layer = {lp["measured"].split("/", 1)[1]: lp["layer"] for lp in (chain.get("plan") or {}).get("loops") or []}
-    steps: List[Tuple[Any, Any]] = ([(_aims, chain), (_targets, chain)] if chain else []) + [(_stops, None), (_kinds, None), (_gaps, None), (_apart, None)] + ([(_standing, chain)] if chain else []) + [(_holes, None)] + ([(_elements, chain)] if chain else []) + [(_flags, None), (_checks, None)]
+    steps: List[Tuple[Any, Any]] = ([(_aims, chain), (_targets, chain)] if chain else []) + [(_stops, None), (_kinds, None), (_gaps, None), (_apart, None)] + ([(_heights, chain)] if chain else []) + ([(_standing, chain)] if chain else []) + [(_holes, None)] + ([(_elements, chain)] if chain else []) + [(_flags, None), (_checks, None)]
     for step, arg in steps:
         try:
             step(m, arg) if arg is not None else step(m)    
@@ -760,6 +777,9 @@ def _note(m: _Maker, chain: Optional[Dict]) -> str:
     end = next((el for el in els if el.get("kind") == "end"), None)
     if end:
         out.append(m.w["air"].format(h=num((end.get("numbers") or {}).get("height") or 0.0)))
+    un = ((chain or {}).get("plan") or {}).get("unplacedLocal") or []
+    if un:
+        out.append(m.w["unplaced"].format(list=", ".join(iso(x) for x in un)))
     legs = next(((el.get("numbers") or {}).get("legs") or [] for el in els if el["element"] == "waypoints"), [])
     if legs and legs[-1].get("unfinished"):
         out.append(m.w["ahead"].format(d=num(legs[-1]["pass"]), k=legs[-1]["k"]))
@@ -788,4 +808,4 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
         if q["head"] not in st["head"]:
             st["rest"].append(q["what"])
     return {"end": plain(d["end"]), "lines": lines, "more": max(0, len(d["items"]) - 3), "short": short, "against": d["against"], "none": "" if lines or d["end"] else W.get(lang, W["en"])["none"],
-            "note": d["note"], "absent": d["absent"], "stages": stages}
+            "note": d["note"], "absent": d["absent"], "stage": first["stage"] if first else "", "stages": stages}

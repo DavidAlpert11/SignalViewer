@@ -167,7 +167,7 @@ export interface RunInfo {
   /** What the Time axis dialog may change, and how it is set now (not for derived signals). */
   timeAxis?: TimeAxisInfo;
   signals: SignalInfo[];
-  report?: { skipped?: string[]; skippedColumns?: string[]; droppedRows?: number; badRows?: number; sorted?: boolean; timeUnit?: string; clockStart?: string; dateJoined?: { column: string; order: string }; dateRead?: string; unitsRow?: boolean; restarts?: number; segment?: [number, number]; fromCache?: boolean; rememberedSettings?: boolean;
+  report?: { skipped?: string[]; skippedColumns?: string[]; droppedRows?: number; badRows?: number; sorted?: boolean; timeUnit?: string; clockStart?: string; dateJoined?: { column: string; order: string }; dateRead?: string; unitsRow?: boolean; lead?: string[]; restarts?: number; segment?: [number, number]; fromCache?: boolean; rememberedSettings?: boolean;
     textColumns?: string[]; tooManyTexts?: string[]; timePairs?: number; sparseColumns?: number; vehicle?: string | null; corruptBytes?: number; damaged?: boolean; droppedMessages?: number; phantomInstances?: string[]; faultyMessages?: FaultyMessage[]; readableShare?: number; badTimestamps?: number; damagedParams?: number; damagedTexts?: number; cutOff?: boolean; matObjects?: string[]; damagedText?: boolean; damagedObjects?: number; noTime?: boolean; params?: number;
     paramValues?: Record<string, number>; logMessages?: { t: number; text: string }[] };
   description?: string;
@@ -273,7 +273,7 @@ export interface ChainResult {
   runId: string; file: string;
   stages: Partial<Record<"sixdof" | "model" | "sensors" | "navigation" | "guidance" | "control" | "actuators" | "mixer" | "mission", { status: ChainElement["status"]; elements: ChainElement[] }>>;
   table: { stage: string; element: string; label: string; status: ChainElement["status"]; text: string; record?: string }[];
-  plan: { stages: string[]; modelFile?: string | null; modelError?: string | null; truth: string | null };
+  plan: { stages: string[]; unplacedLocal?: string[]; modelFile?: string | null; modelError?: string | null; truth: string | null };
   mode: string | null; statusWords: Record<string, string>; stageWords: Record<string, string>; kindWords: Record<string, string>;
   /** IN1: the site file beside the recording (svcore/site.py) - its bodies and points as places of a map */
   site?: { file: string | null; placed?: Record<string, unknown>[]; error: string | null; name: string; places: import("./store/model").Place[] } | null;
@@ -300,7 +300,11 @@ export interface RunAnswer extends Compared {
   why?: string | null;
   /** the report's first screen, in the server's words (backend/app/departures.py): how it ended, the heaviest departures (three
    *  at most), the first alone, what the navigation was compared with */
-  front?: { end: string; lines: string[]; more: number; short: string; against: string };
+  front?: { end: string; lines: string[]; more: number; short: string; against: string;
+    /** "Nothing stands out." where there is no departure; how the recording ended (in the air, before a waypoint); the stages it has nothing of */
+    none?: string; note?: string; absent?: string;
+    /** each step's own part of the same list; `stage`: the first departure's step */
+    stage?: string; stages?: Record<string, { head: string; short: string; rest: string[] }> };
 }
 
 export interface ReportScan {
@@ -626,6 +630,8 @@ export const api = {
   keepNamedObject: (id: string, object: Partial<NamedObject> & { name: string }, remove = false) =>
     call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/object`, { object, remove }, "POST"),
   /** what this recording's navigation is compared with - kept in its names file; null: the usual choice again */
+  /** where a recording in local metres started - [lat, lon, alt], kept in its names file; null: taken back */
+  keepOrigin: (id: string, origin: [number, number, number] | null) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/origin`, { origin }, "POST"),
   keepReference: (id: string, reference: string | null) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/reference`, { reference }, "POST"),
   removeNames: (id: string) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, undefined, "DELETE"),
   besideFiles: (id: string) => call<BesideFiles>(`/api/runs/${encodeURIComponent(id)}/beside`),

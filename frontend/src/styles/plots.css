@@ -99,6 +99,7 @@
 .ra-close { flex: none; }
 /* one short line (Settings: What stands out): the largest finding alone, the plots keep their room */
 .ra-short { align-items: baseline; justify-content: flex-start; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); }
-.ra-one { margin: 0; min-width: 0; font-size: var(--fs-xl); font-weight: 600; color: var(--ink-strong); }
+.ra-one { margin: 0; min-width: 0; font-size: var(--fs-readout); line-height: 1.25; font-weight: 600; color: var(--ink-strong); }
 .ra-short .ra-more { flex: none; } .ra-less { margin-inline-start: var(--sp-2); }
+.ra-start { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); flex: none; } .ra-start input { width: 17em; }
 .ra-against { margin-inline-start: var(--sp-2); font-size: var(--fs-m); vertical-align: middle; max-width: 16em; }

@@ -654,6 +654,21 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     from app.validity import active_window
     w = active_window(store, rid)
     q_, read_ = p, read
+    unplaced = [o["name"] for o in [p.get("truth"), *p["navigation"], *p["receivers"]] if o and o.get("pos") in ("ned", "enu") and not o.get("origin")]
+    if unplaced and not (site and site.get("origin")):   # GEN 7: local metres that start nowhere known: the distances are worked out all the same
+        from svcore.objects import as_lla, for_distances
+        away: Dict[str, Any] = {}
+
+        def lla(o):
+            got = as_lla(for_distances(o), read) if o else None
+            if got and got[0].get("local"):
+                away.update({got[0]["picks"][k]["id"]: got[1] for k in ("lat", "lon", "alt")})
+                return {**got[0], "origin": None}
+            return o
+        p = {**p, "truth": lla(p.get("truth")), **{k: [lla(o) for o in p[k]] for k in ("navigation", "receivers", "waypoints", "targets")}}
+        as_read = read
+        read = lambda i: away[i](i) if i in away else as_read(i)         # noqa: E731
+        q_, read_ = p, read
     if site and site.get("origin"):                      # INS-L: tracks in local metres, placed where the site says
         from svcore.objects import as_lla
         made: Dict[str, Any] = {}
@@ -713,7 +728,7 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
             "runId": rid, "file": lr.name, "stages": r["stages"], "table": r["table"], "options": r["options"],
             "thresholds": r["thresholds"], "thresholdsWords": r["thresholdsWords"],
             "thresholdsWordsFinal": r["thresholdsWordsFinal"], "window": r["window"], "answer": r["answer"],
-            "plan": {"stages": p["stages"], "loops": p["loops"], "outputs": p["outputs"], "mixer": p["mixer"], "speedWeight": p["speedWeight"],
+            "plan": {"stages": p["stages"], "unplacedLocal": unplaced, "loops": p["loops"], "outputs": p["outputs"], "mixer": p["mixer"], "speedWeight": p["speedWeight"],
                      "sensors": [{k: v for k, v in s.items()} for s in p["sensors"]],
                      "objects": {k: [o["name"] for o in p[k]] for k in ("navigation", "receivers", "waypoints", "targets")},
                      "reference": (p.get("navAnswer") or {}).get("ref"),

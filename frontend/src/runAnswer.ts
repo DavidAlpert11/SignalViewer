@@ -31,15 +31,18 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
   const after = (s: CheckStep) => ORDER.slice(ORDER.indexOf(s) + 1).find((x) => have.includes(x)) ?? null;
   if (step === "look") return null;                      // any recording: the server's own line (RunAnswerBar LookLine)
-  if (step === "map") {
+  // a recording with no place has no map: what the run came to stands over its first step
+  if (step === "map" || (!have.includes("map") && ch.answer?.front && step === ORDER.find((x) => have.includes(x)))) {
     const a = ch.answer;
     if (!a) return null;
     const head: string[] = [], lead: string[] = [];
     const f = a.front;
-    if (f?.lines.length) {                               // the same sentences the report opens with, how it ended before them
-      const next = navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");
+    if (f && (f.lines.length || f.none !== undefined)) {     // the same sentences the report opens with, how it ended before them
+      const found = f.stage as CheckStep | undefined;        // the step the first of them is of, else his order
+      const next = step !== "map" ? after(step) : found && found !== "map" && have.includes(found) ? found : navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");
       const aim = (ch.stages.mission?.elements ?? []).filter((e) => e.status === "error").map((e) => `${e.text.split("; ")[0]}.`)[0];
-      return { head: [aim, f.end, f.lines[0]].filter(Boolean).join(" "), lead: [...f.lines.slice(1), f.against].filter(Boolean).join(" "),
+      const nav = f.lines.length ? "" : [a.said?.head, a.said?.lead].filter(Boolean).join(" ");
+      return { head: [aim, f.end, f.lines[0] ?? f.none].filter(Boolean).join(" "), lead: [...f.lines.slice(1), nav, f.note, f.absent, f.against].filter(Boolean).join(" "),
         short: (aim ?? f.short).replace(/\.$/, ""), next };
     }
     if (a.end) head.push(t(a.end.closing ? "raEndClosing" : "raEndPassed", { d: metres(a.end.d, lang), t: fmtNum(Math.round(a.end.t * 10) / 10, lang, 6) }));
@@ -63,6 +66,14 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
     const worst = ORDER.flatMap((s) => (s === "map" || s === "look" ? [] : ch.stages[s]?.elements ?? [])).find((e) => e.status === "error");
     const short = site[0]?.text.split("; ")[0] || a.said?.short || missed || (worst ? `${iso(worst.label)}: ${worst.text.split("; ")[0]}` : "");
     return { head: head.join(" "), lead: lead.join(" "), short: short.replace(/\.$/, ""), next };
+  }
+  // a step's own part of the one list of departures (app/departures.py): the first line of a step and of the map agree
+  const mine = ch.answer?.front?.stages;
+  if (mine) {
+    const s = mine[step], n = (ch.stages[step]?.elements ?? []).filter((e) => e.status !== "none" && e.status !== "inactive").length;
+    if (!s) return !ch.stages[step]?.elements.length ? null : { head: n ? t("raAllOk", { n }) : t("raNotJudged"), lead: "", short: "", next: after(step) };
+    const more = s.rest.length ? t(s.rest.length === 1 ? "raAlsoOne" : "raAlso", { n: s.rest.length, list: s.rest.slice(0, 4).join(", ") + (s.rest.length > 4 ? " …" : "") }) : "";
+    return { head: s.head, short: s.short, lead: more && `${more}.`, next: after(step) };
   }
   const els = ch.stages[step]?.elements ?? [];
   if (!els.length) return null;

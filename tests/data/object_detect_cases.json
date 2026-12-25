@@ -1248,6 +1248,214 @@
     "incomplete": [],
     "nearMisses": []
    }
+  },
+  {
+   "name": "GEN: flat local metres with a frame's letters",
+   "names": [
+    "time",
+    "true_pos_n_m",
+    "true_pos_e_m",
+    "true_pos_u_m",
+    "true_roll_deg",
+    "est_pos_n_m",
+    "est_pos_e_m",
+    "est_pos_u_m",
+    "roll_cmd_deg",
+    "pos_error_n"
+   ],
+   "expect": {
+    "candidates": [
+     {
+      "prefix": "true",
+      "name": "true",
+      "cls": "truth",
+      "pos": "enu",
+      "attitude": "angles",
+      "full": true,
+      "missing": [
+       "pitch",
+       "yaw"
+      ],
+      "picks": {
+       "px": "true_pos_e_m|subgroup",
+       "py": "true_pos_n_m|subgroup",
+       "pz": "true_pos_u_m|subgroup",
+       "roll": "true_roll_deg|prefix"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": []
+     },
+     {
+      "prefix": "est",
+      "name": "est",
+      "cls": "navigation",
+      "pos": "enu",
+      "attitude": "none",
+      "full": false,
+      "missing": [
+       "roll",
+       "pitch",
+       "yaw"
+      ],
+      "picks": {
+       "px": "est_pos_e_m|subgroup",
+       "py": "est_pos_n_m|subgroup",
+       "pz": "est_pos_u_m|subgroup"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": []
+     }
+    ],
+    "incomplete": [],
+    "nearMisses": [
+     "roll_cmd_deg|roll|suffix"
+    ]
+   }
+  },
+  {
+   "name": "GEN: camel case, German, Hebrew, a CAN source in frames",
+   "names": [
+    "truthLat",
+    "truthLon",
+    "truthAlt",
+    "truthYawDeg",
+    "truthVelN",
+    "truthVelE",
+    "wpLat",
+    "wpLon",
+    "ekfBreitengrad",
+    "ekfLängengrad",
+    "אמת.קו_רוחב",
+    "אמת.קו_אורך",
+    "אמת.גובה",
+    "nav.lat",
+    "nav.lon",
+    "nav_1.alt",
+    "nav_2.att_yaw"
+   ],
+   "expect": {
+    "candidates": [
+     {
+      "prefix": "truth",
+      "name": "truth",
+      "cls": "truth",
+      "pos": "lla",
+      "attitude": "angles",
+      "full": true,
+      "missing": [
+       "roll",
+       "pitch"
+      ],
+      "picks": {
+       "alt": "truthAlt|prefix",
+       "lat": "truthLat|prefix",
+       "lon": "truthLon|prefix",
+       "ve": "truthVelE|prefix",
+       "vn": "truthVelN|prefix",
+       "yaw": "truthYawDeg|prefix"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": []
+     },
+     {
+      "prefix": "nav",
+      "name": "nav",
+      "cls": "navigation",
+      "pos": "lla",
+      "attitude": "angles",
+      "full": true,
+      "missing": [
+       "roll",
+       "pitch"
+      ],
+      "picks": {
+       "alt": "nav_1.alt|prefix",
+       "lat": "nav.lat|prefix",
+       "lon": "nav.lon|prefix",
+       "yaw": "nav_2.att_yaw|subgroup"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": []
+     },
+     {
+      "prefix": "אמת",
+      "name": "אמת",
+      "cls": "truth",
+      "pos": "lla",
+      "attitude": "none",
+      "full": false,
+      "missing": [
+       "roll",
+       "pitch",
+       "yaw"
+      ],
+      "picks": {
+       "alt": "אמת.גובה|prefix",
+       "lat": "אמת.קו_רוחב|prefix",
+       "lon": "אמת.קו_אורך|prefix"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": []
+     },
+     {
+      "prefix": "ekf",
+      "name": "ekf",
+      "cls": "navigation",
+      "pos": "lla",
+      "attitude": "none",
+      "full": false,
+      "missing": [
+       "alt",
+       "roll",
+       "pitch",
+       "yaw"
+      ],
+      "picks": {
+       "lat": "ekfBreitengrad|prefix",
+       "lon": "ekfLängengrad|prefix"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": []
+     },
+     {
+      "prefix": "wp",
+      "name": "wp",
+      "cls": "other",
+      "pos": "lla",
+      "attitude": "none",
+      "full": false,
+      "missing": [
+       "alt",
+       "roll",
+       "pitch",
+       "yaw"
+      ],
+      "picks": {
+       "lat": "wpLat|prefix",
+       "lon": "wpLon|prefix"
+      },
+      "origin": null,
+      "badUnit": null,
+      "lane": null,
+      "nearMisses": [],
+      "aim": "waypoint"
+     }
+    ],
+    "incomplete": [],
+    "nearMisses": []
+   }
   }
  ]
 }

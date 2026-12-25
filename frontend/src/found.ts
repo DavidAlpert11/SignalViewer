@@ -192,17 +192,9 @@ function isChain(run: RunInfo): boolean {
   });
 }
 
-/** N16 (owner, 2026-12-08: "an end-to-end solution with automatic built-in plots - the user only sets up his recording"):
- *  the chain checked on the server (/api/chain), then a tab per stage it has (chainTabs.ts: each element a plot titled
- *  with its status, the command dashed, the mode as a lane), after the map (truth, solutions, waypoints, target) and
- *  the navigation's consistency checks; and the events. The toast says what was found and opens the report with the
- *  final table. Without the server's answer: the tabs from the names alone (N9). */
-async function endToEnd(run: RunInfo) {
-  const st = useApp.getState();
-  const L = st.lang;
-  let ch: ChainResult | null = null;
-  // AF2: the kind the map's objects were set to judges the chain, as a report's [[profile X]] does
-  try { ch = await api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs))); } catch { ch = null; }
+/** The map of a run in a tab of its own (null: nothing in it has a place). */
+async function drawRunMap(run: RunInfo, ch: ChainResult | null): Promise<string | null> {
+  const L = useApp.getState().lang;
   // WA-5 (owner, 2026-12-24): the map first, on its own - the truth, the navigation solutions, the waypoints and the target;
   // a receiver's track (its noise hides the others) is one press away in the map's + Add an object. The truth is the
   // reference and the first navigation solution is measured against it. Then the navigation, then the other stages
@@ -222,6 +214,31 @@ async function endToEnd(run: RunInfo) {
       for (const p of tb?.plots ?? []) if (p.id === plotId) Object.assign(p, { relief: true, relHidden: true, showReadout: false });
       return ws; });
   }
+  return mapTab;
+}
+
+/** GEN 7: a recording in local metres whose start was typed: its map, first among the tabs of its check. */
+export async function placeRun(runId: string): Promise<void> {
+  const st = useApp.getState(), run = st.runs.find((r) => r.id === runId);
+  if (!run) return;
+  const ch = await api.chain(runId, st.lang, chainOpts(st.autoEvents)).catch(() => null);
+  const tab = await drawRunMap(run, ch);
+  if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [runId]: { lang: st.lang, version: run.version ?? "", res: ch } } }));
+  if (tab) actions.switchTab(tab);
+}
+
+/** N16 (owner, 2026-12-08: "an end-to-end solution with automatic built-in plots - the user only sets up his recording"):
+ *  the chain checked on the server (/api/chain), then a tab per stage it has (chainTabs.ts: each element a plot titled
+ *  with its status, the command dashed, the mode as a lane), after the map (truth, solutions, waypoints, target) and
+ *  the navigation's consistency checks; and the events. The toast says what was found and opens the report with the
+ *  final table. Without the server's answer: the tabs from the names alone (N9). */
+async function endToEnd(run: RunInfo) {
+  const st = useApp.getState();
+  const L = st.lang;
+  let ch: ChainResult | null = null;
+  // AF2: the kind the map's objects were set to judges the chain, as a report's [[profile X]] does
+  try { ch = await api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs))); } catch { ch = null; }
+  const mapTab = await drawRunMap(run, ch);
   if (navInputs(run)) await navigationCheck(run);
   if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res: ch! } } }));
   const tabs = ch ? chainTabs(ch) : [];

@@ -51,13 +51,14 @@ export default function RunAnswerBar() {
   return (
     <Line key={tab.id} tab={tab} step={step} short={a.short} head={a.head}
       lead={a.lead && <>{a.lead}{step === "map" && got.res.answer && <Against runId={run.id} of={got.res.answer} />}</>}
+      own={!!got.res.plan?.unplacedLocal?.length && !run.siteOrigin && !have.includes("map") && step === have[0] && <StartPlace runId={run.id} />}
       next={go && <button className="btn primary ra-next" onClick={() => actions.switchTab(go.id)}>{t("raNext", { step: t(`raStep_${a.next}` as TKey) })}</button>} />
   );
 }
 
 /** The line itself: whole, or only the largest finding with the rest a press away (nothing at all when nothing was found);
  *  × takes it off this tab - the plot's ⋯ menu brings it back. */
-function Line({ tab, step, short, head, lead, next }: { tab: Tab; step: string; short: string; head: string; lead: ReactNode; next?: ReactNode }) {
+function Line({ tab, step, short, head, lead, next, own }: { tab: Tab; step: string; short: string; head: string; lead: ReactNode; next?: ReactNode; own?: ReactNode }) {
   const t = useT();
   const as = useApp((s) => s.runLineAs);
   const [open, setOpen] = useState(false);
@@ -67,7 +68,7 @@ function Line({ tab, step, short, head, lead, next }: { tab: Tab; step: string; 
   if (!whole) return (
     <section className="run-answer ra-short" aria-label={t("raLabel")} data-step={step}>
       <p className="ra-one">{short || head}</p>
-      <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{t("raMore")}</button>{close}
+      <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{t("raMore")}</button>{own}{close}
     </section>
   );
   return (
@@ -75,9 +76,34 @@ function Line({ tab, step, short, head, lead, next }: { tab: Tab; step: string; 
       <div className="ra-text">
         <h2 className="ra-head">{head}</h2>
         {lead && <p className="ra-lead">{lead}{open && as !== "full" && <button className="linkbtn ra-less" aria-expanded onClick={() => setOpen(false)}>{t("raLess")}</button>}</p>}
+        {own}
       </div>
       {next}{close}
     </section>
+  );
+}
+
+/** GEN 7: local metres that start nowhere known: where they start, typed here - kept beside the recording, and the map drawn. */
+function StartPlace({ runId }: { runId: string }) {
+  const t = useT();
+  const [text, setText] = useState(""), [busy, setBusy] = useState(false);
+  const v = text.split(/[\s,;]+/).filter(Boolean).map(Number);
+  const ok = (v.length === 2 || v.length === 3) && v.every(Number.isFinite) && Math.abs(v[0]) <= 90 && Math.abs(v[1]) <= 180;
+  const put = async () => {
+    setBusy(true);
+    try {
+      await api.keepOrigin(runId, [v[0], v[1], v[2] ?? 0]);
+      const runs = await api.listRuns();
+      useApp.setState({ runs });
+      await (await import("../found")).placeRun(runId);
+    } catch (e) { useApp.getState().toast({ kind: "error", text: (e as Error).message }); }
+    setBusy(false);
+  };
+  return (
+    <form className="ra-start" onSubmit={(e) => { e.preventDefault(); if (ok && !busy) void put(); }}>
+      <label>{t("raStart")} <input dir="ltr" value={text} placeholder="47.3921, 9.6512, 412" title={t("raStartTip")} onChange={(e) => setText(e.target.value)} /></label>
+      <button className="btn" type="submit" disabled={!ok || busy}>{t("raStartGo")}</button>
+    </form>
   );
 }
 

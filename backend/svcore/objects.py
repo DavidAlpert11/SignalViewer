@@ -281,6 +281,8 @@ def _metric_position(toks: List[str], parents: List[str], unit) -> Optional[Dict
         fw, aw, word, pre = last, prev, tk[-2], tk[:-2]
     elif len(lo) >= 2 and last in XYZ and prev in FRAMELESS:                 # MT3: posx / pos_x - no frame word
         return {"hit": {"role": XYZ[last], "word": tk[-1], "prefix": _join(ps, tk[:-2]), "unit": unit, "frame": "ned", "guess": True}}
+    elif len(lo) >= 2 and (last in AXIS_WORDS or last in AXIS_LETTERS) and prev in POS_SUB:                # GEN: true_pos_n, est_pos_up - a flat pos.n
+        return {"hit": {"role": "px", "word": tk[-1], "prefix": _join(ps, tk[:-2]), "sub": tk[-2], "unit": unit, "axis": AXIS_WORDS.get(last) or AXIS_LETTERS[last]}}
     elif len(lo) == 1 and (is_axis(last) or last in AXIS_LETTERS):
         aw, word = last, tk[0]
         seg1 = ps[-1].lower() if ps else ""
@@ -640,6 +642,15 @@ def find_objects(signals: Sequence[Tuple[str, str]], run_id: str, run_name: str,
     from svcore.site import origin_beside
     d = with_site(detect(signals, run_id, run_name), origin_beside(recording))
     return {**d, "candidates": resolve_frames(d["candidates"], sig)}
+
+
+ASSUMED = {"at": [0.0, 0.0, 0.0], "via": "", "rule": "assumed", "above": False}
+
+
+def for_distances(c: Dict) -> Dict:
+    """A position in local metres that nothing places on the Earth, put at latitude 0, longitude 0: every distance between two
+    such positions is right wherever they start (GEN 7) - for working out, never for a map."""
+    return {**c, "origin": ASSUMED} if c.get("pos") in ("ned", "enu") and not c.get("origin") and not c.get("badUnit") else c
 
 
 def as_lla(c: Dict, sig, origin: Optional[Sequence[float]] = None):
