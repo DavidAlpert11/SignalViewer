@@ -161,7 +161,7 @@ def totals(df: pd.DataFrame) -> np.ndarray:
         rest = df.iloc[:, j].drop(index=df.index[rows]).dropna().astype(str)
         return len(rest) > 1 and bool(pd.to_numeric(rest, errors="coerce").notna().mean() >= .8)
     out = []
-    for r in rows:
+    for r in rows.tolist():
         row = df.iloc[r]
         b = blank[r] if blank is not None else row.isna().to_numpy()
         b = b | np.array([isinstance(x, str) and not x.strip() for x in row])
