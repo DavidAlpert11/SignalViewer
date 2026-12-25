@@ -128,3 +128,22 @@ def test_ly4_a_span_and_the_cells_under_it_come_back_from_a_template():
     tpl["tabs"][0]["plots"][2]["signals"] = [sig("nope")]
     tab = resolve(tpl, [tpl], {"main": "r1"}, runs)["tabs"][0]
     assert [p["title"] for p in tab["plots"]] == ["A", "D"] and "colSpan" not in tab["plots"][0]
+
+
+def test_an_empty_cell_is_not_left_out_and_a_limit_is_of_the_converted_signal(tmp_path, monkeypatch):
+    """NC2-A: "Left out (not in these files): Power, Speed error" was the grid's two empty cells; and a limit in rpm was
+    judged by the command line against rad/s."""
+    from app import batch, checks
+    from svcore import templates as tplm
+    t = {"version": 2, "id": "t", "name": "T", "slots": [{"id": "main", "name": "F"}], "inputs": [{"name": "Shaft [rad/s]", "transform": {"scale": 9.549297, "unit": "rpm"}}],
+         "tabs": [{"name": "A", "rows": 1, "cols": 2, "plots": [{"title": "s", "signals": [{"name": "Shaft [rad/s]", "limits": {"hi": 1000}}]}, {"title": "", "signals": []}]}]}
+    runs = [{"id": "a", "name": "a.csv", "path": "a.csv", "format": "csv", "signals": [{"id": "a/Shaft [rad/s]", "name": "Shaft [rad/s]"}]}]
+    r = tplm.resolve(t, [t], {"main": "a"}, runs)
+    assert r["dropped"] == [] and len(r["tabs"][0]["plots"]) == 2 and r["tabs"][0]["cols"] == 2
+    assert tplm.resolve({**t, "tabs": [{**t["tabs"][0], "plots": t["tabs"][0]["plots"][1:]}]}, [], {"main": "a"}, runs)["tabs"] == []
+    p = tmp_path / "a.csv"
+    p.write_text("time,Shaft [rad/s]\n" + "".join("%g,%g\n" % (i / 10, 100 + i) for i in range(20)), encoding="utf-8")
+    monkeypatch.setattr(batch, "all_templates", lambda: [t])
+    monkeypatch.setattr(batch, "find_template", lambda ref, all_: t)
+    c = checks.template_checks("T", str(p))
+    assert c[0]["hi"] == 1000 and abs(c[0]["scale"] * 105 - 1002.7) < 0.1

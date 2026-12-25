@@ -372,7 +372,7 @@ export interface TplSignal { limits?: { lo?: number | null; hi?: number | null }
 /** what a map's Tools (and a plain 3D plot's bar) draw on it - kept as they are */
 export type TplMapLook = Pick<import("./store/model").Plot, "relief" | "curtain" | "attitudeTrack" | "partsStill" | "relLines" | "relHidden" | "relFolded" | "errorSurface" | "showProfile" | "showReadout"
   | "showEvents" | "display" | "mapUp" | "xyzEqual" | "xyzFlipZ" | "ownBand">;
-export interface TplPlot extends TplMapLook { title: string; mode?: string; xSignal?: string | null; xSlot?: string; xyAlign?: string; fftWindow?: string; fftMethod?: string;
+export interface TplPlot extends TplMapLook { title: string; mode?: string; xSignal?: string | null; xSlot?: string; /** the X signal when it is a made one: its recipe */ xMade?: string; xyAlign?: string; fftWindow?: string; fftMethod?: string;
   fftLog?: boolean; fftFilters?: boolean; specN?: number; caption?: string; ylim?: [number, number] | null; signals: TplSignal[]; objects?: TplObject[];
   /** MT1 / N5: the map's own trail; N11: the attitude view's camera */
   tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
@@ -384,9 +384,14 @@ export interface TplPlot extends TplMapLook { title: string; mode?: string; xSig
   /** US-1: the plot's lines of MADE signals (the template's `made` recipes, by name) and where each stood among the
    *  lines - drawn when the recipe could be made again on the files the template is opened on */
   made?: (Omit<TplSignal, "slot"> & { at?: number })[] }
+/** NC2-A: a file's signal the template's numbers rest on, as it was when the template was saved: the change made on it in
+ *  place (a unit conversion; null - as the file has it) and the file's own unit. `{@<slot>:Name}` in its expression is a
+ *  signal of another slot's file. A made signal is never computed from an input in another state without a word. */
+export interface TplInput { name: string; slot?: string; unit?: string; transform: SignalTransform | null; read?: boolean }
 /** US-1: a made (derived) signal a template's plots show, as a recipe: the operation, its parameters and its inputs by
  *  NAME on a file slot (or another recipe of the template, `made`) - made again on the files the template opens on */
 export interface TplMade { name: string; op: string; params?: Record<string, unknown>; unit?: string;
+  /** NC2-A: the changes made on it in place after it was made (a unit conversion, a filter) */ transform?: SignalTransform;
   sources: { name: string; slot?: string; made?: boolean }[] }
 /** A map object in a template: each of its signals by name (alternatives "a|b" allowed) and file slot. */
 export type TplObjectRole = "lat" | "lon" | "alt" | "yaw" | "pitch" | "roll" | "qw" | "qx" | "qy" | "qz";
@@ -407,7 +412,8 @@ export interface TplRefs { primary?: string; related?: string[]; follow?: string
 export interface TplTab { name: string; rows: number; cols: number; rowSizes?: number[]; colSizes?: number[]; linkX?: boolean;
   linkY?: boolean; runLine?: "hidden" | "shown"; lanes?: { name: string; slot?: string }[]; plots: TplPlot[] }
 /** A file the template takes. file / path: the file it was saved from (to find the same file again when opened). */
-export interface TplSlot { id: string; name: string; formats?: string[]; file?: string; path?: string }
+export interface TplSlot { id: string; name: string; formats?: string[]; file?: string; path?: string;
+  /** NC2-A: the file's shift when the template was saved, and its own time (start, end) - the same recording gets it again */ shift?: number; span?: [number, number] }
 /** A template tab with real signal ids for the open files (/api/templates/resolve). */
 interface ResolvedTab {
   name: string; rows: number; cols: number; rowSizes?: number[] | null; colSizes?: number[] | null; linkX?: boolean; linkY?: boolean | null; runLine?: "hidden" | "shown" | null;
@@ -439,6 +445,8 @@ export interface Template {
   conditions?: TplCondition[];       // the investigation's conditions: added (by name) when the template opens
   /** US-1: the made signals its plots show, as recipes in the order they are made (optional: older templates have none) */
   made?: TplMade[];
+  /** NC2-A: what the made signals (and the converted lines) rest on; absent: a template of 1.62 or before - it cannot say */
+  inputs?: TplInput[];
   /** FI 15: the session's message streams by signal names, each on a slot - decoded (and their recordings made) when
    *  the template opens on files that have those signals */
   decodings?: (DecodingTemplate & { slot?: string })[];

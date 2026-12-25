@@ -316,3 +316,7 @@ input.fx-input { width: 100%; }
 
 /* review C8: a unit in an upper-case table head keeps its own case (km/h is not KM/H) */
 th .th-unit { text-transform: none; letter-spacing: 0; }
+
+/* NC2-A: what the template saves and what it leaves, beside its Save */
+.tpl-says { margin: var(--sp-2) 0; color: var(--ink); }
+.tpl-says.part { border-inline-start: 3px solid var(--amber); padding-inline-start: 8px; }
