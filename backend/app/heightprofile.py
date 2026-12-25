@@ -13,7 +13,7 @@ import numpy as np
 from app import basemap
 
 R_EARTH = 6_371_008.8
-COARSE_M = 1_000.0                   # a ground grid coarser than this cannot show a hill under a track
+COARSE_M = basemap.COARSE_M
 
 
 def _dist(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
@@ -48,17 +48,16 @@ def profile(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Optional[np.nd
         t, lat, lon, d = t[idx], lat[idx], lon[idx], d[idx]
         a = None if a is None else a[idx]
     spacing = float(d[-1] / max(1, len(d) - 1)) if len(d) > 1 else None
-    g = basemap.ground_at(lat, lon, step_m=spacing) if basemap.available() else np.full(len(lat), np.nan)
+    g, steps = basemap.ground_and_step(lat, lon, step_m=spacing)
     g = np.asarray(g, dtype=np.float64)
-    mid = len(lat) // 2
-    step = basemap.step_at(float(lat[mid]), float(lon[mid])) if basemap.available() else None
+    step = float(np.nanmax(steps)) if np.isfinite(steps).any() else None              # (the furthest apart under any of it)
     has_ground = bool(np.isfinite(g).any())
     if a is not None and has_ground and alt_ref in ("agl", "home"):   # the object's height given over the ground / the start
         a = a + (g if alt_ref == "agl" else (g[np.isfinite(g)][0]))
     if not has_ground:
         why = "No ground heights here: the offline map's elevation data is missing."
     elif step is not None and step > COARSE_M:
-        why = (f"The ground is coarse here (a point every {step / 1000:.0f} km): add .hgt elevation files (Settings > Map), "
+        why = (f"The ground is coarse here (a point every {basemap.step_words(step)}): add .hgt elevation files (Settings > Map), "
                "or keep the area's ground heights offline (Map > Keep this area offline…).")
     else:
         why = ""
@@ -80,7 +79,7 @@ def heights_read(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: np.ndarra
     """What a recording's heights are heights above, where nothing says (GEN 7: a track is never drawn under the ground): above
     the sea - unless that puts most of its way under the ground; then above the place it began ("home"), and a vehicle that
     drives is on the ground ("ground"). {ref, under (m: how deep the sea level's reading would put it), base (the ground where it
-    began, m)}. The heights kept on this computer only: nothing is fetched for a guess."""
+    began, m), step (m: how far apart the heights it was read from are)}. The heights kept on this computer only: nothing is fetched for a guess."""
     out: Dict = {"ref": "msl", "under": 0.0, "base": 0.0}
     t, lat, lon, alt = (np.asarray(v, dtype=np.float64) for v in (t, lat, lon, alt))
     ok = np.isfinite(t) & np.isfinite(lat) & np.isfinite(lon) & np.isfinite(alt) & (np.abs(lat) <= 90) & (np.abs(lon) <= 180) & ~((lat == 0) & (lon == 0))
@@ -88,14 +87,16 @@ def heights_read(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: np.ndarra
         return out
     k = np.unique(np.linspace(0, int(ok.sum()) - 1, 200).astype(int))              # (places along the way asked for their ground)
     la, lo, a = lat[ok][k], lon[ok][k], alt[ok][k]
-    g = np.asarray(basemap.ground_at(la, lo, fetch=False), dtype=np.float64)
+    got, steps = basemap.ground_and_step(la, lo, fetch=False)
+    g = np.asarray(got, dtype=np.float64)
     see = np.isfinite(g)
     if see.sum() < 20:
         return out
+    out["step"] = float(np.nanmax(steps))
     over = (a - g)[see]
     if float(np.median(over)) > -UNDER or float(np.mean(over < 0)) < 0.5:
         return out
-    return {"ref": "ground" if kind == "vehicle" else "home", "under": float(-np.median(over)), "base": float(g[see][0])}
+    return {"ref": "ground" if kind == "vehicle" else "home", "under": float(-np.median(over)), "base": float(g[see][0]), "step": out["step"]}
 
 
 def vectors_along(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, vn: np.ndarray, ve: np.ndarray,

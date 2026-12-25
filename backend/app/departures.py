@@ -44,7 +44,7 @@ W: Dict[str, Dict[str, str]] = {
         "late": "{s} is {v} s late", "late_more": "it stands {d} m behind along the way for it; {r} m are left once that is taken out", "late_what": "{s} late",
         "target": "{s} was missed by {d} m", "target_what": "{s} missed", "off_way": "The way to waypoint {k} went {d} m off its line", "off_way_others": "the other ways up to {m} m", "off_way_what": "the way to waypoint {k} off its line",
         "posvel": "The position of {s} did not move as its own velocity says", "posvel_more": "up to {d} m/s between them", "posvel_what": "{s}: position against velocity",
-        "high_home": "Its heights are drawn as above the place where it began: read as above the sea they do not fit the ground here.", "high_corner": "Its heights are metres above its corner, and are drawn so above the ground there: with the origin's {c} m added they do not fit the ground.", "corner": "The altitude shown is its height above the corner plus the origin's {c} m.", "high_ground": "It is drawn on the ground: its heights, read as above the sea, do not fit the ground here.",
+        "high_coarse": "The ground's height is known there only every {g}, so this is approximate.", "high_home": "Its heights are drawn as above the place where it began: read as above the sea they do not fit the ground here.", "high_corner": "Its heights are metres above its corner, and are drawn so above the ground there: with the origin's {c} m added they do not fit the ground.", "corner": "The altitude shown is its height above the corner plus the origin's {c} m.", "high_ground": "It is drawn on the ground: its heights, read as above the sea, do not fit the ground here.",
         "unplaced": "The positions are in metres ({list}) and nothing says where they start: they are drawn on a plain ground in metres, not on the Earth.", "ahead": "It ends before waypoint {k}.", "air": "The recording ends in the air, {h} m above where it began.", "above": "The recording ends {h} m above where it began.", "height_only": "The height of {s} was off by up to {d} m, at {t} s.", "absent": "Not in this recording: {list}.",
         "stage_sensors": "sensors", "stage_sixdof": "a physics model", "stage_navigation": "navigation", "stage_guidance": "guidance", "stage_control": "control loops", "stage_actuators": "actuators",
         "dip_what": "{s} out of its level", "gap_what": "samples missing", "stuck_what": "{s} frozen", "spike_what": "{s} jumping", "saturated_what": "{s} flat at its {edge} recorded value",
@@ -75,7 +75,7 @@ W: Dict[str, Dict[str, str]] = {
         "late": "{s} מאחר ב־{v} שניות", "late_more": "בגלל זה הוא עומד {d} מ׳ מאחור לאורך הדרך; {r} מ׳ נשארים אחרי שמוציאים את האיחור", "late_what": "{s} מאחר",
         "target": "{s} הוחטאה ב־{d} מ׳", "target_what": "{s} הוחטאה", "off_way": "הדרך לנקודת ציון {k} סטתה {d} מ׳ מהקו שלה", "off_way_others": "הדרכים האחרות עד {m} מ׳", "off_way_what": "הדרך לנקודת ציון {k} מחוץ לקו",
         "posvel": "המיקום של {s} לא זז כמו שהמהירות שלו עצמו אומרת", "posvel_more": "עד {d} מ׳/ש׳ ביניהם", "posvel_what": "{s}: מיקום מול מהירות",
-        "high_home": "הגבהים שלו מצוירים מעל המקום שבו התחיל: כגבהים מעל הים הם לא מתאימים לקרקע כאן.", "high_corner": "הגבהים שלו הם מטרים מעל הפינה שלו, וכך הם מצוירים מעל הקרקע שם: עם {c} המטרים של נקודת המוצא הם לא מתאימים לקרקע.", "corner": "הגובה המוצג הוא הגובה מעל הפינה ועוד {c} המטרים של נקודת המוצא.", "high_ground": "הוא מצויר על הקרקע: הגבהים שלו, כגבהים מעל הים, לא מתאימים לקרקע כאן.",
+        "high_coarse": "גובה הקרקע שם ידוע רק כל {g}, ולכן זה בקירוב.", "high_home": "הגבהים שלו מצוירים מעל המקום שבו התחיל: כגבהים מעל הים הם לא מתאימים לקרקע כאן.", "high_corner": "הגבהים שלו הם מטרים מעל הפינה שלו, וכך הם מצוירים מעל הקרקע שם: עם {c} המטרים של נקודת המוצא הם לא מתאימים לקרקע.", "corner": "הגובה המוצג הוא הגובה מעל הפינה ועוד {c} המטרים של נקודת המוצא.", "high_ground": "הוא מצויר על הקרקע: הגבהים שלו, כגבהים מעל הים, לא מתאימים לקרקע כאן.",
         "unplaced": "המיקומים במטרים ({list}) ושום דבר לא אומר איפה הם מתחילים: הם מצוירים על קרקע ריקה במטרים, לא על כדור הארץ.", "ahead": "היא נגמרת לפני נקודת ציון {k}.", "air": "ההקלטה נגמרת באוויר, {h} מ׳ מעל המקום שבו התחילה.", "above": "ההקלטה נגמרת {h} מ׳ מעל המקום שבו התחילה.", "height_only": "הגובה של {s} סטה עד {d} מ׳, בשנייה {t}.", "absent": "לא בהקלטה הזאת: {list}.",
         "stage_sensors": "חיישנים", "stage_sixdof": "מודל פיזיקלי", "stage_navigation": "ניווט", "stage_guidance": "הנחיה", "stage_control": "חוגי בקרה", "stage_actuators": "מפעילים",
         "dip_what": "{s} מחוץ לרמה שלו", "gap_what": "דגימות חסרות", "stuck_what": "{s} קפוא", "spike_what": "{s} קופץ", "saturated_what": "{s} שטוח על הערך {edge} שהוקלט לו",
@@ -943,12 +943,15 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
 
 def _note(m: _Maker, chain: Optional[Dict]) -> str:
     """How the recording ended, where it ended on its way: in the air, before the point it was sent to."""
+    from app import basemap
     out = []
     els = [el for st in ((chain or {}).get("stages") or {}).values() for el in st.get("elements") or []]
     end = next((el for el in els if el.get("kind") == "end"), None)
     h = ((chain or {}).get("answer") or {}).get("heights")
     if h and h["ref"] in ("home", "ground") and not h.get("chosen"):
         out.append(m.w["high_corner" if h.get("corner") and h["ref"] == "home" else "high_" + h["ref"]].format(c="%.0f" % (h.get("corner") or 0.0)))
+        if (h.get("step") or 0) > basemap.COARSE_M:
+            out.append(m.w["high_coarse"].format(g=basemap.step_words(h["step"])))
     elif h and h.get("corner"):
         out.append(m.w["corner"].format(c="%.0f" % h["corner"]))
     if end and not ((chain or {}).get("plan") or {}).get("objects", {}).get("targets"):          # (one sent to a target ends at it: `end` and the miss say how)

@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from PIL import Image  # noqa: E402
-from test_features import S, env, map_drawn, open_files, pg  # noqa: E402,F401
+from test_features import S, env, map_drawn, menu_item, open_files, pg  # noqa: E402,F401
 
 
 def _mbtiles(path, lat, lon, z=14, n=6):
@@ -92,3 +92,62 @@ def test_a_photo_already_on_this_computer_is_used_by_itself(flown, tmp_path):
     pg.locator(".ml-photo input").uncheck()
     pg.wait_for_function(f"{layers} === 1", timeout=20000)
     assert S(pg, "s.geoPhoto") is False and pg.outside == [], pg.outside
+
+
+def test_the_drawn_ground_says_so_on_every_picture_of_it(flown, tmp_path):
+    """Three advisers, 2026-12-25: none of the pictures said that the houses are made up. On the map itself, in a clean picture, in the
+    saved one, in Hebrew; not over the drawing."""
+    pg = flown
+    note = pg.locator(".ground-note")
+    assert note.inner_text() == "Illustrated ground: houses, fields and trees are not real"
+    pg.evaluate("window.__sv.state().commit((ws) => { ws.tabs[0].plots[0].clean = true; return ws; })")
+    assert note.is_visible()
+    _pixels(pg)
+    sizes = {}
+    for base in ("land", "offline"):
+        pg.evaluate("(b) => window.__sv.setState({ geoBase: b })", base)
+        pg.wait_for_function("(n) => document.querySelectorAll('.ground-note').length === n", arg=1 if base == "land" else 0)
+        out = str(tmp_path / f"{base}.png")
+        pg.locator(".plot:has(.globe3d) .plot-more").click()
+        menu_item(pg, "Save image")
+        pg.locator(".dialog-foot input").fill(out)
+        pg.locator(".dialog-foot .btn.primary").click()
+        for _ in range(240):
+            if os.path.exists(out):
+                break
+            pg.wait_for_timeout(250)
+        pg.wait_for_timeout(300)
+        im = Image.open(out).convert("RGB")
+        w, h = im.size
+        row = im.crop((int(w * .42), h - 17, int(w * .58), h - 9)).convert('L')
+        sizes[base] = (sum(v > 200 for v in row.getdata()) / (row.width * row.height), min(row.getdata()))
+    assert sizes["land"][0] > 0.5 and sizes["land"][1] < 110 and sizes["offline"][1] > sizes["land"][1] + 40, sizes      # a light band with dark words on it
+    pg.evaluate("window.__sv.setState({ geoBase: 'land', lang: 'he' })")
+    pg.wait_for_function("document.querySelector('.ground-note')?.innerText.includes('קרקע מאוירת')")
+
+
+def test_over_coarse_heights_no_bare_height_above_the_ground(pg):
+    """In the Alps the app's own heights are 3.7 km apart: every readout over them says so. From far the globe's own answer under the
+    mouse is a chord of its triangles, kilometres under the sea: the server's is shown."""
+    with open(os.path.join(pg.env["data"], "f.csv"), "w") as f:
+        f.write("t,A.lat,A.lon,A.alt,A.yaw\n" + "".join(f"{k},{46.6 + k * 5e-5:.6f},{8.0 + k * 5e-5:.6f},{4200 + k * .2:.1f},45\n" for k in range(200)))
+    open_files(pg, "f.csv")
+    pg.evaluate("""(() => { const s = window.__sv.state(), r = s.runs[0].id, ws = structuredClone(s.ws), p = ws.tabs[0].plots[0];
+      Object.assign(p, { mode: '3d', signals: [], showReadout: true, objects: [{ id: 'A', name: 'A', kind: 'uav', color: '#1F6FC5', trail: true, lat: r + '/A.lat', lon: r + '/A.lon', alt: r + '/A.alt', yaw: r + '/A.yaw' }] });
+      window.__sv.setState({ ws, cursor: { ...s.cursor, on: true, t1: 60 } }); })()""")
+    map_drawn(pg, "A")
+    pg.wait_for_selector(".globe3d-readout", timeout=60000)
+    pg.wait_for_function("document.querySelector('.globe3d-readout')?.innerText.includes('above coarse terrain (3.7 km), approximate')", timeout=30000)
+    assert "AGL" not in pg.locator(".globe3d-readout").inner_text()
+    pg.evaluate("window.__sv.state().commit((ws) => { ws.tabs[0].plots[0].showProfile = true; return ws; })")
+    pg.wait_for_function("document.querySelector('.hprof')?.innerText.includes('above coarse terrain (3.7 km)')", timeout=30000)
+    box = pg.locator(".globe3d-host").bounding_box()
+    pg.mouse.move(box["x"] + box["width"] * .6, box["y"] + box["height"] * .5)
+    pg.wait_for_function("/ground ≈ .*\\(coarse terrain, 3\\.7 km\\)/.test(document.querySelector('.g3-readout')?.innerText || '')", timeout=30000)
+    # over the sea off Tel Aviv, from very far: 0 m, whatever the globe's triangles say
+    pg.evaluate("(() => { const { widget: w, Cesium: C } = window.__svGlobe; w.camera.setView({ destination: C.Cartesian3.fromDegrees(33.5, 32.1, 9e6) }); })()")
+    pg.wait_for_timeout(1500)
+    own = pg.evaluate("(() => { const { widget: w, Cesium: C } = window.__svGlobe; return w.scene.globe.getHeight(C.Cartographic.fromDegrees(33.5, 32.1)); })()")
+    print("the globe's own height there:", own)
+    pg.mouse.move(box["x"] + box["width"] * .5, box["y"] + box["height"] * .5)
+    pg.wait_for_function("/ground (≈ )?0(\\.0)? m/.test(document.querySelector('.g3-readout')?.innerText || '')", timeout=30000)

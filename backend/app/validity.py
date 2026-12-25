@@ -60,7 +60,8 @@ def _above_ground(store, rid: str) -> float:
         if ok.sum() < 20:
             continue
         k = np.flatnonzero(ok)[:: max(1, int(ok.sum() // 2000))]
-        over = al[k] - np.asarray(basemap.ground_at(la[k], lo[k]), float)
+        # where the known heights are kilometres apart a road is over or under them by as much as they differ from one to the next
+        over = al[k] - np.asarray(basemap.ground_at(la[k], lo[k]), float) - basemap.ground_spread(la[k], lo[k])
         return float(np.nanmax(over) - np.nanmedian(over[:5])) if np.isfinite(over).any() else 0.0
     return 0.0
 

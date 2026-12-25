@@ -691,7 +691,9 @@ def track_of(store, req: ObjectTrackRequest):
     # the ground under the object (bundled elevation): height above ground, and altitudes given
     # relative to the take-off point
     from app import basemap
-    out["ground"] = b64(basemap.ground_at(lat, lon_a), np.float32)
+    ground, steps = basemap.ground_and_step(lat, lon_a)
+    out["ground"] = b64(ground, np.float32)
+    out["groundStep"] = float(np.nanmax(steps)) if np.isfinite(steps).any() else None      # how far apart (m) the heights behind it are
     return out
 
 
