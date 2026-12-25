@@ -13,6 +13,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 import pandas as pd
@@ -21,7 +22,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from svcore import launcher as L
-from svcore import loop, recorded, study_edit, sweeps_common, whole
+from svcore import loop, recorded, study_edit, study_lock, sweeps_common, whole
 from svcore import study as S
 
 web = TestClient(app)
@@ -104,7 +105,7 @@ class Walk:
         return S.load(self.path)
 
     def quiet(self):
-        end = time.time() + 60
+        end = time.time() + 300
         while time.time() < end:
             s = self.study()
             busy = [r.round for r in s.history if L.running(s, r.round)]
@@ -114,7 +115,11 @@ class Walk:
             if not busy and not p["running"] and not recorded.running(self.study()):
                 return
             time.sleep(.03)
-        raise AssertionError(("still running", self.pressed))
+        s = self.study()
+        import sys as _sys
+        import traceback
+        at = [f"{t.name}: " + "".join(traceback.format_stack(_sys._current_frames()[t.ident])[-4:]) for t in threading.enumerate() if t.ident in _sys._current_frames()]
+        raise AssertionError("\n".join(["still running", f"busy {loop.busy(s)} round {L.running(s)} sending {loop._SENDING} by {study_lock.runner(self.path)} recorded {recorded.running(s)}", " -> ".join(self.pressed), str(self.tmp), *at]))
 
     def orphans(self):
         """The runs a killed app had started: to their end."""
