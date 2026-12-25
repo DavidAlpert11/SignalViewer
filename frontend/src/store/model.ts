@@ -106,6 +106,11 @@ export interface Plot {
   curtain?: boolean; attitudeTrack?: boolean;
   /** the vehicles' surfaces, rotors and wheels stand still (absent: turned by the recording, where its names say so) */
   partsStill?: boolean;
+  /** the map's Tools: the objects' names (absent: as Settings) and the ring around the chosen object (absent: drawn); `clean`: a
+   *  picture for others - no names, rings, events, distances or boxes over the map */
+  showNames?: boolean; showRings?: false; clean?: true;
+  /** what the plot's title means and what was found, said when the title is pointed at (a check's plots) */
+  hint?: string;
   /** P9: the error surface between the pair when they are one vehicle - false hides it; absent = shown */
   errorSurface?: boolean;
 }

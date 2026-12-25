@@ -185,6 +185,7 @@ export const MENU_COMMANDS: Command[] = [
   { id: "run-line", labelKey: "raMenu", group: "plot", needs: "plot", when: (c) => !!c.plot && plotHasContent(c.plot),
     run: () => { const tb = activeTab(st().ws); actions.setRunLine(tb.id, runLineOn(tb, st().runLineAs) ? "hidden" : "shown"); } },
   { id: "map-along", labelKey: "mapAlong", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { attitudeTrack: !(p.attitudeTrack ?? !!p.relief) }); } },
+  { id: "map-clean", labelKey: "mapClean", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { clean: p.clean ? undefined : true }); } },
   { id: "map-curtain", labelKey: "mapCurtain", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { curtain: !(p.curtain ?? !!p.relief) }); } },
   { id: "map-parts", labelKey: "mapParts", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { partsStill: p.partsStill ? undefined : true }); } },
   { id: "g3-remove", labelKey: "g3Remove", group: "plot", needs: "plot", when: (c) => c.plot?.mode === "3d", run: (c) => actions.remove3d(c.plot!.id) },

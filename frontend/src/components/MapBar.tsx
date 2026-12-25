@@ -6,29 +6,30 @@ import { RelationToggle } from "./RelationPanel";
 import MapStory from "./MapStory";
 
 /* M6: a small picture of what each camera does - drawn in the text colour, no hard-coded colours */
-function CamIcon({ m }: { m: "free" | "object" | "above" }) {
+function CamIcon({ m }: { m: "free" | "object" | "above" | "side" }) {
   const d = m === "free" ? "M8 2v12M2 8h12M8 2l-2 2M8 2l2 2M8 14l-2-2M8 14l2-2M2 8l2-2M2 8l2 2M14 8l-2-2M14 8l-2 2"
     : m === "above" ? "M8 2v6.5M8 8.5l-2.4-2.4M8 8.5l2.4-2.4M2.5 11h11v3h-11z"
+    : m === "side" ? "M2 13.5h12M3 9.5c3-6 6-4.5 10-3M3 9.5v4M6 6.2v7.3M9.5 5.6v7.9M13 6.5v7"
     : "M8 8m-1.6 0a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0M2.5 8a5.5 5.5 0 0 1 11 0M13.5 8l-1.5-1.2M13.5 8l1-1.6";
   return <svg className="cam-ico" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.4"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 }
 
-/* 1.26: the map's bar - the camera (Free · From above · On the object) on the object chosen beside it (the reference by
+/* 1.26: the map's bar - the camera (Free · From above · From the side · On the object) on the object chosen beside it (the reference by
    default), + / − / fit, the relation box shown or hidden; then the view's `extras` (a third object, data, events,
-   measure, its own time). From above is where the camera is, not a saved choice: turning the view leaves it.
+   measure, its own time). From above and from the side are where the camera is, not a saved choice: turning the view leaves it.
    The offline pages (report_assets/relation.js svToolbar) have the same bar.
    RV9 (review §4.6): the camera, + − fit and Story stay on the bar; the rest (profile, relation, the
    `extras`) is under one ⋯ - the bar no longer wraps to a second row over the map with the Inspector open. */
 const TINY_W = 480;
 
-export default function MapBar({ plot, objects, onZoom, onFit, className, objectHint, extras, now, small, above, onAbove }: {
+export default function MapBar({ plot, objects, onZoom, onFit, className, objectHint, extras, now, small, seen, onView }: {
   plot: Plot; objects: MapObject[]; onZoom: (dir: 1 | -1) => void; onFit: () => void; className: string; objectHint: TKey;
   extras?: ReactNode;
   /** what applies only now, on the bar itself (Track up, Back to following) */
   now?: ReactNode;
-  /** the camera looks straight down now; `onAbove`: the whole track from above, or at an angle */
-  above: boolean; onAbove: (on: boolean) => void;
+  /** how the camera looks now; `onView`: the whole track seen so */
+  seen: "angle" | "above" | "side"; onView: (v: "angle" | "above" | "side") => void;
   /** R48-H2: a small pane (useSmallPane) - one compact row, the words of the buttons in their titles */
   small?: boolean;
 }) {
@@ -72,10 +73,10 @@ export default function MapBar({ plot, objects, onZoom, onFit, className, object
   const target = on ?? pairOf(plot).primary ?? objects[0].id;
   // the cameras (owner, 2026-11-16): Free, or On the object - turn around it, nearer / further down to it; and From above
   // (2026-12-24: "every 3D map can be seen from above")
-  type Cam = "free" | "above" | "object";
-  const mode: Cam = on ? "object" : above ? "above" : "free";
-  const set = (m: Cam, id = target) => { if (m === "object") actions.setMapCamera(plot.id, id); else if (m === "above" || above) onAbove(m === "above"); else actions.setMapCamera(plot.id, null); };
-  const cam: [Cam, TKey, TKey][] = [["free", "g3CamFree", "g3CamFreeHint"], ["above", "g3CamAbove", "g3CamAboveHint"], ["object", "g3CamObject", objectHint]];
+  type Cam = "free" | "above" | "side" | "object";
+  const mode: Cam = on ? "object" : seen === "angle" ? "free" : seen;
+  const set = (m: Cam, id = target) => { if (m === "object") actions.setMapCamera(plot.id, id); else if (m !== "free") onView(m); else if (seen !== "angle") onView("angle"); else actions.setMapCamera(plot.id, null); };
+  const cam: [Cam, TKey, TKey][] = [["free", "g3CamFree", "g3CamFreeHint"], ["above", "g3CamAbove", "g3CamAboveHint"], ["side", "g3CamSide", "g3CamSideHint"], ["object", "g3CamObject", objectHint]];
   const main = <>
       <span className="g3-seg" role="radiogroup" aria-label={t("g3Camera")}>
         <span className="g3-seg-label">{t("g3Camera")}</span>

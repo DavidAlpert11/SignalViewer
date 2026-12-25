@@ -4,14 +4,14 @@ import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { signalUnit } from "../units";
 import type { RunInfo, SignalInfo } from "../api";
-import SignalPicker, { type PickOption } from "./SignalPicker";
+import SignalPicker, { type NumberTyped, type PickOption } from "./SignalPicker";
 
 /** One signal chosen by TYPING its name (the file list's search), from every open file - the place
  *  of the plain lists that showed one file's signals in a long scroll. Beside it: the unit the
  *  signal is in now, and ƒ - change this signal (a unit conversion, a scale, a formula...) right
  *  here, e.g. angles that turn out to be in radians, without looking for it in the file list.
  *  `filter` keeps some signals only (state signals...); `prefer` lists one file's signals first. */
-export default function SignalField({ value, onChange, ariaLabel, placeholder, noneLabel, filter, prefer, compact, suggest }: {
+export default function SignalField({ value, onChange, ariaLabel, placeholder, noneLabel, filter, prefer, compact, suggest, onNumber }: {
   value: string | null | undefined;
   onChange: (id: string | null) => void;
   ariaLabel: string;
@@ -23,6 +23,8 @@ export default function SignalField({ value, onChange, ariaLabel, placeholder, n
   compact?: boolean;
   /** MT5: the words this field is about - names with one of them are listed first */
   suggest?: string[];
+  /** a number typed instead of a name: what can be done with it (SignalPicker) */
+  onNumber?: NumberTyped;
 }) {
   const t = useT();
   const runs = useApp((s) => s.runs);
@@ -51,12 +53,12 @@ export default function SignalField({ value, onChange, ariaLabel, placeholder, n
   return (
     <span className="sigfield">
       <SignalPicker value={value ?? null} options={options} onChange={(id) => onChange(id)} ariaLabel={ariaLabel}
-        placeholder={placeholder ?? noneLabel} compact={compact} suggest={suggest} />
+        placeholder={placeholder ?? noneLabel} compact={compact} suggest={suggest} onNumber={onNumber} />
       {value && !info && <span className="sigfield-missing" title={t("sigFieldMissing")}>!</span>}
       {unit && <span className="sigfield-unit" title={t("sigFieldUnit")}><bdi>{unit}</bdi></span>}
       {canEdit && (
         <button type="button" className={`iconbtn sm sigfield-edit${info?.transform ? " on" : ""}`}
-          title={info?.transform ? t("sigFieldEdited") : t("sigFieldEdit")} aria-label={`${t("sigFieldEdit")}: ${ariaLabel}`}
+          title={t(info?.transform ? "sigFieldEdited" : "sigFieldEditOf", { name: info?.name ?? "" })} aria-label={`${t("sigFieldEdit")}: ${ariaLabel}`}
           onClick={() => useApp.setState({ transformTargets: [value!] })}>ƒ</button>
       )}
       {value && noneLabel && (

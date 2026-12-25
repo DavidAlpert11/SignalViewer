@@ -601,13 +601,12 @@ def test_finer_ground_arriving_does_not_blank_the_globe(g3multi):
 
 
 def test_primary_secondary_in_3d(g3multi):
-    """N7: in 3D the primary has a ring and the secondary a fainter one; a click on an object makes it the
-    primary (Shift+click the secondary); X swaps them while the view has the focus; the box shows the
-    closure and the aspect as the map does."""
+    """N7: a click on an object makes it the primary (Shift+click the secondary) and puts a thin ring around it - at rest there
+    is none, it covered the vehicle; X swaps them while the view has the focus; the box shows the closure and the aspect."""
     pg = g3multi
     rings = "window.__svGlobe.widget.scene.primitives._primitives.find((p) => p.length !== undefined && p.get && p.length && p.get(0).id && String(p.get(0).id).startsWith('ring-'))"
-    pg.wait_for_function(f"{rings}?.length === 2", timeout=20000)
-    assert pg.evaluate(f"[{rings}.get(0).id, {rings}.get(1).id]") == ["ring-A", "ring-B"]
+    pg.locator(".globe3d .rel-panel .rel-body").wait_for(timeout=20000)
+    assert not pg.evaluate(f"!!{rings}")
     assert "Aspect" in pg.locator(".globe3d .rel-panel .rel-body").inner_text()       # (closure: none, at the end of still tracks)
     # click on C: its place on the screen - asked again while the camera may still be settling (slow software GL)
     for _ in range(5):
@@ -622,6 +621,7 @@ def test_primary_secondary_in_3d(g3multi):
         except Exception:
             continue
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].primaryObject === 'C'", timeout=20000)
+    pg.wait_for_function(f"{rings}?.length === 1 && {rings}.get(0).id === 'ring-C'", timeout=20000)
     pg.keyboard.press("x")                                     # the click gave the view the focus
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].primaryObject === 'B'", timeout=20000)
     assert pg.evaluate("window.__sv.state().ws.tabs[0].plots[0].relatedObjects[0]") == "C"

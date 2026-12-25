@@ -715,7 +715,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
             onBlur={(e) => { actions.renamePlot(plot.id, e.target.value.trim()); setEditingTitle(false); }}
             onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setEditingTitle(false); }} />
         ) : titleShown && (
-          <button className="plot-title" onDoubleClick={() => setEditingTitle(true)} title={title}>{title}</button>
+          <button className="plot-title" onDoubleClick={() => setEditingTitle(true)} title={plot.hint ? `${title}\n${plot.hint}` : title}>{title}</button>
         )}
         {/* B1: the card's meta - how many lines and whether a second value axis is used (muted) */}
         {metaText && <span className="plot-meta">{metaText}</span>}
@@ -830,7 +830,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                 <button className={`iconbtn sm obj-eye${o.hidden ? "" : " on"}`} aria-pressed={!o.hidden}
                   title={`${t(o.hidden ? "objShowOnMap" : "objHideOnMap")} · ${t("objOnlyThisHint")}`} aria-label={`${t(o.hidden ? "objShowOnMap" : "objHideOnMap")}: ${o.name}`}
                   onClick={(e) => actions.toggleObjectHidden(plot.id, o.id, e.altKey)}>{o.hidden ? "◌" : "◉"}</button>
-                <button className="obj-chip-main" onClick={() => useApp.setState({ objectDialog: { plotId: plot.id, objectId: o.id } })} title={t("objEdit")}>
+                <button className="obj-chip-main" onClick={() => useApp.setState({ objectDialog: { plotId: plot.id, objectId: o.id } })} title={o.id.includes("-fall-") ? `${t("fallTip")}\n${t("objEdit")}` : t("objEdit")}>
                   <img src={iconSvg(shownKind(o, useApp.getState().runs), o.color)} alt="" width={16} height={16} />{o.name}
                 </button>
                 {noPos.includes(o.id) && <span className="obj-no-position" title={t("objNoPositionWhy")}>{t("objNoPositionChip")}</span>}

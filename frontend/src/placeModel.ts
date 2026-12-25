@@ -47,13 +47,18 @@ export function originOnMap(plotId?: string): { at: [number, number, number]; vi
   return null;
 }
 
-/** The app's file browser, then the place's dialog: at the origin of the map's recordings when they are in local metres, else
- *  in the middle of the view. */
-export async function addModelPlace(plotId: string): Promise<void> {
+/** Where a new place starts: at the origin of the map's recordings when they are in local metres, else in the middle of the view. */
+export function placeStart(plotId: string): Partial<Pick<Place, "lat" | "lon" | "alt">> {
+  const o = originOnMap(plotId);
+  return o ? { lat: o.at[0], lon: o.at[1], alt: o.at[2] } : mapLook.get(plotId)?.() ?? {};
+}
+
+/** The app's file browser, then the place's dialog with the file in it. `chosen`: a file was picked; `was`: what is known of the place. */
+export async function addModelPlace(plotId: string, chosen?: () => void, was?: Partial<Place>): Promise<void> {
   const file = await pickModelFile();
   if (!file) return;
-  const o = originOnMap(plotId), at = o ? { lat: o.at[0], lon: o.at[1], alt: o.at[2] } : mapLook.get(plotId)?.() ?? {};
-  useApp.setState({ placeEdit: { plotId, place: { kind: "point", name: modelDefaultName(file), model: { file }, ...at } } });
+  chosen?.();
+  useApp.setState({ placeEdit: { plotId, place: { kind: "point", ...placeStart(plotId), ...was, name: modelDefaultName(file), model: { file } } } });
 }
 
 /** The file as the backend reads it, at scale 1 and turned by `heading`; or why it cannot be read. */

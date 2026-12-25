@@ -41,6 +41,13 @@ function menuAt(e: React.MouseEvent, w = 240) {
 /** The app's top row (CC1, owner 2026-11-26: calm and clear): the name, the areas, search, the area's File ▾ (its
  *  files, session, export, links), Refresh and Clear ▾, its views, live, undo / redo, then ⚙ (language, theme, Settings) and Help.
  *  The Inspector's switch is about the plots: in the stage bar. */
+/** A tab of the run's check: what its mark says, and that a stage of many plots goes on in a second tab ("Mixer (2)"). */
+function checkHint(tab: { name: string; check?: string }, t: ReturnType<typeof useT>): string | undefined {
+  if (!tab.check) return undefined;
+  const st = ({ "✔": "ok", "◐": "limit", "✖": "error", "?": "doubt" } as const)[tab.name[0] as "✔"], page = /\((\d+)\)$/.exec(tab.name)?.[1];
+  return [st && t(`chkMark_${st}`), page && t("chkPage", { n: page })].filter(Boolean).join("\n") || undefined;
+}
+
 export default function TopBar() {
   const t = useT();
   const area = useApp((s) => s.area);
@@ -385,7 +392,7 @@ export function PlotTabs() {
                 <input autoFocus defaultValue={tab.name} placeholder={name} onClick={(e) => e.stopPropagation()}
                   onBlur={(e) => { actions.renameTab(tab.id, e.target.value.trim()); setEditing(null); }}
                   onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setEditing(null); }} />
-              ) : <span>{name}</span>}
+              ) : <span title={checkHint(tab, t)}>{name}</span>}
               <span className="x" role="button" aria-label={t("closeTab")} title={t("closeTab")}
                 onClick={(e) => { e.stopPropagation(); actions.closeTab(tab.id); }}><Icon.X width={12} height={12} /></span>
             </div>

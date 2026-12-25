@@ -4,7 +4,7 @@ import { chainOpts } from "../autoSettings";
 import { useT, type TKey } from "../i18n";
 import { recordingOf } from "../mapObjects";
 import { goToFinding } from "../quality";
-import { answerOf, runLineOn } from "../runAnswer";
+import { answerOf, runLineOn, stepAfter } from "../runAnswer";
 import { actions, activeTab, useApp, type Tab } from "../store";
 import type { CheckStep } from "../store/model";
 
@@ -46,28 +46,29 @@ export default function RunAnswerBar() {
   const have = tabs.map((x) => x.check).filter((x): x is CheckStep => !!x);
   const a = answerOf(got.res, step, have, lang);
   // a run whose end and navigation cannot be told (a flight log with one GNSS): what stands out in it, as any recording's
-  if (!a) return step === "map" ? <LookLine key={run.id} tab={tab} runId={run.id} version={run.version ?? ""} /> : null;
-  const go = tabs.find((x) => x.check === a.next);
+  const to = (s: CheckStep | null) => { const go = s && tabs.find((x) => x.check === s);
+    return go ? <button className="btn primary ra-next" onClick={() => actions.switchTab(go.id)}>{t("raNext", { step: t(`raStep_${s}` as TKey) })}</button> : undefined; };
+  if (!a) return step === "map" ? <LookLine key={run.id} tab={tab} runId={run.id} version={run.version ?? ""} go={to(stepAfter("map", have))} /> : null;
   return (
     <Line key={tab.id} tab={tab} step={step} short={a.short} head={a.head}
       lead={a.lead && <>{a.lead}{step === "map" && got.res.answer && <Against runId={run.id} of={got.res.answer} />}</>}
-      next={go && <button className="btn primary ra-next" onClick={() => actions.switchTab(go.id)}>{t("raNext", { step: t(`raStep_${a.next}` as TKey) })}</button>} />
+      go={to(a.next)} />
   );
 }
 
-/** The line itself: whole, or only the largest finding with the rest a press away (nothing at all when nothing was found);
- *  × takes it off this tab - the plot's ⋯ menu brings it back. */
-function Line({ tab, step, short, head, lead, next }: { tab: Tab; step: string; short: string; head: string; lead: ReactNode; next?: ReactNode }) {
+/** The line itself: whole, or only the largest finding with the rest a press away (nothing at all when nothing was found and there is
+ *  no step to go on to); `go`, the next step, stands at one place on every tab, whether the line is whole or short; × takes it off this tab - the plot's ⋯ menu brings it back. */
+function Line({ tab, step, short, head, lead, next, go }: { tab: Tab; step: string; short: string; head: string; lead: ReactNode; next?: ReactNode; go?: ReactNode }) {
   const t = useT();
   const as = useApp((s) => s.runLineAs);
   const [open, setOpen] = useState(false);
   const whole = as === "full" || open;
-  if (!whole && !short && tab.runLine !== "shown") return null;
-  const close = <button className="iconbtn sm ra-close" aria-label={t("raClose")} title={t("raCloseHint")} onClick={() => actions.setRunLine(tab.id, "hidden")}>×</button>;
+  if (!whole && !short && !go && tab.runLine !== "shown") return null;
+  const end = <span className="ra-end">{go}<button className="iconbtn sm ra-close" aria-label={t("raClose")} title={t("raCloseHint")} onClick={() => actions.setRunLine(tab.id, "hidden")}>×</button></span>;
   if (!whole) return (
     <section className="run-answer ra-short" aria-label={t("raLabel")} data-step={step}>
       <p className="ra-one">{short || head}</p>
-      <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{t("raMore")}</button>{close}
+      {(!!lead || !!next || !!short && short !== head) && <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{t("raMore")}</button>}{end}
     </section>
   );
   return (
@@ -76,7 +77,7 @@ function Line({ tab, step, short, head, lead, next }: { tab: Tab; step: string; 
         <h2 className="ra-head">{head}</h2>
         {lead && <p className="ra-lead">{lead}{open && as !== "full" && <button className="linkbtn ra-less" aria-expanded onClick={() => setOpen(false)}>{t("raLess")}</button>}</p>}
       </div>
-      {next}{close}
+      {next}{end}
     </section>
   );
 }
@@ -120,7 +121,7 @@ function show(line: RunLine, runId: string) {
 }
 
 /** WA-8: any recording, as it opened: what stands out in it most, and *Show it* - the place, on the plots. */
-function LookLine({ tab, runId, version }: { tab: Tab; runId: string; version: string }) {
+function LookLine({ tab, runId, version, go }: { tab: Tab; runId: string; version: string; go?: ReactNode }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const [line, setLine] = useState<RunLine | null>(null);
@@ -133,7 +134,7 @@ function LookLine({ tab, runId, version }: { tab: Tab; runId: string; version: s
   }, [runId, version, lang, against, site]);
   if (!line) return null;
   return (
-    <Line tab={tab} step="look" short={line.short} head={line.head} lead={<><span title={line.looked}>{line.brief || line.looked}</span>{line.nav && <Against runId={runId} of={line.nav} />}</>}
+    <Line tab={tab} step="look" go={go} short={line.short} head={line.head} lead={<><span title={line.looked}>{line.brief || line.looked}</span>{line.nav && <Against runId={runId} of={line.nav} />}</>}
       next={line.t0 !== null && <button className="btn primary ra-next" onClick={() => show(line, runId)}>{t("raShow")}</button>} />
   );
 }

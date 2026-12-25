@@ -6,6 +6,9 @@ import { fuzzySort } from "../fuzzy";
 
 export interface PickOption { id: string; label: string; group?: string; tag?: string; color?: string }   // tag / color: T46 file mark
 
+/** What a field can do with a number typed in it: the words of the offer, and the act. */
+export interface NumberTyped { say: (v: number) => string; use: (v: number) => void }
+
 const LIMIT = 80;
 
 /** Searchable signal chooser: replaces <select> lists that become unusable with
@@ -13,9 +16,9 @@ const LIMIT = 80;
  *  MT5 (owner, 2026-12-08: "each field a smart search - just type"): typing on the closed field opens the search with
  *  what was typed; `suggest` - the words this field is about (lat / latitude for a latitude) - lists the names that
  *  have one of them first while nothing is typed. */
-export default function SignalPicker({ value, options, onChange, placeholder, ariaLabel, compact, suggest }: {
+export default function SignalPicker({ value, options, onChange, placeholder, ariaLabel, compact, suggest, onNumber }: {
   value: string | null; options: PickOption[]; onChange: (id: string) => void;
-  placeholder?: string; ariaLabel?: string; compact?: boolean; suggest?: string[];
+  placeholder?: string; ariaLabel?: string; compact?: boolean; suggest?: string[]; onNumber?: NumberTyped;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -49,6 +52,8 @@ export default function SignalPicker({ value, options, onChange, placeholder, ar
   }, [open]);
   useEffect(() => { listRef.current?.querySelector(".pick-item.on")?.scrollIntoView({ block: "nearest" }); }, [sel]);
 
+  const number = onNumber && q.trim() && Number.isFinite(Number(q)) ? Number(q) : null;
+  const useNumber = () => { if (number !== null) { setOpen(false); setQ(""); onNumber!.use(number); } };
   const choose = (id: string) => { onChange(id); setOpen(false); setQ(""); };
 
   return (
@@ -71,10 +76,12 @@ export default function SignalPicker({ value, options, onChange, placeholder, ar
               if (e.key === "Escape") { setOpen(false); e.stopPropagation(); }
               else if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(shown.length - 1, s + 1)); }
               else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
+              else if (e.key === "Enter" && number !== null && !shown.length) { e.preventDefault(); useNumber(); }
               else if (e.key === "Enter" && shown[sel]) { e.preventDefault(); choose(shown[sel].id); }
             }} />
           <div className="picker-list" role="listbox" ref={listRef}>
             {!q.trim() && suggested.size > 0 && <p className="hint pick-suggested">{t("pickSuggested")}</p>}
+            {number !== null && <button type="button" className="pick-item pick-number" onClick={useNumber}>{onNumber!.say(number)}</button>}
             {shown.map((o, i) => (
               <button key={o.id} type="button" role="option" aria-selected={o.id === value}
                 className={`pick-item${i === sel ? " on" : ""}${o.id === value ? " cur" : ""}${!q.trim() && suggested.has(o.id) ? " sug" : ""}`}

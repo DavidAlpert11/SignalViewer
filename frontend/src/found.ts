@@ -207,9 +207,9 @@ async function endToEnd(run: RunInfo) {
       for (const p of tb?.plots ?? []) if (p.id === plotId) Object.assign(p, { relief: true, relHidden: true, showReadout: false });
       return ws; });
   }
-  if (navInputs(run)) await navigationCheck(run);
+  if (navInputs(run)) await navigationCheck(run, ch);
   if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res: ch! } } }));
-  const tabs = ch ? chainTabs(ch) : [];
+  const tabs = ch ? chainTabs(ch, (k) => { const w = `chkIs_${k}`, s = translate(L, w as TKey); return s === w ? "" : s; }) : [];
   if (tabs.length) actions.plotTabs(tabs);
   else endToEndByNames(run);
   if (mapTab) actions.switchTab(mapTab);
@@ -295,7 +295,7 @@ function endToEndByNames(run: RunInfo) {
 /** N7: the navigation's consistency checks as signals - each residual's size over time (op "navcheck") in a plot of its
  *  own with its threshold (Settings ▸ Events found by themselves) as the plot's limit, in a new tab; the stretches over it
  *  are in the events too. */
-async function navigationCheck(run: RunInfo): Promise<string[]> {
+async function navigationCheck(run: RunInfo, ch?: ChainResult | null): Promise<string[]> {
   const nav = navInputs(run);
   const st = useApp.getState();
   if (!nav) return [];
@@ -308,7 +308,9 @@ async function navigationCheck(run: RunInfo): Promise<string[]> {
     made.push({ id: r.id, check: c.check });
   }
   if (!made.length) return [];
-  actions.plotTabs([{ name: translate(st.lang, "fndNavTab"), check: "navigation", cols: 1, plots: made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] })) }]);
+  // (its mark, as every other stage's tab has one: without it the navigation read as passed)
+  const mark = ch ? `${CHAIN_MARK[ch.stages.navigation?.status ?? "none"] ?? "?"} ` : "";
+  actions.plotTabs([{ name: mark + translate(st.lang, "fndNavTab"), check: "navigation", cols: 1, plots: made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] })) }]);
   // each residual's threshold as its limit: drawn, and its stretches among the events
   useApp.getState().commit((ws) => {
     for (const tb of ws.tabs) for (const p of tb.plots) for (const s of p.signals) {
@@ -481,8 +483,14 @@ export const manyFiles = (cands: Candidate[]) => new Set(cands.map((c) => c.runI
 /** AU2: truth and navigation on a map (added when missing), the truth the reference, the navigation solution the
  *  compared one, and *Compare objects…* opened on them. */
 async function compareTruthNav(pair: { truth: Candidate; nav: Candidate }) {
-  const missing = [pair.truth, pair.nav].filter((c) => !isAdded(c, tabMap(), derivedSignals()));
-  const plotId = missing.length ? (await addFoundObjects(missing)).plotId : tabMap()?.id ?? null;
+  // the map that has them both already, wherever it is; else a tab of its own - never one more plot in the tab a person stands in
+  const both = (p: Plot) => [pair.truth, pair.nav].every((c) => isAdded(c, p, derivedSignals()));
+  const here = tabMap();
+  let plotId = (here && both(here) ? here : mapPlots().find(both))?.id ?? null;
+  if (!plotId) {
+    if (!here && !isEmptyStart()) { actions.addTab(); actions.renameTab(activeTab(useApp.getState().ws).id, translate(useApp.getState().lang, "fndTruthNav")); }
+    plotId = (await addFoundObjects([pair.truth, pair.nav].filter((c) => !isAdded(c, tabMap(), derivedSignals())))).plotId ?? tabMap()?.id ?? null;
+  }
   const plot = plotId ? useApp.getState().ws.tabs.flatMap((tb) => tb.plots).find((p) => p.id === plotId) : null;
   if (!plot) return;
   const idOf = (c: Candidate) => plot.objects?.find((o) => firstSource(o, derivedSignals()) === candidateSource(c))?.id;
