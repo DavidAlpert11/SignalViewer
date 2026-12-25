@@ -317,6 +317,12 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         for c in shared:
             td.roles[c] = "shared"
         td.shared = shared
+        # a result that is a text in some runs (`jam` among numbers): a number, not known there - as Results judges it, and the next round goes on
+        for c in td.df.columns:
+            if td.roles.get(c) == "output" and not pd.api.types.is_numeric_dtype(td.df[c]):
+                v = pd.to_numeric(td.df[c], errors="coerce")
+                if v.notna().sum() * 2 >= td.df[c].notna().sum() > 0:
+                    td.df = td.df.assign(**{c: v})
         td.late = [c for c in late_inputs(s, td.spec, shared) if c in td.df.columns]
         if td.counting is not None:            # a set with an empty input is no set, however it came to be empty
             td.late += [c for c in shared if c not in td.late and c not in _branch_columns(s) and td.df[c].isna().any()]

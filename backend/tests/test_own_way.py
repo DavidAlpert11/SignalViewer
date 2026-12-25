@@ -136,3 +136,24 @@ def test_the_count_before_the_pairs_is_read_as_a_count():
     assert not [u for u in r["unsure"] if u["code"] == "positional"]
     r = cr.read("python glider.py 7 gain 1 cross 0")                                  # not their number: it says something else
     assert r["command"][2] == "7"
+
+
+def test_a_number_in_a_name_is_not_another_rounds_run(tmp_path):
+    """The walk: `G7_C4_M10.csv` of a later round, read with round 1 whose run 4 is another combination: "it came back with gain = 7, and was sent 2"."""
+    path = study(tmp_path, clean="always", values="1, 2, 3, 7", pick={"how": "first", "n": 3})
+    raw = json.loads(open(path).read())
+    raw["start"]["scenarios"]["T1"] = {"cross": [0], "mass": [3, 4]}
+    with open(path, "w") as f:
+        json.dump(raw, f)
+    loop.run_round(S.load(path))
+    loop.write_next(S.load(path))
+    s = S.load(path)
+    r = L.written(s)
+    import subprocess
+    (tmp_path / "aside").mkdir()
+    for f in (tmp_path / "out" / "glider_a").glob("G*"):                                      # (*Empty it*)
+        f.rename(tmp_path / "aside" / f.name)
+    for x in L.commands_of(s, r, r.proposals)["runs"]:                                       # his own launcher runs round 2, in the same folder
+        subprocess.run(x["command"], cwd=x["cwd"], check=True, stdout=subprocess.DEVNULL)
+    st = L.status(S.load(path), 1, collect=False, save=False)
+    assert st["counts"]["done"] == 6 and (st["report"]["match"]["far"], st["report"]["unmatched"]) == (0, 0), st["report"]

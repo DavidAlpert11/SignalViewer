@@ -22,7 +22,7 @@ if str(cfg("record")).strip() == "1":
 '''
 
 
-def study(tmp, folder="{{study_dir}}/out/glider_a", clean="ask", values="1, 2, 3", count="{{param_count}}", **launcher):
+def study(tmp, folder="{{study_dir}}/out/glider_a", clean="ask", values="1, 2, 3", pick=None, count="{{param_count}}", **launcher):
     for d in ("bin", "model"):
         (tmp / d).mkdir(exist_ok=True)
     (tmp / "bin" / "glider.py").write_text(PROGRAM)
@@ -30,7 +30,7 @@ def study(tmp, folder="{{study_dir}}/out/glider_a", clean="ask", values="1, 2, 3
     d = {"version": 1, "name": "", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "roles": {"cross": "scenario", "mass": "scenario", "miss": "output"},
                                                "constraints": ["miss <= 12"], "objective": {"expr": "miss", "sense": "min"}}],
          "shared": [{"name": "gain"}], "search": {"params": {"gain": {"text": values}}},
-         "start": {"grid": 3, "scenarios": {"T1": {"cross": [0, 5], "mass": [10]}}, "pick": {"how": "all"}}, "next": {"strategy": "pool", "pick": {"how": "first", "n": 2}},
+         "start": {"grid": 3, "scenarios": {"T1": {"cross": [0, 5], "mass": [10]}}, "pick": pick or {"how": "all"}}, "next": {"strategy": "pool", "pick": {"how": "first", "n": 2}},
          "launcher": {"submit": [sys.executable, "glider.py", count, "{{param_pairs}}"], "submit_mode": "run", "local_workers": 2, "workdir": {"folder": "{{study_dir}}/bin"},
                       "sources": {"mass": "../model/config.xml"}, "results": {**({"dir": folder} if folder else {}), "pattern": "*.csv", "clean": clean},
                       "record": {"name": "record", "value": 1, "file": "../model/config.xml", "folder": "{{study_dir}}/out/glider_a", "pattern": "*_rec.csv"}, **launcher}}

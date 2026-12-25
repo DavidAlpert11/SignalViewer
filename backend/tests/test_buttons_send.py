@@ -110,3 +110,14 @@ def test_the_missing_scenarios_are_not_of_a_value_that_was_left_out(tmp_path):
     assert answer(prepare(table, q), q)["counts"]["missing"] == 2                       # the button is there for these two
     loop.run_round(S.load(path), manual={"missing": True})
     assert sorted((p.values["feed"], p.values["wind"]) for p in S.load(path).history[-1].proposals) == [(1, 9), (3, 9)]
+
+
+def test_a_text_among_the_results_does_not_stop_the_rounds(tmp_path):
+    """The walk: one run said `jam` where the others said a number, and the next round was refused: "Text compares only with == and != "."""
+    path = _study(tmp_path)
+    p = tmp_path / "p.py"
+    p.write_text(p.read_text().replace("w.writerow([feed, wind, 4 + (feed - 3) ** 2 + wind])", "w.writerow([feed, wind, 'jam' if feed == 1 else 4 + (feed - 3) ** 2 + wind])"))
+    loop.run_round(S.load(path))
+    r = sweeps_common.rank(S.load(path))
+    assert r["rows"][0]["values"] == {"feed": 3} and r["rows"][0]["score"] == 10
+    assert loop.run_round(S.load(path), manual={"sets": [{"feed": 4}]})["runs"] == 2

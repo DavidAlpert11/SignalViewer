@@ -2968,11 +2968,23 @@ def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[
         if df.empty:
             continue
         notes.append(df.attrs.get("skipped"))
+        others = [] if per_round(s) else [p for x in s.history if x.round != r.round for p in x.proposals if p.table == props[0].table]
+        if others:                                   # one folder for every round: rows of another round's inputs, and of none of this one's, are never
+            theirs = _by_inputs(df, others, R["tol"]).notna() & _by_inputs(df, props, R["tol"]).isna()      # given to a run here by a number in the file's name
+            if theirs.any():
+                df = df[~theirs].reset_index(drop=True)
+            if df.empty:
+                continue
         df["__run"], num, n = _match(s, df, props, owner, d, R["tol"])
         how = {k2: how[k2] + n[k2] for k2 in how}
         hit = df["__run"].notna()
         if (~hit).any():
-            lost[props[0].table] = df[~hit].drop(columns="__run")
+            left = df[~hit].drop(columns="__run")
+            if others:                               # (nor are the files of another round's runs "rows of no run")
+                files = list(dict.fromkeys(map(str, left["__file"])))
+                left = left[~left["__file"].astype(str).isin(list({**_name_owner(s, r, others, files), **_index_owner(others, files, d)}))]
+            if len(left):
+                lost[props[0].table] = left
         parts.append(df[hit])
         nums.append(num[hit])
     rows = pd.concat(parts, ignore_index=True, sort=False) if parts else pd.DataFrame(columns=["__run", "__file"])

@@ -1002,7 +1002,9 @@ def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]]
     def same(tid: str, vals: Dict[str, Any]) -> Any:
         return tid, tuple(sorted((n, repr(round(float(v), 9)) if isinstance(v, (int, float)) and not isinstance(v, bool)
                                           else repr(v)) for n, v in vals.items()))
-    pend = {same(p.table, p.values) for p in s.pending()}           # a run already waiting is not asked for twice
+    # a run already waiting is not asked for twice - in a round that is written, or runs (one that was stopped keeps "pending" on what never ran)
+    waits = [r for r in s.history if L.only_written(s, r) or L.running(s, r.round)]
+    pend = {same(p.table, p.values) for r in waits for p in r.proposals if p.state in ("pending", "submitted")}
     runs = []
     for tid, vals in todo:
         if same(tid, vals) not in pend:
