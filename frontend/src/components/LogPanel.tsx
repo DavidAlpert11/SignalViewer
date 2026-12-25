@@ -1,9 +1,10 @@
 import { collectEvents } from "../events";
+import { momentText } from "../moment";
 import { useEffect, useMemo, useState } from "react";
 import { api, type LogEvent, type LogInfo, type LogParam } from "../api";
 import { ensureLogs } from "../logs";
 import { actions, pickPath, useApp } from "../store";
-import { fmtNum, useT } from "../i18n";
+import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { runLabels } from "../names";
 import { Checks, FileView, RunParams } from "./ChecksView";
@@ -22,7 +23,7 @@ const LOG_KINDS = new Set<string>(["mode", "event", "error", "msg"]);
 const KINDS: Kind[] = ["mode", "event", "error", "msg", "finding", "condition", "limit", "tracking", "navigation", "state", "command"];
 type Row = { t: number; t2?: number; kind: Kind; text: string; level: string };
 
-const fmtTime = (t: number, lang: "en" | "he") => fmtNum(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
+const fmtTime = (t: number, lang: "en" | "he") => momentText(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
 const fmtParam = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(7))));
 const toParamFile = (ps: LogParam[]) => ps.map((p) => `${p.name},${fmtParam(p.value)}`).join("\r\n") + "\r\n";
 

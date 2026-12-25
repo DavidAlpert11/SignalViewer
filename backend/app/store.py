@@ -347,7 +347,7 @@ class Store:
                 if v != 1.0 or (k == "time_scale" and named != 1.0):   # "left as written" is a choice too
                     run.import_settings[k] = v
         report.update(getattr(run, "load_report", None) or {})
-        clock = time_axis.clock_start(run.time)
+        clock = time_axis.clock_start(run.time, zone=not report.get("noZone"))
         if clock:                                    # OR-S2: a time that is a date (1.7e9 s) is said as one
             report["clockStart"] = clock
         if report.get("segment"):                    # OR-S7c: one part of a file whose time starts again

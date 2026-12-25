@@ -20,6 +20,8 @@ export const en = {
   plot: "Plot",
   cursor: "Cursor",
   cursorValues: "Cursor values",
+  miNotTime: "Not a time - write it like {eg}",
+  miOutside: "Outside the recording ({at})",
   cursorOff: "Turn the cursor on (C) to read values at a point in time.",
   inspFreqPlot: "This plot shows frequencies, not time: move the mouse over it to read the value at a frequency (the legend gives each line's peak).",
   inspFreqStats: "No time statistics for a spectrum - All plots shows those of the tab's time plots.",

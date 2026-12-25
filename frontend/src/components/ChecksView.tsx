@@ -2,6 +2,7 @@
    log, its health check, as tinted cards under one verdict - plus F1 *The file* (its structure) and F3 the
    run's parameters for files that are not flight logs. Shown in the Log panel's place. */
 import { useEffect, useMemo, useState } from "react";
+import { momentText } from "../moment";
 import { api, type ChecksFile, type FileStructure, type HealthReport, type LimitResult, type ParamDiff, type RunOverview, type RunParam } from "../api";
 import { actions, useApp, type Tab } from "../store";
 import { fmtNum, useT, type Lang, type TFn } from "../i18n";
@@ -16,7 +17,7 @@ import { ChecksThresholds } from "./ChecksThresholds";
 import { ChecksHistory } from "./ChecksHistory";
 import { flushPrefs } from "../prefs";
 
-const fmtTime = (t: number, lang: "en" | "he") => fmtNum(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
+const fmtTime = (t: number, lang: "en" | "he") => momentText(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
 const fmtVal = (v: number | string, lang: "en" | "he") => (typeof v === "number" ? fmtNum(v, lang, 7) : v);
 const QUALITY_CARDS = 8;
 
@@ -63,7 +64,7 @@ export const checksFileCounts = (cf: ChecksFile | null) => ({
 /** An automatic flag (svcore/overview.py: stuck, saturated, gap, spike) in words - the strip's tooltip and the
  *  Checks list say it the same way. */
 export const flagText = (t: TFn, lang: Lang, f: RunOverview["flags"][0]) => t(`ovFlag_${f.kind}` as "ovFlag_stuck", {
-  signal: f.signal, a: fmtNum(f.a, lang, 5), b: fmtNum(f.b, lang, 5), s: fmtNum(f.b - f.a, lang, 3), v: f.value !== undefined ? fmtNum(f.value, lang, 5) : "" });
+  signal: f.signal, a: fmtTime(f.a, lang), b: fmtTime(f.b, lang), s: fmtNum(f.b - f.a, lang, 3), v: f.value !== undefined ? fmtNum(f.value, lang, 5) : "" });
 const FLAG_CARDS = 8;
 
 /** The Checks tab: a verdict, then Limits · Data quality · Health check (logs only). */

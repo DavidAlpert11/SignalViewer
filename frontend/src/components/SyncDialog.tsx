@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { momentText, momentFull } from "../moment";
 import { api, type SyncCandidate } from "../api";
 import { fileLabel, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
@@ -54,7 +55,7 @@ export default function SyncDialog() {
     if (c.method === "feature") {
       if (c.error) return t("syncFeatureMissing", { where: [!c.found?.[0] ? t("syncReferenceShort") : "", !c.found?.[1] ? t("syncThisShort") : ""].filter(Boolean).join(", ") });
       return t("syncFeatureDetail", { k: t(`syncK_${c.kind}` as "syncK_rise"), a: c.pair?.[0] ?? "", b: c.pair?.[1] ?? "",
-        ta: fmtNum(c.at?.[0] ?? 0, lang, 6), tb: fmtNum(c.at?.[1] ?? 0, lang, 6) });
+        ta: momentText(c.at?.[0] ?? 0, lang), tb: momentText(c.at?.[1] ?? 0, lang) });
     }
     return (c.sameNames ? t("syncSameNames") + " " : "") + t("syncSignalDetail", { a: c.pair?.[0] ?? "", b: c.pair?.[1] ?? "", r: fmtNum(c.corr ?? 0, lang, 3) });
   };
@@ -157,7 +158,7 @@ export default function SyncDialog() {
                 <p className="hint">{t("syncCursorHint")}</p>
                 {cursor.on && cursor.dual && cursor.t1 !== null && cursor.t2 !== null ? (
                   <>
-                    <div className="sync-off" dir="ltr">T1 {fmtNum(cursor.t1, lang, 7)} s (ref) · T2 {fmtNum(cursor.t2, lang, 7)} s ({fileLabel(runs, me.id)}) → {(cursor.t1 - cursor.t2) >= 0 ? "+" : ""}{(cursor.t1 - cursor.t2).toFixed(4)} s</div>
+                    <div className="sync-off" dir="ltr">T1 {momentFull(cursor.t1, lang, 7)} (ref) · T2 {momentFull(cursor.t2, lang, 7)} ({fileLabel(runs, me.id)}) → {(cursor.t1 - cursor.t2) >= 0 ? "+" : ""}{(cursor.t1 - cursor.t2).toFixed(4)} s</div>
                     <button className="btn primary" onClick={async () => {
                       await applySyncOffset(me.id, (me.timeOffset ?? 0) + (cursor.t1! - cursor.t2!)); close();
                     }}>{t("syncCursorApply")}</button>

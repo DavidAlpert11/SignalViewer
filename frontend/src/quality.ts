@@ -3,6 +3,7 @@
    a file with something to say gets one note (with "Show"), a badge on its name in the file list, and
    its signals a mark; the dialog lists every signal. */
 import { api, type RunOverview, type RunQuality, type SignalQuality } from "./api";
+import { momentText } from "./moment";
 import { actions, activeTab, fileLabel, useApp } from "./store";
 import { fmtNum, translate, type TKey } from "./i18n";
 
@@ -60,10 +61,10 @@ export function signalLines(s: SignalQuality, lang: "en" | "he"): string[] {
   const n = (x: number, d = 3) => fmtNum(x, lang, d);
   const out: string[] = [];
   if (s.missing) out.push(s.allMissing ? t("dqAllMissing") : t("dqMissing", { n: s.missing.toLocaleString(), pct: n(s.missingPct) }));
-  if (s.gaps) out.push(t("dqGaps", { n: s.gaps, s: n(s.gapTime), at: n(s.firstGap ?? 0, 5) }));
+  if (s.gaps) out.push(t("dqGaps", { n: s.gaps, s: n(s.gapTime), at: momentText(s.firstGap ?? 0, lang, 5) }));
   if (s.duplicates) out.push(t("dqDuplicates", { n: s.duplicates.toLocaleString() }));
   if (s.backwards) out.push(t("dqBackwards", { n: s.backwards.toLocaleString() }));
-  for (const c of s.rateChanges) out.push(t("dqRate", { at: n(c.t, 5), from: n(c.from), to: n(c.to) }));
+  for (const c of s.rateChanges) out.push(t("dqRate", { at: momentText(c.t, lang, 5), from: n(c.from), to: n(c.to) }));
   return out;
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { momentText } from "../moment";
 import { api, type SpecData, latest } from "../api";
 import { actions, rangeKey, shownSpan, useApp, type Plot, type Tab } from "../store";
 import { fmtNum, useT } from "../i18n";
@@ -137,7 +138,7 @@ export default function SpecChart({ tab, plot, index, onLoading }: Props) {
       const x = X(v);
       if (x < M.l - 1 || x > M.l + plotW + 1) continue;
       ctx.beginPath(); ctx.moveTo(x, M.t + plotH); ctx.lineTo(x, M.t + plotH + 4); ctx.stroke();
-      ctx.fillText(fmtNum(v, "en", 6), x, M.t + plotH + 6);
+      ctx.fillText(momentText(v, "en"), x, M.t + plotH + 6);
     }
     ctx.textAlign = "right"; ctx.textBaseline = "middle";
     for (const f of niceTicks(ext.f0, ext.f1, Math.max(2, Math.floor(plotH / 40)))) {
@@ -224,7 +225,7 @@ export default function SpecChart({ tab, plot, index, onLoading }: Props) {
       const raw = atob(data.img).charCodeAt(fi * data.nt + ti);
       db = ` · ${Math.round(data.dbLo + (raw / 255) * (data.dbHi - data.dbLo))} dB`;
     }
-    setReadout(`t = ${fmtNum(tv, lang, 6)} · ${fmtNum(f, lang, 4)} Hz${db}`);
+    setReadout(`t = ${momentText(tv, lang)} · ${fmtNum(f, lang, 4)} Hz${db}`);
   };
 
   return (

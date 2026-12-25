@@ -1,4 +1,5 @@
 import { addCursorNumbersToReport } from "../reportDoc";
+import { momentText, stretchText } from "../moment";
 import { countRender } from "../perf";
 import { tagStyle } from "../tagInk";
 import type { RunInfo } from "../api";
@@ -16,6 +17,7 @@ import { unitOf } from "../units";
 import { copyText } from "../errorReport";
 import { openMenu } from "./Overlays";
 import { glanceLabel } from "../templates";
+import MomentInput from "./MomentInput";
 import StepInfo from "./StepInfo";
 import FxSection from "./FxSection";
 import type { GlanceStat } from "../store/model";
@@ -58,7 +60,7 @@ function Segments({ sig, tOffset }: { sig: string; tOffset: number }) {
             <li key={i}>
               <button onClick={() => actions.showSpan(g.t0 + tOffset, g.t1 + tOffset)} title={t("segShow")}>
                 <i style={{ background: stateColor(g.value, theme) }} /><span className="seg-name">{name(g)}</span>
-                <span className="seg-time">{fmtNum(g.t0 + tOffset, lang, 6)}</span><span className="seg-dur">{dur(g.t1 - g.t0)}</span>
+                <span className="seg-time">{momentText(g.t0 + tOffset, lang)}</span><span className="seg-dur">{dur(g.t1 - g.t0)}</span>
               </button>
             </li>
           ))}
@@ -117,11 +119,11 @@ function Limits({ plotId, ps, region }: { plotId: string; ps: PlotSignal; region
         ? <p className="lim-result pass">✓ {t("limitPass")}</p>
         : <>
             <p className="lim-result fail">✗ {t("limitFail", { n: res.violations, s: fmtNum(res.timeOutside, lang, 3) })}
-              {res.worst !== null && <> · {t("limitWorst", { v: fmtNum(res.worst, lang, 4), t: fmtNum(res.worstT, lang, 6) })}</>}</p>
+              {res.worst !== null && <> · {t("limitWorst", { v: fmtNum(res.worst, lang, 4), t: momentText(res.worstT, lang) })}</>}</p>
             <ol className="seg-list">
               {res.spans.slice(0, 50).map(([a, b], i) => (
                 <li key={i}><button onClick={() => actions.showSpan(a, b)} title={t("segShow")}>
-                  <span className="seg-name">{fmtNum(a, lang, 6)}</span><span className="seg-dur">{fmtNum(b - a, lang, 3)} s</span></button></li>
+                  <span className="seg-name">{momentText(a, lang)}</span><span className="seg-dur">{fmtNum(b - a, lang, 3)} s</span></button></li>
               ))}
             </ol>
           </>)}
@@ -130,9 +132,8 @@ function Limits({ plotId, ps, region }: { plotId: string; ps: PlotSignal; region
 }
 
 /** map: what the model keeps of the typed number (the box shows that); ok: false = not allowed, the old value comes back. */
-function NumInput({ value: raw, onCommit, label, map, ok, digits }: { value: number; onCommit: (v: number) => void; label: string;
-  map?: (v: number) => number; ok?: (v: number) => boolean; digits?: number }) {
-  const value = digits === undefined ? raw : Number(raw.toFixed(digits));
+function NumInput({ value, onCommit, label, map, ok }: { value: number; onCommit: (v: number) => void; label: string;
+  map?: (v: number) => number; ok?: (v: number) => boolean }) {
   const [txt, setTxt] = useState(clean(value));
   useEffect(() => setTxt(clean(value)), [value]);
   return (
@@ -352,10 +353,10 @@ export default function Inspector() {
             <label className="acheck" style={{ marginBottom: 6 }}>
               <input type="checkbox" checked={valuesOnPlot} onChange={(e) => useApp.setState({ valuesOnPlot: e.target.checked })} />{t("valuesOnPlot")}</label>
             <div className="ctime"><span className="lbl">T1</span>
-              <NumInput label="T1" value={cursor.t1 ?? 0} digits={tDec} onCommit={(v) => setT("t1", v)} /></div>
+              <MomentInput label="T1" value={cursor.t1 ?? 0} onCommit={(v) => { if (v !== null) setT("t1", v); }} /></div>
             {dual && <>
               <div className="ctime"><span className="lbl">T2</span>
-                <NumInput label="T2" value={cursor.t2 ?? 0} digits={tDec} onCommit={(v) => setT("t2", v)} /></div>
+                <MomentInput label="T2" value={cursor.t2 ?? 0} onCommit={(v) => { if (v !== null) setT("t2", v); }} /></div>
               <div className="ctime"><span className="lbl">ΔT</span>
                 <span className="num">{cursorTimeText(cursorTime(cursor.t2 ?? 0, tDec) - cursorTime(cursor.t1 ?? 0, tDec), tDec)}</span></div>
               {/* ANA F6: the frequency of one period between the cursors */}
@@ -435,8 +436,8 @@ export default function Inspector() {
                   const off = s.tOffset ?? 0;
                   const cell = (x: number | null | undefined, l: TKey) => <td className="num" data-l={t(l)} title={fmtNum(x ?? null, lang, 10)}>{!st && statsLoading ? "…" : fmtNum(x ?? null, lang, 4)}</td>;
                   const link = (x: number | undefined, at: number | undefined, cls: string, hint: TKey, l: TKey) => at === undefined || x === undefined ? cell(x, l) : (
-                    <td className="num" data-l={t(l)} title={`${fmtNum(x, lang, 10)} · t = ${fmtNum(at + off, lang, 8)}`}>
-                      <button className={`linklike stats-goto ${cls}`} aria-label={`${t(hint)}: ${fmtNum(at + off, lang, 8)}`}
+                    <td className="num" data-l={t(l)} title={`${fmtNum(x, lang, 10)} · t = ${momentText(at + off, lang, 8)}`}>
+                      <button className={`linklike stats-goto ${cls}`} aria-label={`${t(hint)}: ${momentText(at + off, lang, 8)}`}
                         onClick={() => actions.goToTime(at + off)}>{fmtNum(x, lang, 4)}</button></td>);
                   return (
                     <tbody key={s.sig + s.color} title={st ? `${t("count")}: ${fmtInt(st.samples, lang)}` : ""}>
@@ -582,7 +583,7 @@ export default function Inspector() {
               <li key={n.id}>
                 {/* ANA B4: a span note brings both cursors and the span back */}
                 <button className="pchange" onClick={() => (n.t2 !== undefined ? actions.showSpan(Math.min(n.t, n.t2), Math.max(n.t, n.t2)) : actions.goToTime(n.t))} title={t("logGoTo")}>
-                  {fmtNum(n.t, lang, 6)}{n.t2 !== undefined && <> – {fmtNum(n.t2, lang, 6)}</>}</button>
+                  {n.t2 !== undefined ? stretchText(n.t, n.t2, lang) : momentText(n.t, lang)}</button>
                 <span className={`note-text${n.status ? ` fs-${n.status}` : ""}`} onDoubleClick={() => actions.editNote(n.id)}>{n.text}</span>
                 <select className="note-status" value={n.status ?? ""} aria-label={t("fsLabel")} title={t("fsLabel")}
                   onChange={(e) => setFindingStatus(n.id, e.target.value as FindingStatus | "")}>

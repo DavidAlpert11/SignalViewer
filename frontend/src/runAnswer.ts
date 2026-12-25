@@ -2,6 +2,7 @@
    navigation went; each stage: what is off in it - and the step to take next. Pure (runAnswer.test.ts); the numbers are
    the server's (svcore/chain_answer.py, svcore/chain.py). It never says why: an order of events is not a cause. */
 import type { ChainResult } from "./api";
+import { momentText } from "./moment";
 import type { CheckStep, Tab } from "./store/model";
 import type { Lang, TKey } from "./i18n";
 import { fmtNum, translate } from "./i18n";
@@ -35,7 +36,7 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
     const a = ch.answer;
     if (!a) return null;
     const head: string[] = [], lead: string[] = [];
-    if (a.end) head.push(t(a.end.closing ? "raEndClosing" : "raEndPassed", { d: metres(a.end.d, lang), t: fmtNum(Math.round(a.end.t * 10) / 10, lang, 6) }));
+    if (a.end) head.push(t(a.end.closing ? "raEndClosing" : "raEndPassed", { d: metres(a.end.d, lang), t: momentText(Math.round(a.end.t * 10) / 10, lang) }));
     // the navigation: how far, from WHAT, or that nothing was there to compare it with - the server's words (app/run_nav.py),
     // the same the report opens with
     if (a.said) {
@@ -44,7 +45,7 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
       lead.push(...[a.said.lead, a.said.against].filter(Boolean));
     }
     const w = a.waypoint;
-    const missed = !w ? "" : w.believed !== null ? t("raWpBelieved", { k: w.k, d: metres(w.d, lang), b: metres(w.believed, lang) }) : t("raWpMissed", { k: w.k, d: metres(w.d, lang), t: fmtNum(Math.round(w.t), lang, 6) });
+    const missed = !w ? "" : w.believed !== null ? t("raWpBelieved", { k: w.k, d: metres(w.d, lang), b: metres(w.believed, lang) }) : t("raWpMissed", { k: w.k, d: metres(w.d, lang), t: momentText(Math.round(w.t), lang) });
     if (missed) lead.unshift(missed);
     // INS-L: judged against the site beside the recording - what it came too near to, what it missed, before the rest
     const site = (ch.stages.mission?.elements ?? []).filter((e) => e.status === "error" || e.status === "limit").sort((x, y) => Number(y.status === "error") - Number(x.status === "error"));

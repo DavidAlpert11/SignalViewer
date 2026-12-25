@@ -1,6 +1,8 @@
 /* OR-N7: a finding handed over - *Copy as an issue*: its sentence, the file, where in it, the signals behind it and the
    thresholds in force, as Markdown for the tracker a team already uses (GitHub, GitLab, Jira's Markdown). Pure. */
 
+import { momentFull, stretchText } from "./moment";
+
 interface IssueInput {
   sentence: string; level: string; file: string; path?: string;
   t: number | null; spans: [number, number][]; signals: string[];
@@ -17,7 +19,7 @@ export function issueMarkdown(x: IssueInput): string {
   const out = [`### ${x.sentence}`, ""];
   out.push(`- **${w.file}:** \`${x.file}\`${x.path && x.path !== x.file ? ` (\`${x.path}\`)` : ""}`);
   out.push(`- **${w.level}:** ${x.level}`);
-  const when = [...(x.t !== null ? [`${w.at} ${n(x.t)} s`] : []), ...x.spans.slice(0, 8).map(([a, b]) => `${n(a)} – ${n(b)} s`)];
+  const when = [...(x.t !== null ? [`${w.at} ${momentFull(x.t, "en", 7)}`] : []), ...x.spans.slice(0, 8).map(([a, b]) => stretchText(a, b, "en", 7))];
   if (x.spans.length > 8) when.push(`+${x.spans.length - 8}`);
   if (when.length) out.push(`- **${w.when}:** ${when.join(", ")}`);
   if (x.signals.length) out.push(`- **${w.signals}:** ${x.signals.map((s) => `\`${s}\``).join(", ")}`);

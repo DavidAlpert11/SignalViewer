@@ -315,6 +315,20 @@ _DATE_NAME = re.compile(r"(?i)\s*(date|day|datum|תאריך)\s*(\[[^\]]*\])?\s*"
 _DMY = r"(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})"
 
 
+def _clock_no_zone(filepath: str, encoding: str, skip_lines: int, delimiter: str, time_idx: int) -> bool:
+    """Is the time written as a clock's (03/11/2026 09:15, 09:15:00) with no zone beside it (Z, UTC, +02:00)? A number of
+    seconds since 1970 is UTC by its meaning; a date that names no zone is shown as it is written and no zone is claimed."""
+    try:
+        for ln in _read_head_lines(filepath, 3, encoding, skip=skip_lines):
+            cut = re.split(delimiter, ln.strip()) if delimiter == r"\s+" else ln.rstrip("\r\n").split(delimiter)
+            cell = cut[time_idx].strip().strip('"').strip() if time_idx < len(cut) else ""
+            if ":" in cell:
+                return not re.search(r"(?i)(?:z|utc|gmt|[+-]\d{2}:?\d{2})$", cell)
+    except (OSError, IndexError, re.error):
+        pass
+    return False
+
+
 def _date_seconds(cells: pd.Series) -> Tuple[Optional[np.ndarray], str]:
     """A date column's days as seconds since 1970 (UTC midnight) and how its order was read: "iso" (2026-03-01),
     "dmy" / "mdy" (decided by a day above 12 somewhere in the column), "dmy?" (every day and month <= 12: day first
@@ -1166,6 +1180,9 @@ def load_csv(
                                                                  if cached.get(k)},
                                                               **({"sorted": True} if cached.get("timeFalls") else {})}
         run.load_report["timeByName"] = bool(time_by_name)
+        if not time_is_index and len(time_array) and float(time_array[0]) > 9e8 and _clock_no_zone(
+                filepath, settings.encoding, skip_lines, delimiter, time_idx):
+            run.load_report["noZone"] = True
         if units:                                   # the row of units is read, not a row lost
             run.load_report["unitsRow"] = True
             if cached is None and run.load_report.get("droppedRows") and not time_is_index:

@@ -1,4 +1,5 @@
 import { pandasCode } from "../pandasCode";
+import { momentText, momentFull, isClockTime } from "../moment";
 import { shownKind } from "../movingParts";
 import { matlabCode } from "../matlabCode";
 import { tagStyle } from "../tagInk";
@@ -388,7 +389,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     const hasSpan = spanAll.some((x) => x.heading);
     const spanItems = hasSpan ? spanAll : [];
     const timeItems: MenuItem[] = typeof at === "number" && Number.isFinite(at) ? [
-      heading(t("mnAtHead", { t: fmtNum(at, lang, 6) })),
+      heading(t("mnAtHead", { t: momentText(at, lang) })),
       { cmd: "cursor", label: t("ctxCursorHere"), run: () => useApp.setState({ cursor: { ...useApp.getState().cursor, on: true, t1: at, active: 1 } }) },
       { cmd: "dual", label: t("ctxCursor2Here"), run: () => {
         const c = useApp.getState().cursor;
@@ -822,7 +823,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                     const at = mapObjectAt.get(plot.id)?.(o.id);
                     const c = useApp.getState().cursor;
                     if (at) useApp.setState({ placeEdit: { plotId: plot.id, place: { kind: "point", lat: at.lat, lon: at.lon, ...(at.alt !== null ? { alt: at.alt } : {}), color: o.color,
-                      name: c.on && c.t1 !== null ? `${o.name} @ ${fmtNum(c.t1, lang, 6)} s` : o.name } } });
+                      name: c.on && c.t1 !== null ? `${o.name} @ ${momentFull(c.t1, lang)}` : o.name } } });
                   } },
                 ])}
                 title={pair.primary === o.id ? t("relRingTip_primary") : pair.secondary === o.id ? t("relRingTip_secondary") : undefined}>
@@ -900,7 +901,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
             ? <EmptyPlotSuggestions /> : <div className="plot-empty">{t("emptyPlot")}</div>)}
         {/* W13.4: a skeleton, not a word, while the plot's data comes */}
         {loading && <div className="plot-loading skeleton" role="status" aria-label={t("loading")}><i /><i /><i /></div>}
-        {hover && mode === "time" && <span className="hover-t" title={t("hoverValue")}>t = {hover.t >= 946684800 ? cursorTimeText(hover.t, cursorDecimals(runs)) : fmtNum(hover.t, lang, 7)}</span>}
+        {hover && mode === "time" && <span className="hover-t" title={t("hoverValue")}>t = {isClockTime(hover.t) ? cursorTimeText(hover.t, cursorDecimals(runs)) : fmtNum(hover.t, lang, 7)}</span>}
         {legendAt === "side" && (
           <aside className="legend-side" style={{ width: sideW }} aria-label={t("legend")}
             onMouseDown={(e) => e.stopPropagation()}>

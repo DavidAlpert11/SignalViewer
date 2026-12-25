@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { momentText } from "../moment";
 import { api, type ChangeChain, type ChangeCluster, type ComparedChange, type ComparedRecording, type CompareAlign, type FirstChange,
   type LagResult, type RunInfo } from "../api";
 import { pathThin } from "../thin";
@@ -194,7 +195,7 @@ export default function WhatChanged() {
         setOpenC((r.clusters ?? []).slice(0, 1).map((c) => c.first));     // the likeliest cluster open
         const top = r.items.filter((x) => x.status === "changed").slice(0, 4).map((x) => `${x.name} (${(x.rel! >= 0 ? "+" : "") + x.rel!.toFixed(2)} s)`);
         // IV6: the answer's snapshot - its case is found / made below (with the settings as they are then)
-        journalText.current = translate(useApp.getState().lang, "jChanged", { a: span.a.toPrecision(6), b: span.b.toPrecision(6), list: top.join(", ") || "–" });
+        journalText.current = translate(useApp.getState().lang, "jChanged", { a: momentText(span.a, useApp.getState().lang), b: momentText(span.b, useApp.getState().lang), list: top.join(", ") || "–" });
         setSnap({ stamp, s: wcSnapshot(r.items, scope === "tab" ? namesOf(q[0]) : undefined) });
       })
       .catch((e) => { if (!gone) setErr(String((e as Error).message)); });
@@ -361,8 +362,8 @@ export default function WhatChanged() {
       {/* IV5: the two modes of What changed - this one, and where two runs parted */}
       <WcModes mode="span" />
       <CaseNotice />
-      <p className="hint">{t("wcSpan", { a: fmtNum(span.a, lang, 6), b: fmtNum(span.b, lang, 6) })}
-        {base && base[1] > base[0] ? ` ${t("wcBase", { a: fmtNum(base[0], lang, 6), b: fmtNum(base[1], lang, 6) })}` : ""}</p>
+      <p className="hint">{t("wcSpan", { a: momentText(span.a, lang), b: momentText(span.b, lang) })}
+        {base && base[1] > base[0] ? ` ${t("wcBase", { a: momentText(base[0], lang), b: momentText(base[1], lang) })}` : ""}</p>
       {targets.length > 1 && (
         <TargetSelect className="wc-rec" targets={targets} value={rec?.id ?? ""} label={t("mrwRecording")} event={eventRec}
           onChange={(id) => { setRecId(id); setFollow(false); }} />
@@ -568,7 +569,7 @@ function onsetSummary(t: ReturnType<typeof useT>, lang: Lang, runs: RunInfo[], x
   const at = (first.t! - span.a >= 0 ? "+" : "") + fmtNum(first.t! - span.a, lang, 3);
   // n: every signal that changed (the event's own too), as the tally and the filter count them (review C5); the time
   // both on the plots' clock and from the span's start
-  return t(n === 1 ? "wcSummaryOne" : "wcSummary", { n, first: label(first), abs: fmtNum(first.t!, lang, 6), at, likely: label(likely) });
+  return t(n === 1 ? "wcSummaryOne" : "wcSummary", { n, first: label(first), abs: momentText(first.t!, lang), at, likely: label(likely) });
 }
 
 function Onsets({ t, lang, xs, span, order, onRow }: { t: ReturnType<typeof useT>; lang: Lang; xs: FirstChange[];

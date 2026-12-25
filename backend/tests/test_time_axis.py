@@ -215,5 +215,15 @@ def test_a_clock_time_is_said_as_a_date(store, tmp_path):
     assert time_axis.clock_start(np.array([0.0, 1.0])) is None and time_axis.clock_start(np.array([])) is None
     assert time_axis.clock_start(np.array([np.nan])) is None and time_axis.clock_start(None) is None
     lr = store.open_file(_csv(tmp_path, "timestamp,temp\n2026-03-01 10:00:00.0,1\n2026-03-01 10:00:00.5,2\n2026-03-01 10:00:01.0,3\n"))
-    assert lr.load_report["clockStart"] == "2026-03-01 10:00:00 UTC"
+    assert lr.load_report["clockStart"] == "2026-03-01 10:00:00"           # (the file names no zone: none is claimed)
     assert "clockStart" not in store.open_file(_csv(tmp_path, "Time,temp\n0,1\n1,2\n2,3\n", name="plain.csv")).load_report
+
+
+@pytest.mark.parametrize("cell, said", [("03/11/2026 09:15:0%d", "2026-11-03 09:15:00"), ("2026-11-03 09:15:0%d", "2026-11-03 09:15:00"),
+                                        ("2026-11-03T09:15:0%dZ", "2026-11-03 09:15:00 UTC"), ("2026-11-03T09:15:0%d+02:00", "2026-11-03 07:15:00 UTC"),
+                                        ("179369730%d", "2026-11-03 09:15:00 UTC")])
+def test_a_zone_is_claimed_only_when_the_file_states_one(tmp_path, cell, said):
+    p = tmp_path / "bench.csv"
+    p.write_text("Time,Pressure\n" + "".join("%s,%g\n" % (cell % k, 6 + k / 10) for k in range(6)), encoding="utf-8")
+    lr = Store().open_file(str(p))
+    assert lr.load_report["clockStart"] == said

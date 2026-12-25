@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useRef } from "react";
+import { momentText } from "../moment";
 import { actions, activeTab, fileLabel, useApp, type Condition, type CondResult, type MenuItem } from "../store";
 import { fmtNum, useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
@@ -67,7 +68,7 @@ export default function InvestigatePanel() {
     <button className={`btn ${!("why" in ready) && !shown ? "primary" : "outline"} sm inv-wc`} aria-disabled={!!why || undefined}
       data-why={"why" in ready ? ready.why : ""} data-mode={"span" in ready ? "span" : "parted" in ready ? "parted" : ""}
       aria-describedby={why && !shown ? "inv-wc-why" : undefined}
-      title={"span" in ready ? t("wcAskHint", { a: fmtNum(ready.span.a, lang, 6), b: fmtNum(ready.span.b, lang, 6) }) : "parted" in ready ? t("pvModeParted") : why}
+      title={"span" in ready ? t("wcAskHint", { a: momentText(ready.span.a, lang), b: momentText(ready.span.b, lang) }) : "parted" in ready ? t("pvModeParted") : why}
       onClick={() => ("span" in ready ? openWhatChanged(ready.span) : "parted" in ready ? openWhereTheyParted()
         : useApp.getState().toast({ kind: "info", key: "inv-wc-why", text: why }))}>
       {t("wcAsk")}</button>
@@ -292,7 +293,7 @@ function OccSection({ cond }: { cond: Condition }) {
             {sorted.map((r, i) => (
               <tr key={i} onClick={() => go(r)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") go(r); }}>
                 {multi && <td>{fileLabel(runs, r.rid)}</td>}
-                <td className="num">{fmtNum(r.a, lang, 5)}</td><td className="num">{fmtNum(r.b - r.a, lang, 4)}</td><td className="num">{r.v === null ? "–" : fmtNum(r.v, lang, 5)}</td>
+                <td className="num">{momentText(r.a, lang, 5)}</td><td className="num">{fmtNum(r.b - r.a, lang, 4)}</td><td className="num">{r.v === null ? "–" : fmtNum(r.v, lang, 5)}</td>
               </tr>
             ))}
           </tbody>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type uPlot from "uplot";
+import { isClockTime } from "../moment";
 import { gridCells, useApp, type Tab } from "../store";
 
 /* Plot colors per theme. Read from this table (not from CSS) because React runs
@@ -151,7 +152,7 @@ const axisNum = new Intl.NumberFormat(undefined, { maximumFractionDigits: 9 });
  *  ticks are closer than a second - not 1,772,359,327. null for any other time. */
 export function clockTicks(splits: number[], unit: string): string[] | null {
   const ok = splits.filter((v) => v !== null && v !== undefined && Number.isFinite(v));
-  if (!ok.length || (unit && unit !== "s") || ok.some((v) => v < 946684800 || v >= 4102444800)) return null;
+  if (!ok.length || (unit && unit !== "s") || !ok.every(isClockTime)) return null;
   const step = ok.length > 1 ? Math.abs(ok[1] - ok[0]) : 1;
   const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
   let shown = "", wide = false;

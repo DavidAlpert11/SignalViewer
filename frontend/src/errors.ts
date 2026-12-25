@@ -3,6 +3,7 @@
    once and reused), all of them in a new tab, a plot per axis titled with its RMS, mean and largest
    error over the run. */
 import { api } from "./api";
+import { momentText } from "./moment";
 import { translate } from "./i18n";
 import { findDerived } from "./peers";
 import { wrapFor } from "./similar";
@@ -63,7 +64,7 @@ export async function errorsOf(plots: Plot[]) {
     const name = `${signalName(runs, m.b)} − ${signalName(runs, m.a)}`;
     const tot = seg[m.id]?.total;
     if (!tot || !tot.n || tot.rms === undefined) return name;
-    let text = translate(L, "pairErrTitle", { name, rms: g(tot.rms), mean: g(tot.mean ?? 0), max: g(tot.maxAbs ?? 0), at: g(tot.tMaxAbs ?? 0) });
+    let text = translate(L, "pairErrTitle", { name, rms: g(tot.rms), mean: g(tot.mean ?? 0), max: g(tot.maxAbs ?? 0), at: momentText(tot.tMaxAbs ?? 0, L, 3) });
     // per mode (its stretches together): named only when it stands out - 1.5 x the next one
     const by = new Map<string, { n: number; ss: number }>();
     for (const r of seg[m.id]?.rows ?? []) {

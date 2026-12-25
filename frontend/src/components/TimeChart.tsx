@@ -1,4 +1,5 @@
 import { countRender } from "../perf";
+import { momentFull, stretchText } from "../moment";
 import { useEffect, useMemo, useRef, useState } from "react";
 import uPlot from "uplot";
 import { api, isAborted, type Series, latest } from "../api";
@@ -692,7 +693,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       if (m) for (let i = m.points.length - 1; i >= 0; i--) {
         if (m.points[i][0] <= tv) {
           const v = m.points[i][1], b = i + 1 < m.points.length ? m.points[i + 1][0] : (m.end ?? m.points[i][0]);
-          if (v !== null) what = `${labelText(labelsOf(runsRef.current, s.sig), v) ?? fmtNum(v, "en", 6)} · ${fmtNum(m.points[i][0], "en", 6)}–${fmtNum(b, "en", 6)} s`;
+          if (v !== null) what = `${labelText(labelsOf(runsRef.current, s.sig), v) ?? fmtNum(v, "en", 6)} · ${stretchText(m.points[i][0], b, "en")}`;
           break;
         }
       }
@@ -709,7 +710,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
         const dd = Math.abs(u.valToPos(m.t, "x") - x);
         if (dd < bd) { bd = dd; best = m; }
       }
-      const tip = best ? `${best.t >= 946684800 ? cursorTimeText(best.t, cursorDecimals(runsRef.current)) : `${fmtNum(best.t, "en", 7)} s`} · ${best.text}` : "";
+      const tip = best ? `${momentFull(best.t, "en", 7)} · ${best.text}` : "";
       if (u.over.title !== tip) u.over.title = tip;
     };
     u.over.addEventListener("mousemove", onMoveTip);
