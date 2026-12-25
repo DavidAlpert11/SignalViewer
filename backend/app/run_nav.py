@@ -7,9 +7,9 @@ W: Dict[str, Dict[str, Any]] = {
     "en": {"off": "{name} was off by up to {d} m, at {t}.", "from": "{name} was up to {d} m from {ref}, at {t}.",
            "stayed": "The navigation stayed with {ref}: no gap beyond what is usual between them ({n} m).",
            "small": "An error smaller than that cannot be seen against {ref}.",
-           "is": "The gap of {name}: {as_}.", "s": "as far as it flies in {s} s", "gnss": "{k} × the usual error of {ref}, its delay taken out", "usual": "{k} × what is usual between them ({n} m)",
+           "is": "The gap of {name}: {as_}.", "s": "as far as it flies in {s} s", "gnss": "{k} times what {ref} itself is usually off by", "gnss_in": "no more than {ref} itself is usually off by", "usual": "{k} × what is usual between them ({n} m)",
            "others": "The other solutions: {list}.", "other": "The other solution: {list}.", "upto": "{name} up to {d} m",
-           "truth": "Compared with {ref}, the truth.", "one": "Compared with {ref}, the GNSS in the recording - not the truth: it has an error of its own.",
+           "truth": "Compared with the true path in the recording ({ref}).", "one": "Compared with {ref}, the GNSS in the recording - not the truth: it has an error of its own.",
            "precise": "Compared with {ref}, the more precise receiver ({why}); the recording has no truth.",
            "precise1": "Compared with {ref}, a precise receiver; the recording has no truth.",
            "why_word": "by its name", "why_accuracy": "by the accuracy it recorded", "why_noise": "its own noise is the smallest",
@@ -28,9 +28,9 @@ W: Dict[str, Dict[str, Any]] = {
     "he": {"off": "{name} סטה עד {d} מ׳, ב{t}.", "from": "{name} התרחק עד {d} מ׳ מ־{ref}, ב{t}.",
            "stayed": "הניווט נשאר עם {ref}: אין פער מעבר למה שרגיל ביניהם ({n} מ׳).",
            "small": "שגיאה קטנה מזה אי אפשר לראות מול {ref}.",
-           "is": "הפער של {name}: {as_}.", "s": "המרחק שהוא טס ב־{s} שניות", "gnss": "פי {k} מהשגיאה הרגילה של {ref}, בלי ההשהיה שלו", "usual": "פי {k} ממה שרגיל ביניהם ({n} מ׳)",
+           "is": "הפער של {name}: {as_}.", "s": "המרחק שהוא טס ב־{s} שניות", "gnss": "פי {k} ממה ש־{ref} עצמו סוטה בדרך כלל", "gnss_in": "לא יותר ממה ש־{ref} עצמו סוטה בדרך כלל", "usual": "פי {k} ממה שרגיל ביניהם ({n} מ׳)",
            "others": "שאר הפתרונות: {list}.", "other": "הפתרון השני: {list}.", "upto": "{name} עד {d} מ׳",
-           "truth": "בהשוואה ל־{ref}, האמת.", "one": "בהשוואה ל־{ref}, ה־GNSS שבהקלטה - לא האמת: יש לו שגיאה משלו.",
+           "truth": "בהשוואה למסלול האמיתי שבהקלטה ({ref}).", "one": "בהשוואה ל־{ref}, ה־GNSS שבהקלטה - לא האמת: יש לו שגיאה משלו.",
            "precise": "בהשוואה ל־{ref}, המקלט המדויק יותר ({why}); אין אמת בהקלטה.",
            "precise1": "בהשוואה ל־{ref}, מקלט מדויק; אין אמת בהקלטה.",
            "why_word": "לפי השם", "why_accuracy": "לפי הדיוק שהוא עצמו הקליט", "why_noise": "הרעש שלו הוא הקטן ביותר",
@@ -115,7 +115,7 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
         elif by == "sigma":
             as_.append(w["sigma"].format(k=_k(n["judge"]["k"])))
         elif n["times"] is not None:
-            as_.append(w["gnss"].format(k=_k(n["times"]), ref=_iso(a["gnss"]["name"])) if a["gnss"] else w["usual"].format(k=_k(n["times"]), n=_m(a["noise"])))
+            as_.append(w["gnss" if n["times"] >= 1.5 else "gnss_in"].format(k=_k(n["times"]), ref=_iso(a["gnss"]["name"])) if a["gnss"] else w["usual"].format(k=_k(n["times"]), n=_m(a["noise"])))
         if as_:
             lead.append(w["is"].format(name=_iso(n["name"]), as_=", ".join(as_)))
         if (n.get("judge") or {}).get("lost"):

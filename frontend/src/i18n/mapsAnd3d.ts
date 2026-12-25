@@ -122,6 +122,7 @@ export const en = {
   cmpStatsHint: "RMS and mean weighted by time on uneven sampling; the 95th percentile of |error| over the samples.",
   cmpCopy: "Copy", cmpSaveCsv: "Save CSV…", cmpCopied: "Copied",
   // L7: one pair of words everywhere - the box, the chips, the menus, Help (the code still says primary / secondary)
+  mapPlain: "Its place is not known: a plain ground, a square is {d}",
   relPrimary: "Reference", relSecondary: "Compared with",
   relSetPrimary: "Set as reference", relSetSecondary: "Compare with the reference",
   relPick: "The pair of objects", relSwap: "Swap reference and compared", relFold: "Fold the box", relUnfold: "Unfold the box",

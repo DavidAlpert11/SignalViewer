@@ -125,6 +125,7 @@
 .grid-fold { flex: 1; min-height: 0; display: flex; flex-direction: column; } .grid-fold > .grid { flex: 1; min-height: 0; }
 .fold-more { align-self: flex-start; margin: 0 var(--sp-3) var(--sp-1); }
 /* whose answer it is, when more than one recording is open */
+.ra-absent, .ra-placed { flex: 1 1 100%; margin: 0; font-size: var(--fs-m); color: var(--muted); }
 .ra-file { flex: 1 1 100%; display: block; font-size: var(--fs-m); color: var(--muted); } .tab-file { margin-inline-start: 6px; font-size: var(--fs-sm); color: var(--muted); }
 .ra-against { margin-inline-start: var(--sp-2); font-size: var(--fs-m); vertical-align: middle; max-width: 16em; }
 

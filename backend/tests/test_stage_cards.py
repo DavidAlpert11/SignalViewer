@@ -51,8 +51,8 @@ def test_guidance_has_a_row_per_aim_and_control_a_row_per_loop(healthy):
     assert "reached" in g["ok"] and not any(r["off"] for r in g["rows"])
     k = f["control"]
     assert k["cols"] == ["Loop", "Delay", "Overshoot", "Steady error", "At its limit"] and {plain(r["cells"][0]) for r in k["rows"]} == {"control.roll", "control.pitch", "control.p", "control.q"}
-    assert k["ok"] == "Every loop followed its command (4)." and all("usual" in r["cells"][3] or r["cells"][3] == "—" for r in k["rows"])
-    assert f["sixdof"]["ok"] == "The model agrees with itself." and f["sensors"]["ok"] and not f["sensors"]["rows"]
+    assert k["ok"] == "Every loop followed its command (4)." and not any("usual" in r["cells"][3] for r in k["rows"])
+    assert f["sixdof"]["ok"] == "The physics model holds together: no jumps, nothing out of bounds, its speed fits its position." and f["sensors"]["ok"] and not f["sensors"]["rows"]
     assert all(len(r["cells"]) == len(x["cols"]) for x in f.values() for r in x["rows"])
 
 

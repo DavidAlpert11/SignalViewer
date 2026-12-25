@@ -90,7 +90,7 @@ export const en = {
   "how_other-recording": "The same signal from the other recording",
   "how_other-recording_s": "Open both recordings, Ctrl+click the signal in each file's list, then right-click: A − B, or the pairs of every selected name. Compare (the side panel) lines them up for you.",
   "how_join-files": "Join files of one recording",
-  "how_join-files_s": "Ctrl+click the files in the file list, right-click ▸ These are one recording (join). Files that look like one are offered with a Join? chip.",
+  "how_join-files_s": "Ctrl+click the files in the file list, right-click ▸ These are one recording (join). Files that look like one are offered with a 'One recording?' chip.",
   "how_align-files": "Align the clocks of two files",
   "how_align-files_s": "The file's right-click ▸ Align time with another file… - or put a cursor on the same event in each and use the cursors' difference.",
   "how_compare-cursors": "Compare values between two cursors",

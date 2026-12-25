@@ -25,12 +25,12 @@ def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     assert "7 stages" in chip.inner_text()
     chip.click()
     # a tab per stage, named with its status mark; the model's data has no time plot (it is in the report)
-    pg.wait_for_function("['✖ 6-DOF on its own', '✖ Sensors', '✖ Guidance', '✖ Control', '◐ Actuators (servos)', '◐ Mixer']"
+    pg.wait_for_function("['✖ Physics model', '✖ Sensors', '✖ Guidance', '✖ Control', '◐ Actuators (servos)', '◐ Mixer']"
                          ".every(n => window.__sv.state().ws.tabs.some(t => t.name === n))", timeout=150000)
     # WA-5: in the order a run is checked - the map first and on screen, the model's own soundness last
     pg.wait_for_function("(() => { const s = window.__sv.state(); return s.ws.tabs.find(t => t.id === s.ws.activeTab).name === 'Map'; })()", timeout=150000)
     order = S(pg, "s.ws.tabs.map(t => t.name)")
-    at = [order.index(n) for n in ("Map", "✖ Navigation check", "✖ Sensors", "✖ Guidance", "✖ Control", "✖ 6-DOF on its own")]
+    at = [order.index(n) for n in ("Map", "✖ Navigation check", "✖ Sensors", "✖ Guidance", "✖ Control", "✖ Physics model")]
     assert at == sorted(at), order
     titles = S(pg, "s.ws.tabs.find(t => t.name === '✖ Control').plots.map(p => p.title)")
     assert "✖ ctrl.q · rate" in titles and "✔ ctrl.p · rate" in titles, titles

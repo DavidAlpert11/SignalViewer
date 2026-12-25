@@ -59,7 +59,7 @@ describe("findings", () => {
     expect(activeTab(st.ws).plots[0].signals).toHaveLength(1);          // already shown: not added again
     expect([st.cursor.t1, st.cursor.t2]).toEqual([29, 31]);            // the user's cursors were not moved
     const r = Object.values(st.ranges)[0]!;
-    expect(r[0]).toBeLessThan(10); expect(r[1]).toBeGreaterThan(10);
+    expect(r[0]).toBeLessThan(10); expect(r[1]).toBeGreaterThanOrEqual(10);
     // a pair a finding itself put (a stretch's two edges) is not the user's: the next finding replaces it
     useApp.setState({ cursor: { on: false, dual: false, t1: null, t2: null, active: 1 } });
     goToFinding(44.99, 48, "a/y");

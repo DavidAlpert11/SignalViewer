@@ -123,6 +123,7 @@ export const he: typeof en = {
   cmpStatsHint: "RMS וממוצע משוקללים לפי זמן בדגימה לא אחידה; האחוזון ה-95 של |שגיאה| על הדגימות.",
   cmpCopy: "העתקה", cmpSaveCsv: "שמירת CSV…", cmpCopied: "הועתק",
   // L7: זוג מילים אחד בכל מקום - התיבה, הצ'יפים, התפריטים, העזרה
+  mapPlain: "המקום לא ידוע: קרקע ריקה, צלע של משבצת היא {d}",
   relPrimary: "בסיס", relSecondary: "מושווה",
   relSetPrimary: "קבע כבסיס", relSetSecondary: "השווה לבסיס",
   relPick: "זוג האובייקטים", relSwap: "החלפת הבסיס והמושווה", relFold: "קיפול התיבה", relUnfold: "פתיחת התיבה",

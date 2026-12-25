@@ -102,6 +102,8 @@ export interface Plot {
   display?: boolean;
   /** WA-7: the track of the map's reference read in space - a curtain from it down to the ground, the vehicle's attitude
    *  drawn along it, and the names of the modes where they changed (a run's check; absent: not drawn) */
+  /** "grid": the place is not known - drawn on a plain ground in metres, on no map (components/mapGrid.ts) */
+  ground?: "grid";
   relief?: boolean;
   /** the map's Tools: a curtain from the reference's track to the ground (absent: on only seen from the side), and its recorded
    *  attitude along the way as outlines (absent: off) */

@@ -16,7 +16,7 @@ W: Dict[str, Dict[str, str]] = {
            "with1": ", and {b} with it", "with2": ", and {b} and {c} with it", "withN": ", and {b} and {n} more signals with it",
            "in": ", in {p}", "none": "Nothing stands out", "else": "Nothing else stands out", "more": "{n} more findings.", "more1": "One more finding.",
            "looked": "Looked at {k} of {n} signals for gaps, spikes, short drops, frozen values, a level that changed and stayed, oscillation, one quantity in two units and commands not followed.",
-           "not": " Not looked for: a slow drift, a wrong scale, a smooth line that stops.", "at": "at {t}", "s": "{t} s", "clock": "{t}", "d": "{d} s", "d1": "1 s"},
+           "not": " Not looked for: a slow drift of a signal with nothing to compare it with, a wrong scale, a slowly changing signal that froze.", "at": "at {t}", "s": "{t} s", "clock": "{t}", "d": "{d} s", "d1": "1 s"},
     "he": {"dip": "{sig} עבר מ־{l} ל־{v}{u} למשך {d} וחזר, ב{t}", "gap": "אין דגימות במשך {d}, מ{t}", "stuck": "{sig} נשאר על {v}{u} במשך {d}, מ{t}",
            "spike": "{sig} קפץ ל־{v}{u} וחזר, ב{t}", "saturated": "{sig} עמד שטוח על {v}{u}, הערך {edge} שהוקלט לו, במשך {d}, מ{t}",
            "repeats": "{sig} חוזר שוב ושוב על אותם ערכים במשך {d}, מ{t}", "also": "ועוד: {list}.", "and_more": "; ועוד {n}",
@@ -24,7 +24,7 @@ W: Dict[str, Dict[str, str]] = {
            "with1": ", ויחד איתו {b}", "with2": ", ויחד איתו {b} ו־{c}", "withN": ", ויחד איתו {b} ועוד {n} סיגנלים",
            "in": ", בזמן {p}", "none": "שום דבר לא בולט", "else": "שום דבר אחר לא בולט", "more": "עוד {n} ממצאים.", "more1": "עוד ממצא אחד.",
            "looked": "נבדקו {k} מתוך {n} סיגנלים: פערים, קפיצות, צניחות קצרות, ערכים קפואים, רמה שהשתנתה ונשארה, תנודה, גודל אחד בשתי יחידות ופקודות שלא בוצעו.",
-           "not": " לא נבדקו: סחיפה איטית, קנה מידה שגוי, קו חלק שנעצר.", "at": "ב{t}", "s": "שנייה {t}", "clock": "־{t}", "d": "{d} שניות", "d1": "שנייה אחת"}}
+           "not": " לא נבדקו: סחיפה איטית של סיגנל שאין למה להשוות אותו, קנה מידה שגוי, סיגנל שמשתנה לאט וקפא.", "at": "ב{t}", "s": "שנייה {t}", "clock": "־{t}", "d": "{d} שניות", "d1": "שנייה אחת"}}
 
 
 def _num(v: float) -> str:

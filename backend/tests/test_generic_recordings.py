@@ -64,7 +64,7 @@ def test_a_healthy_run_says_nothing_stands_out(tmp_path, way):
     items, chain, f = _look(_write(tmp_path, make.full_fw(s, make.nav(s, 11), make.gnss(s, 12), make.dots)))
     assert items == [] and f["none"] == "Nothing stands out." and f["lines"] == []
     assert "in the air" in f["note"] and "before waypoint" in f["note"]                     # it ended on its way: said, and no waypoint missed
-    assert chain["answer"]["heights"]["ref"] == "home" and "under the ground: they are drawn as above the place where it began" in f["note"]
+    assert chain["answer"]["heights"]["ref"] == "home" and "drawn as above the place where it began" in f["note"] and "under the ground" not in f["note"]
     assert not [e["label"] for st in chain["stages"].values() for e in st["elements"] if e["status"] == "error"]
 
 
@@ -92,7 +92,7 @@ def test_control_and_actuators_alone(tmp_path, way):
     items, chain, f = _look(_write(tmp_path, _loops(s)))
     assert set(chain["stages"]) >= {"control", "actuators"}
     assert items[0].startswith("act.aileron stopped moving and stood at") and "%.1f" % t0[0] in items[0]
-    assert f["absent"] == "Not in the recording: a navigation solution, guidance." and "act.aileron" in plain(f["stages"]["actuators"]["head"])
+    assert f["absent"] == "Not in this recording: a physics model, sensors, navigation, guidance." and "act.aileron" in plain(f["stages"]["actuators"]["head"])
     s, t = way["slow"]
     items, _c, _f = _look(_write(tmp_path, _loops(s), "b.csv"))
     assert items[0].startswith("act.elevator moved no faster than 20") and len(items) == 1

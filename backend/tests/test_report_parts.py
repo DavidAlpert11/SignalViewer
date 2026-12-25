@@ -489,7 +489,7 @@ def test_ar1_the_answer_counts_problems_and_warnings_once():
     assert p.md[1] == "**At a glance:** Duration **10 s**"                 # the first file's number
     p = Part(Store(), [], {}, "en")
     answer(p, hl[:1], [], {})
-    assert p.md == ["**The answer:** no problem found; one point to check - A: slow ([details](#a))."]
+    assert p.md == ["**The answer:** nothing stands out. One point worth knowing: A: slow ([details](#a))."]
 
 
 def test_stretches_lines_up_every_stretch_at_its_start(tmp_path):

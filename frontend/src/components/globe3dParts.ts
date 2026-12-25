@@ -77,6 +77,25 @@ export function heightAt(o: MapObject, tr: Track3, i: number): number {
   return a;
 }
 
+/** Where a mark of the recording stands: at the height its object is drawn at (its heights may be above the ground where it began, not
+ *  above the sea). null: as it is written. `base`: the ground where the first of them began - for a point that is not on the track. */
+export function markHeight(alt: number | null, t: number | null, objects: MapObject[], tracks: Record<string, Track3>, aim: boolean): number | null {
+  if (alt === null) return null;
+  const o = objects.find((x) => tracks[x.id]?.alt && x.altRef === "home") ?? objects.find((x) => tracks[x.id]);
+  const tr = o && tracks[o.id];
+  if (!o || !tr) return alt;
+  if (!aim && t !== null && tr.t.length) {
+    let i = 0;
+    for (let k = 1; k < tr.t.length; k++) if (Math.abs(tr.t[k] - t) < Math.abs(tr.t[i] - t)) i = k;
+    const h = heightAt(o, tr, i);
+    if (Number.isFinite(h)) return h;
+  }
+  if (o.altRef !== "home" || !tr.alt) return alt;
+  let i0 = 0;
+  while (i0 < tr.alt.length && !Number.isFinite(tr.alt[i0])) i0++;
+  return alt + (tr.ground && Number.isFinite(tr.ground[i0]) ? tr.ground[i0] : 0);
+}
+
 /** An object's values at the time (for the data box and the relations). */
 export interface ObjState { id: string; name: string; color: string; pos: import("cesium").Cartesian3; lat: number; lon: number; alt: number;
   agl: number | null; hdg: number | null; pitch: number | null; roll: number | null; gs: number | null; vs: number | null }

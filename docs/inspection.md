@@ -224,7 +224,7 @@ Apply the factors in the model, simulate the same mission again and run the part
 when the model has caught up. A fit says what the flight did, not why - a factor on the thrust can be the mass, the
 propellers or the battery - and one flight corrects the model for that day's vehicle and weather: keep a correction
 when a second flight gives the same factor. Whether the 6-DOF's own output is sound (no jumps, its velocity the
-derivative of its position, its energy, its mass properties) is the first stage of *End to end*, *6-DOF on its own*.
+derivative of its position, its energy, its mass properties) is the first stage of *End to end*, *Physics model*.
 
 ## From the command line
 

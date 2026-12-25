@@ -345,8 +345,8 @@
 .ov-flag { position: absolute; top: -1px; width: 12px; height: 12px; margin-left: -6px; padding: 0; cursor: pointer; border-radius: 50%;
   border: 2px solid var(--muted); background: var(--panel); color: var(--ink); font-size: var(--fs-glyph); line-height: 8px; font-weight: 700; }
 .ov-flag.bad { border-color: var(--danger); z-index: 1; }
-/* a short event that is not unusual: small and grey, its click target as large */
-.ov-flag.quiet { width: 7px; height: 7px; margin-left: -3.5px; top: 2px; border-width: 1.5px; }
+/* a short event that is not unusual: a grey tick - a ring is a finding's; its click target as large */
+.ov-flag.quiet { width: 3px; height: 7px; margin-left: -1.5px; top: 2px; border: 0; border-radius: 1px; background: var(--muted); }
 .ov-flags.over .ov-flag.quiet { top: 4px; }
 .ov-flag.quiet::before { inset: -9px; }
 /* OR-D3: a marker that stands for 10 or more flags is a pill wide enough for its count */

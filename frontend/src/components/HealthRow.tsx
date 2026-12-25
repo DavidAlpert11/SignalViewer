@@ -74,7 +74,7 @@ async function aside(f: HealthFinding, runId: string, here: boolean, remove: boo
   }
 }
 
-export default function HealthRow({ f, runId, maxSpans = 4, onAside, aside: setAs }: { f: HealthFinding; runId: string; maxSpans?: number;
+export default function HealthRow({ f, runId, maxSpans = 4, onAside, aside: setAs, calm }: { /** the list of what stands out does not call it unusual: worth knowing, no warning */ calm?: boolean; f: HealthFinding; runId: string; maxSpans?: number;
   onAside?: () => void; aside?: "here" | "always" }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -84,8 +84,8 @@ export default function HealthRow({ f, runId, maxSpans = 4, onAside, aside: setA
   const vals = Object.fromEntries(Object.entries(f.vals).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : String(v)]));
   if ((f.code === "stepResponse" || f.code === "stepNoSettle") && vals.band === undefined) vals.band = "5";   // kept from before RL 3.1
   return (
-    <li className={`hrow ${f.level}`}>
-      <span className={`hicon ${f.level}`} aria-label={t(`level_${f.level}` as "level_ok")}>{f.level === "ok" ? "✓" : f.level === "warning" ? "!" : "✕"}</span>
+    <li className={`hrow ${calm ? "calm" : f.level}`}>
+      <span className={`hicon ${calm ? "calm" : f.level}`} aria-label={calm ? t("chkNotes") : t(`level_${f.level}` as "level_ok")}>{calm ? "i" : f.level === "ok" ? "✓" : f.level === "warning" ? "!" : "✕"}</span>
       <div className="hbody">
         <div className="htext">{t(healthKey(f, vals), vals)}</div>
         <div className="hlinks">
