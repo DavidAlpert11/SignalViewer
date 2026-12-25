@@ -4,7 +4,7 @@
    parts are also the second lists of the registry's commands (commands.ts: line-moveto, line-display...), so Ctrl+K and
    the menu run the same code. Every item names its command (`cmd`). */
 import { translate, type TKey } from "./i18n";
-import { actions, activeTab, coveredCells, plotHasContent, signalName, useApp, type MenuItem, type Plot } from "./store";
+import { actions, activeTab, colorLines, comparesRecordings, coveredCells, plotHasContent, signalName, useApp, type MenuItem, type Plot } from "./store";
 import { labelsOf } from "./values";
 import { clickable, flatSub } from "./menuRows";
 import { quickOpItems } from "./quickOps";
@@ -80,6 +80,22 @@ export function highlightItems(plotId: string): MenuItem[] {
     { cmd: "plot-highlight", label: tr("mrcHighlightNone"), checked: !hl, run: () => setHl(null) },
     ...listRecordings(runs).filter((r) => recs.includes(r.id)).map((r): MenuItem => ({ cmd: "plot-highlight", label: `${r.tag} · ${r.label}`, checked: hl === r.id, run: () => setHl(r.id) })),
   ];
+}
+
+/** *Colour by recording* of a plot, by hand: lines of two or more recordings of which no signal is there twice (else the
+ *  plot is coloured so by itself, and there is nothing to turn on). */
+export function byRecordingItem(plotId: string): MenuItem[] {
+  const pl = plotOf(plotId)?.plot, runs = st().runs;
+  if (!pl || recordingsOf(runs, pl.signals.filter((s) => !s.state).map((s) => s.sig)).length < 2) return [];
+  if (!pl.byRecording && comparesRecordings(pl, runs)) return [];
+  return [{ cmd: "plot-byrec", label: tr("mrcByRecItem"), checked: !!pl.byRecording, run: () => toggleByRecording(plotId) }];
+}
+export function toggleByRecording(plotId: string) {
+  st().commit((ws) => {
+    const p = ws.tabs.flatMap((t) => t.plots).find((x) => x.id === plotId);
+    if (p) { if (p.byRecording) delete p.byRecording; else p.byRecording = true; colorLines(p, st().runs, ws); }
+    return ws;
+  });
 }
 
 /** Display ▸ of a line: line / state lane, the right axis, as X, where its lane is shown, one recording highlighted. */

@@ -21,3 +21,20 @@ export function placeLabels(labels: PlacedLabel[], obstacles: { x: number; y: nu
   }
   return out;
 }
+
+const TOGETHER = 28, MOST = 4;
+/** The names of objects that stand at one place on the screen (a vehicle, its navigation, its waypoint), written once: the first one's
+ *  label says them all ("sixdof · ekf · wp"), the others' is null. Stacked, a name stood beside another object. */
+export function joinNames(at: { x: number; y: number; name: string }[]): (string | null)[] {
+  const out: (string | null)[] = at.map(() => null), groups: number[][] = [];
+  at.forEach((p, i) => {
+    const g = groups.find(([k]) => Math.hypot(at[k].x - p.x, at[k].y - p.y) < TOGETHER);
+    if (g) g.push(i); else groups.push([i]);
+  });
+  for (const g of groups) {
+    const names = [...new Set(g.map((i) => at[i].name).filter(Boolean))];
+    const between = names.some((n) => n.includes(" · ")) ? ", " : " · ";        // (named with its file: "GPS · flight_b")
+    out[g[0]] = names.slice(0, MOST).join(between) + (names.length > MOST ? ` +${names.length - MOST}` : "");
+  }
+  return out;
+}

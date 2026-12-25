@@ -88,6 +88,8 @@ export interface Plot {
   ownBand?: boolean;
   xyzEqual?: boolean;              // XYZ (plain 3D, T17c): the same scale on all three axes (default true - right for positions)
   xyzFlipZ?: boolean;              // XYZ: Z drawn pointing down (NED "down", depth)
+  /** the lines in their recordings' colours, a style by name, also when no signal is there from two of them */
+  byRecording?: boolean;
   /** where the signal names (and their values) are: auto (above while they fit in two rows, else a
    *  column beside the plot), above, beside, hidden. Absent = auto. */
   legend?: "auto" | "top" | "side" | "off";
@@ -106,6 +108,11 @@ export interface Plot {
   curtain?: boolean; attitudeTrack?: boolean;
   /** the vehicles' surfaces, rotors and wheels stand still (absent: turned by the recording, where its names say so) */
   partsStill?: boolean;
+  /** the map's Tools: the objects' names (absent: as Settings) and the ring around the chosen object (absent: drawn); `clean`: a
+   *  picture for others - no names, rings, events, distances or boxes over the map */
+  showNames?: boolean; showRings?: false; clean?: true;
+  /** what the plot's title means and what was found, said when the title is pointed at (a check's plots) */
+  hint?: string;
   /** P9: the error surface between the pair when they are one vehicle - false hides it; absent = shown */
   errorSurface?: boolean;
 }

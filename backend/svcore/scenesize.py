@@ -46,3 +46,9 @@ def pole_of(size: float) -> float:
 def reach_of(own: float, size: float, stated: Optional[float] = None) -> float:
     """a vehicle's half size (m): as stated; else its model's own, never more than a fortieth of the scene"""
     return stated if stated else min(own, size / 40) if size > 0 else own
+
+
+def stands_still(track: Dict) -> bool:
+    """a track that stays on one point for the whole recording (within a metre): what stands there is a structure, not a
+    vehicle - a person's own model of it is drawn at its true size, never enlarged to be seen from far, never hidden near"""
+    return len(track["lat"]) > 0 and scene_size([track], []) < 1

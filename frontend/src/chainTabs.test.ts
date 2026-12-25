@@ -47,6 +47,20 @@ describe("N16: the chain's tabs", () => {
     expect(g.plots.map((p) => [p.title, p.ids])).toEqual([["◐ gdn.alt · altitude", ["r/gdn.alt", "r/gdn.alt_cmd"]], ["✔ gdn.spd_weight · speed weight", ["r/gdn.spd_weight"]]]);
     expect(g.look?.["r/gdn.alt_cmd"]).toEqual({ lineStyle: "dash" });
   });
+  it("a stage or a check that was not judged is marked so; a command with no recorded answer is not drawn as the answer", () => {
+    const g = CH.stages.guidance!;
+    const with_ = (e: ChainElement): ChainResult => ({ ...CH, stages: { ...CH.stages, guidance: { status: "none", elements: [...g.elements, e] } } });
+    const alone = chainTabs(with_(el({ element: "gdn.acc_y (achieved)", kind: "accel", status: "ok", ids: ["r/gdn.acc_y_cmd"] })))[1];
+    expect(alone.name).toBe("? Guidance");
+    expect(alone.plots.some((p) => p.title.includes("achieved"))).toBe(false);
+    const both = chainTabs(with_(el({ element: "gdn.acc_y (achieved)", kind: "accel", status: "ok", ids: ["r/gdn.acc_y_cmd", "r/imu.acc_y"] })))[1];
+    expect(both.plots.find((p) => p.title.includes("achieved"))?.ids).toEqual(["r/imu.acc_y", "r/gdn.acc_y_cmd"]);
+  });
+  it("a plot's title carries what its check is and what was found", () => {
+    const m = { ...CH, stages: { ...CH.stages, mixer: { status: "ok", elements: [CH.stages.mixer!.elements[0], el({ element: "round trip", kind: "roundtrip", status: "ok", text: "each axis alone", ids: ["r/mix.roll"] })] } } } as ChainResult;
+    const p = chainTabs(m, (k) => (k === "roundtrip" ? "Can every axis be commanded alone" : "")).find((t) => t.check === "mixer")!.plots.at(-1)!;
+    expect(p.extra?.hint).toBe("Can every axis be commanded alone\neach axis alone");
+  });
   it("counts what the final table says", () => {
     expect(chainCounts(CH)).toEqual({ e: 2, l: 2, d: 0 });
   });

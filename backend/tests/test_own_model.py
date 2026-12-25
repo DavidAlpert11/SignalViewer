@@ -156,3 +156,25 @@ def test_a_session_finds_its_models_again_beside_it(quad, tmp_path):
     want = os.path.abspath(b / "cad" / "quad.obj")
     assert ws["tabs"][0]["plots"][0]["objects"][0]["model"]["file"] == want and ws["places"][0]["model"]["file"] == want
     assert mesh.find_file("/x/quad.obj", (None, str(b / "cad"))) == str(b / "cad" / "quad.obj")
+
+
+def test_a_building_on_a_point_that_does_not_move_is_at_its_true_size_in_the_report(tmp_path, monkeypatch, flown):
+    """The app's rule (sceneSize.ts standsStill): his 20 m hangar was as large as a hill in the report too"""
+    f = tmp_path / "hangar.obj"
+    f.write_text("".join("v %g %g %g\n" % (x, y, z) for z in (0, 8) for y in (-6, 6) for x in (-10, 10))
+                 + "f 1 2 4 3\nf 5 6 8 7\nf 1 2 6 5\nf 3 4 8 7\nf 1 3 7 5\nf 2 4 8 6\n")
+    csv = tmp_path / "site.csv"
+    csv.write_text("time,hangar.lat,hangar.lon,hangar.alt\n" + "".join(f"{t},32.7,35.1,50\n" for t in range(60)))
+    rid = store.open_file(str(csv)).id
+    own = {"file": str(f), "scale": 1, "heading": 270, "up": "z"}
+    hangar = {"name": "hangar", "color": "#aa7722", "kind": "uav", "kindSet": True, "run": rid, **{k: f"{rid}/hangar.{k}" for k in ("lat", "lon", "alt")}, "model": own}
+    sd = scene3d.scene_data(store, {"mode": "3d", "scene": {"objects": [*objects(flown, model=own), hangar]}})
+    assert [o["still"] for o in sd["objects"]] == [False, True]                              # the same file on what flies: seen from far
+    least = []
+    monkeypatch.setattr(scene3d, "_draw_own", lambda ax, o, a, z, m: least.append((o["name"], m > 0)))
+    scene3d.render(sd, "png", size=(4.0, 3.0))
+    assert least == [("Quad", True), ("hangar", False)]
+    html = scene3d.build_html(sd, "light", "en", b"")
+    if "const D = " in html:
+        d = json.JSONDecoder().raw_decode(html[html.index("const D = ") + 10:])[0]
+        assert [o.get("still", False) for o in d["objects"]] == [False, True]

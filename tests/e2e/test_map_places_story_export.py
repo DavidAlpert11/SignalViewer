@@ -60,7 +60,7 @@ def test_export_the_flight_three_ways(pg):
     assert len(list(root.iter("{http://www.opengis.net/kml/2.2}Placemark"))) == 3
 
 
-DRAWN = f"{MAP_LABELS}.filter((x) => ['phys', 'nav', 'gps'].includes(x)).sort().join(',')"
+DRAWN = f"{MAP_LABELS}.flatMap((x) => x.split(' · ')).filter((x) => ['phys', 'nav', 'gps'].includes(x)).sort().join(',')"
 
 
 def test_hide_an_object_on_the_map(pg):

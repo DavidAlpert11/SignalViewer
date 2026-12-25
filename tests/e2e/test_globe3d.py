@@ -109,18 +109,17 @@ def test_small_pane_cards_are_chips_clear_of_the_bar(g3):
     assert pg.locator(".map-dock .dock-chip").count() == 0
 
 
-def test_names_of_two_objects_at_one_point_do_not_overlap(g3):
-    """R48-E2: two objects starting at the same point (a comparison of two flights) - their names print on separate lines."""
+def test_two_objects_at_one_point_have_one_label(g3):
+    """Two objects at the same point (a comparison of two flights at their start): one label with both names - stacked, a name stood
+    beside another object."""
     pg, _ = g3
     pg.evaluate("""(() => { const ws = structuredClone(window.__sv.state().ws); const p = ws.tabs[0].plots[0];
         p.objects = [p.objects[0], { ...p.objects[0], id: 'b', name: 'Second', color: '#30a0ff' }]; window.__sv.setState({ ws }); })()""")
-    offsets = """(() => { const { widget: w, Cesium: C } = window.__svGlobe; const out = [];
+    shown = """(() => { const { widget: w, Cesium: C } = window.__svGlobe; const out = [];
         for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
-          if (p instanceof C.LabelCollection) for (let j = 0; j < p.length; j++) { const l = p.get(j); if (l.show && (l.text === 'Test' || l.text === 'Second')) out.push([l.text, l.pixelOffset.y]); } }
+          if (p instanceof C.LabelCollection) for (let j = 0; j < p.length; j++) { const l = p.get(j); if (l.show && /Test|Second/.test(l.text)) out.push(l.text); } }
         return out; })()"""
-    pg.wait_for_function(f"{offsets}.length === 2 && new Set({offsets}.map((o) => o[1])).size === 2", timeout=30000)
-    ys = dict(pg.evaluate(offsets))
-    assert ys["Second"] > ys["Test"] + 10                                     # the second one a line lower
+    pg.wait_for_function(f"JSON.stringify({shown}) === JSON.stringify(['Test · Second'])", timeout=30000)
 
 
 def test_follow_centres_the_camera_on_the_object(g3):
@@ -520,7 +519,7 @@ def test_two_cameras(g3multi):
     """Owner, 2026-11-16: the camera is Free or On the object (and From above, 2026-12-24); the hint follows the mode."""
     pg = g3multi
     seg = pg.locator(".globe3d-bar .g3-seg").first
-    assert seg.locator("button").all_inner_texts() == ["Free", "From above", "On the object"]
+    assert seg.locator("button").all_inner_texts() == ["Free", "From above", "From the side", "On the object"]
     pg.locator(".globe3d-bar .g3-cam-object").click()
     assert pg.evaluate("[window.__sv.state().ws.tabs[0].plots[0].followObject, window.__sv.state().ws.tabs[0].plots[0].camera ?? null]") == ["A", None]
     pg.wait_for_function(f"(() => {{ const c = {CAM}; return c.a > 0.999; }})()", timeout=20000)   # A in the middle
@@ -601,13 +600,12 @@ def test_finer_ground_arriving_does_not_blank_the_globe(g3multi):
 
 
 def test_primary_secondary_in_3d(g3multi):
-    """N7: in 3D the primary has a ring and the secondary a fainter one; a click on an object makes it the
-    primary (Shift+click the secondary); X swaps them while the view has the focus; the box shows the
-    closure and the aspect as the map does."""
+    """N7: a click on an object makes it the primary (Shift+click the secondary) and puts a thin ring around it - at rest there
+    is none, it covered the vehicle; X swaps them while the view has the focus; the box shows the closure and the aspect."""
     pg = g3multi
     rings = "window.__svGlobe.widget.scene.primitives._primitives.find((p) => p.length !== undefined && p.get && p.length && p.get(0).id && String(p.get(0).id).startsWith('ring-'))"
-    pg.wait_for_function(f"{rings}?.length === 2", timeout=20000)
-    assert pg.evaluate(f"[{rings}.get(0).id, {rings}.get(1).id]") == ["ring-A", "ring-B"]
+    pg.locator(".globe3d .rel-panel .rel-body").wait_for(timeout=20000)
+    assert not pg.evaluate(f"!!{rings}")
     assert "Aspect" in pg.locator(".globe3d .rel-panel .rel-body").inner_text()       # (closure: none, at the end of still tracks)
     # click on C: its place on the screen - asked again while the camera may still be settling (slow software GL)
     for _ in range(5):
@@ -622,6 +620,7 @@ def test_primary_secondary_in_3d(g3multi):
         except Exception:
             continue
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].primaryObject === 'C'", timeout=20000)
+    pg.wait_for_function(f"{rings}?.length === 1 && {rings}.get(0).id === 'ring-C'", timeout=20000)
     pg.keyboard.press("x")                                     # the click gave the view the focus
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].primaryObject === 'B'", timeout=20000)
     assert pg.evaluate("window.__sv.state().ws.tabs[0].plots[0].relatedObjects[0]") == "C"

@@ -66,7 +66,7 @@ import { copyForConfluence, dragOutEnd, dragOutStart, sendToConfluence } from ".
 import { addToReport } from "../reportDoc";
 import { insteadItem } from "../instead";
 import { spanMenuItems } from "../spanActions";
-import { highlightItems, lineMenuItems, otherPlotsOf } from "../lineMenu";
+import { byRecordingItem, highlightItems, lineMenuItems, otherPlotsOf } from "../lineMenu";
 import { flatSub } from "../menuRows";
 import { plotHandles } from "../plotHandles";
 
@@ -241,6 +241,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
       SEP, heading(t("legend")), ...legendItems(),
       // MR3: two or more recordings in the plot - one of them in its colour, the rest thin grey (UI only); three or
       // more: their envelope (the existing env view) instead of a line each
+      ...((x) => (x.length ? [SEP, ...x] : []))(byRecordingItem(plot.id)),
       ...(hl.length ? [SEP, heading(t("mrcHighlight")), ...hl,
         ...(plotRecordings().length >= 3 ? [{ cmd: "plot-envelope", label: t("mrcEnvelope"), run: () => actions.setPlotMode(plot.id, "env") }] : [])] : []),
     ];
@@ -716,7 +717,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
             onBlur={(e) => { actions.renamePlot(plot.id, e.target.value.trim()); setEditingTitle(false); }}
             onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setEditingTitle(false); }} />
         ) : titleShown && (
-          <button className="plot-title" onDoubleClick={() => setEditingTitle(true)} title={title}>{title}</button>
+          <button className="plot-title" onDoubleClick={() => setEditingTitle(true)} title={plot.hint ? `${title}\n${plot.hint}` : title}>{title}</button>
         )}
         {/* B1: the card's meta - how many lines and whether a second value axis is used (muted) */}
         {metaText && <span className="plot-meta">{metaText}</span>}
@@ -831,7 +832,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                 <button className={`iconbtn sm obj-eye${o.hidden ? "" : " on"}`} aria-pressed={!o.hidden}
                   title={`${t(o.hidden ? "objShowOnMap" : "objHideOnMap")} · ${t("objOnlyThisHint")}`} aria-label={`${t(o.hidden ? "objShowOnMap" : "objHideOnMap")}: ${o.name}`}
                   onClick={(e) => actions.toggleObjectHidden(plot.id, o.id, e.altKey)}>{o.hidden ? "◌" : "◉"}</button>
-                <button className="obj-chip-main" onClick={() => useApp.setState({ objectDialog: { plotId: plot.id, objectId: o.id } })} title={t("objEdit")}>
+                <button className="obj-chip-main" onClick={() => useApp.setState({ objectDialog: { plotId: plot.id, objectId: o.id } })} title={o.id.includes("-fall-") ? `${t("fallTip")}\n${t("objEdit")}` : t("objEdit")}>
                   <img src={iconSvg(shownKind(o, useApp.getState().runs), o.color)} alt="" width={16} height={16} />{o.name}
                 </button>
                 {noPos.includes(o.id) && <span className="obj-no-position" title={t("objNoPositionWhy")}>{t("objNoPositionChip")}</span>}

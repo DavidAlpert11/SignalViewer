@@ -61,6 +61,12 @@ describe("the colour rule for made signals", () => {
     expect(p.signals.every((s) => s.autoStyle === undefined)).toBe(true);
     expect(recordingLook({ ...p, signals: p.signals }, runs, "sim", "#888")?.get("derived/e2.roll")).toEqual({ color: "#888", widthMul: 0.5 });
   });
+  it("by recording by hand: the files' colours and a style by name, as in a comparison", () => {
+    const p: Plot = { id: "p", title: "", byRecording: true, signals: [line("derived/e.roll"), line("derived/twice"), line("derived/e2.roll")] };
+    colorLines(p, runs, initialWorkspace());
+    expect(p.signals.map((s) => s.color)).toEqual([A, A, B]);
+    expect(p.signals.map((s) => s.autoStyle)).toEqual(["solid", "dot", "dashdot"]);
+  });
   it("one of no recording keeps its name's colour rule", () => {
     const p: Plot = { id: "p", title: "", signals: [line("sim/Roll"), line("flt/Roll"), line("derived/diff")] };
     colorLines(p, runs, initialWorkspace());

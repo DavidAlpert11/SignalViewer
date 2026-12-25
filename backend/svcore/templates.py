@@ -287,7 +287,7 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                                        "tail", "tailGhost", "attAz", "attEl", "attRelative",
                                        # FI 3: a histogram's bins, a contour's bands, a spectrogram's range, the axes'
                                        # limits, where the names go - a prepared layout shows them as saved
-                                       "histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW",
+                                       "histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW", "byRecording",
                                        "rowSpan", "colSpan",                # LY4: a plot over several cells
                                        *MAP_LOOK)
                     if tp.get(k) is not None}}

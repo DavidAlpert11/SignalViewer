@@ -28,9 +28,12 @@ export function navFirst(ch: ChainResult): boolean {
   return n.times !== null ? n.times > 1.5 : n.max > 5 * Math.max(n.usual, 0.5);
 }
 
+/** The step after this one in his order, of those the recording has a tab for. */
+export const stepAfter = (s: CheckStep, have: CheckStep[]): CheckStep | null => ORDER.slice(ORDER.indexOf(s) + 1).find((x) => have.includes(x)) ?? null;
+
 export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], lang: Lang): Answer | null {
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
-  const after = (s: CheckStep) => ORDER.slice(ORDER.indexOf(s) + 1).find((x) => have.includes(x)) ?? null;
+  const after = (s: CheckStep) => stepAfter(s, have);
   if (step === "look") return null;                      // any recording: the server's own line (RunAnswerBar LookLine)
   if (step === "map") {
     const a = ch.answer;
@@ -66,7 +69,7 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
     return { head: head.join(" "), lead: lead.join(" "), short: short.replace(/\.$/, ""), next };
   }
   const els = ch.stages[step]?.elements ?? [];
-  if (!els.length) return null;
+  if (!els.length) return { head: t("raNotJudged"), lead: "", short: "", next: after(step) };
   const by = (st: string) => els.filter((e) => e.status === st);
   const off = [...by("error"), ...by("limit"), ...by("doubt")];
   // a check's reasons are joined by "; ": the first is the headline, the second its reason under it, the rest the report's

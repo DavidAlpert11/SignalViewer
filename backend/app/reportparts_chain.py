@@ -496,13 +496,14 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
     if not v.get("u"):                                   # no unit known: none written (not "—")
         t = t.replace(" {u}", "")
     try:
-        # Hebrew counts once in its own words ("פעם אחת", not "1 פעמים"); English writes 1×
-        return _ONCE_HE.sub("פעם אחת", t.format(**vals)) if lang == "he" else t.format(**vals)
+        # once in words, in both languages ("פעם אחת", not "1 פעמים"); "1×" beside a command was read as a factor
+        return _ONCE_HE.sub("פעם אחת", t.format(**vals)) if lang == "he" else _TIMES.sub(lambda m: "once" if m[1] == "1" else m[1] + " times", t.format(**vals))
     except (KeyError, IndexError):
         return t
 
 
 _ONE = {"modeChains": "c", "ctrlModes": "n", "unitsOk": "n"}      # the count that decides a reason's singular form (`<code>1`)
+_TIMES = re.compile(r"(?<![\d.,])(\d+)×")
 _ONCE_HE = re.compile(r"(?<![\d.,])1 פעמים")
 
 

@@ -378,7 +378,7 @@ export interface TplPlot extends TplMapLook { title: string; mode?: string; xSig
   /** MT1 / N5: the map's own trail; N11: the attitude view's camera */
   tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
   /** FI 3: the plot's own settings; the order marks' speed signal by name and slot */
-  histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
+  byRecording?: boolean; histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
   /** NC2-A: a cell left empty on purpose: stays when the template opens */
   empty?: boolean;
   legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { name: string; slot?: string; unit: "rpm" | "hz"; blades?: number };
@@ -424,7 +424,7 @@ interface ResolvedTab {
   plots: (TplMapLook & { title: string; mode?: string; xSignal?: string | null; xyAlign?: string; fftWindow?: string; fftMethod?: string; fftLog?: boolean; fftFilters?: boolean;
     specN?: number; caption?: string; ylim?: [number, number] | null; tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
     refs?: TplRefs;
-    histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
+    byRecording?: boolean; histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
     legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { sig: string; unit: "rpm" | "hz"; blades?: number };
     signals: { sig: string; color: string | null; width?: number; scale?: number; offset?: number; state?: boolean | null; tOffset?: number | null;
       label?: string | null; limits?: { lo?: number | null; hi?: number | null }; axis?: "right"; lineStyle?: TplSignal["lineStyle"] }[];

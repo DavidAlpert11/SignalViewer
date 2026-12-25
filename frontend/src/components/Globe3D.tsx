@@ -1,4 +1,4 @@
-import { placeLabels, type PlacedLabel } from "../declutter";
+import { joinNames, placeLabels, type PlacedLabel } from "../declutter";
 import { useVectors } from "../mapVectors";
 import { pathThin } from "../thin";
 import { boundsOf, isMyMap, layerMaxZoom, myMapAttribution, useLayerDown } from "../mapLayers";
@@ -12,11 +12,11 @@ import { runsDataKey } from "../values";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css";
 import { api, type MovingParts } from "../api";
-import { modelFields, requestMesh, useMeshVersion } from "../placeModel";
+import { cornerNormals, modelFields, requestMesh, useMeshVersion } from "../placeModel";
 import { actions, activeTab, mapGhost, mapSpan, pickPath, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
 import { sunMoment } from "../sun";
 import { isPhotoBase, useMapBase, isOwnBase, tileSrc } from "../mapBase";
-import { globeImage, mapAbove, mapCameraNow, mapFly, mapLook, mapObjectAt, type FlyTarget } from "../globeBridge";
+import { globeImage, mapSeen, mapCameraNow, mapFly, mapLook, mapObjectAt, type FlyTarget } from "../globeBridge";
 import { nearestPlace, placeIconSvg, placesBounds, shownPlaces } from "../places";
 import { fmtCoord, fmtHud } from "../mapDefaults";
 import { fmtNum, useT } from "../i18n";
@@ -40,7 +40,7 @@ import { errorAlong, errorColor } from "../relation";
 import { loadRunModes } from "../runModes";
 import { anglesAt, movingRun, shownKind, statedReach } from "../movingParts";
 import { ownGlb } from "../ownVehicle";
-import { poleOf, reachOf, sceneOf } from "../sceneSize";
+import { poleOf, reachOf, ringSize, sceneOf, standsStill } from "../sceneSize";
 import { depthOf, reliefLines, sideOf, sideRange } from "../relief";
 import { bodyTint, cesiumLoaded, fitRange, FLY_MS, heightAt, loadCesium, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, softwareWebGL, spanOf, TERRAIN_SIZE, turnParts, TRACK_POINTS, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
 
@@ -135,6 +135,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const kindKey = objects.map((o) => `${o.kind}${o.kindSet ? "!" : ""}`).join("|");
   const objLook = objects.map((o) => [o.id, o.kind, o.kindSet ? 1 : 0, o.color, o.name, o.size, o.trail, o.altRef, angleUnitOf(o, allObjs), o.track, derivedAttitude(o, allObjs), o.model ? JSON.stringify(modelFields(o.model)) : ""].join(":")).join("|");
   const [tracks, setTracks] = useState<Record<string, Track3>>({});
+  const clean = !!plot.clean;                             // a picture for others: no names, rings, events, distances or boxes
+  // the objects chosen by a press on the map (the compared one too, with Shift): only they and the followed one have a ring
+  const [chosen, setChosen] = useState<string[]>([]);
   const moving = useRef<Map<string, MovingParts>>(new Map());
   // INS-L: how large the scene is - the poles and the models follow it (sceneSize.ts)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -145,12 +148,16 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const ownModels = useRef(new WeakMap<object, string[]>());   // the models of a person's own file: the parts of it that can turn
   const ownReach = useRef(new WeakMap<object, number>());   // a model's half size as its file has it
   const reaches = useRef(new Map<string, number>());        // each object's half size as drawn (m)
-  /** the camera sits on an object from here: 15 m, down to 4 for a small one - it is to be looked at from close by */
-  const sitAt = (id: string) => Math.max(4, Math.min(SIT_M, 4 * (reaches.current.get(id) ?? SIT_M)));
+  // a person's own file on a point that does not move (a building): its true size at every distance, and never hidden
+  const still = useRef(new Set<string>());
+  /** the camera sits on an object from here: 15 m, down to 4 for a small one - it is to be looked at from close by; nobody sits on a building */
+  const sitAt = (id: string) => still.current.has(id) ? 0 : Math.max(4, Math.min(SIT_M, 4 * (reaches.current.get(id) ?? SIT_M)));
   /* per object, built once (when the objects or their data change) and only moved as time passes:
      rebuilding lines, colours (materials) and labels every frame held playback below 1 fps */
   interface Drawn { idx: number[]; pos: import("cesium").Cartesian3[]; full: import("cesium").Polyline | null; part: import("cesium").Polyline | null;
     fullMat: import("cesium").Material | null; label: import("cesium").Label | null;
+    /** its name is asked for now (one of a few at one place is written with the others: joinNames) */
+    named?: boolean; name?: string; joined?: boolean;
     recent?: import("cesium").Polyline | null; drop?: import("cesium").Polyline | null; disc?: import("cesium").PointPrimitive | null;
     /** a coloured track: one line per stretch of one colour (a, b: its points in pos), each with its faint whole copy */
     runs?: { a: number; b: number; line: import("cesium").Polyline; faint: import("cesium").Polyline }[] }
@@ -263,7 +270,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         const pickAt = (e: { position: import("cesium").Cartesian2 }, second: boolean) => {
           const got = w.scene.pick(e.position) as { id?: unknown; primitive?: { id?: unknown } } | undefined;
           const id = typeof got?.id === "string" ? got.id : typeof got?.primitive?.id === "string" ? got.primitive.id : null;
-          if (id) pickRef.current(id.startsWith("ring-") ? id.slice(5) : id, second);
+          if (id) pickRef.current(id.startsWith("ring-") ? id.slice(5) : id, second); else if (!second) setChosen((c) => (c.length ? [] : c));
           rootFocus.current();                              // its keys (Q / X) work after a click
         };
         h.setInputAction((e: { position: import("cesium").Cartesian2 }) => pickAt(e, true), Cz.ScreenSpaceEventType.LEFT_CLICK, Cz.KeyboardEventModifier.SHIFT);
@@ -545,27 +552,39 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       lastDeclutter = now;
       // R48-E2: two objects at one point (a comparison's two flights at take-off) print their names over each other:
       // a name that would touch an earlier one moves down a line (screen space, so it follows the camera)
+      // - and objects at one place are named together, in one label
       let moved = false;
-      const placed: { x: number; y: number; w: number; h: number }[] = [], points: { x: number; y: number }[] = [];
+      const placed: { x: number; y: number; w: number; h: number }[] = [], points: { x: number; y: number }[] = [], named: { d: Drawn; p: { x: number; y: number } }[] = [];
       for (const d of G.drawn.values()) {
-        const l = d.label;
-        if (!l?.show) continue;
-        const p = cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position);
-        if (!p) continue;
+        const p = d.label && d.named ? cz.SceneTransforms.worldToWindowCoordinates(w.scene, d.label.position) : undefined;
+        if (p) { named.push({ d, p }); points.push(p); }
+      }
+      const said = joinNames(named.map(({ d, p }) => ({ ...p, name: d.name ?? "" })));
+      named.forEach(({ d }, i) => {
+        const l = d.label!, text = said[i];
+        d.joined = text === null;
+        if (l.show !== !d.joined) { l.show = !d.joined; moved = true; }
+        if (text !== null && l.text !== text) { l.text = text; moved = true; }
+      });
+      if (sizeRings.current(w)) moved = true;
+      for (const { d, p } of named) {
+        const l = d.label!;
+        if (d.joined) continue;
         const wpx = l.text.length * 6.4 + 8, hpx = 15;
         let dy = -22;
         const rect = () => ({ x: p.x + 22, y: p.y + dy - hpx / 2, w: wpx, h: hpx });
         let r = rect();
         for (let k = 0; k < 8 && placed.some((b) => r.x < b.x + b.w && b.x < r.x + r.w && r.y < b.y + b.h && b.y < r.y + r.h); k++) { dy += hpx; r = rect(); }
-        placed.push(r); points.push(p);
+        placed.push(r);
         if (l.pixelOffset.y !== dy) { l.pixelOffset = new cz.Cartesian2(22, dy); moved = true; }
       }
       // a distance on a line gives way to the names (two objects at one point: the relation box says it)
       for (let k = 0; G.linkLabels && k < G.linkLabels.length; k++) {
         const l = G.linkLabels.get(k), p = String(l.id ?? "").startsWith("distance ") ? cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position) : undefined;
         if (!p) continue;
-        const wpx = l.text.length * 6.4, free = !points.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 20)
-          && !placed.some((b) => p.x < b.x + b.w && b.x < p.x + wpx && p.y - 12 < b.y + b.h && b.y < p.y + 4);
+        const wpx = l.text.length * 6.4, x0 = p.x - wpx / 2, free = !points.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 20)
+          && !placed.some((b) => x0 < b.x + b.w && b.x < x0 + wpx && p.y - 12 < b.y + b.h && b.y < p.y + 4);
+        if (free) placed.push({ x: x0, y: p.y - 12, w: wpx, h: 16 });            // (the modes' names keep off it)
         if (free) crowded.current.delete(String(l.id)); else crowded.current.add(String(l.id));
         if (l.show !== free) { l.show = free; moved = true; }
       }
@@ -575,12 +594,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       // above - clear of the objects' markers and names (the name "Copter" sat on its own model, "STABILIZE" on the
       // vehicle); with no place free it is hidden (its dot stays, hover names it)
       const obstacles = placed.map((r) => ({ ...r }));
-      for (const d of G.drawn.values()) {
-        const l = d.label;
-        if (!l?.show) continue;
-        const p = cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position);
-        if (p) obstacles.push({ x: p.x - 20, y: p.y - 20, w: 40, h: 40 });          // the model, at its least size
-      }
+      for (const p of points) obstacles.push({ x: p.x - 20, y: p.y - 20, w: 40, h: 40 });          // the model, at its least size
       const labels: import("cesium").Label[] = [];
       const want: PlacedLabel[] = [];
       for (let i = 0; i < G.eventLabels.length; i++) {
@@ -633,6 +647,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           });
           if (!alive || w.isDestroyed()) return;
           m.show = false;
+          m.readyEvent.addEventListener(() => updateRef.current());       // its own size is known only now
           if (own) { ownModels.current.set(m, own.parts); m.readyEvent.addEventListener(() => URL.revokeObjectURL(own.url)); }
           w.scene.primitives.add(m);
           S.models.set(o.id, m);
@@ -706,9 +721,10 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           fillColor: cz.Color.WHITE, showBackground: true, backgroundColor: col.withAlpha(0.75), backgroundPadding: new cz.Cartesian2(4, 2),
           pixelOffset: new cz.Cartesian2(0, 16), horizontalOrigin: cz.HorizontalOrigin.CENTER, verticalOrigin: cz.VerticalOrigin.CENTER, disableDepthTestDistance: Number.POSITIVE_INFINITY }));
       }
-      d.label = S.labels.add({ position: pos[0] ?? cz.Cartesian3.ZERO, text: visualOrder(o.name), font, fillColor: cz.Color.WHITE, show: false,
+      d.label = S.labels.add({ position: pos[0] ?? cz.Cartesian3.ZERO, text: visualOrder(o.name) || " ", font, fillColor: cz.Color.WHITE, show: false,
         outlineColor: cz.Color.fromCssColorString("#0b1118"), outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE,
         pixelOffset: new cz.Cartesian2(22, -22), disableDepthTestDistance: Number.POSITIVE_INFINITY });
+      d.name = visualOrder(o.name);
       S.drawn.set(o.id, d);
     }
     updateRef.current();
@@ -761,7 +777,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     const pts = new cz.PointPrimitiveCollection(), labs = new cz.LabelCollection();
     S.events = w.scene.primitives.add(pts);
     S.eventLabels = w.scene.primitives.add(labs);
-    if (plot.showEvents === false) { w.scene.requestRender(); return; }
+    if (plot.showEvents === false || clean) { w.scene.requestRender(); return; }
     const font = `500 11px ${getComputedStyle(document.body).fontFamily}`;
     const col = { error: "#e5534b", warning: "#f2a93b", mode: "#4f8cff" } as Record<string, string>;
     for (const o of objects) {
@@ -791,7 +807,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     }
     w.scene.requestRender();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, tracks, objKey, objLook, logs, plot.showEvents, checkModes, refId]);
+  }, [cz, tracks, objKey, objLook, logs, plot.showEvents, checkModes, refId, clean]);
   const hasEvents = objects.some((o) => (logs[o.lat.slice(0, o.lat.indexOf("/"))]?.events.length ?? 0) > 0);
   const eventsOn = plot.showEvents ?? (hasEvents || !!chainModes?.length);
   const canEvents = hasEvents || !!chainModes?.length || !!refInfo?.signals.some((s) => s.labels);      // (a state with names: its changes)
@@ -829,8 +845,14 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             const sphere = cz.BoundingSphere.fromVertices(mesh.vertices);
             // IN6: a model with colours (its materials) - a geometry instance per colour; else one in the place's colour
             const parts = mesh.parts?.length ? mesh.parts : [{ color: "", start: 0, count: mesh.indices.length }];
+            const corners = (pt: (typeof parts)[number]) => {
+              const c = cornerNormals(mesh, pt.start, pt.count);
+              return c && new cz.Geometry({ attributes: { position: new cz.GeometryAttribute({ componentDatatype: cz.ComponentDatatype.DOUBLE, componentsPerAttribute: 3, values: c.positions }),
+                normal: new cz.GeometryAttribute({ componentDatatype: cz.ComponentDatatype.FLOAT, componentsPerAttribute: 3, values: c.normals }) } as unknown as import("cesium").GeometryAttributes,
+                indices: Uint32Array.from({ length: pt.count }, (_, i) => i), primitiveType: cz.PrimitiveType.TRIANGLES, boundingSphere: sphere });
+            };
             const instances = parts.map((pt) => new cz.GeometryInstance({
-              geometry: cz.GeometryPipeline.computeNormal(new cz.Geometry({
+              geometry: corners(pt) ?? cz.GeometryPipeline.computeNormal(new cz.Geometry({
                 attributes: { position: new cz.GeometryAttribute({ componentDatatype: cz.ComponentDatatype.DOUBLE, componentsPerAttribute: 3, values: pos }) } as unknown as import("cesium").GeometryAttributes,
                 indices: new Uint32Array(mesh.indices.slice(pt.start, pt.start + pt.count)), primitiveType: cz.PrimitiveType.TRIANGLES, boundingSphere: sphere })),
               attributes: { color: cz.ColorGeometryInstanceAttribute.fromColor(pt.color ? cz.Color.fromCssColorString(pt.color) : col) } }));
@@ -898,12 +920,13 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           disableDepthTestDistance: Number.POSITIVE_INFINITY, translucencyByDistance: new cz.NearFarScalar(5e4, 1, 4e5, 0) });
       }
     }
+    G.labels!.show = !clean;
     (window as unknown as { __svBodiesDrawn?: string[] }).__svBodiesDrawn = bodies;   // for tests
     (window as unknown as { __svModelsDrawn?: string[] }).__svModelsDrawn = models;     // for tests: the 3D models whose mesh is in the scene
     (window as unknown as { __svPlacesDrawn?: string[] }).__svPlacesDrawn = placesRef.current.map((p) => p.name);   // for tests
     w.scene.requestRender();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, placesKey, lightMode, meshVer, pole]);
+  }, [cz, placesKey, lightMode, meshVer, pole, clean]);
 
   /* P7 (P9.3 makes every camera change fly): the one camera flight of this view - to a place, a saved view,
      a typed position. A flight leaves On the object for Free (the user then looks around). */
@@ -1042,8 +1065,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, tracks, errKey, lightMode]);
 
-  const aboveRef = useRef(plot.mode === "geo");
+  const viewRef = useRef<"angle" | "above" | "side">(plot.mode === "geo" ? "above" : "angle");      // how the next Fit looks at the tracks
   const [above, setAbove] = useState(false);              // the camera looks straight down now (MapScale)
+  const [level, setLevel] = useState(false);              // ... or level, from the side
   // a track is never cut by the ground it lies on: from above nothing is behind the terrain, and a track with no height of its
   // own is drawn on it (2 m over heights finer than the ground's own triangles: pieces of it went under)
   const onGround = objects.length > 0 && !objects.some((o) => o.alt);
@@ -1075,11 +1099,13 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // wide, short plot sees 33° up and down: 2.6 radii cut a drive's far end), and no farther than that - a 1.5 km
     // floor left a small flight a speck
     // WA-7: a run read in space is seen from its side, low - its heights and its curtain show; from the south otherwise
-    const refTrack = plot.relief ? tracks[pairOf(plot).primary ?? ""] : undefined, side = refTrack ? sideOf(refTrack) : null;
+    // - and any track by the bar's Side view, nearly level: its heights are read as on paper
+    const flat = viewRef.current === "side";
+    const refTrack = plot.relief || flat ? tracks[pairOf(plot).primary ?? ""] ?? (flat ? Object.values(tracks)[0] : undefined) : undefined, side = refTrack ? sideOf(refTrack) : null;
     // the owner, 2026-12-24: every map can be seen from above (north up) - by the bar's camera, and so opens one saved flat
-    const above = aboveRef.current;
+    const above = viewRef.current === "above";
     w.camera.flyToBoundingSphere(bs, { duration: fitFlies.current && !reducedMotion() ? 1.2 : 0,
-      offset: new cz.HeadingPitchRange(above ? 0 : side ?? 0, cz.Math.toRadians(above ? -90 : side === null ? -35 : -24),
+      offset: new cz.HeadingPitchRange(above ? 0 : side ?? 0, cz.Math.toRadians(above ? -90 : flat ? -8 : side === null ? -35 : -24),
         above || side === null ? fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight) : sideRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, depthOf(refTrack!, side))) });
     scene3.current.fitted = framed.current = true;
     fitFlies.current = true;                              // P9: every later Fit flies there
@@ -1155,7 +1181,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       const m = S.models.get(o.id);
       // FI 17: no place at this time (before / after the track, a gap in it) - the glow of the last 10 s, the drop
       // line and its disc go too, or they stay where the last place drew them (pieces of trail left behind)
-      const hideNow = () => { if (m) m.show = false; for (const x of [d.label, d.recent, d.drop, d.disc]) if (x) x.show = false; };
+      const hideNow = () => { if (m) m.show = false; d.named = false; for (const x of [d.label, d.recent, d.drop, d.disc]) if (x) x.show = false; };
       if (!p) { hideNow(); continue; }
       // values at the time, by the nearest samples (altitude / attitude)
       let lo = 0, hi = tr.t.length - 1;
@@ -1187,19 +1213,20 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           cz.Transforms.localFrameToFixedFrameGenerator("north", "west"));
         const mv = moving.current.get(o.id);
         if (m.ready && !ownReach.current.has(m)) ownReach.current.set(m, m.boundingSphere.radius);     // (still at scale 1)
-        const mine = ownReach.current.get(m);
+        const mine = ownReach.current.get(m), own = ownModels.current.has(m);
+        if (own && standsStill(tr)) still.current.add(o.id); else still.current.delete(o.id);
         if (mine) {
-          const reach = ownModels.current.has(m) ? mine : reachOf(mine, sceneRef.current.size, statedReach(o, st.runs));
+          const reach = own ? mine : reachOf(mine, sceneRef.current.size, statedReach(o, st.runs));
           reaches.current.set(o.id, reach);
           if (m.scale !== reach / mine) m.scale = reach / mine;
         }
-        m.minimumPixelSize = Math.round((o.size ?? 26) * (follow === o.id ? MODEL_PX_NEAR : MODEL_PX));
+        m.minimumPixelSize = still.current.has(o.id) ? 0 : Math.round((o.size ?? 26) * (follow === o.id || level ? MODEL_PX_NEAR : MODEL_PX));     // (from the side the wings are edge on: only a slim body is seen)
         if (mv && m.ready) turnParts(cz, m, anglesAt(mv, tNow));
         m.show = true;
       }
       const g = tr.ground ? lerp(tr.ground[lo], tr.ground[hi]) : NaN;
       const agl = Number.isFinite(g) ? h - g : null;
-      if (d.label) { d.label.position = pos; d.label.show = useApp.getState().mapPrefs.names !== "hidden"; }   // P8: Names on the Map
+      if (d.label) { d.label.position = pos; d.named = namesOn; d.label.show = d.named && !d.joined; }
       const { gs, vs } = ratesAt(o, tr, tNow);
       states.set(o.id, { id: o.id, name: o.name, color: o.color, pos, lat: p.lat, lon: p.lon, alt: h, agl, hdg: p.heading,
         pitch: tr.pitch ? cz.Math.toDegrees(pitch) : null, roll: tr.roll ? cz.Math.toDegrees(roll) : null, gs, vs });
@@ -1230,7 +1257,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       // the distance kept on the object is the camera's in the object's frame (a jump of the time moves the
       // frame with it); entering, the distance to it
       const onIt = !cz.Matrix4.equals(cam.transform, cz.Matrix4.IDENTITY);
-      const range = Math.max(1, onIt ? cz.Cartesian3.magnitude(cam.position) : cam.positionCartographic ? cz.Cartesian3.distance(cam.positionWC, fs.pos) : 2000);
+      const range = Math.max(still.current.has(fs.id) ? 1.15 * (reaches.current.get(fs.id) ?? 1) : 1, onIt ? cz.Cartesian3.magnitude(cam.position) : cam.positionCartographic ? cz.Cartesian3.distance(cam.positionWC, fs.pos) : 2000);
       cam.lookAt(aimPoint(fs), turned(fs, cam, range));
     }
     if (!follow) {
@@ -1268,7 +1295,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       const m = S.models.get(id);
       if (m && ck) m.show = !(id === ck.id || cz.Cartesian3.distance(q.pos, ck.pos) < sitAt(ck.id) * 4 / 3);
       const dr = S.drawn.get(id);
-      if (dr?.label && ck && id === ck.id) dr.label.show = false;
+      if (dr?.label && ck && id === ck.id) dr.named = dr.label.show = false;
     }
     // P9: the models' shadows only while the camera is on an object: from far they are a pixel, and the shadow
     // pass is the effects' largest cost
@@ -1295,7 +1322,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     const rel: Readout["rel"] = [];
     const related = (plot.relatedObjects?.length ? plot.relatedObjects : pair.secondary ? [pair.secondary] : []).filter((id) => id !== primary?.id).slice(0, 2);
     // the relation box's Lines: the pair (and a third object), the reference to every object, or none
-    const lined = plot.relLines === "off" ? [] : plot.relLines === "all" ? [...states.keys()].filter((id) => id !== primary?.id && !objects.find((o) => o.id === id)?.aim) : related;
+    const lined = plot.relLines === "off" || clean ? [] : plot.relLines === "all" ? [...states.keys()].filter((id) => id !== primary?.id && !objects.find((o) => o.id === id)?.aim) : related;
     S.links?.removeAll();
     S.linkLabels?.removeAll();
     if (primary) {
@@ -1321,7 +1348,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     }
     const link = (a: ObjState, b: ObjState, color: string, text: string) => {
       S.links?.add({ positions: [a.pos, b.pos], width: 2, material: linkMat(cz.Color.fromCssColorString(color)) });
-      S.linkLabels?.add({ id: `distance ${a.id} ${b.id}`, show: !crowded.current.has(`distance ${a.id} ${b.id}`), position: cz.Cartesian3.midpoint(a.pos, b.pos, new cz.Cartesian3()), text,
+      S.linkLabels?.add({ id: `distance ${a.id} ${b.id}`, show: !crowded.current.has(`distance ${a.id} ${b.id}`), position: cz.Cartesian3.midpoint(a.pos, b.pos, new cz.Cartesian3()), text, horizontalOrigin: cz.HorizontalOrigin.CENTER,
         font: `600 12px ${getComputedStyle(document.body).fontFamily}`, fillColor: cz.Color.WHITE, outlineColor: cz.Color.fromCssColorString("#0b1118"),
         outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE, disableDepthTestDistance: Number.POSITIVE_INFINITY });
     };
@@ -1330,13 +1357,13 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       if (q) link(primary!, q, q.color, fmtDistance(cz.Cartesian3.distance(primary!.pos, q.pos), st.lang));
     }
     // N10: from the object it is aimed from (else the primary) to each point aimed at, with the distance over the ground
-    for (const o of plot.relLines === "off" ? [] : objects) {
+    for (const o of plot.relLines === "off" || clean ? [] : objects) {
       const q = o.aim ? states.get(o.id) : undefined, from = q && (states.get(o.aimFrom ?? "") ?? primary);
       if (!q || !from || from.id === q.id || related.includes(q.id)) continue;
       link(from, q, q.color, visualOrder(t("aimDist", { d: fmtDistance(groundDistance(from.lat, from.lon, q.lat, q.lon), st.lang), name: q.name })));
     }
     // the second cursor: where each object was at it, marked 2 (the object itself stands at the first)
-    if (cur.on && cur.dual && cur.t2 !== null && own === null) for (const o of objects) {
+    if (cur.on && cur.dual && cur.t2 !== null && own === null && !clean) for (const o of objects) {
       const tr = tracks[o.id], tt = tr && !o.aim ? trackTime(tr, cur.t2, false) : NaN, p = tr && Number.isFinite(tt) ? objectAt(tr, tt, angleUnitOf(o, allObjs)) : null;
       if (!p) continue;
       let i = 0;
@@ -1350,15 +1377,16 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // further it is under a pixel, and a see-through surface is not free on a slow graphics card)
     if (errPrim.current) errPrim.current.show = !!primary && cz.Cartesian3.distance(cam.positionWC, primary.pos) < 3000;
     setReadout(primary ? { primary, rel } : null);
-    // N7: a ring round the primary, a fainter one round the secondary
+    // a thin ring around the object chosen on the map (dashed lines tell the compared one) and the one the camera is on - none at rest:
+    // around every first object it covered the vehicle a person came to look at
     S.rings?.removeAll();
     const amber = cz.Color.fromCssColorString(getComputedStyle(document.documentElement).getPropertyValue("--amber").trim() || "#d29922");
-    for (const [id, second] of [[pair.primary, false], [pair.secondary, true]] as const) {
+    for (const id of clean || plot.showRings === false ? [] : new Set([follow, ...chosen])) {
       const q = id ? states.get(id) : undefined;
-      if (!q) continue;
-      S.rings?.add({ id: `ring-${id}`, position: q.pos, pixelSize: second ? 40 : 46, color: cz.Color.TRANSPARENT,
-        outlineColor: second ? amber.withAlpha(0.55) : amber, outlineWidth: second ? 2 : 3, disableDepthTestDistance: Number.POSITIVE_INFINITY });
+      if (q) S.rings?.add({ id: `ring-${id}`, position: q.pos, show: false, color: cz.Color.TRANSPARENT, outlineColor: id === pair.secondary && id !== follow ? amber.withAlpha(0.6) : amber, outlineWidth: 1.5,
+        disableDepthTestDistance: Number.POSITIVE_INFINITY });
     }
+    sizeRings.current(w);
     w.scene.requestRender();
   };
   // N6 (the flat map's, 2026-12-24): *Track up* - the heading points up, from straight above to begin with (tilted after, it stays
@@ -1376,6 +1404,19 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     upFresh.current = false;
     return new cz!.HeadingPitchRange(h, p, range);
   };
+  /** the rings stand clear of the models as they are drawn now (the camera moves without an update); true: one changed */
+  const sizeRings = useRef<(w: import("cesium").CesiumWidget) => boolean>(() => false);
+  sizeRings.current = (w) => {
+    const rings = scene3.current.rings, c = w.camera, tan = Math.tan(((c.frustum as import("cesium").PerspectiveFrustum).fovy ?? 0.7) / 2), H = w.canvas.clientHeight, side = Math.min(H, w.canvas.clientWidth);
+    let changed = false;
+    for (let i = 0; cz && rings && i < rings.length; i++) {
+      const r = rings.get(i), id = String(r.id).slice(5), m = scene3.current.models.get(id);
+      const px = ringSize(m ? reaches.current.get(id) ?? 0 : 0, m?.minimumPixelSize ?? 0, H / Math.max(1e-6, 2 * cz.Cartesian3.distance(c.positionWC, r.position) * tan), side);
+      if (r.show !== (px !== null) || (px !== null && Math.abs(r.pixelSize - px) > 1)) { r.show = px !== null; if (px !== null) r.pixelSize = px; changed = true; }
+    }
+    return changed;
+  };
+  const namesOn = !clean && (plot.showNames ?? mapNames !== "hidden");      // this map's Tools, else Settings (P8)
   const updateRef = useRef(update);
   updateRef.current = update;
   const lastStates = useRef<Map<string, ObjState>>(new Map());
@@ -1385,6 +1426,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const pick = (id: string, second: boolean) => {
     if (!objects.some((o) => o.id === id)) return;
     const cur = pairOf(plot);
+    setChosen(second && cur.primary ? [cur.primary, id] : [id]);
     if (second) { if (id !== cur.primary) actions.setObjectPair(plot.id, cur.primary, id); }
     else if (id !== cur.primary) actions.setObjectPair(plot.id, id, id === cur.secondary ? cur.primary : cur.secondary);
   };
@@ -1420,22 +1462,24 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     } else if (k === "+" || k === "=") zoom3d(1);
     else if (k === "-" || k === "_") zoom3d(-1);
     else if (k === "0" || (k === " " && useApp.getState().spaceDoes === "fit")) fitFree();          // Space fits, as on a time plot
-    else if (kl === "t" && objects.length) fitFree(!above);
+    else if (kl === "t" && objects.length) fitFree(above ? "angle" : "above");
     else if (kl === "f" && objects.length) actions.setMapCamera(plot.id, plot.followObject ? null : (objects.some((o) => o.id === cur.primary) ? cur.primary : objects[0].id));
     else if (kl === "q" && objects.length > 1) {
       const i = objects.findIndex((o) => o.id === cur.primary);
       const next = objects[(i + (e.shiftKey ? -1 : 1) + objects.length) % objects.length].id;
       actions.setObjectPair(plot.id, next, next === cur.secondary ? cur.primary : cur.secondary);
+      setChosen([next]);
     } else if (kl === "x" && objects.length > 1 && cur.secondary) actions.setObjectPair(plot.id, cur.secondary, cur.primary);
     else return;
     e.preventDefault(); e.stopPropagation();
   };
-  const [ringTip, setRingTip] = useState<{ kind: "primary" | "secondary" | "None"; name: string; x: number; y: number } | null>(null);
+  const [ringTip, setRingTip] = useState<{ kind: "primary" | "secondary" | "None"; name: string; aimed?: string; x: number; y: number } | null>(null);
   const ringRef = useRef<(q: ObjState | null, x: number, y: number) => void>(() => {});
   ringRef.current = (q, x, y) => {
     if (!q || objects.length < 2) { if (ringTip) setRingTip(null); return; }
     const pr = pairOf(plot), kind = q.id === pr.primary ? "primary" : q.id === pr.secondary ? "secondary" : "None";
-    if (ringTip?.name !== q.name || ringTip.kind !== kind) setRingTip({ kind, name: q.name, x, y });
+    const o = objects.find((k) => k.id === q.id), aimed = o?.aim && kind === "None" ? objects.find((k) => k.id === (o.aimFrom ?? pr.primary))?.name : undefined;
+    if (ringTip?.name !== q.name || ringTip.kind !== kind) setRingTip({ kind, name: q.name, aimed, x, y });
   };
   const rootRef = useRef<HTMLDivElement>(null);
   const small = useSmallPane(rootRef);
@@ -1505,18 +1549,27 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   useEffect(() => { offBy.current = null; setDragged(false); }, [plot.followObject]);
   useEffect(() => { upFresh.current = trackUp && !!plot.followObject; if (cz) updateRef.current(); }, [cz, trackUp, plot.followObject, above]);
   const backToFollow = () => { offBy.current = null; setDragged(false); updateRef.current(); };
-  /* on the object: a drag from above, or with Shift at any angle, moves the map off it (else a drag turns around it) */
+  /* on the object: a drag from above, or with Shift at any angle, moves the map off it (else a drag turns around it); with Ctrl it
+     tilts and turns at any angle - from above there was no way down (Cesium tilts only a free camera) */
   useEffect(() => {
     const w = widgetRef.current, host = hostRef.current;
     if (!cz || !w || !host || !plot.followObject) return;
     let stop = () => {};
     const down = (e: PointerEvent) => {
       const c = w.camera, cc = w.scene.screenSpaceCameraController;
-      if (e.button !== 0 || e.ctrlKey || measuringRef.current || !(e.shiftKey || c.pitch < -1.4)) return;
+      const tilt = e.ctrlKey || e.metaKey;
+      if (e.button !== 0 || measuringRef.current || !(tilt || e.shiftKey || c.pitch < -1.4)) return;
       let x = e.clientX, y = e.clientY, on = false;
       cc.enableInputs = false;
       const move = (m: PointerEvent) => {
         if (!on && Math.hypot(m.clientX - x, m.clientY - y) < 4) return;         // (a click picks the object)
+        if (tilt) {
+          const k = Math.PI / Math.max(200, w.canvas.clientHeight);
+          c.rotateLeft((m.clientX - x) * k); c.rotateUp((y - m.clientY) * k);
+          x = m.clientX; y = m.clientY; on = true;
+          updateRef.current();
+          return;
+        }
         const px = (2 * cz.Cartesian3.magnitude(c.position) * Math.tan(((c.frustum as import("cesium").PerspectiveFrustum).fovy ?? 0.7) / 2)) / w.canvas.clientHeight;
         const r = (x - m.clientX) * px, f = ((m.clientY - y) * px) / Math.max(0.2, Math.sin(-c.pitch)), sn = Math.sin(c.heading), cs = Math.cos(c.heading), was = offBy.current ?? { e: 0, n: 0 };
         offBy.current = { e: was.e + r * cs + f * sn, n: was.n - r * sn + f * cs };
@@ -1548,7 +1601,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   }, [cz, plot.followObject]);
   // N6: the time moves the scene without a React render (playback re-rendered this 2-3 times a frame)
   useEffect(() => useApp.subscribe((s, p) => { if (s.cursor !== p.cursor || s.tailPreview !== p.tailPreview) updateRef.current(); }), []);
-  useEffect(() => { updateRef.current(); }, [cz, tracks, playMode, windowSec, plot.tail, plot.tailGhost, plot.followObject, plot.primaryObject, plot.relatedObjects, objects, lang, ownT, pointerT, mapNames]);
+  useEffect(() => { updateRef.current(); }, [cz, tracks, playMode, windowSec, plot.tail, plot.tailGhost, plot.followObject, plot.primaryObject, plot.relatedObjects, objects, lang, ownT, pointerT, namesOn, clean, chosen, plot.showRings, level]);
 
   /* the span of the objects' own tracks (the independent time runs over that) */
   const ownExt = useMemo((): [number, number] | null => {
@@ -1605,9 +1658,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const secondaryName = plot.relHidden ? null : objects.find((o) => o.id === pairOf(plot).secondary)?.name;
   const reFit = () => { scene3.current.fitted = false; setTracks((x) => ({ ...x })); };
   /** Fit everything (the bar's button, a double-click): the camera Free again, every track in view */
-  const fitFree = (down = above) => { aboveRef.current = down; if (plot.followObject) actions.setMapCamera(plot.id, null); reFit(); };
+  const fitFree = (view: "angle" | "above" | "side" = above ? "above" : level ? "side" : "angle") => { viewRef.current = view; if (plot.followObject) actions.setMapCamera(plot.id, null); reFit(); };
   fitRef.current = () => fitFree();
-  useEffect(() => { mapAbove.set(plot.id, () => fitFree(true)); return () => { mapAbove.delete(plot.id); }; });
+  useEffect(() => { mapSeen.set(plot.id, fitFree); return () => { mapSeen.delete(plot.id); }; });
   /** + / − of the map bar: towards / away from what the camera is on (the followed object, else the ground) */
   const zoom3d = (dir: 1 | -1) => {
     const w = widgetRef.current, cz0 = cz;
@@ -1634,13 +1687,18 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       {/* the camera, the primary object and the related ones, the data box */}
       {cz && objects.length > 0 && (
         <MapBar plot={plot} objects={objects} small={small} className="globe3d-bar" objectHint="g3CamObjectHint" onZoom={zoom3d}
-          onFit={() => fitFree()} above={above} onAbove={fitFree}
+          onFit={() => fitFree()} seen={above ? "above" : level ? "side" : "angle"} onView={fitFree}
           now={<>
             {(trackUp || centred || above) && <button className={`g3-toggle geo-up${trackUp ? " on" : ""}`} aria-pressed={trackUp} title={t(trackUp ? "mapTrackUpOnHint" : "mapTrackUpHint")}
               aria-label={t("mapTrackUp")} onClick={() => actions.updatePlot(plot.id, { mapUp: trackUp ? undefined : "track" })}>↑<span className="cam-txt"> {t("mapTrackUp")}</span></button>}
+            {clean && <button className="g3-toggle map-clean on" aria-pressed title={t("mapCleanOffHint")} onClick={() => actions.updatePlot(plot.id, { clean: undefined })}>{t("mapClean")} ×</button>}
             {dragged && centred && <button className="g3-toggle geo-back" onClick={backToFollow}>{t("mapBackToFollow")}</button>}
           </>}
           extras={<>
+          {!clean && <button className="g3-toggle map-clean" aria-pressed={false} title={t("mapCleanHint")} onClick={() => actions.updatePlot(plot.id, { clean: true })}>{t("mapClean")}</button>}
+          <button className={`g3-toggle map-names${namesOn ? " on" : ""}`} aria-pressed={namesOn} disabled={clean} title={t("mapNamesHint")} onClick={() => actions.updatePlot(plot.id, { showNames: !namesOn })}>{t("mapNames")}</button>
+          <button className={`g3-toggle map-rings${!clean && plot.showRings !== false ? " on" : ""}`} aria-pressed={!clean && plot.showRings !== false} disabled={clean} title={t("mapRingsHint")}
+            onClick={() => actions.updatePlot(plot.id, { showRings: plot.showRings === false ? undefined : false })}>{t("mapRings")}</button>
           <button className={`g3-toggle map-along${along ? " on" : ""}`} aria-pressed={along} title={t("mapAlongHint")} onClick={() => actions.updatePlot(plot.id, { attitudeTrack: !along })}>{t("mapAlong")}</button>
           <button className={`g3-toggle map-curtain${curtain ? " on" : ""}`} aria-pressed={curtain} title={t("mapCurtainHint")} onClick={() => actions.updatePlot(plot.id, { curtain: !curtain })}>{t("mapCurtain")}</button>
           {([...moving.current].some(([id, mv]) => { const m = scene3.current.models.get(id), has = m && ownModels.current.get(m); return !has || mv.parts.some((q) => has.includes(q.node)); }) || plot.partsStill) && <button className={`g3-toggle map-parts${plot.partsStill ? "" : " on"}`} aria-pressed={!plot.partsStill} title={t("mapPartsHint")}
@@ -1649,7 +1707,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             // a third object: a second dashed line from the reference (the compared one is chosen in the picker)
             const sec = pairOf(plot).secondary;
             return (
-              <label><span>{t("g3Third")}</span>
+              <label title={t("g3ThirdHint")}><span>{t("g3Third")}</span>
                 <select value={(plot.relatedObjects ?? [])[1] ?? ""} aria-label={t("g3Third")}
                   onChange={(e) => actions.updatePlot(plot.id, { relatedObjects: [sec, e.target.value].filter((x, n, a): x is string => !!x && x !== primaryId && a.indexOf(x) === n) })}>
                   <option value="">—</option>
@@ -1672,9 +1730,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           </span>
           </>} />
       )}
-      {cz && objects.length > 0 && !measuring && !detached && (
+      {cz && objects.length > 0 && !measuring && !detached && !clean && (
         (() => {   /* keyed by its text: a camera change shows it again (it fades after a few seconds - map.css) */
-          const hint = t(centred ? "g3HintObject" : "g3HintFree");
+          const hint = t(centred ? (above ? "g3HintObjectAbove" : "g3HintObject") : "g3HintFree");      // (what a drag does as the camera is now)
           return <div key={hint} className="g3-cam-hint" role="note">{hint}</div>;
         })()
       )}
@@ -1701,9 +1759,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           </select>
         </div>
       )}
-      {ringTip && <div className="ring-tip" role="tooltip" style={{ left: ringTip.x + 14, top: ringTip.y + 14 }}>
-        {ringTip.kind !== "None" && <RingIcon kind={ringTip.kind} />}<b>{ringTip.name}</b><span>{t(ringTip.kind === "None" ? "relRingTipNone" : `relRingTip_${ringTip.kind}`)}</span></div>}
-      {close && miniTracks.length > 0 && <div className="g3-mini"><MiniMap tracks={miniTracks} camera={camNow}
+      {ringTip && !clean && <div className="ring-tip" role="tooltip" style={{ left: ringTip.x + 14, top: ringTip.y + 14 }}>
+        {ringTip.kind !== "None" && <RingIcon kind={ringTip.kind} />}<b>{ringTip.name}</b><span>{ringTip.aimed ? t("aimTip", { name: ringTip.name, from: ringTip.aimed }) : t(ringTip.kind === "None" ? "relRingTipNone" : `relRingTip_${ringTip.kind}`)}</span></div>}
+      {close && !clean && miniTracks.length > 0 && <div className="g3-mini"><MiniMap tracks={miniTracks} camera={camNow}
         focus={dispSrc ? { lat: dispSrc.lat, lon: dispSrc.lon, hdg: dispSrc.hdg, color: dispSrc.color } : null}
         onPick={(lat, lon) => flyTo({ lat, lon, range: 1500, pitch: -40 })} /></div>}
       {cz && (
@@ -1725,9 +1783,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       {/* B6: the corners - the data box and the track keys bottom-start (an instrument: muted labels, mono values),
           the relation box and the attitude indicator bottom-end; each dock stacks what it holds, so nothing overlaps */}
       <div className={`map-dock map-dock-start${small ? " small" : ""}`}>
-        {objects.some((o) => objColors[o.id]) && <DockCard id="keys" label={t("mapKeysCard")} small={small} openId={dockOpen} setOpenId={setDockOpen}><TrackKeys objects={objects} colors={objColors} /></DockCard>}
+        {!clean && objects.some((o) => objColors[o.id]) && <DockCard id="keys" label={t("mapKeysCard")} small={small} openId={dockOpen} setOpenId={setDockOpen}><TrackKeys objects={objects} colors={objColors} /></DockCard>}
         {/* in the UI's direction; every number set left-to-right on its own (Hebrew names around them) */}
-        {readout && showBox && (<DockCard id="data" label={readout.primary.name} small={small} openId={dockOpen} setOpenId={setDockOpen}>
+        {readout && showBox && !clean && (<DockCard id="data" label={readout.primary.name} small={small} openId={dockOpen} setOpenId={setDockOpen}>
           <div className="globe3d-readout" dir={lang === "he" ? "rtl" : "ltr"} aria-live="off">
             <b><i className="hud-dot" style={{ background: readout.primary.color }} />{readout.primary.name}</b>
             <span><bdi dir="ltr" className="num">{fmtNum(readout.primary.lat, lang, 7)}°, {fmtNum(readout.primary.lon, lang, 7)}°</bdi></span>
@@ -1751,11 +1809,11 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             ))}
           </div>
         </DockCard>)}
-        {cz && arrived && widgetRef.current && <MapScale cz={cz} widget={widgetRef.current} onAbove={setAbove} />}
-        {lightMode && <div className="globe3d-light" title={t("globeLightHint")}>{t("globeLight")}</div>}
+        {cz && arrived && widgetRef.current && <MapScale cz={cz} widget={widgetRef.current} onAbove={(down, flat) => { setAbove(down); setLevel(flat); }} />}
+        {lightMode && !clean && <div className="globe3d-light" title={t("globeLightHint")}>{t("globeLight")}</div>}
       </div>
       <div className={`map-dock map-dock-end${small ? " small" : ""}`}>
-        {mouseAt && (
+        {mouseAt && !clean && (
           <div className="geo-readout g3-readout" role="status">
             {fmtCoord(mouseAt.lat, mouseAt.lon, mouseAt.prec)}
             {mouseAt.ground !== null && <> · {t("mapReadoutGround")} {fmtDistance(mouseAt.ground, lang)}</>}
@@ -1763,8 +1821,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             {mouseAt.place && <> · {t("plFrom", { d: fmtDistance(mouseAt.place.d, lang), name: mouseAt.place.name })}</>}
           </div>
         )}
-        {dispState && <DockCard id="fd" label={t("g3Display")} small={small} openId={dockOpen} setOpenId={setDockOpen}><div className="g3-fd"><FlightDisplay s={dispState} /></div></DockCard>}
-        {(allObjs.length > 1 || (allObjs.length > 0 && places.length > 0)) && <DockCard id="rel" label={t("relPanel")} small={small} openId={dockOpen} setOpenId={setDockOpen}><RelationPanel plot={plot} objects={allObjs} tracks={tracks} /></DockCard>}
+        {dispState && !clean && <DockCard id="fd" label={t("g3Display")} small={small} openId={dockOpen} setOpenId={setDockOpen}><div className="g3-fd"><FlightDisplay s={dispState} /></div></DockCard>}
+        {!clean && (allObjs.length > 1 || (allObjs.length > 0 && places.length > 0)) && <DockCard id="rel" label={t("relPanel")} small={small} openId={dockOpen} setOpenId={setDockOpen}><RelationPanel plot={plot} objects={allObjs} tracks={tracks} /></DockCard>}
       </div>
     </div>
   );

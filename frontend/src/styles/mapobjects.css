@@ -67,6 +67,17 @@
 .obj-naming p { margin: var(--sp-0_5) 0; }
 .obj-naming pre { margin: var(--sp-1) 0; padding: var(--sp-1); background: var(--panel-2); border-radius: var(--r-s); overflow-x: auto; color: var(--ink); text-align: left; }
 .obj-naming-links { display: flex; gap: var(--sp-2); }
+/* what is added: something that moves, or something that stands still (a 3D file is one press away) */
+.mos { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.obj-found-title { margin: 0 0 var(--sp-1_5); font-size: var(--fs-s); font-weight: 600; color: var(--ink); }
+.mos-side { display: flex; flex-direction: column; gap: var(--sp-1); }
+.mos-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--sp-1_5) var(--sp-2); text-align: start; border: 1px solid var(--line);
+  border-radius: var(--r-l); background: none; color: var(--ink); cursor: pointer; font: inherit; font-size: var(--fs-s); }
+.mos-card small { color: var(--muted); font-size: var(--fs-xs); }
+.mos-card.on { border-color: var(--select); box-shadow: var(--select-ring); cursor: default; }
+.mos-card:not(.on):hover { border-color: var(--line-strong, var(--ink)); }
+.pick-number { color: var(--link, var(--ink)); font-weight: 600; white-space: normal; text-align: start; }
+.place-kind-model.on { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 .obj-kinds { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--sp-1_5); margin-bottom: 12px; }
 .obj-kind { display: flex; flex-direction: column; align-items: center; gap: var(--sp-0_5); padding: 6px 2px; border: 1px solid var(--line); border-radius: var(--r-l); background: none; color: var(--ink); cursor: pointer; font: inherit; font-size: var(--fs-s); }
 .obj-kind.on { border-color: var(--select); box-shadow: var(--select-ring); }

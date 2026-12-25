@@ -179,7 +179,7 @@ export function colorLines(plot: Plot, runs: RunInfo[], ws: Workspace): boolean 
 ```
 - Plot lines (not states) from ONE recording (`recordings.ts` `recordingOf`) are coloured by name:
   `ws.nameColors[sameSignalKey(sig)]`. A name not in the map yet takes the next palette colour and is added.
-- From TWO OR MORE recordings, with a signal that is there from two of them (NC2-G: different signals of one run's loggers are not a comparison - they keep their names' colours): the recording's colour (`Recording.color`), and `autoStyle` by name in the order the names came:
+- From TWO OR MORE recordings, with a signal that is there from two of them (NC2-G: different signals of one run's loggers are not a comparison - they keep their names' colours, unless the plot says `byRecording`: ⋯ ▸ View ▸ *Colour by recording*): the recording's colour (`Recording.color`), and `autoStyle` by name in the order the names came:
   `solid`, `dot`, `dashdot`, `longdash`… Never `dash`: it stays the setpoint's (desired.ts).
 - A line with `colorSet` keeps its colour. A line with `lineStyle` or `dash` keeps its style.
 - A change of rule shows the notice *Coloured by recording* with Undo, by itself (deferred, after the commit). Callers ignore the boolean.

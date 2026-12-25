@@ -112,6 +112,8 @@ export default function TransformDialog() {
           <button className="iconbtn" onClick={close} aria-label={t("close")}><Icon.X /></button></div>
         <div className="dialog-pad">
           <p className="hint tf-note">{t("tfNote")}</p>
+          {sigs.length === 1 && <p className="hint tf-everywhere"><b>{t("tfEverywhere", { name: sigs[0].name })}</b></p>}
+          {num(scale, 1) === 0 && !!sigs.length && <p className="hint warn tf-constant" role="alert">{t("tfConstant", { name: sigs[0].name, v: String(num(offset, 0)) })}</p>}
           {sigs.length <= 1
             ? <div className="tf-targets">{sigs.map((s) => s.name).join(", ")}</div>
             : <div className="msp-chips tf-chips">

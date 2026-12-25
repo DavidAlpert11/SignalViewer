@@ -41,7 +41,7 @@ export default function TrustBadge({ q, compact, className = "" }: { q?: Derived
   const t = useT();
   const n = trustNotes(q, t);
   if (!n) return null;
-  const title = `${t("trustHead")}\n${n.lines.map((l) => `• ${l}`).join("\n")}`;
+  const title = `${t("objGuessHead")}\n${n.lines.map((l) => `• ${l}`).join("\n")}`;
   return (
     <span className={`trust ${n.level}${compact ? " compact" : ""} ${className}`.trim()} role="note" tabIndex={compact ? undefined : 0}
       title={title} aria-label={compact ? `${n.short}: ${n.lines.join("; ")}` : undefined}>
@@ -64,7 +64,7 @@ export function AngleGuessBadge({ o }: { o: { angleUnit?: string; yaw?: string |
   }, [auto, o.yaw, o.pitch, o.roll]);
   if (!auto || !g) return null;
   const line = t("trustAngles", { unit: t(g.unit === "deg" ? "objUnitDeg" : "objUnitRad"), why: t(("objUnitWhy_" + g.why) as TKey) });
-  return <span className="trust info compact" role="note" title={`${t("trustHead")}\n• ${line}`} aria-label={line}>≈</span>;
+  return <span className="trust info compact" role="note" title={`${t("objGuessHead")}\n• ${line}`} aria-label={line}>≈</span>;
 }
 
 /** N5: an attitude that is not the object's own - from its motion, or borrowed from another object. */
@@ -73,5 +73,5 @@ export function AttitudeSourceBadge({ o, all }: { o: MapObject; all: MapObject[]
   const a = attitudeOf(o, all);
   if (a.kind !== "motion" && a.kind !== "borrowed") return null;
   const line = a.kind === "motion" ? t("objAttFromMotion") : t("objAttBorrowed", { name: a.from.name });
-  return <span className="trust info compact obj-att-badge" role="note" title={`${t("trustHead")}\n• ${line}`} aria-label={line}>≈</span>;
+  return <span className="trust info compact obj-att-badge" role="note" title={`${t("objGuessHead")}\n• ${line}`} aria-label={line}>≈</span>;
 }

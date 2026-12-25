@@ -5,7 +5,7 @@
 import type { ChainResult, ChainElement } from "./api";
 import type { LineStyle } from "./store/model";
 
-export const CHAIN_MARK: Record<string, string> = { ok: "✔", limit: "◐", doubt: "?", error: "✖", inactive: "–", none: "–" };
+export const CHAIN_MARK: Record<string, string> = { ok: "✔", limit: "◐", doubt: "?", error: "✖", inactive: "–", none: "?" };
 const leaf = (id: string) => id.slice(id.indexOf("/") + 1).replace(/ \[[^\]]*\]$/, "");
 const last = (id: string) => leaf(id).split(".").pop()!.toLowerCase();
 
@@ -13,10 +13,11 @@ const last = (id: string) => leaf(id).split(".").pop()!.toLowerCase();
  *  sensors said, whether guidance's and control's commands were closed, and the model's own soundness last. */
 const TAB_ORDER = ["sensors", "guidance", "control", "actuators", "mixer", "sixdof"] as const;
 
+type ChainPlot = { title: string; ids: string[]; extra?: { hint: string } };
 interface ChainTab {
   name: string;
   check: (typeof TAB_ORDER)[number];
-  plots: { title: string; ids: string[] }[];
+  plots: ChainPlot[];
   lanes?: string[];
   look?: Record<string, { lineStyle: LineStyle }>;
 }
@@ -31,8 +32,14 @@ const SIXDOF_GROUPS: [string, RegExp][] = [
 const title = (e: ChainElement, kinds: Record<string, string>) =>
   `${CHAIN_MARK[e.status] ?? ""} ${e.label}${e.kind && kinds[e.kind] ? ` · ${kinds[e.kind]}` : ""}`.trim();
 
+/** What each check of a plot is, in words (`is`: by its kind), and what was found - said when its title is pointed at. */
+const said = (e: ChainElement, is?: (kind: string) => string): { extra?: { hint: string } } => {
+  const hint = [e.kind && is?.(e.kind), e.text].filter(Boolean).join("\n");
+  return hint ? { extra: { hint } } : {};
+};
+
 /** The tabs of one file's chain, in the order a run is checked. */
-export function chainTabs(ch: ChainResult): ChainTab[] {
+export function chainTabs(ch: ChainResult, is?: (kind: string) => string): ChainTab[] {
   const out: ChainTab[] = [];
   const lanes = ch.mode ? [ch.mode] : undefined;
   const W = ch.stageWords, K = ch.kindWords;
@@ -41,7 +48,7 @@ export function chainTabs(ch: ChainResult): ChainTab[] {
     if (!s) continue;
     const name = `${CHAIN_MARK[s.status] ?? ""} ${W[stage]}`.trim();
     const look: Record<string, { lineStyle: LineStyle }> = {};
-    const plots: { title: string; ids: string[] }[] = [];
+    const plots: ChainPlot[] = [];
     if (stage === "sixdof") {
       const ids = (s.elements[0]?.ids ?? []).filter((id) => !/^(lat|lon|latitude|longitude)$/.test(last(id)));
       for (const [g, rx] of SIXDOF_GROUPS) {
@@ -60,23 +67,26 @@ export function chainTabs(ch: ChainResult): ChainTab[] {
         const mine = e.sensor === "gps" ? e.ids.slice(-1) : e.ids;
         const ref = e.sensor === "gps" ? (e.ref ?? []).slice(-1) : (e.ref ?? []);
         for (const r of ref) look[r] = { lineStyle: "dash" };
-        plots.push({ title: title(e, K), ids: [...mine, ...ref] });
+        plots.push({ title: title(e, K), ids: [...mine, ...ref], ...said(e, is) });
       }
     } else if (stage === "mixer") {
       const head = s.elements[0];
       if (head) plots.push({ title: `${title(head, K)}: ${head.text}`, ids: head.ids });
       const outs = s.elements.slice(1);
-      for (const e of outs) plots.push({ title: title(e, K), ids: e.ids });
+      for (const e of outs) plots.push({ title: title(e, K), ids: e.ids, ...said(e, is) });
     } else {
       // loops: each command / response pair, the command dashed; an output with no feedback alone; the speed weight
       const byKind = [...s.elements].sort((a, b) => (a.kind ?? "").localeCompare(b.kind ?? ""));
       for (const e of byKind) {
         if (!e.ids.length) continue;
+        // a command against the acceleration achieved, and that one is no signal of the recording: its judgement is in the
+        // report - a plot of the command alone, named "achieved", said the response was missing
+        if (e.kind === "accel" && e.ids.length < 2) continue;
         if (e.ids.length === 2 && e.kind !== "speedweight") {
           const [sp, ms] = e.ids;
           look[sp] = { lineStyle: "dash" };
-          plots.push({ title: title(e, K), ids: [ms, sp] });
-        } else if (e.kind !== "path") plots.push({ title: title(e, K), ids: e.ids });
+          plots.push({ title: title(e, K), ids: [ms, sp], ...said(e, is) });
+        } else if (e.kind !== "path") plots.push({ title: title(e, K), ids: e.ids, ...said(e, is) });
       }
     }
     if (plots.length) out.push({ name, check: stage, plots: plots.slice(0, 12), lanes, look });

@@ -337,8 +337,8 @@ MAP_LABELS = """(() => { if (!window.__svGlobe) return []; const { widget: w, Ce
 
 
 def map_drawn(pg, *names):
-    """The 3D map is on screen with these objects drawn (its software drawing here takes a few seconds)."""
-    pg.wait_for_function(f"{list(names)!r}.every((n) => {MAP_LABELS}.includes(n)) && !!document.querySelector('.globe3d-host canvas')", timeout=90000)
+    """The 3D map is on screen with these objects drawn - at one place they share one label (its software drawing here takes a few seconds)."""
+    pg.wait_for_function(f"{list(names)!r}.every((n) => {MAP_LABELS}.some((x) => x === n || x.split(/ · |, /).includes(n))) && !!document.querySelector('.globe3d-host canvas')", timeout=90000)
 
 
 # EX: the eleven examples off the welcome screen - in Help -> Examples, by their label there (the six cards: a flight

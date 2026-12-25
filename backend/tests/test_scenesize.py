@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from svcore.scenesize import pole_of, reach_of, scene_size
+from svcore.scenesize import pole_of, reach_of, scene_size, stands_still
 
 DOC = json.load(open(os.path.join(os.path.dirname(__file__), "..", "..", "tests", "data", "scene_size_cases.json"), encoding="utf-8"))
 
@@ -19,3 +19,8 @@ def test_same_as_the_app(c):
 def test_a_model_is_never_larger_than_its_scene_allows():
     for size in (3.0, 30.0, 300.0, 3e5):
         assert 2 * reach_of(8.0, size) <= max(size / 20, 0) + 1e-9 and pole_of(size) <= 30
+
+
+@pytest.mark.parametrize("c", DOC["still"], ids=[c["name"] for c in DOC["still"]])
+def test_what_stands_still_as_the_app_says(c):
+    assert stands_still(c) is c["expect"]

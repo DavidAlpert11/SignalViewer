@@ -36,5 +36,21 @@ export function sceneOf(tracks: { lat: ArrayLike<number>; lon: ArrayLike<number>
 /** How tall a point's pole stands: a tenth of the scene, 30 m at the most (and with nothing to measure by). */
 export const poleOf = (size: number): number => (size > 0 ? Math.min(POLE_MOST, Math.max(0.5, size / 10)) : POLE_MOST);
 
+/** A track that stays on one point for the whole recording (within a metre): what stands there is a structure, not a vehicle
+ *  (the report's scene asks the same: scenesize.py stands_still). */
+const stills = new WeakMap<object, boolean>();
+export function standsStill(t: { lat: ArrayLike<number>; lon: ArrayLike<number>; alt?: ArrayLike<number> | null }): boolean {
+  let is = stills.get(t);
+  if (is === undefined) stills.set(t, is = sceneOf([t], []).size < 1);
+  return is;
+}
+
+/** The width (px) of the ring around a model of half size `reach` (m) that is at least `least` px on the screen, at `pxPerM`: clear of
+ *  the model; null when the model fills the view - it needs no ring. */
+export function ringSize(reach: number, least: number, pxPerM: number, side: number): number | null {
+  const px = Math.max(26, 2 * reach * pxPerM, least) + 14;
+  return px > 0.6 * side ? null : Math.round(px);
+}
+
 /** A vehicle's half size (m): as stated; else its model's own, never more than a fortieth of the scene (a model a twentieth of it across). */
 export const reachOf = (own: number, size: number, stated?: number | null): number => (stated ? stated : size > 0 ? Math.min(own, size / 40) : own);

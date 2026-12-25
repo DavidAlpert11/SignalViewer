@@ -260,6 +260,17 @@ function wasByFile(old: PlotSignal[], recOf: Map<string, string | null>, recs: {
    plot's) did not change rule - no notice. */
 const freshLines = new WeakSet<PlotSignal>();
 
+/** Is one signal there from two or more recordings (runs compared), so the plot is coloured by recording by itself? */
+export function comparesRecordings(plot: Plot, runs: RunInfo[]): boolean {
+  const from = new Map<string, string>();
+  return plot.signals.some((s) => {
+    const r = s.state ? null : homeRecording(runs, s.sig), k = sameSignalKey(s.sig);
+    if (!r) return false;
+    if (!from.has(k)) from.set(k, r);
+    return from.get(k) !== r;
+  });
+}
+
 /** MR1/MR2 (docs/dev/contracts_up_mr.md §2): THE colour rule for a plot's lines - call inside commit after adding or
  *  removing lines. Lines of ONE recording: the colour of their name (ws.nameColors, a new name takes the next palette
  *  colour). A signal there from TWO OR MORE recordings: the recording's colour, and a style by name (AUTO_STYLES). A chosen colour
@@ -272,11 +283,10 @@ export function colorLines(plot: Plot, runs: RunInfo[], ws: Workspace): boolean 
   // IV1: a made signal goes with the one recording its sources are of (homeRecording)
   const recOf = new Map(lines.map((s) => [s.sig, homeRecording(runs, s.sig)]));
   const inPlot = new Set([...recOf.values()].filter((r): r is string => !!r));
-  // NC2-G: by recording when a name is there from two of them (runs compared). Different signals of one run's loggers are
+  // `byRecording`: asked for by hand in this plot (⋯ ▸ View ▸ Colour by recording) - the rule as it is for a comparison.
+  // NC2-G: else by recording when a name is there from two of them (runs compared). Different signals of one run's loggers are
   // not a comparison: engine speed and shaft speed came out in file colours, one of them dotted - "missing data"
-  const from = new Map<string, Set<string>>();
-  for (const s of lines) { const r = recOf.get(s.sig), k = sameSignalKey(s.sig); if (r) from.set(k, (from.get(k) ?? new Set()).add(r)); }
-  const shared = [...from.values()].some((x) => x.size >= 2);
+  const shared = comparesRecordings(plot, runs) || !!plot.byRecording;
   // (a plot already coloured so, one line of each: the colours alone tell them apart - it stays)
   const byRec = inPlot.size >= 2 && (shared || lines.length <= inPlot.size && lines.every((s) => s.autoStyle !== undefined));
   const wasByRec = old.some((s) => s.autoStyle !== undefined) || wasByFile(old, recOf, recs, runs);

@@ -11,6 +11,7 @@
       habits: "delete remove close plot chart graph") and `hp_<id>` (one line: what it does); a new label `cmd_<id>`;
    3. the menu item gets `cmd: "<id>"` (and `why` when it is greyed);
    4. commands.test.ts checks the words, and that every menu row carries its `cmd` (or is in NOT_COMMANDS with a reason). */
+import { byRecordingItem, toggleByRecording } from "./lineMenu";
 import { addModelPlace } from "./placeModel";
 import { api, type RunInfo } from "./api";
 import { dictionaries, translate, type Lang, type TKey } from "./i18n";
@@ -299,6 +300,8 @@ export const COMMANDS: Command[] = [
       id: `plot-legend-${k}`, label: `${(p.legend ?? "auto") === k ? "✓ " : ""}${tr(key)}`,
       run: () => actions.updatePlot(p.id, { legend: k === "auto" ? undefined : k }) }));
   } },
+  { id: "plot-byrec", labelKey: "mrcByRecItem", group: "plot", needs: "tworecplot", when: (c) => !!c.plot && byRecordingItem(c.plot.id).length > 0,
+    run: (c) => { if (c.plot) toggleByRecording(c.plot.id); } },
   { id: "plot-highlight", labelKey: "cmd_plot-highlight", group: "plot", needs: "tworecplot", run: () => {}, sub: (tr, c) => {
     const p = c.plot;
     if (!p) return [];

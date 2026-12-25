@@ -50,6 +50,19 @@ def test_opened_lined_up_converted_and_made(pg):
     look = S(pg, "s.ws.tabs[0].plots[0].signals.map(x => [x.color, x.autoStyle ?? null])")
     assert len({x[0] for x in look}) == 3 and all(x[1] is None for x in look), look
 
+    # ... and by recording when a person asks for it, in the plot's menu - on and off
+    def by_recording():
+        pg.locator(".plot").first.locator(".plot-more").click()
+        pg.locator(".menu.ctx button", has_text="View").first.hover()
+        pg.locator(".menu.ctx button", has_text="Colour by recording").click()
+    by_recording()
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].byRecording === true")
+    files = S(pg, "s.runs.map(r => r.color.toUpperCase())")
+    assert [x[0].upper() for x in S(pg, "s.ws.tabs[0].plots[0].signals.map(x => [x.color])")] == [files[0], files[0], files[1]]
+    by_recording()
+    assert S(pg, "s.ws.tabs[0].plots[0].signals.map(x => [x.color, x.autoStyle ?? null])") == look
+    pg.evaluate("window.__sv.setState({ toasts: [] })")
+
     # E: rad/s -> rpm in two clicks, and the name does not keep the unit it had
     pg.evaluate(f"window.__sv.setState({{ transformTargets: ['{d}/ShaftSpeed_radps'] }})")
     pg.locator(".tf-units select").select_option(label="rad/s → rpm")

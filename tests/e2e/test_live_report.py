@@ -77,7 +77,7 @@ def test_one_bar(pg):
                 b.locator("select.geo-follow option").all_inner_texts()]
     two = bar()
     # the object picker shows with the camera on an object
-    assert two == [["Free", "From above", "On the object"], 4, []], two
+    assert two == [["Free", "From above", "From the side", "On the object"], 4, []], two
     pg.wait_for_selector(".plot >> nth=1 >> .map-bar .g3-cam-above.on", timeout=60000)              # a map saved flat: from above
     geo.locator(".map-bar .g3-cam-object").click()
     pg.wait_for_function("(() => { const p = window.__sv.state().ws.tabs[0].plots[1]; return !p.camera && p.followObject === 'o1'; })()")
