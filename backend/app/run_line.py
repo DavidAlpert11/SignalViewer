@@ -109,11 +109,11 @@ def _found(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     """{head, lead, t0, t1, signal, n (all the findings), looked, signals}: head None never - "nothing stands out" is said
     with what was looked at."""
     from app.departure_marks import first as mark
-    from app.departures import departures, leads_with, listed, short_of, text_of
+    from app.departures import kept as departures_kept, leads_with, listed, short_of, text_of
     w = W.get(lang, W["en"])
     lr = store.get(rid)
     ov = store.overview(rid)
-    d = departures(store, rid, lang)
+    d = departures_kept(store, rid, lang)
     kept = d["items"]
     n_num = sum(1 for s in lr.run.signals.values() if not s.labels)
     looked = w["looked"].format(k=min(ov["scanned"], n_num), n=n_num) + w["not"]
@@ -122,7 +122,7 @@ def _found(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     from app.run_gaps import run_gaps
     tied = run_gaps(store, rid, lang)
     out: Dict[str, Any] = {"n": len(d["items"]), "list": listed(store, rid, d, lang, tied), "notes": notes, "signals": n_num, "looked": looked, "t0": None, "t1": None, "signal": None,
-                           "navSaid": any(q["kind"] == "nav" for q in kept), "mark": mark(store, rid, kept)}
+                           "meanwhile": d["meanwhile"], "navSaid": any(q["kind"] == "nav" for q in kept), "mark": mark(store, rid, kept)}
     # WA-10: the first item keeps following another, or another it: said with it - never in place of what the list opens with
     if kept and leads_with(tied, kept[0]):
         first = tied["links"][0] if not tied["chain"] else next(q for q in tied["links"] if q["a"] == tied["chain"][0] and q["b"] == tied["chain"][1])

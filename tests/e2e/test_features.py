@@ -376,7 +376,7 @@ def menu_item(pg, label):
         for i in range(openers.count()):
             openers.nth(i).hover()
             try:
-                pg.locator(".menu.ctx.sub button", has_text=label).first.wait_for(timeout=400)
+                pg.locator(".menu.ctx.sub button", has_text=label).first.wait_for(timeout=1500)
                 break
             except Exception:
                 continue

@@ -18,7 +18,7 @@ from svcore import against_noise as an
 from svcore import reportparts as rp
 from svcore.time_axis import is_clock, say_clocks
 from svcore.verdicts import fmt_row
-from app.reportparts_base import (dist, fmt, hold_names, KNOWN, NumberError, WordsError, _label, _name, options, PALETTE, Part, PartError, run_color, pct, _runs, run_label, run_tag, S,
+from app.reportparts_base import (dist, fmt, hold_names, over_text, KNOWN, NumberError, WordsError, _label, _name, options, PALETTE, Part, PartError, run_color, pct, _runs, run_label, run_tag, S,
                                   secs, _sig, sig_line, table, UNITS)
 from app.reportparts_messages import (byte_streams, find_streams, messages)
 from app import reportparts_gaps as _gaps
@@ -73,11 +73,12 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
             continue
         fails = tol is not None and (r.get("outside") or 0) > outside * 100
         sett = r.get("settling")
-        settle = S_["not_settled"].format(n=r["unsettled"]) if r.get("steps") and sett is None else secs(sett) if r.get("steps") else "—"
+        read = r.get("read")                             # (steps too small, or begun before the last one was over: none to read)
+        settle = "—" if not read else S_["not_settled"].format(n=r["unsettled"]) if sett is None else secs(sett)
         row = ([_name(st, q["measured"].split("/")[0])] if len(rids) > 1 else []) + [
             rp.bare(q["setpoint"].split("/", 1)[1]), _named(st, q["measured"]), *fmt_row([r["rms"], r["max"]]), secs(r["tmax"]),
             fmt_row([r["bias"], r["rms"], r["max"]])[0], secs(r.get("delay")), str(r.get("steps") or 0),
-            ("%.0f %%" % r["overshoot"]) if r.get("steps") else "—", settle]
+            over_text(r, p.lang), settle]
         if tol:
             row += ["%.2g %%" % r["outside"], S_["fail"] if fails else S_["pass"]]
         body.append(row)
@@ -89,10 +90,10 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
         else:
             if not (r.get("max") or 0) > 0:                          # followed exactly: nothing to look at (the table says it)
                 continue
-            p.hl("warn" if r["score"] > 0.1 else "info", r["score"], S_["trk_hl"].format(m=m, s=s, rms=fmt(r["rms"]), max=fmt(r["max"]), t=secs(r["tmax"])), key="trk:%s/%s" % (q["measured"].split("/")[0], rp.bare(q["measured"].split("/", 1)[1])),
+            p.hl("warn" if r["score"] > 0.1 and not r.get("maxIsStep") else "info", r["score"], S_["trk_hl"].format(m=m, s=s, rms=fmt(r["rms"]), max=fmt(r["max"]), t=secs(r["tmax"])), key="trk:%s/%s" % (q["measured"].split("/")[0], rp.bare(q["measured"].split("/", 1)[1])),
                  t=(r["tmax"], r["tmax"]) if r.get("tmax") is not None else None, run=q["measured"].split("/")[0])
     p.say(table(head, body))
-    if any(r.get("steps") and r.get("settling") is None for _q, r in rows if not r.get("error")):
+    if any(r.get("read") and r.get("settling") is None for _q, r in rows if not r.get("error")):
         p.say("*%s*" % S_["trk_legend"])                 # the cell's "(n)" explained once
     for q, r in rows:                                    # OR-N6: what was done with the units, said under the table
         u = r.get("units") or {}
@@ -104,9 +105,13 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
         return
     for k, (q, r) in enumerate([x for x in rows if not x[1].get("error")][:o.get("top", 4)]):
         m = q["measured"].split("/", 1)[1]
-        cap = S_["trk_cap"].format(max=fmt(r["max"]), t=secs(r["tmax"]), rms=fmt(r["rms"]))
-        if r.get("steps"):
-            cap += S_["trk_cap_steps1" if r["steps"] == 1 else "trk_cap_steps"].format(n=r["steps"], o="%.0f" % r["overshoot"], to=secs(r["tOvershoot"]))
+        # what the one list says of this loop comes first: the largest error is often its command's own step, and no departure
+        from app.departures import text_of
+        from app.reportparts_verdicts import doc_departures
+        off = next((x for z in doc_departures(p, q["measured"].split("/")[0])["items"] for x in [z, *z["with"]] if m in x["signals"]), None)
+        cap = ("%s " % text_of({**off, "with": []}, p.lang) if off else "") + S_["trk_cap_jump" if r.get("maxIsStep") else "trk_cap"].format(max=fmt(r["max"]), t=secs(r["tmax"]), rms=fmt(r["rms"]))
+        if r.get("read"):
+            cap += S_["trk_cap_steps1" if r["steps"] == 1 else "trk_cap_steps"].format(n=r["steps"], o=over_text(r, p.lang), to=secs(r["tOvershoot"]))
         e = p.series(S_["error"], *r["e"])
         msl = p.series(_label(st, q["measured"], rids), *r["ms"]) if "ms" in r else q["measured"]
         p.plot(S_["trk_plot"].format(m=_label(st, q["measured"], rids)),
@@ -210,7 +215,7 @@ def navigation(p: Part, rids: List[str], arg: str, o: Dict):
             # the noisiest underneath, the smooth ones on top - a receiver's noise must not hide an estimate's error
             lines = sorted(lines, key=lambda x: -float(np.nanstd(np.diff(np.asarray(x[1][1], dtype=np.float64)))) if len(x[1][1]) > 2 else 0.0)
             p.plot(S_["nav_axis"].format(c=S_["nav_comp"].get(c, c), q=S_["qty"][q], u=UNITS[q], ref=" / ".join(dict.fromkeys(refs))),
-                   [sig_line(p.series("%s %s" % (lab, c), *ts), lab, k) for k, (lab, ts) in enumerate(lines)] + (_gaps.mode_line(p, rids[0]) if len(rids) == 1 else []))
+                   [sig_line(p.series("%s %s" % (lab, S_["nav_comp"].get(c, c)), *ts), lab, k) for k, (lab, ts) in enumerate(lines)] + (_gaps.mode_line(p, rids[0]) if len(rids) == 1 else []))
 
 
 def _navigation(p: Part, objs: List[dict], ref: dict, why: str, o: Dict, file: str, acc: Dict[Tuple[str, str], List]):
@@ -462,7 +467,14 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
         p.say("*%s*" % S_["none_tr"])
         return
     if not o.get("table") and not o.get("3d") and len(rids) > 1:
-        p.map(S_["tr_map"] if len(tracks) > 1 else S_["tr_plot"].format(o=tracks[0]["name"]), tracks)
+        # tracks too far apart are two dots on one map: a map for each place, and that is said
+        from app.report_kinds import places
+        where = places({q["name"]: {"lat": _Series(p).signal(q["lat"])[1], "lon": _Series(p).signal(q["lon"])[1]} for q in tracks})
+        if len(where) > 1:
+            p.say(S_["tr_apart"].format(n=len(where)))
+        for some in where or [[q["name"] for q in tracks]]:
+            mine = [q for q in tracks if q["name"] in some]
+            p.map(S_["tr_map"] if len(mine) > 1 else S_["tr_plot"].format(o=mine[0]["name"]), mine)
 
 
 # RG6: the objects' colours by what they are - the truth dark, a navigation solution orange, a receiver green
@@ -800,6 +812,7 @@ def _run_moments(p: Part, rids: List[str], o: Dict):
             rows.append((s_["a"], M["phase"].format(s=s_["label"]), ""))
         crowded = len(rows) > 40                             # a mode that changes all the time: its table is in the reference
         rows = [] if crowded else rows
+        kinds = ["phase"] if rows else []
         run = st.get(rid).run
         end = float(run.end_time) + float(run.time_offset or 0.0)
         got = doc_departures(p, rid)
@@ -807,8 +820,9 @@ def _run_moments(p: Part, rids: List[str], o: Dict):
             if q["t0"] is None or q["t1"] - q["t0"] >= 0.999 * (end - float(run.start_time) - float(run.time_offset or 0.0)):
                 continue                                     # all along: no moment of it
             long = q["t1"] - q["t0"] >= 1.0
+            kinds.append("left")
             rows.append((q["t0"], q["what"] + (" - " + S_["mo_begins"] if long else ""), ""))
-            if long and q["t1"] < end - 0.05:
+            if long and not q["open"]:                       # (one that was still so when the recording ended did not end)
                 rows.append((q["t1"], q["what"] + " - " + S_["mo_ends"], ""))
         try:
             from app.reportparts_chain import doc_chain
@@ -818,10 +832,12 @@ def _run_moments(p: Part, rids: List[str], o: Dict):
         for el in nav:
             v = next((v for c, v in el.get("why") or [] if c == "navJumps"), None)
             if v:
+                kinds.append("jump")
                 rows.append((v["t"], S_["mo_jump"].format(o=el["element"], v=fmt(v["v"])), S_["mo_jump_det"]))
         from app.validity import active_window
         win = active_window(st, rid)
         if win and win["how"] == "airborne" and rows:
+            kinds.append("air")
             rows.append((win["t0"], M["takeoff"], ""))
             if win["t1"] < end - 1.0:
                 rows.append((win["t1"], M["landing"], ""))
@@ -829,7 +845,7 @@ def _run_moments(p: Part, rids: List[str], o: Dict):
             continue
         said = True
         rows.sort(key=lambda r: r[0])
-        p.say(S_["mo_run"].format(f=_name(st, rid), n=len(rows)))
+        p.say(S_["mo_run"].format(f=_name(st, rid), n=len(rows), what=", ".join(S_["mo_what"][k] for k in dict.fromkeys(kinds))))
         head = S_["mo_head"] if any(r[2] for r in rows) else S_["mo_head"][:2]
         p.say(table(head, [[secs(r[0]), r[1], r[2]][:len(head)] for r in rows[:o.get("top", 60)]]))
     if not said and not o.get("quiet"):
@@ -891,7 +907,7 @@ def moments(p: Part, rids: List[str], arg: str, o: Dict):
             errs = []
             for q in rp.setpoint_pairs(ids):
                 tk = _tracking(p, q, None)
-                if tk.get("tmax") is not None and (tk.get("max") or 0) > 0:      # followed exactly: no largest error to show
+                if tk.get("tmax") is not None and (tk.get("max") or 0) > 0 and not tk.get("maxIsStep"):      # followed exactly: no largest error to show
                     ts_, ys_ = _sig(st, q["setpoint"])
                     errs.append((tk["score"], tk["tmax"], rp.bare(q["measured"].split("/", 1)[1]), tk["max"], rp.at(ts_, ys_, tk["tmax"])))
             for sc, tm, m, mx, c in sorted(errs, reverse=True)[:3]:
@@ -1060,10 +1076,23 @@ def _parted(store, base: str, other: str) -> Tuple[Optional[Dict], Dict[str, Dic
     return res, {mine.get(x["name"], x["name"]): x for k in ("ranked", "already", "same") for x in res[k] if not x.get("pseudo")}
 
 
+def _comparable(p: Part, rids: List[str]) -> bool:
+    """Are these recordings runs of one system? If not, that is said, and nothing is compared: "no signal differs" of a navigation
+    log and a servo's bench was true of the one signal they shared."""
+    from app.report_kinds import kinds
+    groups = kinds(p.store, rids)
+    if len(groups) < 2:
+        return True
+    p.say("*%s*" % p.S["diff_kinds"].format(a=p.store.get(groups[0][0]).name, b=p.store.get(groups[1][0]).name))
+    return False
+
+
 def differences(p: Part, rids: List[str], arg: str, o: Dict):
     st, S_ = p.store, p.S
     if len(rids) < 2:
         p.say("*%s*" % S_["none_diff"])
+        return
+    if not _comparable(p, rids):
         return
     base = pick_base(st, rids, o.get("base") or arg.strip(), p.lang)
     others = [r for r in rids if r != base]
@@ -1369,10 +1398,10 @@ def standing_out(p: Part, rids: Sequence[str]) -> List[Dict]:
     rids = [r for r in rids if not p.only or p.store.get(r).name in p.only]
     if not rids or ("sweep" in p.doc_parts and not about):
         return []
-    from app.departures import across, text_of
+    from app.departures import across, alike, text_of
     from app.reportparts_verdicts import doc_departures
     lists = [(p.store.get(r).name, doc_departures(p, r)["items"]) for r in rids]
-    items = across(lists) if len(lists) > 1 else lists[0][1]
+    items = across(lists, alike(p.store, rids)) if len(lists) > 1 else lists[0][1]
     return [{"level": "warn", "score": 1000.0 - i, "text": text_of(q, p.lang, bold=False), "short": q["what"], "signals": q["signals"], "at": p.anchors.get(q["stage"]), "key": "gap:" + q["id"], "weak": False}
             for i, q in enumerate(items)]
 
@@ -1702,14 +1731,8 @@ def _tracking(p: Part, q: Dict, tol: Optional[float]) -> Dict:
     key = (q["setpoint"], q["measured"], tol)
     if memo is not None and key in memo:
         return dict(memo[key])
-    from app.validity import active_window, clip
-    w = active_window(st, q["measured"].split("/")[0])      # TM2 (spec ★ A6): judged only while the vehicle worked
-    ms, um = rp.in_command_unit(q["setpoint"], q["measured"], clip(_sig(st, q["measured"]), w))
-    r = rp.tracking(clip(_sig(st, q["setpoint"]), w), ms, q["measured"].split("/", 1)[1], tol, st.is_state(q["setpoint"]))
-    r["window"] = w
-    r["units"] = um
-    if um["how"] == "converted":
-        r["ms"] = ms                                     # what is drawn beside the command: the response in its unit
+    from app.loops import tracked
+    r = tracked(st, q["setpoint"], q["measured"], tol)
     if memo is not None and "e" in r:
         size = sum(int(getattr(a, "nbytes", 0)) for a in r["e"])
         used = sum(int(getattr(a, "nbytes", 0)) for v in memo.values() for a in v.get("e", ()))
@@ -1830,7 +1853,7 @@ def drop_empty_headings(text: str) -> str:
     next heading of the same or a higher level (or the end) go, again until none is left (Scenario over Moments)."""
     lines = text.split("\n")
     while True:
-        heads = [(i, len(m.group(1))) for i, ln in enumerate(lines) if (m := re.match(r"(#{2,3}) \S", ln))]
+        heads = [(i, len(m.group(1))) for i, ln in enumerate(lines) if (m := re.match(r"(#{2,4}) \S", ln))]
         drop = None
         for n, (i, lv) in enumerate(heads):
             end = heads[n + 1][0] if n + 1 < len(heads) else len(lines)
@@ -1931,12 +1954,15 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
     try:
         o = options(part, it.get("opts") or [])
         rids = _runs(store, it.get("runs"))
+        everyone = rids
         if o.get("of"):                                  # RG8: `| of NAME` - one flight (recording) of the open ones
-            rids = [r for r in rids if store.get(r).name in o["of"]] or \
-                   [r for r in _runs(store, None) if store.get(r).name in o["of"]]
+            from app.autoreport import part_name
+            called = lambda r: next((n for n in (store.get(r).name, part_name(store.get(r).name)) if n in o["of"]), None)          # noqa: E731
+            rids = [r for r in rids if called(r)] or [r for r in _runs(store, None) if called(r)]
             if not rids:
                 raise PartError(p.S["no_of"].format(name=", ".join(o["of"])))
-            rids.sort(key=lambda r: o["of"].index(store.get(r).name))       # in the order written: the baseline first
+            rids.sort(key=lambda r: o["of"].index(called(r)))       # in the order written: the baseline first
+        p.among = len(everyone) > len(rids)                 # it is about some of the recordings the document is about
         if part == "summary":
             summary(p, highlights, o, rids)
         elif part == "answer":
@@ -1965,10 +1991,11 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
         items[k] = {"kind": "error", "error": p.S["part_failed"].format(part=part, e=e) if part == "sweep" else "%s: %s" % (part, e)}
         return "\u27e6%d\u27e7" % k
     for h in p.highlights:
+        h.setdefault("rids", list(rids))
         h.setdefault("part", part)                       # TM3: the opening lists a requirement as ✖ once, not again as ⚠
     highlights += p.highlights
     if facts is not None:
-        facts += p.facts
+        facts += [{**f, "rids": list(rids)} for f in p.facts]          # whose number it is
     items[k] = {"kind": "done"}
     return "\n\n" + "\n\n".join(p.md) + "\n\n"
 
@@ -2048,8 +2075,10 @@ def _file_facts(store, rid: str) -> Dict:
 def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Dict]] = None) -> Dict:
     """What the parts would find - for the Report screen's library: the files, the pairs, the objects with the
     guessed reference, the state signals, the tracks."""
+    from app.report_kinds import kinds
     from app.sites import has_site
     rids = _runs(store, rids)
+    groups = kinds(store, rids)
     ids = [f"{rid}/{n}" for rid in rids for n in store.get(rid).run.signals]
     pairs = rp.setpoint_pairs(ids)
     objs = detect_objects(store, rids) if rids else []
@@ -2060,7 +2089,10 @@ def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Di
             "objects": [{"name": c["name"], "cls": c["cls"], "pos": c["pos"], "file": store.get(c["runId"]).name} for c in objs],
             "reference": ref["name"] if ref else None,
             "base": store.get(guess_base(store, rids)).name if rids else None,
+            "alike": len(groups) < 2,       # runs of one thing, or files that are only open together
             "states": [{"name": s.split("/", 1)[1], "file": store.get(s.split("/")[0]).name} for s in state_signals(store, rids)],
+            "kinds": [[store.get(r).name for r in g] for g in groups],         # recordings of one kind, to be compared; several: each by itself
+            **({"each": {store.get(r).name: {"checks": _checks_files(store, [r]), "site": bool(has_site(store, r)), "profile": _guess_profile(store, [r])} for r in rids}} if len(groups) > 1 else {}),
             "tracks": len(objs),                          # each has a place on the Earth (addable), local metres too
             "checks": _checks_files(store, rids),
             "profile": _guess_profile(store, rids),

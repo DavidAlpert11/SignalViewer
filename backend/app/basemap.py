@@ -718,18 +718,26 @@ def terrain_tile(z: int, x: int, y: int) -> Optional[bytes]:
 def ground_at(lat: np.ndarray, lon: np.ndarray, step_m: Optional[float] = None, fetch: bool = True) -> np.ndarray:
     """Ground height (m above sea level) under each point: a bundled fine grid, else the user's elevation
     files or terrarium tiles (P5; `step_m`: the spacing wanted - a coarse grid asks coarser tiles), else the
-    bundled world grid."""
+    bundled world grid. How far apart the heights behind each answer are: ground_and_step."""
+    return ground_and_step(lat, lon, step_m, fetch)[0]
+
+
+COARSE_M = 1_000.0                   # heights further apart than this cannot show a hill under a track: whatever rests on them says so
+
+
+def ground_and_step(lat: np.ndarray, lon: np.ndarray, step_m: Optional[float] = None, fetch: bool = True) -> Tuple[np.ndarray, np.ndarray]:
+    """ground_at, and for each point the spacing (m) of the heights it was read from - the source's own, not of the grid asked for."""
     lat = np.asarray(lat, dtype=np.float64)
     lon = np.asarray(lon, dtype=np.float64)
+    out, step = np.full(len(lat), np.nan, dtype=np.float32), np.full(len(lat), np.nan, dtype=np.float32)
     if not available():
-        return np.full(len(lat), np.nan, dtype=np.float32)
+        return out, step
     _load()
-    out = np.full(len(lat), np.nan, dtype=np.float32)
     for g in reversed(_grids or []):
         if g["name"].startswith("world"):                          # (a person's own files before either of the world's grids)
             todo = np.isnan(out)
             if todo.any():
-                out[todo] = _extra_heights(lat[todo], lon[todo], step_m, fetch)
+                out[todo], step[todo] = _extra_and_step(lat[todo], lon[todo], step_m, fetch)
         s, w, n, e = g["b"]
         todo = np.isnan(out) & np.isfinite(lat) & np.isfinite(lon) & (lat >= s) & (lat <= n) & (lon >= w) & (lon <= e)
         if not todo.any():
@@ -744,8 +752,31 @@ def ground_at(lat: np.ndarray, lon: np.ndarray, step_m: Optional[float] = None, 
         fc, fr = np.clip(ci - c0 - c_, 0, 1), np.clip(ri - r0 - r_, 0, 1)
         v = (h[r0, c0] * (1 - fc) * (1 - fr) + h[r0, c0 + 1] * fc * (1 - fr)
              + h[r0 + 1, c0] * (1 - fc) * fr + h[r0 + 1, c0 + 1] * fc * fr)
-        out[todo] = v
-    return _sea_level(out, lat, lon).astype(np.float32)
+        out[todo], step[todo] = v, round(g["step"] * 111_320)
+    return _sea_level(out, lat, lon).astype(np.float32), step
+
+
+def ground_spread(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
+    """How much the ground may differ (m) from the answer of heights that are far apart: the most the heights one spacing away differ
+    from it (0 where they are close together). Nothing is fetched."""
+    lat, lon = np.asarray(lat, dtype=np.float64), np.asarray(lon, dtype=np.float64)
+    g, step = ground_and_step(lat, lon, fetch=False)
+    out = np.zeros(len(lat))
+    far = np.isfinite(step) & (step > COARSE_M)
+    if far.any():
+        d = step[far] / 111_320
+        k = np.maximum(0.05, np.cos(np.radians(lat[far])))
+        for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            q = ground_at(np.clip(lat[far] + i * d, -85, 85), lon[far] + j * d / k, fetch=False)
+            out[far] = np.fmax(out[far], np.abs(q - g[far]))
+    return out
+
+
+def step_words(step: Optional[float]) -> str:
+    """A spacing in words: '139 m', '3.7 km', '11 km'."""
+    if not step or not math.isfinite(step):
+        return ""
+    return f"{step:.0f} m" if step < 1000 else f"{step / 1000:.1f} km" if step < 9500 else f"{step / 1000:.0f} km"
 
 
 # ------------------------------------------------------------------ P5: elevation beyond the bundled grids
@@ -981,31 +1012,28 @@ def _terrarium_heights(lat: np.ndarray, lon: np.ndarray, z: int = TERRARIUM_Z, f
 
 def _extra_heights(lat: np.ndarray, lon: np.ndarray, step_m: Optional[float] = None, fetch: bool = True) -> np.ndarray:
     """The user's .hgt files, then terrarium tiles: NaN where neither has the point."""
+    return _extra_and_step(lat, lon, step_m, fetch)[0]
+
+
+def _extra_and_step(lat: np.ndarray, lon: np.ndarray, step_m: Optional[float] = None, fetch: bool = True) -> Tuple[np.ndarray, np.ndarray]:
+    """_extra_heights, and the spacing (m) of the heights each point was read from."""
     out = _hgt_heights(lat, lon)
-    todo = np.isnan(out)
-    if todo.any():
-        out[todo] = _terrarium_heights(lat[todo], lon[todo], _terrarium_z(step_m), fetch)
-    return out
+    step = np.full(len(out), np.nan, dtype=np.float32)
+    got = np.isfinite(out)
+    if got.any():
+        a, b = np.floor(lat[got]).astype(int), np.floor(lon[got]).astype(int)
+        side = {q: _hgt(*q) for q in set(zip(a.tolist(), b.tolist()))}
+        size = {q: round(111_320 / (h.shape[0] - 1)) if h is not None else np.nan for q, h in side.items()}
+        step[got] = [size[q] for q in zip(a.tolist(), b.tolist())]
+    if not got.all():
+        z = _terrarium_z(step_m)
+        out[~got] = _terrarium_heights(lat[~got], lon[~got], z, fetch)
+        far = ~got & np.isfinite(out)
+        step[far] = np.round(156_543.0 * np.cos(np.radians(lat[far])) / 2 ** z)
+    return out, step
 
 
 def step_at(lat: float, lon: float) -> float:
-    """The step in metres of the best elevation source at a point (what the 3D view says about its ground).
-    Never fetches."""
-    _load()
-    for g in reversed(_grids or []):
-        if g["name"].startswith("world"):
-            continue
-        s, w, n, e = g["b"]
-        if s <= lat <= n and w <= lon <= e:
-            return float(round(g["step"] * 111_320))
-    a, b = math.floor(lat), math.floor(lon)
-    h = _hgt(a, b)
-    if h is not None:
-        return float(round(111_320 / (h.shape[0] - 1)))
-    nz = 2 ** TERRARIUM_Z
-    x = int((lon + 180) / 360 * nz) % nz
-    y = int((1 - math.asinh(math.tan(math.radians(max(-85.0, min(85.0, lat))))) / math.pi) / 2 * nz)
-    if os.path.isfile(_tr_path(TERRARIUM_Z, x, y)):
-        return float(round(156_543.0 * math.cos(math.radians(lat)) / nz))
-    world = next((g for g in reversed(_grids or []) if g["name"].startswith("world")), None)
-    return float(round((world["step"] if world else 0.1) * 111_320))
+    """The spacing in metres of the heights behind the ground at a point (ground_and_step). Never fetches."""
+    step = ground_and_step(np.array([float(lat)]), np.array([float(lon)]), fetch=False)[1][0]
+    return float(step) if np.isfinite(step) else 11_132.0

@@ -3,6 +3,7 @@
    track, and the camera's constants. */
 import type { MapObject } from "../store";
 import { groundDistance, type ObjTrack } from "../mapObjects";
+import { quantity } from "../i18n/held";
 
 export type C = typeof import("cesium");
 let cesiumP: Promise<C> | null = null;
@@ -59,14 +60,20 @@ export function releaseWidget(Cz: C, w: import("cesium").CesiumWidget) {
  *  tile stands in for its own - its flat faces, hundreds of kilometres long, cut 2.7 km under the sea level. */
 export const LOWEST_GROUND = -500;
 /** The height of the terrain as it is DRAWN there (m) - what stands on it stands on this; undefined while it is not there yet. */
-export function drawnGround(cz: typeof import("cesium"), w: import("cesium").CesiumWidget, lat: number, lon: number): number | undefined {
+export function terrainAt(cz: typeof import("cesium"), w: import("cesium").CesiumWidget, lat: number, lon: number): number | undefined {
   const g = w.scene.globe.getHeight(cz.Cartographic.fromDegrees(lon, lat));
   return g !== undefined && g > LOWEST_GROUND ? g : undefined;
 }
 
 export const TERRAIN_SIZE = 65;                        // heights per terrain tile side (CustomHeightmapTerrainProvider)
 export const TRACK_POINTS = 3000;                      // drawn track: at most this many points per object
-export type Track3 = ObjTrack & { alt: Float32Array | null; pitch: Float32Array | null; roll: Float32Array | null; ground: Float32Array | null };
+export type Track3 = ObjTrack & { alt: Float32Array | null; pitch: Float32Array | null; roll: Float32Array | null; ground: Float32Array | null; groundStep?: number | null };
+
+/** Ground heights further apart than this (m) cannot show a hill under a track: what is read over them says so (basemap.COARSE_M). */
+export const COARSE_M = 1000;
+export const isCoarse = (step: number | null | undefined): step is number => (step ?? 0) > COARSE_M;
+/** A spacing in words, as the server writes it: 139 m, 3.7 km, 11 km. */
+export const stepWords = (m: number, lang = "en") => (m < 1000 ? quantity(String(Math.round(m)), "m", lang) : quantity(m < 9500 ? (m / 1000).toFixed(1) : String(Math.round(m / 1000)), "km", lang));
 
 /** Height above sea level of an object at sample i (its altitude signal, by its reference; without
  *  one, on the ground / the sea). */
@@ -107,7 +114,7 @@ export function markHeight(alt: number | null, t: number | null, objects: MapObj
 
 /** An object's values at the time (for the data box and the relations). */
 export interface ObjState { id: string; name: string; color: string; pos: import("cesium").Cartesian3; lat: number; lon: number; alt: number;
-  agl: number | null; hdg: number | null; pitch: number | null; roll: number | null; gs: number | null; vs: number | null }
+  agl: number | null; /** how far apart the ground heights behind `agl` are, where that is coarse */ coarse: number | null; hdg: number | null; pitch: number | null; roll: number | null; gs: number | null; vs: number | null }
 export interface Readout { primary: ObjState; rel: { name: string; color: string; horiz: number; dz: number; slant: number; brg: number;
   closure: number | null; aspect: number | null; side: "L" | "R" | null }[] }
 

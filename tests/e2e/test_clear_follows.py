@@ -38,7 +38,7 @@ def test_a_closed_file_takes_its_streams_and_results(pg):
     gone = ids["link_run1.csv"]
     pg.evaluate("window.__sv.setState({ panel: 'data' })")       # the file list
     pg.locator(".run-head", has_text="link_run1.csv").first.click(button="right")
-    pg.locator(".menu.ctx button", has_text="Remove").click()
+    pg.locator(".menu.ctx button", has_text="Close this file").click()
     pg.wait_for_function(f"!window.__sv.state().runs.some(r => r.id === '{gone}')")
     assert S(pg, f"(s.ws.messageStreams || []).filter(m => m.sources.some(x => x.startsWith('{gone}/'))).length") == 0
     assert S(pg, f"'{gone}' in s.quality") is False

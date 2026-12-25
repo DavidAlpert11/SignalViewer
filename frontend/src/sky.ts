@@ -18,13 +18,20 @@ export function horizonOf(c: Camera, h: number): number {
 /** The sky's colours from the horizon up, light and dark theme: a day's haze to a clear blue, and a night's. */
 export const SKY = { light: ["#dfe8ee", "#b9d0e2", "#86aed3", "#5b8cc0"], dark: ["#2b3644", "#1d2735", "#131b27", "#0c121b"] } as const;
 
-/** The picture of the view saved as a file has its sky too: the gradient under the canvas's own pixels. */
-export function withSky(canvas: HTMLCanvasElement, y: number, dark: boolean): HTMLCanvasElement {
+/** The picture of the view saved as a file has its sky too: the gradient under the canvas's own pixels; `note`: what must be said on it. */
+export function withSky(canvas: HTMLCanvasElement, y: number, dark: boolean, note = ""): HTMLCanvasElement {
   const c = Object.assign(document.createElement("canvas"), { width: canvas.width, height: canvas.height }), g = c.getContext("2d")!;
   const k = canvas.height / Math.max(1, canvas.clientHeight), s = SKY[dark ? "dark" : "light"], at = y * k, tall = 420 * k;
   const f = g.createLinearGradient(0, at, 0, at - tall);
   s.forEach((col, i) => f.addColorStop([0, 0.18, 0.55, 1][i], col));
   g.fillStyle = f; g.fillRect(0, 0, c.width, c.height);
   g.drawImage(canvas, 0, 0);
+  if (note) {
+    const px = 12 * k, pad = 4 * k;
+    g.font = `${px}px system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.direction = /[\u0590-\u05ff]/.test(note) ? "rtl" : "ltr";
+    const wide = g.measureText(note).width + 2 * pad, mid = c.width / 2, low = c.height - px;
+    g.fillStyle = dark ? "#0c121bcc" : "#ffffffcc"; g.fillRect(mid - wide / 2, low - px, wide, px * 1.6);
+    g.fillStyle = dark ? "#ffffff" : "#1f2a36"; g.fillText(note, mid, low - px * 0.2);
+  }
   return c;
 }

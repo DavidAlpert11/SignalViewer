@@ -34,7 +34,8 @@ function dashAt(x: number, pat: number[], len: number, origin: number): [number,
   return null;
 }
 
-/** The shapes that draw points i0..i1 of a line (null / NaN y = a gap in the data: never joined across). */
+/** The shapes that draw points i0..i1 of a line. null / NaN y: a gap in the data, never joined across; undefined: a time of another
+ *  signal of the plot (two files, two clocks) - the line goes on, or it reads as lost samples. */
 export function denseShapes(xs: ArrayLike<number>, ys: ArrayLike<number | null | undefined>, i0: number, i1: number,
   toX: (v: number) => number, toY: (v: number) => number, look: DenseLook): DenseShapes {
   // 1. the columns: x, lo, hi (the step from the previous column included), and joins across empty columns
@@ -44,7 +45,8 @@ export function denseShapes(xs: ArrayLike<number>, ys: ArrayLike<number | null |
   let col = NaN, last = NaN, lastX = NaN;          // the column being filled, the last y drawn and its x (NaN: not joined)
   for (let i = i0; i <= i1; i++) {
     const v = ys[i];
-    if (v === null || v === undefined || !Number.isFinite(v)) { last = NaN; continue; }
+    if (v === undefined) continue;                 // another signal's time (joinTables): this one has no sample there, and no gap
+    if (v === null || !Number.isFinite(v)) { last = NaN; continue; }
     const x = toX(xs[i]), y = toY(v);
     if (!Number.isFinite(x) || !Number.isFinite(y)) { last = NaN; continue; }
     const c = Math.round(x);

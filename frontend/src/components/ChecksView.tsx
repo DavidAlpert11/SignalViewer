@@ -3,7 +3,7 @@
    run's parameters for files that are not flight logs. Shown in the Log panel's place. */
 import { useEffect, useMemo, useState } from "react";
 import { momentText } from "../moment";
-import { api, type ChecksFile, type FileStructure, type HealthFinding, type HealthReport, type LimitResult, type ParamDiff, type RunOverview, type RunParam, type Standouts } from "../api";
+import { api, type ChecksFile, type FileStructure, type HealthReport, type LimitResult, type ParamDiff, type RunOverview, type RunParam, type Standouts } from "../api";
 import { actions, useApp, type Tab } from "../store";
 import { fmtNum, useT, type Lang, type TFn } from "../i18n";
 import { Icon } from "../icons";
@@ -140,9 +140,6 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   const quiet = useMemo(() => quietEvents(list, flags, said), [list, flags, said]);
   const dataOwn = useMemo(() => dataNotes(list, qIssues, tOff), [list, qIssues, tOff]);
   const run = useApp((s) => s.runs.find((r) => r.id === runId));
-  // one list says what is unusual: a warning about a signal it does not name is worth knowing, and no more than that
-  const named = useMemo(() => new Set((list?.items ?? []).flatMap((x) => [...x.signals, ...x.also])), [list]);
-  const calm = (f: HealthFinding) => f.level === "warning" && f.code !== "rule" && !f.signals.some((n) => named.has(n) || named.has(n.replace(/ \[[^\]]*\]$/, "")));
   const names = useMemo(() => new Set((run?.signals ?? []).map((x) => x.name)), [run]);
   const hRep = health !== null && health !== "none" ? health : null;
   // TM8 (spec ★ A1 / A2): one vocabulary with the report and `check` - a Fail only against a declared criterion (a
@@ -314,14 +311,14 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
       )}
       {!healthFailed && (isLog || (hRep && (hRep.findings.length > 0 || (hRep.setAside?.length ?? 0) > 0))) && (
         <section className="checks-sec" aria-label={t(isLog ? "chkHealth" : "chkHealthAny")} data-profiles={(hRep?.profiles ?? []).map((p) => p.name ?? p.id).join(",")}>
-          <h3 className="eyebrow">{t(isLog ? "chkHealth" : hRep?.findings.length && hRep.findings.every(calm) ? "chkNotes" : "chkHealthAny")}</h3>
+          <h3 className="eyebrow">{t(isLog ? "chkHealth" : hRep?.findings.length && hRep.findings.every((f) => f.calm) ? "chkNotes" : "chkHealthAny")}</h3>
           {health === null ? <p className="hint">…</p> : health === "none" ? <p className="hint">{t("healthNone")}</p> : (
             <>
               {isLog && !health.findings.some((f) => f.level !== "ok") && (
                 <p className="empty-state"><span>{t("emptyFindingsText")}</span>
                   <button className="linklike" onClick={() => useApp.setState({ logMarkers: "all" })}>{t("emptyFindingsAction")}</button></p>
               )}
-              <ol className="health-list">{[...health.findings].sort((a, b) => Number(calm(a)) - Number(calm(b))).map((f, i) => <HealthRow key={i} f={f} calm={calm(f)} runId={runId} onAside={() => setThrKey((k) => k + 1)} />)}</ol>
+              <ol className="health-list">{health.findings.map((f, i) => <HealthRow key={i} f={f} runId={runId} onAside={() => setThrKey((k) => k + 1)} />)}</ol>
               {(health.setAside?.length ?? 0) > 0 && (
                 <details className="aside-list" data-testid="aside-list">
                   <summary className="hint">{t("asideTitle", { n: health.setAside!.length })}</summary>

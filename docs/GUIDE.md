@@ -1091,7 +1091,7 @@ add an empty plot, *Size in the grid*), *Save / export / share ▸* (*Copy image
 and *Remove this plot*. The **span** (two cursors, right-click between them): *Note*, *What changed?*, *Analyse the span* ▸ (*Find similar* first),
 *Analyse the span ▸* (spectrum, histogram, X-Y, step-response numbers, zoom, *Compare the recordings between the
 cursors*). A **file**: *Recording* (rename, tag, description), *Time and order ▸* (time axis, align, who is A), what was
-found in it, *Quality and work*, *Remove*. A **signal row**: *Plot*, *Compare*, *Change*, *Add to a group ▸*, *Read between samples as ▸*; rows
+found in it, *Quality and work*, *Close this file*. A **signal row**: *Plot*, *Compare*, *Change*, *Add to a group ▸*, *Read between samples as ▸*; rows
 ticked together have *Operations ▾* under them. Every row is also a command in Ctrl+K.
 
 ![A line's chip right-clicked: the groups Find, This line, Place and Change with their headings, Find ▸ open beside it](images/79_chip_menu.png)

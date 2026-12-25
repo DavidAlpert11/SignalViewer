@@ -11,12 +11,17 @@ W: Dict[str, Dict[str, Any]] = {
      "en": {"head": ["From - to (s)", "What was off", "Largest", "Against", "What came and went with it"], "none": "Nothing departs from its command, its reference or its own usual level.",
             "intro": "**{f}** - {n} departures in time order. A match in time is not a proof of a cause.",
             "intro1": "**{f}** - one departure. A match in time is not a proof of a cause.", "more": "{n} smaller ones are not listed.",
-            "off": "how far off", "level": "its usual level ends here", "whole": "all along", "same": "at the same time: {list}", "unit": "A size with no unit: the recording names none.", "mode": "{s}"},
+            "off": "how far off", "level": "its usual level ends here", "whole": "all along", "until": "{t} – the end", "same": "at the same time: {list}", "unit": "A size with no unit: the recording names none.", "mode": "{s}"},
      "he": {"head": ["מ־ עד (ש')", "מה חרג", "הגדול ביותר", "מול מה", "מה בא והלך איתו"], "none": "שום דבר לא חורג מהפקודה שלו, מהייחוס שלו או מהרמה הרגילה שלו.",
             "intro": "**{f}** - {n} חריגות לפי סדר הזמן. התאמה בזמן אינה הוכחה לסיבה.",
             "intro1": "**{f}** - חריגה אחת. התאמה בזמן אינה הוכחה לסיבה.", "more": "{n} חריגות קטנות יותר לא מופיעות כאן.",
-            "off": "גודל החריגה", "level": "כאן נגמרת הרמה הרגילה שלו", "whole": "לאורך הכול", "same": "באותו זמן: {list}", "unit": "גודל בלי יחידה: ההקלטה לא נותנת לו יחידה.", "mode": "{s}"}}
+            "off": "גודל החריגה", "level": "כאן נגמרת הרמה הרגילה שלו", "whole": "לאורך הכול", "until": "{t} – הסוף", "same": "באותו זמן: {list}", "unit": "גודל בלי יחידה: ההקלטה לא נותנת לו יחידה.", "mode": "{s}"}}
 MOST, DRAWN = 14, 3
+
+
+def anchor(rid: str, q: Dict[str, Any]) -> str:
+    """The place of a departure's row in the page: its recording and its number in the recording's list."""
+    return "dep-%s-%d" % (rid, q["n"])
 
 
 def modes_on(p: Part, rid: str) -> Optional[str]:
@@ -69,7 +74,7 @@ def gaps_part(p: Part, rids: List[str], arg: str, o: Dict) -> None:
     from app.reportparts_verdicts import doc_departures
     w = W.get(p.lang, W["en"])
     said = 0
-    for r, rid in enumerate(rids):
+    for rid in rids:
         got = [q for q in doc_departures(p, rid)["items"] if not arg.strip() or arg.strip().lower() in (q["id"] + " " + q["what"]).lower()]
         if not got:
             continue
@@ -80,11 +85,11 @@ def gaps_part(p: Part, rids: List[str], arg: str, o: Dict) -> None:
         whole = float(p.store.get(rid).run.end_time - p.store.get(rid).run.start_time)
         rows = []
         for q in sorted(top, key=lambda q: (q["t0"] is None, q["t0"] if q["t0"] is not None else 0.0)):
-            when = "—" if q["t0"] is None else w["whole"] if q["t1"] - q["t0"] >= 0.999 * whole else secs(q["t0"]) if q["t1"] - q["t0"] < 0.05 else "%s – %s" % (secs(q["t0"]), secs(q["t1"]))
+            when = "—" if q["t0"] is None else w["whole"] if q["t1"] - q["t0"] >= 0.999 * whole else secs(q["t0"]) if q["t1"] - q["t0"] < 0.05 else w["until"].format(t=secs(q["t0"])) if q["open"] else "%s – %s" % (secs(q["t0"]), secs(q["t1"]))
             came = [q["came"]] if q["came"] else []
             if q["with"]:
                 came.append(w["same"].format(list=", ".join(x["what"] + (" (%s)" % x["size"] if x["size"] else "") for x in q["with"][:6]) + (" …" if len(q["with"]) > 6 else "")))
-            rows.append(["{#dep-%d-%d}%s" % (r + 1, q["n"], when), q["what"], q["size"] or "—", q["usual"] or "—", "; ".join(came) or "—"])
+            rows.append(["{#%s}%s" % (anchor(rid, q), when), q["what"], q["size"] or "—", q["usual"] or "—", "; ".join(came) or "—"])
         keep = [k for k in range(len(w["head"])) if k < 3 or any(r_[k] != "—" for r_ in rows)]      # a column of dashes says nothing
         p.say(table([w["head"][k] for k in keep], [[r_[k] for k in keep] for r_ in rows]))
         if any(q["size"] and q["kind"] in ("loop", "stand") and " " not in q["size"].split(", ")[0] for q in top):

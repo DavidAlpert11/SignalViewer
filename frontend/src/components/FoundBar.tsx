@@ -1,5 +1,6 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import { activeTab, actions, useApp, type Plot } from "../store";
+import { tabRun } from "../tabRun";
 import { useT } from "../i18n";
 import { pairOf } from "../relation";
 import { detectObjects } from "../objectDetect";
@@ -22,7 +23,9 @@ export default function FoundBar() {
   const done = useApp((s) => s.foundDone);
   const offer = useApp((s) => s.compareOffer);
   const [why, setWhy] = useState(false);
-  const [pick, setPick] = useState<string | null>(null);
+  const [pick, setPick] = useState<{ id: string; over: string | null } | null>(null);
+  // it speaks of the recording on the screen; another one is chosen here, until the screen turns to another
+  const front = useApp((s) => tabRun(activeTab(s.ws), s.runs));
   // RW-1.12: more than two chips are one line ("Found in <file>: 5 ▸") until opened - five chips took 210 px from the
   // signal list (the objects' offer, a sentence with its own actions, stays). null: by the number of chips; the
   // user's own fold / unfold stays for this view
@@ -41,7 +44,7 @@ export default function FoundBar() {
     // ws: an object put on a map (or taken off) changes what is offered
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runs, ws, hidden, done]);
-  const found = all.find((x) => x.run.id === pick) ?? all[0] ?? null;
+  const found = all.find((x) => pick && pick.over === front && x.run.id === pick.id) ?? all.find((x) => x.run.id === front) ?? all[0] ?? null;
   // N7: right after objects were added - the offer opens Compare objects… for this plot
   const offerPlot = offer ? ws.tabs.flatMap((tb) => tb.plots).find((p) => p.id === offer) : undefined;
   const offerP = offerPlot ? offerPlot.objects?.find((o) => o.id === pairOf(offerPlot).primary) : undefined;
@@ -77,7 +80,7 @@ export default function FoundBar() {
         <span className="found-head" title={run.name}>{(() => {
           const [a, b] = t("fndIn", { file: "\u0001" }).split("\u0001");
           const file = all.length > 1
-            ? <select className="found-file" dir="ltr" value={run.id} aria-label={t("fndMenu")} onChange={(e) => setPick(e.target.value)}>
+            ? <select className="found-file" dir="ltr" value={run.id} aria-label={t("fndMenu")} onChange={(e) => setPick({ id: e.target.value, over: front })}>
                 {all.map((x) => <option key={x.run.id} value={x.run.id}>{x.run.name}</option>)}
               </select>
             : <bdi dir="ltr">{run.name}</bdi>;

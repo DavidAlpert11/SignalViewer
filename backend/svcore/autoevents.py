@@ -39,8 +39,8 @@ def state_changes(t, y) -> Tuple[List[Dict], bool]:
 
 
 def command_steps(t, y, frac: float = 0.25, within: float = 0.5) -> Tuple[List[Dict], bool]:
-    """where a command moves by more than `frac` of its span within `within` seconds: t (the start), from, to - one per
-    move (a ramp counts once)"""
+    """where a command moves by more than `frac` of its span within `within` seconds: t (its first sample away from where it stood -
+    the moment the plot shows; a step was said up to `within` before it), from, to - one per move (a ramp counts once)"""
     t, y = _f(t), _f(y)
     ok = np.isfinite(y)
     t, y = t[ok], y[ok]
@@ -59,7 +59,8 @@ def command_steps(t, y, frac: float = 0.25, within: float = 0.5) -> Tuple[List[D
         while i < n and jump[i]:
             i += 1
         b = min(n - 1, j[i - 1])
-        out.append({"t": float(t[a]), "from": float(y[a]), "to": float(y[b])})
+        at = a + int(np.argmax(np.abs(y[a:b + 1] - y[a]) > 0.05 * abs(y[b] - y[a]))) if y[b] != y[a] else a
+        out.append({"t": float(t[at]), "from": float(y[a]), "to": float(y[b])})
         if len(out) > MAX_PER_SIGNAL:
             return out[:MAX_PER_SIGNAL], True
     return out, False

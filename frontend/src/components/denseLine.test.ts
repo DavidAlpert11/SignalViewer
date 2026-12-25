@@ -65,3 +65,19 @@ describe("denseShapes (MRi: the dense-line fast path at the line's width)", () =
     }
   });
 });
+
+describe("two signals with clocks of their own on one plot", () => {
+  it("a line is drawn whole across the other one's times, and broken only where its own data is", async () => {
+    const { joinTables } = await import("../joinTables");
+    const n = 400, ax = Array.from({ length: n }, (_, i) => i), bx = Array.from({ length: n }, (_, i) => i + 0.37);
+    const wave = ax.map((x) => 100 + 80 * Math.sign(Math.sin(x / 9)));
+    const gap = wave.map((v, i) => (i > 200 && i < 230 ? null : v));
+    const alone = denseShapes(ax, wave, 0, n - 1, (x) => x, (y) => y, { w: 2 });
+    const both = joinTables([[ax, wave], [bx, bx.map((x) => x)]] as never) as unknown as ArrayLike<number>[];
+    const mine = denseShapes(both[0], both[1] as never, 0, both[0].length - 1, (x) => x, (y) => y, { w: 2 });
+    expect(mine.rects).toEqual(alone.rects);
+    const holed = joinTables([[ax, gap], [bx, bx]] as never) as unknown as ArrayLike<number>[];
+    const h = denseShapes(holed[0], holed[1] as never, 0, holed[0].length - 1, (x) => x, (y) => y, { w: 2 });
+    expect(h.rects.some((v, i) => i % 4 === 0 && v > 202 && v < 228)).toBe(false);
+  });
+});

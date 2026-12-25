@@ -13,7 +13,7 @@ export const en = {
   dropOverlay: "Drop to open",
   noFilesHint: "No files yet - their signals appear here.",
   narrowFold: "The window is narrow: the side panel and the Inspector take turns (the other folds) so the plots keep their room",
-  remove: "Remove",
+  remove: "Remove", closeFile: "Close this file",
   removeSigNamed: "Remove {name}",
   cancel: "Cancel",
   pickAll: "All ({n})", pickNone: "None",

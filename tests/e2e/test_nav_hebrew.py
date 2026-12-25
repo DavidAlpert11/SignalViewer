@@ -75,13 +75,15 @@ def test_the_ground_under_the_mouse_is_the_elevation_datas(drawn):
     for k in range(40):                                  # from the first frame on: the whole world's one tile stands in for the ground
         pg.mouse.move(b["x"] + b["width"] * (0.3 + 0.01 * (k % 20)), b["y"] + b["height"] * 0.65)
         pg.wait_for_timeout(150)
-        r = pg.evaluate("window.__svReadout")
-        if r and r.get("ground") is not None:
-            seen.append(r["ground"])
+        if k % 4 == 3:                                   # it answers where the mouse rests
+            pg.wait_for_timeout(500)
+            m = re.search(r"קרקע (?:≈ )?(-?[\d.,]+) (מ׳|ק״מ)", plain(pg.locator(".g3-readout").inner_text()) if pg.locator(".g3-readout").count() else "")
+            if m:
+                seen.append(float(m.group(1).replace(",", "")) * (1000 if m.group(2) == "ק״מ" else 1))
     assert seen and min(seen) > -430 and max(seen) < 1500, seen
     pg.wait_for_selector(".g3-readout", timeout=30000)
     text = plain(pg.locator(".g3-readout").inner_text())
-    assert re.search(r"קרקע -?[\d.,]+ (מ׳|ק״מ)", text) and not re.search(r"\d (m|km)\b", text), text
+    assert re.search(r"קרקע (≈ )?-?[\d.,]+ (מ׳|ק״מ)", text) and not re.search(r"\d (m|km)\b", text), text
 
 
 def test_a_buttons_menu_opens_under_it(drawn):

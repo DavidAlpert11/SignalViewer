@@ -52,7 +52,7 @@ def test_xy_zoom_both_axes(page_file):
         assert z[2] > 0 and z[3] - z[2] < 0.5 * (full[3] - full[2]), z          # y zoomed too (was: back to auto)
         # the wheel: both axes around the pointer
         pg.mouse.move(box["x"] + box["width"] * 0.7, box["y"] + box["height"] * 0.3)
-        pg.mouse.wheel(0, -100)
+        pg.keyboard.down("Control"); pg.mouse.wheel(0, -100); pg.keyboard.up("Control")
         pg.wait_for_timeout(100)
         w = scales(pg)
         assert w[1] - w[0] < z[1] - z[0] and w[3] - w[2] < z[3] - z[2]

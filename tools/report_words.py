@@ -11,7 +11,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HEALTH = re.compile(r'\b(h_[A-Za-z]+_(?:ok|warning|error)(?:_one)?|healthAllOk|healthSummary|healthProblems(?:_one)?|healthWarnings(?:_one)?|healthNone):\s*"((?:[^"\\]|\\.)*)"')
+HEALTH = re.compile(r'\b(h_[A-Za-z]+_(?:ok|warning|error)(?:_one)?|healthAllOk|healthNone|findingsOne|findingsN):\s*"((?:[^"\\]|\\.)*)"')
 LABEL = re.compile(r'\b(setAuto_[A-Za-z0-9]+):\s*"((?:[^"\\]|\\.)*)"')
 # the automatic report's words (frontend/src/reportReady.ts readyText "auto" and "runs")
 REPORT = ("rpTitleAuto", "rpTitleRuns", "rpIntro", "rdSummaryHint", "rpHReq", "rpHRecording", "rpHResults", "rpHFidelity", "rpHAgainst", "rpQAuto", "rpQRuns", "rpQCompare", "rpHCampaign", "rpHComparison", "rpHCapability", "rpHObservations", "rpHCoverage", "rpHQuality", "rpHMethod", "rpHAppendix", "rpHHealth", "rpHScenario", "rpHMoments",

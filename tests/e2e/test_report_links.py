@@ -21,7 +21,7 @@ TEXT = """# Links
 
 [[toc]]
 
-[[bottomline]]
+[[bottomline | of dip.csv]]
 
 ## Alpha
 

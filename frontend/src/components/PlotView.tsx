@@ -33,6 +33,7 @@ import { AIM_MARK, isFoldedFall, isMapPlot, mapObjectsFor } from "../mapObjects"
 import { mapObjectAt } from "../globeBridge";
 const PlacesPanel = lazy(() => import("./PlacesPanel"));
 import { iconSvg } from "./mapIcons";
+import { placeGround } from "../places";
 // the 3D view (CesiumJS, a few MB) loads only when a plot is switched to 3D
 const Globe3D = lazy(loadGlobe);                     // UR18: the same chunk the preload fetched
 const VideoView = lazy(() => import("./VideoView"));
@@ -413,7 +414,10 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     // P7: a right-click on the Map's ground: a place there (the drawing put the position on the event)
     const geo = (e.nativeEvent as MouseEvent & { svGeo?: { lat: number; lon: number } }).svGeo;
     const geoItems: MenuItem[] = geo ? [
-      { cmd: "placeAdd", label: t("plAddHere"), run: () => useApp.setState({ placeEdit: { plotId: plot.id, place: { kind: "point", lat: geo.lat, lon: geo.lon } } }) },
+      { cmd: "placeAdd", label: t("plAddHere"), run: async () => {
+        const alt = await placeGround(geo.lat, geo.lon);
+        useApp.setState({ placeEdit: { plotId: plot.id, place: { kind: "point", lat: geo.lat, lon: geo.lon, ...(alt !== undefined ? { alt } : {}) } } });
+      } },
       SEP,
     ] : [];
     openMenu(e, [...spanItems, ...geoItems, ...laneItems, ...timeItems, ...plotItems(false)]);

@@ -32,6 +32,7 @@ WORDS: Dict[str, Dict[str, Any]] = {
         "takeoff": ("Takeoff", "{a} leaves the ground at {t}."),
         "landing": ("Landing", "{a} is back on the ground at {t}."),
         "highest": ("Highest", "{a} reaches {alt} above sea level ({agl} above the ground)."),
+        "highest_coarse": ("Highest", "{a} reaches {alt} above sea level (above coarse terrain, a height every {step}: about {agl})."),
         "highest_noagl": ("Highest", "{a} reaches {alt} above sea level."),
         "fastest": ("Fastest", "{a} at {v} over the ground."),
         "steepest": ("Steepest bank", "{a} banks {roll}° to the {side}."),
@@ -46,6 +47,7 @@ WORDS: Dict[str, Dict[str, Any]] = {
         "takeoff": ("המראה", "{a} עוזב את הקרקע ב־{t}."),
         "landing": ("נחיתה", "{a} חוזר לקרקע ב־{t}."),
         "highest": ("הכי גבוה", "{a} מגיע ל־{alt} מעל פני הים ({agl} מעל הקרקע)."),
+        "highest_coarse": ("הכי גבוה", "{a} מגיע ל־{alt} מעל פני הים (מעל קרקע גסה, גובה כל {step}: בערך {agl})."),
         "highest_noagl": ("הכי גבוה", "{a} מגיע ל־{alt} מעל פני הים."),
         "fastest": ("הכי מהיר", "{a} במהירות {v} מעל הקרקע."),
         "steepest": ("הטיה הכי חדה", "{a} מוטה {roll}° {side}."),
@@ -115,6 +117,25 @@ def _speed(t: np.ndarray, e: np.ndarray, n: np.ndarray, window: float = 1.0) -> 
     return v
 
 
+COARSE_M = 1_000.0                   # ground heights further apart than this (m) say nothing of a runway
+
+
+def _left_and_back(t: np.ndarray, alt: np.ndarray, e: np.ndarray, n: np.ndarray) -> List[tuple]:
+    """Takeoff and landing without a ground to measure from (its known heights are kilometres apart): from the height it stood at
+    before it left, and to the one it stands at in the end. One that is moving where the recording begins (ends) has none."""
+    ok = np.isfinite(alt) & np.isfinite(e) & np.isfinite(n)
+    if ok.sum() < 10:
+        return []
+    out: List[tuple] = []
+    for kind, near in (("takeoff", t <= t[0] + 3.0), ("landing", t >= t[-1] - 3.0)):
+        q = near & ok
+        if q.sum() < 2 or max(float(np.ptp(x[q])) for x in (alt, e, n)) > 3.0:
+            continue
+        cr = [c for c in _crossings(t, alt - float(np.median(alt[q]))) if c[1] == kind]
+        out += cr[:1] if kind == "takeoff" else cr[-1:]
+    return out
+
+
 def _crossings(t: np.ndarray, agl: np.ndarray, level: float = 5.0, hold: float = 3.0) -> List[tuple]:
     """(t, "takeoff" | "landing") where the height above the ground crosses `level` and stays on its new
     side for `hold` seconds (a bounce on the runway is not a takeoff)."""
@@ -149,7 +170,8 @@ def _crossings(t: np.ndarray, agl: np.ndarray, level: float = 5.0, hold: float =
 
 def moments(objects: Sequence[Dict], events: Sequence[Dict] = (), pair: Optional[Dict] = None, places: Sequence[Dict] = (),
             units: str = "metric", lang: str = "en") -> List[Dict]:
-    """`objects`: [{name, t, lat, lon, alt (m above sea level, or None), ground (or None), roll (deg, or None)}];
+    """`objects`: [{name, t, lat, lon, alt (m above sea level, or None), ground (or None), step (how far
+    apart the heights behind `ground` are, m), roll (deg, or None)}];
     `events`: [{t, text, level}]; `pair`: {primary, secondary} by name (default: the first two objects);
     `places`: point places [{name, lat, lon}]."""
     W = WORDS["he" if lang == "he" else "en"]
@@ -213,13 +235,15 @@ def moments(objects: Sequence[Dict], events: Sequence[Dict] = (), pair: Optional
             alt = np.asarray(P["alt"], dtype=float) if P.get("alt") is not None else None
             g = np.asarray(P["ground"], dtype=float) if P.get("ground") is not None else None
             agl = alt - g if alt is not None and g is not None else None
-            if agl is not None:
-                for tc, kind in _crossings(t, agl):
+            coarse = float(P.get("step") or 0) > COARSE_M
+            if alt is not None and agl is not None:
+                for tc, kind in (_left_and_back(t, alt, e, n) if coarse else _crossings(t, agl)):
                     add(tc, kind, kind, pname, a=pname, t=fmt_clock(tc, t0))
             if alt is not None and np.isfinite(alt).any():
                 with_agl = agl is not None and bool(np.isfinite(agl).any())
-                add_peak(alt, "highest", "highest" if with_agl else "highest_noagl", pname,
-                         lambda k: {"a": pname, "alt": fmt_dist(float(alt[k]), units, lang), "agl": fmt_dist(float(agl[k]), units, lang) if agl is not None else ""})
+                add_peak(alt, "highest", ("highest_coarse" if coarse else "highest") if with_agl else "highest_noagl", pname,
+                         lambda k: {"a": pname, "alt": fmt_dist(float(alt[k]), units, lang), "agl": fmt_dist(float(agl[k]), units, lang) if agl is not None else "",
+                                    "step": fmt_dist(float(P.get("step") or 0), units, lang)})
             v = _speed(t, e, n)
             add_peak(v, "fastest", "fastest", pname, lambda k: {"a": pname, "v": fmt_speed(float(v[k]), units, lang)})
             if P.get("roll") is not None:

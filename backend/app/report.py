@@ -37,7 +37,7 @@ STRINGS = {
            "link": "Zoom and cursor together in every time plot of the tab - click to zoom each plot on its own",
            "unlink": "Each time plot zooms on its own - click to zoom them all together",
            "min": "Min", "max": "Max", "mean": "Mean", "rms": "RMS", "std": "Std", "samples": "Samples",
-           "signal": "Signal", "hint": "Drag to zoom · wheel to zoom · double-click to reset · click to place the cursor · 🔗 one zoom for every plot of the tab",
+           "signal": "Signal", "hint": "Drag to zoom · Ctrl+wheel to zoom · double-click to reset · click to place the cursor · 🔗 one zoom for every plot of the tab",
            "page": "Page", "plot": "Plot", "notOpen": "its signals are not open", "peak": "Peak",
            "limits": "Limits", "pass": "Pass", "fail": "Fail", "figure": "Figure",
            "envNote": "{n} runs · median, {p}–{q} % band, min–max", "envFar": "Far from the rest:",
@@ -51,7 +51,7 @@ STRINGS = {
            "link": "זום וסמן יחד בכל גרפי הזמן בלשונית - לחיצה לזום נפרד לכל גרף",
            "unlink": "כל גרף זמן בזום משלו - לחיצה לזום משותף לכולם",
            "min": "מינ׳", "max": "מקס׳", "mean": "ממוצע", "rms": "RMS", "std": "סטיית תקן", "samples": "דגימות",
-           "signal": "סיגנל", "hint": "גרירה לזום · גלגלת לזום · לחיצה כפולה לאיפוס · לחיצה למיקום הסמן · 🔗 זום אחד לכל גרפי הלשונית",
+           "signal": "סיגנל", "hint": "גרירה לזום · Ctrl+גלגלת לזום · לחיצה כפולה לאיפוס · לחיצה למיקום הסמן · 🔗 זום אחד לכל גרפי הלשונית",
            "page": "עמוד", "plot": "גרף", "notOpen": "הסיגנלים שלו אינם פתוחים", "peak": "שיא",
            "limits": "גבולות", "pass": "עבר", "fail": "נכשל", "figure": "איור",
            "envNote": "{n} ריצות · חציון, רצועת {p}–{q} %, מינ׳–מקס׳", "envFar": "רחוקות מהשאר:",
@@ -783,7 +783,8 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
     viewer.js, the theme button, the replay bar when there is one. `hint` False: the page places the zoom hint
     itself, beside its first live plot (R48-C7) - or has none."""
     lang = req.get("lang", "en")
-    title = html.escape(req.get("title") or "Signal Viewer report")
+    from app.reportdoc import names_ltr
+    title = html.escape(names_ltr(req.get("title") or "Signal Viewer report"))
     data_json = json.dumps(shared_times(payload), separators=(",", ":")).replace("</", "<\\/")
     from app import report_brand                 # TR20: the report's signature (off by default: today's header)
     b = None if clip else report_brand.brand(req)
@@ -880,14 +881,16 @@ def story_of(store, tab: Dict, replay: Dict, lang: str) -> List[Dict]:
     for o in raw:
         lat, lon = np.asarray(o["lat"], dtype=float), np.asarray(o["lon"], dtype=float)
         ok = np.isfinite(lat) & np.isfinite(lon)
-        g = np.full(len(lat), np.nan)
+        g, step = np.full(len(lat), np.nan), None
         if ok.any():
             idx = np.flatnonzero(ok)[:: max(1, int(ok.sum()) // 600)]          # the ground: ~600 points, interpolated
             from app import basemap
-            gg = np.asarray(basemap.ground_at(lat[idx], lon[idx]), dtype=float)
+            got, steps = basemap.ground_and_step(lat[idx], lon[idx])
+            gg = np.asarray(got, dtype=float)
             if np.isfinite(gg).any():
+                step = float(np.nanmax(steps))
                 g = np.interp(np.arange(len(lat)), idx, np.where(np.isfinite(gg), gg, np.nanmedian(gg)))
-        objs.append({"name": o["name"], "t": o["t"], "lat": lat, "lon": lon, "alt": o["alt"], "ground": g if np.isfinite(g).any() else None,
+        objs.append({"name": o["name"], "t": o["t"], "lat": lat, "lon": lon, "alt": o["alt"], "ground": g if np.isfinite(g).any() else None, "step": step,
                      "roll": o["roll"]})
     places = [p for p in (geo.get("places") or []) if isinstance(p, dict) and (p.get("kind") or "point") == "point"]
     sc = mp.get("scene") or {}

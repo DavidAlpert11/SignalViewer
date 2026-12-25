@@ -14,7 +14,7 @@ export const he: typeof en = {
   dropOverlay: "שחררו כדי לפתוח",
   noFilesHint: "אין קבצים עדיין - הסיגנלים שלהם יופיעו כאן.",
   narrowFold: "החלון צר: הלוח הצדדי וחלונית הפרטים מתחלפים (השני מתקפל) כדי שלגרפים יישאר מקום",
-  remove: "הסרה",
+  remove: "הסרה", closeFile: "לסגור את הקובץ הזה",
   removeSigNamed: "הסרת {name}",
   cancel: "ביטול",
   pickAll: "הכול ({n})", pickNone: "אף אחד",

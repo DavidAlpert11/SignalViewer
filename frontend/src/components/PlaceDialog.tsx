@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { actions, PLACE_ICONS, useApp, type Place, type PlaceIcon } from "../store";
 import { useT, type TKey } from "../i18n";
 import { api } from "../api";
-import { allPlaces, parsePlace, placeIconSvg, PLACE_COLOR } from "../places";
+import { allPlaces, parsePlace, placeGround, placeIconSvg, PLACE_COLOR } from "../places";
 import { mapFly } from "../globeBridge";
 import { useEscape } from "./Overlays";
 import { ModelFileFields } from "./ModelFields";
@@ -79,7 +79,7 @@ export default function PlaceDialog() {
     let height: number | undefined = alt.trim() === "" ? undefined : Number(alt);
     if (height !== undefined && !Number.isFinite(height)) height = undefined;
     if (height === undefined && point) {
-      try { height = (await api.groundAt(at.lat, at.lon)).ground ?? undefined; } catch { /* no elevation here: on the sea */ }
+      height = await placeGround(at.lat, at.lon);
     }
     const topH = area && top.trim() !== "" && Number.isFinite(Number(top)) ? Number(top) : undefined;    // IN2: a body
     const num = (v: string, d: number) => (v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : d);

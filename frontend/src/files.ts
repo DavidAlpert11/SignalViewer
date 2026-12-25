@@ -4,8 +4,9 @@ import { forgetAllRunState, forgetRuns } from "./runGone";
 import { DATA_EXTS } from "./values";
 import { hasSetting } from "./settings";
 import { isEmptyStart, offerStart, openView } from "./smartStart";
-import { api, type FaultyMessage, type JobInfo, type LoadErrorInfo } from "./api";
-import { actions, colorLinesQuietly, undoHooks, useApp } from "./store";
+import { api, type FaultyMessage, type JobInfo, type LoadErrorInfo, type RunInfo, type SignalInfo } from "./api";
+import { actions, colorLinesQuietly, newTab, tabHasContent, undoHooks, useApp } from "./store";
+import { tabRun } from "./tabRun";
 import { clock, forgetNewer } from "./fileTimes";
 import { unsavedParts } from "./unsaved";
 import { knownBase } from "./mapBase";
@@ -297,10 +298,44 @@ async function sinceLast(id: string, name: string, path: string, told: Set<strin
 }
 
 export async function removeRun(id: string) {
+  const made = madeFrom(useApp.getState().runs, id);
   await api.remove(id);
   actions.removeRunSignals(id);
+  // what was made of this file alone has nothing left to be made from: an empty "ins check" stood in the list of the next one
+  for (const s of made) { await api.deleteDerived(s.name).catch(() => null); }
   forgetRuns([id]);
   useApp.setState({ runs: await api.listRuns() });
+  if (made.length) dropLines(new Set(made.map((s) => s.id)));
+}
+
+/** The made signals whose every recorded source is in run `id` (through any number of steps). */
+export function madeFrom(runs: RunInfo[], id: string): SignalInfo[] {
+  const all = runs.find((r) => r.format === "derived")?.signals ?? [], by = new Map(all.map((s) => [s.id, s]));
+  const of = (s: SignalInfo, depth = 0): boolean => !!s.sources?.length && depth < 20 && s.sources.every((x) => (x.startsWith("derived/") ? !!by.get(x) && of(by.get(x)!, depth + 1) : x.startsWith(`${id}/`)));
+  return all.filter((s) => of(s));
+}
+
+/** Signals that are gone leave the plots; a tab the app itself made for a recording's check, empty now, goes with them. */
+function dropLines(gone: Set<string>) {
+  useApp.getState().commit((ws) => {
+    for (const p of ws.tabs.flatMap((x) => x.plots)) {
+      p.signals = p.signals.filter((s) => !gone.has(s.sig));
+      if (p.objects) p.objects = p.objects.filter((o) => !gone.has(o.lat));
+      if (p.xSignal && gone.has(p.xSignal)) p.xSignal = null;
+    }
+    return ws;
+  });
+}
+
+/** The tabs the app itself made for a recording that is closed (its check's, its first look): with nothing in them they go too. */
+function dropEmptyChecks(were: Set<string>) {
+  const st = useApp.getState(), stay = st.ws.tabs.filter((x) => !(were.has(x.id) && !tabHasContent(x)));
+  if (stay.length === st.ws.tabs.length) return;
+  st.commit((ws) => {
+    const left = ws.tabs.filter((x) => stay.some((y) => y.id === x.id)), at = ws.tabs.findIndex((x) => x.id === ws.activeTab);
+    if (!left.length) { const t = newTab(1); return { ...ws, tabs: [t], activeTab: t.id }; }
+    return { ...ws, tabs: left, activeTab: left.some((x) => x.id === ws.activeTab) ? ws.activeTab : (left[Math.min(at, left.length - 1)] ?? left[0]).id };
+  });
 }
 
 /** LY4 (audit): how many lines (and X axes) of run `id` the plots show, and in how many plots. */
@@ -329,7 +364,10 @@ export async function closeRun(id: string) {
   const run = st.runs.find((r) => r.id === id);
   const before: Workspace = structuredClone(st.ws);
   const { lines, plots } = linesOfRun(st.ws, id);
+  const made = madeFrom(st.runs, id).map((s) => ({ name: s.name, op: s.op!, sources: s.sources!, params: s.params }));
+  const checks = new Set(st.ws.tabs.filter((x) => x.check && tabRun(x, st.runs) === id).map((x) => x.id));
   await removeRun(id);
+  dropEmptyChecks(checks);
   if (!run) return;
   const L = useApp.getState().lang;
   const text = translate(L, lines ? "ly4Closed" : "ly4ClosedNone", { name: run.name, n: lines, m: plots });
@@ -344,6 +382,7 @@ export async function closeRun(id: string) {
     try {
       await api.patchRun(nid, { name: run.name, tag: run.tag, color: run.color, ...(run.timeOffset ? { timeOffset: run.timeOffset } : {}), byHand: false });
     } catch { /* the plots come back all the same */ }
+    if (made.length) await api.restoreDerived(JSON.parse(JSON.stringify(made).replaceAll(`"${id}/`, `"${nid}/`))).catch(() => null);
     useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
     useApp.getState().commit(() => retargetRun(before, id, nid));
   };

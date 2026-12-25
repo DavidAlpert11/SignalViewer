@@ -41,10 +41,27 @@ def para_rtl(text: str, lang: str) -> bool:
     if lang == "he" and HEB.search(text):
         return True
     m = re.search(r"[A-Za-z\u0590-\u05FF]", text)
-    return bool(m and HEB.match(m.group(0)))
+    # ... and an English sentence that opens with a Hebrew signal's name is still an English one
+    return bool(m and HEB.match(m.group(0))) and len(re.findall(r"[\u0590-\u05FF]", text)) > len(re.findall(r"[A-Za-z]", text))
 
 
 _AUTO_DIR = re.compile(r'<(p|h[1-6]|li|td|th) dir="auto"([^>]*)>(.*?)</\1>', re.S)
+
+
+_HEB_FILE = re.compile(r"[^\s,;:()\"\u2066-\u2069<>]*[\u0590-\u05FF][^\s,;:()\"\u2066-\u2069<>]*\.[A-Za-z][A-Za-z0-9]{1,7}\b")
+
+
+def names_ltr(text: str) -> str:
+    """A file's Hebrew name with its ending where it belongs: "ניסוי_3.csv" read "csv.3_ניסוי" in a line of either direction."""
+    return _HEB_FILE.sub(lambda m: "\u2066%s\u2069" % m[0], text)
+
+
+def _latin_dirs(body: str) -> str:
+    """The page of an English report: a sentence that opens with a Hebrew name is still read from the left (`para_rtl`)."""
+    def one(m):
+        text = re.sub(r"<[^>]+>", "", m.group(3))
+        return m.group(0) if not HEB.search(text) or para_rtl(text, "en") else '<%s dir="ltr"%s>%s</%s>' % (m.group(1), m.group(2), m.group(3), m.group(1))
+    return _AUTO_DIR.sub(one, body)
 
 
 def _hebrew_dirs(body: str) -> str:
@@ -519,7 +536,7 @@ def inline_html(nodes: Inline, items: List[dict], base: str = "") -> str:
     for nd in nodes:
         k = nd[0]
         if k == "text":
-            out.append(_esc(nd[1]))
+            out.append(_esc(names_ltr(nd[1])))
         elif k == "b":
             out.append("<strong>%s</strong>" % inline_html(nd[1], items, base))
         elif k == "i":
@@ -741,8 +758,7 @@ def build_doc_html(store, req: Dict, progress=None) -> str:
         return blocks_html(bs, items, S, req.get("theme", "light"), plots, req.get("base") or "", req.get("words") or {})
     # RP2: the page being written shows every section open; the delivered page folds them under their status line
     body = render(blocks) if req.get("preview") else _folded(blocks, render, S)
-    if lang == "he":
-        body = _hebrew_dirs(body)
+    body = _hebrew_dirs(body) if lang == "he" else _latin_dirs(body)
     body = _status_dots(body)
     for p in plots:
         for s in p["signals"]:
@@ -808,7 +824,8 @@ def _fold(blocks: List[dict], level: int, render) -> str:
             gist = one[:180] + ("…" if len(one) > 180 else "")
             break
         # a live page in it (the Sweeps decision page) is the answer itself: open (RP2 closed it - e2e sweeps_decision)
-        live = ' open' if 'class="pic-live"' in inner else ''
+        # ... and so is a recording's own opening in a report of several (reportparts_verdicts.ANSWER)
+        live = ' open' if 'class="pic-live"' in inner or any(b["t"] == "para" and b.get("text", "").startswith("\u2064") for b in lead) else ''
         out.append('<details class="sec sec%d"%s><summary>%s%s%s</summary><div class="sec-body">%s</div></details>'
                    % (level, live, head, '<span class="sec-st">%s</span>' % st if st else "",
                       # a Hebrew line that opens with a file or signal name is still right to left (para_rtl); the gist is

@@ -81,6 +81,7 @@ export const en = {
   ovFlags: "Findings",
   ovMany: "{n} short stretches - double-click to zoom in",
   ovFlagsHint: "What stands out in the recording (red), and short events that are not unusual in it (small, grey). A click goes there. The log's own events are the ▼ marks on the plots.",
+  anFirst: "First signal, A", anSecond: "Second signal, B",
   ovQuietPrefix: "Short event - not unusual in this recording:",
   ovFlagPrefix: "Finding (found by the app in the data):",
   bandTitle: "The tab's states, over all its plots",
