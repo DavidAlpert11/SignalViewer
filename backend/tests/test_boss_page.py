@@ -88,8 +88,8 @@ def test_it_is_about_the_chosen_one_and_nothing_of_the_users_runs(made):
     row = next(r for r in c["table"]["rows"] if r["who"] == "chosen")
     assert f'<b class="ok"><bdi>{b(now["goal"])}</bdi></b>' in page and f"★ is lower: {b(best['goal'])}" in text
     for cell in row["cells"]:
-        assert f"<bdi>{b(cell['goal'])}</bdi>" in page
-    assert f'class="bad"><bdi>{b(row["cells"][-1]["goal"])}' in page and "If payload is 120" in text
+        assert f">{b(cell['goal'])}</bdi>" in page
+    assert f'class="bad"><bdi class="n">{b(row["cells"][-1]["goal"])}' in page and "If payload is 120" in text
     assert text.count("We choose azimuth 60, distance 1750, gain 1") and 'data-mark="check"' in page and 'data-mark="star"' in page
     assert "<script" not in page and "&lt;script&gt;" in page and "<b>& co" not in page
     assert not re.search(r"(src|href)=|url\(|@import", page)                                 # one file, nothing fetched

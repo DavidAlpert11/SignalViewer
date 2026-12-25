@@ -191,7 +191,7 @@ class Page:
             s = self.small
             note = lambda x: f"<small>{e(x)}</small>" if x else ""                                       # noqa: E731
             out.append(f'<div class="small"><h2>{e(s.title)}</h2><table><thead><tr><th><bdi>{e(s.corner)}</bdi></th>' + "".join(f"<th><bdi>{e(x)}</bdi>{note(y)}</th>" for x, y in s.head)
-                       + "</tr></thead><tbody>" + "".join(f"<tr><th>{e(who)}</th>" + "".join(f'<td{" class=" + chr(34) + "bad" + chr(34) if ok is False else ""}><bdi>{e(x)}</bdi>{note(y)}</td>' for x, y, ok in cells) + "</tr>"
+                       + "</tr></thead><tbody>" + "".join(f"<tr><th>{e(who)}</th>" + "".join(f'<td{" class=" + chr(34) + "bad" + chr(34) if ok is False else ""}><bdi{_whole(x)}>{e(x)}</bdi>{note(y)}</td>' for x, y, ok in cells) + "</tr>"
                                                           for who, cells in s.rows) + "</tbody></table></div>")
         if self.shown:
             out.append(f'<figure>{self.svg()}<figcaption dir="{d}">{e(self.caption)}</figcaption></figure>')
@@ -229,13 +229,18 @@ def _escaped(v: str) -> str:
     return re.sub(r"(?<![\w.])(\d(?:\.\d+)?e-\d+)", r'<span style="white-space:nowrap">\1</span>', _html.escape(v))
 
 
+def _whole(v: str) -> str:
+    """A cell that is a number is never broken: 3.4 on one line and 9 on the next."""
+    return ' class="n"' if re.fullmatch(r"[-+\u2212]?[\d.,]+(?:e[-+]?\d+)?%?", _BIDI.sub("", v)) else ""
+
+
 def _grid(g: Grid) -> str:
     e = _escaped
     return ("<table><thead><tr>" + "".join(f"<th>{e(x)}</th>" for x in g.head) + "</tr></thead><tbody>"
-            + "".join("<tr>" + "".join(f"<td><bdi>{e(x)}</bdi></td>" for x in r) + "</tr>" for r in g.rows) + "</tbody></table>")
+            + "".join("<tr>" + "".join(f"<td><bdi{_whole(x)}>{e(x)}</bdi></td>" for x in r) + "</tr>" for r in g.rows) + "</tbody></table>")
 
 
-CSS = """*{box-sizing:border-box}html{background:#eef1f6}body{margin:0;font:400 13px/1.5 "IBM Plex Sans","IBM Plex Sans Hebrew",system-ui,"Segoe UI",Arial,sans-serif;color:#1d2a37}
+CSS = """*{box-sizing:border-box}bdi.n{white-space:nowrap}html{background:#eef1f6}body{margin:0;font:400 13px/1.5 "IBM Plex Sans","IBM Plex Sans Hebrew",system-ui,"Segoe UI",Arial,sans-serif;color:#1d2a37}
 main{width:min(900px,100%);min-height:100vh;margin:0 auto;background:#fff;padding:36px 56px;border-inline:1px solid #dde3ea}
 h1{font-size:24px;line-height:1.25;font-weight:600;color:#0f1822;margin:10px 0 0}h1.not{color:#5a6979}h2{font-size:13px;font-weight:600;color:#0f1822;margin:0}
 .by,.cap{color:#5a6979;margin:0}.lead{font-size:15px;margin:6px 0 0}.mine{margin:6px 0 0;white-space:pre-line}

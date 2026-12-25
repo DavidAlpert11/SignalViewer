@@ -91,10 +91,17 @@ class _Form:
 
     def __init__(self, path: str, header: Optional[int] = None, decimal: Optional[str] = None):
         import csv
-        from svcore.csv_loader import CSVImportSettings, _split_line, _with_fallback_encoding, detect_delimiter
+        from svcore.csv_loader import CSVImportSettings, _legacy_encoding, _split_line, _with_fallback_encoding, detect_delimiter
         with open(path, "rb") as f:
             start = f.read(4)
         self.encoding = "utf-16" if start[:2] in (b"\xff\xfe", b"\xfe\xff") else _with_fallback_encoding(path, CSVImportSettings()).encoding
+        if self.encoding.startswith("utf-8") and os.path.getsize(path) <= LINES_SCAN_MAX:      # (its first lines are plain: a Hebrew word may stand at the bottom)
+            with open(path, "rb") as f:
+                data = f.read()
+            try:
+                data.decode("utf-8")
+            except UnicodeDecodeError:
+                self.encoding = _legacy_encoding(b"\n".join(x for x in data.split(b"\n") if not x.isascii())[:1 << 16])
         with open(path, encoding=self.encoding if self.encoding == "utf-16" else self.encoding.replace("utf-8", "utf-8-sig") if "sig" not in self.encoding else self.encoding, errors="replace", newline="") as f:
             head = [x.rstrip("\r\n") for _, x in zip(range((header or 0) + layout.LOOK), f)]
         self.delim = detect_delimiter(path) if self.encoding != "utf-16" else ","
@@ -239,8 +246,9 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, header
             df = df.set_axis([f"column {i + 1}" for i in range(df.shape[1])], axis=1)
         sheets = pd.ExcelFile(path).sheet_names
         first = next((i for i, c in enumerate(cells) if any(x.strip() for x in c)), 0)
+        shown = _percents(path, at + 1 - nameless + (units is not None), df)
         lines = np.array([i for i in range(at + 1 - nameless, at + 1 - nameless + len(df) + (units is not None)) if i != units]) + 1
-        return _as_meant(df, path, lines, {**_laid(df, at, units, cells[units] if units is not None else [], first, header), **({"nameless": True} if nameless else {}), **({"sheets": {"n": len(sheets), "name": str(sheets[0])}} if len(sheets) > 1 else {})}, empty_ok, fill=fill, commas=decimal == ",")
+        return _as_meant(df, path, lines, {**_laid(df, at, units, cells[units] if units is not None else [], first, header), **({"nameless": True} if nameless else {}), **({"percent": shown} if shown else {}), **({"sheets": {"n": len(sheets), "name": str(sheets[0])}} if len(sheets) > 1 else {})}, empty_ok, fill=fill, commas=decimal == ",")
     big = use_cache and HAVE_ARROW and os.path.getsize(path) >= CACHE_MIN_BYTES
     if big:
         cp = _cache_path(path, (header, decimal, fill))
@@ -275,6 +283,26 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, header
         th.start()
         _WRITING[:] = [x for x in _WRITING if x.is_alive()] + [th]
     return df
+
+
+def _percents(path: str, first: int, df: pd.DataFrame) -> List[Dict[str, Any]]:
+    """The columns an Excel sheet shows in percent: 54.6% there is the number 0.546, and it stays that number (a limit set before still means what it
+    meant) - and is said, with a cell. first: the row of the first run (0-based)."""
+    if not path.lower().endswith(".xlsx") or os.path.getsize(path) > 5 << 20 or not len(df):
+        return []
+    from openpyxl import load_workbook
+    try:
+        book = load_workbook(path, read_only=True)
+        rows = list(book.worksheets[0].iter_rows(min_row=first + 1, max_row=first + 20))
+        book.close()
+    except Exception:                                      # noqa: BLE001 - only a remark is lost
+        return []
+    out = []
+    for j, name in enumerate(df.columns):
+        cell = next((r[j] for r in rows if j < len(r) and isinstance(r[j].value, (int, float)) and "%" in str(getattr(r[j], "number_format", ""))), None)
+        if cell is not None:
+            out.append({"column": str(name), "shown": f"{cell.value * 100:.4g}%", "read": float(cell.value)})
+    return out
 
 
 def _laid(df: pd.DataFrame, at: int, units: Optional[int], cells: List[str], first: int, chosen: Optional[int]) -> Dict[str, Any]:
@@ -323,10 +351,7 @@ def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, An
         raise SweepError("The table has column names but every row is empty. Add one row per run and open it again." if raw else
                          "The table has a header line but no rows. Add one row per run and open it again.")
     named = name_columns(df)
-    nothing = [i for i, (was, now) in enumerate(zip(df.columns, named.columns)) if str(was) != str(now) and bool(df.iloc[:, i].isna().all())] if len(df) else []
     names = {str(was): str(now) for was, now in zip(df.columns, named.columns)}
-    if nothing:                                            # no name and no value: only a separator at the end of each line
-        named = named.drop(columns=[named.columns[i] for i in nothing])
     df = unique_names(named)
     same, maybe = layout.same_as_above(df, bool(fill)) if fill is not False else ([], [])
     if maybe:

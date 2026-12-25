@@ -238,3 +238,22 @@ def test_a_file_with_no_names_loses_no_run_and_every_refusal_says_what_to_do(tmp
     for text, says in (("", "Put the column names on the first line"), ("a,b\n", "Add one row per run"), ("a,b\n1,2\n1,2,3,4\n", "line 3 has 4 values for 2 column names")):
         with pytest.raises(sweep.SweepError, match=says):
             _read(tmp_path, text)
+
+
+def test_a_percent_of_excel_is_the_number_under_it_and_that_is_said(tmp_path):
+    from openpyxl import Workbook
+    from svcore.sweep.noticed import layout_said
+    book = Workbook()
+    book.active.append(["a", "eff"])
+    for i in range(1, 5):
+        book.active.append([i, .5 + i / 100])
+        book.active.cell(i + 1, 2).number_format = "0.0%"
+    book.save(tmp_path / "p.xlsx")
+    df = sweep.read_table(str(tmp_path / "p.xlsx"))
+    assert df["eff"].tolist() == [.51, .52, .53, .54] and [x["text"] for x in layout_said(df.attrs)] == ["eff is shown in percent in Excel: 51% there is the number 0.51 here"]
+
+
+def test_a_hebrew_word_only_at_the_bottom_of_a_windows_file(tmp_path):
+    text = "a,b,y\n" + "".join(f"{i},{i % 3},{i * 1.5}\n" for i in range(1, 12)) + 'סה"כ,,99\n'
+    df = _read(tmp_path, text.encode("cp1255"))
+    assert len(df) == 11 and df.attrs["layout"]["totals"]["first"] == 'סה"כ'

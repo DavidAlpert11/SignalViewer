@@ -145,7 +145,7 @@ def test_no_table_of_the_page_for_the_boss_runs_off_the_paper():
     from svcore.sweep.boss_page import CSS, Small
     wide = Small("Each table at each wind", "wind", [(str(w), "") for w in range(9)], [(n, [(f"{n}{w}", "", None) for w in range(9)]) for n in "AB"])
     assert [h for h, _ in wide.head] == ["A", "B"] and len(wide.rows) == 9 and wide.rows[8] == ("8", [("A8", "", None), ("B8", "", None)])
-    assert "nowrap" not in CSS
+    assert "nowrap" not in CSS.replace("bdi.n{white-space:nowrap}", "")                 # (a number is short; a name may be long)
 
 
 @pytest.mark.parametrize("v, want", [(28583.0, "28583"), (1234567.0, "1234567"), (12345.6, "12346"), (999.96, "1000"), (8.6049, "8.605"), (0.0123456, "0.01235"), (-3580.4, "-3580"), (2.5e10, "2.50e+10")])

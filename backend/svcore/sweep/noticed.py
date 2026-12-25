@@ -18,6 +18,7 @@ def layout_said(at: Any, off: Any = (), roles: Optional[Dict[str, Any]] = None) 
         out += [said("n_names", row=x["header"]["row"], **w)] if x.get("header") else []
         out += [said("n_units", row=x["units"]["row"], **w)] if x.get("units") else []
         out += [said("n_nameless", **w)] if x.get("nameless") else []
+        out += [said("n_percent", column=y["column"], shown=y["shown"], read=y["read"], **w) for y in x.get("percent") or [] if roles is None or roles.get(y["column"]) not in (None, "ignore", "id")]
         out += [said("n_sheets", n=x["sheets"]["n"], name=x["sheets"]["name"], **w)] if x.get("sheets") else []
         out += [said("n_second", row=x["second"]["row"], **w)] if x.get("second") else []
         out += [said("n_again", k=x["names_again"]["n"], row=x["names_again"]["row"], **w)] if x.get("names_again") else []
