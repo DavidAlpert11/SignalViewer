@@ -411,9 +411,9 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
       SEP,
     ] : [];
     // P7: a right-click on the Map's ground: a place there (the drawing put the position on the event)
-    const geo = (e.nativeEvent as MouseEvent & { svGeo?: { lat: number; lon: number; ground: number | null } }).svGeo;
+    const geo = (e.nativeEvent as MouseEvent & { svGeo?: { lat: number; lon: number } }).svGeo;
     const geoItems: MenuItem[] = geo ? [
-      { cmd: "placeAdd", label: t("plAddHere"), run: () => useApp.setState({ placeEdit: { plotId: plot.id, place: { kind: "point", lat: geo.lat, lon: geo.lon, ...(geo.ground !== null ? { alt: geo.ground } : {}) } } }) },
+      { cmd: "placeAdd", label: t("plAddHere"), run: () => useApp.setState({ placeEdit: { plotId: plot.id, place: { kind: "point", lat: geo.lat, lon: geo.lon } } }) },
       SEP,
     ] : [];
     openMenu(e, [...spanItems, ...geoItems, ...laneItems, ...timeItems, ...plotItems(false)]);
@@ -477,7 +477,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const legendAt: "top" | "side" | "off" = legendPref !== "auto" ? legendPref : (() => {
     if (!plot.signals.length || !secSize.w) return "top";
     const room = 2 * secSize.w - 200;            // the first row beside the title and the type, the second whole
-    const need = plot.signals.reduce((a, ps) => a + (ps.label || signalName(runs, ps.sig)).length * 6.5 + 40 + 80, 0);
+    const need = plot.signals.reduce((a, ps) => a + (ps.label || signalName(runs, ps.sig)).length * 6.5 + 40 + 80 + (dual ? 90 : 0), 0);          // (with two cursors a chip carries their difference too)
     // a narrow pane too, when it is short: the chips of many signals would leave no room for the curve - but never
     // beside a curve that would be left narrower than 200 px (UAT: a 2×3 grid with the Inspector open drew 40 px)
     // UAT: a short plot (five in a column) whose chips take a second row kept 49 px - no curve at all: beside it then

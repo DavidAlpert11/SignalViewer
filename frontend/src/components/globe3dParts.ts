@@ -55,6 +55,15 @@ export function releaseWidget(Cz: C, w: import("cesium").CesiumWidget) {
   canvas.width = canvas.height = 0;
 }
 
+/** No ground on Earth is as low (the Dead Sea's shore is at -430 m): the drawn terrain says less only while the whole world's one
+ *  tile stands in for its own - its flat faces, hundreds of kilometres long, cut 2.7 km under the sea level. */
+export const LOWEST_GROUND = -500;
+/** The height of the terrain as it is DRAWN there (m) - what stands on it stands on this; undefined while it is not there yet. */
+export function drawnGround(cz: typeof import("cesium"), w: import("cesium").CesiumWidget, lat: number, lon: number): number | undefined {
+  const g = w.scene.globe.getHeight(cz.Cartographic.fromDegrees(lon, lat));
+  return g !== undefined && g > LOWEST_GROUND ? g : undefined;
+}
+
 export const TERRAIN_SIZE = 65;                        // heights per terrain tile side (CustomHeightmapTerrainProvider)
 export const TRACK_POINTS = 3000;                      // drawn track: at most this many points per object
 export type Track3 = ObjTrack & { alt: Float32Array | null; pitch: Float32Array | null; roll: Float32Array | null; ground: Float32Array | null };
