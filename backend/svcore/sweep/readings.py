@@ -36,10 +36,10 @@ def _two_ways(cells: Sequence[str], mark: str, ask: str) -> Dict[str, Any]:
     return {"cells": show, "thousands": [c.replace(mark, "") for c in show], "decimals": [c.replace(mark, ".") for c in show], "mark": ask}
 
 
-def marks(df: pd.DataFrame, comma: bool, quoted: bool, asked: bool, names: Sequence[str] = ()) -> Tuple[Optional[str], Dict[str, Any]]:
+def marks(df: pd.DataFrame, comma: bool, quoted: bool, asked: bool, names: Sequence[str] = (), sheet: bool = False) -> Tuple[Optional[str], Dict[str, Any]]:
     """(the decimal mark, when the cells say another than was thought; the question about it). comma: the file is read with decimal commas so far.
     Thousands and a fraction cannot be told apart in "1.357" alone; another cell of the file (1.234,5) settles it, the other mark elsewhere, or a plain
-    978 beside it, only points one way. A column with thousands on one side and with a unit's fractions on the other jumps by 1000."""
+    978 beside it, only points one way. sheet: of an Excel sheet, whose numbers are numbers already - only its words have marks. A column with thousands on one side and with a unit's fractions on the other jumps by 1000."""
     if asked:
         return None, {}
     point: Dict[int, List[str]] = {}                      # by their places: two columns may have one name
@@ -53,7 +53,7 @@ def marks(df: pd.DataFrame, comma: bool, quoted: bool, asked: bool, names: Seque
     for i in range(df.shape[1]):
         col = df.iloc[:, i]
         if i not in at:
-            if pd.api.types.is_float_dtype(col):
+            if pd.api.types.is_float_dtype(col) and not sheet:
                 v = col.to_numpy(dtype=float, na_value=np.nan)
                 v = v[np.isfinite(v)]
                 if len(v) and bool((np.mod(v, 1) != 0).any()):
@@ -63,14 +63,17 @@ def marks(df: pd.DataFrame, comma: bool, quoted: bool, asked: bool, names: Seque
                         point[i] = x
                         whole[i] = True
             continue
-        t = bare(_texts(col)).astype(object)
+        kinds = _texts(col)
+        if sheet:
+            kinds = pd.Series([x for x in kinds if isinstance(x, str)], dtype=object)
+        t = bare(kinds).astype(object)
         if t.empty:
             continue
         if any(t.str.fullmatch(p).any() for p in _GROUPS.values()):
             return None, {}                               # (1.234,5 or 1,234.5: which is which is written)
         a, b = t[t.str.fullmatch(_ONE_POINT)], t[t.str.fullmatch(_ONE_COMMA)]
-        sure_comma |= (own_comma := decimal_commas(_texts(col)))
-        sure_point |= (own_point := decimal_points(_texts(col)))
+        sure_comma |= (own_comma := decimal_commas(kinds))
+        sure_point |= (own_point := decimal_points(kinds))
         near = bool(t.str.fullmatch(r"[1-9]\d\d").any())
         if len(a) and not own_point and not ungrouped(t, len(a)):
             point[i], whole[i] = _sample(t), near
@@ -83,7 +86,7 @@ def marks(df: pd.DataFrame, comma: bool, quoted: bool, asked: bool, names: Seque
         c = next((x for x in commas if whole[x]), next(iter(commas)))
         tho = not sure_comma and (quoted or sure_point or whole[c])
         return ("." if tho else ",") if comma is tho else None, {"code": "q_mark", "args": {"column": called(c), **_two_ways(commas[c], ",", ",")}, "options": [{"decimal": "."}, {"decimal": ","}], "now": 0 if tho else 1}
-    return None, {}
+    return "," if sheet and sure_comma and not sure_point else None, {}
 
 
 def _sample(t: pd.Series) -> List[str]:

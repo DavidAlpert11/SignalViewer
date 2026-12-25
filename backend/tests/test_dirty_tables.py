@@ -248,7 +248,7 @@ class Made:
             lines += g.sample(SIGNED, g.choice([1, 2])) if len(names) > 3 else SIGNED[:1]
         if d["code"] and any(r["word"] for r in self.rows):
             self.asked["q_code"] = [n for n, _ in self.outs]
-        if self.dots or self.comma and not re.search(r"\d,(\d{1,2}|\d{4,})(?!\d)|\b0,\d|,\d+e", "\n".join(self.sep.join(x) for x in table)):          # (no cell of it can only be read one way)
+        if self.dots or self.excel or self.comma and not re.search(r"\d,(\d{1,2}|\d{4,})(?!\d)|\b0,\d|,\d+e", "\n".join(self.sep.join(x) for x in table)):          # (no cell of it can only be read one way)
             self.asked["q_mark"] = [n for n, _ in self.outs]
         if d["fill"]:
             self.asked["q_blanks"] = [n for _, n in keys]

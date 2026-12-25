@@ -259,7 +259,8 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, **chos
         first = next((i for i, c in enumerate(cells) if any(x.strip() for x in c)), 0)
         shown = _percents(path, at + 1 - nameless + (units is not None), df)
         lines = np.array([i for i in range(at + 1 - nameless, at + 1 - nameless + len(df) + (units is not None)) if i != units]) + 1
-        return _as_meant(df, path, lines, {**_laid(df, at, units, cells[units] if units is not None else [], first, header), **({"nameless": True} if nameless else {}), **({"percent": shown} if shown else {}), **({"sheets": {"n": len(sheets), "name": str(sheets[0])}} if len(sheets) > 1 else {})}, empty_ok, chosen, names=names, own=[c.strip() for c in cells[at]] if at < len(cells) else [])
+        now, ask = readings.marks(df, decimal == ",", False, bool(decimal), names, sheet=True)
+        return _as_meant(df, path, lines, {**({"asks": [ask]} if ask else {}), **_laid(df, at, units, cells[units] if units is not None else [], first, header), **({"nameless": True} if nameless else {}), **({"percent": shown} if shown else {}), **({"sheets": {"n": len(sheets), "name": str(sheets[0])}} if len(sheets) > 1 else {})}, empty_ok, chosen, commas=(now or decimal) == ",", names=names, own=[c.strip() for c in cells[at]] if at < len(cells) else [])
     big = use_cache and HAVE_ARROW and os.path.getsize(path) >= CACHE_MIN_BYTES
     if big:
         cp = _cache_path(path, sorted(chosen.items(), key=str))

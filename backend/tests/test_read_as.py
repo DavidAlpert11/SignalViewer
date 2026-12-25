@@ -160,6 +160,15 @@ def test_yes_and_no_after_the_results_do_not_say_which_blanks_are_meant(tmp_path
     assert len(df) == 4 and df.attrs["layout"]["left"][0]["row"] == 4
 
 
+def test_words_of_a_sheet_that_can_be_read_two_ways_are_asked_about(tmp_path):
+    pd.DataFrame([["a", "b", "p"], *[[a, b, x] for (a, b), x in zip(itertools.product((1, 2, 3), (1, 2)), ("6,575 bar", "4,884 bar", "6,887 bar", "7,1 bar", "5,2 bar", "3,3 bar"))]]).to_excel(tmp_path / "s.xlsx", index=False, header=False)
+    df = sweep.read_table(str(tmp_path / "s.xlsx"))
+    assert df["p"].tolist() == [6.575, 4.884, 6.887, 7.1, 5.2, 3.3] and not questions(df.attrs)          # (7,1 says it)
+    pd.DataFrame([["a", "b", "p"], *[[a, b, x] for (a, b), x in zip(itertools.product((1, 2, 3), (1, 2)), ("6,575 bar", "4,884 bar", "6,887 bar", "7,122 bar", "5,234 bar", "3,319 bar"))]]).to_excel(tmp_path / "s2.xlsx", index=False, header=False)
+    assert [q["ask"]["code"] for q in questions(sweep.read_table(str(tmp_path / "s2.xlsx")).attrs)] == ["q_mark"]
+    assert sweep.read_table(str(tmp_path / "s2.xlsx"), decimal=",")["p"].iloc[0] == 6.575 and sweep.read_table(str(tmp_path / "s2.xlsx"), decimal=".")["p"].iloc[0] == 6575
+
+
 def _spelled(how):
     kinds = {1: "PID", 2: "LQR", 3: "MPC"}
     return _text([(how(kinds[r[0]], i), *r[1:]) for i, r in enumerate(BASE)], "ctrl,Ki,wind,overshoot,settle")
