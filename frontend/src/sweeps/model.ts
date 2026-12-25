@@ -282,6 +282,8 @@ export interface View {
   pinned: number | null;
   /** parameter sets to run again */
   rerun: number[];
+  /** the same two by their values (heldSets.ts): a place in one answer is another combination in the next */
+  rerunIds?: string[]; pinnedId?: string;
   onlyMissing: boolean;
   center: Center;
   /** the map's and the scatter's axes */
@@ -295,7 +297,7 @@ export interface View {
   follow: boolean;
   /** HiPlot's keep / exclude: steps that narrow what is shown to some parameter sets; Restore
    *  clears them. Valid for the question they were made with (`key`): the sets are its sets. */
-  scope: { key: string; steps: { kind: "keep" | "exclude"; sets: number[] }[] };
+  scope: { key: string; steps: { kind: "keep" | "exclude"; sets: number[]; /** by their values (heldSets.ts) */ ids?: string[] }[] };
   /** the parallel plot fits the width of the screen (every axis squeezed in) instead of scrolling
    *  sideways when its axes need more room (optional: older studies scroll) */
   fitAxes?: boolean;

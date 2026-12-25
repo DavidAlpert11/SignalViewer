@@ -32,6 +32,8 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **A column that numbers the runs** (`run #`, `Test No.`, 1 to n) is an identifier by itself, not an input to choose.
 - **A result that was read stays read.** Reading a round again keeps the results whose files have moved aside since (the folder emptied before a later round), and says where the files are.
 - **Start over and the demo's *Reset* ask first and say where everything went,** the result files too when they are in a folder of their own.
+- **A tick, an open combination and what was kept or left out of the picture stay with their combination** when a round comes back.
+- **A renamed column is renamed everywhere at once,** in Data and Results too, and Undo brings the old name back everywhere, also after a round.
 - **Data says what separates the combinations that meet the limits**, with one plot and its table. Looking there does not change the answer.
 - **One headline says what state the answer is in,** the same on the page, its picture, the page for the boss, the report and the command line: runs missing, a wind nobody has yet, one wind each, may be luck, chosen. No ★ until the best is final.
 - **Neighbours within the limit** is a column of the ranking, to sort by (*Every column*). It replaces *neighbours hold (%)* and *tolerance (steps)*, which could disagree.

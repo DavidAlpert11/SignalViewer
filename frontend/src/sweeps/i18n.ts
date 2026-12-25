@@ -1107,6 +1107,7 @@ export const swEn = {
   swNotNumbers1: "One cell of column {column} is not a number ('{first}', row {row}) - read as empty.",
   swNotNumbersOk: "Keep them empty",
   swNotNumbersMore: "And {n} more columns.",
+  swSetsMoved: "New results came in while this was open. Wait a moment for the new answer, then press again.",
 };
 
 /** FR5: a table of recordings (a folder summed up, the Runs matrix) - its words where a sweep's speak of parameter sets

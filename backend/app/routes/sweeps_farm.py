@@ -255,7 +255,7 @@ class WholeReq(StudyReq):
 @router.post("/api/sweeps/whole-table")
 def whole_table(req: WholeReq):
     """EV0f: a system's one table (every round, a `round` column) written beside the round folders; its path."""
-    s = study_or_demo_work(req.study_path) if req.study_path else study_of(req)
+    s = study_or_demo_work(req.study_path) if req.study_path and req.study is None else study_of(req)
     try:
         return {"path": launcher.whole_table(s, req.table)}
     except (launcher.LauncherError, sweeps_common.StudyError, OSError, ValueError) as e:

@@ -1102,4 +1102,5 @@ export const swHe: typeof swEn = {
   swNotNumbers1: "תא אחד בעמודה {column} אינו מספר ('{first}', שורה {row}) - נקרא כריק.",
   swNotNumbersOk: "להשאיר ריק",
   swNotNumbersMore: "ועוד {n} עמודות.",
+  swSetsMoved: "הגיעו תוצאות חדשות בינתיים. להמתין רגע לתשובה החדשה וללחוץ שוב.",
 };

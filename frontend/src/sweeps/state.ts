@@ -7,6 +7,7 @@
    view only redraws. */
 import { heldOf } from "./coverage";
 import { PLAN_PARTS, flowStep, type FlowAt, type FlowStep } from "./flow";
+import { landed, named } from "./heldSets";
 import { freeColor, freeze, fromBrush, groupMask, setIds, upgradeGroups, type Group } from "./groups";
 import { create } from "zustand";
 import { getPrefValue } from "../prefs";
@@ -104,7 +105,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
     const goals = q.goals.map((g, i) => (i === q.active ? f(g) : g));
     return materialize({ ...q, goals });
   });
-  const patchV = (f: (v: View) => View, again = false) => { patch((s) => ({ ...s, view: f(s.view) })); if (again) ask(); };
+  const patchV = (f: (v: View) => View, again = false) => { patch((s) => ({ ...s, view: named(f(s.view), s.view, s.answer) })); if (again) ask(); };
   const refreshSummary = () => {
     const s = get().studies[get().active];
     if (!s) return;
@@ -690,7 +691,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
         onItsTable((x) => ({ ...x, answer, evaluating: false, evalError: "",
           // one value of a split condition is not an iteration of the study
           iterations: x.view.splitValue !== undefined && x.view.splitValue !== null ? x.iterations : withIteration(x.iterations, x, heldOf({ ...x, answer }), answer.counts.sets, best),
-          view: { ...x.view, axes: nextAxes(x.view.axes, x.answer, answer, s.question) } }));
+          view: { ...landed(x.view, x.answer, answer), axes: nextAxes(x.view.axes, x.answer, answer, s.question) } }));
       }).catch((e) => {
         if (evalSeq.get(s.tableId) !== my) return;
         onItsTable((x) => ({ ...x, evaluating: false, evalError: (e as Error).message }));
@@ -815,6 +816,7 @@ export const sweepsIdle = () => !askPending && !runsPending && !tabPending && !u
 (window as unknown as { __svSweeps: unknown }).__svSweeps = {
   idle: sweepsIdle,
   saved: () => !savePending,
+  state: () => useSweeps.getState(),
   doc: () => useSweeps.getState().saved(),          // the active study as a .svsweep document (the examples are made from it)
   show: (part: Part) => useSweeps.setState({ part }),
   ask: (p: Partial<Question>) => useSweeps.getState().setQuestion(p),
