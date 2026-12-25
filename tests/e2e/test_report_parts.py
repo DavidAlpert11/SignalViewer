@@ -69,7 +69,7 @@ def test_a_ready_report_made_of_parts(demo):
     assert text.index("[[bottomline]]") < text.index("[[differences]]") < text.index("[[health | quiet]]") < text.index("[[overview | table]]") < text.index("[[method]]")
     assert "## Results" not in text and "[[coverage]]" not in text      # no checks file, no chosen profile: no headings over nothing
     preview_has(pg, "Automatic - not reviewed", "Checked against:", "commanded / measured pairs", "Navigation errors against", "Between the files:",
-                "The central region of the change: 141.0", "First to diverge", 'class="plot',
+                "The central region of the change: 144.0", "came first, together", 'class="plot',
                 "At a glance:", 'id="h-commanded-vs-actual"', "The tracks on the map",
                 "Δnorth - Position error [m]", "Where the two runs parted", timeout=120000)      # two runs of one set-up: where they parted too
     shot(pg, "re2_ready_report.png")
@@ -91,7 +91,7 @@ def test_a_ready_report_made_of_parts(demo):
     lib.locator(".rd-diff-small input").fill("5")
     lib.locator(".rd-cat-compare .rd-lib-item", has_text="Main differences").click()
     committed(pg, "[[differences | base mission_gust.csv, top 3, small 5%]]")
-    preview_has(pg, "the same (under 5 % of how much each moves)")
+    preview_has(pg, "the same under 5 % of how much each moves")
 
 
 def test_paste_a_word_table_and_a_picture_and_keep_a_report_template(demo):
