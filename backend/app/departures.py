@@ -37,6 +37,7 @@ W: Dict[str, Dict[str, str]] = {
         "late": "{s} is {v} s late", "late_more": "it stands {d} m behind along the way for it; {r} m are left once that is taken out", "late_what": "{s} late",
         "target": "{s} was missed by {d} m", "target_what": "{s} missed", "off_way": "The way to waypoint {k} went {d} m off its line", "off_way_others": "the other ways up to {m} m", "off_way_what": "the way to waypoint {k} off its line",
         "posvel": "The position of {s} did not move as its own velocity says", "posvel_more": "up to {d} m/s between them", "posvel_what": "{s}: position against velocity",
+        "high_home": "As heights above the sea it would be {d} m under the ground: drawn as above the place where it began.", "high_ground": "As a height above the sea it would be {d} m under the ground: drawn on the ground.",
         "unplaced": "{list} is in metres and nothing says where they start, so there is no map: the distances are right.", "ahead": "It ended {d} m before waypoint {k}.", "air": "The recording ends in the air, {h} m above where it began.", "absent": "Not in the recording: {list}.",
         "stage_navigation": "a navigation solution", "stage_guidance": "guidance", "stage_control": "control loops", "stage_actuators": "actuators",
         "dip_what": "{s} out of its level", "gap_what": "samples missing", "stuck_what": "{s} frozen", "spike_what": "{s} jumping", "saturated_what": "{s} flat at its end value",
@@ -62,6 +63,7 @@ W: Dict[str, Dict[str, str]] = {
         "late": "{s} מאחר ב־{v} שניות", "late_more": "בגלל זה הוא עומד {d} מ׳ מאחור לאורך הדרך; {r} מ׳ נשארים אחרי שמוציאים את האיחור", "late_what": "{s} מאחר",
         "target": "{s} הוחטאה ב־{d} מ׳", "target_what": "{s} הוחטאה", "off_way": "הדרך לנקודת ציון {k} סטתה {d} מ׳ מהקו שלה", "off_way_others": "הדרכים האחרות עד {m} מ׳", "off_way_what": "הדרך לנקודת ציון {k} מחוץ לקו",
         "posvel": "המיקום של {s} לא זז כמו שהמהירות שלו עצמו אומרת", "posvel_more": "עד {d} מ׳/ש׳ ביניהם", "posvel_what": "{s}: מיקום מול מהירות",
+        "high_home": "כגובה מעל הים הוא היה {d} מ׳ מתחת לקרקע: הוא מצויר מעל המקום שבו התחיל.", "high_ground": "כגובה מעל הים הוא היה {d} מ׳ מתחת לקרקע: הוא מצויר על הקרקע.",
         "unplaced": "{list} כתוב במטרים ושום דבר לא אומר איפה הם מתחילים, לכן אין מפה: המרחקים נכונים.", "ahead": "היא נגמרה {d} מ׳ לפני נקודת ציון {k}.", "air": "ההקלטה נגמרת באוויר, {h} מ׳ מעל המקום שבו התחילה.", "absent": "לא בהקלטה: {list}.",
         "stage_navigation": "פתרון ניווט", "stage_guidance": "הנחיה", "stage_control": "חוגי בקרה", "stage_actuators": "מפעילים",
         "dip_what": "{s} מחוץ לרמה שלו", "gap_what": "דגימות חסרות", "stuck_what": "{s} קפוא", "spike_what": "{s} קופץ", "saturated_what": "{s} שטוח בערך הקצה שלו",
@@ -505,7 +507,9 @@ def _elements(m: _Maker, chain: Dict) -> None:
             t = next((float(v[k]) for k in ("t", "tPeak", "t0") if isinstance(v.get(k), (int, float))), None)
             times = v["k"] if isinstance(v.get("k"), (int, float)) and c.startswith("nav") else abs(size / ref) if size is not None and ref else 1.0
             t1 = float(v["t1"]) if isinstance(v.get("t1"), (int, float)) else None
-            m.add("el:%s:%s" % (stage, el["element"]), "element", "%s: %s" % (label, why_text(c, v, m.lang)), [], label, times, float(v["t0"]) if t1 is not None and "t0" in v else t, t1, t,
+            text = why_text(c, v, m.lang)
+            own = str(el.get("label") or el["element"])
+            m.add("el:%s:%s" % (stage, el["element"]), "element", text if text.startswith(own + ":") else "%s: %s" % (label, text), [], label, times, float(v["t0"]) if t1 is not None and "t0" in v else t, t1, t,
                   "" if size is None else num(size), ids, stage=stage, aim=stage == "mission")      # the site's own points and distances: what it was sent to do
 
 
@@ -782,6 +786,9 @@ def _note(m: _Maker, chain: Optional[Dict]) -> str:
     out = []
     els = [el for st in ((chain or {}).get("stages") or {}).values() for el in st.get("elements") or []]
     end = next((el for el in els if el.get("kind") == "end"), None)
+    h = ((chain or {}).get("answer") or {}).get("heights")
+    if h and h["ref"] in ("home", "ground") and not h.get("chosen"):
+        out.append(m.w["high_" + h["ref"]].format(d="%.0f" % h["under"]))
     if end:
         out.append(m.w["air"].format(h=num((end.get("numbers") or {}).get("height") or 0.0)))
     un = ((chain or {}).get("plan") or {}).get("unplacedLocal") or []
@@ -814,5 +821,5 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
         st = stages.setdefault(q["stage"], {"head": plain(text_of({**q, "with": []}, lang)), "short": short_of(q, lang), "rest": []})
         if q["head"] not in st["head"]:
             st["rest"].append(q["what"])
-    return {"end": plain(d["end"]), "lines": lines, "more": max(0, len(d["items"]) - 3), "short": short, "against": d["against"], "none": "" if lines or d["end"] else W.get(lang, W["en"])["none"],
+    return {"end": plain(d["end"]), "lines": lines, "more": max(0, len(d["items"]) - 3), "short": short or ("" if d["end"] else W.get(lang, W["en"])["none"].rstrip(".")), "against": d["against"], "none": "" if lines or d["end"] else W.get(lang, W["en"])["none"],
             "note": d["note"], "absent": d["absent"], "stage": first["stage"] if first else "", "stages": stages}

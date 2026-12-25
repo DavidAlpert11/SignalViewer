@@ -46,6 +46,7 @@ export function namingGuide(lang: Lang): string {
     line("gdTruth", code(CLASS_WORDS.truth)), line("gdNav", code(CLASS_WORDS.navigation)), line("gdRcv", code(CLASS_WORDS.receiver)), "",
     `### ${t("gdUnitsTitle")}`, "", t("gdUnitsText", { words: code(NAMES.unit_words) }), "",
     `### ${t("gdCmdTitle")}`, "", t("gdCmdText", { words: code(SETPOINT_WORDS) }), "",
+    `### ${t("gdPlain")}`, "", t("gdPlainText", { resp: code(NAMES.response_words), words: Object.entries(NAMES.plain_words).map(([w, p]) => `\`${w}\` ${p}`).join(", ") }), "",
     `### ${t("nmName_imu")}`, "", t("nmImuRule"), "",
     `### ${t("nmName_guidance")}`, "", t("nmGuidanceRule").replace(/\*/g, ""), "",
     `### ${t("gdOtherTitle")}`, "",

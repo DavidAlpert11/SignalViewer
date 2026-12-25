@@ -693,6 +693,9 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
             from app.run_gaps import reason
             r["answer"]["why"] = (reason(store, rid, lang, "nav") or {}).get("said")
         r["answer"]["said"] = run_nav.words(r["answer"], lang)
+        from app.sites import heights_drawn
+        flown = next((o for o in [p.get("truth"), *p["navigation"], *p["receivers"]] if o), None) if not unplaced else None
+        r["answer"]["heights"] = heights_drawn(store, rid, flown["picks"]) if flown and flown.get("pos") == "lla" and not flown.get("local") else None
     except Exception:                                    # the stages stand without it
         log.warning("the run's answer could not be made", exc_info=True)
         r["answer"] = None

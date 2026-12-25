@@ -16,6 +16,7 @@ from typing import Callable, Dict, List, Sequence, Tuple
 import numpy as np
 
 from svcore import navcheck as nc
+from svcore.loop_usual import own_spans
 from svcore.reportparts import poor_tracking, span
 
 Series = Tuple[np.ndarray, np.ndarray]
@@ -98,6 +99,9 @@ def collect(read: Reader, req: Dict) -> Dict:
             r = poor_tracking(read(sp), read(ms), ms.split("/", 1)[-1], bool(req.get("stateIds") and sp in req["stateIds"]),
                               float(o.get("trkFrac", 10)) / 100, float(o.get("trkMin", 0.5)), max_delay=float(o.get("trkDelay", 1.0)),
                               modes=modes if o.get("inactive", True) else None, frozen=bool(o.get("inactive", True)))
+            # with no limit of the person's own: only where the loop did what it does not usually do in this recording
+            if not r.get("error") and all(float(o.get(k, v)) == v for k, v in (("trkFrac", 10), ("trkMin", 0.5), ("trkDelay", 1.0))):
+                r["spans"] = own_spans(read(sp), read(ms), ms.split("/", 1)[-1], bool(req.get("stateIds") and sp in req["stateIds"]), r["spans"], modes)[0]
         except Exception as e:                                    # one pair that cannot be read does not stop the rest
             r = {"error": str(e), "spans": []}
         out["tracking"].append({"setpoint": sp, "measured": ms, **{k: v for k, v in r.items() if k != "period"}})

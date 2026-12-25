@@ -40,7 +40,7 @@ from svcore import site as st_
 from svcore.autoevents import nav_error
 from svcore.compare import _wrap
 from svcore.firstchange import lag as find_lag
-from svcore.plain_names import FLAT_GROUPS, one_source, plain
+from svcore.plain_names import FLAT_GROUPS, one_source, plain, tokens
 
 Series = Tuple[np.ndarray, np.ndarray]
 Reader = Callable[[str], Series]
@@ -536,14 +536,8 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
     # something it does not usually do in this recording (svcore/loop_usual.py)
     usual = None
     if all(own_limit(o, k) is None for k in ("trkFrac", "trkMin", "trkErr", "trkDelay")):
-        from svcore import loop_usual as lu
-        given = rp.command_at(ts, ys, tm, st)
-        usual = lu.judge(tm, given, ym, per)
-        if not usual["off"]:
-            spans = [s for s in spans if s["status"] == "inactive"] + \
-                    [{"t0": q["t0"], "t1": q["t1"], "peak": q["err"], "tPeak": q["at"], "times": q["times"], "status": "error"} for q in usual["episodes"]
-                     if not any(s["status"] == "inactive" and s["t0"] <= q["at"] <= s["t1"] for s in spans)]
-            spans.sort(key=lambda s: s["t0"])
+        from svcore.loop_usual import own_spans
+        spans, usual = own_spans(sp, ms, name, st, spans, modes)
     # an actuator moving at its top rate through a stretch is held back by its rate limit, not failing
     top_rate = None
     if lp["layer"] == "actuators":
@@ -1424,7 +1418,11 @@ def check_sensors(p: Dict, read: Reader, o: Optional[Dict] = None, ids: Sequence
     imus: Dict[str, List[Dict]] = {}
     for s in p["sensors"]:
         if s["quantity"] in ("acc", "gyro"):
-            imus.setdefault(re.sub(r"[./][^./]*$", "", s["name"]), []).append(s)
+            grp = re.sub(r"[./][^./]*$", "", s["name"])
+            tk = tokens(s["name"])
+            if grp == s["name"] and len(tk) > 1:         # imuAccX, imu_acc_x: the first word is the group
+                grp = s["name"][:tk[0][1]]
+            imus.setdefault(grp, []).append(s)
     for grp, ss in imus.items():
         gs = [gaps(*read(x["id"])) for x in ss]
         g = max(gs, key=lambda x: x["longest"])

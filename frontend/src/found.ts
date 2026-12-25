@@ -212,6 +212,10 @@ async function drawRunMap(run: RunInfo, ch: ChainResult | null): Promise<string 
     useApp.getState().commit((ws) => { const tb = ws.tabs.find((x) => x.id === mapTab); if (tb) tb.check = "map";
       // WA-7: read in space, and nothing over it but the vehicle and its modes - the boxes are a press away in its bar
       for (const p of tb?.plots ?? []) if (p.id === plotId) Object.assign(p, { relief: true, relHidden: true, showReadout: false });
+      // GEN 7: a track is never drawn under the ground - the server says what its heights are above, the object's window changes it
+      const high = ch?.answer?.heights?.ref;
+      if (high === "home" || high === "ground") for (const p of tb?.plots ?? []) if (p.id === plotId) for (const o of p.objects ?? [])
+        if (o.lat.startsWith(`${run.id}/`)) { if (high === "home") o.altRef = "home"; else o.alt = null; }
       return ws; });
   }
   return mapTab;
@@ -330,8 +334,8 @@ async function positionError(run: RunInfo, ch: ChainResult): Promise<{ id: strin
   const c = detectObjects(run).candidates, of = (n?: string | null) => c.find((x) => n && x.name === n && x.pos === "lla" && x.picks.lat && x.picks.lon);
   const ref = of(ch.answer?.ref), nav = of(ch.answer?.nav[0]?.name);
   if (!ref || !nav || ref === nav) return null;
-  const e2 = "(1 - 0.00669438 * sin(deg2rad(v0)) * sin(deg2rad(v0)))";
-  const expr = `hypot(deg2rad(v2 - v0) * 6335439.327 / ${e2} ** 1.5, deg2rad(v3 - v1) * 6378137 / sqrt(${e2}) * cos(deg2rad(v0)))`;
+  const e2 = "(1 - 0.00669438 * sin(rad(v0)) * sin(rad(v0)))";
+  const expr = `hypot(rad(v2 - v0) * 6335439.327 / ${e2} ** 1.5, rad(v3 - v1) * 6378137 / sqrt(${e2}) * cos(rad(v0)))`;
   const grp = freeGroup(`${nav.name} check`.replace(/\//g, "∕"), useApp.getState().runs, ["position"]);
   try {
     const r = await api.createDerived("expr", [ref.picks.lat!.id, ref.picks.lon!.id, nav.picks.lat!.id, nav.picks.lon!.id], { expr, text: `${nav.name} − ${ref.name}`, group: grp }, `${grp}.position`, "m");
@@ -376,7 +380,9 @@ async function navigationCheck(run: RunInfo, ch: ChainResult | null = null): Pro
     made.push({ id: r.id, check: c.check });
   }
   if (!made.length && !off) return [];
-  actions.plotTabs([{ name: translate(st.lang, "fndNavTab"), check: "navigation", cols: 1, plots: [
+  // only the physics model is recorded: it is checked against itself, and no navigation is said to be there
+  const model = !!ch && !ch.plan.stages.includes("navigation");
+  actions.plotTabs([{ name: translate(st.lang, model ? "fndModelTab" : "fndNavTab"), check: model ? "sixdof" : "navigation", cols: 1, plots: [
     ...(off ? [{ title: translate(st.lang, "navTitle_off", { name: off.name, ref: off.ref }), ids: [off.id] }] : []),
     ...made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] }))] }]);
   // each residual's threshold as its limit: drawn, and its stretches among the events

@@ -131,6 +131,27 @@ def judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float] =
     return got
 
 
+def own_spans(sp, ms, name: str, state: bool, spans: List[Dict[str, Any]], modes=None) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """The stretches a loop was off its command (reportparts.poor_tracking's `spans`) as they stand against its own usual: where it
+    is not in control they are kept, else only where it did something it does not usually do. (the stretches, `judge`'s answer) -
+    one rule for the chain, the events and the list of departures. A loop that never follows keeps the ones found."""
+    from svcore import reportparts as rp
+    ts, ys, tm, ym = (np.asarray(v, dtype=np.float64) for v in (*sp, *ms))
+    got = judge(tm, rp.command_at(ts, ys, tm, state), ym, rp.loop_angle_period(name, [ys, ym]))
+    if got["off"]:
+        return spans, got
+    out = [s for s in spans if s["status"] == "inactive"]
+    for q in got["episodes"]:
+        if any(s["t0"] <= q["at"] <= s["t1"] for s in out if s["status"] == "inactive"):
+            continue
+        s = {"t0": q["t0"], "t1": q["t1"], "peak": q["err"], "tPeak": q["at"], "times": q["times"], "status": "error"}
+        if modes is not None and len(modes[0]):
+            m = rp._mode_at(modes, np.array([q["at"]]))[0]
+            s.update({"mode": m} if m is not None else {})
+        out.append(s)
+    return sorted(out, key=lambda s: s["t0"]), got
+
+
 def _judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float], floor: float, min_s: float) -> Dict[str, Any]:
     ok = np.isfinite(t)
     t, c, y = t[ok], c[ok], y[ok]

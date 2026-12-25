@@ -64,7 +64,26 @@ def test_a_healthy_run_says_nothing_stands_out(tmp_path, way):
     items, chain, f = _look(_write(tmp_path, make.full_fw(s, make.nav(s, 11), make.gnss(s, 12), make.dots)))
     assert items == [] and f["none"] == "Nothing stands out." and f["lines"] == []
     assert "in the air" in f["note"] and "before waypoint" in f["note"]                     # it ended on its way: said, and no waypoint missed
+    assert chain["answer"]["heights"]["ref"] == "home" and "under the ground: drawn as above the place where it began" in f["note"]
     assert not [e["label"] for st in chain["stages"].values() for e in st["elements"] if e["status"] == "error"]
+
+
+def test_a_track_is_never_drawn_under_the_ground():
+    """Heights that begin at the place, where the ground is 600 m over the sea: read as above the start, and said; a car's
+    are on the ground; heights above the sea stay."""
+    from app import basemap
+    from app.heightprofile import heights_read
+    if not basemap.available():
+        pytest.skip("no ground heights here")
+    t = np.arange(0, 100, 0.5)
+    lat, lon = 47.3921 + t * 1e-5, 9.6512 + t * 1e-5
+    g = float(np.asarray(basemap.ground_at(lat[:1], lon[:1], fetch=False))[0])
+    assert g > 300
+    h = heights_read(t, lat, lon, 60 + 0.1 * t)
+    assert h["ref"] == "home" and h["under"] == pytest.approx(g - 65, abs=60) and h["base"] == pytest.approx(g, abs=1)
+    assert heights_read(t, lat, lon, 60 + 0 * t, "vehicle")["ref"] == "ground"
+    assert heights_read(t, lat, lon, g + 80 + 0.1 * t)["ref"] == "msl"
+    assert heights_read(t, 0 * t, 0 * t, t)["ref"] == "msl"
 
 
 def test_control_and_actuators_alone(tmp_path, way):

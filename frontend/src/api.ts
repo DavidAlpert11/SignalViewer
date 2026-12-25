@@ -298,6 +298,8 @@ export interface RunAnswer extends Compared {
   modes?: { t: number; name: string }[];
   /** WA-12: what came and went with the navigation's largest gap (backend/app/run_gaps.py), in the page's words */
   why?: string | null;
+  /** what the heights are read as above (backend/app/heightprofile.py): the sea, the place it began, or on the ground */
+  heights?: { ref: "msl" | "home" | "agl" | "ground"; under: number } | null;
   /** the report's first screen, in the server's words (backend/app/departures.py): how it ended, the heaviest departures (three
    *  at most), the first alone, what the navigation was compared with */
   front?: { end: string; lines: string[]; more: number; short: string; against: string;

@@ -474,6 +474,8 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
     st = p.store
     ordered = sorted(objs, key=lambda c: GUESS.get(c.get("cls", "other"), 3))[:5]
     scene, used = [], set()
+    from app.sites import heights_drawn
+    high = heights_drawn(st, rid, ref["picks"]) if str(ref.get("runId") or rid) == rid else {"ref": "msl", "base": 0.0}      # one reading for all that is in it
     for c in ordered:
         pk = c["picks"]
         col = _CLS_COLOR.get(c.get("cls", "other"), _CLS_COLOR["other"])
@@ -487,6 +489,10 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
         for a in ("roll", "pitch", "yaw"):
             if a in pk:
                 ob[a] = pk[a]["id"]
+        if high["ref"] == "ground":
+            ob["alt"] = None                             # it drives: on the ground, wherever its heights begin
+        elif high["ref"] != "msl":
+            ob["altRef"] = high["ref"]
         scene.append(ob)
     states, sname = [], ""
     cands = state_signals(st, [rid])
@@ -509,6 +515,12 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
     cap = S_["tr_3d_cap"].format(o=ref["name"], s=sname, n=len(states)) if states else S_["tr_3d_cap0"]
     from app.sites import solids_of
     aims, at = _marks(p, rid, scene, tr)
+    for q in aims:                                       # the points it was sent to, by the same heights
+        if q.get("alt") is not None and high["ref"] != "msl":
+            if high["ref"] == "home":
+                q["alt"] += high["base"]
+            else:
+                del q["alt"]
     own = p.app_maps.get(rid)
     if isinstance(own, dict) and (own.get("scene") or {}).get("objects"):
         # the map the person made in the app: theirs whole - its layer, camera, Tools and objects; the report adds only the aims
