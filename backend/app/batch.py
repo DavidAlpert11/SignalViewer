@@ -133,7 +133,7 @@ def batch_reports(template_ref: str, files: List[str], out_dir: str, fmt: str = 
             bind = tplm.auto_bind(e, runs)
             resolved = tplm.fill_colors(tplm.resolve(t, all_, bind, runs))
             # NC2-A: the lines as they were when it was saved (rad/s shown as rpm); a made signal is the app's to make: named
-            how = {f"{r['id']}/{n}": tf for n, tf in tplm.changes(t, all_).items() for r in runs
+            how: Dict[str, Optional[dict]] = {f"{r['id']}/{n}": tf for n, tf in tplm.changes(t, all_).items() for r in runs
                    if "{@" not in str(tf.get("expr") or "") and any(s["name"] == n for s in r["signals"])}
             if how:
                 store.set_transforms(how)

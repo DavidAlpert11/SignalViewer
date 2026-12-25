@@ -1119,6 +1119,11 @@ class Store:
             if edit:
                 self.transforms.pop(f"{DERIVED_ID}/{name}", None)
 
+    def order_derived(self, order: List[str]) -> None:
+        """The made signals in the list as `order` says; those it does not name after them, as they are."""
+        with self._lock:
+            self.derived = {n: self.derived[n] for n in [*(x for x in order if x in self.derived), *(x for x in self.derived if x not in order)]}
+
     def rename_derived(self, old: str, new: str) -> str:
         """A derived signal's new name, in place (its place in the list kept): the signals made from
         it now name it so - their sources, and the {name} in a formula's text. Returns the name

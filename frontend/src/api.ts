@@ -742,8 +742,8 @@ export const api = {
    *  name made by the server */
   createDerived: (op: string, sources: string[], params: Record<string, unknown>, name?: string, unit?: string) =>
     call<{ id: string; name: string; runs: RunInfo[] }>("/api/derived", { op, sources, params, name: name || null, ...(unit !== undefined ? { unit } : {}) }),
-  restoreDerived: (items: { op: string; sources: string[]; params?: unknown; name?: string }[]) =>
-    call<{ restored: string[]; failed: { name: string; message: string }[]; runs: RunInfo[] }>("/api/derived/restore", { items }),
+  restoreDerived: (items: { op: string; sources: string[]; params?: unknown; name?: string }[], order?: string[]) =>
+    call<{ restored: string[]; failed: { name: string; message: string }[]; runs: RunInfo[] }>("/api/derived/restore", { items, ...(order ? { order } : {}) }),
   renameDerived: (old: string, name: string) => call<{ id: string; name: string; runs: RunInfo[] }>("/api/derived/rename", { old, new: name }),
   deleteDerived: (name: string) => call<{ runs: RunInfo[] }>(`/api/derived/${encodeURIComponent(name)}`, undefined, "DELETE"),
   filters: async (signal: string, t0: number | null, t1: number | null, fs: number | null) => {
