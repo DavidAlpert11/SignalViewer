@@ -25,7 +25,7 @@ def layout_said(at: Any, off: Any = (), roles: Optional[Dict[str, Any]] = None) 
         out += [said("n_total", k=x["totals"]["n"], row=x["totals"]["row"], first=x["totals"]["first"], **w)] if x.get("totals") else []
         if x.get("commas") and (roles is None or roles.get(x["commas"]["column"]) not in (None, "ignore", "id")):
             out.append(said("n_commas_dec" if x["commas"]["as"] == "," else "n_commas_tho", cell=x["commas"]["cell"], columns=[x["commas"]["column"]], **w))
-        out += [said("n_unit_cells", column=y["column"], cell=y["cell"], **w) if y.get("cell") else said("n_words", column=y["column"], n=y["n"], of=y["of"], **w) for y in x.get("words") or []]
+        out += [said("n_unit_cells", column=y["column"], cell=y["cell"], **w) if y.get("cell") else said("n_words_all", column=y["column"], of=y["of"], **w) if not y["n"] else said("n_words", column=y["column"], n=y["n"], of=y["of"], **w) for y in x.get("words") or []]
         if (x.get("blanks") or {}).get("columns"):
             out.append(said("n_blanks", k=x["blanks"]["cells"], columns=x["blanks"]["columns"], **w))
         out += [said("n_filled", k=x["filled"]["cells"], columns=x["filled"]["columns"], **w)] if x.get("filled") else []

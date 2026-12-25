@@ -286,6 +286,8 @@ class Walk:
             if not pd.api.types.is_numeric_dtype(df[n]):
                 if n in [x["column"] for x in (df.attrs.get("layout") or {}).get("words", [])]:
                     return "asked"
+                if not any(r["out"][n] is not None for r in t.rows):
+                    return "asked"                        # (there is no number in it to read)
                 self.no("iii", f"{n} is read as words", df[n].dropna().iloc[:3].tolist())
                 return None
             for i, (x, y) in enumerate(zip(v, [r["out"][n] for r in t.rows])):

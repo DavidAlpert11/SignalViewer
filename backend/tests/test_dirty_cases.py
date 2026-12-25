@@ -271,3 +271,5 @@ def test_a_hebrew_word_only_at_the_bottom_of_a_windows_file(tmp_path):
 def test_a_unit_in_every_cell_is_said_and_a_name_with_a_number_is_not_one(tmp_path):
     df = _read(tmp_path, "d,kind,y\n" + "".join(f"{i} mm,{i}A3,{i * 1.5}\n" for i in range(1, 6)))
     assert df.attrs["layout"] == {"words": [{"column": "d", "cell": "1 mm"}]} and df["kind"].tolist()[0] == "1A3"
+    df = _read(tmp_path, "a,y,mix\n1,FAIL,VC\n2,timeout,None\n3,n/a,FEC\n4,FAIL,VC\n", name="none.csv")
+    assert df.attrs["layout"] == {"words": [{"column": "y", "n": 0, "of": 4}]}

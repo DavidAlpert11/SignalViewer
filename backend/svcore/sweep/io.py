@@ -462,7 +462,9 @@ def tidy(df: pd.DataFrame, commas: bool = False):
             if not any(isinstance(x, str) and (not x.strip() or x.strip().lower() in _NONE) for x in cats) and not numbers_of(pd.Series(cats, dtype=object), commas).notna().any():
                 if cell := _unit_in_cells(pd.Series(cats, dtype=object)):
                     kept_words.append({"column": str(df.columns[i]), "cell": cell})
-                continue
+                    continue
+                if not any(isinstance(x, str) and _CRASHED.fullmatch(x.strip()) for x in cats):
+                    continue
             col = col.astype(object)
         elif not (col.dtype == object or pd.api.types.is_string_dtype(col.dtype)):
             continue
@@ -494,6 +496,8 @@ def tidy(df: pd.DataFrame, commas: bool = False):
             kept_words.append({"column": str(df.columns[i]), "n": good, "of": filled})
         elif not good and (cell := _unit_in_cells(_texts(col))):
             kept_words.append({"column": str(df.columns[i]), "cell": cell})
+        elif not good and (own := _texts(col).astype(str).astype(object).str.strip()).str.fullmatch(_CRASHED).any() and own.str.fullmatch(_FAILED).mean() > .5:      # (a result no run gave: not a condition of words)
+            kept_words.append({"column": str(df.columns[i]), "n": 0, "of": filled})
         if (none := col.str.strip().str.lower().isin(_NONE).fillna(False).astype(bool)).any() or blank.any():
             df.isetitem(i, col.mask(none))                 # (words: "n/a" says nothing; "None" may be one of them - no additive)
     empty = df.isna().all(axis=1).to_numpy() if df.shape[1] else np.zeros(len(df), dtype=bool)
@@ -530,6 +534,8 @@ _WORD = re.compile("[^\\d]*|\\s*[<>\u2264\u2265~=]+\\s*[-+]?[\\d.,]+\\s*%?")    
 
 
 _FAILED = re.compile("[<>\u2264\u2265]\\s*[-+]?[\\d.,]+\\s*%?|n/?a|n\\.a\\.|null|none|nil|[-\u2013\u2014?*x]+|#n/a|err(?:or)?|fail(?:ed)?|time[- ]?out|crash(?:ed)?|inf|-inf|over(?:load|flow|range)|not measured|no data|missing", re.I)
+
+_CRASHED = re.compile(r"err(?:or)?|fail(?:ed)?|time[- ]?out|crash(?:ed)?|over(?:load|flow|range)", re.I)
 
 
 def _measured(col: pd.Series, num: pd.Series, good: int, bad: int) -> bool:

@@ -243,6 +243,7 @@ export const en = {
   cc_n_nameless: "The file{where} has no line of names: its columns are called column 1, column 2 and so on",
   cc_n_percent: "{column}{where} is shown in percent in Excel: {shown} there is the number {read} here",
   cc_n_unit_cells: "{column}{where} has its unit in each cell (\"{cell}\"), so it is read as words: no limit and no goal on it. Write the unit beside the name instead",
+  cc_n_words_all: "No cell of {column}{where} is a number, so it can have no limit and no goal (cells: {of})",
   cc_n_twice: "{k} rows of the file repeat an earlier one: the first is row {row}, the same as row {of}",
   cc_n_twice_1: "Row {row} of the file is the same as row {of}",
   cc_n_twice_in: "{k} rows of {table} repeat an earlier one: the first is row {row}, the same as row {of}",
