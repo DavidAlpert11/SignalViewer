@@ -237,7 +237,7 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
     if built.any():                                      # a town: one quiet tone, and at a middle distance the grain of its blocks
         tone = _mix(full((146, 140, 129)), (124, 121, 106), _step(fine * 0.4 + mid * 0.6, 0.4, 0.75) * 0.5)
         rgb = _mix(rgb, tone, built * 0.86)
-        g = fade(px, 26, 7) * apart
+        g = fade(px, 34, 9) * apart
         if g > 0:
             U, V, N = regions(X, Y, 900.0, 161)
             _b, street = parcels(U, V, N, 240.0, 170.0, 1, 171)
@@ -245,8 +245,8 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
             roof = _step(lot, 3.0, 4.5 + 0.7 * px) * _step(street, 6.5, 8.0 + 0.6 * px) * (_hash((who * 1e6).astype(np.int32), N, 183) < 1.5 * built - 0.6) * g
             if clear is not None:
                 roof = roof * (1 - clear)
-            rgb = _mix(rgb, tone * (0.9 + 0.2 * who)[..., None], roof)
-            rgb = _mix(rgb, (128, 125, 118), (1 - _step(street, 3.5, 5.5 + 0.6 * px)) * built * g * 0.35)
+            rgb = _mix(rgb, tone * (0.85 + 0.32 * who)[..., None], roof)
+            rgb = _mix(rgb, (128, 125, 118), (1 - _step(street, 3.5, 5.5 + 0.6 * px)) * built * g * 0.55)
             lift = roof * (1.5 + 3 * who)
     # bare rock where it is too steep to hold soil, and above the trees; its bands follow the height
     rock = np.clip(_step(slope + (fine - 0.5) * 0.22, 0.45, 0.85) + _step(ground - line, 0, 500) * (0.45 + 0.4 * mid), 0, 1) * (1 - built)
