@@ -73,8 +73,15 @@ function asBlock(el: HTMLTextAreaElement | null, block: string) {
   return (before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "") + block + (after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n");
 }
 
-const SCROLL_JS = "<script>(function(){addEventListener('scroll',function(){parent.postMessage({svDocScroll:scrollY},'*')});"
+/* added to the preview's page: where it is scrolled to, and an outside address of the report - the app opens it (openOutside),
+   the frame itself never goes anywhere; a place in the report is the page's own (viewer.js) */
+const SCROLL_JS = "<script>(function(){var out=function(e){var a=e.target.closest&&e.target.closest('a[href]'),h=a&&a.getAttribute('href');"
+  + "if(!a||h.charAt(0)==='#')return;e.preventDefault();parent.postMessage({svOpen:h},'*')};addEventListener('click',out);addEventListener('auxclick',function(e){if(e.button===1)out(e)});"
+  + "addEventListener('scroll',function(){parent.postMessage({svDocScroll:scrollY},'*')});"
   + "addEventListener('message',function(e){if(e.data&&typeof e.data.svDocScrollTo==='number')scrollTo(0,e.data.svDocScrollTo)})})();</script>";
+
+/** An address in a report, pressed in its preview: the user's own browser, a tab of its own - only a web page or a mail. */
+const openOutside = (url: unknown) => { if (typeof url === "string" && /^(https?:\/\/|mailto:)\S/i.test(url)) window.open(url, "_blank", "noopener"); };
 
 export default function ReportScreen() {
   const t = useT();
@@ -197,7 +204,10 @@ export default function ReportScreen() {
     return () => { gone = true; clearTimeout(id); };
   }, [text, view, meta.lang, meta.theme, version, ws.tabs, ws.notes, ws.conditions]);
   useEffect(() => {
-    const on = (e: MessageEvent) => { if (e.source === frame.current?.contentWindow && typeof e.data?.svDocScroll === "number") scrollY.current = e.data.svDocScroll; };
+    const on = (e: MessageEvent) => { if (e.source !== frame.current?.contentWindow) return;
+      if (typeof e.data?.svDocScroll === "number") scrollY.current = e.data.svDocScroll;
+      openOutside(e.data?.svOpen);
+    };
     window.addEventListener("message", on);
     return () => window.removeEventListener("message", on);
   }, []);
