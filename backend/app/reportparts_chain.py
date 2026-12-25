@@ -184,6 +184,17 @@ WHY: Dict[str, Dict[str, str]] = {
         "navActive": "flown on (nearest to {main}): {segs}",
         "innovOver": "{n} test ratio(s) over the gate - {name} over 1 for {share} of the time (more than {lim} %), up to {max} at {t} s",
         "innovOk": "{n} innovations / test ratios recorded, none over the gate (largest ratio {max})",
+        # no number from outside decides these: against the usual error of the vehicle's GNSS, or the solution's own usual
+        "navOffGnss": "up to {max} m from the truth, from {t0} s: {k} × the usual error of {name} ({n} m){s}",
+        "navOffOwn": "up to {max} m from the truth, from {t0} s: {k} × what is usual for it in this recording ({n} m){s}",
+        "navHeightOffGnss": "its height up to {max} m from the truth's, from {t0} s: {k} × the usual error of {name} ({n} m)",
+        "navHeightOffOwn": "its height up to {max} m from the truth's, from {t0} s: {k} × what is usual for it in this recording ({n} m)",
+        "navVelOff": "its velocity left the truth's on {axis}, by up to {max} m/s, from {t0} s: {k} × what is usual for it here ({n} m/s)",
+        "navAttOff": "its attitude left the truth's in {axis}, by up to {max}°, from {t0} s: {k} × what is usual for it here ({n}°)",
+        "navVelSteady": "its velocity stands off the truth's on {axis} all along, by {v} m/s",
+        "navAttSteady": "its attitude stands off the truth's in {axis} all along, by {v}°",
+        "navJumps": "jumps in position its motion does not explain: {n}×, first at {t} s, up to {v} m - a reset or a glitch taken in",
+        "navApart": "the {n} solutions went up to {max} m apart, at {t} s - usual between them: {usual} m",
         "navErr": "off the truth by more than {lim} m: up to {max} m, from {t0} s",
         "navcheck": "{check} disagrees {n}× from {t0} s (up to {max} {unit})",
         "insFar": "the IMU + GPS track goes up to {max} m from it (at {t} s)",
@@ -340,6 +351,16 @@ WHY: Dict[str, Dict[str, str]] = {
         "navActive": "הכלי טס לפי (הקרוב ל-{main}): {segs}",
         "innovOver": "{n} יחסי בדיקה מעל השער - {name} מעל 1 ב-{share} מהזמן (יותר מ-{lim} %), עד {max} ב-{t} ש'",
         "innovOk": "{n} חידושים / יחסי בדיקה הוקלטו, אף אחד לא מעל השער (היחס הגדול {max})",
+        "navOffGnss": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} מהשגיאה הרגילה של {name} ({n} מ'){s}",
+        "navOffOwn": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} ממה שרגיל לו בהקלטה הזאת ({n} מ'){s}",
+        "navHeightOffGnss": "הגובה שלו עד {max} מ' מגובה האמת, מ-{t0} ש': פי {k} מהשגיאה הרגילה של {name} ({n} מ')",
+        "navHeightOffOwn": "הגובה שלו עד {max} מ' מגובה האמת, מ-{t0} ש': פי {k} ממה שרגיל לו בהקלטה הזאת ({n} מ')",
+        "navVelOff": "המהירות שלו התרחקה ממהירות האמת בציר {axis}, עד {max} מ'/ש', מ-{t0} ש': פי {k} ממה שרגיל לו כאן ({n} מ'/ש')",
+        "navAttOff": "הזוויות שלו התרחקו מזוויות האמת ב{axis}, עד {max}°, מ-{t0} ש': פי {k} ממה שרגיל לו כאן ({n}°)",
+        "navVelSteady": "המהירות שלו רחוקה ממהירות האמת בציר {axis} לכל האורך, ב-{v} מ'/ש'",
+        "navAttSteady": "הזוויות שלו רחוקות מזוויות האמת ב{axis} לכל האורך, ב-{v}°",
+        "navJumps": "קפיצות במיקום שהתנועה לא מסבירה: {n} פעמים, הראשונה ב-{t} ש', עד {v} מ' - איפוס או תקלה שנקלטה",
+        "navApart": "{n} הפתרונות התרחקו עד {max} מ' זה מזה, ב-{t} ש' - רגיל ביניהם: {usual} מ'",
         "navErr": "רחוק מהאמת יותר מ-{lim} מ': עד {max} מ', מ-{t0} ש'",
         "navcheck": "{check} אינו מתיישב {n} פעמים מ-{t0} ש' (עד {max} {unit})",
         "insFar": "מסלול ה-IMU + GPS מתרחק ממנו עד {max} מ' (ב-{t} ש')",
@@ -444,6 +465,10 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
             vals[k] = ", ".join("%s %s" % (tk.upper(), _v(tv)) for tk, tv in x.items())
         elif k == "modes" and code == "ctrlModes":
             vals[k] = "; ".join(ctrl_words(m, lang) for m in x)
+        elif k == "s" and code.startswith("navOff"):    # the gap in seconds of flight at that moment's speed
+            vals[k] = "" if x is None else (", {s} s of flight" if lang == "en" else ", {s} שניות טיסה").format(s="%.2g" % x)
+        elif k == "k" and code.startswith("nav") and isinstance(x, (int, float)):
+            vals[k] = "%.0f" % x if x >= 10 else "%.2g" % x
         elif k == "src":
             vals[k] = {"truth": "the truth" if lang == "en" else "האמת", "imu": "the IMU" if lang == "en" else "ה-IMU"}.get(str(x), str(x))
         elif k == "segs":                                # GN2: the solution flown on, stretch by stretch

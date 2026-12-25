@@ -1116,9 +1116,10 @@ table.cmp-sub tr.base td { color: var(--muted); }
 :root, [data-theme="dark"] { --sim-same: #4cc38a; --sim-close: #e3c344; --sim-diff: var(--danger); }
 [data-theme="light"] { --sim-same: #1d7a4c; --sim-close: #7a6200; --sim-diff: var(--danger); }
 .sim-pct.same, .spark.same, .pill.same b { color: var(--sim-same); }
-.sim-pct.close, .spark.close, .pill.close b { color: var(--sim-close); }
+.sim-pct.usual, .spark.usual, .pill.usual b { color: var(--sim-close); }
+.sim-pct.unsure, .spark.unsure, .pill.unsure b { color: var(--muted); }
 .sim-pct.diff, .spark.diff, .pill.diff b { color: var(--sim-diff); }
-.sim-bar .same { background: var(--sim-same); } .sim-bar .close { background: var(--sim-close); } .sim-bar .diff { background: var(--sim-diff); }
+.sim-bar .same { background: var(--sim-same); } .sim-bar .usual { background: var(--sim-close); } .sim-bar .diff { background: var(--sim-diff); } .sim-bar .unsure { background: var(--muted); }
 .sim-settings-toggle { display: flex; align-items: center; gap: var(--sp-1_5); width: 100%; margin-top: 14px; padding: 8px 0 4px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; text-align: start; }
 .sim-settings-toggle .chev { width: 14px; height: 14px; transform: rotate(-90deg); transition: transform .12s; }
 [dir="rtl"] .sim-settings-toggle .chev { transform: rotate(90deg); }

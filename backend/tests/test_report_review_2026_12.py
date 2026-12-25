@@ -123,8 +123,8 @@ def test_two_runs_with_nothing_declared_have_no_heading_over_nothing(pair):
     assert "## Data quality" not in en and "data quality: usable" in en and "**What can fail.**" in en and "## Differences between the files" in en
     # ... and a pair's first page says what changed (it said only "found nothing to judge")
     top = en.split("\n## ")[0]
-    assert "**Between the files:** 8 of 9 signals differ a lot, 1 a little. The files differ most in 30.0 – 102.0 s; first to diverge: FlightMode at 30.0 s." in top
-    assert "**בין הקבצים:** 8 מתוך 9 סיגנלים שונים מאוד" in he.split("\n## ")[0]
+    assert "**Between the files:** 9 of 9 signals differ beyond their own noise. The files differ most in 30.0 – 102.0 s; ATT.Yaw came first" in top
+    assert "**בין הקבצים:** 9 מתוך 9 סיגנלים שונים מעבר לרעש של עצמם" in he.split("\n## ")[0]
     assert en.index("## Differences between the files") < en.index("## The scenario") < en.index("## Appendix") < en.index("## How it was checked")
     assert "Fewer than two map objects" not in en and "## Navigation" not in en          # A1: one GPS per file is nothing to compare
     assert he.count("אין קריטריונים מוצהרים") == 1 and "## תוצאות" not in he and "## כיסוי" not in he and "**הכרעות.**" not in he

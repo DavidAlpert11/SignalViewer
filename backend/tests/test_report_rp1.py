@@ -60,7 +60,7 @@ def test_a2_the_first_page_says_what_the_chain_found(tmp_path):
     chain = top.split("**In the chain**")[1].split("\n\n")[1].splitlines()
     assert len(chain) == 4 and all(ln.startswith("- ⚠ ") and "(#which-part-is-off" in ln for ln in chain)
     said = "\n".join(chain)
-    assert "Navigation · ins: off the truth by more than 10.0 m" in said and "Navigation · ekf: its attitude is off the truth's by 12.3° RMS in roll" in said
+    assert "Navigation · ins: up to 25.9 m from the truth" in said and "× the usual error of gps" in said and "Navigation · ekf: " in said
     assert "waypoint 3 passed 150 m away" in said
     assert "more off or limited - [the chain's table](#which-part-is-off" in top
     # what flew before what describes the model: navigation and guidance lead, the model's data is in the table

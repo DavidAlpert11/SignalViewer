@@ -79,7 +79,7 @@ def test_the_sensors_three_in_a_row_and_the_navigation_three_by_two(tmp_path):
     nav = [g for g in grids if g["grid"]["cols"] == 2]
     assert len(nav) == 6 and all(len(g["plots"]) == 6 for g in nav)              # ins and ekf: position, velocity, attitude
     err = nav[0]["plots"][1]
-    assert err["title"] == "ins north: error against 6dof" and [s["label"] for s in err["signals"]] == ["error", "+10 m", "−10 m"]
+    assert err["title"] == "ins north: error against 6dof" and [s["label"] for s in err["signals"]] == ["error"]      # no bound of a person's own: none is drawn
     assert "### The sensors against the navigation (ins)" in md and "### ins against 6dof: position, velocity, attitude" in md
     bare = [{"kind": "part", "part": "chain", "arg": "navigation", "opts": ["table"], "runs": ["g"]}]
     expand_all(st, "⟦0⟧", bare, "en")

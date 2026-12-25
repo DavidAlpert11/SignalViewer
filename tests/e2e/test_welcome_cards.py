@@ -478,7 +478,7 @@ def test_the_model_is_aligned_with_its_flight_then_compared(pg):
     pg.wait_for_function("window.__sv.state().panel === 'compare'")
     pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next")
     _next(pg, "Open the report")
-    _report_filled(pg, "at a shift of", "104.37", "10 signals</strong> in both", "The central region of the change", "First to diverge: <strong>RATE.R")
+    _report_filled(pg, "at a shift of", "104.37", "10 signals</strong> in both", "The central region of the change", "ATT.Yaw came first")
 
 
 def test_the_fault_is_found_in_the_heavy_run(pg):

@@ -389,7 +389,7 @@ together and A - B around the parting time, marked (its uncertainty shaded) - dr
 counted. Signals are paired by their exact names; when the runs share none, the message says what each has and
 whether the names differ only by case or a prefix / suffix (a name map is not supported yet).
 
-*Where to look first* names the first parting and the first thing the other run did that the reference never did.
+The line under the title is the one answer to *which came first*; *Also worth a look* names the first thing the other run did that the reference never did.
 *What happened, in order* is one list of the partings (a tie is one line) and the events on the way - each something
 the other run does that the reference (`--reference`, A by default: the run that is fine) does not. No rule knows
 any domain: everything is read from the data, names only word the lines.

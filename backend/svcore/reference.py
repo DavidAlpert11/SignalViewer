@@ -146,6 +146,42 @@ def _quiet(t: np.ndarray, d: np.ndarray, parts: int = 20) -> float:
     return float(np.percentile(p, 25)) if len(p) >= 4 else float(np.percentile(d, 95))
 
 
+LEFT = 5.0                                               # a solution left its own usual when it is this many times further than in its quietest part
+OVER_GNSS = 1.5                                          # ... or this much worse than the vehicle's own receiver usually is
+
+
+def step_of(y: np.ndarray, metres: float = np.radians(1.0) * 6378137.0) -> float:
+    """The step a position is written with, in metres (a latitude in degrees; `metres`: of one unit of it - 1 for a height):
+    nothing smaller than three of them is a gap."""
+    from svcore.divergence import resolution
+    y = np.asarray(y, dtype=np.float64)
+    y = y[np.isfinite(y)]
+    if not len(y):
+        return 0.0
+    _dec, steps, eps = resolution(y)
+    return float(max(float(steps.max()) if len(steps) else 0.0, eps * float(np.abs(y).max())) * metres)
+
+
+def quietest(t: np.ndarray, d: np.ndarray, parts: int = 20) -> float:
+    """What a distance usually is at its best: 95 % of it in the quietest of the recording's parts - an error that grows
+    through the whole run has no other usual."""
+    ok = np.isfinite(d) & np.isfinite(t)
+    t, d = t[ok], np.abs(d[ok])
+    if not len(d):
+        return 0.0
+    edges = np.linspace(t[0], t[-1], parts + 1)
+    p = [float(np.percentile(d[w], 95)) for a, b in zip(edges[:-1], edges[1:]) for w in [(t >= a) & (t <= b)] if w.sum() >= 5]
+    return min(p) if len(p) >= 4 else float(np.percentile(d, 95))
+
+
+def far_from_truth(t: np.ndarray, d: np.ndarray, gnss: Optional[float], step: float = 0.0) -> Dict[str, Any]:
+    """From which distance a solution is far from the truth in THIS recording - no metres are given from outside: worse than
+    the vehicle's own receiver usually is (`gnss`, m), or with no receiver, than itself in its quietest part.
+    {limit (m), unit (what it is counted in, m), of: "gnss" | "own"}"""
+    unit = gnss if gnss else quietest(t, d)
+    return {"limit": max((OVER_GNSS if gnss else LEFT) * unit, 3.0 * step), "unit": max(unit, step), "of": "gnss" if gnss else "own"}
+
+
 def usual_error(ref: Track, gnss: Track, both: bool = False) -> Optional[Dict[str, float]]:
     """How far a receiver usually is from `ref` (95 % of its samples within it) with its delay taken out: a receiver a
     quarter of a second late stands metres behind along the track, which is no noise. {"m", "lag"}. `both`: `ref` is no
@@ -173,7 +209,7 @@ def compare(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], receivers: 
         return out
     others = [(o, tr) for o, tr in receivers if o is not ref["obj"]]
     if others and ref["kind"] in ("truth", "precise"):
-        u = usual_error(a, others[0][1])
+        u = usual_error(a, fixes(others[0][1]))          # at its own fixes: a position held until the next one is no error of it
         if u:
             out["gnss"] = {"name": others[0][0]["name"], **u}
     rows = []
@@ -196,27 +232,32 @@ def compare(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], receivers: 
             rows.append((o, t, d, quiet))
     if rows and not truth:                               # one of them agrees with it best: that is the most its own noise can be
         out["noise"] = min(q for _o, _t, _d, q in rows if q is not None)
+    tr_step = {o["name"]: tr[1] for o, tr in navs}
     for o, t, d, _q in rows:
         i = int(np.argmax(d))
         v = _speed(a, float(t[i]))
         unit = out["gnss"]["m"] if out["gnss"] else out["noise"]
         stands = True
+        beyond: Optional[bool] = None
+        if truth:                                        # far for this recording, by the one rule ([[chain]] judges by it too)
+            beyond = bool(d[i] > far_from_truth(t, d, out["gnss"]["m"] if out["gnss"] else None, step_of(tr_step[o["name"]]))["limit"])
         if not truth:                                    # what lasts is a gap: three fixes and more
             over = d > STANDS * max(out["noise"], 0.05)
             stands = bool(np.any(np.lib.stride_tricks.sliding_window_view(over, 3).all(axis=1)))
         out["nav"].append({"name": o["name"], "max": float(d[i]), "t": float(t[i]), "usual": float(np.median(d)), "end": float(d[-1]),
-                           "seconds": float(d[i] / v) if v and v > 1.0 else None, "times": float(d[i] / unit) if unit else None, "stands": stands})
+                           "seconds": float(d[i] / v) if v and v > 1.0 else None, "times": float(d[i] / unit) if unit else None, "stands": stands,
+                           **({"beyond": beyond} if beyond is not None else {})})
     out["nav"].sort(key=lambda r: (-int(r["stands"]), -r["max"]))
     return out
 
 
-def jump(tr: Track, thr: float = 5.0) -> Optional[Dict[str, float]]:
+def jump(tr: Track, thr: Optional[float] = None) -> Optional[Dict[str, float]]:
     """The largest step of a position its own motion does not explain (chain_nav.resets): {m, t, n}"""
     from svcore.chain import _local
     from svcore.chain_nav import resets
     f = fixes(tr)
     n, e = _local(float(np.median(f[1])), float(np.median(f[2])), f[1], f[2])
-    got = resets(f[0], n, e, thr)
+    got = resets(f[0], n, e, thr, step_of(f[1]))
     if not got:
         return None
     top = max(got, key=lambda q: q["jump"])

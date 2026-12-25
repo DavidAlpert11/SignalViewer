@@ -181,7 +181,7 @@ def test_a_date_or_a_gps_week_is_not_an_input():
 def test_the_cli_says_the_dates_apart_from_the_inputs(capsys):
     rc, text, _ = _run(capsys, "parted", os.path.join(EX, "gps_nmea", "city_drive.nmea"),
                        os.path.join(EX, "gps_nmea", "receiver.nmea"))
-    head = text.split("Where to look first")[0]
+    head = text.split("Parted, earliest first")[0]
     assert "also differ, as any two recordings' dates do: RMC.date [d]" in head
     assert "RMC.date [d]  " not in head                   # not in the inputs' table
 

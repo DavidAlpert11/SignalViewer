@@ -16,6 +16,7 @@ from svcore.compare import compare as compare_runs
 from svcore.ops import compute_signal_stats
 from svcore import reportparts as rp
 from svcore.sync import suggest as sync_suggest_fn
+from svcore import against_noise
 from svcore import tolerances as tolmod
 from svcore import units as un
 
@@ -145,6 +146,8 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
         except (ValueError, IndexError) as e:       # IndexError: no sample inside a run's segment
             out.append({"name": name, "runs": rids, "sigs": sigs, "error": str(e) or "No samples in the segment."})
             continue
+        said = _against_noise(name, {rid: win(sid) for rid, sid in zip(rids, ids)},
+                              ca.baselineRun if ca.baselineRun in rids else rids[0], {rid: store.labels(sid) or {} for rid, sid in zip(rids, ids)})
         lo, hi = r["overlap"]
         files: List[Dict[str, Any]] = []
         period: Optional[float] = None
@@ -156,7 +159,7 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
             period = st.get("circular") or period
             files.append({"run": rid, "mean": st.get("mean"), "std": st.get("std"), "min": st.get("min"),
                           "max": st.get("max"), "rms": st.get("rms")})
-        diffs = [{"run": x["id"].split("/")[0], **{kk: x.get(kk) for kk in
+        diffs = [{"run": x["id"].split("/")[0], "noise": said.get(x["id"].split("/")[0]), **{kk: x.get(kk) for kk in
                   ("rmsDiff", "rmsPct", "matchPct", "maxAbsDiff", "meanDiff", "stdDiff", "correlation", "withinPct", "pass", "outsidePct")}}
                  for x in r["rows"] if x.get("valid")]
         worst = max((x for x in r["rows"] if x.get("valid")), key=lambda x: x["rmsPct"], default=None)
@@ -169,6 +172,7 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
             "worstRmsDiff": max((d["rmsDiff"] for d in diffs), default=None),
             "worstRmsPct": max((d["rmsPct"] for d in diffs), default=None),
             "matchPct": min((d["matchPct"] for d in diffs), default=None),          # the least similar file
+            "noise": against_noise.worst(list(said.values())),                      # different / same / unknown, and by how much
             "profile": worst.get("profile") if worst else None,                     # where it diverges
             "worstMaxAbs": max((d["maxAbsDiff"] for d in diffs), default=None),
             "minCorrelation": min((d["correlation"] for d in diffs), default=None),
@@ -183,6 +187,29 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
     out.sort(key=lambda x: -(x.get("worstRmsPct") or -1))
     return out
 
+
+
+def _against_noise(name: str, series: Dict[str, Tuple[np.ndarray, np.ndarray]], base: str,
+                   labels: Dict[str, Dict[int, str]]) -> Dict[str, Dict[str, Any]]:
+    """Each run's verdict against the baseline run (svcore/against_noise.py): beyond the signal's own noise or not, or that
+    it cannot be told; with five runs or more also whether a run that differs is any further than the others are from
+    each other. (Against the mean of the runs: against the first of them - a mean has no noise of its own.)"""
+    from svcore.divergence import by_text
+    out: Dict[str, Dict[str, Any]] = {}
+    tb, yb = series[base]
+    for rid, (t, y) in series.items():
+        if rid == base:
+            continue
+        ya, yo = np.asarray(yb), np.asarray(y)
+        if labels[base] or labels[rid]:                   # a state with texts: by its texts, not each file's codes
+            ya, yo, _ = by_text(ya.astype(np.float64), {**labels[rid], **labels[base]}, yo.astype(np.float64), {**labels[base], **labels[rid]})
+        try:
+            out[rid] = against_noise.verdict((tb, ya), (t, yo), name)
+        except (ValueError, IndexError):
+            out[rid] = {"verdict": "unknown", "why": "nodata"}
+    if not any(labels.values()):
+        against_noise.against_others(out, series, base)
+    return out
 
 
 def compare_shifts(ca: "CompareAllRequest", rows: list) -> Dict[str, Any]:

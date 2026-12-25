@@ -342,39 +342,23 @@ export default function WhereParted() {
   );
 }
 
-/** IV9: *Where to look first* - the headline: the first parting and the first thing the other run did that the
- *  reference never did (the backend's lookFirst); an older answer with no account: the order of the partings in one
- *  sentence; nothing parted: the runs are the same. */
+/** The headline: which signal parted first - the backend's one answer, in its own sentence (the report and the command
+ *  line print the same) - or one shift in time that explains every parting; then the first thing the other run did that
+ *  the reference never did. */
 function LookFirst({ t, lang, res, order, ref_, tags, action }: { t: T; lang: Lang; res: DivergenceResult; order: PartedSignal[]; ref_: "A" | "B";
   tags: Tags; action: ReactNode }) {
-  const lines = new Story(t, lang, ref_, [res.range.t0, res.range.t1]).lookFirst(res.lookFirst, res.range.t0, res.range.t1, res.story ?? []).map((x) => relabel(x, tags));
+  const beside = new Story(t, lang, ref_, [res.range.t0, res.range.t1]).beside(res.lookFirst, res.range.t0, res.range.t1).map((x) => relabel(x, tags));
+  const lines = res.answer.kind === "shift" ? beside : [res.answer.text[lang], ...beside];
   const same = !order.length && !(res.story?.length);
-  const already = res.already?.length ?? 0;
-  // signals that share no common variation (two byte streams) cannot be judged: never "the runs are the same"
-  const unrelated = res.same.filter((x) => x.unrelated).length;
   // differences of single samples (notes below, folded): said under the headline, quietly
   const shorts = [...order, ...(res.already ?? []), ...res.same].filter((x) => x.short).length;
-  const range = { from: fmtSec(res.range.t0, lang, 6), to: fmtSec(res.range.t1, lang, 6) };
   return (
-    <div className={`card wc-verdict pv-look${order.length ? " warn" : ""}`} data-same={same ? "1" : "0"}>
-      {/* nothing parted in a span where signals were already apart: never "the runs are the same" */}
-      {same ? <><p className="card-title wc-sum pv-sum">{already ? t(already === 1 ? "stNoneNewOne" : "stNoneNew", { ...range, n: already })
-        : unrelated ? t(unrelated === 1 ? "stNoneUnrelatedOne" : "stNoneUnrelated", { n: unrelated }) : t("stSame", range)}</p>
-        {shorts > 0 && <p className="hint pv-short-head">{t(shorts === 1 ? "stShortHeadOne" : "stShortHead", { n: shorts })}</p>}</>
-        : lines.length ? <>
-          <p className="eyebrow pv-look-title">{t("stLookTitle")}</p>
-          {lines.map((x, i) => <p key={i} className="card-title wc-sum pv-sum pv-look-line">{x}{i === 0 && action ? <>{" "}{action}</> : null}</p>)}
-        </> : order.length > 0 && <p className="card-title wc-sum pv-sum">{summaryOf(t, lang, order)}</p>}
+    <div className={`card wc-verdict pv-look${order.length ? " warn" : ""}`} data-same={same ? "1" : "0"} data-kind={res.answer.kind}>
+      <p className="eyebrow pv-look-title">{t("stLookTitle")}</p>
+      {lines.map((x, i) => <p key={i} className={i === 0 ? "card-title wc-sum pv-sum pv-look-line" : "pv-look-line"}>{x}{i === 0 && action ? <>{" "}{action}</> : null}</p>)}
+      {same && shorts > 0 && <p className="hint pv-short-head">{t(shorts === 1 ? "stShortHeadOne" : "stShortHead", { n: shorts })}</p>}
     </div>
   );
-}
-
-/** The order of the partings in one sentence (an answer without an account). */
-function summaryOf(t: T, lang: Lang, order: PartedSignal[]): string {
-  const [first, ...rest] = order;
-  const at = fmtSec(first.t ?? 0, lang);
-  if (!rest.length) return t("pvSummaryOne", { first: first.name, t: at });
-  return t("pvSummary", { first: shortName(first.name), t: at, rest: shortNames(rest.slice(0, 5).map((x) => x.name)).join(" → ") + (rest.length > 5 ? " …" : "") });
 }
 
 /** IV9: *What happened, in order* - the brief account (each line: its time, its sentence), every line on demand; a
@@ -400,7 +384,7 @@ function StoryBlock({ t, lang, res, ref_, tags, hot, setHot, onLine }: { t: T; l
             <li key={i} className={`pv-line-ev${hot === i ? " hot" : ""}${e.brief ? "" : " full"}`} data-kind={e.kind} data-t={e.t}
               onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)}>
               <button className="linklike pv-ev" title={t("stLineHint")} onClick={() => onLine(e)}>
-                <span className="pv-ev-t num">{st.when(e.t, e.tUncertainty, res.range.t0, res.range.t1)}</span>
+                <span className="pv-ev-t num">{st.at(e, res.range.t0, res.range.t1)}</span>
                 <span className="pv-ev-text">{relabel(st.line(e), tags)}</span>
               </button>
               {arts.length > 0 && <details className="pv-arts"><summary>{t("stArtsSummary", { n: arts.length })}</summary><ul>{arts.map((x, k) => <li key={k}>{x}</li>)}</ul></details>}

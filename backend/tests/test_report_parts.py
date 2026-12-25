@@ -109,7 +109,7 @@ def test_the_demo_differences_point_at_the_gust(demo):
     s, a, b = demo
     md, items, _ = parts(s, [a, b], "differences")
     assert "The central region of the change: 14" in md                # 140-171 s: the gust and the lost receiver
-    assert "First to diverge: **sim.att.roll [deg]** at 140.9 s" in md
+    assert "ctrl.roll, nav.att.roll, sim.att.roll came first, together, at 140.1 s" in md      # the gust began at 140 s
     assert "gps.status - mission_ref.csv: OK; mission_gust.csv: OK → LOST → OK" in md
     plots = [it for it in items if it.get("kind") == "plots"]
     zoom = [p["plots"][0] for p in plots if p["plots"][0].get("range")]
@@ -256,12 +256,14 @@ def test_the_differences_top_and_tolerance_are_the_users(demo):
     much each signal moves - raised, more signals are "the same"; above 10 % nothing under it is "large"."""
     import re
     s, a, b = demo
-    count = lambda md: tuple(float(x) for x in re.search(r"(\d+) the same \(under ([\d.]+) %[^)]*\), (\d+) with small differences, \*\*(\d+) with large", md).groups())
+    count = lambda md: tuple(float(x) for x in re.search(r"under ([\d.]+) % .*: (\d+) the same, (\d+) with small differences, \*\*(\d+) with large", md).groups())
     md, items, _ = parts(s, [a, b], "differences")
-    same, tol, small, large = count(md)
+    assert "By your limits" not in md and re.search(r"\*\*\d+ beyond their own noise\*\*", md)      # none given: each signal's own noise decides
+    md1, _, _ = parts(s, [a, b], "differences", opts={"differences": ["small 2%"]})
+    tol, same, small, large = count(md1)
     assert tol == 2
     md2, _, _ = parts(s, [a, b], "differences", opts={"differences": ["small 30%", "top 2"]})
-    same2, tol2, small2, large2 = count(md2)
+    tol2, same2, small2, large2 = count(md2)
     assert tol2 == 30
     assert same2 > same and small2 == 0 and same2 + large2 == same + small + large
     _, items3, _ = parts(s, [a, b], "differences", opts={"differences": ["top 2"]})

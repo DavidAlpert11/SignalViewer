@@ -92,7 +92,7 @@ def test_span_and_event_ranges(pg):
     assert [x.get_attribute("data-name") for x in pg.locator(".pv-already li").all()] == ORDER
     # the sceptical pass: never "the runs are the same" over a span where every signal was already apart
     head = pg.inner_text(".pv-look")
-    assert "same" not in head and "Nothing parted anew between 10 and 30 s - 5 signals were already different" in head
+    assert "same" not in head and "Nothing new parted: 5 signals were already apart at the start." in head
     # up to a marked moment with none marked yet: no stale count, no heat map to click - say what to do
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: false, dual: false, t1: null, t2: null } })")
     pg.select_option(".pv-range", "event")

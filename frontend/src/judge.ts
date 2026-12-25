@@ -4,6 +4,7 @@
 
    Golden runs are remembered in the app's settings (prefs: path + the tolerances last used with it),
    not in a session: they belong to the test, not to one look at the data. */
+import { bucketOf } from "./noise";
 import { api, type CompareAllRow, type Tolerances } from "./api";
 import { getPrefValue, setPref } from "./prefs";
 import { fileLabel, uid, useApp, type ReportVerdict } from "./store";
@@ -90,14 +91,16 @@ export function verdicts(rows: CompareAllRow[], baseline: string, active: string
   }).sort((a, b) => worst(b) - worst(a) || (b.failed[0]?.outsidePct ?? 0) - (a.failed[0]?.outsidePct ?? 0));
 }
 
-/** M2: each run against the reference without tolerances - its RMS difference as % (the mean over the signals both
- *  have) and the signal that differs most; the run that differs most first. */
-interface RunDistance { run: string; rmsPct: number; worst: string; signals: number }
+/** M2: each run against the reference without tolerances - how many signals differ beyond their own noise (`differ`), its
+ *  RMS difference as % (the mean over the signals both have: the order of the runs) and the signal that differs most, of
+ *  those that differ; the run that differs most first. */
+interface RunDistance { run: string; rmsPct: number; worst: string; signals: number; differ: number }
 export function runDistances(rows: CompareAllRow[], baseline: string, active: string[]): RunDistance[] {
   return active.filter((rid) => rid !== baseline).map((rid) => {
-    const per = rows.flatMap((x) => (x.diffs ?? []).filter((d) => d.run === rid && Number.isFinite(d.rmsPct)).map((d) => ({ name: x.name, pct: d.rmsPct })));
-    const top = per.reduce<{ name: string; pct: number } | null>((m, p) => (!m || p.pct > m.pct ? p : m), null);
-    return { run: rid, rmsPct: per.length ? per.reduce((a, p) => a + p.pct, 0) / per.length : NaN, worst: top?.name ?? "", signals: per.length };
+    const per = rows.flatMap((x) => (x.diffs ?? []).filter((d) => d.run === rid && Number.isFinite(d.rmsPct)).map((d) => ({ name: x.name, pct: d.rmsPct, differ: bucketOf(d.noise) === "diff" })));
+    const far = per.filter((p) => p.differ);
+    const top = far.reduce<{ name: string; pct: number } | null>((m, p) => (!m || p.pct > m.pct ? p : m), null);
+    return { run: rid, rmsPct: per.length ? per.reduce((a, p) => a + p.pct, 0) / per.length : NaN, worst: top?.name ?? "", signals: per.length, differ: far.length };
   }).filter((d) => d.signals > 0).sort((a, b) => b.rmsPct - a.rmsPct);
 }
 

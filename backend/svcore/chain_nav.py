@@ -137,19 +137,54 @@ def active(main: Sequence[Series], lanes: Dict[str, Sequence[Series]], dt: float
     return {"segments": out, "switches": [{"t": s["t0"], "from": out[i - 1]["name"], "to": s["name"]} for i, s in enumerate(out) if i]}
 
 
-def resets(t: np.ndarray, n: np.ndarray, e: np.ndarray, thr: float) -> List[Dict[str, float]]:
-    """jumps in position: a step from one sample to the next larger than `thr` m beyond what the motion around it
-    (the median step of the samples around) explains - a filter's reset, a GPS glitch taken in"""
+def resets(t: np.ndarray, n: np.ndarray, e: np.ndarray, thr: Optional[float] = None, written: float = 0.0) -> List[Dict[str, float]]:
+    """jumps in position: a step from one sample to the next beyond what the motion around it (the median step of the
+    samples around) explains - a filter's reset, a GPS glitch taken in. Beyond: more than twice the way flown in that
+    time, seven times the usual scatter of these steps, and three of the steps the position is written with (`written`, m).
+    `thr`: a person's own limit (m) instead."""
     if len(t) < 5:
         return []
     step = np.hypot(np.diff(n), np.diff(e))
     k = 5
     pad = np.r_[np.full(k, np.nan), step, np.full(k, np.nan)]
     around = np.array([np.nanmedian(np.r_[pad[i:i + k], pad[i + k + 1:i + 2 * k + 1]]) for i in range(len(step))])
+    flown = np.nan_to_num(around)
+    over = step - flown
+    if thr is None:
+        lim = np.maximum(np.maximum(flown, 7.0 * 1.4826 * float(np.nanmedian(np.abs(over - np.nanmedian(over))))), 3.0 * written)
+    else:
+        lim = np.full(len(over), thr)
     out = []
-    for i in np.flatnonzero(step - np.nan_to_num(around) > thr):
-        out.append({"t": float(t[i + 1]), "jump": float(step[i] - np.nan_to_num(around[i]))})
+    for i in np.flatnonzero(over > lim):
+        out.append({"t": float(t[i + 1]), "jump": float(over[i])})
     return out[:50]
+
+
+def left_usual(t: np.ndarray, e: np.ndarray, smooth_s: float = 1.0) -> Dict[str, Any]:
+    """An error against the truth with no limit from outside: {usual (its size in its quietest part), spans (where it is
+    LEFT times that, a second or more), offset / offsetTimes (a steady offset: on one side of the truth nearly all the
+    time, beyond seven times its own scatter), else None}. Read over a second: a logged value's noise is no gap."""
+    from svcore import navcheck as nc
+    from svcore.reference import LEFT, quietest
+    ok = np.isfinite(e) & np.isfinite(t)
+    t, e = t[ok], e[ok]
+    out: Dict[str, Any] = {"usual": 0.0, "spans": [], "offset": None, "offsetTimes": None}
+    if len(t) < 20:
+        return out
+    step = float(np.median(np.diff(t)))
+    k = max(1, int(round(smooth_s / step))) if step > 0 else 1
+    c = np.r_[0.0, np.cumsum(e)]
+    i = np.arange(len(e))
+    lo, hi = np.maximum(i - k // 2, 0), np.minimum(i + k // 2 + 1, len(e))
+    s = (c[hi] - c[lo]) / (hi - lo)
+    out["usual"] = usual = quietest(t, s)
+    if usual > 1e-9 * max(1.0, float(np.max(np.abs(e)))):
+        out["spans"] = nc.stretches(t, s, LEFT * usual, 1.0)
+    mid = float(np.median(e))
+    scatter = 1.4826 * float(np.median(np.abs(e - mid)))
+    if abs(mid) > 7.0 * scatter and float(np.mean(np.sign(e) == np.sign(mid))) > 0.99 and abs(mid) > 0:
+        out["offset"], out["offsetTimes"] = abs(mid), abs(mid) / scatter if scatter > 0 else None
+    return out
 
 
 def sensor_fit(s: Series, ref: Series, lag: float = 0.0, period: Optional[float] = None) -> Dict[str, Optional[float]]:

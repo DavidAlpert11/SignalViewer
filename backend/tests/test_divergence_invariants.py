@@ -497,7 +497,7 @@ def test_a_vector_line_names_only_the_components_that_parted():
     res = ask(A, B)
     assert [x["name"] for x in res["ranked"]] == ["vel.n"]
     text = "\n".join(story_lines({**res, "a": {"name": "a"}, "b": {"name": "b"}}, True))
-    assert "(n, e, d)" not in text and "vel.n parted first" in text
+    assert "(n, e, d)" not in text and "vel.n parted" in text
 
 
 def test_times_on_an_epoch_clock_are_told_to_the_second():

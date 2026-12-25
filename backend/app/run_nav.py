@@ -57,15 +57,14 @@ def _at(t: float, lang: str) -> str:
 
 
 def leads(a: Dict[str, Any]) -> bool:
-    """Is the navigation's gap worth the first word? Against a truth: more than half again the usual error of the vehicle's
-    GNSS, else five times what is usual in this run; against a receiver: when it stands out of what is usual between them."""
+    """Is the navigation's gap worth the first word? Against a truth: far for this recording (svcore/reference.far_from_truth:
+    worse than the vehicle's GNSS usually is, or than itself at its quietest); against a receiver: when it stands out of what
+    is usual between them."""
     n = (a.get("nav") or [None])[0]
     if not n:
         g = a.get("together") if a["kind"] == "none" else None
         return bool(g and g["stands"])
-    if a["kind"] != "truth":
-        return bool(n["stands"])
-    return n["times"] > 1.5 if n["times"] is not None else n["max"] > 5 * max(n["usual"], 0.5)
+    return bool(n["beyond"] if a["kind"] == "truth" else n["stands"])
 
 
 def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:

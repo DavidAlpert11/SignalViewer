@@ -25,7 +25,7 @@ Series = Tuple[np.ndarray, np.ndarray]
 W = {"en": {"sens_h": "The sensors against the navigation ({nav})", "sens_lead": "Each sensor beside what the navigation ({nav}) says it should read - a vector sensor three plots in a row, one per axis.",
             "acc": "{s}: against the specific force of {nav}", "gyro": "{s}: against the body rate of {nav}", "gps": "{g} {ax}: against {nav}",
             "alt": "{s}: against the height of {nav}", "heading": "{s}: against the heading of {nav}", "speed": "{s}: against the ground speed of {nav} (no wind)",
-            "nav_h": "{nav} against {truth}: position, velocity, attitude", "nav_lead": "Each a grid of 3 × 2: the value with {truth}'s beside it | the error against {truth}, with the bound that judges it ({b}).",
+            "nav_h": "{nav} against {truth}: position, velocity, attitude", "nav_lead": "Each a grid of 3 × 2: the value with {truth}'s beside it | the error against {truth}{b}.",
             "value": "{nav} {ax}", "error": "{nav} {ax}: error against {truth}", "err": "error",
             "north": "north", "east": "east", "height": "height", "vn": "velocity north", "ve": "velocity east", "vd": "velocity down",
             "roll": "roll", "pitch": "pitch", "yaw": "heading", "pos": "position", "vel": "velocity", "att": "attitude",
@@ -34,7 +34,7 @@ W = {"en": {"sens_h": "The sensors against the navigation ({nav})", "sens_lead":
      "he": {"sens_h": "החיישנים מול הניווט ({nav})", "sens_lead": "כל חיישן לצד מה שהניווט ({nav}) אומר שהוא אמור למדוד - חיישן וקטורי בשלושה גרפים בשורה, גרף לכל ציר.",
             "acc": "{s}: מול הכוח הסגולי של {nav}", "gyro": "{s}: מול קצב הגוף של {nav}", "gps": "{g} {ax}: מול {nav}",
             "alt": "{s}: מול הגובה של {nav}", "heading": "{s}: מול הכיוון של {nav}", "speed": "{s}: מול מהירות הקרקע של {nav} (בלי רוח)",
-            "nav_h": "{nav} מול {truth}: מיקום, מהירות, וויסות", "nav_lead": "כל אחד רשת של 3 × 2: הערך עם זה של {truth} לצדו | השגיאה מול {truth}, עם הגבול ששופט אותה ({b}).",
+            "nav_h": "{nav} מול {truth}: מיקום, מהירות, וויסות", "nav_lead": "כל אחד רשת של 3 × 2: הערך עם זה של {truth} לצדו | השגיאה מול {truth}{b}.",
             "value": "{nav} {ax}", "error": "{nav} {ax}: השגיאה מול {truth}", "err": "שגיאה",
             "north": "צפון", "east": "מזרח", "height": "גובה", "vn": "מהירות צפון", "ve": "מהירות מזרח", "vd": "מהירות מטה",
             "roll": "גלגול", "pitch": "עלרוד", "yaw": "כיוון", "pos": "מיקום", "vel": "מהירות", "att": "וויסות",
@@ -250,14 +250,15 @@ def navigation(p: Part, rid: str, r: Dict, L: str, many: bool):
         npos = _neh(npos_ll, o)
         nvel = ch._velocity(nav, read, npos_ll)[0]
         natt = ch._attitude_deg(nav, read)
-        quantities: List[Tuple[str, List[str], Any, Any, float, str, Optional[int]]] = [("pos", [V["north"], V["east"], V["height"]], npos, tpos, float(lim.get("navErr") or 10.0), V["u_m"], None),
-                      ("vel", [V["vn"], V["ve"], V["vd"]], nvel, tvel, float(lim.get("navVelErr") or 1.0), V["u_ms"], None),
-                      ("att", [V["roll"], V["pitch"], V["yaw"]], natt, tatt, float(lim.get("navAttErr") or 5.0), V["u_deg"], 2)]
+        # a bound is drawn only where a person set one: with none, the recording's own measure judges (svcore/chain.py own_limit)
+        quantities: List[Tuple[str, List[str], Any, Any, Optional[float], str, Optional[int]]] = [("pos", [V["north"], V["east"], V["height"]], npos, tpos, ch.own_limit(lim, "navErr"), V["u_m"], None),
+                      ("vel", [V["vn"], V["ve"], V["vd"]], nvel, tvel, ch.own_limit(lim, "navVelErr"), V["u_ms"], None),
+                      ("att", [V["roll"], V["pitch"], V["yaw"]], natt, tatt, ch.own_limit(lim, "navAttErr"), V["u_deg"], 2)]
         made = [q for q in quantities if q[2] and q[3]]
         if not made:
             continue
         _heading(p, V["nav_h"].format(nav=nav["name"], truth=truth["name"]), many)
-        p.say(V["nav_lead"].format(truth=truth["name"], b=", ".join("%s ±%g %s" % (V[q[0]], q[4], q[5]) for q in made)))
+        p.say(V["nav_lead"].format(truth=truth["name"], b="".join(", %s ±%g %s" % (V[q[0]], q[4], q[5]) for q in made if q[4] is not None)))
         for key, axes, mine, ref, bound, unit, wrap_at in made:
             gr = _Grid(p, 2)
             for k, ax in enumerate(axes[:min(len(mine), len(ref))]):
@@ -271,7 +272,7 @@ def navigation(p: Part, rid: str, r: Dict, L: str, many: bool):
                                                                   _line(p, truth["name"], ref[k], 0, style="dash")], ylabel=unit)
                 ends = t[[0, -1]] if len(t) else np.zeros(2)
                 gr.add(V["error"].format(nav=nav["name"], ax=ax, truth=truth["name"]),
-                       [_line(p, V["err"], (t, e), 3),
-                        _line(p, "+%g %s" % (bound, unit), (ends, np.full(2, bound)), 2, style="dot", width=1),
-                        _line(p, "\u2212%g %s" % (bound, unit), (ends, np.full(2, -bound)), 2, style="dot", width=1)], ylabel=unit)
+                       [_line(p, V["err"], (t, e), 3)] + ([] if bound is None else [
+                           _line(p, "+%g %s" % (bound, unit), (ends, np.full(2, bound)), 2, style="dot", width=1),
+                           _line(p, "\u2212%g %s" % (bound, unit), (ends, np.full(2, -bound)), 2, style="dot", width=1)]), ylabel=unit)
             gr.done()

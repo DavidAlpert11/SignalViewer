@@ -410,6 +410,7 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
     of /api/divergence."""
     from svcore.divergence import heat_again
     from svcore.divergence_story import story
+    from svcore.parted_answer import answer
     if req.align not in ALIGNS:
         raise RequestError(f"Line up: one of {', '.join(ALIGNS)}.")
     if req.range not in RANGES:
@@ -549,6 +550,7 @@ def where_parted(src: Source, req: PartedRequest) -> dict:
            **({"unitsDiffer": [{"a": x, "b": y} for x, y in apart]} if apart else {}),
            **({"fewShared": {"common": len(both), "a": len(a_side), "b": len(b_side)}}
               if few_shared(len(a_side), len(b_side), len(both)) else {})}
+    out["answer"] = answer(out)
     if ask:
         blob = pickle.dumps(out)
         CACHE.put(ask, (blob, cols), "parted", nbytes=len(blob))
