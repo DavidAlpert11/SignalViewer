@@ -167,4 +167,4 @@ def test_the_same_content_says_the_same_in_every_kind_of_file(tmp_path, way, mon
     for f in ("k_csv.csv", "k_parquet.parquet", "k_mat5.mat", "k_mat73.mat", "k_hdf5.h5", "k_mcap.mcap", "k_ulog.ulg", "k_dataflash.bin", "k_can.log"):
         items, chain, _f = _look(tmp_path / "kinds" / f)
         assert chain and "sixdof" in chain["stages"] and "navigation" in chain["stages"], f
-        assert len(items) == 1 and re.search(r"^(gnss|GNS) has no samples.*meanwhile the error of (nav|NAV) reached 40 m and came back", items[0]), (f, items)      # one loss, and what came with it
+        assert len(items) == 1 and re.search(r"^(gnss|GNS) has no samples.*meanwhile the error of (nav|NAV) reached 39\.9 m and came back", items[0]), (f, items)      # one loss, and what came with it

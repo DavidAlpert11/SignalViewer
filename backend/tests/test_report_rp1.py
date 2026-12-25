@@ -62,7 +62,7 @@ def test_a2_the_first_page_says_what_went_wrong_most(tmp_path):
     assert len(said) == 3
     assert said[0].startswith("1. **Waypoint 3 was passed 150 m away**, at 139.9 s, in ATT_HOLD; the others within 1 m; guidance itself recorded 2.5 m to it")
     assert "At the same time: act.aileron_l_cmd · act.aileron_r_cmd at their largest recorded values for 60 s" in said[1] and "end of" not in top    # no range was declared
-    assert "**ins was off by up to 25.8 m**, at 199.9 s, for 13 s (186.7 – 200.0 s), in TURN; gps itself is usually off by 1.44 m" in said[1]
+    assert "**ins was off by up to 25.8 m**, at 199.9 s, over 4.08 m for 13 s (186.7 – 200.0 s), in TURN; gps itself is usually off by 1.44 m" in said[1]
     assert said[2].startswith("3. **ekf: ")          # the navigation before the control
     assert top.index("ctrl.q away from its command") > top.index(said[2])
     assert "**The recording ends 12 m from the target**, still closing." in top and "**Not checked:**" in top

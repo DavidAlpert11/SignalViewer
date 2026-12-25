@@ -376,7 +376,10 @@ def together(navs: Sequence[Tuple[Dict, Track]]) -> Optional[Dict[str, Any]]:
     t0, t1 = max(tr[0][0] for _o, tr in own), min(tr[0][-1] for _o, tr in own)
     if not t1 > t0:
         return None
-    t = np.linspace(t0, t1, 2000)
+    t = max((tr[0] for _o, tr in own), key=len)          # the samples themselves: the largest distance is the one the screen draws
+    t = t[(t >= t0) & (t <= t1)]
+    if not 500 <= len(t) <= 50000:
+        t = np.linspace(t0, t1, 2000 if len(t) < 500 else 50000)
     on = [(t, np.interp(t, tr[0], tr[1]), np.interp(t, tr[0], tr[2])) for _o, tr in own]
     n = len(own)
     D = np.zeros((n, n, len(t)))

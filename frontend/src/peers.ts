@@ -52,8 +52,11 @@ export function homeRun(runs: RunInfo[], id: string, depth = 0): string | null {
 /** The derived signal made by `op` / `params` from exactly `sources`, if there is one. `ignore`: parameters
  *  that do not change the values (L8: a relation's "group" - its name - so the same choice is reused). */
 export function findDerived(runs: RunInfo[], op: string, params: Record<string, unknown> | undefined, sources: string[], ignore: string[] = []): string | null {
-  const k = opKey(op, params, ignore);
-  const hit = derivedRun(runs)?.signals.find((s) => opKey(s.op, s.params, ignore) === k
+  // what the backend writes of itself into a new recipe (an angle's turn, a rate's hour: _angles_of) is no difference where the
+  // request did not speak of it: the same signal was made again
+  const quiet = [...ignore, ...["angle", "wrap", "per"].filter((x) => params?.[x] === undefined)];
+  const k = opKey(op, params, quiet);
+  const hit = derivedRun(runs)?.signals.find((s) => opKey(s.op, s.params, quiet) === k
     && s.sources?.length === sources.length && s.sources.every((x, i) => x === sources[i]));
   return hit?.id ?? null;
 }

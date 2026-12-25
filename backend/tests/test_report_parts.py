@@ -120,7 +120,8 @@ def test_the_demo_parts_in_hebrew_and_the_summary_first(demo):
     s, a, b = demo
     md, items, _ = parts(s, [a, b], "summary", "tracking", "navigation", "states", "trajectory", "moments", "differences", lang="he")
     assert md.index("על מה להסתכל") < md.index("זוגות פקודה / ביצוע")
-    assert "| mission_gust.csv | ctrl.roll_cmd | ctrl.roll |" in md and "שגיאות ניווט מול mission_ref.csv: sim" in md
+    seen = re.sub("[\u2066-\u2069]", "", md)                       # (as it is read: a file's name is held in its own direction)
+    assert "| mission_gust.csv | ctrl.roll_cmd | ctrl.roll |" in seen and "שגיאות ניווט מול mission_ref.csv: sim" in seen
     assert "TAKEOFF" in md and "gps.status: \u2066OK → LOST\u2069" in md   # the moments: a state change, read left to right
     assert not [it for it in items if it.get("kind") == "error"]
 
