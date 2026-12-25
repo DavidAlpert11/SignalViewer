@@ -1014,7 +1014,7 @@ def differences(p: Part, rids: List[str], arg: str, o: Dict):
         p.say("*%s*" % S_["diff_same"])
         return
     # which came first: the one answer the app's *Where they parted* and `signalviewer-cli parted` give, per file
-    firsts = [(r, answer_sentence(parted[r][0], p.lang)) for r in others[:3] if parted[r][0] is not None and parted[r][0]["answer"]["kind"] == "first"]
+    firsts = [(r, answer_sentence(res, p.lang)) for r in others[:3] for res in [parted[r][0]] if res is not None and res["answer"]["kind"] == "first"]
     for r, line in firsts:
         p.say("**%s**" % line if len(others) == 1 else "**%s:** %s" % (st.get(r).name, line))
     _shift_note(p, base, others, [d["name"] for d in differ], lambda r, n: f"{r}/{onames[r][key(n)]}")

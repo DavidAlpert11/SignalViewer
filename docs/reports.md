@@ -286,18 +286,19 @@ again, a few checksum errors, a broken length byte and a 1.5 s dropout followed 
 
 `[[differences]]` compares every signal the files share (by name, whatever the unit's spelling) with the
 **baseline** - the file whose name says so (*ref*, *baseline*, *golden*, *nominal*), else the first; the list
-lets you choose another (`| base FILE`). For each signal, the difference on every sample is measured **as a share
-of how much the signal moves** (its 1st–99th percentile span - one spike does not set it):
+lets you choose another (`| base FILE`). Each signal is judged **against its own noise** - what two
+samples of the same signal differ by, read from these recordings: beyond it (*12 × its noise*), within it, or *cannot
+tell* with the reason. How large the difference is, is measured on every sample **as a share of how much the signal moves** (its 1st–99th percentile span - one spike does not set it):
 
 - **overall** - over the whole common time;
 - **in its region** - in the 1 % slices of time where it is largest. A signal the same everywhere but in one place
   has a small overall and a large value here: it is not lost among signals that differ a little all the time;
 - its **region** (where the difference is above a quarter of its peak) and when it **first diverged** (left its
-  own usual difference and stayed out).
+  own noise).
 
-Signals are *the same* under 2 % of how much they move, *small* to 10 %, *large* above (`small 1%, large 5%` to change). The library's *Comparing files* has two fields beside the baseline - **Signals on top** (`top N`) and **A change counts from (%)** (`small X%`) - written into the part it inserts and into the ready reports; their defaults (6 and 2 %) are in Settings. Then: **the
-central region of the change** - the window where the top signals' differences are largest together - and the
-first signal to diverge; a table of the top signals (one per family: *IMU.AccX/Y/Z* is one row); a plot of
+No share of a range decides what differs. Your own limits stay optional: `small 1%, large 5%` counts the signals by them too, and lists those above. The library's *Comparing files* has two fields beside the baseline - **Signals on top** (`top N`) and **A change counts from (%)** (`small X%`) - written into the part it inserts and into the ready reports; their defaults (6 and 2 %) are in Settings. Then: **the
+central region of the change** - the window where the top signals' differences are largest together - and
+which signal came first (the sentence of `[[parted]]`); a table of the top signals (one per family: *IMU.AccX/Y/Z* is one row); a plot of
 *where the files differ* over the whole time; each top signal **zoomed on its own region** with every file's line;
 states whose sequence differs (*OK → LOST → OK*); **parameters that differ** (a log's parameters, a file's
 settings, numbers in the file names - often the cause); and the rest of the differences in a table at the end.

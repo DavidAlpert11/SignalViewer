@@ -638,7 +638,7 @@ export default function ComparePanel() {
               {list.slice(0, limit).map((x) => {
                 const b = bucketOf(x.noise);
                 return (
-                  <button key={x.name} role="listitem" className={`sim-row${signal === x.name ? " on" : ""}`} onClick={(e) => pick(x, e)}
+                  <button key={x.name} role="listitem" data-verdict={b} data-match={x.matchPct ?? 0} className={`sim-row${signal === x.name ? " on" : ""}`} onClick={(e) => pick(x, e)}
                     title={`${x.name}\n${t("simMatch", { p: fmtNum(x.matchPct ?? 0, lang, 3) })}\n${t("errorPct")}: ${fmtNum(x.worstRmsPct ?? null, lang, 3)}% · RMS Δ ${fmtNum(x.worstRmsDiff ?? null, lang, 4)} · max |Δ| ${fmtNum(x.worstMaxAbs ?? null, lang, 4)} · ${t("corr")} ${fmtNum(x.minCorrelation ?? null, lang, 4)}\n${t("simRowHint")}`}>
                     <span className="sim-name">{x.name}
                       {/* U5: with a tolerance, every row says pass / fail */}

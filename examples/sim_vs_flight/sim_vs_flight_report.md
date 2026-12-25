@@ -22,7 +22,7 @@ The simulation's time starts at 0 s; the flight's counts from boot, and the test
 
 ## What was found
 
-Aligned, the files differ most in the roll doublets: the central region of the change is 4.5 to 36.9 s, and the first signal to diverge is the roll rate at 30.8 s - during the 20 degree doublet.
+Aligned, the files differ most in the roll doublets: the central region of the change is 27 to 36 s, the 20 degree doublet. The yaw stands slightly apart from the start (it was not commanded); of the test's own signals the roll leaves its noise first, at the first doublet (5 s).
 
 - **Roll is less damped in flight.** The simulation's roll follows the doublets and settles; the vehicle overshoots each one by about 15 % and rings once (the 20 degree doublet reaches about 24 degrees). The model assumes a damping ratio of 0.8; the vehicle behaves like 0.5. The roll angle and the roll rate **fail** their tolerances.
 - **Pitch is as the model.** Natural frequency 7 rad/s, damping 0.8 in both: the pitch angle and rate **pass**.

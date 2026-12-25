@@ -16,16 +16,16 @@ def answer(res: Dict[str, Any]) -> Dict[str, Any]:
     cannot be judged ({few, unrelated, wanders})."""
     ranked = [x for x in res.get("ranked") or [] if not x.get("pseudo") and not x.get("artefact") and x.get("drift") != "walk"]
     judged = [x for x in ranked if not x.get("few")]
-    left = {"few": sum(1 for k in ("ranked", "already", "same") for x in res.get(k) or [] if x.get("few")),
+    left: Dict[str, int] = {"few": sum(1 for k in ("ranked", "already", "same") for x in res.get(k) or [] if x.get("few")),
             "unrelated": sum(1 for x in res.get("same") or [] if x.get("unrelated")),
             "wanders": sum(1 for x in res.get("same") or [] if x.get("wanders") and not x.get("unrelated"))}
-    out: Dict[str, Any] = {"left": {k: n for k, n in left.items() if n}, "of": len(res.get("same") or []) + len(res.get("ranked") or [])}
+    out: Dict[str, Any] = {"left": {k: v for k, v in left.items() if v}, "of": len(res.get("same") or []) + len(res.get("ranked") or [])}
     if (res.get("timeShift") or {}).get("explains") == "all":
         return {"kind": "shift", **out}
     if not judged:
         walks = [x["name"] for x in res.get("ranked") or [] if x.get("drift") == "walk"]
-        n = len(res.get("already") or [])
-        return {"kind": "already" if n else "none", "already": n, **({"walks": walks} if walks else {}), **out}
+        before = len(res.get("already") or [])
+        return {"kind": "already" if before else "none", "already": before, **({"walks": walks} if walks else {}), **out}
     groups: Dict[int, List[Dict[str, Any]]] = {}
     for x in judged:
         groups.setdefault(x["group"], []).append(x)
@@ -38,11 +38,12 @@ def answer(res: Dict[str, Any]) -> Dict[str, Any]:
     stayed = [x["name"] for x in first if x.get("stay", 0.0) > 0.5]
     then = []
     at = max(x["t"] for x in first)
-    for g in order[1:]:
-        unc = max(max(x.get("tUncertainty") or 0.0 for x in g), max(x.get("tUncertainty") or 0.0 for x in first))
-        then.append({"signals": [x["name"] for x in g], "after": g[0]["t"] - at, "about": unc > 0})
+    for later in order[1:]:
+        unc = max(x.get("tUncertainty") or 0.0 for x in later + first)
+        then.append({"signals": [x["name"] for x in later], "after": later[0]["t"] - at, "about": unc > 0})
     names = sum(len(g["signals"]) for g in then)
-    told, n = [], 0
+    told: List[Dict[str, Any]] = []
+    n = 0
     for g in then:
         if n >= FOLLOWERS:
             break

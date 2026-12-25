@@ -912,10 +912,12 @@ def test_P01_to_P08_compare(pg):
     pg.wait_for_function("document.querySelectorAll('.sim-row').length === 3", timeout=20000)   # P-04: all shared signals
     names = pg.locator(".sim-row .sim-name").all_inner_texts()
     assert set(n.strip("!✓✗") for n in names) == {"Speed", "RPM", "Gear"}    # U5: ✓ / ✗ with a tolerance
-    pcts = [float(x.strip("%").replace(",", "")) for x in pg.locator(".sim-row .sim-pct").all_inner_texts()]
-    assert pcts == sorted(pcts)                                         # least similar first
+    order = lambda: [({"diff": 0, "unsure": 1, "usual": 2, "same": 3}[r.get_attribute("data-verdict")], float(r.get_attribute("data-match")))   # noqa: E731
+                     for r in pg.locator(".sim-row").all()]
+    pcts = order()
+    assert pcts == sorted(pcts)                                         # different beyond its noise first, the least similar of them on top
     pg.click(".sim-head .linklike")
-    pcts2 = [float(x.strip("%").replace(",", "")) for x in pg.locator(".sim-row .sim-pct").all_inner_texts()]
+    pcts2 = order()
     assert pcts2 == sorted(pcts2, reverse=True)                          # toggled
     pg.locator(".sim-row", has_text="Speed").click()                     # P-01..P-03 detail + plot
     pg.wait_for_selector("table.cmp2 tbody")
@@ -940,8 +942,8 @@ def test_similarity_list_filters_and_cache(pg):
     pg.click("[aria-label='Compare runs']")
     pg.wait_for_selector(".sim-row")
     total = pg.locator(".sim-row").count()
-    pills = {p.split()[0]: int(p.split()[-1]) for p in pg.locator(".sim-pills .pill").all_inner_texts()}
-    assert pills["All"] == total == pills["Different"] + pills["Close"] + pills["Same"]
+    pills = {" ".join(p.split()[:-1]): int(p.split()[-1]) for p in pg.locator(".sim-pills .pill").all_inner_texts()}
+    assert pills["All"] == total == sum(n for k, n in pills.items() if k != "All")
     pg.locator(".pill", has_text="Different").click()
     assert pg.locator(".sim-row").count() == pills["Different"]
     pg.locator(".cmp-panel .acheck input").nth(1).uncheck()
