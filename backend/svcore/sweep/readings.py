@@ -172,13 +172,16 @@ def _rows(d: pd.DataFrame) -> List[str]:
 
 
 def _inputs(df: pd.DataFrame, but: Any = ()) -> List[int]:
-    """The columns that sit on a few values which repeat, by the data alone."""
+    """The columns that sit on a few values which repeat, by the data alone; not one that says passed or failed."""
+    from svcore.sweep.columns import _VERDICTS
     n, out = len(df), []
     for i in range(df.shape[1]):
         s = df.iloc[:, i]
         if i in but or s.isna().mean() > .1:
             continue
         k = s.nunique()
+        if k <= 4 and all(str(x).strip().lower() in _VERDICTS for x in s.dropna().unique()):
+            continue
         if 1 < k <= max(2, n // 2) and not (pd.api.types.is_float_dtype(s) and k > .34 * n and not np.all(np.mod(s.dropna() * 10, 1) == 0)):
             out.append(i)
     return out
@@ -305,7 +308,7 @@ def join_similar(df: pd.DataFrame) -> List[Dict[str, Any]]:
     for i in [i for i in _inputs(_all_similar(df)) if i in text_columns(df)]:
         n = df.iloc[:, i].value_counts()
         by: Dict[str, List[str]] = {}
-        for x in sorted(n.index, key=lambda x, n=n: (-int(n[x]), -len(str(x)))):
+        for _, _, x in sorted((-int(k), -len(str(x)), str(x)) for x, k in n.items()):
             by.setdefault(_similar(str(x)), []).append(x)
         to = {x: v[0] for v in by.values() for x in v[1:]}
         if to:

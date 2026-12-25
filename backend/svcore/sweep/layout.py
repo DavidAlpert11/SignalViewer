@@ -230,7 +230,9 @@ def left_out(df: pd.DataFrame, numbers: Callable[[pd.Series], pd.Series]) -> Dic
     others = np.setdiff1d(np.arange(n), sorted(sure))
     if len(others) < 2:
         return {}
-    full = (~blank[others]).mean(axis=0) >= FULL
+    thin = (~blank).sum(axis=1) <= .5 * (~blank).sum(axis=1).max()            # (the means of short blocks are many: what every run has is seen without them)
+    usual = np.asarray([r for r in others if not thin[r]], np.int64) if thin[others].sum() < .5 * len(others) else others
+    full = (~blank[usual]).mean(axis=0) >= FULL
     gaps = np.flatnonzero((blank & full).any(axis=1) & ~blank.all(axis=1))
     ends = [r for r in range(max(4, n - 3), n) if not blank[r].all()]
     if len(np.setdiff1d(gaps, sorted(sure))) > .34 * len(others):
@@ -257,7 +259,7 @@ def left_out(df: pd.DataFrame, numbers: Callable[[pd.Series], pd.Series]) -> Dic
         said_none[i] = df.iloc[:, i].isin(none).to_numpy()[rest].sum() if none else 0
     is_num = np.isfinite(num[rest]).sum(axis=0) >= np.maximum(1, .5 * (filled - said_none))      # (a column of numbers, some of whose cells may be words)
     kinds = [len(set(num[rest, j][np.isfinite(num[rest, j])])) if is_num[j] else 0 for j in range(wide)]
-    results = np.array([is_num[j] and (kinds[j] >= max(3, .5 * filled[j]) or not np.all(np.mod(num[rest, j][np.isfinite(num[rest, j])] * 10, 1) == 0) and kinds[j] > 1) and not _counts(num[rest, j], not j) for j in range(wide)])
+    results = np.array([is_num[j] and (kinds[j] >= max(3, .5 * np.isfinite(num[rest, j]).sum()) or not np.all(np.mod(num[rest, j][np.isfinite(num[rest, j])] * 10, 1) == 0) and kinds[j] > 1) and not _counts(num[rest, j], not j) for j in range(wide)])
     inputs = full & ~results
     if not inputs.any():
         inputs[np.flatnonzero(full)[:1]] = True

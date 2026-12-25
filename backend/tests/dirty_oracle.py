@@ -82,8 +82,13 @@ def table_of(path, inputs, results):
     return pd.DataFrame(out, columns=[*places, "rest", "row"]), sep
 
 
-def comma_decimal(sep, cells):
+KNOWN = {}                   # {path: whether its comma is the decimal mark}, of a file that can be read both ways: only the person who made it knows
+
+
+def comma_decimal(sep, cells, path=""):
     """Whether 3,5 is three and a half in these cells: a comma stands in one, and no other shows a point as the decimal mark (15,400.0; 9.38)."""
+    if path in KNOWN:
+        return KNOWN[path]
     cells = [re.sub(r"\s*\u00b1.*| bar$|[()]", "", c.rstrip("%").strip()) for c in cells]
     point = any(re.fullmatch(r"[-+]?\d*\.(\d{1,2}|\d{4,})", c) or re.fullmatch(r"[-+]?\d*\.\d+[eE][-+]?\d+", c) or re.fullmatch(r"[-+]?\d{1,3}(,\d{3})+\.\d+", c) for c in cells)
     sure = any(re.fullmatch(r"\D?\d+,(\d{1,2}|\d{4,})|\D?0,\d+|\D?\d+,\d+[eE][-+]?\d+|\D?\d{1,3}(\.\d{3})+,\d+", c) for c in cells)
@@ -108,7 +113,7 @@ def one_label(cells):
     by = {}
     for c in cells:
         by.setdefault(re.sub(r"[\W_]", "", str(c)).lower(), []).append(c)
-    to = {k: max(set(v), key=lambda x, v=v: (v.count(x), x)) for k, v in by.items()}
+    to = {k: max(set(v), key=lambda x, v=v: (v.count(x), len(x), x)) for k, v in by.items()}
     return [to[re.sub(r"[\W_]", "", str(c)).lower()] for c in cells]
 
 
@@ -117,7 +122,7 @@ def runs_of(path, inputs, results):
     d, sep = table_of(path, inputs, results)
     for c in inputs:
         d[c] = one_label(d[c].replace("", None).ffill())
-    comma = comma_decimal(sep, [x for xs in d["rest"] for x in xs])
+    comma = comma_decimal(sep, [x for xs in d["rest"] for x in xs], path)
     for c in results:
         d[c] = pd.Series(numbers(d[c], comma), dtype=object)
     for c in inputs:
@@ -161,5 +166,5 @@ def summary(want, direction):
 def words_at(path, column, inputs, results):
     """The file's rows whose cell of a column is a word where a number should be."""
     d, sep = table_of(path, inputs, results)
-    comma = comma_decimal(sep, [x for xs in d["rest"] for x in xs])
+    comma = comma_decimal(sep, [x for xs in d["rest"] for x in xs], path)
     return [int(r) for r, c, n in zip(d["row"], d[column], numbers(d[column], comma)) if c and n is None]

@@ -258,6 +258,9 @@ class Made:
         with open(path, "wb") as f:
             f.write(text.encode("cp1255") if d["ansi"] and not d["bom"] and not self.excel and "\u2212" not in text else (b"\xef\xbb\xbf" if d["bom"] else b"") + text.encode("utf-8"))
         self.text = text
+        oracle.KNOWN.pop(path, None)
+        if "q_mark" in self.asked:
+            oracle.KNOWN[path] = self.comma
         if self.excel:                                    # the same as a sheet, numbers as numbers (the raw text stays beside it for the oracle)
             from openpyxl import Workbook
             book = Workbook()
