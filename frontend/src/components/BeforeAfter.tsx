@@ -27,10 +27,10 @@ export default function BeforeAfter({ lines, visible }: { lines: PlotSignal[]; v
   const own = lines.filter((s, i) => !s.state && !labelsOf(runs, s.sig) && lines.findIndex((x) => x.sig === s.sig) === i);
   const parts: [Part, number, number][] = [["before", lo, a - beside(a)], ...(b > a ? [["during", a, b] as [Part, number, number]] : []), ["after", b > a ? b + beside(b) : b, hi]];
   const key = `${lo}|${a}|${b}|${hi}|${version}|${own.map((s) => `${s.sig}:${s.tOffset ?? 0}`).join(",")}`;
-  const [got, setGot] = useState<Record<string, Partial<Record<Part, Stats>>> | null>(null);
+  const [answer, setAnswer] = useState<{ key: string; stats: Record<string, Partial<Record<Part, Stats>>> } | null>(null);
+  const got = answer?.key === key ? answer.stats : null;           // (one asked before is not shown for this question)
   useEffect(() => {
     let gone = false;
-    setGot(null);
     const offs = [...new Set(own.map((s) => s.tOffset ?? 0))];
     void Promise.all(offs.flatMap((o) => parts.map(([p, x, y]) => {
       const ids = own.filter((s) => (s.tOffset ?? 0) === o).map((s) => s.sig);
@@ -39,8 +39,8 @@ export default function BeforeAfter({ lines, visible }: { lines: PlotSignal[]; v
       if (gone) return;
       const out: Record<string, Partial<Record<Part, Stats>>> = {};
       for (const [p, st] of rs) for (const [sig, v] of Object.entries(st)) (out[sig] ??= {})[p] = v;
-      setGot(out);
-    }).catch(() => { if (!gone) setGot({}); });
+      setAnswer({ key, stats: out });
+    }).catch(() => { if (!gone) setAnswer({ key, stats: {} }); });
     return () => { gone = true; };
   }, [key]);                 // eslint-disable-line react-hooks/exhaustive-deps
   const rows = own.map((s) => {

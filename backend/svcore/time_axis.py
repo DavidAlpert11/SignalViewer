@@ -9,7 +9,7 @@ time-weighted statistics - is computed against the NEW axis afterwards, so the c
 the user, before the change, what the new axis looks like and what will mean something else.
 """
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -94,6 +94,89 @@ def clock_start(time, zone: bool = True) -> Optional[str]:
     if not (946684800.0 <= t0 < 4102444800.0):
         return None
     return datetime.datetime.fromtimestamp(t0, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S") + (" UTC" if zone else "")
+
+
+CLOCK = (946684800.0, 4102444800.0)         # 2000 .. 2100 in seconds since 1970: a time in here is a clock's
+
+
+def is_clock(v) -> bool:
+    try:
+        return CLOCK[0] <= float(v) < CLOCK[1]
+    except (TypeError, ValueError):
+        return False
+
+
+def say_clock(v: float, digits: int = 0, date: bool = False) -> str:
+    """A clock's time as it is read - "09:31:29", tenths when asked, the date in front when asked: the one formatter of the
+    server's sentences, tables and pictures (the app's own is moment.ts, the same text: tests/test_time_axis.py)."""
+    import datetime
+    d = datetime.datetime.fromtimestamp(0, datetime.timezone.utc) + datetime.timedelta(milliseconds=round(float(v) * 1000))
+    time = d.strftime("%H:%M:%S") + (".%03d" % (d.microsecond // 1000))[:digits + 1 if digits else 0]
+    return (d.strftime("%Y-%m-%d ") if date else "") + time
+
+
+def say_moment(v: float) -> str:
+    """One moment of a clock, to a tenth where it is not a whole second: "09:31:29.5", "09:32:00"."""
+    whole = abs(v - round(v)) < 0.05
+    return say_clock(round(v) if whole else round(v, 1), 0 if whole else 1)
+
+
+def clock_splits(lo: float, hi: float, most: int = 8) -> List[float]:
+    """Where a clock's axis puts its numbers: on whole steps of a clock (1, 2, 5, 10, 15, 30 s, minutes, hours)."""
+    steps = [k * 10.0 ** e for e in (-3, -2, -1) for k in (1, 2, 5)] + [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400]
+    step = next((s for s in steps if (hi - lo) / s <= most), 86400.0 * max(1, round((hi - lo) / 86400.0 / most)))
+    k = int(np.ceil(lo / step - 1e-9))
+    return [round(i * step, 3) for i in range(k, int(np.floor(hi / step + 1e-9)) + 1)]
+
+
+def clock_ticks(splits: Sequence[float]) -> Optional[List[str]]:
+    """A time axis' numbers when they are a clock's, as the app draws them (chartUtil.ts clockTicks): the time of day, the
+    date where it starts and where it changes, the tick after it left bare. None for any other time."""
+    ok = [v for v in splits if v is not None and np.isfinite(v)]
+    if not ok or not all(is_clock(v) for v in ok):
+        return None
+    step = abs(ok[1] - ok[0]) if len(ok) > 1 else 1.0
+    digits = 0 if step >= 1 else 1 if step >= 0.1 else 2 if step >= 0.01 else 3
+    out: List[str] = []
+    shown, wide = "", False
+    for v in splits:
+        if v is None or not np.isfinite(v):
+            out.append("")
+            continue
+        day = say_clock(v, 0, True)[:10]
+        dated, room = day != shown, not wide
+        wide, shown = dated, day
+        out.append(day + " " + say_clock(v, digits) if dated else say_clock(v, digits) if room else "")
+    return out
+
+
+_RAW = re.compile(r"(?<![\w.,/\-])((?:9\d{8}|[1-4]\d{9})(?:\.\d+)?)(?![\w,]|\.\d)")
+_SECS = re.compile(r"(\d\d:\d\d:\d\d(?:\.\d+)?\u2069?)\s?(?:s\b|ש'|שניות|שנייה)")
+
+
+def unit_off(text: str) -> str:
+    """A clock's time takes no unit: "at 09:31:29.5 s" -> "at 09:31:29.5" (the page's rule: i18n/index.ts `translate`)."""
+    return re.sub(r"בשנייה (?=[\u2066\u2068]?\d\d:\d\d:\d\d)", "ב־", _SECS.sub(r"\1", text))
+
+
+def say_clocks(text: str) -> str:
+    """The Markdown of a recording with a clock's time: every raw number of seconds since 1970 in it as the time of day, no
+    "s" after one, nor in the head of a column of them. No zone is claimed: whether the file states one is said once, where
+    the recording's start is (clock_start)."""
+    def one(m):
+        return say_moment(float(m.group(1))) if is_clock(m.group(1)) else m.group(0)
+    out: List[str] = []
+    lines = text.split("\n")
+    for i, ln in enumerate(lines):
+        ln = unit_off(_RAW.sub(one, ln))
+        if ln.startswith("|") and i >= 2 and re.match(r"^\|(?:\s*:?-+:?\s*\|)+$", lines[i - 1]):
+            head, first = re.split(r"(?<!\\)\|", out[i - 2]), re.split(r"(?<!\\)\|", ln)
+            for j, c in enumerate(first[:len(head)]):
+                if re.search(r"\d\d:\d\d:\d\d", c):
+                    head[j] = re.sub(r"\s*\((?:s|ש')(,[^)]*)?\)", "", head[j])
+            out[i - 2] = "|".join(head)
+        out.append(ln)
+    return "\n".join(out)
 
 
 def scale_of(settings: Optional[dict], key: str) -> float:

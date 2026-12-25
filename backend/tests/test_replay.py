@@ -70,14 +70,20 @@ def test_replay_marks_are_bounded_and_checked():
 def test_report_without_replay_is_unchanged(rid):
     text = report.build_html(store, body(rid, replay=False))
     assert "replay" not in payload(text) and 'id="rp-track"' not in text and '<body>' in text
-    assert "<footer>Signal Viewer</footer>" in text
+    assert text.count("Made with Signal Viewer") == 1 and "Get it free" not in text and "flight log" not in text
+
+
+def test_the_line_of_the_product_is_left_out_when_the_user_says_so(rid, monkeypatch):
+    from app import prefs
+    monkeypatch.setattr(prefs, "ui_settings", lambda: {"reportMadeLine": False})
+    assert "Made with" not in report.build_html(store, body(rid)) and 'class="made"' not in report.build_html(store, body(rid, replay=False))
 
 
 def test_the_one_page_carries_the_brand_line(rid):
     """RV8: the Report panel's one offline page (the full report with its replay, not only the compact tab page)
     ends with the same brand line as the replay page did."""
     text = report.build_html(store, body(rid))
-    assert 'class="brand"' in text and "Made with Signal Viewer" in text
+    assert text.count('class="made"') == 1 and "Made with Signal Viewer" in text
 
 
 def test_map_follows_the_page():

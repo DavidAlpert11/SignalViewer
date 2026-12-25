@@ -238,6 +238,7 @@ export interface UiSlice {
   diffSmall: number;
   /** TR20: the report's signature (Settings ▸ Reports; the logo is a file the server keeps) - off by default */
   reportBrand: boolean;
+  reportMadeLine: boolean;                   // the small line "Made with Signal Viewer" at the end of a report's page
   reportOrg: string;
   reportAuthor: string;                 // empty: the computer's user name
   reportFooter: string;
@@ -446,6 +447,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   diffTop: 6,
   diffSmall: 2,
   reportBrand: false,
+  reportMadeLine: true,
   reportOrg: "",
   reportAuthor: "",
   reportFooter: "",

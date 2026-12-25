@@ -47,7 +47,7 @@ def _iso(s: str) -> str:
     return "\u2068%s\u2069" % s
 
 
-def _answering(g: np.ndarray, cmd: np.ndarray, eps: List[Dict[str, float]]) -> List[Dict[str, float]]:
+def _answering(g: np.ndarray, cmd: np.ndarray, err: np.ndarray, level: float, eps: List[Dict[str, float]]) -> List[Dict[str, float]]:
     """Without the errors a command makes by itself: it jumped, and what is measured is on its way there."""
     step = g[1] - g[0]
     k = max(2, int(round(0.5 / step)))
@@ -56,7 +56,14 @@ def _answering(g: np.ndarray, cmd: np.ndarray, eps: List[Dict[str, float]]) -> L
     for e in eps:
         i = int(round((e["t0"] - g[0]) / step))
         if float(jump[max(0, i - 2 * k):i + k + 1].max(initial=0.0)) < 0.5 * e["peak"]:
-            out.append(e)
+            # the command may step inside it (a turn that ends): what it is off by then is the step's, not the gap's
+            j = int(round((e["t1"] - g[0]) / step))
+            own = np.array(err[i:j + 1])
+            for q in np.flatnonzero(jump[i:j + 1] >= 0.5 * float(own.max(initial=0.0))):
+                own[max(0, q - k):q + 2 * k] = 0.0
+            if own.max(initial=0.0) > level:
+                n = int(np.argmax(own))
+                out.append({**e, "peak": float(own[n]), "at": float(g[i + n])})
     return out
 
 
@@ -68,6 +75,8 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
     names = list(lr.run.signals)
     pairs = rp.setpoint_pairs([f"{rid}/{n}" for n in names], {})
     orders = {p["setpoint"].split("/", 1)[1] for p in pairs}
+    from app.validity import active_window
+    win = active_window(store, rid)
     for p in pairs[:MOST]:
         c, m = (p[k].split("/", 1)[1] for k in ("setpoint", "measured"))
         (tc, yc), (tm, ym) = store.signal(p["setpoint"]), store.signal(p["measured"])
@@ -75,15 +84,18 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
         ok = np.isfinite(yc)
         if ok.sum() < 20 or len(tm) < 20:
             continue
-        ref = yc[ok][np.clip(np.searchsorted(tc[ok], tm, "right") - 1, 0, int(ok.sum()) - 1)]
-        err = ym - ref
+        # as the report's own pairs take it (rp.tracking): one error, one number; empty where nobody gave a command (MANUAL)
+        err = ym - rp.command_at(tc, yc, tm, store.is_state(p["setpoint"]))
+        err[~np.isfinite(err) & np.isfinite(ym)] = 0.0
         turn = max(float(np.nanmax(ym, initial=0) - np.nanmin(ym, initial=0)), float(np.ptp(yc[ok])))
         if rp.wraps(m, ym) or rp.wraps(c, yc[ok]) or (300 < turn <= 361 and re.search(r"course|heading|yaw|bearing|psi|azim|track", m.lower())):
             err = (err + 180.0) % 360.0 - 180.0
         e = gaps.on_clock(g, tm, err)
         level, eps = gaps.episodes(g, e, floor=0.05 * float(np.ptp(yc[ok])))
-        eps = _answering(g, gaps.on_clock(g, tc[ok], yc[ok] - yc[ok].min()), eps)
-        out.append({"id": m, "kind": "loop", "words": {"m": _iso(m)}, "e": e, "level": level, "episodes": eps, "order": order_of(m), "signals": [c, m],
+        eps = _answering(g, gaps.on_clock(g, tc[ok], yc[ok] - yc[ok].min()), e, level, eps)
+        w = win or {"t0": -np.inf, "t1": np.inf}
+        seen = np.abs(err[(tm >= w["t0"]) & (tm <= w["t1"]) & np.isfinite(err)])
+        out.append({"id": m, "kind": "loop", "words": {"m": _iso(m)}, "most": float(seen.max()) if len(seen) else None, "e": e, "level": level, "episodes": eps, "order": order_of(m), "signals": [c, m],
                     "signed": _hold(g, tm, err)})
     out += _navigation(store, rid, g)
     out += _missing(store, rid, g)
@@ -105,15 +117,18 @@ def _missing(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
     """A source that went silent: its signals not numbers together, from .. to (a multi-rate file's empty cells, coming and
     going all the time, are not this)."""
     by: Dict[Tuple[Tuple[float, float], ...], List[str]] = {}
+    from svcore.off_state import off_in
+    off = off_in(store.get(rid).run)                     # its source is off in that mode: how the machine works, not lost samples
     for n, sg in store.get(rid).run.signals.items():
-        if sg.labels or not getattr(sg, "loaded", True):
+        if sg.labels or n in off or not getattr(sg, "loaded", True):
             continue
         t, y = store.signal(f"{rid}/{n}")
         bad = ~np.isfinite(np.asarray(y, dtype=np.float64))
         if not bad.any() or bad.mean() > 1 / 3 or len(t) < 20:
             continue
         edge = np.flatnonzero(np.diff(np.r_[0, bad.astype(int), 0]))
-        runs = tuple((round(float(t[a]), 3), round(float(t[min(b, len(t) - 1)]), 3)) for a, b in zip(edge[::2], edge[1::2]) if b - a >= 3)
+        runs = tuple((round(float(t[max(0, a - 1)]), 3),      # from the last sample there was to the next one
+                       round(float(t[min(b, len(t) - 1)]), 3)) for a, b in zip(edge[::2], edge[1::2]) if b - a >= 3)
         if runs and len(edge) // 2 <= 12:
             by.setdefault(runs, []).append(n)
     out = []
@@ -189,8 +204,10 @@ def _navigation(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
         b = _track_of_obj(Placed, c)
         if a is None or b is None or len(a["t"]) < 20 or len(b["t"]) < 20:
             continue
-        north = (b["lat"] - np.interp(b["t"], a["t"], a["lat"])) * 111320.0
-        east = (b["lon"] - np.interp(b["t"], a["t"], a["lon"])) * 111320.0 * np.cos(np.radians(b["lat"]))
+        from svcore.chain import _local
+        lat0, lon0 = float(np.nanmedian(a["lat"])), float(np.nanmedian(a["lon"]))
+        (bn, be), (an_, ae) = _local(lat0, lon0, b["lat"], b["lon"]), _local(lat0, lon0, a["lat"], a["lon"])
+        north, east = bn - np.interp(b["t"], a["t"], an_), be - np.interp(b["t"], a["t"], ae)
         e = gaps.on_clock(g, b["t"], np.hypot(north, east))
         level, eps = gaps.episodes(g, e, floor=1.0)
         out.append({"id": "nav:" + c["name"], "kind": "nav", "words": {"o": _iso(c["name"]), "r": _iso(ref["name"])}, "e": e, "level": level, "episodes": eps,
@@ -325,7 +342,7 @@ def largest(store, rid: str, lang: str = "en", whole: bool = False) -> List[Dict
                     "why": a and {**{k: a[k] for k in ("state", "share", "lag", "learnt", "leads", "asked")}, "signal": a["by"]["signal"], "text": why_words(a, w)},
                     "during": d and {**{k: v for k, v in d.items() if k != "words"}, "text": during_words(d, w, len(c["episodes"]))}})
         if whole:                                        # (the report draws it)
-            out[-1]["channel"] = c
+            out[-1]["channel"] = {**c, "with": d}
     return sorted(out, key=lambda q: -q["peak"] / (q["level"] or 1.0))
 
 

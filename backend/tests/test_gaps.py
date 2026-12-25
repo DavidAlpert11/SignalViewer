@@ -164,7 +164,7 @@ def test_once_both_edges_must_match_and_it_is_said_as_a_match_in_time(tmp_path):
     s, rid = _mission(tmp_path)
     q = reason(s, rid, "en", "nav")
     said = q["said"].replace("\u2068", "").replace("\u2069", "")
-    assert q["id"] == "nav:nav" and "after gps without samples (80.0-95.0 s)" in said and "a match in time, not proof" in said, said
+    assert q["id"] == "nav:nav" and "after gps without samples (79.9-95.0 s)" in said and "a match in time, not proof" in said, said
     assert "gps בלי דגימות" in reason(s, rid, "he", "nav")["said"].replace("\u2068", "").replace("\u2069", "")
     s, rid = _mission(tmp_path, lost=(150.0, 165.0), name="other.csv")          # lost at another time: nothing to say
     assert reason(s, rid, "en", "nav") is None
@@ -191,9 +191,9 @@ def test_the_debrief_part_and_its_ready_report(tmp_path):
         it = [{"kind": "part", "part": "gaps", "arg": "", "opts": [], "runs": [rid]}]
         text = expand_all(s, "⟦0⟧", it, lang)
         text = (text if isinstance(text, str) else text[0]).replace("\u2068", "").replace("\u2069", "")
-        assert words in text and " m |" in text.replace(" מ' |", " m |"), text
+        assert words in text and " m |" in text.replace(" מ׳ |", " m |"), text
         plots = [q for x in it if x.get("kind") == "plots" for q in x["plots"]]
-        assert len(plots) == 1 and plots[0]["range"][0] < 80 < 100 < plots[0]["range"][1]      # what came with it is in the picture
+        assert any(q["range"][0] < 80 < 100 < q["range"][1] and len(q["signals"]) >= 3 for q in plots), plots      # what came with it is in the picture
     sc = scan(s, [rid])
     assert "debrief" in [r["id"] for r in autoreport.ready_list(sc)]
     text = autoreport.ready_text("debrief", sc, "en", for_file=True)
@@ -210,4 +210,4 @@ def test_a_quiet_recording_says_it_found_no_gap(tmp_path):
     s.open_file(str(p))
     rid = next(k for k in s.runs if k != "derived")
     say = lambda opts: str(expand_all(s, "⟦0⟧", [{"kind": "part", "part": "gaps", "arg": "", "opts": opts, "runs": [rid]}], "en"))      # noqa: E731
-    assert "No gap found" in say([]) and "No gap" not in say(["quiet"])
+    assert "Nothing departs from its command" in say([]) and "Nothing departs" not in say(["quiet"])

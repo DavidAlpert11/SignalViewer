@@ -122,7 +122,7 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
             continue
         for a, b in _runs(at):
             ta, tb = float(t[a]), float(t[min(b, len(t) - 1)])
-            if b - a >= 10 and tb - ta >= 0.3 and inside(ta, tb):
+            if b - a >= 10 and tb - ta >= 0.3 and inside(ta, tb) and not _turning(y, a, b, float(edge)):
                 flags.append({"kind": "saturated", "signal": name, "a": ta, "b": tb, "value": float(edge), "edge": kind, "score": tb - ta})
     # spike: a few samples far from both sides (8x the usual sample-to-sample change), and back. 1.50: not only one
     # or two samples - a burst of up to a quarter of a second (16 samples at most) too: a pressure jumping for ten
@@ -185,6 +185,28 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
                           "score": float(size[k] / noise)})
         flags += _dips(name, tt, ys, noise, far, widest, dur, inside)
     return flags
+
+
+def still_running(t, y, at: float) -> Optional[bool]:
+    """Does a signal that moved before `at` still move after it? None: it hardly moved before."""
+    t, y = np.asarray(t, float), np.asarray(y, float)
+    a, b = np.diff(y[t < at]), np.diff(y[t >= at])
+    if len(a) < 20 or len(b) < 10 or np.mean(a != 0) < 0.8:
+        return None
+    return bool(np.mean(b != 0) > 0.5)
+
+
+def _turning(y: np.ndarray, a: int, b: int, edge: float) -> bool:
+    """A flat top that is only the resolution of the numbers: a slow swing written to 0.001 stands still at its own peak for
+    two seconds, and no limit was reached. It leaves the top as a parabola does: over as many samples again as it stood
+    there it is a few of its own smallest steps away - a signal held by a stop comes to it at the speed it was moving."""
+    n = b - a
+    side = np.r_[y[max(0, a - n):a], y[b:b + n]]
+    side = side[np.isfinite(side)]
+    d = np.abs(np.diff(y[max(0, a - 2 * n):b + 2 * n]))
+    d = d[np.isfinite(d) & (d > 1e-9 * max(1.0, abs(edge)))]
+    # half the flat is where one step is lost: twice as wide a parabola is 8 steps down at the far side, 3 / 2 of it 9 x half a step
+    return bool(len(side) and len(d) and float(np.max(np.abs(side - edge))) <= 10.0 * float(np.min(d)))
 
 
 def _dips(name: str, t: np.ndarray, y: np.ndarray, noise: float, far: float, widest: int, dur: float, inside) -> List[dict]:

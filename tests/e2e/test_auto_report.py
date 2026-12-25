@@ -26,8 +26,8 @@ def test_the_automatic_report_answers_first_and_its_map_shows_the_whole_track(br
     page = browser.new_page(viewport={"width": 1300, "height": 900})
     page.goto("file://" + path)
     page.wait_for_selector("details.sec")
-    first = page.locator("main").inner_text()[:900]                    # TM: the question, the identity, then a glance
-    assert "Did this recording meet its declared criteria" in first and "At a glance:" in first and "Travelled" in first
+    first = page.locator("main").inner_text()[:900]                    # what it is, the answer, then a glance
+    assert "Automatic - not reviewed" in first and "No limit was given" in first and "At a glance:" in first and "Travelled" in first
     top = page.evaluate("document.querySelector('details.sec').getBoundingClientRect().top")
     assert top < 900                                                   # the answer and the sections on the first screen
     titles = page.evaluate("[...document.querySelectorAll('p.ptitle')].map(e => e.textContent)")   # folded: hidden
@@ -49,6 +49,6 @@ def test_the_automatic_report_in_hebrew(browser, tmp_path):
     page.goto("file://" + _report(tmp_path, "uav_flight.csv", "he"))
     page.wait_for_selector("details.sec")
     first = page.locator("main").inner_text()[:900]
-    assert "האם ההקלטה עמדה בקריטריונים שהוצהרו" in first and "במבט אחד:" in first
+    assert "לא ניתן גבול" in first and "במבט אחד:" in first
     assert page.evaluate("document.documentElement.dir") == "rtl"
     page.close()

@@ -348,6 +348,13 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
     own_units = getattr(r, "_flightlog", None) is None and not str(r.file_path or "").lower().endswith((".nmea", ".bin", ".tlog", ".ulg", ".mcap"))
     flags += ov.gaps(np.asarray(r.time) + float(r.time_offset or 0))
     scanned = 0
+
+    def went_on(name: str, at: float) -> bool:
+        """A value held to the very end is a sensor that died only while the others go on: where most of them stopped too, the
+        machine came to rest. With nobody to ask, what the signal itself shows decides (svcore/frozen.py)."""
+        says = [v for v in (ov.still_running(*src.signal(f"{run_id}/{o}"), at) for o in names[:wide]
+                            if o != name and not r.signals[o].labels and getattr(r.signals[o], "loaded", True)) if v is not None]
+        return not says or float(np.mean(says)) > 0.5
     for n in names[:wide]:
         sg = r.signals[n]
         if sg.labels or not getattr(sg, "loaded", True):
@@ -359,6 +366,8 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
         scanned += 1
         discrete = src.discrete(f"{run_id}/{n}")
         got = ov.scan(n, t, y, discrete)
+        if any(f.get("end") for f in got) and not went_on(n, next(f["a"] for f in got if f.get("end"))):
+            got = [f for f in got if not f.get("end")]
         step = float(np.median(np.diff(t))) if got and len(t) > 1 else 0.0
         flags += [{**f, "step": step} for f in got]
         if not discrete:

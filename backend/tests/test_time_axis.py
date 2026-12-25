@@ -227,3 +227,10 @@ def test_a_zone_is_claimed_only_when_the_file_states_one(tmp_path, cell, said):
     p.write_text("Time,Pressure\n" + "".join("%s,%g\n" % (cell % k, 6 + k / 10) for k in range(6)), encoding="utf-8")
     lr = Store().open_file(str(p))
     assert lr.load_report["clockStart"] == said
+
+
+def test_the_server_and_the_page_write_one_text():
+    """The page's half: frontend/src/moment.test.ts - the same moments, the same words."""
+    t = 1793697300.0
+    assert [time_axis.say_moment(t + x) for x in (989.5, 990, 59.96)] == ["09:31:29.5", "09:31:30", "09:16:00"]
+    assert time_axis.unit_off("at 09:31:29.5 s, for 6 s") == "at 09:31:29.5, for 6 s" and time_axis.unit_off("בשנייה 09:31:30") == "ב־09:31:30"

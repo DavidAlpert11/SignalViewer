@@ -68,7 +68,7 @@ def test_a_guessed_profile_only_suggests(tmp_path):
     out = tmp_path / "g.md"
     assert main(["report", "--auto", COPTER, "--out", str(out)]) == 0
     md = out.read_text(encoding="utf-8")
-    assert "No declared criteria - observations only" in md.split("## Results")[0]
+    assert "**No limit was given**" in md.split("## Results")[0]
     # a delivered file (218b4b8): what judged it, not how to change it in the editor
     assert "**Profile (suggested): Multirotor drone**" in md and "It was not chosen" in md and "[[profile" not in md
     res = json.loads((tmp_path / "g.results.json").read_text(encoding="utf-8"))

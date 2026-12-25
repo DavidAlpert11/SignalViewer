@@ -30,10 +30,15 @@ include a new part is changed there only (`tests/test_autoreport.py`). The comma
 - Ready reports offered (`ready_list`): `auto` (always; not beside `sweeps` when no recording is open), `chain` (a
   recording with the chain), `compare` (exactly two files), `lab` (a checks file beside a recording), `sweeps` (tables
   open). `runs` and `combined` are out of the list and still build (`READY_IDS`; `--runs`, a saved choice).
-- `auto` is findings first, paperwork last: `[[bottomline]]` (the verdict, what stands out, the chain's elements that
-  are off, a pair's *Between the files*, the key numbers) -> the parts that found something -> Notes / Conclusion ->
-  Coverage -> How to reproduce -> *How it was checked* (`[[profile]]`, `[[method]]`: with `[[bottomline]]` in the
-  document `[[method]]` also says what it was checked against, the report's id, the stamp and the sign-off line).
+- `auto` answers first (a manager had thirty seconds, 2026-12-25): `[[bottomline]]` (small: *Automatic - not reviewed* and what it is; the verdict or
+  *No limit was given*; three sentences at most from `app/departures.py`; the target; what was not checked) -> the scene -> results -> `[[gaps]]`
+  (every departure, a row each, `{#dep-1-2}` the row's anchor) -> `[[moments | run, quiet]]` -> `[[tracking]]` -> Notes / Conclusion -> **`## Reference`**,
+  one fold with `###` sections: the chain's table, `[[health]]`, navigation, scenario, statistics, coverage, how to reproduce, how it was checked.
+- **`app/departures.py` is the one list of what went wrong, in one order of weight** (aims first; then times over its usual x sqrt of the share of the
+  recording). The opening, the table, the scene's marks, `run_line.line` and the line over the app's map (`answer.front`) read it: a new finder adds an
+  item there, never a sentence of its own. `tests/test_departures.py` measures it, `tests/test_report_one_number.py` walks a built report: one
+  quantity, one number.
+- A time is written with `secs()` (a clock's time becomes 09:31:29.5 by itself; `svcore/time_axis.say_moment`).
 - A section is written only when it applies - decide it in `ready_text` from `scan` / `choice`, or give the part a
   `quiet` option when only the data can tell (a quiet part that writes nothing takes its heading with it):
   Results / Coverage with criteria (`scan["checks"] or choice["profile"]`); `[[quality | quiet]]`; `[[profile]]` when

@@ -183,6 +183,7 @@ export const en = {
   setSweepLinesAll: "No limit",
   setGrpWork: "Working",
   setGrpReports: "Reports",
+  setMade: "Line of the product", setMadeHint: "A small \"Made with Signal Viewer\" at the end of a report's page", setMadeShow: "Show", setMadeHide: "Leave out",
   setBrand: "Sign the reports", setBrandHint: "Your logo, organisation and name in the header of every report - the page, PDF, Word and Confluence",
   setBrandOff: "Off", setBrandOn: "On",
   setBrandWho: "Signature", setBrandLogoHint: "The logo: PNG, JPG or SVG up to 512 KB, top-left of the header (top-right in Hebrew); the author and date under the title, the footer line at the foot",

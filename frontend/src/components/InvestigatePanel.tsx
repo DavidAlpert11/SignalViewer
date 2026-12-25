@@ -25,11 +25,12 @@ function useFindingInView(ask: boolean): { a: number; b: number } | null {
   const ranges = useApp((s) => s.ranges);
   const plot = tab.plots[tab.active] ?? tab.plots[0];
   const rid = plot?.signals.map((s) => s.sig).find((x) => !x.startsWith("derived/"))?.split("/")[0];
-  const [ov, setOv] = useState<RunOverview | null>(null);
+  const [got, setOv] = useState<{ rid: string; ov: RunOverview } | null>(null);
+  const ov = got && got.rid === rid ? got.ov : null;
   useEffect(() => {
-    if (!ask || !rid) { setOv(null); return; }
+    if (!ask || !rid) return;
     let gone = false;
-    api.overview(rid, []).then((r) => { if (!gone) setOv(r); }).catch(() => { if (!gone) setOv(null); });
+    api.overview(rid, []).then((r) => { if (!gone) setOv({ rid, ov: r }); }).catch(() => { /* no offer */ });
     return () => { gone = true; };
   }, [ask, rid]);
   if (!ask || !ov || !plot) return null;

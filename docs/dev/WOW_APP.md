@@ -115,4 +115,6 @@ A pump engineer's own Excel file: he found by eye what the app had not said. Eac
 | One quantity in two units (`worth_knowing.py`) | 3 of 3,000 unrelated pairs at one level | 2,931 of 3,000 | true pairs in flight logs and NMEA only (rad/s and deg/s of one gyro): not said there, those formats write both by definition |
 | *What changed?*: a slow drift that goes on is not a change | 0 of 60 (it was 36) | 58 of 60 steps of ten times the noise on a drift | the investigate example as before |
 
+The report's builder had written a rule of his own for a sensor frozen to the end; on one bench (600 plants) this one found 197 of 200 held to the end, 197 of 197 held for a while and 194 of 200 repeating patterns, his 150, 0 and 0, both with no false alarm in 6,900. This rule stayed (`svcore/frozen.py`), his `frozen_end` went; his guard stayed: where most other signals stopped too, the machine came to rest. Both feed the one list, `app/departures.py`.
+
 Not looked for, and said so on the screen: a slow drift, a wrong scale, a smooth line (no noise) that stops.

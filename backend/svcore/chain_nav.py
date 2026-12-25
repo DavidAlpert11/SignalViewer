@@ -15,8 +15,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.navcheck import metres
+
 G = 9.80665
-R_EARTH = 6378137.0
 Series = Tuple[np.ndarray, np.ndarray]
 
 
@@ -53,8 +54,7 @@ def lla_errors(truth: Sequence[Series], nav: Sequence[Series]) -> Dict[str, Any]
     la_t, lo_t = _f(truth[0][1]), _f(truth[1][1])
     la_n, lo_n = on(g, nav[0]), on(g, nav[1])
     lat0 = float(np.nanmedian(la_t))
-    dn = np.radians(la_n - la_t) * R_EARTH
-    de = np.radians(lo_n - lo_t) * R_EARTH * math.cos(math.radians(lat0))
+    dn, de = metres(la_n - la_t, lo_n - lo_t, lat0)
     dh = (on(g, nav[2]) - _f(truth[2][1])) if len(truth) > 2 and len(nav) > 2 else None
     return {"t": g, "n": dn, "e": de, "horiz": np.hypot(dn, de), "height": dh}
 
@@ -86,7 +86,7 @@ def spread(tracks: Dict[str, Sequence[Series]], dt: float = 1.0) -> Optional[Dic
     pos = {}
     for k in names:
         la, lo = on(t, tracks[k][0]), on(t, tracks[k][1])
-        pos[k] = (np.radians(la - lat0) * R_EARTH, np.radians(lo) * R_EARTH * math.cos(math.radians(lat0)))
+        pos[k] = metres(la - lat0, lo, lat0)
     d = np.zeros(len(t))
     for i, a in enumerate(names):
         for b in names[i + 1:]:
@@ -109,8 +109,7 @@ def active(main: Sequence[Series], lanes: Dict[str, Sequence[Series]], dt: float
     la, lo = on(t, main[0]), on(t, main[1])
     dist = []
     for k in names:
-        dn = np.radians(on(t, lanes[k][0]) - la) * R_EARTH
-        de = np.radians(on(t, lanes[k][1]) - lo) * R_EARTH * math.cos(math.radians(lat0))
+        dn, de = metres(on(t, lanes[k][0]) - la, on(t, lanes[k][1]) - lo, lat0)
         dist.append(np.hypot(dn, de))
     D = np.vstack(dist)
     good = np.isfinite(D).any(axis=0)

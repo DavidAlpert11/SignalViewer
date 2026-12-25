@@ -80,3 +80,14 @@ describe("FR1: the time axis says its unit", () => {
     expect(timeUnitOf([run("a", null, 1), run("b", "ms", 1)], ["a/x"])).toBe("s");
   });
 });
+
+describe("a report's time axis is the app's", () => {
+  it("the page's clockTicks and the app's say the same for a clock's time", async () => {
+    const { clockTicks } = await import("./chartUtil");
+    const js = (await import("../../../backend/app/report_assets/viewer.js?raw")).default as string;
+    const body = js.slice(js.indexOf("function isClock"), js.indexOf("// end of clockTicks"));
+    const page = new Function(`${body}; return clockTicks;`)() as (s: number[]) => string[] | null;
+    const t = 1793698260;
+    for (const s of [[t, t + 5, t + 10], [t, t + 0.2, t + 0.4], [t + 0.01, t + 0.02], [t - 40000, t, t + 40000], [0, 20, 40], [], [t]]) expect(page(s)).toEqual(clockTicks(s, "s"));
+  });
+});

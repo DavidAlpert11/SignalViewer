@@ -24,6 +24,7 @@ from svcore.decimate import decimate_for_view, minmax_decimate
 from svcore.ops import compute_signal_stats
 from svcore.extras import missing
 from svcore.palette import TRACE_COLORS
+from svcore.time_axis import clock_splits, clock_ticks, is_clock, say_moment
 
 log = logging.getLogger("signalviewer").getChild(__name__)
 
@@ -42,10 +43,10 @@ STRINGS = {
            "envNote": "{n} runs · median, {p}–{q} % band, min–max", "envFar": "Far from the rest:",
            "rpHint": "Click a plot or drag the timeline - every plot, the map and the 3D view follow · Space: play · drag on a plot: zoom them all",
            "lvHint": "Click a plot or drag the timeline at the bottom - every plot, the map and the 3D view follow · Space: play · drag on a plot: zoom it",
-           "rpStory": "Story", "rpStoryHint": "The flight tells itself: the time runs and stops at each moment that matters (Esc ends it)",
+           "rpStory": "Story", "rpStoryHint": "The recording tells itself: the time runs and stops at each moment that matters (Esc ends it)",
            "rpStoryPrev": "Previous moment", "rpStoryNext": "Next moment", "rpStoryStay": "Stop here and look around",
            "rpPlay": "Play", "rpPause": "Pause", "rpSpeed": "Speed", "rpStart": "To the start", "rpTimeline": "Timeline",
-           "rpMade": "Made with Signal Viewer", "rpTag": "offline flight log & test data analysis", "rpGet": "Get it free"},
+           "rpMade": "Made with Signal Viewer"},
     "he": {"generated": "נוצר", "summary": "סיכום", "notes": "הערות", "sec": "ש'", "toggle": "לחיצה להצגה או הסתרה", "openAll": "לפתוח הכול", "closeAll": "לסגור הכול", "theme": "בהיר / כהה",
            "link": "זום וסמן יחד בכל גרפי הזמן בלשונית - לחיצה לזום נפרד לכל גרף",
            "unlink": "כל גרף זמן בזום משלו - לחיצה לזום משותף לכולם",
@@ -56,10 +57,10 @@ STRINGS = {
            "envNote": "{n} ריצות · חציון, רצועת {p}–{q} %, מינ׳–מקס׳", "envFar": "רחוקות מהשאר:",
            "rpHint": "לחיצה על גרף או גרירה בציר הזמן - כל הגרפים, המפה והתלת-ממד זזים יחד · רווח: ניגון · גרירה על גרף: זום לכולם",
            "lvHint": "לחיצה על גרף או גרירה בציר הזמן למטה - כל הגרפים, המפה והתלת-ממד זזים יחד · רווח: ניגון · גרירה על גרף: זום שלו",
-           "rpStory": "סיפור", "rpStoryHint": "הטיסה מספרת את עצמה: הזמן רץ ועוצר בכל רגע שחשוב (Esc מסיים)",
+           "rpStory": "סיפור", "rpStoryHint": "ההקלטה מספרת את עצמה: הזמן רץ ועוצר בכל רגע שחשוב (Esc מסיים)",
            "rpStoryPrev": "הרגע הקודם", "rpStoryNext": "הרגע הבא", "rpStoryStay": "לעצור כאן ולהסתכל",
            "rpPlay": "ניגון", "rpPause": "השהיה", "rpSpeed": "מהירות", "rpStart": "להתחלה", "rpTimeline": "ציר זמן",
-           "rpMade": "נוצר ב-Signal Viewer", "rpTag": "ניתוח לוגי טיסה ונתוני ניסוי, אופליין", "rpGet": "להורדה חינם"},
+           "rpMade": "נוצר ב-Signal Viewer"},
 }
 
 
@@ -92,7 +93,7 @@ def y_label(signals: List[Dict]) -> str:
     lines = [x for x in lines if x.get("styleAuto") or x.get("style") not in ("dash", "dot")] or lines
     if not lines:
         return ""
-    units = {unit_of(x["name"]) for x in lines}
+    units = {unit_of(x["name"]) or x.get("unit") or None for x in lines}
     names = list(dict.fromkeys(without_unit(x["name"]) for x in lines))
     unit = next(iter(units)) if len(units) == 1 else None
     if unit:
@@ -109,6 +110,22 @@ FRF_WORDS = {"en": {"short": "Too few samples together for a frequency response 
                     "nooverlap": "The two signals do not overlap in time in this span."},
              "he": {"short": "מעט מדי דגימות משותפות לתגובת תדר - יש להרחיב את הטווח.",
                     "nooverlap": "שני הסיגנלים לא חופפים בזמן בטווח הזה."}}
+
+
+def _unit_beside(store, sid: str) -> str:
+    """The unit the recording gives a signal outside its name; "" when its name has one, or nothing says."""
+    from svcore.derived_units import unit_of
+    rid, _, name = sid.partition("/")
+    try:
+        sg = store.get(rid).run.signals.get(name)
+    except (KeyError, AttributeError):
+        return ""
+    return str(getattr(sg, "unit", "") or "") if sg is not None and not unit_of(name) else ""
+
+
+def with_unit(s: Dict) -> str:
+    """A line's words on its axis: its label, with the unit the file gives beside the name."""
+    return "%s [%s]" % (s["label"], s["unit"]) if s.get("unit") else str(s["label"])
 
 
 def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool = False) -> Dict:
@@ -165,6 +182,9 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
         sig = {"label": s.get("label") or name, "name": name, "color": s.get("color", TRACE_COLORS[0]),
                "width": s.get("width", 1.5), "state": bool(s.get("state")), "style": s.get("style"),
                **({"styleAuto": True} if s.get("styleAuto") else {})}
+        unit = "" if sid.startswith("auto/") or scale != 1 else _unit_beside(store, sid)
+        if unit:                                     # a unit the file gives beside the name (a row of units): said on the axis too
+            sig["unit"] = unit
         if s.get("axis") == "right" and mode == "time" and not s.get("state"):
             sig["axis"] = "right"                    # T47: the plot's second value axis
         labels = store.labels(sid) if hasattr(store, "labels") and not sid.startswith("derived/") else None
@@ -503,6 +523,9 @@ def _spec_png(pdata: Dict, theme: str) -> str:
 
 def _note_when(n: Dict) -> str:
     """When a note is: "12.5 s", or "12.5 – 18 s" for a note over a time range (T23)."""
+    if is_clock(n.get("t")):                              # a clock's time as one ("1.7937e+09 s" beside a note)
+        say = lambda v: say_moment(float(v))                                                # noqa: E731
+        return say(n["t"]) + (" – " + say(n["t2"]) if n.get("t2") is not None else "")
     if n.get("t2") is not None:
         return f"{_num(n.get('t'))} – {_num(n.get('t2'))} s"
     return f"{_num(n.get('t'))} s"
@@ -564,7 +587,7 @@ td:not(:first-child){direction:ltr;text-align:right}
 .lim-pass{color:#1f8a4c;font-weight:600}.lim-fail{color:#c0392b;font-weight:600}
 .hint{color:var(--muted);font-size:12px;margin:0 0 14px}
 .u-select{background:rgba(242,169,59,.15)!important}
-footer{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid var(--line);padding-top:12px}
+footer.made{font-size:11.5px}footer.made a{color:var(--muted);text-decoration:none}footer{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid var(--line);padding-top:12px}
 @media print{#theme,#link,.hint,nav{display:none}.tabpane{display:block!important}body{background:#fff}}
 .rsec-table th, .rsec-table td { text-align: start; }
 .rsec ul { margin: 4px 0 12px; }
@@ -772,7 +795,7 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
         # one zoom for the tab's time plots (a replay page has its own: one time for the page)
         link_btn="" if replay else '<button id="link" aria-pressed="true" title="%s" hidden>&#128279;</button>' % html.escape(S["link"]), hint=hint_html(S, replay) if hint else "",
         nav=nav, panes=panes, summary=summary, data=data_json, body_class=(' class="replay"' if replay["compact"] else ' class="live"') if replay else "",
-        bar=_replay_bar(S) if replay else "", footer=foot + (_brand_footer(S) if replay else "" if clip else "<footer>Signal Viewer</footer>"),   # RV8: the one page sent carries the brand line
+        bar=_replay_bar(S) if replay else "", footer=foot + ("" if clip else _made_line(S)),
         uplot_js=_asset("uPlot.iife.min.js"), viewer_js=_asset("viewer.js"))
 
 
@@ -913,10 +936,12 @@ def _replay_bar(S: Dict) -> str:
                "opts": "".join('<option value="%s"%s>×%s</option>' % (v, " selected" if v == "1" else "", v) for v in ("0.5", "1", "2", "5", "10", "30"))})
 
 
-def _brand_footer(S: Dict) -> str:
-    """The page says where it came from: the one line a colleague who receives it needs to get the app."""
-    return ('<footer class="brand"><span class="brand-mark" aria-hidden="true">&#8767;</span><span><b>%s</b> · %s</span>'
-            '<a href="%s" target="_blank" rel="noopener">%s &#8594;</a></footer>' % (S["rpMade"], S["rpTag"], REPLAY_URL, S["rpGet"]))
+def _made_line(S: Dict) -> str:
+    """One small neutral line saying what made the page; nothing where the user left it out (Settings ▸ Reports)."""
+    from app import prefs
+    if prefs.ui_settings().get("reportMadeLine") is False:
+        return ""
+    return '<footer class="made"><a href="%s" target="_blank" rel="noopener">%s</a></footer>' % (REPLAY_URL, S["rpMade"])
 
 
 REPLAY_CSS = """
@@ -944,8 +969,6 @@ body.live main{padding-bottom:88px}
 #rp-story button{width:26px;height:24px}
 #rp-clock{min-width:9ch;text-align:end;font-variant-numeric:tabular-nums;color:var(--ink-strong)}
 #rp-speed{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 4px}
-footer.brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}footer.brand a{color:var(--amber);font-weight:600;text-decoration:none;margin-inline-start:auto}
-.brand-mark{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--amber);color:var(--amber-ink);font-weight:700}
 @media print{#rp{display:none}}
 @media (prefers-reduced-motion:reduce){#rp-fill,#rp-head{transition:none}}
 """
@@ -1057,6 +1080,18 @@ def _fit_y_to_window(ax, ax2, pdata: Dict):
             axis.set_ylim(lo - pad, hi + pad)
 
 
+def _note_words(ax, tv: float, text: str, pdata: Dict) -> None:
+    """A note's words beside its line, whole: on the side with the room, in as many lines as they need (cut to 40 letters, a
+    sentence said half of what was written)."""
+    import textwrap
+    lo, hi = pdata["range"] if pdata.get("range") else ax.get_xlim()
+    at = (tv - lo) / ((hi - lo) or 1.0)
+    left = at > 0.6                                       # written towards the longer side
+    room = max(18, int(150 * (at if left else 1 - at)))
+    ax.annotate(_bidi("\n".join(textwrap.wrap(text, room)[:6])), (tv, 1), xycoords=("data", "axes fraction"), xytext=(-3 if left else 3, -4),
+                textcoords="offset points", fontsize=6.5, color="#3D8BFD", ha="right" if left else "left", va="top")
+
+
 def draw_axes(ax, pdata: Dict, theme: str = "light"):
     th = FIG_THEME.get(theme, FIG_THEME["light"])
     ax.set_facecolor(th["bg"])
@@ -1104,11 +1139,11 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
         # RE2: each axis says whose it is - its lines' names, the right one in its (first) line's colour
         right = [x for x in pdata["signals"] if x.get("axis") == "right"]
         left = [x for x in pdata["signals"] if x.get("axis") != "right"]
-        ax2.set_ylabel(_bidi(", ".join(x["label"] for x in right)), color=right[0]["color"], fontsize=8, fontweight="bold")
+        ax2.set_ylabel(_bidi(", ".join(with_unit(x) for x in right)), color=right[0]["color"], fontsize=8, fontweight="bold")
         ax2.tick_params(axis="y", colors=right[0]["color"])
         ax2.spines["right"].set_color(right[0]["color"])
         if left:
-            ax.set_ylabel(_bidi(", ".join(x["label"] for x in left)), color=th["axis"], fontsize=8)
+            ax.set_ylabel(_bidi(", ".join(with_unit(x) for x in left)), color=th["axis"], fontsize=8)
     elif mode == "time" and pdata.get("yLabel", y_label(pdata["signals"])):
         # M5 (student review): a lab report's plot names its value axis - the plot's own label, else the signals' unit
         ax.set_ylabel(_bidi(pdata.get("yLabel") or y_label(pdata["signals"])), color=th["axis"], fontsize=8)
@@ -1159,7 +1194,14 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
         ax.set_xlabel(_bidi(pdata.get("xLabel", "")), color=th["axis"], fontsize=8)
     elif mode == "time":                                     # seconds, once per figure, small (a picture has no hover to say it)
         he = pdata.get("lang") == "he"
-        ax.set_xlabel(_bidi("זמן [ש']" if he else "Time [s]", he), color=th["axis"], fontsize=7)
+        lo, hi = pdata["range"] if pdata.get("range") else ax.get_xlim()
+        clock = is_clock(lo) and is_clock(hi)
+        if clock:                                            # the time of day, as the app's axis (svcore/time_axis.clock_ticks)
+            from matplotlib.ticker import FixedFormatter, FixedLocator
+            at = clock_splits(float(lo), float(hi))
+            ax.xaxis.set_major_locator(FixedLocator(at))
+            ax.xaxis.set_major_formatter(FixedFormatter(clock_ticks(at) or []))
+        ax.set_xlabel(_bidi(("שעה" if clock else "זמן [ש']") if he else "Time of day" if clock else "Time [s]", he), color=th["axis"], fontsize=7)
     if mode == "time":
         for c in pdata.get("conds") or []:                   # RP: the conditions shaded as in the app (a moment stays a line)
             for a, b in c.get("iv") or []:
@@ -1179,8 +1221,7 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
                 t2 = None
             if t2 is not None and t2 > tv:
                 ax.axvspan(tv, t2, color="#3D8BFD", alpha=0.1, linewidth=0)
-            ax.annotate(_bidi(str(n.get("text", ""))[:40]), (tv, 1), xycoords=("data", "axes fraction"), xytext=(3, -10),
-                        textcoords="offset points", fontsize=6.5, color="#3D8BFD")
+            _note_words(ax, tv, str(n.get("text", "")), pdata)
         cs = pdata.get("cursors") or []                      # FINB: the cursors as on the screen, the span of a pair shaded
         if len(cs) == 2:
             ax.axvspan(min(cs), max(cs), color="#F0A020", alpha=0.12, linewidth=0)

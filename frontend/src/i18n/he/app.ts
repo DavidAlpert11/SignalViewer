@@ -182,6 +182,7 @@ export const he: typeof en = {
   setSweepLinesAll: "ללא הגבלה",
   setGrpWork: "עבודה",
   setGrpReports: "דוחות",
+  setMade: "שורת המוצר", setMadeHint: "\"נוצר ב־Signal Viewer\" בקטן, בסוף דף הדוח", setMadeShow: "להציג", setMadeHide: "בלי",
   setBrand: "חתימה על הדוחות", setBrandHint: "הלוגו, הארגון והשם שלכם בכותרת כל דוח - הדף, PDF, Word ו-Confluence",
   setBrandOff: "כבוי", setBrandOn: "פעיל",
   setBrandWho: "חתימה", setBrandLogoHint: "הלוגו: PNG, JPG או SVG עד 512 KB, בפינה העליונה של הכותרת (ימין בעברית); הכותב והתאריך מתחת לכותרת, שורת התחתית בתחתית",

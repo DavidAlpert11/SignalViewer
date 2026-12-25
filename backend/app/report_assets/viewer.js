@@ -44,6 +44,26 @@
       return String(+v.toPrecision(6));
     });
   }
+  // a clock's time (seconds since 1970 in 2000 .. 2100) is read as the time of day in UTC, the date where it starts and where
+  // it changes - as the app draws it (frontend chartUtil.ts clockTicks; chartUtil.test.ts holds the two together)
+  function isClock(v) { return v >= 946684800 && v < 4102444800; }
+  function clockTicks(splits) {
+    var ok = splits.filter(function (v) { return v !== null && v !== undefined && isFinite(v); });
+    if (!ok.length || !ok.every(isClock)) return null;
+    var step = ok.length > 1 ? Math.abs(ok[1] - ok[0]) : 1, digits = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
+    var shown = "", wide = false;
+    return splits.map(function (v) {
+      if (v === null || v === undefined || !isFinite(v)) return "";
+      var iso = new Date(Math.round(v * 1000)).toISOString(), day = iso.slice(0, 10), time = iso.slice(11, digits ? 20 + digits : 19);
+      var dated = day !== shown, room = !wide;
+      wide = dated; shown = day;
+      return dated ? day + " " + time : room ? time : "";
+    });
+  }
+  // end of clockTicks
+  function xTicks(u, splits) { return clockTicks(splits) || splits.map(function (v) { return v === null || !isFinite(v) ? "" : (+v.toPrecision(12)).toLocaleString("en-US", { maximumFractionDigits: 9 }); }); }
+  function timeText(v, d) { return isClock(v) ? new Date(Math.round(v * 1000)).toISOString().slice(11, d ? 20 + d : 19) : null; }
+  function sayT(v, d) { return timeText(v, d ? 1 : 0) || v.toFixed(d) + " " + SEC; }
   function lowerBound(a, v) { var lo = 0, hi = a.length; while (lo < hi) { var m = (lo + hi) >> 1; if (a[m] < v) lo = m + 1; else hi = m; } return lo; }
   function interp(x, y, t) {
     var n = x.length; if (!n) return null;
@@ -134,7 +154,7 @@
         if (x < b.left || x > right) return;
         ctx.save(); ctx.strokeStyle = amber; ctx.lineWidth = 1.5 * (devicePixelRatio || 1);
         ctx.beginPath(); ctx.moveTo(x, b.top); ctx.lineTo(x, b.top + b.height); ctx.stroke();
-        flag(ctx, x, b.top, (k ? "T2 " : self.cursor2 !== null ? "T1 " : "") + fmt(t, 7), amber, amberInk, b); ctx.restore();
+        flag(ctx, x, b.top, (k ? "T2 " : self.cursor2 !== null ? "T1 " : "") + (timeText(t, 1) || fmt(t, 7)), amber, amberInk, b); ctx.restore();
       });
     };
     // RP1: a state next to values is a band of its states above the plot (the app's lane, its colours), not a line of
@@ -201,8 +221,16 @@
         if (x < b.left || x > right) return;
         ctx.strokeStyle = "#3D8BFD"; ctx.globalAlpha = 0.8; ctx.lineWidth = r; ctx.setLineDash([4 * r, 3 * r]);
         ctx.beginPath(); ctx.moveTo(x, b.top); ctx.lineTo(x, b.top + b.height); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
-        var txt = cut(ctx, String(n.text || "").slice(0, 40), right - x - 6 * r);
-        if (txt) { ctx.fillStyle = "#3D8BFD"; ctx.fillText(txt, x + 3 * r, b.top + b.height - 14 * r); }
+        // the words whole, in as many lines as they need, on the side with the room (cut to 40 letters half was lost)
+        var left = x - b.left > right - x, room = Math.max((left ? x - b.left : right - x) - 8 * r, 60 * r), lines = [], ln = "";
+        String(n.text || "").split(/\s+/).forEach(function (w) {
+          if (ln && ctx.measureText(ln + " " + w).width > room) { lines.push(ln); ln = w; } else ln = ln ? ln + " " + w : w;
+        });
+        if (ln) lines.push(ln);
+        ctx.fillStyle = "#3D8BFD"; ctx.textAlign = left ? "right" : "left";
+        lines = lines.slice(0, 6);
+        lines.forEach(function (q, i) { ctx.fillText(q, x + (left ? -3 : 3) * r, b.top + b.height - (14 * (lines.length - i)) * r); });
+        ctx.textAlign = "left";
       });
       ctx.restore();
     };
@@ -251,7 +279,7 @@
     var box = { x: true, y: true, uni: 20, setScale: false };
     // RE2: with a second axis, each axis says whose it is - its lines' names, the right one in its line's colour
     var sideNames = function (right) { return spec.signals.filter(function (s) { return (s.axis === "right") === right && !laneOf(s); })
-      .map(function (s) { return s.label; }).join(", "); };
+      .map(function (s) { return s.unit ? s.label + " [" + s.unit + "]" : s.label; }).join(", "); };
     var rightColor = hasRight ? spec.signals.filter(function (s) { return s.axis === "right"; })[0].color : null;
     if (spec.mode === "time") {
       var r0 = spec.range;
@@ -261,7 +289,7 @@
         scales: Object.assign({ x: { time: false, auto: !r0, range: r0 ? function () { return [r0[0], r0[1]]; } : undefined },
           y: { auto: true, range: function (u, mn, mx) { return self.yZoom || uPlot.rangeNum(mn, mx, 0.1, true); } } },   // Z1: the values
           hasRight ? { y2: { auto: true } } : {}),
-        axes: [Object.assign({}, axis, { size: 34 }), Object.assign({}, axis, { size: 56, values: ticks },
+        axes: [Object.assign({}, axis, { size: 34, values: xTicks, space: function (u) { return isClock(u.scales.x.min) ? 76 : 50; } }), Object.assign({}, axis, { size: 56, values: ticks },
             hasRight ? { label: sideNames(false), labelSize: 16, labelFont: "11px sans-serif" }
               : spec.yLabel ? { label: spec.yLabel, labelSize: 16, labelFont: "11px sans-serif" } : {})]   // RL-G: as the PDF's
           .concat(hasRight ? [Object.assign({}, axis, { scale: "y2", side: 1, size: 56, values: ticks, grid: { show: false },
@@ -490,7 +518,7 @@
       });
       frames().forEach(function (f) { tell(f); });
       head.style.left = frac(RP.t) * 100 + "%"; fill.style.width = frac(RP.t) * 100 + "%";
-      clock.textContent = RP.t.toFixed(dec) + " " + SEC;
+      clock.textContent = sayT(RP.t, dec);
       track.setAttribute("aria-valuetext", clock.textContent);
       if (settle) { try { history.replaceState(null, "", "#t=" + RP.t.toFixed(3)); } catch (e) { /* a frame without history */ } }
     };
@@ -499,7 +527,7 @@
     RP.events.forEach(function (ev) {
       if (ev.t < lo || ev.t > hi) return;
       var i = document.createElement("i");
-      i.className = ev.level; i.style.left = frac(ev.t) * 100 + "%"; i.title = ev.t.toFixed(dec) + " " + SEC + " · " + ev.text;
+      i.className = ev.level; i.style.left = frac(ev.t) * 100 + "%"; i.title = sayT(ev.t, dec) + " · " + ev.text;
       i.addEventListener("pointerdown", function (e) { e.stopPropagation(); stop(); setTime(ev.t, true); });
       marks.appendChild(i);
     });
@@ -560,7 +588,7 @@
       story.index = k;
       card.hidden = false; card.className = m.level || "info";
       document.getElementById("rp-story-title").textContent = m.title;
-      document.getElementById("rp-story-text").textContent = m.kind === "event" ? m.t.toFixed(dec) + " " + SEC : m.text;
+      document.getElementById("rp-story-text").textContent = m.kind === "event" ? sayT(m.t, dec) : m.text;
       document.getElementById("rp-story-n").textContent = (k + 1) + " / " + story.list.length;
       focusFrames(m);
     };
@@ -601,7 +629,7 @@
       sbtn.hidden = !story.list.length;
       story.list.forEach(function (m, k) {
         var i = document.createElement("i");
-        i.className = "story"; i.style.left = frac(m.t) * 100 + "%"; i.title = m.t.toFixed(dec) + " " + SEC + " · " + m.title;
+        i.className = "story"; i.style.left = frac(m.t) * 100 + "%"; i.title = sayT(m.t, dec) + " · " + m.title;
         i.addEventListener("pointerdown", function (e) { e.stopPropagation(); stop(); goMoment(k); });
         marks.appendChild(i);
       });
