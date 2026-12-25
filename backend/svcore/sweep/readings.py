@@ -216,17 +216,17 @@ def codes(df: pd.DataFrame, missing: Optional[Sequence[float]]) -> Tuple[List[Di
             continue
         ok = v[np.isfinite(v)]
         kinds, n = np.unique(ok, return_counts=True)
-        if len(kinds) < 3:
+        if len(kinds) < 2:
             continue
         for x in dict.fromkeys([kinds[0], kinds[-1], *(x for x in kinds if abs(x) in _NINES)]):
             k, rest = int(n[kinds == x][0]), kinds[kinds != x]
             nines = bool(_CODE.fullmatch(f"{x:.12g}"))
-            if len(rest) < (2 if nines and x < 0 else 4):
+            if len(rest) < (1 if nines and x < 0 else 4):
                 continue
             away = rest.min() - x if x < rest.min() else x - rest.max()              # (below zero: it stands among them)
             far = away > 10 * (rest.max() - rest.min()) and away > 5 * np.abs(rest).max()
             alone = nines and (x < 0 or k >= 3 and k > 2 * int(n[kinds != x].max()))                 # (-999, whatever the others are; 9999 again and again)
-            if (k >= 2 and far or nines and (far or alone)) and (nines and x < 0 or k <= .4 * len(ok)) and len(rest) >= .5 * (len(ok) - k):
+            if (k >= 2 and far or nines and (far or alone)) and (nines and x < 0 or k <= .4 * len(ok)) and (nines and x < 0 or len(rest) >= .5 * (len(ok) - k)):
                 found.append((i, float(x), nines))
     values = sorted({x for _, x, _ in found})
     for i, x, nines in found:

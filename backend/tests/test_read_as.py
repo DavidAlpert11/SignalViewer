@@ -181,6 +181,11 @@ def test_999_among_them_hides_no_thousands(tmp_path):
     assert df["y"].tolist() == [844, 1443, 709, 999, 1056, 1458] and [q["ask"]["code"] for q in questions(df.attrs)] == ["q_mark"]
 
 
+def test_nothing_measured_but_once(tmp_path):
+    df = _read(tmp_path, "a,b,y,z\n1,2,-999,80.55\n1,12,-999,58.2\n2,2,5.818,76.45\n2,12,-999,89.58\n")
+    assert df["y"].isna().tolist() == [True, True, False, True] and [q["ask"]["code"] for q in questions(df.attrs)] == ["q_code"]
+
+
 def _spelled(how):
     kinds = {1: "PID", 2: "LQR", 3: "MPC"}
     return _text([(how(kinds[r[0]], i), *r[1:]) for i, r in enumerate(BASE)], "ctrl,Ki,wind,overshoot,settle")
