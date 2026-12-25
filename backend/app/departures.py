@@ -30,7 +30,7 @@ W: Dict[str, Dict[str, str]] = {
         "missing": "{s} has no samples", "missing_what": "{s} without samples", "frozen": "{s} held {v} and never moved again", "frozen_what": "{s} frozen",
         "bias": "{s} was off by {v} all along", "bias_lim": "more than {lim}", "bias_what": "{s} off all along",
         "bound": "{s} reached {v}", "bound_lim": "outside {lim}", "bound_what": "{s} out of its bounds",
-        "at": "at {t} s", "for": "for {d} s", "span": "{a} – {b} s", "to_end": "to the end", "from_end": "from {t} s to the end", "with": "At the same time: {list}.", "in": ", in {p}",
+        "at": "at {t} s", "for": "for {d} s", "span": "{a} – {b} s", "to_end": "to the end", "from_end": "from {t} s to the end", "until": "from {t} s to the end of the recording ({d} s)", "whole": "all along", "with": "At the same time: {list}.", "in": ", in {p}",
         "end_closing": "**The recording ends {d} m from the target**, still closing.", "end_passed": "**The nearest to the target was {d} m**, at {t} s.",
         "none": "Nothing stands out.", "unchecked": "Its navigation was not checked: nothing to compare it with", "not": "a slow drift with nothing to compare it with; a wrong scale; a slowly changing signal that froze",
         "stopped": "{s} stopped moving and stood at {v}", "stopped_more": "its command went up to {d} away from there", "stopped_what": "{s} not moving",
@@ -61,7 +61,7 @@ W: Dict[str, Dict[str, str]] = {
         "missing": "ל־{s} אין דגימות", "missing_what": "{s} בלי דגימות", "frozen": "{s} נעצר על {v} ולא זז יותר", "frozen_what": "{s} קפוא",
         "bias": "{s} הוסט ב־{v} לאורך כל ההקלטה", "bias_lim": "יותר מ־{lim}", "bias_what": "{s} מוסט לאורך ההקלטה",
         "bound": "{s} הגיע ל־{v}", "bound_lim": "מחוץ ל־{lim}", "bound_what": "{s} מחוץ לתחום שלו",
-        "at": "בשנייה {t}", "for": "במשך {d} שניות", "span": "{a} – {b}", "to_end": "עד הסוף", "from_end": "משנייה {t} ועד הסוף", "with": "באותו זמן: {list}.", "in": ", בזמן {p}",
+        "at": "בשנייה {t}", "for": "במשך {d} שניות", "span": "{a} – {b}", "to_end": "עד הסוף", "from_end": "משנייה {t} ועד הסוף", "until": "משנייה {t} ועד סוף ההקלטה ({d} שניות)", "whole": "לאורך כל ההקלטה", "with": "באותו זמן: {list}.", "in": ", בזמן {p}",
         "end_closing": "**ההקלטה נגמרת {d} מ׳ מהמטרה**, עדיין מתקרב.", "end_passed": "**הקרוב ביותר למטרה היה {d} מ׳**, בשנייה {t}.",
         "none": "שום דבר לא בולט.", "unchecked": "הניווט לא נבדק: אין למה להשוות אותו", "not": "סחיפה איטית בלי משהו להשוות אליו; קנה מידה שגוי; סיגנל שמשתנה לאט וקפא",
         "stopped": "{s} הפסיק לזוז ונשאר על {v}", "stopped_more": "הפקודה שלו התרחקה משם עד {d}", "stopped_what": "{s} לא זז",
@@ -138,11 +138,17 @@ class _Maker:
             return ""
         return next((str(p.get("label") or p.get("name") or "") for p in self.phases if p["a"] <= at < p["b"]), "")
 
+    def open(self, b: Optional[float]) -> bool:
+        """Does a stretch reach the end of the recording? (Within its last thousandth, or 0.1 s.)"""
+        return b is not None and b >= self.t1 - max(0.1, 0.001 * self.long)
+
     def when(self, a: Optional[float], b: Optional[float] = None, at: Optional[float] = None) -> str:
         """"at 199.9 s, for 13 s (186.7 – 200.0 s)": how long it lasted is said as a time it lasted, never as a distance flown."""
         w = self.w
         out = [w["at"].format(t=_secs(at))] if at is not None else []
-        if a is not None and b is not None and b - a >= 0.05:
+        if a is not None and b is not None and b - a >= 0.05 and self.open(b):         # it was still so when the recording ended: nobody saw it end
+            out.append(w["whole"] if a <= self.t0 + 0.001 * self.long else w["until"].format(t=_secs(a), d=_dur(b - a)))
+        elif a is not None and b is not None and b - a >= 0.05:
             out.append(w["for"].format(d=_dur(b - a)) + " (%s)" % w["span"].format(a=_secs(a), b=_secs(b)))
         elif a is not None and at is None:
             out.append(w["at"].format(t=_secs(a)))
@@ -151,7 +157,7 @@ class _Maker:
     def add(self, id: str, kind: str, head: str, more: Sequence[str], what: str, times: float, t0=None, t1=None, at=None, size: str = "",
             signals: Sequence[str] = (), aim: bool = False, stage: str = "", came: str = "", share: Optional[float] = None, **kw) -> None:
         self.items.append({"id": id, "kind": kind, "head": head, "more": [x for x in more if x], "what": what, "times": float(times), "aim": aim,
-                           "t0": t0, "t1": t1 if t1 is not None else t0, "mode": self.mode(at if at is not None else t0) if share != 1.0 else "", "at": at if at is not None else t0, "size": size, "signals": list(signals), "stage": stage, "came": came, "usual": "; ".join(x for x in list(more)[1:] if x), **kw})
+                           "t0": t0, "t1": t1 if t1 is not None else t0, "mode": self.mode(at if at is not None else t0) if share != 1.0 else "", "at": at if at is not None else t0, "size": size, "signals": list(signals), "open": self.open(t1 if t1 is not None else None), "stage": stage, "came": came, "usual": "; ".join(x for x in list(more)[1:] if x), **kw})
 
 
 def _aims(m: _Maker, chain: Dict) -> None:
@@ -443,7 +449,7 @@ def _apart(m: _Maker) -> None:
     head = (w["odd"].format(name=iso(g["odd"]), d=num(g["max"]), t="{t}") if g["odd"] else w["apart"].format(list=", ".join(iso(x) for x in names), d=num(g["max"]), t="{t}")).split(", " if m.lang == "en" else ", ")
     text = ", ".join(x for x in head if "{t}" not in x).rstrip(".")
     a, b = g.get("span") or (g["t"], g["t"])
-    m.add("nav:" + (g["odd"] or "together"), "nav", text, [m.when(a, b, g["t"]), _low((w["odd_rest"].format(r=num(g["rest"])) if g["odd"] else w["which"]).rstrip("."))], text, g["max"] / max(g["usual"], 1.0 / 3), a, b, g["t"], _metres(m, g["max"]),
+    m.add("nav:" + (g["odd"] or "together"), "nav", text, [m.when(a, b, g["t"]), _low((w["odd_rest"].format(r=num(g["rest"]), f=iso(g["from"])) if g["odd"] else w["which"]).rstrip("."))], text, g["max"] / max(g["usual"], 1.0 / 3), a, b, g["t"], _metres(m, g["max"]),
           stage="navigation", object=g["odd"] or "", against=nav["said"]["against"])
 
 
@@ -938,7 +944,7 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
         nav = navigation(store, rid, m.lang)
     except Exception:
         nav = None
-    return {"items": items, "end": end, "note": _note(m, chain), "absent": _absent(m, chain), "against": nav["said"]["against"] if nav else "", "navSaid": nav["said"] if nav else None}
+    return {"items": items, "end": end, "note": _note(m, chain), "absent": _absent(m, chain), "against": nav["said"]["against"] if nav else "", "navSaid": nav["said"] if nav else None, "nav": nav}
 
 
 def _note(m: _Maker, chain: Optional[Dict]) -> str:

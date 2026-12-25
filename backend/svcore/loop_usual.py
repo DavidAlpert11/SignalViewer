@@ -240,7 +240,7 @@ def _judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float],
             while j < after and still[j]:
                 j += 1
             q = i + int(np.argmax(np.where(over[i:j], r[i:j], 0.0)))
-            if eps and g[i] <= eps[-1]["t1"]:            # grown into the one before it
+            if eps and g[i] <= eps[-1]["t1"] + min(2 * back * dt, 0.02 * (g[-1] - g[0])):          # grown into the one before it; back only while it answered a step
                 i, old = int(np.searchsorted(g, eps[-1]["t0"])), eps.pop()
                 q = q if r[q] >= old["off"] else int(np.searchsorted(g, old["at"]))
             eps.append({"t0": float(g[i]), "t1": float(g[j - 1]), "at": float(g[q]), "times": float(r[q] / usual[q]), "err": float(abs(gy[q] - gc[q])), "off": float(r[q])})

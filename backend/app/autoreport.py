@@ -109,11 +109,12 @@ def ready_list(scan: Dict[str, Any], lang: str = "en", sweeps: Sequence[str] = (
     W = WORDS.get(lang, WORDS["en"])
     files = scan["files"]
     ids = ["auto"] if files or not sweeps else []       # tables and no recording: the Sweeps report is the automatic one
-    if files and len(files) <= 2 and (scan["pairs"] or two_in_one(scan)):
+    apart = len(scan.get("kinds") or []) > 1             # recordings of different things: no comparison is offered
+    if files and len(files) <= 2 and not apart and (scan["pairs"] or two_in_one(scan)):
         ids.append("debrief")                            # WA-13: what went wrong and what came with it
     if scan.get("chain"):
         ids.append("chain")
-    if len(files) == 2:
+    if len(files) == 2 and not apart:
         ids.append("compare")
     if files and scan.get("checks"):
         ids.append("lab")
@@ -150,6 +151,9 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         return _debrief_text(scan, W, notes, for_file)
     if rid == "lab":
         return _lab_text(scan, W, for_file)
+    groups = scan.get("kinds") or []
+    if rid == "auto" and len(groups) > 1:                # recordings of different things: each by itself (app/report_kinds.py)
+        return _apart_text(scan, W, lang, choice, notes, for_file)
     sweeps = list(choice.get("sweeps") or [])
     if rid == "auto" and sweeps and not scan["files"]:          # AR 4: a report of tables only
         return "\n\n".join(["# " + W["rpTitleSweeps"], "[[answer]]"] + sweep_lines(sweeps)) + "\n"
@@ -244,6 +248,69 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         out += ["## " + W["rpHReference"]] + ref_part
     out += paper
     return "\n\n".join(out) + "\n"
+
+
+def part_name(name: str) -> str:
+    """A recording's name as `| of NAME` carries it: what would end the option or the part stands as "_"."""
+    return re.sub(r"[\[\]|,\n\"]", "_", name).strip()
+
+
+def _of_some(text: str, names: Sequence[str], drop: Sequence[str]) -> str:
+    """A ready report of these recordings as ONE section of a longer one: no title, no prompt, its headings a level under and
+    named after them (a heading's words are its anchor), each part read of them alone; `drop`: the sections said once for all."""
+    of = ", ".join("of " + part_name(n) for n in names)
+    who = names[0] if len(names) == 1 else "%s … %s" % (names[0], names[-1])
+    out: List[str] = []
+    skip = 0                                             # the level of the section left out
+    for block in text.split("\n\n")[1:]:
+        m = re.match(r"(#{2,5}) (.+)$", block)
+        if m:
+            level = len(m.group(1))
+            if skip and level > skip:
+                continue
+            skip = level if m.group(2) in drop else 0
+            if not skip:
+                out.append("#%s %s · %s" % (m.group(1), m.group(2), who))
+        elif not skip and not (block.startswith("*") and block.endswith("*")):        # (a kind's own question: the opening asks one for all)
+            out.append(re.sub(r"\[\[([^\]|]+?)\s*(?:\|\s*([^\]]+))?\]\]", lambda q: "[[%s | %s%s]]" % (q[1], q[2].strip() + ", " if q[2] else "", of), block))
+    return "\n\n".join(out).strip()
+
+
+def _only(scan: Dict[str, Any], names: Sequence[str]) -> Dict[str, Any]:
+    """What was found in these recordings alone."""
+    own = lambda xs: [x for x in xs if x.get("file") in names]                                    # noqa: E731
+    per = [(scan.get("each") or {}).get(n) or {} for n in names]
+    objects = own(scan["objects"])
+    return {**scan, "files": [f for f in scan["files"] if f["name"] in names], "pairs": own(scan["pairs"]), "objects": objects, "tracks": len(objects), "states": own(scan["states"]),
+            "streams": own(scan.get("streams") or []), "chain": [n for n in scan.get("chain") or [] if n in names], "kinds": [list(names)], "base": None, "reference": None,
+            "checks": sum(x.get("checks") or 0 for x in per), "site": any(x.get("site") for x in per), "tolerances": False, "profile": next((x["profile"] for x in per if x.get("profile")), None)}
+
+
+def _apart_text(scan: Dict[str, Any], W: Dict[str, str], lang: str, choice: Dict[str, Any], notes: bool, for_file: bool) -> str:
+    """Recordings that hold different things (a navigation log and a servo's bench): the opening says each in a line, then a
+    section per recording - the same report it has alone. Nothing is compared but recordings of one kind, with each other."""
+    names = [f["name"] for f in scan["files"]]
+    out = ["# %s - %s" % (W["rpTitleAuto"], W["rpFilesMany"].format(n=len(names), first=names[0], last=names[-1]) if len(names) > 3 else ", ".join(names))]
+    if not for_file:
+        out.append(W["rpIntro"])
+    out.append("[[bottomline]]")
+    if choice.get("sweeps"):
+        out += ["## " + W["rpHTuning"]] + sweep_lines(choice["sweeps"])
+    once = [W[k] for k in ("rpHConclusion", "rpHNotes", "rpHMethod", "rpHReproduce", "rpHTuning")]
+    mine = {k: v for k, v in choice.items() if k in ("profile", "top", "small")}
+    for group in scan["kinds"]:
+        for some in [group] if len(group) >= CAMPAIGN_FROM else [[n] for n in group]:
+            who = some[0] if len(some) == 1 else W["rpFilesMany"].format(n=len(some), first=some[0], last=some[-1])
+            out += ["## " + who, _of_some(ready_text("auto", _only(scan, some), lang, mine, False, True), some, once)]
+        if len(group) == 2:
+            out += ["## " + W["rpHCompare"] + ": " + ", ".join(group), "[[differences | %s]]" % ", ".join("of " + part_name(n) for n in group)]
+    if notes:
+        out += ["## " + W["rpHNotes"], "[[notes]]"]
+    if not for_file:
+        out += ["## " + W["rpHConclusion"], W["rdSummaryHint"]]
+    if scan.get("checks"):
+        out += ["## " + W["rpHReproduce"], W["rpReproduce"], "```\nsignalviewer-cli check " + check_args(scan["files"]) + "\n```"]
+    return "\n\n".join(out + ["## " + W["rpHMethod"], "[[method]]"]) + "\n"
 
 
 def _debrief_text(scan: Dict[str, Any], W: Dict[str, str], notes: bool, for_file: bool) -> str:

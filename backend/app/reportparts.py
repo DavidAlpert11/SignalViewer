@@ -209,8 +209,8 @@ def navigation(p: Part, rids: List[str], arg: str, o: Dict):
         for (q, c), lines in acc.items():
             # the noisiest underneath, the smooth ones on top - a receiver's noise must not hide an estimate's error
             lines = sorted(lines, key=lambda x: -float(np.nanstd(np.diff(np.asarray(x[1][1], dtype=np.float64)))) if len(x[1][1]) > 2 else 0.0)
-            p.plot(S_["nav_axis"].format(c=c, q=S_["qty"][q], u=UNITS[q], ref=" / ".join(dict.fromkeys(refs))),
-                   [sig_line(p.series("%s %s" % (lab, c), *ts), lab, k) for k, (lab, ts) in enumerate(lines)] + (_gaps.mode_line(p, rids[0]) if len(rids) == 1 else []))
+            p.plot(S_["nav_axis"].format(c=S_["nav_comp"].get(c, c), q=S_["qty"][q], u=UNITS[q], ref=" / ".join(dict.fromkeys(refs))),
+                   [sig_line(p.series("%s %s" % (lab, S_["nav_comp"].get(c, c)), *ts), lab, k) for k, (lab, ts) in enumerate(lines)] + (_gaps.mode_line(p, rids[0]) if len(rids) == 1 else []))
 
 
 def _navigation(p: Part, objs: List[dict], ref: dict, why: str, o: Dict, file: str, acc: Dict[Tuple[str, str], List]):
@@ -219,6 +219,7 @@ def _navigation(p: Part, objs: List[dict], ref: dict, why: str, o: Dict, file: s
     what = o.get("what") or ["position", "velocity", "attitude"]
     res = compare(lambda sid: _sig(st, sid), objs, ref["name"], None, what, "ned")
     named = (lambda n: "%s: %s" % (file, n)) if file else (lambda n: n)
+    said = lambda c: S_["nav_comp"].get(c, c)                                                     # noqa: E731
     p.say(S_["nav_intro_from" if ref["cls"] != "truth" else "nav_intro"].format(ref=named(ref["name"]), why=why, n=len(objs) - 1))
     for q in what:
         rows = [r for r in res["stats"] if r["qty"] == q]
@@ -226,7 +227,7 @@ def _navigation(p: Part, objs: List[dict], ref: dict, why: str, o: Dict, file: s
             continue
         u = UNITS[q]
         p.say("**%s** [%s]" % (S_["qty"][q], u))
-        p.say(table(S_["nav_head"], [[named(r["object"]), r["comp"], fmt(r["rms"]), fmt(r["mean"]), fmt(r["p95_abs"]), fmt(r["max_abs"]), secs(r["t_max_abs"])] for r in rows]))
+        p.say(table(S_["nav_head"], [[named(r["object"]), said(r["comp"]), fmt(r["rms"]), fmt(r["mean"]), fmt(r["p95_abs"]), fmt(r["max_abs"]), secs(r["t_max_abs"])] for r in rows]))
         # a highlight per object (its largest component); the worst object of this quantity plotted
         by: Dict[str, List[dict]] = {}
         for r in rows:
@@ -243,6 +244,9 @@ def _navigation(p: Part, objs: List[dict], ref: dict, why: str, o: Dict, file: s
                     acc.setdefault((q, c), []).append((named(ob), res["errors"][q][ob][c]))
     left = ["%s (%s)" % (x.get("object"), x.get("why") or x.get("reason") or "") for q in res.get("left_out", {}).values() for x in q]
     reasons = ["%s: %s" % (S_["qty"].get(q, q), r) for q, r in res.get("reasons", {}).items()]
+    if p.lang == "he":                                   # (the comparison's own words are English: svcore/objcompare.comparable)
+        for a, b in S_["nav_why"]:
+            left, reasons = ([x.replace(a, b) for x in xs] for xs in (left, reasons))
     if left or reasons:
         p.say(S_["nav_left"].format(list="; ".join(reasons + left)))
 
@@ -459,7 +463,14 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
         p.say("*%s*" % S_["none_tr"])
         return
     if not o.get("table") and not o.get("3d") and len(rids) > 1:
-        p.map(S_["tr_map"] if len(tracks) > 1 else S_["tr_plot"].format(o=tracks[0]["name"]), tracks)
+        # tracks too far apart are two dots on one map: a map for each place, and that is said
+        from app.report_kinds import places
+        where = places({q["name"]: {"lat": _Series(p).signal(q["lat"])[1], "lon": _Series(p).signal(q["lon"])[1]} for q in tracks})
+        if len(where) > 1:
+            p.say(S_["tr_apart"].format(n=len(where)))
+        for some in where or [[q["name"] for q in tracks]]:
+            mine = [q for q in tracks if q["name"] in some]
+            p.map(S_["tr_map"] if len(mine) > 1 else S_["tr_plot"].format(o=mine[0]["name"]), mine)
 
 
 # RG6: the objects' colours by what they are - the truth dark, a navigation solution orange, a receiver green
@@ -805,7 +816,7 @@ def _run_moments(p: Part, rids: List[str], o: Dict):
                 continue                                     # all along: no moment of it
             long = q["t1"] - q["t0"] >= 1.0
             rows.append((q["t0"], q["what"] + (" - " + S_["mo_begins"] if long else ""), ""))
-            if long and q["t1"] < end - 0.05:
+            if long and not q["open"]:                       # (one that was still so when the recording ended did not end)
                 rows.append((q["t1"], q["what"] + " - " + S_["mo_ends"], ""))
         try:
             from app.reportparts_chain import doc_chain
@@ -1057,10 +1068,23 @@ def _parted(store, base: str, other: str) -> Tuple[Optional[Dict], Dict[str, Dic
     return res, {mine.get(x["name"], x["name"]): x for k in ("ranked", "already", "same") for x in res[k] if not x.get("pseudo")}
 
 
+def _comparable(p: Part, rids: List[str]) -> bool:
+    """Are these recordings runs of one system? If not, that is said, and nothing is compared: "no signal differs" of a navigation
+    log and a servo's bench was true of the one signal they shared."""
+    from app.report_kinds import kinds
+    groups = kinds(p.store, rids)
+    if len(groups) < 2:
+        return True
+    p.say("*%s*" % p.S["diff_kinds"].format(a=p.store.get(groups[0][0]).name, b=p.store.get(groups[1][0]).name))
+    return False
+
+
 def differences(p: Part, rids: List[str], arg: str, o: Dict):
     st, S_ = p.store, p.S
     if len(rids) < 2:
         p.say("*%s*" % S_["none_diff"])
+        return
+    if not _comparable(p, rids):
         return
     base = pick_base(st, rids, o.get("base") or arg.strip(), p.lang)
     others = [r for r in rids if r != base]
@@ -1820,7 +1844,7 @@ def drop_empty_headings(text: str) -> str:
     next heading of the same or a higher level (or the end) go, again until none is left (Scenario over Moments)."""
     lines = text.split("\n")
     while True:
-        heads = [(i, len(m.group(1))) for i, ln in enumerate(lines) if (m := re.match(r"(#{2,3}) \S", ln))]
+        heads = [(i, len(m.group(1))) for i, ln in enumerate(lines) if (m := re.match(r"(#{2,4}) \S", ln))]
         drop = None
         for n, (i, lv) in enumerate(heads):
             end = heads[n + 1][0] if n + 1 < len(heads) else len(lines)
@@ -1921,12 +1945,15 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
     try:
         o = options(part, it.get("opts") or [])
         rids = _runs(store, it.get("runs"))
+        everyone = rids
         if o.get("of"):                                  # RG8: `| of NAME` - one flight (recording) of the open ones
-            rids = [r for r in rids if store.get(r).name in o["of"]] or \
-                   [r for r in _runs(store, None) if store.get(r).name in o["of"]]
+            from app.autoreport import part_name
+            called = lambda r: next((n for n in (store.get(r).name, part_name(store.get(r).name)) if n in o["of"]), None)          # noqa: E731
+            rids = [r for r in rids if called(r)] or [r for r in _runs(store, None) if called(r)]
             if not rids:
                 raise PartError(p.S["no_of"].format(name=", ".join(o["of"])))
-            rids.sort(key=lambda r: o["of"].index(store.get(r).name))       # in the order written: the baseline first
+            rids.sort(key=lambda r: o["of"].index(called(r)))       # in the order written: the baseline first
+        p.among = len(everyone) > len(rids)                 # it is about some of the recordings the document is about
         if part == "summary":
             summary(p, highlights, o, rids)
         elif part == "answer":
@@ -1955,10 +1982,11 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
         items[k] = {"kind": "error", "error": p.S["part_failed"].format(part=part, e=e) if part == "sweep" else "%s: %s" % (part, e)}
         return "\u27e6%d\u27e7" % k
     for h in p.highlights:
+        h.setdefault("rids", list(rids))
         h.setdefault("part", part)                       # TM3: the opening lists a requirement as ✖ once, not again as ⚠
     highlights += p.highlights
     if facts is not None:
-        facts += p.facts
+        facts += [{**f, "rids": list(rids)} for f in p.facts]          # whose number it is
     items[k] = {"kind": "done"}
     return "\n\n" + "\n\n".join(p.md) + "\n\n"
 
@@ -2038,8 +2066,10 @@ def _file_facts(store, rid: str) -> Dict:
 def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Dict]] = None) -> Dict:
     """What the parts would find - for the Report screen's library: the files, the pairs, the objects with the
     guessed reference, the state signals, the tracks."""
+    from app.report_kinds import kinds
     from app.sites import has_site
     rids = _runs(store, rids)
+    groups = kinds(store, rids)
     ids = [f"{rid}/{n}" for rid in rids for n in store.get(rid).run.signals]
     pairs = rp.setpoint_pairs(ids)
     objs = detect_objects(store, rids) if rids else []
@@ -2051,6 +2081,8 @@ def scan(store, rids: Optional[Sequence[str]] = None, defs: Optional[Sequence[Di
             "reference": ref["name"] if ref else None,
             "base": store.get(guess_base(store, rids)).name if rids else None,
             "states": [{"name": s.split("/", 1)[1], "file": store.get(s.split("/")[0]).name} for s in state_signals(store, rids)],
+            "kinds": [[store.get(r).name for r in g] for g in groups],         # recordings of one kind, to be compared; several: each by itself
+            **({"each": {store.get(r).name: {"checks": _checks_files(store, [r]), "site": bool(has_site(store, r)), "profile": _guess_profile(store, [r])} for r in rids}} if len(groups) > 1 else {}),
             "tracks": len(objs),                          # each has a place on the Earth (addable), local metres too
             "checks": _checks_files(store, rids),
             "profile": _guess_profile(store, rids),

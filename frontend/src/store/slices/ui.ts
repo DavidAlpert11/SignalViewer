@@ -127,6 +127,8 @@ export interface UiSlice {
   placeDialog: string | null;      // T17c: putting an XYZ plot's tracks on a map / 3D plot (the XYZ plot's id)
   axisDialog: string | null;            // plot id whose axis limits are being edited
   reportPreviewHtml: string | null;
+  /** a ready report is being written: its page covers the one before it until it is there (reportReady.ts) */
+  reportWriting: boolean;
   templatesOpen: boolean;
   transformTargets: string[] | null;     // signals whose change dialog is open
   listSel: string[];                      // signals selected in the file list (Ctrl / Shift + click, or from search)
@@ -395,6 +397,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   placeDialog: null,
   axisDialog: null,
   reportPreviewHtml: null,
+  reportWriting: false,
   templatesOpen: false,
   transformTargets: null,
   listSel: [],

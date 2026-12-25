@@ -136,8 +136,17 @@ export function docOf(ws: Workspace, text: string, own = ws.report?.doc?.own): R
   const mine = own && [sweepTitle(text), own].find((x) => x && headingOf(x).test(text));
   const doc = ws.report?.doc;
   const about = doc?.text.trim() && doc.about ? doc.about : aboutOf(useApp.getState().runs);
-  return { v: 1, text, ...(about.length && text.trim() ? { about } : {}), ...(mine ? { own: mine } : {}) };
+  const made = doc?.made && doc.made.key === textKey(text) ? { made: doc.made } : {};
+  return { v: 1, text, ...(about.length && text.trim() ? { about } : {}), ...(mine ? { own: mine } : {}), ...made };
 }
+/** A short mark of a text: is it still the one the app wrote? */
+export function textKey(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return `${text.length}.${h.toString(36)}`;
+}
+/** The ready report a report still is, word for word (null: it was written in, or by hand). */
+export const madeAs = (ws: Workspace): string | null => { const d = ws.report?.doc; return d?.made && d.made.key === textKey(d.text) ? d.made.id : null; };
 
 /** WA-4: the recordings a report's parts read: those it was written about (by path, else by name) that are open - every
  *  open recording for a report that names none, or when none of its own is open (`missing`: those of its own not open;

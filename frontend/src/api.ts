@@ -336,6 +336,8 @@ export interface ReportScan {
   /** `file`: the recording the object is in ([[navigation]] compares the objects of one recording) */
   objects: { name: string; cls: string; pos: string; file?: string }[];
   reference: string | null;
+  /** the recordings of one kind together, by name (backend/app/report_kinds.py): several groups are reported each by itself */
+  kinds?: string[][];
   /** the baseline file guessed (its name says ref / baseline / golden..., else the first) */
   base: string | null;
   states: { name: string; file: string }[];

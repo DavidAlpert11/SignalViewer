@@ -120,6 +120,17 @@ def _when(f: Dict[str, Any]) -> str:
     return "%.1f" % spans[0][0] if spans else "—"
 
 
+def _beside(p: Part, rid: str, found: List[dict]) -> Any:
+    """(what of these findings the one list of departures does not say already, has the list anything): a loop off its command is the
+    list's, with its size, and so is a check it took in; a limit crossed beside a departure is another thing and stays."""
+    from app.reportparts_verdicts import doc_departures
+    dep = [x for q in doc_departures(p, rid)["items"] for x in [q, *q["with"]]]
+    sigs, ids = {s for x in dep for s in x["signals"]}, {x["id"] for x in dep}
+    said = lambda f: f["level"] != "ok" and (f.get("code") in _BY_TRACKING and bool(set(f.get("signals") or []) & sigs)          # noqa: E731
+                                             or "check:%s:%s" % (f.get("code"), ",".join(s for s in f.get("signals") or [] if s)) in ids)
+    return [f for f in found if not said(f)], bool(dep)
+
+
 def health(p: Part, rids: List[str], arg: str, o: Dict):
     S_, W = p.S, WORDS.get(p.lang, WORDS["en"])
     if not rids:
@@ -145,9 +156,13 @@ def health(p: Part, rids: List[str], arg: str, o: Dict):
         found = got["findings"]
         by_table = [f for f in found if f["level"] == "ok" and f.get("code") in _BY_TRACKING] if "tracking" in p.doc_parts else []
         found = [f for f in found if not any(f is x for x in by_table)]      # its error and its steps are Commanded vs actual's: said once
+        # a departure is said by the one list, with its size: here only what the list does not say, and no count of its own
+        found, known = _beside(p, rid, found) if "gaps" in p.doc_parts and not one_table else (found, False)
+        if known:
+            p.say(S_["hp_more" if any(f["level"] != "ok" for f in found) else "hp_known"].format(f=name))
         e, w = sum(f["level"] == "error" for f in found), sum(f["level"] == "warning" for f in found)
         verdict = W["healthNone"] if not found else W["healthSummary"].replace("{e}", _count(W, "healthProblems", e)).replace("{w}", _count(W, "healthWarnings", w)) if e + w else W["healthAllOk"]
-        if not one_table:
+        if not one_table and not known:
             p.say(S_["hp_said"].format(f=name, v=verdict))
         for line in got["thresholdsWords"].get(p.lang, got["thresholdsWords"]["en"]) if found and not (one_table and rid != rids[0]) else ():
             p.say("*%s*" % line)

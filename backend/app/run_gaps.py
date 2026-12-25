@@ -104,10 +104,14 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
         given = rp.command_at(tc, yc, tm, store.is_state(p["setpoint"]))
         often = False
         rests = None                                     # its usual error where its command rests
-        own = judge(tm, given, ym, _period(m, c, given, ym, turn))
+        on = (tm >= win["t0"]) & (tm <= win["t1"]) if win else slice(None)          # while it worked, as the chain judges it: one event, one size
+        own = judge(tm[on], given[on], ym[on], _period(m, c, given, ym, turn))
         if own["a"] is not None and not own["off"]:
             rests, often = own["a"], own["often"]
             eps = [{"t0": q["t0"], "t1": q["t1"], "peak": q["err"], "at": q["at"], "times": q["times"]} for q in own["episodes"]]
+            after = np.abs(err[tm > win["t1"]]) if win else err[:0]
+            if eps and len(after) >= 5 and eps[-1]["t1"] >= win["t1"] - 0.5 and float(np.nanmedian(after)) >= 0.5 * eps[-1]["peak"]:
+                eps[-1]["t1"] = float(tm[-1])            # it was judged while the vehicle worked, and went on after it landed: it did not end there
         else:
             eps = [q for q in _answering(g, gaps.on_clock(g, tc[ok], yc[ok] - yc[ok].min()), e, level, eps) if not own["off"] or q["t1"] - q["t0"] >= 0.5]
         w = win or {"t0": -np.inf, "t1": np.inf}

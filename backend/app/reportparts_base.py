@@ -94,6 +94,10 @@ S: Dict[str, Dict[str, Any]] = {
         "diff_rest": "**The other differences** ({n})", "diff_hl": "{name} differs from {base} mostly in {a} – {b} s ({p} in its region)",
         "diff_hl_region": "The files differ most in {a} – {b} s{first}",
         "diff_same": "No signal differs beyond its own noise.",
+        "nav_comp": {}, "nav_why": [],
+        "diff_kinds": "Not compared: {a} and {b} hold different things - under half of their signals have the same names.",
+        "tr_apart": "The tracks are in {n} places too far apart for one map: each has its own.",
+        "hp_known": "{f} - the automatic checks: nothing beside the departures already said.", "hp_more": "{f} - the automatic checks, beside the departures already said:",
         "diff_apart": "**Nothing compared: the files have no common time.** {base} covers {b0} – {b1} s, {other} {o0} – {o1} s. "
                       "Align their time first (a file's menu ▸ *Align time with another file…*), then make the report again.", "param": "Parameter",
         "mo_head": ["Time (s)", "Moment", "Detail"], "mo_intro": "**{f}** - {n} moments worth a look, in time order.", "mo_intro1": "**{f}** - one moment worth a look.",
@@ -574,6 +578,11 @@ S: Dict[str, Dict[str, Any]] = {
         "diff_rest": "**שאר ההבדלים** ({n})", "diff_hl": "{name} שונה מ-{base} בעיקר ב-{a} – {b} ש' ({p} באזור שלו)",
         "diff_hl_region": "הקבצים שונים בעיקר ב-{a} – {b} ש'{first}",
         "diff_same": "אף סיגנל לא שונה מעבר לרעש של עצמו.",
+        "nav_comp": {"horizontal error": "שגיאה אופקית", "vertical error": "שגיאה בגובה", "3D error": "שגיאה תלת־ממדית", "speed error (m/s)": "שגיאת גודל המהירות"},
+        "nav_why": [(" has no velocity", " בלי מהירות"), (" has no attitude of its own in angles", " בלי זוויות גוף משלו")],
+        "diff_kinds": "לא הושוו: \u2068{a}\u2069 ו־\u2068{b}\u2069 מכילים דברים שונים - לפחות ממחצית הסיגנלים שלהם יש אותם שמות.",
+        "tr_apart": "המסלולים ב־{n} מקומות רחוקים מדי למפה אחת: לכל אחד מפה משלו.",
+        "hp_known": "\u2068{f}\u2069 - הבדיקות האוטומטיות: שום דבר מעבר לחריגות שכבר נאמרו.", "hp_more": "\u2068{f}\u2069 - הבדיקות האוטומטיות, מעבר לחריגות שכבר נאמרו:",
         "diff_apart": "**לא הושווה דבר: אין לקבצים זמן משותף.** {base} מכסה {b0} – {b1} ש', {other} ‏{o0} – {o1} ש'. "
                       "יש ליישר קודם את הזמן שלהם (התפריט של קובץ ▸ *יישור זמן מול קובץ אחר…*), ואז להפיק את הדוח שוב.", "param": "פרמטר",
         "mo_head": ["זמן (ש')", "רגע", "פירוט"], "mo_intro": "**{f}** - {n} רגעים ששווה להסתכל עליהם, לפי סדר הזמן.", "mo_intro1": "**{f}** - רגע אחד ששווה להסתכל עליו.",
@@ -1260,6 +1269,7 @@ class Part:
         self.app_maps: Dict[str, Dict[str, Any]] = {}    # the app's own map of a recording, by its id (the part item's "appMaps")
         self.anchors: Dict[str, str] = {}               # [[chain strip]]: a stage's section anchor (expand_all)
         self.level = 1                                   # AR 4: the heading level the part sits under (its own go under it)
+        self.among = False                               # about some of the recordings the document is about (`| of NAME`)
         self.only: set = set()                           # the recordings a report of some of the open ones is about, by name (expand_all)
         self.doc_parts: set = set()                      # AR 2: the parts the document has ([[overview]] leaves the map's to it)
 
