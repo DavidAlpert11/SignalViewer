@@ -127,3 +127,19 @@ def test_only_write_the_files_with_nothing_left(tmp_path):
     loop.run_round(S.load(path))
     r = loop.write_next(S.load(path))
     assert r["exhausted"] or not r["runs"], r
+
+
+def test_words_typed_for_an_input_make_it_a_choice(tmp_path):
+    """"Option is the only way to have a text input": words typed under *you choose it* were refused; they are a choice among words, and run as one."""
+    d = json.loads(open(study(tmp_path, "text")).read())
+    d.pop("options")
+    d["search"]["params"]["mode"]["text"] = "1, 2"
+    r = study_edit.apply(d, [{"do": "values", "name": "mode", "values": "soft, hard"}])
+    assert next(x for x in study_edit.columns(r) if x["name"] == "mode")["role"] == "option" and r["search"]["params"]["mode"]["text"] == "soft, hard"
+    path = tmp_path / "opt.svstudy.json"
+    path.write_text(json.dumps(r))
+    loop.run_round(S.load(str(path)))
+    assert len(S.load(str(path)).history[0].proposals) == 12
+    for bad in ("2O, 30", "fast", "10 to abc"):                                         # a slip of the finger is not a choice
+        with pytest.raises(study_edit.EditError):
+            study_edit.apply(d, [{"do": "values", "name": "gain", "values": bad}])

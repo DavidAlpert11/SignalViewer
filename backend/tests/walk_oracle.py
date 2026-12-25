@@ -15,6 +15,16 @@ def files(top):
                 yield os.path.join(d, f)
 
 
+def same(cell, value):
+    """What the program was given beside what its run is: an input its design choice does not have is given to nobody."""
+    if value is None:
+        return cell in (None, "")
+    try:
+        return float(cell) == float(value)
+    except (TypeError, ValueError):
+        return cell == value
+
+
 def expected(study):
     s = json.load(open(study))
     # (started over: the numbers begin again, and what is older than the first round there is counts no more)
@@ -33,7 +43,7 @@ def expected(study):
         for p in r["proposals"]:
             got = best.get(str(p["run_index"]))
             row = got and got[1]
-            if row and any(float(row[c]) != float(v) for c, v in p["values"].items()):
+            if row and any(not same(row.get(c), v) for c, v in p["values"].items()):
                 row = {"wrong": row, "sent": p["values"]}
             out[f"{r['round']}/{p['run_index']}"] = row
     return out

@@ -168,17 +168,35 @@ def go_on_anyway(s: studies.Study) -> bool:
 _LOOKED: Dict[str, float] = {}
 _CUT: Dict[str, float] = {}                 # studies whose round the app left in the middle: looked at again, a few seconds apart
 LOOK_AGAIN_S = 3.0
+LATE_FOR_S = 900.0                          # how long a round that ended is looked at again for results that come late
+
+
+def _late(path: str) -> List[int]:
+    return [k for k, since in (L.LATE.get(path) or {}).items() if time.time() - since < LATE_FOR_S]
+
+
+def _landed(s: studies.Study, k: int) -> bool:
+    """More of a round's results are there than the study has."""
+    r = next((x for x in s.history if x.round == k), None)
+    return r is not None and L.status(copy.deepcopy(s), k, collect=False, save=False)["counts"]["done"] > sum(p.state == "done" for p in r.proposals)
 
 
 def _came_since(path: str) -> bool:
     """A round the app was closed in: a run it had started may go on without it, and its result be there only now. Only looked at."""
-    if time.time() - _CUT.get(path, float("inf")) < LOOK_AGAIN_S:
+    if time.time() - _CUT.get(path, 0.0) < LOOK_AGAIN_S:
         return False
     try:
         s = studies.load(path)
         saved = sum(q.state == "done" for q in s.history[-1].proposals) if s.history else 0
         now = interrupted(s)                                      # (looks at the files too: `back` is as they are)
         rec = L._read_record(L.round_dir(s, s.history[-1])) if s.history else {}
+        if any(_landed(s, k) for k in _late(path)):               # it ended, and a run that ended well had no result yet
+            _CUT[path] = time.time()
+            return True
+        if _late(path):
+            _CUT[path] = time.time()
+            if (rec.get("interrupted") or {}).get("why") != "closed":
+                return False
         if (rec.get("interrupted") or {}).get("why") != "closed":
             _CUT.pop(path, None)
             return False
@@ -197,7 +215,7 @@ def settle(path: str) -> None:
     path = os.path.abspath(path)
     lock = study_lock.lock_file(path)
     if study_lock.held(path) or study_lock.runner(path) is not None or (
-            path in _LOOKED and not os.path.exists(lock) and not (path in _CUT and _came_since(path))):
+            path in _LOOKED and not os.path.exists(lock) and not ((path in _CUT or path in L.LATE) and _came_since(path))):
         return
     try:
         s = studies.load(path)
@@ -205,6 +223,10 @@ def settle(path: str) -> None:
         if s.demo is not None or not s.history or busy(s):
             return
         with study_lock.running(path):                           # nobody starts it meanwhile; a dead lock is taken over, and released
+            for k in _late(path):
+                if _landed(s, k):
+                    read_round(s, k)
+                    s = studies.load(path)
             s = _settle_rounds(s)
         # (by what the study has: a result that lands between that look and this one is one to come back for too)
         last = s.history[-1]
@@ -212,6 +234,32 @@ def settle(path: str) -> None:
             _CUT[path] = time.time()
     except (OSError, ValueError, study_lock.StudyBusy, L.LauncherError, sweeps_common.StudyError):
         return
+
+
+def read_round(s: studies.Study, k: int) -> Dict[str, Any]:
+    """A round's results read again (*Read the results again*, or by itself when they came late): its table, its point - so its best is said beside the others' -
+    and what was said of a round that gave nothing is no longer said. The round's report."""
+    rep = L.merge(s, k)
+    s = studies.load(s.path) if s.path else s
+    r = L.get_round(s, k)
+    if any(p.state == "done" for p in r.proposals):
+        at = replace(s, history=[x for x in s.history if x.round <= k])
+        try:
+            append_point(s, measure(at))
+        except (sweeps_common.StudyError, ValueError):       # no goal yet, or a table that cannot be ranked: the round is read all the same
+            pass
+        if r is s.history[-1]:
+            ERRORS.pop(_key(s), None)
+    return rep
+
+
+def last_said(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """The last round that was sent, as it is now: {round, sent, back, stopped} - what every notice of a round's end is made of."""
+    r = next((x for x in reversed(s.history) if not L.only_written(s, x)), None)
+    if r is None:
+        return None
+    states = [p.state for p in r.proposals]
+    return {"round": r.round, "sent": len(states), "back": states.count("done"), "stopped": bool(L._read_record(L.round_dir(s, r)).get("stopped_at"))}
 
 
 def _settle_rounds(s: studies.Study) -> studies.Study:
@@ -2704,7 +2752,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     return {"study": s.name, "round": round_now["round"] if round_now else s.history[-1].round if s.history else 0, "running": running_now, "runner": other, "starting": starting,
             "converged": (reason == "converged" or (said is None and done)) and not changed,
             "exhausted": bool(last and last.get("exhausted")), "state": reason,
-            "error": ERRORS.get(_key(s), ""),
+            "last": last_said(s), "error": ERRORS.get(_key(s), ""), "arriving": bool(s.path) and any(time.time() - x < 120 for x in (L.LATE.get(os.path.abspath(s.path)) or {}).values()),      # the page looks again by itself
             "written": None if running_now else L.written_now(s),       # a round nobody sent, and how many of its results are there all the same
             "again": nothing_back(s),            # the next press sends the last round again (none of it came back)
             "outdated": not running_now and outdated(s),             # ... made anew: its columns are not the study's any more

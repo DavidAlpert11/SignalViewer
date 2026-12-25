@@ -78,6 +78,7 @@ export const he: typeof en = {
   rvTitleRuns: "סבב {k}: {n} ריצות",
   rvTitleOne: "סבב {k}: ריצה אחת",
   rvTitleNow: "סבב {k} רץ",
+  rvTitleAway: "התוכנה לא עונה",
   rvTitleStarting: "הריצות מתחילות…",
   rvTitleClosed: "התוכנה נסגרה בסבב {k}",
   rvTitleNotStarted: "אי אפשר היה להתחיל את סבב {k}",

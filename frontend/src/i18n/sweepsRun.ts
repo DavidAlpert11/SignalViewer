@@ -76,6 +76,7 @@ export const en = {
   rvTitleRuns: "Round {k}: {n} runs",
   rvTitleOne: "Round {k}: 1 run",
   rvTitleNow: "Round {k} is running",
+  rvTitleAway: "The app is not answering",
   rvTitleStarting: "Starting the runs…",
   rvTitleClosed: "The app was closed in round {k}",
   rvTitleNotStarted: "Round {k} could not be started",

@@ -194,7 +194,7 @@ def launcher_merge(req: RoundReq):
     its table and round_report.json written; the report."""
     s = study_of(req)
     try:
-        return launcher.merge(s, req.round)
+        return loop.read_round(s, launcher.get_round(s, req.round).round)
     except (launcher.LauncherError, ValueError, OSError) as e:
         fail(409, str(e))
 

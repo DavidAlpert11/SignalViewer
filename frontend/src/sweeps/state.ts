@@ -33,6 +33,7 @@ let seq = 0;
 let runsSeq = 0;           // the last refreshRuns asked for (an older answer is dropped)
 /** How the open table of the study in hand is read again (studyStore.ts readInTurn); null: a table by itself. */
 export const studyTables: { reload: (t: Study) => Promise<void> | null } = { reload: () => null };
+const reopened = new Set<string>();
 let runsPending = false;   // ... and still on its way (the e2e tests wait for it: __svSweeps.idle)
 let tabSeq = 0, tabPending = false;   // the same for refreshRunsTab (FT9)
 let askPending = false;      // W11: an evaluate asked for, still in its debounce
@@ -727,6 +728,14 @@ export const useSweeps = create<SweepsState>((set, get) => {
           view: { ...landed(x.view, x.answer, answer), axes: nextAxes(x.view.axes, x.answer, answer, s.question) } }));
       }).catch((e) => {
         if (evalSeq.get(s.tableId) !== my) return;
+        // (the app was started again under this page: its table is made again, once, and asked again)
+        const tb = s.tables.find((x) => x.id === s.tableId);
+        if (/no longer open/.test((e as Error).message) && tb && ("path" in tb.recipe || "merge" in tb.recipe) && !reopened.has(s.tableId)) {
+          reopened.add(s.tableId);
+          sweepApi.reopen(s.tableId, tb.recipe, tb.name).then(() => { if (evalSeq.get(s.tableId) === my) { get().refreshSummary(); get().evaluate(); } })
+            .catch((x) => onItsTable((y) => ({ ...y, evaluating: false, evalError: (x as Error).message }))).finally(() => window.setTimeout(() => reopened.delete(s.tableId), 5000));
+          return;
+        }
         onItsTable((x) => ({ ...x, evaluating: false, evalError: (e as Error).message }));
       });
     },

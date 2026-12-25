@@ -315,6 +315,7 @@ def test_a_run_that_ended_after_the_app_was_killed_is_read(tmp_path, monkeypatch
     end = time.time() + 20
     while time.time() < end and back() < 2:
         time.sleep(.3)
+    time.sleep(.3)                                                                  # (they may have landed within the last look)
     assert back() == 2 and len(_rows(path)) == 2                                    # (two ran at a time; the third never started)
 
 

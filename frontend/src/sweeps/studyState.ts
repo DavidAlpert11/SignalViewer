@@ -31,6 +31,7 @@ export interface StudyPanelState {
   next: NextRunsResult | null;
   submit: LauncherSubmitResult | null;
   status: LauncherStatusResult | null;
+  /** a round runs and the app does not answer: nothing on the screen is known to be so now */ away?: boolean;
   demoProgress: DemoProgress | null;
   loopProgress: LoopProgress | null;
   pinned: string | null;              // the ranked row opened, by its values (a new round moves the rows)

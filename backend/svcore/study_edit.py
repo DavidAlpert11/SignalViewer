@@ -585,6 +585,11 @@ def set_values(d: Study, name: str, values: str) -> Study:
     if c["role"] == "mc_seed":
         _seed(d, name, str(values or "").strip())
         return d
+    if c["role"] == "param" and not c["asked"] and (words := values_reader.read(str(values or "")).get("choice")):
+        # words are no range to look along: a choice among them is a design choice, each answered at its own best - the one way to have a word for an input
+        d = set_role(set_values(d, name, ""), name, "option")
+        _write_values(d, name, "option", words)
+        return _template(d)
     text = _read_values(name, values, words=c["role"] != "param" or c["asked"]) if str(values or "").strip() else ""
     _write_values(d, name, c["role"], text)
     return _template(d)

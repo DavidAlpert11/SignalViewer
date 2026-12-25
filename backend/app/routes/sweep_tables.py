@@ -47,6 +47,25 @@ def sweep_reload(req: OpenReq):
             "seconds": round(time.perf_counter() - t0, 3)}
 
 
+class ReopenReq(BaseModel):
+    id: str
+    recipe: Dict[str, Any]
+    name: str = ""
+
+
+@router.post("/api/sweep/reopen")
+def sweep_reopen(req: ReopenReq):
+    """The app was started again under an open page: its table made again under the same id, so the page goes on as it was - an empty page said "open it again"."""
+    if req.id not in _TABLES:
+        t0 = time.perf_counter()
+        try:
+            df = sweep.build(req.recipe)
+        except Exception as e:
+            fail(400, f"Could not read the table again: {e}")
+        _register(df, str(req.recipe.get("path") or ""), req.name, t0, req.recipe, re.sub(r"[^0-9a-zA-Z_-]", "", req.id)[:32])
+    return {"id": req.id, "rows": int(len(_get(req.id)["df"]))}
+
+
 class ReadAsReq(BaseModel):
     id: str
     path: str = ""                       # which of a merged table's files (missing: the first)

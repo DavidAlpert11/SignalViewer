@@ -2,6 +2,7 @@ import type { en } from "../sweepsColumns";
 
 export const he: typeof en = {
   ecKindWhich: "מה זה?",
+  ecWordsOption: "{c} הוא עכשיו אפשרות תכן: הערכים שלו הם מילים, ולכן כל אחת נבחנת בצירוף הטוב ביותר שלה ומושווית לאחרות.",
   ecKindAsk: "בוחרים ערך אחד, או שהתשובה חייבת לעמוד בכולם?",
   ecKindParam: "בוחרים אותו",
   ecKindHold: "חייב לעמוד בכל הערכים",

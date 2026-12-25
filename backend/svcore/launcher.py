@@ -1970,6 +1970,7 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
             # B1: the commands' return ended the runs - the round has ended: its merge (EV4: the user's program) runs
             # now, once; a farm that only queued them, or a launcher's one command per table that hands them on, ends
             # on its results (status)
+            _arrive(s, r.round, rdir)
             end_round(s, r.round, "stopped" if record.get("stopped_at") or _STOPS[os.path.abspath(rdir)].is_set() else "runs_ended")
         if on_done:
             on_done()
@@ -2055,6 +2056,29 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
     finish(codes)
     out["exit_code"] = max(codes.values()) if codes else 0
     return out
+
+
+ARRIVE_S = 5.0                       # after a round's last run has ended: how long a result of a run that ended well may still be on its way
+LATE: Dict[str, Dict[int, float]] = {}          # study -> its rounds that ended with such runs, since when: looked at again (loop.settle)
+
+
+def _arrive(s: studies.Study, k: int, rdir: str) -> None:
+    """A program may be over before its result is there - a child of it writes it, a network folder shows it late. The round is not judged at the instant its
+    processes exit: while a run that ended well has no result, it is waited for - not long, and not when the program writes somewhere else."""
+    end = time.time() + max(ARRIVE_S, complete_settings(s)["settle"])
+    stop = _STOPS.get(os.path.abspath(rdir))
+    while time.time() < end and not (stop and stop.is_set()):
+        try:
+            now = studies.load(s.path) if s.path else copy.deepcopy(s)
+            st = status(now, k, collect=False, save=False)
+        except (LauncherError, OSError, ValueError):
+            return
+        codes = _read_record(rdir).get("exit_codes") or {}
+        if not any(x["state"] == "submitted" and codes.get(x["run_id"]) == 0 for x in st["runs"]):
+            return
+        if not st["counts"]["done"] and time.time() > end - ARRIVE_S + 1 and written_elsewhere(s, float(_read_record(rdir).get("started") or 0)):
+            return
+        time.sleep(.2)
 
 
 def _write_record(rdir: str, rec: Dict[str, Any]) -> None:
@@ -2628,6 +2652,11 @@ def _by_ids(df: pd.DataFrame, props: List[studies.Proposal], owner: Dict[str, st
     return run
 
 
+def _own_inputs(p: studies.Proposal) -> Tuple[str, ...]:
+    """The inputs a run has: one its design choice does not have is not among them - the program was not given it, and its result says nothing of it."""
+    return tuple(sorted(c for c, v in p.values.items() if studies.same_cell(v)))
+
+
 def _by_inputs(df: pd.DataFrame, props: List[studies.Proposal], tol: float) -> pd.Series:
     """Each row's run by its input values alone: the same values, else within `tol` (relative) of the closest run."""
     import numpy as np
@@ -2636,7 +2665,7 @@ def _by_inputs(df: pd.DataFrame, props: List[studies.Proposal], tol: float) -> p
         rest = df
         by_cols: Dict[Tuple[str, ...], List[studies.Proposal]] = {}
         for p in props:
-            by_cols.setdefault(tuple(sorted(p.values)), []).append(p)
+            by_cols.setdefault(_own_inputs(p), []).append(p)
         for cols, ps in by_cols.items():
             if not cols or not set(cols) <= set(rest.columns) or rest.empty:
                 continue
@@ -3011,7 +3040,7 @@ class _Inputs:
         self.groups = []
         by_cols: Dict[Tuple[str, ...], List[studies.Proposal]] = {}
         for p in props:
-            by_cols.setdefault(tuple(sorted(p.values)), []).append(p)
+            by_cols.setdefault(_own_inputs(p), []).append(p)
         for cols, ps in by_cols.items():
             exact = {tuple(_kv(p.values[c]) for c in cols): p for p in ps}
             num = [c for c in cols if all(isinstance(p.values[c], (int, float)) and not isinstance(p.values[c], bool) for p in ps)]
@@ -3130,7 +3159,7 @@ def _live(state: str, code: Optional[int], times: Optional[List[Optional[float]]
     if state == "submitted":
         if ended and times and times[1]:
             return "timed_out" if ended == TIMED_OUT else "failed"
-        return "running" if times and times[0] and not times[1] else "queued" if not times else "missing" if times[1] else "running"
+        return "running" if times and times[0] and not times[1] else "queued" if not times else "arriving" if times[1] else "running"
     if state == "failed" and code == TIMED_OUT:
         return "timed_out"
     return state
@@ -3432,7 +3461,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             # one command per run (run mode) and that command is done, or the wrapper that ran the round has ended
             # (C1): nothing more will come for it - unless the command only queued it (C2: submit_returns "queued")
             over = bool(fin) and not queued and (
-                (rec.get("mode") == "run" and p.run_id in codes and time.time() - fin > 2)
+                (rec.get("mode") == "run" and p.run_id in codes and time.time() - fin > max(2.0, ARRIVE_S + 1))
                 or (rec.get("mode") == "round" and wrapper))
             over = over or closed or p.run_id in gone or ended is not None      # ended: nothing more is waited for
             if late and not over:
@@ -3509,6 +3538,14 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             return status(s, k, collect, save, snapshot)
         ended = rec.get("ended")
     _say_why(s, runs, r.proposals, far, rdir, stopped)
+    if s.path and ended is not None:
+        path = os.path.abspath(s.path)
+        if any(isinstance(w := x.get("why"), dict) and w.get("code") == "no_file" for x in runs):
+            LATE.setdefault(path, {}).setdefault(r.round, time.time())
+        elif collect and path in LATE:               # (a look alone says nothing of what the study has)
+            LATE[path].pop(r.round, None)
+            if not LATE[path]:
+                LATE.pop(path, None)
     write = collect and (snapshot or not rec or (ended is not None and (
         float(rec.get("collected_at") or 0) < float(ended["at"])
         # (a result that came after the round had ended: a program the app had started went on without it)

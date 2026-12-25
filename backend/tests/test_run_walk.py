@@ -1,5 +1,5 @@
 """The Run walk (2026-12-25, "Sweeps is done" rests on it): any order of the Run screen's buttons, with a program that names its files and its folder by itself, a value
-it fails at, a result that is a text, a rename and its undo, and the app killed in the middle. After every press:
+it fails at, a design choice whose choices have different inputs, an input that is a word, results that land after the program has exited, a result that is a text, a rename and its undo, and the app killed in the middle. After every press:
   i    every result file there ever was is still there, whole - in its place unless the screen asked, or a run of the same name was sent, and then kept aside;
   ii   no result is at another run: the inputs the program wrote beside it are the run's;
   iii  every result is in the collected table, once - as tests/walk_oracle.py (no import of the app) reads it from the files;
@@ -29,7 +29,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # own: its own folder, whatever it is told; by_inputs: named by its inputs, not by the run's number
 KINDS = {"own_place": (True, True, "{{study_dir}}/out/ship"), "own_names": (False, True, "{{study_dir}}/results"), "numbered_shared": (False, False, "{{study_dir}}/results"),
          "numbered": (False, False, "{{study_dir}}/stat/round_{{round}}"), "own_names_per_round": (False, True, "{{round_dir}}/results")}
-LIVE = {"done", "failed", "timed_out", "stopped", "not_started", "no_result", "missing", "running", "waiting", "pending", "far", "unmatched"}
+STUDIES = ("plain", "branches", "word")          # one input; a design choice whose choices have different inputs (PID: gain, LQR: q); an input that is a word
+LIVE = {"done", "arriving", "failed", "timed_out", "stopped", "not_started", "no_result", "missing", "running", "waiting", "pending", "far", "unmatched"}
 FIRST, COUNT = (int(x) for x in os.environ.get("SV_WALK", "1:3").split(":"))
 STEPS = 14
 
@@ -51,11 +52,13 @@ class Walk:
         self.kind = self.rnd.choice(sorted(KINDS))
         own, by_inputs, folder = KINDS[self.kind]
         self.clean = self.rnd.choice(["ask", "never", "always"])
-        self.pressed, self.had, self.back, self.sent_back = [f"seed {seed} {self.kind} clean={self.clean}"], {}, None, {}
+        self.of, self.late = self.rnd.choice(STUDIES), self.rnd.choice([0, 0, 1, 3])
+        L.ARRIVE_S = self.rnd.choice([.5, 4])                                       # (results land inside the time a round waits for them, and after it)
+        self.pressed, self.had, self.back = [f"seed {seed} {self.kind} clean={self.clean} {self.of} late={self.late} waits={L.ARRIVE_S}"], {}, None
         self.cut = False
         (tmp / "bin").mkdir()
         shutil.copy(os.path.join(HERE, "walk_program.py"), tmp / "bin" / "walk_program.py")
-        (tmp / "bin" / "how.json").write_text(json.dumps({"own": own, "by_inputs": by_inputs, "sleep": .04}))
+        (tmp / "bin" / "how.json").write_text(json.dumps({"own": own, "by_inputs": by_inputs, "sleep": .04, "late": self.late}))
         d = {"version": 1, "name": "walk", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "roles": {"wind": "scenario", "miss": "output", "flow": "output"},
                                                       "constraints": ["miss <= 90"], "objective": {"expr": "miss", "sense": "min"}}],
              "shared": [{"name": "gain"}], "search": {"params": {"gain": {"text": "1:1:40"}}},
@@ -63,6 +66,12 @@ class Walk:
              "launcher": {"submit": [sys.executable, "walk_program.py", "{{results_dir}}", "{{run_index}}", "{{param_count}}", "{{param_pairs}}"], "submit_mode": "run",
                           "local_workers": 2, "workdir": {"folder": "{{study_dir}}/bin"}, "results": {"dir": folder, "pattern": "*.csv", "clean": self.clean},
                           "record": {"name": "record", "value": 1, "folder": folder.replace("{{round_dir}}", "{{results_dir}}"), "pattern": "*_rec.csv"}}}
+        self.choice = {"plain": "", "branches": "controller", "word": "mode"}[self.of]
+        if self.choice:
+            kinds = {"PID": {"params": ["gain"]}, "LQR": {"params": ["q"]}} if self.of == "branches" else {"soft": {"params": []}, "hard": {"params": []}}
+            d["shared"] += [*([{"name": "q"}] if self.of == "branches" else []), {"name": self.choice}]
+            d["search"]["params"].update({self.choice: {"text": ", ".join(kinds)}, **({"q": {"text": "1:1:40"}} if self.of == "branches" else {})})
+            d["options"] = {"column": self.choice, "values": kinds}
         if "{{round" in folder or not own and "{{study_dir}}/results" not in folder:
             d["launcher"]["record"] = {"name": "record", "value": 1}
         self.path = str(tmp / "walk.svstudy.json")
@@ -126,6 +135,8 @@ class Walk:
         h = s.history
         out["write"] = out["run"] = out["stop"] = out["kill"] = 3
         out["mend"] = out["value"] = 1
+        if any(p.state == "done" for r in h for p in r.proposals):
+            out["ticked"] = 4
         if self.back is not None:
             out["undo_rename"] = 3
         if L.written(s) is not None:
@@ -135,7 +146,7 @@ class Walk:
             out["rename"] = 1
             if any(p.state == "failed" for r in h for p in r.proposals):
                 out["rerun"], out["missing"], out["offered"] = 3, 5, 3
-            if any(p.state == "done" for r in h for p in r.proposals):
+            if any(p.state == "done" for r in h for p in r.proposals) and self.late < L.ARRIVE_S:       # (a recording later than it is waited for is another run's file: not known)
                 out["record"] = 2
         return out
 
@@ -173,7 +184,7 @@ class Walk:
             p.wait()
             if self.rnd.random() < .5:                                              # (opened again at once, or when the runs it had started have ended)
                 self.orphans()
-            for memory in (loop._LOOKED, loop._CUT, L._POLLS, L._SEEN):                        # ... and started again: it remembers nothing
+            for memory in (loop._LOOKED, loop._CUT, L.LATE, L._POLLS, L._SEEN):                        # ... and started again: it remembers nothing
                 memory.clear()
             web.get("/api/sweeps/loop/progress", params={"study_path": self.path})
             self.orphans()
@@ -209,9 +220,17 @@ class Walk:
             done = [p for r in s.history for p in r.proposals if p.state == "done"]
             p = self.rnd.choice(done)
             own = {o: c for t in s.tables for o, c in t.rename.items()}
-            runs = recorded.plan(s, sets=[{own.get("gain", "gain"): p.values["gain"]}], scenarios="all")
+            runs = recorded.plan(s, sets=[{own.get(c, c): v for c, v in p.values.items() if c != "wind"}], scenarios="all")
             recorded.run(s, runs)
             return len(runs)
+        if what == "ticked":                                                        # Data: rows ticked, *Run them*
+            name = s.shared[0].name
+            kinds = {"plain": [""], "branches": ["PID", "LQR"], "word": ["soft", "hard"]}[self.of]
+            sets = {(self.rnd.choice(kinds), self.rnd.randint(1, 12)) for _ in range(self.rnd.randint(1, 3))}
+            self.asked = sorted(sets)
+            self.post("/api/sweeps/loop", action="next", clean=False, manual={"sets": [
+                {("q" if k == "LQR" else name): v, **({self.choice: k} if k else {}), **({name if k == "LQR" else "q": None} if self.of == "branches" else {})} for k, v in sets]})
+            return 2 * len(sets)
         if what == "read":
             self.post("/api/sweeps/launcher/merge", round=self.rnd.choice(s.history).round)
         if what == "start_over":
@@ -261,6 +280,9 @@ class Walk:
                 if now.get(p) != b and "old_" not in p:
                     need(p in now, "i: moved with nobody asked", p)
         self.had = now
+        if what == "ticked" and label is not None:
+            log = [json.loads(x) for x in (self.tmp / "bin" / "starts.log").read_text().splitlines()][-started:] if started else []
+            need(sorted({(x["kind"], int(x["gain"])) for x in log}) == self.asked, "iv: others were sent than the ticked ones", self.asked, log)
         # iv
         if label is not None and not self.cut:
             need(started == label, f"iv: the label says {label}, {started} were started")
@@ -311,6 +333,12 @@ class Walk:
                 self.pressed[-1] += f" ({str(e)[:80]})"
                 label = None
             self.quiet()
+            if self.late:                                                           # (what lands late is read by itself: the page asks again)
+                self.orphans()
+                for _ in range(3):
+                    time.sleep(.35)
+                    web.get("/api/sweeps/loop/progress", params={"study_path": self.path})
+                self.quiet()
             self.check(what, label, self.starts() - was)
 
 
