@@ -330,6 +330,23 @@ def test_a_checks_file_made_for_other_recordings_is_no_requirements_section(tmp_
     assert scan(st, [b])["checks"] == 1 and "[[requirements | failures, plots]]" in autoreport.auto_text(scan(st, [b]))
 
 
+def test_the_verdicts_picture_is_of_the_steps_own_window_and_a_pass_has_no_red_mark(tmp_path):
+    """A servo's second step drew the first one's "final value" at 5 where it settled at 10; "✖ 0 failed" marked a passed report red."""
+    from app.reportparts import expand_all
+    for f, passed in (("simulation/servo_step.mat", False), ("run_012.csv", True)):
+        st, ids = _open([os.path.join(ROOT, "examples", *f.split("/"))])
+        it = [{"kind": "part", "part": "bottomline", "arg": "", "opts": [], "runs": ids}, {"kind": "part", "part": "method", "arg": "", "opts": [], "runs": ids}]
+        md, extra = expand_all(st, "\u27e60\u27e7\n\n\u27e61\u27e7", it, "en", final=True)
+        assert ("✖" in md.split("**Checked against")[0]) is not passed and ("✔ **PASS**" in md) is passed
+        autoreport.make(st, ids, str(tmp_path / "r.html"))
+        page = (tmp_path / "r.html").read_text(encoding="utf-8")
+        heads = page.split("<summary>")[1:]
+        assert any('class="sec-st"><span class="stw"><span class="st st-error"' in h.split("</summary>")[0] for h in heads) is not passed
+        if not passed:
+            final = next(v for k, v in extra.items() if "final value" in k)
+            assert final[1][0] == pytest.approx(10, abs=0.1) and (final[0][0], final[0][-1]) == (1.0, pytest.approx(3.99))
+
+
 def test_a_small_file_has_no_empty_sections_in_the_automatic_report(tmp_path):
     """Nothing to check, no scenario, no moments: the headings were there over "Nothing to check" / "Nothing special"."""
     t = np.arange(0, 2, 0.1)

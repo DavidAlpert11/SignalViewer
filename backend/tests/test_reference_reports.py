@@ -38,6 +38,11 @@ def test_no_exponent_in_any_reference_report(reports):
 
 def test_an_inconclusive_check_is_never_met(reports):
     top = reports["pump"].split("\n## ")[0]
+    # the verdict is the first thing said, whole ("2 of 5 failed" alone reads as three that passed), then which; what else departs after it
+    lines = [ln for ln in top.split("\n") if ln.strip()]
+    assert lines[1].startswith("*Automatic - not reviewed* · ") and lines[2] == "✖ **FAIL** - 2 of 5 declared criteria failed, 3 could not be judged."
+    assert "No limit was given" not in top and top.index("**Failed:**") < top.index("- ✖ Flow at least 115 l/min") < top.index("**What else stands out:**")
+    assert "Motor temperature" in top[top.index("**Failed:**"):top.index("**What else stands out:**")]          # both that failed are named
     assert "✔ 0 passed · ✖ 2 failed · ? 3 inconclusive" in top and "Requirements met **0 / 5 (3 inconclusive)**" in top
 
 
@@ -45,6 +50,8 @@ def test_a_model_against_its_test_is_on_one_clock(reports):
     top = reports["svf"].split("\n## ")[0]
     # MODE.Rsn, written on change, is not a gap (RP-1: said with the method, at the end; no Data quality section)
     assert "data quality: usable" in reports["svf"].split("## How it was checked")[1] and "## Data quality" not in reports["svf"]
-    m = re.search(r"✖ E\w+ · flight_attitude_doublets\.bin · ([\d.]+) – ([\d.]+) s", top)
-    assert m and 95 <= float(m.group(1)) <= 200              # the flight's own clock (it runs 95 - 200 s)
+    # the failure's line names the flight, when it was worst and from when to when it was outside, all on the flight's own
+    # clock (it runs 95 - 200 s; the model's starts at 0)
+    m = re.search(r"✖ flight_attitude_doublets\.bin · .+? at ([\d.]+) s · outside ([\d.]+) – ([\d.]+) s", top)
+    assert m and 95 <= float(m.group(2)) <= float(m.group(1)) <= float(m.group(3)) <= 200, top
     assert "Differences between the files" not in reports["svf"]

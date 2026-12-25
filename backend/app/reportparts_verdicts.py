@@ -24,7 +24,7 @@ W: Dict[str, Dict[str, Any]] = {
     "en": {
         "state": {"fail": "✖ **FAIL**", "inconclusive": "? **INCONCLUSIVE**", "not_evaluated": "– **NOT EVALUATED**",
                   "pass": "✔ **PASS**", "findings_only": "**No limit was given**"},
-        "state_fail": "{n} of {of} declared criteria failed.",
+        "state_fail": "{n} of {of} declared criteria failed.", "state_fail_left": "{n} of {of} declared criteria failed, {k} could not be judged.",
         "state_inc": "No criterion failed, but {n} of {of} could not be decided.",
         "state_ne": "No criterion could be evaluated on this recording ({of} declared).",
         "state_pass": "Every declared criterion passed ({of}).",
@@ -51,7 +51,7 @@ W: Dict[str, Dict[str, Any]] = {
         "how_rate": "sampled at {r} Hz (a time is good to ±{dt} s)",
         "how_gate_ok": "data quality: usable", "how_gate_hit": "data quality: {n} passes made inconclusive (Data quality)", "q_hit": "◐ {n} verdicts affected", "how_gate_doubt": "data quality: in doubt - see Data quality",
         "how_ne": "not evaluated: {n} (see Coverage)", "how_ne_none": "not evaluated: none",
-        "ev_many": "{first} and {n} more criteria", "ev_one": "{first} and 1 more criterion", "ev_merged": " · {n} findings merged", "margin_w": "margin", "ev_was": "it was {m}", "ev_out": "outside {a} s",
+        "ev_many": "{first} and {n} more criteria", "ev_one": "{first} and 1 more criterion", "ev_merged": " · {n} findings merged", "margin_w": "margin", "ev_was": "it was {m}", "ev_out": "outside {a} s", "ev_beside": "; with it: {list}",
         "gate_gap": "{s} has a gap of {g} s at {t} s - more than the 1 s tolerated: the pass cannot be relied on",
         "gate_missing": "{s} misses {p} % of its values - more than the 1 % tolerated: the pass cannot be relied on",
         "q_affected": "Verdicts the data quality made inconclusive:", "q_none_affected": "No verdict was affected by the data quality (a gap up to 1 s and up to 1 % of a signal's values missing are tolerated).",
@@ -131,7 +131,7 @@ W: Dict[str, Dict[str, Any]] = {
     "he": {
         "state": {"fail": "✖ **נכשל**", "inconclusive": "? **לא חד-משמעי**", "not_evaluated": "– **לא הוערך**",
                   "pass": "✔ **עבר**", "findings_only": "**לא ניתן גבול**"},
-        "state_fail": "{n} מתוך {of} הקריטריונים המוצהרים נכשלו.",
+        "state_fail": "{n} מתוך {of} הקריטריונים המוצהרים נכשלו.", "state_fail_left": "{n} מתוך {of} הקריטריונים המוצהרים נכשלו, {k} לא ניתנו לשיפוט.",
         "state_inc": "אף קריטריון לא נכשל, אך {n} מתוך {of} לא הוכרעו.",
         "state_ne": "אף קריטריון לא ניתן להערכה בהקלטה הזו ({of} מוצהרים).",
         "state_pass": "כל הקריטריונים המוצהרים עברו ({of}).",
@@ -157,7 +157,7 @@ W: Dict[str, Dict[str, Any]] = {
         "how_rate": "דגימה ב-{r} Hz (זמן מדויק עד ±{dt} ש')",
         "how_gate_ok": "איכות הנתונים: שמיש", "how_gate_hit": "איכות הנתונים: {n} מעברים הפכו ללא חד-משמעיים (איכות הנתונים)", "q_hit": "◐ {n} הכרעות הושפעו", "how_gate_doubt": "איכות הנתונים: בספק - ראו איכות הנתונים",
         "how_ne": "לא הוערכו: {n} (ראו כיסוי)", "how_ne_none": "לא הוערכו: אין",
-        "ev_many": "{first} ועוד {n} קריטריונים", "ev_one": "{first} ועוד קריטריון אחד", "ev_merged": " · {n} ממצאים אוחדו", "margin_w": "מרווח", "ev_was": "נמדד {m}", "ev_out": "מחוץ לגבול {a} ש'",
+        "ev_many": "{first} ועוד {n} קריטריונים", "ev_one": "{first} ועוד קריטריון אחד", "ev_merged": " · {n} ממצאים אוחדו", "margin_w": "מרווח", "ev_was": "נמדד {m}", "ev_out": "מחוץ לגבול {a} ש'", "ev_beside": "; איתו: {list}",
         "gate_gap": "ב-{s} יש פער של {g} ש' ב-{t} ש' - יותר מ-1 ש' שמותר: אי אפשר לסמוך על המעבר",
         "gate_missing": "ל-{s} חסרים {p} % מהערכים - יותר מ-1 % שמותר: אי אפשר לסמוך על המעבר",
         "q_affected": "הכרעות שאיכות הנתונים הפכה ללא חד-משמעיות:", "q_none_affected": "איכות הנתונים לא השפיעה על אף הכרעה (פער עד 1 ש' ועד 1 % ערכים חסרים בסיגנל מותרים).",
@@ -339,8 +339,8 @@ def gate_rows(rows: List[Dict[str, Any]], quality: Dict[str, Dict[str, Any]], la
 
 def _counts(w: Dict[str, Any], s: Dict[str, Any]) -> str:
     c = s["counts"]
-    out = " · ".join(x for x, k in zip(w["counts"].split(" · "), ("pass", "fail", "inconclusive", "not_evaluated")) if c[k]).format(
-        **{k: c[k] for k in ("pass", "fail", "inconclusive", "not_evaluated")})      # (a kind there is none of is not counted)
+    out = " · ".join(x for x, k in zip(w["counts"].split(" · "), ("pass", "fail", "inconclusive", "not_evaluated")) if c[k] or k == "pass").format(
+        **{k: c[k] for k in ("pass", "fail", "inconclusive", "not_evaluated")})      # ("0 passed" is an answer; a kind there is none of is not counted - a ✖ beside a 0 marked a passed report red)
     if s["partial"]:
         out += w["partial"].format(n=s["partial"])
     if c[vd.WAIVED]:
@@ -376,7 +376,8 @@ def _state_line(w: Dict[str, Any], s: Dict[str, Any], rows: Sequence[Dict[str, A
         why = (w["state_obs_many"].format(n=s["observations"], k=s["observations_outside"], src=_obs_src(w, rows))
                if s["observations"] else w["state_obs0"])
     elif st == vd.FAIL:
-        why = w["state_fail"].format(n=s["counts"][vd.FAIL], of=of)
+        left = s["counts"][vd.INCONCLUSIVE] + s["counts"][vd.NOT_EVALUATED]      # a reader takes "2 of 5 failed" for three that passed
+        why = w["state_fail_left" if left else "state_fail"].format(n=s["counts"][vd.FAIL], of=of, k=left)
     elif st == vd.INCONCLUSIVE and s["doubt"] and not s["counts"][vd.INCONCLUSIVE]:
         why = w["state_pass_doubt"].format(of=of)
     elif st == vd.INCONCLUSIVE:
@@ -487,11 +488,15 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
             nums = " - " + w["ev_was"].format(m=_fixed(r["measured"], d, u))
             if e["t1"] - e["t0"] >= 0.005 and r["at"] is not None:
                 nums += " " + w["at_t"].format(t=vd.fmt(round(r["at"], 2)))
+        # which else failed in the same stretch, by name and size - "and 1 more" sent the reader to look for it
+        beside = [by[i] for i in e["rows"] if by[i]["normative"] and by[i]["id"] != r["id"]]
+        nums2 = w["ev_beside"].format(list=", ".join("%s (%s)" % (q["name"].replace("m/s/s", "m/s²"), _fixed(q["measured"], _dec(q["measured"]), vd.unit(q))) if q["measured"] is not None
+                                                     else q["name"] for q in beside[:3]) + (" …" if len(beside) > 3 else "")) if beside else ""
         more = w["ev_merged"].format(n=e["merged"]) if e["merged"] > max(len(mine), 1) else ""
         _shown({"id": e["id"], "kind": "failed" if e["normative"] else "observation", "t0": round(e["t0"], 3),
                 "t1": round(e["t1"], 3), "merged": e["merged"], "rows": e["rows"]})
-        return "- %s %s%s%s · %s %s%s%s" % (mark, ("%s · " % e["run"]) if len(rids) > 1 else "", what, nums, span, w["sec"], more if not mine else "", go(e)) if e["t1"] - e["t0"] < 0.005 or not mine else "- %s %s%s%s · %s%s" % (
-            mark, ("%s · " % e["run"]) if len(rids) > 1 else "", what, nums, w["ev_out"].format(a=span), go(e))
+        return "- %s %s%s%s · %s %s%s%s" % (mark, ("%s · " % e["run"]) if len(rids) > 1 else "", what, nums, span, w["sec"], (more if not mine else "") + nums2, go(e)) if e["t1"] - e["t0"] < 0.005 or not mine else "- %s %s%s%s · %s%s" % (
+            mark, ("%s · " % e["run"]) if len(rids) > 1 else "", what, nums, w["ev_out"].format(a=span) + nums2, go(e))
     if evs:             # A3 / A7: the failed criteria as events - one line per moment, its rows merged, the worst numbers
         # (an empty line before the list: the page's Markdown reads a list right under a line as that line's words)
         p.say(w["top_failed"] + "\n\n" + "\n".join(ev_line(e, "✖") for e in evs[:TOP_EVENTS]))
@@ -576,7 +581,7 @@ def _leading(p: Part, rids: Sequence[str], out: Dict[str, Dict[str, Any]], room:
         p.say((w["top_also"] + "\n\n" if after else "") + "\n".join("%d. %s" % (i + 1, x) for i, x in enumerate(lines)))
     rest = every[room:]
     if rest:
-        say = ", ".join(q["what"] for _r, q in rest[:4]) + (" …" if len(rest) > 4 else "")
+        say = ", ".join(list(dict.fromkeys(q["what"] for _r, q in rest))[:4]) + (" …" if len(rest) > 4 else "")
         line = w["top_more1" if len(rest) == 1 and room == 1 else "top_more"].format(n=len(rest), list=say, at=at)
         line = line.replace("….", "…")
         p.say(line if at else re.sub(r" \[[^\]]*\]\(#\)\.$", "", line))
@@ -699,13 +704,17 @@ def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
             ts = float(m.group(1)) if m else float(t[0])
             y = np.asarray(_y, dtype=float)
             y0 = float(np.median(y[t < ts])) if np.any(t < ts) else float(y[0])
-            y1 = float(np.mean(y[t >= t[-1] - 1.0]))
+            # the step's own window (a second step after it is another one's): its last second is what it settled at
+            m = re.match(r"\s*[-\d.]+\s*–\s*([-\d.]+)", r["window"] or "")
+            te = float(m.group(1)) if m else float(t[-1])
+            tail = (t <= te + 1e-9) & (t >= te - 1.0)
+            y1 = float(np.nanmean(y[tail])) if tail.any() else float(y[-1])
             fin = ("%s %s %s" % (w["ev_final"], vd.fmt(y1, 3), vd.unit({"signal": sig}))).strip()
-            lines.append(sig_line(p.series(fin, [t[0], t[-1]], [y1, y1]), fin, 3, style="dot", width=1))
+            lines.append(sig_line(p.series(fin, [ts, te], [y1, y1]), fin, 3, style="dot", width=1))
             if r["kind"] == "overshoot" and r["limit"] is not None:
                 yl = y1 + float(r["limit"]) / 100.0 * (y1 - y0)
                 name = w["ev_os_limit"]
-                lines.append(sig_line(p.series(name, [t[0], t[-1]], [yl, yl]), name, 2, style="dash", width=1))
+                lines.append(sig_line(p.series(name, [ts, te], [yl, yl]), name, 2, style="dash", width=1))
             r = {**r, "at": max(r["at"], ts)}
         for k, lim in enumerate(lims):
             name = ("%s %s %s" % (w["ev_limit"], vd.fmt(lim), u)).strip() + (" " if k else "")

@@ -309,7 +309,8 @@ def _elements(m: _Maker, chain: Dict) -> None:
             t = next((float(v[k]) for k in ("t", "tPeak", "t0") if isinstance(v.get(k), (int, float))), None)
             times = v["k"] if isinstance(v.get("k"), (int, float)) and c.startswith("nav") else abs(size / ref) if size is not None and ref else 1.0
             t1 = float(v["t1"]) if isinstance(v.get("t1"), (int, float)) else None
-            m.add("el:%s:%s" % (stage, el["element"]), "element", "%s: %s" % (label, why_text(c, v, m.lang)), [], label, times, float(v["t0"]) if t1 is not None and "t0" in v else t, t1, t,
+            said_ = "%s: %s" % (label, why_text(c, v, m.lang))
+            m.add("el:%s:%s" % (stage, el["element"]), "element", said_, [], said_.split(" - ")[0].split("; ")[0], times, float(v["t0"]) if t1 is not None and "t0" in v else t, t1, t,
                   "" if size is None else num(size), ids, stage=stage, aim=stage == "mission")      # the site's own points and distances: what it was sent to do
 
 
