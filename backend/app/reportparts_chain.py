@@ -71,7 +71,7 @@ EVENT = {"en": {"nan": "missing values", "gap": "time gaps", "jump": "jumps", "r
 WHY: Dict[str, Dict[str, str]] = {
     "en": {
         "unreadable": "could not be checked: {e}",
-        "poor": "off its command {n}× for {time} s in all - first {t0}–{t1} s, largest {peak} {u} at {tPeak} s",
+        "poor": "off its command {n}× for {time} s in all - first {t0}–{t1} s, up to {peak} {u} there, its delay taken out, at {tPeak} s",
         "closing": "closes on its command steadily ({rate}/s on average; {n}×, first {t0}–{t1} s): a slow response or its own rate limit, not a failure",
         "brief": "behind its command's steps for a moment ({n}×, at most {longest} s): slower than its steps",
         "rate": "held back by its rate limit",
@@ -238,7 +238,7 @@ WHY: Dict[str, Dict[str, str]] = {
     },
     "he": {
         "unreadable": "לא ניתן לבדוק: {e}",
-        "poor": "סוטה מהפקודה {n} פעמים, {time} ש' בסך הכול - לראשונה {t0}–{t1} ש', הגדולה {peak} {u} ב-{tPeak} ש'",
+        "poor": "סוטה מהפקודה {n} פעמים, {time} ש' בסך הכול - לראשונה {t0}–{t1} ש', עד {peak} {u} שם, בלי ההשהיה שלו, ב-{tPeak} ש'",
         "closing": "נסגר על הפקודה בהתמדה ({rate}/ש' בממוצע; {n} פעמים, לראשונה {t0}–{t1} ש'): תגובה איטית או גבול הקצב שלו, לא כשל",
         "brief": "מפגר רגע אחרי מדרגות הפקודה ({n} פעמים, לכל היותר {longest} ש'): איטי מהמדרגות",
         "rate": "מוגבל בגבול הקצב שלו",

@@ -507,7 +507,9 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
     _between(p, rids, highlights)
     if any(e["normative"] for e in evs) or not few or "trajectory" not in p.doc_parts:
         first = next((q for r in rids for q in (out.get(r) or {"items": []})["items"]), None)
-        if evs or not few or first is None:
+        if few and not evs and first is None:
+            _whole(p, rids)
+        elif evs or not few or first is None:
             _evidence(p, rids, rows)
         else:
             from app.reportparts_gaps import draw
@@ -593,6 +595,26 @@ def _leading(p: Part, rids: Sequence[str], out: Dict[str, Dict[str, Any]], room:
 
 def _declared(p: Part, rids: Sequence[str]) -> bool:
     return any(r["normative"] for r in judged(p, rids)["rows"])
+
+
+def _whole(p: Part, rids: Sequence[str]):
+    """Nothing departs and there is no way flown to show: the recording itself - its first signals that move, under its modes."""
+    from app.reportparts_base import sig_line
+    from app.reportparts_gaps import mode_line
+    import numpy as np
+    for rid in rids[:1]:
+        lines = []
+        for n in p.store.get(rid).run.signals:
+            if p.store.is_state(f"{rid}/{n}"):
+                continue
+            y = np.asarray(p.store.signal(f"{rid}/{n}")[1], dtype=np.float64)
+            y = y[np.isfinite(y)]
+            if len(y) >= 2 and np.ptp(y) > 0:
+                lines.append(sig_line(f"{rid}/{n}", n, len(lines), **({"axis": "right"} if lines else {})))
+            if len(lines) == 2:
+                break
+        if lines:
+            p.plot(p.store.get(rid).name, lines + mode_line(p, rid))
 
 
 def _between(p: Part, rids: Sequence[str], highlights: List[Dict]):

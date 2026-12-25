@@ -19,7 +19,7 @@ W: Dict[str, Dict[str, str]] = {
     "en": {
         "wp": "Waypoint {k} was passed {d} m away", "wp_others": "the others within {m} m", "wp_skip": "Waypoint {k} was skipped: {d} m at the nearest",
         "wp_believed": "guidance itself recorded {b} m to it at that moment", "wp_what": "waypoint {k} missed",
-        "loop": "{m} was up to {d} away from its command", "loop_usual": "usually within {u}", "loop_what": "{m} away from its command",
+        "loop": "{m} was up to {d} away from its command", "loop_usual": "usually within {u}", "loop_step": "more ({m}) only while it was answering a step of its command", "loop_what": "{m} away from its command",
         "nav_usual": "usual for {g} here: {n} m, its delay taken out", "nav_own": "usual between them: {n} m", "nav_what": "{o} away from {r}",
         "stand1": "{list} stood at its {edge} value, {v}", "stand": "{list} stood at the end of their range", "max": "highest", "min": "lowest",
         "stand_what": "{list} at the end of its range", "share": "{p} % of the recording", "longest": "the longest {s}",
@@ -34,7 +34,7 @@ W: Dict[str, Dict[str, str]] = {
     "he": {
         "wp": "נקודת ציון {k} נחלפה במרחק {d} מ׳", "wp_others": "האחרות בתוך {m} מ׳", "wp_skip": "נקודת ציון {k} דולגה: {d} מ׳ בקרוב ביותר",
         "wp_believed": "ההנחיה עצמה הקליטה באותו רגע {b} מ׳ אליה", "wp_what": "נקודת ציון {k} הוחמצה",
-        "loop": "{m} התרחק עד {d} מהפקודה שלו", "loop_usual": "בדרך כלל בתוך {u}", "loop_what": "{m} רחוק מהפקודה שלו",
+        "loop": "{m} התרחק עד {d} מהפקודה שלו", "loop_usual": "בדרך כלל בתוך {u}", "loop_step": "יותר ({m}) רק כשענה למדרגה בפקודה שלו", "loop_what": "{m} רחוק מהפקודה שלו",
         "nav_usual": "הרגיל כאן ל־{g}: {n} מ׳, בלי ההשהיה שלו", "nav_own": "הרגיל ביניהם: {n} מ׳", "nav_what": "{o} רחוק מ־{r}",
         "stand1": "{list} עמד בערך {edge} שלו, {v}", "stand": "{list} עמדו בקצה התחום שלהם", "max": "הגבוה ביותר", "min": "הנמוך ביותר",
         "stand_what": "{list} בקצה התחום", "share": "{p} % מההקלטה", "longest": "הארוך ביותר {s}",
@@ -118,11 +118,6 @@ class _Maker:
                            "t0": t0, "t1": t1 if t1 is not None else t0, "mode": self.mode(at if at is not None else t0) if share != 1.0 else "", "at": at if at is not None else t0, "size": size, "signals": list(signals), "stage": stage, "came": came, "usual": "; ".join(x for x in list(more)[1:] if x), **kw})
 
 
-def _capital(s: str) -> str:
-    i = 1 if s[:1] == "\u2068" else 0                    # a signal's own name keeps its letters
-    return s if i else s[:1].upper() + s[1:]
-
-
 def _aims(m: _Maker, chain: Dict) -> None:
     """The points the run was sent to: each one missed, against how near the others were passed."""
     w = m.w
@@ -165,7 +160,9 @@ def _gaps(m: _Maker) -> None:
             sig = c["signals"][-1]
             u = unit_in(m.store, m.rid, sig)
             m.add(q["id"], "loop", w["loop"].format(m=iso(_bare(sig)), d=_with(num(q["peak"]), u)),
-                  [m.when(q["t0"], q["t1"], q["at"]), w["loop_usual"].format(u=_with(num(usual), u)) if usual > 0 else ""], w["loop_what"].format(m=iso(_bare(sig))),
+                  [m.when(q["t0"], q["t1"], q["at"]), w["loop_usual"].format(u=_with(num(usual), u)) if usual > 0 else "",
+                   # the largest error of all may be the one a step of the command makes by itself: said, or the table under it contradicts
+                   w["loop_step"].format(m=_with(num(c["most"]), u)) if c.get("most") and c["most"] > 1.01 * q["peak"] else ""], w["loop_what"].format(m=iso(_bare(sig))),
                   q["peak"] / (usual or c["level"] or 1.0), q["t0"], q["t1"], q["at"], _with(num(q["peak"]), u), c["signals"], stage="control", came=came, channel=c)
         else:
             name = c["words"]["o"].strip("\u2068\u2069")
@@ -393,7 +390,8 @@ def _checks(m: _Maker) -> None:
         a, b = (sp[0][0], sp[0][1]) if sp else (t, t)
         text = sentence(f, m.lang)
         m.add("check:%s:%s" % (f["code"], ",".join(sigs)), "check", text, [m.when(None, None, t) if t is not None else ""], text, times, a, b, t, "" if size is None else num(size), sigs, stage="recording",
-              share=0.1 if f["level"] == "error" and not sp else None)
+              # a swing that goes on all along is how the signal is, not a departure from it: said last
+              share=LEAST if f["code"] == "oscillation" else 0.1 if f["level"] == "error" and not sp else None)
 
 
 def _moment(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -414,7 +412,8 @@ def _moment(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
                     mate = q
                     break
         if mate is not None:
-            mate["with"].append(it)
+            if not set(it["signals"]) & {n for q in [mate] + mate["with"] for n in q["signals"]}:      # a second reading of the same signal says nothing new
+                mate["with"].append(it)
         else:
             out.append({**it, "with": []})
     return out
@@ -423,7 +422,7 @@ def _moment(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 def text_of(it: Dict[str, Any], lang: str = "en", bold: bool = True, more: bool = True) -> str:
     """One departure as a sentence: what, how far, when and for how long, against what."""
     w = W.get(lang, W["en"])
-    head = _capital(it["head"])
+    head = it["head"]
     out = "**%s**" % head if bold else head
     rest = [x for x in it["more"] if x]
     if rest and more:
@@ -438,7 +437,7 @@ def text_of(it: Dict[str, Any], lang: str = "en", bold: bool = True, more: bool 
 def short_of(it: Dict[str, Any], lang: str = "en") -> str:
     """One departure as one short line: what, how far, when, in which mode; no full stop."""
     w = W.get(lang, W["en"])
-    return _capital(it["head"]) + (", " + it["more"][0].split(", ")[0] + (w["in"].format(p=iso(it["mode"])) if it.get("mode") else "") if it["more"] else "")
+    return it["head"] + (", " + it["more"][0].split(", ")[0] + (w["in"].format(p=iso(it["mode"])) if it.get("mode") else "") if it["more"] else "")
 
 
 def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Dict[str, Any]:

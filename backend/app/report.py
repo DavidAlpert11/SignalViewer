@@ -24,7 +24,7 @@ from svcore.decimate import decimate_for_view, minmax_decimate
 from svcore.ops import compute_signal_stats
 from svcore.extras import missing
 from svcore.palette import TRACE_COLORS
-from svcore.time_axis import clock_splits, clock_ticks, is_clock
+from svcore.time_axis import clock_splits, clock_ticks, is_clock, say_moment
 
 log = logging.getLogger("signalviewer").getChild(__name__)
 
@@ -523,6 +523,9 @@ def _spec_png(pdata: Dict, theme: str) -> str:
 
 def _note_when(n: Dict) -> str:
     """When a note is: "12.5 s", or "12.5 – 18 s" for a note over a time range (T23)."""
+    if is_clock(n.get("t")):                              # a clock's time as one ("1.7937e+09 s" beside a note)
+        say = lambda v: say_moment(float(v))                                                # noqa: E731
+        return say(n["t"]) + (" – " + say(n["t2"]) if n.get("t2") is not None else "")
     if n.get("t2") is not None:
         return f"{_num(n.get('t'))} – {_num(n.get('t2'))} s"
     return f"{_num(n.get('t'))} s"

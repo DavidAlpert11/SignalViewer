@@ -21,8 +21,8 @@ from svcore.palette import color_by_recording
 
 FORMATS = {"html": ".html", "pdf": ".pdf", "docx": ".docx", "pptx": ".pptx", "md": ".md"}   # RP 8: + the HTML deck ("deck", .html) by --format only
 # the parts' own words in what `prepare` says of a reference only the app can fill
-ONLY_APP = {"en": "[[{ref}]] is filled from a session in the app (a tab, notes, a verdict, Sweeps): the command line has the ready-made parts ({parts}), [[plot A, B]] and {{{{ values }}}}.",
-            "he": "[[{ref}]] מתמלא מתוך סשן באפליקציה (לשונית, הערות, הכרעה, מעטפות ריצה): בשורת הפקודה יש את החלקים המוכנים ({parts}), ‎[[plot A, B]] ו-{{{{ ערכים }}}}."}
+ONLY_APP = {"en": "The part \"{ref}\" is not in this page: only the app fills it, from an open session (a tab, notes, a verdict, Sweeps).",
+            "he": "החלק \"{ref}\" לא נמצא בדף הזה: רק האפליקציה ממלאת אותו, מתוך סשן פתוח (לשונית, הערות, הכרעה, Sweeps)."}
 NO_TABLE = {"en": "No results table given with --sweep is named \"{name}\".", "he": "אף טבלת תוצאות שניתנה ב-‎--sweep אינה בשם \"{name}\"."}
 NO_SIGNAL = {"en": "No open file has a signal named \"{name}\".", "he": "באף קובץ פתוח אין סיגנל בשם \"{name}\"."}
 _MARK = "\u27e6%d\u27e7"
@@ -573,13 +573,13 @@ def prepare(store, text: str, rids: Sequence[str], lang: str = "en", sweeps: Seq
                     else:
                         items.append({"kind": "error", "error": NO_TABLE.get(lang, NO_TABLE["en"]).format(name=want), "src": raw})
                 else:
-                    items.append({"kind": "error", "error": ONLY_APP.get(lang, ONLY_APP["en"]).format(ref=raw.strip(), parts=", ".join(server)), "src": raw})
+                    items.append({"kind": "error", "error": ONLY_APP.get(lang, ONLY_APP["en"]).format(ref=raw.strip()), "src": raw})
             elif head in server:
                 items.append({"kind": "part", "part": head, "arg": name[len(head):].strip(), "opts": opts, "runs": list(rids), "src": raw})
             elif head == "plot" and len(name) > 5:
                 items.append(_plot_item(store, rids, name[5:].strip(), [o.lower() for o in opts], lang, raw))
             else:
-                items.append({"kind": "error", "error": ONLY_APP.get(lang, ONLY_APP["en"]).format(ref=raw.strip(), parts=", ".join(server)), "src": raw})
+                items.append({"kind": "error", "error": ONLY_APP.get(lang, ONLY_APP["en"]).format(ref=raw.strip()), "src": raw})
         else:
             items.append(_value_item(store, rids, m.group(2), vars_))
         if items[k].get("error"):

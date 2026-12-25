@@ -115,6 +115,12 @@ def say_clock(v: float, digits: int = 0, date: bool = False) -> str:
     return (d.strftime("%Y-%m-%d ") if date else "") + time
 
 
+def say_moment(v: float) -> str:
+    """One moment of a clock, to a tenth where it is not a whole second: "09:31:29.5", "09:32:00"."""
+    whole = abs(v - round(v)) < 0.05
+    return say_clock(round(v) if whole else round(v, 1), 0 if whole else 1)
+
+
 def clock_splits(lo: float, hi: float, most: int = 8) -> List[float]:
     """Where a clock's axis puts its numbers: on whole steps of a clock (1, 2, 5, 10, 15, 30 s, minutes, hours)."""
     steps = [k * 10.0 ** e for e in (-3, -2, -1) for k in (1, 2, 5)] + [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400]
@@ -151,7 +157,7 @@ def say_clocks(text: str) -> str:
     """The Markdown of a recording with a clock's time: every raw number of seconds since 1970 in it as the time of day, no
     "s" after one, and a column of them headed as a clock's (UTC)."""
     def one(m):
-        return say_clock(float(m.group(1)), 1 if float(m.group(1)) % 1 else 0) if is_clock(m.group(1)) else m.group(0)
+        return say_moment(float(m.group(1))) if is_clock(m.group(1)) else m.group(0)
     out = []
     lines = text.split("\n")
     for i, ln in enumerate(lines):

@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore.docfields import format_value
-from svcore.time_axis import is_clock, say_clock
+from svcore.time_axis import is_clock, say_moment
 from svcore.palette import TRACE_COLORS, color_by_recording
 
 PALETTE = list(TRACE_COLORS)                     # MR1: the app's palette (svcore/palette.py)
@@ -1016,7 +1016,7 @@ def pct(v: Optional[float]) -> str:
 
 def secs(v: Optional[float]) -> str:
     if v is not None and is_clock(v):                     # a recording with a clock's time: the time of day, never 1793698289.5
-        return say_clock(v, 1 if abs(v - round(v)) >= 0.05 else 0)
+        return say_moment(v)
     return "—" if v is None else ("%.3g" % v if abs(v) < 10 else "%.1f" % v)
 
 

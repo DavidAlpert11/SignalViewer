@@ -64,7 +64,7 @@ def test_findings_alone_are_observations_never_a_fail(tmp_path):
     assert "airborne 29.6 – 231.6 s" in top and "judged while airborne" in md.split("## Method")[1]
     said = [ln.replace("\u2068", "").replace("\u2069", "") for ln in top.splitlines() if ln[:3] in ("1. ", "2. ", "3. ", "4. ")]
     # REP: at most three sentences, the heaviest first; what came in the same stretch is named with it, no event's code
-    assert 1 <= len(said) <= 3 and said[0].startswith("1. **ATT.Roll was up to 5.65 deg away from its command**, at 140.0 s, for 5.9 s (137.4 – 143.3 s)")
+    assert 1 <= len(said) <= 3 and said[0].startswith("1. **ATT.Roll was up to 5.65 deg away from its command**, at 140.0 s, for 5.9 s (137.4 – 143.3 s), in AUTO")
     assert "At the same time: RATE.P away from its command" in said[0] and "E7bcee675" not in top
     assert "| ⚠ | Vibration above 30" in md                                              # [[verdicts | all]]: the observations
 

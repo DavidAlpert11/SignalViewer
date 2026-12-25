@@ -61,9 +61,9 @@ def test_a2_the_first_page_says_what_went_wrong_most(tmp_path):
     top = md.split("\n## ")[0]
     said = [ln for ln in top.splitlines() if ln[:3] in ("1. ", "2. ", "3. ", "4. ")]
     assert len(said) == 3
-    assert said[0].startswith("1. **Waypoint 3 was passed 150 m away**, at 139.9 s; the others within 1 m; guidance itself recorded 2.5 m to it")
+    assert said[0].startswith("1. **Waypoint 3 was passed 150 m away**, at 139.9 s, in ATT_HOLD; the others within 1 m; guidance itself recorded 2.5 m to it")
     assert "act.aileron_l_cmd (20), act.aileron_r_cmd (-20) stood at the end of their range" in said[1] and "25 % of the recording" in said[1]
-    assert "**ins was off by up to 25.8 m**, at 199.9 s, for 13 s (186.7 – 200.0 s); usual for gps here: 2.98 m, its delay taken out" in said[2]
+    assert "**ins was off by up to 25.8 m**, at 199.9 s, for 13 s (186.7 – 200.0 s), in TURN; usual for gps here: 2.98 m, its delay taken out" in said[2]
     assert "**The recording ends 12 m from the target**, still closing." in top and "**Not checked:**" in top
     for gone in ("not numbers", "NaN", "of flight", "gdn.acc_y"):                        # guidance is off in MANUAL: how it works, no finding
         assert gone not in top, gone

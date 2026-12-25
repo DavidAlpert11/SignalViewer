@@ -4,7 +4,7 @@ Nothing here is about one scenario. A finding, never a verdict; and what was loo
 import logging
 from typing import Any, Dict
 
-from svcore.time_axis import CLOCK, say_clock
+from svcore.time_axis import CLOCK, say_moment
 
 log = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ def _num(v: float) -> str:
 
 def _time(t: float, w: Dict[str, str]) -> str:
     if CLOCK[0] <= t < CLOCK[1]:
-        return w["clock"].format(t=say_clock(t))
+        return w["clock"].format(t=say_moment(t))
     return w["s"].format(t=("%.1f" % t).rstrip("0").rstrip("."))
 
 

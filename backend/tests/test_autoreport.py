@@ -244,7 +244,7 @@ def test_a_written_report_parts_plots_and_values_and_what_only_the_app_can_fill(
     assert "`[[not this]]`" in body                                   # code is left as written
     assert items[1]["plots"][0]["range"] == [2.0, 8.0] and len(items[1]["plots"][0]["signals"]) == 4     # both files' lines
     assert items[2]["expr"] == "max(v0)" and items[2]["sources"] == [rids[0] + "/Temp [C]"] and items[2]["fmt"] == ".1f"
-    assert "session in the app" in items[3]["error"] and "Nope" in items[4]["error"] and len(problems) == 2
+    assert "only the app fills it" in items[3]["error"] and "[[" not in items[3]["error"] and "Nope" in items[4]["error"] and len(problems) == 2
 
 
 def test_a_signal_name_with_brackets_is_a_reference(runs):
