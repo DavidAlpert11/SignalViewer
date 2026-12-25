@@ -863,7 +863,7 @@ export async function suggestNext(shown?: string): Promise<NextRunsResult> {
   const r = await studyApi.nextRuns({ ...reqOf(), write: true, as_shown: true, ...(shown ? { shown } : {}) });
   // the history the backend wrote is the study now (opened again, so a later Save keeps it)
   const { study, stamp } = await studyApi.open(get().path);
-  if (isDoc(my)) { takeFile(study, stamp); set({ next: r }); }
+  if (isDoc(my)) { takeFile(study, stamp); set({ next: r }); await refreshLoop(); }        // (which round is next, and what is written, are said by it)
   return r;
 }
 
@@ -962,7 +962,10 @@ export async function startOver(): Promise<StartedOver | undefined> {
   const { study, stamp } = await studyApi.open(get().path);
   if (!isDoc(my)) return r.started_over;
   takeFile(study, stamp);
-  set({ loopProgress: r, next: null, submit: null, status: null, error: "" });
+  set({ loopProgress: r, next: null, submit: null, status: null, error: "", result: null });
+  // the forgotten rounds' table is no longer the study's: Results, Data and Columns must not go on with its star
+  const st = useSweeps.getState();
+  for (let i = st.studies.length - 1; i >= 0; i--) if (st.studies[i].studyTable) useSweeps.getState().close(i);
   void evaluate();
   return r.started_over;
 }

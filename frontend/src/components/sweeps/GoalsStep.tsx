@@ -225,7 +225,7 @@ const BLOCKERS_SHOWN = 3;
 export function Blockers({ study }: { study: Study }) {
   const t = useT();
   const a = study.answer, g = study.question.goals[study.question.active];
-  if (!a || !g.conditions.length || heldOf(study) > 0 || g.combine === "or") return null;
+  if (!a || !g.conditions.length || heldOf(study) > 0 || g.combine === "or" || a.counts.judged === 0) return null;          // (nothing came back: nothing is known to fail)
   const list = blockers(g, a);
   if (!list.length) return <p className="sw-blockers" role="status" data-testid="sw-blockers">{t("swBlockNone")}</p>;
   const shown = list.slice(0, BLOCKERS_SHOWN), more = list.slice(BLOCKERS_SHOWN);

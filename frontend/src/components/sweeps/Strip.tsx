@@ -105,7 +105,7 @@ function StripChip({ s, c, study, lean, onAsk }: { s: StripAnswer; c: Chip; stud
   // C4: no set ran in every scenario - how many hold where they ran is the answer's own count per table
   const part = partOf(study)?.by_table?.find((x) => x.table === c.table);
   const holding = part?.holding ?? c.holding, limits = study.question.conditions.length > 0;
-  const size = c.round !== undefined ? t("tpRuns", { n: fmtInt(c.runs, lang) }) : limits && c.as === undefined && (part || !c.part) ? t("tpHold", { n: fmtInt(holding, lang) }) : t("tpRows", { n: fmtInt(c.runs, lang) });
+  const size = c.written ? t("nrOnlyWritten", { n: fmtInt(c.written, lang) }) : c.round !== undefined ? t("tpRuns", { n: fmtInt(c.runs, lang) }) : limits && c.as === undefined && (part || !c.part) ? t("tpHold", { n: fmtInt(holding, lang) }) : t("tpRows", { n: fmtInt(c.runs, lang) });
   const said = [lean ? "" : size, c.star && c.best && !noStar(study) ? `★ ${scored(c.best) ? t("tpStarScore", { v: bestNumber(c.best) }) : bestNumber(c.best)}` : noneNew(t, c) ? noneNew(t, c) : c.best && !c.part && bestOfNew(t, c) ? `${bestOfNew(t, c)} ${bestNumber(c.best)}` : c.best && !c.part ? t(scored(c.best) ? "tpBestScore" : "tpBest", { v: bestNumber(c.best) }) : ""].filter(Boolean);
   const alone = tick && s.chips.filter((x) => x.can_count).length > 1 && !(last && c.counted);
   const click = () => {

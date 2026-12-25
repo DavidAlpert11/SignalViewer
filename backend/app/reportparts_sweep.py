@@ -8,6 +8,7 @@ svcore/sweeps_common.py); the page sends what only it knows, already in the repo
 import base64
 import math
 import os
+import re
 from typing import Any, Dict, List, Optional
 
 from app.reportparts_base import Part, fmt_column, table
@@ -560,7 +561,7 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
         p.say("%s %s\n\n%s" % (h, lab("setup"), table(["", "", S_["sv_study_values"]], rows) if rows else ""))
         if s.search.constraints:
             p.say("%s: `%s`" % (lab("constraints"), "; ".join(map(readable, s.search.constraints))))
-        goals = [[t.id, t.name or t.id, goal_said(t.objective),
+        goals = [["" if t.name in ("", t.id) else t.id, t.name or t.id, goal_said(t.objective),
                   "; ".join(map(readable, t.constraints)), W.get(f"cc_judge_{t.aggregate or 'worst'}", e(t.aggregate))] for t in s.tables]
         if goals:
             p.say("%s %s\n\n%s" % (h, lab("tables") if one is None else lab("goal"), table(["", lab("table"), lab("goal"), lab("limits"), lab("over")], goals)))
@@ -576,6 +577,9 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
             cmd = " ".join(str(x) for x in lch.submit)         # as a person reads it: the program, not how the app calls it
             for a_, b_ in (("{{study_cli}} wrap ", ""), ("{{study_dir}}/", ""), ("{{study_dir}}\\", ""), ("{{params_file}}", "<%s>" % S_["sv_params_file"]), ("{{results_file}}", "<%s>" % S_["sv_results_file"])):
                 cmd = cmd.replace(a_, b_)
+            cmd = re.sub(r"\{\{\s*results_dir\s*\}\}", "<%s>" % S_["sv_results_dir"], cmd)
+            cmd = re.sub(r"\{\{\s*param_pairs\s*\}\}", "<%s>" % S_["sv_param_pairs"], cmd)
+            cmd = re.sub(r"\{\{\s*([^{}]+?)\s*\}\}", r"<\1>", cmd)              # (never the app's own braces)
             how = S_["sv_strategy"].get(str(getattr(nx, "extra", {}).get("strategy") or ""), "")
             p.say(S_["sv_study_run"].format(cmd=cmd, how=how).rstrip(" ·("))
     p.say("%s %s" % (h, S_["sv_study_answer1"] if one is not None else lab("answer")))
@@ -639,6 +643,6 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
             p.say("%s %s\n\n*%s*" % (h, lab("rounds"), lab("noRounds")))
         else:
             off = studies.round_choice(s, "not_counted")
-            rr = [["%d (%s)" % (rd.round, S_["sv_not_counted"]) if rd.round in off else str(rd.round), e(rd.date), str(len(rd.proposals)), str(sum(1 for x in rd.proposals if x.state == "done")),
+            rr = [["%d (%s)" % (rd.round, S_["sv_not_counted"]) if rd.round in off else str(rd.round), e(str(rd.date or "").replace("T", " ")[:16]), str(len(rd.proposals)), str(sum(1 for x in rd.proposals if x.state == "done")),
                    str(sum(1 for x in rd.proposals if x.state == "failed") or "")] for rd in s.history]
             p.say("%s %s\n\n%s" % (h, lab("rounds"), table([lab("round"), lab("date"), lab("runs"), lab("done"), S_["sv_study_failed"]], rr)))

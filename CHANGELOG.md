@@ -34,6 +34,10 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Start over and the demo's *Reset* ask first and say where everything went,** the result files too when they are in a folder of their own.
 - **A tick, an open combination and what was kept or left out of the picture stay with their combination** when a round comes back.
 - **A renamed column is renamed everywhere at once,** in Data and Results too, and Undo brings the old name back everywhere, also after a round.
+- **One word for what became of a run,** the same on Run, in the rounds, in Data and in Results: failed, stopped, not started. Columns counts the runs that did not run yet, those of a stopped round too.
+- **A round that was only written has its button on Run,** and an earlier round whose failed runs are sent again is the one said to run.
+- **Start over leaves nothing of the forgotten rounds on any screen,** and a round stopped at once asks for no missing column.
+- **Names in quotes are read in a pasted command** (`"fin angle [deg]" 10 "peak load [kN]" 2`), with or without an option before them.
 - **Data says what separates the combinations that meet the limits**, with one plot and its table. Looking there does not change the answer.
 - **One headline says what state the answer is in,** the same on the page, its picture, the page for the boss, the report and the command line: runs missing, a wind nobody has yet, one wind each, may be luck, chosen. No ★ until the best is final.
 - **Neighbours within the limit** is a column of the ranking, to sort by (*Every column*). It replaces *neighbours hold (%)* and *tolerance (steps)*, which could disagree.

@@ -114,7 +114,7 @@ function reportLabels(t: TFn, study: Study): Record<string, string> {
     "#mapShareKey": t("swMapByShare"), "#mapGoalKey": study.question.goal ? t("swMapByGoal", { c: study.question.goal.column }) : "", "#what": "", "#value": "",
     "#provenance": t("swRepProvenance"), "#itTitle": t("swRepIterations"), "#itHolding": t("swRepItHolding"), "#itBest": t("swRepItBest"),
     "#pointsTitle": t("swCenterScatter"), "#contourTitle": t("swRepContour", { x: "{x}", y: "{y}", z: "{z}" }),
-    "#contourBest": t("swContourBest"), "#contourEdge": t("swContourEdge"), "#contourHeld": t("swContourHeld", { list: "{list}" }), "#contourAll": t("swContourAllSets"), "#pointsFailed": t("swPointsFailed", { cols: "{cols}", why: "{why}" }), "#holdsKey": t("swHolds"), "#others": t("swOthers"), "#hl": t("swRepHl", { name: study.name, h: "{h}", n: "{n}" }) });
+    "#contourBest": t("swContourBest"), "#contourEdge": t("swContourEdge"), "#contourHeld": t("swContourHeld", { list: "{list}" }), "#contourAll": t("swContourAllSets"), "#pointsFailed": t("swPointsFailed", { cols: "{cols}", why: "{why}" }), "#holdsKey": t("swHolds"), "#notKnown": t("rtNotKnownKey"), "#others": t("swOthers"), "#hl": t("swRepHl", { name: study.name, h: "{h}", n: "{n}" }) });
 }
 
 // Split by: each value's answer asks the server (async); the part is made synchronously, so the last answer is kept

@@ -106,7 +106,7 @@ def study_cli() -> List[str]:
 
 def get_round(s: studies.Study, k: Optional[int] = None) -> studies.Round:
     if not s.history:
-        raise LauncherError("The study has no round yet. Propose the next runs first (study next / Suggest next runs).")
+        raise LauncherError("The study has no round yet: run round 1 first (Run, or `signalviewer-study run`).")
     if k is None:
         return s.history[-1]
     for r in s.history:
@@ -1375,6 +1375,9 @@ def _run_quick(args: List[str], rdir: str, what: str, timeout: float = 60.0) -> 
 
 
 def running(s: studies.Study, k: Optional[int] = None) -> bool:
+    """Whether this program runs runs of round k; None: of any round (an earlier one's failed runs sent again too)."""
+    if k is None:
+        return running_round(s) is not None
     try:
         rdir = round_dir(s, get_round(s, k))
     except LauncherError:
@@ -1388,6 +1391,11 @@ PARTS_OFFERED = ("param_pairs", "param_count", "results_dir", "results_file", "r
                  "mc_count", "round", "table", "round_dir", "study_dir")
 TRY_FOLDER = "next/try_run"                 # the app's own: emptied before each try
 TRY_TIMEOUT_S = 120.0
+
+
+def running_round(s: studies.Study) -> Optional[studies.Round]:
+    """The round whose runs run now; None: none does, or it cannot be told from here."""
+    return next((r for r in reversed(s.history) if running(s, r.round)), None)
 
 
 def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str, Any]:
@@ -3030,6 +3038,7 @@ def round_report(s: studies.Study, st: Dict[str, Any], rec: Dict[str, Any], colu
     expected = sorted({c for t in s.tables for c, role in (t.roles or {}).items() if role == "output"})
     none = [x["run_id"] for x in runs if x["state"] != "done"]
     return {"round": st["round"], "sent": len(runs), "back": st["counts"]["done"], "missing": st["counts"]["missing"],
+            "stopped": sum(1 for x in runs if x.get("live") in ("stopped", "not_started")),       # (of the missing: Stop ended them, or never let them start)
             "running": st["counts"]["submitted"], "failed": failed, "timed_out": sum(1 for f in failed if f["timed_out"]),
             "unmatched": st.get("unmatched", 0), "duplicates": st["duplicates"],
             "outputs_missing": [c for c in expected if c not in columns] if st["counts"]["done"] else [],
@@ -3297,8 +3306,10 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             if len(hits_of.get(p.run_id, [])) > 1:
                 dup += len(hits_of[p.run_id]) - 1
             state, res = "done", (sorted(hits, key=_newest)[-1] if hits else None)
-        elif marked or (code is not None and code != 0):
+        elif marked or (code is not None and code not in (0, STOPPED)):
             state, res = "failed", None
+        elif code == STOPPED:                        # Stop ended it, or never let it start: not a failure of the program's (its word: _say_why)
+            state, res = "missing", None
         elif p.state == "pending" and not rec:
             state, res = "pending", None
         else:
@@ -3381,7 +3392,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         if mby != "app":                         # the user's program (or the wrapper's file) made the table: read it
             return status(s, k, collect, save, snapshot)
         ended = rec.get("ended")
-    _say_why(s, runs, r.proposals, far, rdir)
+    _say_why(s, runs, r.proposals, far, rdir, stopped)
     write = collect and (snapshot or not rec or (ended is not None and (
         float(rec.get("collected_at") or 0) < float(ended["at"]) or (str(rec.get("choice") or "") != choice and bool(len(rows) or len(far))))))
     if write:
@@ -3397,7 +3408,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     if in_dir:
         out["unmatched"] = sum(len(v) for v in lost.values())
     for x in runs:                                 # the live table: a run that ended with no result
-        if x["state"] == "missing" and x["live"] not in ("far", "unmatched"):
+        if x["state"] == "missing" and x["live"] not in ("far", "unmatched", "stopped", "not_started"):
             x["live"] = "missing"
     cols: List[str] = []
     for tid in {p.table for p in r.proposals}:
@@ -3454,7 +3465,7 @@ def _where_kept(s: studies.Study, r: studies.Round) -> str:
     return ", ".join(_rel(s, d) for x in sorted(top) for d in sorted(glob.glob(os.path.join(glob.escape(x), "old_*"))) if os.path.isdir(d) and any(fs for _d, _s, fs in os.walk(d)))
 
 
-def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studies.Proposal], far: pd.DataFrame, rdir: str) -> None:
+def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studies.Proposal], far: pd.DataFrame, rdir: str, halted: bool = False) -> None:
     """C3: a run without a result says why, short - `why` {code, ...} for the page, `reason` in words - with the values it
     was sent; one that ended with an error and still wrote a good result carries a `note`."""
     logs = 0
@@ -3478,10 +3489,10 @@ def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studi
             x["why"] = {"code": x["live"], **({"column": c, "sent": sent, "back": back} if sent is not None else {})}
             x["reason"] = (f"it came back with {c} = {back}, and was sent {sent}." if sent is not None else
                            "most rows of the round came back with other inputs than their runs were sent.")
-        elif code == STOPPED and began is not None and p.run_id not in began:
-            x["why"], x["reason"] = {"code": "not_started"}, "the round was stopped before this run started."
-        elif code == STOPPED:
-            x["why"], x["reason"] = {"code": "stopped"}, "stopped before it ended."
+        elif (code == STOPPED or code is None and halted) and began is not None and p.run_id not in began:
+            x["why"], x["reason"], x["live"] = {"code": "not_started"}, "the round was stopped before this run started.", "not_started"
+        elif code == STOPPED or code is None and halted and began is not None and p.run_id in began:
+            x["why"], x["reason"], x["live"] = {"code": "stopped"}, "stopped before it ended.", "stopped"
         elif code not in (None, 0):
             said = _last_said(run_log(rdir, p.run_id)) if logs < NO_RESULT_SHOWN else ""
             logs += 1
@@ -3677,9 +3688,11 @@ def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, pd.D
         out = pd.concat([_own_columns(fr, echo, fr["__run"]), inputs], axis=1)
         out = out.loc[:, ~out.columns.duplicated()]
         if tid in tables:                            # no run gave a result: the outputs are there, empty
-            for c, role in (tables[tid].roles or {}).items():
-                if role == "output" and c not in out.columns and not (set(out.columns) - set(inputs.columns)):
-                    out[c] = np.nan
+            back = {c: o for o, c in tables[tid].rename.items()}
+            if not (set(out.columns) - set(inputs.columns)):      # (what the goal and the limits read too: "no column named energy" of a round stopped at once)
+                for c in dict.fromkeys([*(c for c, role in (tables[tid].roles or {}).items() if role == "output"), *(back.get(c, c) for c in _asked_names(tables[tid]))]):
+                    if c not in out.columns:
+                        out[c] = np.nan
         out["run_id"] = fr["__run"].to_numpy()
         out["round"] = r.round
         # (a program's own `state` stays in the rows of its results; the app's words are never its values)
@@ -3699,6 +3712,18 @@ def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, pd.D
             whole_table(s, tid)
         except Exception:   # noqa: BLE001 - the round's own file is what counts; the whole table is made again on open
             pass
+
+
+def _asked_names(t: studies.TableSpec) -> List[str]:
+    """The columns the goal and the limits read, by the study's names."""
+    from svcore import formula
+    out: List[str] = []
+    for e in [t.objective.expr, *t.constraints]:
+        try:
+            out += formula.row_names(str(e or ""))
+        except formula.FormulaError:
+            continue
+    return [c for c in dict.fromkeys(out) if c]
 
 
 def _own_columns(df: pd.DataFrame, echo: set, mine: Optional[pd.Series]) -> pd.DataFrame:

@@ -187,6 +187,11 @@ class _Row:
         return [self.flag, put] if self.flag else [put]
 
 
+def _is_name(w: str) -> bool:
+    """A name a line gives a value to: a plain word, or - in quotes - one as a table has it: `fin angle [deg]`, `speed [m/s]`."""
+    return bool(_NAME.fullmatch(w)) or bool(re.match(r"[^\W\d_]", w) and re.search(r"[\s\[(]", w) and not _HOLES.search(w) and not _FILE.search(w))
+
+
 def _is_value(w: str) -> bool:
     return bool(_NUM.fullmatch(w)) or not _FLAG.fullmatch(w)
 
@@ -196,7 +201,7 @@ def _pairs_at(words: List[str], i: int, n: Optional[int]) -> List[Tuple[str, str
     out: List[Tuple[str, str]] = []
     while i + 1 < len(words) and (n is None or len(out) < n):
         name, value = words[i], words[i + 1]
-        if _NUM.fullmatch(name) or _FLAG.fullmatch(name) or "=" in name or not _NAME.fullmatch(_source(name)[1]) or not _is_value(value):
+        if _NUM.fullmatch(name) or _FLAG.fullmatch(name) or "=" in name or not (_NAME.fullmatch(_source(name)[1]) or _is_name(name)) or not _is_value(value):
             break
         if n is None and not _NUM.fullmatch(value):          # with no count, only numbers make a pair
             break
@@ -265,7 +270,7 @@ def _rows(words: List[str]) -> List[_Row]:
                 pairs = []
             if pairs:
                 for name, value in pairs:
-                    f, own = _source(name)
+                    f, own = _source(name) if _NAME.fullmatch(_source(name)[1]) else ("", name)
                     row = _Row([name, value], "app" if _HOLES.search(value) else "input", "", "", value, own, f)
                     row.pair = True
                     out.append(row)
@@ -279,14 +284,22 @@ def _rows(words: List[str]) -> List[_Row]:
                 i += 1
             continue
         k, eq, v = w.partition("=")
-        if eq and _NAME.fullmatch(_source(k)[1]):
+        if eq and (_NAME.fullmatch(_source(k)[1]) or _is_name(k)):
             f, own = _source(k)
             row = _flagged([w], k, "=", own, v)
             if not f:
-                row.name = own if re.fullmatch(r"\w+", own) else row.name
+                row.name = own if re.fullmatch(r"\w+", own) or not _NAME.fullmatch(own) else row.name
             out.append(row)
         elif _HOLES.fullmatch(w):
             out.append(_Row([w], "app"))
+        elif len(free := _pairs_at(words, i, None)) > 1:                     # `name value name value`, with no option before them
+            for name, value in free:
+                f, own = _source(name) if _NAME.fullmatch(_source(name)[1]) else ("", name)
+                row = _Row([name, value], "input", "", "", value, own, f)
+                row.pair = True
+                out.append(row)
+            i += 2 * len(free)
+            continue
         else:
             row = _Row([w], "fixed", "", "", w, unsure="file" if _FILE.search(w) or re.search(r"[\\/]", w) else "positional", can=["fixed", "input"])
             if _INT.fullmatch(w):

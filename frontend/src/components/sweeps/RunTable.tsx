@@ -316,7 +316,7 @@ function Sent({ s, which, onLimit }: { s: TableState; which: React.ReactNode; on
     <div className="nr-runs" data-round={tb.round} data-live={live ? "1" : "0"}>
       <div className="rt-head">
         {which}
-        {live && !trouble ? null : rep ? <p className="card-meta nr-report" role="status">{t("nrReport", { k: rep.round, sent: rep.sent, back: rep.back, failed: rep.failed.length, timed: rep.timed_out, missing: rep.missing, running: rep.running - (rep.running ? waiting : 0) })}
+        {live && !trouble ? null : rep ? <p className="card-meta nr-report" role="status">{t("nrReport", { k: rep.round, sent: rep.sent, back: rep.back, failed: rep.failed.length, timed: rep.timed_out, stopped: rep.stopped ?? 0, missing: rep.missing - (rep.stopped ?? 0), running: rep.running - (rep.running ? waiting : 0) })}
           {!!rep.unmatched && <> · {t("nrUnmatched", { n: rep.unmatched })}</>}
           {!!rep.duplicates && <> · {t("nrDuplicates", { n: rep.duplicates })}</>}
           {!live && rep.outputs_missing.length > 0 && <> · <span className="sw-error">{t("nrOutputsMissing", { list: rep.outputs_missing.join(", ") })}</span></>}
@@ -345,7 +345,7 @@ function Sent({ s, which, onLimit }: { s: TableState; which: React.ReactNode; on
                 <tr data-n={r.n} data-run={run.run_id} data-state={run.state} data-live={st} aria-selected={s.sel === r.n} className={s.sel === r.n ? "sel" : ""} onClick={() => s.setSel(r.n)}>
                   <td className="num">{r.n}</td>{tb.tables.length > 0 && <td>{r.table}</td>}
                   {cols.map((x) => <td key={x.name} className={x.numeric ? "num" : ""}><bdi dir="ltr">{cellText(r.values[x.name]) || "–"}</bdi></td>)}
-                  <td className={bad ? "sw-error" : st === "done" ? "rt-done" : st === "file" ? "card-meta" : ""}>{t(st === "file" ? "rvWaitsFile" : `nrState_${st}` as TKey)}{slow.has(run.run_id) && <> <span className="sw-warn-txt rt-slow">{t("rvSlow", { t: howLong(t, slow.get(run.run_id)!.seconds), m: howLong(t, slow.get(run.run_id)!.median_s) })}</span> <button className="linklike rt-limit" onClick={onLimit}>{t("rvLimit")}</button></>}{run.code ? ` (${run.code})` : ""}{run.reason || run.why ? <span className="nr-reason" dir="auto">: {why(run)}</span> : null}</td>
+                  <td className={bad ? "sw-error" : st === "done" ? "rt-done" : st === "file" ? "card-meta" : ""}>{t(st === "file" ? "rvWaitsFile" : `nrState_${st}` as TKey)}{slow.has(run.run_id) && <> <span className="sw-warn-txt rt-slow">{t("rvSlow", { t: howLong(t, slow.get(run.run_id)!.seconds), m: howLong(t, slow.get(run.run_id)!.median_s) })}</span> <button className="linklike rt-limit" onClick={onLimit}>{t("rvLimit")}</button></>}{run.code && st !== "stopped" && st !== "not_started" ? ` (${run.code})` : ""}{(run.reason || run.why) && st !== "stopped" && st !== "not_started" ? <span className="nr-reason" dir="auto">: {why(run)}</span> : null}</td>
                   <td className="num">{run.seconds != null ? <bdi dir="ltr">{fmtNum(run.seconds, lang, 3)} s</bdi> : ""}</td>
                   <td className="rt-state">{run.log && <button className="linklike nr-log" aria-expanded={log?.run === run.run_id} onClick={() => { void showLog(run.run_id); }}>{t("nrShowLog")}</button>}{" "}
                     {run.result && <bdi dir="ltr" className="hint mono rt-result" title={run.result}>{run.result.split("/").pop()}</bdi>}</td>

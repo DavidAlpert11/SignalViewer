@@ -47,7 +47,8 @@ export default function ExportBest({ study, c, onBoss }: { study: Study; c?: Con
   const ten = ac && first.length > 1 && first.every((x) => x === first[0]) ? { h: `\u2068${ac.column ?? ""}\u2069`, v: first[0] } : null;
   const at = partOf(study)?.holds.join(" + ") ?? "";
   if (!study.answer) return null;
-  const why = none ? t("tpExNone") : undefined;
+  // (some hold, and there is no star yet: runs did not come back - never "nothing meets the limits")
+  const some = heldOf(study) > 0, why = none ? t(some ? "tpExNotYet" : "tpExNone") : undefined;
   const run = (f: () => Promise<void>) => () => { void f().catch(notifyError); };
   const both = (which: Which, each = false): MenuItem[] => [{ label: t("tpExCsv"), run: run(() => save(t, study, which, ".csv", false, each)) }, { label: t("tpExExcel"), run: run(() => save(t, study, which, ".xlsx", false, each)) }];
   const items: MenuItem[] = [
@@ -56,7 +57,7 @@ export default function ExportBest({ study, c, onBoss }: { study: Study; c?: Con
     ...(no && where ? [] : [{ label: t("tpExBest"), disabled: none, why, run: () => {}, items: both("best") }]),
     { label: ten ? t("rhTenAt", { n: TOP, ...ten }) : t("tpExTop", { n: TOP }), disabled: none, why, run: () => {}, items: both("top") },
     ...(where && at ? [{ label: t("rvExTopEach", { n: TOP, h: at }), disabled: none, why, run: () => {}, items: both("top", true) }] : []),
-    { label: t("tpExHolding", { n: heldOf(study).toLocaleString(lang === "he" ? "he-IL" : "en-US") }), disabled: none, why, run: () => {}, items: both("holding") },
+    { label: t("tpExHolding", { n: heldOf(study).toLocaleString(lang === "he" ? "he-IL" : "en-US") }), disabled: !some, why: some ? undefined : t("tpExNone"), run: () => {}, items: both("holding") },
     ...(no && where ? [] : [{ label: t("tpExRuns"), disabled: none, why, run: run(() => save(t, study, "best", ".csv", true)) }]),
     { label: t("tpExRanking"), run: () => {}, items: rankingItems(t, study, -1, lang) },
     // (a ready table has no program: no command to copy)

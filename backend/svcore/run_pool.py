@@ -454,6 +454,10 @@ def _summary(s: studies.Study, preview: int = 0, pick: Optional[Dict[str, Any]] 
         all_, pool.taken = pool.taken, taken_sets(s, pool.names, waiting)
         count["not_run_runs"] = pool.count()["remaining_runs"]
         pool.taken = all_
+    if count["not_run_runs"] is not None:               # ... and those of a round that was stopped before they ran
+        key = lambda p: (p.table, tuple(sorted((c, _k(v)) for c, v in p.values.items())))                      # noqa: E731
+        ran = {key(p) for r in s.history for p in r.proposals if p.state not in ("pending", "submitted")}
+        count["not_run_runs"] += len({key(p) for r in s.history if r.round not in waiting for p in r.proposals if p.state in ("pending", "submitted")} - ran)
     out: Dict[str, Any] = {
         **count, "combos": pool.combos, "continuous": pool.continuous,
         "params": [{"name": a.name, "count": a.count, "link": a.link or None,
