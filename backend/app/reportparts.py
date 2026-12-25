@@ -118,8 +118,9 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
 
 # ------------------------------------------------------------------------------------------------ objects
 
-def detect_objects(store, rids: Sequence[str]) -> List[dict]:
-    """The addable map objects of these files, best first ("file:name" where two files share a name)."""
+def detect_objects(store, rids: Sequence[str], nowhere: bool = False) -> List[dict]:
+    """The addable map objects of these files, best first ("file:name" where two files share a name). `nowhere`: also positions in local
+    metres that nothing places on the Earth - for the distances between them (svcore/objects.for_distances), never for a map."""
     from svcore.objects import addable, apply_names, find_objects, held_point
     cands = []
     read = lambda sid: _sig(store, sid)                                    # noqa: E731
@@ -129,7 +130,7 @@ def detect_objects(store, rids: Sequence[str]) -> List[dict]:
         d = find_objects([(f"{rid}/{n}", n) for n in lr.run.signals], rid, lr.name, read, lr.run.beside or lr.run.file_path)
         d = apply_names(d, rp.NAMES_OF(rid) if rp.NAMES_OF else None, rid, list(lr.run.signals))   # REV-S3
         # N10: a waypoint / target that holds its position is not a track
-        cands += [dict(c) for c in d["candidates"] if addable(c) and not held_point(c, read)]
+        cands += [dict(c) for c in d["candidates"] if (addable(c) or nowhere and c.get("pos") in ("ned", "enu") and not c.get("badUnit")) and not held_point(c, read)]
     names = [c["name"] for c in cands]
     for c in cands:
         if len(rids) > 1 and names.count(c["name"]) > 1:

@@ -598,7 +598,7 @@ export const en = {
   navTitle_gyroatt: "Attitude against the gyros (deg/s off)",
   nmName_imu: "Is the navigation right? (IMU)",
   nmImuRule: "A navigation solution with lat / lon / alt, vel.n / vel.e / vel.d and its attitude, and an IMU in the body: accelerometers (acc_x / AccX / xacc / ax, m/s² or [g]) and gyros (gyro_x / GyrX / xgyro / gx, rad/s or [deg/s]) - the position is checked against the velocity, the velocity against the accelerometers, the attitude against the gyros",
-  fndGnc: "End to end ({n} stages)",
+  fndGnc: "End to end ({n} stages)", fndGncOne: "End to end (1 stage)",
   fndGncHint: "The chain 6-DOF → sensors → navigation → guidance → control → actuators → mixer. Each stage checked on its own and a tab per stage - each element titled with its status (✔ sound, ◐ limitation, ? doubtful or not judged, ✖ error), the command dashed under its response, the modes over it; the objects on a map, the navigation's checks, the events; the report with the final table",
   gncStage_sixdof: "Physics model", gncStage_model: "Model data", gncStage_sensors: "Sensors", gncStage_navigation: "Navigation",
   gncStage_guidance: "Guidance", gncStage_control: "Control", gncStage_actuators: "Actuators (servos)", gncStage_mixer: "Mixer", gncStage_mission: "Mission",

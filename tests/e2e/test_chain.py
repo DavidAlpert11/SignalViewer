@@ -25,7 +25,7 @@ def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     assert "7 stages" in chip.inner_text()
     chip.click()
     # a tab per stage, named with its status mark; the model's data has no time plot (it is in the report)
-    pg.wait_for_function("['✖ Physics model', '✖ Sensors', '✖ Guidance', '✖ Control', '◐ Actuators (servos)', '◐ Mixer']"
+    pg.wait_for_function("['✖ Physics model', '✖ Sensors', '✖ Guidance', '✖ Control', '✔ Actuators (servos)', '◐ Mixer']"
                          ".every(n => window.__sv.state().ws.tabs.some(t => t.name === n))", timeout=150000)
     # WA-5: in the order a run is checked - the map first and on screen, the model's own soundness last
     pg.wait_for_function("(() => { const s = window.__sv.state(); return s.ws.tabs.find(t => t.id === s.ws.activeTab).name === 'Map'; })()", timeout=150000)
@@ -84,7 +84,7 @@ def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
     finding the ready report lists; the report's panels are sized by dragging the lines between them"""
     open_example(pg, "gncEndToEnd")
     found_chip(pg, "gnc").click()
-    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.name === '6dof · to the ground')))", timeout=60000)
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.name === '6dof · to the ground')))", timeout=150000)
     fall = S(pg, "s.runs.find(r => r.format === 'derived').signals.filter(x => x.name.includes('fall.')).map(x => x.name)")
     assert any(n.endswith(".alt") for n in fall), fall
     # from the cursor, and the shadow

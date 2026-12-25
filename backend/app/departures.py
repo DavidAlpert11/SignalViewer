@@ -387,11 +387,10 @@ def _left(m: _Maker) -> None:
             if c["order"] == 0 or judged.get(name) is not None or name in said:
                 continue
             axes = {k: c[k] for k in ("up", "north", "east") if c.get(k) is not None}
-            wander = {k: _wander(e) for k, e in axes.items()}
             got = {}
-            for k, e in axes.items():                    # its other axes say how far it wanders by itself
-                q = left_and_stayed(g, e, least=TIMES * min([v for j, v in wander.items() if j != k], default=0.0))
-                if q:
+            for k, e in axes.items():                    # its other axes, until then, say how far it wanders by itself
+                q = left_and_stayed(g, e, least=1.0)
+                if q and abs(q["after"] - q["before"]) >= TIMES * max((_wander(x[g < q["t0"]]) for j, x in axes.items() if j != k), default=0.0):
                     got[k] = q
             for k, q in sorted(got.items(), key=lambda x: -abs(x[1]["after"] - x[1]["before"]))[:1]:
                 sig = [c["altSignal"].split("/", 1)[1].split("|")[0]] if k == "up" and c.get("altSignal") else [c["signals"][0 if k == "north" else -1]]

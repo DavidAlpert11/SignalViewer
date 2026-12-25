@@ -593,7 +593,7 @@ export const he: typeof en = {
   navTitle_gyroatt: "כיוון מול הג׳ירו (סטייה במעלות/שנ׳)",
   nmName_imu: "האם הניווט תקין? (IMU)",
   nmImuRule: "פתרון ניווט עם lat / lon / alt, ‏vel.n / vel.e / vel.d והכיוון שלו, ו־IMU בגוף: מדי־תאוצה (acc_x / AccX / xacc / ax, מ׳/שנ׳² או [g]) וג׳ירו (gyro_x / GyrX / xgyro / gx, ראד׳/שנ׳ או [deg/s]) - המיקום נבדק מול המהירות, המהירות מול מדי־התאוצה, הכיוון מול הג׳ירו",
-  fndGnc: "מקצה לקצה ({n} שלבים)",
+  fndGnc: "מקצה לקצה ({n} שלבים)", fndGncOne: "מקצה לקצה (שלב אחד)",
   fndGncHint: "השרשרת 6DOF ← חיישנים ← ניווט ← הנחיה ← בקרה ← מפעילים ← מיקסר. כל שלב נבדק לבדו ולשונית לכל שלב - כל רכיב עם הכותרת של מצבו (✔ תקין, ◐ מגבלה, ? מפוקפק או לא נשפט, ✖ שגיאה), הפקודה מקווקוות מתחת לתגובה, המצבים מעליה; האובייקטים על מפה, בדיקות הניווט, האירועים; הדוח עם הטבלה המסכמת",
   gncStage_sixdof: "המודל הפיזיקלי", gncStage_model: "נתוני המודל", gncStage_sensors: "חיישנים", gncStage_navigation: "ניווט",
   gncStage_guidance: "הנחיה", gncStage_control: "בקרה", gncStage_actuators: "מפעילים (סרווים)", gncStage_mixer: "מיקסר", gncStage_mission: "משימה",

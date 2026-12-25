@@ -398,6 +398,14 @@ turns the whole track. See also the [limitations](limitations.md).
   in *+ Object*). Opened on its own, **Use the map's objects (N)** beside *+ Add an object* brings the objects already
   set on the maps. The view is the app's: a report shows the map's 3D view instead.
 
+## A recording in local metres { #local-metres }
+
+Positions in metres from a corner (`x / y / z`, north / east / up) are placed by the origin written for them: a site file, a note above
+the table (*origin 47.3921 N 9.6512 E 412 m*), or what you type. The line over the map says whose word it is and has **Where is this
+place?** to change it (kept beside the recording). Where the origin's altitude does not fit the ground there, the heights are drawn as they
+are written, above the ground at the corner. With no origin at all the track is drawn on a plain ground squared in metres - the side of a
+square is written on it - and every distance, error and finding is the same.
+
 ## Continued to the ground, and where it would land if it fell now (1.50) { #to-the-ground }
 
 A recording cut short in the air - a crash, a power loss, a logger that stopped - leaves the question where it came
@@ -416,8 +424,8 @@ no altitude or a prediction itself is listed greyed with the reason beside it. E
 own, all in one step (one Undo takes them off; the message's *Undo* also removes the signals made).
 Nothing but the map changes. This one command replaces the menu's earlier separate *Continue to the ground* line: the impact point is all it adds, with no plot of the time to the ground.
 
-*End to end* draws the whole fall by itself when a recording ends in the air (its last altitude more than 10 m above
-the start, still moving): the drag from the model's parameters file beside the recording, the fall as a red track on
+*End to end* draws the whole fall by itself when something stands out in a recording that ends in the air (its last altitude
+more than 10 m above the start, still moving) - a sound flight whose recording was simply stopped gets none: the drag from the model's parameters file beside the recording, the fall as a red track on
 the map, and in the report the 6-DOF's section says where and when it lands. Both are predictions under these
 assumptions - a vehicle still flying, gliding or under thrust lands elsewhere ([limitations](limitations.md)).
 

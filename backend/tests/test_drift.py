@@ -51,3 +51,19 @@ def test_what_leaves_and_what_only_wanders():
     assert left_and_stayed(t, noise + 3 * np.sin(t / 15)) is None                            # a wave
     walk = [np.cumsum(np.random.default_rng(i).normal(0, 0.05, len(t))) for i in range(60)]
     assert sum(left_and_stayed(t, w) is not None for w in walk) <= 6
+
+
+def test_a_drift_in_metres_from_a_corner_nobody_placed(tmp_path):
+    """What is wrong does not depend on where the place is: local metres with no origin written, their height leaving the truth's."""
+    import pandas as pd
+    rng = np.random.default_rng(5)
+    t = np.arange(0, 220, 0.05)
+    c = {"time": t}
+    for k, y in (("n", 400 * np.sin(t / 30)), ("e", 400 * np.cos(t / 30)), ("u", 60 + 10 * np.sin(t / 25))):
+        c["true_pos_%s_m" % k] = y
+        c["est_pos_%s_m" % k] = y + rng.normal(0, 0.05, len(t)) + (np.clip((t - 90) / 20, 0, 1) * 9 if k == "u" else 0)
+    f = tmp_path / "range.csv"
+    pd.DataFrame(c).to_csv(f, index=False)
+    s = Store()
+    items = departures(s, s.open_file(str(f)).id)["items"]
+    assert items and items[0]["id"] == "left:up:est", items

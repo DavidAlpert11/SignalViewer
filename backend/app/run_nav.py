@@ -228,7 +228,7 @@ def navigation(store, rid: str, lang: str = "en") -> Optional[Dict[str, Any]]:
     from svcore.objects import as_lla, for_distances
     made: Dict[str, Any] = {}
     objs = []
-    for c in detect_objects(store, [rid]):
+    for c in detect_objects(store, [rid], nowhere=True):
         got = as_lla(for_distances(c), store.signal)
         if got and not got[0].get("aim"):
             objs.append(got[0])

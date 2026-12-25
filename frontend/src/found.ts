@@ -541,6 +541,7 @@ export const FIND_LABEL: Record<FindId, TKey> = {
   pairs: "fndPairs", objects: "fndObjects", truthnav: "fndTruthNav", navcheck: "fndNavCheck", angles: "fndAngles", states: "fndStates", copies: "fndCopies",
   effort: "fndEffort", bytes: "fndBytes", envelope: "fndEnvelope",
 };
+export const findLabel = (t: (k: TKey, p?: Record<string, string | number>) => string, f: Pick<Find, "id" | "n">) => (f.id === "gnc" && f.n === 1 ? t("fndGncOne") : t(FIND_LABEL[f.id], { n: f.n }));
 
 const derivedSignals = () => useApp.getState().runs.find((r) => r.format === "derived")?.signals ?? [];
 /** Every map / 3D plot of every tab. */

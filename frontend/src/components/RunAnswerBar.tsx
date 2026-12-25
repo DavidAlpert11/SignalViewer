@@ -81,7 +81,7 @@ function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, 
     <section className="run-answer ra-short" aria-label={t("raLabel")} data-step={step}>
       {file}{badge}<p className="ra-one">{short || head}</p>
       {(!!lead || !!next || !!short && bare(short) !== bare(head)) && <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{more > 0 ? t("raMoreN", { n: more }) : t("raMore")}</button>}{end}
-      {absent && <p className="ra-absent">{absent}</p>}{own}{card}
+      {(absent || own) && <div className="ra-under">{absent && <p className="ra-absent">{absent}</p>}{own}</div>}{card}
     </section>
   );
   return (
@@ -90,7 +90,7 @@ function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, 
         {file}
         <h2 className="ra-head">{badge && before && head.startsWith(before) ? <>{before} {badge}{head.slice(before.length).trimStart()}</> : <>{badge}{head}</>}</h2>
         {lead && <p className="ra-lead">{lead}{open && as !== "full" && <button className="linkbtn ra-less" aria-expanded onClick={() => setOpen(false)}>{t("raLess")}</button>}</p>}
-        {absent && <p className="ra-absent">{absent}</p>}{own}
+        {(absent || own) && <div className="ra-under">{absent && <p className="ra-absent">{absent}</p>}{own}</div>}
       </div>
       {next}{end}{card}
     </section>

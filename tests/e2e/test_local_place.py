@@ -82,6 +82,7 @@ def test_no_place_at_all_is_a_plain_ground(pg, files):
     assert m and m["ground"] == "grid" and set(m["names"]) == {"true", "est"}, m
     line = pg.locator(".run-answer").inner_text()
     assert "Where is this place?" in line and "Placed by" not in line, line
+    assert "The height of" in line and "Nothing stands out" not in line, line                  # what is wrong is wrong wherever it was
     pg.wait_for_selector(".grid-note", timeout=60000)
     assert re.search(r"plain ground, a square is \S*2\S*00", pg.locator(".grid-note").inner_text())
 

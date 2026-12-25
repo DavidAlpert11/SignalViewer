@@ -4,7 +4,7 @@ import { useT } from "../i18n";
 import { pairOf } from "../relation";
 import { detectObjects } from "../objectDetect";
 import { addable } from "../objectAdd";
-import { addFoundObjects, allFilesFresh, manyFiles, FIND_LABEL, findIn, foundHidden, hideFound, markFound, onSomeMap, runFind, type Find } from "../found";
+import { addFoundObjects, allFilesFresh, manyFiles, FIND_LABEL, findLabel, findIn, foundHidden, hideFound, markFound, onSomeMap, runFind, type Find } from "../found";
 
 /* AU1 (owner, 2026-11-26): what the app can do by itself with the newest file, found from its names - ONE quiet line
    in the file panel, a chip per find (one click each), *Why?* naming the matched signals and the page of the names
@@ -102,7 +102,7 @@ export default function FoundBar() {
         )}
         {open && chips.map((f) => (
           <button key={f.id} className={`chipbtn found-chip found-${f.id}`} onClick={() => go(f)} title={`${t(`${FIND_LABEL[f.id]}Hint` as Parameters<typeof t>[0])}\n${f.why.slice(0, 6).join("\n")}`}>
-            {t(FIND_LABEL[f.id], { n: f.n })}
+            {findLabel(t, f)}
           </button>
         ))}
         <span className="found-end">
@@ -114,7 +114,7 @@ export default function FoundBar() {
         <div className="found-why-list" aria-label={t("fndWhyTitle")}>
           {finds.map((f) => (
             <div key={f.id} className={`found-why-row found-why-${f.id}`}>
-              <b>{t(FIND_LABEL[f.id], { n: f.n })}</b> <span dir="ltr">{f.why.join(" · ")}</span>
+              <b>{findLabel(t, f)}</b> <span dir="ltr">{f.why.join(" · ")}</span>
               {f.id === "objects" && <> <button className="linklike obj-suggest-why" onClick={() => openObjects(true)}>{t("objWhyEach")}</button></>}
             </div>
           ))}

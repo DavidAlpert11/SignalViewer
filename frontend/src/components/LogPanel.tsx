@@ -40,12 +40,13 @@ export default function LogPanel() {
   const files = runs.filter((r) => r.format !== "derived");
   const logRuns = files.filter((r) => r.log);
   const names = runLabels(runs);
-  const [rid, setRid] = useState<string | null>(null);
-  const asked = useApp((s) => s.checksRun);          // the strip's Checks chip: open on its run, not the first log
-  useEffect(() => { if (asked) { setRid(asked); useApp.setState({ checksRun: null }); } }, [asked]);
-  // unless another was asked for: of the recording the tab in front is of (tabRun.ts)
+  // unless another was asked for over this very tab: of the recording the tab in front is of (tabRun.ts)
   const front = useApp((s) => { const tb = activeTab(s.ws); return tb.check ? tabRun(tb, s.runs) : null; });
-  useEffect(() => { setRid(null); }, [front]);
+  const [picked, setPicked] = useState<{ rid: string; over: string | null } | null>(null);
+  const setRid = (r: string) => setPicked({ rid: r, over: front });
+  const rid = picked && picked.over === front ? picked.rid : null;
+  const asked = useApp((s) => s.checksRun);          // the strip's Checks chip: open on its run, not the first log
+  useEffect(() => { if (asked) { setPicked({ rid: asked, over: front }); useApp.setState({ checksRun: null }); } }, [asked, front]);
   const run = files.find((r) => r.id === rid) ?? files.find((r) => r.id === front) ?? logRuns[0] ?? files[0];
   const info = run?.log ? logs[run.id] : undefined;
   const place = usePlace();
