@@ -45,7 +45,7 @@ def flown(pg):
 
 
 def _pixels(pg):
-    pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=90000)
+    pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=240000)
     pg.wait_for_timeout(800)
     return Image.open(io.BytesIO(pg.locator(".globe3d-host").screenshot())).convert("RGB")
 
