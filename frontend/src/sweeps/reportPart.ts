@@ -296,7 +296,7 @@ export async function putInReport(): Promise<void> {
   const pinned = !!name && !/[[\]|\n]/.test(name) && !/^across\b/i.test(name)
     && openNames().filter((n) => matchSweepName([n.name], name) === 0).length === 1;
   if (s?.answer) { keep(s, "en"); keep(s, "he"); }          // SF-1: this table's, whatever is worked on when the report is read
-  const called = !studyShown() && s ? titled(namedOf(s)) : name;              // (the heading: what is counted, not "merged (3 tables)")
+  const called = !studyShown() && s ? titled(namedOf(s)).replace(/\.svstudy(\.json)?$/i, "") : name.replace(/\.svstudy(\.json)?$/i, "");              // (the heading: what is counted, not "merged (3 tables)")
   const ref = pinned ? `[[sweep ${name}]]` : "[[sweep]]";
   const others = onlyMade(app.ws.report?.doc) && (text.match(/\[\[\s*sweep\b/gi) ?? []).length > 1;          // (made before, of several)
   const has = !others && pinned ? new RegExp(`\\[\\[\\s*sweep\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*(\\||\\]\\])`, "i").test(text) : false;

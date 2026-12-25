@@ -17,6 +17,7 @@ PROGRAM = '''
 import csv, os, sys
 a = dict(zip(sys.argv[1::2], sys.argv[2::2]))
 feed, wind = float(a["feed"]), float(a["wind"])
+open("starts.log", "a").write("%s %s\\n" % (feed, wind))
 if feed >= 5 and not os.path.exists("mended"): sys.exit("over the pump")
 os.makedirs(a["-o"], exist_ok=True)
 with open(os.path.join(a["-o"], "r_%s.csv" % a["-n"]), "w", newline="") as f:
@@ -87,11 +88,13 @@ def test_run_the_n_that_are_missing_sends_n(tmp_path, accepted):
     w = _missing(path)
     assert w["rounds"] == ([2] if accepted else [1, 2]) and w["again"] == 2, w                       # the same two runs, failed in both rounds
     (tmp_path / "mended").write_text("")
+    was = len((tmp_path / "starts.log").read_text().splitlines())
     n = web.post("/api/sweeps/loop/again", json={"study_path": path, "rounds": w["rounds"]}).json()["again"]
     _quiet(path)
     s = S.load(path)
     back = [p for r in s.history for p in r.proposals if p.values["feed"] == 5 and p.state == "done"]
     assert n == 2 and len(back) == 2
+    assert len((tmp_path / "starts.log").read_text().splitlines()) - was == 2               # ... and the program was started twice, no more
     assert _missing(path) is None
 
 

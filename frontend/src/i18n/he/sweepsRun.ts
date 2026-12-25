@@ -130,6 +130,7 @@ export const he: typeof en = {
   rvFailedOf: "{n} מתוך {sent} נכשלו: {reason}",
   rvFailedAt: "כל {n} הריצות ב-{column} {value} נכשלו: {reason}",
   rvFailedBoth: "שתי הריצות ב-{column} {value} נכשלו: {reason}",
+  rvNoFileAll: "ההרצות הסתיימו, ולא נמצא קובץ תוצאה לאף אחת מ-{sent}", rvNoFile: "לא נמצא קובץ תוצאה ל-{n} מתוך {sent} הרצות",
   rvLooked: "חיפשנו ב-{d}", rvElsewhere: "התוכנית כתבה {n} קובצי תוצאה אל {d}", rvReadThere: "לקרוא אותם משם",
   rvWroteTo: "התוכנית כתבה את התוצאה אל {d}, ולא אל תיקיית התוצאות.", rvReadThereDone: "מעכשיו התוצאות נקראות משם. כדאי לנסות שוב הרצה אחת כדי לראות אותן.",
   rvOutside: "אותה סיבה בערכים שונים: כדאי לחפש מחוץ להם (רישיון, דיסק).",

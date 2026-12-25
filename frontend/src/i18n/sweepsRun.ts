@@ -128,6 +128,7 @@ export const en = {
   rvFailedOf: "{n} of {sent} failed: {reason}",
   rvFailedAt: "All {n} runs at {column} {value} failed: {reason}",
   rvFailedBoth: "Both runs at {column} {value} failed: {reason}",
+  rvNoFileAll: "The runs ended, and no result file was found for any of the {sent}", rvNoFile: "No result file was found for {n} of {sent} runs",
   rvLooked: "Looked in {d}", rvElsewhere: "The program wrote {n} result files to {d}", rvReadThere: "Read them there",
   rvWroteTo: "The program wrote its result to {d}, not to the results folder.", rvReadThereDone: "The results are read there from now on. Try one again to see them.",
   rvOutside: "The same on different values: look outside them (a licence, the disk).",

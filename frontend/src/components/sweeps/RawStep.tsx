@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formulaFrom } from "../../sweeps/formulaPreset";
 import { useApp } from "../../store";
-import { useT, type TFn } from "../../i18n";
+import { useT, type TFn, type TKey } from "../../i18n";
 import { Icon } from "../../icons";
 import { emptyColumns, namesShort, sweepApi } from "../../sweeps/api";
 import type { WireQuestion } from "../../sweeps/api";
@@ -28,6 +28,9 @@ import { LinePer } from "./DataParts";
 import { roundsOf } from "../../sweeps/rounds";
 
 const PAGE = 100;
+/** The columns the app adds to a study's table (svcore/launcher), and its words for a run's state: said as everywhere else - the name in the file is the header's title. */
+const OURS: Record<string, TKey> = { round: "rwRound", run_index: "rwRun", run_id: "rwRunId", state: "rwState", matched: "rwMatched" };
+const STATES: Record<string, TKey> = { done: "nrState_done", failed: "nrState_failed", not_run: "rwNotRun", unmatched: "nrState_unmatched", far: "nrState_far", foreign: "rwForeign" };
 /** a recording's file name - its folder is in the cell's tooltip */
 const baseName = (p: string) => p.split(/[\\/]/).pop() || p;
 
@@ -69,6 +72,7 @@ export function RawTable({ study, tb, question, select, looked }: { study: Study
   }, [ask, data, sort, page]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!data) return <p className="hint">{t("swReading")}</p>;
   const which = study.columns.find((c) => c.why?.code === "source")?.name;      // (which of several tables a run is of: by its name)
+  const ours = ["round", "run_id", "state"].every((c) => data?.columns.includes(c));
   const recCol = data.columns.findIndex((c) => role.get(c) === "recording" || c === "recording");
   const pathAt = (i: number) => { const v = recCol >= 0 ? data.rows[i][recCol] : null; return typeof v === "string" && v ? v : null; };
   const tick = (i: number, on: boolean) => {
@@ -115,7 +119,7 @@ export function RawTable({ study, tb, question, select, looked }: { study: Study
             onChange={(e) => { const next = new Map(ticked); for (const i of pageRows) { if (e.target.checked) next.set(data.index[i], pathAt(i)!); else next.delete(data.index[i]); } setTicked(next); }} /></th>}
             {show.map((j) => data.columns[j]).map((c) => (
             <th key={c} className={`sw-th-${role.get(c) ?? "output"}${numCol(data.columns.indexOf(c)) ? " sw-num-h" : ""}`} title={c} onClick={() => setSort(sort?.c === c ? { c, desc: !sort.desc } : { c, desc: false })}>
-              <span className="sw-ellipsis">{c === which ? t("tpDtTable") : c}</span>{sort?.c === c ? (sort.desc ? " ▼" : " ▲") : ""}</th>
+              <span className="sw-ellipsis">{c === which ? t("tpDtTable") : ours && OURS[c] ? t(OURS[c]) : c}</span>{sort?.c === c ? (sort.desc ? " ▼" : " ▲") : ""}</th>
           ))}</tr></thead>
           <tbody>{data.rows.map((r, i) => (
             <tr key={i} className={data.index[i] === pickedRun ? "sw-picked-row" : ticked.has(data.index[i]) ? "sw-ticked-row" : ""}>
@@ -123,7 +127,7 @@ export function RawTable({ study, tb, question, select, looked }: { study: Study
                 aria-label={t("swTickRow", { name: baseName(pathAt(i)!) })} onChange={(e) => tick(i, e.target.checked)} />}</td>}
               {show.map((j) => [r[j], j] as const).map(([v, j]) => <td key={j} className={`${typeof v === "number" ? "num" : ""}${role.get(data.columns[j]) === "ignore" ? " sw-dim" : ""}`}
                 title={j === recCol && typeof v === "string" ? v : undefined}>
-              {v === null ? "–" : typeof v === "number" ? fmtValue(v) : j === recCol ? <bdi dir="ltr">{baseName(String(v))}</bdi> : data.columns[j] === which ? stem(String(v)) : String(v)}</td>)}</tr>
+              {v === null ? "–" : typeof v === "number" ? fmtValue(v) : j === recCol ? <bdi dir="ltr">{baseName(String(v))}</bdi> : data.columns[j] === which ? stem(String(v)) : ours && data.columns[j] === "state" && STATES[String(v)] ? t(STATES[String(v)]) : String(v)}</td>)}</tr>
           ))}</tbody>
         </table>
       </div>

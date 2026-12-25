@@ -39,6 +39,7 @@ export function ResultsRow({ k }: { k: number }) {
   const choice: ResultsChoice = typed ? "other" : resultsChoice(r.dir);
   const sub = programSub(r.dir);
   const told = resultsTold(study), hasCmd = !!L.submit?.length;
+  const came = useStudyPanel((x) => (x.loopProgress?.runs.done ?? 0) > 0);          // (results were read there: that is where it writes)
   const clean = r.clean ?? "never";
   const choose = (c: ResultsChoice) => {
     setTyped(c === "other");
@@ -64,7 +65,7 @@ export function ResultsRow({ k }: { k: number }) {
         {!!f?.error && <p className="card-meta sw-error fo-error" role="note"><bdi>{f.error}</bdi></p>}
         {/* the owner (2026-12-14): "how does the exe know it must write there?" - the app tells it only through these
             placeholders (its command line or its parameters file); nothing names the folder: said, before round 1 */}
-        {hasCmd && !told && <p className="card-meta su-results-tell sw-error" data-told="0">{t("suResultsNotTold")}</p>}
+        {hasCmd && !told && !came && <p className="card-meta su-results-tell sw-error" data-told="0">{t("suResultsNotTold")}</p>}
         {/* what will be deleted is said whether the choice is open or not */}
         {!!r.dir && clean !== "never" && !!f?.clean && (f.clean.files > 0 || !f.clean.allowed)
           && <p className={`card-meta fo-clean-say${f.clean.allowed ? "" : " sw-warn-txt"}`} data-clean={clean}><bdi>{say}</bdi></p>}

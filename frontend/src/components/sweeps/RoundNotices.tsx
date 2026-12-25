@@ -101,7 +101,7 @@ function FailedRuns({ f, table, all }: { f: FailedRound; table: TableState; all:
     <p className="rl warning rx-missing rx-failed" role="status" data-n={f.n} data-round={f.round}>
       {twice && twice.n === f.n ? dot(t("rvTwice", { reason: said(twice.reason) }))
         : <>{dot(at ? t(at.n === 2 ? "rvFailedBoth" : "rvFailedAt", { n: fmtInt(at.n, lang), column: iso(at.column), value: iso(at.value), reason: said(at.reason) })
-          : t("rvFailedOf", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang), reason: said(f.reason) }))}
+          : f.looked && f.reasons.length < 2 ? t(f.n === f.sent ? "rvNoFileAll" : "rvNoFile", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang) }) : t("rvFailedOf", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang), reason: said(f.reason) }))}
           {twice && dot(t("rvTwice", { reason: said(twice.reason) }))}</>}
       {f.outside && !f.looked && `${t("rvOutside")} `}
       {f.looked && dot(t("rvLooked", { d: iso(f.looked) }))}

@@ -157,3 +157,15 @@ def test_a_number_in_a_name_is_not_another_rounds_run(tmp_path):
         subprocess.run(x["command"], cwd=x["cwd"], check=True, stdout=subprocess.DEVNULL)
     st = L.status(S.load(path), 1, collect=False, save=False)
     assert st["counts"]["done"] == 6 and (st["report"]["match"]["far"], st["report"]["unmatched"]) == (0, 0), st["report"]
+
+
+def test_keep_them_moves_nothing(tmp_path):
+    """"Empty before round 2?" - Keep them: every file of round 1 is where it was; Empty it: moved aside, whole."""
+    path = study(tmp_path, values="1, 2, 3, 4, 5, 6", pick={"how": "first", "n": 2})
+    loop.run_round(S.load(path))
+    had = results(tmp_path)
+    loop.run_round(S.load(path), clean=False)
+    now = results(tmp_path)
+    assert {k: now.get(k) for k in had} == had and len(now) == len(had) + 4               # (a file a new run might write over is copied too: a copy, never a move)
+    loop.run_round(S.load(path), clean=True)
+    assert len(results(tmp_path)) == 4 and set(now.values()) <= {f.read_bytes() for f in tmp_path.rglob("G*.csv")}

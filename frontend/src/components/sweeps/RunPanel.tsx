@@ -21,7 +21,7 @@ import { FieldHelp, ReadLine } from "./FieldHelp";
 import { toRunField } from "../../sweeps/folds";
 import { Advanced, RunHow } from "./RunSettings";
 import { Opened } from "./Opened";
-import { writtenRound } from "../../sweeps/writtenRound";
+import { writtenRound, noNext } from "../../sweeps/writtenRound";
 import { MoreMenu, type MoreState, type Panel, type Tab } from "./RunMore";
 import { CommandRow, TryAnswer } from "./CommandPreview";
 import { fixCheck } from "../../sweeps/fixCheck";
@@ -170,7 +170,7 @@ function useStopped(k: number, table: TableState): Stop {
   const nx = table.next.t, known = !!nx && !table.next.busy && nx.total > 0;
   const elsewhere = errors.filter((c) => !HERE.has(c.where?.field ?? ""));
   const first = elsewhere[0] ?? errors[0];
-  const none = nx?.kind === "none" && !table.next.busy ? (nx.code === "none_counted" ? t("rvNoneCounted") : nx.error) : "";         // the server cannot make the round: it says why
+  const none = nx?.kind === "none" && !table.next.busy ? (nx.code === "none_counted" ? t("rvNoneCounted") : noNext(t, study, nx.error)) : "";         // the server cannot make the round: it says why
   const used = nx?.kind === "exhausted" && !table.next.busy;                   // said in the table, with what to do
   const stopped = miss.length ? t("rcMissingTitle", { k }) : first ? saidText(t, "check", first)
     : known && (nx.problem_count > 0 || !nx.counts.runs) ? (nx.problem_count > 0 ? t("rnBlocked") : nx.held && nx.held.runs === nx.total ? t("rvAllHeld", { k: nx.held.rounds.join(", ") }) : t("rtNoneTicked")) : used ? nx.unsent ? t("rtUnsent", { k: nx.unsent.round, n: nx.unsent.runs }) : aroundSaid(t, nx.around) || t("rtExhausted") : none;

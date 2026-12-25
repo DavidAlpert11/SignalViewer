@@ -64,9 +64,9 @@ export default function StudyPanel() {
       <div className="cp-body">
         <aside className="cp-side">{study && <StudyEditor study={study} />}</aside>
         <main className="cp-main">
-          {s.error && !(/has no rows/.test(s.error) && !(s.loopProgress?.round)) && <p className="sw-error" role="alert">{s.error}</p>}
+          {s.error && !(/has no rows|No results yet:/.test(s.error) && !(s.loopProgress?.round)) && <p className="sw-error" role="alert">{s.error}</p>}
           {study && study.tables.length < 2 ? <p className="empty-note">{t("cpEmpty")}</p> : <>
-            {(/has no rows/.test(s.error) || (study && noRunsYet(study))) && !(s.loopProgress?.round) ? <p className="empty-note">{t("lpNothingYet")}</p> : <Results />}
+            {(/has no rows|No results yet:/.test(s.error) || (study && noRunsYet(study))) && !(s.loopProgress?.round) ? <p className="empty-note">{t("lpNothingYet")}</p> : <Results />}
           </>}
         </main>
       </div>

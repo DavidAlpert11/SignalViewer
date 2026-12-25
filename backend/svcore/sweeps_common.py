@@ -40,6 +40,9 @@ from svcore.sweep.derived import DerivedError, row_formula
 from svcore.sweep.io import read_any
 
 
+NO_RESULTS = "No results yet: the table has no rows. Run a round, or read the results of the one that is written."
+
+
 class StudyError(ValueError):
     """A study that cannot be answered as it is: the message says what to change."""
 
@@ -245,6 +248,8 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         files = s.table_files(t) if frames is None or t.id not in frames else []
         df = frames[t.id] if frames is not None and t.id in frames else read_table_files(files, _with_round)
         if df.empty:
+            if s.history or s.start is not None:           # (a study that runs a program: where the file would be tells a person nothing)
+                raise StudyError(NO_RESULTS)
             raise StudyError(f"Table '{t.name or t.id}' has no rows (paths: {', '.join(t.paths) or 'none'}).")
         df = mid_study(df.rename(columns=t.rename), t, s)
         if s.history:

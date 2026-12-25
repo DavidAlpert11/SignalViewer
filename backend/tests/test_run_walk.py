@@ -118,7 +118,7 @@ class Walk:
             out["read"], out["start_over"] = 4, 1
             out["rename"] = 1
             if any(p.state == "failed" for r in h for p in r.proposals):
-                out["rerun"] = out["missing"] = out["offered"] = 3
+                out["rerun"], out["missing"], out["offered"] = 3, 5, 3
             if any(p.state == "done" for r in h for p in r.proposals):
                 out["record"] = 2
         return out

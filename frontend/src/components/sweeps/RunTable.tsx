@@ -4,6 +4,7 @@
    this round's only (`next.edited_runs`, sweeps/runEdits.ts) - the values in Columns stay. D3: a row per set - its runs
    (every scenario, table, seed) go together, one tick for all of them - and under it, opened, each run by itself. While
    it runs and after: a row per run says how it is doing, with its log (EV4). The command of the row selected is above. */
+import { noNext } from "../../sweeps/writtenRound";
 import { said as said_ } from "../../sweeps/conclusion";
 import { loopAct } from "../../sweeps/loopAct";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -69,7 +70,7 @@ export default function RunTable({ s, how, onLimit }: { s: TableState; how: Reac
     <div className="seg rt-view" role="group" aria-label={t("rtWhich")}>
       <button data-view="sent" className="on" aria-pressed={true} onClick={() => s.setView("sent")}>{t(s.sent.t?.written ? "rtWritten" : "rtSent", { k: sentRound })}</button>
       <button data-view="next" aria-pressed={false} onClick={() => s.setView("next")}>
-        {t(nx?.kind === "again" || nx?.kind === "resend" ? "rtAgain" : "rtNext", { k: nx?.round ?? sentRound + 1 })}</button>
+        {t((nx?.kind === "again" || nx?.kind === "resend") && !s.sent.t?.written ? "rtAgain" : "rtNext", { k: nx?.round ?? sentRound + 1 })}</button>
     </div>) : null;
   return (
     <section className="rt" data-view={s.view} data-busy={s.view === "next" && s.next.busy ? "1" : "0"} aria-label={t("rtTitle")}>
@@ -150,7 +151,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
     <>{bar}{completing}<div className="rt-none rt-ask rt-exhausted"><p className="card-meta">{tb.unsent ? t("rtUnsent", { k: tb.unsent.round, n: tb.unsent.runs }) : aroundSaid(t, tb.around) || t("rtExhausted")}{!tb.unsent && !aroundSaid(t, tb.around) && tb.short && ` ${said_(t, tb.short)}`}</p>
       {!tb.unsent && !aroundSaid(t, tb.around) && tb.short && <button className="btn primary sm rt-missing" onClick={() => { void loopAct(t, "next", undefined, { missing: true }); }}>{t("scRunMissing")}</button>}
       {!tb.unsent && !aroundSaid(t, tb.around) && <button className="btn outline sm" onClick={() => goFlow("columns")}>{t("rxFiner")}</button>}</div></>);
-  if (tb.kind === "none") return <>{bar}<p className="empty-note rt-none"><bdi>{tb.code === "none_counted" ? t("rvNoneCounted") : tb.error}</bdi></p></>;
+  if (tb.kind === "none") return <>{bar}<p className="empty-note rt-none"><bdi>{tb.code === "none_counted" ? t("rvNoneCounted") : noNext(t, useStudyPanel.getState().study, tb.error)}</bdi></p></>;
   const edit = (f: (x: Parameters<typeof setCell>[0]) => Parameters<typeof setCell>[0]) => editStudy(f);
   const ed = tb.editable, c = tb.counts;
   const said = [c.changed ? t("rtChanged", { n: c.changed }) : "", c.added ? t("rtAdded", { n: c.added }) : "", c.off ? t("rtOff", { n: c.off }) : ""].filter(Boolean).join(" · ");
