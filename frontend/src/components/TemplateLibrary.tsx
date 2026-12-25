@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type RunInfo, type Template, type TemplateFolderInfo, type TplSlot, type TplInput, type TplTab } from "../api";
 import { tabHasContent, activeTab, fileLabel, pickPath, useApp } from "../store";
-import { useT } from "../i18n";
+import { ltr, useT } from "../i18n";
 import { Icon } from "../icons";
 import { confirmAsk, openMenu, useEscape } from "./Overlays";
 import { TabChecklist } from "./TabChoice";
@@ -282,7 +282,7 @@ function Details({ tpl, all, runs, prefer, onEdit, onCopy, onDeleted, onOpened }
           <div key={s.id} className="tpl-slot">
             <span className="tpl-slot-name" title={s.path ?? ""}>{s.file ?? tx(s.name, lang)}{s.formats?.length ? <span className="hint"> · {s.formats.join(", ")}</span> : null}</span>
             <select value={b} onChange={(ev) => setBind({ ...bind, [s.id]: ev.target.value })} aria-label={tx(s.name, lang)}>
-              {data.map((r) => <option key={r.id} value={r.id}>{fileLabel(runs, r.id)}{r.format !== "csv" ? ` (${r.format})` : ""}</option>)}
+              {data.map((r) => <option key={r.id} value={r.id}>{ltr(fileLabel(runs, r.id), lang)}{r.format !== "csv" ? ` (${r.format})` : ""}</option>)}
               <option value={ALL}>{t("tplAllFiles")}</option>
               <option value="">{t("tplNoFile")}</option>
             </select>

@@ -777,16 +777,16 @@ table.vals .sw { display: inline-block; width: 8px; height: 8px; border-radius: 
 .fs-filter { margin-inline-start: auto; display: inline-flex; align-items: center; gap: var(--sp-1); padding: 1px 4px 1px 8px; border-radius: var(--r-l); background: var(--amber-soft); color: var(--ink); }
 .dialog:focus { outline: none; }               /* focused only to keep type-to-filter keys */
 .crumbs input { flex: 1; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-s); padding: 3px 8px; }
-.fs-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 72px; align-items: center; gap: var(--sp-2); width: 100%; padding: 5px 14px; border: 0; background: none; text-align: start; cursor: pointer; color: var(--ink); direction: ltr; }
+.fs-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 72px; align-items: center; gap: var(--sp-2); width: 100%; padding: 5px 14px; border: 0; background: none; text-align: start; cursor: pointer; color: var(--ink); }
 .fs-row:hover { background: var(--panel-2); }
 .fs-row.on { background: var(--select-soft); }
 .fs-row svg { width: 16px; height: 16px; color: var(--muted); }
-.fs-row .size { color: var(--faint); text-align: right; font-size: var(--fs-sm); }
+.fs-row .size { color: var(--faint); text-align: end; direction: ltr; font-size: var(--fs-sm); }
 /* §7b: a row's Rename / Delete at its end, over the size, on hover / focus / selection; a name typed in a row */
-.fs-item { position: relative; }   /* a file row reads left to right in Hebrew too (.fs-row): its tick and actions are placed by side */
-.fs-tick { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); margin: 0; z-index: 1; cursor: pointer; }
-.fs-item:has(> .fs-tick) .fs-row { padding-left: 36px; }
-.fs-acts { position: absolute; inset-block: 0; right: 10px; display: none; align-items: center; gap: 2px; }
+.fs-item { position: relative; }   /* a row follows the page's direction; the name, the time and the size in it read left to right */
+.fs-tick { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); margin: 0; z-index: 1; cursor: pointer; }
+.fs-item:has(> .fs-tick) .fs-row { padding-inline-start: 36px; }
+.fs-acts { position: absolute; inset-block: 0; inset-inline-end: 10px; display: none; align-items: center; gap: 2px; }
 /* C5 (student review): rename / delete only on the row picked (or reached by keyboard) - not a bin beside every file the mouse passes */
 .fs-item:focus-within .fs-acts, .fs-item.on .fs-acts { display: flex; }
 .fs-item:hover .size, .fs-item:focus-within .size, .fs-item.on .size { visibility: hidden; }   /* the actions take its place */
@@ -1200,7 +1200,8 @@ table.cmp-sub tr.base td { color: var(--muted); }
 [dir="rtl"] .rt-name, [dir="rtl"] .rt-folder { text-align: right; }
 .rt-folder { font-size: var(--fs-s); color: var(--muted); direction: ltr; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rt-arrow { color: var(--muted); padding-top: 18px; text-align: center; }
-[dir="rtl"] .rt-arrow { transform: scaleX(-1); }
+[dir="rtl"] .rt-arrow, [dir="rtl"] .story-arrow { transform: scaleX(-1); }
+.story-arrow { display: inline-block; }
 .rt-pick { display: flex; gap: var(--sp-1_5); align-items: center; margin-top: 14px; }
 .rt-pick select { flex: 1; min-width: 0; direction: ltr; }
 .rt-status { margin: 5px 0 0; font-size: var(--fs-sm); color: var(--muted); }

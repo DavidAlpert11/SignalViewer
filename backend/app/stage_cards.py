@@ -17,11 +17,11 @@ W = {
            "ok_sensors": "Nothing is off in the sensors ({n}).", "ok_sensors1": "Nothing is off in {s}.", "ok_actuators": "Every actuator moved as it was told ({n}).", "ok_actuators1": "{s} moved as it was told.", "ok_sixdof": "The physics model holds together: no jumps, nothing out of bounds, its speed fits its position.",
            "well": "Nothing off in: {list}.", "share": "% of the time"},
     "he": {"wp": "נקודת ציון {k}", "aim": "אל", "near": "הכי קרוב", "at": "בשנייה", "how": "הושג", "yes": "כן", "no": "הוחטא", "skip": "דולג", "ahead": "לא לפני שההקלטה נגמרה", "within": "הושג: עד {r} מ׳.",
-           "loop": "חוג", "delay": "השהיה", "over": "תגובת יתר", "steady": "שגיאה מתמדת", "limit": "בגבול שלו", "usual": "{v}, רוב הזמן {u}",
+           "loop": "חוג", "delay": "השהיה", "over": "חריגת יתר", "steady": "שגיאה מתמדת", "limit": "בגבול שלו", "usual": "{v}, רוב הזמן {u}",
            "act": "מפעיל", "rate": "הכי מהר", "found": "מה בולט", "sensor": "חיישן", "sol": "פתרון", "most": "הכי רחוק מ־{r}", "judged": "נשפט", "doubt": "בספק: יותר מ־{d} מ׳", "doubt_": "בספק", "doubt_sigma": "בספק: פי {k} מאי הוודאות שלו", "fine": "שום דבר לא חריג", "unjudged": "לא נשפט: אין לפי מה למדוד",
            "ok_guidance": "כל נקודות הציון הושגו ({n}), המעבר הרחוק ביותר ב־{d} מ׳.", "ok_guidance1": "נקודת הציון הושגה, מעבר ב־{d} מ׳.", "ok_ahead": "כל נקודת ציון שהגיע אליה הושגה ({n}), המעבר הרחוק ביותר ב־{d} מ׳.", "ok_target": "{s} הושגה: {d} מ׳, בשנייה {t}.",
            "ok_loops": "כל חוג עקב אחרי הפקודה שלו ({n}).", "ok_loops1": "{s} עקב אחרי הפקודה שלו.",
-           "ok_sensors": "שום דבר לא חריג בחיישנים ({n}).", "ok_sensors1": "שום דבר לא חריג ב־{s}.", "ok_actuators": "כל מפעיל זז כמו שנאמר לו ({n}).", "ok_actuators1": "{s} זז כמו שנאמר לו.", "ok_sixdof": "המודל הפיזיקלי עקבי: בלי קפיצות, שום דבר מחוץ לתחום, והמהירות שלו מתאימה למיקום.",
+           "ok_sensors": "שום דבר לא חריג בחיישנים ({n}).", "ok_sensors1": "שום דבר לא חריג ב־{s}.", "ok_actuators": "כל המפעילים ביצעו את הפקודות שלהם ({n}).", "ok_actuators1": "{s}: התנועה עקבה אחרי הפקודה.", "ok_sixdof": "המודל הפיזיקלי עקבי: בלי קפיצות, שום דבר מחוץ לתחום, והמהירות שלו מתאימה למיקום.",
            "well": "שום דבר לא חריג ב: {list}.", "share": "% מהזמן"},
 }
 RANK = {"error": 3, "limit": 2, "doubt": 1}

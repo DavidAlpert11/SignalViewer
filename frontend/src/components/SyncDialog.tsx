@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { momentText, momentFull } from "../moment";
 import { api, type SyncCandidate } from "../api";
 import { fileLabel, useApp } from "../store";
-import { fmtNum, useT } from "../i18n";
+import { fmtNum, ltr, useT } from "../i18n";
 import { Icon } from "../icons";
 import { useEscape } from "./Overlays";
 import SignalPicker from "./SignalPicker";
@@ -83,7 +83,7 @@ export default function SyncDialog() {
               <span className="hint"> · {t("syncCurrent", { s: fmtNum(me.timeOffset ?? 0, lang, 6) })}</span></div>
             <label className="afield"><span>{t("syncReference")}</span>
               <select value={ref} onChange={(e) => setRef(e.target.value)}>
-                {refs.map((r) => <option key={r.id} value={r.id}>{fileLabel(runs, r.id)}</option>)}
+                {refs.map((r) => <option key={r.id} value={r.id}>{ltr(fileLabel(runs, r.id), lang)}</option>)}
               </select></label>
           </div>
         </div>

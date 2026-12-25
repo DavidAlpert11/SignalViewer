@@ -49,15 +49,15 @@ S: Dict[str, Dict[str, Any]] = {
         "trk_cap": "Largest error {max} at {t} s; RMS {rms}.", "trk_cap_steps": " {n} steps, overshoot up to {o} % (at {to} s).", "trk_cap_steps1": " 1 step, overshoot {o} % (at {to} s).",
         "trk_hl": "{m} followed {s} with RMS error {rms} (max {max} at {t} s)", "trk_hl_fail": "{m} outside ±{tol} for {out} % of the time",
         "none_nav": "Fewer than two map objects with a position in the open files - nothing to compare.",
-        "nav_intro": "**Navigation errors against {ref}** ({why}); {n} objects compared on every sample, in north / east / down.",
-        "nav_intro_from": "**Differences from {ref}** ({why}); {n} objects compared on every sample, in north / east / down.",
+        "nav_intro": "**Navigation errors against {ref}** ({why}); {n} compared on every sample, in north / east / down.",
+        "nav_intro_from": "**Differences from {ref}** ({why}); {n} compared on every sample, in north / east / down.",
         "nav_guess": "{cls}{h}", "nav_chosen": "the chosen reference",
         "nav_cls": {"truth": "the truth in the recording", "gnss": "the GNSS in the recording - it has an error of its own", "precise": "the more precise receiver", "chosen": "kept with the recording"},
         "nav_alone": "no truth and no receiver to compare with: these are differences between the solutions, not errors",
         "qty": {"position": "Position", "velocity": "Velocity", "attitude": "Attitude"},
         "nav_head": ["Object", "Error", "RMS", "Mean", "95 %", "Max", "at (s)"],
         "nav_axis": "{c} - {q} error [{u}] against {ref}", "nav_hl": "{o}: {q} error up to {max} {u} (at {t} s), 95 % within {p95} {u}",
-        "nav_left": "Left out: {list}.",
+        "nav_left": "Left out: {list}.", "nav_comp": {}, "nav_far": {"horizontal error": "horizontal distance", "vertical error": "vertical distance", "3D error": "3D distance", "speed error (m/s)": "speed difference (m/s)"}, "nav_what": "Component", "nav_n1": "1 object", "nav_n": "{n} objects", "nav_no": {"no_velocity": "{o} has no velocity", "no_attitude": "{o} has no attitude of its own in angles", "no_origin": "{o} has no origin"},
         "none_st": "No state signals in the open files (a mode, phase or state - text values or a few whole-number levels).",
         "none_st_levels": "No signal named like a mode, phase or state. Signals with a few whole-number levels: {names} - write [[states {first}]] for one of them.",
         "st_intro": "**{name}** - {n} stretches, {c} changes{dropped}.", "st_dropped": " ({n} shorter than {min} s not listed)",
@@ -502,7 +502,7 @@ S: Dict[str, Dict[str, Any]] = {
             (r"never settles within ±(\S+) of (\S+) \(still outside at the end, (\S+) s\)",
              "לא מתייצב בתוך ±\u2066{0}\u2069 סביב \u2066{1}\u2069 (עדיין מחוץ בסוף, \u2066{2}\u2069 ש')"),
             (r"overshoot (\S+) % of the step (\S+) → (\S+)(?: at (\S+) s)? \((at most|more than) (\S+) %\)",
-             "חריגה (overshoot) \u2066{0}\u2069% מהמדרגה \u2066{1} → {2}\u2069{3} ({4}\u2066{5}\u2069%)"),
+             "חריגת יתר של \u2066{0}\u2069% מהמדרגה \u2066{1} → {2}\u2069{3} ({4}\u2066{5}\u2069%)"),
             (r"rise time \(10 → 90 %\) (\S+) s \((at most|more than) (\S+) s\)",
              "זמן עלייה (\u206610 → 90%\u2069) \u2066{0}\u2069 ש' ({1} \u2066{2}\u2069 ש')"),
             (r"never reaches 90 % of the step (\S+) → (\S+)", "לא מגיע ל־90% מהמדרגה \u2066{0} → {1}\u2069"),
@@ -527,18 +527,21 @@ S: Dict[str, Dict[str, Any]] = {
         "trk_units_diff": "{m} ביחידות {b} והפקודה שלו {s} ב-{a}, יחידות שאינן ממירות זו לזו: הושוו כמו שהם.",
         "error": "שגיאה (ציר ימני)", "not_settled": "לא התייצב ({n})",
         "trk_legend": "לא התייצב (n): n מהצעדים של הזוג לא התייצבו עד שהגיעה הפקודה הבאה או עד סוף ההקלטה.",
-        "trk_cap": "השגיאה הגדולה ביותר {max} בזמן {t} ש'; RMS {rms}.", "trk_cap_steps": " {n} צעדים, overshoot עד {o} % (בזמן {to} ש').", "trk_cap_steps1": " צעד אחד, overshoot {o} % (בזמן {to} ש').",
+        "trk_cap": "השגיאה הגדולה ביותר {max} בזמן {t} ש'; RMS {rms}.", "trk_cap_steps": " {n} צעדים, חריגת יתר עד {o} % (בזמן {to} ש').", "trk_cap_steps1": " צעד אחד, overshoot {o} % (בזמן {to} ש').",
         "trk_hl": "{m} עקב אחרי {s} בשגיאת RMS {rms} (מרבית {max} בזמן {t} ש')", "trk_hl_fail": "{m} מחוץ ל-±{tol} ב-{out} % מהזמן",
         "none_nav": "פחות משני אובייקטים עם מיקום בקבצים הפתוחים - אין מה להשוות.",
-        "nav_intro": "**שגיאות ניווט מול {ref}** ({why}); {n} אובייקטים מושווים על כל הדגימות, בצפון / מזרח / מטה.",
-        "nav_intro_from": "**הפרשים מ־{ref}** ({why}); {n} אובייקטים מושווים על כל הדגימות, בצפון / מזרח / מטה.",
+        "nav_intro": "**שגיאות ניווט מול {ref}** ({why}); {n} על כל הדגימות, בצפון / מזרח / מטה.",
+        "nav_intro_from": "**הפרשים מ־{ref}** ({why}); {n} על כל הדגימות, בצפון / מזרח / מטה.",
         "nav_guess": "{cls}{h}", "nav_chosen": "הייחוס שנבחר",
         "nav_cls": {"truth": "האמת שבהקלטה", "gnss": "ה־GNSS שבהקלטה - יש לו שגיאה משלו", "precise": "המקלט המדויק יותר", "chosen": "נשמר עם ההקלטה"},
         "nav_alone": "אין אמת ואין מקלט להשוות אליהם: אלה הפרשים בין הפתרונות, לא שגיאות",
         "qty": {"position": "מיקום", "velocity": "מהירות", "attitude": "זוויות"},
         "nav_head": ["אובייקט", "שגיאה", "RMS", "ממוצע", "95 %", "מרבית", "בזמן (ש')"],
         "nav_axis": "{c} - שגיאת {q} [{u}] מול {ref}", "nav_hl": "{o}: שגיאת {q} עד {max} {u} (בזמן {t} ש'), 95 % בתוך {p95} {u}",
-        "nav_left": "לא הושוו: {list}.",
+        "nav_left": "לא הושוו: {list}.", "nav_no": {"no_velocity": "ל־{o} אין מהירות", "no_attitude": "ל־{o} אין זוויות משלו", "no_origin": "ל־{o} אין נקודת מוצא"},
+        "nav_far": {"horizontal error": "מרחק אופקי", "vertical error": "מרחק אנכי", "3D error": "מרחק תלת־ממדי", "speed error (m/s)": "הפרש מהירות (מ׳/שנ׳)"}, "nav_what": "רכיב", "nav_n1": "אובייקט אחד, בהשוואה", "nav_n": "{n} אובייקטים, בהשוואה",
+        "nav_comp": {"Δnorth": "הפרש צפון", "Δeast": "הפרש מזרח", "Δdown": "הפרש מטה", "Δup": "הפרש מעלה", "horizontal error": "שגיאה אופקית", "vertical error": "שגיאה אנכית", "3D error": "שגיאה תלת־ממדית",
+                     "Δv north": "הפרש מהירות צפון", "Δv east": "הפרש מהירות מזרח", "Δv down": "הפרש מהירות מטה", "speed error (m/s)": "שגיאת מהירות (מ׳/שנ׳)", "Δroll": "הפרש גלגול", "Δpitch": "הפרש עלרוד", "Δyaw": "הפרש סבסוב"},
         "none_st": "אין בקבצים הפתוחים סיגנלי מצב (מוד, שלב או מצב - ערכי טקסט או כמה רמות שלמות).",
         "none_st_levels": "אין סיגנל ששמו כמו מוד, שלב או מצב. סיגנלים עם כמה רמות שלמות: {names} - כתבו [[states {first}]] לאחד מהם.",
         "st_intro": "**{name}** - {n} קטעים, {c} מעברים{dropped}.", "st_dropped": " ({n} קצרים מ-{min} ש' לא ברשימה)",
@@ -1016,6 +1019,17 @@ def fmt(v, digits: str = "") -> str:
 
 def pct(v: Optional[float]) -> str:
     return "—" if v is None else ("%.3g %%" % (v * 100) if v * 100 < 10 else "%.0f %%" % (v * 100))
+
+
+_NOT_TEXT = re.compile(r"(```.*?```|`[^`\n]*`|\]\([^)\n]*\)|\[\[[^\]\n]*\]\]|<[^>\n]*>|^##[^\n]*$|[\u2066\u2068][^\u2069\n]*\u2069)", re.S | re.M)
+
+
+def hold_names(text: str, files: Sequence[str]) -> str:
+    """Hebrew text with files' names (and the application's own, with its version) in it: each is held from left to right, or it
+    joins the number beside it - "ניסוי_3.csv, 230 s" was read "230.3". Code, links, headings (their anchors) and what is held
+    already stay as they are. The one place: every ready part's text goes through it (expand_all)."""
+    rx = re.compile(r"(?<![\w/\\])(?:%s)(?!\w)" % "|".join([re.escape(n) for n in sorted({f for f in files if re.search(r"\.\w{1,8}$", f)}, key=len, reverse=True)] + [r"Signal Viewer(?: v?\d+(?:\.\d+)+)?"]))
+    return "".join(x if k % 2 else rx.sub(lambda m: "\u2066%s\u2069" % m.group(0), x) for k, x in enumerate(_NOT_TEXT.split(text)))
 
 
 def secs(v: Optional[float]) -> str:

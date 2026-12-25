@@ -403,7 +403,7 @@ flight. Nothing is copied; each file keeps its own rate.
   along its course over ground and pitches it by its climb (roll unknown; below *Hold the heading below*,
   1 m/s by default, the heading stays as it was, so a hovering drone does not spin); *from <object>*
   borrows the angles of another object - use it when the receiver rides on that vehicle. Either way the
-  icon is drawn as an outline and its chip says *by its way* or *borrowed*.
+  icon is drawn as an outline and its chip says *heading from motion* or *borrowed*.
 - **How to name your signals** so the guess just works: one prefix per object,
   `<object>.lat / lon / alt / roll / pitch / yaw`, sub-groups allowed (`<object>.att.roll`,
   `<object>.pos.lat`); aliases work too (latitude, lng, altitude, phi / theta / psi, heading). The words

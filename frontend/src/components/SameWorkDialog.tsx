@@ -2,7 +2,7 @@ import { DATA_EXTS } from "../values";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { pickPath, useApp } from "../store";
-import { translate, useT } from "../i18n";
+import { translate, ltr, useT } from "../i18n";
 import { Icon } from "../icons";
 import { useEscape } from "./Overlays";
 import { crossFileOf, DERIVED, homeRun } from "../peers";
@@ -117,7 +117,7 @@ export default function SameWorkDialog() {
                 <select value={path} onChange={(e) => choose(e.target.value)} aria-label={t("newFile")}>
                   {!path && <option value="">{t("sameWorkChoose")}</option>}
                   {others.length > 0 && <optgroup label={t("sameWorkOpenFiles")}>
-                    {others.map((r) => <option key={r.id} value={`run:${r.id}`}>{r.name}</option>)}
+                    {others.map((r) => <option key={r.id} value={`run:${r.id}`}>{ltr(r.name, lang)}</option>)}
                   </optgroup>}
                   {cands.length > 0 && <optgroup label={t("sameWorkNewFiles")}>
                     {cands.map((c) => <option key={c.path} value={`path:${c.path}`}>{c.name} · {dateOf(c.mtime)}{c.similar ? "" : " ·  ≠"}</option>)}

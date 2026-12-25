@@ -1,6 +1,7 @@
 import type { RunInfo } from "./api";
 import { fmtDistance as fmtDistanceUnits } from "./mapDefaults";
 import type { MapObject } from "./store";
+import { unheld } from "./i18n/held";
 import { detectObjects } from "./objectDetect";
 
 /* Which signals of a file give a map object's position and attitude, guessed from their names. */
@@ -218,6 +219,7 @@ const RTL = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\uFB1D-\uFDFF\uFE70-\uFEFF]
  *  right): a right-to-left text (Hebrew, Arabic) has its runs reversed and the characters of its
  *  RTL runs reversed, while numbers and Latin words keep their own order ("מטוס 12" stays readable). */
 export function visualOrder(text: string): string {
+  text = unheld(text);                                    // (such drawing would show the marks themselves)
   if (!RTL.test(text)) return text;
   const runs = text.match(/[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\uFB1D-\uFDFF\uFE70-\uFEFF]+|[^\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\uFB1D-\uFDFF\uFE70-\uFEFF]+/g) ?? [text];
   const mirror: Record<string, string> = { "(": ")", ")": "(", "[": "]", "]": "[", "<": ">", ">": "<" };
@@ -245,8 +247,8 @@ export function bearing(lat1: number, lon1: number, lat2: number, lon2: number):
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 /** Metres as "850 m" / "12.35 km". */
-export function fmtDistance(m: number, lang: string): string {
-  return fmtDistanceUnits(m, lang);                // P8: metres / km or feet / NM - mapDefaults.ts is the one formatter
+export function fmtDistance(m: number, lang: string, sign = false): string {
+  return fmtDistanceUnits(m, lang, undefined, sign);                // P8: metres / km or feet / NM - mapDefaults.ts is the one formatter
 }
 
 /** §7b (a 404 on /api/object_track in the owner's GPU run): its position is in files open now - a map redrawn

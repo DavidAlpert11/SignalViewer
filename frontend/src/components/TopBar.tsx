@@ -402,7 +402,7 @@ export function PlotTabs() {
                 <input autoFocus defaultValue={tab.name} placeholder={name} onClick={(e) => e.stopPropagation()}
                   onBlur={(e) => { actions.renameTab(tab.id, e.target.value.trim()); setEditing(null); }}
                   onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setEditing(null); }} />
-              ) : <span title={[checkHint(tab, t), owner && fileLabel(runs, owner.id)].filter(Boolean).join("\n") || undefined}>{name}{owner && <bdi className="tab-file">{shortFile(fileLabel(runs, owner.id))}</bdi>}</span>}
+              ) : <span title={[checkHint(tab, t), owner && fileLabel(runs, owner.id)].filter(Boolean).join("\n") || undefined}>{name}{owner && <span className="tab-file"><bdi>{shortFile(fileLabel(runs, owner.id))}</bdi></span>}</span>}
               <span className="x" role="button" aria-label={t("closeTab")} title={t("closeTab")}
                 onClick={(e) => { e.stopPropagation(); actions.closeTab(tab.id); }}><Icon.X width={12} height={12} /></span>
             </div>

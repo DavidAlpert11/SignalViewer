@@ -107,7 +107,8 @@ def _relate(sig, P, S, what: str, with_vel: bool, **extra) -> Series:
 
 
 def comparable(P: Dict, others: Sequence[Dict]) -> Dict[str, Dict]:
-    """What each quantity can compare: {"reason"} when the reference cannot, and the objects left out with why."""
+    """What each quantity can compare: {"reason"} when the reference cannot, and the objects left out with why - each with its `code`
+    (no_velocity / no_attitude / no_origin), which a report says in its own language."""
     def has_vel(o):
         return bool(_pick(o, "vn") and _pick(o, "ve"))
 
@@ -115,16 +116,16 @@ def comparable(P: Dict, others: Sequence[Dict]) -> Dict[str, Dict]:
         return o.get("attitude") == "angles" and all(_pick(o, r) for r in ("roll", "pitch", "yaw"))
     out: Dict[str, Dict] = {"position": {"left_out": []}, "velocity": {"left_out": []}, "attitude": {"left_out": []}}
     if not has_vel(P):
-        out["velocity"]["reason"] = f"{P['name']} has no velocity"
+        out["velocity"].update(reason=f"{P['name']} has no velocity", code="no_velocity")
     else:
-        out["velocity"]["left_out"] = [{"object": o["name"], "why": f"{o['name']} has no velocity"} for o in others if not has_vel(o)]
+        out["velocity"]["left_out"] = [{"object": o["name"], "why": f"{o['name']} has no velocity", "code": "no_velocity"} for o in others if not has_vel(o)]
     if not euler(P):
-        out["attitude"]["reason"] = f"{P['name']} has no attitude of its own in angles"
+        out["attitude"].update(reason=f"{P['name']} has no attitude of its own in angles", code="no_attitude")
     else:
-        out["attitude"]["left_out"] = [{"object": o["name"], "why": f"{o['name']} has no attitude of its own in angles"} for o in others if not euler(o)]
+        out["attitude"]["left_out"] = [{"object": o["name"], "why": f"{o['name']} has no attitude of its own in angles", "code": "no_attitude"} for o in others if not euler(o)]
     for o in others:
         if o["pos"] in ("ned", "enu") and not o.get("origin"):
-            out["position"]["left_out"].append({"object": o["name"], "why": f"{o['name']} has no origin"})
+            out["position"]["left_out"].append({"object": o["name"], "why": f"{o['name']} has no origin", "code": "no_origin"})
     return out
 
 
@@ -188,5 +189,5 @@ def compare(sig: Callable[[str], Series], objects: Sequence[Dict], reference: st
             else:
                 values[q][o["name"]] = {r: sig(_id(o, r)) for r in ("roll", "pitch", "yaw")}
     return {"reference": reference, "frame": frame, "values": values, "errors": errors, "stats": stats,
-            "reasons": {q: can[q]["reason"] for q in what if can[q].get("reason")},
+            "reasons": {q: can[q]["reason"] for q in what if can[q].get("reason")}, "codes": {q: can[q]["code"] for q in what if can[q].get("reason")},
             "left_out": {q: can[q]["left_out"] for q in what if can[q]["left_out"]}}

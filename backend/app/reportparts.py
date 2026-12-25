@@ -18,7 +18,7 @@ from svcore import against_noise as an
 from svcore import reportparts as rp
 from svcore.time_axis import is_clock, say_clocks
 from svcore.verdicts import fmt_row
-from app.reportparts_base import (dist, fmt, KNOWN, NumberError, WordsError, _label, _name, options, PALETTE, Part, PartError, run_color, pct, _runs, run_label, run_tag, S,
+from app.reportparts_base import (dist, fmt, hold_names, KNOWN, NumberError, WordsError, _label, _name, options, PALETTE, Part, PartError, run_color, pct, _runs, run_label, run_tag, S,
                                   secs, _sig, sig_line, table, UNITS)
 from app.reportparts_messages import (byte_streams, find_streams, messages)
 from app import reportparts_gaps as _gaps
@@ -209,7 +209,7 @@ def navigation(p: Part, rids: List[str], arg: str, o: Dict):
         for (q, c), lines in acc.items():
             # the noisiest underneath, the smooth ones on top - a receiver's noise must not hide an estimate's error
             lines = sorted(lines, key=lambda x: -float(np.nanstd(np.diff(np.asarray(x[1][1], dtype=np.float64)))) if len(x[1][1]) > 2 else 0.0)
-            p.plot(S_["nav_axis"].format(c=c, q=S_["qty"][q], u=UNITS[q], ref=" / ".join(dict.fromkeys(refs))),
+            p.plot(S_["nav_axis"].format(c=S_["nav_comp"].get(c, c), q=S_["qty"][q], u=UNITS[q], ref=" / ".join(dict.fromkeys(refs))),
                    [sig_line(p.series("%s %s" % (lab, c), *ts), lab, k) for k, (lab, ts) in enumerate(lines)] + (_gaps.mode_line(p, rids[0]) if len(rids) == 1 else []))
 
 
@@ -219,14 +219,16 @@ def _navigation(p: Part, objs: List[dict], ref: dict, why: str, o: Dict, file: s
     what = o.get("what") or ["position", "velocity", "attitude"]
     res = compare(lambda sid: _sig(st, sid), objs, ref["name"], None, what, "ned")
     named = (lambda n: "%s: %s" % (file, n)) if file else (lambda n: n)
-    p.say(S_["nav_intro_from" if ref["cls"] != "truth" else "nav_intro"].format(ref=named(ref["name"]), why=why, n=len(objs) - 1))
+    far = {} if ref["cls"] == "truth" else S_["nav_far"]     # from what is no truth it is a distance, not an error
+    comp = lambda c: far.get(c) or S_["nav_comp"].get(c, c)                # noqa: E731  (the library's names are English; the page says them in its language)
+    p.say(S_["nav_intro_from" if ref["cls"] != "truth" else "nav_intro"].format(ref=named(ref["name"]), why=why, n=S_["nav_n1"] if len(objs) == 2 else S_["nav_n"].format(n=len(objs) - 1)))
     for q in what:
         rows = [r for r in res["stats"] if r["qty"] == q]
         if not rows:
             continue
         u = UNITS[q]
         p.say("**%s** [%s]" % (S_["qty"][q], u))
-        p.say(table(S_["nav_head"], [[named(r["object"]), r["comp"], fmt(r["rms"]), fmt(r["mean"]), fmt(r["p95_abs"]), fmt(r["max_abs"]), secs(r["t_max_abs"])] for r in rows]))
+        p.say(table([S_["nav_head"][0], S_["nav_what"] if far else S_["nav_head"][1], *S_["nav_head"][2:]], [[named(r["object"]), comp(r["comp"]), fmt(r["rms"]), fmt(r["mean"]), fmt(r["p95_abs"]), fmt(r["max_abs"]), secs(r["t_max_abs"])] for r in rows]))
         # a highlight per object (its largest component); the worst object of this quantity plotted
         by: Dict[str, List[dict]] = {}
         for r in rows:
@@ -241,8 +243,9 @@ def _navigation(p: Part, objs: List[dict], ref: dict, why: str, o: Dict, file: s
             for ob in obs:
                 if c in res["errors"][q][ob]:
                     acc.setdefault((q, c), []).append((named(ob), res["errors"][q][ob][c]))
-    left = ["%s (%s)" % (x.get("object"), x.get("why") or x.get("reason") or "") for q in res.get("left_out", {}).values() for x in q]
-    reasons = ["%s: %s" % (S_["qty"].get(q, q), r) for q, r in res.get("reasons", {}).items()]
+    why_ = lambda o, c: S_["nav_no"][c].format(o="\u2068%s\u2069" % o)            # noqa: E731
+    left = [why_(x["object"], x["code"]) for q in res.get("left_out", {}).values() for x in q]
+    reasons = ["%s: %s" % (S_["qty"].get(q, q), why_(ref["name"], c)) for q, c in res.get("codes", {}).items()]
     if left or reasons:
         p.say(S_["nav_left"].format(list="; ".join(reasons + left)))
 
@@ -1726,6 +1729,13 @@ def expand_all(store, text: str, items: List[dict], lang: str, final: bool = Fal
     n0 = len(items)
     try:
         out, extra = _expand_all(store, text, items, lang, final, extra, foldable)
+        if lang == "he":
+            files = [os.path.basename(str(store.get(r).run.file_path or "")) or store.get(r).name for r in store.runs] if hasattr(store, "runs") else []
+            files += [store.get(r).name for r in store.runs] if hasattr(store, "runs") else []
+            out = hold_names(out, files)
+            for it in items[n0:]:
+                for q in it.get("plots") or []:
+                    q["title"], q["caption"] = hold_names(str(q.get("title") or ""), files), hold_names(str(q.get("caption") or ""), files)
         if clocked:                                      # a clock's time is read as one, wherever a part wrote it
             out = say_clocks(out)
             for it in items[n0:]:

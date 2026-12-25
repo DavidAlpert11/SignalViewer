@@ -4,7 +4,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { ReportScan } from "../api";
 import { useApp } from "../store";
-import { useT, type TKey } from "../i18n";
+import { ltr, useT, type TKey } from "../i18n";
 import { prompt } from "./Overlays";
 import { sweepForReport } from "../reportDoc";
 import { mapKinds } from "../mapProfile";
@@ -130,7 +130,7 @@ export default function ReportParts({ block, ready, selected, own_ }: { block: (
           {c.id === "compare" && scan.files.length >= 2 && (
             <label className="afield rd-choice"><span>{t("rpBaseline")}</span>
               <select value={choice.base ?? scan.base ?? scan.files[0].name} onChange={(e) => setChoice({ ...choice, base: e.target.value })}>
-                {scan.files.map((f) => <option key={f.id} value={f.name}>{f.name}{f.name === scan.base ? ` - ${t("rpGuessed")}` : ""}</option>)}
+                {scan.files.map((f) => <option key={f.id} value={f.name}>{ltr(f.name, lang)}{f.name === scan.base ? ` - ${t("rpGuessed")}` : ""}</option>)}
               </select></label>
           )}
           {c.id === "compare" && scan.files.length >= 2 && (

@@ -24,6 +24,7 @@ import { findLabel, findIn, onSomeMap, runFind } from "../found";
 import { applySyncOffset } from "../sync";
 import { openMenu, prompt } from "./Overlays";
 import { pickPath } from "../store";
+import { openRecordings, tabRun } from "../tabRun";
 import { describeTransform } from "../transforms";
 import { SIGNAL_MIME } from "./PlotView";
 import { api } from "../api";
@@ -534,6 +535,15 @@ export default function DataPanel() {
   // recording's files folded under it
   const fileSel = useApp((s) => s.fileSel);
   const fileSelSet = useMemo(() => new Set(fileSel), [fileSel]);
+  // several recordings open: the list stands on the one the tab in front is of, as the line, the strip and Checks do (tabRun.ts)
+  const front = useApp((s) => { const tb = activeTab(s.ws); return tb.check && openRecordings(s.runs).length > 1 ? tabRun(tb, s.runs) : null; });
+  const rowsNow = useRef(rows);
+  rowsNow.current = rows;
+  useEffect(() => {
+    if (!front) return;
+    const all = rowsNow.current, k = all.findIndex((r) => r.kind === "run" && r.run.id === front);
+    if (k >= 0) treeRef.current?.scrollTo({ top: all.slice(0, k).reduce((h, r) => h + r.h, 0) });
+  }, [front]);
   const offerUp = useApp((s) => s.toasts.some((x) => x.key === "rg-offer"));
   const joinHintsAll = useApp((s) => s.joinHints);
   const joinHints = offerUp ? [] : joinHintsAll;

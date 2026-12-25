@@ -7,6 +7,7 @@ import type { C } from "./globe3dParts";
  *  has its own length). `onAbove`: the camera came to look straight down, or level from the side, or no longer does. */
 export default function MapScale({ cz, widget, onAbove }: { cz: C; widget: import("cesium").CesiumWidget; onAbove: (down: boolean, level: boolean) => void }) {
   const imperial = useApp((s) => s.mapPrefs.units === "imperial");
+  const lang = useApp((s) => s.lang);
   const [bar, setBar] = useState<{ w: number; text: string; north: number } | null>(null);
   const told = useRef("");
   useEffect(() => {
@@ -18,7 +19,7 @@ export default function MapScale({ cz, widget, onAbove }: { cz: C; widget: impor
       if (down && h) {
         const dist = Math.max(1, at.height - (widget.scene.globe.getHeight(at) ?? 0));
         const fovy = (c.frustum as import("cesium").PerspectiveFrustum).fovy ?? 0.7;
-        next = { ...scaleOf((2 * dist * Math.tan(fovy / 2)) / h, imperial), north: Math.round(-cz.Math.toDegrees(c.heading)) };
+        next = { ...scaleOf((2 * dist * Math.tan(fovy / 2)) / h, imperial, lang), north: Math.round(-cz.Math.toDegrees(c.heading)) };
       }
       const key = JSON.stringify([down, level, next]);
       if (key === told.current) return;                     // (after every frame: React hears only a change)

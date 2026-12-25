@@ -90,7 +90,9 @@ const ITEM = '[role^="menuitem"]:not(:disabled)';
 export function openMenu(e: React.MouseEvent, items: MenuItem[]) {
   e.preventDefault();
   e.stopPropagation();
-  useApp.setState({ menu: { x: e.clientX, y: e.clientY, items } });
+  // a button's own menu opens under it, never over it; a right-click's where it was clicked
+  const el = e.type === "click" ? (e.currentTarget as HTMLElement | null)?.closest?.("button") : null, r = el?.getBoundingClientRect();
+  useApp.setState({ menu: r && r.height > 0 && r.height < 80 ? { x: r.left, y: r.bottom + 4, items } : { x: e.clientX, y: e.clientY, items } });
 }
 
 export function ContextMenu() {
