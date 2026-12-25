@@ -123,6 +123,7 @@ export const en = {
   nzDigits: "beyond its digits",
   nzConstant: "another constant",
   nzBrief: "a sample or two",
+  nzLevel: "only noise, at one level",
   nzStep: "one step, now and then",
   nzUnknown: "cannot tell",
   nzShort: "cannot tell: too few samples to know its noise",

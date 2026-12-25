@@ -55,3 +55,11 @@ def test_a_model_against_its_test_is_on_one_clock(reports):
     m = re.search(r"✖ flight_attitude_doublets\.bin · .+? at ([\d.]+) s · outside ([\d.]+) – ([\d.]+) s", top)
     assert m and 95 <= float(m.group(2)) <= float(m.group(1)) <= float(m.group(3)) <= 200, top
     assert "Differences between the files" not in reports["svf"]
+
+
+def test_a_persons_own_navigation_limit_is_named_with_the_rule():
+    from app.reportparts_method import _own_nav
+    from svcore import chain as ch
+    assert _own_nav(dict(ch.DEFAULTS), "en") == ""
+    said = _own_nav({**ch.DEFAULTS, "navErr": 5.0}, "en")
+    assert "your own limits" in said and "5 m" in said

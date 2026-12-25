@@ -218,6 +218,9 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
             S_["pa_already_one"].format(name=short_name(x["name"], TEXT_NAME), t=_when(x, S_)) for x in res["already"])))
     same = [x["name"] for x in res["same"]]
     p.say(S_["pa_same"].format(n=len(same), list=_list(same, 12) if same else "—"))
+    noise = [x["name"] for x in res["same"] if x.get("onlyNoise")]   # no course in either run to compare
+    if noise:
+        p.say(S_["pa_only_noise"].format(n=len(noise), list=_list(noise, 12)))
     apart = [x["name"] for x in res["same"] if x.get("unrelated")]   # 'the same' of level and spread only
     if apart:
         p.say(S_["pa_unrelated"].format(n=len(apart), list=_list(apart, 12)))

@@ -644,6 +644,7 @@ export const en = {
   pvNoteFromStart: "apart from the first sample",
   pvNoteShort: "differs for single samples {n} times, first at {t} s - too short to count as a parting",
   pvNoteShortOnce: "differs for a single sample at {t} s - too short to count as a parting",
+  pvNoteOnlyNoise: "Nothing but noise in both runs - only their level and scatter were compared",
   pvNoteUnrelated: "A and B share no common variation - only their level and spread can be compared",
   pvNotePseudo: "not a recorded signal - the two runs' attitudes compared (no plot)",
   pvThresholdAt: "crossed {v}",

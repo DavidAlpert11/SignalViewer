@@ -124,6 +124,7 @@ export const he: typeof en = {
   nzDigits: "מעבר לספרות שנכתבו",
   nzConstant: "קבוע אחר",
   nzBrief: "דגימה או שתיים",
+  nzLevel: "רק רעש, באותה רמה",
   nzStep: "מדרגה אחת, מדי פעם",
   nzUnknown: "אי אפשר לדעת",
   nzShort: "אי אפשר לדעת: מעט מדי דגימות כדי לדעת מה הרעש שלו",

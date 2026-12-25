@@ -8,6 +8,7 @@ from typing import Any, Dict, List
 
 from app.reportparts_base import Part, table
 from svcore import chain as ch
+from svcore.reference import LEFT, OVER_GNSS
 
 W: Dict[str, Dict[str, Any]] = {
     "en": {
@@ -64,7 +65,7 @@ W: Dict[str, Dict[str, Any]] = {
             "signs1": "the signs and sizes usual for a stable airframe", "signs0": "signs not judged (an airframe unstable by design)",
             "sensors": "bias: altitude {biasAlt} m, heading {biasHeading}°, speed {biasSpeed} m/s, range {biasRange} m, position {biasPos} m; "
                        "delay {sensorLag} s; gap {sensorGap} s; IMU bias: gyro {biasGyro}, accelerometer {biasAcc} m/s²; scale factor within {scaleErr} %",
-            "navigation": "a position is far when it is worse than the vehicle's GNSS usually is, or than the solution itself at its quietest; velocity, attitude and jumps against what is usual in the recording{own}; a test ratio over its gate ≤ {innovShare} % of the time",
+            "navigation": "error against the truth for 1 s or more ≤ {overGnss} × what the vehicle's GNSS usually is off (95 % of its fixes), or with no GNSS ≤ {left} × the solution's own in its quietest part; velocity and attitude ≤ {left} × their own in their quietest part, and no steady offset; a jump ≤ the way flown in that step, or 7 × its usual scatter; position, velocity, IMU and gyros against each other by what is usual in the recording{own}; a test ratio over its gate ≤ {innovShare} % of the time",
             "guidance": "not following: off by more than {trkFrac} % of the command's range for {trkMin} s or more (an error from {trkErr} s; a steady delay up to {trkDelay} s is taken out first); overshoot ≤ {overshoot} %; "
                         "waypoint within {wpRadius} m, in order; altitude at it within {wpAltErr} m; cross-track ≤ {xtrack} m; a circle within {orbitErr} m of its own; "
                         "a turn the vehicle can fly at {rollMax}° of roll; miss ≤ {miss} m; an acceleration command within {accErr} % of its span of the acceleration achieved; "
@@ -121,7 +122,7 @@ W: Dict[str, Dict[str, Any]] = {
             "signs1": "הסימנים והגדלים הרגילים לכלי יציב", "signs0": "הסימנים אינם נשפטים (כלי לא יציב בתכנון)",
             "sensors": "הטיה: גובה {biasAlt} מ', כיוון {biasHeading}°, מהירות {biasSpeed} מ'/ש', טווח {biasRange} מ', מיקום {biasPos} מ'; "
                        "השהיה {sensorLag} ש'; פער {sensorGap} ש'; הטיית IMU: ג'ירו {biasGyro}, מד תאוצה {biasAcc} מ'/ש'²; קנה מידה בתוך {scaleErr} %",
-            "navigation": "מיקום רחוק כשהוא גרוע ממה שה-GNSS של הכלי בדרך כלל, או מהפתרון עצמו בקטע השקט ביותר שלו; מהירות, זוויות וקפיצות מול מה שרגיל בהקלטה{own}; יחס בדיקה מעל השער ≤ {innovShare} % מהזמן",
+            "navigation": "שגיאה מול האמת במשך שנייה או יותר ≤ פי {overGnss} מהשגיאה הרגילה של ה-GNSS של הכלי (95 % מהמדידות שלו), ובלי GNSS ≤ פי {left} מזו של הפתרון עצמו בקטע השקט ביותר שלו; מהירות וזוויות ≤ פי {left} משלהן בקטע השקט ביותר, ובלי היסט קבוע; קפיצה ≤ הדרך שעברה באותו צעד, או פי 7 מהפיזור הרגיל שלה; מיקום, מהירות, IMU וג'ירו זה מול זה לפי מה שרגיל בהקלטה{own}; יחס בדיקה מעל השער ≤ {innovShare} % מהזמן",
             "guidance": "לא עוקב: סטייה של יותר מ-{trkFrac} % מטווח הפקודה למשך {trkMin} ש' ומעלה (שגיאה מ-{trkErr} ש'; השהיה קבועה עד {trkDelay} ש' מנוכה קודם); חריגה ≤ {overshoot} %; "
                         "נקודת ציון בתוך {wpRadius} מ', לפי הסדר; הגובה בה בתוך {wpAltErr} מ'; סטייה מהקו ≤ {xtrack} מ'; הקפה בתוך {orbitErr} מ' מהמעגל שלה; "
                         "פנייה שהכלי יכול לטוס בגלגול של {rollMax}°; החטאה ≤ {miss} מ'; פקודת תאוצה בתוך {accErr} % מהטווח שלה מהתאוצה שהושגה; "
@@ -167,7 +168,8 @@ def method(p: Part, files: List[str], L: str):
         elif s == "mission":
             judge = V["judge"]["mission"].format(**{k: _n(v) for k, v in site["limits"].items()}) if site else V["judge"]["mission0"]
         else:
-            judge = V["judge"][s].format(**{**o, "own": _own_nav(runs[0]["options"], L)})
+            judge = V["judge"][s].format(**{**o, "own": _own_nav(runs[0]["options"], L),
+                                              "overGnss": _n(OVER_GNSS), "left": _n(LEFT)})
         rows.append([STAGE[L][s], got, V["how"][s], judge, "" if have and len(have) == len(runs) else record_words(ch.RECORD[s], L)])
     p.say(table(V["head"], rows))
     p.say(V["status"])

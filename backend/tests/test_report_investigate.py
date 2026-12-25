@@ -583,7 +583,7 @@ def test_the_names_not_matched_one_to_one_are_said_as_the_cli_says_them(tmp_path
     assert "also differ, as any two recordings' dates do: RMC.date [d]" in cli
 
 
-@pytest.mark.parametrize("lang,words", [("en", "No signal left its own noise."), ("he", "אף סיגנל לא יצא מהרעש של עצמו.")])
+@pytest.mark.parametrize("lang,words", [("en", "Nothing but noise in both runs"), ("he", "רק רעש בשתי הריצות")])
 def test_the_part_says_two_noise_floors_are_within_their_noise(lang, words):
     rng = np.random.default_rng(3)
     t = np.arange(0, 60, 0.01)
@@ -591,7 +591,8 @@ def test_the_part_says_two_noise_floors_are_within_their_noise(lang, words):
     a = _pushed(s, "floor_a", t, {"n": rng.normal(0, 1, len(t)), "x": np.sin(t)})
     b = _pushed(s, "floor_b", t, {"n": rng.normal(0, 1, len(t)), "x": np.sin(t)})
     md, _ = expand_all(s, "⟦0⟧", [{"kind": "part", "part": "parted", "arg": "floor_a floor_b", "opts": [], "runs": [a, b]}], lang)
-    assert md.count(words) == 1 and "share no common" not in md
+    assert md.count(words) == 1 and re.search(re.escape(words) + r".*\(1\): n", md)        # said once, of `n` only
+    assert "share no common" not in md
 
 
 @pytest.mark.parametrize("length", [60, 200])
