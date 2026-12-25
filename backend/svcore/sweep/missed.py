@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from svcore.sweep.derived import hold_mask
-from svcore.sweep.evaluate import _OPS, Prepared, QuestionError, _condition_in, _goal_blank, answer, is_ready, prepare
+from svcore.sweep.evaluate import _OPS, Prepared, QuestionError, _condition_in, _goal_blank, answer, is_ready, off_branch, prepare
 
 MOST = 50                                    # scenarios listed (the count is whole)
 
@@ -45,6 +45,8 @@ def rows_ok(p: Prepared, q: Dict) -> Optional[np.ndarray]:
             scope = hold_mask(p.df, c.get("where"))
             if scope is not None:
                 good = good | ~np.asarray(scope, bool)
+        if q.get("options") and c.get("in") is None:       # (a result its design choice never gives is not asked of it)
+            good = good | off_branch(p, q, col)[p.set_id]
         ok = ok | good if any_of else ok & good
     return ok & ~_goal_blank(p, q)
 

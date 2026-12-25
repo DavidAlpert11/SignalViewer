@@ -700,10 +700,32 @@ def _condition_in(p: Prepared, col: Any, values: Any) -> Dict:
     return {"ok": ok, "worst": w, "margin": w - 0.5, "passed": w, "needed": np.ones(p.n_sets)}
 
 
-def _branch_scoped(p: Prepared, c: Dict, r: Dict) -> Dict:
+def off_branch(p: Prepared, q: Dict, col: Any) -> np.ndarray:
+    """SX3: per set - its design choice never gives this result (an output only another choice has): no run of that choice has a number of it.
+    One run with "n/a" where its neighbours have numbers is a missing result, whatever is a design choice. A table joined to others is no
+    choice of a design: what it did not measure is not known."""
+    out = np.zeros(p.n_sets, bool)
+    if col in p.set_cols or col not in p.df.columns or not (q.get("options") or q.get("_branch")):
+        return out
+    has = np.bincount(p.set_id, weights=np.isfinite(pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float)).astype(float), minlength=p.n_sets) > 0
+    if q.get("_branch"):                                   # (the rows of one choice)
+        return out if has.any() else ~out
+    from svcore.sweep.options import leaves
+    from svcore.sweep.transfer import _match
+    first, src = p.df.iloc[p.first_row], source_of(p.df)
+    for path in leaves(q["options"]):
+        own = [(c, v) for c, v in path if c != src and c in first.columns]
+        if own:
+            mine = np.logical_and.reduce([np.asarray(_match(first[c], v), bool) for c, v in own])
+            if not has[mine].any():
+                out |= mine
+    return out
+
+
+def _branch_scoped(p: Prepared, c: Dict, r: Dict, q: Dict) -> Dict:
     """SX3: a set outside the condition's branch (`branch`: "controller=PID / filter_type=A" or its start), or whose
-    every run has no value of its column (an output only another branch has), is not judged by it - it passes."""
-    skip = ~np.isfinite(np.asarray(r["worst"], dtype=float))
+    design choice never gives its column (`off_branch`), is not judged by it - it passes."""
+    skip = off_branch(p, q, c.get("column"))
     want = str(c.get("branch") or "")
     if want:
         out = np.zeros(p.n_sets, bool)
@@ -852,7 +874,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
         check_cancelled()
         r = _condition(p, c)
         if q.get("options"):                             # SX3: design choices - where a condition does not apply
-            r = _branch_scoped(p, c, r)
+            r = _branch_scoped(p, c, r, q)
         results.append(r)
         met = (met | r["ok"]) if any_of else (met & r["ok"])
         label = (f"{c.get('column')} ∈ {{{', '.join(str(x) for x in c['in'])}}}" if c.get("in") is not None
@@ -1084,8 +1106,7 @@ def _goal_blank(p: Prepared, q: Dict) -> np.ndarray:
         if c in p.df.columns and c not in p.set_cols:
             v = ~np.isfinite(pd.to_numeric(p.df[c], errors="coerce").to_numpy(dtype=float))
             if q.get("options") or q.get("_branch"):      # SX3: an output only other branches have is not judged
-                n = np.bincount(p.set_id, weights=(~v).astype(float), minlength=p.n_sets)
-                v &= n[p.set_id] > 0
+                v &= ~off_branch(p, q, c)[p.set_id]
             out |= v
     return out
 
@@ -1160,7 +1181,7 @@ def blank_sets(p: Prepared, q: Dict) -> np.ndarray:
         ok = _run_meets(p, c) if (c.get("mode") or "all") in ("all", "only") else None
         if ok is not None:
             nan = ~np.isfinite(pd.to_numeric(p.df[c["column"]], errors="coerce").to_numpy(dtype=float))
-            blank |= nan & ~ok & back
+            blank |= nan & ~ok & back & ~off_branch(p, q, c["column"])[p.set_id]
             broken[p.set_id[~ok & ~nan & back]] = True
     out[p.set_id[blank]] = True
     return out & ~broken
