@@ -32,8 +32,7 @@ export default function AttDefineDialog() {
       return ws;
     });
     const then = d.then;
-    const key0 = key;
-    useApp.setState((s) => ({ quatAsk: s.quatAsk.filter((x) => defKey(x.q.names) !== key0) }));
+    void import("../quatDefs").then((m) => m.answered(key, d.ids[0].slice(0, d.ids[0].indexOf("/"))));
     close();
     then?.();
   };

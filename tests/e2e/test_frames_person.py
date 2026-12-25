@@ -242,6 +242,7 @@ def test_two_quaternions_held_number_by_number_offer_the_angle_between_them(pg):
     open_files(pg, "sim.csv", "sim2.csv")
     pg.evaluate("window.__sv.setState({ startOpen: false })")
     pg.locator(".quat-ask .qa-yes").click()
+    pg.wait_for_function("window.__sv.state().quatAsk.length === 0", timeout=5000)     # one question for the two files: the same names, the same reading
     pg.wait_for_timeout(2500)                                                     # (the vectors' chunk loads on idle)
     ids = S(pg, "s.runs.filter(r => r.format !== 'derived').map(r => r.id + '/att_q4')")
     line = "(sig, i) => ({ sig, color: i ? '#D55E00' : '#1F6FC5', width: 1.5, scale: 1, offset: 0 })"

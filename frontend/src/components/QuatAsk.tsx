@@ -15,8 +15,7 @@ export default function QuatAsk() {
   const away = () => useApp.setState((s) => ({ quatAsk: s.quatAsk.slice(1) }));
   const three = (v: number[]) => `\u2066${v.map((x) => fmtNum(Math.abs(x) < 0.005 ? 0 : x, lang, 3)).join(", ")}\u2069`;
   const name = (n: string) => `\u2068${n}\u2069`;
-  const change = () => { away(); useApp.setState({ attDefine: { ids: q.names.map((n) => `${run.id}/${n}`), kind: "quat", as: known ? { qlast: last, rev } : undefined,
-    then: () => { void import("../quatDefs").then((m) => m.applyDefined(run.id)); } } }); };
+  const change = () => { useApp.setState({ attDefine: { ids: q.names.map((n) => `${run.id}/${n}`), kind: "quat", as: known ? { qlast: last, rev } : undefined } }); };
   return (
     <section className="quat-ask" aria-label={t("qaTitle")}>
       <div className="qa-text">

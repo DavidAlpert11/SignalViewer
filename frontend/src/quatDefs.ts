@@ -2,13 +2,15 @@
    the scalar and which way it turns, with what in the recording shows it - and known everywhere after: the map's objects, the
    conversions' forms, the quick operations (all read Workspace.attDefs, as *Define a quaternion* writes it). */
 import { api, type QuatFound, type RunInfo } from "./api";
-import { useApp, type MapObject } from "./store";
+import { useApp, type AttDef, type MapObject } from "./store";
 import type { Candidate, DetRole } from "./objectDetect";
 import { createVectorGroup } from "./frames";
 import { hasOwnAttitude, recordingOf } from "./mapObjects";
 import { defKey } from "./vectorSets";
 
 const said = (names: string[]) => defKey(names);
+/** The answer kept for these names holds for this file's quaternion: nothing in the file shows otherwise. */
+const holds = (q: QuatFound, d: AttDef | undefined) => !!d && (q.by === null || (!!d.qlast === !!q.qlast && !!d.rev === !!q.rev));
 
 /** The quaternions of these files that nobody defined yet and whose names do not say all: a question each (QuatAsk). */
 export async function askQuaternions(runIds: string[]) {
@@ -18,8 +20,7 @@ export async function askQuaternions(runIds: string[]) {
     if (!got.length || !useApp.getState().runs.some((r) => r.id === id)) continue;
     useApp.setState((s) => {
       // answered for these names in another file: asked again only where this one shows otherwise
-      const known = (q: QuatFound) => { const d = s.ws.attDefs?.[said(q.names)]; return !!d && (q.by === null || (!!d.qlast === !!q.qlast && !!d.rev === !!q.rev)); };
-      const open = got.filter((q) => !known(q) && (q.scalarBy !== "names" || q.rev === true));
+      const open = got.filter((q) => !holds(q, s.ws.attDefs?.[said(q.names)]) && (q.scalarBy !== "names" || q.rev === true));
       return { quatFound: { ...s.quatFound, [id]: got }, quatAsk: [...s.quatAsk.filter((x) => x.runId !== id), ...open.map((q) => ({ runId: id, q }))] };
     });
   }
@@ -70,13 +71,16 @@ export function candidateWithQuat(c: Candidate, runs: RunInfo[]): Candidate {
 /** The answer: kept in the session for these names, and the recording's objects on every map turn by it - one Undo. */
 export async function defineQuat(runId: string, names: string[], qlast: boolean, rev: boolean) {
   const st = useApp.getState();
-  const done = () => useApp.setState((s) => ({ quatAsk: s.quatAsk.filter((x) => !(x.runId === runId && said(x.q.names) === said(names))) }));
   st.commit((ws) => { ws.attDefs = { ...(ws.attDefs ?? {}), [said(names)]: { kind: "quat", order: names, ...(qlast ? { qlast: true } : {}), ...(rev ? { rev: true } : {}) } }; return ws; });
-  done();
-  await applyDefined(runId);
+  await answered(said(names), runId);
 }
-/** ... also after *Define a quaternion* in its own window. */
-export async function applyDefined(runId: string) {
+/** Every open file the answer holds for: asked no more, its objects turned by it (three runs of one simulation are one question). */
+export async function answered(key: string, runId?: string) {
+  const d = useApp.getState().ws.attDefs?.[key], mine = (id: string, q: QuatFound) => said(q.names) === key && (id === runId || holds(q, d));
+  useApp.setState((s) => ({ quatAsk: s.quatAsk.filter((x) => !mine(x.runId, x.q)) }));
+  for (const [id, qs] of Object.entries(useApp.getState().quatFound)) if (qs.some((q) => mine(id, q))) await applyDefined(id);
+}
+async function applyDefined(runId: string) {
   const st = useApp.getState(), now = new Map<string, MapObject>(), q = definedQuat(st.runs.find((r) => r.id === runId));
   if (!q) return;
   const mine = st.ws.tabs.flatMap((t) => t.plots).flatMap((p) => p.objects ?? []).filter((o) => !hasOwnAttitude(o) && !o.aim && recordingOf(o.lat, st.runs) === runId);
