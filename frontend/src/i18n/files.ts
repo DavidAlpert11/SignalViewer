@@ -565,7 +565,7 @@ export const en = {
   nmGuideSaved: "The guide was saved: {path}",
   fndNavCheck: "Check the navigation ({n} checks)",
   fndNavCheckHint: "Does the navigation agree with itself and its IMU: the position against the velocity, the velocity against the accelerometers, the attitude against the gyros - each as a signal with its limit, in a new tab",
-  fndMore: "{n} more", chkMark_ok: "✔ nothing is off in this stage", chkMark_limit: "◐ this stage works, with a limitation", chkMark_error: "✖ something is off in this stage",
+  fndMore: "{n} more", fndThings: "{n} things", chkMark_ok: "✔ nothing is off in this stage", chkMark_limit: "◐ this stage works, with a limitation", chkMark_error: "✖ something is off in this stage",
   chkMark_doubt: "? not judged, or not certain: what the check needs is not in the recording", chkPage: "This stage has more plots than one tab holds: page {n}",
   chkIs_roundtrip: "Can every axis (roll, pitch, yaw, thrust) be commanded alone through the mixer and back", chkIs_mixmodel: "The mixer found in the recording against the one written in a model file beside it",
   chkIs_mixsigns: "Does the vehicle turn the way each axis is commanded", chkIs_giveup: "Which axis is given up first when an actuator is at its limit", chkIs_units: "Signals of one quantity, checked to be in one unit and sense",

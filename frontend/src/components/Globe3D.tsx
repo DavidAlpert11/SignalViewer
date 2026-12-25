@@ -1220,7 +1220,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           reaches.current.set(o.id, reach);
           if (m.scale !== reach / mine) m.scale = reach / mine;
         }
-        m.minimumPixelSize = still.current.has(o.id) ? 0 : Math.round((o.size ?? 26) * (follow === o.id ? MODEL_PX_NEAR : MODEL_PX));
+        m.minimumPixelSize = still.current.has(o.id) ? 0 : Math.round((o.size ?? 26) * (follow === o.id || level ? MODEL_PX_NEAR : MODEL_PX));     // (from the side the wings are edge on: only a slim body is seen)
         if (mv && m.ready) turnParts(cz, m, anglesAt(mv, tNow));
         m.show = true;
       }
@@ -1601,7 +1601,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   }, [cz, plot.followObject]);
   // N6: the time moves the scene without a React render (playback re-rendered this 2-3 times a frame)
   useEffect(() => useApp.subscribe((s, p) => { if (s.cursor !== p.cursor || s.tailPreview !== p.tailPreview) updateRef.current(); }), []);
-  useEffect(() => { updateRef.current(); }, [cz, tracks, playMode, windowSec, plot.tail, plot.tailGhost, plot.followObject, plot.primaryObject, plot.relatedObjects, objects, lang, ownT, pointerT, namesOn, clean, chosen, plot.showRings]);
+  useEffect(() => { updateRef.current(); }, [cz, tracks, playMode, windowSec, plot.tail, plot.tailGhost, plot.followObject, plot.primaryObject, plot.relatedObjects, objects, lang, ownT, pointerT, namesOn, clean, chosen, plot.showRings, level]);
 
   /* the span of the objects' own tracks (the independent time runs over that) */
   const ownExt = useMemo((): [number, number] | null => {
