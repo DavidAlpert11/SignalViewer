@@ -82,7 +82,7 @@ def test_the_automatic_report_is_everything_found():
     # REP (2026-12-25): the answer first - the opening, the scene, the results, the departures, the time line, the loops;
     # then *Reference*, folded: the chain, the checks, the scenario with its states, the statistics, what was judged and how
     _order(allx, ["[[bottomline]]", "[[trajectory | map]]", "[[verdicts]]", "[[requirements | failures, plots]]", "[[quality | quiet]]", "[[gaps | quiet]]", "[[moments | run, quiet]]", "[[tracking]]",
-                  "## Conclusion", "## Reference", "[[chain table | recorded]]", "[[health | quiet]]", "[[trajectory | table]]", "[[states]]",
+                  "## Conclusion", "## Reference", "[[chain table | recorded]]", "[[health | quiet]]", "[[trajectory | table]]", "[[states | times]]",
                   "[[overview | table]]", "### Coverage", "[[coverage]]", "signalviewer-cli check bench.csv", "### How it was checked", "[[method]]"])
     assert allx.count("\n## ") == 7 and "\n## " not in allx.split("## Reference")[1]      # one fold holds all that is looked up
     assert allx.rstrip().endswith("[[method]]") and "[[chain sixdof]]" not in allx
@@ -129,7 +129,7 @@ def test_rp1_each_section_only_when_it_has_something_to_say():
     # two files: what changed comes first; one map, no states table per file
     two = autoreport.ready_text("auto", SCAN, "en")
     _order(two, ["[[bottomline]]", "[[trajectory | map]]", "[[differences]]", "[[comparison]]", "[[gaps | quiet]]", "[[tracking]]", "## Reference", "[[health | quiet]]", "[[trajectory | table]]", "[[overview | table]]", "[[method]]"])
-    assert "[[states]]" not in two and "[[states]]" in autoreport.ready_text("auto", dict(ONE, states=SCAN["states"]), "en")
+    assert "[[states]]" not in two and "[[states | times]]" in autoreport.ready_text("auto", dict(ONE, states=SCAN["states"]), "en")
     # three files or more: nothing per file
     for n in (3, 10, 40):
         text = autoreport.ready_text("auto", more(n), "en")

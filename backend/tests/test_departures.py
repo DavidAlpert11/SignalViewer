@@ -80,7 +80,7 @@ def test_the_same_list_in_the_report_the_line_and_the_map(tmp_path):
     p[(T >= 90) & (T < 93)] = 4.3
     s, rid = _open(tmp_path, {"Pressure [bar]": p, "Vib [g]": v, "x": r.normal(0, 1, T.size), "y": r.normal(0, 1, T.size)})
     f = front(s, rid)
-    assert plain(f["lines"][0]).startswith("Vib held 0.82 g and never moved again, for 50 s (150.0 – ") and "Pressure went from" in plain(f["lines"][1])
+    assert plain(f["lines"][1]).startswith("Vib held 0.82 g and never moved again, for 50 s (150.0 – ") and "Pressure went from" in plain(f["lines"][0]) and "At the same time" not in f["lines"][0]
     assert line(s, rid)["head"] == f["lines"][0]
     autoreport.make(s, [rid], str(tmp_path / "r.md"))
     md = plain((tmp_path / "r.md").read_text(encoding="utf-8"))

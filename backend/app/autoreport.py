@@ -225,7 +225,7 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         if scan["tracks"] > 0:                           # two files: their tracks on one map (the numbers are At a glance's)
             ref_part.append("[[trajectory | table]]")    # its picture is at the top
         if scan["states"] and n == 1:                    # two files: where their states differ is Differences'
-            ref_part.append("[[states]]")
+            ref_part.append("[[states | times]]")        # the means per mode are [[states]]'s, for who asks (2026-12-25)
         ref_part += ["### " + W["rpHAppendix"], "[[overview | table]]"]
     if notes:
         out += ["## " + W["rpHNotes"], "[[notes]]"]
