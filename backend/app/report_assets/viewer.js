@@ -654,7 +654,7 @@
   // print opens them all; a plot drawn while its section was closed takes its width when the section opens
   (function () {
     var secs = Array.prototype.slice.call(document.querySelectorAll("details.sec"));
-    if (!secs.length) return;
+    var named = function (hash) { try { return decodeURIComponent(hash.slice(1)); } catch (e) { return hash.slice(1); } };
     var all = function (open) { secs.forEach(function (d) { d.open = open; }); };
     Array.prototype.forEach.call(document.querySelectorAll(".sec-ctl button"), function (b) {
       b.addEventListener("click", function () { all(b.getAttribute("data-sec") === "open"); });
@@ -666,10 +666,15 @@
     };
     document.addEventListener("click", function (e) {
       var a = e.target.closest && e.target.closest('a[href^="#"]');
-      if (a) openTo(decodeURIComponent(a.getAttribute("href").slice(1)));
+      if (!a) return;
+      var to = openTo(named(a.getAttribute("href")));
+      // a page shown inside another (the app's preview) has THAT page's address as its base: "#place" would load it here
+      if (document.baseURI.split("#")[0] === location.href.split("#")[0]) return;
+      e.preventDefault();
+      if (to) to.scrollIntoView();
     });
-    window.addEventListener("hashchange", function () { openTo(decodeURIComponent(location.hash.slice(1))); });
-    if (location.hash) { var el = openTo(decodeURIComponent(location.hash.slice(1))); if (el) el.scrollIntoView(); }
+    window.addEventListener("hashchange", function () { openTo(named(location.hash)); });
+    if (location.hash) { var el = openTo(named(location.hash)); if (el) el.scrollIntoView(); }
     secs.forEach(function (d) { d.addEventListener("toggle", function () { if (d.open) window.dispatchEvent(new Event("resize")); }); });
     window.addEventListener("beforeprint", function () { all(true); });
     window.__svSections = { openTo: openTo, all: all };

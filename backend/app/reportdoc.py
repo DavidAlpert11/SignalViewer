@@ -531,8 +531,13 @@ def inline_html(nodes: Inline, items: List[dict], base: str = "") -> str:
         elif k == "br":
             out.append("<br>")
         elif k == "link":
-            url = nd[2] if re.match(r"^(https?:|mailto:|#)", nd[2]) else "#"
-            out.append('<a href="%s">%s</a>' % (html.escape(url, quote=True), inline_html(nd[1], items, base)))
+            # a place in the report, or an address outside it (its own tab: never in the report's place); anything else - a path, a
+            # script - would load whatever the page is shown in: its words alone
+            url, inner = html.escape(nd[2], quote=True), inline_html(nd[1], items, base)
+            if re.match(r"(https?://|mailto:)[^\s]", nd[2], re.I):
+                out.append('<a href="%s" target="_blank" rel="noopener">%s</a>' % (url, inner))
+            else:
+                out.append('<a href="%s">%s</a>' % (url, inner) if len(nd[2]) > 1 and nd[2][0] == "#" else inner)
         elif k == "img":
             src = _img_src(nd[2], base)
             live = live_html(src) if src else None           # TR12: a report figure the page shows live (hover, zoom)
