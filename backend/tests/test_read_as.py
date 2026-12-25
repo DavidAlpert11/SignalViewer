@@ -186,6 +186,11 @@ def test_nothing_measured_but_once(tmp_path):
     assert df["y"].isna().tolist() == [True, True, False, True] and [q["ask"]["code"] for q in questions(df.attrs)] == ["q_code"]
 
 
+def test_a_mean_among_runs_most_of_which_failed(tmp_path):
+    df = _read(tmp_path, "g,d,x,y,z\n3,5,7597,3.482,2.615\n3,12,19130,3.707,6.207\n,,13364,3.5945,4.411\n8,5,n/a,n/a,\n8,12,None,8.22,timeout\n,,,8.22,\n12,5,>900,5.318,n/a\n12,12,12920,8.071,8.73\n")
+    assert len(df) == 6 and [x["row"] for x in df.attrs["layout"]["left"]] == [4, 7]
+
+
 def _spelled(how):
     kinds = {1: "PID", 2: "LQR", 3: "MPC"}
     return _text([(how(kinds[r[0]], i), *r[1:]) for i, r in enumerate(BASE)], "ctrl,Ki,wind,overshoot,settle")

@@ -240,7 +240,7 @@ def left_out(df: pd.DataFrame, numbers: Callable[[pd.Series], pd.Series]) -> Dic
     ends = [r for r in range(max(4, n - 3), n) if not blank[r].all()]
     if len(np.setdiff1d(gaps, sorted(sure))) > .34 * len(others):
         few = (~blank).sum(axis=1) <= .7 * np.median((~blank[others]).sum(axis=1))          # (results are missing all over: the rows that have the least)
-        gaps = np.asarray([r for r in gaps if r in sure or r >= n - 3 or few[r]], np.int64)
+        gaps = np.asarray([r for r in gaps if r in sure or r >= n - 3 or few[r] or full[0] and blank[r, 0]], np.int64)
     look = sorted({*map(int, gaps), *said, *ends})
     if not look or n > MOST_WHOLE and not said and not len(gaps):       # (a program wrote it)
         return {}

@@ -610,6 +610,8 @@ def tidy(df: pd.DataFrame, commas: bool = False, by_hand: Optional[Dict[str, str
             kept_words.append({"column": str(df.columns[i]), "cell": cell})
         elif not good and (own := _texts(col).astype(str).astype(object).str.strip()).str.fullmatch(_CRASHED).any() and own.str.fullmatch(_FAILED).mean() > .5:      # (a result no run gave: not a condition of words)
             kept_words.append({"column": str(df.columns[i]), "n": 0, "of": filled})
+        elif not good and _texts(col).astype(str).astype(object).str.fullmatch(r"\s*\(\s*\d+\s*\)\s*").any():      # ((1), (2): names, or below zero? said)
+            kept_words.append({"column": str(df.columns[i]), "n": 0, "of": filled})
         if (none := col.str.strip().str.lower().isin(_NONE).fillna(False).astype(bool)).any() or blank.any():
             df.isetitem(i, col.mask(none))                 # (words: "n/a" says nothing; "None" may be one of them - no additive)
     empty = df.isna().all(axis=1).to_numpy() if df.shape[1] else np.zeros(len(df), dtype=bool)
