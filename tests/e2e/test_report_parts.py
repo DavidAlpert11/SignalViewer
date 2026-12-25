@@ -56,7 +56,7 @@ def test_a_ready_report_made_of_parts(demo):
     assert "guessed" in ref.locator("option:checked").inner_text()          # the truth guessed as the reference
     # RP-1: exactly these are offered for two recordings with the chain (no *Several runs*, no *Lab sheet* without a
     # checks file, no *Recordings and Sweeps*)
-    assert [x.split(" - ")[0] for x in lib.locator(".rd-ready .rd-lib-item").all_inner_texts()] == ["Automatic report", "Debrief: gaps and what came with them", "Flight end to end", "Comparison of the files"]
+    assert [x.split(" - ")[0] for x in lib.locator(".rd-ready .rd-lib-item").all_inner_texts()] == ["Automatic report", "Debrief: departures and what came with them", "Flight end to end", "Comparison of the files"]
     # ... and what the files do not have is one line, not closed folds saying "0 byte streams"
     assert lib.locator(".rd-cat-messages, .rd-cat-sweep").count() == 0
     assert lib.locator(".rd-absent").inner_text().strip() == "Not in these files: Requirements (a checks file), Messages (byte streams), Sweeps."
@@ -64,11 +64,11 @@ def test_a_ready_report_made_of_parts(demo):
     assert pg.evaluate("""() => { const y = s => document.querySelector(s).getBoundingClientRect().top;
         return y('.rd-lib .rd-value') < y('.rd-lib .rd-cat'); }""")
     lib.locator(".rd-ready .rd-lib-item", has_text="Automatic report").click()
-    committed(pg, "[[bottomline]]", "[[verdicts | observations]]", "[[tracking]]", "[[navigation]]", "[[trajectory | map]]", "[[moments | flags, quiet]]", "[[differences]]", "[[overview | table]]")
+    committed(pg, "[[bottomline]]", "[[verdicts | observations]]", "[[tracking]]", "[[navigation]]", "[[trajectory | map]]", "[[moments | run, quiet]]", "[[differences]]", "[[overview | table]]")
     text = S(pg, "s.ws.report.doc.text")          # findings first, paperwork last
     assert text.index("[[bottomline]]") < text.index("[[differences]]") < text.index("[[health | quiet]]") < text.index("[[overview | table]]") < text.index("[[method]]")
     assert "## Results" not in text and "[[coverage]]" not in text      # no checks file, no chosen profile: no headings over nothing
-    preview_has(pg, "Automatic - not reviewed", "Checked against:", "commanded / measured pairs", "Navigation errors against", "Between the files:",
+    preview_has(pg, "Automatic - not reviewed", "Checked against:", "commanded / measured pairs", "Navigation errors against", "Between the files:", "away from its command",
                 "The central region of the change: 144.0", "came first, together", 'class="plot',
                 "At a glance:", 'id="h-commanded-vs-actual"', "The tracks on the map",
                 "Δnorth - Position error [m]", "Where the two runs parted", timeout=120000)      # two runs of one set-up: where they parted too
@@ -242,16 +242,16 @@ def test_the_automatic_report_of_a_general_recording(pg):
     pg.locator(".areas button[data-area=report]").click()
     lib = pg.locator(".rd-parts")
     lib.locator(".rd-ready .rd-lib-item", has_text="Automatic report").click()
-    committed(pg, "[[bottomline]]", "[[requirements | failures, plots]]", "[[overview | table]]", "[[health | quiet]]", "[[states]]", "[[moments | flags, quiet]]")
+    committed(pg, "[[bottomline]]", "[[requirements | failures, plots]]", "[[overview | table]]", "[[health | quiet]]", "[[states]]", "[[moments | run, quiet]]")
     text = S(pg, "s.ws.report.doc.text")      # RP-1: the verdict, the results, the observations, the states, the statistics, then the method
     assert text.index("[[bottomline]]") < text.index("[[requirements | failures, plots]]") < text.index("[[health | quiet]]") < text.index("[[states]]") < text.index("[[overview | table]]") < text.index("[[method]]") and "[[chain" not in text
     assert text.rstrip().endswith("[[method]]")
     preview_has(pg, "Failed:", "Pressure below 16 bar", "Evidence: ",
-                "Each signal's mean in each state of Phase", "STEADY", "Pressure [bar] spike")
+                "Each signal's mean in each state of Phase", "STEADY", "jumping")
     h = S(pg, "s.reportPreviewHtml")
     # RP-1: the evidence, where each requirement failed, the phase - not a plot per signal (the statistics are a table;
     # [[overview]] written by hand still plots them)
-    assert 3 <= h.count('class="plot') <= 6 and "| RPM" not in h and "Appendix" in h
+    assert 3 <= h.count('class="plot') <= 6 and "| RPM" not in h and "Reference - the numbers behind these pages" in h
     shot(pg, "auto_general.png")
     if SHOT:
         with open(os.path.join(SHOT, "auto_general.html"), "w", encoding="utf-8") as fh:
@@ -293,7 +293,7 @@ def test_several_runs_what_sets_the_different_ones_apart(pg):
     preview_has(pg, "Across the runs", "10 runs, 6 checks", "The runs side by side", "10 runs, ", "stands apart from the other runs", "What sets the different runs apart",
                 "splits the runs most clearly", "by luck", "3 of 10 runs</strong> have something outside", "The tracks together", timeout=120000)
     h = S(pg, "s.reportPreviewHtml")                 # ONE table of what is outside in the ten runs, nothing per file
-    assert h.count("Vibration very high") == 1 and "GPS kept its 3D fix" not in h and "Appendix" not in h
+    assert h.count("Vibration very high") == 1 and "GPS kept its 3D fix" not in h and "Reference - the numbers" not in h
     pg.evaluate("() => window.__sv.state().commit(w => { w.report.doc.text = '# T\\n\\n[[summary]]\\n\\n[[runs mean VIBE[0].VibeZ > 20 | pattern {vehicle}_{date}]]\\n'; return w; })")
     preview_has(pg, "The different ones are where mean VIBE[0].VibeZ [m/s/s] &gt; 20", "3 of the 10 runs", "X8-A_2026-10-07.bin",
                 "The different runs", "VIBE[0].VibeX [m/s/s] · mean", "● different", "is different in 3 of 10 runs")
@@ -339,7 +339,7 @@ def test_an_untouched_report_offers_the_automatic_report(pg):
     pg.wait_for_function("() => !document.querySelector('.rd-start-auto')")
     text = S(pg, "s.ws.report.doc.text")
     assert "## Results" not in text and "## Coverage" not in text and "[[profile" not in text      # nothing declared, no vehicle guessed
-    preview_has(pg, "At a glance:", "How it was checked")
+    preview_has(pg, "Not checked:", "How it was checked")
     pg.evaluate("() => window.__sv.state().undo()")                       # one Undo: the report nobody wrote, and its card
     pg.wait_for_selector(".rd-start-auto")
     assert not S(pg, "s.ws.report && s.ws.report.doc")
