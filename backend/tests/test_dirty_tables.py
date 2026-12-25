@@ -116,6 +116,8 @@ class Made:
                         y = float(f"{(2 + g.random() * 7 - (5.5 if self.dressed[n] in ('paren', 'minus') else 0)) * self.scale[n]:.4g}")
                         if n == self.dots:                 # 780 and 1.340: the same press
                             y = float(round(700 + g.random() * 900))
+                        if set(f"{abs(y):.10g}") == {"9"}:     # (a result that happens to be 9999 is nobody's sign for nothing)
+                            y += 1
                         if g.random() < self.bad:
                             y, r["word"][n] = None, "-999" if self.dirt["code"] else g.choice([*WORDS, ""])
                         r["out"][n] = y

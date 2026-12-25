@@ -173,14 +173,17 @@ def _rows(d: pd.DataFrame) -> List[str]:
 
 def _inputs(df: pd.DataFrame, but: Any = ()) -> List[int]:
     """The columns that sit on a few values which repeat, by the data alone; not one that says passed or failed."""
-    from svcore.sweep.columns import _VERDICTS
+    from svcore.sweep.columns import _VERDICTS, _are_dates, _looks_like_paths
     n, out = len(df), []
+    texts = set(text_columns(df))
     for i in range(df.shape[1]):
         s = df.iloc[:, i]
         if i in but or s.isna().mean() > .1:
             continue
         k = s.nunique()
         if k <= 4 and all(str(x).strip().lower() in _VERDICTS for x in s.dropna().unique()):
+            continue
+        if i in texts and (_are_dates(s) or _looks_like_paths(s)):
             continue
         if 1 < k <= max(2, n // 2) and not (pd.api.types.is_float_dtype(s) and k > .34 * n and not np.all(np.mod(s.dropna() * 10, 1) == 0)):
             out.append(i)
@@ -268,9 +271,10 @@ def _similar(x: str) -> str:
 
 
 def _all_similar(df: pd.DataFrame) -> pd.DataFrame:
+    from svcore.sweep.columns import _are_dates
     out = df.copy()
     for i in text_columns(df):
-        if df.iloc[:, i].nunique() <= LABELS_MAX:
+        if df.iloc[:, i].nunique() <= LABELS_MAX and not _are_dates(df.iloc[:, i]):
             out.isetitem(i, df.iloc[:, i].astype(object).map(lambda x: _similar(x) if isinstance(x, str) else x))
     return out
 
