@@ -18,28 +18,30 @@ export interface VecSet {
 }
 
 const UNIT = /\s*\[(?!\d+\])[^\]]*\]\s*$/;            // a unit, not an index ([2])
+// (a unit written as the name's ending: "heading_deg", "pos_east_m", "gyro_p_rad_s" - the component stands before it)
+const TAIL = /_(?:deg|rad|m|mm|km|g|mps2?|ms2|m_s2?|m_s_2|rad_s|deg_s|dps|radps|degps|rps)$/i;
 const bare = (name: string) => name.replace(UNIT, "").trim();
 
 interface Part { stem: string; token: string }
 /** A name split into its shared part and its component's part: "IMU.AccX" -> {IMU.Acc, x}, "q[2]" -> {q, 2},
  *  "C_bn_23" -> {C_bn, 23}, "ATT.Roll" -> {ATT., roll}, "x_pos" -> {*_pos, x}. */
 export function splitName(name: string): Part[] {
-  const n = bare(name.slice(name.indexOf("/") + 1));
+  const whole = bare(name.slice(name.indexOf("/") + 1)), n = whole.replace(TAIL, "") || whole;
   const out: Part[] = [];
   let m = /^(.*?)[[_.\s-]?(\d{1,2})\]?$/.exec(n);
   if (m) out.push({ stem: m[1], token: m[2] });
-  m = /^(.*?)[_.\s-]?(roll|pitch|yaw|phi|theta|psi|north|east|down)$/i.exec(n);
+  m = /^(.*?)[_.\s-]?(roll|pitch|yaw|heading|hdg|phi|theta|psi|north|east|down|up)$/i.exec(n);
   if (m) out.push({ stem: m[1], token: m[2].toLowerCase() });
-  m = /^(.*?)[_.\s-]?([xyzwned])$/i.exec(n);
+  m = /^(.*?)[_.\s-]?([xyzwnedu])$/i.exec(n);
   if (m) out.push({ stem: m[1], token: m[2].toLowerCase() });
   m = /^([xyzwned])[_.\s-](.+)$/i.exec(n);
   if (m) out.push({ stem: `*${m[2]}`, token: m[1].toLowerCase() });
   return out;
 }
 
-const SYN: Record<string, string> = { phi: "roll", theta: "pitch", psi: "yaw", north: "n", east: "e", down: "d" };
+const SYN: Record<string, string> = { phi: "roll", theta: "pitch", psi: "yaw", heading: "yaw", hdg: "yaw", up: "u", north: "n", east: "e", down: "d" };
 const TRIPLES: [SetKind, string[]][] = [["vec", ["x", "y", "z"]], ["vec", ["0", "1", "2"]], ["vec", ["1", "2", "3"]],
-  ["euler", ["roll", "pitch", "yaw"]], ["vec", ["n", "e", "d"]], ["vec", ["e", "n", "u"]]];
+  ["euler", ["roll", "pitch", "yaw"]], ["vec", ["n", "e", "d"]], ["vec", ["e", "n", "u"]], ["vec", ["p", "q", "r"]]];
 const DCM_RC = ["11", "12", "13", "21", "22", "23", "31", "32", "33"];
 
 /** One set from the signals of one stem, by their tokens (null: not a known set). */
@@ -65,6 +67,30 @@ function asSet(byTok: Map<string, string>, stem: string): VecSet | null {
   }
   return null;
 }
+
+/** The set a signal belongs to, of the kind asked for, among all the signals of its recording: one pick fills a form's boxes. Null
+ *  when its name is no component of a whole set. */
+export function setAround(id: string, all: string[], kind: SetKind, nameOf: (id: string) => string = (x) => x): VecSet | null {
+  const rec = recOf(id), mine = [...splitName(nameOf(id)), ...rates(nameOf(id))];
+  for (const p of mine) {
+    const toks = new Map<string, string>();
+    for (const x of all) {
+      if (recOf(x) !== rec) continue;
+      for (const q of [...splitName(nameOf(x)), ...rates(nameOf(x))]) if (q.stem.toLowerCase() === p.stem.toLowerCase() && !toks.has(q.token)) toks.set(q.token, x);
+    }
+    const wants = kind === "quat" ? [["w", "x", "y", "z"], ["0", "1", "2", "3"], ["1", "2", "3", "4"]] : kind === "dcm" ? [DCM_RC, ["0", "1", "2", "3", "4", "5", "6", "7", "8"]]
+      : TRIPLES.filter(([k]) => k === kind).map(([, w]) => w);
+    for (const want of wants) {
+      const got = want.map((w) => [w, ...Object.keys(SYN).filter((k) => SYN[k] === w)].find((k) => toks.has(k)));
+      if (got.some((k) => !k) || !got.some((k) => toks.get(k!) === id)) continue;
+      const s = asSet(new Map(got.map((k) => [k!, toks.get(k!)!])), p.stem);
+      if (s?.kind === kind) return s;
+    }
+  }
+  return null;
+}
+/** Body rates are named p, q, r - only looked for by a form (a lone "q" is more often a quaternion's stem). */
+const rates = (name: string): Part[] => { const n = bare(name.slice(name.indexOf("/") + 1)).replace(TAIL, ""), m = /^(.*?)[_.\s-]?([pqr])$/i.exec(n); return m ? [{ stem: m[1], token: m[2].toLowerCase() }] : []; };
 
 /** The selection as vectors / attitudes, in the order first selected: null unless every signal is in exactly one
  *  recognised set. Each name is tried with each way it splits (a stem shared by a whole set wins). */

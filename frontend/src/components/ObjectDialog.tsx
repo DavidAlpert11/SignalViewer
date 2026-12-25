@@ -7,6 +7,7 @@ import { recordingOf, guessRoles, hasOwnAttitude, QUAT_ROLES, ROLES, suggestVect
 import { useEscape } from "./Overlays";
 import SignalField from "./SignalField";
 import { VehicleModelFields } from "./ModelFields";
+import { candidateWithQuat } from "../quatDefs";
 import { pickModelFile, placeStart } from "../placeModel";
 import MovesOrStands from "./MovesOrStands";
 import { newVehicleModel } from "../ownVehicle";
@@ -59,8 +60,10 @@ export default function ObjectDialog() {
   // the objects found in the files, then (TB8) the IMU -> track solutions made here
   const cands = useMemo(() => {
     const dr = runs.find((r) => r.format === "derived");
-    return [...detectAll(runs.filter((r) => r.format !== "derived")), ...insCandidates(dr?.id, dr?.signals ?? [])];
-  }, [runs]);
+    return [...detectAll(runs.filter((r) => r.format !== "derived")).map((c) => candidateWithQuat(c, runs)), ...insCandidates(dr?.id, dr?.signals ?? [])];
+    // (defs: a quaternion defined meanwhile is an attitude)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runs, ws.attDefs]);
   if (!req || !plot) return null;
   const derived = runs.find((r) => r.format === "derived")?.signals ?? [];
   const fresh = cands.filter((c) => !isAdded(c, plot, derived));

@@ -558,13 +558,26 @@ and their operations come first: dot and cross products, the angle between two v
 vector, a unit vector; a quaternion to Euler angles, a rotation vector, axis and angle or a matrix
 and back. Each result is a group of new signals, kept with the session, one Undo. *Create signals →
 Vectors and attitudes* has every operation with every choice (12 Euler orders, scalar first or last,
-the direction, rotate a vector, compose two attitudes).
+the direction, rotate a vector, compose two attitudes). Pick one signal of a set and the other boxes fill; what you filled
+stays while you look at another panel. There too, and by Ctrl+K (*euler rate*, *ground speed*, *course*, *gravity*): body rates
+p, q, r to the rates of roll, pitch and yaw and back, the body rates of an attitude (to hold against the gyros), a velocity to
+ground speed, course and flight-path angle, and an accelerometer without gravity. *One signal ▸ Wrap an angle to 0 … 360° / ±180°*
+and *Radians → degrees* are beside *Unwrap*.
+
+**A quaternion in a file is found by its numbers** (four whose squares add up to 1). A line over the plots says which is the
+scalar and which way it turns, and what in the recording shows it: the gyros, else a velocity that points forward along the
+body in one reading only. *Use it so* keeps the answer in the session: the map's object turns by it and every form knows it.
+When nothing shows it, the line says so and asks. A made signal says its convention in *Create signals* (the sense, the scalar,
+the order, the unit), and in its name when two would read alike.
 A result reads by what it is ("q → Euler 3-2-1 · roll", "A × B · x"); its name (`q_euler321.roll`) is the one
 formulas use, shown beside it in the formula editor and found by Ctrl+K as well.
 
 The conventions: Hamilton quaternions, scalar first (w, x, y, z) - as ArduPilot and PX4 log them;
 the rotation turns the body into the reference (NED), v_ref = R · v_body; Euler angles are turned from
-the reference to the body in the order written ("321": yaw, then pitch, then roll). When the names
+the reference to the body in the order written ("321": yaw, then pitch, then roll). A quaternion made here has its sign kept
+continuous; q and −q are the same attitude, so compare two by the angle between them, not number by number. A derivative or a
+filter of an angle that wraps (359 → 1) is worked out on the continuous angle; a height made from ECEF is above the WGS84
+ellipsoid, not above the sea. When the names
 do not say whether the scalar is first or last, the data decides, or *Define…* asks once and the
 session remembers.
 

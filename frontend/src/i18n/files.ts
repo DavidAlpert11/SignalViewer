@@ -131,6 +131,11 @@ export const en = {
   // 26.U6: trust badges
   objGuessHead: "≈ The recording does not say this; the app worked it out:",
   trustHead: "How this was computed:",
+  // conversions a person can trust: what was assumed, asked once and said (2026-12-25)
+  qAngleShort: "unwrapped",
+  qAngle: "The angle goes through its wrap (359 → 1): it was made continuous first, so there is no jump of a turn in the result.",
+  qAngleWrappedShort: "an angle that wraps",
+  qAngleWrapped: "One of the inputs is an angle that goes through its wrap: a plain mean, sum or largest value of 359 and 1 is not a direction. Unwrap them first.",
   // 26.U7: data quality
   dqNote: "{name}: findings in {n} of {of} signals - {what}.",
   dqNoteOne: "{name}: a finding in {n} of {of} signals - {what}.",

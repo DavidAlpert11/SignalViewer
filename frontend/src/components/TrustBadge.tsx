@@ -25,7 +25,9 @@ export function trustNotes(q: DerivedQuality | undefined, t: T): { short: string
   if (at?.quat) warn.push([t("ancQNormShort"), t("ancQNorm", { max: at.quat.max.toPrecision(2), at: fmt(at.quat.at) })]);
   if (at?.dcm) warn.push([t("ancQDcmShort"), t("ancQDcm", { max: at.dcm.max.toPrecision(2), at: fmt(at.dcm.at) })]);
   if (at?.gimbal?.length) warn.push([t("ancQGimbalShort"), t("ancQGimbal", { at: span(at.gimbal) })]);
+  if (q.angle === "wrapped") warn.push([t("qAngleWrappedShort"), t("qAngleWrapped")]);
   const info: [string, string][] = [];
+  if (q.angle === "unwrapped") info.push([t("qAngleShort"), t("qAngle")]);
   const f = q.filter;
   if (f?.gaps) info.push([t("qFilterShort"), t("qFilterGaps", { n: f.gaps + 1 })]);
   if (f?.resampled) info.push([t("qFilterShort"), t("qFilterGrid", { fs: f.fs ? fmt(f.fs) : "?" })]);

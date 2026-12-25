@@ -7,12 +7,12 @@ import { joinTables } from "../joinTables";
 import { actions, recordingLook, rangeKey, shownSpan, yRangeKey, useApp, type Plot, type PlotSignal, type PreviewLine, type Range, type Tab, tabBandLanes } from "../store";
 import { cursorDecimals, cursorTimeText, labelsOf, labelText, runsBehind, runsDataKey } from "../values";
 import { fmtNum, translate } from "../i18n";
-import { plotSignalUnit } from "../units";
+import { plotSignalUnit, signalUnit } from "../units";
 import { timeUnitOf } from "../timeAxis";
 import { DASH, fade, lineLook, setpointPairs, setpointsIn } from "../desired";
 import { spanFallback } from "../spanActions";
 import { drawCondsOn, drawLogMarksOn, drawStatesOn, laneCss, laneRows, type StateMarks } from "./timeChartDraw";
-import { axisStyle, tickValues, timeTicks, xAxisSize, dpr, DRAG_UNI_MIN, dragUni, flag, ink, PLOT_THEME, PREVIEW_DASH, publishXView, reportGutter, uiScale, useGutter, useSize, WHEEL_GESTURE_MS, wheelPixels, wheelZoom } from "./chartUtil";
+import { axisStyle, tickValues, timeTicks, xAxisSize, dpr, DRAG_UNI_MIN, dragUni, flag, ink, PLOT_THEME, PREVIEW_DASH, publishXView, reportGutter, uiScale, useGutter, useSize, WHEEL_GESTURE_MS, wheelPixels, wheelZoom, valueAt } from "./chartUtil";
 import { PRESENTER_LINE, shownScale } from "../presenter";
 import { denseShapes } from "./denseLine";
 import { countInfinite, lonePoints, padFlat, type Cell } from "./lonePoints";
@@ -581,6 +581,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
             if (hoverIdx === idx) return;
             hoverIdx = idx;
             if (hoverRaf) return;
+            const turnOf = (s: (typeof sigs)[number]) => { const un = signalUnit(useApp.getState().runs, s.sig); return s.scale !== 1 || s.offset ? 0 : un === "deg" || un === "°" ? 360 : un === "rad" ? 2 * Math.PI : 0; };
             hoverRaf = requestAnimationFrame(() => {
               hoverRaf = 0;
               const i = hoverIdx;
@@ -589,10 +590,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
               const vals: Record<string, number | null> = {};
               sigs.forEach((s, k) => {
                 const ys = u.data[k + 1] as (number | null | undefined)[];
-                // joined series have gaps where other series have samples: take the nearest real one
-                let v: number | null | undefined = ys[i];
-                for (let d = 1; (v === undefined) && d < 64; d++) v = ys[i - d] ?? ys[i + d];
-                vals[s.sig] = v ?? null;
+                vals[s.sig] = valueAt(xs, ys, i, !!s.state || !!labelsOf(useApp.getState().runs, s.sig), turnOf(s));
               });
               useApp.setState({ hover: { plotId: plot.id, t: xs[i], vals }, pointer: { plotId: plot.id, t: xs[i] } });
             });

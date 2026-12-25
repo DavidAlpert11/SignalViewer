@@ -7,7 +7,7 @@ import { readAsItem } from "../readAs";
 import { laneMenuForSignal } from "../lanes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GROUP_MIN, HEURISTIC_SEPS, LOG_FORMATS, groupByPrefix, groupDerived, memberLabel, nameTree, subGroups, type TreeEntry } from "../signalGroups";
-import { unitOf, withoutUnit } from "../units";
+import { signalUnit, withoutUnit } from "../units";
 import { sparkPath, sparkVersion, useSpark } from "../sparks";
 import type { RunInfo, SignalInfo, SignalQuality } from "../api";
 import { fileMark, showFileTags, actions, activeTab, fileLabel, isHiddenRec, useApp } from "../store";
@@ -807,7 +807,7 @@ export default function DataPanel() {
         })()}</span>
         {row.ugroup && fileOfSig(s.id) && <span className="sig-file" title={fileOfSig(s.id)!}>{fileOfSig(s.id)}</span>}
         {/* T22: the unit stays visible however long the name; the rate and a small picture of the signal */}
-        {(s.transform?.unit || unitOf(s.name) || s.unit) && <span className="sig-unit">{s.transform?.unit || unitOf(s.name) || s.unit}</span>}
+        {signalUnit(runs, s.id) && <span className="sig-unit">{signalUnit(runs, s.id)}</span>}
         {s.rate !== undefined && <span className="sig-rate">{fmtRate(s.rate, lang)}</span>}
         {!s.labels && <SigSpark id={s.id} version={sparkVersion(s, runs)} />}
         {s.transform && <span className="tf-badge" title={`${t("tfChanged")}: ${describeTransform(s.transform)}`}>ƒ</span>}

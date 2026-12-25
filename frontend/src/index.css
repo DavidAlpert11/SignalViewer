@@ -919,6 +919,10 @@ table.keys td.mouse { color: var(--muted); white-space: normal; width: 42%; }   
 .picker-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
 .picker-val .ph { color: var(--muted); }
 .picker-pop { position: absolute; top: calc(100% + 4px); inset-inline-start: 0; z-index: 30; width: max(100%, 300px); background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-l); box-shadow: var(--shadow); padding: 6px; }
+/* in a side panel the list is as wide as the field's row, never wider than the panel: focused, it scrolled the whole panel sideways */
+.side .afield:has(.picker) { position: relative; }
+.side .afield .picker { position: static; }
+.side .afield .picker-pop { width: 100%; }
 .picker-pop input { width: 100%; height: var(--ctl-h); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-m); padding: 0 8px; color: var(--ink); margin-bottom: 4px; }
 .picker-pop input:focus { border-color: var(--focus); outline: none; }
 .picker-list { max-height: 280px; overflow: auto; }

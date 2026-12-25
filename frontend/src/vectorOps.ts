@@ -22,6 +22,9 @@ const TAIT = new Set(ORDERS.slice(0, 6));
 export function outLabels(p: Record<string, unknown>): string[] {
   const fn = String(p.fn), out = String(p.out ?? "euler"), order = String(p.out_order ?? p.order ?? "321");
   if (["dot", "angle", "diffmag", "along", "across", "attangle"].includes(fn)) return [fn];
+  if (fn === "eulerrates") return ["roll_rate", "pitch_rate", "yaw_rate"];
+  if (fn === "bodyrates" || fn === "attrates") return ["p", "q", "r"];
+  if (fn === "course") return ["ground_speed", "course", "flight_path"];
   if (fn === "eulerdiff") return TAIT.has(order) ? ["droll", "dpitch", "dyaw"] : ["da1", "da2", "da3"];
   if (["attconv", "attcompose", "atterror"].includes(fn)) {
     if (out === "quat") return ["qw", "qx", "qy", "qz"];

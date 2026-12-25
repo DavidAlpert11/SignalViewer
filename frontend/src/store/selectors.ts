@@ -279,9 +279,14 @@ export function colorLines(plot: Plot, runs: RunInfo[], ws: Workspace): boolean 
       s.color = rec?.color || TRACE_COLORS[Math.max(0, order.findIndex((r) => r.id === rid)) % TRACE_COLORS.length];
     }
   } else {
+    // (more names in the work than colours: two of them share one - never in one plot)
+    const here = new Set(lines.filter((s) => keepsColour(s, runs)).map((s) => s.color.toUpperCase()));
     for (const s of lines) {
       delete s.autoStyle;
-      if (!keepsColour(s, runs)) s.color = map[sameSignalKey(s.sig)];
+      if (keepsColour(s, runs)) continue;
+      const own = map[sameSignalKey(s.sig)];
+      s.color = here.has(own.toUpperCase()) ? TRACE_COLORS.find((c) => !here.has(c.toUpperCase())) ?? own : own;
+      here.add(s.color.toUpperCase());
     }
   }
   const changed = old.length > 0 && byRec !== wasByRec;

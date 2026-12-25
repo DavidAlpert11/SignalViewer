@@ -3,6 +3,7 @@ import { useApp } from "./store";
 import { translate } from "./i18n";
 import { withEditPeers } from "./peers";
 import { displayX } from "./xRefs";
+import { confirmAsk } from "./components/Overlays";
 
 /** Human-readable form of a change made on a signal: "y = 2·abs(x) + 1, t + 0.5". */
 export function describeTransform(tf?: SignalTransform | null): string {
@@ -53,6 +54,10 @@ export function opToStep(op: string, p: { seconds?: number; cutoff?: number; gai
     case "exprx": return p.expr?.trim() ? { expr: p.expr.trim() } : null;     // the user's own f(x), e.g. x*8, sin(x)
     // ANC C2: the formula functions most used on one signal (svcore/sigfuncs.py); a time shift is the change's own dt
     case "shift": return p.shift ? { dt: p.shift } : null;
+    case "wrap360": return { expr: p.rad ? "x - 2*pi*floor(x/(2*pi))" : "wrap360(x)" };
+    case "wrap180": return { expr: p.rad ? "x - 2*pi*floor((x + pi)/(2*pi))" : "wrap180(x)" };
+    case "todeg": return { scale: 180 / Math.PI, unit: "deg" };
+    case "torad": return { scale: Math.PI / 180, unit: "rad" };
     case "unwrap": return { expr: p.rad ? "unwrap(x, 2*pi)" : "unwrap(x)" };
     case "demean": return { expr: "demean(x)" };
     case "detrend": return { expr: "detrend(x)" };
@@ -65,9 +70,10 @@ export function opToStep(op: string, p: { seconds?: number; cutoff?: number; gai
 
 /** ANC C2: the One-signal operations that are formula functions - a NEW signal of them is the formula in x
  *  (shift: shift(x, s), the values moved later on the same samples). */
-export const FX_ONE_OPS = new Set(["shift", "unwrap", "demean", "detrend", "envelope", "bandpass", "movstd"]);
+export const FX_ONE_OPS = new Set(["shift", "unwrap", "demean", "detrend", "envelope", "bandpass", "movstd", "wrap360", "wrap180", "todeg", "torad"]);
 export function opFormula(op: string, p: Parameters<typeof opToStep>[1]): string | null {
   if (op === "shift") return p.shift ? `shift(x, ${p.shift})` : null;
+  if (op === "todeg" || op === "torad") return op === "todeg" ? "deg(x)" : "rad(x)";
   return FX_ONE_OPS.has(op) ? opToStep(op, p)?.expr ?? null : null;
 }
 
@@ -197,6 +203,9 @@ export async function deleteAllDerived() {
   const st = useApp.getState();
   const d = st.runs.find((r) => r.format === "derived");
   if (!d || !d.signals.length) return;
+  // one press took 41 signals away with no question (2026-12-25): what goes, by name and count
+  const some = d.signals.slice(0, 6).map((s) => s.name).join(", ") + (d.signals.length > 6 ? ", …" : "");
+  if (!(await confirmAsk(translate(st.lang, "dsDeleteTitle"), translate(st.lang, "dsDeleteAllAsk", { n: d.signals.length, names: some }), translate(st.lang, "dsDeleteN", { n: d.signals.length }), true))) return;
   const items = d.signals.map((s) => ({ name: s.name, op: s.op!, sources: s.sources!, params: s.params }));
   const edits = Object.fromEntries(d.signals.filter((s) => s.transform).map((s) => [s.id, s.transform!]));   // IV1
   for (const s of d.signals) await api.deleteDerived(s.name).catch(() => {});

@@ -7,6 +7,7 @@ import type { RunInfo, SignalInfo } from "./api";
 import { translate, type TKey } from "./i18n";
 import { findSets, setName, type VecSet } from "./vectorSets";
 import { copyBase, madeTag } from "./recordings";
+import { apart, conventionLine } from "./conventions";
 
 type Lang = "en" | "he";
 const SIZE: Record<string, number> = { euler: 3, quat: 4, dcm: 9 };
@@ -34,9 +35,17 @@ function setsIn(runs: RunInfo[], sources: string[], sizes: number[]): VecSet[] |
  *  tag, the original's and its copies' alike ("q → Euler 3-2-1 · roll · A", "derivative(Speed) · B"; a copy's stored
  *  name "… (run_b.csv)" is read without the file). */
 export function derivedLabel(runs: RunInfo[], s: SignalInfo | undefined, lang: Lang): string | null {
-  const own = build(runs, s, lang);
+  const own = told(runs, s, lang, build(runs, s, lang));
   const tag = s ? madeTag(runs, s.id) : "";
   return tag ? `${own ?? copyBase(runs, s!.name)} · ${tag}` : own;
+}
+/** Two results that would read alike and were not made alike (a quaternion read in one sense and in the other): each says its own. */
+function told(runs: RunInfo[], s: SignalInfo | undefined, lang: Lang, own: string | null): string | null {
+  if (!own || !s) return own;
+  const alike = (runs.find((r) => r.format === "derived")?.signals ?? []).filter((x) => x.id !== s.id && x.op === s.op && x.params?.fn === s.params?.fn && x.params?.axis === s.params?.axis
+    && x.sources?.length === s.sources?.length && build(runs, x, lang) === own);
+  const why = alike.length ? apart(conventionLine(s, lang), alike.map((x) => conventionLine(x, lang))) : "";
+  return why ? `${own} (${why})` : own;
 }
 const CUT = "\u0000";
 /** The label in two parts - the group's ("q → Euler 3-2-1") and the component's ("roll") - for the signal list. */
@@ -58,7 +67,8 @@ function build(runs: RunInfo[], s: SignalInfo | undefined, lang: Lang, cut?: str
   const fn = String(p.fn), out = String(p.out ?? "euler");
   const tr = (k: TKey, v: Record<string, string>) => translate(lang, k, { c, ...v });
   const two = ["cross", "diff", "proj", "atterror", "eulerdiff", "attcompose"].includes(fn);
-  const sizes = !two ? [s.sources.length]
+  const withAtt = ["eulerrates", "bodyrates", "nogravity"].includes(fn) && s.sources.length > 3;
+  const sizes = withAtt ? [3, s.sources.length - 3] : !two ? [s.sources.length]
     : ["atterror", "eulerdiff", "attcompose"].includes(fn) ? [SIZE[String(p.att)] ?? 0, SIZE[String(p.att_b)] ?? 0]
       : [s.sources.length / 2, s.sources.length / 2];
   if (sizes.some((n) => !n || n !== Math.floor(n))) return null;
@@ -75,7 +85,7 @@ function build(runs: RunInfo[], s: SignalInfo | undefined, lang: Lang, cut?: str
     return null;
   }
   const keys: Record<string, TKey> = { unit: "dlUnit", deriv: "dlDeriv", integ: "dlInteg", cross: "dlCross", diff: "dlDiff",
-    proj: "dlProj", atterror: "dlErr", eulerdiff: "dlEulerDiff" };
+    proj: "dlProj", eulerrates: "dlEulerRates", bodyrates: "dlBodyRates", attrates: "dlAttRates", course: "dlCourse", nogravity: "dlNoGravity", atterror: "dlErr", eulerdiff: "dlEulerDiff" };
   return keys[fn] ? tr(keys[fn], { a, b }) : null;
 }
 

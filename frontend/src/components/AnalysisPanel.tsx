@@ -9,6 +9,9 @@ import { announceMade, deleteMadeSignals } from "../derivedOps";
 import { canEditHowMade } from "../fxActions";
 import { defaultCutoff } from "../filterDefaults";
 import SignalPicker from "./SignalPicker";
+import AttFields, { VecFields } from "./AttFields";
+import { emptyAtt, type AttState } from "../attState";
+import { keep, useKept } from "../kept";
 import FormulaInput from "./FormulaInput";
 import MultiSignalPicker from "./MultiSignalPicker";
 import { resolveFormula } from "../formulaRefs";
@@ -24,6 +27,7 @@ import ErrorSegments from "./ErrorSegments";
 import { announceLinked, findDerived, homeRun, linkNewDerived } from "../peers";
 import { canonX, displayX, sharedSignalOptions } from "../xRefs";
 import ExprInput from "./ExprInput";
+import { conventionLine } from "../conventions";
 import { parenProblem, VAR_E, VAR_PI, VAR_T, VAR_X } from "../formulaHelp";
 
 // "Expression in x": the user's own f(x) on one signal or on each of several (x = that signal)
@@ -42,7 +46,7 @@ const UNARY: [string, TKey][] = [
   ["normalize", "opNormalize"], ["affine", "opAffine"], ["smooth", "opSmooth"], ["rms", "opRms"], ["lowpass", "opLowpass"], ["highpass", "opHighpass"],
   ["exprx", "opExprX"],
   // ANC C2: formula functions as operations (a new signal: the formula; an edit: a step of the ƒ change)
-  ["shift", "ancOpShift"], ["unwrap", "ancOpUnwrap"], ["demean", "ancOpDemean"], ["detrend", "ancOpDetrend"],
+  ["shift", "ancOpShift"], ["unwrap", "ancOpUnwrap"], ["wrap360", "ancOpWrap360"], ["wrap180", "ancOpWrap180"], ["todeg", "ancOpToDeg"], ["torad", "ancOpToRad"], ["demean", "ancOpDemean"], ["detrend", "ancOpDetrend"],
   ["bandpass", "ancOpBandpass"], ["movstd", "ancOpMovstd"], ["envelope", "ancOpEnvelope"],
 ];
 const BINARY: [string, string][] = [["sub", "A − B"], ["add", "A + B"], ["mul", "A × B"], ["div", "A ÷ B"], ["absdiff", "|A − B|"]];
@@ -57,11 +61,10 @@ const FRAME_KEYS: Record<Frame, TKey> = { ned: "frameNed", enu: "frameEnu", body
 const FRAMES_OF: Record<Qty, Frame[]> = { vector: ["ned", "enu", "body", "ecef"], position: ["lla", "ecef", "ned", "enu"] };
 const LLA_KEYS: TKey[] = ["objRole_lat", "objRole_lon", "objRole_alt"];
 const FRAME_SHORT: Record<Frame, string> = { ned: "NED", enu: "ENU", body: "Body", ecef: "ECEF", lla: "LLA" };
-const EULER: TKey[] = ["objRole_roll", "objRole_pitch", "objRole_yaw"];
-const QUAT: TKey[] = ["objRole_qw", "objRole_qx", "objRole_qy", "objRole_qz"];
 
 export default function AnalysisPanel() {
   const t = useT();
+  const lang = useApp((s) => s.lang);
   const runs = useApp((s) => s.runs);
   const ws = useApp((s) => s.ws);
   const selected = useApp((s) => s.selected);
@@ -75,21 +78,21 @@ export default function AnalysisPanel() {
     ...(tagged && r.format !== "derived" ? { tag: fileMark(runs, r.id)?.tag, color: fileMark(runs, r.id)?.color } : {}),
   }))), [runs, tagged]);
 
-  const [kind, setKind] = useState<Kind>("one");
+  const [kind, setKind] = useKept<Kind>("cr.kind", "one");
   const [py, setPy] = useState<PyChoice | null>(null);
-  const [op, setOp] = useState("derivative");
-  const [a, setA] = useState("");
-  const [b, setB] = useState("");
-  const [many, setManyRaw] = useState<string[]>([]);
+  const [op, setOp] = useKept("cr.op", "derivative");
+  const [a, setA] = useKept("cr.a", "", true);
+  const [b, setB] = useKept("cr.b", "", true);
+  const [many, setManyRaw] = useKept<string[]>("cr.many", []);
   // after an operation ran on the chosen signals, the next pick starts a new choice
   const [manyUsed, setManyUsed] = useState(false);
   const setMany = (ids: string[]) => { setManyRaw(ids); setManyUsed(false); };
-  const [xexpr, setXexpr] = useState("x * 8");
-  const [batch, setBatch] = useState(false);
+  const [xexpr, setXexpr] = useKept("cr.x", "x * 8");
+  const [batch, setBatch] = useKept("cr.batch", false);
   // TR19: Two signals - one pair, or pairs: A_i with B_i for every i
-  const [paired, setPaired] = useState(false);
-  const [sideA, setSideA] = useState<string[]>([]);
-  const [sideB, setSideB] = useState<string[]>([]);
+  const [paired, setPaired] = useKept("cr.paired", false);
+  const [sideA, setSideA] = useKept<string[]>("cr.sideA", []);
+  const [sideB, setSideB] = useKept<string[]>("cr.sideB", []);
   const [pairBy, setPairBy] = useState<PairBy>("names");
   // 26.A3: smooth / RMS windows in seconds - null = about 10 samples of the chosen signal (until typed)
   const [windowSecRaw, setWindowSec] = useState<number | null>(null);
@@ -110,25 +113,27 @@ export default function AnalysisPanel() {
   const [alignment, setAlignment] = useState("linear");
   // C3b: a missing input - the sample stays missing (default), or the inputs that have a value are used
   const [nanPolicy, setNanPolicy] = useState<"propagate" | "skip" | "bridge">("propagate");
-  const [name, setName] = useState("");
-  const [resUnit, setResUnit] = useState("");             // M3: empty = followed from the sources
+  const [name, setName] = useKept("cr.name", "");
+  const [resUnit, setResUnit] = useKept("cr.unit", "");             // M3: empty = followed from the sources
   const sentUnit = resUnit.trim() || "auto";
-  const [fx, setFx] = useState("");
+  const [fx, setFx] = useKept("cr.fx", "");
   const [output, setOutput] = useState<"new" | "edit">("new");
   const [addToPlot, setAddToPlot] = useState(true);
   const [frameAdd, setFrameAdd] = useState<"active" | "each" | "none">("active");   // where the three new signals go
   const [busy, setBusy] = useState(false);
-  const [frSrc, setFrSrc] = useState<Frame>("body");
-  const [frDst, setFrDst] = useState<Frame>("ned");
-  const [att, setAtt] = useState<"euler" | "quat">("euler");
-  const [unit, setUnit] = useState<"deg" | "rad">("deg");
-  const [vec, setVec] = useState<string[]>(["", "", ""]);
-  const [attSigs, setAttSigs] = useState<string[]>(["", "", "", ""]);
-  const [qty, setQty] = useState<Qty>("vector");
-  const [geoSigs, setGeoSigs] = useState<string[]>(["", ""]);
-  const [refMode, setRefMode] = useState<"first" | "manual" | "signals">("first");
-  const [refSigs, setRefSigs] = useState<string[]>(["", "", ""]);
-  const [refLla, setRefLla] = useState<string[]>(["", "", ""]);
+  const [frSrc, setFrSrc] = useKept<Frame>("cr.src", "body");
+  const [frDst, setFrDst] = useKept<Frame>("cr.dst", "ned");
+  const [unit, setUnit] = useKept<"deg" | "rad">("cr.angle", "deg");
+  const [vec, setVec] = useKept<string[]>("cr.vec", ["", "", ""], true);
+  const [attS, setAttS] = useKept<AttState>("cr.att", emptyAtt(), true);
+  const att = attS.form === "quat" ? "quat" : "euler";
+  // (the conversion takes w, x, y, z: a scalar written last is put first here)
+  const attSigs = attS.form === "quat" && attS.qlast ? [attS.sigs[3], ...attS.sigs.slice(0, 3)] : attS.sigs;
+  const [qty, setQty] = useKept<Qty>("cr.qty", "vector");
+  const [geoSigs, setGeoSigs] = useKept<string[]>("cr.geo", ["", ""], true);
+  const [refMode, setRefMode] = useKept<"first" | "manual" | "signals">("cr.ref", "first");
+  const [refSigs, setRefSigs] = useKept<string[]>("cr.refs", ["", "", ""], true);
+  const [refLla, setRefLla] = useKept<string[]>("cr.lla", ["", "", ""]);
   const [pvWhere, setPvWhere] = useState<"plot" | "separate">("plot");      // several outputs: in one plot or a plot each
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const ends = [frSrc, frDst];
@@ -153,7 +158,7 @@ export default function AnalysisPanel() {
   const frameSugs = useMemo(() => suggestFrames(frameRun), [frameRun]);
   const applySug = (g: FrameSuggestion) => {
     setQty(g.qty); setFrSrc(g.src); setFrDst(g.dst); setVec(g.vec); setRefMode("first");
-    if (g.att) { setAtt(g.att.kind); setAttSigs([...g.att.sigs, "", "", "", ""].slice(0, 4)); setUnit(g.att.unit); }
+    if (g.att) { setAttS({ ...emptyAtt(g.att.kind), sigs: [...g.att.sigs, ...Array(9).fill("")].slice(0, 9), rev: !!g.att.rev }); setUnit(g.att.unit); }
   };
   const sugOn = (g: FrameSuggestion) => g.qty === qty && g.src === frSrc && g.dst === frDst && g.vec.every((x, i) => vec[i] === x);
 
@@ -172,6 +177,8 @@ export default function AnalysisPanel() {
     if (!seed?.length) return;
     setKind("one"); setBatch(true); setMany(seed);
     useApp.setState({ analysisSeed: null });
+    // (the setters of kept.ts never change)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seed]);
   // DS2: a formula function found in Ctrl+K - the formula, written in
   const formulaSeed = useApp((s) => s.analysisFormula);
@@ -179,13 +186,25 @@ export default function AnalysisPanel() {
     if (!formulaSeed) return;
     setKind("fx"); setFx(formulaSeed);
     useApp.setState({ analysisFormula: null });
+    // (the setters of kept.ts never change)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formulaSeed]);
+  const vectorSeed = useApp((s) => s.analysisVector);
+  const [vecKey, setVecKey] = useState(0);
+  useEffect(() => {
+    if (!vectorSeed) return;
+    keep("vec.fn", vectorSeed); setVecKey((n) => n + 1); setKind("vector"); setOp("vector");
+    useApp.setState({ analysisVector: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vectorSeed]);
   // MT6: a selection's pairs, for an operation other than − / + (the menu's *Other operation on the pairs…*)
   const pairSeed = useApp((s) => s.analysisPairSeed);
   useEffect(() => {
     if (!pairSeed) return;
     setKind("two"); setOp("sub"); setPaired(true); setSideA(pairSeed.A); setSideB(pairSeed.B); setPairBy(pairSeed.by);
     useApp.setState({ analysisPairSeed: null });
+    // (the setters of kept.ts never change)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pairSeed]);
   // MR9: "Edit how it is made…" (fxActions.ts) - this panel filled in with a made signal's operation; saving makes it
   // again under its own name, so every plot and every signal made from it keep it
@@ -209,6 +228,8 @@ export default function AnalysisPanel() {
     if (typeof p.alignment === "string") setAlignment(p.alignment);
     setNanPolicy(typeof p.nan === "string" && p.nan !== "propagate" && p.nan !== "legacy" ? "skip" : "propagate");
     setEditing({ id: s.id, name: s.name, item: { name: s.name, op: o, sources: src, params: s.params } });
+    // (the setters of kept.ts never change)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editReq]);
   const editable = !!editing && (kind === "fx" || kind === "one" || kind === "two" || kind === "many") && op !== "vecsmooth";
   /** the made signal made again with what the fields say (one Undo: the message's, which puts the old one back) */
@@ -249,14 +270,13 @@ export default function AnalysisPanel() {
       if (frameSugs.length) applySug(frameSugs[0]);       // what the names suggest (T30); the user confirms
       else {                                               // else the active plot's signals, in order, as a start
         setVec([0, 1, 2].map((i) => plotSigs[i] ?? ""));
-        setAttSigs([3, 4, 5, 6].map((i) => plotSigs[i] ?? ""));
       }
     }
   };
   const tr = (k: string, v?: Record<string, string | number>) => t(k as never, v);
   /** The conversion's parameters without the output axis (one derived signal per axis). */
   const frameParams = (): Record<string, unknown> => {
-    const p: Record<string, unknown> = { qty, src: frSrc, dst: frDst, att, unit, alignment };
+    const p: Record<string, unknown> = { qty, src: frSrc, dst: frDst, att, unit, alignment, ...(needsAtt && attS.rev ? { rev: true } : {}) };
     if (needsRef) Object.assign(p, refManual
       ? { ref: "manual", ref_lat: Number(refLla[0]), ref_lon: Number(refLla[1]), ref_alt: Number(refLla[2]) }
       : { ref: refFromSigs ? "signals" : "first" });
@@ -507,7 +527,7 @@ export default function AnalysisPanel() {
           {editing && <p className="hint mrf-editing">{t("mrfEditing", { name: editing.name })}{" "}
             <button className="linklike" onClick={() => setEditing(null)}>{t("cancel")}</button></p>}
           {kind === "ins" && <InsSection />}
-          {kind === "vector" && <VectorSection />}
+          {kind === "vector" && <VectorSection key={vecKey} />}
           {kind === "fx" && <FormulaInput value={fx} onChange={setFx} runs={runs} error={fxRes?.error} />}
           {kind === "py" && <>
             <PyOpsSection choice={py} onChange={setPy} />
@@ -560,7 +580,7 @@ export default function AnalysisPanel() {
             </div>}
             {op === "movstd" && <label className="afield" title={t("windowSecHint")}><span>{t("smoothWindowSec")}</span>
               <input type="number" min={0} step="any" aria-label={t("smoothWindowSec")} value={windowSec} onChange={(e) => setWindowSec(+e.target.value > 0 ? +e.target.value : null)} /></label>}
-            {op === "unwrap" && <label className="afield"><span>{t("angleUnit")}</span>
+            {["unwrap", "wrap360", "wrap180"].includes(op) && <label className="afield"><span>{t("angleUnit")}</span>
               <select value={unit} onChange={(e) => setUnit(e.target.value as "deg" | "rad")}>
                 <option value="deg">{t("unitDeg")}</option><option value="rad">{t("unitRad")}</option></select></label>}
             {FX_ONE_OPS.has(op) && <p className="hint anc-op-hint">{t(`ancHint_${op}` as TKey)}</p>}
@@ -634,15 +654,9 @@ export default function AnalysisPanel() {
               <select value={frDst} onChange={(e) => setFrDst(e.target.value as Frame)}>
                 {FRAMES_OF[qty].filter((f) => f !== frSrc).map((f) => <option key={f} value={f}>{t(FRAME_KEYS[f])}</option>)}
               </select></label>
-            <h3 className="alist-head">{t(qty === "vector" ? "frameVector" : "framePosition")}</h3>
-            {AXES[frSrc].map((lbl, i) => <div key={`v${i}`}>{sigSelect(vec[i], setAt(vec, setVec, i), frSrc === "lla" ? t(LLA_KEYS[i]) : lbl)}</div>)}
+            <VecFields value={vec} set={setVec} head={t(qty === "vector" ? "frameVector" : "framePosition")} labels={AXES[frSrc].map((lbl, i) => (frSrc === "lla" ? t(LLA_KEYS[i]) : lbl))} />
             {needsAtt && <>
-              <h3 className="alist-head">{t("frameAttitude")}</h3>
-              <div className="seg wide small" role="group">
-                <button className={att === "euler" ? "on" : ""} onClick={() => setAtt("euler")}>{t("attEuler")}</button>
-                <button className={att === "quat" ? "on" : ""} onClick={() => setAtt("quat")}>{t("attQuat")}</button>
-              </div>
-              {(att === "quat" ? QUAT : EULER).map((k, i) => <div key={k}>{sigSelect(attSigs[i], setAt(attSigs, setAttSigs, i), t(k))}</div>)}
+              <AttFields s={attS} set={setAttS} head={t("frameAttitude")} forms={["euler", "quat"]} order={false} />
               {att === "euler" && <label className="afield"><span>{t("angleUnit")}</span>
                 <select value={unit} onChange={(e) => setUnit(e.target.value as "deg" | "rad")}>
                   <option value="deg">{t("unitDeg")}</option>
@@ -664,9 +678,9 @@ export default function AnalysisPanel() {
               {refManual && LLA_KEYS.map((k, i) => (
                 <label key={k} className="afield"><span>{t(k)}{i < 2 ? " (°)" : " (m)"}</span>
                   <input type="number" step="any" aria-label={t(k)} value={refLla[i]} onChange={(e) => setAt(refLla, setRefLla, i)(e.target.value)} /></label>))}
-              <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "0 0 8px" }}>{t(refManual ? "refManualHint" : refFromSigs ? "refSignalsHint" : "refFirstHint")}</p>
+              <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "0 0 8px" }}>{t(refManual ? "refManualHint" : refFromSigs ? "refSignalsHint" : "refFirstHint")} {t("refHeightTwice")}</p>
             </>}
-            <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "0 0 8px" }}>{t("frameHint")}</p>
+            <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "0 0 8px" }}>{t("frameHint", { list: AXES[frDst].map((x) => `name.${x}`).join(", ") })}{qty === "position" && frDst === "lla" ? ` ${t("cvEllipsoid")}.` : ""}</p>
           </>}
 
           {nanOp && (
@@ -740,6 +754,7 @@ export default function AnalysisPanel() {
               <div key={s.id} className={`dsig${deep ? " deep" : ""}${s.valid === false ? " broken" : ""}`}>
                 <div className="dsig-main">
                   <button className="dsig-name" onClick={() => actions.toggleSignal(s.id)} title={`${s.name}\n${t("addToActivePlot")}`}>{deep ? memberLabel(s.name, g.key) : s.name}</button>
+                  {!deep && conventionLine(s, lang) && <span className="dsig-formula dsig-conv">{conventionLine(s, lang)}</span>}
                   {!deep && s.formula && s.formula !== s.name && <span className="dsig-formula">{s.formula}</span>}
                   {s.valid === false && <span className="dsig-formula">{t("derivedBroken")}</span>}
                   {/* C3 / 26.U6: what was assumed (missing values, interpolation, a filter by stretch) */}
@@ -763,6 +778,7 @@ export default function AnalysisPanel() {
                     <button className="dsig-name" onClick={() => actions.addSignals(ids)} title={t("addGroupToPlot")}>
                       {g.key} <span className="dsig-axes">{g.items.map((s) => memberLabel(s.name, g.key)).join(", ")}</span></button>
                     {groupFormula && <span className="dsig-formula">{groupFormula}</span>}
+                    {conventionLine(g.items[0], lang) && <span className="dsig-formula dsig-conv">{conventionLine(g.items[0], lang)}</span>}
                   </div>
                   <button className="iconbtn" onClick={() => remove(g.items)} aria-label={t("removeGroup")} title={t("removeGroup")}><Icon.Trash /></button>
                 </div>
