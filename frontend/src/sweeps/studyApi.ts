@@ -25,7 +25,8 @@ export const studyApi = {
   fromHeader: (names: string[]) => call<{ roles: Record<string, string> }>("/api/sweeps/setup/from-header", { names }),
   tables: (study_path: string, since?: number | null) =>
     call<StudyTables>(`/api/sweeps/study/tables?study_path=${encodeURIComponent(study_path)}${since ? `&since=${since}` : ""}`),
-  wholeTable: (study_path: string, table: string) => call<{ path: string }>("/api/sweeps/whole-table", { study_path, table }),
+  /** study: the one in hand, when it is not saved as it is (its names are the table's) */
+  wholeTable: (study_path: string, table: string, study?: Study) => call<{ path: string }>("/api/sweeps/whole-table", { study_path, table, ...(study ? { study } : {}) }),
   open: (study_path: string) => call<{ path: string; study: Study; stamp?: string }>("/api/sweeps/study/open", { study_path }),
   /** E2: `base` - the study as this page read it: what another program wrote since is kept. A setting changed on both
    *  sides: nothing is written and `conflicts` names it, until `prefer` says whose */

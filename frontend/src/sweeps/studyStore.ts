@@ -9,6 +9,8 @@ import { emptyCommon, recipeFiles, registerCounts, registerInHand, registerSetup
 import { isOwn, keptOf, onStudy, putKept, studyLabel, type KeptStudy } from "./keptStudies";
 import { registerStudyInHand } from "./api";
 import { studyApi } from "./studyApi";
+import { sweepApi } from "./api";
+import { changedNames, renamed } from "./renamed";
 import { goalToStudy, studyToGoal } from "./studyRoles";
 import { ownNames, studyTableRoles } from "./tableRoles";
 import { baseFor, mergeStudy, ROUND_CHOICES, same, settingsDiffer, type RoundChoice } from "./studyMerge";
@@ -53,7 +55,7 @@ registerCounts((t) => {
   if (!s.open || s.demo || !s.path || !t.studyTable || !s.study?.history?.length) return null;
   const c = s.study;
   return { path: s.path, table: t.studyTable, not_counted: roundChoice(c, "not_counted"), left_out: roundChoice(c, "left_out"),
-    gone_on_without: roundChoice(c, "gone_on_without"), tables_not_counted: c.tables_not_counted ?? [] };
+    gone_on_without: roundChoice(c, "gone_on_without"), tables_not_counted: c.tables_not_counted ?? [], rename: c.tables.find((x) => x.id === t.studyTable)?.rename ?? {} };
 });
 const countsKey = (s: Study | null): string => JSON.stringify([s?.not_counted, s?.left_out, s?.gone_on_without, s?.tables_not_counted]);
 
@@ -410,10 +412,46 @@ function followStudyEdits(st: ReturnType<typeof useSweeps.getState>, prev: Retur
     if (!t.studyTable || !taken.has(t.tableId)) return;
     const was = prev.studies.find((x) => x.tableId === t.tableId);
     if (!edited && (!was || was.columns === t.columns || names(was) === names(t))) return;
+    if (edited && st.common.path === prev.common.path && renameOf(st.common.study, t.studyTable) !== renameOf(prev.common.study, t.studyTable)) {
+      if (!namedAs.has(t.tableId)) namedAs.set(t.tableId, specOf(prev.common.study, t.studyTable)?.rename ?? {});
+      followRename(t.tableId, t.studyTable);              // (asked of its new names once the table has them)
+      return;
+    }
     if (t.tableId === askedBy) { const spec = st.common.study!.tables.find((x) => x.id === t.studyTable); if (spec) taken.set(t.tableId, { ...taken.get(t.tableId)!, goal: goalKey(st.common.study!, spec) }); return; }
     if (writeTable(i, t.studyTable) || recount) stale.add(t.tableId);
   });
   answerStale();
+}
+const specOf = (s: Study | null, id: string) => s?.tables.find((x) => x.id === id);
+const renameOf = (s: Study | null, id: string): string => JSON.stringify(specOf(s, id)?.rename ?? {});
+/** the study in hand, when its file does not say the same */
+const inHandNow = (): Study | undefined => (isUnsaved() && get().study ? get().study! : undefined);
+/** the names an open table's columns have, while a rename is on its way to it */
+const namedAs = new Map<string, Record<string, string>>();
+let renaming: Promise<unknown> = Promise.resolve();
+/** A rename, and its Undo, reach the open table at once: its rows written again under the study's names, saved or not - Data and Results said
+ *  the old name until the next round, and an Undone rename left the table with a name nothing asked for (its input vanished). */
+function followRename(tableId: string, id: string): void {
+  const my = doc;
+  renaming = renaming.then(async () => {
+    const study = get().study, was = namedAs.get(tableId);
+    if (!isDoc(my) || !study || !was || !get().path) return;
+    const now = specOf(study, id)?.rename ?? {}, to = changedNames(was, now);
+    if (Object.keys(to).length) {
+      await studyApi.wholeTable(get().path, id, study);
+      const r = await sweepApi.reload(tableId);
+      if (!isDoc(my)) return;
+      applying = true;
+      try { useSweeps.setState((x) => ({ studies: x.studies.map((y) => (y.tableId === tableId ? renamed(y, r, to) : y)) })); } finally { applying = false; }
+    }
+    namedAs.set(tableId, now);
+    const i = useSweeps.getState().studies.findIndex((x) => x.tableId === tableId);
+    if (i < 0 || renameOf(get().study, id) !== JSON.stringify(now)) return;          // (renamed again meanwhile: that one follows)
+    namedAs.delete(tableId);
+    writeTable(i, id);
+    stale.add(tableId);
+    answerStale();
+  }).catch(notifyError);
 }
 /** The decision, a line of the journal too: what was chosen and why - or that it was taken back. */
 const chosenKey = (s: Study | null): string => JSON.stringify((s as { chosen?: { set?: unknown; why?: string } } | null)?.chosen ?? null, (k, v) => (["when", "best", "goal"].includes(k) ? undefined : v));
@@ -448,7 +486,7 @@ async function showStudyFile(file: string, table?: string): Promise<void> {
  *  files first, so the rounds that came back since are in it. `round`: the plot shows that round's runs (looking only:
  *  what is computed is the strip's). */
 export async function showStudyTable(table: string, round?: number): Promise<void> {
-  const { path } = await studyApi.wholeTable(get().path, table);
+  const { path } = await studyApi.wholeTable(get().path, table, inHandNow());
   const st = useSweeps.getState();
   const i = st.studies.findIndex((s) => s.path === path);
   if (i >= 0) { useSweeps.setState({ active: i }); await st.reload(); }        // open already: its rows as they are now
@@ -471,7 +509,7 @@ export async function followWholeTables(): Promise<void> {
   const s = get();
   if (!s.study || !s.path || !useSweeps.getState().studies.length) return;
   for (const tb of s.study.tables) {
-    const { path } = await studyApi.wholeTable(s.path, tb.id);
+    const { path } = await studyApi.wholeTable(s.path, tb.id, inHandNow());
     const st = useSweeps.getState(), cur = st.studies[st.active];
     if (cur?.path === path) await st.reload();
     else if (st.studies.some((x) => x.path === path))
