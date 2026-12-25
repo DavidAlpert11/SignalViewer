@@ -2406,6 +2406,21 @@ def _keep_old(s: studies.Study, r: studies.Round, ids: Set[str], rerun: bool) ->
         _move_aside(_aside([f for f in files if named.get(f) in ids], d))
         # (by a number in its name only: it may be the user's own, kept to be read - a copy of it is enough)
         _move_aside(_aside([f for f in files if f not in named and (number.get(f) in ids or rerun and f not in number)], d), copy=True)
+        # (named by its inputs, a program's own way: the same combination ran before, in whatever round, and this run writes that name again)
+        same = [] if rerun else _of_inputs(s, r, [f for f in files if f not in named and f not in number], ids)
+        _move_aside(_aside(same, d), copy=True)
+
+
+def _of_inputs(s: studies.Study, r: studies.Round, files: Sequence[str], ids: Set[str]) -> List[str]:
+    """The result files whose rows are of the same inputs as these runs."""
+    if not files:
+        return []
+    try:
+        df = _rows_of(s, round_dir(s, r), files)
+        run = _by_inputs(df, [p for p in r.proposals if p.run_id in ids], results_settings(s)["tol"]) if not df.empty else None
+    except (LauncherError, OSError, ValueError):
+        return []
+    return [] if run is None else sorted({str(f) for f in df.loc[run.notna(), "__file"]})
 
 
 def shared_results(s: studies.Study, name: str) -> List[Tuple[str, str]]:
@@ -3436,7 +3451,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         float(rec.get("collected_at") or 0) < float(ended["at"]) or (str(rec.get("choice") or "") != choice and bool(len(rows) or len(far))))))
     if write:
         if kept:
-            rows = pd.concat([rows, *kept.values()], ignore_index=True, sort=False)
+            rows = pd.concat([*([rows] if len(rows) else []), *kept.values()], ignore_index=True, sort=False)      # (an empty one would make whole numbers of 19 digits floats)
         tbl = {tid: g for tid, g in rows[rows["__run"].isin({x["run_id"] for x in runs if x["state"] == "done"})].groupby(
             rows["__run"].map(tab_of), sort=False)} if len(rows) else {}
         _collect(s, r, rdir, tbl, tables, lost, far, _no_result(runs, rec, far))
@@ -3575,10 +3590,21 @@ def _fresh(s: studies.Study, rec: Dict[str, Any]) -> Callable[[str], bool]:
     or time - `before` of the round's record). By what was there and not by the clock: a file system that keeps times to
     two seconds, or a server whose clock is behind, would lose good files. A round sent before this was kept: every file."""
     old = rec.get("before")
-    if not isinstance(old, dict) or not old:
-        return lambda f: True
+    # one folder for every round: a file written since a later round was sent is that round's - never this one's, read again (its values
+    # taken for the earlier run's, its rows for "rows of no run")
+    later = [] if per_round(s) or not rec.get("started") else [
+        x["before"] for r in s.history if isinstance((x := _read_record(round_dir(s, r))).get("before"), dict) and float(x.get("started") or 0) > float(rec["started"])]
 
     def new(f: str) -> bool:
+        if later:
+            try:
+                now = _stat(f)
+            except OSError:
+                return False
+            if any(list(b.get(_rel(s, f)) or []) != now for b in later):
+                return False
+        if not isinstance(old, dict) or not old:
+            return True
         was = old.get(_rel(s, f))
         if was is None:
             return True
