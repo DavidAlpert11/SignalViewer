@@ -155,9 +155,9 @@ def of_study(s: studies.Study, t: studies.TableSpec, own_names: bool = False) ->
         return back.get(c, c) if own_names else t.rename.get(c, c)
     sent: Dict[str, None] = {}
     runs: List[Run] = []
-    last = max((r.round for r in s.history), default=0)
+    last, only = max((r.round for r in s.history), default=0), written(s)
     for r in s.history:
-        over = r.round < last or _ended(s, r)
+        over = (r.round < last or _ended(s, r)) and r.round not in only
         for p in r.proposals:
             if p.table != t.id:
                 continue
@@ -170,7 +170,7 @@ def of_study(s: studies.Study, t: studies.TableSpec, own_names: bool = False) ->
     declared = [c for v in (start.scenarios if start else {}).values() for c in v]
     return Counting(
         found=True, sent=list(sent), per_run=mc.per_run if mc is not None else None, not_counted=round_choice(s, "not_counted"),
-        left_out=round_choice(s, "left_out"), gone_on_without=round_choice(s, "gone_on_without"), written=written(s),
+        left_out=round_choice(s, "left_out"), gone_on_without=round_choice(s, "gone_on_without"), written=only,
         runs=runs if s.history else None, fill={name(c): v for c, v in table_fill(t).items()},
         only={name(c): v for c, v in table_only(t).items()}, twins=dict(t.rename) if own_names else {},
         assumed={name(c): v for c, v in studies.by_column(s, "assumed").items()},
@@ -189,9 +189,10 @@ def _ready(s: studies.Study, t: studies.TableSpec) -> Dict[str, Any]:
 
 
 def written(s: studies.Study) -> Set[int]:
-    """The last round, when only its files were written (`study-next`): nobody sent it from here and nothing of it came."""
-    r = s.history[-1] if s.history else None
-    return {r.round} if r is not None and not _started(s, r) and all(p.state not in ("done", "partly done", "failed") for p in r.proposals) else set()
+    """The rounds of which only the files were written (`study-next`): nobody sent them from here and nothing of them came -
+    whatever ran after them (B6). One that was sent and cut before its first run (`sent`) is not one."""
+    return {r.round for r in s.history if r.proposals and all(p.state not in ("done", "partly done", "failed") for p in r.proposals)
+            and not r.extra.get("sent") and not _started(s, r)}
 
 
 def _started(s: studies.Study, r: studies.Round) -> bool:
