@@ -12,6 +12,7 @@ import { inkOn, stateColor } from "../values";
 import { glanceLabel } from "../templates";
 import { gapsSaid, qualityCauses, settleCursors, userPair } from "../quality";
 import { dataNotes, quietEvents, useStandouts } from "../standouts";
+import { tabRun } from "../tabRun";
 import { packSegs, segIndexAt, type Seg } from "../stripSegs";
 import { useSize } from "./chartUtil";
 import { SIGNAL_MIME } from "./PlotView";
@@ -147,7 +148,9 @@ export default function OverviewStrip() {
   const plot = tab.plots[tab.active];
   const fromPlot = plot?.signals.map((s) => s.sig.slice(0, s.sig.indexOf("/"))).find((rid) => files.some((f) => f.id === rid));
   const [chosen, setChosen] = useState<string | null>(null);
-  const rid = (chosen && files.some((f) => f.id === chosen) ? chosen : null) ?? fromPlot ?? files[0]?.id;
+  // the strip is of the recording the tab in front is of; another one is chosen only over a tab that is of none in particular
+  const ofTab = tab.check ? tabRun(tab, runs) : null;
+  const rid = (ofTab && files.some((f) => f.id === ofTab) ? ofTab : null) ?? (chosen && files.some((f) => f.id === chosen) ? chosen : null) ?? fromPlot ?? files[0]?.id;
   const run = files.find((f) => f.id === rid);
   const [ov, setOv] = useState<RunOverview | null>(null);
   const conds = ws.conditions ?? [];
@@ -412,7 +415,7 @@ export default function OverviewStrip() {
       {/* FR2: while a demo's line is up it is the row above the track - the run at a glance comes back when it goes */}
       {!demoUp && <div className="ov-head" title={clusters.length > 0 || rows.length > 0 ? t("ovPickHint") : undefined}>
         {files.length > 1 ? (
-          <select className="ov-file" value={rid} onChange={(e) => { setChosen(e.target.value); useApp.setState({ stripSel: null }); }} aria-label={t("ovFile")} title={t("ovFileWhich")}>
+          <select className="ov-file" value={rid} onChange={(e) => { const id = e.target.value; setChosen(id); useApp.setState({ stripSel: null }); if (tab.check) void import("../showRecording").then((m) => m.showRecording(id)); }} aria-label={t("ovFile")} title={t("ovFileWhich")}>
             {files.map((f) => <option key={f.id} value={f.id}>{fileLabel(runs, f.id)}</option>)}
           </select>
         ) : <bdi className="ov-name">{fileLabel(runs, rid!)}</bdi>}
