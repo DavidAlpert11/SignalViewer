@@ -154,7 +154,7 @@ export const MENU_COMMANDS: Command[] = [
   ...(["fft", "hist", "xy", "step", "zoom", "compare"] as const).map((k): Command => ({ id: `span-${k}`, labelKey: `cmd_span-${k}` as TKey, group: "cursor",
     needs: "span", run: (c) => { if (c.plot) runIn(spanAnalyseItems(c.plot.id), `span-${k}`); } })),
   { id: "span-more", labelKey: "mnSpanMore", group: "cursor", needs: "span", run: () => {}, sub: (_t, c) => menuSub("span-more", c.plot ? spanAnalyseItems(c.plot.id) : []) },
-  { id: "before-after", labelKey: "baMenu", group: "cursor", icon: "Compare", run: () => beforeAfter() },
+  { id: "before-after", labelKey: "baMenu", group: "cursor", icon: "Split", run: () => beforeAfter() },
   { id: "note", labelKey: "cmd_note", group: "cursor", keys: "N", run: () => { void actions.addNoteAtCursor(); } },
   /* ---------------------------------------------------------------- the active plot (its menu's parts: plotHandles.ts) */
   { id: "plot-showall", labelKey: "ly4ShowAllPlot", group: "plot", needs: "plot", run: (c) => actions.resetPlotZoom(c.plot!.id) },

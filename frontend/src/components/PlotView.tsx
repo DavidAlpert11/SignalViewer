@@ -609,7 +609,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                 {mark && <span className="file-tag" style={tagStyle(mark.color)} title={run?.name}>{mark.tag}</span>}
                 {/* NC-7: with values, a delta or the window's statistics beside it the name keeps up to 14 letters - which line
                     it is comes before a number about it ("Fl…", "Temp o…", and with the statistics on no name at all) */}
-                {(() => { const nm = s.label || signalName(runs, s.sig, !mark); return <span className="nm" style={side ? undefined : { minWidth: `${(Math.min(nm.length, 14) * 0.5).toFixed(1)}em` }}>{nm}</span>; })()}
+                {(() => { const nm = s.label || signalName(runs, s.sig, !mark); return <span className="nm" style={side ? undefined : nm.length <= 14 ? { flex: "none" } : { minWidth: "7.5em" }}>{nm}</span>; })()}
                 {fileShort && <bdi className="chip-file" dir="ltr">{fileShort}</bdi>}
                 {run?.format === "derived" && <TrustBadge compact q={run.signals.find((x) => x.id === s.sig)?.quality} />}
                 {s.state && mode === "time" && <span className="tag">{t("stateTag")}</span>}

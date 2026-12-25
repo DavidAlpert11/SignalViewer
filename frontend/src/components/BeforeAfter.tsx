@@ -13,17 +13,19 @@ import { recordingExtent } from "../store/selectors";
 import { labelsOf } from "../values";
 
 type Part = "before" | "during" | "after";
-const EPS = 1e-9;
+/** just beside a time: a clock's 1.8e9 s is known to a quarter of a microsecond */
+const beside = (v: number) => Math.max(1e-9, Math.abs(v) * 1e-15);
 
 export default function BeforeAfter({ lines, visible }: { lines: PlotSignal[]; visible: [number, number] | null }) {
   const t = useT();
   const lang = useApp((s) => s.lang), runs = useApp((s) => s.runs), version = useApp((s) => s.dataVersion);
-  const { a, b } = useApp((s) => s.statsSplit)!;
+  const { a, b, whole } = useApp((s) => s.statsSplit)!;
   const ext = recordingExtent(runs);
+  // (of a finding: the whole recording - the plots have just zoomed to the finding itself)
   // the shown window when the moment is in it with something on both sides, else the whole recording
-  const [lo, hi] = visible && visible[0] < a && visible[1] > b ? visible : ext ?? [a, b];
+  const [lo, hi] = !whole && visible && visible[0] < a && visible[1] > b ? visible : ext ?? [a, b];
   const own = lines.filter((s, i) => !s.state && !labelsOf(runs, s.sig) && lines.findIndex((x) => x.sig === s.sig) === i);
-  const parts: [Part, number, number][] = [["before", lo, a - EPS * Math.max(1, Math.abs(a))], ...(b > a ? [["during", a, b] as [Part, number, number]] : []), ["after", b, hi]];
+  const parts: [Part, number, number][] = [["before", lo, a - beside(a)], ...(b > a ? [["during", a, b] as [Part, number, number]] : []), ["after", b > a ? b + beside(b) : b, hi]];
   const key = `${lo}|${a}|${b}|${hi}|${version}|${own.map((s) => `${s.sig}:${s.tOffset ?? 0}`).join(",")}`;
   const [got, setGot] = useState<Record<string, Partial<Record<Part, Stats>>> | null>(null);
   useEffect(() => {
@@ -58,7 +60,7 @@ export default function BeforeAfter({ lines, visible }: { lines: PlotSignal[]; v
       <p className="ba-head"><b>{b > a ? t("baTitleSpan", { at: stretchText(a, b, lang) }) : t("baTitle", { t: momentText(a, lang) })}</b>
         <button className="iconbtn sm" title={t("copyStats")} aria-label={t("copyStats")} onClick={copy}><Icon.Copy /></button>
         <button className="iconbtn sm ba-close" title={t("baClose")} aria-label={t("baClose")} onClick={() => useApp.setState({ statsSplit: null })}><Icon.X /></button></p>
-      <table className="vals ba-table"><thead><tr><th></th>{parts.map(([p]) => <th key={p}>{t(`ba_${p}`)}</th>)}<th>Δ</th></tr></thead>
+      <table className="vals dualtbl ba-table"><thead><tr><th></th>{parts.map(([p]) => <th key={p}>{t(`ba_${p}`)}</th>)}<th>Δ</th></tr></thead>
         <tbody>{rows.map((r) => (
           <tr key={r.s.sig}><td title={r.name}><span className="sw" style={{ background: r.s.color }} />{r.name}</td>
             <td className="num" title={tip(r.x)}>{num(r.x?.mean)}</td>{b > a && <td className="num" title={tip(r.d)}>{num(r.d?.mean)}</td>}

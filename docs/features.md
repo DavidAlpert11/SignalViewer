@@ -473,7 +473,7 @@ One kind of recording among the others - with its own ready views, its health ch
 
 ### Notes
 
-- N (or + in the Inspector) notes the moment at the cursor - with two cursors, the time between them (a shaded span); notes show on every time plot, are listed in the Inspector (go to - a span note brings both cursors back - / edit / remove), stepped with `]` / `[` among the events, saved with the session, undoable, and listed in reports (with markers on the PDF / Word plots)
+- N (or + in the Inspector) notes the moment at the cursor; Shift+N the time between two cursors (a shaded span); notes show on every time plot, are listed in the Inspector (go to - a span note brings both cursors back - / edit / remove), stepped with `]` / `[` among the events, saved with the session, undoable, and listed in reports (with markers on the PDF / Word plots)
 
 ## Math and analysis { #math }
 
@@ -1045,6 +1045,7 @@ How to use it: the [user guide](GUIDE.md#how-do-i-run-my-program-many-times) and
 | ← → (Shift = ×10) | Move the cursor from one recorded sample to the next (no interpolation; only the mouse interpolates) |
 | 1–9 | Select plot |
 | N | Note at the cursor |
+| Shift+N | Note on the time between two cursors |
 | F5 / Ctrl+R | Refresh all files |
 | Backspace | Previous zoom |
 | P | Play / pause (the timeline) |

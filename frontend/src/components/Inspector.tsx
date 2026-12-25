@@ -407,7 +407,7 @@ export default function Inspector() {
       <div className="section">
         <h3><span className="eyebrow">{t("statistics")}</span><span style={{ marginInlineStart: "auto", color: "var(--faint)", fontWeight: 400 }}>
           {split ? "" : dual ? t("statsRegion") : t("statsVisible")}</span>
-          {!split && <button className="iconbtn sm ba-open" title={t("baHint")} aria-label={t("baMenu")} onClick={() => beforeAfter()}><Icon.Compare /></button>}
+          {!split && <button className="iconbtn sm ba-open" title={t("baHint")} aria-label={t("baMenu")} onClick={() => beforeAfter()}><Icon.Split /></button>}
           <button className="iconbtn sm ana-copy-stats" title={t("copyStats")} aria-label={t("copyStats")} disabled={!statSigs.length} onClick={copyStats}><Icon.Copy /></button></h3>
         {hiddenNote}
         {split && !freqActive && <BeforeAfter lines={statPlots.flatMap((p) => p.signals)} visible={visible} />}
