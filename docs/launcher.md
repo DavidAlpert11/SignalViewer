@@ -225,7 +225,7 @@ ended. When it fails the round says what happened, and *Read the results again* 
 
 ## Monte Carlo on the command line
 
-With *Columns and goal ▸ More ▸ All tools… ▸ Monte Carlo* on ([what it does](common-gains.md#monte-carlo)), the seed is not in `{{param_pairs}}`; it goes by `{{seed}}`:
+With *Columns and goal ▸ More ▸ Monte Carlo* on ([what it does](common-gains.md#monte-carlo)), the seed is not in `{{param_pairs}}`; it goes by `{{seed}}`:
 
 | placeholder | *One run per seed* | *My program runs them* |
 |---|---|---|

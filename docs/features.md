@@ -819,6 +819,7 @@ How to use it: the [user guide](GUIDE.md#how-do-i-run-my-program-many-times) and
 
 - **Run my program**: *Paste a line that works* - each word with what was understood and what changes in every run, any row corrected, the values typed as you say them (`20 to 80 step 10`), each input chosen, *Must hold in all* or assumed; or *Build it with me*, field by field; or an empty table.
 - **I have results**: one table, several together, a folder with a file per run, or a folder of recordings, told apart by itself. What each column is, is guessed from its name and its data, and each guess says why.
+- **A table as it was sent**: a title above the names, a line of units, a total at the bottom, blanks that mean "as above", `54.6%`, a decimal comma, `n/a` and `FAIL` among the numbers - read as meant, each said with its row, and *How the file is read…* to choose otherwise ([which tables](GUIDE.md#tables-it-reads)).
 - **Go on, or from a template**: the studies opened lately, and examples: ready tables, and seventeen guided cases of a program that runs - how the runs start, how the results come back, each way of choosing the next round, design choices - with four lines above the step.
 - **The study in hand waits**: opening anything else puts it aside whole, also with no file yet; *Back to my study* (up to 5 wait), also after the app was closed.
 
