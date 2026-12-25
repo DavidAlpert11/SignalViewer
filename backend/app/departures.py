@@ -759,7 +759,8 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
         from app.reportparts import _chain_files
         from app.reportparts_chain import run_chain
         try:
-            chain = run_chain(store, rid, None, m.lang) if _chain_files(store, [rid]) else None      # a bench of two signals has none: not read twice
+            from app.sites import has_site
+            chain = run_chain(store, rid, None, m.lang) if _chain_files(store, [rid]) or has_site(store, rid) else None      # a bench of two signals has none: not read twice
         except Exception:
             log.warning("the chain of the recording could not be read", exc_info=True)
     if chain:

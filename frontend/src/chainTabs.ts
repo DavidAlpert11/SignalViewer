@@ -25,7 +25,7 @@ interface ChainTab {
 const SIXDOF_GROUPS: [string, RegExp][] = [
   ["alt", /^(alt|altitude|h|height)$/], ["attitude", /^(roll|pitch|yaw|phi|theta|psi)$/], ["velocity", /^(n|e|d|vn|ve|vd|vel_n|vel_e|vel_d)$/],
   ["alpha / beta", /^(alpha|aoa|alfa|beta|aos|sideslip)$/], ["nz", /^(nz|n_z|load_factor|gload|an)$/], ["p / q / r", /^(p|q|r|rollrate|pitchrate|yawrate|wx|wy|wz)$/],
-  ["mass", /^(mass|m|weight)$/],
+  ["thrust", /^(thrust|thrust_n)$/], ["mass", /^(mass|m|weight)$/],
 ];
 
 const title = (e: ChainElement, kinds: Record<string, string>) =>

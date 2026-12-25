@@ -113,7 +113,7 @@ def test_reports_read_the_group_in_place_of_its_files(opened):
     from app import reportparts
     st, ids = opened
     before = reportparts.scan(st)
-    assert len(before["files"]) == 5 and not before["chain"]         # no file alone has the chain
+    assert len(before["files"]) == 5 and "mission" not in before["chain"]      # each file is checked by the stages it has (GEN 1)
     st.set_groups([{"id": "g", "name": "mission", "members": ids}])
     after = reportparts.scan(st)
     assert [f["id"] for f in after["files"]] == ["g"]

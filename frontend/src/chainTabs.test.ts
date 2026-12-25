@@ -28,6 +28,23 @@ const CH: ChainResult = {
     { stage: "sensors", element: "gps", label: "gps", status: "limit", text: "" }, { stage: "model", element: "aero.Cnb", label: "aero.Cnb", status: "error", text: "" }],
 };
 
+/** GEN 8 (owner, 2026-12-25): the right points - and what a plot is called is what it draws */
+describe("a stage's plots", () => {
+  const base = { mode: null, stageWords: { guidance: "Guidance", sixdof: "6-DOF" }, kindWords: { accel: "acceleration", attitude: "זווית" }, table: [] };
+  const el = (over: object) => ({ element: "x", label: "x", status: "ok", text: "", why: [], ids: [], ...over });
+  it("an acceleration command alone is no plot of what was achieved: its answer's plot stands, or the IMU's axis beside it", () => {
+    const cmd = "r/gdn.acc_y_cmd", ach = el({ label: "gdn.acc_y (achieved)", kind: "accel", ids: [cmd], numbers: { axis: "path y" } });
+    const of = (guidance: object[], sensors: object[] = []) => chainTabs({ ...base, stages: { guidance: { status: "ok", elements: guidance }, ...(sensors.length ? { sensors: { status: "ok", elements: sensors } } : {}) } } as never).find((t) => t.check === "guidance")?.plots.map((p) => p.ids);
+    expect(of([el({ label: "gdn.acc_y", kind: "accel", ids: [cmd, "r/gdn.acc_y"] }), ach])).toEqual([["r/gdn.acc_y", cmd]]);
+    expect(of([ach], [el({ sensor: "imu", ids: ["r/imu.acc_x", "r/imu.acc_y", "r/imu.gyro_y"] })])).toEqual([["r/imu.acc_y", cmd]]);
+    expect(of([ach])).toBeUndefined();
+  });
+  it("the model's plots: its thrust too, a slash between the words as well, the group's word in the page's language", () => {
+    const t = chainTabs({ ...base, stages: { sixdof: { status: "ok", elements: [el({ label: "phys", ids: ["r/phys/att/roll", "r/phys/thrust", "r/phys/lat"] })] } } } as never)[0];
+    expect(t.plots).toEqual([{ title: "phys · זווית", ids: ["r/phys/att/roll"] }, { title: "phys · thrust", ids: ["r/phys/thrust"] }]);
+  });
+});
+
 describe("N16: the chain's tabs", () => {
   it("a tab per stage with plots, in the order a run is checked, the status in each title, the mode a lane", () => {
     const tabs = chainTabs(CH);

@@ -31,12 +31,12 @@ STAGE = {"en": {"sixdof": "6-DOF on its own", "model": "Model data", "sensors": 
          "he": {"sixdof": "ה-6DOF לבדו", "model": "נתוני המודל", "sensors": "חיישנים", "navigation": "ניווט", "guidance": "הנחיה",
                 "control": "בקרה", "actuators": "מפעילים (סרווים)", "mixer": "מיקסר", "mission": "משימה"}}
 KIND = {"en": {"accel": "acceleration", "altitude": "altitude", "climb": "climb", "speed": "speed", "course": "course", "path": "path",
-               "attitude": "attitude", "rate": "rate", "alt": "alt", "velocity": "velocity", "mass": "mass", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
+               "attitude": "attitude", "rate": "rate", "alt": "alt", "velocity": "velocity", "mass": "mass", "thrust": "thrust", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
                "speedweight": "speed weight", "coverage": "coverage", "clearance": "clearance", "belief": "believed",
                "modes": "modes", "spread": "solutions", "innovations": "innovations", "ctrlmodes": "control modes", "pid": "PID", "coupling": "coupling",
                "roundtrip": "round trip", "mixmodel": "model", "mixsigns": "signs", "giveup": "saturation", "units": "units", "sweep": "sweep", "insalone": "IMU alone"},
         "he": {"accel": "תאוצה", "altitude": "גובה", "climb": "טיפוס", "speed": "מהירות", "course": "כיוון", "path": "מסלול",
-               "attitude": "זווית", "rate": "קצב", "alt": "גובה", "velocity": "מהירות", "mass": "מסה", "throttle": "מצערת", "actuator": "סרוו", "other": "חוג", "target": "מטרה",
+               "attitude": "זווית", "rate": "קצב", "alt": "גובה", "velocity": "מהירות", "mass": "מסה", "thrust": "דחף", "throttle": "מצערת", "actuator": "סרוו", "other": "חוג", "target": "מטרה",
                "speedweight": "משקל מהירות", "coverage": "כיסוי", "clearance": "מרחק בטיחות", "belief": "מה שהכלי מאמין",
                "modes": "מודים", "spread": "פתרונות", "innovations": "חידושים", "ctrlmodes": "מודי בקרה", "pid": "PID", "coupling": "צימוד",
                "roundtrip": "הלוך-חזור", "mixmodel": "מודל", "mixsigns": "סימנים", "giveup": "רוויה", "units": "יחידות", "sweep": "סריקה", "insalone": "IMU לבדו"}}
@@ -655,7 +655,9 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     w = active_window(store, rid)
     q_, read_ = p, read
     unplaced = [o["name"] for o in [p.get("truth"), *p["navigation"], *p["receivers"]] if o and o.get("pos") in ("ned", "enu") and not o.get("origin")]
-    if unplaced and not (site and site.get("origin")):   # GEN 7: local metres that start nowhere known: the distances are worked out all the same
+    # GEN 7: local metres that start nowhere known - the distances are worked out all the same (not beside a site: its bodies
+    # stand somewhere, and against them only a track with a place of its own is judged)
+    if unplaced and not site:
         from svcore.objects import as_lla, for_distances
         away: Dict[str, Any] = {}
 
