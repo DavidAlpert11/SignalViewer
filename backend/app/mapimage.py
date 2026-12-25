@@ -30,7 +30,7 @@ ATTRIB = {
 
 
 # N10: the mark of a point aimed at in a picture - target ⊕ (P), impact ✕ (X), waypoint ◆ (D), command ◎ (o)
-AIM_MARK = {"target": "P", "impact": "X", "waypoint": "D", "command": "o"}
+AIM_MARK = {"target": "P", "impact": "X", "waypoint": "D", "command": "s"}      # shapes: a ring is what is chosen (as the app's map, Globe3D)
 
 
 def mx(lon):

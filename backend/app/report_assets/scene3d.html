@@ -21,8 +21,8 @@
   #prof { position: static; inset: auto; cursor: default; display: block; width: 100%; height: 96px; flex: none; border-top: 1px solid var(--line); background: var(--panel); }
   #labels .evm { position: absolute; transform: translate(-50%, -50%); width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #fff; pointer-events: auto; }
   #labels .evt { position: absolute; transform: translate(8px, 2px); font-size: 10.5px; white-space: nowrap; color: #fff; text-shadow: 0 0 3px #0b1118, 0 0 3px #0b1118; pointer-events: none; }
-  #labels .aimn { position: absolute; transform: translate(-50%, -50%); font: 600 10px system-ui; min-width: 14px; height: 14px; line-height: 14px; text-align: center; border-radius: 7px; color: #fff; opacity: .45; }
-  #labels .aimn.on { opacity: 1; font-size: 13px; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; border: 2px solid #fff; }
+  #labels .aimn { position: absolute; transform: translate(-50%, -50%); font: 600 10px system-ui; min-width: 14px; height: 14px; line-height: 14px; text-align: center; border-radius: 2px; color: #fff; opacity: .45; }
+  #labels .aimn.on { opacity: 1; font-size: 13px; min-width: 20px; height: 20px; line-height: 20px; border-radius: 3px; border: 2px solid #fff; }
   /* in a report: the credits on one line, the rest of the footer when pointed at (its title) */
   body.inside header { padding-block: 4px; } body.inside footer { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #nogl { position: absolute; top: 8px; inset-inline-end: 8px; max-width: 26em; margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
@@ -237,12 +237,13 @@ if (!webgl()) {
     let ghost = null;                                 // with a trail: the rest of the track faint, when the app had it so (the same points, whole)
     if (D.tailGhost) { const g = new T.BufferGeometry(); for (const [k, a] of Object.entries(line.attributes)) g.setAttribute(k, a); g.setIndex(line.index);
       const gm = lineMat(o.color, tw * 0.6, 0, 0, 0.3); mats.push(gm); ghost = new T.Mesh(g, gm); ghost.frustumCulled = false; scene.add(ghost); }
-    const body = new T.Group(), inner = new T.Group(), nodes = {};
+    const body = new T.Group(), inner = new T.Group(), nodes = {}, tinted = [];
     const m = o.aim ? null : models[o.model || o.kind];  // (`model`: the person's own file, at its own size) RP 6: a point aimed at has no model - its mark (frame)
     if (o.aim) { /* nothing: the mark is drawn over the scene */ }
     else if (m) {
       for (const p of m.parts) {                        // WA-14: a part that moves is a group at its hinge
         const x = new T.Mesh(p.g, new T.MeshStandardMaterial({ color: p.tint ? col : new T.Color(p.color), vertexColors: !!p.a, roughness: p.rough, metalness: Math.min(p.metal, 0.35), side: T.DoubleSide }));   // no sky to mirror here: metal is held back
+        if (!p.tint) { const c = new T.Color(p.color), k = 0.45 + 0.55 * Math.max(c.r, c.g, c.b); tinted.push({ m: x.material, near: c, far: col.clone().multiplyScalar(k) }); }
         const n = p.node || "base";
         if (!nodes[n]) { nodes[n] = new T.Group(); nodes[n].position.set(...p.at); nodes[n].userData.q = new T.Quaternion(...p.q); nodes[n].quaternion.copy(nodes[n].userData.q); inner.add(nodes[n]); }
         nodes[n].add(x);
@@ -271,7 +272,7 @@ if (!webgl()) {
       aimGeo = lineGeo(2); const am = lineMat(o.color, 1.6, 8, 6); mats.push(am);
       aimMesh = new T.Mesh(aimGeo, am); aimMesh.frustumCulled = false; aimMesh.renderOrder = 2; am.depthTest = false; scene.add(aimMesh);
     }
-    return { o, nodes, line, mesh, ghost, mat, body, size: o.size || 26, reach: o.model && m ? m.r : o.reach || Math.min(m ? m.r : 5, D.reachMost || Infinity), at: { x: 0, y: 0, z: 0, yaw: 0, g: 0 }, visible: true, dropGeo, drop, disc, recent, recentMesh, held, aimGeo, aimMesh, arrows: [] };
+    return { o, nodes, tinted, line, mesh, ghost, mat, body, size: o.size || 26, reach: o.model && m ? m.r : o.reach || Math.min(m ? m.r : 5, D.reachMost || Infinity), at: { x: 0, y: 0, z: 0, yaw: 0, g: 0 }, visible: true, dropGeo, drop, disc, recent, recentMesh, held, aimGeo, aimMesh, arrows: [] };
   });
   /* RP 6: a track coloured by a state (a colour per value, the app's state colours: the plots' bands agree) or by a
      value (viridis, low to high) - as the app's map draws it, with its key */
@@ -569,6 +570,8 @@ if (!webgl()) {
     objs.forEach((ob, i) => {
       const d = camera.position.distanceTo(ob.body.position);
       ob.body.scale.setScalar(ob.o.still ? ob.reach : Math.max(ob.reach, ob.size * (follows() ? 3 : 1.1) * px * d));     // INS-L: a model at its size, never too small to see; with the camera on it, large enough to see what moves (WA-14)
+      { const across = 2 * ob.body.scale.x / (px * d), q = Math.min(1, Math.max(0, (D.tintPx[1] - across) / (D.tintPx[1] - D.tintPx[0]))), far = q * q * (3 - 2 * q);      // from far the whole body in its colour (scenesize.whole_tint)
+        if (ob.far !== far) { ob.far = far; for (const k of ob.tinted) k.m.color.copy(k.near).lerp(k.far, far); } }
       ob.disc.scale.setScalar(Math.max(ob.reach * 0.6, ob.size * 0.6 * px * camera.position.distanceTo(ob.disc.position)));
       const mine = sitOn === ob;                                         // sitting on it: no name on yourself
       if (ob.visible && scr[i][2] < 1 && D.names !== false && !mine && d > 1) {

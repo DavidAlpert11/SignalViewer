@@ -268,3 +268,15 @@ def test_rp6_the_page_in_hebrew_says_what_only_the_app_shows(layered):
     page = scene3d.build_html(scene3d.scene_data(store, layered_spec(layered)), "light", "he")
     data = json.loads(re.search(r"const D = (\{.*?\});\n", page, re.S).group(1))
     assert "הווידאו" in data["S"]["notHere"] and data["profile"] is False
+
+
+def test_the_colour_from_far_is_one_rule_in_the_app_and_the_report(rid):
+    """All of the body under about 40 px of it (110 across its sphere), its accents alone near, and no jump between."""
+    from svcore.scenesize import TINT_PX, whole_tint
+    ts = open(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "src", "components", "globe3dParts.ts"), encoding="utf-8").read()
+    body = ts[ts.index("export function wholeTint"):][:260]
+    assert [float(x) for x in re.search(r"\((\d+) - px\) / \(\1 - (\d+)\)", body).groups()] == [TINT_PX[1], TINT_PX[0]] and "k * k * (3 - 2 * k)" in body
+    v = [whole_tint(x) for x in range(20, 400, 4)]
+    assert v[0] == 1 and v[-1] == 0 and v == sorted(v, reverse=True) and max(a - b for a, b in zip(v, v[1:])) < 0.05
+    html = scene3d.build_html(scene3d.scene_data(store, spec3d(rid)), "light", "en", fallback_png=b"x")
+    assert '"tintPx":[110.0,260.0]' in html and "ob.tinted" in html

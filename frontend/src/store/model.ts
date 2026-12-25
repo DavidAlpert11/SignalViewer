@@ -82,7 +82,7 @@ export interface Plot {
   ownTime?: number | null;         // 3D: a time of its own (not the timeline's) - null / absent: the shared time
   /** T15 video mode: a local video file played with the timeline. data time = video time + offset (s). */
   video?: { path: string; offset: number };
-  showEvents?: boolean;            // 3D: a log's events, or any recording's changes of mode, as marks on the tracks (absent: a log's and a run's check's shown; true: any recording's modes too)
+  showEvents?: boolean | "dots";            // 3D: a log's events, or any recording's changes of mode, as marks on the tracks (absent: a log's and a run's check's shown; true: any recording's modes too)
   /** U3: the tab's lanes drawn in this plot too, although the tab shows them once above its plots
    *  (absent / false: not here - the band above has them) */
   ownBand?: boolean;
@@ -103,8 +103,8 @@ export interface Plot {
   /** WA-7: the track of the map's reference read in space - a curtain from it down to the ground, the vehicle's attitude
    *  drawn along it, and the names of the modes where they changed (a run's check; absent: not drawn) */
   relief?: boolean;
-  /** the map's Tools: a curtain from the reference's track to the ground, and its attitude along the way as outlines -
-   *  each absent = as `relief` (a run the app opened has both) */
+  /** the map's Tools: a curtain from the reference's track to the ground (absent: on only seen from the side), and its recorded
+   *  attitude along the way as outlines (absent: off) */
   curtain?: boolean; attitudeTrack?: boolean;
   /** the vehicles' surfaces, rotors and wheels stand still (absent: turned by the recording, where its names say so) */
   partsStill?: boolean;

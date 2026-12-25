@@ -118,9 +118,8 @@ flight. Nothing is copied; each file keeps its own rate.
   two - an engine map; *Help → Examples → an engine on a dyno*), Spectrogram, Envelope (many runs of one quantity), **Attitude** (every object's attitude at one centre),
   **Step response** (a control loop's response to its setpoint, from pairs of signals - setpoint, then measured), Video.
   Right-click signals in the list for *Histogram of these* or, with three selected, *Contours*. The **Map**
-  is the earth with its terrain; its bar has the camera *Free · On the object* (the object chosen beside it),
-  + / − / fit, *Relation* (the relation box shown or hidden), and its extras (a third object, data,
-  events, measure, its own time). The mouse's position is shown in a corner: latitude, longitude, the ground
+  is the earth with its terrain; its bar has the camera *Free · From above · From the side · On the object* (the object chosen beside it),
+  + / − / fit, and *Tools*: relation, a third object, data, events, measure, a clock of its own - each also by its name in Ctrl+K. The mouse's position is shown in a corner: latitude, longitude, the ground
   height there and the distance / bearing from the reference. Where the computer cannot draw 3D (remote desktops, some virtual machines) the Map is drawn flat
   and says so in one quiet line.
 - **Right-click a legend chip** for its options: second value axis, show as states, move, remove… The same menu is
@@ -334,7 +333,7 @@ flight. Nothing is copied; each file keeps its own rate.
   so a noisy position does not shake the view; *Exact* stays right on it.
   On the object, **Track up** turns the map with its heading, and a drag with Shift moves off it (*Back to following* returns).
   From above a drag moves the map also on the object; Ctrl+drag tilts it.
-  In **Tools**: **Clean picture** - one press for a picture to show others, with no names, rings, events, distances or boxes; the vehicle's attitude along the track, and a curtain from it to the ground - on any map of yours.
+  In **Tools**: **Clean picture** - one press for a picture to show others, the tracks, the vehicle and what it aims at, nothing else; the vehicle's recorded attitude along the track, and a curtain from it to the ground (by itself in *From the side*) - on any map of yours.
   A computer that cannot draw 3D shows the map as a still picture, at an angle or from above, and says why.
 - **The map's background:** the *Map* button in the corner of every map shows each background
   as a picture of the place on screen - *Offline* (the default, shipped with the app), the online maps
@@ -356,10 +355,10 @@ flight. Nothing is copied; each file keeps its own rate.
   force - drawn as arrows along an object's track, on the map and in 3D (the object's settings ›
   *Arrows along the path*). The file's own pair is offered by itself (an ArduPilot log's estimated wind, a
   CSV's velocity).
-- **The rings - the reference and the compared object:** with two objects or more on a map, one is the
-  *reference* (a solid ring; also called the primary) and one is *compared with* it (a dashed ring; the
+- **The flags - the reference and the compared object:** with two objects or more on a map, one is the
+  *reference* (a full flag; also called the primary) and one is *compared with* it (an empty flag; the
   secondary) - by default the truth and the first navigation solution. The relation box, the
-  comparisons and the errors are measured from the reference. The chips above the map carry these ring marks; on the map itself a thin ring is drawn only
+  comparisons and the errors are measured from the reference. The chips above the map carry these flags; on the map itself a thin ring is drawn only
   around the object you pressed and the one the camera is on, and objects at one place share one label. **Choose them in the box's first line**: *Reference*,
   *Compared with*, and ⇄ to swap - the same in the 3D view. Shortcuts: click an object (Shift+click for
   the compared one), the chip's right-click menu, Q / Shift+Q and X while the map has the focus.
@@ -400,7 +399,7 @@ flight. Nothing is copied; each file keeps its own rate.
   along its course over ground and pitches it by its climb (roll unknown; below *Hold the heading below*,
   1 m/s by default, the heading stays as it was, so a hovering drone does not spin); *from <object>*
   borrows the angles of another object - use it when the receiver rides on that vehicle. Either way the
-  icon is drawn as an outline and its chip shows ≈.
+  icon is drawn as an outline and its chip says *by its way* or *borrowed*.
 - **How to name your signals** so the guess just works: one prefix per object,
   `<object>.lat / lon / alt / roll / pitch / yaw`, sub-groups allowed (`<object>.att.roll`,
   `<object>.pos.lat`); aliases work too (latitude, lng, altitude, phi / theta / psi, heading). The words

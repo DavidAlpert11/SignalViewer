@@ -48,6 +48,17 @@ def reach_of(own: float, size: float, stated: Optional[float] = None) -> float:
     return stated if stated else min(own, size / 40) if size > 0 else own
 
 
+TINT_PX = (110.0, 260.0)
+
+
+def whole_tint(px: float) -> float:
+    """how much of the whole body takes the object's colour, by the size it is drawn at (`px` across its sphere; the body is
+    about half of that): all of it from far, its accents alone near, blended between - the app's map has the same rule
+    (frontend/src/components/globe3dParts.ts wholeTint)"""
+    k = min(1.0, max(0.0, (TINT_PX[1] - px) / (TINT_PX[1] - TINT_PX[0])))
+    return k * k * (3 - 2 * k)
+
+
 def stands_still(track: Dict) -> bool:
     """a track that stays on one point for the whole recording (within a metre): what stands there is a structure, not a
     vehicle - a person's own model of it is drawn at its true size, never enlarged to be seen from far, never hidden near"""

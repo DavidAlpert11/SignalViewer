@@ -4,7 +4,7 @@ import { shownKind } from "../movingParts";
 import { matlabCode } from "../matlabCode";
 import { tagStyle } from "../tagInk";
 import { copyText } from "../errorReport";
-import { RingIcon } from "./RelationPanel";
+import { PairIcon } from "./RelationPanel";
 import { loadGlobe } from "../mapPreload";
 import { countRender } from "../perf";
 import { lazyPreload } from "../lazyPreload";
@@ -29,7 +29,7 @@ import { withLineTracks } from "../mapDefaults";
 import { beforeAfter } from "../beforeAfter";
 import { runLineOn } from "../runAnswer";
 import { hasWebGL } from "../webgl";
-import { isMapPlot, mapObjectsFor } from "../mapObjects";
+import { AIM_MARK, isFoldedFall, isMapPlot, mapObjectsFor } from "../mapObjects";
 import { mapObjectAt } from "../globeBridge";
 const PlacesPanel = lazy(() => import("./PlacesPanel"));
 import { iconSvg } from "./mapIcons";
@@ -811,7 +811,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         )}
         {(mode === "geo" || mode === "3d" || mode === "att") && (plot.objects?.length ?? 0) > 0 && (() => { const pair = pairOf(plot); return (
           <span className="obj-chips" role="list" aria-label={t("objects")} data-no-position={noPos.length || undefined}>
-            {plot.objects!.map((o) => (
+            {plot.objects!.filter((o) => !isFoldedFall(o)).map((o) => (
               <span key={o.id} className={`obj-chip${o.hidden ? " hidden" : ""}${pair.primary === o.id ? " primary" : pair.secondary === o.id ? " secondary" : ""}`} role="listitem"
                 onContextMenu={(e) => openMenu(e, [
                   { cmd: "obj-primary", label: t("relSetPrimary"), checked: pair.primary === o.id, run: () => actions.setObjectPair(plot.id, o.id, o.id === pair.secondary ? pair.primary : pair.secondary) },
@@ -819,6 +819,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                     run: () => actions.setObjectPair(plot.id, pair.primary, o.id) }] : []),
                   ...(pair.primary && pair.primary !== o.id ? [{ cmd: "obj-errors", label: t("relErrors"), run: () => { const P = plot.objects!.find((x) => x.id === pair.primary); if (P) void errorSignals(P, o, plot.objects!); } },
                     { cmd: "cmpobjects", label: t("relCompareWith"), run: () => { const P = plot.objects!.find((x) => x.id === pair.primary); if (P) void compareObjects(P, plot.objects!, "ned", o); } }] : []),
+                  { cmd: "obj-follow", label: t("objFollow"), checked: plot.followObject === o.id, run: () => actions.updatePlot(plot.id, { followObject: plot.followObject === o.id ? null : o.id }) },
+                  ...(pair.secondary && (o.id === pair.primary || o.id === pair.secondary) ? [{ cmd: "map-relation", label: t("relPanel"), checked: !plot.relHidden, run: () => actions.updatePlot(plot.id, { relHidden: plot.relHidden ? undefined : true }) }] : []),
                   { cmd: "obj-edit", label: t("objEdit"), run: () => useApp.setState({ objectDialog: { plotId: plot.id, objectId: o.id } }) },
                   // P7: a place where it is at the cursor
                   { cmd: "obj-mark", label: t("plMark"), disabled: !mapObjectAt.get(plot.id)?.(o.id), run: () => {
@@ -829,21 +831,23 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                   } },
                 ])}
                 title={pair.primary === o.id ? t("relRingTip_primary") : pair.secondary === o.id ? t("relRingTip_secondary") : undefined}>
-                {(pair.primary === o.id || pair.secondary === o.id) && <RingIcon kind={pair.primary === o.id ? "primary" : "secondary"} />}
+                {(pair.primary === o.id || pair.secondary === o.id) && <PairIcon kind={pair.primary === o.id ? "primary" : "secondary"} />}
                 <button className={`iconbtn sm obj-eye${o.hidden ? "" : " on"}`} aria-pressed={!o.hidden}
                   title={`${t(o.hidden ? "objShowOnMap" : "objHideOnMap")} · ${t("objOnlyThisHint")}`} aria-label={`${t(o.hidden ? "objShowOnMap" : "objHideOnMap")}: ${o.name}`}
                   onClick={(e) => actions.toggleObjectHidden(plot.id, o.id, e.altKey)}>{o.hidden ? "◌" : "◉"}</button>
                 <button className="obj-chip-main" onClick={() => useApp.setState({ objectDialog: { plotId: plot.id, objectId: o.id } })} title={o.id.includes("-fall-") ? `${t("fallTip")}\n${t("objEdit")}` : t("objEdit")}>
-                  <img src={iconSvg(shownKind(o, useApp.getState().runs), o.color)} alt="" width={16} height={16} />{o.name}
+                  {o.aim ? <span className="obj-aim" aria-hidden="true" style={{ color: o.color }}>{AIM_MARK[o.aim]}</span>
+                    : <img src={iconSvg(shownKind(o, useApp.getState().runs), o.color)} alt="" width={16} height={16} />}{o.name}
                 </button>
                 {noPos.includes(o.id) && <span className="obj-no-position" title={t("objNoPositionWhy")}>{t("objNoPositionChip")}</span>}
-                <AngleGuessBadge o={o} />
-                <AttitudeSourceBadge o={o} all={plot.objects!} />
-                <button className={`iconbtn sm${plot.followObject === o.id ? " on" : ""}`} aria-pressed={plot.followObject === o.id}
+                {!o.aim && <AngleGuessBadge o={o} />}
+                {!o.aim && <AttitudeSourceBadge o={o} all={plot.objects!} />}
+                {/* (chosen in the bar's On the object, or by the menu: here only while it is on) */}
+                {plot.followObject === o.id && <button className={`iconbtn sm${plot.followObject === o.id ? " on" : ""}`} aria-pressed={plot.followObject === o.id}
                   title={t("objFollow")} aria-label={`${t("objFollow")}: ${o.name}`}
                   onClick={() => actions.updatePlot(plot.id, { followObject: plot.followObject === o.id ? null : o.id })}>
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" fill="currentColor" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
-                </button>
+                </button>}
                 <button className="iconbtn sm" aria-label={`${t("remove")}: ${o.name}`} title={t("remove")} onClick={() => actions.removeObject(plot.id, o.id)}>×</button>
               </span>
             ))}

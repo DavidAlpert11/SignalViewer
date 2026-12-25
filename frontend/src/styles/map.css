@@ -58,6 +58,7 @@
 /* the camera's line says what the camera does when it changes, then gets out of the map's way; pointing at
    the map's bar brings it back (owner, 2026-11-15: always on, it covered the map) */
 .g3-cam-hint { pointer-events: none; animation: cam-hint-out 5s ease forwards; }
+.g3-cam-hint.seen { animation: none; opacity: 0; }
 .plot:has(.map-bar:hover, .globe3d-bar:hover) .g3-cam-hint { animation: none; opacity: 1; }
 @keyframes cam-hint-out { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .g3-cam-hint { animation-timing-function: steps(1, end); } }

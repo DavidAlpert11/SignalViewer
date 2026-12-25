@@ -63,3 +63,17 @@ export function watchHints(): () => void {
     else if (filesOf(s) >= 2 && filesOf(p) === 1) hintOnce("twofiles", "hintTwoFiles", { labelKey: "hintCompare", run: () => useApp.setState({ panel: "compare" }) });
   });
 }
+
+/** What a drag does on the map, said once for each camera (pointing at the map's bar says it again): true when it was said before
+ *  this page was opened, or already in it. */
+const camSaid = new Map<string, boolean>();
+export function camHintSeen(hint: string): boolean {
+  let was = camSaid.get(hint);
+  if (was === undefined) {
+    const k = `cam:${hint}`;
+    was = seen().includes(k);
+    camSaid.set(hint, was);
+    if (!was) { setPref(SEEN, [...seen(), k]); window.setTimeout(() => camSaid.set(hint, true), 5000); }
+  }
+  return was;
+}

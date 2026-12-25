@@ -31,7 +31,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 from app import basemap, mapimage
-from svcore.scenesize import pole_of, reach_of, scene_size, stands_still
+from svcore.scenesize import TINT_PX, pole_of, reach_of, scene_size, stands_still, whole_tint
 
 R_EARTH = 6378137.0
 GRID = 129                     # terrain heights: GRID x GRID over the padded box (and over the far ground)
@@ -665,11 +665,19 @@ def _lit(ax, true: np.ndarray, drawn: np.ndarray, colours: List[str], zorder: fl
 
 def _draw_own(ax, o: Dict, a: int, z: float, least: float) -> None:
     """A person's own model in the still picture, turned as the vehicle is at that moment; at least `least` metres to its edge."""
+    from matplotlib.colors import to_rgb
     tris, cols = o["own_model"]["still"]
     yaw, pitch, roll = (math.radians(float(o[k][a])) if np.isfinite(o[k][a]) else 0.0 for k in ("yaw", "pitch", "roll"))
     k = max(1.0, least / max(float(np.linalg.norm(tris.reshape(-1, 3), axis=1).max()), 1e-9))
     t = np.stack(_turned(yaw, pitch, roll, tris[..., 0] * k, tris[..., 2] * k, tris[..., 1] * k), axis=-1) + np.array([o["e"][a], o["n"][a], z])
-    _lit(ax, t, t, [c or o["color"] for c in cols], 5)
+    # from far the whole body in the object's colour, as on the map (its size here: across its sphere, in screen pixels)
+    c0 = np.array([o["e"][a], o["n"][a], z])
+    r = float(np.linalg.norm(t.reshape(-1, 3) - c0, axis=1).max())
+    p0 = _on_page(ax, *c0)
+    px = 2 * max(math.dist(p0, _on_page(ax, *(c0 + d))) for d in np.eye(3) * r) * 96 / ax.figure.dpi
+    own = np.array(to_rgb(o["color"]))
+    far = whole_tint(px)
+    _lit(ax, t, t, [own if not c else (1 - far) * np.array(to_rgb(c)) + far * own * (0.45 + 0.55 * max(to_rgb(c))) for c in cols], 5)
 
 
 def _on_page(ax, x: float, y: float, z: float) -> Tuple[float, float]:
@@ -871,7 +879,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
                      "e": _r(o["e"], 2), "n": _r(o["n"], 2), "u": _r(o["u"], 2), "g": _r(o["g"], 1),
                      "roll": _nan_none(o["roll"], 2), "pitch": _nan_none(o["pitch"], 2), "yaw": _nan_none(o["yaw"], 2),
                      **_layer_data(o)} for o in sd["objects"]],
-        "profile": bool(sd.get("profile")),
+        "profile": bool(sd.get("profile")), "tintPx": TINT_PX,
     }
     step = sd.get("step")
     note = (f"Embedded: three.js r159 (MIT), the ground picture ({', '.join(tex) or 'none'}), terrain {GRID} x {GRID}"

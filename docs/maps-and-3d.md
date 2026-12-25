@@ -199,11 +199,18 @@ camera is, not a saved choice. *On the object* (`followObject` set): the camera 
 *Track up* (on the bar while the camera is on an object or above; `mapUp: "track"`): the heading points up, from straight above to
 begin with, and the map turns with it - with a free camera above, by the reference's heading. On the object, a drag with Shift (from
 above any drag) moves the map off it; it keeps that distance as the time moves until *Back to following*. Pointing at an object says
-what its ring means; with two cursors a mark *2* stands where each object was at the second.
+what it is to the others (the reference, the compared one); with two cursors a mark *2* stands where each object was at the second.
 
-**In Tools, on any map** (saved with it): *Attitude along the track* (`attitudeTrack`) - eight small outlines of the vehicle along the
-reference's track, in its colour, as it stood there - and *Curtain to the ground* (`curtain`). A run the app opens by itself has both
-(`relief`); each can be turned off. A report draws what the map shows.
+**In Tools, on any map** (saved with it): *Attitude along the track* (`attitudeTrack`; off until asked for) - eight small outlines of
+the vehicle along the reference's track, in its colour, as it stood there; only where a heading was recorded, never from the course -
+and *Curtain to the ground* (`curtain`; absent: on by itself in *From the side*, off in the other views). A line of the curtain stands
+on the ground drawn there or is not drawn (while the map arrives the ground is a coarse one). What is on beyond its view's own is
+said on the bar, with × to turn it off. *Clean picture* leaves the tracks, the vehicle, what it aims at and your places.
+
+**Colours and shapes.** From far a vehicle is all in its object's colour, near only its accent parts are, blended between
+(`wholeTint`; the report has the same rule). A ring is what you chose or the camera is on; the pair has flags (full: the reference,
+empty: the compared one); a target is ✚, a waypoint ◆, a command ■, an impact ✕. *Events*: off, dots (the name on a hover), or with
+names (`showEvents`: false, `"dots"`, true; absent: a log's events, and dots for a run's modes).
 
 A track with no altitude lies on the ground, and seen from above nothing is behind the terrain: in both cases the ground does not
 hide the tracks.

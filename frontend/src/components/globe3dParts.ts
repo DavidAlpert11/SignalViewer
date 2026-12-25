@@ -111,24 +111,33 @@ export function fitRange(radius: number, w: number, h: number): number {
 
 /** A model's least size on the screen, times the object's size setting: over the whole track - and with the camera on it, where
  *  its surfaces, rotors and wheels are to be seen moving. */
-export const MODEL_PX = 3.2, MODEL_PX_NEAR = 6;
+export const MODEL_PX = 4.2, MODEL_PX_NEAR = 6;
 
 /** How long a line of [longitude, latitude, height] is from end to farthest, in metres. */
 export function spanOf(points: [number, number, number][]): number {
   return Math.max(1, ...points.map((p) => Math.hypot(groundDistance(points[0][1], points[0][0], p[1], p[0]), p[2] - points[0][2])));
 }
 
+/** How much of the whole body takes the object's colour, by the size it is drawn at (`px`: across its sphere on the screen - the
+ *  body itself is about half of that): all of it under 110 (a white airliner of 40 px is lost on a light map), none over 260,
+ *  between them it blends - no jump while zooming. The report has the same rule (svcore/scenesize.py whole_tint). */
+export function wholeTint(px: number): number {
+  const k = Math.min(1, Math.max(0, (260 - px) / (260 - 110)));
+  return k * k * (3 - 2 * k);
+}
+
 /** The object's colour on the model's accent parts alone (tools/model_kit.py: the material "accent"): a shader sees no names, so it
- *  is known by the ratio of its colour, which no other material comes near; its contact shadow is kept. The rest looks as it is. */
+ *  is known by the ratio of its colour, which no other material comes near; its contact shadow is kept. The rest looks as it is near, and takes the colour from far (`u_all`: wholeTint). */
 export const ACCENT: readonly [number, number, number] = [0.95, 0.42, 0.06];
 /** The sky's light on the side away from the sun: without it a white wing is grey and a blue tail is not the blue of its track. */
 const FILL = 0.35;
 export function bodyTint(cz: C, css: string): import("cesium").CustomShader {
   const c = cz.Color.fromCssColorString(css), lin = (v: number) => v ** 2.2, [r, g, b] = ACCENT;
   return new cz.CustomShader({
-    uniforms: { u_tint: { type: cz.UniformType.VEC3, value: new cz.Cartesian3(lin(c.red), lin(c.green), lin(c.blue)) } },
+    uniforms: { u_all: { type: cz.UniformType.FLOAT, value: 1 }, u_tint: { type: cz.UniformType.VEC3, value: new cz.Cartesian3(lin(c.red), lin(c.green), lin(c.blue)) } },
     fragmentShaderText: `void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) { vec3 c = material.diffuse; float r = max(c.r, 0.0001);
       if (abs(c.g / r - ${(g / r).toFixed(4)}) < 0.05 && abs(c.b / r - ${(b / r).toFixed(4)}) < 0.05) material.diffuse = u_tint * r / ${r.toFixed(3)};
+      else material.diffuse = mix(material.diffuse, u_tint * (0.45 + 0.55 * max(c.r, max(c.g, c.b))), u_all);
       material.emissive += material.diffuse * ${FILL}; }`,
   });
 }

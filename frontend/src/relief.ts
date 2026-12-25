@@ -35,7 +35,7 @@ export function reliefLines(o: MapObject, tr: Track3, unit: "auto" | "deg" | "ra
   const low = (a: (typeof at)[number]) => Math.min(a.g + 1, a.h);
   const out: ReliefLine[] = [{ kind: "ground", points: every(600).map((a) => P(a, low(a))) }];
   for (const a of every(DROPS)) if (a.h - low(a) > 1) out.push({ kind: "drop", points: [P(a, a.h), P(a, low(a))] });
-  if (!tr.yaw && !tr.pitch && !tr.roll) return out;
+  if (!tr.yaw) return out;                             // (never from the course: an attitude nobody recorded)
   let la0 = Infinity, la1 = -Infinity, lo0 = Infinity, lo1 = -Infinity;
   for (const a of at) { la0 = Math.min(la0, tr.lat[a.i]); la1 = Math.max(la1, tr.lat[a.i]); lo0 = Math.min(lo0, tr.lon[a.i]); lo1 = Math.max(lo1, tr.lon[a.i]); }
   const size = Math.max(1, groundDistance(la0, lo0, la1, lo1) * 0.011);         // small: the way it stood, not a second vehicle over the model
@@ -44,7 +44,7 @@ export function reliefLines(o: MapObject, tr: Track3, unit: "auto" | "deg" | "ra
     return !Number.isFinite(x) ? none : unit === "rad" || (unit === "auto" && u === "rad") ? x : (x * Math.PI) / 180;
   };
   for (const a of every(CRAFT)) {
-    const y = rad(tr.yaw, tr.units.yaw, a.i, (tr.course[a.i] * Math.PI) / 180), p = rad(tr.pitch, tr.units.pitch, a.i, 0), r = rad(tr.roll, tr.units.roll, a.i, 0);
+    const y = rad(tr.yaw, tr.units.yaw, a.i, NaN), p = rad(tr.pitch, tr.units.pitch, a.i, 0), r = rad(tr.roll, tr.units.roll, a.i, 0);
     if (!Number.isFinite(y)) continue;
     const mLon = M_DEG * Math.cos((tr.lat[a.i] * Math.PI) / 180);
     for (const part of OUTLINE) out.push({ kind: "craft", points: part.map(([f, right, up]) => {
