@@ -259,7 +259,7 @@ def left_out(df: pd.DataFrame, numbers: Callable[[pd.Series], pd.Series]) -> Dic
         said_none[i] = df.iloc[:, i].isin(none).to_numpy()[rest].sum() if none else 0
     is_num = np.isfinite(num[rest]).sum(axis=0) >= np.maximum(1, .5 * (filled - said_none))      # (a column of numbers, some of whose cells may be words)
     kinds = [len(set(num[rest, j][np.isfinite(num[rest, j])])) if is_num[j] else 0 for j in range(wide)]
-    results = np.array([is_num[j] and (kinds[j] >= max(3, .5 * np.isfinite(num[rest, j]).sum()) or not np.all(np.mod(num[rest, j][np.isfinite(num[rest, j])] * 10, 1) == 0) and kinds[j] > 1) and not _counts(num[rest, j], not j) for j in range(wide)])
+    results = np.array([is_num[j] and (said_none[j] > 0 or kinds[j] >= max(3, .5 * np.isfinite(num[rest, j]).sum()) or not np.all(np.mod(num[rest, j][np.isfinite(num[rest, j])] * 10, 1) == 0) and kinds[j] > 1) and not _counts(num[rest, j], not j) for j in range(wide)])
     inputs = full & ~results
     if not inputs.any():
         inputs[np.flatnonzero(full)[:1]] = True
@@ -323,7 +323,7 @@ def same_as_above(df: pd.DataFrame, asked: bool = False, words: Sequence[str] = 
     that are no measurement; no column of words that says which rows are blank (a design choice's own input); and a measurement to its right that
     stands in the blank rows too - where a run crashed there is none. The second list: those whose name alone speaks against it (a "Cure time" may be
     chosen, a "settling time" is not) - they are asked about, and filled when the person said so (`asked`). words: columns some of whose cells were words ("-", FAIL) and no blanks: results."""
-    from svcore.sweep.columns import _OUT_MAYBE, _OUT_SURE, _TESTED_NAME, _launched
+    from svcore.sweep.columns import _OUT_MAYBE, _OUT_SURE, _TESTED_NAME, _VERDICTS, _launched
     n = len(df)
     names = [str(c) for c in df.columns]
     if n < 4 or df.shape[1] < 2 or n > 2_000_000 or _launched(set(names)):
@@ -337,6 +337,7 @@ def same_as_above(df: pd.DataFrame, asked: bool = False, words: Sequence[str] = 
     doubt = set()
     said = [i for i in text_columns(df) if has[i].all() and 1 < df.iloc[:, i].nunique() <= min(12, n // 2)]
     results = [i for i in range(df.shape[1]) if measured(i)]
+    said = [i for i in said if not (results and i > results[0] and all(str(x).strip().lower() in _VERDICTS for x in df.iloc[:, i].unique()))]          # (passed / failed is no choice: it follows no blank but by chance)
     for i in range(df.shape[1]):
         h, s = has[i], df.iloc[:, i]
         if h.all():

@@ -143,6 +143,23 @@ def test_a_number_of_a_sheet_beside_words_with_decimal_commas_is_the_number_it_i
     assert sweep.read_table(str(tmp_path / "m.xlsx"))["y"].tolist() == [1.771, 3.065, -.4597, 2.125, -1.5]
 
 
+def test_a_unit_in_some_of_the_cells_is_read_or_said(tmp_path):
+    rows = [(a, b, x) for (a, b), x in zip(itertools.product((1, 2, 3), (1, 2)), ("-999", "26 bar", "13 bar", "13 bar", "-999", "-999"))]
+    df = _read(tmp_path, _text(rows, "a,b,p"))
+    assert df["p"].dropna().tolist() == [26, 13, 13] and df.attrs["units"] == {"p": "bar"}
+    df = _read(tmp_path, _text([(a, b, x.replace("-999", "FAIL")) for a, b, x in rows], "a,b,p"))
+    assert any(x["code"] == "n_unit_cells" for x in layout_said(df.attrs)), layout_said(df.attrs)
+
+
+def test_yes_and_no_after_the_results_do_not_say_which_blanks_are_meant(tmp_path):
+    rows = [(a if b == 1 else "", b, round(a * 1.7 + b / 3, 2), "no" if b == 1 else "yes") for a in (1, 2, 3, 4) for b in (1, 2)]
+    df = _read(tmp_path, _text(rows, "a,b,y,ok"))
+    assert df["a"].tolist() == [1, 1, 2, 2, 3, 3, 4, 4] and df.attrs["layout"]["filled"]["columns"] == ["a"]
+    # ... and a mean of a short block is seen though its column has a word where another result is
+    df = _read(tmp_path, "run,d,b,f,g\n1,8,5,58.4,>900\n2,8,20,<0.5,10070\n,,,58.4,10070\n3,12,5,24.62,-\n4,12,20,47.68,17410\n")
+    assert len(df) == 4 and df.attrs["layout"]["left"][0]["row"] == 4
+
+
 def _spelled(how):
     kinds = {1: "PID", 2: "LQR", 3: "MPC"}
     return _text([(how(kinds[r[0]], i), *r[1:]) for i, r in enumerate(BASE)], "ctrl,Ki,wind,overshoot,settle")

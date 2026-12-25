@@ -579,9 +579,11 @@ def tidy(df: pd.DataFrame, commas: bool = False, by_hand: Optional[Dict[str, str
         if blank.any():
             col = col.mask(blank)
         bare_, how = _undress(col) if _dressed(_texts(col)) else (col, {})
-        if how and (own or how["kind"] != "unit" or (n_ := _texts(col).size) >= max(4, .5 * int(col.notna().sum())) and n_ > 3 or int(col.astype(str).str.contains(re.escape(how["unit"]), regex=True).sum()) == how["n"]):         # (12 mm, 14 mm again and again: the labels of an input)
+        if how and (own or how["kind"] != "unit" or (n_ := _texts(col).size) >= max(4, .5 * int(col.notna().sum())) and n_ > 3 or int(col.astype(str).str.contains(re.escape(how["unit"]), regex=True).sum()) == how["n"] or bool(_texts(col).astype(str).astype(object).str.fullmatch(r"-?9{3,}").any())):         # (12 mm, 14 mm again and again: the labels of an input)
             col = bare_
             undone.append({"column": str(df.columns[i]), **how})
+        elif how and not _unit_in_cells(_texts(col)):     # (kept as labels, and said - whatever else stands among them)
+            kept_words.append({"column": str(df.columns[i]), "cell": how["cell"]})
         num = numbers_of(col, commas)                  # ("71,959" of a spreadsheet is a number too)
         if sign := sign_of(_texts(col)):
             signs[str(df.columns[i])] = sign
