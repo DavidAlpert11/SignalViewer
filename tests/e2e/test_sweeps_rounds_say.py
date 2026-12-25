@@ -92,6 +92,7 @@ def test_the_demo_has_runs_in_data(pg):
     pg.wait_for_selector(".dm-strip")
     if pg.locator(".dm-reset").is_enabled():
         pg.locator(".dm-reset").click()
+        pg.locator(".dialog-foot .btn.primary").click()
         pg.wait_for_function("document.querySelector('.dm-strip').dataset.round === '0'")
     pg.locator(".dm-next").click()
     pg.wait_for_function(f"{STUDY}.demoProgress.points.length >= 1 && !{STUDY}.demoProgress.running", timeout=120000)

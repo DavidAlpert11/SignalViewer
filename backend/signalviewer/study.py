@@ -509,7 +509,9 @@ def cmd_demo(a: argparse.Namespace) -> int:
     from svcore import demo
     from svcore.launcher import LauncherError
     try:
-        s = demo.prepare(a.study, reset=True)
+        s, kept = demo.reset(a.study)
+        if kept:
+            print(f"The runs of before are kept in {kept}.", flush=True)
         ref = demo.reference(s)
         print(f"The full grid: {ref['values_count']:,} values x their runs = {ref['runs']:,} runs; its optimum "
               f"{ref['score']:.4f} at {_fmt_values(ref['values'])} ({ref['seconds']:.2f} s in-process)", flush=True)

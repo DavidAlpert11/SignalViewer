@@ -262,11 +262,11 @@ def whole_table(req: WholeReq):
         fail(409, str(e))
 
 
-def _demo_study(req_path: Optional[str], reset: bool = False) -> studies.Study:
+def _demo_study(req_path: Optional[str]) -> studies.Study:
     if not req_path:
         fail(400, "No demo study: send study_path.")
     try:
-        return demo.prepare(req_path, reset=reset)
+        return demo.prepare(req_path)
     except (OSError, ValueError, launcher.LauncherError) as e:
         fail(409, str(e))
 
@@ -281,13 +281,21 @@ def _progress(s: studies.Study) -> dict:
 @router.post("/api/sweeps/demo/step")
 def demo_step(req: DemoReq):
     """Next round / Run until converged (in the background; poll /progress), Reset, Stop."""
-    s = _demo_study(req.study_path, reset=req.action == "reset")
+    if req.action == "reset":
+        if not req.study_path:
+            fail(400, "No demo study: send study_path.")
+        try:
+            s, kept = demo.reset(req.study_path)
+        except (OSError, ValueError, launcher.LauncherError) as e:
+            fail(409, str(e))
+        return {**_progress(s), "started_over": {"moved_to": kept}}
+    s = _demo_study(req.study_path)
     try:
         if req.action in ("next", "run"):
             demo.start_background(s, req.action, req.max_rounds)
         elif req.action == "stop":
             loop.stop(s)
-        elif req.action != "reset":
+        else:
             fail(400, f"Unknown demo action '{req.action}' (next, run, reset, stop).")
     except launcher.LauncherError as e:
         fail(409, str(e))

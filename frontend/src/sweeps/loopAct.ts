@@ -6,7 +6,14 @@ import { saveStudyDialog } from "../components/sweeps/StudyPanel";
 import { askClean } from "./askClean";
 import { notify, notifyError } from "./notify";
 import { isUnsaved, loopAction, startOver, useStudyPanel } from "./studyStore";
-import type { LoopMore, StopRules } from "./studyTypes";
+import type { LoopMore, StartedOver, StopRules } from "./studyTypes";
+
+/** Started over: where the rounds are now, and the result files when they were in a folder of their own. */
+export function overSaid(t: TFn, r: StartedOver | undefined): string {
+  const ltr = (x: string) => `\u2066${x}\u2069`;
+  return (r?.moved_to ? t("lpStartedOverTo", { path: ltr(r.moved_to) }) : t("lpStartedOver"))
+    + (r?.results?.length ? ` ${t("lpStartedOverFiles", { n: r.files ?? 0, path: r.results.map(ltr).join(", ") })}` : "");
+}
 
 type Act = "next" | "run" | "stop" | "stop_now" | "go_on" | "reset";
 
@@ -25,7 +32,7 @@ export async function loopAct(t: TFn, a: Act, shown?: string, manual?: LoopMore[
     if (v === "over") {
       // the study is read again from its file after it: what was typed since is saved first (the columns were lost)
       if (isUnsaved() && !(await saveStudyDialog(t))) return;
-      try { const to = await startOver(); notify(to ? t("lpStartedOverTo", { path: to }) : t("lpStartedOver")); }
+      try { notify(overSaid(t, await startOver())); }
       catch (e) { notifyError(e); }
       return;
     }

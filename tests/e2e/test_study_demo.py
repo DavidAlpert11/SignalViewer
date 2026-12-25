@@ -11,6 +11,7 @@ def test_next_round_twice(pg):
     pg.wait_for_selector(".dm-strip")
     if pg.locator(".dm-reset").is_enabled():                     # a demo left by an earlier run: start again
         pg.locator(".dm-reset").click()
+        pg.locator(".dialog-foot .btn.primary").click()
         pg.wait_for_function("document.querySelector('.dm-strip').dataset.round === '0'")
     for k, runs in ((1, 768), (2, 1008)):
         pg.locator(".dm-next").click()
@@ -33,6 +34,7 @@ def test_run_until_converged_writes_the_answer(pg, lang):
         pg.wait_for_function("document.documentElement.dir === 'rtl'")
     if pg.locator(".dm-reset").is_enabled():
         pg.locator(".dm-reset").click()
+        pg.locator(".dialog-foot .btn.primary").click()
         pg.wait_for_function("document.querySelector('.dm-strip').dataset.round === '0'")
     pg.locator(".dm-run").click()
     pg.wait_for_selector(".lp-answer", timeout=300000)

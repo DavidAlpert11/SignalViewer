@@ -24,7 +24,7 @@ import { registerWork, workChanged } from "../unsaved";
 import { registerPlace } from "../homePlace";
 import { studyPlace } from "./program";
 import { STUDY_EXT, fileKind } from "./studyFile";
-import type { DemoProgress, LauncherSubmitResult, LoopMore, LoopProgress, NextRunsResult, Study, StudyReq, StudyTable } from "./studyTypes";
+import type { DemoProgress, LauncherSubmitResult, LoopMore, LoopProgress, NextRunsResult, StartedOver, Study, StudyReq, StudyTable } from "./studyTypes";
 import { prune, type OptionNode } from "./options";
 
 import { lookAt } from "./looking";
@@ -860,8 +860,10 @@ let demoPoll = 0;
 export async function demoAction(action: "next" | "run" | "reset" | "stop"): Promise<void> {
   set({ error: "" });
   try {
-    set({ demoProgress: await studyApi.demoStep(get().path, action) });
+    const p = await studyApi.demoStep(get().path, action);
+    set({ demoProgress: p });
     if (action !== "reset") pollDemo();
+    else if (p.started_over?.moved_to) notify(tr("lpStartedOverTo", { path: `\u2066${p.started_over.moved_to}\u2069` }));
   } catch (e) { set({ error: (e as Error).message }); }
 }
 function pollDemo(): void {
@@ -915,16 +917,16 @@ const runnerSaid = (r: NonNullable<LoopProgress["runner"]>): string => tr(r.roun
   { who: tr(r.by === "cli" ? "lpRunnerCli" : "lpRunnerApp"), k: r.round ?? 0, host: r.host ?? "", since: (r.since ?? "").slice(11, 16) });
 
 /** Round 1 again (the owner, 2026-12-14): the rounds forgotten, their folders moved aside into old_<date> (kept, not
- *  read); the study opened again without its history. Returns the folder they went to ("" when there was none). */
-export async function startOver(): Promise<string> {
+ *  read); the study opened again without its history. Returns where each thing went. */
+export async function startOver(): Promise<StartedOver | undefined> {
   const my = doc;
   const r = await studyApi.loop(get().path, "start_over");
   const { study, stamp } = await studyApi.open(get().path);
-  if (!isDoc(my)) return r.started_over?.moved_to ?? "";
+  if (!isDoc(my)) return r.started_over;
   takeFile(study, stamp);
   set({ loopProgress: r, next: null, submit: null, status: null, error: "" });
   void evaluate();
-  return r.started_over?.moved_to ?? "";
+  return r.started_over;
 }
 export async function refreshLoop(): Promise<void> {
   if (!get().path || get().demo) return;
