@@ -15,6 +15,7 @@ One program runs a study at a time (E2, svcore/study_lock.py): the app and the c
 """
 from __future__ import annotations
 
+import copy
 import datetime
 import json
 import os
@@ -1681,6 +1682,11 @@ def _run_round(s: studies.Study, on_poll: Any, measure_fn: Optional[Measure], cl
     s = _settle_rounds(s) if s.path and s.history else s           # U1: a round left by a program that is gone, first
     s = before_round(s, sets_given=bool(manual and manual.get("sets")), runs=measure_fn is None)
     s = keep_target(keep_scales(s))                # an output weighted since the last round; the target's goal
+    if s.path and _ran_outside(s):                   # its results are read, and the next round goes on from them: never run again over them
+        L.status(s, s.history[-1].round)
+        s = studies.load(s.path)
+        if all(p["round"] != s.history[-1].round for p in points(s)):
+            append_point(s, (measure_fn or measure)(s))
     s, by_hand = (s, None) if manual or strategy else _edited_round(s, shown)
     if by_hand is not None:
         return _send(s, by_hand, on_poll, measure_fn, clean)
@@ -1928,8 +1934,18 @@ def nothing_back(s: studies.Study) -> bool:
         return False                                 # B7: the user left it out - the next round is a new one
     states = {q.state for q in s.history[-1].proposals}
     if states == {"pending"} and all(L.only_written(s, r) for r in s.history):
-        return True                                  # nothing ran yet, and a round is written: it is the one to run, there is no best to go near
+        return not _ran_outside(s)                   # nothing ran yet, and a round is written: it is the one to run, there is no best to go near
     return "done" not in states and bool(states & {"failed", "submitted", "missing"})
+
+
+def _ran_outside(s: studies.Study) -> bool:
+    """The last round was only written here, and its results are there: a program of the user's own started its runs. Only looked at."""
+    if not s.history or not L.only_written(s, s.history[-1]):
+        return False
+    try:
+        return L.status(copy.deepcopy(s), s.history[-1].round, collect=False, save=False)["counts"]["done"] > 0
+    except L.LauncherError:
+        return False
 
 
 def outdated(s: studies.Study) -> bool:

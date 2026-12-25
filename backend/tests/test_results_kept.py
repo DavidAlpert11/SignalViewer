@@ -209,3 +209,22 @@ def test_the_demos_reset_says_where_its_rounds_went(tmp_path, monkeypatch):
     (tmp_path / "work" / "next" / "round_1" / "a.csv").write_text("1")
     to = step("reset")["started_over"]["moved_to"]
     assert os.path.isfile(os.path.join(to, "next", "round_1", "a.csv")) and "old_" in os.path.basename(to)
+
+
+@pytest.mark.parametrize("clean", ["always", "never"])
+def test_a_written_round_that_the_users_own_program_ran_is_read_and_not_run_again(tmp_path, clean):
+    """*Only write the files* is for a launcher of one's own: with its results there, *Run* goes on to round 2 - it does not send round 1 over them."""
+    path = _study(tmp_path, "{{round_dir}}/results", clean)
+    (tmp_path / "mended").write_text("")
+    loop.write_next(S.load(path))
+    res = tmp_path / "next" / "round_1" / "results"
+    res.mkdir(parents=True, exist_ok=True)
+    for p in S.load(path).history[0].proposals:
+        (res / f"stat_{p.run_id}.csv").write_text(f"a,y,note,run_id\n{p.values['a']},{p.values['a'] * 2},mine,{p.run_id}\n")
+    had = {f.name: f.read_bytes() for f in res.iterdir()}
+    assert not loop.progress(S.load(path))["again"] and L.written(S.load(path)).round == 1          # (looking changes nothing)
+    loop.run_round(S.load(path))
+    s = S.load(path)
+    assert {f.name: f.read_bytes() for f in res.iterdir()} == had
+    assert [r.round for r in s.history] == [1, 2] and all(p.state == "done" for r in s.history for p in r.proposals)
+    assert len(_rows(path)) == 6 and [p["round"] for p in loop.points(s)] == [1, 2]

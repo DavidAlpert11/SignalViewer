@@ -577,9 +577,8 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
             cmd = " ".join(str(x) for x in lch.submit)         # as a person reads it: the program, not how the app calls it
             for a_, b_ in (("{{study_cli}} wrap ", ""), ("{{study_dir}}/", ""), ("{{study_dir}}\\", ""), ("{{params_file}}", "<%s>" % S_["sv_params_file"]), ("{{results_file}}", "<%s>" % S_["sv_results_file"])):
                 cmd = cmd.replace(a_, b_)
-            cmd = re.sub(r"\{\{\s*results_dir\s*\}\}", "<%s>" % S_["sv_results_dir"], cmd)
-            cmd = re.sub(r"\{\{\s*param_pairs\s*\}\}", "<%s>" % S_["sv_param_pairs"], cmd)
-            cmd = re.sub(r"\{\{\s*([^{}]+?)\s*\}\}", r"<\1>", cmd)              # (never the app's own braces)
+            words_of = {"results_dir": S_["sv_results_dir"], "param_pairs": S_["sv_param_pairs"], "run_index": S_["sv_run_number"], "param_count": S_["sv_param_count"]}
+            cmd = re.sub(r"\{\{\s*([^{}]+?)\s*\}\}", lambda m: "<%s>" % words_of.get(m[1], m[1]), cmd)      # (in words: never the app's own names; an input by its own)
             how = S_["sv_strategy"].get(str(getattr(nx, "extra", {}).get("strategy") or ""), "")
             p.say(S_["sv_study_run"].format(cmd=cmd, how=how).rstrip(" ·("))
     p.say("%s %s" % (h, S_["sv_study_answer1"] if one is not None else lab("answer")))
