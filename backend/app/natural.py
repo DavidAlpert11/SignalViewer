@@ -204,12 +204,13 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
         rgb = _mix(rgb, _mix(full((86, 104, 54)), (128, 122, 78), _step(dry, 0.2, 0.8)), park)
         built = built * (1 - 0.85 * _step(park, 0.1, 0.6))
     farm = flat * (1 - _step(dry, 0.3, 0.75)) * _step(0.62 * big + 0.38 * mid - 0.5 * trees, 0.33, 0.47) * (1 - _step(H, 900, 1700)) * (1 - _step(al, 55, 62)) * (1 - built)
-    f = fade(px, 45, 16)
-    whole = _mix(CROPS.mean(axis=0) * (0.93 + 0.14 * mid)[..., None], (92, 112, 56), 0.45 * (1 - _step(dry, 0.0, 0.25)))
+    f = fade(px, 100, 30)
+    wet = 0.35 * (1 - _step(dry, 0.0, 0.25))
+    whole = _mix(CROPS.mean(axis=0) * (0.93 + 0.14 * mid)[..., None], (92, 112, 56), wet)
     if f > 0 and farm.max() > 0.02:
         U, V, N = regions(X, Y, 3600.0, 61)
         who, edge = parcels(U, V, N, 780.0, 520.0, 3, 11)
-        crop = CROPS[np.minimum((who * 8).astype(int), 7)] * (0.9 + 0.2 * mid)[..., None]
+        crop = _mix(CROPS[np.minimum((who * 8).astype(int), 7)] * (0.93 + 0.14 * mid)[..., None], (92, 112, 56), wet)
         g = fade(px, 6, 2.5)
         if g > 0:
             crop = crop * (1 + 0.045 * g * np.sin(V * (2 * math.pi / 9.0)))[..., None]

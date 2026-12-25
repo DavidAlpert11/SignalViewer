@@ -271,8 +271,8 @@ _COVER = [((240, 240, 193), (0, 0, 0)), ((231, 231, 190), (0, 0, 0)), ((165, 199
 def build_cover(tif=None):
     """What grows where, every 0.05 degree, from Natural Earth I (land cover, public domain): cover.webp - red: trees, green: how
     dry, blue: ice; cover_red.webp: how red a desert is. And the towns' and the glaciers' outlines (vectors_cover.json.gz)."""
-    from PIL import Image
-    from scipy.ndimage import binary_dilation, distance_transform_edt
+    from PIL import Image, ImageDraw
+    from scipy.ndimage import binary_dilation, distance_transform_edt, gaussian_filter
     Image.MAX_IMAGE_PIXELS = None
     if tif is None:
         z = zipfile.ZipFile(io.BytesIO(fetch("https://naturalearth.s3.amazonaws.com/10m_raster/NE1_LR_LC.zip")))
@@ -295,6 +295,15 @@ def build_cover(tif=None):
     s /= s.sum(-1, keepdims=True)
     out = s @ np.array([v for _p, v in _COVER], float)
     out[far > 24] = 0
+    # a town's grey says nothing of what grows there (half dry anywhere): it takes what is round it - Las Vegas a desert, Paris none
+    img = Image.new("L", size, 0)
+    pen = ImageDraw.Draw(img)
+    for shp, _rec in _shapes("ne_10m_urban_areas", "cultural"):
+        for p in _parts(shp):
+            pen.polygon([((x + 180) * 20, (90 - y) * 20) for x, y in p], fill=1, outline=1)
+    town = binary_dilation(np.asarray(img) > 0)
+    _far, i = distance_transform_edt(town, return_indices=True)
+    out = np.where(town[..., None], np.stack([gaussian_filter(out[..., k][tuple(i)], 1.5) for k in range(3)], -1), out)
     q = lambda v: np.clip(np.round(v * 255), 0, 255).astype(np.uint8)       # noqa: E731
     Image.fromarray(q(out)).save(os.path.join(OUT, "cover.webp"), quality=50, method=6)
     red = np.where(far > 24, 0, np.clip((c[..., 0] - c[..., 1]) / 22, 0, 1))

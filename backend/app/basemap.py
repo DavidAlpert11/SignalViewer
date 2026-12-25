@@ -284,7 +284,7 @@ _RIFT = (29.6, 35.15, 33.2, 35.85)                               # s, w, n, e
 # contrast, water a cool tint of the same, roads muted in their order (main ones warm). The tracks and objects,
 # drawn by the map on top, carry the colour. LOOK is in the tile cache's path: a new look draws new tiles.
 LOOK = "m5"
-LOOK_LAND = "r1"                                    # the landscape's own (app/natural.py)
+LOOK_LAND = "r2"                                    # the landscape's own (app/natural.py)
 _STOPS_LIGHT = [(-500, (214, 224, 210)), (0, (222, 230, 216)), (200, (230, 234, 220)), (500, (236, 233, 218)),
                 (900, (232, 224, 206)), (1400, (224, 212, 194)), (2000, (214, 204, 192)), (3000, (206, 202, 198)),
                 (4500, (236, 236, 236)), (6500, (250, 250, 250))]
@@ -426,6 +426,11 @@ def _winding(xy: np.ndarray) -> np.ndarray:
         out = np.empty((len(p) + len(mid), 2))
         out[0::2], out[1::2] = p, mid
         p = out
+    for _ in range(2):                                             # no river has corners
+        a, b = p[:-1], p[1:]
+        out = np.empty((2 * len(a) + 2, 2))
+        out[0], out[-1], out[1:-1:2], out[2:-1:2] = p[0], p[-1], a * 0.75 + b * 0.25, a * 0.25 + b * 0.75
+        p = out
     return p
 
 
@@ -437,7 +442,7 @@ def render_land(z: int, x: int, y: int, dark: bool, size: int, east: bool = Fals
     """A tile of the landscape (app/natural.py) at `size` pixels: the ground, the water by its depth, and what the data really has on
     it - towns, rivers and roads - at the width they have on the ground."""
     from PIL import Image, ImageDraw
-    from scipy.ndimage import distance_transform_edt, gaussian_filter
+    from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
     from app import natural
     S, P = size, 56 if z < 19 else 120                                  # P: round the tile, so that nothing shows where two meet
     n2 = 2 ** z
@@ -485,7 +490,12 @@ def render_land(z: int, x: int, y: int, dark: bool, size: int, east: bool = Fals
     cover = {k: natural.grow(v, F, full) for k, v in cover_at(lat8, lon8, px, X8, Y8).items()}
     ice = _filled("ne_glaciers", b, z, x, y, S + 2 * P, P)
     if ice.any():
-        cover["ice"] = np.maximum(cover.get("ice", np.zeros(H.shape, np.float32)), gaussian_filter(ice.astype(np.float32), min(12.0, 200.0 / m)))
+        soft = gaussian_filter(ice.astype(np.float32), min(12.0, 200.0 / m))
+        gx_, gy_ = np.meshgrid((x + cols) / n2 * natural.EARTH, (y + cols) / n2 * natural.EARTH)
+        r_, c_ = np.indices(H.shape, dtype=np.float32)                # an outline of few points: its straight edges are bent
+        far = 2 * min(22.0, 450.0 / m)
+        cover["ice"] = np.maximum(cover.get("ice", np.zeros(H.shape, np.float32)), map_coordinates(soft, (
+            r_ + (natural.rough(gx_, gy_, 1300, 511, px, 6) - 0.5) * far, c_ + (natural.rough(gx_, gy_, 1300, 521, px, 6) - 0.5) * far), order=1, mode="nearest"))
     # lines on a layer of their own, at twice the size: smooth, and as faint as a pixel's share of them
     big = 2 * full                                                 # (with the margin: a road beside the tile keeps its roofs off too)
     layer = Image.new("RGBA", (big, big), (0, 0, 0, 0))
