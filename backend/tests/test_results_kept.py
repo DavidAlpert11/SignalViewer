@@ -297,25 +297,25 @@ def test_a_run_that_ended_after_the_app_was_killed_is_read(tmp_path, monkeypatch
     path = _study(tmp_path, "{{round_dir}}/results", "never")
     (tmp_path / "mended").write_text("")
     p = tmp_path / "program.py"
-    p.write_text(p.read_text().replace("time.sleep(.05)", "open('started.txt', 'a').write('x'); time.sleep(4)"))
+    p.write_text(p.read_text().replace("time.sleep(.05)", "open('started.txt', 'a').write('x'); end = time.time() + 600\nwhile not os.path.exists('go') and time.time() < end: time.sleep(.02)"))
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     app_ = subprocess.Popen([sys.executable, "-c", f"import sys; sys.path.insert(0, {here!r}); from svcore import loop, study as S; loop.run_round(S.load({path!r}))"],
                             cwd=tmp_path, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    end = time.time() + 30
-    while time.time() < end and not list(tmp_path.rglob("started.txt")):
+    end = time.time() + 240
+    while time.time() < end and sum(len(f.read_text()) for f in tmp_path.rglob("started.txt")) < 2:       # (two run at a time, and wait for the test)
         time.sleep(.05)
-    time.sleep(.3)
     app_.kill()
     app_.wait()
 
     def back():
         return web.get("/api/sweeps/loop/progress", params={"study_path": path}).json()["interrupted"]["back"]
     assert back() == 0                                                              # opened again at once: nothing is there yet
-    monkeypatch.setattr(loop, "LOOK_AGAIN_S", .2, raising=False)
-    end = time.time() + 20
+    monkeypatch.setattr(loop, "LOOK_AGAIN_S", 0, raising=False)
+    for d in {f.parent for f in tmp_path.rglob("started.txt")}:
+        (d / "go").write_text("")
+    end = time.time() + 240
     while time.time() < end and back() < 2:
-        time.sleep(.3)
-    time.sleep(.3)                                                                  # (they may have landed within the last look)
+        time.sleep(.1)
     assert back() == 2 and len(_rows(path)) == 2                                    # (two ran at a time; the third never started)
 
 

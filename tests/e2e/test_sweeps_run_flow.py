@@ -108,7 +108,7 @@ def test_a_written_round_a_stop_and_a_start_over(pg, tmp_path):
     from svcore import loop
     from svcore import study as S
     path = _study(tmp_path, "{{round_dir}}/results", "never")
-    (tmp_path / "program.py").write_text(SLOW.replace("sleep(1.2", "sleep(9"))            # (longer than a busy machine takes to press Stop)
+    (tmp_path / "program.py").write_text(SLOW.replace("sleep(1.2", "sleep(600"))            # (it runs till it is stopped)
     d = json.loads(open(path).read())
     d["tables"][0]["constraints"] = ["y < 100"]
     d["tables"][0]["roles"] = {}                                             # (nobody said what the program writes: only the goal and the limit do)
@@ -192,9 +192,9 @@ def test_the_screen_stays_where_the_person_went_while_a_round_comes_in(pg, tmp_p
 
 
 def test_a_result_that_lands_late_is_read_by_itself(pg, tmp_path):
-    """The program ends, a child of it writes the result 8 s later: the page asks again by itself, and what it said meanwhile is gone."""
+    """The program ends, a child of it writes the result later: the page asks again by itself, and what it said meanwhile is gone."""
     from test_late_results import _late
-    path = _late(tmp_path, 8)
+    path = _late(tmp_path)
     _to_sweeps(pg)
     pg.evaluate("p => window.__svRequestStudy(p)", path)
     pg.wait_for_function("window.__svStudy.state().study")
@@ -204,6 +204,7 @@ def test_a_result_that_lands_late_is_read_by_itself(pg, tmp_path):
     pg.wait_for_selector(".rn-answer:has-text('nothing came back yet - still looking')")
     said = pg.locator(".sw-study-wrap").inner_text()
     assert "No run of round" not in said and "did not come back" not in said and pg.locator(".rn-go .rc-run, .nr-rerun, .rc-send").count() == 0, said
+    (tmp_path / "land").write_text("")                                      # now they are written
     pg.wait_for_function("window.__svStudy.state().loopProgress?.last?.back === 6", timeout=60000)
     pg.wait_for_selector(".fr", timeout=20000)
     pg.wait_for_function("window.__svSweeps.state().studies[window.__svSweeps.state().active].answer?.counts.missing === 0")

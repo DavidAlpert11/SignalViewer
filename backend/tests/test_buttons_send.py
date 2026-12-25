@@ -67,7 +67,7 @@ def test_run_the_n_again_sends_n(tmp_path):
 
 def _quiet(path):
     t0 = time.time()
-    while time.time() - t0 < 60:
+    while time.time() - t0 < 240:
         s = S.load(path)
         for r in s.history:
             L.status(s, r.round)
@@ -174,25 +174,22 @@ def test_the_new_round_shown_is_sent_after_two_that_brought_nothing_back(tmp_pat
 
 
 def test_going_on_after_a_stop_sends_what_never_ran(tmp_path):
-    """The walk: a round stopped with 2 failed and 2 never started: "2 runs" on the button, and 4 were sent."""
+    """The walk: a round stopped with 2 failed and 2 that did not end: "2 runs" on the button, and 4 were sent."""
     path = _study(tmp_path, "5, 6")
-    p = tmp_path / "p.py"
-    p.write_text("import time\n" + p.read_text().replace("a = dict(", "time.sleep(0 if len(open('starts.log').read().splitlines()) > 3 else 1.2 if os.path.exists('slow') else 0)\na = dict(")
-                 .replace('open("starts.log", "a").write', 'n = open("starts.log", "a").write'))
-    (tmp_path / "starts.log").write_text("")
+    p = tmp_path / "p.py"                                                              # feed 5 fails at once, feed 6 runs till it is stopped (the second time it ends)
+    p.write_text(p.read_text().replace("if feed >= 5", "import time\nif feed == 6 and not os.path.exists('go'): time.sleep(600)\nif feed >= 5"))
     web.post("/api/sweeps/loop", json={"study_path": path, "action": "next"})
-    end = time.time() + 20
-    while time.time() < end and len((tmp_path / "starts.log").read_text().splitlines()) < 2:
-        time.sleep(.01)
+    end = time.time() + 240
+    while time.time() < end and (not (tmp_path / "starts.log").exists() or len((tmp_path / "starts.log").read_text().splitlines()) < 4):
+        time.sleep(.02)
     web.post("/api/sweeps/loop", json={"study_path": path, "action": "stop_now"})
     _quiet(path)
-    was = len((tmp_path / "starts.log").read_text().splitlines())
+    (tmp_path / "go").write_text("")
     up = web.post("/api/sweeps/round", json={"study_path": path, "view": "next"}).json()
-    if up["kind"] != "resend" or up["counts"]["runs"] == 4:
-        pytest.skip("it ended before it was stopped")
+    assert (up["kind"], up["counts"]["runs"]) == ("resend", 2)
     web.post("/api/sweeps/loop", json={"study_path": path, "action": "next"})
     _quiet(path)
-    assert len((tmp_path / "starts.log").read_text().splitlines()) - was == up["counts"]["runs"], up["counts"]
+    assert [x.split()[0] for x in (tmp_path / "starts.log").read_text().splitlines()[4:]] == ["6.0", "6.0"]
 
 
 def test_a_combination_unticked_is_not_counted(tmp_path):
