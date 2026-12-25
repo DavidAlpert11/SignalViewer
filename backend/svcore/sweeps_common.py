@@ -809,6 +809,15 @@ def _uncounted_better(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]
     return out
 
 
+def _run_first(td: TableData) -> Dict[Tuple[Any, ...], int]:
+    """Each combination's place by its first run that counts, the rounds in their order (round_10 after round_9)."""
+    df = td.df
+    if "round" in df.columns:
+        df = df.iloc[np.argsort(pd.to_numeric(df["round"], errors="coerce").fillna(-1).to_numpy(), kind="stable")]
+    seen = df[td.shared].drop_duplicates()
+    return {tuple(_py(x) for x in v): i for i, v in enumerate(seen.itertuples(index=False, name=None))}
+
+
 def _never_sent(s: studies.Study, tds: List[TableData], rows: List[Dict[str, Any]], mode: str) -> Optional[Dict[str, Any]]:
     """Rule V: the warning of the combinations that miss a scenario nobody sent, and on their rows `so_far` (the score on
     what they ran, where they hold so far) with its order."""
@@ -892,7 +901,8 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
                 r["score"] = round(float(k), 6)
         # (a ready table: those measured in every scenario first - only among them is the first one the best, C4)
         late = [not partial_ok and ready and r["incomplete"] for r in feas]
-        order = sorted(range(len(feas)), key=lambda i: (late[i], not front[i], float(key[i])))
+        first = _run_first(tds[0]) if len(tds) == 1 else {}          # equals: the one that ran first, as Results has it (svcore/sweep/evaluate.py) - one star
+        order = sorted(range(len(feas)), key=lambda i: (late[i], not front[i], float(key[i]), first.get(tuple(feas[i]["values"].values()), 0)))
         for k, i in enumerate(order):
             feas[i]["rank"] = k + 1
             feas[i]["pareto"] = bool(front[i]) if mode == "pareto" else bool(front[i])

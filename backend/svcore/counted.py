@@ -620,7 +620,7 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
     """E4: what a ranking was computed on - the same block in every answer (page, CLI, MCP) - and its warnings
     [{code, ...args}]. tables: the study's, as read. Two sums hold: sent = back + failed + not_run + unmatched + waiting, over the
     counted rounds that were sent (`written`: {rounds, runs} of those that were not); and back + the rows of the counted `tables` = runs (in the calculation) + the n of each of `cut` (_cuts).
-        runs_missing       {rounds, sent, back, failed, not_run}: runs of counted rounds that gave no result (nor did
+        runs_missing       {rounds, sent, back, failed, not_run, of}: (of: every run sent, one count for every screen) runs of counted rounds that gave no result (nor did
                            their set in the same scenario before or since), not gone on without - no star
         round_not_matched  {round, sent}: a counted round none of whose runs could be matched - no star
         failed_again       {round, used, state, runs, values}: no result this time; the result of round `used` counts
@@ -674,7 +674,7 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
             open_[k] = {**had, state: max(0, had[state] - n_), "sent": had["sent"] - n_}
     short = {k: n for k, n in open_.items() if k not in lost and n["failed"] + n["not_run"] + n["unmatched"]}
     if short:
-        warn.append({"code": "runs_missing", "rounds": list(short), "sent": total("sent", short), "back": total("back", short),
+        warn.append({"code": "runs_missing", "rounds": list(short), "of": out["sent"], "sent": total("sent", short), "back": total("back", short),
                      "failed": total("failed", short), "not_run": total("not_run", short) + total("unmatched", short)})
     if out["waiting"] and out["back"]:              # U5: a round runs - the best is so far, and has no star
         warn.append({"code": "so_far", "back": out["back"], "sent": out["sent"], "waiting": out["waiting"]})

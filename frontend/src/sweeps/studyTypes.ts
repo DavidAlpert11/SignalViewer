@@ -237,12 +237,12 @@ export interface StopRules { max_rounds?: number; max_runs?: number; converge_ro
   target_goal?: string }
 export type MergeBy = "app" | "file" | "command";
 /** EV4: a run as the live table shows it */
-export type LiveState = "pending" | "queued" | "running" | "done" | "failed" | "timed_out" | "missing" | "submitted";
+export type LiveState = "pending" | "queued" | "running" | "done" | "failed" | "timed_out" | "missing" | "submitted" | "stopped" | "not_started";
 /** EV4: the check of a round (round_<k>/round_report.json) */
 /** Start over: where the rounds went, and - when they were elsewhere - the result files */
 export interface StartedOver { moved_to: string; moved: number; results?: string[]; files?: number }
 export interface RoundReport {
-  round: number; sent: number; back: number; missing: number; running: number; timed_out: number;
+  round: number; sent: number; back: number; missing: number; /** of the missing: Stop ended them, or never let them start */ stopped?: number; running: number; timed_out: number;
   failed: { run_id: string; code: number | null; timed_out: boolean; reason?: string }[];
   unmatched: number; duplicates: number; outputs_missing: string[]; merge: MergeBy; finished: boolean;
   /** C7: the merge program failed - the round ended without its table */
@@ -334,7 +334,7 @@ export interface LoopProgress {
   /** K4: what the columns changed since the last round do to the final table (loop.table_changes) */
   table_changes?: { code: string; args: { rounds?: number[] } & Record<string, unknown>; text: string }[];
   /** C1: what the best was computed on (svcore/counted.computed_on), and what is not as it should be */
-  computed_on?: { rounds: number[]; sent: number; back: number; failed: number; not_run: number } | null;
+  computed_on?: { rounds: number[]; sent: number; back: number; failed: number; not_run: number; per_round?: import("./stripApi").ComputedOn["per_round"] } | null;
   warnings?: ({ code: string; rounds?: number[]; round?: number; sent?: number; back?: number; failed?: number; not_run?: number } & Partial<Omit<NeverSent, "code">>)[];
   /** V2, V5: the last round's failed runs, for its one line (svcore/whole.failures); null: none */
   failed_round?: FailedRound | null;

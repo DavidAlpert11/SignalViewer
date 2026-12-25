@@ -41,7 +41,7 @@ function tried(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip:
   const on = strip?.computed_on, n = (v: number) => fmtInt(v, lang);
   // (the count the headline has: a run whose combination has its result from another round is not missing)
   const lost = strip?.warnings.find((w) => w.code === "runs_missing");
-  if (lost?.sent !== undefined && lost.back !== undefined) return t("rvBackOf", { n: n(lost.back), of: n(lost.sent) });
+  if (lost?.sent !== undefined && lost.back !== undefined) { const of = lost.of ?? lost.sent; return t("rvBackOf", { n: n(of - (lost.sent - lost.back)), of: n(of) }); }
   if (on?.sent !== undefined && on.back !== undefined && on.back < on.sent) return t("rvBackOf", { n: n(on.back), of: n(on.sent) });
   const k = c?.tried.n ?? s.answer?.counts.sets ?? 0, of = c?.tried.of;
   // (what was tried beside the values typed is counted too: the list has them all)

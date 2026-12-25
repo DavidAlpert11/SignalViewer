@@ -286,7 +286,7 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
         for x in on["computed_on"]["per_round"]:
             k = x["round"]
             why = "left_out" if k in cnt.left_out else "where" if k in away and k not in cnt.not_counted else ""
-            chip(f"r{k}", {"round": k, "runs": x["sent"], **{w: x[w] for w in ("back", "failed", "not_run", "unmatched", "waiting")},
+            chip(f"r{k}", {"round": k, "runs": x["sent"], **{w: x[w] for w in ("back", "failed", "not_run", "unmatched", "waiting")}, **({"written": x["written"]} if x.get("written") else {}),
                            "counted": x["counted"] and not why, "can_count": not why or why == "where" and by_filter, **({"why": why} if why else {}),
                            **((details or {}).get(k) or {})})
         kind = "study"

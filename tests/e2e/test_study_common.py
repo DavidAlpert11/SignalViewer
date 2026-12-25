@@ -54,6 +54,7 @@ def test_suggest_next_runs_writes_a_round(pg):
     _flow(pg, "next")                                 # §7a: running is Next runs
     pg.locator(".sw-run .rc-write").click()
     run_them = pg.locator(".sw-run .rc-send")
+    run_them.wait_for()                               # (it is beside the line that says the round is written)
     assert run_them.count() == 1 and run_them.is_disabled()                            # drones.svstudy.json has no command
     pg.locator(".sw-step-btn[data-flow=results]").click()                              # the round proposed, on the ranking
     pg.wait_for_selector(".cp-rank tr.cp-proposed")

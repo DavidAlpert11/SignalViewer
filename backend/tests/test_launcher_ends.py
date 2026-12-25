@@ -193,7 +193,7 @@ def test_stop_now_ends_a_wrapper_and_the_runs_it_started(tmp_path):
     out = L.stop_now(S.load(s.path))
     assert out["stopped"] == 1 and out["cancelled"] == 1               # one command: once per table
     code, st = _wait(s, 10)
-    assert st["finished"] and st["counts"]["failed"] == 4 and not L.running(S.load(s.path))
+    assert st["finished"] and st["counts"]["missing"] == 4 and st["counts"]["failed"] == 0 and not L.running(S.load(s.path))      # (stopped: no failure of theirs)
     assert all(x["code"] == L.STOPPED for x in st["runs"])
     if os.name != "nt":
         child = int(open(pid_file).read())

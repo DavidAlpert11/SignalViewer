@@ -39,6 +39,10 @@ export const bestOfNew = (t: TFn, c: Chip): string => (c.new !== undefined && c.
 /** ... with none left there is no best of its own to say: why instead. */
 export const noneNew = (t: TFn, c: Chip): string => (c.new !== 0 ? "" : t(c.all_ran ? "tpAllRan" : "tpNoneIn"));
 
+/** The runs of a round that gave no result, each by what became of it - the same words on every screen: failed, or never run (stopped, not started). */
+export const noResultSaid = (t: TFn, x: { failed?: number; not_run?: number }): string =>
+  [x.failed ? t("tpNFailed", { n: x.failed.toLocaleString() }) : "", x.not_run ? t("tpNNotRun", { n: x.not_run.toLocaleString() }) : ""].filter(Boolean).join(", ") || "0";
+
 /** Why a chip is not in the calculation ("" - it is). */
 export function chipState(t: TFn, c: Chip): string {
   if (c.why === "compare" || c.as === "compare") return t("tpToCompare");

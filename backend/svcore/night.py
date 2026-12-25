@@ -347,12 +347,12 @@ def _took(rec_times: Dict[str, Any], codes: Dict[str, Any]) -> List[float]:
 
 
 def now_of(s: Any) -> Optional[Dict[str, Any]]:
-    """The last round while it runs: {round, sent, done, failed, running, waiting, known, paused, slow, estimate}. known False:
+    """The round that runs - the last one, or an earlier one whose failed runs are sent again: {round, sent, done, failed, running, waiting, known, paused, slow, estimate}. known False:
     a farm's or a wrapper's runs - what runs and what waits is not seen from here."""
     from svcore import launcher as L
     if not s.history:
         return None
-    r = s.history[-1]
+    r = L.running_round(s) or s.history[-1]
     rdir = L.round_dir(s, r)
     st = L.status(s, r.round, collect=False, save=False)
     j = read(rdir)

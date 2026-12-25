@@ -91,3 +91,64 @@ def test_a_tick_and_a_name_stay_with_their_combination(pg, tmp_path):
     pg.wait_for_function("window.__svSweeps.state().studies[window.__svSweeps.state().active].answer?.sets.some((x) => x.name === 'a' && x.group === 'param')")
     now = pg.evaluate(VALUE, "a")
     assert (now["params"], now["sets"], now["best"]) == (["a"], 6, 2), now
+
+
+def test_a_written_round_a_stop_and_a_start_over(pg, tmp_path):
+    """16, 12: a round only written has its button in front, and running it is running it - not "Table has no rows"; 7: a stopped run is said so; 14, 11:
+    after *Start over* nothing speaks of the forgotten rounds, and a round stopped at once asks for no column."""
+    import json
+
+    from test_run_states import SLOW
+    from test_results_kept import _study
+
+    from svcore import loop
+    from svcore import study as S
+    path = _study(tmp_path, "{{round_dir}}/results", "never")
+    (tmp_path / "program.py").write_text(SLOW)
+    d = json.loads(open(path).read())
+    d["tables"][0]["constraints"] = ["y < 100"]
+    d["tables"][0]["roles"] = {}                                             # (nobody said what the program writes: only the goal and the limit do)
+    open(path, "w").write(json.dumps(d))
+    (tmp_path / "mended").write_text("")
+    loop.write_next(S.load(path))
+    _to_sweeps(pg)
+    pg.evaluate("p => window.__svRequestStudy(p)", path)
+    pg.wait_for_function("window.__svStudy.state().study?.history.length === 1")
+    _step(pg, "next")
+    pg.wait_for_selector(".rc-written .rc-send.primary")
+    run = _plain(pg.locator(".rc-next").inner_text())
+    assert "Round 1: 3 runs" in run and "Run round 1: 3 runs" in run and pg.locator(".rc-run").count() == 0 and "stopped" not in run, run
+    pg.locator(".rc-send").click()
+    pg.locator(".dialog-foot .btn.primary").click()
+    pg.wait_for_function("window.__svStudy.state().loopProgress?.points.length === 1 && !window.__svStudy.state().loopProgress.running", timeout=60000)
+    # another round, stopped: each run by what became of it
+    (tmp_path / "slow").write_text("")
+    pg.wait_for_selector("[data-testid=sw-places]")                          # (its results open by themselves)
+    _step(pg, "next")
+    pg.locator(".rn-go .rc-run:not([disabled])").click()
+    pg.wait_for_function("window.__svStudy.state().loopProgress?.now?.running > 0", timeout=30000)
+    pg.locator(".lp-stop-now").click()
+    pg.wait_for_function("!window.__svStudy.state().loopProgress.running", timeout=30000)
+    pg.wait_for_selector(".rn-came-back")
+    text = _plain(pg.locator(".sw-study-wrap").inner_text())
+    assert "failed 0" in text and "not run 3" in text and "stopped before it ended" in text and "not started" in text and "failed (" not in text, text
+    pg.wait_for_function("() => document.querySelector('.rn-go .rc-run')?.innerText.includes('Go on with the missing 3')")
+    pg.locator(".rm-more").click()
+    pg.locator(".menu.ctx button", has_text="Start over").click()
+    pg.locator(".dialog-foot .btn.primary").click()
+    pg.wait_for_function("window.__svStudy.state().study.history.length === 0")
+    assert pg.evaluate("window.__svSweeps.state().studies.length") == 0
+    for flow in ("results", "data"):
+        _step(pg, flow)
+        shown = _plain(pg.locator(".app").inner_text())
+        assert "★" not in shown and "combinations" not in shown.split("Results")[-1][:300], (flow, shown[:900])
+    _step(pg, "next")
+    pg.locator(".rn-go .rc-run:not([disabled])").click()
+    pg.wait_for_function("window.__svStudy.state().loopProgress?.now?.running > 0", timeout=30000)
+    pg.locator(".lp-stop-now").click()
+    pg.wait_for_function("!window.__svStudy.state().loopProgress.running", timeout=30000)
+    pg.wait_for_timeout(1500)
+    for flow in ("columns", "results", "data"):
+        _step(pg, flow)
+        shown = _plain(pg.locator(".app").inner_text())
+        assert "no longer used" not in shown and "No column named" not in shown and "has no rows" not in shown, (flow, shown[:900])

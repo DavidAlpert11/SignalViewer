@@ -16,6 +16,7 @@ import { unproven } from "../../sweeps/coverage";
 import { loopAct } from "../../sweeps/loopAct";
 import { editBy } from "../../sweeps/useHelp";
 import type { FailedRound, LoopProgress, NeverSent, RoundReport, Study } from "../../sweeps/studyTypes";
+import RunWritten from "./RunWritten";
 import { saveStudyDialog } from "./StudyPanel";
 import type { TableState } from "./RunTable";
 
@@ -37,7 +38,7 @@ export default function RoundNotices({ table, report, unmatched }: { table: Tabl
       <div className="rc-sofar" data-rounds={n}>
         {p && <StarLine p={p} rounds={n - (written ? 1 : 0)} />}
       </div>
-      {written && <p className="card-meta rc-written" role="note">{concludedSaid(t, { code: "h_written", args: { now: written.round, k: written.proposals.length }, text: "" })}. {t("rcWrittenWhere")}</p>}
+      {written && <p className="card-meta rc-written" role="note">{concludedSaid(t, { code: "h_written", args: { now: written.round, k: written.proposals.length }, text: "" })}. <RunWritten table={table} k={written.round} n={written.proposals.length} main={table.next.t?.total === 0 || !!p?.again} /></p>}
       {failed && <FailedRuns f={failed} table={table} all={!!p?.again} />}
       {miss && !(failed && miss.rounds?.every((k) => k === failed.round)) && <MissingRuns w={miss} p={p!} table={table} />}
       {unmatched && report && <Unmatched r={report} onLeft={() => table.setView("next")} />}
@@ -118,7 +119,7 @@ function MissingRuns({ w, p, table }: { w: NonNullable<LoopProgress["warnings"]>
   if (p.interrupted) return <p className="card-meta rx-left" data-n={sent - (w.back ?? 0)}><button className="linklike rx-go-on" onClick={goOn}>{t("rxGoOn")}</button></p>;
   return (
     <p className="rl warning rx-missing" role="status" data-n={sent - (w.back ?? 0)}>
-      {t("rxMissing", { n: fmtInt(sent - (w.back ?? 0), lang), sent: fmtInt(sent, lang) })}{" "}
+      {t("rxMissing", { n: fmtInt(sent - (w.back ?? 0), lang), sent: fmtInt(w.of ?? sent, lang) })}{" "}
       <span className="rx-acts"><button className="btn outline sm rx-go-on" onClick={goOn}>{t("rxGoOn")}</button>
         <button className="linklike rx-why" onClick={toFailed(table)}>{t("rxWhy")}</button></span></p>);
 }

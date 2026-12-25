@@ -552,7 +552,7 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
                            "last": 0, "problem_count": 0, "counts": {"runs": 0, "sets": 0, "changed": 0, "added": 0, "off": 0}, "cap": round_edit.EDIT_CAP,
                            "typed": None, "new_values": {}, "set_runs": [], "complete": None, "start": not s.history or _all_left_out(s), "way": "", "around": None, "left": None, "held": None, "unsent": None}
     if busy(s) or L.running(s):
-        return {**out, "kind": "running", "round": s.history[-1].round if s.history else 1}
+        return {**out, "kind": "running", "round": (L.running_round(s) or s.history[-1]).round if s.history else 1}
     b = round_edit.block(s)
     try:
         up = upcoming(s, ask)
@@ -648,8 +648,8 @@ def _changes_of(b: Dict[str, Any]) -> int:
 
 
 def _sent_table(s: studies.Study, offset: int, limit: int, only: str) -> Dict[str, Any]:
-    st = L.status(s, None, collect=False, save=False)
-    r = s.history[-1]
+    r = L.running_round(s) or s.history[-1]            # (an earlier round's runs sent again: they are what runs)
+    st = L.status(s, r.round, collect=False, save=False)
     c = replace(s, history=list(s.history))
     studies.assign_run_indices(c)
     rs = round_edit.rows(c, r.proposals, None)
@@ -1889,7 +1889,7 @@ def _left_of_stopped(s: studies.Study) -> Optional[set]:
         st = L.status(s, last.round, collect=False, save=False)
     except L.LauncherError:
         return None
-    left = {x["run_id"] for x in st["runs"] if x["state"] == "missing" or (x["state"] == "failed" and x.get("code") == L.STOPPED)}
+    left = {x["run_id"] for x in st["runs"] if x["state"] == "missing"}
     return left or None
 
 
@@ -1900,7 +1900,7 @@ def clean_preview(s: studies.Study) -> Dict[str, Any]:
         try:
             if (L._read_record(L.round_dir(s, s.history[-1])).get("ended") or {}).get("reason") == "stopped":
                 st = L.status(s, s.history[-1].round, collect=False, save=False)
-                if any(x["state"] == "missing" or (x["state"] == "failed" and x.get("code") == L.STOPPED) for x in st["runs"]):
+                if any(x["state"] == "missing" for x in st["runs"]):
                     return {"round": s.history[-1].round, "clean": L.results_settings(s)["clean"],
                             "pattern": L.results_settings(s)["pattern"], "dirs": [], "files": 0}
         except L.LauncherError:
@@ -1921,12 +1921,14 @@ def choose_unmatched(s: studies.Study, k: int, choice: Optional[str]) -> Dict[st
 
 
 def nothing_back(s: studies.Study) -> bool:
-    """The last round was sent and no run of it gave a result (its runs failed, or never came back)."""
+    """The last round was sent and no run of it gave a result (its runs failed, or never came back) - or all there is was only written."""
     if not s.history or not s.history[-1].proposals:
         return False
     if s.history[-1].round in L.round_choice(s, "left_out"):
         return False                                 # B7: the user left it out - the next round is a new one
     states = {q.state for q in s.history[-1].proposals}
+    if states == {"pending"} and all(L.only_written(s, r) for r in s.history):
+        return True                                  # nothing ran yet, and a round is written: it is the one to run, there is no best to go near
     return "done" not in states and bool(states & {"failed", "submitted", "missing"})
 
 
@@ -2343,7 +2345,7 @@ def so_far(s: studies.Study, now: Dict[str, Any], ranked: Dict[str, Any]) -> Opt
         return None
     top = next((x for x in ranked.get("rows") or [] if x["feasible"]), None)
     try:
-        at = os.path.getmtime(os.path.join(L.round_dir(s, s.history[-1]), f"collected_{s.tables[0].id}.csv"))
+        at = os.path.getmtime(os.path.join(L.round_dir(s, L.get_round(s, now["round"])), f"collected_{s.tables[0].id}.csv"))
     except OSError:
         return None
     return {"round": now["round"], "back": now["done"], "sent": now["sent"], "best": top and {"values": top["values"], "score": top["score"], "results": ranked.get("best_results")},
@@ -2361,10 +2363,10 @@ def live_counts(s: studies.Study, now: Optional[Dict[str, Any]] = None) -> Dict[
     states = [p.state for r in s.history for p in r.proposals]
     other = study_lock.runner(s.path) if s.path else None       # E2: the command line (or another window) runs it
     running_now = busy(s) or L.running(s) or other is not None
-    live = {"done": states.count("done"), "running": states.count("submitted") + (states.count("pending") if running_now else 0),
+    live = {"done": states.count("done"), "running": states.count("submitted") + states.count("pending") if running_now else 0,       # (a stopped round's: they never ran)
             "failed": states.count("failed"), "waiting": 0}
     if now is not None:                              # U4: waiting is not running
-        last = [p.state for p in s.history[-1].proposals]
+        last = [p.state for r in s.history if r.round == now["round"] for p in r.proposals]
         return {"done": live["done"] - last.count("done") + now["done"], "running": now["running"], "waiting": now["waiting"],
                 "failed": live["failed"] - last.count("failed") + now["failed"]}
     if running_now and s.history:
@@ -2605,7 +2607,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
         best, score = top["values"], top["score"]
     if best is not None and "rows" in ranked:
         best, score = (top["values"], top["score"]) if top is not None else (None, None)
-    return {"study": s.name, "round": s.history[-1].round if s.history else 0, "running": running_now, "runner": other, "starting": starting,
+    return {"study": s.name, "round": round_now["round"] if round_now else s.history[-1].round if s.history else 0, "running": running_now, "runner": other, "starting": starting,
             "converged": (reason == "converged" or (said is None and done)) and not changed,
             "exhausted": bool(last and last.get("exhausted")), "state": reason,
             "error": ERRORS.get(_key(s), ""),
