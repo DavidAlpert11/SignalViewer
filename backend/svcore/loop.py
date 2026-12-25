@@ -166,6 +166,28 @@ def go_on_anyway(s: studies.Study) -> bool:
 # ------------------------------------------------------------------ U1: a round whose runner is gone
 
 _LOOKED: Dict[str, float] = {}
+_CUT: Dict[str, float] = {}                 # studies whose round the app left in the middle: looked at again, a few seconds apart
+LOOK_AGAIN_S = 3.0
+
+
+def _came_since(path: str) -> bool:
+    """A round the app was closed in: a run it had started may go on without it, and its result be there only now. Only looked at."""
+    if time.time() - _CUT.get(path, float("inf")) < LOOK_AGAIN_S:
+        return False
+    try:
+        s = studies.load(path)
+        saved = sum(q.state == "done" for q in s.history[-1].proposals) if s.history else 0
+        now = interrupted(s)                                      # (looks at the files too: `back` is as they are)
+        rec = L._read_record(L.round_dir(s, s.history[-1])) if s.history else {}
+        if (rec.get("interrupted") or {}).get("why") != "closed":
+            _CUT.pop(path, None)
+            return False
+        _CUT[path] = time.time()
+        if now is None:                                           # every run of it came
+            _CUT.pop(path, None)
+        return now is None and saved < len(s.history[-1].proposals) or now is not None and now["back"] > saved
+    except (OSError, ValueError, L.LauncherError):
+        return False
 
 
 def settle(path: str) -> None:
@@ -174,7 +196,8 @@ def settle(path: str) -> None:
     study, and again when a runner died since (its lock is there still)."""
     path = os.path.abspath(path)
     lock = study_lock.lock_file(path)
-    if study_lock.held(path) or (path in _LOOKED and not os.path.exists(lock)) or study_lock.runner(path) is not None:
+    if study_lock.held(path) or study_lock.runner(path) is not None or (
+            path in _LOOKED and not os.path.exists(lock) and not (path in _CUT and _came_since(path))):
         return
     try:
         s = studies.load(path)
@@ -182,7 +205,11 @@ def settle(path: str) -> None:
         if s.demo is not None or not s.history or busy(s):
             return
         with study_lock.running(path):                           # nobody starts it meanwhile; a dead lock is taken over, and released
-            _settle_rounds(s)
+            s = _settle_rounds(s)
+        # (by what the study has: a result that lands between that look and this one is one to come back for too)
+        last = s.history[-1]
+        if (L._read_record(L.round_dir(s, last)).get("interrupted") or {}).get("why") == "closed" and any(q.state != "done" for q in last.proposals):
+            _CUT[path] = time.time()
     except (OSError, ValueError, study_lock.StudyBusy, L.LauncherError, sweeps_common.StudyError):
         return
 
@@ -192,7 +219,7 @@ def _settle_rounds(s: studies.Study) -> studies.Study:
     for r in list(s.history):
         rdir = L.round_dir(s, r)
         rec = L._read_record(rdir)
-        if not rec or rec.get("ended") or not night._gone(s, rdir, rec) and not rec.get("interrupted"):
+        if not rec or rec.get("ended") and not rec.get("interrupted") or not night._gone(s, rdir, rec) and not rec.get("interrupted"):
             continue
         L.status(s, r.round)
         s = studies.load(s.path)

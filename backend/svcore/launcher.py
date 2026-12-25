@@ -3339,6 +3339,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         return bool(comp["done_glob"]) and bool(glob.glob(os.path.join(s.folder, ph.render(
             comp["done_glob"], {"run_id": rid, "table": table}, "raw", "status.done_glob"))))
     tab_of = {p.run_id: p.table for p in r.proposals}
+    in_table = {p.run_id for p in r.proposals if p.state == "done"}         # as the study has it, before this look
 
     def ready(path: str, rid: Optional[str]) -> bool:
         """B1: the file is fully written - its run's process has ended, its marker is there, or it has settled."""
@@ -3509,7 +3510,9 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         ended = rec.get("ended")
     _say_why(s, runs, r.proposals, far, rdir, stopped)
     write = collect and (snapshot or not rec or (ended is not None and (
-        float(rec.get("collected_at") or 0) < float(ended["at"]) or (str(rec.get("choice") or "") != choice and bool(len(rows) or len(far))))))
+        float(rec.get("collected_at") or 0) < float(ended["at"])
+        # (a result that came after the round had ended: a program the app had started went on without it)
+        or bool(len(rows)) and any(x["state"] == "done" and x["run_id"] not in in_table for x in runs) or (str(rec.get("choice") or "") != choice and bool(len(rows) or len(far))))))
     if write:
         if kept:
             rows = pd.concat([*([rows] if len(rows) else []), *kept.values()], ignore_index=True, sort=False)      # (an empty one would make whole numbers of 19 digits floats)

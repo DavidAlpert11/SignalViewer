@@ -289,3 +289,30 @@ def test_two_readers_at_once_never_write_a_round_twice(tmp_path, monkeypatch):
     import pandas as pd
     t = pd.read_csv(L.whole_path(S.load(path), "T1"))
     assert seen and len(t) == 6 and t["run_id"].is_unique, len(t)
+
+
+def test_a_run_that_ended_after_the_app_was_killed_is_read(tmp_path, monkeypatch):
+    """The walk: the app was killed and opened again while a program it had started still ran - its result, there a moment later, was in no table."""
+    import subprocess
+    path = _study(tmp_path, "{{round_dir}}/results", "never")
+    (tmp_path / "mended").write_text("")
+    p = tmp_path / "program.py"
+    p.write_text(p.read_text().replace("time.sleep(.05)", "open('started.txt', 'a').write('x'); time.sleep(4)"))
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    app_ = subprocess.Popen([sys.executable, "-c", f"import sys; sys.path.insert(0, {here!r}); from svcore import loop, study as S; loop.run_round(S.load({path!r}))"],
+                            cwd=tmp_path, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    end = time.time() + 30
+    while time.time() < end and not list(tmp_path.rglob("started.txt")):
+        time.sleep(.05)
+    time.sleep(.3)
+    app_.kill()
+    app_.wait()
+
+    def back():
+        return web.get("/api/sweeps/loop/progress", params={"study_path": path}).json()["interrupted"]["back"]
+    assert back() == 0                                                              # opened again at once: nothing is there yet
+    monkeypatch.setattr(loop, "LOOK_AGAIN_S", .2, raising=False)
+    end = time.time() + 20
+    while time.time() < end and back() < 2:
+        time.sleep(.3)
+    assert back() == 2 and len(_rows(path)) == 2                                    # (two ran at a time; the third never started)

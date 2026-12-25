@@ -52,6 +52,10 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **A text among the results** (`jam` where other runs say a number) no longer stops the next round, and **one results folder for every round** never gives a round another round's file.
 - **After going on without failed runs** the counts say what came back, "all tried" says what did not run in every scenario, the ★ on a round is the ★'s number, and a rename undone is not another goal. A written round says *written*, not *sent*.
 - **A round is never added to the table twice** when two readers look at once.
+- **Results always stands on every run that came back:** an answer worked out while a round's last rows were read could be kept as the new one (45 of 48 runs).
+- **The screen never moves after you did:** a round opens Results once, at its end; go to another step meanwhile and it stays there.
+- **A run that ends after the app was closed** in the middle of a round is read when the app is open again.
+- **The runs on the button are the runs sent,** also after a round that brought nothing back and other values typed.
 - **A renamed column keeps what was chosen,** the recordings and the changes to the next round.
 - **Data says what separates the combinations that meet the limits**, with one plot and its table. Looking there does not change the answer.
 - **One headline says what state the answer is in,** the same on the page, its picture, the page for the boss, the report and the command line: runs missing, a wind nobody has yet, one wind each, may be luck, chosen. No ★ until the best is final.

@@ -1007,7 +1007,7 @@ async function progressOfEdit(): Promise<void> {
     if (mine === progressAsk && !get().loopProgress?.running && get().path === s.path) set({ loopProgress: p });
   } catch { /* the study cannot be read as it is: Together says why */ }
 }
-let missed = 0, missedSaid = "";
+let missed = 0, missedSaid = "", cameSince = false;
 const MISSES_SAID = 3;
 function pollLoop(): void {
   window.clearTimeout(loopPoll);
@@ -1020,7 +1020,10 @@ function pollLoop(): void {
       if (!isDoc(my)) return;
       const before = landed;
       landed = p.running ? cameBack(p) : "";
-      const more = cameBack(p) !== before;
+      const more = cameBack(p) !== before, ended = !p.running;
+      // the round's point is seen a moment before its end: its last rows are in the table only at the end - read again then, and Results opens then
+      const came = doneOf(cameBack(p)) > doneOf(before) || (ended && cameSince);
+      cameSince = !ended && (came || cameSince);
       set({ loopProgress: p });
       // U5: the table was made again with what came so far: the one open here follows it
       if (p.running && !more && p.so_far && p.so_far.at !== soFar) void followWholeTables().catch(() => { /* it stays as shown */ });
@@ -1033,12 +1036,12 @@ function pollLoop(): void {
         const { study, stamp } = await studyApi.open(get().path);
         if (!isDoc(my)) return;
         takeFile(study, stamp);
-        if (more) {
+        if (more || ended) {
           void evaluate();
           // its first table opens in Results; with another table open already, it comes in as a later round's does
           if (!useSweeps.getState().studies.length) void firstResultsIn().catch(notifyError);
           else void followWholeTables().catch(() => { /* the table stays as shown; Refresh reads it */ })
-            .then(() => (isDoc(my) ? laterResultsIn(p.running, asked, doneOf(cameBack(p)) > doneOf(before)) : undefined)).catch(notifyError);
+            .then(() => (isDoc(my) ? laterResultsIn(p.running, asked, came) : undefined)).catch(notifyError);
         }
         if (!p.running && isUnsaved()) void progressOfEdit();
       }

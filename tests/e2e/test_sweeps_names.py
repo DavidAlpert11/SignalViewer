@@ -50,7 +50,7 @@ def test_a_renamed_result_keeps_its_limit_and_goal(pg):
     pg.wait_for_function("window.__svStudy.state().result?.counts.feasible === 3")
     assert "40" in pg.locator("tr[data-col='miss distance #2 [m]']").inner_text() + " ".join(x.input_value() for x in pg.locator("tr[data-col='miss distance #2 [m]'] input").all())
     pg.locator(".sw-step-btn[data-flow=next]").click()
-    pg.wait_for_timeout(1500)
+    pg.wait_for_function("(() => { const x = (document.querySelector('.sw-study-wrap')?.innerText || '').replace(/[\\u2066-\\u2069]/g, ''); return x.includes('between two that ran') || x.includes('cannot be read'); })()", timeout=30000)      # (the round is made: "Reading the table..." till then)
     run = _plain(pg.locator(".sw-study-wrap").inner_text())
     assert "cannot be read" not in run and "around the 3 best" in run and "azimuth (deg) between two that ran" in run, run
     pg.locator(".sw-step-btn[data-flow=results]").click()

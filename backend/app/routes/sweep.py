@@ -202,13 +202,17 @@ def _prepared(tid: str, q: Dict):
     q = counting_of(t, q)
     key = json.dumps([q.get("roles"), q.get("holdValues"), q.get("derived"), q.get("exclude"), q.get("excludeRuns"), q.get("excludeOld"), q.get("cells"), q.get("rowFilter"),
                       q.get("counting"), q.get("options"), q.get("monteCarlo"), q.get("sources_not_counted"), q.get("assumed")], sort_keys=True, default=str)
-    if t.get("prepKey") != key:
+    # one value, whole: the rows it was made of, the question, what was made. The table may be read again, and another question asked, while this one is
+    # worked out - a round's last rows were read, and the answer of the rows before them was kept and shown as the new one's (45 of 48 runs)
+    df, kept = t["df"], t.get("prepared")
+    if not kept or kept[0] is not df or kept[1] != key:
         try:
-            t["prep"] = sweep.prepare(t["df"], q)
+            kept = (df, key, sweep.prepare(df, q))
         except (sweep.QuestionError, sweep.DerivedError) as e:
             fail(400, str(e))
-        t["prepKey"] = key
-    return t["prep"]
+        if t["df"] is df:
+            t["prepared"] = kept
+    return kept[2]
 
 
 def counting_of(t: Dict, q: Dict) -> Dict:

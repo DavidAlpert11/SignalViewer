@@ -35,7 +35,7 @@ def sweep_reload(req: OpenReq):
         df = sweep.build(recipe)                           # the tables merged into it, again, the same way
     except Exception as e:
         fail(400, f"Could not read the table again: {e}")
-    t["df"], t["prepKey"], t["prep"] = df, None, None
+    t["df"] = df
     t["stats"] = {f: _stat(f) for f in sweep.recipe_files(recipe)}
     if t.get("path"):
         t["stat"] = _stat(t["path"])
@@ -128,7 +128,7 @@ def sweep_merge(req: MergeReq):
                                           os.path.basename(t.get("path") or "1"), os.path.basename(path))
     except Exception as e:
         fail(400, f"Could not merge {os.path.basename(path)}: {e}")
-    t["df"], t["prepKey"], t["prep"] = df, None, None
+    t["df"] = df
     t.setdefault("merged", []).append({"path": path, "keys": req.keys, "prefer": req.prefer, "stat": _stat(path)})
     cols = sweep.describe(df)
     return {"id": req.id, "path": t.get("path", ""), "name": "", "rows": int(len(df)), "columns": cols, "head": sweep.head(df),
@@ -360,7 +360,7 @@ def sweep_unmerge(req: UnmergeReq):
                                    os.path.basename(t["path"]), os.path.basename(m["path"]))
     except Exception as e:
         fail(400, f"Could not read the tables again: {e}")
-    t["df"], t["prepKey"], t["prep"], t["merged"] = df, None, None, merged
+    t["df"], t["merged"] = df, merged
     cols = sweep.describe(df)
     return {"id": req.id, "path": t["path"], "name": "", "rows": int(len(df)), "columns": cols, "head": sweep.head(df),
             "summary": sweep.summary(df, {c["name"]: c["role"] for c in cols}), "seconds": round(time.perf_counter() - t0, 3),

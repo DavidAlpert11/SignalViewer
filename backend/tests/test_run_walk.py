@@ -42,6 +42,9 @@ def _same(a, b):
         return a == ("" if b == "n/a" else b)
 
 
+loop.LOOK_AGAIN_S = .3
+
+
 class Walk:
     def __init__(self, tmp, seed):
         self.tmp, self.rnd = tmp, random.Random(seed)
@@ -104,6 +107,19 @@ class Walk:
             time.sleep(.03)
         raise AssertionError(("still running", self.pressed))
 
+    def orphans(self):
+        """The runs a killed app had started: to their end."""
+        home, end = str(self.tmp / "bin"), time.time() + 60
+        while time.time() < end:
+            def at(p):
+                try:
+                    return os.readlink(f"/proc/{p}/cwd") == home
+                except OSError:
+                    return False
+            if not os.path.isdir("/proc") or not any(at(p) for p in os.listdir("/proc") if p.isdigit()):
+                return
+            time.sleep(.05)
+
     # ---- the buttons: each gives how many runs its label says (None: it sends none, or says no number)
     def buttons(self):
         s, out = self.study(), {}
@@ -155,9 +171,13 @@ class Walk:
             if p.poll() is None:
                 os.kill(p.pid, signal.SIGKILL)
             p.wait()
-            time.sleep(.3)                                                          # (the runs it had started end by themselves)
-            for memory in (loop._LOOKED, L._POLLS, L._SEEN):                        # ... and started again: it remembers nothing
+            if self.rnd.random() < .5:                                              # (opened again at once, or when the runs it had started have ended)
+                self.orphans()
+            for memory in (loop._LOOKED, loop._CUT, L._POLLS, L._SEEN):                        # ... and started again: it remembers nothing
                 memory.clear()
+            web.get("/api/sweeps/loop/progress", params={"study_path": self.path})
+            self.orphans()
+            time.sleep(.5)
         if what == "send_written":
             k = L.written(s).round
             said = self.post("/api/sweeps/launcher/submit", round=k).json()
