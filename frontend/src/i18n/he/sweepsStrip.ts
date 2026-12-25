@@ -127,6 +127,7 @@ export const he: typeof en = {
   tpDtHow: "איך נבחר",
   tpDtSent: "נשלחו",
   tpDtBack: "חזרו",
+  tpDtKept: "{n} מהן נקראו קודם: הקבצים שלהן שמורים ב-{where}.", tpDtKeptGone: "{n} מהן נקראו קודם; הקבצים שלהן כבר לא שם.",
   tpDtFailed: "בלי תוצאה",
   tpDtBest: "הטוב",
   tpDtHold: "בתוך הגבול",

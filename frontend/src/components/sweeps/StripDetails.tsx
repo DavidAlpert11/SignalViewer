@@ -11,6 +11,7 @@ import { goFlow } from "../../sweeps/goFlow";
 import { chooseUnmatched, editStudy, followWholeTables, isUnsaved, refreshLoop, rerunRound, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { lookAt } from "../../sweeps/looking";
+import { keptSaid } from "../../sweeps/mergeRound";
 import { notify, notifyError } from "../../sweeps/notify";
 import { goalsText, noStar, partOf, scenarioText } from "../../sweeps/coverage";
 import { goalChange, bestNumber, bestOfNew, noneNew, chipKey, chipName, chipState, howText, iso, matchText, stem } from "../../sweeps/stripText";
@@ -55,7 +56,7 @@ export default function StripDetails({ s, study, place, onAsk, top }: { s: Strip
   const act = (f: () => Promise<unknown>) => () => { void f().catch(notifyError); };
   // looking is Data's: a line per run there (what is not counted is no combination of the answer)
   const look = (show: Show) => { lookAt(study.tableId, show); useSweeps.getState().setView({ mode: "runs" }); if (place === "results") goFlow("data"); };
-  const merge = (k: number) => act(async () => { const r = await studyApi.merge(path, k); await studyApi.status(path, true, k); await followWholeTables(); await refreshLoop(); notify(t("tpDtMerged", { k, back: r.back, sent: r.sent })); });
+  const merge = (k: number) => act(async () => { const r = await studyApi.merge(path, k); await studyApi.status(path, true, k); await followWholeTables(); await refreshLoop(); notify(t("tpDtMerged", { k, back: r.back, sent: r.sent }) + keptSaid(t, r)); });
   const again = (k: number) => act(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; notify(t("tpDtRerunSent", { k, n: await rerunRound(k) })); });
   const readLog = (k: number) => act(async () => {
     const st = await studyApi.status(path, false, k), bad = st.runs.find((x) => x.state === "failed" || x.state === "missing") ?? st.runs[0];
