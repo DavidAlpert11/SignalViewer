@@ -108,7 +108,7 @@ def test_a_written_round_a_stop_and_a_start_over(pg, tmp_path):
     from svcore import loop
     from svcore import study as S
     path = _study(tmp_path, "{{round_dir}}/results", "never")
-    (tmp_path / "program.py").write_text(SLOW)
+    (tmp_path / "program.py").write_text(SLOW.replace("sleep(1.2", "sleep(9"))            # (longer than a busy machine takes to press Stop)
     d = json.loads(open(path).read())
     d["tables"][0]["constraints"] = ["y < 100"]
     d["tables"][0]["roles"] = {}                                             # (nobody said what the program writes: only the goal and the limit do)
@@ -134,6 +134,8 @@ def test_a_written_round_a_stop_and_a_start_over(pg, tmp_path):
     pg.locator(".lp-stop-now").click()
     pg.wait_for_function("!window.__svStudy.state().loopProgress.running", timeout=30000)
     pg.wait_for_selector(".rn-came-back")
+    assert "A round is running" not in pg.locator(".sw-study-wrap").inner_text()
+    pg.wait_for_function("document.querySelector('.sw-study-wrap')?.innerText.includes('not run 3')", timeout=15000)
     text = _plain(pg.locator(".sw-study-wrap").inner_text())
     assert "failed 0" in text and "not run 3" in text and "stopped before it ended" in text and "not started" in text and "failed (" not in text, text
     pg.wait_for_function("() => document.querySelector('.rn-go .rc-run')?.innerText.includes('Go on with the missing 3')")
@@ -220,3 +222,32 @@ def test_a_page_whose_app_was_started_again_goes_on(pg, tmp_path):
     _round(pg, 2)
     pg.wait_for_function("window.__svSweeps.idle() && window.__svSweeps.state().studies[window.__svSweeps.state().active].answer?.counts.sets === 6", timeout=30000)
     assert not pg.evaluate("window.__svSweeps.state().studies[window.__svSweeps.state().active].evalError")
+
+
+def test_open_all_does_not_take_the_person_back(pg, tmp_path):
+    """*Open all* reads the table; a step chosen meanwhile is where the person stays."""
+    import time
+
+    from test_results_kept import _study
+
+    from svcore import loop
+    from svcore import study as S
+    path = _study(tmp_path, "{{round_dir}}/results", "never")
+    (tmp_path / "mended").write_text("")
+    loop.run_round(S.load(path))
+    _to_sweeps(pg)
+    pg.evaluate("p => window.__svRequestStudy(p)", path)
+    pg.wait_for_function("window.__svStudy.state().result?.rows.length > 0")
+
+    def slow(route):
+        time.sleep(1.5)
+        route.continue_()
+    pg.route("**/api/sweeps/whole-table", slow)
+    pg.route("**/api/sweep/open", slow)
+    _step(pg, "results")
+    if not pg.locator(".sw-open-whole").count():
+        pytest.skip("the table opened by itself")
+    pg.locator(".sw-open-whole").click()
+    _step(pg, "next")
+    pg.wait_for_timeout(6000)
+    assert pg.locator(".sw-step-btn.on, .sw-step-btn[aria-current]").first.get_attribute("data-flow") == "next"

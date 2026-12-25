@@ -17,7 +17,7 @@ import { materialize, upgradeQuestion } from "./model";
 import { asObjective, scaled, termsOf } from "./objective";
 import { goalUnder, mcQuestion, mcWriteBack, newSetupStudy, setMonteCarlo, setupFromResults } from "./setup";
 import { notify, notifyError } from "./notify";
-import { flowAsked, goFlow, stepNow } from "./goFlow";
+import { flowAsked, goFlow, goFlowAfter, stepNow } from "./goFlow";
 import { PLAN_PARTS } from "./flow";
 import { useApp } from "../store";
 import { translate, type TFn } from "../i18n";
@@ -534,9 +534,9 @@ const typing = (): boolean => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeEl
  *  or is typing the next round's values, gets a notice with *Show in Results*; so does everyone while more rounds come. */
 async function laterResultsIn(running: boolean, asked: number, came: boolean): Promise<void> {
   const s = get(), last = s.loopProgress?.last;
-  if (!last || !came || !s.study || !useSweeps.getState().studies.length) return;
+  if (!last?.back || !came || !s.study || !useSweeps.getState().studies.length) return;
   const one = s.study.tables.length === 1;
-  const show = async () => { await showStudyTable(s.study!.tables[0].id); goFlow("results"); };
+  const show = async () => { const go = goFlowAfter("results"); await showStudyTable(s.study!.tables[0].id); go(); };
   const waiting = (stepNow() === "next" || stepNow() === "results") && onStudy(useSweeps.getState()) && !typing();
   if (!running && one && waiting && flowAsked().n === asked) {         // a step clicked since the round came back wins
     goFlow("results");                                                   // (at once: the table was read with this round already - a jump after a wait took a person who had gone on to Run back)
