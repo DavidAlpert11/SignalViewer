@@ -77,6 +77,7 @@ export const he: typeof en = {
   rvTitleOne: "סבב {k}: ריצה אחת",
   rvTitleNow: "סבב {k} רץ",
   rvTitleClosed: "התוכנה נסגרה בסבב {k}",
+  rvTitleNotStarted: "אי אפשר היה להתחיל את סבב {k}",
   rvTitleStopped: "סבב {k} נעצר",
   rvBack: "חזרו {n} מתוך {of}",
   rvGoOn: "להמשיך עם {n} החסרות",

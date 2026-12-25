@@ -339,7 +339,7 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
   const now = running ? p?.now ?? null : null, sent = useSentRound();
   const typed = !running && !left && (!first && !again || outdated) ? nx?.typed : null;
   const runs = nx && nx.total > 0 && !running ? c!.runs : null, round = nx?.round || k;
-  const title = running ? t("rvTitleNow", { k }) : miss.length ? t("rcMissingTitle", { k }) : left ? t(cut?.why === "closed" ? "rvTitleClosed" : cut?.why === "disk_full" ? "rvTitleDisk" : "rvTitleStopped", { k: cut?.round ?? round })
+  const title = running ? t("rvTitleNow", { k }) : miss.length ? t("rcMissingTitle", { k }) : left ? t(cut?.why === "closed" ? "rvTitleClosed" : cut?.why === "not_started" ? "rvTitleNotStarted" : cut?.why === "disk_full" ? "rvTitleDisk" : "rvTitleStopped", { k: cut?.round ?? round })
     : !runs ? t("rcRoundN", { k: round }) : runs === 1 ? t("rvTitleOne", { k: round }) : t("rvTitleRuns", { k: round, n: fmtInt(runs, lang) });
   const time = before(t, nx?.estimate);
   const back = cut ? { n: cut.back, of: cut.sent } : left && report?.round === round ? { n: report.back, of: report.sent } : null;
@@ -349,6 +349,7 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
         <div className="rn-said">
           <h1 className="rn-answer">{title}</h1>
           {running ? now && <NowLine now={now} />
+            : left && cut?.why === "not_started" ? <p className="rn-why rn-not-started" role="alert">{cut.said}</p>
             : left ? back && <p className="rn-why rn-came-back">{t("rvBack", { n: fmtInt(back.n, lang), of: fmtInt(back.of, lang) })}{cut?.why === "disk_full" ? `. ${t("rvMakeRoom")}` : time && ` · ${time}`}</p>
               : !setup.length && !!c?.runs && <RoundMath nx={nx!} all={!stopped && (first || goal) && !tryFirst ? first || !!nx!.start ? "start" : "left" : null} />}
         </div>

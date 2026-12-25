@@ -182,3 +182,46 @@ def test_an_example_never_replaces_work(tmp_path, monkeypatch):
     assert study_cli(["example", "parallel", "--out", str(out)]) == 0
     kept = [os.path.join(d, f) for d, _s, fs_ in os.walk(tmp_path) for f in fs_ if f == "thesis.csv"]
     assert len(kept) == 1 and open(kept[0]).read() == "a,y\n1,2\n"
+
+
+def test_a_design_choice_study_goes_on_around_its_best_and_opens_with_a_nan_in_it(tmp_path):
+    """B4: *Look closer around ★* wrote NaN for the inputs the other choice has: "nan cannot be written in JSON", and the study was dead."""
+    from svcore import around
+    r = study_cases.make("options", SRC, str(tmp_path / "o"))
+    loop.run_round(studies.load(r["path"]))
+    s = studies.load(r["path"])
+    s.next.extra.update(strategy="near", around={"of": "best"})
+    studies.save(s)
+    assert around.look(studies.load(r["path"]))["runs"] > 0
+    out = loop.run_round(studies.load(r["path"]))
+    assert out["round"] == 2 and out["status"]["counts"]["done"] == out["runs"]
+    text = open(r["path"], encoding="utf-8").read()
+    assert "NaN" not in text and any(v is None for p in studies.load(r["path"]).history[1].proposals for v in p.values.values())
+    # a file written before: it holds the NaN, its round was never started - it opens, and goes on
+    d = json.loads(text)
+    d["history"].append({**d["history"][1], "round": 3, "folder": "next/round_3", "sent": True, "proposals": [
+        {**p, "run_id": f"n{i}", "state": "pending", "values": {k: float("nan") if v is None else v for k, v in p["values"].items()}} for i, p in enumerate(d["history"][1]["proposals"])]})
+    with open(r["path"], "w", encoding="utf-8") as f:
+        json.dump(d, f)
+    s = studies.load(r["path"])
+    assert loop.progress(s)["interrupted"]["left"] == len(s.history[2].proposals)
+    out = loop.run_round(s)
+    assert out["round"] == 3 and out["status"]["counts"]["done"] == len(s.history[2].proposals)
+    assert "NaN" not in open(r["path"], encoding="utf-8").read()
+
+
+def test_a_round_that_could_not_be_started_says_so(tmp_path, monkeypatch):
+    """B4: it said "The app was closed in round 2"."""
+    from svcore import launcher as L
+    r = study_cases.make("next_pool", SRC, str(tmp_path / "p"))
+    loop.run_round(studies.load(r["path"]))
+    params = L.write_params
+    monkeypatch.setattr(L, "write_params", lambda *a, **k: (_ for _ in ()).throw(L.LauncherError("no such drive")))
+    with pytest.raises(L.LauncherError):
+        loop.run_round(studies.load(r["path"]))
+    now = loop.progress(studies.load(r["path"]))["interrupted"]
+    assert now["why"] == "not_started" and now["said"] == "no such drive"
+    monkeypatch.setattr(L, "write_params", params)
+    out = loop.run_round(studies.load(r["path"]))
+    assert out["round"] == 2 and loop.progress(studies.load(r["path"]))["interrupted"] is None
+    assert "not_started" not in studies.load(r["path"]).history[1].extra

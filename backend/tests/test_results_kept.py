@@ -86,6 +86,19 @@ def test_the_written_round_is_the_one_that_is_sent(tmp_path):
     assert {f.name: f.read_bytes() for f in three.iterdir()} == before
 
 
+def test_run_again_on_a_round_that_was_only_written_sends_it(tmp_path):
+    """B6: Results' *Run the 24 again* answered "Round 2 has no failed run to send again"."""
+    path = _study(tmp_path, "{{round_dir}}/results", "always")
+    (tmp_path / "mended").write_text("")
+    loop.run_round(S.load(path))
+    loop.write_next(S.load(path))
+    loop.run_round(S.load(path))
+    s = S.load(path)
+    assert loop.send(s, lambda: L.rerun_failed(s, 2))["again"] == 3
+    _quiet(path)
+    assert all(p.state == "done" for r in S.load(path).history for p in r.proposals)
+
+
 @pytest.mark.parametrize("folder, clean, name", [("{{round_dir}}/results", "always", "{{run_id}}"), ("{{study_dir}}/results", "always", "{{run_index}}"),
                                                  ("{{study_dir}}/results", "never", "{{run_index}}"), ("{{study_dir}}/stat/round_{{round}}", "ask", "{{run_index}}")])
 @pytest.mark.parametrize("seed", [1, 2])

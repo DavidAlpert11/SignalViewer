@@ -201,15 +201,16 @@ def _settle_rounds(s: studies.Study) -> studies.Study:
 
 def interrupted(s: studies.Study) -> Optional[Dict[str, Any]]:
     """The last round, when it was stopped with runs that never ran: {round, sent, back, failed, left, why, at}. why: closed (the
-    program that ran it is gone) | disk_full | stopped (Stop now). None: nothing to go on with."""
+    program that ran it is gone) | not_started (`said`: why it could not be) | disk_full | stopped (Stop now). None: nothing to go on with."""
     left = _left_of_stopped(s)
     if not left:
         return None
     r = s.history[-1]
     rec = L._read_record(L.round_dir(s, r))
     states = [q.state for q in r.proposals]
-    return {"round": r.round, "sent": len(states), "back": states.count("done"), "failed": sum(q.state == "failed" and q.run_id not in left for q in r.proposals),
-            "left": len(left), "why": (rec.get("interrupted") or {}).get("why") or rec.get("halted") or ("stopped" if rec else "closed"),
+    failed_to = None if rec else r.extra.get("not_started")
+    return {**({"said": str(failed_to)} if failed_to else {}), "round": r.round, "sent": len(states), "back": states.count("done"), "failed": sum(q.state == "failed" and q.run_id not in left for q in r.proposals),
+            "left": len(left), "why": (rec.get("interrupted") or {}).get("why") or rec.get("halted") or ("stopped" if rec else "not_started" if failed_to else "closed"),
             "at": (rec.get("interrupted") or {}).get("at") or rec.get("stopped_at")}
 
 
@@ -424,6 +425,7 @@ def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reaso
                 vals = {own.get(n, n): (float(v) if isinstance(v, (int, float, np.number)) else v) for n, v in zip(names, g)}
                 vals.update({own.get(kk, kk): (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and kk != seed_col
                                                else v) for kk, v in c.items()})
+                vals = studies.no_nan(vals)
                 runs.append(studies.Proposal(run_id=next_sets.run_id(s.name, k, t.id, vals), table=t.id, values=vals,
                                              reason=reason, state="pending"))
     extra = dict(extra)
@@ -1753,7 +1755,7 @@ def _send(s: studies.Study, p: Dict[str, Any], on_poll: Any, measure_fn: Optiona
     mine |= typed_left.done(s)
     if typed_values.keep(s) or mine:
         studies.save(s)
-    L.submit(s, s.history[-1].round, clean=clean, rerun=rerun)
+    _start(s, clean, rerun)
     if _key(s) in _STOP_NEXT:
         _STOP_NEXT.discard(_key(s))
         L.stop_now(s)
@@ -1788,6 +1790,21 @@ def _send(s: studies.Study, p: Dict[str, Any], on_poll: Any, measure_fn: Optiona
     point = (measure_fn or measure)(s)
     append_point(s, point)
     return {**p, "code": code, "status": st, "point": point}
+
+
+def _start(s: studies.Study, clean: Optional[bool], rerun: bool) -> None:
+    """The round handed over. One that could not be started (a folder that is gone, a value that cannot be written) keeps the reason:
+    nobody closed the app on it (B4)."""
+    last = s.history[-1]
+    last.extra.pop("not_started", None)
+    try:
+        L.submit(s, last.round, clean=clean, rerun=rerun)
+    except (L.LauncherError, OSError, ValueError) as e:
+        if not L._read_record(L.round_dir(s, last)):
+            now = studies.load(s.path)
+            now.history[-1].extra["not_started"] = str(e)
+            studies.save(now)
+        raise
 
 
 def keep_scales(s: studies.Study) -> studies.Study:
