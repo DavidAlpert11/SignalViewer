@@ -101,6 +101,8 @@ def build_doc_md(store, req: Dict, path: str, progress=None) -> str:
             out.append(MARK.sub(lambda mm: inline(items[int(mm.group(1))]) if int(mm.group(1)) < len(items) else "", line))
     md = re.sub(r"\]\(#h-", "](#", "\n".join(out))          # the page's anchors (h-<heading>) as Markdown viewers make them
 
+    md = re.sub(r"(?m)^\| \{#[\w-]+\}", "| ", md)         # a row's anchor is the page's
+
     def embedded(mm) -> str:
         # a part's own picture (IV7a: [[parted]]'s heat map is written into its Markdown as a data URL): a file in the
         # folder as every plot is - tens of kB of base64 in the text are unreadable for an agent, a wiki or a diff

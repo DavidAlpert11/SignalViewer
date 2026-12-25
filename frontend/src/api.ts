@@ -198,7 +198,10 @@ export interface FrfResult { status: "ok" | "short" | "nooverlap"; f?: number[];
 /** Investigation step 7: a run's phases and automatic flags (svcore/overview.py). */
 export interface RunOverview { phaseSignal: string | null; phases: { a: number; b: number; label: string; v?: number }[];
   rows?: Record<string, { a: number; b: number; label: string; v?: number }[]>;
-  flags: { kind: "stuck" | "saturated" | "gap" | "spike" | "dip"; signal: string; a: number; b: number; value?: number; edge?: "max" | "min" }[];
+  flags: { kind: "stuck" | "saturated" | "gap" | "spike" | "dip"; signal: string; a: number; b: number; value?: number; edge?: "max" | "min";
+    /** it lasts to the recording's end; the samples of a pattern that repeats; the event it is part of (several signals at one moment) */ end?: boolean; period?: number; event?: number }[];
+  /** NC-3: what it holds that is no fault: a level that changed and stayed, one quantity in two units */
+  notes?: { kind: "level" | "units"; signal: string; other?: string; unitA?: string; unitB?: string; a: number | null; b: number | null; before?: number; after?: number }[];
   start: number; end: number; scanned: number; partial: boolean }
 export interface TimeAxisInfo {
   canColumn: boolean; canScale: boolean;
@@ -244,8 +247,8 @@ export interface Stats { min: number; max: number; mean: number; std: number; rm
 /** 26.U7: a signal's data quality (svcore/quality.py) and a file's summary */
 export interface SignalQuality { name: string; n: number; rate: number | null; missing: number; missingPct: number; allMissing: boolean;
   gaps: number; gapTime: number; firstGap: number | null; duplicates: number; backwards: number;
-  rateChanges: { t: number; from: number; to: number }[]; issues: string[] }
-export interface RunQuality { signals: SignalQuality[]; count: Record<"missing" | "gaps" | "duplicates" | "backwards" | "rateChanges", number>;
+  rateChanges: { t: number; from: number; to: number }[]; frozen?: { a: number; b: number; value: number; end: boolean; period: number }[]; issues: string[] }
+export interface RunQuality { signals: SignalQuality[]; count: Record<"missing" | "gaps" | "duplicates" | "backwards" | "rateChanges", number> & { frozen?: number };
   checked: number; withIssues: number; sorted: boolean }
 /** 26.U5: a tolerance (signalviewer-cli compare's --tolerances file): abs in the signal's unit, pct of the
  *  baseline's value, time in seconds, outside_pct the share of samples allowed outside; `as` (the run's
@@ -282,7 +285,7 @@ export interface ChainResult {
 /** the angle of each moving part of the model, evenly from t0 to t1; several for one node are applied in this order */
 export interface MovingParts { t0: number; t1: number; parts: { node: string; axis: "x" | "y" | "z"; deg: number[]; signal: string }[] }
 /** `lead`: all of it (the report's); `brief`: without what was looked at, which `looked` says */
-export interface RunLine { head: string; /** the largest finding alone; "" when nothing was found */ short: string; lead: string; brief: string; n: number; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null;
+export interface RunLine { head: string; /** the largest finding alone; "" when nothing was found */ short: string; lead: string; brief: string; n: number; /** what the recording holds that is no fault */ notes?: { text: string; t0: number | null; signal: string }[]; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null;
   nav?: Compared }
 /** what the navigation is compared with (backend/svcore/reference.py): the truth, a receiver, a person's choice, nothing -
  *  what else it could be, and the words (backend/app/run_nav.py) */
@@ -298,6 +301,9 @@ export interface RunAnswer extends Compared {
   modes?: { t: number; name: string }[];
   /** WA-12: what came and went with the navigation's largest gap (backend/app/run_gaps.py), in the page's words */
   why?: string | null;
+  /** the report's first screen, in the server's words (backend/app/departures.py): how it ended, the heaviest departures (three
+   *  at most), the first alone, what the navigation was compared with */
+  front?: { end: string; lines: string[]; more: number; short: string; against: string };
 }
 
 export interface ReportScan {
@@ -801,6 +807,7 @@ export const api = {
   },
   cursor: (signals: string[], t: number) => call<{ values: Record<string, number | null> }>("/api/cursor", { signals, t }),
   /** R1: a page the app saved (a replay) in the user's browser - HTML only */
+  revealExport: (path: string) => call<{ folder: string }>("/api/export/reveal", { path }),
   openPage: (path: string) => call<{ opened: boolean }>("/api/export/open", { path }),
   sparks: (signals: string[], points = 40) => call<{ sparks: Record<string, { lo: (number | null)[]; hi: (number | null)[] } | null> }>("/api/sparks", { signals, points }),
   stats: (signals: string[], t0: number | null, t1: number | null, where?: { state: string; values: number[]; offset?: number } | null) =>

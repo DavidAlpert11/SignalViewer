@@ -10,6 +10,7 @@ written, and says what is worth a look. Conservative on purpose (a list full of 
   noRelation    a pair by its names whose measured value never answers its command, at any delay: an open loop, or two
                 signals that are no pair - asked, instead of an RMS error between two things that are not related
   noCommand     (ok) a command left empty in whole modes (MANUAL: nobody commands the roll) - not lost samples
+  offInState    (ok) any other signal but a sensor's, empty exactly while a state lasts (svcore/off_state.py)
   stepResponse  the command's steps: overshoot and settling (svcore/requirements), the worst of the first few
                 (stepNoSettle: one of them never settles within 5 % of the step, or the measured value's own noise)
   rule          a user profile's rule (a JSON file in the profiles folder - the checks file's entries, applied to
@@ -24,9 +25,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from svcore import requirements as req
+from svcore import off_state, requirements as req
 from svcore.compare import loop_angle_period
-from svcore.reportparts import setpoint_pairs, span
+from svcore.reportparts import not_given, setpoint_pairs, span
 
 MAX_OSC = 5
 MAX_PAIRS = 8
@@ -222,7 +223,8 @@ def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, n
     (nc, tc, yc), (nm, tm, ym) = cmd, meas
     okc, okm = np.isfinite(yc) & np.isfinite(tc), np.isfinite(ym) & np.isfinite(tm)
     tc, yc, tm, ym = tc[okc], yc[okc], tm[okm], ym[okm]
-    inside = (tm >= tc[0]) & (tm <= tc[-1])
+    # a mode with no command (MANUAL): what the vehicle did then is no error of the loop - as the report's own pairs (reportparts.not_given)
+    inside = (tm >= tc[0]) & (tm <= tc[-1]) & ~not_given(cmd[1], cmd[2], tm)
     if inside.sum() < 20 or len(tc) < 2:
         return []
     tm, ym = tm[inside], ym[inside]
@@ -341,37 +343,6 @@ def matches(profile: Dict[str, Any], names: List[str]) -> bool:
     return all(any(re.search(p, n, re.I) for n in names) for p in pats)
 
 
-def no_command(name: str, t: np.ndarray, y: np.ndarray, m: Tuple[np.ndarray, np.ndarray],
-               states: List[Tuple[np.ndarray, np.ndarray, Dict[int, str]]]) -> Optional[List[str]]:
-    """A command empty in whole stretches of a state (MANUAL, ATT_HOLD) while its measured value goes on is a command
-    nobody gave, not lost samples: the names of those states, or None (then the holes are holes)."""
-    good = np.flatnonzero(np.isfinite(y))
-    if len(good) < 2:
-        return None
-    holes = [(a, b) for a, b in _runs(~np.isfinite(y)) if a > good[0] and b <= good[-1]]
-    if not holes or len(t) < 3:
-        return None
-    tol = 2.5 * float(np.median(np.diff(t)))
-    tm, ym = m
-    for ts, code, labels in states:
-        edges = ts[1:][np.diff(code) != 0]
-        if not len(edges):
-            continue
-        inside: List[str] = []
-        for a, b in holes:
-            t0, t1 = float(t[a]), float(t[b])                       # the first empty sample, the first full one after
-            w = (tm >= t0) & (tm < t1)
-            if min(abs(edges - t0)) > tol or min(abs(edges - t1)) > tol or not w.any() or np.isfinite(ym[w]).mean() < 0.9:
-                break
-            for c in dict.fromkeys(code[(ts >= t0 + tol / 2) & (ts < t1 - tol / 2)].tolist()):
-                word = labels.get(int(c), str(int(c)))
-                if word not in inside:
-                    inside.append(word)
-        else:
-            return inside or None
-    return None
-
-
 def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None,
          names: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     """The "Any data" profile on one run. pairs=False: no commanded / measured analysis - a flight log's own profile
@@ -384,22 +355,22 @@ def scan(run, pairs: bool = True, limits: Optional[Dict[str, float]] = None,
     # REV-S3 `names`: the recording's names file (its pairs, its "not a pair")
     made = setpoint_pairs([f"r/{n}" for n in by], {"r": names} if names else {}) if pairs else []
     answer = {p["setpoint"][2:]: p["measured"][2:] for p in made}
-    shift = float(getattr(run, "time_offset", 0.0) or 0.0)
-    states = [(np.asarray(s.time if s.time is not None else run.time) + float(getattr(s, "time_offset", 0.0) or 0.0) + shift,
-               np.asarray(s.data), s.labels) for s in run.signals.values() if s.labels] if answer else []
+    off = off_state.off_in(run)
     left: Dict[Tuple[str, ...], List[str]] = {}             # the modes with no command -> the commands empty in them
+    silent: Dict[Tuple[str, ...], List[str]] = {}           # the states a signal is not recorded in -> those signals
     for name, t, y in sigs:
         r = _judge(failed, [name], nonfinite, name, t, _f64(y))
         if not r:
             continue
-        got = by.get(answer.get(name, ""))
-        modes = _judge(failed, [name], no_command, name, t, _f64(y), (got[1], _f64(got[2])), states) if got and states else None
-        if modes:
-            left.setdefault(tuple(modes), []).append(name)
+        if name in off:
+            # a command, or the answer to one that is empty with it (a loop that is not running)
+            mine = name in answer or any(answer[c] == name and off.get(c) == off[name] for c in answer)
+            (left if mine else silent).setdefault(tuple(off[name]), []).append(name)
         else:
             found.append(r)
-    for modes_, cmds in left.items():
-        found.append(_result("noCommand", "ok", {"modes": ", ".join(modes_), "list": ", ".join(cmds[:5]) + (" …" if len(cmds) > 5 else "")}, signals=cmds))
+    for code, groups in (("noCommand", left), ("offInState", silent)):
+        for modes_, sigs_ in groups.items():
+            found.append(_result(code, "ok", {"modes": ", ".join(modes_), "list": ", ".join(sigs_[:5]) + (" …" if len(sigs_) > 5 else "")}, signals=sigs_))
     osc = [r for r in (_judge(failed, [n], oscillation, n, t, _f64(y), o) for n, t, y in sigs) if r]
     osc.sort(key=lambda r: -r["vals"]["pct"])
     found += osc[:MAX_OSC]

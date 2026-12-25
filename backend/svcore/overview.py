@@ -1,7 +1,8 @@
 """The overview strip of a run (investigation spec, step 7): its phases and automatic flags - places
 worth a look, not faults. Conservative on purpose: a strip full of flags would be ignored.
 
-  stuck       a signal that moves elsewhere holds one exact value for a long stretch (a frozen sensor);
+  stuck       a signal that moves elsewhere holds one exact value for a long stretch (a frozen sensor) - also one that
+              froze and stayed so to the recording's end, or repeats one short pattern (svcore/frozen.py);
   saturated   a signal sits flat at its own maximum or minimum (an actuator at its limit);
   gap         the recording has no samples for much longer than its usual step;
   dip         the level drops or rises at once, stays there a while and comes back the same way (a pressure lost for a second);
@@ -11,6 +12,8 @@ import re
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
+
+from svcore.frozen import frozen
 
 PHASE_NAMES = re.compile(r"(^|[._ ])(mode|flight_?mode|phase|state|stage|fm)$", re.I)
 MAX_FLAGS = 30
@@ -83,22 +86,24 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
     lo, hi = float(yy.min()), float(yy.max())
     if hi == lo or discrete:
         return []
-    flags: List[dict] = []
+    dt = np.diff(t)
+    pos = dt[dt > 0]
+    # US-1: a stretch with no samples is a gap (gaps()), not a held value - the same value on both sides of it does
+    # not join into one stretch, and the time without samples is not counted
+    hole = np.r_[False, dt > max(20 * float(np.median(pos)), 0.5)] if len(pos) else np.zeros(len(t), dtype=bool)
+    # NC-2: a sensor that froze (also a coarse one, that repeats its last reading often - and to the recording's very end)
+    froze: List[dict] = [{"kind": "stuck", "signal": name, "a": g["a"], "b": g["b"], "value": g["value"], "score": g["b"] - g["a"],
+                          "end": g["end"], **({"period": g["period"]} if g["period"] else {})} for g in frozen(t[ok], yy, hole[ok])]
     # only signals that normally move from sample to sample (a sensor, an actuator output): a held set
     # point, a stick at centre or a counter holding a value is normal, not a frozen sensor
     moving = np.diff(yy) != 0
     if moving.mean() < 0.8:
-        return []
+        return froze
+    flags: List[dict] = list(froze)
     t0, t1 = float(t[0]), float(t[-1])
     inside = lambda a, b: a > t0 + 0.05 * dur and b < t1 - 0.05 * dur        # noqa: E731 - not the run's ends (ground, idle)
     # stuck: exactly the same value for max(2 s, 5% of the run), not at its limits (that is "saturated")
-    same = np.r_[False, np.diff(y) == 0] & ok
-    # US-1: a stretch with no samples is a gap (gaps()), not a held value - the same value on both sides of it does
-    # not join into one stretch, and the time without samples is not counted
-    dt = np.diff(t)
-    pos = dt[dt > 0]
-    hole = np.r_[False, dt > max(20 * float(np.median(pos)), 0.5)] if len(pos) else np.zeros(len(t), dtype=bool)
-    same &= ~hole
+    same = np.r_[False, np.diff(y) == 0] & ok & ~hole
     for a, b in _runs(same):
         a0 = max(0, a - 1)
         # it holds until the sample that differs - or until its last sample before a hole
@@ -107,23 +112,17 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
         # TM2 (spec ★ A5): rounding noise around zero (-2.1e-14) is a computed value at rest - a vertical speed in level
         # flight - not a frozen sensor; an exact value (0.0 included) a sensor holds still is
         at_rest = v != 0 and abs(v) <= 1e-9 * max(abs(lo), abs(hi))
-        if tb - ta >= max(2.0, 0.05 * dur) and lo < v < hi and inside(ta, tb) and not at_rest:
+        if tb - ta >= max(2.0, 0.05 * dur) and lo < v < hi and inside(ta, tb) and not at_rest and not any(
+                g["a"] <= tb and g["b"] >= ta for g in froze):
             flags.append({"kind": "stuck", "signal": name, "a": ta, "b": tb, "value": float(v), "score": tb - ta})
     # saturated: flat at the very maximum / minimum (>= 0.3 s, >= 10 samples), rarely there (<= 10% of the run)
-    # - and reached at speed: the crest of a slow wave written with a few decimals is flat too, but half its width before
-    # and after it the wave is only a step or two of the last decimal away (a parabola rounded: 2 steps)
-    step_ = np.abs(np.diff(yy))
-    unit_ = float(step_[step_ > 0].min()) if np.any(step_ > 0) else 0.0
     for edge, kind in ((hi, "max"), (lo, "min")):
         at = ok & (y == edge)
         if at.mean() > 0.10:
             continue
         for a, b in _runs(at):
             ta, tb = float(t[a]), float(t[min(b, len(t) - 1)])
-            if b - a >= 10 and tb - ta >= 0.3 and inside(ta, tb):
-                half = max(1, (b - a) // 2)
-                if all(abs(float(y[k]) - edge) <= 4.5 * unit_ for k in (max(0, a - half), min(len(y) - 1, b - 1 + half))):
-                    continue
+            if b - a >= 10 and tb - ta >= 0.3 and inside(ta, tb) and not turning(y, a, b, float(edge)):
                 flags.append({"kind": "saturated", "signal": name, "a": ta, "b": tb, "value": float(edge), "edge": kind, "score": tb - ta})
     # spike: a few samples far from both sides (8x the usual sample-to-sample change), and back. 1.50: not only one
     # or two samples - a burst of up to a quarter of a second (16 samples at most) too: a pressure jumping for ten
@@ -188,6 +187,30 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
     return flags
 
 
+def still_running(t, y, at: float) -> Optional[bool]:
+    """Does a signal that moved before `at` still move after it? None: it hardly moved before."""
+    t, y = np.asarray(t, float), np.asarray(y, float)
+    a, b = np.diff(y[t < at]), np.diff(y[t >= at])
+    if len(a) < 20 or len(b) < 10 or np.mean(a != 0) < 0.8:
+        return None
+    return bool(np.mean(b != 0) > 0.5)
+
+
+def turning(y: np.ndarray, a: int, b: int, edge: float, near: float = 0.0) -> bool:
+    """A flat top that is only the resolution of the numbers: a slow swing written to 0.001 stands still at its own peak for
+    two seconds, and no limit was reached. It leaves the top as a parabola does: over as many samples again as it stood
+    there it is a few of its own smallest steps away - a signal held by a stop comes to it at the speed it was moving. The one rule for "a crest is not a limit": the recording's
+    flags here (and what reads them: the line, the report's departures), and the share of the time at a stop in chain.py /
+    chain_guid.py, which take a value `near` the end for the end - then that much stands for the resolution."""
+    n = b - a
+    side = np.r_[y[max(0, a - n):a], y[b:b + n]]
+    side = side[np.isfinite(side)]
+    d = np.abs(np.diff(y[max(0, a - 2 * n):b + 2 * n]))
+    d = d[np.isfinite(d) & (d > 1e-9 * max(1.0, abs(edge)))]
+    # half the flat is where one step is lost: twice as wide a parabola is 8 steps down at the far side, 3 / 2 of it 9 x half a step
+    return bool(len(side) and len(d) and float(np.max(np.abs(side - edge))) <= 10.0 * max(float(np.min(d)), near))
+
+
 def _dips(name: str, t: np.ndarray, y: np.ndarray, noise: float, far: float, widest: int, dur: float, inside) -> List[dict]:
     """WA-8: the level drops (or rises) in one or two samples, stays there longer than a spike, and comes back the same way
     to where it was - a pressure lost for a second in a quarter of an hour. At most a fiftieth of the recording long, and
@@ -239,6 +262,25 @@ def gaps(t, name: str = "") -> List[dict]:
     for i in np.flatnonzero(d > max(20 * step, 0.5)):
         out.append({"kind": "gap", "signal": name, "a": float(t[i]), "b": float(t[i + 1]), "score": float(d[i] / step)})
     return out
+
+
+def together(flags: List[dict]) -> List[dict]:
+    """NC-7: what happens in several signals at once is one event: a pressure and its flow lost for the same six seconds
+    are one line to read, not two findings. Each flag gets `event`, the number of its event (flags of one kind that start
+    and end together; a hole in the recording is one by itself)."""
+    first: List[dict] = []
+    for f in sorted(flags, key=lambda f: -f.get("score", 0)):
+        d = max(f["b"] - f["a"], 0.0)
+        k = next((i for i, g in enumerate(first) if g["kind"] == f["kind"] != "gap" and g["signal"] != f["signal"]
+                  and abs(g["a"] - f["a"]) <= 0.15 * max(d, g["b"] - g["a"]) + 1e-9 + g["_step"]
+                  and abs(g["b"] - f["b"]) <= 0.15 * max(d, g["b"] - g["a"]) + 1e-9 + g["_step"]), None)
+        if k is None:
+            k = len(first)
+            first.append({**f, "_step": 3 * f.get("step", 0.0)})
+        f["event"] = k
+    for f in flags:
+        f.pop("step", None)
+    return flags
 
 
 def rank(flags: List[dict]) -> List[dict]:

@@ -1,6 +1,7 @@
 /* ANA (B1, F5, F6): numbers the Inspector shows, as the line is DRAWN (its scale and offset), and the cursor
    arithmetic - one place for the table and its copy (TSV). */
 import type { Stats } from "./api";
+import { CLOCK_HI, CLOCK_LO } from "./clock";
 
 export interface ShownStats { min: number; max: number; mean: number; rms: number; std: number; p2p: number;
   /** when the shown min / max happened (a negative scale swaps them); undefined from an older server */
@@ -40,7 +41,6 @@ export function parseTimeText(text: string): number | null {
   return Number.isFinite(v) ? sign * v : null;
 }
 
-const CLOCK_LO = 946684800, CLOCK_HI = 4102444800;           // 2000 .. 2100, as the time axis' clock ticks (chartUtil)
 /** A recording whose time is a clock's (seconds since 1970): its axis shows the time of day in UTC. */
 export const isClock = (extent: [number, number] | null): extent is [number, number] =>
   !!extent && extent[0] >= CLOCK_LO && extent[1] < CLOCK_HI;
@@ -66,9 +66,6 @@ export function parseTimeFor(text: string, extent: [number, number] | null): num
   const n = parseTimeText(s);
   return n === null ? null : n >= CLOCK_LO ? n : extent[0] + n;
 }
-
-/** How a time is said on a clock recording ("2026-03-01 10:42:07.5 UTC"). */
-export const clockText = (v: number) => `${new Date(Math.round(v * 1000)).toISOString().slice(0, 23).replace("T", " ").replace(/\.?0+$/, "")} UTC`;
 
 /** UAT: how many leading characters every name shares, up to a separator ("q_euler321.roll", "q_euler321.pitch" -> 11);
  *  0 when fewer than two names, or nothing worth leaving out */

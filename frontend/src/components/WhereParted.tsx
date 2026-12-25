@@ -9,6 +9,7 @@ import { api, isAborted, latest, type DivergenceRequest, type DivergenceResult, 
 import { activeTab, onTimeAxis, useApp } from "../store";
 import { dictionaries, fmtInt, fmtNum, translate, useT, type Lang, type TKey } from "../i18n";
 import { Icon } from "../icons";
+import MomentInput from "./MomentInput";
 import { record } from "../investigation";
 import { analysisTargets, apart, targetName, targetShort, type Target } from "../recordings";
 import { caseAnswered } from "../cases";
@@ -18,6 +19,7 @@ import { aboutTime, heatPos, heatRGB, inputsOf, keepShown, lineUpBack, lineUpBy,
   type PartedPeak, type PartedScope, type PartedSort, type PartedView, type RGB } from "../parted";
 import { VIRIDIS } from "../colormap";
 import { plotPartedLine, plotPartedRow, plotPartedTop } from "../compareRuns";
+import { momentFull, secondsText } from "../moment";
 import { fmtSec, lineSignals, relabel, shiftNumber, shortName, shortNames, shortNote, Story } from "../partedStory";
 
 type Tags = { A: string; B: string };
@@ -146,7 +148,7 @@ export default function WhereParted() {
       // the journal, as What changed writes it (once per answer that says something new)
       const L = useApp.getState().lang;
       const text = translate(L, "jParted", { a: A ? targetShort(A) : "A", b: B ? targetShort(B) : "B", from: fmtSec(r.range.t0, L, 6), to: fmtSec(r.range.t1, L, 6),
-        list: sum.ranked.slice(0, 4).map((x) => `${x.name} (${fmtSec(x.t, L)} s)`).join(", ") || "–" });
+        list: sum.ranked.slice(0, 4).map((x) => `${x.name} (${momentFull(x.t, L, 4)})`).join(", ") || "–" });
       const j = useApp.getState().journal;
       if (j[j.length - 1]?.text !== text) record(text, true, "changed", caseId);
     }).catch((e) => { if (!gone && !isAborted(e)) { setRes(null); setErr(String((e as Error).message)); } })
@@ -258,8 +260,7 @@ export default function WhereParted() {
           {s.range === "event" && (
             <span className="pv-event">
               <label className="pv-field"><span>{t("pvEvent")}</span>
-                <input className="pv-event-at" type="number" step="any" dir="ltr" value={s.event ?? ""}
-                  onChange={(e) => set({ event: e.target.value === "" ? undefined : Number(e.target.value) })} /></label>
+                <MomentInput className="pv-event-at" label={t("pvEvent")} placeholder="" value={s.event ?? null} onCommit={(v) => set({ event: v ?? undefined })} /></label>
               <button className="btn outline sm pv-event-cursor" disabled={!cursor.on || cursor.t1 === null}
                 onClick={() => { if (cursor.t1 !== null) set({ event: cursor.t1 }); }}>{t("pvEventCursor")}</button>
               <span className="hint">{t(res && !why ? "pvEventHint" : "pvEventHintNoMap")}</span>
@@ -302,7 +303,7 @@ export default function WhereParted() {
               from: fmtSec(res.range.t0, lang, 6), to: fmtSec(res.range.t1, lang, 6) })}
             {/* A's time = B's time + shift: A moved by -shift (the CLI's and the report's number); two epoch clocks a day
                 apart are ~1e5 s apart - never an exponent */}
-            {Math.abs(res.shift) > 1e-12 ? t("pvShifted", { s: fmtSec(-res.shift, lang, 6) }) : ""}</p>
+            {Math.abs(res.shift) > 1e-12 ? t("pvShifted", { s: secondsText(-res.shift, lang, 6) }) : ""}</p>
           {/* IV9, the order for a reader who wants the answer in ten seconds: where to look first (the headline), what
               was changed (the inputs - usually a line), then what happened, in order */}
           {/* finding 22: two recordings that share few names - probably not runs of one system; said first, still analysed */}
@@ -704,7 +705,7 @@ function Heat({ t, lang, res, rows, onRow, onEvent, cols, sel, hot, setHot }: { 
               onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)} />) : null))}
         </div>
         <div />
-        <div className="pv-axis num" dir="ltr"><span>{fmtSec(t0, lang, 5)}</span><span>{fmtSec(mid, lang, 5)}</span><span>{fmtSec(t1, lang, 5)} s</span></div>
+        <div className="pv-axis num" dir="ltr"><span>{fmtSec(t0, lang, 5)}</span><span>{fmtSec(mid, lang, 5)}</span><span>{momentFull(t1, lang, 5)}</span></div>
       </div>
       <div className="pv-legend" dir="ltr">
         <span className="pv-lbar" style={{ background: legend }}><i className="pv-lone" style={{ left: `${one}%` }} /></span>

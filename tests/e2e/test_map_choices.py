@@ -147,7 +147,7 @@ def test_one_short_line_over_the_map_more_on_a_press_off_and_back(pg):
     bar = pg.locator(".run-answer[data-step=map]")
     bar.wait_for(timeout=90000)
     text = lambda: "".join(c for c in bar.inner_text() if not "\u2066" <= c <= "\u2069")
-    assert bar.locator(".ra-one").count() == 1 and "ins was off by up to 26 m, at 200 s" in text() and "target" not in text(), text()
+    assert bar.locator(".ra-one").count() == 1 and "Waypoint 3 was passed 150 m away, at 139.9 s" in text() and "target" not in text(), text()
     assert bar.bounding_box()["height"] < 50
     map_drawn(pg, "6dof")
     _shot(pg, "r2_short_line.png")

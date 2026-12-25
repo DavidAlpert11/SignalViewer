@@ -21,6 +21,14 @@ describe("WA-6: the bottom line of a run", () => {
     expect(a.lead).toBe("Guidance took waypoint 3 for reached (2.5 m) when it was 150 m away. The gap of ins: 1.1 s of flight, 7 × the usual error of gps. Compared with 6dof, the truth.");
     expect(a.next).toBe("navigation");
   });
+  it("the server's own front: the report's first screen and the line over the map say the same", () => {
+    const front = { end: "The recording ends 12 m from the target, still closing.", lines: ["Waypoint 3 was passed 150 m away, at 139.9 s.", "ins was off by up to 25.8 m, at 199.9 s."], more: 4,
+      short: "Waypoint 3 was passed 150 m away, at 139.9 s", against: "Compared with 6dof, the truth." };
+    const a = map(ch({ nav: [nav()], front }));
+    expect(a.head).toBe("The recording ends 12 m from the target, still closing. Waypoint 3 was passed 150 m away, at 139.9 s.");
+    expect(a.lead).toBe("ins was off by up to 25.8 m, at 199.9 s. Compared with 6dof, the truth.");
+    expect([a.short, a.next]).toEqual(["Waypoint 3 was passed 150 m away, at 139.9 s", "navigation"]);
+  });
   it("a navigation within its GNSS's usual error: on to guidance; no GNSS known: against what is usual in the run", () => {
     const near = ch({ nav: [nav({ max: 1.5, times: 0.5, seconds: 0.08 })] });
     expect(navFirst(near)).toBe(false);

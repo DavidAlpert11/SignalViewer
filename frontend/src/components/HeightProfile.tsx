@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { momentText } from "../moment";
 import { call } from "../api";
 import { useApp, type MapObject } from "../store";
-import { fmtNum, useT } from "../i18n";
+import { useT } from "../i18n";
 import { fmtDistance } from "../mapObjects";
 
 /* F5: the height profile - the chosen object's height and the ground under it along the distance it travelled, for
@@ -64,7 +65,7 @@ export default function HeightProfile({ obj }: { obj: MapObject }) {
   const hi = hover;
   const read = (i: number) => {
     const v = (a: (number | null)[] | null) => (a && a[i] !== null ? fmtDistance(a[i] as number, lang) : "–");
-    return { d: fmtDistance(p.d[i], lang), alt: v(p.alt), ground: v(p.ground), agl: v(p.agl), t: fmtNum(p.t[i], lang, 6) };
+    return { d: fmtDistance(p.d[i], lang), alt: v(p.alt), ground: v(p.ground), agl: v(p.agl), t: momentText(p.t[i], lang) };
   };
   const shown = hi ?? ci;
   const r = shown !== null ? read(shown) : null;

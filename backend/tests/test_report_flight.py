@@ -36,7 +36,10 @@ def test_the_trajectory_in_3d_has_every_object_and_the_states(tmp_path):
     assert len({o["color"] for o in geo["objects"]}) == 4 and objs["receiver"]["track"] == "points"
     assert objs["truth"]["roll"].endswith("6dof.att.roll") and "roll" not in objs["receiver"]
     names = objs["truth"]["states"]                                  # WA-9: on the track itself, not a place over it
-    assert names[:2] == [[0.0, "TAKEOFF"], [pytest.approx(20.0), "CLIMB"]] and geo["places"] == []
+    assert names[:2] == [[0.0, "TAKEOFF"], [pytest.approx(20.0), "CLIMB"]]
+    # REP: the aims the run was judged by are in it, the missed one said; and it opens at the heaviest departure
+    aims = [q["name"] for q in geo["places"]]
+    assert "Waypoint 3 - missed by 150 m" in aims and "Waypoint 1" in aims and "Target" in aims and geo["cursor"] == pytest.approx(139.9, abs=0.2)
     assert "where mode changed (%d)" % len(names) in plots[0]["caption"]
     assert plots[0]["scene"]["primary"] == objs["truth"]["name"] and plots[0]["scene"]["secondary"] == geo["objects"][2]["name"]     # the navigation, not the GPS
     sd = scene3d.scene_data(st, plots[0])                            # the scene reads them (the page and the picture)

@@ -178,7 +178,7 @@ export default function ReportScreen() {
     const id = setTimeout(async () => {
       setUpdating(true);
       try {
-        const { body, prepared } = await docBody("html", "", text, true);
+        const { body, prepared } = await docBody("html", "", text);
         const r = await api.reportPreview(body);
         if (gone) return;
         setProblems(prepared.problems);
@@ -323,7 +323,9 @@ export default function ReportScreen() {
       // COH-5: a report with the Sweeps answer in it is a step of that study's journal
       if (r && prepared.items.some((it) => it.kind === "part" && it.part === "sweep")) sweepForReport()?.made(r.path);
       if (r) st.toast({ kind: "info", text: translate(lang, "savedTo", { path: r.path }), ms: 12000,
-        ...(format === "html" || format === "deck" ? { action: { label: translate(lang, "replayOpen"), run: () => { api.openPage(r.path).catch(() => {}); } } } : {}) });
+        // a page or a PDF opens in the browser; another program's file is shown where it lies
+        action: /\.(html|pdf)$/i.test(r.path) ? { label: translate(lang, "replayOpen"), run: () => { api.openPage(r.path).catch((e: Error) => st.toast({ kind: "error", text: e.message })); } }
+          : { label: translate(lang, "lkShowFolder"), run: () => { api.revealExport(r.path).catch((e: Error) => st.toast({ kind: "error", text: e.message })); } } });
     } catch (e) {
       st.toast({ kind: "error", text: String((e as Error).message) });
     } finally { setBusy(null); }

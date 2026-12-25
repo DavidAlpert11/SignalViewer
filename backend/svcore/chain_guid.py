@@ -16,6 +16,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.overview import turning
+
 Series = Tuple[np.ndarray, np.ndarray]
 # the order of a command chain, outermost first (chain_names.json kinds)
 ORDER = ("path", "course", "altitude", "speed", "climb", "accel", "attitude", "rate", "throttle", "actuator", "other")
@@ -128,7 +130,7 @@ def at_limit(t: np.ndarray, y: np.ndarray, min_s: float = 0.5) -> Dict[str, Any]
             j = i
             while j + 1 < len(t) and on[j + 1]:
                 j += 1
-            if t[j] - t[i] >= min_s:
+            if t[j] - t[i] >= min_s and not turning(y, i, j + 1, v, 1e-4 * float(np.ptp(y))):
                 tot += float(t[j] - t[i])
                 first = first if first is not None else float(t[i])
             i = j + 1

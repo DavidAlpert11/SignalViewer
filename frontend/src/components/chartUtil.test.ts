@@ -35,6 +35,7 @@ describe("a drag zooms by its direction", () => {
     expect(dragAxes(10, 200)).toBe("y");
     expect(dragAxes(70, 250)).toBe("y");
     expect(dragAxes(300, 200)).toBe("xy");
+    expect(dragAxes(50, 130)).toBe("xy");       // a box as a person drew it (NC-7): it zoomed the values alone
     expect(dragAxes(150, 150)).toBe("xy");
     expect(dragAxes(8, 5)).toBe("x");           // tiny: the longer side
   });
@@ -77,5 +78,16 @@ describe("FR1: the time axis says its unit", () => {
     expect(timeUnitOf([run("a", null, 0.37)], ["a/x"])).toBe("");             // a scale that names no unit
     expect(timeUnitOf([run("a", null, 1), run("b", "ms", 1)], ["a/x", "b/y"])).toBe("");   // two units: none written
     expect(timeUnitOf([run("a", null, 1), run("b", "ms", 1)], ["a/x"])).toBe("s");
+  });
+});
+
+describe("a report's time axis is the app's", () => {
+  it("the page's clockTicks and the app's say the same for a clock's time", async () => {
+    const { clockTicks } = await import("./chartUtil");
+    const js = (await import("../../../backend/app/report_assets/viewer.js?raw")).default as string;
+    const body = js.slice(js.indexOf("function isClock"), js.indexOf("// end of clockTicks"));
+    const page = new Function(`${body}; return clockTicks;`)() as (s: number[]) => string[] | null;
+    const t = 1793698260;
+    for (const s of [[t, t + 5, t + 10], [t, t + 0.2, t + 0.4], [t + 0.01, t + 0.02], [t - 40000, t, t + 40000], [0, 20, 40], [], [t]]) expect(page(s)).toEqual(clockTicks(s, "s"));
   });
 });

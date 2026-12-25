@@ -476,8 +476,8 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
   to its first stretch and `]` / `[` step through the rest. *Largest* / *Smallest in view* put the cursor on the extreme.
 - **Go to a time:** type it in Ctrl+K (`12.5`, `12.5s`, `1:02.5`; on a recording with a clock's time, its time of day
   `10:42:07`) and choose *Go to t = …*.
-- Put the cursor on a moment and press **N** to write a note there; with two cursors the note covers
-  the time between them (shaded). Notes show on every time plot and in the report; `]` / `[` step through them with
+- Put the cursor on a moment and press **N** to write a note there, at that moment; **Shift+N** (or right-click between
+  two cursors ▸ *Note on this span*) writes one on the time between them (shaded). Notes show on every time plot and in the report; `]` / `[` step through them with
   the events, and a span note's time in the Inspector brings both cursors back.
 
 ## 7. Compare runs
@@ -975,7 +975,7 @@ More: [every placeholder and setting of a run](launcher.md) · [the same values 
     | C · D | The cursor on / off · two cursors |
     | ← → (Shift: ×10) | The cursor to the next / previous recorded sample |
     | P · Home / End | Play / pause · the start / end of the recording |
-    | N · ] / [ | A note at the cursor · the next / previous event |
+    | N · Shift+N · ] / [ | A note at the cursor · on the time between two cursors · the next / previous event |
     | 1 – 9 · PgDn / PgUp | Select a plot by number · the next / previous plot |
     | M · L | One plot at a time · link the time axes |
     | Ctrl+B · I | Show / hide the Data panel · the Inspector |

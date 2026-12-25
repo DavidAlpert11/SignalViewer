@@ -40,6 +40,7 @@ from svcore import site as st_
 from svcore.autoevents import nav_error
 from svcore.compare import _wrap
 from svcore.firstchange import lag as find_lag
+from svcore.overview import turning
 
 Series = Tuple[np.ndarray, np.ndarray]
 Reader = Callable[[str], Series]
@@ -92,6 +93,7 @@ def own_limit(o: Dict[str, float], key: str) -> Optional[float]:
 
 
 # a sensor quantity's bias bound among the options
+BIAS_UNIT = {"alt": "m", "heading": "deg", "speed": "m/s", "range": "m", "position": "m"}
 BIAS_OF = {"alt": "biasAlt", "heading": "biasHeading", "speed": "biasSpeed", "range": "biasRange", "position": "biasPos"}
 
 
@@ -295,8 +297,7 @@ def nav_consistency(truth: Sequence[Series], nav: Sequence[Series], std: Series)
     on = lambda s: np.interp(g, _f(s[0]), _f(s[1]), left=np.nan, right=np.nan)       # noqa: E731
     lat_t, lon_t = _f(truth[0][1]), _f(truth[1][1])
     lat0 = float(np.nanmedian(lat_t))
-    dn = np.radians(on(nav[0]) - lat_t) * nc.R_EARTH
-    de = np.radians(on(nav[1]) - lon_t) * nc.R_EARTH * np.cos(np.radians(lat0))
+    dn, de = nc.metres(on(nav[0]) - lat_t, on(nav[1]) - lon_t, lat0)
     dd = (on(nav[2]) - _f(truth[2][1])) if len(truth) > 2 and len(nav) > 2 else np.zeros(len(g))
     d = np.sqrt(dn ** 2 + de ** 2 + np.nan_to_num(dd) ** 2)
     sg = on(std)
@@ -376,8 +377,8 @@ def gaps(t: np.ndarray, y: Optional[np.ndarray] = None) -> Dict:
             "at": float(t[k]) if k is not None else None, "step": med}
 
 
-def saturation(t, y, min_s: float = 0.5, near: float = 0.002) -> Dict:
-    """how long a signal is pinned at its largest or smallest value (within `near`, 0.2 % of its span), in runs of `min_s` s or
+def saturation(t, y, min_s: float = 0.5) -> Dict:
+    """how long a signal is pinned at its largest or smallest value (within 0.2 % of its span), in runs of `min_s` s or
     longer: the share of the time, the edge and its value - an actuator at its stop. A stop held from the recording's
     first sample or to its last is the actuator at rest (disarmed, before its first movement, after landing - OR-S4b:
     "RCOU.C1 at its minimum 9.9 % of the time" was the motors before take-off): neither counted nor in the time the
@@ -390,7 +391,7 @@ def saturation(t, y, min_s: float = 0.5, near: float = 0.002) -> Dict:
     full = float(np.max(y) - np.min(y))
     if full <= 0:
         return {"share": 0.0}
-    tol = near * full
+    tol = 0.002 * full
     best: Dict = {"share": 0.0, "edges": {}}
     ext = {e: np.abs(y - v) <= tol for e, v in (("max", float(np.max(y))), ("min", float(np.min(y))))}
     # at rest: the stop the recording starts at, from the first sample, and the same stop back from the last one
@@ -406,7 +407,7 @@ def saturation(t, y, min_s: float = 0.5, near: float = 0.002) -> Dict:
         m[:first] = False
         m[last + 1:] = False
         d = np.diff(np.r_[False, m, False].astype(np.int8))
-        runs = [(a, b) for a, b in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)) if t[b - 1] - t[a] >= min_s]
+        runs = [(a, b) for a, b in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)) if t[b - 1] - t[a] >= min_s and not turning(y, int(a), int(b), v, tol)]
         held = sum(float(t[b - 1] - t[a]) for a, b in runs)
         if runs:
             best["edges"][edge] = {"value": v, "share": held / total}
@@ -498,7 +499,7 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
             s.update(status="inactive", why="spdweight")
     # the error over time (as poor_tracking: the steady delay taken out, angles wrapped) - to see how a stretch behaves
     ts, ys, tm, ym = _f(sp[0]), _f(sp[1]), _f(ms[0]), _f(ms[1])
-    c = rp.on_grid(ts, ys, tm - float(pt.get("delay") or 0.0), st)
+    c = rp.command_at(ts, ys, tm - float(pt.get("delay") or 0.0), st)
     per = rp.loop_angle_period(name, [ys, ym])
     e = _wrap(ym - c, per) if per else ym - c
     # an actuator moving at its top rate through a stretch is held back by its rate limit, not failing
@@ -559,7 +560,7 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
     off = _mode_spans(modes, inactive_modes)
     lo_, hi_ = max(ts[0], tm[0]), min(ts[-1], tm[-1])
     kk = (tm >= lo_) & (tm <= hi_)
-    steps = rp.steps(tm[kk], rp.on_grid(ts, ys, tm[kk], st), ym[kk], tr.get("span") or rp.span(c)) if kk.sum() > 3 else []
+    steps = rp.steps(tm[kk], rp.command_at(ts, ys, tm[kk], st), ym[kk], tr.get("span") or rp.span(c)) if kk.sum() > 3 else []
     kept = []
     for j, s_ in enumerate(steps):
         end = steps[j + 1]["t"] if j + 1 < len(steps) else float(tm[-1])
@@ -584,9 +585,9 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
         else:                                             # its position is measured with noise and never stands still: its command does
             # - also one that rests at zero between its deflections, which at_limit takes for a held setpoint; a command of a few
             # levels (a valve open or shut, a step test) is at its largest because that is what was asked
-            held, top = command_limit(out, lambda _sid: sp, o), saturation(*sp, near=1e-4)          # (a clip, not the crest of a wave)
-            if not held and top["share"] * 100 >= o["satShare"] and len(np.unique(ys[np.isfinite(ys)])) > 20:
-                held = ("cmdLimit", {"share": top["share"], "edge": top["edge"], "v": top["value"], "t": top.get("t0")})
+            held, stop = command_limit(out, lambda _sid: sp, o), saturation(*sp)
+            if not held and stop["share"] * 100 >= o["satShare"] and len(np.unique(ys[np.isfinite(ys)])) > 20:
+                held = ("cmdLimit", {"share": stop["share"], "edge": stop["edge"], "v": stop["value"], "t": stop.get("t0")})
             if held:
                 out["status"] = worst([out["status"], "limit"])
                 why.append(held)
@@ -631,9 +632,14 @@ def speed_weight(read: Reader, sid: str, modes) -> Dict:
 # ------------------------------------------------------------------------------------------------ the path
 
 def _local(lat0: float, lon0: float, lat, lon) -> Tuple[np.ndarray, np.ndarray]:
+    return nc.metres(_f(lat) - lat0, _f(lon) - lon0, lat0)
+
+
+def _sphere(lat0: float, lon0: float, lat, lon) -> Tuple[np.ndarray, np.ndarray]:
+    """As `_local`, on a sphere - for what a position is checked AGAINST ITSELF with (its own velocity, its IMU integrated): most
+    simulations move on one, and 0.3 % of a long way flown would read as a drift. A distance that is said is `_local`'s."""
     n = np.radians(_f(lat) - lat0) * nc.R_EARTH
-    e = np.radians(_f(lon) - lon0) * nc.R_EARTH * math.cos(math.radians(lat0))
-    return n, e
+    return n, np.radians(_f(lon) - lon0) * nc.R_EARTH * math.cos(math.radians(lat0))
 
 
 def held_points(lat: Series, lon: Series, alt: Optional[Series] = None) -> List[Dict]:
@@ -804,7 +810,7 @@ def sixdof(truth: Dict, extra: Dict[str, str], read: Reader, thrust: Optional[st
     if all(k in data for k in ("lat", "lon")):
         t, la = data["lat"]
         lo = np.interp(t, *data["lon"])
-        n, e = _local(float(np.nanmedian(la)), float(np.nanmedian(lo)), la, lo)
+        n, e = _sphere(float(np.nanmedian(la)), float(np.nanmedian(lo)), la, lo)
         dt = np.diff(t)
         v = np.hypot(np.diff(n), np.diff(e)) / np.where(dt > 0, dt, np.nan)
         vmax = o["speedMax"]
@@ -1200,7 +1206,7 @@ def sensor_status(q: str, n: Dict, o: Optional[Dict] = None) -> Tuple[str, List[
     lim = o[BIAS_OF[q]] if q in BIAS_OF else None
     if n.get("bias") is not None and lim is not None and abs(n["bias"]) > lim:
         st = "error"
-        why.append(("bias", {"v": n["bias"], "lim": lim}))
+        why.append(("bias", {"v": n["bias"], "lim": lim, "u": BIAS_UNIT.get(q, "")}))
     if n.get("longest") and n["longest"] > o["sensorGap"]:
         st = worst([st, "limit"])
         why.append(("gap", {"v": n["longest"], "t": n.get("at"), "n": n.get("gaps")}))
@@ -1467,7 +1473,7 @@ def _velocity(obj: Dict, read: Reader, pos: Optional[List[Series]]) -> Tuple[Opt
     if len(t) < 5:
         return None, False
     lat0 = float(np.nanmedian(_f(pos[0][1])))
-    n, e = _local(lat0, float(np.nanmedian(_f(pos[1][1]))), pos[0][1], np.interp(t, _f(pos[1][0]), _f(pos[1][1])))
+    n, e = _sphere(lat0, float(np.nanmedian(_f(pos[1][1]))), pos[0][1], np.interp(t, _f(pos[1][0]), _f(pos[1][1])))
     d = -np.interp(t, _f(pos[2][0]), _f(pos[2][1]))
     return [(t, np.gradient(n, t)), (t, np.gradient(e, t)), (t, np.gradient(d, t))], True
 
@@ -1727,7 +1733,8 @@ def _left_truth(el: Dict[str, Any], code: str, ref: Sequence[Series], mine: Sequ
         got = cn.left_usual(t, cn.wrap(e, period) if period else e)
         if got["spans"]:
             top = max(got["spans"], key=lambda q: q["peak"])
-            left.append({"axis": name, "max": top["peak"], "t0": got["spans"][0]["t0"], "n": got["usual"], "k": top["peak"] / got["usual"], "spans": got["spans"]})
+            w_ = (t >= top["t0"]) & (t <= top["t1"]) & np.isfinite(e)      # the largest there is, as the comparison's table - not the smoothed one it was found by
+            left.append({"axis": name, "max": float(np.max(np.abs(cn.wrap(e, period) if period else e)[w_])) if w_.any() else top["peak"], "t0": got["spans"][0]["t0"], "n": got["usual"], "k": top["peak"] / got["usual"], "spans": got["spans"]})
         if got["offset"] is not None:
             steady.append({"axis": name, "v": got["offset"], "k": got["offsetTimes"]})
     if left:
@@ -1793,7 +1800,7 @@ def imu_track(read: Reader, imu: Dict, att: Sequence[str], rcv: Dict, nav: Dict)
     to, yo = read(pk["lon"]["id"])
     la = np.interp(t, _f(ta), _f(ya))
     lo = np.interp(t, _f(to), _f(yo))
-    n, e = _local(ref[0], ref[1], la, lo)
+    n, e = _sphere(ref[0], ref[1], la, lo)
     d = np.hypot(n - pn[0], e - pn[1])
     ok = np.isfinite(d)
     k = int(np.argmax(np.where(ok, d, -1)))
@@ -1832,7 +1839,7 @@ def imu_alone(read: Reader, imu: Dict, att: Sequence[str], pos: List[Series], ve
             params["v0"] = v0
     sol = ins_mod.solve(acc + [read(i) for i in att], params)
     t, pn = _f(sol["t"]), sol["p"]
-    n, e = _local(lat0, lon0, np.interp(t, tl, yl), np.interp(t, to, yo))
+    n, e = _sphere(lat0, lon0, np.interp(t, tl, yl), np.interp(t, to, yo))
     d = -(np.interp(t, _f(pos[2][0]), _f(pos[2][1])) - alt0) if len(pos) > 2 else np.full_like(t, np.nan)
     dn, de, dd = pn[0] - n, pn[1] - e, pn[2] - d
     dv = [sol["v"][k] - np.interp(t, _f(vel[k][0]), _f(vel[k][1])) for k in range(3)] if vel is not None else None

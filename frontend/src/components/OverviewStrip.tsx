@@ -1,4 +1,5 @@
 import { checksFileCounts, flagText as flagWords, useChecksFile } from "./ChecksView";
+import { momentText, stretchText } from "../moment";
 import { demoLineUp } from "../demoGuide";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { api, type GlanceValue, type HealthReport, type LimitResult, type RunOverview } from "../api";
@@ -9,7 +10,7 @@ import { openMenu } from "./Overlays";
 import { intersect, saveCondition, union } from "../conditions";
 import { inkOn, stateColor } from "../values";
 import { glanceLabel } from "../templates";
-import { gapsSaid, qualityCauses, settleCursors, userPair } from "../quality";
+import { flagEvents, gapsSaid, qualityCauses, settleCursors, userPair } from "../quality";
 import { packSegs, segIndexAt, type Seg } from "../stripSegs";
 import { useSize } from "./chartUtil";
 import { SIGNAL_MIME } from "./PlotView";
@@ -90,14 +91,14 @@ const SegTrack = memo(function SegTrack(p: TrackProps) {
   return <>{p.segs.map((s, k) => {
     if (s.many) return (
       <button key={k} className={`ov-phase many${at.has(k) ? " at" : ""}`} style={{ left: pct(s.a), width: width(s.a, s.b) }}
-        title={`${p.name}: ${p.manyWord.replace("{n}", s.many.toLocaleString())} · ${fmtNum(s.a, p.lang, 5)} – ${fmtNum(s.b, p.lang, 5)} s`}
+        title={`${p.name}: ${p.manyWord.replace("{n}", s.many.toLocaleString())} · ${stretchText(s.a, s.b, p.lang)}`}
         onClick={() => p.onGo(s.a, s.b)} onDoubleClick={() => p.onGo(s.a, s.b)}><span /></button>);
     // the same colour as the state's lane on the plots (by its code)
     const bg = p.color ?? (s.v !== undefined ? stateColor(s.v, p.theme) : hue(s.label));
     return (
       <button key={k} className={`ov-phase${picked.has(s.label) ? " picked" : p.rowPicked ? " dim" : ""}${at.has(k) ? " at" : ""}`}
         style={{ left: pct(s.a), width: width(s.a, s.b), background: bg, color: inkOn(bg) }}
-        title={`${p.name}${p.isState ? `: ${s.label}` : ""} · ${fmtNum(s.a, p.lang, 5)} – ${fmtNum(s.b, p.lang, 5)} s`}
+        title={`${p.name}${p.isState ? `: ${s.label}` : ""} · ${stretchText(s.a, s.b, p.lang)}`}
         onClick={(e) => p.onPick(s.label, e.ctrlKey || e.metaKey || e.shiftKey)} onDoubleClick={() => p.onGo(s.a, s.b)}>
         <span>{p.isState ? s.label : ""}</span>
       </button>
@@ -171,14 +172,14 @@ export default function OverviewStrip() {
   }, [rid, dataVersion, hidden, glanceKey]);
   // OR-N1 / OR-D6: counted even with the strip folded away - the Checks button's mark (shell/panels Rail) reads them
   const checks = useCheckCounts(rid, !!run?.log, false);
-  const nFlags = ov?.flags.length ?? 0;
+  const nFlags = flagEvents(ov?.flags).length;
   // US-1: findings = what the app found by itself, counted once - data quality by cause, the log's own check, the
   // automatic flags (a gap flag that a data-quality cause already says is that finding, not a second one)
   const quality = useApp((s) => (rid ? s.quality[rid] : undefined));
   const nFound = useMemo(() => {
     if (!checks) return 0;
-    return checks.warn + nFlags - gapsSaid(qualityCauses(quality, lang), ov?.flags, run?.timeOffset ?? 0).size;
-  }, [checks, nFlags, quality, ov, lang, run?.timeOffset]);
+    return checks.warn + flagEvents(ov?.flags, gapsSaid(qualityCauses(quality, lang), ov?.flags, run?.timeOffset ?? 0)).length;
+  }, [checks, quality, ov, lang, run?.timeOffset]);
   useEffect(() => {
     // the rail's mark, the pill and the panel's verdict say one number
     const mark = checks && (checks.bad || nFound) ? { bad: checks.bad, warn: nFound } : null;
@@ -426,7 +427,7 @@ export default function OverviewStrip() {
             {glance.map((g, i) => {
               const v = gl?.[i], label = glanceLabel(g, lang);
               const more = (e: React.MouseEvent) => { e.preventDefault(); openMenu(e, [{ label: t("ovGlUnpin"), run: () => actions.unpinGlance(i) }]); };
-              const tip = [label, g.stat === "mean" ? t("glMeanNote") : "", v?.t != null ? t("ovGlGo", { t: fmtNum(v.t, lang, 5) }) : ""].filter(Boolean).join("\n");
+              const tip = [label, g.stat === "mean" ? t("glMeanNote") : "", v?.t != null ? t("ovGlGo", { t: momentText(v.t, lang) }) : ""].filter(Boolean).join("\n");
               return <span key={`${g.stat}|${g.name}`} className="ov-gl" data-glance={g.name} onContextMenu={more}>
                 {v && v.sig === null
                   // the file has no such signal: said, never dropped silently
@@ -447,7 +448,7 @@ export default function OverviewStrip() {
           const found = nFound ? [nFound === 1 ? t("findingsOne") : t("findingsN", { n: nFound })] : [];
           return (
           <button className={`chipbtn ov-checks ${checks.bad ? "bad" : "warn"}`} data-bad={checks.bad} data-warn={checks.warn} data-flags={nFlags} data-found={nFound}
-            title={t("ovChecksHint")} onClick={() => useApp.setState({ panel: "log", checksRun: rid ?? null })}>
+            title={`${t("ovChecksHint")}\n${t("chkCovers", { n: ov?.scanned ?? 0 })}`} onClick={() => useApp.setState({ panel: "log", checksRun: rid ?? null })}>
             {checks.bad || checks.checked
               ? t("ovChecksLine", { list: [checks.bad ? t("chkBad", { n: checks.bad }) : t("ovNoneFailed"), ...found].join(" · ") })
               : found[0]}</button>);
@@ -486,7 +487,7 @@ export default function OverviewStrip() {
           <div className="ov-track ov-sel">
             {sel.iv.map(([a, b], k) => (
               <button key={k} className="ov-phase picked" style={{ left: pct(a), width: width(a, b), background: SEL_COLOR }}
-                title={`${fmtNum(a, lang, 5)} – ${fmtNum(b, lang, 5)} s`} onClick={() => go(a, b)} />
+                title={stretchText(a, b, lang)} onClick={() => go(a, b)} />
             ))}
           </div>
         </>}

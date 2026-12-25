@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { momentText, momentFull, isClockTime } from "../moment";
 import { pickPath, useApp } from "../store";
 import { fmtNum, ltr, useT } from "../i18n";
 import { api, type LibraryItem, type MessagesInspect, type MessagesSearch, latest } from "../api";
@@ -307,7 +308,7 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
                   pc: Math.round(found.regular * 100) })}{Object.keys(found.byMessage).length > 0 && " · " + Object.entries(found.byMessage)
                   .sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k === "bad" ? t("msgFindBad") : k === "outside" ? t("msgFindOutside") : k} ${fmtNum(n, lang, 6)}`).join(", ")}</p>
                 {found.hits.length > 0 && <table className="msg-found-hits" dir="ltr"><tbody>{found.hits.map((h) => (
-                  <tr key={h.at}><td className="num">{fmtNum(h.t, lang, 6)} s</td><td><span className="msg-found-ctx">{hx(h.before)}</span> <mark>{hx(h.match)}</mark> <span className="msg-found-ctx">{hx(h.after)}</span></td>
+                  <tr key={h.at}><td className="num">{momentFull(h.t, lang)}</td><td><span className="msg-found-ctx">{hx(h.before)}</span> <mark>{hx(h.match)}</mark> <span className="msg-found-ctx">{hx(h.after)}</span></td>
                     <td>{h.message === "bad" ? t("msgFindBad") : h.message === "outside" ? t("msgFindOutside") : h.message ?? ""}</td></tr>))}</tbody></table>}
               </div>}
             </div>}
@@ -334,7 +335,7 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
                   <caption>{m.name}{sum?.byMessage[m.name] ? ` · ×${fmtNum(sum.byMessage[m.name], lang, 6)}` : ""}</caption>
                   <thead><tr><th>t (s)</th>{m.fields.map((f) => <th key={f.name}>{f.name}{f.unit ? ` [${f.unit}]` : ""}</th>)}</tr></thead>
                   <tbody>{frames.map((f, k) => (
-                    <tr key={k}><td>{f.t.toFixed(3)}</td>{m.fields.map((x, j) => <td key={x.name}>{fmtV(f.values[j])}</td>)}</tr>
+                    <tr key={k}><td>{isClockTime(f.t) ? momentText(f.t, lang) : f.t.toFixed(3)}</td>{m.fields.map((x, j) => <td key={x.name}>{fmtV(f.values[j])}</td>)}</tr>
                   ))}</tbody>
                 </table>
               ))}

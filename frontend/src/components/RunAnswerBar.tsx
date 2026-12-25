@@ -57,8 +57,9 @@ export default function RunAnswerBar() {
 }
 
 /** The line itself: whole, or only the largest finding with the rest a press away (nothing at all when nothing was found and there is
- *  no step to go on to); `go`, the next step, stands at one place on every tab, whether the line is whole or short; × takes it off this tab - the plot's ⋯ menu brings it back. */
-function Line({ tab, step, short, head, lead, next, go }: { tab: Tab; step: string; short: string; head: string; lead: ReactNode; next?: ReactNode; go?: ReactNode }) {
+ *  no step to go on to); `go`, the next step, stands at one place on every tab, whether the line is whole or short; `more`: how many
+ *  findings are behind the press. × takes it off this tab - the plot's ⋯ menu brings it back. */
+function Line({ tab, step, short, head, lead, next, go, more = 0 }: { more?: number; tab: Tab; step: string; short: string; head: string; lead: ReactNode; next?: ReactNode; go?: ReactNode }) {
   const t = useT();
   const as = useApp((s) => s.runLineAs);
   const [open, setOpen] = useState(false);
@@ -68,7 +69,7 @@ function Line({ tab, step, short, head, lead, next, go }: { tab: Tab; step: stri
   if (!whole) return (
     <section className="run-answer ra-short" aria-label={t("raLabel")} data-step={step}>
       <p className="ra-one">{short || head}</p>
-      {(!!lead || !!next || !!short && short !== head) && <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{t("raMore")}</button>}{end}
+      {(!!lead || !!next || !!short && short !== head) && <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{more > 0 ? t("raMoreN", { n: more }) : t("raMore")}</button>}{end}
     </section>
   );
   return (
@@ -126,15 +127,16 @@ function LookLine({ tab, runId, version, go }: { tab: Tab; runId: string; versio
   const lang = useApp((s) => s.lang);
   const [line, setLine] = useState<RunLine | null>(null);
   const against = useApp((s) => s.runs.find((r) => r.id === runId)?.names?.reference);
-  const site = useApp((s) => s.siteModelsKey);
+  const site = useApp((s) => s.siteModelsKey), data = useApp((s) => s.dataVersion);      // (a unit converted, a file read again)
   useEffect(() => {
     let gone = false;
     api.runLine(runId, lang).then((l) => { if (!gone) setLine(l); }).catch(() => { if (!gone) setLine(null); });
     return () => { gone = true; };
-  }, [runId, version, lang, against, site]);
+  }, [runId, version, lang, against, site, data]);
   if (!line) return null;
   return (
-    <Line tab={tab} step="look" go={go} short={line.short} head={line.head} lead={<><span title={line.looked}>{line.brief || line.looked}</span>{line.nav && <Against runId={runId} of={line.nav} />}</>}
+    <Line tab={tab} step="look" go={go} short={line.short} head={line.head} more={line.n - 1 + (line.notes?.length ?? 0)}
+      lead={<><span>{line.brief}</span> <span className="ra-looked">{line.looked}</span>{line.nav && <Against runId={runId} of={line.nav} />}</>}
       next={line.t0 !== null && <button className="btn primary ra-next" onClick={() => show(line, runId)}>{t("raShow")}</button>} />
   );
 }

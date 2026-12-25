@@ -193,6 +193,32 @@ def on_grid(t: np.ndarray, y: np.ndarray, at: np.ndarray, state: bool) -> np.nda
     return np.interp(at, t[ok], y[ok]) if ok.sum() >= 2 else np.full(len(at), np.nan)
 
 
+def not_given(t: np.ndarray, y: np.ndarray, at: np.ndarray) -> np.ndarray:
+    """Where a command was not given: the times `at` inside a stretch of it that is not numbers (a mode with no command) -
+    longer than five of its own usual steps, so the empty cells of a slower signal in a shared table are not this. An error
+    against a command nobody gave is no error, and what the vehicle did then is no overshoot of the step before it."""
+    ok = np.isfinite(y) & np.isfinite(t)
+    out = np.zeros(len(at), dtype=bool)
+    if ok.all() or ok.sum() < 3:
+        return out
+    g = t[ok]
+    d = np.diff(g)
+    k = np.flatnonzero((d > 5.0 * float(np.median(d))) & (np.diff(np.flatnonzero(ok)) > 1))
+    for i in k.tolist():
+        out |= (at > g[i]) & (at < g[i + 1])
+    return out
+
+
+def command_at(t: np.ndarray, y: np.ndarray, at: np.ndarray, state: bool) -> np.ndarray:
+    """A command at the times `at` (`on_grid`), empty where none was given (`not_given`)."""
+    c = on_grid(t, y, at, state)
+    off = not_given(t, y, at)
+    if off.any():
+        c = np.array(c, dtype=np.float64)
+        c[off] = np.nan
+    return c
+
+
 def _stretches(mask: np.ndarray) -> List[Tuple[int, int]]:
     d = np.diff(np.r_[False, mask, False].astype(np.int8))
     return list(zip(np.flatnonzero(d == 1).tolist(), np.flatnonzero(d == -1).tolist()))
@@ -221,7 +247,7 @@ def steps(t: np.ndarray, sp: np.ndarray, y: np.ndarray, size: float, min_hold: f
         if not math.isfinite(d) or abs(d) <= 0:
             continue
         # held: the step lasts while the command stays at its new value (a ramp or a controller's output is no step)
-        moved = np.flatnonzero(np.abs(sp[i:j] - after) > 0.05 * abs(d))
+        moved = np.flatnonzero(~(np.abs(sp[i:j] - after) <= 0.05 * abs(d)))      # it moved on, or no command was given any more
         if len(moved):
             j = i + int(moved[0])
         if j - i < 3 or t[j - 1] - t[i] < min_hold:
@@ -234,10 +260,12 @@ def steps(t: np.ndarray, sp: np.ndarray, y: np.ndarray, size: float, min_hold: f
         # OR-S5: a step smaller than three times the measured value's own noise cannot be read - its "overshoot" is the
         # noise over the step ("up to 712 %" on a rate loop). The noise: sample to sample, in the step's last quarter.
         q = yw[tw >= tw[0] + 0.75 * (tw[-1] - tw[0])]
-        if len(q) > 3 and abs(d) < 3.0 * float(np.std(np.diff(q))) / math.sqrt(2):
+        noise = float(np.std(np.diff(q))) / math.sqrt(2) if len(q) > 3 else 0.0
+        if abs(d) < 3.0 * noise:
             continue
         rel = (yw - before) / d                         # 0 at the old value, 1 at the new one
-        over = max(0.0, float(np.max(rel) - 1.0)) * 100.0
+        # what stands above the new value by the signal's own noise alone is no overshoot (a 2 m/s step on a noisy speed read "16 %")
+        over = max(0.0, float(np.max(rel) - 1.0) - 3.0 * noise / abs(d)) * 100.0
         r10, r90 = np.flatnonzero(rel >= 0.1), np.flatnonzero(rel >= 0.9)
         rise = float(tw[r90[0]] - tw[r10[0]]) if len(r10) and len(r90) else None
         # settling on a 5-sample running mean: one noisy sample is not "out of the band again"
@@ -266,7 +294,7 @@ def tracking(sp: Series, ms: Series, name: str = "", tol: Optional[float] = None
         return {"error": "the two do not overlap in time"}
     k = (tm >= lo) & (tm <= hi)
     t, y = tm[k], ym[k]
-    c = on_grid(ts, ys, t, sp_state)
+    c = command_at(ts, ys, t, sp_state)
     period = loop_angle_period(name, [ys, ym])
     e = _wrap(y - c, period) if period else y - c
     st = compute_signal_stats(t, e) or {}
@@ -340,7 +368,7 @@ def poor_tracking(sp: Series, ms: Series, name: str = "", sp_state: bool = False
     # a steady delay up to max_delay is how the loop responds; a longer one is itself poor tracking, so it is not taken out
     delay = float(lg) if isinstance(lg, (int, float)) and L.get("status") == "ok" and not L.get("weak") and not L.get("ambiguous") \
         and 0 < lg <= max_delay else 0.0
-    c = on_grid(ts, ys, t - delay, sp_state)
+    c = command_at(ts, ys, t - delay, sp_state)
     period = loop_angle_period(name, [ys, ym])
     e = _wrap(y - c, period) if period else y - c
     size = span(c)

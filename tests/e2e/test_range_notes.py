@@ -1,4 +1,4 @@
-"""T23: with two cursors a note covers the time between them - a shaded span on the time plots,
+"""T23: a note on the span covers the time between the two cursors (Shift+N: an action of its own name) - a shaded span on the time plots,
 "a – b" in the Inspector, and in the report."""
 import pytest
 
@@ -11,8 +11,8 @@ def test_note_over_a_time_range(pg):
     sig(pg, "Speed").click()
     pg.wait_for_selector(".plot .u-over")
     pg.evaluate("window.__sv.setState({ cursor: { on: true, dual: true, t1: 22, t2: 8, active: 2 } })")
-    pg.keyboard.press("n")
-    assert "From 8.000000 to 22.00000 s" in pg.locator(".dialog").inner_text()
+    pg.keyboard.press("Shift+N")
+    assert "From 8 to 22 s" in pg.locator(".dialog").inner_text()
     pg.locator(".dialog textarea, .dialog input").first.fill("climb")
     pg.locator(".dialog .btn.primary").click()
     pg.wait_for_function("(window.__sv.state().ws.notes || []).some(n => n.text === 'climb' && n.t === 8 && n.t2 === 22)")
@@ -25,9 +25,10 @@ def test_note_over_a_time_range(pg):
       const d = c.getContext('2d').getImageData(Math.round(x), Math.round(y), 1, 1).data; return [d[0], d[1], d[2]]; }"""
     inside, outside = pg.evaluate(shade, [15 / 30]), pg.evaluate(shade, [27 / 30])
     assert inside != outside and inside[2] >= inside[0], (inside, outside)
-    # one cursor: a note at one moment, as before
-    pg.evaluate("window.__sv.setState({ cursor: { on: true, dual: false, t1: 5, t2: null, active: 1 } })")
+    # NC-5: a note at the cursor is at one moment, also with two cursors on screen (it covered half the picture)
+    pg.evaluate("window.__sv.setState({ cursor: { on: true, dual: true, t1: 5, t2: 22, active: 1 } })")
     pg.keyboard.press("n")
+    assert "At 5 s" in pg.locator(".dialog").inner_text()
     pg.locator(".dialog textarea, .dialog input").first.fill("start")
     pg.locator(".dialog .btn.primary").click()
     pg.wait_for_function("(window.__sv.state().ws.notes || []).some(n => n.text === 'start' && n.t === 5 && n.t2 === undefined)")

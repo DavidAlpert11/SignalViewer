@@ -1,4 +1,5 @@
 import { api, type SyncCandidate } from "./api";
+import { isClockTime } from "./moment";
 import { newPlotSignal, TRACE_COLORS, uid, useApp, type Plot, type Tab } from "./store";
 import { translate } from "./i18n";
 import { LOG_FORMATS } from "./values";
@@ -62,10 +63,9 @@ export async function applySyncOffset(other: string, offset: number) {
 
 /** OR-S2b: files whose time is a clock's (1.7e9 s) beside files that start at 0 - each clock file's offset set so it
  *  starts at 0 too (the shared timeline was 55 years long), with Undo; the same offset the Time axis dialog sets. */
-export const CLOCK_T0 = 946684800;      // 2000-01-01 - as the server's time_axis.clock_start
 export async function startEachAtZero(ids: string[]) {
   const st = useApp.getState();
-  const runs = st.runs.filter((r) => ids.includes(r.id) && r.start >= CLOCK_T0);
+  const runs = st.runs.filter((r) => ids.includes(r.id) && isClockTime(r.start));
   if (!runs.length) return;
   const before = runs.map((r) => [r.id, r.timeOffset ?? 0] as const);
   for (const r of runs) await api.patchRun(r.id, { timeOffset: (r.timeOffset ?? 0) - r.start });

@@ -36,7 +36,8 @@ export function sceneOf(tracks: { lat: ArrayLike<number>; lon: ArrayLike<number>
 /** How tall a point's pole stands: a tenth of the scene, 30 m at the most (and with nothing to measure by). */
 export const poleOf = (size: number): number => (size > 0 ? Math.min(POLE_MOST, Math.max(0.5, size / 10)) : POLE_MOST);
 
-/** A track that stays on one point for the whole recording (within a metre): what stands there is a structure, not a vehicle. */
+/** A track that stays on one point for the whole recording (within a metre): what stands there is a structure, not a vehicle
+ *  (the report's scene asks the same: scenesize.py stands_still). */
 const stills = new WeakMap<object, boolean>();
 export function standsStill(t: { lat: ArrayLike<number>; lon: ArrayLike<number>; alt?: ArrayLike<number> | null }): boolean {
   let is = stills.get(t);

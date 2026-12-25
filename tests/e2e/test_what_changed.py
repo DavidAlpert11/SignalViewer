@@ -349,7 +349,7 @@ def test_the_counts_add_up_and_the_first_change_has_its_time(pg):
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 38.46, t2: 39.24, active: 1 } })")
     span_action(pg, "What changed?")
     pg.wait_for_selector(".wc-section .wc-tally")
-    assert pg.inner_text(".wc-head h3") == "What changed?"                         # one name for the action
+    assert pg.inner_text(".wc-head h3") .startswith("What changed between 38.")            # the action, and its stretch (NC-4)
     tally = pg.locator(".wc-tally")
     n = {k: int(tally.get_attribute(f"data-{k}")) for k in ("total", "changed", "same", "left", "nodata")}
     assert n["total"] == n["changed"] + n["same"] + n["left"] + n["nodata"]

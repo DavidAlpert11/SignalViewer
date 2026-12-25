@@ -17,6 +17,7 @@ describe("INS-L: sizes that follow the scene (the same cases as backend/tests/te
 
 describe("what stands still, and the ring around what is chosen", () => {
   it("a track on one point is a structure; a parked vehicle's receiver that wanders metres is not", () => {
+    for (const c of DOC.still) expect(standsStill(c), c.name).toBe(c.expect);
     expect(standsStill({ lat: [32.7993, 32.7993, NaN], lon: [35.6011, 35.6011, NaN], alt: [-215.9, -215.9, NaN] })).toBe(true);
     expect(standsStill({ lat: [32.7993, 32.79935], lon: [35.6011, 35.6011] })).toBe(false);
   });

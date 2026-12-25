@@ -35,6 +35,8 @@ export function processSection(lang: "en" | "he", meta: ReportMeta, shown: { nam
   if (plots) items.push(t("rpShows", { plots, tabs: shown.map((x) => x.name).join(", ") }));
   // 4. the conclusion
   const end = (meta.summary ?? "").trim();
-  items.push(end ? t("rpConclusion", { text: end.split(/\n/)[0] }) : t("rpNoConclusion"));
+  const prompt = (["en", "he"] as const).some((l) => translate(l, "rdSummaryHint") === end);        // nobody wrote one: a prompt is not printed
+  if (end && !prompt) items.push(t("rpConclusion", { text: end.split(/\n/)[0] }));
+  else if (!end) items.push(t("rpNoConclusion"));
   return { kind: "process", title: t("rpTitle"), items };
 }

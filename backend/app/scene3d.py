@@ -31,7 +31,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 from app import basemap, mapimage
-from svcore.scenesize import pole_of, reach_of, scene_size
+from svcore.scenesize import pole_of, reach_of, scene_size, stands_still
 
 R_EARTH = 6378137.0
 GRID = 129                     # terrain heights: GRID x GRID over the padded box (and over the far ground)
@@ -188,6 +188,7 @@ def scene_data(store, spec: Dict) -> Dict:
                      "track": looks.get(o["name"]) if looks.get(o["name"]) in ("dash", "points") else None, "t": d[0], "lat": d[1], "lon": d[2], "alt": d[3],
                      "roll": d[4], "pitch": d[5], "yaw": d[6], "own": o["yaw"] is not None, "hidden": o["name"] in hidden,
                      "own_model": _own_model(store, *models[o["name"]]) if o["name"] in models else None})
+        objs[-1]["still"] = objs[-1]["own_model"] is not None and stands_still(objs[-1])      # a building: at its true size, always (as the app's map)
     if not objs:
         raise ValueError("The 3D view has no object with a position to draw.")
     shown = [o for o in objs if not o["hidden"]] or objs       # P6: the box (Fit) leaves hidden objects out
@@ -570,7 +571,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
                     zorder=3.1 if o["track"] == "dash" else 3, label=o["name"])
         ax.plot([o["e"][a], o["e"][a]], [o["n"][a], o["n"][a]], [o["g"][a] * ex, z[a]], color=o["color"], lw=0.8 * scale, alpha=0.6, zorder=3)
         if o.get("own_model"):                         # the person's own model, at its size or as large as is seen
-            _draw_own(ax, o, a, z[a], max(E1 - E0, N1 - N0) * 0.05)
+            _draw_own(ax, o, a, z[a], 0.0 if o.get("still") else max(E1 - E0, N1 - N0) * 0.05)
         else:
             ax.scatter([o["e"][a]], [o["n"][a]], [z[a]], s=40 * scale * scale, c=o["color"], edgecolors=paper, linewidths=1.2 * scale, zorder=5, depthshade=False)
     if rel:                                            # WA-9: the picture reads in space as the page does
@@ -866,7 +867,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "S": {**STRINGS.get(lang, STRINGS["en"]), "units": sd.get("units", "metric")},
         "names": sd.get("names", True), "trackWidth": sd.get("trackWidth", 2.5),
         "fallback": "data:image/png;base64," + base64.b64encode(fallback_png if fallback_png is not None else render(sd, "png", theme, 1.4)).decode(),
-        "objects": [{"name": o["name"], "color": o["color"], "kind": o["kind"], "size": o["size"], **({"model": own[id(o)]} if id(o) in own else {"reach": o["reach"]} if o["reach"] else {}), "track": o["track"], "hidden": bool(o.get("hidden")), "t": _r(o["t"], 3),
+        "objects": [{"name": o["name"], "color": o["color"], "kind": o["kind"], "size": o["size"], **({"model": own[id(o)], **({"still": True} if o.get("still") else {})} if id(o) in own else {"reach": o["reach"]} if o["reach"] else {}), "track": o["track"], "hidden": bool(o.get("hidden")), "t": _r(o["t"], 3),
                      "e": _r(o["e"], 2), "n": _r(o["n"], 2), "u": _r(o["u"], 2), "g": _r(o["g"], 1),
                      "roll": _nan_none(o["roll"], 2), "pitch": _nan_none(o["pitch"], 2), "yaw": _nan_none(o["yaw"], 2),
                      **_layer_data(o)} for o in sd["objects"]],

@@ -1,4 +1,5 @@
 import { pandasCode } from "../pandasCode";
+import { momentText, momentFull, isClockTime } from "../moment";
 import { shownKind } from "../movingParts";
 import { matlabCode } from "../matlabCode";
 import { tagStyle } from "../tagInk";
@@ -25,6 +26,7 @@ import { gridNote, quickLabels } from "../quickOps";
 import { errorsOf, plotsWithTwoLines, twoLines } from "../errors";
 import XYChart from "./XYChart";
 import { withLineTracks } from "../mapDefaults";
+import { beforeAfter } from "../beforeAfter";
 import { runLineOn } from "../runAnswer";
 import { hasWebGL } from "../webgl";
 import { isMapPlot, mapObjectsFor } from "../mapObjects";
@@ -388,18 +390,15 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     const hasSpan = spanAll.some((x) => x.heading);
     const spanItems = hasSpan ? spanAll : [];
     const timeItems: MenuItem[] = typeof at === "number" && Number.isFinite(at) ? [
-      heading(t("mnAtHead", { t: fmtNum(at, lang, 6) })),
+      heading(t("mnAtHead", { t: momentText(at, lang) })),
       { cmd: "cursor", label: t("ctxCursorHere"), run: () => useApp.setState({ cursor: { ...useApp.getState().cursor, on: true, t1: at, active: 1 } }) },
       { cmd: "dual", label: t("ctxCursor2Here"), run: () => {
         const c = useApp.getState().cursor;
         useApp.setState({ cursor: { ...c, on: true, dual: true, t1: c.t1 ?? at, t2: at, active: 2 } });
       } },
-      // (with a span its own Note is above - one note item, not two)
-      ...(hasSpan ? [] : [{ cmd: "note", label: t("ctxNoteHere"), run: () => {
-        const c = useApp.getState().cursor;
-        useApp.setState({ cursor: { ...c, on: true, t1: c.active === 2 && c.dual ? c.t1 : at, t2: c.active === 2 && c.dual ? at : c.t2 } });
-        actions.addNoteAtCursor();
-      } }]),
+      // NC-5: a note at this moment, whatever the cursors are around (the span's own note is above, by its own name)
+      { cmd: "before-after", label: t("baHere"), run: () => beforeAfter({ a: at, b: at }) },
+      { cmd: "note", label: t("ctxNoteHere"), run: () => { void actions.addNoteAtCursor(at); } },
       SEP,
     ] : [];
     // a right-click on a state lane: that lane's menu (where it is shown, remove it), named by its signal
@@ -608,7 +607,9 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                 {(() => { const tf = run?.signals.find((x) => x.id === s.sig)?.transform;      // MR9; IV1: a made signal's steps too
                   return tf && <span className="tf-badge chip-fx" title={fxTitle(tf)}>ƒ</span>; })()}
                 {mark && <span className="file-tag" style={tagStyle(mark.color)} title={run?.name}>{mark.tag}</span>}
-                <span className="nm">{s.label || signalName(runs, s.sig, !mark)}</span>
+                {/* NC-7: with values, a delta or the window's statistics beside it the name keeps up to 14 letters - which line
+                    it is comes before a number about it ("Fl…", "Temp o…", and with the statistics on no name at all) */}
+                {(() => { const nm = s.label || signalName(runs, s.sig, !mark); return <span className="nm" style={side ? undefined : nm.length <= 14 ? { flex: "none" } : { minWidth: "7.5em" }}>{nm}</span>; })()}
                 {fileShort && <bdi className="chip-file" dir="ltr">{fileShort}</bdi>}
                 {run?.format === "derived" && <TrustBadge compact q={run.signals.find((x) => x.id === s.sig)?.quality} />}
                 {s.state && mode === "time" && <span className="tag">{t("stateTag")}</span>}
@@ -822,7 +823,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                     const at = mapObjectAt.get(plot.id)?.(o.id);
                     const c = useApp.getState().cursor;
                     if (at) useApp.setState({ placeEdit: { plotId: plot.id, place: { kind: "point", lat: at.lat, lon: at.lon, ...(at.alt !== null ? { alt: at.alt } : {}), color: o.color,
-                      name: c.on && c.t1 !== null ? `${o.name} @ ${fmtNum(c.t1, lang, 6)} s` : o.name } } });
+                      name: c.on && c.t1 !== null ? `${o.name} @ ${momentFull(c.t1, lang)}` : o.name } } });
                   } },
                 ])}
                 title={pair.primary === o.id ? t("relRingTip_primary") : pair.secondary === o.id ? t("relRingTip_secondary") : undefined}>
@@ -900,7 +901,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
             ? <EmptyPlotSuggestions /> : <div className="plot-empty">{t("emptyPlot")}</div>)}
         {/* W13.4: a skeleton, not a word, while the plot's data comes */}
         {loading && <div className="plot-loading skeleton" role="status" aria-label={t("loading")}><i /><i /><i /></div>}
-        {hover && mode === "time" && <span className="hover-t" title={t("hoverValue")}>t = {hover.t >= 946684800 ? cursorTimeText(hover.t, cursorDecimals(runs)) : fmtNum(hover.t, lang, 7)}</span>}
+        {hover && mode === "time" && <span className="hover-t" title={t("hoverValue")}>t = {isClockTime(hover.t) ? cursorTimeText(hover.t, cursorDecimals(runs)) : fmtNum(hover.t, lang, 7)}</span>}
         {legendAt === "side" && (
           <aside className="legend-side" style={{ width: sideW }} aria-label={t("legend")}
             onMouseDown={(e) => e.stopPropagation()}>
