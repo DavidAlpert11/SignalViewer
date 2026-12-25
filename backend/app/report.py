@@ -587,7 +587,7 @@ td:not(:first-child){direction:ltr;text-align:right}
 .lim-pass{color:#1f8a4c;font-weight:600}.lim-fail{color:#c0392b;font-weight:600}
 .hint{color:var(--muted);font-size:12px;margin:0 0 14px}
 .u-select{background:rgba(242,169,59,.15)!important}
-footer{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid var(--line);padding-top:12px}
+footer.made{font-size:11.5px}footer.made a{color:var(--muted);text-decoration:none}footer{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid var(--line);padding-top:12px}
 @media print{#theme,#link,.hint,nav{display:none}.tabpane{display:block!important}body{background:#fff}}
 .rsec-table th, .rsec-table td { text-align: start; }
 .rsec ul { margin: 4px 0 12px; }
@@ -969,7 +969,6 @@ body.live main{padding-bottom:88px}
 #rp-story button{width:26px;height:24px}
 #rp-clock{min-width:9ch;text-align:end;font-variant-numeric:tabular-nums;color:var(--ink-strong)}
 #rp-speed{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 4px}
-footer.made{font-size:11.5px}footer.made a{color:var(--muted);text-decoration:none}
 @media print{#rp{display:none}}
 @media (prefers-reduced-motion:reduce){#rp-fill,#rp-head{transition:none}}
 """

@@ -603,7 +603,7 @@ def _whole(p: Part, rids: Sequence[str]):
     from app.reportparts_gaps import mode_line
     import numpy as np
     for rid in rids[:1]:
-        lines = []
+        lines: List[Dict[str, Any]] = []
         for n in p.store.get(rid).run.signals:
             if p.store.is_state(f"{rid}/{n}"):
                 continue
@@ -749,7 +749,7 @@ def _identity(p: Part, rids: Sequence[str], j: Dict[str, Any], what: str = "all"
     if len(rids) == 1:
         win = active_window(p.store, rids[0])
         if win:
-            parts.append(w["id_phase"].format(how=w.get(win["how"], win["how"]), t0=vd.fmt(round(win["t0"], 1)), t1=vd.fmt(round(win["t1"], 1))))
+            parts.append(w["id_phase"].format(how=w.get(win["how"], win["how"]), t0=vd.fmt(round(win["t0"], 1)), t1=vd.fmt(round(win["t1"], 1))).replace(" ", "\u00a0"))
     if what == "what":                                   # RP-1: what the recording is; the paperwork is [[method]]'s
         return " · ".join(parts)
     if pick:

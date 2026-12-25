@@ -563,7 +563,7 @@ def _marks(p: Part, rid: str, scene: List[dict], tr: Optional[dict]) -> Tuple[Li
             last = [None if v is None or not np.isfinite(v).any() else float(np.asarray(v)[np.isfinite(v)][-1]) for v in vals]
             if any(np.ptp(np.asarray(v)[np.isfinite(v)]) * 111e3 > 50 for v in vals[:2] if v is not None and np.isfinite(v).any()):
                 continue                                 # it moves: a point would be a place it was for a moment
-            put(S_["tr_target"], *last, AIM)
+            put(S_["tr_target"], last[0], last[1], last[2], AIM)
     except Exception:                                    # a recording the chain was not written for has no aims to draw
         pass
     lead = next((q for q in dep if q["at"] is not None and q["t0"] is not None), None)
@@ -1864,7 +1864,8 @@ def _one(store, k: int, it: dict, items: List[dict], extra, lang: str, highlight
     p = Part(store, items, extra, lang, final)
     p.foldable = foldable            # an HTML page unfolds "and N more" in place; a PDF / Word / slides cannot
     p.base = str(it.get("mapBase") or "")
-    p.app_maps = it.get("appMaps") if isinstance(it.get("appMaps"), dict) else {}
+    maps = it.get("appMaps")
+    p.app_maps = maps if isinstance(maps, dict) else {}
     p.anchors = it.get("_anchors") or {}                 # [[chain strip]]: the stages' sections
     p.doc_parts = set(it.get("_parts") or [])
     p.level = int(it.get("_level") or 1)

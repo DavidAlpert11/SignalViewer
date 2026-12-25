@@ -146,10 +146,10 @@ def _gaps(m: _Maker) -> None:
     from app.run_nav import navigation
     w = m.w
     try:
-        nav = navigation(m.store, m.rid, m.lang)
+        nav: Dict[str, Any] = navigation(m.store, m.rid, m.lang) or {}
     except Exception:
         log.warning("the navigation of the recording could not be read", exc_info=True)
-        nav = None
+        nav = {}
     for q in largest(m.store, m.rid, m.lang, whole=True):
         c = q["channel"]
         came = (q["why"] or {}).get("text") or (q["during"] or {}).get("text") or ""
@@ -166,7 +166,7 @@ def _gaps(m: _Maker) -> None:
                   q["peak"] / (usual or c["level"] or 1.0), q["t0"], q["t1"], q["at"], _with(num(q["peak"]), u), c["signals"], stage="control", came=came, channel=c)
         else:
             name = c["words"]["o"].strip("\u2068\u2069")
-            n = next((x for x in (nav or {}).get("nav") or [] if x["name"] == name), None)
+            n = next((x for x in nav.get("nav") or [] if x["name"] == name), None)
             if n is None:                                # a receiver's own error, or a solution nothing is said of
                 continue
             if not (n["beyond"] if nav["kind"] == "truth" else n["stands"]):
@@ -196,12 +196,13 @@ def _standing(m: _Maker, chain: Dict) -> None:
             ids = [i for i in el.get("ids") or [] if i.split("/", 1)[-1].endswith(str(el["element"]))] or (el.get("ids") or [])[-1:]
             if sat is None or not ids or not sat.get("v") or any(f["sid"] == ids[0] for f in found):
                 continue
-            t, y = (np.asarray(v, dtype=np.float64) for v in m.store.signal(ids[0]))
+            raw = m.store.signal(ids[0])
+            t, y = np.asarray(raw[0], dtype=np.float64), np.asarray(raw[1], dtype=np.float64)
             ok = np.isfinite(y)
             t, y = t[ok], y[ok]
             on = np.abs(y - float(sat["v"])) <= 0.002 * float(np.ptp(y))
             d = np.diff(np.r_[False, on, False].astype(np.int8))
-            runs = [(a, b) for a, b in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)) if t[min(b, len(t) - 1)] - t[a] >= 0.5 and a > 0 and b < len(t)]
+            runs = [(a, b) for a, b in zip(np.flatnonzero(d == 1).tolist(), np.flatnonzero(d == -1).tolist()) if t[min(b, len(t) - 1)] - t[a] >= 0.5 and a > 0 and b < len(t)]
             if not runs or not _arrives(y, [a for a, _b in runs]):
                 continue
             found.append({"sid": ids[0], "name": ids[0].split("/", 1)[1], "v": float(sat["v"]), "edge": sat["edge"], "stage": stage,
@@ -290,7 +291,7 @@ def _bound(m: _Maker, el: Dict, kind: str, o: Dict) -> None:
     head = str(el["element"])
     name = next((n for n in m.store.get(m.rid).run.signals if re.split(r"[./]", re.sub(r"\s*\[.*", "", n))[-1].lower() == kind and n.startswith(head)), None)
     if name is None or top is None or low is None:
-        ev = next((e for e in el.get("events") or [] if e.get("kind") == kind), {})
+        ev: Dict[str, Any] = next((e for e in el.get("events") or [] if e.get("kind") == kind), {})
         from app.reportparts_chain import EVENT
         words = EVENT.get(m.lang, EVENT["en"]).get(kind, kind)
         m.add("event:" + kind, "element", "%s: %s" % (iso(head), words), [m.when(ev.get("t0"), ev.get("t1"))], "%s: %s" % (iso(head), words), 1.0, ev.get("t0"), ev.get("t1"), stage="sixdof")
@@ -339,7 +340,7 @@ def _flags(m: _Maker) -> None:
         per.setdefault((f["kind"], f["signal"]), []).append(f)
     for (kind, sig), fs in per.items():
         if kind == "spike":                              # one that stays inside what the signal does all the time around it is its own noise
-            fs = [f for f in fs if _stands_out(*m.store.signal(f"{m.rid}/{sig}"), f, 0.05 * m.long)]
+            fs = [f for f in fs if _stands_out(m.store.signal(f"{m.rid}/{sig}"), f, 0.05 * m.long)]
             if not fs:
                 continue
         f = max(fs, key=lambda q: q.get("score") or 0.0)
@@ -358,9 +359,9 @@ def _flags(m: _Maker) -> None:
         m.add("%s:%s" % (kind, sig), kind, head, more, w[kind + "_what"].format(s=iso(_bare(sig))), times, f["a"], f["b"], f["a"], size, [sig] if sig else [], stage="recording")
 
 
-def _stands_out(t: np.ndarray, y: np.ndarray, f: Dict[str, Any], near: float) -> bool:
+def _stands_out(series: Sequence[Any], f: Dict[str, Any], near: float) -> bool:
     """Is a spike's value beyond what the signal takes around it, itself left out? (On a vibration every sample is a jump.)"""
-    t, y = np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
+    t, y = np.asarray(series[0], dtype=np.float64), np.asarray(series[1], dtype=np.float64)
     beside = np.isfinite(y) & (np.abs(t - f["a"]) <= near) & ~((t >= f["a"] - 1e-9) & (t <= f["b"] + 1e-9))
     if beside.sum() < 20 or f.get("value") is None:
         return True
@@ -451,10 +452,10 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
             chain = run_chain(store, rid, None, m.lang) if _chain_files(store, [rid]) else None      # a bench of two signals has none: not read twice
         except Exception:
             log.warning("the chain of the recording could not be read", exc_info=True)
-    steps = ([(_aims, chain)] if chain else []) + [(_gaps, None)] + ([(_standing, chain)] if chain else []) + [(_holes, None)] + ([(_elements, chain)] if chain else []) + [(_flags, None), (_checks, None)]
+    steps: List[Tuple[Any, Any]] = ([(_aims, chain)] if chain else []) + [(_gaps, None)] + ([(_standing, chain)] if chain else []) + [(_holes, None)] + ([(_elements, chain)] if chain else []) + [(_flags, None), (_checks, None)]
     for step, arg in steps:
         try:
-            step(m, arg) if arg is not None else step(m)      # type: ignore[operator]
+            step(m, arg) if arg is not None else step(m)    
         except Exception:                                # one source that cannot read this recording does not silence the others
             log.warning("departures: %s", step.__name__, exc_info=True)
     m.items.sort(key=lambda q: (not q["aim"], -q["times"] if q["aim"] else -q["weight"]))

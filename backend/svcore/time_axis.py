@@ -137,7 +137,8 @@ def clock_ticks(splits: Sequence[float]) -> Optional[List[str]]:
         return None
     step = abs(ok[1] - ok[0]) if len(ok) > 1 else 1.0
     digits = 0 if step >= 1 else 1 if step >= 0.1 else 2 if step >= 0.01 else 3
-    out, shown, wide = [], "", False
+    out: List[str] = []
+    shown, wide = "", False
     for v in splits:
         if v is None or not np.isfinite(v):
             out.append("")
@@ -158,7 +159,7 @@ def say_clocks(text: str) -> str:
     "s" after one, and a column of them headed as a clock's (UTC)."""
     def one(m):
         return say_moment(float(m.group(1))) if is_clock(m.group(1)) else m.group(0)
-    out = []
+    out: List[str] = []
     lines = text.split("\n")
     for i, ln in enumerate(lines):
         ln = _SECS.sub(r"\1", _RAW.sub(one, ln))
