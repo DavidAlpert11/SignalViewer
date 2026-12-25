@@ -213,7 +213,8 @@ function svPlaceTag(host, x, y, p) {
   d.style.left = x + "px"; d.style.top = y + "px";
   if (p.kind === "point" && p.img) { const im = document.createElement("img"); im.src = p.img; im.alt = ""; d.append(im); }
   else if (p.kind === "point") { const i = document.createElement("i"); i.style.background = p.color || "#d29922"; d.append(i); }
-  const s = document.createElement("span"); s.textContent = p.name; d.append(s);
+  if (p.num && p.kind === "point" && !p.img) { const i = d.firstChild; i.className = "num"; i.textContent = p.num; d.style.zIndex = String(20 - p.num); }     // a report's departure: over what stands beside it
+  const s = document.createElement("span"); s.textContent = p.num ? p.name.replace(/^\d+( · )?/, "") : p.name; d.append(s);
   host.append(d);
   return d;
 }

@@ -1112,6 +1112,8 @@ def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = Fal
     nav = any(x["stage"] == "navigation" and x["status"] != "none" for x in r["table"])
     items = []
     for x in r["table"]:
+        if recorded and any(k == "cut" for k, _ in x.get("why") or []):
+            continue                                     # a prediction, nothing the recording did: the stage's own part has it
         if x["status"] == "ok" and not nav and any(k == "imu_ok" for k, _ in x.get("why") or []):
             x = {**x, "status": "partial", "text": W["imu_partial"].format(text=x["text"])}
         items.append(x)

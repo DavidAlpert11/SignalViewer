@@ -68,7 +68,7 @@ def leads(a: Dict[str, Any]) -> bool:
 
 
 def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
-    """{head, lead, against, leads, short} of chain_answer.navigation's numbers; `short`: the gap alone, "" when none stands
+    """{head, lead, against, leads, short, checked (was there anything to compare it with)} of chain_answer.navigation's numbers; `short`: the gap alone, "" when none stands
     out (the one line over the map); None for a recording with no navigation solution."""
     lang = lang if lang in W else "en"
     w = W[lang]
@@ -94,7 +94,7 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
             lead.append(w["jump"].format(name=_iso(j["name"]), d=_m(j["m"]), t=_at(j["t"], lang)))
         short = head[0].rstrip(".") if head and leads(a) else ""
         head.append(w["none"])
-        return {"short": short, "head": " ".join(head), "lead": " ".join(lead), "against": w["none_why"], "leads": leads(a)}
+        return {"short": short, "head": " ".join(head), "lead": " ".join(lead), "against": w["none_why"], "leads": leads(a), "checked": False}
     n = a["nav"][0]
     if a["kind"] == "truth" or n["stands"]:
         head.append(w["off" if a["kind"] == "truth" else "from"].format(name=_iso(n["name"]), d=_m(n["max"]), t=_at(n["t"], lang), ref=ref))
@@ -114,7 +114,7 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
         against = w["precise"].format(ref=ref, why=w["why_" + a["refWhy"]]) if a["refWhy"] and sum(c["cls"] == "receiver" for c in a["choices"]) > 1 else w["precise1"].format(ref=ref)
     else:
         against = w[{"truth": "truth", "gnss": "one"}.get(kind, "chosen")].format(ref=ref)
-    return {"head": " ".join(head), "lead": " ".join(lead), "against": against, "leads": leads(a), "short": head[0].rstrip(".") if leads(a) else ""}
+    return {"head": " ".join(head), "lead": " ".join(lead), "against": against, "leads": leads(a), "short": head[0].rstrip(".") if leads(a) else "", "checked": True}
 
 
 def reference_of(store, rid: str) -> Optional[str]:
@@ -148,5 +148,5 @@ def navigation(store, rid: str, lang: str = "en") -> Optional[Dict[str, Any]]:
         return {**a, "said": said}
     if len(objs) == 1 and objs[0].get("cls") != "truth":
         w = W.get(lang, W["en"])
-        return {**a, "said": {"head": "", "lead": "", "against": w["single"].format(name=_iso(objs[0]["name"])), "leads": False, "short": ""}}
+        return {**a, "said": {"head": "", "lead": "", "against": w["single"].format(name=_iso(objs[0]["name"])), "leads": False, "short": "", "checked": False}}
     return None

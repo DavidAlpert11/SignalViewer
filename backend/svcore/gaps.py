@@ -34,6 +34,18 @@ def on_clock(g: np.ndarray, t: np.ndarray, e: np.ndarray) -> np.ndarray:
     return out
 
 
+def sampled(g: np.ndarray, t: np.ndarray, e: np.ndarray) -> np.ndarray:
+    """The channel's size as it stood at each point of the clock: what is usual of it does not depend on how long the
+    recording is, as the largest of each step does."""
+    ok = np.isfinite(t) & np.isfinite(e)
+    t, e = t[ok], np.abs(e[ok])
+    out = np.full(len(g), np.nan)
+    if len(t):
+        on = (g >= t[0]) & (g <= t[-1])
+        out[on] = e[np.clip(np.searchsorted(t, g[on], "right") - 1, 0, len(e) - 1)]
+    return out
+
+
 def episodes(g: np.ndarray, e: np.ndarray, floor: float = 0.0, most: int = 12) -> Tuple[float, List[Dict[str, float]]]:
     """(the level it is out of, the stretches over it): the level is the channel's own - its middle and seven times its
     usual spread, never under `floor`. A channel out of it for over a third of the time has no quiet level: no episodes."""

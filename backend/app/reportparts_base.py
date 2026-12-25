@@ -69,7 +69,7 @@ S: Dict[str, Dict[str, Any]] = {
         "st_most": "Most time in **{s}** ({p} %). Changes: {list}.", "st_more": "and {n} more", "st_hl": "{name}: {n} changes, most time in {s} ({p} %)",
         "none_tr": "No map object with a latitude and a longitude in the open files.", "no_of": "No open recording is named {name} - `| of NAME` takes a recording's name as Recordings shows it.",
         "tr_head": ["", "Value", "at (s)"], "tr_dur": "Duration", "tr_trav": "Distance travelled", "tr_far": "Farthest from the start",
-        "tr_high": "Highest", "tr_low": "Lowest", "tr_above": "{v} from the start", "tr_speed": "Fastest (from the positions)", "tr_plot": "Track of {o}", "tr_map": "The tracks on the map", "tr_3d": "The trajectory in 3D - {objs}", "tr_3d_cap": "Each object at its own position and attitude; the dots on {o}'s track: where {s} changed ({n}).", "tr_3d_at": " It opens at the heaviest departure: {what}, at {t} s; the orange numbers are the departures of the list above.", "tr_wp": "Waypoint {k}", "tr_wp_missed": "missed by {d}", "tr_target": "Target",
+        "tr_high": "Highest", "tr_low": "Lowest", "tr_above": "{v} from the start", "tr_speed": "Fastest (from the positions)", "tr_plot": "Track of {o}", "tr_map": "The tracks on the map", "tr_3d": "The trajectory in 3D - {objs}", "tr_3d_cap": "Each object at its own position and attitude; the dots on {o}'s track: where {s} changed ({n}).", "tr_3d_at": "The whole run, the vehicle at the first departure: {what}, at {t} s. The numbers are those of the list above.", "tr_wp": "Waypoint {k}", "tr_wp_missed": "missed by {d}", "tr_target": "Target",
         "tr_3d_cap0": "Each object at its own position and attitude.", "tr_3d_more": "and {n} more",
         "tr_intro": "**{o}** in {f}, from {t0} s to {t1} s.",
         "tr_hl": "{o}: {d} travelled, {far} from the start at most",
@@ -549,7 +549,7 @@ S: Dict[str, Dict[str, Any]] = {
         "st_most": "רוב הזמן ב-**{s}** ({p} %). מעברים: {list}.", "st_more": "ועוד {n}", "st_hl": "{name}: {n} מעברים, רוב הזמן ב-{s} ({p} %)",
         "none_tr": "אין בקבצים הפתוחים אובייקט עם קו רוחב וקו אורך.", "no_of": "אין הקלטה פתוחה בשם {name} - ‏`| of NAME` מקבל את שם ההקלטה כפי שהוא מופיע בהקלטות.",
         "tr_head": ["", "ערך", "בזמן (ש')"], "tr_dur": "משך", "tr_trav": "מרחק שעבר", "tr_far": "הכי רחוק מההתחלה",
-        "tr_high": "הגובה הרב ביותר", "tr_low": "הגובה הנמוך ביותר", "tr_above": "{v} ביחס להתחלה", "tr_speed": "המהירות הגבוהה ביותר (מחושבת מהמיקומים)", "tr_plot": "המסלול של {o}", "tr_map": "המסלולים על המפה", "tr_3d": "המסלול בתלת-ממד - {objs}", "tr_3d_cap": "כל אובייקט במיקום ובוויסות שלו; הנקודות על המסלול של {o}: היכן {s} השתנה ({n}).", "tr_3d_at": " נפתח בחריגה הכבדה ביותר: {what}, בשנייה {t}; המספרים הכתומים הם החריגות שברשימה למעלה.", "tr_wp": "נקודת ציון {k}", "tr_wp_missed": "הוחמצה ב־{d}", "tr_target": "המטרה",
+        "tr_high": "הגובה הרב ביותר", "tr_low": "הגובה הנמוך ביותר", "tr_above": "{v} ביחס להתחלה", "tr_speed": "המהירות הגבוהה ביותר (מחושבת מהמיקומים)", "tr_plot": "המסלול של {o}", "tr_map": "המסלולים על המפה", "tr_3d": "המסלול בתלת-ממד - {objs}", "tr_3d_cap": "כל אובייקט במיקום ובוויסות שלו; הנקודות על המסלול של {o}: היכן {s} השתנה ({n}).", "tr_3d_at": "כל הריצה, הכלי בחריגה הראשונה: {what}, בשנייה {t}. המספרים הם אלה שברשימה למעלה.", "tr_wp": "נקודת ציון {k}", "tr_wp_missed": "הוחמצה ב־{d}", "tr_target": "המטרה",
         "tr_3d_cap0": "כל אובייקט במיקום ובוויסות שלו.", "tr_3d_more": "ועוד {n}",
         "tr_intro": "**{o}** ב-{f}, מ-{t0} ש' עד {t1} ש'.",
         "tr_hl": "{o}: עבר {d}, התרחק עד {far} מההתחלה",
@@ -981,7 +981,7 @@ S: Dict[str, Dict[str, Any]] = {
     },
 }
 KNOWN = {"requirements": "top N, table, failures, plots", "stretches": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
-         "states": "min Xs, table", "trajectory": "3d, map, table", "gaps": "top N, table, quiet", "moments": "top N, quiet, flags, run", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "bottomline": "", "verdicts": "all, observations", "coverage": "", "quality": "quiet", "method": "", "fidelity": "ref NAME, align SIGNAL, top N", "campaign": "[[campaign cpk]]: the capability index (30 runs or more)", "comparison": "base NAME, top N", "regression": "FILE (an earlier report's .results.json), top N", "profile": "KIND: generic | aircraft | uav | drone | missile | ship | vehicle | your profile's name", "health": "quiet, table", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table, no quality",
+         "states": "min Xs, table, times", "trajectory": "3d, map, table", "gaps": "top N, table, quiet", "moments": "top N, quiet, flags, run", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "bottomline": "", "verdicts": "all, observations", "coverage": "", "quality": "quiet", "method": "", "fidelity": "ref NAME, align SIGNAL, top N", "campaign": "[[campaign cpk]]: the capability index (30 runs or more)", "comparison": "base NAME, top N", "regression": "FILE (an earlier report's .results.json), top N", "profile": "KIND: generic | aircraft | uav | drone | missile | ship | vehicle | your profile's name", "health": "quiet, table", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table, no quality",
          "messages": "header AA55, length N, type N, checksum NAME, stuffing slip|hdlc|cobs, table",
          "chain": "top N, table, recorded, of NAME; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table | response | imu | scenarios]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]",
          "parted": "[[parted A B]]; align start | aligned | auto [SIGNAL] | state SIGNAL, from T0, to T1, event T, signals NAME; NAME, ignore X%, reference A | B, story brief | full | off, top N, table",
@@ -1156,6 +1156,8 @@ def options(part: str, opts: Sequence[str]) -> Dict:
             out["quiet"] = True                          # the part writes nothing when it has nothing (its heading goes too)
         elif lo in ("table", "table only"):
             out["table"] = True
+        elif lo == "times" and part == "states":
+            out["times"] = True                          # when each state was, without the mean of every signal in each
         elif lo == "map" and part == "trajectory":
             out["map"] = True                            # RG8: the map only (the tracks together)
         elif lo in ("no quality", "noquality") and part == "overview":

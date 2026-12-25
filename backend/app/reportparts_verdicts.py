@@ -33,7 +33,7 @@ W: Dict[str, Dict[str, Any]] = {
         "cells": " - counted per criterion × run",
         "state_pass_doubt": "Every declared criterion passed ({of}), but the data quality is in doubt - see Data quality.",
         # no criteria declared: ONE line says what was and was not checked (the tables of verdicts that do not exist are left out)
-        "state_obs": "these are the largest departures, the heaviest first.",
+        "state_obs": "what departed, in this order: aims, navigation, control, limits and sensors.",
         "state_obs_many": "no checks file and no profile: {k} observations outside of {n} looked at{src}.",
         "state_obs_none": "nothing in this recording departs from its own usual.",
         "state_obs0": "nothing here can pass or fail.",
@@ -61,8 +61,8 @@ W: Dict[str, Dict[str, Any]] = {
         "how": "**Checked against:** {list}.",
         "how_req": "{f} ({n} criteria)", "how_auto": "the app's own checks (observations)",
         "how_win": "judged while {how} {t0} – {t1} s", "how_wins": "judged while {how} - each of {n} runs its own window, within {t0} – {t1} s (Coverage)", "airborne": "airborne", "armed": "armed",
-        "top": "**What stands out:**", "top_also": "**What else stands out:**", "top_more": "{n} smaller: {list}. [All of them](#{at}).", "top_more1": "One smaller: {list}. [Both](#{at}).", 
-        "not_checked": "**Not checked:** {list}.", "nc_limit": "whether any of this is acceptable - no limit was given (a checks file or a profile)", "top_failed": "**Failed:**",
+        "top": "**What stands out:**", "top_also": "**What else stands out:**", "top_more": "{n} more: {list}. [All of them](#{at}).", "top_more1": "One more: {list}. [Both](#{at}).", 
+        "not_checked": "**Not checked:** {list}.", "nc_limit": "acceptable or not (no limit was given)", "top_failed": "**Failed:**",
         # RP-1: what the parts below found that is not a row of the verdict model - the chain's elements off their bounds,
         # what changed between two files - said on page 1 too (each line links to its section)
         "top_chain": "**In the chain** (the elements off their bounds - observations):", "top_chain_more": "{n} more off or limited - [the chain's table](#{at}).",
@@ -139,7 +139,7 @@ W: Dict[str, Dict[str, Any]] = {
         "state_runs_pass": "כל קריטריון מוצהר עבר בכל ריצה ({m} קריטריונים, {R} ריצות).",
         "cells": " - נספר לפי קריטריון × ריצה",
         "state_pass_doubt": "כל הקריטריונים המוצהרים עברו ({of}), אך איכות הנתונים מוטלת בספק - ראו איכות הנתונים.",
-        "state_obs": "אלה החריגות הגדולות ביותר, הכבדה ראשונה.",
+        "state_obs": "מה חרג, בסדר הזה: יעדים, ניווט, בקרה, גבולות וחיישנים.",
         "state_obs_many": "אין קובץ בדיקות ואין פרופיל: {k} תצפיות מחוץ לגבול מתוך {n} שנבדקו{src}.",
         "state_obs_none": "שום דבר בהקלטה לא חורג מהרגיל שלה.",
         "state_obs0": "אין כאן מה שיכול לעבור או להיכשל.",
@@ -167,8 +167,8 @@ W: Dict[str, Dict[str, Any]] = {
         "how": "**נבדק מול:** {list}.",
         "how_req": "{f} ({n} קריטריונים)", "how_auto": "הבדיקות של האפליקציה עצמה (תצפיות)",
         "how_win": "נשפט בזמן {how} {t0} – {t1} ש'", "how_wins": "נשפט בזמן {how} - לכל אחת מ-{n} הריצות חלון משלה, בתוך {t0} – {t1} ש' (כיסוי)", "airborne": "באוויר", "armed": "חמוש",
-        "top": "**מה בולט:**", "top_also": "**מה עוד בולט:**", "top_more": "ועוד {n} קטנות יותר: {list}. [כולן](#{at}).", "top_more1": "ועוד אחת קטנה יותר: {list}. [שתיהן](#{at}).", 
-        "not_checked": "**לא נבדק:** {list}.", "nc_limit": "האם זה מתקבל על הדעת - לא ניתן גבול (קובץ בדיקות או פרופיל)", "top_failed": "**נכשלו:**",
+        "top": "**מה בולט:**", "top_also": "**מה עוד בולט:**", "top_more": "ועוד {n}: {list}. [כולן](#{at}).", "top_more1": "ועוד אחת: {list}. [שתיהן](#{at}).", 
+        "not_checked": "**לא נבדק:** {list}.", "nc_limit": "האם זה מתקבל על הדעת (לא ניתן גבול)", "top_failed": "**נכשלו:**",
         "top_chain": "**בשרשרת** (הרכיבים שמחוץ לגבולות שלהם - תצפיות):", "top_chain_more": "עוד {n} חורגים או מוגבלים - [טבלת השרשרת](#{at}).",
         "top_diff_noise": "**בין הקבצים:** {large} מתוך {n} סיגנלים שונים מעבר לרעש של עצמם. {text}.",
         "top_diff": "**בין הקבצים:** {large} מתוך {n} סיגנלים שונים מאוד{small}. {text}.", "top_diff_small": ", {n} מעט",
@@ -750,6 +750,9 @@ def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
                else w["ev_cap_m"].format(m=vd.with_unit(r["measured"], u), t=at) if r["measured"] is not None else w["ev_cap_t"].format(t=at))
         p.plot(w["ev_plot"].format(c=_crit(r)), lines, rng=rng, ylabel=("%s [%s]" % (sig.split(" [")[0], su)) if su else "", caption=cap)
         return
+
+
+STAMP = [W[k]["id_stamp"].strip("*") for k in ("en", "he")]
 
 
 def _identity(p: Part, rids: Sequence[str], j: Dict[str, Any], what: str = "all") -> str:
