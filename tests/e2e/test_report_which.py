@@ -42,9 +42,14 @@ def test_one_of_the_open_files_replaced_covered_and_undone(pg):
     pg.locator(".rd-which select").select_option("")
     pg.wait_for_selector(".rd-writing")
     assert pg.locator("iframe.rd-frame").count() == 0
+    if os.environ.get("SV_SHOT"):
+        pg.screenshot(path=os.path.join(os.environ["SV_SHOT"], "which_writing.png"))
     both = _page(pg, "2 recordings that hold different things")
     text = S(pg, "s.ws.report.doc.text")
     assert text.count("\n# ") == 0 and len(re.findall(r"(?m)^# ", text)) == 1 and "## motor_q.csv" in text and "No signal differs" not in both
+    if os.environ.get("SV_SHOT"):
+        pg.wait_for_timeout(2500)
+        pg.screenshot(path=os.path.join(os.environ["SV_SHOT"], "which_both.png"))
     # the automatic report again over a text of one's own: in its place, never over it; Undo brings the text back
     mine = "# Mine\n\nwritten by hand\n"
     pg.locator(".rd-text").fill(mine)

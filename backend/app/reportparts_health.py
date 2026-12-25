@@ -126,7 +126,10 @@ def _beside(p: Part, rid: str, found: List[dict]) -> Any:
     from app.reportparts_verdicts import doc_departures
     dep = [x for q in doc_departures(p, rid)["items"] for x in [q, *q["with"]]]
     sigs, ids = {s for x in dep for s in x["signals"]}, {x["id"] for x in dep}
-    said = lambda f: f["level"] != "ok" and (f.get("code") in _BY_TRACKING and bool(set(f.get("signals") or []) & sigs)          # noqa: E731
+    from svcore import reportparts as rp
+    loops = {q[k].split("/", 1)[1] for q in rp.setpoint_pairs([f"{rid}/{n}" for n in p.store.get(rid).run.signals], {}) for k in ("setpoint", "measured")}
+    # (a swing that was commanded is no finding: as the list has it)
+    said = lambda f: f["level"] != "ok" and (f.get("code") == "oscillation" and bool(f.get("signals")) and set(f["signals"]) <= loops or f.get("code") in _BY_TRACKING and bool(set(f.get("signals") or []) & sigs)          # noqa: E731
                                              or "check:%s:%s" % (f.get("code"), ",".join(s for s in f.get("signals") or [] if s)) in ids)
     return [f for f in found if not said(f)], bool(dep)
 

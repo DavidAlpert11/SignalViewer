@@ -133,7 +133,7 @@ def check(paths, lang="en"):
                 wrong.append("%s: %r is said to be over, the recording ended first" % (n, q["what"]))
         # 5. the chain's table and the checks have no number of their own for it
         for ln in body.split("\n"):
-            if ln.startswith("|") and ("⚠" in ln or "✖" in ln) and re.search(r"\d", ln):
+            if ln.startswith("|") and ("⚠" in ln or "✖" in ln) and re.search(r"\d", ln) and "NaN" not in ln:          # (samples that are no numbers: another thing)
                 q = next((q for q in dep if q["signals"] and re.search(r"(^|[^\w.])%s($|[^\w.])" % re.escape(q["signals"][-1]), plain(ln))), None)
                 if q and plain(q["head"]) not in ln:
                     wrong.append("%s: %r beside the list's %r" % (n, ln[:160], plain(q["head"])))

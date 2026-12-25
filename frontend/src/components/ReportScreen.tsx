@@ -230,6 +230,7 @@ export default function ReportScreen() {
   };
 
   // RE2: a ready report takes the place of the one that is there (one Undo): two reports one over the other are nobody's
+  const followed = () => { typing.current = false; };        // the text comes from outside now: the editor shows what is stored
   const ready = (doc: string, id?: string) => {
     if (latex) {                                     // RE3: a ready report into a LaTeX report - as LaTeX
       void markdownToLatex(doc, meta.lang, "", true).then((x) => block(x)).catch((e) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) }));
@@ -237,7 +238,7 @@ export default function ReportScreen() {
     }
     const untouched = !ws.report?.doc || text.trim() === defaultDocText({ ...ws, report: { ...meta, doc: undefined } }, lang).trim() || !text.trim();
     if (!untouched) commitText(text);                // what was typed a moment ago is what Undo brings back
-    typing.current = false;
+    followed();
     setText(doc);
     putReady(doc, meta.lang, id, undefined, !untouched);
   };
@@ -269,7 +270,7 @@ export default function ReportScreen() {
     if (fresh) { setPick(id); return; }
     commitText(text);
     const as = madeAs(useApp.getState().ws);
-    if (as) { typing.current = false; void writeReady(as, of).catch(failed); return; }      // still the app's own: written again for them
+    if (as) { followed(); void writeReady(as, of).catch(failed); return; }      // still the app's own: written again for them
     useApp.getState().commit((w) => { if (w.report?.doc) w.report.doc.about = aboutOf(of); return w; });
   };
   // one of its recordings was closed: a report nobody wrote in is written again without it - its name, and what compared it, stood there in red
