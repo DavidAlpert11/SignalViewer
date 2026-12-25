@@ -184,3 +184,28 @@ export function turnParts(cz: C, model: import("cesium").Model, parts: { node: s
     node.matrix = cz.Matrix4.multiplyByMatrix3(own, cz.Matrix3.fromQuaternion(q), new cz.Matrix4());
   }
 }
+
+/** A track's line with a light edge round it - on asphalt, a dark sea or a pale roof it is read the same. `dash`: [drawn, of] pixels (a
+ *  navigation solution dashed, a receiver as points): the edge goes round each. Cesium has an outlined line and a dashed one, not both. */
+export const HALO = 1.5;
+export function trackMaterial(cz: C, color: import("cesium").Color, width: number, dash: [number, number] = [1, 0]): import("cesium").Material {
+  return new cz.Material({ translucent: true, fabric: { uniforms: { color, halo: cz.Color.WHITE.withAlpha(0.85), core: width / 2, edge: HALO, dash: new cz.Cartesian2(dash[0], dash[1]) },
+    source: `
+in float v_polylineAngle;
+in float v_width;
+czm_material czm_getMaterial(czm_materialInput materialInput) {
+  czm_material m = czm_getDefaultMaterial(materialInput);
+  float across = max(0.0, abs(materialInput.st.t - 0.5) * v_width / czm_pixelRatio - core), along = 0.0;
+  if (dash.y > 0.0) {
+    float c = cos(v_polylineAngle), s = sin(v_polylineAngle), at = mod((c * gl_FragCoord.x - s * gl_FragCoord.y) / czm_pixelRatio, dash.y);
+    along = max(0.0, min(at - dash.x, dash.y - at));
+  }
+  float off = length(vec2(across, along));
+  if (off > edge) discard;
+  vec4 q = off <= 0.01 ? color : vec4(mix(color.rgb, halo.rgb, clamp(off * 2.0, 0.0, 1.0)), halo.a * color.a);
+  m.diffuse = vec3(0.0);
+  m.emission = czm_gammaCorrect(q.rgb);
+  m.alpha = q.a;
+  return m;
+}` } });
+}

@@ -244,8 +244,11 @@ if (!webgl()) {
     const line = lineGeo(o.t.length);
     const tw = D.trackWidth || 2.5;                     // P8: the track's width as set in the app
     const mat = o.track === "dash" ? lineMat(o.color, tw, 18, 10) : o.track === "points" ? lineMat(o.color, tw * 1.6, 4, 8) : lineMat(o.color, tw);
-    mats.push(mat);
+    // a light edge under it: read on asphalt, a dark sea and a pale roof alike
+    const edge = lineMat("#ffffff", (o.track === "points" ? tw * 1.6 : tw) + 3, o.track === "dash" ? 18 : o.track === "points" ? 4 : 0, o.track === "dash" ? 10 : o.track === "points" ? 8 : 0);
+    mats.push(mat, edge);
     const mesh = new T.Mesh(line, mat); mesh.frustumCulled = false; scene.add(mesh);
+    const under = new T.Mesh(line, edge); under.frustumCulled = false; under.renderOrder = -1; mesh.add(under);
     let ghost = null;                                 // with a trail: the rest of the track faint, when the app had it so (the same points, whole)
     if (D.tailGhost) { const g = new T.BufferGeometry(); for (const [k, a] of Object.entries(line.attributes)) g.setAttribute(k, a); g.setIndex(line.index);
       const gm = lineMat(o.color, tw * 0.6, 0, 0, 0.3); mats.push(gm); ghost = new T.Mesh(g, gm); ghost.frustumCulled = false; scene.add(ghost); }

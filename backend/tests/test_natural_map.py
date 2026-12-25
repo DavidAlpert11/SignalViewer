@@ -45,7 +45,7 @@ def test_the_colours_are_where_they_belong():
     forest, sahara, snow, deep, shoal = (_tile(z, *_at(*p, z)).mean(axis=(0, 1)) for p, z in
                                          (((-3.2, -60.2), 12), ((26.5, 8.0), 12), ((45.93, 7.85), 13), ((20.0, -40.0), 9), ((24.5, -77.8), 9)))
     assert forest[1] > forest[0] + 15 and forest.mean() < 80 and sahara[0] > sahara[2] + 50 and snow.min() > 165
-    assert deep.mean() < 60 and shoal[1] > deep[1] + 40                                   # the Atlantic's deep, the Bahamas' bank
+    assert deep.mean() < 90 and shoal[1] > deep[1] + 25                                   # the Atlantic's deep, the Bahamas' bank
 
 
 def test_it_is_never_a_tile_enlarged():
@@ -103,3 +103,28 @@ def test_it_goes_closer_than_the_data_and_never_to_the_network(monkeypatch):
 def test_a_report_says_it_is_drawn():
     assert mapimage.attribution("land").startswith("Drawn landscape, not a photo")
     assert mapimage.attribution_in(mapimage.attribution("land"), "he").startswith("נוף מצויר, לא תצלום")
+
+
+def test_from_near_nothing_made_up_can_be_taken_for_real(monkeypatch):
+    """Fields and blocks are parcels of made-up land: a texture from a distance, fading as one comes near, not there at all from near."""
+    from app import natural
+    asked, own = [], natural.parcels
+    monkeypatch.setattr(natural, "parcels", lambda *a: asked.append(1) or own(*a))
+    for at in ((31.80, 35.21), (32.6, 35.3), (47.4, 8.5)):
+        for z, some in ((14, True), (17, False), (19, False)):
+            asked.clear()
+            _tile(z, *_at(*at, z), size=512)
+            assert bool(asked) == some, (at, z)
+    steps = [1 - natural.fade(px, 5.0, 0.7) for px in (4.0, 2.0, 1.0)]                    # three levels: it fades, no style flips between two
+    assert steps == sorted(steps, reverse=True) and max(-np.diff(steps)) < 0.7
+
+
+def test_a_town_is_calm_and_as_bright_from_near_as_from_far():
+    for at in ((47.4, 8.5), (36.1, -115.2)):
+        means = [_tile(z, *_at(*at, z), size=512).mean() for z in (12, 13, 14, 15)]
+        assert max(means) - min(means) < 14, means
+        assert _tile(14, *_at(*at, 14), size=512).max() < 215                          # no white roof
+
+
+def test_the_sea_is_no_black_slab():
+    assert _tile(12, *_at(20.0, -40.0, 12), size=512).mean() > 68

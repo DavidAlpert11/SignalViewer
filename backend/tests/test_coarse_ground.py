@@ -92,3 +92,15 @@ def test_the_profile_says_the_source_and_the_place_says_its_step():
     c = TestClient(app)
     assert c.get("/api/ground", params={"lat": ALPS[0], "lon": ALPS[1]}).json()["step"] == 3711
     assert c.get("/api/ground", params={"lat": HILLS[0], "lon": HILLS[1]}).json()["step"] == 139
+
+
+def test_an_export_says_what_its_heights_were_added_to():
+    from app.routes.export import acmi_objects
+    from svcore.acmi import write_acmi
+    from svcore.kml import write_kml
+    base = {"name": "A", "kind": "uav", "color": "#1F6FC5", "lat": "r/lat", "lon": "r/lon", "alt": "r/alt"}
+    for ref, at, said in (("agl", ALPS, "terrain known every 3.7 km, approximate"), ("home", ALPS, "its height above where it began"), ("agl", HILLS, "terrain known every 139 m)"), ("msl", ALPS, "")):
+        objs = acmi_objects([{**base, "altRef": ref}], _Store(at))
+        assert said in objs[0]["note"] and bool(objs[0]["note"]) == (ref != "msl")
+        assert ("<description>" in write_kml(objs)) == (ref != "msl") and said in write_kml(objs)
+        assert ("Comments=" in write_acmi(objs, comments=objs[0]["note"])) == (ref != "msl")

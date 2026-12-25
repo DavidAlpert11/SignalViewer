@@ -522,6 +522,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     asks): seen from straight above, north up, with a scale bar."""
     from app.report import _pyplot
     plt = _pyplot()
+    from matplotlib import patheffects
     if sd.get("aspect"):                               # as wide as the place it is shown in
         size = (size[0], size[0] / sd["aspect"])
     dark = theme == "dark"
@@ -579,10 +580,11 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
         # each track by its look, so that none hides another: a receiver's points under the lines, a solution dashed over the
         # solid line of its truth
         if o["track"] == "points":
-            ax.plot(o["e"][tr], o["n"][tr], z[tr], color=o["color"], ls="none", marker="o", ms=2.2 * lw, mew=0, alpha=0.75, zorder=2.4, label=o["name"])
+            ax.plot(o["e"][tr], o["n"][tr], z[tr], color=o["color"], ls="none", marker="o", ms=2.2 * lw, mew=0.6 * scale, mec="white", alpha=0.9, zorder=2.4, label=o["name"])
         else:
             ax.plot(o["e"][tr], o["n"][tr], o["g"][tr] * ex + 1, color="#000000", alpha=0.25, lw=1.0 * scale, zorder=2)
             ax.plot(o["e"][tr], o["n"][tr], z[tr], color=o["color"], lw=1.8 * lw, ls=(0, (4, 2.5)) if o["track"] == "dash" else "-",
+                    path_effects=[patheffects.withStroke(linewidth=1.8 * lw + 1.6 * scale, foreground="white", alpha=0.85)],
                     zorder=3.1 if o["track"] == "dash" else 3, label=o["name"])
         ax.plot([o["e"][a], o["e"][a]], [o["n"][a], o["n"][a]], [o["g"][a] * ex, z[a]], color=o["color"], lw=0.8 * scale, alpha=0.6, zorder=3)
         if o.get("own_model"):                         # the person's own model, at its size or as large as is seen

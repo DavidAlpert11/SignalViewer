@@ -3,8 +3,8 @@ without needing a lot of map memory"): the ground drawn as a landscape, everywhe
 
 What is REAL in it (app/basemap.py, app/basemap_data): the heights, the shore, the lakes, the rivers, the main roads, where the
 towns and the glaciers are, and what covers the land (trees, grass, desert, ice - Natural Earth, every 5 km).
-What is MADE UP from rules: everything finer - the fields and their colours, each tree, each roof, the rock's bands, the dunes, the
-small ridges between two known heights, the waves. So its attribution says "drawn, not a photo", nothing in the app may measure
+What is MADE UP from rules: everything finer - the fields and their colours, the towns' blocks, the rock's bands, the dunes, the small
+ridges between two known heights, the waves; no single tree, and from near no made-up thing at all (`apart` in land()). So its attribution says "drawn, not a photo", nothing in the app may measure
 from it, and a road or a town is never drawn where the data has none.
 
 Every texture comes from the place's own coordinates (metres on the web-Mercator plane), never from the tile: the same place looks
@@ -200,21 +200,22 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
     built = zero
     if town is not None and town.any():                  # its edge is ragged, and it has its gardens
         built = _step(town + (mid - 0.5) * 0.75 + (fine - 0.5) * 0.2, 0.32, 0.6)
-        park = built * _step(rough(X, Y, 420, 191, px, 3), 0.62, 0.7)
+        park = built * _step(rough(X, Y, 1100, 191, px, 4), 0.72, 0.8) * (1 - 0.8 * dry)      # (few and large: many small ones were a camouflage)
         rgb = _mix(rgb, _mix(full((86, 104, 54)), (128, 122, 78), _step(dry, 0.2, 0.8)), park)
         built = built * (1 - 0.85 * _step(park, 0.1, 0.6))
+    # single things that nobody surveyed - a field with its edge, a block of roofs - are drawn while they are a texture (a pixel of 4 m)
+    # and are gone where one could be taken for a real one (a pixel of 0.7 m: a view some 1 km wide)
+    apart = 1 - fade(px * k, 5.0, 0.7)
     farm = flat * (1 - _step(dry, 0.3, 0.75)) * _step(0.62 * big + 0.38 * mid - 0.5 * trees, 0.33, 0.47) * (1 - _step(H, 900, 1700)) * (1 - _step(al, 55, 62)) * (1 - built)
-    f = fade(px, 100, 30)
+    f = fade(px, 100, 30) * apart
     wet = 0.35 * (1 - _step(dry, 0.0, 0.25))
     whole = _mix(CROPS.mean(axis=0) * (0.93 + 0.14 * mid)[..., None], (92, 112, 56), wet)
     if f > 0 and farm.max() > 0.02:
         U, V, N = regions(X, Y, 3600.0, 61)
         who, edge = parcels(U, V, N, 780.0, 520.0, 3, 11)
         crop = _mix(CROPS[np.minimum((who * 8).astype(int), 7)] * (0.93 + 0.14 * mid)[..., None], (92, 112, 56), wet)
-        g = fade(px, 6, 2.5)
-        if g > 0:
-            crop = crop * (1 + 0.045 * g * np.sin(V * (2 * math.pi / 9.0)))[..., None]
-        crop = _mix(crop, (74, 84, 48), (1 - _step(edge, 2.0, 5.0 + 0.9 * px)) * 0.7)
+        crop = crop * 0.55 + whole * 0.45                    # (a patchwork, not a chessboard)
+        crop = _mix(crop, (84, 94, 54), (1 - _step(edge, 2.0, 5.0 + 0.9 * px)) * 0.4)
         whole = whole * (1 - f) + crop * f
     rgb = rgb * (1 - farm[..., None]) + whole * farm[..., None]
     # the desert: sand and stony ground, its reds where they are; dunes on the flats, wadis pale
@@ -230,56 +231,23 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
     want = np.clip(trees * 1.05 + 0.16 * (1 - _step(dry, 0.1, 0.5)) + 0.35 * np.clip(slope, 0, 0.4) * (1 - _step(dry, 0.1, 0.5)), 0, 1.05)
     wood = _step(mid * 0.55 + big * 0.45 + 0.75 * want, 0.72, 0.86) * (1 - farm) * (1 - 0.92 * built) * (1 - _step(dry, 0.25, 0.6)) * (1 - _step(ground - line, -250, 150))
     leaf = _mix(_mix(full(WOOD), JUNGLE, 1 - _step(al, 12, 27) + zero), TAIGA, _step(al, 47, 57) + zero)
-    lift = smooth = zero
-    t = fade(px, 9, 4)
-    canopy = leaf * (0.84 + 0.32 * (fine if px < 40 else mid))[..., None]
-    if t > 0:                                            # single trees: a crown in most cells of the plane, with its height
-        crowns = zero
-        grows = np.clip(wood * 0.96 + (0.03 * (1 - farm) + 0.05 * built) * (1 - dry) + 0.0015 * dry, 0, 0.96)
-        if clear is not None:
-            grows = grows * (clear < 0.15)
-        for sz, seed, turn in ((15.0, 71, 0.45), (9.5, 81, 1.2)):
-            co, si = math.cos(turn), math.sin(turn)
-            u, v = (X * co + Y * si) / sz, (Y * co - X * si) / sz
-            ix, iy = np.floor(u), np.floor(v)
-            au, av = 0.36 + 0.28 * _hash(ix, iy, seed), 0.36 + 0.28 * _hash(ix, iy, seed + 1)
-            dx, dy = (u - ix).astype(np.float32) - au, (v - iy).astype(np.float32) - av
-            r = 0.2 + 0.15 * _hash(ix, iy, seed + 2)
-            # whether it grows there is asked where it stands, not at each pixel of it: a crown is whole or not at all
-            cu, cv_ = (ix + au) * sz, (iy + av) * sz
-            cy = np.clip(((cu * si + cv_ * co - Y[0, 0]) / px).astype(int), 0, H.shape[0] - 1)
-            cx = np.clip(((cu * co - cv_ * si - X[0, 0]) / px).astype(int), 0, H.shape[1] - 1)
-            there = _hash(ix, iy, seed + 3) < grows[cy, cx]
-            crowns = np.maximum(crowns, np.sqrt(np.clip(1 - (dx * dx + dy * dy) / (r * r), 0, 1)) * there * r * sz * 1.5)
-        tree = _step(crowns, 0.15, 1.0) * t
-        rgb = _mix(rgb, np.array(WOOD, dtype=np.float32) * 1.12, wood * (0.8 * t))      # what is under the trees: in their shade
-        canopy = rgb * (1 - tree[..., None]) + leaf * (0.8 + 0.42 * fine)[..., None] * tree[..., None]
-        rgb = rgb * (1 - (wood * (1 - t))[..., None]) + leaf * (wood * (1 - t))[..., None]
-        rgb = rgb * (1 - t) + canopy * t
-        lift = crowns * t
-    else:
-        rgb = rgb * (1 - 0.92 * wood[..., None]) + canopy * 0.92 * wood[..., None]
-    if built.any():                                      # a town: its general tone, and from near made-up roofs in blocks
-        tone = _mix(full((139, 132, 121)), (111, 109, 91), _step(fine * 0.5 + mid * 0.5, 0.45, 0.7) * 0.6)
-        g = fade(px, 60, 12)
-        if px < 40:
-            tone = tone * (1 + 0.2 * (rough(X, Y, 70, 57, px, 3) - 0.5))[..., None]
-        rgb = _mix(rgb, tone, built * 0.86 * (1 - _step(lift, 0.2, 1.2)))
+    canopy = leaf * (0.8 + 0.4 * (fine if px < 40 else mid))[..., None]                  # (a wood is one mass: a tree drawn from above lies flat on the ground)
+    rgb = rgb * (1 - 0.92 * wood[..., None]) + canopy * 0.92 * wood[..., None]
+    lift = zero
+    if built.any():                                      # a town: one quiet tone, and at a middle distance the grain of its blocks
+        tone = _mix(full((146, 140, 129)), (124, 121, 106), _step(fine * 0.4 + mid * 0.6, 0.4, 0.75) * 0.5)
+        rgb = _mix(rgb, tone, built * 0.86)
+        g = fade(px, 26, 7) * apart
         if g > 0:
             U, V, N = regions(X, Y, 900.0, 161)
             _b, street = parcels(U, V, N, 240.0, 170.0, 1, 171)
-            who, lot = parcels(U, V, N, 240.0, 170.0, 6, 171)      # (the same first cut: a block's lots are inside it)
-            other = _hash((who * 1e6).astype(np.int32), N, 181)
-            roof = _step(lot, 2.6 + 2.6 * other, 3.2 + 2.6 * other + 0.5 * px) * _step(street, 6.5, 7.0 + 0.4 * px) * (_hash((who * 1e6).astype(np.int32), N, 183) < 1.5 * built - 0.55) * (1 - _step(lift, 0.5, 1.5))
+            who, lot = parcels(U, V, N, 240.0, 170.0, 5, 171)      # (the same first cut: a block's lots are inside it)
+            roof = _step(lot, 3.0, 4.5 + 0.7 * px) * _step(street, 6.5, 8.0 + 0.6 * px) * (_hash((who * 1e6).astype(np.int32), N, 183) < 1.5 * built - 0.6) * g
             if clear is not None:
                 roof = roof * (1 - clear)
-            smooth = roof * g
-            warm = _step(big, 0.42, 0.6) * 0.75
-            hue = _mix(_mix(full((196, 190, 180)), (168, 104, 78), (other > 1 - warm).astype(np.float32)), (128, 126, 128), ((who > 0.78) & (other < 0.55)).astype(np.float32))
-            rgb = _mix(rgb, (132, 129, 122), (1 - _step(street, 3.5, 5.0 + 0.4 * px)) * built * g * 0.7)
-            w = roof * g
-            rgb = rgb * (1 - w[..., None]) + hue * (0.86 + 0.26 * who)[..., None] * w[..., None]
-            lift = np.maximum(lift, roof * g * (3.5 + 7 * other * other + 14 * (who > 0.93)))
+            rgb = _mix(rgb, tone * (0.9 + 0.2 * who)[..., None], roof)
+            rgb = _mix(rgb, (128, 125, 118), (1 - _step(street, 3.5, 5.5 + 0.6 * px)) * built * g * 0.35)
+            lift = roof * (1.5 + 3 * who)
     # bare rock where it is too steep to hold soil, and above the trees; its bands follow the height
     rock = np.clip(_step(slope + (fine - 0.5) * 0.22, 0.45, 0.85) + _step(ground - line, 0, 500) * (0.45 + 0.4 * mid), 0, 1) * (1 - built)
     stone = _mix(full((126, 118, 106)), (156, 124, 98), dry * (0.4 + 0.6 * red))
@@ -294,28 +262,17 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
     rgb = _mix(rgb, (216, 224, 236), white)
     g = fade(px, 0.9, 0.35)
     if g > 0:                                            # at one's feet: tufts, clods and stones
-        rgb = rgb * (1 + 0.42 * g * (rough(X, Y, 2.4, 251, px, 5) - 0.5) * (1 - 0.8 * smooth))[..., None]
-    rgb = rgb * (0.92 + 0.16 * (fine * (1 - 0.7 * smooth) + 0.35 * smooth))[..., None]
+        rgb = rgb * (1 + 0.42 * g * (rough(X, Y, 2.4, 251, px, 5) - 0.5))[..., None]
+    rgb = rgb * (0.92 + 0.16 * fine)[..., None]
     # the light, from the sun's side of the sky: the ground's own relief (stronger from afar), and what stands on it with its shadow
     far = 1 if z >= 11 else 2 ** ((11 - z) * 0.42)
-    relief = (ground - made * smooth) * far + lift * (0.16 + 0.84 * fade(px, 5, 1.5)) + (fine - 0.5) * 1.6 * fade(px, 40, 12) * (1 - smooth)
+    relief = ground * far + lift * 0.2 + (fine - 0.5) * (1.6 - 1.1 * built) * fade(px, 40, 12)
     gy, gx = np.gradient(relief, px * k)
+    if built.any():                                      # (streets are level: a town lies on the known slopes, not on made-up ridges)
+        gx, gy = gx + (hx * far - gx) * 0.7 * built, gy + (hy * far - gy) * 0.7 * built
     side = -0.62 if east else 0.62
     lit = (side * gx + 0.45 * gy + 0.95) / np.sqrt(1 + gx * gx + gy * gy)      # rows go south: +gy faces north
     shade = np.clip(0.34 + 0.7 * lit, 0.26, 1.36)
-    if px < 4 and lift.any():
-        dark_ = zero
-        for q in range(1, 6):                            # how high something towards the sun stands over the ray to here
-            m = int(round(q * 3.2 / (px * k)))
-            if m < 1 or m >= pad:
-                continue
-            up = np.zeros_like(lift)
-            a, b_ = (slice(m, None), slice(None, -m)) if not east else (slice(None, -m), slice(m, None))
-            up[m // 2:, a] = lift[:lift.shape[0] - m // 2, b_]
-            dark_ = np.maximum(dark_, _step(up - q * 3.2 * 0.85 - lift, 0.0, 1.2))
-        shade = shade * (1 - 0.42 * dark_ * fade(px, 4, 2))
-    if built.any():                                      # (small roofs are half shade: a town seen from far is as bright as from near)
-        shade = shade * (1 + 0.14 * built * fade(px, 15, 10) * (1 - fade(px, 4, 1.5)))
     rgb = rgb * shade[..., None] * np.array((1.02, 1.0, 0.97), dtype=np.float32)
     if dark:
         rgb = rgb * np.array((0.34, 0.40, 0.50), dtype=np.float32)
@@ -337,15 +294,15 @@ def water(shore: np.ndarray, z: int, x: int, y: int, size: int, dark: bool, dept
     d = d + (np.minimum(d, 2 + shore * 0.25) - d) * (1 - _step(shore, 0.3 * sees, 0.95 * sees)) if px < 60 else d      # (the known depths are kilometres apart: at the very shore it is shallow)
     warm = 1 - _step(np.broadcast_to(al, shore.shape), 24, 40)
     shoal = _mix(np.broadcast_to(np.array((72, 108, 108), dtype=np.float32), shape3), (78, 150, 150), warm)
-    rgb = _mix(shoal, (30, 66, 92), _step(np.sqrt(d), 1.0, 5.5))
-    rgb = _mix(rgb, (17, 40, 68), _step(d, 25, 420))
+    rgb = _mix(shoal, (52, 102, 126), _step(np.sqrt(d), 1.0, 5.5))
+    rgb = _mix(rgb, (38, 80, 112), _step(d, 25, 420))
     if sea is not None:
-        rgb = rgb * sea[..., None] + np.array((38, 68, 82), dtype=np.float32) * (1 - sea[..., None])
-    rgb = rgb * (0.93 + 0.14 * rough(X, Y, 2600, 91, px, 3))[..., None]
+        rgb = rgb * sea[..., None] + np.array((58, 98, 114), dtype=np.float32) * (1 - sea[..., None])
+    rgb = rgb * (0.88 + 0.24 * rough(X, Y, 2600, 91, px, 4))[..., None]
     f = fade(px, 16, 5)
     if f > 0:
         warp = rough(X, Y, 300, 95, px, 3) * 120
-        swell = 0.05 * np.sin((X * 0.5 + Y * 0.86 + warp) * 2 * math.pi / 46) + 0.07 * (rough(X, Y, 26, 97, px, 3) - 0.5)
+        swell = 0.03 * np.sin((X * 0.5 + Y * 0.86 + warp) * 2 * math.pi / 46) + 0.16 * (rough(X, Y, 34, 97, px, 5) - 0.5)
         rgb = rgb * (1 + f * swell)[..., None]
         foam = np.exp(-shore / 5.0) * 0.6 + (rough(X, Y, 14, 99, px, 2) > 0.5) * np.exp(-shore / 14.0) * 0.35
         rgb = _mix(rgb, (222, 230, 228), np.clip(foam, 0, 1) * f * (1 if sea is None else 0.25 + 0.75 * sea))

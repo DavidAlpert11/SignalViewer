@@ -26,7 +26,7 @@ export default function MapLayers({ where, areaOf }: {
   const netOff = useApp((s) => s.offlineOnly || s.offlineForced);
   const forced = useApp((s) => s.offlineForced);
   const dark = useApp((s) => s.theme) === "dark";
-  const borders = useApp((s) => s.geoBorders), photoOn = useApp((s) => s.geoPhoto);
+  const borders = useApp((s) => s.geoBorders), photoOn = useApp((s) => s.geoPhoto), landLines = useApp((s) => s.geoLandLines);
   const mine = useMyMaps();
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<"keep" | "add" | null>(null);
@@ -110,8 +110,10 @@ export default function MapLayers({ where, areaOf }: {
           </div>
           {(isOwnBase(shown) || isPhotoBase(shown)) && (
             <label className="acheck ml-borders" title={t("geoBordersHint")}>
-              <input type="checkbox" checked={borders} onChange={(e) => useApp.setState({ geoBorders: e.target.checked })} />{t("geoBorders")}</label>
+              <input type="checkbox" checked={borders} onChange={(e) => useApp.setState({ geoBorders: e.target.checked })} />{t(shown === "land" ? "geoNames" : "geoBorders")}</label>
           )}
+          {shown === "land" && <label className="acheck ml-lines">
+            <input type="checkbox" checked={landLines} disabled={!borders} onChange={(e) => useApp.setState({ geoLandLines: e.target.checked })} />{t("geoBorders")}</label>}
           {isOwnBase(shown) && <label className="acheck ml-photo" title={t("mlPhotoHint")}>
             <input type="checkbox" checked={photoOn} onChange={(e) => useApp.setState({ geoPhoto: e.target.checked })} />{t("mlPhoto")}</label>}
           <p className="ml-note">{t(netOff ? "mlOffNote" : "mlOnlineNote")}</p>

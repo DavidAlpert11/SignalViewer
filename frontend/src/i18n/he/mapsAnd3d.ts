@@ -12,6 +12,7 @@ export const he: typeof en = {
   placeDocuments: "מסמכים",
   placeDownloads: "הורדות",
   placeLab: "קבצי המעבדה",
+  geoNames: "שמות מקומות",
   geoBorders: "גבולות",
   geoBordersHint: "גבולות מדינות ושמות מדינות ויישובים מעל המפה הלא-מקוונת ותצלומי הלוויין - עובד גם בלי אינטרנט; במפות הרחוב הגבולות והשמות הם של המפה עצמה",
   geoLayerHintOff: "שכבת מפה. 'לעולם לא להשתמש ברשת' פעיל (הגדרות): השכבות המקוונות כבויות והמפה הלא-מקוונת מוצגת.",
@@ -90,7 +91,7 @@ export const he: typeof en = {
   objAltRef: "הגובה הוא",
   objAltMsl: "מעל פני הים",
   objAltHome: "מעל נקודת ההמראה",
-  objAltAgl: "מעל הקרקע",
+  objAltAgl: "מעל הקרקע", objAltCoarse: "גובה הקרקע כאן ידוע רק כל {d}. הוא נוסף לגבהים האלה, ולכן הגובה במפה ובייצוא הוא בקירוב.",
   objects: "אובייקטים",
   // N7: primary / secondary and what is between them
   // L11: תמונת המפה והעמוד העצמאי שלה

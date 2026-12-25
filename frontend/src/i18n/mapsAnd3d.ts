@@ -11,6 +11,7 @@ export const en = {
   placeDocuments: "Documents",
   placeDownloads: "Downloads",
   placeLab: "Lab files",
+  geoNames: "Names of places",
   geoBorders: "Borders",
   geoBordersHint: "Country borders and the names of countries and places over the offline map and the satellite photos - they work with no internet; the street maps show their own",
   geoLayerHintOff: "Map layer. Never use the network is on (Settings): the online layers are off and the offline map is drawn.",
@@ -89,7 +90,7 @@ export const en = {
   objAltRef: "Altitude is",
   objAltMsl: "above sea level",
   objAltHome: "above the take-off point",
-  objAltAgl: "above the ground",
+  objAltAgl: "above the ground", objAltCoarse: "The height of the ground here is known only every {d}. It is added to these heights, so the altitude on the map and in an export is approximate.",
   objects: "Objects",
   // N7: primary / secondary and what is between them
   // L11: the map's picture and its standalone page

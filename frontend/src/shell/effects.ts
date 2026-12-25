@@ -122,7 +122,7 @@ export function useRestoreAndAutosave(): React.MutableRefObject<boolean> {
   const logMarkers = useApp((s) => s.logMarkers);
   const findingMarksOn = useApp((s) => s.findingMarksOn);
   const geoBase = useApp((s) => s.geoBase);
-  const geoBorders = useApp((s) => s.geoBorders), geoPhoto = useApp((s) => s.geoPhoto);
+  const geoBorders = useApp((s) => s.geoBorders), geoPhoto = useApp((s) => s.geoPhoto), geoLandLines = useApp((s) => s.geoLandLines);
   const sessionPath = useApp((s) => s.sessionPath);
   const unsaved = useApp((s) => s.wsRev !== s.savedRev);
   useEffect(() => {
@@ -131,7 +131,7 @@ export function useRestoreAndAutosave(): React.MutableRefObject<boolean> {
     if (useApp.getState().lastWork && !runs.length) return;
     const h = window.setTimeout(() => { api.putAutosave({ ...currentState(), sessionPath, unsaved }).then(autosaveKept, autosaveFailed); }, 800);
     return () => window.clearTimeout(h);
-  }, [ws, runs, theme, lang, uiScale, liveAutoStop, liveNewFiles, logMarkers, findingMarksOn, geoBase, geoBorders, geoPhoto, sessionPath, unsaved]);
+  }, [ws, runs, theme, lang, uiScale, liveAutoStop, liveNewFiles, logMarkers, findingMarksOn, geoBase, geoBorders, geoPhoto, geoLandLines, sessionPath, unsaved]);
   // the zoom and the cursors are in the autosave too (its `view`): followed without rendering the app again on each
   // frame of a playback (the cursor moves then), written once they rest
   useEffect(() => {
