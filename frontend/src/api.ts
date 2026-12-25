@@ -359,8 +359,12 @@ export interface FsEntry { name: string; path: string; dir: boolean; size?: numb
 export interface LimitResult { lo: number | null; hi: number | null; samples: number; pass: boolean; violations: number;
   timeOutside: number; first: number | null; worst: number | null; worstT: number | null; spans: [number, number][] }
 export interface TplSignal { limits?: { lo?: number | null; hi?: number | null }; name: string; slot?: string; color?: string; width?: number; scale?: number; offset?: number;
-  state?: boolean; tOffset?: number; label?: string; /** UR2: on the plot's right axis */ axis?: "right" }
-export interface TplPlot { title: string; mode?: string; xSignal?: string | null; xSlot?: string; xyAlign?: string; fftWindow?: string; fftMethod?: string;
+  state?: boolean; tOffset?: number; label?: string; /** UR2: on the plot's right axis */ axis?: "right";
+  /** its style, chosen by hand */ lineStyle?: import("./store/model").LineStyle }
+/** what a map's Tools (and a plain 3D plot's bar) draw on it - kept as they are */
+export type TplMapLook = Pick<import("./store/model").Plot, "relief" | "curtain" | "attitudeTrack" | "partsStill" | "relLines" | "relHidden" | "relFolded" | "errorSurface" | "showProfile" | "showReadout"
+  | "showEvents" | "display" | "mapUp" | "xyzEqual" | "xyzFlipZ" | "ownBand">;
+export interface TplPlot extends TplMapLook { title: string; mode?: string; xSignal?: string | null; xSlot?: string; xyAlign?: string; fftWindow?: string; fftMethod?: string;
   fftLog?: boolean; fftFilters?: boolean; specN?: number; caption?: string; ylim?: [number, number] | null; signals: TplSignal[]; objects?: TplObject[];
   /** MT1 / N5: the map's own trail; N11: the attitude view's camera */
   tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
@@ -385,25 +389,25 @@ export interface TplObject { name: string; kind: string; color?: string; roles: 
   /** UR2: the track coloured by a signal (a mode lane, a speed) - named like a role */
   trackColor?: "state" | "value"; colorSig?: { name: string; slot?: string };
   /** N10: a point aimed at, drawn as points */
-  aim?: "target" | "impact" | "waypoint" | "command" }
+  aim?: "target" | "impact" | "waypoint" | "command"; kindSet?: boolean }
 export interface TplTab { name: string; rows: number; cols: number; rowSizes?: number[]; colSizes?: number[]; linkX?: boolean;
-  linkY?: boolean; lanes?: { name: string; slot?: string }[]; plots: TplPlot[] }
+  linkY?: boolean; runLine?: "hidden" | "shown"; lanes?: { name: string; slot?: string }[]; plots: TplPlot[] }
 /** A file the template takes. file / path: the file it was saved from (to find the same file again when opened). */
 export interface TplSlot { id: string; name: string; formats?: string[]; file?: string; path?: string }
 /** A template tab with real signal ids for the open files (/api/templates/resolve). */
 interface ResolvedTab {
-  name: string; rows: number; cols: number; rowSizes?: number[] | null; colSizes?: number[] | null; linkX?: boolean; linkY?: boolean | null;
+  name: string; rows: number; cols: number; rowSizes?: number[] | null; colSizes?: number[] | null; linkX?: boolean; linkY?: boolean | null; runLine?: "hidden" | "shown" | null;
   sharedStates?: string[] | null;
-  plots: { title: string; mode?: string; xSignal?: string | null; xyAlign?: string; fftWindow?: string; fftMethod?: string; fftLog?: boolean; fftFilters?: boolean;
+  plots: (TplMapLook & { title: string; mode?: string; xSignal?: string | null; xyAlign?: string; fftWindow?: string; fftMethod?: string; fftLog?: boolean; fftFilters?: boolean;
     specN?: number; caption?: string; ylim?: [number, number] | null; tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
     histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
     legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { sig: string; unit: "rpm" | "hz"; blades?: number };
     signals: { sig: string; color: string | null; width?: number; scale?: number; offset?: number; state?: boolean | null; tOffset?: number | null;
-      label?: string | null; limits?: { lo?: number | null; hi?: number | null }; axis?: "right" }[];
-    objects?: { name: string; kind?: string; color?: string | null; lat: string; lon: string; alt?: string | null; yaw?: string | null; pitch?: string | null;
+      label?: string | null; limits?: { lo?: number | null; hi?: number | null }; axis?: "right"; lineStyle?: TplSignal["lineStyle"] }[];
+    objects?: { name: string; kind?: string; kindSet?: boolean; color?: string | null; lat: string; lon: string; alt?: string | null; yaw?: string | null; pitch?: string | null;
       roll?: string | null; qw?: string | null; qx?: string | null; qy?: string | null; qz?: string | null; angleUnit?: string; altRef?: string;
       trail?: boolean; size?: number; cls?: MapObject["cls"]; track?: MapObject["track"]; attitudeSource?: "motion"; minSpeed?: number;
-      trackColor?: MapObject["trackColor"]; colorSig?: string | null; aim?: MapObject["aim"] }[] }[];
+      trackColor?: MapObject["trackColor"]; colorSig?: string | null; aim?: MapObject["aim"] }[] })[];
 }
 /** A condition kept in a template (by signal NAME, so it holds in any file that has the names). */
 export interface TplCondition { id: string; name: string; color: string; text: string; exit?: string; minDur?: number; mergeGap?: number;
@@ -886,7 +890,7 @@ export const api = {
     call<{ templates: import("./investigationKinds").CaseTemplate[] }>("/api/investigations/mine", { templates }, "PUT"),
   exportConditions: (path: string, conditions: SavedCondition[]) => call<{ path: string; conditions: number }>("/api/conditions/export", { path, conditions }),
   importConditions: (path: string) => call<{ conditions: SavedCondition[] }>("/api/conditions/import", { path }),
-  importPlaces: (path: string) => call<{ places: import("./store").Place[]; skipped: number }>("/api/places/import", { path }),
+  importPlaces: (path: string) => call<{ places: import("./store").Place[]; skipped: number; site?: boolean }>("/api/places/import", { path }),
   exportPlaces: (path: string, places: import("./store").Place[], title = "") => call<{ path: string; places: number }>("/api/places/export", { path, places, title }),
   parsePlace: (q: string) => call<{ ok: boolean; lat?: number; lon?: number }>(`/api/places/parse?q=${encodeURIComponent(q)}`),
   groundAt: (lat: number, lon: number) => call<{ ground: number | null }>(`/api/ground?lat=${lat}&lon=${lon}`),

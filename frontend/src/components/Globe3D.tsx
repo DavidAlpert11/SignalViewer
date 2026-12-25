@@ -37,6 +37,7 @@ import { markNoPosition } from "../noPosition";
 import FlightDisplay from "./FlightDisplay";
 import MiniMap from "./MiniMap";
 import { errorAlong, errorColor } from "../relation";
+import { loadRunModes } from "../runModes";
 import { anglesAt, movingRun, shownKind, statedReach } from "../movingParts";
 import { poleOf, reachOf, sceneOf } from "../sceneSize";
 import { depthOf, reliefLines, sideOf, sideRange } from "../relief";
@@ -130,7 +131,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   /* what the models, lines and labels are built from: they are rebuilt only when this changes - not
      for every change of the plot (time of its own, camera, primary object...), which gives a new
      objects array each time and made the models vanish while they loaded again */
-  const objLook = objects.map((o) => [o.id, o.kind, o.color, o.name, o.size, o.trail, o.altRef, angleUnitOf(o, allObjs), o.track, derivedAttitude(o, allObjs)].join(":")).join("|");
+  const kindKey = objects.map((o) => `${o.kind}${o.kindSet ? "!" : ""}`).join("|");
+  const objLook = objects.map((o) => [o.id, o.kind, o.kindSet ? 1 : 0, o.color, o.name, o.size, o.trail, o.altRef, angleUnitOf(o, allObjs), o.track, derivedAttitude(o, allObjs)].join(":")).join("|");
   const [tracks, setTracks] = useState<Record<string, Track3>>({});
   const moving = useRef<Map<string, MovingParts>>(new Map());
   // INS-L: how large the scene is - the poles and the models follow it (sceneSize.ts)
@@ -191,6 +193,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   /* ------------------------------------------------------------- the globe */
   useEffect(() => {
     let alive = true;
+    let late = 0;                                       // (the camera's wait for the ground, below - it holds the whole view)
     const mats = linkMats.current;                     // (the same map for the whole life of the view)
     if (!hasWebGL()) {                                  // no point loading CesiumJS: the still picture instead
       setFailed("WebGL is not available in this browser.");
@@ -282,7 +285,6 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         // INS-L, a ground that is under it: beside a small site the camera is lower than the coarse hill, and was lifted 200 m
         const cc = w.scene.screenSpaceCameraController;
         cc.enableCollisionDetection = false;
-        let late = 0;
         const solid = () => {
           if (w.isDestroyed() || cc.enableCollisionDetection) return;
           window.clearTimeout(late);
@@ -300,6 +302,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     }).catch((e) => { if (alive) { setFailed(String((e as Error).message || e)); onLoading(false); } });
     return () => {
       alive = false;
+      window.clearTimeout(late);                        // else a closed map - its scene, tiles and models - stayed in memory for 20 s more
       const w = widgetRef.current;
       widgetRef.current = null;
       if (handlerRef.current && !handlerRef.current.isDestroyed()) handlerRef.current.destroy();   // its listeners on the document
@@ -324,7 +327,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // M5: the sky is the plot's own background (a token); the globe under the tiles a neutral land
     const plotBg = getComputedStyle(document.documentElement).getPropertyValue("--plot-bg").trim();
     w.scene.backgroundColor = cz.Color.fromCssColorString(plotBg || (dark ? "#0b1016" : "#ffffff"));
-    w.scene.globe.baseColor = cz.Color.fromCssColorString(dark ? "#232c2b" : "#dfe4da");     // (a quiet land: what is seen until the map's own tiles come)
+    const land = getComputedStyle(document.documentElement).getPropertyValue("--map-land").trim();
+    w.scene.globe.baseColor = cz.Color.fromCssColorString(land || (dark ? "#232c2b" : "#dfe4da"));     // (what is seen until the map's own tiles come)
     const merc = new cz.WebMercatorTilingScheme();
     const off = dark ? "offline_topo_dark" : "offline_topo";
     const offCredit = "Natural Earth · Terrain Tiles (Mapzen: SRTM, GMTED2010, ETOPO1) · © OpenStreetMap contributors";
@@ -338,19 +342,36 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         maximumLevel: layerMaxZoom(online), tilingScheme: merc, ...(isMyMap(online) ? { credit: myMapAttribution(online) } : online === "land" ? { credit: t("mlLandCredit") } : {}) }));
     }
     // while the first tiles come, the globe enlarges the whole world's: one pixel of a road or a border filled the screen in
-    // orange or lilac. The map is shown once they are here (or after 20 s, whatever has come)
+    // orange or lilac. The map is shown once they are here (or when none came for 20 s; on a slow computer they come for longer - never past a minute)
     const show = () => { for (let i = 0; i < w.imageryLayers.length; i++) w.imageryLayers.get(i).alpha = 1; mapIn.current = true; w.scene.requestRender(); };
     let late = 0, off2 = () => {};
     if (!mapIn.current) {
       for (let i = 0; i < w.imageryLayers.length; i++) w.imageryLayers.get(i).alpha = 0;
       const done = () => { off2(); window.clearTimeout(late); if (!w.isDestroyed()) show(); };
-      off2 = w.scene.globe.tileLoadProgressEvent.addEventListener((left: number) => { if (left === 0 && scene3.current.fitted) done(); });
-      late = window.setTimeout(done, 20000);
+      const t0 = performance.now(), wait = () => { window.clearTimeout(late); late = window.setTimeout(done, Math.max(0, Math.min(20000, t0 + 60000 - performance.now()))); };
+      off2 = w.scene.globe.tileLoadProgressEvent.addEventListener((left: number) => { if (left === 0 && framed.current) done(); else wait(); });
+      wait();
     }
     w.scene.requestRender();
     return () => { off2(); window.clearTimeout(late); };
   }, [cz, base, theme, bordersInMap, countries, lightMode, t]);
   const mapIn = useRef(false);                          // the map's own tiles have been here once
+  const tracksRead = useRef(false), framed = useRef(false);  // the tracks were read; the camera stands where it begins (on them, or there is nothing to fit)
+  /* until then the camera saw the whole earth from far: a white pane with the names of countries on nothing. The canvas is
+     seen from the first frame that has ground in it (or after 20 s, whatever has come) */
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    const w = widgetRef.current;
+    if (!cz || !w || arrived) return;
+    const look = () => {
+      if (!framed.current) return;
+      const ray = w.camera.getPickRay(new cz.Cartesian2(w.canvas.clientWidth / 2, w.canvas.clientHeight / 2));
+      if (ray && w.scene.globe.pick(ray, w.scene)) setArrived(true);
+    };
+    const off = w.scene.postRender.addEventListener(look);
+    const late = window.setTimeout(() => setArrived(true), 20000);
+    return () => { off(); window.clearTimeout(late); };
+  }, [cz, arrived]);
 
   /* FI 5b: the names (labels) and, over a photo, the borders as a layer of their own on top of it - added and
      taken away by themselves */
@@ -377,7 +398,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       for (const c of [scene3.current.eventLabels, placeGfx.current.labels]) if (c) for (let i = 0; i < c.length; i++) add(c.get(i));
       return out;
     };
-    const stop = globeNames(cz, w, { countries, places: mapPlaces ?? [], lang, ink, family: getComputedStyle(document.body).fontFamily, max: lightMode ? 60 : 90, taken,
+    const stop = globeNames(cz, w, { countries, places: mapPlaces ?? [], lang, ink, family: getComputedStyle(document.body).fontFamily, max: lightMode ? 60 : 90, taken, ready: () => mapIn.current,
       onShown: (names, zoom, ms) => { const h = hook.__svGlobeBorders; if (h) { h.names = names; h.zoom = zoom; h.passMs = Math.max(h.passMs, ms); } } });
     w.scene.requestRender();
     return () => {
@@ -417,17 +438,17 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       // WA-14: the recording's own surfaces, rotors and wheels; none found - the model stands as it is
       const parts = new Map<string, MovingParts>(), asked = new Map<string, Promise<MovingParts | null>>();
       for (const o of shownObjects(plot)) {
-        const run = out[o.id] ? movingRun(o, plot.objects ?? [], open) : null, kind = shownKind(o, open), key = `${run}|${kind}`;
+        const run = out[o.id] && !plot.partsStill ? movingRun(o, plot.objects ?? [], open) : null, kind = shownKind(o, open), key = `${run}|${kind}`;
         if (!run) continue;
         if (!asked.has(key)) asked.set(key, api.moving(run, kind).catch(() => null));
         const got = await asked.get(key)!;
         if (got?.parts.length) parts.set(o.id, got);
       }
-      if (!cancelled) { moving.current = parts; setTracks(out); markNoPosition(shownObjects(plot).map((o) => o.id), empty); }
+      if (!cancelled) { moving.current = parts; tracksRead.current = true; setTracks(out); markNoPosition(shownObjects(plot).map((o) => o.id), empty); }
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [objKey, dataVersion, runsKey, failed]);
+  }, [objKey, dataVersion, runsKey, failed, plot.partsStill, kindKey]);
 
   /* a track coloured by a mode or a value (as on the map) */
   const allRuns = useApp((s) => s.runs);
@@ -717,7 +738,12 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   }, [cz, tracks, objKey, objLook, curtain, along, refId]);
   // WA-7: a recording that is no flight log has its modes from the run's check (chain_answer.py `modes`)
   const refRun = recordingOf(objects.find((x) => x.id === refId)?.lat, useApp.getState().runs) ?? "";
-  const checkModes = useApp((s) => (plot.relief ? s.chainOf[refRun]?.res.answer?.modes : undefined));
+  const chainModes = useApp((s) => (plot.relief ? s.chainOf[refRun]?.res.answer?.modes : undefined));
+  // ... and on a map a person made, once its Events are asked for, from its phase signal (runModes.ts)
+  const ownModes = useApp((s) => s.runModes[refRun]), refInfo = useApp((s) => s.runs.find((r) => r.id === refRun));
+  const wantModes = plot.showEvents === true && !logs[refRun] && !!refInfo, refVersion = refInfo?.version ?? "";
+  useEffect(() => { if (wantModes) void loadRunModes(refRun, refVersion); }, [wantModes, refRun, refVersion]);
+  const checkModes = chainModes?.length ? chainModes : wantModes && ownModes?.version === refVersion ? ownModes.at : undefined;
 
   /* the log's events on the tracks: a mark where the object was at each event (errors red, warnings
      amber, mode changes blue), with its text */
@@ -762,6 +788,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, tracks, objKey, objLook, logs, plot.showEvents, checkModes, refId]);
   const hasEvents = objects.some((o) => (logs[o.lat.slice(0, o.lat.indexOf("/"))]?.events.length ?? 0) > 0);
+  const eventsOn = plot.showEvents ?? (hasEvents || !!chainModes?.length);
+  const canEvents = hasEvents || !!chainModes?.length || !!refInfo?.signals.some((s) => s.labels);      // (a state with names: its changes)
 
   /* P7: the places - a point is its icon on a thin pole from the ground, with its name; a line / an area is
      draped on the ground (ground primitives; in the light mode, for the frame rate, plain lines 2 m over the
@@ -1036,7 +1064,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       const b = placesBounds(placesRef.current);
       if (b) for (const [la, lo] of [[b[0], b[1]], [b[2], b[3]], [b[0], b[3]], [b[2], b[1]]]) pts.push(cz.Cartesian3.fromDegrees(lo, la, 0));
     }
-    if (!pts.length) return;
+    if (!pts.length) { framed.current ||= tracksRead.current; return; }
     const bs = cz.BoundingSphere.fromPoints(pts);
     // the whole flight framed, from the south - FI 2: at the distance the narrower of the view's two angles needs (a
     // wide, short plot sees 33° up and down: 2.6 radii cut a drive's far end), and no farther than that - a 1.5 km
@@ -1048,7 +1076,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     w.camera.flyToBoundingSphere(bs, { duration: fitFlies.current && !reducedMotion() ? 1.2 : 0,
       offset: new cz.HeadingPitchRange(above ? 0 : side ?? 0, cz.Math.toRadians(above ? -90 : side === null ? -35 : -24),
         above || side === null ? fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight) : sideRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, depthOf(refTrack!, side))) });
-    scene3.current.fitted = true;
+    scene3.current.fitted = framed.current = true;
     fitFlies.current = true;                              // P9: every later Fit flies there
     w.scene.requestRender();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1594,7 +1622,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     <div ref={rootRef} className={`globe3d${detached ? " own-time" : ""}`} onDoubleClick={() => { const id = dblObj.current; dblObj.current = null;
         if (id && objects.some((o) => o.id === id)) actions.setMapCamera(plot.id, id); else fitFree(); }} tabIndex={-1} onKeyDown={onKey}
       onPointerDownCapture={(e) => { if (!(e.target as HTMLElement).closest("button, select, input, a")) rootRef.current?.focus({ preventScroll: true }); }}>
-      <div ref={hostRef} className="globe3d-host" />
+      <div ref={hostRef} className={`globe3d-host${arrived ? "" : " arriving"}`} />
       <div ref={creditRef} className="globe3d-credits" />
       {!cz && <div className="plot-empty">{t("globeLoading")}</div>}
       {cz && !objects.length && !places.length && <div className="plot-empty">{emptyText}</div>}
@@ -1610,6 +1638,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           extras={<>
           <button className={`g3-toggle map-along${along ? " on" : ""}`} aria-pressed={along} title={t("mapAlongHint")} onClick={() => actions.updatePlot(plot.id, { attitudeTrack: !along })}>{t("mapAlong")}</button>
           <button className={`g3-toggle map-curtain${curtain ? " on" : ""}`} aria-pressed={curtain} title={t("mapCurtainHint")} onClick={() => actions.updatePlot(plot.id, { curtain: !curtain })}>{t("mapCurtain")}</button>
+          {(moving.current.size > 0 || plot.partsStill) && <button className={`g3-toggle map-parts${plot.partsStill ? "" : " on"}`} aria-pressed={!plot.partsStill} title={t("mapPartsHint")}
+            onClick={() => actions.updatePlot(plot.id, { partsStill: plot.partsStill ? undefined : true })}>{t("mapParts")}</button>}
           {objects.length > 2 && (() => {
             // a third object: a second dashed line from the reference (the compared one is chosen in the picker)
             const sec = pairOf(plot).secondary;
@@ -1626,8 +1656,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           {/* P9: the flight display of the object the camera is on */}
           {centred && <button className={`g3-toggle g3-display${dispOn ? " on" : ""}`} aria-pressed={dispOn} title={t("g3DisplayHint")}
             onClick={() => actions.updatePlot(plot.id, { display: !dispOn })}>{t("g3Display")}</button>}
-          {hasEvents && <button className={`g3-toggle${plot.showEvents !== false ? " on" : ""}`} aria-pressed={plot.showEvents !== false}
-            onClick={() => actions.updatePlot(plot.id, { showEvents: plot.showEvents === false })} title={t("g3EventsHint")}>{t("g3Events")}</button>}
+          {canEvents && <button className={`g3-toggle g3-events${eventsOn ? " on" : ""}`} aria-pressed={eventsOn}
+            onClick={() => actions.updatePlot(plot.id, { showEvents: !eventsOn })} title={t("g3EventsHint")}>{t("g3Events")}</button>}
           <button className={`g3-toggle${measuring ? " on" : ""}`} aria-pressed={measuring} title={t("g3MeasureHint")}
             onClick={() => { setMeasuring(!measuring); setMeasurePts([]); }}>{t("g3Measure")}</button>
           <span className="g3-seg" role="radiogroup" aria-label={t("g3Time")}>
@@ -1716,7 +1746,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             ))}
           </div>
         </DockCard>)}
-        {cz && widgetRef.current && <MapScale cz={cz} widget={widgetRef.current} onAbove={setAbove} />}
+        {cz && arrived && widgetRef.current && <MapScale cz={cz} widget={widgetRef.current} onAbove={setAbove} />}
         {lightMode && <div className="globe3d-light" title={t("globeLightHint")}>{t("globeLight")}</div>}
       </div>
       <div className={`map-dock map-dock-end${small ? " small" : ""}`}>

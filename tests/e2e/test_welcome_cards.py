@@ -557,7 +557,12 @@ def test_the_can_bus_fault_is_shown_between_two_cursors(pg):
     pg.wait_for_function("""(() => { const us = [...document.querySelectorAll('.grid .plot .u-over')]; return us.length >= 2; })()""")
     assert S(pg, "Object.values(s.ranges || {}).filter((r) => r && r[0] === 90 && r[1] === 130).length") >= 1
     _next(pg, "Open the report")
-    _report_filled(pg, val("8,000"), val("1,585"), "Front wheel speeds agree within 5 km/h", "2.06 km travelled")
+    _report_filled(pg, val("8,000"), val("1,585"), "Front wheel speeds agree within 5 km/h")
+    # the drive's length by its GPS (the wheels' speed gives the same). It was also a line of *What to look at*, the seven
+    # worst findings: since what stands out is found (WA-8), the wheel's drop at 95 s is one of them, in its place
+    pg.wait_for_function("""(() => { const d = new DOMParser().parseFromString(window.__sv.state().reportPreviewHtml, 'text/html');
+      return [...d.querySelectorAll('tr')].some((r) => /^Distance travelled\\s*2\\.06 km/.test(r.textContent.trim())); })()""", timeout=30000)
+    preview_has(pg, "gone and back at 95.0 s")
 
 
 def test_the_report_is_read_kept_as_a_template_and_takes_a_sweeps_table(pg):

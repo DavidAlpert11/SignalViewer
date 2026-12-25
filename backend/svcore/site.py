@@ -39,6 +39,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -283,6 +284,16 @@ def load(path: str) -> Dict[str, Any]:
     return site
 
 
+def is_site_file(path: str) -> bool:
+    """A JSON file with a site's own lists (never GeoJSON, which says its `type`)."""
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return False
+    return isinstance(doc, dict) and "type" not in doc and any(isinstance(doc.get(k), list) for k in ("structures", "points", "models"))
+
+
 def with_models(site: Optional[Dict[str, Any]], models: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     """The site with more models in it (`clean`'s own dicts: placed by hand); none: a site of these alone."""
     return {**(site or clean({"models": [dict(m) for m in models]})), "models": [*((site or {}).get("models") or []), *models], "placed": len(models)}
@@ -306,6 +317,16 @@ def places(site: Dict[str, Any], key: str = "site") -> List[Dict[str, Any]]:
     for k, q in enumerate(site["points"]):
         out.append({"id": f"{key}-p{k}"[:40], "name": q["name"], "kind": "point", "lat": q["lat"], "lon": q["lon"], "alt": q["alt"],
                     "icon": "camera", "color": COLOR_POINT})
+    return out
+
+
+def file_places(site: Dict[str, Any], path: str) -> List[Dict[str, Any]]:
+    """A site file's places as the app adds them to the map: ids by its folder's name (the same file twice adds nothing)."""
+    out = places(site, "site-" + re.sub(r"[^a-z0-9]+", "-", os.path.basename(os.path.dirname(path)).lower())[:20])
+    if any(m.get("look") for m in site.get("models") or []):
+        # IN9: a model that only shows the structure stands inside the bodies the checks use - in the app the bodies
+        # are then there but not drawn (their eye in the Places panel), so the model is what is seen
+        return [{**q, "hidden": True} if q["kind"] == "area" else q for q in out]
     return out
 
 

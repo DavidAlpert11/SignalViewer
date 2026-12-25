@@ -16,9 +16,9 @@ export function movingRun(o: MapObject, all: MapObject[], runs: Runs = []): stri
 }
 
 /** The model an object is drawn with: the kind it was set to - and while it is the default "aircraft" (nobody's choice), what
- *  its recording's names suggest. Not written into the object: a kind there declares the platform its checks judge by. */
-export function shownKind(o: Pick<MapObject, "kind" | "lat">, runs: { id: string; vehicle?: string; signals?: { id: string; sources?: string[] }[] }[]): ObjectKind {
-  if (o.kind !== "aircraft") return o.kind;
+ *  its recording's names suggest (`kindSet`: an aircraft chosen in the object's dialog stays one). Not written into the object: a kind there declares the platform its checks judge by. */
+export function shownKind(o: Pick<MapObject, "kind" | "kindSet" | "lat">, runs: { id: string; vehicle?: string; signals?: { id: string; sources?: string[] }[] }[]): ObjectKind {
+  if (o.kind !== "aircraft" || o.kindSet) return o.kind;
   return (runs.find((r) => r.id === recordingOf(o.lat, runs.map((x) => ({ id: x.id, signals: x.signals ?? [] }))))?.vehicle as ObjectKind | undefined) ?? "aircraft";
 }
 

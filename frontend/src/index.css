@@ -42,6 +42,7 @@
   --warn: #e3b341; --warn-soft: rgba(227, 179, 65, .10);   /* a warning is not the cursor */
   --danger: #ef6b73; --danger-soft: rgba(239, 107, 115, .10);
   --plot-bg: #0b1016;
+  --map-land: #232c2b;   /* the map before its own tiles come: a quiet land */
   /* what the app draws over a map (2D and 3D): country borders with their halo, place and country names;
      --map-photo-*: over a satellite photo (dark in both themes) - a warm border, light names */
   --map-border: rgba(214, 196, 245, .9); --map-border-halo: rgba(0, 0, 0, .45);
@@ -83,6 +84,7 @@
   --warn: #855d00; --warn-soft: rgba(191, 135, 0, .10);
   --danger: #b9343e; --danger-soft: rgba(198, 58, 68, .08);
   --plot-bg: #ffffff;
+  --map-land: #dfe4da;
   --map-border: rgba(118, 62, 160, .9); --map-border-halo: rgba(255, 255, 255, .75);
   --map-name: #24292f; --map-name-halo: rgba(255, 255, 255, .92); --map-country: #4a4f57;
   --map-photo-border: rgba(255, 226, 140, .95); --map-photo-border-halo: rgba(0, 0, 0, .45);

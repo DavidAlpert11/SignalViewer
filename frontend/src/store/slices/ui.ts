@@ -92,6 +92,8 @@ export interface UiSlice {
   /** WA-6: each checked recording's chain as the server answered it (its language, the file's version) - never saved */
   /** changes when the structures to keep away from did (siteModels.ts): what was judged against them is asked again */
   siteModelsKey: number;
+  /** each recording's changes of mode for the map (runModes.ts), of this version of the file - never saved */
+  runModes: Record<string, { version: string; at: import("../../runModes").ModeAt[] }>;
   chainOf: Record<string, { lang: string; version: string; res: import("../../api").ChainResult }>;
   /** AU4: Help -> Name your signals */
   namingOpen: boolean;
@@ -353,6 +355,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   placeEdit: null,
   objSuggestHidden: [],
   foundDone: [],
+  runModes: {},
   chainOf: {},
   siteModelsKey: 0,
   namingOpen: false,

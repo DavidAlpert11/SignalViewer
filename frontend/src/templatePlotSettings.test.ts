@@ -21,6 +21,23 @@ test("a plot's bins, bands, spectrogram top, limits, legend and order marks go i
   for (const k of ["histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW", "fftOrders"]) expect(q).not.toHaveProperty(k);
 });
 
+test("what a map's Tools draw on it, a line's style and the line over the tab go into the template - only those set", () => {
+  reset([run("a", ["lat", "lon", "vib"])]);
+  const tab = useApp.getState().ws.tabs[0], id = tab.plots[0].id;
+  const look = { curtain: true, attitudeTrack: true, partsStill: true, relLines: "all" as const, relHidden: true, errorSurface: false, showProfile: true, showReadout: false, showEvents: true, mapUp: "track" as const };
+  actions.updatePlot(id, { mode: "3d", ...look, objects: [{ id: "o", name: "A", kind: "aircraft", kindSet: true, color: "#000000", lat: "a/lat", lon: "a/lon" }],
+    signals: [{ sig: "a/vib", color: "#000000", width: 1, scale: 1, offset: 0, lineStyle: "dot" }] });
+  actions.setRunLine(tab.id, "shown");
+  const t = templateFromTabs(useApp.getState().ws.tabs, "T").template.tabs[0];
+  expect(t.runLine).toBe("shown");
+  expect(t.plots[0]).toMatchObject({ ...look, objects: [{ kind: "aircraft", kindSet: true }], signals: [{ lineStyle: "dot" }] });
+  reset([run("a", ["vib"])]);
+  actions.updatePlot(useApp.getState().ws.tabs[0].plots[0].id, { signals: [{ sig: "a/vib", color: "#000000", width: 1, scale: 1, offset: 0 }] });
+  const q = templateFromTabs(useApp.getState().ws.tabs, "T").template.tabs[0];
+  expect(q).not.toHaveProperty("runLine");
+  for (const k of Object.keys(look)) expect(q.plots[0]).not.toHaveProperty(k);
+});
+
 test("REV B1: the groups of signals go into the template by name on their slot, other files' signals left out", () => {
   reset([run("a", ["vib", "rpm [rpm]", "egt"]), run("b", ["x"])]);
   const id = useApp.getState().ws.tabs[0].plots[0].id;

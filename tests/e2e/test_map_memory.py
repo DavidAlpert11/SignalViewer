@@ -43,7 +43,9 @@ def _close_files(pg):
     pg.evaluate("""async () => { for (const r of await (await fetch('/api/runs')).json())
       if (r.format !== 'derived') await fetch('/api/runs/' + r.id, { method: 'DELETE' });
       window.__sv.setState({ runs: [] }); }""")
-    pg.wait_for_selector(".ex-card")
+    # never wait_for_selector here: it hands back the element, and each handle kept a whole closed start screen alive (0.3 MB
+    # of the measured rise was the test's own - a heap snapshot's "DevTools console" root)
+    pg.wait_for_function("!!document.querySelector('.ex-card')")
 
 
 def _open_map(pg, ex):
@@ -80,6 +82,15 @@ def test_opening_and_closing_a_map_keeps_memory_flat(env, gl_browser, full):
         heaps.append(_heap_mb(cdp))
         after = pg.evaluate("window.__svProbe()")
         assert after["widgets"] == 0 and after["gl"] == 0, after    # no context left alive once the map is closed
+        # ... nor kept, though lost, by a cache or a timer (a grid's index buffers, the 20 s wait for the ground): the last
+        # one or two only - Cesium's own scratch objects, the browser
+        end = time.time() + 10
+        while pg.evaluate("window.__svProbe()")["glHeld"] > 2 and time.time() < end:
+            pg.wait_for_timeout(500)
+            _heap_mb(cdp)
+        assert pg.evaluate("window.__svProbe()")["glHeld"] <= 2, i
+    # the JS heap flat after the first opening. What still rises (1.5 - 3 MB, falling off) is compiled code and the browser's
+    # record of the page's requests; it was 4 - 15 while a closed map was held for 20 s by a timer
     assert heaps[-1] - heaps[1] < 8, heaps                          # the JS heap flat after the first opening
     assert not errors, errors
     ctx.close()
