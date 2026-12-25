@@ -28,12 +28,25 @@ def bare(cells: pd.Series) -> pd.Series:
     return cells.dropna().astype(str).astype(object).str.strip().map(lambda x: m[1] if (m := _ALONE.fullmatch(x)) else x)
 
 
+MANY = 20_000                # more cells than this are looked at closely only when one of a sample is written as a number
+
+
+def all_names(cells: pd.Series) -> bool:
+    """Many cells, and none of 2,000 taken all along them begins as a number does: names (run_000123), and nothing here needs to read each."""
+    if len(cells) <= MANY:
+        return False
+    some = cells.iloc[:: len(cells) // 2000].dropna().astype(str)
+    return not any(re.match(rf"\s*[(<>]?{_SIGN}\.?\d", x) for x in some)
+
+
 def ungrouped(t: pd.Series, groups: int) -> bool:
     """5448 stands in the column as it is, at least as often as cells like 4.629: whoever wrote it puts no mark between thousands."""
     return int(t.str.fullmatch(r"[-+\u2212]?[1-9]\d{3,}").sum()) >= groups
 
 
 def _sure_of(cells: pd.Series, pattern: "re.Pattern[str]") -> bool:
+    if all_names(cells):
+        return False
     text = cells.dropna().astype(str)
     more = [m[1] for x in text[text.str.contains("\u00b1|/", regex=True)].head(50) if (m := re.search(r"(?:\u00b1|\+\s*/\s*[-\u2212])\s*([\d.,]+)", x))]          # (the tolerance says it too: 8,966 \u00b1 0,2)
     return bool(bare(cells).astype(object).str.fullmatch(pattern).any()) or any(pattern.fullmatch(x) for x in more)
@@ -74,6 +87,8 @@ def sign_of(cells: pd.Series) -> str:
 
 def numbers_of(cells: pd.Series, comma_decimals: bool = False) -> pd.Series:
     """The cells as numbers, NaN where one is none. comma_decimals: another column of the table has decimal commas, so "5,461" is 5.461 here."""
+    if all_names(cells):
+        return pd.to_numeric(cells, errors="coerce")
     if sign := sign_of(cells):
         text = cells.dropna().astype(str).astype(object).str.strip()
         bare = text[text.str.endswith(sign)].str.removesuffix(sign).str.rstrip()

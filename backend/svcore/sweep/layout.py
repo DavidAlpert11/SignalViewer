@@ -174,6 +174,7 @@ def text_columns(df: pd.DataFrame) -> List[int]:
 
 _LIMIT = re.compile(r"\s*(?:(?:upper|lower|spec(?:ification)?|design|customer|req(?:uired)?)[ .-]*)?(?:limits?|spec(?:s|ification)?|targets?|tolerances?|requirements?|required|nominal|lsl|usl|threshold|acceptance|max(?:imum|\.)? allowed|min(?:imum|\.)? allowed|"
                     r"grenzwerte?|soll(?:wert)?|vorgabe|toleranz|\u05d2\u05d1\u05d5\u05dc|\u05d2\u05d1\u05d5\u05dc\u05d5\u05ea|\u05d3\u05e8\u05d9\u05e9\u05d4|\u05de\u05e4\u05e8\u05d8|\u05d9\u05e2\u05d3|\u05e1\u05e3|\u05e1\u05d8\u05d9\u05d9\u05d4 \u05de\u05d5\u05ea\u05e8\u05ea)(?![\w\"]).{0,40}", re.I)
+MOST_WHOLE = 200_000
 FULL = .6                    # a column this much filled is one every run has (every third row may be a mean of its block)
 STATS = (("sum", np.sum), ("mean", np.mean), ("min", np.min), ("max", np.max), ("median", np.median), ("std", lambda v: np.std(v, ddof=1)), ("std", np.std))
 
@@ -241,7 +242,7 @@ def left_out(df: pd.DataFrame, numbers: Callable[[pd.Series], pd.Series]) -> Dic
         few = (~blank).sum(axis=1) <= .7 * np.median((~blank[others]).sum(axis=1))          # (results are missing all over: the rows that have the least)
         gaps = np.asarray([r for r in gaps if r in sure or r >= n - 3 or few[r]], np.int64)
     look = sorted({*map(int, gaps), *said, *ends})
-    if not look:
+    if not look or n > MOST_WHOLE and not said and not len(gaps):       # (a program wrote it)
         return {}
     num = np.full((n, wide), np.nan)
     for i in range(wide):

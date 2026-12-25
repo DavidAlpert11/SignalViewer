@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
-from svcore.number_text import bare, decimal_commas, decimal_points, ungrouped
+from svcore.number_text import all_names, bare, decimal_commas, decimal_points, ungrouped
 from svcore.sweep.layout import text_columns
 
 SAMPLE = 3
@@ -66,6 +66,8 @@ def marks(df: pd.DataFrame, comma: bool, quoted: bool, asked: bool, names: Seque
         kinds = _texts(col)
         if sheet:
             kinds = pd.Series([x for x in kinds if isinstance(x, str)], dtype=object)
+        if all_names(kinds):
+            continue
         t = bare(kinds).astype(object)
         if t.empty:
             continue
