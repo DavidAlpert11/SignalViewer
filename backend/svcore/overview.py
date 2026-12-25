@@ -110,6 +110,10 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
         if tb - ta >= max(2.0, 0.05 * dur) and lo < v < hi and inside(ta, tb) and not at_rest:
             flags.append({"kind": "stuck", "signal": name, "a": ta, "b": tb, "value": float(v), "score": tb - ta})
     # saturated: flat at the very maximum / minimum (>= 0.3 s, >= 10 samples), rarely there (<= 10% of the run)
+    # - and reached at speed: the crest of a slow wave written with a few decimals is flat too, but half its width before
+    # and after it the wave is only a step or two of the last decimal away (a parabola rounded: 2 steps)
+    step_ = np.abs(np.diff(yy))
+    unit_ = float(step_[step_ > 0].min()) if np.any(step_ > 0) else 0.0
     for edge, kind in ((hi, "max"), (lo, "min")):
         at = ok & (y == edge)
         if at.mean() > 0.10:
@@ -117,6 +121,9 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
         for a, b in _runs(at):
             ta, tb = float(t[a]), float(t[min(b, len(t) - 1)])
             if b - a >= 10 and tb - ta >= 0.3 and inside(ta, tb):
+                half = max(1, (b - a) // 2)
+                if all(abs(float(y[k]) - edge) <= 4.5 * unit_ for k in (max(0, a - half), min(len(y) - 1, b - 1 + half))):
+                    continue
                 flags.append({"kind": "saturated", "signal": name, "a": ta, "b": tb, "value": float(edge), "edge": kind, "score": tb - ta})
     # spike: a few samples far from both sides (8x the usual sample-to-sample change), and back. 1.50: not only one
     # or two samples - a burst of up to a quarter of a second (16 samples at most) too: a pressure jumping for ten

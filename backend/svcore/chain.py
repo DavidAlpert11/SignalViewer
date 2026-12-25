@@ -581,13 +581,18 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
         if sat["share"] * 100 >= o["satShare"]:
             out["status"] = worst([out["status"], "limit"])
             why.append(("saturated", {"share": sat["share"], "edge": sat["edge"], "v": sat["value"], "t": sat.get("t0")}))
+        else:                                             # its position is measured with noise and never stands still: its command does
+            held = command_limit(out, lambda _sid: sp, o)
+            if held:
+                out["status"] = worst([out["status"], "limit"])
+                why.append(held)
         if (rl["share"] * 100 >= o["satShare"] / 2 or rated) and rl.get("rate"):
             out["status"] = worst([out["status"], "limit"])
             why.append(("ratelimit", {"rate": rl["rate"], "share": rl["share"]}))
     if inactive:
         why.append(("inactive", {"modes": [m for m in inactive if m]}))
-    if not [w for w in why if w[0] != "inactive"]:
-        why.insert(0, ("follows", {"rms": tr.get("rms"), "delay": tr.get("delay"), "u": um.get("a") or um.get("b") or ""}))
+    if not [w for w in why if w[0] not in ("inactive", "cmdLimit")]:
+        why.insert(int(bool(why) and why[0][0] == "cmdLimit"), ("follows", {"rms": tr.get("rms"), "delay": tr.get("delay"), "u": um.get("a") or um.get("b") or ""}))
     out["why"] = why
     return out
 
@@ -2663,7 +2668,7 @@ def guidance_modes(p: Dict, els: List[Dict], read: Reader, modes, o: Dict, ids: 
                 cand = (ach[frame][0], sgn * _f(ach[frame][1]))
                 w_ = cg.accel_achieved(cmd, cand, t0, t1)
                 if w_ and (best_ is None or w_["rms"] < best_[0]):
-                    best_ = (w_["rms"], cand, frame)
+                    best_ = (w_["rms"], cand, frame, sgn)
         if best_ is None:
             continue
         a_s, axis_used = best_[1], best_[2]
@@ -2675,7 +2680,9 @@ def guidance_modes(p: Dict, els: List[Dict], read: Reader, modes, o: Dict, ids: 
         bad = [x for x in per if x["rms"] > o["accErr"] / 100 * max(x["span"], 1e-9) and x["span"] > 0.1]
         why = [("accBad", {"n": len(bad), "mode": bad[0]["mode"] or "—", "rms": bad[0]["rms"], "lim": o["accErr"], "src": src})] if bad else \
               [("accOk", {"n": len(per), "rms": max((x["rms"] for x in per), default=None), "src": src})]
-        out.append({"element": name + " (achieved)", "kind": "accel", "status": "limit" if bad else "ok", "ids": [cid],
+        # the achieved one is worked out here from the motion; beside the command goes the accelerometer that measured it
+        beside = imu["acc"]["xyz".index(axis_used)] if imu and axis_used in "xyz" and best_[3] > 0 else None
+        out.append({"element": name + " (achieved)", "kind": "accel", "status": "limit" if bad else "ok", "ids": [cid] + ([beside] if beside else []),
                     "why": why, "numbers": {"axis": axis_used, "source": src, "segments": per}})
     return out
 

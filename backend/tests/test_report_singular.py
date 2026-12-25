@@ -44,7 +44,7 @@ def test_hebrew_counts_once_in_words():
     v = {"n": 1, "longest": 0.56}
     assert "פעם אחת" in why_text("brief", v, "he") and "1 פעמים" not in why_text("brief", v, "he")
     assert "11 פעמים" in why_text("brief", {"n": 11, "longest": 0.56}, "he")
-    assert "(1×" in why_text("brief", v, "en")
+    assert "(once," in why_text("brief", v, "en") and "×" not in why_text("brief", {"n": 11, "longest": 0.56}, "en")      # "1×" was read as a factor
 
 
 def test_the_mean_of_an_angle_that_wraps_is_its_mean_direction(tmp_path):
