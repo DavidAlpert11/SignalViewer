@@ -131,7 +131,7 @@ def test_ready_tables_where_nothing_ran_everywhere():
     p = prepare(df, q)
     a = answer(p, q)
     g = boss_page.page(p, a, q, conclusion(p, a, q), boss_file.words("en"), title="three", how=True)
-    assert g.each and [r[0] for r in g.each.rows] == ["wind 0", "wind 5"] and g.each.rows[0][2:] == ["★ 7.7", "Kp = 3 (B)"]
+    assert g.each and [r[0] for r in g.each.rows] == ["wind 0", "wind 5"] and g.each.rows[0][2:] == ["★ 7.7", "Kp 3 (B)"]
     assert g.number is None and g.shown is None and "4 rows read" in g.html()
     q["sources_not_counted"] = ["A.csv"]
     assert boss_page.called(None, "three", prepare(df, q), q) == "three · B"
@@ -150,7 +150,7 @@ def test_its_pdf_and_word(made, tmp_path, monkeypatch):
     assert web.post("/api/sweep/boss/save", json={**body, "path": str(tmp_path / "b.txt")}).status_code == 400
 
 
-@pytest.mark.parametrize("v,want", [(12.625, "12.63"), (17.714, "17.71"), (13.0, "13"), (0.00012345, "1.23e-4"), (1234567.0, "1.23e+6"), (1152, "1152"), (0.1 + 0.2, "0.3"), (None, "–"), (float("nan"), "–")])
+@pytest.mark.parametrize("v,want", [(12.625, "12.63"), (17.714, "17.71"), (13.0, "13"), (0.00012345, "1.23e-4"), (1234567.0, "1234567"), (1152, "1152"), (0.1 + 0.2, "0.3"), (None, "–"), (float("nan"), "–")])
 def test_numbers_as_the_page_writes_them(v, want):
     assert boss_picture.number(v) == want
 

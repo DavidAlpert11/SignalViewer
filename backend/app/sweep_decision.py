@@ -639,7 +639,7 @@ def head_said(r: Dict[str, Any], lang: str) -> Optional[Dict[str, Any]]:
     at = place(v["star"]) if v.get("star") else None
 
     def of(p: Dict[str, Any]) -> str:
-        return set_said({k: x for k, x in p.items() if k != src}) + (f" ({stem(p[src])})" if src in p else "")
+        return set_said({k: x for k, x in p.items() if k != src}, p.get(src))
     return {"title": (marks.get(str(h["mark"]), "") if h["title"]["code"] == "h_set" else "") + t.parts([h["title"]]), "lines": [line(x) for x in h["lines"]], "notes": [t.parts([x]) for x in h["notes"]],
             "final": v["final"], "star": at, "unknown": v["unknown"],
             "places": None if v["places"] is None else [[place(x["values"]), x["n"]] for x in v["places"]],          # the numbers Results gives them: a number is one combination on every screen

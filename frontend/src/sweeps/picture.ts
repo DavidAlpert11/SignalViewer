@@ -13,7 +13,7 @@ export interface Mark { kind: "star" | "small" | "num" | "open" | /** the chosen
 export interface Line { star: boolean; /** the chosen one's: whole, in ink */ check?: boolean; pts: { x: number; y: number | null }[]; label?: string; plain?: boolean }
 export interface Dots { x: ArrayLike<number>; y: ArrayLike<number>; /** 1 holds, 0 does not, -1 not judged */ ok: ArrayLike<number>; colour?: ArrayLike<number>; /** whose number each dot is */ id?: ArrayLike<number> }
 export interface Limit { op: string; value: number }
-export interface PictureXY { kind: "xy"; x: string; y: string; ticks: { v: number; label: string }[]; dots: Dots; lines: Line[]; marks: Mark[]; limits: Limit[]; xLimits?: Limit[]; lost: number[] }
+export interface PictureXY { kind: "xy"; /** a table with no program: nothing was sent that could come back */ blank?: boolean; x: string; y: string; ticks: { v: number; label: string }[]; dots: Dots; lines: Line[]; marks: Mark[]; limits: Limit[]; xLimits?: Limit[]; lost: number[] }
 export interface PictureRows { kind: "rows"; rows: { name: string; down: boolean; values: ArrayLike<number>; ok: ArrayLike<number>; limits: Limit[]; marks: Mark[] }[] }
 export type Picture = PictureXY | PictureRows;
 export interface Draw { w: number; h: number; ink: (name: string) => string; words: { limit: string; lost: string }; /** px of the page's text (13 at the default size) */ px?: number }

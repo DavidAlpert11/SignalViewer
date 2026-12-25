@@ -12,7 +12,8 @@ import { notifyError } from "./notify";
 import { translate } from "../i18n";
 import { useApp } from "../store";
 
-export const SOURCE = "_source";
+export { SOURCE } from "./naming";
+import { SOURCE } from "./naming";
 const current = (): Study | undefined => { const st = useSweeps.getState(); return st.studies[st.active]; };
 const recipeOf = (tb?: StudyTable) => (tb && "merge" in tb.recipe ? (tb.recipe as Extract<TableRecipe, { merge: unknown }>).merge : null);
 

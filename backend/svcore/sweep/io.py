@@ -8,6 +8,8 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
+from svcore.number_text import decimal_commas, numbers_of
+
 try:
     import pyarrow as pa
     import pyarrow.csv as pa_csv
@@ -143,12 +145,13 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False) -> pd.
     if ext in (".parquet", ".pq", ".xlsx", ".xls"):
         # MS-1: as a CSV - the rows whose every cell is empty skipped (and said), a cell of spaces empty, a column
         # with no header named by its place
-        df, dropped = tidy(pd.read_parquet(path) if ext in (".parquet", ".pq") else pd.read_excel(path))
+        read = pd.read_parquet(path) if ext in (".parquet", ".pq") else pd.read_excel(path)
+        raw = len(read)
+        df, dropped = tidy(read)
         notes = df.attrs.get("not_numbers")
         df = unique_names(name_columns(df))
         df.attrs["skipped"] = _skipped_lines(path, dropped)
-        if notes:
-            df.attrs["not_numbers"] = notes
+        _told(df, path, dropped, notes, raw)
         if df.shape[0] == 0 and not empty_ok and len(dropped):
             raise SweepError("The table has column names but every row is empty. Add one row per run and open it again.")
         return df
@@ -170,6 +173,7 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False) -> pd.
         df = _read_csv_loose(path)      # a line of spaces between the rows: the fast reader refuses it
     if df.shape[1] == 0:
         raise SweepError("The file is empty: it has no header line and no rows. Put the column names on the first line and one row per run, then open it again.")
+    raw = len(df)
     df, dropped = tidy(df)
     notes = df.attrs.get("not_numbers")
     df.attrs["skipped"] = _skipped_lines(path, dropped)
@@ -177,8 +181,7 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False) -> pd.
         raise SweepError("The table has a header line but no rows. Add one row per run and open it again.")
     df = unique_names(name_columns(df))
     df.attrs["skipped"] = df.attrs.get("skipped") or _skipped_lines(path, dropped)
-    if notes:
-        df.attrs["not_numbers"] = notes
+    _told(df, path, dropped, notes, raw)
     if big:
         # the Parquet copy is for the next time: written beside the work, not before the table opens (owner,
         # 2026-12-06: an 800 MB file took long - the copy was a third of it); the table is read only, never changed
@@ -208,19 +211,50 @@ def _read_csv_loose(path: str) -> pd.DataFrame:
 NOT_NUMBER_MIN = 0.9          # RB-1: a text column whose filled cells are numbers at least this much is a number column
 
 
+def _is_text(col: pd.Series) -> bool:
+    return isinstance(col.dtype, pd.CategoricalDtype) or col.dtype == object or pd.api.types.is_string_dtype(col.dtype)
+
+
+def _texts(col: pd.Series) -> pd.Series:
+    """The different cells of a text column (a category's own): enough to say how its numbers are written."""
+    return pd.Series(col.cat.categories, dtype=object) if isinstance(col.dtype, pd.CategoricalDtype) else pd.Series(col.dropna().unique(), dtype=object)
+
+
+TWICE_MAX = 5_000_000          # cells looked through for a row that is there twice
+
+
+def _told(df: pd.DataFrame, path: str, dropped: Any, notes: Any, raw: int) -> None:
+    """What was noticed, by the rows of the file as a spreadsheet counts them (the header is row 1, an empty line counts): the cells that are
+    no numbers, the rows that repeat an earlier one in every column (attrs["twice"] = {n, row, of})."""
+    lines = np.arange(2, raw + 2)
+    if os.path.splitext(path)[1].lower() in (".csv", ".tsv", ".txt") and os.path.getsize(path) <= LINES_SCAN_MAX:
+        with open(path, "rb") as f:
+            its = line_kinds(f.read())[0][1:]
+        lines = its if len(its) == raw else lines
+    if notes:
+        df.attrs["not_numbers"] = [{**x, "row": int(lines[x["row"] - 2])} for x in notes]
+    if not len(df) or df.size > TWICE_MAX or not (again := df.duplicated().to_numpy()).any():
+        return
+    at = int(np.flatnonzero(again)[0])
+    of = int(np.flatnonzero((df.iloc[:at].fillna("\0") == df.iloc[at].fillna("\0")).all(axis=1))[0]) if not df.iloc[at].isna().all() else 0
+    kept = np.delete(lines, dropped) if len(dropped) else lines
+    df.attrs["twice"] = {"n": int(again.sum()), "row": int(kept[at]), "of": int(kept[of])}
+
+
 def tidy(df: pd.DataFrame):
     """B4: a cell of only spaces is empty (NaN); a text column whose every filled cell is then a number becomes
     numbers; the rows whose every cell is empty are dropped. Column by column, no Python step per row.
     RB-1: a column that is numbers except for a few cells ("ERR", "-", "n/a" in an output) stays a number column -
-    those cells are empty, and df.attrs["not_numbers"] = [{column, n, first, row}] says so (row: the first such data
-    row, 1-based, as read). One text cell used to make the whole column text, and so a Scenario.
+    those cells are empty, and df.attrs["not_numbers"] = [{column, n, first, row}] says so (row: the first such
+    row as the spreadsheet counts, the header being row 1). One text cell used to make the whole column text, and so a Scenario.
     Returns (table, the positions of the dropped rows in the table as read)."""
     notes = list(df.attrs.get("not_numbers") or [])
+    commas = any(decimal_commas(_texts(df.iloc[:, i])) for i in range(df.shape[1]) if _is_text(df.iloc[:, i]))
     for i in range(df.shape[1]):                     # by position: a name may appear twice
         col = df.iloc[:, i]
         if isinstance(col.dtype, pd.CategoricalDtype):
             cats = col.cat.categories
-            if not any(isinstance(x, str) and not x.strip() for x in cats) and not pd.to_numeric(pd.Series(cats), errors="coerce").notna().any():
+            if not any(isinstance(x, str) and not x.strip() for x in cats) and not numbers_of(pd.Series(cats, dtype=object), commas).notna().any():
                 continue
             col = col.astype(object)
         elif not (col.dtype == object or pd.api.types.is_string_dtype(col.dtype)):
@@ -231,17 +265,17 @@ def tidy(df: pd.DataFrame):
             continue
         if blank.any():
             col = col.mask(blank)
-        num = pd.to_numeric(col, errors="coerce")
+        num = numbers_of(col, commas)                  # ("71,959" of a spreadsheet is a number too)
         filled, good = int(col.notna().sum()), int(num.notna().sum())
         bad = filled - good
         if bad == 0:
             # nothing in it at all (every run of the round failed): empty numbers, not text - beside another round's
             # numbers it made the whole column text, and nothing could be ranked any more
-            if blank.any() or not filled:
+            if blank.any() or not filled or not pd.to_numeric(col, errors="coerce").notna().sum() == filled:
                 df.isetitem(i, num)
         elif good >= NOT_NUMBER_MIN * filled or (bad == 1 and good >= 4):
             at = int(np.flatnonzero((col.notna() & num.isna()).to_numpy())[0])
-            notes.append({"column": str(df.columns[i]), "n": bad, "first": str(col.iloc[at])[:40], "row": at + 1})
+            notes.append({"column": str(df.columns[i]), "n": bad, "first": str(col.iloc[at])[:40], "row": at + 2})
             df.isetitem(i, num)
         elif blank.any():
             df.isetitem(i, col)
@@ -555,6 +589,9 @@ def combine(parts, names, how: str = "concat", keys=None, source: str = "", dedu
         said = [{**x, "table": n} for n, f in zip(names, frames) for x in f.attrs.get("not_numbers") or []] if len(names) == len(frames) else []
         if said:
             out.attrs["not_numbers"] = said
+        twice = [{**f.attrs["twice"], "table": n} for n, f in zip(names, frames) if f.attrs.get("twice")] if len(names) == len(frames) else []
+        if twice:
+            out.attrs["twice_in"] = twice
         out.attrs["source"] = source          # SF-1: which column says the table - whatever its name (describe, only_in)
     return out
 

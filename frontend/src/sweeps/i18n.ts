@@ -154,7 +154,7 @@ export const swEn = {
   swOnlyInTables: "{c} is only in {list}",
   // SF-1: why a column's role was guessed (svcore/sweep/columns.py - one code per reason)
   swWhyRole: "Guessed: {why}",
-  swWhy_empty: "the column is empty", swWhy_constant: "the same value in every run", swWhy_source: "it says which table each run came from: the tables are compared",
+  swWhy_date: "it is a date", swWhy_tested: "each combination was tested at each of its values: a condition, not a choice", swWhy_empty: "the column is empty", swWhy_constant: "the same value in every run", swWhy_source: "it says which table each run came from: the tables are compared",
   swWhy_seed: "its name is a random seed's", swWhy_seed2: "another seed column is already used", swWhy_round: "it is the round's number",
   swWhy_app: "the app's own note on the run", swWhy_paths: "its values are files", swWhy_id: "a different value in every run, like a number of a run",
   swWhy_repeats: "a few values that repeat ({n})", swWhy_nameHold: "its name is a condition's, not a choice", swWhy_text: "words after the results: a condition",
@@ -1051,6 +1051,7 @@ export const swEn = {
   swAcOptLimiting: "Limiting (margin)", swAcOptNoneKnown: "none is known to meet the limits", swAcOptNone: "none meets the limits", swAcOptClosest: "closest: {p}",
   swAcOptLevelHint: "What {goal} gets with each option of {c}: the grey band - from the worst to the best combination that meets the limits there; the dash - that option's best.",
   /* SC: a set that misses scenarios */
+  scListMissing: "Save the list of the missing runs…",
   scRunMissing: "Run the missing scenarios", scMissingSent: "The missing scenarios of {n} combinations were started as the next round.",
   scMissingList: "Not run: {list}", scOfCombos: "{k} of {n} scenarios",
   scRunMissingHint: "A study run from the app sends them as the next round; otherwise they are written as a run list (each combination x only the scenarios it misses).",

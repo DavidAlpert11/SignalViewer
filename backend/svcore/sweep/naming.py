@@ -14,7 +14,7 @@ def stem(v: Any) -> str:
     return _FILE.sub("", str(v or ""))
 
 
-def called(values: Mapping[str, Any], table: Any = None) -> str:
+def called(values: Mapping[str, Any], table: Any = None, gap: str = " ") -> str:
     of = table or next((v for k, v in values.items() if k == SOURCE), None)
-    said = ", ".join(f"{k} {exact(v)}" for k, v in values.items() if k != SOURCE and known(v))
+    said = ", ".join(f"{k}{gap}{exact(v)}" for k, v in values.items() if k != SOURCE and known(v))
     return said + (f" ({stem(of)})" if of else "")

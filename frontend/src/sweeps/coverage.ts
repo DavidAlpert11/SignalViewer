@@ -59,11 +59,6 @@ export const leftOutText = (t: TFn, s: Study): string[] => (s.answer?.leftOut ??
   (x.at.length ? t("swLeftOutAt", { c: x.column, v: x.at.map(value).join(", ") }) : t("swLeftOut", { c: x.column })));
 
 export const scenarioText = (at: Record<string, unknown>): string => Object.entries(at).map(([k, v]) => `${k} ${value(v)}`).join(", ");
-/** ... and the table it is from, of several put together: the source column is no input of anybody's. */
-export function withTable(p: Record<string, unknown>, s: Study): string {
-  const { [s.columns.find((c) => c.why?.code === "source")?.name ?? ""]: from, ...rest } = p;
-  return setText(rest) + (from ? ` (${String(from).replace(/\.[a-z0-9]{2,8}$/i, "")})` : "");
-}
 export const setText = (p: Record<string, unknown>): string => Object.entries(p).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => `${k} = ${value(v)}`).join(", ");
 
 /** What the best of one scenario (or of one table) gives: its value; of several goals, each by its name. */

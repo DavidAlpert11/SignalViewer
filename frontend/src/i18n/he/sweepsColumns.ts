@@ -45,6 +45,7 @@ export const he: typeof en = {
   ecAnsType: "צריך להקליד אותם: {list}.",
   ecNotRun: "עוד לא רצו: {n}",
   ecSamples: "{n} דגימות",
+  ecTextResult: "בלי גבול ומטרה: התאים בה הם מילים, לא מספרים (\"{v}\")",
   ecMore: "עוד",
   ecMoreGoal: "המטרה",
   ecMoreInputs: "הקלטים",

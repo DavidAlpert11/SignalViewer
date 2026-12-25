@@ -1,7 +1,8 @@
 /* C4: Results of a ready table where no combination ran in every scenario - a row per scenario with its own best (a star in
    each, none over all), and per table when several were put together. */
+import { called } from "../../sweeps/naming";
 import { useT } from "../../i18n";
-import { goalsText, partOf, scenarioText, withTable } from "../../sweeps/coverage";
+import { goalsText, partOf, scenarioText } from "../../sweeps/coverage";
 import { setScreen } from "../../sweeps/screen";
 import type { MissedBest } from "../../sweeps/model";
 import type { Study } from "../../sweeps/state";
@@ -22,7 +23,7 @@ export default function MissedCard({ study, whole }: { study: Study; /** each ta
   return (
     <section className="fr-card pl-card pl-each" data-testid="sw-missed">
       <h2>{m.goal && goals.length > 1 ? t("rvBestEachOf", { list: goals.map((o) => o.column).join(" + "), h: m.holds.join(" + ") }) : m.goal ? t(study.question.goal?.direction === "max" ? "rvBestEachMax" : "rvBestEach", { c: m.goal, h: m.holds.join(" + ") }) : m.holds.join(" + ")}</h2>
-      <table className="pl-table">{m.each.map((x) => row(scenarioText(x.at), { "data-at": Object.values(x.at).join(",") } as Record<string, string>, scenarioText(x.at), x, x.best ? withTable(x.best.params, study).replace(/ = /g, " ") : "", true))}</table>
+      <table className="pl-table">{m.each.map((x) => row(scenarioText(x.at), { "data-at": Object.values(x.at).join(",") } as Record<string, string>, scenarioText(x.at), x, x.best ? called(x.best.params).replace(/ = /g, " ") : "", true))}</table>
       {m.by_table && !whole && <><h2>{t("swMissedTable")}</h2>
         <table className="pl-table sw-missed-tables">{m.by_table.map((x) => <tbody key={x.table} data-table={x.table}><tr className="best"><td><bdi dir="ltr">{x.table}</bdi></td><td /><td>{count(x)}</td></tr></tbody>)}</table></>}
       <button className="linklike pl-all" data-act="all" onClick={() => setScreen(study.tableId, { panel: "list" })}>{t("rvAll", { n: m.sets.toLocaleString() })}</button>

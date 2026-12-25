@@ -107,7 +107,7 @@ export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone 
   const has = new Set<number>();
   for (let i = 0; i < x.values.length; i++) if (Number.isFinite(y.values[i])) has.add(x.values[i]);
   const lost = [...new Set(x.values)].filter((v) => Number.isFinite(v) && !has.has(v));
-  const picture: PictureXY = { kind: "xy", x: lines.length && !alone ? t("rvAlong", { c: x.name }) : name, y: yText, ticks: x.kind === "cat" ? (x.labels ?? []).map((l, i) => ({ v: i, label: x.name === SOURCE ? stem(l) : l })) : xTicks(few(x.values), (v) => labelOf(x, v)), dots: dots(x, y), lines, marks, limits, lost };
+  const picture: PictureXY = { kind: "xy", blank: !s.studyTable, x: lines.length && !alone ? t("rvAlong", { c: x.name }) : name, y: yText, ticks: x.kind === "cat" ? (x.labels ?? []).map((l, i) => ({ v: i, label: x.name === SOURCE ? stem(l) : l })) : xTicks(few(x.values), (v) => labelOf(x, v)), dots: dots(x, y), lines, marks, limits, lost };
   // the title is the server's, of the input it goes along
   const title = view.k === "prefer" ? t("rvTitlePlain", { goal: label, c: name })          /* (every combination is drawn: the other inputs change too) */ : pictureSaid(t, own?.head ?? c.head?.picture_title ?? []) || t("rvTitlePlain", { goal: label, c: name });
   return { title, note: x.values.length > EACH_DOT ? t("rvDense") : "", picture, along: x.name, ...(lines.some((l) => l.pts.filter((q) => q.y !== null).length > 1) ? { input: x.name } : {}) };

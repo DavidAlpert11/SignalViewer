@@ -60,7 +60,7 @@ export default function ExportBest({ study, c, onBoss }: { study: Study; c?: Con
     ...(no && where ? [] : [{ label: t("tpExRuns"), disabled: none, why, run: run(() => save(t, study, "best", ".csv", true)) }]),
     { label: t("tpExRanking"), run: () => {}, items: rankingItems(t, study, -1, lang) },
     // (a ready table has no program: no command to copy)
-    ...(study.studyTable ? [{ label: "", sep: true, run: () => {} }, { label: t("rvCopyOf", { mark: chosen ? "✓" : "★", set: setSaid(chosen?.set ?? starSet(study)) }), disabled: !chosen && no, why: chosen ? undefined : why, run: run(() => copyCommand(t, study, chosen?.set)) }] : []),
+    ...(study.studyTable ? [{ label: "", sep: true, run: () => {} }, { label: t("rvCopyOf", { mark: chosen ? "✓" : "★", set: chosen ? setSaid(chosen.set, chosen.table) : setSaid(starSet(study)) }), disabled: !chosen && no, why: chosen ? undefined : why, run: run(() => copyCommand(t, study, chosen?.set)) }] : []),
   ];
   return <button className="btn outline tp-export" data-act="export" onClick={(e) => openUnder(e, items)}>{t("swExportTable")} ▾</button>;
 }

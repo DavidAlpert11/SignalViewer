@@ -25,6 +25,7 @@ import { splitColumn, splitRows } from "./split";
 import type { MapSpec } from "./model";
 import { goalName } from "../components/sweeps/GoalsStep";
 import { deskOf } from "./desk";
+import { roundsIn } from "./stripText";
 import { contourReport } from "./contour";
 import { conclusionQuestion, ownWords } from "./conclusion";
 import { countedOf, leftOutTables, namedOf } from "./readyTables";
@@ -62,6 +63,8 @@ function processLines(t: TFn, s: Study): string[] {
   const counted = countedOf(s), missing = leftOutTables(s);
   if (counted.length > 1) out.push(t("swRepMerged", { list: counted.join(" + ") }));
   if (missing) out.push(t("rhTablesOut", { list: missing }));
+  const off = s.answer?.computed_on?.not_counted ?? [];
+  if (off.length) out.push(t(off.length === 1 ? "tpOut" : "tpOuts", { list: roundsIn(off) }));
   if (s.question.exclude.length) out.push(t("swLeftOutN", { n: s.question.exclude.length }));
   const cols = setColumns(s);
   if (v.scope.key === scopeKey(s))

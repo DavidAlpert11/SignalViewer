@@ -24,7 +24,7 @@ export const en = {
   rvWhyOthers: "Why {n} do not meet the limits", rvGoals: "The goals, compared", rvChoices: "The design choices, compared", rvSplit: "Each {c} by itself", rvTradeOff: "The trade-off between the goals",
   rvCharts: "Charts and maps", rvDecide: "Decide, in full", rvTogether: "The systems together", rvJournal: "Journal",
   // the picture
-  rvBackToPicture: "Back to the picture", rvAxisJudged: "{c}, {judge}", rvLimitLine: "limit", rvLost: "did not come back", rvAlong: "{c} (along a line only {c} changes)", rvStSolid: "solid: {hold} of {all} beside it meet the limits", rvStSingle: "on a single value: 0 of {all} meet the limits", rvStEdge: "sensitive: {hold} of {run} beside it meet the limits", rvStUnknown: "{run} of {all} beside it were run, {hold} meet the limits",
+  rvBackToPicture: "Back to the picture", rvAxisJudged: "{c}, {judge}", rvLimitLine: "limit", rvBlank: "no result", rvLost: "did not come back", rvAlong: "{c} (along a line only {c} changes)", rvStSolid: "solid: {hold} of {all} beside it meet the limits", rvStSingle: "on a single value: 0 of {all} meet the limits", rvStEdge: "sensitive: {hold} of {run} beside it meet the limits", rvStUnknown: "{run} of {all} beside it were run, {hold} meet the limits",
   rvEach: "Each dot is a combination.", rvDense: "Darker: more combinations. A lone one is a dot.",
   rvScoreTip: "1: the best on every goal; the list is in this order", rvTitlePlain: "{goal} by {c}", rvTitleTwoNote: "The line joins those that nothing beats.", 
   rvTitleAssume: "{goal} when {c} turns out otherwise", 

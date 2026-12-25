@@ -205,7 +205,7 @@ def test_a_text_among_numbers_is_told_for_as_long_as_the_column_is_used(tmp_path
     one, two = (web.post("/api/sweep/open", json={"path": str(x)}).json() for x in f)
     ask = lambda i, role="output": web.post("/api/sweep/summary", json={"id": i, "roles": {"kp": "param", "miss": role}, "need": ["miss"]}).json()       # noqa: E731
     assert "notNumbers" not in ask(one["id"])
-    assert ask(two["id"])["notNumbers"] == [{"column": "miss", "n": 1, "first": "not measured", "row": 4}]
+    assert ask(two["id"])["notNumbers"] == [{"column": "miss", "n": 1, "first": "not measured", "row": 5}]
     assert "notNumbers" not in ask(two["id"], "ignore") and ask(two["id"])["failedRuns"] == 1
     both = web.post("/api/sweep/combine", json={"ids": [one["id"], two["id"]], "names": ["a.csv", "b.csv"], "how": "concat", "source": "_source"}).json()
     assert ask(both["id"])["notNumbers"][0]["table"] == "b.csv", both

@@ -1,5 +1,6 @@
 /* Rules T - T3: the answer's whole conclusion as the server gives it (backend svcore/sweep/conclusion.py) - asked after every
    new answer, never worked out here. What is said of it is the server's sentence by its code (i18n sweepsConclude.ts). */
+import { called } from "./naming";
 import { onStudy } from "./keptStudies";
 import { useEffect, useRef, useState } from "react";
 import { dictionaries, type TFn, type TKey } from "../i18n";
@@ -73,7 +74,7 @@ export const whatIf = (s: Study, column: string, value: string | number): Promis
 const iso = (v: string): string => `\u2068${v}\u2069`;
 export const val = (v: unknown): string => (typeof v === "number" ? fmtValue(v) : String(v ?? "–"));
 /** (an input of another design choice has no value: it is not named) "azimuth 60, distance 1750" - in its own direction inside a Hebrew line */
-export const setSaid = (v: Record<string, unknown>): string => `\u2066${Object.entries(v).filter(([, x]) => x !== null && x !== undefined).map(([k, x]) => `${k} ${val(x)}`).join(", ")}\u2069`;
+export const setSaid = (v: Record<string, unknown>, table?: string | null): string => `\u2066${called(v, table)}\u2069`;
 
 /** A result with its column's name, of several goals each one's: "fuel 6, settle_time 4.72" - one bare number does not say whose it is. */
 export const goalsSaid = (t: TFn, name: string, v: number | null | undefined, goals?: Record<string, number | null> | { column: string; value: number | null }[] | null): string => {

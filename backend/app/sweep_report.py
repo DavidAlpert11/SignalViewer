@@ -24,6 +24,7 @@ import numpy as np
 from app.report import ReportNeedsExtra, _bidi, _pyplot, missing
 from app.sweep_transfer import GRID, INK, INK2          # R48-Z5: ink and grid are defined once, in the Across report
 from svcore import sweep
+from svcore.sweep.numbers import number
 
 # R48-C3: the app's colours for the same meanings (frontend/src/sweeps/colors.ts HOLDS / FAILS) and the Across
 # report's ink and grid (app/sweep_transfer.py), so a set that holds is green on screen and on paper
@@ -47,8 +48,7 @@ def _fmt(v) -> str:
     if isinstance(v, (float, np.floating)):
         if not np.isfinite(v):
             return "–"
-        a = abs(float(v))
-        return f"{v:.3g}" if (a and (a >= 1e6 or a < 1e-3)) else f"{float(v):.6g}"
+        return number(v, 6)
     return str(v)
 
 

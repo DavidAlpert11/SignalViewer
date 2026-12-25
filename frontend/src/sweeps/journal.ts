@@ -7,6 +7,7 @@
 import type { TFn, TKey } from "../i18n";
 import type { Iteration, LogEntry, LogKind } from "./model";
 import type { Study } from "./state";
+import { called } from "./naming";
 import { roleList } from "./columnRoles";
 import type { GoalVariant } from "./model";
 
@@ -34,8 +35,8 @@ function goalText(g: GoalVariant): string {
 }
 
 /** The decision as a line: what was chosen and why; "-": taken back. */
-export const chosenEntry = (c: { set: Record<string, unknown>; why?: string } | null | undefined): LogEntry =>
-  entry("choose", { key: "choose", list: c ? Object.entries(c.set).map(([k, v]) => `${k} ${v}`).join(", ") : "-", why: c?.why ?? "" });
+export const chosenEntry = (c: { set: Record<string, unknown>; table?: string | null; why?: string } | null | undefined): LogEntry =>
+  entry("choose", { key: "choose", list: c ? called(c.set, c.table) : "-", why: c?.why ?? "" });
 
 /** What changed between two states of a study, as journal lines. */
 export function changes(a: Study, b: Study): LogEntry[] {
@@ -59,7 +60,7 @@ export function changes(a: Study, b: Study): LogEntry[] {
       const g = qb.goals[qb.active];
       if (g) out.push(entry("goal", { key: `goal:${qb.active}`, name: g.name, goal: qb.active + 1, text: goalText(g) || "-" }));
     }
-    if (JSON.stringify(qa.chosen?.set) !== JSON.stringify(qb.chosen?.set) || qa.chosen?.why !== qb.chosen?.why) out.push(chosenEntry(qb.chosen));
+    if (JSON.stringify([qa.chosen?.set, qa.chosen?.table]) !== JSON.stringify([qb.chosen?.set, qb.chosen?.table]) || qa.chosen?.why !== qb.chosen?.why) out.push(chosenEntry(qb.chosen));
     if (qa.robust !== qb.robust) {
       const list = Object.entries(qb.robust ?? {}).map(([c, t]) => `${c} ± ${t.value}${t.mode === "pct" ? "%" : t.mode === "steps" ? " steps" : ""}`).join(", ");
       out.push(entry("robust", { key: "robust", list: list || "-" }));
