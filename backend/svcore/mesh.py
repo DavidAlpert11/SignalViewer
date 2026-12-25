@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 import os
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -143,6 +143,17 @@ def default_up(path: str) -> str:
     return "y" if path.lower().endswith((".gltf", ".glb")) else "z"
 
 
+def find_file(path: str, folders: Sequence[Optional[str]]) -> str:
+    """A model's file: at its path, else by its name in one of the folders (a session's, a recording's - a folder copied whole
+    to another computer); not found, the path as it was."""
+    if path and not os.path.isfile(path):
+        name = path.replace("\\", "/").rsplit("/", 1)[-1]
+        for d in folders:
+            if d and name and os.path.isfile(os.path.join(d, name)):
+                return os.path.join(d, name)
+    return path
+
+
 def load(path: str) -> Tuple[np.ndarray, np.ndarray]:
     """(vertices float64 (N, 3), faces int (M, 3)) of an .obj, .stl, .gltf or .glb file, in the file's own units and axes"""
     v, f, _ = load_full(path)
@@ -151,6 +162,13 @@ def load(path: str) -> Tuple[np.ndarray, np.ndarray]:
 
 def load_full(path: str) -> Tuple[np.ndarray, np.ndarray, Optional[List[str]]]:
     """load() and a colour "#rrggbb" per face (None: the file has no colours - the place's colour is used)"""
+    v, f, cols, _ = load_named(path)
+    return v, f, cols
+
+
+def load_named(path: str) -> Tuple[np.ndarray, np.ndarray, Optional[List[str]], Optional[List[str]]]:
+    """load_full() and the name of each face's material (None: the file names none)"""
+    names: Optional[List[str]] = None
     if not path or not os.path.isfile(path):
         raise MeshError(f"the model file {path or '(none)'} was not found - check the path (a site file's models are looked up beside it)")
     ext = os.path.splitext(path)[1].lower()
@@ -178,6 +196,7 @@ def load_full(path: str) -> Tuple[np.ndarray, np.ndarray, Optional[List[str]]]:
             pal = _mtl_colours(os.path.dirname(os.path.abspath(path)), libs) if libs else {}
             if pal and any(m in pal for m in mats):
                 cols = [pal.get(m, "#a0a4a8") for m in mats]
+            names = mats if any(mats) else None
         else:
             v, f = _read_stl(raw)
     if len(f) == 0:
@@ -185,7 +204,7 @@ def load_full(path: str) -> Tuple[np.ndarray, np.ndarray, Optional[List[str]]]:
     if len(f) > MAX_TRIANGLES:
         raise MeshError(f"\"{os.path.basename(path)}\" has {len(f):,} triangles - more than the {MAX_TRIANGLES:,} that are read; "
                         "simplify (decimate) the model in the CAD tool or in MeshLab and export it again")
-    return v, f, cols
+    return v, f, cols, names
 
 
 _CACHE: Dict[Tuple[str, float], Tuple[np.ndarray, np.ndarray, Optional[List[str]]]] = {}

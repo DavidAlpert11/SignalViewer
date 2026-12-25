@@ -3,9 +3,11 @@ import { newObjectLook } from "../mapDefaults";
 import { actions, fileLabel, nextColor, uid, useApp, type MapObject, type ObjectKind } from "../store";
 import { useT, type TKey } from "../i18n";
 import { iconSvg, OBJECT_KINDS } from "./mapIcons";
-import { guessRoles, hasOwnAttitude, QUAT_ROLES, ROLES, suggestVectors, trackOfClass, type Role } from "../mapObjects";
+import { recordingOf, guessRoles, hasOwnAttitude, QUAT_ROLES, ROLES, suggestVectors, trackOfClass, type Role } from "../mapObjects";
 import { useEscape } from "./Overlays";
 import SignalField from "./SignalField";
+import { pickModelFile, VehicleModelFields } from "./ModelFields";
+import { newVehicleModel } from "../ownVehicle";
 import { AXES, createFrameGroup, createSmoothGroup, frameGroupName } from "../frames";
 import { shownKind } from "../movingParts";
 import { api, type SignalInfo } from "../api";
@@ -413,6 +415,12 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
               </button>
             ))}
           </div>
+          {o.model ? <VehicleModelFields value={o.model} onChange={(model) => setO((c) => ({ ...c, model }))} onRemove={() => setO(({ model: _gone, ...c }) => c)} color={o.color}
+              run={recordingOf(o.lat || pos.lat || pos.vec[0], runs)} kindName={t(`obj_${drawn}` as TKey)} />
+            : <button type="button" className="btn sm obj-own-add" title={t("objOwnHint")} onClick={() => void (async () => {
+                const file = await pickModelFile(t("plModelPick"));
+                if (file) setO((c) => ({ ...c, model: newVehicleModel(file) }));
+              })()}>{t("objOwn")}</button>}
           <div className="obj-row">
             <label className="obj-name"><span>{t("objName")}</span>
               <input value={o.name} onChange={(e) => setO({ ...o, name: e.target.value })} autoFocus /></label>

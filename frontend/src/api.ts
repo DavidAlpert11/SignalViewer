@@ -623,6 +623,8 @@ export const api = {
   /** what this recording's navigation is compared with - kept in its names file; null: the usual choice again */
   keepReference: (id: string, reference: string | null) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/reference`, { reference }, "POST"),
   removeNames: (id: string) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, undefined, "DELETE"),
+  besideFiles: (id: string) => call<BesideFiles>(`/api/runs/${encodeURIComponent(id)}/beside`),
+  putBeside: (id: string, body: { kind: BesideKind; path?: string; replace?: boolean; limits?: object[]; places?: object[] }) => call<BesidePut>(`/api/runs/${encodeURIComponent(id)}/beside`, body),
   runChecksFile: (id: string, lang?: string) => call<ChecksFile>(`/api/runs/${encodeURIComponent(id)}/checks-file${lang ? `?lang=${lang}` : ""}`),   // FI 13: names per language
   spectrogram: (signal: string, x0: number | null, x1: number | null, nfft: number, width: number, height: number, fmax: number | null) =>
     call<SpecData>("/api/spectrogram", { signal, x0, x1, nfft, width, height, fmax }),
@@ -1131,6 +1133,10 @@ export interface ChecksFileResult { name: string; status: "pass" | "fail" | "err
   window?: string; violations?: number; first?: number; worstT?: number; message?: string;
   /** CC11: a requirement of another kind (settle, overshoot, rise, sserror, rate, track, order) - its measured value */
   kind?: string; value?: number | null; limit?: number }
+/** The files beside a recording that it is judged by (backend/app/beside.py); no `stem`: it has no file of its own */
+export type BesideKind = "checks" | "site" | "model";
+export type BesideFiles = Record<BesideKind, { file: string | null; error?: string }> & { stem?: string };
+export interface BesidePut { file?: string; exists?: string; saved?: number; kept?: number; left?: number; filled?: number; used?: string[]; places?: import("./store").Place[]; run?: RunInfo }
 export interface ChecksFile { file: string | null; error?: string; results: ChecksFileResult[] }
 /** T25: the error A − B over some time. */
 interface ErrStat { n: number; rms?: number; mean?: number; maxAbs?: number; tMaxAbs?: number }

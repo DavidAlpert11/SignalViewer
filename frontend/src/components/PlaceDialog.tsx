@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { actions, pickPath, PLACE_ICONS, useApp, type Place, type PlaceIcon } from "../store";
+import { actions, PLACE_ICONS, useApp, type Place, type PlaceIcon } from "../store";
 import { useT, type TKey } from "../i18n";
 import { api } from "../api";
 import { allPlaces, parsePlace, placeIconSvg, PLACE_COLOR } from "../places";
 import { mapFly } from "../globeBridge";
 import { useEscape } from "./Overlays";
-import { atMetres, metresFrom, MODEL_EXTS, modelFields, modelFileName, modelRange, originOnMap } from "../placeModel";
+import { ModelFileFields, sizeOf, useModelFile } from "./ModelFields";
+import { atMetres, metresFrom, modelFields, modelRange, originOnMap } from "../placeModel";
 
 /* P7: a new place (from a right-click on the Map - its position filled in -, from *Add a place…* typed, from
    *Mark this spot*) or an existing one: name, icon, colour, position (decimal degrees or
@@ -42,15 +43,7 @@ export default function PlaceDialog() {
   const area = p0.kind === "area";
   const hasModel = point && !!modelFile;
   // INS-L: how large the file comes out at this scale - a file in millimetres is seen at once; a file that cannot be read is said here
-  const [file1, setFile1] = useState<{ size: number[] } | { error: string } | null>(null);
-  useEffect(() => {
-    if (!hasModel) return;
-    let live = true;
-    api.mesh({ file: modelFile, heading: 0, scale: 1, up }, 0, 0, 0).then((m) => { if (live) setFile1({ size: m.bounds.max.map((v, k) => v - m.bounds.min[k]) }); },
-      (e: unknown) => { if (live) setFile1({ error: String((e as Error).message ?? e) }); });
-    return () => { live = false; };
-  }, [hasModel, modelFile, up]);
-  const byScale = Number(scale) > 0 ? Number(scale) : 1;
+  const read = useModelFile(hasModel ? modelFile : "", up);
   // in a map of local metres: the place in the same metres, from the same origin
   const [origin] = useState(() => (point ? originOnMap(req.plotId ?? undefined) : null));
   const cm = (v: number) => String(Math.round(v * 100) / 100 + 0);
@@ -65,10 +58,6 @@ export default function PlaceDialog() {
     if (!origin) return;
     if (k === 2) setAlt(Number.isFinite(h) ? cm(origin.at[2] + h) : "");
     else if (Number.isFinite(e) && Number.isFinite(n)) { const q = atMetres(origin.at, e, n); setAt(q); setPos(`${fmt(q.lat)}, ${fmt(q.lon)}`); }
-  };
-  const chooseFile = async () => {
-    const path = await pickPath({ mode: "open", title: t("plModelPick"), exts: MODEL_EXTS });
-    if (path) setModelFile(path);
   };
   // the position as typed, read by the backend's parser (a short pause after typing)
   useEffect(() => {
@@ -123,20 +112,11 @@ export default function PlaceDialog() {
             </div>
           )}
           {hasModel && <>
-            <label><span>{t("plModelFile")}</span>
-              <div className="place-model-file"><bdi dir="ltr" className="place-model-name" title={modelFile}>{modelFileName(modelFile)}</bdi>
-                <button type="button" className="btn sm place-model-choose" onClick={() => void chooseFile()}>{t("plModelChoose")}</button></div></label>
-            <label><span>{t("plHeading")}</span>
-              <input className="place-heading" dir="ltr" inputMode="decimal" value={heading} title={t("plHeadingHint")} onChange={(e) => setHeading(e.target.value)} /></label>
-            <label><span>{t("plScale")}</span>
-              <input className="place-scale" dir="ltr" inputMode="decimal" value={scale} title={t("plScaleHint")} onChange={(e) => setScale(e.target.value)} /></label>
-            <p className="hint">{t("plScaleHint")}</p>
-            {file1 && ("error" in file1 ? <p className="hint warn place-model-bad" role="alert">{file1.error}</p>
-              : <p className="hint place-model-size">{t("plModelSize", { size: `\u2066${file1.size.map((v) => Number((v * byScale).toPrecision(3)).toLocaleString("en")).join(" × ")}\u2069` })}</p>)}
-            <div className="seg place-up" role="radiogroup" aria-label={t("plUp")} title={t("plUpHint")}>
-              <span className="seg-label">{t("plUp")}</span>
-              {(["z", "y"] as const).map((k) => <button key={k} role="radio" aria-checked={up === k} className={up === k ? "on" : ""} onClick={() => setUp(k)}>{k.toUpperCase()}</button>)}
-            </div>
+            <ModelFileFields file={modelFile} onFile={setModelFile} scale={scale} onScale={setScale} up={up} onUp={setUp}
+              size={read && !("error" in read) ? sizeOf(read) : null} error={read && "error" in read ? read.error : undefined}>
+              <label><span>{t("plHeading")}</span>
+                <input className="place-heading" dir="ltr" inputMode="decimal" value={heading} title={t("plHeadingHint")} onChange={(e) => setHeading(e.target.value)} /></label>
+            </ModelFileFields>
           </>}
           {point && <label><span>{t(hasModel ? "plModelOrigin" : "plPosition")}</span>
             <input className="place-pos" dir="ltr" value={pos} placeholder="32.687, 35.39" title={t("plPositionHint")} aria-invalid={!!pos && !at}

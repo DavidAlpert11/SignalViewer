@@ -144,6 +144,9 @@ export interface MapObject {
   aim?: "target" | "impact" | "waypoint" | "command";
   /** its kind was chosen by a person: an "aircraft" too (absent: "aircraft" is nobody's choice, the names may say another) */
   kindSet?: boolean;
+  /** a person's own 3D file drawn instead of the kind's model (backend/svcore/vehicle_model.py): `heading` is the turn that
+   *  brings the file's front to the north, as a placed model's; the file gone, the kind is drawn */
+  model?: Pick<PlaceModel, "file" | "heading" | "scale" | "up">;
   /** N10: the object a point is aimed from (its line and distance); absent = the map's primary */
   aimFrom?: string;
   /** P6 (1.26): hidden on the map - not drawn, not in Fit, its chip greyed and struck through; absent = shown */

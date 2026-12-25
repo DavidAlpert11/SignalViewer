@@ -33,6 +33,19 @@ def has_site(store, rid: str) -> bool:
     return bool(getattr(store, "site_models", None)) or bool(st_.find_site_file(run.beside or run.file_path))
 
 
+def vehicle_drawn(store, rid: str, lat: str = "") -> Dict[str, Any]:
+    """The recording's own vehicle as every scene draws it, the app's map and a report's: the kind or the 3D file a person chose
+    for it on a map (store.drawn; the object at `lat`, else the recording's first), else the site file's word and size (INS-L), else
+    what the names suggest."""
+    from svcore.moving import vehicle_of
+    run = store.get(rid).run
+    v = st_.vehicle_beside(run.beside or run.file_path)
+    mine = [o for o in getattr(store, "drawn", None) or [] if o["run"] == rid]
+    own = next((o for o in mine if o.get("lat") == lat), mine[0] if mine else {})
+    return {"kind": own.get("kind") or v.get("kind") or vehicle_of(list(run.signals)), "reach": v.get("reach"), "run": rid,
+            **({"model": own["model"]} if own.get("model") else {})}
+
+
 def solids_of(store, rid: str) -> List[Dict[str, Any]]:
     """What stands where a recording was made, as places to draw: the site file's structure and the placed ones."""
     run = store.get(rid).run

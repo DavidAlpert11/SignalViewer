@@ -189,6 +189,7 @@ class Store:
         self.hand: Dict[str, Set[str]] = {}
         # LY4: the order last asked for (ws.recordingOrder) - a joined recording made after it still takes its place
         self.order_wanted: List[str] = []
+        self.drawn: List[Dict[str, Any]] = []           # the kind / own 3D file a person chose for an object of a map (routes/mesh.py)
         self.site_models: List[Dict[str, Any]] = []     # the 3D models placed on the map as structures to keep away from (app/sites.py)
         self.live = LiveWatcher(self)             # live mode: what was added to the open files (A1)
         self._pending: set = set()                # P4: files of a batch being opened at once (their names)
@@ -793,6 +794,12 @@ class Store:
         if lr is None:
             raise KeyError(run_id)
         return lr
+
+    def folders_of(self, run_id: Optional[str]) -> Tuple[Optional[str], ...]:
+        """The folder a file kept beside this recording is in (none: it is not open)."""
+        lr = self.runs.get(run_id or "")
+        path = (lr.run.beside or lr.run.file_path) if lr else None
+        return (os.path.dirname(os.path.abspath(path)),) if path and not path.startswith("python:") else ()
 
     @contextmanager
     def _one_moment(self) -> Iterator[None]:

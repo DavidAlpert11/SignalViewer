@@ -210,7 +210,7 @@ PAGE_STRINGS = {
            "notHere": "Not in this page: the video and the cockpit view - open the session in Signal Viewer for them.",
            # A3: the time's unit and the footer's line in the page's language
            "sec": "s", "none": "none", "gridOf": " (a {w} grid)", "light": "light", "dark": "dark",
-           "kinds": {"aircraft": "aircraft", "drone": "drone", "uav": "UAV", "ship": "ship", "vehicle": "vehicle", "missile": "missile"},
+           "kinds": {"aircraft": "aircraft", "drone": "drone", "uav": "UAV", "ship": "ship", "vehicle": "vehicle", "missile": "missile", "own": "from a file"},
            "embedded3d": "Embedded: three.js r159 (MIT), the ground picture ({tex}), terrain {grid} x {grid}{step}, {n} tracks of at most {pts} points, models: {kinds}."},
     "he": {"camera": "מצלמה", "camFree": "חופשית", "camCentre": "על האובייקט",
            "trail": "שובל", "trailAll": "כל המסלול", "trailNone": "בלי שובל", "trailStart": "מההתחלה",
@@ -236,7 +236,7 @@ PAGE_STRINGS = {
            "arrows": "חצים", "arrowsHint": "{n}: שני הסיגנלים (צפון, מזרח) כחצים לאורך המסלול שלו",
            "notHere": "לא בדף הזה: הווידאו ותצוגת תא הטייס - פתחו את הסשן ב-Signal Viewer כדי לראות אותם.",
            "sec": "ש'", "none": "אין", "gridOf": " (רשת של {w})", "light": "בהירה", "dark": "כהה",
-           "kinds": {"aircraft": "מטוס", "drone": "רחפן", "uav": "כטב\"ם", "ship": "ספינה", "vehicle": "רכב", "missile": "טיל"},
+           "kinds": {"aircraft": "מטוס", "drone": "רחפן", "uav": "כטב\"ם", "ship": "ספינה", "vehicle": "רכב", "missile": "טיל", "own": "מקובץ"},
            "embedded3d": "מוטמעים: three.js r159 (MIT), תמונת הקרקע ({tex}), קרקע {grid} x {grid}{step}, {n} מסלולים של עד {pts} נקודות, מודלים: {kinds}."},
 }
 

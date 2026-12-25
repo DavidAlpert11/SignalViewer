@@ -24,6 +24,7 @@ from app import reportparts_verdicts as _rv
 from app.reportparts_fidelity import fidelity as _fidelity
 from app import reportparts_campaign as _campaign
 from app import reportparts_investigate as _investigate
+from app.sites import vehicle_drawn
 
 # ------------------------------------------------------------------------------------------------ tracking
 
@@ -413,7 +414,7 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
             if len(rids) == 1:                           # WA-9: one recording - every object of it, its attitude, its states
                 _scene3d(p, rid, objs, c, tr, False)
                 return
-            tracks[-1].update(vehicle_drawn(st, rid))
+            tracks[-1].update(vehicle_drawn(st, rid, c["picks"]["lat"]["id"]))
             continue
         p.say(S_["tr_intro"].format(o=c["name"], f=_name(st, rid), t0=secs(f["t0"]), t1=secs(f["t1"])))
         rows = [[S_["tr_dur"], secs(f["t1"] - f["t0"]) + (" s" if p.lang == "en" else " ש'"), ""],
@@ -440,7 +441,7 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
         pk = c["picks"]
         tracks.append({"name": name, "color": run_color(st, rid, len(tracks)) if len(rids) > 1 else PALETTE[len(tracks) % len(PALETTE)], "lat": pk["lat"]["id"], "lon": pk["lon"]["id"],
                        "alt": pk["alt"]["id"] if "alt" in pk else None, "track": None})
-        tracks[-1].update(vehicle_drawn(st, rid))
+        tracks[-1].update(vehicle_drawn(st, rid, pk["lat"]["id"]))
         if (o.get("3d") or len(rids) == 1) and not o.get("table"):
             _scene3d(p, rid, objs, c, tr, len(rids) > 1)
     if not tracks:
@@ -455,16 +456,6 @@ _CLS_COLOR = {"truth": "#1f2937", "navigation": "#e69f00", "receiver": "#009e73"
 _CLS_MORE = ("#d55e00", "#cc79a7", "#56b4e9", "#f0e442")
 
 
-def vehicle_drawn(store, rid: str) -> Dict[str, Any]:
-    """The recording's own vehicle as the 3D scene draws it - as the app's map does (Store.describe): the site file's word
-    and size (INS-L), else what the names suggest."""
-    from svcore.moving import vehicle_of
-    from svcore.site import vehicle_beside
-    run = store.get(rid).run
-    v = vehicle_beside(run.beside or run.file_path)
-    return {"kind": v.get("kind") or vehicle_of(list(run.signals)), "reach": v.get("reach")}
-
-
 def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict], prefix: bool):
     """RG6 (owner, 2026-12-16): the recording's trajectory in 3D - every object with a position (the 6-DOF truth, each
     navigation solution, the GPS) at its own position and attitude, and the dots where the state changed, on the
@@ -472,7 +463,6 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
     S_ = p.S
     st = p.store
     ordered = sorted(objs, key=lambda c: GUESS.get(c.get("cls", "other"), 3))[:5]
-    drawn = vehicle_drawn(st, rid)
     scene, used = [], set()
     for c in ordered:
         pk = c["picks"]
@@ -480,7 +470,7 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
         if col in used:                                  # two navigation solutions: two colours
             col = next((x for x in _CLS_MORE if x not in used), col)
         used.add(col)
-        ob: Dict[str, Any] = {"name": ("%s: %s" % (_name(st, rid), c["name"])) if prefix else c["name"], "color": col, **drawn,
+        ob: Dict[str, Any] = {"name": ("%s: %s" % (_name(st, rid), c["name"])) if prefix else c["name"], "color": col, **vehicle_drawn(st, rid, pk["lat"]["id"]),
                               "lat": pk["lat"]["id"], "lon": pk["lon"]["id"], "alt": pk["alt"]["id"] if "alt" in pk else None,
                               "cls": c.get("cls") or "", "track": "points" if c.get("cls") == "receiver" else None}
         for a in ("roll", "pitch", "yaw"):
