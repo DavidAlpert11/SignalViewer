@@ -244,6 +244,13 @@ def slot_report(e: dict, runs: List[dict]) -> List[dict]:
 
 
 # ----------------------------------------------------------------------------- resolve
+def changes(t: dict, all_: List[dict]) -> Dict[str, dict]:
+    """NC2-A: the changes made in place on the files' signals when the template was saved (rad/s shown as rpm), by name -
+    {name: transform}. The app makes them again (templateInputs.ts); the command line reads its lines and limits by them."""
+    parts = [t] + [x for i in t.get("includes") or [] for x in all_ if x.get("id") == i]
+    return {x["name"]: x["transform"] for p in parts for x in p.get("inputs") or [] if x.get("transform") and x.get("name")}
+
+
 def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], chosen: Optional[List[int]] = None,
             extra_tabs: Optional[List[dict]] = None, made: Optional[Dict[str, str]] = None) -> dict:
     """A template's tabs with real signal ids for these files: what the UI turns into workspace
@@ -269,6 +276,7 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
     for tt in tabs:
         plots: List[dict] = []
         dropped_here = False
+        blank = 0
         for tp in tt.get("plots", []):
             if tp.get("cover"):                  # LY4: a cell under another plot's span - kept empty, so the cells stay put
                 plots.append({"title": "", "mode": "time", "signals": [], "ylim": None, "cover": True})
@@ -292,6 +300,8 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
             if tp.get("xSignal"):
                 xs = ids(tp["xSignal"], tp.get("xSlot"))
                 p["xSignal"] = xs[0] if xs else None
+            elif tp.get("xMade"):                      # NC2-A: the X of an X-Y plot is a made signal
+                p["xSignal"] = (made or {}).get(tp["xMade"])
             for s in tp.get("signals", []):
                 got = ids(s["name"], s.get("slot"))
                 for sid in got:
@@ -351,14 +361,17 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                 p["refs"] = got_refs
             keep = any(not x.get("state") for x in p["signals"]) or (p["mode"] == "geo" and p.get("xSignal") and p["signals"]) \
                 or p.get("objects")
-            if keep:
+            # NC2-A: a cell left empty when it was saved has nothing to leave out - it stays an empty cell
+            empty = not any(tp.get(k) for k in ("signals", "made", "objects", "xSignal", "xMade"))
+            if keep or empty:
                 plots.append(p)
+                blank += empty
             else:
                 dropped_here = True
                 res["dropped"].append(f"{tt.get('name', '')} › {tp.get('title', '')}")
         if dropped_here:                         # LY4: the plots close up - the spans and their empty cells go
-            plots = [{k: v for k, v in p.items() if k not in ("rowSpan", "colSpan")} for p in plots if not p.get("cover")]
-        if not any(not p.get("cover") for p in plots):
+            plots = [{k: v for k, v in p.items() if k not in ("rowSpan", "colSpan")} for p in plots if not p.get("cover") and (p["signals"] or p.get("objects"))]
+        if sum(not p.get("cover") for p in plots) <= (0 if dropped_here else blank):
             continue
         lanes = [i for ln in tt.get("lanes") or [] for i in ids(ln["name"], ln.get("slot"))[:2]]
         rows = max(1, -(-len(plots) // tt.get("cols", 1))) if len(plots) < len(tt.get("plots", [])) else tt.get("rows", 1)
