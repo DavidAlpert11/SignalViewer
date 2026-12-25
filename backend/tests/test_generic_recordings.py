@@ -64,7 +64,7 @@ def test_a_healthy_run_says_nothing_stands_out(tmp_path, way):
     items, chain, f = _look(_write(tmp_path, make.full_fw(s, make.nav(s, 11), make.gnss(s, 12), make.dots)))
     assert items == [] and f["none"] == "Nothing stands out." and f["lines"] == []
     assert "in the air" in f["note"] and "before waypoint" in f["note"]                     # it ended on its way: said, and no waypoint missed
-    assert chain["answer"]["heights"]["ref"] == "home" and "under the ground: drawn as above the place where it began" in f["note"]
+    assert chain["answer"]["heights"]["ref"] == "home" and "under the ground: they are drawn as above the place where it began" in f["note"]
     assert not [e["label"] for st in chain["stages"].values() for e in st["elements"] if e["status"] == "error"]
 
 

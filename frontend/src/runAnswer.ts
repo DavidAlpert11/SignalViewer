@@ -39,7 +39,7 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
     const f = a.front;
     if (f && (f.lines.length || f.none !== undefined)) {     // the same sentences the report opens with, how it ended before them
       const found = f.stage as CheckStep | undefined;        // the step the first of them is of, else his order
-      const next = step !== "map" ? after(step) : found && found !== "map" && have.includes(found) ? found : navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");
+      const next = step !== "map" ? after(step) : found && found !== "map" && have.includes(found) && !(navFirst(ch) && have.includes("navigation")) ? found : navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");
       const aim = (ch.stages.mission?.elements ?? []).filter((e) => e.status === "error").map((e) => `${e.text.split("; ")[0]}.`)[0];
       const nav = f.lines.length ? "" : [a.said?.head, a.said?.lead].filter(Boolean).join(" ");
       return { head: [aim, f.end, f.lines[0] ?? f.none].filter(Boolean).join(" "), lead: [...f.lines.slice(1), nav, f.note, f.absent, f.against].filter(Boolean).join(" "),

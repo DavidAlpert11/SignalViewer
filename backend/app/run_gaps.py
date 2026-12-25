@@ -102,16 +102,17 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
         level, eps = gaps.episodes(g, e, floor=0.05 * float(np.ptp(yc[ok])))
         # against what this loop usually does (svcore/loop_usual.py): a late answer to a step is none; away all along is the old measure's
         given = rp.command_at(tc, yc, tm, store.is_state(p["setpoint"]))
+        often = False
         rests = None                                     # its usual error where its command rests
         own = judge(tm, given, ym, _period(m, c, given, ym, turn))
         if own["a"] is not None and not own["off"]:
-            rests = own["a"]
+            rests, often = own["a"], own["often"]
             eps = [{"t0": q["t0"], "t1": q["t1"], "peak": q["err"], "at": q["at"], "times": q["times"]} for q in own["episodes"]]
         else:
             eps = [q for q in _answering(g, gaps.on_clock(g, tc[ok], yc[ok] - yc[ok].min()), e, level, eps) if not own["off"] or q["t1"] - q["t0"] >= 0.5]
         w = win or {"t0": -np.inf, "t1": np.inf}
         seen = np.abs(err[(tm >= w["t0"]) & (tm <= w["t1"]) & np.isfinite(err)])
-        out.append({"id": m, "kind": "loop", "words": {"m": _iso(m)}, "rests": rests, "most": float(seen.max()) if len(seen) else None, "e": e, "level": level, "episodes": eps, "order": order_of(m), "signals": [c, m],
+        out.append({"id": m, "kind": "loop", "words": {"m": _iso(m)}, "rests": rests, "often": often, "most": float(seen.max()) if len(seen) else None, "e": e, "level": level, "episodes": eps, "order": order_of(m), "signals": [c, m],
                     "signed": _hold(g, tm, err)})
     out += _navigation(store, rid, g)
     out += _missing(store, rid, g)

@@ -37,8 +37,8 @@ W: Dict[str, Dict[str, str]] = {
         "late": "{s} is {v} s late", "late_more": "it stands {d} m behind along the way for it; {r} m are left once that is taken out", "late_what": "{s} late",
         "target": "{s} was missed by {d} m", "target_what": "{s} missed", "off_way": "The way to waypoint {k} went {d} m off its line", "off_way_others": "the other ways up to {m} m", "off_way_what": "the way to waypoint {k} off its line",
         "posvel": "The position of {s} did not move as its own velocity says", "posvel_more": "up to {d} m/s between them", "posvel_what": "{s}: position against velocity",
-        "high_home": "As heights above the sea it would be {d} m under the ground: drawn as above the place where it began.", "high_ground": "As a height above the sea it would be {d} m under the ground: drawn on the ground.",
-        "unplaced": "{list} is in metres and nothing says where they start, so there is no map: the distances are right.", "ahead": "It ended {d} m before waypoint {k}.", "air": "The recording ends in the air, {h} m above where it began.", "absent": "Not in the recording: {list}.",
+        "high_home": "Its heights, read as above the sea, would put it {d} m under the ground: they are drawn as above the place where it began.", "high_ground": "Its heights, read as above the sea, would put it {d} m under the ground: it is drawn on the ground.",
+        "unplaced": "The positions are in metres ({list}) and nothing says where they start, so there is no map: the distances are right.", "ahead": "It ended {d} m before waypoint {k}.", "air": "The recording ends in the air, {h} m above where it began.", "absent": "Not in the recording: {list}.",
         "stage_navigation": "a navigation solution", "stage_guidance": "guidance", "stage_control": "control loops", "stage_actuators": "actuators",
         "dip_what": "{s} out of its level", "gap_what": "samples missing", "stuck_what": "{s} frozen", "spike_what": "{s} jumping", "saturated_what": "{s} flat at its end value",
         },
@@ -63,8 +63,8 @@ W: Dict[str, Dict[str, str]] = {
         "late": "{s} מאחר ב־{v} שניות", "late_more": "בגלל זה הוא עומד {d} מ׳ מאחור לאורך הדרך; {r} מ׳ נשארים אחרי שמוציאים את האיחור", "late_what": "{s} מאחר",
         "target": "{s} הוחטאה ב־{d} מ׳", "target_what": "{s} הוחטאה", "off_way": "הדרך לנקודת ציון {k} סטתה {d} מ׳ מהקו שלה", "off_way_others": "הדרכים האחרות עד {m} מ׳", "off_way_what": "הדרך לנקודת ציון {k} מחוץ לקו",
         "posvel": "המיקום של {s} לא זז כמו שהמהירות שלו עצמו אומרת", "posvel_more": "עד {d} מ׳/ש׳ ביניהם", "posvel_what": "{s}: מיקום מול מהירות",
-        "high_home": "כגובה מעל הים הוא היה {d} מ׳ מתחת לקרקע: הוא מצויר מעל המקום שבו התחיל.", "high_ground": "כגובה מעל הים הוא היה {d} מ׳ מתחת לקרקע: הוא מצויר על הקרקע.",
-        "unplaced": "{list} כתוב במטרים ושום דבר לא אומר איפה הם מתחילים, לכן אין מפה: המרחקים נכונים.", "ahead": "היא נגמרה {d} מ׳ לפני נקודת ציון {k}.", "air": "ההקלטה נגמרת באוויר, {h} מ׳ מעל המקום שבו התחילה.", "absent": "לא בהקלטה: {list}.",
+        "high_home": "הגבהים שלו, אם הם מעל הים, היו שמים אותו {d} מ׳ מתחת לקרקע: הם מצוירים מעל המקום שבו התחיל.", "high_ground": "הגבהים שלו, אם הם מעל הים, היו שמים אותו {d} מ׳ מתחת לקרקע: הוא מצויר על הקרקע.",
+        "unplaced": "המיקומים במטרים ({list}) ושום דבר לא אומר איפה הם מתחילים, לכן אין מפה: המרחקים נכונים.", "ahead": "היא נגמרה {d} מ׳ לפני נקודת ציון {k}.", "air": "ההקלטה נגמרת באוויר, {h} מ׳ מעל המקום שבו התחילה.", "absent": "לא בהקלטה: {list}.",
         "stage_navigation": "פתרון ניווט", "stage_guidance": "הנחיה", "stage_control": "חוגי בקרה", "stage_actuators": "מפעילים",
         "dip_what": "{s} מחוץ לרמה שלו", "gap_what": "דגימות חסרות", "stuck_what": "{s} קפוא", "spike_what": "{s} קופץ", "saturated_what": "{s} שטוח בערך הקצה שלו",
         }}
@@ -115,6 +115,7 @@ class _Maker:
         self.long = max(1e-9, self.t1 - self.t0)
         self.items: List[Dict[str, Any]] = []
         self.phases = store.overview(rid)["phases"]
+        self.swept: List[Tuple[str, float, float]] = []  # (a command, from, to): a frequency sweep
         self.layer: Dict[str, str] = {}                  # a loop's stage, by the name of its response
 
     def mode(self, at: Optional[float]) -> str:
@@ -309,8 +310,10 @@ def _gaps(m: _Maker) -> None:
         usual = c.get("rests") or (float(np.percentile(rest, 95)) if len(rest) else 0.0)
         if c["kind"] == "loop":
             sig = c["signals"][-1]
-            if any(sig in it["signals"] for it in m.items):      # it stopped answering: said so already
+            if c.get("often") or any(sig in it["signals"] for it in m.items):      # how it works; or it stopped answering: said so already
                 continue
+            if any(c["signals"][0] == s and a - 1.0 <= q["at"] <= b + 2.0 for s, a, b in m.swept):
+                continue                                 # swept past what it can follow, on purpose: judged by its response (the chain's sweep)
             u = unit_in(m.store, m.rid, sig)
             m.add(q["id"], "loop", w["loop"].format(m=iso(_bare(sig)), d=_with(num(q["peak"]), u)),
                   [m.when(q["t0"], q["t1"], q["at"]), w["loop_usual"].format(u=_with(num(usual), u)) if usual > 0 else "",
@@ -347,7 +350,7 @@ def _heights(m: _Maker, chain: Dict) -> None:
         v = next((v for c, v in el.get("why") or [] if c.startswith("navHeightOff")), None)
         sp = [s for s in el.get("spans") or [] if s.get("what") == "height"]
         # (against its own quietest stretch alone a height wanders to several times it by itself)
-        if v is None or not sp or (not v.get("name") and v["k"] < CAP):
+        if v is None or not sp or (not v.get("name") and v["k"] < 1.5 * CAP):
             continue
         top = max(sp, key=lambda s: s["peak"])
         s = iso(str(el["element"]))
@@ -757,6 +760,8 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
         except Exception:
             log.warning("the chain of the recording could not be read", exc_info=True)
     if chain:
+        m.swept = [(el["ids"][0].split("/", 1)[1], el["numbers"]["t0"], el["numbers"]["t1"]) for st in chain["stages"].values() for el in st.get("elements") or []
+                   if el.get("kind") == "sweep" and el.get("ids") and (el.get("numbers") or {}).get("t0") is not None]
         m.layer = {lp["measured"].split("/", 1)[1]: lp["layer"] for lp in (chain.get("plan") or {}).get("loops") or []}
     steps: List[Tuple[Any, Any]] = ([(_aims, chain), (_targets, chain)] if chain else []) + [(_stops, None), (_kinds, None), (_gaps, None), (_apart, None)] + ([(_heights, chain)] if chain else []) + ([(_standing, chain)] if chain else []) + [(_holes, None)] + ([(_elements, chain)] if chain else []) + [(_flags, None), (_checks, None)]
     for step, arg in steps:
@@ -789,7 +794,7 @@ def _note(m: _Maker, chain: Optional[Dict]) -> str:
     h = ((chain or {}).get("answer") or {}).get("heights")
     if h and h["ref"] in ("home", "ground") and not h.get("chosen"):
         out.append(m.w["high_" + h["ref"]].format(d="%.0f" % h["under"]))
-    if end:
+    if end and not ((chain or {}).get("plan") or {}).get("objects", {}).get("targets"):          # (one sent to a target ends at it: `end` and the miss say how)
         out.append(m.w["air"].format(h=num((end.get("numbers") or {}).get("height") or 0.0)))
     un = ((chain or {}).get("plan") or {}).get("unplacedLocal") or []
     if un:
@@ -816,6 +821,11 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
     lines = [plain(text_of(q, lang)) for q in d["items"][:3]]
     first = d["items"][0] if d["items"] else None
     short = short_of(first, lang) if first else ""
+    from app.run_gaps import run_gaps
+    tied = run_gaps(store, rid, lang) if not first or not first["aim"] else {"head": None}
+    if tied["head"]:                                     # WA-10: a departure that keeps following another, three times or more, says more than the largest one alone
+        lines, short = ["%s %s" % (tied["head"], tied["lead"] or ""), *lines[:2]], tied["head"].rstrip(".")
+        lines = [x.strip() for x in lines]
     stages: Dict[str, Dict[str, Any]] = {}
     for q in [x for it in d["items"] for x in [it, *it["with"]]]:                           # each step's own line reads the same list
         st = stages.setdefault(q["stage"], {"head": plain(text_of({**q, "with": []}, lang)), "short": short_of(q, lang), "rest": []})

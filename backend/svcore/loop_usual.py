@@ -23,6 +23,7 @@ FIT = 1200
 def _run(dt: float, cc: np.ndarray, yy: np.ndarray, ok: np.ndarray, W, Z, R, lags: np.ndarray) -> np.ndarray:
     """How far the answers of a grid of loops, worked out at once, stayed from the response."""
     pos, vel, cost = np.full(len(W), yy[0]), np.zeros(len(W)), np.zeros(len(W))
+    rest, slow = np.zeros(len(W)), 1.0 / (0.04 * len(cc))                      # what is left steadily - a loop that stands off its command - says nothing of how it answers
     size = max(1e-12, 0.1 * float(np.percentile(np.abs(yy[ok] - np.median(yy[ok])), 90)))
     a, b = dt * W * W, 1.0 / (1.0 + 2 * Z * W * dt + dt * dt * W * W)
     fast = W * dt >= 5.0                                 # quicker than its samples: the command itself
@@ -37,7 +38,9 @@ def _run(dt: float, cc: np.ndarray, yy: np.ndarray, ok: np.ndarray, W, Z, R, lag
         u = given[i][which]
         vel = np.minimum(np.maximum((vel + a * (u - pos)) * b, -R), R)
         pos = np.where(fast, u, pos + dt * vel)
-        cost += np.minimum(np.abs(yy[i] - pos), size)    # a fault does not bend the answer to itself
+        e = yy[i] - pos
+        rest += slow * (e - rest)
+        cost += np.minimum(np.abs(e - rest), size)       # a fault does not bend the answer to itself
     return cost
 
 
@@ -141,7 +144,7 @@ def own_spans(sp, ms, name: str, state: bool, spans: List[Dict[str, Any]], modes
     if got["off"]:
         return spans, got
     out = [s for s in spans if s["status"] == "inactive"]
-    for q in got["episodes"]:
+    for q in [] if got["often"] else got["episodes"]:
         if any(s["t0"] <= q["at"] <= s["t1"] for s in out if s["status"] == "inactive"):
             continue
         s = {"t0": q["t0"], "t1": q["t1"], "peak": q["err"], "tPeak": q["at"], "times": q["times"], "status": "error"}
@@ -155,7 +158,7 @@ def own_spans(sp, ms, name: str, state: bool, spans: List[Dict[str, Any]], modes
 def _judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float], floor: float, min_s: float) -> Dict[str, Any]:
     ok = np.isfinite(t)
     t, c, y = t[ok], c[ok], y[ok]
-    none: Dict[str, Any] = {"follows": False, "off": False, "a": None, "b": None, "episodes": []}
+    none: Dict[str, Any] = {"follows": False, "often": False, "off": False, "a": None, "b": None, "episodes": []}
     both = np.isfinite(c) & np.isfinite(y)
     if both.sum() < 50:
         return none
@@ -200,13 +203,18 @@ def _judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float],
     b = float(np.percentile(act, 60)) if act else 0.02
     j_ = np.abs(np.diff(gc))
     steps = bool(np.sum(j_ > 0.1 * span) >= 1)           # it jumps, somewhere: a command that is stepped, not drawn
-    low_b = float(np.percentile(act, 20)) if act else b
-    if b > 3.0 * low_b and (b > MOST_B or low_b < 0.1):  # two ways of answering: it did answer well in a good part of the recording, and that is its usual
-        b = max(0.1, 1.5 * low_b)
+    low_b, two = float(np.percentile(act, 20)) if act else b, False
+    if b > 3.0 * low_b and (b > MOST_B or low_b < 0.1):
+        # two ways of answering, one after the other - not a hard step here and there: how it did well is its usual
+        worse = np.flatnonzero(np.array(act) > max(3.0 * low_b, 0.1))
+        if len(worse) and len(worse) >= 0.75 * (worse[-1] - worse[0] + 1):
+            b, two = max(0.1, 1.5 * low_b), True
+        elif b > MOST_B and np.percentile(act, 25) <= 0.15:
+            b = float(np.percentile(act, 25))
     off = a > (0.1 if own == span else 3.0) * span or own == span and bool(act) and float(np.percentile(act, 25)) > 0.5                  # away from its command all along, or no answer to it at all
     follows = not off and b <= MOST_B
     b = float(np.clip(b, 0.1 if steps or 0 < len(act) < 6 else 0.004, MOST_B))          # an answer to a step is never the model's exactly
-    if follows and act:                                  # some of its steps are harder than others: up to the hardest of what comes again
+    if follows and act and not two:                                  # some of its steps are harder than others: up to the hardest of what comes again
         b = min(max(b, float(np.percentile(act, 85))), 3.0 * b)
     usual = a + b * m
     over = (r > TIMES * usual) & (r > max(SMALL * span, floor))
@@ -236,9 +244,14 @@ def _judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float],
                 i, old = int(np.searchsorted(g, eps[-1]["t0"])), eps.pop()
                 q = q if r[q] >= old["off"] else int(np.searchsorted(g, old["at"]))
             eps.append({"t0": float(g[i]), "t1": float(g[j - 1]), "at": float(g[q]), "times": float(r[q] / usual[q]), "err": float(abs(gy[q] - gc[q])), "off": float(r[q])})
+    # three times and more, alike, short, through the recording: how it works - or what keeps following something else, which is
+    # asked elsewhere (app/run_gaps.py): the stretches are given, and `often` says it
+    often = len(eps) >= 3 and sum(q["t1"] - q["t0"] for q in eps) < 0.1 * (g[-1] - g[0])
+    if often:
+        often = eps[-1]["t0"] - eps[0]["t0"] > 0.4 * (g[-1] - g[0]) and max(q["off"] for q in eps) < 2.0 * float(np.median([q["off"] for q in eps]))
     if len(eps) >= 4 and eps[-1]["t0"] - eps[0]["t0"] > 0.4 * (g[-1] - g[0]) and max(q["off"] for q in eps) < 2.0 * float(np.median([q["off"] for q in eps])):
         eps = []                                         # again and again through the recording, alike: how it works
-    return {"follows": follows, "off": off, "a": a, "b": b, "span": span, "how": how, "episodes": eps}
+    return {"follows": follows, "often": bool(often), "off": off, "a": a, "b": b, "span": span, "how": how, "episodes": eps}
 
 
 def _calm(x: np.ndarray) -> np.ndarray:

@@ -357,7 +357,7 @@ def test_the_example_ends_in_the_air_and_is_continued_to_the_ground(e2e):
     s, rid = e2e
     r = run_chain(s, rid, None, "en")
     end = next(e for e in r["stages"]["sixdof"]["elements"] if e["element"] == "end of the recording")
-    assert end["status"] == "doubt" and end["numbers"]["bc"] > 0 and 1 < end["numbers"]["fall"] < 6
+    assert end["status"] == "none" and end["numbers"]["bc"] > 0 and 1 < end["numbers"]["fall"] < 6
     assert len(end["ids"]) == 6 and "reaches the ground" in end["text"]
 
 

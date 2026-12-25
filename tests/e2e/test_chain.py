@@ -1,5 +1,5 @@
 """N16: the guidance-navigation-control chain end to end - the example's *End to end* find opens a tab per stage, each
-element titled with its status; the toast counts the errors and opens the ready report *End to end*, whose final table
+element titled with its status; the toast opens the ready report *End to end*, whose final table
 names each planted fault in its stage; Settings carry the chain's bounds; Name your signals builds such a recording.
 
     python -m pytest tests/e2e/test_chain.py -q
@@ -40,7 +40,7 @@ def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     assert S(pg, "s.ws.tabs.find(t => t.name === '✖ Control').sharedStates[0]").endswith("/mode")
     toast = pg.locator(".toast", has_text="End to end is open")
     toast.wait_for(timeout=40000)
-    assert "7 errors" in toast.inner_text(), toast.inner_text()
+    assert "errors" not in toast.inner_text(), toast.inner_text()          # what was found is said over the tabs, from one list
     toast.locator("button", has_text="The report with the final table").click()
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[chain table]]')", timeout=20000)
     text = S(pg, "s.ws.report.doc.text")
