@@ -210,6 +210,8 @@ export interface LauncherSubmitResult {
   command_text?: string;
   /** A4: the pool size the round runs with (null: no pool), and whether it is the default (the study sets none) */
   workers?: number | null; workers_default?: boolean;
+  /** a round only written: how many of its runs the user's own program ran - read, never sent again (`submitted`: the others) */
+  there?: number;
   /** A1: what the app noticed in the command (a column named like a built-in placeholder) */
   warnings?: string[];
 }
@@ -313,6 +315,8 @@ export interface LoopProgress {
   runner?: { by: "app" | "cli"; pid: number; host: string; since: string; round: number | null; file: string } | null;
   /** the last round brought nothing back: the next press sends it again (optional: older servers) */
   again?: boolean;
+  /** a round nobody sent, and how many of its results are there all the same (his own program ran them) */
+  written?: { round: number; runs: number; there: number } | null;
   strategy?: Strategy;
   runs: { done: number; running: number; failed: number; waiting?: number };
   /** goal: what the round was judged by (a best under another goal is not compared with it) */

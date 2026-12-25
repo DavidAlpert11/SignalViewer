@@ -66,6 +66,7 @@ import concurrent.futures as cf
 import fnmatch
 import glob
 import io
+import copy
 import json
 import multiprocessing
 import os
@@ -118,6 +119,30 @@ def get_round(s: studies.Study, k: Optional[int] = None) -> studies.Round:
 def written(s: studies.Study) -> Optional[studies.Round]:
     """The last round that was written (*Only write the files*) and never sent - the one *Run the written files* runs; None: there is none."""
     return next((r for r in reversed(s.history) if only_written(s, r)), None)
+
+
+def written_now(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """{round, runs, there}: the round `written`, and how many of its runs have their result already - his own program ran them. Only looked at."""
+    r = written(s)
+    if r is None:
+        return None
+    return {"round": r.round, "runs": len(r.proposals), "there": _theirs(s, r)}
+
+
+def _theirs(s: studies.Study, r: studies.Round) -> int:
+    """Of a round only written: how many of its runs have their result, by the run's id or its inputs - or by the number in a file's name when
+    the file has a result the study reads (a `notes_1.csv` left in the folder is nobody's result). Only looked at."""
+    s = copy.deepcopy(s)
+    try:
+        st = status(s, r.round, collect=False, save=False)
+        if st["counts"]["done"] and st["report"].get("rows_by_number"):
+            t = {c for x in s.tables for c in [*(c for c, role in (x.roles or {}).items() if role == "output"), *_asked_names(x)]}
+            own = {o for x in s.tables for o, c in x.rename.items() if c in t}
+            if t and not (t | own) & set(map(str, _dir_results(s, get_round(s, r.round), round_dir(s, r)).rows.columns)):
+                return 0
+        return int(st["counts"]["done"])
+    except (LauncherError, OSError, ValueError):
+        return 0
 
 
 def only_written(s: studies.Study, r: studies.Round) -> bool:
@@ -1720,9 +1745,23 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
 def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra: Optional[Dict[str, Any]] = None,
            dry_run: bool = False, on_done: Optional[Callable[[], None]] = None, clean: Optional[bool] = None,
            rerun: bool = False) -> Dict[str, Any]:
-    """`_submit`, known as being sent until its pool is up (night.settle: a round nobody runs is ended for its runner)."""
+    """`_submit`, known as being sent until its pool is up (night.settle: a round nobody runs is ended for its runner).
+    A round that was only written and that the user's own program ran (L1): its results are read first, where they are, and only the runs
+    that have none are sent - whichever button sends it. `there`: how many had theirs."""
     try:
-        return _submit(s, k, wait, extra, dry_run, on_done, clean, rerun)
+        r = _to_send(s, k)
+        there = 0
+        if only_written(s, r) and _theirs(s, r):
+            if dry_run:                              # (looked at only: nothing is read into the study yet)
+                s = copy.deepcopy(s)
+                r = get_round(s, r.round)
+            status(s, r.round, collect=not dry_run, save=not dry_run)
+            there = sum(p.state == "done" for p in r.proposals)
+            if there == len(r.proposals):
+                return {"study": s.name, "round": r.round, "mode": s.launcher.submit_mode, "command": [], "command_text": "", "cwd": "", "results_dir": "", "params_files": [], "submitted": 0,
+                        "log": "", "exit_code": None, "needs_confirm": False, "warnings": [], "there": there}
+        out = _submit(s, r.round, wait, extra, dry_run, on_done, clean, rerun)
+        return {**out, "there": there} if there else out
     finally:
         me = threading.get_ident()
         for key in [d for d, t in list(night.SENDING.items()) if t == me]:
@@ -3080,7 +3119,7 @@ def rerun_failed(s: studies.Study, k: Optional[int] = None, wait: bool = False) 
     r = get_round(s, k)
     st = status(s, r.round)
     never = only_written(s, r)      # (it was only written: nothing of it ran, all of it is sent)
-    again = {x["run_id"] for x in st["runs"] if x["state"] in ("failed", "missing") or never}
+    again = {x["run_id"] for x in st["runs"] if x["state"] in ("failed", "missing", "pending") or never}
     if not again:
         raise LauncherError(f"Round {r.round} has no failed run to send again.")
     if running(s, r.round):
