@@ -45,7 +45,7 @@
 .map-dock:empty { display: none; }
 .globe3d.own-time .map-dock { bottom: calc(var(--sp-6) * 2); }     /* above the own-time bar */
 /* what used to be placed one by one now flows in its dock */
-.map-dock .globe3d-readout, .map-dock .globe3d-light, .map-dock .track-keys, .map-dock .g3-fd, .map-dock .rel-panel,
+.map-dock .globe3d-readout, .map-dock .track-keys, .map-dock .g3-fd, .map-dock .rel-panel,
 .map-dock .geo-readout, .map-dock .geo-readout.g3-readout {
   position: static; inset: auto; transform: none; max-width: 100%; }
 .map-dock .track-keys { max-width: 100%; }
@@ -75,7 +75,6 @@
    the quality note takes the theme's amber pair (white on the dark amber of the light theme, dark on the bright one) */
 .globe3d-readout > b { color: var(--overlay-ink); display: inline-flex; align-items: center; gap: var(--sp-1_5); }
 .hud-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-.globe3d-light { border-radius: var(--r-l); background: var(--amber); color: var(--amber-ink); font-size: var(--fs-sm); }
 
 /* M1: the map's background - a glass button top-end, its picker under it */
 .map-layers { position: absolute; top: var(--sp-2); bottom: var(--sp-2); inset-inline-end: var(--sp-2); z-index: 4;

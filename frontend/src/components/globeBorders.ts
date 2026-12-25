@@ -54,21 +54,24 @@ export function mapWithBorders(cz: C, url: (z: number, x: number, y: number) => 
     return p;
   };
   const provider = {
-    tilingScheme, rectangle: tilingScheme.rectangle, tileWidth: BORDER_TILE, tileHeight: BORDER_TILE, minimumLevel: 0, maximumLevel: 18,
+    tilingScheme, rectangle: tilingScheme.rectangle, tileWidth: BORDER_TILE, tileHeight: BORDER_TILE, minimumLevel: 0, maximumLevel: Math.max(18, mapMax),
     tileDiscardPolicy: { isReady: () => true, shouldDiscardImage: (img: unknown) => img === SKIP },
     errorEvent: new cz.Event(), credit: new cz.Credit(credit), proxy: undefined, hasAlphaChannel: false,
     getTileCredits: () => [],
     pickFeatures: () => undefined,
     requestImage: async (x: number, y: number, level: number) => {
       const n = 2 ** level, scale = BORDER_TILE * n;
-      const crossed = borderRuns(rings, x / n, y / n, scale, BORDER_TILE, BORDER_TILE, borderWidth(level) + 4).length > 0;
+      // (from near the ground the line - good to some kilometres - would be a band across a field: not on a map drawn that close)
+      const crossed = !(mapMax > 16 && level > 15) && borderRuns(rings, x / n, y / n, scale, BORDER_TILE, BORDER_TILE, borderWidth(level) + 4).length > 0;
       borderTileStats.drawn++;
       if (!crossed) { borderTileStats.empty++; return level > mapMax ? SKIP : loadImage(url(level, x, y)); }
       const up = Math.max(0, level - mapMax), f = 2 ** up;
       const img = await (up ? parent(mapMax, Math.floor(x / f), Math.floor(y / f)) : loadImage(url(level, x, y)));
       const t0 = performance.now();
-      const c = Object.assign(document.createElement("canvas"), { width: BORDER_TILE, height: BORDER_TILE });
+      // (as many pixels as the picture has: a sharp tile stays sharp under its border)
+      const px = Math.max(BORDER_TILE, img.width), c = Object.assign(document.createElement("canvas"), { width: px, height: px });
       const ctx = c.getContext("2d")!;
+      ctx.scale(px / BORDER_TILE, px / BORDER_TILE);
       const sw = img.width / f, sh = img.height / f;
       ctx.drawImage(img, (x % f) * sw, (y % f) * sh, sw, sh, 0, 0, BORDER_TILE, BORDER_TILE);
       strokeBorders(ctx, rings, x / n, y / n, scale, BORDER_TILE, BORDER_TILE, level, ink, thin);

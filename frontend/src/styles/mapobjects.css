@@ -101,7 +101,9 @@
 
 /* ---------------------------------------------------------------- the 3D view */
 .globe3d { position: absolute; inset: 0; }
-.globe3d-host { position: absolute; inset: 0; background: var(--map-land); }
+/* the sky (sky.ts: --horizon follows the camera); it shows where the canvas has no ground */
+.globe3d-host { position: absolute; inset: 0; --horizon: -600px;
+  background: linear-gradient(to top, var(--sky-0) 0, var(--sky-0) calc(100% - var(--horizon)), var(--sky-1) calc(100% - var(--horizon) + 76px), var(--sky-2) calc(100% - var(--horizon) + 230px), var(--sky-3) calc(100% - var(--horizon) + 420px)); }
 /* the earth seen from far, and names on nothing, are not what was asked for: a quiet land until the ground is there */
 .globe3d-host canvas { transition: opacity .25s ease-out; }
 .globe3d-host.arriving canvas { opacity: 0; }
@@ -112,8 +114,6 @@
 .globe3d-credits, .globe3d-credits * { white-space: nowrap; }
 .globe3d-readout { position: absolute; left: 8px; top: 50px; display: flex; flex-direction: column; gap: 1px; padding: 6px 9px; border-radius: var(--r-m);
   background: var(--overlay-bg); color: var(--overlay-ink); font-size: var(--fs-s); font-variant-numeric: tabular-nums; pointer-events: none; }
-.globe3d-light { position: absolute; left: 8px; bottom: 22px;   /* (top: the camera bar and the data box) */ padding: 3px 8px; border-radius: var(--r-l); font-size: var(--fs-sm);
-  background: var(--amber); color: var(--amber-ink); cursor: help; }
 .globe3d-bar { position: absolute; right: 8px; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
   padding: 5px 8px; border-radius: var(--r-l); background: var(--overlay-bg); color: var(--overlay-ink); font-size: var(--fs-s); justify-content: flex-end; }
 .globe3d-bar label { display: inline-flex; gap: var(--sp-1); align-items: center; }
@@ -135,8 +135,7 @@
 .g3-own-badge { background: var(--own-time); color: var(--own-time-ink); border-radius: var(--r-l); padding: 1px 8px; font-weight: 600; white-space: nowrap; }
 .g3-own-clock { min-width: 70px; font-variant-numeric: tabular-nums; }
 .g3-own select { height: var(--ctl-h-sm); background-color: var(--overlay-control-bg); color: var(--overlay-control-ink); border: 0; border-radius: var(--r-s); }
-.globe3d.own-time .globe3d-light { bottom: 52px; }
-.g3-measure { position: absolute; left: 50%; transform: translateX(-50%); top: 52px; padding: 5px 12px; border-radius: var(--r-l);
+.globe3d.own-time .g3-measure { position: absolute; left: 50%; transform: translateX(-50%); top: 52px; padding: 5px 12px; border-radius: var(--r-l);
   background: rgba(242, 210, 59, .95); color: var(--amber-ink); font-size: var(--fs-m); font-weight: 600; }
 .globe3d.own-time .g3-measure { top: 52px; }
 /* AU1: the *Found in this file* line (it took over N5's objects line) - one quiet line, chips that wrap */

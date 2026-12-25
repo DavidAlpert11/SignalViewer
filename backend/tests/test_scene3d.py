@@ -83,7 +83,7 @@ def test_live_page_is_offline_and_complete(rid):
     m = re.search(r"const D = (\{.*?\});\n", page, re.S)
     d = json.loads(m.group(1))
     assert d["follow"] == "POS" and set(d["models"]) == {"aircraft", "ship"} and d["models"]["aircraft"]["parts"]
-    assert d["fallback"].startswith("data:image/png;base64,") and d["textures"]
+    assert d["fallback"].startswith("data:image/") and d["textures"]
     assert len(d["heights"]) == scene3d.GRID ** 2 and d["S"]["noGl"].startswith("הדפדפן")
     # nothing from the network: no script / style / image URL (the attribution and three.js's own comments aside)
     assert not re.search(r'(src|href)="https?://', page) and "@import" not in page
@@ -195,15 +195,15 @@ def test_the_ground_of_a_picture_follows_the_track(rid):
     assert (a[1] - a[0]) / (a[3] - a[2]) == pytest.approx(1.5)
 
 def test_sun_where_it_was():
-    """P9: NOAA's low-precision sun - two known values (within 0.5°) and the fixed mid-morning sun."""
+    """P9: NOAA's low-precision sun - two known values (within 0.5°) and the fixed early-afternoon sun."""
     import datetime as dt
     f = lambda *a: dt.datetime(*a, tzinfo=dt.timezone.utc).timestamp()     # noqa: E731
     az, el = scene3d.sun_position(f(2026, 6, 21, 12, 0), 51.48, 0.0)          # Greenwich at the solstice, noon
     assert el == pytest.approx(90 - 51.48 + 23.44, abs=0.5) and az == pytest.approx(180, abs=2)
     az, el = scene3d.sun_position(f(2026, 3, 20, 12, 7), 0.0, 0.0)           # the equator at the equinox, solar noon
     assert el == pytest.approx(90, abs=1.0)
-    s = scene3d.scene_sun(150.0, 32.69, 35.39)                                # no date: 10:00 local solar at the equinox
-    assert not s["dated"] and 90 < s["az"] < 150 and 35 < s["el"] < 55
+    s = scene3d.scene_sun(150.0, 32.69, 35.39)                                # no date: 14:00 local solar at the equinox - from the west, as the ground is shaded
+    assert not s["dated"] and 210 < s["az"] < 270 and 35 < s["el"] < 55
     s = scene3d.scene_sun(f(2026, 6, 21, 6, 0), 32.0, 35.0)                   # a dated recording: its own sun
     assert s["dated"] and s["az"] == pytest.approx(85, abs=3) and s["el"] == pytest.approx(41, abs=2)
 

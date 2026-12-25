@@ -76,7 +76,7 @@ export async function removeMyMap(src: string): Promise<void> {
   emit();
 }
 
-const BUILT_IN_MAXZ: Record<string, number> = { osm: 19, esri: 19, light: 16, dark: 16, satellite: 19, satroads: 19, topo: 17, offline: 14, land: 17 };
+const BUILT_IN_MAXZ: Record<string, number> = { osm: 19, esri: 19, light: 16, dark: 16, satellite: 19, satroads: 19, topo: 17, offline: 14, land: 20 };
 
 /** The deepest zoom a layer has (the map magnifies beyond it). */
 export function layerMaxZoom(b: string): number {

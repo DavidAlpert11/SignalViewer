@@ -142,7 +142,7 @@ def test_light_settings_without_graphics_acceleration(g3):
     pg, _ = g3
     soft = pg.evaluate("""(() => { const gl = document.createElement('canvas').getContext('webgl'); const e = gl.getExtension('WEBGL_debug_renderer_info');
       return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); })()""")
-    shown = pg.locator(".globe3d-light").count() == 1
+    shown = pg.locator(".globe3d.light-mode").count() == 1
     assert shown == soft                                            # the badge exactly when drawing is in software
     if soft:
         assert pg.evaluate("window.__svGlobe.widget.scene.msaaSamples") == 1

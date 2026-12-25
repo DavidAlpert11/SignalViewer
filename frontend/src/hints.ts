@@ -8,7 +8,7 @@ import { useApp, type AppState } from "./store";
 import { quickOpItems } from "./quickOps";
 
 const SEEN = "hintsSeen", OFF = "hintsOff";
-export type HintId = "chips2" | "span" | "made" | "twofiles";
+export type HintId = "chips2" | "span" | "made" | "twofiles" | "photo";
 
 // (also a page made headless by `signalviewer-cli render`)
 const automated = () => (typeof navigator !== "undefined" && !!(navigator as { webdriver?: boolean }).webdriver)

@@ -20,7 +20,7 @@ import { processSection } from "./reportProcess";
 import { investigationSections } from "./investigation";
 import { replayInfo } from "./replay";
 import { usedAssets } from "./reportPaste";
-import { effectiveBase } from "./mapBase";
+import { effectiveBase, withPhoto } from "./mapBase";
 import { isMapPlot, recordingOf as runOfId } from "./mapObjects";
 
 type Lang = "en" | "he";
@@ -245,7 +245,7 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
     const runs = reportRuns(ws, st.runs).runs.map((r) => r.id);
     // the map layer the app shows: a part's map is drawn on it (from the tiles kept), as a plot's map is
     return { kind: "part", part: head, arg: name.slice(head.length).trim(), opts: raw2, runs, src: raw,
-      mapBase: effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced),
+      mapBase: withPhoto(effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced), st.geoPhoto),
       ...(head === "trajectory" ? { appMaps: mapsShown(ws, runs, lang) } : {}),
       ...(head === "messages" && ws.messageStreams?.length ? { streams: ws.messageStreams } : {}),
       ...(head === "sweep" ? sweepItem(name.slice(head.length).trim(), lang) : {}) };
