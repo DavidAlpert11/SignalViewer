@@ -66,7 +66,8 @@ def session_load(req: SessionLoad):
 def _files_of(doc: dict) -> List[tuple]:
     """Everything a session keeps by its path: [(the dict, the key of its path)] - its recordings, the 3D files of its places
     and of the vehicles on its maps."""
-    ws = doc.get("ws") if isinstance(doc.get("ws"), dict) else {}
+    got = doc.get("ws")
+    ws: dict = got if isinstance(got, dict) else {}
     models = [p.get("model") for p in ws.get("places") or [] if isinstance(p, dict)]
     models += [o.get("model") for tab in ws.get("tabs") or [] for p in tab.get("plots") or [] for o in p.get("objects") or []]
     return [(r, "path") for r in doc.get("runs") or [] if isinstance(r, dict)] + [(m, "file") for m in models if isinstance(m, dict)]

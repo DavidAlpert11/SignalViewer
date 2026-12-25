@@ -171,7 +171,7 @@ def scene_data(store, spec: Dict) -> Dict:
     reaches = {o.get("name"): o.get("reach") for o in want}        # INS-L: the vehicle's half size (m), where it is known
     hidden = {o.get("name") for o in want if o.get("hidden")}      # P6
     looks = {o.get("name"): o.get("track") for o in want}
-    models = {o.get("name"): (o.get("model"), o.get("run")) for o in want if o.get("model") and not o.get("aim")}
+    models: Dict[str, Tuple[Dict, Optional[str]]] = {str(o.get("name")): (o["model"], o.get("run")) for o in want if o.get("model") and not o.get("aim")}
     objs: List[Dict] = []
     for o in raw:
         t, lat, lon, alt = (np.asarray(o[k], dtype=np.float64) for k in ("t", "lat", "lon", "alt"))
