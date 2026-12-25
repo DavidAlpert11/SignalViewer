@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))      # (at the end: it has a conftest of its own)
 import own_model_files as mine  # noqa: E402
 from test_features import env, goto_folder, menu_item, open_files, pg, S, save_as_template  # noqa: E402,F401
 
