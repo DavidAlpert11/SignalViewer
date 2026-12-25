@@ -8,6 +8,8 @@ is not known: nothing here says why."""
 import logging
 import math
 import re
+import threading
+from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -37,11 +39,12 @@ W: Dict[str, Dict[str, str]] = {
         "lost": "{s} gave nothing", "lost_more": "while {c} was commanded", "lost_what": "{s} at 0",
         "left_up": "The height of {s} went from {a} to {b} off {r}", "left_north": "The place of {s} went from {a} to {b} off {r}, north or south", "left_east": "The place of {s} went from {a} to {b} off {r}, east or west",
         "left_loop": "{s} went from {a} to {b} off its command", "left_when": "between {t0} and {t1} s, and stayed there", "left_still": "from {t0} s on, and was still growing at the end", "left_what": "{s} off since {t} s",
+        "mw": "At the same time {list}.", "mw_stood": "{s} stood at {v} ({u} in the rest of the recording)", "mw_up": "{s} rose by {v}", "mw_down": "{s} fell by {v}", "and": " and ",
         "held": "{s} stood still at {v}", "held_more": "while the way to the waypoint turned by {d}°; before that it never stood for more than {u}", "held_what": "{s} standing still",
         "slowed": "{s} moved no faster than {v}/s", "slowed_more": "before that it moved at up to {b}/s", "slowed_what": "{s} held back",
         "height": "The height of {s} was off by up to {d} m", "height_own": "{k} × the uncertainty it logged of itself", "height_what": "the height of {s} off",
         "odd": "{s} left the other {n} of its kind", "odd_more": "{v} against {o}", "odd_what": "{s} away from the others of its kind",
-        "late": "{s} is {v} s late", "late_more": "it stands {d} m behind along the way for it; {r} m are left once that is taken out", "late_what": "{s} late",
+        "late": "{s} is {v} s late", "late_more": "so it shows the place {d} m back along the way", "late_rest": "without the delay it is {r} m off", "late_what": "{s} late",
         "target": "{s} was missed by {d} m", "target_what": "{s} missed", "off_way": "The way to waypoint {k} went {d} m off its line", "off_way_others": "the other ways up to {m} m", "off_way_what": "the way to waypoint {k} off its line",
         "posvel": "The position of {s} did not move as its own velocity says", "posvel_more": "up to {d} m/s between them", "posvel_what": "{s}: position against velocity",
         "high_home": "Its heights are drawn as above the place where it began: read as above the sea they do not fit the ground here.", "high_corner": "Its heights are metres above its corner, and are drawn so above the ground there: with the origin's {c} m added they do not fit the ground.", "corner": "The altitude shown is its height above the corner plus the origin's {c} m.", "high_ground": "It is drawn on the ground: its heights, read as above the sea, do not fit the ground here.",
@@ -68,11 +71,12 @@ W: Dict[str, Dict[str, str]] = {
         "lost": "{s} ירד לאפס", "lost_more": "בזמן ש־{c} קיבל פקודה", "lost_what": "{s} על 0",
         "left_up": "הגובה של {s} עבר מ־{a} ל־{b} מ־{r}", "left_north": "המיקום של {s} עבר מ־{a} ל־{b} מ־{r}, צפונה או דרומה", "left_east": "המיקום של {s} עבר מ־{a} ל־{b} מ־{r}, מזרחה או מערבה",
         "left_loop": "{s} עבר מ־{a} ל־{b} מהפקודה שלו", "left_when": "בין שנייה {t0} לשנייה {t1}, ונשאר שם", "left_still": "משנייה {t0}, ועדיין גדל בסוף", "left_what": "{s} סוטה משנייה {t}",
+        "mw": "באותו זמן {list}.", "mw_stood": "{s} עמד על {v} ({u} בשאר ההקלטה)", "mw_up": "{s} עלה ב־{v}", "mw_down": "{s} ירד ב־{v}", "and": " ו־",
         "held": "{s} עמד במקום על {v}", "held_more": "בזמן שהכיוון לנקודת הציון הסתובב ב־{d}°; לפני כן הוא לא עמד יותר מ־{u}", "held_what": "{s} עומד במקום",
         "slowed": "{s} לא זז מהר יותר מ־{v} לשנייה", "slowed_more": "לפני כן הוא זז עד {b} לשנייה", "slowed_what": "{s} מעוכב",
         "height": "הגובה של {s} סטה עד {d} מ׳", "height_own": "פי {k} מאי הוודאות שהוא עצמו רשם", "height_what": "הגובה של {s} סטה",
         "odd": "{s} נפרד מ־{n} האחרים מסוגו", "odd_more": "{v} מול {o}", "odd_what": "{s} רחוק מהאחרים מסוגו",
-        "late": "{s} מאחר ב־{v} שניות", "late_more": "בגלל זה הוא עומד {d} מ׳ מאחור לאורך הדרך; {r} מ׳ נשארים אחרי שמוציאים את האיחור", "late_what": "{s} מאחר",
+        "late": "{s} מאחר ב־{v} שניות", "late_more": "לכן הוא מראה את המקום {d} מ׳ אחורה בדרך", "late_rest": "בלי האיחור הוא סוטה ב־{r} מ׳", "late_what": "{s} מאחר",
         "target": "{s} הוחטאה ב־{d} מ׳", "target_what": "{s} הוחטאה", "off_way": "הדרך לנקודת ציון {k} סטתה {d} מ׳ מהקו שלה", "off_way_others": "הדרכים האחרות עד {m} מ׳", "off_way_what": "הדרך לנקודת ציון {k} מחוץ לקו",
         "posvel": "המיקום של {s} לא זז כמו שהמהירות שלו עצמו אומרת", "posvel_more": "עד {d} מ׳/ש׳ ביניהם", "posvel_what": "{s}: מיקום מול מהירות",
         "high_home": "הגבהים שלו מצוירים מעל המקום שבו התחיל: כגבהים מעל הים הם לא מתאימים לקרקע כאן.", "high_corner": "הגבהים שלו הם מטרים מעל הפינה שלו, וכך הם מצוירים מעל הקרקע שם: עם {c} המטרים של נקודת המוצא הם לא מתאימים לקרקע.", "corner": "הגובה המוצג הוא הגובה מעל הפינה ועוד {c} המטרים של נקודת המוצא.", "high_ground": "הוא מצויר על הקרקע: הגבהים שלו, כגבהים מעל הים, לא מתאימים לקרקע כאן.",
@@ -586,8 +590,8 @@ def _elements(m: _Maker, chain: Dict) -> None:
             c, v = why[0]
             label = iso(str(el.get("label") or el["element"]))
             if c == "posLate":
-                m.add("late:" + el["element"], "late", w["late"].format(s=label, v=num(v["v"])), [w["late_more"].format(d=num(v["d"]), r=num(v["rest"]))], w["late_what"].format(s=label), v["d"] / max(v["rest"], 0.1 * v["d"]), m.t0, m.t1, None,
-                      _with(num(v["v"]), "s" if m.lang == "en" else "ש׳"), ids, stage=stage, share=1.0, usual=w["late_more"].format(d=num(v["d"]), r=num(v["rest"])))
+                m.add("late:" + el["element"], "late", w["late"].format(s=label, v=num(v["v"])), [w["late_more"].format(d=num(v["d"])), w["late_rest"].format(r=num(v["rest"]))], w["late_what"].format(s=label), v["d"] / max(v["rest"], 0.1 * v["d"]), m.t0, m.t1, None,
+                      _with(num(v["v"]), "s" if m.lang == "en" else "ש׳"), ids, stage=stage, share=1.0, usual=w["late_rest"].format(r=num(v["rest"])))
                 continue
             if c == "bias":
                 u = v.get("u") or ""
@@ -754,7 +758,7 @@ def _stands_out(series: Sequence[Any], f: Dict[str, Any], near: float) -> bool:
 
 
 # said by another item, or not a departure at all
-SKIP = ("nonFinite", "tracking", "stepNoSettle", "stepResponse", "noRelation", "oscillationMore", "notJudged", "logWarnings")
+SKIP = ("nonFinite", "tracking", "stepNoSettle", "stepSlow", "stepResponse", "noRelation", "oscillationMore", "notJudged", "logWarnings")
 
 
 def _checks(m: _Maker) -> None:
@@ -846,10 +850,20 @@ def _big(q: Dict[str, Any]) -> float:
     return abs(float(got[0])) if got else q["weight"]
 
 
-def across(lists: Sequence[Tuple[str, List[Dict[str, Any]]]]) -> List[Dict[str, Any]]:
+def alike(store, rids: Sequence[str]) -> bool:
+    """Are these recordings runs of one thing - do most of their signals have the same names? What a servo bench and a flight have in common is that
+    both are open: "in 1 of 2 runs" says nothing of either."""
+    names = [{_bare(n).lower() for n in store.get(r).run.signals} for r in rids]
+    return all(len(a & names[0]) >= 0.5 * min(len(a), len(names[0])) for a in names[1:]) if names and all(names) else True
+
+
+def across(lists: Sequence[Tuple[str, List[Dict[str, Any]]]], one_kind: bool = True) -> List[Dict[str, Any]]:
     """The departures of several runs as ONE list: the same thing in many of them is one item - its worst run's, with `runs`
     (how many it was in, also where another led that moment) and `run` (the worst). The same tiers as for one run; inside a tier an
-    aim missed in the most runs, then the weights added over the runs - what is heavy in one can lead what is slight in all."""
+    aim missed in the most runs, then the weights added over the runs - what is heavy in one can lead what is slight in all. `one_kind` False (`alike`): recordings
+    that have nothing to do with each other - each item is its own file's, and says which."""
+    if not one_kind:
+        return sorted([{**q, "run": run, "file": run} for run, items in lists for q in items], key=lambda q: (q["tier"], -q["weight"]))
     seen: Dict[str, set] = {}
     total: Dict[str, float] = {}
     best: Dict[str, Tuple[str, Dict[str, Any]]] = {}
@@ -868,7 +882,7 @@ def text_of(it: Dict[str, Any], lang: str = "en", bold: bool = True, more: bool 
     """One departure as a sentence: what, how far, when and for how long, against what."""
     w = W.get(lang, W["en"])
     head = it["head"]
-    out = "**%s**" % head if bold else head
+    out = ("%s: " % iso(it["file"]) if it.get("file") else "") + ("**%s**" % head if bold else head)
     if it.get("of", 1) > 1:
         out += ", " + w["runs" if it["runs"] > 1 else "runs1"].format(k=it["runs"], n=it["of"], run=iso(it["run"]))
     rest = [x for x in it["more"] if x]
@@ -938,7 +952,66 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
         nav = navigation(store, rid, m.lang)
     except Exception:
         nav = None
-    return {"items": items, "end": end, "note": _note(m, chain), "absent": _absent(m, chain), "against": nav["said"]["against"] if nav else "", "navSaid": nav["said"] if nav else None}
+    return {"items": items, "meanwhile": _meanwhile(m, items), "end": end, "note": _note(m, chain), "absent": _absent(m, chain), "against": nav["said"]["against"] if nav else "", "navSaid": nav["said"] if nav else None}
+
+
+def _meanwhile(m: _Maker, items: List[Dict[str, Any]]) -> str:
+    """What else was not as usual while the first item lasted (svcore/alongside.py): the two farthest from their own usual, as facts - never why. Not a
+    command (it was asked for), nor what the item names already; "" when nothing was, or the item is of the whole recording."""
+    from svcore import reportparts as rp
+    from svcore.alongside import beside
+    q = items[0] if items else None
+    if q is None or q["t0"] is None or not 0.2 <= q["t1"] - q["t0"] <= 0.1 * m.long:
+        return ""
+    run = m.store.get(m.rid).run
+    named = {n for x in [q, *q["with"]] for n in x["signals"]}
+    asked = {p["setpoint"].split("/", 1)[1] for p in rp.setpoint_pairs([f"{m.rid}/{n}" for n in run.signals])}
+    got = []
+    for n, sg in list(run.signals.items())[:400]:
+        if n in named or n in asked or sg.labels or not getattr(sg, "loaded", True) or m.store.is_state(f"{m.rid}/{n}"):
+            continue
+        try:
+            t, y = m.store.signal(f"{m.rid}/{n}")
+            b = beside(t, y, q["t0"], q["t1"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if b:
+            # far from its usual, and by much of what it is: a supply that sags by 2 % stands behind a winding that heats by half
+            got.append((b["times"] * min(1.0, abs(b["v"] - b["usual"]) / max(abs(float(np.nanmedian(y))), 1e-12)), n, b))
+    out, seen = [], set()
+    leaf = lambda n: ".".join(re.split(r"[./]", _bare(n).lower())[1:]) or _bare(n).lower()                                     # noqa: E731
+    for _x, n, b in sorted(got, key=lambda x: -x[0]):
+        k = leaf(n)                                      # the truth's and the navigation's own reading of one thing: said once
+        if k in seen:
+            continue
+        seen.add(k)
+        u, s = unit_in(m.store, m.rid, n), iso(_bare(n))
+        out.append(m.w["mw_stood"].format(s=s, v=_with(num(b["v"]), u), u=num(b["usual"])) if b["how"] == "stood" else m.w["mw_up" if b["v"] > 0 else "mw_down"].format(s=s, v=_with(num(abs(b["v"])), u)))
+        if len(out) == 2:
+            break
+    return m.w["mw"].format(list=m.w["and"].join(out)) if out else ""
+
+
+_KEPT: "OrderedDict[Any, Dict[str, Any]]" = OrderedDict()
+_WAIT: Dict[Any, threading.Lock] = {}
+
+
+def kept(store, rid: str, lang: str = "en") -> Dict[str, Any]:
+    """`departures`, worked out once for a recording as it is now: the line over the plots and Checks ask for it at the same moment, and
+    each would check the whole chain again. As it is now: its data and how it is read, the thresholds and names in force, what stands on its map."""
+    from app import thresholds
+    from app.names import names_of
+    from svcore.site import origin_beside
+    run = store.get(rid).run
+    key = (id(store), rid, id(run), float(run.time_offset or 0.0), lang, store.data_key(rid), repr(thresholds.for_run(store, rid)["values"]), repr(names_of(store, rid)),
+           repr(getattr(store, "drawn", None)), repr(getattr(store, "site_models", None)), repr(origin_beside(run.beside or run.file_path)))
+    with _WAIT.setdefault(key, threading.Lock()):
+        got = _KEPT.get(key)
+        if got is None:
+            got = _KEPT[key] = departures(store, rid, lang)
+            while len(_KEPT) > 32:
+                _WAIT.pop(_KEPT.popitem(last=False)[0], None)
+    return {**got, "items": [{**q, "with": [dict(x) for x in q["with"]]} for q in got["items"]]}
 
 
 def _note(m: _Maker, chain: Optional[Dict]) -> str:
@@ -1044,4 +1117,4 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
         log.warning("the stages' tables", exc_info=True)
         tables = {}
     return {"mark": mark(store, rid, d["items"]), "cards": tables, "end": plain(d["end"]), "lines": lines, "more": max(0, len(d["items"]) - 3), "short": short or ("" if d["end"] else W.get(lang, W["en"])["none"].rstrip(".")), "against": d["against"], "none": "" if lines or d["end"] else W.get(lang, W["en"])["none"],
-            "list": listed(store, rid, d, lang, every), "note": d["note"], "absent": d["absent"], "stage": first["stage"] if first else "", "stages": stages}
+            "list": listed(store, rid, d, lang, every), "note": d["note"], "meanwhile": d["meanwhile"], "absent": d["absent"], "stage": first["stage"] if first else "", "stages": stages}

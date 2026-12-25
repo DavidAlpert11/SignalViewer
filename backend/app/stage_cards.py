@@ -6,6 +6,7 @@ aim, control a row per loop (the worst first), actuators a row each, sensors onl
 A number is beside what is usual for it in this recording: a delay or an overshoot is never good or bad by itself."""
 from typing import Any, Dict, List, Optional, Sequence
 
+from app.reportparts_base import over_text
 from app.departures import _bare, _secs, _with, iso, num, short_of, unit_in, unit_off
 
 W = {
@@ -74,7 +75,7 @@ def cards(store, rid: str, r: Dict[str, Any], d: Dict[str, Any], lang: str = "en
             n, u = e["numbers"], unit_in(store, rid, sig(e["ids"][1]))
             st = n.get("steady") or {}
             rows.append({"cells": [name(e), "—" if n.get("delay") is None else num(n["delay"]) + sec,
-                                   usual(n.get("overshoot") if n.get("steps") else None, n.get("overshootUsual"), lambda x: "%s %%" % num(x)),
+                                   over_text(n, lg),
                                    usual(st.get("v"), st.get("usual"), lambda x: _with(num(x), u)), share(n.get("atEnd"))],
                          "off": found(e) is not None, "ids": list(e["ids"]), "t": (found(e) or {}).get("t0")})
         return rows

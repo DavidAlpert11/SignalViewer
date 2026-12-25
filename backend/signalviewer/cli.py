@@ -996,12 +996,12 @@ def _auto_results(path: str, strict: bool) -> list:
     """`check --auto`: the automatic check of one recording (the app's Checks ▸ Found by the app - a flight log's
     health, any file's holes / oscillations / commanded-measured pairs, your profiles) as check results: a problem
     fails; a warning passes with its sentence, or fails with --strict. The same findings, thresholds and words as
-    the app (app/reportparts_health.findings)."""
-    from app.reportparts_health import findings, sentence
+    the app (app/reportparts_health.checked)."""
+    from app.reportparts_health import checked, sentence
     from app.store import LoadError, Store
     try:
         store = Store()
-        found = findings(store, store.open_file(path).id)["findings"]
+        found = checked(store, store.open_file(path).id)["findings"]
     except (LoadError, OSError) as e:
         return [{"name": "(open the file)", "status": "error", "message": str(e) or e.__class__.__name__}]
     out = []
@@ -1015,7 +1015,7 @@ def _auto_results(path: str, strict: bool) -> list:
             status = "fail" if strict else "observation"   # Fail, unless --strict declares them as the criteria
         out.append({"name": "auto: %s" % f["code"], "status": status,
                     **({"basis": "the app's automatic-check thresholds, declared as criteria by --strict"} if strict and f.get("code") != "rule" else {}), "signal": (f.get("signals") or [None])[0], "first": f.get("t"),
-                    "level": f["level"], "message": ("%s - " % f["level"] if status == "observation" else "") + said})
+                    "level": f["level"], "message": ("%s - " % ("worth knowing" if f.get("calm") else f["level"]) if status == "observation" else "") + said})
     return out or [{"name": "auto", "status": "pass" if strict else "noted", "message": "nothing found by the automatic check"}]
 
 

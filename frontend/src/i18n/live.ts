@@ -72,7 +72,7 @@ export const en = {
   rdNote: "Note", rdTip: "Tip", rdWarning: "Warning", rdImportant: "Important", rdFinding: "Finding",
   rdWrite: "Write", rdBoth: "Both", rdShow: "Preview",
   rdPlaceholder: "Write the report here. # a heading, **bold**, - a list; [[tab.plot]] puts a plot in, {{ max(Roll) }} a value.",
-  rdUpdating: "Updating…",
+  rdUpdating: "Updating…", rdStale: "Making the new report…", rdReplaced: "The report that was here was replaced",
   rdNoData: "No recording is open, so the report has nothing to show yet. Open a file (File ▸ Open files…) or an example (Help ▸ Examples), then come back to Report.",
   rdProblems: "{n} references cannot be filled",
   rdProblemsAsk: "{n} references cannot be filled - they will show as \"not available\":\n{list}\n\nMake the report anyway?",

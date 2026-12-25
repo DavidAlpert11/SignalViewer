@@ -48,12 +48,12 @@ def baseline_findings(row: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
             for b in hi.baseline(hi.of_kind(row["key"], table_path()), row["path"], row["stats"])]
 
 
-def keep(row: Optional[Dict[str, Any]], found: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """the row with its verdict, kept in the table"""
+def keep(row: Optional[Dict[str, Any]], found: List[Dict[str, Any]], n: int) -> Optional[Dict[str, Any]]:
+    """the row with its verdict, kept in the table; `n`: how many things stand out in it (the one list)"""
     if not row:
         return None
     bad = [f for f in found if f.get("level") in ("error", "warning")]
-    return hi.record({**row, "errors": sum(f["level"] == "error" for f in bad), "warnings": sum(f["level"] == "warning" for f in bad),
+    return hi.record({**row, "found": n, "errors": sum(f["level"] == "error" for f in bad), "warnings": sum(f["level"] == "warning" for f in bad),
                       "findings": sorted({hi.finding_key(f) for f in bad})}, table_path())
 
 
@@ -67,14 +67,14 @@ def since_last(store, run_id: str) -> Dict[str, Any]:
     mine = next((r for r in rows if os.path.normcase(r["path"]) == os.path.normcase(row["path"])
                  and r.get("mtime") == row["mtime"]), None)
     if mine is None:
-        from app.reportparts_health import findings
-        findings(store, run_id)                           # keeps the row
+        from app.reportparts_health import checked
+        checked(store, run_id)                           # keeps the row
         rows = hi.of_kind(row["key"], table_path())
         mine = next((r for r in rows if os.path.normcase(r["path"]) == os.path.normcase(row["path"])), None)
     prev = hi.previous(rows, row["path"])
     out: Dict[str, Any] = {"kept": True, "good": bool(mine and mine.get("good")), "goodNeeded": hi.GOOD_NEEDED,
                            "goodRuns": sum(1 for r in rows if r.get("good")),
-                           "rows": [{k: r.get(k) for k in ("name", "path", "mtime", "errors", "warnings", "good")} for r in rows],
+                           "rows": [{k: r.get(k) for k in ("name", "path", "mtime", "found", "errors", "warnings", "good")} for r in rows],
                            "previous": None, "changes": [], "newFindings": [], "began": []}
     if mine is not None:
         upto = [r for r in rows if (r.get("mtime") or 0) <= (mine.get("mtime") or 0)]

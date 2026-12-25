@@ -13,7 +13,7 @@ import { PROFILE_KINDS, deleteMyPart, mapProfile, reportScan, deleteMyReport, my
 const chosen: { files: string; choice: Choice } = { files: "", choice: {} };
 const remember = (files: string, choice: Choice) => { Object.assign(chosen, { files, choice }); };
 
-export default function ReportParts({ block, ready, selected, own_ }: { block: (s: string) => void; ready: (s: string) => void;
+export default function ReportParts({ block, ready, selected, own_ }: { block: (s: string) => void; ready: (s: string, id?: string) => void;
   /** the text selected in the editor now ("" when none) - what *Save as my part* keeps */
   selected: () => string;
   /** RP-1: the user's own things (the session's tabs and plots, a value) - between the ready reports and the parts */
@@ -84,7 +84,7 @@ export default function ReportParts({ block, ready, selected, own_ }: { block: (
           not look untranslated */}
       {lang !== appLang && <p className="hint rd-lang-hint">{t("rpLangHint", { lang: lang === "he" ? "עברית" : "English" })}</p>}
       <div className="rd-lib-tab rd-ready">
-        {readyList.map((r) => item(r.label, r.text, r.hint, () => ready(r.text)))}
+        {readyList.map((r) => item(r.label, r.text, r.hint, () => ready(r.text, r.id)))}
         {mine.map((m) => (
           <span key={m.name} className="rd-mine">
             {item("★ " + m.name, m.text, t("rpMineHint"), () => ready(m.text))}

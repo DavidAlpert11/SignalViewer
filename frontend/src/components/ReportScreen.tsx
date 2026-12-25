@@ -20,7 +20,7 @@ import { sendReportToConfluence } from "../clip";
 import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docOf, docText, isLatexDoc, metaOf, plotRef, aboutOf, reportRuns, reportSaver, sweepForReport, tabRef } from "../reportDoc";
 import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
-import { exportLibrary, fileBase, importLibrary, mapProfile, readyInsert, readyReports, reportScan, saveMineAsk } from "../reportReady";
+import { exportLibrary, fileBase, importLibrary, mapProfile, readyDoc, readyInsert, readyReports, remakeReady, reportScan, saveMineAsk } from "../reportReady";
 import { mapKinds } from "../mapProfile";
 import DemoGuide from "./DemoGuide";
 
@@ -44,10 +44,11 @@ export async function markdownToLatex(md: string, lang: "en" | "he", title: stri
 const FUNCS = [...DOC_STATS, "at", "stretches", "holds"];
 
 /** Commit the text (one undo step per pause in typing, or when the editor is left). */
-function commitText(text: string) {
+/** `ready`: the text is this ready report, whole - it is about the recordings that are open now. */
+function commitText(text: string, ready?: string) {
   const st = useApp.getState();
-  if (docText(st.ws, st.lang) === text && st.ws.report?.doc) return;
-  st.commit((w) => { w.report = { ...metaOf(w, st.lang), doc: docOf(w, text) }; return w; });
+  if (docText(st.ws, st.lang) === text && st.ws.report?.doc && (!ready || st.ws.report.doc.ready?.id === ready)) return;
+  st.commit((w) => { w.report = { ...metaOf(w, st.lang), doc: ready ? readyDoc(w, text, ready) : docOf(w, text) }; return w; });
 }
 
 /** Put text at the editor's caret (the library, the value form, a toolbar button) - or at the end. */
@@ -158,6 +159,7 @@ export default function ReportScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [updating, setUpdating] = useState(false);
+  const [cover, setCover] = useState(false);                     // another report took this one's place: the old one is not to be read as the new
   const [caret, setCaret] = useState(0);
   const [help, setHelp] = useState(false);
   const ed = useRef<HTMLTextAreaElement>(null);
@@ -195,10 +197,11 @@ export default function ReportScreen() {
         } else {
           setPdf(null); setTexErr(null);
           setHtml(r.html ?? "");
+          setCover(false);
           useApp.setState({ reportPreviewHtml: r.html ?? "" });
         }
       } catch (e) {
-        if (!gone) setProblems([String((e as Error).message)]);
+        if (!gone) { setProblems([String((e as Error).message)]); setCover(false); }
       } finally { if (!gone) setUpdating(false); }
     }, isLatexDoc(text) ? 1500 : 500);
     return () => { gone = true; clearTimeout(id); };
@@ -228,14 +231,19 @@ export default function ReportScreen() {
   };
 
   // RE2: a ready report replaces a report nobody wrote yet, else goes in at the caret (without its title)
-  const ready = (doc: string) => {
+  // one of the app's own (`id`) takes the place of one already there - two reports in one page were nobody's wish (one Undo brings back what was written)
+  const ready = (doc: string, id?: string) => {
     if (latex) {                                     // RE3: a ready report into a LaTeX report - as LaTeX
       void markdownToLatex(doc, meta.lang, "", true).then((x) => block(x)).catch((e) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) }));
       return;
     }
     const untouched = !ws.report?.doc || text.trim() === defaultDocText({ ...ws, report: { ...meta, doc: undefined } }, lang).trim() || !text.trim();
-    const r = readyInsert(doc, untouched);
-    if (r.replace) { typing.current = false; setText(r.text); commitText(r.text); }
+    const old = ws.report?.doc?.ready, r = readyInsert(doc, untouched || (!!id && (!!old || /\[\[(answer|bottomline)/.test(text))));
+    if (r.replace) {
+      typing.current = false; setText(r.text); commitText(r.text, id);
+      if (r.text.trim() !== text.trim()) setCover(true);
+      if (!untouched && old?.text.trim() !== text.trim()) useApp.getState().toast({ kind: "info", text: t("rdReplaced"), undoesWs: true, action: { label: t("undo"), run: () => useApp.getState().undo() } });
+    }
     else block(r.text.trim());
   };
   // R48-C8: opened from Sweeps with a table or study open, on the report nobody wrote yet - the Sweeps report is the
@@ -249,7 +257,7 @@ export default function ReportScreen() {
     const scan = await reportScan();
     const list = await readyReports(scan, meta.lang, { sweeps: sweepNames }, (ws.notes ?? []).length > 0);
     const r = list.find((x) => x.id === "sweeps");
-    if (r) ready(r.text);
+    if (r) ready(r.text, r.id);
   };
   // RP-1 (owner, 2026-12-22): a report nobody wrote yet offers the automatic report itself - the most useful click was
   // a grey row of the library. One card, as Sweeps' above; *Start empty* leaves a blank page (Undo brings the default back)
@@ -259,6 +267,15 @@ export default function ReportScreen() {
   // WA-4: the report stays about the recordings it was written about; the others open now are said, and taken in by a press
   const mine = reportRuns(ws, runs);
   const names = (xs: string[]) => xs.slice(0, 4).map((x) => `\u2068${x}\u2069`).join(", ") + (xs.length > 4 ? " …" : "");
+  // a recording of it was closed, and nobody wrote in it: made again of those that are open, with its title and its parts
+  const gone = mine.missing.length > 0 && mine.runs.length > 0 && !mine.others.some((r) => mine.runs.includes(r)) ? mine.missing.join("|") : "", readyNow = ws.report?.doc?.ready;
+  useEffect(() => {
+    if (!gone || !readyNow || typing.current || readyNow.text.trim() !== text.trim()) return;
+    let left = false;
+    void remakeReady(readyNow.id, meta.lang).then((x) => { if (!left && x) { setText(x); setCover(true); } });
+    return () => { left = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone, readyNow?.id]);
   const takeIn = () => { commitText(text); useApp.getState().commit((w) => { if (w.report?.doc) w.report.doc.about = aboutOf(useApp.getState().runs); return w; }); };
   const autoName = real.length === 1 ? real[0].name : t("rdStartAutoFiles", { n: real.length });
   const startAuto = async () => {
@@ -268,7 +285,7 @@ export default function ReportScreen() {
       const list = await readyReports(scan, meta.lang, { sweeps: sweepForReport()?.names() ?? [], top: st.diffTop, small: st.diffSmall,
         profile: mapProfile(mapKinds(ws.tabs)) }, (ws.notes ?? []).length > 0);
       const r = list.find((x) => x.id === "auto") ?? list[0];
-      if (r) ready(r.text);
+      if (r) ready(r.text, r.id);
     } catch (e) { st.toast({ kind: "error", text: String((e as Error).message) }); }
   };
   const startEmpty = () => { ready(""); setStartGone(true); };          // an untouched report is replaced - by a blank page
@@ -646,6 +663,7 @@ export default function ReportScreen() {
         )}
         {view !== "write" && !latex && (
           <section className="rd-preview">
+            {html && cover && <div className="rd-stale" role="status"><span>{t("rdStale")}</span></div>}
             {html ? <iframe ref={frame} title={t("reportPreview")} sandbox="allow-scripts" className="rd-frame"
               srcDoc={html.replace("</body>", SCROLL_JS + "</body>")}
               onLoad={() => frame.current?.contentWindow?.postMessage({ svDocScrollTo: scrollY.current }, "*")} />

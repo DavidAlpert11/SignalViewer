@@ -72,7 +72,7 @@ export const he: typeof en = {
   rdNote: "הערה", rdTip: "טיפ", rdWarning: "אזהרה", rdImportant: "חשוב", rdFinding: "ממצא",
   rdWrite: "כתיבה", rdBoth: "שניהם", rdShow: "תצוגה",
   rdPlaceholder: "כתבו כאן את הדוח. # כותרת, **מודגש**, - רשימה; [[לשונית.גרף]] מכניס גרף, {{ max(Roll) }} ערך.",
-  rdUpdating: "מעדכן…",
+  rdUpdating: "מעדכן…", rdStale: "הדוח החדש בהכנה…", rdReplaced: "הדוח שהיה כאן הוחלף",
   rdNoData: "אין הקלטה פתוחה, ולכן אין עדיין לדוח מה להציג. פתחו קובץ (קובץ ▸ פתיחת קבצים…) או דוגמה (עזרה ▸ דוגמאות), וחזרו לדוח.",
   rdProblems: "{n} הפניות לא ניתן למלא",
   rdProblemsAsk: "{n} הפניות לא ניתן למלא - יוצגו כ\"לא זמין\":\n{list}\n\nליצור את הדוח בכל זאת?",

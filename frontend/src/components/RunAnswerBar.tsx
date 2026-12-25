@@ -48,7 +48,7 @@ export default function RunAnswerBar() {
   return (
     <Line key={tab.id} tab={tab} step={step} run={run.id} mark={step === "map" ? got.res.answer?.front?.mark : null} before={step === "map" ? got.res.answer?.front?.end : ""} short={a.short} head={a.head}
       lead={a.lead && <>{a.lead}{step === "map" && got.res.answer && <Against runId={run.id} of={got.res.answer} />}</>}
-      absent={a.absent} own={step === have[0] && (run.siteOrigin && got.res.answer?.heights?.corner !== undefined ? <PlacedBy runId={run.id} at={run.siteOrigin} file={run.name} /> : !!got.res.plan?.unplacedLocal?.length && !run.siteOrigin && <StartPlace runId={run.id} />)}
+      absent={a.absent} meanwhile={a.meanwhile} own={step === have[0] && (run.siteOrigin && got.res.answer?.heights?.corner !== undefined ? <PlacedBy runId={run.id} at={run.siteOrigin} file={run.name} /> : !!got.res.plan?.unplacedLocal?.length && !run.siteOrigin && <StartPlace runId={run.id} />)}
       go={to(a.next)} card={step !== "map" && a.card?.rows.length ? <StageTable card={a.card} /> : null} />
   );
 }
@@ -59,7 +59,7 @@ const bare = (x: string) => x.replace(/[\u2066-\u2069]/g, "").trim().replace(/\.
 /** The line itself: whole, or only the largest finding with the rest a press away (nothing at all when nothing was found and there is
  *  no step to go on to); `go`, the next step, stands at one place on every tab, whether the line is whole or short; `more`: how many
  *  findings are behind the press. × takes it off this tab - the plot's ⋯ menu brings it back. */
-function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, own, absent, card, more = 0 }: { absent?: string; card?: ReactNode; own?: ReactNode; run: string; mark?: RunMark | null; /** said in `head` before the first item: how it ended */ before?: string; more?: number; tab: Tab; step: string; short: string; head: string; lead: ReactNode; next?: ReactNode; go?: ReactNode }) {
+function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, own, absent, meanwhile, card, more = 0 }: { absent?: string; meanwhile?: string; card?: ReactNode; own?: ReactNode; run: string; mark?: RunMark | null; /** said in `head` before the first item: how it ended */ before?: string; more?: number; tab: Tab; step: string; short: string; head: string; lead: ReactNode; next?: ReactNode; go?: ReactNode }) {
   const t = useT();
   const as = useApp((s) => s.runLineAs);
   const [open, setOpen] = useState(false);
@@ -81,6 +81,7 @@ function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, 
     <section className="run-answer ra-short" aria-label={t("raLabel")} data-step={step}>
       {file}{badge}<p className="ra-one">{short || head}</p>
       {(!!lead || !!next || !!short && bare(short) !== bare(head)) && <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{more > 0 ? t("raMoreN", { n: more }) : t("raMore")}</button>}{end}
+      {meanwhile && <p className="ra-meanwhile">{meanwhile}</p>}
       {(absent || own) && <div className="ra-under">{absent && <p className="ra-absent">{absent}</p>}{own}</div>}{card}
     </section>
   );
@@ -89,6 +90,7 @@ function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, 
       <div className="ra-text">
         {file}
         <h2 className="ra-head">{badge && before && head.startsWith(before) ? <>{before} {badge}{head.slice(before.length).trimStart()}</> : <>{badge}{head}</>}</h2>
+        {meanwhile && <p className="ra-meanwhile">{meanwhile}</p>}
         {lead && <p className="ra-lead">{lead}{open && as !== "full" && <button className="linkbtn ra-less" aria-expanded onClick={() => setOpen(false)}>{t("raLess")}</button>}</p>}
         {(absent || own) && <div className="ra-under">{absent && <p className="ra-absent">{absent}</p>}{own}</div>}
       </div>
@@ -211,7 +213,7 @@ function LookLine({ tab, runId, go }: { tab: Tab; runId: string; go?: ReactNode 
   }, [runId, lang, key]);
   if (!line) return null;
   return (
-    <Line tab={tab} step="look" run={runId} mark={line.mark} go={go} short={line.short} head={line.head} more={line.n - 1}
+    <Line tab={tab} step="look" run={runId} mark={line.mark} meanwhile={line.meanwhile || undefined} go={go} short={line.short} head={line.head} more={line.n - 1}
       lead={<><span>{line.brief}</span> <span className="ra-looked">{line.looked}</span>{line.nav && <Against runId={runId} of={line.nav} />}</>}
       next={line.t0 !== null && <button className="btn primary ra-next" onClick={() => show(line, runId)}>{t("raShow")}</button>} />
   );

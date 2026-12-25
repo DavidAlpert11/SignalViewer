@@ -191,7 +191,9 @@ export interface ReportMeta { title: string; intro: string; summary: string; lan
 /** about (WA-4): the recordings the report was written about, by path and name - its parts read these and no other file
  *  that is opened later. Absent (a report from before): every open recording.
  *  own: the heading the app wrote for a sweep, not the user - it follows what is counted there; typed over, it is the user's (absent) */
-export interface ReportDoc { v: 1; text: string; about?: { path: string; name: string }[]; own?: string }
+export interface ReportDoc { v: 1; text: string; about?: { path: string; name: string }[]; own?: string;
+  /** the ready report it is, as the app wrote it: while nobody wrote in it, it follows the recordings it is about (one closed: made again without it) */
+  ready?: { id: string; text: string } }
 /** TR20: a report's signature - the organisation, the author, a footer line, a logo (a data URL) */
 export interface ReportBrand { org?: string; author?: string; footer?: string; logo?: string }
 /** MSG1 (owner, 2026-11-19): a signal (or byte columns) defined as a stream of messages - which way it goes: only

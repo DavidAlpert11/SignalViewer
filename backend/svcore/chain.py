@@ -511,18 +511,6 @@ def _loop_name(lp: Dict, sp: Series, ms: Series) -> str:
     return name
 
 
-def _mode_spans(modes, labels: Sequence[str]) -> List[Tuple[float, float]]:
-    """the stretches of time in these modes"""
-    if modes is None or not len(modes[0]) or not labels:
-        return []
-    mt, ml = _f(modes[0]), list(modes[1])
-    out = []
-    for k, lab in enumerate(ml):
-        if lab in labels:
-            out.append((float(mt[k]), float(mt[k + 1]) if k + 1 < len(mt) else float("inf")))
-    return out
-
-
 def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o: Dict, excused: Sequence[str] = ()) -> Dict:
     """One command / response pair: how it followed (rp.tracking), where it did not (rp.poor_tracking, per mode - a loop
     not in control there is inactive), and for an actuator its saturation and rate limit. A stretch off the command is
@@ -611,23 +599,16 @@ def check_loop(lp: Dict, read: Reader, is_state: Callable[[str], bool], modes, o
         status = worst([status, "limit"])
         why.append(("brief", {"n": len(brief), "longest": max(s["t1"] - s["t0"] for s in brief)}))
     # the overshoot of the steps the loop was in control for
-    off = _mode_spans(modes, inactive_modes)
-    lo_, hi_ = max(ts[0], tm[0]), min(ts[-1], tm[-1])
-    kk = (tm >= lo_) & (tm <= hi_)
-    steps = rp.steps(tm[kk], rp.command_at(ts, ys, tm[kk], st), ym[kk], tr.get("span") or rp.span(c)) if kk.sum() > 3 else []
-    kept = []
-    for j, s_ in enumerate(steps):
-        end = steps[j + 1]["t"] if j + 1 < len(steps) else float(tm[-1])
-        if not any(a < end and b > s_["t"] for a, b in off):
-            kept.append(s_)
-    over = max((s_["overshoot"] for s_ in kept), default=None)
-    if over is not None and over > o["overshoot"]:
+    kept = rp.in_control(tr.get("at") or [], rp.out_of_control(modes, inactive_modes))
+    st_ = rp.step_summary(kept)
+    over = st_.get("overshoot")
+    if over is not None and not st_["noisy"] and over > o["overshoot"]:
         status = worst([status, "limit"])
-        why.append(("overshoot", {"v": over, "t": max(kept, key=lambda s_: s_["overshoot"])["t"]}))
-    nums = {k: tr.get(k) for k in ("rms", "max", "tmax", "bias", "delay", "rise", "settling", "score", "span")}
-    nums.update(steps=len(kept), overshoot=over, steady=steady_error(tm, c, e), atEnd=saturation(*sp)["share"])      # (atEnd: the command at its own end value)
-    if len(kept) >= 3:
-        nums["overshootUsual"] = float(np.median([s_["overshoot"] for s_ in kept]))
+        why.append(("overshoot", {"v": over, "t": st_["tOvershoot"]}))
+    nums = {k: tr.get(k) for k in ("rms", "max", "tmax", "bias", "delay", "score", "span")}
+    nums.update({k: st_.get(k) for k in ("rise", "settling", "noisy")}, steps=len(kept), overshoot=over, steady=steady_error(tm, c, e), atEnd=saturation(*sp)["share"])      # (atEnd: the command at its own end value)
+    if st_["read"] >= 3:
+        nums["overshootUsual"] = float(np.median([s_["overshoot"] for s_ in kept if s_["read"]]))
     if per and any(bool(np.any(np.abs(np.diff(v[np.isfinite(v)])) > per / 2)) for v in (ys, ym)):
         nums["turn"] = per                               # it passes north: drawn as it turns, not from 0 to 360 and back
     if usual is not None and usual["a"] is not None:

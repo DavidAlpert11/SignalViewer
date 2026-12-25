@@ -9,6 +9,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **A recording of any vehicle or machine opens with its real problem in front - also when parts of it are missing.** Control and actuators alone, a navigation and its GNSS, only the physics model: every stage a recording has opens and is judged by itself, and what it has not is said in one sentence. Each step's line, the line over the map and the report read the same list.
 - **What broke is named:** a servo or a shaft that *stopped moving* while its command went on, a thrust that *gave nothing* while the throttle was asked for, an actuator that *moves no faster* than a rate it easily passed before, a motor that *left the others of its kind*, a receiver whose clock is *late* (by how many seconds, and what is left once that is taken out), a way to a waypoint that went far off its line, a height that left the truth's, a target that was missed. What left its command while that happened is said with it.
 - **With several files open, everything on the screen is of one of them and says which.** A file that is opened brings its own answer (beside plots you are building it only says it, with *Show it*); the line, the strip, the check's tabs, *Next* and *Checks* follow the recording of the tab in front, and its name is on them; choosing a file in the strip's list goes to its answer. Files with nothing in common are no longer asked to be joined.
+- **What else was not as usual in the same seconds** stands under the headline: *"At the same time Motor_Current_A stood at 13 (0.4 in the rest of the recording) and Winding_Temperature_C rose by 14.8 °C."* Two at most, facts of time, never a cause.
 - **A slow drift is found.** A navigation solution, or a response to its command, that left its place slowly and never came back is said as a fact, in front: *"The height of est went from 0.16 m to 9.49 m off true, between 62.2 and 76.0 s, and stayed there"* - also where the recording has nothing to judge it by. The step that shows it opens on that very error.
 - **Every ready report opens with the same finding as the screen.** *Flight end to end*, *Automatic report* and *Debrief* all begin with the first thing that stands out; none says that nothing was found when something was.
 - **A recording in local metres says where it was put, and who said so** - *"Placed by the note in the file: 47.39 N 9.65 E. Where is this place?"*, changed in one press. Its track stands above the ground there. With no place written it is drawn on a plain ground squared in metres, not on the Earth.
@@ -181,6 +182,14 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Fixed
 
+- **One loop, one set of numbers.** A step's count, overshoot and settling time are worked out in one place: Checks, the stage's page, the report and the command line say the same (they said 3 steps and 30, 2.6 % and 9.11 %).
+- **Checks no longer says "follows" of the seconds the headline accuses** - *"follows its command, except from 64.0 to 67.5 s"* - nor calls a loop that was told to swing an oscillation.
+- **Events lists a command's step where the plot shows it**, not up to half a second before.
+- **Lines of two files on one plot are drawn whole.** They came out in dashes and dots that looked like lost samples.
+- **The report says only what the recording has:** nothing of aims, modes or jumps where there were none; the command's own step is not "the largest error"; two unrelated files are not "2 runs".
+- **Another ready report takes the place of the one that is there** (Undo brings it back), and the page says that it is being made instead of showing the old one. When a recording is closed, a report nobody wrote in is made again without it.
+- **Closing a file takes with it what was made of it** - its derived signals and the tabs the app opened for it; Undo brings all of it back. The menu says *Close this file*.
+- The map shows the receiver when it is the one that is wrong. The *Found in* box speaks of the recording on the screen. In a report's page the wheel scrolls; Ctrl+wheel zooms a plot.
 - **Going to a finding shows it whole:** the time axis no longer runs past the recording, and a height zoomed for another place does not stay.
 - The numbered mark on the map stands on the track where the heights are above the starting place; it stood far from it.
 - A flight whose tick was taken off in the report's list stays off.

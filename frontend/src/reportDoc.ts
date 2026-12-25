@@ -136,7 +136,7 @@ export function docOf(ws: Workspace, text: string, own = ws.report?.doc?.own): R
   const mine = own && [sweepTitle(text), own].find((x) => x && headingOf(x).test(text));
   const doc = ws.report?.doc;
   const about = doc?.text.trim() && doc.about ? doc.about : aboutOf(useApp.getState().runs);
-  return { v: 1, text, ...(about.length && text.trim() ? { about } : {}), ...(mine ? { own: mine } : {}) };
+  return { v: 1, text, ...(about.length && text.trim() ? { about } : {}), ...(mine ? { own: mine } : {}), ...(doc?.ready && text.trim() === doc.ready.text.trim() ? { ready: doc.ready } : {}) };
 }
 
 /** WA-4: the recordings a report's parts read: those it was written about (by path, else by name) that are open - every

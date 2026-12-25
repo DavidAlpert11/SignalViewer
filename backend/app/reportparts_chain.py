@@ -17,7 +17,7 @@ from svcore import reportparts as rp
 from svcore import site as st_
 from app import run_nav
 from app.sites import has_site, site_of
-from app.reportparts_base import Part, PartError, _name, secs, sig_line, table
+from app.reportparts_base import over_text, Part, PartError, _name, secs, sig_line, table
 
 log = logging.getLogger("signalviewer")
 
@@ -638,12 +638,8 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     states = list(dict.fromkeys([i for i in ids if store.labels(i)] + list(sts)))
     p = ch.plan(ids, objs, states)
     p["unplaced"] = [c["name"] for c in d["bare"]]        # INS-L3: x / y / z with nothing that says where they start
-    modes = None
-    if sts:
-        t, y = read(sts[0])
-        lab = store.labels(sts[0]) or {}
-        ok = np.isfinite(y)
-        modes = (t[ok], [lab.get(int(v), str(int(v)) if float(v).is_integer() else str(v)) for v in y[ok]])
+    from app.loops import run_modes
+    modes = run_modes(store, rid)
     mf = model_path or ch.find_model_file(lr.run.beside or (lr.run.file_path if not lr.run.file_path.startswith("python:") else None))
     model = None
     model_err = None
@@ -1085,7 +1081,7 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
         n = e.get("numbers") or {}
         kind = r["kindWords"].get(e.get("kind") or "", e.get("kind") or "")
         rows.append([e["label"], kind, sw[e["status"]], _v(n.get("rms")), _v(n.get("delay")),
-                     ("%.0f %%" % n["overshoot"]) if isinstance(n.get("overshoot"), (int, float)) else "—", e["text"]])
+                     over_text(n, p.lang), e["text"]])
     if rows:
         p.say(table(W["loop_head"], rows))
     pids = [e for e in els if e.get("kind") == "pid"]

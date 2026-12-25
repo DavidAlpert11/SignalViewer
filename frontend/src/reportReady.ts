@@ -8,7 +8,8 @@ import { api, type ReportScan } from "./api";
 import { actions, pickPath, useApp } from "./store";
 import { getPrefValue, setPref } from "./prefs";
 import { translate, type TKey } from "./i18n";
-import { reportRuns, sweepForReport, docOf } from "./reportDoc";
+import { aboutOf, reportRuns, sweepForReport, docOf } from "./reportDoc";
+import type { ReportDoc, Workspace } from "./store/model";
 import { looksLikeRuns } from "./recGroups";
 
 type Lang = "en" | "he";
@@ -288,6 +289,19 @@ export function reportScan(now: () => number = Date.now): Promise<ReportScan> {
   return held.p;
 }
 
+/** The session's report as a ready report the app wrote: which one, so that it can be made again (ReportDoc.ready). */
+export const readyDoc = (w: Workspace, text: string, id: string, about = aboutOf(useApp.getState().runs)): ReportDoc => ({ ...docOf(w, text), ...(about.length ? { about } : {}), ready: { id, text } });
+
+/** A recording of it was closed: the same ready report of those of its own that are still open - its new text; null: it cannot be made. */
+export async function remakeReady(id: string, lang: Lang): Promise<string | null> {
+  const st0 = useApp.getState(), left = reportRuns(st0.ws, st0.runs).runs;
+  const list = await readyReports(await reportScan(), lang, { sweeps: sweepForReport()?.names() ?? [] }, (st0.ws.notes ?? []).length > 0).catch(() => []);
+  const r = list.find((x) => x.id === id) ?? list.find((x) => x.id === "auto"), st = useApp.getState();
+  if (!r || st.ws.report?.doc?.ready?.id !== id || st.ws.report.doc.text.trim() !== st.ws.report.doc.ready.text.trim()) return null;
+  st.commit((w) => { if (w.report) w.report.doc = readyDoc(w, r.text, r.id, aboutOf(left)); return w; });
+  return r.text;
+}
+
 /** The Report screen with the automatic report of the open files (the report demo example; a report already
  *  written is kept - the screen only opens). One Undo step. */
 export async function openAutoReport(id = "auto"): Promise<void> {
@@ -297,8 +311,8 @@ export async function openAutoReport(id = "auto"): Promise<void> {
   const list = await readyReports(scan, lang, { sweeps: sweepForReport()?.names() ?? [] }, (st0.ws.notes ?? []).length > 0);
   const st = useApp.getState();
   if (!st.ws.report?.doc) {
-    const text = (list.find((r) => r.id === id) ?? list[0]).text;
-    st.commit((w) => { w.report = { title: "", intro: "", summary: "", lang, theme: "light", scope: "tab", ...(w.report ?? {}), doc: docOf(w, text) }; return w; });
+    const r = list.find((x) => x.id === id) ?? list[0], text = r.text;
+    st.commit((w) => { w.report = { title: "", intro: "", summary: "", lang, theme: "light", scope: "tab", ...(w.report ?? {}), doc: readyDoc(w, text, r.id) }; return w; });
   }
   actions.openReport();
 }

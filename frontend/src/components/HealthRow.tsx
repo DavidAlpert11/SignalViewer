@@ -7,11 +7,17 @@ import { dictionaries, translate, useT, type TKey } from "../i18n";
 
 const fmtTime = (t: number, lang: "en" | "he") => momentText(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
 
+/** Its values as they are said: what was kept from before its band and its unit. */
+function valsOf(f: HealthFinding): Record<string, string> {
+  const vals: Record<string, string> = Object.fromEntries(Object.entries(f.vals).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : String(v)]));
+  if (/^step(Response|NoSettle|Slow)$/.test(f.code) && vals.band === undefined) vals.band = "5";              // kept from before RL 3.1
+  if ((f.code === "tracking" || f.code === "oscillation") && vals.u === undefined) vals.u = "";               // kept from before its unit
+  return vals;
+}
+
 /** A finding's sentence ("Vibration above 30 m/s² - highest 49.3 (VibeZ)"). */
 export function findingText(t: (k: TKey, v?: Record<string, string | number>) => string, f: HealthFinding): string {
-  const vals = Object.fromEntries(Object.entries(f.vals).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : String(v)]));
-  if ((f.code === "stepResponse" || f.code === "stepNoSettle") && vals.band === undefined) vals.band = "5";   // kept from before RL 3.1
-  if ((f.code === "tracking" || f.code === "oscillation") && vals.u === undefined) vals.u = "";                                            // kept from before its unit
+  const vals = valsOf(f);
   // RC4 (lecturer 3.6): a profile's limit that was left, said again from its numbers (the check writes English)
   const r = f.req;
   if (f.code === "rule" && r?.status === "fail" && r.worst != null && r.first != null && r.violations != null && vals.msg) {
@@ -74,15 +80,14 @@ async function aside(f: HealthFinding, runId: string, here: boolean, remove: boo
   }
 }
 
-export default function HealthRow({ f, runId, maxSpans = 4, onAside, aside: setAs, calm }: { /** the list of what stands out does not call it unusual: worth knowing, no warning */ calm?: boolean; f: HealthFinding; runId: string; maxSpans?: number;
+export default function HealthRow({ f, runId, maxSpans = 4, onAside, aside: setAs }: { f: HealthFinding; runId: string; maxSpans?: number;
   onAside?: () => void; aside?: "here" | "always" }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const runs = useApp((s) => s.runs);
   const ids = f.signals.map((n) => `${runId}/${n}`).filter((id) => runs.some((r) => r.signals.some((x) => x.id === id)));
   const fmtT = (v: number) => fmtTime(v, lang);
-  const vals = Object.fromEntries(Object.entries(f.vals).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : String(v)]));
-  if ((f.code === "stepResponse" || f.code === "stepNoSettle") && vals.band === undefined) vals.band = "5";   // kept from before RL 3.1
+  const vals = valsOf(f), calm = !!f.calm;
   return (
     <li className={`hrow ${calm ? "calm" : f.level}`}>
       <span className={`hicon ${calm ? "calm" : f.level}`} aria-label={calm ? t("chkNotes") : t(`level_${f.level}` as "level_ok")}>{calm ? "i" : f.level === "ok" ? "✓" : f.level === "warning" ? "!" : "✕"}</span>
