@@ -389,7 +389,7 @@ export const en = {
   ancConvention: "Hamilton quaternions; v_reference = R · v_body. A quaternion is normalised and a matrix made orthonormal before use (said on the result).",
   // conversions a person can trust: what was assumed, asked once and said (2026-12-25)
   chooseOf: "Choose {what}…",
-  dsDeleteAllAsk: "{n} made signals go, from every plot and tab: {names}",
+  dsDeleteAllAsk: "This takes {n} made signals out of every plot and tab: {names}",
   ancScalarIsLast: "The scalar (w) is the last of the four",
   ancGrpAtt: "Attitudes",
   ancGrpRates: "Turning",
