@@ -1,33 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type MeshData, type VehicleModel } from "../api";
 import { useT } from "../i18n";
-import { MODEL_EXTS, modelFileName } from "../placeModel";
+import { modelFileName, pickModelFile, useModelFile } from "../placeModel";
 import { frontOf, frontsOf, turnOf, type Front } from "../ownVehicle";
-import { pickPath, useApp, type MapObject } from "../store";
+import { useApp, type MapObject } from "../store";
 
 /* A 3D file of a person's own (OBJ, STL, glTF) in a dialog: the file, its scale with the size it gives in metres, its axis up -
    the same fields for a model that stands at a place (PlaceDialog) and for the model of a vehicle that moves (ObjectDialog). */
 
-/** The file as the backend reads it, at scale 1 and turned by `heading`; or why it cannot be read. */
-export function useModelFile(file: string, up: "y" | "z", heading = 0): MeshData | { error: string } | null {
-  const [got, setGot] = useState<MeshData | { error: string } | null>(null);
-  useEffect(() => {
-    if (!file) return;
-    let live = true;
-    api.mesh({ file, heading, scale: 1, up }, 0, 0, 0).then((m) => { if (live) setGot(m); }, (e: unknown) => { if (live) setGot({ error: String((e as Error).message ?? e) }); });
-    return () => { live = false; };
-  }, [file, up, heading]);
-  return got;
-}
-/** metres to the east, north and up at scale 1 */
-export const sizeOf = (m: MeshData): number[] => m.bounds.max.map((v, k) => v - m.bounds.min[k]);
-export const pickModelFile = (title: string) => pickPath({ mode: "open", title, exts: MODEL_EXTS });
 const metres = (size: number[], scale: number) => `\u2066${size.map((v) => Number((v * scale).toPrecision(3)).toLocaleString("en")).join(" × ")}\u2069`;
 
 export function ModelFileFields({ file, onFile, scale, onScale, up, onUp, size, error, children, extra }: { file: string; onFile: (f: string) => void; scale: string; onScale: (s: string) => void;
   up: "y" | "z"; onUp: (u: "y" | "z") => void; size: number[] | null; error?: string; children?: ReactNode; extra?: ReactNode }) {
   const t = useT();
-  const choose = async () => { const path = await pickModelFile(t("plModelPick")); if (path) onFile(path); };
+  const choose = async () => { const path = await pickModelFile(); if (path) onFile(path); };
   return <>
     <label><span>{t("plModelFile")}</span>
       <div className="place-model-file"><bdi dir="ltr" className="place-model-name" title={file}>{modelFileName(file)}</bdi>

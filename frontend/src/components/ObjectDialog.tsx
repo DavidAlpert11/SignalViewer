@@ -6,7 +6,8 @@ import { iconSvg, OBJECT_KINDS } from "./mapIcons";
 import { recordingOf, guessRoles, hasOwnAttitude, QUAT_ROLES, ROLES, suggestVectors, trackOfClass, type Role } from "../mapObjects";
 import { useEscape } from "./Overlays";
 import SignalField from "./SignalField";
-import { pickModelFile, VehicleModelFields } from "./ModelFields";
+import { VehicleModelFields } from "./ModelFields";
+import { pickModelFile } from "../placeModel";
 import { newVehicleModel } from "../ownVehicle";
 import { AXES, createFrameGroup, createSmoothGroup, frameGroupName } from "../frames";
 import { shownKind } from "../movingParts";
@@ -418,7 +419,7 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
           {o.model ? <VehicleModelFields value={o.model} onChange={(model) => setO((c) => ({ ...c, model }))} onRemove={() => setO(({ model: _gone, ...c }) => c)} color={o.color}
               run={recordingOf(o.lat || pos.lat || pos.vec[0], runs)} kindName={t(`obj_${drawn}` as TKey)} />
             : <button type="button" className="btn sm obj-own-add" title={t("objOwnHint")} onClick={() => void (async () => {
-                const file = await pickModelFile(t("plModelPick"));
+                const file = await pickModelFile();
                 if (file) setO((c) => ({ ...c, model: newVehicleModel(file) }));
               })()}>{t("objOwn")}</button>}
           <div className="obj-row">

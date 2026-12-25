@@ -287,7 +287,7 @@ export const en = {
   bsUse: "Use a file…", bsUse_checks: "A checks file (.json)", bsUse_site: "A site file (.json)", bsUse_model: "A model's data file (.json, .csv, .m)",
   bsSaveChecks: "Save the limits set here ({n})", bsWhyChecks: "Limits set on this recording's signals (the Inspector ▸ Limits) can be saved as one.",
   bsSaveSite: "Save the map's places ({n})", bsWhySite: "3D models on the map, areas with a top height and points with the camera's mark can be saved as one.",
-  bsSaveModel: "Make one to fill in", bsWhyModel: "There is one already",
+  bsSaveModel: "Make one to fill in",
   bsPut: "{file} is beside the recording now.", bsSaved: "Saved beside the recording: {file}.", bsKept: "{n} more from the file that was there stay in it.",
   bsLeft: "{n} places that are not part of a site were left out.",
   bsFill: "{file} was made beside the recording. Fill in its numbers in a text editor, then read the recording again (Refresh).", bsFilled: "{n} of them came from the recording.",

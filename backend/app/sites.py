@@ -41,7 +41,7 @@ def vehicle_drawn(store, rid: str, lat: str = "") -> Dict[str, Any]:
     run = store.get(rid).run
     v = st_.vehicle_beside(run.beside or run.file_path)
     mine = [o for o in getattr(store, "drawn", None) or [] if o["run"] == rid]
-    own = next((o for o in mine if o.get("lat") == lat), mine[0] if mine else {})
+    own: Dict[str, Any] = next((o for o in mine if o.get("lat") == lat), mine[0] if mine else {})
     return {"kind": own.get("kind") or v.get("kind") or vehicle_of(list(run.signals)), "reach": v.get("reach"), "run": rid,
             **({"model": own["model"]} if own.get("model") else {})}
 

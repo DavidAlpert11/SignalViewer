@@ -877,10 +877,9 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
             + (f" (a {_grid_words(step)} grid)" if step else "") + ", "
             f"{len(data['objects'])} tracks of at most {POINTS} points, models: {', '.join(kinds)}.")
     S = data["S"]
-    kinds += ["own"] if own else []
     shown = S["embedded3d"].format(tex=", ".join(S[k] for k in tex) or S["none"], grid=GRID,
                                    step=S["gridOf"].format(w=_grid_words(step)) if step else "", n=len(data["objects"]), pts=POINTS,
-                                   kinds=", ".join(S["kinds"].get(k, k) for k in kinds))
+                                   kinds=", ".join([S["kinds"].get(k, k) for k in kinds] + ([S["ownModel"]] if own else [])))
     with open(os.path.join(ASSETS, "scene3d.html"), encoding="utf-8") as f:
         page = f.read()
     with open(os.path.join(ASSETS, "three.min.js"), encoding="utf-8") as f:

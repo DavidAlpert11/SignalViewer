@@ -5,8 +5,8 @@ import { api } from "../api";
 import { allPlaces, parsePlace, placeIconSvg, PLACE_COLOR } from "../places";
 import { mapFly } from "../globeBridge";
 import { useEscape } from "./Overlays";
-import { ModelFileFields, sizeOf, useModelFile } from "./ModelFields";
-import { atMetres, metresFrom, modelFields, modelRange, originOnMap } from "../placeModel";
+import { ModelFileFields } from "./ModelFields";
+import { atMetres, metresFrom, modelFields, modelRange, originOnMap, sizeOf, useModelFile } from "../placeModel";
 
 /* P7: a new place (from a right-click on the Map - its position filled in -, from *Add a place…* typed, from
    *Mark this spot*) or an existing one: name, icon, colour, position (decimal degrees or

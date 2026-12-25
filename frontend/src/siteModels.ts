@@ -22,7 +22,7 @@ export function drawnObjects(s: Pick<AppState, "ws" | "runs">) {
     return [{ run, lat: o.lat, ...(kind ? { kind } : {}), ...(o.model ? { model: modelFields(o.model) } : {}) }];
   });
 }
-let drawn = "[]";
+let drawn = "";                                      // (a server that kept running may remember another workspace's: told once at least)
 function tellDrawn() {
   const objects = drawnObjects(useApp.getState()), key = JSON.stringify(objects);
   if (key === drawn) return;

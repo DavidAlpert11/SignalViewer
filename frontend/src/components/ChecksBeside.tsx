@@ -49,11 +49,11 @@ export function ChecksBeside({ runId, runKey, limits, onChanged }: { runId: stri
   };
   const name = (id: string) => id.slice(id.indexOf("/") + 1);
   const forSite = (places ?? []).filter((p) => p.model || (p.kind === "area" && p.top !== undefined) || (p.kind === "point" && p.icon === "camera" && p.alt !== undefined));
-  const save: Record<BesideKind, { on: boolean; text: string; why: TKey; go: () => void }> = {
+  const save: Record<BesideKind, { on: boolean; text: string; why?: TKey; go: () => void }> = {
     checks: { on: limits.length > 0, text: t("bsSaveChecks", { n: limits.length }), why: "bsWhyChecks",
       go: () => void run({ kind: "checks", limits: limits.map((l) => ({ signal: name(l.id), lo: l.lo, hi: l.hi, scale: l.scale, offset: l.offset })) }) },
     site: { on: forSite.length > 0, text: t("bsSaveSite", { n: forSite.length }), why: "bsWhySite", go: () => void run({ kind: "site", places: places ?? [] }) },
-    model: { on: !info.model.file, text: t("bsSaveModel"), why: "bsWhyModel", go: () => void run({ kind: "model" }) },
+    model: { on: !info.model.file, text: t("bsSaveModel"), go: () => void run({ kind: "model" }) },
   };
   return (
     <details className="checks-sec chk-beside" ref={box} open={open} onToggle={(e) => useApp.setState({ besideOpen: e.currentTarget.open })}>
@@ -67,10 +67,10 @@ export function ChecksBeside({ runId, runKey, limits, onChanged }: { runId: stri
             {info[kind].error && <p className="hint warn">{info[kind].error}</p>}
             <div className="chk-beside-acts">
               <button className="linklike" data-testid={`bs-use-${kind}`} disabled={busy} onClick={() => void use(kind)}>{t("bsUse")}</button>
-              {!(kind === "model" && info.model.file) && <button className="linklike" data-testid={`bs-save-${kind}`} disabled={busy || !save[kind].on} title={save[kind].on ? undefined : t(save[kind].why)}
+              {save[kind].on && <button className="linklike" data-testid={`bs-save-${kind}`} disabled={busy}
                 onClick={save[kind].go}>{save[kind].text}</button>}
             </div>
-            {!save[kind].on && kind !== "model" && <p className="card-meta">{t(save[kind].why)}</p>}
+            {!save[kind].on && save[kind].why && <p className="card-meta">{t(save[kind].why!)}</p>}
           </li>))}
       </ul>
     </details>
