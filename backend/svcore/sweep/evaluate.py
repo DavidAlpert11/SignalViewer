@@ -1095,6 +1095,8 @@ def _not_whole(p: Prepared, complete: np.ndarray) -> Dict[str, int]:
     were, and a run gave no result (*Run them again*). A set with both is missing."""
     lack = ~complete & (p.covered < p.n_combos)
     sent = p.covered if p.sent is None else p.sent
+    if p.back is not None:
+        lack &= ~counted.given_up(p.df, p.back, p.set_id, p.n_sets, p.counting)
     return {"missing": int((lack & (sent < p.n_combos)).sum()), "failed": int((lack & (sent >= p.n_combos)).sum())}
 
 

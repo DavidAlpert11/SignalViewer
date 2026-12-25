@@ -205,7 +205,9 @@ def test_an_older_file_is_not_this_rounds_result(tmp_path):
     folder = L.results_dir(s, "T1", 1)
     os.makedirs(folder)
     L.mark_folders(s)
-    open(os.path.join(folder, f"result_{S.run_index(p)}.csv"), "w").write("azimuth,distance,miss\n60,1800,-99\n")
+    old = os.path.join(folder, f"result_{S.run_index(p)}.csv")
+    open(old, "w").write("azimuth,distance,miss\n60,1800,-99\n")
+    os.utime(old, (os.stat(old).st_mtime - 3600,) * 2)          # (made since the round was written, it would be the user's own launcher's: test_results_kept.py)
     L.submit(s, 1, wait=True, clean=False)
     st = L.status(_again(s))
     assert st["counts"]["done"] == 3 and _best(s) == 40

@@ -430,6 +430,7 @@ class Rows:
     none: np.ndarray                                    # per row of it: "" - a result; else failed | not_run
     again: List[Dict[str, Any]] = field(default_factory=list)        # attempts with no result an earlier result stands for
     since: Dict[Tuple[int, str], int] = field(default_factory=dict)  # ... that a later round made good: {(round, state): runs}
+    lost: Dict[int, Set[int]] = field(default_factory=dict)          # {round: its runs with no result, nor had in another round} - each combination by its number here
     superseded: Optional[Tuple[Any, ...]] = field(default=None, repr=False)
 
     def repeated(self, judged: Sequence[str]) -> Tuple[int, List[Dict[str, Any]]]:
@@ -469,6 +470,8 @@ def counted_rows(df: pd.DataFrame, sets: Sequence[str], scenarios: Sequence[str]
     keep = np.where(has[key], res & (rounds == newest[key]), rounds == tried[key])
     out = Rows(df if keep.all() else df.loc[keep], none[keep])
     names = [x for x in sets if x in df.columns]
+    for r, k_ in zip(rounds[~res & ~has[key]], key[~res & ~has[key]]):
+        out.lost.setdefault(int(r), set()).add(int(k_))
     good = ~res & has[key] & (rounds < newest[key])
     for r, st in zip(rounds[good], none[good]):
         out.since[(int(r), str(st))] = out.since.get((int(r), str(st)), 0) + 1
@@ -485,6 +488,15 @@ def counted_rows(df: pd.DataFrame, sets: Sequence[str], scenarios: Sequence[str]
     if old.any():
         out.superseded = (df, key, rounds, newest, res, old, names)
     return out
+
+
+def given_up(df: pd.DataFrame, back: np.ndarray, set_id: np.ndarray, n: int, c: Optional[Counting]) -> np.ndarray:
+    """Per combination: none of its runs gave a result and the user went on without all of them - its other scenarios are not asked for (*Leave feed 5
+    out*, and the missing scenarios of feed 5 were sent)."""
+    if c is None or not c.gone_on_without or not len(df):
+        return np.zeros(n, bool)
+    open_ = back | ~np.isin(round_numbers(df), list(c.gone_on_without))
+    return np.bincount(set_id, weights=open_.astype(float), minlength=n) == 0
 
 
 def _differently(superseded: Tuple[Any, ...], judged: Sequence[str]) -> Tuple[int, List[Dict[str, Any]]]:
@@ -631,7 +643,8 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
     examples: List[Dict[str, Any]] = []
     again: List[Dict[str, Any]] = []
     since: Dict[Tuple[int, str], int] = {}
-    for part in tables:
+    lost_of: Dict[int, Set[Tuple[int, int]]] = {}
+    for i, part in enumerate(tables):
         raw, rows, c, judged = part.raw, part.rows, part.counting, part.judged
         for k, n in run_counts(raw, c).items():
             p = per.setdefault(k, dict.fromkeys(n, 0))
@@ -643,6 +656,8 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
         again += rows.again
         for made, n_ in rows.since.items():
             since[made] = since.get(made, 0) + n_
+        for k, which in rows.lost.items():
+            lost_of.setdefault(k, set()).update((i, x) for x in which)
     skip = c0.skipped
     on = {k: n for k, n in sorted(per.items()) if k not in skip and not n.get("written")}
     only = {k: n["written"] for k, n in sorted(per.items()) if k not in skip and n.get("written")}
@@ -661,9 +676,9 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
         "goal": goal, "limits": list(limits)}
     warn: List[Dict[str, Any]] = [{"code": r.changed["code"], "table": r.id, "name": r.name, "path": r.path, "text": r.changed["text"]}
                                   for part in tables for r in part.counting.ready if r.changed]
-    open_ = {k: n for k, n in on.items() if k not in c0.gone_on_without}
+    open_ = dict(on)
     lost = [k for k, n in open_.items() if n["unmatched"] and not n["back"]]
-    warn += [{"code": "round_not_matched", "round": k, "sent": open_[k]["sent"]} for k in lost]
+    warn += [{"code": "round_not_matched", "round": k, "sent": open_[k]["sent"]} for k in lost if k not in c0.gone_on_without]
     for x in again:                    # a run whose set has an earlier result is not one the best waits for
         had = open_.get(x["round"])
         if had is not None and x["used"] is not None:
@@ -672,10 +687,15 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
         had = open_.get(k)
         if had is not None and state in had:
             open_[k] = {**had, state: max(0, had[state] - n_), "sent": had["sent"] - n_}
+    # how many of all that were sent have their result - gone on without the others or not (9: "42 of 46 have their result", of which 6 had failed)
+    out["have"] = out["sent"] - sum(n["failed"] + n["not_run"] + n["unmatched"] + n["waiting"] for n in open_.values())
+    open_ = {k: n for k, n in open_.items() if k not in c0.gone_on_without}
     short = {k: n for k, n in open_.items() if k not in lost and n["failed"] + n["not_run"] + n["unmatched"]}
     if short:
         warn.append({"code": "runs_missing", "rounds": list(short), "of": out["sent"], "sent": total("sent", short), "back": total("back", short),
-                     "failed": total("failed", short), "not_run": total("not_run", short) + total("unmatched", short)})
+                     "failed": total("failed", short), "not_run": total("not_run", short) + total("unmatched", short),
+                     # as many runs as *Run the N that are missing* sends (whole.lost_runs): each combination once, whatever rounds it failed in
+                     "again": len(set().union(*(lost_of.get(k, set()) for k in short)))})
     if out["waiting"] and out["back"]:              # U5: a round runs - the best is so far, and has no star
         warn.append({"code": "so_far", "back": out["back"], "sent": out["sent"], "waiting": out["waiting"]})
     warn += [{"code": "failed_again", **x} for x in again]

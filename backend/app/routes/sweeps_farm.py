@@ -211,6 +211,22 @@ def launcher_rerun_failed(req: RoundReq):
         refuse(e)
 
 
+class AgainReq(StudyReq):
+    rounds: List[int]
+
+
+@router.post("/api/sweeps/loop/again")
+def loop_again(req: AgainReq):
+    """*Run the N that are missing*: of these rounds, each run that has no result, once."""
+    s = study_of(req)
+    try:
+        return loop.run_again(s, req.rounds)
+    except launcher.LauncherError as e:
+        refuse(e)
+    except ValueError as e:
+        fail(409, str(e))
+
+
 class UnmatchedReq(StudyReq):
     round: Optional[int] = None
     choice: Optional[str] = None           # "by_number" | "left_out" | null (neither)

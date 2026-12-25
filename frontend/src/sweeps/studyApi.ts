@@ -91,6 +91,7 @@ export const studyApi = {
   /** (`round`: an older one, from the strip's Details; none: the last) */
   merge: (study_path: string, round?: number) => call<RoundReport>("/api/sweeps/launcher/merge", { study_path, ...(round ? { round } : {}) }),
   rerunFailed: (study_path: string, round?: number) => call<LauncherSubmitResult & { again: number }>("/api/sweeps/launcher/rerun-failed", { study_path, ...(round ? { round } : {}) }),
+  runLost: (study_path: string, rounds: number[]) => call<{ again: number }>("/api/sweeps/loop/again", { study_path, rounds }),
   runLog: (study_path: string, run_id: string, round?: number) =>
     call<{ path: string; text: string }>(`/api/sweeps/launcher/log?study_path=${encodeURIComponent(study_path)}&run_id=${encodeURIComponent(run_id)}${round ? `&round=${round}` : ""}`),
   cleanPreview: (study_path: string, next: boolean, round?: number) => call<CleanPreview>("/api/sweeps/launcher/clean-preview", { study_path, next, ...(round !== undefined ? { round } : {}) }),

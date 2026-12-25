@@ -169,6 +169,20 @@ def remember(s: studies.Study, r: studies.Round, st: Dict[str, Any], to: Optiona
             p.extra["failed_before"] = {"why": said, **stamp}
 
 
+def lost_runs(s: studies.Study, rounds: Sequence[int]) -> List[Tuple[str, Dict[str, Any]]]:
+    """(table, the run's values) of every run of these rounds that has no result, nor had in another round - each combination once: what
+    *Run the N again* and *Run the N that are missing* send, and the N they say."""
+    from svcore import scenarios
+    mine = {studies.same_run(p) for r in s.history if r.round in rounds for p in r.proposals}
+    return [(t, v) for t, v in scenarios.failed_runs(s) if studies.same_run(studies.Proposal(table=t, values=v)) in mine]
+
+
+def offered_again(s: studies.Study, r: studies.Round, twice: Sequence[studies.Proposal]) -> List[Tuple[str, Dict[str, Any]]]:
+    """`lost_runs` of one round less those that failed twice for the same reason."""
+    out = {studies.same_run(p) for p in twice}
+    return [(t, v) for t, v in lost_runs(s, [r.round]) if studies.same_run(studies.Proposal(table=t, values=v)) not in out]
+
+
 def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None, round_: Optional[int] = None) -> Optional[Dict[str, Any]]:
     """The last round's failed runs (round_: that round's), for its one line: {round, n, sent, reason, reasons: [{reason, n}], at: {column, value, n,
     reason, fix} - every run at one value failed and no other did -, at_values: {column, values, n}: the same of several values too
@@ -221,6 +235,10 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None, round_: Opti
         out["looked"] = L._rel(s, at_)
         got = L.written_elsewhere(s, float(L._read_record(L.round_dir(s, r)).get("started") or time.time()))
         out["elsewhere"] = got if got and os.path.normpath(os.path.join(s.folder, got["folder"])) != os.path.normpath(at_) else None
+    try:
+        out["offer"] = len(offered_again(s, r, [of[x["run_id"]] for x in again]))
+    except (ValueError, OSError):                             # (nothing came back at all: there is no table yet)
+        pass
     if tied is not None:                                      # (nothing in them is left to chance: said before they are offered again)
         from svcore.sweep.conclude import said as sentence
         out["again"] = sentence("fail_again", column=tied["column"], among=tied["values"])

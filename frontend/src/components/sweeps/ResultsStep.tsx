@@ -26,7 +26,7 @@ import { useSweeps, type Study } from "../../sweeps/state";
 import { chipName } from "../../sweeps/stripText";
 import { canTick, countThese, goOnWithout, uncountedOf, useStrip } from "../../sweeps/strip";
 import type { NeverSent } from "../../sweeps/studyTypes";
-import { chooseUnmatched, isUnsaved, loopAction, rerunRound, useStudyPanel } from "../../sweeps/studyStore";
+import { chooseUnmatched, isUnsaved, loopAction, runLost, useStudyPanel } from "../../sweeps/studyStore";
 import AcrossView from "./AcrossView";
 import AnswerFrame from "./AnswerFrame";
 import AskLines from "./AskLines";
@@ -83,7 +83,9 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const record = (set: SetValues) => go(() => recordRuns(t, study, [set], "worst", () => saveStudyDialog(t)));
   const lost = (strip.s?.warnings.find((w) => w.code === "runs_missing"));
   const lostN = lost ? (lost.sent ?? 0) - (lost.back ?? 0) : 0;
-  const runAgain = go(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; for (const k of lost?.rounds ?? []) await rerunRound(k); goFlow("next"); });
+  // (as many as are sent: each combination once, whatever rounds it failed in)
+  const sendN = lost?.again ?? lostN;
+  const runAgain = go(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; await runLost(lost?.rounds ?? []); goFlow("next"); });
   const again = go(async () => {
     if ((isUnsaved() || !useStudyPanel.getState().path) && !(await saveStudyDialog(t))) return;
     const clean = await askClean(t, true);
@@ -112,7 +114,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const never = a.warnings?.find((w): w is typeof w & NeverSent => w.code === "never_sent"), nomatch = strip.s?.warnings.find((w) => w.code === "round_not_matched")?.round ?? lost?.rounds?.[0];
   const matched = (how: "by_number" | "left_out") => go(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; if (nomatch) await chooseUnmatched(nomatch, how); });
   const goOn = lost && strip.s && canTick(study, strip.s) && act("go_on", () => goOnWithout(lost), t("tpGoOn"), { className: "tp-go-on" });
-  const lostBtn = runs && lostN > 0 && act("run_again", runAgain, lostN === 1 ? t("rvRunMissing1") : t("rvRunMissing", { n: fmtInt(lostN, lang) }), { id: "run-lost", title: failed?.again ? said(t, failed.again) : undefined });
+  const lostBtn = runs && sendN > 0 && act("run_again", runAgain, sendN === 1 ? t("rvRunMissing1") : t("rvRunMissing", { n: fmtInt(sendN, lang) }), { id: "run-lost", title: failed?.again ? said(t, failed.again) : undefined });
   // the scenarios that are missing: those that decide the best first; a table alone gets the list of its runs
   const completes = runs && (never?.next ?? 0) > 0 ? act("complete", complete, t("rvCompleteN", { n: fmtInt(never!.next, lang) }))
     : lacking(a.counts) > 0 && act("complete", () => { void runMissing(study, t, () => saveStudyDialog(t)); }, missingWords(t), { title: t("scRunMissingHint") });

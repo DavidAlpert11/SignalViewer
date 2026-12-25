@@ -318,6 +318,7 @@ def missing_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = N
     """Run the missing scenarios: per table, for each set (and local choice) it ran, the scenario combinations other
     sets ran and it did not - (table, the run's values in the table's own names). only: just these sets
     ({shared parameter: value}); None: every set that misses one."""
+    from svcore import counted
     from svcore.sweeps_common import load_tables
     out: List[Tuple[str, Dict[str, Any]]] = []
     tds = load_tables(s, frames)
@@ -346,7 +347,12 @@ def missing_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = N
         more = unseen(td.asked, sub) if set(scen) == set(td.asked[0] if td.asked else ()) else []
         combos += [tuple(x[c] for c in scen) + y for x in more for y in seeds]
         own = {c: o for o, c in td.spec.rename.items()}
-        for key, g in sub.groupby(S + Lc, sort=False, dropna=False):
+        groups = sub.groupby(S + Lc, sort=False, dropna=False)
+        no = sub["__state"].isna().to_numpy() if "__state" in sub.columns else np.ones(len(sub), bool)
+        off = counted.given_up(sub, no, groups.ngroup().to_numpy(), groups.ngroups, td.counting)
+        for i, (key, g) in enumerate(groups):
+            if off[i]:                                # it never worked, and the user went on without it
+                continue
             key = key if isinstance(key, tuple) else (key,)
             if want is not None and tuple(_key(v) for v in key[:len(S)]) not in want:
                 continue

@@ -67,6 +67,7 @@ import fnmatch
 import glob
 import io
 import copy
+import datetime
 import json
 import multiprocessing
 import os
@@ -3176,12 +3177,13 @@ def _round_lock(rdir: str) -> threading.RLock:
         return _END_LOCKS.setdefault(os.path.abspath(rdir), threading.RLock())
 
 
-def rerun_failed(s: studies.Study, k: Optional[int] = None, wait: bool = False) -> Dict[str, Any]:
-    """*Re-run failed*: the round's failed runs (and those that gave no result) sent again, the rest kept."""
+def rerun_failed(s: studies.Study, k: Optional[int] = None, wait: bool = False, only: Optional[Set[str]] = None) -> Dict[str, Any]:
+    """*Re-run failed*: the round's failed runs (and those that gave no result) sent again, the rest kept. only: these of them, by their ids."""
     r = get_round(s, k)
     st = status(s, r.round)
     never = only_written(s, r)      # (it was only written: nothing of it ran, all of it is sent)
     again = {x["run_id"] for x in st["runs"] if x["state"] in ("failed", "missing", "pending") or never}
+    again = again if only is None else again & only
     if not again:
         raise LauncherError(f"Round {r.round} has no failed run to send again.")
     if running(s, r.round):
@@ -3335,7 +3337,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         if comp["done_glob"] and rid is not None:
             return False                         # the study says when a result is whole: its marker
         return _settled(key, rec.get("started"), path, comp["settle"], now)
-    fresh = _fresh(s, rec)
+    fresh = _fresh(s, rec) if rec or not only_written(s, r) else _since_written(r)
     choice = "by_number" if r.round in round_choice(s, "by_number") else ""
     rows = pd.DataFrame(columns=["__run", "__file"])
     far = pd.DataFrame(columns=["__run", "__file", "__state"])
@@ -3630,6 +3632,22 @@ def _no_result(runs: List[Dict[str, Any]], rec: Dict[str, Any], far: pd.DataFram
             never = x["code"] == STOPPED or (x["code"] is None and halted)
             out[x["run_id"]] = "not_run" if never and x["live"] != "timed_out" else "failed"
     return out
+
+
+def _since_written(r: studies.Round) -> Callable[[str], bool]:
+    """Of a round nobody sent from here: a result is the user's own program's when it was made since the round was written - a file that was there
+    before it, of the same number or the same inputs, is an earlier run's. (A clock that is behind: its runs are sent, and nothing is lost.)"""
+    try:
+        at = datetime.datetime.fromisoformat(r.date).timestamp()
+    except (TypeError, ValueError):
+        return lambda f: True
+
+    def new(f: str) -> bool:
+        try:
+            return os.stat(f).st_mtime >= at - 2
+        except OSError:
+            return False
+    return new
 
 
 def _fresh(s: studies.Study, rec: Dict[str, Any]) -> Callable[[str], bool]:

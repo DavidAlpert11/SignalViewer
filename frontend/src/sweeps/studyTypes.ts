@@ -225,7 +225,7 @@ export interface LoopMore { strategy?: Strategy;
   /** SC: run the missing scenarios - of every set that misses some (true), or of these sets */
   | { missing: true | Record<string, number | string | null>[] }
   /** *Run them again*: the runs that were sent and gave no result - all of them, or of these sets */
-  | { failed: true | Record<string, number | string | null>[] }
+  | { failed: true | { /** each run of these rounds that has no result, once */ rounds: number[] } | Record<string, number | string | null>[] }
   /** V4 *Complete 3 more*: only the runs that complete combinations a scenario value added since was not sent for */
   | { complete: true }
   /** MC: more samples for the leading sets only (svcore/loop.more_samples_round) */

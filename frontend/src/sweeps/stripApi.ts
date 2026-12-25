@@ -37,12 +37,12 @@ export interface SaidTable { id: string; name: string; rows: number; no_result?:
 export interface Doubles { both: number; same: number; other: number; repeats: number; inside?: { name: string; rows: number }[]; keep: string | string[]; choices: string[]; said: Said[] }
 export interface ComputedOn {
   rounds: number[]; not_counted: number[]; cut: Cut[]; runs: number; fixed?: number;
-  sent?: number; back?: number; failed?: number; not_run?: number; unmatched?: number; waiting?: number; /** its files are there, nobody sent it */ written?: { rounds: number[]; runs: number };
+  sent?: number; /** of all that were sent: their result is there (also from another round), gone on without the others or not */ have?: number; back?: number; failed?: number; not_run?: number; unmatched?: number; waiting?: number; /** its files are there, nobody sent it */ written?: { rounds: number[]; runs: number };
   per_round?: { round: number; sent: number; back: number; failed: number; not_run: number; unmatched: number; waiting: number; /** its files are there, nobody sent it */ written?: number; counted: boolean }[];
   tables?: SaidTable[]; tables_not_counted?: SaidTable[]; tables_compared?: SaidTable[]; doubles?: Doubles;
   rows?: number; no_result?: number;
 }
-export interface StripWarning { code: string; round?: number | null; was_round?: number; /** runs_missing: every run sent, of any counted round */ of?: number; fix?: { code: string; args: { rounds: number[] } }; rounds?: number[]; used?: number | null; state?: string; runs?: number; sent?: number; back?: number; failed?: number; not_run?: number;
+export interface StripWarning { code: string; round?: number | null; was_round?: number; /** runs_missing: every run sent, of any counted round */ of?: number; /** ... and how many *Run the N that are missing* sends */ again?: number; fix?: { code: string; args: { rounds: number[] } }; rounds?: number[]; used?: number | null; state?: string; runs?: number; sent?: number; back?: number; failed?: number; not_run?: number;
   table?: string; name?: string; path?: string; values?: Values; score?: number; goals?: ChipBest["goals"]; best?: number | null; text?: string }
 export interface StripAnswer { kind: "study" | "tables"; many: boolean; /** *Keep runs where* reads nothing but `round`: a tick changes it */ round_filter?: boolean; all_counted: boolean; one: Chip | null; chips: Chip[]; computed_on: ComputedOn; warnings: StripWarning[]; said: string[]; /** ready tables: what was looked for in their rows (R10) */ checked?: { double: number; empty: number; shared: number; said: Concluded[] } | null }
 

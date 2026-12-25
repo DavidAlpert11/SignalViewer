@@ -837,8 +837,10 @@ export async function chooseUnmatched(round: number, choice: "by_number" | "left
 }
 
 /** A round's failed runs sent again, followed to their end here: then the study's table is made again with what came. */
-export async function rerunRound(round: number): Promise<number> {
-  const my = doc, { again } = await studyApi.rerunFailed(get().path, round);
+export async function rerunRound(round: number): Promise<number> { const my = doc; return followed(await studyApi.rerunFailed(get().path, round), my); }
+/** *Run the N that are missing*: of these rounds, each run that has no result, once. */
+export async function runLost(rounds: number[]): Promise<number> { const my = doc; return followed(await studyApi.runLost(get().path, rounds), my); }
+function followed({ again }: { again: number }, my: typeof doc): number {
   void (async () => {
     do { await new Promise((r) => window.setTimeout(r, 600)); if (!isDoc(my)) return; await refreshLoop(); } while (isDoc(my) && get().loopProgress?.running);
     if (!isDoc(my)) return;

@@ -42,6 +42,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **A written round that your own launcher ran is read, never run again:** its results stay where they are, and only the runs without one are sent.
 - **A program that chooses where to write is found there:** a folder you type is read as typed, *Try one* and a round say where they looked and where the files are, and *Read them there* reads them.
 - **An input may have any name,** also `"--feed rate [kg/s]" 2` in the command; a count typed before the inputs follows when a recording is added.
+- **A button sends the runs its label counts:** *Run the 4 again* those 4, *Run the 6 that are missing* each combination once; values left out after they failed are not sent again.
 - **A renamed column keeps what was chosen,** the recordings and the changes to the next round.
 - **Data says what separates the combinations that meet the limits**, with one plot and its table. Looking there does not change the answer.
 - **One headline says what state the answer is in,** the same on the page, its picture, the page for the boss, the report and the command line: runs missing, a wind nobody has yet, one wind each, may be luck, chosen. No ★ until the best is final.

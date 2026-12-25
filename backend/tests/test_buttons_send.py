@@ -1,0 +1,112 @@
+"""A button that says how many runs it sends sends those, each once (a third signer: *Run the 4 again* sent 10; after *Leave feed rate 5 out* the missing
+scenarios of feed rate 5 were sent)."""
+import json
+import sys
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from svcore import loop, study_edit, sweeps_common, whole
+from svcore import launcher as L
+from svcore import study as S
+
+web = TestClient(app)
+PROGRAM = '''
+import csv, os, sys
+a = dict(zip(sys.argv[1::2], sys.argv[2::2]))
+feed, wind = float(a["feed"]), float(a["wind"])
+if feed >= 5 and not os.path.exists("mended"): sys.exit("over the pump")
+os.makedirs(a["-o"], exist_ok=True)
+with open(os.path.join(a["-o"], "r_%s.csv" % a["-n"]), "w", newline="") as f:
+    w = csv.writer(f); w.writerow(["feed", "wind", "spill"]); w.writerow([feed, wind, 4 + (feed - 3) ** 2 + wind])
+'''
+
+
+def _study(tmp, feeds="1, 3, 5", winds=(2, 6)):
+    (tmp / "p.py").write_text(PROGRAM)
+    d = {"version": 1, "name": "hop", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "roles": {"wind": "scenario", "spill": "output"},
+                                                 "constraints": ["spill <= 30"], "objective": {"expr": "spill", "sense": "min"}}],
+         "shared": [{"name": "feed"}], "search": {"params": {"feed": {"text": feeds}}},
+         "start": {"grid": 3, "scenarios": {"T1": {"wind": list(winds)}}, "pick": {"how": "all"}}, "next": {"strategy": "pool", "pick": {"how": "first", "n": 9}},
+         "launcher": {"submit": [sys.executable, "p.py", "-o", "{{results_dir}}", "-n", "{{run_index}}", "{{param_pairs}}"], "submit_mode": "run", "local_workers": 2,
+                      "workdir": {"folder": "{{study_dir}}"}, "results": {"dir": "{{round_dir}}/results", "pattern": "*.csv", "clean": "never"}}}
+    path = tmp / "hop.svstudy.json"
+    path.write_text(json.dumps(d))
+    return str(path)
+
+
+def _edit(path, **k):
+    d = json.loads(open(path).read())
+    for a, v in k.items():
+        d[a] = v
+    with open(path, "w") as f:
+        json.dump(d, f)
+
+
+def _missing(path):
+    return next((w for w in sweeps_common.computed_on(sweeps_common.load_tables(S.load(path)))["warnings"] if w["code"] == "runs_missing"), None)
+
+
+def test_run_the_n_again_sends_n(tmp_path):
+    path = _study(tmp_path)
+    loop.run_round(S.load(path))                                                       # 6 runs, the 2 of feed 5 fail
+    loop.run_round(S.load(path), manual={"sets": [{"feed": 4}, {"feed": 6}, {"feed": 7}]})          # 6 more: 4 fail, of other combinations
+    for want, feeds in ((4, {6, 7}), (0, set())):
+        f = whole.failures(S.load(path))
+        assert f["offer"] == want, f
+        if not want:                                                                   # failed twice for the same reason: not offered again
+            break
+        with pytest.raises(L.LauncherError):                                           # (none of them came back)
+            loop.run_round(S.load(path), manual={"failed": {"rounds": [f["round"]]}})
+        last = S.load(path).history[-1]
+        assert len(last.proposals) == want and {p.values["feed"] for p in last.proposals} == feeds
+
+
+def _quiet(path):
+    t0 = time.time()
+    while time.time() - t0 < 60:
+        s = S.load(path)
+        for r in s.history:
+            L.status(s, r.round)
+        if not L.running(s) and not loop.busy(s):
+            return
+        time.sleep(.1)
+    raise AssertionError("still running")
+
+
+@pytest.mark.parametrize("accepted", [False, True])
+def test_run_the_n_that_are_missing_sends_n(tmp_path, accepted):
+    """The answer's button: of every round that lacks some, each combination once - and nothing of a round gone on without."""
+    path = _study(tmp_path)
+    loop.run_round(S.load(path))
+    loop.run_round(S.load(path), manual={"sets": [{"feed": 4}, {"feed": 5}]})
+    if accepted:
+        _edit(path, gone_on_without=[1])
+    w = _missing(path)
+    assert w["rounds"] == ([2] if accepted else [1, 2]) and w["again"] == 2, w                       # the same two runs, failed in both rounds
+    (tmp_path / "mended").write_text("")
+    n = web.post("/api/sweeps/loop/again", json={"study_path": path, "rounds": w["rounds"]}).json()["again"]
+    _quiet(path)
+    s = S.load(path)
+    back = [p for r in s.history for p in r.proposals if p.values["feed"] == 5 and p.state == "done"]
+    assert n == 2 and len(back) == 2
+    assert _missing(path) is None
+
+
+def test_the_missing_scenarios_are_not_of_a_value_that_was_left_out(tmp_path):
+    path = _study(tmp_path)
+    loop.run_round(S.load(path))
+    f = whole.failures(S.load(path))
+    d = study_edit.apply(json.loads(open(path).read()), f["at"]["fix"]["edits"])
+    d["gone_on_without"] = [1]
+    d["start"]["scenarios"]["T1"]["wind"] = [2, 6, 9]
+    with open(path, "w") as h:
+        json.dump(d, h)
+    from svcore.sweep.evaluate import answer, prepare
+    from svcore.sweep.from_study import question_of_table
+    table, q = question_of_table(S.load(path))
+    assert answer(prepare(table, q), q)["counts"]["missing"] == 2                       # the button is there for these two
+    loop.run_round(S.load(path), manual={"missing": True})
+    assert sorted((p.values["feed"], p.values["wind"]) for p in S.load(path).history[-1].proposals) == [(1, 9), (3, 9)]

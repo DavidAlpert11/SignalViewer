@@ -96,7 +96,7 @@ function FailedRuns({ f, table, all }: { f: FailedRound; table: TableState; all:
   const said = (x: string) => iso(x.replace(/[.\s]+$/, ""));
   const at = f.at, twice = f.twice, fix = at?.fix, dot = (x: string) => `${x}. `;
   const again = f.offer > 0 && !all && (
-    <button className="btn outline sm rx-again" onClick={() => { void loopAct(t, "next", undefined, { failed: true }); }}>{f.offer === 1 ? t("rvAgainOne") : t("rvAgain", { n: fmtInt(f.offer, lang) })}</button>);
+    <button className="btn outline sm rx-again" onClick={() => { void loopAct(t, "next", undefined, { failed: { rounds: [f.round] } }); }}>{f.offer === 1 ? t("rvAgainOne") : t("rvAgain", { n: fmtInt(f.offer, lang) })}</button>);
   return (
     <p className="rl warning rx-missing rx-failed" role="status" data-n={f.n} data-round={f.round}>
       {twice && twice.n === f.n ? dot(t("rvTwice", { reason: said(twice.reason) }))
