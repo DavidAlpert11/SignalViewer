@@ -698,10 +698,10 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             url: own?.url ?? `/models/${shownKind(o, useApp.getState().runs)}.glb`, minimumPixelSize: Math.round((o.size ?? 26) * MODEL_PX), maximumScale: 50000,
             forwardAxis: cz.Axis.X,
             shadows: cz.ShadowMode.ENABLED,                 // P9
-            // N5: an attitude not its own (from motion, borrowed) - see-through, with an outline in its colour
+            // N5: an attitude not its own (from motion, borrowed) - see-through
             // (a car or a ship goes where it points: its course is its heading, nothing to doubt)
             ...(derivedAttitude(o, allObjs) && !["vehicle", "ship"].includes(shownKind(o, useApp.getState().runs))
-              ? { color: cz.Color.fromCssColorString(o.color).withAlpha(0.5), colorBlendMode: cz.ColorBlendMode.MIX, colorBlendAmount: 0.75, silhouetteColor: cz.Color.fromCssColorString(o.color), silhouetteSize: 2 }
+              ? { color: cz.Color.fromCssColorString(o.color).withAlpha(0.5), colorBlendMode: cz.ColorBlendMode.MIX, colorBlendAmount: 0.75, silhouetteColor: cz.Color.WHITE.withAlpha(0.85), silhouetteSize: HALO }
               : { customShader: bodyTint(cz, o.color), silhouetteColor: cz.Color.WHITE.withAlpha(0.85), silhouetteSize: HALO }),
           });
           if (!alive || w.isDestroyed()) return;
