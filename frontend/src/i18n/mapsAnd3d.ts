@@ -59,6 +59,8 @@ export const en = {
   objPosFixed: "One fixed point (numbers)",
   objNumberStands: "{v} is a number, not a signal: put this at a fixed point ({what} {v}) →", objNumberUse: "Use the number {v}",
   g3Data: "Data",
+  endCrash: "The log says: {x}",
+  endAir: "The recording ends here, {h} up", endImpact: "Hit the ground at {v} m/s",
   g3DataHint: "The data box: the object's position, height, speed and angles at the cursor's time",
   g3Hdg: "Hdg",
   // conversions a person can trust: what was assumed, asked once and said (2026-12-25)

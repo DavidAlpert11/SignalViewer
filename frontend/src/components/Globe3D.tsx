@@ -10,19 +10,27 @@ import { borderProvider, globeNames, mapWithBorders, type Rect } from "./globeBo
 import type { Country } from "../worldCountries";
 import MapLayers from "./MapLayers";
 import HeightProfile from "./HeightProfile";
+import { useErrorSurface } from "./globe/errorSurface";
+import { useEventMarks } from "./globe/eventMarks";
+import { useMeasured } from "./globe/measure";
+import { useOutcomes } from "./globe/outcomes";
+import { usePlacesDrawn } from "./globe/places";
+import { useRelief } from "./globe/relief";
+import { useRunMark } from "./globe/runMark";
+import type { Drawn, GlobeParts, GlobeView } from "./globe/view";
 import { countRender } from "../perf";
 import { runsDataKey } from "../values";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css";
 import { api, type MovingParts } from "../api";
-import { cornerNormals, modelFields, requestMesh, useMeshVersion } from "../placeModel";
+import { modelFields, useMeshVersion } from "../placeModel";
 import { actions, activeTab, mapGhost, mapSpan, pickPath, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
 import { sunInEast, sunMoment } from "../sun";
 import { horizonOf, withSky } from "../sky";
 import { useMapPhoto } from "../mapPhoto";
 import { isPhotoBase, useMapBase, isOwnBase, tileSrc } from "../mapBase";
 import { globeImage, globeShot, mapSeen, mapCameraNow, mapFly, mapLook, mapObjectAt, type FlyTarget, mapTool } from "../globeBridge";
-import { nearestPlace, placeIconSvg, placesBounds, shownPlaces } from "../places";
+import { nearestPlace, placesBounds, shownPlaces } from "../places";
 import { fmtAway, fmtCoord, fmtHud } from "../mapDefaults";
 import { fmtNum, useT } from "../i18n";
 import { indexSpan } from "./chartUtil";
@@ -49,8 +57,8 @@ import { ownGlb } from "../ownVehicle";
 import { drawnPx, gapOf, isLarger, poleOf, reachOf, ringSize, sceneOf, standsStill } from "../sceneSize";
 import { camHintSeen } from "../hints";
 import { gridProvider, stepOf } from "./mapGrid";
-import { depthOf, reliefLines, sideOf, sideRange } from "../relief";
-import { bodyTint, cesiumLoaded, fitRange, FLY_MS, HALO, heightAt, isCoarse, loadCesium, lowGround, LOWEST_GROUND, markHeight, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, passHeights, softwareWebGL, spanOf, stepWords, terrainAt, TERRAIN_SIZE, trackMaterial, turnParts, TRACK_POINTS, wholeTint, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
+import { depthOf, sideOf, sideRange } from "../relief";
+import { bodyTint, cesiumLoaded, fitRange, FLY_MS, HALO, heightAt, isCoarse, loadCesium, lowGround, LOWEST_GROUND, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, passHeights, softwareWebGL, stepWords, terrainAt, TERRAIN_SIZE, trackMaterial, turnParts, TRACK_POINTS, wholeTint, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
 
 /* The 3D view: the earth with the app's own terrain (bundled elevation) and map tiles (offline or
    online, as the map plot), the plot's objects as 3D models at the timeline's time - position,
@@ -180,23 +188,10 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const sitAt = (id: string) => still.current.has(id) ? 0 : Math.max(1.15, Math.min(SIT_M, 1.15 * (reaches.current.get(id) ?? SIT_M)));
   /* per object, built once (when the objects or their data change) and only moved as time passes:
      rebuilding lines, colours (materials) and labels every frame held playback below 1 fps */
-  interface Drawn { idx: number[]; /** after which of its points it has no place until the next one: no line there */ cuts: Set<number>; pos: import("cesium").Cartesian3[]; full: import("cesium").Polyline | null; part: import("cesium").Polyline | null;
-    fullMat: import("cesium").Material | null; label: import("cesium").Label | null;
-    /** its name is asked for now (one of a few at one place is written with the others: joinNames) */
-    named?: boolean; name?: string; joined?: boolean; mark?: import("cesium").Label;
-    recent?: import("cesium").Polyline | null; drop?: import("cesium").Polyline | null; disc?: import("cesium").PointPrimitive | null;
-    /** a coloured track: one line per stretch of one colour (a, b: its points in pos), each with its faint whole copy */
-    runs?: { a: number; b: number; line: import("cesium").Polyline; faint: import("cesium").Polyline }[] }
-  // two line collections: the whole tracks (only rebuilt with the data) and the parts shown (change as time passes)
-  const scene3 = useRef<{ models: Map<string, import("cesium").Model>; lines: import("cesium").PolylineCollection | null; parts: import("cesium").PolylineCollection | null;
-    labels: import("cesium").LabelCollection | null; links: import("cesium").PolylineCollection | null; linkLabels: import("cesium").LabelCollection | null;
-    events: import("cesium").PointPrimitiveCollection | null; eventLabels: import("cesium").LabelCollection | null;
-    measure: import("cesium").PolylineCollection | null; measurePts: import("cesium").PointPrimitiveCollection | null;
-    ghosts: import("cesium").PointPrimitiveCollection | null;      // U6: each object at the time under the pointer
-    drops: import("cesium").PolylineCollection | null; discs: import("cesium").PointPrimitiveCollection | null; recent: import("cesium").PolylineCollection | null; relief: import("cesium").PolylineCollection | null;   // P9, WA-7
-    rings: import("cesium").PointPrimitiveCollection | null;       // N7: the primary and the secondary marked
-    drawn: Map<string, Drawn>; fitted: boolean }>({ models: new Map(), lines: null, parts: null, labels: null, links: null, linkLabels: null,
+  const scene3 = useRef<GlobeParts>({ models: new Map(), lines: null, parts: null, labels: null, links: null, linkLabels: null,
       events: null, eventLabels: null, measure: null, measurePts: null, ghosts: null, rings: null, drops: null, discs: null, recent: null, relief: null, drawn: new Map(), fitted: false });
+  const updateRef = useRef<() => void>(() => {});
+  const view: GlobeView = { cz, widgetRef, scene3, updateRef, plot, objects, allObjs, objKey, objLook, tracks, clean, lightMode };
   /* the dashed line material of each colour, made once (a new material per frame is costly) */
   const linkMats = useRef(new Map<string, import("cesium").Material>());
   const linkMat = (c: import("cesium").Color) => {
@@ -815,15 +810,12 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       if (o.id.startsWith("line-") && pos.length > 1) for (const [p, c] of [[pos[0], "#2da44e"], [pos[pos.length - 1], "#e5484d"]] as const)
         S.labels.add({ position: p, text: "●", font: `600 18px ${getComputedStyle(document.body).fontFamily}`, fillColor: cz.Color.fromCssColorString(c), outlineColor: cz.Color.WHITE,
           outlineWidth: 4, style: cz.LabelStyle.FILL_AND_OUTLINE, horizontalOrigin: cz.HorizontalOrigin.CENTER, verticalOrigin: cz.VerticalOrigin.CENTER, disableDepthTestDistance: Number.POSITIVE_INFINITY });
-      if (o.aim === "waypoint" || o.aim === "target") {      // N10: the points it held, numbered in their order (a path with hundreds is no list)
+      if (o.aim === "waypoint" || o.aim === "target") {      // N10: the points it held (their numbers: globe/outcomes.ts; a path with hundreds is no list)
         const held = pos.filter((p, i) => !i || !cz.Cartesian3.equalsEpsilon(p, pos[i - 1], 0, 0.01));
         if (held.length <= 60) for (const p of held) {      // a thin line down to the ground: over which point it is
           const c = cz.Cartographic.fromCartesian(p), low = (plot.ground === "grid" ? 0 : terrainAt(cz, w, cz.Math.toDegrees(c.latitude), cz.Math.toDegrees(c.longitude))) ?? tr.ground?.[0] ?? 0;
           if (c.height - low > 2) S.lines.add({ positions: [p, cz.Cartesian3.fromRadians(c.longitude, c.latitude, low)], width: 1, material: cz.Material.fromType("Color", { color: col.withAlpha(0.55) }) });
         }
-        if (held.length > 1 && held.length <= 60) held.forEach((p, i) => S.labels!.add({ position: p, text: String(i + 1), font: `600 12px ${getComputedStyle(document.body).fontFamily}`,
-          fillColor: cz.Color.WHITE, showBackground: true, backgroundColor: col.withAlpha(0.95), backgroundPadding: new cz.Cartesian2(4, 2),
-          pixelOffset: new cz.Cartesian2(0, 14), horizontalOrigin: cz.HorizontalOrigin.CENTER, verticalOrigin: cz.VerticalOrigin.CENTER, disableDepthTestDistance: Number.POSITIVE_INFINITY }));
       }
       // by its shape, as in the report (mapimage.AIM_MARK): a ring is what is chosen, nothing else
       if (o.aim) d.mark = S.labels.add({ position: pos[0] ?? cz.Cartesian3.ZERO, text: AIM_MARK[o.aim], show: false,
@@ -849,47 +841,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const refId = !held(flown.primary) && held(flown.secondary) ? flown.secondary : flown.primary;
   // only an attitude that was recorded: not one worked out from the way it went, nor another object's
   const refObj = objects.find((x) => x.id === refId) ?? objects.find((x) => !x.aim), canAlong = !!refObj && !refObj.aim && hasOwnAttitude(refObj);
-  useEffect(() => {
-    const w = widgetRef.current;
-    const S = scene3.current;
-    if (!cz || !w) return;
-    if (S.relief) w.scene.primitives.remove(S.relief);
-    S.relief = null;
-    const o = curtain || (along && canAlong) ? refObj : undefined, tr = o && tracks[o.id];
-    if (!o || !tr) { w.scene.requestRender(); return; }
-    const feet: { line: import("cesium").Polyline; at: import("cesium").Cartographic; low: number; tall: number }[] = [], under: import("cesium").Polyline[] = [];
-    const lines = S.relief = w.scene.primitives.add(new cz.PolylineCollection()) as import("cesium").PolylineCollection;
-    (lines as unknown as { svRelief: boolean }).svRelief = true;                                   // (for tests)
-    const col = cz.Color.fromCssColorString(o.color);
-    for (const line of reliefLines(o, tr, angleUnitOf(o, allObjs))) {
-      if (!(line.kind === "craft" ? along && canAlong : curtain)) continue;
-      const drawn = lines.add({ positions: line.points.map((p) => cz.Cartesian3.fromDegrees(p[0], p[1], p[2])), width: line.kind === "craft" ? 1.5 : line.kind === "ground" ? 2 : 1,
-        material: cz.Material.fromType("Color", { color: col.withAlpha(line.kind === "craft" ? 0.85 : line.kind === "ground" ? 0.55 : 0.35) }),
-        // the outlines are for the whole way seen at once: near one, it would hide the model itself (WA-14)
-        ...(line.kind === "craft" ? { distanceDisplayCondition: new cz.DistanceDisplayCondition(18 * spanOf(line.points), Number.MAX_VALUE) } : {}) });
-      const [top, foot] = line.points;
-      if (line.kind === "drop") feet.push({ line: drawn, at: cz.Cartographic.fromDegrees(foot[0], foot[1]), low: foot[2], tall: top[2] - foot[2] });
-      else if (line.kind === "ground") under.push(drawn);
-    }
-    /* A line of the curtain stands on the ground DRAWN there, or it is not drawn: while the map arrives (and from very far) the
-       ground is the world's coarse one, tens of metres off, and the lines ended in mid-air - a false height */
-    const stand = () => {
-      let off = 0, changed = false;
-      for (const f of feet) {
-        const g = w.scene.globe.getHeight(f.at), ok = g === undefined || Math.abs(g - f.low) <= Math.max(5, 0.05 * f.tall);
-        if (!ok) off++;
-        if (f.line.show !== ok) { f.line.show = ok; changed = true; }
-      }
-      for (const l of under) { const ok = off <= feet.length / 4; if (l.show !== ok) { l.show = ok; changed = true; } }
-      if (changed) w.scene.requestRender();
-    };
-    let seenAt = 0;
-    const offStand = feet.length ? w.scene.postRender.addEventListener(() => { const now = performance.now(); if (now - seenAt > 200 || w.scene.globe.tilesLoaded) { seenAt = now; stand(); } }) : () => {};
-    stand();
-    w.scene.requestRender();
-    return () => { if (!w.isDestroyed()) offStand(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, tracks, objKey, objLook, curtain, along, canAlong, refId]);
+  useRelief(view, { curtain, along, canAlong, refObj });
   // WA-7: a recording that is no flight log has its modes from the run's check (chain_answer.py `modes`)
   const refRun = recordingOf(objects.find((x) => x.id === refId)?.lat, useApp.getState().runs) ?? "";
   const chainModes = useApp((s) => (plot.relief ? s.chainOf[refRun]?.res.answer?.modes : undefined));
@@ -900,194 +852,16 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   useEffect(() => { if (wantModes) void loadRunModes(refRun, refVersion); }, [wantModes, refRun, refVersion]);
   const checkModes = chainModes?.length ? chainModes : wantModes && ownModes?.version === refVersion ? ownModes.at : undefined;
 
-  const eventsAt = useRef<{ pos: import("cesium").Cartesian3; text: string }[]>([]);
+  const placeOutcomes = useOutcomes(view, { refId });
+  const eventsAt = useEventMarks(view, { logs, modes: checkModes, refId });
   const [eventTip, setEventTip] = useState<{ text: string; x: number; y: number } | null>(null);
-  /* the log's events on the tracks: a mark where the object was at each event (errors red, warnings
-     amber, mode changes blue), with its text */
-  useEffect(() => {
-    const w = widgetRef.current;
-    const S = scene3.current;
-    if (!cz || !w) return;
-    if (S.events) w.scene.primitives.remove(S.events);
-    if (S.eventLabels) w.scene.primitives.remove(S.eventLabels);
-    const pts = new cz.PointPrimitiveCollection(), labs = new cz.LabelCollection();
-    S.events = w.scene.primitives.add(pts);
-    S.eventLabels = w.scene.primitives.add(labs);
-    eventsAt.current = [];
-    if (plot.showEvents === false || clean) { w.scene.requestRender(); return; }
-    const font = `500 11px ${getComputedStyle(document.body).fontFamily}`;
-    const col = { error: "#e5534b", warning: "#f2a93b", mode: "#4f8cff" } as Record<string, string>;
-    for (const o of objects) {
-      const tr = tracks[o.id];
-      const L = logs[o.lat.slice(0, o.lat.indexOf("/"))];
-      const modes = !L && o.id === refId ? checkModes?.map((m) => ({ kind: "mode", level: undefined, t: m.t, text: m.name })) : undefined;
-      if (!tr || (!L && !modes)) continue;
-      for (const ev of modes ?? L.events) {
-        const kind = ev.kind === "mode" ? "mode" : ev.level === "error" ? "error" : ev.level === "warning" ? "warning" : null;
-        if (!kind) continue;
-        const te = ev.t + (L?.timeOffset || 0);
-        const p = objectAt(tr, te, angleUnitOf(o, allObjs));
-        if (!p) continue;
-        let i = 0;
-        while (i < tr.t.length - 1 && tr.t[i + 1] <= te) i++;
-        const hh = heightAt(o, tr, i);
-        if (!Number.isFinite(hh)) continue;
-        const pos = cz.Cartesian3.fromDegrees(p.lon, p.lat, hh);
-        eventsAt.current.push({ pos, text: ev.text });
-        pts.add({ id: `event-${eventsAt.current.length - 1}`, position: pos, pixelSize: 9, color: cz.Color.fromCssColorString(col[kind]), outlineColor: cz.Color.WHITE, outlineWidth: 1.5,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY });
-        // the modes' names are on the strip over the map: here their dots, the name on a hover (Events: Names writes them)
-        if (plot.showEvents === "dots" || (kind === "mode" && plot.showEvents !== true)) continue;
-        const lab = labs.add({ position: pos, text: visualOrder(ev.text.length > 40 ? ev.text.slice(0, 39) + "…" : ev.text), font, fillColor: cz.Color.WHITE,
-          outlineColor: cz.Color.fromCssColorString("#0b1118"), outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new cz.Cartesian2(8, 10),
-          verticalOrigin: cz.VerticalOrigin.CENTER, showBackground: true, backgroundColor: cz.Color.fromCssColorString("#0b1118").withAlpha(0.45),
-          disableDepthTestDistance: Number.POSITIVE_INFINITY, ...(plot.relief ? {} : { translucencyByDistance: new cz.NearFarScalar(2e3, 1, 6e4, 0) }) });
-        (lab as unknown as { svPrio: number }).svPrio = kind === "mode" ? 1 : 2;      // W9: declutter by priority
-      }
-    }
-    w.scene.requestRender();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, tracks, objKey, objLook, logs, plot.showEvents, checkModes, refId, clean]);
   const hasEvents = objects.some((o) => (logs[o.lat.slice(0, o.lat.indexOf("/"))]?.events.length ?? 0) > 0);
   const eventsShown = plot.showEvents === false ? "off" : plot.showEvents === true ? "names" : plot.showEvents === "dots" || hasEvents || !!chainModes?.length ? "dots" : "off";
   const canEvents = hasEvents || !!chainModes?.length || !!refInfo?.signals.some((s) => s.labels);      // (a state with names: its changes)
 
-  /* P7: the places - a point is its icon on a thin pole from the ground, with its name; a line / an area is
-     draped on the ground (ground primitives; in the light mode, for the frame rate, plain lines 2 m over the
-     ground the terrain has under each vertex) */
-  const placeGfx = useRef<{ bills: import("cesium").BillboardCollection | null; labels: import("cesium").LabelCollection | null;
-    poles: import("cesium").PolylineCollection | null; ground: (import("cesium").Primitive | import("cesium").GroundPrimitive | import("cesium").GroundPolylinePrimitive)[] }>({ bills: null, labels: null, poles: null, ground: [] });
-  useEffect(() => {
-    const w = widgetRef.current;
-    if (!cz || !w) return;
-    const G = placeGfx.current;
-    for (const c of [G.bills, G.labels, G.poles]) if (c) w.scene.primitives.remove(c);
-    for (const g of G.ground) w.scene.primitives.remove(g);
-    G.ground = [];
-    G.bills = w.scene.primitives.add(new cz.BillboardCollection());
-    G.labels = w.scene.primitives.add(new cz.LabelCollection());
-    G.poles = w.scene.primitives.add(new cz.PolylineCollection());
-    const font = `600 12px ${getComputedStyle(document.body).fontFamily}`;
-    const ground = (lat: number, lon: number) => terrainAt(cz, w, lat, lon) ?? 0;
-    const bodies: string[] = [];
-    const models: string[] = [];
-    for (const p of placesRef.current) {
-      const col = cz.Color.fromCssColorString(p.color || "#d29922");
-      if (p.kind === "point") {
-        const h = p.alt ?? ground(p.lat, p.lon);
-        const ms = requestMesh(p);
-        if (ms?.status === "ready") {
-          // a 3D model: one primitive, vertices in local east-north-up metres about the origin (both faces drawn -
-          // CAD normals are unreliable; the normals are computed here, faced to the camera for the light)
-          try {
-            const { mesh } = ms;
-            const pos = new Float64Array(mesh.vertices);
-            const sphere = cz.BoundingSphere.fromVertices(mesh.vertices);
-            // IN6: a model with colours (its materials) - a geometry instance per colour; else one in the place's colour
-            const parts = mesh.parts?.length ? mesh.parts : [{ color: "", start: 0, count: mesh.indices.length }];
-            const corners = (pt: (typeof parts)[number]) => {
-              const c = cornerNormals(mesh, pt.start, pt.count);
-              return c && new cz.Geometry({ attributes: { position: new cz.GeometryAttribute({ componentDatatype: cz.ComponentDatatype.DOUBLE, componentsPerAttribute: 3, values: c.positions }),
-                normal: new cz.GeometryAttribute({ componentDatatype: cz.ComponentDatatype.FLOAT, componentsPerAttribute: 3, values: c.normals }) } as unknown as import("cesium").GeometryAttributes,
-                indices: Uint32Array.from({ length: pt.count }, (_, i) => i), primitiveType: cz.PrimitiveType.TRIANGLES, boundingSphere: sphere });
-            };
-            const instances = parts.map((pt) => new cz.GeometryInstance({
-              geometry: corners(pt) ?? cz.GeometryPipeline.computeNormal(new cz.Geometry({
-                attributes: { position: new cz.GeometryAttribute({ componentDatatype: cz.ComponentDatatype.DOUBLE, componentsPerAttribute: 3, values: pos }) } as unknown as import("cesium").GeometryAttributes,
-                indices: new Uint32Array(mesh.indices.slice(pt.start, pt.start + pt.count)), primitiveType: cz.PrimitiveType.TRIANGLES, boundingSphere: sphere })),
-              attributes: { color: cz.ColorGeometryInstanceAttribute.fromColor(pt.color ? cz.Color.fromCssColorString(pt.color) : col) } }));
-            G.ground.push(w.scene.primitives.add(new cz.Primitive({
-              geometryInstances: instances,
-              appearance: new cz.PerInstanceColorAppearance({ translucent: false, closed: false, faceForward: true }),
-              modelMatrix: cz.Transforms.eastNorthUpToFixedFrame(cz.Cartesian3.fromDegrees(p.lon, p.lat, h)),
-              asynchronous: false, compressVertices: false })));
-            models.push(p.name);
-            ((window as unknown as { __svModelParts?: Record<string, number> }).__svModelParts ??= {})[p.name] = instances.length;   // for tests
-            G.labels!.add({ position: cz.Cartesian3.fromDegrees(p.lon, p.lat, h + mesh.bounds.max[2] + 2), text: visualOrder(p.name), font, fillColor: cz.Color.WHITE,
-              outlineColor: cz.Color.fromCssColorString("#0b1118"), outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE, verticalOrigin: cz.VerticalOrigin.BOTTOM,
-              disableDepthTestDistance: Number.POSITIVE_INFINITY, translucencyByDistance: new cz.NearFarScalar(5e4, 1, 4e5, 0) });
-            continue;
-          } catch { /* a mesh the GPU cannot take: the pin below */ }
-        }
-        const base = cz.Cartesian3.fromDegrees(p.lon, p.lat, h), top = cz.Cartesian3.fromDegrees(p.lon, p.lat, h + (scene.near(p) ? pole : poleOf(0)));     // the icon stands this high over its point
-        G.poles!.add({ positions: [base, top], width: 1.5, material: cz.Material.fromType("Color", { color: col.withAlpha(0.85) }) });
-        G.bills!.add({ id: `place-${p.id}`, position: top, image: placeIconSvg(p.icon, p.color, 48), width: 26, height: 26,
-          verticalOrigin: cz.VerticalOrigin.BOTTOM, disableDepthTestDistance: Number.POSITIVE_INFINITY });
-        G.labels!.add({ position: top, text: visualOrder(p.name), font, fillColor: cz.Color.WHITE, outlineColor: cz.Color.fromCssColorString("#0b1118"),
-          outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new cz.Cartesian2(16, -14), verticalOrigin: cz.VerticalOrigin.CENTER,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY, translucencyByDistance: new cz.NearFarScalar(5e4, 1, 4e5, 0) });
-      } else if (p.points && p.points.length > 1) {
-        const area = p.kind === "area";
-        const deg = p.points.flatMap(([a, b]) => [b, a]);
-        let labelH: number | null = null;
-        if (area && p.top !== undefined && p.points.length > 2) {
-          // IN2: a body - an extruded footprint from its base (or the ground) up to its top, with its outline
-          const base = p.alt ?? ground(p.points[0][0], p.points[0][1]);
-          const hier = new cz.PolygonHierarchy(cz.Cartesian3.fromDegreesArray(deg));
-          const heights = { polygonHierarchy: hier, height: base, extrudedHeight: p.top, perPositionHeight: false };
-          try {
-            G.ground.push(w.scene.primitives.add(new cz.Primitive({
-              geometryInstances: new cz.GeometryInstance({ geometry: new cz.PolygonGeometry(heights),
-                attributes: { color: cz.ColorGeometryInstanceAttribute.fromColor(col.withAlpha(0.55)) } }),
-              appearance: new cz.PerInstanceColorAppearance({ translucent: true, closed: true }), asynchronous: false })));
-            G.ground.push(w.scene.primitives.add(new cz.Primitive({
-              geometryInstances: new cz.GeometryInstance({ geometry: new cz.PolygonOutlineGeometry(heights),
-                attributes: { color: cz.ColorGeometryInstanceAttribute.fromColor(col) } }),
-              appearance: new cz.PerInstanceColorAppearance({ flat: true }), asynchronous: false })));
-            bodies.push(p.name);
-            labelH = p.top + 2;
-          } catch { /* a degenerate shape: left out */ }
-        }
-        if (labelH !== null) { /* drawn as a body above */ }
-        else if (lightMode) {
-          const pos = p.points.map(([a, b]) => cz.Cartesian3.fromDegrees(b, a, ground(a, b) + 2));
-          G.poles!.add({ positions: area ? [...pos, pos[0]] : pos, width: 2.5, material: cz.Material.fromType("Color", { color: col }) });
-        } else {
-          try {
-            G.ground.push(w.scene.primitives.add(new cz.GroundPolylinePrimitive({
-              geometryInstances: new cz.GeometryInstance({ geometry: new cz.GroundPolylineGeometry({ positions: cz.Cartesian3.fromDegreesArray(deg), width: 3, loop: area }),
-                attributes: { color: cz.ColorGeometryInstanceAttribute.fromColor(col) } }),
-              appearance: new cz.PolylineColorAppearance() })));
-            if (area) G.ground.push(w.scene.primitives.add(new cz.GroundPrimitive({
-              geometryInstances: new cz.GeometryInstance({ geometry: new cz.PolygonGeometry({ polygonHierarchy: new cz.PolygonHierarchy(cz.Cartesian3.fromDegreesArray(deg)) }),
-                attributes: { color: cz.ColorGeometryInstanceAttribute.fromColor(col.withAlpha(0.2)) } }),
-              appearance: new cz.PerInstanceColorAppearance({ flat: true, translucent: true }) })));
-          } catch { /* a degenerate shape: left out */ }
-        }
-        const mid = p.points[Math.floor(p.points.length / 2)];
-        G.labels!.add({ position: cz.Cartesian3.fromDegrees(mid[1], mid[0], labelH ?? ground(mid[0], mid[1]) + 5), text: visualOrder(p.name), font, fillColor: cz.Color.WHITE,
-          outlineColor: cz.Color.fromCssColorString("#0b1118"), outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY, translucencyByDistance: new cz.NearFarScalar(5e4, 1, 4e5, 0) });
-      }
-    }
-    G.labels!.show = !clean;
-    (window as unknown as { __svBodiesDrawn?: string[] }).__svBodiesDrawn = bodies;   // for tests
-    (window as unknown as { __svModelsDrawn?: string[] }).__svModelsDrawn = models;     // for tests: the 3D models whose mesh is in the scene
-    (window as unknown as { __svPlacesDrawn?: string[] }).__svPlacesDrawn = placesRef.current.map((p) => p.name);   // for tests
-    w.scene.requestRender();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, placesKey, lightMode, meshVer, pole, clean]);
+  const placeGfx = usePlacesDrawn(view, { placesRef, placesKey, meshVer, pole, near: scene.near });
 
-  /* the first of what stands out, where it was: the item the line over the map says, by its number and colour in the report's scene
-     (backend/app/departure_marks.py) */
-  const markSaid = useApp((s) => s.runMark);
-  const mark = markSaid && !clean && objects.some((o) => recordingOf(o.lat, allRuns) === markSaid.run) ? markSaid.mark : null;
-  const markAlt = mark ? markHeight(mark.alt, mark.t, objects.filter((o) => recordingOf(o.lat, allRuns) === markSaid!.run), tracks, !!mark.aim) : null;
-  useEffect(() => {
-    const w = widgetRef.current;
-    if (!cz || !w || !mark) return;
-    const own = w.scene.primitives.add(new cz.BillboardCollection()) as import("cesium").BillboardCollection;
-    const low = terrainAt(cz, w, mark.lat, mark.lon) ?? 0, h = markAlt ?? low;
-    // (a line down to the ground: over which point it is)
-    const pole = w.scene.primitives.add(new cz.PolylineCollection()) as import("cesium").PolylineCollection;
-    pole.add({ positions: cz.Cartesian3.fromDegreesArrayHeights([mark.lon, mark.lat, low, mark.lon, mark.lat, h]), width: 1.5, show: h - low > 1, material: cz.Material.fromType("Color", { color: cz.Color.fromCssColorString(mark.color) }) });
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44"><circle cx="22" cy="22" r="19" fill="${mark.color}" stroke="#fff" stroke-width="3"/><text x="22" y="30" text-anchor="middle" font-family="system-ui,sans-serif" font-size="23" font-weight="700" fill="#fff">${mark.n}</text></svg>`;
-    own.add({ id: `run-mark-${mark.n}`, position: cz.Cartesian3.fromDegrees(mark.lon, mark.lat, h), image: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`, width: 22, height: 22, disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      pixelOffset: new cz.Cartesian2(0, mark.aim ? 0 : -24) });          // (above the vehicle, which stands there at that moment)
-    w.scene.requestRender();
-    return () => { if (!w.isDestroyed()) { w.scene.primitives.remove(own); w.scene.primitives.remove(pole); w.scene.requestRender(); } };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, mark, markAlt === null ? null : Math.round(markAlt)]);
+  const mark = useRunMark(view);
 
   /* P7 (P9.3 makes every camera change fly): the one camera flight of this view - to a place, a saved view,
      a typed position. A flight leaves On the object for Free (the user then looks around). */
@@ -1135,40 +909,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     return () => { mapFly.delete(plot.id); mapCameraNow.delete(plot.id); mapLook.delete(plot.id); mapObjectAt.delete(plot.id); };
   }, [cz, plot.id]);
 
-  /* the measured points: a line and the distances */
-  const measured = useMemo(() => {
-    if (!cz || measurePts.length < 2) return null;
-    const [a, b] = measurePts;
-    const ca = cz.Cartographic.fromCartesian(a), cb = cz.Cartographic.fromCartesian(b);
-    return { ground: new cz.EllipsoidGeodesic(ca, cb).surfaceDistance, straight: cz.Cartesian3.distance(a, b), dh: cb.height - ca.height };
-  }, [cz, measurePts]);
-  // points measured on ground whose heights are kilometres apart: the difference in height says so
-  const [measureCoarse, setMeasureCoarse] = useState<number | null>(null);
-  useEffect(() => {
-    if (!cz || measurePts.length < 2) return;
-    let live = true;
-    const deg = cz.Math.toDegrees;
-    void Promise.all(measurePts.map((p) => { const c = cz.Cartographic.fromCartesian(p); return api.groundAt(deg(c.latitude), deg(c.longitude)); }))
-      .then((r) => { const far = Math.max(...r.map((x) => x.step ?? 0)); if (live) setMeasureCoarse(isCoarse(far) ? far : null); }).catch(() => { /* no elevation here */ });
-    return () => { live = false; };
-  }, [cz, measurePts]);
-  useEffect(() => {
-    const w = widgetRef.current;
-    const S = scene3.current;
-    if (!cz || !w || !S.measure || !S.measurePts) return;
-    S.measure.removeAll();
-    S.measurePts.removeAll();
-    for (const p of measurePts) S.measurePts.add({ position: p, pixelSize: 10, color: cz.Color.YELLOW, outlineColor: cz.Color.BLACK, outlineWidth: 2,
-      disableDepthTestDistance: Number.POSITIVE_INFINITY });
-    if (measurePts.length === 2) S.measure.add({ positions: measurePts, width: 3, material: cz.Material.fromType("Color", { color: cz.Color.YELLOW }) });
-    w.scene.requestRender();
-  }, [cz, measurePts]);
-  useEffect(() => {
-    if (!measuring) return;
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { setMeasurePts([]); setMeasuring(false); } };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [measuring]);
+  const { measured, measureCoarse } = useMeasured(view, { measuring, setMeasuring, measurePts, setMeasurePts });
 
   const [notToScale, setNotToScale] = useState(false);
   const near = useMemo(() => {
@@ -1211,45 +952,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   /* P9: the error, drawn - when the relation box is shown and its pair is one vehicle (median distance under
      20 m: truth and a navigation solution), a see-through surface between the two tracks coloured by the
      distance (green, amber, red at its 95th percentile); off in the light mode */
-  const pairNow = pairOf(plot);
-  const errKey = `${pairNow.primary}|${pairNow.secondary}|${plot.relHidden ? 1 : 0}|${plot.errorSurface === false ? 0 : 1}|${plot.relPlace ?? ""}`;
-  const errPrim = useRef<import("cesium").Primitive | null>(null);
-  const [errInfo, setErrInfo] = useState<{ p95: number; shown: boolean } | null>(null);
-  useEffect(() => {
-    const w = widgetRef.current;
-    if (!cz || !w) return;
-    if (errPrim.current) { w.scene.primitives.remove(errPrim.current); errPrim.current = null; }
-    const P = objects.find((o) => o.id === pairNow.primary), Q = objects.find((o) => o.id === pairNow.secondary);
-    const tp = P && tracks[P.id], tq = Q && tracks[Q.id];
-    if (!P || !Q || !tp || !tq || plot.relPlace) { setErrInfo(null); w.scene.requestRender(); return; }
-    const e = errorAlong(tp, (i) => heightAt(P, tp, i), tq, (j) => heightAt(Q, tq, j));
-    if (!e || !e.same) { setErrInfo(null); w.scene.requestRender(); return; }
-    const on = !plot.relHidden && plot.errorSurface !== false && !lightMode;
-    setErrInfo({ p95: e.p95, shown: on });
-    if (on) {
-      const inst: import("cesium").GeometryInstance[] = [];
-      for (let k = 1; k < e.rows.length; k++) {
-        const a = e.rows[k - 1], b = e.rows[k];
-        if (a.part !== b.part) continue;                 // a hole in either track between them: no surface over it
-        const pa = cz.Cartesian3.fromDegrees(tp.lon[a.i], tp.lat[a.i], heightAt(P, tp, a.i)), pb = cz.Cartesian3.fromDegrees(tp.lon[b.i], tp.lat[b.i], heightAt(P, tp, b.i));
-        const qa = cz.Cartesian3.fromDegrees(a.lon, a.lat, Number.isFinite(a.h) ? a.h : heightAt(P, tp, a.i)), qb = cz.Cartesian3.fromDegrees(b.lon, b.lat, Number.isFinite(b.h) ? b.h : heightAt(P, tp, b.i));
-        if (![pa, pb, qa, qb].every((v) => Number.isFinite(v.x))) continue;
-        const pos = new Float64Array([pa.x, pa.y, pa.z, qa.x, qa.y, qa.z, pb.x, pb.y, pb.z, qb.x, qb.y, qb.z]);
-        inst.push(new cz.GeometryInstance({
-          geometry: new cz.Geometry({ attributes: { position: new cz.GeometryAttribute({ componentDatatype: cz.ComponentDatatype.DOUBLE, componentsPerAttribute: 3, values: pos }) } as never,
-            indices: new Uint16Array([0, 1, 2, 1, 3, 2]), primitiveType: cz.PrimitiveType.TRIANGLES, boundingSphere: cz.BoundingSphere.fromPoints([pa, pb, qa, qb]) }),
-          attributes: { color: cz.ColorGeometryInstanceAttribute.fromColor(cz.Color.fromCssColorString(errorColor(e.p95 > 0 ? (a.d + b.d) / 2 / e.p95 : 0)).withAlpha(0.45)) },
-        }));
-      }
-      try {
-        if (inst.length) errPrim.current = w.scene.primitives.add(new cz.Primitive({ geometryInstances: inst, asynchronous: false,
-          appearance: new cz.PerInstanceColorAppearance({ flat: true, translucent: true, closed: false }) }));
-      } catch { /* a degenerate track: no surface */ }
-    }
-    updateRef.current();                                  // shown or not by the camera's distance
-    w.scene.requestRender();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, tracks, errKey, lightMode]);
+  const { errPrim, errInfo } = useErrorSurface(view);
 
   const viewRef = useRef<"angle" | "above" | "side">(plot.mode === "geo" ? "above" : "angle");      // how the next Fit looks at the tracks
   const [above, setAbove] = useState(false);              // the camera looks straight down now (MapScale)
@@ -1334,6 +1037,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // its own time (detached from the timeline) or the shared one
     const own = ownRef.current;
     const cur = own !== null ? { ...st.cursor, on: true, t1: own } : st.cursor;
+    placeOutcomes(cur.on ? cur.t1 : null);
     const drawn = withTailPreview(plot, st.tailPreview);       // N5: the slider dragged
     const span = mapSpan(drawn, { playMode: st.playMode, windowSec: st.windowSec, cursor: cur, end: recordingExtent(st.runs)?.[1] ?? null });   // MT1: the view's own trail
     const ghost = mapGhost(drawn);
@@ -1658,7 +1362,6 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     return changed;
   };
   const namesOn = !clean && (plot.showNames ?? mapNames !== "hidden");      // this map's Tools, else Settings (P8)
-  const updateRef = useRef(update);
   updateRef.current = update;
   const lastStates = useRef<Map<string, ObjState>>(new Map());
   const fitFlies = useRef(false);

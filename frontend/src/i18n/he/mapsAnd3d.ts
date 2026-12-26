@@ -60,6 +60,8 @@ export const he: typeof en = {
   objPosFixed: "נקודה קבועה אחת (מספרים)",
   objNumberStands: "{v} הוא מספר, לא סיגנל: לשים בנקודה קבועה ({what} {v}) ←", objNumberUse: "להשתמש במספר {v}",
   g3Data: "נתונים",
+  endCrash: "הלוג אומר: {x}",
+  endAir: "ההקלטה נגמרת כאן, בגובה {h}", endImpact: "פגיעה בקרקע במהירות {v} מ׳/שנ׳",
   g3DataHint: "תיבת הנתונים: המיקום, הגובה, המהירות והזוויות של האובייקט בזמן הסמן",
   g3Hdg: "כיוון",
   // conversions a person can trust: what was assumed, asked once and said (2026-12-25)
