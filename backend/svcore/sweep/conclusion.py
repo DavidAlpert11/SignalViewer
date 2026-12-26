@@ -839,7 +839,7 @@ def _why_not(r: _Read, star: Dict[str, Any], mine: Dict[str, Any], prefer: Dict[
             why.append(said("why_breaks_by" if by else "why_breaks", column=a["column"], among=[v["value"] for v in bad], **(by or {})))
     if not why:
         return None
-    return {"set": star["values"], "goal": star["goal"], "reasons": why, "said": said("why_not", n="*", set=r.named(star["set"], ", ".join(f"{k} {exact(v)}" for k, v in star["values"].items())), goal=r.goal, then=star["goal"], reasons=why)}
+    return {"set": star["values"], "goal": star["goal"], "reasons": why, "said": said("why_not", n="*", set=r.named(star["set"], ", ".join(f"{k} {exact(v)}" for k, v in star["values"].items() if known(v))), goal=r.goal, then=star["goal"], reasons=why)}
 
 
 def _table(r: _Read, shown: List[Dict[str, Any]], a: Dict[str, Any]) -> Dict[str, Any]:

@@ -453,3 +453,16 @@ def test_answers_are_kept_beside_one_another(tmp_path):
         assert len(r["summary"].get("asks") or []) == want
     from app.routes import sweep as routes
     assert routes._get(r["id"])["df"].iloc[0].tolist() == [1000, 1, 4.313]
+
+
+def test_a_remark_beside_a_few_runs_is_no_condition(tmp_path):
+    """"strong wind" beside one run and "measured twice" beside another: the column became one that the answer must hold in every value of."""
+    rows = [(a, m, round(8 - a / 9 + m / 60, 3)) for a in (10, 20, 30, 40) for m in (80, 100, 120)]
+    for name, said in (("remark", {2: "strong wind", 7: "measured twice"}), ("notes", {2: "strong wind", 7: "measured twice", 9: "sensor drift"}), ("\u05d4\u05e2\u05e8\u05d5\u05ea", {1: "x"}),
+                       ("comments (operator)", {2: "Dana", 7: "Avi", 8: "Dana"}), ("who", {2: "Dana", 7: "Avi"})):
+        df = _read(tmp_path, ("angle,mass,miss," + name + "\n" + "".join(f"{a},{m},{y},{said.get(i, '')}\n" for i, (a, m, y) in enumerate(rows))).encode())
+        assert _roles(df)[name] == "ignore" and _roles(df)["miss"] == "output", (name, _roles(df))
+    # words that are a condition stay one: every run has its, or most do
+    for vals in (lambda i: ("calm", "gusty")[i % 2], lambda i: "" if i % 6 == 0 else ("calm", "gusty")[i % 2]):
+        df = _read(tmp_path, ("angle,mass,miss,air\n" + "".join(f"{a},{m},{y},{vals(i)}\n" for i, (a, m, y) in enumerate(rows))).encode())
+        assert _roles(df)["air"] == "hold"

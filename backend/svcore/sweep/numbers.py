@@ -28,8 +28,22 @@ def number(v: Any, digits: int = DIGITS) -> str:
     if abs(x) >= LONG or abs(x) < SMALL:
         m, e = f"{x:.{max(2, digits - 1) if digits > DIGITS else 2}e}".split("e")
         return f"{m}e{int(e):+d}"
-    d = Decimal(x)
+    d = _short(x)
     return plain(float(d.quantize(Decimal(1).scaleb(min(0, d.adjusted() - digits + 1)), rounding=ROUND_HALF_UP)))
+
+
+ALIKE = 7                     # digits a column of the page has (Float32): what differs after them only is one value, whichever way it came
+
+
+def _short(x: float) -> Decimal:
+    """18.715 as a person writes it, not 18.71499999...: half is rounded up, on the page, in a sentence and in the report alike."""
+    r = Decimal(repr(x))
+    return Decimal(f"{x:.{ALIKE}g}") if abs(x) < 10 ** ALIKE and abs(Decimal(f"{x:.{ALIKE}g}") - r) <= abs(r) * Decimal("1e-7") else r
+
+
+def fixed(x: float, decimals: int) -> str:
+    """With so many decimals, rounded as `number` rounds."""
+    return f"{_short(float(x)).quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP):f}"
 
 
 def plain(x: float) -> str:

@@ -23,7 +23,9 @@ export function fmtValue(v: number, digits = 4): string {
   if (!Number.isFinite(v)) return "–";
   const a = Math.abs(v);
   if (a !== 0 && (a >= 1e9 || a < 1e-3)) return whole(v.toExponential(2));
-  return signed(String(+v.toPrecision(Math.max(digits, Math.floor(Math.log10(a || 1)) + 1))));
+  // (18.715 is 18.72 whether it came as a number or in a Float32 column: seven digits are what both have, and half is rounded up)
+  const n = Math.max(digits, Math.floor(Math.log10(a || 1)) + 1), x = n < 7 ? +v.toPrecision(7) * (1 + 1e-10) : v * (1 + 1e-14);
+  return signed(String(+x.toPrecision(n)));
 }
 
 /** R48-A3: a limit's value to offer, short (4 significant digits) and rounded the way that loosens it - up for "at

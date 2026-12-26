@@ -18,6 +18,8 @@ PARALLEL_CELLS = 5_000_000            # from here the columns are described on s
 _HOLD_NAME = re.compile(r"scen|case|seed|weather|disturb|noise|wind(?!ow)|env(iron)?|condition|תרחיש|מקרה|רוח|תנאי|הפרע", re.I)
 # ... and in words (light, heavy; dry, wet) what one flies with or over, and does not choose: a number of the same name may be swept
 _HOLD_TEXT = re.compile(r"(^|[\W_])(pay)?load|mission|terrain|surface|(^|[\W_])road|מטען|עומס|משימה|שטח|כביש", re.I)
+# what a person jotted down beside some of the runs
+_NOTES_NAME = re.compile(r"remark|(^|[\W_])notes?([\W_]|$)|comment|observ|bemerkung|kommentar|anmerkung|\u05d4\u05e2\u05e8\u05d4|\u05d4\u05e2\u05e8\u05d5\u05ea", re.I)
 # ... what a thing is tested at, when the data says that each combination was (never by the name alone: a payload may be swept)
 _TESTED_NAME = re.compile(r"(^|[\W_])(pay)?load|temp(erature?)?([\W_]|$)|ambient|humidity|altitude|slope|friction|(^|[\W_])mu([\W_]|$)|עומס|טמפ|מטען|לחות|גובה|שיפוע|חיכוך", re.I)
 _PATH_NAME = re.compile(r"path|file|record|log|הקלטה|קובץ", re.I)
@@ -184,6 +186,8 @@ def guess(cols: List[Dict], rows: int, seeds: bool = True, source: str = SOURCE,
         n = c["name"]
         if c["constant"] or c["empty"]:
             put(i, "ignore", *(("filled",) if c["distinct"] and c["missing"] else ("empty" if c["empty"] else "constant",)), **({"n": rows - c["missing"], "of": rows} if c["distinct"] and c["missing"] else {}))      # (blank is no value: filled in 1 of 20 is not "the same in every run")
+        elif c["kind"] == "text" and c["missing"] and (_NOTES_NAME.search(n) or c["missing"] * 2 >= rows and c["distinct"] == rows - c["missing"]):
+            put(i, "ignore", "filled", n=rows - c["missing"], of=rows)      # (words beside a few of the runs, each its own: a remark, no condition the answer must hold in)
         elif n == source or (n == "_file" and rows > 50 * c["distinct"]):   # (a folder of whole tables; a file per run: a recording's name)
             # which file each row came from: tables to compare, never a scenario -
             put(i, "param", "source")          # no set runs in every file, and none would hold

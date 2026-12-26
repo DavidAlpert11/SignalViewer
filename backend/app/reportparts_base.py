@@ -10,6 +10,7 @@ import numpy as np
 
 from svcore.docfields import format_value
 from svcore.palette import TRACE_COLORS, color_by_recording
+from svcore.sweep.numbers import fixed
 
 PALETTE = list(TRACE_COLORS)                     # MR1: the app's palette (svcore/palette.py)
 PARTS = ("toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "stretches", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer", "bottomline", "verdicts", "coverage", "quality", "method", "profile", "regression", "fidelity", "campaign", "comparison", "parted", "changed")
@@ -1018,7 +1019,7 @@ def fmt_column(values: Sequence[Any], sig: int = 4) -> List[str]:
         elif not math.isfinite(float(v)):
             out.append("–")
         else:
-            t = f"{float(v):.{sig}g}" if dec is None else f"{float(v):.{dec}f}"
+            t = f"{float(v):.{sig}g}" if dec is None else fixed(float(v), dec)
             out.append("0" + t[2:] if t.startswith("-0") and float(t) == 0 else t)
     return out
 
