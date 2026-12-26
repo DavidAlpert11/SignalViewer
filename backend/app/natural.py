@@ -235,7 +235,7 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
         # a town: quarters in three muted tones, blocks between their streets, the grain of roofs in a block - each seen from its own
         # distance, all of it made up and gone from near (`apart`); a photo from high up is this too: no roof stands out, a pattern does
         green = _step(trees + 0.3 * (1 - _step(dry, 0.05, 0.4)), 0.15, 0.5)[..., None]
-        tones = [_mix(full(c), (166, 150, 124), 0.55 * dry) for c in ((142, 137, 127), (129, 121, 111), (150, 141, 127))]
+        tones = [_mix(full(c), (158, 143, 118), 0.55 * dry) for c in ((142, 137, 127), (129, 121, 111), (150, 141, 127))]
         tones[1] = tones[1] * (1 - 0.4 * green) + np.array((112, 116, 92), dtype=np.float32) * 0.4 * green        # (gardens, where it rains)
         tone = _mix(tones[0], (120, 117, 108), _step(fine * 0.4 + mid * 0.6, 0.45, 0.75) * 0.4)
         lift = zero
