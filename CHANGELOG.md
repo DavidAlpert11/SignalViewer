@@ -103,6 +103,8 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Waypoints with no height of their own stand at the height they were passed,** with a thin line to the ground - not on the ground far under the track.
 - **Where is this?** A map with no town in the picture names the nearest one and how far it is.
 - **The story starts with the first finding;** its arrows answer at once also on a computer with no graphics card.
+- **A recording whose place is not known, exported to Tacview or Google Earth, says so** - in the file's title and notes (Tacview CSV: in each file's name) and in the app: its shape and times are real, its place on the globe is not.
+- **Objects in metres with a known start open on the map** (a file with several vehicles in local frames opened on plots of plain numbers).
 - **A report's maps stay on the drawing**, whatever the app shows; `[[… | landscape]]` puts one on the illustrated ground, and its caption says so.
 - **Tracks and vehicles have a light edge**, so they read on a road, a dark sea or a pale town.
 - **Heights set as above the ground or the take-off point** say in the object's window, and in an ACMI / KML export, how well the ground under them is known.

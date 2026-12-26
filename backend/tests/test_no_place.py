@@ -71,3 +71,67 @@ def test_a_target_the_vehicle_follows_is_its_setpoint():
     away = {**near, "lat": fly["lat"] + 0.01}
     scene3d._setpoints([fly, near, away])
     assert near["kind"] == "drone" and near["reach"] == 0.4 and away["kind"] == "target"
+
+
+def test_the_size_rule_is_the_maps():
+    from svcore.scenesize import drawn_px, is_larger
+    assert [drawn_px(109, 3, g) for g in (float("inf"), 400, 5, 1)] == [109, 109, 14, 109] and round(drawn_px(109, 3, 100), 6) == 70 and drawn_px(109, 150, 20) == 150
+    assert is_larger(109, 3) and not is_larger(150, 150)
+
+
+def test_half_of_each_model_is_the_models():
+    import base64
+    for kind, half in scene3d.HALF.items():
+        far = 0.0
+        for p in scene3d.model(kind)["parts"]:
+            v = np.frombuffer(base64.b64decode(p["p"]), dtype=np.int16).reshape(-1, 3) * p["k"] + np.array(p.get("at") or [0, 0, 0])
+            far = max(far, float(np.linalg.norm(v, axis=1).max()))
+        assert abs(far - half) < 0.02 * half, (kind, far)
+
+
+def test_the_still_picture_says_that_its_vehicles_are_not_to_scale(monkeypatch):
+    from matplotlib.figure import Figure
+    said = []
+    was = Figure.text
+    monkeypatch.setattr(Figure, "text", lambda self, x, y, s, *a, **k: (said.append(s), was(self, x, y, s, *a, **k))[1])
+    sd = _sd(_Store())
+    scene3d.render(sd, "png", "light", 0.7)
+    assert "Vehicles not to scale" in said
+    said.clear()
+    monkeypatch.setitem(scene3d.HALF, "missile", 1e6)          # as large as its dot: nothing to say
+    monkeypatch.setattr(scene3d, "reach_of", lambda own, size, stated=None: own)
+    scene3d.render(sd, "png", "light", 0.7)
+    assert not any("scale" in s for s in said)
+
+
+def test_an_export_says_that_the_place_is_not_the_flights(tmp_path, monkeypatch):
+    """A file for Tacview or Google Earth put a shot in the sea off Africa, and said nothing."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.store import store
+    from svcore.csv_loader import load_csv
+    f = tmp_path / "shot.csv"
+    f.write_text("t,x,y,z\n" + "".join(f"{k / 10},{k * 30},{k * 5},{-k * 10}\n" for k in range(200)), encoding="utf-8")
+    run = store.add_pushed("shot", load_csv(str(f), [str(f)]))[0]
+    c = TestClient(app)
+
+    def lla(lat0, lon0):
+        got = {}
+        for axis, k in enumerate(("lat", "lon", "alt")):
+            r = c.post("/api/derived", json={"op": "frame", "sources": [f"{run.id}/{v}" for v in "xyz"], "name": f"shot_{lat0}_{k}",
+                                             "params": {"qty": "position", "src": "ned", "dst": "lla", "ref": "manual", "ref_lat": lat0, "ref_lon": lon0, "ref_alt": 0, "axis": axis}})
+            assert r.status_code == 200, r.text
+            got[k] = r.json()["id"]
+        return {"name": "Shot", "kind": "missile", "color": "#1F6FC5", **got}
+    for obj, told in ((lla(0, 0), True), (lla(47.4, 9.6), False)):
+        for route, name in (("acmi", "a.acmi"), ("kml", "a.kml")):
+            path = tmp_path / name
+            r = c.post(f"/api/export/{route}", json={"path": str(path), "title": "Shot", "objects": [obj], "rate": 10})
+            assert r.status_code == 200 and r.json()["placeless"] is told, r.text
+            text = path.read_text(encoding="utf-8-sig")
+            assert ("The place of this recording is not known" in text.replace("\\", "")) is told and ("place not known, drawn from 0" in text.replace("\\", "")) is told
+        folder = tmp_path / f"csv{told}"
+        folder.mkdir()
+        r = c.post("/api/export/tacview_csv", json={"path": str(folder), "title": "Shot", "objects": [obj], "rate": 10})
+        assert r.status_code == 200 and all(("place not known" in os.path.basename(p)) is told for p in r.json()["files"]), r.text
+    store.remove(run.id)

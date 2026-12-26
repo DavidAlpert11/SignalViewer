@@ -7,6 +7,11 @@ os.environ.setdefault("SV_ALLOWED_HOSTS", "testserver")
 # P5: no test touches the real network (the ground now fetches elevation when allowed); a test that wants
 # the online path removes this with monkeypatch and fakes urlopen
 os.environ.setdefault("SV_OFFLINE", "1")
+# offline is an invariant: nothing a test does may reach the internet, also where it chooses an online map (three did, and the app they ran
+# asked the tile server for real). Every request that leaves this computer goes to a door that is shut; the app's servers inherit it
+for _k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"):
+    os.environ[_k] = "http://127.0.0.1:9"
+os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost,::1"
 
 # T38: the tests' error log goes to a temporary folder, not the developer's ~/.signalviewer/logs
 import tempfile  # noqa: E402

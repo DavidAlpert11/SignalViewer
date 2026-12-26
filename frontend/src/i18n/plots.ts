@@ -79,6 +79,7 @@ export const en = {
   tacviewCsvSaved: "{n} CSV file(s) for Tacview saved in {path}.",
   tacviewCsvHowTo: "In Tacview: File → Open the first, File → Merge the others (or drag them in together). CSV needs Tacview Standard.",
   kmlSaved: "{n} object(s) saved for Google Earth: {path}",
+  exportPlaceless: "The place of this recording is not known: the file starts it at 0° N 0° E and says so. For its real place, type where it starts above the map and export again.",
   exportLeftOut: "Left out – no position in this file: {list}.",
   exportRateLowered: "A long recording: written at {rate} samples a second.",
   styleTitle: "Style the lines",

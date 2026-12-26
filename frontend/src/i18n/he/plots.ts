@@ -80,6 +80,7 @@ export const he: typeof en = {
   tacviewCsvSaved: "{n} קובצי CSV ל-Tacview נשמרו ב-{path}.",
   tacviewCsvHowTo: "ב-Tacview: File ← Open לראשון, File ← Merge לשאר (או לגרור את כולם יחד). CSV דורש Tacview Standard.",
   kmlSaved: "{n} אובייקטים נשמרו ל-Google Earth: {path}",
+  exportPlaceless: "המקום של ההקלטה לא ידוע: בקובץ היא מתחילה ב־0°, 0°, והוא אומר זאת. למקום האמיתי: הקלידו מעל המפה איפה היא מתחילה, וייצאו שוב.",
   exportLeftOut: "הושמטו – אין להם מיקום בקובץ הזה: {list}.",
   exportRateLowered: "הקלטה ארוכה: נכתבה ב-{rate} דגימות בשנייה.",
   styleTitle: "עיצוב הקווים",

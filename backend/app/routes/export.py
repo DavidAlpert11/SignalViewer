@@ -633,12 +633,22 @@ def _decode(s, dtype):
     return None if s is None else np.frombuffer(base64.b64decode(s), dtype=dtype).astype(np.float64)
 
 
+NO_PLACE = ("The place of this recording is not known. Its shape, heights and times are as recorded, but it did not fly here: its zero point was "
+            "put at latitude 0, longitude 0.")
+
+
+def said_title(title: str, objs: List[dict]) -> str:
+    """A file's title, which says so when the place in it is not the flight's (the first thing seen in the other program)."""
+    return f"{title or 'Recording'} - place not known, drawn from 0, 0" if any(o.get("placeless") for o in objs) else title
+
+
 def acmi_objects(objects: List[dict], st=None) -> list:
     """N8: each map object's position and attitude, as the 3D view draws it: altitude above sea level
     by its reference (above the take-off point / the ground: plus the bundled elevation; none: on the
     ground), angles in degrees (the object's own unit if set, else the one found)."""
     from app.routes.analysis import ObjectTrackRequest, track_of
     from app import basemap
+    from app.scene3d import nowhere
     from app.store import store
     out = []
     for o in objects:
@@ -664,6 +674,10 @@ def acmi_objects(objects: List[dict], st=None) -> list:
             note = (f"{o.get('name') or 'Object'}: altitude = " + ("the terrain's height" if alt_none else "its height above " + ("the ground" if o["altRef"] == "agl" else "where it began")
                     + " + the terrain's height" + (" there" if o["altRef"] == "home" else "")) + f" (terrain known every {basemap.step_words(step)}"
                     + (", approximate)" if step > basemap.COARSE_M else ")"))
+        # metres from a start nobody knows the place of: drawn from 0, 0 - a file for another program must not say that it flew there
+        placeless = nowhere(st if st is not None else store, {}, [o])
+        if placeless:
+            note = NO_PLACE                               # (no ground is known under it either)
         unit_set = o.get("angleUnit") if o.get("angleUnit") in ("deg", "rad") else None
         ang: dict = {}
         for role in ("roll", "pitch", "yaw"):
@@ -677,7 +691,7 @@ def acmi_objects(objects: List[dict], st=None) -> list:
             ang = {k: (v if v is not None else np.zeros(len(t))) for k, v in ang.items()}   # roll unknown: level
         out.append({"name": o.get("name") or "Object", "kind": kind, "color": o.get("color", ""), "t": t, "lat": lat,
                     "lon": lon, "alt": alt, "roll": ang["roll"], "pitch": ang["pitch"], "yaw": ang["yaw"],
-                    "group": o.get("cls") or "", "note": note})
+                    "group": o.get("cls") or "", "note": note, "placeless": placeless})
     return out
 
 
@@ -702,19 +716,19 @@ async def export_acmi(req: AcmiRequest):
         rate = fit_rate(objs, req.rate)
         left: List[str] = []
         meta = _export_meta(req)
-        body = write_acmi(objs, rate=rate, title=meta["title"], recorder=meta["recorder"],
-                          recording_time=meta["recording_time"], left_out=left, places=req.places, comments=" ".join(o["note"] for o in objs if o.get("note")))
+        body = write_acmi(objs, rate=rate, title=said_title(meta["title"], objs), recorder=meta["recorder"],
+                          recording_time=meta["recording_time"], left_out=left, places=req.places, comments=" ".join(dict.fromkeys(o["note"] for o in objs if o.get("note"))))
         with atomic_open(path, "w", "utf-8-sig", "\n") as f:
             f.write(body)
-        return len(objs) - len(left), rate, left
+        return len(objs) - len(left), rate, left, any(o["placeless"] for o in objs)
     try:
-        n, rate, left = await asyncio.to_thread(work)
+        n, rate, left, placeless = await asyncio.to_thread(work)
     except KeyError:
         fail(404, "A signal of one of the objects is no longer open.")
     except ValueError as e:
         fail(400, str(e))
     return {"path": path, "objects": n, "size": os.path.getsize(path), "rate": rate,
-            "lowered": rate < min(req.rate, 100.0) - 1e-9, "leftOut": left}
+            "lowered": rate < min(req.rate, 100.0) - 1e-9, "leftOut": left, "placeless": placeless}
 
 
 class TacviewCsvRequest(AcmiRequest):
@@ -738,15 +752,15 @@ async def export_tacview_csv(req: TacviewCsvRequest):
         rate = fit_rate(objs, req.rate)
         left: List[str] = []
         paths = write_csvs(objs, folder, rate, left_out=left)
-        return paths, rate, left
+        return paths, rate, left, any(o["placeless"] for o in objs)
     try:
-        paths, rate, left = await asyncio.to_thread(work)
+        paths, rate, left, placeless = await asyncio.to_thread(work)
     except KeyError:
         fail(404, "A signal of one of the objects is no longer open.")
     except ValueError as e:
         fail(400, str(e))
     return {"path": folder, "files": paths, "objects": len(paths), "rate": rate,
-            "lowered": rate < min(req.rate, 100.0) - 1e-9, "leftOut": left}
+            "lowered": rate < min(req.rate, 100.0) - 1e-9, "leftOut": left, "placeless": placeless}
 
 
 class KmlRequest(AcmiRequest):
@@ -764,18 +778,18 @@ async def export_kml(req: KmlRequest):
         objs = acmi_objects(req.objects)
         rate = fit_rate(objs, req.rate)
         left: List[str] = []
-        body = write_kml(objs, req.places, rate=rate, title=req.title, left_out=left)
+        body = write_kml(objs, req.places, rate=rate, title=said_title(req.title, objs), left_out=left)
         with atomic_open(path, "w", "utf-8", "\n") as f:
             f.write(body)
-        return len(objs) - len(left), rate, left
+        return len(objs) - len(left), rate, left, any(o["placeless"] for o in objs)
     try:
-        n, rate, left = await asyncio.to_thread(work)
+        n, rate, left, placeless = await asyncio.to_thread(work)
     except KeyError:
         fail(404, "A signal of one of the objects is no longer open.")
     except ValueError as e:
         fail(400, str(e))
     return {"path": path, "objects": n, "size": os.path.getsize(path), "rate": rate,
-            "lowered": rate < min(req.rate, 100.0) - 1e-9, "leftOut": left}
+            "lowered": rate < min(req.rate, 100.0) - 1e-9, "leftOut": left, "placeless": placeless}
 
 
 class StoryRequest(BaseModel):

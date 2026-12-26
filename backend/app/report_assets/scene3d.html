@@ -621,7 +621,8 @@ if (!webgl()) {
     objs.forEach((ob, i) => {
       const d = camera.position.distanceTo(ob.body.position);
       // (as the app's map, sceneSize.ts drawnPx: smaller again where something else is nearer to it than that, so the gap is what is seen)
-      const gap = Math.min(...objs.map((q, j) => j === i || !q.visible || oneVehicle(ob, q) ? Infinity : Math.hypot(scr[j][0] - scr[i][0], scr[j][1] - scr[i][1])));
+      const ours = objs.map((q, j) => j === i || (q.visible && oneVehicle(ob, q)));                  // (all the sources of one vehicle at one size: sceneSize.ts gapOf)
+      const gap = Math.min(...objs.flatMap((q, j) => ours[j] || !q.visible ? [] : scr.filter((_, k) => ours[k]).map((s) => Math.hypot(scr[j][0] - s[0], scr[j][1] - s[1]))), Infinity);
       ob.body.scale.setScalar(ob.o.still ? ob.reach : Math.max(ob.reach, Math.min(ob.size * (follows() ? 3 : 1.1), gap < 3 ? Infinity : Math.max(7, 0.35 * gap)) * px * d));     // INS-L: a model at its size, never too small to see; with the camera on it, large enough to see what moves (WA-14)
       { const across = 2 * ob.body.scale.x / (px * d), q = Math.min(1, Math.max(0, (D.tintPx[1] - across) / (D.tintPx[1] - D.tintPx[0]))), far = q * q * (3 - 2 * q);      // from far the whole body in its colour (scenesize.whole_tint)
         if (ob.far !== far) { ob.far = far; for (const k of ob.tinted) k.m.color.copy(k.near).lerp(k.far, far); } }
