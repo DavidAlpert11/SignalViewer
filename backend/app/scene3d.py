@@ -31,7 +31,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 from app import basemap, mapimage
-from svcore.scenesize import TINT_PX, pole_of, reach_of, scene_size, stands_still, whole_tint
+from svcore.scenesize import TINT_PX, drawn_px, is_larger, pole_of, reach_of, scene_size, stands_still, whole_tint
 
 R_EARTH = 6378137.0
 GRID = 129                     # terrain heights: GRID x GRID over the padded box (and over the far ground)
@@ -43,6 +43,8 @@ _FRONT = os.path.join(os.path.dirname(__file__), "..", "..", "frontend")
 # the app's models: where the app serves them from (SV_DIST in the packaged app), else the source tree
 MODEL_DIRS = [d for d in (os.path.join(os.environ["SV_DIST"], "models") if os.environ.get("SV_DIST") else "",
                           os.path.join(_FRONT, "dist", "models"), os.path.join(_FRONT, "public", "models")) if d]
+# half the size of each built-in model (m, to its farthest point; test_no_place.py reads the models)
+HALF = {"aircraft": 21.14, "drone": 0.71, "uav": 8.62, "ship": 32.41, "vehicle": 2.55, "missile": 2.5, "target": 1.38}
 KINDS = ("aircraft", "drone", "uav", "ship", "vehicle", "missile", "target")
 
 
@@ -331,18 +333,30 @@ def scene_data(store, spec: Dict) -> Dict:
             "camera": sc.get("camera") if sc.get("camera") in ("free", "centre") else None}
 
 
+def _apart(o: Dict, q: Dict) -> float:
+    """How far two tracks are from each other most of the time (the median, m); infinite when they share no time."""
+    if len(q["t"]) < 2:
+        return math.inf
+    lat, lon, alt = (np.interp(o["t"], q["t"], q[k], left=np.nan, right=np.nan) for k in ("lat", "lon", "alt"))
+    e, n = _enu(o["lat"], o["lon"], float(o["lat"][0]), float(o["lon"][0]))
+    e2, n2 = _enu(lat, lon, float(o["lat"][0]), float(o["lon"][0]))
+    d = np.sqrt((e - e2) ** 2 + (n - n2) ** 2 + np.nan_to_num(np.asarray(o["alt"]) - alt) ** 2)
+    return float(np.nanmedian(d)) if np.isfinite(d).sum() > 2 else math.inf
+
+
+def _one_vehicle(o: Dict, q: Dict) -> bool:
+    """One vehicle by two sources, as Globe3D.tsx oneVehicle has it."""
+    return _apart(o, q) < (100 if o.get("one_of") and q.get("one_of") else 20)
+
+
 def _setpoints(objs: List[Dict]) -> None:
     """A "target" that goes where the vehicle goes (under 20 m from it most of the time) is where it was told to be, not something flown at: the
     vehicle's own shape, as the app's map draws it - a ball there would cover it."""
     for o in objs:
         for q in objs if o["kind"] == "target" else []:
-            if q["kind"] == "target" or len(q["t"]) < 2:
+            if q["kind"] == "target":
                 continue
-            lat, lon, alt = (np.interp(o["t"], q["t"], q[k], left=np.nan, right=np.nan) for k in ("lat", "lon", "alt"))
-            e, n = _enu(o["lat"], o["lon"], float(o["lat"][0]), float(o["lon"][0]))
-            e2, n2 = _enu(lat, lon, float(o["lat"][0]), float(o["lon"][0]))
-            d = np.sqrt((e - e2) ** 2 + (n - n2) ** 2 + np.nan_to_num(np.asarray(o["alt"]) - alt) ** 2)
-            if np.isfinite(d).sum() > 2 and np.nanmedian(d) < 20:
+            if _apart(o, q) < 20:
                 o["kind"], o["reach"] = q["kind"], q["reach"]
                 break
 
@@ -650,10 +664,6 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
                     path_effects=None if o["track"] == "dash" else [patheffects.withStroke(linewidth=1.8 * lw + 1.6 * scale, foreground="white", alpha=0.85)],
                     zorder=3.1 if o["track"] == "dash" else 3, label=o["name"])
         ax.plot([o["e"][a], o["e"][a]], [o["n"][a], o["n"][a]], [o["g"][a] * ex, z[a]], color=o["color"], lw=0.8 * scale, alpha=0.6, zorder=3)
-        if o.get("own_model"):                         # the person's own model, at its size or as large as is seen
-            _draw_own(ax, o, a, z[a], 0.0 if o.get("still") else max(E1 - E0, N1 - N0) * 0.05)
-        else:
-            ax.scatter([o["e"][a]], [o["n"][a]], [z[a]], s=40 * scale * scale, c=o["color"], edgecolors=paper, linewidths=1.2 * scale, zorder=5, depthshade=False)
     if rel:                                            # WA-9: the picture reads in space as the page does
         c0 = next((o["color"] for o in sd["objects"] if o["name"] == sd.get("primary")), sd["objects"][0]["color"])
         for line, col, wid, al in ([(x, c0, .7, .45) for x in rel["drops"]] + [(rel["ground"], c0, .9, .7)] if rel["curtain"] else []) + [(x, c0, .9, .85) for x in rel["craft"]]:
@@ -714,6 +724,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
                 if on.min() > 0.03 and on.max() < 0.97:
                     break
     _drape(fig, ax, img, (E0, E1, N0, N1), Hs * ex)
+    larger = _vehicles(ax, sd, ex, max(E1 - E0, N1 - N0), paper, scale)       # (after the view is set: their size is one on the page)
     _names(fig, ax, names, marks, ink, paper, scale)
     leg = fig.legend(*ax.get_legend_handles_labels(), loc="upper left", fontsize=8 * scale, framealpha=0.85, facecolor=paper, edgecolor="none")
     for txt in leg.get_texts():
@@ -726,9 +737,11 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     if sd.get("squares"):
         from app.report import _bidi
         fig.text(0.995, 0.006, _bidi(_nowhere_words(sd, sd.get("lang") or "en")), ha="right", va="bottom", fontsize=7.5 * scale, color=ink, bbox=behind)
-    if sd["base"].startswith("land"):                    # on the picture itself: it is copied without what is written round it
+    W = STRINGS.get(sd.get("lang") or "en", STRINGS["en"])
+    said = " · ".join(str(W[k]) for k, on in (("drawnGround", sd["base"].startswith("land")), ("notToScale", larger)) if on)
+    if said:                                             # on the picture itself: it is copied without what is written round it
         from app.report import _bidi
-        fig.text(0.5, 0.055, _bidi(str(STRINGS.get(sd.get("lang") or "en", STRINGS["en"])["drawnGround"])), ha="center", va="bottom", fontsize=8.5 * scale, color=ink, bbox=behind, zorder=20)
+        fig.text(0.5, 0.055, _bidi(said), ha="center", va="bottom", fontsize=8.5 * scale, color=ink, bbox=behind, zorder=20)
     _north(fig, ax, (E0, E1, N0, N1, float(zs.min())), ink, paper, scale)
     if above:
         _scale_bar(fig, (E1 - E0) / 1.04, ink, paper, scale)
@@ -776,6 +789,30 @@ def _lit(ax, true: np.ndarray, drawn: np.ndarray, colours: List[str], zorder: fl
     nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-12)
     lit = 0.55 + 0.45 * np.abs(nrm @ np.array([-0.4, 0.5, 0.77]))
     ax.add_collection3d(Poly3DCollection(drawn, facecolors=np.clip(lit[:, None] * np.array([to_rgb(c) for c in colours]), 0, 1), edgecolors="none", zorder=zorder))
+
+
+def _vehicles(ax, sd: Dict, ex: float, span: float, paper: str, scale: float) -> bool:
+    """Every vehicle at its moment, by the size rule of the app's map and the page (scenesize.drawn_px); True: one is larger than it is."""
+    shown = [o for o in sd["objects"] if not o.get("hidden")]
+    k = 96 / ax.figure.dpi
+    spots = [np.array([o["e"][o["at"]], o["n"][o["at"]], o["u"][o["at"]] * ex]) for o in shown]
+    on = [np.array(_on_page(ax, *c)) * k for c in spots]
+    larger = False
+    for i, o in enumerate(shown):
+        if o.get("aim"):
+            continue
+        per_m = max(math.dist(on[i], np.array(_on_page(ax, *(spots[i] + d))) * k) for d in np.eye(3) * span / 100) / (span / 100)
+        gap = min([math.dist(on[i], on[j]) for j, q in enumerate(shown) if j != i and (q.get("aim") or not _one_vehicle(o, q))], default=math.inf)
+        if o.get("own_model"):                         # the person's own model, at its size or as large as is seen
+            true = 2 * float(np.linalg.norm(o["own_model"]["still"][0].reshape(-1, 3), axis=1).max()) * per_m
+            px = true if o.get("still") else drawn_px(0.1 * span * per_m, true, gap)
+            _draw_own(ax, o, o["at"], spots[i][2], 0.0 if o.get("still") else px / 2 / per_m)
+        else:                                          # a dot: under what the rule leaves a vehicle beside another already
+            true, dot = 2 * reach_of(HALF[o["kind"]], sd["size"], o.get("reach")) * per_m, 40 * scale * scale
+            px = math.sqrt(dot) * 96 / 72
+            ax.scatter(*([v] for v in spots[i]), s=dot, c=o["color"], edgecolors=paper, linewidths=1.2 * scale, zorder=5, depthshade=False)
+        larger = larger or is_larger(px, true)
+    return larger
 
 
 def _draw_own(ax, o: Dict, a: int, z: float, least: float) -> None:
