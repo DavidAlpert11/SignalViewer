@@ -629,6 +629,8 @@ export const swHe: typeof swEn = {
   swNoResult: "בלי תוצאה (הריצה לא החזירה פלט)",
   swOfColumn: "של העמודה",
   swNoGoalYet: "לא נקבע גבול: כל {n} הצירופים מוצגים.",
+  rcReadRuns: "{n} הקלטות", rcReadSets: "{n} הקלטות, {sets} סוגים", rcReadShape: "{n} הקלטות = {sets} סוגים × {k} ערכים של {column}", rcReadCases: "{n} הקלטות = {sets} סוגים × {k} מקרים",
+  rcReadPart: "{n} הקלטות, {sets} סוגים, לא כל אחד בכל {column}", rcReadTimes: "{n} הקלטות = {sets} סוגים × {k} ערכים של {column} × {rep} מכל סוג", rcReadRepeats: "{n} הקלטות = {sets} סוגים × {rep} מכל סוג",
   rcNoGoalYet: "לא נקבע גבול: כל {n} ההקלטות מוצגות.",
   swStNeedParam: "דרושה עמודת פרמטר",
   swStNoGoal: "עדיין אין מגבלות · {of} צירופים",

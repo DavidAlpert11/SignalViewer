@@ -6,6 +6,8 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Added
 
+- **A map at rest is not drawn again and again:** it was, without end, and took the computer's time (all of it where there is no graphics card) and a laptop's battery. *Compare objects* and other comparisons of many signals are made at once: two seconds where it took up to a minute.
+- A folder of recordings says how it was read in recordings (*10 recordings = 2 kinds × 5 of each*), not in combinations.
 - **Hebrew, once more where it was still read wrong:** the report's draft and its file (HTML, Word) hold a file's name, a number with its unit and *from – to* in their own order (*טיסה_7.csv, 230 ש'* was read 230.7), its headings all stand on the right, and the cursor's list no longer puts the file's letter over the signal's name. *Objects of all files* says so only when they are of all. Text copied off a Hebrew page and pasted into a note or a report brings no hidden characters with it.
 - **What you chose in *Import options* holds for the next recording of the same columns** in that folder - the time column you picked among two, too. It was used only when a file could not be read without it, so the next file silently took the other time.
 - **A recording of any vehicle or machine opens with its real problem in front - also when parts of it are missing.** Control and actuators alone, a navigation and its GNSS, only the physics model: every stage a recording has opens and is judged by itself, and what it has not is said in one sentence. Each step's line, the line over the map and the report read the same list.

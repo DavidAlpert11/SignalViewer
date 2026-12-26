@@ -19,7 +19,7 @@ def test_python_operation_from_the_example(pg):
     assert os.path.isfile(os.path.join(folder, "example_operations.py"))
 
     pg.select_option(".pyops select", label="Scaled difference (A - B) x k")  # two inputs: A and B appear
-    pg.wait_for_selector(".afield:has(span:text-is('B')) .picker-btn")
+    pg.wait_for_selector(".afield:has(span:text-is('Second signal, B')) .picker-btn")
     pg.select_option(".pyops select", label="Despike")
     assert pg.inner_text(".pyops-doc").startswith("Samples further than")
     pg.fill(".pyops .afield:has(span:text-is('limit')) input", "2.5")
