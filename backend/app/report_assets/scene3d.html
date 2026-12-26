@@ -8,6 +8,7 @@
 <style>/*__PAGE_CSS__*/
   #fallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--bg); }
   #coarse { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(34em, 60%); margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 12px; color: var(--muted, #5a6979); }
+  #wrap:has(#drawn:not([hidden])) .svrel { bottom: 52px; }       /* over the line about the picture, not on it */
   #wrap:has(#coarse:not([hidden])) .svrel { bottom: 80px; }       /* over the line about the ground, not on it */
   #drawn { position: absolute; bottom: 8px; inset-inline-end: 8px; max-width: 60%; margin: 0; background: var(--panel); border-radius: 4px; padding: 1px 6px; font-size: 12px; color: var(--ink, inherit); pointer-events: none; }
   .hint { font-size: 12px; color: var(--muted, #5a6979); margin-inline-start: 4px; }
