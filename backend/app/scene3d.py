@@ -114,9 +114,45 @@ def _course(e: np.ndarray, n: np.ndarray) -> np.ndarray:
     return c
 
 
+def nowhere(store, geo: Dict, objs: List[Dict]) -> bool:
+    """A recording in local metres that nothing places: the app's map says so (ground "grid"), or every track was made with its start at
+    latitude 0, longitude 0 (svcore/objects: no place). It is on no map: not at sea, not over "coarse heights"."""
+    if geo.get("ground") == "grid":
+        return True
+    ids = [str(o.get("lat") or "") for o in objs]
+    if not ids or not all(i.startswith("derived/") for i in ids):
+        return False
+    try:
+        made = [store.derived[i.split("/", 1)[1]].params or {} for i in ids]
+    except (KeyError, AttributeError):                    # a store of a test, a signal gone
+        return False
+    return all(p.get("ref_lat") == 0 and p.get("ref_lon") == 0 for p in made)
+
+
+def _squares(bounds, step: float, dark: bool, width: int) -> np.ndarray:
+    """The plain ground: squares of `step` metres, every fifth line stronger - as the app draws it (components/mapGrid.ts)."""
+    s_, w_, n_, e_ = bounds
+    k = math.radians(1) * R_EARTH
+    W, H = (e_ - w_) * k, (n_ - s_) * k
+    px = max(W, H) / width
+    c, r = max(2, int(round(W / px))), max(2, int(round(H / px)))
+    x, y = w_ * k + (np.arange(c) + 0.5) * px, n_ * k - (np.arange(r) + 0.5) * px
+    paper, ink = (np.array(v, dtype=np.float32) for v in (((28, 36, 48), (142, 156, 173)) if dark else ((247, 249, 251), (90, 105, 121))))
+    line = np.zeros((r, c), dtype=np.float32)
+    for every, a, wide in ((step, 0.3, 1.3), (5 * step, 0.6, 1.8)):
+        if every / px < 6:
+            continue
+        for v, ax in ((x, 0), (y, 1)):
+            on = (np.abs((v + every / 2) % every - every / 2) < wide * px / 2) * np.float32(a)
+            line = np.maximum(line, on[None, :] if ax == 0 else on[:, None])
+    return np.clip(paper + (ink - paper) * line[..., None], 0, 255).astype(np.uint8)
+
+
 def _ground_image(bounds, base: str, dark: bool, width: int = TEX_PX) -> Tuple[Optional[np.ndarray], set]:
     """The map tiles over `bounds` (s, w, n, e) stitched into one picture, north up, cropped to the box."""
     s_, w_, n_, e_ = bounds
+    if base.startswith("grid:"):
+        return _squares(bounds, float(base[5:]), dark, width), {"grid"}
     x0, x1, y0, y1 = float(mapimage.mx(w_)), float(mapimage.mx(e_)), float(mapimage.my(n_)), float(mapimage.my(s_))
     maxz = mapimage.max_zoom(base)
     z = max(1, min(maxz, int(math.floor(math.log2(width / ((x1 - x0) * mapimage.TILE))))))
@@ -212,13 +248,14 @@ def scene_data(store, spec: Dict) -> Dict:
                           min_m=float(geo.get("minSpan") or 3000.0))        # IN9: a small site (a structure) asks for a near box
     s_, w_, n_, e_ = box
     lat0, lon0 = (s_ + n_) / 2, (w_ + e_) / 2
+    grid = nowhere(store, geo, [o for o in want if o.get("lat")])
     # the terrain: heights above sea level, north row first, west to east (as the picture's pixels)
     glat = np.linspace(n_, s_, GRID)
     glon = np.linspace(w_, e_, GRID)
     LA, LO = np.meshgrid(glat, glon, indexing="ij")
     near_side = max(float(_enu(s_, e_, lat0, lon0)[0] - _enu(s_, w_, lat0, lon0)[0]), float(_enu(n_, w_, lat0, lon0)[1] - _enu(s_, w_, lat0, lon0)[1]))
     H = np.asarray(basemap.ground_at(LA.ravel(), LO.ravel(), step_m=near_side / (GRID - 1)), dtype=np.float64).reshape(GRID, GRID)
-    if not np.isfinite(H).any():
+    if grid or not np.isfinite(H).any():
         H = np.zeros_like(H)
     H = np.where(np.isfinite(H), H, np.nanmin(H))
     # P5: the ground to the horizon - a square around the same centre, 8 x the near side (40 to 200 km),
@@ -229,11 +266,13 @@ def scene_data(store, spec: Dict) -> Dict:
     far_box = (lat0 - dlat, lon0 - dlon, lat0 + dlat, lon0 + dlon)
     FL, FO = np.meshgrid(np.linspace(lat0 + dlat, lat0 - dlat, GRID), np.linspace(lon0 - dlon, lon0 + dlon, GRID), indexing="ij")
     HF = np.asarray(basemap.ground_at(FL.ravel(), FO.ravel(), step_m=far_side / (GRID - 1)), dtype=np.float64).reshape(GRID, GRID)
-    HF = np.where(np.isfinite(HF), HF, float(np.nanmin(H)))
+    HF = np.where(np.isfinite(HF), HF, float(np.nanmin(H))) if not grid else np.zeros_like(HF)
     cur = geo.get("cursor", sc.get("cursor"))
     for o in objs:
         e, n = _enu(o["lat"], o["lon"], lat0, lon0)
         got, steps = basemap.ground_and_step(o["lat"], o["lon"])
+        if grid:
+            got, steps = np.zeros(len(o["lat"])), np.full(len(o["lat"]), np.nan)
         o["step"] = float(np.nanmax(steps)) if np.isfinite(steps).any() else None       # how far apart the heights under it are: what is read over them says so
         g = np.asarray(got, dtype=np.float64)
         g = np.where(np.isfinite(g), g, float(np.median(H)))
@@ -270,13 +309,18 @@ def scene_data(store, spec: Dict) -> Dict:
         falls = curtain is True or curtain is None and bool(sc.get("relief"))
         relief = {"drops": relief["drops"] if falls else [], "ground": relief["ground"] if falls else [], "craft": relief["craft"] if along else [],
                   "side": relief["side"] if sc.get("relief") else None, "curtain": curtain is True}
-    base = str(geo.get("base") or "offline")
+    base, squares = str(geo.get("base") or "offline"), 0.0
+    if grid:                                             # about eight squares across the track: 1, 2 or 5 times a power of ten
+        far_, w8 = max(float(E1 - E0), float(N1 - N0)) / 1.9 / 8, 0.0
+        w8 = 10.0 ** math.floor(math.log10(max(far_, 1e-3)))
+        squares = min((q * w8 for q in (1, 2, 5, 10)), key=lambda v: abs(math.log(v / max(far_, 1e-3))))
+        base = f"grid:{squares:g}"
     plain = base.replace("+photo", "")
-    base = base if plain in mapimage.ATTRIB or mapimage._mine(plain) else "offline"
+    base = base if grid or plain in mapimage.ATTRIB or mapimage._mine(plain) else "offline"
     return {"title": spec.get("title") or "", "lang": spec.get("lang") or "en", "objects": objs, "profile": bool(sc.get("profile")), "origin": (lat0, lon0), "bounds": box,
             "extent": (float(E0), float(E1), float(N0), float(N1)), "heights": H, "cursor": cur, "base": base,
             "far": {"bounds": far_box, "extent": (-far_side / 2, far_side / 2, -far_side / 2, far_side / 2), "heights": HF},
-            "step": max([o["step"] for o in shown if o["step"]], default=basemap.step_at(lat0, lon0)), "places": places, "size": scene_size(shown, places), "relief": relief, **mapimage.page_look(geo), **mapimage.page_trail(geo),
+            "step": None if grid else max([o["step"] for o in shown if o["step"]], default=basemap.step_at(lat0, lon0)), "squares": squares, "places": places, "size": scene_size(shown, places), "relief": relief, **mapimage.page_look(geo), **mapimage.page_trail(geo),
             "story": _story(objs, sc, geo),
             "sun": scene_sun(float(cur) if cur is not None else float(min(float(o["t"][0]) for o in objs)), lat0, lon0),
             "follow": sc.get("follow"), "eventNames": bool(sc.get("eventNames")), "brief": sc.get("brief") if isinstance(sc.get("brief"), dict) else None, "primary": sc.get("primary"), "secondary": sc.get("secondary"),
@@ -661,6 +705,9 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     att = "\n".join(textwrap.wrap(" · ".join(a for a in (mapimage.attribution(s) for s in sorted(used or {"offline"})) if a), int(size[0] * 11.5)))
     fig.text(0.995, 0.006, att, ha="right", va="bottom", fontsize=6 * scale, color=ink, bbox=behind)
     fig.text(0.008, 0.01, f"heights x{ex:g}" if ex > 1 else "", ha="left", va="bottom", fontsize=7 * scale, color=ink, bbox=behind)
+    if sd.get("squares"):
+        from app.report import _bidi
+        fig.text(0.995, 0.006, _bidi(_nowhere_words(sd, sd.get("lang") or "en")), ha="right", va="bottom", fontsize=7.5 * scale, color=ink, bbox=behind)
     if sd["base"].startswith("land"):                    # on the picture itself: it is copied without what is written round it
         from app.report import _bidi
         fig.text(0.5, 0.055, _bidi(str(STRINGS.get(sd.get("lang") or "en", STRINGS["en"])["drawnGround"])), ha="center", va="bottom", fontsize=8.5 * scale, color=ink, bbox=behind, zorder=20)
@@ -884,6 +931,14 @@ def _nan_none(a, d):
 STRINGS = mapimage.PAGE_STRINGS
 
 
+def _nowhere_words(sd: Dict, lang: str) -> str:
+    q = float(sd["squares"])
+    size = f"{q / 1000:g} km" if q >= 1000 else f"{q:g} m"
+    if lang == "he":
+        size = f"{q / 1000:g} ק\"מ" if q >= 1000 else f"{q:g} מ'"
+    return str(STRINGS.get(lang, STRINGS["en"])["nowhere"]).format(d=size)
+
+
 def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: Optional[bytes] = None) -> str:
     """The scene as one page that opens anywhere with no network (three.js and every picture embedded)."""
     dark = theme == "dark"
@@ -910,7 +965,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "far": ({"extent": list(sd["far"]["extent"]), "heights": _r(sd["far"]["heights"].ravel(), 1), "textures": far_tex}
                 if sd.get("far") else None),
         "step": sd.get("step"), "stepWords": basemap.step_words(sd.get("step")), "coarse": (sd.get("step") or 0) > basemap.COARSE_M,
-        "drawn": sd["base"].startswith("land"), "sun": sd.get("sun"), "story": sd.get("story") or [],
+        "drawn": sd["base"].startswith("land"), "nowhere": _nowhere_words(sd, lang) if sd.get("squares") else None, "sun": sd.get("sun"), "story": sd.get("story") or [],
         "places": [{"name": p["name"], "kind": p["kind"], "color": p.get("color") or "#d29922", "img": p.get("img"), **({"num": p["num"]} if p.get("num") else {}),
                     "e": _r(p["e"], 1), "n": _r(p["n"], 1), "u": _r(p["u"], 1), "g": _r(p["g"], 1),
                     "tris": _r(p["tris"].ravel(), 2) if p.get("tris") is not None else None} for p in sd.get("places") or []],

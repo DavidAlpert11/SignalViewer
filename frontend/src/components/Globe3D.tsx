@@ -1353,7 +1353,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         m.show = true;
       }
       const g = tr.ground ? lerp(tr.ground[lo], tr.ground[hi]) : NaN;
-      const agl = Number.isFinite(g) ? h - g : null;
+      const agl = Number.isFinite(g) && plot.ground !== "grid" ? h - g : null;      // (no place: no ground is known)
       if (d.label) { d.label.position = pos; d.named = namesOn; d.label.show = d.named && !d.joined; }
       const { gs, vs } = ratesAt(o, tr, tNow);
       states.set(o.id, { id: o.id, name: o.name, color: o.color, pos, lat: p.lat, lon: p.lon, alt: h, agl, coarse: isCoarse(tr.groundStep) ? tr.groundStep : null, hdg: p.heading,
@@ -1930,7 +1930,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         }} />
       )}
       {plot.showProfile && objects.length > 0 && (() => { const o = objects.find((x) => x.id === primaryId) ?? objects[0];
-        return <HeightProfile key={o.id} obj={o} />; })()}
+        return <HeightProfile key={o.id} obj={o} plain={plain} />; })()}
       {/* B6: the corners - the data box and the track keys bottom-start (an instrument: muted labels, mono values),
           the relation box and the attitude indicator bottom-end; each dock stacks what it holds, so nothing overlaps */}
       <div className={`map-dock map-dock-start${small ? " small" : ""}`}>

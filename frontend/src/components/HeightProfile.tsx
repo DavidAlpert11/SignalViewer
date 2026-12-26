@@ -18,7 +18,7 @@ interface Profile { t: number[]; d: number[]; alt: (number | null)[] | null; gro
 
 const W = 1000, H = 100;                                     // the drawing's own units (the SVG scales to the strip)
 
-export default function HeightProfile({ obj }: { obj: MapObject }) {
+export default function HeightProfile({ obj, plain = false }: { obj: MapObject; /** its place is not known: no ground under it is */ plain?: boolean }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const cursor = useApp((s) => s.cursor);
@@ -31,7 +31,7 @@ export default function HeightProfile({ obj }: { obj: MapObject }) {
     let live = true;
     setErr("");
     call<Profile>("/api/profile", { lat: obj.lat, lon: obj.lon, alt: obj.alt ?? null, altRef: obj.altRef ?? "msl" })
-      .then((r) => { if (live) setP(r); }).catch((e: Error) => { if (live) { setP(null); setErr(e.message); } });
+      .then((r) => { if (live) setP(plain ? { ...r, ground: null, agl: null, step_m: null, why: "" } : r); }).catch((e: Error) => { if (live) { setP(null); setErr(e.message); } });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

@@ -39,6 +39,7 @@ function geoSpec(plot: Plot) {
       ...(o.hidden ? { hidden: true } : {}) })),   // P6: pictures skip it, the pages start with it hidden
     ...pairNames(plot),
     base: withPhoto(effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced), st.geoPhoto),
+    ...(plot.ground ? { ground: plot.ground } : {}),
     cursor: st.cursor.on && st.cursor.t1 !== null ? st.cursor.t1 : null,
     places: placesSpec(),
     // P8: how the pages and pictures draw it - names, the track's width, distances in metres or feet / NM

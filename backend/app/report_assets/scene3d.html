@@ -63,8 +63,9 @@ $("att").textContent = D.attribution;
 // P5: say what the ground is - always how far apart its known heights are (the source's, not the grid drawn here); a line when it is coarse
 if (D.step) $("tgrid").textContent = S.terrain.replace("{grid}", D.stepWords);
 if (D.coarse) { $("coarse").textContent = S.coarse.replace("{grid}", D.stepWords); $("coarse").hidden = false; }
+if (D.nowhere) { $("att").textContent = D.nowhere; $("drawn").textContent = D.nowhere; $("drawn").hidden = false; }      // no place, no map: no credits of one
 if (D.drawn) { $("drawn").textContent = S.drawnGround; $("drawn").hidden = false; $("coarse").style.bottom = "34px"; }      // on the picture: it stays when the page is photographed
-const overGround = (o) => (o.coarse ? S.aglCoarse.replace("{grid}", o.coarse) : S.agl), groundOf = (o) => (o.coarse ? S.groundCoarse.replace("{grid}", o.coarse) : S.ground);
+const overGround = (o) => D.nowhere ? S.overPlain : (o.coarse ? S.aglCoarse.replace("{grid}", o.coarse) : S.agl), groundOf = (o) => (o.coarse ? S.groundCoarse.replace("{grid}", o.coarse) : S.ground);
 $("exT").textContent = S.ex;
 $("nothere").textContent = S.notHere;                        // RP 6: what only the app shows, said once
 // (in a report it is light or dark as the page is, whatever the computer prefers: a dark map stood in a light page)
