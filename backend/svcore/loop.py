@@ -181,6 +181,12 @@ def _landed(s: studies.Study, k: int) -> bool:
     return r is not None and L.status(copy.deepcopy(s), k, collect=False, save=False)["counts"]["done"] > sum(p.state == "done" for p in r.proposals)
 
 
+def _no_end(s: studies.Study, r: studies.Round, rec: Dict[str, Any]) -> bool:
+    """Every program of the round has ended, and the app was gone in the seconds it waits for what they wrote: nobody ended the round.
+    (Only one of this PC's pool or a wrapper: a farm's is not ours to end.)"""
+    return bool(rec.get("finished")) and not rec.get("ended") and any(p.state == "submitted" for p in r.proposals) and bool(L.workers(s) or rec.get("run_as") == "wrapper")
+
+
 def _came_since(path: str) -> bool:
     """A round the app was closed in: a run it had started may go on without it, and its result be there only now. Only looked at."""
     if time.time() - _CUT.get(path, 0.0) < LOOK_AGAIN_S:
@@ -189,6 +195,9 @@ def _came_since(path: str) -> bool:
         s = studies.load(path)
         saved = sum(q.state == "done" for q in s.history[-1].proposals) if s.history else 0
         rec = L._read_record(L.round_dir(s, s.history[-1])) if s.history else {}
+        if s.history and _no_end(s, s.history[-1], rec):
+            _CUT[path] = time.time()
+            return True
         if any(_landed(s, k) for k in _late(path)):               # it ended, and a run that ended well had no result yet
             _CUT[path] = time.time()
             return True
@@ -230,7 +239,8 @@ def settle(path: str) -> None:
             s = _settle_rounds(s)
         # (by what the study has: a result that lands between that look and this one is one to come back for too)
         last = s.history[-1]
-        if (L._read_record(L.round_dir(s, last)).get("interrupted") or {}).get("why") == "closed" and any(q.state != "done" for q in last.proposals):
+        rec = L._read_record(L.round_dir(s, last))
+        if (rec.get("interrupted") or {}).get("why") == "closed" and any(q.state != "done" for q in last.proposals) or _no_end(s, last, rec):
             _CUT[path] = time.time()
     except (OSError, ValueError, study_lock.StudyBusy, L.LauncherError, sweeps_common.StudyError):
         return
@@ -286,6 +296,7 @@ def _settle_rounds(s: studies.Study) -> studies.Study:
         rec = L._read_record(rdir)
         # (ended, and the app was gone before its results were in the table: they are read now)
         unread = bool(rec.get("ended")) and float(rec.get("collected_at") or 0) < float(rec["ended"].get("at") or 0) and any(p.state == "submitted" for p in r.proposals)
+        unread = unread or _no_end(s, r, rec)
         if not rec or rec.get("ended") and not rec.get("interrupted") and not unread or not night._gone(s, rdir, rec) and not rec.get("interrupted") and not unread:
             continue
         L.status(s, r.round)

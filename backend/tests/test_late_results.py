@@ -1,6 +1,9 @@
 """A result that lands after the program has exited (a child of it writes it): read by itself, and no screen says of the round what is no longer so (a fourth
 signer, 2026-12-25: "back 14" beside "no result file for any of 14"; 10 on one screen and 8 on another until *Read the results again*)."""
 import json
+import os
+import subprocess
+import sys
 import threading
 import time
 
@@ -130,3 +133,20 @@ def test_while_some_are_looked_for_no_screen_says_they_did_not_come_back(tmp_pat
     monkeypatch.setattr(L, "LOOK_S", NEVER)
     codes = {w["code"] for w in sweeps_common.computed_on(sweeps_common.load_tables(S.load(path)))["warnings"]}
     assert "runs_missing" in codes and "so_far" not in codes
+
+
+def test_the_app_closed_while_it_waited_for_the_last_results(tmp_path):
+    """Every program had ended, and the app was closed (or crashed) in the seconds it waits for what they wrote: the round had no end, nobody
+    ended it afterwards, and its results stood on the disk and in no table (the random walk, 1.63: 3 of 26 under load)."""
+    path = _late(tmp_path)
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    p = subprocess.Popen([sys.executable, "-c", f"import sys; sys.path.insert(0, {here!r}); from svcore import launcher as L, loop, study as S; L.ARRIVE_S = 1e9; loop.run_round(S.load({path!r}))"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    _until(lambda: L._read_record(str(tmp_path / "next" / "round_1")).get("finished") or p.poll() is not None)
+    assert p.poll() is None
+    p.kill()
+    p.wait()
+    assert not L._read_record(str(tmp_path / "next" / "round_1")).get("ended")
+    web.get("/api/sweeps/loop/progress", params={"study_path": path})                  # opened again: nothing is there yet
+    _land(tmp_path)
+    assert _said(path) == (6, 6, 6, 0, ""), _said(path)
