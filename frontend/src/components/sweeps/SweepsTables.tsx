@@ -37,7 +37,7 @@ export default function SweepsTables() {
           title={s.savedAs || name(s) !== topName(s) ? `${name(s)}\n${s.path || s.name}` : s.path || s.name} onClick={() => show(i)} onKeyDown={(e) => { if (e.key === "Enter") show(i); }}>
           <bdi className="sw-ellipsis">{name(s)}</bdi>
           <span className="x" role="button" aria-label={t("swCloseStudy")} title={t("swCloseStudy")}
-            onClick={(e) => { e.stopPropagation(); useSweeps.getState().close(i); }}><Icon.X width={11} height={11} /></span>
+            onClick={(e) => { e.stopPropagation(); void useSweeps.getState().closeTabs([i]); }}><Icon.X width={11} height={11} /></span>
         </div>
       ))}
     </div>
