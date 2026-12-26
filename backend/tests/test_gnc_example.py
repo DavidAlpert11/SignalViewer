@@ -134,7 +134,9 @@ def test_what_to_look_at_links_each_finding_to_its_stage():
     out, items, _ = prepare(st, text, [rid], "en")
     md, _ = expand_all(st, out, items, "en")
     head = md[:md.index("## What was recorded")]
-    assert "ctrl.q: off its command" in head and "· [details](#h-control)" in head.split("ctrl.q: off its command")[1].split("\n")[0]
+    line = next(x for x in head.split("\n") if "ctrl.q: was up to" in x)
+    assert "away from its command" in line and "· [details](#h-control)" in line
+    assert line.count("(") == line.count(")") and "mission_run.csv" not in line      # cut outside the brackets, no file's name in its middle
     assert "> [!MORE] and " in head and "> - ⚠" in head
     # lecturer's review 3.3: a delivered file (PDF, Word) cannot unfold - every one listed, no "show them"
     out, items, _ = prepare(st, text, [rid], "en")

@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from svcore.number_text import decimal_commas, decimal_points, numbers_of, point_thousands, sign_of, undressed
+from svcore.memcache import CACHE as MEMCACHE
 from svcore.sweep import layout, readings
 from svcore.sweep.bounds import bounds_of
 
@@ -921,7 +922,22 @@ CHOSEN = ("header", "decimal", "marks", "each", "fill", "keep", "drop", "join", 
 
 
 def read_any(path: str, read: Optional[Dict[str, Any]] = None) -> pd.DataFrame:
-    return read_folder(path) if os.path.isdir(path) else read_table(path, **{k: v for k, v in (read or {}).items() if k in CHOSEN and v is not None})
+    if os.path.isdir(path):
+        return read_folder(path)
+    chosen = {k: v for k, v in (read or {}).items() if k in CHOSEN and v is not None}
+    # A study asks for the tables of all its rounds at every step (453 readings of 8 files in the demo): what a file means is kept by what
+    # is written in it - not by its time, which a program that writes the same file again twice in a moment does not change
+    if not os.path.isfile(path) or os.path.getsize(path) >= CACHE_MIN_BYTES:       # (a big one has its copy on the disk)
+        return read_table(path, **chosen)
+    with open(path, "rb") as f:
+        data = f.read()
+    key = ("table", os.path.abspath(path), hashlib.blake2b(data, digest_size=16).digest(), repr(sorted(chosen.items())))
+    df = MEMCACHE.get(key)
+    if df is None:
+        df = read_table(path, **chosen)
+        MEMCACHE.put(key, df.copy(), "table", nbytes=8 * len(data) + 1024)
+        return df
+    return df.copy()                                      # (its attrs too: whoever asked may change both)
 
 
 def from_rows(columns, rows) -> pd.DataFrame:

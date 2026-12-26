@@ -182,3 +182,26 @@ def test_a_recipe_of_1_62_keeps_its_numbers_over_a_hole(tmp_path):
         for n in list(store.derived):
             store.derived.pop(n)
         store.remove(lr.id)
+
+
+def test_a_table_is_read_once_and_never_an_old_one(tmp_path, monkeypatch):
+    """The tables of a study's rounds are asked for at every step: kept by what is written in them."""
+    from svcore.sweep import io
+    n = []
+    real = io.read_table
+    monkeypatch.setattr(io, "read_table", lambda *a, **k: n.append(1) or real(*a, **k))
+    p = tmp_path / "round_1.csv"
+    p.write_text("kp,wind,miss\n1,5,0.1\n2,5,n/a\n" + "".join(f"{k},5,0.{k}\n" for k in range(3, 10)))
+    was = os.stat(p)
+    a = io.read_any(str(p))
+    a.loc[0, "miss"] = 99.0
+    a.attrs["not_numbers"] = "spoilt"
+    b = io.read_any(str(p))
+    assert len(n) == 1 and b["miss"].iloc[0] == 0.1 and b.attrs["not_numbers"] != "spoilt"
+    b.attrs["skipped"]["rows"] = 7
+    assert io.read_any(str(p)).attrs["skipped"]["rows"] == 0
+    p.write_text(p.read_text().replace("1,5,0.1", "1,5,0.3"))                  # the same length, the same time
+    os.utime(p, ns=(was.st_atime_ns, was.st_mtime_ns))
+    assert io.read_any(str(p))["miss"].iloc[0] == 0.3 and len(n) == 2
+    io.read_any(str(p), {"cells": {"miss": "words"}})                  # read in another way: another table
+    assert len(n) == 3

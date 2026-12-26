@@ -1340,9 +1340,10 @@ def _events(once: List[Dict], words: Optional[Dict] = None) -> List[Dict]:
         top, others = g[0], g[1:]
         a, b = min(x["t0"] for x in g), max(x["t1"] for x in g)
         b = max(b, a)
-        fname = re.match(r"^([^:\s]+\.[A-Za-z0-9]{1,5}): ", top["text"])
+        named = re.compile(r"^([^:\s]+\.[A-Za-z0-9]{1,5}): ")      # (all of one recording: its name once, in front)
+        fname = named.match(top["text"])
         lead = (fname.group(1) + ": ") if fname else ""
-        gist = lambda x: _gist(x["text"][len(lead):] if lead and x["text"].startswith(lead) else x["text"], 90).rstrip(".")   # noqa: E731
+        gist = lambda x: _gist(named.sub("", x["text"]), 90).rstrip(".")   # noqa: E731
         text = (words["ev_hl1"] if len(others) == 1 else words["ev_hl"]).format(
             f=lead, span=secs(a) if b - a < 0.05 else "%s – %s" % (secs(a), secs(b)), top=gist(top), n=len(others), rest="; ".join(gist(x) for x in others[:3]) + (" …" if len(others) > 3 else ""))
         out.append({**top, "text": text, "score": max(x["score"] for x in g) + 0.5 * len(others), "t0": a, "t1": b,
@@ -1387,7 +1388,12 @@ def _siblings(once: List[Dict]) -> List[Dict]:
 def _gist(text: str, most: int = 170) -> str:
     """A finding's first clause - the answer quotes it, the full one is in What to look at."""
     t = re.split(r";\s", text, maxsplit=1)[0].strip()
-    return t if len(t) <= most else t[:most].rsplit(" ", 1)[0] + " …"
+    if len(t) <= most:
+        return t
+    cut = t[:most].rsplit(" ", 1)[0]
+    if cut.count("(") > cut.count(")") and cut.rfind(" (") > most // 2:       # not inside brackets: "for 9.8 s (160.1 – …"
+        cut = cut[:cut.rfind(" (")]
+    return cut + " …"
 
 
 def standing_out(p: Part, rids: Sequence[str]) -> List[Dict]:
