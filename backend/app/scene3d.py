@@ -802,7 +802,8 @@ def _vehicles(ax, sd: Dict, ex: float, span: float, paper: str, scale: float) ->
         if o.get("aim"):
             continue
         per_m = max(math.dist(on[i], np.array(_on_page(ax, *(spots[i] + d))) * k) for d in np.eye(3) * span / 100) / (span / 100)
-        gap = min([math.dist(on[i], on[j]) for j, q in enumerate(shown) if j != i and (q.get("aim") or not _one_vehicle(o, q))], default=math.inf)
+        mine = [j == i or not q.get("aim") and _one_vehicle(o, q) for j, q in enumerate(shown)]        # (all its sources at one size: sceneSize.ts gapOf)
+        gap = min([math.dist(on[k_], on[j]) for j in range(len(shown)) if not mine[j] for k_ in range(len(shown)) if mine[k_]], default=math.inf)
         if o.get("own_model"):                         # the person's own model, at its size or as large as is seen
             true = 2 * float(np.linalg.norm(o["own_model"]["still"][0].reshape(-1, 3), axis=1).max()) * per_m
             px = true if o.get("still") else drawn_px(0.1 * span * per_m, true, gap)

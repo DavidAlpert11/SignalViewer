@@ -43,7 +43,7 @@ import { errorAlong, errorColor } from "../relation";
 import { loadRunModes } from "../runModes";
 import { anglesAt, isTarget, movingRun, shownKind, statedReach } from "../movingParts";
 import { ownGlb } from "../ownVehicle";
-import { drawnPx, isLarger, poleOf, reachOf, ringSize, sceneOf, standsStill } from "../sceneSize";
+import { drawnPx, gapOf, isLarger, poleOf, reachOf, ringSize, sceneOf, standsStill } from "../sceneSize";
 import { camHintSeen } from "../hints";
 import { gridProvider, stepOf } from "./mapGrid";
 import { depthOf, reliefLines, sideOf, sideRange } from "../relief";
@@ -1606,12 +1606,10 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     for (const [id, q] of lastStates.current) { const s = cz.SceneTransforms.worldToWindowCoordinates(w.scene, q.pos); if (s) at.set(id, s); }
     let changed = false, larger = false;
     for (const [id, m] of scene3.current.models) {
-      const base = basePx.current.get(id), q = lastStates.current.get(id), s = at.get(id);
-      if (base === undefined || !q || !s || !m.show) continue;
-      let gap = Infinity;
-      for (const [k, x] of at) if (k !== id && !oneVehicle.has(`${id}|${k}`)) gap = Math.min(gap, Math.hypot(x.x - s.x, x.y - s.y));
+      const base = basePx.current.get(id), q = lastStates.current.get(id), seen = at.has(id);
+      if (base === undefined || !q || !seen || !m.show) continue;
       const real = 2 * (reaches.current.get(id) ?? 0) * (H / Math.max(1e-6, 2 * cz.Cartesian3.distance(c.positionWC, q.pos) * tan));
-      const px = base ? Math.round(drawnPx(base, real, gap)) : 0;
+      const px = base ? Math.round(drawnPx(base, real, gapOf(id, at, oneVehicle))) : 0;
       if (Math.abs(m.minimumPixelSize - px) >= 1) { m.minimumPixelSize = px; changed = true; }
       larger ||= isLarger(px, real);
     }
