@@ -64,8 +64,8 @@ def test_the_order_truth_then_the_precise_receiver_then_the_gnss_then_nothing(tm
     away = np.where((T > 100) & (T < 115), 30.0, 0.0)
     truth, own, fine, ins = pos("6dof", *way(T)), gps(r), gps(r, "rtk", 0.02, 0.0, 1), nav("ins", away)
     for cols, ref, kind, head in (
-            ({**truth, **own, **fine, **ins}, "6dof", "truth", "ins was off by up to 30.2 m, at 1"),
-            ({**own, **fine, **ins}, "rtk", "precise", "ins was up to 30.2 m from rtk, at 1"),
+            ({**truth, **own, **fine, **ins}, "6dof", "truth", "ins was off by up to 30.2 m horizontally, at 1"),
+            ({**own, **fine, **ins}, "rtk", "precise", "ins was up to 30.2 m from rtk horizontally, at 1"),
             ({**own, **ins}, "gps", "gnss", "ins was up to 3"),
             (ins, None, "none", "Nothing to compare the navigation with: its error was not checked.")):
         s, rid = store_of(tmp_path, cols, f"{kind}.csv")
@@ -100,7 +100,7 @@ def test_a_receivers_noise_and_a_glitch_are_not_the_navigations_error(tmp_path):
 def test_a_drift_most_of_the_flight_is_still_a_gap(tmp_path, most):
     s, rid = store_of(tmp_path, {**gps(np.random.default_rng(3)), **nav("ins", drift(most, 40))})
     a = run_nav.navigation(s, rid)
-    assert a["nav"][0]["stands"] and a["nav"][0]["max"] == pytest.approx(most, rel=0.2)
+    assert a["nav"][0]["stands"] and a["nav"][0]["max"] >= 0.8 * most and a["nav"][0]["max"] <= 1.5 * most   # as the distance reads: with the noise of the receiver it is from
 
 
 def test_which_receiver_is_the_more_precise_one(tmp_path):
@@ -284,7 +284,7 @@ def test_what_it_does_without_a_gnss_is_a_fact_and_not_coming_back_a_doubt(tmp_p
     el, codes = _nav_element(tmp_path, {**base, **nav("nav", back)}, "back.csv")
     assert el["status"] == "ok" and "navLost" in codes and "navOffGnss" not in codes
     s, rid = store_of(tmp_path, {**base, **nav("nav", back)}, "back2.csv")
-    assert "The GNSS was lost for 40 s; the error reached 8" in said(s, rid)["lead"] and "came back" in said(s, rid)["lead"] and not said(s, rid)["leads"]
+    assert "The GNSS was lost for 40 s; the horizontal error reached 8" in said(s, rid)["lead"] and "came back" in said(s, rid)["lead"] and not said(s, rid)["leads"]
     el, codes = _nav_element(tmp_path, {**base, **nav("nav", stuck)}, "stuck.csv")
     assert el["status"] == "doubt" and codes[:2] == ["navOffGnss", "navNotBack"]
 
@@ -322,7 +322,7 @@ def test_several_runs_say_what_they_share_once_and_mark_only_the_unlike(tmp_path
         return s.open_file(str(p)).id
     alike = [run(k, 4 + k) for k in range(4)]
     g = run_nav.group(s, alike)
-    assert g["marked"] == [] and plain(g["line"]).startswith("The GNSS was lost in 4 of 4 runs; the error reached 4") and "None is unlike the others" in g["line"]
+    assert g["marked"] == [] and plain(g["line"]).startswith("The GNSS was lost in 4 of 4 runs; the horizontal error reached 4") and "None is unlike the others" in g["line"]
     odd = run(9, 7, stays=7.0)
     g = run_nav.group(s, alike + [odd])
     assert g["marked"] == [odd] and "In doubt, unlike the others: run_9" in plain(g["line"])

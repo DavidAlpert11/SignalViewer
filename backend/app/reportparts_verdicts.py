@@ -47,7 +47,7 @@ W: Dict[str, Dict[str, Any]] = {
         "id_phase": "{how} {t0} – {t1} s", "id_profile": "**profile** {id} v{v}, {how}", "id_chosen": "chosen",
         "id_suggested": "suggested (observations)", "id_report": "**report** `{id}` rev {rev}, made {at}",
         "id_config": "**configuration** `{hash}`", "id_stamp": "*Automatic - not reviewed*",
-        "nav_ok": "Navigation: {o} stayed within {d} m of {ref}, {what}; the farthest at {t} s.",
+        "nav_ok": "Navigation: {o} stayed within {d} m of {ref} horizontally{less}, {what}; the farthest at {t} s.",
         "nav_ref": {"truth": "the true path in the recording", "gnss": "the recording's own GNSS receiver, which has an error of its own", "precise": "the more precise receiver", "chosen": "as chosen"},
         "each_files": "{n} recordings", "each_head": "**{n} recordings that hold different things** - each is reported by itself, and nothing is compared between them.",
         "each_groups": "**{n} recordings of {k} different kinds** - each is reported by itself, and only recordings of one kind are compared with each other.",
@@ -159,7 +159,7 @@ W: Dict[str, Dict[str, Any]] = {
         "id_phase": "{how} {t0} – {t1} ש'", "id_profile": "**פרופיל** {id} v{v}, {how}", "id_chosen": "נבחר",
         "id_suggested": "מוצע (תצפיות)", "id_report": "**דוח** `{id}` גרסה {rev}, הופק {at}",
         "id_config": "**תצורה** `{hash}`", "id_stamp": "*אוטומטי - לא נסקר*",
-        "nav_ok": "ניווט: {o} נשאר במרחק של עד {d} מ׳ מ־{ref}, {what}; הכי רחוק בשנייה {t}.",
+        "nav_ok": "ניווט: {o} נשאר במרחק אופקי של עד {d} מ׳ מ־{ref}{less}, {what}; הכי רחוק בשנייה {t}.",
         "nav_ref": {"truth": "המסלול האמיתי שבהקלטה", "gnss": "מקלט ה־GNSS של ההקלטה, שיש לו שגיאה משלו", "precise": "המקלט המדויק יותר", "chosen": "לפי הבחירה"},
         "each_files": "{n} הקלטות", "each_head": "**{n} הקלטות של דברים שונים** - לכל אחת דיווח משלה, ושום דבר לא מושווה ביניהן.",
         "each_groups": "**{n} הקלטות מ־{k} סוגים שונים** - לכל אחת דיווח משלה, ורק הקלטות מאותו סוג מושוות זו לזו.",
@@ -570,12 +570,13 @@ EACH = 12
 def nav_line(p: Part, d: Dict[str, Any]) -> str:
     """The navigation's result where nothing of it is a departure - a good answer is an answer: how near it stayed, to what.
     "" where a departure says it, or there was nothing to compare it with (that is said as not checked)."""
-    from app.departures import iso, num
+    from app.departures import _secs, iso, num
+    from app.run_nav import less
     w, nav = _w(p), d.get("nav") or {}
     n = (nav.get("nav") or [None])[0]
     if not n or any(x["stage"] == "navigation" for q in d["items"] for x in [q, *q["with"]]) or n.get("max") is None:
         return ""
-    return w["nav_ok"].format(o=iso(n["name"]), d=num(n["max"]), t=vd.fmt(round(n["t"], 1)), ref=iso(nav["ref"]), what=w["nav_ref"][nav["kind"] if nav["kind"] in w["nav_ref"] else "chosen"])
+    return w["nav_ok"].format(o=iso(n["name"]), d=num(n["max"]), t=_secs(n["t"]), less=less(n, p.lang), ref=iso(nav["ref"]), what=w["nav_ref"][nav["kind"] if nav["kind"] in w["nav_ref"] else "chosen"])
 
 
 def owned(p: Part, rid: str, d: Dict[str, Any], against: bool = True) -> str:

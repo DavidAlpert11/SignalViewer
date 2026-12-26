@@ -370,8 +370,8 @@ def _gaps(m: _Maker) -> None:
                 continue
             if not (n["beyond"] if nav["kind"] == "truth" else n["stands"]):
                 continue
-            from app.run_nav import W as NW
-            head = NW[m.lang]["off" if nav["kind"] == "truth" else "from"].format(name=iso(name), d=num(n["max"]), t="{t}", ref=iso(nav["ref"])).split(", ")[0]
+            from app.run_nav import W as NW, less
+            head = NW[m.lang]["off" if nav["kind"] == "truth" else "from"].format(less=less(n, m.lang), name=iso(name), d=num(n["max"]), t="{t}", ref=iso(nav["ref"])).split(", ")[0]
             use = (w["nav_usual"].format(g=iso(nav["gnss"]["name"]), n=num(nav["gnss"]["m"])) if nav.get("gnss") else w["nav_own"].format(n=num(nav["noise"])) if nav.get("noise") else "")
             j = n.get("judge") or {}
             if j.get("by") in ("sigma", "own"):          # what it was judged by, where that is not the GNSS

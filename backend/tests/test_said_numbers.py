@@ -119,3 +119,39 @@ def test_the_fastest_of_an_actuator_is_of_its_samples(matrix, k):
         true = float(np.max(np.abs(np.diff(y[ok]) / np.diff(t[ok]))))
         said = re.sub("[\u2066-\u2069]", "", r["cells"][2])
         _near(re.search(N, said).group(1), true, (k, r["cells"]))
+
+
+def _apart(s, rid, a):
+    """The horizontal distance of the first solution from what it is compared with, from the columns: against a receiver at its own fixes."""
+    from app.reportparts import detect_objects
+    at = {c["name"]: c for c in detect_objects(s, [rid], nowhere=True)}
+    get = lambda o, k: tuple(np.asarray(v, float) for v in s.signal(at[o]["picks"][k]["id"]))         # noqa: E731
+    (t, la), (_t, lo), (u, ra), (_u, ro) = (get(o, k) for o in (a["nav"][0]["name"], a["ref"]) for k in ("lat", "lon"))
+    ok, hold = np.isfinite(ra) & np.isfinite(ro), np.isfinite(la) & np.isfinite(lo)
+    t, la, lo, u, ra, ro = t[hold], la[hold], lo[hold], u[ok], ra[ok], ro[ok]
+    new = np.r_[True, (np.diff(ra) != 0) | (np.diff(ro) != 0)] if a["kind"] != "truth" else np.ones(len(u), bool)
+    u, ra, ro = u[new], ra[new], ro[new]
+    x = t if a["kind"] == "truth" else u
+    x = x[(x >= max(t[0], u[0])) & (x <= min(t[-1], u[-1]))]
+    f = np.radians(np.median(ra))
+    north = np.radians(np.interp(x, t, la) - np.interp(x, u, ra)) * 6335439.327 / (1 - 0.00669438 * np.sin(f) ** 2) ** 1.5
+    east = np.radians(np.interp(x, t, lo) - np.interp(x, u, ro)) * 6378137 / np.sqrt(1 - 0.00669438 * np.sin(f) ** 2) * np.cos(f)
+    return x, np.hypot(north, east)
+
+
+@pytest.mark.parametrize("k", ["01", "02", "03", "04", "06", "12", "13", "16"])
+def test_the_navigation_says_what_the_distance_reads(matrix, k):
+    """ "Up to 0.4 m" beside a table that gave 0.654 (in 3D), "at 8 s" for a peak at 7.56."""
+    from app.run_nav import navigation
+    s = Store()
+    rid = s.open_file(matrix[k]).id
+    a = navigation(s, rid)
+    said = re.sub("[\u2066-\u2069]", "", a["said"]["head"])
+    x, d = _apart(s, rid, a)
+    m = re.search(r"(?:up to|within) " + N + r" m.*?at " + N + " s", said)
+    assert "horizontal" in said and m, said
+    i = int(np.argmax(d))
+    assert float(m.group(1)) == pytest.approx(d[i], rel=0.012), (said, d[i])
+    assert float(m.group(2)) == pytest.approx(x[i], abs=0.051), (said, x[i])
+    if a["kind"] == "truth" and not a["nav"][0]["beyond"]:
+        assert "stayed within" in said                   # a healthy navigation is not "off"
