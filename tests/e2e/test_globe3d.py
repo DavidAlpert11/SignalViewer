@@ -335,9 +335,10 @@ def test_on_the_object_down_to_sitting_on_it(g3move):
     b = pg.locator(".globe3d-host").bounding_box()
     cx, cy = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
     pg.mouse.move(b["x"] + b["width"] * 0.8, b["y"] + b["height"] * 0.3)   # away from the middle: still towards it
-    for _ in range(40):
-        pg.mouse.wheel(0, -600); pg.wait_for_timeout(60)
-        if pg.evaluate(ON)["d"] < 4:
+    for _ in range(80):
+        pg.mouse.wheel(0, -600); pg.wait_for_timeout(100)
+        now = pg.evaluate(ON)
+        if now["d"] < 4 and not now["shown"]:                                    # (at its body, 15 m at most: 2026-12-26)
             break
     pg.wait_for_function(f"(() => {{ const c = {ON}; return c.d < 4 && !c.shown; }})()", timeout=20000)   # on it, its model hidden
     for _ in range(3):

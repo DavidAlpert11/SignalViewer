@@ -182,6 +182,7 @@ def test_settings_icon_of_a_new_object(pg):
     assert all((k == "drone") == (c == "navigation") for c, k in after), after
     # back to the default for the next tests (settings are kept by the app)
     pg.keyboard.press("Control+,")
+    settings_section(pg, "map")
     pg.click(".set-map .set-map-reset")
     pg.keyboard.press("Escape")
 
