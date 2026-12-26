@@ -46,7 +46,8 @@ def write_kml(objects: Sequence[AcmiObject], places: Optional[Iterable[dict]] = 
         sid = f"s{k}"
         out.append(f'<Style id="{sid}"><LineStyle><color>{kml_color(o.get("color", ""))}</color><width>3</width></LineStyle>'
                    f'<IconStyle><color>{kml_color(o.get("color", ""))}</color></IconStyle></Style>')
-        out.append(f"<Placemark><name>{escape(str(o.get('name') or 'Object'))}</name>{f'<description>{escape(str(o['note']))}</description>' if o.get('note') else ''}<styleUrl>#{sid}</styleUrl>")
+        note = f"<description>{escape(str(o['note']))}</description>" if o.get("note") else ""
+        out.append(f"<Placemark><name>{escape(str(o.get('name') or 'Object'))}</name>{note}<styleUrl>#{sid}</styleUrl>")
         parts: List[str] = []
         for a, b in r["spans"]:
             coords = [f"{_num(r['lon'][i], 7)} {_num(r['lat'][i], 7)} {_num(r['alt'][i], 2)}" for i in range(a, b)]

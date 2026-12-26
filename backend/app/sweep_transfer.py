@@ -1433,7 +1433,8 @@ def _options_apart(r: Dict, T: Dict[str, str]) -> str:
         for a in ats:
             e = by.get(a)
             n = "" if e is None else T["optApartIn" if r["conditions"] else "optApartAll"].format(n=e["holding"], of=e["sets"])
-            cells.append("–" if e is None else f"{'★ ' if e['star'] else ''}{' · '.join(f"{g['column']} {_fmt(g['value'])}" for g in e['goals']) if e.get('goals') else _fmt(e['goal'])} ({_params(e['params'] or {})}) · {n}" if e["goal"] is not None
+            best = "" if e is None else " · ".join(f"{g['column']} {_fmt(g['value'])}" for g in e["goals"]) if e.get("goals") else _fmt(e["goal"])
+            cells.append("–" if e is None else f"{'★ ' if e['star'] else ''}{best} ({_params(e['params'] or {})}) · {n}" if e["goal"] is not None
                          else f"{T['optNoValue'].format(goal=goal) if e['holding'] else T['optNone']} · {n}")
         body.append([f"{r['column']} = {_fmt(o['value'])}", *cells])
     return _table([T["optOption"], *(a.replace(" = ", " ") for a in ats)], body)
