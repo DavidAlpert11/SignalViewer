@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { newObjectLook } from "../mapDefaults";
 import { actions, fileLabel, nextColor, uid, useApp, type MapObject, type ObjectKind } from "../store";
 import { ltr, useT, type TKey } from "../i18n";
-import { iconSvg, OBJECT_KINDS } from "./mapIcons";
+import { OBJECT_KINDS } from "./mapIcons";
+import { kindPicture } from "./mapPics";
 import { recordingOf, guessRoles, hasOwnAttitude, QUAT_ROLES, ROLES, suggestVectors, trackOfClass, type Role } from "../mapObjects";
 import { useEscape } from "./Overlays";
 import { isCoarse, stepWords } from "./globe3dParts";
@@ -167,7 +168,7 @@ function FoundObjects({ plotId, cands: found, why, onForm }: { plotId: string; c
                       <input type="checkbox" className="obj-found-check" aria-label={nameOf(c)}
                         checked={!added && !empty(c) && !!checked[c.key]} disabled={added || !addable(c) || empty(c)}
                         onChange={(e) => setChecked({ ...checked, [c.key]: e.target.checked })} />
-                      <img src={iconSvg("aircraft", col)} alt="" width={22} height={22} />
+                      <img src={kindPicture(shownKind({ kind: "aircraft", name: nameOf(c), lat: c.picks.lat?.id ?? `${c.runId}/` }, runs), col)} alt="" width={28} height={28} />
                       <input className="obj-found-name" value={nameOf(c)} disabled={added} aria-label={t("objName")}
                         onChange={(e) => setNames({ ...names, [c.key]: e.target.value })} />
                       <span className={`obj-cls cls-${c.cls}`}>{t(`objCls_${c.cls}` as TKey)}</span>
@@ -442,7 +443,7 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
           <div className="obj-kinds" role="radiogroup" aria-label={t("objKind")}>
             {OBJECT_KINDS.map((k) => (
               <button key={k} role="radio" aria-checked={drawn === k} className={`obj-kind${drawn === k ? " on" : ""}`} onClick={() => setKind(k)}>
-                <img src={iconSvg(k, o.color)} alt="" width={30} height={30} /><span>{t(`obj_${k}` as TKey)}</span>
+                <img src={kindPicture(k, o.color)} alt="" width={48} height={48} /><span>{t(`obj_${k}` as TKey)}</span>
               </button>
             ))}
           </div>

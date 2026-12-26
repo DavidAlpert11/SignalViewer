@@ -226,7 +226,7 @@ review: see the Log line of 2026-12-13 "Session D".
 
 ## Open specs
 
-### KB-2 Keyboard shortcuts a person can change (owner's idea, 2026-12-26; proposed for after 1.63.0, waiting for his yes)
+### KB-2 Keyboard shortcuts a person can change (owner, 2026-12-26: "certainly") - APPROVED, the first task after 1.63.0
 The owner asked: may the shortcuts be changed by the user, always with a way back to the default, and ready sets to choose from? Today: `shortcuts.ts` has the
 keys written in one long `handleKey`, `commands.ts` says them as text (`keys:`, 23 commands), Settings has one choice (*Space does*: fit / cursor). Proposed:
 1. One table of defaults (command id -> key), read by `handleKey`, `commands.ts`, tooltips and *Help ▸ Keyboard shortcuts*; nothing else names a key.

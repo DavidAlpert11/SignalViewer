@@ -78,7 +78,7 @@
 .mos-card:not(.on):hover { border-color: var(--line-strong, var(--ink)); }
 .pick-number { color: var(--link, var(--ink)); font-weight: 600; white-space: normal; text-align: start; }
 .place-kind-model.on { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
-.obj-kinds { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--sp-1_5); margin-bottom: 12px; }
+.obj-kinds { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--sp-1_5); margin-bottom: 12px; }
 .obj-kind { display: flex; flex-direction: column; align-items: center; gap: var(--sp-0_5); padding: 6px 2px; border: 1px solid var(--line); border-radius: var(--r-l); background: none; color: var(--ink); cursor: pointer; font: inherit; font-size: var(--fs-s); }
 .obj-kind.on { border-color: var(--select); box-shadow: var(--select-ring); }
 /* a person's own 3D file as the vehicle's model */
