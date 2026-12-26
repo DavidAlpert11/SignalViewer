@@ -14,10 +14,12 @@ import MyMapDialog from "./MyMapDialog";
    the network" is on, the Borders switch, My maps (M4) and Keep this area offline… (M3). The choice is the app's
    (remembered, and kept with a session, as before). */
 
-/** One choice first - Realistic (a photo this computer has, else the landscape) or Map (the drawing) - then every other background. */
+/** One choice first - Landscape (a photo this computer has, else the landscape) or Map (the drawing) - then every other background. */
 const KINDS: GeoBase[] = ["land", "auto"], MORE: GeoBase[] = ["osm", "esri", "light", "dark", "satellite", "satroads", "topo"];
 
-export default function MapLayers({ where, areaOf }: {
+export default function MapLayers({ where, areaOf, plain = false }: {
+  /** the recording has no place on the earth: there is no ground to choose, and the picker says why */
+  plain?: boolean;
   /** the place on screen and its zoom (for the thumbnails); null when unknown */
   where: () => { lat: number; lon: number; z: number } | null;
   areaOf: AreaOf;
@@ -71,14 +73,15 @@ export default function MapLayers({ where, areaOf }: {
   type StoreBase = ReturnType<typeof useApp.getState>["geoBase"];
   const choose = (b: GeoBase) => { useApp.setState({ geoBase: b as StoreBase }); };
 
+  const own = isOwnBase(shown) || !isOnlineBase(shown);
   const card = (b: GeoBase, label: string, extra?: { title?: string; problem?: string; remove?: () => void }) => {
     const online = isOnlineBase(b);
-    const off = (online && netOff) || !!extra?.problem;
+    const off = plain || (online && netOff) || !!extra?.problem;
     return (
       <div key={b} className={`ml-card${sel === b ? " on" : ""}${off ? " off" : ""}`} data-base={b}>
         <button className="ml-pick" role="radio" aria-checked={sel === b} disabled={off}
-          title={extra?.problem || (online && netOff ? t("geoLayerHintOff") : extra?.title ?? label)} onClick={() => choose(b === "auto" ? "offline" : b)}>
-          <span className="ml-thumb"><img src={thumb(b)} alt="" loading="lazy" onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; }} /></span>
+          title={plain ? t("mlNoPlace") : extra?.problem || (online && netOff ? t("geoLayerHintOff") : extra?.title ?? label)} onClick={() => choose(b === "auto" ? "offline" : b)}>
+          <span className="ml-thumb">{!plain && <img src={thumb(b)} alt="" loading="lazy" onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; }} />}</span>
           <span className="ml-name">{online && <span className="ml-cloud" aria-label={t("mlOnline")}>☁ </span>}{label}</span>
         </button>
         {extra?.remove && <button className="iconbtn sm ml-remove" aria-label={t("mlRemove")} title={t("mlRemove")} onClick={extra.remove}>×</button>}
@@ -93,16 +96,17 @@ export default function MapLayers({ where, areaOf }: {
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
           <path d="M8 2 1.5 5.5 8 9l6.5-3.5L8 2ZM1.5 8.5 8 12l6.5-3.5M1.5 11 8 14.5l6.5-3.5" /></svg>
         <span>{t("mlButton")}</span>
-        {(isOnlineBase(shown) || noLink) && <span className="ml-cloud" role="status" title={t(noLink ? "netOnlineDownHint" : "netOnlineHint")}>{noLink ? "⚠" : "☁"}</span>}
+        {!plain && (isOnlineBase(shown) || noLink) && <span className="ml-cloud" role="status" title={t(noLink ? "netOnlineDownHint" : "netOnlineHint")}>{noLink ? "⚠" : "☁"}</span>}
       </button>
       {open && createPortal(
         <div ref={popRef} className="map-layers-pop" style={at} role="dialog" aria-label={t("mlTitle")}
           onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
           <div className="ml-head">
             <b>{t("mlTitle")}</b>
-            <span className={`ml-net ${netOff ? "warn" : "ok"}`}>{t(netOff ? (forced ? "mlNetForced" : "mlNetOff") : "mlNetOk")}</span>
+            <span className="ml-net">{t(forced ? "mlNetForced" : netOff ? "mlNetOff" : own || plain ? "mlNetNone" : "mlNetUsed")}</span>
           </div>
-          {noLink && <p className="ml-note ml-down" role="status">{t("netOnlineDown")}. {t("netOnlineDownHint")}</p>}
+          {plain && <p className="ml-note ml-noplace" role="note">{t("mlNoPlace")}</p>}
+          {!plain && noLink && <p className="ml-note ml-down" role="status">{t("netOnlineDown")}. {t("netOnlineDownHint")}</p>}
           <div className="ml-grid ml-kinds" role="radiogroup" aria-label={t("mlTitle")}>
             {KINDS.map((b) => card(b, t(`ml_${b}` as TKey), { title: t(b === "land" ? "mlLandCredit" : "mlDrawingHint") }))}
           </div>
@@ -113,18 +117,18 @@ export default function MapLayers({ where, areaOf }: {
               title: m.kind === "mbtiles" ? m.path : m.url, problem: m.ok ? "" : m.problem,
               remove: () => { if (sel === m.src) choose("auto"); void removeMyMap(m.src); } }))}
           </div>
-          {(isOwnBase(shown) || isPhotoBase(shown)) && (
+          {!plain && (isOwnBase(shown) || isPhotoBase(shown)) && (
             <label className="acheck ml-borders" title={t("geoBordersHint")}>
               <input type="checkbox" checked={borders} onChange={(e) => useApp.setState({ geoBorders: e.target.checked })} />{t(shown === "land" ? "geoNames" : "geoBorders")}</label>
           )}
-          {shown === "land" && <label className="acheck ml-lines">
+          {!plain && shown === "land" && <label className="acheck ml-lines">
             <input type="checkbox" checked={landLines} disabled={!borders} onChange={(e) => useApp.setState({ geoLandLines: e.target.checked })} />{t("geoBorders")}</label>}
-          {shown === "land" && <label className="acheck ml-photo" title={t("mlPhotoHint")}>
+          {!plain && shown === "land" && <label className="acheck ml-photo" title={t("mlPhotoHint")}>
             <input type="checkbox" checked={photoOn} onChange={(e) => useApp.setState({ geoPhoto: e.target.checked })} />{t("mlPhoto")}</label>}
           <p className="ml-note">{t(netOff ? "mlOffNote" : "mlOnlineNote")}</p>
           {softwareWebGL() && <p className="ml-note ml-light">{t("globeLightHint")}</p>}
           <div className="ml-actions">
-            <button className="btn sm" onClick={() => { setOpen(false); setDialog("keep"); }}>{t("mlKeep")}</button>
+            <button className="btn sm" disabled={plain} title={plain ? t("mlNoPlace") : undefined} onClick={() => { setOpen(false); setDialog("keep"); }}>{t("mlKeep")}</button>
             <button className="btn sm ghost" onClick={() => { setOpen(false); setDialog("add"); }}>{t("mlAdd")}</button>
           </div>
         </div>, document.body,

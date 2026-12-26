@@ -94,9 +94,7 @@
   min-height: 0; overflow-y: auto; pointer-events: auto; }   /* a short window: the popover scrolls */
 .ml-head { display: flex; align-items: center; gap: var(--sp-2); }
 .ml-head b { color: var(--ink-strong); font-size: var(--fs-m); margin-inline-end: auto; }
-.ml-net { padding: 0 var(--sp-1_5); border-radius: var(--r-round); font-size: var(--fs-xs); }
-.ml-net.ok { background: var(--ok-soft); color: var(--ok); }
-.ml-net.warn { background: var(--warn-soft); color: var(--warn); }
+.ml-net { color: var(--muted); padding: 0 var(--sp-1_5); border-radius: var(--r-round); font-size: var(--fs-xs); }
 .ml-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-1_5); flex: none; }
 @media (max-width: 460px) { .ml-grid { grid-template-columns: repeat(3, 1fr); } }
 .ml-grid.ml-kinds { grid-template-columns: repeat(2, 1fr); }

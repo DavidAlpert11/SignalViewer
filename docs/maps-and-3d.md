@@ -32,7 +32,7 @@ OpenStreetMap from Geofabrik extracts (© OpenStreetMap contributors, ODbL). The
 from them (`backend/app/basemap.py`, cached in `~/.signalviewer/tiles`); the map shows the
 attribution. To refresh the data, run the tool again.
 
-**The landscape: a realistic ground from little data** (`backend/app/natural.py`, *Map* ▸ *Realistic*). What is real in it: the heights,
+**The landscape: a realistic ground from little data** (`backend/app/natural.py`, *Map* ▸ *Landscape*). What is real in it: the heights,
 the shore, lakes, rivers and main roads, where the towns and the glaciers are, and what covers the land. What is made up, by rules:
 everything finer - fields, the grain of a town, rock bands, dunes, small ridges between two known heights, waves. Single things nobody
 surveyed (a field with its edge, a block of roofs) fade out as one comes near - full where a pixel is 5 m of ground, gone at 0.7 m, a

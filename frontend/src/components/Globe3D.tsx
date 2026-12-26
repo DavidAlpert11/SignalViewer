@@ -1917,7 +1917,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         onPick={(lat, lon) => flyTo({ lat, lon, range: 1500, pitch: -40 })} /></div>}
       {cz && (
         // M1: the map's background - one place, top-end
-        <MapLayers where={() => {
+        <MapLayers plain={plain} where={() => {
           const w = widgetRef.current, c = w?.camera.positionCartographic;
           if (!cz || !c) return null;
           return { lat: cz.Math.toDegrees(c.latitude), lon: cz.Math.toDegrees(c.longitude), z: Math.log2(4e7 / Math.max(50, c.height)) };
