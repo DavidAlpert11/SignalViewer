@@ -33,7 +33,7 @@ import { goFlow } from "../../sweeps/goFlow";
 import { usePool } from "../../sweeps/pool";
 import { sayKind } from "../../sweeps/useHelp";
 import { addInput, answerKind, askedKinds, badLinks, columnNames, dropColumn, dropScales, inColumnOrder, isOwnValues, linkGroups, mcOf, moveColumn, paramNames, parseValues, planColumns, planGoal, readiness, renameColumn, seedsText, setAggregate,
-  knowsOutputs, setAssumedValue, setEnvelope, setLink, setPrefer, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanTerm, type PlanRole } from "../../sweeps/setup";
+  knowsOutputs, setAssumedValue, setEnvelope, setLink, setPrefer, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanTerm, type PlanRole , wordsOnly } from "../../sweeps/setup";
 import MonteCarloSection, { McWarnings } from "./MonteCarloSection";
 import { baseOf } from "../../sweeps/columnRoles";
 import { scaled, shareOf } from "../../sweeps/objective";
@@ -196,9 +196,10 @@ export default function PlanColumns() {
   const product = counts.reduce<number>((a, n) => a * (n ?? 0), 1), times = mc && pool?.runs ? pool.runs / product : 1;
   const why = varied.length > (mc ? 0 : 1) && pool && !pool.estimated && pool.runs !== null && Number.isInteger(times) && (times === 1 || times === mc?.count) && product * times === pool.runs
     ? marked`\u2066${[...varied.map((c, i) => `${fmtInt(counts[i]!, lang)} ${c.name}`), ...(times > 1 ? [`${fmtInt(times, lang)} ${mc!.column}`] : [])].join(" × ")}\u2069` : "";
-  const stepless = r.noValues.params.filter((n) => cols.find((c) => c.name === n)?.text?.trim());       // (typed, and a range with no step: 50-70)
-  const bare = r.noValues.params.filter((n) => !stepless.includes(n)).join(", "), total = pool ? pool.runs : r.fullRuns, reading = !pool && !poolError && r.fullRuns === 0;          // (design choices: how many is the server's to say)
-  const answer = r.missing.includes("params") ? t("ecAnsNothing") : r.missing.includes("range") ? (stepless.length ? t("ecAnsNoStep", { c: marked`\u2068${stepless.join(", ")}\u2069` }) : t("ecAnsNoValues")) : total === null ? t("ecAnsOpen")
+  const kindless = r.noValues.params.filter((n) => wordsOnly(cols.find((c) => c.name === n)?.text ?? ""));       // (words, and nobody said whether they are chosen)
+  const stepless = r.noValues.params.filter((n) => !kindless.includes(n) && cols.find((c) => c.name === n)?.text?.trim());       // (typed, and a range with no step: 50-70)
+  const bare = r.noValues.params.filter((n) => !stepless.includes(n) && !kindless.includes(n)).join(", "), total = pool ? pool.runs : r.fullRuns, reading = !pool && !poolError && r.fullRuns === 0;          // (design choices: how many is the server's to say)
+  const answer = r.missing.includes("params") ? t("ecAnsNothing") : r.missing.includes("range") ? (kindless.length ? t("ecAnsNoKind", { c: marked`\u2068${kindless.join(", ")}\u2069` }) : stepless.length ? t("ecAnsNoStep", { c: marked`\u2068${stepless.join(", ")}\u2069` }) : t("ecAnsNoValues")) : total === null ? t("ecAnsOpen")
     : <><span className="pl-in-envelope">{reading ? "…" : about(total)}</span> {t(total === 1 ? "ecAnsRun" : "ecAnsRuns")}</>;
   const lead = r.missing.includes("range") && bare ? t("ecAnsType", { list: marked`\u2068${bare}\u2069` })
     : !r.missing.includes("params") && total === null ? t("ecAnsOpenWhy", { list: marked`\u2068${varied.filter((_, i) => counts[i] === null).map((c) => c.name).join(", ")}\u2069` })

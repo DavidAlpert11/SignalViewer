@@ -72,7 +72,7 @@ export default function Strip({ study, place, got, lacking, notes = [], told = [
         <button className="btn outline sm tp-details-btn" aria-expanded={open} onClick={() => setOpen(!open)}>{t("tpDetails")} {open ? "▴" : "▾"}</button>
         {!open && <StripWarnings s={inPlace} study={study} onWhy={setWhy} cuts={cuts} notes={notes} lacking={lacking} first={more} />}
       </div>
-      {why && <WhyRuns rounds={why} onClose={() => setWhy(null)} />}
+      {why && <WhyRuns table={study.studyTable} rounds={why} onClose={() => setWhy(null)} />}
       {asked.length > 0 && <StripTable key={asked[0].file + (asked[0].id ?? "")} asked={asked[0]} more={asked.length - 1} study={study} onDone={() => setAsked(asked.slice(1))} />}
       {open && <StripDetails s={s} study={study} place={place} onAsk={(a) => setAsked([a])} top={<>
         <Sentence s={s} study={study} many={field || s.many} onWhy={setWhy} />
@@ -177,7 +177,7 @@ function Sentence({ s, study, many, onWhy }: { s: StripAnswer; study: Study; man
   const undo = undoCuts(study);
   return (
     <p className="tp-sentence" data-runs={on.runs}>
-      <span>{t("tpOn", { what: onWhat(t, on, many) })}</span>{" "}
+      {on.table && <b><bdi>{on.table}</bdi>: </b>}<span>{t("tpOn", { what: onWhat(t, on, many) })}</span>{" "}
       {on.sent !== undefined ? on.rounds.length > 0 && <span className="tp-back">{t("tpBack", { back: n(on.back), sent: n(on.sent) })}
         {lost.map((x) => <span key={x}>, {x}</span>)}{lost.length > 0 && failed.length > 0 ? <>: {whyOf(failed)}</> : "."}</span>
         : <span className="tp-read">{t(on.no_result ? "tpRead" : "tpReadAll", { n: n(on.rows), e: n(on.no_result) })}</span>}{" "}

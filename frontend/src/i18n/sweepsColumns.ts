@@ -39,6 +39,7 @@ export const en = {
   ecAnsRuns: "runs",
   ecAnsRun: "run",
   ecAnsNothing: "What changes from run to run?",
+  ecAnsNoKind: "What is {c}: do you choose it, or must the answer hold in all?",
   ecAnsNoStep: "The step of {c} is missing",
   ecAnsNoValues: "No values to run yet",
   ecAnsOpen: "As many runs as you choose",

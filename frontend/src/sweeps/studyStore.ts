@@ -858,7 +858,7 @@ export async function chooseUnmatched(round: number, choice: "by_number" | "left
 /** A round's failed runs sent again, followed to their end here: then the study's table is made again with what came. */
 export async function rerunRound(round: number): Promise<number> { const my = doc; return followed(await studyApi.rerunFailed(get().path, round), my); }
 /** *Run the N that are missing*: of these rounds, each run that has no result, once. */
-export async function runLost(rounds: number[]): Promise<number> { const my = doc; return followed(await studyApi.runLost(get().path, rounds), my); }
+export async function runLost(rounds: number[], table?: string): Promise<number> { const my = doc; return followed(await studyApi.runLost(get().path, rounds, table), my); }
 function followed({ again }: { again: number }, my: typeof doc): number {
   void (async () => {
     do { await new Promise((r) => window.setTimeout(r, 600)); if (!isDoc(my)) return; await refreshLoop(); } while (isDoc(my) && get().loopProgress?.running);
@@ -1074,7 +1074,9 @@ function pollLoop(pause = 0): void {
       // one answer missed is not the end of the round: asked again, and said only when it goes on
       if (!isDoc(my)) return;
       if (++missed >= MISSES_SAID) set({ error: (missedSaid = (e as Error).message), away: true });
+      // (its end not seen yet, or its results still looked for: asked again)
       if (get().loopProgress?.running !== false) pollLoop();
+      else if (get().loopProgress?.arriving) pollLoop(LATE_MS);
     }
   }, pause || (missed ? Math.min(600 * 2 ** missed, 10000) : 600));
 }

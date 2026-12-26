@@ -213,6 +213,14 @@ describe("results still on their way (4)", () => {
     server.answers["/api/sweeps/loop/progress"] = () => ({ points: [], running: false, runner: null, round: 1, arriving: false });
     await vi.waitFor(() => expect(now().loopProgress?.arriving).toBe(false), { timeout: 5000 });
   }, 8000);
+  it("also when one answer was missed", async () => {
+    const at = (arriving: boolean) => ({ points: [], running: false, runner: null, round: 1, arriving, last: { round: 1, sent: 2, back: 0, stopped: false } });
+    server.answers["/api/sweeps/loop/progress"] = () => at(true);
+    await S.refreshLoop();
+    let n = 0;
+    server.answers["/api/sweeps/loop/progress"] = () => { if (!n++) throw new Error("away"); return at(false); };
+    await vi.waitFor(() => expect(now().loopProgress?.arriving).toBe(false), { timeout: 9000 });
+  }, 10000);
 });
 
 describe("a round gone on with (U7)", () => {

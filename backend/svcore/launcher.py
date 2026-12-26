@@ -3008,6 +3008,7 @@ class _Read:
     by_number: int                                   # rows placed by the run's number in the file's name (the last rule)
     bad: Dict[str, str]                              # run_id (or the file, when it is no run's) -> why its file is no result
     said: Dict[str, Any]                             # Judged.said
+    bad_src: Dict[str, str]                          # ... -> that file
 
 
 def _of_sent(s: studies.Study, r: studies.Round, df: pd.DataFrame, table: str, tol: float) -> pd.Series:
@@ -3032,6 +3033,7 @@ def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[
     lost: Dict[str, pd.DataFrame] = {}
     how = {"by_inputs": 0, "by_number": 0}
     bad_runs: Dict[str, str] = {}
+    bad_src: Dict[str, str] = {}
     for d, props in _by_results_dir(s, r).items():
         files = _sources(s, r.round, d, list(dict.fromkeys(q.table for q in props)))
         if fresh is not None:
@@ -3041,7 +3043,8 @@ def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[
             files = [f for f in files if ready(f, owner.get(f))]
         df = _rows_of(s, rdir, files)
         for f, why in (df.attrs.get("bad") or {}).items():       # RB-1: a file that is not a result fails ITS run
-            bad_runs[owner.get(f) or _index_owner(props, [f], d).get(f) or f] = f"{os.path.basename(f)} {why}"
+            rid = owner.get(f) or _index_owner(props, [f], d).get(f) or f
+            bad_runs[rid], bad_src[rid] = f"{os.path.basename(f)} {why}", f
         if df.empty:
             continue
         notes.append(df.attrs.get("skipped"))
@@ -3071,7 +3074,7 @@ def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[
     rows, dup = _newest_file(j.rows)                 # (a far file never takes the place of a good one)
     one = rows.drop_duplicates("__run", keep="last") if len(rows) else rows      # a file per run now
     src = dict(zip(one["__run"], one["__file"])) if "__file" in one.columns else {}
-    return _Read(rows, {k2: str(v) for k2, v in src.items()}, lost, j.far, dup, skipped_merge(notes), how["by_number"], bad_runs, j.said)
+    return _Read(rows, {k2: str(v) for k2, v in src.items()}, lost, j.far, dup, skipped_merge(notes), how["by_number"], bad_runs, j.said, bad_src)
 
 
 def _kv(v: Any) -> Any:
@@ -3707,8 +3710,9 @@ def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studi
         elif code not in (None, 0):
             said = _last_said(run_log(rdir, p.run_id)) if logs < NO_RESULT_SHOWN else ""
             logs += 1
+            unread = logs > NO_RESULT_SHOWN          # (its log is not read: what it said is not known, which is not "nothing")
             x["why"] = {"code": "exit", "exit": code, "said": said}
-            x["reason"] = said or f"the program ended with exit code {code} and printed nothing."
+            x["reason"] = said or f"the program ended with exit code {code}{'' if unread else ' and printed nothing'}."
         elif x["state"] == "failed":
             x["why"], x["reason"] = {"code": "marker"}, "the run's failure file is there."
         elif code == 0:
@@ -3807,8 +3811,9 @@ def _there_before(s: studies.Study, r: studies.Round, rdir: str, again: Optional
             if merge_settings(s)["by"] != "app":     # its table is read from the merged file, its end seen in the folder
                 files += _result_files(s, d)
         if again is not None and files:
-            src = _dir_results(s, r, rdir, None, _fresh(s, _read_record(rdir))).src
-            keep = {_fkey(f) for rid, f in src.items() if rid not in again}
+            got = _dir_results(s, r, rdir, None, _fresh(s, _read_record(rdir)))
+            # (one that cannot be read is its run's too: sent again without it, that run "wrote no result file")
+            keep = {_fkey(f) for rid, f in [*got.src.items(), *got.bad_src.items()] if rid not in again}
     else:
         for tid in dict.fromkeys(p.table for p in r.proposals):
             hits = [f for f in glob.glob(_result_glob(s, tid, "*")) if os.path.isfile(f)]

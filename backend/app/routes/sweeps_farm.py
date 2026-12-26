@@ -213,6 +213,19 @@ def launcher_rerun_failed(req: RoundReq):
 
 class AgainReq(StudyReq):
     rounds: List[int]
+    table: Optional[str] = None           # of this table alone: a screen of one table counts its own
+
+
+class NoResultReq(StudyReq):
+    rounds: Optional[List[int]] = None
+    table: Optional[str] = None
+
+
+@router.post("/api/sweeps/no-result")
+def no_result(req: NoResultReq):
+    """*Why?*: the runs with no result - of a table, of these rounds - each once, with its reason."""
+    from svcore import whole
+    return {"runs": whole.no_result(study_of(req), req.table, req.rounds)}
 
 
 @router.post("/api/sweeps/loop/again")
@@ -220,7 +233,7 @@ def loop_again(req: AgainReq):
     """*Run the N that are missing*: of these rounds, each run that has no result, once."""
     s = study_of(req)
     try:
-        return loop.run_again(s, req.rounds)
+        return loop.run_again(s, req.rounds, req.table)
     except launcher.LauncherError as e:
         refuse(e)
     except ValueError as e:

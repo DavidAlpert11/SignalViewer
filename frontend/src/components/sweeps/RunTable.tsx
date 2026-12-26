@@ -16,6 +16,7 @@ import { editStudy, setNotCounted, isUnsaved, reqOf, useStudyPanel } from "../..
 import { studyApi } from "../../sweeps/studyApi";
 import { notify, notifyError } from "../../sweeps/notify";
 import { planColumns } from "../../sweeps/setup";
+import { chooseWay } from "../../sweeps/nextWay";
 import { addRun, offOf, cellValue, removeRun, setCell, tick, writeEdits } from "../../sweeps/runEdits";
 import { PAGE, useSentRound, type NextTable, type View } from "../../sweeps/roundTable";
 import type { RoundRow, RoundTable, RowProblem, SentTable } from "../../sweeps/studyTypes";
@@ -150,9 +151,11 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
       <button className="btn outline sm rt-ask-go" disabled={asking} onClick={() => { void askNow(); }}>{t(asking ? "rtAsking" : "rtAskGo")}</button></div></>);
   if (tb.kind === "running") return <>{bar}{going && <p className="empty-note rt-none">{t("rtRunning")}</p>}</>;   // (it has ended meanwhile: the next one is on its way)
   if (tb.kind === "exhausted") return (
-    <>{bar}{completing}<div className="rt-none rt-ask rt-exhausted"><p className="card-meta">{tb.unsent ? t("rtUnsent", { k: tb.unsent.round, n: tb.unsent.runs }) : aroundSaid(t, tb.around) || t("rtExhausted")}{!tb.unsent && !aroundSaid(t, tb.around) && tb.short && ` ${said_(t, tb.short)}`}</p>
+    <>{bar}{completing}<div className="rt-none rt-ask rt-exhausted"><p className="card-meta">{tb.unsent ? t("rtUnsent", { k: tb.unsent.round, n: tb.unsent.runs }) : aroundSaid(t, tb.around) || (tb.rest ? t(tb.rest.how === "typed" ? "rtRestTyped" : "rtRest", { n: fmtInt(tb.rest.n, lang) }) : t("rtExhausted"))}{!tb.unsent && !aroundSaid(t, tb.around) && tb.short && ` ${said_(t, tb.short)}`}</p>
       {!tb.unsent && !aroundSaid(t, tb.around) && tb.short && <button className="btn primary sm rt-missing" onClick={() => { void loopAct(t, "next", undefined, { missing: true }); }}>{t("scRunMissing")}</button>}
-      {!tb.unsent && !aroundSaid(t, tb.around) && <button className="btn outline sm" onClick={() => goFlow("columns")}>{t("rxFiner")}</button>}</div></>);
+      {!tb.unsent && !aroundSaid(t, tb.around) && tb.rest?.how === "typed" && <button className="btn primary sm rt-rest" onClick={() => editStudy((x) => chooseWay(x, "pool"))}>{t("rtRestGo")}</button>}
+      {!tb.unsent && !aroundSaid(t, tb.around) && tb.rest?.how === "missing" && <button className="btn primary sm rt-rest" onClick={() => { void loopAct(t, "next", undefined, { failed: { rounds: tb.rest!.rounds! } }); }}>{tb.rest.runs === 1 ? t("rvAgainOne") : t("rvAgain", { n: fmtInt(tb.rest.runs!, lang) })}</button>}
+      {!tb.unsent && !aroundSaid(t, tb.around) && !tb.rest && <button className="btn outline sm" onClick={() => goFlow("columns")}>{t("rxFiner")}</button>}</div></>);
   if (tb.kind === "none") return <>{bar}<p className="empty-note rt-none"><bdi>{tb.code === "none_counted" ? t("rvNoneCounted") : noNext(t, useStudyPanel.getState().study, tb.error)}</bdi></p></>;
   const edit = (f: (x: Parameters<typeof setCell>[0]) => Parameters<typeof setCell>[0]) => editStudy(f);
   const ed = tb.editable, c = tb.counts;

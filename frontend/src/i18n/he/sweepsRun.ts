@@ -20,6 +20,7 @@ export const he: typeof en = {
   rxAfterTitle: "הסבבים שאחרי זה",
   rxSets: "{sets} צירופים",
   rxOneSet: "צירוף אחד",
+  rxTimesTabs: "{t} טבלאות",
   rxTimesTables: "{n} מצבים ב-{t} טבלאות",
   rxTimesCol: "{n} ערכי {col}",
   rxTimesMany: "{n} מצבים ({cols})",
@@ -133,6 +134,9 @@ export const he: typeof en = {
   rvSlept: "המחשב נרדם מ-{a} עד {b}; הסבב המשיך.",
   // rule V: a round that is not whole
   rvBestOf: "הטוב מבין {n} מתוך {of} שנבדקו ב-{what}",
+  rvLostOf: "{n} מתוך {sent} הרצות בלי תוצאה: {why}",
+  rvLostAt: "כל {n} ההרצות ב-{column} {value} בלי תוצאה: {why}",
+  rvTwiceN: "{n} מהן נכשלו באותה צורה גם קודם",
   rvFailedOf: "{n} מתוך {sent} נכשלו: {reason}",
   rvFailedAt: "כל {n} הריצות ב-{column} {value} נכשלו: {reason}",
   rvFailedBoth: "שתי הריצות ב-{column} {value} נכשלו: {reason}",

@@ -986,6 +986,9 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
                            "other_tables": [],                 # (the route fills it: strip.same_place)
                            # of the values typed; `more`: those tried beside them, told apart
                            "tried": {"n": sp.inside if sp else n, "of": sp.sets if sp else None, "more": max(0, n - sp.inside) if sp else 0}}
+    # what the headline counts goes with it: a line or a button beside it asked at another moment said other numbers (6 of 14 beside 9 of 14)
+    miss = next((w for w in a.get("warnings") or [] if w["code"] == "runs_missing"), None)
+    out["counted"] = {**{k: (a.get("computed_on") or {}).get(k) for k in ("sent", "back", "have", "table")}, "missing": miss} if "computed_on" in a else None
     fair = _unequal(r)
     out["tried"]["said"] = next((x for x in out["facts"] if x["code"].startswith(("tried", "combinations"))), said("tried", n=out["tried"]["n"], of=out["tried"]["of"]) if out["tried"]["of"] else None)       # (J26: both counts, named)
     out["facts"] = [*out["facts"], *([fair] if fair else [])]

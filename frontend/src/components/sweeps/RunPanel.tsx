@@ -174,7 +174,7 @@ function useStopped(k: number, table: TableState): Stop {
   const none = nx?.kind === "none" && !table.next.busy ? (nx.code === "none_counted" ? t("rvNoneCounted") : noNext(t, study, nx.error)) : "";         // the server cannot make the round: it says why
   const used = nx?.kind === "exhausted" && !table.next.busy;                   // said in the table, with what to do
   const stopped = miss.length ? t("rcMissingTitle", { k }) : first ? saidText(t, "check", first)
-    : known && (nx.problem_count > 0 || !nx.counts.runs) ? (nx.problem_count > 0 ? t("rnBlocked") : nx.held && nx.held.runs === nx.total ? t("rvAllHeld", { k: nx.held.rounds.join(", ") }) : t("rtNoneTicked")) : used ? nx.unsent ? t("rtUnsent", { k: nx.unsent.round, n: nx.unsent.runs }) : aroundSaid(t, nx.around) || t("rtExhausted") : none;
+    : known && (nx.problem_count > 0 || !nx.counts.runs) ? (nx.problem_count > 0 ? t("rnBlocked") : nx.held && nx.held.runs === nx.total ? t("rvAllHeld", { k: nx.held.rounds.join(", ") }) : t("rtNoneTicked")) : used ? nx.unsent ? t("rtUnsent", { k: nx.unsent.round, n: nx.unsent.runs }) : aroundSaid(t, nx.around) || (nx.rest ? t(nx.rest.how === "typed" ? "rtRestTyped" : "rtRest", { n: nx.rest.n }) : t("rtExhausted")) : none;
   return { miss, stopped, quiet: miss.length > 0 || elsewhere.length > 0 || ((used || !!none) && table.view === "next"), elsewhere };
 }
 
@@ -314,7 +314,7 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
   const typed = !running && !left && (!first && !again || outdated) ? nx?.typed : null;
   const runs = nx && nx.total > 0 && !running ? c!.runs + (nx.rows.filter((r) => r.off).length - nx.rows.filter((r) => offNow.has(r.n)).length) : null, round = nx?.round || k;
   // nothing but a written round is left to run: it is this round, and its button is beside the line that says so
-  const title = written ? t("rvTitleRuns", { k: written.round, n: fmtInt(written.proposals.length, lang) }) : away && running ? t("rvTitleAway") : running ? (p?.starting ? t("rvTitleStarting") : t("rvTitleNow", { k })) : look ? t(look.back ? "rvLookingPart" : "rvLooking", { k: look.round, n: fmtInt(look.back, lang), of: fmtInt(look.sent, lang), s: look.seconds }) : miss.length ? t("rcMissingTitle", { k }) : left ? t(cut?.why === "closed" ? "rvTitleClosed" : cut?.why === "not_started" ? "rvTitleNotStarted" : cut?.why === "disk_full" ? "rvTitleDisk" : "rvTitleStopped", { k: cut?.round ?? round })
+  const title = written ? t("rvTitleRuns", { k: written.round, n: fmtInt(written.proposals.length, lang) }) : away && running ? t("rvTitleAway") : running ? (p?.starting ? t("rvTitleStarting") : t("rvTitleNow", { k: now?.round ?? k })) : look ? t(look.back ? "rvLookingPart" : "rvLooking", { k: look.round, n: fmtInt(look.back, lang), of: fmtInt(look.sent, lang), s: look.seconds }) : miss.length ? t("rcMissingTitle", { k }) : left ? t(cut?.why === "closed" ? "rvTitleClosed" : cut?.why === "not_started" ? "rvTitleNotStarted" : cut?.why === "disk_full" ? "rvTitleDisk" : "rvTitleStopped", { k: cut?.round ?? round })
     : !runs ? t("rcRoundN", { k: round }) : runs === 1 ? t("rvTitleOne", { k: round }) : t("rvTitleRuns", { k: round, n: fmtInt(runs, lang) });
   const time = before(t, nx?.estimate);
   const back = cut ? { n: cut.back, of: cut.sent } : left && report?.round === round ? { n: report.back, of: report.sent } : null;
@@ -328,7 +328,7 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
             : left ? back && <p className="rn-why rn-came-back">{t("rvBack", { n: fmtInt(back.n, lang), of: fmtInt(back.of, lang) })}{cut?.why === "disk_full" ? `. ${t("rvMakeRoom")}` : time && ` · ${time}`}</p>
               : !setup.length && !!c?.runs && <RoundMath nx={nx!} all={!stopped && (first || goal) && !tryFirst ? first || !!nx!.start ? "start" : "left" : null} />}
         </div>
-        <RunButtons k={round} none={!!written || !!look} first={first} stopped={stopped} runs={runs} left={left} shown={known ? nx.proposal : undefined} quiet={tryFirst || goalFirst || toAdd}
+        <RunButtons k={round} none={!!written || !!look || (nx?.kind === "exhausted" && !!nx.rest?.how && !left)} first={first} stopped={stopped} runs={runs} left={left} shown={known ? nx.proposal : undefined} quiet={tryFirst || goalFirst || toAdd}
           tryOne={<TryOne table={table} missing={miss.length > 0} main={tryFirst} onTried={onTried} />}
           more={<MoreMenu s={more} table={table} running={running || !!look} sent={sent} any={!!study.history?.length || !!p?.points.length || !!p?.error} />} />
       </div>
@@ -377,7 +377,7 @@ function RoundMath({ nx, all }: { nx: NextTable; all: "start" | "left" | null })
   const leftSaid = mine && l ? (l.all ? t("rvLeftOf", { n }) : t("rvLeftSome", { n, of: fmtInt(l.rest.sets, lang) })) : "";
   const said = [part || leftSaid ? part || leftSaid : a?.mode === "one" && a.values ? (!a.best ? t("rvAroundThis", { n, set: marked`\u2066${setWords(a.values)}\u2069` }) : c.sets === 1 ? t("rvAroundOne") : t("rvAround", { n }))
     : a?.mode === "several" && way === "near" && a.of.length + a.more > 1 ? t("rvAroundFew", { n, m: a.of.length + a.more }) : way === "near" ? t("rvNear", { n }) : way === "pool" ? t("rvPool", { n }) : way === "typed" ? t("rvTyped", { n }) : c.sets === 1 ? t("rxOneSet") : t("rxSets", { sets: n }),
-    ...(whole && times > 1 && nx.tables.length > 1 ? [t("rxTimesTables", { n: fmtInt(times, lang), t: nx.tables.length })] : whole && times > 1 && held.length ? [held.length === 1 ? t("rxTimesCol", { n: fmtInt(times, lang), col: marked`\u2068${held[0]}\u2069` }) : t("rxTimesMany", { n: fmtInt(times, lang), cols: marked`\u2068${held.join(", ")}\u2069` })] : []),
+    ...(whole && times > 1 && nx.tables.length > 1 ? [times === nx.tables.length ? t("rxTimesTabs", { t: nx.tables.length }) : t("rxTimesTables", { n: fmtInt(times, lang), t: nx.tables.length })] : whole && times > 1 && held.length ? [held.length === 1 ? t("rxTimesCol", { n: fmtInt(times, lang), col: marked`\u2068${held[0]}\u2069` }) : t("rxTimesMany", { n: fmtInt(times, lang), cols: marked`\u2068${held.join(", ")}\u2069` })] : []),
     ...(whole && seeds > 1 ? [t("rxTimesSeeds", { n: fmtInt(seeds, lang) })] : [])];
   const time = before(t, nx.estimate);
   return <p className="rn-why rc-math" title={a?.mode === "several" && a.of.length ? t("rvAroundFewTip", { n: a.of.length + a.more, list: a.of.map((x) => setWords(x.values)).join(" · ") }) : undefined} data-runs={c.runs} data-sets={c.sets}>{said.join(" × ")}{time && <> · <span className="rn-time">{time}</span></>}

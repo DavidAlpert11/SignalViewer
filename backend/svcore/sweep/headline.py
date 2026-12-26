@@ -54,6 +54,8 @@ class _Head:
         self.warn = {w["code"]: w for w in reversed(a.get("warnings") or [])}
         self.can_run = bool(study is not None and study.launcher.submit)
         self._failed: Any = self
+        # a screen of one table of several counts that table's runs: it says which
+        self.name = str(table.name or table.id) if study is not None and table is not None and len(study.tables) > 1 else ""
 
     # ---- what is known of the runs
     @property
@@ -215,27 +217,33 @@ class _Head:
 
     def so_far(self) -> Dict[str, Any]:
         w = self.warn["so_far"]
-        far = said("h_so_far", k=w["back"], of=w["sent"])
+        far = said("h_so_far_of", k=w["back"], of=w["sent"], name=self.name) if self.name else said("h_so_far", k=w["back"], of=w["sent"])
         if not self.c["best"]:
             return {"title": far, "lines": []}
         s = self.star()
         return {**s, "mark": "none", "lines": [_line([*self.value(s["title_set"]), *self.turns(s["place"])]), _line([far])]}
 
     def why(self, lost: int) -> List[Optional[Dict[str, Any]]]:
-        """The program's own reason for the runs that failed, and what they have in common."""
-        f = self.failed
-        if f is None or not f["reason"] or f["round"] not in self.warn["runs_missing"]["rounds"]:         # (of a round that is not counted)
+        """Why the runs that did not come back did not: each reason with how many of them it is true of, and what they have in common."""
+        from svcore import counted, whole
+        if self.study is None or self.p.raw is None or self.p.counting is None or self.p.rows is None:
             return []
-        reason, at = str(f["reason"]).strip().rstrip("."), f["at_values"]
-        if at is not None:
-            text = said("h_all_at_2" if at["n"] == lost == 2 else "h_all_at" if at["n"] == lost else "h_some_at", k=at["n"], column=at["column"], among=at["values"], reason=reason, **({} if at["n"] == lost else {"now": f["round"]}))
-        elif len(f["reasons"]) > 1:
-            text = said("h_reasons", reason=reason, k=f["reasons"][0]["n"], more=len(f["reasons"]) - 1)
-        elif f["n"] < lost:                              # (the last round's: the others, of rounds before it, have reasons of their own)
-            text = said("h_reason_some", k=f["n"], reason=reason)
+        try:
+            groups = whole.reasons_of(whole.why_missing(self.study, [x for _, x in counted.missing(self.p.raw, self.p.counting, self.p.rows)]))
+        except Exception:      # noqa: BLE001 - only the program's reason is lost with it
+            groups = []
+        if not groups:
+            return []
+        items, f = whole.reasons_said(groups), self.failed
+        mine = f if f is not None and f["n"] == lost == sum(g["n"] for g in groups) else None         # (the last round's failures are all that lack a result here)
+        at = mine["at_values"] if mine else None
+        if mine is None or at is None or at["n"] != lost:
+            text = said("h_why", items=items)
+        elif mine["one"]:
+            text = said("h_all_at_2" if lost == 2 else "h_all_at", k=lost, column=at["column"], among=at["values"], reason=str(mine["reason"]).strip().rstrip("."))
         else:
-            text = said("h_reason", reason=reason)
-        return [text, said("h_again") if f["twice"] or f["again"] else None]
+            text = said("h_all_at_why", k=lost, column=at["column"], among=at["values"], items=items)
+        return [text, said("h_again") if mine and (mine["twice"] or mine["again"]) else None]
 
     def rest(self) -> Dict[str, Any]:
         """The best of what did come back, or that there is none."""
@@ -252,7 +260,7 @@ class _Head:
         lost, other = w["sent"] - w["back"], self.unmatched(w)
         of = self.a["computed_on"]["sent"]               # of the whole study, as "384 of 480 came back" beside it - not of the rounds that lack some
         on = w["rounds"] if len(self.a["computed_on"]["rounds"]) > len(w["rounds"]) == 1 else []          # of one round, while others came back whole
-        return {"title": said("h_missing" if lost != 1 else "h_missing1", k=lost, of=of) if not on else
+        return {"title": said("h_missing_of" if lost != 1 else "h_missing1_of", k=lost, of=of, name=self.name) if self.name else said("h_missing" if lost != 1 else "h_missing1", k=lost, of=of) if not on else
                 said("h_missing_in" if lost != 1 else "h_missing1_in", k=lost, of=of, now=on[0]),
                 "lines": [x for x in (_line([*self.why(lost), said("h_and_unmatched", k=other) if other else None]), self.rest()) if x["parts"]]}
 

@@ -18,6 +18,7 @@ export const en = {
   rxAfterTitle: "The rounds after this one",
   rxSets: "{sets} combinations",
   rxOneSet: "1 combination",
+  rxTimesTabs: "{t} tables",
   rxTimesTables: "{n} scenarios over {t} tables",
   rxTimesCol: "{n} values of {col}",
   rxTimesMany: "{n} combinations of {cols}",
@@ -131,6 +132,9 @@ export const en = {
   rvSlept: "The PC slept from {a} to {b}; the round went on.",
   // rule V: a round that is not whole
   rvBestOf: "Best of the {n} of {of} checked at {what}",
+  rvLostOf: "{n} of {sent} runs gave no result: {why}",
+  rvLostAt: "All {n} runs at {column} {value} gave no result: {why}",
+  rvTwiceN: "{n} of them failed the same way before",
   rvFailedOf: "{n} of {sent} failed: {reason}",
   rvFailedAt: "All {n} runs at {column} {value} failed: {reason}",
   rvFailedBoth: "Both runs at {column} {value} failed: {reason}",

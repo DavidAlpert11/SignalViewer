@@ -49,8 +49,8 @@ export function RunButtons({ k, first, stopped, runs, left, shown, tryOne, more,
     <div className="rn-go">
       {p?.running ? <button className="btn outline lp-stop-now" title={t("rvStopTip")} onClick={() => { void loopAct(t, "stop_now"); }}>{t("rvStop")}</button> : <>
         {/* the classes of the two buttons this one was (Send round 1, Next round): the tests and the guide's links know them */}
-        {!none && <button className={`btn ${p?.converged || quiet ? "outline" : "primary"} rc-run lp-next${first ? " su-send-btn" : ""}`} disabled={!!stopped || (!first && noLoop)}
-          data-runs={runs ?? ""} title={stopped || (first ? undefined : why)} onClick={() => { void loopAct(t, "next", shown); }}>
+        {!none && <button className={`btn ${p?.converged || quiet ? "outline" : "primary"} rc-run lp-next${first ? " su-send-btn" : ""}`} disabled={!!stopped || (!first && !left && noLoop)}
+          data-runs={runs ?? ""} title={stopped || (first || left ? undefined : why)} onClick={() => { void loopAct(t, "next", shown); }}>
           {!runs ? t("rcRun", { k }) : left ? (runs === 1 ? t("rvGoOnOne") : t("rvGoOn", { n })) : runs === 1 ? t("rnRunOne") : t("rnRunN", { n })}</button>}
         {tryOne}
       </>}

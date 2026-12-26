@@ -262,6 +262,16 @@ def last_said(s: studies.Study) -> Optional[Dict[str, Any]]:
     return {"round": r.round, "sent": len(states), "back": states.count("done"), "stopped": bool(L._read_record(L.round_dir(s, r)).get("stopped_at"))}
 
 
+def _error_now(s: studies.Study) -> str:
+    """How the last start ended, while it is still so: "No run of round 1 gave a result" is not said once some of it came back (sent again, read later)."""
+    text = ERRORS.get(_key(s), "")
+    m = _NONE_BACK.match(text)
+    if m and any(r.round == int(m[1]) and any(p.state == "done" for p in r.proposals) for r in s.history):
+        ERRORS.pop(_key(s), None)
+        return ""
+    return text
+
+
 def _looking(s: studies.Study) -> Optional[Dict[str, Any]]:
     """The last round, while results of it may still land: {round, sent, back, seconds}. Until then nothing is said to have given no result."""
     last = last_said(s)
@@ -651,7 +661,7 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
     stale = _changes_of(b) if b and not round_edit.fits(s, up.round, up.proposal) else 0
     if up.kind == "exhausted":
         return {**out, "kind": "exhausted", "round": up.round, "stale": stale, "complete": whole.offered(s), "around": around.look(s) if s.history and around.asked(s) else None,
-                "left": typed_left.left(s) if s.history else None, "way": next_settings(s)["strategy"], "unsent": _unsent(s), "short": whole.short_said(s)}
+                "left": typed_left.left(s) if s.history else None, "way": next_settings(s)["strategy"], "unsent": _unsent(s), "short": whole.short_said(s), "rest": _rest(s)}
     rs = rs if rs is not None else round_edit.rows(up.study, up.runs, None)
     n = round_edit.counts(rs)
     apart = _held(up, rs)
@@ -678,6 +688,27 @@ def _unsent(s: studies.Study) -> Optional[Dict[str, int]]:
     from svcore import counted
     r = s.history[-1] if counted.written(s) else None
     return None if r is None else {"round": r.round, "runs": len(r.proposals)}
+
+
+def _rest(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """The way chosen has nothing new - and of the values typed some never ran: {n: how many (as Columns counts them), how: "typed" - the next of the values
+    typed are they; "missing" - they were sent and cut off, rounds}. None: every one ran."""
+    from svcore import run_pool
+    try:
+        pool = run_pool.summary(s)
+    except (run_pool.PoolError, ValueError):
+        return None
+    n = pool.get("not_run_runs")
+    if not n:
+        return None
+    if next_settings(s)["strategy"] != "pool" and pool.get("remaining_runs"):
+        return {"n": n, "how": "typed"}
+    rounds = [r.round for r in s.history if r.round not in studies.round_choice(s, "left_out") | studies.round_choice(s, "not_counted")]
+    try:
+        lost = whole.lost_runs(s, rounds)
+    except (sweeps_common.StudyError, ValueError):
+        lost = []
+    return {"n": n, "how": "missing", "rounds": rounds, "runs": len(lost)} if lost else {"n": n, "how": None}
 
 
 def _held(up: Upcoming, rs: List[round_edit.Row]) -> Optional[Dict[str, Any]]:
@@ -1060,10 +1091,10 @@ def _some_runs(s: studies.Study) -> Any:
     return s, r, pick
 
 
-def run_again(s: studies.Study, rounds: Sequence[int]) -> Dict[str, Any]:
+def run_again(s: studies.Study, rounds: Sequence[int], table: Optional[str] = None) -> Dict[str, Any]:
     """*Run the N that are missing*: the runs of these rounds that have no result (whole.lost_runs), each once, in the background - of one round
     in that round, of several as a round of their own. {again: how many}."""
-    todo = whole.lost_runs(s, rounds)
+    todo = whole.lost_runs(s, rounds, table)
     if not todo:
         raise L.LauncherError("Every run of these rounds has its result: there is nothing to send again.")
     r = next((x for x in s.history if x.round == rounds[0]), None)
@@ -1071,11 +1102,11 @@ def run_again(s: studies.Study, rounds: Sequence[int]) -> Dict[str, Any]:
         want = {studies.same_run(studies.Proposal(table=t, values=v)) for t, v in todo}
         ids = {p.run_id for p in r.proposals if studies.same_run(p) in want}
         return {**send(s, lambda: L.rerun_failed(s, r.round, only=ids)), "again": len(ids)}
-    start_background(s, "next", None, manual={"failed": {"rounds": list(rounds)}})
+    start_background(s, "next", None, manual={"failed": {"rounds": list(rounds), **({"table": table} if table else {})}})
     return {"round": None, "again": len(todo)}
 
 
-def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]] = None, again: bool = False, rounds: Optional[Sequence[int]] = None) -> Dict[str, Any]:
+def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]] = None, again: bool = False, rounds: Optional[Sequence[int]] = None, table: Optional[str] = None) -> Dict[str, Any]:
     """SC: run the missing scenarios - every set that ran some scenarios and not others gets the rest (only: just these
     sets), one round, reason "missing". again: *Run them again* - the runs that were sent and gave no result instead (a
     crash is not a scenario nobody asked for); rounds: of these rounds alone, each combination once."""
@@ -1084,7 +1115,7 @@ def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]]
         if again and rounds:
             f = whole.failures(s, round_=rounds[0]) if len(rounds) == 1 else None
             spent = {json.dumps(x, sort_keys=True, default=str) for x in ((f or {}).get("twice") or {}).get("combinations") or []}
-            todo = [(t, v) for t, v in whole.lost_runs(s, rounds)
+            todo = [(t, v) for t, v in whole.lost_runs(s, rounds, table)
                     if json.dumps(whole._common(s, studies.Proposal(table=t, values=v)), sort_keys=True, default=str) not in spent]
         else:
             todo = scenarios.failed_runs(s, only=only) if again else scenarios.missing_runs(s, only=only)
@@ -1321,7 +1352,7 @@ def _chosen_round(s: studies.Study, strategy: Optional[str] = None, manual: Opti
     if manual and manual.get("failed"):            # ... or those that failed, again
         k = max((r.round for r in s.history), default=0) + 1
         of = manual["failed"]
-        return missing_round(s, k, of if isinstance(of, list) else None, again=True, rounds=of.get("rounds") if isinstance(of, dict) else None)
+        return missing_round(s, k, of if isinstance(of, list) else None, again=True, rounds=of.get("rounds") if isinstance(of, dict) else None, table=of.get("table") if isinstance(of, dict) else None)
     if manual and manual.get("samples"):           # MC: more samples for the leaders (or the sets given)
         k = max((r.round for r in s.history), default=0) + 1
         given = manual.get("samples") if isinstance(manual.get("samples"), list) else None
@@ -2429,6 +2460,7 @@ def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = 
 
 
 ERRORS: Dict[str, str] = {}
+_NONE_BACK = re.compile(r"No run of round (\d+) gave a result")
 
 
 def stop(s: studies.Study, now: bool = False) -> None:
@@ -2733,8 +2765,9 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     now = goal_of(s)
     round_now = _now_or_none(s) if running_now else None
     # pressed, and the round is still being made: what is there is the one before it, which has ended (its point is there)
-    starting = running_now and busy(s) and not L.running(s) and bool(s.history) and (
-        L.only_written(s, s.history[-1]) or any(p.get("round") == s.history[-1].round for p in points(s)))
+    # (or runs of an earlier round are about to be sent again: the last one is not what runs)
+    starting = running_now and not L.running(s) and (_key(s) in _SENDING or busy(s) and bool(s.history) and (
+        L.only_written(s, s.history[-1]) or any(p.get("round") == s.history[-1].round for p in points(s))))
     if starting:
         round_now = None
     ranked: Dict[str, Any] = {}
@@ -2748,7 +2781,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     done = converged(pts, s) and not changed
     look = None if running_now else _looking(s)
     reason = ("running" if running_now else said if said else "exhausted" if last and last.get("exhausted")
-              else "converged" if done else "error" if _key(s) in ERRORS and not look else "stopped" if pts else "")
+              else "converged" if done else "error" if _error_now(s) and not look else "stopped" if pts else "")
     target_was = target_of(s)[1]
     # the columns varied changed since the last round's best was found: that set is not a set of the study now
     best = None if not last or last["values"] is None or changed else named_values(last["values"], s)
@@ -2765,7 +2798,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     return {"study": s.name, "round": round_now["round"] if round_now else s.history[-1].round if s.history else 0, "running": running_now, "runner": other, "starting": starting,
             "converged": (reason == "converged" or (said is None and done)) and not changed,
             "exhausted": bool(last and last.get("exhausted")), "state": reason,
-            "last": last_said(s), "error": "" if look else ERRORS.get(_key(s), ""), "arriving": bool(L.looking(s)), "looking": look,      # the page looks again by itself, and says so
+            "last": last_said(s), "error": "" if look else _error_now(s), "arriving": bool(L.looking(s)), "looking": look,      # the page looks again by itself, and says so
             "written": None if running_now else L.written_now(s),       # a round nobody sent, and how many of its results are there all the same
             "again": nothing_back(s),            # the next press sends the last round again (none of it came back)
             "outdated": not running_now and outdated(s),             # ... made anew: its columns are not the study's any more

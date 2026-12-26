@@ -45,7 +45,9 @@ def test_runs_that_never_started_did_not_fail(tmp_path):
     from svcore.sweep.from_study import conclusion_of_study
     path = _stopped_at_once(tmp_path)
     assert whole.failures(S.load(path)) is None
-    assert "stopped before" not in json.dumps(conclusion_of_study(S.load(path))["head"])
+    # (said as what became of them, with how many - never quoted as words of the program)
+    why = [p for x in conclusion_of_study(S.load(path))["head"]["lines"] for p in x["parts"] if p["code"] == "h_why"]
+    assert why and {x["code"].removesuffix("_1") for x in why[0]["args"]["items"]} <= {"r_not_started", "r_stopped"} and '"' not in why[0]["text"]
 
 
 def test_a_combination_that_never_ran_is_no_error(tmp_path):
