@@ -120,7 +120,7 @@ export function globeNames(cz: C, w: Widget, inp: NamesInput): () => void {
   const he = inp.lang === "he";
   const fill = cz.Color.fromCssColorString(inp.ink.name), halo = cz.Color.fromCssColorString(inp.ink.nameHalo).withAlpha(1);
   const countryFill = cz.Color.fromCssColorString(inp.ink.country);
-  const fonts = { big: `600 12px ${inp.family}`, small: `400 11px ${inp.family}`, country: `600 11px ${inp.family}` };
+  const fonts = { big: `600 12px ${inp.family}`, small: `600 11px ${inp.family}`, country: `600 11px ${inp.family}` };
   const measure = document.createElement("canvas").getContext("2d");
   const widths = new Map<string, number>();
   const widthOf = (font: string, text: string) => {
@@ -187,7 +187,7 @@ export function globeNames(cz: C, w: Widget, inp: NamesInput): () => void {
         if (!cz.Cartesian3.equalsEpsilon(have.label.position, pos, 0, 0.5)) { have.label.position = pos; if (have.dot) have.dot.position = pos; changed = true; }
         continue;
       }
-      const label = labels.add({ position: pos, text: visualOrder(c.text), font: c.font, fillColor: c.place ? fill : countryFill, outlineColor: halo, outlineWidth: 3,
+      const label = labels.add({ position: pos, text: visualOrder(c.text), font: c.font, fillColor: c.place ? fill : countryFill, outlineColor: halo, outlineWidth: 2.5,
         style: cz.LabelStyle.FILL_AND_OUTLINE, verticalOrigin: cz.VerticalOrigin.CENTER,
         horizontalOrigin: c.place ? cz.HorizontalOrigin.LEFT : cz.HorizontalOrigin.CENTER, pixelOffset: new cz.Cartesian2(c.place ? 6 : 0, 0),
         disableDepthTestDistance: Number.POSITIVE_INFINITY });

@@ -82,3 +82,22 @@ def test_the_drawn_tiles_kept_on_the_disk_have_a_limit(ortho, monkeypatch):
     tiles._tidy_drawn()
     left = sorted(os.listdir(folder))
     assert len(left) == 4 and left == ["6.jpg", "7.jpg", "8.jpg", "9.jpg"]                             # the oldest went
+
+
+def test_a_map_filling_up_leaves_the_app_answering(ortho, monkeypatch):
+    """Thirty tiles asked for at once: something else that needs a thread of the common pool is answered at once (it waited 8 s and more)."""
+    import asyncio
+    import time
+
+    from app.routes.maps import map_tile
+    monkeypatch.setattr(basemap, "render_tile", lambda *a, **k: time.sleep(0.15) or b"x")
+
+    async def both():
+        many = [asyncio.create_task(map_tile("offline_land", 12, 2400 + k, 1600, hd=1)) for k in range(30)]
+        await asyncio.sleep(0.05)
+        t = time.monotonic()
+        await asyncio.to_thread(lambda: None)
+        took = time.monotonic() - t
+        await asyncio.gather(*many)
+        return took
+    assert asyncio.run(both()) < 0.5 and tiles.PENS <= 4

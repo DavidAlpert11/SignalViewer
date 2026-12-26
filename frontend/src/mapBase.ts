@@ -1,4 +1,4 @@
-/* O1: which map layer is really drawn. "Automatic" is the offline map the app draws from bundled
+/* O1: which map layer is really drawn. "auto" (nobody chose) is the offline map the app draws from bundled
    data - nothing leaves the PC unless an online layer is chosen by hand. With "Never use the
    network" (Settings, or SV_OFFLINE=1 for the app) an online layer falls back to the offline map;
    the backend refuses to download in that case too (app/tiles.py). */
@@ -27,8 +27,15 @@ export function effectiveBase(chosen: GeoBase, networkOff: boolean): Exclude<Geo
   return chosen;
 }
 
-/** What a picture or a page is drawn on: the drawn ground says "+photo" when a real photo on this computer may lie over it. */
-export const withPhoto = (b: string, on: boolean): string => (on && isOwnBase(b) ? `${b}+photo` : b);
+/** What a picture or a page is drawn on: the realistic ground says "+photo" when a real photo on this computer may lie over it. */
+export const withPhoto = (b: string, on: boolean): string => (on && b === "land" ? `${b}+photo` : b);
+
+/** What a report's map is drawn on: the drawing, whatever ground the app shows - made-up fields and roofs are in a report only where its
+ *  author wrote `landscape` in the map's reference (its caption then says so). An online or own map chosen by hand stays. */
+export function reportBase(landscape: boolean): string {
+  const st = useApp.getState(), b = effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced);
+  return landscape ? withPhoto("land", st.geoPhoto) : isOwnBase(b) ? "offline" : b;
+}
 
 /** A saved layer value this version knows (sessions, the UI's settings). */
 export const knownBase = (b: unknown): b is GeoBase => typeof b === "string" && ((GEO_BASES as string[]).includes(b) || /^my:[\w-]+$/.test(b));

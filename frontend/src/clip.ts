@@ -7,6 +7,7 @@
  * CP3: with the Signal Viewer user macro (Settings; Confluence Data Center keeps the HTML macro off) text/plain is
  * {signalviewer:file=...}, pasted with Insert > Markup.
  */
+import { globeShot } from "./globeBridge";
 import { api } from "./api";
 import { pickPath, rangeKey, useApp, type Plot, type Tab } from "./store";
 import { translate } from "./i18n";
@@ -149,7 +150,7 @@ if (typeof window !== "undefined") window.addEventListener("drop", () => { dropI
 function pictureOf(ids: string[], title: string): string {
   const parts = [`<h3>${title.replace(/[<&]/g, (c) => (c === "<" ? "&lt;" : "&amp;"))}</h3>`];
   for (const id of ids) {
-    const cvs = [...document.querySelectorAll<HTMLCanvasElement>(`[data-plot="${id}"] canvas`)].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+    const cvs = globeShot.get(id)?.() ?? [...document.querySelectorAll<HTMLCanvasElement>(`[data-plot="${id}"] canvas`)].sort((a, b) => b.width * b.height - a.width * a.height)[0];
     if (!cvs) continue;
     try {
       parts.push(`<p><img alt="${title.replace(/"/g, "&quot;")}" width="${Math.min(900, cvs.clientWidth || cvs.width)}" src="${cvs.toDataURL("image/png")}"></p>`);

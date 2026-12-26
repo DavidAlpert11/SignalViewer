@@ -375,11 +375,9 @@ def menu_item(pg, label):
         openers = pg.locator(".menu.ctx:not(.sub) .menu-subwrap > button[aria-haspopup=menu]")
         for i in range(openers.count()):
             openers.nth(i).hover()
-            try:
-                pg.locator(".menu.ctx.sub button", has_text=label).first.wait_for(timeout=1500)
+            openers.nth(i).locator("xpath=..").locator(".menu.ctx.sub").wait_for()             # (this opener's own submenu, however long it takes)
+            if rows.count():
                 break
-            except Exception:
-                continue
     rows.first.click()
 
 

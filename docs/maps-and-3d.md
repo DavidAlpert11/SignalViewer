@@ -32,9 +32,12 @@ OpenStreetMap from Geofabrik extracts (© OpenStreetMap contributors, ODbL). The
 from them (`backend/app/basemap.py`, cached in `~/.signalviewer/tiles`); the map shows the
 attribution. To refresh the data, run the tool again.
 
-**Landscape: a realistic ground from little data** (`backend/app/natural.py`, *Map* ▸ *Landscape*). What is real in it: the heights,
+**The landscape: a realistic ground from little data** (`backend/app/natural.py`, *Map* ▸ *Realistic*). What is real in it: the heights,
 the shore, lakes, rivers and main roads, where the towns and the glaciers are, and what covers the land. What is made up, by rules:
-everything finer - fields, trees, roofs, rock bands, dunes, small ridges between two known heights, waves. So it says *Drawn
+everything finer - fields, the grain of a town, rock bands, dunes, small ridges between two known heights, waves. Single things nobody
+surveyed (a field with its edge, a block of roofs) fade out as one comes near - full where a pixel is 5 m of ground, gone at 0.7 m, a
+town's made-up streets last, at 0.35 m - so
+that from near there is only plain ground, its relief and the real roads. So it says *Drawn
 landscape, not a photo* on the map and under a report's picture, nothing measures from it, and a town or a road is never drawn where
 the data has none. The data it needs (17.4 MB, `make_basemap.py --land`):
 
@@ -45,16 +48,16 @@ the data has none. The data it needs (17.4 MB, `make_basemap.py --land`):
 | `cover.webp`, `cover_red.webp` | 1.4 MB | trees, dryness, ice, how red a desert is, every 0.05° (Natural Earth I, land cover) |
 
 Every texture comes from the place's own coordinates, so a place looks the same every time, tiles meet without a seam, and from 300 km
-to a metre there is always something as fine as a pixel (tiles of 512 pixels down to zoom 20). A tile takes about 0.5 - 1.5 s of one core; the
+to a metre there is always something as fine as a pixel (tiles of 512 pixels down to zoom 20). A tile takes about 0.4 - 1.5 s of one core; the
 app draws on all cores but one, and keeps up to 300 MB of drawn tiles on the disk (the oldest go). It is shaded from the west, or from
 the east when the recording's own sun is there. Your own SRTM files (`~/.signalviewer/terrain`) give it real relief.
 
-On every picture of it stands *Illustrated ground: houses, fields and trees are not real* - also in a clean one, a saved one and a report.
+On every picture of it stands *Illustrated ground: houses, streets, fields, trees are not real* - also in a clean one, a saved one and a report.
 
 **What a height above the ground rests on** (`basemap.ground_and_step`: the height, and how far apart the source's heights are): a pack or the
 bundled Israel grid (139 m; its surroundings 557 m), your own `.hgt` files (30 - 90 m), Terrain Tiles kept before, else the world's (3.7 km).
 Further apart than 1 km it is *coarse*, and whatever reads it says so (*above coarse terrain (3.7 km), approximate*); no takeoff, landing or
-place's height is worked out from it. The invented relief of *Landscape* is in its picture only, never in a height.
+place's height is worked out from it. The invented relief of the landscape is in its picture only, never in a height.
 
 **A real photo that is already on this computer** (`backend/app/photo.py`) lies over the drawn ground by itself where it covers the
 place, with soft edges: an MBTiles of jpg / webp pictures in *My maps*, else satellite tiles seen before. Nothing is fetched for it;

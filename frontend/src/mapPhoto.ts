@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { useApp } from "./store";
 import { hintOnce } from "./hints";
-import { isOwnBase, effectiveBase } from "./mapBase";
+import { effectiveBase } from "./mapBase";
 import { useMyMaps } from "./mapLayers";
 
 export function useMapPhoto(at: { lat: number; lon: number } | null): string | null {
@@ -19,7 +19,7 @@ export function useMapPhoto(at: { lat: number; lon: number } | null): string | n
       if (gone) return;
       setFound({ key, src: d?.src ?? null });
       const st = useApp.getState(), off = st.offlineOnly || st.offlineForced;
-      if (d && !d.src && !off && isOwnBase(effectiveBase(st.geoBase, off)))
+      if (d && !d.src && !off && effectiveBase(st.geoBase, off) === "land")
         hintOnce("photo", "hintPhoto", { labelKey: "hintPhotoShow", run: () => useApp.setState({ geoBase: "satellite" }) });
     }).catch(() => { /* the drawn ground stays */ });
     return () => { gone = true; };
