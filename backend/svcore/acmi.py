@@ -51,6 +51,7 @@ class AcmiObject(TypedDict, total=False):
     kind: str
     color: str                    # "#rrggbb"
     group: str
+    placeless: bool               # nothing says where on the earth it was: drawn from 0, 0
     t: np.ndarray                 # seconds (the recording's own time)
     lat: np.ndarray               # degrees
     lon: np.ndarray               # degrees

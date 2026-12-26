@@ -18,7 +18,7 @@ export type ExampleId = "ardupilot" | "bench" | "servoStep" | "simVsFlight" | "g
 export type ExampleOpen = "study" | "sweep" | "summary" | "layout" | "files";
 /** P1: what an export of a map's objects reports: the rate used (lowered for a long recording) and the
  *  objects left out because they have no position (P2). */
-interface FlightExport { path: string; objects: number; size?: number; rate: number; lowered: boolean; leftOut: string[] }
+interface FlightExport { path: string; objects: number; size?: number; rate: number; lowered: boolean; leftOut: string[]; /** its place is not known: written from 0, 0, and the file says so */ placeless?: boolean }
 
 /** P3: a message type the firmware wrote with another length than its FMT (written), or unreadable. */
 export interface FaultyMessage {

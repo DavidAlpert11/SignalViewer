@@ -452,12 +452,12 @@ def tacview_csv(rec: "Recording", objects=None, folder: str = "tacview", rate: f
 def kml(rec: "Recording", objects=None, path: str = "flight.kml", rate: float = 10.0, places: Optional[Sequence[Dict]] = None) -> str:
     """The objects as one KML file for Google Earth (P1, 1.26): a timed track per object when the recording
     has real dates, else a line; `places`: [{name, lat, lon, alt?}] as points."""
-    from app.routes.export import acmi_objects
+    from app.routes.export import acmi_objects, said_title
     from svcore.acmi import fit_rate
     from svcore.kml import write_kml
     objs = acmi_objects(_scene_spec(rec, objects)["scene"]["objects"], rec._store)
     with open(path, "w", encoding="utf-8") as f:
-        f.write(write_kml(objs, places, rate=fit_rate(objs, rate), title=rec.name))
+        f.write(write_kml(objs, places, rate=fit_rate(objs, rate), title=said_title(rec.name, objs)))
     return path
 
 

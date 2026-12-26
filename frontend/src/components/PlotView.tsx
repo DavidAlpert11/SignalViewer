@@ -141,6 +141,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         : kind === "csv" ? await api.exportTacviewCsv(path, title, reqs, rate) : await api.exportKml(path, title, reqs, rate, placesSpec());
       const parts = [translate(lang, kind === "acmi" ? "acmiSaved" : kind === "csv" ? "tacviewCsvSaved" : "kmlSaved", { n: res.objects, path: res.path })];
       if (res.leftOut?.length) parts.push(translate(lang, "exportLeftOut", { list: res.leftOut.join(", ") }));
+      if (res.placeless) parts.push(translate(lang, "exportPlaceless"));
       if (res.lowered) parts.push(translate(lang, "exportRateLowered", { rate: Math.round(res.rate * 10) / 10 }));
       if (kind === "csv") parts.push(translate(lang, "tacviewCsvHowTo"));
       useApp.getState().toast({ kind: "info", text: parts.join(" ") });

@@ -40,10 +40,11 @@ def write_csvs(objects: Sequence[AcmiObject], folder: str, rate: float = 10.0,
     for r in rows:
         o = r["o"]
         model = MODELS.get(o.get("kind", ""), "C172")
-        base = f"{_safe(model)} ({_safe(str(o.get('name') or 'Object'))}) [{acmi_color(o.get('color', ''))}]"
+        who = _safe(str(o.get("name") or "Object") + (", place not known" if o.get("placeless") else ""))      # (a CSV has no room for a note: its name says it)
+        base = f"{_safe(model)} ({who}) [{acmi_color(o.get('color', ''))}]"
         k = used.get(base.lower(), 0) + 1
         used[base.lower()] = k
-        name = base if k == 1 else f"{_safe(model)} ({_safe(str(o.get('name') or 'Object'))} {k}) [{acmi_color(o.get('color', ''))}]"
+        name = base if k == 1 else f"{_safe(model)} ({who} {k}) [{acmi_color(o.get('color', ''))}]"
         path = os.path.join(folder, name + ".csv")
         head = "Time,Longitude,Latitude,Altitude" + (",Roll,Pitch,Yaw" if r["att"] is not None else "")
         lines = [head]
