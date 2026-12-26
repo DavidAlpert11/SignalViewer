@@ -14,6 +14,10 @@ export const loadCesium = () => (cesiumP ??= (async () => {
   (window as unknown as { CESIUM_BASE_URL: string }).CESIUM_BASE_URL = "/cesium/";
   const m = await import("cesium");
   m.Ion.defaultAccessToken = "";
+  // the browser has six connections to the app: with the ground's tiles on all of them, whatever else was asked waited behind them
+  // (and a closed map leaves these few to finish, not dozens)
+  const at = new URL(window.location.href);
+  m.RequestScheduler.requestsByServer[`${at.hostname}:${at.port || (at.protocol === "https:" ? 443 : 80)}`] = 4;
   cesiumNow = m;
   return m;
 })());
