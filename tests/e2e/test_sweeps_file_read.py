@@ -88,6 +88,49 @@ def test_what_can_be_read_in_two_ways_is_asked_and_answered_with_a_click(pg, tmp
     assert pg.evaluate(kraft) > 1000 and "2" in _plain(pg.locator("[data-testid=sw-read-as]").inner_text())
     _step(pg, "roles")
     assert pg.locator("tr[data-col='Kraft']").inner_text().startswith("Kraft [N]")
+    # Undo right after a reading takes the reading back, not the limit set before it; Redo reads it so again
+    pg.evaluate("window.__svSweeps.state().updateGoal({ conditions: [{ column: 'Kraft', op: '>=', value: 1100, mode: 'all' }] })")
+    _idle(pg)
+    pg.wait_for_timeout(1100)
+    pg.locator("[data-testid=sw-read-as] [data-act=file-read]").click()
+    pg.locator("[data-act=frd-mark]").select_option(".")
+    pg.locator("[data-act=frd-take]").click()
+    pg.wait_for_selector(".frd", state="detached")
+    pg.wait_for_function(f"() => ({kraft})() < 1000")
+    limits = "window.__svSweeps.doc().question.conditions.length"
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function(f"() => ({kraft})() > 1000")
+    assert pg.evaluate(limits) == 1
+    pg.keyboard.press("Control+y")
+    pg.wait_for_function(f"() => ({kraft})() < 1000")
+    assert pg.evaluate(limits) == 1
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function(f"() => ({kraft})() > 1000")
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function(f"() => {limits} === 0")
+
+
+def test_another_sheet_and_a_bound_that_meets_the_limit(pg, tmp_path):
+    import pandas as pd
+    with pd.ExcelWriter(tmp_path / "two.xlsx") as x:
+        pd.DataFrame({"duty": [1, 2, 3], "temp": [54.1, 66, 77]}).to_excel(x, sheet_name="Heater", index=False)
+        pd.DataFrame({"valve": ["A", "A", "A", "B", "B", "B"], "gap": [20, 30, 40] * 2, "leak": ["1.6", "<0.05", "0.2", "1.5", "0.1", "0.4"], "cycles": [39516, 42548, 28883, 9983, 24855, 21800],
+                      "remark": ["rerun"] + [None] * 5}).to_excel(x, sheet_name="Valves", index=False)
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _open_table(pg, tmp_path, "two.xlsx")
+    _step(pg, "roles")
+    pg.locator("[data-testid=sw-read-as] [data-act=file-read]").click()
+    pg.locator("[data-act=frd-sheet]").select_option("Valves")
+    pg.wait_for_selector("tr[data-col='leak']")
+    _idle(pg)
+    assert "filled in 1 of 6 runs" in pg.locator("tr[data-col='remark']").inner_text() and pg.locator("[data-testid=sw-not-numbers]").count() == 1
+    pg.evaluate("window.__svSweeps.state().updateGoal({ conditions: [{ column: 'leak', op: '<=', value: 0.3, mode: 'all' }], optimize: [{ column: 'cycles', direction: 'max', weight: 1 }] })")
+    _idle(pg)
+    pg.wait_for_selector("[data-testid=sw-not-numbers]", state="detached")                    # (it is judged: nothing of it is read as empty)
+    _step(pg, "results")
+    pg.wait_for_function("() => document.querySelector('.sw-flow[data-flow=results]').innerText.includes('42548')")
+    assert "are bounds" in pg.locator("[data-testid=sw-worth]").inner_text() or "is a bound" in pg.locator("[data-testid=sw-worth]").inner_text()
 
 
 def test_a_file_that_is_no_table_is_refused_in_the_language_of_the_page(pg, tmp_path):

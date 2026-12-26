@@ -12,7 +12,7 @@ import { freeColor, freeze, fromBrush, groupMask, setIds, upgradeGroups, type Gr
 import { create } from "zustand";
 import { getPrefValue } from "../prefs";
 import { sweepApi, type Role, type Scale, type SweepOpened, type TableRecipe } from "./api";
-import { notify } from "./notify";
+import { notify, notifyError } from "./notify";
 import { translate } from "../i18n";
 import { useApp } from "../store";
 import { decodeCol, whereMeasured } from "./decode";
@@ -20,7 +20,7 @@ import { filterParts, runsTabAsk } from "./tabs";
 import { emptyQuestion, emptyView, materialize, newGoal, normCenter, upgradeQuestion, type Answer, type Condition, type Filter, type GoalVariant, type LogEntry, type Question, type View } from "./model";
 import { changes, entry, withEntry, withIteration } from "./journal";
 import { isOwn, onStudy, putKept, type KeptStudy } from "./keptStudies";
-import { AXES_OFF_KEPT, ORDER_DEPTH, SETUP_KEY, UNDO_DEPTH, UNDO_MERGE_MS, UNDO_SAME_ACTION_MS, applySnap, changedKind, drawOf, emptyCommon, emptyHistory, fits, formulaColumns, memoryKey, onTable, recipeFiles, remember, savedHere, savedOf, setupHistory, snapOf, tableKey, wireQuestion, nextAxes } from "./studyState";
+import { AXES_OFF_KEPT, ORDER_DEPTH, SETUP_KEY, UNDO_DEPTH, UNDO_MERGE_MS, UNDO_SAME_ACTION_MS, applySnap, changedKind, drawOf, emptyCommon, emptyHistory, fits, formulaColumns, memoryKey, onTable, recipeFiles, remember, savedHere, savedOf, setupHistory, snapOf, tableKey, wireQuestion, nextAxes, readsBack, tablesRead } from "./studyState";
 import { savedNow } from "./renamed";
 import { FILE_NOTICE } from "./refused";
 import { isLost, onLostTable } from "./stillOpen";
@@ -33,6 +33,7 @@ let timer = 0;
 // active one still lands on its own study (else that study stays `evaluating` - the spinner, idle() - for ever)
 const evalSeq = new Map<string, number>();
 let seq = 0;
+let reading: Promise<void> | null = null;           // a step back that reads a file again: the next step waits for it
 let runsSeq = 0;           // the last refreshRuns asked for (an older answer is dropped)
 const reopened = new Set<string>();
 const samePath = (a: string, b: string): boolean => !!a && a.replace(/\\/g, "/") === b.replace(/\\/g, "/");
@@ -96,27 +97,31 @@ export const useSweeps = create<SweepsState>((set, get) => {
     return { studies, redoOrder: [], undoOrder: step === "new" ? [...st.undoOrder, key].slice(-ORDER_DEPTH) : st.undoOrder };
   });
   const forget = (x: Study): Study => ({ ...x, history: emptyHistory() });
-  /** the active table's own step back / again (the one Undo's order picks the table) */
-  const undoTable = () => {
-    const s = get().studies[get().active];
-    const snap = s?.history.past[s.history.past.length - 1];
-    if (!snap) return;
-    patch((x) => { const n = applySnap(x, snap); remember(n);
-      return { ...n, history: { past: x.history.past.slice(0, -1), future: [...x.history.future, snapOf(x)], kind: "", at: 0 } }; }, false);
-    refreshSummary();
-    get().evaluate();
-  };
-  const redoTable = () => {
-    const s = get().studies[get().active];
-    const snap = s?.history.future[s.history.future.length - 1];
-    if (!snap) return;
-    patch((x) => { const n = applySnap(x, snap); remember(n);
-      return { ...n, history: { past: [...x.history.past, snapOf(x)], future: x.history.future.slice(0, -1), kind: "", at: 0 } }; }, false);
-    refreshSummary();
-    get().evaluate();
+  /** the active table's own step back / again (the one Undo's order picks the table). A step that read a file otherwise reads it so again first: the
+   *  files are read, then the step is put back whole; when one cannot be read nothing changes, and it is said (`failed` puts the order back). */
+  const stepTable = (back: boolean, failed: () => void) => {
+    const s = get().studies[get().active], steps = back ? s?.history.past : s?.history.future, snap = steps?.[steps.length - 1];
+    if (!s || !snap) return;
+    const put = (now?: Map<string, SweepOpened>) => {
+      set((st) => ({ studies: st.studies.map((y) => {
+        if (y.tableId !== s.tableId) return y;
+        const kept = snapOf(y), n = applySnap(now ? tablesRead(y, now) : y, snap), { past, future } = y.history;
+        remember(n);
+        return { ...n, history: back ? { past: past.slice(0, -1), future: [...future, kept], kind: "", at: 0 } : { past: [...past, kept], future: future.slice(0, -1), kind: "", at: 0 } };
+      }) }));
+      refreshSummary();
+      get().evaluate();
+    };
+    const again = readsBack(s, snap);
+    if (!again.length) { put(); return; }
+    reading = (async () => {
+      const now = new Map<string, SweepOpened>();
+      for (const x of again) now.set(x.id, await sweepApi.readAs(x.id, x.path, x.read));
+      put(now);
+    })().catch((e) => { failed(); notifyError(e); }).finally(() => { reading = null; });
   };
   const ask = () => { window.clearTimeout(timer); askPending = true; timer = window.setTimeout(() => { askPending = false; get().evaluate(); }, 200); };
-  const readBy = (s?: Study) => (s ? [...s.question.conditions.map((c) => c.column), ...s.question.objectives.map((o) => o.column), s.question.goal?.column ?? ""].join("\n") : "");
+  const readBy = (s?: Study) => (s ? [...s.question.conditions.map((c) => `${c.column} ${s.tables?.some((x) => x.opened?.notNumbers) ? `${c.op} ${c.value}` : ""}`), ...s.question.objectives.map((o) => o.column), s.question.goal?.column ?? ""].join("\n") : "");
   const patchQ = (f: (q: Question) => Question) => {
     const was = readBy(get().studies[get().active]);
     patch((s) => ({ ...s, question: f(s.question) })); ask();
@@ -134,7 +139,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
     const w = wireQuestion(s);
     // SF-1: a run has no result when an output the goal or a limit reads is empty - not any column of the table
     const need = [...new Set([...s.question.conditions.map((c) => c.column), ...s.question.objectives.map((o) => o.column), ...(s.question.goal ? [s.question.goal.column] : [])])];
-    sweepApi.summary(s.tableId, w.roles, s.question.holdValues, { need, ...(w.cells || w.rowFilter ? { cells: w.cells, rowFilter: w.rowFilter, derived: w.derived } : {}) })
+    sweepApi.summary(s.tableId, w.roles, s.question.holdValues, { need, ...(s.summary.notNumbers || s.tables.some((x) => x.opened?.notNumbers) ? { judged: { goal: w.goal, objectives: w.objectives, conditions: w.conditions, derived: w.derived } } : {}), ...(w.cells || w.rowFilter ? { cells: w.cells, rowFilter: w.rowFilter, derived: w.derived } : {}) })
       .then((summary) => patch((x) => (x.tableId === s.tableId ? { ...x, summary } : x), false))
       .catch((e) => set({ error: (e as Error).message }));
   };
@@ -434,11 +439,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       // every table of the study this file is in: by itself, and joined with others
       const mine = s.tables.filter((tb) => recipeFiles(tb.recipe).includes(path)), now = new Map<string, SweepOpened>();
       for (const tb of mine) now.set(tb.id, await sweepApi.readAs(tb.id, path, read, "", add));
-      const r = now.get(s.tableId);
-      // (other names: other columns - each guessed anew where it is new)
-      const byName = new Map(s.columns.map((c) => [c.name, c]));
-      patch((x) => (x.tableId !== s.tableId ? x : { ...x, tables: x.tables.map((tb) => { const y = now.get(tb.id); return y ? { ...tb, recipe: y.recipe ?? tb.recipe, opened: { ...tb.opened, ...y, name: tb.opened.name } } : tb; }),
-        ...(r ? { rows: r.rows, head: r.head, columns: r.columns.map((c) => { const old = byName.get(c.name); return { ...c, guessRole: c.role, guessScale: c.scale, ...(old && old.kind === c.kind ? { role: old.role, scale: old.scale } : {}) }; }) } : {}) }), false);
+      patch((x) => (x.tableId !== s.tableId ? x : tablesRead(x, now)));
       refreshSummary();
       get().evaluate();
     },
@@ -531,6 +532,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
     deleteTemplate: async (name) => { set({ templates: (await sweepApi.deleteTemplate(name)).templates }); },
 
     undo: () => {
+      if (reading) { void reading.then(() => get().undo()); return; }
       // the newest step: the study file's, or a table's (that table shown first); steps of tables closed since are skipped
       const order = [...get().undoOrder];
       for (let key = order.pop(); key !== undefined; key = order.pop()) {
@@ -540,7 +542,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
           const i = get().studies.findIndex((x) => tableKey(x) === key && x.history.past.length > 0);
           if (i < 0) continue;
           if (i !== get().active) set({ active: i });
-          undoTable();
+          stepTable(true, () => set((st) => ({ undoOrder: [...st.undoOrder, key!], redoOrder: st.redoOrder.slice(0, -1) })));
         }
         set((st) => ({ undoOrder: order, redoOrder: [...st.redoOrder, key!].slice(-ORDER_DEPTH) }));
         return;
@@ -548,6 +550,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       set({ undoOrder: [] });
     },
     redo: () => {
+      if (reading) { void reading.then(() => get().redo()); return; }
       const order = [...get().redoOrder];
       for (let key = order.pop(); key !== undefined; key = order.pop()) {
         if (key === SETUP_KEY) {
@@ -556,7 +559,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
           const i = get().studies.findIndex((x) => tableKey(x) === key && x.history.future.length > 0);
           if (i < 0) continue;
           if (i !== get().active) set({ active: i });
-          redoTable();
+          stepTable(false, () => set((st) => ({ redoOrder: [...st.redoOrder, key!], undoOrder: st.undoOrder.slice(0, -1) })));
         }
         set((st) => ({ redoOrder: order, undoOrder: [...st.undoOrder, key!].slice(-ORDER_DEPTH) }));
         return;

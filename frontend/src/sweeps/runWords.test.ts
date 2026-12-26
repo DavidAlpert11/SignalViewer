@@ -19,7 +19,7 @@ it("a combination measured in part is listed after the ranked ones; one that gav
   const s = { view: {}, tables: [], question: { conditions: [], objectives: [] },
     answer: { counts: {}, sets: [col("a", [40, 60, 80, 100]), col("#rank", [NaN, 1, NaN, NaN]), col("#unknown", [1, 0, 0, 1]), col("#holds", [0, 1, 0, 0])] } } as never;
   const partly = { 0: { code: "h_only_at" }, 2: { code: "h_only_at" }, 3: { code: "h_only_none" } };
-  expect(firstFew(s, false, 5)).toEqual([1]);
+  expect(firstFew(s, 5)).toEqual([1]);
   expect(inPart(s, partly, [1], 3)).toEqual([{ set: 0, over: false }, { set: 2, over: true }]);
   expect(inPart(s, partly, [], 3)).toEqual([]);
 });

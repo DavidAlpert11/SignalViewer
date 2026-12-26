@@ -48,6 +48,7 @@ import pandas as pd
 from svcore import counted
 from svcore.formula import row_names
 from svcore.load_common import check_cancelled
+from svcore.sweep.bounds import bounded
 from svcore.sweep.derived import DerivedError, SET_OPS, hold_mask, is_text, row_formula, set_aggregate
 from svcore.sweep.numbers import in_order
 
@@ -169,7 +170,7 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
     outputs = [c for c in table.columns if roles.get(c) == "output"]
     if not params:
         raise QuestionError("Choose at least one parameter column.")
-    df = with_cells(table, q.get("cells"))
+    df = with_cells(bounded(table, q), q.get("cells"))
     cnt = counted.of_question(table, q)
     strict = (cnt is not None and cnt.found) or bool(q.get("strict"))       # W10: whose rounds, not which columns
     raw = df

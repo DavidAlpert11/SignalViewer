@@ -164,7 +164,7 @@ def analyse(df: pd.DataFrame, roles: Dict[str, str], top_sets: int = 5) -> Dict[
             d["failOn"] = 1 if _FAIL.search(c) else 0     # ok / success / pass: 0 is the failure
             fails[c] = f
         elif fin.any() and float(np.nanmax(y)) == float(np.nanmin(y)):
-            out["constant"].append(c)
+            out["constant"].append(c if fin.all() else f"{c} ({int(fin.sum())} / {len(y)})")
             continue
         else:
             d["mean"] = float(np.nanmean(y)) if fin.any() else None

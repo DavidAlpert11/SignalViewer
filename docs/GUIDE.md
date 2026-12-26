@@ -916,11 +916,14 @@ What can be read in two ways is **asked**, with a button for each; the one taken
 | `54.6%`, `1,234.5`, `3,5`, `(0.4)` for a minus | Numbers. `1.357` beside `978`, or `4,623` where commas may be either: asked, with both readings |
 | `11.62 ± 0.2`, `3.2 bar` | The number alone, and said; the unit goes to the column |
 | `-999` or `9999` among the results | Asked: was nothing measured there? Until you answer it is read as empty |
-| `n/a`, `FAIL`, `<0.5` among numbers | Not known: that combination is never the best and never "meets the limits". The row is said |
+| `n/a`, `FAIL` among numbers | Not known: that combination is never the best and never "meets the limits". The row is said |
+| `<0.05`, `>900` | A bound. Where it is sure to meet the limit, or to break it, it is judged so, and said; else, and for a goal, not known |
+| `yes` / `no`, `ja` / `nein` after the results | Not used. *Read as 1 for yes and 0 for no*, in the dialog, lets you set a limit on it |
 | `12 mm`, `14 mm` as the few values of an input | Stay labels, and that is said; *Read as numbers* is in the dialog |
 | A column that is mostly words | Stays words: no limit and no goal on it, and that is said |
 | No line of names | The columns are called column 1, column 2 …, no run is lost, and that is said |
-| Another table lower in the file, or more sheets in Excel | Only the first is read, and that is said. Put the other in a file of its own |
+| Another table lower in the file | Only the first is read, and that is said. Put the other in a file of its own |
+| More sheets in Excel | The first is read, and that is said. Choose another in the dialog |
 | More values than names in a line; no rows; a chosen row past the end; a letter, a web page or a PDF with a table's name | Refused: the message says what it is, or which line, and what to do |
 
 ### How do I compare several tables?

@@ -175,7 +175,7 @@ export function placesSaid(t: TFn, places: ConclusionPlace[]): string {
 /** How a place stands, short: beside its values in the list (the whole sentence is under the answer). */
 export function standsSaid(t: TFn, p: ConclusionPlace): string {
   const b = { hold: p.beside.hold, run: p.beside.run, all: p.beside.all };
-  return p.stands === "solid" ? t("rvStSolid", b) : p.stands === "single" ? t("rvStSingle", b) : p.stands === "edge" ? t("rvStEdge", b) : p.stands === "unknown" ? (p.short ? partsSaid(t, [p.short], true) : t("rvStUnknown", b)) : said(t, p.said);
+  return p.stands === "solid" ? t("rvStSolid", b) : p.stands === "single" ? t("rvStSingle", b) : p.stands === "edge" && b.run === b.all ? t("rvStEdge", b) : p.stands === "unknown" || p.stands === "edge" ? (p.short ? partsSaid(t, [p.short], true) : t("rvStUnknown", b)) : said(t, p.said);
 }
 
 /** The combinations one step from the best that were run, by the picture's lines (its own points): to run again with it. */

@@ -2,6 +2,7 @@
 the units and the totals that are no runs, by the rows of the file as a spreadsheet counts them. Said by Results (at the side) and by the report, each once."""
 from typing import Any, Dict, List, Optional
 
+from svcore.sweep.bounds import words_left
 from svcore.sweep.by_values import said_of
 from svcore.sweep.conclude import said
 from svcore.sweep.evaluate import Prepared
@@ -28,6 +29,7 @@ def layout_said(at: Any, off: Any = (), roles: Optional[Dict[str, Any]] = None) 
         out += [said(f"n_{kind}", k=len(ys), row=ys[0]["row"], first=ys[0]["first"], rows=_rows_said([y["row"] for y in ys]), **w) for kind, ys in by.items()]
         out += [said("n_blocks", column=x["blocks"]["column"], **w)] if x.get("blocks") else []
         out += [said({"pm": "n_pm", "paren": "n_paren", "unit": "n_unit_off"}[y["kind"]], column=y["column"], cell=y["cell"], read=y["read"], **w) for y in x.get("undressed") or [] if _used(roles, y["column"])]
+        out += [said("n_yesno", column=c, **w) for c in x.get("yesno") or [] if _used(roles, c)]
         out += [said("n_as_words", column=c, **w) for c in x.get("as_words") or [] if _used(roles, c)]
         out += [said("n_missing", k=y["n"], column=y["column"], code_=f"{y['value']:.12g}", row=y["row"], **w) for y in x.get("missing") or [] if _used(roles, y["column"])]
         out += [said("n_joined", n=y["n"], column=y["column"], to=y["to"], was=y["was"], **w) for y in x.get("joined") or [] if _used(roles, y["column"])]
@@ -119,7 +121,9 @@ def noticed(p: Prepared, q: Dict[str, Any]) -> List[Dict[str, Any]]:
     roles, out = q.get("roles") or {}, []
     off = {str(x) for x in q.get("sources_not_counted") or []}
     out += layout_said(at, off, roles)
-    for x in at.get("not_numbers") or []:
+    unread, bounds = words_left(at, q)
+    out += [said("n_bound", k=x["n"], column=x["column"], cell=x["cell"], row=x["row"]) for x in bounds if _used(roles, x["column"])]
+    for x in unread:
         if roles.get(x["column"]) in (None, "ignore", "id") or x.get("table") in off:
             continue
         of = f" ({stem(x['table'])})" if x.get("table") else ""

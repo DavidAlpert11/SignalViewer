@@ -45,6 +45,7 @@ class SummaryReq(BaseModel):
     cells: Optional[List[Dict[str, Any]]] = None        # S2: values fixed by hand
     rowFilter: Optional[str] = None                     # S2: only the runs where it holds
     derived: Optional[List[Dict[str, Any]]] = None      # the new columns the filter may use
+    judged: Optional[Dict[str, Any]] = None             # the goal and the limits: a cell written "<0.05" may be judged by a limit
     need: Optional[List[str]] = None                    # SF-1: the outputs the goal and the limits read - a run without one gave no result
 
 
@@ -190,10 +191,13 @@ def sweep_summary(req: SummaryReq):
     bad = [r for r in req.roles.values() if r not in sweep.ROLES]
     if bad:
         fail(400, f"Unknown role: {bad[0]}")
+    from svcore.sweep.bounds import bounded, words_left
     df = _get(req.id)["df"]
     total = int(len(df))
+    unread = words_left(df.attrs, req.judged or {})[0]
+    df = bounded(df, req.judged or {})
     # cells that were read as empty: said for as long as the column is used and nobody answered it, not once at the opening
-    bad_cells = [x for x in df.attrs.get("not_numbers") or [] if req.roles.get(x["column"]) not in (None, "ignore", "id")]
+    bad_cells = [x for x in unread if req.roles.get(x["column"]) not in (None, "ignore", "id")]
     if req.cells or req.rowFilter:                       # S2: the table as the study edits it ("812 of 840")
         try:
             df = sweep.kept_runs(df, {"cells": req.cells, "rowFilter": req.rowFilter, "derived": req.derived})
@@ -232,10 +236,12 @@ def sweep_example():
 def _prepared(tid: str, q: Dict):
     """The prepared table for a question; kept while roles, kept values and new columns stay the
     same (a new goal or condition does not read the table again)."""
+    from svcore.sweep.bounds import used
     t = _get(tid)
     q = counting_of(t, q)
     key = json.dumps([q.get("roles"), q.get("holdValues"), q.get("derived"), q.get("exclude"), q.get("excludeRuns"), q.get("excludeOld"), q.get("cells"), q.get("rowFilter"),
-                      q.get("counting"), q.get("options"), q.get("monteCarlo"), q.get("sources_not_counted"), q.get("assumed")], sort_keys=True, default=str)
+                      q.get("counting"), q.get("options"), q.get("monteCarlo"), q.get("sources_not_counted"), q.get("assumed"),
+                      used(t["df"].attrs, q)], sort_keys=True, default=str)       # (a bound, "<0.05", is a value by the limits asked)
     # one value, whole: the rows it was made of, the question, what was made. The table may be read again, and another question asked, while this one is
     # worked out - a round's last rows were read, and the answer of the rows before them was kept and shown as the new one's (45 of 48 runs)
     df, kept = t["df"], t.get("prepared")

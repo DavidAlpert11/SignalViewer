@@ -9,6 +9,7 @@ import pandas as pd
 from svcore.sweep.layout import is_unit
 
 _VERDICTS = {"yes", "no", "y", "n", "true", "false", "ok", "nok", "not ok", "pass", "fail", "passed", "failed", "good", "bad", "ja", "nein", "oui", "non", "\u05db\u05df", "\u05dc\u05d0", "\u05e2\u05d1\u05e8", "\u05e0\u05db\u05e9\u05dc", "\u05ea\u05e7\u05d9\u05df", "\u05dc\u05d0 \u05ea\u05e7\u05d9\u05df"}
+_YES = {"yes", "y", "true", "ok", "pass", "passed", "good", "ja", "oui", "\u05db\u05df", "\u05e2\u05d1\u05e8", "\u05ea\u05e7\u05d9\u05df"}
 _MEASURED = re.compile(r"[-+\u2212~<>(]?\s*\d+[.,]\d+")
 ROLES = ("param", "hold", "output", "id", "recording", "ignore", "mc_seed")    # mc_seed: the Monte Carlo seed (MC)
 SCALES = ("linear", "log", "category", "ordinal")
@@ -182,7 +183,7 @@ def guess(cols: List[Dict], rows: int, seeds: bool = True, source: str = SOURCE,
     for i, c in enumerate(cols):
         n = c["name"]
         if c["constant"] or c["empty"]:
-            put(i, "ignore", "empty" if c["empty"] else "constant")
+            put(i, "ignore", *(("filled",) if c["distinct"] and c["missing"] else ("empty" if c["empty"] else "constant",)), **({"n": rows - c["missing"], "of": rows} if c["distinct"] and c["missing"] else {}))      # (blank is no value: filled in 1 of 20 is not "the same in every run")
         elif n == source or (n == "_file" and rows > 50 * c["distinct"]):   # (a folder of whole tables; a file per run: a recording's name)
             # which file each row came from: tables to compare, never a scenario -
             put(i, "param", "source")          # no set runs in every file, and none would hold

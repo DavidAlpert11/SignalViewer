@@ -208,6 +208,55 @@ def test_whole_number_results_that_partly_failed_are_results(tmp_path):
     assert _roles(df) == {"Set / maker": "param", "Set / load": "param", "Measured / p": "output", "Measured / q": "output"} and len(df) == 6
 
 
+VALVE = "valve,gap,leak,cycles\n" + "".join(f"{v},{g},{x},{n}\n" for v, g, x, n in [
+    ("A", 20, "1.60", 39516), ("A", 30, "<0.05", 42548), ("A", 40, "<0.05", 28883), ("B", 20, "1.48", 9983), ("B", 30, "n/a", 24855), ("B", 40, "0.20", 21800)])
+
+
+def test_a_bound_that_is_sure_to_meet_the_limit_meets_it(tmp_path):
+    """"<0.05" was an empty cell: the best was 21800, though 42548 meets "at most 0.3" whatever its leak is - and the page for the boss said only "no result"."""
+    from app.boss_file import words
+    from svcore.sweep import boss_page
+    df = _read(tmp_path, VALVE)
+    assert df["leak"].isna().sum() == 3 and [x[1:] for x in df.attrs["bounds"]["leak"]] == [["<", .05]] * 2
+
+    def of(goal, *limits, way="max"):
+        q = {"roles": _roles(df), "goal": {"column": goal, "direction": way}, "conditions": [{"column": c, "op": op, "value": v} for c, op, v in limits]}
+        p = prepare(df, q)
+        a = answer(p, q)
+        return p, a, q, conclusion(p, a, q)
+    p, a, q, c = of("cycles", ("leak", "<=", .3))
+    assert c["best"]["goal"] == 42548 and a["counts"]["holding"] == 3 and a["counts"]["unknown"] == 1
+    said = [x["text"] for x in c["noticed"]]
+    assert any('"<0.05" in row 3' in x and "2 cells" in x for x in said) and any('"n/a", in row 6' in x for x in said), said
+    html = boss_page.page(p, a, q, c, words("en"), "en").html()
+    assert "are bounds, such as" in html and "is not a number" in html
+    assert of("cycles", ("leak", ">=", .3))[1]["counts"]["holding"] == 2                       # it is sure to break this one
+    _, a, _, c = of("cycles", ("leak", "<=", .01))                                          # 0.05 is over it, and less may be under: not known
+    assert a["counts"]["unknown"] == 3 and c["best"] is None and not any("bounds" in x["text"] for x in c["noticed"])
+    assert of("leak", ("leak", "<=", .3), way="min")[1]["counts"]["unknown"] == 3               # as a goal it is no number
+    two = sweep.combine([df, df], ["a.csv", "b.csv"], source="_source")
+    assert [i for i, *_ in two.attrs["bounds"]["leak"]] == [1, 2, 7, 8]
+
+
+def test_yes_and_no_as_numbers_when_a_person_wants_a_limit_on_them(tmp_path):
+    rows = [(a, b, a * 1.5 + b, "ja" if a > 1 else "nein") for a in (1, 2, 3) for b in (1, 2)]
+    df = _read(tmp_path, _text(rows, "a,b,y,fest"))
+    assert _roles(df)["fest"] == "ignore"
+    df = _read(tmp_path, _text(rows, "a,b,y,fest"), cells={"fest": "yesno"})
+    assert df["fest"].tolist() == [0, 0, 1, 1, 1, 1]
+    q = {"roles": {"a": "param", "b": "param", "y": "output", "fest": "output"}, "goal": {"column": "y", "direction": "min"}, "conditions": [{"column": "fest", "op": ">=", "value": 1}]}
+    p = prepare(df, q)
+    assert conclusion(p, answer(p, q), q)["best"]["values"] == {"a": 2, "b": 1}
+
+
+def test_blank_is_no_value(tmp_path):
+    df = _read(tmp_path, _text([(*r, "rerun" if i == 4 else "") for i, r in enumerate(BASE)], NAMES + ",remark"))
+    c = next(c for c in sweep.describe(df) if c["name"] == "remark")
+    assert c["why"] == {"code": "filled", "args": {"n": 1, "of": 18}} and c["role"] == "ignore"
+    same = next(c for c in sweep.describe(df.assign(remark="x")) if c["name"] == "remark")
+    assert same["why"]["code"] == "constant"
+
+
 def _spelled(how):
     kinds = {1: "PID", 2: "LQR", 3: "MPC"}
     return _text([(how(kinds[r[0]], i), *r[1:]) for i, r in enumerate(BASE)], "ctrl,Ki,wind,overshoot,settle")
@@ -334,3 +383,28 @@ def test_no_table_of_the_repository_is_asked_anything():
                     if x := questions(df.attrs):
                         asked[path] = [q["ask"]["text"] for q in x]
     assert n > 40 and not asked, asked
+
+
+def test_an_answer_does_not_depend_on_what_was_asked_before(tmp_path):
+    """The table as prepared is kept while only the limits change - and a bound ("<0.05") counts by the limits: Results opened before the limit was set kept the
+    best of a table without its bounds, beside a line that said they are judged."""
+    import random
+
+    from app.routes import sweep as r
+    rng = random.Random(7)
+    f = tmp_path / "leak.csv"
+    f.write_text("gap,valve,leak,cycles\n" + "".join(f"{g},{v},{rng.choice(['<0.05', '>9', *(str(rng.randint(1, 250) / 100) for _ in range(5))])},{rng.randint(1000, 90000)}\n" for g in range(6) for v in "ABC"))
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    c = TestClient(app)
+    tid = c.post("/api/sweep/open", json={"path": str(f)}).json()["id"]
+    roles = {"gap": "param", "valve": "param", "leak": "output", "cycles": "output"}
+    asks = [{"roles": roles, "objectives": [{"column": "cycles", "direction": "max", "weight": 1}], "conditions": [] if lim is None else [{"column": "leak", "op": op, "value": lim, "mode": "all"}]}
+            for op, lim in (("<=", None), ("<=", .3), ("<=", .01), (">=", 1), ("<=", 2))]
+    df = r._get(tid)["df"]
+    assert {s for _, s, _ in df.attrs["bounds"]["leak"]} == {"<", ">"}
+    for _ in range(30):
+        q = rng.choice(asks)
+        got, fresh = sweep.answer(r._prepared(tid, q), q), sweep.answer(sweep.prepare(df, q), q)
+        assert got["counts"] == fresh["counts"], q["conditions"]

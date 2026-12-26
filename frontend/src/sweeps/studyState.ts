@@ -1,7 +1,7 @@
 /* The Sweeps area's store, its parts before the store itself (UX5.5: split out of sweeps/state.ts as they were): the
    study file's state, a study's types (columns, tables, the saved form), Undo's snapshots and the pure helpers the store
    uses. sweeps/state.ts re-exports all of it - import from there. */
-import { recipeFiles } from "./recipe";
+import { readsOf, recipeFiles } from "./recipe";
 import { asOption } from "./columnRoles";
 import { removeOption } from "./options";
 import type { Group } from "./groups";
@@ -160,7 +160,15 @@ export function formulaColumns(expr: string): string[] {
 const UNDO_VIEW = ["mode", "axes", "colorBy", "filters", "filterTab", "reversed", "scales", "hideConstant", "hideFlat", "rerun", "rerunIds", "rerunSplit", "onlyMissing", "scope",
   "onlyHolding", "show", "tableColumns", "tableSort", "maps", "scatters", "groups", "desk"] as const;
 type UndoView = Pick<View, (typeof UNDO_VIEW)[number]>;
-interface Snap { roles: Record<string, { role: Role; scale: Scale }>; question: Question; view: UndoView }
+interface Snap { roles: Record<string, { role: Role; scale: Scale }>; question: Question; view: UndoView;
+  /** how each table's files were read, by the table's id (a reading changed by hand is a step like any other) */ reads: Reads }
+type Reads = Record<string, Record<string, HowRead>>;
+const readsIn = (s: Study): Reads => Object.fromEntries((s.tables ?? []).map((tb) => [tb.id, readsOf(tb.recipe)]));
+/** What has to be read again to come back to a step: the tables still open whose files were read otherwise then. */
+export const readsBack = (s: Study, snap: Snap): { id: string; path: string; read: HowRead }[] => {
+  const now = readsIn(s);
+  return Object.entries(snap.reads ?? {}).flatMap(([id, was]) => Object.entries(was).filter(([path, read]) => now[id]?.[path] && JSON.stringify(now[id][path]) !== JSON.stringify(read)).map(([path, read]) => ({ id, path, read })));
+};
 export interface History { past: Snap[]; future: Snap[]; kind: string; at: number }
 export const emptyHistory = (): History => ({ past: [], future: [], kind: "", at: 0 });
 export const UNDO_DEPTH = 100;
@@ -175,6 +183,7 @@ export const snapOf = (s: Study): Snap => ({
   roles: Object.fromEntries(s.columns.map((c) => [c.name, { role: c.role, scale: c.scale }])),
   question: s.question,
   view: Object.fromEntries(UNDO_VIEW.map((k) => [k, s.view[k]])) as UndoView,
+  reads: readsIn(s),
 });
 /** Which undoable parts differ between two states of a study ("" when none): the parts are
  *  immutable, so a changed part is a new object. */
@@ -182,8 +191,16 @@ export function changedKind(a: Study, b: Study): string {
   const out: string[] = [];
   if (a.columns !== b.columns && a.columns.some((c, i) => c.role !== b.columns[i]?.role || c.scale !== b.columns[i]?.scale)) out.push("roles");
   if (a.question !== b.question) out.push("q");
+  if (a.tables !== b.tables && JSON.stringify(readsIn(a)) !== JSON.stringify(readsIn(b))) out.push("read");
   for (const k of UNDO_VIEW) if (a.view[k] !== b.view[k]) out.push(k);
   return out.join(",");
+}
+/** The study with tables of its read again (a reading chosen, or taken back): their rows, their columns - each keeps its role where it is the same one. */
+export function tablesRead(x: Study, now: Map<string, SweepOpened>): Study {
+  const r = now.get(x.tableId), byName = new Map(x.columns.map((c) => [c.name, c]));
+  // (other names: other columns - each guessed anew where it is new)
+  return { ...x, tables: x.tables.map((tb) => { const y = now.get(tb.id); return y ? { ...tb, recipe: y.recipe ?? tb.recipe, opened: { ...tb.opened, ...y, name: tb.opened.name } } : tb; }),
+    ...(r ? { rows: r.rows, head: r.head, columns: r.columns.map((c) => { const old = byName.get(c.name); return { ...c, guessRole: c.role, guessScale: c.scale, ...(old && old.kind === c.kind ? { role: old.role, scale: old.scale } : {}) }; }) } : {}) };
 }
 /** A study with a snapshot put back. */
 export function applySnap(s: Study, snap: Snap): Study {

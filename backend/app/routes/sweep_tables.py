@@ -85,7 +85,7 @@ def _files_of(recipe: Dict[str, Any], name: str = "") -> List[Dict[str, Any]]:
     return [x for r in m["parts"] for x in _files_of(r)]
 
 
-_READ_KINDS: Dict[str, Any] = {"header": int, "decimal": str, "fill": bool, "keep": list, "drop": list, "join": bool, "similar": bool, "missing": list, "blocks": bool, "units": dict, "cells": dict}
+_READ_KINDS: Dict[str, Any] = {"header": int, "decimal": str, "fill": bool, "keep": list, "drop": list, "join": bool, "similar": bool, "missing": list, "blocks": bool, "units": dict, "cells": dict, "sheet": str}
 
 
 def _read_of(x: Dict[str, Any]) -> Dict[str, Any]:
@@ -116,7 +116,8 @@ def sweep_read_as(req: ReadAsReq):
             laid = df.attrs.get("layout") or {}
             return {**sweep.first_rows(of["path"], of.get("read")), "path": of["path"], "files": [x["path"] for x in _files_of(recipe)], "read": of.get("read") or {},
                     "columns": [str(c) for c in df.columns], "units_of": df.attrs.get("units") or {}, "decimal": "," if laid.get("comma") else ".",
-                    "found": {k: v for k, v in laid.items() if k in ("filled", "blanks", "left", "joined", "missing", "undressed", "blocks", "words", "as_words")}}
+                    "found": {k: v for k, v in laid.items() if k in ("filled", "blanks", "left", "joined", "missing", "undressed", "blocks", "words", "as_words", "yesno", "sheets")},
+                    "verdicts": [c["name"] for c in sweep.describe(df) if c["why"]["code"] == "verdict"]}
         except (sweep.SweepError, OSError) as e:
             fail(400, str(e))
     read = _read_of({**(of.get("read") or {}), **req.read} if req.add else req.read)

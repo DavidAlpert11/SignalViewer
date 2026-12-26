@@ -32,7 +32,7 @@ function lookedFor(t: TFn, s: Study, c: Conclusion | null): string {
   const on = c?.judged_on, many = on?.scenarios.filter((x) => x.n > 1) ?? [], alone = partOf(s);
   const how = !on || !many.length || alone || !goals.length ? "" : on.judge === "worst" && many.length === 1 ? ` ${t("rhInWorst", { h: `\u2068${many[0].column}\u2069` })}` : ` ${t(`cc_judge_${on.judge}` as TKey)}`;
   const fixed = (on?.assumed ?? []).filter((x) => x.value !== null).map((x) => `${x.column} ${val(x.value)}`).join(", ");
-  const again = goals.length && on?.repeats ? [on.judge === "worst" ? t("rhRepeatsWorst", { n: on.repeats.n }) : t("rhRepeats", { n: on.repeats.n, how: t(`cc_judge_${on.judge}` as TKey) })] : [];
+  const again = goals.length && on?.repeats ? [on.judge === "worst" ? t(on.repeats.each ? "rhRepeatsWorst" : "rhRepeatsUpto", { n: on.repeats.n }) : t(on.repeats.each ? "rhRepeats" : "rhRepeatsSome", { n: on.repeats.n, how: t(`cc_judge_${on.judge}` as TKey) })] : [];
   // (the goal's own limit is said without its name only where it comes first: after another's it would read as that one's)
   const limits = asked.map(({ x, d }, i) => limitSaid(t, d, x.label, i === 0 && !fixed && !again.length && !!d && objs.length === 1 && d.column === objs[0].column));
   const shown = limits.length > SHOWN_LIMITS ? [...limits.slice(0, SHOWN_LIMITS), t("rvMoreLimits", { n: limits.length - SHOWN_LIMITS })] : limits;

@@ -65,7 +65,7 @@ def test_each_place_is_what_it_is_said_to_be(missing):
             assert x["beside"] == {"how": "steps", "hold": hold, "run": len(run), "all": len(around), "worst": pytest.approx(max(m for m, _ in run)) if run else None}
             assert sorted(tuple(u.values()) for u in x["unrun"]) == sorted(c for c in around if c not in table)
             whole = len(run) == len(around)
-            true = {"solid": whole and hold == len(run), "single": whole and not hold, "edge": 0 < hold < len(run), "unknown": not whole}
+            true = {"solid": whole and hold == len(run), "single": whole and not hold, "edge": 0 < hold < len(run) or not whole and hold < len(run), "unknown": not whole and hold == len(run)}          # (one that fails is enough, whatever the rest are)
             assert true[x["stands"]], (seed, x)
             stands.add(x["stands"])
         for x in places[1:]:

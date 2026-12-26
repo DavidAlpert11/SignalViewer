@@ -226,7 +226,11 @@ def test_two_files_in_one_a_second_table_below_and_a_second_sheet(tmp_path):
     with pd.ExcelWriter(tmp_path / "b.xlsx") as x:
         pd.DataFrame({"a": [1, 2, 3], "y": [1.5, 2.5, 3.5]}).to_excel(x, sheet_name="runs", index=False)
         pd.DataFrame({"b": [1]}).to_excel(x, sheet_name="notes", index=False)
-    assert sweep.read_table(str(tmp_path / "b.xlsx")).attrs["layout"] == {"sheets": {"n": 2, "name": "runs"}}
+    assert sweep.read_table(str(tmp_path / "b.xlsx")).attrs["layout"] == {"sheets": {"n": 2, "name": "runs", "names": ["runs", "notes"]}}
+    other = sweep.read_table(str(tmp_path / "b.xlsx"), sheet="notes")
+    assert list(other.columns) == ["b"] and other.attrs["layout"]["sheets"]["name"] == "notes"
+    with pytest.raises(sweep.SweepError, match="no sheet called"):
+        sweep.read_table(str(tmp_path / "b.xlsx"), sheet="Fan")
 
 
 def test_a_file_with_no_names_loses_no_run_and_every_refusal_says_what_to_do(tmp_path):

@@ -158,7 +158,7 @@ def _table(p: Part, req: Dict[str, Any], o: Dict, h: str, c: Optional[Dict[str, 
     if part:
         missed_tables(p, part, L, h, bool(a.get("conditions")))
     else:
-        plain(p, a, q, L, int(o.get("top") or 5), h, state, (c or {}).get("partly") or {})
+        plain(p, a, q, L, int(o.get("top") or 5), h, state, (c or {}).get("partly") or {}, ((c or {}).get("closest") or {}).get("order"))
     if len(q.get("objectives") or []) >= 2 and "#pareto" in a["data"]:
         pareto(p, a, q, L, h)
     goal = bool((q.get("goal") or {}).get("column"))      # (without one nothing is compared by its best)
@@ -259,10 +259,10 @@ def _sets_text(a: Dict[str, Any], i: int, params: List[str], L: Dict[str, str], 
     return [cell(a, k, i, among) for k in params]
 
 
-def plain(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], n: int, h: str, state: str = "", partly: Optional[Dict[str, Any]] = None) -> None:
+def plain(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], n: int, h: str, state: str = "", partly: Optional[Dict[str, Any]] = None, closest: Optional[List[int]] = None) -> None:
     """The first N plainly: their parameters, the goal, and each limit's distance - in the column's own numbers and as a
     share of the limit (a set that misses one: its −). `state`: the head's - "the best" only where it says there is one, "the
-    closest" only where none meets the limits; else what came back, each with where it was measured (`partly`)."""
+    closest" (`closest`: the conclusion's own order) only where none meets the limits; else what came back, each with where it was measured (`partly`)."""
     import numpy as np
     from app.sweep_report import cell
     S_ = p.S
@@ -285,18 +285,10 @@ def plain(p: Part, a: Dict[str, Any], q: Dict[str, Any], L: Dict[str, str], n: i
         up = next((m.get("direction") == "max" for m in a["columns"] if m["name"] == "#goal"), False)
         order = [int(i) for i in np.argsort(-y if up else y, kind="stable") if np.isfinite(y[i])][:n]
         title, where, lead = "sv_so_far_h", bool(partly), S_["sv_so_far_lead"]
-    else:                                                 # none holds: the nearest misses, by their worst shortfall
+    else:                                                 # none holds: the nearest misses, in the headline's own order
         title = "sv_closest_h"
 
-        def short(i: int) -> float:
-            tot = 0.0
-            for k in range(len(conds)):
-                m = float(d["#c%d.margin" % k][i])
-                lim = q_conds[k].get("value") if k < len(q_conds) else None
-                size = abs(float(lim)) if isinstance(lim, (int, float)) and lim else 1.0
-                tot += 0.0 if (math.isfinite(m) and m >= 0) else ((-m / size) if math.isfinite(m) else 1e9)
-            return tot
-        order = sorted(range(len(d["#holds"])), key=short)[:n]
+        order = (closest or [])[:n]
         lead = S_["sv_plain_none"]
     if not order:
         return
