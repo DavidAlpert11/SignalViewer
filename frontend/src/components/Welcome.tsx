@@ -1,6 +1,7 @@
 /* The welcome screen with no file open: what the app is for, open files, the examples (A3: moved
    out of App.tsx with the examples' labels). SX11 (owner, 2026-12-13): examples in front - a gallery filtered by area
    takes the main column (FD-1: the ways into Sweeps are one line under it); where you left off is a compact list beside it. */
+import { marked } from "../i18n/drawn";
 import { unfold } from "../fewer";
 import { useEffect, useState } from "react";
 import { api, type ExampleId, type ExampleOpen, type Template } from "../api";
@@ -273,7 +274,7 @@ export default function Welcome() {
             {/* people test 17: the app opened with no word of the study one was in */}
             {goOn && (
               <div className="last-work go-on">
-                <button className="btn primary sw-go-on" onClick={() => { void startSweeps("continue", t); }}><Icon.Open /> {t("ssGoOnWith", { name: `\u2068${goOn}\u2069` })}</button>
+                <button className="btn primary sw-go-on" onClick={() => { void startSweeps("continue", t); }}><Icon.Open /> {t("ssGoOnWith", { name: marked`\u2068${goOn}\u2069` })}</button>
                 <span className="hint">{t("areaSweeps")}</span>
               </div>
             )}

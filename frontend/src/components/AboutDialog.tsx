@@ -2,6 +2,7 @@
    installation and where it is, where each user's settings are, how it looks for new versions and when it last looked,
    what draws it; with Check now, Settings ▸ Updates and the page on how updates work (docs/updates.md, offline).
    The updates' state is Settings ▸ Updates' own (store upgState, api.updatesState, checkUpdates) - not a second copy. */
+import { marked } from "../i18n/drawn";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../api";
 import { copyText } from "../errorReport";
@@ -20,7 +21,7 @@ function engineName(): string {
 }
 
 /** a time of the last scan, in the user's locale (isolated left-to-right inside a Hebrew sentence) */
-const when = (at: number | null | undefined) => `\u2066${new Date((at ?? 0) * 1000).toLocaleString()}\u2069`;
+const when = (at: number | null | undefined) => marked`\u2066${new Date((at ?? 0) * 1000).toLocaleString()}\u2069`;
 
 function PathValue({ path }: { path: string }) {
   const t = useT();

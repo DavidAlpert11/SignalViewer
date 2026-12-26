@@ -1,6 +1,7 @@
 /* Data (SF, owner 2026-12-23): the one place the runs are looked at - one parallel plot, a line per combination or per
    run, with the table of the same lines under it. What is dragged, kept or excluded here changes the picture and what is
    exported, never the ranking (Results). A table with no parameter yet is drawn as it is (RawPlot). */
+import { marked } from "../../i18n/drawn";
 import { useEffect, useMemo, useState } from "react";
 import { onStudy } from "../../sweeps/keptStudies";
 import { fmtInt, useT, type TFn, type TKey } from "../../i18n";
@@ -87,7 +88,7 @@ function headOf(t: TFn, n: (v: number) => string, s: Study, c: Conclusion | null
   const x = c?.split;
   if (!x || !x.code.startsWith("split")) return { title: count, lead: c?.one_value.map((y) => said(t, y)).join(" ") || undefined };
   const up = x.code === "split_high", v = (k: string) => (typeof x.args[k] === "number" ? val(x.args[k]) : String(x.args[k])), all = x.args.yes === x.args.of;
-  const words = { c: `\u2068${v("input")}\u2069`, v: v("value"), yes: v("yes"), of: v("of"), yes2: v("yes2"), of2: v("of2") };
+  const words = { c: marked`\u2068${v("input")}\u2069`, v: v("value"), yes: v("yes"), of: v("of"), yes2: v("yes2"), of2: v("of2") };
   return { title: t(up ? (all ? "dvAbove" : "dvMostAbove") : all ? "dvBelow" : "dvMostBelow", words), lead: t(up ? "dvReasonAbove" : "dvReasonBelow", words) };
 }
 

@@ -1,6 +1,7 @@
 /* Rule W, the one small table people looked for: who (the chosen one, the best, the second) at each value of the assumption that
    hurts most - or, for ready tables measured in one scenario each, each table at each scenario. The server's numbers in their
    places, once: Results and the page for the boss draw the same (SmallTable.tsx; svcore/sweep/boss_page.py). */
+import { marked } from "../i18n/drawn";
 import type { TFn, TKey } from "../i18n";
 import { chosenApart, markOf, starOf, val, type Conclusion } from "./conclusion";
 import type { ConclusionAssumption } from "./model";
@@ -34,7 +35,7 @@ export function tablesTable(t: TFn, c: Conclusion, best: (number | null | undefi
   const x = c.by_table;
   if (!x || x.rows.length < 2) return null;             // one table: nothing to compare
   const h = x.columns.join(" + "), stem = (v: string | null) => (v ?? "–").replace(/\.[a-z0-9]{2,8}$/i, "");
-  return { title: t("rvByTable", { h: `\u2068${h}\u2069` }), corner: h, head: x.values.map((v) => ({ text: Object.values(v).map(val).join(", ") })),
+  return { title: t("rvByTable", { h: marked`\u2068${h}\u2069` }), corner: h, head: x.values.map((v) => ({ text: Object.values(v).map(val).join(", ") })),
     rows: x.rows.map((r) => ({ mark: "", name: stem(r.table), cells: r.cells.map((q, i): SmallCell => (!q.n ? { text: "–", ok: null } : {
       text: q.holding === null ? t("rvByTableAll", { n: q.n }) : t("rvByTableOf", { k: q.holding, n: q.n, p: Math.round(q.pct ?? 0) }), ok: null, ...(q.best ? { note: t("rvByTableBest", { v: val(q.best.goal) }), set: q.best.set, star: typeof best[i] === "number" && q.best.goal === best[i] } : {}) })) })) };
 }

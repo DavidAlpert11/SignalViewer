@@ -1,5 +1,6 @@
 /* Any two columns as points (a point per set, or per run), coloured like the lines and with the
    same filters: a chart kind of the Charts tab (S05, MF02). */
+import { drawn, marked } from "../../i18n/drawn";
 import { goFlow } from "../../sweeps/goFlow";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRunCharts } from "../../sweeps/runCharts";
@@ -147,8 +148,8 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
     for (const tk of sy.ticks) ctx.fillText(tk.label, L - 7, gy(tk.t) + 4);
     // the axes' titles (S11)
     ctx.font = "12px 'IBM Plex Sans', sans-serif"; ctx.textAlign = "center";
-    ctx.fillText(colLabel(t, study, xc.name), (L + W - R) / 2, H - 8);
-    ctx.save(); ctx.translate(14, (T + H - B) / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(colLabel(t, study, yc.name), 0, 0); ctx.restore();
+    ctx.fillText(drawn(colLabel(t, study, xc.name)), (L + W - R) / 2, H - 8);
+    ctx.save(); ctx.translate(14, (T + H - B) / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(drawn(colLabel(t, study, yc.name)), 0, 0); ctx.restore();
     const cc = by ? cols.get(by) : undefined;
     const cs = cc && cc.kind === "num" ? makeScale(cc, "linear") : null;
     const colour = (r: number) => !cc ? PLAIN : FLAG_COLS.has(by ?? "") ? (cc.values[r] === 1 ? HOLDS : FAILS)
@@ -242,7 +243,7 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
       const knee = cols.get("#knee"), paper = css.getPropertyValue("--panel").trim() || "#fff", ink = css.getPropertyValue("--ink").trim() || "#222";
       const said = (text: string, x: number, y: number) => {          // a name over the points, read on any of them
         ctx.font = "600 12px 'IBM Plex Sans', sans-serif"; ctx.textAlign = "left"; ctx.lineWidth = 4; ctx.strokeStyle = paper; ctx.lineJoin = "round";
-        ctx.strokeText(text, x, y); ctx.fillStyle = ink; ctx.fillText(text, x, y);
+        ctx.strokeText(drawn(text), x, y); ctx.fillStyle = ink; ctx.fillText(drawn(text), x, y);
       };
       for (let r = 0; knee && r < n; r++) {
         if (knee.values[r] !== 1) continue;
@@ -279,7 +280,7 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
       <div className="sw-row sw-map-head sw-pane-fields"><label>{t("swMapX")} {sel("x", xName)}</label><label>{t("swMapY")} {sel("y", yName)}</label>
         {pair.size !== undefined && <label>{t("swBubbleSize")} {sel("size", pair.size)}</label>}
         {onRemove && <button className="iconbtn" aria-label={t("swRemoveScatter")} title={t("swRemoveScatter")} onClick={onRemove}>×</button>}</div>
-      {apartOf && isGoal(xName) && isGoal(yName) && <p className="hint" data-apart={apartOf.at!.length}>{t("swParetoApart", { h: `\u2068${Object.keys(apartOf.at![0]).join(" + ")}\u2069` })}</p>}
+      {apartOf && isGoal(xName) && isGoal(yName) && <p className="hint" data-apart={apartOf.at!.length}>{t("swParetoApart", { h: marked`\u2068${Object.keys(apartOf.at![0]).join(" + ")}\u2069` })}</p>}
       <div className="sw-scatter-box" ref={boxEl}
         onPointerDown={(e) => { const p = at(e); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setDrag({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }); }}
         onPointerMove={(e) => { if (drag) { const p = at(e); setDrag({ ...drag, x1: p.x, y1: p.y }); } }}

@@ -1,3 +1,4 @@
+import { drawn, joined, marked } from "../i18n/drawn";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type MeshData, type VehicleModel } from "../api";
 import { useT } from "../i18n";
@@ -8,7 +9,7 @@ import { useApp, type MapObject } from "../store";
 /* A 3D file of a person's own (OBJ, STL, glTF) in a dialog: the file, its scale with the size it gives in metres, its axis up -
    the same fields for a model that stands at a place (PlaceDialog) and for the model of a vehicle that moves (ObjectDialog). */
 
-const metres = (size: number[], scale: number) => `\u2066${size.map((v) => Number((v * scale).toPrecision(3)).toLocaleString("en")).join(" × ")}\u2069`;
+const metres = (size: number[], scale: number) => marked`\u2066${size.map((v) => Number((v * scale).toPrecision(3)).toLocaleString("en")).join(" × ")}\u2069`;
 
 export function ModelFileFields({ file, onFile, scale, onScale, up, onUp, size, error, children, extra }: { file: string; onFile: (f: string) => void; scale: string; onScale: (s: string) => void;
   up: "y" | "z"; onUp: (u: "y" | "z") => void; size: number[] | null; error?: string; children?: ReactNode; extra?: ReactNode }) {
@@ -63,11 +64,11 @@ export function VehicleModelFields({ value, onChange, onRemove, color, run, kind
       <div className="obj-own-side">
         {mesh && !("error" in mesh) && <Preview mesh={mesh} color={color} label={t("objOwnFrontHere")} rtl={lang === "he"} />}
       </div>
-      {good && <p className="hint obj-own-facts">{[
-        good.parts.length ? t("objOwnParts", { parts: `\u2066${good.parts.join(", ")}\u2069` }) : t("objOwnNoParts"),
+      {good && <p className="hint obj-own-facts">{joined([
+        good.parts.length ? t("objOwnParts", { parts: marked`\u2066${good.parts.join(", ")}\u2069` }) : t("objOwnNoParts"),
         t(good.accent ? "objOwnAccent" : "objOwnColours"),
         ...(good.centred ? [t("objOwnCentred")] : []),
-        ...(good.drawn < good.triangles ? [t("objOwnLighter", { n: good.drawn.toLocaleString("en"), of: good.triangles.toLocaleString("en") })] : [])].join(" ")}</p>}
+        ...(good.drawn < good.triangles ? [t("objOwnLighter", { n: good.drawn.toLocaleString("en"), of: good.triangles.toLocaleString("en") })] : [])], " ")}</p>}
     </div>
   );
 }
@@ -108,7 +109,7 @@ function Preview({ mesh, color, label, rtl }: { mesh: MeshData; color: string; l
     g.beginPath(); g.moveTo(s0[0], s0[1]); g.lineTo(s1[0], s1[1]); g.stroke();
     g.beginPath(); g.moveTo(s1[0] + (dx / l) * 7, s1[1] + (dy / l) * 7); g.lineTo(s1[0] - (dy / l) * 5, s1[1] + (dx / l) * 5); g.lineTo(s1[0] + (dy / l) * 5, s1[1] - (dx / l) * 5); g.fill();
     g.font = `12px ${css.fontFamily}`; g.direction = rtl ? "rtl" : "ltr"; g.textAlign = "center";
-    g.fillText(label, Math.min(W - 26, Math.max(26, s1[0])), Math.min(H - 4, s1[1] + 20));
+    g.fillText(drawn(label), Math.min(W - 26, Math.max(26, s1[0])), Math.min(H - 4, s1[1] + 20));
   }, [mesh, color, label, rtl]);
   return <canvas ref={ref} className="obj-own-preview" style={{ width: 220, height: 170 }} role="img" aria-label={label} />;
 }

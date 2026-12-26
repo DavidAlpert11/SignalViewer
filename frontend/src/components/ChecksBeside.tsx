@@ -1,3 +1,4 @@
+import { marked } from "../i18n/drawn";
 import { useEffect, useRef, useState } from "react";
 import { api, type BesideFiles, type BesideKind } from "../api";
 import { useT, type TKey } from "../i18n";
@@ -35,7 +36,7 @@ export function ChecksBeside({ runId, runKey, limits, onChanged }: { runId: stri
         if (ask && await confirmAsk(t("bsReplace"), t("bsReplaceText", { file: baseName(r.exists) }), t("bsReplaceOk"))) await run({ ...body, replace: true }, false);
         return;
       }
-      const said = [t(body.path ? "bsPut" : body.kind === "model" ? "bsFill" : "bsSaved", { file: `\u2066${baseName(r.file!)}\u2069` }),
+      const said = [t(body.path ? "bsPut" : body.kind === "model" ? "bsFill" : "bsSaved", { file: marked`\u2066${baseName(r.file!)}\u2069` }),
         ...(r.kept ? [t("bsKept", { n: r.kept })] : []), ...(r.left ? [t("bsLeft", { n: r.left })] : []), ...(r.filled ? [t("bsFilled", { n: r.filled })] : [])];
       say(said.join(" "));
       if (r.used?.length) actions.placesOfFile(r.used, r.places ?? []);       // now the file's own: judged once, and never added twice

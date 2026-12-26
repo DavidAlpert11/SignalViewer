@@ -1,5 +1,6 @@
 /* Several tables of a study side by side on key columns, or one under the other: today's merge (it was the navigator's), in
    the strip's Details. Its result is a new table; the tables merged stay. */
+import { marked } from "../../i18n/drawn";
 import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { sweepApi, type MergeSpec } from "../../sweeps/api";
@@ -61,7 +62,7 @@ export default function MergeBox({ study }: { study: Study }) {
         <p className="hint sw-merge-preview">{t("swMergePreview", { n: pv.rows.toLocaleString() })}
           {pv.partial.length > 0 && <> {t("swMergePartial", { list: pv.partial.join(", ") })}</>}</p>
       ))}
-      {how === "join" && pv?.repeated?.map((x) => <p key={x.name} className="sw-warn">{t("tpDtRepeated", { name: `\u2068${x.name}\u2069`, rows: x.rows.toLocaleString() })}</p>)}
+      {how === "join" && pv?.repeated?.map((x) => <p key={x.name} className="sw-warn">{t("tpDtRepeated", { name: marked`\u2068${x.name}\u2069`, rows: x.rows.toLocaleString() })}</p>)}
       <button className="btn outline" disabled={busy || parts.length < 2 || !!pv?.error || (how === "join" && !keys.length) || (how === "concat" && addSource && !source.trim())}
         onClick={create}>{t("swCreateMerged")}</button>
     </section>

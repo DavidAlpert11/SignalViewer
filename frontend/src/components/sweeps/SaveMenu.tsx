@@ -1,6 +1,7 @@
 /* H2 (owner, 2026-12-23: "what can be saved?"): one *Save ▾* at the end of the area's bar - the study, a template, files
    for others, each saying what is in it, and when the study was last saved. Its last line, *From a template…*: the one place
    a set-up is taken into the study in hand (SetupDialog; for a table opened alone, its templates). */
+import { marked } from "../../i18n/drawn";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { onStudy } from "../../sweeps/keptStudies";
@@ -15,10 +16,10 @@ import { isUnsaved, studyFileName, studyNeedsFile } from "../../sweeps/studyStor
 function savedLine(t: TFn, lang: string): string {
   const st = useSweeps.getState(), c = st.common, table = st.studies[st.active];
   if (!onStudy(st) || !studyNeedsFile(c)) {
-    return table?.savedAs ? t("ssSavedAs", { name: `\u2068${table.savedAs}\u2069` }) : t(onStudy(st) ? "ssSavedNot" : "ssSavedKept");
+    return table?.savedAs ? t("ssSavedAs", { name: marked`\u2068${table.savedAs}\u2069` }) : t(onStudy(st) ? "ssSavedNot" : "ssSavedKept");
   }
   if (!c.path) return t("ssSavedNot");
-  const name = `\u2068${studyFileName(c)}\u2069`;
+  const name = marked`\u2068${studyFileName(c)}\u2069`;
   const said = c.savedAt ? t(c.savedItself ? "ssSavedItself" : "ssSavedAt", { name, time: new Date(c.savedAt).toLocaleTimeString(lang === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" }) }) : t("ssSavedAs", { name });
   return isUnsaved(c) ? `${said}, ${t("ssSavedSince")}` : said;
 }

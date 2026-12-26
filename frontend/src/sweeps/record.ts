@@ -1,6 +1,7 @@
 /* Rule T1: a chosen few combinations run again with a recording (backend app/routes/sweeps_record.py, svcore/recorded.py). What
    makes the program record is asked once and kept on the study (launcher.record); the recordings are the study's own list.
    Nothing opens by itself. */
+import { marked } from "../i18n/drawn";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { call } from "../api";
@@ -42,7 +43,7 @@ export function whyText(t: TFn, w: Why | null | undefined): string {
   if (!key) return String(w.said ?? "") || w.text;
   const a = { ...w, ...(w.args ?? {}) } as Record<string, unknown>;
   if (typeof a.path === "string") a.program ??= a.path.split(/[\\/]/).pop();
-  return t(key as TKey, Object.fromEntries(Object.entries(a).filter(([, v]) => typeof v === "string" || typeof v === "number").map(([k, v]) => [k, typeof v === "number" ? val(v) : `\u2068${v}\u2069`])));
+  return t(key as TKey, Object.fromEntries(Object.entries(a).filter(([, v]) => typeof v === "string" || typeof v === "number").map(([k, v]) => [k, typeof v === "number" ? val(v) : marked`\u2068${v}\u2069`])));
 }
 
 export const recordHow = (s: StudyFile | null): RecordHow | null => {
@@ -108,7 +109,7 @@ export function fullPath(p: string): string {
 }
 export const fileOf = (r: Recorded): RecordedFile | null => r.files?.find((f) => f.opens && !f.gone) ?? null;
 /** A recording's name in Recordings: its combination and the scenario it is of (V11). */
-export const nameOf = (...parts: Record<string, unknown>[]): string => setSaid(Object.assign({}, ...parts)).slice(1, -1);
+export const nameOf = (...parts: Record<string, unknown>[]): string => setSaid(Object.assign({}, ...parts));
 /** Opened in Recordings, together; *Back to the study* waits there. */
 export const openRecorded = (rs: Recorded[]): void => {
   const there = rs.filter(fileOf);

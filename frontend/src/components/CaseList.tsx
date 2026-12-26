@@ -4,6 +4,7 @@
    signal; the case open (or unfolded) shows the files it read (or which are not open, with *Which recordings?*), the
    difference from its snapshot, and the user's name, notes and conclusion. Every change of a case is one Undo step
    (cases.ts). */
+import { joined, marked } from "../i18n/drawn";
 import { useEffect, useState } from "react";
 import { dictionaries, fmtNum, useT, type Lang, type TKey } from "../i18n";
 import { Icon } from "../icons";
@@ -17,7 +18,7 @@ import { openMenu } from "./Overlays";
 type T = ReturnType<typeof useT>;
 const STATUSES: CaseStatus[] = ["open", "explained", "unknown"];
 const dateOf = (at: number, lang: Lang) => new Date(at).toLocaleString(lang === "he" ? "he-IL" : "en-US", { dateStyle: "short", timeStyle: "short" });
-const iso = (s: string) => `\u2068${s}\u2069`;
+const iso = (s: string) => marked`\u2068${s}\u2069`;
 
 /** The difference from the snapshot, part by part (cases.ts CaseDiff) - each one a sentence. */
 function diffLines(t: T, lang: Lang, d: CaseDiff): string[] {
@@ -26,8 +27,8 @@ function diffLines(t: T, lang: Lang, d: CaseDiff): string[] {
     ...(d.first ? [d.first.now ? t("csDiffFirst", { now: iso(d.first.now), was: iso(d.first.was) }) : t("csDiffFirstNone", { was: iso(d.first.was) })] : []),
     ...(d.order ? [t("csDiffOrder", { a: iso(d.order[0]), b: iso(d.order[1]) })] : []),
     ...d.moved.map((m) => t("csDiffMoved", { name: iso(m.name), now: n(m.now), was: n(m.was), u: m.u ? t("csDiffU", { u: fmtNum(m.u, lang, 3) }) : "" })),
-    ...(d.gone.length ? [t("csDiffGone", { list: d.gone.map(iso).join(", ") })] : []),
-    ...(d.added.length ? [t("csDiffAdded", { list: d.added.map(iso).join(", ") })] : []),
+    ...(d.gone.length ? [t("csDiffGone", { list: joined(d.gone.map(iso), ", ") })] : []),
+    ...(d.added.length ? [t("csDiffAdded", { list: joined(d.added.map(iso), ", ") })] : []),
     ...(d.n ? [t("csDiffN", { now: d.n.now, was: d.n.was })] : []),
     ...(d.event ? [t("csDiffEvent", { now: eventWords(t, lang, d.event.now), was: eventWords(t, lang, d.event.was) })] : []),
     ...(d.kinds ? [t("csDiffKinds", { now: d.kinds.now.map((k) => kindWord(t, k)).join(" → "), was: d.kinds.was.map((k) => kindWord(t, k)).join(" → ") })] : []),
@@ -36,7 +37,7 @@ function diffLines(t: T, lang: Lang, d: CaseDiff): string[] {
 /** an account's kind in words (a kind this version does not know: its name) */
 const kindWord = (t: T, k: string) => { const key = `csEv_${k}`; return key in dictionaries.en ? t(key as TKey) : k; };
 const eventWords = (t: T, lang: Lang, e: CaseEvent | null) => (e ? t("csEvent", { kind: kindWord(t, e.kind),
-  signals: e.signals.slice(0, 3).map(iso).join(", ") + (e.signals.length > 3 ? " …" : ""), t: fmtSec(e.t, lang, 6) }) : t("csNoEvent"));
+  signals: joined(e.signals.slice(0, 3).map(iso), ", ") + (e.signals.length > 3 ? " …" : ""), t: fmtSec(e.t, lang, 6) }) : t("csNoEvent"));
 
 /** How an answer differs from what its case kept, and *Keep this answer*. */
 function DiffBlock({ id, check }: { id: string; check: CaseCheck }) {
@@ -156,7 +157,7 @@ function CaseRow({ c, open, unfolded, toggle }: { c: Case; open: boolean; unfold
       <div className="cs-sub muted">
         {kind ? t(kind.label) : c.kind} · <bdi>{kind ? kind.where(kind.settings(c.settings), lang) : ""}</bdi>
         {c.snapshot && <> · <bdi>{tie && tie.signals.length > 1
-          ? t("csFirstMany", { names: tie.signals.slice(0, 2).map(iso).join(", ") + (tie.signals.length > 2 ? ` +${tie.signals.length - 2}` : ""),
+          ? t("csFirstMany", { names: joined(tie.signals.slice(0, 2).map(iso), ", ") + (tie.signals.length > 2 ? ` +${tie.signals.length - 2}` : ""),
             a: fmtSec(tie.t0, lang, 6), b: fmtSec(tie.t1, lang, 6) })
           : first ? t("csFirst", { name: iso(first.name), t: fmtSec(first.t, lang, 6) }) : t("csNone")}</bdi></>}
       </div>
@@ -186,9 +187,9 @@ function CaseBody({ c, missing }: { c: Case; missing: string[] }) {
   return (
     <div className="cs-body">
       {missing.length
-        ? <p className="hint cs-missing">{t("csMissing", { files: missing.map(iso).join(", ") })}{" "}
+        ? <p className="hint cs-missing">{t("csMissing", { files: joined(missing.map(iso), ", ") })}{" "}
             <button className="btn outline sm cs-which" title={t("csWhichHint")} onClick={() => runCaseOn(c.id)}>{t("csWhich")}</button></p>
-        : <p className="hint cs-files">{t("csFiles", { files: c.files.map((f) => iso(f.name)).join(", ") })}</p>}
+        : <p className="hint cs-files">{t("csFiles", { files: joined(c.files.map((f) => iso(f.name)), ", ") })}</p>}
       {/* the difference found by Check every case again (the answer shown says it at its top) */}
       {check && !open && <DiffBlock id={c.id} check={check} />}
       <label className="afield"><span>{t("csName")}</span>

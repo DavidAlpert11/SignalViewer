@@ -1,12 +1,13 @@
 /* The words of the strip (rules L - O): what the server says as codes, in the page's language. Pure. */
+import { joined, marked } from "../i18n/drawn";
 import { dictionaries, type TFn, type TKey } from "../i18n";
 import { fmtValue } from "./scales";
 import type { Said } from "./helpApi";
 import type { Chip, ChipBest, ComputedOn, Cut } from "./stripApi";
 
 /** A name, a value or a list inside a sentence: it keeps its own order in a Hebrew line. */
-export const iso = (v: unknown): string => `\u2068${v ?? ""}\u2069`;
-const ltr = (v: string): string => `\u2066${v}\u2069`;
+export const iso = (v: unknown): string => marked`\u2068${v ?? ""}\u2069`;
+const ltr = (v: string): string => marked`\u2066${v}\u2069`;
 
 /** The one way rounds are shown, as the server says them (rounds_reader.said): `1-5, 9, 10`. */
 export function roundsText(rounds: number[]): string {
@@ -70,7 +71,7 @@ export function sentenceText(t: TFn, on: ComputedOn, many: boolean): string {
   } else out.push(t(on.no_result ? "tpRead" : "tpReadAll", { n: (on.rows ?? 0).toLocaleString(), e: (on.no_result ?? 0).toLocaleString() }));
   if (on.written) out.push(t("tpWritten", { list: roundsIn(on.written.rounds), n: on.written.runs.toLocaleString() }));
   if (on.not_counted.length) out.push(t(on.not_counted.length === 1 ? "tpOut" : "tpOuts", { list: roundsIn(on.not_counted) }));
-  if (on.tables_not_counted?.length) out.push(t("tpTablesOut", { list: on.tables_not_counted.map((x) => iso(stem(x.name))).join(", ") }));
+  if (on.tables_not_counted?.length) out.push(t("tpTablesOut", { list: joined(on.tables_not_counted.map((x) => iso(stem(x.name))), ", ") }));
   if (on.cut.length) out.push(`${t("tpInCalc", { n: on.runs.toLocaleString() })} ${on.cut.map((c) => cutText(t, c)).join("; ")}.`);
   if (on.fixed) out.push(`${t("tpFixed", { n: on.fixed })}.`);
   return out.join(" ");

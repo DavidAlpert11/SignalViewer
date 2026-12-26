@@ -1,3 +1,4 @@
+import { drawn } from "../i18n/drawn";
 import { useEffect, useState } from "react";
 import type uPlot from "uplot";
 import { isClockTime } from "../moment";
@@ -90,7 +91,7 @@ export function flag(ctx: CanvasRenderingContext2D, x: number, top: number, text
   ctx.fillRect(fx, top, tw, th);
   ctx.globalAlpha = 1;
   ctx.fillStyle = fg;
-  ctx.fillText(text, fx + 5 * r, top + th / 2 + r);
+  ctx.fillText(drawn(text), fx + 5 * r, top + th / 2 + r);
   return [fx, top, tw, th];
 }
 

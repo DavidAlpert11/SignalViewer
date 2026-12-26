@@ -7,6 +7,7 @@
    Zoom (owner, 2026-11-02 - to pick one line where they are dense): the wheel and the + / − / Reset
    buttons of the page around it (`zoom`, `onZoom`); dragging the empty plot pans while zoomed.
    Everything the plot keeps or shows comes in as props - the store owns it (sweeps/state.ts). */
+import { drawn } from "../../i18n/drawn";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { category, FAILS, FLAG_COLS, HOLDS, PLAIN, ramp } from "../../sweeps/colors";
 import { hasFilter, keptMask } from "../../sweeps/filters";
@@ -390,7 +391,7 @@ export default function ParallelPlot(p: ParallelPlotProps) {
         const ty = PAD_TOP + (1 - q) * plotH, text = `${p.limitLabel ?? ""} ${fmtValue(v)}`;
         ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 8, ty); ctx.lineTo(x + 12, ty); ctx.stroke();
         ctx.textAlign = "right"; ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.strokeStyle = halo;
-        ctx.strokeText(text, x - 11, ty); ctx.fillStyle = ink; ctx.fillText(text, x - 11, ty); ctx.fillStyle = muted;
+        ctx.strokeText(drawn(text), x - 11, ty); ctx.fillStyle = ink; ctx.fillText(drawn(text), x - 11, ty); ctx.fillStyle = muted;
         ctx.textAlign = "center";
       }
       const f = p.filters[a];

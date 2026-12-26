@@ -1,6 +1,8 @@
 /* The sky behind the map (owner, 2026-12-25: "the map must look as realistic as possible"): with no graphics card Cesium's
    atmosphere is too slow, so the canvas is see-through where there is no ground and a gradient lies under it, moved with the
    horizon - it costs nothing. With a card the atmosphere itself is drawn. */
+import { drawn } from "./i18n/drawn";
+
 type Camera = import("cesium").Camera;
 
 /** Where the horizon is, in pixels from the top of a view `h` pixels high (it may be outside it): the ground curves away, so from high
@@ -29,9 +31,9 @@ export function withSky(canvas: HTMLCanvasElement, y: number, dark: boolean, not
   if (note) {
     const px = 12 * k, pad = 4 * k;
     g.font = `${px}px system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.direction = /[\u0590-\u05ff]/.test(note) ? "rtl" : "ltr";
-    const wide = g.measureText(note).width + 2 * pad, mid = c.width / 2, low = c.height - px;
+    const wide = g.measureText(drawn(note)).width + 2 * pad, mid = c.width / 2, low = c.height - px;
     g.fillStyle = dark ? "#0c121bcc" : "#ffffffcc"; g.fillRect(mid - wide / 2, low - px, wide, px * 1.6);
-    g.fillStyle = dark ? "#ffffff" : "#1f2a36"; g.fillText(note, mid, low - px * 0.2);
+    g.fillStyle = dark ? "#ffffff" : "#1f2a36"; g.fillText(drawn(note), mid, low - px * 0.2);
   }
   return c;
 }

@@ -1,3 +1,4 @@
+import { marked } from "../i18n/drawn";
 import { quatAngles } from "../quickOps";
 import DiffChart from "./DiffChart";
 import { momentText } from "../moment";
@@ -609,7 +610,7 @@ export default function ComparePanel() {
           if (!a || !b || (b.start <= a.end && b.end >= a.start)) return null;
           return (
             <p key={rid} className="hint cmp-apart" data-run={rid}>
-              {t("cmpApart", { name: `\u2068${runName(rid)}\u2069`, base: `\u2068${runName(baseline)}\u2069` })}{" "}
+              {t("cmpApart", { name: marked`\u2068${runName(rid)}\u2069`, base: marked`\u2068${runName(baseline)}\u2069` })}{" "}
               <button className="btn outline sm cmp-apart-align" title={t("cmpShiftAlignHint")} onClick={() => void moveRun(rid, a.start - b.start)}>{t("cmpApartAlign")}</button>
             </p>);
         })}
@@ -618,7 +619,7 @@ export default function ComparePanel() {
             {/* IV10: a file that is the baseline shifted in time - said, with the action that lines it up */}
             {Object.entries(shifts).filter(([rid]) => active.includes(rid)).map(([rid, x]) => (
               <p key={rid} className="hint cmp-shift" data-run={rid}>
-                {t("cmpShift", { name: `\u2068${runName(rid)}\u2069`, base: `\u2068${runName(baseline)}\u2069`,
+                {t("cmpShift", { name: marked`\u2068${runName(rid)}\u2069`, base: marked`\u2068${runName(baseline)}\u2069`,
                   s: fmtNum(Number(Math.abs(x.later).toPrecision(3)), lang, 6), u: String(Number(x.uncertainty.toPrecision(2))), n: x.signals.length,
                   when: t(x.later > 0 ? "cmpShiftLater" : "cmpShiftEarlier") })}{" "}
                 <button className="btn outline sm cmp-shift-align" title={t("cmpShiftAlignHint")} onClick={() => void moveRun(rid, -x.later)}>

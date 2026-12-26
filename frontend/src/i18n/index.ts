@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext } from "react";
 import { CLOCK_TEXT, SECONDS_UNIT } from "../clock";
 import { useApp } from "../store";
-import { drawn, drawnAs } from "./drawn";
+import { drawnAs, ltrIn, pieceOf } from "./drawn";
 import { held } from "./held";
 import { swEn } from "../sweeps/i18n";
 import * as templates from "./templates";
@@ -125,14 +125,12 @@ export function translate(lang: Lang, key: TKey, vars?: Record<string, string | 
     // Drawn, a path ("/tmp/a.html" showed as "tmp/a.html/"), two names around an arrow ("Roll ← Pitch" read backwards) and any name in
     // a Hebrew sentence are held in their own direction (held.ts) - in the drawn form alone: what is returned is also kept, in names and files
     const text = String(v);
-    if (lang === "he" && text) {
-      const arrow = new RegExp(`\\{${k}\\}\\s*[←→]\\s*\\{|\\}\\s*[←→]\\s*\\{${k}\\}`).test(tpl);   // (a name and a Hebrew word read right as they are)
-      const shown = k === "path" || k === "folder" ? `\u2066${text}\u2069` : arrow ? `\u2068${text}\u2069` : HE_LETTER.test(tpl) ? held(drawn(text)) : drawn(text);
-      look = look.replaceAll(`{${k}}`, () => shown);
-    }
+    const piece = pieceOf(text), arrow = lang === "he" && new RegExp(`\\{${k}\\}\\s*[←→]\\s*\\{|\\}\\s*[←→]\\s*\\{${k}\\}`).test(tpl);   // (a name and a Hebrew word read right as they are)
+    const shown = lang !== "he" || !text ? piece : k === "path" || k === "folder" ? `\u2066${text}\u2069` : arrow ? `\u2068${text}\u2069` : HE_LETTER.test(tpl) ? held(piece) : piece;
+    look = look.replaceAll(`{${k}}`, () => shown);
     s = s.replaceAll(`{${k}}`, () => text);
   }
-  return lang === "he" ? drawnAs(s, look) : s;
+  return lang === "he" || s !== look ? drawnAs(s, look) : s;
 }
 
 /** What useT() returns: a key (and its {vars}) to text in the current language. */
@@ -156,7 +154,7 @@ export function useT(): TFn {
 /** MSG-1: hex, a signal's or a recording's name, a number with its unit inside Hebrew text where a `<bdi dir="ltr">`
  *  cannot go (a menu's label, a notice, a part of a translated sentence): held left-to-right by the Unicode isolates
  *  (U+2066 … U+2069) - "00 04" was shown as "04 00". English text is left exactly as it is. */
-export const ltr = (s: string | number, lang: Lang) => (lang === "he" ? `\u2066${s}\u2069` : String(s));
+export const ltr = (s: string | number, lang: Lang) => (lang === "he" ? ltrIn(s) : String(s));
 
 export function fmtNum(v: number | null | undefined, lang: Lang, digits = 5): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "—";

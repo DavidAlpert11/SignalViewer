@@ -1,6 +1,7 @@
 /* H2 / E5: the one set-up - a template (the columns, the goal, how it runs) saved, started from, or taken into the study
    in hand part by part. What was saved before is in the same list: a columns file, a saved command
    (svcore/setup_file.py; /api/sweeps/setups). */
+import { marked } from "../i18n/drawn";
 import { onStudy } from "./keptStudies";
 import { useApp } from "../store";
 import { translate, type TFn, type TKey } from "../i18n";
@@ -23,8 +24,8 @@ const COLUMN_ERRORS: Record<string, TKey> = { header: "cfErr_header", bad_role: 
 export function setupError(t: TFn, e: Said): string {
   const a = e.args ?? {}, line = Number(a.line ?? 0);
   if (e.code === "unreadable") return t("ssErr_unreadable", { path: String(a.path ?? "") });
-  if (e.code === "not_a_setup") return t("ssErr_not_a_setup", { name: `\u2068${String(a.name ?? "")}\u2069` });
-  const w = `\u2068${String(a.word ?? "")}\u2069`, said = COLUMN_ERRORS[e.code];
+  if (e.code === "not_a_setup") return t("ssErr_not_a_setup", { name: marked`\u2068${String(a.name ?? "")}\u2069` });
+  const w = marked`\u2068${String(a.word ?? "")}\u2069`, said = COLUMN_ERRORS[e.code];
   if (said && line) return t(said, { l: String(line), w });
   return line ? t("ssErr_line", { line, word: w }) : e.text ?? e.code;
 }
@@ -47,7 +48,7 @@ export async function takeSetup(t: TFn, s: Setup, parts: Part[]): Promise<boolea
   if (useStudyPanel.getState().study !== study) return false;                 // edited meanwhile: what was shown is not so any more
   editStudy(() => r.study);
   if (parts.includes("run") && s.kind === "setup") useStudyPanel.setState({ fromTemplate: s.path });
-  notify(t("ssTaken", { name: `\u2068${s.name}\u2069`, list: parts.map((p) => t(`ssPart_${p}` as TKey)).join(", ") }), "info", 9000);
+  notify(t("ssTaken", { name: marked`\u2068${s.name}\u2069`, list: parts.map((p) => t(`ssPart_${p}` as TKey)).join(", ") }), "info", 9000);
   return true;
 }
 

@@ -367,7 +367,7 @@ def test_the_report_screen_in_hebrew(pg):
     open_files(pg, "run_a.csv")
     pg.evaluate("() => window.__sv.setState({ lang: 'he' })")
     pg.locator(".areas button[data-area=report]").click()
-    pg.locator(".rd-start-auto-go", has_text="הפקת הדוח האוטומטי של run_a.csv").wait_for()
+    pg.locator(".rd-start-auto-go", has_text=said("הפקת הדוח האוטומטי של run_a.csv")).wait_for()
     assert pg.evaluate("() => getComputedStyle(document.querySelector('.rd')).direction") == "rtl"
     pg.wait_for_selector(".rd-parts .rd-cat-summary")
     assert "אין בקבצים האלה" in pg.locator(".rd-absent").inner_text()

@@ -1,3 +1,4 @@
+import { drawn } from "../i18n/drawn";
 import { useEffect, useRef, useState } from "react";
 import type { ContourGrid } from "../api";
 import { fmtNum, useT, type Lang } from "../i18n";
@@ -160,8 +161,8 @@ export default function ContourCanvas({ grid, labels, levels, theme, lang, class
     }
     ctx.fillStyle = th.label;
     ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-    ctx.fillText(lx, L + w / 2, size.h - 2);
-    ctx.save(); ctx.translate(12, top + h / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = "middle"; ctx.fillText(ly, 0, 0); ctx.restore();
+    ctx.fillText(drawn(lx), L + w / 2, size.h - 2);
+    ctx.save(); ctx.translate(12, top + h / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = "middle"; ctx.fillText(drawn(ly), 0, 0); ctx.restore();
     // the colour scale: one block per band, its edges labelled
     const bx = L + w + 14, bw = 12;
     for (let k = 0; k < nLv; k++) {
@@ -174,7 +175,7 @@ export default function ContourCanvas({ grid, labels, levels, theme, lang, class
     const every = Math.max(1, Math.ceil(nLv / Math.max(2, Math.floor(h / 22))));
     for (let k = 0; k <= nLv; k += every) ctx.fillText(fmtNum(zlo + ((zhi - zlo) * k) / nLv, lang, 3), bx + bw + 4, top + h - (k / nLv) * h);
     ctx.save(); ctx.translate(size.w - 6, top + h / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = "center"; ctx.textBaseline = "bottom";
-    ctx.fillStyle = th.label; ctx.fillText(lz, 0, 0); ctx.restore();
+    ctx.fillStyle = th.label; ctx.fillText(drawn(lz), 0, 0); ctx.restore();
     // Sweeps: the conditions' boundary (dashed), the marked points, the note above the plot
     const X = (v: number) => L + ((v - grid.x0) / (grid.x1 - grid.x0)) * w, Y = (v: number) => top + h - ((v - grid.y0) / (grid.y1 - grid.y0)) * h;
     if (edge) {
@@ -205,15 +206,15 @@ export default function ContourCanvas({ grid, labels, levels, theme, lang, class
       ctx.lineWidth = 3; ctx.strokeStyle = th.bg; ctx.strokeText("★", px, py);
       ctx.fillStyle = th.amber; ctx.fillText("★", px, py);
       ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = px > L + w - 60 ? "right" : "left";
-      ctx.lineWidth = 3; ctx.strokeText(m.label, px + (ctx.textAlign === "right" ? -9 : 9), py);
-      ctx.fillStyle = th.label; ctx.fillText(m.label, px + (ctx.textAlign === "right" ? -9 : 9), py);
+      ctx.lineWidth = 3; ctx.strokeText(drawn(m.label), px + (ctx.textAlign === "right" ? -9 : 9), py);
+      ctx.fillStyle = th.label; ctx.fillText(drawn(m.label), px + (ctx.textAlign === "right" ? -9 : 9), py);
     }
     if (note || (edge && edgeLabel)) {
       ctx.font = "11px system-ui, sans-serif"; ctx.textBaseline = "middle"; ctx.fillStyle = th.label;
       ctx.direction = lang === "he" ? "rtl" : "ltr";
       const he = lang === "he";
-      if (note) { ctx.textAlign = he ? "right" : "left"; ctx.fillText(fitWidth(ctx, note, w - (edge && edgeLabel ? 150 : 0)), he ? L + w : L, top / 2); }
-      if (edge && edgeLabel) { ctx.textAlign = he ? "left" : "right"; ctx.fillText(`┄ ${edgeLabel}`, he ? L : L + w, top / 2); }
+      if (note) { ctx.textAlign = he ? "right" : "left"; ctx.fillText(drawn(fitWidth(ctx, note, w - (edge && edgeLabel ? 150 : 0))), he ? L + w : L, top / 2); }
+      if (edge && edgeLabel) { ctx.textAlign = he ? "left" : "right"; ctx.fillText(drawn(`┄ ${edgeLabel}`), he ? L : L + w, top / 2); }
       ctx.direction = "ltr";
     }
   }, [grid, size.w, size.h, nLv, theme, lang, lx, ly, lz, top, note, marks, edge, edgeLabel]);

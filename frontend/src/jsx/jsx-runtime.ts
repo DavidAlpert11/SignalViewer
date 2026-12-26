@@ -8,6 +8,6 @@ export { Fragment };
 export type { JSX };
 type Make = (type: never, props: Record<string, unknown>, key?: string) => JSX.Element;
 export const jsx = ((type: unknown, props: Record<string, unknown>, key?: string) =>
-  (make as Make)(type as never, typeof type === "string" ? drawnProps(type, props) : props, key)) as typeof make;
+  (make as Make)(type as never, typeof type === "string" ? drawnProps(type, props) : type === Fragment ? drawnProps(null, props) : props, key)) as typeof make;
 export const jsxs = ((type: unknown, props: Record<string, unknown>, key?: string) =>
-  (makes as Make)(type as never, typeof type === "string" ? drawnProps(type, props) : props, key)) as typeof makes;
+  (makes as Make)(type as never, typeof type === "string" ? drawnProps(type, props) : type === Fragment ? drawnProps(null, props) : props, key)) as typeof makes;

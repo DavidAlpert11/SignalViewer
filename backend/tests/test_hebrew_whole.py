@@ -103,3 +103,37 @@ def test_a_files_name_is_held_once_and_code_is_not_touched():
     held = hold_names("ניסוי_3.csv, 230 ש׳ - `ניסוי_3.csv`, [ניסוי_3.csv](a/ניסוי_3.csv) \u2068ניסוי_3.csv\u2069; Signal Viewer 1.62.0", ["ניסוי_3.csv", "run"])
     assert held == "\u2066ניסוי_3.csv\u2069, 230 ש׳ - `ניסוי_3.csv`, [\u2066ניסוי_3.csv\u2069](a/ניסוי_3.csv) \u2068ניסוי_3.csv\u2069; \u2066Signal Viewer 1.62.0\u2069"
     assert hold_names("the run", ["run"]) == "the run"               # (a name with no extension is a word like any other)
+
+
+@pytest.mark.parametrize("which", ["three", "bench", 5], ids=["three solutions", "a bench", "a plane"])
+def test_the_page_knows_every_place_a_sentence_with_direction_marks_comes_in(tmp_path, which):
+    """The marks a sentence is drawn with never stay in what the page keeps (a hint or a title is saved): api.ts takes them off by the
+    keys that hold sentences - a new key with such a sentence must be among them."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    api = open(os.path.join(ROOT, "frontend", "src", "api.ts"), encoding="utf-8").read()
+    known = set(re.findall(r'"(\w+)"', re.search(r"const SENTENCES = new Set\(\[(.*?)\]\)", api, re.S)[1]))
+    f = tmp_path / "rec.csv"
+    frame(which).to_csv(f, index=False)
+    client, found = TestClient(app), {}
+
+    def walk(x, key):
+        if isinstance(x, str):
+            if re.search("[\u2066-\u2069]", x):
+                found.setdefault(key, x)
+        elif isinstance(x, dict):
+            for k, v in x.items():
+                walk(v, k)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v, key)
+
+    got = client.post("/api/files/open", json={"paths": [str(f)]}).json()
+    rid = (got if isinstance(got, list) else got.get("runs") or got["opened"])[-1]["id"]
+    try:
+        for lang in ("he", "en"):
+            walk(client.get("/api/runs/%s/line?lang=%s" % (rid, lang)).json(), "")
+            walk(client.post("/api/chain", json={"runId": rid, "lang": lang}).json(), "")
+    finally:
+        client.delete("/api/runs/%s" % rid)
+    assert found and not set(found) - known, {k: v for k, v in found.items() if k not in known}

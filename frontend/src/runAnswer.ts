@@ -1,6 +1,7 @@
 /* WA-6 (owner, 2026-12-24): the bottom line of a run over the tabs of its check - the map: how it ended and how far the
    navigation went; each stage: what is off in it - and the step to take next. Pure (runAnswer.test.ts); the numbers are
    the server's (svcore/chain_answer.py, svcore/chain.py). It never says why: an order of events is not a cause. */
+import { joined, marked } from "./i18n/drawn";
 import type { ChainResult, StageCard } from "./api";
 import { momentText } from "./moment";
 import type { CheckStep, Tab } from "./store/model";
@@ -10,7 +11,7 @@ import { fmtNum, translate } from "./i18n";
 /** `short`: the largest finding alone, "" when nothing was found (Settings: one short line) */
 export interface Answer { head: string; lead: string; short: string; next: CheckStep | null; /** the stages it was not judged by: what is not in the recording - in front, not behind a press */ absent?: string; /** what else was not as usual in the same seconds: a fact, under the headline */ meanwhile?: string; /** a stage's small table: a row per aim, per loop, per actuator */ card?: StageCard }
 const ORDER: CheckStep[] = ["map", "navigation", "sensors", "guidance", "control", "actuators", "mixer", "sixdof"];
-const iso = (s: string) => `\u2068${s}\u2069`;
+const iso = (s: string) => marked`\u2068${s}\u2069`;
 
 /** Does a tab have its line: what was pressed on the tab itself, else Settings (a tab no check made has none until asked for). */
 export const runLineOn = (tab: Pick<Tab, "check" | "runLine">, as: "full" | "short" | "none") => (tab.runLine ? tab.runLine === "shown" : as !== "none" && !!tab.check);
@@ -93,6 +94,6 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
   if (!off.length) return { head: judged.length ? t("raAllOk", { n: judged.length }) : t("raNotJudged"), lead: "", short: "", next: after(step) };
   const rest = off.slice(1);
   const top = said(off[0]);
-  const others = rest.length ? t(rest.length === 1 ? "raAlsoOne" : "raAlso", { n: rest.length, list: rest.slice(0, 4).map((e) => iso(e.label)).join(", ") + (rest.length > 4 ? " …" : "") }) : "";
+  const others = rest.length ? t(rest.length === 1 ? "raAlsoOne" : "raAlso", { n: rest.length, list: joined(rest.slice(0, 4).map((e) => iso(e.label)), ", ") + (rest.length > 4 ? " …" : "") }) : "";
   return { head: top.head, short: top.head, lead: [top.more && `${top.more}.`, others && `${others}.`].filter(Boolean).join(" "), next: after(step) };
 }

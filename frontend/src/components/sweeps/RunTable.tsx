@@ -4,6 +4,7 @@
    this round's only (`next.edited_runs`, sweeps/runEdits.ts) - the values in Columns stay. D3: a row per set - its runs
    (every scenario, table, seed) go together, one tick for all of them - and under it, opened, each run by itself. While
    it runs and after: a row per run says how it is doing, with its log (EV4). The command of the row selected is above. */
+import { joined, marked } from "../../i18n/drawn";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { fmtInt, fmtNum, useT, type TKey } from "../../i18n";
 import { pickPath, useApp } from "../../store";
@@ -128,7 +129,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
       const on = e.target.checked;
       editStudy((x) => { const next = { ...x.next }; if (on) delete next.complete; else next.complete = { round: x.history?.at(-1)?.round ?? 0, on: false }; return { ...x, next }; });
     }} /> {more.runs === 1 ? t("rvCompleteOne", { k: more.round }) : t("rvComplete", { n: fmtInt(more.runs, lang), k: more.round })}</label>);
-  const why = (p: RowProblem) => t(`rtBad_${p.code}` as TKey, { c: `\u2068${p.column ?? ""}\u2069`, v: `\u2068${p.value ?? ""}\u2069`, n: p.other ?? 0 });
+  const why = (p: RowProblem) => t(`rtBad_${p.code}` as TKey, { c: marked`\u2068${p.column ?? ""}\u2069`, v: marked`\u2068${p.value ?? ""}\u2069`, n: p.other ?? 0 });
   const whole = useStudyPanel((x) => x.study);
   // "nothing is left" was said of the choice before this one: not until the new answer is here
   if (tb && s.next.busy && (tb.kind === "exhausted" || tb.kind === "none")) return <>{bar}<p className="empty-note rt-none" data-busy="1">{t("rtWorking")}</p></>;
@@ -194,7 +195,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
     for (const [c, k] of new Map(rows.flatMap((r) => Object.entries(r.fresh ?? {})))) by.set(k, [...(by.get(k) ?? []), c]);
     if (more?.numbers.includes(rows[0].n)) return t("rvCompletes", { k: more.round });
     if (!by.size) return rows[0].fresh ? t("rvNew_together") : "";
-    return [...by].map(([k, cs]) => t(`rvNew_${k}` as TKey, { list: `\u2066${cs.join(", ")}\u2069` })).join("; ");
+    return joined([...by].map(([k, cs]) => t(`rvNew_${k}` as TKey, { list: marked`\u2066${cs.join(", ")}\u2069` })), "; ");
   };
   const tickAll = (ns: number[], on: boolean) => edit((x) => ns.reduce((y, n) => tick(y, tb, n, on), x));
   // the ticks a box stands for: the whole set's, also of its runs on another page

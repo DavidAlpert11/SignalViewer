@@ -4,6 +4,7 @@
    The settings are one plain object in the UI state `parted` (parted.ts: DivergenceSettings, and the last answer's
    summary) - local: choosing A and B never changes the links or the groups (owner, 2026-12-17). The heat map asks the
    backend for one column per device pixel it is drawn with (every sample counted there, the max per column). */
+import { joined, marked, plainOf } from "../i18n/drawn";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, isAborted, latest, type DivergenceRequest, type DivergenceResult, type PartedAlign, type PartedEvent, type PartedRange, type PartedSignal, type RunInfo } from "../api";
 import { activeTab, onTimeAxis, useApp } from "../store";
@@ -190,7 +191,7 @@ export default function WhereParted() {
   const allShift = ts?.explains === "all";
   const lineUp = shiftHelps(ts) ? (
     <button className="btn outline sm pv-lineup" title={t("pvLineUpByHint")} onClick={() => set(lineUpBy(s, ts))}>
-      {t("pvLineUpBy", { s: `\u2066${shiftNumber(ts.later, 0)}\u2069` })}</button>) : null;
+      {t("pvLineUpBy", { s: marked`\u2066${shiftNumber(ts.later, 0)}\u2069` })}</button>) : null;
 
   return (
     <section className="wc-section pv-section" data-busy={busy ? "1" : "0"} data-n={res ? n : ""}>
@@ -299,7 +300,7 @@ export default function WhereParted() {
       {res && !why && !err && !hold && (
         <div className={`pv-answer${busy ? " stale" : ""}`}>
           <p className="hint pv-header">
-            {t("pvHeader", { a: `\u2068${A ? targetName(A) : "A"}\u2069`, b: `\u2068${B ? targetName(B) : "B"}\u2069`,
+            {t("pvHeader", { a: marked`\u2068${A ? targetName(A) : "A"}\u2069`, b: marked`\u2068${B ? targetName(B) : "B"}\u2069`,
               from: fmtSec(res.range.t0, lang, 6), to: fmtSec(res.range.t1, lang, 6) })}
             {/* A's time = B's time + shift: A moved by -shift (the CLI's and the report's number); two epoch clocks a day
                 apart are ~1e5 s apart - never an exponent */}
@@ -323,7 +324,7 @@ export default function WhereParted() {
       {res && !why && !err && !hold && (
         <div className={`pv-answer${busy ? " stale" : ""}${allShift && n > 0 ? " pv-before" : ""}`}>
           {allShift && n > 0 && res.timeShift && <p className="hint pv-asrecorded">
-            {t("pvAsRecorded", { s: `\u2066${shiftNumber(res.timeShift.later, res.timeShift.uncertainty)}\u2069` })}</p>}
+            {t("pvAsRecorded", { s: marked`\u2066${shiftNumber(res.timeShift.later, res.timeShift.uncertainty)}\u2069` })}</p>}
           {(n > 0 || viewFilters(view)) && <ViewBar t={t} lang={lang} res={res} view={view} setView={setView} shown={shown?.rows.length ?? 0} />}
           {n > 0 && shown && !shown.rows.length && <p className="hint pv-none-shown">{t("pvNoneShown")}</p>}
           {shown && shown.rows.length > 0 && <Heat t={t} lang={lang} res={res} rows={shown.rows} onRow={onRow} cols={cols} sel={sel} hot={hot} setHot={setHot}
@@ -385,7 +386,7 @@ function StoryBlock({ t, lang, res, ref_, tags, hot, setHot, onLine }: { t: T; l
             <li key={i} className={`pv-line-ev${hot === i ? " hot" : ""}${e.brief ? "" : " full"}`} data-kind={e.kind} data-t={e.t}
               onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)}>
               <button className="linklike pv-ev" title={t("stLineHint")} onClick={() => onLine(e)}>
-                <span className="pv-ev-t num">{st.at(e, res.range.t0, res.range.t1)}</span>
+                <span className="pv-ev-t num">{plainOf(st.at(e, res.range.t0, res.range.t1))}</span>
                 <span className="pv-ev-text">{relabel(st.line(e), tags)}</span>
               </button>
               {arts.length > 0 && <details className="pv-arts"><summary>{t("stArtsSummary", { n: arts.length })}</summary><ul>{arts.map((x, k) => <li key={k}>{x}</li>)}</ul></details>}
@@ -434,7 +435,7 @@ function Inputs({ t, lang, res, ref_, tags, settings, set, action }: { t: T; lan
         </table>
       ) : <p className="hint">{t("pvInputsNone")}</p>}
       {/* M2: a date or a GPS week differs as any two recordings' do - said, not an input (the CLI's line) */}
-      {stamps.length > 0 && <p className="hint pv-stamps">{t("pvStamps", { list: stamps.map((x) => `\u2068${x.name}\u2069 ${ltr(`${stamp(x.a)} / ${stamp(x.b)}`)}`).join(", ") })}</p>}
+      {stamps.length > 0 && <p className="hint pv-stamps">{t("pvStamps", { list: joined(stamps.map((x) => marked`\u2068${x.name}\u2069 ${ltr(`${stamp(x.a)} / ${stamp(x.b)}`)}`), ", ") })}</p>}
       {/* the names not matched one to one - only one run's, paired apart from a unit in the name (U3), units that differ */}
       {(res.onlyA.length > 0 || res.onlyB.length > 0 || paired.length > 0 || units.length > 0) && (
         <p className="hint pv-only">{[res.onlyA.length || res.onlyB.length ? relabel(t("pvOnly", { a: res.onlyA.length, b: res.onlyB.length }), tags) : "",
@@ -453,7 +454,7 @@ function Inputs({ t, lang, res, ref_, tags, settings, set, action }: { t: T; lan
 
 const DICT = dictionaries.en as Record<string, string>;
 /** a number inside a sentence of either language: isolated left to right (U+2066 ... U+2069) */
-const ltr = (v: string) => `\u2066${v}\u2069`;
+const ltr = (v: string) => marked`\u2066${v}\u2069`;
 
 /** A tie's window: from its earliest row's earliest possible time to its latest row's latest (each row's own uncertainty,
  *  within the range looked at) - never narrower than a row it holds. */
@@ -509,7 +510,7 @@ function Ranking({ t, lang, blocks, sort, setSort, res, runs, A, B, tags, onRow,
                       x.drift ? t("pvNoteDrift") : "", x.copy ? t("pvNoteCopy") : "", x.fromStart ? t("pvNoteFromStart") : "", shortNote(t, lang, x)].filter(Boolean).join("; ")}</span>}
                   </td>
                   {/* IV9: an uncertain time as the range it lies in */}
-                  <td className="num pv-when">{u > 0 ? st.when(x.t ?? 0, u, res.range.t0, res.range.t1) : <bdi dir="ltr">{fmtSec(x.t ?? 0, lang)}</bdi>}</td>
+                  <td className="num pv-when">{u > 0 ? plainOf(st.when(x.t ?? 0, u, res.range.t0, res.range.t1)) : <bdi dir="ltr">{fmtSec(x.t ?? 0, lang)}</bdi>}</td>
                   <td className="num pv-times" data-ratio={pk?.ratio ?? ""} title={pk ? [pk.t !== undefined ? t("pvPeakAt", { t: fmtSec(pk.t, lang) }) : "",
                     typeof pk.threshold === "number" ? t("pvPeakThreshold", { v: num(pk.threshold, 3) }) : ""].filter(Boolean).join("\n") : undefined}>
                     {pk && Number.isFinite(pk.ratio) ? <bdi dir="ltr">{t("pvTimesShort", { x: num(Math.min(pk.ratio, RATIO_CAP), 2) })}</bdi> : "–"}</td>
@@ -521,8 +522,8 @@ function Ranking({ t, lang, blocks, sort, setSort, res, runs, A, B, tags, onRow,
                   <td className="pv-from">{wordOf(t, "pvFrom_", x.thresholdFrom, DICT)}{x.by ? <span className="muted"> · {wordOf(t, "pvBy_", x.by, DICT)}</span> : null}
                     {typeof x.thresholdAt === "number" && <span className="muted pv-thr"> · {t("pvThresholdAt", { v: ltr(num(x.thresholdAt, 3)) })}</span>}</td>
                   <td className="pv-follows">{x.follows ? (x.follows.lag === null
-                    ? t("pvFollowsOrder", { name: `\u2068${shortName(x.follows.name)}\u2069` })
-                    : t("pvFollows", { name: `\u2068${shortName(x.follows.name)}\u2069`, lag: num(x.follows.lag, 2) })) : ""}</td>
+                    ? t("pvFollowsOrder", { name: marked`\u2068${shortName(x.follows.name)}\u2069` })
+                    : t("pvFollows", { name: marked`\u2068${shortName(x.follows.name)}\u2069`, lag: num(x.follows.lag, 2) })) : ""}</td>
                 </tr>
               );
             })}

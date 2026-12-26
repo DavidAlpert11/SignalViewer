@@ -1,3 +1,4 @@
+import { marked } from "../i18n/drawn";
 import { useApp } from "../store";
 import { useT } from "../i18n";
 import { defineQuat } from "../quatDefs";
@@ -13,8 +14,8 @@ export default function QuatAsk() {
   if (!ask || !run) return null;
   const { q } = ask, known = q.by !== null, last = !!q.qlast, rev = !!q.rev;
   const away = () => useApp.setState((s) => ({ quatAsk: s.quatAsk.slice(1) }));
-  const three = (v: number[]) => `\u2066${v.map((x) => fmtNum(Math.abs(x) < 0.005 ? 0 : x, lang, 3)).join(", ")}\u2069`;
-  const name = (n: string) => `\u2068${n}\u2069`;
+  const three = (v: number[]) => marked`\u2066${v.map((x) => fmtNum(Math.abs(x) < 0.005 ? 0 : x, lang, 3)).join(", ")}\u2069`;
+  const name = (n: string) => marked`\u2068${n}\u2069`;
   const change = () => { useApp.setState({ attDefine: { ids: q.names.map((n) => `${run.id}/${n}`), kind: "quat", as: known ? { qlast: last, rev } : undefined } }); };
   return (
     <section className="quat-ask" aria-label={t("qaTitle")}>

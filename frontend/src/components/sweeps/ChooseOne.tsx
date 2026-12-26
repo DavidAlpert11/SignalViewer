@@ -1,5 +1,6 @@
 /* *Choose one…* (T, T3.11): ★, another good place, the one the line shows, or any row that is open - and why, in one sentence.
    The field starts empty: the app never writes the reason. Kept with the study; one Undo. */
+import { joined, marked } from "../../i18n/drawn";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { choose, said, setSaid, val, type Conclusion, type ConclusionPlace, type SetValues } from "../../sweeps/conclusion";
@@ -14,7 +15,7 @@ import { assumeWords, besideWords } from "./resultsHead";
 /** The inputs, without which of several tables it is from - that is said by the table's own name. */
 const sourceOf = (s: Study): string => s.columns.find((c) => c.why?.code === "source")?.name ?? "";
 const inputsOf = (s: Study, v: SetValues): SetValues => Object.fromEntries(Object.entries(v).filter(([k]) => k !== sourceOf(s)));
-const fromOf = (s: Study, v: SetValues): string => { const x = v[sourceOf(s)]; return x === undefined ? "" : ` \u2068${String(x).replace(/\.[a-z0-9]{2,8}$/i, "")}\u2069`; };
+const fromOf = (s: Study, v: SetValues): string => { const x = v[sourceOf(s)]; return x === undefined ? "" : marked` \u2068${String(x).replace(/\.[a-z0-9]{2,8}$/i, "")}\u2069`; };
 const TICKS = 5;                             // more ticked than this: a list to run, not a choice
 interface Way { key: string; /** it cannot be judged now, so it cannot be taken */ gone?: boolean; mark: string; values: SetValues; note?: string; /** pointed at: ticked, open, asked for */ mine?: boolean }
 
@@ -62,9 +63,9 @@ function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: s
   }, [ticks, study.answer?.sets]);
   const by = partOf(study), goal = study.question.goal?.column ?? "";
   // every limit with its value, how it stands, and what an assumption does to it: each piece in its own direction
-  const iso = (v: string) => `\u2068${v}\u2069`, name = goal === "#score" ? t("cc_score") : goal;
-  const placeSaid = (p: ConclusionPlace) => [p.goal !== null ? `${name} ${val(p.goal)}` : "", ...(p.limits ?? []).filter((x) => x.column !== goal && x.value !== null).map((x) => `${x.column} ${val(x.value)}`),
-    ...assumeWords(t, study, p), besideWords(t, study, p) || said(t, p.measured?.said)].filter(Boolean).map(iso).join(" · ");
+  const iso = (v: string) => marked`\u2068${v}\u2069`, name = goal === "#score" ? t("cc_score") : goal;
+  const placeSaid = (p: ConclusionPlace) => joined([p.goal !== null ? `${name} ${val(p.goal)}` : "", ...(p.limits ?? []).filter((x) => x.column !== goal && x.value !== null).map((x) => `${x.column} ${val(x.value)}`),
+    ...assumeWords(t, study, p), besideWords(t, study, p) || said(t, p.measured?.said)].filter(Boolean).map(iso), " · ");
   // what was asked for by its own button, ticked, open or shown by the open line comes first: it is what one looks at
   const all: Way[] = [
     ...(want ? [{ key: "want", mark: "", values: want, mine: true }] : []),
@@ -75,7 +76,7 @@ function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: s
     ...(c?.places ?? []).map((p) => ({ key: `p${p.n}`, mark: p.n === 1 ? "★" : String(p.n), values: p.values as SetValues, note: placeSaid(p) })),
     // (each value that is preferred for other reasons: the answer the page shows for it, by its name)
     ...(c?.preferred ?? []).filter((p) => p.values && p.goal !== null).map((p) => ({ key: `f:${p.column}`, mark: "", values: p.values as SetValues, note: p.place ? placeSaid(p.place) : `${goal} ${val(p.goal)}` })),
-    ...(by ? by.each.flatMap((x, i) => (x.best ? [{ key: `s${i}`, mark: "★", values: x.best.params as SetValues, note: [x.best.goal !== null ? `${goal} ${val(x.best.goal)}` : "", Object.entries(x.at).map(([k, v]) => `${k} ${v}`).join(", ")].filter(Boolean).map(iso).join(" · ") }] : [])) : []),
+    ...(by ? by.each.flatMap((x, i) => (x.best ? [{ key: `s${i}`, mark: "★", values: x.best.params as SetValues, note: joined([x.best.goal !== null ? `${goal} ${val(x.best.goal)}` : "", Object.entries(x.at).map(([k, v]) => `${k} ${v}`).join(", ")].filter(Boolean).map(iso), " · ") }] : [])) : []),
   ];
   // each once, with the mark it has among the good places
   const id = (v: SetValues) => JSON.stringify(Object.entries(v).sort()), marks = new Map((c?.places ?? []).map((p) => [id(p.values as SetValues), p.n === 1 ? "★" : String(p.n)]));

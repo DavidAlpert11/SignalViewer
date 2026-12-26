@@ -2,6 +2,7 @@
    sent and to debug" ... "it is not clear what the brackets say ... or even try a single run") / R (2026-12-23: "the {{...}}
    come first and the real line last"): the real line of the run selected in the table (launcher.commands_of), in sight;
    the {{...}} it is made from only behind *Edit the command*. What a run tried apart from every round did: TryAnswer. */
+import { joined, marked } from "../../i18n/drawn";
 import { useEffect, useRef, useState } from "react";
 import { useT, type TKey } from "../../i18n";
 import { useApp } from "../../store";
@@ -76,7 +77,7 @@ export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: Vie
               : !run && <p className="card-meta su-cmd-none">{t("swReading")}</p>}
         {there && p && <>
           <code className={`su-cmd${off ? " off" : ""}`} dir="ltr" tabIndex={0}>{run.command_text}</code>
-          {run.numbers && <div className="su-cmd-number"><span className="card-meta">{t("suNumIn", { k: run.numbers.key, f: `\u2068${run.numbers.file.startsWith(run.cwd) ? run.numbers.file.slice(run.cwd.length).replace(/^[\\/]/, "") : run.numbers.file}\u2069` })}</span>
+          {run.numbers && <div className="su-cmd-number"><span className="card-meta">{t("suNumIn", { k: run.numbers.key, f: marked`\u2068${run.numbers.file.startsWith(run.cwd) ? run.numbers.file.slice(run.cwd.length).replace(/^[\\/]/, "") : run.numbers.file}\u2069` })}</span>
             <code className="su-cmd" dir="ltr">{run.numbers.value}</code></div>}
           {[...(p.program?.found === false ? [] : p.problems), ...p.warnings].map((x) => <p key={x} className="rl error su-cmd-problem" role="note"><bdi>{x}</bdi></p>)}
           {p.per_run && !!p.sources.length && !run.parts.some((x) => x.name === "param_pairs" && x.used)
@@ -113,10 +114,10 @@ function SourceSay({ f }: { f: Source }) {
   const t = useT();
   return (
     <span className={`card-meta su-source-say${badSource(f) ? " sw-error" : ""}`} data-ok={badSource(f) ? "0" : "1"}>{
-      !f.exists ? t("suSourceNoFile", { p: `\u2068${f.path}\u2069` })
-        : f.count === 0 ? t("suSourceNoField", { n: `\u2068<${f.name}>\u2069` })
+      !f.exists ? t("suSourceNoFile", { p: marked`\u2068${f.path}\u2069` })
+        : f.count === 0 ? t("suSourceNoField", { n: marked`\u2068<${f.name}>\u2069` })
           : f.count === null ? t("suSourceThere")
-            : `${t("suSourceNow", { v: `\u2068${f.value ?? ""}\u2069` })}${f.count > 1 ? ` ${t("suSourceMany", { c: String(f.count) })}` : ""}`}</span>
+            : `${t("suSourceNow", { v: marked`\u2068${f.value ?? ""}\u2069` })}${f.count > 1 ? ` ${t("suSourceMany", { c: String(f.count) })}` : ""}`}</span>
   );
 }
 
@@ -155,16 +156,16 @@ export function TryAnswer({ r, at, onClose }: { r: TryRun; at: number; onClose: 
     <div className="su-tried" data-exit={r.exit_code} data-rows={r.rows} role="status">
       <div className="su-tried-head"><p className={ok ? "su-tried-ok" : "sw-error"}><b>{ok ? t("suTryOk", { s }) : r.timed_out ? t("suTryTime", { l: String(r.limit_s) }) : r.exit_code === 127 ? t("suTryStart") : t("suTryFail", { c: String(r.exit_code), s })}</b> <span className="card-meta su-tried-at">{t("rvRanAt", { at: new Date(at).toLocaleTimeString(lang === "he" ? "he" : "en-GB") })}</span></p>
         <button className="iconbtn sm su-tried-close" title={t("rxClose")} aria-label={t("rxClose")} onClick={onClose}><Icon.X width={12} height={12} /></button></div>
-      {!!wrote.length && <p className="su-tried-new" data-n={wrote.length}>{t("rxWrote", { list: wrote.map((c) => `\u2068${c.name} ${c.value}\u2069`).join(", ") })}{" "}
+      {!!wrote.length && <p className="su-tried-new" data-n={wrote.length}>{t("rxWrote", { list: joined(wrote.map((c) => marked`\u2068${c.name} ${c.value}\u2069`), ", ") })}{" "}
         <button className="btn primary sm su-tried-add" title={t("rxAddThemTip")} onClick={() => { void add(); }}>{t("rxAddThem")}</button></p>}
-      {!wrote.length && added && <p className="su-tried-added">{t("rxAdded", { list: `\u2068${added}\u2069` })}</p>}
+      {!wrote.length && added && <p className="su-tried-added">{t("rxAdded", { list: marked`\u2068${added}\u2069` })}</p>}
       {r.warnings?.filter((w) => w.code === "program_changed" && w.was_round).map((w) => <p key={w.code} className="rl warning su-tried-program" role="note">{t("tpProgramTry", { was_round: w.was_round! })}</p>)}
-      {!r.matched && <p className="sw-error su-tried-none">{t("suTryNone", { p: `\u2068${r.pattern}\u2069`, d: `\u2068${r.results_dir}\u2069` })}</p>}
+      {!r.matched && <p className="sw-error su-tried-none">{t("suTryNone", { p: marked`\u2068${r.pattern}\u2069`, d: marked`\u2068${r.results_dir}\u2069` })}</p>}
       {!!r.missing_outputs.length && <p className="sw-error su-tried-noout">{t("suTryNoOut", { list: r.missing_outputs.join(", "), cols: r.columns.join(", ") })}</p>}
       <details open={!ok || !r.matched}><summary className="card-meta">{r.matched ? t("suTryRead", { f: String(r.matched), r: String(r.rows) }) : t("suTryOut")}</summary>
         {!!r.rows && <div className="su-tried-rows" dir="ltr"><table><thead><tr>{r.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
           <tbody>{r.sample.map((row, i) => <tr key={i}>{row.map((v, j) => <td key={j}>{v ?? ""}</td>)}</tr>)}</tbody></table></div>}
-        {!!r.files.length && <p>{t("suTryWrote", { list: `\u2068${r.files.join(", ")}\u2069` })}</p>}
+        {!!r.files.length && <p>{t("suTryWrote", { list: marked`\u2068${r.files.join(", ")}\u2069` })}</p>}
         {r.output ? <><span>{t("suTryOut")}</span><pre dir="ltr">{r.output}</pre></> : <p className="hint">{t("suTryQuiet")}</p>}
       </details>
     </div>

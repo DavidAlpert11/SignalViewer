@@ -8,6 +8,7 @@
    into its own report (Save the report…: page, PDF, Word, Markdown, CSV). TR3 (owner, 2026-12-04): each chosen set's
    runs as a parallel plot coloured as asked (rank or a column), and the report's own words - kept with the study and
    its template, so the report is made the same for the next table. */
+import { joined, marked } from "../../i18n/drawn";
 import ColourRamp from "../ColourRamp";
 import { setScreen } from "../../sweeps/screen";
 import { fitText } from "../../sweeps/fitText";
@@ -233,10 +234,10 @@ export default function AcrossView({ study }: { study: Study }) {
   const setupOn = !isOptions && (assumed.length > 0 || orderCols.length > 0) && !whole;
   const [setupOpen, setSetupOpen] = useState(false);
   // "2 / 6 / 20" keeps its order in Hebrew, and in one piece (C1: broken over two lines it read "6 / 2 … 20 /")
-  const ltr = (x: string) => (lang === "he" ? `\u2066${x.replace(/ /g, "\u00a0")}\u2069` : x);
-  const setupLine = [assumed.length ? (assumed.length > 1 ? t("swAcSetupN", { n: assumed.length }) : assumed[0]) + `: ${ltr(assumed.join(" / "))}` : column,
+  const ltr = (x: string) => (lang === "he" ? marked`\u2066${x.replace(/ /g, "\u00a0")}\u2069` : x);
+  const setupLine = joined([assumed.length ? (assumed.length > 1 ? t("swAcSetupN", { n: assumed.length }) : assumed[0]) + `: ${ltr(assumed.join(" / "))}` : column,
     multi && listed ? t("swAcSetupCombos", { n: values.length, m: listed.length }) : t("swAcSetupValues", { n: values.length }),
-    values.length ? t(hasOrder ? "swAcSetupLikely" : "swAcSetupFirst", { v: ltr(String(values[0])) }) : ""].filter(Boolean).join(" · ");
+    values.length ? t(hasOrder ? "swAcSetupLikely" : "swAcSetupFirst", { v: ltr(String(values[0])) }) : ""].filter(Boolean), " · ");
   const chooser = (
     <label className="sw-row">{t("swAcColumn")}
       <select aria-label={t("swAcColumn")} value={column} onChange={(e) => st.setAcross(e.target.value ? { ...(stored ?? {}), column: e.target.value, anchors: undefined } : null)}>
@@ -367,7 +368,7 @@ export default function AcrossView({ study }: { study: Study }) {
       {!goal ? <p className="empty-note">{t("swAcNoGoal")}</p>
         : several && whole ? <SeveralGoals study={study} />
         : !column && !whole ? <p className="empty-note">{t("swAcPick")}</p>
-        : !multi && many > MAX_VALUES ? <p className="empty-note sw-across-error">{t("swAcManyValues", { c: `\u2068${colLabel(t, study, column)}\u2069`, n: many, max: MAX_VALUES })}</p>
+        : !multi && many > MAX_VALUES ? <p className="empty-note sw-across-error">{t("swAcManyValues", { c: marked`\u2068${colLabel(t, study, column)}\u2069`, n: many, max: MAX_VALUES })}</p>
         : multi && values.length > MAX_COMBOS ? <p className="empty-note sw-across-error">{t("swAcTooMany", { n: values.length, max: MAX_COMBOS })}</p>
         : error ? <p className="empty-note sw-across-error">{error}</p>
         : stopped ? <p className="hint">{t("swAcStopped")}</p>
@@ -589,7 +590,7 @@ function OptionsBody({ t, r }: { t: T; r: AcrossAnswer }) {
             : opts.filter((o) => o.top.length).length > 1 && <li>{t("swAcOptSame", { c: r.column })}</li>}
         </ul>
         <p className="hint">{unbroken(r, t(r.scenarios?.length ? "swAcOptionsHint" : "swAcOptionsHintFlat", { c: r.column, goal }))}</p>
-        {(r.goals?.length ?? 0) > 1 && <p className="hint" data-goals={r.goals!.length}>{t(r.apart ? "swAcAllGoals" : "swAcSeveralGoals", { list: `\u2068${r.goals!.join(", ")}\u2069`, goal: r.goal.column })}</p>}
+        {(r.goals?.length ?? 0) > 1 && <p className="hint" data-goals={r.goals!.length}>{t(r.apart ? "swAcAllGoals" : "swAcSeveralGoals", { list: marked`\u2068${r.goals!.join(", ")}\u2069`, goal: r.goal.column })}</p>}
         {(r.unused ?? []).map((c) => <p key={c} className="hint" data-left={c}>{t("swLeftOutEach", { c })}</p>)}
         <OptionsChart t={t} r={r} />
         <div className="sw-table-wrap"><table className="sw-table sw-across-options">
@@ -600,8 +601,8 @@ function OptionsBody({ t, r }: { t: T; r: AcrossAnswer }) {
               <td>{s.place === 1 ? `${r.column} = ${fmt(o.value)}` : ""}</td>{r.top > 1 && <td className="num">{s.place}</td>}
               <td className="num">{fmt(s.goal)}</td>
               <td className="num">{s.place === 1 && isBest(o) ? t("swAcOptBestCell") : pct(s.pricePct)}</td>
-              <td className="num">{s.place === 1 ? (r.conditions.length ? `\u2066${o.holding} / ${o.sets}\u2069` : o.sets) : ""}</td>
-              <td className="mono">{params(s.params)}{leftSaid(s.left) && <span className="hint"> · {t("swOptionsAt", { at: `\u2066${leftSaid(s.left)}\u2069` })}</span>}</td><td>{limiting(r, s)}</td></tr>))
+              <td className="num">{s.place === 1 ? (r.conditions.length ? marked`\u2066${o.holding} / ${o.sets}\u2069` : o.sets) : ""}</td>
+              <td className="mono">{params(s.params)}{leftSaid(s.left) && <span className="hint"> · {t("swOptionsAt", { at: marked`\u2066${leftSaid(s.left)}\u2069` })}</span>}</td><td>{limiting(r, s)}</td></tr>))
             : [<tr key={String(o.value)} data-option={String(o.value)} className="sw-across-fail">
               <td>{`${r.column} = ${fmt(o.value)}`}</td>{r.top > 1 && <td />}<td>✗ {t("swAcOptNone")}</td><td>–</td>
               <td className="num">{`0 / ${o.sets}`}</td>
@@ -626,8 +627,8 @@ function OptionsApart({ t, r }: { t: T; r: AcrossAnswer }) {
   return (
     <section className="sw-across-sec" data-part="options" data-apart="1">
       <h3>{t("swAcOptions")}</h3>
-      <p className="hint">{t("swOptionsTreeLeadAt", { h: `\u2068${h}\u2069` })}</p>
-      {(r.goals?.length ?? 0) > 1 && <p className="hint" data-goals={r.goals!.length}>{t(r.apart ? "swAcAllGoals" : "swAcSeveralGoals", { list: `\u2068${r.goals!.join(", ")}\u2069`, goal: r.goal.column })}</p>}
+      <p className="hint">{t("swOptionsTreeLeadAt", { h: marked`\u2068${h}\u2069` })}</p>
+      {(r.goals?.length ?? 0) > 1 && <p className="hint" data-goals={r.goals!.length}>{t(r.apart ? "swAcAllGoals" : "swAcSeveralGoals", { list: marked`\u2068${r.goals!.join(", ")}\u2069`, goal: r.goal.column })}</p>}
       <div className="sw-table-wrap"><table className="sw-table sw-across-options">
         <thead><tr><th>{r.column}</th>{ats.map((a) => <th key={a}><bdi>{a}</bdi></th>)}</tr></thead>
         <tbody>{opts.map((o) => <tr key={String(o.value)} data-option={String(o.value)}><td><bdi dir="ltr">{fmt(o.value)}</bdi></td>{ats.map((a) => {

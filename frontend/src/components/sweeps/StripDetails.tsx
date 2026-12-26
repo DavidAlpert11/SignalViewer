@@ -1,6 +1,7 @@
 /* The strip's *Details* (L5, M5, O): a row per round or table with its tick (Shift+click: a range; the head: all), when,
    how it was chosen, what came back, its best, what changed; a round's *Merge now* / *Re-run failed* / log; the best
    against the runs; how ready tables go together, the double rows and the join on key columns. */
+import { joined } from "../../i18n/drawn";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
@@ -61,8 +62,8 @@ export default function StripDetails({ s, study, place, onAsk, top }: { s: Strip
     const st = await studyApi.status(path, false, k), bad = st.runs.find((x) => x.state === "failed" || x.state === "missing") ?? st.runs[0];
     if (bad) setLog({ k, text: `${bad.run_id}\n${(await studyApi.runLog(path, bad.run_id, k)).text}` });
   });
-  const changed = (c: Chip) => [c.changed?.added && t("tpDtAdded", { list: iso(c.changed.added.join(", ")) }), c.changed?.removed && t("tpDtRemoved", { list: iso(c.changed.removed.join(", ")) }),
-    c.changed?.goal && t("tpDtGoal", { was: iso(c.changed.goal.was), now: iso(c.changed.goal.now) })].filter(Boolean).join("; ");
+  const changed = (c: Chip) => joined([c.changed?.added && t("tpDtAdded", { list: iso(c.changed.added.join(", ")) }), c.changed?.removed && t("tpDtRemoved", { list: iso(c.changed.removed.join(", ")) }),
+    c.changed?.goal && t("tpDtGoal", { was: iso(c.changed.goal.was), now: iso(c.changed.goal.now) })].filter(Boolean), "; ");
   return (
     <div className="tp-panel tp-details" data-place={place}>
       {top}

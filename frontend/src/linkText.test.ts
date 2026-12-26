@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { pieceOf } from "./i18n/drawn";
 import { fmtBytes, linkQuiet, ltr } from "./linkText";
 
 describe("a live link's numbers", () => {
@@ -9,7 +10,8 @@ describe("a live link's numbers", () => {
     expect(fmtBytes(2_500_000, "he")).toBe("2.5 MB");
   });
   it("a value with its unit is isolated left to right", () => {
-    expect(ltr("19 kB")).toBe("\u206619 kB\u2069");
+    expect(ltr("19 kB")).toBe("19 kB");
+    expect(pieceOf("19 kB")).toBe("\u206619 kB\u2069");
   });
   it("a link is quiet before its first data and after three seconds without", () => {
     expect(linkQuiet({ sinceData: null })).toBe(true);

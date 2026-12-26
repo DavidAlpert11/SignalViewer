@@ -1,4 +1,4 @@
-import { kept } from "./i18n/drawn";
+import { plainWords } from "./i18n/drawn";
 import type { ClockInfo, CounterInfo, TimingShape } from "./msgTiming";
 import type { Structure } from "./store/model";
 import { translate } from "./i18n";
@@ -554,7 +554,7 @@ async function sendNow(url: string, body: unknown, method: string, signal?: Abor
     res = await fetch(url, {
       method,
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(kept(body)),      // (what is sent is kept there: without the marks a Hebrew line is drawn with)
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal,
     });
   } catch (e) {
@@ -627,6 +627,11 @@ export interface PyOpsInfo { folder: string; default: boolean; exists: boolean; 
 
 const dataTogether = batcher<Series>(async (signals, x0, x1, points, signal) =>
   unpackSeries(await (await send("/api/data", { signals, x0, x1, points, format: "bin" }, "POST", signal)).arrayBuffer()));
+
+/** The sentences of the server's answers have the marks they are drawn with in them (backend/app/departures.py iso): they come in plain,
+ *  the marks kept for the drawing - a hint or a title made of one is saved. By the keys that hold sentences; an id, a name, a path is as it is. */
+const SENTENCES = new Set(["text", "short", "head", "lead", "brief", "looked", "against", "ok", "foot", "cells", "cols", "what", "said", "usual", "more", "hint", "meanwhile", "absent", "near", "note", "came", "title", "size", "line", "lines", "rest", "why"]);
+const sentences = <T>(x: T): T => plainWords(x, SENTENCES);
 
 export const api = {
   listRuns: () => call<RunInfo[]>("/api/runs"),
@@ -922,9 +927,9 @@ export const api = {
   /** WA-14: the vehicle's moving parts in this recording (backend/svcore/moving.py) */
   moving: (runId: string, kind: string) => call<MovingParts>(`/api/runs/${encodeURIComponent(runId)}/moving?kind=${encodeURIComponent(kind)}`),
   /** WA-8: the one line over any recording (backend/app/run_line.py) */
-  runLine: (runId: string, lang: string) => call<RunLine>(`/api/runs/${encodeURIComponent(runId)}/line?lang=${lang}`),
+  runLine: (runId: string, lang: string) => call<RunLine>(`/api/runs/${encodeURIComponent(runId)}/line?lang=${lang}`).then(sentences),
   chain: (runId: string, lang: string, opts?: Record<string, number>, model?: string, profile?: string) =>
-    call<ChainResult>("/api/chain", { runId, lang, opts, model, profile }),
+    call<ChainResult>("/api/chain", { runId, lang, opts, model, profile }).then(sentences),
   /** N10: how often each position changes (a point aimed at holds between steps) */
   /** the ballistic coefficient a track's own loss of energy fits (found = false: it keeps its energy - under thrust) */
   objectDrag: (sources: string[]) => call<{ found: boolean; bc: number; r2: number; n: number }>("/api/objects/drag", { sources }),
@@ -961,7 +966,7 @@ export const api = {
   groundAt: (lat: number, lon: number) => call<{ ground: number | null; step: number | null }>(`/api/ground?lat=${lat}&lon=${lon}`),
   /** P10: Story mode - the moments of a Map (its objects, the pair, places, the timeline's marks) */
   story: (body: { objects: object[]; places: object[]; primary: string | null; secondary: string | null; events: object[]; units: string; lang: string }) =>
-    call<{ moments: StoryMoment[] }>("/api/story", body),
+    call<{ moments: StoryMoment[] }>("/api/story", body).then(sentences),
   /** A 3D model file (OBJ / STL) as triangles in local east-north-up metres about the origin (routes/places.py) */
   mesh: (m: import("./store").PlaceModel, lat: number, lon: number, alt?: number) =>
     call<MeshData>(`/api/mesh?${meshQuery(m, lat, lon, alt)}`),

@@ -8,13 +8,23 @@ A browser that crashed is launched again for the next test, so one crash cannot 
     gl_browser  - software WebGL flags (the 3D view, the offline 3D page)
 Set SV_CHROMIUM=/path/to/chrome to use an existing browser binary.
 """
-import os
-
 import json
+import os
+import re
 
 import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
+
+
+def plain(s) -> str:
+    """Text read off the screen without the bidi isolates it is drawn with (frontend/src/i18n/drawn.ts): what a comparison is made with."""
+    return re.sub("[\u2066-\u2069]", "", s or "")
+
+
+def said(text: str):
+    """`text` for `has_text=` / `get_by_text`: found whatever isolates it is drawn with."""
+    return re.compile("[\u2066-\u2069]*".join(r"\s+" if c == " " else re.escape(c) for c in text))
 
 
 def empty_start(home) -> None:

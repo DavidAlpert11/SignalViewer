@@ -1,3 +1,4 @@
+import { joined } from "./i18n/drawn";
 import { api, type SyncCandidate } from "./api";
 import { isClockTime } from "./moment";
 import { newPlotSignal, TRACE_COLORS, uid, useApp, type Plot, type Tab } from "./store";
@@ -152,12 +153,12 @@ export async function offerLineUp(opened: string[]) {
   const sec = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(3)}`;
   now.toast({
     kind: "info", key: "line-up", ms: 60000,
-    text: translate(L, "syncApart", { list: r.moves.map((m) => translate(L, "syncApartOne", { name: name(m.id), s: sec(m.by), a: m.pair[1], b: m.pair[0] })).join("; ") })
+    text: translate(L, "syncApart", { list: joined(r.moves.map((m) => translate(L, "syncApartOne", { name: name(m.id), s: sec(m.by), a: m.pair[1], b: m.pair[0] })), "; ") })
       + (r.unmatched.length ? " " + translate(L, "syncApartNone", { list: r.unmatched.map(name).join(", ") }) : ""),
     action: { label: translate(L, "syncLineUp"), run: async () => {
       const undo: (() => Promise<void>)[] = [];
       for (const m of r.moves) { const u = await moveFile(m.id, m.offset); if (u) undo.unshift(u); }
-      useApp.getState().toast({ kind: "info", ms: 12000, text: translate(L, "syncLinedUp", { list: r.moves.map((m) => `${name(m.id)} ${sec(m.by)} ${translate(L, "seconds")}`).join(", ") }),
+      useApp.getState().toast({ kind: "info", ms: 12000, text: translate(L, "syncLinedUp", { list: joined(r.moves.map((m) => `${name(m.id)} ${sec(m.by)} ${translate(L, "seconds")}`), ", ") }),
         action: { label: translate(L, "undo"), run: async () => { for (const u of undo) await u(); } } });
     } },
     ...(r.unmatched.length ? { action2: { label: translate(L, "syncByTwo"), run: () => useApp.setState({ syncFor: r.unmatched[0] }) } } : {}),

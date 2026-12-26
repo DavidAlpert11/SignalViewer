@@ -5,12 +5,12 @@ brings the empty plot back.
     python -m pytest tests/e2e/test_open_drawn.py -q
 """
 import os
-import re
 
 import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from test_features import S, env, open_files, pg  # noqa: E402,F401
 from test_align_once import _run  # noqa: E402
 
@@ -47,7 +47,7 @@ def test_a_run_opens_on_the_map_and_its_stages_follow_the_check(drawn, model):
     by = {o["id"]: o["name"] for o in plot["objects"]}
     # WA-6: the bottom line over the map - the largest text; the black button goes on by what was found
     pg.locator(".run-answer[data-step=map]").wait_for(timeout=30000)
-    said = re.sub("[\u2066-\u2069]", "", pg.locator(".run-answer").inner_text())
+    said = plain(pg.locator(".run-answer").inner_text())
     assert "ends 12 m from the target, still closing" in said and "Waypoint 3 was passed 150 m away, at 139.9 s" in said and "ins was off by up to 25.8 m, at 199.9 s" in said, said
     assert "guidance itself recorded 2.5 m to it at that moment" in said, said
     assert pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.ra-head')).fontSize)") >= 23
@@ -63,7 +63,7 @@ def test_the_reports_map_is_the_app_s_and_says_the_same_as_the_line_over_it(draw
         g.write(f.read())
     open_files(pg, "own_map.csv", clear=False)
     pg.locator(".run-answer[data-step=map]").wait_for(timeout=60000)
-    head = re.sub("[\u2066-\u2069]", "", pg.locator(".ra-head").inner_text())
+    head = plain(pg.locator(".ra-head").inner_text())
     pg.evaluate("""(() => { const s = window.__sv.state(), ws = structuredClone(s.ws), p = ws.tabs[0].plots.find((x) => x.objects?.length);
       p.showEvents = false; p.curtain = false; p.objects = p.objects.map((o) => o.name === 'target' ? { ...o, hidden: true } : { ...o, color: '#123456' });
       window.__sv.setState({ ws }); })()""")
@@ -74,7 +74,7 @@ def test_the_reports_map_is_the_app_s_and_says_the_same_as_the_line_over_it(draw
     pg.click(".rd-start-auto-go")
     page = pg.frame_locator("iframe.rd-frame")
     page.locator(".doc.front ol li").first.wait_for(timeout=90000)
-    first = re.sub("[\u2066-\u2069]", "", page.locator(".doc.front ol li").first.inner_text())
+    first = plain(page.locator(".doc.front ol li").first.inner_text())
     assert first.split(" details")[0].strip() in head, (first, head)            # one answer: the line over the map, the report's first sentence
     item = next(i for b in reversed(seen) for i in b["items"] if i.get("part") == "trajectory")
     own = item["appMaps"][rid]
@@ -94,7 +94,7 @@ def test_any_recording_says_what_stands_out_and_shows_it(drawn):
     np.savetxt(os.path.join(pg.env["data"], "any_rig.csv"), np.c_[t, r.normal(0, 1, t.size), np.cumsum(r.normal(0, 0.1, t.size)), p], delimiter=",", header="time,q1,q2,line_7", comments="", fmt="%.4f")
     open_files(pg, "any_rig.csv", clear=False)
     pg.locator(".run-answer[data-step=look]").wait_for(timeout=30000)
-    said = re.sub("[\u2066-\u2069]", "", pg.locator(".run-answer").inner_text())
+    said = plain(pg.locator(".run-answer").inner_text())
     assert "line_7 went from " in said and "s and came back, at 130" in said and "Looked at 3 of 3 signals" in said, said
     pg.locator(".ra-next").click()
     pg.wait_for_function("(() => { const s = window.__sv.state(), c = s.cursor; return c.on && Math.abs(c.t1 - 130) < 0.2; })()")
@@ -130,7 +130,7 @@ def test_what_the_navigation_is_compared_with_is_said_and_can_be_changed(drawn):
     open_files(pg, "three_filters.csv", clear=False)
     bar = pg.locator(".run-answer[data-step=map]")
     bar.locator(".ra-head", has_text="ekf2").wait_for(timeout=60000)
-    said = re.sub("[\u2066-\u2069]", "", bar.inner_text())
+    said = plain(bar.inner_text())
     assert "from gps" in said and "not the truth: it has an error of its own" in said and "the other solutions: " in said and "ekf1 up to" in said and "for 0.1 s" not in said, said
     pick = bar.locator(".ra-against")
     assert pick.input_value() == "gps" and pick.locator("option").all_inner_texts() == ["gps", "ekf1", "ekf2", "ins"]
@@ -156,7 +156,7 @@ def test_the_first_departure_is_marked_on_the_map_and_one_press_goes_to_it(drawn
     marks = """(() => { const { widget: w, Cesium: C } = window.__svGlobe ?? {}, out = []; if (!w) return out; for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
       if (p instanceof C.BillboardCollection) for (let k = 0; k < p.length; k++) if (String(p.get(k).id).startsWith('run-mark-')) out.push(p.get(k).id); } return out; })()"""
     pg.wait_for_function(f"{marks}.length === 1", timeout=60000)
-    assert badge.inner_text() == "1" and pg.evaluate(marks) == ["run-mark-1"] and "waypoint 3" in re.sub("[\u2066-\u2069]", "", badge.get_attribute("title"))
+    assert badge.inner_text() == "1" and pg.evaluate(marks) == ["run-mark-1"] and "waypoint 3" in plain(badge.get_attribute("title"))
     if os.environ.get("SV_SHOT"):
         pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=60000)
         pg.wait_for_timeout(9000)

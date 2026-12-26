@@ -1,3 +1,4 @@
+import { marked } from "../i18n/drawn";
 import { useEdgeFade } from "./edgeFade";
 import { openView, type OpenView } from "../smartStart";
 import { setPref } from "../prefs";
@@ -38,7 +39,7 @@ function StorageSection() {
     } finally { setBusy(false); }
   };
   const rows: [StorageKind, string][] = [["cache", t("storageCache")], ["uploads", t("storageUploads")], ["tiles", t("storageTiles")], ["memory", t("storageMemory")]];
-  const ltr = (x: string) => `\u2066${x}\u2069`;      // each size isolated left-to-right inside a Hebrew sentence
+  const ltr = (x: string) => marked`\u2066${x}\u2069`;      // each size isolated left-to-right inside a Hebrew sentence
   // P2: the memory cache shows its limit too ("120 MB of 1 GB"); its kinds on hover
   const sizeOf = (k: StorageKind) => !info?.[k] ? "…" : k === "memory" && info[k].limit
     ? t("storageOfLimit", { size: ltr(fmtSize(info[k].bytes)), limit: ltr(fmtSize(info[k].limit!)) }) : fmtSize(info[k].bytes);
@@ -95,7 +96,7 @@ function MapSection({ seg }: { seg: <V extends string | number>(value: V, opts: 
       {row("setSmoothFollow", seg(smoothFollow ? "on" : "off", [["on", t("setSmoothFollowOn")], ["off", t("setSmoothFollowOff")]], (v) => useApp.setState({ smoothFollow: v === "on" }), t("setSmoothFollow")), "setSmoothFollowHint")}
       {row("setMapRelation", seg(m.relation, [["shown", t("setShown")], ["hidden", t("setHidden")]], (v) => setMapPref("relation", v), t("setMapRelation")))}
       {row("setMapNames", seg(m.names, [["shown", t("setShown")], ["hidden", t("setHidden")]], (v) => setMapPref("names", v), t("setMapNames")))}
-      {row("setMapTrack", seg(m.trackWidth, MAP_CHOICES.trackWidth.map((w) => [w, `\u2066${w} px\u2069`] as [number, string]), (v) => setMapPref("trackWidth", v), t("setMapTrack")))}
+      {row("setMapTrack", seg(m.trackWidth, MAP_CHOICES.trackWidth.map((w) => [w, marked`\u2066${w} px\u2069`] as [number, string]), (v) => setMapPref("trackWidth", v), t("setMapTrack")))}
       {row("setMapModel", seg(m.modelSize, [[26, t("setSizeMedium")], [18, t("setSizeSmall")], [36, t("setSizeLarge")]], (v) => setMapPref("modelSize", v), t("setMapModel")))}
       {row("setMapUnits", seg(m.units, [["metric", t("setUnitsMetric")], ["imperial", t("setUnitsImperial")]], (v) => setMapPref("units", v), t("setMapUnits")))}
       {row("setMapCoords", seg(m.coords, [["dd", t("setCoordsDd")], ["dms", t("setCoordsDms")], ["mgrs", t("setCoordsMgrs")]], (v) => setMapPref("coords", v), t("setMapCoords")), "setMapCoordsHint")}
@@ -103,7 +104,7 @@ function MapSection({ seg }: { seg: <V extends string | number>(value: V, opts: 
         <input dir="ltr" value={elev} placeholder="~/.signalviewer/terrain" aria-label={t("setMapElev")} onChange={(e) => setElev(e.target.value)} onBlur={() => setElevationFolder(elev)} />
         <button className="btn sm" onClick={async () => { const f = await pickPath({ mode: "folder", title: t("setMapElev") }); if (f) { setElev(f); setElevationFolder(f); } }}>{t("setMapElevPick")}</button>
       </span>, "setMapElevHint")}
-      {row("setMapRate", seg(m.rate, MAP_CHOICES.rate.map((r) => [r, `\u2066${r}${t("setMapRateUnit")}\u2069`] as [number, string]), (v) => setMapPref("rate", v), t("setMapRate")))}
+      {row("setMapRate", seg(m.rate, MAP_CHOICES.rate.map((r) => [r, marked`\u2066${r}${t("setMapRateUnit")}\u2069`] as [number, string]), (v) => setMapPref("rate", v), t("setMapRate")))}
       {row("setMapStory", <span className="set-story">
         {seg(m.story, [["on", t("setOn")], ["off", t("setOff")]], (v) => setMapPref("story", v), t("setMapStory"))}
         {m.story === "on" && seg(m.storyLength, [[90, t("setStory90")], [45, t("setStory45")], [180, t("setStory180")]], (v) => setMapPref("storyLength", v), t("setMapStory"))}

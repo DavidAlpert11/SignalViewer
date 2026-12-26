@@ -10,11 +10,11 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from test_features import S, env, open_files, pg  # noqa: E402,F401
 from test_open_drawn import _drawn  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
-plain = lambda s: re.sub("[\u2066-\u2069]", "", s)          # noqa: E731
 LEFT, SECOND = "nav_compare.csv", "ניסוי_3.csv"
 
 

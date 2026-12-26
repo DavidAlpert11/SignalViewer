@@ -3,6 +3,7 @@ import type { PartedEvent } from "./api";
 import { en } from "./i18n/investigate";
 import { he } from "./i18n/he/investigate";
 import { translate, type TKey } from "./i18n";
+import { drawn } from "./i18n/drawn";
 import { apart, fmtSec, lineSignals, relabel, shiftNumber, shortName, shortNames, shortNote, Story } from "./partedStory";
 
 /* IV9: the sentences of the account - every kind the backend tells (svcore/divergence_story.py), in both languages, with
@@ -163,10 +164,11 @@ describe("Hebrew: a verb agrees with one signal and with several (the manager's 
 
 describe("the account names the runs by the recordings' own letters (finding 21)", () => {
   const sw = { A: "B", B: "A" };
+  const shown = (x: string, tags: typeof sw) => { const said = relabel(x, tags); expect(said).not.toMatch(/[\u2066-\u2069]/); return drawn(said); };
   it("after Swap each role letter becomes its recording's tag once - never swapped back; names and numbers kept", () => {
     expect(relabel("motor.torque steps to 1 in B, where A steps to 1.1", sw)).toBe("motor.torque steps to 1 in A, where B steps to 1.1");
-    expect(relabel("\u2068A.speed\u2069 parted (B above A)", sw)).toBe("\u2068A.speed\u2069 parted (A above B)");
-    expect(relabel("\u2068x\u2069 הוא 1 ב-B מכאן, כשב-A \u20660\u2069", sw)).toBe("\u2068x\u2069 הוא 1 ב-A מכאן, כשב-B \u20660\u2069");
+    expect(shown("\u2068A.speed\u2069 parted (B above A)", sw)).toBe("\u2068A.speed\u2069 parted (A above B)");
+    expect(shown("\u2068x\u2069 הוא 1 ב-B מכאן, כשב-A \u20660\u2069", sw)).toBe("\u2068x\u2069 הוא 1 ב-A מכאן, כשב-B \u20660\u2069");
     expect(relabel("A − B runs away", { A: "C", B: "A" })).toBe("C − A runs away");
   });
   it("nothing to do: tags A and B, missing or the same", () => {

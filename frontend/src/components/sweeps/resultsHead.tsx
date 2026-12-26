@@ -2,6 +2,7 @@
    action comes first and the picture's title are the server's (`head`, svcore/sweep/headline.py) - decided once for the page, the page for
    the boss, the report and the command line. Here they are only laid out; and what an assumption does to one combination in words,
    for the cards and *Choose*. */
+import { marked } from "../../i18n/drawn";
 import type { ReactNode } from "react";
 import type { TFn } from "../../i18n";
 import { bestIndex } from "../../sweeps/best";
@@ -16,7 +17,7 @@ import type { Mark } from "./AnswerFrame";
 export type State = ConclusionHead["state"] | "wait";
 export interface Head { state: State; mark: Mark; tone?: "warn"; title: ReactNode; /** at most two */ lines: ReactNode[]; /** worth knowing, not deciding: at the side */ more: string[]; /** may not be missed whatever the state, and the strip does not say it */ notes: string[]; main: ConclusionHead["main"] }
 
-const iso = (v: string) => `\u2068${v}\u2069`;
+const iso = (v: string) => marked`\u2068${v}\u2069`;
 /** "the limit" of a single one, else "the limits": which of two words */
 const one = (s: Study): boolean => s.question.conditions.length === 1;
 /** "over the limit" where the limits are all the most it may be, else "outside" */

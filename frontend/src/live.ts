@@ -1,3 +1,4 @@
+import { marked } from "./i18n/drawn";
 import { api } from "./api";
 import { actions, fileLabel, useApp } from "./store";
 import { clock, forgetNewer } from "./fileTimes";
@@ -27,7 +28,7 @@ export async function refreshAll(opts: { quiet?: boolean } = {}): Promise<boolea
       const runsNow = useApp.getState().runs;
       const line = (id: string, key: "ftUpdated" | "ftUnchanged") => {
         const r = runsNow.find((x) => x.id === id);
-        return translate(L, key, { name: `\u2068${fileLabel(runsNow, id)}\u2069`, time: r?.fileTime ? clock(r.fileTime, L) : "–" });
+        return translate(L, key, { name: marked`\u2068${fileLabel(runsNow, id)}\u2069`, time: r?.fileTime ? clock(r.fileTime, L) : "–" });
       };
       const ids = [...res.reloaded.map((id) => [id, "ftUpdated"] as const), ...res.unchanged.map((id) => [id, "ftUnchanged"] as const)];
       const lines = ids.length <= 5 ? ids.map(([id, k]) => line(id, k))

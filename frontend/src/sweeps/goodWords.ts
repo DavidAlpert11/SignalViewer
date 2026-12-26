@@ -1,5 +1,6 @@
 /* T2: what is asked of a column, and the whole goal, as one says it: "at most 30, as small as possible"; "Good: miss at most
    30, as small as possible; overshoot < 4." Pure: the words come through `t`. */
+import { marked } from "../i18n/drawn";
 import type { TFn } from "../i18n";
 import { simpleLimit } from "./limits";
 import { condText, type GoalVariant } from "./model";
@@ -9,7 +10,7 @@ import { shareOf } from "./objective";
 export interface Also { words: string; i: number }
 export interface Asked { limits: { ">="?: number; "<="?: number }; direction?: "" | "min" | "max"; weight?: number; share?: number; also?: Also[] }
 
-const ltr = (s: string): string => `\u2066${s}\u2069`;
+const ltr = (s: string): string => marked`\u2066${s}\u2069`;
 const OPS = { "<": "ecGoodBelow", ">": "ecGoodAbove", "<=": "ecGoodMost", ">=": "ecGoodLeast", "==": "ecGoodIs", "!=": "ecGoodNot" } as const;
 const TURNED: Record<string, keyof typeof OPS> = { "<": ">", ">": "<", "<=": ">=", ">=": "<=", "==": "==", "!=": "!=" };
 const NAME = String.raw`[\p{L}_][\p{L}\p{N}_]*`, NUM = String.raw`-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?`, OP = "(<=|>=|==|!=|<|>)";

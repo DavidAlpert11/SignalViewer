@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from test_features import env, pg  # noqa: E402,F401
 from test_sweeps_flow import _close_studies, _fresh, _idle, _open_table, _panel, _step, _to_sweeps  # noqa: E402
 
@@ -16,7 +17,7 @@ RINA = os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests", "
 
 
 def _plain(x):
-    return "".join(c for c in x if c not in "\u2066\u2067\u2068\u2069")
+    return plain(x)
 
 
 def _settled(pg):

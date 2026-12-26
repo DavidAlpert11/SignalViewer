@@ -1,3 +1,4 @@
+import { joined } from "../i18n/drawn";
 import { useEffect, useMemo, useState } from "react";
 import { momentText, momentFull, isClockTime } from "../moment";
 import { pickPath, useApp } from "../store";
@@ -287,8 +288,8 @@ export default function StreamEditor({ ids, carries, library, onLibrary }: {
             {(def.header || def.checksum || def.stuffing) && (
               // what the stream itself is looked for with (a click on "A message starts here", an older session, a
               // decoding template): said, with the way back to what the app finds
-              <p className="hint msg-forced">{t("msgForced")}{" "}{[def.header && `${t("msgRole_header")} ${ltr(def.header, lang)}`, def.checksum && `${t("msgRole_checksum")} ${ltr(def.checksum, lang)}`,
-                def.stuffing ? ltr(def.stuffing, lang) : ""].filter(Boolean).join(" · ")}{" "}
+              <p className="hint msg-forced">{t("msgForced")}{" "}{joined([def.header && `${t("msgRole_header")} ${ltr(def.header, lang)}`, def.checksum && `${t("msgRole_checksum")} ${ltr(def.checksum, lang)}`,
+                def.stuffing ? ltr(def.stuffing, lang) : ""].filter(Boolean), " · ")}{" "}
                 <button className="linklike msg-forced-clear" onClick={() => { set({ header: undefined, checksum: undefined, stuffing: undefined }); setStructure(null); }}>{t("msgForcedClear")}</button></p>
             )}
             {looking && !info && <p className="hint">{t("msgpLooking")}</p>}

@@ -1,4 +1,5 @@
 /* A recording's own answer on the screen: its check's first tab, or the view a first file opens with. */
+import { marked } from "./i18n/drawn";
 import { api } from "./api";
 import { translate } from "./i18n";
 import { offerStart, openView } from "./smartStart";
@@ -33,6 +34,6 @@ export async function bringAnswer(runId: string): Promise<void> {
   const line = await api.runLine(runId, st.lang).catch(() => null);
   const now = useApp.getState();
   if (!line || !now.runs.some((r) => r.id === runId)) return;
-  now.toast({ kind: "info", key: `answer|${runId}`, ms: 20000, text: `\u2068${fileLabel(now.runs, runId)}\u2069: ${line.short || line.head}`,
+  now.toast({ kind: "info", key: `answer|${runId}`, ms: 20000, text: marked`\u2068${fileLabel(now.runs, runId)}\u2069: ${line.short || line.head}`,
     action: { label: translate(now.lang, "raShow"), run: () => { void showRecording(runId); } } });
 }

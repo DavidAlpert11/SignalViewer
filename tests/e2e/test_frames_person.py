@@ -10,6 +10,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from test_features import S, env, open_files, pg, sig  # noqa: E402,F401
 
 
@@ -71,7 +72,7 @@ def test_the_quaternion_is_asked_about_once_and_known_after(two):
     pg = two
     ask = pg.locator(".quat-ask")
     ask.wait_for(timeout=20000)
-    said = "".join(c for c in ask.inner_text() if not "\u2066" <= c <= "\u2069")
+    said = plain(ask.inner_text())
     assert "att_q1 … att_q4 are a quaternion" in said and "The scalar is last (att_q4)" in said and "from body to reference" in said, said
     assert "as the gyros measured" in said and "38, 0, 0" in said and "change sign 2 times" in said, said
     pg.evaluate("""() => { const st = window.__sv.state(), r = st.runs.find(x => x.name === 'sim.csv').id; st.commit((ws) => { const p = ws.tabs[0].plots[0]; p.mode = '3d'; p.signals = [];

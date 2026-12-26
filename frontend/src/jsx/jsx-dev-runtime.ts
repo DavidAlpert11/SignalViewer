@@ -6,4 +6,4 @@ export { Fragment };
 export type { JSX };
 type Make = (type: never, props: Record<string, unknown>, ...rest: unknown[]) => JSX.Element;
 export const jsxDEV = ((type: unknown, props: Record<string, unknown>, ...rest: unknown[]) =>
-  (make as unknown as Make)(type as never, typeof type === "string" ? drawnProps(type, props) : props, ...rest)) as unknown as typeof make;
+  (make as unknown as Make)(type as never, typeof type === "string" ? drawnProps(type, props) : type === Fragment ? drawnProps(null, props) : props, ...rest)) as unknown as typeof make;

@@ -3,6 +3,7 @@
    the round, and its files; *Change* opens the choice - next to the study / in the program folder / a folder typed -, the
    files' names, and whether it is emptied before a round, with what exactly would be deleted. Each is the study file's own
    key (launcher.results), edited through editStudy - one Undo. The study file's own place is said in Advanced. */
+import { marked } from "../../i18n/drawn";
 import { useState } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
@@ -16,7 +17,7 @@ import { Field } from "./Field";
 import { FieldHelp } from "./FieldHelp";
 import { Example } from "./Example";
 
-const iso = (s: string): string => `\u2068${s}\u2069`;      // a path inside a sentence: it must not flip the sentence
+const iso = (s: string): string => marked`\u2068${s}\u2069`;      // a path inside a sentence: it must not flip the sentence
 
 const norm = (p: string): string => p.replace(/\\/g, "/").replace(/\/+$/, "");
 const under = (p: string, dir: string): boolean => !!dir && norm(p).startsWith(`${norm(dir)}/`);

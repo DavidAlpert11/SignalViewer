@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { api } from "./api";
 import { copyText } from "./errorReport";
 import { translate } from "./i18n";
+import { marked } from "./i18n/drawn";
 import { cursorNumbersText, defaultDocText } from "./reportDoc";
 import { actions, useApp } from "./store";
 import { templateFromTabs } from "./templates";
@@ -20,7 +21,7 @@ test("in Hebrew: a derived signal, a report, a template, a session, a table and 
   reset([run("a", ["INS1.lat", "INS1.lon"], { name: "ניסוי_3.csv" })]);
   useApp.setState({ lang: "he", cursor: { on: true, dual: false, t1: 7, t2: null } } as never);
   const he = (k: Parameters<typeof translate>[1], v: Record<string, string>) => translate("he", k, v);
-  const name = he("navCheckGroup", { name: "INS1" }), title = he("navTitle_off", { name: "INS1", ref: "\u2068GPS\u2069" });      // (a caller that wraps a name itself)
+  const name = he("navCheckGroup", { name: "INS1" }), title = he("navTitle_off", { name: "INS1", ref: marked`\u2068${"GPS"}\u2069` });      // (a caller that holds a name itself)
   actions.plotTabs([{ name: he("relTabCompare", { frame: "NED", p: "INS1" }), plots: [{ title, ids: ["a/INS1.lat"] }] }]);
   const st = useApp.getState();
   await api.createDerived("expr", ["a/INS1.lat"], { expr: "v0", text: title, group: name }, `${name}.position`);
@@ -35,4 +36,13 @@ test("in Hebrew: a derived signal, a report, a template, a session, a table and 
   expect(sent.map(([, b]) => b).join()).toContain("INS1");
   expect(copied).not.toMatch(MARKS); expect(copied).toContain("/tmp/a.csv");
   expect(derivedLabel(useApp.getState().runs, sig("derived", "q", { op: "quat2euler", sources: ["a/INS1.lat"], params: {} }), "he") ?? "").not.toMatch(MARKS);
+});
+
+test("a file, a path or a note that has such characters of its own is sent as it is", async () => {
+  const sent: string[] = [];
+  vi.stubGlobal("fetch", async (_u: string, o: { body?: string }) => { sent.push(o.body ?? ""); return { ok: true, json: async () => ({}) }; });
+  const own = "/data/a\u2068b\u2069.csv";
+  await api.trashPath(own);
+  await api.saveSession(own, { notes: [{ text: "\u2068mine\u2069" }] });
+  expect(sent[0]).toContain(own); expect(sent[1]).toContain(own); expect(sent[1]).toContain("\u2068mine\u2069");
 });

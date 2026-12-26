@@ -1,5 +1,6 @@
 /* Rules T - T3: the answer's whole conclusion as the server gives it (backend svcore/sweep/conclusion.py) - asked after every
    new answer, never worked out here. What is said of it is the server's sentence by its code (i18n sweepsConclude.ts). */
+import { marked } from "../i18n/drawn";
 import { onStudy } from "./keptStudies";
 import { useEffect, useRef, useState } from "react";
 import { dictionaries, type TFn, type TKey } from "../i18n";
@@ -68,10 +69,10 @@ export const whatIf = (s: Study, column: string, value: string | number): Promis
 
 // ------------------------------------------------------------------ the words
 
-const iso = (v: string): string => `\u2068${v}\u2069`;
+const iso = (v: string): string => marked`\u2068${v}\u2069`;
 export const val = (v: unknown): string => (typeof v === "number" ? fmtValue(v) : String(v ?? "–"));
 /** (an input of another design choice has no value: it is not named) "azimuth 60, distance 1750" - in its own direction inside a Hebrew line */
-export const setSaid = (v: Record<string, unknown>): string => `\u2066${Object.entries(v).filter(([, x]) => x !== null && x !== undefined).map(([k, x]) => `${k} ${val(x)}`).join(", ")}\u2069`;
+export const setSaid = (v: Record<string, unknown>): string => marked`\u2066${Object.entries(v).filter(([, x]) => x !== null && x !== undefined).map(([k, x]) => `${k} ${val(x)}`).join(", ")}\u2069`;
 
 /** "0 and 5" */
 const amongSaid = (t: TFn, v: (string | number)[]): string => { const w = v.map((x) => iso(val(x))); return w.length > 1 ? t("cc_and", { a: w.slice(0, -1).join(", "), b: w[w.length - 1] }) : w.join(""); };
@@ -94,7 +95,7 @@ export function said(t: TFn, c: Concluded | null | undefined): string {
     if (k === "items" && Array.isArray(v)) return (v as Concluded[]).map((x) => said(t, x)).join(", ");
     if (k === "among" && Array.isArray(v)) return amongSaid(t, v as (string | number)[]);
     if (Array.isArray(v)) return iso(v.map((x) => (typeof x === "string" ? x : "code" in x ? said(t, x) : "input" in x ? `${x.input} = ${val(x.value)}` : `${stemOf(x.table)} ${x.n}`)).join(", "));
-    if (k === "set" && typeof v === "string") return `\u2066${v}\u2069`;
+    if (k === "set" && typeof v === "string") return marked`\u2066${v}\u2069`;
     if (k === "table") return iso(stemOf(String(v)));
     if (k === "list") return iso(String(v).replace(/\.(csv|tsv|txt|xlsx?|parquet|mat|json|h5)(?= |,|$)/gi, ""));
     // (`digits`: the server's, enough to tell 20.00005 from 20.0001 in one sentence, or in a headline with its lines)
@@ -121,7 +122,7 @@ export const pictureSaid = (t: TFn, parts: Concluded[]): string => { const x = p
 /** A limit in words: "at most 30", "overshoot at least 2"; `own`: the column is already named. */
 export function limitSaid(t: TFn, d: Condition | undefined, label: string, own: boolean): string {
   const words = d && !d.in && (d.op === "<=" || d.op === ">=") ? t(d.op === "<=" ? "rvAtMost" : "rvAtLeast", { v: val(d.value) }) : "";
-  return words ? (own ? words : `${iso(d!.column)} ${words}`) : `\u2066${label}\u2069`;
+  return words ? (own ? words : `${iso(d!.column)} ${words}`) : marked`\u2066${label}\u2069`;
 }
 
 /** W7: what ★ itself does when an assumption turns out otherwise, by its own numbers - over a limit first, else the server's

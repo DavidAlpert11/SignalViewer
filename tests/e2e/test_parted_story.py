@@ -10,6 +10,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from test_features import S, env, open_files, pg, settled  # noqa: E402,F401
 from test_where_parted import _answered  # noqa: E402
 
@@ -46,7 +47,7 @@ def _kinds(pg):
 
 
 def _texts(pg):
-    return [x.replace("\u2066", "").replace("\u2068", "").replace("\u2069", "") for x in pg.locator(".pv-story .pv-ev-text").all_inner_texts()]
+    return [plain(x) for x in pg.locator(".pv-story .pv-ev-text").all_inner_texts()]
 
 
 def test_the_account_on_nav_fault(pg):

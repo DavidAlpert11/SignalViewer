@@ -12,6 +12,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from test_features import MAP_LABELS, S, env, goto_folder, map_drawn, menu_item, open_files, pg, save_as, save_as_template, sig  # noqa: E402,F401
 from test_open_drawn import EX, _drawn  # noqa: E402
 
@@ -152,7 +153,7 @@ def test_one_short_line_over_the_map_more_on_a_press_off_and_back(pg):
     open_files(pg, "short.csv", clear=False)
     bar = pg.locator(".run-answer[data-step=map]")
     bar.wait_for(timeout=90000)
-    text = lambda: "".join(c for c in bar.inner_text() if not "\u2066" <= c <= "\u2069")
+    text = lambda: plain(bar.inner_text())
     assert bar.locator(".ra-one").count() == 1 and "Waypoint 3 was passed 150 m away, at 139.9 s" in text() and "target" not in text(), text()
     assert bar.bounding_box()["height"] < 50
     map_drawn(pg, "6dof")

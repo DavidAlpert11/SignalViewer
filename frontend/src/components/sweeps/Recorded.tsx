@@ -1,5 +1,6 @@
 /* Rule T1 on the page, in the picture's place: what makes the program record and where it writes it (asked once), and the list of
    what was recorded - combination, scenario, result as before or not, its file and size. Nothing opens by itself. */
+import { marked } from "../../i18n/drawn";
 import { useState } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { pickPath, useApp } from "../../store";
@@ -84,7 +85,7 @@ export function RecordingsList({ study }: { study: Study }) {
     editStudy(() => a.study);
     if (!(await saveStudyDialog(t))) return;
     setAgain((x) => x + 1);
-    notify(a.found.length > 1 || list.length === 1 ? t("rdFound", { folder: `\u2066${a.record.folder || r.folder || ""}\u2069`, name: `\u2066${a.record.pattern}\u2069` }) : t("rdFound1"), "info", 9000);
+    notify(a.found.length > 1 || list.length === 1 ? t("rdFound", { folder: marked`\u2066${a.record.folder || r.folder || ""}\u2069`, name: marked`\u2066${a.record.pattern}\u2069` }) : t("rdFound1"), "info", 9000);
   };
   const result = (r: Recorded) => {
     const k = goal in (r.result ?? {}) ? goal : Object.keys(r.result ?? {})[0], v = k ? r.result?.[k] : null, b = k ? r.before?.[k] : null;
@@ -96,7 +97,7 @@ export function RecordingsList({ study }: { study: Study }) {
   const file = (r: Recorded) => {
     const f = fileOf(r) ?? r.files?.[0];
     if (f) return <><bdi dir="ltr" className="mono" title={f.path}>{f.path.split(/[\\/]/).slice(-2).join("/")}</bdi> <span className="hint">{f.gone ? t("rdGone") : <bdi dir="ltr">{sizeText(f.size)}</bdi>}</span></>;
-    return r.state === "done" ? <><span className="hint">{t("rdNoFile", { folder: `\u2066${String(r.reason?.folder ?? r.folder ?? "")}\u2069` })}</span> <button className="btn outline sm rd-choose" onClick={() => { void pick(r).catch(notifyError); }}>{t("rdChooseFile")}</button></> : null;
+    return r.state === "done" ? <><span className="hint">{t("rdNoFile", { folder: marked`\u2066${String(r.reason?.folder ?? r.folder ?? "")}\u2069` })}</span> <button className="btn outline sm rd-choose" onClick={() => { void pick(r).catch(notifyError); }}>{t("rdChooseFile")}</button></> : null;
   };
   return (
     <section className="fr-card fr-list rd-list" data-testid="sw-recordings" data-running={now ? 1 : 0}>

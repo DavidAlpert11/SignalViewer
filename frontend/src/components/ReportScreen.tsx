@@ -3,6 +3,7 @@
    panel (one way to make a report): an old session's report opens as the document its form made (reportDoc.ts).
    The top row's Report (TR5: beside the areas, for all of them) and Ctrl+K show it in place of the plots; the same
    button goes back. */
+import { joined, marked } from "../i18n/drawn";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { activeTab, pickPath, rangeKey, useApp, type ReportMeta } from "../store";
 import { keyOf } from "../keys";
@@ -257,7 +258,7 @@ export default function ReportScreen() {
   const offerAuto = !startGone && !offerSweeps && fresh && real.length > 0;
   // WA-4: the report stays about the recordings it was written about; the others open now are said, and taken in by a press
   const mine = reportRuns(ws, runs);
-  const names = (xs: string[]) => xs.slice(0, 4).map((x) => `\u2068${x}\u2069`).join(", ") + (xs.length > 4 ? " …" : "");
+  const names = (xs: string[]) => joined(xs.slice(0, 4).map((x) => marked`\u2068${x}\u2069`), ", ") + (xs.length > 4 ? " …" : "");
   const takeIn = () => { commitText(text); useApp.getState().commit((w) => { if (w.report?.doc) w.report.doc.about = aboutOf(useApp.getState().runs); return w; }); };
   // which of the open recordings: all, or one - a person with two files open wants a report of one of them (a report not written yet: `pick`)
   const [pick, setPick] = useState("");
@@ -723,7 +724,7 @@ function ValueForm({ put }: { put: (s: string) => void }) {
       <datalist id="rd-sigs">{names.map((n) => <option key={n} value={n} />)}</datalist>
       <div className="arow">
         <label className="afield"><span>{t("rdValueStat")}</span>
-          <select value={stat} onChange={(e) => setStat(e.target.value)} className="rd-value-stat">{DOC_STATS.map((s) => <option key={s}>{s}</option>)}</select></label>
+          <select value={stat} onChange={(e) => setStat(e.target.value)} className="rd-value-stat">{DOC_STATS.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
         <label className="afield"><span>{t("rdValueWindow")}</span>
           <select value={where} onChange={(e) => setWhere(e.target.value as typeof where)}>
             <option value="all">{t("rdWinAll")}</option><option value="cursors">{t("rdWinCursors")}</option><option value="shown">{t("rdWinShown")}</option></select></label>
@@ -731,7 +732,7 @@ function ValueForm({ put }: { put: (s: string) => void }) {
       {conds.length > 0 && (
         <label className="afield"><span>{t("rdValueWhen")}</span>
           <select value={when} onChange={(e) => setWhen(e.target.value)}><option value="">{t("rdValueAlways")}</option>
-            {conds.map((c) => <option key={c.id}>{c.name}</option>)}</select></label>
+            {conds.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}</select></label>
       )}
       <button className="btn outline rd-value-insert" onClick={go}>{t("rdValueInsert")}</button>
     </div>

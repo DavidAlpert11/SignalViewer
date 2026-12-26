@@ -5,6 +5,7 @@
    The middle: a tool row (undo / redo; the guessed roles back; Template ▾), the shape of the study as one row of
    numbers, the table of columns - what each is, and what is asked of it (GoalsStep's cells). The side panel: the goal
    now, then folding parts - each condition's values, the new columns, the goal's rarer options. */
+import { marked } from "../../i18n/drawn";
 import { useEffect, useState } from "react";
 import { onStudy } from "../../sweeps/keptStudies";
 import { pickPath, useApp, type MenuItem } from "../../store";
@@ -265,8 +266,8 @@ export function RolesCenter({ study }: { study: Study }) {
   const parts: PagePart[] = [
     { id: "goal", group: "goal", title: t("pgMore"), used: g.judge && g.judge !== "worst" ? t("ecUseJudge", { v: t(`swJudge_${g.judge}`) }) : q.robust && Object.keys(q.robust).length ? t("ecUseGoal") : "", body: () => <GoalPart study={study} /> },
     goalsPart(t, study),
-    { id: "options", group: "inputs", title: t("swOptions"), used: tree ? t("ecUseOptions", { v: `\u2068${optionColumns(tree).map((c) => colLabel(t, study, c)).join(", ")}\u2069` }) : "", body: () => <OptionsEditor study={study} /> },
-    { id: "mc", group: "inputs", title: t("mcTitle"), used: mcCol ? `${t("mcTitle")}: \u2068${mcCol.name}\u2069` : "", body: () => <MonteCarloSection table={study} /> },
+    { id: "options", group: "inputs", title: t("swOptions"), used: tree ? t("ecUseOptions", { v: marked`\u2068${optionColumns(tree).map((c) => colLabel(t, study, c)).join(", ")}\u2069` }) : "", body: () => <OptionsEditor study={study} /> },
+    { id: "mc", group: "inputs", title: t("mcTitle"), used: mcCol ? marked`${t("mcTitle")}: \u2068${mcCol.name}\u2069` : "", body: () => <MonteCarloSection table={study} /> },
     ...tableParts(t, study),
   ];
   const kindSaid = (c: StudyColumn, ch: RoleChoice) => { const v = q.assumed?.[c.name], p = q.prefer?.[c.name];
@@ -287,7 +288,7 @@ export function RolesCenter({ study }: { study: Study }) {
   return (
     <>
       <PageHead answer={<><span className="ec-runs" data-n={sm.rows}>{sm.rowsAll !== undefined && sm.rowsAll !== sm.rows ? t("swNOfM", { n: sm.rows.toLocaleString(), of: all.toLocaleString() }) : sm.rows.toLocaleString()}</span> {t(sm.rows === 1 ? "ecAnsRun" : "ecAnsRuns")}</>}
-        lead={!ps ? t("ecNoInput") : <>{t("ecCombos", { n: sm.sets.toLocaleString(), p: `\u2066${ps}\u2069` })}{sm.combos > 1 && <>, {!part ? t("ecEachIn", { n: sm.combos.toLocaleString() }) : t(once ? "ecEachOne" : "ecEachSome", { n: part.scenarios.toLocaleString(), h: part.holds.join(" + ") })}</>}
+        lead={!ps ? t("ecNoInput") : <>{t("ecCombos", { n: sm.sets.toLocaleString(), p: marked`\u2066${ps}\u2069` })}{sm.combos > 1 && <>, {!part ? t("ecEachIn", { n: sm.combos.toLocaleString() }) : t(once ? "ecEachOne" : "ecEachSome", { n: part.scenarios.toLocaleString(), h: part.holds.join(" + ") })}</>}
           {sm.missing > 0 && !part && <span className="sw-warn-txt"> · {t("ecNotMeasured", { n: sm.missing.toLocaleString() })}</span>}{sm.failedRuns > 0 && <span className="sw-warn-txt"> · {t("ecRunsFailed", { n: sm.failedRuns.toLocaleString() })}</span>}</>}
         good={<>{goalSaid(t, g) && <p className="pg-now ec-good" data-goal="1" role="status">{t("ecGoodSay", { g: goalSaid(t, g) })}</p>}<GoalLine study={study} link={false} /></>}
         primary={<button className="btn primary ec-next" onClick={() => goFlow("results")}>{flowTitle(t, "results")} {lang === "he" ? "←" : "→"}</button>} parts={parts}

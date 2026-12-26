@@ -20,7 +20,7 @@ import "./styles/map.css";       // B6: the map / 3D chrome, after the rest
 import App from "./App";
 import { openExample as openExampleHook } from "./components/Welcome";   // already in the main bundle (App)
 import { useApp } from "./store";
-import { copyPlain, drawInHebrew } from "./i18n/drawn";
+import { drawInHebrew } from "./i18n/drawn";
 import { installErrorReporting } from "./errorReport";
 import "./madeHistory";
 import { noteRecordings } from "./moment";
@@ -88,10 +88,9 @@ loadPrefs().finally(async () => {
   watchReadAs();               // 26.A5: the user's "read as a state / a value" -> the backend
   void loadMyPlaces();         // P7: My places (the app's places.json)
   loadMapPrefs();              // P8: Settings > Map and objects
-  // the direction marks of a Hebrew line are put on where it is drawn, and stay off what is copied from the screen (i18n/drawn.ts)
+  // the direction marks of a Hebrew line are put on where it is drawn (i18n/drawn.ts)
   drawInHebrew(useApp.getState().lang === "he");
   useApp.subscribe((s) => drawInHebrew(s.lang === "he"));
-  document.addEventListener("copy", copyPlain);
   createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
   // AG10: started by `signalviewer-cli render` - make the session's file, headless
   if (new URLSearchParams(window.location.search).has("render")) void import("./render").then((m) => m.runRender());

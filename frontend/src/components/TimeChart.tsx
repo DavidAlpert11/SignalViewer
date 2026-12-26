@@ -1,3 +1,4 @@
+import { drawn } from "../i18n/drawn";
 import { countRender } from "../perf";
 import { momentFull, stretchText } from "../moment";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -701,7 +702,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     };
     // hovering a log marker shows its full text
     const onMoveTip = (e: MouseEvent) => {
-      const lt = laneTip(e);
+      const lt = drawn(laneTip(e));
       if (lt) { if (u.over.title !== lt) u.over.title = lt; return; }
       if (!markRef.current.length) { if (u.over.title) u.over.title = ""; return; }
       const x = e.clientX - u.over.getBoundingClientRect().left;
@@ -710,7 +711,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
         const dd = Math.abs(u.valToPos(m.t, "x") - x);
         if (dd < bd) { bd = dd; best = m; }
       }
-      const tip = best ? `${momentFull(best.t, "en", 7)} · ${best.text}` : "";
+      const tip = best ? drawn(`${momentFull(best.t, "en", 7)} · ${best.text}`) : "";
       if (u.over.title !== tip) u.over.title = tip;
     };
     u.over.addEventListener("mousemove", onMoveTip);

@@ -1,5 +1,6 @@
 /* The lines that switch the picture (T2.1, T2.10): the working assumption that hurts most, each value preferred for other
    reasons, the recordings - and *What if…?*, one column at a value asked by hand. Pressed again: back to the answer's picture. */
+import { marked } from "../../i18n/drawn";
 import { useState } from "react";
 import { useT, type TFn } from "../../i18n";
 import { fileOf, chosenApart, markOf, placeOf, said, setSaid, val, whatIf, type Conclusion, type WhatIf } from "../../sweeps/conclusion";
@@ -33,7 +34,7 @@ const assumeTitle = (t: TFn, a: ConclusionAssumption): string => {
 /** Does the value that hurts take one that is shown over a limit? */
 const breaks = (a: ConclusionAssumption): boolean => { const at = a.values.find((x) => x.value === a.hurts); return a.damage[0] > 0 || at?.chosen?.holds === false || !!at?.places.some((p) => p.run && p.holds === false); };
 /** "Keep gain at 1?"; of several tables: "The best of design_A?" */
-const keepTitle = (t: TFn, p: ConclusionPreferred): string => (p.column === SOURCE ? t("rvKeepTable", { v: `\u2068${stem(String(p.value))}\u2069` }) : t("rvKeep", { c: p.column, v: val(p.value) }));
+const keepTitle = (t: TFn, p: ConclusionPreferred): string => (p.column === SOURCE ? t("rvKeepTable", { v: marked`\u2068${stem(String(p.value))}\u2069` }) : t("rvKeep", { c: p.column, v: val(p.value) }));
 /** "15.6: costs 4 more, still solid." */
 function preferText(t: TFn, study: Study, c: Conclusion, p: ConclusionPreferred): string {
   if (p.goal === null || !p.values) return t(p.said.code === "prefer_unrun" ? "rvKeepUnrun" : p.holds === false ? "rvKeepNone" : "rvKeepUnrun");
