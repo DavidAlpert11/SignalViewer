@@ -62,7 +62,7 @@ def results(path, table="T1"):
     t = web.post("/api/sweep/open", json={"path": L.whole_path(s, table)}).json()
     q = {"roles": {**{x["name"]: x["role"] for x in t["columns"]}, "a": "param", "b": "param", "cost": "output"}, "goal": {"column": "cost", "direction": "min"}, "conditions": [], "study": {"path": path, "table": table}}
     c = web.post("/api/sweep/conclusion", json={"id": t["id"], "question": q}).json()
-    return c, re.sub(r"<[^>]+>", " ", re.sub(r"<style.*?</style>", " ", web.post("/api/sweep/boss", json={"id": t["id"], "question": q}).json()["html"], flags=re.S))
+    return c, re.sub(r"<[^>]+>|[\u2066-\u2069]", "", re.sub(r"<style.*?</style>", " ", web.post("/api/sweep/boss", json={"id": t["id"], "question": q}).json()["html"], flags=re.S))
 
 
 def head(c):

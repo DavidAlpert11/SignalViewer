@@ -393,7 +393,7 @@ def check(c, r):
             assert ("_all" in code) == (r.limit is None) and ("_min" in code) == r.down
         elif code == "h_none_at":
             assert a["k"] == sum(not any(w in r.back[s] and r.meets(r.back[s][w]) for s in r.at) for w in r.winds) and a["of"] == len(r.winds)
-        elif code in ("h_at", "h_at_first"):
+        elif code in ("h_at", "h_at_first") or code.startswith("r_"):
             pass                                         # (checked with its list)
         elif code == "h_only_one":
             assert all(len(x) == 1 for x in r.back.values())

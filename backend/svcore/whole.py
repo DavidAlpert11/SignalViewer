@@ -288,7 +288,7 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None, round_: Opti
     vary = {c for p in lost for c, v in p.values.items() if not _same(v, lost[0].values.get(c))}
     why = reasons_of(bad)
     out: Dict[str, Any] = {"round": r.round, "n": len(bad), "sent": len(r.proposals), "reason": reason, "said": reasons_said(why),
-                           "one": len(why) == 1 and why[0]["same"] and why[0]["code"] == "exit",        # all said the same, word for word: it may stand after the total
+                           "one": len(why) == 1 and why[0]["same"],        # all said the same, word for word: it may stand after the total
                            "reasons": [{"reason": _reason(g[0]), "n": len(g)} for g in groups[:5]], "at": at, "at_values": tied, "again": None,
                            "outside": tied is None and len(groups) == 1 and len(bad) > 1 and bool(vary) and not _their_own(s, lost, good, reason) and _elsewhere(s, lost, good, reason), "twice": None, "offer": len(bad) - len(again)}
     # no file of theirs was found: where it was looked for, and where the program did write (it is never said to have written none while they are there)
