@@ -188,8 +188,13 @@ export function turnParts(cz: C, model: import("cesium").Model, parts: { node: s
 /** A track's line with a light edge round it - on asphalt, a dark sea or a pale roof it is read the same. `dash`: [drawn, of] pixels (a
  *  navigation solution dashed, a receiver as points): the edge goes round each. Cesium has an outlined line and a dashed one, not both. */
 export const HALO = 1.5;
+const TRACK = "SvTrack", tracked = new WeakSet<object>();
 export function trackMaterial(cz: C, color: import("cesium").Color, width: number, dash: [number, number] = [1, 0]): import("cesium").Material {
-  return new cz.Material({ translucent: true, fabric: { uniforms: { color, halo: cz.Color.WHITE.withAlpha(0.85), core: width / 2, edge: HALO, dash: new cz.Cartesian2(dash[0], dash[1]) },
+  const uniforms = { color, halo: cz.Color.WHITE.withAlpha(0.85), core: width / 2, edge: HALO, dash: new cz.Cartesian2(dash[0], dash[1]) };
+  // (one type by name: without one Cesium keeps a new type for every line there ever was)
+  if (tracked.has(cz)) return cz.Material.fromType(TRACK, uniforms);
+  tracked.add(cz);
+  return new cz.Material({ translucent: true, fabric: { type: TRACK, uniforms,
     source: `
 in float v_polylineAngle;
 in float v_width;
