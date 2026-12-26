@@ -576,7 +576,7 @@ def nav_line(p: Part, d: Dict[str, Any]) -> str:
     n = (nav.get("nav") or [None])[0]
     if not n or any(x["stage"] == "navigation" for q in d["items"] for x in [q, *q["with"]]) or n.get("max") is None:
         return ""
-    return w["nav_ok"].format(o=iso(n["name"]), d=num(n["max"]), t=_secs(n["t"]), less=less(n, p.lang), ref=iso(nav["ref"]), what=w["nav_ref"][nav["kind"] if nav["kind"] in w["nav_ref"] else "chosen"])
+    return w["nav_ok"].format(o=iso(n["name"]), d=num(n["max"]), t=_secs(n["t"]), less=less(n, p.lang, nav), ref=iso(nav["ref"]), what=w["nav_ref"][nav["kind"] if nav["kind"] in w["nav_ref"] else "chosen"])
 
 
 def owned(p: Part, rid: str, d: Dict[str, Any], against: bool = True) -> str:

@@ -100,7 +100,9 @@ def test_a_receivers_noise_and_a_glitch_are_not_the_navigations_error(tmp_path):
 def test_a_drift_most_of_the_flight_is_still_a_gap(tmp_path, most):
     s, rid = store_of(tmp_path, {**gps(np.random.default_rng(3)), **nav("ins", drift(most, 40))})
     a = run_nav.navigation(s, rid)
-    assert a["nav"][0]["stands"] and a["nav"][0]["max"] >= 0.8 * most and a["nav"][0]["max"] <= 1.5 * most   # as the distance reads: with the noise of the receiver it is from
+    far = a["nav"][0]["max"]                             # as the distance reads: with the scatter of the receiver it is from, which is said beside it
+    assert a["nav"][0]["stands"] and abs(far - most) <= 1.1 * a["nav"][0]["scatter"]
+    assert ("m of it is " in a["said"]["head"]) == (a["nav"][0]["scatter"] >= 0.1 * far), a["said"]["head"]
 
 
 def test_which_receiver_is_the_more_precise_one(tmp_path):

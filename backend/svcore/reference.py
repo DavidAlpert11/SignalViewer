@@ -308,6 +308,7 @@ def compare(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], receivers: 
         far = float(d[i]), float(t[i])
         if o["name"] in told:                            # what is said is what the distance reads there: judged without the delay and a lone fix, said with them in
             ts, ds = told[o["name"]]
+            more["scatter"] = _quiet(ts, ds) if len(ds) >= 20 else None        # what that distance usually reads: the receiver's own noise and delay
             p_, q_ = around(d, i, 0.5 * float(d[i]))
             in_ = np.flatnonzero((ts >= t[p_]) & (ts <= t[q_]) & (ds <= 1.5 * np.interp(ts, t, d)))
             if len(in_):

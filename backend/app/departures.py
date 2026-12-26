@@ -371,8 +371,8 @@ def _gaps(m: _Maker) -> None:
             if not (n["beyond"] if nav["kind"] == "truth" else n["stands"]):
                 continue
             from app.run_nav import W as NW, less
-            head = NW[m.lang]["off" if nav["kind"] == "truth" else "from"].format(less=less(n, m.lang), name=iso(name), d=num(n["max"]), t="{t}", ref=iso(nav["ref"])).split(", ")[0]
-            use = (w["nav_usual"].format(g=iso(nav["gnss"]["name"]), n=num(nav["gnss"]["m"])) if nav.get("gnss") else w["nav_own"].format(n=num(nav["noise"])) if nav.get("noise") else "")
+            head = NW[m.lang]["off" if nav["kind"] == "truth" else "from"].format(less=less(n, m.lang, nav), name=iso(name), d=num(n["max"]), t="{t}", ref=iso(nav["ref"])).split(", ")[0]
+            use = (w["nav_usual"].format(g=iso(nav["gnss"]["name"]), n=num(nav["gnss"]["m"])) if nav.get("gnss") else w["nav_own"].format(n=num(nav["noise"])) if nav.get("noise") and not less(n, m.lang, nav) else "")
             j = n.get("judge") or {}
             if j.get("by") in ("sigma", "own"):          # what it was judged by, where that is not the GNSS
                 use = NW[m.lang][j["by"]].format(k=num(j["k"]) if j["k"] else "", m=num(j["limit"]) if j["limit"] else "")
