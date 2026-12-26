@@ -237,6 +237,17 @@ The owner asked: mark a waypoint the track passed through? the last target speci
   here, 41 m up". A press on it: the moment, the speed, what says so, *Go there*.
 - Done when: on gnc_end_to_end, copter_flight and a log with a crash message, in the app and the report's map, light / dark / he; a normal landing and a cut log never get a burst (tests).
 
+### FD-1 The flight's numbers on the map, worked out where not recorded (owner, 2026-12-26, "as Tacview shows them") - OPEN, for 1.63.1; the design waits for the owner
+Tacview shows Mach, angle of attack, sideslip, load factor from the position and attitude alone. Here the data box has lat / lon, alt, AGL, heading, pitch, roll, speed, climb.
+- **Rule: a recorded signal wins.** Only without one is the value worked out, and it is written as such ("≈", its tooltip says from what): never read as a measurement.
+- **From position alone:** flight-path angle, course, turn rate and radius, load factor (the path's curvature + gravity), specific energy and its rate.
+  **With attitude:** angle of attack and sideslip = the velocity turned to the body axes. **With an atmosphere** (ISA by altitude): Mach, dynamic pressure, calibrated airspeed.
+- **What it assumes:** no wind, so alpha / beta / Mach are against the ground, not the air. A wind signal (or a typed wind) is used when there is one. Two derivatives of a
+  GPS track are noise: smooth by the recording's own rate and say the window; under the noise, or below ~3 m/s: "-", not a number. No alpha for a multirotor, a car, a ship.
+- **Where:** one server function (`svcore`), used by the map, the report's map and *Create* (each value can become a signal and be plotted) - not a second calculation in the page.
+- **On screen:** a compact label by the vehicle and the box in two or three groups, by the kind of vehicle; the person chooses the rows. Nothing more on by default than is there now.
+- Done when: against `gnc_end_to_end` (alpha, beta, nz of its 6-DOF are the truth) within a written tolerance, with and without wind; a noisy GPS track gives "-" and not wild numbers.
+
 ### KB-2 Keyboard shortcuts a person can change (owner, 2026-12-26) - DONE in 1.63.0
 `frontend/src/keymap.ts` (the one table; `asBuilt` turns a pressed key into the one its command is built with, `shownKeys` / `saidKeys` say it), `KeysSettings.tsx`, `keymap.test.ts`, e2e `test_keymap.py`. The MATLAB set has only the keys found on MathWorks' page (Space, Ctrl+I, Ctrl+Alt+T, Ctrl+Alt+Y). Left: a file of the keys to give a whole lab; the map's own keys and Space (its own row) are fixed.
 
