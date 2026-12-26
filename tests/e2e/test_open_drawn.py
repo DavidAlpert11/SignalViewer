@@ -48,7 +48,7 @@ def test_a_run_opens_on_the_map_and_its_stages_follow_the_check(drawn, model):
     # WA-6: the bottom line over the map - the largest text; the black button goes on by what was found
     pg.locator(".run-answer[data-step=map]").wait_for(timeout=30000)
     said = plain(pg.locator(".run-answer").inner_text())
-    assert "ends 12 m from the target, still closing" in said and "Waypoint 3 was passed 150 m away, at 139.9 s" in said and "ins was off by up to 25.8 m, at 199.9 s" in said, said
+    assert "ends 12 m from the target, still closing" in said and "Waypoint 3 was passed 150 m away, at 139.9 s" in said and "ins was off by up to 25.8 m horizontally, at 199.9 s" in said, said
     assert "guidance itself recorded 2.5 m to it at that moment" in said, said
     assert pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.ra-head')).fontSize)") >= 23
     pg.locator(".ra-next", has_text="navigation").click()

@@ -464,6 +464,16 @@ def saturation(t, y, min_s: float = 0.5) -> Dict:
     return best
 
 
+def fastest(t: np.ndarray, y: np.ndarray) -> Optional[float]:
+    """The largest rate of a signal from one of its samples to the next (per s) - what its line shows when zoomed in. Two samples at
+    (almost) one time are no rate."""
+    t, y = _f(t), _f(y)
+    ok = np.isfinite(t) & np.isfinite(y)
+    dt, dy = np.diff(t[ok]), np.abs(np.diff(y[ok]))
+    use = dt > 0.1 * float(np.median(dt)) if len(dt) else dt > 0
+    return float(np.max(dy[use] / dt[use])) if use.any() else None
+
+
 def rate_limit(cmd: Series, fb: Series) -> Dict:
     """a servo moving at most at some rate: its feedback's rate near its largest while the command is well ahead of it -
     the largest rate (per s) and the share of the time it held the servo back"""

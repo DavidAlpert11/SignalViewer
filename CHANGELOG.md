@@ -253,6 +253,10 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Fixed
 
+- **Adding a signal on the right axis while the cursor is on** no longer replaces the plot by *"This plot could not be drawn"*.
+- **How far a navigation was off is said with its sense and its moment:** *"stayed within 0.36 m of Physics horizontally, the farthest at 7.56 s"* - the same number and the same time on the screen and in the report, and the table's 3D error is called 3D. A navigation that is not in doubt *stayed within*; only one that left its reference *was off by up to*.
+- **How fast an actuator moved is of its own samples** (*Fastest, sample to sample*), as its line shows it; it read a small part of the true rate for an actuator that mostly rests.
+- **How far a response was from its command is what the cursor reads there:** the largest difference of all the samples of that stretch, at its own moment. A response that keeps a distance says the distance: *"stood about 5.76 above its command, from 110.0 s to the end"*.
 - **The height of the ground under the mouse is the elevation data's.** While the map was still loading, or from far, it could say *-2.65 km* by a coast.
 - **Several navigation solutions with no true path: one number, and against what.** *"INS2 left the other solutions, up to 41.4 m from the middle of them, over 2.05 m for 28 s; the others stayed within 1.46 m of each other throughout"* - the line, the film, the report and the navigation's screen say the same, and the screen's first plot is that solution's distance (it drew the first solution's own check).
 - **A Hebrew report is all in Hebrew,** and in Hebrew text a file's name, a name in Latin letters and a number with its unit each read in their own direction, with Hebrew units (*41.4 מ׳*). The files' list, the film's arrows and the report map's time follow the page's direction as they should: lists from the right, time always from left to right.

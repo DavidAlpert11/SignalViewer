@@ -119,5 +119,5 @@ def test_what_the_navigation_did_without_a_gnss_stands_beside_the_loss_and_is_no
     rid = s.open_file(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "report_demo", "mission_gust.csv")).id
     items = departures(s, rid, "en")["items"]
     gone = next(i for i in items if i["kind"] == "missing")
-    assert plain(gone["more"][-1]) == "meanwhile the error of nav reached 12.5 m and came back"
+    assert plain(gone["more"][-1]) == "meanwhile the horizontal error of nav reached 12.5 m and came back"
     assert not any(i["kind"] == "nav" for i in items)
