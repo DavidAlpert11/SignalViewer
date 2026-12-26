@@ -982,7 +982,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "models": {**{k: model(k) for k in kinds}, **{own[id(o)]: {"parts": o["own_model"]["parts"], "own": True} for o in sd["objects"] if id(o) in own}}, "ex": 1,
         "far": ({"extent": list(sd["far"]["extent"]), "heights": _r(sd["far"]["heights"].ravel(), 1), "textures": far_tex}
                 if sd.get("far") else None),
-        "step": sd.get("step"), "stepWords": basemap.step_words(sd.get("step")), "coarse": (sd.get("step") or 0) > basemap.COARSE_M,
+        "step": sd.get("step"), "stepWords": basemap.step_words(sd.get("step"), lang), "coarse": (sd.get("step") or 0) > basemap.COARSE_M,
         "drawn": sd["base"].startswith("land"), "nowhere": _nowhere_words(sd, lang) if sd.get("squares") else None, "sun": sd.get("sun"), "story": sd.get("story") or [],
         "places": [{"name": p["name"], "kind": p["kind"], "color": p.get("color") or "#d29922", "img": p.get("img"), **({"num": p["num"]} if p.get("num") else {}),
                     "e": _r(p["e"], 1), "n": _r(p["n"], 1), "u": _r(p["u"], 1), "g": _r(p["g"], 1),
@@ -994,7 +994,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "names": sd.get("names", True), "trackWidth": sd.get("trackWidth", 2.5),
         "fallback": _photo(fallback_png if fallback_png is not None else render(sd, "png", theme, 1.4)),
         "objects": [{"name": o["name"], "color": o["color"], "kind": o["kind"], "oneOf": bool(o.get("one_of")), "size": o["size"], **({"model": own[id(o)], **({"still": True} if o.get("still") else {})} if id(o) in own else {"reach": o["reach"]} if o["reach"] else {}), "track": o["track"], "hidden": bool(o.get("hidden")), "t": _r(o["t"], 3),
-                     "e": _r(o["e"], 2), "n": _r(o["n"], 2), "u": _r(o["u"], 2), "g": _r(o["g"], 1), "coarse": basemap.step_words(o["step"]) if (o.get("step") or 0) > basemap.COARSE_M else None,
+                     "e": _r(o["e"], 2), "n": _r(o["n"], 2), "u": _r(o["u"], 2), "g": _r(o["g"], 1), "coarse": basemap.step_words(o["step"], lang) if (o.get("step") or 0) > basemap.COARSE_M else None,
                      "roll": _nan_none(o["roll"], 2), "pitch": _nan_none(o["pitch"], 2), "yaw": _nan_none(o["yaw"], 2),
                      **_layer_data(o)} for o in sd["objects"]],
         "profile": bool(sd.get("profile")), "tintPx": TINT_PX,
@@ -1005,7 +1005,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
             f"{len(data['objects'])} tracks of at most {POINTS} points, models: {', '.join(kinds)}.")
     S = data["S"]
     shown = S["embedded3d"].format(tex=", ".join(S[k] for k in tex) or S["none"], grid=GRID,
-                                   step=S["gridOf"].format(w=basemap.step_words(step)) if step else "", n=len(data["objects"]), pts=POINTS,
+                                   step=S["gridOf"].format(w=basemap.step_words(step, lang)) if step else "", n=len(data["objects"]), pts=POINTS,
                                    kinds=", ".join([S["kinds"].get(k, k) for k in kinds] + ([S["ownModel"]] if own else [])))
     with open(os.path.join(ASSETS, "scene3d.html"), encoding="utf-8") as f:
         page = f.read()

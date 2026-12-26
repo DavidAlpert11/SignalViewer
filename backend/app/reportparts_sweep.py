@@ -397,7 +397,7 @@ def options_best(p: Part, req: Dict[str, Any], q: Dict[str, Any], L: Dict[str, s
         if not b:
             rows.append([name(x), none(x), "—", "—", "—"])
             continue
-        sets = " · ".join("%s %s" % (L.get(k, k), fmt_column([v])[0] if isinstance(v, (int, float)) else v) for k, v in b["params"].items())
+        sets = " · ".join("%s %s" % (L.get(k, k), fmt_column([v])[0] if isinstance(v, (int, float)) else v) for k, v in b["params"].items() if v is not None and v == v)
         at = " · ".join("%s %s" % (L.get(y["column"], y["column"]), ", ".join(fmt_column([v])[0] if isinstance(v, (int, float)) else v for v in y["at"])) for y in b["left"] if y["at"])
         sets += f" ({at})" if at else ""
         worst = min((c["norm"] for c in b["conditions"] if c.get("norm") is not None), default=None)

@@ -170,7 +170,7 @@ def test_the_first_screen_says_a_good_navigation_and_until_the_end(files):
     top = _sections(md)[0][1]
     line = next(ln for ln in top.split("\n") if ln.startswith("- ") and "flight_3.csv" in ln)
     assert "Navigation: nav stayed within" in line and "to the end of the recording" in line and DW["en"]["none"] not in line
-    assert "Its navigation was not checked" in next(ln for ln in top.split("\n") if ln.startswith("- ") and "nav_compare.csv" in ln)
+    assert "the solutions were compared only with each other" in next(ln for ln in top.split("\n") if ln.startswith("- ") and "nav_compare.csv" in ln)
     assert "hold different things" in top
 
 

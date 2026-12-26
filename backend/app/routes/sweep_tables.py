@@ -85,7 +85,7 @@ def _files_of(recipe: Dict[str, Any], name: str = "") -> List[Dict[str, Any]]:
     return [x for r in m["parts"] for x in _files_of(r)]
 
 
-_READ_KINDS: Dict[str, Any] = {"header": int, "decimal": str, "fill": bool, "keep": list, "drop": list, "join": bool, "similar": bool, "missing": list, "blocks": bool, "units": dict, "cells": dict, "sheet": str}
+_READ_KINDS: Dict[str, Any] = {"header": int, "decimal": str, "marks": dict, "each": bool, "fill": bool, "keep": list, "drop": list, "join": bool, "similar": bool, "missing": list, "blocks": bool, "units": dict, "cells": dict, "sheet": str}
 
 
 def _read_of(x: Dict[str, Any]) -> Dict[str, Any]:
@@ -120,7 +120,8 @@ def sweep_read_as(req: ReadAsReq):
                     "verdicts": [c["name"] for c in sweep.describe(df) if c["why"]["code"] == "verdict"]}
         except (sweep.SweepError, OSError) as e:
             fail(400, str(e))
-    read = _read_of({**(of.get("read") or {}), **req.read} if req.add else req.read)
+    old = of.get("read") or {}
+    read = _read_of({**old, **{k: {**old[k], **v} if isinstance(v, dict) and isinstance(old.get(k), dict) else v for k, v in req.read.items()}} if req.add else req.read)
     of.pop("read", None)
     if read:
         of["read"] = read

@@ -51,7 +51,7 @@ def test_the_screen_shows_what_the_line_accuses(drawn):
     open_files(pg, LEFT, clear=False)
     _answered(pg, LEFT)
     line = plain(pg.locator(".run-answer").inner_text())
-    size_ = float(re.search(r"עד ([\d.]+) מ׳ מהאמצע", line).group(1))
+    size_ = float(re.search(r"עד ([\d.]+) מ׳ אופקית מהאמצע", line).group(1))
     assert "ins2" in line and "הושוו רק הפתרונות זה לזה" in line, line
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.check === 'navigation')", timeout=60000)
     pg.evaluate("(() => { const s = window.__sv.state(); window.__sv.setState({ ws: { ...s.ws, activeTab: s.ws.tabs.find(t => t.check === 'navigation').id } }); })()")
@@ -123,3 +123,25 @@ def test_what_is_saved_in_hebrew_holds_no_direction_mark_and_what_is_drawn_does(
     import json
     for url, body in sent:
         assert not marks.search(json.dumps(json.loads(body), ensure_ascii=False)) if body.startswith("{") else True, url
+
+
+def test_text_copied_off_the_page_and_pasted_into_the_report_brings_no_mark_with_it(drawn):
+    """What the page draws round a name stays on the page; a mark that is a person's own stays in their text."""
+    pg = drawn
+    open_files(pg, LEFT, clear=False)
+    _answered(pg, LEFT)
+    line = pg.locator(".run-answer")
+    line.wait_for()
+    assert re.search("[\u2066-\u2069]", line.text_content())
+    pg.evaluate("() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('.run-answer')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }")
+    pg.keyboard.press("Control+c")
+    pg.locator(".areas button[data-area=report]").click()
+    box = pg.locator("textarea.rd-text")
+    box.click()
+    pg.keyboard.press("Control+End")
+    pg.keyboard.press("Control+v")
+    pg.wait_for_function("document.querySelector('textarea.rd-text').value.toLowerCase().includes('ins2')", timeout=10000)
+    assert not re.search("[\u200e\u2066-\u2069]", box.input_value()), ascii(box.input_value())
+    pg.evaluate("""() => { const d = new DataTransfer(); d.setData('text/plain', ' a\\u2068mine\\u2069 '); const e = new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true });
+      window.__stopped = !document.querySelector('textarea.rd-text').dispatchEvent(e); }""")
+    assert pg.evaluate("window.__stopped") is False                              # (not touched: the browser pastes it as it is)

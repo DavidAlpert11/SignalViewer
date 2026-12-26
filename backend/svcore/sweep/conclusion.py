@@ -34,7 +34,7 @@ from svcore.whole import no_star
 from svcore.sweep import conclude as told
 from svcore.sweep.nearest import nearest, shortfall
 from svcore.sweep.conclude import Space, exact, known, said, show
-from svcore.sweep.evaluate import Prepared, _py, answer, blank_sets, filtered_rounds, grid_of, is_ready, measured_at, prepare, same_value, source_of, tried_sets
+from svcore.sweep.evaluate import Prepared, _py, answer, blank_sets, filtered_rounds, grid_of, hanging, is_ready, measured_at, prepare, with_bounds, same_value, source_of, tried_sets
 from svcore.sweep.grid import Grid
 from svcore.sweep.numbers import in_order
 
@@ -159,6 +159,7 @@ class _Read:
         # ... but what is one step away inside its own choice is known: the choice itself the same, the inputs it has moved one at a time
         self.near = self.by if self.flat or not q.get("options") or p.n_sets > told.MOST_SETS else _Beside(grid_of(p), self.measured, self.holds, space, blank_sets(p, q))
         self.values = {c: d[c] for c in p.params}
+        self.known = only_known(p, q)                       # {set: "< 0.05"}: what its goal is known to be, where that is no number
         self.others = [(str(o["column"]), f"#obj{i}") for i, o in enumerate(q.get("objectives") or []) if i and f"#obj{i}" in d]
 
     def set(self, i: int, but: str = "") -> Dict[str, Any]:
@@ -180,6 +181,14 @@ class _Read:
         return find_set(self.p, self.a, values)
 
     def stands(self, i: int) -> Dict[str, Any]:
+        """`_stands` - and of one that breaks a limit itself (a choice may) only that, and how many beside it meet it: nothing about it is solid, sensitive or good."""
+        x = self._stands(i)
+        if not self.limits or self.holds[i] or not self.a["data"]["#judged"][i] == 1:
+            return x
+        b = x["beside"]
+        return {**x, "stands": "fails", "said": said("fails_beside", hold=b["hold"], run=b["run"]) if b["run"] else said("fails_alone")}
+
+    def _stands(self, i: int) -> Dict[str, Any]:
         """{stands, beside {how, hold, run, all, worst}, unrun, ends, text...}: what was found around set i."""
         by = self.near
         none: Dict[str, Any] = {"stands": None, "beside": {"how": "none", "hold": 0, "run": 0, "all": 0, "worst": None}, "unrun": [], "ends": []}
@@ -218,6 +227,8 @@ class _Read:
         else:                                             # (one that was run and fails is enough to say: not solid)
             how = "edge" if k["hold"] < k["run"] else "unknown"
         if how == "solid" and b["worst"] is None:
+            if any(j in self.known for j in run):         # (they meet the limits; how good the worst of them is hangs on a bound)
+                return {**out, "stands": how, "said": said("solid_plain", **k)}
             how = "unknown"
         if how == "unknown" and blank:
             return {**out, "stands": how, "said": said("unknown_blank", k=blank, all=k["all"])}
@@ -227,6 +238,8 @@ class _Read:
         return {**out, "stands": how, "said": said("beside_none", all=k["all"]) if how == "unknown" and not k["run"] else said(code, **k, worst=b["worst"])}
 
     def _worst(self, sets: Sequence[int]) -> Optional[float]:
+        if any(int(j) in self.known for j in sets):
+            return None
         v = self.y[list(sets)] * self.sign if len(sets) else np.zeros(0)
         v = v[np.isfinite(v)]
         return float(v.max() * self.sign) if len(v) else None
@@ -242,6 +255,22 @@ class _Read:
         return [{"x": _py(x), "run": x in there, "goal": _finite(self.y[there[x]]) if x in there else None,           # (holds: None - no limit, or a result is missing and nobody knows)
                  "holds": bool(self.holds[there[x]]) if x in there and self.limits and not by.blank[there[x]] else None}
                 for x, main in zip(by.values[j].tolist(), by.main[j]) if main or x in there]
+
+
+def only_known(p: Prepared, q: Dict[str, Any]) -> Dict[int, Dict[str, Any]]:
+    """{set: {below, x}} of the combinations whose goal is no number, only below (or above) one."""
+    goal = q.get("goal") or {}
+    col, up = goal.get("column"), goal.get("direction", "max") != "min"
+    at = hanging(p, col, up, goal.get("judge")) if col else None
+    if at is None:
+        return {}
+    v, sign = with_bounds(p, str(col), up, goal.get("judge")), p.open[str(col)]
+    out = {}
+    for i in np.flatnonzero(at).tolist():
+        own = sign[p.set_id == i]
+        if np.isfinite(v[i]):
+            out[i] = {"below": bool((own <= 0).all()), "x": float(v[i])}
+    return out
 
 
 def _finite(x: Any) -> Optional[float]:
@@ -635,6 +664,8 @@ def _picture(r: _Read, shown: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
 def _titled(r: _Read, x: Dict[str, Any], c: str) -> Optional[Dict[str, Any]]:
     by = r.by
     assert by is not None
+    if x["holds"] is False:                               # (a choice that breaks the limit is good nowhere)
+        return None
     value = x["values"][c]
     near = [s["set"] for s in by.around(x["set"]) if s["input"] == c]
     pts = [q for q in r.line(x["set"], by.g.params.index(c)) if q["x"] != value]
@@ -736,7 +767,7 @@ def _changes(r: _Read, x: Dict[str, Any], assumptions: List[Dict[str, Any]]) -> 
     if b["how"] == "steps" and b["all"] and r.near is not None:
         bad = [f"{s['input']} = {exact(s['value'])}" for s in r.near.around(x["set"]) if s["set"] is not None and not r.holds[s["set"]]]
         if bad:
-            breaks.append(said("change_beside", at=", ".join(bad)))
+            breaks.append(said("change_beside", items=[said("at_or" if k else "at_one", at=x) for k, x in enumerate(bad)]))
         away = b.get("blank", 0)
         if away:
             open_.append(said("change_blank_beside", k=away, all=b["all"]))
@@ -808,7 +839,7 @@ def _why_not(r: _Read, star: Dict[str, Any], mine: Dict[str, Any], prefer: Dict[
             why.append(said("why_breaks_by" if by else "why_breaks", column=a["column"], among=[v["value"] for v in bad], **(by or {})))
     if not why:
         return None
-    return {"set": star["values"], "goal": star["goal"], "reasons": why, "said": said("why_not", n="*", set=r.named(star["set"], ", ".join(f"{k} {exact(v)}" for k, v in star["values"].items())), goal=r.goal, then=star["goal"], reasons=why)}
+    return {"set": star["values"], "goal": star["goal"], "reasons": why, "said": said("why_not", n="*", set=r.named(star["set"], ", ".join(f"{k} {exact(v)}" for k, v in star["values"].items() if known(v))), goal=r.goal, then=star["goal"], reasons=why)}
 
 
 def _table(r: _Read, shown: List[Dict[str, Any]], a: Dict[str, Any]) -> Dict[str, Any]:
@@ -959,6 +990,7 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
     out["tried"]["said"] = next((x for x in out["facts"] if x["code"].startswith(("tried", "combinations"))), said("tried", n=out["tried"]["n"], of=out["tried"]["of"]) if out["tried"]["of"] else None)       # (J26: both counts, named)
     out["facts"] = [*out["facts"], *([fair] if fair else [])]
     out["state"] = "missing" if no_star(a.get("warnings")) else "no_goal" if not r.goal else \
+        "unranked" if best is None and any(r.holds[i] and r.measured[i] for i in r.known) else \
         "by_scenario" if best is None and (p.covered < p.n_combos).any() and (r.holds.any() or not r.limits) else "none_holds" if best is None else "luck" if any(s["code"] == "chance" for s in out["said"]) else "ok"
     places = out["places"] = _places(r, best) if best is not None and r.goal else []
     out["chosen"], mine = _chosen(r, best, x.decision, places, out["judged_on"])
@@ -971,6 +1003,7 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
         out["picture"] = _picture(r, shown)
     elif out["state"] == "none_holds":
         out["closest"] = _nearly(r)
+    out["only_known"] = [{"set": i, "holds": bool(r.holds[i]) if r.limits else None, "values": r.set(i), "table": r.table(i), "text": f"{'<' if x['below'] else '>'}{exact(x['x'])}", **x} for i, x in r.known.items()][:told.MOST_SETS]
     out["beside_column"] = _beside_column(r)
     pic = (out["picture"] or {}).get("input")
     j = r.by.g.params.index(pic) if pic and r.by is not None and r.by.stepped else None

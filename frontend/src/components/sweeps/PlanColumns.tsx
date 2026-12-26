@@ -13,7 +13,7 @@
    SF-3 (owner, 2026-12-23): the same screen before round 1 and after any round (an input was added after round 2 and the
    screen for it was another one). With the study's own table open it also has what that table adds: the columns the
    program wrote that nobody named, its new columns, how many sets meet a limit, and what only the results use. */
-import { joined, marked } from "../../i18n/drawn";
+import { joined, marked, undrawn } from "../../i18n/drawn";
 import { onlyWritten } from "../../sweeps/writtenRound";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fmtInt, useT, type TFn } from "../../i18n";
@@ -143,7 +143,7 @@ export default function PlanColumns() {
     }
   };
   const onPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    const text = e.clipboardData.getData("text");
+    const text = undrawn(e.clipboardData.getData("text"));
     if (!isMany(text)) return;
     e.preventDefault();
     let got = { taken: 0, bad: [] as number[] };

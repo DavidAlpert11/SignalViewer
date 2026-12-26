@@ -229,6 +229,20 @@ def command_at(t: np.ndarray, y: np.ndarray, at: np.ndarray, state: bool) -> np.
     return c
 
 
+def gap_said(t: np.ndarray, e: np.ndarray, t0: float, t1: float) -> Optional[Dict[str, Any]]:
+    """The size of a stretch as it is said: {peak: the largest |response - command| of its samples, tPeak: when - what the difference of the two
+    lines reads there, with nothing taken out or smoothed; stood: the signed distance it kept, where it kept one (seven samples in eight within half of
+    it) - a loop that sits 6 degrees off for two minutes has no moment of its own}. How unusual it is was found otherwise (loop_usual.py)."""
+    k = np.flatnonzero((t >= t0 - 1e-9) & (t <= t1 + 1e-9) & np.isfinite(e))
+    if not len(k):
+        return None
+    x = e[k]
+    i = int(np.argmax(np.abs(x)))
+    m = float(np.median(x))
+    kept = t1 - t0 >= 3.0 and m != 0 and float(np.mean(np.abs(x - m) <= 0.5 * abs(m))) >= 0.875
+    return {"peak": float(abs(x[i])), "tPeak": float(t[k[i]]), "stood": m if kept else None}
+
+
 def _stretches(mask: np.ndarray) -> List[Tuple[int, int]]:
     d = np.diff(np.r_[False, mask, False].astype(np.int8))
     return list(zip(np.flatnonzero(d == 1).tolist(), np.flatnonzero(d == -1).tolist()))
@@ -416,6 +430,8 @@ def poor_tracking(sp: Series, ms: Series, name: str = "", sp_state: bool = False
     if len(de_) > 20:
         thr = max(thr, 3.0 * 1.4826 * float(np.median(np.abs(de_ - np.median(de_)))) / np.sqrt(2.0))
     bad = np.isfinite(e) & (np.abs(e) > thr)
+    whole = y - command_at(ts, ys, t, sp_state)          # what is said of a stretch: the two lines' own difference, its delay in it
+    whole = _wrap(whole, period) if period else whole
     # N6: per mode - how much of its time the response is off
     by_mode: Dict[str, Dict] = {}
     labels = _mode_at(modes, t) if modes is not None and len(modes[0]) else None
@@ -440,9 +456,9 @@ def poor_tracking(sp: Series, ms: Series, name: str = "", sp_state: bool = False
         t0, t1 = float(t[a]), float(t[b - 1])
         if t1 - t0 < min_s:
             continue
-        seg = np.abs(e[a:b])
-        i = int(np.nanargmax(seg))
-        sp_ = {"t0": t0, "t1": t1, "peak": float(seg[i]), "tPeak": float(t[a + i]), "status": "error"}
+        said = gap_said(t, whole, t0, t1) or gap_said(t, e, t0, t1)
+        assert said is not None
+        sp_ = {"t0": t0, "t1": t1, **said, "status": "error"}
         if labels is not None:
             seg_l = [x for x in labels[a:b] if x is not None]
             mode = max(set(seg_l), key=seg_l.count) if seg_l else None

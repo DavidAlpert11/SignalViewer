@@ -134,7 +134,8 @@ test("COH-5: the Sweeps category - the open answer's name, or empty", () => {
 });
 
 test("a report's file name: no '…', never cut inside a name or an open bracket", () => {
-  expect(fileBase("Verification report - 6 runs (s01_cohen.csv … s06_friedman.csv)")).toBe("Verification report - 6 runs");
+  expect(fileBase("Verification report - 6 runs (s01_cohen.csv … s06_friedman.csv)")).toBe("Verification report - 6 runs (s01_cohen - s06_friedman)");      // (a recording's ending is not said in it)
+  expect(fileBase("Verification report - 6 runs (s01_cohen_morning.csv … s06_friedman_evening.csv)")).toBe("Verification report - 6 runs");
   expect(fileBase("Flight 12: the climb")).toBe("Flight 12_ the climb");
   expect(fileBase("a".repeat(30) + " " + "b".repeat(40)).length).toBe(30);
 });

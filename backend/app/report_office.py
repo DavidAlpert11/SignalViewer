@@ -233,4 +233,7 @@ def build_docx(store, req: Dict, path: str, progress=None):
         rtlize(doc.add_heading(S["notes"], 1))
         for nt in notes:
             rtlize(doc.add_paragraph(f"{_note_when(nt)}  {nt.get('text', '')}", style="List Bullet"))
+    if req.get("lang") == "he":
+        from app.report import word_ltr
+        word_ltr(doc)
     doc.save(path)

@@ -377,15 +377,16 @@ const checkGroup = (name: string) => unheld(translate(useApp.getState().lang, "n
 /** GEN 8: a course or a heading that passes north is drawn as it turns, not from 0 to 360 and back: its command made continuous,
  *  and the response at its nearest turn to it. */
 async function turnsDrawn(tabs: ReturnType<typeof chainTabs>, ch: ChainResult): Promise<void> {
+  const w = (k: "turnGroup" | "turnCommand" | "turnAnswer", v?: Record<string, string>) => translate(useApp.getState().lang, k, v);
   for (const e of Object.values(ch.stages).flatMap((s) => s?.elements ?? [])) {
     const n = (e.numbers ?? {}) as { turn?: number };
     if (!n.turn || e.ids.length !== 2) continue;
     const plot = tabs.flatMap((x) => x.plots.map((p) => ({ x, p }))).find(({ p }) => p.ids.length === 2 && e.ids.every((i) => p.ids.includes(i)));
     if (!plot) continue;
-    const [sp, ms] = e.ids, half = n.turn / 2, grp = freeGroup(`${e.element} turned`.replace(/[./]/g, "∕"), useApp.getState().runs, ["command", "answer"]);
+    const [sp, ms] = e.ids, half = n.turn / 2, grp = freeGroup(w("turnGroup", { name: e.element }).replace(/[./]/g, "∕"), useApp.getState().runs, [w("turnCommand"), w("turnAnswer")]);
     try {
-      const a = await api.createDerived("expr", [sp], { expr: `unwrap(v0, ${n.turn})`, text: `unwrap({${leaf(sp)}})`, group: grp }, `${grp}.command`);
-      const b = await api.createDerived("expr", [ms, sp], { expr: `unwrap(v1, ${n.turn}) + (v0 - v1 + ${half}) - ${n.turn} * floor((v0 - v1 + ${half}) / ${n.turn}) - ${half}`, text: `{${leaf(ms)}}`, group: grp }, `${grp}.answer`);
+      const a = await api.createDerived("expr", [sp], { expr: `unwrap(v0, ${n.turn})`, text: `unwrap({${leaf(sp)}})`, group: grp }, `${grp}.${w("turnCommand")}`);
+      const b = await api.createDerived("expr", [ms, sp], { expr: `unwrap(v1, ${n.turn}) + (v0 - v1 + ${half}) - ${n.turn} * floor((v0 - v1 + ${half}) / ${n.turn}) - ${half}`, text: `{${leaf(ms)}}`, group: grp }, `${grp}.${w("turnAnswer")}`);
       useApp.setState({ runs: b.runs });
       plot.p.ids = [b.id, a.id];
       plot.x.look = { ...plot.x.look, [a.id]: { lineStyle: "dash" } };

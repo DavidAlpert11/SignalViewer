@@ -592,7 +592,7 @@ export const en = {
   fndMissionCov: "Coverage - % of the points to inspect seen so far",
   fndMissionClear: "Clearance - metres to the nearest body",
   fndModelTab: "The model against itself",
-  navCheckGroup: "{name} check", fallGroup: "{name} fall", shadowGroup: "{name} if it fell", eulerGroup: "{name} euler", missionGroup: "mission",
+  navCheckGroup: "{name} check", fallGroup: "{name} fall", shadowGroup: "{name} if it fell", eulerGroup: "{name} euler", turnGroup: "{name} turned", turnCommand: "command", turnAnswer: "answer", missionGroup: "mission",
   navTitle_offMid: "How far {name} was from the middle of the other solutions (m)", navTitle_highMid: "Height of {name} less the middle of the others' (m)",
   navTitle_off: "How far {name} was from {ref} (m)",
   navTitle_posvel: "Position against velocity (m/s off)",

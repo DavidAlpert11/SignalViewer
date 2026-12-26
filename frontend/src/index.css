@@ -842,10 +842,15 @@ table.vals.stats td.num[data-l] { text-align: start; padding-inline: 0 var(--sp-
 table.vals.stats td.num[data-l]::before { content: attr(data-l); display: block; font: var(--eyebrow); letter-spacing: 0; color: var(--muted); }
 .inspector h3 .ana-copy-cursor { margin-inline-start: 4px; }
 
+/* a line's square, its file's letter and its name: the row stands as the page does, only the name goes by its own first letter */
+.vals .vals-name > span { display: flex; align-items: center; min-width: 0; }
+.vals .vals-name .sw { flex: none; }
+.vals .vals-name bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
 /* Bidirectional text: signal/file names and numbers decide their own direction,
    so Latin names inside the Hebrew UI keep their order ("50 Hz", "f(x) (2)"). */
 .nm, .run-name, .dsig-name, .dsig-formula, .chip .val, table.vals td:first-child,
 .ctime input, .status .ct, .plot-title { unicode-bidi: plaintext; }
+table.vals td.vals-name:first-child { unicode-bidi: normal; }
 .savename { display: flex; align-items: center; gap: var(--sp-2); flex: 1; color: var(--muted); direction: ltr; }
 .savename input { flex: 1; height: var(--ctl-h); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-m); padding: 0 8px; color: var(--ink); }
 .arow { display: flex; gap: var(--sp-2); }

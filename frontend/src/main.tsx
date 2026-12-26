@@ -20,7 +20,7 @@ import "./styles/map.css";       // B6: the map / 3D chrome, after the rest
 import App from "./App";
 import { openExample as openExampleHook } from "./components/Welcome";   // already in the main bundle (App)
 import { useApp } from "./store";
-import { drawInHebrew } from "./i18n/drawn";
+import { drawInHebrew, pastePlain } from "./i18n/drawn";
 import { installErrorReporting } from "./errorReport";
 import "./madeHistory";
 import { noteRecordings } from "./moment";
@@ -93,6 +93,7 @@ loadPrefs().finally(async () => {
   // the direction marks of a Hebrew line are put on where it is drawn (i18n/drawn.ts)
   drawInHebrew(useApp.getState().lang === "he");
   useApp.subscribe((s) => drawInHebrew(s.lang === "he"));
+  document.addEventListener("paste", pastePlain);        // the marks a Hebrew page is drawn with stay on it
   createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
   // AG10: started by `signalviewer-cli render` - make the session's file, headless
   if (new URLSearchParams(window.location.search).has("render")) void import("./render").then((m) => m.runRender());

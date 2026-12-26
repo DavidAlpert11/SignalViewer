@@ -236,3 +236,25 @@ def test_the_demo_says_against_what_it_measures():
     from svcore import demo
     text = demo.sentence({"points": [{"runs": 768, "gap_pct": 6.02}], "tolerance_pct": .5, "optimum": {"score": 1.238}, "full_grid": {"values": 9261, "runs": 111132}, "saving": 144.7})
     assert "6.02 %" in text and "without the runs' noise (1.313 against 1.238)" in text, text
+
+
+def test_tables_with_other_inputs_name_no_empty_input_and_no_column_of_the_apps(tmp_path):
+    """"kp None, q 50" and "_source t09_pid.csv": a PID's table and an LQR's put together - in the report's parts, its words, the page and every sentence."""
+    from svcore import sweep
+    g = random.Random(9)
+    (tmp_path / "pid.csv").write_text("kp,ki,wind,miss\n" + "".join(f"{a},{b},{w},{9 + g.random() * 9:.2f}\n" for a in (1, 2, 3) for b in (.1, .2) for w in (0, 8)))
+    (tmp_path / "lqr.csv").write_text("q,r,wind,miss\n" + "".join(f"{a},{b},{w},{9 + g.random() * 9:.2f}\n" for a in (10, 50, 100) for b in (1, 5) for w in (0, 8)))
+    df = sweep.combine([sweep.read_table(str(tmp_path / f)) for f in ("pid.csv", "lqr.csv")], ["pid.csv", "lqr.csv"], source="_source")
+    roles = {"kp": "param", "ki": "param", "q": "param", "r": "param", "_source": "param", "wind": "hold", "miss": "output"}
+    tree = {"column": "_source", "values": {"pid.csv": {"params": ["kp", "ki"]}, "lqr.csv": {"params": ["q", "r"]}}}
+    for limit in (30, 15, 1):
+        for more in ({}, {"options": tree}, {"options": {"column": "_source", "values": {"pid.csv": {"params": []}, "lqr.csv": {"params": []}}}}):
+            for chosen in ({}, {"chosen": {"set": {"q": 50, "r": 1, "kp": None, "ki": None, "_source": "lqr.csv"}, "why": "coded"}}):
+                q = {"roles": roles, "goal": {"column": "miss", "direction": "min"}, "conditions": [{"column": "miss", "op": "<=", "value": limit, "mode": "all"}], **more}
+                p = prepare(df, {**q, **chosen})
+                c = conclusion(p, answer(p, {**q, **chosen}), {**q, **chosen})
+                texts = [str(c["head"]), boss_page.page(p, answer(p, q), q, c, boss_file.words("en"), "en").html()]
+                texts += [report(df, q, args, lang, decision=chosen, columns=["#rank", "kp", "ki", "q", "r", "#goal", "#holds"], axes=["kp"]) for args in (("top 5",), ()) for lang in ("en", "he")]
+                for x in texts[1:]:
+                    bad = re.search(r".{40}(\bNone\b(?! gets)|\bnan\b|_source).{20}", x, re.S)
+                    assert not bad, (limit, bool(more), bool(chosen), bad[0])

@@ -10,7 +10,7 @@ export const EACH_DOT = 2000;
 const CELL = 3;                                       // px: the cell a dense picture counts in
 const L = 46, R = 22, T = 34, B = 44, PAD = 24;       // px at 13 px text: the axes' room, and the first / last value's from the frame
 
-export interface Mark { kind: "star" | "small" | "num" | "open" | /** the chosen one (W1) */ "check" | "smallcheck"; n?: string; x: number; y: number; text?: string; grey?: boolean }
+export interface Mark { kind: "star" | "small" | "num" | "open" | /** the chosen one (W1) */ "check" | "smallcheck" | /** only known as below, or above */ "bound"; n?: string; x: number; y: number; text?: string; grey?: boolean }
 export interface Line { star: boolean; /** the chosen one's: whole, in ink */ check?: boolean; pts: { x: number; y: number | null }[]; label?: string; plain?: boolean }
 export interface Dots { x: ArrayLike<number>; y: ArrayLike<number>; /** 1 holds, 0 does not, -1 not judged */ ok: ArrayLike<number>; colour?: ArrayLike<number>; /** whose number each dot is */ id?: ArrayLike<number> }
 export interface Limit { op: string; value: number }
@@ -96,6 +96,7 @@ function pen(d: Draw) {
   const mark = (x: number, y: number, m: Mark) => {
     if (m.kind === "star" || m.kind === "small") out.push(`<path data-mark="star" d="${starPath(x, y, (m.kind === "star" ? 13 : 9) * k)}" fill="${d.ink(m.grey ? "muted" : "ok")}" stroke="${d.ink("panel")}" stroke-width="2.5" paint-order="stroke"/>`);
     else if (m.kind === "open") out.push(`<circle data-mark="open" cx="${n1(x)}" cy="${n1(y)}" r="${n1(9 * k)}" fill="none" stroke="${d.ink("ink-strong")}" stroke-width="2"/>`);
+    else if (m.kind === "bound") out.push(`<circle data-mark="bound" cx="${n1(x)}" cy="${n1(y)}" r="${n1(6 * k)}" fill="${d.ink("panel")}" stroke="${d.ink("muted")}" stroke-width="1.5" stroke-dasharray="3 2"/>`);
     else if (m.kind === "check" || m.kind === "smallcheck") {
       const r = (m.kind === "check" ? 10.5 : 7.5) * k, c = r * 0.45;
       out.push(`<circle data-mark="check" cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="${d.ink("ink-strong")}" stroke="${d.ink("panel")}" stroke-width="2"/>`,

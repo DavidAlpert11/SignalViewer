@@ -1,5 +1,6 @@
-"""A result written as a bound: "<0.05", ">900". How much it is nobody knows - no goal is judged by it - but whether it meets a limit may be sure: "<0.05" is
-at most 0.3 whatever it is, and is not at least 0.3. Where every limit on its column is decided so, the bound itself stands for it; else the cell stays empty."""
+"""A result written as a bound: "<0.05", ">900". How much it is nobody knows, but whether it meets a limit may be sure: "<0.05" is at most 0.3 whatever it
+is, and is not at least 0.3. Where every limit on its column is decided so, the bound itself stands for it; else the cell stays empty. In the column of the
+goal it counts for the limits just the same, and gives no rank: a combination whose goal hangs on it (`hangs`) meets the limits and is told as "below 0.05"."""
 import re
 from typing import Any, Dict, List, Tuple
 
@@ -30,19 +31,18 @@ def _decided(sign: str, x: float, conds: List[Dict[str, Any]]) -> bool:
     return bool(conds)
 
 
+def _counts(col: str, sign: str, x: float, q: Dict[str, Any]) -> bool:
+    """This bound stands for a value in this question."""
+    conds = [c for c in q.get("conditions") or [] if c.get("column") == col]
+    if any(col in str(d.get("expr") or d.get("column") or "") for d in q.get("derived") or []):
+        return False
+    goals = {str((q.get("goal") or {}).get("column")), *(str(o.get("column")) for o in q.get("objectives") or [])}
+    return _decided(sign, x, conds) if conds else col in goals
+
+
 def used(attrs: Dict[str, Any], q: Dict[str, Any]) -> Dict[str, List[List[Any]]]:
     """{column: the bounds that stand for a value in this question}."""
-    if not attrs.get("bounds"):
-        return {}
-    out = {}
-    goals = {str((q.get("goal") or {}).get("column")), *(str(o.get("column")) for o in q.get("objectives") or [])}
-    for col, xs in attrs["bounds"].items():
-        conds = [c for c in q.get("conditions") or [] if c.get("column") == col]
-        if col in goals or any(col in str(d.get("expr") or d.get("column") or "") for d in q.get("derived") or []):
-            continue
-        if ok := [x for x in xs if _decided(x[1], x[2], conds)]:
-            out[col] = ok
-    return out
+    return {col: ok for col, xs in (attrs.get("bounds") or {}).items() if (ok := [x for x in xs if _counts(col, x[1], x[2], q)])}
 
 
 def bounded(df: pd.DataFrame, q: Dict[str, Any]) -> pd.DataFrame:
@@ -63,17 +63,47 @@ def bounded(df: pd.DataFrame, q: Dict[str, Any]) -> pd.DataFrame:
     return out
 
 
+def open_rows(attrs: Dict[str, Any], q: Dict[str, Any], rows: np.ndarray) -> Dict[str, np.ndarray]:
+    """{column: per row -1 (it is below what stands there), 1 (above), 0 (it is what stands there)}, of the rows with these labels in the table as read."""
+    fixed = {(c.get("column"), c.get("row")) for c in q.get("cells") or []}
+    out = {}
+    for col, xs in used(attrs, q).items():
+        by = {i: -1 if s == "<" else 1 for i, s, _ in xs if (col, i) not in fixed}
+        v = np.array([by.get(r, 0) for r in rows.tolist()], np.int8) if by else np.zeros(len(rows), np.int8)
+        if v.any():
+            out[col] = v
+    return out
+
+
+def hangs(v: np.ndarray, sign: np.ndarray, set_id: np.ndarray, n_sets: int, op: str) -> np.ndarray:
+    """Per set: its value over its runs (op: min, max, ...) is not known, for the bounds among them. The largest of 0.2 and "<0.05" is 0.2; of "<0.05" alone nobody knows."""
+    some = np.zeros(n_sets, bool)
+    some[set_id[sign != 0]] = True
+    if op not in ("min", "max"):
+        return some
+    s = 1.0 if op == "max" else -1.0
+    known = np.full(n_sets, -np.inf)
+    at = (sign == 0) & np.isfinite(v)
+    np.maximum.at(known, set_id[at], s * v[at])
+    # (the largest: "<x" is surely not more than x; of ">x" nobody knows)
+    safe = (sign == -s) & (s * v <= known[set_id])
+    out = np.zeros(n_sets, bool)
+    out[set_id[(sign != 0) & ~safe]] = True
+    return out
+
+
 def words_left(attrs: Dict[str, Any], q: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """(the cells that are no numbers and say nothing here, as df.attrs["not_numbers"] has them; [{column, n, cell}] of the bounds that count)."""
-    got = used(attrs, q)
-    if not got:
-        return list(attrs.get("not_numbers") or []), []
-    left, told, left_of = [], [], {c: len(v) for c, v in got.items()}
+    """(the cells that are no numbers and say nothing here, as df.attrs["not_numbers"] has them; [{column, n, cell, row}] of the bounds that count)."""
+    left, told = [], []
     for x in attrs.get("not_numbers") or []:
-        n = min(x["n"], left_of.get(x["column"], 0)) if x.get("bound") else 0          # (of several tables: each its own first)
-        left_of[x["column"]] = left_of.get(x["column"], 0) - n
-        if n:
-            told.append({"column": x["column"], "n": n, "cell": x["bound"]["cell"], "row": x["bound"]["row"]})
-        if x["n"] > n:
-            left.append({**x, **(x.get("rest") or {}), "n": x["n"] - n} if n else x)
+        by: Dict[bool, List[Dict[str, Any]]] = {True: [], False: []}
+        for y in x.get("bounds") or []:
+            by[_counts(x["column"], y["is"][0], y["is"][1], q)].append(y)
+        if not by[True]:
+            left.append(x)
+            continue
+        told.append({"column": x["column"], "n": len(by[True]), "cell": by[True][0]["cell"], "row": by[True][0]["row"], **({"table": x["table"]} if x.get("table") else {})})
+        if x["n"] > len(by[True]):
+            first = min([*({"first": y["cell"], "row": y["row"]} for y in by[False][:1]), *([x["rest"]] if x.get("rest") else [])], key=lambda y: y["row"])
+            left.append({**x, **first, "n": x["n"] - len(by[True])})
     return left, told

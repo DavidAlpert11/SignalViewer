@@ -30,6 +30,9 @@ uses most (`grep -rho "<word>" frontend/src/i18n/he | wc -l`) and add it here.
 | design choice (Sweeps: PID or LQR, each at its own best) | בחירת תכן, בחירות תכן | בחירת תכנון, חלופות תכן, אפשרויות תכן | |
 | from its motion (an attitude nobody recorded) | לפי התנועה | לפי הדרך | "לפי הדרך" was read as "by the way". |
 | overshoot | חריגת יתר | תגובת יתר, overshoot | |
+| a step of a command | מדרגה, מדרגות | צעד, צעדים | "צעד" stays for the next value of an input (Sweeps), a stage of work, an integration's step. |
+| live links | חיבורים חיים | קווים חיים | A line on a plot is "קו". |
+| automatic - not reviewed (a report's stamp) | נכתב אוטומטית - אדם עוד לא עבר עליו | לא נסקר | |
 | no limit was given (a check) | לא הוגדר גבול | לא ניתן גבול | "ניתן" reads as "possible". |
 | an actuator followed its command | ביצע את הפקודה | זז כמו שנאמר לו | |
 | the opened check of a recording | ההקלטה נבדקה | מקצה לקצה פתוח | *מקצה לקצה* stays the check's name. |

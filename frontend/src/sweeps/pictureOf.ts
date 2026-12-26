@@ -11,6 +11,9 @@ import { SOURCE } from "./readyTables";
 import { stem } from "./stripText";
 import { colLabel, setColumns } from "./view";
 
+/** More of them than this are marked, and not written one by one. */
+const BOUNDS_SAID = 6;
+
 export type View = { k: "main" } | { k: "assume"; a: ConclusionAssumption } | { k: "prefer"; p: ConclusionPreferred };
 /** What the open line makes the picture show. */
 export function viewOf(c: Conclusion | null, line: string, asked: WhatIf | null): View {
@@ -38,8 +41,11 @@ const answered = (s: Study): Study => (s.answer?.asked && s.answer.asked !== s.q
 /** `alone`: only the best (the page for the boss) */
 export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone = false, along = ""): Shown | null {
   const s = answered(live);
-  const cols = setColumns(s), y = cols.get("#goal"), goal = s.question.goal?.column ?? "";
-  if (!y || !goal) return null;
+  const cols = setColumns(s), known = cols.get("#goal"), goal = s.question.goal?.column ?? "", under = c.only_known ?? [];
+  if (!known || !goal) return null;
+  // (known only as "< 0.05": drawn there, and written so)
+  const y = under.length ? { ...known, values: Float32Array.from(known.values) } : known;
+  for (const u of under) y.values[u.set] = u.x;
   const judge = judgeSaid(t, c), label = goal === "#score" ? t("cc_score") : goal, yText = judge ? t("rvAxisJudged", { c: label, judge }) : label;
   const ok = holdsOf(s, cols), limits = limitsOf(s, goal), best = c.places[0], grey = c.state === "luck", none = c.state === "none_holds", open = none || starOf(c) === "○";
   // the chosen one, when it is not the star: a mark, a point and a line of its own (W1); of the places it is, it is told once
@@ -103,6 +109,7 @@ export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone 
       ...(mine && Number.isFinite(y.values[mine.set]) ? [check(setAt(mine.set), y.values[mine.set])] : [])];
   if (view.k === "prefer" && view.p.set !== mine?.set && view.p.set !== undefined && view.p.goal !== null && view.p.set !== best?.set) marks.push({ kind: "num", n: String(places.find((p) => p.set === (view.k === "prefer" ? view.p.set : -1))?.n ?? "?"), x: setAt(view.p.set), y: view.p.goal, text: val(view.p.goal) });       // (asked about, not the best: one ★ on a picture)
   if (none && c.closest) marks.push(star(setAt(c.closest.set), y.values[c.closest.set]));
+  marks.push(...under.map((u): Mark => ({ kind: "bound", x: setAt(u.set), y: u.x, text: under.length <= BOUNDS_SAID ? val(u.text) : "" })));
   // a value that was asked and has no result at all: "did not come back", not a gap nobody sees
   const has = new Set<number>();
   for (let i = 0; i < x.values.length; i++) if (Number.isFinite(y.values[i])) has.add(x.values[i]);

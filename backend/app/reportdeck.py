@@ -400,7 +400,8 @@ def deck_html(d: Dict, lang: str = "en") -> str:
 
 
 def build_deck_html(store, req: Dict, progress=None) -> str:
-    return deck_html(_deck(store, req, progress), req.get("lang", "en"))
+    page = deck_html(_deck(store, req, progress), req.get("lang", "en"))
+    return R.page_ltr(page) if req.get("lang") == "he" else page
 
 
 # ---------------------------------------------------------------------------------------------- PowerPoint

@@ -368,8 +368,9 @@ class Walk:
                 r["out"] = {n: None if y is None else float(f"{y * self.g.uniform(.5, 1.6):.4g}") for n, y in r["out"].items()}
                 r["out"] = {n: y + 1 if y is not None and set(f"{abs(y):.10g}") == {"9"} else y for n, y in r["out"].items()}
             self.files[t.name] = t.write(self.folder)
-        if self.do("read again", sweep_reload, OpenReq(path=self.id)) is None:
-            return
+        r = self.do("read again", sweep_reload, OpenReq(path=self.id))
+        if r is None or any(x["ask"]["code"] == "q_mark" for x in r["summary"].get("asks") or []):
+            return                                        # (other numbers: a column nobody was asked about can now be read in two ways, and it is asked - an answer is of its own columns)
         a = self.do("evaluate the new file", sweep_evaluate, QuestionReq(id=self.id, question=q))
         if a is None:
             return
@@ -381,8 +382,9 @@ class Walk:
     # ---- how the file was read
     def answered(self, t, r):
         """What is asked is something that was planted here, and in the column it was planted in: then the person, who knows, answers. Anything else is a question too many."""
+        from app.routes.sweep import _get
         from app.routes.sweep_tables import ReadAsReq, sweep_read_as
-        for _ in range(4):
+        for _ in range(6):
             asks = r["summary"].get("asks") or []
             asks = [q for q in asks if q["ask"]["code"] not in self.said_no]
             if not asks:
@@ -394,10 +396,17 @@ class Walk:
                 self.said_no.add(code)
                 continue
             self.asked[code] += 1
-            right = {"q_mark": lambda o: o["decimal"] == ("," if t.comma else "."), "q_code": lambda o: -999 in o["missing"], "q_similar": lambda o: o["similar"], "q_blanks": lambda o: o["fill"]}[code]
+            right = {"q_mark": lambda o: set((o.get("marks") or {}).values()) == {"," if t.comma else "."}, "q_code": lambda o: -999 in o["missing"], "q_similar": lambda o: o["similar"], "q_blanks": lambda o: o["fill"]}[code]
+            before = _get(r["id"])["df"]
             r = self.do("answer", sweep_read_as, ReadAsReq(id=r["id"], read=next(o for o in ways if right(o)), add=True))
             if r is None:
                 return None
+            # an answer changes what was asked about, and nothing else
+            after, about = _get(r["id"])["df"], {args.get("column"), *(args.get("columns") or [])}
+            if len(before) == len(after):
+                for c in before.columns:
+                    if c in after.columns and c not in about and not before[c].astype(object).where(before[c].notna(), None).equals(after[c].astype(object).where(after[c].notna(), None)):
+                        self.no("iii", f"the answer about {sorted(map(str, about - {None}))} ({code}) changed {c}", before[c].tolist()[:4], after[c].tolist()[:4])
         return r
 
     def opened(self, t, r, df):
@@ -548,14 +557,14 @@ class Walk:
                     self.no("v", f"the {what} at row {row} of {t.name} is not said", text)
 
     def best(self, where, b, want, q, key):
-        good = {k: w for k, w in want.items() if w[0] == "holds"}
+        good = {k: w for k, w in want.items() if w[0] == "holds" and w[1] is not None}          # (one whose goal is only "<0.5" has no rank)
         if b is None:
             if good:
                 self.no("ii", f"{where}: no best, though {len(good)} hold")
             return
         k = key(b["values"], b.get("table"))
         if k not in good:
-            self.no("ii", f"{where}: ★ is {want.get(k, ('no combination',))[0]}", k)
+            self.no("ii", f"{where}: ★ is {want.get(k, ('no combination',))[:2]}", k)
         elif not q.get("objectives"):
             top = (min if q["goal"]["direction"] == "min" else max)(w[1] for w in good.values())
             if abs(good[k][1] - top) > 1e-9 * max(1, abs(top)):
@@ -649,13 +658,25 @@ def _stale(m):
     m.setattr(routes, "open_table", first)
 
 
+def _all_by_one(m):
+    from svcore.sweep import io
+    real = io._own_marks
+
+    def every(df, text, own, names, given):
+        # (of the walk's files every column is written alike: the harm is seen where the others are read the other way)
+        other = {",": ".", ".": ","}.get(next(iter((given or {}).values()), ""))
+        return real(df, text, {**({i: other for i in range(df.shape[1])} if other else {}), **own}, names, given)
+    m.setattr(io, "_own_marks", every)
+
+
 PLANTED = {
     "a total is counted as a run": ("iii", lambda m: m.setattr("svcore.sweep.layout.left_out", lambda df, numbers: {})),
     "a percent is read without its sign": ("iii", lambda m: m.setattr("svcore.sweep.io.sign_of", lambda cells: "")),
     "a percent is read as words": ("iii", lambda m: m.setattr("svcore.number_text.sign_of", lambda cells: "")),
     "a word among the results is ranked": ("iii", _ranked_words),
     "a missing result is not looked at": ("ii", lambda m: (m.setattr("svcore.sweep.evaluate._goal_blank", lambda p, q: np.zeros(len(p.df), bool)), m.setattr("svcore.sweep.evaluate.breaks_one", lambda p, c: None))),
-    "a point between thousands is a decimal mark": ("iii", lambda m: (m.setattr("svcore.number_text.point_thousands", lambda cells: False), m.setattr("svcore.sweep.io.point_thousands", lambda cells: False), m.setattr("svcore.sweep.readings.marks", lambda *a: (None, {})))),
+    "a point between thousands is a decimal mark": ("iii", lambda m: (m.setattr("svcore.number_text.point_thousands", lambda cells: False), m.setattr("svcore.sweep.io.point_thousands", lambda cells: False), m.setattr("svcore.sweep.readings.marks", lambda *a, **k: (None, {}, [])))),
+    "an answer about one column is taken for the others too": ("iii", _all_by_one),
     "a result with its tolerance is words": ("iii", lambda m: m.setattr("svcore.sweep.io.undressed", lambda *a: ({}, {}))),
     "two spellings are two combinations": ("iii", lambda m: m.setattr("svcore.sweep.readings.join_labels", lambda *a: ([], []))),
     "-999 is a result": ("iii", lambda m: m.setattr("svcore.sweep.readings.codes", lambda *a: ([], [], {}))),
@@ -669,10 +690,10 @@ def test_a_planted_fault_turns_the_walk_red(fault, tmp_path, monkeypatch):
     """The walk could fail: each of these, put into the app, is caught - and by the invariant that is about it."""
     inv, plant = PLANTED[fault]
     plant(monkeypatch)
-    for s in range(40):
+    for s in range(60):
         if any(k == inv for k, _ in failures([s], tmp_path, whole=lambda s: False)):
             return
-    raise AssertionError(f"40 tables, and nobody saw that {fault}")
+    raise AssertionError(f"60 tables, and nobody saw that {fault}")
 
 
 if __name__ == "__main__":

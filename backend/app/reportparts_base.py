@@ -11,6 +11,7 @@ import numpy as np
 from svcore.docfields import format_value
 from svcore.time_axis import is_clock, say_moment
 from svcore.palette import TRACE_COLORS, color_by_recording
+from svcore.sweep.numbers import fixed
 
 PALETTE = list(TRACE_COLORS)                     # MR1: the app's palette (svcore/palette.py)
 PARTS = ("toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "stretches", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer", "bottomline", "verdicts", "coverage", "quality", "method", "profile", "regression", "fidelity", "campaign", "comparison", "parted", "changed", "gaps")
@@ -54,7 +55,7 @@ S: Dict[str, Dict[str, Any]] = {
         "nav_guess": "{cls}{h}", "nav_chosen": "the chosen reference",
         "nav_cls": {"truth": "the truth in the recording", "gnss": "the GNSS in the recording - it has an error of its own", "precise": "the more precise receiver", "chosen": "kept with the recording"},
         "nav_alone": "no truth and no receiver to compare with: these are differences between the solutions, not errors",
-        "qty": {"position": "Position", "velocity": "Velocity", "attitude": "Attitude"},
+        "qty_far": {"position": "3D position"}, "qty": {"position": "Position", "velocity": "Velocity", "attitude": "Attitude"},
         "nav_head": ["Object", "Error", "RMS", "Mean", "95 %", "Max", "at (s)"],
         "nav_axis": "{c} - {q} error [{u}] against {ref}", "nav_hl": "{o}: {q} error up to {max} {u} (at {t} s), 95 % within {p95} {u}",
         "nav_left": "Left out: {list}.", "nav_comp": {}, "nav_far": {"horizontal error": "horizontal distance", "vertical error": "vertical distance", "3D error": "3D distance", "speed error (m/s)": "speed difference (m/s)"}, "nav_what": "Component", "nav_n1": "1 object", "nav_n": "{n} objects", "nav_no": {"no_velocity": "{o} has no velocity", "no_attitude": "{o} has no attitude of its own in angles", "no_origin": "{o} has no origin"},
@@ -527,14 +528,14 @@ S: Dict[str, Dict[str, Any]] = {
         "trk_intro": "**{n} זוגות פקודה / ביצוע**, שנמצאו לפי השמות; כל זוג מושווה על כל הדגימות (שגיאה = ביצוע − פקודה).",
         "trk_copy": "לא נשפט - זהה לפקודה שלו (אותו ערוץ הוקלט פעמיים): {list}.",
         "trk_intro1": "**זוג אחד של פקודה / ביצוע**, שנמצא לפי השמות; מושווה על כל הדגימות (שגיאה = ביצוע − פקודה).",
-        "trk_head": ["פקודה", "ביצוע", "שגיאת RMS", "שגיאה מרבית", "בזמן (ש')", "שגיאה ממוצעת", "השהיה (ש')", "צעדים", "חריגת יתר", "התייצבות (ש')"],
+        "trk_head": ["פקודה", "ביצוע", "שגיאת RMS", "שגיאה מרבית", "בזמן (ש')", "שגיאה ממוצעת", "השהיה (ש')", "מדרגות", "חריגת יתר", "התייצבות (ש')"],
         "trk_tol": ["מחוץ ל-±{tol}", "תקין"], "file": "קובץ", "pass": "✔ תקין", "fail": "✖ נכשל",
         "trk_plot": "{m} מול הפקודה", "trk_units_conv": "{m} ביחידות {b} והפקודה שלו {s} ב-{a}: {m} הומר ל-{a} לפני ההשוואה.",
         "trk_units_one": "רק אחד מ-{s} ו-{m} מציין את היחידה שלו ({u}): הושוו כמו שהם - כדאי לוודא ששניהם ב-{u}.",
         "trk_units_diff": "{m} ביחידות {b} והפקודה שלו {s} ב-{a}, יחידות שאינן ממירות זו לזו: הושוו כמו שהם.",
         "error": "שגיאה (ציר ימני)", "not_settled": "לא התייצב ({n})",
-        "trk_legend": "לא התייצב (n): n מהצעדים של הזוג לא התייצבו עד שהגיעה הפקודה הבאה או עד סוף ההקלטה.",
-        "trk_cap": "השגיאה הגדולה ביותר {max} בזמן {t} ש'; RMS {rms}.", "trk_cap_jump": "שגיאת RMS {rms}; הגדולה ביותר, {max}, היא המדרגה של הפקודה עצמה בשנייה {t}.", "trk_cap_steps": " {n} צעדים, חריגת יתר עד {o} (בזמן {to} ש').", "trk_cap_steps1": " צעד אחד, חריגת יתר {o} (בזמן {to} ש').",
+        "trk_legend": "לא התייצב (n): n מהמדרגות של הזוג לא התייצבו עד שהגיעה הפקודה הבאה או עד סוף ההקלטה.",
+        "trk_cap": "השגיאה הגדולה ביותר {max} בזמן {t} ש'; RMS {rms}.", "trk_cap_jump": "שגיאת RMS {rms}; הגדולה ביותר, {max}, היא המדרגה של הפקודה עצמה בשנייה {t}.", "trk_cap_steps": " {n} מדרגות, חריגת יתר עד {o} (בזמן {to} ש').", "trk_cap_steps1": " מדרגה אחת, חריגת יתר {o} (בזמן {to} ש').",
         "trk_hl": "{m} עקב אחרי {s} בשגיאת RMS {rms} (מרבית {max} בזמן {t} ש')", "trk_hl_fail": "{m} מחוץ ל-±{tol} ב-{out} % מהזמן",
         "none_nav": "פחות משני אובייקטים עם מיקום בקבצים הפתוחים - אין מה להשוות.",
         "nav_intro": "**שגיאות ניווט מול {ref}** ({why}); {n} על כל הדגימות, בצפון / מזרח / מטה.",
@@ -542,7 +543,7 @@ S: Dict[str, Dict[str, Any]] = {
         "nav_guess": "{cls}{h}", "nav_chosen": "הייחוס שנבחר",
         "nav_cls": {"truth": "האמת שבהקלטה", "gnss": "ה־GNSS שבהקלטה - יש לו שגיאה משלו", "precise": "המקלט המדויק יותר", "chosen": "נשמר עם ההקלטה"},
         "nav_alone": "אין אמת ואין מקלט להשוות אליהם: אלה הפרשים בין הפתרונות, לא שגיאות",
-        "qty": {"position": "מיקום", "velocity": "מהירות", "attitude": "זוויות"},
+        "qty_far": {"position": "המיקום התלת־ממדית"}, "qty": {"position": "מיקום", "velocity": "מהירות", "attitude": "זוויות"},
         "nav_head": ["אובייקט", "שגיאה", "RMS", "ממוצע", "95 %", "מרבית", "בזמן (ש')"],
         "nav_axis": "{c} - שגיאת {q} [{u}] מול {ref}", "nav_hl": "{o}: שגיאת {q} עד {max} {u} (בזמן {t} ש'), 95 % בתוך {p95} {u}",
         "nav_left": "לא הושוו: {list}.", "nav_no": {"no_velocity": "ל־{o} אין מהירות", "no_attitude": "ל־{o} אין זוויות משלו", "no_origin": "ל־{o} אין נקודת מוצא"},
@@ -1090,7 +1091,7 @@ def fmt_column(values: Sequence[Any], sig: int = 4) -> List[str]:
         elif not math.isfinite(float(v)):
             out.append("–")
         else:
-            t = f"{float(v):.{sig}g}" if dec is None else f"{float(v):.{dec}f}"
+            t = f"{float(v):.{sig}g}" if dec is None else fixed(float(v), dec)
             out.append("0" + t[2:] if t.startswith("-0") and float(t) == 0 else t)
     return out
 

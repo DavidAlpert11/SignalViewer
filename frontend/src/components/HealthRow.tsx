@@ -96,7 +96,7 @@ export default function HealthRow({ f, runId, maxSpans = 4, onAside, aside: setA
       <div className="hbody">
         <div className="htext">{t(healthKey(f, vals), vals)}</div>
         <div className="hlinks">
-          {f.t !== null && <button className="pchange" onClick={() => actions.goToTime(f.t!)} title={t("logGoTo")}><bdi dir="ltr">@ {fmtT(f.t)}</bdi></button>}
+          {f.t !== null && <button className="pchange" onClick={() => actions.goToTime(f.t!)} title={t("logGoTo")}>{t("atMoment", { t: fmtT(f.t) })}</button>}
           {/* CC19: a time range reads left to right in Hebrew too (bdi) */}
           {f.spans.slice(0, maxSpans).map(([a, b], k) => b > a && (
             <button key={k} className="pchange span" onClick={() => actions.showSpan(a, b)} title={t("healthSpan")}>

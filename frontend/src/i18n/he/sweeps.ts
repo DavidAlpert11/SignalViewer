@@ -991,6 +991,7 @@ export const swHe: typeof swEn = {
   swAcHolding: "בתוך כל הגבולות",
   swAcBest: "{goal} הטוב ביותר",
   swAcBestSet: "הצירוף הטוב ביותר",
+  rvMeetNoRank: "בתוך הגבולות, בלי דירוג", rvNoRankList: "בלי דירוג",
   swBackAsLeft: "{name} כמו שהשארתם אותו.",
   swClosedKept: "{name} נסגר. פתיחה של הקובץ שוב מחזירה אותו כמו שהשארתם.",
   swCloseLosesTitle: "לסגור את {name}?", swCloseLosesOk: "לסגור",

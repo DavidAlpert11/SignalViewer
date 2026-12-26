@@ -386,7 +386,7 @@ export default function Inspector() {
                     const v1 = a === null ? null : a * s.scale + s.offset;
                     const v2 = b === null ? null : b * s.scale + s.offset;
                     const labels = labelsOf(runs, s.sig);
-                    const name = <td title={signalName(runs, s.sig) + (unitOf(signalName(runs, s.sig, false)) ? ` [${unitOf(signalName(runs, s.sig, false))}]` : "")}><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} />{shared ? `…${rowName(s).slice(shared)}` : rowName(s)}</td>;
+                    const name = <td className="vals-name" title={signalName(runs, s.sig) + (unitOf(signalName(runs, s.sig, false)) ? ` [${unitOf(signalName(runs, s.sig, false))}]` : "")}><span><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} /><bdi>{shared ? `…${rowName(s).slice(shared)}` : rowName(s)}</bdi></span></td>;
                     if (labels) {        // text values: the text at each cursor; a difference means nothing here
                       const l1 = labelText(labels, a) ?? fmtNum(a, lang), l2 = labelText(labels, b) ?? fmtNum(b, lang);
                       return (

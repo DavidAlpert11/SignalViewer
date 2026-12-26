@@ -85,7 +85,7 @@ def test_a_recording_in_doubt_makes_a_pass_inconclusive(tmp_path):
 def test_the_opening_in_hebrew(tmp_path):
     md = _md(tmp_path, [os.path.join(EX, "homework", "step_measured.csv")], "he.md", "he")
     top = _opening(md)
-    assert "✖ **נכשל** - 2 מתוך 4 הקריטריונים המוצהרים נכשלו." in top and "*אוטומטי - לא נסקר*" in top
+    assert "✖ **נכשל** - 2 מתוך 4 הקריטריונים המוצהרים נכשלו." in top and "*נכתב אוטומטית - אדם עוד לא עבר עליו*" in top
 
 
 def test_page_one_items_are_in_results_json(tmp_path):

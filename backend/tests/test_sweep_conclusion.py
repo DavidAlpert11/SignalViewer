@@ -310,7 +310,7 @@ def test_nothing_changes_it_is_said_only_when_all_was_tried():
     assert got["state"] == "unknown" and [s["code"] for s in got["said"]] == ["change_unrun_beside_1"]
     # a neighbour that was run and fails: said by its value
     got = conclusion(*ask(whole, (("miss", "<=", 22),), **q, chosen=MINE))["chosen"]["changes"]
-    assert got["state"] == "breaks" and got["said"][-1]["code"] == "change_beside" and got["said"][-1]["args"]["at"] == "azimuth = 40"
+    assert got["state"] == "breaks" and got["said"][-1]["code"] == "change_beside" and [x["text"] for x in got["said"][-1]["args"]["items"]] == ["azimuth = 40"]
     # no limit, or no step and no assumption: nothing is known to say
     assert conclusion(*ask(whole, (), **q, chosen=MINE))["chosen"]["changes"]["state"] is None
     r = np.random.default_rng(1)

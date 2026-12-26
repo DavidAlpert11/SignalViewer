@@ -587,7 +587,7 @@ export const he: typeof en = {
   fndMissionCov: "כיסוי - % מהנקודות לבדיקה שנראו עד כה",
   fndMissionClear: "מרחק - מטרים לגוף הקרוב",
   fndModelTab: "המודל מול עצמו",
-  navCheckGroup: "בדיקת {name}", fallGroup: "נפילת {name}", shadowGroup: "{name} לו נפל", eulerGroup: "זוויות {name}", missionGroup: "משימה",
+  navCheckGroup: "בדיקת {name}", fallGroup: "נפילת {name}", shadowGroup: "{name} לו נפל", eulerGroup: "זוויות {name}", turnGroup: "{name} ברצף", turnCommand: "פקודה", turnAnswer: "ביצוע", missionGroup: "משימה",
   navTitle_offMid: "המרחק של {name} מהאמצע של שאר הפתרונות (מ׳)", navTitle_highMid: "הגובה של {name} פחות האמצע של שאר הגבהים (מ׳)",
   navTitle_off: "המרחק של {name} מ־{ref} (מ׳)",
   navTitle_posvel: "מיקום מול מהירות (סטייה במ׳/שנ׳)",

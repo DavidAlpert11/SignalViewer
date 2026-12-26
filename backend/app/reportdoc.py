@@ -64,7 +64,10 @@ def _hebrew_dirs(body: str) -> str:
     right to left (`para_rtl`); its names, numbers and units keep their own direction inside."""
     def one(m):
         if not HEB.search(re.sub(r"<[^>]+>", "", m.group(3))):
-            return m.group(0)
+            if m.group(1) not in ("h1", "h2", "h3", "h4", "h5", "h6", "li"):
+                return m.group(0)
+            # a heading or a list's line stands where the page's do, also when it is only a name ("logger.h5")
+            return '<%s dir="rtl"%s><bdi>%s</bdi></%s>' % (m.group(1), m.group(2), m.group(3), m.group(1))
         return '<%s dir="rtl"%s>%s</%s>' % (m.group(1), m.group(2), m.group(3), m.group(1))
     return _AUTO_DIR.sub(one, body)
 
@@ -1488,6 +1491,8 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
     if not (blocks and blocks[0]["t"] == "heading" and blocks[0]["level"] == 1) and req.get("title"):
         rtlize(doc.add_heading(req["title"], 0), req["title"])
     walk(blocks)
+    if req.get("lang") == "he":
+        R.word_ltr(doc)
     doc.save(path)
 
 

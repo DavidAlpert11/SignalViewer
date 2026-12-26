@@ -16,7 +16,7 @@
   const t = (k, o) => String(Wd[k] == null ? k : Wd[k]).replace(/\{(\w+)\}/g, (m, n) => (o && o[n] != null ? iso(o[n]) : m));
   const K = C.key, LW = C.LOWER_WORSE;
   // a value as every screen shows it: 4 significant digits (svcore/sweep/numbers.py: never fewer than its whole part) - and a limit whole: it is what was asked
-  const fmt0 = x => { if (x == null || !isFinite(x)) return "–"; if (!x) return "0"; const a = Math.abs(x); if (Number.isInteger(x) && a < 1e9) return String(x); if (a >= 1e9 || a < 1e-3) { const [m, e] = x.toExponential(2).split("e"); return m + "e" + e; } return String(+x.toPrecision(Math.max(4, Math.floor(Math.log10(a)) + 1))); };
+  const fmt0 = x => { if (x == null || !isFinite(x)) return "–"; if (!x) return "0"; const a = Math.abs(x); if (Number.isInteger(x) && a < 1e9) return String(x); if (a >= 1e9 || a < 1e-3) { const [m, e] = x.toExponential(2).split("e"); return m + "e" + e; } const n = Math.max(4, Math.floor(Math.log10(a)) + 1); return String(+(n < 7 ? +x.toPrecision(7) * (1 + 1e-10) : x * (1 + 1e-14)).toPrecision(n)); };
   const lim0 = x => (x == null || !isFinite(x) ? "–" : String(+(+x).toPrecision(10)));
   const fmt = x => iso(fmt0(x));
   const pct = x => (x == null || !isFinite(x) ? "–" : iso((x >= 0 ? "+" : "−") + (Math.round(Math.abs(x) * 1000) / 10) + "%"));

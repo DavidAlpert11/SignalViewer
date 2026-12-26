@@ -4,7 +4,8 @@ svcore/reference.py's; the words are here, once: the line over the map, the line
 from typing import Any, Dict, List, Optional
 
 W: Dict[str, Dict[str, Any]] = {
-    "en": {"off": "{name} was off by up to {d} m, at {t}.", "from": "{name} was up to {d} m from {ref}, at {t}.",
+    "en": {"off": "{name} was off by up to {d} m horizontally{less}, at {t}.", "from": "{name} was up to {d} m from {ref} horizontally, at {t}.",
+           "kept": "{name} stayed within {d} m of {ref} horizontally{less}, the farthest at {t}.", "less": " (its delay of {s} s taken out)",
            "stayed": "The navigation stayed with {ref}: no gap beyond what is usual between them ({n} m).",
            "small": "An error smaller than that cannot be seen against {ref}.",
            "is": "The gap of {name}: {as_}.", "s": "as far as it flies in {s} s", "gnss": "{k} times what {ref} itself is usually off by", "gnss_in": "no more than {ref} itself is usually off by", "usual": "{k} × what is usual between them ({n} m)",
@@ -16,17 +17,18 @@ W: Dict[str, Dict[str, Any]] = {
            "chosen": "Compared with {ref}, as chosen.",
            "none": "Nothing to compare the navigation with: its error was not checked.", "none_why": "The recording has no truth and no GNSS receiver.",
            "single": "Nothing to compare the position of {name} with: its error was not checked.",
-           "odd": "{name} left the other solutions, up to {d} m from the middle of them, at {t}.", "odd_rest": "The others stayed within {r} m of each other throughout.", "odd_rest_then": "The others stayed within {r} m of each other meanwhile.",
+           "odd": "{name} left the other solutions, up to {d} m from the middle of them horizontally, at {t}.", "odd_rest": "The others stayed within {r} m of each other throughout.", "odd_rest_then": "The others stayed within {r} m of each other meanwhile.",
            "each": "There is no true path: the solutions were compared only with each other.", "each_why": "The recording has no truth and no GNSS receiver; the distances are over the ground.",
-           "apart": "{list} were up to {d} m apart, at {t}.", "which": "Which of them is right cannot be told from this recording.",
+           "apart": "{list} were up to {d} m apart horizontally, at {t}.", "which": "Which of them is right cannot be told from this recording.",
            "within": "Its {n} solutions stayed within {d} m of each other.", "jump": "The position of {name} jumps by {d} m at {t}, more than its motion explains.",
-           "lost1": "The GNSS was lost for {d} s; the error reached {g} m{back}.", "lost": "The GNSS was lost {n} times, {d} s in all; the error reached {g} m{back}.",
-           "lost0": "The GNSS was lost for {d} s; the error stayed within {g} m.", "back": " and came back", "back_n": " and came back each time", "not_back": " and did not come back when the GNSS did",
+           "lost1": "The GNSS was lost for {d} s; the horizontal error reached {g} m{back}.", "lost": "The GNSS was lost {n} times, {d} s in all; the horizontal error reached {g} m{back}.",
+           "lost0": "The GNSS was lost for {d} s; the horizontal error stayed within {g} m.", "back": " and came back", "back_n": " and came back each time", "not_back": " and did not come back when the GNSS did",
            "sigma": "{k} × the uncertainty it logged of itself", "own": "over your own limit of {m} m",
-           "meanwhile": "meanwhile the error of {o} reached {g} m{back}", "grp_lost": "The GNSS was lost in {n} of {m} runs; the error reached {a} – {b} m{back}.", "grp_back": " and came back in every one", "grp_not": ", and did not come back in {k}: {list}",
+           "meanwhile": "meanwhile the horizontal error of {o} reached {g} m{back}", "grp_lost": "The GNSS was lost in {n} of {m} runs; the horizontal error reached {a} – {b} m{back}.", "grp_back": " and came back in every one", "grp_not": ", and did not come back in {k}: {list}",
            "grp_doubt": "The navigation is in doubt in {n} of {m} runs - what they share, not what sets one apart.", "grp_few": "In doubt, unlike the others: {list}.", "grp_far": "Farther out than the others: {list}.",
-           "grp_same": "None is unlike the others.", "grp_num": "The error reached {a} – {b} m over {m} runs.", "at": "{t} s", "and": " and "},
-    "he": {"off": "{name} סטה עד {d} מ׳, ב{t}.", "from": "{name} התרחק עד {d} מ׳ מ־{ref}, ב{t}.",
+           "grp_same": "None is unlike the others.", "grp_num": "The horizontal error reached {a} – {b} m over {m} runs.", "at": "{t} s", "and": " and "},
+    "he": {"off": "{name} סטה אופקית עד {d} מ׳{less}, ב{t}.", "from": "{name} התרחק אופקית עד {d} מ׳ מ־{ref}, ב{t}.",
+           "kept": "{name} נשאר במרחק אופקי של עד {d} מ׳ מ־{ref}{less}, הכי רחוק ב{t}.", "less": " (אחרי הורדת האיחור שלו, {s} שניות)",
            "stayed": "הניווט נשאר עם {ref}: אין פער מעבר למה שרגיל ביניהם ({n} מ׳).",
            "small": "שגיאה קטנה מזה אי אפשר לראות מול {ref}.",
            "is": "הפער של {name}: {as_}.", "s": "המרחק שהוא טס ב־{s} שניות", "gnss": "פי {k} ממה ש־{ref} עצמו סוטה בדרך כלל", "gnss_in": "לא יותר ממה ש־{ref} עצמו סוטה בדרך כלל", "usual": "פי {k} ממה שרגיל ביניהם ({n} מ׳)",
@@ -38,16 +40,16 @@ W: Dict[str, Dict[str, Any]] = {
            "chosen": "בהשוואה ל־{ref}, לפי הבחירה.",
            "none": "אין למה להשוות את הניווט: השגיאה שלו לא נבדקה.", "none_why": "אין בהקלטה אמת ואין מקלט GNSS.",
            "single": "אין למה להשוות את המיקום של {name}: השגיאה שלו לא נבדקה.",
-           "odd": "{name} התרחק משאר הפתרונות, עד {d} מ׳ מהאמצע שלהם, ב{t}.", "odd_rest": "האחרים נשארו בטווח של {r} מ׳ זה מזה לאורך כל ההקלטה.", "odd_rest_then": "באותו זמן האחרים נשארו בטווח של {r} מ׳ זה מזה.",
+           "odd": "{name} התרחק משאר הפתרונות, עד {d} מ׳ אופקית מהאמצע שלהם, ב{t}.", "odd_rest": "האחרים נשארו בטווח של {r} מ׳ זה מזה לאורך כל ההקלטה.", "odd_rest_then": "באותו זמן האחרים נשארו בטווח של {r} מ׳ זה מזה.",
            "each": "אין מסלול אמת; הושוו רק הפתרונות זה לזה.", "each_why": "אין בהקלטה אמת ואין מקלט GNSS; המרחקים אופקיים.",
-           "apart": "{list} התרחקו עד {d} מ׳ זה מזה, ב{t}.", "which": "אי אפשר לדעת מההקלטה הזאת מי מהם צודק.",
+           "apart": "{list} התרחקו אופקית עד {d} מ׳ זה מזה, ב{t}.", "which": "אי אפשר לדעת מההקלטה הזאת מי מהם צודק.",
            "within": "{n} הפתרונות שלו נשארו בטווח של {d} מ׳ זה מזה.", "jump": "המיקום של {name} קופץ ב־{d} מ׳ ב{t}, יותר ממה שהתנועה שלו מסבירה.",
-           "lost1": "ה־GNSS אבד ל־{d} שניות; השגיאה הגיעה ל־{g} מ׳{back}.", "lost": "ה־GNSS אבד {n} פעמים, {d} שניות בסך הכול; השגיאה הגיעה ל־{g} מ׳{back}.",
-           "lost0": "ה־GNSS אבד ל־{d} שניות; השגיאה נשארה בתוך {g} מ׳.", "back": " וחזרה", "back_n": " וחזרה בכל פעם", "not_back": " ולא חזרה כשה־GNSS חזר",
+           "lost1": "ה־GNSS אבד ל־{d} שניות; השגיאה האופקית הגיעה ל־{g} מ׳{back}.", "lost": "ה־GNSS אבד {n} פעמים, {d} שניות בסך הכול; השגיאה האופקית הגיעה ל־{g} מ׳{back}.",
+           "lost0": "ה־GNSS אבד ל־{d} שניות; השגיאה האופקית נשארה בתוך {g} מ׳.", "back": " וחזרה", "back_n": " וחזרה בכל פעם", "not_back": " ולא חזרה כשה־GNSS חזר",
            "sigma": "פי {k} מאי הוודאות שהוא עצמו רשם", "own": "מעבר לגבול שלך, {m} מ׳",
-           "meanwhile": "בינתיים השגיאה של {o} הגיעה ל־{g} מ׳{back}", "grp_lost": "ה־GNSS אבד ב־{n} מתוך {m} ריצות; השגיאה הגיעה ל־{a} עד {b} מ׳{back}.", "grp_back": " וחזרה בכולן", "grp_not": ", ולא חזרה ב־{k}: {list}",
+           "meanwhile": "בינתיים השגיאה האופקית של {o} הגיעה ל־{g} מ׳{back}", "grp_lost": "ה־GNSS אבד ב־{n} מתוך {m} ריצות; השגיאה האופקית הגיעה ל־{a} עד {b} מ׳{back}.", "grp_back": " וחזרה בכולן", "grp_not": ", ולא חזרה ב־{k}: {list}",
            "grp_doubt": "הניווט בספק ב־{n} מתוך {m} ריצות - זה מה שמשותף להן, לא מה שמבדיל אחת.", "grp_few": "בספק, שלא כמו האחרות: {list}.", "grp_far": "רחוקות יותר מהאחרות: {list}.",
-           "grp_same": "אף אחת לא שונה מהאחרות.", "grp_num": "השגיאה הגיעה ל־{a} עד {b} מ׳ ב־{m} ריצות.", "at": "שנייה {t}", "and": " ו־"}}
+           "grp_same": "אף אחת לא שונה מהאחרות.", "grp_num": "השגיאה האופקית הגיעה ל־{a} עד {b} מ׳ ב־{m} ריצות.", "at": "שנייה {t}", "and": " ו־"}}
 
 
 def _iso(s: str) -> str:
@@ -65,8 +67,15 @@ def _k(v: float) -> str:
 
 
 def _at(t: float, lang: str) -> str:
+    from app.departures import _secs                     # one moment, one rounding: the screen said 8 where the report said 7.6
     from app.run_line import CLOCK, W as LW, _time
-    return _time(t, LW[lang]) if CLOCK[0] <= t < CLOCK[1] else W[lang]["at"].format(t="%.0f" % t)
+    return _time(t, LW[lang]) if CLOCK[0] <= t < CLOCK[1] else W[lang]["at"].format(t=_secs(t))
+
+
+def less(n: Dict[str, Any], lang: str) -> str:
+    """Judged without its own delay: said, or the distance on the plot is another number."""
+    from app.departures import num
+    return W[lang]["less"].format(s=num(n["lag"])) if n.get("lag") else ""
 
 
 def leads(a: Dict[str, Any]) -> bool:
@@ -110,7 +119,7 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
         return {"short": short, "head": " ".join(head), "lead": " ".join(lead), "against": w["each_why" if g else "none_why"], "leads": leads(a), "checked": False, "each": bool(g)}
     n = a["nav"][0]
     if a["kind"] == "truth" or n["stands"]:
-        head.append(w["off" if a["kind"] == "truth" else "from"].format(name=_iso(n["name"]), d=_m(n["max"]), t=_at(n["t"], lang), ref=ref))
+        head.append(w["from" if a["kind"] != "truth" else "off" if n["beyond"] else "kept"].format(less=less(n, lang), name=_iso(n["name"]), d=_m(n["max"]), t=_at(n["t"], lang), ref=ref))
         as_ = [w["s"].format(s="%.2g" % n["seconds"])] if n["seconds"] is not None and n["seconds"] >= 0.05 else []
         by = (n.get("judge") or {}).get("by")
         if by == "own":

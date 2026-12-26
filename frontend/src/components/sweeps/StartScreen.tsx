@@ -1,6 +1,7 @@
 /* H1 (owner, 2026-12-23): the start screen's three ways, of equal weight - *Run my program* (a line that works, pasted
    where it is asked for; the answer takes the whole card), *I have results* (one or several files in one dialog), *Go on /
    from a template* - and one quiet line of examples. SweepsArea.tsx's welcome holds it. */
+import { undrawn } from "../../i18n/drawn";
 import { useEffect, useRef, useState } from "react";
 import { api, type RecentItem } from "../../api";
 import { useApp, type MenuItem } from "../../store";
@@ -51,7 +52,7 @@ export default function StartScreen({ leave, fromMenu }: { leave: () => void; fr
   };
   const paste = async () => {
     box.current?.focus();
-    try { const v = (await navigator.clipboard.readText()).trim(); if (v) typed(v); } catch { /* not allowed here: the box waits for Ctrl+V */ }
+    try { const v = undrawn(await navigator.clipboard.readText()).trim(); if (v) typed(v); } catch { /* not allowed here: the box waits for Ctrl+V */ }
   };
   const menu = (e: React.MouseEvent, items: MenuItem[]) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();

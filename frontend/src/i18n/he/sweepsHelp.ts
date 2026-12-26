@@ -74,7 +74,7 @@ export const he: typeof en = {
   hx_edit_bad_edit: "אין שינוי כזה: '{do}' (יש: {known}).",
   hx_edit_bad_args: "השינוי '{do}' לא הובן: {why}",
   hx_edit_no_table: "אין במחקר טבלה לכתוב אליה.",
-  hx_help_values: "הערכים של {column} להריץ: רשימה, או מ- עד עם קפיצה.",
+  hx_help_values: "הערכים של {column} להריץ: רשימה, או טווח: הערך הראשון, האחרון והקפיצה ביניהם.",
   hx_wrong_values: "20-80 לבד לא אומר באיזו קפיצה.",
   hx_help_scenario_values: "כל ערך של {column} שהתשובה חייבת לעמוד בו; כל צירוף שבוחרים רץ בכולם.",
   hx_wrong_scenario_values: "ערך אחד בלבד: התשובה ידועה רק בו.",
