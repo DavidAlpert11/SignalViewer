@@ -182,9 +182,11 @@ class Pool:
     def taken_inside(self) -> int:
         """MS-1: the sets already proposed that are in the envelope of now. A set run before the envelope was narrowed
         (or moved) is not one of its sets: counted as taken, "not run yet" came out too small."""
-        if not self.taken:
-            return 0
-        df = pd.DataFrame(list(self.taken), columns=self.names)
+        return int(self.inside(list(self.taken)).sum()) if self.taken else 0
+
+    def inside(self, sets: Sequence[Tuple]) -> np.ndarray:
+        """Per set (its values in the order of `names`): one of the envelope's."""
+        df = pd.DataFrame(list(sets), columns=self.names)
         ok = np.ones(len(df), bool)
         for axes in self.digits:
             at: Optional[np.ndarray] = None            # a linked group: the same position in each of its lists
@@ -204,7 +206,7 @@ class Pool:
         if self.constraints and ok.any():
             inside = df[ok]
             ok[np.flatnonzero(ok)] = self.holds(inside)
-        return int(ok.sum())
+        return ok
 
     # -------------------------------------------------------------- picking
     def _spread_idx(self, n: int, skip: int = 0) -> np.ndarray:
@@ -461,7 +463,11 @@ def _summary(s: studies.Study, preview: int = 0, pick: Optional[Dict[str, Any]] 
     if count["not_run_runs"] is not None:               # ... and those of a round that was stopped before they ran
         ended = {r.round: launcher.ran_to_its_end(s, r) for r in s.history}                      # (one that ended and wrote nothing did run)
         ran = {studies.same_run(p) for r in s.history for p in r.proposals if p.run_id in ended[r.round]}
-        count["not_run_runs"] += len({studies.same_run(p) for r in s.history if r.round not in waiting for p in r.proposals if p.run_id not in ended[r.round]} - ran)
+        cut = {studies.same_run(p): p for r in s.history if r.round not in waiting for p in r.proposals if p.run_id not in ended[r.round]}
+        cut = {k: p for k, p in cut.items() if k not in ran}
+        if cut:                                         # (of the values typed now: one of a value taken away since is not to be run)
+            own = {t.id: {c: o for o, c in t.rename.items()} for t in s.tables}
+            count["not_run_runs"] += int(pool.inside([tuple(_k(p.values.get(own.get(p.table, {}).get(n, n))) for n in pool.names) for p in cut.values()]).sum())
     out: Dict[str, Any] = {
         **count, "combos": pool.combos, "continuous": pool.continuous,
         "params": [{"name": a.name, "count": a.count, "link": a.link or None,

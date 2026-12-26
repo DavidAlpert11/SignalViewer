@@ -62,7 +62,7 @@ class Walk:
         own, by_inputs, folder = KINDS[self.kind]
         self.clean = self.rnd.choice(["ask", "never", "always"])
         self.of, self.late = self.rnd.choice(STUDIES), self.rnd.choice([0, 0, 1, 3])
-        L.LOOK_S = self.rnd.choice([0, 0, 1e9])
+        L.LOOK_S = self.rnd.choice([0, 0, 800])                                 # (under loop.LATE_FOR_S)
         L.ARRIVE_S = self.rnd.choice([.5, 4])                                       # (results land inside the time a round waits for them, and after it)
         self.pressed, self.had, self.back = [f"seed {seed} {self.kind} clean={self.clean} {self.of} late={self.late} waits={L.ARRIVE_S}"], {}, None
         self.cut, self.shown, self.unseen = False, 0, 0

@@ -1,4 +1,5 @@
 """Every reason the server gives for a run with no result has its words on the page, in both languages (a fifth signer read "rxWhy_bad_file")."""
+import json
 import os
 import re
 
@@ -57,3 +58,23 @@ def test_a_study_of_several_tables_counts_what_failed_as_tried(tmp_path):
     s = S.load(path)
     r = sweeps_common.rank(s)
     assert of_rank(s, r)["facts"][0]["args"]["n"] == 4 and r["computed_on"]["sent"] == 8 and r["computed_on"]["back"] == 4
+
+
+def test_what_was_cut_off_is_not_run_yet_only_of_the_values_typed_now(tmp_path):
+    """The walk (seed 702): a round cut off, its value taken away since: "85 not run yet" of 84."""
+    from test_buttons_send import _edit, _study
+
+    from svcore import launcher, loop, run_pool
+    from svcore import study as S
+    path = _study(tmp_path, "1, 2, 3")
+    loop.write_next(S.load(path))
+    s = S.load(path)
+    launcher._write_record(launcher.round_dir(s, s.history[0]), {"started": 1.0, "ended": {"reason": "stopped", "at": 2.0}, "exit_codes": {}})
+    d = json.loads(open(path).read())
+    d["history"][0]["sent"] = True
+    for p in d["history"][0]["proposals"]:
+        p["state"] = "submitted"
+    _edit(path, history=d["history"])
+    assert run_pool.summary(S.load(path))["not_run_runs"] == 6
+    _edit(path, search={"params": {"feed": {"text": "2, 3, 4"}}})
+    assert run_pool.summary(S.load(path))["not_run_runs"] == 6                             # 2, 3 and 4 - not 1
