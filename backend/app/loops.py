@@ -23,8 +23,9 @@ SMALL = 400_000             # samples of a pair whose error over time is kept wi
 
 
 def _key(store, setpoint: str, measured: str, tol: Optional[float]) -> Tuple:
+    from app import thresholds
     rid = measured.split("/", 1)[0]
-    return id(store), store.data_key(rid), float(store.get(rid).run.time_offset or 0.0), setpoint, measured, tol
+    return repr(thresholds.for_run(store, rid)["values"]), id(store), store.data_key(rid), float(store.get(rid).run.time_offset or 0.0), setpoint, measured, tol
 
 
 def numbers(store, setpoint: str, measured: str) -> Dict[str, Any]:

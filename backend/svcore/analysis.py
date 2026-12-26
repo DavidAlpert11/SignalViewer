@@ -10,6 +10,7 @@ import itertools
 import re
 import warnings
 from dataclasses import dataclass, field
+from contextvars import ContextVar
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -232,10 +233,16 @@ def hold_to(t_base: np.ndarray, t_src: np.ndarray, y_src: np.ndarray) -> np.ndar
     return out
 
 
+# a recipe saved before holes were known (params.holes: false) keeps its numbers: read across them, as it was
+_HOLES: ContextVar[bool] = ContextVar("holes", default=True)
+
+
 def align_to(t_base: np.ndarray, t_src: np.ndarray, y_src: np.ndarray, method: str) -> np.ndarray:
     if method == "hold":
         return hold_to(t_base, t_src, y_src)
     y = _f64(y_src)[nearest_indices(t_src, t_base)] if method == "nearest" else np.interp(t_base, _f64(t_src), _f64(y_src), left=np.nan, right=np.nan)
+    if not _HOLES.get():
+        return y
     gone = inside(holes(t_src, y_src), t_base)                 # where the source was not measured there is nothing to put beside the others
     return np.where(gone, np.nan, y) if gone.any() else y
 
@@ -367,6 +374,16 @@ def wrap_like(y: np.ndarray, src: np.ndarray, period: float) -> np.ndarray:
 
 def compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict,
             states: Optional[Sequence[bool]] = None, report: Optional[Dict] = None) -> Tuple[np.ndarray, np.ndarray]:
+    """`_compute`, with the recipe's own rule about a source's holes (params.holes) for everything that lines sources up."""
+    was = _HOLES.set(_HOLES.get() and (params or {}).get("holes", True) is not False)
+    try:
+        return _compute(op, signals, params, states, report)
+    finally:
+        _HOLES.reset(was)
+
+
+def _compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict,
+             states: Optional[Sequence[bool]] = None, report: Optional[Dict] = None) -> Tuple[np.ndarray, np.ndarray]:
     """signals: [(time, data), ...] in source order. Returns (time, data). states: per source, whether
     it is a state signal (Store.is_state) - those are aligned with the value in force (C2).
     report (optional dict): filled with what was done about missing / infinite values (C3) - "nan"

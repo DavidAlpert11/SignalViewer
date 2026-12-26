@@ -96,7 +96,7 @@ def test_template_keeps_a_plots_own_settings():
     assert (p[1]["histBins"], p[1]["histNorm"], p[1]["legend"], p[1]["legendW"]) == (40, "pct", "side", 180)
     assert p[2]["specFmax"] == 250 and p[2]["xlim"] == [10, 20]
     assert p[3]["contourLevels"] == 14 and "fftOrders" not in p[3]            # its signal is not in this file
-    look = {"curtain": True, "attitudeTrack": True, "partsStill": True, "relLines": "all", "errorSurface": False, "showReadout": False, "showEvents": True}
+    look = {"curtain": True, "attitudeTrack": True, "partsStill": True, "relLines": "all", "errorSurface": False, "showReadout": False, "showEvents": True, "clean": True, "showNames": False, "showRings": False}
     own = {**tpl, "tabs": [{"name": "A", "rows": 1, "cols": 1, "runLine": "shown", "plots": [
         {"title": "", "mode": "3d", **look, "signals": [{"name": "vib", "lineStyle": "dot"}],
          "objects": [{"name": "o", "kind": "aircraft", "kindSet": True, "roles": {"lat": {"name": "vib"}, "lon": {"name": "egt"}}}]}]}]}

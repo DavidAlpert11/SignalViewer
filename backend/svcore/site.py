@@ -116,11 +116,11 @@ def _beside(recording: Optional[str]) -> Tuple[str, Dict[str, Any]]:
                 tops.append(m["alt"] + float(v[:, 2].max()))
             _SITES[key] = {**s, "above": bool(s["origin"]) and float(np.median(tops)) > s["origin"][2]}
         return os.path.basename(path), _SITES[key]
-    except (OSError, ValueError, SiteError):
+    except (OSError, ValueError, SiteError, TypeError, KeyError, AttributeError, IndexError):      # (another tool's site.json: no recording near it opened)
         return "", {}
 
 
-_ORIGIN = re.compile(r"origin\W*\s*([-+]?\d{1,2}(?:\.\d+)?)\s*(?:°|deg)?\s*([NS])?[\s,;/]+(?:lon\w*\W*)?([-+]?\d{1,3}(?:\.\d+)?)\s*(?:°|deg)?\s*([EW])?(?:[\s,;/]+(?:alt\w*\W*)?([-+]?\d+(?:\.\d+)?)\s*m\b)?", re.I)
+_ORIGIN = re.compile(r"origin\W*\s*([-+]?\d{1,2}(?:\.\d+)?)\s*(?:°|deg)?\s*([NS])?[\s,;/]+(?:lon\w*\W*)?([-+]?\d{1,3}(?:\.\d+)?)\s*(?:°|deg)?\s*([EW])?(?:[\s,;/]+(?:alt\w*\W*)?([-+]?\d+(?:\.\d+)?)\b(?![.:/-]\d)\s*(ft|feet)?)?", re.I)
 _NOTES: Dict[Tuple[str, float, int], Optional[List[float]]] = {}
 
 
@@ -148,7 +148,7 @@ def _origin_said(recording: Optional[str]) -> Optional[Dict[str, Any]]:
             m = None
         if m and "." in m.group(1) and "." in m.group(3):                       # whole numbers are as well a grid's
             lat, lon = float(m.group(1)) * (-1 if (m.group(2) or "").upper() == "S" else 1), float(m.group(3)) * (-1 if (m.group(4) or "").upper() == "W" else 1)
-            got = [lat, lon, float(m.group(5) or 0.0)] if abs(lat) <= 90 and abs(lon) <= 180 else None
+            got = [lat, lon, float(m.group(5) or 0.0) * (0.3048 if m.group(6) else 1.0)] if abs(lat) <= 90 and abs(lon) <= 180 else None
         _NOTES[key] = got
     return {"at": _NOTES[key], "via": os.path.basename(recording), "above": False} if _NOTES[key] else None
 
@@ -181,6 +181,9 @@ def clean(doc: Any) -> Dict[str, Any]:
     or SiteError saying what is wrong and where."""
     if not isinstance(doc, dict):
         raise SiteError("a site file is a JSON object with \"structures\" and \"points\"")
+    for k_ in ("structures", "points", "models"):
+        if doc.get(k_) is not None and not isinstance(doc[k_], list):
+            raise SiteError(f"\"{k_}\" must be a list")
     origin = None
     if doc.get("origin") is not None:
         o = doc["origin"]
@@ -207,7 +210,7 @@ def clean(doc: Any) -> Dict[str, Any]:
                 if isinstance(q, (list, tuple)) and len(q) >= 2 and _num(q[0]) is not None and _num(q[1]) is not None:
                     pts.append(list(_lla(float(q[0]), float(q[1]), origin)))
         else:
-            for q in (s.get("points") or [])[:MAX_CORNERS]:
+            for q in (s["points"] if isinstance(s.get("points"), list) else [])[:MAX_CORNERS]:
                 if isinstance(q, (list, tuple)) and len(q) >= 2 and _num(q[0]) is not None and _num(q[1]) is not None \
                         and abs(q[0]) <= 90 and abs(q[1]) <= 180:
                     pts.append([float(q[0]), float(q[1])])

@@ -98,7 +98,9 @@ def links(g: np.ndarray, channels: Sequence[Dict[str, Any]]) -> List[Dict[str, A
     were ever out within reach of each other: {a, b, lag, n (times b followed a), alone (a without b), other (b without
     a), p, sure}: `sure` - it happened three times or more, and chance would not give it over all the pairs asked."""
     live = [c for c in channels if c["episodes"]]
-    step = float(g[1] - g[0])
+    step = float(g[1] - g[0]) if len(g) > 1 else 0.0
+    if not step > 0:
+        return []
     reach = max(3, int(round(max(1.0, 0.01 * (g[-1] - g[0])) / step)))
     slack = 2 * step
     found = []

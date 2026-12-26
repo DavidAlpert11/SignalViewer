@@ -7,6 +7,7 @@ reached and samples missing; inside a tier by the peak against the signal's own 
 is not known: nothing here says why."""
 import logging
 import math
+import os
 import re
 import threading
 from collections import OrderedDict
@@ -1053,10 +1054,12 @@ def kept(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     each would check the whole chain again. As it is now: its data and how it is read, the thresholds and names in force, what stands on its map."""
     from app import thresholds
     from app.names import names_of
+    from app.beside import found
     from svcore.site import origin_beside
     run = store.get(rid).run
+    files = [(p, os.path.getmtime(p), os.path.getsize(p)) for p in found(run).values() if p and os.path.isfile(p)]      # (written from the app itself: app/beside.py)
     key = (id(store), rid, id(run), float(run.time_offset or 0.0), lang, store.data_key(rid), repr(thresholds.for_run(store, rid)["values"]), repr(names_of(store, rid)),
-           repr(getattr(store, "drawn", None)), repr(getattr(store, "site_models", None)), repr(origin_beside(run.beside or run.file_path)))
+           repr(getattr(store, "drawn", None)), repr(getattr(store, "site_models", None)), repr(origin_beside(run.beside or run.file_path)), repr(files))
     with _WAIT.setdefault(key, threading.Lock()):
         got = _KEPT.get(key)
         if got is None:

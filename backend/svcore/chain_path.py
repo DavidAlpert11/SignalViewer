@@ -121,7 +121,7 @@ def turning_run(t: np.ndarray, course: np.ndarray, bridge: float = 2.0) -> Optio
     s - a gust, a correction - does not end it)"""
     if len(t) < 5:
         return None
-    rate = np.gradient(course, t)
+    rate = np.nan_to_num(np.gradient(course, t), posinf=0.0, neginf=0.0)      # (NaN is equal to nothing: the walk below never ended on one)
     big = float(np.nanmedian(np.abs(rate))) if np.isfinite(rate).any() else 0.0
     sgn = np.sign(np.where(np.abs(rate) < 0.1 * big, 0.0, rate))
     runs: List[List[float]] = []                         # [sign, first, last + 1]

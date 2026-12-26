@@ -739,7 +739,14 @@ def path_check(track: Sequence[Series], wps: Sequence[Dict], targets: Sequence[D
     (not against a line), the mission's own sanity; the miss distance to each target (3-D when it has an altitude)."""
     from svcore import chain_path as cp
     tt, la = _f(track[0][0]), _f(track[0][1])
-    lo = np.interp(tt, _f(track[1][0]), _f(track[1][1]))
+    lo = np.interp(tt, _f(track[1][0]), _f(track[1][1])) if len(track[1][0]) else np.full(len(tt), np.nan)
+    # only where the track is known, and a time once: an empty cell or a repeated stamp has no course, and spoils its neighbours'
+    ok = np.isfinite(tt) & np.isfinite(la) & np.isfinite(lo)
+    ok[ok] = np.diff(tt[ok], prepend=-np.inf) > 0
+    tt, la, lo = tt[ok], la[ok], lo[ok]
+    if len(tt) < 2:
+        return {"legs": [], "targets": [], "shape": "list" if mission else "held", "frame": None, "sanity": [],
+                **{k: (mission or {}).get(k, []) for k in ("other", "edits", "uploads")}}
     has_alt = len(track) > 2
     end = float(tt[-1]) if len(tt) else 0.0
     al = np.interp(tt, _f(track[2][0]), _f(track[2][1])) if has_alt else np.zeros(len(tt))

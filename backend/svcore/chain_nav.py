@@ -198,6 +198,8 @@ def specific_force(t: np.ndarray, vn: np.ndarray, ve: np.ndarray, vd: np.ndarray
                    yaw: np.ndarray) -> np.ndarray:
     """what an ideal accelerometer feels (m/s², body axes, N x 3) from the truth's motion: the NED acceleration minus
     gravity, turned into the body - angles in radians"""
+    if len(t) < 2:
+        return np.full((len(t), 3), np.nan)              # (one sample has no acceleration)
     a = np.column_stack([np.gradient(vn, t), np.gradient(ve, t), np.gradient(vd, t) - G])
     C = dcm(roll, pitch, yaw)
     return np.einsum("nji,nj->ni", C, a)

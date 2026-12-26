@@ -3,23 +3,27 @@ loop follows its command, its steps' overshoot) are judged only while it is: air
 crosses a few metres and stays - svcore/story.py's takeoff / landing), else armed (an armed state, or ARMED /
 DISARMED / LAND_COMPLETE events). Data outside is never judged. A recording with neither is judged whole - a bench
 run, a simulation, a CSV - and the report says which window it used."""
+from collections import OrderedDict
 from typing import Dict, Optional
 
 import numpy as np
 
-_CACHE: Dict[tuple, Optional[Dict]] = {}
+_CACHE: "OrderedDict[tuple, Optional[Dict]]" = OrderedDict()
 
 
 def active_window(store, rid: str) -> Optional[Dict]:
     """{t0, t1, how: "airborne" | "armed" | "working"} of one open run, or None (judged whole)."""
-    lr = store.get(rid)
-    key = (id(store), rid, getattr(lr, "version", None))
+    from app.sites import vehicle_drawn
+    run = store.get(rid).run                   # as it is now: its data (a live one grows), its place in time, the kind of vehicle chosen since
+    key = (id(store), rid, id(run), store.data_key(rid), float(run.time_offset or 0.0), repr(vehicle_drawn(store, rid)))
     if key not in _CACHE:
         try:
             _CACHE[key] = _airborne(store, rid) or _armed(store, rid)
         except Exception:                      # a recording these readers were not written for: judged whole, as before
             _CACHE[key] = None
-    return _CACHE[key]
+        while len(_CACHE) > 64:
+            _CACHE.popitem(last=False)
+    return _CACHE.get(key)
 
 
 GROUND = ("vehicle", "ship", "car", "rover")
@@ -61,7 +65,7 @@ def _above_ground(store, rid: str) -> float:
             continue
         k = np.flatnonzero(ok)[:: max(1, int(ok.sum() // 2000))]
         # where the known heights are kilometres apart a road is over or under them by as much as they differ from one to the next
-        over = al[k] - np.asarray(basemap.ground_at(la[k], lo[k]), float) - basemap.ground_spread(la[k], lo[k])
+        over = al[k] - np.asarray(basemap.ground_at(la[k], lo[k], fetch=False), float) - basemap.ground_spread(la[k], lo[k])
         return float(np.nanmax(over) - np.nanmedian(over[:5])) if np.isfinite(over).any() else 0.0
     return 0.0
 

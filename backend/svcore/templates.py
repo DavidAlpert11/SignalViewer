@@ -231,7 +231,7 @@ def _usable(run: dict, slot_id: str, e: dict, names: List[str]) -> List[str]:
 
 # what a map's Tools draw on it (and a plain 3D plot's own switches): kept as saved - frontend templates.ts OWN
 MAP_LOOK = ("relief", "curtain", "attitudeTrack", "partsStill", "relLines", "relHidden", "relFolded", "errorSurface",
-            "showProfile", "showReadout", "showEvents", "display", "mapUp", "xyzEqual", "xyzFlipZ", "ownBand")
+            "showProfile", "showReadout", "showEvents", "display", "mapUp", "xyzEqual", "xyzFlipZ", "ownBand", "clean", "showNames", "showRings")
 
 
 def slot_report(e: dict, runs: List[dict]) -> List[dict]:

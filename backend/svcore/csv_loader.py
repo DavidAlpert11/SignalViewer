@@ -170,23 +170,48 @@ _COMMENT = ("#", "%", "//", "'", '"#')
 LEAD_MOST = 60                                           # lines above a header that are looked through
 
 
+def _cells(line: str, d: Optional[str]) -> List[str]:
+    return _split_line(line, d) if d and '"' in line else line.split(d)
+
+
+def _begins_with_names(lines: List[str]) -> bool:
+    """The first line is the table's own: names, over rows that all have as many cells and begin with a number or a time - also where the
+    first rows are nearly empty, or a cell in quotes holds the delimiter (a row was taken for the names, and the names lost)."""
+    rows = [x for x in lines if x.strip()]
+    if len(rows) < 2 or rows[0] != lines[0] or rows[0].lstrip("\ufeff").lstrip().startswith(_COMMENT):
+        return False
+    for d in (",", ";", "\t", "|"):
+        head = [c.strip() for c in _cells(rows[0], d)]
+        if len(head) < 2 or not all(head) or any(_is_number(c) for c in head):
+            continue
+        # (the last line may be cut where the head was, a quoted cell may go on over it)
+        if all(len(_cells(x, d)) == len(head) for x in rows[1:]) and any(_FIRST_CELL.match(_cells(x, d)[0].strip().strip('"')) for x in rows[1:3]):
+            return True
+    return False
+
+
+_FIRST_CELL = re.compile(r"[-+]?[\d.]+([eE][-+]?\d+)?$|\d[\d,]*$|\d{1,4}[-/.:]\d{1,2}[-/.:]\d")
+
+
 def lead_lines(filepath: str, encoding: str = DEFAULT_ENCODING) -> Tuple[int, List[str]]:
     """How many lines stand above the header, and what they say: comments (# % //), a title, a few words of the one who
     recorded, blank lines (GEN 7: one `#` line above the header, and the file did not open). None when the first line is
     the table's own: a commented header with numbers right under it (`# time, x, y`) is a header, and a line is above the
     table only where a table begins after it - a line of as many cells as the ones after it, numbers among them."""
     lines = _read_head_lines(filepath, LEAD_MOST, encoding)
+    if _begins_with_names(lines):
+        return 0, []
     best: Optional[Tuple[int, List[str]]] = None
     for k, ln in enumerate(lines[:-2]):
         if not ln.strip() or ln.lstrip().startswith(_COMMENT):
             continue
         after = [x for x in lines[k + 1:k + 6] if x.strip()]
         for d in (",", ";", "\t", "|", None):
-            n = len(ln.split(d))
-            if n < 2 or not after or d is None and re.search(r"[,;\t|]", after[0]) or any(len(x.split(d)) != n for x in after[:3]):
+            n = len(_cells(ln, d))
+            if n < 2 or not after or d is None and re.search(r"[,;\t|]", after[0]) or any(len(_cells(x, d)) != n for x in after[:3]):
                 continue
             # the names first, or numbers from the first line on; a row of units may stand between
-            if any(sum(_is_number(c.strip().strip('"').replace(",", ".") if d != "," else c.strip().strip('"')) for c in x.split(d)) >= max(1, n // 3) for x in after[:2]):
+            if any(sum(_is_number(c.strip().strip('"').replace(",", ".") if d != "," else c.strip().strip('"')) for c in _cells(x, d)) >= max(1, n // 3) for x in after[:2]):
                 best = (k, lines[:k])
                 break
         if best:
@@ -198,9 +223,11 @@ def lead_lines(filepath: str, encoding: str = DEFAULT_ENCODING) -> Tuple[int, Li
     if _numeric_line(_split_line(lines[k], ",")) or all(_is_number(c.strip()) for c in re.split(r"[,;\t|]", lines[k]) if c.strip()):
         # numbers with no names over them: the last line above, where it has as many cells, is the names
         d = next((q for q in (",", ";", "\t", "|") if q in lines[k]), None)
-        if last and len(last.split(d)) == len(lines[k].split(d)):
+        if last and len(_cells(last, d)) == len(_cells(lines[k], d)):
             k = max(i for i in range(k) if lines[i] == last)
             above = lines[:k]
+        elif last and not last.lstrip().startswith(_COMMENT) and (len(_cells(last, d)) > 2 or lines[k].rstrip().endswith(d)):
+            return 0, []                                 # names that do not fit the rows: said as it always was, never a row taken for the names
     return k, [x.strip() for x in above if x.strip()]
 
 

@@ -1084,6 +1084,8 @@ class Store:
             params["hold"] = not legacy     # C2b: saved before 1.23 -> the old alignment, old numbers
         if op in SAMPLING_OPS and "sampling" not in params:
             params["sampling"] = "samples" if legacy else "time"   # 26.A3: likewise
+        if len(sources) > 1 and op != "py" and "holes" not in params:
+            params["holes"] = not legacy    # saved up to 1.62: read across the time a source was not measured, old numbers
         if not legacy:
             self._angles_of(op, sources, params)
         # NC2-F: the integral of a rate per hour counts in hours (lb/h -> lb) - where the unit follows from the sources; kept
