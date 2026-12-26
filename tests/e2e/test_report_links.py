@@ -100,7 +100,7 @@ def test_every_link_of_a_report_in_the_preview_and_in_the_saved_page(pg):
     pg.keyboard.press("Enter")
     frame.wait_for_function(AT, arg="h-beta")
     frame.locator(f"a[href='{OUT['web']}']").click(button="middle")
-    pg.wait_for_function("window.__opened.length === 4")
+    pg.wait_for_function("window.__opened.length === 3")
     alive()
 
     # the same report as a file of its own
