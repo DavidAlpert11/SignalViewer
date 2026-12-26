@@ -236,10 +236,12 @@ def sweep_example():
 def _prepared(tid: str, q: Dict):
     """The prepared table for a question; kept while roles, kept values and new columns stay the
     same (a new goal or condition does not read the table again)."""
+    from svcore.sweep.bounds import used
     t = _get(tid)
     q = counting_of(t, q)
     key = json.dumps([q.get("roles"), q.get("holdValues"), q.get("derived"), q.get("exclude"), q.get("excludeRuns"), q.get("excludeOld"), q.get("cells"), q.get("rowFilter"),
-                      q.get("counting"), q.get("options"), q.get("monteCarlo"), q.get("sources_not_counted"), q.get("assumed")], sort_keys=True, default=str)
+                      q.get("counting"), q.get("options"), q.get("monteCarlo"), q.get("sources_not_counted"), q.get("assumed"),
+                      used(t["df"].attrs, q)], sort_keys=True, default=str)       # (a bound, "<0.05", is a value by the limits asked)
     # one value, whole: the rows it was made of, the question, what was made. The table may be read again, and another question asked, while this one is
     # worked out - a round's last rows were read, and the answer of the rows before them was kept and shown as the new one's (45 of 48 runs)
     df, kept = t["df"], t.get("prepared")

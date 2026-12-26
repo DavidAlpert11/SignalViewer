@@ -19,7 +19,13 @@ const FEW = 5, WIDE = 4, FIRST = 3;               // rows of "the first few"; mo
 export default function PlacesList({ study, c, closer }: { study: Study; c: Conclusion | null; /** *Look closer around ★*, in ★'s own row once another is chosen */ closer?: React.ReactNode }) {
   const t = useT(), lang = useApp((x) => x.lang);
   const cols = setColumns(study), a = study.answer!, goal = cols.get("#goal"), score = study.question.objectives.length > 1 ? cols.get("#score") : undefined;       // (several goals: what they are ranked by, or the first reads as beaten by the second)
-  const more = study.question.objectives.slice(1).flatMap((o, k) => { const col = cols.get(`#obj${k + 1}`); return col ? [{ name: o.column, col }] : []; });       // ... and each goal's own number
+  const others = study.question.objectives.slice(1).flatMap((o, k) => { const col = cols.get(`#obj${k + 1}`); return col ? [{ name: o.column, col }] : []; });       // ... and each goal's own number
+  // nothing meets the limits: the values that break them - what this list is ordered by
+  const broken = c?.state !== "none_holds" ? [] : (c.closest?.breaks ?? []).flatMap((b) => {
+    const k = study.question.conditions.findIndex((x) => x.column === b.column), col = cols.get(`#c${k}.worst`);
+    return b.column && col && b.column !== study.question.goal?.column && !others.some((x) => x.name === b.column) ? [{ name: b.column, col }] : [];
+  }).filter((x, k, xs) => xs.findIndex((y) => y.name === x.name) === k).slice(0, 2);
+  const more = [...others, ...broken];
   const src = togetherOf(study)?.source;
   const params = a.sets.filter((x) => x.group === "param"), wide = params.length > WIDE;
   // places say something only where a limit judges them; else the first few

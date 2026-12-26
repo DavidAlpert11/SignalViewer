@@ -383,3 +383,28 @@ def test_no_table_of_the_repository_is_asked_anything():
                     if x := questions(df.attrs):
                         asked[path] = [q["ask"]["text"] for q in x]
     assert n > 40 and not asked, asked
+
+
+def test_an_answer_does_not_depend_on_what_was_asked_before(tmp_path):
+    """The table as prepared is kept while only the limits change - and a bound ("<0.05") counts by the limits: Results opened before the limit was set kept the
+    best of a table without its bounds, beside a line that said they are judged."""
+    import random
+
+    from app.routes import sweep as r
+    rng = random.Random(7)
+    f = tmp_path / "leak.csv"
+    f.write_text("gap,valve,leak,cycles\n" + "".join(f"{g},{v},{rng.choice(['<0.05', '>9', *(str(rng.randint(1, 250) / 100) for _ in range(5))])},{rng.randint(1000, 90000)}\n" for g in range(6) for v in "ABC"))
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    c = TestClient(app)
+    tid = c.post("/api/sweep/open", json={"path": str(f)}).json()["id"]
+    roles = {"gap": "param", "valve": "param", "leak": "output", "cycles": "output"}
+    asks = [{"roles": roles, "objectives": [{"column": "cycles", "direction": "max", "weight": 1}], "conditions": [] if lim is None else [{"column": "leak", "op": op, "value": lim, "mode": "all"}]}
+            for op, lim in (("<=", None), ("<=", .3), ("<=", .01), (">=", 1), ("<=", 2))]
+    df = r._get(tid)["df"]
+    assert {s for _, s, _ in df.attrs["bounds"]["leak"]} == {"<", ">"}
+    for _ in range(30):
+        q = rng.choice(asks)
+        got, fresh = sweep.answer(r._prepared(tid, q), q), sweep.answer(sweep.prepare(df, q), q)
+        assert got["counts"] == fresh["counts"], q["conditions"]

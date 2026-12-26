@@ -384,6 +384,7 @@ def test_the_closest_the_repeats_and_the_one_that_fails_beside_it_are_said_as_th
     assert "Kp = 1, Ki = 1: it breaks over <= 5 (7)" in seen(".sw-flow[data-flow=results]")
     order = pg.evaluate("[...document.querySelectorAll('[data-testid=sw-places] tbody[data-place]')].map((x) => x.innerText.trim().split(/\\s+/).slice(1, 3).join(' '))")
     assert order == ["1 1", "1 0.5", "2 1", "2 0.5", "3 1"], order
+    assert "over" in seen("[data-testid=sw-places] thead")                    # (what the list is ordered by)
     life = [(1, 3.1, 40.5), (2, 6.2, 80.5), (2, 7.2, 82.5), (2, 8.1, 79.5), (3, 2.2, 60.5), (4, "FAIL", 70.5)]
     (tmp_path / "life.csv").write_text("run,gain,pressure,life\n" + "".join(f"{i}," + ",".join(map(str, r)) + "\n" for i, r in enumerate(life, 1)))
     _open_table(pg, tmp_path, "life.csv")
