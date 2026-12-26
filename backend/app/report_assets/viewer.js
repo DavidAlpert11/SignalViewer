@@ -468,6 +468,8 @@
   document.getElementById("theme").onclick = function () {
     root.setAttribute("data-theme", root.getAttribute("data-theme") === "dark" ? "light" : "dark");
     plots.forEach(function (p) { p.build(); });
+    // the maps are pages of their own: light or dark as this one
+    Array.prototype.forEach.call(document.querySelectorAll("iframe.mapframe"), function (f) { f.contentWindow.postMessage({ sv: "replay", dark: root.getAttribute("data-theme") === "dark" }, "*"); });
   };
   var resizeTimer = 0;
   window.addEventListener("resize", function () {
@@ -571,7 +573,6 @@
       if ((e.key === "p" || e.key === "P") && !e.ctrlKey && !e.metaKey && !e.altKey && tg !== "INPUT" && tg !== "TEXTAREA" && tg !== "SELECT" && !e.repeat) play();
     });
     document.addEventListener("keyup", function (e) { if (spaceIsPlay(e)) e.preventDefault(); });
-    document.getElementById("theme").addEventListener("click", function () { frames().forEach(function (f) { tell(f, { dark: root.getAttribute("data-theme") === "dark" }); }); });
     // another tab's plots are new objects: they start on the page's time
     var shown = renderTab;
     renderTab = function (i) { shown(i); setTime(RP.t, true); };

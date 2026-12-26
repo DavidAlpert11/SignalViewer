@@ -117,4 +117,6 @@ def build_doc_md(store, req: Dict, path: str, progress=None) -> str:
             f.write(png)
         return f"]({stem}_files/{name}{mm.group(2)})"
     md = re.sub(r"\]\(data:image/png;base64,([A-Za-z0-9+/=]+)((?:\s+\"[^\"]*\")?)\)", embedded, md)
+    # the direction marks are for a page, a PDF and Word: Markdown is text a person copies and an agent searches
+    md = re.sub("[\u2066-\u2069]", "", md)
     return re.sub(r"\n{3,}", "\n\n", md).strip() + "\n"

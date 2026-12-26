@@ -84,6 +84,7 @@ export default function StepInfo({ ps, region, startOpen = false }: { ps: PlotSi
         {res && <table className="vals si-table">
           <tbody>{rows.map(([key, label, val]) => <tr key={key} data-k={key}><th>{label}</th><td className="num"><bdi>{val}</bdi></td></tr>)}</tbody>
         </table>}
+        {res && <p className="hint si-how">{t("siHow", { final: t(res.finalSource === "target" ? "siHowTarget" : "siHowEnd"), b: fmtNum(res.bandPct, lang) })}</p>}
         {res && <button className="iconbtn sm si-copy" title={t("siCopy")} aria-label={t("siCopy")} onClick={copy}><Icon.Copy /></button>}
       </>}
     </div>

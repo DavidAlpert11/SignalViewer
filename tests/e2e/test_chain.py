@@ -38,10 +38,10 @@ def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     q = S(pg, "s.ws.tabs.find(t => t.name === '✖ Control').plots.find(p => p.title.includes('ctrl.q'))")
     assert [x["sig"].split("/", 1)[1] for x in q["signals"]] == ["ctrl.q", "ctrl.q_cmd"] and q["signals"][1].get("lineStyle") == "dash"
     assert S(pg, "s.ws.tabs.find(t => t.name === '✖ Control').sharedStates[0]").endswith("/mode")
-    toast = pg.locator(".toast", has_text="The recording was checked")
-    toast.wait_for(timeout=150000)
-    assert "errors" not in toast.inner_text(), toast.inner_text()          # what was found is said over the tabs, from one list
-    toast.locator("button", has_text="The report with the final table").click()
+    # (the message stays 4 s: read and pressed in one go, or a busy machine finds it gone)
+    said = pg.wait_for_function("""() => { const x = [...document.querySelectorAll('.toast')].find(e => e.innerText.includes('The recording was checked'));
+        const b = x && [...x.querySelectorAll('button')].find(e => e.innerText.includes('The report with the final table')); if (!b) return null; const said = x.innerText; b.click(); return said; }""", timeout=150000).json_value()
+    assert "errors" not in said, said                                      # what was found is said over the tabs, from one list
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[chain table]]')", timeout=20000)
     text = S(pg, "s.ws.report.doc.text")
     assert text.index("[[chain navigation]]") < text.index("[[chain mixer]]") < text.index("[[chain sixdof]]") < text.index("[[chain table]]")      # WA-13: the 6-DOF last
@@ -79,12 +79,23 @@ def _answer(pg, value):
 
 
 def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
-    """N16b / N16c: the example ends in the air - End to end adds its fall to the ground on the map; the map's ⋯ ▸
+    """N16b / N16c: the example ends in the air - End to end does not draw its fall by itself, Tools does when asked; the map's ⋯ ▸
     *Where it would land if it fell now* asks which tracks and gives a moving impact point; an event marked ☆ is a
     finding the ready report lists; the report's panels are sized by dragging the lines between them"""
     open_example(pg, "gncEndToEnd")
     found_chip(pg, "gnc").click()
-    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.name === '6dof · to the ground')))", timeout=150000)
+    pg.wait_for_function("Object.keys(window.__sv.state().chainOf).length && document.querySelector('.run-answer') && window.__sv.state().busy === 0 && !document.querySelector('.job')", timeout=150000)
+    pg.wait_for_timeout(1500)
+    shown = "s.ws.tabs.flatMap(t => t.plots).flatMap(p => p.objects || []).map(o => o.name)"
+    assert not any("ground" in n for n in S(pg, shown))                    # a prediction nobody recorded: neither drawn nor listed
+    assert not S(pg, "s.runs.some(r => r.format === 'derived' && r.signals.some(x => x.name.includes('fall.')))")
+    pg.evaluate("(() => { const s = window.__sv.state(); window.__sv.setState({ ws: { ...s.ws, activeTab: s.ws.tabs[0].id } }); })()")     # the example's own map has the truth
+    pg.wait_for_selector(".plot.active .map-more-btn, .map-more-btn", timeout=90000)
+    pg.locator(".map-more-btn").first.click()
+    pg.locator(".map-more-pop .map-fall").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.name === '6dof · to the ground' && !o.hidden)))", timeout=60000)
+    pg.locator(".map-more-pop .map-fall").wait_for(state="detached")
+    pg.keyboard.press("Escape")
     fall = S(pg, "s.runs.find(r => r.format === 'derived').signals.filter(x => x.name.includes('fall.')).map(x => x.name)")
     assert any(n.endswith(".alt") for n in fall), fall
     # from the cursor, and the shadow

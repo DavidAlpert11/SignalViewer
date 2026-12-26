@@ -46,7 +46,7 @@ STRINGS = {
            "rpStory": "Story", "rpStoryHint": "The recording tells itself: the time runs and stops at each moment that matters (Esc ends it)",
            "rpStoryPrev": "Previous moment", "rpStoryNext": "Next moment", "rpStoryStay": "Stop here and look around",
            "rpPlay": "Play", "rpPause": "Pause", "rpSpeed": "Speed", "rpStart": "To the start", "rpTimeline": "Timeline",
-           "rpMade": "Made with Signal Viewer"},
+           "rpMade": "Made with Signal Viewer", "rpTag": "offline flight log & test data analysis", "rpGet": "Get it free"},
     "he": {"generated": "נוצר", "summary": "סיכום", "notes": "הערות", "sec": "ש'", "toggle": "לחיצה להצגה או הסתרה", "openAll": "לפתוח הכול", "closeAll": "לסגור הכול", "theme": "בהיר / כהה",
            "link": "זום וסמן יחד בכל גרפי הזמן בלשונית - לחיצה לזום נפרד לכל גרף",
            "unlink": "כל גרף זמן בזום משלו - לחיצה לזום משותף לכולם",
@@ -60,7 +60,7 @@ STRINGS = {
            "rpStory": "סיפור", "rpStoryHint": "ההקלטה מספרת את עצמה: הזמן רץ ועוצר בכל רגע שחשוב (Esc מסיים)",
            "rpStoryPrev": "הרגע הקודם", "rpStoryNext": "הרגע הבא", "rpStoryStay": "לעצור כאן ולהסתכל",
            "rpPlay": "ניגון", "rpPause": "השהיה", "rpSpeed": "מהירות", "rpStart": "להתחלה", "rpTimeline": "ציר זמן",
-           "rpMade": "נוצר ב-Signal Viewer"},
+           "rpMade": "נוצר ב-Signal Viewer", "rpTag": "ניתוח לוגי טיסה ונתוני ניסוי, אופליין", "rpGet": "להורדה חינם"},
 }
 
 
@@ -303,7 +303,8 @@ def _step_data(store, spec: Dict, out: Dict, for_html: bool) -> Dict:
         bits = [f'rise {r["rise"] * 1000:.0f} ms' if r.get("rise") else "", f'overshoot {r["overshoot"]:.0f} %' if "overshoot" in r else ""]
         said.append(f'{b.get("label") or b["id"]}: ' + ", ".join(x for x in bits if x))
     if said and not out.get("caption"):
-        out["caption"] = " · ".join(said)
+        # (not a step of the command that was measured: the loop's response worked out from everything it was asked)
+        out["caption"] = ("תגובה משוערת: " if spec.get("lang") == "he" else "Estimated response: ") + " · ".join(said)
     return out
 
 
@@ -590,7 +591,7 @@ td:not(:first-child){direction:ltr;text-align:right}
 .lim-pass{color:#1f8a4c;font-weight:600}.lim-fail{color:#c0392b;font-weight:600}
 .hint{color:var(--muted);font-size:12px;margin:0 0 14px}
 .u-select{background:rgba(242,169,59,.15)!important}
-footer.made{font-size:11.5px}footer.made a{color:var(--muted);text-decoration:none}footer{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid var(--line);padding-top:12px}
+footer{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid var(--line);padding-top:12px}
 @media print{#theme,#link,.hint,nav{display:none}.tabpane{display:block!important}body{background:#fff}}
 .rsec-table th, .rsec-table td { text-align: start; }
 .rsec ul { margin: 4px 0 12px; }
@@ -786,7 +787,6 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
     viewer.js, the theme button, the replay bar when there is one. `hint` False: the page places the zoom hint
     itself, beside its first live plot (R48-C7) - or has none."""
     lang = req.get("lang", "en")
-    from app.reportdoc import names_ltr
     title = html.escape(names_ltr(req.get("title") or "Signal Viewer report"))
     data_json = json.dumps(shared_times(payload), separators=(",", ":")).replace("</", "<\\/")
     from app import report_brand                 # TR20: the report's signature (off by default: today's header)
@@ -803,7 +803,7 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
         # one zoom for the tab's time plots (a replay page has its own: one time for the page)
         link_btn="" if replay else '<button id="link" aria-pressed="true" title="%s" hidden>&#128279;</button>' % html.escape(S["link"]), hint=hint_html(S, replay) if hint else "",
         nav=nav, panes=panes, summary=summary, data=data_json, body_class=(' class="replay"' if replay["compact"] else ' class="live"') if replay else "",
-        bar=_replay_bar(S) if replay else "", footer=foot + ("" if clip else _made_line(S)),
+        bar=_replay_bar(S) if replay else "", footer=foot + ("" if clip and not replay else _last_line(S, bool(replay))),
         uplot_js=_asset("uPlot.iife.min.js"), viewer_js=_asset("viewer.js"))
 
 
@@ -969,15 +969,24 @@ def _replay_bar(S: Dict) -> str:
                "opts": "".join('<option value="%s"%s>×%s</option>' % (v, " selected" if v == "1" else "", v) for v in ("0.5", "1", "2", "5", "10", "30"))})
 
 
-def _made_line(S: Dict) -> str:
-    """One small neutral line saying what made the page; nothing where the user left it out (Settings ▸ Reports)."""
+def _brand_footer(S: Dict) -> str:
+    """The page says where it came from: the one line a colleague who receives it needs to get the app. Its link is the only one to
+    the web the application puts in a page by itself (the page asks nothing of the web: it stays one offline file)."""
+    return ('<footer class="brand"><span class="brand-mark" aria-hidden="true">&#8767;</span><span><b>%s</b> · %s</span>'
+            '<a href="%s" target="_blank" rel="noopener">%s &#8594;</a></footer>' % (S["rpMade"], S["rpTag"], REPLAY_URL, S["rpGet"]))
+
+
+def _last_line(S: Dict, replay: bool) -> str:
+    """A replay page's brand line, another report's plain one; nothing where the user left it out (Settings ▸ Reports)."""
     from app import prefs
     if prefs.ui_settings().get("reportMadeLine") is False:
         return ""
-    return '<footer class="made"><a href="%s" target="_blank" rel="noopener">%s</a></footer>' % (REPLAY_URL, S["rpMade"])
+    return _brand_footer(S) if replay else "<footer>Signal Viewer</footer>"
 
 
 REPLAY_CSS = """
+footer.brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}footer.brand a{color:var(--amber);font-weight:600;text-decoration:none;margin-inline-start:auto}
+.brand-mark{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--amber);color:var(--amber-ink);font-weight:700}
 body.replay main{max-width:1680px;padding:20px 20px 88px}
 body.replay header{margin-bottom:8px}body.replay h1{font-size:21px}
 body.replay .tabpane:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,620px),1fr));gap:14px;align-items:start}
@@ -1057,14 +1066,83 @@ def _native_bidi() -> bool:
 _HEB = re.compile(r"[\u0590-\u05FF]")
 _SIGNED = re.compile(r"(?<![\w.)\]])([-+\u2212])(?=\d|\.\d)")
 _ISOLATES = {0x2066: None, 0x2067: None, 0x2068: None, 0x2069: None}
+_ISOLATES_BUT_LTR = {0x2067: None}
+
+
+_HEB_FILE = re.compile(r"(?:^|(?<=[\s,;:()\"\u2067-\u2069<>]))[^\s,;:()\"\u2066-\u2069<>]*[\u0590-\u05FF][^\s,;:()\"\u2066-\u2069<>]*\.[A-Za-z][A-Za-z0-9]{1,7}\b")
+
+
+def names_ltr(text: str) -> str:
+    """A file's Hebrew name with its ending where it belongs: "ניסוי_3.csv" read "csv.3_ניסוי" in a line of either direction."""
+    return _HEB_FILE.sub(lambda m: "\u2066%s\u2069" % m[0], text)
+
+
+def plt_fonts() -> List[str]:
+    """The fonts a picture's text is drawn with (they have Hebrew letters; a fixed-width one may not)."""
+    import matplotlib
+    return [str(x) for x in matplotlib.rcParams["font.family"]]
+
+
+_HELD_LTR = re.compile(r"\u2066([^\u2066-\u2069]*)\u2069|\u2068([A-Za-z][^\u2066-\u2069]*)\u2069")
+_NUM = r"\d(?:[-+.,:/]?\d)*"
+_H = "\u0590-\u05FF"
+_LATIN = rf"(?:{_NUM})?[A-Za-z](?:[^{_H}\ue000-\uf8ff]*[A-Za-z0-9])?"          # (\ue000 ...: a held piece's place)
+_IN_RTL = re.compile(rf"[{_H}]+|{_LATIN}|{_NUM}[%°]?|.", re.S)
+_IN_LTR = re.compile(rf"[{_H}](?:[^A-Za-z{_H}]*[{_H}0-9])*|{_NUM}[%°]?|.", re.S)
+_SIGNED_NUM = re.compile(rf"(?<![\w.)\]])([-+\u2212])({_NUM}(?:[eE][-+]?\d+)?[%°]?)")
+_MIRROR = str.maketrans("()[]{}<>", ")(][}{><")
+
+
+def _said_rtl(text: str) -> str:
+    """A right-to-left line that shows as its isolates and signs ask, with no mark in it: matplotlib's PDF has no glyph for the marks
+    and draws the letters around one over each other. The pieces are put in the order they are seen, from left to right, and then
+    given in the order from which the line's own direction makes that ("ניסוי_3.csv" as "csv.ניסוי_3", "-9.82" as "9.82-")."""
+    held: List[List[str]] = []
+
+    def hold(pieces: List[str]) -> str:
+        held.append(pieces)
+        return chr(0xE000 + len(held) - 1)
+
+    def seen_ltr(t: str) -> List[str]:                   # the pieces from left to right; a Hebrew one is written as it is read
+        return [q for p in _IN_LTR.findall(t) for q in (seen_rtl(p) if _HEB.match(p) else [p])]
+
+    def seen_rtl(t: str) -> List[str]:
+        out: List[str] = []
+        for p in reversed(_IN_RTL.findall(t)):
+            k = ord(p[0]) - 0xE000
+            out += held[k] if 0 <= k < len(held) else list(p) if re.search(r"[A-Za-z]", p) else [p.translate(_MIRROR) if len(p) == 1 else p]
+        return out
+
+    text = _HELD_LTR.sub(lambda m: hold(seen_ltr(m[1] if m[1] is not None else m[2])), text.translate(_ISOLATES_BUT_LTR))
+    text = _SIGNED_NUM.sub(lambda m: m[0] if re.search(rf"[A-Za-z][^{_H}\ue000-\uf8ff]*$", m.string[:m.start()]) else hold([m[1], m[2]]), text.translate(_ISOLATES))
+    seen = seen_rtl(text)
+    # what the line's direction will keep from left to right by itself: from a Latin letter to the last letter or digit before Hebrew
+    out, k = [], 0
+    while k < len(seen):
+        e = k
+        if re.match(r"[A-Za-z]", seen[k]) or re.match(r"\d", seen[k]) and k + 1 < len(seen) and re.match(r"[A-Za-z]", seen[k + 1]):
+            j = k
+            while j < len(seen) and not _HEB.search(seen[j]):
+                e = j if re.search(r"[A-Za-z0-9]", seen[j]) else e
+                j += 1
+            out.append("".join(seen[k:e + 1]))
+        else:
+            out.append(seen[k].translate(_MIRROR) if len(seen[k]) == 1 else seen[k])
+        k = e + 1
+    return "".join(reversed(out))
 
 
 def _bidi(text: str, rtl: bool = False) -> str:
     """`rtl`: the line belongs to a right-to-left paragraph even when it opens with a name in Latin letters. Unicode
     isolates (the report's names and numbers in a Hebrew sentence, IV9) are for the page and Word: a picture's text
-    lays out without them (python-bidi refuses them; libraqm overprints)."""
+    lays out without them (_said_rtl)."""
     if not text:
         return ""
+    first = re.search(r"[A-Za-z\u0590-\u05FF]", text)
+    if (rtl or first and _HEB.match(first[0])) and _HEB.search(text):
+        text = _said_rtl(names_ltr(text))
+        if _native_bidi():
+            return "\u200f" + text if rtl else text
     text = text.translate(_ISOLATES)
     if rtl or _HEB.search(text):
         # a signed number in a Hebrew line ("-9.82 ב-35.4 ש'"): a left-to-right mark before its sign keeps the sign on

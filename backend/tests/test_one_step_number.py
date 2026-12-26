@@ -120,7 +120,7 @@ def test_a_loop_that_stood_still_is_not_called_fine_there(tmp_path):
     assert items and items[0]["signals"][-1] == "Arm_Response_deg"
     fs = [f for f in checked(s, rid)["findings"] if f["signals"][:1] == ["Arm_Response_deg"]]
     assert fs and all(f["level"] != "ok" for f in fs)
-    x = next(f for f in fs if f["code"] == "trackingExcept")
+    x = next(f for f in fs if f["code"] == "tracking" and "from" in f["vals"])
     assert float(x["vals"]["from"]) == pytest.approx(items[0]["t0"], abs=0.1) and float(x["vals"]["to"]) == pytest.approx(items[0]["t1"], abs=0.1)
     md = _plain(expand_all(s, "⟦0⟧", [{"kind": "part", "part": "health", "arg": "", "opts": [], "runs": [rid]}], "en")[0])
     assert "0 problems" not in md and "1 finding" in md and "except from" in md
@@ -158,3 +158,25 @@ def test_a_log_message_belongs_to_what_it_came_with():
     rid = s.open_file(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "copter_flight.bin")).id
     f = next(f for f in checked(s, rid)["findings"] if f["code"] == "logWarnings")
     assert not f.get("calm") and kept(s, rid)["items"][0]["t0"] <= f["spans"][0][0] <= kept(s, rid)["items"][0]["t1"] + 5
+
+
+def test_a_height_loop_in_a_mode_that_holds_the_speed(tmp_path):
+    """TECS: with a speed weight of 2 the height is left - what it did then is no step of its loop, on the stage's page and in Checks alike."""
+    t = np.arange(0, 200, 0.05)
+    held = t >= 100                                                              # SPD: pitch holds the speed
+    cmd = 100.0 + 20 * (t >= 20) - 20 * (t >= 60) + 20 * (t >= 120) - 20 * (t >= 160)
+    alt = np.zeros(len(t))
+    x, v = 100.0, 0.0
+    for i in range(len(t)):
+        z = 0.12 if held[i] else 0.8
+        v += 0.05 * (0.8 ** 2 * (cmd[i] - x) - 2 * z * 0.8 * v)
+        x += 0.05 * v
+        alt[i] = x
+    roll = 10 * np.sign(np.sin(t / 6))
+    df = pd.DataFrame({"Time": t, "mode": np.where(held, "SPD", "ALT"), "gdn.alt_cmd": cmd, "gdn.alt": alt, "gdn.spd_weight": np.where(held, 2.0, 0.0),
+                       "ctrl.roll_cmd": roll, "ctrl.roll": np.convolve(roll, np.ones(9) / 9, "same"), "act.aileron_cmd": roll / 2, "act.aileron": np.convolve(roll / 2, np.ones(3) / 3, "same")})
+    s, rid = _open(tmp_path, df)
+    said = {k: v for k, v in _said(s, rid).items() if k.endswith("alt")}
+    assert len(said["gdn.alt"]) == 3, said                                       # Checks, the report, the stage's page
+    # (the step at 60 s went on into the other mode: of the four, one is the loop's own to its end)
+    assert _agree(said) == 1 and {v[1] for v in said["gdn.alt"].values()} == {1} and float(said["gdn.alt"]["Checks"][0].split()[0]) < 5

@@ -67,7 +67,8 @@ if (D.drawn) { $("drawn").textContent = S.drawnGround; $("drawn").hidden = false
 const overGround = (o) => (o.coarse ? S.aglCoarse.replace("{grid}", o.coarse) : S.agl), groundOf = (o) => (o.coarse ? S.groundCoarse.replace("{grid}", o.coarse) : S.ground);
 $("exT").textContent = S.ex;
 $("nothere").textContent = S.notHere;                        // RP 6: what only the app shows, said once
-let dark = D.dark || (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+// (in a report it is light or dark as the page is, whatever the computer prefers: a dark map stood in a light page)
+let dark = D.dark || (window.parent === window && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
 const slider = $("slider"), tval = $("tval");
 let t0 = Infinity, t1 = -Infinity;
 for (const o of D.objects) if (o.t.length) { t0 = Math.min(t0, o.t[0]); t1 = Math.max(t1, o.t[o.t.length - 1]); }

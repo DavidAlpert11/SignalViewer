@@ -150,19 +150,20 @@ def test_compare_offer_after_add_all(three):
     pg.wait_for_selector(".obj-compare-offer", state="detached")
 
 
-def test_rings_explained_and_the_pair_chosen_in_one_place(three):
-    """L7: the box's header names the rings and chooses the pair (each choice one Undo, swap button); the chips carry
-    the same ring icons; Ctrl+K sets the reference."""
+def test_the_flags_explained_and_the_pair_chosen_in_one_place(three):
+    """L7: the box's header names the flags (they were rings until e8f5209d) and chooses the pair (each choice one Undo, swap button); the chips carry
+    the same flags; Ctrl+K sets the reference."""
     pg = three
     head = pg.locator(".rel-panel .rel-head")
-    assert head.locator(".ring-icon.primary").count() == 1 and head.locator(".ring-icon.secondary").count() == 1
+    assert head.locator(".pair-icon.primary").count() == 1 and head.locator(".pair-icon.secondary").count() == 1
+    assert "Full flag: the reference" in head.locator(".rel-ref").get_attribute("title") and "Empty flag: the object compared" in head.locator(".rel-cmp").get_attribute("title")
     head.locator("select[aria-label='Compared with']").select_option(label="gps")
     pg.wait_for_function("document.querySelector('.obj-chip.secondary')?.textContent.includes('gps')")
     head.locator(".rel-swap").click()
     pg.wait_for_function("document.querySelector('.obj-chip.primary')?.textContent.includes('gps')")
     assert _pick(pg, "Reference") == "gps" and _pick(pg, "Compared with") == "phys"
-    assert _chip(pg, "gps").locator(".ring-icon.primary").count() == 1 and _chip(pg, "phys").locator(".ring-icon.secondary").count() == 1
-    assert "Solid ring" in _chip(pg, "gps").get_attribute("title")
+    assert _chip(pg, "gps").locator(".pair-icon.primary").count() == 1 and _chip(pg, "phys").locator(".pair-icon.secondary").count() == 1
+    assert "Full flag" in _chip(pg, "gps").get_attribute("title") and "Empty flag" in _chip(pg, "phys").get_attribute("title")
     pg.keyboard.press("Control+z")                                        # the swap is one Undo
     pg.wait_for_function("document.querySelector('.obj-chip.primary')?.textContent.includes('phys')")
     # Ctrl+K: set the reference by name

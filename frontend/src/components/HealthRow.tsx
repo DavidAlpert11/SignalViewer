@@ -10,7 +10,7 @@ const fmtTime = (t: number, lang: "en" | "he") => momentText(t, lang, Math.abs(t
 /** Its values as they are said: what was kept from before its band and its unit. */
 function valsOf(f: HealthFinding): Record<string, string> {
   const vals: Record<string, string> = Object.fromEntries(Object.entries(f.vals).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : String(v)]));
-  if (/^step(Response|NoSettle|Slow)$/.test(f.code) && vals.band === undefined) vals.band = "5";              // kept from before RL 3.1
+  if (/^step(Response|NoSettle)$/.test(f.code) && vals.band === undefined) vals.band = "5";              // kept from before RL 3.1
   if ((f.code === "tracking" || f.code === "oscillation") && vals.u === undefined) vals.u = "";               // kept from before its unit
   return vals;
 }
@@ -31,7 +31,9 @@ export function findingText(t: (k: TKey, v?: Record<string, string | number>) =>
 
 /** A count of 1 has its own sentence where it counts something ("1 step", "lost once"): the key `h_<code>_<level>_one`. */
 function healthKey(f: HealthFinding, vals: Record<string, string>): TKey {
-  const key = `h_${f.code}_${f.level}`;
+  // the code is what a names file sets aside: it stays, the sentence says the case (backend/app/reportparts_health.py `sentence`)
+  const word = f.code === "tracking" && vals.from !== undefined ? "trackingExcept" : f.code === "stepResponse" && vals.slow ? "stepSlow" : f.code;
+  const key = `h_${word}_${f.level}`;
   const one = (vals.n ?? vals.count) === "1" && `${key}_one` in dictionaries.en;
   return (one ? `${key}_one` : key) as TKey;
 }

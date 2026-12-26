@@ -755,7 +755,7 @@ def _stands_out(series: Sequence[Any], f: Dict[str, Any], near: float) -> bool:
 
 
 # said by another item, or not a departure at all
-SKIP = ("nonFinite", "tracking", "stepNoSettle", "stepSlow", "stepResponse", "noRelation", "oscillationMore", "notJudged", "logWarnings")
+SKIP = ("nonFinite", "tracking", "stepNoSettle", "stepResponse", "noRelation", "oscillationMore", "notJudged", "logWarnings")
 
 
 def _checks(m: _Maker) -> None:

@@ -52,7 +52,7 @@ W: Dict[str, Dict[str, Any]] = {
         "each_files": "{n} recordings", "each_head": "**{n} recordings that hold different things** - each is reported by itself, and nothing is compared between them.",
         "each_groups": "**{n} recordings of {k} different kinds** - each is reported by itself, and only recordings of one kind are compared with each other.",
         "each_fail": "{k} of {n} declared criteria failed.", "each_pass": "{n} of {of} declared criteria passed.", "each_dep": "{n} departures, the first of them:", "each_dep1": "One departure:",
-        "each_none": "Nothing stands out.", "each_nonav": "Its navigation was not checked: nothing to compare it with.", "each_more": "{n} more recordings - each has its section below.",
+        "each_none": "Nothing stands out.", "each_more": "{n} more recordings - each has its section below.",
         "how_time": "time base: the recording's own clock, s (a step's metrics from its step)",
         "how_rate": "sampled at {r} Hz (a time is good to ±{dt} s)",
         "how_gate_ok": "data quality: usable", "how_gate_hit": "data quality: {n} passes made inconclusive (Data quality)", "q_hit": "◐ {n} verdicts affected", "how_gate_doubt": "data quality: in doubt - see Data quality",
@@ -164,7 +164,7 @@ W: Dict[str, Dict[str, Any]] = {
         "each_files": "{n} הקלטות", "each_head": "**{n} הקלטות של דברים שונים** - לכל אחת דיווח משלה, ושום דבר לא מושווה ביניהן.",
         "each_groups": "**{n} הקלטות מ־{k} סוגים שונים** - לכל אחת דיווח משלה, ורק הקלטות מאותו סוג מושוות זו לזו.",
         "each_fail": "{k} מתוך {n} הקריטריונים שהוצהרו נכשלו.", "each_pass": "{n} מתוך {of} הקריטריונים שהוצהרו עברו.", "each_dep": "{n} חריגות, הראשונה:", "each_dep1": "חריגה אחת:",
-        "each_none": "שום דבר לא בולט.", "each_nonav": "הניווט שלה לא נבדק: אין למה להשוות אותו.", "each_more": "ועוד {n} הקלטות - לכל אחת פרק משלה בהמשך.",
+        "each_none": "שום דבר לא בולט.", "each_more": "ועוד {n} הקלטות - לכל אחת פרק משלה בהמשך.",
         "how_time": "בסיס הזמן: השעון של ההקלטה עצמה, בשניות (מדדי מדרגה - מהמדרגה)",
         "how_rate": "דגימה ב-{r} Hz (זמן מדויק עד ±{dt} ש')",
         "how_gate_ok": "איכות הנתונים: שמיש", "how_gate_hit": "איכות הנתונים: {n} מעברים הפכו ללא חד-משמעיים (איכות הנתונים)", "q_hit": "◐ {n} הכרעות הושפעו", "how_gate_doubt": "איכות הנתונים: בספק - ראו איכות הנתונים",
@@ -586,7 +586,7 @@ def owned(p: Part, rid: str, d: Dict[str, Any], against: bool = True) -> str:
 def _each(p: Part, rids: Sequence[str], groups: Sequence[Sequence[str]], j: Dict[str, Any]) -> None:
     """The opening over recordings of different things: that they are, and each one's own answer in a line - good or bad, against
     what, where - with its section a press away. Nothing is counted or compared across them."""
-    from app.departures import iso, text_of
+    from app.departures import iso, text_of, unchecked
     from app.reportparts import heading_id
     w = _w(p)
     if "method" in p.doc_parts:
@@ -606,7 +606,7 @@ def _each(p: Part, rids: Sequence[str], groups: Sequence[Sequence[str]], j: Dict
             said.append((w["each_dep1"] if n == 1 else w["each_dep"].format(n=n)) + " " + text_of({**q, "more": q["more"][:1], "with": []}, p.lang, bold=False))
         elif not mine:
             said.append(w["each_none"])
-        nav = nav_line(p, d) or (w["each_nonav"] if d["navSaid"] and not d["navSaid"]["checked"] else "")
+        nav = nav_line(p, d) or (unchecked("", d["navSaid"], p.lang) + "." if d["navSaid"] and not d["navSaid"]["checked"] else "")
         mark = "✖" if bad else "⚠" if n else "✔" if not mine or all(x["verdict"] == vd.PASS for x in mine) else "◐"
         go = " [%s](#%s)" % (p.S["sum_go"], heading_id(name)) if p.foldable else ""
         lines.append("- %s **%s** - %s" % (mark, iso(name), " ".join(x for x in (*said, nav) if x)) + go)

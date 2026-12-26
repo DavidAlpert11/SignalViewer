@@ -48,12 +48,7 @@ def para_rtl(text: str, lang: str) -> bool:
 _AUTO_DIR = re.compile(r'<(p|h[1-6]|li|td|th) dir="auto"([^>]*)>(.*?)</\1>', re.S)
 
 
-_HEB_FILE = re.compile(r"[^\s,;:()\"\u2066-\u2069<>]*[\u0590-\u05FF][^\s,;:()\"\u2066-\u2069<>]*\.[A-Za-z][A-Za-z0-9]{1,7}\b")
-
-
-def names_ltr(text: str) -> str:
-    """A file's Hebrew name with its ending where it belongs: "ניסוי_3.csv" read "csv.3_ניסוי" in a line of either direction."""
-    return _HEB_FILE.sub(lambda m: "\u2066%s\u2069" % m[0], text)
+names_ltr = R.names_ltr
 
 
 def _latin_dirs(body: str) -> str:
@@ -960,11 +955,11 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
         if st.fig is None or st.y - h < BOTTOM:
             new_page()
 
-    def text(s: str, size: float = 10.5, weight: str = "normal", color: str = ink, indent: float = 0.0, family: Optional[str] = None,
+    def text(s: str, size: float = 10.5, weight: str = "normal", color: str = ink, indent: float = 0.0, family: Any = None,
              gap: float = 0.4):
         width = max(20, int((0.8 - indent) * 8.27 * 72 / (0.52 * size)))
         for para in s.split("\n"):
-            rtl = rtl_of(para)
+            rtl = family is None and rtl_of(para)              # (code is read from the left, whatever names it has)
             # a formula is never split between lines: its spaces held while the line is wrapped
             held = re.sub(r"\$[^$]+\$", lambda m: m.group(0).replace(" ", "\u00a0"), para)
             for line in [x.replace("\u00a0", " ") for x in textwrap.wrap(held, width, break_long_words=False)] or [""]:
@@ -1199,7 +1194,7 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
             elif t == "code" and b.get("lang") in ("latex", "tex") and texpic(tex_png(b["text"], "block")):
                 pass
             elif t == "code":
-                text(b["text"], 9, family="monospace", indent=indent + 0.02)
+                text(b["text"], 9, family=["monospace", *R.plt_fonts()], indent=indent + 0.02)
             elif t == "math":
                 if math_png(b["tex"], 14) is not None or not texpic(tex_png(b["tex"], "math")):
                     text("$%s$" % b["tex"], 14)
@@ -1241,17 +1236,27 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
         if para_rtl(text, lang):                   # each paragraph its own direction, as the page does
             ppr = par._p.get_or_add_pPr()
             b = OxmlElement("w:bidi"); b.set(qn("w:val"), "1"); ppr.append(b)
-            par.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            # (its lines start at the right by that alone: "right" is counted from its start, and put them at the left)
             for r in par.runs:
                 rpr = r._r.get_or_add_rPr()
                 rt = OxmlElement("w:rtl"); rt.set(qn("w:val"), "1"); rpr.append(rt)
         return par
 
+    def rtl_table(t):
+        """A Hebrew report's table: its first column at the right, each cell in its own direction."""
+        if lang != "he":
+            return
+        t._tbl.tblPr.find(qn("w:tblStyle")).addnext(OxmlElement("w:bidiVisual"))         # (its place in the schema)
+        for row in t.rows:
+            for cell in row.cells:
+                for par in cell.paragraphs:
+                    rtlize(par, par.text)
+
     def runs(par, nodes: Inline, bold=False, italic=False):
         for nd in nodes:
             k = nd[0]
             if k == "text":
-                r = par.add_run(nd[1]); r.bold, r.italic = bold or None, italic or None
+                r = par.add_run(names_ltr(nd[1])); r.bold, r.italic = bold or None, italic or None
             elif k == "b":
                 runs(par, nd[1], True, italic)
             elif k == "i":
@@ -1259,7 +1264,7 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
             elif k == "link":
                 runs(par, nd[1], bold, italic)
             elif k == "code":
-                r = par.add_run(nd[1]); r.font.name = "Consolas"
+                r = par.add_run("\u2066%s\u2069" % nd[1] if HEB.search(nd[1]) else nd[1]); r.font.name = "Consolas"
             elif k == "br":
                 par.add_run().add_break()
             elif k == "math":
@@ -1291,11 +1296,12 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
         t = doc.add_table(rows=1, cols=max(1, len(head)))
         t.style = "Light Grid Accent 1"
         for c, h in enumerate(head):
-            t.rows[0].cells[c].text = h
+            t.rows[0].cells[c].text = names_ltr(h)
         for r in rows:
             cells = t.add_row().cells
             for c, v in enumerate(r[:len(head)]):
-                cells[c].text = v
+                cells[c].text = names_ltr(v)
+        rtl_table(t)
         for row in t.rows:
             for cell in row.cells:
                 for par in cell.paragraphs:
@@ -1396,6 +1402,7 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
                     cells = tbl.add_row().cells
                     for c, cell_text in enumerate(r[:len(head)]):
                         runs(cells[c].paragraphs[0], parse_inline(cell_text))
+                rtl_table(tbl)
                 doc.add_paragraph()
             elif t == "quote":
                 if b.get("kind") == "MORE":
@@ -1461,7 +1468,7 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
             pass
     if brand and brand.get("org"):
         small(brand["org"], True)
-    small("\t" + title + "\t" + S["page"] + " ")
+    small("\t" + names_ltr(title) + "\t" + S["page"] + " ")
     page = small("")                                    # Word's PAGE field: the number of the page it is printed on
     for kind, text in (("begin", None), (None, " PAGE "), ("separate", None), (None, "1"), ("end", None)):
         if kind:

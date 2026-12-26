@@ -166,7 +166,7 @@ export const he: typeof en = {
   h_rule_error: "{name} – {msg} ({profile})",
   hTitle_nonFinite: "לא מספר",
   hTitle_oscillation: "תנודה",
-  hTitle_tracking: "פקודה ותגובה", hTitle_trackingExcept: "פקודה ותגובה", hTitle_stepSlow: "מדרגות",
+  hTitle_tracking: "פקודה ותגובה",
   hTitle_stepResponse: "מדרגות",
   hTitle_noRelation: "אין קשר",
   hTitle_noCommand: "אין פקודה",

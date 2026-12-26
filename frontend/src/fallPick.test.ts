@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fallChoices } from "./fallPick";
+import { fallOffers } from "./mapObjects";
+import { navInputsAll } from "./autoEvents";
 import type { MapObject } from "./store/model";
 
 const obj = (id: string, name: string, run: string, x: Partial<MapObject> = {}): MapObject =>
@@ -37,4 +39,20 @@ describe("fallChoices", () => {
     expect(c.map((x) => x.label)).toEqual(["model · A.csv", "model · C.csv", "radar"]);
     expect(c.every((x) => !x.reason)).toBe(true);
   });
+});
+
+describe("the predicted fall is offered, never drawn by itself", () => {
+  const chain = { a: { res: { stages: { sixdof: { elements: [{ kind: "end", ids: ["a/model.lat"], numbers: { from: 12, bc: 444 } }] } } } } } as never;
+  it("one offer for the object whose recording ends in the air; none once it is on the map, shown or folded", () => {
+    expect(fallOffers(map, chain).map((x) => [x.o.id, x.from, x.bc])).toEqual([["o1", 12, 444]]);
+    expect(fallOffers([...map, obj("o1-fall-x", "model · to the ground", "a", { hidden: true })], chain)).toEqual([]);
+    expect(fallOffers(map, {})).toEqual([]);
+  });
+});
+
+it("every solution is checked against itself, by its own signals", () => {
+  const names = ["ins1", "ins2", "ins3"].flatMap((n) => ["lat", "lon", "alt", "vn", "ve", "vd"].map((k) => `${n}.${k}`));
+  const all = navInputsAll({ id: "r", name: "a.csv", signals: names.map((n) => ({ id: `r/${n}`, name: n })) } as never);
+  expect(all.map((n) => [n.name, n.checks.map((c) => c.check)])).toEqual(["ins1", "ins2", "ins3"].map((n) => [n, ["posvel"]]));
+  for (const n of all) expect(n.checks[0].ids.every((i) => i.startsWith(`r/${n.name}.`))).toBe(true);
 });

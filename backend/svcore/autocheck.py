@@ -267,7 +267,7 @@ def pair(cmd: Tuple[str, np.ndarray, np.ndarray], meas: Tuple[str, np.ndarray, n
         # a step it never settles after (within 5 % or its own noise) is said as such - its own sentence
         far = not never and tr["settling"] > 2.0 * tr["settlingUsual"] and tr["read"] > 2      # one took much longer than the others: which
         at = tr["tSettling"] if never or far else tr["tOvershoot"]
-        out.append(_result("stepNoSettle" if never else "stepSlow" if far else "stepResponse", level, vals, at, [[at, at]], [nm, nc]))
+        out.append(_result("stepNoSettle" if never else "stepResponse", level, {**vals, "slow": 1} if far else vals, at, [[at, at]], [nm, nc]))
     return out
 
 

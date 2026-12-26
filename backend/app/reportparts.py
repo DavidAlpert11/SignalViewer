@@ -109,7 +109,7 @@ def tracking(p: Part, rids: List[str], arg: str, o: Dict):
         from app.departures import text_of
         from app.reportparts_verdicts import doc_departures
         off = next((x for z in doc_departures(p, q["measured"].split("/")[0])["items"] for x in [z, *z["with"]] if m in x["signals"]), None)
-        cap = ("%s " % text_of({**off, "with": []}, p.lang) if off else "") + S_["trk_cap_jump" if r.get("maxIsStep") else "trk_cap"].format(max=fmt(r["max"]), t=secs(r["tmax"]), rms=fmt(r["rms"]))
+        cap = ("%s " % text_of({**off, "with": []}, p.lang, bold=False) if off else "") + S_["trk_cap_jump" if r.get("maxIsStep") else "trk_cap"].format(max=fmt(r["max"]), t=secs(r["tmax"]), rms=fmt(r["rms"]))
         if r.get("read"):
             cap += S_["trk_cap_steps1" if r["steps"] == 1 else "trk_cap_steps"].format(n=r["steps"], o=over_text(r, p.lang), to=secs(r["tOvershoot"]))
         e = p.series(S_["error"], *r["e"])

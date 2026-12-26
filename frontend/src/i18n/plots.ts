@@ -303,6 +303,8 @@ export const en = {
   siNever: "not within the window",
   siSsError: "Steady-state error",
   siCopy: "Copy the step-response numbers",
+  siHow: "One step, from its level before to its final value here ({final}), settled within ±{b} %. Checks and the report take every step of a loop against its command's value, settled within ±5 %: other numbers of the same loop.",
+  siHowEnd: "the mean of the window's end", siHowTarget: "the one you gave",
   // M5: a figure's caption for the report
   plotCaption: "Caption for the report…",
   plotCaptionLabel: "Caption (under the figure in the PDF, Word and HTML report)",

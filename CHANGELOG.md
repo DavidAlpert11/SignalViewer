@@ -199,6 +199,9 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **The height of the ground under the mouse is the elevation data's.** While the map was still loading, or from far, it could say *-2.65 km* by a coast.
 - **Several navigation solutions with no true path: one number, and against what.** *"INS2 left the other solutions, up to 41.4 m from the middle of them, over 2.05 m for 28 s; the others stayed within 1.46 m of each other throughout"* - the line, the film, the report and the navigation's screen say the same, and the screen's first plot is that solution's distance (it drew the first solution's own check).
 - **A Hebrew report is all in Hebrew,** and in Hebrew text a file's name, a name in Latin letters and a number with its unit each read in their own direction, with Hebrew units (*41.4 מ׳*). The files' list, the film's arrows and the report map's time follow the page's direction as they should: lists from the right, time always from left to right.
+- **The predicted fall of a recording that ends in the air is drawn only when you ask** (the map's *Tools*, or Ctrl+K). A session saved with it still shows it.
+- **A Hebrew report in PDF and Word reads as on the screen:** a file's name ends with its extension, a minus stands before its number, Word's paragraphs start at the right and its tables' first column is the right one.
+- With several navigation solutions each is checked against its own velocity and IMU, not only the first.
 - A button's menu opens under the button, not over it. With two cursors a short plot's legend moves beside the curve instead of covering it, and a predicted fall is no longer ticked by itself in *Compare objects*. With several files open the signal list stands on the file on the screen.
 - **One loop, one set of numbers.** A step's count, overshoot and settling time are worked out in one place: Checks, the stage's page, the report and the command line say the same (they said 3 steps and 30, 2.6 % and 9.11 %).
 - **Checks no longer says "follows" of the seconds the headline accuses** - *"follows its command, except from 64.0 to 67.5 s"* - nor calls a loop that was told to swing an oscillation.
@@ -232,7 +235,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **One number for one thing in a report:** the navigation's error, a loop's error, its overshoot and the distances are the same wherever they are said.
 - **A recording with a clock's time shows the time of day in reports** - on the axes, in the text, in every table - instead of 1793698289.5.
 - **A slow swing's own peak is not called a limit,** noise above a small step is not an overshoot, and a vibration's own peaks are not jumps.
-- **Reports:** an unfilled prompt or an author's hint is not printed, in the preview neither; *Open* or *Show in folder* after saving a PDF or Word file; the product's line at the end is small and can be left out (Settings ▸ Reports).
+- **Reports:** an unfilled prompt or an author's hint is not printed, in the preview neither; *Open* or *Show in folder* after saving a PDF or Word file; the product's line at the end can be left out (Settings ▸ Reports).
 - **A small angle in degrees is drawn as it is:** a pitch or roll that stays within ±6° but passes 3.1° was turned as if it were in radians on the 3D map, in the report and in the exports for Tacview and Google Earth.
 - **A small flight high over the ground is whole in the report's picture** - its track was cut at the edge of the page.
 - **A vehicle on the 3D map is lit the same at any hour:** on a computer without graphics acceleration it was lit by the sun of the computer's own clock, and every model was black in the evening. A recording made at night is lit by a morning sun too.

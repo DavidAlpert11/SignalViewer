@@ -27,7 +27,8 @@ import { chooseFilesFor, groupOf, leaveRecording, splitGroup } from "./recGroups
 import { findLabel, findIn, onSomeMap, runFind } from "./found";
 import { errorSignals } from "./relation";
 import { mapObjectAt, mapTool } from "./globeBridge";
-import { isFoldedFall, isMapPlot } from "./mapObjects";
+import { fallOffers, isFoldedFall, isMapPlot } from "./mapObjects";
+import { drawFall } from "./drawFall";
 import { beforeAfter } from "./beforeAfter";
 import { runLineOn } from "./runAnswer";
 import { FUNC_INFO } from "./formulaHelp";
@@ -206,8 +207,9 @@ export const MENU_COMMANDS: Command[] = [
   } },
   { id: "map-owntime", labelKey: "g3TimeOwn", group: "objects", needs: "map", run: (c) => mapTool.get(mapPlot(c)!.id)?.ownTime() },
   { id: "map-measure", labelKey: "cmd_map-measure", group: "objects", needs: "map", run: (c) => mapTool.get(mapPlot(c)!.id)?.measure() },
-  { id: "map-fall", labelKey: "cmd_map-fall", group: "objects", needs: "map", ok: (c) => !!mapPlot(c)?.objects?.some((o) => o.id.includes("-fall-")),
-    run: (c) => { const p = mapPlot(c)!; for (const o of p.objects ?? []) if (o.id.includes("-fall-")) actions.toggleObjectHidden(p.id, o.id, false); } },
+  { id: "map-fall", labelKey: "cmd_map-fall", group: "objects", needs: "map", ok: (c) => { const all = mapPlot(c)?.objects ?? []; return all.some((o) => o.id.includes("-fall-")) || fallOffers(all, useApp.getState().chainOf).length > 0; },
+    run: (c) => { const p = mapPlot(c)!; for (const o of p.objects ?? []) if (o.id.includes("-fall-")) actions.toggleObjectHidden(p.id, o.id, false);
+      for (const x of fallOffers(p.objects ?? [], useApp.getState().chainOf)) void drawFall(p.id, x); } },
   { id: "map-parts", labelKey: "mapParts", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { partsStill: p.partsStill ? undefined : true }); } },
   { id: "g3-remove", labelKey: "g3Remove", group: "plot", needs: "plot", when: (c) => c.plot?.mode === "3d", run: (c) => actions.remove3d(c.plot!.id) },
   { id: "geo-track", labelKey: "geoTrackShow", group: "plot", needs: "plot", when: (c) => !!handle(c)?.geoTrack, run: (c) => handle(c)?.geoTrack?.() },

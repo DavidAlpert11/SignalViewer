@@ -143,7 +143,6 @@ def build_docx(store, req: Dict, path: str, progress=None):
     except ImportError:
         raise ReportNeedsExtra(missing("Word reports", "reports")) from None
     from docx import Document
-    from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.oxml.ns import qn
     from docx.oxml import OxmlElement
     from docx.shared import Inches, Pt
@@ -156,7 +155,6 @@ def build_docx(store, req: Dict, path: str, progress=None):
         if rtl:
             ppr = par._p.get_or_add_pPr()
             b = OxmlElement("w:bidi"); b.set(qn("w:val"), "1"); ppr.append(b)
-            par.alignment = WD_ALIGN_PARAGRAPH.RIGHT
             for r in par.runs:
                 rpr = r._r.get_or_add_rPr()
                 rt = OxmlElement("w:rtl"); rt.set(qn("w:val"), "1"); rpr.append(rt)
