@@ -17,7 +17,7 @@
      SetDetail                  one set on the right: why it fails, its runs, its recordings
    State: sweeps/state.ts. Styles: ./sweeps.css (its own file, to restyle the area alone). */
 import { Words } from "../../i18n";
-import { RECORDING_WORDS } from "../../sweeps/i18n";
+import { KIND_WORDS, RECORDING_WORDS } from "../../sweeps/i18n";
 import DemoGuide from "../DemoGuide";
 import CaseChecklist from "./CaseChecklist";
 import StartScreen from "./StartScreen";
@@ -220,7 +220,7 @@ function StudyFlow() {
       : common ? <NoRuns step="results" /> : empty;
   } else body = study ? <StudyView study={study} /> : empty;
   return (
-    <Words.Provider value={study?.recordings && !on ? RECORDING_WORDS : null}>
+    <Words.Provider value={study?.recordings && !on ? (study.answer && study.answer.counts.sets < study.rows ? KIND_WORDS : RECORDING_WORDS) : null}>
     <div className="sw-study-wrap sw-flow" data-flow={step}>
       <div className="notices sw-notices"><Toasts /></div>
       <FlowNav />

@@ -283,6 +283,7 @@
 - **A report takes in every part of a recording that was split into parts;** with two parts of one file it read only the first.
 - **The map keeps its borders over a satellite picture**, keeps its ground during a long flight, and the still map of a computer with no 3D follows every choice. A session opens with its own map switches, and a template keeps *Clean picture*, the names and the rings.
 - **Several plots in a small window** keep room for their lines: the names move beside them, where they took the whole height.
+- **A folder of ten flights of two vehicles says what it counts:** *2 kinds of recordings*; "2 recordings" stood over ten.
 - **The app closed in the moment a round ended:** its last results are read when the study is opened again. They stood on the disk and in no table.
 - **A study with many rounds goes on faster:** the tables of its earlier rounds are not read again at every step.
 - The origin written above a table (`# origin 47.3921 N 9.6512 E 412`) is read with its height also without the *m*.

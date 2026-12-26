@@ -86,6 +86,9 @@ def test_a_folder_of_recordings_reads_as_recordings(pg, lang):
         assert not m, txt[max(0, m.start() - 120):m.end() + 60]
 
     no_words()
+    # ten flights of two copters: what is counted is named (it said "2 recordings" over ten)
+    title = pg.locator(".app").inner_text()
+    assert ("2 kinds of recordings, no limit yet" if lang == "en" else "2 סוגי הקלטות, עוד אין גבול") in re.sub("[\u2066-\u2069]", "", title)
     guide.locator(".btn.primary").click()                                   # its one button shows X8-A's six flights
     pg.wait_for_function("document.querySelectorAll('.sw-raw tbody input:checked').length === 6")
     first = [r.split("\t") for r in pg.locator(".sw-raw tbody tr").all_inner_texts()[:6]]

@@ -783,14 +783,7 @@ def img_45_sweeps_filter(b, app):
     """RD3: Sweeps as a film - All runs with every run shown (Show: All), then a filter narrows energy, then roll
     error: the lines kept, the count above the plot (810 -> about 60) and the table follow every step."""
     ctx, pg = page(b, app)
-    _example(pg, "sweepTable", ".pp canvas", 1500)
-    tab = pg.get_by_role("tab", name="All runs")
-    if not tab.count():
-        tab = pg.locator("button", has_text="All runs")
-    tab.first.click(); pg.wait_for_timeout(2500)
-    show = pg.locator("select:has(option:text-matches('^Holds'))").first           # Show: every run, not only the holding sets
-    show.select_option(label=next(o for o in show.locator("option").all_inner_texts() if o.startswith("All")))
-    pg.wait_for_function("window.__svSweeps.idle()", timeout=30000); pg.wait_for_timeout(800)
+    _table_runs(pg)
     pg.add_style_tag(content=SHOT_HIDE); pg.mouse.move(W - 5, H - 5)
     d, frames = tempfile.mkdtemp(prefix="sv-film-"), []
 
@@ -938,14 +931,19 @@ def img_40_common_gains(b, app):
     shot(pg, "40_common_gains"); ctx.close()
 
 
+def _table_runs(pg):
+    """The tuning table on *Data*, a line per run (1.63: a table opens on its answer, Results)."""
+    _example(pg, "sweepTable", ".sw-step-btn[data-flow=data]", 1500)
+    pg.locator(".sw-step-btn[data-flow=data]").click()
+    pg.locator(".sw-line-per [data-tab=runs]").click()
+    pg.wait_for_selector(".pp canvas", timeout=60000)
+    pg.wait_for_function("window.__svSweeps.idle()", timeout=60000); pg.wait_for_timeout(1500)
+
+
 def img_41_sweeps_all_runs(b, app):
     """The sweep table's results: All runs - a line per run across the parameters, each scenario and the outputs."""
     ctx, pg = page(b, app)
-    _example(pg, "sweepTable", ".pp canvas", 1500)
-    tab = pg.get_by_role("tab", name="All runs")
-    if not tab.count():
-        tab = pg.locator("button", has_text="All runs")
-    tab.first.click(); pg.wait_for_timeout(2500)
+    _table_runs(pg)
     shot(pg, "41_sweeps_all_runs"); ctx.close()
 
 
@@ -1046,6 +1044,9 @@ def _ex_ready(pg, ex):
             pg.wait_for_selector("[data-shot][data-settled='1']", timeout=120000)
     elif ex.get("open") == "sweep":                    # the table and its question: the results' parallel plot, or -
         # a study that opens on Decide (working assumptions) - its decision page with the offers in
+        pg.wait_for_selector(f".sw-step-btn.on, {EX_DECISION}", state="attached", timeout=120000); pg.wait_for_timeout(1500)
+        if not pg.locator(f".pp canvas, {EX_DECISION}").count():          # (1.63: it opens on Results; the picture is of its lines)
+            pg.locator(".sw-step-btn[data-flow=data]").click()
         pg.wait_for_selector(f".pp canvas, {EX_DECISION}", state="attached", timeout=120000); pg.wait_for_function("window.__svSweeps.idle()", timeout=60000)
         if pg.locator(EX_DECISION).count():
             pg.wait_for_function("document.querySelector('iframe.sw-decision')?.contentDocument?.querySelector('#props .prop')", timeout=120000)
@@ -1645,7 +1646,7 @@ def img_71_join_files(b, app):
     pg.wait_for_function("window.__sv.state().runs.filter(r => r.format !== 'derived').length >= 10", timeout=60000)
     toast = pg.locator(".toast", has_text="look like they go together")      # IV4: the offer is a question
     toast.wait_for(timeout=40000)
-    toast.locator("button", has_text="Each one recording, in parts").first.click()
+    toast.locator("button", has_text="Each one recording").first.click()
     pg.wait_for_function("window.__sv.state().runs.filter(r => r.format === 'group').length === 2", timeout=30000)
     pg.wait_for_timeout(1000)
     layout(pg, 3, 1)

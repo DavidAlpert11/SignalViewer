@@ -1132,3 +1132,8 @@ export const RECORDING_WORDS = {
   swGrpHolds: "rcGrpHolds", swGrpHow2: "rcGrpHow2", swGrpHow3: "rcGrpHow3", swOutputsPerSet: "rcOutputsPerSet", swGoalMore: "rcMoreOptions", swGoalTableHint: "rcLimitIsFilter", swStResults: "rcStResults", swStepColumns: "swStepMeasures",
   rvAllTried: "rcAllIn", rvTried: "rcSomeIn", rvTriedN: "rcTriedN", rvNone: "rcNoneMeets", rvNone1: "rcNoneMeets1", rvCombos: "rcCount", rvNoGoalHold: "rcSomeMeet", rvEach: "rcEachDot", rvDense: "rcDense", rvAllTitle: "rcAllTitle", rvKeepNone: "rcKeepNone", dvMostAbove: "rcMostAbove", dvMostBelow: "rcMostBelow", dvNoneHold: "rcNoneMeets", dvNoLimit: "rcNoLimit", bpCaptionPlain: "rcCaption", cc_tried: "rcTriedOf", cc_combinations: "rcTriedAll", swNoSetsShown: "rcNoneShown",
 } as const;
+/** ... where several recordings are one kind (ten flights of two copters): the counts are of the kinds, and say so ("2 recordings" stood over ten). */
+export const KIND_WORDS = {
+  ...RECORDING_WORDS,
+  rvAllTried: "rkAllIn", rvTried: "rkSomeIn", rvTriedN: "rkTriedN", cc_h_meet: "rkMeet", rvNone: "rkNoneMeets", cc_h_none: "rkNoneMeets", dvNoneHold: "rkNoneMeets", sfNoneHolds: "rkNoneMeets", rvNone1: "rkNoneMeets1", rvCombos: "rkCount", rvNoGoalHold: "rkSomeMeet", rvEach: "rkEachDot", rvAllTitle: "rkAllTitle", dvNoLimit: "rkNoLimit", bpCaptionPlain: "rkCaption", cc_tried: "rkTriedOf", cc_combinations: "rkTriedAll", swOfSetsHold: "rkOfSetsHold", swNoGoalYet: "rkNoGoalYet", swSetsInTable: "rkSetsInTable",
+} as const;
