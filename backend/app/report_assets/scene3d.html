@@ -246,6 +246,7 @@ if (!webgl()) {
     const mat = o.track === "dash" ? lineMat(o.color, tw, 18, 10) : o.track === "points" ? lineMat(o.color, tw * 1.6, 4, 8) : lineMat(o.color, tw);
     // a light edge under it: read on asphalt, a dark sea and a pale roof alike
     const edge = lineMat("#ffffff", (o.track === "points" ? tw * 1.6 : tw) + 3, o.track === "dash" ? 18 : o.track === "points" ? 4 : 0, o.track === "dash" ? 10 : o.track === "points" ? 8 : 0);
+    edge.polygonOffset = true; edge.polygonOffsetFactor = 2; edge.polygonOffsetUnits = 8;          // (a little further: the two do not flicker)
     mats.push(mat, edge);
     const mesh = new T.Mesh(line, mat); mesh.frustumCulled = false; scene.add(mesh);
     const under = new T.Mesh(line, edge); under.frustumCulled = false; under.renderOrder = -1; mesh.add(under);
