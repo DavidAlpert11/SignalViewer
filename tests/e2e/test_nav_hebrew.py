@@ -51,7 +51,7 @@ def test_the_screen_shows_what_the_line_accuses(drawn):
     open_files(pg, LEFT, clear=False)
     _answered(pg, LEFT)
     line = plain(pg.locator(".run-answer").inner_text())
-    size_ = float(re.search(r"עד ([\d.]+) מ׳ מהאמצע", line).group(1))
+    size_ = float(re.search(r"עד ([\d.]+) מ׳ אופקית מהאמצע", line).group(1))
     assert "ins2" in line and "הושוו רק הפתרונות זה לזה" in line, line
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.check === 'navigation')", timeout=60000)
     pg.evaluate("(() => { const s = window.__sv.state(); window.__sv.setState({ ws: { ...s.ws, activeTab: s.ws.tabs.find(t => t.check === 'navigation').id } }); })()")
