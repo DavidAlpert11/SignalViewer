@@ -977,7 +977,7 @@ SOUND = "\u2063"             # before a stage's answer that says nothing is off:
 def _answer(p: Part, r: Dict, s: str, many: bool) -> None:
     """GEN 8: a stage opens with its one answer and the small table that proves it (app/stage_cards.py) - the page's own words;
     everything else of the stage follows, closed in a page that folds."""
-    from app.departures import stage_head
+    from app.departures import beside, stage_head
     from app.reportparts_verdicts import doc_departures
     from app.stage_cards import cards
     d = doc_departures(p, r["runId"])
@@ -994,6 +994,8 @@ def _answer(p: Part, r: Dict, s: str, many: bool) -> None:
     head = own[1] + "." if own else card["ok"]
     if head:
         p.say(("" if own else SOUND) + "**%s**" % head)      # (its section's mark follows this sentence, not its table: reportdoc._fold)
+    if own and beside(d, s, p.lang):
+        p.say(beside(d, s, p.lang))
     if card["rows"]:
         p.say(table(card["cols"], [["**%s**" % c if x["off"] and not i else c for i, c in enumerate(x["cells"])] for x in card["rows"]]))
     if card["foot"]:

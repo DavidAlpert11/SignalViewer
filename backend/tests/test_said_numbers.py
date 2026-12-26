@@ -226,9 +226,10 @@ def test_a_late_gnss_says_its_delay_and_what_is_left_without_it(matrix):
 def test_a_missed_target_says_the_nearest_it_came_and_when(matrix):
     c = {re.sub(r" \[.*", "", k): v for k, v in _cols(matrix["05"]).items()}
     _q, said = _finding(matrix["05"], "target")
-    d, t = _numbers(said, r"missed by # m, at # s")
+    d, up, t = _numbers(said, r"missed by # m, # m too high, at # s")
     far = np.sqrt(sum((c["Physics.ned." + k] - c["Target.ned." + k]) ** 2 for k in "xyz"))
     k = int(np.nanargmin(far))
+    assert up == pytest.approx(c["Target.ned.z"][k] - c["Physics.ned.z"][k], rel=0.006), said          # (down is positive)
     assert d == pytest.approx(far[k], rel=0.006) and t == pytest.approx(c["Time"][k], abs=0.051), (said, far[k], c["Time"][k])
 
 
@@ -316,6 +317,21 @@ def test_a_fin_that_ran_away_and_the_acceleration_that_went_the_other_way(matrix
     off = c["Time"][np.argmax(np.abs(e) > 0.2)]
     assert v == pytest.approx(c["Fins.fin2"][-1], abs=0.006) and t == pytest.approx(off, abs=0.06), (said, off)
     q, said = _finding(matrix["05"], "against")
-    a, b, d = _numbers(said, r"acc_z went the other way than its command at [\d.]+ s, from # m/s\^2 to # m/s\^2, while its command went to # m/s\^2")
+    a, b, d = _numbers(said, r"acc_z went the other way than its command at [\d.]+ s, from # m/s\^2 to # m/s\^2, while its command stood at its limit, # m/s\^2")
     w = (c["Time"] >= q["t0"]) & (c["Time"] <= q["t1"])
     assert b > a and d < a and d == pytest.approx(c["Guidance.acc_z_cmd"][w].min(), rel=0.01) and b <= c["Guidance.acc_z"][w].max() * 1.01, said
+
+
+def test_linked_moments_are_said_in_the_order_they_came(matrix):
+    """One sentence under the headline, by the clock and with no cause: what ran away, whose command met its limit, how the target was missed."""
+    s = Store()
+    d = departures(s, s.open_file(matrix["05"]).id)
+    said = re.sub("[\u2066-\u2069]", "", d["meanwhile"])
+    assert said.startswith("In time order: at 12.4 s Fins.fin2 against its command, Guidance.acc_z against its command; at 12.8 s the command of Guidance.acc_z at its limit, -200"), said
+    assert "Target missed, 81.8 m too high" in said and not re.search("because|caused|led to|due to", said)
+    times = [float(x) for x in re.findall(r"at ([\d.]+) s", said)]
+    assert times == sorted(times) and len(times) == 3
+    c = {re.sub(r" \[.*", "", k): v for k, v in _cols(matrix["05"]).items()}
+    assert times[1] == pytest.approx(c["Time"][np.argmax(c["Guidance.acc_z_cmd"] <= -200)], abs=0.06)
+    for k in ("07", "14", "16"):                         # one finding alone has no order
+        assert "In time order" not in departures(s, s.open_file(matrix[k]).id)["meanwhile"]
