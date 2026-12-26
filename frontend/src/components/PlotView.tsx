@@ -75,6 +75,12 @@ interface Props { tab: Tab; plot: Plot; index: number; active: boolean;
   /** LY4: its place in the grid (row / column and span) - PlotGrid's */
   cell?: React.CSSProperties }
 
+/** The time the chips' values are of (by itself: the plot is not drawn again for each move of the cursor). */
+function CursorAt() {
+  const t = useT(), t1 = useApp((s) => s.cursor.t1), runs = useApp((s) => s.runs);
+  return t1 === null ? null : <span className="cursor-t" title={t("cursorValueHint")}>T1 = {cursorTimeText(t1, cursorDecimals(runs))}</span>;
+}
+
 export default function PlotView({ tab, plot, index, active, cell }: Props) {
   countRender("PlotView");
   const t = useT();
@@ -915,6 +921,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         {/* W13.4: a skeleton, not a word, while the plot's data comes */}
         {loading && <div className="plot-loading skeleton" role="status" aria-label={t("loading")}><i /><i /><i /></div>}
         {hover && mode === "time" && <span className="hover-t" title={t("hoverValue")}>t = {isClockTime(hover.t) ? cursorTimeText(hover.t, cursorDecimals(runs)) : fmtNum(hover.t, lang, 7)}</span>}
+        {/* a cursor is on: the chips' values are its, not the pointer's - said where the pointer's time would stand, while the pointer is here */}
+        {!hover && cursor.on && mode === "time" && plot.signals.length > 0 && <CursorAt />}
         {legendAt === "side" && (
           <aside className="legend-side" style={{ width: sideW }} aria-label={t("legend")}
             onMouseDown={(e) => e.stopPropagation()}>

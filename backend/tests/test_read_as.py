@@ -481,3 +481,49 @@ def test_every_column_that_reads_two_ways_is_asked_about(tmp_path):
             now = _read(tmp_path, text, **o["read"])
             other = "leak" if x["ask"]["args"]["columns"] == ["p"] else "p"
             assert now[other].equals(df[other]) and [y["ask"]["args"]["columns"] for y in questions(now.attrs)] == [[other]]
+
+
+def test_a_bound_over_the_limit_breaks_it_and_is_shown_as_it_is_written(tmp_path):
+    """">100" against "at most 100" was not known: it is more than 100. ">=100" may be 100. And with a limit of 50 the table had a plain 100."""
+    text = "a,b,cost,delay\n" + "".join(f"{a},{b},{a + b / 10},{d}\n" for (a, b), d in zip([(a, b) for a in (1, 2, 3) for b in (1, 2)], ("41", ">100", "78", "22", ">=100", "43")))
+    df = _read(tmp_path, text.encode())
+    for lim, over, open_ in ((100, 1, 1), (99, 2, 0), (50, 3, 0), (120, 0, 2)):
+        q = {"roles": _roles(df), "goal": {"column": "cost", "direction": "min"}, "conditions": [{"column": "delay", "op": "<=", "value": lim}]}
+        a = answer(prepare(df, q), q)
+        assert (a["conditions"][0]["broken"], a["counts"].get("unknown", 0)) == (over, open_), lim
+        shown = {m["name"]: m.get("bounds") for m in a["columns"]}
+        if lim == 50:
+            assert shown["#c0.worst"] == {"1": ">100", "4": "\u2265100"} == shown["delay"] and not shown["cost"]
+    strict = {"roles": _roles(df), "goal": {"column": "cost", "direction": "min"}, "conditions": [{"column": "delay", "op": ">=", "value": 100}]}
+    assert answer(prepare(df, strict), strict)["counts"]["holding"] == 2
+
+
+def test_three_digits_after_the_comma_are_asked_about_in_a_file_of_decimal_commas(tmp_path):
+    """0,5 says that the comma is the decimal mark, and "1,000" rpm and "8,223" h were read as 1 and 8.223 without a word."""
+    text = "speed;gap;torque;life\n" + "".join(f"{s};{g};{t};{h}\n" for s, g, t, h in (("1,000", "0,5", "36,7", "5,115"), ("1,000", "1,0", "33,4", "5,892"), ("1,500", "0,5", "41,8", "7,446"), ("1,500", "1,0", "38,5", "8,223")))
+    df = _read(tmp_path, text.encode())
+    q = questions(df.attrs)
+    assert [x["ask"]["args"]["columns"] for x in q] == [["speed", "life"]] and q[0]["now"] == 1 and df["speed"].max() == 1.5
+    now = _read(tmp_path, text.encode(), **q[0]["options"][0]["read"])
+    assert now["speed"].tolist() == [1000, 1000, 1500, 1500] and now["life"].max() == 8223 and now["gap"].equals(df["gap"]) and not questions(now.attrs)
+    assert not questions(_read(tmp_path, text.replace("5,892", "5,89").replace("1,500", "0,500").encode()).attrs)          # (one cell that says it: nothing to ask)
+
+
+def test_a_cell_with_the_other_mark_is_no_thousand(tmp_path):
+    """"<0.5" in a column answered to have decimal commas was read as "<5"."""
+    text = "a;b;leak\n" + "".join(f"{a};{b};{x}\n" for (a, b), x in zip([(a, b) for a in (1, 2, 3, 4) for b in (1, 2)], ("1,357", "2,468", "<0.5", "3,125", "1,250", "2,750", "4,125", "2,875")))
+    df = _read(tmp_path, text.encode(), marks={"leak": ","})
+    assert df["leak"].iloc[0] == 1.357 and df.attrs["bounds"]["leak"] == [[2, "<", .5]]
+
+
+def test_a_column_that_is_not_used_says_why(tmp_path):
+    """"1,380.0" beside a column with decimal commas is read as words: it was "Not used", and nobody was told why. A run's name taken as an input is said too."""
+    text = "id,flow,drop,power,cost\n" + "".join(f'P{i},{f},"1,{300 + 37 * i}.0","1.{90 + 3 * i:03d},5",{i % 3 + .5}\n' for i, f in enumerate((10, 10, 10, 12, 12, 12, 15, 15, 15), 1))
+    said = " ".join(x["text"] for x in layout_said(_read(tmp_path, text.encode()).attrs))
+    assert "drop is not used: its numbers are written with other marks than the rest of the file, such as 1,337.0" in said, said
+    rows = [(f"V{i}", a, b, a + b / 7) for i, (a, b) in enumerate([(a, b) for a in (1, 2, 3) for b in (1, 2)], 1)]
+    df = _read(tmp_path, ("Versuch,a,b,y\n" + "".join(",".join(map(str, r)) + "\n" for r in rows)).encode())
+    for role, there in (("param", True), ("id", False)):
+        q = {"roles": {**_roles(df), "Versuch": role}, "goal": {"column": "y", "direction": "min"}, "conditions": []}
+        p = prepare(df, q)
+        assert any("Versuch has another value in every row" in x["text"] for x in conclusion(p, answer(p, q), q)["noticed"]) == there

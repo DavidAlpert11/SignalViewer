@@ -619,7 +619,7 @@ export const he: typeof en = {
   raShow: "להראות", raMark: "להראות על המפה: {what}. לסימון שם יש אותו מספר",
   raNext: "הלאה: {step}",
   raStep_look: "ההקלטה", raStep_map: "מפה", raStep_navigation: "ניווט", raStep_sensors: "חיישנים", raStep_guidance: "הנחיה", raStep_control: "בקרה",
-  raStep_actuators: "מפעילים", raStep_mixer: "מיקסר", raStep_sixdof: "המודל",
+  raStep_actuators: "מפעילים", raStep_mixer: "מיקסר", raStep_sixdof: "המודל", raStep_report: "הדוח",
   gncChainDone: "ההקלטה נבדקה: לשונית לכל שלב",
   gncChainReport: "הדוח עם הטבלה המסכמת",
   gncGuidance: "הנחיה",

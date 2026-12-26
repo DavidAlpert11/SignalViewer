@@ -302,7 +302,7 @@ export interface RunMark { /** the place itself, not where the vehicle was */ ai
 export interface StageCard { ok: string; cols: string[]; rows: { cells: string[]; off: boolean; ids: string[]; t: number | null }[]; foot: string }
 /** The one list of what stands out in a recording (backend/app/departures.py `listed`); `flags`: the recording's own flags
  *  (RunOverview.flags, by place) one of its items says */
-export interface Standouts { n: number; flags: number[];
+export interface Standouts { n: number; flags: number[]; /** every signal the list speaks of, also beside another */ named?: string[];
   items: { id: string; kind: string; text: string; short: string; t0: number | null; t1: number | null; at: number | null; spans: [number, number][]; signals: string[]; also: string[]; stage: string }[] }
 export interface RunLine { meanwhile?: string; mark?: RunMark | null; list?: Standouts; head: string; /** the largest finding alone; "" when nothing was found */ short: string; lead: string; brief: string; n: number; /** what the recording holds that is no fault */ notes?: { text: string; t0: number | null; signal: string }[]; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null;
   nav?: Compared }
@@ -330,7 +330,7 @@ export interface RunAnswer extends Compared {
     /** "Nothing stands out." where there is no departure; how the recording ended (in the air, before a waypoint); the stages it has nothing of */
     none?: string; note?: string; meanwhile?: string; absent?: string; list?: Standouts; cards?: Record<string, StageCard>;
     /** each step's own part of the same list; `stage`: the first departure's step */
-    stage?: string; stages?: Record<string, { head: string; short: string; rest: string[] }> };
+    stage?: string; stages?: Record<string, { head: string; short: string; rest: string[]; /** the next one of it, whole: it is on the same plots */ beside?: string }> };
 }
 
 export interface ReportScan {
@@ -630,7 +630,7 @@ const dataTogether = batcher<Series>(async (signals, x0, x1, points, signal) =>
 
 /** The sentences of the server's answers have the marks they are drawn with in them (backend/app/departures.py iso): they come in plain,
  *  the marks kept for the drawing - a hint or a title made of one is saved. By the keys that hold sentences; an id, a name, a path is as it is. */
-const SENTENCES = new Set(["text", "short", "head", "lead", "brief", "looked", "against", "ok", "foot", "cells", "cols", "what", "said", "usual", "more", "hint", "meanwhile", "absent", "near", "note", "came", "title", "size", "line", "lines", "rest", "why"]);
+const SENTENCES = new Set(["beside", "text", "short", "head", "lead", "brief", "looked", "against", "ok", "foot", "cells", "cols", "what", "said", "usual", "more", "hint", "meanwhile", "absent", "near", "note", "came", "title", "size", "line", "lines", "rest", "why"]);
 const sentences = <T>(x: T): T => plainWords(x, SENTENCES);
 
 export const api = {
@@ -1160,6 +1160,8 @@ export interface HealthFinding {
   spans: [number, number][]; signals: string[];
   /** a warning about what the one list of findings does not call unusual: worth knowing, no more */
   calm?: boolean;
+  /** ... and a detail of a finding above: counted there */
+  said?: boolean;
   /** RC4: a profile's result ("rule") as the check gave it - to say its sentence in the page's language */
   req?: { status: string; message?: string; violations?: number; first?: number; worst?: number; worstT?: number };
 }

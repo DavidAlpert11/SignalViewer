@@ -624,7 +624,7 @@ export const en = {
   raShow: "Show it", raMark: "Show {what} on the map: its mark there has this number",
   raNext: "Next: {step}",
   raStep_look: "the recording", raStep_map: "the map", raStep_navigation: "navigation", raStep_sensors: "sensors", raStep_guidance: "guidance", raStep_control: "control",
-  raStep_actuators: "actuators", raStep_mixer: "the mixer", raStep_sixdof: "the model",
+  raStep_actuators: "actuators", raStep_mixer: "the mixer", raStep_sixdof: "the model", raStep_report: "the report",
   gncChainDone: "The recording was checked: a tab per stage",
   gncChainReport: "The report with the final table",
   gncGuidance: "Guidance",

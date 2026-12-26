@@ -82,6 +82,7 @@ export const he: typeof en = {
   usedRemembered: "{name}: נפתח עם הגדרות הייבוא שנשמרו לתיקייה הזו",
   forget: "שכחה",
   notFound: "לא נמצא",
+  cursorValueHint: "הערכים שליד השמות הם במיקום הסמן (T1), לא מתחת למצביע",
   hoverValue: "ערך מתחת למצביע (מהנקודות המוצגות)",
   deltaHint: "בין הסמנים: הערך בסמן 2 פחות הערך בסמן 1",
   baseTag: "בסיס",

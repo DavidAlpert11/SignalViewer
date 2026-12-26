@@ -1359,3 +1359,85 @@ def test_a_choice_that_breaks_the_limit_is_never_called_good():
             assert not re.search(r"✓ (is good|stays good)|(^|\W)Solid: all|On a single value: |Sensitive: ", x) or "★" in x[:3], (seed, x[:300])
         assert now["stands"] == "fails" and c["chosen"]["state"] == "counted" and c["head"]["mark"] == "chosen", (seed, now)
     assert failed > 20
+
+
+def test_the_marks_of_the_picture_are_the_sentences_own(monkeypatch):
+    """"We choose flow 10: 1135", and the picture's "✓ 1058" on the closest one, at 12.5. Random tables, limits that some or none meet, any combination chosen: the
+    picture's ✓ and ★ stand where the sentence says, with its number."""
+    from app.boss_file import words
+    from svcore.sweep import boss_page, boss_picture
+    drawn = []
+    real = boss_picture.draw_xy
+    monkeypatch.setattr(boss_picture, "draw_xy", lambda p, *a: drawn.append(p) or real(p, *a))
+    seen = {"none met": 0, "chosen is the closest": 0, "chosen is the best": 0}
+    for seed in range(150):
+        g = random.Random(seed)
+        rows = [{"a": a, "b": b, "y": round(g.uniform(1, 10), 2)} for a in range(g.choice([2, 3, 4])) for b in range(g.choice([1, 2]))]
+        pick, way = g.choice([*rows, None]), g.choice(["min", "max"])
+        q = {"roles": {"a": "param", "b": "param", "y": "output"}, "goal": {"column": "y", "direction": way},
+             "conditions": [{"column": "y", "op": "<=" if way == "min" else ">=", "value": g.choice([.5, 5, 9] if way == "min" else [11, 5, 2]), "mode": "all"}] if g.random() < .85 else [],
+             **({"chosen": {"set": {"a": pick["a"], "b": pick["b"]}, "why": "w"}} if pick else {})}
+        p = prepare(pd.DataFrame(rows), q)
+        an = answer(p, q)
+        c = conclusion(p, an, q)
+        drawn.clear()
+        boss_page.page(p, an, q, c, words("en"), "en").html()
+        if not drawn:
+            continue
+        marks, now, best = drawn[0].marks, c["chosen"] and c["chosen"]["now"], c["best"]
+        mine = [m for m in marks if m.kind == "check" or m.text.startswith("✓")]
+        about = (seed, q, [(m.kind, m.x, m.y, m.text) for m in marks])
+        assert len(mine) == (1 if pick else 0), about
+        if pick:
+            assert mine[0].y == pytest.approx(pick["y"]) and mine[0].text.removeprefix("✓ ") == f"{pick['y']:g}" and mine[0].x in (pick["a"], pick["b"]), about
+            near = c["closest"]
+            seen["chosen is the closest"] += bool(near and near["set"] == now["set"])
+            seen["chosen is the best"] += bool(best and best["set"] == now["set"])
+        for m in marks:
+            if m.kind == "star":
+                assert best and m.y == pytest.approx(best["goal"]), about
+            if m.kind == "open":
+                assert c["closest"] and m.y == pytest.approx(an["data"]["#goal"][c["closest"]["set"]]), about
+        seen["none met"] += not best
+    assert min(seen.values()) >= 5, seen
+
+
+def test_beside_a_bound_is_run_and_may_be_better():
+    """"None of the 3 one step away was run": all three were - 5.1, 4.2 and "<1", which is surely better than the star's 2."""
+    def of(cells, way="min", limit=None, chosen=None):
+        df = pd.DataFrame([{"a": a, "b": b, "y": x} for (a, b), x in cells.items()])
+        at = [[i, x[0], float(x[1:])] for i, x in enumerate(df["y"]) if isinstance(x, str)]
+        df["y"] = [np.nan if isinstance(x, str) else x for x in df["y"]]
+        df.attrs["bounds"] = {"y": at}
+        q = {"roles": {"a": "param", "b": "param", "y": "output"}, "goal": {"column": "y", "direction": way}, "conditions": [{"column": "y", "op": limit[0], "value": limit[1], "mode": "all"}] if limit else [],
+             **({"chosen": {"set": {"a": chosen[0], "b": chosen[1]}, "why": "w"}} if chosen else {})}
+        p = prepare(df, q)
+        return conclusion(p, answer(p, q), q)
+    base = {(1, 1): 5.1, (1, 2): 2.0, (1, 3): "<1", (2, 1): 4.8, (2, 2): 4.2, (2, 3): 3.3}
+    text = lambda c: " ".join([c["head"]["title"]["text"], *(x["text"] for x in c["head"]["lines"]), *(x["text"] for x in c["head"]["notes"]), (c["chosen"] or {"said": {"text": ""}})["said"]["text"]])     # noqa: E731
+    c = of(base)
+    assert "was run" not in text(c).replace("were run", "") and "3 of the 3 one step away were run" in text(c) and "below 1" in text(c), text(c)
+    assert "is better than ★" in text(c), text(c)                  # (whatever it is, it is under 2)
+    assert "may be better than ★" in text(of({**base, (1, 3): "<4"})), text(of({**base, (1, 3): "<4"}))
+    for worse in (">3", ">2"):
+        assert "better than ★" not in text(of({**base, (1, 3): worse})), worse
+    assert "may be better than ★" in text(of({**base, (1, 3): ">1"}))
+    assert "is better than ★" in text(of({**base, (1, 1): ">9"}, "max")) and "may be better" in text(of({**base, (1, 1): "<9"}, "max"))
+    assert "is better than ★" in text(of(base, limit=("<=", 6)))      # (a limit it meets changes nothing of that)
+    c = of(base, chosen=(1, 2))                                      # the chosen one is the star: not "nothing is better"
+    assert "Nothing found since is better" not in text(c) and "also the best" not in text(c) and "better" in text(c), text(c)
+
+
+def test_the_places_are_numbered_as_the_ranking_is():
+    """The list beside the picture called 82.67 the third and 86.2 the fourth; the ranking the other way round."""
+    moved = 0
+    for seed in range(120):
+        g = random.Random(seed)
+        df = pd.DataFrame([{"a": a, "b": b, "y": round(g.uniform(0, 10), 2)} for a in range(5) for b in range(4)])
+        q = {"roles": {"a": "param", "b": "param", "y": "output"}, "goal": {"column": "y", "direction": "min"}, "conditions": [{"column": "y", "op": "<=", "value": 5, "mode": "all"}]}
+        p = prepare(df, q)
+        c = conclusion(p, answer(p, q), q)
+        ranks = [x["rank"] for x in c["places"]]
+        assert ranks == sorted(ranks) and [x["n"] for x in c["places"]] == list(range(1, len(ranks) + 1)), (seed, ranks)
+        moved += c["lead"] is not None
+    assert moved > 10

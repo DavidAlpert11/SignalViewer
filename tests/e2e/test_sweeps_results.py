@@ -420,3 +420,66 @@ def test_a_person_may_choose_one_that_fails_and_it_is_never_called_good(pg, tmp_
     said = plain(pg.locator(".sw-flow[data-flow=results]").inner_text())
     assert "does not meet the limit" in said and "is good" not in said and "stays good" not in said and "Solid" not in said, said[:900]
     _close_studies(pg)
+
+
+def test_the_pictures_tick_is_on_the_one_that_was_chosen(pg, tmp_path):
+    """"We choose flow 10: 1135" and "✓ 1058" in the picture, on the closest at 12.5. Tables, limits and choices at random: the mark stands over the chosen one's own
+    value of the input, and says its number - and a cell "<1" beside the star is one that was run, and is better."""
+    import random
+
+    from test_sweeps_flow import _idle, _to_sweeps
+    from test_sweeps_ready_tables import _close_studies, _open_table
+    _to_sweeps(pg)
+    _close_studies(pg)
+    for seed in range(6):
+        g = random.Random(seed)
+        rows = [(x, round(g.uniform(2, 9), 2)) for x in (10, 20, 30, 40)]
+        pick, limit = g.choice(rows), g.choice([1, 1, 5])
+        (tmp_path / f"m{seed}.csv").write_text("flow,cost\n" + "".join(f"{x},{y}\n" for x, y in rows))
+        _open_table(pg, tmp_path, f"m{seed}.csv")
+        pg.wait_for_function("(n) => { const s = window.__svSweeps.state(); return s.studies[s.active].name.startsWith(n); }", arg=f"m{seed}")
+        pg.evaluate("""([limit, flow]) => { window.__svSweeps.state().updateGoal({ conditions: [{ column: 'cost', op: '<=', value: limit, mode: 'all' }], optimize: [{ column: 'cost', direction: 'min', weight: 1 }] });
+            window.__svSweeps.ask({ chosen: { set: { flow }, why: 'w' } }); }""", [limit, pick[0]])
+        _idle(pg)
+        pg.locator(".sw-step-btn[data-step='results']").click()
+        said_ = f"{pick[1]:g}"
+        pg.wait_for_selector("[data-testid=sw-picture] svg", state="attached")
+        pg.wait_for_function("(v) => [...document.querySelectorAll('[data-testid=sw-picture] svg text')].some((x) => x.textContent.replace('✓ ', '') === v)", arg=said_)
+        seen = pg.evaluate("""() => { const t = [...document.querySelectorAll('[data-testid=sw-picture] svg text')], m = [...document.querySelectorAll('[data-testid=sw-picture] [data-mark=check]')];
+            return { ticks: t.map((x) => [x.textContent, +x.getAttribute('x')]), marks: m.map((x) => +x.getAttribute('cx')) }; }""")
+        of = [(s.replace("✓ ", ""), x) for s, x in seen["ticks"] if s.startswith("✓ ")] or [(said_, x) for x in seen["marks"]]
+        at = [x for s, x in seen["ticks"] if s == str(pick[0])][-1]          # (the last: a number of the axis beside it may be the same)
+        assert len(of) == 1 and of[0][0] == said_ and abs(of[0][1] - at) < 1.5, (seed, pick, rows, limit, seen)
+    (tmp_path / "bound.csv").write_text("a,b,noise\n1,1,5.1\n1,2,2.0\n1,3,<1\n2,1,4.8\n2,2,4.2\n2,3,3.3\n")
+    _open_table(pg, tmp_path, "bound.csv")
+    pg.wait_for_function("() => { const s = window.__svSweeps.state(); return s.studies[s.active].name === 'bound.csv'; }")
+    pg.evaluate("window.__svSweeps.state().updateGoal({ optimize: [{ column: 'noise', direction: 'min', weight: 1 }] })")
+    _idle(pg)
+    pg.locator(".sw-step-btn[data-step='results']").click()
+    pg.wait_for_selector("[data-testid=sw-picture] svg", state="attached")
+    pg.wait_for_function("() => document.querySelector('.sw-flow[data-flow=results]').innerText.includes('better than')")
+    text = plain(pg.locator(".sw-flow[data-flow=results]").inner_text())
+    assert "a combination known only as <1 is better than ★" in text and "None of the" not in text, text[:700]
+    _close_studies(pg)
+
+
+def test_two_files_picked_when_one_is_open_already(pg, tmp_path):
+    """The other one was dropped without a word."""
+    from test_sweeps_flow import _to_sweeps
+    from test_sweeps_ready_tables import _close_studies, _open_table
+    for n in ("one", "two"):
+        (tmp_path / f"{n}.csv").write_text("a,y\n1,2\n2,3\n3,1\n")
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _open_table(pg, tmp_path, "one.csv")
+    pg.evaluate("window.__svSweeps.ask({ chosen: { set: { a: 2 }, why: 'mine' } })")
+    _bar_menu(pg, "Open", "Open a table")
+    goto_folder(pg, str(tmp_path))
+    pg.locator(".dialog .fs-row", has_text="one.csv").click()
+    pg.locator(".dialog .fs-row", has_text="two.csv").click(modifiers=["Control"])
+    pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_function("() => window.__svSweeps.state().studies.length === 2")
+    got = pg.evaluate("window.__svSweeps.state().studies.map((s) => [s.name, s.tables.length, s.question.chosen?.why ?? ''])")
+    assert sorted(got) == [["one.csv", 1, "mine"], ["two.csv", 1, ""]]
+    pg.wait_for_function("() => window.__sv.state().toasts.some((x) => x.text.includes('tab of its own'))")
+    _close_studies(pg)

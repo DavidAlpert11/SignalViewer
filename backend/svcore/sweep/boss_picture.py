@@ -137,7 +137,7 @@ def picture(a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], t: Callable
     if "#goal" not in d or not (q.get("goal") or {}).get("column") or not c.get("places") and c.get("state") not in ("none_holds", "unranked"):
         return None
     y = np.array(d["#goal"], dtype=float)
-    under = {int(x["set"]): x for x in c.get("only_known") or []}          # (known only as "< 0.05": drawn there, and written so)
+    under = {int(x["set"]): x for x in c.get("only_known") or [] if x["column"] == q["goal"]["column"]}          # (known only as "< 0.05": drawn there, and written so)
     for i, k in under.items():
         y[i] = k["x"]
     ok = np.asarray(d["#holds"], dtype=float) if q.get("conditions") else np.full(len(y), -1.0)
@@ -145,7 +145,9 @@ def picture(a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], t: Callable
     open_ = none or open_star(c)
     grey = c["state"] == "luck"
     places, now = c.get("places") or [], (c.get("chosen") or {}).get("now")
-    mine = now if now and places and now["set"] != places[0]["set"] else None
+    # (the one the marks may be of besides the chosen: the best, else the closest)
+    main = places[0]["set"] if places else (c.get("closest") or {}).get("set") if none else None
+    mine = now if now and now["set"] != main else None
     tick = "✓ " if now and not mine else ""
     ytext = t("rvAxisJudged", c=label, judge=judge) if judge else label
     goal = q["goal"]["column"]
@@ -199,10 +201,10 @@ def picture(a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], t: Callable
             lines = [line(own, star=True, plain=open_ and not now)] if own else []
     marks = [star(float(x[places[0]["set"]]), float(y[places[0]["set"]]))] if places else []
     if mine and np.isfinite(y[mine["set"]]):
-        marks.append(Mark("check", float(x[mine["set"]]), float(y[mine["set"]]), number(float(y[mine["set"]]))))
+        marks.append(Mark("check", float(x[mine["set"]]), float(y[mine["set"]]), under[mine["set"]]["text"] if mine["set"] in under else number(float(y[mine["set"]]))))
     if none and c.get("closest"):
         marks.append(star(float(x[c["closest"]["set"]]), float(y[c["closest"]["set"]])))
-    marks += [Mark("bound", float(x[i]), float(y[i]), k["text"] if len(under) <= BOUNDS_SAID else "") for i, k in under.items()]
+    marks += [Mark("bound", float(x[i]), float(y[i]), k["text"] if len(under) <= BOUNDS_SAID else "") for i, k in under.items() if not mine or mine["set"] != i]
     # a value that was asked and has no result at all: "did not come back", not a gap nobody sees
     has = np.unique(x[np.isfinite(y)])
     lost = [float(v) for v in np.unique(x[np.isfinite(x)]) if v not in has]

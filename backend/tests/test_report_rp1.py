@@ -68,7 +68,7 @@ def test_a2_the_first_page_says_what_went_wrong_most(tmp_path):
     assert "**The recording ends 12 m from the target**, still closing." in top and "**Not checked:**" in top
     for gone in ("not numbers", "NaN", "of flight", "gdn.acc_y"):                        # guidance is off in MANUAL: how it works, no finding
         assert gone not in top, gone
-    ref = md.split("## Reference")[1]
+    ref = md.split("## Details")[1]
     assert "| Model data | aero.Cnb | ⚠ off |" in ref and "No command in MANUAL, ATT_HOLD: gdn.acc_y_cmd, gdn.acc_y" in ref
     he = plain(_doc(tmp_path, "# T\n\n[[bottomline]]\n\n## שרשרת\n\n[[gaps]]\n", [os.path.join(EX, "gnc_end_to_end", "mission_run.csv")], "he.md", "he"))
     assert "1. **נקודת ציון 3 נחלפה במרחק 150 מ׳**" in he.split("\n## ")[0]
@@ -128,8 +128,8 @@ def test_several_runs_observations_are_one_table(tmp_path):
 
 def test_a_flight_report_is_the_answer_first_and_what_is_looked_up_behind(tmp_path):
     md = _auto(tmp_path, [COPTER])
-    order = ["*Automatic - not reviewed*", "**No limit was given**", "1. **", "**Not checked:**", "**At a glance:**", "## Departures and what came with them", "## What happened, in time order",
-             "## Commanded vs actual", "## Reference", "### Which part is off", "### What the automatic checks found", "### The scenario", "**MODE.Mode** - 6 stretches", "### The recording's statistics",
+    order = ["*Automatic - not reviewed*", "**No limit was given**", "1. **", "**Not checked:**", "**At a glance:**", "## Departures and what came with them", "## Details", "### What happened, in time order",
+             "### Commanded vs actual", "### Which part is off", "### What the automatic checks found", "### The scenario", "**MODE.Mode** - 6 stretches", "### The recording's statistics",
              "### How it was checked", "**Profile (suggested): Multirotor drone**", "**Checked against:**", "**Configuration**", "**Report** `TR-",
              "**Reproduce:**", "**Reviewed by:**"]
     assert [md.index(x) for x in order] == sorted(md.index(x) for x in order)

@@ -837,7 +837,7 @@ def _run_moments(p: Part, rids: List[str], o: Dict):
         from app.validity import active_window
         win = active_window(st, rid)
         if win and win["how"] == "airborne" and rows:
-            kinds.append("air")
+            kinds.append("air" if win["t1"] < end - 1.0 else "up")          # (it may end in the air)
             rows.append((win["t0"], M["takeoff"], ""))
             if win["t1"] < end - 1.0:
                 rows.append((win["t1"], M["landing"], ""))

@@ -120,16 +120,16 @@ class _Head:
         if k["near"]:
             code = "h_on" if not k["left"] else "h_near_goal" if k["column"] == self.goal else "h_near"
             return said(code, column=k["column"], limit=k["limit"], **({} if code == "h_on" else {"left": abs(k["left"])}), **({"then": k["value"]} if code == "h_near" else {}))
-        return said("h_lim_least" if k["op"] in (">", ">=") else "h_lim_most", column=k["column"], then=k["value"], limit=k["limit"])
+        return said("h_lim_least" if k["op"] in (">", ">=") else "h_lim_most", column=k["column"], then=k.get("shown") or k["value"], limit=k["limit"])
 
     def goals(self, i: int) -> List[Dict[str, Any]]:
         if not self.goal:
             return []
+        d, only = self.a["data"], {m["name"]: m.get("bounds") or {} for m in self.a["columns"] if m["group"] == "goal"}
         if not self.many:
-            only = next((x["text"] for x in self.c.get("only_known") or [] if x["set"] == i), None)
-            return [said("h_val", goal=self.goal, then=only or _py(self.y[i]))]
-        d = self.a["data"]
-        return [said("h_val", goal=str(o["column"]), then=_py((self.y if not k else d[f"#obj{k}"])[i])) for k, o in enumerate(self.q["objectives"]) if not k or f"#obj{k}" in d]
+            return [said("h_val", goal=self.goal, then=only.get("#goal", {}).get(str(i)) or _py(self.y[i]))]
+        return [said("h_val", goal=str(o["column"]), then=only.get(f"#obj{k}" if k else "#goal", {}).get(str(i)) or _py((self.y if not k else d[f"#obj{k}"])[i]))
+                for k, o in enumerate(self.q["objectives"]) if not k or f"#obj{k}" in d]
 
     def turns(self, x: Dict[str, Any]) -> List[Optional[Dict[str, Any]]]:
         """An assumption that turns out otherwise, then each limit nearly reached - of this place itself."""
@@ -201,10 +201,9 @@ class _Head:
 
     def below(self, xs: List[Dict[str, Any]], code: str) -> List[Dict[str, Any]]:
         out = []
-        for low in (True, False):
-            of = [x["x"] for x in xs if x["below"] is low]
-            if of:
-                out.append(said(f"{code}_{'below' if low else 'above'}" + ("" if self.conds else "_free"), k=len(of), goal=self.goal, then=max(of) if low else min(of)))
+        for col, low in dict.fromkeys((x["column"], x["below"]) for x in xs):
+            of = [x["x"] for x in xs if (x["column"], x["below"]) == (col, low)]
+            out.append(said(f"{code}_{'below' if low else 'above'}" + ("" if self.conds else "_free"), k=len(of), goal=col, then=max(of) if low else min(of)))
         return out
 
     def unranked(self) -> Dict[str, Any]:
@@ -371,8 +370,12 @@ class _Head:
         if lead and not self.mine():
             code = "h_lead_free" if lead["cost"] <= 1e-12 else "h_lead_max" if self.max else "h_lead_min"
             return {"title": said(f"{code}_{x['stands']}", goal=self.goal, then=x["goal"], then2=lead["solid"]["goal"]), "mark": "star",
-                    "lines": [_line([said("h_set", set=_set(y["values"])), *(self.limit(k) for k in self.limits(y["set"])), self.beside(y), *self.turns(y)], "star" if y["star"] else y["n"], y["set"]) for y in (x, lead["solid"])]}
-        return {**s, "mark": "star", "lines": [_line([*self.value(x["set"]), self.same(x["set"]), free, *self.turns(x)]), _line([x["said"]])]}
+                    "lines": [_line([said("h_set", set=_set(y["values"])), *(self.limit(k) for k in self.limits(y["set"])), self.beside(y), self.rival(y["set"], "*") if y["star"] else None, *self.turns(y)], "star" if y["star"] else y["n"], y["set"]) for y in (x, lead["solid"])]}
+        return {**s, "mark": "star", "lines": [_line([*self.value(x["set"]), self.same(x["set"]), free, self.rival(x["set"], "*"), *self.turns(x)]), _line([x["said"]])]}
+
+    def rival(self, i: int, n: str) -> Optional[Dict[str, Any]]:
+        """One known only by a bound that is, or may be, better than set i (the best, or the chosen one)."""
+        return (self.c.get("rivals") or {}).get((i, n))
 
     def same(self, i: int) -> Optional[Dict[str, Any]]:
         """The others that give the very same: the first of equals is not "the" best."""
@@ -410,7 +413,7 @@ class _Head:
             if base.get("title_set") is not None:           # (a best that is not final)
                 second = _line([said("h_other_open", set=_set(best["values"])), *base["lines"][-1]["parts"]], "none", best["set"]) if best["set"] != x["set"] else base["lines"][-1]
         elif best["set"] == x["set"]:
-            first["parts"].insert(1, said("h_is_best"))
+            first["parts"].insert(1, self.rival(x["set"], "chosen") or said("h_is_best"))
             first["parts"] = [y for y in first["parts"] if not y["code"].startswith(("h_beside", "h_unknown"))]
             second = base["lines"][-1]
         elif not x["measured"]["all"]:                     # (never its one wind against another's worst of three)

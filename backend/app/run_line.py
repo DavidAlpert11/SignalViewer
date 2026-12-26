@@ -117,7 +117,8 @@ def _found(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     kept = d["items"]
     n_num = sum(1 for s in lr.run.signals.values() if not s.labels)
     looked = w["looked"].format(k=min(ov["scanned"], n_num), n=n_num) + w["not"]
-    notes = _notes(store, rid, ov, w)
+    about = {n for q in kept for x in [q, *q["with"]] for n in x["signals"]}      # what the list speaks of is no "no fault"
+    notes = _notes(store, rid, {**ov, "notes": [x for x in ov.get("notes") or [] if x["signal"] not in about]}, w)
     holds = w["holds"].format(list="; ".join(x["text"] for x in notes)) + " " if notes else ""
     from app.run_gaps import run_gaps
     tied = run_gaps(store, rid, lang)

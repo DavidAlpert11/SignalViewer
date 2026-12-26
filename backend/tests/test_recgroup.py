@@ -156,6 +156,16 @@ def test_suggest_in_one_folder_splits_the_scenarios(tmp_path):
     assert recgroup.suggest(fs2)["groups"] == []
 
 
+def test_two_whole_runs_are_no_parts_of_one_recording():
+    """ "2 files look like they go together" was asked of a missile's shot and an aeroplane's flight: shot_17.csv, shot_18.csv."""
+    whole = ["sixdof", "navigation", "guidance", "actuators"]
+    f = lambda i, name, end, names, stages: {"id": i, "name": name, "path": "/x/" + name, "start": 0, "end": end, "names": names, "stages": stages}      # noqa: E731
+    assert recgroup.suggest([f("a", "shot_17.csv", 14, ["p.x", "n.x"], whole), f("b", "shot_18.csv", 230, ["s.lat", "i.lat"], whole + ["control"])])["groups"] == []
+    assert recgroup.suggest([f("a", "shot_17.csv", 14, ["p"], []), f("b", "shot_18.csv", 14, ["q"], [])])["groups"] == []
+    assert recgroup.suggest([f("a", "bench_a.csv", 100, ["m.lat", "g.x"], whole), f("b", "bench_b.csv", 100, ["s.lat", "i.lat"], whole)])["groups"] == []
+    assert len(recgroup.suggest([f("a", "mission_nav.csv", 100, ["n.lat"], ["navigation"]), f("b", "mission_ctrl.csv", 100, ["c.p"], ["control"])])["groups"]) == 1
+
+
 EXAMPLE = os.path.join(ROOT, "examples", "gnc_split")
 
 

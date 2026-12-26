@@ -209,7 +209,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "navJumps": "jumps in position its motion does not explain: {n}×, first at {t} s, up to {v} m - a reset or a glitch taken in",
         "navApart": "the {n} solutions went up to {max} m apart, at {t} s - usual between them: {usual} m",
         "navErr": "off the truth by more than {lim} m: up to {max} m, from {t0} s",
-        "navcheck": "{check}: {n}×, from {t0} s, by up to {max} {unit}",
+        "navcheck": "{check}: {n}×, from {t0} s, by up to {max} {unit} (averaged over 1 s)",
         "insFar": "the IMU + GPS track goes up to {max} m from it (at {t} s)",
         "noImu": "no IMU - its consistency with the IMU not checked",
         "insAlone": "the IMU integrated alone (no GPS) from this solution's start is {h} m off after {ht} s and beyond {lim} m after {within} s - as an accelerometer bias of {bias} m/s² would drift (an observation: dead reckoning always drifts)",
@@ -388,7 +388,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "navJumps": "קפיצות במיקום שהתנועה לא מסבירה: {n} פעמים, הראשונה ב-{t} ש', עד {v} מ' - איפוס או תקלה שנקלטה",
         "navApart": "{n} הפתרונות התרחקו עד {max} מ' זה מזה, ב-{t} ש' - רגיל ביניהם: {usual} מ'",
         "navErr": "רחוק מהאמת יותר מ-{lim} מ': עד {max} מ', מ-{t0} ש'",
-        "navcheck": "{check}: {n} פעמים, מ-{t0} ש', עד {max} {unit}",
+        "navcheck": "{check}: {n} פעמים, מ-{t0} ש', עד {max} {unit} (בממוצע על שנייה)",
         "insFar": "מסלול ה-IMU + GPS מתרחק ממנו עד {max} מ' (ב-{t} ש')",
         "noImu": "אין IMU - העקביות מול ה-IMU לא נבדקה",
         "insAlone": "ה-IMU מוכלל לבדו (בלי GPS) מנקודת ההתחלה של הפתרון הזה רחוק {h} מ' אחרי {ht} ש', ויוצא מעבר ל-{lim} מ' אחרי {within} ש' - כמו שהטיה של {bias} מ'/ש'² במד התאוצה הייתה סוחפת (תצפית: ניווט עיוור תמיד נסחף)",
@@ -588,7 +588,10 @@ def doc_chain(p: Part, rid: str, lang: str, series: bool = False) -> Dict:
         return run_chain(p.store, rid, None, lang, series=series, profile=prof)
     key = ("chain", rid, lang, prof)
     if key not in memo:                                  # with the series: they serve a reader without them too
-        memo[key] = run_chain(p.store, rid, None, lang, series=True, profile=prof)
+        from app.reportparts_verdicts import doc_departures
+        from app.stage_cards import agree
+        memo[key] = run_chain(p.store, rid, None, lang, series=True, profile=prof)            # (as checked: the list is made of it)
+        memo[key] = agree(memo[key], doc_departures(p, rid), lang)
     return memo[key]
 
 
@@ -955,10 +958,12 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
                 continue
             if siblings and row["stage"] == "navigation" and row["status"] == "doubt" and rid not in siblings["marked"]:
                 continue
-            if row["status"] in ("error", "limit", "doubt"):
+            first = bool({"answer", "bottomline"} & set(p.doc_parts))      # its first page says the list of what stands out; a report written before is as it was
+            if row["status"] in ("error", "limit", "doubt") and not (row.get("listed") and first):      # (the list on its first page says it, once)
                 # an observation (spec ★ A2): ⚠, never ✖ - an element off its bound still ranks first
                 wv = next((v for _, v in row.get("why") or [] if isinstance(v, dict) and v.get("t0") is not None), None)
-                p.hl("warn", 20 if row["status"] == "error" else 5, ("%s · " % f if len(files) > 1 else "") + W["hl"].format(s=STAGE[L][row["stage"]], e=row["label"], w=row["text"]),
+                calm = first and row["status"] == "limit"          # the list of what stands out leaves it out: worth knowing, no warning beside "nothing stands out"
+                p.hl("info" if calm else "warn", 20 if row["status"] == "error" else 0.4 if calm else 5, ("%s · " % f if len(files) > 1 else "") + W["hl"].format(s=STAGE[L][row["stage"]], e=row["label"], w=row["text"]),
                      t=(float(wv["t0"]), float(wv.get("t1") or wv["t0"])) if wv else None, run=rid)
                 p.highlights[-1]["stage"] = row["stage"]         # RP-1: the opening ranks what flew before what describes the model
     if want in ("", "navigation", "table") and siblings:
@@ -973,7 +978,7 @@ SOUND = "\u2063"             # before a stage's answer that says nothing is off:
 def _answer(p: Part, r: Dict, s: str, many: bool) -> None:
     """GEN 8: a stage opens with its one answer and the small table that proves it (app/stage_cards.py) - the page's own words;
     everything else of the stage follows, closed in a page that folds."""
-    from app.departures import stage_head
+    from app.departures import beside, stage_head
     from app.reportparts_verdicts import doc_departures
     from app.stage_cards import cards
     d = doc_departures(p, r["runId"])
@@ -990,6 +995,8 @@ def _answer(p: Part, r: Dict, s: str, many: bool) -> None:
     head = own[1] + "." if own else card["ok"]
     if head:
         p.say(("" if own else SOUND) + "**%s**" % head)      # (its section's mark follows this sentence, not its table: reportdoc._fold)
+    if own and beside(d, s, p.lang):
+        p.say(beside(d, s, p.lang))
     if card["rows"]:
         p.say(table(card["cols"], [["**%s**" % c if x["off"] and not i else c for i, c in enumerate(x["cells"])] for x in card["rows"]]))
     if card["foot"]:

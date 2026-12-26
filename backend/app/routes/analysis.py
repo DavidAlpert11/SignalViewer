@@ -1291,10 +1291,12 @@ async def chain_check(req: ChainRequest):
         fail(404, f"No parameters file {req.model!r} - choose the model's .json, .csv or .m file again.")
     try:
         def work():
-            from app.departures import front
+            from app.departures import front, kept
+            from app.stage_cards import agree
             r = run_chain(store, req.runId, req.opts, req.lang, req.model, False, req.profile)
             if r.get("answer"):                          # the line over the map and the report's first screen: one answer (app/departures.py)
                 r["answer"]["front"] = front(store, req.runId, req.lang, r)
+                r = agree(r, kept(store, req.runId, req.lang), req.lang)
             return r
         return await heavy(work)
     except (KeyError, LoadError) as e:

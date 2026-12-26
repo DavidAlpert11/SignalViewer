@@ -166,7 +166,7 @@ export const he: typeof en = {
   rpReadyChain: "טיסה מקצה לקצה", rpReadyChainHint: "קודם המסלול, אחריו הניווט והחיישנים שלו, ההנחיה והבקרה, ומודל ה-6-DOF בסוף - כל שלב נבדק לבדו, כל פרק מתקפל - והטבלה המסכמת: איזה חלק חורג או מוגבל",
   rpTitleChain: "טיסה מקצה לקצה", rpFlightOne: "{name}: קובץ אחד", rpFlightJoined: "{name}: הקלטה אחת שחוברה מ-{n} קבצים ({files})", rpFlightSpan: "{t0} – {t1} ש' ({d})", rpFlightSecs: "{n} ש'", rpFlightMins: "{m}:{s} דק'",
   rpHTrajectory: "המסלול", rpTitleFlights: "{n} טיסות", rpHScenarios: "השוואת התרחישים", rpHTracksTogether: "המסלולים יחד", rpHSignalsDiffer: "הסיגנלים השונים ביותר", rpFlightsPick: "הטיסות בדוח *טיסה מקצה לקצה*", rpFlightsPickHint: "אילו מהטיסות הדוח המוכן טיסה מקצה לקצה בודק - כל אחת בפרק משלה, ואחריהן ההשוואה ביניהן", rpHTrack: "המסלול במרחב", rpHStates: "המצבים לאורכו", rpChainChecked: "איך נבדקו השלבים", rpIntroChain: "כתבו כאן מה הוטס או הודמה, ולמה. כל שלב שלהלן נבדק לבדו, על כל דגימה; חוג שאינו בשליטה במוד אינו נספר בו.",
-  rpHChainTable: "איזה חלק חורג או מוגבל - תצפיות", rpHReference: "לעיון - המספרים שמאחורי הדפים האלה",
+  rpHChainTable: "איזה חלק חורג או מוגבל - תצפיות", rpHReference: "פרטים - המספרים שמאחורי הדפים האלה",
   rpHMarked: "האירועים שסומנו כממצאים", rpMarkedHint: "בדיקות ▸ אירועים: ☆ על אירוע (או *סמן את האזהרות*) מביא אותו לכאן, עם הזמן שלו - כתבו לידו מה הוא אומר.",
   rdSplitLib: "רוחב הספרייה", rdSplitEd: "הטקסט מול התצוגה המקדימה", rdSplitHint: "גררו כדי לשנות את גודל החלוניות (← → עליה; לחיצה כפולה: כמו בהתחלה)",
   rpCatMessages: "הודעות (זרמי בתים)", rpFoundStreams: "{n} זרמי בתים עם הודעות", rpNoStreams: "אין זרם בתים עם הודעות חוזרות (סיגנל של בתים 0..255, או עמודות byte_0..byte_N).",

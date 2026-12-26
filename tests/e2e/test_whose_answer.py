@@ -92,9 +92,9 @@ def test_a_file_that_is_opened_brings_its_own_answer_and_nothing_mixes(pg, three
         _one(pg, n, 3)
         # Next leads through this recording's own steps
         for _ in range(8):
-            if not pg.locator(".run-answer .ra-next").count():
+            if not pg.locator(".run-answer .ra-next:not(.ra-report)").count():
                 break
-            pg.locator(".run-answer .ra-next").click()
+            pg.locator(".run-answer .ra-next:not(.ra-report)").click()
             pg.wait_for_timeout(400)
             _one(pg, n, 3)
     # Checks is of the recording on the screen
