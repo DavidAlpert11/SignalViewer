@@ -23,7 +23,7 @@ W: Dict[str, Dict[str, str]] = {
     "en": {
         "wp": "Waypoint {k} was passed {d} m away", "wp_others": "the others within {m} m", "wp_skip": "Waypoint {k} was skipped: {d} m at the nearest",
         "wp_believed": "guidance itself recorded {b} m to it at that moment", "wp_what": "waypoint {k} missed", "runs": "in {k} of {n} runs, the worst {run}", "runs1": "in 1 of {n} runs: {run}",
-        "loop": "{m} was up to {d} away from its command", "loop_usual": "usually within {u}", "loop_step": "a larger gap ({m}) only while it was answering a step of its command", "loop_what": "{m} away from its command",
+        "loop": "{m} was up to {d} away from its command", "stood_over": "{m} stood about {d} above its command", "stood_under": "{m} stood about {d} below its command", "loop_usual": "usually within {u}", "loop_step": "a larger gap ({m}) only while it was answering a step of its command", "loop_what": "{m} away from its command",
         "nav_usual": "{g} itself is usually off by {n} m", "nav_own": "usual between them: {n} m", "nav_what": "{o} away from {r}",
         "stand1": "{list} held its {edge} recorded value, {v}", "stand": "{list} held their largest recorded values", "max": "largest", "min": "smallest",
         "end1": "{list} stood at the end of its range, {v}", "end": "{list} stood at the end of their range",
@@ -55,7 +55,7 @@ W: Dict[str, Dict[str, str]] = {
     "he": {
         "wp": "נקודת ציון {k} נחלפה במרחק {d} מ׳", "wp_others": "האחרות בתוך {m} מ׳", "wp_skip": "נקודת ציון {k} דולגה: {d} מ׳ בקרוב ביותר",
         "wp_believed": "ההנחיה עצמה הקליטה באותו רגע {b} מ׳ אליה", "wp_what": "נקודת ציון {k} הוחמצה", "runs": "ב־{k} מתוך {n} ריצות, הגרועה {run}", "runs1": "ב־1 מתוך {n} ריצות: {run}",
-        "loop": "{m} התרחק עד {d} מהפקודה שלו", "loop_usual": "בדרך כלל בתוך {u}", "loop_step": "פער גדול יותר ({m}) היה רק בזמן התגובה למדרגה בפקודה", "loop_what": "{m} רחוק מהפקודה שלו",
+        "loop": "{m} התרחק עד {d} מהפקודה שלו", "stood_over": "{m} עמד כ־{d} מעל הפקודה שלו", "stood_under": "{m} עמד כ־{d} מתחת לפקודה שלו", "loop_usual": "בדרך כלל בתוך {u}", "loop_step": "פער גדול יותר ({m}) היה רק בזמן התגובה למדרגה בפקודה", "loop_what": "{m} רחוק מהפקודה שלו",
         "nav_usual": "{g} עצמו סוטה בדרך כלל ב־{n} מ׳", "nav_own": "הרגיל ביניהם: {n} מ׳", "nav_what": "{o} רחוק מ־{r}",
         "stand1": "{list} נשאר על הערך {edge} שהוקלט לו, {v}", "stand": "{list} נשארו על הערכים הקיצוניים שהוקלטו להם", "max": "הגדול ביותר", "min": "הקטן ביותר",
         "end1": "{list} עמד בקצה התחום שלו, {v}", "end": "{list} עמדו בקצה התחום שלהם",
@@ -356,11 +356,13 @@ def _gaps(m: _Maker) -> None:
             if any(c["signals"][0] == s and a - 1.0 <= q["at"] <= b + 2.0 for s, a, b in m.swept):
                 continue                                 # swept past what it can follow, on purpose: judged by its response (the chain's sweep)
             u = unit_in(m.store, m.rid, sig)
-            m.add(q["id"], "loop", w["loop"].format(m=iso(_bare(sig)), d=_with(num(q["peak"]), u)),
-                  [m.when(q["t0"], q["t1"], q["at"]), w["loop_usual"].format(u=_with(num(usual), u)) if usual > 0 else "",
+            stood = q.get("stood")
+            size = _with(num(abs(stood) if stood else q["peak"]), u)
+            m.add(q["id"], "loop", w["loop" if not stood else "stood_over" if stood > 0 else "stood_under"].format(m=iso(_bare(sig)), d=size),
+                  [m.when(q["t0"], q["t1"], None if stood else q["at"]), w["loop_usual"].format(u=_with(num(usual), u)) if usual > 0 else "",
                    # the largest error of all may be the one a step of the command makes by itself: said, or the table under it contradicts
-                   w["loop_step"].format(m=_with(num(c["most"]), u)) if c.get("most") and c["most"] > 1.01 * q["peak"] else ""], w["loop_what"].format(m=iso(_bare(sig))),
-                  q.get("times") or q["peak"] / (usual or c["level"] or 1.0), q["t0"], q["t1"], q["at"], _with(num(q["peak"]), u), c["signals"], stage=m.layer.get(sig, "control"), came=came, channel=c)
+                   w["loop_step"].format(m=_with(num(c["most"]), u)) if c.get("most") and c["most"] > 1.01 * q["peak"] and not stood else ""], w["loop_what"].format(m=iso(_bare(sig))),
+                  q.get("times") or q["peak"] / (usual or c["level"] or 1.0), q["t0"], q["t1"], q["t0"] if stood else q["at"], size, c["signals"], stage=m.layer.get(sig, "control"), came=came, channel=c)
         else:
             name = c["words"]["o"].strip("\u2068\u2069")
             n = next((x for x in nav.get("nav") or [] if x["name"] == name), None)

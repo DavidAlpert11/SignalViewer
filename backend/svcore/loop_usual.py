@@ -140,14 +140,18 @@ def own_spans(sp, ms, name: str, state: bool, spans: List[Dict[str, Any]], modes
     one rule for the chain, the events and the list of departures. A loop that never follows keeps the ones found."""
     from svcore import reportparts as rp
     ts, ys, tm, ym = (np.asarray(v, dtype=np.float64) for v in (*sp, *ms))
-    got = judge(tm, rp.command_at(ts, ys, tm, state), ym, rp.loop_angle_period(name, [ys, ym]))
+    given, period = rp.command_at(ts, ys, tm, state), rp.loop_angle_period(name, [ys, ym])
+    got = judge(tm, given, ym, period)
+    away = ym - given
+    if period:
+        away = (away + period / 2) % period - period / 2
     if got["off"]:
         return spans, got
     out = [s for s in spans if s["status"] == "inactive"]
     for q in [] if got["often"] else got["episodes"]:
         if any(s["t0"] <= q["at"] <= s["t1"] for s in out if s["status"] == "inactive"):
             continue
-        s = {"t0": q["t0"], "t1": q["t1"], "peak": q["err"], "tPeak": q["at"], "times": q["times"], "status": "error"}
+        s = {"t0": q["t0"], "t1": q["t1"], **(rp.gap_said(tm, away, q["t0"], q["t1"]) or {"peak": q["err"], "tPeak": q["at"]}), "times": q["times"], "status": "error"}
         if modes is not None and len(modes[0]):
             m = rp._mode_at(modes, np.array([q["at"]]))[0]
             s.update({"mode": m} if m is not None else {})
