@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawnPx, isLarger, poleOf, reachOf, ringSize, sceneOf, standsStill } from "./sceneSize";
+import { drawnPx, gapOf, isLarger, poleOf, reachOf, ringSize, sceneOf, standsStill } from "./sceneSize";
 import DOC from "../../tests/data/scene_size_cases.json";
 
 describe("INS-L: sizes that follow the scene (the same cases as backend/tests/test_scenesize.py)", () => {
@@ -36,6 +36,11 @@ describe("a vehicle drawn large never covers what is beside it", () => {
     expect(drawnPx(109, 3, 5)).toBe(14);
     expect(drawnPx(109, 3, 1)).toBe(109);
     expect(drawnPx(109, 150, 20)).toBe(150);
+  });
+  it("has one size for all the sources of one vehicle", () => {
+    const at = new Map([["truth", { x: 0, y: 0 }], ["ins", { x: 15, y: 0 }], ["wp", { x: 40, y: 0 }]]), one = new Set(["truth|ins", "ins|truth"]);
+    expect([gapOf("truth", at, one), gapOf("ins", at, one)]).toEqual([25, 25]);
+    expect(gapOf("truth", new Map([["truth", { x: 0, y: 0 }]]), one)).toBe(Infinity);
   });
   it("is said to be out of scale only when it is", () => {
     expect([isLarger(109, 3), isLarger(150, 150), isLarger(7, 6.5)]).toEqual([true, false, false]);

@@ -48,6 +48,17 @@ def reach_of(own: float, size: float, stated: Optional[float] = None) -> float:
     return stated if stated else min(own, size / 40) if size > 0 else own
 
 
+def drawn_px(base: float, true: float, gap: float) -> float:
+    """How large (px, across) a vehicle is drawn: large enough to be seen (`base`), smaller where something else is `gap` px from it, never under
+    its true size (frontend/src/sceneSize.ts drawnPx)."""
+    return max(true, base) if gap < 3 else max(true, min(base, max(14.0, 0.7 * gap)))
+
+
+def is_larger(px: float, true: float) -> bool:
+    """Drawn larger than it is: the picture says "not to scale"."""
+    return px > 1.15 * true
+
+
 TINT_PX = (110.0, 260.0)
 
 
