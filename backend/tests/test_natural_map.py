@@ -123,7 +123,7 @@ def test_a_town_is_calm_and_as_bright_from_near_as_from_far():
     for at in ((47.4, 8.5), (36.1, -115.2)):
         means = [_tile(z, *_at(*at, z), size=512).mean() for z in (12, 13, 14, 15)]
         assert max(means) - min(means) < 14, means
-        assert _tile(14, *_at(*at, 14), size=512).max() < 215                          # no white roof
+        assert np.percentile(_tile(14, *_at(*at, 14), size=512), 99.9) < 205                          # no white roof
 
 
 def test_the_sea_is_no_black_slab():

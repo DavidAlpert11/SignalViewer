@@ -52,7 +52,7 @@ to a metre there is always something as fine as a pixel (tiles of 512 pixels dow
 app draws on all cores but one, and keeps up to 300 MB of drawn tiles on the disk (the oldest go). It is shaded from the west, or from
 the east when the recording's own sun is there. Your own SRTM files (`~/.signalviewer/terrain`) give it real relief.
 
-On every picture of it stands *Illustrated ground: houses, streets, fields and trees are not real* - also in a clean one, a saved one and a report.
+On every picture of it stands *Illustrated ground: houses, streets, fields, trees are not real* - also in a clean one, a saved one and a report.
 
 **What a height above the ground rests on** (`basemap.ground_and_step`: the height, and how far apart the source's heights are): a pack or the
 bundled Israel grid (139 m; its surroundings 557 m), your own `.hgt` files (30 - 90 m), Terrain Tiles kept before, else the world's (3.7 km).

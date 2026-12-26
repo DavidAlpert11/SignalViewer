@@ -214,7 +214,7 @@ PAGE_STRINGS = {
            "coarse": "Only coarse heights here (one every {grid}) – allow the network or add elevation files in Settings for real relief.",
            "flat": "flat here – try ×2 or ×5", "terrain": "terrain heights: one every {grid}",
            "agl": "above ground", "aglCoarse": "above coarse terrain ({grid}), approximate", "groundCoarse": "coarse ground ({grid}), approximate",
-           "drawnGround": "Illustrated ground: houses, streets, fields and trees are not real",
+           "drawnGround": "Illustrated ground: houses, streets, fields, trees are not real",
            "display": "Display", "displayHint": "The flight display of the object the camera is on: attitude, speed, altitude, heading",
            "errs": "Error surface", "errsHint": "Between the two tracks of one vehicle (truth and a solution): coloured by their distance",
            "gs": "GS", "alt": "ALT",
