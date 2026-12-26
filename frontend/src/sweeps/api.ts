@@ -81,12 +81,12 @@ export interface SweepSummary {
 /** How a file is read, when a person says it: the row of the names (the first is 1), what a comma is, blanks as the value above them. */
 export interface HowRead { header?: number; decimal?: "," | "."; fill?: boolean; /** rows of the file that are runs, or none, whatever they look like */ keep?: number[]; drop?: number[];
   /** labels that differ by spaces and case are one; similar: by - and _ too */ join?: boolean; similar?: boolean; /** numbers that say nothing was measured */ missing?: number[]; /** the lines above the blocks as a column */ blocks?: boolean;
-  units?: Record<string, string>; cells?: Record<string, "numbers" | "words"> }
+  units?: Record<string, string>; cells?: Record<string, "numbers" | "words" | "yesno">; /** which of an Excel file's sheets */ sheet?: string }
 /** Where the file can be read in two ways: the question, each way and which is taken until it is answered. */
 export interface FileAsk { ask: Concluded; now: number; options: { say: Concluded; read: HowRead }[]; table?: string }
 /** The first rows of a file, to choose from. */
-export interface FileRows { path: string; files: string[]; rows: string[][]; header: number; units: number | null; read: HowRead; found: { filled?: { columns: string[]; cells: number }; blanks?: { columns: string[]; cells: number }; left?: { row: number; kind: string; first: string }[]; joined?: { column: string; to: string; was: string }[]; missing?: { column: string; value: number }[]; undressed?: { column: string; cell: string }[]; words?: { column: string; cell?: string }[]; as_words?: string[]; blocks?: { column: string } };
-  columns: string[]; units_of: Record<string, string>; /** the decimal mark it is read with */ decimal: string }
+export interface FileRows { path: string; files: string[]; rows: string[][]; header: number; units: number | null; read: HowRead; found: { filled?: { columns: string[]; cells: number }; blanks?: { columns: string[]; cells: number }; left?: { row: number; kind: string; first: string }[]; joined?: { column: string; to: string; was: string }[]; missing?: { column: string; value: number }[]; undressed?: { column: string; cell: string }[]; words?: { column: string; cell?: string }[]; as_words?: string[]; yesno?: string[]; sheets?: { n: number; name: string; names: string[] }; blocks?: { column: string } };
+  columns: string[]; units_of: Record<string, string>; /** the decimal mark it is read with */ decimal: string; /** the columns that say passed or failed */ verdicts: string[] }
 /** How a table was made, to make it again (a saved study): a file (with what was merged into it in
  *  place, before 2026-11-02), or tables merged into a new one. */
 export type TableRecipe =
@@ -296,7 +296,7 @@ export const sweepApi = {
     return r;
   },
   summary: (id: string, roles: Record<string, Role>, holdValues?: Record<string, (string | number)[]>,
-    edits?: { cells?: CellFix[]; rowFilter?: string; derived?: Derived[]; need?: string[] }) =>
+    edits?: { cells?: CellFix[]; rowFilter?: string; derived?: Derived[]; need?: string[]; /** the goal and the limits: a cell written "<0.05" may be judged by one */ judged?: object }) =>
     heavy<SweepSummary>("summary", { id, roles, ...(holdValues ? { holdValues } : {}), ...(edits ?? {}) })
       .then((r) => { noteRows(id, r.rowsAll ?? r.rows); return r; }),
   combine: (ids: string[], spec: MergeSpec, name: string) => call<SweepOpened>("/api/sweep/combine", { ids, ...spec, name }).then(opened),

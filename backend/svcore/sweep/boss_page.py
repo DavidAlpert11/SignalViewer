@@ -522,6 +522,7 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     lim = [] if number_ or not conds else [(_allowed(t, conds, q.get("combine") == "or", goal), False)]       # (no one number to tell them beside)
     lim += [(x, True) for x in out_said(t, on)]                          # "all 60 came back" is of those counted: what is left out may be better
     lim += [(t.parts([x]), True) for x in (head or {}).get("notes") or []]
+    lim += [(t.said(x), x["code"].startswith("n_text")) for x in c.get("noticed") or [] if x["code"].startswith(("n_bound", "n_text"))]          # (a cell that is no number: read as empty, or judged by its bound)
     if d and now is None and heads:                                      # J13: it is not among those counted now - said first, with what it was
         lim.insert(0, (heads[0], True))
     if d and len(heads) > 1:

@@ -121,7 +121,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
     })().catch((e) => { failed(); notifyError(e); }).finally(() => { reading = null; });
   };
   const ask = () => { window.clearTimeout(timer); askPending = true; timer = window.setTimeout(() => { askPending = false; get().evaluate(); }, 200); };
-  const readBy = (s?: Study) => (s ? [...s.question.conditions.map((c) => c.column), ...s.question.objectives.map((o) => o.column), s.question.goal?.column ?? ""].join("\n") : "");
+  const readBy = (s?: Study) => (s ? [...s.question.conditions.map((c) => `${c.column} ${s.tables?.some((x) => x.opened?.notNumbers) ? `${c.op} ${c.value}` : ""}`), ...s.question.objectives.map((o) => o.column), s.question.goal?.column ?? ""].join("\n") : "");
   const patchQ = (f: (q: Question) => Question) => {
     const was = readBy(get().studies[get().active]);
     patch((s) => ({ ...s, question: f(s.question) })); ask();
@@ -139,7 +139,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
     const w = wireQuestion(s);
     // SF-1: a run has no result when an output the goal or a limit reads is empty - not any column of the table
     const need = [...new Set([...s.question.conditions.map((c) => c.column), ...s.question.objectives.map((o) => o.column), ...(s.question.goal ? [s.question.goal.column] : [])])];
-    sweepApi.summary(s.tableId, w.roles, s.question.holdValues, { need, ...(w.cells || w.rowFilter ? { cells: w.cells, rowFilter: w.rowFilter, derived: w.derived } : {}) })
+    sweepApi.summary(s.tableId, w.roles, s.question.holdValues, { need, ...(s.summary.notNumbers || s.tables.some((x) => x.opened?.notNumbers) ? { judged: { goal: w.goal, objectives: w.objectives, conditions: w.conditions, derived: w.derived } } : {}), ...(w.cells || w.rowFilter ? { cells: w.cells, rowFilter: w.rowFilter, derived: w.derived } : {}) })
       .then((summary) => patch((x) => (x.tableId === s.tableId ? { ...x, summary } : x), false))
       .catch((e) => set({ error: (e as Error).message }));
   };

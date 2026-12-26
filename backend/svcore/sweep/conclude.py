@@ -259,7 +259,7 @@ TEXTS = {
     "n_filled": "{k} blank cells of {columns}{where} are read as the value above them",
     "n_filled_1": "A blank cell of {columns}{where} is read as the value above it",
     "n_words": "{column}{where} is read as words: only {n} of its {of} cells are numbers, so it can have no limit and no goal",
-    "n_sheets": "The file{where} has {n} sheets: only the first, \"{name}\", is read",
+    "n_sheets": "The file{where} has {n} sheets: \"{name}\" is read, the others are not. Another can be chosen in How the file is read",
     "n_second": "Another table begins at row {row} of the file{where}: only the one above it is read",
     "n_again": "{k} rows of the file{where} are the names again, not runs: the first is row {row}",
     "n_again_1": "Row {row} of the file{where} is the names again, not a run",
@@ -340,6 +340,9 @@ TEXTS = {
     "edge_bad_1": "Sensitive: 1 of the {all} one step away does not meet {lim}.",
     "h_bad": "{k} of {all} beside it do not meet {lim}",
     "h_bad_1": "1 of {all} beside it does not meet {lim}",
+    "n_bound": "{k} cells of {column} are bounds, such as \"{cell}\" in row {row} of the file: whatever they are, it is sure whether they meet the limit, so each is judged by its bound",
+    "n_bound_1": "A cell of {column} is a bound, \"{cell}\" in row {row} of the file: whatever it is, it is sure whether it meets the limit, so it is judged by its bound",
+    "n_yesno": "{column}{where} is read as 1 for yes and 0 for no, as chosen",
     "n_twice": "{k} rows of the file repeat an earlier one: the first is row {row}, the same as row {of}",
     "n_twice_1": "Row {row} of the file is the same as row {of}",
     "n_twice_in": "{k} rows of {table} repeat an earlier one: the first is row {row}, the same as row {of}",
@@ -458,7 +461,7 @@ class Space:
 
 # the count that has words of its own when it is one: <code>_1
 ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside solid single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "r_runs r_words r_asks prefer_none_open change_unrun_beside prefer_none combinations tried"),
-                            ("k", "n_fixed_lost n_out_lost n_fixed_old n_out_old n_text n_total n_again n_filled n_sum n_mean n_stat n_limit n_heading n_note n_noinputs n_chosen n_missing edge_bad h_bad r_left r_left_sum r_left_mean r_left_limit r_left_text n_twice n_twice_in judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
+                            ("k", "n_fixed_lost n_out_lost n_fixed_old n_out_old n_text n_total n_again n_filled n_sum n_mean n_stat n_limit n_heading n_note n_noinputs n_chosen n_missing n_bound edge_bad h_bad r_left r_left_sum r_left_mean r_left_limit r_left_text n_twice n_twice_in judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
                                   "h_all_at h_no_result h_meet h_meet_where")) for c in codes.split()}
 ALONE = ("unknown_blank_1", "beside_blank_1", "change_blank_beside_1", "h_unknown_blank_1")          # ... of one there is: "the only one", not "one of the 1"
 INPUT = ("value", "want", "limit", "lo", "hi", "a1", "b1", "a2", "b2")             # arguments that are an input's value: shown whole

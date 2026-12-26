@@ -10,6 +10,7 @@ import pandas as pd
 
 from svcore.number_text import decimal_commas, decimal_points, numbers_of, point_thousands, sign_of, undressed
 from svcore.sweep import layout, readings
+from svcore.sweep.bounds import bounds_of
 
 try:
     import pyarrow as pa
@@ -27,7 +28,7 @@ class SweepError(ValueError):
     pass
 
 
-READ = 3                      # how a table is read: a copy kept by an older way is not used
+READ = 4                      # how a table is read: a copy kept by an older way is not used
 
 
 def _cache_path(path: str, chosen: Any = None) -> str:
@@ -135,7 +136,7 @@ def first_rows(path: str, chosen: Optional[Dict[str, Any]] = None, n: int = 14) 
     the names' row from. chosen: as `read_table` is told by hand."""
     header = (chosen or {}).get("header")
     if os.path.splitext(path)[1].lower() in (".xlsx", ".xls"):
-        top = pd.read_excel(path, header=None, nrows=max(layout.LOOK, header or 0), keep_default_na=False, na_values=_EMPTY)
+        top = pd.read_excel(path, sheet_name=_sheet(path, (chosen or {}).get("sheet")), header=None, nrows=max(layout.LOOK, header or 0), keep_default_na=False, na_values=_EMPTY)
         cells = [["" if x is None or x != x else str(x) for x in r] for r in top.itertuples(index=False, name=None)]
         at, units = layout.names_at(cells, None if header is None else header - 1)
     else:
@@ -229,7 +230,8 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, **chos
     chosen, by hand (CHOSEN): header - the row of the names (the first row is 1); decimal - "," or "."; fill - whether blanks are read as the value above
     them; keep / drop - rows of the file that are runs, or are none, whatever they look like; join - labels that differ by spaces and case are one (similar:
     and by - or _); missing - the numbers that stand for "not measured"; blocks - the lines above the blocks as a column; units - {column: its unit};
-    cells - {column: "numbers" ("12 mm" is 12) or "words" (left as they are)}."""
+    cells - {column: "numbers" ("12 mm" is 12) "yesno" (yes is 1, no is 0) or "words" (left as they are)};
+    sheet - which of an Excel file's sheets."""
     if not os.path.isfile(path):
         raise SweepError(f"File not found: {path}")
     if unknown := [k for k in chosen if k not in CHOSEN]:
@@ -244,7 +246,8 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, **chos
     if ext in (".xlsx", ".xls"):
         # MS-1: as a CSV - the rows whose every cell is empty skipped (and said), a cell of spaces empty, a column
         # with no header named by its place
-        top = pd.read_excel(path, header=None, nrows=(header or 0) + layout.LOOK, keep_default_na=False, na_values=_EMPTY)
+        sheet = _sheet(path, chosen.get("sheet"))
+        top = pd.read_excel(path, sheet_name=sheet, header=None, nrows=(header or 0) + layout.LOOK, keep_default_na=False, na_values=_EMPTY)
         cells = [["" if x is None or x != x else str(x) for x in r] for r in top.itertuples(index=False, name=None)]
         at, units = layout.names_at(cells, None if header is None else header - 1)
         if header is not None and at >= len(cells):
@@ -252,15 +255,15 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, **chos
         names = layout.names_of(cells, at, header is None)
         skip = [*range(at), *([units] if units is not None else [])]
         nameless = header is None and units is None and layout.no_names(cells, at)
-        df = pd.read_excel(path, skiprows=skip, keep_default_na=False, na_values=_EMPTY, **({"header": None} if nameless else {}))
+        df = pd.read_excel(path, sheet_name=sheet, skiprows=skip, keep_default_na=False, na_values=_EMPTY, **({"header": None} if nameless else {}))
         if nameless:
             df = df.set_axis([f"column {i + 1}" for i in range(df.shape[1])], axis=1)
         sheets = pd.ExcelFile(path).sheet_names
         first = next((i for i, c in enumerate(cells) if any(x.strip() for x in c)), 0)
-        shown = _percents(path, at + 1 - nameless + (units is not None), df)
+        shown = _percents(path, sheet, at + 1 - nameless + (units is not None), df)
         lines = np.array([i for i in range(at + 1 - nameless, at + 1 - nameless + len(df) + (units is not None)) if i != units]) + 1
         now, ask = readings.marks(df, decimal == ",", False, bool(decimal), names, sheet=True)
-        return _as_meant(df, path, lines, {**({"asks": [ask]} if ask else {}), **_laid(df, at, units, cells[units] if units is not None else [], first, header), **({"nameless": True} if nameless else {}), **({"percent": shown} if shown else {}), **({"sheets": {"n": len(sheets), "name": str(sheets[0])}} if len(sheets) > 1 else {})}, empty_ok, chosen, commas=(now or decimal) == ",", names=names, own=[c.strip() for c in cells[at]] if at < len(cells) else [])
+        return _as_meant(df, path, lines, {**({"asks": [ask]} if ask else {}), **_laid(df, at, units, cells[units] if units is not None else [], first, header), **({"nameless": True} if nameless else {}), **({"percent": shown} if shown else {}), **({"sheets": {"n": len(sheets), "name": sheet, "names": [str(x) for x in sheets][:50]}} if len(sheets) > 1 else {})}, empty_ok, chosen, commas=(now or decimal) == ",", names=names, own=[c.strip() for c in cells[at]] if at < len(cells) else [])
     big = use_cache and HAVE_ARROW and os.path.getsize(path) >= CACHE_MIN_BYTES
     if big:
         cp = _cache_path(path, sorted(chosen.items(), key=str))
@@ -302,7 +305,15 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, **chos
     return df
 
 
-def _percents(path: str, first: int, df: pd.DataFrame) -> List[Dict[str, Any]]:
+def _sheet(path: str, name: Optional[str]) -> str:
+    """The sheet that is read: the one chosen, else the first."""
+    names = [str(x) for x in pd.ExcelFile(path).sheet_names]
+    if name is not None and name not in names:
+        raise SweepError(f"The file has no sheet called {name!r}: it has {', '.join(names[:12])}.")
+    return name if name is not None else names[0]
+
+
+def _percents(path: str, sheet: str, first: int, df: pd.DataFrame) -> List[Dict[str, Any]]:
     """The columns an Excel sheet shows in percent: 54.6% there is the number 0.546, and it stays that number (a limit set before still means what it
     meant) - and is said, with a cell. first: the row of the first run (0-based)."""
     if not path.lower().endswith(".xlsx") or os.path.getsize(path) > 5 << 20 or not len(df):
@@ -310,7 +321,7 @@ def _percents(path: str, first: int, df: pd.DataFrame) -> List[Dict[str, Any]]:
     from openpyxl import load_workbook
     try:
         book = load_workbook(path, read_only=True)
-        rows = list(book.worksheets[0].iter_rows(min_row=first + 1, max_row=first + 20))
+        rows = list(book[sheet].iter_rows(min_row=first + 1, max_row=first + 20))
         book.close()
     except Exception:                                      # noqa: BLE001 - only a remark is lost
         return []
@@ -378,6 +389,7 @@ def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, An
         over = [above[r] for r in kept]
     raw = len(df)
     df, dropped = tidy(df, commas, chosen.get("cells"))
+    bounds = df.attrs.get("bounds")
     notes, signs, words = df.attrs.get("not_numbers"), df.attrs.pop("signs", None), dict(df.attrs.get("words") or {})
     if df.attrs.get("kept_words"):
         laid = {**laid, "words": df.attrs["kept_words"]}
@@ -419,7 +431,9 @@ def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, An
     n = len(where) if text else len(dropped)
     df.attrs = {"skipped": {"rows": n, "where": [{"file": os.path.basename(path), "lines": where[:SKIPPED_LINES_SHOWN] if text else []}] if n else []}}
     if notes:
-        df.attrs["not_numbers"] = [{**x, "column": to.get(x["column"], x["column"]), "row": int(lines[x["row"] - 2])} for x in notes]
+        df.attrs["not_numbers"] = [{**x, "column": to.get(x["column"], x["column"]), "row": int(lines[x["row"] - 2]), **{k: {**x[k], "row": int(lines[x[k]["row"] - 2])} for k in ("rest", "bound") if x.get(k)}} for x in notes]
+    if bounds:
+        df.attrs["bounds"] = {to.get(c, c): xs for c, xs in bounds.items()}
     if words:
         df.attrs["words"] = {to.get(c, c): at for c, at in words.items()}
     units = {**{to.get(c, c): u for c, u in (laid.get("units") or {}).get("of", {}).items()}, **(signs or {}), **{x["column"]: x["unit"] for x in laid.get("undressed") or [] if x.get("unit")},
@@ -430,6 +444,8 @@ def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, An
         df.attrs["was"] = was
     if as_words := [c for c, x in (chosen.get("cells") or {}).items() if x == "words" and c in df.columns]:
         laid = {**laid, "as_words": as_words}
+    if yesno := [c for c, x in (chosen.get("cells") or {}).items() if x == "yesno" and c in df.columns]:
+        laid = {**laid, "yesno": yesno}
     if laid:
         df.attrs["layout"] = laid
     if chosen.get("join") is False:
@@ -551,6 +567,7 @@ def tidy(df: pd.DataFrame, commas: bool = False, by_hand: Optional[Dict[str, str
     notes: List[Dict[str, Any]] = list(df.attrs.get("not_numbers") or [])
     signs: Dict[str, str] = dict(df.attrs.get("signs") or {})
     words: Dict[str, np.ndarray] = {}
+    bounds: Dict[str, List[List[Any]]] = {}
     kept_words: List[Dict[str, Any]] = []
     undone: List[Dict[str, Any]] = []
     commas = commas or any(decimal_commas(_texts(df.iloc[:, i])) for i in range(df.shape[1]) if _is_text(df.iloc[:, i]))
@@ -559,6 +576,11 @@ def tidy(df: pd.DataFrame, commas: bool = False, by_hand: Optional[Dict[str, str
         own = (by_hand or {}).get(str(df.columns[i]))
         if own == "words":
             df.isetitem(i, col.where(col.isna(), col.astype(str)).astype(object))
+            continue
+        if own == "yesno":
+            from svcore.sweep.columns import _YES, _VERDICTS
+            said = col.astype(object).map(lambda x: x.strip().lower() if isinstance(x, str) else x)
+            df.isetitem(i, said.map(lambda x: np.nan if not isinstance(x, str) or x not in _VERDICTS else float(x in _YES)).astype(float))
             continue
         if isinstance(col.dtype, pd.CategoricalDtype):
             cats = col.cat.categories
@@ -600,6 +622,12 @@ def tidy(df: pd.DataFrame, commas: bool = False, by_hand: Optional[Dict[str, str
             bad_at = np.flatnonzero((col.notna() & num.isna()).to_numpy())
             at, words[str(df.columns[i])] = int(bad_at[0]), bad_at
             notes.append({"column": str(df.columns[i]), "n": bad, "first": str(col.iloc[at])[:40], "row": at + 2})
+            if got := bounds_of(col, bad_at, lambda c: numbers_of(c, commas)):          # ("<0.05": what a limit may be judged by)
+                bounds[str(df.columns[i])] = got
+                known = {x[0] for x in got}
+                notes[-1]["bound"] = {"cell": str(col.iloc[got[0][0]]).strip()[:20], "row": got[0][0] + 2}
+                if (rest := next((int(j) for j in bad_at if int(j) not in known), None)) is not None:
+                    notes[-1]["rest"] = {"first": str(col.iloc[rest])[:40], "row": rest + 2}
             df.isetitem(i, num)
             continue
         if good and num.nunique() >= .6 * good and (bool(col[num.notna()].astype(str).astype(object).str.contains(r"[.,%]", regex=True).any())
@@ -618,12 +646,18 @@ def tidy(df: pd.DataFrame, commas: bool = False, by_hand: Optional[Dict[str, str
     dropped = np.flatnonzero(empty)
     if len(dropped):
         df = df[~empty].reset_index(drop=True)
-    df.attrs.update({**({"not_numbers": notes} if notes else {}), **({"signs": signs} if signs else {}), **({"kept_words": kept_words} if kept_words else {}), **({"undressed": undone} if undone else {}), **({"words": _where(words, np.flatnonzero(~empty))} if words else {})})
+    df.attrs.update({**({"not_numbers": notes} if notes else {}), **({"signs": signs} if signs else {}), **({"kept_words": kept_words} if kept_words else {}), **({"undressed": undone} if undone else {}), **({"bounds": _at_now(bounds, np.flatnonzero(~empty))} if bounds else {}), **({"words": _where(words, np.flatnonzero(~empty))} if words else {})})
     return df, dropped
 
 
 WORDS_KEPT = 2000
 SOURCE_ = "_source"
+
+
+def _at_now(bounds: Dict[str, List[List[Any]]], kept: np.ndarray) -> Dict[str, List[List[Any]]]:
+    """The bounds (svcore/sweep/bounds.py) by the rows of the table as it is now (kept: those left of it)."""
+    now = {int(was): i for i, was in enumerate(np.asarray(kept).tolist())}
+    return {c: [[now[i], s, x] for i, s, x in xs if i in now] for c, xs in bounds.items()}
 
 
 def _where(words: Dict[str, Any], kept: np.ndarray) -> Dict[str, Optional[List[int]]]:
@@ -853,7 +887,7 @@ def _whole_tables(files: List[str]) -> bool:
     return True
 
 
-CHOSEN = ("header", "decimal", "fill", "keep", "drop", "join", "similar", "missing", "blocks", "units", "cells")              # how a file is read, when a person says it (a recipe's `read`)
+CHOSEN = ("header", "decimal", "fill", "keep", "drop", "join", "similar", "missing", "blocks", "units", "cells", "sheet")              # how a file is read, when a person says it (a recipe's `read`)
 
 
 def read_any(path: str, read: Optional[Dict[str, Any]] = None) -> pd.DataFrame:
@@ -962,6 +996,14 @@ def combine(parts, names, how: str = "concat", keys=None, source: str = "", dedu
         out.attrs["layouts"] = [*(out.attrs.get("layouts") or []), {"joined": joined}]
     if how != "join" and (words := _words_of(parts)):
         out.attrs["words"] = _where(words, kept)
+        start = 0
+        of: Dict[str, List[List[Any]]] = {}
+        for p in parts:
+            for c, xs in (p.attrs.get("bounds") or {}).items():
+                of.setdefault(c, []).extend([i + start, sign, x] for i, sign, x in xs)
+            start += len(p)
+        if of:
+            out.attrs["bounds"] = _at_now(of, kept)
     if source and how != "join":
         out.attrs["source"] = source          # SF-1: which column says the table - whatever its name (describe, only_in)
     return out

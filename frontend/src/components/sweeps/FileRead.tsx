@@ -75,7 +75,7 @@ export default function FileReadDialog({ study, onClose }: { study: Study; onClo
   const blanks = f?.filled ?? f?.blanks, iso = (x: string | number) => `\u2068${x}\u2069`;
   // rows the app left out, and those a person already said are runs
   const left = [...(f?.left ?? []).filter((x) => x.kind !== "chosen"), ...(read.keep ?? []).filter((r) => !(f?.left ?? []).some((x) => x.row === r)).map((r) => ({ row: r, kind: "", first: "" }))].sort((a, b) => a.row - b.row);
-  const cells = (c: string, as: "numbers" | "words" | undefined) => { const y = { ...(read.cells ?? {}) }; if (as) y[c] = as; else delete y[c]; set("cells", Object.keys(y).length ? y : undefined); };
+  const cells = (c: string, as: "numbers" | "words" | "yesno" | undefined) => { const y = { ...(read.cells ?? {}) }; if (as) y[c] = as; else delete y[c]; set("cells", Object.keys(y).length ? y : undefined); };
   const unit = read.units?.[unitOf] ?? got?.units_of[unitOf] ?? "";
   return (
     <div className="scrim" onMouseDown={onClose}>
@@ -83,6 +83,7 @@ export default function FileReadDialog({ study, onClose }: { study: Study; onClo
         <div className="dialog-head"><h2>{t("frdTitle")}</h2><button className="iconbtn" aria-label={t("close")} onClick={onClose}><Icon.X /></button></div>
         <div className="dialog-body">
           {got && got.files.length > 1 && <select className="su-in" aria-label={t("tpDtTable")} value={got.path} onChange={(e) => setPath(e.target.value)}>{got.files.map((x) => <option key={x} value={x}>{x.split(/[\\/]/).pop()}</option>)}</select>}
+          {f?.sheets && <label className="frd-way"><span>{t("frdSheet")}</span><select className="su-in" data-act="frd-sheet" value={f.sheets.name} disabled={busy} onChange={(e) => { void take({ sheet: e.target.value }); }}>{f.sheets.names.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>}
           <p>{t("frdPick")}</p>
           {got && <div className="frd-rows" dir="ltr"><table>
             <tbody>{got.rows.map((r, i) => <tr key={i} data-row={i + 1} className={i + 1 === row ? "names" : i + 1 < row ? "above" : got.units === i + 1 && row === got.header ? "units" : (f?.left ?? []).some((x) => x.row === i + 1) && !read.keep?.includes(i + 1) ? "above" : ""} onClick={() => set("header", i + 1)}>
@@ -99,6 +100,7 @@ export default function FileReadDialog({ study, onClose }: { study: Study; onClo
             {(f.blocks || read.blocks !== undefined) && <label className="frd-check"><input type="checkbox" checked={read.blocks ?? true} onChange={(e) => set("blocks", e.target.checked)} /> <span>{t("frdBlocks")}</span></label>}
             {[...(f.undressed ?? []).map((x) => ({ c: x.column, cell: x.cell })), ...(f.as_words ?? []).map((c) => ({ c, cell: "" }))].map((x) => <label key={x.c} className="frd-check"><input type="checkbox" data-cells={x.c} checked={read.cells?.[x.c] !== "words"} onChange={(e) => cells(x.c, e.target.checked ? undefined : "words")} /> <span>{t("frdNumbers", { c: iso(x.c) })}{x.cell && <>: <bdi>{x.cell}</bdi></>}</span></label>)}
             {(f.words ?? []).filter((x) => x.cell).map((x) => <label key={x.column} className="frd-check"><input type="checkbox" data-cells={x.column} checked={read.cells?.[x.column] === "numbers"} onChange={(e) => cells(x.column, e.target.checked ? "numbers" : undefined)} /> <span>{t("frdNumbers", { c: iso(x.column) })}: <bdi>{x.cell}</bdi></span></label>)}
+            {[...new Set([...got.verdicts, ...(f.yesno ?? [])])].map((c) => <label key={c} className="frd-check"><input type="checkbox" data-cells={c} checked={read.cells?.[c] === "yesno"} onChange={(e) => cells(c, e.target.checked ? "yesno" : undefined)} /> <span>{t("frdYesNo", { c: iso(c) })}</span></label>)}
             <label className="frd-way"><span>{t("frdMissing")}</span><input className="su-in" dir="ltr" data-act="frd-missing" placeholder="-999" value={missing} onChange={(e) => setMissing(e.target.value)} /></label>
             <div className="frd-way"><span>{t("frdUnit")}</span><select className="su-in" aria-label={t("swColumn")} value={unitOf} onChange={(e) => setUnitOf(e.target.value)}>{got.columns.map((c) => <option key={c} value={c}>{c}</option>)}</select>
               <input className="su-in frd-unit" dir="ltr" data-act="frd-unit" aria-label={t("frdUnit")} value={unit} onChange={(e) => set("units", { ...(read.units ?? {}), [unitOf]: e.target.value })} /></div>

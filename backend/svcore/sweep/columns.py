@@ -9,6 +9,7 @@ import pandas as pd
 from svcore.sweep.layout import is_unit
 
 _VERDICTS = {"yes", "no", "y", "n", "true", "false", "ok", "nok", "not ok", "pass", "fail", "passed", "failed", "good", "bad", "ja", "nein", "oui", "non", "\u05db\u05df", "\u05dc\u05d0", "\u05e2\u05d1\u05e8", "\u05e0\u05db\u05e9\u05dc", "\u05ea\u05e7\u05d9\u05df", "\u05dc\u05d0 \u05ea\u05e7\u05d9\u05df"}
+_YES = {"yes", "y", "true", "ok", "pass", "passed", "good", "ja", "oui", "\u05db\u05df", "\u05e2\u05d1\u05e8", "\u05ea\u05e7\u05d9\u05df"}
 _MEASURED = re.compile(r"[-+\u2212~<>(]?\s*\d+[.,]\d+")
 ROLES = ("param", "hold", "output", "id", "recording", "ignore", "mc_seed")    # mc_seed: the Monte Carlo seed (MC)
 SCALES = ("linear", "log", "category", "ordinal")

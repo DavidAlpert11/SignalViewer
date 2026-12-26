@@ -124,6 +124,7 @@ def runs_of(path, inputs, results):
         d[c] = one_label(d[c].replace("", None).ffill())
     comma = comma_decimal(sep, [x for xs in d["rest"] for x in xs], path)
     for c in results:
+        d[c + "#"] = d[c]
         d[c] = pd.Series(numbers(d[c], comma), dtype=object)
     for c in inputs:
         n = numbers(d[c], comma)
@@ -132,26 +133,43 @@ def runs_of(path, inputs, results):
     return d
 
 
+BOUND = {"not": set()}
+
+
+def bounds(cells, column, conds):
+    """The numbers of the cells like "<0.5" whose bound alone decides every limit on this column (never a goal)."""
+    if column in BOUND["not"]:
+        return []
+    out = []
+    for w in cells:
+        m = re.fullmatch(r"([<>])(\d+(?:\.\d+)?)", str(w))
+        x = float(m[2]) if m else 0
+        if m and all((x <= c["value"] if c["op"] == "<=" else x < c["value"]) if m[1] == "<" else (x >= c["value"] if c["op"] == ">=" else x > c["value"]) for c in conds if c["column"] == column):
+            out.append(x)
+    return out
+
+
 def answer(files, q, only=None):
     """{(table, *the inputs' values, by the names' order): (state, the goal's worst, [each limit's worst], [each limit broken])}, over the runs with only's values. state: "fails" - a number
     breaks a limit; "open" - none does, and a result the question needs is not a number; "holds"."""
     goal, conds = q["goal"]["column"], q["conditions"]
     inputs = sorted(c for c, r in q["roles"].items() if r == "param" and c != "_source")
     needed = list(dict.fromkeys([goal, *(c["column"] for c in conds), *(o["column"] for o in q.get("objectives") or [])]))
-    out = {}
+    out, cols_ = {}, {c["column"] for c in conds}
+    BOUND["not"] = {goal, *(o["column"] for o in q.get("objectives") or [])}
     for name, path in files.items():
         d = runs_of(path, [*inputs, *(only or {})], [*needed, *(c for c, r in q["roles"].items() if r == "output" and c not in needed)])
         for c, v in (only or {}).items():
             d = d[d[c] == v]
         for key, g in d.groupby(inputs, sort=False):
             worst, broken = [], []
-            for c in conds:
-                v = [x for x in g[c["column"]] if x is not None]
+            for c in conds:                                   # ("<0.5" is within "at most 3" whatever it is, and over nothing: where every limit on the result is decided so, no goal)
+                v = [x for x in [*g[c["column"]], *bounds(g[c["column"] + "#"], c["column"], conds)] if x is not None]
                 w = (min(v) if c["op"] == ">=" else max(v)) if v else None
                 worst.append(w)
                 broken.append(w is not None and (w < c["value"] if c["op"] == ">=" else w > c["value"]))
             y = [x for x in g[goal] if x is not None]
-            unknown = any(x is None for c in needed for x in g[c])
+            unknown = any(x is None and (c not in cols_ or not bounds([w], c, conds)) for c in needed for x, w in zip(g[c], g[c + "#"]))
             out[(name, *key)] = ("fails" if any(broken) else "open" if unknown else "holds", (max(y) if q["goal"]["direction"] == "min" else min(y)) if y else None, worst, broken)
     return out
 
