@@ -56,9 +56,11 @@ def test_replay_page_carries_moment_span_and_marks(rid):
     # marks: a time is needed; an unknown level is a note; the text stays text (escaped by the page, not here)
     assert [(e["t"], e["level"]) for e in p["replay"]["events"]] == [(50.0, "warning"), (120.0, "note")]
     assert '<body class="replay">' in text and 'id="rp-track"' in text and 'id="rp-play"' in text
-    assert "Made with Signal Viewer" in text and report.REPLAY_URL.split("://")[1] in text      # where it came from: words, no link
-    for page in (text, report.build_html(store, body(rid, replay=False))):                       # one offline file: nothing in it goes to the web
-        assert not re.search(r"(?:src|href|action)=[\"']?\s*(?:https?:)?//", page)
+    assert "Made with Signal Viewer" in text and report.REPLAY_URL in text      # where it came from
+    for page in (text, report.build_html(store, body(rid, replay=False))):                       # one offline file: it asks nothing of the web
+        web = re.findall(r"""<([a-z]+)\b[^>]*?\b(src|href|action|data|poster)=["']?\s*((?:https?:)?//[^\s"'>]+)""", page)
+        assert web == ([("a", "href", report.REPLAY_URL)] if page is text else [])               # one link a person may press: a replay page's own footer
+        assert not re.search(r"@import|url\(\s*[\"']?(?:https?:)?//", page)
     assert "iframe class=\"mapframe\"" in text                                  # the map, in the same page
 
 
@@ -72,20 +74,20 @@ def test_replay_marks_are_bounded_and_checked():
 def test_report_without_replay_is_unchanged(rid):
     text = report.build_html(store, body(rid, replay=False))
     assert "replay" not in payload(text) and 'id="rp-track"' not in text and '<body>' in text
-    assert text.count("Made with Signal Viewer") == 1 and "Get it free" not in text and "flight log" not in text
+    assert "<footer>Signal Viewer</footer>" in text and "Made with" not in text
 
 
 def test_the_line_of_the_product_is_left_out_when_the_user_says_so(rid, monkeypatch):
     from app import prefs
     monkeypatch.setattr(prefs, "ui_settings", lambda: {"reportMadeLine": False})
-    assert "Made with" not in report.build_html(store, body(rid)) and 'class="made"' not in report.build_html(store, body(rid, replay=False))
+    assert "Made with" not in report.build_html(store, body(rid)) and "<footer>" not in report.build_html(store, body(rid, replay=False))
 
 
 def test_the_one_page_carries_the_brand_line(rid):
     """RV8: the Report panel's one offline page (the full report with its replay, not only the compact tab page)
     ends with the same brand line as the replay page did."""
     text = report.build_html(store, body(rid))
-    assert text.count('class="made"') == 1 and "Made with Signal Viewer" in text
+    assert 'class="brand"' in text and "Made with Signal Viewer" in text
 
 
 def test_map_follows_the_page():

@@ -232,7 +232,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **One number for one thing in a report:** the navigation's error, a loop's error, its overshoot and the distances are the same wherever they are said.
 - **A recording with a clock's time shows the time of day in reports** - on the axes, in the text, in every table - instead of 1793698289.5.
 - **A slow swing's own peak is not called a limit,** noise above a small step is not an overshoot, and a vibration's own peaks are not jumps.
-- **Reports:** an unfilled prompt or an author's hint is not printed, in the preview neither; *Open* or *Show in folder* after saving a PDF or Word file; the product's line at the end is small and can be left out (Settings ▸ Reports).
+- **Reports:** an unfilled prompt or an author's hint is not printed, in the preview neither; *Open* or *Show in folder* after saving a PDF or Word file; the product's line at the end can be left out (Settings ▸ Reports).
 - **A small angle in degrees is drawn as it is:** a pitch or roll that stays within ±6° but passes 3.1° was turned as if it were in radians on the 3D map, in the report and in the exports for Tacview and Google Earth.
 - **A small flight high over the ground is whole in the report's picture** - its track was cut at the edge of the page.
 - **A vehicle on the 3D map is lit the same at any hour:** on a computer without graphics acceleration it was lit by the sun of the computer's own clock, and every model was black in the evening. A recording made at night is lit by a morning sun too.
