@@ -208,6 +208,8 @@ class _Head:
             text = said("h_all_at_2" if at["n"] == lost == 2 else "h_all_at" if at["n"] == lost else "h_some_at", k=at["n"], column=at["column"], among=at["values"], reason=reason, **({} if at["n"] == lost else {"now": f["round"]}))
         elif len(f["reasons"]) > 1:
             text = said("h_reasons", reason=reason, k=f["reasons"][0]["n"], more=len(f["reasons"]) - 1)
+        elif f["n"] < lost:                              # (the last round's: the others, of rounds before it, have reasons of their own)
+            text = said("h_reason_some", k=f["n"], reason=reason)
         else:
             text = said("h_reason", reason=reason)
         return [text, said("h_again") if f["twice"] or f["again"] else None]

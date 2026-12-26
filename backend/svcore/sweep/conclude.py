@@ -184,6 +184,7 @@ TEXTS = {
     "h_all_at": "All {k} at {column} {among}: \"{reason}\"",
     "h_some_at": "the {k} of round {now} at {column} {among}: \"{reason}\"",
     "h_reason": "\"{reason}\"",
+    "h_reason_some": "{k} of them: \"{reason}\"",
     "h_reasons": "\"{reason}\" ({k}), and {more} more",
     "h_again": "run again, they will probably fail the same way",
     "h_and_unmatched": "{k} of them came back and did not match what was sent",

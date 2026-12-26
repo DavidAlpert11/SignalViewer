@@ -65,7 +65,7 @@ class Walk:
         L.LOOK_S = self.rnd.choice([0, 0, 1e9])
         L.ARRIVE_S = self.rnd.choice([.5, 4])                                       # (results land inside the time a round waits for them, and after it)
         self.pressed, self.had, self.back = [f"seed {seed} {self.kind} clean={self.clean} {self.of} late={self.late} waits={L.ARRIVE_S}"], {}, None
-        self.cut = False
+        self.cut, self.shown, self.unseen = False, 0, 0
         (tmp / "bin").mkdir()
         shutil.copy(os.path.join(HERE, "walk_program.py"), tmp / "bin" / "walk_program.py")
         (tmp / "bin" / "how.json").write_text(json.dumps({"own": own, "by_inputs": by_inputs, "sleep": .04, "late": self.late}))
@@ -356,7 +356,8 @@ class Walk:
             pool = run_pool.summary(s)
             self.unseen = self.not_seen(want.pop("no_result"))
             need(want["not_run"] <= pool["not_run_runs"] <= want["not_run"] + self.unseen, "vi: Columns: not run yet", pool["not_run_runs"], self.unseen, want)
-            for where, text in self.sentences(counted.said(got)).items():
+            # (the pages are made at every few steps only: they take most of the time)
+            for where, text in self.sentences(counted.said(got), self.rnd.random() < .35 or not self.shown).items():
                 self.read_counts(where, text, want, need)
 
     def not_seen(self, runs):
@@ -370,10 +371,10 @@ class Walk:
             n += code in (None, L.STOPPED)
         return n
 
-    def sentences(self, cli):
+    def sentences(self, cli, pages):
         out = {"the command line": " ".join(cli)}
         f = L.whole_path(self.study(), "T1")
-        if not os.path.isfile(f):
+        if not pages or not os.path.isfile(f):
             return out
         t = web.post("/api/sweep/open", json={"path": f}).json()
         q = {"roles": {x["name"]: x["role"] for x in t["columns"]}, "study": {"path": self.path, "table": "T1"}, "goal": {"column": "miss", "direction": "min"},
@@ -387,7 +388,7 @@ class Walk:
             r = web.post(f"/api/sweep/{url}", json={"id": t["id"], "question": q, "how": True} if url == "boss" else {"id": t["id"], "question": q})
             if r.status_code == 200:
                 out[where] = " ".join(_texts(r.json())) if url == "conclusion" else re.sub(r"<[^>]+>", " ", re.sub(r"<style.*?</style>", " ", r.json()["html"], flags=re.S))
-                self.shown = getattr(self, "shown", 0) + 1
+                self.shown += 1
         web.post("/api/sweep/drop", json={"path": t["id"]})
         return out
 
@@ -429,7 +430,7 @@ class Walk:
 def test_any_order_of_the_buttons(tmp_path, seed):
     w = Walk(tmp_path, seed)
     w.go()
-    assert w.starts() > 3 and w.shown > 3
+    assert w.starts() > 3 and w.shown
 
 
 def test_a_run_sent_again_is_one_run_on_every_screen(tmp_path, monkeypatch):

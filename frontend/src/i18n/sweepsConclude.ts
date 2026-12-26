@@ -158,6 +158,7 @@ export const en = {
   cc_h_not_back: "Not all the runs came back",
   cc_h_all_at: "All {k} at {column} {among}: \"{reason}\"",
   cc_h_some_at: "the {k} of round {now} at {column} {among}: \"{reason}\"",
+  cc_h_reason_some: "{k} of them: \"{reason}\"",
   cc_h_reason: "\"{reason}\"",
   cc_h_reasons: "\"{reason}\" ({k}), and {more} more",
   cc_h_again: "run again, they will probably fail the same way",

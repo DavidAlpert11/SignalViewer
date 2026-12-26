@@ -3583,7 +3583,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         LATE[path].pop(r.round)
     if path and ended is not None:
         if any(isinstance(w := x.get("why"), dict) and w.get("code") == "no_file" for x in runs):
-            LATE.setdefault(path, {}).setdefault(r.round, time.time() - (LOOK_S if ended.get("reason") == "stopped" else 0))      # (a stopped round, or one the app was closed in, says so and can go on: read when it lands, and not waited for)
+            LATE.setdefault(path, {}).setdefault(r.round, float(ended.get("at") or time.time()) - (LOOK_S if ended.get("reason") == "stopped" else 0))      # (a stopped round, or one the app was closed in, says so and can go on: read when it lands, and not waited for)
         elif collect and path in LATE:               # (a look alone says nothing of what the study has)
             LATE[path].pop(r.round, None)
             if not LATE[path]:

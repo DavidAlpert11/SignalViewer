@@ -158,6 +158,7 @@ export const he: typeof en = {
   cc_h_not_back: "לא כל הריצות חזרו",
   cc_h_all_at: "כל ה-{k} ב-{column} {among}: \"{reason}\"",
   cc_h_some_at: "ה-{k} של סבב {now} ב-{column} {among}: \"{reason}\"",
+  cc_h_reason_some: "{k} מהן: \"{reason}\"",
   cc_h_reason: "\"{reason}\"",
   cc_h_reasons: "\"{reason}\" ({k}), ועוד {more}",
   cc_h_again: "בהרצה חוזרת הן כנראה ייכשלו באותה צורה",

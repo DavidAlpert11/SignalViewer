@@ -115,8 +115,17 @@ def test_missing_runs_are_said_with_the_progress(tmp_path, goal):
     s = S.load(s.path)
     p = loop.progress(s)
     assert p["computed_on"]["back"] == p["computed_on"]["sent"] == 8 and not p["warnings"]
+    # (a result once read is kept, also when its file is deleted: the run is made one that never came - no file, and in no table)
     os.remove(sorted(glob.glob(os.path.join(s.folder, "stat", "round_1", "stat_*.csv")))[0])
-    L.merge(s, 1)
+    for f in glob.glob(os.path.join(s.folder, "next", "**", "collected_*.csv"), recursive=True):
+        os.remove(f)
+    with open(s.path, encoding="utf-8") as f:
+        d = json.load(f)
+    for p in d["history"][0]["proposals"]:
+        p["state"] = "submitted"
+    with open(s.path, "w", encoding="utf-8") as f:
+        json.dump(d, f)
+    L.merge(S.load(s.path), 1)
     p = loop.progress(S.load(s.path))
     assert [(w["code"], w["back"], w["sent"]) for w in p["warnings"]] == [("runs_missing", 7, 8)]
 
