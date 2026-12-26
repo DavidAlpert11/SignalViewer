@@ -63,11 +63,12 @@ def test_a_point_between_thousands_where_the_comma_is_the_decimal_mark(tmp_path)
     want = {(p, t): min(r[3] for r in PRESS if r[:2] == (p, t)) for p, t, *_ in PRESS}
     assert n["holding"] == sum(v >= 1100 for v in want.values()) > 0 and c["best"]["goal"] == max(want.values())
     q = questions(df.attrs)
-    assert len(q) == 1 and [o["read"] for o in q[0]["options"]] == [{"decimal": ","}, {"decimal": "."}] and q[0]["now"] == 0
+    assert len(q) == 1 and [o["read"] for o in q[0]["options"]] == [{"marks": {"Haltekraft": ","}}, {"marks": {"Haltekraft": "."}}] and q[0]["now"] == 0
     assert "Haltekraft" in q[0]["ask"]["text"] and "1157" not in q[0]["options"][1]["say"]["text"], q
     assert "decimal comma" in _line(df) and "1 question" in _line(df)
     # answered: nothing is asked any more, and the other way is really the other way
-    assert not questions(_read(tmp_path, _press(), decimal=",").attrs)
+    assert not questions(_read(tmp_path, _press(), decimal=",").attrs) and not questions(_read(tmp_path, _press(), marks={"Haltekraft": ","}).attrs)
+    assert _read(tmp_path, _press(), marks={"Haltekraft": "."})["Leckrate"].equals(df["Leckrate"]) and _read(tmp_path, _press(), marks={"Haltekraft": "."})["Haltekraft"].max() < 1000
     other = _read(tmp_path, _press(), decimal=".")
     assert other["Haltekraft"].max() < 1000 and not questions(other.attrs)
 
@@ -408,3 +409,46 @@ def test_an_answer_does_not_depend_on_what_was_asked_before(tmp_path):
         q = rng.choice(asks)
         got, fresh = sweep.answer(r._prepared(tid, q), q), sweep.answer(sweep.prepare(df, q), q)
         assert got["counts"] == fresh["counts"], q["conditions"]
+
+
+def test_an_answer_about_one_column_changes_that_column(tmp_path):
+    """1,000 is a thousand in one column and 2,909 two and more in another: the answer about the speed made 2909 of every deflection, and nothing said so."""
+    rows = [(1000, 1, 4313, 2.909), (1000, 2, 4417, 1.974), (2000, 1, 4031, 2.834), (2000, 2, 4042, 2.918), (3000, 1, 4471, 2.815), (3000, 2, 4595, 1.605)]
+    text = "velocity;height;load;deflection\n" + "".join(f"{v:,};{h};{f:,};{d:.3f}\n".replace(".", ",") for v, h, f, d in rows)
+    df = _read(tmp_path, text.encode())
+    q = questions(df.attrs)
+    assert len(q) == 1 and all(c in q[0]["ask"]["text"] for c in ("velocity", "load", "deflection")), q       # (every column the answer is about is named)
+    whole = _read(tmp_path, text.encode(), **q[0]["options"][0]["read"])
+    assert whole["velocity"].tolist()[0] == 1000 and whole["deflection"].tolist()[0] == 2909
+    # each its own
+    each = questions(_read(tmp_path, text.encode(), **q[0]["options"][2]["read"]).attrs)
+    assert [x["ask"]["args"]["column"] for x in each] == ["velocity", "load", "deflection"]
+    read = {"marks": {}}
+    for x, k in zip(each, (0, 0, 1)):
+        read["marks"].update(x["options"][k]["read"]["marks"])
+        now = _read(tmp_path, text.encode(), each=True, **read)
+        assert all(now[c].equals(df[c]) for c in df.columns if c not in read["marks"]), read
+    assert [tuple(r) for r in now.itertuples(index=False, name=None)] == rows and not questions(now.attrs)
+    assert "1,000 in velocity, load is 1000" in _line(now) and "2,909 in deflection is 2.909" in _line(now), _line(now)
+
+
+def test_numbers_with_a_decimal_point_are_not_the_question_about_the_comma(tmp_path):
+    """1,000 is asked about; 4.313 beside it, with a point, is what it is whichever way that is answered - or is asked about itself."""
+    text = "v;h;f\n" + "".join(f"{v};{h};{4.313 + .137 * h + k * .211:.3f}\n" for k, v in enumerate(("1,000", "2,000", "3,000")) for h in (1, 2))
+    df = _read(tmp_path, text.encode())
+    for o in questions(df.attrs)[0]["options"]:
+        assert _read(tmp_path, text.encode(), **o["read"])["f"].tolist() == df["f"].tolist() and df["f"].max() < 10, o
+
+
+def test_answers_are_kept_beside_one_another(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    c = TestClient(app)
+    (tmp_path / "t.csv").write_text("v;h;f\n1,000;1;4,313\n1,000;2;4,417\n2,000;1;4,031\n2,000;2;4,042\n")
+    r = c.post("/api/sweep/open", json={"path": str(tmp_path / "t.csv")}).json()
+    for want, k in ((2, 2), (1, 0), (0, 1)):               # one by one; v: thousands; f: a decimal comma
+        r = c.post("/api/sweep/read-as", json={"id": r["id"], "read": r["summary"]["asks"][0]["options"][k]["read"], "add": True}).json()
+        assert len(r["summary"].get("asks") or []) == want
+    from app.routes import sweep as routes
+    assert routes._get(r["id"])["df"].iloc[0].tolist() == [1000, 1, 4.313]

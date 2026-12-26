@@ -913,7 +913,7 @@ What can be read in two ways is **asked**, with a button for each; the one taken
 | Blocks of the same combinations, each under a heading | Asked: is the heading a column of its own, or do the blocks repeat each other? |
 | Blank cells that mean "the same as above" | Filled when the pattern is clear, and said; else asked |
 | `PID`, `PID ` with a space, `pid` | One label, and said. `a` and `A` that were each tested with everything are asked about; so are `P-10` and `P10` |
-| `54.6%`, `1,234.5`, `3,5`, `(0.4)` for a minus | Numbers. `1.357` beside `978`, or `4,623` where commas may be either: asked, with both readings |
+| `54.6%`, `1,234.5`, `3,5`, `(0.4)` for a minus | Numbers. `1.357` beside `978`, or `4,623` where commas may be either: asked, with both readings. The question names its columns, and the answer is theirs alone |
 | `11.62 ± 0.2`, `3.2 bar` | The number alone, and said; the unit goes to the column |
 | `-999` or `9999` among the results | Asked: was nothing measured there? Until you answer it is read as empty |
 | `n/a`, `FAIL` among numbers | Not known: that combination is never the best and never "meets the limits". The row is said |

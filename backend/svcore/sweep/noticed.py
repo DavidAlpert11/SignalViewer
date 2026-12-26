@@ -66,8 +66,8 @@ def questions(at: Any, roles: Optional[Dict[str, Any]] = None, off: Any = ()) ->
             if q["code"] != "q_blocks" and not any(_used(roles, c) for c in a.get("columns") or [a["column"]]):
                 continue
             if q["code"] == "q_mark":
-                ask = said("q_mark", column=a["column"], cells=a["cells"])
-                says = [said("o_values", cells=a["thousands" if o["decimal"] != a["mark"] else "decimals"]) for o in q["options"]]
+                ask = said("q_mark", column=", ".join(a["columns"]), columns=a["columns"], cells=" \u00b7 ".join(a["cells"]))
+                says = [said("o_each") if o.get("each") else said("o_values", cells=" \u00b7 ".join(a["thousands" if next(iter(o["marks"].values())) != a["mark"] else "decimals"])) for o in q["options"]]
             else:
                 ask = said(q["code"], **{**a, **({"value": f"{a['value']:.12g}"} if "value" in a else {})})
                 says = [said(c) for c in _OPTIONS[q["code"]]]
@@ -102,6 +102,7 @@ def read_as(df: Any, roles: Dict[str, Any], counts: Optional[Dict[str, Any]] = N
         out += [said("r_names", row=x["header"]["row"])] if x.get("header") else []
         out += [said("r_units", row=x["units"]["row"])] if x.get("units") else []
         out += [said("r_comma")] if x.get("comma") else []
+        out += [said("r_mark", cell=y["cell"], columns=y["columns"], read=y["read"]) for y in x.get("marks") or []]
         groups: Dict[str, List[int]] = {}
         for y in x.get("left") or []:
             groups.setdefault(_LEFT.get(y["kind"], "r_left"), []).append(y["row"])

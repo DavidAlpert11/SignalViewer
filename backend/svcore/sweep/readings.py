@@ -36,19 +36,24 @@ def _two_ways(cells: Sequence[str], mark: str, ask: str) -> Dict[str, Any]:
     return {"cells": show, "thousands": [c.replace(mark, "") for c in show], "decimals": [c.replace(mark, ".") for c in show], "mark": ask}
 
 
-def marks(df: pd.DataFrame, comma: bool, quoted: bool, asked: bool, names: Sequence[str] = (), sheet: bool = False) -> Tuple[Optional[str], Dict[str, Any]]:
-    """(the decimal mark, when the cells say another than was thought; the question about it). comma: the file is read with decimal commas so far.
-    Thousands and a fraction cannot be told apart in "1.357" alone; another cell of the file (1.234,5) settles it, the other mark elsewhere, or a plain
-    978 beside it, only points one way. sheet: of an Excel sheet, whose numbers are numbers already - only its words have marks. A column with thousands on one side and with a unit's fractions on the other jumps by 1000."""
+def marks(df: pd.DataFrame, comma: bool, quoted: bool, asked: bool, names: Sequence[str] = (), sheet: bool = False, given: Optional[Dict[str, str]] = None,
+          each: bool = False) -> Tuple[Optional[str], Dict[int, str], List[Dict[str, Any]]]:
+    """(the file's decimal mark, when the cells say another than was thought; {a column's place: its own mark}; the questions). comma: the file is read with
+    decimal commas so far. Thousands and a fraction cannot be told apart in "1.357" alone; another cell of the file (1.234,5) settles it, the other mark
+    elsewhere, or a plain 978 beside it, only points one way. sheet: of an Excel sheet, whose numbers are numbers already - only its words have marks. A
+    column with thousands on one side and with a unit's fractions on the other jumps by 1000.
+    A question names every column it is about, and its answer is theirs alone: `given`, {column: its mark}. each: they are not all alike - asked one by one.
+    What is given changes nothing of how the other columns are read."""
+    def called(i: int) -> str:
+        return names[i] if i < len(names) and names[i] else str(df.columns[i])
+    given = given or {}
+    own = {i: m for i in range(df.shape[1]) if (m := given.get(called(i))) in (",", ".")}
     if asked:
-        return None, {}
+        return None, own, []
     point: Dict[int, List[str]] = {}                      # by their places: two columns may have one name
     commas: Dict[int, List[str]] = {}
     sure_comma, sure_point = comma, False
     whole: Dict[int, bool] = {}
-
-    def called(i: int) -> str:
-        return names[i] if i < len(names) and names[i] else str(df.columns[i])
     at = set(text_columns(df))
     for i in range(df.shape[1]):
         col = df.iloc[:, i]
@@ -72,7 +77,7 @@ def marks(df: pd.DataFrame, comma: bool, quoted: bool, asked: bool, names: Seque
         if t.empty:
             continue
         if any(t.str.fullmatch(p).any() for p in _GROUPS.values()):
-            return None, {}                               # (1.234,5 or 1,234.5: which is which is written)
+            return None, own, []                          # (1.234,5 or 1,234.5: which is which is written)
         a, b = t[t.str.fullmatch(_ONE_POINT)], t[t.str.fullmatch(_ONE_COMMA)]
         sure_comma |= (own_comma := decimal_commas(kinds))
         sure_point |= (own_point := decimal_points(kinds))
@@ -81,14 +86,40 @@ def marks(df: pd.DataFrame, comma: bool, quoted: bool, asked: bool, names: Seque
             point[i], whole[i] = _sample(t), near
         if len(b) and not own_comma and not ungrouped(t, len(b)):
             commas[i], whole[i] = _sample(t), near
+
+    def ask(cols: Dict[int, List[str]], mark: str, now: int) -> List[Dict[str, Any]]:
+        """options: with the mark between thousands, as the decimal mark, and - of several columns - one by one. now: the first or the second."""
+        left = [c for c in cols if c not in own]
+        ways = [m for m in (",", ".") if m != mark] + [mark]
+        out = []
+        for group in ([[c] for c in left] if each else [left] if left else []):
+            show = [_two_ways(cols[c], mark, mark) for c in group] if len(group) == 1 else [_two_ways([x for x in cols[c] if mark in x][:1], mark, mark) for c in group]
+            args = {k: [y for x in show for y in x[k]] for k in ("cells", "thousands", "decimals")}
+            out.append({"code": "q_mark", "args": {"column": ", ".join(called(c) for c in group), "columns": [called(c) for c in group], **args, "mark": mark},
+                        "options": [*({"marks": {called(c): m for c in group}} for m in ways), *([{"each": True}] if len(group) > 1 else [])], "now": now})
+        return out
+
     if point and (sure_comma or any(whole[c] for c in point)):
-        c = next((x for x in point if whole[x]), next(iter(point)))
-        return (None if comma else ","), {"code": "q_mark", "args": {"column": called(c), **_two_ways(point[c], ".", ".")}, "options": [{"decimal": ","}, {"decimal": "."}], "now": 0}
-    if commas and (not sure_comma or any(whole.get(c) for c in commas)):      # (1,357 beside 6,40 and 0,125: every comma of the file is a decimal mark)
-        c = next((x for x in commas if whole[x]), next(iter(commas)))
-        tho = not sure_comma and (quoted or sure_point or whole[c])
-        return ("." if tho else ",") if comma is tho else None, {"code": "q_mark", "args": {"column": called(c), **_two_ways(commas[c], ",", ",")}, "options": [{"decimal": "."}, {"decimal": ","}], "now": 0 if tho else 1}
-    return "," if sheet and sure_comma and not sure_point else None, {}
+        # (a comma that is surely the decimal mark is the whole file's; else only what jumps is read otherwise, and no other column)
+        group = {c: x for c, x in point.items() if sure_comma or whole[c]}
+        return "," if sure_comma and not comma else None, {**({} if sure_comma else {c: "," for c in group}), **own}, ask(group, ".", 0)
+    group = {c: x for c, x in commas.items() if not sure_comma or whole.get(c)}      # (1,357 beside 6,40 and 0,125: every comma of the file is a decimal mark)
+    if group:
+        tho = not sure_comma and (quoted or sure_point or any(whole[c] for c in group))
+        return ("." if tho else ",") if comma is tho else None, own, ask(group, ",", 0 if tho else 1)
+    return "," if sheet and sure_comma and not sure_point else None, own, []
+
+
+_NUM = re.compile(r"(?<![\w.,])\d[\d.,]*\d|(?<![\w.,])\d")
+
+
+def with_mark(col: pd.Series, mark: str) -> pd.Series:
+    """The cells of a column as they are written, their numbers with this decimal mark: 1,000 is 1000 or 1.0000 - written so that nothing takes it for the other
+    (four decimals are never thousands)."""
+    def one(m: "re.Match[str]") -> str:
+        x = m[0].replace("." if mark == "," else ",", "").replace(",", ".")
+        return x + "0" * max(0, 4 - len(x.split(".")[1])) if x.count(".") == 1 else x
+    return col.map(lambda x: _NUM.sub(one, x) if isinstance(x, str) else x).astype(object)
 
 
 def _sample(t: pd.Series) -> List[str]:
