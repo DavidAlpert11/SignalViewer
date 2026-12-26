@@ -79,8 +79,8 @@ function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, 
   const end = <span className="ra-end">{go}<button className="iconbtn sm ra-close" aria-label={t("raClose")} title={t("raCloseHint")} onClick={() => actions.setRunLine(tab.id, "hidden")}>×</button></span>;
   if (!whole) return (
     <section className="run-answer ra-short" aria-label={t("raLabel")} data-step={step}>
-      {file}{badge}<p className="ra-one">{short || head}</p>
-      {(!!lead || !!next || !!short && bare(short) !== bare(head)) && <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{more > 0 ? t("raMoreN", { n: more }) : t("raMore")}</button>}{end}
+      {file}<div className="ra-line">{badge}<p className="ra-one">{short || head}</p>
+      {(!!lead || !!next || !!short && bare(short) !== bare(head)) && <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{more > 0 ? t("raMoreN", { n: more }) : t("raMore")}</button>}</div>{end}
       {meanwhile && <p className="ra-meanwhile">{meanwhile}</p>}
       {(absent || own) && <div className="ra-under">{absent && <p className="ra-absent">{absent}</p>}{own}</div>}{card}
     </section>

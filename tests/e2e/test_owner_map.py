@@ -136,8 +136,14 @@ def test_from_the_side_and_what_a_drag_does(pg):
     pg.locator(".g3-cam-hint", has_text="turn around the object").wait_for()
 
 
-def test_every_stage_has_a_mark_and_the_next_step_stands_at_one_place(pg):
-    run_on_the_map(pg)
+@pytest.mark.parametrize("lang, width, line", [("en", 1440, "short"), ("he", 1440, "short"), ("he", 1100, "short"), ("en", 1100, "full")])
+def test_every_stage_has_a_mark_and_the_next_step_stands_at_one_place(pg, lang, width, line):
+    """Its place is the far end of the line's first row: a sentence too long for the row goes on under itself, never pushes the button down."""
+    pg.set_viewport_size({"width": width, "height": 900})
+    run_on_the_map(pg, line)
+    pg.evaluate("(lang) => window.__sv.setState({ lang })", lang)
+    pg.wait_for_function("(rtl) => (document.documentElement.dir === 'rtl') === rtl", arg=lang == "he")
+    pg.wait_for_timeout(1500)                                     # (the answers are asked again in the other language)
     names = S(pg, "s.ws.tabs.filter(t => t.check && t.check !== 'map').map(t => t.name)")
     assert names and all(n[0] in "✔✖◐?" for n in names), names
     titles = S(pg, "s.ws.tabs.flatMap(t => t.plots.map(p => p.title + '|' + p.signals.length))")
@@ -145,7 +151,7 @@ def test_every_stage_has_a_mark_and_the_next_step_stands_at_one_place(pg):
     seen, at = [], []
     while pg.locator(".ra-next").count():
         r = pg.locator(".ra-next").bounding_box()
-        at.append((round(r["x"] + r["width"]), round(r["y"])))
+        at.append((round(r["x"] if lang == "he" else r["x"] + r["width"]), round(r["y"])))
         seen.append(S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).check"))
         pg.locator(".ra-next").click()
         pg.wait_for_function("(was) => { const s = window.__sv.state(); return s.ws.tabs.find(t => t.id === s.ws.activeTab).check !== was; }", arg=seen[-1])

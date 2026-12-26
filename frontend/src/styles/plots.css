@@ -111,6 +111,8 @@
 .ra-close { flex: none; }
 /* one short line (Settings: What stands out): the largest finding alone, the plots keep their room */
 .ra-short { align-items: center; justify-content: flex-start; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); }
+/* the sentence takes the room that is left and goes on to a second row by itself: the next step never goes under it */
+.ra-line { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); }
 .ra-one { margin: 0; min-width: 0; font-size: var(--fs-readout); line-height: 1.25; font-weight: 600; color: var(--ink-strong); }
 /* the first item's number, as its mark on the map */
 .ra-mark { flex: none; width: 22px; height: 22px; padding: 0; border: 1.5px solid #fff; border-radius: 50%; color: #fff; font-size: var(--fs-sm); font-weight: 700; line-height: 1; cursor: pointer; } .ra-head .ra-mark { margin-inline-end: var(--sp-2); vertical-align: 3px; }
@@ -127,7 +129,6 @@
 .fold-more { align-self: flex-start; margin: 0 var(--sp-3) var(--sp-1); }
 /* whose answer it is, when more than one recording is open; a file's name reads from left to right, its extension last */
 .ra-file, .ov-name { direction: ltr; unicode-bidi: isolate; } [dir="rtl"] .ra-file { text-align: right; }
-.ra-mark + .ra-one { max-width: calc(100% - 3em); }
 .ra-meanwhile { flex: 1 1 100%; margin: 0; font-size: var(--fs-l, var(--fs-m)); color: var(--ink); }
 .ra-under { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-4); } .ra-under .ra-start { margin: 0; }
 .ra-absent, .ra-placed { margin: 0; font-size: var(--fs-m); color: var(--muted); }
