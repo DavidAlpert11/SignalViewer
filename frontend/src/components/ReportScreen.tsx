@@ -259,7 +259,12 @@ export default function ReportScreen() {
   // WA-4: the report stays about the recordings it was written about; the others open now are said, and taken in by a press
   const mine = reportRuns(ws, runs);
   const names = (xs: string[]) => joined(xs.slice(0, 4).map((x) => marked`\u2068${x}\u2069`), ", ") + (xs.length > 4 ? " …" : "");
-  const takeIn = () => { commitText(text); useApp.getState().commit((w) => { if (w.report?.doc) w.report.doc.about = aboutOf(useApp.getState().runs); return w; }); };
+  const takeIn = () => {
+    commitText(text);
+    const as = madeAs(useApp.getState().ws);
+    if (as) { followed(); void writeReady(as, real).catch(failed); return; }      // still the app's own: written again for all of them - its title too
+    useApp.getState().commit((w) => { if (w.report?.doc) w.report.doc.about = aboutOf(useApp.getState().runs); return w; });
+  };
   // which of the open recordings: all, or one - a person with two files open wants a report of one of them (a report not written yet: `pick`)
   const [pick, setPick] = useState("");
   const about = fresh ? real.filter((r) => !pick || r.id === pick) : mine.runs;

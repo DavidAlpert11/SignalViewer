@@ -588,7 +588,10 @@ def doc_chain(p: Part, rid: str, lang: str, series: bool = False) -> Dict:
         return run_chain(p.store, rid, None, lang, series=series, profile=prof)
     key = ("chain", rid, lang, prof)
     if key not in memo:                                  # with the series: they serve a reader without them too
-        memo[key] = run_chain(p.store, rid, None, lang, series=True, profile=prof)
+        from app.reportparts_verdicts import doc_departures
+        from app.stage_cards import agree
+        memo[key] = run_chain(p.store, rid, None, lang, series=True, profile=prof)            # (as checked: the list is made of it)
+        memo[key] = agree(memo[key], doc_departures(p, rid), lang)
     return memo[key]
 
 
@@ -955,10 +958,11 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
                 continue
             if siblings and row["stage"] == "navigation" and row["status"] == "doubt" and rid not in siblings["marked"]:
                 continue
-            if row["status"] in ("error", "limit", "doubt"):
+            if row["status"] in ("error", "limit", "doubt") and not row.get("listed"):      # (the list of what stands out says it, once)
                 # an observation (spec ★ A2): ⚠, never ✖ - an element off its bound still ranks first
                 wv = next((v for _, v in row.get("why") or [] if isinstance(v, dict) and v.get("t0") is not None), None)
-                p.hl("warn", 20 if row["status"] == "error" else 5, ("%s · " % f if len(files) > 1 else "") + W["hl"].format(s=STAGE[L][row["stage"]], e=row["label"], w=row["text"]),
+                calm = row["status"] == "limit"          # the list of what stands out leaves it out: worth knowing, no warning beside "nothing stands out"
+                p.hl("info" if calm else "warn", 20 if row["status"] == "error" else 0.4 if calm else 5, ("%s · " % f if len(files) > 1 else "") + W["hl"].format(s=STAGE[L][row["stage"]], e=row["label"], w=row["text"]),
                      t=(float(wv["t0"]), float(wv.get("t1") or wv["t0"])) if wv else None, run=rid)
                 p.highlights[-1]["stage"] = row["stage"]         # RP-1: the opening ranks what flew before what describes the model
     if want in ("", "navigation", "table") and siblings:

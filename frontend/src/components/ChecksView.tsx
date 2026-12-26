@@ -85,7 +85,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   // review 2026-11-25 (C1): the automatic flags the strip shows (Motor3 flat at its limit) are findings too - a
   // verdict that left them out read "no problems" above a saturated motor
   const [flags, setFlags] = useState<RunOverview["flags"] | null>(null);
-  const [notes, setNotes] = useState<NonNullable<RunOverview["notes"]>>([]);
+  const [allNotes, setNotes] = useState<NonNullable<RunOverview["notes"]>>([]);
   // 1.50: the findings are judged by the thresholds in force - asked again when the Settings' thresholds change or
   // the recording's thresholds file is kept / removed
   const auto = useApp((s) => s.autoEvents);
@@ -137,6 +137,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   const qIssues = useMemo(() => qualityCauses(q, lang), [q, lang]);
   const said = useMemo(() => gapsSaid(qIssues, flags, tOff), [qIssues, flags, tOff]);
   const list = useStandouts(runId);
+  const notes = allNotes.filter((x) => !list?.named?.includes(x.signal));      // what stands out is not also "no fault"
   const quiet = useMemo(() => quietEvents(list, flags, said), [list, flags, said]);
   const dataOwn = useMemo(() => dataNotes(list, qIssues, tOff), [list, qIssues, tOff]);
   const run = useApp((s) => s.runs.find((r) => r.id === runId));

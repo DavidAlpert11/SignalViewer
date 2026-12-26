@@ -89,10 +89,10 @@ export default function HealthRow({ f, runId, maxSpans = 4, onAside, aside: setA
   const runs = useApp((s) => s.runs);
   const ids = f.signals.map((n) => `${runId}/${n}`).filter((id) => runs.some((r) => r.signals.some((x) => x.id === id)));
   const fmtT = (v: number) => fmtTime(v, lang);
-  const vals = valsOf(f), calm = !!f.calm;
+  const vals = valsOf(f), calm = !!f.calm || !!f.said;
   return (
     <li className={`hrow ${calm ? "calm" : f.level}`}>
-      <span className={`hicon ${calm ? "calm" : f.level}`} aria-label={calm ? t("chkNotes") : t(`level_${f.level}` as "level_ok")}>{calm ? "i" : f.level === "ok" ? "✓" : f.level === "warning" ? "!" : "✕"}</span>
+      <span title={f.said ? t("chkOfFound") : undefined} className={`hicon ${calm ? "calm" : f.level}`} aria-label={calm ? t(f.said ? "chkOfFound" : "chkNotes") : t(`level_${f.level}` as "level_ok")}>{calm ? "i" : f.level === "ok" ? "✓" : f.level === "warning" ? "!" : "✕"}</span>
       <div className="hbody">
         <div className="htext">{t(healthKey(f, vals), vals)}</div>
         <div className="hlinks">

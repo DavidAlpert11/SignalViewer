@@ -51,7 +51,7 @@ W: Dict[str, Dict[str, Any]] = {
         "nav_ref": {"truth": "the true path in the recording", "gnss": "the recording's own GNSS receiver, which has an error of its own", "precise": "the more precise receiver", "chosen": "as chosen"},
         "each_files": "{n} recordings", "each_head": "**{n} recordings that hold different things** - each is reported by itself, and nothing is compared between them.",
         "each_groups": "**{n} recordings of {k} different kinds** - each is reported by itself, and only recordings of one kind are compared with each other.",
-        "each_fail": "{k} of {n} declared criteria failed.", "each_pass": "{n} of {of} declared criteria passed.", "each_dep": "{n} departures, the first of them:", "each_dep1": "One departure:",
+        "each_fail": "{k} of {n} declared criteria failed.", "each_pass": "{n} of {of} declared criteria passed.", "each_dep": "{n} departures, in time order: {list}.", "each_dep1": "One departure:",
         "each_none": "Nothing stands out.", "each_more": "{n} more recordings - each has its section below.",
         "how_time": "time base: the recording's own clock, s (a step's metrics from its step)",
         "how_rate": "sampled at {r} Hz (a time is good to ±{dt} s)",
@@ -163,7 +163,7 @@ W: Dict[str, Dict[str, Any]] = {
         "nav_ref": {"truth": "המסלול האמיתי שבהקלטה", "gnss": "מקלט ה־GNSS של ההקלטה, שיש לו שגיאה משלו", "precise": "המקלט המדויק יותר", "chosen": "לפי הבחירה"},
         "each_files": "{n} הקלטות", "each_head": "**{n} הקלטות של דברים שונים** - לכל אחת דיווח משלה, ושום דבר לא מושווה ביניהן.",
         "each_groups": "**{n} הקלטות מ־{k} סוגים שונים** - לכל אחת דיווח משלה, ורק הקלטות מאותו סוג מושוות זו לזו.",
-        "each_fail": "{k} מתוך {n} הקריטריונים שהוצהרו נכשלו.", "each_pass": "{n} מתוך {of} הקריטריונים שהוצהרו עברו.", "each_dep": "{n} חריגות, הראשונה:", "each_dep1": "חריגה אחת:",
+        "each_fail": "{k} מתוך {n} הקריטריונים שהוצהרו נכשלו.", "each_pass": "{n} מתוך {of} הקריטריונים שהוצהרו עברו.", "each_dep": "{n} חריגות, לפי סדר הזמן: {list}.", "each_dep1": "חריגה אחת:",
         "each_none": "שום דבר לא בולט.", "each_more": "ועוד {n} הקלטות - לכל אחת פרק משלה בהמשך.",
         "how_time": "בסיס הזמן: השעון של ההקלטה עצמה, בשניות (מדדי מדרגה - מהמדרגה)",
         "how_rate": "דגימה ב-{r} Hz (זמן מדויק עד ±{dt} ש')",
@@ -587,7 +587,7 @@ def owned(p: Part, rid: str, d: Dict[str, Any], against: bool = True) -> str:
 def _each(p: Part, rids: Sequence[str], groups: Sequence[Sequence[str]], j: Dict[str, Any]) -> None:
     """The opening over recordings of different things: that they are, and each one's own answer in a line - good or bad, against
     what, where - with its section a press away. Nothing is counted or compared across them."""
-    from app.departures import iso, text_of, unchecked
+    from app.departures import iso, short_of, text_of, unchecked
     from app.reportparts import heading_id
     w = _w(p)
     if "method" in p.doc_parts:
@@ -604,7 +604,11 @@ def _each(p: Part, rids: Sequence[str], groups: Sequence[Sequence[str]], j: Dict
         n = len(d["items"])
         if n:
             q = d["items"][0]
-            said.append((w["each_dep1"] if n == 1 else w["each_dep"].format(n=n)) + " " + text_of({**q, "more": q["more"][:1], "with": []}, p.lang, bold=False))
+            if n == 1:
+                said.append(w["each_dep1"] + " " + text_of({**q, "more": q["more"][:1], "with": []}, p.lang, bold=False))
+            else:                                        # none of them is dropped: what came first in time is often not the heaviest
+                first = sorted(d["items"][:3], key=lambda x: (x["t0"] is None, x["t0"] or 0.0))
+                said.append(w["each_dep"].format(n=n, list="; ".join(short_of({**x, "with": []}, p.lang) for x in first) + (" …" if n > 3 else "")))
         elif not mine:
             said.append(w["each_none"])
         nav = nav_line(p, d) or (unchecked("", d["navSaid"], p.lang) + "." if d["navSaid"] and not d["navSaid"]["checked"] else "")

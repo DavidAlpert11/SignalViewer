@@ -344,6 +344,7 @@ export const en = {
   chkCovers: "Looked for in {n} signals: missing samples, bad time stamps, spikes, short drops, frozen values, a level that changed and stayed, oscillation, commands not followed. Not looked for: a slow drift of a signal with nothing to compare it with, a wrong scale, a slowly changing signal that froze.",
   chkWith: "At the same moment: {list}",
   chkNotes: "Also in it - no fault",
+  chkOfFound: "A detail of a finding above",
   noteLevel: "{a} went from {l} to {v} at {t} s and stayed there",
   noteUnits: "{a} ({ua}) and {b} ({ub}) are one quantity in two units",
   chkQualityMore: "+{n} more – all in the data-quality table",

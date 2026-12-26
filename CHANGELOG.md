@@ -6,6 +6,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Added
 
+- **A response that went the other way than its command is found and said so:** *"Fins.fin2 ran to 4.01 deg against its command at 12.4 s, and stayed there to the end"*, *"Guidance.acc_z went the other way than its command at 12.4 s, from 27.5 to 163 m/s^2, while its command went to -200"*.
 - **What you chose in *Import options* holds for the next recording of the same columns** in that folder - the time column you picked among two, too. It was used only when a file could not be read without it, so the next file silently took the other time.
 - **A recording of any vehicle or machine opens with its real problem in front - also when parts of it are missing.** Control and actuators alone, a navigation and its GNSS, only the physics model: every stage a recording has opens and is judged by itself, and what it has not is said in one sentence. Each step's line, the line over the map and the report read the same list.
 - **What broke is named:** a servo or a shaft that *stopped moving* while its command went on, a thrust that *gave nothing* while the throttle was asked for, an actuator that *moves no faster* than a rate it easily passed before, a motor that *left the others of its kind*, a receiver whose clock is *late* (by how many seconds, and what is left once that is taken out), a way to a waypoint that went far off its line, a height that left the truth's, a target that was missed. What left its command while that happened is said with it.
@@ -253,6 +254,9 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Fixed
 
+- **What stands out is said in one voice.** A signal the headline accuses is described by the same sentence in the report's tables, under its plots, in Checks and on its step's tab (✖) - no longer "limited, behind its command's steps for a moment, delay 0.33 s"; it is not listed again as "no fault", and the app's other checks of it are details of that finding, not more findings.
+- A report of several recordings names every departure of each in time order, and its title follows when all the open recordings are taken in.
+- A report no longer says "the landing" of a recording that ends in the air, draws a usual-level line nothing crosses, or shows a late receiver alone: it is drawn beside what it is late against.
 - **Adding a signal on the right axis while the cursor is on** no longer replaces the plot by *"This plot could not be drawn"*.
 - **How far a navigation was off is said with its sense and its moment:** *"stayed within 0.36 m of Physics horizontally, the farthest at 7.56 s"* - the same number and the same time on the screen and in the report, and the table's 3D error is called 3D. A navigation that is not in doubt *stayed within*; only one that left its reference *was off by up to*. Measured from a GNSS receiver, the part that is the receiver's own is said: *"up to 41 m from GNSS horizontally (about ±3 m of it is GNSS itself)"*.
 - **How fast an actuator moved is of its own samples** (*Fastest, sample to sample*), as its line shows it; it read a small part of the true rate for an actuator that mostly rests.
