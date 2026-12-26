@@ -196,6 +196,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Fixed
 
+- **How fast an actuator moved is of its own samples** (*Fastest, sample to sample*), as its line shows it; it read a small part of the true rate for an actuator that mostly rests.
 - **How far a response was from its command is what the cursor reads there:** the largest difference of all the samples of that stretch, at its own moment. A response that keeps a distance says the distance: *"stood about 5.76 above its command, from 110.0 s to the end"*.
 - **The height of the ground under the mouse is the elevation data's.** While the map was still loading, or from far, it could say *-2.65 km* by a coast.
 - **Several navigation solutions with no true path: one number, and against what.** *"INS2 left the other solutions, up to 41.4 m from the middle of them, over 2.05 m for 28 s; the others stayed within 1.46 m of each other throughout"* - the line, the film, the report and the navigation's screen say the same, and the screen's first plot is that solution's distance (it drew the first solution's own check).

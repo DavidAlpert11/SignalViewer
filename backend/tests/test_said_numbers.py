@@ -9,7 +9,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from app.departures import departures, text_of
+from app.departures import departures, front, text_of
+from app.reportparts_chain import run_chain
 from app.store import Store
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools", "recordings"))
@@ -70,6 +71,11 @@ def _check(path):
             _near(m.group(1), abs(np.nanmedian(e[w])), (path, said))
             assert (np.nanmedian(e[w]) > 0) == (m.group(2) == "above")
             done += 1
+        if q["kind"] == "slowed":
+            v, m = np.abs(np.diff(y) / np.diff(t)), re.search("no faster than " + N + ".*?up to " + N, said)
+            _near(m.group(1), v[t[1:] > q["t0"]].max(), (path, said))
+            _near(m.group(2), v[t[1:] <= q["t0"]].max(), (path, said))
+            done += 1
         if q["kind"] == "stopped":
             v, mid = float(re.search(r"(?:stood at|ran to) " + N, said).group(1)), float(np.nanmedian(y[w]))
             assert abs(v - mid) <= 0.02 * abs(mid) + float(np.nanstd(y[w])), (path, said, mid)
@@ -82,7 +88,7 @@ def _check(path):
 
 @pytest.mark.parametrize("k", ["03", "04", "05", "07", "08", "12", "15", "16"])
 def test_the_matrix_says_what_its_columns_hold(matrix, k):
-    assert _check(matrix[k]) >= (0 if k == "07" else 1)
+    assert _check(matrix[k]) >= 1
 
 
 @pytest.mark.parametrize("k", FEW)
@@ -97,3 +103,19 @@ def test_an_offset_is_said_as_one(matrix):
     q = departures(s, s.open_file(matrix["16"]).id)["items"][0]
     said = re.sub("[\u2066-\u2069*]", "", text_of(q))
     assert "stood about 5.7" in said and "above its command, from 110.0 s to the end" in said and "up to" not in said, said
+
+
+@pytest.mark.parametrize("k", ["02", "05", "07", "08"])
+def test_the_fastest_of_an_actuator_is_of_its_samples(matrix, k):
+    """A fin that went from 0.504 to 1.940 deg in 10 ms was said to have moved at 8.2 deg/s at most."""
+    s = Store()
+    rid = s.open_file(matrix[k]).id
+    chain = run_chain(s, rid, None, "en")
+    rows = front(s, rid, "en", chain)["cards"]["actuators"]["rows"]
+    assert rows
+    for r in rows:
+        t, y = (np.asarray(v, float) for v in s.signal(r["ids"][-1]))
+        ok = np.isfinite(y)
+        true = float(np.max(np.abs(np.diff(y[ok]) / np.diff(t[ok]))))
+        said = re.sub("[\u2066-\u2069]", "", r["cells"][2])
+        _near(re.search(N, said).group(1), true, (k, r["cells"]))
