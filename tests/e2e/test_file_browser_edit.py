@@ -167,15 +167,18 @@ def test_a_name_with_direction_marks_of_its_own_is_that_file_and_not_the_one_wit
     row(new).locator(".fs-row").dblclick()                                                                    # opened as itself
     pg.wait_for_function("n => window.__sv.state().runs.some(r => r.name === n)", arg=new)
     assert [r for r in S(pg, "s.runs.map(r => r.path || r.name)") if bare in r] == []
+    pg.locator(".run-head").first.click(button="right")                                                       # (an open file is not deleted: closed first)
+    pg.locator(".menu.ctx button").last.click()
+    pg.wait_for_function("window.__sv.state().runs.length === 0")
     pg.keyboard.press("Control+o")
     dlg.wait_for()
     goto_folder(pg, work)
     row(bare).wait_for()
     row(new).locator(".fs-row").click()
-    dlg.locator(".fs-row.on").wait_for()
+    dlg.locator(".fs-item .fs-row.on").wait_for()
     dlg.focus()
     pg.keyboard.press("Delete")
     dlg.locator(".fs-confirm-ok").click()
-    pg.wait_for_function("n => ![...document.querySelectorAll('.fs-dialog .fs-row bdi')].some(x => x.textContent.trim() === n)", arg=new)
+    pg.wait_for_function("n => ![...document.querySelectorAll('.fs-dialog .fs-item .fs-row bdi')].some(x => x.textContent.trim() === n)", arg=new)
     assert os.listdir(work) == [bare]
     assert os.path.isfile(os.path.join(pg.env["home"], ".local", "share", "Trash", "files", new))
