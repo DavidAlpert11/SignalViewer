@@ -29,7 +29,9 @@ router = APIRouter()
 # Data step keeps each table of a study apart (2026-11-02) a study holds several; the page drops the
 # ones it closes (/api/sweep/drop), and the least recently used go first when there are too many.
 _TABLES: "OrderedDict[str, Dict]" = OrderedDict()
-MAX_TABLES = 12
+MAX_TABLES = 12                      # ... with their rows in memory; more are open all the same (_AWAY)
+_AWAY: Dict[str, Dict] = {}          # an open table whose rows were let go: everything of it but them, to read it again when it is asked for
+_BACK = threading.RLock()
 
 
 class OpenReq(BaseModel):
@@ -82,11 +84,43 @@ class ExportReq(BaseModel):
 
 
 def _get(tid: str) -> Dict:
-    t = _TABLES.get(tid)
-    if t is None:
-        fail(404, "This table is no longer open - open it again.")
-    _TABLES.move_to_end(tid)
-    return t
+    """An open table. How many are open is nobody's concern: one whose rows were let go is read again here, as it was made (its recipe) - a person's
+    fourteenth table must not cost them the decision in the first."""
+    with _BACK:
+        t = _TABLES.get(tid)
+        if t is None and tid in _AWAY:
+            away = _AWAY[tid]
+            try:
+                df = sweep.build(_recipe(away))
+            except Exception as e:                         # (its file is gone, or is another one now)
+                fail(400, f"Could not read the table again: {e}")
+            t = _TABLES[tid] = {**away, "df": df}
+            del _AWAY[tid]
+            _let_go()
+        if t is None:
+            fail(404, "This table is no longer open - open it again.")
+        _TABLES.move_to_end(tid)
+        return t
+
+
+def _about(tid: str) -> Dict:
+    """What an open table is, its rows in memory or not; {}: none."""
+    return _TABLES.get(tid) or _AWAY.get(tid) or {}
+
+
+def _let_go() -> None:
+    """The rows of the tables asked for longest ago, out of memory - only of those that can be read again from their files."""
+    def again(t: Dict) -> bool:
+        files = sweep.recipe_files(_recipe(t))
+        return bool(files) and all(os.path.exists(f) for f in files)
+    for tid in [t for t in list(_TABLES)[:-1] if len(_TABLES) > MAX_TABLES and again(_TABLES[t])][:max(0, len(_TABLES) - MAX_TABLES)]:
+        t = _TABLES.pop(tid)
+        _AWAY[tid] = {k: t[k] for k in ("path", "stat", "stats", "recipe", "merged") if k in t}
+
+
+def _drop(tid: str) -> None:
+    _TABLES.pop(tid, None)
+    _AWAY.pop(tid, None)
 
 
 @router.post("/api/sweep/open")
@@ -129,8 +163,8 @@ def _register(df, path: str, name: str, t0: float, recipe: Optional[Dict] = None
     recipe = recipe if recipe is not None else ({"path": path} if path else {})
     _TABLES[tid] = {"df": df, "path": path, "stat": _stat(path) if path else None, "recipe": recipe,
                     "stats": {f: _stat(f) for f in sweep.recipe_files(recipe)}}
-    while len(_TABLES) > MAX_TABLES:
-        _TABLES.popitem(last=False)
+    _AWAY.pop(tid, None)
+    _let_go()
     roles = {c["name"]: c["role"] for c in cols}
     return {"id": tid, "path": path, "name": name, "rows": int(len(df)), "columns": cols, "recipe": recipe, **how_read(df), **({"was": df.attrs["was"]} if df.attrs.get("was") else {}),
             "head": sweep.head(df), "summary": sweep.summary(df, roles), "seconds": round(time.perf_counter() - t0, 3)}
@@ -810,7 +844,7 @@ def _study_of(tid: str, path: Optional[str]):
         return None, None
     from svcore import launcher as L
     from svcore import study as S
-    mine = os.path.abspath(_TABLES.get(tid, {}).get("path") or "")
+    mine = os.path.abspath(_about(tid).get("path") or "")
     try:
         s = S.load(os.path.abspath(os.path.expanduser(path)))
     except Exception:       # noqa: BLE001 - a study that no longer opens: the table's own values

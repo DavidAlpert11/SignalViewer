@@ -1,6 +1,6 @@
 /* Rules L, M, N, O and H6: what the strip on top of Data and Results asks the server (backend app/routes/sweep_strip.py,
    sweeps_help.py), and its shapes. Everything said comes as a code and its arguments; the page words it (stripText.ts). */
-import { call } from "../api";
+import { call } from "./stillOpen";
 import type { Said } from "./helpApi";
 import type { WireCol } from "./decode";
 import type { WireQuestion } from "./api";

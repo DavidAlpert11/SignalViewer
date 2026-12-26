@@ -1,5 +1,5 @@
 /* The Sweeps area's calls (backend app/routes/sweep.py). */
-import { call } from "../api";
+import { call } from "./stillOpen";
 
 /** TR1: one chosen set at one value of the column studied */
 export interface AcrossCell {
