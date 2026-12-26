@@ -172,3 +172,13 @@ def test_the_first_departure_is_marked_on_the_map_and_one_press_goes_to_it(drawn
         pg.screenshot(path=os.path.join(os.environ["SV_SHOT"], "map_mark_near.png"))
     pg.locator(".run-answer .ra-close").click()                                  # the line taken off this tab: its mark too
     pg.wait_for_function(f"{marks}.length === 0", timeout=20000)
+
+
+def test_objects_in_metres_with_a_known_start_open_on_the_map(drawn):
+    """Four vehicles in local frames and where they start: it opened on four plots of plain numbers, the map a press on *Add all* away."""
+    pg = drawn
+    with open(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "local_frames.csv"), encoding="utf-8") as f, open(os.path.join(pg.env["data"], "frames.csv"), "w", encoding="utf-8") as g:
+        g.write(f.read())
+    open_files(pg, "frames.csv", clear=False)
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.some(p => p.mode === '3d' && p.objects?.length === 4)", timeout=60000)
+    assert S(pg, "s.ws.tabs.length") == 1 and S(pg, "s.ws.tabs[0].name") == "Position"
