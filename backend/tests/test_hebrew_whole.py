@@ -85,8 +85,12 @@ def test_every_sentence_of_a_hebrew_report_is_hebrew(tmp_path, which):
         autoreport.make(s, [rid], out, "md", "he", kind=kind)
         text = re.sub(r"```.*?```", " ", open(out, encoding="utf-8").read(), flags=re.S)
         said += [x for x in text.split("\n") if " " in x.strip()]
-        loose = [x for x in text.split("\n") if not x.startswith("#") and re.search(r"(?<![\u2066/`(])ניסוי_3\.csv(?![`\u2069])", re.sub(r"`[^`]*`|\]\([^)]*\)|\[\[[^\]]*\]\]", "", x))]
-        assert not loose, "a file's name not held in its direction:\n" + "\n".join(loose[:5])
+        assert not re.search("[\u2066-\u2069]", text)                       # source text: a name in it is found and copied as it is
+    # the page a reader sees: the file's name is held in its own direction wherever it stands in a sentence
+    out = str(tmp_path / "page.html")
+    autoreport.make(s, [rid], out, "html", "he")
+    main = re.sub(r"<(script|style|code|pre|h[1-6]|title|details|iframe)\b.*?</\1>|<[^>]+>", " ", open(out, encoding="utf-8").read().split("<main>", 1)[1].split("</main>", 1)[0], flags=re.S)
+    assert "\u2066ניסוי_3.csv\u2069" in main and not re.search(r"(?<!\u2066)ניסוי_3\.csv", main), re.findall(r".{0,40}(?<!\u2066)ניסוי_3\.csv.{0,30}", main)[:5]
     bad = {w: t for t in said for w in latin(t, own)}
     assert not bad, "not translated:\n" + "\n".join("%s | %s" % (w, t[:200]) for w, t in sorted(bad.items())[:30])
 
