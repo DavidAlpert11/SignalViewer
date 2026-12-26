@@ -979,19 +979,20 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
     return {"items": items, "meanwhile": " ".join(x for x in (_in_order(m, items), _meanwhile(m, items)) if x), "end": end, "note": _note(m, chain), "absent": _absent(m, chain), "against": nav["said"]["against"] if nav else "", "navSaid": nav["said"] if nav else None, "nav": nav}
 
 
+LINKS = ("stopped", "lost", "slowed", "against", "loop", "odd", "held")       # what went off by itself or its command: a limit it stood at, a check of a check are no moments of it
+
+
 def _in_order(m: _Maker, items: List[Dict[str, Any]]) -> str:
     """The moments that are linked by their time, as they came: "at 12.4 s A against its command, B against its command; at 12.8 s the command of B at its limit; at 13.7 s
     the target missed" - facts by the clock, no cause. "" for fewer than three: the headline says one and what was with it."""
-    every = [(x, x is q) for q in items for x in [q, *q["with"]] if x["t0"] is not None and x["t1"] - x["t0"] < 0.9 * m.long]
-    if not items or not any(x is items[0] for x, _own in every):
+    first = items[0] if items else None
+    if first is None or first["t0"] is None:
         return ""
-    near = [items[0], *[x for x in items[0]["with"] if any(x is y for y, _o in every)]]
-    rest = [x for x, _own in every if not any(x is y for y in near)]
-    grown = True
-    while grown:
-        a, b = min(x["t0"] for x in near), max(x["t1"] for x in near)
-        more = [x for x in rest if x["t0"] <= b + 1.0 and x["t1"] >= a - 1.0]
-        near, rest, grown = near + more, [x for x in rest if not any(x is y for y in more)], bool(more)
+    # linked: what the list has set beside a finding, and an aim missed while that finding was still on - not everything that overlaps a long one
+    base = first if not first["aim"] else next((q for q in items if q["kind"] in LINKS and q["t0"] is not None and q["t0"] <= first["t0"] <= q["t1"]), None)
+    if base is None or base["kind"] not in LINKS or base["t1"] - base["t0"] >= 0.9 * m.long:
+        return ""
+    near = [base, *[x for x in base["with"] if x["kind"] in LINKS and x["t0"] is not None], *[q for q in items if q["aim"] and q["t0"] is not None and base["t0"] <= q["t0"] <= base["t1"]]]
     said = [(x["t0"], x["what"]) for x in near] + [(x["limit"][0], m.w["order_cmd"].format(s=iso(_bare(x["signals"][-1])), v=x["limit"][1])) for x in near if x.get("limit")]
     if len(said) < 3 or len({_secs(t) for t, _w in said}) < 2:
         return ""
